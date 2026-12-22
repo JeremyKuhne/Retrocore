@@ -30,6 +30,7 @@ internal sealed class ViewTree : Border
     private readonly StackPanel _rows = new();
     private readonly Dictionary<string, bool> _expanded = [];
     private readonly List<TreeRow> _visible = [];
+    private readonly HashSet<string> _revealed = [];
     private IReadOnlyList<TreeNode> _roots = [];
     private string _shown = "";
     private string? _selected;
@@ -63,7 +64,22 @@ internal sealed class ViewTree : Border
         string shown = Signature(roots);
         if (shown == _shown) { return; }
         _shown = shown;
+        Reveal(roots);
         Build();
+    }
+
+    // Opens the rows above each one that asks to be revealed and was not shown before.
+    private void Reveal(IReadOnlyList<TreeNode> roots)
+    {
+        bool Appeared(TreeNode node)
+        {
+            bool appeared = false;
+            foreach (TreeNode child in node.Children) { appeared |= Appeared(child); }
+            if (appeared) { _expanded[node.Id] = true; }
+            return appeared | (node.Reveal && _revealed.Add(node.Id));
+        }
+
+        foreach (TreeNode root in roots) { Appeared(root); }
     }
 
     /// <summary>

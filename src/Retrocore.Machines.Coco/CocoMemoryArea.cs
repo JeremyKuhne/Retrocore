@@ -37,5 +37,10 @@ public enum CocoMemoryArea : byte
     /// <summary>
     ///  The PIAs, the SAM or GIME, and the cartridge's I/O.
     /// </summary>
-    Io
+    Io,
+
+    /// <summary>
+    ///  A Dragon's BASIC ROM.
+    /// </summary>
+    DragonBasic
 }

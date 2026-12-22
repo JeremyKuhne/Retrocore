@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 namespace Retrocore.Machines.Coco;
 
 /// <summary>
-///  The CoCo 1 and 2's video: the MC6847 (or MC6847T1) VDG fed by the SAM's address generator, with the
+///  The CoCo 1's and 2's and the Dragon's video: the MC6847 (or MC6847T1) VDG fed by the SAM's address generator, with the
 ///  horizontal and field sync it sends PIA 0.
 /// </summary>
 /// <remarks>
@@ -15,6 +15,11 @@ namespace Retrocore.Machines.Coco;
 ///   A field is 262 lines of 114 time units: 25 lines of top border, 192 active lines, then bottom border and
 ///   retrace. HS goes low for the last 8 units of each line. FS is high until the last active line (216) starts and
 ///   low until the field ends.
+///  </para>
+///  <para>
+///   A PAL board makes the field longer by stopping the VDG's clock (<see cref="CocoBoard.HeldLines"/>): 24 lines after
+///   FS falls, and again as FS rises. The VDG stays at the start of the line it had reached, with FS as it was and no
+///   HS, while the board makes the monitor's line pulses.
 ///  </para>
 ///  <para>
 ///   Each active line is captured as it starts: the VDG's mode (PIA 1's port B), the SAM's mode and the 32 bytes
@@ -40,6 +45,9 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
     ///  The line field sync falls on.
     /// </summary>
     public const int FieldSyncLine = FirstActiveLine + ActiveLines - 1;
+
+    // The line a PAL board stops the VDG's clock at while FS is low; the other is line 0.
+    private const int HeldLine = FieldSyncLine + 24;
 
     private const int HsyncLowUnit = CocoTiming.UnitsPerLine - 8;
     private const int BorderX = 32;
@@ -80,14 +88,20 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
     private int _counter;
     private int _rowLine;
 
+    // The lines the board stops the VDG's clock for at a time, and those left of the stop it is in.
+    private readonly int _heldLines;
+    private int _held;
+
     /// <summary>
     ///  Builds the video for a bus.
     /// </summary>
     /// <param name="bus">The bus, for RAM, the SAM and PIA 1.</param>
     /// <param name="lowercase">Whether the VDG is the MC6847T1.</param>
     /// <param name="artifacts">The artifact colors of 256-dot two-color graphics.</param>
-    internal CocoVideo(CocoBus bus, bool lowercase, CocoArtifactColors artifacts)
+    /// <param name="heldLines">The lines the board stops the VDG's clock for, twice a field.</param>
+    internal CocoVideo(CocoBus bus, bool lowercase, CocoArtifactColors artifacts, int heldLines)
     {
+        _heldLines = heldLines;
         _bus = bus;
         _t1 = lowercase;
         _artifacts = artifacts;
@@ -102,7 +116,7 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
     public int Height => ActiveLines + (2 * BorderY);
 
     /// <inheritdoc/>
-    public int CyclesPerFrame => CocoTiming.CyclesPerFrame;
+    public int CyclesPerFrame => CocoTiming.CyclesPerFrame + (2 * _heldLines * CocoTiming.CyclesPerLine);
 
     /// <summary>
     ///  Gets the HS level; low during horizontal sync.
@@ -115,7 +129,8 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
     public bool FieldSync { get; private set; }
 
     /// <summary>
-    ///  Gets the line the beam is on, 0-261, the first active line being 25.
+    ///  Gets the VDG's line, 0-261, the first active line being 25. It stays where it is while a PAL board stops the
+    ///  VDG's clock.
     /// </summary>
     public int Line => _line;
 
@@ -149,7 +164,7 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
             }
             else if (_unit == HsyncLowUnit)
             {
-                HorizontalSync = false;
+                HorizontalSync = _held != 0;
             }
         }
     }
@@ -161,6 +176,7 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
     {
         _unit = 0;
         _line = 0;
+        _held = _heldLines;
         _counter = _bus.Sam.DisplayOffset;
         _rowLine = 0;
         HorizontalSync = true;
@@ -307,6 +323,12 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
     private void NextLine()
     {
         HorizontalSync = true;
+        if (_held != 0)
+        {
+            _held--;
+            return;
+        }
+
         if (++_line == CocoTiming.LinesPerField)
         {
             _line = 0;
@@ -316,12 +338,17 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
         if (_line == 0)
         {
             FieldSync = true;
+            _held = _heldLines;
             _counter = _bus.Sam.DisplayOffset;
             _rowLine = 0;
         }
         else if (_line == FieldSyncLine)
         {
             FieldSync = false;
+        }
+        else if (_line == HeldLine)
+        {
+            _held = _heldLines;
         }
 
         int active = _line - FirstActiveLine;

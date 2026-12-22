@@ -138,6 +138,10 @@ internal sealed partial class DebugSession
     private (IDebugProcessor Processor, IBesideProcessor Beside)[] _beside = [];
     private ulong[] _besideMet = [];
 
+    // Whether every boundary reached so far counts as met, though _besideMet hasn't been brought up to that. Asking an
+    // idle Atari drive for its count makes it run what it was only counting, so a run with no breakpoints doesn't ask.
+    private bool _besideAllMet;
+
     // The processors that run beside the machine's CPU, in thread order.
     private (IDebugProcessor Processor, IBesideProcessor Beside)[] Beside
     {
@@ -148,6 +152,7 @@ internal sealed partial class DebugSession
                 _besideOf = _target;
                 _beside = [.. Coprocessors.OfType<IBesideProcessor>().Select(processor => ((IDebugProcessor)processor, processor))];
                 _besideMet = [.. _beside.Select(beside => beside.Beside.Boundaries)];
+                _besideAllMet = false;
             }
 
             return _beside;
@@ -155,11 +160,19 @@ internal sealed partial class DebugSession
     }
 
     // Stops at a breakpoint a processor beside the machine's CPU has reached since the last check, between the CPU's
-    // cycles, mid-instruction if need be, as a beam break does; with no breakpoints to check, only notes the
-    // boundaries reached. Each boundary is met once: a new one at the address of the last, as a loop's, is met again,
-    // but not one an interrupt returns to, which the processor does not count again. Returns false when it stops.
+    // cycles, mid-instruction if need be, as a beam break does; with no breakpoints to check, only counts the boundaries
+    // reached as met. Each boundary is met once: a new one at the address of the last, as a loop's, is met again, but
+    // not one an interrupt returns to, which the processor does not count again. Returns false when it stops.
     private bool BesideStops(bool check)
     {
+        if (!check)
+        {
+            _besideAllMet = true;
+            _besideUnchecked = false;
+            return true;
+        }
+
+        NoteBeside();
         (IDebugProcessor Processor, IBesideProcessor Beside)[] beside = Beside;
         for (int index = 0; index < beside.Length; index++)
         {
@@ -167,7 +180,7 @@ internal sealed partial class DebugSession
             if (boundaries == _besideMet[index]) { continue; }
             _besideMet[index] = boundaries;
             IDebugProcessor cpu = beside[index].Processor;
-            if (!check || !cpu.IsInstructionBoundary) { continue; }
+            if (!cpu.IsInstructionBoundary) { continue; }
             LeftBoundary(cpu);
             if (Hit(cpu.ProgramCounter, cpu) is { } hit)
             {
@@ -191,6 +204,14 @@ internal sealed partial class DebugSession
     {
         (IDebugProcessor Processor, IBesideProcessor Beside)[] beside = Beside;
         for (int index = 0; index < beside.Length; index++) { _besideMet[index] = beside[index].Beside.Boundaries; }
+        _besideAllMet = false;
+    }
+
+    // Brings the boundaries met up to date before they're compared. A run with no breakpoints leaves them behind after
+    // every cycle, so all that have been reached by now count as met.
+    private void NoteBeside()
+    {
+        if (_besideAllMet) { PassBeside(); }
     }
 
     // Counts the boundary a processor beside the machine's CPU is at as met by a step's own check, which follows, so
@@ -200,6 +221,7 @@ internal sealed partial class DebugSession
     private bool MetBeside(IDebugProcessor cpu)
     {
         bool met = false;
+        NoteBeside();
         (IDebugProcessor Processor, IBesideProcessor Beside)[] beside = Beside;
         for (int index = 0; index < beside.Length; index++)
         {

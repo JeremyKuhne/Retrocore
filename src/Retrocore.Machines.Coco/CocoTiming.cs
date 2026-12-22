@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Coco;
 
 /// <summary>
-///  The Color Computer's clocks, from its 14.31818 MHz crystal.
+///  The Color Computer's clocks, from its 14.31818 MHz crystal; another board's are its <see cref="CocoBoard"/>'s.
 /// </summary>
 /// <remarks>
 ///  <para>

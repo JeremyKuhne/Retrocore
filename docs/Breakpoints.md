@@ -13,6 +13,7 @@ and ROM sources.
 | Scanline (Apple II, Apple III) | The **Video beam reaches a scanline** checkbox in the Breakpoints view, with **Edit Condition** for the positions; or **+** with a name such as `scanline 192:0` | The video beam reaches that scanline and column, between any two cycles. See [Scanline breakpoints](#scanline-breakpoints). |
 | SOS call (Apple III) | **+** with a name such as `sos OPEN`, `sos $C8`, or `sos` for every call | A program is about to make that SOS call. See [SOS call breakpoints](#sos-call-breakpoints). |
 | Toolbox or GS/OS call (Apple IIgs) | **+** with a name such as `tool NewWindow`, `tool $090E`, `gsos Open` or `gsos $2010`, or `tool` or `gsos` for every call | A program is about to make that call. See [Toolbox and GS/OS call breakpoints](#toolbox-and-gsos-call-breakpoints). |
+| Trap (Macintosh) | **+** with a name such as `trap GetNextEvent`, `trap $A970`, or `trap` for every one | A program, or the ROM, is about to run that trap word. See [Trap breakpoints](#trap-breakpoints). |
 | Pascal (Apple II, Apple III) | **+** with a name such as `pascal HELLO.2`, `pascal HELLO.2+$0D` or `pascal 1.2` | Apple Pascal's interpreter is about to run that p-code of the procedure, on the Pascal thread. See [Pascal breakpoints](Pascal.md#pascal-breakpoints). |
 | Instruction | The gutter of the **Disassembly** view (**Open Disassembly View** from the call stack or the editor's context menu) | The PC reaches that instruction. |
 | **Data** | **Break on Value Read / Change / Access** on a memory variable or a watch expression, **Break on Value Change** on a BASIC variable or array element, or **Add Data Breakpoint at Address** in the Breakpoints view | The CPU reads or writes the watched bytes or Z80 / 8080 / 8085 I/O port (stopping after the instruction), or a BASIC statement changes the watched variable. |
@@ -62,8 +63,8 @@ offer **Edit Condition** and **Edit Hit Count** there.
   message, in hex like `$1F`. `{expression,d}` shows it in decimal, `,x` as bare hex, `,b` as binary and `,c` as
   an ASCII character. `{{` and `}}` are literal braces. For example, `char {A,c} at {HL}`. On the Apple III,
   `{sos}` describes the SOS call about to be made, such as `OPEN ".CONSOLE"`; on the Apple IIgs, `{tool}` and
-  `{gsos}` do the same for the Toolbox and GS/OS. A placeholder that cannot be evaluated shows the error in its
-  place. A data breakpoint's log message ends with the access it saw.
+  `{gsos}` do the same for the Toolbox and GS/OS, and on the Macintosh `{trap}` for a trap. A placeholder that cannot
+  be evaluated shows the error in its place. A data breakpoint's log message ends with the access it saw.
 
   Logpoints write at most 100 lines a second between them, so one in a loop cannot flood the Debug Console. The
   lines past the limit are counted, and a line such as `Retrocore dropped 18 logpoint lines` reports them when
@@ -188,6 +189,26 @@ alone stops at every one. The stop's description names the call, such as
   as `Open ":HARD.DISK:NOTES"` or `Read ref 1, 512 bytes`. A ProDOS 16 one has its name alone.
 
 On other machines `tool` and `gsos` are labels like any other.
+
+## Trap breakpoints
+
+A Macintosh program calls the Toolbox and the Operating System with a trap word, `$A000` to `$AFFF`. A function
+breakpoint named `trap` and a call, by its macro's name in *Inside Macintosh* (not Pascal's, where that differs) or
+by its word, such as `trap GetNextEvent` or `trap $A970`, stops before that word runs, in a program or in the ROM;
+`trap` alone stops before every one. The stop's description names the call, such as
+`Macintosh call TickCount ($A975) at $010006.`
+
+- The flags in a word make no difference: `trap NewHandle` stops at `_NewHandle` and at `_NewHandle ,SYS,CLEAR`. A
+  name's case and its underscore make none either.
+- A call whose flag makes it another has that one's name: `trap HOpen` stops at the hierarchical file system's `_HOpen`,
+  and `trap Open` only at `_Open`.
+- A word that has no name works by its number. A word that is the operand of another instruction is no call, and a call
+  made through the address of its routine isn't seen.
+- With a log message, `{trap}` writes the call's name, and for the ones that open, read and write files, call drivers,
+  take a new block of the heap, load a code segment or get a resource by its number or name, its main parameters, such
+  as `Open "System"`, `Read ref 2, 512 bytes`, `NewHandle 300 bytes` or `GetResource 'CODE' 1`.
+
+On other machines `trap` is a label like any other.
 
 ## Stepping
 

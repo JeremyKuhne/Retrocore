@@ -9,7 +9,7 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Coco;
 
 /// <summary>
-///  A TRS-80 Color Computer: an MC6809E, or an HD6309E in its place, stepped one bus cycle at a time with its bus, video and keyboard.
+///  A TRS-80 Color Computer or a compatible, such as the Dragon 32: an MC6809E, or an HD6309E in its place, stepped one bus cycle at a time with its bus, video and keyboard.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -21,13 +21,17 @@ namespace Retrocore.Machines.Coco;
 public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<CocoMemoryArea>();
+
+    // The rate of the machine's time units, and the slow rate of the CPU, for budgets and typing.
+    private readonly ClockRate _timeRate;
+    private readonly int _referenceHertz;
     private CocoDiskController? _devicesController;
     private CocoRs232Pak? _devicesPak;
     private IReadOnlyList<IDevice>? _devicesCartridges;
     private IDevice[]? _devices;
 
     /// <summary>
-    ///  Builds a Color Computer and starts its reset sequence.
+    ///  Builds the machine and starts its reset sequence.
     /// </summary>
     /// <param name="configuration">The model, RAM, CPU and video chip.</param>
     /// <param name="roms">The ROMs, which must suit the model.</param>
@@ -40,12 +44,14 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(roms);
         configuration.Validate();
-        if (roms.IsCoco3 != (configuration.Model == CocoModel.Coco3))
+        if (roms.IsCoco3 != (configuration.Model == CocoModel.Coco3) || roms.IsDragon != configuration.Board.IsDragon)
         {
             throw new ArgumentException("The ROMs are not this model's.", nameof(roms));
         }
 
         Configuration = configuration;
+        _timeRate = configuration.Board.TimeRate;
+        _referenceHertz = (int)Math.Round(configuration.Board.ClockHertz);
         Bus = new(configuration, roms) { DiskController = diskController };
         CartridgeSlots = new(Bus);
         Processor = new(Bus, configuration.Cpu);
@@ -85,8 +91,8 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     internal CocoCartridgeSlots CartridgeSlots { get; }
 
     /// <summary>
-    ///  Gets the devices: the cassette recorder, the current disk controller's drives, the serial I/O port's output,
-    ///  the RS-232 Pak's, and the cartridge slots.
+    ///  Gets the devices: the cassette recorder, the current disk controller's drives, the serial I/O port's output
+    ///  or a Dragon's printer, the RS-232 Pak's, and the cartridge slots.
     /// </summary>
     public IReadOnlyList<IDevice> Devices
     {
@@ -102,7 +108,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
             {
                 List<IDevice> devices = [Cassette];
                 if (controller is not null) { devices.AddRange(controller.Drives); }
-                devices.Add(Bus.SerialPort.Device);
+                devices.Add(Bus.Printer?.Device ?? Bus.SerialPort.Device);
                 if (pak is not null) { devices.Add(pak.Device); }
                 devices.AddRange(cartridges);
                 _devices = [.. devices];
@@ -210,7 +216,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
         if (signals != current) { Processor.Signals = signals; }
     }
 
-    string IMachine.Id => "coco";
+    string IMachine.Id => Configuration.Board.IsDragon ? "dragon" : "coco";
 
     ICpuDebugView IMachine.Cpu => Processor;
 
@@ -231,14 +237,14 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     ulong IMachineClock.Ticks => Bus.TimeUnits;
 
     /// <inheritdoc/>
-    ClockRate IMachineClock.TicksPerSecond => CocoTiming.TimeRate;
+    ClockRate IMachineClock.TicksPerSecond => _timeRate;
 
     /// <inheritdoc/>
-    int IMachineClock.ReferenceHertz => ReferenceHertz;
+    int IMachineClock.ReferenceHertz => _referenceHertz;
 
     /// <inheritdoc/>
     int IMachineClock.CyclesWithin(ulong ticks, int maximum) =>
-        IMachineClock.Estimate(ticks, maximum, CocoTiming.TimeRate, ReferenceHertz);
+        IMachineClock.Estimate(ticks, maximum, _timeRate, _referenceHertz);
 
     /// <inheritdoc/>
     ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
@@ -299,9 +305,6 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
         if (!((IMemoryInspection)this).CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
         Bus.Write((ushort)address, value);
     }
-
-    // The slow rate of the CPU, for budgets and typing.
-    private static readonly int ReferenceHertz = (int)Math.Round(CocoTiming.ClockHertz);
 
     private static MemoryKind Kind(CocoMemoryArea area) => area switch
     {

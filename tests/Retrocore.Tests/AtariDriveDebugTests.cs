@@ -4,6 +4,7 @@
 
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
+using Retrocore.Machines.Atari;
 
 namespace Retrocore.Tests;
 
@@ -144,6 +145,58 @@ public sealed class AtariDriveDebugTests
         }
 
         if (steps == 1) { refused.Should().BeGreaterThan(0); }
+    }
+
+    /// <summary>
+    ///  A drive with nothing to do doesn't run its firmware's idle loop, but a breakpoint set there while the machine runs
+    ///  stops it all the same, each time around.
+    /// </summary>
+    /// <param name="drive">The launch's <c>diskDrive</c>.</param>
+    /// <param name="source">Its firmware's source.</param>
+    [TestMethod]
+    [DataRow("atari810", "Atari810.asm")]
+    [DataRow("atari1050", "Atari1050.asm")]
+    [Timeout(120000)]
+    public void ABreakpointInTheIdleLoopStops(string drive, string source)
+    {
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", Arguments(drive));
+        client.Request("configurationDone", []);
+        client.Event("stopped");
+        client.Request("continue", new() { ["threadId"] = 1 });
+
+        // Drive 2 has nothing to do from the start.
+        AtariDebugTarget target = client.Session.Launched as AtariDebugTarget
+            ?? throw new AssertFailedException("The Atari wasn't launched.");
+
+        AtariDiskDrive idle = target.Machine.Drives[1];
+        int asleep = 0;
+        for (int look = 0; look < 100; look++)
+        {
+            Thread.Sleep(2);
+            if (idle is Atari810 { IsAsleep: true } or Atari1050 { IsAsleep: true }) { asleep++; }
+        }
+
+        asleep.Should().BeGreaterThan(50, "with no breakpoints the drive sleeps in a session too");
+        string path = Path.GetFullPath(Path.Join(AtariSdkModules.SdkDirectory(directory: null), source));
+        int line = Array.IndexOf(File.ReadAllLines(path), "POLL:") + 2;
+        line.Should().BeGreaterThan(1);
+        client.Request("setBreakpoints", new()
+        {
+            ["source"] = new JsonObject { ["path"] = path },
+            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = line })
+        });
+
+        for (int stop = 0; stop < 6; stop++)
+        {
+            JsonObject stopped = client.Event("stopped");
+            stopped.String("reason").Should().Be("breakpoint");
+            int thread = stopped.Int("threadId") ?? 0;
+            thread.Should().NotBe(1);
+            Frames(client, thread)[0].Int("line").Should().Be(line);
+            client.Request("continue", new() { ["threadId"] = thread });
+        }
     }
 
     /// <summary>

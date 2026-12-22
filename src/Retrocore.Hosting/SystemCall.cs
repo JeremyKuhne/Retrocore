@@ -14,10 +14,10 @@ internal readonly record struct SystemCall(SystemCallSet Set, int Number)
     /// <summary>
     ///  Gets the call's name, or its number when it has none.
     /// </summary>
-    public string Name => Set.Names.TryGetValue(Number, out string? name) ? name : Set.Format(Number);
+    public string Name => Set.Name(Number) ?? Set.Format(Number);
 
     /// <summary>
     ///  Gets the call's name and number, such as <c>OPEN ($C8)</c>, or its number alone when it has no name.
     /// </summary>
-    public string Label => Set.Names.TryGetValue(Number, out string? name) ? $"{name} ({Set.Format(Number)})" : Set.Format(Number);
+    public string Label => Set.Name(Number) is { } name ? $"{name} ({Set.Format(Number)})" : Set.Format(Number);
 }

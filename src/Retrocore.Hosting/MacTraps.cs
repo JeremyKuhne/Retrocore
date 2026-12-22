@@ -10,11 +10,16 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The names are the trap macros' of <em>Inside Macintosh</em>, Volume III, appendix C, and Volume IV, appendix B,
-///   for the 128K ROM's. A word below <c>$A800</c> calls the Operating System: its low byte is the routine's number,
-///   bit 8 has the dispatcher leave A0 to the routine, and bits 9 and 10 mean what the routine says they do. One from
-///   <c>$A800</c> calls the Toolbox: its low nine bits are the number, and bit 10, set by the Pascal interface's words,
-///   returns to the caller of the routine that holds the word.
+///   The names are the trap macros' of <em>Inside Macintosh</em>, Volume III, appendix C, Volume IV, appendix B, for
+///   the 128K ROM's, and Volume V, appendix C, for those of the Macintosh SE, the Macintosh II and their systems.
+///   Volume V lists <c>$A075</c> and <c>$A082</c> by name one way and by number the other. The names here are those of
+///   its list by name, which puts <c>SIntInstall</c> next to <c>SIntRemove</c>, <c>$A076</c>. It calls <c>$A87D</c>
+///   <c>CloseCPort</c>, which a breakpoint can name too; it shows as Volume III's <c>ClosePort</c>. A word below
+///   <c>$A800</c> calls the Operating System: its low byte is the routine's number, bit 8 has the dispatcher leave A0
+///   to the routine, and bits 9 and 10 mean what the routine says they do. One from <c>$A800</c> calls the Toolbox: its
+///   low ten bits are the number, of which these machines' dispatchers read nine, since the calls from <c>$AA00</c> are
+///   the Macintosh II's; and bit 10, set by the Pascal interface's words, returns to the caller of the routine that
+///   holds the word.
 ///  </para>
 ///  <para>
 ///   What bits 9 and 10 mean is Volume II's for the File and Device Managers and Volumes III and IV's for the strings,
@@ -22,17 +27,17 @@ namespace Retrocore.Hosting;
 ///   a new block, and bit 10 has the call use the system heap.
 ///  </para>
 /// </remarks>
-internal static class MacTraps
+internal static partial class MacTraps
 {
     private const int FirstToolboxWord = 0xA800;
     private const int OperatingSystemNumbers = 0xFF;
-    private const int ToolboxNumbers = 0x1FF;
+    private const int ToolboxNumbers = 0x3FF;
     private const int KeepsA0 = 0x0100;
     private const int Bit9 = 0x0200;
     private const int Bit10 = 0x0400;
 
-    // Each row's first trap word, then the names of the eight numbers from it, a dash for one with none. An Operating
-    // System word is given without its bits 8 to 10.
+    // Each row's first trap word, then the names of the numbers from it, eight or four, a dash for one with none. An
+    // Operating System word is given without its bits 8 to 10.
     private const string Table = """
         $A000: Open Close Read Write Control Status KillIO GetVolInfo
         $A008: Create Delete OpenRF Rename GetFileInfo SetFileInfo UnmountVol MountVol
@@ -44,18 +49,25 @@ internal static class MacTraps
         $A038: WriteParam ReadDateTime SetDateTime Delay CmpString DrvrInstall DrvrRemove InitUtil
         $A040: ResrvMem SetFilLock RstFilLock SetFilType SetFPos FlushFile GetTrapAddress SetTrapAddress
         $A048: PtrZone HPurge HNoPurge SetGrowZone CompactMem PurgeMem AddDrive RDrvrInstall
-        $A050: RelString - - - UprString - - SetAppBase
+        $A050: RelString - - - UprString StripAddress - SetAppBase
+        $A058: - - - - - SwapMMUMode - -
         $A060: HFSDispatch MaxBlock PurgeSpace MaxApplZone MoveHHi StackSpace NewEmptyHandle HSetRBit
-        $A068: HClrRBit HGetState HSetState - - - - -
-        $A808: - - - - - Count1Resources Get1IxResource Get1IxType
+        $A068: HClrRBit HGetState HSetState - - - SlotManager SlotVInstall
+        $A070: SlotVRemove AttachVBL DoVBLTask - - SIntInstall SIntRemove CountADBs
+        $A078: GetIndADB GetADBInfo SetADBInfo ADBReInit ADBOp GetDefaultStartup SetDefaultStartup InternalWait
+        $A080: GetVideoDefault SetVideoDefault DTInstall SetOSDefault GetOSDefault - - -
+        $A090: SysEnvirons - - - - - - -
+        $A800: - SndDisposeChannel SndAddModifier SndDoCommand SndDoImmediate SndPlay SndControl SndNewChannel
+        $A808: InitProcMenu GetCVariant GetWVariant PopUpMenuSelect
+        $A80C: RGetResource Count1Resources Get1IxResource Get1IxType
         $A810: Unique1ID TESelView TEPinScroll TEAutoView - SCSIDispatch Pack8 CopyMask
         $A818: FixAtan2 - - - Count1Types - - Get1Resource
         $A820: Get1NamedResource MaxSizeRsrc - - - - InsMenuItem HideDItem
         $A828: ShowDItem - - Pack9 Pack10 Pack11 Pack12 Pack13
         $A830: Pack14 Pack15 - - SetFScaleDisable FontMetrics GetMaskTable MeasureText
-        $A838: CalcMask SeedFill ZoomWindow TrackBox - - - Long2Fix
+        $A838: CalcMask SeedFill ZoomWindow TrackBox TEGetOffset TEDispatch TEStyleNew Long2Fix
         $A840: Fix2Long Fix2Frac Frac2Fix Fix2X X2Fix Frac2X X2Frac FracCos
-        $A848: FracSin FracSqrt FracMul FracDiv - FixDiv - -
+        $A848: FracSin FracSqrt FracMul FracDiv - FixDiv GetItemCmd SetItemCmd
         $A850: InitCursor SetCursor HideCursor ShowCursor - ShieldCursor ObscureCursor -
         $A858: BitAnd BitXor BitNot BitOr BitShift BitTst BitSet BitClr
         $A860: - Random ForeColor BackColor ColorBit GetPixel StuffHex LongMul
@@ -64,11 +76,11 @@ internal static class MacTraps
         $A878: SetOrigin SetClip GetClip ClipRect BackPat ClosePort AddPt SubPt
         $A880: SetPt EqualPt StdText DrawChar DrawString DrawText TextWidth TextFont
         $A888: TextFace TextMode TextSize GetFontInfo StringWidth CharWidth SpaceExtra -
-        $A890: StdLine LineTo Line MoveTo Move - HidePen ShowPen
+        $A890: StdLine LineTo Line MoveTo Move ShutDown HidePen ShowPen
         $A898: GetPenState SetPenState GetPen PenSize PenMode PenPat PenNormal -
         $A8A0: StdRect FrameRect PaintRect EraseRect InverRect FillRect EqualRect SetRect
         $A8A8: OffsetRect InsetRect SectRect UnionRect Pt2Rect PtInRect EmptyRect StdRRect
-        $A8B0: FrameRoundRect PaintRoundRect EraseRoundRect InverRoundRect FillRoundRect - StdOval FrameOval
+        $A8B0: FrameRoundRect PaintRoundRect EraseRoundRect InverRoundRect FillRoundRect ScriptUtil StdOval FrameOval
         $A8B8: PaintOval EraseOval InvertOval FillOval SlopeFromAngle StdArc FrameArc PaintArc
         $A8C0: EraseArc InvertArc FillArc PtToAngle AngleFromSlope StdPoly FramePoly PaintPoly
         $A8C8: ErasePoly InvertPoly FillPoly OpenPoly ClosePgon KillPoly OffsetPoly PackBits
@@ -77,7 +89,7 @@ internal static class MacTraps
         $A8E0: OfsetRgn InsetRgn EmptyRgn EqualRgn SectRgn UnionRgn DiffRgn XorRgn
         $A8E8: PtInRgn RectInRgn SetStdProcs StdBits CopyBits StdTxMeas StdGetPic ScrollRect
         $A8F0: StdPutPic StdComment PicComment OpenPicture ClosePicture KillPicture DrawPicture -
-        $A8F8: ScalePt MapPt MapRect MapRgn MapPoly - InitFonts GetFName
+        $A8F8: ScalePt MapPt MapRect MapRgn MapPoly PrGlue InitFonts GetFName
         $A900: GetFNum FMSwapFont RealFont SetFontLock DrawGrowIcon DragGrayRgn NewString SetString
         $A908: ShowHide CalcVis CalcVBehind ClipAbove PaintOne PaintBehind SaveOld DrawNew
         $A910: GetWMgrPort CheckUpdate InitWindows NewWindow DisposWindow ShowWindow HideWindow GetWRefCon
@@ -102,7 +114,7 @@ internal static class MacTraps
         $A9A8: GetResInfo SetResInfo ChangedResource AddResource - RmveResource - ResError
         $A9B0: WriteResource CreateResFile SystemEvent SystemClick SystemTask SystemMenu OpenDeskAcc CloseDeskAcc
         $A9B8: GetPattern GetCursor GetString GetIcon GetPicture GetNewWindow GetNewControl GetRMenu
-        $A9C0: GetNewMBar UniqueID SysEdit - OpenRFPerm RsrcMapEntry Secs2Date Date2Secs
+        $A9C0: GetNewMBar UniqueID SysEdit KeyTrans OpenRFPerm RsrcMapEntry Secs2Date Date2Secs
         $A9C8: SysBeep SysError - TEGetText TEInit TEDispose TextBox TESetText
         $A9D0: TECalText TESetSelect TENew TEUpdate TEClick TECopy TECut TEDelete
         $A9D8: TEActivate TEDeactivate TEIdle TEPaste TEKey TEScroll TEInsert TESetJust
@@ -110,8 +122,26 @@ internal static class MacTraps
         $A9E8: Pack1 Pack2 Pack3 FP68K Elems68K Pack6 Pack7 PtrAndHand
         $A9F0: LoadSeg UnloadSeg Launch Chain ExitToShell GetAppParms GetResFileAttrs SetResFileAttrs
         $A9F8: - InfoScrap UnlodeScrap LodeScrap ZeroScrap GetScrap PutScrap -
+        $AA00: OpenCPort InitCPort - NewPixMap DisposPixMap CopyPixMap SetCPortPix NewPixPat
+        $AA08: DisposPixPat CopyPixPat PenPixPat BackPixPat GetPixPat MakeRGBPat FillCRect FillCOval
+        $AA10: FillCRoundRect FillCArc FillCRgn FillCPoly RGBForeColor RGBBackColor SetCPixel GetCPixel
+        $AA18: GetCTable GetForeColor GetBackColor GetCCursor SetCCursor AllocCursor GetCIcon PlotCIcon
+        $AA20: - OpColor HiliteColor CharExtra DisposCTable DisposCIcon DisposCCursor GetMaxDevice
+        $AA28: GetCTSeed GetDeviceList GetMainDevice GetNextDevice
+        $AA2C: TestDeviceAttribute SetDeviceAttribute InitGDevice NewGDevice
+        $AA30: DisposGDevice SetGDevice GetGDevice Color2Index Index2Color InvertColor RealColor GetSubTable
+        $AA38: - MakeITable AddSearch AddComp SetClientID ProtectEntry ReserveEntry SetEntries
+        $AA40: QDError SetWinColor GetAuxWin SetCtlColor GetAuxCtl NewCWindow GetNewCWindow SetDeskCPat
+        $AA48: GetCWMgrPort SaveEntries RestoreEntries NewCDialog DelSearch DelComp SetStdCProcs CalcCMask
+        $AA50: SeedCFill - - - - - - -
+        $AA60: DelMCEntries GetMCInfo SetMCInfo DispMCInfo GetMCEntry SetMCEntries MenuChoice -
+        $AA90: InitPalettes NewPalette GetNewPalette DisposePalette ActivatePalette SetPalette GetPalette PmForeColor
+        $AA98: PmBackColor AnimateEntry AnimatePalette GetEntryColor
+        $AA9C: SetEntryColor GetEntryUsage SetEntryUsage CTab2Palette
+        $AAA0: Palette2CTab - - - - - - -
         """;
 
+    // The set of calls is made from the names, so they come before it.
     private static readonly Dictionary<int, string> s_names = ReadTable();
 
     // The Operating System calls bits 9 and 10 mean something to, with the words their macros take for them.
@@ -135,6 +165,19 @@ internal static class MacTraps
         ["RstFilLock"] = "HRstFLock",
         ["Allocate"] = "AllocContig"
     };
+
+    /// <summary>
+    ///  Gets the Toolbox's and the Operating System's calls, as breakpoints and log messages name them.
+    /// </summary>
+    public static SystemCallSet Set { get; } = new(
+        "trap",
+        "Macintosh",
+        "GetNextEvent or $A970",
+        digits: 4,
+        takesAnyNumber: true,
+        ReadCalls(),
+        Call,
+        new Dictionary<string, int> { ["CloseCPort"] = 0xA87D, ["Pack4"] = 0xA9EB, ["Pack5"] = 0xA9EC });
 
     /// <summary>
     ///  Gets whether a word is a trap word.

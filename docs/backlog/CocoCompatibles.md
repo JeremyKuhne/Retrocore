@@ -1,7 +1,10 @@
 # Backlog: the Dragon and other Color Computer compatibles
 
-Status: **proposed 2026-12-22.** Nothing here is built. Jeremy asked for a plan for "CoCo based machines like the
-Dragon"; the proposed decisions below go ahead as written unless he changes them.
+Status: **phase 1 built, 2026-12-22.** Jeremy asked for a plan for "CoCo based machines like the Dragon", and on
+2026-12-22 to build it; the decisions below go ahead as written unless he changes them. The board is
+[`CocoBoard`](../../src/Retrocore.Machines.Coco/CocoBoard.cs), with the Dragon 32's beside the Color Computer's, so that
+its settings have a second machine to prove them. In the tests the Dragon 32 signs on and runs a program with
+MAME's screens, prints, and saves and loads a tape; nothing launches it yet.
 
 Motorola published a reference design for the MC6809E, MC6883 SAM, MC6847 VDG and two MC6821 PIAs. Tandy's Color
 Computer follows it, and so do the Welsh Dragon 32 and 64 and a group of Brazilian and Mexican machines. Retrocore's
@@ -67,9 +70,9 @@ PAL-M machines should keep the CoCo's clock and field. The Color 64's manual doe
 From *Inside the Dragon* [1], the Dragon 64 supplement [2] and the ROM dumps. The memory map, SAM, PIA 1's DAC, cassette
 and VDG lines, joysticks and cartridge port (CART on PIA 1's CB1, `$C000-$FEFF`, `$FF40-$FF5F`) are the CoCo's.
 
-| Part | Dragon | CoCo in Retrocore today |
+| Part | Dragon | CoCo |
 | --- | --- | --- |
-| Clock and field | A 14.218 MHz crystal on the 64; the 32's drawing says 14.32 MHz [8]. The board makes 312 lines from the VDG's 262 [4] ([the field](#the-dragon)), about 50 Hz. MAME runs the CPU at 888,625 Hz (14.218 MHz / 16) with 312 lines. | 14.31818 MHz and 262 lines, as constants in `CocoTiming` |
+| Clock and field | A 14.218 MHz crystal on the 64; the 32's drawing says 14.32 MHz [8]. The board makes 312 lines from the VDG's 262 [4] ([the field](#the-dragon)), about 50 Hz. MAME runs the CPU at 888,625 Hz (14.218 MHz / 16) with 312 lines. | 14.31818 MHz and 262 lines |
 | Keyboard | The same keys and columns; rows PA0 and PA1 are the digits, PA2 to PA5 the letters [1 p. 202]. A CoCo row `r` below 6 is Dragon row `(r + 2) mod 6`; ENTER's row is the same. | `CocoKeyboard`, with the digits on PA4 and PA5 |
 | Printer | A parallel (Centronics) port: data on PIA 0's port B, shared with the keyboard's columns; strobe on PIA 1's PA1, inverted; busy on PB0; acknowledge on CA1 [1 sec. 8.4.2] | A serial port on the same PA1 and PB0 |
 | Memory size | PIA 1's PB2 low for 32 or 64 KB, high for 16 KB [1 app. 7] | High for 16 KB; follows PIA 0's PB6 for 64 KB |
@@ -110,7 +113,7 @@ and sides), then 40 tracks of 18 256-byte sectors. Cartridges are `.dgn`, with a
 ## Proposed decisions
 
 1. **One machine class, described by a board.** The Dragons and clones stay in `Retrocore.Machines.Coco` and run on
-   `CocoMachine` and `CocoBus`. What varies moves into a `CocoBoard` record that the configuration picks: clock, lines a
+   `CocoMachine` and `CocoBus`. What varies moves into a `CocoBoard` that the configuration picks: clock, lines a
    field, keyboard rows, the printer or serial port on PA1 and PB0, the memory-size strap, the ACIA, and the ROMs. A
    second bus would copy about 800 lines to change a few decodes.
 2. **Two names in a launch.** The Dragons are `"machine": "dragon"` with `model` `dragon32`, `dragon64` (the default),
@@ -141,8 +144,8 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | Phase | Work | Done when |
 | --- | --- | --- |
 | 0. Documents | Answer the [questions](#questions-for-phase-0). The documents and ROM sets in hand are already in the plans repository. | Each question has a cited answer, or is Jeremy's to decide |
-| 1. The board | `CocoBoard`, and `CocoTiming`'s clock and field constants become the board's. No new machine. | Every CoCo test passes unchanged, and the CoCo 2 and 3 keep their measured speed |
-| 2. Dragon 32 | Its board, the launch's default model until phase 3: 50 Hz field, keyboard, printer port, RAM strap; ROM loading; tapes and cartridges (`.dgn`); the `dragon` launch, debugger, extension and Desktop entries, with the Dragon's key map | Its ROM boots and types the same screens as MAME; a tape and a cartridge from the TOSEC set run; `LLIST` prints |
+| 1. The board | Built: `CocoBoard`, with the clock, field, keyboard rows, printer or serial port and RAM strap, and the Dragon 32's. | Done: the CoCo tests pass, one of them with the Dragon ROM added to its list of memory areas, and the CoCo 2 and 3 run at their speed before it (29.4 against 29.2 ns a cycle, and 41.1 against 40.8, the best of 80 runs of 2 million cycles each, within the runs' noise) |
+| 2. Dragon 32 | The launch's default model until phase 3; ROM loading; tapes and cartridges (`.dgn`); the `dragon` launch, debugger, extension and Desktop entries, with the Dragon's key map | Its ROM boots and types the same screens as MAME; a tape and a cartridge from the TOSEC set run; `LLIST` prints |
 | 3. Dragon 64, Tano, 200 | The ACIA, the second ROM and 64K mode; the Tano's NTSC board | `EXEC 48000` reaches 64K mode and survives a reset; serial `LLIST` and `DLOAD` work |
 | 4. DragonDOS | The cartridge and its WD2797, with the side select and `L` flag; `.vdk` as a codec that keeps its header; SuperDOS E6 on the same cartridge, then E7T on a board with Tandy's decode | `DIR`, `SAVE`, `LOAD` and `DSKINIT` match MAME's disk images byte for byte; changed disks save |
 | 5. BASIC | `DragonBasicDialect`, tokenizing as the ROM does; the BASIC thread, breakpoints and variables | Typed lines are stored as the library tokenizes them, and a program steps |
@@ -156,8 +159,8 @@ Professional, the sound and speech cartridges MAME lists, and the SDK's `dragon`
 ## Questions for phase 0
 
 1. Whether the Dragon 32 was built with the 14.32 MHz crystal of its drawing or the 64's 14.218 MHz, which MAME uses for
-   both.
-2. What a PAL Dragon shows for the 256-dot two-color modes that make artifact colors on NTSC.
+   both. The board takes 14.218 MHz until something settles it.
+2. What a PAL Dragon shows for the 256-dot two-color modes that make artifact colors on NTSC. The board shows none until then.
 3. The 200-E's keyboard matrix.
 4. How a PAL-M set shows the 256-dot two-color modes, whose artifact colors depend on NTSC's.
 5. The Color 64's video standard, which its manual does not name.

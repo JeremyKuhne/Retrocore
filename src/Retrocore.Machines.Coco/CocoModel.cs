@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Coco;
 
 /// <summary>
-///  A model of the TRS-80 Color Computer.
+///  A model of the TRS-80 Color Computer, or of a machine built around the same chips.
 /// </summary>
 public enum CocoModel : byte
 {
@@ -25,5 +25,11 @@ public enum CocoModel : byte
     ///  The Color Computer 3 of 1986: the GIME in place of the SAM and VDG, 128 or 512 KB, 40 and 80 columns,
     ///  and a 32 KB ROM with Super Extended Color BASIC.
     /// </summary>
-    Coco3
+    Coco3,
+
+    /// <summary>
+    ///  The Dragon 32 of 1982: a CoCo 1's chips at PAL rates, 32 or 64 KB of RAM, a keyboard wired in another order,
+    ///  a parallel printer port, and Microsoft's 6809 BASIC as Dragon Data's 16 KB ROM.
+    /// </summary>
+    Dragon32
 }

@@ -27,6 +27,44 @@ public sealed record HostFile(string Name, byte[] Contents, string? Inf = null, 
     private static readonly string[] s_devices = ["CON", "PRN", "AUX", "NUL"];
 
     /// <summary>
+    ///  Takes the name of an Apple II file's copy apart: the file's own name, and its type and auxiliary type when the
+    ///  copy's name has them.
+    /// </summary>
+    /// <param name="name">The copy's name, without its folder.</param>
+    /// <returns>
+    ///  The name, and the type as <see cref="MediaFileOptions.Type"/> takes it. A name that does not end in <c>#</c> and
+    ///  six hex digits is the file's own, whole.
+    /// </returns>
+    public static (string Name, string? Type, int? Address) ParseName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        const int Digits = 6;
+        int mark = name.Length - Digits - 1;
+        return mark > 0 && name[mark] == '#' && int.TryParse(name.AsSpan(mark + 1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int value)
+            ? (OriginalName(name[..mark]), $"${value >> 16:X2}", value & 0xFFFF)
+            : (name, null, null);
+    }
+
+    // Undoes SafeName.
+    private static string OriginalName(string name)
+    {
+        using ValueStringBuilder original = new(stackalloc char[64]);
+        for (int index = 0; index < name.Length; index++)
+        {
+            if (name[index] == '%' && index + 2 < name.Length && byte.TryParse(name.AsSpan(index + 1, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out byte code))
+            {
+                original.Append((char)code);
+                index += 2;
+                continue;
+            }
+
+            original.Append(name[index]);
+        }
+
+        return original.ToString();
+    }
+
+    /// <summary>
     ///  Makes a name one that Windows, macOS and Linux all take: a character one of them refuses, or a <c>%</c>,
     ///  becomes <c>%</c> and its code in hex, as does a last period or space, and the first letter of a device's name.
     /// </summary>

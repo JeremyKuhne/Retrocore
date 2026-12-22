@@ -11,7 +11,7 @@ using Retrocore.Media.Volumes;
 namespace Retrocore.Debug;
 
 /// <summary>
-///  Shows what a disk image holds, lists its files and copies them out, whatever computer the image is of.
+///  Shows what a disk image holds, lists its files, copies them out and changes them, whatever computer the image is of.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -34,6 +34,12 @@ namespace Retrocore.Debug;
 ///   folders, whose names have the text or fit it with a <c>*</c> or <c>?</c>, and with <c>--contents</c> those that hold
 ///   it too (<see cref="MediaSearch"/>); the exit code is 1 when there are none.
 ///  </para>
+///  <para>
+///   <c>put image file [name]</c> copies a file onto the image, <c>rm</c> deletes one, <c>mv</c> renames one, and
+///   <c>lock</c> and <c>unlock</c> do so, where the volume is an <see cref="IEditableVolume"/>. A file named as
+///   <c>get</c> names an Apple II's copies gets back its name, type and address; <c>--type</c> and <c>--address</c> say
+///   them instead. The image is replaced whole, once the change is made.
+///  </para>
 /// </remarks>
 internal static class MediaCommand
 {
@@ -46,6 +52,10 @@ internal static class MediaCommand
                retrocore media get <image> --all <folder> [--volume <number>] [--overwrite]
                retrocore media view <image> <name> [--hex | --text] [--volume <number>]
                retrocore media find <text> <image or folder>... [--contents] [--json]
+               retrocore media put <image> <file> [name] [--type <type>] [--address <address>] [--volume <number>] [--overwrite]
+               retrocore media rm <image> <name> [--volume <number>]
+               retrocore media mv <image> <name> <new name> [--volume <number>]
+               retrocore media lock|unlock <image> <name> [--volume <number>]
         """;
 
     /// <summary>
@@ -65,6 +75,8 @@ internal static class MediaCommand
         bool text = false;
         bool contents = false;
         int? number = null;
+        string? type = null;
+        int? address = null;
         for (int index = 0; index < args.Length; index++)
         {
             switch (args[index])
@@ -92,6 +104,13 @@ internal static class MediaCommand
                     number = value;
                     index++;
                     break;
+                case "--type" when index + 1 < args.Length:
+                    type = args[++index];
+                    break;
+                case "--address" when index + 1 < args.Length && Address(args[index + 1]) is { } at:
+                    address = at;
+                    index++;
+                    break;
                 case string option when option.StartsWith("--", StringComparison.Ordinal):
                     error.WriteLine(Usage);
                     return 2;
@@ -101,9 +120,9 @@ internal static class MediaCommand
             }
         }
 
-        // Only view takes --hex or --text, and only find --contents.
+        // Only view takes --hex or --text, only find --contents, and only put --type and --address.
         bool viewing = names is ["view", ..];
-        if ((hex && text) || ((hex || text) && !viewing) || (contents && names is not ["find", ..]))
+        if ((hex && text) || ((hex || text) && !viewing) || (contents && names is not ["find", ..]) || ((type ?? (object?)address) is not null && names is not ["put", ..]))
         {
             error.WriteLine(Usage);
             return 2;
@@ -129,6 +148,22 @@ internal static class MediaCommand
                     return Get(Open(image, number), name, ".", overwrite, output, error);
                 case ["get", string image, string name, string target] when !all && !json:
                     return Get(Open(image, number), name, target, overwrite, output, error);
+                case ["put", string image, string file] when !all && !json:
+                    return Put(image, number, file, name: null, new(type, address), overwrite, output);
+                case ["put", string image, string file, string name] when !all && !json:
+                    return Put(image, number, file, name, new(type, address), overwrite, output);
+                case ["rm", string image, string name] when !all && !overwrite && !json:
+                    Change(image, number, volume => volume.Delete(name));
+                    output.WriteLine($"Deleted {Printable(name)}.");
+                    return 0;
+                case ["mv", string image, string name, string renamed] when !all && !overwrite && !json:
+                    Change(image, number, volume => volume.Rename(name, renamed));
+                    output.WriteLine($"Renamed {Printable(name)} to {Printable(renamed)}.");
+                    return 0;
+                case [("lock" or "unlock") and string action, string image, string name] when !all && !overwrite && !json:
+                    Change(image, number, volume => volume.SetLocked(name, action == "lock"));
+                    output.WriteLine($"{(action == "lock" ? "Locked" : "Unlocked")} {Printable(name)}.");
+                    return 0;
                 default:
                     error.WriteLine(Usage);
                     return 2;
@@ -139,6 +174,46 @@ internal static class MediaCommand
             error.WriteLine(exception.Message);
             return 1;
         }
+    }
+
+    // An address in decimal, or in hex after a $ or 0x.
+    private static int? Address(string text)
+    {
+        bool hex = text.StartsWith('$') || text.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
+        string digits = !hex ? text : text[(text[0] == '$' ? 1 : 2)..];
+        NumberStyles style = hex ? NumberStyles.AllowHexSpecifier : NumberStyles.None;
+        return int.TryParse(digits, style, CultureInfo.InvariantCulture, out int value) && value >= 0 ? value : null;
+    }
+
+    // Copies a file onto a volume, by the name, type and address given, or else by those in the file's name.
+    private static int Put(
+        string image,
+        int? number,
+        string file,
+        string? name,
+        MediaFileOptions options,
+        bool overwrite,
+        TextWriter output)
+    {
+        (string own, string? type, int? address) = HostFile.ParseName(Path.GetFileName(file));
+        name ??= own;
+        options = new(options.Type ?? type, options.Address ?? address);
+        byte[] contents = File.ReadAllBytes(file);
+        Change(image, number, volume => volume.Write(name, contents, options, overwrite));
+        output.WriteLine($"Copied {file}, {contents.Length} bytes, to {Printable(name)}.");
+        return 0;
+    }
+
+    // Changes a volume and writes the image it gives over the old one.
+    private static void Change(string image, int? number, Func<IEditableVolume, byte[]> change)
+    {
+        (IMediaVolume volume, MediaReading reading) = Open(image, number);
+        if (volume is not IEditableVolume editable)
+        {
+            throw new NotSupportedException($"Retrocore does not change {volume.FileSystem} files in this kind of image yet ({reading.Format}).");
+        }
+
+        AtomicFile.WriteAllBytes(image, change(editable));
     }
 
     private static IReadOnlyList<MediaReading> Read(string image) =>

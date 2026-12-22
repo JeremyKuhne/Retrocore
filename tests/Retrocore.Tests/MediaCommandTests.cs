@@ -172,11 +172,52 @@ public class MediaCommandTests
     }
 
     /// <summary>
+    ///  <c>put</c>, <c>rm</c>, <c>mv</c>, <c>lock</c> and <c>unlock</c> change the image, a copy that <c>get</c> made goes
+    ///  back as it was, and a change that is refused leaves the image alone.
+    /// </summary>
+    [TestMethod]
+    public void ChangesAnImage()
+    {
+        string disk = Write("games.dsk", MediaVolumeTests.Dos());
+        string folder = Folder("out");
+        Run(0, "get", disk, "MAZE", folder);
+        Run(0, "get", disk, "A/B", folder);
+        string listing = Run(0, "ls", disk);
+        Run(0, "rm", disk, "MAZE").Should().Be("Deleted MAZE.\n");
+        Run(0, "rm", disk, "A/B");
+        Run(0, "put", disk, Path.Join(folder, "MAZE#062000")).Should().EndWith("300 bytes, to MAZE.\n");
+        Run(0, "put", disk, Path.Join(folder, "A%2FB#FC0801"));
+        Run(0, "ls", disk).Should().Be(listing);
+
+        string raw = Path.Join(folder, "raw");
+        File.WriteAllBytes(raw, [1, 2]);
+        Run(0, "put", disk, raw, "RAW", "--type", "BIN", "--address", "$300");
+        Run(0, "mv", disk, "RAW", "COOKED").Should().Be("Renamed RAW to COOKED.\n");
+        Run(0, "lock", disk, "COOKED").Should().Be("Locked COOKED.\n");
+        Run(0, "ls", disk).Should().Contain("* B            2          2      $0300  COOKED");
+
+        byte[] before = File.ReadAllBytes(disk);
+        Run(1, "rm", disk, "COOKED").Should().Contain("locked");
+        Run(1, "put", disk, raw, "MAZE").Should().Contain("--overwrite");
+        File.ReadAllBytes(disk).Should().Equal(before);
+        Run(0, "unlock", disk, "COOKED").Should().Be("Unlocked COOKED.\n");
+
+        string blocks = Write("work.po", MediaExplorerFixtures.ProDos(280));
+        Run(1, "rm", blocks, "ANY").Should().Contain("does not change ProDOS files");
+    }
+
+    /// <summary>
     ///  Arguments it does not take show the usage.
     /// </summary>
     /// <param name="args">The arguments.</param>
     [TestMethod]
     [DataRow]
+    [DataRow("put", "a")]
+    [DataRow("put", "a", "b", "--address", "x")]
+    [DataRow("rm", "a", "b", "--overwrite")]
+    [DataRow("mv", "a", "b")]
+    [DataRow("lock", "a")]
+    [DataRow("ls", "a", "--type", "B")]
     [DataRow("ls")]
     [DataRow("info", "a", "b")]
     [DataRow("ls", "a", "--volume")]

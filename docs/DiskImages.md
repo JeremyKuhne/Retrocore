@@ -1,8 +1,9 @@
 # Disk images
 
 `retrocore media` shows what a disk image holds, lists its files and copies them out, whatever computer the image is of.
-Retrocore Desktop's [media window](#the-media-window) does the same beside your folders. Neither changes the image. From
-a build of this repository, run it as `Retrocore.Debug media`.
+It also [changes the files](#changing-an-image) on some. Retrocore Desktop's [media window](#the-media-window) shows
+images beside your folders, and changes none. From a build of this repository, run the command as
+`Retrocore.Debug media`.
 
 ```text
 > retrocore media info games.dsk
@@ -36,6 +37,35 @@ image with several volumes; the first is the default. `get` replaces a file only
 that is no character as `\x` and its code. `find` looks for the text anywhere in a name, or matches the whole name when
 the text has `*` or `?`, and ignores case. With `--contents` it also looks in the files, as text and as listings, and
 shows the line. It exits with 1 when it finds nothing.
+
+## Changing an image
+
+```text
+> retrocore media put games.dsk files/MAZE#062000
+Copied files/MAZE#062000, 300 bytes, to MAZE.
+
+> retrocore media put games.dsk maze.bin MAZE --type B --address $2000 --overwrite
+Copied maze.bin, 300 bytes, to MAZE.
+```
+
+| Command | Does |
+| --- | --- |
+| `media put <image> <file> [name]` | Copies a file onto the image |
+| `media rm <image> <name>` | Deletes a file |
+| `media mv <image> <name> <new name>` | Renames a file |
+| `media lock <image> <name>`, `media unlock` | Locks or unlocks a file |
+
+They change DOS 3.3 and 3.2 disks, in DSK, DO, PO, 2MG and D13 images, and take `--volume` as `ls` does. The image is
+written only once the whole change is made, and there is no undo.
+
+- `put` takes the name, type and address from a [copy's name](#copies), such as `MAZE#062000`; a name after the file,
+  `--type` and `--address` say them instead. A file with neither is binary, at address 0. A type is a letter that `ls`
+  shows, or a ProDOS type such as `TXT` or `$06`. The contents are copied as they are, so text needs the Apple's own
+  characters and line ends.
+- `put` replaces a file only with `--overwrite`, which keeps the name it has, and the type and address unless they are
+  given. A locked file is not replaced, renamed or deleted.
+- A disk whose catalog is damaged is not changed. A sector that a file uses is never given to another, though the disk
+  says that it is free.
 
 ## The media window
 
@@ -117,7 +147,8 @@ A character that a local file system refuses becomes `%` and its code in hex: `A
 ## The library
 
 The commands are over `Retrocore.Media.Volumes`. `MediaRecognizer.Read` gives the ways an image reads, each with its
-`IMediaVolume`s, which list and read files and make the copies. Over that, `Retrocore.Hosting` has `VolumeCopy`, which
+`IMediaVolume`s, which list and read files and make the copies. One that is an `IEditableVolume` also changes files:
+each change gives a new image, and leaves the old one as it was. Over that, `Retrocore.Hosting` has `VolumeCopy`, which
 copies files and directories to a folder and settles names already taken; `FilePreview`, the forms `view` shows; and
-`MediaSearch`. The commands and the window share these. What comes next, changing images first, is in
+`MediaSearch`. The commands and the window share these. What comes next, changing more kinds of image first, is in
 [the media manager](backlog/MediaManager.md).

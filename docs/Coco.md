@@ -408,8 +408,8 @@ The options are:
   `$FF98`'s burst phase bit clear;
 - `monitor`: `composite` (the default) or `rgb` on a CoCo 3;
 - `gime`: `1986` (the default, MAME's) or `1987` on a CoCo 3, whose timers differ by one count;
-- `cpu`: `6809` (the default) or `6309`; a project's Color Computer target whose own `cpu` is `6309` has the 6309
-  without it;
+- `cpu`: `6809` (the default) or `6309`; a project target whose `cpu`, its own or its project's, is `6309`
+  has the 6309 without this option;
 - `cartridge` and `autostart`: a `.ccc` or `.rom` ROM pack image; Start Machine offers both, and `autostart` defaults
   to true. It is fitted at launch; live hot-swap is not implemented here;
 - `diskController` (on by default when a non-null disk path is given), `diskBasic` (`1.0` or `1.1`, `1.1` by default; without
@@ -441,7 +441,8 @@ ejects media, as on the Model I; `retro/media` takes the same requests.
 - On a 6309 it lists E, F, W, Q, V and MD too, and the disassembly has the 6309's instructions. The call stack follows
   native mode's fourteen-byte interrupt frames, and lists the instruction that trapped, undefined or dividing by zero, as
   its handler's caller. The trap's vector, `$FFF0`, always reads the ROM, whose authors had no 6309: no ROM has a handler
-  there. An interrupt taken in a `TFM` runs it again from where it was, so a breakpoint on it stops again.
+  there. After an interrupt a `TFM` goes on from where it was, as an instruction of its own, so a breakpoint on it
+  stops again.
 - Step over steps over calls, including `JSR` indexed, and step out stops when the stack returns to the caller.
 - While the disk controller holds HALT, or the CPU waits in `SYNC` or `CWAI`, it is between instructions;
   breakpoints are checked when it goes on.

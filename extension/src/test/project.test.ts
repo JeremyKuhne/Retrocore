@@ -94,6 +94,7 @@ test("a Color Computer target whose cpu, its own or its project's, is the 6309 h
     assert.equal(withProjectMachine({ ...launch, target: "old" }).cpu, undefined);
     assert.equal(withProjectMachine({ ...launch, target: "old", cpu: "6309" }).cpu, "6309", "a launch may give it");
     assert.equal(withProjectMachine({ ...launch, target: "new" }).cpu, "6309");
+    assert.equal(withProjectMachine({ ...launch, target: "new", cpu: "6809" }).cpu, "6809", "which the host refuses");
     assert.equal(withProjectMachine({ ...launch, project: path.join(root, "native"), target: "coco" }).cpu, "6309");
 });
 

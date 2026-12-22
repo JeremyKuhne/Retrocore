@@ -207,8 +207,11 @@ export function withProjectMachine(configuration: Record<string, unknown>): Reco
     const machineFile = typeof target.definition.machineFile === "string" && rest.machineFile === undefined
         ? { machineFile: path.resolve(path.dirname(target.file), target.definition.machineFile) }
         : {};
-    // A Color Computer whose target's code is for the 6309 has one, as the host launches it.
-    const cpu = target.cpu === "6309" && machine?.configuration.machine === "coco" ? { cpu: target.cpu } : {};
+    // A Color Computer whose target's code is for the 6309 has one, as the host launches it; a cpu the launch gives
+    // stays, for the host to refuse the 6809.
+    const cpu = target.cpu === "6309" && rest.cpu === undefined && machine?.configuration.machine === "coco"
+        ? { cpu: target.cpu }
+        : {};
     return {
         ...rest,
         ...(machine?.configuration ?? {}),

@@ -1,8 +1,8 @@
 # Backlog: the early Macintosh (128K, 512K, Plus and SE)
 
-Status: **phase 2 started 2026-12-22.** The 128K and 512K start the Finder from a System disk; the
-[progress](#progress) section has the detail. The proposed decisions below go ahead as written unless Jeremy changes
-them; each phase ends in a review.
+Status: **phase 2 started 2026-12-22.** The 128K and 512K start the Finder from a System disk and run in the
+debugger; the [progress](#progress) section has the detail. The proposed decisions below go ahead as written unless
+Jeremy changes them; each phase ends in a review.
 
 The original Macintosh (1984) is a 68000 at 7.8336 MHz with 128 KB of memory, 64 KB of ROM, a 512-by-342
 black-and-white screen drawn from main memory, a sound generator that also reads main memory, a 6522 VIA for the
@@ -209,9 +209,9 @@ records their file names and hashes in the plans repository's `RetroCore/assets/
 
 A new machine project, `Retrocore.Machines.Macintosh`, with `MacintoshMachine`, `MacModel`, `ClassicMacBus`,
 `MacSeBus`, `MacVideo` (video, sound and disk-speed fetches), `MacAudio`, `MacKeyboard` (the serial protocol),
-`MacMouse`, `AdbTransceiver`, `AdbKeyboard` and `AdbMouse`, and `MacDebugTarget`; in `Retrocore.Machines.Chips`,
-`Iwm`, `SonyDrive`, `Ncr5380`, `ScsiBus`, `ScsiHardDisk` and `MacRealTimeClock`; and, for the SE, a new CPU project
-for the PIC1654S if decision 4 stands.
+`MacMouse`, `AdbTransceiver`, `AdbKeyboard` and `AdbMouse`; `MacDebugTarget` in `Retrocore.Hosting`; in
+`Retrocore.Machines.Chips`, `Iwm`, `SonyDrive`, `Ncr5380`, `ScsiBus`, `ScsiHardDisk` and `MacRealTimeClock`; and, for the
+SE, a new CPU project for the PIC1654S if decision 4 stands.
 
 What it reuses:
 
@@ -228,7 +228,6 @@ What is missing:
 
 - the BBU's map and timing;
 - the NCR 5380, a SCSI bus and hard disk, and partitioned disk images;
-- the real-time clock's parameter RAM file;
 - the ADB transceiver (and a PIC1654S core), the ADB keyboard and mouse;
 - trap names for the debugger and disassembler;
 - MFS and HFS readers.
@@ -269,6 +268,9 @@ What is missing:
 - **The serial ports** (phases 1 and 2): `SccSerialPort`, shared with the Lisa and the IIgs, on both channels, and
   the SCC's W/REQ as a request, on PA7. The ROM's serial driver, called by a program on a test disk, sends and receives
   at the 9600 baud setting (9,562.5) on each port and holds its output for the CTS handshake (`MacSerialPortsTests`).
+- **The debugger's launch** (phase 5): `MacDebugTarget`, for a launch's `machine` of `mac128k` or `mac512k`, with the
+  `disks`, `externalDrive`, `parameterMemory`, `time` and `sound` options, breakpoints and the call stack in the ROM and
+  RAM, and programs loaded once the ROM has set up the system (`MacDebugTargetTests`). The clients don't list it yet.
 
 ### What phase 0 found
 
@@ -378,7 +380,8 @@ Then, from the documents (and the dumps where they hold the answer):
 ### 5. The debugger
 
 - `MacDebugTarget` as the Lisa's: the 68000's registers, memory through the bus without side effects, the call stack,
-  the devices' media slots (two floppy drives, SCSI disks) that snapshot, lock and save.
+  the devices' media slots (two floppy drives, SCSI disks) that snapshot, lock and save. The 128K's and 512K's
+  target is built; the SCSI disks come with the Plus.
 - Trap names in the disassembler and call stack, and low-memory globals' names [3] [4].
 
 ### 6. Media and software

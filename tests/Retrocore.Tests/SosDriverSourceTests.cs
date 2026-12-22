@@ -29,6 +29,7 @@ public sealed class SosDriverSourceTests
     private const string Basic = "Apple3BusBasic1.23.dsk";
     private const string Utilities = "Apple3SOS1.3SysUtils.dsk";
     private const string Basic13 = "APPLE-3-WAP-bsb-19a.dsk";
+    private const string BasicQuark = "Apple3BusBasic.dsk";
     private const string Basic10 = "Apple3BusBasic1.0.dsk";
     private const string Demo = "Apple3SystemDemoUnProtected.dsk";
     private const string Utilities10 = "Apple3SOS1.0SysUtils.dsk";
@@ -128,6 +129,7 @@ public sealed class SosDriverSourceTests
         ["Printer", 100, Basic10, ".PRINTER", "35B1A1B560FDBD0C5FCB65C3797FF06FF19BA37D7736E17688726E91A20E149C", 720],
         ["Parallel", 0, Pascal, ".PRINTER", "346CF9CA00563F82BE7CF79114F8AA2C046923EED0A06ED528FF0697480C72FA", 886],
         ["Profile", 0, Utilities, ".PROFILE", "B6AEBBA0490D3091553CA7998EC8F0183A741F608FC02AC69CCF2B4FF08BBDFB", 1981],
+        ["ProfileCache", 0, BasicQuark, ".PROFILE", "83274A5BB094B0203C26ABC79E49E42B3E80935CB5B66900A75CA83DC7A59BF1", 2210],
         ["Fmtd1", 0, Utilities, ".FMTD1", "C8719107C4D9A6376F4ABFE673774CE4F3BA19F8B8E53922A6D396E76B83EE2E", 1127],
         ["Fmtd1", 110, Utilities11, ".FMTD1", "53D83282B491A640C144FC537516315771B5930AA42D990BF45A4B5D17BD9D91", 1188],
         ["Fmtd1", 100, Utilities10, ".FMTD1", "EAFC982EBAABB1B4D8D7F6138770DE80C770815B2D5942D2C72F01B3015559BE", 1188],

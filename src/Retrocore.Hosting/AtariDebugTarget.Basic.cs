@@ -13,6 +13,9 @@ namespace Retrocore.Hosting;
 // header: a FOR's variable's token or 0 for a GOSUB, the line's number and the statement's token's offset.
 internal sealed partial class AtariDebugTarget
 {
+    // The OS's DOSVEC, what it runs when there is no BASIC or cartridge.
+    private const ushort Dosvec = 0x0A;
+
     // Atari BASIC's page zero, from BasicEquates.asm.
     private const ushort Stmcur = 0x8A;
     private const ushort Runstk = 0x8E;

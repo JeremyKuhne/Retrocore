@@ -952,6 +952,7 @@ internal sealed class MainWindow : Window
                 Code("Option", 0xF2, "Option (F4)");
                 Code("Break", 0xF3, "Break (Pause)");
                 Code("System Reset", 0xF4, "System Reset (warm reset)");
+                if (HasHelp(host)) { Code("Help", 0xF5, "Help (F1)"); }
                 Joystick(first: 1);
                 Reset("Power", "Cold power cycle (Ctrl+F12 or Ctrl+Break)");
                 break;
@@ -991,7 +992,7 @@ internal sealed class MainWindow : Window
                 "c64" => "Esc: Run/Stop · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Numpad: joystick · Ctrl+F12: Reset",
                 "c128" => "Esc: Run/Stop · Tab: Tab · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Ctrl+F12: Reset",
                 "bbc" => "Esc: Escape · End: Copy · F1–F9, F10: f1–f9, f0 · Ctrl+F12: Break",
-                "atari800" => "Backspace: Back S · Home: Clear · F2–F4: Start/Select/Option · Pause: Break · Numpad: joystick · Ctrl+F12: Power",
+                "atari800" => $"Backspace: Back S · Home: Clear · {(HasHelp(host) ? "F1: Help · " : "")}F2–F4: Start/Select/Option · Pause: Break · Numpad: joystick · Ctrl+F12: Power",
                 _ => "",
             };
 
@@ -999,6 +1000,10 @@ internal sealed class MainWindow : Window
         ToolTip.SetTip(_keyboardStatus, hint.Length == 0 ? common : $"{hint} · {common}");
         PaintKeys();
     }
+
+    // Whether an Atari has the XL's and XE's HELP key.
+    private static bool HasHelp(MachineHost host) => host.Model is { } model
+        && (model.EndsWith("XL", StringComparison.Ordinal) || model.EndsWith("XE", StringComparison.Ordinal));
 
     // The latched keys show as down, in the accent colour, as the panel's pressed buttons do.
     private void PaintKeys()

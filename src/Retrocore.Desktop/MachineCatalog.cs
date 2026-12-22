@@ -230,6 +230,13 @@ internal static class MachineCatalog
         new("None", "none", "Memo Pad, or a disk's or tape's program"),
     ], "c");
 
+    private static readonly MachineChoice s_atariXlBasic = AtariBuiltInBasic("b");
+
+    private static readonly MachineChoice s_atariXeBasic = AtariBuiltInBasic("c");
+
+    private static readonly MachineChoice s_atariXlVideo = new("video", "Video",
+        [new("NTSC", "ntsc", "60 frames a second"), new("PAL", "pal", "50 frames a second")], "ntsc");
+
     private static readonly MachineChoice s_atariVideo = new("video", "Video",
         [new("NTSC", "ntsc", "60 frames a second, OS rev. B"), new("PAL", "pal", "50 frames a second, the PAL OS")], "ntsc");
 
@@ -251,6 +258,14 @@ internal static class MachineCatalog
 
     private static readonly MachineChoice s_model3Ram = new("ramKilobytes", "Memory",
         [new("48 KB", 48), new("32 KB", 32), new("16 KB", 16)], 48);
+
+    private static MachineChoice AtariBuiltInBasic(string sold) => new("basicCartridge", "BASIC",
+    [
+        new("Atari BASIC rev. C", "c", "The last revision, the XE's"),
+        new("Atari BASIC rev. B", "b", "The 600XL's and 800XL's, with its bugs"),
+        new("Atari BASIC rev. A", "a", "The first, the cartridge's"),
+        new("Off", "none", "As holding OPTION at power-on leaves it, or under a cartridge; with nothing to run, the self-test"),
+    ], sold);
 
     private static MachineChoice Slot0(string initial) => new("slot0", "Slot 0",
     [
@@ -439,6 +454,18 @@ internal static class MachineCatalog
         new("atari400", "Atari 400", "6502 at 1.79 MHz, ANTIC, GTIA, POKEY, OS rev. B, Atari BASIC and 16 KB",
             Options(("machine", "atari800"), ("model", "atari400")),
             [s_atariBasic, s_atariVideo, s_atariDrives, s_atariControllers, s_atariSound]),
+        new("atari600xl", "Atari 600XL", "6502C at 1.79 MHz, ANTIC, GTIA, POKEY, the XL OS rev. 1, built-in Atari BASIC and 16 KB",
+            Options(("machine", "atari800"), ("model", "atari600xl")),
+            [s_atariXlBasic, s_atariXlVideo, s_atariDrives, s_atariControllers, s_atariSound]),
+        new("atari800xl", "Atari 800XL", "6502C at 1.79 MHz, ANTIC, GTIA, POKEY, the XL OS rev. 2, built-in Atari BASIC and 64 KB",
+            Options(("machine", "atari800"), ("model", "atari800xl")),
+            [s_atariXlBasic, s_atariXlVideo, s_atariDrives, s_atariControllers, s_atariSound]),
+        new("atari65xe", "Atari 65XE", "6502C at 1.79 MHz, ANTIC, GTIA, POKEY, the XL OS rev. 2, built-in Atari BASIC and 64 KB",
+            Options(("machine", "atari800"), ("model", "atari65xe")),
+            [s_atariXeBasic, s_atariXlVideo, s_atariDrives, s_atariControllers, s_atariSound]),
+        new("atari130xe", "Atari 130XE", "6502C at 1.79 MHz, ANTIC, GTIA, POKEY, the XL OS rev. 2, built-in Atari BASIC and 128 KB",
+            Options(("machine", "atari800"), ("model", "atari130xe")),
+            [s_atariXeBasic, s_atariXlVideo, s_atariDrives, s_atariControllers, s_atariSound]),
         new("altair", "MITS Altair 8800", "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch disks and 64 KB",
             Options(("machine", "altair")),
             [
@@ -550,6 +577,10 @@ internal static class MachineCatalog
         ["bbca"] = new([], ["uef"], [], []),
         ["atari800"] = new(["atr", "xfd"], ["cas"], ["rom", "car"], ["xex"]),
         ["atari400"] = new(["atr", "xfd"], ["cas"], ["rom", "car"], ["xex"]),
+        ["atari600xl"] = new(["atr", "xfd"], ["cas"], ["rom", "car"], ["xex"]),
+        ["atari800xl"] = new(["atr", "xfd"], ["cas"], ["rom", "car"], ["xex"]),
+        ["atari65xe"] = new(["atr", "xfd"], ["cas"], ["rom", "car"], ["xex"]),
+        ["atari130xe"] = new(["atr", "xfd"], ["cas"], ["rom", "car"], ["xex"]),
         ["altair"] = new(["dsk"], [], [], []),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["kaypro4"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
@@ -669,6 +700,7 @@ internal static class MachineCatalog
                 "coco" => "Plugs it into the cartridge port at launch; a ROM pack can start itself",
                 "colecovision" => "Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once",
                 "adam" => "Plugs it into the cartridge slot and starts it, as the cartridge reset switch does",
+                "atari800" when machine.HasBuiltInAtariBasic => "Plugs it into the cartridge slot, over the built-in BASIC",
                 "atari800" => "Plugs it into the left slot in place of BASIC",
                 "ti99-4a" => "Plugs it in the cartridge port: a standard, paged or Mini Memory .rpk, or a ROM image of up to 8 KB at >6000",
                 _ => "Plugs it into the cartridge slot",
@@ -804,7 +836,9 @@ internal static class MachineCatalog
 
         if (choice.Option == "basicCartridge" && !Equals(value, objB: "none") && Text(configuration["cartridge"]) is not null)
         {
-            return $"{name} starts with a cartridge in BASIC's slot, so BASIC stays out.";
+            return CatalogMachine.HasBuiltInBasic(Text(configuration["model"]))
+                ? $"{name} starts with a cartridge, which covers the built-in BASIC."
+                : $"{name} starts with a cartridge in BASIC's slot, so BASIC stays out.";
         }
 
         if (choice.Option == "diskModel" && Equals(value, objB: "1541") && StartsWithDoubleSidedDisk(configuration))
@@ -923,8 +957,7 @@ internal static class MachineCatalog
 
     /// <summary>
     ///  Gets the value a launch configuration gives a setting: its own, or what it is when left out, as the debug host
-    ///  decides: the setting's default, except that disks given bring their disk controller, and a Macintosh's second
-    ///  one its external drive.
+    ///  decides (<see cref="Implied"/>).
     /// </summary>
     /// <param name="choice">The setting.</param>
     /// <param name="configuration">The launch configuration.</param>
@@ -995,12 +1028,27 @@ internal static class MachineCatalog
         _ => JsonValue.Create(value.ToString() ?? ""),
     };
 
-    private static object Implied(MachineChoice choice, JsonObject configuration) => choice.Option switch
+    /// <summary>
+    ///  Gets what a setting is when a launch configuration leaves it out, as the debug host decides.
+    /// </summary>
+    /// <param name="choice">The setting.</param>
+    /// <param name="configuration">The launch configuration; what it gives the setting itself doesn't matter.</param>
+    /// <returns>
+    ///  The setting's default, except that disks given bring their disk controller, a Macintosh's second disk its
+    ///  external drive, an Atari cartridge takes BASIC's place, and an executable leaves an XL's or XE's built-in BASIC
+    ///  off.
+    /// </returns>
+    internal static object Implied(MachineChoice choice, JsonObject configuration)
     {
-        "diskController" when StartsWithDisks(configuration) => true,
-        "externalDrive" when NamesSecondDisk(configuration) => true,
-        _ => choice.Default
-    };
+        if (choice.Option == "diskController" && StartsWithDisks(configuration)) { return true; }
+        if (choice.Option == "externalDrive" && NamesSecondDisk(configuration)) { return true; }
+
+        bool basicOff = choice.Option == "basicCartridge"
+            && (Text(configuration["cartridge"]) is not null
+                || (Text(configuration["executable"]) is not null && CatalogMachine.HasBuiltInBasic(Text(configuration["model"]))));
+
+        return basicOff ? "none" : choice.Default;
+    }
 
     // A Macintosh's second entry in disks plugs its external drive in.
     private static bool NamesSecondDisk(JsonObject configuration) => configuration["disks"] is JsonArray { Count: 2 };

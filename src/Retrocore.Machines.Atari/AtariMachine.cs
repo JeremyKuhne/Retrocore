@@ -49,6 +49,11 @@ public sealed class AtariMachine
     /// </summary>
     public const int SystemResetKey = 0xF4;
 
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for the XL and XE's HELP.
+    /// </summary>
+    public const int HelpKey = 0xF5;
+
     private static readonly string[] s_memoryAreas = Enum.GetNames<AtariMemoryArea>();
 
     private bool _irq;
@@ -443,7 +448,7 @@ public sealed class AtariMachine
     /// <inheritdoc/>
     void IKeyMatrix.Release(int key) => Hold(key, held: false);
 
-    // Holds or lets go of a console key, BREAK or SYSTEM RESET.
+    // Holds or lets go of a console key, BREAK, SYSTEM RESET or HELP.
     private bool Hold(int key, bool held)
     {
         AtariConsoleKeys console = key switch
@@ -465,6 +470,10 @@ public sealed class AtariMachine
         else if (key == SystemResetKey)
         {
             Keyboard.SystemReset = held;
+        }
+        else if (key == HelpKey && Model.IsXl)
+        {
+            if (held) { Keyboard.Press(AtariKey.Help); } else { Keyboard.Release(AtariKey.Help); }
         }
         else
         {

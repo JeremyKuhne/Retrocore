@@ -99,7 +99,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "ti99-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "ti99-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     const buttons = [new Element({ button: "0" }), new Element({ button: "1" })];
@@ -682,6 +682,18 @@ test("the VIC-20's key bar has RUN/STOP, RESTORE alone and with RUN/STOP, CLR, H
     assert.match(bar, /id="vic20-reset"[^>]*>Reset</);
 });
 
+test("only the Atari XL and XE have a HELP key", () => {
+    const { byId, window } = loadPanel();
+    const hidden = (model: string): boolean => {
+        window.dispatch("message", { data: {
+            machine: "atari800", model, rows: [""], cycles: 1, running: true,
+            video: { width: 1, height: 1, pixelFormat: "rgba", pixels: "AAAAAA==" }
+        } });
+        return (byId.get("atari-help") as Element).hidden;
+    };
+    assert.deepEqual(["Atari 800", "Atari 600XL", "Atari 130XE", "Atari 400"].map(hidden), [true, false, false, true]);
+});
+
 test("the Atari's numeric keypad is a joystick, from port 1, and with a light pen the pointer is the pen", () => {
     const { posted, screen, byId, window, frames } = loadPanel();
     const frame = (lightPen: boolean): void => window.dispatch("message", { data: {
@@ -1219,7 +1231,7 @@ test("the Atari's keys are ATASCII, its BREAK and console keys are above 127, an
 
     const html = webviewHtml("NONCE");
     const bar = html.slice(html.indexOf('<span class="keys" data-machine="atari800">'));
-    for (const [code, name] of [[240, "Start"], [241, "Select"], [242, "Option"], [243, "Break"], [244, "System Reset"]] as const) {
+    for (const [code, name] of [[240, "Start"], [241, "Select"], [242, "Option"], [243, "Break"], [244, "System Reset"], [245, "Help"]] as const) {
         assert.match(bar.slice(0, bar.indexOf("</span>")), new RegExp(`data-code="${code}"[^>]*>${name}<`), name);
     }
     assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa mac128k mac512k colecovision adam ti99-4a"/, "the Atari has the Sound button");

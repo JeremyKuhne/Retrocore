@@ -143,7 +143,7 @@ Hardware details, system sources, media formats, and launch options are covered 
   [Commodore PET 2001 and 4032](docs/Pet.md) · [Commodore VIC-20](docs/Vic20.md) · [Commodore 64](docs/C64.md) ·
   [Commodore 128](docs/C128.md) ·
   [BBC Micro Model B and Model A](docs/BbcMicro.md) ·
-  [Atari 400 and 800](docs/Atari800.md) · [Ohio Scientific Model 400](docs/Osi400.md)
+  [Atari 400, 800, XL and XE](docs/Atari800.md) · [Ohio Scientific Model 400](docs/Osi400.md)
 - **Zilog Z80:** [TRS-80 Model I](docs/Trs80ModelI.md) ·
   [TRS-80 Model III, 4, and 4P, and Model II, 12, and 16 (Z80 side)](docs/Trs80Model3And2.md) ·
   [Kaypro II and 4](docs/Kaypro.md) · [ColecoVision](docs/ColecoVision.md) and [Coleco Adam](docs/ColecoAdam.md) ·

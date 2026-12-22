@@ -201,7 +201,8 @@ internal static class KeyMap
             [Key.F8] = 140
         },
         // The Atari types ATASCII: BACK S is $7E, TAB $7F, CLEAR $7D and the cursor keys $1C-$1F; the keys that type
-        // nothing are the debug host's codes from $F0, F2-F4 for START, SELECT and OPTION, and Pause for BREAK.
+        // nothing are the debug host's codes from $F0, F2-F4 for START, SELECT and OPTION, Pause for BREAK, and F1 for the
+        // XL's HELP.
         ["atari800"] = new()
         {
             [Key.Enter] = 13,
@@ -214,6 +215,7 @@ internal static class KeyMap
             [Key.Down] = 0x1D,
             [Key.Left] = 0x1E,
             [Key.Right] = 0x1F,
+            [Key.F1] = 0xF5,
             [Key.F2] = 0xF0,
             [Key.F3] = 0xF1,
             [Key.F4] = 0xF2,

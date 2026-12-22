@@ -18,7 +18,7 @@ namespace Retrocore.Machines.Chips;
 ///    <description>
 ///     <c>z00xnn01</c>: byte n of the seconds, 0 the lowest. The document gives only x = 0 [1]; the Macintosh's ROMs
 ///     read the seconds both ways, to compare the two, and give up on the clock when they never match (the 128K's at
-///     <c>$404F8E</c>, the Plus's at <c>$40FD4E</c>).
+///     <c>$404F8E</c>, the Plus's at <c>$40FD46</c>).
 ///    </description>
 ///   </item>
 ///   <item>

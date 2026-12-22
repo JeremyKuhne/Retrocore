@@ -40,9 +40,10 @@ namespace Retrocore.Machines.Macintosh;
 ///   are always in step here, and the phase bit reads 0.
 ///  </para>
 ///  <para>
-///   An undriven bus reads as 1s here; what it reads as on the board isn't documented. The clock's one-second line, the
-///   VIA's CA2, falls as the second is counted and rises half a second later; the documents give only the second's
-///   length. The 68000's <c>RESET</c> instruction doesn't reach the chips, whose reset line it pulls on the board.
+///   An undriven bus reads as 1s here, as does the clock's data line while the clock is disabled; what they read as on
+///   the board isn't documented. The clock's one-second line, the VIA's CA2, falls as the second is counted and rises
+///   half a second later; the documents give only the second's length. The 68000's <c>RESET</c> instruction doesn't
+///   reach the chips, whose reset line it pulls on the board.
 ///  </para>
 ///  <para>
 ///   References: [1] schematic 050-0073-C (Apple, 1983); [2] the equations of the board's PALs, decoded from the fuse
@@ -174,7 +175,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// <remarks>
     ///  <para>
     ///   IPL0 is the VIA's request only while the serial controller has none (the TSG PAL). Level 3, which the Guide's
-    ///   table 3-1 says shows very briefly as that takes hold, isn't modeled.
+    ///   table 3-1 says can appear only very briefly before it reverts to level 2, isn't modeled.
     ///  </para>
     /// </remarks>
     public int InterruptLevel =>

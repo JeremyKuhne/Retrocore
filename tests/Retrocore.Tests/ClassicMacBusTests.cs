@@ -360,7 +360,7 @@ public class ClassicMacBusTests
 
         bus.RealTimeClock.Ram[0x12] = 0x9A;
         ReadClock(bus, 0xA9).Should().Be(0x9A);
-        (ReadByte(bus, ViaPortB) & 1).Should().Be(1, "the clock, disabled, leaves its line high");
+        (ReadByte(bus, ViaPortB) & 1).Should().Be(1, "the disabled clock no longer drives the last bit, a 0");
     }
 
     /// <summary>
@@ -402,7 +402,7 @@ public class ClassicMacBusTests
             value = (value << 1) | (ReadByte(bus, ViaPortB) & 1);
         }
 
-        WriteByte(bus, ViaPortB, 0x04);
+        WriteByte(bus, ViaPortB, 0x06);
         return (byte)value;
     }
 

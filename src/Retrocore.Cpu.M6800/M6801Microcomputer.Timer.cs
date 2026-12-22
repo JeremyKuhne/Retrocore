@@ -22,8 +22,9 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
     private byte _timerControl;
     private byte _timerFlagsArmed;
     private byte _counterBuffer;
+    private byte _counterPresetHigh;
     private bool _counterPreset;
-    private bool _compareInhibited;
+    private int _compareInhibited;
     private bool _captureInhibited;
     private bool _capturePending;
     private bool _lastCaptureInput;
@@ -44,8 +45,9 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
         _timerControl = 0;
         _timerFlagsArmed = 0;
         _counterBuffer = 0;
+        _counterPresetHigh = 0;
         _counterPreset = false;
-        _compareInhibited = false;
+        _compareInhibited = 0;
         _captureInhibited = false;
         _capturePending = false;
         _lastCaptureInput = (_pins.ReadPort(2) & 0x01) != 0;
@@ -54,6 +56,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
     // The counter, the compare and the capture all act on E's negative half cycle, after the cycle's bus access.
     private void TickTimer()
     {
+        bool counted = !_counterPreset;
         if (_counterPreset)
         {
             _counterPreset = false;
@@ -63,14 +66,15 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
             _counter++;
         }
 
-        if (_counter == 0xFFFF)
+        // The MC6801's manual sets the flag at $FFFF, the HD6301V1's handbook at $0000 "as a result of counting-up".
+        if (_isHd6301 ? counted && _counter == 0 : _counter == 0xFFFF)
         {
             _timerControl |= OverflowFlag;
         }
 
-        if (_compareInhibited)
+        if (_compareInhibited > 0)
         {
-            _compareInhibited = false;
+            _compareInhibited--;
         }
         else if (_counter == _compare)
         {
@@ -123,10 +127,22 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
         return (byte)(_capture >> 8);
     }
 
-    private void PresetCounter()
+    private void PresetCounter(byte value)
     {
         _counter = 0xFFF8;
         _counterPreset = true;
+        _counterPresetHigh = value;
+        if (_isHd6301) { _compareInhibited = 1; }
+    }
+
+    // The HD6301V1 loads both bytes with the low one, where the MC6801 can only be preset to $FFF8. The handbook
+    // inhibits the compare "in same manner" as for a write to the compare register: the model does so for the cycles
+    // that write the counter.
+    private void WriteCounterLow(byte value)
+    {
+        _counter = (ushort)((_counterPresetHigh << 8) | value);
+        _counterPreset = true;
+        _compareInhibited = 1;
     }
 
     private void WriteCompare(bool high, byte value)
@@ -135,7 +151,9 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
         if (high)
         {
             _compare = (ushort)((value << 8) | (_compare & 0xFF));
-            _compareInhibited = true;
+
+            // The HD6301V1 also holds the compare off in the cycle after, where STD writes the low byte.
+            _compareInhibited = _isHd6301 ? 2 : 1;
         }
         else
         {

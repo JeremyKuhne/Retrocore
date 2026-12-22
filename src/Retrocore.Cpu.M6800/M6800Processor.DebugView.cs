@@ -10,7 +10,12 @@ public sealed partial class M6800Processor<TBus> : ICpuDebugView
 {
     /// <inheritdoc/>
     InstructionSet ICpuDebugView.InstructionSet =>
-        Model == M6800Model.Mc6801 ? M6800Isa.M6801InstructionSet : M6800Isa.InstructionSet;
+        Model switch
+        {
+            M6800Model.Mc6801 => M6800Isa.M6801InstructionSet,
+            M6800Model.Hd6301V1 => M6800Isa.HD6301InstructionSet,
+            _ => M6800Isa.InstructionSet
+        };
 
     /// <inheritdoc/>
     uint ICpuDebugView.ProgramCounter => _state.Registers.PC;

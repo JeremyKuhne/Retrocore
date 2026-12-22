@@ -1,7 +1,8 @@
 # Backlog: the 68000 Atari computers (ST, Mega ST, STacy, STE, Mega STE and ST Book)
 
-Status: **planned and started 2026-12-22.** Phase 1's `Mk68901`, YM2149 and `Rp5c15` are built; no machine is yet. The
-proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
+Status: **planned and started 2026-12-22.** Phase 1's chips are built, but for the 68000's bus signals; no
+machine is yet. The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a
+review.
 
 The Atari 520ST (1985) is an 8 MHz 68000 with 512 KB of memory, a 192 KB ROM holding TOS (the GEM desktop on a GEMDOS,
 BIOS and XBIOS), a bitmap of 320 × 200 in 16 colors, 640 × 200 in 4 or 640 × 400 in black and white read from main
@@ -189,12 +190,11 @@ and [30]'s parts list the STE's 1.62; the other pairings are MAME's.
    the same classes with their additions.
 4. **Shared chips go in `Retrocore.Machines.Chips`:** a new `Mk68901`, `Rp5c15` and `Lmc1992`; the YM2149 as a model of
    `Ay38910`, with its 32-step envelope; the WD1772 as a model of `WesternDigitalFloppyDiskController`, with its step
-   rates and the motor-on and spin-up status that controller still lacks. The blitter and the DMA chip are Atari's and
-   stay in the machine project.
+   rates and its motor-on and spin-up status. The blitter and the DMA chip are Atari's and stay in the machine project.
 5. **The keyboard runs its own firmware.** Programs load their own code into the keyboard's processor, which a model of
    the protocol can't run. So `Retrocore.Cpu.M6800` gains the HD6301V1: its added instructions, its illegal-instruction
    trap and its own cycle counts [21], and `M6801Microcomputer`, whose ports, timer and serial interface it shares,
-   takes its 4 KB ROM at `$F000` where it now takes only the 6801's 2 KB.
+   takes its 4 KB ROM at `$F000`.
 6. **The debugger learns TOS.** `TRAP #1`, `#2`, `#13` and `#14` and the Line-A words disassemble with the names of
    their GEMDOS, GEM, BIOS, XBIOS and Line-A calls, and the call stack steps through them [9]-[13]. A Line-A word holds
    its call's number, as a Macintosh trap does. After a `TRAP`, a GEMDOS, BIOS or XBIOS call's number is the first word
@@ -296,8 +296,10 @@ used.
 - `Mk68901`: its interrupt priorities, vectors and end-of-interrupt modes, the timers' delay, event and pulse modes,
   and the serial port [18]. Done, but for the serial port's synchronous format.
 - The YM2149's envelope and levels [19]: done, as `Ay38910Model.Ym2149`.
-- The WD1772's rates, motor and spin-up [4].
-- The HD6301V1 and its 4 KB ROM, checked against Hitachi's tables [21] and by its firmware's traces in MAME.
+- The WD1772's rates, motor and spin-up [4]: done, as a model of `WesternDigitalFloppyDiskController`. Its two fast step
+  rates follow Atari's BIOS documents, which disagree with Western Digital's sheet.
+- The HD6301V1 and its 4 KB ROM, checked against Hitachi's tables [21] and by its firmware's traces in MAME: done, as
+  `M6800Model.Hd6301V1`; the firmware matches MAME's through its self-tests, up to its first read of the counter.
 - `Rp5c15` [20]: done.
 - In the 68000 core, the `RESET` signal, interrupt sampling and giving up the bus, from Motorola's manual.
 

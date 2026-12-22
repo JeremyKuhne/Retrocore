@@ -287,7 +287,7 @@ warning.
 - From a `.cpu Z80` line to the next `.cpu` of another CPU, the Z80's mnemonics
   (including `SLL`), its registers anywhere in an operand (`AF'` included) and
   the condition after a jump, call or return.
-- From a `.cpu M6800`, `.cpu M6801`, `.cpu M6809` or `.cpu HD6309` line to the next
+- From a `.cpu M6800`, `.cpu M6801`, `.cpu HD6301`, `.cpu M6809` or `.cpu HD6309` line to the next
   `.cpu`, the selected CPU's mnemonics and registers.
 - From a `.cpu I8080` or `.cpu I8085` line to the next `.cpu` of another CPU,
   Intel's mnemonics and registers, `M` and `PSW` included.
@@ -441,8 +441,8 @@ The native dialect, Retrocore's own, is specified in
 
 - Labels end with a colon, constants are `Name = value`, and data is `.byte`, `.word`, `.res` and the like.
 - Expressions use `$hex`, `%binary` and `'c'` with C's operator precedence, and `*` is the current address.
-- `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `M6800`, `M6801`, `M6809`, `HD6309`,
-  `M68000`, `TMS9900`, `GPL`, `I8080`, `I8085` or `W65C816`; one source may switch between families. W65C816 has
+- `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `M6800`, `M6801`, `HD6301`, `M6809`,
+  `HD6309`, `M68000`, `TMS9900`, `GPL`, `I8080`, `I8085` or `W65C816`; one source may switch between families. W65C816 has
   [assembly with explicit immediate widths and disassembly](../docs/NativeAssembly.md#w65c816-tooling) and mnemonic
   completions; an Apple IIgs launch runs it, and projects cannot target it. For standalone editor analysis of code above `$FFFF`, give it a section at
   the desired address.

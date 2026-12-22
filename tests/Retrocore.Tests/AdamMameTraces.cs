@@ -259,7 +259,9 @@ internal static class AdamMameTraces
                 mcu.StepCycle();
             }
 
+            // An HD6301V1 can finish an instruction in the cycle that fetches it.
             ulong cycles = mcu.CycleCount - start;
+            M6800Registers r = mcu.Processor.Registers;
             mcu.StepCycle();
             if (!mcu.Processor.LastCycle.IsOpcodeFetch)
             {
@@ -267,7 +269,6 @@ internal static class AdamMameTraces
                 continue;
             }
 
-            M6800Registers r = mcu.Processor.Registers;
             rows.Add(new(cycles, r.A, r.B, r.X, r.S, r.CC, (ushort)mcu.Processor.LastCycle.Address));
         }
 

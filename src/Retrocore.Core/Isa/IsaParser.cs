@@ -767,11 +767,6 @@ public static partial class IsaParser
             throw Error(number, "'reverse-fields' requires two byte fields.");
         }
 
-        if (registerRelative && fields.Count != 1)
-        {
-            throw Error(number, "A register-relative form needs one offset field.");
-        }
-
         if (role != OperandRole.Pointer && (pointerBank != IsaBankSource.None || addressBank == IsaBankSource.Pointer))
         {
             throw Error(number, "'pointer-bank=' and 'bank=pointer' need the 'pointer' role.");
@@ -827,6 +822,11 @@ public static partial class IsaParser
             FieldMessage = message,
             ExtensionOrder = order
         };
+
+        if (registerRelative && fields.Count != result.AddressField + 1)
+        {
+            throw Error(number, "A register-relative form needs one offset field, after an immediate one if there is any.");
+        }
 
         if (result.IsBankQualified
             && (fields.Exists(static field => field is OperandFieldKind.Restart or OperandFieldKind.RestartNumber)

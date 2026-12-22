@@ -22,6 +22,11 @@ public static partial class M6800Isa
     public const string M6801Name = "M6801";
 
     /// <summary>
+    ///  The name used to select the HD6301V1's instruction set, which the HD6303R shares.
+    /// </summary>
+    public const string HD6301Name = "HD6301";
+
+    /// <summary>
     ///  Gets the parsed description.
     /// </summary>
     public static IsaDescription Description => Parsed.Description;
@@ -35,4 +40,9 @@ public static partial class M6800Isa
     ///  Gets the MC6801's instruction set.
     /// </summary>
     public static InstructionSet M6801InstructionSet => Parsed.M6801Set;
+
+    /// <summary>
+    ///  Gets the HD6301V1's instruction set.
+    /// </summary>
+    public static InstructionSet HD6301InstructionSet => Parsed.HD6301Set;
 }

@@ -28,6 +28,13 @@ namespace Retrocore.Cpu.M6800;
 ///   <typeparamref name="TBus"/> sees whole reads and writes), mode 0's external reset vector during the first two
 ///   cycles, and standby power.
 ///  </para>
+///  <para>
+///   As <see cref="M6800Model.Hd6301V1"/> it is Hitachi's HD6301V1 (or HD6303R, without the ROM), from the HD6301V1's
+///   chapters of the HD6301/HD6303 Series Handbook (1989): 4K of ROM at $F000, its own processor, a counter that a
+///   double-byte store sets to any value, an overflow flag set at $0000, and a compare held off for one cycle
+///   longer (2.5). Its mode 1 has no internal ROM and puts the address's low byte on port 1, and its mode 4 is its
+///   mode 2 (Table 2-1-1). The MC6801's behavior stands where the handbook adds nothing.
+///  </para>
 /// </remarks>
 /// <typeparam name="TBus">The external bus, used in the expanded modes.</typeparam>
 /// <typeparam name="TPins">What the ports' pins connect to.</typeparam>
@@ -36,12 +43,18 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     where TPins : IM6801Pins
 {
     /// <summary>
-    ///  The size of the internal mask ROM.
+    ///  The size of the MC6801's internal mask ROM, at $F800.
     /// </summary>
     public const int RomSize = 0x800;
 
-    private const ushort RomStart = 0xF800;
+    /// <summary>
+    ///  The size of the HD6301V1's internal mask ROM, at $F000.
+    /// </summary>
+    public const int Hd6301V1RomSize = 0x1000;
+
     private readonly byte[] _rom;
+    private readonly int _romStart;
+    private readonly bool _isHd6301;
     private readonly byte[] _ram = new byte[128];
     private readonly M6800Processor<M6801InternalBus<TBus, TPins>> _cpu;
     private TBus _bus;
@@ -59,18 +72,43 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     /// <param name="pins">What the ports connect to. A struct is stored by value.</param>
     /// <param name="rom">The 2K mask ROM, or empty for an MC6803.</param>
     public M6801Microcomputer(TBus bus, TPins pins, ReadOnlySpan<byte> rom)
+        : this(bus, pins, rom, M6800Model.Mc6801)
+    {
+    }
+
+    /// <summary>
+    ///  Creates a microcomputer of the given model, as the other constructor does.
+    /// </summary>
+    /// <param name="bus">The external bus. A struct bus is stored by value.</param>
+    /// <param name="pins">What the ports connect to. A struct is stored by value.</param>
+    /// <param name="rom">The mask ROM: 2K for an MC6801, 4K for an HD6301V1, or empty for an MC6803 or HD6303R.</param>
+    /// <param name="model"><see cref="M6800Model.Mc6801"/> or <see cref="M6800Model.Hd6301V1"/>.</param>
+    public M6801Microcomputer(TBus bus, TPins pins, ReadOnlySpan<byte> rom, M6800Model model)
     {
         ArgumentNullException.ThrowIfNull(bus);
         ArgumentNullException.ThrowIfNull(pins);
-        if (rom.Length is not (0 or RomSize))
+        if (model is not (M6800Model.Mc6801 or M6800Model.Hd6301V1))
         {
-            throw new ArgumentException("The MC6801's ROM is 2K, or empty for an MC6803.", nameof(rom));
+            throw new ArgumentOutOfRangeException(nameof(model), "The MC6800 is not a microcomputer.");
         }
+
+        _isHd6301 = model == M6800Model.Hd6301V1;
+        int size = _isHd6301 ? Hd6301V1RomSize : RomSize;
+        if (rom.Length != 0 && rom.Length != size)
+        {
+            throw new ArgumentException(
+                _isHd6301
+                    ? "The HD6301V1's ROM is 4K, or empty for an HD6303R."
+                    : "The MC6801's ROM is 2K, or empty for an MC6803.",
+                nameof(rom));
+        }
+
+        _romStart = 0x10000 - size;
 
         _bus = bus;
         _pins = pins;
         _rom = rom.ToArray();
-        _cpu = new(new M6801InternalBus<TBus, TPins>(this), M6800Model.Mc6801);
+        _cpu = new(new M6801InternalBus<TBus, TPins>(this), model);
         ResetPeripherals();
     }
 
@@ -206,9 +244,9 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
         bool reset = _cpu.IsResetting;
         for (int index = 0; index < maximumCycles; index++)
         {
-            bool waiting = _cpu.IsWaiting && _cpu.IsInstructionBoundary;
+            bool waiting = (_cpu.IsWaiting && _cpu.IsInstructionBoundary) || _cpu.IsSleeping;
             StepCycle();
-            if (waiting && _cpu.IsWaiting)
+            if (waiting && (_cpu.IsWaiting || _cpu.IsSleeping))
             {
                 return new() { Stop = StepStop.Waiting, Cycles = CycleCount - start };
             }
@@ -246,7 +284,21 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
         UpdateSignals();
     }
 
-    private bool IsSingleChip => Mode is 4 or 7;
+    private bool IsSingleChip => Mode == 7 || IsRamTest;
+
+    // The MC6801's mode 4 is a single-chip test of its RAM. The HD6301V1's is the same as its mode 2.
+    private bool IsRamTest => Mode == 4 && !_isHd6301;
+
+    // The HD6301V1's mode 1 puts the address's low byte on port 1, so port 1 and its registers are not the chip's.
+    private bool HasPort1 => Mode != 1 || !_isHd6301;
+
+    /// <summary>
+    ///  Gets whether an opcode can be fetched from an address. The HD6301V1 traps one from its registers' addresses or
+    ///  from those its mode leaves unused (the handbook's Table 2-13-1).
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>Whether the address is memory, inside or outside the chip.</returns>
+    internal bool CanFetch(ushort address) => address >= 0x20 && Decode(address) != M6801Region.Unusable;
 
     /// <summary>
     ///  Reads a byte as the processor sees it, with the side effects of reading a register.
@@ -259,7 +311,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
         {
             case M6801Region.Register: return ReadRegister(address);
             case M6801Region.Ram: return _ram[address & 0x7F];
-            case M6801Region.Rom: return _rom[address - RomStart];
+            case M6801Region.Rom: return _rom[address - _romStart];
             case M6801Region.External: return _bus.Read(address);
             default: return 0xFF;
         }
@@ -277,7 +329,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     {
         M6801Region.Register => PeekRegister(address),
         M6801Region.Ram => _ram[address & 0x7F],
-        M6801Region.Rom => _rom[address - RomStart],
+        M6801Region.Rom => _rom[address - _romStart],
         M6801Region.External when _bus is IM6801PeekBus peek => peek.Peek(address),
         _ => 0xFF
     };
@@ -311,8 +363,9 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
         {
             bool external = address switch
             {
-                0x04 or 0x06 or 0x0F => Mode is not (4 or 7),
-                0x05 or 0x07 => Mode <= 3,
+                0x00 or 0x02 => !HasPort1,
+                0x04 or 0x06 or 0x0F => !IsSingleChip,
+                0x05 or 0x07 => Mode <= 4 && !IsRamTest,
                 _ => false
             };
 
@@ -329,19 +382,20 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
 
         return Mode switch
         {
-            7 or 4 => M6801Region.Unusable,
+            _ when IsSingleChip => M6801Region.Unusable,
             5 => address is >= 0x0100 and <= 0x01FF ? M6801Region.External : M6801Region.Unusable,
             _ => M6801Region.External
         };
     }
 
-    // Mode 3 has no internal RAM; in mode 4 it answers for any high byte, so it also holds the vectors.
+    // Mode 3 has no internal RAM; in the MC6801's mode 4 it answers for any high byte, so it also holds the vectors.
     private bool IsRam(ushort address) =>
-        Mode != 3 && (_ramControl & RamEnable) != 0 && (Mode == 4 ? (address & 0xFF) >= 0x80 : address is >= 0x80 and <= 0xFF);
+        Mode != 3 && (_ramControl & RamEnable) != 0 && (IsRamTest ? (address & 0xFF) >= 0x80 : address is >= 0x80 and <= 0xFF);
 
-    // Modes 2, 3 and 4 have no internal ROM; mode 1 takes its vectors from outside.
+    // Modes 2, 3 and 4 have no internal ROM; mode 1 takes its vectors from outside, and has no
+    // internal ROM at all on the HD6301V1.
     private bool IsRom(ushort address) =>
-        address >= RomStart && _rom.Length != 0 && Mode is 0 or 1 or 5 or 6 or 7 && (Mode != 1 || address < 0xFFF0);
+        address >= _romStart && _rom.Length != 0 && Mode is 0 or 1 or 5 or 6 or 7 && (Mode != 1 || (address < 0xFFF0 && !_isHd6301));
 
     private void UpdateSignals()
     {

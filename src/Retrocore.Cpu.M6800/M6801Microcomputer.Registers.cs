@@ -62,8 +62,8 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
             case 0x0E: return (byte)_capture;
             case 0x0F:
                 _port3FlagArmed = (_port3Control & Port3InputFlag) != 0;
-                return _port3Control;
-            case 0x10: return _rateControl;
+                return Port3Status;
+            case 0x10: return _isHd6301 ? (byte)0xFF : _rateControl;
             case 0x11:
                 _serialFlagsArmed = (byte)(_serialStatus & SerialFlags);
                 return _serialStatus;
@@ -80,7 +80,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
         0x08 => _timerControl,
         0x09 => (byte)(_counter >> 8),
         0x0D => (byte)(_capture >> 8),
-        0x0F => _port3Control,
+        0x0F => Port3Status,
         0x11 => _serialStatus,
         0x12 => _receiveData,
         _ => ReadRegister(address)
@@ -98,7 +98,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
                 break;
             case 0x02 or 0x03 or 0x07:
                 _data[address == 0x07 ? 3 : address - 2] = value;
-                if (address == 0x03 && Mode == 4 && (value & 0x20) != 0)
+                if (address == 0x03 && IsRamTest && (value & 0x20) != 0)
                 {
                     // Writing 1 to PC0 changes mode 4 to mode 5 without a reset.
                     Mode = 5;
@@ -110,7 +110,8 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
             case 0x08:
                 _timerControl = (byte)((_timerControl & TimerFlags) | (value & ~TimerFlags));
                 break;
-            case 0x09: PresetCounter(); break;
+            case 0x09: PresetCounter(value); break;
+            case 0x0A when _isHd6301: WriteCounterLow(value); break;
             case 0x0B or 0x0C: WriteCompare(address == 0x0B, value); break;
             case 0x0F:
                 _port3Control = (byte)((_port3Control & Port3InputFlag) | (value & ~Port3InputFlag));
@@ -121,6 +122,10 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
             case 0x14: _ramControl = (byte)(value & 0xC0); break;
         }
     }
+
+    // The HD6301V1's unused bits read as 1s (the handbook's Table 2-2-1), and its rate and mode control register, which
+    // can only be written, as $FF (7.1).
+    private byte Port3Status => _isHd6301 ? (byte)(_port3Control | 0x27) : _port3Control;
 
     private byte ReadPort3()
     {
@@ -192,7 +197,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
                 value = (byte)((value & ~0x04) | (_clockOut ? 0x04 : 0));
             }
         }
-        else if ((port == 3 && !IsSingleChip) || (port == 4 && Mode is not (4 or 7)))
+        else if (IsBusPort(port))
         {
             // Ports 3 and 4 carry the external bus in the expanded modes; port 4's bits set as inputs stay readable in
             // modes 5 and 6, where its outputs are address lines.
@@ -203,10 +208,19 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
         return driven;
     }
 
+    // Whether the mode gives a port to the external bus.
+    private bool IsBusPort(int port) =>
+        port switch
+        {
+            1 => !HasPort1,
+            3 or 4 => !IsSingleChip,
+            _ => false
+        };
+
     private void UpdatePort(int port)
     {
         byte driven = DrivenBits(port, out byte value);
-        if ((port == 3 && !IsSingleChip) || (port == 4 && Mode is not (4 or 7))) { return; }
+        if (IsBusPort(port)) { return; }
         int output = (driven << 8) | value;
         if (_lastOutput[port - 1] == output) { return; }
         _lastOutput[port - 1] = output;

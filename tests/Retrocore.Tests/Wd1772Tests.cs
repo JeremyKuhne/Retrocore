@@ -1,0 +1,300 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
+using Retrocore.Media.Floppy;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The WD1772 as Western Digital's WD1770/1772 data sheet describes it, where it differs from a WD179x: the motors, the
+///  status register's bits 7 and 5, the forced interrupt, and the step rates Atari's documents give.
+/// </summary>
+[TestClass]
+public class Wd1772Tests
+{
+    private const int Millisecond = 1000;
+    private const int Revolution = 200 * Millisecond;
+
+    private const byte Busy = 0x01;
+    private const byte TrackZero = 0x04;
+    private const byte NotFound = 0x10;
+    private const byte SpunUp = 0x20;
+    private const byte WriteProtected = 0x40;
+    private const byte MotorOn = 0x80;
+
+    /// <summary>
+    ///  A command that finds the motors stopped starts them and waits six index pulses; bit 5 then shows the spin-up
+    ///  done. Ten pulses after the command they stop, and bit 7 with them.
+    /// </summary>
+    [TestMethod]
+    public void ACommandSpinsTheMotorsUp()
+    {
+        WesternDigitalFloppyDiskController chip = Create();
+        chip.MotorOn.Should().BeFalse();
+        chip.Write(0, 0x00);
+        chip.Peek(0).Should().Be(Busy | TrackZero | MotorOn | 0x02, "the index hole is at the head as the disk starts");
+        chip.Advance((5 * Revolution) - Millisecond);
+        (chip.Peek(0) & (Busy | SpunUp)).Should().Be(Busy);
+        chip.Advance(2 * Millisecond);
+        chip.InterruptRequest.Should().BeTrue();
+        chip.Peek(0).Should().Be(TrackZero | SpunUp | MotorOn | 0x02);
+
+        // The next command starts at once.
+        chip.Write(0, 0x00);
+        chip.InterruptRequest.Should().BeFalse();
+        chip.Advance(Millisecond);
+        chip.InterruptRequest.Should().BeTrue();
+
+        chip.Advance((10 * Revolution) - (3 * Millisecond));
+        chip.MotorOn.Should().BeTrue();
+        chip.Advance(2 * Millisecond);
+        chip.MotorOn.Should().BeFalse();
+        (chip.Read(0) & (MotorOn | SpunUp)).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  The h bit skips the spin-up sequence, so its bit doesn't show.
+    /// </summary>
+    [TestMethod]
+    public void TheHBitSkipsTheSpinUp()
+    {
+        WesternDigitalFloppyDiskController chip = Create();
+        chip.Write(0, 0x08);
+        chip.Advance(Millisecond);
+        (chip.Peek(0) & (Busy | SpunUp | MotorOn)).Should().Be(MotorOn);
+    }
+
+    /// <summary>
+    ///  The two low bits of a step command are Atari's rates: 6, 12, 2 and 3 ms.
+    /// </summary>
+    /// <param name="rate">The bits.</param>
+    /// <param name="milliseconds">The time of a step.</param>
+    [TestMethod]
+    [DataRow(0, 6)]
+    [DataRow(1, 12)]
+    [DataRow(2, 2)]
+    [DataRow(3, 3)]
+    public void TheStepRatesAreAtaris(int rate, int milliseconds)
+    {
+        WesternDigitalFloppyDiskController chip = Create();
+        chip.Write(3, 10);
+        chip.Write(0, (byte)(0x18 | rate));
+        chip.Advance((10 * milliseconds * Millisecond) - 100);
+        chip.IsBusy.Should().BeTrue();
+        chip.Advance(200);
+        chip.IsBusy.Should().BeFalse();
+        chip.Cylinder(0).Should().Be(10);
+        chip.Track.Should().Be(10);
+    }
+
+    /// <summary>
+    ///  With no disk no index pulse comes, so a command waits, and the motors run on after it; a disk put in lets the
+    ///  pulses be counted.
+    /// </summary>
+    [TestMethod]
+    public void TheMotorsWaitForAnIndexPulse()
+    {
+        WesternDigitalFloppyDiskController chip = Create();
+        FloppyDisk? disk = chip.Disk(0);
+        chip.Insert(0, disk: null);
+        chip.Write(0, 0x00);
+        chip.Advance(50 * Revolution);
+        chip.IsBusy.Should().BeTrue();
+        chip.Write(0, 0xD0);
+        chip.IsBusy.Should().BeFalse();
+        chip.InterruptRequest.Should().BeFalse();
+        chip.Advance(50 * Revolution);
+        chip.MotorOn.Should().BeTrue();
+
+        // Four pulses, then none while no drive is selected, then the other six.
+        chip.Insert(0, disk);
+        chip.Advance((4 * Revolution) - 1);
+        chip.SelectDrive(-1, 0);
+        chip.Advance(50 * Revolution);
+        chip.MotorOn.Should().BeTrue();
+        chip.SelectDrive(0, 1);
+        chip.Side.Should().Be(1);
+        chip.Advance(5 * Revolution);
+        chip.MotorOn.Should().BeTrue();
+        chip.Advance(2 * Revolution);
+        chip.MotorOn.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A Restore with no drive selected gives up after 255 steps, and says so only if the command asks for a verify.
+    /// </summary>
+    /// <param name="command">The Restore.</param>
+    /// <param name="error">The seek error bit after it.</param>
+    [TestMethod]
+    [DataRow(0x0B, 0)]
+    [DataRow(0x0F, NotFound)]
+    public void ARestoreWithoutADriveFails(int command, int error)
+    {
+        WesternDigitalFloppyDiskController chip = Create();
+        chip.SelectDrive(-1, 0);
+        chip.Write(0, (byte)command);
+        chip.Advance((255 * 3 * Millisecond) - 100);
+        chip.IsBusy.Should().BeTrue();
+        chip.Advance(200);
+        chip.IsBusy.Should().BeFalse();
+        (chip.Peek(0) & (NotFound | TrackZero)).Should().Be(error);
+    }
+
+    /// <summary>
+    ///  A read finds its sector and hands over its bytes; one that isn't there is not found after five index pulses.
+    ///  The status after either has the motors in bit 7.
+    /// </summary>
+    [TestMethod]
+    public void ASectorIsReadOrNotFound()
+    {
+        WesternDigitalFloppyDiskController chip = Create();
+        chip.Write(2, 2);
+        chip.Write(0, 0x80);
+        List<byte> read = [];
+        for (int cycle = 0; cycle < 8 * Revolution && chip.IsBusy; cycle++)
+        {
+            chip.Tick();
+            if (chip.DataRequest) { read.Add(chip.Read(3)); }
+        }
+
+        read.Should().Equal(Enumerable.Repeat((byte)2, 512));
+        chip.Read(0).Should().Be(MotorOn);
+
+        chip.Write(2, 10);
+        chip.Write(0, 0x80);
+        chip.Advance(4 * Revolution);
+        chip.IsBusy.Should().BeTrue();
+        chip.Advance(Revolution + Millisecond);
+        chip.Read(0).Should().Be(MotorOn | NotFound);
+    }
+
+    /// <summary>
+    ///  A verify whose track isn't there looks for it for five index pulses.
+    /// </summary>
+    [TestMethod]
+    public void AVerifyLooksForFiveTurns()
+    {
+        WesternDigitalFloppyDiskController chip = Create();
+        chip.Write(3, 1);
+        chip.Write(0, 0x1E);
+        chip.Advance(4 * Revolution);
+        chip.IsBusy.Should().BeTrue();
+        chip.Advance(Revolution + (40 * Millisecond));
+        chip.IsBusy.Should().BeFalse();
+        (chip.Read(0) & NotFound).Should().Be(NotFound);
+
+        // A pulse while the head settles doesn't count.
+        chip = Create();
+        chip.Write(0, 0x08);
+        chip.Advance(Revolution - (20 * Millisecond));
+        chip.Write(3, 1);
+        chip.Write(0, 0x1E);
+        chip.Advance(15 * Millisecond);
+        chip.Activity(0).Should().Be(DeviceActivity.Seeking);
+        chip.Advance((5 * Millisecond) + (5 * Revolution) - Millisecond);
+        chip.IsBusy.Should().BeTrue();
+        chip.Advance(2 * Millisecond);
+        chip.IsBusy.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A write to a protected disk ends once the chip looks at the line, without asking for data.
+    /// </summary>
+    /// <param name="command">Write sector or write track.</param>
+    [TestMethod]
+    [DataRow(0xA8)]
+    [DataRow(0xF8)]
+    public void AProtectedDiskRefusesAWrite(int command)
+    {
+        WesternDigitalFloppyDiskController chip = Create();
+        chip.Insert(0, new FloppyDisk { IsWriteProtected = true });
+        chip.Write(0, (byte)command);
+        chip.IsBusy.Should().BeTrue();
+        chip.DataRequest.Should().BeFalse();
+        chip.Advance(100);
+        chip.IsBusy.Should().BeFalse();
+        chip.InterruptRequest.Should().BeTrue();
+        chip.Read(0).Should().Be(MotorOn | WriteProtected);
+    }
+
+    /// <summary>
+    ///  $D8 interrupts and holds INTRQ through status reads, until $D0 lets one clear it; $D4 interrupts at each index
+    ///  pulse.
+    /// </summary>
+    [TestMethod]
+    public void AForcedInterruptHoldsUntilD0()
+    {
+        WesternDigitalFloppyDiskController chip = Create();
+        chip.Write(0, 0xD8);
+        chip.InterruptRequest.Should().BeTrue();
+        chip.Read(0);
+        chip.InterruptRequest.Should().BeTrue();
+        chip.Write(0, 0xD4);
+        chip.Read(0);
+        chip.InterruptRequest.Should().BeTrue("only $D0 lets it go");
+        chip.Write(0, 0xD0);
+        chip.InterruptRequest.Should().BeTrue();
+        chip.Read(0);
+        chip.InterruptRequest.Should().BeFalse();
+
+        chip.Write(0, 0x08);
+        chip.Advance(10 * Millisecond);
+        chip.InterruptRequest.Should().BeTrue();
+        chip.Write(0, 0xD4);
+        for (int turn = 0; turn < 3; turn++)
+        {
+            chip.InterruptRequest.Should().BeFalse();
+            chip.Advance(Revolution);
+            chip.InterruptRequest.Should().BeTrue();
+            chip.Read(0);
+        }
+
+        chip.Write(0, 0xD0);
+        chip.Advance(2 * Revolution);
+        chip.InterruptRequest.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A captured state goes on as the original does, the motors' count with it.
+    /// </summary>
+    [TestMethod]
+    public void ACapturedStateGoesOn()
+    {
+        WesternDigitalFloppyDiskController chip = Create();
+        chip.Write(0, 0x00);
+        chip.Advance(7 * Revolution);
+        WesternDigitalFloppyDiskController copy = Create();
+        copy.Insert(0, chip.Disk(0));
+        copy.RestoreState(chip.CaptureState());
+        for (int step = 0; step < 100; step++)
+        {
+            copy.Peek(0).Should().Be(chip.Peek(0), $"step {step}");
+            chip.Advance(20 * Millisecond);
+            copy.Advance(20 * Millisecond);
+        }
+
+        copy.MotorOn.Should().BeFalse();
+    }
+
+    // Drive 0 selected with a disk whose cylinder 0 has nine sectors, each filled with its number; the other cylinders
+    // are blank.
+    private static WesternDigitalFloppyDiskController Create()
+    {
+        FloppyDisk disk = new();
+        for (byte sector = 1; sector <= 9; sector++)
+        {
+            byte[] data = new byte[512];
+            Array.Fill(data, sector);
+            disk.Add(0, 0, new FloppySector(0, 0, sector, data, doubleDensity: true));
+        }
+
+        WesternDigitalFloppyDiskController chip = new(1000 * Millisecond, wd1772: true);
+        chip.SetDensity(doubleDensity: true);
+        chip.Insert(0, disk);
+        chip.SelectDrive(0, 0);
+        return chip;
+    }
+}

@@ -106,11 +106,8 @@ internal sealed class MediaWindow : Window
     private List<(string Label, string Path, string Icon)> _local = [];
     private List<(string Label, string Path, string Icon)> _libraries = [];
 
-    // While files are copied or an image is changed or saved, which are done one at a time.
+    // While files are copied or an image is changed or saved, which are done one at a time, and before the window closes.
     private bool _working;
-
-    // While that is a change or a save, which closing the window would lose.
-    private bool _changing;
     private bool _closing;
 
     /// <summary>
@@ -288,7 +285,7 @@ internal sealed class MediaWindow : Window
     {
         MediaPane from = _active;
         IReadOnlyList<MediaItem> items = from.Selected;
-        if (_working || items.Count == 0) { return; }
+        if (items.Count == 0 || IsWorking()) { return; }
 
         // The place as it is now, as the pane can show another before the copy is done.
         ImageLocation? source = move ? from.Location as ImageLocation : null;
@@ -335,19 +332,22 @@ internal sealed class MediaWindow : Window
             folder = path;
         }
 
-        bool all = await CopyTo(items, folder);
-        await _left.FolderChanged(folder);
-        await _right.FolderChanged(folder);
-        if (source is null) { return; }
-
-        // A copy that lacks anything leaves the originals.
-        if (!all)
+        await Work(async () =>
         {
-            Notify("Nothing was deleted, as not every file was copied whole.", "info");
-            return;
-        }
+            bool all = await CopyTo(items, folder);
+            await _left.FolderChanged(folder);
+            await _right.FolderChanged(folder);
+            if (source is null) { return; }
 
-        await Delete(source, items);
+            // A copy that lacks anything leaves the originals.
+            if (!all)
+            {
+                Notify("Nothing was deleted, as not every file was copied whole.", "info");
+                return;
+            }
+
+            await Delete(source, items);
+        });
     }
 
     /// <summary>
@@ -356,7 +356,9 @@ internal sealed class MediaWindow : Window
     /// <returns>When they are deleted.</returns>
     internal async Task Delete()
     {
-        if (OnImage("Files are deleted only") is { } on) { await Delete(on, _active.Selected); }
+        if (OnImage("Files are deleted only") is not { } on) { return; }
+        IReadOnlyList<MediaItem> items = _active.Selected;
+        await Work(() => Delete(on, items));
     }
 
     /// <summary>
@@ -397,7 +399,7 @@ internal sealed class MediaWindow : Window
     /// <returns>When it is shown.</returns>
     internal async Task Undo(bool redo = false)
     {
-        if (_working || (_active.Location as ImageLocation)?.Image.Path is not { } path || ImageEdits.Find(path) is not { } edit)
+        if ((_active.Location as ImageLocation)?.Image.Path is not { } path || ImageEdits.Find(path) is not { } edit)
         {
             return;
         }
@@ -949,7 +951,7 @@ internal sealed class MediaWindow : Window
     // The place whose files the active pane's commands change, or null with a word on why there is none.
     private ImageLocation? OnImage(string what)
     {
-        if (_working) { return null; }
+        if (IsWorking()) { return null; }
         if (_active.Location is ImageLocation on && on.Number is not null) { return on; }
         Notify($"{what} on an image here. Open one first.", "info");
         return null;
@@ -973,13 +975,15 @@ internal sealed class MediaWindow : Window
     {
         MediaFile[] files = [.. items.Select(item => item.File).OfType<MediaFile>()];
         if (files.Length == 0) { return; }
-        await Change(on, $"Delete {Named(files)}", editor => editor.Delete(files, on.Directory));
+        await ChangeNow(on, $"Delete {Named(files)}", editor => editor.Delete(files, on.Directory));
     }
 
     private static string Named(MediaFile[] files) => files is [{ } only] ? only.Name : $"{files.Length:N0} Files";
 
     // Makes one change to an image, off the window's thread, and shows it. All of it is made, or none.
-    private async Task Change(ImageLocation on, string name, Action<VolumeEditor> change) => await Work(async () =>
+    private Task Change(ImageLocation on, string name, Action<VolumeEditor> change) => Work(() => ChangeNow(on, name, change));
+
+    private async Task ChangeNow(ImageLocation on, string name, Action<VolumeEditor> change)
     {
         ImageEdit edit = await Task.Run(() =>
         {
@@ -991,13 +995,20 @@ internal sealed class MediaWindow : Window
         });
 
         await Changed(edit.Path);
-    });
+    }
 
-    // Does one thing to images at a time, and says why it could not.
+    // Gives whether files are being copied or images changed, with a word on it.
+    private bool IsWorking()
+    {
+        if (_working) { Notify("Files are still being copied, changed or saved. Do this once that is done.", "info"); }
+        return _working;
+    }
+
+    // Does one thing to files at a time, and says why it could not.
     private async Task Work(Func<Task> work)
     {
-        if (_working) { return; }
-        _working = _changing = true;
+        if (IsWorking()) { return; }
+        _working = true;
         try
         {
             await work();
@@ -1012,7 +1023,7 @@ internal sealed class MediaWindow : Window
         }
         finally
         {
-            _working = _changing = false;
+            _working = false;
         }
     }
 
@@ -1034,7 +1045,16 @@ internal sealed class MediaWindow : Window
         {
             ImageEdit edit = ImageEdits.For(to.Image);
             ImageEdit? moved = source is null ? null : ImageEdits.For(source.Image);
-            if (moved == edit) { CheckWithin(items, to, source); }
+            if (moved == edit)
+            {
+                if (source?.Number != to.Number)
+                {
+                    throw new IOException("Files are not moved between the volumes of one image. Copy them, then delete them.");
+                }
+
+                VolumeImport.CheckMove([.. items.Select(item => item.File).OfType<MediaFile>()], source?.Directory ?? "", to.Directory);
+            }
+
             VolumeEditor editor = new(edit, to.Number ?? 1);
             VolumeEditor? originals = moved is null ? null : moved == edit ? editor : new(moved, source?.Number ?? 1);
             VolumeImport import = new(editor, Taken);
@@ -1073,27 +1093,6 @@ internal sealed class MediaWindow : Window
 
         NameTaken Taken(string path) => answer ??= Dispatcher.UIThread.InvokeAsync(() => AskTaken(path)).GetAwaiter().GetResult();
     });
-
-    // Refuses to move files to where they are, or a directory into itself: deleting the originals would delete the copies.
-    private static void CheckWithin(IReadOnlyList<MediaItem> items, ImageLocation to, ImageLocation? source)
-    {
-        if (source?.Number != to.Number)
-        {
-            throw new IOException("Files are not moved between the volumes of one image. Copy them, then delete them.");
-        }
-
-        if (string.Equals(source?.Directory, to.Directory, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new IOException("The files are there already.");
-        }
-
-        string? around = items
-            .Where(item => item.File?.IsDirectory == true)
-            .Select(item => item.File?.Path)
-            .FirstOrDefault(path => $"{to.Directory}/".StartsWith($"{path}/", StringComparison.OrdinalIgnoreCase));
-
-        if (around is not null) { throw new IOException($"{around} cannot be moved into itself."); }
-    }
 
     private static string Count(int files) => $"{files:N0} {(files == 1 ? "file" : "files")}";
 
@@ -1134,16 +1133,10 @@ internal sealed class MediaWindow : Window
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
-        if (_closing || (!_changing && ImageEdits.Unsaved.Count == 0)) { return; }
+        if (_closing || (!_working && ImageEdits.Unsaved.Count == 0)) { return; }
         e.Cancel = true;
         if (_overlay.Children.Count != 0) { return; }
-        if (_changing)
-        {
-            Notify("An image is still being changed or saved. Close the window once that is done.", "info");
-            return;
-        }
-
-        _ = CloseAsync();
+        if (!IsWorking()) { _ = CloseAsync(); }
     }
 
     // Asks what to do about the images with changes, and closes the window unless that is to stay.
@@ -1171,7 +1164,6 @@ internal sealed class MediaWindow : Window
     // to do about names that are taken. Gives whether every file was copied, with nothing wrong.
     private async Task<bool> CopyTo(IReadOnlyList<MediaItem> items, string folder)
     {
-        _working = true;
         NameTaken? answer = null;
         List<VolumeCopy> copies = [];
         bool stopped = false;
@@ -1191,10 +1183,6 @@ internal sealed class MediaWindow : Window
         catch (OperationCanceledException)
         {
             stopped = true;
-        }
-        finally
-        {
-            _working = false;
         }
 
         int copied = copies.Sum(copy => copy.Copies.Count);

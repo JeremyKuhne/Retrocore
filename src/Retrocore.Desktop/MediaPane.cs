@@ -321,12 +321,20 @@ internal sealed class MediaPane : Border
         {
             shown.Refresh(shown.Location);
             Settled = ReadAsync(shown);
-            await Settled;
+
+            // A search of many images goes on by itself.
+            if (shown.Location is not SearchLocation) { await Settled; }
         }
 
         BuildTabs();
 
-        bool Shows(MediaTab tab) => (tab.Location as ImageLocation)?.Image.Path is { } image && ImageEdits.IsSame(image, path);
+        bool Shows(MediaTab tab) => tab.Location switch
+        {
+            ImageLocation on => on.Image.Path is { } image && ImageEdits.IsSame(image, path),
+            SearchLocation => tab.Listing is not { } found
+                || found.Items.Select(item => item.Image).OfType<string>().Distinct().Any(image => ImageEdits.IsSame(image, path)),
+            _ => false
+        };
     }
 
     /// <summary>
@@ -647,8 +655,11 @@ internal sealed class MediaPane : Border
             int[] select = [.. Enumerable.Range(0, rows.Count).Where(index => kept.Contains(rows[index]))];
             if (select.Length == 0)
             {
-                HashSet<string> names = [.. tab.Select];
-                select = [.. Enumerable.Range(0, rows.Count).Where(index => names.Contains(rows[index].Name))];
+                HashSet<(string, string?)> asked = [.. tab.Select];
+                select = [.. Enumerable.Range(0, rows.Count).Where(index => IsAsked(rows[index]))];
+
+                // Several files of an image can have one name, but not one path.
+                bool IsAsked(MediaItem item) => asked.Contains((item.Name, null)) || asked.Contains((item.Name, item.File?.Path));
             }
 
             if (select.Length == 0) { select = [0]; }

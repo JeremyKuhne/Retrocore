@@ -242,6 +242,32 @@ internal static class MediaTour
         window.Right.Back();
         await Settle(window);
 
+        window.Right.Go(new SearchLocation("MAZE", disk, contents: false));
+        await Settle(window);
+        window.Left.SelectRow("MAZE");
+        Press(window, Key.Delete);
+        await Settle(window);
+        Expect(!window.Right.Rows.Any(), "a search's results lose a file as it is deleted");
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+
+        string same = Path.Join(disks, "same.dsk");
+        DosFile[] files = [.. Enumerable.Range(1, 3).Select(_ => DosFile.Text("SAME", "X\n"))];
+        File.WriteAllBytes(same, DosDisk.Create(new byte[3 * 16 * DosDisk.SectorSize], files, 16));
+        window.Right.Go(MediaLocation.Of(same));
+        await Settle(window);
+        Press(window, Key.Tab);
+        window.Right.SelectRow("SAME");
+        Press(window, Key.Delete);
+        await Settle(window);
+        Expect(window.Right.Rows.Count() == 2 && window.Right.Selected.Count == 1, "of files with one name, one is selected as one was");
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+        Press(window, Key.Tab);
+        window.Right.Back();
+        window.Right.Back();
+        await Settle(window);
+
         window.Left.SelectRow("NEW. FILE.TXT");
         Press(window, Key.S, KeyModifiers.Control);
         await Settle(window);

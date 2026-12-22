@@ -239,6 +239,35 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         }
     }
 
+    /// <summary>
+    ///  Refuses to move files of a volume to where deleting the originals would delete the copies too.
+    /// </summary>
+    /// <param name="files">The files.</param>
+    /// <param name="from">The directory they are in, or an empty string for the root.</param>
+    /// <param name="to">The directory they would be moved to.</param>
+    /// <exception cref="IOException">They are there already, or would go into one moved.</exception>
+    internal static void CheckMove(IReadOnlyList<MediaFile> files, string from, string to)
+    {
+        if (IsWithin(from, to) && IsWithin(to, from)) { throw new IOException("The files are there already."); }
+        foreach (MediaFile directory in files.Where(file => file.IsDirectory))
+        {
+            if (IsWithin(to, directory.Path))
+            {
+                throw new IOException($"{directory.Path} cannot be moved into itself.");
+            }
+
+            // Its files would go among those it is one of, and could go into itself from there.
+            string joined = Joined(to, directory.Name);
+            if (IsWithin(from, joined))
+            {
+                throw new IOException($"{directory.Path} would join {joined}, which it is in. Copy it, then delete it.");
+            }
+        }
+
+        static bool IsWithin(string path, string directory) =>
+            directory.Length == 0 ? path.Length == 0 : $"{path}/".StartsWith($"{directory}/", StringComparison.OrdinalIgnoreCase);
+    }
+
     // Where a file or directory goes, and whether something there is replaced or joined, or null when it goes nowhere.
     // Two of one copy never take the same name.
     private (string Name, bool Replaces)? Place(string from, string name, string directory, bool isDirectory)

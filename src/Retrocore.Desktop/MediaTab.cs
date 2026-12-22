@@ -24,10 +24,10 @@ internal sealed class MediaTab(MediaLocation location)
     internal MediaListing? Listing { get; set; }
 
     /// <summary>
-    ///  Gets or sets the names of the rows to select once the list is shown, or none for the first, and none again once
-    ///  they are.
+    ///  Gets or sets the rows to select once the list is shown, by name, and by path on an image where known, or none
+    ///  for the first; and none again once they are.
     /// </summary>
-    internal IReadOnlyCollection<string> Select { get; set; } = [];
+    internal IReadOnlyCollection<(string Name, string? Path)> Select { get; set; } = [];
 
     /// <summary>
     ///  Gets the column sorted by.
@@ -108,7 +108,7 @@ internal sealed class MediaTab(MediaLocation location)
         Location = to;
         Listing = null;
         Filter = "";
-        Select = select is null ? [] : [select];
+        Select = select is null ? [] : [(select, null)];
         Selected = [];
     }
 
@@ -132,7 +132,7 @@ internal sealed class MediaTab(MediaLocation location)
             }
         }
 
-        if (Selected.Count != 0) { Select = [.. Selected.Select(item => item.Name)]; }
+        if (Selected.Count != 0) { Select = [.. Selected.Select(item => (item.Name, item.File?.Path))]; }
         Location = now;
         Listing = null;
         Selected = [];

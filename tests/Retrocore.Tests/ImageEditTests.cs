@@ -323,6 +323,30 @@ public class ImageEditTests
         volume.List().Select(file => volume.Read(file.Path)[0]).Should().Equal(2, 4);
     }
 
+    /// <summary>
+    ///  A move that could delete what it copied is refused.
+    /// </summary>
+    /// <param name="moved">The directory moved.</param>
+    /// <param name="to">Where to.</param>
+    /// <param name="refused">What is said of it, or null when it is moved.</param>
+    [TestMethod]
+    [DataRow("A", "", "*there already*")]
+    [DataRow("A/B", "A", "*there already*")]
+    [DataRow("A", "A", "*into itself*")]
+    [DataRow("A", "a/B", "*into itself*")]
+    [DataRow("A/A", "", "*would join A,*")]
+    [DataRow("A/B/A", "", "*would join A,*")]
+    [DataRow("A", "AB", null)]
+    [DataRow("A/B", "", null)]
+    [DataRow("A/B", "C", null)]
+    public void MovesThatWouldLoseFilesAreRefused(string moved, string to, string? refused)
+    {
+        int slash = moved.LastIndexOf('/');
+        MediaFile directory = new(moved[(slash + 1)..], moved, "DIR", IsDirectory: true);
+        Action check = () => VolumeImport.CheckMove([directory], slash < 0 ? "" : moved[..slash], to);
+        _ = refused is null ? check.Should().NotThrow() : (object)check.Should().Throw<IOException>().WithMessage(refused);
+    }
+
     private static VolumeImport Import(ImageEdit edit, Action<VolumeImport> copy, Func<string, NameTaken>? taken = null)
     {
         VolumeEditor editor = new(edit, 1);

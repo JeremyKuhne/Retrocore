@@ -48,7 +48,7 @@ internal sealed class ImageEdit
 
     /// <summary>
     ///  Brings back an image with changes that were not saved. They are one change to undo, unless the file is another
-    ///  now, or cannot be read: there is then nothing to undo them to, and saving asks about the file there.
+    ///  now, or cannot be read: there is then nothing to undo them to. Saving asks before it replaces another file.
     /// </summary>
     /// <param name="image">The image as it was kept.</param>
     /// <param name="images">The images brought back as one with it, which it joins when it can be undone.</param>

@@ -2567,37 +2567,28 @@ internal sealed partial class DebugSession
                 return false;
             }
 
-            // While DMA has the bus, the processors beside this one run on: their boundaries are met a cycle at a time,
-            // as this one's step would run them all, and pass many.
-            if (Beside.Length != 0 && cpu is IDmaHeldProcessor held)
+            // A processor beside this one, such as one of the Adam's 6801s, stops at its breakpoints wherever this one
+            // is, as a beam break does; it reached them in the cycles stepped before. While DMA has the bus those beside
+            // run on: their boundaries are met a cycle at a time, as this one's step would run them all, and pass many.
+            IDmaHeldProcessor? held = Beside.Length == 0 ? null : cpu as IDmaHeldProcessor;
+            while (Beside.Length != 0)
             {
-                while (held.RunDmaCycle())
+                if (!BesideStops(check: _breakpoints.Count != 0))
+                {
+                    _unchecked = cpu.IsInstructionBoundary;
+                    _besideUnchecked = true;
+                    return false;
+                }
+
+                if (held is null || !held.RunDmaCycle()) { break; }
+                if (steppedBeside is not null
+                    && steppedBeside.Boundaries != steppedBoundaries
+                    && stepped is { IsInstructionBoundary: true })
                 {
                     if (_breakpoints.Count == 0) { BesideStops(check: false); }
-                    if (steppedBeside is not null
-                        && steppedBeside.Boundaries != steppedBoundaries
-                        && stepped is { IsInstructionBoundary: true })
-                    {
-                        _steppedFinished = true;
-                        return true;
-                    }
-
-                    if (_breakpoints.Count != 0 && !BesideStops(check: true))
-                    {
-                        _unchecked = cpu.IsInstructionBoundary;
-                        _besideUnchecked = true;
-                        return false;
-                    }
+                    _steppedFinished = true;
+                    return true;
                 }
-            }
-
-            // A processor beside this one, such as one of the Adam's 6801s, stops at its breakpoints wherever this one
-            // is, as a beam break does; it reached them in the cycles stepped before.
-            if (Beside.Length != 0 && !BesideStops(check: _breakpoints.Count != 0))
-            {
-                _unchecked = cpu.IsInstructionBoundary;
-                _besideUnchecked = true;
-                return false;
             }
 
             // A reset sequence ends at its handler with neither an instruction nor an interrupt's response: the

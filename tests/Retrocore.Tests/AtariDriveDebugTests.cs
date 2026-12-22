@@ -71,43 +71,64 @@ public sealed class AtariDriveDebugTests
 
     /// <summary>
     ///  Stepping a drive's thread by instruction runs one at a time, though ANTIC's DMA for a line of text holds the 6502
-    ///  while the drive runs many: each stop is where the instruction at the last leads.
+    ///  while the drive runs many: each stop is where the instruction at the last leads. So is each stop of a run with a
+    ///  breakpoint on every line.
     /// </summary>
     /// <param name="drive">The launch's <c>diskDrive</c>.</param>
     /// <param name="source">Its firmware's source.</param>
+    /// <param name="step">Whether to step, rather than run to the next breakpoint.</param>
     [TestMethod]
-    [DataRow("atari810", "Atari810.asm")]
-    [DataRow("atari1050", "Atari1050.asm")]
+    [DataRow("atari810", "Atari810.asm", true)]
+    [DataRow("atari1050", "Atari1050.asm", true)]
+    [DataRow("atari810", "Atari810.asm", false)]
+    [DataRow("atari1050", "Atari1050.asm", false)]
     [Timeout(120000)]
-    public void StepsRunOneInstruction(string drive, string source)
+    public void StopsAtEachInstruction(string drive, string source, bool step)
     {
         using DapTestClient client = new();
         int thread = StopReadingASector(client, drive, source);
-        uint from = Address(Frames(client, thread)[0]);
-        for (int step = 0; step < 600; step++)
+        if (!step)
         {
-            byte[] code = Convert.FromBase64String(client.Request("readMemory", new()
+            string path = Path.GetFullPath(Path.Join(AtariSdkModules.SdkDirectory(directory: null), source));
+            JsonArray lines = [];
+            string[] text = File.ReadAllLines(path);
+            for (int line = 0; line < text.Length; line++)
             {
-                ["memoryReference"] = $"drive1:0x{from:X4}",
-                ["count"] = 3
-            }).String("data") ?? "");
+                // Instructions are the indented lines.
+                if (text[line].StartsWith("    ", StringComparison.Ordinal) && text[line].Trim()[0] is not (';' or '.'))
+                {
+                    lines.Add(new JsonObject { ["line"] = line + 1 });
+                }
+            }
 
-            client.Request("stepIn", new() { ["threadId"] = thread, ["granularity"] = "instruction" });
-            client.Event("stopped").Int("threadId").Should().Be(thread);
-            uint to = Address(Frames(client, thread)[0]);
-            uint after = from + (uint)Length(code[0]);
-            uint word = (uint)(code[1] | (code[2] << 8));
-            uint[] leads = code[0] switch
+            client.Request("setBreakpoints", new()
             {
-                // RTS and JMP indirect go anywhere.
-                0x20 or 0x4C => [word],
-                0x60 or 0x6C => [to],
-                _ when (code[0] & 0x1F) == 0x10 => [after, (uint)(after + (sbyte)code[1])],
-                _ => [after]
-            };
+                ["source"] = new JsonObject { ["path"] = path },
+                ["breakpoints"] = lines
+            });
+        }
 
-            leads.Should().Contain(to, $"step {step} is ${code[0]:X2} at ${from:X4}");
-            from = to;
+        // Where each drive last stopped, and where the instruction there leads: every drive runs into the breakpoints.
+        Dictionary<int, (uint From, byte Opcode, uint[]? Leads)> last = new() { [thread] = Next(client, thread) };
+        for (int stop = 0; stop < 600; stop++)
+        {
+            client.Request(step ? "stepIn" : "continue", new()
+            {
+                ["threadId"] = thread,
+                ["granularity"] = "instruction"
+            });
+
+            int stopped = client.Event("stopped").Int("threadId") ?? 0;
+            if (step) { stopped.Should().Be(thread); }
+            (uint From, byte Opcode, uint[]? Leads) next = Next(client, stopped);
+            if (last.TryGetValue(stopped, out (uint From, byte Opcode, uint[]? Leads) at) && at.Leads is { } leads)
+            {
+                leads.Should().Contain(
+                    next.From,
+                    $"stop {stop} on thread {stopped} follows ${at.Opcode:X2} at ${at.From:X4}");
+            }
+
+            last[stopped] = next;
         }
     }
 
@@ -228,10 +249,33 @@ public sealed class AtariDriveDebugTests
         return thread;
     }
 
-    private static int ReadSectorLine(string path) => Array.IndexOf(File.ReadAllLines(path), "COMMAND_READ_SECTOR:") + 2;
+    // The instruction a drive has stopped at, and the addresses it can lead to: null when that is anywhere.
+    private static (uint From, byte Opcode, uint[]? Leads) Next(DapTestClient client, int thread)
+    {
+        string reference = Frames(client, thread)[0].String("instructionPointerReference") ?? "";
+        uint from = Convert.ToUInt32(reference[(reference.IndexOf(":0x", StringComparison.Ordinal) + 3)..], 16);
+        byte[] code = Convert.FromBase64String(client.Request("readMemory", new()
+        {
+            ["memoryReference"] = reference,
+            ["count"] = 3
+        }).String("data") ?? "");
 
-    private static uint Address(JsonObject frame) =>
-        Convert.ToUInt32((frame.String("instructionPointerReference") ?? "")["drive1:0x".Length..], 16);
+        uint after = from + (uint)Length(code[0]);
+        uint word = (uint)(code[1] | (code[2] << 8));
+        uint[]? leads = code[0] switch
+        {
+            0x20 or 0x4C => [word],
+
+            // RTS and JMP indirect.
+            0x60 or 0x6C => null,
+            _ when (code[0] & 0x1F) == 0x10 => [after, (uint)(after + (sbyte)code[1])],
+            _ => [after]
+        };
+
+        return (from, code[0], leads);
+    }
+
+    private static int ReadSectorLine(string path) => Array.IndexOf(File.ReadAllLines(path), "COMMAND_READ_SECTOR:") + 2;
 
     // The length of a documented 6502 instruction, by its opcode's low five bits.
     private static int Length(byte opcode) => opcode switch

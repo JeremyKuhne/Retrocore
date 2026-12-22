@@ -220,6 +220,52 @@ public class AtariXlTests
     }
 
     /// <summary>
+    ///  With the jumper J1 on, the 1200XL's OS shows the ROM test that always fails at power-up: it goes to the self-test
+    ///  by itself. No other model has the jumper.
+    /// </summary>
+    [TestMethod]
+    public void The1200XLsJumperStartsTheSelfTest()
+    {
+        AtariMachine machine = Machine(AtariModel.Atari1200XL);
+        machine.Bus.SetSelfTestJumper(installed: true);
+        for (int frame = 0; frame < 300; frame++) { machine.RunFrame(); }
+        machine.Bus.Area(0x5000).Should().Be(AtariMemoryArea.SelfTest);
+        machine.Bus.Peek(0x030E).Should().Be(0x0E, "JMPERS: the other three are off");
+
+        Action other = () => Machine(AtariModel.Atari800XL).Bus.SetSelfTestJumper(installed: true);
+        other.Should().Throw<InvalidOperationException>();
+    }
+
+    /// <summary>
+    ///  CTRL+F1 turns the keyboard off and lights L1, and CTRL+F4 chooses the international characters and lights L2.
+    /// </summary>
+    [TestMethod]
+    public void The1200XLsLightsFollowItsKeys()
+    {
+        AtariMachine machine = Machine(AtariModel.Atari1200XL);
+        for (int frame = 0; frame < 300; frame++) { machine.RunFrame(); }
+        AtariBus bus = machine.Bus;
+        Lights().Should().Be((false, false));
+        Press(AtariKey.F4).Should().Be((false, true));
+        Press(AtariKey.F4).Should().Be((false, false));
+        Press(AtariKey.F1).Should().Be((true, false));
+        Press(AtariKey.F1).Should().Be((false, false));
+
+        (bool, bool) Lights() => (bus.KeyboardLight, bus.InternationalLight);
+
+        (bool, bool) Press(AtariKey key)
+        {
+            machine.Keyboard.Control = true;
+            machine.Keyboard.Press(key);
+            for (int frame = 0; frame < 6; frame++) { machine.RunFrame(); }
+            machine.Keyboard.Release(key);
+            machine.Keyboard.Control = false;
+            for (int frame = 0; frame < 6; frame++) { machine.RunFrame(); }
+            return Lights();
+        }
+    }
+
+    /// <summary>
     ///  The 600XL has 16 KB, or 64 KB expanded, and nothing past it but its ROMs.
     /// </summary>
     [TestMethod]

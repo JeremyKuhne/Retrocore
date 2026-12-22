@@ -29,8 +29,9 @@ ROM on, the self-test at `$5000-$57FF`. The 130XE has 64 KB more, of which bits 
 `$4000-$7FFF`, seen by the CPU while bit 4 is clear and by ANTIC while bit 5 is clear. A write to ROM goes nowhere. A
 cartridge goes before BASIC, and GTIA's `TRIG3` reads 1 with one at `$A000`. RESET is a real reset, of the CPU, the PIA
 and ANTIC. The 600XL, 800XL and 130XE run MAME's instructions from power-on to BASIC's `READY`, and the 1200XL to its
-logo, compared as below (Testing). The 1200XL's lights and its keyboard's option jumpers, and the parallel bus, aren't emulated. With no
-cartridge, disk or tape the 1200XL's OS shows its rainbow logo, where the others start the self-test, which HELP
+logo, compared as below (Testing). The 1200XL's two lights, L1 for a disabled keyboard and L2 for the international
+characters, show in the debugger (below), and its option jumper J1 is a launch option. The parallel bus isn't emulated.
+With no cartridge, disk or tape the 1200XL's OS shows its rainbow logo, where the others start the self-test, which HELP
 starts from the logo.
 
 **CPU.** The NMOS 6502 runs at 1.79 MHz (NTSC) or 1.77 MHz (PAL). ANTIC takes whole cycles for its display and memory
@@ -71,6 +72,11 @@ They read and write `.atr` and `.xfd` images. A disk loads with its `.atr`'s loc
 header's flags, at offset 15, APE's read-only flag; atari800 takes any bit set there), which a save writes back, so
 locking or unlocking it is a change to save; an `.xfd` has no header, so its disk loads unlocked. A binary load file
 (`.xex`) boots from a disk, or a tape, built for it.
+
+The printer, `P:`, is one on an 850 Interface Module's parallel port, always there and on: `LPRINT` and `LIST "P:"` go
+to the file that **Record** names, held until then. As through an 850, an end of line comes out as a carriage return with
+no line feed, a second one straight after it as a blank and another, and the OS's double width and sideways lines are
+refused. The 850's four serial ports aren't there.
 
 **Cartridges.** 8K and 16K cartridges, the 800's right cartridge, and the bank-switched kinds a `.car` header names:
 Williams, Express, Diamond, Turbosoft, OSS, SpartaDOS X, Atrax, XEGS, Atarimax, SIC!, Phoenix, Blizzard, Ultracart and
@@ -124,6 +130,7 @@ Launch with `"machine": "atari800"`. The options:
 | `disks` | `.atr` and `.xfd` images, or an `.xex`, for D1: to D4:. |
 | `executable` | An `.xex`, which boots from drive 1, with an XL's or XE's built-in BASIC off unless `basicCartridge` says. |
 | `cassette` | A `.cas` tape, a `.wav` recording of one, or an `.xex` on a tape that boots it. |
+| `selfTestJumper` | On the 1200XL, whether the jumper J1 is on: the OS then goes to its self-test when its power-up test fails, which it always does (`OsXl/Reset.asm`). A program then loads over the self-test. |
 | `controllerType` | What the controller ports hold: `joystick` (the default), `paddles` or `lightPen`. |
 | `controllers` | Whether game controllers drive the ports; on by default. |
 | `sound` | `speaker` (the default) or `off`. |
@@ -148,6 +155,9 @@ program can only write, and the display list as ANTIC reads it: a row an instruc
 starts on, its mode and the GRAPHICS mode that uses it, the screen memory it reads, its scrolling and interrupt, and the
 one running. The scan lines and screen memory are worked out from `VSCROL` and `DMACTL` as they
 are at the stop.
+
+The scope's PIA has the ports and what they drive: the cassette's motor, the command line, the XL's and XE's memory
+switches and the 1200XL's lights.
 
 **The drives.** Each 810's and 1050's 6507 is a thread beside the computer's, `Drive 1 6507` and so on, with its
 registers, a call stack, its own memory (`drive1:0x0180` in the memory view) and its firmware's source. They all run at

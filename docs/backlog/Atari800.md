@@ -5,9 +5,9 @@ debugger, the extension and the Desktop are done ([the guide](../Atari800.md)). 
 
 ## Later
 
-- The 1200XL's lights and its keyboard's jumpers, and its first OS, revision 10, as a build of `OsXl.asm`: many of its
-  routines are in another order than revision 11's.
-- The 850 interface, printers and other serial bus devices.
+- The 1200XL's first OS, revision 10, as a build of `OsXl.asm`: many of its routines are in another order than
+  revision 11's.
+- The 850 interface's serial ports, `R1:` to `R4:`, and other serial bus devices.
 - Atari DOS 2.0S as an SDK source, as DOS 3.3 is.
 
 ## Known gaps
@@ -22,4 +22,5 @@ debugger, the extension and the Desktop are done ([the guide](../Atari800.md)). 
   extensions to the format do.
 - **The 810:** revision E of its ROM, with its download commands, is not built.
 - **The 1050:** an image has one density, track 0's, so a track a program writes in the other isn't kept.
-- **Speed:** an idle 810 or 1050 runs its firmware all the time; letting it sleep would save that.
+- **Speed:** an idle 810 or 1050 runs its firmware all the time, which takes a third of the emulation's speed with one drive
+  and over half with four; letting it sleep would save that.

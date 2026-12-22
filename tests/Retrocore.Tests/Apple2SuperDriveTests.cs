@@ -91,6 +91,7 @@ public sealed class Apple2SuperDriveTests
         Apple2Bus bus = machine.Bus;
         Apple2SuperDriveCard card = Card(machine);
         bus.Peek(0xC800).Should().Be(0xFF, "the card has not taken $C800");
+        bus.ReadArea(0xC800).Should().Be(Apple2MemoryArea.None);
         bus.Peek(0xC500);
         bus.Peek(0xC800).Should().Be(0xFF, "a debugger's read takes nothing");
 
@@ -100,6 +101,8 @@ public sealed class Apple2SuperDriveTests
         card.Ram[0x3C12].Should().Be(0x5A);
         bus.Write(0xC0D3, 0);
         bus.Peek(0xC812).Should().Be(0);
+        bus.ReadArea(0xC812).Should().Be(Apple2MemoryArea.CardRam);
+        bus.WriteArea(0xC812).Should().Be(Apple2MemoryArea.CardRam);
         bus.Write(0xCA01, 0xA5);
         card.Ram[0x0E01].Should().Be(0xA5);
         bus.Write(0xCFFE, 0x77);
@@ -127,7 +130,7 @@ public sealed class Apple2SuperDriveTests
         bus.Read(0xC300);
         bus.Peek(0xC800).Should().Be(bus.Roms.System[0x800]);
         bus.Read(0xCFFF);
-        bus.Peek(0xC800).Should().Be(0, "the card's RAM");
+        bus.Peek(0xC800).Should().Be(0xFF, "$CFFF released the card too");
         bus.Write(0xC007, 0);
         bus.Peek(0xC500).Should().Be(bus.Roms.System[0x500]);
     }

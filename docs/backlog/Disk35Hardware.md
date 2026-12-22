@@ -43,7 +43,7 @@ Q3 line: two cycles in each of the host's. Its map:
 | Card address | What |
 | --- | --- |
 | $0000-$7FFF | 32 KB of static RAM |
-| $0A00-$0A0F | The SWIM, over RAM: IWM switches at reset, ISM registers (write $0-$7, read $8-$F) once switched |
+| $0A00-$0A3F | The SWIM at A0-A3, over RAM: IWM switches at reset, ISM registers (write $0-$7, read $8-$F) once switched |
 | $0A40, $0A41 | Head select: side 0, side 1 (any access) |
 | $0A80, $0A81 | The diagnostic LED on, off |
 | $8000-$FFFF | The EPROM |
@@ -118,11 +118,10 @@ The card caches a track (18 slots at $1000-$33FF) and reads ahead after a miss.
 
 ## Shape in the code base
 
-- **`Apple2Disk35Card` stays the compatible card.** A new card (working name `Apple2SuperDriveCard`) holds the 65C02,
+- **`Apple2Disk35Card` stays the compatible card.** `Apple2SuperDriveCard` holds the 65C02,
   its RAM, the EPROM and the SWIM.
-- **One per machine, or several:** decide when building.
-- **The bus needs a per-card $C800 space:** today only the IIe's internal ROM claims $C800-$CFFF. A card that owns
-  $C800 needs Apple's rule: selected by an access to its $Cn page, released by $CFFF.
+- **One per machine,** as with the compatible card.
+- **The card claims $C800-$CFFF** by Apple's rule: an access to its $Cn page selects it, and one to $CFFF releases it.
 - **The card's CPU steps from `Apple2Bus.Tick`,** two card cycles per host cycle.
 - **The SWIM** (IWM and ISM) is a device of its own, and so are the Sony mechanisms. Their tracks are made from a
   `Disk35Disk`'s blocks, encoded GCR or MFM with the address and data fields the firmware expects. Writes decode back
@@ -136,7 +135,7 @@ The card caches a track (18 slots at $1000-$33FF) and reads ahead after a miss.
 1. **The card's computer.** The 65C02, RAM, EPROM, I/O page, host window and bank latch, and the $C800 claim. Stub
    the SWIM so the self-test's checks pass. Done when the self-test passes and the slot page shows the SmartPort
    signature with its waits released. With no drives, a ProDOS STATUS of unit 0 answers through Apple's own code.
-2. **The SWIM, IWM and ISM.** Mode switching, the parameter RAM, the FIFO, the phase register and the error
+2. **The SWIM, IWM and ISM.** (Its registers and the switch are built; the serial data is not.) Mode switching, the parameter RAM, the FIFO, the phase register and the error
    register, checked against the self-test's SWIM test and MAME's model.
 3. **The drives' senses and commands.** Drive detection, motor, step, eject and the senses, until `Drives::Find` finds two
    FDHDs and a STATUS reports them as Apple's DIB does.

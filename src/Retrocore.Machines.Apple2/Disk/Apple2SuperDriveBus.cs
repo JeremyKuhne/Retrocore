@@ -17,6 +17,10 @@ namespace Retrocore.Machines.Apple2;
 ///   not reach the RAM below, which the host still sees; a read of anything but the SWIM gives the RAM's byte, which
 ///   the firmware never uses.
 ///  </para>
+///  <para>
+///   The addresses of the head select line and the light are named by Apple's firmware; that A0 alone sets them, on a
+///   read as on a write, is as MAME's a2superdrive.cpp has it.
+///  </para>
 /// </remarks>
 public sealed class Apple2SuperDriveBus : IBus<ushort, byte>
 {

@@ -147,7 +147,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     }
 
     /// <summary>
-    ///  Gets whether a slot is free for a Disk II card, the Mockingboard, the mouse card, a ProFile card or the 3.5
+    ///  Gets whether a slot is free for a Disk II card, the Mockingboard, the mouse card, a ProFile card or either 3.5
     ///  controller: slots 1, 2, 5 and 6, 4 without the Mockingboard, and 7 without the block device, each without the
     ///  mouse card, a ProFile card or the 3.5 controller. Slot 3 is free on the II Plus; on the IIe its space is the
     ///  80-column firmware's.
@@ -493,6 +493,14 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         return answers ? card : null;
     }
 
+    // Follows an access to $C100-$CFFF: one to the page of the 3.5 controller gives it $C800-$CFFF, and one to $CFFF
+    // takes that from it and from the IIe's own ROM, whichever has it.
+    private void DecodeExpansionSpace(ushort address)
+    {
+        if (address == 0xCFFF) { _internalC8 = false; }
+        if (address == 0xCFFF || !InternalRom(address)) { _superDrive?.Decode(address); }
+    }
+
     // Whether a slot has the mouse card, a ProFile card or a 3.5 controller, each of which can be in any slot.
     private bool HasPageOfItsOwn(int slot) =>
         slot == MouseSlot || slot == Disk35Slot || slot == _superDrive?.Slot || _proFiles[slot & 7] is not null;
@@ -832,7 +840,11 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         }
 
         if (InternalRom(address)) { return Apple2MemoryArea.SystemRom; }
-        if (address >= 0xC800) { return Apple2MemoryArea.None; }
+        if (address >= 0xC800)
+        {
+            return SuperDriveAt(address) is null ? Apple2MemoryArea.None : Apple2MemoryArea.CardRam;
+        }
+
         int slot = (address >> 8) & 7;
         bool driven = HasPageOfItsOwn(slot) || slot switch
         {
@@ -862,6 +874,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
 
         if (address < 0xC100) { return Apple2MemoryArea.Io; }
         if (address >= 0xD000) { return LanguageCardWrite ? LanguageCardArea(address) : Apple2MemoryArea.None; }
+        if (address >= 0xC800 && SuperDriveAt(address) is not null) { return Apple2MemoryArea.CardRam; }
         return address is >= 0xC400 and < 0xC500 && MockingboardInstalled && !InternalRom(address)
             ? Apple2MemoryArea.Slot4Rom
             : Apple2MemoryArea.None;
@@ -872,7 +885,8 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     /// </summary>
     /// <param name="area">
     ///  The area: main or auxiliary RAM at $0000-$BFFF, language-card RAM at $D000-$FFFF (bank one at
-    ///  $D000-$DFFF), the system ROM at $C100-$FFFF, or slot six's or seven's ROM when the slot has one.
+    ///  $D000-$DFFF), the system ROM at $C100-$FFFF, a slot's ROM when it has one, or the 3.5 controller's RAM at
+    ///  $C800-$CFFF, with the bank its latch chooses at $C800.
     /// </param>
     /// <param name="address">The CPU address the byte answers at when the area is mapped.</param>
     /// <param name="value">The byte.</param>
@@ -982,6 +996,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         Apple2MemoryArea.AuxiliaryLanguageCard when address >= 0xD000 => (_auxiliary, address),
         Apple2MemoryArea.MainLanguageCardBank1 when address is >= 0xD000 and < 0xE000 => (_mainBank1, address - 0xD000),
         Apple2MemoryArea.AuxiliaryLanguageCardBank1 when address is >= 0xD000 and < 0xE000 => (_auxiliaryBank1, address - 0xD000),
+        Apple2MemoryArea.CardRam when address is >= 0xC800 and < 0xD000 => _superDrive?.HostStorage(address),
         _ => null
     };
 
@@ -1045,17 +1060,13 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         {
             // Its $Cn page cannot be written, and the access takes $C800 all the same.
             if (address >= 0xC800) { superDrive.Write(address, value); }
-            superDrive.Decode(address);
-            if (address == 0xCFFF) { _internalC8 = false; }
-        }
-        else if (address == 0xCFFF && _iie)
-        {
-            _internalC8 = false;
         }
         else if (address >= 0xD000 && LanguageCardWrite)
         {
             HighRam(address)[HighOffset(address)] = value;
         }
+
+        if (address is >= 0xC100 and < 0xD000) { DecodeExpansionSpace(address); }
     }
 
     private byte ReadCore(ushort address, bool sideEffects)
@@ -1159,7 +1170,6 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         else if (SuperDriveAt(address) is { } superDrive)
         {
             result = superDrive.Peek(address);
-            if (sideEffects) { superDrive.Decode(address); }
         }
         else if (address < 0xC800 && _proFiles[(address >> 8) & 7] is not null)
         {
@@ -1180,7 +1190,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
                 : (byte)0xFF;
         }
 
-        if (sideEffects && address == 0xCFFF) { _internalC8 = false; }
+        if (sideEffects) { DecodeExpansionSpace(address); }
         return result;
     }
 

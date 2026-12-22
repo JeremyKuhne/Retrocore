@@ -173,6 +173,13 @@ public sealed class Apple2SuperDriveCard
     internal void Write(ushort address, byte value) => _ram[RamAddress(address)] = value;
 
     /// <summary>
+    ///  Gets where the RAM at one of the host's addresses is, for a debugger.
+    /// </summary>
+    /// <param name="address">The host's address, $C800-$CFFF.</param>
+    /// <returns>The RAM and the byte's index in it.</returns>
+    internal (byte[] Memory, int Offset) HostStorage(ushort address) => (_ram, RamAddress(address));
+
+    /// <summary>
     ///  Writes the RAM as the card's processor does.
     /// </summary>
     /// <param name="address">The address, below $8000.</param>

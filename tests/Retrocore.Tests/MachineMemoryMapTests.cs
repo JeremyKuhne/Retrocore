@@ -35,7 +35,7 @@ public class MachineMemoryMapTests
             ("AuxiliaryLanguageCardBank1", MemoryKind.Ram), ("SystemRom", MemoryKind.Rom),
             ("Slot1Rom", MemoryKind.Rom), ("Slot2Rom", MemoryKind.Rom), ("Slot3Rom", MemoryKind.Rom),
             ("Slot4Rom", MemoryKind.Rom), ("Slot5Rom", MemoryKind.Rom), ("Slot6Rom", MemoryKind.Rom),
-            ("Slot7Rom", MemoryKind.Rom));
+            ("Slot7Rom", MemoryKind.Rom), ("CardRam", MemoryKind.Ram));
 
         Kinds(new BbcMachine(BbcRoms())).Should().Equal(
             ("None", MemoryKind.None), ("Ram", MemoryKind.Ram), ("PagedRom0", MemoryKind.Rom),

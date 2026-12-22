@@ -22,7 +22,7 @@ public sealed class SwimTests
     private const int Reading = 8;
 
     /// <summary>
-    ///  Four writes of the IWM's mode with bit 6 set, clear, set and set, and no others, show the ISM [Switching Modes].
+    ///  Writes of the IWM's mode with bit 6 set, clear, set and set, one after another, show the ISM [Switching Modes].
     /// </summary>
     /// <param name="bits">Bit 6 of each write.</param>
     /// <param name="switches">Whether the ISM answers after them.</param>
@@ -85,7 +85,7 @@ public sealed class SwimTests
     }
 
     /// <summary>
-    ///  Reads and writes of the parameters each go on to the next of sixteen, and a write of zeroes starts them again.
+    ///  Reads and writes of the parameters each go on to the next of sixteen, and an access to the mode starts them again.
     /// </summary>
     [TestMethod]
     public void ParametersCountThroughSixteen()
@@ -93,6 +93,8 @@ public sealed class SwimTests
         Swim swim = Ism();
         for (int i = 0; i < 17; i++) { swim.Write(Parameter, (byte)(i + 1), now: 0); }
         swim.Read(Parameter + Reading, now: 0).Should().Be(2);
+        swim.Read(Zeroes + Reading, now: 0);
+        swim.Read(Parameter + Reading, now: 0).Should().Be(17, "a read of the mode counts too");
         swim.Write(Zeroes, 0, now: 0);
         swim.Read(Parameter + Reading, now: 0).Should().Be(17, "the seventeenth went over the first");
         swim.Read(Parameter + Reading, now: 0).Should().Be(2);
@@ -119,6 +121,11 @@ public sealed class SwimTests
         swim.Phases.Should().Be(5);
         swim.Read(0x00, now: 0);
         swim.Phases.Should().Be(4);
+        WriteSwitch(swim);
+        swim.Write(Phase, 0xB4, now: 0);
+        swim.Phases.Should().Be(0);
+        swim.Write(Zeroes, 0x40, now: 0);
+        swim.Phases.Should().Be(4, "the IWM's lines are outputs");
     }
 
     /// <summary>

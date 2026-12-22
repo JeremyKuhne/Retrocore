@@ -13,12 +13,15 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   The chip starts as the IWM. Four writes in a row to the IWM's mode register with bit 6 set, clear, set and set
 ///   switch it to the ISM, and clearing bit 6 of the ISM's mode switches it back [1, "Switching Modes"; 2, p. 12]. The
-///   phase lines keep their levels through a switch [2, p. 21], and the rest of each half keeps its state.
+///   phase lines keep their levels through a switch [2, p. 21], and the rest of each half keeps its state. In the IWM
+///   the lines are all outputs, whatever the ISM made them [2, p. 4]; the earlier [1, "Phase Pins"] has the ISM's
+///   directions hold in both. The documents do not say whether other accesses may come between the four writes, or what
+///   clearing bit 6 with the motor on does, which [1] rules out; here they may, and it switches.
 ///  </para>
 ///  <para>
 ///   The ISM's registers are at A0-A2, written with A3 clear and read with it set [2, pp. 20-26]. With no serial data
-///   modeled, its FIFO is always empty, its error and correction registers read 0, and the phase lines a program makes
-///   inputs read 0, as nothing drives them. The bits that change how the IWM's timer and latch work, written at the CRC
+///   modeled, its FIFO is always empty, its error and correction registers read 0, the setup register's timer never
+///   keeps the motor on, and the phase lines a program makes inputs read 0, as nothing drives them. The bits that change how the IWM's timer and latch work, written at the CRC
 ///   register, are kept but do nothing. The chip has no read/write line, so a processor's read of a write address, or
 ///   write of a read one, would write what is on the bus or read into it; here they do nothing.
 ///  </para>
@@ -98,9 +101,9 @@ public sealed class Swim
     public byte IwmSetup { get; private set; }
 
     /// <summary>
-    ///  Gets the phase lines' levels, phase 0 in bit 0: 0 for one that is an input, as nothing drives it.
+    ///  Gets the phase lines' levels, phase 0 in bit 0: 0 for one that the ISM makes an input, as nothing drives it.
     /// </summary>
-    public int Phases => Iwm.Phases & _phaseDirections;
+    public int Phases => IsIsm ? Iwm.Phases & _phaseDirections : Iwm.Phases;
 
     /// <summary>
     ///  Clears both halves' registers and shows the IWM, as the reset input does. The timing parameters stay.
@@ -171,10 +174,17 @@ public sealed class Swim
             ParameterRegister => _parameters[NextParameter()],
             PhaseRegister => (byte)((_phaseDirections << 4) | Phases),
             SetupRegister => (byte)Setup,
-            ZeroesRegister => (byte)Mode,
+            ZeroesRegister => ReadStatus(),
             OnesRegister => Handshake,
             _ => 0
         };
+    }
+
+    // The mode. Any access to its register starts the parameters again.
+    private byte ReadStatus()
+    {
+        _parameter = 0;
+        return (byte)Mode;
     }
 
     // The FIFO is empty: nothing to read, and room for two bytes to write.

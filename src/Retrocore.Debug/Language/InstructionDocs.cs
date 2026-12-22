@@ -140,7 +140,7 @@ internal static partial class InstructionDocs
     {
         { IsMacroOnly: true } or { HasOpcodePatterns: true } => null,
         _ when ReferenceEquals(set.Description, Z80Isa.Description) => DescribeZ80(mnemonic, set),
-        _ when ReferenceEquals(set.Description, M6809Isa.Description) => DescribeM6809(mnemonic, set),
+        _ when IsM6809(set) => DescribeM6809(mnemonic, set),
         _ when ReferenceEquals(set.Description, I8080Isa.Description) => DescribeI8080(mnemonic, set),
         _ when ReferenceEquals(set.Description, M6800Isa.Description) => DescribeM6800(mnemonic, set),
         _ when ReferenceEquals(set.Description, M6502Isa.Description) => DescribeM6502(mnemonic, M6502Isa.VariantOf(set)),
@@ -165,7 +165,10 @@ internal static partial class InstructionDocs
         Dictionary<string, string> docs;
         string key = mnemonic;
         if (ReferenceEquals(set.Description, Z80Isa.Description)) { docs = s_z80; }
-        else if (ReferenceEquals(set.Description, M6809Isa.Description)) { docs = s_m6809; }
+        else if (IsM6809(set))
+        {
+            return M6809Summary(mnemonic, set) is { } m6809Summary ? (m6809Summary, MnemonicFlags(mnemonic, set)) : null;
+        }
         else if (ReferenceEquals(set.Description, I8080Isa.Description)) { docs = s_i8080; }
         else if (ReferenceEquals(set.Description, s_w65c816.Description))
         {
@@ -242,7 +245,7 @@ internal static partial class InstructionDocs
             if (codec is not null)
             {
                 operand[0] = (byte)postbyte;
-                if (!codec.TryGetSize(form.Field(0), operand, out int size) || size <= 0 || size > operand.Length)
+                if (!codec.TryGetSize(form.Field(form.AddressField), operand, out int size) || size <= 0 || size > operand.Length)
                 {
                     continue;
                 }
@@ -367,9 +370,10 @@ internal static partial class InstructionDocs
         _ when ReferenceEquals(set.Description, M6800Isa.Description) => Enumerable.Range(0, set.MnemonicCount)
             .Select(set.MnemonicName)
             .Concat(["LSL", "LSLA", "LSLB", "BHS", "BLO"]),
-        _ when ReferenceEquals(set.Description, M6809Isa.Description) => Enumerable.Range(0, set.MnemonicCount)
+        _ when IsM6809(set) => Enumerable.Range(0, set.MnemonicCount)
             .Select(set.MnemonicName)
-            .Concat(["LSL", "LSLA", "LSLB", "BHS", "BLO", "LBHS", "LBLO"]),
+            .Concat(["LSL", "LSLA", "LSLB", "BHS", "BLO", "LBHS", "LBLO"])
+            .Concat(ReferenceEquals(set.Description, HD6309Isa.Description) ? ["LSLD"] : []),
         _ => Enumerable.Range(0, set.MnemonicCount).Select(set.MnemonicName)
     };
 

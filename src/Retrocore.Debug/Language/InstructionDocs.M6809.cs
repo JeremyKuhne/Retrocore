@@ -177,7 +177,7 @@ internal static partial class InstructionDocs
 
     private static string? DescribeM6809(string mnemonic, InstructionSet set)
     {
-        if (!s_m6809.TryGetValue(mnemonic, out string? summary)) { return null; }
+        if (M6809Summary(mnemonic, set) is not { } summary) { return null; }
         int id = set.GetMnemonic(mnemonic);
         List<string> rows = [];
         for (int encoding = 0; encoding < set.Encodings.Count; encoding++)
@@ -191,12 +191,16 @@ internal static partial class InstructionDocs
 
             OperandForm form = set.GetForm(value.Form);
             string mode = M6809ModeText(form);
+            string more = form.FieldCount == 0 ? "" : form.Field(form.AddressField) switch
+            {
+                OperandFieldKind.IndexedPostbyte => "+",
+                OperandFieldKind.SystemStackMask or OperandFieldKind.UserStackMask => "+n",
+                OperandFieldKind.BlockUp or OperandFieldKind.BlockDown or OperandFieldKind.BlockOut or OperandFieldKind.BlockIn => "+3W",
+                _ => ""
+            };
+
             string cycles = value.Cycles == value.CyclesTaken
-                ? form.HasVariableSize
-                    ? $"{value.Cycles}+"
-                    : form.FieldCount == 1 && form.Field(0) is OperandFieldKind.SystemStackMask or OperandFieldKind.UserStackMask
-                        ? $"{value.Cycles}+n"
-                        : value.Cycles.ToString(CultureInfo.InvariantCulture)
+                ? $"{value.Cycles}{more}"
                 : $"{value.CyclesTaken}/{value.Cycles}";
 
             rows.Add($"| {mode} | `{M6809Bytes(value, form)}` | {cycles} | {EncodingFlags(set, encoding)} |");
@@ -208,7 +212,7 @@ internal static partial class InstructionDocs
     }
 
     /// <summary>
-    ///  Gets the addressing mode of an MC6809 instruction form.
+    ///  Gets the addressing mode of an MC6809 or HD6309 instruction form.
     /// </summary>
     /// <param name="form">The instruction's operand form.</param>
     /// <returns>The mode and a representative operand syntax.</returns>
@@ -217,12 +221,21 @@ internal static partial class InstructionDocs
         "Implied" => "inherent",
         "Immediate8" => "immediate `#n`",
         "Immediate16" => "immediate `#nn`",
+        "Immediate32" => "immediate `#nnnn`",
+        "ImmediateDirect" => "immediate, direct `#n,<dp`",
+        "ImmediateIndexed" => "immediate, indexed `#n,,R` / `#n,[...]`",
+        "ImmediateExtended" => "immediate, extended `#n,>addr`",
         "Direct" => "direct `<dp`",
         "Indexed" => "indexed `,R` / `[...]`",
         "Extended" => "extended `>addr`",
         "Relative8" => "relative `label`",
         "Relative16" => "long relative `label`",
-        "Pair" => "register pair `R1,R2`",
+        "Pair" or "Operands" => "register pair `R1,R2`",
+        "BlockUp" => "registers, both up `R1+,R2+`",
+        "BlockDown" => "registers, both down `R1-,R2-`",
+        "BlockOut" => "registers, first up `R1+,R2`",
+        "BlockIn" => "registers, second up `R1,R2+`",
+        "BitLoad" or "BitStore" => "bits `R,bit,dp,bit`",
         "SystemStack" => "register list `CC,A,...,PC`",
         "UserStack" => "register list `CC,A,...,PC`",
         _ => form.Name
@@ -242,11 +255,13 @@ internal static partial class InstructionDocs
             {
                 OperandFieldKind.Byte => "n",
                 OperandFieldKind.Word => "nn nn",
+                OperandFieldKind.DoubleWord => "nn nn nn nn",
                 OperandFieldKind.Relative8 => "dd",
                 OperandFieldKind.Relative16 => "dd dd",
                 OperandFieldKind.IndexedPostbyte => "pb [..]",
-                OperandFieldKind.RegisterPair => "r1:r2",
-                _ => "mask"
+                OperandFieldKind.SystemStackMask or OperandFieldKind.UserStackMask => "mask",
+                OperandFieldKind.BitLoad or OperandFieldKind.BitStore => "pb n",
+                _ => "r1:r2"
             });
         }
 

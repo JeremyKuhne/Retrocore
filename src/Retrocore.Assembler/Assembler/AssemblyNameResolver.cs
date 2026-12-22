@@ -926,9 +926,24 @@ internal sealed partial class AssemblyNameResolver
         if (mnemonic < 0) { return false; }
         foreach (OperandForm form in codes.Forms)
         {
-            if (!form.Exclusive || form.FieldCount != 1 || !codes.Has(mnemonic, form.Id)) { continue; }
+            if (form.FieldCount != 1
+                || (!form.Exclusive && !form.HasPostbyte)
+                || !codes.Has(mnemonic, form.Id))
+            {
+                continue;
+            }
+
             OperandFieldKind field = form.Field(0);
-            if (field == OperandFieldKind.RegisterPair) { return true; }
+            if (field is OperandFieldKind.RegisterPair
+                or OperandFieldKind.RegisterOperands
+                or OperandFieldKind.BlockUp
+                or OperandFieldKind.BlockDown
+                or OperandFieldKind.BlockOut
+                or OperandFieldKind.BlockIn)
+            {
+                return true;
+            }
+
             if (field is OperandFieldKind.SystemStackMask or OperandFieldKind.UserStackMask)
             {
                 return !trimmed.StartsWith("#".AsSpan(), StringComparison.Ordinal);

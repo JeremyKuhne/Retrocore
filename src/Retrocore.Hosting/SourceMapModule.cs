@@ -336,7 +336,7 @@ internal sealed partial class SourceMapModule : IDebugModule
         if (form.FieldCount == 0) { return null; }
         if (form.HasPostbyte)
         {
-            return instruction.PostbyteReference == PostbyteReference.None ? null : (uint)instruction.Field(0) & isa.AddressMask;
+            return instruction.PostbyteReference == PostbyteReference.None ? null : (uint)instruction.Operand & isa.AddressMask;
         }
 
         return form.Role == OperandRole.None || form.IsRegisterRelative ? null : (uint)instruction.Operand & isa.AddressMask;

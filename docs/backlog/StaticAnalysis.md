@@ -19,8 +19,8 @@ operand is told apart from an instruction boundary. A caller can pin ranges as c
 jump, branch, vector, indirect jump, read, write and read-write.
 
 What it knows of each CPU comes from the instruction-set descriptions (`OpcodeTables.txt`, `Z80Isa.txt`,
-`M6809Isa.txt`, `I8080Isa.txt`): the `flow` lines (`InstructionFlow`), the `access` lines (`MemoryAccess`), the
-vectors, the flags by word, and quirks such as `indirect-page-wrap Mos6502`. Every description also says which
+`M6809Isa.txt`, `HD6309Isa.txt`, `I8080Isa.txt`): the `flow` lines (`InstructionFlow`), the `access` lines
+(`MemoryAccess`), the vectors, the flags by word, and quirks such as `indirect-page-wrap Mos6502`. Every description also says which
 registers and flags each instruction reads and writes (the [effects lines](#register-and-flag-effects)).
 
 Two features use it:
@@ -224,7 +224,8 @@ warnings, which most assemblers have many of; Retrocore's are [just started](#th
 The groundwork for items 4 and 5: each instruction's register and flag effects, as data in the instruction-set
 description, checked against execution. Done for the 6502 family (`OpcodeTables.txt`: the NMOS 6502 with its
 undocumented opcodes, the WDC and Rockwell 65C02s, and the 65SC02 subset), the Z80 (`Z80Isa.txt`), the MC6809
-(`M6809Isa.txt`), and the 8080 and 8085 (`I8080Isa.txt`), their undocumented opcodes included.
+(`M6809Isa.txt`), and the 8080 and 8085 (`I8080Isa.txt`), their undocumented opcodes included; and, since 2026-12-21,
+the HD6309 (`HD6309Isa.txt`), except for a division by zero, which traps.
 
 ### The format
 
@@ -367,6 +368,7 @@ cores do not read the data, and the generator that builds the 6502 cores skips `
   every one it says is written must change, in some case. Writing a register with its own value, as `LD B,B` and `AND A`
   do, is allowed. For a 6809 postbyte, the claims of all its cases are checked together. The data matches exactly, so it
   says no more than the cores do, and no less; planted errors in each description, and in the 6809 codec, were caught.
+  The HD6309 runs in the 6809's test, in both of its modes, with short block transfers and without divisions by zero.
 - `M6502EffectsMatchSingleStepVectors` and `Z80EffectsMatchSingleStepVectors` (category `Conformance`) check the
   same unchanged, constant and stack claims against the SingleStepTests vectors the cores are certified against:
   7,660,000 for the 6502 family and the Z80's 1,604 files. They need the fixtures from

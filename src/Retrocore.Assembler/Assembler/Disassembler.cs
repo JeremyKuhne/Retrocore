@@ -338,6 +338,9 @@ public static partial class Disassembler
                     instruction.Size - instruction.Encoding.OpcodeBytesBeforeOperands == 1 ? 2 : 4);
 
                 break;
+            case OperandFieldKind.DoubleWord:
+                AppendHex(buffer, ref length, value, 8);
+                break;
             case OperandFieldKind.Long:
                 AppendHex(buffer, ref length, value, 6);
                 break;

@@ -48,7 +48,8 @@ namespace Retrocore.Isa;
 ///   A byte, word or long operand can supply a direct target's offset within a declared program or zero bank.
 ///   An encoded direct target's field must carry the full address width to establish its bank.
 ///   If its declared bank cannot be determined from the operand and the PC, it has no direct target.
-///   A postbyte must be the only operand field, follow a contiguous byte opcode, and use at most 16 address bits.
+///   A postbyte must be the only operand field or follow one <c>byte</c> field, follow a contiguous byte opcode, and
+///   use at most 16 address bits.
 ///   Encodings that select postbyte or extension-word fields cannot qualify their bank.
 ///   Restart fields and multi-field forms with a relative operand cannot qualify their bank.
 ///   A leading PC-relative target cannot also depend on an index or base register.
@@ -718,6 +719,14 @@ public static partial class IsaParser
                         "sbits" => OperandFieldKind.SignedOpcodeBits,
                         "quick" => OperandFieldKind.QuickOpcodeBits,
                         "ext" => OperandFieldKind.Extended,
+                        "dword" => OperandFieldKind.DoubleWord,
+                        "operands" => OperandFieldKind.RegisterOperands,
+                        "block-up" => OperandFieldKind.BlockUp,
+                        "block-down" => OperandFieldKind.BlockDown,
+                        "block-out" => OperandFieldKind.BlockOut,
+                        "block-in" => OperandFieldKind.BlockIn,
+                        "bit-load" => OperandFieldKind.BitLoad,
+                        "bit-store" => OperandFieldKind.BitStore,
                         _ => throw Error(number, $"Unknown field kind '{field}'.")
                     });
                 }

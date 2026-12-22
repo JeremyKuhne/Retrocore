@@ -355,6 +355,14 @@ internal sealed partial class AnalysisContracts
             {
                 _numbers.Add((ushort)instruction.Operand);
                 _numbers.Add((ushort)((ushort)instruction.Operand + 1));
+
+                // The HD6309's LDQ #nnnnnnnn names two.
+                if (instruction.Form.Field(0) == OperandFieldKind.DoubleWord)
+                {
+                    ushort high = (ushort)(instruction.Operand >> 16);
+                    _numbers.Add(high);
+                    _numbers.Add((ushort)(high + 1));
+                }
             }
 
             if (instruction.Flow == DisassemblyFlow.Call && (ushort?)instruction.DirectTarget is { } called)

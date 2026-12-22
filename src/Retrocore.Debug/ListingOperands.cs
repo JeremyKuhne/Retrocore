@@ -38,7 +38,13 @@ internal static class ListingOperands
         }
         else if (form.HasPostbyte)
         {
-            target = instruction.PostbyteReference == PostbyteReference.None ? null : (int)instruction.Field(0);
+            if (directPage is { } dp && form.Field(form.AddressField) is OperandFieldKind.BitLoad or OperandFieldKind.BitStore)
+            {
+                int low = (int)instruction.Operand;
+                return dp < 0 ? (null, null) : ((dp << 8) | low, low);
+            }
+
+            target = instruction.PostbyteReference == PostbyteReference.None ? null : (int)instruction.Operand;
         }
         else if ((int?)instruction.RelativeTarget is { } relative) { target = relative; }
         else if (form.IsRegisterRelative) { return (null, null); }
@@ -52,7 +58,7 @@ internal static class ListingOperands
             // A restart's text gives its number or its address, as RST 1 and RST $08 do.
             return ((int?)instruction.DirectTarget, instruction.DirectTarget is null ? null : -1);
         }
-        else if (directPage is { } page && form.Field(0) == OperandFieldKind.Byte)
+        else if (directPage is { } page && form.Field(form.AddressField) == OperandFieldKind.Byte)
         {
             int offset = (int)instruction.Operand & 0xFF;
             return page < 0 ? (null, null) : ((page << 8) | offset, offset);

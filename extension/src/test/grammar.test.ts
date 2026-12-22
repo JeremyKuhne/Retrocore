@@ -492,6 +492,30 @@ test("after .cpu M6809, M6809 mnemonics, aliases and registers are highlighted u
     assert.ok(!scopeAt(lines[7], result[7], "U").includes(scope.register));
 });
 
+test("after .cpu HD6309, its own mnemonics and registers are highlighted, and the M6809's undocumented ones are not", () => {
+    const lines = [
+        ".cpu HD6309",
+        "Entry:  LDQ #$12345678",
+        "        TFM X+,Y+",
+        "        ADDR W,V",
+        "        XDECA",
+        "        LBHS Entry",
+        ".cpu M6809",
+        "        LDQ E"
+    ];
+    const result = lineTokens(lines);
+    assert.ok(scopeAt(lines[0], result[0], "HD6309").includes("constant.language.processor.retrocore"));
+    assert.ok(scopeAt(lines[1], result[1], "LDQ").includes(scope.opcode));
+    assert.ok(scopeAt(lines[2], result[2], "TFM").includes(scope.opcode));
+    assert.ok(scopeAt(lines[2], result[2], "X").includes(scope.register));
+    assert.ok(scopeAt(lines[3], result[3], "W").includes(scope.register));
+    assert.ok(scopeAt(lines[3], result[3], "V").includes(scope.register));
+    assert.ok(!scopeAt(lines[4], result[4], "XDECA").includes(scope.opcode));
+    assert.ok(scopeAt(lines[5], result[5], "LBHS").includes(scope.flow));
+    assert.ok(!scopeAt(lines[7], result[7], "LDQ").includes(scope.opcode));
+    assert.ok(!scopeAt(lines[7], result[7], "E").includes(scope.register));
+});
+
 test("after .cpu M6801, the 6800's and the 6801's mnemonics are highlighted", () => {
     const lines = [
         ".cpu M6801",

@@ -9,7 +9,7 @@ namespace Retrocore.Cpu.M6809;
 public sealed partial class M6809Processor<TBus> : ICpuDebugView
 {
     /// <inheritdoc/>
-    InstructionSet ICpuDebugView.InstructionSet => M6809Isa.InstructionSet;
+    InstructionSet ICpuDebugView.InstructionSet => IsHD6309 ? HD6309Isa.InstructionSet : M6809Isa.InstructionSet;
 
     /// <inheritdoc/>
     uint ICpuDebugView.ProgramCounter => _state.Registers.PC;

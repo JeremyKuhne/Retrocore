@@ -78,16 +78,23 @@ group's newsletters [9] name North Star far more than any other maker's but Heli
 
 | | North Star MDS-A | Helios II |
 | --- | --- | --- |
-| Drive | 5.25-inch, 35 tracks of 10 hard sectors of 256 bytes, one side, single density [5] | An 8-inch PerSci 270, which holds two diskettes of up to 384,000 bytes [8]; 16 sectors a track, which blocks of up to 4,095 bytes span, on 32-hole diskettes [8] |
-| Controller | 1 KB of addresses at `$E800-$EBFF`: reading an address is the command. A 256-byte boot PROM at `$E900`. The processor moves each byte, and waits on READY for it [5] | Moves its own data by DMA, so the core needs HOLD |
-| Documents | Theory of operation, commands, status bits, sector layout and schematic [5]; the software's manual [6] | Its user's manual, which has no registers, PTDOS 1.5's manuals and a brochure [8]. No controller manual or schematic found; BOOTLOAD's bootstrap, in hand, uses ports `$F0-$F7` |
-| Software | CP/M 2.2 set up for a 48 KB Sol, two CP/M disks of Sol games, and North Star DOS disks not set up for it, all in [10]; 32 more images, five of them with a DOS, four of those at sector 4, where a system disk has it; the boot PROM, put together from the dumps of its two halves, in [11] | One PTDOS disk, as the bit timings read off it [10] |
+| Drive | 5.25-inch, 35 tracks of 10 hard sectors of 256 bytes, one side, single density [5] | An 8-inch PerSci 270, which holds two diskettes of up to 384,000 bytes [8]; 16 sectors a track, which blocks of up to 4,095 bytes span, on 32-hole diskettes [12 7.4] |
+| Controller | 1 KB of addresses at `$E800-$EBFF`: reading an address is the command. A 256-byte boot PROM at `$E900`. The processor moves each byte, and waits on READY for it [5] | Ports `$F0-$F7`: status, transfer command, length, address and drive command [12 7.3]. Moves its own data by DMA, about 12 bytes at a time, so the core needs HOLD |
+| Documents | Theory of operation, commands, status bits, sector layout and schematic [5]; the software's manual [6] | Its technical manual: ports, disk format, theory of operation and both boards' schematics [12]; a service manual [12]; PTDOS 1.5's manuals [8] |
+| Software | CP/M 2.2 set up for a 48 KB Sol, two CP/M disks of Sol games, and North Star DOS disks not set up for it, all in [10]; 32 more images, five of them with a DOS, four of those at sector 4, where a system disk has it; the boot PROM, put together from the dumps of its two halves, in [11] | One disk with PTDOS 1.5 on it, as the bit timings read off it [10] |
 | Oracle | MAME has the card, `mdsa` | None found |
 
 So **North Star comes first**, and it is useful past the Sol: the card fits an Altair or an IMSAI too. Its later double
 density controller, the MDS-A-D, has 512-byte sectors, is documented as well [5], and has a CP/M 2.2 disk for a 48 KB
-Sol [10]. Helios II comes last: its controller would have to be worked out from BOOTLOAD and PTDOS's own code, as
-[question 5](#questions-for-phase-0) asks.
+Sol [10]. Helios II comes last, as the largest of the three, with one disk to run and no oracle.
+
+The Helios II's documents agree with the software in hand. BOOTLOAD's bootstrap uses the ports as the manual gives them.
+The PTDOS disk, read by the manual's format, gives 518 blocks on its 77 tracks: all 518 headers and 515 of the data
+blocks pass a CRC of polynomial `$1021` preset to `$FFFF`. Two things to know before phase 8:
+
+- Table 7-4 leaves out bit 3 of the transfer command, port `$F1`. The text has it: a header or data transfer
+  starts only if it is 0 [12 7.10.1 G].
+- The manual's second printing describes the boards of early 1978. The service manual's chapter 2 has the later changes.
 
 ## Proposed decisions
 
@@ -130,7 +137,7 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | 5. North Star | The S-100 card interface; the MDS-A card and its drives; `.nsi` images | The Sol's CP/M 2.2 disk boots by `EXEC E900`; a game runs from SOLGAMES; North Star's DOS and BASIC run with the Sol's console routines; changed disks save |
 | 6. Double density | The MDS-A-D card, with its 512-byte sectors | Its CP/M 2.2 disk for the Sol boots, and passes the checks that the Altair's CP/M does |
 | 7. ROM sources and projects | SOLOS as an SDK source, if Jeremy agrees; the `sol` SDK target; projects, which build to a tape | A source, if carried, builds to the dump's bytes; a project runs from F5 on both models |
-| 8. Helios II | HOLD in the 8080, the controller, a codec for its disks, and PTDOS, if question 5's answer allows | PTDOS boots, from the disk in [10] if it has the system on it and otherwise from one still to find, and lists that disk's files |
+| 8. Helios II | HOLD in the 8080, the controller, a codec for its disks, and PTDOS, from the manual [12] | PTDOS boots from the disk in [10] and lists that disk's files |
 
 Phases 1 to 4 and 7 are the whole of a Sol-10. After these, if wanted: BASIC/5 and Extended Cassette BASIC as dialects
 with BASIC debugging, the ALS-8 and FOCAL, the 6 and 5 clock divisors, and the VDM-1, the S-100 display card that is the
@@ -147,9 +154,9 @@ Sol's relative and would give an Altair a screen.
 4. How North Star's DOS gets its console on a Sol. The DOS has the user write those routines, and its disks in hand are
    not set up for a Sol. The software manual [6] says how to add them, and PROTEUS's library had some for the Sol [9].
    Whether Retrocore ships such routines or patches a disk is part of it.
-5. What the Helios II's controller does at ports `$F0-$F7`, and whether BOOTLOAD, PTDOS's code on the disk in hand and
-   the PerSci drives' manuals are enough to build it from without a technical manual. That would be hardware worked out
-   from its software, so Jeremy decides before phase 8 starts.
+5. How the Helios II's controller reports a read shorter than its block. BOOTLOAD asks for 832 bytes, but the first
+   block of the disk in hand holds 896. The theory of operation and the schematics [12] should say what the status bits
+   do.
 
 ## Documents and dumps
 
@@ -174,6 +181,10 @@ The text beside a scan is OCR, to be checked against it.
    1978 to 1983, and its collection of the maker's papers. Text only; the `README.txt` links the scans.
 10. `sol-media`: TOSEC's Sol-20 set of 2012, 664 titles, mostly tapes as text; 32 North Star single density disks from
     bitsavers; `north-star-sol`, disks for a Sol from deramp.com; `wav`, recordings of two tapes; and `helios-ii`, a
-    PTDOS disk read bit by bit, from sol20.org. Commercial software, never shipped.
+    PTDOS 1.5 disk read bit by bit, from sol20.org. Commercial software, never shipped.
 11. `sol-roms`: SOLOS, CONSOL and DPMON from the TOSEC set, BOOTLOAD from bitsavers' dump of its four PROMs, both
     character generators, the keyboard's PROM, and the PROMs of North Star's MDC-A4 board, the MDS-A's controller.
+12. `docs/sol/helios-ii-disk-memory-system-manual-1978`: the *Helios II Disk Memory System Manual*, 730009, second
+    printing (Processor Technology, March 1978), the technical manual: theory of operation (section 7) and drawings (8),
+    which `helios-ii-drawings` has as whole sheets. `helios-ii-service-manual-1982` is volume 9 of the *Encyclopedia
+    Processor Technica*, with the later board changes and the PerSci drives' schematics. All from deramp.com.

@@ -3,6 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text;
+using System.Text.Json.Nodes;
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Atari;
 using Retrocore.Media.Atari;
@@ -393,5 +395,36 @@ public class AtariSerialPortTests
             serialPorts: true);
 
         withDrive.Bus.Sio.Devices.Count(device => device.DeviceId == 0x31).Should().Be(1);
+    }
+
+    /// <summary>
+    ///  The launch's <c>serialPorts</c> puts the ports in the machine and in the Machine view, and by default they
+    ///  aren't there.
+    /// </summary>
+    [TestMethod]
+    public void TheLaunchAddsThePorts()
+    {
+        using AtariDebugTarget without = Launch(serialPorts: null);
+        without.Machine.Bus.SerialPorts.Should().BeNull();
+        Row(without).Value.Should().Be("none");
+
+        using AtariDebugTarget target = Launch(serialPorts: true);
+        target.Machine.Bus.SerialPorts.Should().NotBeNull();
+        Row(target).Devices.Should().Equal("serial1", "serial2", "serial3", "serial4");
+
+        static HardwareRow Row(AtariDebugTarget target) => target.Hardware().Single(item => item.Id == "serial");
+
+        static AtariDebugTarget Launch(bool? serialPorts)
+        {
+            JsonObject args = new()
+            {
+                ["roms"] = "sdk",
+                ["sound"] = "off",
+                ["controllers"] = false
+            };
+
+            if (serialPorts is { } value) { args["serialPorts"] = value; }
+            return AtariDebugTarget.Launch(args);
+        }
     }
 }

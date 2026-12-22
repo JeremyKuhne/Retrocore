@@ -106,7 +106,6 @@ public sealed class AltoDiskController
     // MAP (section 6.1, RECNO).
     private static readonly int[] s_recordMap = [0, 2, 3, 1];
 
-    private readonly bool _followsPacks;
     private DiabloArm[] _arms;
     private long _units;
     private int _cell;
@@ -148,7 +147,7 @@ public sealed class AltoDiskController
     /// </param>
     public AltoDiskController(DiabloModel? model = null)
     {
-        _followsPacks = model is null;
+        FollowsPacks = model is null;
         Model = model ?? DiabloModel.Model31;
         _arms = Arms(Model);
         Drives = [new(this, 0), new(this, 1)];
@@ -262,6 +261,11 @@ public sealed class AltoDiskController
     }
 
     /// <summary>
+    ///  Whether the drives' model is the packs' rather than a given one.
+    /// </summary>
+    internal bool FollowsPacks { get; }
+
+    /// <summary>
     ///  Gets a drive's arm, which a Model 44's two packs share.
     /// </summary>
     /// <param name="drive">The drive's number.</param>
@@ -276,10 +280,11 @@ public sealed class AltoDiskController
     /// <param name="model">The model.</param>
     /// <returns>Whether it does.</returns>
     internal bool Takes(DiabloDrive drive, DiabloModel model) =>
-        model == Model || (_followsPacks && Drives[1 - drive.Number].Pack is null);
+        model == Model || (FollowsPacks && Drives[1 - drive.Number].Pack is null);
 
     /// <summary>
-    ///  Changes the drives to a model, their arms on cylinder 0 at a sector's mark, unless they are that model already.
+    ///  Changes the drives to a model, their arms on cylinder 0 at the next sector's mark, unless they are that model
+    ///  already.
     /// </summary>
     /// <param name="model">The model.</param>
     internal void Use(DiabloModel model)
@@ -293,6 +298,8 @@ public sealed class AltoDiskController
         _arms = Arms(model);
         _units = 0;
         _cell = 0;
+        Sector = (Sector + 1) % DiabloPack.Sectors;
+        _sectorWake = true;
     }
 
     private static DiabloArm[] Arms(DiabloModel model) =>

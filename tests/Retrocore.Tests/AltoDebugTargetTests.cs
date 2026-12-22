@@ -259,7 +259,7 @@ public class AltoDebugTargetTests
         {
             using AltoDebugTarget target = AltoDebugTarget.Launch(new() { ["diabloModel"] = model });
             DiabloDrive drive = target.Machine.Disk.Drives[1];
-            drive.Info.Blanks.Select(blank => blank.Id).Should().Equal(model, "a launch that names the model has its blanks alone");
+            drive.Info.Blanks.Select(blank => blank.Id).Should().Equal(model);
             target.Requests["retro/media"](new()
             {
                 ["device"] = "disk",
@@ -273,7 +273,7 @@ public class AltoDebugTargetTests
             drive.Pack.Should().NotBeNull();
             drive.Media?.Changed.Should().BeFalse();
             File.ReadAllBytes(path).Should().HaveCount(bytes);
-            drive.Pack?.ToImage().Should().Equal(new DiabloPack(target.Machine.Disk.Model).ToImage(), "every word is 0");
+            drive.Pack?.ToImage().Should().Equal(new DiabloPack(target.Machine.Disk.Model).ToImage(), "the pack is blank");
         }
         finally
         {

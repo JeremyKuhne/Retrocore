@@ -136,13 +136,23 @@ internal static partial class MediaActions
     }
 
     // Puts a kept disk in its drive in place of the one there, which, if it was changed and let go, becomes the one
-    // Undo puts back; the answer names that Undo, or none.
+    // Undo puts back; the answer names that Undo, or none. A drive that refuses the kept disk keeps the one it has.
     private static JsonObject Replace(IDevice device, KeptDisk kept, string outcome, bool keepOutgoing = true)
     {
         KeptDisk? outgoing = keepOutgoing ? Outgoing(device) : null;
         IMediumSlot drive = (IMediumSlot)device;
-        drive.Unmount();
-        drive.Mount(kept.Medium, kept.Label, kept.Format);
+        MediaState? mounted = device.Media;
+        IMedium? previous = drive.Unmount();
+        try
+        {
+            drive.Mount(kept.Medium, kept.Label, kept.Format);
+        }
+        catch (ArgumentException) when (previous is not null)
+        {
+            drive.Mount(previous, mounted?.Label ?? "", mounted?.Format ?? "");
+            throw;
+        }
+
         // The Undo goes only when it is the disk put back: Insert Again leaves another disk's Undo where it was.
         if (outgoing is null)
         {

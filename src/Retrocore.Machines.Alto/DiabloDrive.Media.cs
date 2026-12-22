@@ -188,8 +188,10 @@ public sealed partial class DiabloDrive : IDiskDrive, IMediumSlot, IBlankMediumS
     {
         if (!_controller.Takes(this, pack.Model))
         {
+            string drives = Model == DiabloModel.Model31 ? "Model 31 drives" : "a Model 44";
             throw new ArgumentException(
-                $"This is a pack for a Diablo {pack.Model.Name}, and this Alto has {(Model == DiabloModel.Model31 ? "Model 31 drives" : "a Model 44")}.",
+                $"This is a pack for a Diablo {pack.Model.Name}, and this Alto has {drives}"
+                    + (_controller.FollowsPacks ? ", as its other pack needs." : "."),
                 nameof(pack));
         }
     }

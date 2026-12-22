@@ -17,7 +17,7 @@ internal sealed partial class AltoDebugTarget
     ///  The launch: <c>disks</c>, up to two Diablo pack images (Alto <c>.dsk</c> files, as ContrAlto and Salto
     ///  write them), the first in drive 0, which the boot reads; and <c>diabloModel</c>, the Diablo drives' model:
     ///  <c>31</c>, two drives, or <c>44</c>, one drive whose removable pack is drive 0 and fixed pack drive 1. Without
-    ///  it, or with <c>auto</c>, the drives are the model the packs in them are for, 31 while there have been none.
+    ///  it, or with <c>auto</c>, the drives are the model their packs are for, and 31 before any pack goes in.
     /// </param>
     /// <returns>The target.</returns>
     /// <exception cref="ArgumentException">

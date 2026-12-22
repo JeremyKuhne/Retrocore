@@ -41,7 +41,7 @@ several volumes; the first is the default. `get` replaces a file only with `--ov
 | Commodore DOS 2 (1541, 4040) | D64, G64 |
 | Acorn DFS, each side a volume | SSD, DSD |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG |
-| CP/M of the Altair 8-inch disk, the Kaypro II and the TRS-80 Model 4 | The Altair's and Kaypro's sector images; JV3, DMK, IMD, Teledisk and A2R |
+| CP/M of the Altair 8-inch disk, the Kaypro II and the TRS-80 Model 4 | The Altair's and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk and A2R |
 | Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |
 
 A disk of another system whose directory has LDOS's form, such as NEWDOS/80's, lists as `TRS-80 DOS`, without its free
@@ -53,6 +53,8 @@ image of another file system shows its format and no volumes.
 
 Nothing on a CP/M disk says that it is one, so an image reads as CP/M only when it reads as nothing else and its whole
 directory could be CP/M's. A file of a user other than 0 has the user's number before its name, as in `3:NAME.TYP`.
+A SoftCard disk's directory can read in both sector orders, and then `info` shows both, the extension's first. The free
+blocks of a SoftCard III's disk without the system are 12 more than are shown, as the image does not say which it is.
 Files are whole 128-byte records, so a text file ends at its first `$1A`. [`--cpm`](Apple2.md#slots-and-cards) changes
 a CP/M disk's files, and converts text.
 

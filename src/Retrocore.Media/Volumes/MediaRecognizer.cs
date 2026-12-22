@@ -295,24 +295,24 @@ public static class MediaRecognizer
             if (volumes.Count != 0 || found.Count != notes.Count) { readings.Add(new(format(order), volumes, found)); }
         }
 
-        // The Apple's CP/M, the SoftCard's, in the order that finds the most files.
+        // The Apple's CP/M, the SoftCard's. Its directory is on the same six sectors in either order, so both read, but
+        // the wrong one can leave a gap in it.
         if (readings.Count == 0 && image.Length == CpmSectorOrder.SoftCardBytes)
         {
-            List<(bool Order, IMediaVolume Volume)> disks = [];
+            List<(bool Gap, MediaReading Reading)> disks = [];
             foreach (bool order in orders)
             {
-                byte[] sectors = order ? DosDisk.FromProDosOrder(image) : image;
-                if (CpmVolumes.Read("SoftCard", CpmSectorOrder.SoftCard(sectors), CpmGeometry.SoftCard) is { } disk)
+                byte[] records = CpmSectorOrder.SoftCard(order ? DosDisk.FromProDosOrder(image) : image);
+                if (CpmVolumes.Read("SoftCard", records, CpmGeometry.SoftCard) is { } disk)
                 {
-                    disks.Add((order, disk));
+                    disks.Add((CpmVolumes.HasGap(records, CpmGeometry.SoftCard), new(format(order), [disk], notes)));
                 }
             }
 
-            if (disks.Count != 0)
-            {
-                (bool order, IMediaVolume volume) = disks.MaxBy(disk => disk.Volume.List().Count);
-                readings.Add(new(format(order), [volume], notes));
-            }
+            // Two readings of a disk with no files say the same.
+            bool gaps = disks.TrueForAll(disk => disk.Gap);
+            readings.AddRange(disks.Where(disk => gaps || !disk.Gap).Select(disk => disk.Reading));
+            if (readings.Count == 2 && readings[0].Volumes[0].List().Count == 0) { readings.RemoveAt(1); }
         }
 
         return readings;

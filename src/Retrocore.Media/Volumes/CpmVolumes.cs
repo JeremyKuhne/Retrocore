@@ -28,11 +28,15 @@ internal static class CpmVolumes
     {
         if (!CpmDisk.IsDirectory(records, geometry)) { return null; }
 
-        // A formatted sector is all $E5, and so is a directory no file was ever in: another system's disk can have both
-        // where CP/M's directory goes, but not hold nothing else.
-        ReadOnlySpan<byte> data = records.AsSpan(geometry.ReservedTracks * geometry.TrackBytes);
-        bool neverUsed = !data[..(geometry.DirectoryEntries * 32)].ContainsAnyExcept(Blank);
-        if (neverUsed && data.ContainsAnyExcept(Blank)) { return null; }
+        // A formatted sector is all $E5, and so is a directory no file was ever in. Another system's disk can have such
+        // sectors where CP/M's directory goes, but then has something in the blocks CP/M's files would have.
+        int start = geometry.ReservedTracks * geometry.TrackBytes;
+        ReadOnlySpan<byte> blocks = records.AsSpan(start, geometry.Blocks * geometry.BlockSize);
+        bool neverUsed = !Directory(records, geometry).ContainsAnyExcept(Blank);
+        if (neverUsed && blocks[(geometry.DirectoryBlocks * geometry.BlockSize)..].ContainsAnyExcept(Blank))
+        {
+            return null;
+        }
 
         int free = CpmDisk.FreeBytes(records, geometry) / geometry.BlockSize;
         FlatVolume volume = new($"CP/M ({machine})", "", new(free, geometry.Blocks, geometry.BlockSize, "blocks"));
@@ -45,6 +49,14 @@ internal static class CpmVolumes
             string name = file.Type.Length == 0 ? file.Name : file.Name[..^(file.Type.Length + 1)];
             byte[]? contents = null;
             string? problem = null;
+            if (file.Length > geometry.Blocks * geometry.BlockSize)
+            {
+                // Left unread, as a damaged directory could ask for gigabytes.
+                const string TooLong = "Its directory entry makes it longer than the disk, so it is damaged or mostly never written.";
+                volume.Add(file with { Problem = TooLong }, contents: null, file.Path);
+                continue;
+            }
+
             try
             {
                 contents = CpmDisk.Read(records, geometry, name, file.Type, user);
@@ -59,4 +71,26 @@ internal static class CpmVolumes
 
         return volume;
     }
+
+    /// <summary>
+    ///  Gets whether a directory has a 256-byte sector that no file was ever in before one that has had a file. CP/M
+    ///  gives a file the first unused entry, so its own directory has none.
+    /// </summary>
+    /// <param name="records">The disk's records, in the order to try.</param>
+    /// <param name="geometry">The disk's geometry.</param>
+    /// <returns>Whether it has such a gap.</returns>
+    internal static bool HasGap(byte[] records, CpmGeometry geometry)
+    {
+        ReadOnlySpan<byte> directory = Directory(records, geometry);
+        int used = directory.LastIndexOfAnyExcept(Blank) / 256;
+        for (int sector = 0; sector < used; sector++)
+        {
+            if (!directory.Slice(sector * 256, 256).ContainsAnyExcept(Blank)) { return true; }
+        }
+
+        return false;
+    }
+
+    private static ReadOnlySpan<byte> Directory(byte[] records, CpmGeometry geometry) =>
+        records.AsSpan(geometry.ReservedTracks * geometry.TrackBytes, geometry.DirectoryEntries * 32);
 }

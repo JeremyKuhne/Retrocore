@@ -67,7 +67,7 @@ public sealed partial class CpmVolumeTests
 
         IMediaVolume Volume(byte[] disk)
         {
-            MediaReading reading = MediaRecognizer.Read(disk, extension).Should().ContainSingle().Subject;
+            MediaReading reading = MediaRecognizer.Read(disk, extension)[0];
             reading.Format.Should().Be(format);
             return reading.Volumes.Should().ContainSingle().Subject;
         }
@@ -87,9 +87,44 @@ public sealed partial class CpmVolumeTests
         image[entry + 16] = 0xFE;
         MediaRecognizer.Read(image, "img")[0].Volumes.Should().BeEmpty();
 
+        // The system goes on in the directory's own blocks, 2 and 3, of the 1K ones after track 0's 5K.
         image = Blank("Kaypro II", ".img");
+        image[(5 + 2) * 1024] = 0;
+        MediaRecognizer.Read(image, "img")[0].Volumes.Should().ContainSingle();
         image[^1] = 0;
         MediaRecognizer.Read(image, "img")[0].Volumes.Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  A SoftCard disk whose extension is the other sector order's reads in its own once its directory shows it, and in
+    ///  both before.
+    /// </summary>
+    [TestMethod]
+    public void TheDirectoryGivesTheSectorOrder()
+    {
+        byte[] image = Blank("SoftCard", ".dsk");
+        for (int file = 0; file < 9; file++)
+        {
+            image = CpmVolume.Read(image).Inject($"FILE{file}", [(byte)file]);
+            IReadOnlyList<MediaReading> readings = MediaRecognizer.Read(image, "po");
+            readings.Should().HaveCount(file < 8 ? 2 : 1);
+            readings[^1].Format.Should().Be("DOS order");
+            readings[^1].Volumes[0].Read($"FILE{file}")[0].Should().Be((byte)file);
+        }
+    }
+
+    /// <summary>
+    ///  A file whose entry makes it longer than the disk is listed with a problem, not read.
+    /// </summary>
+    [TestMethod]
+    public void AHugeFileIsNotRead()
+    {
+        byte[] image = CpmVolume.Read(Blank("Kaypro II", ".img")).Inject("HUGE.DAT", [1]);
+        image[image.AsSpan().IndexOf("HUGE    DAT"u8) + 13] = 0x3F;
+        IMediaVolume volume = MediaRecognizer.Read(image, "img")[0].Volumes[0];
+        volume.List().Should().ContainSingle().Which.Problem.Should().Contain("longer than the disk");
+        Action read = () => volume.Read("HUGE.DAT");
+        read.Should().Throw<InvalidDataException>();
     }
 
     /// <summary>

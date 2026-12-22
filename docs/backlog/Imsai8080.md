@@ -141,7 +141,7 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | Phase | Work | Done when |
 | --- | --- | --- |
 | 0. Questions | **Done:** the [answers](#phase-0s-answers) from the scans | |
-| 1. The machine | The 8251 and SIO 2; the shared S-100 parts; RAM; the CP-A's switches, lights and bus cycles, with the Altair's panel moved to the same model | SCS-1 and both BASICs run a session that matches an oracle's; a program toggled in through the switches runs; the Altair's tests pass |
+| 1. The machine | The 8251 (built) and SIO 2; the shared S-100 parts; RAM; the CP-A's switches, lights and bus cycles, with the Altair's panel moved to the same model | SCS-1 and both BASICs run a session that matches an oracle's; a program toggled in through the switches runs; the Altair's tests pass |
 | 2. Launching it | The `imsai` launch, debug target, extension, Start Machine and Desktop entries, and a guide, `docs/Imsai8080.md` | A native program and SCS-1 launch and step in the extension and the Desktop |
 | 3. The floppy system | HOLD in the core; the firmware's source; the IFM and FIB; the drives, with 256,256-byte images and formats that keep a whole track | RESET, EXAMINE, RUN boots CP/M 1.31, IMDOS 2.02 and 2.05 and CP/M 2.2; changed disks save; a disk formatted here reads in an oracle; the second half of the firmware builds to its dump |
 | 4. The panel's view | The view, for the IMSAI and the Altair | Its lights follow a running program without slowing it, and its switches boot CP/M |

@@ -361,8 +361,8 @@ public sealed class BusinessBasicModuleTests
 
     /// <summary>
     ///  <c>APPEND</c> joins the program in memory, which has no name, and another, and <c>MERGE</c> mixes two. A
-    ///  program the module wrote whose last line is 255 can't be merged: its end counts as line 65535, as the other's
-    ///  does.
+    ///  first program in a new file the module wrote, with 255 its last line, can't be merged: its end counts as line
+    ///  65535, as the second's does.
     /// </summary>
     [TestMethod]
     public void BasicJoinsPrograms()

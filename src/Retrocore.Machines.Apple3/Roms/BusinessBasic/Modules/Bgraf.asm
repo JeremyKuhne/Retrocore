@@ -1005,10 +1005,10 @@ HALVED_PAGES = $60
     WriteCommand CODE_MOVE, 5
     ReturnToBasic
 
-    ;; Adds the pen's place to a distance.
+    ;; Adds the pen's place to a distance, which becomes the place to go to.
     ;;
     ;; A sum past 32767 becomes 32767, and one below -32768 becomes -1, not the lowest number: just off the screen, on
-    ;; the same side. The place takes the distance's place.
+    ;; the same side.
     ;; In: X = the distance, counted from <GraphicsMode::Command>; Y = the pen's X or Y, counted from
     ;;   <GraphicsMode::Settings>
     ;; Uses: A

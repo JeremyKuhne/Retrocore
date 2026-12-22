@@ -16,7 +16,7 @@
 ;; The second time writes the result from it.
 ;;
 ;; The names in this file's `Also:` sections are the ones Apple's code file keeps to link the procedures; the rest are
-;; ours. All but the first few bytes of each other procedure is the first's.
+;; ours. The first procedure holds nearly all of the code, and the others only start what they do.
 
 .include "ModuleCalls.asm"
 
@@ -24,7 +24,7 @@
 ; Zero page
 ; ---------------------------------------------------------------------------------------------------------------------
 
-;; Where <ReadLine> goes on in the second program: a place in its file, 3 bytes, the last at BASIC's X-byte page.
+;; Where <ReadLine> goes on in the second program, as <InputMark> does for the first.
 SecondMark = ReferencePointers+6
 
 ;; Where the next bytes go in <InputLine>.
@@ -33,11 +33,11 @@ InputPointer = ReferencePointers+8
 ;; Where the next characters go in <OutputLine>.
 OutputPointer = ReferencePointers+10
 
-;; Where <ReadLine> goes on in the program: a place in its file, as <SecondMark>, or a pointer with its X-byte to the
-;; program in memory.
+;; Where <ReadLine> goes on in the program: a place in its file, 3 bytes, the last at BASIC's X-byte page, or a pointer
+;; with its X-byte to the program in memory.
 InputMark = ReferencePointers+12
 
-;; <SecondMark>'s third byte.
+;; <SecondMark>'s third byte or X-byte.
 SecondMarkXByte = SecondMark+X_BYTE_OFFSET
 
 ;; <InputPointer>'s X-byte, 0 for an address in the module's own bank.
@@ -102,13 +102,13 @@ NO_LINE = $FF
 ;; The column a list's references start at.
 REFERENCE_COLUMN = 8
 
-;; The columns kept for a number and its space at the end of a list's line.
+;; How many columns before `OUTREC` a list's line stops taking numbers, so that a number of 5 digits fits.
 NUMBER_COLUMNS = 5
 
 ;; <LastColumn> when `OUTREC` is 0, for no limit, or less than <NUMBER_COLUMNS>.
 DEFAULT_COLUMN = 240
 
-;; Pages of memory for the table, and how many fewer to ask for when SOS has no such block.
+;; Pages of memory left to BASIC while the module has the table, and how many fewer to ask SOS for each time.
 TABLE_PAGES_STEP = 8
 
 ;; Pages of memory given to SOS for a file's buffer.
@@ -154,7 +154,8 @@ HeldEntry:
 TableStart:
     .res 2
 
-;; The end of the segment's last whole page, and then of the table in it, with its X-byte at <TableEndXByte>.
+;; The start of the segment's last page, which the table doesn't use, and then the table's end, with its X-byte at
+;; <TableEndXByte>.
 TableEnd:
     .res 2
 
@@ -211,7 +212,7 @@ FirstNumber:
 LastNumber:
     .res 2
 
-;; The output file's reference number, 0 before it is open.
+;; The output file's reference number: until the output is open, the last call's, or 0 at the first.
 OutputReference:
     .res 1
 
@@ -226,7 +227,7 @@ LastColumn:
     .res 1
 
 ;; Bit 7 is set when <FindLineNumber> found a number just before, so a comma, a minus sign or `TO` can have another
-;; after it.
+;; after it. It is the same byte as <LastProgram>, which only joining programs uses.
 NumberFound:
 
 ;; Which program <MergePrograms> took a line from last: $80 the first, $40 the second.
@@ -486,7 +487,7 @@ OutputLineAddress:
 ; ---------------------------------------------------------------------------------------------------------------------
 
 ;; Reads <ByteCount> bytes of the program into <InputLine>. Nothing calls it here, only at its entry.
-;; Entry: FromReference = reads from a file, or from the program in memory
+;; Entry: FromReference = reads from either program, to where X's pointer says
 .proc ReadBytes
     ldy #InputMark
     ldx #InputPointer
@@ -1061,8 +1062,8 @@ OutputLineAddress:
 ;; Lists the lines that refer to each line of a program.
 ;;
 ;; Each output line has a line's number, then the numbers of the lines that refer to it from column
-;; <REFERENCE_COLUMN> on, and goes on in another from <LastColumn>. A line with no references is listed only for `XLIST`
-;; (<MODE_STRICT>). The last line, after a question mark, has the numbers referred to that no line has.
+;; <REFERENCE_COLUMN> on, and once it is at <LastColumn> they go on in another. A line with no references is listed only
+;; for `XLIST` (<MODE_STRICT>). The last line, after a question mark, has the numbers referred to that no line has.
 ;; Uses: A, X, Y
 ;; Errors: <ERROR_OUT_OF_MEMORY> = a full table; and SOS's
 ;; Also: XREFER (BBINV)
@@ -1111,7 +1112,7 @@ OutputLineAddress:
     lda LineNumber+1
     sta (Pointer1),Y
     iny
-    tya                                     ; the scan's place, which is below $80: not listed yet
+    tya                                     ; 4, whose bit 7 is clear: not listed yet
     sta (Pointer1),Y
     jsr NextEntry
     bcc More
@@ -1239,7 +1240,7 @@ OutputLineAddress:
 
 ;; Finds the next line number that <InputLine> refers to: one after `GOTO`, `GOSUB`, `THEN`, `ELSE`, `LIST`, `DEL` or
 ;; `USING`, or after a number found just before and a comma, a minus sign or `TO`. The number after `RUN` isn't found.
-;; In: Y = where to look from, less the line's length byte
+;; In: Y = where to look from, counted from the line's length byte
 ;; Out: zero = set when there is none, LineNumber = the number, NumberIndex = where it starts, Y = where it ends
 ;; Uses: A, X, NumberFound
 .proc FindLineNumber
@@ -1439,11 +1440,11 @@ OutputLineAddress:
 
 ;; Renumbers a program: makes the table of its lines, sorts it, and writes the lines in its order.
 ;;
-;; The lines from <FirstNumber> up to, but not including, <LastNumber> get new numbers. RENUMBER.DOC calls that number
-;; the ending line's, but the line itself keeps its own.
+;; The lines from <FirstNumber> up to, but not including, <LastNumber> get new numbers, though RENUMBER.DOC calls the
+;; second the ending line number.
 ;; Uses: A, X, Y
-;; Errors: <ERROR_RANGE> = a number of 64000 or more would come next, or <SortTable>'s; <ERROR_OUT_OF_MEMORY> = a full
-;;   table; <WriteRenumbered>'s
+;; Errors: <ERROR_RANGE> = a number of 64000 to 65535 would come next, though one past that isn't noticed, or
+;;   <SortTable>'s; <ERROR_OUT_OF_MEMORY> = a full table; <WriteRenumbered>'s
 ;; Also: RENUMER (BBINV)
 .proc Renumber
     lda #RENUMBER_ENTRY_SIZE
@@ -1485,7 +1486,7 @@ OutputLineAddress:
     cmp #LINE_NUMBER_LIMIT
     bcs RangeError                          ; no line can have the next number
 
-    ;; Stores the new number, X and A, and the old one.
+    ;; Stores the new number, whose low byte is in Y and high byte in X, and the old one.
     StoreNumbers:
     tya
     ldy #0
@@ -1666,8 +1667,8 @@ OutputLineAddress:
 ; ---------------------------------------------------------------------------------------------------------------------
 
 ;; Gets the table a segment of memory: gives BASIC's free memory to SOS but for <TABLE_PAGES_STEP> pages, and asks for
-;; the largest block there is.
-;; Out: TableStart, TableEnd = the segment, TableBank = its X-byte
+;; <TABLE_PAGES_STEP> pages less than the largest block there is.
+;; Out: TableStart = the segment, TableEnd = its last page, TableBank = its X-byte
 ;; Uses: A, X, Y
 ;; Errors: <ERROR_OUT_OF_MEMORY> = no block; and SOS's
 ;; Also: FINDTAB (BBINV)
@@ -1680,7 +1681,7 @@ OutputLineAddress:
     ldx #ROUTINE_TAKE_MEMORY
     stx ModuleRoutineNumber
     jsr ModuleCallJump
-    lda #$FF                                ; more than there is, so SOS gives the most it has
+    lda #$FF                                ; more than there is, so SOS tells the most it has
     sta PageCount
     sta PageCount+1
 
@@ -1755,7 +1756,7 @@ OutputLineAddress:
 ;; Keeps a pointer's page in the range BASIC's pointers have, going to the pair of banks before or after.
 ;; In: A = the page, less the window's, Y = the X-byte, carry = clear when the page was below the window
 ;; Out: A = the page, Y = the X-byte, carry = set
-;; Entry: Done = returns with the carry set
+;; Entry: Return = returns at once
 .proc NormalizePage
     bcs CheckLow
     dey
@@ -2139,7 +2140,8 @@ LevelList:
 Level:
     .byte 0
 
-;; Writes the output program's length in its first two bytes, as 1.1 does; later versions of BASIC leave them 0.
+;; Writes where the output program ends in the file's first two bytes. BASIC 1.1 has the program's length there, 2 less,
+;; and later versions 0.
 ;; In: OutputPointer = <OutputLine>
 ;; Uses: A, Y, Pointer1
 ;; Errors: SOS's
@@ -2173,7 +2175,7 @@ Level:
     GetMarkReference:
     .res 1
 
-    ;; The place in <GetMarkList>: the file's length.
+    ;; The place in <GetMarkList>: the end of what was written.
     GetMarkPlace:
     .res 4
     EndProcedure 383

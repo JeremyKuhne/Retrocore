@@ -216,7 +216,7 @@ ROUTINE_REPORT_SOS_ERROR = 15
 ;; Gives A pages of BASIC's free memory to SOS, or all of it when A is 0.
 ROUTINE_GIVE_MEMORY = 16
 
-;; Takes A pages of memory back from SOS, or as many as it has when A is 0.
+;; Takes A pages of memory back from SOS, or as many as SOS has when A is 0.
 ROUTINE_TAKE_MEMORY = 17
 
 ;; Frees the string <ROUTINE_EVALUATE> made, if it made one.

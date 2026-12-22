@@ -26,15 +26,16 @@ namespace Retrocore.Machines.Apple2gs;
 ///  </para>
 ///  <para>
 ///   A Super Hi-Res line's control byte is read as its 65 cycles start, in the blanking before its pixels, and its
-///   interrupt set then: [1 ch. 4, Table 4-19] has that at the beginning of the line, and [2 ch. 8] as the beam reaches
-///   the right side. The palette and the line's mode, Super Hi-Res or the IIe's, are taken as its pixels start; the
-///   documents give neither's moment. Its pixels are fetched four bytes in a cycle. Color Fill on a line that starts
-///   with color 0, which [1 ch. 4] has undetermined, starts with the palette's color 0.
+///   interrupt set then: [1 ch. 4, Table 4-19] has that at the beginning of the line, and [2 ch. 8] as the beam
+///   reaches the right side, taken to be that of the line before. The palette and the line's mode, Super Hi-Res or
+///   the IIe's, are taken as its pixels start; the documents give neither's moment. Its pixels are fetched four bytes
+///   in a cycle. Color Fill on a line that starts with color 0, which [1 ch. 4] has undetermined, starts with the
+///   palette's color 0.
 ///  </para>
 ///  <para>
-///   Not modeled: the composite output, whose color <c>$C021</c> turns off, and the Mega II's own order of the Super
-///   Hi-Res buffer in RAM, which bit 6 of the New-Video register makes linear. Here it is always linear, so the picture
-///   a program makes with that bit wrong is not the hardware's.
+///   Not modeled: the composite output, whose color <c>$C021</c> turns off, and the other map of the Super Hi-Res
+///   buffer that [1 ch. 4, Table 4-17] gives the RAM while bits 7 and 6 of the New-Video register are both clear. Here
+///   the buffer is always linear.
 ///  </para>
 /// </remarks>
 public sealed class Apple2gsVideo : IVideoSource

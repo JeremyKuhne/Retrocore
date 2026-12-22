@@ -279,8 +279,8 @@ What is missing:
 
 - **Super Hi-Res** (phase 4): 320 and 640 pixels, palettes, Color Fill, line by line, with the scan-line interrupt
   (`Apple2gsVideo`, `Vgc`). A test picture of all 16 palettes in each mode is the same as MAME's, but for the 640-pixel
-  lines' colors (below) and Color Fill after a line starts with color 0, and the interrupt's status is set in the same
-  blanking.
+  lines' colors (below) and Color Fill after a line starts with color 0. The interrupt's status is set in the same
+  blanking as in MAME.
 
 Phases 2 to 4 are complete but for the mouse firmware's calls from a program, which wait for software that makes them
 (phase 6), and the Desktop's screen size (phase 8). Not started from the hosts yet: the debugger, the extension and the
@@ -359,7 +359,8 @@ What the documents and Apple's firmware said about ADB:
 What the documents and MAME said about Super Hi-Res:
 
 - A scan-line interrupt comes "at the beginning of the scan line" [1 ch. 4, Table 4-19], and when the beam "reaches the
-  right side of the scan line" [2 ch. 8]. Both are the start of the 65 cycles, whose blanking comes before the pixels.
+  right side of the scan line" [2 ch. 8]. Both fit the start of the line's 65 cycles, whose blanking comes before its
+  pixels, if the right side is that of the line before. MAME has it there too.
 - In a byte of four 640-mode pixels the first takes colors 8 to 11 of the palette, the second 12 to 15, the third 0 to 3
   and the fourth 4 to 7 [1 ch. 4, Table 4-21]. MAME 0.289 has 0 to 3 first. The book is followed; the standard color
   table [4 IIgs #63, Table 2] repeats after eight colors, so software that uses it looks the same either way.
@@ -367,9 +368,11 @@ What the documents and MAME said about Super Hi-Res:
   of which, from tests of the hardware that it credits to John Brooks. This model starts with color 0.
 - MAME's machine clears the scan-line interrupt's status when a program reads `$C02E` or `$C02F`, which no document
   here says. Not modeled.
-- [1 ch. 4, Table 4-17] has bit 6 of the New-Video register make the buffer linear, and overrides it in Super Hi-Res,
-  without saying what the other order is. A program that fills the buffer with both bits clear and then turns Super
-  Hi-Res on would show its picture out of order on the hardware; here it is always linear.
+- [1 ch. 4, Table 4-17] has the buffer linear while Super Hi-Res is on, or bit 6 of the New-Video register is set, and
+  mapped as the IIe's memory otherwise, without saying where in the RAM each puts a byte. So a picture written with both
+  bits clear may be out of order once Super Hi-Res is on; here the two maps are the same.
+- [1 ch. 4] has the palettes in bank `$E0` on page 95 and in `$E1` in Figure 4-18 and on page 91. `$E1` is right: the
+  ROM and MAME have them there.
 
 ## Phases
 

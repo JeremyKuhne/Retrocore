@@ -247,15 +247,20 @@ public class Apple2gsVideoTests
     ///  A 640-pixel line's bytes are four pixels of two bits, each with four of the palette's colors to itself: 8 to
     ///  11, 12 to 15, 0 to 3 and 4 to 7 [1 ch. 4, Table 4-21]. Color Fill does nothing there.
     /// </summary>
+    /// <param name="scanned">Whether to draw the scanned frame.</param>
     [TestMethod]
-    public void NarrowPixelsTakeTurnsInThePalette()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void NarrowPixelsTakeTurnsInThePalette(bool scanned)
     {
         Apple2gsMachine machine = SuperHiRes();
         Span<byte> ram = machine.Bus.MegaII.Ram;
         ram[0x1_2000] = 0b00_01_10_11;
         ram[0x1_2001] = 0b11_10_01_00;
         ram[0x1_9D00] = 0xA5;
-        Pixels(Render(machine), line: 0, 8)
+        RunToLine(machine, 0);
+        RunToLine(machine, 1);
+        Pixels(Render(machine, scanned), line: 0, 8)
             .Should().Equal(0x58F, 0x5DF, 0x52F, 0x57F, 0x5BF, 0x5EF, 0x51F, 0x54F);
     }
 

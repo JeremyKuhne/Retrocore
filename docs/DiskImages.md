@@ -51,23 +51,34 @@ Copied maze.bin, 300 bytes, to MAZE.
 | Command | Does |
 | --- | --- |
 | `media put <image> <file> [name]` | Copies a file onto the image |
-| `media rm <image> <name>` | Deletes a file |
+| `media rm <image> <name>` | Deletes a file, or an empty directory |
 | `media mv <image> <name> <new name>` | Renames a file |
 | `media lock <image> <name>`, `media unlock` | Locks or unlocks a file |
+| `media mkdir <image> <directory>` | Makes a directory on a ProDOS or SOS volume |
 
-They change DOS 3.3 and 3.2 disks, in DSK, DO, PO, 2MG and D13 images, and take `--volume` as `ls` does. The image is
-written only once the whole change is made, and the one it replaces is kept as its
-[backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a
-locked 2MG, is not changed.
+They change DOS 3.3 and 3.2 and Apple Pascal disks, and ProDOS and SOS volumes, and take `--volume` as `ls` does. The
+images are DSK, DO, PO, 2MG and WOZ (16-sector tracks), and also D13 for DOS 3.2, and HDV and DiskCopy 4.2 for ProDOS
+and SOS. The image is written only once the whole change is made, and the one it replaces is kept as its
+[backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG or
+WOZ, is not changed, nor is a WOZ with a sector that does not read. In a WOZ image only the changed sectors' data is
+written, into the tracks as they are.
 
 - `put` takes the name, type and address from a [copy's name](#copies), such as `MAZE#062000`; a name after the file,
-  `--type` and `--address` say them instead. A file with neither is binary, at address 0. A type is a letter that `ls`
-  shows, or a ProDOS type such as `TXT` or `'$06'`. The contents are copied as they are, so text needs the Apple's own
-  characters and line ends.
+  `--type` and `--address` say them instead. A type is one that `ls` shows for a program, text or data, or a ProDOS type
+  such as `TXT` or `'$06'` where the disk's system has one like it. A file with neither is binary, at address 0; a
+  Pascal file's type is below. The contents are copied as they are, so text needs the Apple's own characters and line
+  ends.
 - `put` replaces a file only with `--overwrite`, which keeps the name it has, and the type and address unless they are
   given. A locked file is not replaced, renamed or deleted.
-- A disk whose catalog is damaged is not changed. A sector that a file uses is never given to another, though the disk
-  says that it is free.
+- On ProDOS and SOS a name after the file can be a directory, or end in `/`, to copy into it. A new file or directory
+  has the computer's date and time. A volume with a file of GS/OS's extended kind, with a resource fork, takes renames
+  and locks, but no other change yet.
+- On an Apple Pascal disk a file needs a run of free blocks in one piece, as for the Filer, whose K(runch joins them. A
+  new file is `Text` or `Code` when its name ends in `.TEXT` or `.CODE`, and else `Data`, unless `--type` or the copy's
+  name says another kind. There are no locks.
+- A disk whose catalog is damaged is not changed. On ProDOS and SOS a damaged file or subdirectory stops every change,
+  since what is free is then not known, but renaming and locking the others. A sector that a file uses is never given to
+  another, though the disk says that it is free.
 
 ## The media window
 

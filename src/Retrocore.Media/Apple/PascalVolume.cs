@@ -23,6 +23,7 @@ public sealed class PascalVolume
     private const int DirectoryBlock = 2;
     private const int DirectoryBlocks = 4;
     private const int EntrySize = 26;
+    private const int MaximumFiles = (DirectoryBlocks * DiskBlocks.BlockSize / EntrySize) - 1;
 
     private readonly byte[] _image;
     private readonly bool _proDosOrder;
@@ -31,12 +32,7 @@ public sealed class PascalVolume
     {
         _image = image;
         _proDosOrder = proDosOrder;
-        byte[] directory = new byte[DirectoryBlocks * DiskBlocks.BlockSize];
-        for (int block = 0; block < DirectoryBlocks; block++)
-        {
-            Block(DirectoryBlock + block).CopyTo(directory, block * DiskBlocks.BlockSize);
-        }
-
+        byte[] directory = Directory();
         if (!IsHeader(directory))
         {
             throw new InvalidDataException("The image has no Apple Pascal directory at block 2.");
@@ -44,7 +40,7 @@ public sealed class PascalVolume
 
         Name = Encoding.ASCII.GetString(directory, 7, directory[6]);
         Blocks = Word(directory, 14);
-        int count = Math.Min(Word(directory, 16), (directory.Length / EntrySize) - 1);
+        int count = Math.Min(Word(directory, 16), MaximumFiles);
         List<PascalFileEntry> files = [with(count)];
         for (int index = 1; index <= count; index++)
         {
@@ -60,6 +56,7 @@ public sealed class PascalVolume
         }
 
         Files = files;
+        Problem = ProblemOf(Word(directory, 16));
     }
 
     /// <summary>
@@ -76,6 +73,11 @@ public sealed class PascalVolume
     ///  Gets the files, in directory order.
     /// </summary>
     public IReadOnlyList<PascalFileEntry> Files { get; }
+
+    /// <summary>
+    ///  Gets what is wrong with the directory, so that what is free is not known, or null.
+    /// </summary>
+    internal string? Problem { get; }
 
     /// <summary>
     ///  Reads a volume from a 140K disk image.
@@ -145,7 +147,7 @@ public sealed class PascalVolume
     }
 
     /// <summary>
-    ///  Writes a file onto a Pascal volume in an image, replacing any file of the same name, in the first run of free
+    ///  Writes a file onto a Pascal volume in an image, replacing a file of the same name, in the first run of free
     ///  blocks long enough for it, as the Filer does.
     /// </summary>
     /// <param name="image">The 140K image, which is changed.</param>
@@ -165,10 +167,34 @@ public sealed class PascalVolume
         }
 
         PascalVolume volume = Read(image, proDosOrder);
+        volume.WriteFile(volume.IndexOf(name), name, kind, data, modified);
+    }
+
+    /// <summary>
+    ///  Writes a file onto this volume, in its image.
+    /// </summary>
+    /// <param name="replaced">The place in <see cref="Files"/> of the file it replaces, or -1.</param>
+    /// <param name="name">A new file's name, 1-15 characters. One replaced keeps its own.</param>
+    /// <param name="kind">What the file holds.</param>
+    /// <param name="data">Its contents.</param>
+    /// <param name="modified">The date to give it, or none.</param>
+    /// <exception cref="IOException">The volume has no room for the file, or its directory is full.</exception>
+    internal void WriteFile(int replaced, string name, PascalFileKind kind, ReadOnlySpan<byte> data, DateOnly? modified)
+    {
         name = name.ToUpperInvariant();
-        List<PascalFileEntry> files = [.. volume.Files.Where(file => !string.Equals(file.Name, name, StringComparison.OrdinalIgnoreCase))];
-        int maximum = (DirectoryBlocks * DiskBlocks.BlockSize / EntrySize) - 1;
-        if (files.Count >= maximum) { throw new IOException($"The directory of {volume.Name}: is full."); }
+        List<PascalFileEntry> files = [.. Files];
+        List<byte[]> entries = Entries();
+        byte[] entry = new byte[EntrySize];
+        SetName(entry, name);
+        if (replaced >= 0)
+        {
+            // The length and characters of the name stay as they are, in any case.
+            entries[replaced].AsSpan(6, 16).CopyTo(entry.AsSpan(6));
+            files.RemoveAt(replaced);
+            entries.RemoveAt(replaced);
+        }
+
+        if (files.Count >= MaximumFiles) { throw new IOException($"The directory of {Name}: is full."); }
 
         int blocks = Math.Max(1, (data.Length + DiskBlocks.BlockSize - 1) / DiskBlocks.BlockSize);
         int start = DirectoryBlock + DirectoryBlocks;
@@ -179,9 +205,9 @@ public sealed class PascalVolume
             position++;
         }
 
-        if (start + blocks > volume.Blocks)
+        if (start + blocks > Blocks)
         {
-            throw new IOException($"{volume.Name}: has no {blocks} free blocks in a row for {name}.");
+            throw new IOException($"{Name}: has no {blocks} free blocks in a row for {name}.");
         }
 
         for (int block = 0; block < blocks; block++)
@@ -193,13 +219,39 @@ public sealed class PascalVolume
                 data[offset..Math.Min(data.Length, offset + DiskBlocks.BlockSize)].CopyTo(content);
             }
 
-            DiskBlocks.Write(image, proDosOrder, start + block, content);
+            DiskBlocks.Write(_image, _proDosOrder, start + block, content);
         }
 
-        int last = data.Length == 0 ? 0 : data.Length - ((blocks - 1) * DiskBlocks.BlockSize);
-        files.Insert(position, new PascalFileEntry(name, start, start + blocks, kind, last, modified));
+        SetWord(entry, 0, start);
+        SetWord(entry, 2, start + blocks);
+        SetWord(entry, 4, (int)kind);
+        SetWord(entry, 22, data.Length == 0 ? 0 : data.Length - ((blocks - 1) * DiskBlocks.BlockSize));
+        SetWord(entry, 24, modified is { } date ? date.Month | (date.Day << 4) | ((date.Year % 100) << 9) : 0);
+        entries.Insert(position, entry);
+        WriteDirectory(entries);
+    }
 
-        WriteDirectory(image, proDosOrder, volume, files);
+    /// <summary>
+    ///  Removes a file from this volume, in its image.
+    /// </summary>
+    /// <param name="index">The file's place in <see cref="Files"/>.</param>
+    internal void DeleteFile(int index)
+    {
+        List<byte[]> entries = Entries();
+        entries.RemoveAt(index);
+        WriteDirectory(entries);
+    }
+
+    /// <summary>
+    ///  Renames a file on this volume, in its image. Its kind stays, whatever the name ends in.
+    /// </summary>
+    /// <param name="index">The file's place in <see cref="Files"/>.</param>
+    /// <param name="name">The new name, 1-15 characters.</param>
+    internal void RenameFile(int index, string name)
+    {
+        List<byte[]> entries = Entries();
+        SetName(entries[index], name.ToUpperInvariant());
+        WriteDirectory(entries);
     }
 
     /// <summary>
@@ -213,10 +265,12 @@ public sealed class PascalVolume
     public static bool DeleteFile(byte[] image, bool proDosOrder, string name)
     {
         PascalVolume volume = Read(image, proDosOrder);
-        List<PascalFileEntry> files = [.. volume.Files.Where(file => !string.Equals(file.Name, name, StringComparison.OrdinalIgnoreCase))];
-        if (files.Count == volume.Files.Count) { return false; }
+        int index = volume.IndexOf(name);
+        if (index < 0) { return false; }
+        volume.DeleteFile(index);
 
-        WriteDirectory(image, proDosOrder, volume, files);
+        // A damaged directory can have the name again.
+        _ = DeleteFile(image, proDosOrder, name);
         return true;
     }
 
@@ -245,35 +299,56 @@ public sealed class PascalVolume
         return image;
     }
 
-    // Rewrites a volume's directory with its files.
-    private static void WriteDirectory(byte[] image, bool proDosOrder, PascalVolume volume, List<PascalFileEntry> files)
+    private int IndexOf(string name)
+    {
+        for (int index = 0; index < Files.Count; index++)
+        {
+            if (string.Equals(Files[index].Name, name, StringComparison.OrdinalIgnoreCase)) { return index; }
+        }
+
+        return -1;
+    }
+
+    // The files' directory entries, as they are.
+    private List<byte[]> Entries()
+    {
+        byte[] directory = Directory();
+        return [.. Files.Select((_, index) => directory.AsSpan((index + 1) * EntrySize, EntrySize).ToArray())];
+    }
+
+    private byte[] Directory()
     {
         byte[] directory = new byte[DirectoryBlocks * DiskBlocks.BlockSize];
         for (int block = 0; block < DirectoryBlocks; block++)
         {
-            volume.Block(DirectoryBlock + block).CopyTo(directory, block * DiskBlocks.BlockSize);
+            Block(DirectoryBlock + block).CopyTo(directory, block * DiskBlocks.BlockSize);
         }
 
-        // The header keeps all but its count of files; the entries after it are rewritten.
+        return directory;
+    }
+
+    // Rewrites the directory with its files' entries. The header keeps all but its count of files.
+    private void WriteDirectory(List<byte[]> entries)
+    {
+        byte[] directory = Directory();
         directory.AsSpan(EntrySize).Clear();
-        SetWord(directory, 16, files.Count);
-        for (int index = 0; index < files.Count; index++)
+        SetWord(directory, 16, entries.Count);
+        for (int index = 0; index < entries.Count; index++)
         {
-            PascalFileEntry file = files[index];
-            int offset = (index + 1) * EntrySize;
-            SetWord(directory, offset, file.FirstBlock);
-            SetWord(directory, offset + 2, file.NextBlock);
-            SetWord(directory, offset + 4, (int)file.Kind);
-            directory[offset + 6] = (byte)file.Name.Length;
-            Encoding.ASCII.GetBytes(file.Name).CopyTo(directory, offset + 7);
-            SetWord(directory, offset + 22, file.BytesInLastBlock);
-            SetWord(directory, offset + 24, file.Modified is { } date ? date.Month | (date.Day << 4) | ((date.Year - 1900) << 9) : 0);
+            entries[index].CopyTo(directory, (index + 1) * EntrySize);
         }
 
         for (int block = 0; block < DirectoryBlocks; block++)
         {
-            DiskBlocks.Write(image, proDosOrder, DirectoryBlock + block, directory.AsSpan(block * DiskBlocks.BlockSize, DiskBlocks.BlockSize));
+            DiskBlocks.Write(_image, _proDosOrder, DirectoryBlock + block, directory.AsSpan(block * DiskBlocks.BlockSize, DiskBlocks.BlockSize));
         }
+    }
+
+    private static void SetName(byte[] entry, string name)
+    {
+        entry[6] = (byte)name.Length;
+        entry.AsSpan(7, 15).Clear();
+        Encoding.ASCII.GetBytes(name, entry.AsSpan(7));
     }
 
     /// <summary>
@@ -287,12 +362,36 @@ public sealed class PascalVolume
     private static bool IsHeader(ReadOnlySpan<byte> directory) =>
         Word(directory, 0) == 0 && Word(directory, 2) == DirectoryBlock + DirectoryBlocks && directory[6] is >= 1 and <= 7;
 
-    // Month in bits 0-3, day in 4-8, the year after 1900 in 9-15.
+    // What is wrong with the header's counts, or with the runs of blocks, which are in order and apart.
+    private string? ProblemOf(int count)
+    {
+        if (count > MaximumFiles) { return $"The directory counts {count} files, but holds {MaximumFiles}."; }
+        if (Blocks > DiskBlocks.DiskSize / DiskBlocks.BlockSize)
+        {
+            return $"The volume says it has {Blocks} blocks, more than its disk.";
+        }
+
+        int next = DirectoryBlock + DirectoryBlocks;
+        foreach (PascalFileEntry file in Files)
+        {
+            if (file.FirstBlock < next || file.NextBlock < file.FirstBlock || file.NextBlock > Blocks)
+            {
+                return $"{file.Name} has the blocks from {file.FirstBlock} to before {file.NextBlock}, which do not follow the file before it or are not on the disk.";
+            }
+
+            next = file.NextBlock;
+        }
+
+        return null;
+    }
+
+    // Month in bits 0-3, day in 4-8, the year in 9-15: of the century, 0 to 39 being 2000 to 2039 as ProDOS has them.
     private static DateOnly? Date(int value)
     {
         int month = value & 0xF;
         int day = (value >> 4) & 0x1F;
-        int year = 1900 + (value >> 9);
+        int year = value >> 9;
+        year += year < 40 ? 2000 : 1900;
         return month is >= 1 and <= 12 && day >= 1 && day <= DateTime.DaysInMonth(year, month) ? new DateOnly(year, month, day) : null;
     }
 

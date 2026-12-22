@@ -271,7 +271,7 @@ internal static class ProjectScaffold
         IEnumerable<string> names = targets.Where(target => target.Machine.NeedsDumps).Select(target => $"`{target.Name}`");
         return $"\nThe SDK can't build the ROMs of these targets' machines: {string.Join(", ", names)}. They build without "
             + "them, but run, under the debugger or `retrocore test`, only with dumps of the ROMs: without them, "
-            + "`retrocore test` says where it looks. These commands, and the workflow, which has no such dumps, give "
+            + "`retrocore test` says how to give them. These commands, and the workflow, which has no such dumps, give "
             + "`--allow-missing-media`, which skips the play.\n";
     }
 

@@ -841,7 +841,7 @@ internal sealed partial class AssemblyNameResolver
             }
             else if (token.IndexOf("::@".AsSpan(), StringComparison.Ordinal) >= 0)
             {
-                string tokenName = references.Current.ToString();
+                string tokenName = token.ToString();
                 _errors.Add(new(index, $"Cheap local '{tokenName}' cannot be qualified."));
                 continue;
             }

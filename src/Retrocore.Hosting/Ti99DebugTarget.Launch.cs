@@ -163,10 +163,11 @@ internal sealed partial class Ti99DebugTarget
     }
 
     /// <summary>
-    ///  Says why a launch would find no ROMs.
+    ///  Says why a launch would find no ROMs. Another fault, such as a chip of the wrong size, is still an exception.
     /// </summary>
     /// <param name="args">The launch's arguments.</param>
     /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
+    /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
     internal static string? MissingRoms(JsonObject args)
     {
         try
@@ -174,7 +175,7 @@ internal sealed partial class Ti99DebugTarget
             ChooseRoms(args);
             return null;
         }
-        catch (ArgumentException exception)
+        catch (MissingRomsException exception)
         {
             return exception.Message.TrimEnd('.');
         }
@@ -185,7 +186,7 @@ internal sealed partial class Ti99DebugTarget
         RomVariable,
         RomFolder,
         dumps => LaunchRoms.Load(() => LoadRoms(dumps), RomsNeeded),
-        () => throw new ArgumentException(
+        () => throw new MissingRomsException(
             $"The TI-99/4A needs its ROMs, which the SDK can't build yet: set romDirectory or {RomVariable} to "
                 + $"{RomsNeeded}."));
 

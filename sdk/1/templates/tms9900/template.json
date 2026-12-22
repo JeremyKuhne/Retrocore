@@ -7,7 +7,7 @@
     "The TI-99/4A's target gives it the 32K memory expansion, where the program loads. Without `memoryExpansion` a",
     "  program has the scratchpad's 256 bytes alone, less what the console's ROM uses, which this one does not fit."
   ],
-  "example": "\"ti99-scratchpad\": { \"machine\": \"ti99-4a\", \"environment\": \"bare\" }",
+  "example": "\"ti99-debug\": { \"machine\": \"ti99-4a\", \"environment\": \"bare\", \"defines\": { \"DEBUG\": 1 }, \"options\": { \"memoryExpansion\": true } }",
   "families": {
     "ti99": {
       "machine": "ti99-4a",

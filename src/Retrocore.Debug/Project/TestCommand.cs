@@ -237,7 +237,9 @@ internal static class TestCommand
 
     // Why a target's machine can't run, its ROMs being ones the SDK can't build and their dumps not found, or null.
     private static string? MissingRoms(ProjectTarget target) =>
-        target.Machine.NeedsDumps ? Ti99DebugTarget.MissingRoms(target.Options) : null;
+        target.Machine.NeedsDumps && Ti99DebugTarget.MissingRoms(target.Options) is { } reason
+            ? $"its machine can't run: {reason}"
+            : null;
 
     // Plays one transcript on a target, in a session of its own; false, having said why, when a step fails.
     private static bool Play(ProjectTarget target, ProjectTranscript transcript, string play, TextWriter error)

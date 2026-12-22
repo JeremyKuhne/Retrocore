@@ -228,6 +228,22 @@ public sealed class ProjectScaffoldTests
     }
 
     /// <summary>
+    ///  Only ROMs that are not there are missing: a folder without them is, but one whose chips cannot be read, or an
+    ///  argument that is wrong, is a fault, so a play is not skipped for it.
+    /// </summary>
+    [TestMethod]
+    public void OnlyAbsentRomsAreMissing()
+    {
+        string folder = Path.Join(_folder, "roms");
+        Directory.CreateDirectory(folder);
+        JsonObject args = new() { ["romDirectory"] = folder };
+        Ti99DebugTarget.MissingRoms(args).Should().Contain(" is missing; romDirectory needs ");
+
+        Action wrong = () => Ti99DebugTarget.MissingRoms(new JsonObject { ["roms"] = "none" });
+        wrong.Should().Throw<ArgumentException>().WithMessage("roms must be auto, sdk or dumps.");
+    }
+
+    /// <summary>
     ///  Every environment of the 6809 and Z80 templates builds, for each family's machine and another of its machines:
     ///  a target gets its family's console where the template has one and its environment's folder, and builds its
     ///  program alone where its boot disk is the user's own and not found.

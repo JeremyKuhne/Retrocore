@@ -194,7 +194,7 @@ internal sealed partial class Ti99DebugTarget
         RomFolder,
         dumps => LaunchRoms.Load(() => LoadRoms(dumps), RomsNeeded),
         () => throw new MissingRomsException(
-            $"The TI-99/4A needs its ROMs, which a launch doesn't build from the SDK's source yet: set romDirectory or {RomVariable} to "
+            $"The TI-99/4A needs its ROMs, which the SDK can't build yet: set romDirectory or {RomVariable} to "
                 + $"{RomsNeeded}."));
 
     // Reads a disk image into a drive, in place of the disk there.

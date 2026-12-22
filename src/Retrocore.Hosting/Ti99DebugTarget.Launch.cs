@@ -67,8 +67,9 @@ internal sealed partial class Ti99DebugTarget
     ///  </para>
     ///  <para>
     ///   The disk controller's DSR ROM is MAME's <c>ti99_fdc</c> set, <c>fdc_dsr.u26</c> and <c>fdc_dsr.u27</c>, in
-    ///   the console's ROM folder or its <c>ti99_fdc</c> or <c>ti99_4a</c> folder. A disk is a sector dump
-    ///   (<c>.dsk</c>, <see cref="Ti99DiskFormat"/>) or DMK.
+    ///   the console's ROM folder or its <c>ti99_fdc</c> or <c>ti99_4a</c> folder, else the SDK's build of it,
+    ///   which <c>roms</c> <c>dumps</c> refuses. A disk is a sector dump (<c>.dsk</c>,
+    ///   <see cref="Ti99DiskFormat"/>) or DMK.
     ///  </para>
     ///  <para>
     ///   The RS232 card's DSR ROM is MAME's <c>ti99_rs232</c> set's <c>rs232pio_dsr.u1</c>, in the console's ROM
@@ -108,6 +109,7 @@ internal sealed partial class Ti99DebugTarget
         }
 
         List<Ti99PeripheralCard> cards = [];
+        bool buildCards = args.String("roms") != "dumps";
         if (args.Bool("memoryExpansion") == true)
         {
             cards.Add(new Ti99MemoryExpansion());
@@ -122,15 +124,12 @@ internal sealed partial class Ti99DebugTarget
 
         if (diskController)
         {
-            cards.Add(new Ti99DiskController(LoadDiskDsr(romDirectory)));
+            cards.Add(new Ti99DiskController(LoadDiskDsr(romDirectory, buildCards, args.FullPath("sdkRoms"))));
         }
 
         if (args.Bool("rs232Card") == true)
         {
-            cards.Add(new Ti99Rs232Card(LoadRs232Dsr(
-                romDirectory,
-                build: args.String("roms") != "dumps",
-                args.FullPath("sdkRoms"))));
+            cards.Add(new Ti99Rs232Card(LoadRs232Dsr(romDirectory, buildCards, args.FullPath("sdkRoms"))));
         }
 
         if (cards.Count > 0)
@@ -215,11 +214,15 @@ internal sealed partial class Ti99DebugTarget
 
     /// <summary>
     ///  Loads the disk controller's DSR ROM from the console's ROM folder, or from its <c>ti99_fdc</c> folder or the
-    ///  <c>ti99_4a</c> folder the console's dumps may be in.
+    ///  <c>ti99_4a</c> folder the console's dumps may be in; with neither chip there, builds it from the SDK's source.
     /// </summary>
     /// <param name="directory">The folder, or null when the console's ROMs weren't dumps.</param>
+    /// <param name="build">Whether the SDK's build may take the missing dumps' place.</param>
+    /// <param name="sources">The SDK's ROM source directory, or null for the one beside the host.</param>
     /// <returns>The DSR ROM's 8 KB from <c>&gt;4000</c>.</returns>
-    /// <exception cref="ArgumentException">A chip is missing or the wrong size.</exception>
+    /// <exception cref="ArgumentException">
+    ///  A chip is the wrong size, or only one is there, or neither with no build to take their place.
+    /// </exception>
     /// <remarks>
     ///  <para>
     ///   The two chips are the low ROM at <c>&gt;4000</c> and the high one at <c>&gt;5000</c> (Peripheral Expansion
@@ -227,18 +230,22 @@ internal sealed partial class Ti99DebugTarget
     ///   chip that starts with a DSR header's <c>&gt;AA</c> (Technical Data D.4.2), U26 when both or neither do.
     ///  </para>
     /// </remarks>
-    internal static byte[] LoadDiskDsr(string? directory)
+    internal static byte[] LoadDiskDsr(string? directory, bool build, string? sources = null)
     {
         string needed = $"the disk controller's DSR ROM, MAME's {DiskSet} set ({string.Join(" and ", s_diskDsr)})";
         if (directory is null)
         {
-            throw new ArgumentException($"The disk controller needs {needed}: set romDirectory to its folder.");
+            return build
+                ? Ti99SdkModules.BuildDisk(sources)
+                : throw new ArgumentException($"The disk controller needs {needed}: set romDirectory to its folder.");
         }
 
         string[] folders = [directory, Path.Join(directory, DiskSet), Path.Join(directory, "ti99_4a")];
-        string folder = folders.FirstOrDefault(candidate => File.Exists(Path.Join(candidate, s_diskDsr[0])))
-            ?? directory;
+        string? found = folders.FirstOrDefault(
+            candidate => s_diskDsr.Any(chip => File.Exists(Path.Join(candidate, chip))));
 
+        if (found is null && build) { return Ti99SdkModules.BuildDisk(sources); }
+        string folder = found ?? directory;
         byte[][] chips = new byte[s_diskDsr.Length][];
         for (int chip = 0; chip < chips.Length; chip++)
         {

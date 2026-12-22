@@ -1666,7 +1666,8 @@ chosen by `model` (`atari800`, the default, `atari400`, `atari1200xl`, `atari600
 checks. The machine is configured by:
 
 - `video` (`ntsc` or `pal`, on which the 400 and 800 run the PAL OS), `os` (`b` or `a` on the 400 and
-  800, `2` or `3` on the 65XE and 130XE) and `chip` (`gtia` or `ctia`, the 400's and 800's only);
+  800, `11` or `10` on the 1200XL, `2` or `3` on the 65XE and 130XE) and
+  `chip` (`gtia` or `ctia`, the 400's and 800's only);
 - `ramKilobytes`: 8 to 48 in steps of 8, 48 on the 800 and 16 on the 400 by default; on
   the 600XL 16 (the default) or 64;
 - `basicCartridge`: Atari BASIC's revision in the left slot, `c`, `b`, `a` or `none`; on an

@@ -327,7 +327,11 @@ DELETE_ROWS_MAP:
     jsr SCREEN_SCROLL_FROM          ; move the screen up a row
     jsr SCREEN_CURSOR_LINE_STARTS
     bcc DELETE_ROWS                 ; the row still continues the logical line
+.if OS_1200XL_FIRST
+    bcs EDIT_SHIFT_F3               ; always; LOGCOL
+.else
     jmp EDIT_LEFT_EDGE              ; LOGCOL
+.endif
 
 ;; Bell ($FD): sounds the console speaker, as 33 key clicks.
 ;;
@@ -342,9 +346,31 @@ EDIT_BELL_LOOP:
     bpl EDIT_BELL_LOOP
     rts
 
+.if OS_1200XL_FIRST
+;; SHIFT+F1: moves the cursor to the top left corner of the screen.
+;; Out: A = 0, ROWCRS, COLCRS, LOGCOL
+;; See: <HOME_CURSOR>
+EDIT_SHIFT_F1:
+    jmp HOME_CURSOR
+
+.endif
 ;; SHIFT+F2: moves the cursor to the bottom left corner of the screen.
 ;; Out: ROWCRS, COLCRS, LOGCOL
 ;; Uses: A, X, Y
 EDIT_CURSOR_BOTTOM:
     jsr HOME_CURSOR
     jmp EDIT_CURSOR_UP              ; from the top row round to the last
+.if OS_1200XL_FIRST
+
+;; SHIFT+F3: moves the cursor to the row's left margin.
+;; Out: COLCRS, LOGCOL
+;; See: <EDIT_LEFT_EDGE>
+EDIT_SHIFT_F3:
+    jmp EDIT_LEFT_EDGE
+
+;; SHIFT+F4: moves the cursor to the row's right margin.
+;; Out: COLCRS, LOGCOL
+;; See: <EDIT_RIGHT_EDGE>
+EDIT_SHIFT_F4:
+    jmp EDIT_RIGHT_EDGE
+.endif

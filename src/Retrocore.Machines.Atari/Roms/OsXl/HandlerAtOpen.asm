@@ -1,7 +1,8 @@
 ;; A PERIPHERAL'S HANDLER LOADED AT AN OPEN ($CA29-$CA56)
 ;;
 ;; CIO's loading of a peripheral's handler on its first use. It follows the parallel bus's routines
-;; (ParallelDevices.asm), or in the 1200XL's ROM, which has none, the vectors, at $E492.
+;; (ParallelDevices.asm), or in the 1200XL's ROM, which has none, the vectors, at $E492, or in its revision 10
+;; <CIO_POLL_DEVICE>.
 
 ;; Loads the handler that a type 4 poll found at OPEN, puts it on the chain, and opens the device with it.
 ;;

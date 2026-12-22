@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-; Apple Business BASIC: the SOS.INTERP file of Apple's Business BASIC 1.23 disk.
+; Apple Business BASIC: the SOS.INTERP file of Apple's Business BASIC 1.23 disk, or of 1.1's or 1.3's.
 ;
 ; The file starts with SOS's interpreter header, loads at LoadAddress and starts at ColdStart. Its files follow
 ; Apple's Business BASIC 1.3 source, in Apple's order and with Apple's file names; the routines 1.1 has in another

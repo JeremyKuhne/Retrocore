@@ -7,7 +7,7 @@ using System.Text;
 namespace Retrocore.Basic;
 
 /// <summary>
-///  Apple Business BASIC, the Apple III's BASIC, as version 1.23 keeps and tokenizes programs.
+///  Apple Business BASIC, the Apple III's BASIC, as versions 1.23 and 1.3 keep and tokenize programs.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -17,6 +17,9 @@ namespace Retrocore.Basic;
 ///   word only with a separator (anything but a letter, a digit or a period) before and after it, or when it ends in
 ///   one, so long variable names can hold reserved words. Letters may be either case, spaces outside quotes are
 ///   dropped, and <c>?</c> is PRINT and <c>!</c> is REM.
+///  </para>
+///  <para>
+///   The words are 1.3's: 1.23's and one more, <c>PROGPREFIX$</c>, which 1.23 takes for a variable's name.
 ///  </para>
 ///  <para>
 ///   Programs and variables live in the Apple III's switchable banks, which BASIC reaches through extended
@@ -68,8 +71,8 @@ internal sealed partial class BusinessBasicDialect : BasicDialect
     [
         "END", "FOR", "NEXT", "INPUT", "OUTPUT", "DIM", "READ", "WRITE", "OPEN", "CLOSE", "", "TEXT", "", "BYE", "", "",
         "", "", "", "WINDOW", "INVOKE", "PERFORM", "", "", "FRE", "HPOS", "VPOS", "ERRLIN", "ERR", "KBD", "EOF",
-        "TIME$", "DATE$", "PREFIX$", "EXFN.", "EXFN%.", "OUTREC", "INDENT", "", "", "", "", "", "", "", "POP", "HOME",
-        "", "SUB$(", "OFF", "TRACE", "NOTRACE", "NORMAL", "INVERSE", "SCALE(", "RESUME", "", "LET", "GOTO", "IF",
+        "TIME$", "DATE$", "PREFIX$", "EXFN.", "EXFN%.", "OUTREC", "INDENT", "PROGPREFIX$", "", "", "", "", "", "",
+        "POP", "HOME", "", "SUB$(", "OFF", "TRACE", "NOTRACE", "NORMAL", "INVERSE", "SCALE(", "RESUME", "", "LET", "GOTO", "IF",
         "RESTORE", "SWAP", "GOSUB", "RETURN", "REM", "STOP", "ON", "", "LOAD", "SAVE", "DELETE", "RUN", "RENAME", "LOCK",
         "UNLOCK", "CREATE", "EXEC", "CHAIN", "", "", "", "CATALOG", "", "", "DATA", "IMAGE", "CAT", "DEF", "", "PRINT",
         "DEL", "ELSE", "CONT", "LIST", "CLEAR", "GET", "NEW"

@@ -16,7 +16,8 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   Digests pin the builds, so no disk is needed. With Apple's Business BASIC 1.23 disk (in
 ///   <c>RETROCORE_APPLE3_DISKS</c> or <c>%USERPROFILE%\Retrocore\apple3-disks</c>), the 1.23 build also compares byte
-///   for byte with its <c>SOS.INTERP</c>, which names the first difference; the 1.1 build does with the 1.1 disk.
+///   for byte with its <c>SOS.INTERP</c>, which names the first difference; the 1.1 and 1.3 builds do with
+///   theirs.
 ///  </para>
 /// </remarks>
 [TestClass]

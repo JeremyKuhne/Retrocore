@@ -14,11 +14,9 @@ internal static class AppleVolumes
     /// </summary>
     /// <param name="disk">The disk's sectors, in DOS's order.</param>
     /// <param name="sectorsPerTrack">16 or 13.</param>
-    /// <param name="image">
-    ///  Makes the image of changed sectors, in DOS's order, or null when the image's format does not take changes.
-    /// </param>
+    /// <param name="image">Makes the image of changed sectors, in DOS's order.</param>
     /// <returns>The volume, named by its volume number.</returns>
-    internal static IMediaVolume Dos(byte[] disk, int sectorsPerTrack, Func<byte[], byte[]>? image)
+    internal static IMediaVolume Dos(byte[] disk, int sectorsPerTrack, Func<byte[], byte[]> image)
     {
         byte number = DosDisk.Sector(disk, sectorsPerTrack, DosDisk.CatalogTrack, 0)[6];
         FlatVolume volume = new(
@@ -81,20 +79,26 @@ internal static class AppleVolumes
                 $"{entry.Name}#{proDosType:X2}{auxiliary:X4}");
         }
 
-        return image is null ? volume : new DosVolume(volume, disk, sectorsPerTrack, image);
+        return new DosVolume(volume, disk, sectorsPerTrack, image);
     }
 
     /// <summary>
     ///  Reads an Apple Pascal disk.
     /// </summary>
-    /// <param name="disk">The disk.</param>
+    /// <param name="sectors">The disk's sectors.</param>
+    /// <param name="proDosOrder">Whether they are in ProDOS's order.</param>
+    /// <param name="image">Makes the image of changed sectors, in the same order.</param>
     /// <returns>The volume.</returns>
-    internal static IMediaVolume Pascal(PascalVolume disk)
+    /// <exception cref="InvalidDataException">The disk is not a Pascal one.</exception>
+    internal static IMediaVolume Pascal(byte[] sectors, bool proDosOrder, Func<byte[], byte[]> image)
     {
+        PascalVolume disk = PascalVolume.Read(sectors, proDosOrder);
+
         // The blocks after the last file's, and those between files, as the Filer's E(xtended listing counts them; the
         // directory ends at block 6.
         int free = disk.Blocks - 6 - disk.Files.Sum(file => Math.Max(0, file.NextBlock - file.FirstBlock));
         FlatVolume volume = new("Apple Pascal", disk.Name, new(Math.Max(0, free), disk.Blocks, DiskBlocks.BlockSize, "blocks"));
+        if (disk.Problem is { } damage) { volume.Report(damage); }
         foreach (PascalFileEntry entry in disk.Files)
         {
             byte[]? contents = null;
@@ -131,7 +135,7 @@ internal static class AppleVolumes
                 entry.Name + type);
         }
 
-        return volume;
+        return new PascalFiles(volume, sectors, proDosOrder, image);
     }
 
     /// <summary>

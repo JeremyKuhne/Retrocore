@@ -2,9 +2,9 @@
 ; Values several files share, among them the console's codes and the memory segments' constants.
 ;
 ; Apple's file INITIAL also holds what CharacterReader.asm, ColdStart.asm, ConsoleStart.asm, ResetState.asm,
-; StackAndMoves.asm, MemoryGaps.asm and StackRoom.asm have here, in that order: 1.1 has them in another. The cold start
-; runs once: Apple's comments allowed everything from CharacterReaderTemplate to the end of ColdStart, in that order,
-; to be reused as buffer space later; the rest must stay.
+; StackAndMoves.asm, MemoryGaps.asm and StackRoom.asm have here, in that order: 1.1 and 1.2 have them in another. The
+; cold start runs once: Apple's comments allowed everything from CharacterReaderTemplate to the end of ColdStart, in
+; that order, to be reused as buffer space later; the rest must stay.
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Values several files share

@@ -99,7 +99,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "ti99-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "ti99-joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "ti99-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "ti99-joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     const buttons = [new Element({ button: "0" }), new Element({ button: "1" })];
@@ -682,16 +682,17 @@ test("the VIC-20's key bar has RUN/STOP, RESTORE alone and with RUN/STOP, CLR, H
     assert.match(bar, /id="vic20-reset"[^>]*>Reset</);
 });
 
-test("only the Atari XL and XE have a HELP key", () => {
+test("only the Atari XL and XE have a HELP key, and the 1200XL function keys", () => {
     const { byId, window } = loadPanel();
-    const hidden = (model: string): boolean => {
+    const hidden = (model: string, id = "atari-help"): boolean => {
         window.dispatch("message", { data: {
             machine: "atari800", model, rows: [""], cycles: 1, running: true,
             video: { width: 1, height: 1, pixelFormat: "rgba", pixels: "AAAAAA==" }
         } });
-        return (byId.get("atari-help") as Element).hidden;
+        return (byId.get(id) as Element).hidden;
     };
-    assert.deepEqual(["Atari 800", "Atari 600XL", "Atari 130XE", "Atari 400"].map(hidden), [true, false, false, true]);
+    assert.deepEqual(["Atari 800", "Atari 600XL", "Atari 130XE", "Atari 1200XL", "Atari 400"].map(model => hidden(model)), [true, false, false, false, true]);
+    assert.deepEqual(["Atari 800", "Atari 1200XL", "Atari 800XL"].map(model => hidden(model, "atari-functions")), [true, false, true]);
 });
 
 test("the Atari's numeric keypad is a joystick, from port 1, and with a light pen the pointer is the pen", () => {

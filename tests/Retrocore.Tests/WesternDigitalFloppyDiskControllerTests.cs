@@ -14,6 +14,60 @@ namespace Retrocore.Tests;
 public class WesternDigitalFloppyDiskControllerTests
 {
     /// <summary>
+    ///  A board that wires only READY and the track 0 line, as the 1050's does: READY is the disk's, whether or not the
+    ///  motor runs, and the track 0 bit follows the line, not the head's cylinder.
+    /// </summary>
+    [TestMethod]
+    public void WiredStatusShowsTheDiskAndTheTrackZeroLine()
+    {
+        WesternDigitalFloppyDiskController controller = new(1_000_000, wd179x: true, sensorsWired: false, statusWired: true);
+        controller.Control(0, 0, motor: false, doubleDensity: false);
+        controller.Write(0, 0xD0);
+        (controller.Peek(0) & 0x84).Should().Be(0x80, "there is no disk, and the line is off");
+        controller.TrackZeroLine = true;
+        (controller.Peek(0) & 0x84).Should().Be(0x84);
+        controller.Insert(0, new FloppyDisk());
+        (controller.Peek(0) & 0x84).Should().Be(0x04, "a disk is READY with the motor off");
+        controller.TrackZeroLine = false;
+        (controller.Peek(0) & 0x84).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A master reset sets the sector register to 1 and starts a Restore, which a force interrupt ends.
+    /// </summary>
+    [TestMethod]
+    public void ResetStartsARestore()
+    {
+        WesternDigitalFloppyDiskController controller = new(1_000_000, wd179x: true, sensorsWired: false, statusWired: true);
+        controller.Control(0, 0, motor: false, doubleDensity: false);
+        controller.Write(0, 0xD0);
+        controller.Write(2, 9);
+        controller.Reset();
+        controller.Read(2).Should().Be(1);
+        (controller.Peek(0) & 1).Should().Be(1, "the Restore is running, with no disk");
+        controller.Write(0, 0xD0);
+        (controller.Peek(0) & 1).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A type I command with the h bit shows the head loaded as it starts, and one without it doesn't.
+    /// </summary>
+    /// <param name="command">The command.</param>
+    /// <param name="loaded">Whether the head loads.</param>
+    [TestMethod]
+    [DataRow(0x48, true)]
+    [DataRow(0x40, false)]
+    public void HeadLoadsAsTheCommandStarts(int command, bool loaded)
+    {
+        WesternDigitalFloppyDiskController controller = new(1_000_000, wd179x: true);
+        controller.Insert(0, new FloppyDisk());
+        controller.Control(0, 0, motor: true, doubleDensity: false);
+        controller.Write(0, (byte)command);
+        Tick(controller, 1000);
+        (controller.Peek(0) & 0x21).Should().Be(loaded ? 0x21 : 0x01);
+    }
+
+    /// <summary>
     ///  Accepted constructor inputs with a zero period still fail only when the motor advances.
     /// </summary>
     /// <param name="clockHertz">The tick rate.</param>

@@ -1,20 +1,20 @@
 ;; SERIAL I/O, SIO ($E95C-$EE10)
 ;;
 ;; SIOINV's initialization and the serial bus driver, which SIOV reaches when no device on the parallel bus takes the
-;; call (<PARALLEL_SIO_ENTRY>), with the device control block at DDEVIC filled in.
+;; call (`PARALLEL_SIO_ENTRY`), or on the 1200XL at once, with the device control block at DDEVIC filled in.
 ;;
-;; - For a bus device, <SIO_MAIN> sends the four-byte command frame (CDEVIC-CAUX2) with the command line asserted,
-;;   and waits for ACK; it sends the data frame, if any, and waits for ACK again; then it waits for COMPLETE (or
-;;   ERROR) and receives the data frame, if any. Each frame is its bytes and a checksum, their sum with end-around
-;;   carry. The command frame is tried up to 14 times (CRETRY), and the whole command twice (DRETRY).
-;; - The bytes go out and come in through POKEY's serial interrupts: <SIO_OUTPUT_NEEDED> (VSEROR),
-;;   <SIO_OUTPUT_FINISHED> (VSEROC) and <SIO_INPUT_READY> (VSERIN). The caller waits for their flags, with system
-;;   timer 1 as the timeout (<SIO_START_TIMER>, <SIO_TIMEOUT>) and BREAK as the way out (<SIO_BREAK>).
-;; - For the cassette (DDEVIC = $60), <SIO_CASSETTE> runs the motor, writes or skips the leader, and sends
-;;   or receives one record with no command, acknowledgement or retry. Before receiving it measures the tape's baud
-;;   rate from the record's two $55 bytes (<SIO_MEASURE_BAUD>), with TIMER1, TIMER2 and VCOUNT.
-;; - While SOUNDR is nonzero, POKEY's channels play the serial traffic: channel 4 for the bus, and the two tones as
-;;   well for the cassette.
+;; - For a bus device, <SIO_MAIN> sends the four-byte command frame (CDEVIC-CAUX2) with the command line asserted, and
+;;   waits for ACK; it sends the data frame, if any, and waits for ACK again; then it waits for COMPLETE (or ERROR) and
+;;   receives the data frame, if any. Each frame is its bytes and a checksum, their sum with end-around carry. The
+;;   command frame is tried up to 14 times (CRETRY), and the whole command twice (DRETRY).
+;; - The bytes go out and come in through POKEY's serial interrupts: <SIO_OUTPUT_NEEDED> (VSEROR), <SIO_OUTPUT_FINISHED>
+;;   (VSEROC) and <SIO_INPUT_READY> (VSERIN). The caller waits for their flags, with system timer 1 as the timeout
+;;   (<SIO_START_TIMER>, <SIO_TIMEOUT>) and BREAK as the way out (<SIO_BREAK>).
+;; - For the cassette (DDEVIC = $60), <SIO_CASSETTE> runs the motor, writes or skips the leader, and sends or receives
+;;   one record with no command, acknowledgement or retry. Before receiving it measures the tape's baud rate from the
+;;   record's two $55 bytes (<SIO_MEASURE_BAUD>), with TIMER1, TIMER2 and VCOUNT.
+;; - While SOUNDR is nonzero, POKEY's channels play the serial traffic: channel 4 for the bus, and the two tones as well
+;;   for the cassette.
 ;;
 ;; The OS User's Manual describes the protocol and the variables (section 9 and appendix L). The code is rev. B's, with
 ;; the retries' counts out of zero page and the times that depend on the video standard in tables by PALNTS
@@ -260,8 +260,13 @@ SIO_SEND_FRAME:
     sty CHKSNT
     sty XMTDON
     lda (BUFRLO),y
+.if VERSION = VERSION_800XE
+    sta CHKSUM                      ; before the interrupt can add the next byte to it
+    sta SEROUT
+.else
     sta SEROUT
     sta CHKSUM
+.endif
 SIO_SEND_FRAME_WAIT:
     lda BRKKEY
     bne SIO_SEND_FRAME_CHECK

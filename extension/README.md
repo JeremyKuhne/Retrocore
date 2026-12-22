@@ -1,7 +1,7 @@
 # Retrocore Assembly and Debugger
 
 Native Retrocore assembly highlighting, language features and source debugging on
-the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 600XL, 800XL, 65XE and 130XE, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II and 4, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
+the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II and 4, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
 ROMs or debug session. Language features (errors as you type, go to definition,
 hover, completion and symbols) come from a language server in the .NET debug host,
 which starts when a `retrocore-asm` document opens; see
@@ -112,7 +112,7 @@ TRS-80s run ROMs assembled from the SDK's sources, so there is nothing else to s
 Color Computer 1, 2 and 3 run Color, Extended and Disk BASIC and the CoCo 3's ROM from
 their sources, the PET its BASIC, screen editor and kernal from theirs, the BBC Micro its MOS, BASIC, DFS and
 character ROM, the Atari 400, 800, XL and XE their OS, floating point package, Atari BASIC and the
-810's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
+810's and 1050's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
 ([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K and 512K need MAME's `mac128k` and `mac512k` dumps
 ([the Macintosh guide](../docs/Macintosh.md)). The ColecoVision, NTSC or PAL, runs OS7
@@ -159,7 +159,7 @@ The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists eac
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, Apple-1, the TRS-80 Color Computer,
-Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model A, the Atari 800, Atari 400, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
+Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -1657,21 +1657,21 @@ a free device, 8 to 11. **Start Machine** takes a tape or a disk for the 128 too
 
 ## Debugging on the Atari 400, 800, XL and XE
 
-`"machine": "atari800"` debugs an Atari 800, 400, 600XL, 800XL, 65XE or 130XE, chosen by
-`model` (`atari800`, the default, `atari400`, `atari600xl`, `atari800xl`, `atari65xe` or
-`atari130xe`), with the same source debugging, call stack, cycle counts and `Keeps:`
+`"machine": "atari800"` debugs an Atari 800, 400, 1200XL, 600XL, 800XL, 65XE or 130XE,
+chosen by `model` (`atari800`, the default, `atari400`, `atari1200xl`, `atari600xl`,
+`atari800xl`, `atari65xe` or `atari130xe`), with the same source debugging, call stack, cycle counts and `Keeps:`
 checks. The machine is configured by:
 
-- `video` (`ntsc` or `pal`, on which the 400 and 800 run the PAL OS), `os` (`b` or `a`) and `chip`
-  (`gtia` or `ctia`), the last two the 400's and 800's only;
+- `video` (`ntsc` or `pal`, on which the 400 and 800 run the PAL OS), `os` (`b` or `a` on the 400 and
+  800, `2` or `3` on the 65XE and 130XE) and `chip` (`gtia` or `ctia`, the 400's and 800's only);
 - `ramKilobytes`: 8 to 48 in steps of 8, 48 on the 800 and 16 on the 400 by default; on
   the 600XL 16 (the default) or 64;
 - `basicCartridge`: Atari BASIC's revision in the left slot, `c`, `b`, `a` or `none`; on an
-  XL or XE the built-in BASIC's revision, or `none` to start with it off;
+  XL or XE but the 1200XL, the built-in BASIC's revision, or `none` to start with it off;
 - `cartridge`, a left cartridge (`.rom` or `.car`), which then holds no BASIC, and
   `rightCartridge`, the 800's right slot (an 8 KB `.rom` or a right-slot `.car`);
-- `diskDrives` (0 to 4), `diskDrive` (`atari810`, the 810 at the hardware level, or
-  `sio`, at the command level) and `disks` (ATR or XFD images for D1:-D4:);
+- `diskDrives` (0 to 4), `diskDrive` (`atari810` or `atari1050`, the drives at the
+  hardware level, or `sio`, at the command level) and `disks` (ATR or XFD images for D1:-D4:);
 - `executable`, an `.xex` that boots from drive 1 on a disk built for it;
 - `cassette`, a `.cas` tape or an `.xex` on a boot tape; `fastCassette` (on by
   default) and `sound` (`speaker` or `off`);
@@ -1680,14 +1680,14 @@ checks. The machine is configured by:
   is a joystick, or a pair of paddles, one on each stick. With `lightPen`, the pointer
   over the picture is the pen, in port 1.
 
-The OS, the floating point package, Atari BASIC and the 810's firmware are built from the
+The OS, the floating point package, Atari BASIC and the drives' firmware are built from the
 SDK's sources, so every model needs nothing else, and debugging steps into the sources.
 The OS, the floating point package and each cartridge slot are memory areas of their own,
 so a breakpoint in BASIC stops only while its cartridge is in. MAME's dumps (such as
 `co12399b.rom`), from `romDirectory`, `RETROCORE_ATARI_ROMS` or the cache's
 `atari8-roms/extract`, replace the sources' ROMs when the debug host finds them, and
 `roms` chooses, as on the PET; BASIC's dump, `basic-revc.rom` (or `-revb` or `-reva`),
-goes with them, and the 810's firmware, the drive's, is found in an `atari810` folder
+goes with them, and the drive's firmware is found in an `atari810` or `atari1050` folder
 beside them whatever `roms` says. A program (`source` or `program`) runs
 after the OS and BASIC have started for `bootSeconds` (2 by default);
 [the sample](../sample/atari/hello.asm) prints through CIO.
@@ -1695,7 +1695,8 @@ after the OS and BASIC have started for `bootSeconds` (2 by default);
 The panel shows the screen and takes ATASCII: **Backspace** for BACK S, **Home** for
 CLEAR, **Tab** for TAB, arrows for the cursor keys and **Pause** for BREAK. VS Code keeps
 the function keys, so START, SELECT, OPTION, BREAK and SYSTEM RESET are on the key bar;
-each is held for a tenth of a second. The XL and XE have HELP there too. **Joystick** makes the numeric keypad a joystick, in
+each is held for a tenth of a second. The XL and XE have HELP there too, and the
+1200XL F1 to F4. **Joystick** makes the numeric keypad a joystick, in
 port 1 and then port 2. **Ctrl+F12** or **Ctrl+Break** turns the machine
 off and on. See the [Atari guide](../docs/Atari800.md) for what is emulated.
 

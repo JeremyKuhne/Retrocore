@@ -14,7 +14,7 @@ internal sealed class LdosLayout
 {
     private readonly FloppyDisk _disk;
 
-    private LdosLayout(FloppyDisk disk, int directory, int sectorsPerTrack, int granulesPerCylinder, int cylinders)
+    private LdosLayout(FloppyDisk disk, int directory, int sectorsPerTrack, int granulesPerCylinder, int cylinders, byte configuration)
     {
         _disk = disk;
         Directory = directory;
@@ -22,6 +22,8 @@ internal sealed class LdosLayout
         GranulesPerCylinder = granulesPerCylinder;
         SectorsPerGranule = sectorsPerTrack / granulesPerCylinder;
         Cylinders = cylinders;
+        HasTimes = (configuration & 0x08) != 0;
+        IsData = (configuration & 0x80) != 0;
     }
 
     /// <summary>
@@ -48,6 +50,18 @@ internal sealed class LdosLayout
     ///  Gets the cylinders the disk has, as the GAT gives them, no more than its image has.
     /// </summary>
     internal int Cylinders { get; }
+
+    /// <summary>
+    ///  Gets whether an entry has the time and year of its file's date where others have the user's password, as the GAT's
+    ///  byte <c>$CD</c> says from LS-DOS 6.3 (<i>LS-DOS 6.3 Update for TRSDOS 6.2.X</i>, changes to directory structure).
+    /// </summary>
+    internal bool HasTimes { get; }
+
+    /// <summary>
+    ///  Gets whether the disk is a data disk, whose directory keeps places only for <c>BOOT/SYS</c> and <c>DIR/SYS</c>,
+    ///  as the GAT's byte <c>$CD</c> says.
+    /// </summary>
+    internal bool IsData { get; }
 
     /// <summary>
     ///  Gets the directory's sectors past the GAT and HIT, at most 32, as the HIT's positions number them.
@@ -90,7 +104,7 @@ internal sealed class LdosLayout
             throw new ArgumentException($"{Kind}; this one's {track.Count} sectors a track are not {granules} granules.");
         }
 
-        return new(disk, directory, track.Count, granules, Math.Min(disk.Cylinders, gat[0xCC] + 35));
+        return new(disk, directory, track.Count, granules, Math.Min(disk.Cylinders, gat[0xCC] + 35), gat[0xCD]);
     }
 
     /// <summary>
@@ -106,6 +120,15 @@ internal sealed class LdosLayout
             for (int granule = 0; granule < GranulesPerCylinder; granule++) { yield return (cylinder, granule); }
         }
     }
+
+    /// <summary>
+    ///  Gets whether a granule has a sector whose checksum is bad.
+    /// </summary>
+    /// <param name="cylinder">The granule's cylinder.</param>
+    /// <param name="granule">Its number on the cylinder.</param>
+    /// <returns>Whether it does.</returns>
+    internal bool IsBad(int cylinder, int granule) => Enumerable.Range(granule * SectorsPerGranule, SectorsPerGranule)
+        .Any(sector => Sector(cylinder, sector).CrcError);
 
     /// <summary>
     ///  Gets the granule after one, as an extent runs on into the next cylinder.
@@ -124,6 +147,19 @@ internal sealed class LdosLayout
     /// <returns>A copy of the entry's 32 bytes.</returns>
     internal byte[] Entry(int position) =>
         Read(Directory, (position & 0x1F) + 2).AsSpan((position >> 5) * 32, 32).ToArray();
+
+    /// <summary>
+    ///  Writes a directory entry by its HIT position.
+    /// </summary>
+    /// <param name="position">The position.</param>
+    /// <param name="entry">Its 32 bytes.</param>
+    internal void WriteEntry(int position, ReadOnlySpan<byte> entry)
+    {
+        int sector = (position & 0x1F) + 2;
+        byte[] directory = Read(Directory, sector);
+        entry.CopyTo(directory.AsSpan((position >> 5) * 32, 32));
+        Write(Directory, sector, directory);
+    }
 
     /// <summary>
     ///  Reads a sector.

@@ -52,9 +52,14 @@ public class AtariMachineTests
     ///  and the package, or of the 810's revision C.
     /// </summary>
     /// <param name="standard">The television standard.</param>
+    /// <param name="drive">The disk drives: the 1050 has its own firmware, MAME's <c>atari1050</c> set.</param>
     /// <returns>The ROMs, which nothing writes.</returns>
-    internal static AtariRoms Roms(AtariVideoStandard standard = AtariVideoStandard.Ntsc)
+    internal static AtariRoms Roms(
+        AtariVideoStandard standard = AtariVideoStandard.Ntsc,
+        AtariDiskDriveKind drive = AtariDiskDriveKind.Atari810)
     {
+        if (drive == AtariDiskDriveKind.Atari1050) { return new(Roms(standard).Image, Firmware1050()); }
+
         string directory = standard == AtariVideoStandard.Pal
             ? Path.Join(Path.GetDirectoryName(RomDirectory), "a800pal")
             : RomDirectory;
@@ -67,6 +72,19 @@ public class AtariMachineTests
         }
 
         return s_sdkRoms.GetOrAdd(standard, BuildRoms);
+    }
+
+    /// <summary>
+    ///  Gets the 1050's firmware: the dump, or the SDK's byte-identical build without it.
+    /// </summary>
+    /// <param name="revision">The revision, <c>'H'</c>, <c>'J'</c>, <c>'K'</c> or <c>'L'</c>.</param>
+    /// <returns>The firmware.</returns>
+    internal static byte[] Firmware1050(char revision = 'L')
+    {
+        string path = Path.Join(Path.GetDirectoryName(RomDirectory), "atari1050", Atari1050Firmware.File(revision));
+        return File.Exists(path)
+            ? File.ReadAllBytes(path)
+            : AtariSdkModules.Assemble1050(AtariSdkModules.SdkDirectory(directory: null), revision).Sections[0].Bytes.ToArray();
     }
 
     // The SDK's builds of a standard's OS and floating point package, with the 810's firmware.

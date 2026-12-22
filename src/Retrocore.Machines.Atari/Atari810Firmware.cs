@@ -62,7 +62,12 @@ public static class Atari810Firmware
         _ => '?'
     };
 
-    private static uint Crc32(ReadOnlySpan<byte> data)
+    /// <summary>
+    ///  Computes a firmware's CRC-32, as MAME's sets give it.
+    /// </summary>
+    /// <param name="data">The firmware.</param>
+    /// <returns>The CRC.</returns>
+    internal static uint Crc32(ReadOnlySpan<byte> data)
     {
         uint crc = 0xFFFFFFFF;
         foreach (byte value in data)

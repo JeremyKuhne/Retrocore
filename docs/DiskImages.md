@@ -51,23 +51,58 @@ Copied maze.bin, 300 bytes, to MAZE.
 | Command | Does |
 | --- | --- |
 | `media put <image> <file> [name]` | Copies a file onto the image |
-| `media rm <image> <name>` | Deletes a file |
+| `media rm <image> <name>` | Deletes a file, or an empty directory |
 | `media mv <image> <name> <new name>` | Renames a file |
 | `media lock <image> <name>`, `media unlock` | Locks or unlocks a file |
+| `media mkdir <image> <directory>` | Makes a directory on a ProDOS or SOS volume |
 
-They change DOS 3.3 and 3.2 disks, in DSK, DO, PO, 2MG and D13 images, and take `--volume` as `ls` does. The image is
-written only once the whole change is made, and the one it replaces is kept as its
-[backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a
-locked 2MG, is not changed.
+They change the files of these systems, and take `--volume` as `ls` does:
 
-- `put` takes the name, type and address from a [copy's name](#copies), such as `MAZE#062000`; a name after the file,
-  `--type` and `--address` say them instead. A file with neither is binary, at address 0. A type is a letter that `ls`
-  shows, or a ProDOS type such as `TXT` or `'$06'`. The contents are copied as they are, so text needs the Apple's own
-  characters and line ends.
+| System | Images |
+| --- | --- |
+| Apple DOS 3.3 and 3.2, Apple Pascal, SoftCard CP/M | DSK, DO, PO, 2MG, WOZ; D13 for DOS 3.2 |
+| ProDOS, SOS | DSK, DO, PO, 2MG, WOZ, HDV, DiskCopy 4.2 |
+| LDOS 5, TRSDOS 6 and LS-DOS 6, single-sided | DMK, JV1, JV3, IMD |
+| Color Computer Disk BASIC (RS-DOS) | JVC (`.dsk`), DMK, IMD |
+| Altair (8-inch) CP/M | Raw sectors |
+| Kaypro II and 4 CP/M | Raw sectors, DMK, IMD |
+| TRS-80 Model 4 CP/M | DMK, JV3, IMD |
+
+The image is written only once the whole change is made, and the one it replaces is kept as its
+[backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,
+WOZ, DMK or JV3, is not changed, nor is a WOZ with a sector that does not read, or whose tracks are not 16 sectors. Only
+the changed sectors' data is written, into the image as it is. On a TRS-80 or RS-DOS disk a sector with a bad checksum
+is not given to a new file.
+
+- `put` takes the name from the file's, and for Apple's own systems, not CP/M, the type and address from a [copy's
+  name](#copies), such as `MAZE#062000`; a name after the file, `--type` and `--address` say them instead. For those a
+  type is one that `ls` shows for a program, text or data, or a ProDOS type such as `TXT` or `'$06'` where the disk's
+  system has one like it. A file with neither is binary, at address 0; a Pascal file's type is below. The contents are
+  copied as they are, so text needs the machine's own characters and line ends.
 - `put` replaces a file only with `--overwrite`, which keeps the name it has, and the type and address unless they are
   given. A locked file is not replaced, renamed or deleted.
-- A disk whose catalog is damaged is not changed. A sector that a file uses is never given to another, though the disk
-  says that it is free.
+- On ProDOS and SOS a name after the file can be a directory, or end in `/`, to copy into it. A new file or directory
+  has the computer's date and time. A volume with a file of GS/OS's extended kind, with a resource fork, takes renames
+  and locks, but no other change yet.
+- On an Apple Pascal disk a file needs a run of free blocks in one piece, as for the Filer, whose K(runch joins them. A
+  new file is `Text` or `Code` when its name ends in `.TEXT` or `.CODE`, and else `Data`, unless `--type` or the copy's
+  name says another kind. There are no locks.
+- On a CP/M disk the user number goes before a name, as in `3:NAME.TYP`, and `mv` with another one gives the file to
+  that user. A name's end is its only type, and there is no address. A file fills whole 128-byte records, the last with
+  `$1A` after its end. A locked file is a read-only one. A user's file over 15, such as the SoftCard III's system, is
+  not changed. A SoftCard disk with no more than eight directory entries reads in either sector order, so its extension
+  must be right: `.po` for ProDOS's order, `.dsk` or `.do` for DOS's.
+- On an LDOS, TRSDOS 6 or LS-DOS disk a name is `NAME/EXT`, or `NAME.EXT` for it. A locked file is one that needs a
+  password to be deleted. `unlock` takes its passwords away; `lock` is left to the systems' own `ATTRIB`. The system's
+  own `SYS` files are not changed. A file that is written has no date, as the systems' dates end before today's.
+- On an RS-DOS disk `--type` is `BASIC`, `data`, `machine` or `text`, with ` ASCII` after it for a file of text. Without
+  it a new file has the type of its extension, `.BAS`, `.BIN`, `.TXT` or `.ASM`, or else is `data`, and is ASCII when
+  all of it is text, except for `.BIN`. There are no locks, and no address but in a machine-language file's own
+  contents.
+- A disk whose catalog is damaged is not changed. A change that would write over a sector with a bad checksum on an
+  LDOS, TRSDOS 6, LS-DOS or RS-DOS disk is refused too. On ProDOS and SOS a damaged file or subdirectory stops every
+  change, since what is free is then not known, but renaming and locking the others. Except on CP/M, whose directory
+  alone says what is free, a sector that a file uses is never given to another, though the disk says that it is free.
 
 ## The media window
 

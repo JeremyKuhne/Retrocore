@@ -230,6 +230,11 @@ internal static class MachineCatalog
         new("None", "none", "Memo Pad, or a disk's or tape's program"),
     ], "c");
 
+    private static readonly MachineChoice s_atari1200XlBasic = s_atariBasic with
+    {
+        Values = [.. s_atariBasic.Values.SkipLast(1), new("None", "none", "The rainbow logo, or a disk's or tape's program")]
+    };
+
     private static readonly MachineChoice s_atariXlBasic = AtariBuiltInBasic("b");
 
     private static readonly MachineChoice s_atariXeBasic = AtariBuiltInBasic("c");
@@ -243,6 +248,7 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_atariDrives = new("diskDrive", "Disk drives",
     [
         new("Atari 810", "atari810", "The drive's own 6507 runs its firmware, at the 810's speed"),
+        new("Atari 1050", "atari1050", "The drive's own 6507 runs its firmware; reads and writes enhanced density (130 KB) too"),
         new("SIO", "sio", "Commands answered at once, at the bus's speed"),
     ], "atari810");
 
@@ -454,6 +460,9 @@ internal static class MachineCatalog
         new("atari400", "Atari 400", "6502 at 1.79 MHz, ANTIC, GTIA, POKEY, OS rev. B, Atari BASIC and 16 KB",
             Options(("machine", "atari800"), ("model", "atari400")),
             [s_atariBasic, s_atariVideo, s_atariDrives, s_atariControllers, s_atariSound]),
+        new("atari1200xl", "Atari 1200XL", "6502C at 1.79 MHz, ANTIC, GTIA, POKEY, the XL OS rev. 11, F1 to F4, Atari BASIC and 64 KB",
+            Options(("machine", "atari800"), ("model", "atari1200xl")),
+            [s_atari1200XlBasic, s_atariXlVideo, s_atariDrives, s_atariControllers, s_atariSound]),
         new("atari600xl", "Atari 600XL", "6502C at 1.79 MHz, ANTIC, GTIA, POKEY, the XL OS rev. 1, built-in Atari BASIC and 16 KB",
             Options(("machine", "atari800"), ("model", "atari600xl")),
             [s_atariXlBasic, s_atariXlVideo, s_atariDrives, s_atariControllers, s_atariSound]),
@@ -577,6 +586,7 @@ internal static class MachineCatalog
         ["bbca"] = new([], ["uef"], [], []),
         ["atari800"] = new(["atr", "xfd"], ["cas"], ["rom", "car"], ["xex"]),
         ["atari400"] = new(["atr", "xfd"], ["cas"], ["rom", "car"], ["xex"]),
+        ["atari1200xl"] = new(["atr", "xfd"], ["cas"], ["rom", "car"], ["xex"]),
         ["atari600xl"] = new(["atr", "xfd"], ["cas"], ["rom", "car"], ["xex"]),
         ["atari800xl"] = new(["atr", "xfd"], ["cas"], ["rom", "car"], ["xex"]),
         ["atari65xe"] = new(["atr", "xfd"], ["cas"], ["rom", "car"], ["xex"]),

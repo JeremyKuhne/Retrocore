@@ -118,6 +118,9 @@ size and hash. The text beside each scan is OCR, so each number taken from it is
 31. `patents/`: Apple's ADB patents US 4,875,158, 4,910,655, 4,912,627 and 4,918,598 (scans).
 32. `pals/`: hardware evidence, not documents: the JEDEC fuse maps of the PALs of a 1983 128K production prototype and
     a 512K prototype, and notes on the Plus's 341-0522-A HAL (third-party, unverified).
+33. In `docs/scsi`: `scsi-1-ansi-x3.131-1986`: *Small Computer System Interface (SCSI)*, ANSI X3.131-1986, the
+    `apple-scsi-development-package-1.0-1986` (Apple, APDA, 1986): the driver and partition maps, and what the Plus's
+    ROM asks of a disk, and the `seagate-st225n-product-manual-1986-02`: the commands of a 20 MB disk of the time.
 
 Not found (searched December 2026: archive.org, Bitsavers, vintageapple.org): the *Macintosh Family Hardware
 Reference* (1988; archive.org lends it only, and [1] supersedes it), and any specification of the real-time clock chip
@@ -185,7 +188,7 @@ records their file names and hashes in the plans repository's `RetroCore/assets/
    the 3.5 controller's hardware mode ([Apple2.md](../Apple2.md#apples-card-in-full)) contains and a later IIc also needs;
    `SonyDrive`, moved from `LisaSonyDrive` (which has the 400K drive's speed byte and the 800K drive's zones and sides)
    and given the Mac's source of the 400K drive's speed, the PWM value from RAM [12] [13]; a new `Ncr5380` with a
-   `ScsiBus` and a SCSI hard disk over `IBlockDevice` [17]; and a new `MacRealTimeClock` [2] [1 ch. 3].
+   `ScsiBus` and a SCSI hard disk over `IBlockDevice` [17] [33]; and a new `MacRealTimeClock` [2] [1 ch. 3].
 4. **Keyboards at the protocol level; the ADB transceiver runs its firmware.** The serial keyboards and keypad are
    modeled from their protocol [2] [6] [1 ch. 7], which is all the Mac sees of them; their 8021 firmware is not run.
    The SE's ADB transceiver sits between the ROM's ADB Manager and the bus with timing the ROM depends on, so it runs
@@ -227,7 +230,7 @@ What it reuses:
 What is missing:
 
 - the BBU's map and timing;
-- the NCR 5380, a SCSI bus and hard disk, and partitioned disk images;
+- the 5380's place in the Plus and SE, and partitioned disk images;
 - the ADB transceiver (and a PIC1654S core), the ADB keyboard and mouse;
 - MFS and HFS readers.
 
@@ -277,6 +280,9 @@ What is missing:
 - **The low-memory globals' names** (phase 5): `LowMemory.asm` in the SDK, from the same volumes' appendices, 142 names
   that the Memory view, its listing and expressions use (`MacDebugTargetTests`). The 128K ROM's own, from `$0B00`, where
   the 64K ROM's system heap starts, come with that ROM.
+- **The SCSI chips** (phase 1): `Ncr5380`, `ScsiBus` and `ScsiHardDisk`, which has the ST225N's commands and is ready
+  at once: Apple's package [33] says that the Plus can't start from a disk that answers a reset with Unit Attention. No
+  machine has them yet (`Ncr5380Tests`, `ScsiHardDiskTests`).
 - **The clients:** both models are in the extension's and the Desktop's catalogs and can be projects' machines, with the
   mouse, and Command with a letter from Ctrl ([guide](../Macintosh.md)). Option, and Shift or Command held with the
   mouse, are left.
@@ -363,8 +369,8 @@ Then, from the documents (and the dumps where they hold the answer):
 - `Scc8530`: the status-modified vector (WR9's VIS and status high/low) and W/REQ, both built [18].
 - `MacRealTimeClock`: the command protocol, seconds, parameter RAM, write protect and the one-second interrupt [2]
   [1 ch. 3], with its parameter RAM saved as a machine file.
-- `Ncr5380`, `ScsiBus` and `ScsiHardDisk`: arbitration, selection, the phases, the pseudo-DMA mode and the commands a
-  Mac's driver sends (Inquiry, Read, Write, Read Capacity, Mode Sense, Format), from [17] and the SCSI-1 standard.
+- `Ncr5380`, `ScsiBus` and `ScsiHardDisk`: arbitration, selection, the phases, the DMA mode and the commands a Mac's
+  driver sends (Inquiry, Read, Write, Read Capacity, Mode Sense, Format), all built [17] [33].
 
 ### 2. The 128K and 512K
 

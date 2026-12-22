@@ -111,7 +111,7 @@
 ;; Also: OSERR (BB13)
 .proc StackOverflowError
     ldx #ERROR_STACK_OVERFLOW
-.if VERSION = 110
+.if VERSION < 123
     jmp ReportError
 .else
     bne ReportError

@@ -58,7 +58,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "TRS-80 Model II", "TRS-80 Model 12", "TRS-80 Model 16 (Z80 side)", "TRS-80 Model 100", "Tandy 102", "Apple-1", "TRS-80 Color Computer",
         "TRS-80 Color Computer 2", "TRS-80 Color Computer 3", "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
         "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "Commodore 128", "BBC Micro Model B", "BBC Micro Model A",
-        "Atari 800", "Atari 400", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "MITS Altair 8800", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II", "Kaypro 4", "Apple Lisa 2",
+        "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "MITS Altair 8800", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II", "Kaypro 4", "Apple Lisa 2",
         "Macintosh 128K", "Macintosh 512K", "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "TI-99/4A"
     ]);
@@ -212,7 +212,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(machineById("bbcb")?.basicDialects, ["bbcbasic"]);
     assert.deepEqual(machineById("bbca")?.diskFormats, [], "the Model A has no disk interface");
     assert.deepEqual(machineById("bbca")?.tapeFormats, ["uef"]);
-    for (const id of ["atari800", "atari400", "atari600xl", "atari800xl", "atari65xe", "atari130xe"]) {
+    for (const id of ["atari800", "atari400", "atari1200xl", "atari600xl", "atari800xl", "atari65xe", "atari130xe"]) {
         const atari = machineById(id);
         assert.deepEqual(atari?.configuration, { machine: "atari800", model: id });
         assert.deepEqual(atari?.diskFormats, ["atr", "xfd"]);
@@ -223,8 +223,8 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.deepEqual(atari?.choices.map(choice => choice.option), ["basicCartridge", "video", "diskDrive", "controllerType", "sound"]);
     }
     const basicOf = (id: string): unknown => machineById(id)?.choices.find(choice => choice.option === "basicCartridge")?.default;
-    assert.deepEqual(["atari800", "atari600xl", "atari800xl", "atari65xe", "atari130xe"].map(basicOf), ["c", "b", "b", "c", "c"],
-        "the revision each was sold with");
+    assert.deepEqual(["atari800", "atari1200xl", "atari600xl", "atari800xl", "atari65xe", "atari130xe"].map(basicOf), ["c", "c", "b", "b", "c", "c"],
+        "the revision each was sold with, or the last");
     const lisa = machineById("lisa");
     assert.deepEqual(machineById("kaypro2")?.choices.map(choice => [choice.option, choice.default]),
         [["sound", "speaker"]], "the keyboard's sounds are on as the launch defaults them");

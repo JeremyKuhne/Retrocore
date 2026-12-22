@@ -57,6 +57,7 @@ internal static class MediaCommand
                retrocore media rm <image> <name> [--volume <number>]
                retrocore media mv <image> <name> <new name> [--volume <number>]
                retrocore media lock|unlock <image> <name> [--volume <number>]
+               retrocore media mkdir <image> <directory> [--volume <number>]
         """;
 
     /// <summary>
@@ -161,6 +162,13 @@ internal static class MediaCommand
                     Change(image, number, error, volume => volume.Rename(name = Find(volume, name).Path, renamed = renamed.TrimEnd(' ')));
                     output.WriteLine($"Renamed {Printable(name)} to {Printable(renamed)}.");
                     return 0;
+                case ["mkdir", string image, string directory] when !all && !overwrite && !json:
+                    Change(image, number, error, volume => volume is IDirectoryVolume tree
+                        ? tree.MakeDirectory(directory)
+                        : throw new NotSupportedException($"A {volume.FileSystem} volume has no directories."));
+
+                    output.WriteLine($"Made the directory {Printable(directory)}.");
+                    return 0;
                 case [("lock" or "unlock") and string action, string image, string name] when !all && !overwrite && !json:
                     Change(image, number, error, volume => volume.SetLocked(name = Find(volume, name).Path, action == "lock"));
                     output.WriteLine($"{(action == "lock" ? "Locked" : "Unlocked")} {Printable(name)}.");
@@ -198,19 +206,32 @@ internal static class MediaCommand
         TextWriter error)
     {
         (string own, string? type, int? address) = HostFile.ParseName(Path.GetFileName(file));
+        bool given = name is not null;
         name = (name ?? own).TrimEnd(' ');
-        options = new(options.Type ?? type, options.Address ?? address);
         byte[] contents = File.ReadAllBytes(file);
         Change(image, number, error, volume =>
         {
+            // Into a directory that was named, under the file's own name. A file replaced keeps its name, whatever the case given.
+            if (given && volume is IDirectoryVolume)
+            {
+                if (name.TrimEnd('/').Equals($"/{volume.Name}", StringComparison.OrdinalIgnoreCase))
+                {
+                    name = own;
+                }
+                else if (Seek(volume, name.TrimEnd('/')) is { IsDirectory: true } directory)
+                {
+                    name = $"{directory.Path}/{own}";
+                }
+                else if (name.EndsWith('/'))
+                {
+                    name += own;
+                }
+            }
+
+            MediaFile? there = Seek(volume, name);
+            if (volume.HasAppleTypes) { options = new(options.Type ?? type, options.Address ?? address); }
             byte[] changed = volume.Write(name, contents, options, overwrite);
-
-            // A file replaced keeps its name, whatever the case of the one given.
-            IReadOnlyList<MediaFile> files = volume.List();
-            name = files.FirstOrDefault(there => there.Path == name)?.Path
-                ?? files.FirstOrDefault(there => there.Path.Equals(name, StringComparison.OrdinalIgnoreCase))?.Path
-                ?? name;
-
+            name = there?.Path ?? volume.Listed(name);
             return changed;
         });
 
@@ -432,13 +453,17 @@ internal static class MediaCommand
     private static string Terminated(string text) => text.Length == 0 || text[^1] == '\n' ? text : $"{text}\n";
 
     // A file by its path, in any case when none has it as it is.
-    private static MediaFile Find(IMediaVolume volume, string path)
+    private static MediaFile Find(IMediaVolume volume, string path) => Seek(volume, path)
+        ?? throw new FileNotFoundException($"The volume has no file '{path}'.", path);
+
+    // The same, or null when there is none.
+    private static MediaFile? Seek(IMediaVolume volume, string path)
     {
-        // A ProDOS path can start with the volume's name.
-        string whole = path;
+        // A ProDOS path can start with the volume's name, which alone is the volume directory and no file.
         if (volume.FileSystem is "ProDOS" or "SOS" && path is ['/', ..])
         {
             string root = $"/{volume.Name}/";
+            if ($"{path}/".Equals(root, StringComparison.OrdinalIgnoreCase)) { return null; }
             path = path.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? path[root.Length..] : path[1..];
         }
 
@@ -462,7 +487,7 @@ internal static class MediaCommand
         // A slash can be in a name, as in LDOS's BASIC/CMD, as well as between directories.
         return InDirectory("")
             ?? (slash > 0 ? InDirectory(path[..slash]) : null)
-            ?? throw new FileNotFoundException($"The volume has no file '{whole}'.", whole);
+            ?? (volume.Listed(path) is { } listed && listed != path ? Seek(volume, listed) : null);
     }
 
     private static int Search(string text, IReadOnlyList<string> places, bool contents, bool json, TextWriter output)

@@ -5,6 +5,8 @@
 using System.Text.Json.Nodes;
 using Retrocore.Debug;
 using Retrocore.Hosting;
+using Retrocore.Media.Floppy;
+using Retrocore.Media.Trs80;
 
 namespace Retrocore.Tests;
 
@@ -225,8 +227,62 @@ public class MediaCommandTests
         Run(1, "rm", disk, "MAZE").Should().Contain("read-only");
         File.SetAttributes(disk, FileAttributes.Normal);
 
-        string blocks = Write("work.po", MediaExplorerFixtures.ProDos(280));
-        Run(1, "rm", blocks, "ANY").Should().Contain("does not change ProDOS files");
+        string other = Write("other.d64", MediaExplorerFixtures.D64(errors: false));
+        Run(1, "rm", other, "ANY").Should().Contain("does not change");
+        Run(1, "mkdir", disk, "GAMES").Should().Contain("DOS 3.3 volume has no directories");
+    }
+
+    /// <summary>
+    ///  Directories are made and deleted on a ProDOS volume, and <c>put</c> takes one, or a path that ends in a slash, for
+    ///  the place to copy to.
+    /// </summary>
+    [TestMethod]
+    public void ChangesDirectories()
+    {
+        string disk = Write("work.po", MediaExplorerFixtures.ProDos(280));
+        string file = Write("MAZE#062000", [1, 2, 3]);
+        Run(0, "mkdir", disk, "/WORK/GAMES").Should().Contain("Made the directory /WORK/GAMES.");
+        Run(1, "mkdir", disk, "GAMES").Should().Contain("already has 'GAMES'");
+        Run(0, "put", disk, file, "games").Should().Contain("3 bytes, to GAMES/MAZE.");
+        Run(1, "put", disk, file, "GAMES/").Should().Contain("--overwrite");
+        Run(0, "put", disk, file, "GAMES/", "--overwrite");
+        Run(0, "put", disk, file, "/work").Should().Contain("to MAZE.");
+        Run(0, "mkdir", disk, "WORK");
+        Run(0, "put", disk, file, "/WORK/", "--overwrite").Should().Contain("to MAZE.");
+        Run(0, "put", disk, file, "WORK").Should().Contain("to WORK/MAZE.");
+        Run(0, "rm", disk, "WORK/MAZE");
+        Run(1, "rm", disk, "/WORK").Should().Contain("no file '/WORK'");
+        Run(0, "rm", disk, "/WORK/WORK");
+        Run(1, "put", disk, Write("GAMES", [1])).Should().Contain("'GAMES' is a directory");
+        Run(0, "put", disk, file, "/work/games/other", "--type", "TXT");
+        Run(1, "put", disk, file, "NONE/").Should().Contain("no directory 'NONE'");
+        Run(0, "ls", disk, "GAMES").Should().Contain("$2000  GAMES/MAZE").And.Contain("GAMES/OTHER");
+        Run(1, "rm", disk, "GAMES").Should().Contain("not empty");
+        Run(0, "mv", disk, "GAMES", "PLAY");
+        Run(0, "lock", disk, "PLAY/MAZE");
+        Run(1, "rm", disk, "PLAY/MAZE").Should().Contain("'MAZE' is locked");
+        Run(0, "unlock", disk, "PLAY/MAZE");
+        Run(0, "rm", disk, "PLAY/MAZE");
+        Run(0, "rm", disk, "PLAY/OTHER");
+        Run(0, "rm", disk, "PLAY").Should().Contain("Deleted PLAY.");
+        Run(0, "ls", disk).Should().NotContain("PLAY");
+    }
+
+    /// <summary>
+    ///  A TRS-80 disk's files go by either mark before an extension, and an exact copy of an Apple file by its name alone.
+    /// </summary>
+    [TestMethod]
+    public void ChangesATrs80Disk()
+    {
+        FloppyDisk blank = TrsdosMediaTests.Blank();
+        LdosDisk.Add(blank, "FIRST", "TXT", [1]);
+        string disk = Write("work.dmk", DmkFormat.Write(blank));
+        Run(0, "put", disk, Write("MAZE.CMD#062000", [1, 2, 3])).Should().Contain("to MAZE/CMD.");
+        Run(1, "put", disk, Write("maze.cmd", [1])).Should().Contain("--overwrite");
+        Run(0, "mv", disk, "maze.cmd", "play.cmd").Should().Contain("Renamed MAZE/CMD to play.cmd.");
+        Run(1, "lock", disk, "PLAY.CMD").Should().Contain("password");
+        Run(0, "unlock", disk, "PLAY.CMD");
+        Run(0, "rm", disk, "play.cmd").Should().Contain("Deleted PLAY/CMD.");
     }
 
     /// <summary>

@@ -593,9 +593,10 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     ///  <para>
     ///   The boot ROM's source, <c>BootRom.asm</c>, applies where the ROM is mapped. SOS's kernel,
     ///   <c>Sos/SosKernel.asm</c>, 1.3, 1.1 of either date or 1.0, applies wherever memory holds its bytes: the loader
-    ///   and INIT while they run, and the rest of the kernel in the system bank once the loader has moved it there. Business BASIC's
-    ///   interpreter, <c>BusinessBasic/BusinessBasic.asm</c>, 1.23, 1.1 or 1.3, applies where SOS loaded it, at
-    ///   <c>$5200</c>, <c>$5500</c> or <c>$5000</c> in the bank the window shows while it runs.
+    ///   and INIT while they run, and the rest of the kernel in the system bank once the loader has moved it there.
+    ///   Business BASIC's interpreter, <c>BusinessBasic/BusinessBasic.asm</c>, 1.23, 1.1, 1.2 or 1.3, applies where SOS
+    ///   loaded it, at <c>$5200</c>, <c>$5500</c>, <c>$5400</c> or <c>$5000</c> in the bank the window shows while it
+    ///   runs.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -633,6 +634,8 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
             AddBusinessBasic(debug, usual, Apple3SdkModules.BusinessBasicOrigin, Apple3SdkModules.BusinessBasicSize);
             AssemblyResult first = Apple3SdkModules.AssembleBusinessBasic11(basic);
             AddBusinessBasic(debug, first, Apple3SdkModules.BusinessBasic11Origin, Apple3SdkModules.BusinessBasic11Size);
+            AssemblyResult second = Apple3SdkModules.AssembleBusinessBasic12(basic);
+            AddBusinessBasic(debug, second, Apple3SdkModules.BusinessBasic12Origin, Apple3SdkModules.BusinessBasic12Size);
             AssemblyResult last = Apple3SdkModules.AssembleBusinessBasic13(basic);
             AddBusinessBasic(debug, last, Apple3SdkModules.BusinessBasic13Origin, Apple3SdkModules.BusinessBasic13Size);
             _basicModules = new BusinessBasicModules(_machine.Bus, Path.Join(roms, "BusinessBasic", "Modules"));

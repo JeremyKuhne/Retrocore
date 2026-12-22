@@ -17,7 +17,8 @@ namespace Retrocore.Media.Trs80;
 /// <param name="Sectors">The sectors it uses.</param>
 /// <param name="Position">The entry's position in the hash index table.</param>
 /// <param name="HashFits">Whether the hash index table has the name's hash.</param>
-internal sealed record LdosFile(string Name, string Extension, byte Attributes, int Length, int Sectors, int Position, bool HashFits)
+/// <param name="Locked">Whether nobody deletes the file without a password.</param>
+internal sealed record LdosFile(string Name, string Extension, byte Attributes, int Length, int Sectors, int Position, bool HashFits, bool Locked)
 {
     /// <summary>
     ///  Gets the file's name as LDOS gives it, <c>NAME/EXT</c>.

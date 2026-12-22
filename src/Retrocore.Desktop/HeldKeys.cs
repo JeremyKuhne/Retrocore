@@ -8,14 +8,19 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The Apple IIgs's keys the screen holds down: by a key of the host's while it is down, or by a button that latches
+///  The Apple IIgs's or the Macintosh's keys the screen holds down: by a key of the host's while it is down, or by a button that latches
 ///  one, such as Open Apple.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The keys go by their place on the keyboard, as the display panel's <c>iigsKeys</c> have them, so that Open Apple
-///   and Option, the Alt keys, work with any key and with the mouse. Caps Lock is a switch, as the Apple IIgs's is:
-///   each press turns it over.
+///   and Option, the Alt keys, work with any key and with the mouse. Caps Lock is a switch, as theirs is: each press
+///   turns it over.
+///  </para>
+///  <para>
+///   The Macintosh's Command is Ctrl, whose shortcuts are the host's own, and its Option either Alt; the Macintosh SE's
+///   Control is Right Ctrl. A key that a model's keyboard doesn't have isn't held, so that the host's keypad types on
+///   the Macintosh 128K and 512K, without theirs.
 ///  </para>
 /// </remarks>
 /// <param name="send">Presses or lets go of a key, by its Apple Desktop Bus code.</param>
@@ -106,26 +111,55 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
         [PhysicalKey.NumPad9] = 0x5C
     };
 
-    private readonly HashSet<PhysicalKey> _down = [];
+    // Where the Macintosh's keys are other ones.
+    private static readonly Dictionary<PhysicalKey, byte> s_macintosh = new()
+    {
+        [PhysicalKey.ControlLeft] = AdbKeyboard.Command,
+        [PhysicalKey.ControlRight] = AdbKeyboard.Command,
+        [PhysicalKey.AltLeft] = AdbKeyboard.Option
+    };
+
+    private readonly Dictionary<PhysicalKey, byte> _down = [];
     private readonly HashSet<byte> _latched = [];
+    private bool _capsLockDown;
 
     /// <summary>
     ///  Holds a key the host's keyboard has pressed; its repeats hold nothing more.
     /// </summary>
     /// <param name="key">The host's key.</param>
-    /// <returns>Whether the Apple IIgs has the key.</returns>
-    internal bool Press(PhysicalKey key)
+    /// <param name="machine">The launch's machine, <c>apple2gs</c> or a Macintosh's such as <c>mac128k</c>.</param>
+    /// <returns>Whether the machine has the key.</returns>
+    internal bool Press(PhysicalKey key, string machine)
     {
         if (key == PhysicalKey.CapsLock)
         {
-            if (_down.Add(key)) { ToggleLatch(AdbKeyboard.CapsLock); }
+            if (_capsLockDown) { return true; }
+            _capsLockDown = true;
+            ToggleLatch(AdbKeyboard.CapsLock);
             return true;
         }
 
-        if (!s_codes.TryGetValue(key, out byte code)) { return false; }
+        if (_down.ContainsKey(key)) { return true; }
+        if (Code(key, machine) is not { } code) { return false; }
         bool was = IsDown(code);
-        if (_down.Add(key) && !was) { send((code, Down: true)); }
+        _down[key] = code;
+        if (!was) { send((code, Down: true)); }
         return true;
+    }
+
+    private static byte? Code(PhysicalKey key, string machine)
+    {
+        if (!s_codes.TryGetValue(key, out byte code)) { return null; }
+        if (machine == "apple2gs" || (machine == "macse" && key == PhysicalKey.ControlRight)) { return code; }
+        if (s_macintosh.TryGetValue(key, out byte other)) { return other; }
+
+        // Only the Plus and the SE have the arrow keys and the keypad, and only the SE Escape.
+        return code switch
+        {
+            AdbKeyboard.Escape => machine == "macse" ? code : null,
+            >= AdbKeyboard.LeftArrow => machine is "macse" or "macplus" ? code : null,
+            _ => code
+        };
     }
 
     /// <summary>
@@ -135,8 +169,15 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     /// <returns>Whether the key was held.</returns>
     internal bool Release(PhysicalKey key)
     {
-        if (!_down.Remove(key)) { return false; }
-        if (s_codes.TryGetValue(key, out byte code) && !IsDown(code)) { send((code, Down: false)); }
+        if (key == PhysicalKey.CapsLock)
+        {
+            bool was = _capsLockDown;
+            _capsLockDown = false;
+            return was;
+        }
+
+        if (!_down.Remove(key, out byte code)) { return false; }
+        if (!IsDown(code)) { send((code, Down: false)); }
         return true;
     }
 
@@ -157,15 +198,15 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     /// </summary>
     /// <param name="code">The key's code.</param>
     /// <returns><see langword="true"/> while it is down.</returns>
-    internal bool IsDown(byte code) =>
-        _latched.Contains(code) || _down.Any(key => s_codes.TryGetValue(key, out byte held) && held == code);
+    internal bool IsDown(byte code) => _latched.Contains(code) || _down.ContainsValue(code);
 
     /// <summary>
     ///  Lets go of the keys the host's keyboard holds, as when the screen loses it; the latched ones stay down.
     /// </summary>
     internal void ReleaseAll()
     {
-        foreach (PhysicalKey key in _down.ToArray()) { Release(key); }
+        _capsLockDown = false;
+        foreach (PhysicalKey key in _down.Keys.ToArray()) { Release(key); }
     }
 
     /// <summary>
@@ -174,6 +215,7 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     internal void Clear()
     {
         _down.Clear();
+        _capsLockDown = false;
         _latched.Clear();
     }
 }

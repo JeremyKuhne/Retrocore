@@ -80,27 +80,27 @@ public sealed class DesktopApple2gsTests
     {
         List<(byte, bool)> sent = [];
         HeldKeys keys = new(sent.Add);
-        keys.Press(PhysicalKey.ShiftLeft).Should().BeTrue();
-        keys.Press(PhysicalKey.ShiftLeft).Should().BeTrue("a repeat is the key's too");
-        keys.Press(PhysicalKey.ShiftRight);
+        keys.Press(PhysicalKey.ShiftLeft, "apple2gs").Should().BeTrue();
+        keys.Press(PhysicalKey.ShiftLeft, "apple2gs").Should().BeTrue("a repeat is the key's too");
+        keys.Press(PhysicalKey.ShiftRight, "apple2gs");
         keys.Release(PhysicalKey.ShiftLeft).Should().BeTrue();
         Sent().Should().BeEquivalentTo([(AdbKeyboard.Shift, true)]);
         keys.Release(PhysicalKey.ShiftRight);
         Sent().Should().Equal((AdbKeyboard.Shift, false));
-        keys.Press(PhysicalKey.F5).Should().BeFalse("the Apple IIgs has no F5");
+        keys.Press(PhysicalKey.F5, "apple2gs").Should().BeFalse("the Apple IIgs has no F5");
         keys.Release(PhysicalKey.F5).Should().BeFalse();
 
         keys.ToggleLatch(AdbKeyboard.Command);
-        keys.Press(PhysicalKey.AltLeft);
-        keys.Press(PhysicalKey.CapsLock);
-        keys.Press(PhysicalKey.CapsLock).Should().BeTrue("held down, it stays as it is");
+        keys.Press(PhysicalKey.AltLeft, "apple2gs");
+        keys.Press(PhysicalKey.CapsLock, "apple2gs");
+        keys.Press(PhysicalKey.CapsLock, "apple2gs").Should().BeTrue("held down, it stays as it is");
         keys.Release(PhysicalKey.CapsLock);
-        keys.Press(PhysicalKey.Q);
+        keys.Press(PhysicalKey.Q, "apple2gs");
         Sent().Should().Equal((AdbKeyboard.Command, true), (AdbKeyboard.CapsLock, true), ((byte)0x0C, true));
         keys.ReleaseAll();
         Sent().Should().Equal(((byte)0x0C, false));
         keys.IsDown(AdbKeyboard.Command).Should().BeTrue("it is latched");
-        keys.Press(PhysicalKey.CapsLock);
+        keys.Press(PhysicalKey.CapsLock, "apple2gs");
         keys.ToggleLatch(AdbKeyboard.Command);
         Sent().Should().Equal((AdbKeyboard.CapsLock, false), (AdbKeyboard.Command, false));
 

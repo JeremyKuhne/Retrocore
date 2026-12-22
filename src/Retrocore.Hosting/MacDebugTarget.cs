@@ -62,6 +62,7 @@ internal sealed partial class MacDebugTarget
         {
             ["retro/media"] = Media,
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
+            ["mac/key"] = PressKey,
             ["mac/mouse"] = Mouse,
             ["retro/sound"] = args =>
             {
@@ -464,6 +465,25 @@ internal sealed partial class MacDebugTarget
     {
         _machine.Bus.Video.Render(_pixels, scanned);
         DebugScreens.Show(_pixels, _screen);
+    }
+
+    // mac/key: presses or releases a key by its Apple Desktop Bus code, on every model, or with releaseAll lets go of
+    // every key. A key that the model's keyboard doesn't have does nothing.
+    private JsonObject PressKey(JsonObject args)
+    {
+        MacKeyboard keyboard = _machine.Bus.Keyboard;
+        if (args.Bool("releaseAll") ?? false)
+        {
+            foreach (MacKey down in Enum.GetValues<MacKey>()) { keyboard.Release(down); }
+            return [];
+        }
+
+        int code = args.Int("code") ?? throw new ArgumentException("code is required.");
+        bool pressed = args.Bool("pressed") ?? throw new ArgumentException("pressed is required.");
+        MacKey key = MacKeyboard.FromAdbCode(code) ?? throw new ArgumentException($"No key has the code {code}.");
+        if (pressed) { keyboard.Press(key); }
+        else { keyboard.Release(key); }
+        return [];
     }
 
     // mac/mouse: moves the mouse by dx steps right and dy steps down, and sets its button when pressed is given.

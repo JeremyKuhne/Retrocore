@@ -50,6 +50,7 @@ internal sealed partial class DebugSession
         "osi400/clearScreen",
         "trs80m2/key",
         "lisa/mouse",
+        "mac/key",
         "mac/mouse",
         "alto/mouse",
         "apple2gs/key",

@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Macintosh;
 
 namespace Retrocore.Tests;
@@ -72,6 +73,12 @@ public sealed class DesktopLisaMouseTests
             host.StepMouse(3, -2, pressed: true);
             MacMouse mouse = target.Machine.Bus.Mouse;
             (mouse.PendingRight, mouse.PendingDown, mouse.ButtonPressed).Should().Be((3L, -2L, true));
+
+            host.HoldsKeys.Should().BeTrue();
+            host.HoldKey(AdbKeyboard.Option, down: true);
+            target.Machine.Bus.Keyboard.IsDown(MacKey.Option).Should().BeTrue();
+            host.HoldKey(AdbKeyboard.Option, down: false);
+            target.Machine.Bus.Keyboard.IsDown(MacKey.Option).Should().BeFalse();
         }
         finally
         {
@@ -87,6 +94,37 @@ public sealed class DesktopLisaMouseTests
         KeyMap.Code("macse", Key.Q, KeyModifiers.Control).Should().Be(MacKeyboard.CommandA + 16);
         KeyMap.Code("mac512k", Key.Left, KeyModifiers.None).Should().BeNull("its keyboard has no arrows");
         KeyMap.Code("lisa", Key.Q, KeyModifiers.Control).Should().Be(17);
+    }
+
+    /// <summary>
+    ///  The host's keys hold the Macintosh's by their place, those that each model has.
+    /// </summary>
+    [TestMethod]
+    public void MacintoshKeysAreHeld()
+    {
+        Held("mac128k", PhysicalKey.ControlLeft).Should().Be(MacKey.Command);
+        Held("macplus", PhysicalKey.ControlRight).Should().Be(MacKey.Command);
+        Held("macse", PhysicalKey.ControlLeft).Should().Be(MacKey.Command);
+        Held("macse", PhysicalKey.ControlRight).Should().Be(MacKey.Control);
+        foreach (string machine in (ReadOnlySpan<string>)["mac128k", "mac512k", "macplus", "macse"])
+        {
+            bool keypad = machine is "macplus" or "macse";
+            Held(machine, PhysicalKey.AltLeft).Should().Be(MacKey.Option);
+            Held(machine, PhysicalKey.AltRight).Should().Be(MacKey.Option);
+            Held(machine, PhysicalKey.Q).Should().Be(MacKey.Q);
+            Held(machine, PhysicalKey.Backquote).Should().Be(MacKey.Grave);
+            Held(machine, PhysicalKey.Enter).Should().Be(MacKey.Return);
+            Held(machine, PhysicalKey.ArrowUp).Should().Be(keypad ? MacKey.KeypadUp : null);
+            Held(machine, PhysicalKey.NumPadEnter).Should().Be(keypad ? MacKey.KeypadEnter : null);
+            Held(machine, PhysicalKey.NumPadAdd).Should().Be(keypad ? MacKey.KeypadPlus : null);
+            Held(machine, PhysicalKey.Escape).Should().Be(machine == "macse" ? MacKey.Escape : null);
+        }
+
+        static MacKey? Held(string machine, PhysicalKey key)
+        {
+            List<(byte Code, bool Down)> sent = [];
+            return new HeldKeys(sent.Add).Press(key, machine) ? MacKeyboard.FromAdbCode(sent[0].Code) : null;
+        }
     }
 
     /// <summary>

@@ -54,9 +54,10 @@ public static class PascalTextFile
     ///  ending with RETURN and its leading spaces packed.
     /// </summary>
     /// <param name="text">The text; lines end with a line feed, a RETURN or both.</param>
+    /// <param name="trim">Whether what is blank at a line's end is left out.</param>
     /// <returns>The file's contents, a whole number of pages.</returns>
     /// <exception cref="ArgumentException">A line is longer than a page.</exception>
-    public static byte[] Write(string text)
+    public static byte[] Write(string text, bool trim = true)
     {
         ArgumentNullException.ThrowIfNull(text);
         string[] lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
@@ -67,7 +68,7 @@ public static class PascalTextFile
         List<byte> page = [with(capacity: PageSize)];
         for (int index = 0; index < count; index++)
         {
-            string line = lines[index].TrimEnd();
+            string line = trim ? lines[index].TrimEnd() : lines[index];
             int spaces = line.Length - line.TrimStart(' ').Length;
             List<byte> encoded = [];
             if (spaces > 0)

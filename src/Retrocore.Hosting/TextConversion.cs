@@ -48,7 +48,7 @@ public static class TextConversion
 
         if (FilePreview.Program(volume.FileSystem, file, copy.Contents) is { } program)
         {
-            return Copy(EndsWith(name, ".bas") ? name : $"{name}.bas", program.ToText(pragma: true), problem: null);
+            return Copy(EndsWith(name, ".bas") ? name : $"{name}.bas", program.ToText(pragma: true), AfterEnd(volume.FileSystem, program, copy.Contents));
         }
 
         if (Plain(volume.FileSystem, file, copy.Contents) is not { } text) { return copy; }
@@ -86,8 +86,8 @@ public static class TextConversion
     ///  <para>
     ///   A listing that is not a program of a BASIC the system has is copied as text, with what is wrong with it. So is
     ///   one for CP/M that names no dialect and has lines without numbers, as other BASICs' source files there do. One
-    ///   for a system whose BASIC Retrocore does not have is text, and is checked only when it names its dialect, or for
-    ///   lines without numbers.
+    ///   for a system whose BASIC Retrocore does not have is text, and is checked only when it names its dialect; one that
+    ///   does not, and has lines without numbers, is copied with a warning.
     ///  </para>
     /// </remarks>
     /// <param name="fileSystem">The volume's <see cref="IMediaVolume.FileSystem"/>.</param>
@@ -103,7 +103,7 @@ public static class TextConversion
         ArgumentNullException.ThrowIfNull(fileSystem);
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(contents);
-        TextFamily to = TextFamilyOf(fileSystem);
+        TextFamily to = FamilyOf(fileSystem);
         if (to == TextFamily.None || Utf8(contents) is not { } text) { return null; }
         if (!EndsWith(name, ".bas")) { return AsText(fileSystem, to, name, text); }
 
@@ -139,9 +139,14 @@ public static class TextConversion
 
         if (program.Lines.Count == 0) { return AsText(fileSystem, to, name, text); }
         (byte[] stored, string? type, int? address) = Stored(to, program);
-        string? warning = result.Diagnostics.Count == 0
-            ? null
-            : $"Line {result.Diagnostics[0].Line + 1}: {result.Diagnostics[0].Message}";
+        const int Shown = 3;
+        string? warning = null;
+        if (result.Diagnostics.Count != 0)
+        {
+            warning = string.Join(" ", result.Diagnostics.Take(Shown).Select(each => $"Line {each.Line + 1}: {each.Message}"));
+            int more = result.Diagnostics.Count - Shown;
+            if (more > 0) { warning += $" There are {more:N0} more such lines."; }
+        }
 
         return new(name, stored, type, address, warning);
     }
@@ -156,8 +161,8 @@ public static class TextConversion
     /// <param name="to">The <see cref="IMediaVolume.FileSystem"/> of the volume it goes to.</param>
     /// <param name="name">The name to give the file.</param>
     /// <returns>
-    ///  The converted file, or null when a copy as stored serves: the file is neither, or both systems keep it the same
-    ///  way, or the other's way is not one that Retrocore writes.
+    ///  The converted file, whose bytes can be the same with another type; or null when a copy as stored serves: the file
+    ///  is neither, or both systems are of one <see cref="TextFamily"/>, or the other is not one that Retrocore writes.
     /// </returns>
     /// <exception cref="InvalidDataException">A line is longer than the other system keeps.</exception>
     public static ConvertedFile? Between(string from, MediaFile file, byte[] contents, string to, string name)
@@ -167,23 +172,41 @@ public static class TextConversion
         ArgumentNullException.ThrowIfNull(contents);
         ArgumentNullException.ThrowIfNull(to);
         ArgumentNullException.ThrowIfNull(name);
-        TextFamily family = TextFamilyOf(to);
-        if (family == TextFamily.None || family == TextFamilyOf(from) || file.Problem is not null) { return null; }
+        TextFamily family = FamilyOf(to);
+        if (family == TextFamily.None || family == FamilyOf(from) || file.Problem is not null) { return null; }
+
+        // A TRS-80's names have a slash before their extensions.
+        if (FamilyOf(from) is TextFamily.Ldos or TextFamily.Trsdos6 && family is not (TextFamily.Ldos or TextFamily.Trsdos6))
+        {
+            name = name.Replace('/', '.');
+        }
+
         if (FilePreview.Program(from, file, contents) is { } program)
         {
             return Array.Exists(Dialects(to), dialect => dialect.Name == program.Dialect.Name)
                 ? null
-                : AsText(to, family, name, Listing(program));
+                : AsText(to, family, name, Listing(program), AfterEnd(from, program, contents));
         }
 
         // ProDOS keeps Pascal's text files as Pascal does.
         if (FilePreview.IsPascalText(from, file) && family is TextFamily.ProDos or TextFamily.Pascal) { return null; }
-        if (Plain(from, file, contents) is not { } text) { return null; }
-        ConvertedFile converted = AsText(to, family, name, text);
-        return converted.Contents.AsSpan().SequenceEqual(contents) ? null : converted;
+        return Plain(from, file, contents) is { } text ? AsText(to, family, name, text) : null;
     }
 
-    private static TextFamily TextFamilyOf(string fileSystem) => fileSystem switch
+    // What is said of the bytes that follow a program in its file, as machine code can, and that its listing lacks; or
+    // null for none. Zeros do not count, nor a stray byte or two, nor the rest of a CP/M file's last record.
+    private static string? AfterEnd(string fileSystem, BasicProgram program, byte[] contents)
+    {
+        const int Stray = 2;
+        bool cpm = FilePreview.IsCpm(fileSystem);
+        int end = Stored(TextFamily.ProDos, program).Contents.Length + FilePreview.ProgramStart(fileSystem);
+        end = cpm ? (end + CpmRecord - 1) / CpmRecord * CpmRecord : end;
+        if (end >= contents.Length) { return null; }
+        int length = contents.AsSpan(end).TrimEnd([(byte)0, EndOfText]).Length;
+        return length <= (cpm ? 0 : Stray) ? null : $"The {length:N0} bytes after the program's end are not in its listing.";
+    }
+
+    private static TextFamily FamilyOf(string fileSystem) => fileSystem switch
     {
         "DOS 3.2" or "DOS 3.3" => TextFamily.Dos,
         "ProDOS" or "SOS" => TextFamily.ProDos,
@@ -197,7 +220,7 @@ public static class TextConversion
 
     // The BASICs whose stored programs a system's files hold, that of a listing that names none first. TRSDOS 6's own has
     // tokens that Retrocore does not have, and loads a program that is text.
-    private static BasicDialect[] Dialects(string fileSystem) => TextFamilyOf(fileSystem) switch
+    private static BasicDialect[] Dialects(string fileSystem) => FamilyOf(fileSystem) switch
     {
         TextFamily.Dos => [BasicDialect.AppleSoft, BasicDialect.Integer],
         TextFamily.ProDos when fileSystem == "SOS" => [BasicDialect.BusinessBasic, BasicDialect.AppleSoft, BasicDialect.Integer],
@@ -211,7 +234,17 @@ public static class TextConversion
     // A program as the system's SAVE writes it, with the file's type and address.
     private static (byte[] Contents, string? Type, int? Address) Stored(TextFamily family, BasicProgram program)
     {
-        byte[] image = program.ToImage();
+        byte[] image;
+        try
+        {
+            image = program.ToImage();
+        }
+        catch (InvalidOperationException exception)
+        {
+            // Such as a line longer than Business BASIC's 255 bytes.
+            throw new InvalidDataException(exception.Message, exception);
+        }
+
         if (family == TextFamily.RsDos)
         {
             return image.Length <= 0xFFFF
@@ -254,7 +287,7 @@ public static class TextConversion
         char[] characters = text.ToCharArray();
         for (int index = 0; index < characters.Length; index++)
         {
-            if (characters[index] < 0x80) { continue; }
+            if (characters[index] < 0x80 && (family != TextFamily.Cpm || characters[index] != EndOfText)) { continue; }
             if (first < 0) { first = index; }
 
             // The halves of one character become one mark each.
@@ -276,7 +309,7 @@ public static class TextConversion
             if (EndsWith(name, ".txt")) { name = name[..^".txt".Length]; }
             try
             {
-                return new(EndsWith(name, ".TEXT") ? name : $"{name}.TEXT", PascalTextFile.Write(text), "TEXT", Problem: problem);
+                return new(EndsWith(name, ".TEXT") ? name : $"{name}.TEXT", PascalTextFile.Write(text, trim: false), "TEXT", Problem: problem);
             }
             catch (ArgumentException exception)
             {

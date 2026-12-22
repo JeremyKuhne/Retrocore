@@ -251,6 +251,22 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     };
 
     /// <summary>
+    ///  Gets how many bytes a file system's BASIC writes before a program in its file.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <returns>The count.</returns>
+    internal static int ProgramStart(string fileSystem) => fileSystem switch
+    {
+        // Disk BASIC's file starts with $FF and the program's length.
+        "RS-DOS" => 3,
+
+        // Microsoft's Disk BASICs start a file with $FF, and Commodore's with its address.
+        _ when IsLevel2(fileSystem) || IsCpm(fileSystem) => 1,
+        _ when IsCommodore(fileSystem) => 2,
+        _ => 0
+    };
+
+    /// <summary>
     ///  Reads the BASIC program that a file holds, as its type or its form says.
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>

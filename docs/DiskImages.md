@@ -277,10 +277,10 @@ start a DOS 3.3 binary file. Its name keeps the type and address:
 - A TRS-80 or Color Computer file keeps its extension: `BASIC/CMD` is `BASIC.CMD`.
 
 The window copies such files back to an image with that type and address. A file with none in its name gets a name in
-capitals, and the image's usual type; its bytes are copied as they are, but for [text and BASIC](#text-and-basic).
-Where the image takes no such name, the nearest one it does take is used, such as `MY.FILE` for `my file` on ProDOS.
-The window says which names changed, but for an extension that a conversion does, and which types and locks the image
-has no place for.
+capitals, and the image's usual type, or a text file's for `.txt` on DOS and ProDOS; its bytes are copied as they are,
+but for [text and BASIC](#text-and-basic). Where the image takes no such name, the nearest one it does take is used,
+such as `MY.FILE` for `my file` on ProDOS. The window says which names changed, except for a change of extension that
+a conversion makes, and which types and locks the image has no place for.
 
 A character that a local file system refuses becomes `%` and its code in hex: `A/B` is `A%2FB`.
 
@@ -325,7 +325,8 @@ which holds records. **Copy as Text To…** in the window's menu does the same.
 
 Between two images the window copies files as they are stored where both systems keep them alike. It asks once whether
 to convert the others: text to the other system's, and a program whose BASIC the other does not have to its listing. A
-move leaves the original of one that did not convert whole.
+move leaves the original of one that did not convert whole, such as a program with machine code after its end, which a
+listing does not have.
 
 ## The library
 

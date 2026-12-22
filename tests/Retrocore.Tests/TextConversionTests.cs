@@ -242,6 +242,68 @@ public class TextConversionTests
     }
 
     /// <summary>
+    ///  Machine code after a program's end is said to be missing from its listing, and a move leaves the original.
+    /// </summary>
+    [TestMethod]
+    public void WhatFollowsAProgramIsSaid()
+    {
+        ImageEdit dos = New("dos33", ".dsk");
+        Import(dos, copy => copy.Files([Write("plain.bas", Program)], ""));
+        byte[] program = Volume(dos).Read("PLAIN");
+        VolumeEditor editor = new(dos, 1);
+        editor.Change(volume => volume.Write("CODE", [.. program, .. "machine code"u8, 0, 0], new("A")));
+        editor.Change(volume => volume.Write("STRAY", [.. program, 0x41], new("A")));
+        editor.Commit("Files");
+        IMediaVolume from = Volume(dos);
+        TextConversion.Readable(from, Find(from, "CODE")).Problem.Should().Be("The 12 bytes after the program's end are not in its listing.");
+        VolumeImport import = Import(New("rsdos", ".dsk"), copy => copy.Files(from, from.List(), ""), _ => true);
+        import.Copied.Select(file => file.Name).Should().BeEquivalentTo("PLAIN", "STRAY");
+    }
+
+    /// <summary>
+    ///  Text that both systems keep the same way gets the other's type for it, with nothing to ask; and a name of LDOS's
+    ///  gives the type that its extension does.
+    /// </summary>
+    [TestMethod]
+    public void TextKeepsItsType()
+    {
+        ImageEdit ldos = New("ldos", ".dmk");
+        Import(ldos, copy => copy.Files([Write("notes.txt", "A\nB\n"), Write("sum.bas", Sum)], ""));
+        IMediaVolume from = Volume(ldos);
+        ImageEdit proDos = New("prodos", ".po");
+        Import(proDos, copy => copy.Files(from, [Find(from, "NOTES/TXT")], ""), _ => throw new InvalidOperationException()).Conversions.Should().Be(0);
+        Volume(proDos).List().Single().Type.Should().Be("TXT");
+        ImageEdit coco = New("rsdos", ".dsk");
+        Import(coco, copy => copy.Files(from, [Find(from, "SUM/BAS")], ""), _ => true);
+        Volume(coco).List().Single().Type.Should().Be("BASIC ASCII");
+    }
+
+    /// <summary>
+    ///  Spaces and page breaks at a line's end stay in Pascal's text, and CP/M's end mark within text is said.
+    /// </summary>
+    [TestMethod]
+    public void ControlCodesAreKeptOrSaid()
+    {
+        MediaFile file = new("A", "A", "T", 8);
+        byte[] contents = [.. "A  \r\f\rB\x1A,C\r"u8];
+        ConvertedFile pascal = TextConversion.Between("DOS 3.3", file, contents, "Apple Pascal", "A") ?? throw new AssertFailedException("It was not converted.");
+        PascalTextFile.Read(pascal.Contents).Should().Be("A  \n\f\nB\x1A,C\n");
+        ConvertedFile cpm = TextConversion.Between("DOS 3.3", file, contents, "CP/M (SoftCard)", "A") ?? throw new AssertFailedException("It was not converted.");
+        cpm.Problem.Should().StartWith("A character on line 3");
+    }
+
+    /// <summary>
+    ///  Every warning about a listing is said, and one that the system's file cannot hold is refused.
+    /// </summary>
+    [TestMethod]
+    public void WhatAListingLacksIsSaid()
+    {
+        Converted("DOS 3.3", "A.bas", "20 PRINT\n10 PRINT\n30\n"u8.ToArray()).Problem.Should().Contain("Line 2:").And.Contain("Line 3:");
+        byte[] tooLong = Encoding.ASCII.GetBytes($"10 REM {new string('A', 260)}\n");
+        FluentActions.Invoking(() => TextConversion.FromLocal("SOS", "A.bas", tooLong)).Should().Throw<InvalidDataException>();
+    }
+
+    /// <summary>
     ///  A line too long for Pascal's pages leaves the file as it is stored, and a name that changes is said.
     /// </summary>
     [TestMethod]
@@ -253,7 +315,7 @@ public class TextConversionTests
         ImageEdit pascal = New("pascal", ".po");
         VolumeImport import = Import(pascal, copy => copy.Files(from, from.List(), ""), _ => true);
         import.Copies.Should().Be(2);
-        import.Problems[0].Problem.Should().Contain("1,022 characters").And.EndWith("copied as it is stored.");
+        import.Problems.Select(problem => problem.Problem).Should().ContainMatch("*1,022 characters*copied as it is stored.");
         import.Renamed.Should().Contain(("NOTES", "NOTES.TEXT"));
     }
 

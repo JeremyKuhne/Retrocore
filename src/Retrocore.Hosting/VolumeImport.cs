@@ -174,7 +174,8 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
 
         HostFile copy = from.Export(file.Path);
         ConvertedFile? converted = null;
-        if (convert is not null && _converts != false)
+        string? refused = null;
+        if (convert is not null)
         {
             try
             {
@@ -182,11 +183,13 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             }
             catch (InvalidDataException exception)
             {
-                _problems.Add(new(file.Path, $"{exception.Message} It was copied as it is stored.", Copied: true));
+                refused = _converts == false ? null : $"{exception.Message} It was copied as it is stored.";
             }
         }
 
-        if (converted is not null && (_converts ??= convert?.Invoke(file.Path)) == true)
+        // Text that both systems keep the same way may still have a type here, which is nothing to ask about.
+        if (converted is not null
+            && (converted.Contents.AsSpan().SequenceEqual(copy.Contents) || (_converts ??= convert?.Invoke(file.Path)) == true))
         {
             // One that lost something is not the original's equal, which a move then leaves.
             return Converted(file.Path, converted, copy.Contents, file.Locked, directory, name) && converted.Problem is null;
@@ -201,6 +204,7 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         if (copy.Problem is not null) { _problems.Add(new(file.Path, copy.Problem, Copied: true)); }
         if (!File(file.Path, name, copy.Contents, new(type, address, Locked: file.Locked), directory)) { return false; }
         if (untyped) { Untyped++; }
+        if (refused is not null) { _problems.Add(new(file.Path, refused, Copied: true)); }
         return copy.Problem is null;
     }
 

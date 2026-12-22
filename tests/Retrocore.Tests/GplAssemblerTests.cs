@@ -124,6 +124,9 @@ public class GplAssemblerTests
     [TestMethod]
     [DataRow("CLR @Pad", "864A")]
     [DataRow("CLR @Pad+$40", "86808A")]
+    [DataRow("CLR @$10+1", "8611")]
+    [DataRow("CLR @$10 .mod (Index)", "8610")]
+    [DataRow("CLR *Pad+.not(0)", "86904B")]
     [DataRow("CLR *Pad(Index)", "86D04A56")]
     [DataRow("CLR @Far", "868F0F00")]
     [DataRow("CLR RAM(Screen+2)", "86A302")]
@@ -153,6 +156,35 @@ public class GplAssemblerTests
 
         result.Diagnostics.Should().BeEmpty();
         Convert.ToHexString(result.Sections[0].Bytes.Span).Should().StartWith($"{hex}EE");
+    }
+
+    /// <summary>
+    ///  An index's names are looked up in the instruction's scopes, as the address's are.
+    /// </summary>
+    [TestMethod]
+    public void IndexesTakeTheScopesConstants()
+    {
+        AssemblyResult result = new NativeAssembler().Assemble(
+            new AssemblySource("""
+                .cpu GPL
+                Index = $20
+                .proc First
+                    Index = $10
+                    Own = $11
+                    CLR @$12(Index)
+                    CLR RAM(@$12(Own))
+                    MOVE 1,ROM(First(Index+1)),@$12
+                .endproc
+                .proc Second
+                    CLR @$12(Index)
+                    CLR @$12(First::Own)
+                .endproc
+                """),
+            new AssemblyOptions(GplIsa.Name, 0x6000, 23));
+
+        result.Diagnostics.Should().BeEmpty();
+        Convert.ToHexString(result.Sections[0].Bytes.Span).Should().Be(
+            "86C01210" + "86F01211" + "33000112600011" + "86C01220" + "86C01211");
     }
 
     /// <summary>
@@ -246,7 +278,7 @@ public class GplAssemblerTests
     [DataRow("BR $2000", "same 8K")]
     [DataRow("XML 256", "does not fit")]
     [DataRow("DADD $10000,@1", "does not fit")]
-    [DataRow("CLR @1(Index)", "names are defined earlier")]
+    [DataRow("CLR @1(Index)", "constants defined earlier")]
     [DataRow("CLR @1(256)", "not a CPU RAM byte")]
     [DataRow("CLR @-1", "is not 0 to $FFFF")]
     [DataRow("CLR 5", "Expected @a")]
@@ -255,7 +287,7 @@ public class GplAssemblerTests
     [DataRow("MOVE 1,VDP(2),@3", "MOVE's source")]
     [DataRow("MOVE 1,@2,3", "MOVE's destination")]
     [DataRow("MOVE 1,@2,VDP(8)", "registers 0 to 7")]
-    [DataRow("MOVE 1,ROM($6000(Index)),@3", "names are defined earlier")]
+    [DataRow("MOVE 1,ROM($6000(Index)),@3", "constants defined earlier")]
     [DataRow("RTN @1", "has no form")]
     public void InvalidOperandsAreReported(string text, string message)
     {

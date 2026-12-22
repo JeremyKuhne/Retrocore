@@ -1786,6 +1786,7 @@ internal static partial class AssemblyCompiler
         for (int field = 0; field < count; field++)
         {
             ReadOnlyMemory<char> expression = operand[ranges[field]];
+            ReadOnlyMemory<char> index = default;
             if (codes.HasOpcodePatterns && form.Field(field) == OperandFieldKind.Extended)
             {
                 if (!Codec(codes).TryParse(
@@ -1795,10 +1796,17 @@ internal static partial class AssemblyCompiler
                 }
 
                 expression = parsed.Expression;
+                index = parsed.Index;
             }
 
             int moved = field == form.AddressField ? removed : prefixLength;
             if (!TryExpressionRange(operand.Span, expression.Span, moved, out ranges[field])) { return -1; }
+            if (!index.IsEmpty)
+            {
+                // Only a parenthesis is between the address and its index, so one range has both
+                if (!TryExpressionRange(operand.Span, index.Span, moved, out Range indexRange)) { return -1; }
+                ranges[field] = ranges[field].Start..indexRange.End;
+            }
         }
 
         return count;

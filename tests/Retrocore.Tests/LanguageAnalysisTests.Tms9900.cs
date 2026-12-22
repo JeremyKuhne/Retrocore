@@ -36,6 +36,8 @@ public sealed partial class LanguageAnalysisTests
             Cursor: .dbyt 0
             .endscope
                 bl   @Console::Fill
+            Root:
+                b    @::Root
             """;
 
         string folder = Directory.CreateTempSubdirectory("retrocore-tms9900").FullName;
@@ -69,20 +71,25 @@ public sealed partial class LanguageAnalysisTests
             (await Definition(call + 4, lines[call + 4].IndexOf('@') + 2)).Should().Be(10);
             (await Definition(16, lines[16].IndexOf("Fill", StringComparison.Ordinal))).Should().Be(4);
 
+            (await Definition(18, lines[18].IndexOf("Root", StringComparison.Ordinal))).Should().Be(17);
+
             Hover? hover = await new HoverHandler(workspace, new BasicDocuments(client)).Handle(Request(uri, call, at + 1));
             (hover?.Contents.Value).Should().Contain("Fills it.");
             (hover?.Range?.Start).Should().Be(new Position(call, at + 1));
 
-            string[] References(string name) =>
+            string[] References(string name, int line, int column) =>
             [
-                .. SymbolReferences.Find(name, LanguageHost.SitesAt(workspace, path, name == "Cursor"
-                    ? new Position(14, 0)
-                    : new Position(call, at + 1)), [analysis], sdk: [], includeDeclaration: false)
-                    .Select(site => $"{site.Line}:{site.Column}:{site.Name}")
+                .. SymbolReferences.Find(
+                    name,
+                    LanguageHost.SitesAt(workspace, path, new Position(line, column)),
+                    [analysis],
+                    sdk: [],
+                    includeDeclaration: false).Select(site => $"{site.Line}:{site.Column}:{site.Name}")
             ];
 
-            References("Cursor").Should().Equal("9:10:Cursor", "9:23:Cursor");
-            References("Fill").Should().Equal("8:10:Fill", "16:10:Console::Fill");
+            References("Cursor", 14, 0).Should().Equal("9:10:Cursor", "9:23:Cursor");
+            References("Fill", call, at + 1).Should().Equal("8:10:Fill", "16:10:Console::Fill");
+            References("Root", 17, 0).Should().Equal("18:12:Root");
 
             List<Diagnostic> published = await client.Wait(
                 uri,

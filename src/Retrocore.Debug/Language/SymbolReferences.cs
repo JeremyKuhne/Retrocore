@@ -58,13 +58,10 @@ internal static partial class SymbolReferences
                 foreach ((int line, string written, int at) in hits)
                 {
                     // An addressing mode's @, which only the CPU tells from a cheap local's, is not the name's.
-                    string token = written;
-                    int column = at;
-                    if (token.Length > 1 && SourceText.IsAddressingMark(lines, line, column, path, analysis))
-                    {
-                        token = token[1..];
-                        column++;
-                    }
+                    (string token, int column) = written.Length > 1
+                        && SourceText.IsAddressingMark(lines, line, at, path, analysis)
+                            ? SourceText.Unmarked(written, at)
+                            : (written, at);
 
                     if (!EndsWith(token, needle)) { continue; }
                     if (!Resolves(analysis, sdk, lines, (path, line), token, targets)) { continue; }
@@ -111,7 +108,8 @@ internal static partial class SymbolReferences
         return false;
     }
 
-    // The names in a line that end in the needle, or do after an @ that may be an addressing mode's: in its code, outside strings, and in a ;; comment's links.
+    // The names in a line that end in the needle, or do after an @ that may be an addressing mode's: in its code,
+    // outside strings, and in a ;; comment's links.
     private static IEnumerable<(string Token, int Column)> Occurrences(string line, string needle)
     {
         int comment = SourceText.CommentStart(line);

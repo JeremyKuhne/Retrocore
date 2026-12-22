@@ -154,14 +154,14 @@ internal static class DeprecatedUses
         }
 
         cpu ??= SourceText.InstructionSetOf(lines, line);
-        return operation
-            ? cpu.GetMnemonic(wide && !cpu.HasOpcodePatterns ? mnemonic[..^2] : mnemonic) != InstructionSet.UnknownMnemonic
-            : IsOperandSyntax(statement, cpu, start, length);
+        if (!operation) { return IsOperandSyntax(statement, cpu, start, length); }
+        if (wide && !cpu.HasOpcodePatterns) { mnemonic = mnemonic[..^2]; }
+        return cpu.GetMnemonic(mnemonic) != InstructionSet.UnknownMnemonic;
     }
 
     /// <summary>
-    ///  Gets whether a <c>@</c> in a line is its instruction's addressing mode, as in the TMS 9900's <c>bl @Name</c>, so
-    ///  the name starts after it, rather than the start of a cheap local's name.
+    ///  Gets whether a <c>@</c> in a line is its instruction's addressing mode, as in the TMS 9900's <c>bl @Name</c>,
+    ///  so the name starts after it, rather than the start of a cheap local's name.
     /// </summary>
     /// <param name="cpuAt">The CPU at a line of a file.</param>
     /// <param name="macro10">Whether the file is MACRO-10, whose instructions are not checked.</param>

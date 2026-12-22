@@ -167,8 +167,22 @@ internal static class SourceText
         return WordAt(lines[line], column) is not { } word
             ? null
             : word.Word.Length > 1 && IsAddressingMark(lines, line, word.Start, path, analysis)
-                ? (word.Word[1..], word.Start + 1)
+                ? Unmarked(word.Word, word.Start)
                 : word;
+    }
+
+    /// <summary>
+    ///  Takes an addressing mode's <c>@</c> off a word, and the root's <c>::</c> after it, as <see cref="WordAt"/> does
+    ///  where a word starts with one.
+    /// </summary>
+    /// <param name="word">The word, which starts with the <c>@</c>.</param>
+    /// <param name="start">The zero-based column of its start.</param>
+    /// <returns>The name and its start.</returns>
+    internal static (string Word, int Start) Unmarked(string word, int start)
+    {
+        int from = 1;
+        while (from < word.Length - 1 && word[from] == ':') { from++; }
+        return (word[from..], start + from);
     }
 
     /// <summary>
@@ -486,7 +500,9 @@ internal static class SourceText
             // A name after a scope's :: (A::Name) is that scope's member, and a name before :: qualifies the one after
             // it: the assembler looks up a historical name only for a plain name (AssemblyPreprocessor.ConstantName),
             // so neither is one. A root-qualified ::Name is the plain name, and is taken.
-            bool qualified = index >= 3 && code[index - 1] == ':' && code[index - 2] == ':' && IsNameCharacter(code[index - 3]);
+            // An @ alone before the :: is an addressing mode's, as in the TMS 9900's bl @::Name.
+            bool scoped = index >= 3 && code[index - 1] == ':' && code[index - 2] == ':' && IsNameCharacter(code[index - 3]);
+            bool qualified = scoped && (code[index - 3] != '@' || (index >= 4 && IsNameCharacter(code[index - 4])));
             bool qualifier = end + 1 < code.Length && code[end] == ':' && code[end + 1] == ':';
             if (index != 0 && !qualified && !qualifier && !char.IsAsciiDigit(code[index]) && code[index - 1] != '$')
             {

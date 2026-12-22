@@ -64,9 +64,10 @@ WOZ, is not changed, nor is a WOZ with a sector that does not read. In a WOZ ima
 written, into the tracks as they are.
 
 - `put` takes the name, type and address from a [copy's name](#copies), such as `MAZE#062000`; a name after the file,
-  `--type` and `--address` say them instead. A file with neither is binary, at address 0, but on a Pascal disk. A type
-  is one that `ls` shows, or a ProDOS type that the disk has a match for, such as `TXT` or `'$06'` on DOS. The contents
-  are copied as they are, so text needs the Apple's own characters and line ends.
+  `--type` and `--address` say them instead. A type is one that `ls` shows for a program, text or data, or a ProDOS type
+  such as `TXT` or `'$06'` where the disk's system has one like it. A file with neither is binary, at address 0; a
+  Pascal file's type is below. The contents are copied as they are, so text needs the Apple's own characters and line
+  ends.
 - `put` replaces a file only with `--overwrite`, which keeps the name it has, and the type and address unless they are
   given. A locked file is not replaced, renamed or deleted.
 - On ProDOS and SOS a name after the file can be a directory, or end in `/`, to copy into it. A new file or directory

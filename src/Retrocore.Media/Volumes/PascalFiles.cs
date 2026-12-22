@@ -104,8 +104,8 @@ internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrde
         return image(changed);
     }
 
-    // The Filer reads $, = and ? as standing for names, a comma as between two, a colon as after a volume's and [ as
-    // before a size, and drops spaces and control characters.
+    // The Filer reads $, = and ? as standing for names, a comma as between two names, a colon as after a volume's name
+    // and [ as before a size, and drops spaces and control characters.
     private static void ValidateName(string name)
     {
         if (name.Length is 0 or > 15 || name.Any(character => character is <= ' ' or > '~' or '$' or '=' or '?' or ',' or ':' or '['))

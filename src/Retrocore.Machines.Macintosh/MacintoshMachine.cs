@@ -4,12 +4,13 @@
 
 using Retrocore.Cpu;
 using Retrocore.Cpu.M68000;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
 ///  The Macintosh 128K and 512K: the 68000 on the <see cref="ClassicMacBus"/>, so far with its memory, screen, timing,
-///  interrupts and real-time clock but not its drives, keyboard, mouse, sound or serial ports.
+///  interrupts, real-time clock, sound, keyboard and mouse but not its drives or serial ports.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -18,8 +19,13 @@ namespace Retrocore.Machines.Macintosh;
 ///   starts at. A double bus fault leaves the 68000 halted, as nothing on the board answers its HALT line, until
 ///   <see cref="PressReset"/>.
 ///  </para>
+///  <para>
+///   As a machine (<see cref="IMachine"/>), its clock and its cycles are the 68000's clocks: <see cref="Run"/> and
+///   <see cref="StepInstruction"/> count them, and a step takes several.
+///  </para>
 /// </remarks>
 public sealed class MacintoshMachine
+    : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection
 {
     /// <summary>
     ///  The 68000's clocks a second: half the 15.6672 MHz the pixels come at.
@@ -32,7 +38,10 @@ public sealed class MacintoshMachine
     /// </summary>
     public const int DefaultInstructionClocks = 1024;
 
+    private static readonly string[] s_memoryAreas = Enum.GetNames<MacMemoryArea>();
+
     private ulong _clock;
+    private ulong _steps;
     private ulong _start;
 
     /// <summary>
@@ -74,6 +83,7 @@ public sealed class MacintoshMachine
     /// </summary>
     public void Step()
     {
+        _steps++;
         Bus.ClearLastAccess();
         Bus.RunTo(_clock);
         if (Processor.IsHalted)
@@ -99,6 +109,16 @@ public sealed class MacintoshMachine
     }
 
     /// <summary>
+    ///  Runs a number of 68000 clocks: steps until the clock has moved on by at least that many.
+    /// </summary>
+    /// <param name="cycles">The clocks.</param>
+    public void Run(ulong cycles)
+    {
+        ulong end = _clock + cycles;
+        while (_clock < end) { Step(); }
+    }
+
+    /// <summary>
     ///  Presses the reset switch: the VIA and the serial and disk controllers reset, and the 68000 takes its reset
     ///  exception.
     /// </summary>
@@ -115,7 +135,8 @@ public sealed class MacintoshMachine
     /// </summary>
     /// <param name="maximumCycles">The most clocks to run; it can run over by the last step's.</param>
     /// <returns>
-    ///  Why it returned and the clocks run; <see cref="StepStop.Waiting"/> once a <c>STOP</c> has stopped the 68000.
+    ///  Why it returned and the clocks run; <see cref="StepStop.Waiting"/> once a <c>STOP</c> has stopped the 68000,
+    ///  and <see cref="StepStop.Stopped"/> once a double bus fault has halted it.
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maximumCycles"/> is not positive.</exception>
     public ProcessorExecutionResult StepInstruction(int maximumCycles = DefaultInstructionClocks)
@@ -126,7 +147,7 @@ public sealed class MacintoshMachine
         do
         {
             Step();
-            if (Processor.IsHalted) { continue; }
+            if (Processor.IsHalted) { return new() { Stop = StepStop.Stopped, Cycles = _clock - start }; }
             if (Processor.IsStopped) { return new() { Stop = StepStop.Waiting, Cycles = _clock - start }; }
             if (Processor.IsInstructionBoundary && Processor.Sequence != M68000Sequence.Refill)
             {
@@ -146,4 +167,159 @@ public sealed class MacintoshMachine
 
         return new() { Stop = StepStop.BudgetExhausted, Cycles = _clock - start };
     }
+
+    /// <summary>
+    ///  Gets the 68000's bus cycle in the last step, if it had one: its logical address and what it moved, a word
+    ///  (<see cref="ProcessorCycle.IsWord"/>) at the even address, or the byte its data strobe selects at that byte's
+    ///  own address. <see cref="ProcessorCycle.Number"/> counts steps.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   <see cref="ProcessorCycle.IsOpcodeFetch"/> marks every read of program space. The 68000 fetches instruction
+    ///   words ahead, and the bus can't tell an opcode from an extension word, so it also marks those, a PC-relative
+    ///   operand's read and the reset vectors'.
+    ///  </para>
+    /// </remarks>
+    public ProcessorCycle LastCycle
+    {
+        get
+        {
+            // LDS alone is the odd byte, on the low half of the bus; UDS alone the even byte, on the high half.
+            M68000DataStrobes strobes = Bus.LastStrobes;
+            bool lower = strobes == M68000DataStrobes.Lower;
+            ushort value = strobes switch
+            {
+                M68000DataStrobes.Lower => (ushort)(Bus.LastValue & 0xFF),
+                M68000DataStrobes.Upper => (ushort)(Bus.LastValue >> 8),
+                _ => Bus.LastValue
+            };
+
+            return new()
+            {
+                Number = _steps,
+                Address = (Bus.LastAddress & 0xFF_FFFE) | (lower ? 1u : 0u),
+                Value = value,
+                Operation = Bus.LastOperation,
+                IsOpcodeFetch = Bus.LastOperation == BusOperation.Read && Bus.LastWasProgram,
+                IsWord = strobes == M68000DataStrobes.Word
+            };
+        }
+    }
+
+    /// <summary>
+    ///  Reads the byte the 68000 would read at an address, without side effects (see <see cref="ClassicMacBus.Peek"/>).
+    /// </summary>
+    /// <param name="address">The address; the low 24 bits are used.</param>
+    /// <returns>The byte.</returns>
+    public byte Peek(uint address) => Bus.Peek(address);
+
+    /// <inheritdoc/>
+    string IMachine.Id => Model.Id;
+
+    /// <inheritdoc/>
+    ICpuDebugView IMachine.Cpu => Processor;
+
+    /// <inheritdoc/>
+    IVideoSource IMachine.Video => Bus.Video;
+
+    /// <inheritdoc/>
+    IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
+
+    /// <inheritdoc/>
+    IReadOnlyList<IDevice> IMachine.Devices => [];
+
+    /// <inheritdoc/>
+    void IMachine.StepCycle() => Step();
+
+    /// <inheritdoc/>
+    int IMachine.MemoryArea(uint address) => (int)Bus.Area(address);
+
+    /// <inheritdoc/>
+    MemoryKind IMachine.AreaKind(int area) => Kind((MacMemoryArea)area);
+
+    /// <inheritdoc/>
+    void IMachine.QueueKey(byte code) => Bus.Keyboard.Type(code);
+
+    /// <inheritdoc/>
+    ulong IMachineClock.Ticks => _clock;
+
+    /// <inheritdoc/>
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz((int)ClocksPerSecond);
+
+    /// <inheritdoc/>
+    int IMachineClock.ReferenceHertz => (int)ClocksPerSecond;
+
+    /// <inheritdoc/>
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);
+
+    /// <inheritdoc/>
+    ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
+
+    /// <inheritdoc/>
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(ResetKind.Warm, kind);
+        Bus.Keyboard.ReleaseAll();
+        Bus.Mouse.Stop();
+        PressReset();
+    }
+
+    /// <inheritdoc/>
+    bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Processor, (int)Bus.ResetProgramCounter);
+
+    /// <inheritdoc/>
+    int IAudioSource.Channels => 1;
+
+    /// <inheritdoc/>
+    int IAudioSource.SampleRate => Bus.Audio.SampleRate;
+
+    /// <inheritdoc/>
+    void IAudioSource.Attach(IAudioSink? sink) => Bus.Audio.Sink = sink;
+
+    /// <inheritdoc/>
+    void IAudioSource.Flush() => Bus.Audio.Flush();
+
+    /// <inheritdoc/>
+    int IKeyboard.MaximumCode => 0x7F;
+
+    /// <inheritdoc/>
+    bool IKeyboard.Type(int code) => Bus.Keyboard.Type(code);
+
+    /// <inheritdoc/>
+    int? IKeyboard.Pending => Bus.Keyboard.Pending;
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.ReadArea(uint address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Bus.Area(address));
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is MacMemoryArea typed ? Kind(typed) : MemoryKind.None;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.IsVideo(Enum area) => false;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.CanPoke(uint address) => Bus.Area(address) == MacMemoryArea.Ram;
+
+    /// <inheritdoc/>
+    void IMemoryInspection.Poke(uint address, byte value)
+    {
+        if (!Bus.TryPoke(address, value))
+        {
+            throw new ArgumentException($"${address & 0xFF_FFFF:X6} is not RAM.", nameof(address));
+        }
+    }
+
+    private static MemoryKind Kind(MacMemoryArea area) => area switch
+    {
+        MacMemoryArea.Ram => MemoryKind.Ram,
+        MacMemoryArea.Rom => MemoryKind.Rom,
+        MacMemoryArea.None => MemoryKind.None,
+        _ => MemoryKind.Io
+    };
 }

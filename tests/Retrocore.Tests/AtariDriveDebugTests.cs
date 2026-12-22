@@ -99,9 +99,9 @@ public sealed class AtariDriveDebugTests
             uint word = (uint)(code[1] | (code[2] << 8));
             uint[] leads = code[0] switch
             {
-                // RTS goes anywhere.
+                // RTS and JMP indirect go anywhere.
                 0x20 or 0x4C => [word],
-                0x60 => [to],
+                0x60 or 0x6C => [to],
                 _ when (code[0] & 0x1F) == 0x10 => [after, (uint)(after + (sbyte)code[1])],
                 _ => [after]
             };

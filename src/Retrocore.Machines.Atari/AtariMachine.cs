@@ -354,7 +354,7 @@ public sealed class AtariMachine
     ///  Runs one machine cycle if ANTIC takes it for DMA, so that a debugger can look at what runs beside the CPU between
     ///  the cycles <see cref="StepCycle"/> runs as one.
     /// </summary>
-    /// <returns>Whether it did: false, with nothing run, when the next cycle is the CPU's.</returns>
+    /// <returns>Whether it did: false when the cycle is the CPU's, which the next step runs.</returns>
     public bool RunDmaCycle()
     {
         if (_begun) { return false; }

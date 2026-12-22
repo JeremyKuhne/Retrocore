@@ -213,11 +213,35 @@ public sealed class LisaFloppyController
     /// </summary>
     public ulong Cycles => Processor.CycleCount;
 
+    // ClocksPerCycleNumerator = 2 * ClocksPerCycleDenominator + 8_545.
+    private const uint ClocksPerCycleWhole = (uint)(ClocksPerCycleNumerator / ClocksPerCycleDenominator);
+    private const uint ClocksPerCycleRemainderStep = (uint)(ClocksPerCycleNumerator % ClocksPerCycleDenominator);
+    private const ulong InitialClockNumerator = ClocksPerCycleNumerator + ClocksPerCycleDenominator - 1;
+
+    private ulong _cachedCycles;
+    private ulong _nextCycleClock = InitialClockNumerator / ClocksPerCycleDenominator;
+    private uint _clockRemainder = (uint)(InitialClockNumerator % ClocksPerCycleDenominator);
+
     /// <summary>
     ///  Gets the 68000 clock the next 6504 cycle ends at.
     /// </summary>
-    public ulong NextCycleClock =>
-        (((Cycles + 1) * ClocksPerCycleNumerator) + ClocksPerCycleDenominator - 1) / ClocksPerCycleDenominator;
+    public ulong NextCycleClock
+    {
+        get
+        {
+            ulong cycles = Processor.CycleCount;
+            return cycles == _cachedCycles ? _nextCycleClock : SyncNextCycleClock(cycles);
+        }
+    }
+
+    private ulong SyncNextCycleClock(ulong cycles)
+    {
+        _cachedCycles = cycles;
+        ulong numerator = ((cycles + 1) * ClocksPerCycleNumerator) + ClocksPerCycleDenominator - 1;
+        _nextCycleClock = numerator / ClocksPerCycleDenominator;
+        _clockRemainder = (uint)(numerator % ClocksPerCycleDenominator);
+        return _nextCycleClock;
+    }
 
     /// <summary>
     ///  Runs the 6504 one cycle, the one ending at <see cref="NextCycleClock"/>, and the disk and its state machine
@@ -226,6 +250,39 @@ public sealed class LisaFloppyController
     public void Step()
     {
         Processor.StepCycle();
+        ulong cycles = Processor.CycleCount;
+        if (cycles == _cachedCycles + 1)
+        {
+            _cachedCycles = cycles;
+            uint remainder = _clockRemainder + ClocksPerCycleRemainderStep;
+            if (remainder >= (uint)ClocksPerCycleDenominator)
+            {
+                remainder -= (uint)ClocksPerCycleDenominator;
+                _nextCycleClock += ClocksPerCycleWhole + 1;
+            }
+            else
+            {
+                _nextCycleClock += ClocksPerCycleWhole;
+            }
+
+            _clockRemainder = remainder;
+        }
+        else
+        {
+            SyncNextCycleClock(cycles);
+        }
+
+        if ((Latches & ((1 << DriveEnableLatch) | (3 << SenseLatch))) == 0
+            && (!Drive.IsMotorOn || Drive.Disk is null)
+            && _state == 0
+            && DataLatch == 0
+            && _pulse == 0
+            && _sequencer[1] == 0)
+        {
+            Drive.StopRecording();
+            return;
+        }
+
         ClockStateMachine();
         ClockStateMachine();
     }

@@ -226,10 +226,26 @@ public sealed class LisaCops
     /// </summary>
     public ulong Cycles => IoCop.Cycles;
 
+    private ulong _cachedCycles;
+    private ulong _nextCycleClock = (ClocksPerCycleTimes128 + 127) >> 7;
+
     /// <summary>
     ///  Gets the 68000 clock the next cycle ends at.
     /// </summary>
-    public ulong NextCycleClock => (((IoCop.Cycles + 1) * ClocksPerCycleTimes128) + 127) / 128;
+    public ulong NextCycleClock
+    {
+        get
+        {
+            ulong cycles = IoCop.Cycles;
+            if (cycles != _cachedCycles)
+            {
+                _cachedCycles = cycles;
+                _nextCycleClock = (((cycles + 1) * ClocksPerCycleTimes128) + 127) >> 7;
+            }
+
+            return _nextCycleClock;
+        }
+    }
 
     /// <summary>
     ///  Runs both COPs one instruction cycle, the one ending at <see cref="NextCycleClock"/>.
@@ -239,6 +255,9 @@ public sealed class LisaCops
         _clock = NextCycleClock;
         IoCop.Step();
         KeyboardCop.Step();
+        ulong cycles = IoCop.Cycles;
+        _cachedCycles = cycles;
+        _nextCycleClock = (((cycles + 1) * ClocksPerCycleTimes128) + 127) >> 7;
     }
 
     /// <summary>

@@ -81,6 +81,7 @@ public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSourc
     private bool _writeFlux;
     private bool _trackWritten;
     private bool _recording;
+    private int _turnSpeed = MillirevolutionsPerMinute(0);
     private string _label = "";
     private string _format = "";
     private readonly Dictionary<int, byte[]> _writtenTracks = [];
@@ -170,6 +171,7 @@ public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSourc
             // A track written and not yet read back reaches the disk first, as at an eject.
             ReadBackTrack();
             field = value;
+            UpdateTurnSpeed();
             ForgetTracks();
         }
     }
@@ -243,7 +245,20 @@ public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSourc
     ///  Gets or sets the speed byte the controller last shifted to the drive: the larger, the slower the disk turns
     ///  (on the 400K drive; the 800K drive keeps its own speeds).
     /// </summary>
-    public byte Speed { get; set; }
+    public byte Speed
+    {
+        get;
+        set
+        {
+            if (value == field)
+            {
+                return;
+            }
+
+            field = value;
+            UpdateTurnSpeed();
+        }
+    }
 
     /// <summary>
     ///  Gets the speed the disk turns at for a speed byte, in thousandths of a revolution per minute: 795,287 for
@@ -372,8 +387,8 @@ public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSourc
     // 60 periods a revolution, high for the first half of each.
     private bool Tachometer => IsMotorOn && Disk is not null && (_angle * 120 / Turn & 1) == 0;
 
-    // The disk's speed, in thousandths of a revolution per minute.
-    private int TurnSpeed => IsDoubleSided ? DoubleSidedZoneRpm[Zone(Track)] * 1000 : MillirevolutionsPerMinute(Speed);
+    private void UpdateTurnSpeed() =>
+        _turnSpeed = IsDoubleSided ? DoubleSidedZoneRpm[Zone(Track)] * 1000 : MillirevolutionsPerMinute(Speed);
 
     private static int Zone(int track) => 12 - DiskCopyImage.SectorsOnTrack(track);
 
@@ -402,6 +417,11 @@ public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSourc
                 break;
             case 0x1:
                 Track = Math.Clamp(Track + (StepsOutward ? -1 : 1), 0, DiskCopyImage.Tracks - 1);
+                if (IsDoubleSided)
+                {
+                    UpdateTurnSpeed();
+                }
+
                 break;
             case 0x2:
                 IsMotorOn = true;
@@ -424,6 +444,11 @@ public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSourc
     }
 
     /// <summary>
+    ///  Clears the recording state when the controller and drive are idle.
+    /// </summary>
+    internal void StopRecording() => _recording = false;
+
+    /// <summary>
     ///  Turns the disk one state machine clock, a quarter microsecond.
     /// </summary>
     /// <param name="writing">Whether the controller asserts WRQ/ during this clock.</param>
@@ -440,7 +465,7 @@ public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSourc
             return false;
         }
 
-        _angle += TurnSpeed;
+        _angle += _turnSpeed;
         if (_angle >= Turn)
         {
             _angle -= Turn;
@@ -486,8 +511,11 @@ public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSourc
             int previousMask = 0x80 >> (previous & 7);
             byte cell = bits[previous >> 3];
             bits[previous >> 3] = (byte)(_writeFlux ? cell | previousMask : cell & ~previousMask);
-            _writtenTracks[TrackKey(Track, side)] = bits;
-            _trackWritten = true;
+            if (!_trackWritten)
+            {
+                _writtenTracks[TrackKey(Track, side)] = bits;
+                _trackWritten = true;
+            }
         }
 
         // This clock starts the next cell's window.

@@ -156,7 +156,11 @@ RETRY:
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 OURTRACK:
+    .if VERSION >= 130
     .res 1, $84
+    .else
+    .res 1, $A0
+    .endif
 
 ;; Reads the copy protection key from the built-in drive: the volume numbers of eight address fields.
 ;;

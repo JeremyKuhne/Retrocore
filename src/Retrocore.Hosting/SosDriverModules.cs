@@ -4,7 +4,6 @@
 
 using Retrocore.Assembler;
 using Retrocore.Machines.Apple3;
-using System.Text;
 
 namespace Retrocore.Hosting;
 
@@ -50,8 +49,6 @@ internal sealed class SosDriverModules
     private readonly ushort _dibLow;
     private readonly ushort _dibHigh;
     private readonly ushort _bank;
-    private readonly ushort _version;
-    private readonly byte[] _versionText;
     private readonly HashSet<(string Name, ushort Dib, byte Bank)> _mapped = [];
 
     /// <summary>
@@ -75,8 +72,6 @@ internal sealed class SosDriverModules
         _dibLow = Symbol(symbols, "DEVMGR::SDT_DIBL");
         _dibHigh = Symbol(symbols, "DEVMGR::SDT_DIBH");
         _bank = Symbol(symbols, "DEVMGR::SDT_BANK");
-        _version = Symbol(symbols, "SYSGLOB::SOSVER");
-        _versionText = Encoding.ASCII.GetBytes("SOS 1.3");
     }
 
     /// <summary>
@@ -104,7 +99,7 @@ internal sealed class SosDriverModules
             {
                 string root = Path.Join(_drivers, folder, folder + ".asm");
                 if (!File.Exists(root) || Assemble(root, folder, dib, release) is not { } driver) { continue; }
-                if (folders.Length > 1 && !LoadedCode.Matches(driver, _bus, bank)) { continue; }
+                if (!LoadedCode.Matches(driver, _bus, bank)) { continue; }
 
                 debug.Add(new SourceMapModule(driver, _bus.BankArea(bank)));
                 if (name == ".CONSOLE" && release is 0x1300 or 0x1310)
@@ -126,16 +121,8 @@ internal sealed class SosDriverModules
         return added;
     }
 
-    // SOS 1.3's kernel is in place once SYSGLOB's version text is.
-    private bool KernelIsRunning()
-    {
-        for (int index = 0; index < _versionText.Length; index++)
-        {
-            if (_bus.Peek((ushort)(_version + index)) != _versionText[index]) { return false; }
-        }
-
-        return true;
-    }
+    // SOS's kernel is in place once SYSGLOB's version text is. 1.1's device table is where 1.3's is.
+    private bool KernelIsRunning() => _target.SosInMemory != 0;
 
     private string DeviceName(byte bank, ushort dib)
     {

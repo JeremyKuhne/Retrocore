@@ -109,12 +109,20 @@ CLKTEMP = $18D4                     ;; GET_TIME's copy of the clock's registers:
 ;; in memory when Apple built SOS.KERNEL; SOS sets the pseudo clock at boot and in SET_TIME and GET_TIME.
 ;; See: <SET_TIME>, <GET_TIME>, <DATETIME>
 PCLOCK:
+    .if VERSION >= 130
     .byte $A0, $D3, $A0, $A0, $D0, $A0, $A0, $FE, $A0, $A0
+    .else
+    .byte $A0, $A5, $D3, $88, $A0, $CF, $A5, $A0, $A0, $F5
+    .endif
 
 ;; GET_TIME's count of tries left at reading the clock. The initial value is whatever was in memory when Apple built
 ;; SOS.KERNEL.
 RETRY:
+    .if VERSION >= 130
     .res $01, $C5
+    .else
+    .res 1, $80
+    .endif
 
 CLOCK = $C070                       ;; the clock chip's data; the zero-page register selects the chip's register
 CSEC = $02                          ;; the clock's seconds counter
@@ -173,7 +181,11 @@ STIM011:
     and #$03
     bne STIM015
     cpx #3
+    .if VERSION >= 130
     bcs STIM015
+    .else
+    bcc STIM015                     ; SOS 1.1 has this backward, and gets the weekday wrong all through a leap year
+    .endif
     dey                             ; January or February of a leap year
 STIM015:
     clc
@@ -361,7 +373,11 @@ ERRCNT:
 ;; <DATETIME>'s copy of the clock's minutes, hours, weekday, day and month, in BCD. The initial contents are whatever
 ;; was in memory when Apple built SOS.KERNEL.
 CLKREGS:
+    .if VERSION >= 130
     .byte $C7, $80, $85, $D0, $80
+    .else
+    .byte $A0, $80, $A0, $85, $A0
+    .endif
 
 MIN = CLKREGS+0                     ;; the minutes
 HOUR = CLKREGS+1                    ;; the hours

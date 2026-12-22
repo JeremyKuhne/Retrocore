@@ -1,13 +1,20 @@
-;; The SOS 1.3 kernel: the SOS.KERNEL file that the SOS bootstrap loader reads into memory and starts.
+;; The SOS kernel, 1.3 and 1.1: the SOS.KERNEL file that the SOS bootstrap loader reads into memory and starts.
 ;; Remarks:
 ;;   The file loads at $1E00 and is a series of modules, each assembled for the address it runs from
 ;;   (SosOrg.asm's ORG names) and placed in the file at its load address there (the BLA names, $2000 being
 ;;   the file's start). The loader moves each into place. Each module is a scope of its own, as each was
 ;;   once assembled on its own; the names other modules use are defined at the end.
 ;;
-;;   Assembled at $2000 for $5600 bytes, it is byte-identical to SOS 1.3's SOS.KERNEL.
+;;   VERSION picks the release, and must be set before this file is read (the default is 130):
+;;   - 130: SOS 1.3, dated 01-NOV-82
+;;   - 110: SOS 1.1, dated 1-FEB-82, which came with the System Demonstration and Pascal 1.0
+;;
+;;   Assembled at $2000 for $5600 bytes, each is byte-identical to that release's SOS.KERNEL.
 
     .cpu Mos6502
+.ifndef VERSION
+VERSION = 130
+.endif
     .include "SosOrg.asm"
 
     .org BLALODR
@@ -239,7 +246,9 @@ XNOWRITE = SYSGLOB::XNOWRITE
 XBYTECNT = SYSGLOB::XBYTECNT
 XBLKNUM = SYSGLOB::XBLKNUM
 XDISKSW = SYSGLOB::XDISKSW
+.if VERSION >= 130
 BACKMASK = SYSGLOB::BACKMASK
+.endif
 E1908 = SYSGLOB::E1908
 BFM_INIT2 = BFMINIT2::BFM_INIT2
 BFMGR = BFM::BFMGR

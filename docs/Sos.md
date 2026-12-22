@@ -1,13 +1,13 @@
 # SOS sources
 
-SOS is the Apple III's operating system. The SDK has its sources: the SOS 1.3 kernel, the bootstrap loader that
+SOS is the Apple III's operating system. The SDK has its sources: the kernel, 1.3 and 1.1, the bootstrap loader that
 starts it, and Apple's drivers. Each assembles byte-identically to the files on Apple's disks, so the debugger
 shows SOS's source wherever SOS runs. They live in the Apple III's SDK sources under
 [`Roms/Sos`](../src/Retrocore.Machines.Apple3/Roms/Sos):
 
 | Path | What it builds |
 | --- | --- |
-| `Sos/SosKernel.asm` | SOS 1.3's `SOS.KERNEL`, 22,016 bytes. |
+| `Sos/SosKernel.asm` | SOS 1.3's `SOS.KERNEL`, 22,016 bytes. `VERSION = 110` builds SOS 1.1's of 1 February 1982, the same size. |
 | `Sos/SosBoot.asm` | Block 0 of a SOS disk: Apple's bootstrap loader 1.1, which the boot ROM reads to `$A000`. `SYSTEM_DEMO = 1` builds the System Demo disk's copy, and `ON_THREE = 1` On Three's revision. |
 | `Sos/Drivers/<Name>/<Name>.asm` | One driver, as `SOS.DRIVER` holds it. |
 | `Sos/SosEntries.asm` | Nothing: it names SOS's entry points for drivers, such as `ALLOCSIR` and `SYSERR`, as the SOS Device Driver Writer's Guide documents them. The drivers include it, and a driver of your own can. |
@@ -45,6 +45,21 @@ listing's text is damaged, the source follows the disk: runs of spaces in string
 loader's files were missing, and a line about `SOSQUIT` is not in 1.3. Apple's assembler used absolute addressing for
 symbols other modules define and for the file manager's storage map, so those operands carry `a:`. Some reserved storage
 in the file holds whatever was in memory when Apple built it; the sources spell those bytes out.
+
+SOS 1.1's kernel of 1 February 1982 is on the System Demo, SOS 1.1 System Utilities and Pascal 1.0 disks. Most of its
+code is 1.3's, at the same addresses. The differences:
+
+- The global page has no `CLRBMASK` and no mask for it, so a program can't ask SOS to leave a file's backup bit clear.
+  `SET_FILE_INFO` takes the bit from the caller's attributes instead, and also accepts bit 4, which 1.3 refuses.
+- `SET_TIME` gets the weekday wrong all through a leap year: the branch that corrects January and February is
+  backward, so the correction goes to the other months.
+- `WRAPADJ` leaves it to its callers to store the pointer it adjusts, and `WRITE` doesn't call it as it copies the
+  caller's bytes.
+- `SELC800` touches `$CFFF` before `$C020`, and `$Cn00` rather than `$CnFF`.
+- OPRMSG runs at `$DE6B` and IPL at `$DFC5`, with an 8-byte patch area before them. The file manager from `FILEIO1` to
+  its end is up to 9 bytes away from 1.3's.
+
+The kernel of 31 January 1982, on Washington Apple Pi's sys-03b disk, differs from it only in its date.
 
 ## Drivers
 
@@ -119,11 +134,12 @@ go on with the builder's `Add`. `SosBootDisk.Create` does the same from the four
 ## Debugging
 
 - **The kernel** maps wherever memory holds its bytes: the loader and INIT while they run, and the rest in the
-  system bank once the loader has moved it. A breakpoint in `ScMgr.asm` stops at every SOS call.
+  system bank once the loader has moved it. A breakpoint in `ScMgr.asm` stops at every SOS call. Names and positions are
+  1.1's while SOS 1.1 of early 1982 is in memory, and 1.3's otherwise.
 - **The bootstrap loader** maps at `$A000` while it runs.
 - **Drivers** map as SOS loads them. The debugger reads the device manager's table, assembles each driver's source
   for the address and bank SOS put it in, and maps it there. A breakpoint set in a driver's source before SOS boots
-  binds once the driver is loaded.
+  binds once the driver is loaded. A driver none of the SDK's builds matches shows no source.
 - `sos` function breakpoints and log messages trace SOS calls ([Breakpoints.md](Breakpoints.md#sos-call-breakpoints)).
 
 ## Testing

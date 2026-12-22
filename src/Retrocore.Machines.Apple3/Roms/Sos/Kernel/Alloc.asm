@@ -517,7 +517,11 @@ DOIDX:
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 ;; See: <RDGBUF>, <WRTGBUF>
 TTLINK:
+    .if VERSION >= 130
     .byte $A0, $85
+    .else
+    .byte $A0, $C2
+    .endif
 
 ;; Writes the index buffer, TINDX, to the index block IDXADRL/IDXADRH.
 ;; In: IDXADRL/IDXADRH = the block, DEVNUM = the device, TINDX = the buffer

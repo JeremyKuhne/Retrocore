@@ -287,7 +287,7 @@ internal sealed class MemoryMap
 
     /// <summary>
     ///  Gets the last address a program takes from <see cref="Load"/>: the end of the last section that runs on from
-    ///  it, its uninitialized data included.
+    ///  it, but for the bytes that align one, its uninitialized data included.
     /// </summary>
     /// <param name="target">The target.</param>
     /// <param name="result">The assembly.</param>

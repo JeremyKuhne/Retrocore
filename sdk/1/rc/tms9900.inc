@@ -2,7 +2,7 @@
 ;; The portable macros on the TMS 9900: each calls a routine of <Rc>, which the machine's file of this folder gives
 ;;
 ;; <rc.inc> includes it on a TMS 9900 target, once a build. It defines the macros, includes the machine's header, then
-;; includes the machine's routines. Each routine has a workspace of its own, which `BLWP` switches to, so it keeps
+;; includes the machine's routines. The routines have a workspace of their own, which `BLWP` switches to, so each keeps
 ;; the program's status and every register, R11 too, but the R0 a result goes in.
 
 ;; Writes a character.

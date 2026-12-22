@@ -20,9 +20,9 @@ namespace Retrocore.Debug.Project;
 ///  <para>
 ///   <c>retrocore build</c> and a <c>project</c> launch (<see cref="ProjectLaunch"/>) both build through here, so the
 ///   bytes the debugger loads are the bytes CI builds. Every environment's program is one binary, loaded at its
-///   memory map's load address, so the sections that emit bytes must make one block, with no gap between them. Its
-///   environment then writes its own file and its image beside it (<see cref="TargetEnvironment"/>), such as the Woz
-///   Monitor's hex and an ACI tape for <c>wozmon</c>.
+///   memory map's load address, so the sections that emit bytes must make one block, with no gap between them but the
+///   bytes that align one. Its environment then writes its own file and its image beside it
+///   (<see cref="TargetEnvironment"/>), such as the Woz Monitor's hex and an ACI tape for <c>wozmon</c>.
 ///  </para>
 ///  <para>
 ///   The build starts at the target's CPU (its <c>cpu</c>, or the project's), as a <c>source</c> launch starts at the

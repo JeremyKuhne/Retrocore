@@ -4,7 +4,7 @@
 ;; A project includes it as <rc.inc>, in as many of its sources as call the macros. It includes the target's
 ;; <environment.inc>, and its `machine.inc` where the machine's routines use it, each assembled once a build however
 ;; many sources include it, and, the first time a build includes it, assembles the routines the macros call into the
-;; program's CODE, RODATA, DATA and BSS sections, under a kilobyte. Each target's routines use its ROM's or its
+;; program's CODE, RODATA, DATA and BSS sections, a kilobyte or so at most. Each target's routines use its ROM's or its
 ;; system's own console, so what a program writes shows where the machine's own output shows, and what it reads is
 ;; edited as the machine edits a line. Where the environment starts the program at its first byte, as `cpm` and `sos`
 ;; do, the program puts its jump to its entry in STARTUP, which comes before CODE.

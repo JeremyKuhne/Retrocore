@@ -523,8 +523,8 @@ public sealed partial class ProjectHeaderTests
 
         result.Symbols["Word"].Should().Be(0xA008);
 
-        // Placed high, the program's size takes in the sections past those bytes: from >A000 to >A2FF with 0x2F6 more
-        // of BSS, it goes three pages below the end, and with one more word, four.
+        // Placed high, the program's size takes in the sections past the bytes that align them: from >A000 to >A2FF
+        // with 0x2F6 more of BSS, it goes three pages below the end, and with one more word, four.
         Write("retrocore.json", """
             {
               "sdk": "1", "cpu": "tms9900", "sources": ["main.s", "more.s"],

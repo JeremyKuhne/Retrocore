@@ -1065,7 +1065,7 @@ internal sealed class MediaWindow : Window
         int kept = source is null ? 0 : items.Count - import.Copied.Count;
         if (kept != 0)
         {
-            notes.Add($"{kept:N0} of the {items.Count:N0} selected also stayed where they were, as they were not copied whole.");
+            notes.Add($"{kept:N0} of the {items.Count:N0} selected stayed where they were, skipped or not copied whole.");
         }
 
         string verb = source is null || import.Copied.Count == 0 ? "Copied" : "Moved";

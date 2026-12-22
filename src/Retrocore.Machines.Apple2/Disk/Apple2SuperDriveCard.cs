@@ -10,7 +10,7 @@ namespace Retrocore.Machines.Apple2;
 /// <summary>
 ///  Apple's Apple II 3.5 Disk Controller Card as hardware: its own 65C02, 32K of RAM and SWIM, running Apple's
 ///  firmware (<c>Roms/Disk35/Disk35Controller.asm</c>). <see cref="Apple2Disk35Card"/> answers the same calls without
-///  them. So far no drives are connected to it.
+///  them. It has two SuperDrives.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -52,7 +52,13 @@ public sealed class Apple2SuperDriveCard
 
     private readonly byte[] _rom;
     private readonly byte[] _ram = new byte[RamSize];
+    private readonly Apple2SuperDrivePort _port;
     private int _bank;
+
+    // The crystal's clocks so far, and the SWIM's, which are half as many while its HDSEL output is low.
+    private ulong _crystalClocks;
+    private ulong _swimClocks;
+    private ulong _halfClocks;
 
     /// <summary>
     ///  Creates a card with its power just on.
@@ -69,6 +75,7 @@ public sealed class Apple2SuperDriveCard
 
         Slot = slot;
         _rom = rom.ToArray();
+        _port = new(Swim);
         Processor = new(new Apple2SuperDriveBus(this), ProcessorVariant.Wdc65C02);
         Reset();
     }
@@ -108,7 +115,16 @@ public sealed class Apple2SuperDriveCard
     /// <summary>
     ///  Gets the level of the drives' head select line.
     /// </summary>
-    public bool HeadSelect { get; internal set; }
+    public bool HeadSelect
+    {
+        get => _port.Select;
+        internal set
+        {
+            if (value == _port.Select) { return; }
+            Swim.Run(Clock);
+            _port.Select = value;
+        }
+    }
 
     /// <summary>
     ///  Gets whether the card answers at $C800-$CFFF.
@@ -116,15 +132,43 @@ public sealed class Apple2SuperDriveCard
     internal bool HasExpansionSpace { get; private set; }
 
     /// <summary>
-    ///  Gets the time in clocks of the SWIM's FCLK input, the card's crystal.
+    ///  Gets the time in clocks of the SWIM's FCLK input. That is the crystal's, or half as many while HDSEL is low, so
+    ///  this has to be read before each access that may change HDSEL.
     /// </summary>
-    internal ulong Clock => Processor.CycleCount * ClockTicks / ClockCycles;
+    internal ulong Clock
+    {
+        get
+        {
+            ulong clocks = Processor.CycleCount * ClockTicks / ClockCycles;
+            ulong divider = (ulong)_port.ClockDivider;
+            _halfClocks += (clocks - _crystalClocks) * 2 / divider;
+            _crystalClocks = clocks;
+            _swimClocks += _halfClocks / 2;
+            _halfClocks &= 1;
+            return _swimClocks;
+        }
+    }
+
+    /// <summary>
+    ///  Gets a drive, turned to the present and with what was written to it in its disk's blocks.
+    /// </summary>
+    /// <param name="drive">The drive, 1 or 2.</param>
+    /// <returns>The drive.</returns>
+    public SonyDrive GetDrive(int drive)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(drive, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(drive, Apple2SuperDrivePort.DriveCount);
+        Swim.Run(Clock);
+        _port[drive].Store();
+        return _port[drive];
+    }
 
     /// <summary>
     ///  Resets the processor and the SWIM, as the host's reset line does.
     /// </summary>
     internal void Reset()
     {
+        Swim.Run(Clock);
         Swim.Reset();
         Processor.Reset();
         IsLit = true;

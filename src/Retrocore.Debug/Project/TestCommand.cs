@@ -235,9 +235,12 @@ internal static class TestCommand
         }
     }
 
-    // Why a target's machine can't run, its ROMs being ones the SDK can't build and their dumps not found, or null.
+    // Why a target's machine can't run, its ROMs being ones the SDK can't build and their dumps not found, or null. A
+    // machine file may name their folder, so its launch says what is missing.
     private static string? MissingRoms(ProjectTarget target) =>
-        target.Machine.NeedsDumps && Ti99DebugTarget.MissingRoms(target.Options) is { } reason
+        target.Machine.NeedsDumps
+            && target.MachineFile is null
+            && Ti99DebugTarget.MissingRoms(target.Options) is { } reason
             ? $"its machine can't run: {reason}"
             : null;
 

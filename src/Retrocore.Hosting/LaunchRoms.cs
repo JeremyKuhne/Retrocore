@@ -133,6 +133,10 @@ internal static class LaunchRoms
             string chip = exception.FileName is { } file ? Path.GetFileName(file) : "A chip";
             throw new MissingRomsException($"{chip} is missing; romDirectory needs {needs}.", exception);
         }
+        catch (DirectoryNotFoundException exception)
+        {
+            throw new MissingRomsException($"romDirectory's chips cannot be read: {exception.Message}", exception);
+        }
         catch (Exception exception)
             when (exception is IOException or UnauthorizedAccessException or InvalidDataException
                 // A chip of the wrong size, as the ROMs' constructors check them.

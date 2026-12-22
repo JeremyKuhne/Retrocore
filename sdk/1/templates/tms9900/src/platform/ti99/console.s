@@ -15,6 +15,10 @@
 ;; console's routines keeps R0 and R1 but where it says, and uses the rest.
 Workspace = Scratchpad
 
+;; The address in the video chip's RAM of the next character's name: a word after the workspace, so at an even address,
+;; where the processor's words are.
+Cursor = Workspace + 32
+
 ;; Where the video chip's RAM holds the names, a character code for each place on the screen, a row after another.
 NAMES = $0000
 
@@ -45,12 +49,6 @@ TITLE_CHARACTERS = $04B4
 
 ;; The characters <TITLE_CHARACTERS> holds.
 TITLE_COUNT = 64
-
-.section BSS
-
-;; The address in the video chip's RAM of the next character's name.
-Cursor:
-    .res 2
 
 .section CODE
 

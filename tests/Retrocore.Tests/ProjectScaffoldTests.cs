@@ -228,8 +228,8 @@ public sealed class ProjectScaffoldTests
     }
 
     /// <summary>
-    ///  Only ROMs that are not there are missing: a folder without them is, but one whose chips cannot be read, or an
-    ///  argument that is wrong, is a fault, so a play is not skipped for it.
+    ///  Only ROMs that are not there are missing, as with an empty folder or none: an argument that is wrong is a fault,
+    ///  so a play is not skipped for it.
     /// </summary>
     [TestMethod]
     public void OnlyAbsentRomsAreMissing()
@@ -238,6 +238,9 @@ public sealed class ProjectScaffoldTests
         Directory.CreateDirectory(folder);
         JsonObject args = new() { ["romDirectory"] = folder };
         Ti99DebugTarget.MissingRoms(args).Should().Contain(" is missing; romDirectory needs ");
+
+        args["romDirectory"] = Path.Join(folder, "none");
+        Ti99DebugTarget.MissingRoms(args).Should().StartWith("romDirectory's chips cannot be read: ");
 
         Action wrong = () => Ti99DebugTarget.MissingRoms(new JsonObject { ["roms"] = "none" });
         wrong.Should().Throw<ArgumentException>().WithMessage("roms must be auto, sdk or dumps.");

@@ -2,14 +2,6 @@
 ;; The Apple IIgs's 80-column firmware, $CA7C-$CC60: the control characters: performing one, the handlers and their
 ;; tables, scrolling and clearing.
 
-; The video.
-
-;; <InverseMask> for normal text.
-TEXT_NORMAL = $FF
-
-;; <InverseMask> for inverse text in 80 columns: the alternate characters' inverse codes have bit 7 clear.
-TEXT_INVERSE = $7F
-
 ; The macros that build the control characters' handler tables.
 
 ;; One control code's handler, for <Control::HandlersLow> and <Control::HandlersHigh>: its address minus one, split
@@ -309,25 +301,25 @@ RUNS_WHEN_DISABLED = $80
     ControlHandler CONTROL_H, Left, RUNS_WHEN_DISABLED              ; left
     NoControlHandler $09
     ControlHandler CONTROL_J, LineFeed, RUNS_WHEN_DISABLED          ; down (line feed)
-    ControlHandler CONTROL_K, ClearToEndOfWindow, 0                           ; clear to the end of the window
-    ControlHandler CONTROL_L, HomeAndClear, 0                          ; home and clear the window
+    ControlHandler CONTROL_K, ClearToEndOfWindow, 0                 ; clear to the end of the window
+    ControlHandler CONTROL_L, HomeAndClear, 0                       ; home and clear the window
     ControlHandler CONTROL_M, CarriageReturn, RUNS_WHEN_DISABLED    ; return
     ControlHandler CONTROL_N, Normal, 0                             ; normal text
     ControlHandler CONTROL_O, Inverse, 0                            ; inverse text
     NoControlHandler $10
-    ControlHandler CONTROL_Q, Columns40, 0                           ; 40 columns
-    ControlHandler CONTROL_R, Columns80, 0                           ; 80 columns
+    ControlHandler CONTROL_Q, Columns40, 0                          ; 40 columns
+    ControlHandler CONTROL_R, Columns80, 0                          ; 80 columns
     NoControlHandler $13
     NoControlHandler $14
-    ControlHandler CONTROL_U, Quit, 0                             ; quit the 80-column firmware
+    ControlHandler CONTROL_U, Quit, 0                               ; quit the 80-column firmware
     ControlHandler CONTROL_V, ScrollDown, 0                         ; scroll down
-    ControlHandler CONTROL_W, ScrollUp, 0                         ; scroll up
-    ControlHandler CONTROL_X, MouseTextOff, 0                           ; MouseText off
+    ControlHandler CONTROL_W, ScrollUp, 0                           ; scroll up
+    ControlHandler CONTROL_X, MouseTextOff, 0                       ; MouseText off
     ControlHandler CONTROL_Y, Home, 0                               ; home the cursor
     ControlHandler CONTROL_Z, ClearLine, 0                          ; clear the line
-    ControlHandler CONTROL_ESCAPE, MouseTextOn, 0                       ; MouseText on
+    ControlHandler CONTROL_ESCAPE, MouseTextOn, 0                   ; MouseText on
     ControlHandler CONTROL_BACKSLASH, Right, 0                      ; right
-    ControlHandler CONTROL_RIGHT_BRACKET, ClearToEndOfLine, 0               ; clear to the end of the line
+    ControlHandler CONTROL_RIGHT_BRACKET, ClearToEndOfLine, 0       ; clear to the end of the line
     ControlHandler CONTROL_CARET, TakeCursor, RUNS_WHEN_DISABLED    ; the next character becomes the cursor
     ControlHandler CONTROL_UNDERSCORE, Up, 0                        ; up
 

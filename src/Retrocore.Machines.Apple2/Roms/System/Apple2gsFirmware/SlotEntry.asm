@@ -379,6 +379,7 @@ FLASH_FASTEST = 3
 
 ;; The arrow keys, left, right, down and up, which the firmware function of <Apple2gsMonitor:Escape::ReadEscapeKey>
 ;; turns into the escape-mode letters J, K, M and I.
+;; Also: ESCIN (IIEROM82, IIETRM85)
 ArrowKeys:
     .byte KEY_BACKSPACE, KEY_RIGHT_ARROW, KEY_LINE_FEED, KEY_CONTROL_K
 

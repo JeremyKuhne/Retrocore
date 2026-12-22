@@ -15,9 +15,9 @@
 ;;   Event Manager when it runs.
 ;;
 ;; It is the Enhanced IIe's 80-column firmware (Firmware.Enhanced.asm), made shorter with the 65C816's instructions,
-;; with a cursor a program can choose (Control-^) and keys from the Event Manager. It runs in emulation mode in bank
-;; $00. The functions the Monitor calls through <Apple2gsMonitor:CallFirmware> are lower in bank $FF, and call routines
-;; here for both 40 and 80 columns.
+;; with a cursor a program can choose (Control-^) and keys from the Event Manager. Programs call it in emulation mode in
+;; bank $00. The functions the Monitor calls through <Apple2gsMonitor:CallFirmware> are lower in bank $FF, and call
+;; routines here for both 40 and 80 columns, in that bank and in native mode with 8-bit registers.
 ;;
 ;; `ROM_VERSION` picks the ROM: 0, 1 (the default) or 3. ROM 00 and ROM 01 have the same bytes here; ROM 03 differs only
 ;; in the addresses of its memory in bank $E1.
@@ -32,7 +32,7 @@ ROM_VERSION = 1
 .assert ROM_VERSION = 0 || ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 0, 1 or 3."
 .cpu W65C816
 
-; The firmware runs in emulation mode, where every register but S and the program counter is 8 bits.
+; A program calls the firmware in emulation mode, and the firmware's functions in native mode with 8-bit registers.
 .a8
 .i8
 

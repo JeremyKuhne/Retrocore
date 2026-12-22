@@ -11,7 +11,7 @@ Toolbox Reference* for the Event Manager's calls; IIETRM85's listing, through th
 ## Decisions
 
 - F1. Same job, same name: a routine or label that kept its job has the IIe source's name, with that name's `Also:`
-  citations, though its address or its code may differ.
+  citations, though its address or its code may differ. Names with no known source (`UNKN`) stay with the IIe's.
 - F2. The equates of page zero that both IIgs sources need are in `Apple2gsMonitor.asm`'s root, because the IIe's
   `FirmwareEquates.asm`, which this source includes, has them too. The rest is in `Apple2gsMonitor/Equates.asm`, which
   both include.
@@ -21,10 +21,11 @@ Toolbox Reference* for the Event Manager's calls; IIETRM85's listing, through th
 ## Found in the code
 
 - `CopyMonitorToRam` tests and writes page zero's `$06` where the IIe's tests and writes `ModelId` (`$FBB3`): the same
-  instructions with a page zero address. So Pascal's init copies the Monitor unless `$06` holds 6, changes `$06`, and
-  always leaves the RAM enabled for writing.
+  instructions with a page zero address. So `PR#3` with the language card's RAM switched in copies the Monitor there
+  unless `$06` holds 6, changes `$06`, and always leaves the RAM enabled for writing.
 - `WaitWithCursor` keeps its flags for its caller in the byte of the stack it pushed for them, because the speed
   register's bits have to be put back after they are set.
 - `Screen::ReadAtCursor` falls into `ReadCharacter` by the opcode of a page zero `lda`, whose address is
   `ReadCharacter`'s first instruction.
-- ROM 03 differs from the others in 16 bytes, all addresses in bank `$E1`: its Control Panel's settings there moved.
+- ROM 03 differs from the others in 16 bytes, all addresses in bank `$E1`: the firmware's state there is one byte higher
+  (15 of them), and the cursor's flash rate one byte lower.

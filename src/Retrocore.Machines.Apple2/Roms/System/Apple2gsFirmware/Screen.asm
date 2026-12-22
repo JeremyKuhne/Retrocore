@@ -3,14 +3,6 @@
 ;; 80STORE, the escape cursor, Pascal's cursor and setup, the Monitor copied into the language card, and the cursor
 ;; shown.
 
-; The masks <InverseMask> holds for the 80-column firmware.
-
-;; <InverseMask> for normal text: the 80-column firmware stores characters as they are.
-MASK_NORMAL = $FF
-
-;; <InverseMask> for inverse text: the 80-column firmware stores characters with bit 7 clear.
-MASK_INVERSE = $7F
-
 ; Screen characters.
 
 ;; The mask that turns a lowercase letter into uppercase: it clears bit 5.
@@ -291,12 +283,12 @@ ModelIdStandIn = $06
 ;; Sets up a Pascal call: the full 80-column window, <InverseMask> from <MODE_INVERSE>, and <TextBase> and <CV> from
 ;; <EightyColumns::SavedTextBase> and <EightyColumns::CursorLine>.
 ;; Keeps: X, Y
-;; Also: PSETUP (IIEROM82, IIETRM85), PASRESTORE (UNKN)
+;; Also: PSETUP (IIEROM82, IIETRM85)
 .proc Setup
     jsr FullWindow80
 
-    ; Normal video, or inverse with MODE_INVERSE: MASK_NORMAL shifted right is MASK_INVERSE.
-    lda #MASK_NORMAL
+    ; Normal video, or inverse with MODE_INVERSE: TEXT_NORMAL shifted right is TEXT_INVERSE.
+    lda #TEXT_NORMAL
     sta InverseMask
     lda EightyColumns::Mode
     and #MODE_INVERSE
@@ -383,9 +375,9 @@ ModelIdStandIn = $06
 ;; Shows the cursor and gives the character under it.
 ;;
 ;; The firmware's own cursor in 80 columns (<CursorCharacter> 0) is the character in the opposite video
-;; (<ShowCursor::InvertCursor>). Any other is <CursorCharacter>, in inverse unless the character under it is inverse
-;; or the cursor is the <CHECKERBOARD>.
-;; Out: A = the character under the cursor, HiddenCharacter = the same, unless the cursor is the firmware's own
+;; (<ShowCursor::InvertCursor>). Any other is <CursorCharacter>: as it is over a normal character, and in inverse over
+;; an inverse or flashing one, but for the <CHECKERBOARD>, which is always the same.
+;; Out: A = the character under the cursor, HiddenCharacter = the same, unless <CursorCharacter> is 0
 ;; Keeps: X
 ;; Entry:
 ;;   InvertCursor = shows the character in the opposite video, whatever the cursor is
@@ -400,6 +392,7 @@ ModelIdStandIn = $06
     ;; the Monitor reads a key, jumps here.
     ;; Out: A = the character
     ;; Keeps: X, Y
+    ;; Also: INVERT (IIEROM82, IIETRM85)
     InvertCursor:
     phy
     jsr ReadAtCursor
@@ -417,7 +410,8 @@ ModelIdStandIn = $06
     iny
     beq Write
 
-    ; Inverse on a normal character: bit 7 clear, and bit 6 too without the alternate character set.
+    ; As it is on a normal character. On another, in inverse: bit 7 clear, and bit 6 too without the alternate
+    ; character set.
     ply
     phy
     bmi Write

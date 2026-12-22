@@ -29,7 +29,7 @@ EVENT_OFFSET = .loword(EventKind)
 ;; <HiddenCharacter> and saves what was there. The firmware's own cursor in 80 columns does not blink.
 ;;
 ;; When there is a key, it puts back the character under the cursor and takes the key. It counts
-;; <RandomSeed>/<RandomSeedHigh> up at every call, and <BlinkCount> down at every 256th. It ends at the program's speed.
+;; the word at <RandomSeed> up at every call, and <BlinkCount> down at every 256th. It ends at the program's speed.
 ;; In: A = the character under the cursor
 ;; Out: negative = set when there was a key, A = the key, with its high bit set, or the character when there was none
 ;; Keeps: X
@@ -137,8 +137,8 @@ EVENT_OFFSET = .loword(EventKind)
 
 ;; The keyboard through the Toolbox's Event Manager, which takes the keyboard's interrupts while it runs.
 ;;
-;; The Toolbox is called in native mode with 16-bit registers. The routines return in emulation mode, with every
-;; register but the one with the result as it was.
+;; The Toolbox is called in native mode with 16-bit registers. The entries return in the caller's mode, with
+;; every register but the one with the result as it was.
 .scope EventKeys
 
 ;; Takes the next key event.
@@ -226,7 +226,7 @@ EVENT_OFFSET = .loword(EventKind)
 ; EventKeys: the ends, and the call.
 .scope EventKeys continued
 
-;; No event: back to emulation mode, then as <NoKey::ClearNegative>, with the carry set.
+;; No event: back to the caller's mode, then as <NoKey::ClearNegative>, with the carry set.
 .proc NoKey
     plp
     xce

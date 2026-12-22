@@ -275,7 +275,7 @@ public sealed class Apple2gsSourceTests
             // The built-in ROM at $C100-$CFFF, which the slot 3 entries select before they go to $C800.
             machine.Bus.Write(0xC007, W65C816BusAccess.Data, 0);
 
-            // A1, A2 and A4: the copies move the byte at $2000 to $2000.
+            // A1 to A4: the copies move the byte at $2000 to $2000.
             for (int pointer = 0x3C; pointer < 0x44; pointer += 2)
             {
                 machine.Bus.Write((uint)pointer, W65C816BusAccess.Data, 0);

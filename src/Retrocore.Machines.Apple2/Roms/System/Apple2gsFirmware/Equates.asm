@@ -10,6 +10,14 @@ ASCII_BITS = %01111111
 ;; Bit 7 of a screen character or a key: set for normal video, clear for inverse or flashing.
 NORMAL_BIT = %10000000
 
+; The masks <InverseMask> holds for the 80-column firmware.
+
+;; <InverseMask> for normal text: the 80-column firmware stores characters as they are.
+TEXT_NORMAL = $FF
+
+;; <InverseMask> for inverse text: the 80-column firmware stores characters with bit 7 clear.
+TEXT_INVERSE = $7F
+
 ; The text screen's size.
 
 ;; The columns of a 40-column line.
@@ -49,7 +57,7 @@ BlinkCount = $E10145
 ;; The event the Event Manager gives <EventKeys::GetKeyEvent>: its kind, a word.
 EventKind = $E10158
 
-;; The event's message, two words after its kind: the key, for a key event.
+;; The event's message, two words, after its kind: the key, for a key event.
 EventMessage = $E1015A
 
 .if ROM_VERSION = 3

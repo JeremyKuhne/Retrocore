@@ -1,7 +1,7 @@
 # Backlog: the 68000 Atari computers (ST, Mega ST, STacy, STE, Mega STE and ST Book)
 
-Status: **planned 2026-12-22; nothing is built.** The proposed decisions below go ahead as written unless Jeremy
-changes them; each phase ends in a review.
+Status: **planned and started 2026-12-22.** Phase 1's `Mk68901`, YM2149 and `Rp5c15` are built; no machine is yet. The
+proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Atari 520ST (1985) is an 8 MHz 68000 with 512 KB of memory, a 192 KB ROM holding TOS (the GEM desktop on a GEMDOS,
 BIOS and XBIOS), a bitmap of 320 × 200 in 16 colors, 640 × 200 in 4 or 640 × 400 in black and white read from main
@@ -267,7 +267,7 @@ Under the fixture root (`%USERPROFILE%\Retrocore`), never committed to Retrocore
 repository's `RetroCore/assets`, each folder with a `README.txt` of sources and hashes.
 
 - **`docs/atarist`:** done 2026-12-22. Still to find: the documents listed as [not found](#the-documents).
-- **`atarist-roms`:** the ROM sets above, with a `mame` ROM path for the oracle.
+- **`atarist-roms`:** done 2026-12-22: the ROM sets above, with a `mame` ROM path for the oracle.
 - **`atarist-disks`:** TOS on disk for the boot ROM, a language disk, an application of each kind (a word processor, a
   paint program, a MIDI sequencer), a hard disk image with Atari's driver, and hardware test programs.
 
@@ -294,10 +294,11 @@ used.
 ### 1. The chips
 
 - `Mk68901`: its interrupt priorities, vectors and end-of-interrupt modes, the timers' delay, event and pulse modes,
-  and the serial port [18].
-- The YM2149's envelope and levels [19], and the WD1772's rates, motor and spin-up [4].
+  and the serial port [18]. Done, but for the serial port's synchronous format, which no ST uses.
+- The YM2149's envelope and levels [19]: done, as `Ay38910Model.Ym2149`.
+- The WD1772's rates, motor and spin-up [4].
 - The HD6301V1 and its 4 KB ROM, checked against Hitachi's tables [21] and by its firmware's traces in MAME.
-- `Rp5c15` [20].
+- `Rp5c15` [20]: done.
 - In the 68000 core, the `RESET` signal, interrupt sampling and giving up the bus, from Motorola's manual.
 
 ### 2. The ST

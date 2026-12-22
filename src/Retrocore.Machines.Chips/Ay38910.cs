@@ -8,12 +8,20 @@ namespace Retrocore.Machines.Chips;
 ///  Cycle-clocked AY-3-8910 digital tone, noise, envelope and parallel ports.
 /// </summary>
 /// <remarks>
-///  Original implementation following the General Instrument February 1979 data manual.
-///  Tone half-periods are 8 clocks; noise shifts every 16 clocks; a 16-step envelope ramp
-///  takes 256 times its period. Zero tone/noise periods mean one; zero envelope means half
-///  the period-one ramp. The DAC uses an ideal 3 dB ladder, not a measured analog model.
-///  The MIT license of true-grue/ayumi was verified; no implementation is copied here.
-///  <see href="https://archive.org/details/AY-3-8910-8912_Feb-1979">GI data manual</see>.
+///  <para>
+///   Original implementation following the General Instrument February 1979 data manual.
+///   Tone half-periods are 8 clocks; noise shifts every 16 clocks; a 16-step envelope ramp
+///   takes 256 times its period. Zero tone/noise periods mean one; zero envelope means half
+///   the period-one ramp. The DAC uses an ideal 3 dB ladder, not a measured analog model.
+///   The MIT license of true-grue/ayumi was verified; no implementation is copied here.
+///   <see href="https://archive.org/details/AY-3-8910-8912_Feb-1979">GI data manual</see>.
+///  </para>
+///  <para>
+///   The YM2149 follows Yamaha's catalog LSI-2121492 (September 1992): the same registers and periods, with an envelope
+///   of 32 steps, each 1.5 dB, in the ramp's same time. Its fixed levels 1 to 15 are the envelope's odd steps 3 to 31
+///   (figure 1), and level 0 is silent. An envelope period of zero acts as one: the model's reading, as the catalog
+///   says nothing of it. Its clock is taken with SEL high, undivided.
+///  </para>
 /// </remarks>
 public sealed partial class Ay38910
 {
@@ -22,10 +30,20 @@ public sealed partial class Ay38910
     private const int NoiseTurn = (1 << 17) - 1;
 
     private static readonly byte[] s_masks = [255, 15, 255, 15, 255, 15, 31, 255, 31, 31, 31, 255, 255, 15, 255, 255];
-    private static readonly float[] s_levels = CreateLevels();
+    private static readonly float[] s_levels = CreateLevels(steps: 16, exponent: 0.15f);
+    private static readonly float[] s_ym2149Levels = CreateLevels(steps: 32, exponent: 0.075f);
+    private static readonly float[] s_ym2149FixedLevels = CreateYm2149FixedLevels();
     private readonly byte[] _registers = new byte[16];
     private readonly int[] _toneCounters = new int[3];
     private readonly bool[] _tones = new bool[3];
+
+    // The amplitudes of the fixed levels and of the envelope's steps, and the envelope's highest step.
+    private readonly float[] _fixedLevels;
+    private readonly float[] _envelopeLevels;
+    private readonly int _envelopeTop;
+
+    // The generator clocks an envelope step takes for each unit of its period.
+    private readonly int _envelopeScale;
     private int _divider;
     private int _noiseCounter;
     private uint _noise;
@@ -43,7 +61,16 @@ public sealed partial class Ay38910
     /// <summary>
     ///  Creates a reset PSG.
     /// </summary>
-    public Ay38910() => Reset();
+    /// <param name="model">Which chip it is.</param>
+    public Ay38910(Ay38910Model model = Ay38910Model.Ay38910)
+    {
+        bool ym2149 = model == Ay38910Model.Ym2149;
+        _fixedLevels = ym2149 ? s_ym2149FixedLevels : s_levels;
+        _envelopeLevels = ym2149 ? s_ym2149Levels : s_levels;
+        _envelopeTop = _envelopeLevels.Length - 1;
+        _envelopeScale = ym2149 ? 1 : 2;
+        Reset();
+    }
 
     /// <summary>
     ///  Gets the mono sum of three channels, normalized from zero to one.
@@ -60,10 +87,9 @@ public sealed partial class Ay38910
                 bool tone = _tones[channel] || (mixer & (1 << channel)) != 0;
                 bool noise = (_noise & 1) != 0 || (mixer & (8 << channel)) != 0;
                 int volume = _registers[8 + channel];
-                int level = (volume & 16) == 0 ? volume & 15 : _envelopeStep;
                 if (tone && noise)
                 {
-                    output += s_levels[level];
+                    output += (volume & 16) == 0 ? _fixedLevels[volume & 15] : _envelopeLevels[_envelopeStep];
                 }
             }
 
@@ -74,7 +100,7 @@ public sealed partial class Ay38910
     }
 
     /// <summary>
-    ///  Gets the current 16-level envelope amplitude.
+    ///  Gets the envelope's step, 0 to 15, or to 31 for a YM2149.
     /// </summary>
     internal int EnvelopeLevel => _envelopeStep;
 
@@ -139,7 +165,7 @@ public sealed partial class Ay38910
         {
             _envelopeCounter = 0;
             _envelopeRising = (value & 4) != 0;
-            _envelopeStep = _envelopeRising ? 0 : 15;
+            _envelopeStep = _envelopeRising ? 0 : _envelopeTop;
             _envelopeHolding = false;
         }
     }
@@ -196,14 +222,15 @@ public sealed partial class Ay38910
             _noise = (_noise >> 1) | (feedback << 16);
         }
 
-        int envelopePeriod = Math.Max(1, (_registers[11] | (_registers[12] << 8)) * 2);
+        int envelopePeriod = Math.Max(1, (_registers[11] | (_registers[12] << 8)) * _envelopeScale);
         long steps = Count(ref _envelopeCounter, envelopePeriod, generations);
-        if (!_envelopeHolding && steps > 32 && (_registers[13] & 9) == 8)
+        int ramp = _envelopeTop + 1;
+        if (!_envelopeHolding && steps > 2 * ramp && (_registers[13] & 9) == 8)
         {
-            // A shape that neither stops nor holds turns through its states every 16 steps, or 32 when it alternates,
+            // A shape that neither stops nor holds turns through its states every ramp, or two when it alternates,
             // from wherever it is.
-            int turn = (_registers[13] & 2) != 0 ? 32 : 16;
-            steps = 32 + ((steps - 32) % turn);
+            int turn = (_registers[13] & 2) != 0 ? 2 * ramp : ramp;
+            steps = turn + (steps % turn);
         }
 
         for (long step = 0; step < steps && !_envelopeHolding; step++)
@@ -256,7 +283,7 @@ public sealed partial class Ay38910
         }
 
         int envelopePeriod = _registers[11] | (_registers[12] << 8);
-        if (++_envelopeCounter >= Math.Max(1, envelopePeriod * 2))
+        if (++_envelopeCounter >= Math.Max(1, envelopePeriod * _envelopeScale))
         {
             _envelopeCounter = 0;
             int previous = _envelopeStep;
@@ -276,7 +303,7 @@ public sealed partial class Ay38910
         _divider = _noiseCounter = _envelopeCounter = 0;
         _noise = 1;
         _address = 0;
-        _envelopeStep = 15;
+        _envelopeStep = _envelopeTop;
         _envelopeRising = _envelopeHolding = false;
         _outputDirty = true;
         _toneOutputMask = _noiseOutputMask = 0;
@@ -304,7 +331,7 @@ public sealed partial class Ay38910
         }
 
         int next = _envelopeStep + (_envelopeRising ? 1 : -1);
-        if (next is >= 0 and <= 15)
+        if (next >= 0 && next <= _envelopeTop)
         {
             _envelopeStep = next;
             return;
@@ -326,20 +353,32 @@ public sealed partial class Ay38910
         if ((shape & 1) != 0)
         {
             _envelopeHolding = true;
-            _envelopeStep = _envelopeRising ? 15 : 0;
+            _envelopeStep = _envelopeRising ? _envelopeTop : 0;
         }
         else
         {
-            _envelopeStep = _envelopeRising ? 0 : 15;
+            _envelopeStep = _envelopeRising ? 0 : _envelopeTop;
         }
     }
 
-    private static float[] CreateLevels()
+    // A ladder of steps up to 1, with step 0 silent. A step's power of ten is its decibels over 20.
+    private static float[] CreateLevels(int steps, float exponent)
+    {
+        float[] levels = new float[steps];
+        for (int i = 1; i < levels.Length; i++)
+        {
+            levels[i] = MathF.Pow(10, (i + 1 - steps) * exponent);
+        }
+
+        return levels;
+    }
+
+    private static float[] CreateYm2149FixedLevels()
     {
         float[] levels = new float[16];
         for (int i = 1; i < levels.Length; i++)
         {
-            levels[i] = MathF.Pow(10, (i - 15) * 0.15f);
+            levels[i] = s_ym2149Levels[(2 * i) + 1];
         }
 
         return levels;

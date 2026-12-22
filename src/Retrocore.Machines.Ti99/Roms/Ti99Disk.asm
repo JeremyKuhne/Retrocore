@@ -74,13 +74,13 @@
     .dbyt registers
 .endmacro
 
-;; Pops registers from the stack, the last of the list first.
+;; Pops registers from the stack, the one with the lowest number first. <push> pushes that one last.
 .macro pop registers
     blwp @VDP_SERVICE(R9)
     .dbyt (registers) | 1
 .endmacro
 
-;; Sets the VDP to read from the address in a register: <AT_R0> to <AT_R10>.
+;; Sets the VDP to read from the address in a register: <AT_R0> to <AT_R11>.
 .macro vread register
     blwp @VDP_SERVICE(R9)
     .dbyt register | 2
@@ -228,7 +228,8 @@ VDP_SERVICE_WS = $834E - Pad
 ;; The stack's address in VDP RAM: <VdpService>'s R12.
 STACK = $8366 - Pad
 
-;; Its R15, the caller's status.
+;; Its R15, the caller's status. The low byte is also `DsrListOffset`, the console's variable for the list of a header
+;; that its search reads.
 VDP_SERVICE_STATUS = $836C - Pad
 
 ;; The last address of VDP RAM that is free, in the console's variables.
@@ -423,12 +424,13 @@ Dsk3Item:
 
     ; Pops the return address that <Enter> pushed.
     pop  SAVED_R11
-    mov  @UnusedStatus, @VDP_SERVICE_STATUS(R9)
+    mov  @PowerUpListOffset, @VDP_SERVICE_STATUS(R9)
     b    *R11
 .endproc
 
-;; A word for <VDP_SERVICE_STATUS>, whose use at power-up we don't know.
-UnusedStatus:
+;; What the console's search of the cards at power-up has at <VDP_SERVICE_STATUS>, for the next card: its list is at +4
+;; in a header. The stack's service has changed it.
+PowerUpListOffset:
     .dbyt $0404
 
 ;; Sets the VDP to write to an address.
@@ -444,8 +446,8 @@ UnusedStatus:
     b    *R11
 .endproc
 
-;; Reads or writes a sector, and checks a sector that it wrote. An error that can go away makes it start again, up to
-;; ten times, and with the head from track 0 for the last five.
+;; Reads or writes a sector, and checks a sector that it wrote. After an error that can go away it tries
+;; again, up to ten times in all, and with the head from track 0 for the last five.
 ;;
 ;; In: SECTOR = the sector; DRIVE = the drive; READING = 0 to write; BUFFER = the 256 bytes in VDP RAM.
 ;; Out: RESULT = 0, or the error.
@@ -578,8 +580,9 @@ UnusedStatus:
     movb @READING(R9), R0
     jne  ReadTwo
 
-    ; Compares the disk's sector with the one in memory. The controller's data is inverted, so that a byte and its
-    ; inverse add up to $FF, and taking away what they share leaves 0.
+    ; Compares the disk's sector with the one in memory. The controller's data is inverted: the first
+    ; byte's inverse and memory's byte add up to $FF. From that $FF, clearing the bits of the second's inverse and
+    ; taking away memory's byte leaves 0.
     clr  R0
 
     CompareTwo:
@@ -1151,7 +1154,7 @@ One:
 SectorsPerTrack:
     .dbyt 9
 
-;; How many places the sectors of a track are after those of the one before, for each side.
+;; How much further into <SectorOrder> a track starts than the one before, for each side.
 TrackSkew:
     .dbyt 6, 3
 
@@ -1307,7 +1310,7 @@ VdpServices:
 ;; Starts a routine of the card, whose return address goes on the stack: it finds the card's memory in VDP RAM, and the
 ;; PAB. The one for a device's routine makes it return past the next word, as one that did its work does.
 ;;
-;; In: R7 = the return address; PAB = the length of the device's name; FILE = the address after it.
+;; In: R7 = the return address; PAB_ADDRESS = the length of the device's name; FILE = the address after it.
 ;; Out: R2 = the length of the rest of the name; R3 = the address after the device's name; R9 = the scratchpad.
 .proc EnterDevice
     inct R7
@@ -1358,7 +1361,8 @@ VdpServices:
 ;; Makes the file that the PAB or <SetName> names, or empties one that exists, and opens it. The caller fills in the
 ;; descriptor record.
 ;;
-;; In: R2 = the characters of the name; R3 = the address before it; R6 = the drive.
+;; In: R2 = the characters left in the PAB's name; R3 = the address of the period before the file's name, the first of
+;; them; R6 = the drive.
 ;; Out: FILE = the file's block.
 .proc CreateFile
     call OpenFile
@@ -1870,7 +1874,7 @@ VdpServices:
 ;; Finds the drive of the volume whose name follows DSK in the PAB, and changes the period after the name to the drive
 ;; with the high bit set, which then takes the search's place.
 ;;
-;; In: R2 = the characters after the device's name; R3 = the address before them.
+;; In: R2 = the characters after the device's name; R3 = the address of the first, a period.
 ;; Out: R6 = the drive; R2 and R3 = the same for the file's name.
 .proc FindVolume
     mov  @VOLUME(R9), R1
@@ -1931,8 +1935,10 @@ VdpServices:
 ;; Copies a name of the PAB, up to a period or a character with the high bit set, and fills it up with spaces. A name
 ;; with a space, more than ten characters or none is an error.
 ;;
-;; In: R1 = the place for it in VDP RAM; R2 = the characters that are left; R3 = the address before the name.
-;; Out: R0 = the character that ended it; R2 = the characters after the name; R3 = the address of the one that ended it.
+;; In: R1 = the place for it in VDP RAM; R2 = the characters that are left, with the one before the name; R3 = the
+;; address of that one.
+;; Out: R0 = the character that ended it, or the PAB's last; R2 = the characters that are left, with the one that ended
+;; it, or 0; R3 = the address of the character in R0.
 .proc CopyName
     dec  R2
     jh   HasName
@@ -2156,7 +2162,8 @@ MarkByte:
 
 ;; Looks for the PAB's file among the open ones.
 ;;
-;; In: R2 = the characters of the name; R3 = the address before it; R6 = the drive.
+;; In: R2 = the characters left in the PAB's name; R3 = the address of the period before the file's name, the first of
+;; them; R6 = the drive.
 ;; Out: R4 = 0 if it is open; R1 = the byte before its descriptor record; R3 = the number of files that can be open.
 .proc FindOpenFile
     mov  @VOLUME(R9), R1
@@ -2200,7 +2207,8 @@ MarkByte:
 
 ;; Opens the PAB's file: takes a free block, and reads the descriptor record into it. An open file is an error.
 ;;
-;; In: R2 = the characters of the name; R3 = the address before it; R6 = the drive.
+;; In: R2 = the characters left in the PAB's name; R3 = the address of the period before the file's name, the first of
+;; them; R6 = the drive.
 ;; Out: FILE = the block, with the index in its buffer; R4 = 0 if the file exists; R8 = its place in the index, or the
 ;; one that it would have.
 .proc OpenFile
@@ -2330,17 +2338,19 @@ MarkByte:
     b    *R11
 .endproc
 
-;; Allocates the first free sector after one. After the disk's last sector it starts again from the first.
+;; Allocates the first free sector after one. After the disk's last sector it starts again from the first, up to the
+;; byte of the bit map before the one that it started in.
 ;;
 ;; In: R1 = the sector to start after, or 0 for a file's first one; R6 = the drive.
-;; Out: R0 = the new sector, or 0 if the disk is full.
+;; Out: R0 = the new sector, or 0 if it found none.
 .proc AllocateSector
     push SAVED_R1 | SAVED_R2 | SAVED_R3 | SAVED_R4
     call GetVolume
     mov  R1, R1
     jne  StartSearch
 
-    ; Leaves sectors 2 to 33 to the descriptor records, whose search starts from 0, while there are other free ones.
+    ; Leaves the first sectors to the descriptor records, whose search starts from 0. A file's first sector is one of 2
+    ; to 31 only when there are no others, and never 32 or 33.
     li   R1, 33
 
     StartSearch:
@@ -2763,7 +2773,7 @@ CatalogOperations:
 
 ;; Gets the descriptor record's flags from the PAB's, which are on the stack and stay there.
 ;;
-;; Out: R0 = the PAB's flags; R2 = the record's flags, in the high half; R4 = the place of the record's flags.
+;; Out: R2 = the record's flags, in the high half; R4 = the place of the record's flags.
 .proc GetOpenFlags
     pop  SAVED_R0
     push SAVED_R0
@@ -2880,7 +2890,8 @@ CatalogOperations:
 
 ;; Finds the next record of variable length. It returns past the word after the call, or to it at the file's end.
 ;;
-;; Out: R0 = the record's place in the sector; R1 = the PAB's buffer; R2 = the record's first byte; R4 = its length.
+;; Out: R0 = the record's place in the sector; R1 = the PAB's buffer; R2 = the address of the record's length;
+;; R4 = the length.
 .proc FindNextRecord
     bl   @GetPosition
     mov  R3, R3
@@ -3024,7 +3035,8 @@ CatalogOperations:
 
 ;; Gets the PAB's file, which must be open.
 ;;
-;; In: R2 = the characters of the name; R3 = the address before it; R6 = the drive.
+;; In: R2 = the characters left in the PAB's name; R3 = the address of the period before the file's name, the first of
+;; them; R6 = the drive.
 ;; Out: FILE = the file's block; R0 = the PAB's flags, in the high half.
 .proc GetOpenFile
     call FindOpenFile
@@ -3398,7 +3410,7 @@ CatalogOperations:
     VariableLength:
     call FindNextRecord
 
-    ; At the end of the file.
+    ; There is no next record.
     jmp  AtEnd
     clr  R2
     jmp  GetType
@@ -3445,8 +3457,8 @@ CatalogOperations:
     li   R2, $0200
 
     GetType:
-    ; The record's flags go to their bits in the status, and with none of them the file is shown as one of variable
-    ; length.
+    ; The record's flags go to their bits in the status. A file that isn't a program, internal or protected is shown
+    ; as one of variable length.
     bl   @ReadFileWord
     .dbyt RECORD_FLAGS
     andi R0, $8F00
@@ -3495,7 +3507,7 @@ CatalogOperations:
     .dbyt NotOpen
 
     FailFile:
-    ; The catalog is open already.
+    ; The catalog is open already, or for CLOSE and READ it isn't open.
     bl   @Fail
     .dbyt FILE_ERROR
 
@@ -3525,7 +3537,7 @@ CatalogOperations:
 
 ;; READ for the catalog: record 0 has the volume, and the others the files. A record is a name and three numbers, each
 ;; with its length in front: the type, the sectors, and the record's length. For the volume the last two are the disk's
-;; sectors and the free ones.
+;; sectors, less the volume information and the index, and the free ones.
 .proc ReadCatalog
     bl   @FindCatalog
     .dbyt OpenCatalog::FailFile
@@ -3791,7 +3803,7 @@ CatalogOperations:
     b    *R11
 .endproc
 
-;; The subprogram $10: <AccessSector>, with the sector in the words of <RESULT>.
+;; The subprogram $10: <AccessSector>, with the sector in the word at <RESULT>.
 .proc SectorSubprogram
     mov  R11, R7
     bl   @EnterDevice
@@ -3864,7 +3876,7 @@ CatalogOperations:
     bl   @SetName
     call SearchIndex
     mov  R4, R4
-    jeq  OpenNamed::NoFile
+    jeq  OpenNamed::NoFile          ; the new name is in use
 
     ; Puts the entry in its new place.
     bl   @InsertIndexEntry
@@ -4225,8 +4237,8 @@ CatalogOperations:
 ;; Opens the subprogram's file. The information block's address is on the stack.
 ;;
 ;; In: R0 = the number of sectors.
-;; Out: R0 = the sectors that the file has; R2 = the number of sectors; R3 = the block's second word; R4 = its address;
-;; R7 = the buffer in VDP RAM; R8 = the place of <RECORD_SECTORS>.
+;; Out: R0 = the sectors that the file has; R2 = the number of sectors; R3 = the block's second word; R4 = that
+;; word's address; R7 = the buffer in VDP RAM; R8 = the place of <RECORD_SECTORS>.
 .proc OpenForSectors
     push SAVED_R0 | SAVED_R11
     call FindOpenFile::Search

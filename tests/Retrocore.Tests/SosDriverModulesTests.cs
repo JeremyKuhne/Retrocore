@@ -22,7 +22,8 @@ public sealed class SosDriverModulesTests
 
     /// <summary>
     ///  The driver SOS loaded is mapped as the release in memory, the device .PRINTER as the serial driver or the
-    ///  parallel one, and .CONSOLE and .GRAFIX as 1.00 or a later release, by the code there.
+    ///  parallel one, .CONSOLE and .GRAFIX as 1.00 or a later release, and .PROFILE as
+    ///  Apple's or the one with a cache, by the code there.
     /// </summary>
     /// <param name="folder">The driver's folder.</param>
     /// <param name="version">The release to build, or 0 for the source's default.</param>
@@ -43,6 +44,8 @@ public sealed class SosDriverModulesTests
     [DataRow("Tclock", 0, "CLKNIB", false, "")]
     [DataRow("Grafix", 110, "PLOT_RIGHT", false, "")]
     [DataRow("Grafix10", 0, "OTHER_PAGE", false, "")]
+    [DataRow("Profile", 0, "INIT_ENT", false, "")]
+    [DataRow("ProfileCache", 0, "FIND_CACHED", false, "")]
     [DataRow("Silentype", 100, "MECHBYTE", false, "")]
     public void DriverIsTheOneInMemory(string folder, int version, string handler, bool hasFlag, string name)
     {
@@ -74,6 +77,7 @@ public sealed class SosDriverModulesTests
         {
             "Silentype" => "SILENTYPE_DIB",
             "Grafix" or "Grafix10" => "GRAFIX_DIB",
+            "Profile" or "ProfileCache" => "DIB_LINK1",
             _ => "IDBLK"
         };
 

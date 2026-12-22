@@ -1,8 +1,8 @@
 # SOS sources
 
-SOS is the Apple III's operating system. The SDK has its sources: the kernel, 1.3, 1.1 and 1.0, the bootstrap loader that
-starts it, and Apple's drivers. Each assembles byte-identically to the files on Apple's disks, so the debugger
-shows SOS's source wherever SOS runs. They live in the Apple III's SDK sources under
+SOS is the Apple III's operating system. The SDK has its sources: the kernel, 1.3, 1.1 and 1.0, the bootstrap loader
+that starts it, and its drivers, Apple's and three by others. Each assembles byte-identically to the files on the disks,
+so the debugger shows SOS's source wherever SOS runs. They live in the Apple III's SDK sources under
 [`Roms/Sos`](../src/Retrocore.Machines.Apple3/Roms/Sos):
 
 | Path | What it builds |
@@ -135,6 +135,7 @@ drivers on Apple's disks, by version:
 | `.PRINTER` | `Printer` | The serial printer driver, 1.10 (Business BASIC 1.1 and 1.23, and the System Demo), 1.30 (Business BASIC 1.3) with `VERSION = 130`, and 1.00 (Business BASIC 1.0) with `VERSION = 100` |
 | `.PRINTER` | `Parallel` | The driver for a printer on Apple's Universal Parallel Interface Card, 1.30 (Pascal 1.1; the Business BASIC 1.3 disk calls it `.PARALLEL`) |
 | `.PROFILE` | `Profile` | 1.30 |
+| `.PROFILE` | `ProfileCache` | MicroMagic and Quark's driver for the ProFile, 1.00, which can keep blocks in memory (a Business BASIC disk) |
 | `.FMTD1` | `Fmtd1` | The Disk III formatter, 1.30, 1.10 (SOS 1.1 System Utilities) with `VERSION = 110`, and 1.00 (SOS 1.0 System Utilities) with `VERSION = 100` |
 | `.GRAFIX` | `Grafix` | 1.30, and 1.10 (System Demo, Business BASIC 1.1 and Pascal 1.0) with `VERSION = 110` |
 | `.GRAFIX` | `Grafix10` | 1.00 (SOS 1.0 System Utilities and Business BASIC 1.0) |
@@ -146,13 +147,23 @@ drivers on Apple's disks, by version:
 
 Labels follow Apple's driver listings for the drivers that have one: the console, RS-232, both printer, ProFile and
 formatter drivers. David T. Craig published the listings, which are on [apple3.org](https://www.apple3.org). For
-`.GRAFIX`, `.AUDIO`, `.SILENTYPE`, `.TCLOCK` and the two `.RAM` drivers the names are ours.
+`.GRAFIX`, `.AUDIO`, `.SILENTYPE`, `.TCLOCK` and the two `.RAM` drivers the names are ours. Where a listing differs from
+the disk's bytes, the source follows the bytes and says so.
+
+The ProFile driver 1.00 is not Apple's, though more than two thirds of its code is the same as in Apple's 1.30. It has a
+cache of up to 32 blocks, in memory that a program finds and gives it with its own control codes `$32`-`$34`. When a
+write fails in a way that should reset the drive, the driver runs a variable instead of the routine that does it, and SOS
+stops with a system failure. `ProfileCache.asm` describes the cache and what else goes wrong with it.
 
 The `.RAM` drivers are not Apple's; both keep a RAM disk in the memory of Titan's III+IIe card. Titan's own, by
 Harmony Systems, is a whole 280-block disk: 24 blocks inside the driver, which hold a formatted volume each time
 SOS loads it, and the rest in the card's 128K. Titan's startup disk carries it in `RAMDISK.DRIVER`, a driver file
 for the System Configuration Program. The System Utilities disk's, by D A DataSystems, is built from it with all
-its blocks on the card. The debugger tells the two apart by their code, as it does the printer drivers.
+its blocks on the card. The debugger tells the two apart by their code, as it does the printer and ProFile drivers.
+
+We found no good copy online of three other drivers: a RAM disk driver from Apple, if there was one (its 1988 list of
+Apple III drivers has none); On Three's driver 0.2.0 for its 512K memory; and `.TCLOCK` 1.01, whose only copy
+(`ThunderClock.po` on apple3.org) has lost a byte everywhere it had a carriage return.
 
 Each source with more than one release says what the older ones do differently. In 40 columns the console 1.12 can
 hang on a shift of the viewport to the right by two or more columns, but less than its width: it takes the color for

@@ -71,8 +71,9 @@ a sector that does not read. In a WOZ image only the changed sectors' data is wr
 - On ProDOS and SOS a name after the file can be a directory, or end in `/`, to copy into it. A new file or directory
   has the computer's date and time. A volume with a file of GS/OS's extended kind, with a resource fork, takes renames
   and locks, but no other change yet.
-- A disk whose catalog is damaged is not changed, but for a rename or a lock on ProDOS and SOS. A sector that a file
-  uses is never given to another, though the disk says that it is free.
+- A disk whose catalog is damaged is not changed. On ProDOS and SOS a damaged file or subdirectory stops every change
+  but a rename or a lock, since what is free is then not known. A sector that a file uses is never given to another,
+  though the disk says that it is free.
 
 ## The media window
 

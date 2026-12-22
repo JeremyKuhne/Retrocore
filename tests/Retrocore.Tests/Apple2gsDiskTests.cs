@@ -75,6 +75,31 @@ public class Apple2gsDiskTests
     }
 
     /// <summary>
+    ///  Nothing is written on a 5.25-inch disk while phase 1 is on, as when the ROM looks for SmartPort devices.
+    /// </summary>
+    /// <param name="phase">The switch of the phase that is on.</param>
+    /// <param name="isWritten">Whether the disk is written on.</param>
+    [TestMethod]
+    [DataRow(0xC0E1u, true)]
+    [DataRow(0xC0E3u, false)]
+    public void Phase1StopsWriting(uint phase, bool isWritten)
+    {
+        Apple2gsMachine machine = new(Apple2gsRomVersion.Rom01, new byte[0x2_0000]);
+        WozDisk disk = WozDisk.CreateBlank();
+        disk.SetTrack(0, new byte[6400], bitCount: 51_200);
+        disk.MapTrack(2, 0);
+        machine.Bus.MegaII.Disks.Mount525(drive: 1, disk);
+        Read(machine, phase);
+        Read(machine, 0xC0E9);
+        Read(machine, 0xC0ED);
+        Write(machine, 0xC0EF, 0xFF);
+        machine.Run(seconds: 0.0001);
+        Read(machine, 0xC0EE);
+        DiskTrack track = disk.Track(0) ?? throw new AssertFailedException("The track is there.");
+        Enumerable.Range(0, 100).Any(track.ReadBit).Should().Be(isWritten);
+    }
+
+    /// <summary>
     ///  A 3.5-inch drive's motor stays on for a second after the drive is deselected, or until another is selected.
     /// </summary>
     [TestMethod]

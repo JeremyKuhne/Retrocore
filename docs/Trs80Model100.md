@@ -44,7 +44,7 @@ run as well.
 | LCD | Ports `$F0`-`$FF` | Ten HD44102 drivers ([`Lcd44102`](../src/Retrocore.Machines.Chips/Lcd44102.cs)); even ports take instructions and give status, odd ports display data. |
 | Keyboard | Ports `$E0`-`$EF` (the ROM reads `$E8`) | The 9x8 matrix ([`Trs80Model100Keyboard`](../src/Retrocore.Machines.Trs80Model100/Trs80Model100Keyboard.cs)). |
 | Clock | Port A, port C, `$E0` bit 2 | The uPD1990AC ([`Rtc1990`](../src/Retrocore.Machines.Chips/Rtc1990.cs)); its TP output drives RST 7.5 at 256 Hz. |
-| Option ROM | `$0000`-`$7FFF` | Up to 32 KB (`optionRom`); an empty socket reads `$FF`. |
+| Option ROM | `$0000`-`$7FFF` | Up to 32 KB (`optionRom`); an empty socket reads `$FF`. The Model 100's ROM looks for `TC` at its `$0040` (the 102's for `AB`), then takes a name for the menu from `$0042`-`$0047`. `CALL 63012` (`$F624`) starts it from BASIC. |
 | UART | Ports `$C0`-`$CF`, `$D0`-`$DF` | The IM6402 ([`Uart6402`](../src/Retrocore.Machines.Chips/Uart6402.cs)), clocked by the 81C55's timer, on the RS-232 connector or the modem as port B bit 3 picks ([`Trs80Model100Serial`](../src/Retrocore.Machines.Trs80Model100/Trs80Model100Serial.cs)); its received data drives RST 6.5. |
 | Printer | Port A, `$E0` bit 1, port C | The parallel printer port: the byte on port A as STROBE goes active. |
 | Disk drive | The RS-232 connector, port C bits 4 and 5 | A Portable Disk Drive or Portable Disk Drive 2 ([`Trs80Model100DiskDrive`](../src/Retrocore.Machines.Trs80Model100/Trs80Model100DiskDrive.cs)) with a `.pdd1` or `.pdd2` disk or a host folder, plugged in while it holds one. |
@@ -215,27 +215,28 @@ timer. The display panel plays it while the machine runs at its own speed, as it
 
 ## The serial port and printer
 
-**The RS-232 port** is the IM6402 UART on the RS-232 connector, the `serial` device. Its 16x clock is the 81C55's
-timer output, which the ROM sets to a sixteenth of the bit's length (a count of 8 for 19,200 baud, 512 for 300), so a
+**The RS-232 port** is the IM6402 UART on the RS-232 connector, the `serial` device. Its 16x clock is the 81C55's timer
+output, which the ROM sets to a sixteenth of the bit's length (a count of 8 for 19,200 baud, 512 for 300), so a
 character takes its start, data, parity and stop bits at the rate and format `STAT`, `OPEN "COM:..."` or TELCOM set.
 What the machine sends goes to the file **Record** names (`.txt` or `.bin`), as the other machines' serial ports do
 ([Devices.md](Devices.md)); what the host **sends** arrives as on a line with flow control: once the ROM has asserted
-RTS (port B bit 7) with the UART on the connector and the timer running, a character's time later, and then a
-character at a time, each once the last has been read, through RST 6.5 and the ROM's 64-character queue. So a program
-that opens `COM:` gets what was waiting in the format it asked for. The host also stops at an XOFF ($13) the machine
-sends and goes on at its XON ($11), as a terminal with XON/XOFF flow control does, so with XON/XOFF on (the setting's
-last letter, `E`) the ROM's queue, which sends XOFF at 40 characters, never overflows. With it off (`D`) the ROM sends
-neither, and a program slower than the line loses what passes 64, as it would on a real line; a $13 the program itself
-sends then holds the host until a $11, or until the line closes (see below). Closing the port, stopping the 81C55's timer, the
-power going off and a reset all end the host's hold. With XON/XOFF on, the ROM's own note that it sent XOFF (AUTXOF)
-survives a `CLOSE`, so a port reopened while it was set sends no XOFF until the ROM has sent its XON, which it does at
-its first read with fewer than 3 characters queued. A character that arrives before the last was read overwrites it
-and sets the overrun bit, as the IM6402's data sheet has it; the host's never do. BASIC's `LINE INPUT #` reads the
-character after a carriage return to see whether it is a line feed, so a line the host sends ends with both; text sent
-from the host's **Send** goes with its line endings as carriage returns, so end it with an empty line too. CTS and DSR
-read not asserted while the disk drive is unplugged, and the ROM does not wait for them. With port B bit 3 set the UART is on the modem instead, which
-has no line: what it sends is lost and nothing arrives. A state the debugger goes back to keeps the UART, a character
-in the middle of sending included, but not the host's files: running on sends again what it sends again.
+RTS (port B bit 7) with the UART on the connector and the timer running, a character's time later, and then a character
+at a time, each once the last has been read, through RST 6.5 and the ROM's 64-character queue. So a program that opens
+`COM:` gets what was waiting in the format it asked for. The host also stops at an XOFF ($13) the machine sends and goes
+on at its XON ($11), as a terminal with XON/XOFF flow control does, so with XON/XOFF on (the setting's last letter, `E`)
+the ROM's queue, which sends XOFF at 40 characters, never overflows. With it off (`D`) the ROM sends neither, and a
+program slower than the line loses what passes 64, as it would on a real line; a $13 the program itself sends then holds
+the host until a $11, or until the line closes (see below). Closing the port, stopping the 81C55's timer, the power
+going off and a reset all end the host's hold. With XON/XOFF on, the ROM's own note that it sent XOFF (AUTXOF) survives
+a `CLOSE`, so a port reopened while it was set sends no XOFF until the ROM has sent its XON, which it does at its first
+read with fewer than 3 characters queued. A character that arrives before the last was read overwrites it and sets the
+overrun bit, as the IM6402's data sheet has it; the host's never do. BASIC's `LINE INPUT #` reads the character after a
+carriage return to see whether it is a line feed, so a line the host sends ends with both; text sent from the host's
+**Send** goes with its line endings as carriage returns, so end it with an empty line too. CTS and DSR read asserted
+only with the disk drive plugged in and the UART off the modem, and the ROM does not wait for them. With port B bit 3
+set the UART is on the modem instead, which has no line: what it sends is lost and nothing arrives. A state the debugger
+goes back to keeps the UART, a character in the middle of sending included, but not the host's files: running on sends
+again what it sends again.
 
 **The printer** is the parallel port, the `printer` device: the ROM puts each byte on the 81C55's port A and pulses
 STROBE (port `$E0` bit 1), and the byte goes to the file Record names (`.txt` or `.prn`). The printer is never busy.

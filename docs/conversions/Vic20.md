@@ -25,7 +25,7 @@ editor's do for the PET's editor chip.
   Commodore's listing and the references give kept in its definition's `Also:`.
 - K2 (2026-11-25). The kernal is one standalone source, `Vic20/Kernal.asm`, as the Commodore plan said (one kernal per
   machine, with switches for its revisions and standards). Its names are chosen so the 64's kernal can share them;
-  whether the two share modules is decided at phase C3, when the 64's differences are known.
+  the 64's became its own source in the same arrangement ([C64.md](C64.md)).
 - K3 (2026-11-25). The kernal's rename table is reviewed whole before any conversion, in parts by area: the
   variables and I/O, the screen editor and keyboard, the serial bus, the tape, RS-232, the channels and files, and
   start-up, interrupts and the jump table. Each part is settled before the next is drafted.

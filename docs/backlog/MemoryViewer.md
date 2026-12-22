@@ -32,6 +32,13 @@ space, as MAME separates logical and physical addresses, would name these, such 
 showing the MMU's current mapping onto it. Larger spaces are searched by the debug host rather than in the webview,
 which keeps a whole 64K space.
 
+## The bytes
+
+- **Column groups** of 1, 2 or 4 bytes, shown as hex, decimal or signed in the CPU's byte order. The grid shows single
+  bytes in hex.
+- **Markers** beside the bytes for the PC, the stack pointer, breakpoints and data breakpoints. Only the listing shows
+  breakpoints.
+
 ## Hovers on keyboard focus
 
 The editor's hovers show for the mouse only. VS Code's own also show when an item gets keyboard focus. The editor's

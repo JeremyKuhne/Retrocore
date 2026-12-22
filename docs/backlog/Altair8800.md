@@ -23,6 +23,8 @@ its switches examine and deposit memory. `AltairFrontPanel` already models the s
 ## Known gaps
 
 - **Sector interrupts** are not modeled, as nothing here uses them.
+- **The disk's timing** comes from the FDC+ firmware. MITS's 88-DCDD manual and its "New Controller Timing (1978)"
+  notes, both scans, have not been checked against it line by line.
 - **Index sync.** The FDC+ waits for the index pulse after a drive is selected before it shows sectors; here the sector
   position shows once the head is settled. Whether MITS's board waits too needs the 88-DCDD manual, a scan that has to
   be read rather than searched.

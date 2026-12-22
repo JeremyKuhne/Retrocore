@@ -328,7 +328,7 @@ check was live.
 
 The digest tests say that a build changed, not where. Where an independent second source of the same bytes
 exists, compare each module against it. BASIC's MACRO-10 overlays (`applesoft.mac`, `Basic1.mac`, `Basic2.mac`,
-`Basic4.mac`, on Microsoft's `m6502.asm`) build every BASIC a second way, and stay as that oracle (D6). Each
+`Basic4.mac`, on Microsoft's `m6502.asm`) build every BASIC a second way, and stay as that oracle. Each
 `Basic*ConversionTests` assembles both, and checks in every build that each old name the converted files give has
 the overlay's value for that name, and that each definition the files make reaches the overlay by its name or an
 old name ([BasicMathConversionTests](../tests/Retrocore.Tests/BasicMathConversionTests.cs)):

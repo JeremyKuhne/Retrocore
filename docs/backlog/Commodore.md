@@ -18,6 +18,12 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
 
 ## Known gaps
 
+**All three**
+
+- The debugger and the clients drive the 64's joysticks only. The VIC-20 and the 128 model theirs, with nothing to move
+  them.
+- A 1571 joins the 128 only. The 64 and the VIC-20, where it would run as a 1541, take 1540s and 1541s.
+
 **VIC-20**
 
 - Banked cartridges (Mega-Cart, Final Expansion).
@@ -33,15 +39,16 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
 - The Terminator 2 multicart (a 512 KB Ocean cartridge) has not been seen to start.
 - Whether a Final Cartridge III's freeze selects bank 0. Here it keeps its bank. The Final Cartridge's and the III's
   freezes are tested on the bus alone, not through their ROMs as the Action Replay's is.
+- VICE's spritegap3 passes, matching the 6569R1's dump. The R3's differs for sprite 0 at X 0, unexplained.
 - The SID, where it has not been checked against the chip. perfect6581, the netlist its voices were checked against,
   simulates voice 3 and the digital parts alone, which leaves:
   - combined waveforms, kept as the AND of their parts, where measured 6581s differ;
   - sync, which needs voices 1 and 2, and ring modulation by a source whose bit 23 is set;
   - how a voice with no waveform fades (it holds its level here), and how long TEST takes to fill the noise register;
   - the filter's curves, the same for both models, the DAC's non-linearity and the DC offset's size;
-  - how long the data lines hold the last byte (`$2000` cycles on the 6581, `$A2000` on the 8580), and that it fades all
-    at once;
-  - the 8580, which gets the 6581's rules for all of these.
+  - how long the data lines hold the last byte (`$2000` cycles on the 6581, `$A2000` on the 8580), and
+    whether it fades all at once;
+  - the 8580, which otherwise gets the 6581's rules.
 - Which of CIA 1's PA6 and PA7 connects which port's paddles to the SID, and whether high connects them, taken from the
   64's references.
 - The SID's EXT IN pin.
@@ -59,6 +66,8 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
   jobs where ours succeed.
 - The debugger and the clients cannot put an MFM disk in a 1571. `Cbm1571.InsertFloppy` takes one, but a GCR disk put
   in later takes it out without handing it to anyone, which must be fixed first.
+- A cartridge or a function ROM in the 128. `C128Bus` takes both, but no launch option or client puts one in.
+- What the RESET line does to the VDC, which keeps its state here.
 - What the 1571's VIA 1 drives with PA6, which its DOS makes an output.
 - What the high nibble of the color RAM reads as. `C128Bus` reads `$F`; the 64 reads the VIC-II's last fetch there.
 - A Retrocore project can target the `c128` with the `bare` environment, but there is no `machine.inc` for it yet.

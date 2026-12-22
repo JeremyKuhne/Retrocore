@@ -376,7 +376,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     /// <summary>
     ///  Resets what the system's RESET line resets here: the MMU, which leaves C64 mode, the port, the CIAs, the SID
     ///  and a cartridge. The VIC-IIe keeps its state, as the VIC-II has no reset line (the kernal's IOINIT sets
-    ///  CLKRATE, <em>Mapping</em>'s <c>$D030</c>), and so does the VDC until D1d looks at its reset.
+    ///  CLKRATE, <em>Mapping</em>'s <c>$D030</c>), and so does the VDC, whose reset is not settled.
     /// </summary>
     public void Reset()
     {

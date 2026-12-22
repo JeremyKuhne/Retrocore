@@ -328,14 +328,14 @@ C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference 
 
 ### ROMs: dumps or the SDK's build
 
-The machines whose launch takes `roms`, which is all whose ROMs the SDK can build but the OSI 400 and the Alto, choose
-between dumps and that build by one rule, [`LaunchRoms`](../src/Retrocore.Hosting/LaunchRoms.cs), so the debug host, the
+The machines whose launch takes `roms`, which are all but the [OSI 400](Osi400.md) and the Xerox Alto, choose between
+dumps and the SDK's build by one rule, [`LaunchRoms`](../src/Retrocore.Hosting/LaunchRoms.cs), so the debug host, the
 Desktop, the tests and the DAP scripts never decide for themselves. The launch's `roms` is `auto` (the default), `sdk`
 or `dumps`. The dumps come from:
 
 1. `romDirectory`, else the machine's `RETROCORE_*_ROMS` variable, which must hold them;
 2. else the machine's folder in the cache, the one its tests use (such as `c64-roms/extract`), when they load from it;
-3. else the SDK's build is used, which `dumps` refuses.
+3. else the SDK's build is used, which `dumps` refuses. The TI-99/4A has none yet, so it needs its dumps.
 
 Under `auto`, a chip missing from the cache's folder, or one that cannot be read, falls back to the SDK's build. A
 machine's tests and DAP scripts pass no `romDirectory` of their own, and `roms` only where they need one kind.

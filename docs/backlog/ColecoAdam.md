@@ -22,6 +22,8 @@ The *EOS Programmer's Manual* and *The Hacker's Guide to ADAM* are still to fetc
 
 - The 320 KB disk EPROM, whose drive selects its side with port 1's bit 4. `.dsk` images of 320 KB are read already, but
   only side 0 reaches the drive.
+- The center slot's expansion ROM, whose memory setting reads `$FF`.
+- The printed page as a picture. The printer's output is text.
 - A source for the boot block on SmartBASIC's tape.
 - Converting the ROM sources, which are named and documented, to the maintained style
   ([ConvertingSources.md](../ConvertingSources.md)).

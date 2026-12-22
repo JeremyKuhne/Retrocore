@@ -13,7 +13,7 @@ This guide covers what it emulates, its ROMs, how to launch and debug it, and ho
 | Part | Emulated |
 | --- | --- |
 | CPU | A Z80A at 3.579545 MHz. The VDP's interrupt is its NMI; INT is the expansion slots' and the controllers' spinners'. It runs without wait states, as MAME's Adam does (below). |
-| Memory | 64 KB of RAM in two 32 KB halves, which the memory controller (MIOC, ports `$60`-`$7F`) maps ([`AdamBus`](../src/Retrocore.Machines.Coleco/AdamBus.cs)). Low half: SmartWriter's ROM (with EOS's 8 KB at `$6000` when the ADAMnet port's bit 1 enables it), RAM, the expander's RAM, or OS7 at `$0000`-`$1FFF` with RAM above. High half: RAM, an expansion ROM, the expander's RAM, or the cartridge. |
+| Memory | 64 KB of RAM in two 32 KB halves, which the memory controller (MIOC, ports `$60`-`$7F`) maps ([`AdamBus`](../src/Retrocore.Machines.Coleco/AdamBus.cs)). Low half: SmartWriter's ROM (with EOS's 8 KB at `$6000` when the ADAMnet port's bit 1 enables it), RAM, the expander's RAM, or OS7 at `$0000`-`$1FFF` with RAM above. High half: RAM, the center slot's expansion ROM (none can be fitted, so it reads `$FF`), the expander's RAM, or the cartridge. |
 | Memory expander | 64 KB in the right slot, there by default, at the addresses the board's RAM has. The ADAMnet master's DMA reaches only the board's RAM. |
 | I/O | Decoded by A7-A5: `$20`-`$3F` the ADAMnet port (bit 0 resets the network on a falling edge, bit 1 enables EOS's ROM), `$60`-`$7F` the MIOC, `$80`-`$9F` keypad mode, `$A0`-`$BF` the VDP, `$C0`-`$DF` joystick mode, `$E0`-`$FF` the sound chip on writes and the controllers on reads. |
 | Video and sound | A TMS9928A ([`Tms9918`](../src/Retrocore.Machines.Chips/Tms9918.cs)) with 16 KB of its own RAM, and an SN76489A, as the ColecoVision has. |
@@ -125,7 +125,7 @@ space before a REM's text, so each SAVE and LOAD adds a space to it. It reads `.
 
 MAME 0.289's `adam` is the oracle. Tests that need dumps, media or MAME are inconclusive without them.
 
-- **`AdamOracleTests`**, with only the keyboard on the network: from power-on the Z80 matches MAME's instruction by
+- **`AdamOracleTests`**: with only the keyboard on the network, from power-on the Z80 matches MAME's instruction by
   instruction for 0.4 s. They part at about 0.42 s, in EOS's poll of a device, as MAME's master samples each serial bit
   once from a timer that runs from power-on, so its bytes land some cycles earlier. SmartWriter's screen at 10 s, a line
   typed into it, SmartBASIC loaded from tape at 130 s and CP/M 2.2 booted from disk at 30 s are MAME's dot for dot.

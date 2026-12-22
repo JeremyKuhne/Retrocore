@@ -167,7 +167,7 @@ public class A2rFormatTests
 
     /// <summary>
     ///  A version 3 capture need not start at the index: its index time, from the capture's start, puts the track's
-    ///  sectors in order from the index, and is not taken as a revolution.
+    ///  sectors in order from the index.
     /// </summary>
     [TestMethod]
     public void OrdersSectorsFromTheIndex()

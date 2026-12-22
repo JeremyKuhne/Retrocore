@@ -4,12 +4,13 @@
 ;; The interpreter's constant tables, at $0103-$0773, after the jump to <INIT>. GW-BASIC keeps the dispatch
 ;; tables and the reserved words in IBMRES.ASM, and the operator tables and the error messages in GWDATA.ASM.
 ;;
-;; <IntegerConversions>, at $0103 and $0105, gives a USR routine the addresses of <FN_CINT> and <MAKINT>.
-;; <StatementTable> holds each statement's routine by its token, and <FunctionTable> each function's by its
-;; number. <ReservedWordIndex> points to each letter's list in <ReservedWords>. <OperatorCharacters> holds the
-;; operators that are single characters, and <OperatorPrecedence> each operator's precedence. <TypeConversions>
-;; makes a value a variable's type. <DoubleOperators>, <SingleOperators> and <IntegerOperators> are the
-;; arithmetic for two operands of one type. <ErrorMessages> holds the texts <ReportError> counts through.
+;; <IntegerConversions>, at $0103 and $0105, gives a USR routine the addresses of <CintFunction> and
+;; <SingleToInteger::StoreInteger>. <StatementTable> holds each statement's routine by its token, and <FunctionTable>
+;; each function's by its number. <ReservedWordIndex> points to each letter's list in <ReservedWords>.
+;; <OperatorCharacters> holds the operators that are single characters, and <OperatorPrecedence> each operator's
+;; precedence. <TypeConversions> makes a value a variable's type. <DoubleOperators>, <SingleOperators> and
+;; <IntegerOperators> are the arithmetic for two operands of one type. <ErrorMessages> holds the texts <ReportError>
+;; counts through.
 
 ;; One statement's routine, at the offset of its token from `END`. A handler of zero is not a statement.
 ;; Parameters: handler = the routine, or zero, token = the token
@@ -48,11 +49,11 @@
 
 .assert * = $0103, "USR routines read the integer conversions at $0103."
 
-;; The addresses of <FN_CINT> and <MAKINT>, at $0103 and $0105, which the MBASIC manual gives USR routines.
-;; <FN_CINT> converts the number in the accumulator to an integer in HL. <MAKINT> stores HL into
-;; <AccumulatorLow> and sets the type to integer.
+;; The addresses of <CintFunction> and <SingleToInteger::StoreInteger>, at $0103 and $0105, which the MBASIC manual
+;; gives USR routines. <CintFunction> converts the number in the accumulator to an integer in HL.
+;; <SingleToInteger::StoreInteger> stores HL into <AccumulatorLow> and sets the type to integer.
 IntegerConversions:
-    .word FN_CINT, MAKINT
+    .word CintFunction, SingleToInteger::StoreInteger
 
 ;; Each statement's routine, by its token from `END`. <ExecuteStatement> dispatches through it. A zero is not a
 ;; statement.
@@ -116,7 +117,7 @@ StatementTable:
     Statement DataStatement, TOKEN_COMMON ; skipped like DATA; CHAIN reads it
     Statement ST_CHAIN, TOKEN_CHAIN
     Statement OptionStatement, TOKEN_OPTION
-    Statement ST_RANDOMIZE, TOKEN_RANDOMIZE
+    Statement RandomizeStatement, TOKEN_RANDOMIZE
     Statement 0, $BC                ; no reserved word
     Statement ST_SYSTEM, TOKEN_SYSTEM
     Statement 0, $BE                ; no reserved word
@@ -143,17 +144,17 @@ FunctionTable:
     Function LeftFunction, FUNCTION_LEFT
     Function RightFunction, FUNCTION_RIGHT
     Function MidFunction, FUNCTION_MID
-    Function FN_SGN, FUNCTION_SGN
-    Function FN_INT, FUNCTION_INT
-    Function FN_ABS, FUNCTION_ABS
-    Function FN_SQR, FUNCTION_SQR
-    Function FN_RND, FUNCTION_RND
-    Function FN_SIN, FUNCTION_SIN
-    Function FN_LOG, FUNCTION_LOG
-    Function FN_EXP, FUNCTION_EXP
-    Function FN_COS, FUNCTION_COS
-    Function FN_TAN, FUNCTION_TAN
-    Function FN_ATN, FUNCTION_ATN
+    Function SgnFunction, FUNCTION_SGN
+    Function IntFunction, FUNCTION_INT
+    Function AbsFunction, FUNCTION_ABS
+    Function SqrFunction, FUNCTION_SQR
+    Function RndFunction, FUNCTION_RND
+    Function SinFunction, FUNCTION_SIN
+    Function LogFunction, FUNCTION_LOG
+    Function ExpFunction, FUNCTION_EXP
+    Function CosFunction, FUNCTION_COS
+    Function TanFunction, FUNCTION_TAN
+    Function AtnFunction, FUNCTION_ATN
     Function FreFunction, FUNCTION_FRE
     Function InpFunction, FUNCTION_INP
     Function PosFunction, FUNCTION_POS
@@ -167,10 +168,10 @@ FunctionTable:
     Function OctFunction, FUNCTION_OCT
     Function HexFunction, FUNCTION_HEX
     Function LposFunction, FUNCTION_LPOS
-    Function FN_CINT, FUNCTION_CINT
-    Function FN_CSNG, FUNCTION_CSNG
-    Function FN_CDBL, FUNCTION_CDBL
-    Function FN_FIX, FUNCTION_FIX
+    Function CintFunction, FUNCTION_CINT
+    Function CsngFunction, FUNCTION_CSNG
+    Function CdblFunction, FUNCTION_CDBL
+    Function FixFunction, FUNCTION_FIX
     Function 0, $A0                 ; $20, no reserved word
     Function 0, $A1
     Function 0, $A2
@@ -507,40 +508,40 @@ OperatorPrecedence:
 ;; type's low three bits: double (8), then none, integer (2), string (3) and single (4).
 ;; Also: FRCTBL (GWBAS)
 TypeConversions:
-    TypeConversion FN_CDBL, 8
+    TypeConversion CdblFunction, 8
     TypeConversion 0, 1
-    TypeConversion FN_CINT, 2
-    TypeConversion CHKSTR, 3        ; a type mismatch unless it is a string
-    TypeConversion FN_CSNG, 4
+    TypeConversion CintFunction, 2
+    TypeConversion CheckString, 3   ; a type mismatch unless it is a string
+    TypeConversion CsngFunction, 4
 
 ;; The double precision operators <ApplyOperator> calls when both operands are double: add, subtract, multiply,
 ;; divide and compare.
 ;; Also: DBLDSP (GWBAS)
 DoubleOperators:
-    Operator DoubleOperators, DADD, 0
-    Operator DoubleOperators, DSUB, 1
-    Operator DoubleOperators, DMULT, 2
-    Operator DoubleOperators, DDIV, 3
-    Operator DoubleOperators, DCOMP, 4
+    Operator DoubleOperators, AddDouble, 0
+    Operator DoubleOperators, SubtractDouble, 1
+    Operator DoubleOperators, MultiplyDouble, 2
+    Operator DoubleOperators, DivideDouble, 3
+    Operator DoubleOperators, CompareDouble, 4
 
 ;; The single precision operators <ApplyOperator> calls when both operands are single: add, subtract, multiply,
 ;; divide and compare.
 ;; Also: SNGDSP (GWBAS)
 SingleOperators:
-    Operator SingleOperators, FADD, 0
-    Operator SingleOperators, FSUB, 1
-    Operator SingleOperators, FMULT, 2
-    Operator SingleOperators, FDIV, 3
-    Operator SingleOperators, FCOMP, 4
+    Operator SingleOperators, AddSingle, 0
+    Operator SingleOperators, SubtractSingle, 1
+    Operator SingleOperators, MultiplySingle, 2
+    Operator SingleOperators, DivideSingle, 3
+    Operator SingleOperators, CompareSingle, 4
 
 ;; The integer operators <ApplyOperator> calls when both operands are integers. Division is done in single precision.
 ;; Also: INTDSP (GWBAS)
 IntegerOperators:
-    Operator IntegerOperators, IADD, 0
-    Operator IntegerOperators, ISUB, 1
-    Operator IntegerOperators, IMULT, 2
+    Operator IntegerOperators, AddIntegers, 0
+    Operator IntegerOperators, SubtractIntegers, 1
+    Operator IntegerOperators, MultiplyIntegers, 2
     Operator IntegerOperators, DivideIntegers, 3
-    Operator IntegerOperators, ICOMP, 4
+    Operator IntegerOperators, CompareIntegers, 4
 
 ;; The error messages, each ending with a zero, packed in order. Codes 1 to 30 are the first 30 texts.
 ;; <ReportError> counts zeros from the first. A disk code, 50 to 67, is reduced by 19 first, so those texts

@@ -8,7 +8,7 @@
 ;;
 ;; In order: the output and console state, the pointers to the program and the current line, the disk files,
 ;; the line buffers, the interpreter's state, the user-defined functions' parameters, `FOR` and `NEXT`,
-;; `OPTION BASE`, `CHAIN` and `MERGE`, the math package's accumulators, and <FOUT>'s buffer. The messages
+;; `OPTION BASE`, `CHAIN` and `MERGE`, the math package's accumulators, and <FormatNumber>'s buffer. The messages
 ;; follow.
 
 .assert * = $0774, "The interpreter's variables start here."
@@ -302,7 +302,7 @@ DescriptorText:
 StringsBottom:
     .word 0
 
-;; A work word: <EvaluateExpression>, <FOUT>, user functions, arrays and garbage collection.
+;; A work word: <EvaluateExpression>, <FormatNumber>, user functions, arrays and garbage collection.
 ;; Also: TEMP3 (GWBAS)
 Work3:
     .word 0
@@ -393,7 +393,7 @@ ErrorTrap:
 InErrorHandler:
     .byte 0
 
-;; A work word <EvaluateExpression> keeps across operators. <FOUT>, user functions and arrays use it too.
+;; A work word <EvaluateExpression> keeps across operators. <FormatNumber>, user functions and arrays use it too.
 ;; Also: TEMP2 (GWBAS)
 Work2:
     .word 0
@@ -639,7 +639,7 @@ OverflowPrint:
 OverflowSaved:
     .byte 0
 
-;; Bit 7 set for <FOUT>'s second pass, which writes a number that fits without an exponent.
+;; Bit 7 set for <FormatNumber>'s second pass, which writes a number that fits without an exponent.
 FixedNotation:
     .byte 0
 
@@ -663,7 +663,7 @@ ArgumentHigh:
 Argument:
     .byte 0
 
-;; <FOUT>'s buffer, where a number is written as text. Double multiply and divide reuse bytes 27 to 34.
+;; <FormatNumber>'s buffer, where a number is written as text. Double multiply and divide reuse bytes 27 to 34.
 ;; Also: FBUFFR (GWBAS)
 NumberBuffer:
     .res 43

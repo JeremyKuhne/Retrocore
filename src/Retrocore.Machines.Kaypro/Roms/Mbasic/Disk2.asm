@@ -1386,8 +1386,9 @@ PROSAV:
 
 ;; Encodes the program from TXTTAB to VARTAB in place for a protected SAVE.
 ;;
-;; Each byte becomes ((byte - B) XOR ATNCON[C] XOR SINCON[B]) + C, where B counts down from 13 to 1 and C from 11
-;; to 1, each starting again at its top. The keys are the bytes of the math package's series coefficients.
+;; Each byte becomes ((byte - B) XOR <AtnCoefficients>[C] XOR <SinCoefficients>[B]) + C, where B counts down from 13
+;; to 1 and C from 11 to 1, each starting again at its top. The keys are the bytes of the math package's series
+;; coefficients.
 ;; Uses:  A, BC, DE, HL
 PROENC:
     LD BC,$0D0B                     ; B = 13, C = 11
@@ -1397,24 +1398,24 @@ PROENC_1:
     LD HL,[VARTAB]
     CALL CompareHlDe
     RET Z                           ; at the end
-    LD HL,ATNCON
+    LD HL,AtnCoefficients
     LD A,L
     ADD A,C
     LD L,A
     LD A,H
     ADC A,$00
-    LD H,A                          ; HL = ATNCON + C
+    LD H,A                          ; HL = AtnCoefficients + C
     LD A,[DE]
     SUB B
     XOR [HL]
     PUSH AF
-    LD HL,SINCON
+    LD HL,SinCoefficients
     LD A,L
     ADD A,B
     LD L,A
     LD A,H
     ADC A,$00
-    LD H,A                          ; HL = SINCON + B
+    LD H,A                          ; HL = SinCoefficients + B
     POP AF
     XOR [HL]
     ADD A,C
@@ -1431,7 +1432,8 @@ PROENC_2:
 
 ;; Decodes a protected program from TXTTAB to VARTAB in place, undoing PROENC.
 ;;
-;; Each byte becomes ((byte - C) XOR SINCON[B] XOR ATNCON[C]) + B, with B and C counting as in PROENC.
+;; Each byte becomes ((byte - C) XOR <SinCoefficients>[B] XOR <AtnCoefficients>[C]) + B, with B and C counting as in
+;; PROENC.
 ;; Uses:  A, BC, DE, HL
 PROLOD:
     LD BC,$0D0B                     ; B = 13, C = 11
@@ -1441,24 +1443,24 @@ PROLOD_1:
     LD HL,[VARTAB]
     CALL CompareHlDe
     RET Z
-    LD HL,SINCON
+    LD HL,SinCoefficients
     LD A,L
     ADD A,B
     LD L,A
     LD A,H
     ADC A,$00
-    LD H,A                          ; HL = SINCON + B
+    LD H,A                          ; HL = SinCoefficients + B
     LD A,[DE]
     SUB C
     XOR [HL]
     PUSH AF
-    LD HL,ATNCON
+    LD HL,AtnCoefficients
     LD A,L
     ADD A,C
     LD L,A
     LD A,H
     ADC A,$00
-    LD H,A                          ; HL = ATNCON + C
+    LD H,A                          ; HL = AtnCoefficients + C
     POP AF
     XOR [HL]
     ADD A,B

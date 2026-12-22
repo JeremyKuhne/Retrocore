@@ -21,8 +21,8 @@ display, drives, the extension's and Desktop's machine entries, and MBASIC as a 
 
 ## Next
 
-- **Finish converting MBASIC to the maintained style.** `Chain.asm`, `Disk1.asm`, `Disk2.asm`, `Init.asm` and the math
-  package (`Math1.asm`, `Math2.asm`, `Math3.asm`) are left; the other modules have current names, with Microsoft's in
+- **Finish converting MBASIC to the maintained style.** `Chain.asm`, `Disk1.asm`, `Disk2.asm` and `Init.asm`
+  are left; the other modules have current names, with Microsoft's in
   `Also:`, citing GW-BASIC or Level II where that source defines the name. The naming log's questions ahead of the
   conversion are settled, the GW-BASIC names for Chain's and Disk2's routines among them
   ([the naming log](../conversions/Mbasic.md#open-questions-settled-2026-12-17)); `RNDCNT` stays in doubt, and

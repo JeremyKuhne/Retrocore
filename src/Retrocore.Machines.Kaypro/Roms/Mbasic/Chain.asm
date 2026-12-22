@@ -29,7 +29,7 @@
 ;; Errors: WHILE without WEND
 ST_WHILE:
     LD [ENDFOR],HL                  ; keep the WHILE's text
-    CALL WNDSCN                     ; HL = the matching WEND, or the error
+    CALL FindWend                   ; HL = the matching WEND, or the error
     CALL CHRGTR                     ; the character after the WEND
     EX DE,HL                        ; DE = the text after the WEND
     CALL FNDWND                     ; an entry for this loop already?
@@ -83,7 +83,7 @@ ST_WEND:
 FNWEND:
     CALL EvaluateExpression
     PUSH HL
-    CALL VSIGN                      ; zero = set for false
+    CALL GetSign                    ; zero = set for false
     POP HL
     JP Z,FLSWHL
     LD BC,$00B4                     ; the WHILE token
@@ -159,7 +159,7 @@ ST_CALL:
     PUSH HL
     EX DE,HL
     CALL TestValueType
-    CALL VMOVFM                     ; FAC = the variable's value
+    CALL LoadNumber                 ; FAC = the variable's value
     CALL ConvertToAddress           ; HL = the routine's address
     LD [TEMPA],HL                   ; kept for CALLS_3
     LD C,$20                        ; room for 32 words
@@ -692,7 +692,7 @@ CDVARS:
     CALL CopyString                 ; copy the string into DSCTMP
     POP HL
     LD B,$03
-    CALL MOVE1                      ; the new descriptor over the old
+    CALL CopyNumber::NextByte       ; the new descriptor over the old
     POP HL
     RET
 
@@ -811,7 +811,7 @@ WRTMLP:
     PUSH HL
     CALL TestValueType              ; zero = set for a string
     JP Z,WRTSTR
-    CALL FOUT                       ; the number as text
+    CALL FormatNumber               ; the number as text
     CALL ScanString                 ; and as a string
     LD HL,[FACLO]                   ; its descriptor
     INC HL

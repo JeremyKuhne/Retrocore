@@ -9,8 +9,9 @@
 ;;   <PrintExpandedLine>.
 ;; - <ExpandLine> is the detokenizer. It copies the crunched line into <InputBuffer>, spells out each reserved word by
 ;;   searching the reserved word lists (<WordsA> on, in Tables.asm) for its token, and turns each embedded constant
-;;   back into text through <FOUT>, <FOUTO> or <FOUTH> (<ExpandConstant>). <WorkA> remembers what was stored last, so
-;;   a space goes between a word and a name or number, but not between operators. EDIT (Console.asm) uses it too.
+;;   back into text through <FormatNumber>, <FormatOctal> or <FormatHex> (<ExpandConstant>). <WorkA> remembers what
+;;   was stored last, so a space goes between a word and a name or number, but not between operators. EDIT
+;;   (Console.asm) uses it too.
 ;; - <DeleteStatement> removes a range of lines, printing Ok first, through <RemoveText>, which closes the gap in the
 ;;   text.
 ;; - <PeekFunction> and <PokeStatement>, with <EvaluateAddress> and <ConvertToAddress>, which read an address from
@@ -88,7 +89,7 @@
     PUSH BC
     EX DE,HL                        ; HL = the line number
     LD [EditLine],HL                ; the current line for EDIT and LIST .
-    CALL LINPRT
+    CALL PrintInteger
     POP HL                          ; HL = the line's text
     LD A,[HL]
     CP $09                          ; a tab after the number needs no space
@@ -216,7 +217,7 @@
     ;; Also: NTQTTK (GWBAS)
     NotApostrophe:
     CP TOKEN_ELSE                   ; ELSE is stored as :ELSE
-    CALL Z,DCXBRT                   ; take back the colon
+    CALL Z,DecrementMantissa::DecrementBc ; take back the colon
     CP TOKEN_WHILE                  ; WHILE may be followed by a + token
     JP NZ,FindWord
     LD A,[HL]
@@ -333,9 +334,9 @@
 
 ;; Expands an embedded constant into <InputBuffer> as text, during <ExpandLine>.
 ;;
-;; <LoadConstant> loads the constant into FAC, which <FOUT> prints as decimal, <FOUTO> as octal and <FOUTH> as hex,
-;; returning to <CopyConstant> with the text in <NumberBuffer>. A number's type marker (! or #) is added when its text
-;; does not show it, and octal and hex constants get &O and &H.
+;; <LoadConstant> loads the constant into FAC, which <FormatNumber> prints as decimal, <FormatOctal> as octal and
+;; <FormatHex> as hex, returning to <CopyConstant> with the text in <NumberBuffer>. A number's type marker (! or #) is
+;; added when its text does not show it, and octal and hex constants get &O and &H.
 ;;
 ;; In:    A = the constant's token, E = A, HL = the token, BC = the place in <InputBuffer>, D = room left
 ;; Out:   BC = the place in <InputBuffer> after the constant, D = the room left, HL = the line after it
@@ -351,14 +352,14 @@
     LD BC,CopyConstant              ; the printing returns there
     PUSH BC
     CP OCTAL_CONSTANT
-    JP Z,FOUTO
+    JP Z,FormatOctal
     CP HEX_CONSTANT
-    JP Z,FOUTH
+    JP Z,FormatHex
     LD HL,[ConstantLow]             ; a line number constant's value
-    JP FOUT
+    JP FormatNumber
 .endproc
 
-;; Copies the constant's text that <FOUT> made into <InputBuffer>, then goes on with the line.
+;; Copies the constant's text that <FormatNumber> made into <InputBuffer>, then goes on with the line.
 ;;
 ;; In:    HL = the number's text, ending in a zero, the stack = the place in <InputBuffer>, the room left
 ;; Out:   BC = the place in <InputBuffer> after the constant, D = the room left, HL = the line after it
@@ -397,8 +398,8 @@
     ;; Also: TYPSET (GWBAS)
     HaveMarker:
     LD A,[HL]
-    CP ' '                          ; skip FOUT's leading space
-    CALL Z,INXHRT
+    CP ' '                          ; skip FormatNumber's leading space
+    CALL Z,LoadBcde::IncrementHl
     ;; Also: NUMSL2 (GWBAS)
     NextCharacter:
     LD A,[HL]
@@ -544,26 +545,26 @@
 
 ;; Converts FAC to an integer address, taking 32768 to 65535 as the addresses -32768 to -1 stand for.
 ;;
-;; A single or double from 32768 to 65535 has 65536 subtracted before FRCINT (<FN_CINT>) makes it an integer.
+;; A single or double from 32768 to 65535 has 65536 subtracted before <CintFunction> makes it an integer.
 ;;
 ;; In:    FAC = the number
 ;; Out:   HL = the integer
 ;; Errors: OV error outside -32768 to 65535
 ;; Also: FRQINT (GWBAS)
 .proc ConvertToAddress
-    LD BC,FN_CINT                   ; FRCINT when done
+    LD BC,CintFunction              ; CintFunction when done
     PUSH BC
     CALL TestValueType
     RET M                           ; an integer already
     LD A,[Fac]                      ; FAC's exponent
     CP $90                          ; 32768 to 65535?
     RET NZ
-    CALL SIGN
-    RET M                           ; negative: FRCINT gives the error, or -32768
-    CALL FN_CSNG
+    CALL GetSingleSign
+    RET M                           ; negative: CintFunction gives the error, or -32768
+    CALL CsngFunction
     LD BC,$9180                     ; -65536
     LD DE,$0000
-    JP FADD
+    JP AddSingle
 .endproc
 
 ;; Runs RENUM, renumbering the program's lines and the line numbers that refer to them.
@@ -760,12 +761,12 @@
     PUSH DE
     CALL PrintText
     POP HL
-    CALL LINPRT                     ; the missing number
+    CALL PrintInteger               ; the missing number
     POP BC
     POP HL                          ; HL = the number of the line it is in
     PUSH HL
     PUSH BC
-    CALL INPRT                      ; " in m"
+    CALL PrintInLineNumber          ; " in m"
     ;; Also: SCNPOP (GWBAS)
     PopText:
     POP HL                          ; HL = the text pointer

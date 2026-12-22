@@ -400,7 +400,7 @@ CrunchBufferLength = $013E
     LD A,H
     AND L
     INC A                           ; zero in direct mode, line $FFFF
-    CALL NZ,INPRT                   ; print " in " and the line
+    CALL NZ,PrintInLineNumber       ; print " in " and the line
     .byte $3E                       ; LD A,n: skips the POP BC
 .endproc
 
@@ -445,7 +445,7 @@ CrunchBufferLength = $013E
     JP Z,ReadUnnumbered
     LD HL,[AutoLine]                ; HL = the next AUTO line number
     PUSH HL
-    CALL LINPRT                     ; as the prompt
+    CALL PrintInteger               ; as the prompt
     POP DE
     PUSH DE
     CALL FindLine                   ; carry when that line exists
@@ -495,7 +495,7 @@ CrunchBufferLength = $013E
     CALL SkipTrailingSpace
     LD A,[HL]
     CP ' '                          ; drop one space after the number
-    CALL Z,INXHRT
+    CALL Z,LoadBcde::IncrementHl
 .endproc
 
 ;; Crunches the line at HL, runs it when it has no line number, and otherwise puts it into the program.
@@ -1111,7 +1111,7 @@ CrunchBufferLength = $013E
     PUSH DE
     PUSH BC
     LD A,[HL]
-    CALL FIN                        ; FAC = the number
+    CALL ParseNumber                ; FAC = the number
     CALL SkipTrailingSpace
     POP BC
     POP DE

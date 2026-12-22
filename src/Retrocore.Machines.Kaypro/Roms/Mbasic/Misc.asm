@@ -112,10 +112,10 @@
     ;; too.
     ;; Also: LEVDTB (GWBAS)
     KeepTypes:
-    LD DE,RNDINI                    ; the first seed
-    LD HL,RNDX
-    CALL MOVE                       ; RNDX = the seed again
-    LD HL,RNDCNT
+    LD DE,FirstRandomNumber         ; the first seed
+    LD HL,LastRandomNumber
+    CALL CopyFourBytes              ; LastRandomNumber = the seed again
+    LD HL,RandomNudgeCount
     XOR A
     LD [HL],A                       ; and the generator's three counters back to zero
     INC HL
@@ -173,7 +173,7 @@
     LD SP,HL
     LD HL,TemporaryDescriptors
     LD [NextTemporary],HL           ; no string temporaries
-    CALL CLROVC                     ; overflows print their message again
+    CALL ClearOverflowState         ; overflows print their message again
     CALL FinishPrinter              ; end any line on the printer
     CALL FinishPrint                ; output back to the console
     XOR A
@@ -433,7 +433,7 @@
     PUSH DE
     PUSH HL
     LD HL,SwapValue
-    CALL VMOVE                      ; SwapValue = the first value
+    CALL CopyNumber                 ; SwapValue = the first value
     LD HL,[ArraysStart]             ; to notice the variables moving
     EX [SP],HL
     CALL TestValueType
@@ -456,10 +456,10 @@
     POP HL
     EX [SP],HL                      ; HL = the first value, keep the text pointer
     PUSH DE
-    CALL VMOVE                      ; the second value into the first
+    CALL CopyNumber                 ; the second value into the first
     POP HL
     LD DE,SwapValue
-    CALL VMOVE                      ; the first value into the second
+    CALL CopyNumber                 ; the first value into the second
     POP HL
     RET
 .endproc
@@ -738,25 +738,25 @@
     INC HL
     OR A
     JP M,StepIntegerLoop
-    CALL MOVFM                      ; FAC = the STEP
+    CALL LoadSingle                 ; FAC = the STEP
     EX [SP],HL                      ; keep the entry pointer, HL = the variable
     PUSH HL
     LD A,[CheckingLoop]             ; FOR's check?
     OR A
-    JP NZ,CompareSingle
+    JP NZ,StoreAndCompare
     LD HL,ForStart
-    CALL MOVFM                      ; FAC = the first value
+    CALL LoadSingle                 ; FAC = the first value
     XOR A                           ; zero: do not add
     ;; Adds the variable to the STEP in the FAC, unless this is FOR's check, and compares it with the limit.
     ;; Also: NXTDO (GWBAS)
-    CompareSingle:
-    CALL NZ,FADDS                   ; FAC = the variable plus the STEP
+    StoreAndCompare:
+    CALL NZ,AddSingleAtHl           ; FAC = the variable plus the STEP
     POP HL
-    CALL MOVMF                      ; store it in the variable
+    CALL StoreSingle                ; store it in the variable
     POP HL                          ; the entry, at the limit
-    CALL MOVRM                      ; BCDE = the limit
+    CALL LoadBcde                   ; BCDE = the limit
     PUSH HL
-    CALL FCOMP                      ; A = the sign of the variable less the limit
+    CALL CompareSingle              ; A = the sign of the variable less the limit
     JP EndOrRepeatLoop
 .endproc
 
@@ -786,7 +786,7 @@
     ;; Adds the integer STEP in HL to the variable in DE.
     ;; Also: INXTDO (GWBAS)
     AddStep:
-    CALL IADD
+    CALL AddIntegers
     LD A,[ValueType]                ; single precision after an overflow
     CP $04
     JP Z,OverflowError
@@ -807,7 +807,7 @@
     LD D,[HL]
     INC HL
     EX [SP],HL                      ; keep the entry pointer, HL = the value
-    CALL ICOMP                      ; A = the sign of the value less the limit
+    CALL CompareIntegers            ; A = the sign of the value less the limit
 .endproc
 
 ;; Ends the loop if the variable passed its limit, else continues after the FOR statement.
@@ -820,7 +820,7 @@
     POP HL
     POP BC
     SUB B                           ; zero when the variable is past the limit
-    CALL MOVRM                      ; DE = the FOR's line, BC = its text
+    CALL LoadBcde                   ; DE = the FOR's line, BC = its text
     JP Z,FinishLoop
     EX DE,HL
     LD [CurrentLine],HL             ; back to the FOR's line

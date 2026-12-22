@@ -297,7 +297,7 @@
         "The Intel 8085.",
         "The Zilog Z80, which also runs 8080 code.",
         "The Motorola 6809.",
-        "The Hitachi 6309, which also runs 6809 code. A Color Computer target whose code is for it has it in the 6809's place.",
+        "The Hitachi 6309, which also runs 6809 code. A Color Computer or Dragon target whose code is for it has it in the 6809's place.",
         "The Motorola 6800, whose code the 6809 does not run.",
         "The Motorola 68000, as the Lisa and the Macintosh run it.",
         "The Texas Instruments TMS 9900, as the TI-99/4A runs it."
@@ -324,7 +324,7 @@
       "enum": [
         "apple2-iie-enhanced", "apple2-iie", "apple2-iiplus", "apple2-ii", "apple3", "apple3-plus",
         "trs80-model1-level2", "trs80-model1-level1", "trs80-model3", "trs80-model3-level1", "trs80-model4",
-        "trs80-model4p", "trs80-model2", "trs80-model12", "trs80-model16", "trs80-model100", "tandy102", "apple1", "coco1", "coco2", "coco3",
+        "trs80-model4p", "trs80-model2", "trs80-model12", "trs80-model16", "trs80-model100", "tandy102", "apple1", "coco1", "coco2", "coco3", "dragon32",
         "pet2001-basic2", "pet2001", "pet4032", "pet4032-business", "vic20", "c64", "c128", "bbcb", "bbca", "atari800", "atari400",
         "atari1200xl", "atari600xl", "atari800xl", "atari65xe", "atari130xe",
         "altair", "osi400-6502", "osi400-6800", "kaypro2", "kaypro4", "lisa", "mac128k", "mac512k", "mac512ke", "macplus", "macse", "colecovision", "adam", "ti99-4a"

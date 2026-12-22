@@ -4,8 +4,8 @@ Retrocore's Color Computer is [`CocoMachine`](../src/Retrocore.Machines.Coco/Coc
 6809E with the CoCo 1, 2 or 3's memory map, video, keyboard, joysticks, cassette, sound and cartridge port, and
 optionally the disk controller cartridge. The three Color Computers are variants of one machine, chosen by
 [`CocoConfiguration`](../src/Retrocore.Machines.Coco/CocoConfiguration.cs)'s `Model`. This guide covers what it
-emulates, its ROMs, and how to debug on it. The Dragon and the Color Computer's clones are
-[planned](backlog/CocoCompatibles.md); the machine class runs the Dragon 32 already, but nothing launches it yet.
+emulates, its ROMs, and how to debug on it. The machine class runs the [Dragon 32](Dragon.md) too; other Dragons and the
+Color Computer's clones are [planned](backlog/CocoCompatibles.md).
 
 ## The machine
 
@@ -47,6 +47,10 @@ CB2 select, while PIA 1's CB2 enables sound.
 back as the tape it would have made. It is a changed tape, saved to its CAS file and kept in the recovery journal as the
 Model I's is ([Trs80ModelI.md](Trs80ModelI.md)); the recorder adds each byte as it completes. A `.cas` plays half a
 second of silence before each leader, after the trailer that ends the block before it, where CSAVE stops the motor.
+Many `.cas` files have had their leaders cut to a few bytes or none, which Color BASIC cannot read in real time: it stops the
+motor after the name block, and the data would pass before it listens again. So where Color BASIC writes a leader of 128
+`$55` bytes, before a name block, after one, and before each block of a file with gaps, and the file has fewer, the
+recorder plays the rest too, with the trailer before it where that is gone. The file and the tape's position do not change.
 
 `.wav` recordings play as sound, on every model. A WAV file is read whatever its name: PCM of 8, 16, 24 or 32 bits or
 32-bit float, mono or stereo (the channel with the most signal plays), at any rate

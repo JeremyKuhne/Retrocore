@@ -1317,7 +1317,7 @@ internal sealed partial class DebugSession
             DebugMachines.Apple2gs => LaunchApple2gs(args, loads),
             DebugMachines.Apple3 => Apple3DebugTarget.Launch(args),
             DebugMachines.Apple1 => LaunchApple1(args, loads || args.String("basic") is not null),
-            DebugMachines.Coco => LaunchCoco(args, loads),
+            DebugMachines.Coco or DebugMachines.Dragon => LaunchCoco(args, loads),
             DebugMachines.Pet => LaunchPet(args, loads),
             DebugMachines.Vic20 => LaunchVic20(args, loads),
             DebugMachines.C64 => LaunchC64(args, loads),
@@ -1773,7 +1773,7 @@ internal sealed partial class DebugSession
         return target;
     }
 
-    // A program on a Color Computer calls Color BASIC's routines through RAM hooks it sets up as it starts, so the
+    // A program on a Color Computer or a Dragon calls Color BASIC's routines through RAM hooks it sets up as it starts, so the
     // ROM runs first; Disk BASIC takes longer, as it resets the drives.
     private static CocoDebugTarget LaunchCoco(JsonObject args, bool loads)
     {

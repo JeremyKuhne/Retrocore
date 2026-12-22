@@ -50,7 +50,40 @@ public class CocoPeripheralTests
         machine.Cassette.Play(new CassetteImage(CocoTape.Write("U55", 0x3000, program, 0x3000)), "test");
         CocoMachineTests.Type(machine, "cloadm\r");
         RunSeconds(machine, 8, MediaSpeed.Normal);
-        CocoMachineTests.Screen(machine).Should().Contain("F U55").And.NotContain("I/O ERROR");
+        CocoMachineTests.Screen(machine).Should().Contain("F U55").And.NotContain("IO ERROR");
+        Enumerable.Range(0, program.Length).Select(offset => machine.Bus.Peek((ushort)(0x3000 + offset))).Should().Equal(program);
+    }
+
+    /// <summary>
+    ///  CLOADM reads a tape whose leaders were cut short, as many <c>.cas</c> files' are: the player plays whole ones
+    ///  where Color BASIC writes them.
+    /// </summary>
+    /// <param name="first">The <c>$55</c> bytes left before the name block.</param>
+    /// <param name="second">
+    ///  Those left before the data, with the name block's trailer; with none, the trailer is gone too.
+    /// </param>
+    [TestMethod]
+    [DataRow(15, 1)]
+    [DataRow(1, 20)]
+    [DataRow(0, 32)]
+    [DataRow(128, 33)]
+    [DataRow(40, 50)]
+    [DataRow(1, 0)]
+    public void CloadmReadsATapeWithItsLeadersCutShort(int first, int second)
+    {
+        byte[] program = [.. Enumerable.Range(0, 300).Select(at => (byte)(at * 7))];
+        ReadOnlySpan<byte> whole = CocoTape.Write("CUT", 0x3000, program, 0x3000);
+
+        // The leader, then the name block of 3 bytes, 15 and a checksum, then its trailer and the second leader.
+        ReadOnlySpan<byte> name = whole[129..][..19];
+        int data = 129 + 19 + 130;
+        whole[data].Should().Be(0x3C);
+        byte[] leader = [.. Enumerable.Repeat((byte)0x55, 128)];
+        CocoMachine machine = Boot();
+        machine.Cassette.Play(new CassetteImage([.. leader[..first], .. name, .. leader[..second], .. whole[data..]]), "test");
+        CocoMachineTests.Type(machine, "cloadm\r");
+        RunSeconds(machine, 8, MediaSpeed.Normal);
+        CocoMachineTests.Screen(machine).Should().ContainEquivalentOf("F CUT").And.NotContain("IO ERROR");
         Enumerable.Range(0, program.Length).Select(offset => machine.Bus.Peek((ushort)(0x3000 + offset))).Should().Equal(program);
     }
 

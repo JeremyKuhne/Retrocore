@@ -110,6 +110,7 @@ const screens: Record<string, string> = {
     "trs80-model3": "trs80-model1", "trs80-model4": "trs80-model1", altair: "trs80-model1", "trs80-model2": "apple2",
     osi400: "trs80-model1",
     pet: "trs80-model1",
+    dragon: "coco",
     vic20: "coco",
     c64: "coco",
     c128: "coco",

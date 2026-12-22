@@ -77,22 +77,24 @@ internal static class ImageEdits
     internal static IReadOnlyCollection<ImageEdit> Redo(ImageEdit edit) => Step(edit, each => each.NextUndone, each => each.Redo(), "Redo");
 
     /// <summary>
-    ///  Brings back images that a window left with changes, but for one that has changes here already.
+    ///  Brings back the images that a window left with changes, as one change to undo: a file moved between two of them
+    ///  could else be left on neither. An image that has changes here already is left alone.
     /// </summary>
     /// <param name="images">The images.</param>
-    /// <returns>The paths of those that have changes here.</returns>
-    internal static IReadOnlyList<string> Recover(IEnumerable<UnsavedImage> images)
+    /// <returns>Those left alone.</returns>
+    internal static IReadOnlyList<UnsavedImage> Recover(IEnumerable<UnsavedImage> images)
     {
-        List<string> changed = [];
+        List<UnsavedImage> changed = [];
+        List<ImageEdit> together = [];
         foreach (UnsavedImage image in images)
         {
             if (Find(image.Path) is { IsChanged: true })
             {
-                changed.Add(image.Path);
+                changed.Add(image);
                 continue;
             }
 
-            s_edits[Key(image.Path)] = ImageEdit.Recovered(image);
+            s_edits[Key(image.Path)] = ImageEdit.Recovered(image, together);
         }
 
         return changed;

@@ -44,9 +44,13 @@ public class UnsavedImagesTests
         UnsavedImages.Left().Should().BeEmpty("another window has it");
         left.Images.Select(image => (Path.GetFileName(image.Path), image.Bytes[0])).Should().BeEquivalentTo([("a.dsk", (byte)9), ("b.dsk", (byte)6)]);
 
-        // Not answered: it is there the next time.
+        // Not answered: it is there the next time, and so is what is left of it when only some came back.
         left.Dispose();
         left = UnsavedImages.Left().Should().ContainSingle().Subject;
+        left.Keep([left.Images.Single(image => image.Path == second.Path)]);
+        left.Dispose();
+        left = UnsavedImages.Left().Should().ContainSingle().Subject;
+        left.Images.Should().ContainSingle().Which.Bytes.Should().Equal(6);
         left.Discard();
         UnsavedImages.Left().Should().BeEmpty();
     }
@@ -79,7 +83,7 @@ public class UnsavedImagesTests
     public void AnImageComesBack()
     {
         UnsavedImage kept = Changed("a.dsk", [1, 2, 3], [1, 2, 4]).Unsaved;
-        ImageEdit back = ImageEdit.Recovered(kept);
+        ImageEdit back = ImageEdit.Recovered(kept, []);
         back.IsChanged.Should().BeTrue();
         back.Bytes.Should().Equal(1, 2, 4);
         back.Undo();
@@ -89,18 +93,66 @@ public class UnsavedImagesTests
         back.Save().Write.Outcome.Should().Be("written");
 
         File.WriteAllBytes(kept.Path, [7, 7, 7]);
-        ImageEdit other = ImageEdit.Recovered(kept);
+        ImageEdit other = ImageEdit.Recovered(kept, []);
         other.IsChanged.Should().BeTrue();
         other.LastDone.Should().BeNull();
         other.Save().Write.Outcome.Should().Be("conflict");
         File.ReadAllBytes(kept.Path).Should().Equal(7, 7, 7);
 
         File.Delete(kept.Path);
-        ImageEdit gone = ImageEdit.Recovered(kept);
+        ImageEdit gone = ImageEdit.Recovered(kept, []);
         gone.Bytes.Should().Equal(1, 2, 4);
         ImageWrite write = gone.Save().Write;
         write.Outcome.Should().Be("conflict");
         write.Revision.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  Images brought back together are one change, and one whose file cannot be read hides no other.
+    /// </summary>
+    [TestMethod]
+    public void ImagesComeBackAsOneChange()
+    {
+        ImageEdit first = Changed("a.dsk", [1], [2]);
+        ImageEdit second = Changed("b.dsk", [3], [4]);
+        List<ImageEdit> together = [];
+        ImageEdit[] back = [ImageEdit.Recovered(first.Unsaved, together), ImageEdit.Recovered(second.Unsaved, together)];
+        together.Should().Equal(back);
+        back.Select(edit => edit.LastDone?.Images).Should().AllBeEquivalentTo(together);
+
+        // A folder in its place stands for a file that does not read.
+        File.Delete(second.Path);
+        Directory.CreateDirectory(second.Path);
+        UnsavedImages stopped = new();
+        stopped.Keep([first.Unsaved, second.Unsaved]);
+        stopped.Dispose();
+        UnsavedImages left = UnsavedImages.Left().Should().ContainSingle().Subject;
+        left.Images.Should().HaveCount(2);
+        ImageEdit.Recovered(left.Images.Last(), []).Bytes.Should().Equal(4);
+        left.Discard();
+    }
+
+    /// <summary>
+    ///  Images that cannot be kept leave those kept before, and nothing of their own.
+    /// </summary>
+    [TestMethod]
+    public void AFailedKeepLeavesTheOneBefore()
+    {
+        ImageEdit edit = Changed("a.dsk", [1], [2]);
+        UnsavedImages window = new();
+        window.Keep([edit.Unsaved]);
+        string folder = Directory.EnumerateDirectories(Path.Join(LocalData.Root, "Unsaved Images"))
+            .Single(folder => File.Exists(Path.Join(folder, "1.image")));
+
+        // A folder where the third image's file goes stops the write, after the second's is written.
+        Directory.CreateDirectory(Path.Join(folder, "3.image"));
+        UnsavedImage[] images = [Changed("b.dsk", [3], [4]).Unsaved, Changed("c.dsk", [5], [6]).Unsaved];
+        ((Action)(() => window.Keep(images))).Should().Throw<Exception>().Which.Should().Match(thrown => thrown is IOException || thrown is UnauthorizedAccessException);
+        Directory.EnumerateFiles(folder).Select(Path.GetFileName).Should().BeEquivalentTo(["images.json", "window.lock", "1.image"]);
+        window.Dispose();
+        UnsavedImages left = UnsavedImages.Left().Should().ContainSingle().Subject;
+        left.Images.Should().ContainSingle().Which.Bytes.Should().Equal(2);
+        left.Discard();
     }
 
     private ImageEdit Changed(string name, byte[] before, byte[] after)

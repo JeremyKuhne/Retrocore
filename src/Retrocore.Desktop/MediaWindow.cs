@@ -1323,7 +1323,12 @@ internal sealed class MediaWindow : Window
             left = await Task.Run(UnsavedImages.Left);
             foreach (UnsavedImages window in left)
             {
-                if (await BringBack(window.Images)) { await Task.Run(window.Discard); }
+                IReadOnlyCollection<UnsavedImage> still = await BringBack(window.Images);
+                await Task.Run(() =>
+                {
+                    if (still.Count == 0) { window.Discard(); }
+                    else { window.Keep(still); }
+                });
             }
         }
         catch (OperationCanceledException)
@@ -1340,30 +1345,40 @@ internal sealed class MediaWindow : Window
         }
     }
 
-    // Asks about the images one window left, and brings them back or not. Gives whether they need be kept no longer.
-    private async Task<bool> BringBack(IReadOnlyCollection<UnsavedImage> images)
+    // Asks about the images one window left, and brings them back or not. Gives those to keep for the next time.
+    private async Task<IReadOnlyCollection<UnsavedImage>> BringBack(IReadOnlyCollection<UnsavedImage> images)
     {
-        string names = Names([.. images.Select(image => Path.GetFileName(image.Path))]);
         string? answer = await Dialog.Ask(
             _overlay,
-            $"Retrocore stopped with changes to {names} that were not saved. Bring them back?",
+            $"Retrocore stopped with changes to {NamesOf(images)} that were not saved. Bring them back?",
             ["Bring Back", "Discard"]).WaitAsync(_closed.Token);
 
-        if (answer != "Bring Back") { return answer is not null; }
-        IReadOnlyList<string> changed = await Task.Run(() => ImageEdits.Recover(images));
-        foreach (UnsavedImage image in images) { await Changed(image.Path); }
+        if (answer != "Bring Back") { return answer is null ? images : []; }
+        IReadOnlyCollection<UnsavedImage> still = images;
 
-        // Kept as this window's own before the other's are deleted.
-        await _keeping;
-        if (changed.Count != 0)
+        // As work, so that the window does not close, or change an image, before they are back.
+        await Work(async () =>
         {
-            Notify($"{Names([.. changed.Select(Path.GetFileName).OfType<string>()])} has other changes here, so those from before are still kept, for the next time.", "warning");
-            return false;
-        }
+            IReadOnlyList<UnsavedImage> changed = await Task.Run(() => ImageEdits.Recover(images));
+            foreach (UnsavedImage image in images) { await Changed(image.Path); }
 
-        if (_notKept) { return false; }
-        Notify($"The changes to {names} are back, not saved yet. The images are under Unsaved.", "info");
-        return true;
+            // Kept as this window's own before the other's are deleted.
+            await _keeping;
+            if (!_notKept) { still = changed; }
+            if (changed.Count != images.Count)
+            {
+                Notify($"The changes to {NamesOf(images.Except(changed))} are back, not saved yet. The images are under Unsaved.", "info");
+            }
+
+            if (changed.Count != 0)
+            {
+                Notify($"{NamesOf(changed)} has other changes here, so those from before are still kept, for the next time.", "warning");
+            }
+        });
+
+        return still;
+
+        static string NamesOf(IEnumerable<UnsavedImage> images) => Names([.. images.Select(image => Path.GetFileName(image.Path))]);
     }
 
     // The first few names of a list.

@@ -77,7 +77,7 @@ internal sealed class UnsavedImages : DisposableBase
 
                 left.Add(images);
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+            catch (Exception exception) when (IsUnreadable(exception))
             {
                 // Another window's, or one that does not read, which is left as it is.
                 held?.Dispose();
@@ -100,31 +100,51 @@ internal sealed class UnsavedImages : DisposableBase
             if (_ended || (images.Count == 0 && _files.Count == 0)) { return; }
             Directory.CreateDirectory(_folder);
             _lock ??= Take(_folder);
+            Dictionary<UnsavedImage, string> old = _files;
             Dictionary<UnsavedImage, string> files = [];
-            JsonArray list = [];
-            foreach (UnsavedImage image in images)
+            try
             {
-                // An image's bytes are never changed in place, so one kept already is known by its array.
-                string? file = _files.FirstOrDefault(kept => ReferenceEquals(kept.Key.Bytes, image.Bytes)).Value;
-                if (file is null)
+                JsonArray list = [];
+                foreach (UnsavedImage image in images)
                 {
-                    file = $"{++_next}.image";
-                    AtomicFile.WriteAllBytes(Path.Join(_folder, file), image.Bytes);
+                    // An image's bytes are never changed in place, so one kept already is known by its array.
+                    string? file = old.FirstOrDefault(each => ReferenceEquals(each.Key.Bytes, image.Bytes)).Value;
+                    bool isNew = file is null;
+                    file ??= $"{++_next}.image";
+                    files.Add(image, file);
+                    if (isNew)
+                    {
+                        AtomicFile.WriteAllBytes(Path.Join(_folder, file), image.Bytes);
+                    }
+
+                    list.Add((JsonNode)new JsonObject
+                    {
+                        ["path"] = image.Path,
+                        ["revision"] = image.Revision.ToJson(),
+                        ["file"] = file
+                    });
                 }
 
-                files.Add(image, file);
-                list.Add((JsonNode)new JsonObject
-                {
-                    ["path"] = image.Path,
-                    ["revision"] = image.Revision.ToJson(),
-                    ["file"] = file
-                });
+                JsonObject kept = new() { ["images"] = list };
+                AtomicFile.WriteAllText(Path.Join(_folder, ListFile), kept.ToJsonString());
+                _files = files;
             }
+            finally
+            {
+                // Those the list no longer names, or, when it was not written, those it does not name yet.
+                IEnumerable<string> unlisted = _files == files ? old.Values.Except(files.Values) : files.Values.Except(old.Values);
+                foreach (string file in unlisted) { Delete(file); }
+            }
+        }
 
-            AtomicFile.WriteAllText(Path.Join(_folder, ListFile), new JsonObject { ["images"] = list }.ToJsonString());
-            IEnumerable<string> old = _files.Values.Except(files.Values);
-            _files = files;
-            foreach (string file in old) { File.Delete(Path.Join(_folder, file)); }
+        // One that stays takes room until the folder is deleted, and nothing else.
+        void Delete(string file)
+        {
+            try
+            {
+                File.Delete(Path.Join(_folder, file));
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
         }
     }
 
@@ -163,6 +183,10 @@ internal sealed class UnsavedImages : DisposableBase
     private static FileStream Take(string folder) =>
         new(Path.Join(folder, LockFile), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
 
+    private static bool IsUnreadable(Exception exception) =>
+        exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException
+            || exception is InvalidOperationException or FormatException or ArgumentException;
+
     private void Read()
     {
         string path = Path.Join(_folder, ListFile);
@@ -184,8 +208,20 @@ internal sealed class UnsavedImages : DisposableBase
             }
 
             byte[] bytes = File.ReadAllBytes(Path.Join(_folder, kept));
-            if (FileRevision.Of(file, bytes).SameAs(FileRevision.Read(file))) { continue; }
-            _files.Add(new(file, FileRevision.FromJson(revision), bytes), kept);
+            if (!IsSaved(file, bytes)) { _files.Add(new(file, FileRevision.FromJson(revision), bytes), kept); }
+        }
+
+        static bool IsSaved(string path, byte[] bytes)
+        {
+            try
+            {
+                return FileRevision.Of(path, bytes).SameAs(FileRevision.Read(path));
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Such as one on a server that cannot be reached now.
+                return false;
+            }
         }
     }
 }

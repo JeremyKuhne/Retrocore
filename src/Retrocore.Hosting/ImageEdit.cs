@@ -37,30 +37,36 @@ internal sealed class ImageEdit
     /// <param name="bytes">Its bytes, just read.</param>
     /// <exception cref="IOException">Its file cannot be looked at.</exception>
     /// <exception cref="UnauthorizedAccessException">Its file cannot be looked at.</exception>
-    internal ImageEdit(string path, byte[] bytes)
+    internal ImageEdit(string path, byte[] bytes) : this(path, bytes, FileRevision.Of(path, bytes)) { }
+
+    private ImageEdit(string path, byte[] bytes, FileRevision revision)
     {
         Path = System.IO.Path.GetFullPath(path);
         Bytes = bytes;
-        _revision = FileRevision.Of(Path, bytes);
+        _revision = revision;
     }
 
     /// <summary>
-    ///  Brings back an image with changes that were not saved. They are one change to undo, when the file is still as it
-    ///  was; when it is not, there is nothing to undo them to, and saving asks about the file there now.
+    ///  Brings back an image with changes that were not saved. They are one change to undo, unless the file is another
+    ///  now, or cannot be read: there is then nothing to undo them to, and saving asks about the file there.
     /// </summary>
     /// <param name="image">The image as it was kept.</param>
+    /// <param name="images">The images brought back as one with it, which it joins when it can be undone.</param>
     /// <returns>The image.</returns>
-    internal static ImageEdit Recovered(UnsavedImage image)
+    internal static ImageEdit Recovered(UnsavedImage image, List<ImageEdit> images)
     {
-        byte[]? file = File.Exists(image.Path) ? File.ReadAllBytes(image.Path) : null;
-        if (file is not null && FileRevision.Of(image.Path, file).SameAs(image.Revision))
+        try
         {
-            ImageEdit edit = new(image.Path, file);
-            edit.Apply("Recovered Changes", image.Bytes);
-            return edit;
+            ImageEdit edit = new(image.Path, File.ReadAllBytes(image.Path));
+            if (edit._revision.SameAs(image.Revision))
+            {
+                edit.Apply("Recovered Changes", image.Bytes, images);
+                return edit;
+            }
         }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
 
-        return new(image.Path, image.Bytes) { _revision = image.Revision, _savedAt = -1 };
+        return new(image.Path, image.Bytes, image.Revision) { _savedAt = -1 };
     }
 
     /// <summary>

@@ -133,7 +133,7 @@ public sealed class Apple2gsDebugTargetTests
     [TestMethod]
     public void MissingRomsAreTheModels() => WithRoms((args, folder) =>
     {
-        Apple2gsDebugTarget.MissingRoms(null, args).Should().BeNull();
+        Apple2gsDebugTarget.MissingRoms(model: null, args).Should().BeNull();
         Apple2gsDebugTarget.MissingRoms("rom01", args).Should().BeNull();
         Apple2gsDebugTarget.MissingRoms("rom03", args).Should().BeNull();
         const string Missing = "342-0077-a is missing; romDirectory needs MAME's apple2gsr0 set unzipped";

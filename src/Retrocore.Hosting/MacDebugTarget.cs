@@ -150,6 +150,18 @@ internal sealed partial class MacDebugTarget
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The Toolbox's or Operating System's routine that the caller's trap word calls.
+    ///  </para>
+    /// </remarks>
+    public override string? SystemCallMade(in DebugFrame caller) =>
+        MacTraps.Name((ushort)((Peek(caller.ProgramCounter) << 8) | Peek(caller.ProgramCounter + 1)));
+
+    /// <inheritdoc/>
+    public override string? SystemCallWord(ushort word) => MacTraps.Name(word);
+
     /// <inheritdoc cref="IProgramLoader.Load"/>
     /// <remarks>
     ///  <para>

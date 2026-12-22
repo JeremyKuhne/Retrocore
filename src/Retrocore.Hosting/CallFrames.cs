@@ -37,6 +37,14 @@ namespace Retrocore.Hosting;
 ///   frame's stack can be reused, so only its return address changing loses it, checked as of the instruction that
 ///   changed it.
 ///  </para>
+///  <para>
+///   A tracker whose CPU's routines return through a register, as the 68000's do, may say that a pull of the address
+///   into one holds the frame instead (<see cref="Hold"/>). No stack pointer ends or suspends it then: it returns when
+///   the tracker says so, goes back on the stack when the routine puts its address there, and is lost with a frame that
+///   called it, or when the call is made again from the same place. The tracker also says when an active frame returned
+///   that no register holds: its routine copied the address to a register, wrote a result over it on the stack, and
+///   returned through the register with the result still there.
+///  </para>
 /// </remarks>
 internal sealed class CallFrames
 {
@@ -166,7 +174,15 @@ internal sealed class CallFrames
         for (int i = _frames.Count - 1; i >= 0; i--)
         {
             ref readonly CallFrame existing = ref CollectionsMarshal.AsSpan(_frames)[i];
-            if (existing.Stack == stack && Overlaps(in existing, slot, returnBytes, wrapsPage))
+            if (existing.Stack != stack) { continue; }
+            if (existing.HeldIn is not null)
+            {
+                // A call made again from the same place, with the stack as it was, is made by a routine that is
+                // running, so the one before, still held in a register, never came back.
+                bool again = existing.Slot == slot && existing.Caller.ProgramCounter == caller.ProgramCounter;
+                if (again) { LoseHeld(i, stack); }
+            }
+            else if (Overlaps(in existing, slot, returnBytes, wrapsPage))
             {
                 End(i, FrameEnding.Lost);
             }
@@ -194,6 +210,95 @@ internal sealed class CallFrames
     }
 
     /// <summary>
+    ///  Holds the frame whose return address is at the stack pointer in a register, for an instruction that pulls it
+    ///  there; called before <see cref="Moved"/> follows the pull. Its routine is running, so those it called that were
+    ///  still held in registers are lost.
+    /// </summary>
+    /// <param name="slot">Where the pull reads.</param>
+    /// <param name="stack">The stack in use.</param>
+    /// <param name="register">The register, as the tracker numbers them.</param>
+    internal void Hold(int slot, int stack, int register)
+    {
+        if (On(slot, stack) is int index)
+        {
+            LoseHeld(index + 1, stack);
+            _frames[index] = _frames[index] with { HeldIn = register };
+            _version++;
+        }
+    }
+
+    /// <summary>
+    ///  Follows an instruction that moves a return address within the stack; called before <see cref="Moved"/> follows
+    ///  its pull.
+    /// </summary>
+    /// <param name="slot">Where it reads the address.</param>
+    /// <param name="stack">The stack in use.</param>
+    /// <param name="to">Where it writes it.</param>
+    internal void Relocate(int slot, int stack, int to)
+    {
+        if (On(slot, stack) is int index) { Place(index, to); }
+    }
+
+    /// <summary>
+    ///  Puts a frame's return address back on the stack from its register. Its routine is running, so those it called
+    ///  that were still held in registers are lost.
+    /// </summary>
+    /// <param name="index">The frame's index.</param>
+    /// <param name="slot">Where its first byte is now.</param>
+    internal void Release(int index, int slot)
+    {
+        LoseHeld(index + 1, _frames[index].Stack);
+        Place(index, slot);
+    }
+
+    /// <summary>
+    ///  Ends a frame, as its routine returned through a register.
+    /// </summary>
+    /// <param name="index">The frame's index.</param>
+    /// <param name="stackPointer">The stack pointer now.</param>
+    /// <param name="stack">The stack in use.</param>
+    internal void ReturnAt(int index, int stackPointer, int stack) => Return(index, stackPointer, stack);
+
+    /// <summary>
+    ///  Ends a frame that was no call, but the push of an address, whose bytes an instruction, a load of the stack
+    ///  pointer among them, takes off the stack;
+    ///  called before <see cref="Moved"/> follows it, which would lose the frames above it.
+    /// </summary>
+    /// <param name="index">The frame's index.</param>
+    internal void Drop(int index) => End(index, FrameEnding.Returned);
+
+    // Ends the frames held in registers from an index on.
+    private void LoseHeld(int from, int stack)
+    {
+        for (int i = _frames.Count - 1; i >= from; i--)
+        {
+            ref readonly CallFrame frame = ref CollectionsMarshal.AsSpan(_frames)[i];
+            if (frame.Stack == stack && frame.HeldIn is not null) { End(i, FrameEnding.Lost); }
+        }
+    }
+
+    // The frame on a stack whose return address is at an address.
+    private int? On(int slot, int stack)
+    {
+        int index = _frames.FindLastIndex(frame => frame.Stack == stack && frame.Slot == slot && frame.HeldIn is null);
+        return index < 0 ? null : index;
+    }
+
+    private void Place(int index, int slot)
+    {
+        slot &= _stackMask;
+        int last = slot + _frames[index].ReturnBytes - 1;
+        _frames[index] = _frames[index] with
+        {
+            HeldIn = null,
+            Slot = slot,
+            Top = (_pointsAtLastByte ? last : last - 1) & _stackMask
+        };
+
+        _version++;
+    }
+
+    /// <summary>
     ///  Follows an instruction's or a response's move of the stack pointer, ending the frames it popped.
     /// </summary>
     /// <param name="before">The stack pointer before.</param>
@@ -211,7 +316,8 @@ internal sealed class CallFrames
             for (int i = _frames.Count - 1; i >= 0; i--)
             {
                 ref readonly CallFrame frame = ref CollectionsMarshal.AsSpan(_frames)[i];
-                if (frame.Stack != stack || !Holds(before, frame.Top) || Holds(after, frame.Top)) { continue; }
+                if (frame.Stack != stack || frame.HeldIn is not null) { continue; }
+                if (!Holds(before, frame.Top) || Holds(after, frame.Top)) { continue; }
 
                 Return(i, after, stack);
             }
@@ -417,7 +523,7 @@ internal sealed class CallFrames
         for (int i = _frames.Count - 1; i >= 0; i--)
         {
             ref readonly CallFrame frame = ref CollectionsMarshal.AsSpan(_frames)[i];
-            if (!IsSuspended(in frame, stackPointer, stack)) { continue; }
+            if (frame.HeldIn is not null || !IsSuspended(in frame, stackPointer, stack)) { continue; }
             if (!_intact(in frame))
             {
                 End(i, FrameEnding.Lost);
@@ -468,6 +574,7 @@ internal sealed class CallFrames
     internal bool IsSuspended(in CallFrame frame, int stackPointer, int stack)
     {
         if (frame.Stack != stack) { return true; }
+        if (frame.HeldIn is not null) { return false; }
         byte? page = ReturnPage(frame);
         bool holdsLast = page is null
             ? Holds(stackPointer, frame.Top)
@@ -660,11 +767,14 @@ internal sealed class CallFrames
 
     private void Return(int index, int stackPointer, int stack)
     {
-        // A return abandons younger frames on that stack which are not held after it.
+        // A return abandons younger frames on that stack which are not on it after it, or are held in a register.
         for (int inner = _frames.Count - 1; inner > index; inner--)
         {
             ref readonly CallFrame frame = ref CollectionsMarshal.AsSpan(_frames)[inner];
-            if (frame.Stack == stack && IsSuspended(in frame, stackPointer, stack)) { End(inner, FrameEnding.Lost); }
+            if (frame.Stack == stack && (frame.HeldIn is not null || IsSuspended(in frame, stackPointer, stack)))
+            {
+                End(inner, FrameEnding.Lost);
+            }
         }
 
         End(index, FrameEnding.Returned);
@@ -673,7 +783,17 @@ internal sealed class CallFrames
     private void End(int index, FrameEnding ending)
     {
         if (CollectionsMarshal.AsSpan(_frames)[index].Identity == _watched) { _ending ??= ending; }
+        int stack = _frames[index].Stack;
         _frames.RemoveAt(index);
         _version++;
+
+        // The calls it made that are held in registers are now next, and nothing else would end them.
+        while (ending == FrameEnding.Lost
+            && index < _frames.Count
+            && _frames[index].Stack == stack
+            && _frames[index].HeldIn is not null)
+        {
+            End(index, FrameEnding.Lost);
+        }
     }
 }

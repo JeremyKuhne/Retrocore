@@ -198,6 +198,14 @@ internal interface IDebugProcessor : IDebugMemory
     string? SystemCallMade(in DebugFrame caller);
 
     /// <summary>
+    ///  Writes the operating system call a word makes that the CPU has no instruction for, such as the Macintosh's
+    ///  <c>_GetNextEvent</c>, for the disassembly.
+    /// </summary>
+    /// <param name="word">The word.</param>
+    /// <returns>The call, or null when the word makes none.</returns>
+    string? SystemCallWord(ushort word);
+
+    /// <summary>
     ///  Sets the beam positions scanline breakpoints stop at, replacing any before.
     /// </summary>
     /// <remarks>

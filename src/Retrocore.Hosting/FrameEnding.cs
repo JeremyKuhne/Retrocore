@@ -10,7 +10,7 @@ namespace Retrocore.Hosting;
 internal enum FrameEnding
 {
     /// <summary>
-    ///  Its return address was popped.
+    ///  Its return address was popped, or its routine returned through a register that held it.
     /// </summary>
     Returned,
 

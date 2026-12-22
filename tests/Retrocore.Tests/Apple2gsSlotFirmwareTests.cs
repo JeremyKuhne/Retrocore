@@ -18,10 +18,20 @@ namespace Retrocore.Tests;
 [TestClass]
 public class Apple2gsSlotFirmwareTests
 {
-    // Where the tests put a call's list and a program.
-    private const uint List = 0x380, Program = 0x300;
+    /// <summary>
+    ///  Where the tests put a call's list of parameters.
+    /// </summary>
+    internal const uint List = 0x380;
 
-    private static Apple2gsMachine Applesoft(Apple2gsRomVersion version)
+    // Where the tests put a program.
+    private const uint Program = 0x300;
+
+    /// <summary>
+    ///  Starts a machine without a disk, up to AppleSoft's prompt.
+    /// </summary>
+    /// <param name="version">The ROM.</param>
+    /// <returns>The machine.</returns>
+    internal static Apple2gsMachine Applesoft(Apple2gsRomVersion version)
     {
         Apple2gsMachine machine = Apple2gsRoms.LoadMachineOrSkip(version);
         machine.RunUntil("Check startup device!");
@@ -109,13 +119,24 @@ public class Apple2gsSlotFirmwareTests
         }
     }
 
-    private static void Poke(Apple2gsMachine machine, uint address, ReadOnlySpan<byte> values)
+    /// <summary>
+    ///  Writes bytes to a machine's memory.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="address">The address of the first byte.</param>
+    /// <param name="values">The bytes.</param>
+    internal static void Poke(Apple2gsMachine machine, uint address, ReadOnlySpan<byte> values)
     {
         for (int i = 0; i < values.Length; i++) { machine.Bus.Poke(address + (uint)i, values[i]).Should().BeTrue(); }
     }
 
-    // Runs a program in emulation mode, up to a JMP to itself after it, and gives A and the carry.
-    private static (byte Error, bool Carry) Run(Apple2gsMachine machine, ReadOnlySpan<byte> program)
+    /// <summary>
+    ///  Runs a program in emulation mode, up to a <c>JMP</c> to itself after it.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="program">The program.</param>
+    /// <returns>A, which has a call's error, and the carry.</returns>
+    internal static (byte Error, bool Carry) Run(Apple2gsMachine machine, ReadOnlySpan<byte> program)
     {
         uint end = Program + (uint)program.Length;
         Poke(machine, Program, [.. program, 0x4C, (byte)end, (byte)(end >> 8)]);

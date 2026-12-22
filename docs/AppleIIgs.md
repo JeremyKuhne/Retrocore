@@ -155,6 +155,13 @@ It has BASIC's output, input and terminal mode, the commands, Pascal's entries, 
 that the serial chip's interrupts fill and empty. [Its log](conversions/Apple2gsSerial.md) lists where it differs from
 the *Firmware Reference*.
 
+## The 3.5-inch disk firmware
+
+ROM 01's driver of the 3.5-inch drives, which SmartPort calls, is
+[`Apple2gsDisk35.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsDisk35.asm): `$5600`-`$653F` of bank `$FF`. It has the
+commands, formatting, the hooks and marks that a program can change, and reading and writing the fields of a track.
+[Its log](conversions/Apple2gsDisk35.md) lists where it differs from the *Firmware Reference*.
+
 ## The slots' pages
 
 ROM 01's pages of slots 4 to 7 have their source too,
@@ -187,6 +194,6 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 ## What is not there yet
 
 - A source of the ROMs but for AppleSoft, the Monitor, the 80-column firmware, and ROM 01's serial firmware,
-  slot pages and part of its functions.
+  3.5-inch disk firmware, slot pages and part of its functions.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
 - The 3.5 controller with Apple's firmware, whose drives have the disk port's names, from **Add Card**.

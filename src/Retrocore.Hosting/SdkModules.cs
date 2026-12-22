@@ -746,6 +746,25 @@ internal static class SdkModules
         AssembleApple2gsRom(path, version, origin: 0x4800, size: 0x7B00);
 
     /// <summary>
+    ///  Gets the root of the source of the Apple IIgs's 3.5-inch disk firmware.
+    /// </summary>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>The path of <c>Apple2gsDisk35.asm</c>.</returns>
+    internal static string Apple2gsDisk35Path(string? directory = null) =>
+        Path.Join(directory ?? RomDirectory, "System", "Apple2gsDisk35.asm");
+
+    /// <summary>
+    ///  Assembles the Apple IIgs's 3.5-inch disk firmware, byte-identical to $5600-$653F of bank $FF of ROM 01, the
+    ///  only ROM the source builds.
+    /// </summary>
+    /// <param name="path">The <c>Apple2gsDisk35.asm</c> source.</param>
+    /// <param name="version">The ROM, given to the source as <c>ROM_VERSION</c>.</param>
+    /// <returns>The assembly, at the firmware's addresses in bank $00.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, as it does for any other ROM.</exception>
+    internal static AssemblyResult AssembleApple2gsDisk35(string path, Apple2gsRomVersion version) =>
+        AssembleApple2gsRom(path, version, origin: 0x5600, size: 0xF40);
+
+    /// <summary>
     ///  Gets the root of the source of the Apple IIgs's ROM pages of slots 4 to 7.
     /// </summary>
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>

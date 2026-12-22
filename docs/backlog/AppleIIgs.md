@@ -343,8 +343,10 @@ What is missing:
 - **The serial firmware** (phase 9): `Apple2gsSerial.asm` builds bank `$FF`'s `$4800`-`$55FF` and `$C100`-`$C2FF` of ROM
   01 ([its log](../conversions/Apple2gsSerial.md)); `Apple2gsSerialFirmwareTests` calls it on the three ROMs.
 - **The slots' pages** (phase 9): `Apple2gsSlots.asm` builds bank `$FF`'s `$C400`-`$C7FF` of ROM 01 ([its
-  log](../conversions/Apple2gsSlots.md)); `Apple2gsMouseFirmwareTests` and `Apple2gsSlotFirmwareTests` call them. The rest of the bank
-  is next: the disk ports' and the ADB code, and the tools.
+  log](../conversions/Apple2gsSlots.md)); `Apple2gsMouseFirmwareTests` and `Apple2gsSlotFirmwareTests` call them.
+- **The 3.5-inch disk firmware** (phase 9): `Apple2gsDisk35.asm` builds bank `$FF`'s `$5600`-`$653F` of ROM 01 ([its
+  log](../conversions/Apple2gsDisk35.md)); `Apple2gsDisk35FirmwareTests` calls it on the three ROMs. The rest of the
+  bank is next: SmartPort's code from `$6540`, the ADB code, AppleTalk's, and the tools.
 
 Phases 2 to 7 are complete; `Apple2gsMouseFirmwareTests` calls the mouse firmware from AppleSoft and from machine code.
 Of phase 8, names for the firmware's memory in banks `$E0` and `$E1`, and **Add Card** for the 3.5 controller with

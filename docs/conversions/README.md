@@ -11,6 +11,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The Apple IIgs 80-column firmware (`Roms/System/Apple2gsFirmware.asm` and `Apple2gsFirmware/`) | Written in the style | [Apple2gsFirmware.md](Apple2gsFirmware.md) |
 | The Apple IIgs firmware's functions (`Roms/System/Apple2gsFunctions.asm` and `Apple2gsFunctions/`) | Written in the style, in part | [Apple2gsFunctions.md](Apple2gsFunctions.md) |
 | The Apple IIgs serial firmware (`Roms/System/Apple2gsSerial.asm` and `Apple2gsSerial/`) | Written in the style | [Apple2gsSerial.md](Apple2gsSerial.md) |
+| The Apple IIgs 3.5-inch disk firmware (`Roms/System/Apple2gsDisk35.asm` and `Apple2gsDisk35/`) | Written in the style | [Apple2gsDisk35.md](Apple2gsDisk35.md) |
 | The Apple IIgs slot pages (`Roms/System/Apple2gsSlots.asm` and `Apple2gsSlots/`) | Written in the style | [Apple2gsSlots.md](Apple2gsSlots.md) |
 | The IIe's shared equates (`Roms/System/IIeEquates.asm`) | Converted | [IIeEquates.md](IIeEquates.md) |
 | The IIe internal firmware (`Roms/System/Firmware.*`) | Converted | [Firmware.md](Firmware.md) |

@@ -14,7 +14,7 @@
 ;;   text with backslashes, not exclamation marks.
 ;; - <PrintUsing> is `PRINT USING`, matching BIPRTU.ASM routine for routine: it scans the format string for string
 ;;   fields (\ \, ! and &), numeric fields (# . + - , ** $$ **$ and ^^^^), and the literal escape _, printing each
-;;   value through <PUFOUT> or <TakeSubstring> and reusing the format until the values run out.
+;;   value through <FormatWithFlags> or <TakeSubstring> and reusing the format until the values run out.
 ;; - <PrintCharacter> prints a character on the current device: an open file when <ActiveFile> is set (<FILOUT>), the
 ;;   printer when <PrinterOutput> is set (<SendToPrinter>, tracking <PrinterColumn> against the width in
 ;;   <PrinterWidth>), and otherwise the console (<PrintOnConsole>, tracking <CursorColumn> against the width in
@@ -118,7 +118,7 @@
     INC A                           ; zero when the number is $FFFF
     LD A,'!'
     CALL Z,PrintCharacter           ; a typed line shows ! for its number
-    CALL NZ,LINPRT
+    CALL NZ,PrintInteger
     LD A,' '
     CALL PrintCharacter
     LD HL,InputBuffer               ; HL = the text in InputBuffer
@@ -436,7 +436,7 @@
     LD A,[HL]
     OR A
     SCF
-    JP Z,POPHRT                     ; done at the zero, with carry set
+    JP Z,PopHlAndReturn             ; done at the zero, with carry set
     INC HL
     LD A,[HL]                       ; move the next character down
     DEC HL
@@ -581,7 +581,7 @@
 ;; Also: PRINUS (GWBAS)
 .proc PrintUsing
     CALL EvaluateExpression::AfterCharacter ; evaluate the format string
-    CALL CHKSTR                     ; it must be a string
+    CALL CheckString                ; it must be a string
     CALL CheckCharacter             ; check for the semicolon
     .byte ';'
     EX DE,HL                        ; DE = the text pointer
@@ -834,8 +834,8 @@
     CP 25
     JP NC,IllegalFunctionCall       ; more than 24 is an FC error
     LD A,D
-    OR $80                          ; bit 7 asks PUFOUT for formatted output
-    CALL PUFOUT                     ; format the number into a string
+    OR $80                          ; bit 7 asks FormatWithFlags for formatted output
+    CALL FormatWithFlags            ; format the number into a string
     CALL PrintText                  ; and print it
 .endproc
 
@@ -943,7 +943,7 @@
     JP Z,FinishUsing                ; nothing left to print
     PUSH BC                         ; save the counts
     CALL EvaluateExpression         ; evaluate the value to print
-    CALL CHKSTR                     ; it must be a string
+    CALL CheckString                ; it must be a string
     POP BC
     PUSH BC
     PUSH HL

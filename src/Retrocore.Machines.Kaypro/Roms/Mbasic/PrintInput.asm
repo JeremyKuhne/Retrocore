@@ -18,8 +18,8 @@
 ;;   (<NextVariable>) that assigns nothing, so that a reply of the wrong type or length asks again ("?Redo from
 ;;   start") instead of assigning half the variables. The second pass is `READ`'s.
 ;; - <ReadStatement> and the second pass of INPUT share <RequireComma::AssignNext>: each variable gets the next value,
-;;   a string through <ScanString::UntilBOrD> or a number through <FIN>, assigned by LET's code. <NextData> finds
-;;   `READ`'s next DATA statement.
+;;   a string through <ScanString::UntilBOrD> or a number through <ParseNumber>, assigned by LET's code. <NextData>
+;;   finds `READ`'s next DATA statement.
 ;;
 ;; Runs at $1694-$19F6. <FinishPrint>, <PrintPrompt> and the DATA scan are also entered from the disk statements.
 
@@ -72,7 +72,7 @@
     PUSH HL
     CALL TestValueType
     JP Z,PrintString                ; a string is printed as it is
-    CALL FOUT                       ; a number becomes its text,
+    CALL FormatNumber               ; a number becomes its text,
     CALL ScanString                 ; a temporary string
     LD [HL],' '                     ; with a space after it:
     LD HL,[AccumulatorLow]          ; HL = its descriptor
@@ -245,7 +245,7 @@
     INC A                           ; 255: no width
     JP Z,ModuloWidth
     LD H,$00
-    CALL IMOD                       ; HL = DE MOD the width
+    CALL ModuloIntegers             ; HL = DE MOD the width
     EX DE,HL                        ; into DE
     ModuloWidth:
     POP HL
@@ -351,7 +351,7 @@
     CALL CheckSemicolon             ; a semicolon: no new line after the reply
     CALL PrintPrompt                ; print a quoted prompt
     CALL FindVariable               ; DE = the variable
-    CALL CHKSTR                     ; which must be a string
+    CALL CheckString                ; which must be a string
     PUSH DE
     PUSH HL
     CALL ReadLine::KeepFlag         ; read the line
@@ -790,8 +790,8 @@
     PUSH AF
     LD BC,AssignScannedValue        ; then assign it
     PUSH BC
-    JP C,FIN                        ; carry: not double precision
-    JP FINDBL                       ; double precision
+    JP C,ParseNumber                ; carry: not double precision
+    JP ParseDouble                  ; double precision
 .endproc
 
 ;; Checks that a value read ended at a comma or at the end of the data, then goes on to the next variable.

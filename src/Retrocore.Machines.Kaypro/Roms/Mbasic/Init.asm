@@ -345,7 +345,7 @@ SMLSTK:
     LD HL,HEDING
     CALL PrintText                  ; the banner
     POP HL
-    CALL LINPRT
+    CALL PrintInteger
     LD HL,BYTFRE
     CALL PrintText
     LD HL,PrintText

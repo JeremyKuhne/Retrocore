@@ -10,9 +10,9 @@
 ;; - <EvaluateExpression> evaluates an expression by operator precedence. <EvaluateExpression::NextOperand> calls
 ;;   <EvaluateOperand> for an operand, then looks at the operator after it: one that binds tighter than the pending
 ;;   one (<OperatorPrecedence>) pushes the left operand with the address of its routine (<ApplyOperator>,
-;;   <PushPowerOperand>'s <FPWRQ>, <PushIntegerOperand>'s <ApplyIntegerLogic> or <FinishRelation>'s <ApplyRelation>)
-;;   and evaluates the right operand at its own precedence; one that does not returns, so the pending operator is
-;;   applied first.
+;;   <PushPowerOperand>'s <RaiseToPower>, <PushIntegerOperand>'s <ApplyIntegerLogic> or <FinishRelation>'s
+;;   <ApplyRelation>) and evaluates the right operand at its own precedence; one that does not returns, so the pending
+;;   operator is applied first.
 ;; - <ApplyOperator> brings the two operands of an arithmetic or comparison operator to one type and dispatches
 ;;   through <IntegerOperators>, <SingleOperators> or <DoubleOperators>. <ApplyIntegerLogic> applies the integer
 ;;   operators AND, OR, XOR, EQV, IMP, MOD and \.
@@ -223,14 +223,14 @@
 
 ;; Pushes the left operand of ^ in single precision, then evaluates the right one.
 ;;
-;; Continues at <EvaluateRightOperand>, to apply <FPWRQ>.
+;; Continues at <EvaluateRightOperand>, to apply <RaiseToPower>.
 ;;
 ;; In:    AccumulatorLow = the left operand
 ;; Also: EXPSTK (GWBAS)
 .proc PushPowerOperand
-    CALL FN_CSNG                    ; ^ works in single precision
-    CALL PUSHF                      ; push it
-    LD BC,FPWRQ                     ; forces the right one too, and raises
+    CALL CsngFunction               ; ^ works in single precision
+    CALL PushSingle                 ; push it
+    LD BC,RaiseToPower              ; forces the right one too, and raises
     LD D,$7F                        ; ^'s precedence
     JP EvaluateRightOperand
 .endproc
@@ -243,7 +243,7 @@
 ;; Also: ANDORD (GWBAS)
 .proc PushIntegerOperand
     PUSH DE
-    CALL FN_CINT                    ; HL = the integer
+    CALL CintFunction               ; HL = the integer
     POP DE
     PUSH HL
     LD BC,ApplyIntegerLogic
@@ -344,10 +344,10 @@
 ;;   ConvertLeft = makes the FAC double and dispatches, Dispatch = dispatches through the table in HL
 ;; Also: STKDBL (GWBAS)
 .proc ApplyDoubleOperator
-    CALL FN_CDBL
+    CALL CdblFunction
     ;; Also: DBLDPC (GWBAS)
     BothDouble:
-    CALL VMOVAF                     ; the right operand to Argument
+    CALL StoreInArg                 ; the right operand to Argument
     POP HL                          ; the left one's low half into the FAC
     LD [AccumulatorMiddle],HL
     POP HL
@@ -356,10 +356,10 @@
     PopSingle:
     POP BC                          ; and its high half
     POP DE
-    CALL MOVFR
+    CALL LoadSingleFromBcde
     ;; Also: SETDBL (GWBAS)
     ConvertLeft:
-    CALL FN_CDBL                    ; the left operand double
+    CALL CdblFunction               ; the left operand double
     LD HL,DoubleOperators
     ;; Also: DODSP (GWBAS)
     Dispatch:
@@ -384,7 +384,7 @@
 .proc ConvertLeftToDouble
     LD A,B
     PUSH AF
-    CALL VMOVAF                     ; the right operand to Argument
+    CALL StoreInArg                 ; the right operand to Argument
     POP AF
     LD [ValueType],A                ; the FAC takes the left one's type
     CP $04
@@ -400,7 +400,7 @@
 ;; Entry: BothSingle = the FAC already single, Dispatch = dispatches, with BC/DE the left operand
 ;; Also: STKSNG (GWBAS)
 .proc ApplySingleOperator
-    CALL FN_CSNG
+    CALL CsngFunction
     ;; Also: SNGDPC (GWBAS)
     BothSingle:
     POP BC                          ; BC/DE = the left operand
@@ -417,9 +417,9 @@
 ;; Also: FACSNG (GWBAS)
 .proc ConvertLeftToSingle
     POP HL                          ; HL = the left integer
-    CALL PUSHF                      ; push the right operand
-    CALL CONSIH                     ; the left one single,
-    CALL MOVRF                      ; into BC/DE
+    CALL PushSingle                 ; push the right operand
+    CALL IntegerToSingle::FromHl    ; the left one single,
+    CALL CopySingleToBcde           ; into BC/DE
     POP HL                          ; the right one back into the FAC
     LD [AccumulatorHigh],HL
     POP HL
@@ -435,11 +435,11 @@
 .proc DivideIntegers
     PUSH HL
     EX DE,HL
-    CALL CONSIH                     ; the dividend single,
+    CALL IntegerToSingle::FromHl    ; the dividend single,
     POP HL
-    CALL PUSHF                      ; pushed
-    CALL CONSIH                     ; the divisor single
-    JP FDIVT
+    CALL PushSingle                 ; pushed
+    CALL IntegerToSingle::FromHl    ; the divisor single
+    JP DivideByTen::DividePushed
 .endproc
 
 ;; Evaluates one operand at HL into the FAC.
@@ -451,7 +451,7 @@
 .proc EvaluateOperand
     CALL GetNextCharacter
     JP Z,MissingOperandError        ; nothing there
-    JP C,FIN                        ; a digit starts a number
+    JP C,ParseNumber                ; a digit starts a number
     CALL IsLetter                   ; a letter starts a variable
     JP NC,LoadVariable
     CP $20                          ; a crunched constant
@@ -490,7 +490,7 @@
     CALL GetNextCharacter
     PUSH HL
     LD HL,[ErrorLine]
-    CALL INEG2                      ; unsigned, as a single
+    CALL UnsignedToSingle           ; unsigned, as a single
     POP HL
     RET
 .endproc
@@ -534,7 +534,7 @@
     LD A,H                          ; zero: it does not exist
     OR L
     JP Z,IllegalFunctionCall
-    CALL MAKINT                     ; the address as an integer
+    CALL SingleToInteger::StoreInteger ; the address as an integer
     POP HL
     RET
 .endproc
@@ -585,7 +585,7 @@
     CALL EvaluateExpression::NextOperand
     LD HL,[Work2]
     PUSH HL
-    CALL VNEG                       ; negate it
+    CALL NegateNumber               ; negate it
     ;; Also: LABBCK (GWBAS)
     RestoreText:
     POP HL
@@ -607,7 +607,7 @@
     EX DE,HL
     LD [AccumulatorLow],HL          ; a string's descriptor
     CALL TestValueType
-    CALL NZ,VMOVFM                  ; a number's value
+    CALL NZ,LoadNumber              ; a number's value
     POP HL
     RET
 .endproc
@@ -749,7 +749,7 @@
 ;; Out:   HL = the text, DE = the value, AccumulatorLow = the value
 ;; Also: HOCFIN (GWBAS)
 .proc FinishRadixConstant
-    CALL MAKINT
+    CALL SingleToInteger::StoreInteger
     EX DE,HL
     RET
 .endproc
@@ -758,7 +758,8 @@
 ;;
 ;; `LEFT$`, `RIGHT$` and `MID$` get the string's descriptor and the byte argument on the stack, and the text pointer
 ;; in DE, and read the rest themselves. The others get their one argument in the FAC, in single precision for the
-;; functions from SQR to ATN, and return through <ApplyMinus::RestoreText>. RND without an argument goes to <RNDMON>.
+;; functions from SQR to ATN, and return through <ApplyMinus::RestoreText>. RND without an argument goes to
+;; <RandomWithoutArgument>.
 ;;
 ;; In:    HL = the text at the $FF before the function's token
 ;; Out:   HL = the text after the function, AccumulatorLow = the value
@@ -773,7 +774,7 @@
     CALL GetNextCharacter
     CP '('                          ; RND without an argument
     POP HL
-    JP NZ,RNDMON
+    JP NZ,RandomWithoutArgument
     LD A,$07
 .endproc
 
@@ -794,7 +795,7 @@
     CALL EvaluateAfterParenthesis   ; the string
     CALL CheckCharacter
     .byte ','
-    CALL CHKSTR
+    CALL CheckString
     EX DE,HL
     LD HL,[AccumulatorLow]          ; its descriptor
     EX [SP],HL                      ; under the offset
@@ -819,7 +820,7 @@
     JP C,DispatchFunction
     CP $1B                          ; SQR to ATN take singles
     PUSH HL
-    CALL C,FN_CSNG
+    CALL C,CsngFunction
     POP HL
 .endproc
 
@@ -851,7 +852,7 @@
     JP [HL]
 .endproc
 
-;; Reads the sign of a number's exponent, for <FIN>.
+;; Reads the sign of a number's exponent, for <ParseNumber>.
 ;;
 ;; In:    A = the character after the E, D = the exponent's sign flag, HL = the text
 ;; Out:   D = one less for a minus, zero = set for a sign, else HL = the text before the character
@@ -884,7 +885,7 @@
     AND B                           ; any match?
     ADD A,$FF                       ; carry if so
     SBC A,A                         ; -1 or 0
-    CALL CONIA                      ; as an integer
+    CALL ByteToInteger              ; as an integer
     JP ResumeOperators
 .endproc
 
@@ -897,7 +898,7 @@
 .proc ApplyNot
     LD D,$5A                        ; precedence 90: NOT A=B is NOT (A=B)
     CALL EvaluateExpression::NextOperand
-    CALL FN_CINT
+    CALL CintFunction
     LD A,L
     CPL
     LD L,A
@@ -948,13 +949,13 @@
 .proc ApplyIntegerLogic
     LD A,B
     PUSH AF
-    CALL FN_CINT                    ; HL = the right operand
+    CALL CintFunction               ; HL = the right operand
     POP AF
     POP DE                          ; DE = the left one
     CP $7A                          ; MOD
-    JP Z,IMOD
+    JP Z,ModuloIntegers
     CP $7B                          ; \
-    JP Z,IDIV
+    JP Z,DivideToInteger
     LD BC,ReturnByte::ReturnWord    ; A and L become the result
     PUSH BC
     CP $46                          ; OR?
@@ -1047,7 +1048,7 @@
     LD A,H
     SBC A,D
     LD H,A
-    JP INEG2
+    JP UnsignedToSingle
 .endproc
 
 ;; Returns LPOS: the printer's column, from 1.
@@ -1082,10 +1083,10 @@
     ;; Also: GIVINT (GWBAS)
     ReturnWord:
     LD H,A
-    JP MAKINT
+    JP SingleToInteger::StoreInteger
 .endproc
 
-;; Calls a USR function: its routine gets the argument in the FAC and returns through <POPHRT>.
+;; Calls a USR function: its routine gets the argument in the FAC and returns through <PopHlAndReturn>.
 ;;
 ;; The routine is entered with A = the argument's type, HL = the address of the FAC, and DE = a string
 ;; argument's descriptor.
@@ -1101,7 +1102,7 @@
     LD E,[HL]                       ; DE = the routine
     INC HL
     LD D,[HL]
-    LD HL,POPHRT                    ; return to restore the text pointer
+    LD HL,PopHlAndReturn            ; return to restore the text pointer
     PUSH HL
     PUSH DE                         ; the routine, run by the RET
     LD A,[ValueType]
@@ -1264,7 +1265,7 @@
     LD HL,$FFF8                     ; -8: the value goes on the stack
     ADD HL,SP
     LD SP,HL
-    CALL VMOVMF
+    CALL StoreNumberAtHl
     LD A,[ValueType]
     PUSH AF
     LD HL,[Work2]
@@ -1300,7 +1301,7 @@
     LD [ValueType],A
     LD HL,$0000
     ADD HL,SP
-    CALL VMOVFM                     ; the value into the FAC
+    CALL LoadNumber                 ; the value into the FAC
     LD HL,$0008
     ADD HL,SP
     LD SP,HL
@@ -1682,7 +1683,7 @@
 ;; Also: INTFR2 (GWBAS)
 .proc ConvertToInteger
     PUSH HL
-    CALL FN_CINT                    ; HL = the integer
+    CALL CintFunction               ; HL = the integer
     EX DE,HL
     POP HL
     LD A,D                          ; flags for the high byte

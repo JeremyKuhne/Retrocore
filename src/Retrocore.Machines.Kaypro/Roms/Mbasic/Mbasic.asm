@@ -46,7 +46,7 @@
 ;;
 ;; Equates.asm holds the names the modules share, in the maintained style: tokens (TOKEN_), function numbers
 ;; (FUNCTION_), error codes (ERROR_) and the file data block (FileData). The other modules are in that style too, except
-;; Math1.asm, Math2.asm, Math3.asm, Chain.asm, Disk1.asm, Disk2.asm and Init.asm, whose labels are still Microsoft's
+;; Chain.asm, Disk1.asm, Disk2.asm and Init.asm, whose labels are still Microsoft's
 ;; names where GW-BASIC's source or Level2.asm give them, and descriptive names in Microsoft's style elsewhere.
 ;; Statement and function handlers are named for their keyword (<ContStatement>, <LeftFunction>), as in Level2.asm. The
 ;; debugger looks up `NEWSTT`, `GONE`, `READY`, `ERROR`, `ST_RUN`, `ST_CONT`, `CONSTP`, `STPEND` and `ENDCON`, by name

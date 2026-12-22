@@ -33,7 +33,7 @@
 ;; MKI$(n): the integer n as a string of its 2 bytes.
 ;;
 ;; MKS$ and MKD$ enter below, setting the length for a single (4 bytes) or double (8). <ConvertToType> converts
-;; the argument to that type, <ReserveString> makes room for the string, VMOVMF copies the floating
+;; the argument to that type, <ReserveString> makes room for the string, <StoreNumberAtHl> copies the floating
 ;; accumulator into it, and <StoreOneCharacter::Finish> returns it as a temporary.
 ;;
 ;; In:    FACLO = n, the argument
@@ -52,7 +52,7 @@ FN_MKD:
     POP AF
     CALL ReserveString              ; room for A bytes
     LD HL,[DSCPTR]                  ; where the string's text goes
-    CALL VMOVMF                     ; copy the number there
+    CALL StoreNumberAtHl            ; copy the number there
     JP StoreOneCharacter::Finish    ; return the string
 
 ;; CVI(s$): the integer whose 2 bytes are the start of s$.
@@ -84,7 +84,7 @@ FN_CVD:
     INC HL
     LD H,[HL]
     LD L,A                          ; HL = the string's text
-    JP VMOVFM                       ; into the floating accumulator
+    JP LoadNumber                   ; into the floating accumulator
 
 ;; Reads the next item for INPUT # from the sequential file PTRFIL, into the variable being read.
 ;;
@@ -94,7 +94,7 @@ FN_CVD:
 ;; LINE INPUT # enters with no terminators, to take the whole line. The item is cut at 255 characters (STRCHR).
 ;;
 ;; In:    HL = the text, VALTYP = the variable's type (VALTYP)
-;; Out:   DSCTMP = a string item, through <ScanString::UntilBOrD>, FACLO = a number, through FIN
+;; Out:   DSCTMP = a string item, through <ScanString::UntilBOrD>, FACLO = a number, through <ParseNumber>
 ;; Errors: Input past end (DERRPE) at the end of the file before anything is read
 FILIND:
     CALL TestValueType              ; zero for a string
@@ -113,7 +113,7 @@ FILIND:
 DLINE:
     CALL FILINP                     ; the file number, into PTRFIL
     CALL FindVariable               ; DE = the variable
-    CALL CHKSTR                     ; FRCSTR: it must be a string
+    CALL CheckString                ; FRCSTR: it must be a string
     LD BC,FINPRT                    ; back to the console when done
     PUSH BC
     PUSH DE                         ; the variable
@@ -237,9 +237,9 @@ NUMIMK:
     CALL CHRGTR                     ; the first character
     POP AF
     PUSH AF
-    CALL C,FIN                      ; an integer or single
+    CALL C,ParseNumber              ; an integer or single
     POP AF
-    CALL NC,FINDBL                  ; a double, keeping its digits
+    CALL NC,ParseDouble             ; a double, keeping its digits
     POP HL                          ; the text
     RET
 
@@ -616,7 +616,7 @@ LOPFLD:
     CALL CheckCharacter
     .byte 'S'
     CALL FindVariable               ; DE = the variable
-    CALL CHKSTR                     ; FRCSTR: it must be a string
+    CALL CheckString                ; FRCSTR: it must be a string
     POP AF
     POP BC
     EX [SP],HL                      ; HL = the field's address, the text on the stack
@@ -663,7 +663,7 @@ ST_LSET:
     SCF                             ; LSET
     PUSH AF                         ; the LSET flag, in carry
     CALL FindVariable               ; DE = v$
-    CALL CHKSTR                     ; FRCSTR
+    CALL CheckString                ; FRCSTR
     PUSH DE
     CALL EvaluateAfterEqual         ; "=" and x$
     POP BC                          ; BC = v$'s descriptor
@@ -873,7 +873,7 @@ DSKCHR:
 ;; CP/M's end of a text file. When the buffer has been read through, the next sector is read (REDREC) to see.
 ;;
 ;; In:    FACLO = f
-;; Out:   FACLO = -1 or 0, an integer (CONIA)
+;; Out:   FACLO = -1 or 0, an integer (<ByteToInteger>)
 ;; Errors: Bad file number (DERBFN) if not open, Bad file mode (DERBFM) for an output file
 FN_EOF:
     CALL FILFRM                     ; BC = the data block, A = its mode
@@ -911,7 +911,7 @@ FN_EOF_2:
 FN_EOF_3:
     SUB $01
     SBC A,A                         ; $FF if A was 0, else 0
-    JP CONIA                        ; as an integer
+    JP ByteToInteger                ; as an integer
 
 ;; Writes a data block's sector buffer to its file as the next record, and empties it.
 ;;

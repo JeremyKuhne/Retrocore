@@ -213,6 +213,8 @@ public sealed class AtariBus : IBus<ushort, byte>
         }
 
         Drives = drives;
+        PrinterPort = new(this);
+        Sio.Attach(PrinterPort);
         _810s = [.. drives.OfType<Atari810>()];
         _1050s = [.. drives.OfType<Atari1050>()];
         _driveHertz = _810s.Length != 0 ? Atari810.ClockHertz : _1050s.Length != 0 ? Atari1050.ClockHertz : 0;
@@ -299,6 +301,11 @@ public sealed class AtariBus : IBus<ushort, byte>
     ///  Gets the disk drives on the serial bus, <c>D1:</c> first.
     /// </summary>
     public IReadOnlyList<AtariDiskDrive> Drives { get; }
+
+    /// <summary>
+    ///  Gets the 850 Interface Module's printer port on the serial bus.
+    /// </summary>
+    public AtariPrinterPort PrinterPort { get; }
 
     /// <summary>
     ///  Gets the machine cycles since power-on, DMA included.

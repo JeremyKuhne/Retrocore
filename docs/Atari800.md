@@ -72,6 +72,11 @@ header's flags, at offset 15, APE's read-only flag; atari800 takes any bit set t
 locking or unlocking it is a change to save; an `.xfd` has no header, so its disk loads unlocked. A binary load file
 (`.xex`) boots from a disk, or a tape, built for it.
 
+The printer, `P:`, is one on an 850 Interface Module's parallel port, always there and on: `LPRINT` and `LIST "P:"` go
+to the file that **Record** names, held until then. As through an 850, an end of line comes out as a carriage return with
+no line feed, a second one straight after it as a blank and another, and the 820's double width and sideways lines are
+refused. The 850's four serial ports aren't there.
+
 **Cartridges.** 8K and 16K cartridges, the 800's right cartridge, and the bank-switched kinds a `.car` header names:
 Williams, Express, Diamond, Turbosoft, OSS, SpartaDOS X, Atrax, XEGS, Atarimax, SIC!, Phoenix, Blizzard, Ultracart and
 Bounty Bob Strikes Back!. Unknown `.car` hardware is refused. Cartridges are launch inputs here; their bank state is not

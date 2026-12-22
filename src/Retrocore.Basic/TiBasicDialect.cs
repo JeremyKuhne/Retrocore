@@ -235,7 +235,8 @@ internal sealed partial class TiBasicDialect : BasicDialect
     ///  <para>
     ///   TI BASIC's pointers are not Microsoft's, so these name the nearest: the line number table for the program's
     ///   start, the first symbol for the variables and the arrays, the value stack's top for the first free byte, and
-    ///   the strings' next free address for their bottom. The current line is its entry in the table.
+    ///   the strings' next free address for their bottom. The current line is the place of its text's
+    ///   address in the table, after its number.
     ///  </para>
     /// </remarks>
     public override BasicPointers Pointers { get; } = new()
@@ -257,10 +258,10 @@ internal sealed partial class TiBasicDialect : BasicDialect
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The text's length. The line's number is in the table.
+    ///   A line's address, in the table with its number, is its first token's, after the text's length.
     ///  </para>
     /// </remarks>
-    internal override int LineHeader => 1;
+    internal override int LineHeader => 0;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -366,9 +367,12 @@ internal sealed partial class TiBasicDialect : BasicDialect
 
         CrunchOutput output = new(tokens.Length);
         int at = 0;
+        byte last = 0;
         while (at < tokens.Length)
         {
             byte value = tokens[at];
+            bool afterLine = last == LineNumber;
+            last = value;
             int source = sources[at];
             at++;
 
@@ -385,12 +389,21 @@ internal sealed partial class TiBasicDialect : BasicDialect
                 case Unquoted:
                     int end = at + 1 + tokens[at];
                     if (value == Quoted) { output.Add('"', source); }
+
+                    // A number after a list of lines is none of them.
+                    if (value == Unquoted && afterLine) { output.Add(';', source); }
                     for (at++; at < end; at++)
                     {
-                        // Two quotes, which are one in the string
-                        if (value == Quoted && tokens[at] == '"') { output.Add('"', sources[at] - 1); }
-                        output.Add(tokens[at], sources[at]);
                         source = sources[at];
+                        if (TiBasicCruncher.IsEscaped(text[source]))
+                        {
+                            output.Add(' ', source);
+                            continue;
+                        }
+
+                        // Two quotes, which are one in the string
+                        if (value == Quoted && tokens[at] == '"') { output.Add('"', source - 1); }
+                        output.Add(tokens[at], source);
                     }
 
                     if (value == Quoted) { output.Add('"', source + 1); }
@@ -398,6 +411,9 @@ internal sealed partial class TiBasicDialect : BasicDialect
                 case LineNumber:
                     Digits((tokens[at] << 8) | tokens[at + 1], text, source, output);
                     at += 2;
+                    break;
+                case Comma when afterLine && at < tokens.Length && tokens[at] == Unquoted:
+                    output.Add(';', source);
                     break;
                 case Comma or Semicolon or LeftParenthesis or RightParenthesis:
                     output.Add(s_keywords[value - FirstToken][0], source);
@@ -440,7 +456,11 @@ internal sealed partial class TiBasicDialect : BasicDialect
             if (unit == '"')
             {
                 output.Add('"', at++);
-                while (at < text.Length && text[at] != '"') { output.Add(text[at], at++); }
+                while (at < text.Length && text[at] != '"')
+                {
+                    output.Add(TiBasicCruncher.IsEscaped(text[at]) ? ' ' : text[at], at++);
+                }
+
                 if (at < text.Length) { output.Add('"', at++); }
                 continue;
             }

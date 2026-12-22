@@ -266,7 +266,7 @@ public sealed partial class BasicProgram
             int next = nextIndex < lines.Count ? lines[nextIndex].Number : dialect.MaximumLineNumber + 1;
 
             int candidate = last < 0 ? step : last + step;
-            if (candidate >= next) { candidate = last + 1; }
+            if (candidate >= next) { candidate = Math.Max(last + 1, dialect.MinimumLineNumber); }
             if (candidate >= next || candidate > dialect.MaximumLineNumber)
             {
                 Error(diagnostics, line.Line, $"There is no line number left for this line between {last} and {next}.");

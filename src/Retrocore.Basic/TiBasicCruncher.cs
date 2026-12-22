@@ -299,7 +299,7 @@ internal sealed class TiBasicCruncher
         }
         while (PutCharacter(length, capitals ? Capital(_current) : _current) && _current != terminator);
 
-        while (_tokens[^1] == ' ' && _tokens.Count - 1 > length)
+        while (_tokens[^1] == ' ' && _tokens.Count - 1 > length && !IsEscaped(_text[_sources[^1]]))
         {
             _tokens.RemoveAt(_tokens.Count - 1);
             _sources.RemoveAt(_sources.Count - 1);

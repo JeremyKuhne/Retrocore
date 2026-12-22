@@ -70,6 +70,7 @@ public sealed class TiBasicDialectTests
     [DataRow("ON X GOTO 10 , 20", "9B5886C9000AB3C8023230", "ON X GOTO 10 ,20")]
     [DataRow("PRINT \"A\" \"B\"", "9CC70141C70142", "PRINT \"A\" \"B\"")]
     [DataRow("PRINT 1E -5", "9CC8023145C2C80135", "PRINT 1E -5")]
+    [DataRow("DATA AB{$20}", "93C803414220", "{$93}{$C8}{CTRL-C}{$41}{$42}{$20}")]
     [DataRow("REM AB{$43}", "9A20414243", "REM AB{$43}")]
     [DataRow("REM {$C7}{$20}", "9A20C720", "REM {$C7}{$20}")]
     [DataRow("PRINT \"{$22}\"", "9CC70122", "PRINT \"\"\"\"")]
@@ -174,11 +175,43 @@ public sealed class TiBasicDialectTests
     }
 
     /// <summary>
-    ///  A line's number is 1 to 32767.
+    ///  A list of lines ends at a space, and a number after it is no line's.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    [TestMethod]
+    [DataRow("10 ON X GOTO 10 ,20")]
+    [DataRow("10 GOTO 10 20")]
+    public void ListOfLinesEndsAtASpace(string line) =>
+        BasicSource.Analyze(line, Dialect).Sites
+            .Where(site => site.Kind == BasicSiteKind.LineReference)
+            .Select(site => site.Number)
+            .Should().Equal(10);
+
+    /// <summary>
+    ///  In memory a line's address is its first token's, wherever its text is.
+    /// </summary>
+    [TestMethod]
+    public void LinesAreAtTheirTokens()
+    {
+        byte[] bytes = new byte[0x10000];
+        bytes[TiBasicDialect.MemoryTop] = 0x3F;
+        bytes[TiBasicDialect.MemoryTop + 1] = 0xFF;
+        DelegateBasicMemory memory = new(address => bytes[address], (address, value) => bytes[address] = value, bigEndian: true);
+        Parse("10 A=1\n20 END\n").Write(memory);
+        IReadOnlyDictionary<int, int> lines = Dialect.LineAddresses(memory) ?? new Dictionary<int, int>();
+        lines.Should().HaveCount(2);
+        bytes[lines[10] + Dialect.LineHeader].Should().Be((byte)'A');
+        bytes[lines[20] + Dialect.LineHeader].Should().Be(0x8B);
+    }
+
+    /// <summary>
+    ///  A line's number is 1 to 32767, also when the text leaves it out.
     /// </summary>
     [TestMethod]
     public void LineNumbersStartAtOne()
     {
+        Parse("CALL CLEAR\n10 END\n").Lines[0].Number.Should().Be(1);
+        BasicProgram.Parse("CALL CLEAR\n1 END\n", Dialect).Program.Should().BeNull();
         BasicProgram.Parse("0 END\n", Dialect).Program.Should().BeNull();
         BasicProgram.Parse("32768 END\n", Dialect).Program.Should().BeNull();
         BasicRenumber.Renumber("10 END\n", start: 0, step: 10, Dialect).Text.Should().BeNull();
@@ -211,6 +244,9 @@ public sealed class TiBasicDialectTests
     [DataRow("10 DATA {$C8}")]
     [DataRow("10 A={$9A}!{$C7}")]
     [DataRow("10 PRINT 5E")]
+    [DataRow("10 CALL A{$86}10")]
+    [DataRow("10 PRINT \"{$22}E\"")]
+    [DataRow("10 PRINT \"A{$22}E\"!")]
     public void EscapedBytesAreAnalyzed(string line) =>
         BasicSource.Analyze(line, Dialect).Sites
             .Should().NotContain(site => site.Kind == BasicSiteKind.LineReference || site.Name == "E");

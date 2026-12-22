@@ -19,7 +19,8 @@ internal sealed partial class TiBasicDialect
     internal const int ValueStackLimit = 0x831A;
 
     /// <summary>
-    ///  LinePointer: the line's address in the line number table (2 bytes).
+    ///  LinePointer: while a program runs, the place of the line's text's address in the line number table, 2 past its
+    ///  number (2 bytes).
     /// </summary>
     internal const int LinePointer = 0x832E;
 
@@ -133,6 +134,20 @@ internal sealed partial class TiBasicDialect
         Layout(program, start + program.Lines.Sum(line => line.Tokens.Length + LineOverhead) - 1);
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Where a text is depends on when its line was typed, and BREAK marks its address in the table, so a program's
+    ///   identity comes from its lines read back.
+    ///  </para>
+    /// </remarks>
+    internal override bool RewritesLines => true;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   These are the addresses of the lines' first tokens.
+    ///  </para>
+    /// </remarks>
     internal override IReadOnlyDictionary<int, int>? LineAddresses(IBasicMemory memory)
     {
         Dictionary<int, int> addresses = [];

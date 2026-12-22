@@ -99,8 +99,8 @@ public class Apple2gsMouseFirmwareTests
     }
 
     /// <summary>
-    ///  In a range that goes past $7FFF, a Y position does so, but an X position goes to its low limit unless Y has such
-    ///  a range too: the ROM looks at the signs of Y's limits there. A position outside two positive limits that
+    ///  In a range that goes past $7FFF, a Y position does so, but an X position goes to its low limit when Y's limits
+    ///  are both positive: the ROM looks at the signs of Y's limits there. A position outside two positive limits that
     ///  passes 0 goes to the far one.
     /// </summary>
     [TestMethod]

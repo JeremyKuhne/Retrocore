@@ -29,6 +29,7 @@
 ;; In: A = the character: the one to print, or the one under the cursor
 ;; In: carry = clear for output, set for input
 ;; Out: X = the line's length for input
+;; Out: A = <KEY_RETURN> for input, the character for output
 .proc MouseBasic
     tyx
     bcs Input
@@ -579,7 +580,7 @@
     bpl CompareBoth
 
     ;; The position's sign changed. Without an overflow in this difference it passed 0, and takes the high limit
-    ;; from a negative position and the low one from a positive position: the right one in a range past $7FFF.
+    ;; from a negative position and the low one from a positive position. That suits a range past $7FFF.
     SignChanged:
     sec
     txy

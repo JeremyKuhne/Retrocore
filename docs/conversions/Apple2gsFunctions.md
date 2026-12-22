@@ -68,8 +68,8 @@ Reference* for the registers.
 - `SchAddTask` counts its task before it stores the address, and does not turn interrupts off for that.
 - `ClampMouse` swaps limits in the wrong order when both have the same sign, but for a positive low one from `$80` to
   `$FF`: that becomes a negative number, as if the program had stored only 8 bits. A positive low limit with a negative
-  high one stays, as a range that goes past `$7FFF`.
+  high one keeps its order: that is a range that goes past `$7FFF`.
 - `LimitMouse` looks at the signs of Y's limits for an X position that passes `$7FFF` in such a range.
-  `Apple2gsMouseFirmwareTests` has it go to the low limit where Y's does not.
-- A position that a program stores outside two positive limits goes to the wrong one of them if its first movement
-  passes 0: from -1 with the limits 0 and 1023, a movement of 5 goes to 1023.
+  With two positive limits for Y it goes to the low limit instead, as `Apple2gsMouseFirmwareTests` checks.
+- A position that a program stores outside two limits of the same sign goes to the wrong one of them if its first
+  movement passes 0 towards them: from -1 with the limits 0 and 1023, a movement of 40 goes to 1023.

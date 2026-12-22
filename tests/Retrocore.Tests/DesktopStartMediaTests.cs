@@ -402,7 +402,7 @@ public sealed partial class DesktopStartMediaTests
 
             if (romFolder is not null) { configuration["romDirectory"] = romFolder; }
 
-            // Stand-ins for the TI-99/4A's disk controller's DSR ROM save building it.
+            // Stand-ins for the TI-99/4A's disk controller's DSR ROM, so that it isn't built.
             if (family == "ti99-4a" && romFolder is not null) { Ti99DebugTargetTests.WriteDiskDsr(romFolder); }
 
             IReadOnlyList<DeviceState> devices;

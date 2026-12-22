@@ -1308,7 +1308,8 @@ VdpServices:
 .endproc
 
 ;; Starts a routine of the card, whose return address goes on the stack: it finds the card's memory in VDP RAM, and the
-;; PAB. The routine will return past the next word, as one that did its work does, but with <Enter> to the next word.
+;; PAB. A routine that starts here returns past the word after its call, as one that did its work does. One that
+;; starts at <EnterDevice::Enter> returns to that word.
 ;;
 ;; In: R7 = the return address; PAB_ADDRESS = the length of the device's name; FILE = the address after it.
 ;; Out: R2 = the length of the rest of the name; R3 = the address after the device's name; R9 = the scratchpad.

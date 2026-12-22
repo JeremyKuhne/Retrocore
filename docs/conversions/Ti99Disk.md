@@ -36,7 +36,8 @@ The IDs are TIDISK.
   VDP's address, are used through macros (`call`, `push`, `pop`, `vread`, `vwrite`), since the word after each call is
   its operand.
 - TIDISK-4. The controller's data lines are inverted on the card, so the commands are written as the processor
-  sends them, with the FD1771's own value in the comment. The code inverts the status before it tests it.
+  sends them, with the FD1771's own value in the comment. The code inverts the status for some tests, and
+  tests the inverted bits in the others.
 - TIDISK-5. The constants that are bytes of other instructions are written as in the console's ROM (TI99-2).
 
 ## Where the ROM and the specifications differ

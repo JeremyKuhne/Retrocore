@@ -26,8 +26,8 @@ namespace Retrocore.Machines.Ti99;
 ///   down, and is let go, only once the program has read one of the columns 1 to 5 since the last change
 ///   (<see cref="Ti99Keyboard.LinesRead"/>). Column 0, with FCTN, CTRL, SHIFT, ENTER, the space bar and =, says
 ///   nothing: the console ROM looks at it for FCTN on each interrupt, for the QUIT key, and while TI BASIC is busy, for
-///   the CLEAR key, and reads the key's own column only with FCTN down. Its scan starts at column 5. A program that
-///   reads column 0 alone gets no typed keys.
+///   the CLEAR key, whose own column, 3, it reads only with FCTN down; so while a character typed with FCTN is held,
+///   column 3 says nothing either. Its scan starts at column 5. A program that reads column 0 alone gets no typed keys.
 ///  </para>
 /// </remarks>
 public sealed class Ti99Typing
@@ -40,6 +40,9 @@ public sealed class Ti99Typing
 
     // The lines whose reading is a scan: the key columns but column 0.
     private const int ScanLines = ((1 << Ti99Keyboard.KeyColumns) - 1) & ~1;
+
+    // The column of 4, which with FCTN is the CLEAR key.
+    private const int ClearLine = 1 << 3;
 
     private static readonly Ti99Key[] s_letters =
     [
@@ -106,7 +109,8 @@ public sealed class Ti99Typing
 
         if (_awaitsScan)
         {
-            if ((_keyboard.LinesRead & ScanLines) == 0) { return; }
+            int scan = _held is { Modifier: Ti99Key.Function } ? ScanLines & ~ClearLine : ScanLines;
+            if ((_keyboard.LinesRead & scan) == 0) { return; }
             _awaitsScan = false;
         }
 

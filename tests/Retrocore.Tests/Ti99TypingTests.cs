@@ -156,6 +156,31 @@ public class Ti99TypingTests
     }
 
     /// <summary>
+    ///  With FCTN down the console ROM's check for the CLEAR key reads its column, 3, too, which isn't a scan.
+    /// </summary>
+    [TestMethod]
+    public void TheClearKeysCheckIsNotAScan()
+    {
+        Ti99Keyboard keyboard = new();
+        Ti99Typing typing = new(keyboard);
+        Tms9901 psi = new();
+        typing.Type('"').Should().BeTrue();
+        ReadColumn(keyboard, psi, 5);
+        typing.Advance(1);
+        keyboard.IsDown(Ti99Key.P).Should().BeTrue();
+
+        ReadColumn(keyboard, psi, 0);
+        ReadColumn(keyboard, psi, 3);
+        typing.Advance(2 * Ti99Typing.HoldClocks);
+        keyboard.IsDown(Ti99Key.P).Should().BeTrue();
+
+        ReadColumn(keyboard, psi, 5);
+        typing.Advance(Ti99Typing.HoldClocks);
+        keyboard.IsDown(Ti99Key.P).Should().BeFalse();
+        keyboard.IsDown(Ti99Key.Function).Should().BeFalse();
+    }
+
+    /// <summary>
     ///  Puts a line on P2-P4.
     /// </summary>
     private static void Select(Ti99Bus bus, int line)

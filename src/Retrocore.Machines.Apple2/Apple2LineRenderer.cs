@@ -15,6 +15,9 @@ internal sealed class Apple2LineRenderer
 {
     private const int Width = Apple2Video.Width;
 
+    // The 14 MHz dots a column of the line takes.
+    private const int CellDots = 14;
+
     // Each color's four bytes of RGBA as one value, in the order they are in memory.
     private readonly uint[] _palette;
     private readonly byte[] _characters;
@@ -40,7 +43,7 @@ internal sealed class Apple2LineRenderer
     public Apple2LineRenderer(ReadOnlySpan<byte> characters, ReadOnlySpan<byte> palette)
     {
         _characters = characters.ToArray();
-        _palette = MemoryMarshal.Cast<byte, uint>(palette).ToArray();
+        _palette = Rgba(palette);
     }
 
     /// <summary>
@@ -103,97 +106,49 @@ internal sealed class Apple2LineRenderer
         ReadOnlySpan<bool> flash,
         ReadOnlySpan<byte> textColors)
     {
-        for (int dot = 0; dot < Width; dot++) { SetPixel(pixels, dot, color: 0); }
+        Span<uint> line = MemoryMarshal.Cast<byte, uint>(pixels)[..Width];
+        bool rgb = Monitor == Apple2Monitor.ColorRgb;
+
+        // A text dot is white on black on an RGB card (its text color switches set to white), else the composite
+        // monitor's text color.
+        uint textLit = rgb ? _palette[RgbWhite] : s_text[1];
+        uint textDark = rgb ? _palette[RgbBlack] : s_text[0];
         for (int column = 0; column < 40; column++)
         {
             Apple2Switches state = switches[column];
-            int start = column * 14;
-            bool doubleMode = Has(state, Apple2Switches.Column80) && Has(state, Apple2Switches.DoubleHiRes);
+            Span<uint> cell = line.Slice(column * CellDots, CellDots);
             if (IsText(state, row))
             {
-                bool wide = Has(state, Apple2Switches.Column80);
-                for (int dot = 0; dot < 14; dot++)
+                int dots = TextDots(state, row, main[column], auxiliary[column], flash[column]);
+                if (textColors.IsEmpty)
                 {
-                    int code = wide && dot < 7 ? auxiliary[column] : main[column];
-                    if (code is >= 0x40 and < 0x80 && !Has(state, Apple2Switches.AlternateCharacters))
-                    {
-                        code = (code & 0x3F) | (flash[column] ? 0 : 0x80);
-                    }
-
-                    int bit = wide ? dot % 7 : dot / 2;
-                    bool lit = ((_characters[code * 8 + (row & 7)] >> bit) & 1) == 0;
-                    if (textColors.IsEmpty)
-                    {
-                        SetTextPixel(pixels, start + dot, lit, Monitor == Apple2Monitor.ColorRgb);
-                    }
-                    else
-                    {
-                        SetPixel(pixels, start + dot, lit ? textColors[column] >> 4 : textColors[column] & 0x0F);
-                    }
+                    Draw(cell, dots, textLit, textDark);
+                }
+                else
+                {
+                    Draw(cell, dots, _palette[textColors[column] >> 4], _palette[textColors[column] & 0x0F]);
                 }
             }
             else if (!Has(state, Apple2Switches.HiRes))
             {
-                for (int dot = 0; dot < 14; dot++)
-                {
-                    bool aux = doubleMode && dot < 7;
-                    int color = ((aux ? auxiliary[column] : main[column]) >> (row & 4)) & 15;
-                    if (aux) { color = ((color << 1) & 15) | (color >> 3); }
-                    SetPixel(pixels, start + dot, color);
-                }
-            }
-            else if (doubleMode)
-            {
-                for (int dot = start; dot < start + 14; dot++)
-                {
-                    int group = dot & ~3;
-                    int value = 0;
-                    for (int bit = 0; bit < 4; bit++)
-                    {
-                        int position = group + bit;
-                        int cell = position / 14;
-                        int within = position % 14;
-                        byte source = within < 7 ? auxiliary[cell] : main[cell];
-                        value = (value << 1) | ((source >> (within % 7)) & 1);
-                    }
+                (int first, int second) = LoresColors(state, row, main[column], auxiliary[column]);
 
-                    int color = (value & 5) | ((value & 2) << 2) | ((value & 8) >> 2);
-                    SetPixel(pixels, dot, color);
-                }
+                // The auxiliary color's bits are turned one place, as its dots start a quarter of a color cycle off.
+                if (IsDouble(state)) { first = ((first << 1) & 15) | (first >> 3); }
+                cell[..7].Fill(_palette[first]);
+                cell[7..].Fill(_palette[second]);
             }
-            else if (Monitor == Apple2Monitor.ColorRgb)
+            else if (IsDouble(state))
             {
-                // Each hi-res dot is two of the line's 560 pixels, in place: an RGB card has no half-dot delay.
-                for (int dot = start; dot < start + 14; dot++)
-                {
-                    SetPixel(pixels, dot, RgbHiresColor(main, switches, row, dot >> 1));
-                }
+                DrawDoubleHires(cell, column, main, auxiliary);
+            }
+            else if (rgb)
+            {
+                DrawRgbHires(cell, column, NearbyHiresDots(main, switches, row, column), main);
             }
             else
             {
-                // A delayed byte's first half dot is the previous column's last dot, carried over; it and the dots
-                // either side count only where their columns are shown as hi-res (see ShownHiresDot).
-                for (int dot = 0; dot < 14; dot++)
-                {
-                    bool delayed = !Revision0 && (main[column] & 128) != 0;
-                    int within = dot - (delayed ? 1 : 0);
-                    int position = within < 0 ? column * 7 - 1 : column * 7 + within / 2;
-                    if (!ShownHiresDot(main, switches, row, position))
-                    {
-                        continue;
-                    }
-
-                    if (within < 0 && column != 0)
-                    {
-                        delayed = !Revision0 && (main[column - 1] & 128) != 0;
-                    }
-
-                    bool white = ShownHiresDot(main, switches, row, position - 1)
-                        || ShownHiresDot(main, switches, row, position + 1);
-
-                    int color = white ? 3 : delayed ? (position & 1) == 0 ? 6 : 5 : (position & 1) == 0 ? 2 : 1;
-                    HiresPalette.Slice(color * 4, 4).CopyTo(pixels.Slice((start + dot) * 4, 4));
-                }
+                DrawHires(cell, column, NearbyHiresDots(main, switches, row, column), main);
             }
         }
     }
@@ -207,73 +162,142 @@ internal sealed class Apple2LineRenderer
         ReadOnlySpan<Apple2Switches> switches,
         ReadOnlySpan<bool> flash)
     {
-        ReadOnlySpan<byte> phosphor = Monitor switch
+        Span<uint> line = MemoryMarshal.Cast<byte, uint>(pixels)[..Width];
+        uint dark = s_phosphors[0];
+        uint lit = Monitor switch
         {
-            Apple2Monitor.Green => [51, 255, 102],
-            Apple2Monitor.Amber => [255, 176, 0],
-            _ => [240, 240, 240]
+            Apple2Monitor.Green => s_phosphors[1],
+            Apple2Monitor.Amber => s_phosphors[2],
+            _ => s_phosphors[3]
         };
 
         for (int column = 0; column < 40; column++)
         {
             Apple2Switches state = switches[column];
-            int start = column * 14;
-            bool doubleMode = Has(state, Apple2Switches.Column80) && Has(state, Apple2Switches.DoubleHiRes);
-            for (int dot = 0; dot < 14; dot++)
+            int start = column * CellDots;
+            int dots;
+            if (IsText(state, row))
             {
-                bool lit;
-                if (IsText(state, row))
-                {
-                    bool wide = Has(state, Apple2Switches.Column80);
-                    int code = wide && dot < 7 ? auxiliary[column] : main[column];
-                    if (code is >= 0x40 and < 0x80 && !Has(state, Apple2Switches.AlternateCharacters))
-                    {
-                        code = (code & 0x3F) | (flash[column] ? 0 : 0x80);
-                    }
-
-                    int bit = wide ? dot % 7 : dot / 2;
-                    lit = ((_characters[code * 8 + (row & 7)] >> bit) & 1) == 0;
-                }
-                else if (!Has(state, Apple2Switches.HiRes))
-                {
-                    // Lo-res colors are patterns of four dots repeating along the line.
-                    bool aux = doubleMode && dot < 7;
-                    int color = ((aux ? auxiliary[column] : main[column]) >> (row & 4)) & 15;
-                    lit = ((color >> ((start + dot) & 3)) & 1) != 0;
-                }
-                else if (doubleMode)
-                {
-                    // Double hi-res: the auxiliary byte's seven bits, then the main byte's, one dot each.
-                    byte source = dot < 7 ? auxiliary[column] : main[column];
-                    lit = ((source >> (dot % 7)) & 1) != 0;
-                }
-                else
-                {
-                    // Hi-res: each bit two dots wide, half a bit later when the byte's high bit is set. A delayed
-                    // byte's first half dot is the previous column's last dot, carried over only when that column
-                    // is shown as hi-res (see ShownHiresDot).
-                    bool delayed = !Revision0 && (main[column] & 128) != 0;
-                    int within = dot - (delayed ? 1 : 0);
-                    lit = within < 0
-                        ? ShownHiresDot(main, switches, row, column * 7 - 1)
-                        : ((main[column] >> (within / 2)) & 1) != 0;
-                }
-
-                Span<byte> pixel = pixels.Slice((start + dot) * 4, 4);
-                pixel[0] = lit ? phosphor[0] : (byte)0;
-                pixel[1] = lit ? phosphor[1] : (byte)0;
-                pixel[2] = lit ? phosphor[2] : (byte)0;
-                pixel[3] = 255;
+                dots = TextDots(state, row, main[column], auxiliary[column], flash[column]);
             }
+            else if (!Has(state, Apple2Switches.HiRes))
+            {
+                // Lo-res colors are patterns of four dots repeating along the line.
+                (int first, int second) = LoresColors(state, row, main[column], auxiliary[column]);
+                dots = (((first * 0x11111) >> (start & 3)) & 0x7F) | (((second * 0x11111) >> (start & 3)) & 0x3F80);
+            }
+            else if (IsDouble(state))
+            {
+                dots = DoubleDots(main[column], auxiliary[column]);
+            }
+            else
+            {
+                // Hi-res: each bit two dots wide, half a bit later when the byte's high bit is set. A delayed
+                // byte's first half dot is the previous column's last dot, carried over only when that column
+                // is shown as hi-res (see NearbyHiresDots).
+                dots = s_doubled[main[column] & 0x7F];
+                if (IsDelayed(main[column]))
+                {
+                    int carried = column != 0 && IsHires(switches[column - 1], row) ? (main[column - 1] >> 6) & 1 : 0;
+                    dots = (dots << 1) | carried;
+                }
+            }
+
+            Draw(line.Slice(start, CellDots), dots, lit, dark);
         }
     }
 
-    private static bool HiresBit(ReadOnlySpan<byte> bytes, int position) =>
-        position is >= 0 and < 280 && (bytes[position / 7] & (1 << (position % 7))) != 0;
-    private bool HiresHigh(ReadOnlySpan<byte> bytes, int position) => !Revision0 && (bytes[position / 7] & 128) != 0;
+    // Draws a column's 14 dots, the first in bit 0.
+    private static void Draw(Span<uint> cell, int dots, uint lit, uint dark)
+    {
+        for (int dot = 0; dot < cell.Length; dot++)
+        {
+            cell[dot] = ((dots >> dot) & 1) != 0 ? lit : dark;
+        }
+    }
 
-    // The palette color an RGB card shows for hi-res dot 0-279 of a line. The card turns the dot pattern into colors
-    // with no color fringing:
+    // A text column's 14 dots, the first in bit 0: two characters of seven at 80 columns, the auxiliary memory's first,
+    // or one of seven dots twice as wide.
+    private int TextDots(Apple2Switches state, int row, byte main, byte auxiliary, bool flash)
+    {
+        int second = GlyphDots(state, row, main, flash);
+        return Has(state, Apple2Switches.Column80)
+            ? GlyphDots(state, row, auxiliary, flash) | (second << 7)
+            : s_doubled[second];
+    }
+
+    // A character's seven dots on a line, the first in bit 0. The character generator's bits are 0 where lit.
+    private int GlyphDots(Apple2Switches state, int row, int code, bool flash)
+    {
+        if (code is >= 0x40 and < 0x80 && !Has(state, Apple2Switches.AlternateCharacters))
+        {
+            code = (code & 0x3F) | (flash ? 0 : 0x80);
+        }
+
+        return ~_characters[(code * 8) + (row & 7)] & 0x7F;
+    }
+
+    // The colors of a lo-res column's halves, which differ only in double lo-res.
+    private static (int First, int Second) LoresColors(Apple2Switches state, int row, byte main, byte auxiliary)
+    {
+        int second = (main >> (row & 4)) & 15;
+        return (IsDouble(state) ? (auxiliary >> (row & 4)) & 15 : second, second);
+    }
+
+    // Double hi-res: the auxiliary byte's seven bits, then the main byte's, one dot each.
+    private static int DoubleDots(byte main, byte auxiliary) => (auxiliary & 0x7F) | ((main & 0x7F) << 7);
+
+    // Double hi-res in color: each four dots from the line's start, whichever columns they are in, are one color, whose
+    // bits are the dots' turned one place.
+    private void DrawDoubleHires(Span<uint> cell, int column, ReadOnlySpan<byte> main, ReadOnlySpan<byte> auxiliary)
+    {
+        // An odd column starts two dots into a group and an even one ends two into the next.
+        int start = column * CellDots;
+        int into = start & 3;
+        int dots = DoubleDots(main[column], auxiliary[column]) << into;
+        if (into != 0)
+        {
+            dots |= DoubleDots(main[column - 1], auxiliary[column - 1]) >> (CellDots - into);
+        }
+        else
+        {
+            dots |= DoubleDots(main[column + 1], auxiliary[column + 1]) << CellDots;
+        }
+
+        for (int dot = 0; dot < cell.Length; dot++)
+        {
+            int group = (dots >> ((dot + into) & ~3)) & 15;
+            cell[dot] = _palette[((group << 1) & 15) | (group >> 3)];
+        }
+    }
+
+    // Single hi-res on a color monitor. A delayed byte's first half dot is the previous column's last dot, carried
+    // over; it and the dots either side count only where their columns are shown as hi-res (see NearbyHiresDots).
+    private void DrawHires(Span<uint> cell, int column, int nearby, ReadOnlySpan<byte> main)
+    {
+        bool delayed = IsDelayed(main[column]);
+        int late = delayed ? 1 : 0;
+        for (int dot = 0; dot < cell.Length; dot++)
+        {
+            // The dot's place among the nearby ones, whose bit 7 is this column's first.
+            int within = dot - late;
+            int place = within < 0 ? 6 : 7 + (within >> 1);
+            if (((nearby >> place) & 1) == 0)
+            {
+                cell[dot] = s_hires[0];
+                continue;
+            }
+
+            // The carried dot takes its own byte's delay; it is lit only when there is a column before this one.
+            bool shifted = within < 0 ? IsDelayed(main[column - 1]) : delayed;
+            bool white = (nearby & (0b101 << (place - 1))) != 0;
+            bool even = ((column + place) & 1) != 0;
+            cell[dot] = s_hires[white ? 3 : shifted ? even ? 6 : 5 : even ? 2 : 1];
+        }
+    }
+
+    // Single hi-res on an RGB card, which turns the dot pattern into colors with no color fringing, each hi-res dot two
+    // of the line's 560 pixels, in place: an RGB card has no half-dot delay.
     //
     //  - A lit dot beside another lit dot is white. A run of lit dots is white to its exact edges, with no colored
     //    fringe at either end, so a white line or a white area is white throughout.
@@ -285,57 +309,56 @@ internal sealed class Apple2LineRenderer
     //  - Any other dark dot is black. That includes the gap in 11011, between two white runs; AppleWin colors it, and
     //    neither the Video-7 nor Apple's card manual says which is right.
     //
-    // Only dots of columns shown as hi-res count as lit (see ShownHiresDot): where a scanned line changes mode partway,
-    // the hi-res stretch ends as it does at the screen's edges, whatever bytes the text, lo-res or double hi-res beside
-    // it hold.
-    private int RgbHiresColor(
-        ReadOnlySpan<byte> bytes,
-        ReadOnlySpan<Apple2Switches> switches,
-        int row,
-        int position)
+    // Only dots of columns shown as hi-res count as lit (see NearbyHiresDots): where a scanned line changes mode
+    // partway, the hi-res stretch ends as it does at the screen's edges, whatever bytes the text, lo-res or double
+    // hi-res beside it hold.
+    private void DrawRgbHires(Span<uint> cell, int column, int nearby, ReadOnlySpan<byte> main)
     {
-        if (ShownHiresDot(bytes, switches, row, position))
+        for (int dot = 0; dot < 7; dot++)
         {
-            bool inRun = ShownHiresDot(bytes, switches, row, position - 1) || ShownHiresDot(bytes, switches, row, position + 1);
-            return inRun ? RgbWhite : RgbLoneDotColor(bytes, position);
+            // The dot and the two either side, itself in bit 2.
+            int around = (nearby >> (dot + 5)) & 0b11111;
+            int color = RgbBlack;
+            if ((around & 0b00100) != 0)
+            {
+                color = (around & 0b01010) != 0 ? RgbWhite : RgbLoneDotColor(column, dot, main[column]);
+            }
+            else if (around == 0b01010)
+            {
+                // The color is the dot's before, which may be the last column's last.
+                color = dot == 0 ? RgbLoneDotColor(column - 1, 6, main[column - 1]) : RgbLoneDotColor(column, dot - 1, main[column]);
+            }
+
+            cell[dot * 2] = cell[(dot * 2) + 1] = _palette[color];
         }
-
-        return IsLoneShownHiresDot(bytes, switches, row, position - 1) && IsLoneShownHiresDot(bytes, switches, row, position + 1)
-            ? RgbLoneDotColor(bytes, position - 1)
-            : RgbBlack;
     }
 
-    // Whether hi-res dot 0-279 is lit, for working out its neighbours' colors: its bit is set and its column is shown
-    // as hi-res. A column shown as text, lo-res or double hi-res holds other bytes, so its bits are not hi-res dots,
-    // and a scanned line's hi-res stretch ends at a mid-line mode change as it does at the screen's edges.
-    private static bool ShownHiresDot(ReadOnlySpan<byte> bytes, ReadOnlySpan<Apple2Switches> switches, int row, int position)
+    // The hi-res dots lit in a column and the ones either side, for working out neighbors' colors: seven bits a column,
+    // the line's earliest dot in bit 0. A column shown as text, lo-res or double hi-res holds other bytes, so its bits
+    // are not hi-res dots, and a scanned line's hi-res stretch ends at a mid-line mode change as it does at the
+    // screen's edges.
+    private static int NearbyHiresDots(ReadOnlySpan<byte> bytes, ReadOnlySpan<Apple2Switches> switches, int row, int column)
     {
-        return HiresBit(bytes, position) && IsHires(switches[position / 7], row);
+        int dots = (bytes[column] & 0x7F) << 7;
+        if (column > 0 && IsHires(switches[column - 1], row)) { dots |= bytes[column - 1] & 0x7F; }
+        if (column < 39 && IsHires(switches[column + 1], row)) { dots |= (bytes[column + 1] & 0x7F) << 14; }
+        return dots;
     }
 
-    // A lit dot with dark dots on both sides, counting only dots shown as hi-res.
-    private static bool IsLoneShownHiresDot(
-        ReadOnlySpan<byte> bytes,
-        ReadOnlySpan<Apple2Switches> switches,
-        int row,
-        int position)
-    {
-        bool lit = ShownHiresDot(bytes, switches, row, position);
-        bool before = ShownHiresDot(bytes, switches, row, position - 1);
-        bool after = ShownHiresDot(bytes, switches, row, position + 1);
-        return lit && !before && !after;
-    }
+    // Whether a hi-res byte's dots are half a dot late: its high bit, which an Apple II revision 0 lacks.
+    private bool IsDelayed(byte value) => !Revision0 && (value & 0x80) != 0;
+
+    private static bool IsDouble(Apple2Switches switches) =>
+        Has(switches, Apple2Switches.Column80) && Has(switches, Apple2Switches.DoubleHiRes);
 
     // Whether a column is shown as single hi-res: not text, not lo-res and not double hi-res.
-    private static bool IsHires(Apple2Switches switches, int row)
-    {
-        bool doubleHires = Has(switches, Apple2Switches.Column80) && Has(switches, Apple2Switches.DoubleHiRes);
-        return Has(switches, Apple2Switches.HiRes) && !IsText(switches, row) && !doubleHires;
-    }
+    private static bool IsHires(Apple2Switches switches, int row) =>
+        Has(switches, Apple2Switches.HiRes) && !IsText(switches, row) && !IsDouble(switches);
 
-    // A lone hi-res dot's color on an RGB card: its column (even or odd) and its byte's bit 7 pick one of four.
-    private int RgbLoneDotColor(ReadOnlySpan<byte> bytes, int position) =>
-        ((position & 1) == 0, HiresHigh(bytes, position)) switch
+    // A lone hi-res dot's color on an RGB card: its place on the line (even or odd) and its byte's bit 7 pick one of
+    // four.
+    private int RgbLoneDotColor(int column, int dot, byte value) =>
+        (((column + dot) & 1) == 0, IsDelayed(value)) switch
         {
             (true, false) => RgbViolet,
             (true, true) => RgbBlue,
@@ -353,26 +376,6 @@ internal sealed class Apple2LineRenderer
 
     private static bool Has(Apple2Switches switches, Apple2Switches flag) => (switches & flag) != 0;
 
-    // A text dot: white on black on an RGB card (its text color switches set to white), else the composite monitor's
-    // text color.
-    private void SetTextPixel(Span<byte> pixels, int position, bool lit, bool rgb)
-    {
-        if (rgb)
-        {
-            SetPixel(pixels, position, lit ? RgbWhite : RgbBlack);
-            return;
-        }
-
-        Span<byte> pixel = pixels.Slice(position * 4, 4);
-        pixel[0] = lit ? (byte)182 : (byte)16;
-        pixel[1] = lit ? (byte)243 : (byte)21;
-        pixel[2] = lit ? (byte)182 : (byte)16;
-        pixel[3] = 255;
-    }
-
-    private void SetPixel(Span<byte> pixels, int position, int color) =>
-        MemoryMarshal.Write(pixels.Slice(position * 4, 4), _palette[color]);
-
     private static ReadOnlySpan<byte> Palette =>
     [
         0,0,0,255, 221,0,51,255, 0,0,153,255, 221,34,221,255,
@@ -381,9 +384,35 @@ internal sealed class Apple2LineRenderer
         17,221,0,255, 255,255,0,255, 74,253,197,255, 255,255,255,255
     ];
 
-    private static ReadOnlySpan<byte> HiresPalette =>
+    // The colors of a color monitor's hi-res dots, by the dot's half and its byte's delay, 3 white.
+    private static readonly uint[] s_hires = Rgba(
     [
         0,0,0,255, 1,255,1,255, 255,1,255,255, 255,255,255,255,
         0,0,0,255, 255,150,1,255, 1,150,255,255, 255,255,255,255
-    ];
+    ]);
+
+    // A composite color monitor's text, dark and lit.
+    private static readonly uint[] s_text = Rgba([16,21,16,255, 182,243,182,255]);
+
+    // Monochrome monitors' dots: dark, then lit in green, amber and white.
+    private static readonly uint[] s_phosphors = Rgba([0,0,0,255, 51,255,102,255, 255,176,0,255, 240,240,240,255]);
+
+    // Seven dots each made two wide.
+    private static readonly ushort[] s_doubled = Doubled();
+
+    private static uint[] Rgba(ReadOnlySpan<byte> colors) => MemoryMarshal.Cast<byte, uint>(colors).ToArray();
+
+    private static ushort[] Doubled()
+    {
+        ushort[] doubled = new ushort[128];
+        for (int dots = 0; dots < doubled.Length; dots++)
+        {
+            for (int dot = 0; dot < 7; dot++)
+            {
+                if ((dots & (1 << dot)) != 0) { doubled[dots] |= (ushort)(0b11 << (dot * 2)); }
+            }
+        }
+
+        return doubled;
+    }
 }

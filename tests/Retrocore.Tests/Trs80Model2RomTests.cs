@@ -177,7 +177,7 @@ public class Trs80Model2RomTests
     ///  last 32K bank, so with 64K, where bank 15 reads <c>$FF</c>, its first return from that stack goes to
     ///  <c>$FFFF</c> after <c>Loading</c>. It takes the date and time, runs <c>BOOT16</c>, which loads and then stops with
     ///  <c>68000 Memory Fault</c> for want of the Model 16's 68000 board, and lists its directory. The test is
-    ///  inconclusive without the image; see <c>docs/backlog/Trs80Model3AndModel2.md</c>.
+    ///  inconclusive without the image; see <c>docs/Trs80Model3And2.md</c>.
     /// </summary>
     [TestMethod]
     public void BootsTrsdosII()

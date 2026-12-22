@@ -31,7 +31,7 @@
 ;; In:    FAC = the number, VALTYP = its type
 ;; Out:   FAC = the number with its fraction dropped, of the same type
 FN_FIX:
-    CALL GETYPR                     ; what type is the argument?
+    CALL TestValueType              ; what type is the argument?
     RET M                           ; an integer has no fraction to remove
     CALL SIGN                       ; the sign
     JP P,FN_INT                     ; positive values truncate the same as INT
@@ -48,7 +48,7 @@ FN_FIX:
 ;; Out:   FAC = INT of the number
 ;; Errors: TM error for a string
 FN_INT:
-    CALL GETYPR                     ; what type is the FAC?
+    CALL TestValueType              ; what type is the FAC?
     RET M                           ; integers are already whole
     JP NC,DINT                      ; double precision has its own path
     JP Z,TMERR
@@ -175,13 +175,13 @@ UMULT:
     LD A,$10                        ; 16 bits of multiplier in DE
 UMULT1:
     ADD HL,HL                       ; shift the product left
-    JP C,BSERR                      ; product over 64K: the array is too big
+    JP C,SubscriptOutOfRangeError   ; product over 64K: the array is too big
     EX DE,HL                        ; next multiplier bit into carry
     ADD HL,HL
     EX DE,HL
     JP NC,UMULT2
     ADD HL,BC                       ; bit set, add the multiplicand
-    JP C,BSERR
+    JP C,SubscriptOutOfRangeError
 UMULT2:
     DEC A
     JP NZ,UMULT1
@@ -1089,7 +1089,7 @@ FIN:
     EX DE,HL
     LD A,[HL]                       ; first character of the number
     CP '&'                          ; an octal or hex constant
-    JP Z,OCTCNS
+    JP Z,ReadRadixConstant
     CP '-'                          ; leading minus sign?
     PUSH AF                         ; zero flag kept, to negate at the end
     JP Z,FIN_1                      ; skip past the sign
@@ -1146,7 +1146,7 @@ FINEX:
     OR A                            ; zero flag picks single precision, nonzero double
     CALL FINFRC                     ; make the FAC single or double
     CALL CHRGTR                     ; first character after the E or D
-    CALL MINPLS                     ; a sign: D = $FF for minus, or reread a digit
+    CALL ReadExponentSign           ; a sign: D = $FF for minus, or reread a digit
 FINEC:
     CALL CHRGTR                     ; next exponent character
     JP C,FINEDG                     ; add the digit into the exponent in E
@@ -1175,7 +1175,7 @@ FINE2:
     PUSH HL
     CALL Z,VNEG                     ; leading minus: negate
     POP HL
-    CALL GETYPR                     ; 32768 parsed as a negative may need to be an int
+    CALL TestValueType              ; 32768 parsed as a negative may need to be an int
     RET PE                          ; not single precision, so not -32768
     PUSH HL
     LD HL,POPHRT                    ; restores the text pointer either way
@@ -1187,7 +1187,7 @@ FINE2:
 ;;
 ;; In:    C = $FF before the first point, HL = the text, at the point
 FINDP:
-    CALL GETYPR
+    CALL TestValueType
     INC C                           ; C goes $FF to 0 on the first decimal point
     JP NZ,FINE                      ; a second decimal point ends the number
     CALL C,FINFRC                   ; an integer becomes single (the flags from the type test)
@@ -1244,7 +1244,7 @@ FINMUL:
     RET Z                           ; nothing left to scale
 FINMLT:
     PUSH AF
-    CALL GETYPR
+    CALL TestValueType
     PUSH AF                         ; keep the type flags for the second test
     CALL PO,MUL10                   ; single: times 10
     POP AF
@@ -1268,7 +1268,7 @@ FINDIV:
     PUSH DE
     PUSH HL
     PUSH AF
-    CALL GETYPR
+    CALL TestValueType
     PUSH AF                         ; keep the type flags for the second test
     CALL PO,DIV10                   ; single: divided by 10
     POP AF
@@ -1295,11 +1295,11 @@ FINDIG:
     LD A,[HL]
     SUB '0'                         ; A = the digit's value 0 to 9
     PUSH AF
-    CALL GETYPR
+    CALL TestValueType
     JP P,FINDGV
     LD HL,[FACLO]
     LD DE,$0CCD                     ; 3277: above this, ten times the value overflows an integer
-    CALL DCOMPR
+    CALL CompareHlDe
     JP NC,FINDG2                    ; too big to stay an integer, switch to single precision
     LD D,H
     LD E,L
@@ -1392,7 +1392,7 @@ FINEDO:
 MLDVOV:
     PUSH HL
     LD HL,FACHI                     ; the FAC's sign
-    CALL GETYPR
+    CALL TestValueType
     JP PO,MLDVOV_1
     LD A,[ARGHI]                    ; double: ARG's sign
     JP MLDVOV_2
@@ -1471,12 +1471,12 @@ OVFLS:
     INC [HL]                        ; 1 becomes 2
 OVFLS_1:
     LD HL,[OVERRI]                  ; print the message
-    CALL STRPRN
+    CALL PrintToConsole
     LD [TTYPOS],A
     LD A,Ascii::CR                        ; carriage return
-    CALL CALTTY
+    CALL PrintCharacterToConsole
     LD A,Ascii::LF                        ; line feed
-    CALL CALTTY
+    CALL PrintCharacterToConsole
 OVFLS_2:
     POP AF                          ; carry = the sign
     LD HL,FACLO
@@ -1485,7 +1485,7 @@ OVFLS_2:
     LD DE,INFM
 OVFLS_3:
     CALL MOVE                       ; the largest single of that sign
-    CALL GETYPR
+    CALL TestValueType
     JP C,OVFLS_4                    ; not double precision
     LD HL,DFACLO                    ; double: its low four bytes all ones
     LD DE,INFM
@@ -1499,7 +1499,7 @@ OVFLS_4:
     EX DE,HL
     LD [OVERRI],HL                  ; back to "Overflow" for next time
     JP Z,OVFLS_5                    ; not trapping: carry on
-    CALL DCOMPR                     ; trapping: which error?
+    CALL CompareHlDe                ; trapping: which error?
     JP Z,OVERR
     JP DV0ERR
 OVFLS_5:

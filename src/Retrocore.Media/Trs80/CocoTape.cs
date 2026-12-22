@@ -250,7 +250,8 @@ public static class CocoTape
         at += 3;
         if (at + length + 1 > tape.Length) { throw new InvalidDataException("The tape ends inside a block."); }
         byte[] data = tape.Slice(at, length).ToArray();
-        int sum = type + length + data.Sum(value => value);
+        int sum = type + length;
+        foreach (byte value in data) { sum += value; }
         if (tape[at + length] != (byte)sum)
         {
             throw new InvalidDataException($"A block of type ${type:X2} has a bad checksum.");

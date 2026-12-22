@@ -8,7 +8,7 @@
 ;;   (CPMVR1), and clears BASIC's flags;
 ;; - takes the top of memory from the BDOS address at $0006 and reads the command line in DefaultDma,
 ;;   MBASIC [file] [/F:files] [/M:memory] [/S:record size], where a number may be decimal or &H or &O
-;;   (CNSGET). The file name gets a quote before it, for RUN, and TEMP8 points at it. /F: sets MAXFIL (3 by
+;;   (<ReadSwitchNumber>). The file name gets a quote before it, for RUN, and TEMP8 points at it. /F: sets MAXFIL (3 by
 ;;   default, at most 15), /M: the highest address BASIC may use, /S: the largest random record (128 by default);
 ;; - lays out the file data blocks from FILDB0 up: file 0's, of FileData::RECORD_LENGTH bytes, then MAXFIL blocks of
 ;;   FileData::FIELD bytes and a FIELD buffer of the record size each, filling FILPTR. The program's text starts after
@@ -40,14 +40,14 @@ PUTFLG:
 
 ;; Finishes start-up: clears every file's data block and runs the program named on the command line, if any.
 ;;
-;; INIFIL clears each data block's mode and closes the files. The zero before the program's text is set; TEMP8
-;; points at the command line's file name, after a quote that INIT put there, or at the zero in DSEGZ.
+;; <InitializeFiles> clears each data block's mode and closes the files. The zero before the program's text is set;
+;; TEMP8 points at the command line's file name, after a quote that INIT put there, or at the zero in DSEGZ.
 ;;
 ;; It ends at LRUN, with HL at the name, or at READY.
 ;;
 ;; In:    TEMP8 = the command line's file name, or a zero
 INITSA:
-    CALL INIFIL                     ; clear and close the data blocks
+    CALL InitializeFiles            ; clear and close the data blocks
     LD HL,[TXTTAB]
     DEC HL
     LD [HL],$00                     ; the zero before the program
@@ -65,15 +65,15 @@ FILDB0:
 ;;
 ;; CURLIN is $FFFE while starting up. LOAD makes it $FFFF, a direct line, when it opens the command line's file
 ;; (NOTINI, Disk1.asm), so that a Control-C while that program loads does not leave BASIC. The BIOS's jump table is
-;; found from the warm-start vector at $0001; BASIC calls its console routines directly, through the CALL operands
-;; it patches here (<NextStatement::StatusCall>, CSTSVC and CSTKVC for the status,
-;; CONIVC for input, CONOVC for output, LISTVC for the printer). Before CP/M 2 (BDOS_VERSION returns 0), random
-;; files are read and written with the sequential functions.
+;; found from the warm-start vector at $0001; BASIC calls its console routines directly, through the CALL operands it
+;; patches here (<NextStatement::StatusCall>, <CheckForKey::ConstCall> and <InkeyFunction::ConstCall> for the status,
+;; <ReadKey::ConinCall> for input, <PrintOnConsole::ConoutCall> for output, <SendToPrinter::ListCall> for the
+;; printer). Before CP/M 2 (BDOS_VERSION returns 0), random files are read and written with the sequential functions.
 ;;
 ;; It ends at INITSA.
 ;;
 ;; Errors: Syntax error for an unknown switch, Illegal function call (FCERR) for /F: above 15, Out of memory
-;;   (OMERR) if the blocks or the stack do not fit
+;;   (<OutOfMemoryError>) if the blocks or the stack do not fit
 INIT:
     LD HL,$603F                     ; a stack above the image, until memory is laid out
     LD SP,HL
@@ -83,7 +83,7 @@ INIT:
     LD SP,HL
     LD HL,KBUF-1
     LD [HL],':'                     ; a colon before KBUF, so direct statements restart
-    CALL STKINI                     ; A = 0
+    CALL ResetStack                 ; A = 0
     LD [TTYPOS],A
     LD [SAVSTK],HL
     LD HL,[BiosWarmBoot]                  ; the BIOS's warm-start entry, at its jump table's +3
@@ -93,8 +93,8 @@ INIT:
     INC HL
     LD D,[HL]
     EX DE,HL
-    LD [CSTKVC],HL                  ; the console status calls
-    LD [CSTSVC],HL
+    LD [InkeyFunction::ConstCall],HL ; the console status calls
+    LD [CheckForKey::ConstCall],HL
     LD [NextStatement::StatusCall],HL
     EX DE,HL
     INC HL
@@ -103,7 +103,7 @@ INIT:
     INC HL
     LD D,[HL]
     EX DE,HL
-    LD [CONIVC],HL                  ; the console input call
+    LD [ReadKey::ConinCall],HL      ; the console input call
     EX DE,HL
     INC HL
     INC HL                          ; JP CONOUT
@@ -111,7 +111,7 @@ INIT:
     INC HL
     LD D,[HL]
     EX DE,HL
-    LD [CONOVC],HL                  ; the console output call
+    LD [PrintOnConsole::ConoutCall],HL ; the console output call
     EX DE,HL
     INC HL
     INC HL                          ; JP LIST
@@ -119,7 +119,7 @@ INIT:
     INC HL
     LD D,[HL]
     EX DE,HL
-    LD [LISTVC],HL                  ; the printer call
+    LD [SendToPrinter::ListCall],HL ; the printer call
     LD C,BDOS_VERSION
     CALL Bdos                     ; BDOS: the version
     LD [CPMVRN],A
@@ -195,7 +195,7 @@ FNDSLH:
     LD [HL],$00                     ; end the name at the slash
     CALL CHRGTR
 SCANS1:
-    CALL MAKUPL                     ; the switch in capitals
+    CALL ReadUppercase              ; the switch in capitals
     CP 'S'
     JP Z,WASS
     CP 'M'
@@ -205,9 +205,9 @@ SCANS1:
     JP NZ,SNERR
 WASMF:
     CALL CHRGTR
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ':'
-    CALL CNSGET                     ; DE = the number
+    CALL ReadSwitchNumber           ; DE = the number
     POP AF
     JP Z,WASM
     LD A,D                          ; /F:
@@ -226,14 +226,14 @@ FOK:
     DEC HL
     CALL CHRGTR
     JP Z,DONCMD                     ; the end of the line
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte '/'
     JP SCANS1                       ; the next switch
 WASS:
     CALL CHRGTR
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ':'
-    CALL CNSGET                     ; DE = the record size
+    CALL ReadSwitchNumber           ; DE = the record size
     EX DE,HL
     LD [LongestRecord],HL                  ; the largest record
     EX DE,HL
@@ -249,15 +249,16 @@ CMDDON:
 
 ;; Lays out memory once the command line is read: the file data blocks, the program, strings and the stack.
 ;;
-;; The top byte of memory is left unused, since VAL puts a zero after its string. The blocks are laid from
-;; FILDB0 up: file 0's FileData::RECORD_LENGTH bytes, then FileData::FIELD bytes and the record size for each of
-;; files 1 to MAXFIL. The stack takes an eighth of what is left, but no more than 512 bytes (SMLSTK), at the top, with
-;; string space below it down to MEMSIZ. REASON checks MEMSIZ against FRETOP. The free bytes are MEMSIZ - TXTTAB - 2.
+;; The top byte of memory is left unused, since VAL puts a zero after its string. The blocks are laid from FILDB0 up:
+;; file 0's FileData::RECORD_LENGTH bytes, then FileData::FIELD bytes and the record size for each of files 1 to
+;; MAXFIL. The stack takes an eighth of what is left, but no more than 512 bytes (SMLSTK), at the top, with string
+;; space below it down to MEMSIZ. <CheckMemoryRoom> checks MEMSIZ against FRETOP. The free bytes are MEMSIZ - TXTTAB -
+;; 2.
 ;;
 ;; It sets TXTTAB, MEMSIZ, TOPMEM, FRETOP and SP, and ends at INITSA.
 ;;
 ;; In:    MEMSIZ = the top of memory, MAXFIL = the files (MAXFIL), LongestRecord = the largest record
-;; Errors: Out of memory (OMERR)
+;; Errors: Out of memory (<OutOfMemoryError>)
 DONCMD:
     DEC HL                          ; no effect: HL is loaded next
     LD HL,[MEMSIZ]
@@ -299,7 +300,7 @@ DONCMD_1:
     LD A,D
     SBC A,H
     LD H,A                          ; HL = the memory left
-    JP C,OMERR                      ; none: OMERR
+    JP C,OutOfMemoryError           ; none: OutOfMemoryError
     LD B,$03
 DONCMD_2:
     OR A
@@ -322,7 +323,7 @@ SMLSTK:
     LD A,D
     SBC A,H
     LD H,A                          ; HL = the stack's top less its size
-    JP C,OMERR
+    JP C,OutOfMemoryError
     LD [MEMSIZ],HL                  ; strings below the stack
     EX DE,HL
     LD [TOPMEM],HL
@@ -331,7 +332,7 @@ SMLSTK:
     LD [SAVSTK],HL
     LD HL,[TXTTAB]
     EX DE,HL
-    CALL REASON
+    CALL CheckMemoryRoom
     LD A,L
     SUB E
     LD L,A
@@ -342,14 +343,14 @@ SMLSTK:
     DEC HL                          ; HL = the bytes free
     PUSH HL
     LD HL,HEDING
-    CALL STROUT                     ; the banner
+    CALL PrintText                  ; the banner
     POP HL
     CALL LINPRT
     LD HL,BYTFRE
-    CALL STROUT
-    LD HL,STROUT
+    CALL PrintText
+    LD HL,PrintText
     LD [ReadyForCommand::PrintOkCall],HL                  ; READY prints "Ok" from now on
-    CALL CRDO
+    CALL PrintNewLine
     LD HL,READYR                    ; unused: INITSA loads HL itself
     JP INITSA
 

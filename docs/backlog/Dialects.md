@@ -26,7 +26,7 @@ loads cc65 `.dbg` files today, so an EDTASM or zmac program debugs from its list
 
 ## 6809 dialects
 
-With the 6809 ([backlog](M6809-CoCo.md)) the native dialect gains its operand forms. The assemblers its sources
+With the [6809](../M6809.md) the native dialect gains its operand forms. The assemblers its sources
 come in are:
 
 | Dialect | Why |

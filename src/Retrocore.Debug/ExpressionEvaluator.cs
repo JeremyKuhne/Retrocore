@@ -269,7 +269,7 @@ internal sealed partial class ExpressionEvaluator
 
         if (token.StartsWith('$') || token.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
         {
-            return long.Parse(token[(token[0] == '$' ? 1 : 2)..], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            return long.Parse(token.AsSpan(token[0] == '$' ? 1 : 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
         }
 
         if (char.IsDigit(token[0])) { return long.Parse(token, CultureInfo.InvariantCulture); }

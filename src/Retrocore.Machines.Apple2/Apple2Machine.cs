@@ -393,8 +393,10 @@ public sealed partial class Apple2Machine
         }
     }
 
-    // The CPU's cycles a second: 14.31818 MHz / 14, with one cycle in 65 two 14 MHz ticks longer.
-    private const int ReferenceHertz = 1_020_484;
+    /// <summary>
+    ///  The CPU's cycles a second: 14.31818 MHz / 14, with one cycle in 65 two 14 MHz ticks longer.
+    /// </summary>
+    internal const int ReferenceHertz = 1_020_484;
 
     // Types a key, which the keyboard holds until the program takes it.
     private bool Typed(int code)

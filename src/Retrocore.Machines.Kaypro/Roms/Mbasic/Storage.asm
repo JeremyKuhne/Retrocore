@@ -15,11 +15,11 @@
 
 ; The output and console.
 
-;; The address each USR function calls, USR0 to USR9. `DEF USR` sets them, and each starts at <FCERR>.
+;; The address each USR function calls, USR0 to USR9. `DEF USR` sets them, and each starts at <IllegalFunctionCall>.
 ;; Also: USRTAB (GWBAS)
 UserRoutines:
-    .word FCERR, FCERR, FCERR, FCERR, FCERR
-    .word FCERR, FCERR, FCERR, FCERR, FCERR
+    .word IllegalFunctionCall, IllegalFunctionCall, IllegalFunctionCall, IllegalFunctionCall, IllegalFunctionCall
+    .word IllegalFunctionCall, IllegalFunctionCall, IllegalFunctionCall, IllegalFunctionCall, IllegalFunctionCall
 
 ;; The number of nulls printed after a carriage return. `NULL` sets it.
 ;; Also: NULCNT (GWBAS)
@@ -77,7 +77,7 @@ TerminalZone:
 RuboutEcho:
     .byte 0
 
-;; Nonzero while Control-O suppresses output. `INPUT`, <READY> and errors clear it.
+;; Nonzero while Control-O suppresses output. `INPUT`, <ReadyForCommand> and errors clear it.
 ;; Also: CNTOFL (GWBAS)
 OutputSuppressed:
     .byte 0
@@ -146,12 +146,12 @@ HighestFile:
 NameLength:
     .byte 0
 
-;; The characters of the variable name being looked up past its first two, which <PTRGET> compares.
+;; The characters of the variable name being looked up past its first two, which <FindVariable> compares.
 ;; Also: NAMBUF (GWBAS)
 NameBuffer:
     .res 38
 
-;; <PTRGET>'s work word while it saves a long name.
+;; <FindVariable>'s work word while it saves a long name.
 ;; Also: NAMTMP (GWBAS)
 NameWork:
     .word 0
@@ -201,7 +201,7 @@ WriteFunction:
 CrunchColon:
     .byte ':'
 
-;; The crunch buffer. <CRUNCH> turns the typed line into tokens here.
+;; The crunch buffer. <Tokenize> turns the typed line into tokens here.
 ;; Also: KBUF (GWBAS)
 CrunchBuffer:
     .res 318
@@ -228,7 +228,7 @@ InputEnd:
 CursorColumn:
     .byte 0
 
-;; Nonzero while <PTRGET> looks up an array for `DIM`.
+;; Nonzero while <FindVariable> looks up an array for `DIM`.
 ;; Also: DIMFLG (GWBAS)
 Dimensioning:
     .byte 0
@@ -238,24 +238,24 @@ Dimensioning:
 ValueType:
     .byte 0
 
-;; Nonzero while <CRUNCH> copies a `DATA` statement's words unchanged. The same byte holds the operator
+;; Nonzero while <Tokenize> copies a `DATA` statement's words unchanged. The same byte holds the operator
 ;; number just before it is applied.
 ;; Also: DORES (GWBAS), OPRTYP (GWBAS)
 TokenizeState:
     .byte 0
 
-;; How <CRUNCH> treats a number: 0 makes it a constant, 1 stores the line-number token and the binary
+;; How <Tokenize> treats a number: 0 makes it a constant, 1 stores the line-number token and the binary
 ;; line number, and -1 leaves the digits, inside a variable name.
 ;; Also: DONUM (GWBAS)
 NumberMode:
     .byte 0
 
-;; The text pointer after a constant, which <CHRGTR> returns to after the constant.
+;; The text pointer after a constant, which <GetNextCharacter> returns to after the constant.
 ;; Also: CONTXT (GWBAS)
 ConstantText:
     .word 0
 
-;; The token of the constant <CHRGTR> has just scanned.
+;; The token of the constant <GetNextCharacter> has just scanned.
 ;; Also: CONSAV (GWBAS)
 ConstantToken:
     .byte 0
@@ -302,7 +302,7 @@ DescriptorText:
 StringsBottom:
     .word 0
 
-;; A work word: <FRMEVL>, <FOUT>, user functions, arrays and garbage collection.
+;; A work word: <EvaluateExpression>, <FOUT>, user functions, arrays and garbage collection.
 ;; Also: TEMP3 (GWBAS)
 Work3:
     .word 0
@@ -322,7 +322,7 @@ ForText:
 DataLine:
     .word 0
 
-;; Nonzero when <PTRGET> is not to take a subscript: `FOR` and user functions.
+;; Nonzero when <FindVariable> is not to take a subscript: `FOR` and user functions.
 ;; Also: SUBFLG (GWBAS)
 SubscriptMode:
     .byte 0
@@ -332,7 +332,8 @@ SubscriptMode:
 ReadingData:
     .byte 0
 
-;; A work word: <NEWSTT>'s text pointer for `INPUT` and Control-C, and `LET`'s variable for `FOR`.
+;; A work word: the address of the variable `LET` or `FOR` assigns, or the text pointer that `NEXT`, `CLEAR`, `CALL`
+;; and the file statements keep while they work.
 ;; Also: TEMP (GWBAS)
 Work:
     .word 0
@@ -357,12 +358,12 @@ AutoLine:
 AutoIncrement:
     .word 0
 
-;; The text pointer <NEWSTT> saves at each statement, for `RESUME`.
+;; The text pointer <NextStatement> saves at each statement, for `RESUME`.
 ;; Also: SAVTXT (GWBAS)
 StatementText:
     .word 0
 
-;; The stack pointer <NEWSTT> saves at each statement, which an error restores.
+;; The stack pointer <NextStatement> saves at each statement, which an error restores.
 ;; Also: SAVSTK (GWBAS)
 StatementStack:
     .word 0
@@ -392,7 +393,7 @@ ErrorTrap:
 InErrorHandler:
     .byte 0
 
-;; A work word <FRMEVL> keeps across operators. <FOUT>, user functions and arrays use it too.
+;; A work word <EvaluateExpression> keeps across operators. <FOUT>, user functions and arrays use it too.
 ;; Also: TEMP2 (GWBAS)
 Work2:
     .word 0
@@ -445,7 +446,7 @@ PreviousParameters:
 ParameterLength:
     .word 0
 
-;; The active function's parameters, which <PTRGET> searches before the simple variables.
+;; The active function's parameters, which <FindVariable> searches before the simple variables.
 ;; Also: PARM1 (GWBAS)
 ActiveParameters:
     .res 100
@@ -465,18 +466,18 @@ NewParameterLength:
 NewParameters:
     .res 100
 
-;; Nonzero while <PTRGET> searches <ActiveParameters>, before the simple variables.
+;; Nonzero while <FindVariable> searches <ActiveParameters>, before the simple variables.
 ;; Also: PRMFLG (GWBAS)
 SearchingParameters:
     .byte 0
 
-;; Where <PTRGET>'s search of simple variables stops: <ArraysStart>, or the end of <ActiveParameters>.
+;; Where <FindVariable>'s search of simple variables stops: <ArraysStart>, or the end of <ActiveParameters>.
 ;; Garbage collection keeps a pointer here too. Its high byte is read at <SearchLimit>+1.
 ;; Also: ARYTA2 (GWBAS)
 SearchLimit:
     .word 0
 
-;; Zero when no user function is active, so <PTRGET> need not search <ActiveParameters>.
+;; Zero when no user function is active, so <FindVariable> need not search <ActiveParameters>.
 ;; Also: NOFUNS (GWBAS)
 NoFunctions:
     .byte 0

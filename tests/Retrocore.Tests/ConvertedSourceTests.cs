@@ -18,9 +18,11 @@ public sealed partial class ConvertedSourceTests
 {
     private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
 
-    // The converted sources' modules, as the editor indexes them: the Apple II's, and the Apple III's Business BASIC.
+    // The converted sources' modules, as the editor indexes them: the Apple II's, the Apple III's Business BASIC, and
+    // the Kaypro II's MBASIC, whose modules not converted yet have no style pragma and are passed over.
     private static readonly string[] s_folders = [
-        "Disk35", "DiskII", "Dos", "IntegerBasic", "Mouse", "ProgrammersAid", "System", Path.Join("Apple3", "BusinessBasic")];
+        "Disk35", "DiskII", "Dos", "IntegerBasic", "Kaypro", "Mouse", "ProgrammersAid", "System",
+        Path.Join("Apple3", "BusinessBasic")];
 
     // Names that mean different routines in the two IIe firmwares, each kept on its own model's definition
     // (docs/conversions/Firmware.md, F1), or that sit on different code in the two.

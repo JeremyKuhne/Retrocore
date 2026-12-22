@@ -32,9 +32,9 @@
 
 ;; MKI$(n): the integer n as a string of its 2 bytes.
 ;;
-;; MKS$ and MKD$ enter below, setting the length for a single (4 bytes) or double (8). DOCNVF converts
-;; the argument to that type, STRINI makes room for the string, VMOVMF copies the floating
-;; accumulator into it, and FINBCK returns it as a temporary.
+;; MKS$ and MKD$ enter below, setting the length for a single (4 bytes) or double (8). <ConvertToType> converts
+;; the argument to that type, <ReserveString> makes room for the string, VMOVMF copies the floating
+;; accumulator into it, and <StoreOneCharacter::Finish> returns it as a temporary.
 ;;
 ;; In:    FACLO = n, the argument
 ;; Out:   FACLO = the string's descriptor, VALTYP = 3, VALTYP's string type
@@ -48,12 +48,12 @@ FN_MKS:
 FN_MKD:
     LD A,$08                        ; double
     PUSH AF
-    CALL DOCNVF                     ; the argument to that type
+    CALL ConvertToType              ; the argument to that type
     POP AF
-    CALL STRINI                     ; room for A bytes
+    CALL ReserveString              ; room for A bytes
     LD HL,[DSCPTR]                  ; where the string's text goes
     CALL VMOVMF                     ; copy the number there
-    JP FINBCK                       ; return the string
+    JP StoreOneCharacter::Finish    ; return the string
 
 ;; CVI(s$): the integer whose 2 bytes are the start of s$.
 ;;
@@ -73,7 +73,7 @@ FN_CVS:
 FN_CVD:
     LD A,$07                        ; double
     PUSH AF
-    CALL FRESTR                     ; HL = the descriptor, freeing a temporary
+    CALL FreeStringOperand          ; HL = the descriptor, freeing a temporary
     POP AF
     CP [HL]
     JP NC,FCERR                     ; shorter than the number: FCERR
@@ -94,10 +94,10 @@ FN_CVD:
 ;; LINE INPUT # enters with no terminators, to take the whole line. The item is cut at 255 characters (STRCHR).
 ;;
 ;; In:    HL = the text, VALTYP = the variable's type (VALTYP)
-;; Out:   DSCTMP = a string item, through STRLT2, FACLO = a number, through FIN
+;; Out:   DSCTMP = a string item, through <ScanString::UntilBOrD>, FACLO = a number, through FIN
 ;; Errors: Input past end (DERRPE) at the end of the file before anything is read
 FILIND:
-    CALL GETYPR                     ; zero for a string
+    CALL TestValueType              ; zero for a string
     LD BC,DOASIG                    ; return through the assignment of the item
     LD DE,(',' << 8) | ' '          ; terminators: a space and a comma, for a number
     JP NZ,INPDOR
@@ -112,7 +112,7 @@ FILIND:
 ;; Entry: INPDOR = from FILIND, with the type in A, the return address in BC and the terminators in D and E
 DLINE:
     CALL FILINP                     ; the file number, into PTRFIL
-    CALL PTRGET                     ; DE = the variable
+    CALL FindVariable               ; DE = the variable
     CALL CHKSTR                     ; FRCSTR: it must be a string
     LD BC,FINPRT                    ; back to the console when done
     PUSH BC
@@ -177,7 +177,7 @@ LOPCRS:
     JP Z,LPCRGT                     ; so does an unquoted string
 NOTQTL:
     OR A
-    JP Z,LPCRGT                     ; zeros are dropped: zero ends the item for STRLT2
+    JP Z,LPCRGT                     ; zeros are dropped: zero ends the item for ScanString::UntilBOrD
     CP D
     JP Z,QUITSI                     ; a terminator
     CP E
@@ -221,7 +221,7 @@ QUIT2B:
     JP Z,NUMIMK                     ; a number
     LD B,D                          ; B = the quote, or a comma for an unquoted string
     LD D,$00
-    CALL STRLT2                     ; the item as a string
+    CALL ScanString::UntilBOrD      ; the item as a string
     POP HL                          ; the text
     RET                             ; to the assignment
 
@@ -232,7 +232,7 @@ QUIT2B:
 ;; In:    HL = BUF-1, the item less one, VALTYP = the variable's type (VALTYP)
 ;; Out:   FACLO = the number, HL = the text
 NUMIMK:
-    CALL GETYPR                     ; carry for an integer or single
+    CALL TestValueType              ; carry for an integer or single
     PUSH AF
     CALL CHRGTR                     ; the first character
     POP AF
@@ -285,7 +285,7 @@ LRUN:
 ;; LOAD "file"[,R]: loads a program from a file, binary or ASCII, closing the files first.
 ;;
 ;; ,R runs it and leaves the files open, as CHAIN does (CHNENT). It saves MAXFIL in SavedFileCount and sets it
-;; to zero so that SCRTCH closes no files, and keeps file 0, being read, from being closed by pointing its
+;; to zero so that <EraseProgram> closes no files, and keeps file 0, being read, from being closed by pointing its
 ;; FILPTR entry at a zero byte in DefaultDma. A file that starts with $FF (or $FE, protected) is loaded byte for byte
 ;; (BINLOD); any other is read through MAIN, a line at a time, as if typed (MAINGO). RUNFLG says
 ;; whether to run the program when it is in.
@@ -301,13 +301,13 @@ ST_LOAD:
     PUSH AF
     CALL PRGFLI                     ; open the file as file 0
     LD A,[MAXFIL]
-    LD [SavedFileCount],A                   ; saved, to be restored after SCRTCH
+    LD [SavedFileCount],A           ; saved, to be restored after EraseProgram
     DEC HL
     CALL CHRGTR
     JP Z,NOTRNL                     ; no ,R
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ','
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte 'R'
     JP NZ,SNERR                     ; nothing may follow
     POP AF                          ; drop the run flag: ,R runs
@@ -320,8 +320,8 @@ NOTRNL:
     LD [RUNFLG],A
     LD HL,DefaultDma
     LD [HL],$00                     ; a closed file's mode
-    LD [FILPTR],HL                  ; FILPTR for file 0: so SCRTCH leaves it open
-    CALL SCRTCH                     ; clear the program and variables, close the files
+    LD [FILPTR],HL                  ; FILPTR for file 0: so EraseProgram leaves it open
+    CALL EraseProgram               ; clear the program and variables, close the files
     LD A,[SavedFileCount]
     LD [MAXFIL],A                   ; MAXFIL back
     LD HL,[ProgramFile]                  ; file 0's data block
@@ -349,7 +349,7 @@ NTPROL:
 ;;
 ;; The bytes go from TXTTAB up through INDSKB (Disk2.asm), which reads them raw, to the end of the file; a
 ;; program that would come within 86 bytes of FRETOP is Out of memory. A protected program is decoded by
-;; PROLOD. RUNC then clears the variables and closes file 0, with MAXFIL zero so that no
+;; PROLOD. <ResetProgramState> then clears the variables and closes file 0, with MAXFIL zero so that no
 ;; other file is closed.
 ;;
 ;; It ends at CHNRET for CHAIN, at READY for LOAD, or at NEWSTT to run.
@@ -363,7 +363,7 @@ FSTLOD:
     LD HL,[FRETOP]
     LD BC,$FFAA                     ; -86: leave room below the strings
     ADD HL,BC
-    CALL DCOMPR
+    CALL CompareHlDe
     EX DE,HL
     JP C,OUTLOD                     ; full
     CALL INDSKB                     ; the next byte, carry at the end of the file
@@ -381,8 +381,8 @@ FSTLOD:
     LD HL,MAXFIL
     LD A,[HL]
     LD [SavedFileCount],A
-    LD [HL],$00                     ; zero, so RUNC closes only file 0
-    CALL RUNC                       ; clear the variables, close file 0
+    LD [HL],$00                     ; zero, so ResetProgramState closes only file 0
+    CALL ResetProgramState          ; clear the variables, close file 0
     LD A,[SavedFileCount]
     LD [MAXFIL],A                   ; MAXFIL back
     LD A,[CHNFLG]
@@ -395,18 +395,18 @@ FSTLOD:
 
 ;; Ends reading or writing a program file: back to the console, close file 0, and the text pointer back.
 ;;
-;; Out:   HL = the text pointer saved in TEMP (GTMPRT), PTRFIL = 0
+;; Out:   HL = the text pointer saved in TEMP (<LoadWorkAndReturn>), PTRFIL = 0
 PRGFIN:
     CALL FINPRT                     ; PTRFIL = 0, A = 0
     CALL CLSFIL                     ; close file 0
-    JP GTMPRT
+    JP LoadWorkAndReturn
 
 ;; Out of memory while loading: clears the partly loaded program and reports the error.
 ;;
-;; Errors: Out of memory, through OMERR
+;; Errors: Out of memory, through <OutOfMemoryError>
 OUTLOD:
-    CALL SCRTCH
-    JP OMERR
+    CALL EraseProgram
+    JP OutOfMemoryError
 
 ;; MERGE "file": merges the lines of an ASCII program file into the program.
 ;;
@@ -461,7 +461,7 @@ DIRDO:
 
 ;; SAVE "file"[,A|,P]: writes the program to a file, in binary, as ASCII (,A) or protected (,P).
 ;;
-;; The file is opened as file 0 for output first. ,A lists the program to it through ST_LIST; ,P goes to
+;; The file is opened as file 0 for output first. ,A lists the program to it through <ListStatement>; ,P goes to
 ;; PROSAV; with no option, BINSAV writes it in binary.
 ;;
 ;; In:    HL = the text, at the file name
@@ -472,18 +472,19 @@ ST_SAVE:
     DEC HL
     CALL CHRGTR
     JP Z,BINSAV                     ; no option: binary
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ','
     CP 'P'
     JP Z,PROSAV                     ; protected
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte 'A'
-    JP ST_LIST                      ; ASCII: list it to the file
+    JP ListStatement                ; ASCII: list it to the file
 
 ;; Writes the program to file 0 in binary: $FF, then the program's bytes from TXTTAB to VARTAB.
 ;;
-;; The line pointers are turned back to line numbers first (SCCPTR), and a protected program may not be saved
-;; this way (PROCHK). PROSAV enters at BINSAV_1 with the header byte $FE, its program already encoded.
+;; The line pointers are turned back to line numbers first (<ConvertLinesToPointers::ToNumbers>), and a protected
+;; program may not be saved this way (PROCHK). PROSAV enters at BINSAV_1 with the header byte $FE, its program already
+;; encoded.
 ;;
 ;; It ends through PRGFIN, which closes the file and reloads HL with the text pointer from TEMP.
 ;;
@@ -491,7 +492,7 @@ ST_SAVE:
 ;; Errors: Illegal function call (PROCHK) for a protected program
 ;; Entry: BINSAV_1 = the header byte in A
 BINSAV:
-    CALL SCCPTR                     ; line pointers back to numbers
+    CALL ConvertLinesToPointers::ToNumbers ; line pointers back to numbers
     CALL PROCHK                     ; not if protected
     LD A,$FF                        ; a binary file's header
 BINSAV_1:
@@ -501,7 +502,7 @@ BINSAV_1:
     EX DE,HL                        ; DE = the program's end
     LD HL,[TXTTAB]
 BINSAV_2:
-    CALL DCOMPR
+    CALL CompareHlDe
     JP Z,PRGFIN                     ; all written: close the file
     LD A,[HL]
     INC HL
@@ -550,7 +551,7 @@ ST_CLOSE_4:
     LD A,[HL]
     CP '#'
     CALL Z,CHRGTR                   ; the # is optional
-    CALL GETBYT                     ; A = E = the file number
+    CALL EvaluateByte               ; A = E = the file number
     EX [SP],HL                      ; HL = the routine, the text on the stack
     PUSH HL
     LD DE,ST_CLOSE_3
@@ -608,13 +609,13 @@ LOPFLD:
     RET NZ                          ; no more fields
     PUSH DE                         ; the field's address
     PUSH BC
-    CALL GTBYTC                     ; A = the width
+    CALL SkipAndEvaluateByte        ; A = the width
     PUSH AF
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte 'A'
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte 'S'
-    CALL PTRGET                     ; DE = the variable
+    CALL FindVariable               ; DE = the variable
     CALL CHKSTR                     ; FRCSTR: it must be a string
     POP AF
     POP BC
@@ -628,7 +629,7 @@ LOPFLD:
     LD [TEMPB],HL                   ; the total so far
     EX DE,HL
     LD HL,[TEMPA]
-    CALL DCOMPR
+    CALL CompareHlDe
     JP C,DERFOV                     ; past the record size
     POP HL
     POP DE
@@ -661,15 +662,15 @@ ST_RSET:
 ST_LSET:
     SCF                             ; LSET
     PUSH AF                         ; the LSET flag, in carry
-    CALL PTRGET                     ; DE = v$
+    CALL FindVariable               ; DE = v$
     CALL CHKSTR                     ; FRCSTR
     PUSH DE
-    CALL FRMEQL                     ; "=" and x$
+    CALL EvaluateAfterEqual         ; "=" and x$
     POP BC                          ; BC = v$'s descriptor
     EX [SP],HL                      ; the text under the flag
     PUSH HL                         ; the flag
     PUSH BC
-    CALL FRESTR                     ; HL = x$'s descriptor, zero if it was a temporary
+    CALL FreeStringOperand          ; HL = x$'s descriptor, zero if it was a temporary
     LD B,[HL]                       ; B = x$'s length
     EX [SP],HL                      ; HL = v$'s descriptor
     LD A,[HL]
@@ -684,10 +685,10 @@ ST_LSET:
     OR A
     JP Z,RETCUR                     ; v$ is empty: nothing to do
     LD HL,[TXTTAB]
-    CALL DCOMPR
+    CALL CompareHlDe
     JP NC,OLDSTR                    ; below the program: a FIELD buffer
     LD HL,[VARTAB]
-    CALL DCOMPR
+    CALL CompareHlDe
     JP C,OLDSTR                     ; above it: string space
     LD E,C                          ; a literal: copy it
     LD D,$00
@@ -695,18 +696,18 @@ ST_LSET:
     ADD HL,DE
     EX DE,HL
     LD HL,[FRETOP]
-    CALL DCOMPR                     ; would GETSPA collect garbage?
+    CALL CompareHlDe                ; would ReserveSpace collect garbage?
     JP C,MAKDSC                     ; yes: keep x$ safe first
     POP AF                          ; drop the temporary flag
 MADESC:
     LD A,C
-    CALL GETSPA                     ; DE = room for v$'s length
+    CALL ReserveSpace               ; DE = room for v$'s length
     POP HL                          ; v$'s descriptor
     POP BC                          ; the lengths
     EX [SP],HL                      ; HL = x$'s descriptor
     PUSH DE
     PUSH BC
-    CALL FRESTR                     ; free x$ if a temporary
+    CALL FreeStringOperand          ; free x$ if a temporary
     POP BC
     POP DE
     EX [SP],HL
@@ -774,7 +775,7 @@ BLKFL1:
     INC DE
     JP BLKFL1
 
-;; LSET and RSET's copy of a literal, when GETSPA may collect garbage: a temporary x$ gets a new temporary.
+;; LSET and RSET's copy of a literal, when <ReserveSpace> may collect garbage: a temporary x$ gets a new temporary.
 ;;
 ;; On the stack are the temporary flag, v$'s descriptor, the lengths and x$'s descriptor.
 ;;
@@ -786,12 +787,12 @@ MAKDSC:
     POP HL
     POP BC
     EX [SP],HL                      ; HL = x$'s descriptor
-    EX DE,HL                        ; into DE, for STRINI
+    EX DE,HL                        ; into DE, for ReserveString
     JP NZ,MAKDS1                    ; not a temporary
     PUSH BC
     LD A,B
-    CALL STRINI                     ; a temporary for x$
-    CALL PUTNEW
+    CALL ReserveString              ; a temporary for x$
+    CALL MakeTemporary
     POP BC
 MAKDS1:
     EX [SP],HL
@@ -801,20 +802,20 @@ MAKDS1:
 
 ;; INPUT$(n[,[#]f]): a string of the next n characters from the keyboard, or from file f.
 ;;
-;; From the keyboard, characters are not echoed and not edited, and a Control-C ends the program (ENDCON). The
-;; keyboard is read through CHARCG, a key typed ahead, and INCHRI (CONIN).
+;; From the keyboard, characters are not echoed and not edited, and a Control-C ends the program (<FinishStop>). The
+;; keyboard is read through <TakeKeptKey>, a key typed ahead, and <ReadKey> (CONIN).
 ;;
 ;; In:    HL = the text, at INPUT
-;; Out:   FACLO = the string, through PUTNEW
+;; Out:   FACLO = the string, through <MakeTemporary>
 ;; Errors: Illegal function call (FCERR) for n = 0, Bad file mode (DERBFM) for an output file, Input past end
 ;;   (DERRPE)
 FIXINP:
     CALL CHRGTR
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte '$'
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte '('
-    CALL GETBYT                     ; E = n
+    CALL EvaluateByte               ; E = n
     PUSH DE
     LD A,[HL]
     CP ','
@@ -827,7 +828,7 @@ FIXINP:
     XOR A                           ; zero: from the file
 REDTTY:
     PUSH AF
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ')'
     POP AF
     EX [SP],HL                      ; L = n, the text on the stack
@@ -836,16 +837,16 @@ REDTTY:
     OR A
     JP Z,FCERR                      ; none: FCERR
     PUSH HL
-    CALL STRINI                     ; room for n
+    CALL ReserveString              ; room for n
     EX DE,HL                        ; HL = where they go
     POP BC                          ; C = n
 FIXLOP:
     POP AF
     PUSH AF
     JP Z,DSKCHR                     ; from the file
-    CALL CHARCG                     ; a key typed ahead
+    CALL TakeKeptKey                ; a key typed ahead
     JP NZ,CHARCW
-    CALL INCHRI                     ; CONIN: wait for one
+    CALL ReadKey                    ; CONIN: wait for one
 CHARCW:
     CP $03
     JP Z,FIXINP_1                   ; Control-C
@@ -856,11 +857,11 @@ PUTCHR:
     JP NZ,FIXLOP
     POP AF
     CALL FINPRT                     ; PTRFIL = 0
-    JP PUTNEW                       ; the string is the result
+    JP MakeTemporary                ; the string is the result
 FIXINP_1:
     LD HL,[SAVSTK]
     LD SP,HL
-    JP ENDCON                       ; stop, as for Control-C
+    JP FinishStop                   ; stop, as for Control-C
 DSKCHR:
     CALL INDSKC
     JP C,DERRPE                     ; past the end

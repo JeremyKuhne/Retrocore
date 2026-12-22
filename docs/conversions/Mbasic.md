@@ -2,15 +2,16 @@
 
 `src/Retrocore.Machines.Kaypro/Roms/Mbasic/`: Microsoft's BASIC-80 5.21 for CP/M, `MBASIC.COM`, in 19 modules and
 `Equates.asm`, assembling byte for byte to the program (`KayproTests.MbasicSourceMatchesMbasicCom`). The modules' labels
-are **named but not yet converted** to the maintained style, except the equates, the dispatch tables, the
-interpreter's variables, the interpreter, the statements, and PRINT, LINE INPUT, INPUT and READ: each other label is
-Microsoft's own name where one is known, not a current name with the old one in `Also:`
-([ConvertingSources.md](../ConvertingSources.md)).
-`Equates.asm`, `Tables.asm`, `Storage.asm`, `Interpreter.asm`, `Statements.asm` and `PrintInput.asm` are converted; see
+are converted to the maintained style ([ConvertingSources.md](../ConvertingSources.md)), except the math package
+(`Math1.asm`, `Math2.asm`, `Math3.asm`), `Chain.asm`, `Disk1.asm`, `Disk2.asm` and `Init.asm`, which are **named but
+not yet converted**: each of their labels is Microsoft's own name where one is known, not a current name with the old
+one in `Also:`. For the converted modules, see
 [Equates converted](#equates-converted-2026-12-09),
 [Tables and variables converted](#tables-and-variables-converted-2026-12-09),
-[Interpreter and statements converted](#interpreter-and-statements-converted-2026-12-10) and
-[PRINT, LINE INPUT, INPUT and READ converted](#print-line-input-input-and-read-converted-2026-12-10). This log records where each name came from, so that the
+[Interpreter and statements converted](#interpreter-and-statements-converted-2026-12-10),
+[PRINT, LINE INPUT, INPUT and READ converted](#print-line-input-input-and-read-converted-2026-12-10),
+[The evaluator converted](#the-evaluator-converted-2026-12-22) and
+[LIST to strings converted](#list-variables-small-statements-console-line-input-and-strings-converted-2026-12-22). This log records where each name came from, so that the
 conversion can cite the right document for each `Also:`, and knows which names are the SDK's and which Microsoft names
 are in doubt.
 
@@ -157,8 +158,8 @@ conversion should confirm each before citing it.
 - `RUNFLG` or `LSTFRE` for `$079E`.
 - The file data block's offsets under Microsoft's names (`F_BREM`, `FD_SIZ`, `FD_OPS` and the rest).
 - The conversion itself: current names, with the names here in `Also:` citing GW, L2 or Memory. The equates, the
-  dispatch tables, the interpreter's variables, the interpreter, the statements, and PRINT, LINE INPUT, INPUT and
-  READ are converted (below); the other modules are not.
+  dispatch tables, the interpreter's variables, the interpreter, the statements, PRINT, LINE INPUT, INPUT and READ,
+  and the evaluator are converted (below); the other modules are not.
 
 ## Open questions settled (2026-12-09)
 
@@ -347,3 +348,57 @@ resolve through `Also:`. `ST_LINE` has no document behind that spelling, so `Tab
   GW-BASIC does not define that spelling. A name both sources define cites GW-BASIC.
 - MB14. `ST_LINE` is not cited: GW-BASIC names that routine `LINE`. `TABER_1` through `TABER_4` are numbered
   labels inside `TABER` (MN3), so they have no `Also:`.
+
+## The evaluator converted (2026-12-22)
+
+`Evaluator.asm` is in the maintained style. The bytes are unchanged
+(`KayproTests.MbasicSourceMatchesMbasicCom`). The modules that are not converted still use Microsoft's names in their
+own labels, and call this module's routines by the new ones.
+
+- MB15. The 6502 names are used where the job is the same: `EvaluateExpression` with its `NextOperand` (LPOPER),
+  `EvaluateOperand`, `EvaluateTokenOperand`, `EvaluateParenthesized`, `ApplyMinus`, `CallFunction`,
+  `RejectDirectMode`, `ReadFunctionName`, `ApplyRelation`, `SkipAndEvaluateByte`, `EvaluateByte` and `ConvertToByte`.
+  6502 BASIC's `DOCMP` is a label inside `ApplyRelation`, whose earlier part compares the operands; here the compare
+  is APPLOP's and STRCMP's, and `ApplyRelation` is only `DOCMP`. `FNDOER` is `CallUserFunction` and the USR routine's
+  call is `CallUserRoutine`: the two are easily confused, and the 6502 BASIC's `Fn` sits in a scope of functions that
+  MBASIC does not have.
+- MB16. `GETINT`, `GETIN2` and `INTFR2`, and `GTBYTC`, `GETBYT` and `CONINT`, were each one routine with two entries.
+  They are three routines each that fall into the next, as in the 6502 BASIC, because the other modules call all of
+  them but `INTFR2`, which `CONINT` alone calls.
+- MB17. A function or statement handler cites GW-BASIC's name for it (`FNINP`, `FNOUT`, `FNWAIT`, `DEF`, `POS`, `LPOS`,
+  and GIO86's `WIDTHS`, which sets more devices' widths than this one), and Level II's spelling where Level2.asm
+  defines it (`FN_INP`, `ST_OUT`, `FN_POS`). `ST_DEF`, `ST_WAIT`, `ST_WIDTH` and `FN_LPOS` are in no document, so they
+  have no `Also:`. GW-BASIC's `ISMID$` is not a legal `Also:` name, and `ISMID` cites Level II. `CLMCAL`, `INPORT`,
+  `OUTPRT` and `WAITPT` were this source's names, so they are dropped: `FindLastZone`, and a `Port` in each routine
+  whose instruction is patched.
+- MB18. Comments that were false for the code were corrected. FRMEVL's and FRMCHK's text pointers were the wrong way
+  round: `EvaluateExpression` takes HL at the expression, and its `AfterCharacter` at the character before it. NOT binds
+  just below the relations, not above them, and a parameter block of exactly 100 bytes is already an error.
+- MB19. The comments of every converted module, and of `Mbasic.asm`, now name definitions by their current names. They
+  had kept Microsoft's (`NEWSTT`, `KBUF`), which a reader of the converted code no longer meets, and the tables still
+  listed the statements' handlers by the old names. `ConvertedSourcesUseCurrentNames` now checks the code of MBASIC's
+  converted modules. A quoted title of a part of GW-BASIC's source, and the names the debugger looks up, stay as they
+  are.
+
+## LIST, variables, small statements, console, line input and strings converted (2026-12-22)
+
+`List.asm`, `Variables.asm`, `Misc.asm`, `Console.asm`, `LineInput.asm` and `Strings.asm` are in the maintained style.
+The bytes are unchanged (`KayproTests.MbasicSourceMatchesMbasicCom`).
+
+- MB20. The names settled on 2026-12-17 are cited: `InitializeFiles` is `NODSKS`, `SendToPrinter` is
+  `LPROUT`, and the line editor's `ReadNextCharacter`, `EndTypedLine` and `EditPrevious` are `INLLOP`, `INLRET` and
+  `INLHLP`. The names with no counterpart (`FRECHK`, `CHARCG`, `GOODCH` and the like) have no `Also:`; GW-BASIC's own
+  `FRECHK` is a routine of its event traps. `STRNG` in GWMAIN is a part of the tokenizer, not `STRING$`, so
+  `StringFunction` does not cite it.
+- MB21. `NEW` and `SCRTCH` are two routines, `NewStatement` falling into `EraseProgram`, because CHAIN, RUN and LOAD
+  call the second. `CheckArrayName`, part of the array search, has its own routine and comment, because
+  `SubscriptOutOfRangeError` lies between it and the search.
+- MB22. A local label that has the name of a global hides it inside its routine, and the assembler does not say so:
+  `NextTemporary` as a label in the string package made a load of the variable `NextTemporary` load the label. Only
+  the byte comparison showed it. Names were chosen so that no local label has a global's name.
+- MB23. Comments that were false for the code were corrected. ERASE finds the array's dimension count in BC and its
+  size in DE, not the name's end and the length. SWAP's Illegal function call is for a second variable that does not
+  exist yet, since making it moves the arrays. CLEAR wants a stack of more than 78 bytes. The code NEW's comment said
+  falls into it is `InitializeFiles`. The printer's Return sets the column to 0, the control characters
+  below it leave it, backspace moves it back and tab prints spaces. A `PRINT USING` format that is empty is not caught:
+  the Illegal function call is for a pass over the format that printed no value.

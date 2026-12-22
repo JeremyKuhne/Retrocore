@@ -7,13 +7,13 @@
 ;; are Level II's; MBASIC adds octal and hex output, the overflow handling of ^, a new EXP, SIN and RND, and
 ;; fixed notation for small numbers.
 ;;
-;; - Number output. FOUT converts the floating accumulator, of any numeric type, into text in FBUFFR and returns
-;;   HL at it; LINPRT prints a line number with it, and INPRT, which falls into it, prints " in " first. PUFOUT is the PRINT USING entry (Console.asm), taking the
-;;   format's flags in A and its field sizes in BC: FOUTFX lays out a fixed field and FOUBE1 makes the number
-;;   fit, marking with % one that does not. FOUTNV scales a single or double value into the 6 or 16 digit range
-;;   by powers of ten, FOUTCV, FOUTCS and FOUTCI write the digits by subtracting powers of ten from FODTBL,
-;;   FOSTBL and FOITBL, and FOUTED inserts the decimal point and the commas as they fall due. FOUFRV is MBASIC's:
-;;   it prints a small number such as 1E-06 as .000001 when the fixed form is no longer.
+;; - Number output. FOUT converts the floating accumulator, of any numeric type, into text in FBUFFR and returns HL at
+;;   it; LINPRT prints a line number with it, and INPRT, which falls into it, prints " in " first. PUFOUT is the PRINT
+;;   USING entry (Console.asm), taking the format's flags in A and its field sizes in BC: FOUTFX lays out a fixed
+;;   field and FOUBE1 makes the number fit, marking with % one that does not. FOUTNV scales a single or double value
+;;   into the 6 or 16 digit range by powers of ten, FOUTCV, FOUTCS and FOUTCI write the digits by subtracting powers
+;;   of ten from FODTBL, FOSTBL and FOITBL, and FOUTED inserts the decimal point and the commas as they fall due.
+;;   FOUFRV is MBASIC's: it prints a small number such as 1E-06 as .000001 when the fixed form is no longer.
 ;; - FOUTO and FOUTH convert an integer into octal or hex digits for OCT$ and HEX$ (Strings.asm).
 ;; - The power operator (FPWRQ, through the operator table) and SQR raise a number to a power as
 ;;   EXP(power * LOG(base)). EXP, SIN, COS, TAN and ATN reduce their argument and evaluate a polynomial with
@@ -29,7 +29,7 @@
 INPRT:
     PUSH HL
     LD HL,INTXT
-    CALL STROUT
+    CALL PrintText
     POP HL
 
 ;; Prints the integer in HL as a decimal number, without a leading space.
@@ -39,7 +39,7 @@ INPRT:
 ;; In:    HL = the number, printed as a signed integer
 ;; Uses:  all
 LINPRT:
-    LD BC,STROUI                    ; return through STROUI, which prints the text after the sign position
+    LD BC,PrintTextAfter            ; return through PrintTextAfter, which prints the text after the sign position
     PUSH BC
     CALL MAKINT                     ; the FAC = HL as an integer
     XOR A                           ; A = 0: free format
@@ -376,7 +376,7 @@ FOFRS2:
 ;; Uses:  A, B
 FOFLDN:
     PUSH AF
-    CALL GETYPR                     ; carry is clear for double, set for single
+    CALL TestValueType              ; carry is clear for double, set for single
     LD A,$22                        ; $22 doubled is D, plus the carry E
     ADC A,A
     LD [HL],A
@@ -735,7 +735,7 @@ FOUTNV:
     PUSH DE
     XOR A                           ; no powers of ten applied yet
     PUSH AF
-    CALL GETYPR
+    CALL TestValueType
     JP PO,FOUNDB                    ; single precision needs no rough scaling first
 
 ; A small double is multiplied by 1E10 at a time, until it is 65536 or more.
@@ -756,7 +756,7 @@ FOUNDB:
     CALL FOUNVC                     ; bring a large value below the upper bound
 
 FOUNV1:
-    CALL GETYPR
+    CALL TestValueType
     JP PE,FOUTNV_1                  ; double precision compares with its own bound
     LD BC,$9143                     ; BC/DE = 99999.95 in single precision
     LD DE,$4FF9
@@ -792,7 +792,7 @@ FOUTNV_4:
 ;; It is called with FOUTNV's scale count on the stack, and each division goes through FOUTNV_3, which counts it
 ;; and calls FOUNVC again.
 FOUNVC:
-    CALL GETYPR
+    CALL TestValueType
     JP PE,FONVC1
     LD BC,$9474                     ; BC/DE = 999999.5 in single precision
     LD DE,$23F8
@@ -940,7 +940,7 @@ FOUED1:
 ;; Keeps: DE
 FOUTCV:
     PUSH DE
-    CALL GETYPR
+    CALL TestValueType
     JP PO,FOUTCS                    ; single precision
     PUSH BC
     PUSH HL
@@ -1167,7 +1167,7 @@ FOUTO:
 FOUTH:
     LD B,$01                        ; B = 1: hex
     PUSH BC
-    CALL FRQINT                     ; HL = the number as 16 bits
+    CALL ConvertToAddress           ; HL = the number as 16 bits
     POP BC
     LD DE,FBUFFR
     PUSH DE

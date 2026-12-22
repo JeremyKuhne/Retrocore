@@ -263,13 +263,21 @@ internal sealed class AnalysisLint
     private static Dictionary<ushort, (string Path, int Line)> Lines(AssemblyResult result)
     {
         Dictionary<ushort, (string Path, int Line)> lines = [];
+
+        // The entries name a few files between them, so each path is made full once.
+        Dictionary<string, string> full = [with(StringComparer.Ordinal)];
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
             if (entry.Size == 0 || entry.Location is not { } location) { continue; }
             if (entry.InstructionSet?.GetMnemonic(entry.Operation) is not >= 0) { continue; }
             while (location.IsMacroExpansion && location.ExpandedFrom is { } from) { location = from; }
             if (location.Path.Length == 0 || !Path.IsPathFullyQualified(location.Path)) { continue; }
-            lines.TryAdd((ushort)entry.Address, (Path.GetFullPath(location.Path), location.Line));
+            if (!full.TryGetValue(location.Path, out string? path))
+            {
+                full[location.Path] = path = Path.GetFullPath(location.Path);
+            }
+
+            lines.TryAdd((ushort)entry.Address, (path, location.Line));
         }
 
         return lines;

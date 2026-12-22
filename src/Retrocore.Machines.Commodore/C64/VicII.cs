@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace Retrocore.Machines.Commodore.C64;
 
@@ -126,6 +128,13 @@ public sealed class VicII : IVideoSource
         0x000000, 0xFFFFFF, 0x68372B, 0x70A4B2, 0x6F3D86, 0x588D43, 0x352879, 0xB8C76F,
         0x6F4F25, 0x433900, 0x9A6759, 0x444444, 0x6C6C6C, 0x9AD284, 0x6C5EB5, 0x959595
     ];
+
+    // The same as RGBA, each colour's four bytes one value in the order they are in memory.
+    private static readonly uint[] s_rgbaPalette = [.. s_palette.Select(static rgb =>
+    {
+        uint rgba = (rgb << 8) | 0xFF;
+        return BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(rgba) : rgba;
+    })];
 
     private readonly IVicIIMemory _memory;
     private readonly byte[] _registers = new byte[0x40];
@@ -748,15 +757,9 @@ public sealed class VicII : IVideoSource
 
     private static void ExpandRow(ReadOnlySpan<byte> frame, Span<byte> pixels)
     {
-        for (int index = 0; index < frame.Length; index++)
-        {
-            uint rgb = s_palette[frame[index] & 15];
-            Span<byte> pixel = pixels.Slice(index * 4, 4);
-            pixel[0] = (byte)(rgb >> 16);
-            pixel[1] = (byte)(rgb >> 8);
-            pixel[2] = (byte)rgb;
-            pixel[3] = 0xFF;
-        }
+        uint[] palette = s_rgbaPalette;
+        Span<uint> dots = MemoryMarshal.Cast<byte, uint>(pixels)[..frame.Length];
+        for (int index = 0; index < frame.Length; index++) { dots[index] = palette[frame[index] & 15]; }
     }
 
     /// <summary>

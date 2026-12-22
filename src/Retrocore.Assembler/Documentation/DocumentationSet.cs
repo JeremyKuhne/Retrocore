@@ -207,7 +207,7 @@ public sealed class DocumentationSet
     /// <returns>The CPU's description, or null.</returns>
     public IsaDescription? CpuAt(string path, int line)
     {
-        return path.Length == 0 || !_cpus.TryGetValue(System.IO.Path.GetFullPath(path), out List<(int Line, InstructionSet Cpu)>? runs)
+        return Runs(path) is not { } runs
             ? _mixed ? null : _onlyCpu
             : At(runs, line).Description;
     }
@@ -220,9 +220,22 @@ public sealed class DocumentationSet
     /// <returns>The instruction set, or null.</returns>
     public InstructionSet? InstructionSetAt(string path, int line)
     {
-        return path.Length == 0 || !_cpus.TryGetValue(System.IO.Path.GetFullPath(path), out List<(int Line, InstructionSet Cpu)>? runs)
+        return Runs(path) is not { } runs
             ? _mixedInstructionSets ? null : _onlyInstructionSet
             : At(runs, line);
+    }
+
+    // Where a file's CPU changes, or null for a file that assembled nothing. The keys are full paths, so a path that is
+    // one, as nearly every one asked about is, need not be made full.
+    private List<(int Line, InstructionSet Cpu)>? Runs(string path)
+    {
+        List<(int Line, InstructionSet Cpu)>? runs = null;
+        if (path.Length > 0 && !_cpus.TryGetValue(path, out runs))
+        {
+            _cpus.TryGetValue(System.IO.Path.GetFullPath(path), out runs);
+        }
+
+        return runs;
     }
 
     private static InstructionSet At(List<(int Line, InstructionSet Cpu)> runs, int line)

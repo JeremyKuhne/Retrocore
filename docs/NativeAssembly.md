@@ -687,7 +687,7 @@ parentheses always group an expression:
 | (none) | Inherent (`NOP`, `ASLA`/`LSLA`, `RTS`, `RTI`, `MUL`, `DAA`, `SEX`, `ABX`, `SYNC`, `SWI`/`SWI2`/`SWI3`). |
 | `#e` | 8-bit or 16-bit immediate (`LDA #$A5`, `LDD #$1234`). |
 | `e`, `<e`, `>e` | Direct page (`$00`–`$FF` when unforced, or forced with `<`) or extended (`>`), or a relative branch target. |
-| `,R`, `e,R`, `<e,R`, `<<e,R`, `>e,R` | Indexed by `X`, `Y`, `U` or `S`: no offset, or 5-bit (`<<`), 8-bit (`<`) or 16-bit (`>`). |
+| `,R`, `e,R`, `<e,R`, `<<e,R`, `>e,R` | Indexed by `X`, `Y`, `U` or `S`: no offset, or 5-bit (`<<`), 8-bit (`<`) or 16-bit (`>`). Unforced, a known offset takes the smallest that holds it (an indirect one has no 5-bit form), and `0,R` is `,R`. |
 | `A,R` `B,R` `D,R` | Accumulator-offset indexed. |
 | `,R+` `,R++` `,-R` `,--R` | Auto-increment and auto-decrement indexed. |
 | `target,PCR` / `>target,PCR` | PC-relative indexed (8-bit or 16-bit displacement). |

@@ -1,6 +1,6 @@
 # Trains equal-cycle math, graphics, active-stereo, and active Disk II workloads on the IIe, a PAL 64 running
 # tools\PgoWorkloads\C64\Training.asm (raster splits through each graphics mode, sprites, three SID voices and loads
-# from a 1541), and the other cores idling at their prompts.
+# from a 1541), and the other machines idling at their prompts.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$OutputDirectory,
@@ -70,13 +70,27 @@ $configuration = [ordered]@{
     -OutputProfile $trainingProfile -Configuration $configuration -Media @($cartridge, $disk) -Seconds 5
 $profiles.Add($trainingProfile)
 
-# The other cores shipped in the same binary, idling as a launch builds them, so the 64's and the IIe's counts don't
-# tune the code they share against these: the PET, VIC-20, Atari 800 and BBC Micro (6502 on other buses), the Model I
-# (Z80) and the CoCo 2 (6809).
-foreach ($machine in @('pet', 'vic20', 'atari800', 'bbc', 'trs80-model1', 'coco')) {
+# The other machines shipped in the same binary, idling as a launch builds them, so that code they share is tuned for
+# them too and code of their own is tuned at all. Each needs only what its launch does without a disk or tape. The
+# machines slowest against their own clocks train for less of it. The CoCo 3 is left out: it shares the CoCo 2's code
+# over another bus, and training on both took 13% from the CoCo 2. The TI-99/4A and the Macintosh are left out because
+# not all of their ROMs can be built here. The Lisa and the Model 100 have clocks that would otherwise start at the
+# host's time; the Apple III's always reads it, which no launch setting changes.
+$time = '2026-01-01T00:00:00'
+$others = @(
+    @{ machine = 'apple1' }, @{ machine = 'apple3' }, @{ machine = 'pet' }, @{ machine = 'vic20' }, @{ machine = 'c128' }
+    @{ machine = 'atari800' }, @{ machine = 'bbc' }, @{ machine = 'osi400' }, @{ machine = 'trs80-model1' }
+    @{ machine = 'trs80-model2' }, @{ machine = 'trs80-model3' }, @{ machine = 'trs80-model4' }
+    @{ machine = 'trs80-model100'; time = $time }, @{ machine = 'altair' }, @{ machine = 'kaypro2' }, @{ machine = 'coco' }
+    @{ machine = 'colecovision' }, @{ machine = 'adam' }, @{ machine = 'lisa'; time = $time }, @{ machine = 'alto' }
+)
+$slow = @('adam', 'lisa', 'alto')
+foreach ($configuration in $others) {
+    $machine = $configuration.machine
     $trainingProfile = Join-Path $output "$machine.mibc"
     & (Join-Path $PSScriptRoot 'Update-DesktopPgo.ps1') -OutputDirectory (Join-Path $output $machine) -PgoTool $PgoTool `
-        -OutputProfile $trainingProfile -Configuration (@{ machine = $machine } | ConvertTo-Json -Compress) -Seconds 5
+        -OutputProfile $trainingProfile -Configuration ($configuration | ConvertTo-Json -Compress) `
+        -Seconds ($machine -in $slow ? 1 : 5)
     $profiles.Add($trainingProfile)
 }
 

@@ -179,7 +179,7 @@ one. [`retrocore media`](DiskImages.md#changing-an-image) puts it on a SOS disk 
 > retrocore media view disk.dsk MENU
 ```
 
-A disk without the SOS kernel lists as a ProDOS one, where `BASIC` means AppleSoft: the type there is `'$09'`.
+Most disks without the SOS kernel list as ProDOS ones. `BASIC` means AppleSoft there, so give the type as `'$09'`.
 
 In the debugger, the program editor's **Import** and **Export** read and write such files on a disk image.
 

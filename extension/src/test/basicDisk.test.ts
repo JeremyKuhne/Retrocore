@@ -31,4 +31,5 @@ test("A disk image is told from a program by its extension", () => {
     assert.ok(isDiskImage("C:\\disks\\work.woz"));
     assert.ok(!isDiskImage("/work/PROGRAM#fc0801"));
     assert.ok(!isDiskImage("/work/program.bin"));
+    assert.ok(!isDiskImage("/work/PROG.DO"), "a Model 100 text file");
 });

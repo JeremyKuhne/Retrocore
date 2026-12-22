@@ -9,9 +9,13 @@ import { extname } from "node:path";
 /** The extensions of the disk images that hold BASIC programs. */
 export const diskExtensions = ["dsk", "do", "po", "d13", "2mg", "woz", "hdv", "image", "img", "dc42", "dmk", "jvc", "jv1", "jv3", "imd", "td0", "a2r", "ssd", "dsd", "d64", "g64", "pdd1", "pdd2"];
 
-/** Whether a file's extension is a disk image's. Import never takes one from its dialog as a program itself. */
+/**
+ * Whether a file's extension is only a disk image's, so that the import dialog never takes the file for a program. It
+ * is not for .do, as a Model 100's text files end in it too.
+ */
 export function isDiskImage(path: string): boolean {
-    return diskExtensions.includes(extname(path).slice(1).toLowerCase());
+    const extension = extname(path).slice(1).toLowerCase();
+    return extension !== "do" && diskExtensions.includes(extension);
 }
 
 /** The dialects whose programs Export writes to disk images. */

@@ -22,8 +22,8 @@ namespace Retrocore.Debug;
 /// </remarks>
 internal static class BasicDiskFiles
 {
-    // SOS's type for a BASIC program, and the auxiliary type that SAVE gives one: a record length of 512 bytes. A SOS disk
-    // without the kernel on it reads as a ProDOS one, so the type is given by its number.
+    // SOS's type for a BASIC program, and the auxiliary type that SAVE gives one: a record length of 512 bytes. Most
+    // SOS disks without the kernel read as ProDOS ones, so the type is given by its number.
     private const string BusinessType = "$09";
     private const int BusinessRecord = 0x200;
 

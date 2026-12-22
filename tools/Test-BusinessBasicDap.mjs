@@ -193,6 +193,13 @@ try {
         copyFileSync(disk, image);
         await request("retro/basic/export", { path: image, volume: 1, file: "new.program" });
         await assert.rejects(request("retro/basic/import", { path: image }), /disk image/);
+        const unreadable = `${image}.bin`;
+        writeFileSync(unreadable, new Uint8Array(143360));
+        try {
+            await assert.rejects(request("retro/basic/import", { path: unreadable }), /disk image/);
+        } finally {
+            unlinkSync(unreadable);
+        }
         await assert.rejects(request("retro/basic/export", { path: image, file: "NEW.PROGRAM" }), /already has NEW\.PROGRAM/);
         const volume = (await request("retro/basic/disk", { path: image })).volumes[0];
         assert.deepEqual([volume.fileSystem, volume.writable], ["SOS", true]);

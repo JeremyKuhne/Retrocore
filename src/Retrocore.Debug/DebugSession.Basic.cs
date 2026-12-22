@@ -154,13 +154,18 @@ internal sealed partial class DebugSession
         if (image)
         {
             // A disk's own first bytes can read as a program, often an empty one, which would replace the one in memory.
-            // Only Business BASIC's programs can be larger than 64K.
-            if ((bytes.Length > 0x10000 && dialect is not BusinessBasicDialect) || BasicDiskFiles.IsDisk(path))
+            // Only Business BASIC's programs can be larger than 64K, and one that large has lines.
+            bool large = bytes.Length > 0x10000;
+            BasicProgram? program = (large && dialect is not BusinessBasicDialect) || BasicDiskFiles.IsDisk(path)
+                ? null
+                : BasicProgram.FromImage(dialect, bytes);
+
+            if (program is null || (large && program.Lines.Count == 0))
             {
                 throw new InvalidDataException($"{Path.GetFileName(path)} is a disk image or other large file, not a BASIC program.");
             }
 
-            return StoreBasic(BasicProgram.FromImage(dialect, bytes), []);
+            return StoreBasic(program, []);
         }
 
         return WriteBasic(File.ReadAllText(path));

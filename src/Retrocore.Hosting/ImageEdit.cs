@@ -45,6 +45,25 @@ internal sealed class ImageEdit
     }
 
     /// <summary>
+    ///  Brings back an image with changes that were not saved. They are one change to undo, when the file is still as it
+    ///  was; when it is not, there is nothing to undo them to, and saving asks about the file there now.
+    /// </summary>
+    /// <param name="image">The image as it was kept.</param>
+    /// <returns>The image.</returns>
+    internal static ImageEdit Recovered(UnsavedImage image)
+    {
+        byte[]? file = File.Exists(image.Path) ? File.ReadAllBytes(image.Path) : null;
+        if (file is not null && FileRevision.Of(image.Path, file).SameAs(image.Revision))
+        {
+            ImageEdit edit = new(image.Path, file);
+            edit.Apply("Recovered Changes", image.Bytes);
+            return edit;
+        }
+
+        return new(image.Path, image.Bytes) { _revision = image.Revision, _savedAt = -1 };
+    }
+
+    /// <summary>
     ///  Gets the image's full path.
     /// </summary>
     internal string Path { get; }
@@ -53,6 +72,11 @@ internal sealed class ImageEdit
     ///  Gets the image's file name.
     /// </summary>
     internal string Name => System.IO.Path.GetFileName(Path);
+
+    /// <summary>
+    ///  Gets the image as it is kept in case the window does not close as it should.
+    /// </summary>
+    internal UnsavedImage Unsaved => new(Path, _revision, Bytes);
 
     /// <summary>
     ///  Gets the image with its changes.

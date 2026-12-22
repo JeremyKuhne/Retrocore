@@ -735,7 +735,7 @@ const hints={
     'vic20':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Ctrl+F12: Reset',
     'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · Pause: BREAK · Ctrl+F12: Power cycle',
     'adam':'Insert: MOVE/COPY · Home: STORE/GET · Page Up: CLEAR · Delete: INSERT · End: PRINT · Page Down: DELETE · Caps Lock: LOCK · Ctrl+F12: Reset',
-    'ti99-4a':'Letters, digits and most symbols type; FCTN editing keys and some symbols not yet · Ctrl+F12: Power cycle',
+    'ti99-4a':'Letters, digits and symbols type; FCTN editing keys not yet · Ctrl+F12: Power cycle',
     'colecovision':'Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset',
 };
 // The II and II Plus have no Apple keys: the same buttons are the game port's push buttons 0 and 1, and the keyboard

@@ -17,17 +17,33 @@ namespace Retrocore.Machines.Ti99;
 ///   manual §1.3).
 ///  </para>
 ///  <para>
-///   The other symbols, on the fronts of the keys with FCTN or on 1, 6, 8 and / with SHIFT, are not legible in the
-///   documents, so they are left out (<see cref="Type"/> refuses them). A lower-case letter types a capital while
-///   Alpha Lock is down, as the guide says (I-4).
+///   The other symbols, on the fronts of the keys with FCTN and on 1, 6, 8 and / with SHIFT, are not legible in the
+///   documents; their keys are those the console's own key scan gives the characters for. A lower-case letter types a
+///   capital while Alpha Lock is down, as the guide says (I-4).
+///  </para>
+///  <para>
+///   A program that is busy does not scan the keyboard, as TI BASIC doesn't while it takes in a line, so a key goes
+///   down, and is let go, only once the program has read one of the columns 1 to 5 since the last change
+///   (<see cref="Ti99Keyboard.LinesRead"/>). Column 0, with FCTN, CTRL, SHIFT, ENTER, the space bar and =, says
+///   nothing: the console ROM looks at it for FCTN on each interrupt, for the QUIT key, and while TI BASIC is busy, for
+///   the CLEAR key, whose own column, 3, it reads only with FCTN down; so while a character typed with FCTN is held,
+///   column 3 says nothing either. Its scan starts at column 5. A program that reads column 0 alone gets no typed
+///   keys, and one that reads only column 3 besides keeps an FCTN character held.
 ///  </para>
 /// </remarks>
 public sealed class Ti99Typing
 {
     /// <summary>
-    ///  The processor clocks a typed key is held, and then let go before the next: about five frames.
+    ///  The processor clocks a typed key is held once the program has scanned the keyboard, and then let go once it has
+    ///  scanned again, before the next: about five frames.
     /// </summary>
     public const int HoldClocks = 250_000;
+
+    // The lines whose reading is a scan: the key columns but column 0.
+    private const int ScanLines = ((1 << Ti99Keyboard.KeyColumns) - 1) & ~1;
+
+    // The column of 4, which with FCTN is the CLEAR key.
+    private const int ClearLine = 1 << 3;
 
     private static readonly Ti99Key[] s_letters =
     [
@@ -46,6 +62,9 @@ public sealed class Ti99Typing
     private readonly Queue<(Ti99Key Key, Ti99Key? Modifier)> _keys = new();
     private (Ti99Key Key, Ti99Key? Modifier)? _held;
     private long _remaining;
+
+    // Whether the time waits for the program to scan the keyboard.
+    private bool _awaitsScan;
 
     /// <summary>
     ///  Creates the typing for a keyboard.
@@ -70,22 +89,30 @@ public sealed class Ti99Typing
     public bool Type(int code)
     {
         if (Chord(code) is not { } chord) { return false; }
+        if (Pending == 0) { AwaitScan(); }
         _keys.Enqueue(chord);
         return true;
     }
 
     /// <summary>
     ///  Runs processor clocks: presses the next character once the last has been let go long enough, and lets go of
-    ///  the one held when its time is up.
+    ///  the one held when its time is up. Neither time runs until the program has seen the last change.
     /// </summary>
     /// <param name="clocks">The clocks, not negative.</param>
     public void Advance(long clocks)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(clocks);
-        if (_held is null && _keys.Count == 0)
+        if (Pending == 0)
         {
             _remaining = Math.Max(0, _remaining - clocks);
             return;
+        }
+
+        if (_awaitsScan)
+        {
+            int scan = _held is { Modifier: Ti99Key.Function } ? ScanLines & ~ClearLine : ScanLines;
+            if ((_keyboard.LinesRead & scan) == 0) { return; }
+            _awaitsScan = false;
         }
 
         _remaining -= clocks;
@@ -94,16 +121,15 @@ public sealed class Ti99Typing
         {
             Press(held, down: false);
             _held = null;
-            _remaining += HoldClocks;
-            return;
+        }
+        else
+        {
+            _held = _keys.Dequeue();
+            Press(_held.Value, down: true);
         }
 
-        if (_keys.TryDequeue(out (Ti99Key Key, Ti99Key? Modifier) next))
-        {
-            Press(next, down: true);
-            _held = next;
-            _remaining += HoldClocks;
-        }
+        _remaining = HoldClocks;
+        AwaitScan();
     }
 
     /// <summary>
@@ -115,13 +141,14 @@ public sealed class Ti99Typing
         _held = null;
         _keys.Clear();
         _remaining = 0;
+        _awaitsScan = false;
     }
 
     /// <summary>
     ///  Gets the key, and SHIFT or FCTN if it needs one, for a character.
     /// </summary>
     /// <param name="code">The character's ASCII code, or 13 for ENTER.</param>
-    /// <returns>The key and its modifier, or null for a character there is no documented key for.</returns>
+    /// <returns>The key and its modifier, or null for a character the keyboard doesn't have.</returns>
     public static (Ti99Key Key, Ti99Key? Modifier)? Chord(int code) => code switch
     {
         >= 'a' and <= 'z' => (Letter(code - 'a'), null),
@@ -149,12 +176,30 @@ public sealed class Ti99Typing
         '}' => (Ti99Key.G, Ti99Key.Function),
         '[' => (Ti99Key.R, Ti99Key.Function),
         ']' => (Ti99Key.T, Ti99Key.Function),
+        '!' => (Ti99Key.D1, Ti99Key.Shift),
+        '^' => (Ti99Key.D6, Ti99Key.Shift),
+        '*' => (Ti99Key.D8, Ti99Key.Shift),
+        '-' => (Ti99Key.Slash, Ti99Key.Shift),
+        '|' => (Ti99Key.A, Ti99Key.Function),
+        '`' => (Ti99Key.C, Ti99Key.Function),
+        '?' => (Ti99Key.I, Ti99Key.Function),
+        '\'' => (Ti99Key.O, Ti99Key.Function),
+        '"' => (Ti99Key.P, Ti99Key.Function),
+        '_' => (Ti99Key.U, Ti99Key.Function),
+        '~' => (Ti99Key.W, Ti99Key.Function),
+        '\\' => (Ti99Key.Z, Ti99Key.Function),
         _ => null
     };
 
     private static Ti99Key Letter(int index) => s_letters[index];
 
     private static Ti99Key Digit(int digit) => s_digits[digit];
+
+    private void AwaitScan()
+    {
+        _awaitsScan = true;
+        _keyboard.ForgetReads();
+    }
 
     private void Press((Ti99Key Key, Ti99Key? Modifier) chord, bool down)
     {

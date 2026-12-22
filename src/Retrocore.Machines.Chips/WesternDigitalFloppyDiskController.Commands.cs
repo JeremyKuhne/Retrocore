@@ -21,6 +21,21 @@ public sealed partial class WesternDigitalFloppyDiskController
     private const int IdToDataBytes = 30;
     private const int CrcBytes = 2;
 
+    /// <summary>
+    ///  Pulses the chip's master reset: the command running stops, the sector register takes 1, and the chip starts a
+    ///  Restore (<c>$03</c>), whether or not a drive is ready, which a program that wants its own first command ends with a
+    ///  force interrupt (FD179X-02 data sheet, pin 19).
+    /// </summary>
+    public void Reset()
+    {
+        Settle();
+        _phase = Phase.Idle;
+        _trackBytes = null;
+        _status = 0;
+        Sector = 1;
+        Command(0x03);
+    }
+
     private void Command(byte value)
     {
         if ((value & 0xF0) == 0xD0)
@@ -50,6 +65,8 @@ public sealed partial class WesternDigitalFloppyDiskController
         _typeOne = (value & 0x80) == 0;
         if (_typeOne)
         {
+            // The h bit loads the head as the command starts, the V bit once the steps are done.
+            if ((value & 0x08) != 0) { _status |= HeadLoaded; }
             StartStep();
             _wait += SyncCycles;
             return;
@@ -83,10 +100,11 @@ public sealed partial class WesternDigitalFloppyDiskController
         switch (_command >> 4)
         {
             case 0:
-                // Restore steps out to track 0; with no track 0 sensor it gives up after 255 steps.
+                // Restore steps out to track 0. With no track 0 sensor, or a head it doesn't step, it gives up after 255
+                // steps.
                 _direction = -1;
-                _steps = _sensorsWired ? cylinder : 255;
-                if (_sensorsWired) { Track = 0; }
+                _steps = _sensorsWired ? cylinder : TrackZero ? 0 : 255;
+                if (_sensorsWired || TrackZero) { Track = 0; }
                 break;
             case 1:
                 _direction = Data > Track ? 1 : -1;
@@ -134,7 +152,7 @@ public sealed partial class WesternDigitalFloppyDiskController
                 }
 
                 // A Restore that never found track 0 ends with Seek Error, unverified.
-                if ((_command >> 4) == 0 && !_sensorsWired)
+                if ((_command >> 4) == 0 && !_sensorsWired && !TrackZero)
                 {
                     _status |= SeekError;
                     Finish();

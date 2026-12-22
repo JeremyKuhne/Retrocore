@@ -603,6 +603,7 @@ const atariChoices: MachineChoice[] = [
         label: "Disk drives",
         values: [
             { label: "Atari 810", detail: "The 810's own 6507 and firmware, at the hardware level", value: "atari810" },
+            { label: "Atari 1050", detail: "The 1050's own 6507 and firmware, with enhanced density (130 KB) too", value: "atari1050" },
             { label: "SIO", detail: "Drives that answer the serial bus's commands, without the 810's firmware", value: "sio" }
         ],
         default: "atari810"
@@ -1163,7 +1164,7 @@ export const machines: readonly Machine[] = [
         choices: [bbcSound]
     },
     // Without dumps, the Atari 400 and 800 build their ROMs from the SDK's sources: the OS, the floating point package,
-    // Atari BASIC and the 810's firmware.
+    // Atari BASIC and the disk drives' firmware.
     {
         id: "atari800",
         label: "Atari 800",

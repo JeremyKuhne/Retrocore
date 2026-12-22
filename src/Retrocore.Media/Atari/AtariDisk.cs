@@ -33,7 +33,7 @@ public sealed class AtariDisk : IImageLock
     private const int FlagsOffset = 15;
     private const byte LockedFlag = 0x01;
 
-    private readonly byte[] _data;
+    private byte[] _data;
     private bool _writeProtected;
 
     private AtariDisk(int sectorSize, int sectorCount, byte[] data, bool writeProtected)
@@ -47,12 +47,12 @@ public sealed class AtariDisk : IImageLock
     /// <summary>
     ///  Gets the sector size: 128, or 256 for double density.
     /// </summary>
-    public int SectorSize { get; }
+    public int SectorSize { get; private set; }
 
     /// <summary>
     ///  Gets the number of sectors: 720 single density, 1,040 enhanced density.
     /// </summary>
-    public int SectorCount { get; }
+    public int SectorCount { get; private set; }
 
     /// <inheritdoc/>
     public long Version { get; private set; }
@@ -208,6 +208,24 @@ public sealed class AtariDisk : IImageLock
     {
         if (_writeProtected) { throw new InvalidOperationException("The disk is write-protected."); }
         Array.Clear(_data);
+        IsDirty = true;
+        Version++;
+    }
+
+    /// <summary>
+    ///  Formats the disk in another density: it takes the new sectors, all cleared.
+    /// </summary>
+    /// <param name="sectorCount">The sectors: 720 for single or double density, 1,040 for enhanced density.</param>
+    /// <param name="sectorSize">128, or 256 for double density.</param>
+    /// <exception cref="InvalidOperationException">The disk is write-protected.</exception>
+    public void Format(int sectorCount, int sectorSize)
+    {
+        if (_writeProtected) { throw new InvalidOperationException("The disk is write-protected."); }
+        if (sectorSize is not (128 or 256)) { throw new ArgumentOutOfRangeException(nameof(sectorSize)); }
+        ArgumentOutOfRangeException.ThrowIfLessThan(sectorCount, 3);
+        _data = new byte[DataSize(sectorSize, sectorCount)];
+        SectorSize = sectorSize;
+        SectorCount = sectorCount;
         IsDirty = true;
         Version++;
     }

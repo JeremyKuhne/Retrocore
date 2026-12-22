@@ -77,8 +77,12 @@ public sealed class AtariBus : IBus<ushort, byte>
     // The pins of the XL's port B, which switch its memory: an input is pulled high.
     private byte _memoryControl = 0xFF;
     private readonly Atari810[] _810s;
+    private readonly Atari1050[] _1050s;
     private readonly int _cpuHertz;
     private int _driveClock;
+
+    // The hardware-level drives' clock, or 0 with none.
+    private readonly int _driveHertz;
 
     // The triggers held a cycle ago, for the edges that latch ANTIC's light pen registers.
     private byte _triggers;
@@ -112,8 +116,8 @@ public sealed class AtariBus : IBus<ushort, byte>
     /// <param name="diskDrives">How many disk drives are on the serial bus, 0-4: <c>D1:</c> and up.</param>
     /// <param name="driveKind">How the disk drives are emulated.</param>
     /// <exception cref="ArgumentException">
-    ///  810s are asked for and <paramref name="roms"/> has no 810 firmware, or the ROMs or a cartridge are not the
-    ///  model's.
+    ///  Hardware-level drives are asked for and <paramref name="roms"/> has no firmware for them, or the ROMs or a
+    ///  cartridge are not the model's.
     /// </exception>
     internal AtariBus(
         AtariRoms roms,
@@ -128,9 +132,9 @@ public sealed class AtariBus : IBus<ushort, byte>
     {
         ArgumentOutOfRangeException.ThrowIfNegative(diskDrives);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(diskDrives, 4);
-        if (diskDrives != 0 && driveKind == AtariDiskDriveKind.Atari810 && roms.DiskDrive.IsEmpty)
+        if (diskDrives != 0 && driveKind != AtariDiskDriveKind.CommandLevel && roms.DiskDrive.IsEmpty)
         {
-            throw new ArgumentException("The 810 needs its firmware; the ROMs have none.", nameof(roms));
+            throw new ArgumentException("The disk drives need their firmware; the ROMs have none.", nameof(roms));
         }
 
         if (roms.IsXl != model.IsXl)
@@ -197,6 +201,12 @@ public sealed class AtariBus : IBus<ushort, byte>
                 continue;
             }
 
+            if (driveKind == AtariDiskDriveKind.Atari1050)
+            {
+                drives[drive] = new Atari1050(this, drive + 1, roms.DiskDrive);
+                continue;
+            }
+
             AtariSioDiskDrive sio = new(this, drive + 1);
             Sio.Attach(sio);
             drives[drive] = sio;
@@ -204,6 +214,8 @@ public sealed class AtariBus : IBus<ushort, byte>
 
         Drives = drives;
         _810s = [.. drives.OfType<Atari810>()];
+        _1050s = [.. drives.OfType<Atari1050>()];
+        _driveHertz = _810s.Length != 0 ? Atari810.ClockHertz : _1050s.Length != 0 ? Atari1050.ClockHertz : 0;
         Pia.PortAInput = 0xFF;
         Pia.PortBInput = 0xFF;
         Pia.CA1 = true;
@@ -217,7 +229,7 @@ public sealed class AtariBus : IBus<ushort, byte>
     public AtariModel Model { get; }
 
     /// <summary>
-    ///  Gets the ROMs: the OS, the floating point package and the 810's firmware.
+    ///  Gets the ROMs: the OS, the floating point package and the disk drives' firmware.
     /// </summary>
     public AtariRoms Roms { get; }
 
@@ -498,13 +510,19 @@ public sealed class AtariBus : IBus<ushort, byte>
 
         // Every device can pull the data-in line low; it's high when none does.
         bool level = Cassette.Level;
-        if (_810s.Length != 0)
+        if (_driveHertz != 0)
         {
-            // The 810s run at 500 kHz, each cycle when its share of the machine's clock comes due.
-            _driveClock += Atari810.ClockHertz;
+            // The 810s run at 500 kHz and the 1050s at 1 MHz, each cycle when its share of the machine's clock comes due.
+            _driveClock += _driveHertz;
             bool step = _driveClock >= _cpuHertz;
             if (step) { _driveClock -= _cpuHertz; }
             foreach (Atari810 drive in _810s)
+            {
+                if (step) { drive.StepCycle(); }
+                level &= drive.SerialOutput;
+            }
+
+            foreach (Atari1050 drive in _1050s)
             {
                 if (step) { drive.StepCycle(); }
                 level &= drive.SerialOutput;

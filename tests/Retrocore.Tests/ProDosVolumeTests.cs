@@ -31,7 +31,7 @@ public sealed class ProDosVolumeTests
         volume.Read("OLD").Should().Equal("OLD"u8.ToArray());
 
         byte[] data = [.. Enumerable.Range(0, 513).Select(index => (byte)index)];
-        byte[] changed = volume.Inject("DIR/NEW", data, new(Type: "TXT", Address: 0x1234));
+        byte[] changed = volume.Write("DIR/NEW", data, new(Type: "TXT", Address: 0x1234));
         changed.Length.Should().Be(image.Length);
         changed[20 * 512].Should().Be(0xA5);
         ProDosVolume next = ProDosVolume.Read(changed);
@@ -39,8 +39,8 @@ public sealed class ProDosVolumeTests
         next.List("DIR").Single(file => file.Name == "NEW").Type.Should().Be("TXT");
         next.List("DIR").Single(file => file.Name == "NEW").Address.Should().Be(0x1234);
         next.Read("OLD").Should().Equal("OLD"u8.ToArray());
-        FluentActions.Invoking(() => volume.Inject("OLD", [1])).Should().Throw<IOException>().WithMessage("*--overwrite*");
-        byte[] replaced = volume.Inject("OLD", "XYZ"u8, overwrite: true);
+        FluentActions.Invoking(() => volume.Write("OLD", [1])).Should().Throw<IOException>().WithMessage("*--overwrite*");
+        byte[] replaced = volume.Write("OLD", "XYZ"u8, overwrite: true);
         ProDosVolume.Read(replaced).Read("OLD").Should().Equal("XYZ"u8.ToArray());
         if (blocks == 280) { SosVolume.ReadBlocks(replaced).ReadFile("OLD").Should().Equal("XYZ"u8.ToArray()); }
         image.Should().Equal(original);
@@ -96,7 +96,7 @@ public sealed class ProDosVolumeTests
         MediaExplorerFixtures.Block(raw, 65535)[0] = 0xA5;
         ProDosVolume volume = ProDosVolume.Read(raw);
         volume.List().Select(file => file.Name).Should().Equal("DIR", "OLD");
-        byte[] changed = volume.Inject("NEW", [1]);
+        byte[] changed = volume.Write("NEW", [1]);
         changed[^512].Should().Be(0xA5);
     }
 
@@ -114,7 +114,7 @@ public sealed class ProDosVolumeTests
         volume.List().Select(file => file.Name).Should().Contain("EXT");
         FluentActions.Invoking(() => volume.Read("EXT")).Should().Throw<NotSupportedException>().WithMessage("*extended*");
         byte[] original = (byte[])raw.Clone();
-        FluentActions.Invoking(() => volume.Inject("NEW", [1])).Should().Throw<NotSupportedException>().WithMessage("*ownership*");
+        FluentActions.Invoking(() => volume.Write("NEW", [1])).Should().Throw<NotSupportedException>().WithMessage("*ownership*");
         raw.Should().Equal(original);
     }
 
@@ -129,7 +129,7 @@ public sealed class ProDosVolumeTests
         FluentActions.Invoking(() => volume.Read("../OLD")).Should().Throw<ArgumentException>();
         MediaExplorerFixtures.Block(image, 2)[4 + (2 * 0x27) + 0x1E] = 0x61;
         byte[] original = (byte[])image.Clone();
-        FluentActions.Invoking(() => ProDosVolume.Read(image).Inject("OLD", [1], overwrite: true))
+        FluentActions.Invoking(() => ProDosVolume.Read(image).Write("OLD", [1], overwrite: true))
             .Should().Throw<IOException>().WithMessage("*locked*");
 
         image.Should().Equal(original);
@@ -145,7 +145,7 @@ public sealed class ProDosVolumeTests
         Span<byte> child = MediaExplorerFixtures.Block(image, 7).Slice(4 + 0x27, 0x27);
         MediaExplorerFixtures.Word(child, 0x11, 9);
         byte[] original = (byte[])image.Clone();
-        FluentActions.Invoking(() => ProDosVolume.Read(image).Inject("OLD", [1], overwrite: true))
+        FluentActions.Invoking(() => ProDosVolume.Read(image).Write("OLD", [1], overwrite: true))
             .Should().Throw<InvalidDataException>().WithMessage("*shared*");
 
         image.Should().Equal(original);
@@ -171,7 +171,7 @@ public sealed class ProDosVolumeTests
 
         MediaExplorerFixtures.Word(MediaExplorerFixtures.Block(image, 2), 0x25, 51);
         byte[] original = (byte[])image.Clone();
-        FluentActions.Invoking(() => ProDosVolume.Read(image).Inject("NEW", [1]))
+        FluentActions.Invoking(() => ProDosVolume.Read(image).Write("NEW", [1]))
             .Should().Throw<IOException>().WithMessage("*51*");
 
         image.Should().Equal(original);
@@ -196,7 +196,7 @@ public sealed class ProDosVolumeTests
         MediaExplorerFixtures.Word(parent, 0x13, 1);
         parent[0x15] = 0;
         parent[0x16] = 2;
-        byte[] changed = ProDosVolume.Read(image).Inject("DIR/NEW", [1]);
+        byte[] changed = ProDosVolume.Read(image).Write("DIR/NEW", [1]);
         Span<byte> updated = MediaExplorerFixtures.Block(changed, 2).Slice(4 + 0x27, 0x27);
         (updated[0x13] | (updated[0x14] << 8)).Should().Be(2);
         (updated[0x15] | (updated[0x16] << 8) | (updated[0x17] << 16)).Should().Be(1024);
@@ -240,11 +240,11 @@ public sealed class ProDosVolumeTests
     {
         byte[] image = Nested();
         ProDosVolume volume = ProDosVolume.Read(image);
-        byte[] created = volume.Inject("OUTER/INNER/NEW", [1]);
+        byte[] created = volume.Write("OUTER/INNER/NEW", [1]);
         ProDosVolume next = ProDosVolume.Read(created);
         next.Read("OUTER/INNER/NEW").Should().Equal(1);
         next.Read("OUTER/CHILD").Should().Equal("CHILD"u8.ToArray());
-        byte[] replaced = next.Inject("OUTER/INNER/OLD", [2], overwrite: true);
+        byte[] replaced = next.Write("OUTER/INNER/OLD", [2], overwrite: true);
         ProDosVolume.Read(replaced).Read("OUTER/INNER/OLD").Should().Equal(2);
         ProDosVolume.Read(replaced).Read("OUTER/INNER/NEW").Should().Equal(1);
     }
@@ -261,7 +261,7 @@ public sealed class ProDosVolumeTests
         byte[] original = (byte[])image.Clone();
         ProDosVolume volume = ProDosVolume.Read(image);
         volume.List().Should().HaveCount(12);
-        FluentActions.Invoking(() => volume.Inject("NEW", [1]))
+        FluentActions.Invoking(() => volume.Write("NEW", [1]))
             .Should().Throw<IOException>().WithMessage("*12*");
 
         image.Should().Equal(original);
@@ -285,7 +285,7 @@ public sealed class ProDosVolumeTests
         ProDosVolume volume = ProDosVolume.Read(image);
         volume.List().Should().HaveCount(52);
         volume.List().Select(file => file.Name).Should().Contain("FIFTH");
-        byte[] changed = volume.Inject("NEW", [1]);
+        byte[] changed = volume.Write("NEW", [1]);
         ProDosVolume.Read(changed).Read("NEW").Should().Equal(1);
         MediaExplorerFixtures.Block(changed, 10)[4 + 0x27].Should().Be(0x13);
     }
@@ -347,7 +347,7 @@ public sealed class ProDosVolumeTests
         }
 
         byte[] original = (byte[])image.Clone();
-        FluentActions.Invoking(() => ProDosVolume.Read(image).Inject("OLD", [1], overwrite: true))
+        FluentActions.Invoking(() => ProDosVolume.Read(image).Write("OLD", [1], overwrite: true))
             .Should().Throw<InvalidDataException>().WithMessage("*directory*");
 
         image.Should().Equal(original);

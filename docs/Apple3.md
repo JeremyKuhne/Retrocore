@@ -47,12 +47,12 @@ a III, whose emulation already has the clock.
   **Video** row's **Interlace** in the **Machine** view, which changes it while the machine runs. The picture has 384
   rows, two for each line. With the switch off, both show the line. With it on, page 1 fills the space between the
   lines, so text and graphics on page 1 look the same here, where neither has gaps; and when a program shows page 2, its
-  lines alternate with page 1's below them: "merge pages 1 and 2 of screen memory", as Apple's letter to developers has
-  it, for 560 by 384 dots. A program that draws on one page while it shows the other wants the switch off. Apple II
+  lines alternate with page 1's below them, for 560 by 384 dots: "merge pages 1 and 2 of screen memory", as Apple's
+  letter to developers has it. A program that draws on one page while it shows the other wants the switch off. Apple II
   emulation's modes show the chosen page on both rows.
 - **Keyboard.** It has the Apple IIe's keys and a numeric pad, with a Delete key the III lacks. Here Delete sends `$7F`,
   as the IIe's does, on either machine: none of our documents gives the Plus's code. On the III's own keyboard
-  CONTROL-backslash sends it.
+  CONTROL-backslash sends it (Service Reference Manual, 8.6).
 
 ## Apple II emulation
 

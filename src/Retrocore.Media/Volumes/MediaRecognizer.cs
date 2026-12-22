@@ -125,7 +125,12 @@ public static class MediaRecognizer
                 [false],
                 sectors.Unreadable,
                 _ => "WOZ",
-                changed => WozSectors.Replace(image, sectors.Bytes, changed));
+                Replace);
+
+            // A sector that did not read is zeros here, which could say that a directory ends or a block is free.
+            byte[] Replace(byte[] changed) => sectors.Unreadable is [string lost, ..]
+                ? throw new InvalidDataException($"Not all of the WOZ image reads, so it is not changed. {lost}")
+                : WozSectors.Replace(image, sectors.Bytes, changed);
 
             return Or("WOZ", found, sectors.Unreadable);
         }

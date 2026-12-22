@@ -16,7 +16,8 @@ namespace Retrocore.Media;
 ///  <para>
 ///   An entry that cannot be used is listed with its <see cref="MediaFile.Problem"/>, and the others read.
 ///   <see cref="Write"/> refuses a volume that has an entry of an unknown storage type, two entries of one name, or
-///   a block that two files use.
+///   a block that two files use, and so do <see cref="Delete"/> and <see cref="MakeDirectory"/>: what is free is known
+///   only when every file reads. That goes for a file with a resource fork too, which is not read yet.
 ///  </para>
 /// </remarks>
 public sealed class ProDosVolume : IDirectoryVolume
@@ -327,7 +328,7 @@ public sealed class ProDosVolume : IDirectoryVolume
     {
         string clean = PathOf(path);
         (ProDosEntry entry, string part) = Locate(clean);
-        if ((entry.Access & 0x80) == 0) { throw new IOException($"'{part}' is locked."); }
+        RequireUnlocked(entry, part, 0x80);
         ProDosVolume work = Copy();
         if (entry.Storage == 13)
         {
@@ -360,7 +361,7 @@ public sealed class ProDosVolume : IDirectoryVolume
         ValidateName(name);
         string clean = PathOf(path);
         (ProDosEntry entry, string part) = Locate(clean);
-        if ((entry.Access & 0x40) == 0) { throw new IOException($"'{part}' is locked."); }
+        RequireUnlocked(entry, part, 0x40);
         if (Entries(Directory(ParentOf(clean).Parent).Key).Any(
             other => MediaFileRules.Same(other.Name, name) && (other.Block, other.Offset) != (entry.Block, entry.Offset)))
         {
@@ -478,6 +479,14 @@ public sealed class ProDosVolume : IDirectoryVolume
 
         return blocks;
     }
+
+    // Refuses a file that lists as locked, or whose access has not the bit that a change needs.
+    private static void RequireUnlocked(ProDosEntry entry, string part, int bit)
+    {
+        if (IsLocked(entry) || (entry.Access & bit) == 0) { throw new IOException($"'{part}' is locked."); }
+    }
+
+    private static bool IsLocked(ProDosEntry entry) => (entry.Access & 0x82) != 0x82;
 
     private static void RequireOwn(int block, string? name, HashSet<int> others, string other)
     {
@@ -973,7 +982,7 @@ public sealed class ProDosVolume : IDirectoryVolume
         entry.Storage == 13 ? "DIR" : TypeName(entry.Type),
         entry.Storage == 13 ? null : entry.Length,
         entry.Storage == 13,
-        (entry.Access & 0x82) != 0x82,
+        IsLocked(entry),
         entry.Aux,
         Sectors: entry.Blocks,
         TypeCode: entry.Type,

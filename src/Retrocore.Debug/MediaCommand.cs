@@ -206,14 +206,16 @@ internal static class MediaCommand
         TextWriter error)
     {
         (string own, string? type, int? address) = HostFile.ParseName(Path.GetFileName(file));
+        bool given = name is not null;
         name = (name ?? own).TrimEnd(' ');
         options = new(options.Type ?? type, options.Address ?? address);
         byte[] contents = File.ReadAllBytes(file);
         Change(image, number, error, volume =>
         {
-            // Into a directory, under the file's own name. A file replaced keeps its name, whatever the case given.
+            // Into a directory that was named, under the file's own name. A file replaced keeps its name, whatever the case given.
             MediaFile? there = Seek(volume, name);
-            if (volume is IDirectoryVolume && (there is { IsDirectory: true } || name.EndsWith('/')))
+            bool root = name.Equals($"/{volume.Name}", StringComparison.OrdinalIgnoreCase);
+            if (given && volume is IDirectoryVolume && (root || there is { IsDirectory: true } || name.EndsWith('/')))
             {
                 name = $"{there?.Path ?? name.TrimEnd('/')}/{own}";
                 there = Seek(volume, name);

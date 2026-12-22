@@ -363,10 +363,18 @@ public class DosVolumeTests
         locked[22] = 1;
         Open(locked, "WOZ").Invoking(disk => disk.Delete("MAZE")).Should().Throw<IOException>().WithMessage("*write-protected*");
 
+        // One bit of a sector's data is wrong, so its checksum is, and what it held is not known.
+        byte[] flipped = [.. locked];
+        flipped[22] = 0;
+        int data = Enumerable.Range(1536, woz.Length - 1536).First(at => woz[at] != unsigned[at]);
+        flipped[data] ^= 0x04;
+        MediaRecognizer.Read(flipped)[0].Notes.Should().ContainSingle();
+        Open(flipped, "WOZ").Invoking(disk => disk.Write("NEW", [1])).Should().Throw<InvalidDataException>().WithMessage("Not all of the WOZ*");
+
         // Track 18's address marks are gone, so its sectors are not there to write.
         WozDisk damaged = WozDisk.Load(woz, writable: true);
         damaged.SetTrack(18 * 4, new byte[6400], bitCount: 51024);
-        Open(damaged.Export(), "WOZ").Invoking(disk => disk.Write("NEW", [1])).Should().Throw<InvalidDataException>().WithMessage("Track 18, sector*");
+        Open(damaged.Export(), "WOZ").Invoking(disk => disk.Write("NEW", [1])).Should().Throw<InvalidDataException>().WithMessage("Not all of the WOZ*Track 18*");
     }
 
     // A WOZ that is not write-protected.

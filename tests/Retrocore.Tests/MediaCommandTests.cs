@@ -244,6 +244,8 @@ public class MediaCommandTests
         Run(0, "put", disk, file, "games").Should().Contain("3 bytes, to GAMES/MAZE.");
         Run(1, "put", disk, file, "GAMES/").Should().Contain("--overwrite");
         Run(0, "put", disk, file, "GAMES/", "--overwrite");
+        Run(0, "put", disk, file, "/work").Should().Contain("to /work/MAZE.");
+        Run(1, "put", disk, Write("GAMES", [1])).Should().Contain("'GAMES' is a directory");
         Run(0, "put", disk, file, "/work/games/other", "--type", "TXT");
         Run(1, "put", disk, file, "NONE/").Should().Contain("no directory 'NONE'");
         Run(0, "ls", disk, "GAMES").Should().Contain("$2000  GAMES/MAZE").And.Contain("GAMES/OTHER");

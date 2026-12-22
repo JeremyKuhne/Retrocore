@@ -139,6 +139,14 @@ public sealed class ProDosChangeTests
         ProDosVolume volume = ProDosVolume.Read(image);
         Entry(volume.SetLocked("OLD", locked: true), RootBlock, 2)[0x1E].Should().Be(0x21);
         volume.SetLocked("OLD", locked: false).Should().Equal(image);
+
+        // Without the write bit alone it lists as locked, so it is.
+        entry = Entry(image, RootBlock, 2);
+        entry[0x1E] = 0xC1;
+        volume = ProDosVolume.Read(image);
+        volume.List().Single(file => file.Name == "OLD").Locked.Should().BeTrue();
+        volume.Invoking(there => there.Delete("OLD")).Should().Throw<IOException>().WithMessage("*locked*");
+        volume.Invoking(there => there.Rename("OLD", "N")).Should().Throw<IOException>().WithMessage("*locked*");
     }
 
     /// <summary>

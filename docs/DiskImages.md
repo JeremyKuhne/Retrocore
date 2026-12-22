@@ -59,8 +59,8 @@ Copied maze.bin, 300 bytes, to MAZE.
 They change DOS 3.3 and 3.2 disks, and ProDOS and SOS volumes, and take `--volume` as `ls` does. The images are DSK, DO,
 PO, 2MG and WOZ (16-sector tracks), and also D13 for DOS 3.2, and HDV and DiskCopy 4.2 for ProDOS and SOS. The image is
 written only once the whole change is made, and the one it replaces is kept as its [backup](Devices.md#saving). An image
-that is read-only, in the ROM cache or in a read-only library, or a locked 2MG or WOZ, is not changed. In a WOZ image
-only the changed sectors' data is written, into the tracks as they are.
+that is read-only, in the ROM cache or in a read-only library, or a locked 2MG or WOZ, is not changed, nor is a WOZ with
+a sector that does not read. In a WOZ image only the changed sectors' data is written, into the tracks as they are.
 
 - `put` takes the name, type and address from a [copy's name](#copies), such as `MAZE#062000`; a name after the file,
   `--type` and `--address` say them instead. A file with neither is binary, at address 0. A type is a letter that `ls`

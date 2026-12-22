@@ -159,6 +159,9 @@ ERROR_EXTRA_IGNORED = 253
 ;; The prompt is the string given, or `?`. Items are separated by commas; the last variable, when a string, takes the
 ;; rest of the line, commas and all. When the line runs out, `??` asks for more. `CONTROL-C` at the start of the line
 ;; stops the program, where `CONT` runs the `INPUT` again.
+;;
+;; 1.1 leaves <InQuotes> set after the last variable, and `INPUT#` doesn't clear it, so an `INPUT#` after an `INPUT` or
+;; a `GET` can put a whole line, commas and all, into its first string.
 ;; In: A = the character after `INPUT`, flags as <GetCurrentCharacter> sets them
 ;; Errors: ILLEGAL DIRECT in a direct line
 ;; See: <AssignVariableList>, <HandleBadInput>, <AssignVariableList::ListDone>
@@ -534,8 +537,10 @@ ERROR_EXTRA_IGNORED = 253
     ;; program goes to its line with error <ERROR_EXTRA_IGNORED> instead.
     ;; Also: VAREND (BB13)
     ListDone:
+    .if VERSION >= 123
     lda #0
     sta InQuotes
+    .endif
     lda InputPointer
     ldy InputPointer+1
     ldx InputPointerXByte
@@ -990,6 +995,9 @@ RetryMessage:
     sta OperatorStack,y                     ; the operator
     iny
     iny
+    .if VERSION = 110
+    txa                                     ; A holds it already
+    .endif
     cmp #OPERATOR_END
     bne KeepVerbTop
     lda OperatorStack-3,y                   ; the formula's end over the bottom's zero: done

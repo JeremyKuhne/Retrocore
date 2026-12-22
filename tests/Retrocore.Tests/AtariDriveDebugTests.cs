@@ -72,30 +72,33 @@ public sealed class AtariDriveDebugTests
     /// <summary>
     ///  Stepping a drive's thread by instruction runs one at a time, though ANTIC's DMA for a line of text holds the 6502
     ///  while the drive runs many: each stop is where the instruction at the last leads. So is each stop of a run with a
-    ///  breakpoint on every line.
+    ///  breakpoint on every line, for every drive, and of steps and runs in turn.
     /// </summary>
     /// <param name="drive">The launch's <c>diskDrive</c>.</param>
     /// <param name="source">Its firmware's source.</param>
-    /// <param name="step">Whether to step, rather than run to the next breakpoint.</param>
+    /// <param name="breakpoints">Whether every line has a breakpoint.</param>
+    /// <param name="steps">How many of each two resumes are steps, rather than runs to the next breakpoint.</param>
     [TestMethod]
-    [DataRow("atari810", "Atari810.asm", true)]
-    [DataRow("atari1050", "Atari1050.asm", true)]
-    [DataRow("atari810", "Atari810.asm", false)]
-    [DataRow("atari1050", "Atari1050.asm", false)]
+    [DataRow("atari810", "Atari810.asm", false, 2)]
+    [DataRow("atari1050", "Atari1050.asm", false, 2)]
+    [DataRow("atari810", "Atari810.asm", true, 0)]
+    [DataRow("atari1050", "Atari1050.asm", true, 0)]
+    [DataRow("atari810", "Atari810.asm", true, 1)]
+    [DataRow("atari1050", "Atari1050.asm", true, 1)]
     [Timeout(120000)]
-    public void StopsAtEachInstruction(string drive, string source, bool step)
+    public void StopsAtEachInstruction(string drive, string source, bool breakpoints, int steps)
     {
         using DapTestClient client = new();
         int thread = StopReadingASector(client, drive, source);
-        if (!step)
+        if (breakpoints)
         {
             string path = Path.GetFullPath(Path.Join(AtariSdkModules.SdkDirectory(directory: null), source));
             JsonArray lines = [];
             string[] text = File.ReadAllLines(path);
             for (int line = 0; line < text.Length; line++)
             {
-                // Instructions are the indented lines.
-                if (text[line].StartsWith("    ", StringComparison.Ordinal) && text[line].Trim()[0] is not (';' or '.'))
+                // Instructions are indented, as are directives, comments and macro calls, whose breakpoints do no harm.
+                if (text[line].StartsWith("    ", StringComparison.Ordinal))
                 {
                     lines.Add(new JsonObject { ["line"] = line + 1 });
                 }
@@ -112,14 +115,14 @@ public sealed class AtariDriveDebugTests
         Dictionary<int, (uint From, byte Opcode, uint[]? Leads)> last = new() { [thread] = Next(client, thread) };
         for (int stop = 0; stop < 600; stop++)
         {
-            client.Request(step ? "stepIn" : "continue", new()
+            client.Request(stop % 2 < steps ? "stepIn" : "continue", new()
             {
                 ["threadId"] = thread,
                 ["granularity"] = "instruction"
             });
 
             int stopped = client.Event("stopped").Int("threadId") ?? 0;
-            if (step) { stopped.Should().Be(thread); }
+            if (!breakpoints) { stopped.Should().Be(thread); }
             (uint From, byte Opcode, uint[]? Leads) next = Next(client, stopped);
             if (last.TryGetValue(stopped, out (uint From, byte Opcode, uint[]? Leads) at) && at.Leads is { } leads)
             {

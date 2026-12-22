@@ -2293,9 +2293,8 @@ internal sealed partial class DebugSession
         // A step passes the boundary it starts at, as continuing does.
         if (!check && boundary && running) { PassBoundary(cpu, start); }
 
-        // A processor beside the one with the bus passes the boundary its step starts at too, unless a stop in the
-        // middle of the CPU's cycles left it unchecked; the others' boundaries are met as the step runs, as their
-        // breakpoints stop it.
+        // A processor beside the one with the bus passes the boundary its step starts at too, unless the last stop left
+        // it unchecked; the others' boundaries are met as the step runs, as their breakpoints stop it.
         if (!ResumeBeside() && boundary && !running) { MetBeside(cpu); }
 
         DebugPosition? position = _debug.Position(cpu, start);
@@ -2587,6 +2586,7 @@ internal sealed partial class DebugSession
                 {
                     if (_breakpoints.Count == 0) { BesideStops(check: false); }
                     _steppedFinished = true;
+                    _besideUnchecked = true;
                     return true;
                 }
             }
@@ -2665,8 +2665,14 @@ internal sealed partial class DebugSession
             CountBusTail();
 
             // With no breakpoints to check, the boundaries the processors beside it reach are noted as the cycle that
-            // reaches them ends, so none is left over for a breakpoint set while stopped.
-            if (_breakpoints.Count == 0 && Beside.Length != 0) { BesideStops(check: false); }
+            // reaches them ends, so none is left over for a breakpoint set while stopped. With some, a stop before the
+            // next cycle leaves them for resuming to check.
+            if (Beside.Length != 0)
+            {
+                if (_breakpoints.Count == 0) { BesideStops(check: false); }
+                else { _besideUnchecked = true; }
+            }
+
             ProcessorCycle? hostCycle = host is null ? null : busTaker?.HostCycle;
             bool hostFetched = hostCycle is { IsOpcodeFetch: true, IsStalled: false };
             if (host is not null
@@ -2891,8 +2897,8 @@ internal sealed partial class DebugSession
     {
         bool check = Resume(Cpu.IsInstructionBoundary && !Cpu.IsWaiting);
 
-        // Continuing passes the boundaries the processors beside the CPU are at, as it passes the CPU's, unless a stop
-        // in the middle of the CPU's cycles left some unchecked.
+        // Continuing passes the boundaries the processors beside the CPU are at, as it passes the CPU's, unless the
+        // last stop left some unchecked.
         if (!ResumeBeside()) { PassBeside(); }
         bool trapReported = _exception is ("brk", _);
         RetireWorker();

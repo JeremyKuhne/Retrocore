@@ -79,6 +79,14 @@ internal sealed partial class CocoDebugTarget
     public override string Cpu => IsHD6309 ? HD6309Isa.Name : M6809Isa.Name;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The 6309's longest is a block transfer of <c>$FFFF</c> bytes, six cycles and three for each byte.
+    ///  </para>
+    /// </remarks>
+    public override int InstructionSteps => IsHD6309 ? 6 + (3 * 0xFFFF) : base.InstructionSteps;
+
+    /// <inheritdoc/>
     public override DebugRegisters Registers => IsHD6309 ? s_registers6309 : s_registers;
 
     /// <inheritdoc/>

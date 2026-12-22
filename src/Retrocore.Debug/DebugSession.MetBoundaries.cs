@@ -26,8 +26,8 @@ internal sealed partial class DebugSession
     // Interrupts nest only so deep; a handler that never returns leaves its boundary behind.
     private const int MaximumMetBoundaries = 64;
 
-    // How far above a boundary's stack its return may land: a 6809's CWAI stacks its 12 bytes before it waits, so
-    // returning lands that much higher. Farther above, the CPU is on another stack, as a handler's own.
+    // How far above a boundary's stack its return may land: a 6809's CWAI stacks its 12 bytes, a 6309's 14,
+    // before it waits, so returning lands that much higher. Farther above, the CPU is on another stack, as a handler's own.
     private const int UnwoundStack = 0x20;
 
     private ref (long Token, uint Address) BoundaryOf(IDebugProcessor cpu)

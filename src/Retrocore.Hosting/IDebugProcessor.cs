@@ -97,7 +97,7 @@ internal interface IDebugProcessor : IDebugMemory
 
     /// <summary>
     ///  Gets the most steps (<see cref="StepCycle"/>) an instruction, or an interrupt's response, takes: 64 covers an
-    ///  8-bit CPU's longest with its waits, and a 68000's are longer.
+    ///  8-bit CPU's longest with its waits, but not a 6309's block transfer, and a 68000's are longer.
     /// </summary>
     int InstructionSteps { get; }
 

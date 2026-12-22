@@ -226,6 +226,12 @@ public class M6809CallStackTests
         calls.Complete(Native(0x1232, 0x7F00), Native(0x1234, 0x7EF2), opcode: 0x32);
         calls.Depth().Should().Be(0);
 
+        // DIVQ ,S++ by zero: S has passed the divisor before the trap stacks its frame, and stays past it after.
+        calls.Complete(Native(0x1231, 0x7EFE), Native(0x5000, 0x7EF2), opcode: 0x11, page: 0xAE);
+        calls.ReturnTarget().Should().Be(((uint)0x1234, 0x7F00));
+        calls.Complete(Native(0x5000, 0x7EF2), Native(0x1234, 0x7F00), opcode: 0x3B);
+        calls.Depth().Should().Be(0);
+
         static DebugFrame Native(ushort pc, int stack)
         {
             DebugFrame frame = Frame(pc, stack);

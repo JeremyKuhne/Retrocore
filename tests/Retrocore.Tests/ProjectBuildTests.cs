@@ -150,9 +150,9 @@ public sealed class ProjectBuildTests
                 "6309": { "machine": "coco2", "environment": "bare", "cpu": "6309" } } }
             """);
 
-        Write("main.s", ".include <cpu.inc>\n.if .defined(RC_CPU_6309) && .defined(RC_CPU_6809)\ntfm x+,y+\n.endif\nrts");
+        Write("main.s", ".include <cpu.inc>\n.if .defined(RC_CPU_6309) && .defined(RC_CPU_6809)\ntfm x+,y+\nldx TrapVector\n.endif\nrts");
         RetrocoreProject project = RetrocoreProject.Load(_folder);
-        File.ReadAllBytes(ProjectBuild.Build(project.Target("6309")).Binary).Should().Equal(0x11, 0x38, 0x12, 0x39);
+        File.ReadAllBytes(ProjectBuild.Build(project.Target("6309")).Binary).Should().Equal(0x11, 0x38, 0x12, 0xBE, 0xFF, 0xF0, 0x39);
         File.ReadAllBytes(ProjectBuild.Build(project.Target("6809")).Binary).Should().Equal(0x39);
         Write("main.s", ".cpu HD6309\ntfm x+,y+\nrts");
         Error(() => ProjectBuild.Build(project.Target("6809"))).Should().Contain("its machine, coco2, runs 6809 code");

@@ -117,6 +117,17 @@ internal sealed class M6809CallStack : FrameTracker
         }
 
         int length = CallLength(ran, next, pc);
+        if (_hd6309 && Trapped(after, lowered, whole, ran))
+        {
+            // The trap's PC is past what the CPU read of the instruction, whose operand may have moved S first.
+            int trap = (after.StackPointer + whole - 2) & 0xFFFF;
+            DebugFrame caller = before;
+            caller.StackPointer = (after.StackPointer + whole) & 0xFFFF;
+            caller[HD6309RegisterS] = (uint)caller.StackPointer;
+            Calls.Push(caller, Word(trap), stack: 0, trap, interrupt: false);
+            return;
+        }
+
         switch (lowered)
         {
             case 2 when length != 0 && !IsSoftwareInterrupt(ran, next):
@@ -127,16 +138,11 @@ internal sealed class M6809CallStack : FrameTracker
                 }
 
                 break;
-            case WholeFrame or NativeFrame when lowered == whole:
-                // SWI stacks the whole set, with PC the address after it; so does the 6309's trap, whose PC is past
-                // what the CPU read of the instruction. CWAI stacks the set too, and calls nothing.
+            case WholeFrame or NativeFrame when lowered == whole && IsSoftwareInterrupt(ran, next):
+                // SWI stacks the whole set, with PC the address after it.
                 int slot = (after.StackPointer + whole - 2) & 0xFFFF;
                 ushort entire = Word(slot);
-                bool called = IsSoftwareInterrupt(ran, next)
-                    ? entire == (ushort)(pc + length)
-                    : _hd6309 && ran != 0x3C && (ushort)after.ProgramCounter == Word(TrapVector);
-
-                if (called)
+                if (entire == (ushort)(pc + length))
                 {
                     Calls.Push(before, entire, stack: 0, slot, interrupt: false);
                 }
@@ -205,6 +211,14 @@ internal sealed class M6809CallStack : FrameTracker
         (0x10 or 0x11, 0x3F) => 2,
         _ => 0
     };
+
+    // Whether the 6309 trapped: it stacked the whole set and went through its vector. A division's indexed operand,
+    // such as ,S++, moves S by up to two first. CWAI, whose set waits for an interrupt, traps nothing.
+    private bool Trapped(in DebugFrame after, int lowered, int whole, byte ran) =>
+        lowered >= whole - 2
+            && lowered <= whole + 2
+            && ran is not (0x3C or 0x3F)
+            && (ushort)after.ProgramCounter == Word(TrapVector);
 
     // SWI, SWI2 and SWI3.
     private static bool IsSoftwareInterrupt(byte opcode, byte page) =>

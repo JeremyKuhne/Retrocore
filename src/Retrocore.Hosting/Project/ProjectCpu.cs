@@ -14,7 +14,7 @@ namespace Retrocore.Hosting.Project;
 /// <remarks>
 ///  <para>
 ///   Compatibility follows supersets: <c>6502</c> code runs on every 65C02, the 65SC02's instructions (the
-///   <c>65c02</c> baseline) on the Rockwell and WDC parts, the Rockwell's bit instructions on the WDC part, and
+///   <c>65c02</c> baseline) on the Rockwell and WDC parts, the Rockwell's bit instructions on the WDC part,
 ///   <c>8080</c> code on the 8085 and the Z80, and <c>6809</c> code on the 6309.
 ///  </para>
 /// </remarks>

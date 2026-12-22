@@ -151,9 +151,10 @@ public class Coco6309Tests
         Step(target, until: () => target.CallStack.Innermost is not null);
         frames = target.CallStack.Frames(target.Frame);
         frames.Should().HaveCount(2);
-        frames[1].StackPointer.Should().Be(0x4000);
+        (frames[1].ProgramCounter, frames[1].StackPointer).Should().Be((0x801Cu, 0x4000), "the program waits there");
         machine.Processor.Registers.S.Should().Be(0x4000 - 14);
         Step(target, until: () => target.CallStack.Innermost is null);
+        machine.Processor.Registers.PC.Should().Be(0x801C);
         machine.Processor.Registers.S.Should().Be(0x4000);
     }
 

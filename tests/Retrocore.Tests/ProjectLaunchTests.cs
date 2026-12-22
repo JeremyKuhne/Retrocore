@@ -321,6 +321,38 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  A step runs a whole block transfer, 16 KB in one instruction, and stops after it.
+    /// </summary>
+    [TestMethod]
+    public void StepRunsABlockTransfer()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "cpu": "6309", "sources": ["main.s"], "targets": {
+                "coco": { "machine": "coco3", "environment": "bare" } } }
+            """);
+
+        Write("main.s", "orcc #$50\nldx #$8000\nldy #$4000\nldw #$4000\ntfm x+,y+\nrts");
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", Launch("coco"));
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        string[] stops = ["$3002", "$3005", "$3009", "$300D", "$3010"];
+        foreach (string at in stops)
+        {
+            client.Request("next", new JsonObject { ["threadId"] = 1, ["granularity"] = "instruction" });
+            client.Event("stopped").String("reason").Should().Be("step");
+            Register("PC").Should().StartWith(at);
+        }
+
+        Register("W").Should().StartWith("$0 ");
+        Register("Y").Should().StartWith("$8000");
+
+        string? Register(string name) =>
+            client.Request("evaluate", new JsonObject { ["expression"] = name }).String("result");
+    }
+
+    /// <summary>
     ///  A target's cards go in its machine's slots.
     /// </summary>
     [TestMethod]

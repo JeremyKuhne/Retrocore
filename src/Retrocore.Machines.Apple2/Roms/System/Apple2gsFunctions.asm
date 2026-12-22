@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The Apple IIgs's firmware functions, ROM 01 ($9F88-$AACF of bank $FF)
+;; The Apple IIgs's firmware functions, ROM 01 ($9F88-$B4F1 of bank $FF)
 ;;
 ;; What the Monitor and the 80-column firmware have <Apple2gsMonitor:CallFirmware> do, lower in the ROM's bank $FF,
 ;; assembles byte-identically from these files, in address order:
@@ -16,10 +16,15 @@
 ;; - Apple2gsFunctions/Accessories.asm, $A98C-$AA51: the heartbeat task that copies text page two, and the Monitor as a
 ;;   desk accessory.
 ;; - Apple2gsFunctions/Examine.asm, $AA52-$AACF: showing memory.
+;; - Apple2gsFunctions/Disassembler.asm, $AAD0-$AF28: the L command.
+;; - Apple2gsFunctions/Assembler.asm, $AF29-$B146: the "!" command, the mini-assembler.
+;; - Apple2gsFunctions/Numbers.asm, $B147-$B254: numbers read from the input line, and stored.
+;; - Apple2gsFunctions/Text.asm, $B255-$B362: the text screen.
+;; - Apple2gsFunctions/Memory.asm, $B363-$B4F1: memory in any bank, and the Z, M, V, "\" and P commands.
 ;;
 ;; The source assembles in bank $00, as the Monitor's does, and <FIRMWARE_BANK> is in the addresses that need the bank.
-;; The functions run in bank $FF, in native mode with 8-bit registers, at the fast speed. The rest of them, from $AAD0
-;; up, have no source yet: Apple2gsFunctions/Equates.asm has their addresses.
+;; The functions run in bank $FF, in native mode with 8-bit registers, at the fast speed. Two of them are higher in the
+;; bank, and have no source yet: <ResetDevices> and <ShowCopyright>.
 ;;
 ;; `ROM_VERSION` is 1: ROM 00 and ROM 03 have other versions of this code, which this source does not build.
 ;;
@@ -63,6 +68,11 @@ ROM_VERSION = 1
 .include "Apple2gsFunctions/BankZero.asm"
 .include "Apple2gsFunctions/Accessories.asm"
 .include "Apple2gsFunctions/Examine.asm"
+.include "Apple2gsFunctions/Disassembler.asm"
+.include "Apple2gsFunctions/Assembler.asm"
+.include "Apple2gsFunctions/Numbers.asm"
+.include "Apple2gsFunctions/Text.asm"
+.include "Apple2gsFunctions/Memory.asm"
 
 ; The functions the Monitor calls near, at the addresses it has.
 .assert CallCharacterOut = $A959, "CallCharacterOut must stay at $A959."

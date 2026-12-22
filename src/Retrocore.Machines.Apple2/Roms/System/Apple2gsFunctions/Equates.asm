@@ -37,6 +37,30 @@ CLC_OPCODE = $18
 ;; The opcode of xce.
 XCE_OPCODE = $FB
 
+;; The opcode of jsr to a 16-bit address.
+JSR_OPCODE = $20
+
+;; The opcode of jsl.
+JSL_OPCODE = $22
+
+;; The opcode of brl.
+BRL_OPCODE = $82
+
+;; The opcode of per.
+PER_OPCODE = $62
+
+;; The opcode of mvn.
+MVN_OPCODE = $54
+
+;; The opcode of lda with an immediate operand.
+LDA_IMMEDIATE_OPCODE = $A9
+
+;; The opcode of ldx with an immediate operand.
+LDX_IMMEDIATE_OPCODE = $A2
+
+;; The opcode of ldy with an immediate operand.
+LDY_IMMEDIATE_OPCODE = $A0
+
 ; Page three and four of bank $00.
 
 ;; Where a disk operating system puts a jump to its warm start.
@@ -65,11 +89,31 @@ EmulationReturn = $F8B5
 ;; Inherit: <Apple2gsMonitor:NativeReturn>
 NativeReturn = $F8D4
 
+;; Gets half of a byte: part of <Apple2gsMonitor:LowRes::ReadColor>.
+;; In: A = the byte, carry = set for its high nibble, clear for the low one
+;; Out: A = the nibble
+;; Keeps: X, Y
+PickNibble = $F879
+
 ;; Inherit: <Apple2gsMonitor:PrintThreeBlanks::XBlanks>
 PrintXBlanks = $F94A
 
+;; Inherit: <Apple2gsMonitor:NextInstruction>
+GetNextAddress = $F953
+
+;; Adds a signed byte to PC: part of <Apple2gsMonitor:NextInstruction>.
+;; In: A = the byte, carry = set for one more
+;; Out: A = the sum's low byte, Y = its high byte
+AddToPc = $F956
+
 ;; Inherit: <Apple2gsMonitor:ToggleTextPage2Copy>
 ToggleTextPage2 = $F962
+
+;; Inherit: <Apple2gsMonitor:NextInRangeAndTarget>
+NextInRangeAndTarget = $FCB4
+
+;; Inherit: <Apple2gsMonitor:NextInputCharacter>
+NextInputCharacter = $FCCA
 
 ;; Inherit: <Apple2gsMonitor:GetLineAfterReturn>
 GetLineAfterReturn = $FD67
@@ -137,6 +181,15 @@ CV = $25
 ;; Inherit: <Apple2gsFirmware:EightyColumns::Mode>
 Mode = $04FB
 
+;; Inherit: <Apple2gsFirmware:EightyColumns::LastCursorColumn>
+LastCursorColumn = $047B
+
+;; Inherit: <Apple2gsFirmware:EightyColumns::CursorColumn>
+CursorColumn = $057B
+
+;; Inherit: <Apple2gsFirmware:EightyColumns::CursorLine>
+CursorLine = $05FB
+
 .endscope
 
 ;; Inherit: <Apple2gsFirmware:MODE_INACTIVE>
@@ -162,6 +215,15 @@ Slot3Entry = $C300
 ;; Inherit: <Apple2gsFirmware:CharacterIo::Output>
 TextOutput = $C850
 
+;; Inherit: <Apple2gsFirmware:SetSlot3Hooks::Input>
+SetFirmwareInput = $C832
+
+;; Inherit: <Apple2gsFirmware:CharacterIo::InputKey>
+InputKey = $C854
+
+;; Inherit: <Apple2gsFirmware:RowBase>
+RowBase = $CA64
+
 ;; Inherit: <Apple2gsFirmware:SyncCursor>
 SyncCursor = $C973
 
@@ -180,11 +242,50 @@ ClearWindowRest80 = $CC1B
 ;; Inherit: <Apple2gsFirmware:Control::ClearToEndOfLine>
 ClearLineRest80 = $CC40
 
+;; Inherit: <Apple2gsFirmware:Control::HomeAndClear>
+HomeAndClear80 = $CC37
+
+;; Inherit: <Apple2gsFirmware:Control::ClearLineFrom>
+ClearLineFrom80 = $CC43
+
+;; Inherit: <Apple2gsFirmware:Control::ClearLineFrom::Store40>
+StoreBlanks40 = $CC4E
+
 ;; Turns 80 columns and the firmware off: part of <Apple2gsFirmware:QuitFirmware>, after its check for Pascal.
 QuitWithoutCheck = $CCEB
 
+;; Inherit: <Apple2gsFirmware:QuitFirmware>
+QuitFirmware = $CD19
+
 ;; Inherit: <Apple2gsFirmware:LineBase>
 LineBase = $CD97
+
+;; Inherit: <Apple2gsFirmware:LineBase::Row>
+LineBaseRow = $CD9C
+
+;; Inherit: <Apple2gsFirmware:Upshift>
+Upshift = $CDAD
+
+;; Inherit: <Apple2gsFirmware:Screen::ReadAtCursor>
+ReadAtCursor = $CDB8
+
+;; Inherit: <Apple2gsFirmware:Screen::ShowCursor>
+ShowCursor = $CEC9
+
+;; Inherit: <Apple2gsFirmware:Screen::ShowCursor::InvertCursor>
+InvertCursor = $CED2
+
+;; Inherit: <Apple2gsFirmware:WaitWithCursor>
+WaitWithCursor = $CEFC
+
+;; Inherit: <Apple2gsFirmware:ArrowKeys>
+ArrowKeys = $FFC3FA
+
+;; The letters for the arrow keys in <ArrowKeys>, in its order: J, K, M and I.
+ArrowLetters = $FFC0FB
+
+;; The keys of <ArrowKeys>.
+ARROW_KEYS = 4
 
 ; The rest of the firmware in this bank and the Toolbox's start, by address.
 
@@ -203,135 +304,7 @@ SaveScreenHoles = $9C17
 ;; Puts back the screen holes that <SaveScreenHoles> saved.
 RestoreScreenHoles = $9C1A
 
-; The Monitor's functions from $AAD0 up.
-
-;; Gets the length of a 6502 instruction (function $9F).
-GetLength6502 = $AAD0
-
-;; Runs the L command (function $8A).
-ListInstructions = $AB28
-
-;; Prints a carriage return and a blank.
-PrintReturnBlank = $ABCC
-
-;; Prints a blank.
-PrintBlank = $AC08
-
-;; Prints the address in PC, then decodes the instruction there (function $97).
-PrintPcAndDecode = $AC0D
-
-;; Gets the length of a 65C816 instruction (function $9A).
-GetLength = $AC13
-
-;; Disassembles the instruction at PC (function $99).
-PrintInstruction = $ACA3
-
-;; Prints a closing brace.
-PrintClosingBrace = $AD7F
-
-;; Runs the "!" command, the mini-assembler (function $84).
-AssembleLine = $B002
-
-;; Runs the quotation mark command (function $8D).
-StoreText = $B036
-
-;; Reads a number or an address, and the character after it, from the input line.
-;; In: Y = the index to start at
-;; Out: A = the character's code, Y = the index after it, Address2 = the number
-ReadNumber = $B1A9
-
-;; Reads the number and the character after it for the Monitor (function $94).
-ReadCommandNumber = $B1CE
-
-;; Stores the number typed after ":" in memory (function $85).
-StoreNumber = $B210
-
-;; Clears the window and homes the cursor in 40 columns (function 5).
-HomeWindow = $B255
-
-;; Clears from the cursor to the end of the window in 40 columns (function $0A).
-ClearWindowRest = $B25B
-
-;; Scrolls the window up a line in 40 columns (function 6).
-ScrollWindow = $B270
-
-;; Sets the window for 40 columns (function $0C).
-SetWindow40 = $B29E
-
-;; Clears from a column to the end of the line in 40 columns (function 8).
-ClearLineFromColumn = $B2AB
-
-;; Clears from a column to the end of the line in 80 columns (function 8).
-ClearLineFromColumn80 = $B2AF
-
-;; Clears the window and homes the cursor in 80 columns (function 5).
-HomeWindow80 = $B2B4
-
-;; Finishes a hook in 80 columns (function $0E).
-FinishHook80 = $B2C2
-
-;; Finishes a hook in 40 columns (function $0E).
-FinishHook = $B2CD
-
-;; Shows the cursor in 40 columns (function $0B).
-FlashCursor = $B2E1
-
-;; Gets the address of a line in text page one (function 2).
-ScreenLineAddress = $B2EE
-
-;; Makes a key read in escape mode a command (function 1).
-EscapeKey = $B2F4
-
-;; Gets the character under the cursor (function $0D).
-ReadUnderCursor = $B309
-
-;; Clears from the cursor to the end of the line in 40 columns (function 7).
-ClearLineRest = $B30F
-
-;; Sets <TextBase>/<TextBaseHigh> for a line (function 4).
-SetTextLine = $B321
-
-;; Waits for a key (function 3).
-WaitForKeyOnScreen = $B327
-
-;; Sets the window for 80 columns (function $0C).
-SetWindow80 = $B33C
-
-;; Resets the text screen's state (function 9).
-ResetTextState = $B34C
-
-;; Shows the cursor while the 80-column firmware is on, but only in 40 columns (function $0B).
-ShowCursor40 = $B371
-
-;; Runs the Z command (function $8C).
-FillMemory = $B37D
-
-;; Runs the M command (function $82).
-MoveMemory = $B39D
-
-;; Runs the V command (function $83).
-VerifyMemory = $B3F6
-
-;; Reads the byte at <Address1>, as <ReadMemory> does.
-ReadAddress1 = $B426
-
-;; Reads the byte that the pointer in page zero at X has the address of, with the language card's bank that L gives,
-;; or the memory that M gives while <ShowingBreak> is not 0.
-;; In: X = the address of a pointer in page zero
-;; Out: A = the byte
-ReadMemory = $B428
-
-;; Puts back the state register, with the text page the screen shows.
-;; In: A = the state
-RestoreState = $B472
-
-;; Runs the "\" command (function $8B).
-StartPattern = $B480
-
-;; Runs the P command (function $81).
-FindPattern = $B4AA
-
-; The firmware above them.
+; The firmware above the functions.
 
 ;; Writes the clock chip's protection and test registers at power-up.
 PrepareClock = $FFB4F2
@@ -390,6 +363,9 @@ MESSAGE_STEP = $05
 
 ;; The message "Trace".
 MESSAGE_TRACE = $06
+
+;; The message "Cbank (0/1)".
+MESSAGE_LANGUAGE_BANK = $07
 
 ;; The message "Decimal-> ".
 MESSAGE_DECIMAL = $08

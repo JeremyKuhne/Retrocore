@@ -1,9 +1,9 @@
 # The Apple IIgs firmware's functions: conversion log
 
-`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm` and its folder: `$9F88`-`$AACF` of ROM 01's bank
-`$FF`, the first part of what the Monitor and the 80-column firmware have `CallFirmware` do. It is written by the SDK from
-the ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump when it
-is there.
+`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm` and its folder: `$9F88`-`$B4F1` of ROM 01's bank
+`$FF`, what the Monitor and the 80-column firmware have `CallFirmware` do but for two functions that are higher in the
+bank. It is written by the SDK from the ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by
+SHA-256, and against the dump when it is there.
 
 Documents: IIGSFR87 (the *Apple IIGS Firmware Reference*), chapter 3 for what the commands do and appendix D for the
 vectors in bank `$E1`; the *Apple IIGS Toolbox Reference* for the Toolbox's calls; the *Apple IIGS Hardware Reference*
@@ -20,6 +20,8 @@ for the registers.
   Those become labels as the source grows.
 - N4. `CallCharacterOut`, `CallScreenOut` and `CallResetScreen` keep the names that the Monitor's source gives them. The
   Monitor's equates of them moved to `Apple2gsMonitor/FunctionEntries.asm`, which this source leaves out.
+- N5. The disassembler's tables are built by macros from the modes' names and the mnemonics, as the IIe Monitor's are,
+  in the scope `Opcodes`, since the IIe Monitor's names for its own tables are in the shared `MonitorEntries.asm`.
 
 ## Found in the code
 
@@ -31,3 +33,15 @@ for the registers.
   the program with a wrong stack.
 - `Go` runs a program that returns with `rts` over a stub on its stack: `clc`, `xce` and a `jml` to `ProgramReturn`.
 - `PowerUp` starts the Toolbox again, without end, for as long as it reports an error.
+- The disassembler and the mini-assembler use the same tables: each opcode's mode, each mode's format and length, and
+  128 mnemonics, which the odd opcodes and `$x6` and `$xE` share. The mini-assembler tries all 256 opcodes for each line.
+- An immediate operand takes its length from the digits typed: `LDA #12` is one byte and `LDA #0012` two, whatever `m`
+  and `x` are.
+- The disassembler prints the block moves as one address, the source bank and then the destination's, `MVN 0102`, and
+  the mini-assembler reads them the same way.
+- `Z` with a range of one byte, `5<2010.2010Z`, fills the whole bank: it counts the bytes after the first as 65,536.
+  Tried in the emulator, it ends the Monitor, whose page zero and stack are in bank `$00`.
+- `P` does not find a pattern whose last byte is the range's last byte.
+- In the mini-assembler, a blank right after the colon of a line of numbers, `: 12 34`, also stores a byte 255 bytes
+  above the address, since the blank ends a number with no digits.
+- `GetLength6502` gives `$34`, `$3C` and `$57` an operand, though the 6502 does not have them.

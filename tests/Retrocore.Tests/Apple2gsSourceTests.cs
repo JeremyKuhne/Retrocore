@@ -43,7 +43,7 @@ public sealed class Apple2gsSourceTests
     /// <param name="version">The ROM.</param>
     /// <param name="expectedHash">
     ///  The SHA-256 of the source's part of the ROM's bank $FF: $F800-$FFFF, $C300-$C3FF and
-    ///  $C800-$CFFF, or $9F88-$AACF.
+    ///  $C800-$CFFF, or $9F88-$B4F1.
     /// </param>
     [TestMethod]
     [DataRow(Monitor, Apple2gsRomVersion.Rom00, "E31E71CCDF8172EDBFA0FF9E9C76AB1501E2B8D07F99D748EC124C654A36373D")]
@@ -52,7 +52,7 @@ public sealed class Apple2gsSourceTests
     [DataRow(Firmware, Apple2gsRomVersion.Rom00, "7105E7B07F460375EE958D32F2DDF860BCBE474290C2B25BDDE74BC47A57C154")]
     [DataRow(Firmware, Apple2gsRomVersion.Rom01, "7105E7B07F460375EE958D32F2DDF860BCBE474290C2B25BDDE74BC47A57C154")]
     [DataRow(Firmware, Apple2gsRomVersion.Rom03, "A0E22832007D34FF0EB8945545BCE5FEEC049720D0B3E37DCD88522BFE2769DF")]
-    [DataRow(Functions, Apple2gsRomVersion.Rom01, "8D20E9980E93FA7E41740C2CC116C93C6B6F01FE35DF634E46C48F7062486353")]
+    [DataRow(Functions, Apple2gsRomVersion.Rom01, "92AF3F943E3C6E1A079FF0899BF26A55E13D6DDBBA1A95EF7D1F6BB8AF1C67B6")]
     public void SourceMatchesTheRom(string module, Apple2gsRomVersion version, string expectedHash)
     {
         AssemblyResult result = Assemble(module, version);

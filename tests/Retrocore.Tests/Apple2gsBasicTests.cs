@@ -124,9 +124,9 @@ public sealed class Apple2gsBasicTests
     }
 
     /// <summary>
-    ///  Double low resolution, as the source describes it: with annunciator 3 off and 80 columns on, GR clears and PLOT
-    ///  takes 80 columns, whose even ones are in auxiliary memory with their colors rotated, and SCRN( loses the lowest bit
-    ///  of a color there.
+    ///  Double low resolution, as the source describes it: with annunciator 3 off, and 80 columns and 80STORE on as PR#3
+    ///  leaves them, GR clears and PLOT takes 80 columns, whose even ones are in auxiliary memory with their colors
+    ///  rotated, and SCRN( loses the lowest bit of a color there.
     /// </summary>
     [TestMethod]
     public void DoubleLowResolutionHasEightyColumns()

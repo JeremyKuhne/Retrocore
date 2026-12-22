@@ -5,8 +5,8 @@
 ; code in its internal slot 5 ROM, and the II Plus and IIe have their own copies here. The enhanced IIe's space
 ; instead holds its uppercase tokenizing and 80-column PRINT helpers. The Apple IIgs has no cassette port: its space
 ; holds double low-resolution graphics. The array lookup and HTAB, with the Apple IIgs's column helper between them,
-; finish the ROM. InterpreterEnd follows the image, at
-; the Monitor's $F800. This module follows AppleSoft.HighResolution.asm.
+; finish the ROM. InterpreterEnd follows the image, at the Monitor's $F800. This module follows
+; AppleSoft.HighResolution.asm.
 ;
 ; The builds' code shares only a few instructions at the same addresses, so each build's is written whole.
 

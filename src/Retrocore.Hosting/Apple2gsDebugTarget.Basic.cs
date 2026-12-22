@@ -60,7 +60,7 @@ internal sealed partial class Apple2gsDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Banks <c>$E0</c> and up, with the ROM, have no program of BASIC's: the Toolbox's and the firmware's code in the
+    ///   Banks <c>$E0</c> to <c>$FF</c> have no program of BASIC's: the Toolbox's and the firmware's code in the
     ///   RAM of <c>$E0</c> and <c>$E1</c> counts as the ROM's.
     ///  </para>
     /// </remarks>

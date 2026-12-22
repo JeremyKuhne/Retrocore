@@ -97,8 +97,8 @@ internal interface IDebugProcessor : IDebugMemory
     bool IsTakingInterrupt { get; }
 
     /// <summary>
-    ///  Gets whether the stack is in page 1 now though <see cref="StackPointer"/> is an address, as a 65C816's in
-    ///  emulation mode.
+    ///  Gets whether a stack that <see cref="StackPointer"/> gives the address of is held to page 1 now, as a 65C816's
+    ///  is in emulation mode. False for the 6502, whose stack pointer is an offset in page 1.
     /// </summary>
     bool IsStackInPageOne { get; }
 

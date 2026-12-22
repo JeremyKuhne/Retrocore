@@ -1668,6 +1668,7 @@ public sealed class ProjectLaunchTests
             ((string?)launched["project"]?["model"]).Should().Be("rom01");
             Evaluate("PC").Should().StartWith("$2000");
             Evaluate("E").Should().StartWith("$1");
+            Evaluate("S").Should().StartWith("$1FF");
             client.Request("configurationDone", []);
             client.Event("stopped").String("reason").Should().Be("entry");
             client.Request("continue", new JsonObject { ["threadId"] = 1 });

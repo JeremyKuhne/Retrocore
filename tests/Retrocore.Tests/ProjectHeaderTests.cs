@@ -218,7 +218,7 @@ public sealed partial class ProjectHeaderTests
     }
 
     /// <summary>
-    ///  The same three includes build on each of these machines, each finding its own headers, and a
+    ///  The same three includes build on each machine below, each finding its own headers, and a
     ///  65C02 target's code can test for the CMOS instructions.
     /// </summary>
     /// <param name="machine">The catalog machine.</param>

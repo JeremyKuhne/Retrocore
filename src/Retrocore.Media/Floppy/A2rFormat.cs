@@ -179,9 +179,10 @@ public static class A2rFormat
     }
 
     // A capture's revolution in nanoseconds: the median time between reads of the same ID with a good ID CRC, which the
-    // flux itself measures (reads under a millisecond apart are one mark that two decoding passes found); else the loop point version 2 gives; else the spacing of two index pulses; else the drive's
-    // speed. An index time alone is not a revolution: it is measured from the capture's start, which need not be at
-    // the index ("RWCP Chunk", Index Signals).
+    // flux itself measures (reads under a millisecond apart are one mark that two decoding passes found); else the loop
+    // point version 2 gives; else the spacing of two index pulses; else the drive's speed. An index time alone is not a
+    // revolution: it is measured from the capture's start, which need not be at the index ("RWCP Chunk", Index
+    // Signals).
     private static double Revolution(A2rImage a2r, A2rCapture capture, List<FluxSector> found, double tick)
     {
         List<double> spans = [];

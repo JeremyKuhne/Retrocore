@@ -57,7 +57,7 @@ BlinkCount = $E10145
 ;; The event the Event Manager gives <EventKeys::GetKeyEvent>: its kind, a word.
 EventKind = $E10158
 
-;; The event's message, two words, after its kind: the key, for a key event.
+;; The event's message, which comes right after its kind and is two words: the key, for a key event.
 EventMessage = $E1015A
 
 .if ROM_VERSION = 3

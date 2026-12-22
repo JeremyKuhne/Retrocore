@@ -11,7 +11,8 @@ Toolbox Reference* for the Event Manager's calls; IIETRM85's listing, through th
 ## Decisions
 
 - F1. Same job, same name: a routine or label that kept its job has the IIe source's name, with that name's `Also:`
-  citations, though its address or its code may differ. Names with no known source (`UNKN`) stay with the IIe's.
+  citations, though its address or its code may differ. The IIe's names with no known
+  source (`UNKN`) are left out here.
 - F2. The equates of page zero that both IIgs sources need are in `Apple2gsMonitor.asm`'s root, because the IIe's
   `FirmwareEquates.asm`, which this source includes, has them too. The rest is in `Apple2gsMonitor/Equates.asm`, which
   both include.

@@ -244,7 +244,7 @@ internal sealed partial class TiBasicDialect
     /// <exception cref="ArgumentOutOfRangeException">The address is not in VDP RAM.</exception>
     internal static byte[] Image(BasicProgram program, int top)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(top, LowestProgram);
+        ArgumentOutOfRangeException.ThrowIfNegative(top);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(top, VideoMemory);
         byte[] layout = Layout(program, top);
         int first = layout.Length == 0 ? top : top - layout.Length + 1;

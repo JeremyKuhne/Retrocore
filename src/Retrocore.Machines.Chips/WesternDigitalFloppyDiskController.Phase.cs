@@ -60,6 +60,21 @@ public sealed partial class WesternDigitalFloppyDiskController
         ///  A WD1770 refuses a command, such as a write to a protected disk, once its sync delay has passed, so the busy
         ///  bit shows first.
         /// </summary>
-        Refusing
+        Refusing,
+
+        /// <summary>
+        ///  A WD1772 waits for index pulses while the motors it has started come up to speed.
+        /// </summary>
+        SpinningUp,
+
+        /// <summary>
+        ///  No command is running, and a WD1772 interrupts at each index pulse.
+        /// </summary>
+        InterruptingAtIndex,
+
+        /// <summary>
+        ///  A WD1772's head settles before it verifies the track.
+        /// </summary>
+        Settling
     }
 }

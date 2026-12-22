@@ -31,8 +31,8 @@
   ],
   "repository": {
     "m6800": {
-      "begin": "^(?=[ \\t]*(?i:\\.cpu)[ \\t]+(?i:M6800|M6801)(?=[\\s;]|$))",
-      "end": "^(?=[ \\t]*(?i:\\.cpu)[ \\t]+(?!(?i:M6800|M6801)(?=[\\s;]|$)))",
+      "begin": "^(?=[ \\t]*(?i:\\.cpu)[ \\t]+(?i:M6800|M6801|HD6301)(?=[\\s;]|$))",
+      "end": "^(?=[ \\t]*(?i:\\.cpu)[ \\t]+(?!(?i:M6800|M6801|HD6301)(?=[\\s;]|$)))",
       "patterns": [
         {
           "include": "#constant-definition"
@@ -61,7 +61,7 @@
           "include": "#directives"
         },
         {
-          "begin": "\\G[ \\t]*((?i:BCC|BCS|BEQ|BGE|BGT|BHI|BHS|BLE|BLO|BLS|BLT|BMI|BNE|BPL|BRA|BSR|BVC|BVS|JMP|JSR|RTI|RTS|SWI|WAI)(?:\\.[wW])?)(?=[\\s;]|$)",
+          "begin": "\\G[ \\t]*((?i:BCC|BCS|BEQ|BGE|BGT|BHI|BHS|BLE|BLO|BLS|BLT|BMI|BNE|BPL|BRA|BSR|BVC|BVS|JMP|JSR|RTI|RTS|SLP|SWI|WAI)(?:\\.[wW])?)(?=[\\s;]|$)",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.flow.retrocore"
@@ -90,7 +90,7 @@
           ]
         },
         {
-          "begin": "\\G[ \\t]*((?i:ABA|ABX|ADCA|ADCB|ADDA|ADDB|ADDD|ANDA|ANDB|ASL|ASLA|ASLB|ASLD|ASR|ASRA|ASRB|BITA|BITB|BRN|CBA|CLC|CLI|CLR|CLRA|CLRB|CLV|CMPA|CMPB|COM|COMA|COMB|CPX|DAA|DEC|DECA|DECB|DES|DEX|EORA|EORB|INC|INCA|INCB|INS|INX|LDAA|LDAB|LDD|LDS|LDX|LSL|LSLA|LSLB|LSR|LSRA|LSRB|LSRD|MUL|NEG|NEGA|NEGB|NOP|ORAA|ORAB|PSHA|PSHB|PSHX|PULA|PULB|PULX|ROL|ROLA|ROLB|ROR|RORA|RORB|SBA|SBCA|SBCB|SEC|SEI|SEV|STAA|STAB|STD|STS|STX|SUBA|SUBB|SUBD|TAB|TAP|TBA|TPA|TST|TSTA|TSTB|TSX|TXS)(?:\\.[wW])?)(?=[\\s;]|$)",
+          "begin": "\\G[ \\t]*((?i:ABA|ABX|ADCA|ADCB|ADDA|ADDB|ADDD|AIM|ANDA|ANDB|ASL|ASLA|ASLB|ASLD|ASR|ASRA|ASRB|BITA|BITB|BRN|CBA|CLC|CLI|CLR|CLRA|CLRB|CLV|CMPA|CMPB|COM|COMA|COMB|CPX|DAA|DEC|DECA|DECB|DES|DEX|EIM|EORA|EORB|INC|INCA|INCB|INS|INX|LDAA|LDAB|LDD|LDS|LDX|LSL|LSLA|LSLB|LSR|LSRA|LSRB|LSRD|MUL|NEG|NEGA|NEGB|NOP|OIM|ORAA|ORAB|PSHA|PSHB|PSHX|PULA|PULB|PULX|ROL|ROLA|ROLB|ROR|RORA|RORB|SBA|SBCA|SBCB|SEC|SEI|SEV|STAA|STAB|STD|STS|STX|SUBA|SUBB|SUBD|TAB|TAP|TBA|TIM|TPA|TST|TSTA|TSTB|TSX|TXS|XGDX)(?:\\.[wW])?)(?=[\\s;]|$)",
           "beginCaptures": {
             "1": {
               "name": "keyword.other.opcode.retrocore"
@@ -996,7 +996,7 @@
               "include": "#comments"
             },
             {
-              "match": "\\b(?i:65SC02|GPL|HD6309|I8080|I8085|M6800|M68000|M6801|M6809|Mos6502|Rockwell65C02|TMS9900|Wdc65C02|Z80)\\b",
+              "match": "\\b(?i:65SC02|GPL|HD6301|HD6309|I8080|I8085|M6800|M68000|M6801|M6809|Mos6502|Rockwell65C02|TMS9900|Wdc65C02|Z80)\\b",
               "name": "constant.language.processor.retrocore"
             },
             {

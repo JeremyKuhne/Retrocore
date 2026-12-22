@@ -20,12 +20,12 @@ internal enum M6801Region
     Register,
 
     /// <summary>
-    ///  The internal RAM, $80-$FF ($XX80-$XXFF in mode 4).
+    ///  The internal RAM, $80-$FF ($XX80-$XXFF in the MC6801's mode 4).
     /// </summary>
     Ram,
 
     /// <summary>
-    ///  The internal ROM, $F800-$FFFF.
+    ///  The internal ROM: $F800-$FFFF, or $F000-$FFFF on an HD6301V1.
     /// </summary>
     Rom,
 

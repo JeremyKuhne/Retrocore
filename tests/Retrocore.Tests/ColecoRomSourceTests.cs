@@ -410,7 +410,7 @@ public sealed class ColecoRomSourceTests
 
         using (AdamDebugTarget adam = AdamDebugTarget.Launch(Args(directory)))
         {
-            Modules(adam).Should().Be(4, "OS 7, EOS, SmartWriter and SmartBASIC");
+            Modules(adam).Should().Be(10, "OS 7, EOS, SmartWriter, SmartBASIC and the six MC6801s' firmware");
 
             // EOS's source applies where SmartWriter has copied EOS to RAM, at EOS_START ($F832).
             DebugInfo debug = new();

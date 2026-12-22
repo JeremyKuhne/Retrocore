@@ -24,7 +24,8 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// <summary>
     ///  Pulses the chip's master reset: the command running stops, the sector register takes 1, and the chip starts a
     ///  Restore (<c>$03</c>), whether or not a drive is ready, which a program that wants its own first command ends with a
-    ///  force interrupt (FD179X-02 data sheet, pin 19).
+    ///  force interrupt (FD179X-02 data sheet, pin 19). A WD1772's reset runs no command: it stops
+    ///  the one running and the motors, and clears the status and the interrupt request.
     /// </summary>
     public void Reset()
     {
@@ -32,6 +33,14 @@ public sealed partial class WesternDigitalFloppyDiskController
         _phase = Phase.Idle;
         _trackBytes = null;
         _status = 0;
+        if (_wd1772)
+        {
+            _motorHeld = _spunUp = _interruptLatched = _request = InterruptRequest = false;
+            _motorCycles = 0;
+            _typeOne = true;
+            return;
+        }
+
         Sector = 1;
         Command(0x03);
     }
@@ -40,6 +49,12 @@ public sealed partial class WesternDigitalFloppyDiskController
     {
         if ((value & 0xF0) == 0xD0)
         {
+            if (_wd1772)
+            {
+                ForceInterruptWd1772(value);
+                return;
+            }
+
             if (IsBusy)
             {
                 // A write track cut short leaves what it wrote; the 810 ends each track this way after its last sector.
@@ -61,8 +76,22 @@ public sealed partial class WesternDigitalFloppyDiskController
         _command = value;
         _status = Busy;
         _request = false;
-        InterruptRequest = false;
+        InterruptRequest = _interruptLatched;
         _typeOne = (value & 0x80) == 0;
+        if (_wd1772 && StartMotor())
+        {
+            _indexPulses = 0;
+            _phase = Phase.SpinningUp;
+            return;
+        }
+
+        Begin();
+    }
+
+    // Starts on the command, once a WD1772's motors are up to speed.
+    private void Begin()
+    {
+        byte value = _command;
         if (_typeOne)
         {
             // The h bit loads the head as the command starts, the V bit once the steps are done.
@@ -80,7 +109,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         }
 
         bool write = (value & 0xE0) == 0xA0 || (value & 0xF0) == 0xF0;
-        if (write && Current?.IsWriteProtected == true)
+        if (write && !_wd1772 && Current?.IsWriteProtected == true)
         {
             _status = WriteProtect;
             Refuse();
@@ -91,12 +120,13 @@ public sealed partial class WesternDigitalFloppyDiskController
         // not; writing starts at the index pulse once it's there.
         _wait = ((value & 0x04) != 0 ? SettleCycles : 1) + SyncCycles;
         _phase = Phase.Delaying;
-        if ((value & 0xF0) == 0xF0) { _request = true; }
+        if ((value & 0xF0) == 0xF0 && !_wd1772) { _request = true; }
     }
 
     private void StartStep()
     {
-        int cylinder = _selected >= 0 ? _cylinders[_selected] : 0;
+        // A WD1772 with no drive selected never sees track 0, and gives a Restore up after 255 steps.
+        int cylinder = _selected >= 0 ? _cylinders[_selected] : _wd1772 ? 255 : 0;
         switch (_command >> 4)
         {
             case 0:
@@ -104,7 +134,7 @@ public sealed partial class WesternDigitalFloppyDiskController
                 // steps.
                 _direction = -1;
                 _steps = _sensorsWired ? cylinder : TrackZero ? 0 : 255;
-                if (_sensorsWired || TrackZero) { Track = 0; }
+                if ((_sensorsWired && !(_wd1772 && _selected < 0)) || TrackZero) { Track = 0; }
                 break;
             case 1:
                 _direction = Data > Track ? 1 : -1;
@@ -135,6 +165,7 @@ public sealed partial class WesternDigitalFloppyDiskController
 
     private int StepCycles()
     {
+        if (_wd1772) { return s_stepRates1772[_command & 3] * _cyclesPerMillisecond; }
         int rate = Is179x ? s_stepRates1791[_command & 3] : s_stepRates1771[_command & 3] * (_fd1771At1Megahertz ? 2 : 1);
         return rate * _cyclesPerMillisecond / (_eightInch ? 2 : 1);
     }
@@ -160,9 +191,10 @@ public sealed partial class WesternDigitalFloppyDiskController
                 }
 
                 // A Restore that never found track 0 ends with Seek Error, unverified.
-                if ((_command >> 4) == 0 && !_sensorsWired && !TrackZero)
+                if ((_command >> 4) == 0 && !TrackZero && (!_sensorsWired || (_wd1772 && _selected < 0)))
                 {
-                    _status |= SeekError;
+                    // A WD1772 sets the bit only if the command asks for a verify.
+                    if (!_wd1772 || (_command & 0x04) != 0) { _status |= SeekError; }
                     Finish();
                     return;
                 }
@@ -172,19 +204,53 @@ public sealed partial class WesternDigitalFloppyDiskController
                 if ((_command & 0x04) != 0)
                 {
                     _wait = SettleCycles;
-                    _phase = Phase.Verifying;
+                    _phase = _wd1772 ? Phase.Settling : Phase.Verifying;
                     return;
                 }
 
                 Finish();
                 return;
+            case Phase.Settling:
+                // A WD1772 counts the verify's turns once the head has settled.
+                _indexPulses = 0;
+                _phase = Phase.Verifying;
+                return;
             case Phase.Verifying:
                 // With READY tied true, the search for the track's ID fields waits for the disk to turn.
                 if (_readyTied && !Turning) { return; }
-                if (!Ready || Current is not { } disk || !HasTrack(disk)) { _status |= SeekError; }
+                if (!Ready || Current is not { } disk || !HasTrack(disk))
+                {
+                    // A WD1772 looks for the track for five turns.
+                    if (_wd1772 && _indexPulses < 5) { return; }
+                    _status |= SeekError;
+                }
+
                 Finish();
                 return;
+            case Phase.SpinningUp:
+                if (_indexPulses < SpinUpPulses) { return; }
+                _spunUp = true;
+                Begin();
+                return;
+            case Phase.InterruptingAtIndex:
+                if (_indexPulses == 0) { return; }
+                _indexPulses = 0;
+                InterruptRequest = true;
+                return;
             case Phase.Delaying:
+                // A WD1772 looks at the write protect line after the delay, and only then asks a write track's data.
+                if (_wd1772 && ((_command & 0xE0) == 0xA0 || (_command & 0xF0) == 0xF0))
+                {
+                    if (Current?.IsWriteProtected == true)
+                    {
+                        _status |= WriteProtect;
+                        Finish();
+                        return;
+                    }
+
+                    if ((_command & 0xF0) == 0xF0) { _request = true; }
+                }
+
                 _indexPulses = 0;
                 _phase = (_command & 0xF0) is 0xE0 or 0xF0 ? Phase.AwaitingIndex : Phase.Searching;
                 return;
@@ -448,5 +514,6 @@ public sealed partial class WesternDigitalFloppyDiskController
         _phase = Phase.Idle;
         _wait = 0;
         InterruptRequest = true;
+        if (_wd1772) { TimeMotor(MotorOffPulses); }
     }
 }

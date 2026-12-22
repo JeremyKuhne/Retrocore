@@ -47,6 +47,21 @@ public sealed partial class WesternDigitalFloppyDiskController
         public int MotorCycles;
 
         /// <summary>
+        ///  The index pulses until a WD1772 stops the motors, while none come.
+        /// </summary>
+        public int MotorPulses;
+
+        /// <summary>
+        ///  Whether a WD1772's spin-up sequence has completed since it started the motors.
+        /// </summary>
+        public bool SpunUp;
+
+        /// <summary>
+        ///  Whether a WD1772's immediate interrupt holds INTRQ.
+        /// </summary>
+        public bool InterruptLatched;
+
+        /// <summary>
         ///  The disk's rotation, in cycles from the index.
         /// </summary>
         public long Rotation;

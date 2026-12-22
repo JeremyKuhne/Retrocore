@@ -14,6 +14,8 @@
 ;; descriptor in the record buffer, reading on through records that are used up, and returns
 ;; <Files::DescriptorTypNumbers>'s value for it: 1 a real, 2 an integer, 3 a long integer, 4 a string, or 5 at the
 ;; end of the data.
+;;
+;; 1.0 reads on only when the record has no room for an end-of-record mark.
 ;; In: Fac = the file number
 ;; See: <Rec>, <Files::DescriptorType>, <Files::PrepareDataFile>
 ;; Also: TYP (BB13)
@@ -38,6 +40,13 @@
     ;; Also: TYP1 (BB13)
     NextItem:
     jsr Files::PointAtItem
+    .if VERSION = 100
+    jsr Files::EndMarkFits
+    bcs *+5
+    jsr Files::NextRecord                   ; no room even for an end mark: the next record
+    ldy #0
+    lda (DataBufferPointer),Y               ; the next item's descriptor
+    .else
     lda (DataBufferPointer),Y               ; the next item's descriptor
     bne Classify
     ldy FileControlBlockIndex
@@ -46,6 +55,7 @@
     beq Classify                            ; no, so this is the end of the data
     jsr Files::NextRecord
     jmp NextItem
+    .endif
 
     ;; Gives the descriptor's `TYP` number.
     ;; Also: TYP2 (BB13)
@@ -183,15 +193,17 @@
 ;;
 ;; A record waiting to be written is written first. If that fails, the file is still closed and the error ends the
 ;; statement afterwards.
+;;
+;; 1.0 ends the statement at once when the write fails, and the file stays open.
 ;; In: zero = set when the statement ends after `CLOSE`
-;; Entry:
-;;   Finish = ends the statement with the write error <Files::CloseFile> kept in <SubscriptMode>, if there was one;
-;;     <Files::CloseAll> ends here
 ;; See: <Files::CloseFile>, <Files::CloseAll>
 ;; Also: DCLOSE (BB13)
 .proc Close
     beq Files::CloseAll
     jsr Files::TakeFileNumber
+    .if VERSION = 100
+    jmp Files::CloseFile
+    .else
     lda #0
     sta SubscriptMode                       ; no write error yet
     jsr Files::CloseFile
@@ -207,6 +219,7 @@
     jmp ReportSosError
     Return:
     rts
+    .endif
 .endproc
 
 .endscope
@@ -214,12 +227,15 @@
 ; Files: closing files.
 .scope Files continued
 
-;; Closes every open file, 10 down to 1, then ends the statement with a write error if closing one gave one.
+;; Closes every open file, 10 down to 1, then ends the statement with a write error if closing one gave one. 1.0
+;; stops at the first write error, with that file and the ones before it open.
 ;; See: <CloseFile>
 ;; Also: CLSALL (BB13)
 .proc CloseAll
+    .if VERSION >= 110
     lda #0
     sta SubscriptMode
+    .endif
     lda #FILE_COUNT-1                       ; file 10's index
 
     ;; Closes the file whose number less one is in A, if it is open.
@@ -238,36 +254,51 @@
     sec
     sbc #1
     bpl NextFile
+    .if VERSION = 100
+    rts
+    .else
     jmp Statements::Close::Finish
+    .endif
 .endproc
 
 ;; Closes one file: writes its record if it was changed, frees its buffer, clears its control block and closes it.
 ;;
 ;; Closing the `OUTPUT#` file sends output back to the console. A write error is kept in <SubscriptMode> for
-;; <Statements::Close::Finish>; a file that isn't open ends the statement with an error.
+;; `Statements::Close::Finish`; a file that isn't open ends the statement with an error.
+;;
+;; In 1.0, output still goes to an `OUTPUT#` file after it is closed, and a write error ends the statement with the file
+;; open.
 ;; In: X = the file number less one, Y and FileControlBlockIndex = the file's control block index
 ;; See: <CloseControlBlock>, <WriteRecord>
 ;; Also: CLOSEM (BB13)
 .proc CloseFile
+    .if VERSION >= 110
     cpx OutputFileNumber+1
     bne WriteBack
     lda #FILE_CONSOLE                       ; this is the `OUTPUT#` file: back to the console
     sta OutputFileNumber+1
     sta OutputFileNumber
+    .endif
 
     ;; Writes the record back, keeping a write error, then frees the buffer.
     ;; Also: DNTCLS (BB13)
     WriteBack:
     sty SavedY
     jsr WriteRecord
+    .if VERSION >= 110
     beq Written
     sta SubscriptMode                       ; the write failed
     Written:
+    .endif
     ldy SavedY
     lda FileControlBlocks+FileControlBlock::REFERENCE_NUMBER,Y
+    .if VERSION = 100
+    beq NotOpenError
+    .else
     bne IsOpen
     jmp NotOpenError
     IsOpen:
+    .endif
     lda FileControlBlocks+FileControlBlock::SEGMENT,Y
     beq CloseControlBlock                   ; a catalog has no buffer
     cmp #TEXT_SEGMENT
@@ -288,7 +319,14 @@
 .proc CloseControlBlock
     lda FileControlBlocks+FileControlBlock::REFERENCE_NUMBER,Y
     sta SosCalls::Reference
+    .if VERSION = 100
+    sty SavedY
+    jsr CloseSosFile
+    .endif
     ldx #FILE_CONTROL_BLOCK_SIZE
+    .if VERSION = 100
+    ldy SavedY
+    .endif
     lda #0
 
     ;; Clears the control block's next byte.
@@ -298,7 +336,10 @@
     iny
     dex
     bne Clear
-    ; Falls into CloseSosFile.
+    .if VERSION = 100
+    rts
+    .endif
+    ; In later versions, falls into CloseSosFile.
 .endproc
 
 ;; Closes the file whose reference number is in <SosCalls::Reference>, ending the statement if `CLOSE` fails.
@@ -384,7 +425,7 @@ JOYSTICK_AXES = 2
 ;; `PDL(0)` and `PDL(1)` read the X and Y axes with the mode's port bit clear (port B), `PDL(2)` and `PDL(3)` with it
 ;; set (port A): the modes 1, 2, 5 and 6.
 ;; In: Fac = the paddle number, 0-3
-;; See: <Button>, <ReadJoystick>
+;; See: <ReadJoystick>
 ;; Also: PDLHNDL (BB13)
 .proc Pdl
     jsr ConvertToByte
@@ -398,15 +439,17 @@ JOYSTICK_AXES = 2
     rol                                     ; the mode: twice the number, plus that bit
     sta SosCalls::JoystickMode
     txa
-    and #1                                  ; the result's index: 2 for X, 3 for Y
+    and #1                                  ; the result's index: 2 for X, 3 for Y (1.0 adds the 2 later)
+    .if VERSION >= 110
     ora #JOYSTICK_AXES
+    .endif
     ; Falls into ReadJoystick.
 .endproc
 
 ;; Makes the `JOYSTICK` call with the mode in <SosCalls::JoystickMode> and returns one byte of its result as the
 ;; function's value.
-;; In: A = the byte's index in the result: 0-1 the switches, 2-3 the axes
-;; See: <Pdl>, <Button>
+;; In: A = the byte's index in the result: 0-1 the switches, 2-3 the axes (in 1.0, 0-1 the axes)
+;; See: <Pdl>
 ;; Also: READJOY (BB13)
 .proc ReadJoystick
     pha
@@ -414,10 +457,16 @@ JOYSTICK_AXES = 2
     jsr SosCalls::MakeFileCall
     pla
     tax
+    .if VERSION = 100
+    lda SosCalls::JoystickMode+1+JOYSTICK_AXES,X
+    .else
     lda SosCalls::JoystickMode+1,X
+    .endif
     tay
     jmp ReturnByte
 .endproc
+
+.if VERSION >= 110
 
 ;; The `BUTTON` function: reads a joystick's switch, 255 when it is pressed and 0 when not.
 ;;
@@ -438,6 +487,7 @@ JOYSTICK_AXES = 2
     and #01                                 ; the result's index: the switch
     jmp ReadJoystick
 .endproc
+.endif
 
 .endscope
 
@@ -530,6 +580,8 @@ JOYSTICK_AXES = 2
 .endproc
 
 ;; Takes the name as a string expression and copies it into <NameBuffer>, freeing the string if it was a temporary one.
+;;
+;; 1.0 copies 256 characters for an empty string, over what follows <NameBuffer>.
 ;; In: AssignedVariable = where the length goes
 ;; Out: X = the index of the name's last character in <NameBuffer>
 ;; Entry:
@@ -545,7 +597,9 @@ JOYSTICK_AXES = 2
     jsr SetNameLength
     pla
     sta AssignedVariable                    ; now the count to copy
+    .if VERSION >= 110
     beq Copied
+    .endif
     ldy #$FF
 
     ;; Copies the string's next character.
@@ -593,7 +647,11 @@ JOYSTICK_AXES = 2
     jsr CheckComma
     jsr EvaluateNumber
     jsr FacToNonnegativeInteger
+    .if VERSION = 100
+    jsr WriteRecord
+    .else
     jsr WriteRecordOrFail
+    .endif
     ldy FileControlBlockIndex
     lda FacMantissa4
     sta FileControlBlocks+FileControlBlock::RECORD_NUMBER,Y

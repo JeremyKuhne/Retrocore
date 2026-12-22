@@ -515,7 +515,7 @@
 ;;
 ;; The old value, the text pointer and the variable's address are kept on the stack, so a function's formula can use
 ;; `FN` itself. A function whose `DEF` has not run, or whose `DEF` line is gone (no `=` where the formula was), is an
-;; UNDEF'D FUNCTION error.
+;; UNDEF'D FUNCTION error. 1.0 doesn't check for the `=`.
 ;; Out: Fac = the function's value
 ;; Errors: <ERROR_UNDEFINED_FUNCTION> = no `DEF`, <ERROR_SYNTAX> = more after the formula
 ;; See: <Statements::Def>, <ReadFunctionName::AfterFn>, <Float::StoreFac::AtPointer>
@@ -586,12 +586,16 @@
     pha
     lda Pointer1
     pha
+    .if VERSION = 100
+    jsr EvaluateNumber
+    .else
     jsr BackUpTextPointer                   ; back to the `=`
     jsr GetCurrentCharacter
     cmp #'='
     bne ToUndefinedFunction                 ; the `DEF` line is gone
     jsr GetNextCharacter
     jsr EvaluateNumber
+    .endif
     pla                                     ; FunctionPointer: the argument variable now
     sta FunctionPointer
     pla

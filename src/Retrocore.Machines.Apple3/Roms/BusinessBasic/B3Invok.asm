@@ -151,7 +151,7 @@ SOS_RELEASE_SEGMENT = $45
 SOS_GET_TIME = $63
 
 ;; SOS's `TERMINATE`, which `BYE` makes: SOS ends the interpreter and asks for the system to be restarted.
-;; 1.1 has no `BYE`.
+;; 1.0 and 1.1 have no `BYE`.
 ;;
 ;; Apple's listing calls it `COLD.START`.
 ;; Also: CLDSTRT (BB13)

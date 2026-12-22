@@ -13,6 +13,8 @@
 ;; The arguments are on the stack, from the top: start, then target's descriptor and source's, each low byte, page and
 ;; bank. An empty target still compares one byte, at wherever its descriptor points. A start of 0 counts as 256, which
 ;; finds nothing unless the source is 255 characters long and the target empty.
+;;
+;; 1.0 tries one position more, where the target runs a byte past the source's end.
 ;; Out: Fac = the position, counted from 1, or 0
 ;; See: <CallFunction::Builtin>
 ;; Also: INSTR (BB13)
@@ -53,6 +55,9 @@
     sec
     sbc SavedY
     sta KeptY                               ; the last position to try, from 0
+    .if VERSION = 100
+    inc KeptY                               ; 1.0 tries one position too many
+    .endif
     dec Temporary                           ; start, from 0
     jsr Strings::DistanceToAddress          ; Pointer2: source's characters
     lda Pointer2

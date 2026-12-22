@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Assembler;
 using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Media;
@@ -30,6 +29,7 @@ public sealed class BusinessBasicModuleDebugTests
     /// </summary>
     /// <param name="version">BASIC's version, as its source's <c>VERSION</c> has it.</param>
     [TestMethod]
+    [DataRow(100)]
     [DataRow(110)]
     [DataRow(120)]
     [DataRow(123)]
@@ -176,22 +176,7 @@ public sealed class BusinessBasicModuleDebugTests
     // A SOS disk image that boots a version of BASIC, which runs the program as HELLO, with three modules.
     private static byte[] Disk(int version, params string[] program)
     {
-        string interpreter = Path.Join(Modules, "..", "BusinessBasic.asm");
-        AssemblyResult basic = version switch
-        {
-            110 => Apple3SdkModules.AssembleBusinessBasic11(interpreter),
-            120 => Apple3SdkModules.AssembleBusinessBasic12(interpreter),
-            130 => Apple3SdkModules.AssembleBusinessBasic13(interpreter),
-            _ => Apple3SdkModules.AssembleBusinessBasic(interpreter)
-        };
-
-        SosInterpreterFile code = SosInterpreterFile.Read(basic.Sections[0].Bytes.ToArray());
-        SosVolumeBuilder disk = Apple3SdkModules.BuildSosBootDisk(
-            SosBootDiskTests.SdkDirectory,
-            "BASIC",
-            code.LoadAddress,
-            code.Code);
-
+        SosVolumeBuilder disk = Apple3BusinessBasicTests.BootDisk(version).Disk;
         string[] sources = ["ReadCrt", "TimeSet", "Volumes"];
         foreach (string source in sources)
         {
@@ -202,7 +187,7 @@ public sealed class BusinessBasicModuleDebugTests
         BasicProgram hello = BasicProgram.Parse(string.Join('\n', program), BasicDialect.BusinessBasic).Program
             ?? throw new AssertFailedException("The program has an error.");
 
-        // The file starts with two bytes that only 1.1 and 1.2 read: the length of the rest.
+        // The file starts with two bytes that only 1.0, 1.1 and 1.2 read: the length of the rest.
         byte[] file = hello.ToImage();
         file[0] = (byte)(file.Length - 2);
         file[1] = (byte)((file.Length - 2) >> 8);

@@ -15,6 +15,8 @@ internal sealed partial class Apple3DebugTarget
     /// <param name="Gone">The bytes at ExecuteStatement that say it is in memory.</param>
     /// <param name="Errors">Its error messages' table, ErrorMessages.</param>
     /// <param name="Bank">Where it keeps the bank register value it runs with, BasicBank.</param>
+    /// <param name="EmptyStack">Where the stack pointer is with nothing on its stack.</param>
+    /// <param name="GosubSize">The bytes a GOSUB leaves on the stack.</param>
     /// <param name="Modules">What finds its invokable modules.</param>
     private sealed record BusinessInterpreter(
         BasicRom Rom,
@@ -23,6 +25,8 @@ internal sealed partial class Apple3DebugTarget
         byte[] Gone,
         int Errors,
         int Bank,
+        byte EmptyStack,
+        int GosubSize,
         BusinessModuleAddresses Modules)
     {
         /// <summary>

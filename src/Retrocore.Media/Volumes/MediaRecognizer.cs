@@ -50,11 +50,16 @@ public static class MediaRecognizer
         {
             // A .po or .hdv image is ProDOS's order, any other DOS's, unless the contents say otherwise.
             bool[] orders = kind is "PO" or "HDV" ? [true, false] : [false, true];
-            readings.AddRange(AppleSectors(image, orders, [], order => order ? "ProDOS order" : "DOS order"));
+            readings.AddRange(AppleSectors(
+                image,
+                orders,
+                [],
+                order => order ? "ProDOS order" : "DOS order",
+                changed => changed));
         }
         else if (image.Length == ThirteenSectorDisk && IsThirteenSectorVtoc(image))
         {
-            readings.Add(new("D13", [AppleVolumes.Dos(image, 13)], []));
+            readings.Add(new("D13", [AppleVolumes.Dos(image, 13, changed => changed)], []));
         }
         else if (ProDosVolume.IsVolume(image))
         {
@@ -114,7 +119,7 @@ public static class MediaRecognizer
         {
             // A disk of 13 sectors a track, a copy-protected one or a 3.5-inch one has no 16 sectors to read.
             SectorImage? sectors = Attempt(() => SectorDiskReader.Decode(WozDisk.Load(image), proDosOrder: false));
-            return Or("WOZ", sectors is null ? [] : AppleSectors(sectors.Bytes, [false], sectors.Unreadable, _ => "WOZ"), sectors?.Unreadable);
+            return Or("WOZ", sectors is null ? [] : AppleSectors(sectors.Bytes, [false], sectors.Unreadable, _ => "WOZ", container: null), sectors?.Unreadable);
         }
 
         if (TwoImgContainer.IsTwoImg(image))
@@ -124,8 +129,13 @@ public static class MediaRecognizer
             if (data is null) { return Or("2MG", []); }
             if (data.Length % AppleTrack == 0 && data.Length / AppleTrack is >= 35 and <= 40)
             {
-                return Or("2MG", AppleSectors(data, [proDosOrder], [], _ => "2MG"));
+                return Or("2MG", AppleSectors(data, [proDosOrder], [], _ => "2MG", Replace));
             }
+
+            // A locked 2MG is a disk whose machine could not write it.
+            byte[] Replace(byte[] changed) => TwoImgContainer.IsLocked(image)
+                ? throw new IOException("The 2MG image is locked, so it is not changed.")
+                : TwoImgContainer.Replace(image, changed);
 
             return Or("2MG", ProDosVolume.IsVolume(data) ? [BlockReading(data, "2MG")] : []);
         }
@@ -273,8 +283,14 @@ public static class MediaRecognizer
     }
 
     // The readings of a disk of 16 sectors a track, one for each sector order a directory reads in. A disk made for two
-    // systems has both in one order, so in one reading.
-    private static List<MediaReading> AppleSectors(byte[] image, bool[] orders, IReadOnlyList<string> notes, Func<bool, string> format)
+    // systems has both in one order, so in one reading. The container makes the whole file of changed sectors, in the
+    // order the image has; it is null when the file's format does not take changes yet.
+    private static List<MediaReading> AppleSectors(
+        byte[] image,
+        bool[] orders,
+        IReadOnlyList<string> notes,
+        Func<bool, string> format,
+        Func<byte[], byte[]>? container)
     {
         bool? dos = Best(orders, order => DiskIIImage.DosScore(image, order));
         bool? proDos = Best(orders, order => DiskIIImage.ProDosScore(image, order));
@@ -285,7 +301,15 @@ public static class MediaRecognizer
             List<IMediaVolume> volumes = [];
             List<string> found = [.. notes];
             byte[] sectors = order ? DosDisk.FromProDosOrder(image) : image;
-            if (dos == order) { volumes.Add(AppleVolumes.Dos(sectors, 16)); }
+            if (dos == order)
+            {
+                Func<byte[], byte[]>? whole = container is null || !order
+                    ? container
+                    : changed => container(DosDisk.ToProDosOrder(changed));
+
+                volumes.Add(AppleVolumes.Dos(sectors, 16, whole));
+            }
+
             if (proDos == order)
             {
                 MediaReading blocks = BlockReading(Blocks(image, order), "");

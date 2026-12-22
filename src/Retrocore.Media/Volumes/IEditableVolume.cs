@@ -1,0 +1,70 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Media.Volumes;
+
+/// <summary>
+///  A volume whose files can be changed.
+/// </summary>
+/// <remarks>
+///  <para>
+///   No change alters the volume, or the image it was read from: each gives a whole new image, in the format the volume
+///   came from, for <see cref="MediaRecognizer"/> to read again. A change that cannot be made whole is not made at all,
+///   and nothing outside the volume's own sectors changes.
+///  </para>
+///  <para>
+///   A volume with a <see cref="IMediaVolume.Problems">problem</see> is not changed, since what its files use is not
+///   known, nor is one whose image says that its disk is locked. A damaged file does not stop the others from changing.
+///  </para>
+/// </remarks>
+public interface IEditableVolume : IMediaVolume
+{
+    /// <summary>
+    ///  Adds a file, or replaces one.
+    /// </summary>
+    /// <param name="path">The file's path. A file with the same name in another case is the one replaced.</param>
+    /// <param name="contents">Its contents, as <see cref="IMediaVolume.Read"/> gives them.</param>
+    /// <param name="options">
+    ///  Its type, address and lock. A replaced file keeps the type and address this leaves out.
+    /// </param>
+    /// <param name="overwrite">Whether an unlocked file may be replaced.</param>
+    /// <returns>The new image.</returns>
+    /// <exception cref="ArgumentException">The file system takes no such name, type, address or length.</exception>
+    /// <exception cref="InvalidDataException">The volume is damaged.</exception>
+    /// <exception cref="IOException">The volume has the file, or no room for it, or its image is locked.</exception>
+    byte[] Write(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false);
+
+    /// <summary>
+    ///  Deletes a file.
+    /// </summary>
+    /// <param name="path">The file's path, as <see cref="IMediaVolume.Read"/> takes it.</param>
+    /// <returns>The new image.</returns>
+    /// <exception cref="FileNotFoundException">The volume has no such file.</exception>
+    /// <exception cref="InvalidDataException">The volume is damaged.</exception>
+    /// <exception cref="IOException">The file or the image is locked.</exception>
+    byte[] Delete(string path);
+
+    /// <summary>
+    ///  Renames a file.
+    /// </summary>
+    /// <param name="path">The file's path, as <see cref="IMediaVolume.Read"/> takes it.</param>
+    /// <param name="name">Its new name.</param>
+    /// <returns>The new image.</returns>
+    /// <exception cref="ArgumentException">The file system takes no such name.</exception>
+    /// <exception cref="FileNotFoundException">The volume has no such file.</exception>
+    /// <exception cref="InvalidDataException">The volume is damaged.</exception>
+    /// <exception cref="IOException">The file or the image is locked, or another file has the name.</exception>
+    byte[] Rename(string path, string name);
+
+    /// <summary>
+    ///  Locks or unlocks a file.
+    /// </summary>
+    /// <param name="path">The file's path, as <see cref="IMediaVolume.Read"/> takes it.</param>
+    /// <param name="locked">Whether to lock it.</param>
+    /// <returns>The new image.</returns>
+    /// <exception cref="FileNotFoundException">The volume has no such file.</exception>
+    /// <exception cref="InvalidDataException">The volume is damaged.</exception>
+    /// <exception cref="IOException">The image is locked.</exception>
+    byte[] SetLocked(string path, bool locked);
+}

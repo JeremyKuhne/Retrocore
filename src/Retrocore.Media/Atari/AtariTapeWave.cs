@@ -323,7 +323,7 @@ public static class AtariTapeWave
 
     /// <summary>
     ///  Writes the tape's data as a mono 16-bit WAV file, which recorders and MAME play. A turbo block's
-    ///  pulses are a square wave, with a moment's silence before any tone.
+    ///  pulses are a square wave, with a moment's silence after them when a tone follows.
     /// </summary>
     /// <param name="tape">The tape.</param>
     /// <param name="sampleRate">Samples a second.</param>
@@ -340,6 +340,7 @@ public static class AtariTapeWave
         // The tone's phase runs on across level changes, as the 410's oscillator's does.
         int block = 0;
         double blockStart = 0;
+        double quietUntil = 0;
         double phase = 0;
         for (int sample = 0; sample < samples; sample++)
         {
@@ -347,10 +348,10 @@ public static class AtariTapeWave
             while (block < tape.Blocks.Count && time - blockStart >= tape.Blocks[block].Duration)
             {
                 blockStart += tape.Blocks[block].Duration;
+                if (tape.Blocks[block].Turbo is not null) { quietUntil = blockStart + TurboEnd; }
                 block++;
             }
 
-            bool ended = block != 0 && tape.Blocks[block - 1].Turbo is not null && time - blockStart < TurboEnd;
             AtariTapeBlock? current = block < tape.Blocks.Count ? tape.Blocks[block] : null;
             if (current?.Turbo is not null)
             {
@@ -360,7 +361,7 @@ public static class AtariTapeWave
                 continue;
             }
 
-            if (ended) { continue; }
+            if (time < quietUntil) { continue; }
             bool mark = current is null || current.LevelAt(time - blockStart);
             phase += (mark ? MarkHertz : SpaceHertz) / sampleRate;
             phase -= Math.Floor(phase);

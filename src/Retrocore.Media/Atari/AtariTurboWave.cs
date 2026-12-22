@@ -19,7 +19,7 @@ namespace Retrocore.Media.Atari;
 ///  <para>
 ///   Some systems' 0 bits are as short as the mark tone's halves, so a run of them looks like a gap. One with turbo on
 ///   both sides, or a short one between turbo and silence, is the block's. One between turbo and a real gap can't be told
-///   from the gap, and is lost.
+///   from the gap, and all of it is lost.
 ///  </para>
 /// </remarks>
 internal static class AtariTurboWave
@@ -162,8 +162,8 @@ internal static class AtariTurboWave
         // Adds what is between two gaps to the block, or ends the block when it isn't turbo.
         void Section(int from, int to)
         {
-            // The means blur the ends of a gap, and a half may be cut short before the block. After it, one that short is
-            // the block's.
+            // The means blur the ends of a gap, and a half may be cut short before the block. After it, one
+            // shorter than the tone's is the block's.
             const double Shortest = MarkHalf * (1 - MarkTolerance);
             const double Longest = MarkHalf * (1 + MarkTolerance);
             while (from != 0 && from < to && Length(from) <= Longest) { from++; }

@@ -17,9 +17,8 @@ namespace Retrocore.Basic;
 ///   <c>#</c> say the type outright. Spaces between its characters are skipped, as CHRGET skips them.
 ///  </para>
 ///  <para>
-///   A single matches FIN's bits: the digits, then a multiplication or division by ten for each power, each rounded.
-///   A double that needs scaling by powers of ten can differ from FIN's in its last bits, as BASIC-80's
-///   double-precision division rounds in its own way, which this does not follow yet.
+///   A number matches FIN's bits: the digits, then a multiplication or division by ten for each power, each rounded, a
+///   double's as <see cref="MbasicDouble"/> does them.
 ///  </para>
 /// </remarks>
 internal static class MbasicNumbers
@@ -41,6 +40,7 @@ internal static class MbasicNumbers
     internal static byte[] Crunch(int[] line, ref int x)
     {
         BigInteger digits = BigInteger.Zero;
+        MbasicDouble number = default;
         int significant = 0, scale = 0, exponent = 0;
         bool point = false, exponentSeen = false, exponentNegative = false;
         char type = '\0';
@@ -60,6 +60,12 @@ internal static class MbasicNumbers
             {
                 digits = (digits * 10) + (unit - '0');
                 if (!digits.IsZero) { significant++; }
+
+                // Past a single's digits FIN goes on in a double, rounding once the digits don't fit.
+                number = significant <= SingleDigits
+                    ? MbasicDouble.Whole((ulong)digits)
+                    : number.TimesTen().Add(MbasicDouble.Whole((ulong)(unit - '0')));
+
                 if (point) { scale--; }
             }
             else if (!exponentSeen && !point && unit == '.')
@@ -93,10 +99,12 @@ internal static class MbasicNumbers
             }
             else if (exponentSeen && unit is >= '0' and <= '9')
             {
-                exponent = Math.Min((exponent * 10) + (unit - '0'), 1000);
+                // FIN takes a third digit, past a leading zero, for an exponent of 127.
+                exponent = exponent >= 10 ? 127 : (exponent * 10) + (unit - '0');
             }
-            else if (unit is '%' or '!' or '#')
+            else if (!exponentSeen && unit is '%' or '!' or '#')
             {
+                // After an exponent FIN leaves a type character for the rest of the line.
                 type = (char)unit;
                 typed = true;
                 x++;
@@ -142,10 +150,19 @@ internal static class MbasicNumbers
             };
         }
 
-        int length = type == '#' ? 8 : 4;
-        byte[] bytes = new byte[length + 1];
-        bytes[0] = type == '#' ? DoubleConstant : SingleConstant;
-        Mbf(digits, power, bytes.AsSpan(1));
+        if (type == '#')
+        {
+            for (; power > 0; power--) { number = number.TimesTen(); }
+            for (; power < 0; power++) { number = number.OverTen(); }
+            byte[] crunched = new byte[9];
+            crunched[0] = DoubleConstant;
+            number.Write(crunched.AsSpan(1));
+            return crunched;
+        }
+
+        byte[] bytes = new byte[5];
+        bytes[0] = SingleConstant;
+        Single(number.ToWhole(), power, bytes.AsSpan(1));
         return bytes;
     }
 
@@ -207,10 +224,10 @@ internal static class MbasicNumbers
         }
     }
 
-    // Writes digits times ten to a power in Microsoft's format, exponent last, as FIN makes it: the digits, then one
-    // multiplication or division by ten for each power, each rounded to the format's bits as FMULT and FDIV round
-    // (half up).
-    private static void Mbf(BigInteger digits, int power, Span<byte> bytes)
+    // Writes digits times ten to a power as a single in Microsoft's format, exponent last, as FIN makes it: the digits,
+    // then one multiplication or division by ten for each power, each rounded to its bits as FMULT and FDIV round (half
+    // up).
+    private static void Single(BigInteger digits, int power, Span<byte> bytes)
     {
         bytes.Clear();
         if (digits.IsZero) { return; }

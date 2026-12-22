@@ -426,57 +426,95 @@ internal sealed class MbasicDialect : BasicDialect
             HexConstant => "&H" + word.ToString("X", System.Globalization.CultureInfo.InvariantCulture),
             LineConstant => word.ToString(System.Globalization.CultureInfo.InvariantCulture),
             IntegerConstant => ((short)word).ToString(System.Globalization.CultureInfo.InvariantCulture),
-            SingleConstant => Shortest(type, bytes, '!', isDouble: false),
-            _ => Shortest(type, bytes, '#', isDouble: true)
+            SingleConstant => Single(bytes),
+            _ => Double(bytes)
         };
     }
 
-    // A single or double in the fewest digits that crunch back to its bytes, from as many as LIST writes (six for a
-    // single, sixteen for a double), which do not always: LIST writes 1234567 as 1.23457E+06.
-    private static string Shortest(byte type, ReadOnlySpan<byte> bytes, char indicator, bool isDouble)
+    // A single as LIST writes it, in six digits, or when that does not crunch back to its bytes, in more that do: LIST
+    // writes 1234567 as 1.23457E+06.
+    private static string Single(ReadOnlySpan<byte> bytes)
     {
+        const int First = 6;
         double value = BasicNumbers.ReadFloat(bytes, exponentFirst: false);
-        int first = isDouble ? 16 : 6;
         string listed = "";
-        for (int digits = first; digits <= first + 3; digits++)
+        for (int digits = First; digits <= First + 3; digits++)
         {
-            string number = Fraction(value, digits) ?? BasicNumbers.Format(value, digits);
-            string text = Typed(isDouble ? number.Replace('E', 'D') : number, indicator, isDouble);
-            if (digits == first) { listed = text; }
-            int[] units = [.. text.Select(character => (int)character)];
-            int x = 0;
-            byte[] crunched = MbasicNumbers.Crunch(units, ref x);
-            if (x == units.Length && crunched[0] == type && crunched.AsSpan(1).SequenceEqual(bytes)) { return text; }
+            string text = Typed(Fraction(value, digits) ?? BasicNumbers.Format(value, digits), '!', isDouble: false);
+            if (digits == First) { listed = text; }
+            if (CrunchesTo(text, SingleConstant, bytes)) { return text; }
         }
 
-        // A double's 56-bit mantissa can hold more than a C# double, as 9007199254740993# does: its exact decimal,
-        // rounded to as few digits as crunch back to its bytes.
-        if (isDouble)
+        return Constant(bytes, SingleConstant, mostDigits: 12) ?? listed;
+    }
+
+    // A double as LIST writes it, in 16 digits, or when that does not crunch back to its bytes, in some that do.
+    private static string Double(ReadOnlySpan<byte> bytes)
+    {
+        string listed = Typed(MbasicDouble.Read(bytes).Format(), '#', isDouble: true);
+        return CrunchesTo(listed, DoubleConstant, bytes)
+            ? listed
+            : Constant(bytes, DoubleConstant, mostDigits: 20) ?? listed;
+    }
+
+    // Finds a constant that crunches to a single's or double's bytes, in the fewest digits it can.
+    private static string? Constant(ReadOnlySpan<byte> bytes, byte type, int mostDigits)
+    {
+        for (int digits = 1; digits <= mostDigits; digits++)
         {
-            for (int digits = first; digits <= first + 4; digits++)
+            string text = Exact(bytes, digits);
+            if (CrunchesTo(text, type, bytes)) { return text; }
+
+            // A zero typed at the end of a fraction is one more division by ten, which can change the bits.
+            text = Exact(bytes, digits, zeros: true);
+            if (CrunchesTo(text, type, bytes)) { return text; }
+        }
+
+        // FIN's scaling is off by some of the mantissa's last bits, more than the last digits stand for, so the number
+        // typed may be that far to either side. It goes a quarter of a bit at a time, 40 bits being more than FIN was
+        // seen to miss by. Many numbers have no constant at all, as FIN can't reach them; a program's have.
+        for (int quarters = 1; quarters <= 160; quarters++)
+        {
+            for (int digits = mostDigits - 4; digits < mostDigits; digits++)
             {
-                string text = Typed(ExactDouble(bytes, digits), indicator, isDouble: true);
-                int[] units = [.. text.Select(character => (int)character)];
-                int x = 0;
-                byte[] crunched = MbasicNumbers.Crunch(units, ref x);
-                if (x == units.Length && crunched[0] == type && crunched.AsSpan(1).SequenceEqual(bytes))
-                {
-                    return text;
-                }
+                string above = Exact(bytes, digits, quarters);
+                if (CrunchesTo(above, type, bytes)) { return above; }
+                string below = Exact(bytes, digits, -quarters);
+                if (CrunchesTo(below, type, bytes)) { return below; }
             }
         }
 
-        return listed;
+        return null;
     }
 
-    // A double's value from its bytes, exactly, written with some significant digits (rounded half up) as LIST
-    // writes numbers: plainly from .001 to the digits' reach, else with a D exponent.
-    private static string ExactDouble(ReadOnlySpan<byte> bytes, int digits)
+    private static bool CrunchesTo(string text, byte type, ReadOnlySpan<byte> bytes)
     {
-        if (bytes[7] == 0) { return "0"; }
-        BigInteger mantissa = bytes[6] | 0x80;
-        for (int index = 5; index >= 0; index--) { mantissa = (mantissa << 8) | bytes[index]; }
-        int shift = bytes[7] - 128 - 56;
+        int[] units = [.. text.Select(character => (int)character)];
+        int x = 0;
+        try
+        {
+            byte[] crunched = MbasicNumbers.Crunch(units, ref x);
+            return x == units.Length && crunched[0] == type && crunched.AsSpan(1).SequenceEqual(bytes);
+        }
+        catch (FormatException)
+        {
+            // Rounded to fewer digits, the largest numbers are too large.
+            return false;
+        }
+    }
+
+    // A single's or double's value from its bytes, exactly, written with some significant digits (rounded half up) as LIST
+    // writes numbers: plainly from .001 to the digits' reach, else with an E or D exponent. The value can be moved by some
+    // quarters of the mantissa's last bit, and the zeros at the digits' end kept.
+    private static string Exact(ReadOnlySpan<byte> bytes, int digits, int quarters = 0, bool zeros = false)
+    {
+        bool isDouble = bytes.Length == 8;
+        char indicator = isDouble ? '#' : '!';
+        if (bytes[^1] == 0) { return $"0{indicator}"; }
+        BigInteger mantissa = bytes[^2] | 0x80;
+        for (int index = bytes.Length - 3; index >= 0; index--) { mantissa = (mantissa << 8) | bytes[index]; }
+        mantissa = (mantissa * 4) + quarters;
+        int shift = bytes[^1] - 128 - (8 * (bytes.Length - 1)) - 2;
         BigInteger numerator = shift >= 0 ? mantissa << shift : mantissa;
         BigInteger denominator = shift >= 0 ? BigInteger.One : BigInteger.One << -shift;
 
@@ -496,19 +534,32 @@ internal sealed class MbasicDialect : BasicDialect
             exponent++;
         }
 
-        string significant = rounded.ToString(System.Globalization.CultureInfo.InvariantCulture).TrimEnd('0');
+        string significant = rounded.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (!zeros) { significant = significant.TrimEnd('0'); }
         if (significant.Length == 0) { significant = "0"; }
-        string sign = (bytes[6] & 0x80) != 0 ? "-" : "";
+        string sign = (bytes[^2] & 0x80) != 0 ? "-" : "";
+        string text;
         if (exponent >= digits || exponent < -3)
         {
             string fraction = significant.Length > 1 ? "." + significant[1..] : "";
-            return $"{sign}{significant[0]}{fraction}D{(exponent < 0 ? "-" : "+")}{Math.Abs(exponent):D2}";
+            text = $"{significant[0]}{fraction}{(isDouble ? 'D' : 'E')}{(exponent < 0 ? "-" : "+")}{Math.Abs(exponent):D2}";
+        }
+        else if (exponent < 0)
+        {
+            text = $".{new string('0', -exponent - 1)}{significant}";
+        }
+        else
+        {
+            text = significant.Length <= exponent + 1
+                ? significant + new string('0', exponent + 1 - significant.Length)
+                : $"{significant[..(exponent + 1)]}.{significant[(exponent + 1)..]}";
         }
 
-        if (exponent < 0) { return $"{sign}.{new string('0', -exponent - 1)}{significant}"; }
-        return significant.Length <= exponent + 1
-            ? sign + significant + new string('0', exponent + 1 - significant.Length)
-            : $"{sign}{significant[..(exponent + 1)]}.{significant[(exponent + 1)..]}";
+        // Past seven digits a point does not make a single, but its type character still does.
+        text = Typed(sign + text, indicator, isDouble);
+        return !isDouble && significant.Length > 7 && !text.Contains('E', StringComparison.Ordinal) && text[^1] != indicator
+            ? text + indicator
+            : text;
     }
 
     // Whether numerator / denominator is below 10^exponent.

@@ -7,8 +7,9 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Machines.Atari;
 
 /// <summary>
-///  The Atari 400 and 800's keyboard: 53 keys POKEY scans, SHIFT, CONTROL and BREAK on their own lines, the START,
-///  SELECT and OPTION keys GTIA reads, and SYSTEM RESET, which goes to ANTIC.
+///  The Atari's keyboard: 53 keys POKEY scans, with HELP on the XL and XE and F1-F4 on the 1200XL, SHIFT, CONTROL and
+///  BREAK on their own lines, the START, SELECT and OPTION keys GTIA reads, and SYSTEM RESET, which goes to ANTIC on the
+///  400 and 800 and is the reset line's on the XL and XE.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -36,7 +37,7 @@ public sealed class AtariKeyboard
     /// </summary>
     /// <param name="pokey">POKEY, which scans the keys.</param>
     /// <param name="gtia">GTIA, which reads the console keys.</param>
-    /// <param name="antic">ANTIC, which takes SYSTEM RESET.</param>
+    /// <param name="antic">ANTIC, which takes the 400 and 800's SYSTEM RESET.</param>
     internal AtariKeyboard(Pokey pokey, Gtia gtia, Antic antic)
     {
         _pokey = pokey;
@@ -123,13 +124,31 @@ public sealed class AtariKeyboard
     }
 
     /// <summary>
-    ///  Gets or sets whether SYSTEM RESET is held.
+    ///  Gets or sets whether SYSTEM RESET is held. The 400 and 800's key asks ANTIC for an NMI; the XL and XE's resets
+    ///  the machine as it goes down.
     /// </summary>
     public bool SystemReset
     {
-        get => _antic.ResetKey;
-        set => _antic.ResetKey = value;
+        get;
+        set
+        {
+            bool pressed = value && !field;
+            field = value;
+            if (ResetLine is null)
+            {
+                _antic.ResetKey = value;
+            }
+            else if (pressed)
+            {
+                ResetLine();
+            }
+        }
     }
+
+    /// <summary>
+    ///  Gets or sets what the XL and XE's RESET key does, or null on the 400 and 800.
+    /// </summary>
+    internal Action? ResetLine { get; set; }
 
     /// <summary>
     ///  Steps typing once a frame.

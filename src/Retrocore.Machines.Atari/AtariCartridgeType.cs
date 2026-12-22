@@ -5,28 +5,10 @@
 namespace Retrocore.Machines.Atari;
 
 /// <summary>
-///  A cartridge's hardware, numbered as <c>.car</c> files' headers number them. The types below zero have no number there.
+///  A cartridge's hardware, numbered as <c>.car</c> files' headers number them.
 /// </summary>
 public enum AtariCartridgeType
 {
-    /// <summary>
-    ///  Telelink II: 8 KB at <c>$A000</c>, and at <c>$9000-$90FF</c> the 256 four-bit words of an X2212, RAM backed by
-    ///  EEPROM. A read of <c>$D501</c> recalls the EEPROM into the RAM, and a write to <c>$D502</c> stores the RAM there.
-    /// </summary>
-    Telelink2 = -3,
-
-    /// <summary>
-    ///  Corina with 512 KB of flash memory and 512 KB of RAM: as <see cref="Corina"/>, the RAM being the second half.
-    /// </summary>
-    CorinaRam = -2,
-
-    /// <summary>
-    ///  Corina with 1 MB of flash memory, and 8 KB of EEPROM at the image's end: a write to <c>$D500</c> maps at
-    ///  <c>$8000-$BFFF</c> the 16 KB bank its low five bits choose, of the first half of the flash memory, or of the second
-    ///  with bit 5, or the EEPROM with bit 6. Bit 7 turns the cartridge off. Its flash memory isn't written.
-    /// </summary>
-    Corina = -1,
-
     /// <summary>
     ///  8 KB at <c>$A000-$BFFF</c> in the left slot.
     /// </summary>
@@ -264,5 +246,24 @@ public enum AtariCartridgeType
     ///  aDawliah 32 KB: each access to <c>$D5xx</c> switches in the next of four banks at <c>$A000</c>, the first after the
     ///  last.
     /// </summary>
-    ADawliah32 = 69
+    ADawliah32 = 69,
+
+    /// <summary>
+    ///  Telelink II: 8 KB at <c>$A000</c>, and at <c>$9000-$9FFF</c>, over and over, the 256 four-bit words of an X2212, RAM
+    ///  backed by EEPROM. A read of <c>$D501</c> recalls the EEPROM into the RAM, and a write to <c>$D502</c> stores the RAM
+    ///  there.
+    /// </summary>
+    Telelink2 = 78,
+
+    /// <summary>
+    ///  Corina with 1 MB of flash memory, and 8 KB of EEPROM at the image's end: a write to <c>$D500</c> maps at
+    ///  <c>$8000-$BFFF</c> the 16 KB bank its low five bits choose, of the first half of the flash memory, or of the second
+    ///  with bit 5, or the EEPROM with bit 6. Bit 7 turns the cartridge off. Its flash memory isn't written.
+    /// </summary>
+    Corina = 84,
+
+    /// <summary>
+    ///  Corina with 512 KB of flash memory and 512 KB of RAM: as <see cref="Corina"/>, the RAM being the second half.
+    /// </summary>
+    CorinaRam = 85
 }

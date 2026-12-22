@@ -94,13 +94,13 @@ inside Atari's own handler doesn't work with this one. The far end of each line 
 command isn't there.
 
 **Cartridges.** 8K and 16K cartridges, the 800's right cartridge, and the bank-switched kinds a `.car` header names:
-Williams, Express, Diamond, Turbosoft, OSS, SpartaDOS X, Atrax, XEGS and its switchable boards, MegaCart, Atarimax, SIC!,
-Phoenix, Blizzard, Ultracart, aDawliah and Bounty Bob Strikes Back!. Unknown `.car` hardware is refused. Three kinds have
-no number in a `.car` header and are known from a raw image: Corina's two boards by their size, 1 MB or 512 KB with 8 KB
-of EEPROM at the end, and Telelink II by its contents. A SpartaDOS X cartridge has a slot on top for another, given as
-`pluggedCartridge` or as BASIC, which its `CAR` command starts; Atari BASIC debugs against its source there, but a BASIC
-program doesn't debug. Cartridges are launch inputs here: their bank state is not saved back, nor is what a program
-stores in Corina's or Telelink II's EEPROM.
+Williams, Express, Diamond, Turbosoft, OSS, SpartaDOS X, Atrax, XEGS and its switchable boards, MegaCart, Atarimax,
+SIC!, Phoenix, Blizzard, Ultracart, aDawliah, Corina, Telelink II and Bounty Bob Strikes Back!. Unknown `.car` hardware
+is refused. Corina's two boards and Telelink II are known from a raw image too, by their size (1 MB or 512 KB, and 8 KB
+of EEPROM at the end) and by its contents. A SpartaDOS X cartridge has a slot on top for another, given as
+`pluggedCartridge` or as BASIC, which its `CAR` command starts; Atari BASIC debugs against its source there, but a
+BASIC program doesn't debug. Cartridges are launch inputs here: their bank state is not saved back, nor is what a
+program stores in Corina's or Telelink II's EEPROM.
 
 ## ROMs
 

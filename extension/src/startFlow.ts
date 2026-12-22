@@ -456,7 +456,8 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     }
     const executable = text("executable");
     if (executable !== undefined && machine.executableFormats !== undefined) return { machineId: machine.id, kind: "executable", path: executable, options };
-    // Atari's cartridge launch takes BASIC out itself, so the setup does not keep that as a choice.
+    // Atari's cartridge launch takes BASIC out itself, so the setup does not keep that as a choice, nor, as it can't tell
+    // a SpartaDOS X cartridge from another, BASIC on top of one.
     const cartridge = text("cartridge");
     if (cartridge !== undefined && machine.cartridgeFormats !== undefined) {
         delete options.basicCartridge;

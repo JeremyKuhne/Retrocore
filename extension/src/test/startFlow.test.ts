@@ -290,7 +290,7 @@ test("a cartridge keeps BASIC out of its slot", () => {
     assert.match(atariBasicRefusal("It", setupConfiguration(cartridge), "basicCartridge", "c") ?? "", /BASIC's slot/);
     assert.equal(atariBasicRefusal("It", setupConfiguration(cartridge), "basicCartridge", "none"), undefined);
     assert.equal(atariBasicRefusal("It", setupConfiguration({ ...cartridge, kind: "machine" }), "basicCartridge", "c"), undefined);
-    assert.equal(atariBasicRefusal("It", { ...setupConfiguration(cartridge), basicCartridge: "b" }, "basicCartridge", "c"), undefined,
+    assert.equal(atariBasicRefusal("It", { ...setupConfiguration({ ...cartridge, path: "sdx.car" }), basicCartridge: "b" }, "basicCartridge", "c"), undefined,
         "BASIC on top of a SpartaDOS X cartridge");
     const built = { ...cartridge, machineId: "atari800xl" };
     assert.match(atariBasicRefusal("It", setupConfiguration(built), "basicCartridge", "b") ?? "", /covers the built-in BASIC/);

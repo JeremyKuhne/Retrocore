@@ -285,6 +285,8 @@ public class AtariCartridgeTests
     {
         AtariCartridge cartridge = AtariCartridge.Load(Banks(size));
         cartridge.Type.Should().Be(type);
+        byte[] car = [.. "CART"u8, 0, 0, 0, (byte)type, .. new byte[8], .. Banks(size)];
+        AtariCartridge.Load(car).Type.Should().Be(type);
         AtariBus bus = new AtariMachine(AtariMachineTests.Roms(), left: cartridge).Bus;
         (bus.Read(0x8000), bus.Read(0xBFFF)).Should().Be(((byte)0, (byte)1));
         bus.Write(0xD501, 0x05);
@@ -327,6 +329,7 @@ public class AtariCartridgeTests
         bus.Read(0x9000).Should().Be(0xFF);
         bus.Write(0x9012, 0x35);
         bus.Read(0x9012).Should().Be(0xF5, "it is four bits wide");
+        bus.Read(0x9F12).Should().Be(0xF5, "it repeats every 256 bytes");
         bus.Read(0xD501);
         bus.Read(0x9012).Should().Be(0xFF, "a recall brings back what was stored");
         bus.Write(0x9012, 0x35);
@@ -444,7 +447,6 @@ public class AtariCartridgeTests
         car[7] = 12;
         AtariCartridge.Load(car).Type.Should().Be(AtariCartridgeType.Xegs32);
 
-        // The types this project numbers below zero are not a header's.
         car.AsSpan(4, 4).Fill(0xFF);
         Action load = () => AtariCartridge.Load(car);
         load.Should().Throw<NotSupportedException>();

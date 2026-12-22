@@ -170,10 +170,9 @@ public sealed class AtariCartridge
         AtariCartridgeType? type = null;
         if (data.Length >= 16 && data[..4].SequenceEqual("CART"u8))
         {
-            // The types below zero are this project's own, for hardware the format has no number for.
             int number = BinaryPrimitives.ReadInt32BigEndian(data[4..]);
             type = (AtariCartridgeType)number;
-            if (number <= 0 || !Enum.IsDefined(type.Value))
+            if (!Enum.IsDefined(type.Value))
             {
                 throw new NotSupportedException($"Cartridge type {number} isn't supported.");
             }
@@ -261,7 +260,7 @@ public sealed class AtariCartridge
         }
         else if (Type == AtariCartridgeType.Telelink2)
         {
-            if (address >> 8 == 0x90) { _ram[address & 0xFF] = (byte)(value & 0x0F); }
+            if (address >> 12 == 9) { _ram[address & 0xFF] = (byte)(value & 0x0F); }
         }
         else if (IsCorina && _view == CorinaSecondHalf && _ram.Length != 0)
         {
@@ -283,7 +282,7 @@ public sealed class AtariCartridge
     };
 
     // The X2212 is 256 by 4 bits; nothing drives the high four.
-    private byte ReadTelelinkRam(ushort address) => address >> 8 == 0x90 ? (byte)(0xF0 | _ram[address & 0xFF]) : (byte)0xFF;
+    private byte ReadTelelinkRam(ushort address) => address >> 12 == 9 ? (byte)(0xF0 | _ram[address & 0xFF]) : (byte)0xFF;
 
     /// <summary>
     ///  Notes an access to an address the cartridge maps, which switches Bounty Bob's banks.

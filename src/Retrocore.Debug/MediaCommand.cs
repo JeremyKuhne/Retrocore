@@ -223,8 +223,8 @@ internal static class MediaCommand
     private static void Change(string image, int? number, TextWriter error, Func<IEditableVolume, byte[]> change)
     {
         string name = Path.GetFileName(image);
-        string path = ImageWriter.Resolve(image);
-        if (MediaActions.IsReadOnlyImage(path) || MediaActions.IsReadOnlyImage(Path.GetFullPath(image)))
+        string path = Path.GetFullPath(image);
+        if (MediaActions.IsReadOnlyImage(path) || MediaActions.IsReadOnlyImage(ImageWriter.Resolve(path)))
         {
             throw new IOException($"{name} is read-only, or in a library or cache that is.");
         }
@@ -245,7 +245,7 @@ internal static class MediaCommand
                 : $"{name} could not be written: it or its folder is read-only.");
         }
 
-        // A library's item for the image follows it by its hash.
+        // A library's item for the image follows it by its hash, under the path the image has there, a link's its own.
         string? note = written.Revision is { } now ? MediaLibraries.Saved(path, read.Sha256, now.Sha256) : null;
         if (note is not null) { error.WriteLine(note); }
     }

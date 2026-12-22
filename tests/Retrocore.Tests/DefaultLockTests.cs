@@ -396,9 +396,13 @@ public sealed class DefaultLockTests
         WithLibraries(
             (_, archive) =>
             {
+                // The image is a link out of the library, where the system lets one be made without asking.
                 string image = Path.Join(archive, "a.dsk");
                 byte[] before = MediaVolumeTests.Dos();
-                File.WriteAllBytes(image, before);
+                bool linked = !OperatingSystem.IsWindows();
+                string real = linked ? Path.Join(s_root, "real.dsk") : image;
+                File.WriteAllBytes(real, before);
+                if (linked) { File.CreateSymbolicLink(image, real); }
                 string library = Path.Join(archive, MediaLibrary.FileName);
                 File.WriteAllText(library, """{ "format": 1, "name": "Archive", "items": { "a.dsk": { "sha256": "old" } } }""");
                 using StringWriter output = new();

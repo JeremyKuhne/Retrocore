@@ -198,9 +198,9 @@ internal sealed class DosDiskLayout(int sectorsPerTrack)
         Image.AsSpan(((track * sectorsPerTrack) + sector) * SectorSize, SectorSize);
 
     /// <summary>
-    ///  Encodes a name as the catalog stores it: 30 characters with bit 7 set, padded with spaces. DOS's
-    ///  commands want a letter first, but its catalogs have names that do not start with one, so those are taken,
-    ///  and so are control characters, which programs were hidden with.
+    ///  Encodes a name as the catalog stores it: 30 characters with bit 7 set, padded with spaces. DOS's commands want
+    ///  a letter first, but its catalogs have names that do not start with one, so those are taken, and so are control
+    ///  characters, which programs were hidden with, but not a return, which ends a command.
     /// </summary>
     /// <param name="name">The name.</param>
     /// <returns>Its 30 bytes.</returns>

@@ -65,7 +65,8 @@ internal interface IDebugProcessor : IDebugMemory
 
     /// <summary>
     ///  Gets the memory cycles the last <see cref="StepCycle"/> ran, in order, on a processor whose step runs several,
-    ///  a whole instruction's or an interrupt's or reset's sequence; empty where <see cref="LastCycle"/> is the step's only one. Good until the next step.
+    ///  such as a whole instruction's or an interrupt sequence's; empty where <see cref="LastCycle"/> is the step's
+    ///  only one. Good until the next step.
     /// </summary>
     ReadOnlySpan<ProcessorCycle> StepCycles => [];
 

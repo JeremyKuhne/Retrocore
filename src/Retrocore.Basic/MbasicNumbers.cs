@@ -121,7 +121,9 @@ internal static class MbasicNumbers
         }
 
         x = end;
-        int power = scale + (exponentNegative ? -exponent : exponent);
+
+        // FIN keeps the power of ten in a byte, so past -128 it comes round to a large one, and overflows.
+        int power = (sbyte)(scale + (exponentNegative ? -exponent : exponent));
         if (type == '\0')
         {
             type = point ? '!' : digits <= 32767 && power >= 0 ? '%' : '!';
@@ -131,17 +133,19 @@ internal static class MbasicNumbers
 
         if (type == '%')
         {
-            // FIN converts a typed constant through FRCINT, which rounds a half away from zero.
-            BigInteger whole = digits * BigInteger.Pow(10, Math.Max(power, 0));
-            if (power < 0)
+            // FIN scales the number as a single, or a double past seven digits, and converts it through FRCINT.
+            if (significant <= SingleDigits)
             {
-                BigInteger divisor = BigInteger.Pow(10, -power);
-                whole = BigInteger.DivRem(digits, divisor, out BigInteger remainder);
-                if (remainder * 2 >= divisor) { whole++; }
+                byte[] single = new byte[4];
+                Single(digits, power, single);
+                number = MbasicDouble.ReadSingle(single);
+            }
+            else
+            {
+                number = Scale(number, power);
             }
 
-            if (whole > 32767) { throw new FormatException("?Overflow: an integer is at most 32767."); }
-            int value = (int)whole;
+            int value = number.ToInteger();
             return value switch
             {
                 < 10 => [(byte)(FirstDigit + value)],
@@ -152,8 +156,7 @@ internal static class MbasicNumbers
 
         if (type == '#')
         {
-            for (; power > 0; power--) { number = number.TimesTen(); }
-            for (; power < 0; power++) { number = number.OverTen(); }
+            number = Scale(number, power);
             byte[] crunched = new byte[9];
             crunched[0] = DoubleConstant;
             number.Write(crunched.AsSpan(1));
@@ -224,6 +227,13 @@ internal static class MbasicNumbers
         }
     }
 
+    private static MbasicDouble Scale(MbasicDouble number, int power)
+    {
+        for (; power > 0; power--) { number = number.TimesTen(); }
+        for (; power < 0; power++) { number = number.OverTen(); }
+        return number;
+    }
+
     // Writes digits times ten to a power as a single in Microsoft's format, exponent last, as FIN makes it: the digits,
     // then one multiplication or division by ten for each power, each rounded to its bits as FMULT and FDIV round (half
     // up).
@@ -235,6 +245,8 @@ internal static class MbasicNumbers
         (BigInteger numerator, BigInteger denominator, int exponent) = Round(digits, BigInteger.One, bits);
         for (int step = 0; step < Math.Abs(power); step++)
         {
+            // FDIV gives zero when the exponent bytes' difference does, though the quotient's could be one or two more.
+            if (power < 0 && exponent + 128 <= 5) { return; }
             (numerator, denominator, exponent) = power > 0
                 ? Round(numerator * 10, denominator, bits)
                 : Round(numerator, denominator * 10, bits);

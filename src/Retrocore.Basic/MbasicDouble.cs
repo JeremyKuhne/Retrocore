@@ -55,6 +55,15 @@ internal readonly record struct MbasicDouble(ulong Mantissa, int Exponent)
     }
 
     /// <summary>
+    ///  Reads a single-precision number's magnitude from its four bytes, the exponent last.
+    /// </summary>
+    /// <param name="bytes">The bytes.</param>
+    /// <returns>The number.</returns>
+    public static MbasicDouble ReadSingle(ReadOnlySpan<byte> bytes) => bytes[3] == 0
+        ? default
+        : new((((ulong)bytes[2] | 0x80) << 48) | ((ulong)bytes[1] << 40) | ((ulong)bytes[0] << 32), bytes[3]);
+
+    /// <summary>
     ///  Writes the number as its eight bytes, the exponent last.
     /// </summary>
     /// <param name="bytes">Where to write.</param>
@@ -87,6 +96,29 @@ internal readonly record struct MbasicDouble(ulong Mantissa, int Exponent)
     {
         int shift = Exponent - 128 - MantissaBits;
         return shift >= 0 ? new BigInteger(Mantissa) << shift : Mantissa >> -shift;
+    }
+
+    /// <summary>
+    ///  Rounds the number to an integer (<c>CintFunction</c>): adds a half, rounds that to a single's 24 bits, and drops
+    ///  the fraction.
+    /// </summary>
+    /// <returns>The integer.</returns>
+    /// <exception cref="FormatException">It is too large.</exception>
+    public int ToInteger()
+    {
+        const int DroppedBits = MantissaBits - 24;
+        MbasicDouble sum = Add(s_half);
+        ulong mantissa = (sum.Mantissa >> DroppedBits) + ((sum.Mantissa >> (DroppedBits - 1)) & 1);
+        int exponent = sum.Exponent;
+        if (mantissa == 1UL << 24)
+        {
+            mantissa >>= 1;
+            exponent++;
+        }
+
+        return exponent < 0x90
+            ? (int)(mantissa >> (24 + 128 - exponent))
+            : throw new FormatException("?Overflow: an integer is at most 32767.");
     }
 
     /// <summary>

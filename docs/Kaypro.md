@@ -115,4 +115,4 @@ programs on its disk.
 
 A double-precision constant has MBASIC's bits, its rounding included: `8.7388#` is stored a little high, so MBASIC lists
 it as `8.738800000000001#`, which is another number when it is typed again. The editor lists a number as MBASIC does when
-that reads back the same, and otherwise with the fewest digits that do, here `8.7388#`.
+that reads back the same, and otherwise in digits that do, here `8.7388#`.

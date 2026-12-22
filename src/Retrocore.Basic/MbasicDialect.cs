@@ -457,7 +457,7 @@ internal sealed class MbasicDialect : BasicDialect
             : Constant(bytes, DoubleConstant, mostDigits: 20) ?? listed;
     }
 
-    // Finds a constant that crunches to a single's or double's bytes, in the fewest digits it can.
+    // Finds a constant that crunches to a single's or double's bytes, in few digits if it can.
     private static string? Constant(ReadOnlySpan<byte> bytes, byte type, int mostDigits)
     {
         for (int digits = 1; digits <= mostDigits; digits++)
@@ -475,16 +475,23 @@ internal sealed class MbasicDialect : BasicDialect
         // seen to miss by. Many numbers have no constant at all, as FIN can't reach them; a program's have.
         for (int quarters = 1; quarters <= 160; quarters++)
         {
+            // A single with an exponent has at most seven digits, and is a double with more.
+            if (type == SingleConstant && Offset(bytes, 7, quarters) is string seven) { return seven; }
             for (int digits = mostDigits - 4; digits < mostDigits; digits++)
             {
-                string above = Exact(bytes, digits, quarters);
-                if (CrunchesTo(above, type, bytes)) { return above; }
-                string below = Exact(bytes, digits, -quarters);
-                if (CrunchesTo(below, type, bytes)) { return below; }
+                if (Offset(bytes, digits, quarters) is string text) { return text; }
             }
         }
 
         return null;
+
+        string? Offset(ReadOnlySpan<byte> bytes, int digits, int quarters)
+        {
+            string above = Exact(bytes, digits, quarters);
+            if (CrunchesTo(above, type, bytes)) { return above; }
+            string below = Exact(bytes, digits, -quarters);
+            return CrunchesTo(below, type, bytes) ? below : null;
+        }
     }
 
     private static bool CrunchesTo(string text, byte type, ReadOnlySpan<byte> bytes)
@@ -576,7 +583,9 @@ internal sealed class MbasicDialect : BasicDialect
         int exponent = int.Parse(scientific[(scientific.IndexOf('E', StringComparison.Ordinal) + 1)..], System.Globalization.CultureInfo.InvariantCulture);
         string significant = scientific[..scientific.IndexOf('E', StringComparison.Ordinal)].Replace(".", "", StringComparison.Ordinal).TrimEnd('0');
         int zeros = -exponent - 1;
-        return zeros + significant.Length <= digits ? "." + new string('0', zeros) + significant : null;
+
+        // LIST has room for seven places after the point, though it writes six digits.
+        return zeros + significant.Length <= Math.Max(digits, 7) ? "." + new string('0', zeros) + significant : null;
     }
 
     // A single or double as LIST writes it: its type character unless a point (for a single) or exponent says it.

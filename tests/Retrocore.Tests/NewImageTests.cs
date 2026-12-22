@@ -131,6 +131,8 @@ public sealed class NewImageTests
     public void ProDosAndSosAreCopiedWhole()
     {
         byte[] image = NewImage.Create(Kind("prodos"), ".po");
+
+        // Something to start, which an empty disk's first block lacks.
         image[0] = 0x01;
         IEditableVolume disk = Open(image, ".po");
         Add("PRODOS", "$FF");

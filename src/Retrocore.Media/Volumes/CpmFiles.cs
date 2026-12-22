@@ -30,6 +30,7 @@ internal sealed class CpmFiles(
     Func<byte[], byte[]> image) : FlatFiles(files), ISystemVolume
 {
     private const int LastUser = 15;
+    private const int SystemUser = 31;
     private const int EntryBytes = 32;
 
     private static readonly NameRule s_names = NameRule.EightAndThree('.', character => CpmDisk.IsFileName($"{character}", 1), '-', fromLetter: false);
@@ -191,10 +192,10 @@ internal sealed class CpmFiles(
     private bool IsSystemEntry(byte[] entry)
     {
         ReadOnlySpan<byte> blocks = entry.AsSpan(EntryBytes / 2);
-        if (entry[0] is <= LastUser or > 31 || !blocks.ContainsAnyExcept((byte)0)) { return false; }
+        if (entry[0] != SystemUser || !blocks.ContainsAnyExcept((byte)0)) { return false; }
         foreach (byte block in blocks)
         {
-            if (block != 0 && block < geometry.Blocks) { return false; }
+            if (block != 0 && (block < geometry.Blocks || !geometry.HasBlock(block))) { return false; }
         }
 
         return true;

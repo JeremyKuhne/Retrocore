@@ -716,7 +716,7 @@ internal sealed class MediaWindow : Window
             {
                 IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
                 {
-                    Title = $"Copy the System From a {kind.System} Disk"
+                    Title = $"Copy the System From a Disk of {kind.System}"
                 });
 
                 system = files.FirstOrDefault()?.TryGetLocalPath();

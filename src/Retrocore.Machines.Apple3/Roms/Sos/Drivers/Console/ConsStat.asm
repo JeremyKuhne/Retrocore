@@ -33,7 +33,11 @@ CSTATSW:
     .word CSTAT06-$01
     .word CBADCTL-$01
     .word CSTAT08-$01
+    .if VERSION >= 130
     .word CSTAT09-$01
+    .else
+    .word CBADCTL-$01
+    .endif
     .word CSTAT10-$01
     .word CSTAT11-$01
     .word CSTAT12-$01
@@ -115,6 +119,7 @@ CSTAT08:
     bpl @L010
     rts
 
+.if VERSION >= 130
 ;; Status 9: the character under the cursor in bits 6-0, with bit 7 set when it is shown inverse, not counting the
 ;; cursor.
 CSTAT09:
@@ -124,6 +129,7 @@ CSTAT09:
     ldy #$00
     sta (SCLIST),y
     rts
+.endif
 
 ;; Status 10: the no-wait flag.
 CSTAT10:
@@ -170,20 +176,23 @@ CSTAT16:
     sta (SCLIST),y
     rts
 
-;; Status 17: the character under the cursor, with bit 7 set for a control character, as the copy key reads it.
+;; Status 17: the character under the cursor, with bit 7 set for a control character, as the copy key reads it. In 1.12
+;; bit 7 is always clear.
 CSTAT17:
     jsr SCRNPICK
+    .if VERSION >= 130
     asl a
     cmp #$40
     ror a
     eor #<BITON7
+    .endif
     ldy #$00
     sta (SCLIST),y
     rts
 
 ;; Status 18: the viewport's contents. The list gets the hardware mode, the viewport's last column and last line, then
 ;; the contents (<SCRNDUMP>). While control characters are being shown, it gets an empty viewport: two zeros and no
-;; contents.
+;; contents. Release 1.12 gives the contents then too.
 ;; See: <CCNTL18>
 CSTAT18:
     lda a:HMODE
@@ -195,6 +204,7 @@ CSTAT18:
     lda a:VPVMAX
     sta (SCLIST),y
     lda #$00
+    .if VERSION >= 130
     bit a:DSPLYCTL
     bmi @L010
     jmp SCRNDUMP
@@ -203,3 +213,6 @@ CSTAT18:
     dey
     sta (SCLIST),y
     rts
+    .else
+    jmp SCRNDUMP
+    .endif

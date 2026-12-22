@@ -29,6 +29,8 @@ public sealed class SosDriverSourceTests
     private const string Basic = "Apple3BusBasic1.23.dsk";
     private const string Utilities = "Apple3SOS1.3SysUtils.dsk";
     private const string Basic13 = "APPLE-3-WAP-bsb-19a.dsk";
+    private const string Basic10 = "Apple3BusBasic1.0.dsk";
+    private const string Demo = "Apple3SystemDemoUnProtected.dsk";
     private const string Pascal = "Apple3Pascal1.1Disk1.dsk";
 
     // Titan's startup disk, whose RAMDISK.DRIVER is a driver code file for the System Configuration Program.
@@ -38,18 +40,18 @@ public sealed class SosDriverSourceTests
     ///  Each driver build's code matches its digest.
     /// </summary>
     /// <param name="folder">The driver's folder, which holds its root of the same name.</param>
-    /// <param name="define">A symbol to set for a build other than the default, or empty.</param>
+    /// <param name="version">The release to build, or 0 for the source's default.</param>
     /// <param name="disk">The disk whose SOS.DRIVER has this build.</param>
     /// <param name="device">The driver's first device.</param>
     /// <param name="hash">The SHA-256 of the driver's code.</param>
     /// <param name="length">The driver's code length.</param>
     [TestMethod]
     [DynamicData(nameof(Builds))]
-    public void DriverMatchesItsDigest(string folder, string define, string disk, string device, string hash, int length)
+    public void DriverMatchesItsDigest(string folder, int version, string disk, string device, string hash, int length)
     {
         _ = disk;
         _ = device;
-        (byte[] Code, int[] Relocations, string Comment) driver = Build(folder, define, length);
+        (byte[] Code, int[] Relocations, string Comment) driver = Build(folder, version, length);
         Convert.ToHexString(SHA256.HashData(driver.Code)).Should().Be(hash);
     }
 
@@ -57,19 +59,19 @@ public sealed class SosDriverSourceTests
     ///  With Apple's disk, each driver build compares with that disk's driver: code, relocations and comment.
     /// </summary>
     /// <param name="folder">The driver's folder.</param>
-    /// <param name="define">A symbol to set for a build other than the default, or empty.</param>
+    /// <param name="version">The release to build, or 0 for the source's default.</param>
     /// <param name="disk">The disk whose SOS.DRIVER has this build.</param>
     /// <param name="device">The driver's first device.</param>
     /// <param name="hash">The SHA-256 of the driver's code.</param>
     /// <param name="length">The driver's code length.</param>
     [TestMethod]
     [DynamicData(nameof(Builds))]
-    public void DriverMatchesTheDisk(string folder, string define, string disk, string device, string hash, int length)
+    public void DriverMatchesTheDisk(string folder, int version, string disk, string device, string hash, int length)
     {
         _ = hash;
         SosVolume volume = SosVolumeTests.Volume(disk);
         SosDriver expected = disk == Titan ? SosDriverCodeFile.Read(volume.ReadFile("RAMDISK.DRIVER")) : FromDriverFile();
-        (byte[] Code, int[] Relocations, string Comment) actual = Build(folder, define, length);
+        (byte[] Code, int[] Relocations, string Comment) actual = Build(folder, version, length);
 
         int first = actual.Code.AsSpan().CommonPrefixLength(expected.Code);
         first.Should().Be(expected.Code.Length, $"the first difference is at offset ${first:X4}");
@@ -88,16 +90,16 @@ public sealed class SosDriverSourceTests
     ///  Each driver's sources pass the documentation lint as the editor runs it.
     /// </summary>
     /// <param name="folder">The driver's folder.</param>
-    /// <param name="define">Unused.</param>
+    /// <param name="version">Unused.</param>
     /// <param name="disk">Unused.</param>
     /// <param name="device">Unused.</param>
     /// <param name="hash">Unused.</param>
     /// <param name="length">Unused.</param>
     [TestMethod]
     [DynamicData(nameof(Builds))]
-    public void DriverDocumentationIsClean(string folder, string define, string disk, string device, string hash, int length)
+    public void DriverDocumentationIsClean(string folder, int version, string disk, string device, string hash, int length)
     {
-        _ = (define, disk, device, hash, length);
+        _ = (version, disk, device, hash, length);
         SourceAnalysis analysis = SourceAnalysis.Assemble(SourcePath(folder), _ => null);
         DocumentationResolver resolver = new(
             analysis.Documentation,
@@ -113,30 +115,34 @@ public sealed class SosDriverSourceTests
     }
 
     /// <summary>
-    ///  Gets the driver builds: folder, symbol, disk, device, and the digest and length of its code.
+    ///  Gets the driver builds: folder, version, disk, device, and the digest and length of its code.
     /// </summary>
     public static IEnumerable<object[]> Builds =>
     [
-        ["Console", "", Utilities, ".CONSOLE", "253233F62F018CC414979EB3E20697AE18F464B3E7725858177FE483692E373E", 4003],
-        ["Console", "RELEASE_130", Basic, ".CONSOLE", "DBA2F45DE8826D6FC190B7378250B772B33546403DEFB387FFCA516C38E01DC3", 4007],
-        ["Rs232", "", Basic, ".RS232", "41DCCD6404C16C93BFFFF07C5EFE73EA5BE3810F00B98D7FD4FB4D204B45EA2A", 1887],
-        ["Printer", "", Basic, ".PRINTER", "4AF9B8303D91AB816F53C8BB0AD3F2BF0EDE4901E97573CF9EC8427A371AE77A", 746],
-        ["Printer", "RELEASE_130", Basic13, ".PRINTER", "C6E8CB94F0C32F0AC14A5AFF99B18520EA4DF6207F42DACEE15CB96BC162B16C", 740],
-        ["Parallel", "", Pascal, ".PRINTER", "346CF9CA00563F82BE7CF79114F8AA2C046923EED0A06ED528FF0697480C72FA", 886],
-        ["Profile", "", Utilities, ".PROFILE", "B6AEBBA0490D3091553CA7998EC8F0183A741F608FC02AC69CCF2B4FF08BBDFB", 1981],
-        ["Fmtd1", "", Utilities, ".FMTD1", "C8719107C4D9A6376F4ABFE673774CE4F3BA19F8B8E53922A6D396E76B83EE2E", 1127],
-        ["Audio", "", Basic, ".AUDIO", "C01264A4BD4AEE7EBE07D92F163518CBC7837BF79A32CFBC9575699D34DB13E2", 552],
-        ["Grafix", "", Basic, ".GRAFIX", "390AAA55691B29F435235AE8DCA2D4132B50A62316FA8FCD4A062CC1CE4C5896", 4513],
-        ["Silentype", "", Basic, ".SILENTYPE", "9D2AF575EEBB97A1D3F28ECB13D880EB3B4AD4852A1EE9C0767A3ED0F331790A", 3756],
-        ["Ram", "", Utilities, ".RAM", "B66781AB32607257F05FEA51A0C670EA7AD457872E54F9DA47434260EC8E66CF", 1400],
-        ["TitanRam", "", Titan, ".RAM", "0EEFA6FE35511C1CE2AAC5CF602D1CE4057CCDC99F72F2A200B4BDA88F21238D", 12943],
+        ["Console", 0, Utilities, ".CONSOLE", "253233F62F018CC414979EB3E20697AE18F464B3E7725858177FE483692E373E", 4003],
+        ["Console", 130, Basic, ".CONSOLE", "DBA2F45DE8826D6FC190B7378250B772B33546403DEFB387FFCA516C38E01DC3", 4007],
+        ["Console", 112, Demo, ".CONSOLE", "67CC7704B66CF1F3A75F9342073CE6CA48148A74C738A472ABA2A699859C0497", 3974],
+        ["Rs232", 0, Basic, ".RS232", "41DCCD6404C16C93BFFFF07C5EFE73EA5BE3810F00B98D7FD4FB4D204B45EA2A", 1887],
+        ["Rs232", 101, Demo, ".RS232", "FB0C7582812B4F18EB29F7F6CD37491B30DA707F9028964298895FD510A8B56D", 1884],
+        ["Printer", 0, Basic, ".PRINTER", "4AF9B8303D91AB816F53C8BB0AD3F2BF0EDE4901E97573CF9EC8427A371AE77A", 746],
+        ["Printer", 130, Basic13, ".PRINTER", "C6E8CB94F0C32F0AC14A5AFF99B18520EA4DF6207F42DACEE15CB96BC162B16C", 740],
+        ["Printer", 100, Basic10, ".PRINTER", "35B1A1B560FDBD0C5FCB65C3797FF06FF19BA37D7736E17688726E91A20E149C", 720],
+        ["Parallel", 0, Pascal, ".PRINTER", "346CF9CA00563F82BE7CF79114F8AA2C046923EED0A06ED528FF0697480C72FA", 886],
+        ["Profile", 0, Utilities, ".PROFILE", "B6AEBBA0490D3091553CA7998EC8F0183A741F608FC02AC69CCF2B4FF08BBDFB", 1981],
+        ["Fmtd1", 0, Utilities, ".FMTD1", "C8719107C4D9A6376F4ABFE673774CE4F3BA19F8B8E53922A6D396E76B83EE2E", 1127],
+        ["Audio", 0, Basic, ".AUDIO", "C01264A4BD4AEE7EBE07D92F163518CBC7837BF79A32CFBC9575699D34DB13E2", 552],
+        ["Grafix", 0, Basic, ".GRAFIX", "390AAA55691B29F435235AE8DCA2D4132B50A62316FA8FCD4A062CC1CE4C5896", 4513],
+        ["Grafix", 110, Demo, ".GRAFIX", "A91F9D162C035FF487ADD98752FB3A159C03B11FFE22A04E27C1BD3329169964", 4508],
+        ["Silentype", 0, Basic, ".SILENTYPE", "9D2AF575EEBB97A1D3F28ECB13D880EB3B4AD4852A1EE9C0767A3ED0F331790A", 3756],
+        ["Ram", 0, Utilities, ".RAM", "B66781AB32607257F05FEA51A0C670EA7AD457872E54F9DA47434260EC8E66CF", 1400],
+        ["TitanRam", 0, Titan, ".RAM", "0EEFA6FE35511C1CE2AAC5CF602D1CE4057CCDC99F72F2A200B4BDA88F21238D", 12943],
     ];
 
     // Assembles the driver at two origins: its code from the first, and the words that move between them.
-    private static (byte[] Code, int[] Relocations, string Comment) Build(string folder, string define, int length)
+    private static (byte[] Code, int[] Relocations, string Comment) Build(string folder, int version, int length)
     {
-        (byte[] code, string comment) = Code(Assemble(folder, define, 0), length);
-        (byte[] moved, _) = Code(Assemble(folder, define, 0x1000), length);
+        (byte[] code, string comment) = Code(Assemble(folder, version, 0), length);
+        (byte[] moved, _) = Code(Assemble(folder, version, 0x1000), length);
         List<int> relocations = [];
         for (int offset = 1; offset < code.Length; offset++)
         {
@@ -173,18 +179,18 @@ public sealed class SosDriverSourceTests
     ///  Assembles a driver from the SDK's source.
     /// </summary>
     /// <param name="folder">The driver's folder, which holds its root of the same name.</param>
-    /// <param name="define">A symbol to set for a build other than the default, or empty.</param>
+    /// <param name="version">The release to build, or 0 for the source's default.</param>
     /// <param name="origin">Where the driver's code starts, after its comment record.</param>
     /// <returns>The assembly.</returns>
-    internal static AssemblyResult Assemble(string folder, string define, int origin)
+    internal static AssemblyResult Assemble(string folder, int version, int origin)
     {
         string root = SourcePath(folder);
         string text = File.ReadAllText(root);
         string path = root;
-        if (define.Length != 0)
+        if (version != 0)
         {
-            path = Path.Join(Path.GetDirectoryName(root), $"_{define}.asm");
-            text = $"{define} = 1\n.include \"{Path.GetFileName(root)}\"\n";
+            path = Path.Join(Path.GetDirectoryName(root), $"_{folder}{version}.asm");
+            text = $"VERSION = {version}\n.include \"{Path.GetFileName(root)}\"\n";
         }
 
         return new Assembler.Assembler().Assemble(

@@ -152,9 +152,9 @@ internal static class Apple3SdkModules
     /// </remarks>
     /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <param name="folder">The driver's folder, which holds its root of the same name, such as <c>Console</c>.</param>
-    /// <param name="define">
-    ///  A symbol to set to 1 for a build other than the default, such as <c>RELEASE_130</c> for the console's 1.30,
-    ///  or empty.
+    /// <param name="version">
+    ///  The release to build, such as 130 for the console's 1.30, for a source that builds several, or 0 for the
+    ///  source's default.
     /// </param>
     /// <returns>The driver.</returns>
     /// <exception cref="FileNotFoundException">The SDK has no source for the driver.</exception>
@@ -162,13 +162,12 @@ internal static class Apple3SdkModules
     ///  The source has errors, emits no code, assembles to different lengths at the two origins, or its comment record
     ///  runs past what it emits.
     /// </exception>
-    internal static SosDriver BuildSosDriver(string? directory, string folder, string define = "")
+    internal static SosDriver BuildSosDriver(string? directory, string folder, int version = 0)
     {
         ArgumentException.ThrowIfNullOrEmpty(folder);
-        ArgumentNullException.ThrowIfNull(define);
         string root = SourcePath(directory, Path.Join("Drivers", folder, folder + ".asm"));
-        (byte[] code, string comment) = DriverCode(AssembleDriver(root, define, 0));
-        (byte[] moved, _) = DriverCode(AssembleDriver(root, define, DriverShift));
+        (byte[] code, string comment) = DriverCode(AssembleDriver(root, version, 0));
+        (byte[] moved, _) = DriverCode(AssembleDriver(root, version, DriverShift));
         if (moved.Length != code.Length)
         {
             throw new InvalidDataException($"The driver {folder} assembles to different lengths at different origins.");
@@ -257,12 +256,9 @@ internal static class Apple3SdkModules
     // The space a driver's code may take.
     private const int DriverSpace = 0x8000;
 
-    private static AssemblyResult AssembleDriver(string root, string define, int origin)
-    {
-        if (define.Length == 0) { return Assemble(root, origin, DriverSpace); }
-        string wrapper = Path.Join(Path.GetDirectoryName(root), $"_{define}.asm");
-        return Assemble(wrapper, origin, DriverSpace, $"{define} = 1\n.include \"{Path.GetFileName(root)}\"\n");
-    }
+    private static AssemblyResult AssembleDriver(string root, int version, int origin) => version == 0
+        ? Assemble(root, origin, DriverSpace)
+        : AssembleVersion(root, version, origin, DriverSpace);
 
     // A driver's code, after its comment record when it has one, up to the last byte its source emits and padded
     // to a word, and the comment.

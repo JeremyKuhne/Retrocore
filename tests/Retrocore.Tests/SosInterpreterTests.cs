@@ -233,16 +233,16 @@ public sealed class SosInterpreterTests
     /// <summary>
     ///  Both shipped SOS console releases accept at IRQ ring commit and return the input to a real SOS READ caller.
     /// </summary>
-    /// <param name="define">The SDK driver build's release selector.</param>
+    /// <param name="version">The driver's release, or 0 for the source's default.</param>
     /// <param name="profile">The expected verified input profile.</param>
     [TestMethod]
-    [DataRow("RELEASE_130", "sosConsole130")]
-    [DataRow("", "sosConsole131")]
-    public void RelocatedConsoleAcknowledgesThenAdmitsKeys(string define, string profile)
+    [DataRow(130, "sosConsole130")]
+    [DataRow(0, "sosConsole131")]
+    public void RelocatedConsoleAcknowledgesThenAdmitsKeys(int version, string profile)
     {
         string sdk = SosBootDiskTests.SdkDirectory;
         AssemblyResult program = Assemble(readKeyboard: true);
-        SosDriver console = Apple3SdkModules.BuildSosDriver(sdk, "Console", define);
+        SosDriver console = Apple3SdkModules.BuildSosDriver(sdk, "Console", version);
         byte[] drivers = SosDriverFile.Write(Apple3SdkModules.BuildSosDriverHeader(sdk, drives: 1), [console]);
         byte[] interpreter = SosInterpreterFile.Write(LoadAddress, Bytes(program));
         SosVolumeBuilder disk = SosBootDisk.Create(

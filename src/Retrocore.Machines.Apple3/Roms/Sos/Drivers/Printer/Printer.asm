@@ -1,4 +1,4 @@
-;; SOS .PRINTER DRIVER 1.10 AND 1.30 (SERIAL)
+;; SOS .PRINTER DRIVER 1.00, 1.10 AND 1.30 (SERIAL)
 ;;
 ;; The SOS character device driver for a printer on the Apple III's built-in serial port, a 6551 ACIA at
 ;; $C0F0-$C0F3. It only writes. SOS loads it from SOS.DRIVER and calls it through the entry point in its device
@@ -23,10 +23,13 @@
 ;; The driver has one device, .PRINTER (<IDBLK>). Its configuration block, from <DRATE> to <FFDELAY>, holds the
 ;; settings the System Configuration Program can change: 1200 baud, seven data bits with odd parity, and no delays.
 ;;
-;; One source builds two releases of the driver. By default it builds 1.10, from the Business BASIC 1.1 and 1.23
-;; disks and the System Demo, which the listing's revision history dates 14 April 1981. With <RELEASE_130> set to 1 it
-;; builds 1.30, of 1983, from the Business BASIC 1.3 disk. Release 1.30 changed it in these ways, each noted where it
-;; falls:
+;; One source builds three releases of the driver. By default it builds 1.10, from the Business BASIC 1.1 and 1.23
+;; disks and the System Demo, which the listing's revision history dates 14 April 1981. With <VERSION> set to 130 it
+;; builds 1.30, of 1983, from the Business BASIC 1.3 disk, and with 100, 1.00, from the Business BASIC 1.0 disk.
+;;
+;; Release 1.00 doesn't switch to 1 MHz itself for the ACIA in a write or a reset, and a write that starts the
+;; transmitter goes on at the 1 MHz <ACIAMIH> leaves (<SP_WRITE>, <CNTL00>). Its reset cuts a delay short instead of
+;; waiting for it. Release 1.30 changed the driver in these ways, each noted where it falls:
 ;;
 ;; - It adds a comment record before the code, and a transmit-in-progress flag, `XMIT`. The write sets it when it starts
 ;;   the transmitter, and the interrupt handler clears it only on the second interrupt that finds the buffer empty,
@@ -42,14 +45,14 @@
 ;; Labels follow Apple's listing, "Apple /// Serial Printer Port Driver 1.30 Source Code Listing"
 ;; (https://www.apple3.org/Documents/SourceCode/Apple%203%20Serial%20Driver.pdf), and the comments are our own.
 ;;
-;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .PRINTER 1.10 and 1.30.
+;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .PRINTER 1.00, 1.10 and 1.30.
 
 .cpu Mos6502
 .include <ascii.inc>
 
-;; Set to 1 to build release 1.30 of the driver; 0, the default, builds 1.10.
-.ifndef RELEASE_130
-RELEASE_130 = 0
+;; Picks the release: 110, the default, 130 or 100.
+.ifndef VERSION
+VERSION = 110
 .endif
 
 ;; The device type in the device information block: a character device that writes.
@@ -61,11 +64,13 @@ SUBTYPE = $01
 ;; The manufacturer in the device information block: 1 for Apple.
 APPLE = $01
 
-;; The driver's release as SOS reports it, in BCD: $1100 for 1.10, $1300 for 1.30.
-.if RELEASE_130
+;; The driver's release as SOS reports it, in BCD: $1300 for 1.30, $1100 for 1.10, $1000 for 1.00.
+.if VERSION >= 130
 RELEASE = $1300
-.else
+.elseif VERSION >= 110
 RELEASE = $1100
+.else
+RELEASE = $1000
 .endif
 
 ;; Jumps to the routine a table gives for an index: the table holds each routine's address minus one, and the
@@ -104,7 +109,7 @@ M3579:
 ; Comment record, and device information and configuration blocks
 ; ---------------------------------------------------------------------------------------------------------------------
 
-.if RELEASE_130
+.if VERSION >= 130
 ;; Release 1.30's comment record: $FFFF, the text's length and the text, which SOS.DRIVER keeps apart from the code.
 DRIVER_COMMENT:
     .word $FFFF
@@ -156,7 +161,7 @@ LFDELAY:
 FFDELAY:
     .byte $00
 
-    .if .not RELEASE_130
+    .if VERSION < 130
     .byte "(C) 1980 by Apple Computer Inc."
     .endif
 
@@ -239,7 +244,7 @@ SIRCOUNT = *-SIRTABLE
 OPENFLG:
     .byte FALSE
 
-.if RELEASE_130
+.if VERSION >= 130
 ;; Release 1.30's flag that output is going out: bits 7 and 6 from when a write starts the transmitter; bit 7 alone once
 ;; the buffer is empty, while its last byte goes; and 0 when that is done.
 ;; See: <ACIAMIH>
@@ -268,7 +273,7 @@ BUFSIZE = 110
 
 ;; The output ring buffer. Release 1.30 starts with its copyright here.
 LOCBUF:
-    .if RELEASE_130
+    .if VERSION >= 130
     .byte "Copyright (C) 1983 by Apple Computer Inc."
     .endif
     .res LOCBUF+BUFSIZE-*, $00
@@ -352,7 +357,7 @@ SP_OPEN:
     jsr ALLOCSIR
     bcs @L020
     lda #<FALSE
-    .if RELEASE_130
+    .if VERSION >= 130
     sta a:XMIT
     .else
     sta a:BUFCNT
@@ -376,7 +381,7 @@ SP_CLOSE:
     bcs @L010
     jmp NOTOPEN
 @L010:
-    .if RELEASE_130
+    .if VERSION >= 130
     bit a:XMIT
     bmi @L010
     php
@@ -466,7 +471,7 @@ SP_WRITE:
     lda a:BUFCNT
     adc MOVCNT
     sta a:BUFCNT
-    .if RELEASE_130
+    .if VERSION >= 130
     bit a:XMIT                      ; V = output is going out already
     bvs @L070
     lda #$C0
@@ -481,10 +486,12 @@ SP_WRITE:
     sta E_REG
 @L070:
     .else
+    .if VERSION >= 110
     lda E_REG
     pha
     ora #<BITON7
     sta E_REG
+    .endif
     lda ACIACMD
     and #$0C
     cmp #$04
@@ -492,8 +499,10 @@ SP_WRITE:
     ldy ACIASTAT
     jsr ACIAMIH
 @L070:
+    .if VERSION >= 110
     pla
     sta E_REG
+    .endif
     .endif
     plp
     clc
@@ -509,7 +518,11 @@ SP_WRITE:
     sta REQCNT
     bcs @L010
     dec REQCNT+$01
+    .if VERSION >= 110
     jmp @L010
+    .else
+    bcc @L010                       ; always: a borrow left carry clear
+    .endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; The interrupt handler
@@ -529,7 +542,7 @@ ACIAMIH:
     sta E_REG
     tya
     and #$60
-    .if RELEASE_130
+    .if VERSION >= 130
     bne @L080
     .else
     beq @L005
@@ -550,7 +563,7 @@ ACIAMIH:
     jmp @L060
 @L010:
     lda a:BUFCNT
-    .if RELEASE_130
+    .if VERSION >= 130
     beq @L070
     .else
     beq @L080
@@ -587,7 +600,7 @@ ACIAMIH:
     ora #$07
     sta ACIACMD
     rts
-    .if RELEASE_130
+    .if VERSION >= 130
 @L070:
     asl a:XMIT                      ; N = this is the first interrupt with the buffer empty
     bmi @L060
@@ -668,29 +681,37 @@ CNTLSW:
 ;; Control code 0: waits for the buffer to empty and any delay to pass, then resets the ACIA and sets it up.
 ;;
 ;; The ACIA gets the baud rate and data format, with DTR and RTS true and both its interrupts off. Release 1.30
-;; waits for `XMIT` instead, and turns interrupts off while it sets the ACIA up.
+;; waits for `XMIT` instead, and turns interrupts off while it sets the ACIA up. Release 1.00 doesn't wait for the
+;; delay, but clears it.
 ;; Uses: A, X
 CNTL00:
 @L010:
-    .if RELEASE_130
+    .if VERSION >= 130
     bit a:XMIT
     bmi @L010
     lda #$00
     .else
     lda a:BUFCNT
+    .if VERSION >= 110
     ora a:DLYCNT
     bne @L010
+    .else
+    bne @L010
+    sta a:DLYCNT
+    .endif
     .endif
     sta a:BUFHEAD
     sta a:BUFTAIL
-    .if RELEASE_130
+    .if VERSION >= 130
     php
     sei
     .endif
+    .if VERSION >= 110
     lda E_REG
     tax
     ora #<BITON7
     sta E_REG
+    .endif
     sta ACIASTAT
     lda a:DFORMAT
     and #$F0
@@ -703,8 +724,10 @@ CNTL00:
     asl a
     ora #$0B
     sta ACIACMD
+    .if VERSION >= 110
     stx E_REG
-    .if RELEASE_130
+    .endif
+    .if VERSION >= 130
     plp
     .endif
     rts

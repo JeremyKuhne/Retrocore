@@ -261,7 +261,7 @@ public sealed class Apple3ProFileTests
 
     private static byte[] DriverCode(int origin)
     {
-        AssemblyResult result = SosDriverSourceTests.Assemble("Profile", "", origin);
+        AssemblyResult result = SosDriverSourceTests.Assemble("Profile", 0, origin);
         result.Diagnostics.Should().BeEmpty();
         ReadOnlySpan<byte> bytes = result.Sections[0].Bytes.Span;
 

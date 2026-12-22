@@ -137,16 +137,18 @@ internal sealed class SosDriverModules
         return new string(name);
     }
 
-    // The driver's source assembled with its code at the DIB's address. The console's and the serial printer's sources
-    // build 1.30 with a symbol set.
+    // The driver's source assembled with its code at the DIB's address, as the build the DIB's release names when the
+    // source has several: $1120 is 1.12, VERSION 112. A release the source doesn't have gets its nearest build, which
+    // the code in memory then decides on.
     private static AssemblyResult? Assemble(string root, string folder, ushort origin, int release)
     {
         string text = File.ReadAllText(root);
         string path = root;
-        if (folder is "Console" or "Printer" && release == 0x1300)
+        if (folder is "Console" or "Rs232" or "Printer" or "Grafix")
         {
-            path = Path.Join(Path.GetDirectoryName(root), $"_{folder}130.asm");
-            text = $"RELEASE_130 = 1\n.include \"{Path.GetFileName(root)}\"\n";
+            int version = ((release >> 12) * 100) + (((release >> 8) & 0x0F) * 10) + ((release >> 4) & 0x0F);
+            path = Path.Join(Path.GetDirectoryName(root), $"_{folder}{version}.asm");
+            text = $"VERSION = {version}\n.include \"{Path.GetFileName(root)}\"\n";
         }
 
         AssemblyOptions options = new("Mos6502", origin, 0x10000 - origin)

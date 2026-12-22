@@ -895,9 +895,9 @@ CPU RAM or VDP RAM:
 
 The address's text picks its encoding (the guide's forms I-V): a number takes the shortest form that holds it,
 unless written in hexadecimal with three digits (at least the 12-bit form) or four (the 16-bit form). An expression of
-numbers and of constants defined earlier in the source takes the shortest form for its value, and any other, as with a
-label, `*` or a constant computed from them, the 16-bit form, since its value is not known when the instruction's length
-is. An index `i` is an expression of the first kind. The disassembler
+numbers and constants defined earlier in the source takes the shortest form for its value. One that needs a label's
+address or the location counter, itself or through a constant, takes the 16-bit form, since its value is not known when
+the instruction's length is. An index `i` is an expression of the first kind. The disassembler
 writes the digits of the form it read, so its text assembles back to the same bytes.
 
 Format 1 instructions take a source then a destination, as `ADD 3,@$4A`; a plain value is an immediate, one byte, or two

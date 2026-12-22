@@ -446,6 +446,7 @@ public sealed partial class GplExtensionCodec
     {
         bits = operand.Bits;
         error = null;
+        // The assembler has made it a number with TryResolve; another caller may not have
         if (!operand.Index.IsEmpty && !TryParseNumber(operand.Index.Span, out _, out _))
         {
             error = $"The index '{operand.Index}' is not a number.";

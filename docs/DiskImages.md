@@ -55,10 +55,10 @@ Copied maze.bin, 300 bytes, to MAZE.
 | `media mv <image> <name> <new name>` | Renames a file |
 | `media lock <image> <name>`, `media unlock` | Locks or unlocks a file |
 
-They change DOS 3.3 and 3.2 disks, in DSK, DO, PO, 2MG and D13 images, and take `--volume` as `ls` does. The image is
-written only once the whole change is made, and the one it replaces is kept as its
-[backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a
-locked 2MG, is not changed.
+They change DOS 3.3 and 3.2 disks, in DSK, DO, PO, 2MG, D13 and WOZ images (16-sector tracks), and take `--volume` as
+`ls` does. The image is written only once the whole change is made, and the one it replaces is kept as its
+[backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG or
+WOZ, is not changed. In a WOZ image only the changed sectors' data is written, into the tracks as they are.
 
 - `put` takes the name, type and address from a [copy's name](#copies), such as `MAZE#062000`; a name after the file,
   `--type` and `--address` say them instead. A file with neither is binary, at address 0. A type is a letter that `ls`

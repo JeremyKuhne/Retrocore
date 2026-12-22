@@ -14,11 +14,9 @@ internal static class AppleVolumes
     /// </summary>
     /// <param name="disk">The disk's sectors, in DOS's order.</param>
     /// <param name="sectorsPerTrack">16 or 13.</param>
-    /// <param name="image">
-    ///  Makes the image of changed sectors, in DOS's order, or null when the image's format does not take changes.
-    /// </param>
+    /// <param name="image">Makes the image of changed sectors, in DOS's order.</param>
     /// <returns>The volume, named by its volume number.</returns>
-    internal static IMediaVolume Dos(byte[] disk, int sectorsPerTrack, Func<byte[], byte[]>? image)
+    internal static IMediaVolume Dos(byte[] disk, int sectorsPerTrack, Func<byte[], byte[]> image)
     {
         byte number = DosDisk.Sector(disk, sectorsPerTrack, DosDisk.CatalogTrack, 0)[6];
         FlatVolume volume = new(
@@ -81,7 +79,7 @@ internal static class AppleVolumes
                 $"{entry.Name}#{proDosType:X2}{auxiliary:X4}");
         }
 
-        return image is null ? volume : new DosVolume(volume, disk, sectorsPerTrack, image);
+        return new DosVolume(volume, disk, sectorsPerTrack, image);
     }
 
     /// <summary>

@@ -119,7 +119,15 @@ public static class MediaRecognizer
         {
             // A disk of 13 sectors a track, a copy-protected one or a 3.5-inch one has no 16 sectors to read.
             SectorImage? sectors = Attempt(() => SectorDiskReader.Decode(WozDisk.Load(image), proDosOrder: false));
-            return Or("WOZ", sectors is null ? [] : AppleSectors(sectors.Bytes, [false], sectors.Unreadable, _ => "WOZ", container: null), sectors?.Unreadable);
+            if (sectors is null) { return Or("WOZ", []); }
+            List<MediaReading> found = AppleSectors(
+                sectors.Bytes,
+                [false],
+                sectors.Unreadable,
+                _ => "WOZ",
+                changed => WozSectors.Replace(image, sectors.Bytes, changed));
+
+            return Or("WOZ", found, sectors.Unreadable);
         }
 
         if (TwoImgContainer.IsTwoImg(image))
@@ -284,13 +292,13 @@ public static class MediaRecognizer
 
     // The readings of a disk of 16 sectors a track, one for each sector order a directory reads in. A disk made for two
     // systems has both in one order, so in one reading. The container makes the whole file of changed sectors, in the
-    // order the image has; it is null when the file's format does not take changes yet.
+    // order the image has.
     private static List<MediaReading> AppleSectors(
         byte[] image,
         bool[] orders,
         IReadOnlyList<string> notes,
         Func<bool, string> format,
-        Func<byte[], byte[]>? container)
+        Func<byte[], byte[]> container)
     {
         bool? dos = Best(orders, order => DiskIIImage.DosScore(image, order));
         bool? proDos = Best(orders, order => DiskIIImage.ProDosScore(image, order));
@@ -303,11 +311,7 @@ public static class MediaRecognizer
             byte[] sectors = order ? DosDisk.FromProDosOrder(image) : image;
             if (dos == order)
             {
-                Func<byte[], byte[]>? whole = container is null || !order
-                    ? container
-                    : changed => container(DosDisk.ToProDosOrder(changed));
-
-                volumes.Add(AppleVolumes.Dos(sectors, 16, whole));
+                volumes.Add(AppleVolumes.Dos(sectors, 16, changed => container(order ? DosDisk.ToProDosOrder(changed) : changed)));
             }
 
             if (proDos == order)

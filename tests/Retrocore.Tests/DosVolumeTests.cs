@@ -31,6 +31,7 @@ public class DosVolumeTests
     [DataRow("ProDOS order")]
     [DataRow("2MG")]
     [DataRow("D13")]
+    [DataRow("WOZ")]
     public void ChangesReadBack(string format)
     {
         byte[] sectors = format == "D13"
@@ -41,6 +42,7 @@ public class DosVolumeTests
         {
             "ProDOS order" => DosDisk.ToProDosOrder(sectors),
             "2MG" => TwoImg(sectors),
+            "WOZ" => Woz(sectors),
             _ => sectors
         };
 
@@ -260,12 +262,14 @@ public class DosVolumeTests
     ///  The emulated DOS runs a program written to the image, loads and deletes the files beside it, and saves its own;
     ///  what it saved loads, and on DOS 3.3 reads back with the space agreeing.
     /// </summary>
-    /// <param name="thirteen">Whether it is DOS 3.2, on 13 sectors, rather than DOS 3.3.</param>
+    /// <param name="format">The image's format: a D13 is DOS 3.2, and the others DOS 3.3.</param>
     [TestMethod]
-    [DataRow(data: false)]
-    [DataRow(data: true)]
-    public void DosUsesWhatIsWritten(bool thirteen)
+    [DataRow("DOS order")]
+    [DataRow("D13")]
+    [DataRow("WOZ")]
+    public void DosUsesWhatIsWritten(string format)
     {
+        bool thirteen = format == "D13";
         const ushort Marker = 0x06;
         const byte Value = 0x5A;
         string source = SdkModules.DosPath(thirteen ? "Dos32.asm" : "Dos33.asm", s_inputs);
@@ -275,7 +279,7 @@ public class DosVolumeTests
             [DosFile.Text("OLD", "OLD\n"), DosFile.Binary("GONE", 0x2000, new byte[2000])],
             thirteen ? 13 : 16);
 
-        string format = thirteen ? "D13" : "DOS order";
+        if (format == "WOZ") { disk = Woz(disk); }
         byte[] data = [.. Enumerable.Range(0, 600).Select(index => (byte)(index ^ 0x35))];
         string text = """
             10 D$ = CHR$(4)
@@ -298,7 +302,13 @@ public class DosVolumeTests
 
         Apple2Machine machine = new(Apple2Model.IIeEnhanced, SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs));
         machine.Bus.DiskII.SetFirmware(SdkModules.BuildDiskII(thirteen ? 13 : 16, s_inputs));
-        WozDisk woz = thirteen ? SectorDiskConverter.ConvertThirteenSector(disk) : SectorDiskConverter.Convert(disk, proDosOrder: false);
+        WozDisk woz = format switch
+        {
+            "D13" => SectorDiskConverter.ConvertThirteenSector(disk),
+            "WOZ" => WozDisk.Load(disk, writable: true),
+            _ => SectorDiskConverter.Convert(disk, proDosOrder: false)
+        };
+
         woz.IsWriteProtected = false;
         machine.Drives[0].Insert(woz, "edited", thirteen ? "D13" : "DSK");
         for (int second = 0; second < 40 && machine.Bus.Peek(Marker) != Value; second++)
@@ -317,6 +327,90 @@ public class DosVolumeTests
         volume.Read("SAVED").Should().Equal(data);
         volume.List().Single(file => file.Name == "SAVED").Locked.Should().BeTrue();
         Free(volume).Should().Be((31 * 16) - volume.List().Sum(file => file.Sectors ?? 0));
+    }
+
+    /// <summary>
+    ///  A WOZ image's change is in the changed sectors' data alone, wherever its tracks start, in a WOZ 1 file as in a
+    ///  WOZ 2, and in every copy of a sector; a write-protected image, or one whose sector does not read, is not changed.
+    /// </summary>
+    [TestMethod]
+    public void WozChangesOnlyTheSectors()
+    {
+        byte[] sectors = MediaVolumeTests.Dos();
+        byte[] woz = Woz(sectors);
+        byte[] old = Woz1(woz);
+        foreach (byte[] image in new[] { woz, old })
+        {
+            byte[] changed = Open(image, "WOZ").SetLocked("MAZE", locked: true);
+            changed.Should().HaveCount(image.Length);
+            int[] different = [.. Enumerable.Range(12, image.Length - 12).Where(index => image[index] != changed[index])];
+            different.Should().NotBeEmpty();
+            (different[^1] - different[0]).Should().BeLessThan(345, "one sector's data holds the entry");
+            changed.AsSpan(0, 4).ToArray().Should().Equal(image[..4]);
+            Open(changed, "WOZ").List()[0].Locked.Should().BeTrue();
+
+            // Every track is written, wherever its bits start.
+            byte[] full = Open(image, "WOZ").Write("FULL", new byte[480 * 256], new("S"));
+            Open(full, "WOZ").Read("FULL").Should().OnlyContain(value => value == 0);
+            Open(full, "WOZ").Read("MAZE").Should().Equal(Open(image, "WOZ").Read("MAZE"));
+        }
+
+        // The INFO chunk's write-protect flag, in a file with no checksum.
+        byte[] locked = [.. woz];
+        locked.AsSpan(8, 4).Clear();
+        byte[] unsigned = Open(locked, "WOZ").Delete("MAZE");
+        unsigned.AsSpan(8, 4).ToArray().Should().Equal(0, 0, 0, 0);
+        locked[22] = 1;
+        Open(locked, "WOZ").Invoking(disk => disk.Delete("MAZE")).Should().Throw<IOException>().WithMessage("*write-protected*");
+
+        // Track 18's address marks are gone, so its sectors are not there to write.
+        WozDisk damaged = WozDisk.Load(woz, writable: true);
+        damaged.SetTrack(18 * 4, new byte[6400], bitCount: 51024);
+        Open(damaged.Export(), "WOZ").Invoking(disk => disk.Write("NEW", [1])).Should().Throw<InvalidDataException>().WithMessage("Track 18, sector*");
+    }
+
+    // A WOZ that is not write-protected.
+    private static byte[] Woz(byte[] sectors)
+    {
+        WozDisk disk = SectorDiskConverter.Convert(sectors, proDosOrder: false);
+        disk.IsWriteProtected = false;
+        return disk.Export();
+    }
+
+    // A WOZ 1 file of a WOZ 2's whole tracks, each turned so that it starts somewhere else.
+    private static byte[] Woz1(byte[] image)
+    {
+        const int Tracks = 35;
+        const int Record = 6656;
+        WozDisk disk = WozDisk.Load(image);
+        byte[] file = new byte[12 + 68 + 168 + 8 + (Tracks * Record)];
+        "WOZ1"u8.CopyTo(file);
+        new byte[] { 0xFF, 0x0A, 0x0D, 0x0A }.CopyTo(file, 4);
+        "INFO"u8.CopyTo(file.AsSpan(12));
+        file[16] = 60;
+        (file[20], file[21]) = (1, 1);
+        "TMAP"u8.CopyTo(file.AsSpan(80));
+        file[84] = 160;
+        file.AsSpan(88, 160).Fill(0xFF);
+        "TRKS"u8.CopyTo(file.AsSpan(248));
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(252), Tracks * Record);
+        for (int track = 0; track < Tracks; track++)
+        {
+            file[88 + (track * 4)] = (byte)track;
+            DiskTrack bits = disk.Track(track * 4) ?? throw new AssertFailedException("The track is gone.");
+            Span<byte> record = file.AsSpan(256 + (track * Record), Record);
+            for (int bit = 0; bit < bits.BitCount; bit++)
+            {
+                int from = (bit + (track * 1499)) % bits.BitCount;
+                bool one = (bits.Bits[from >> 3] & (0x80 >> (from & 7))) != 0;
+                if (one) { record[bit >> 3] |= (byte)(0x80 >> (bit & 7)); }
+            }
+
+            BinaryPrimitives.WriteUInt16LittleEndian(record[6646..], (ushort)((bits.BitCount + 7) / 8));
+            BinaryPrimitives.WriteUInt16LittleEndian(record[6648..], (ushort)bits.BitCount);
+        }
+
+        return file;
     }
 
     private static IEditableVolume Open(byte[] image, string format = "DOS order")

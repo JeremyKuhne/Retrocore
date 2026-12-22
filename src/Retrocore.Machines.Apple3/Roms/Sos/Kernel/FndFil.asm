@@ -1,4 +1,4 @@
-; SOS 1.3 kernel, block file manager: finding a file through its directories, finding and logging in volumes, and
+; SOS kernel, block file manager: finding a file through its directories, finding and logging in volumes, and
 ; counting a volume's free blocks.
 
 ; ---------------------------------------------------------------------------------------------------------------------

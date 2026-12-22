@@ -25,7 +25,7 @@ BITOFF4 = $EF                       ;; every bit but 4
 BITOFF5 = $DF                       ;; every bit but 5
 BITOFF6 = $BF                       ;; every bit but 6
 BITOFF7 = $7F                       ;; every bit but 7
-BACKBIT = $20                       ;; the backup bit that BACKMASK keeps after a SOS call
+BACKBIT = $20                       ;; the backup bit that BACKMASK keeps after a SOS call (SOS 1.3)
 
 ;; The bank register: which bank of memory is at $2000-$9FFF.
 B_REG = $FFEF

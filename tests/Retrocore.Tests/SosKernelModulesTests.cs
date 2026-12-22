@@ -54,17 +54,20 @@ public sealed class SosKernelModulesTests
 
         int read = (int)kernel.Symbols["BFM::READ"];
         debug.Resolve("BFM::READ").Should().Be(read);
-        debug.Position(target, (uint)read)?.Chain[0].Path.Should().EndWith("ReadWrite.asm");
+        DebugPosition? position = debug.Position(target, (uint)read);
+        position.Should().NotBeNull();
+        position.Chain[0].Path.Should().EndWith("ReadWrite.asm");
         debug.Modules.Any(module => module.TryResolve("IDBLK", out _)).Should().BeTrue();
 
-        // No instruction of the kernel is the other release's, and all but the few that SOS changes are this one's.
+        // The other release's module isn't in memory, though most of its code is the same, so its constants name nothing.
         IDebugModule[] kernels = [.. debug.Modules.Where(module => module.TryResolve("BFM::READ", out _))];
-        kernels.Should().HaveCount(2);
+        kernels.Select(module => module.InMemory(target)).Should().Equal(true, false);
+
+        // All the instructions but the few that SOS changes are this release's.
         int held = 0, changed = 0;
         foreach (AssemblySourceMapEntry entry in kernel.SourceMap)
         {
             if (string.IsNullOrEmpty(entry.AddressMode) || entry.Address < 0xBC00) { continue; }
-            (kernels[1].Position(target, (uint)entry.Address) is null).Should().BeTrue($"${entry.Address:X4} is the release's own");
             if (kernels[0].Position(target, (uint)entry.Address) is null) { changed++; } else { held++; }
         }
 

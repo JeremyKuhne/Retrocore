@@ -160,7 +160,7 @@ SINFEND1:
     jmp DREVISE1                    ; with the caller's time
 
 ;; The backup bit <DREVISE> sets in an entry's attributes: BKBITVAL for every call but SET_FILE_INFO,
-;; which has a value of its own.
+;; which has BACKMASK in SOS 1.3 and its caller's bit in 1.1.
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 ;; See: <SETINFO>

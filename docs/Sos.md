@@ -21,7 +21,7 @@ shows SOS's source wherever SOS runs. They live in the Apple III's SDK sources u
 the address it loads to. `SosOrg.asm` lists both for every module, and `SosKernel.asm` lays the file out. The
 loader, the first module, moves the rest into place when SOS boots:
 
-| Module | Runs at | What it does |
+| Module | Runs at (1.3) | What it does |
 | --- | --- | --- |
 | SOSLDR (`SosLdr*.asm`) | `$1E00` | The loader: moves the kernel, reads `SOS.INTERP` and `SOS.DRIVER`, relocates and starts the drivers, shows the welcome screen and starts the interpreter. |
 | INIT (`Init.asm`) | `$28F8` | Initializes the managers, from space the loader keeps for it. |
@@ -49,8 +49,8 @@ in the file holds whatever was in memory when Apple built it; the sources spell 
 SOS 1.1's kernel of 1 February 1982 is on the System Demo, SOS 1.1 System Utilities and Pascal 1.0 disks. Most of its
 code is 1.3's, at the same addresses. The differences:
 
-- The global page has no `CLRBMASK` and no mask for it, so a program can't ask SOS to leave a file's backup bit clear.
-  `SET_FILE_INFO` takes the bit from the caller's attributes instead, and also accepts bit 4, which 1.3 refuses.
+- The global page has no `CLRBMASK` and no mask for it. `SET_FILE_INFO` takes the backup bit from the caller's
+  attributes, so a program clears it there. It also accepts bit 4, which 1.3 refuses.
 - `SET_TIME` gets the weekday wrong all through a leap year: the branch that corrects January and February is
   backward, so the correction goes to the other months.
 - `WRAPADJ` leaves it to its callers to store the pointer it adjusts, and `WRITE` doesn't call it as it copies the

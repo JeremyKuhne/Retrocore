@@ -239,7 +239,8 @@ internal sealed partial class SourceMapModule : IDebugModule
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   At least half its instructions are in memory; data, such as a buffer of zeros, matches empty RAM too.
+    ///   At least half its instructions are in memory and meet the module's condition; data, such as a buffer of zeros,
+    ///   matches empty RAM too.
     ///  </para>
     /// </remarks>
     public bool InMemory(IDebugMemory memory)
@@ -249,7 +250,7 @@ internal sealed partial class SourceMapModule : IDebugModule
         foreach (Statement statement in _statements)
         {
             if (statement.Data) { continue; }
-            if (Holds(memory, statement)) { held++; } else { missed++; }
+            if (Holds(memory, statement) && DocumentsAt(memory, statement.Address)) { held++; } else { missed++; }
             if (held * 2 >= instructions) { return instructions > 0; }
             if (missed * 2 > instructions) { return false; }
         }

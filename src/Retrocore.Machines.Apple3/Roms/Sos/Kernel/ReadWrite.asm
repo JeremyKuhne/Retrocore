@@ -825,8 +825,9 @@ TWRCODE:
 ;;
 ;; Pointers without bit 7 of their X-byte set, and those with X-byte $8F, are left as they are.
 ;;
-;; SOS 1.1's takes the pointer's high byte in A and its X-byte in Y, and leaves it to the caller to store them.
-;; In: X = the pointer's address in page zero, its X-byte at SISTER+1,X
+;; SOS 1.1's leaves it to the caller to load the pointer and to store it.
+;; In: X = the pointer's address in page zero, its X-byte at SISTER+1,X (SOS 1.3)
+;; In: A = the pointer's high byte, Y = its X-byte (SOS 1.1)
 ;; Out: A = the pointer's high byte, Y = its X-byte
 ;; Keeps: X
 ;; See: <FILEIO1>, <READ>, <WRITE>

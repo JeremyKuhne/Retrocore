@@ -49,7 +49,7 @@ internal sealed class SosDriverModules
     private readonly ushort _dibLow;
     private readonly ushort _dibHigh;
     private readonly ushort _bank;
-    private readonly HashSet<(string Name, ushort Dib, byte Bank)> _mapped = [];
+    private readonly HashSet<(string Name, ushort Dib, byte Bank, int Release)> _mapped = [];
 
     /// <summary>
     ///  Gets the discovered console input profile, if one has been loaded.
@@ -92,9 +92,10 @@ internal sealed class SosDriverModules
             if (dib is < 0x2000 or > 0x9FE0) { continue; }
 
             string name = DeviceName(bank, dib);
-            if (!s_sources.TryGetValue(name, out string[]? folders) || !_mapped.Add((name, dib, bank))) { continue; }
-
             int release = _bus.PeekBank(bank, (ushort)(dib + DibRelease)) | (_bus.PeekBank(bank, (ushort)(dib + DibRelease + 1)) << 8);
+            if (!s_sources.TryGetValue(name, out string[]? folders)) { continue; }
+            if (!_mapped.Add((name, dib, bank, release))) { continue; }
+
             foreach (string folder in folders)
             {
                 string root = Path.Join(_drivers, folder, folder + ".asm");

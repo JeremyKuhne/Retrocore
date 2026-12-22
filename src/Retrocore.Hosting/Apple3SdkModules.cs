@@ -352,7 +352,17 @@ internal static class Apple3SdkModules
     /// </summary>
     internal const int SoftCard3PromSize = 0x100;
 
-    private static AssemblyResult Assemble(string path, int origin, int size, string? text = null, string cpu = "Mos6502")
+    /// <summary>
+    ///  Assembles a source.
+    /// </summary>
+    /// <param name="path">The source.</param>
+    /// <param name="origin">Its first address.</param>
+    /// <param name="size">The bytes to assemble it into.</param>
+    /// <param name="text">The text to assemble in the source's place, or null for the file's.</param>
+    /// <param name="cpu">The processor.</param>
+    /// <returns>The result.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult Assemble(string path, int origin, int size, string? text = null, string cpu = "Mos6502")
     {
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(cpu, origin, size)

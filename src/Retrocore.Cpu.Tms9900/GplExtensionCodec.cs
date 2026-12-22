@@ -14,7 +14,7 @@ namespace Retrocore.Cpu.Tms9900;
 ///  <para>
 ///   A general operand's first byte gives its form (Table 3.2). Form I, <c>0aaaaaaa</c>, is one of the first 128 bytes
 ///   of CPU RAM. Otherwise the byte is <c>1XVI</c> and four address bits: X adds an index, a byte after the address
-///   that names the CPU RAM byte whose value is added; V=1 addresses VDP RAM rather than CPU RAM; I=1 reads the
+///   that names the CPU RAM byte where the word to add starts; V=1 addresses VDP RAM rather than CPU RAM; I=1 reads the
 ///   address from CPU RAM, indirectly. Address bits other than <c>1111</c> are the top of a 12-bit address whose low
 ///   byte follows (forms II and III); <c>1111</c> is followed by a 16-bit address (forms IV and V). CPU RAM addresses
 ///   are offsets in CPU RAM as the interpreter keeps it, shown as they are encoded.

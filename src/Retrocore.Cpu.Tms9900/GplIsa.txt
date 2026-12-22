@@ -12,7 +12,7 @@
 # source an immediate, one byte or two by D. Operands are read by GplExtensionCodec. A general operand, GS or GD, is
 # one of Table 3.2's forms I-V and carries its own form in its first byte; the other classes are immediates, B's and
 # CALL's two-byte GROM address, BR's and BS's 13-bit address within the 8K that holds the opcode, MOVE's GROM source
-# and COINC's table. Format 1 writes the GD's bytes before the GS's, the opposite of their order in the text
+# or destination and its VDP register, and COINC's table. Format 1 writes the GD's bytes before the GS's, the opposite of their order in the text
 # (extension-order=2,1).
 #
 # Native syntax keeps the guide's operand forms with $ hexadecimal (Table 3.1's example column): @$7D, *$7D, @$7D($10)
@@ -24,10 +24,12 @@
 # its third and fourth operands. RAND takes its operand always; the guide's default of 255 is written RAND 255.
 #
 # MOVE's other operands are ROM($6000) and ROM($6000($10)) as its GROM source or destination, the index a CPU RAM byte
-# that holds the word to add, and VDP(1) as the first of the VDP registers of its destination.
+# where the word to add starts, and VDP(1) as the first of the VDP registers of its destination.
 #
 # Left out, since the guide gives no byte encoding for them: FMT's format codes (§4.5.4: "encoded by the assembler and
-# placed inline after the FMT op code"), so FMT ends disassembly at its opcode.
+# placed inline after the FMT op code"), so FMT ends disassembly at its opcode. MOVE's VDP register is listed as the
+# guide's syntax has it, VDP(IMM), one byte of 0-7; the console ROM reads a GD there and takes the register's number
+# from its address's low byte, and the GD's other forms don't decode.
 # The guide's macros are not supported either, since they are not instructions of their own but write others: RB, SB
 # and TBR (§4.3, a bit number made a mask for AND, OR and CLOG), POP (§4.4.19), HOME (§4.5.10) and Appendix A's GPL
 # macros ($IF, $WHILE, $FOR, $CASE and the rest); nor is the TOP operand (§3.1.2). A # is optional on any immediate
@@ -168,9 +170,9 @@ Move                 "{},{},{}"             fields=ext,ext,ext extension-order=1
 
 # COINC's opcode is >ED as printed in §4.5.1 and Appendix J, though bit 0 would make it a D form; its GD and GS are
 # followed by a mapping byte and a GROM table's address (Appendix E). I/O, format 8, is a GS then a one-byte immediate
-# (§4.5.9).
+# (§4.5.9); the console ROM reads it as format 1, and GROM 0 has it with S=0 (>F4), its second operand then a GS.
 1110_1101  COINC  Coincidence $1=:general $2=:general $3=:byte $4=:table
-1111_0110  IO     Io         $1=:general $2=:byte
+1111_01S0  IO     Io         $1=:general $2=S:source
 
 # Format 9, MOVE (§4.4.20): 001RVCIN, then the count, the GD and the GS. N=1 makes the count a two-byte immediate, else
 # a GS. R=1 makes the destination a GD, or with V=1 a VDP register; R=0 makes it a GROM address, indexed with V=1. C=1

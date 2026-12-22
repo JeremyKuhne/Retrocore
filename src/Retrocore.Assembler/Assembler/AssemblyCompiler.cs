@@ -357,6 +357,7 @@ internal static partial class AssemblyCompiler
 
         // The widest CPU bounds sections and counters; each instruction is also bounded by its own CPU (see Layout).
         InstructionSet widest = codes;
+        bool sizesByConstants = codes.Extensions?.SizesByConstants == true;
         if (IsBanked(codes)) { symbols.BankPcWidth = codes.PcWrapBits; }
         foreach (InstructionSet set in cpuSettings ?? [])
         {
@@ -367,11 +368,13 @@ internal static partial class AssemblyCompiler
             }
 
             if (IsBanked(set)) { symbols.BankPcWidth = Math.Max(symbols.BankPcWidth ?? 0, set.PcWrapBits); }
+            sizesByConstants |= set.Extensions?.SizesByConstants == true;
         }
 
         smartConstants?.BankPcWidth = symbols.BankPcWidth;
-        symbols.TrackLayoutConstants = symbols.BankPcWidth.HasValue
-            && project.Statements.Any(statement => statement.Dialect == AssemblyDialect.Ca65);
+        symbols.TrackLayoutConstants = sizesByConstants
+            || (symbols.BankPcWidth.HasValue
+                && project.Statements.Any(statement => statement.Dialect == AssemblyDialect.Ca65));
 
         int addressSpace = InstructionEncoding.AddressSpace(widest);
         int imageBankSize = AssemblyAddressRange.BankSize(widest);
@@ -1083,7 +1086,7 @@ internal static partial class AssemblyCompiler
             default:
                 if (codes.HasOpcodePatterns)
                 {
-                    encoding = LayoutPattern(codes, matcher, ref statement, project, out length);
+                    encoding = LayoutPattern(codes, matcher, ref statement, project, symbols, address, out length);
                     break;
                 }
 

@@ -891,11 +891,13 @@ CPU RAM or VDP RAM:
 | `@a` | CPU RAM at `a`, an offset in the interpreter's CPU RAM. |
 | `*a` | Indirect: the address is in CPU RAM at `a`. |
 | `RAM(a)` `RAM(@a)` | VDP RAM at `a`, and VDP RAM at the address in CPU RAM at `a`. |
-| `@a(i)` `*a(i)` `RAM(a(i))` `RAM(@a(i))` | Indexed: the byte in CPU RAM at `i`, a number, is added. |
+| `@a(i)` `*a(i)` `RAM(a(i))` `RAM(@a(i))` | Indexed: the word in CPU RAM at `i` is added. |
 
 The address's text picks its encoding (the guide's forms I-V): a number takes the shortest form that holds it,
-unless written in hexadecimal with three digits (at least the 12-bit form) or four (the 16-bit form), and any other
-expression takes the 16-bit form, since its value is not known when the instruction's length is. The disassembler
+unless written in hexadecimal with three digits (at least the 12-bit form) or four (the 16-bit form). An expression of
+constants defined earlier in the source takes the shortest form for its value, and any other, as with a label, the
+16-bit form, since its value is not known when the instruction's length is. An index `i` is a number or constants
+defined earlier. The disassembler
 writes the digits of the form it read, so its text assembles back to the same bytes.
 
 Format 1 instructions take a source then a destination, as `ADD 3,@$4A`; a plain value is an immediate, one byte, or two

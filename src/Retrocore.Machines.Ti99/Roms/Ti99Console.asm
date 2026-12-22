@@ -46,7 +46,7 @@ ValueStackLimit = $831A
 ;; TI BASIC: the string space that <CallServices> found.
 NewString = $831C
 
-;; TI BASIC: an ERROR_ or REQUEST_ value for <BasicServices>, or 0 for the program's end.
+;; TI BASIC: an ERROR_ or REQUEST_ value for <BasicServices>, or 0, as when the program ends.
 BasicError = $8322
 BasicRequest = BasicError + 1
 
@@ -253,7 +253,7 @@ TIMER_INTERRUPT = 3
 ;; From the CRU's base 0: the key row that the ALPHA LOCK key is in.
 ALPHA_LOCK_INPUT = 7
 
-;; From the CRU's base 0: an input with nothing on it.
+;; From the CRU's base 0: the interrupt mask of an input with nothing on it.
 UNUSED_INTERRUPT = 12
 
 ;; The output that reads the ALPHA LOCK key.
@@ -838,8 +838,8 @@ QuitKeysMask:
 
 ;; GPL's MUL: the product, twice the operands' size, goes to the destination and what follows it.
 ;;
-;; A byte source of $80 or more is taken as negative, though the instruction is unsigned: the product's high byte is
-;; then too small by the destination.
+;; A byte source of $80 or more is taken as negative, though the instruction is unsigned: the product's high byte
+;; then has the destination subtracted from it.
 .proc OpMultiply
     mov  R2, R8
     movb R5, R5
@@ -865,7 +865,8 @@ QuitKeysMask:
 ;; GPL's DIV: divides the destination, twice the operands' size, and stores the quotient, then the remainder.
 ;;
 ;; It sets the overflow bit when the quotient doesn't fit a word. A byte's quotient over $FF loses its high byte
-;; without setting it. A byte divisor of $80 or more is taken as $FF80 or more. The status' other bits are lost.
+;; without setting it. A byte divisor of $80 or more is taken as $FF80 or more, and a
+;; byte's dividend of $8000 or more always overflows. The status' other bits are lost.
 .proc OpDivide
     movb R5, @GplStatus
     mov  R2, R8
@@ -1713,8 +1714,8 @@ QuitKeysMask:
     jmp  OpMove::Done
 .endproc
 
-;; Reads one of MOVE's addresses, by the opcode's bits, of which it shifts one out of R9, and a second when the
-;; first is 0.
+;; Reads one of MOVE's addresses, by the opcode's bits, of which it shifts one out of R9. When that is 0, the next
+;; says whether the address in GROM is indexed, and is left in R9 as 0.
 ;;
 ;; In: R4 = 0; R9 = the opcode's bits at the top.
 ;; Out: R1 = the address; R4 = 0 for CPU memory, 1 for GROM or 2 for VDP RAM.
@@ -2546,8 +2547,8 @@ InputOutputTable:
     .dbyt VerifyTape::ReadTape
     .dbyt VerifyTape
 
-;; <OpXml>'s tables: two in this ROM, then those of the memory expansion, the peripherals' ROMs, cartridges, the
-;; memory expansion again and the scratchpad.
+;; <OpXml>'s tables: two in this ROM, then those of the memory expansion, the peripherals' ROMs, cartridges,
+;; $8000, the memory expansion again and the scratchpad.
 XmlTables:
     .dbyt XmlTable0
     .dbyt XmlTable1

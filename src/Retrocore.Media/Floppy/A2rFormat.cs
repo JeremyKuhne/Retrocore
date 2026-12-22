@@ -14,8 +14,8 @@ namespace Retrocore.Media.Floppy;
 ///   8-inch disks in both densities and high-density disks in MFM. A track's sectors are its revolutions' together:
 ///   a sector is one copy a revolution read, matched to the others by its ID and its place on the track; the first
 ///   copy whose data CRC matched is taken, and when none did, the copy most revolutions agree on, the first read on a
-///   tie, which reads with a CRC error. An ID field that never read with a good CRC, or that no data field followed, is left out and counted
-///   (<see cref="A2rTrack"/>).
+///   tie, which reads with a CRC error. An ID field that never read with a good CRC, or that no data field followed,
+///   is left out and counted (<see cref="A2rTrack"/>).
 ///  </para>
 ///  <para>
 ///   A drive stepped in quarter tracks gives each whole track's captures at a location that is a multiple of four;
@@ -28,6 +28,9 @@ public static class A2rFormat
     // A revolution in nanoseconds at 300 rpm, or 360 for an 8-inch drive, when nothing else gives one.
     private const double NominalRevolution = 200_000_000;
     private const double EightInchRevolution = 166_666_667;
+
+    // Reads of a mark closer than this, in nanoseconds, are one read.
+    private const double SameMark = 1_000_000;
 
     // How close two copies of a sector are on the track, in revolutions.
     private const double SamePlace = 0.02;
@@ -174,8 +177,8 @@ public static class A2rFormat
         return Wrap(around[around.Count / 2]);
     }
 
-    // A capture's revolution in nanoseconds: the median time between reads of the same ID with a good CRC, which the
-    // flux itself measures; else the loop point version 2 gives; else the spacing of two index pulses; else the drive's
+    // A capture's revolution in nanoseconds: the median time between reads of the same ID with a good ID CRC, which the
+    // flux itself measures (reads under a millisecond apart are one mark that two decoding passes found); else the loop point version 2 gives; else the spacing of two index pulses; else the drive's
     // speed. An index time alone is not a revolution: it is measured from the capture's start, which need not be at
     // the index ("RWCP Chunk", Index Signals).
     private static double Revolution(A2rImage a2r, A2rCapture capture, List<FluxSector> found, double tick)
@@ -186,7 +189,11 @@ public static class A2rFormat
             .GroupBy(sector => (sector.Track, sector.Side, sector.Sector, sector.SizeCode, sector.DoubleDensity)))
         {
             double[] times = [.. id.Select(sector => sector.Time).Order()];
-            for (int at = 1; at < times.Length; at++) { spans.Add(times[at] - times[at - 1]); }
+            for (int at = 1; at < times.Length; at++)
+            {
+                double span = times[at] - times[at - 1];
+                if (span >= SameMark) { spans.Add(span); }
+            }
         }
 
         if (spans.Count != 0)
@@ -197,9 +204,15 @@ public static class A2rFormat
 
         if (capture.RevolutionTicks is { } given) { return given * tick; }
         uint[] index = capture.IndexTicks;
-        if (a2r.HardSectors == 0 && index.Length >= 2) { return (index[1] - index[0]) * tick; }
-        return a2r.DriveType == 6 ? EightInchRevolution : NominalRevolution;
+        if (a2r.HardSectors == 0 && index.Length >= 2 && index[1] > index[0])
+        {
+            return ((double)index[1] - index[0]) * tick;
+        }
+
+        return Nominal(a2r);
     }
+
+    private static double Nominal(A2rImage a2r) => a2r.DriveType == 6 ? EightInchRevolution : NominalRevolution;
 
     private static double Wrap(double place) => place - Math.Floor(place);
 

@@ -220,11 +220,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         get => _cartridgePort;
         set
         {
-            if (_dragon && value is not (null or CocoCartridge))
-            {
-                throw new ArgumentException("Of the Color Computer's paks, a Dragon takes only ROM packs.", nameof(value));
-            }
-
+            ThrowIfNotTaken(value);
             _cartridgePort = value;
             _rs232InPort = value as CocoRs232Pak;
             _diskControllerInPort = value as CocoDiskController;
@@ -263,7 +259,9 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     /// <exception cref="InvalidOperationException">
     ///  Another pak is in the cartridge port, without a Multi-Pak, or the Multi-Pak has no free slot.
     /// </exception>
-    /// <exception cref="ArgumentException">The pak is in another of the Multi-Pak's slots already.</exception>
+    /// <exception cref="ArgumentException">
+    ///  The pak is in another of the Multi-Pak's slots already, or the machine is a Dragon.
+    /// </exception>
     /// <remarks>
     ///  <para>
     ///   Setting it replaces the controller where it is; a Multi-Pak takes a new one in slot 4, as its owner's manual
@@ -301,7 +299,9 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     /// <exception cref="InvalidOperationException">
     ///  Another pak is in the cartridge port, without a Multi-Pak, or the Multi-Pak has no free slot.
     /// </exception>
-    /// <exception cref="ArgumentException">The pak is in another of the Multi-Pak's slots already.</exception>
+    /// <exception cref="ArgumentException">
+    ///  The pak is in another of the Multi-Pak's slots already, or the machine is a Dragon.
+    /// </exception>
     /// <remarks>
     ///  <para>
     ///   Setting it replaces the pak where it is; a Multi-Pak takes a new one in slot 1, or the first free slot.
@@ -719,6 +719,14 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         return CartridgeRom is { } cartridge ? cartridge.Read(address - 0xC000) : _floating;
     }
 
+    private void ThrowIfNotTaken(CocoPak? pak)
+    {
+        if (_dragon && pak is not (null or CocoCartridge))
+        {
+            throw new ArgumentException("Of the Color Computer's paks, a Dragon takes only ROM packs.", nameof(pak));
+        }
+    }
+
     // The pak of a kind in the port, or in a Multi-Pak's slots, the first of several.
     private T? Find<T>()
         where T : CocoPak
@@ -744,6 +752,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     private void Replace(CocoPak? current, CocoPak? replacement, int preferredSlot)
     {
         if (ReferenceEquals(current, replacement)) { return; }
+        ThrowIfNotTaken(replacement);
         if (CartridgePort is CocoMultiPak multiPak)
         {
             int slot = current is null ? 0 : multiPak.SlotOf(current);

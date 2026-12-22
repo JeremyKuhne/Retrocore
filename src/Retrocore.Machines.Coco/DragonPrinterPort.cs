@@ -14,7 +14,7 @@ namespace Retrocore.Machines.Coco;
 ///  <para>
 ///   From <i>Inside the Dragon</i>, section 8.4.2. An inverting buffer drives the strobe, so the program strobes by
 ///   setting PA1 and clearing it again, and the printer takes the character as PA1 rises. PA1 before the program has made
-///   it an output, as after a reset, is not a strobe.
+///   it an output, as after a reset, is ignored here, though the board's pull-up would strobe a real printer then.
 ///  </para>
 ///  <para>
 ///   This printer is always ready, so PB0 reads 0. It acknowledges each character with a low pulse on CA1, one cycle

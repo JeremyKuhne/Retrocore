@@ -199,7 +199,7 @@ public class DragonMachineTests
     }
 
     /// <summary>
-    ///  The configuration refuses RAM, a VDG and ROMs the machine never had.
+    ///  The configuration refuses RAM, a VDG, ROMs and paks the machine never had.
     /// </summary>
     [TestMethod]
     public void RefusesWhatDoesNotFit()
@@ -259,6 +259,22 @@ public class DragonMachineTests
         CocoMachineTests.Screen(machine).Should().Contain(" 42");
         Encoding.ASCII.GetString((machine.Bus.Printer ?? throw new InvalidOperationException()).Device.Held)
             .Should().Be("10 PRINT 6*7\r");
+    }
+
+    /// <summary>
+    ///  <c>SOUND</c> strobes the printer, as its middle level sets PA1 with the DAC's bits.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void SoundStrobesThePrinter()
+    {
+        CocoMachine machine = Booted();
+        DragonPrinterPort printer = machine.Bus.Printer ?? throw new InvalidOperationException("A Dragon has a printer port.");
+        CocoMachineTests.Type(machine, "PRINT 1\r");
+        printer.Device.Written.Should().Be(0);
+        printer.Device.Held.ToArray().Should().BeEmpty();
+        CocoMachineTests.Type(machine, "SOUND 200,2\r");
+        printer.Device.Held.ToArray().Should().NotBeEmpty();
     }
 
     /// <summary>

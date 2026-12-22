@@ -283,13 +283,18 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The sources of the console's ROM and of the RS232 card's, for each ROM that is the one its source assembles
-    ///   to.
+    ///   The sources of the console's ROM and of the disk controller's and the RS232 card's, for each ROM that is the
+    ///   one its source assembles to.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         Ti99SdkModules.AddConsole(debug, directory, _machine.Console.Bus.Rom);
+        if (_machine.DiskController is { } disk)
+        {
+            Ti99SdkModules.AddDisk(debug, directory, disk.DsrRom.Span);
+        }
+
         if (_machine.ExpansionBox?.Cards.OfType<Ti99Rs232Card>().FirstOrDefault() is { } card)
         {
             Ti99SdkModules.AddRs232(debug, directory, card.DsrRom.Span);
@@ -467,15 +472,15 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             DisksText(),
             "The disk controller card in the expansion box, from the launch's diskController option or its disks "
                 + "(DSK1-DSK3, .dsk sector dumps or DMK), with MAME's ti99_fdc DSR ROM in romDirectory "
-                + "or its ti99_fdc or ti99_4a folder.",
+                + "or its ti99_fdc or ti99_4a folder, or else the SDK's build of it.",
             [.. _machine.DiskController?.Drives.Select(drive => drive.Id) ?? []]),
         new(
             "rs232",
             "RS232",
             Rs232Text(),
             "The RS232 card in the expansion box, from the launch's rs232Card option, with MAME's ti99_rs232 DSR ROM "
-                + "in romDirectory or its ti99_rs232 or ti99_4a folder, or else the SDK's build of it: two TMS 9902 serial ports whose characters go "
-                + "to the file Record names, and a parallel port.",
+                + "in romDirectory or its ti99_rs232 or ti99_4a folder, or else the SDK's build of it: two TMS 9902 "
+                + "serial ports whose characters go to the file Record names, and a parallel port.",
             [.. _machine.Rs232Cards.SelectMany(card => card.Ports).Select(port => port.Device.Id)]),
         new(
             "speech",

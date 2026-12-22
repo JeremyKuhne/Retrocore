@@ -446,14 +446,15 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The TI-99/4A's console ROM source passes the lint as the editor runs it.
+    ///  The TI-99/4A's ROM sources pass the lint as the editor runs it.
     /// </summary>
     [TestMethod]
     public void Ti99DocumentationIsCleanInTheEditor()
     {
         string folder = Path.Join(s_inputs, "Ti99");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().Contain(["Ti99Console.asm", "Ti99Rs232.asm"]);
+        string[] names = [.. sdk.Select(analysis => Path.GetFileName(analysis.Root))];
+        names.Should().Contain(["Ti99Console.asm", "Ti99Disk.asm", "Ti99Rs232.asm"]);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
     }

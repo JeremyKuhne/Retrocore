@@ -477,9 +477,9 @@ public class Ti99DebugTargetTests
 
     /// <summary>
     ///  A launch's <c>disks</c> put the disk controller card in the expansion box with its DSR ROM from MAME's
-    ///  <c>ti99_fdc</c> set, the chip with the <c>&gt;AA</c> header at <c>&gt;4000</c>; DSK1-DSK3 are devices that take
-    ///  sector dumps; the set may be in the console's folder, and without it, or with disks but no controller, the
-    ///  launch is refused.
+    ///  <c>ti99_fdc</c> set, the chip with the <c>&gt;AA</c> header at <c>&gt;4000</c>; DSK1-DSK3 are devices that
+    ///  take sector dumps. The set may be in the console's folder; without it the SDK's build is the ROM, but half of
+    ///  it, none for a launch that asks for dumps, and disks with no controller are refused.
     /// </summary>
     [TestMethod]
     public void DisksBringTheDiskController()
@@ -502,8 +502,8 @@ public class Ti99DebugTargetTests
             });
 
             target.InstalledDevices.Select(device => device.Id).Should().Equal("cs1", "cs2", "dsk1", "dsk2", "dsk3");
-            Ti99DebugTarget.LoadDiskDsr(folder)[0].Should().Be(0xAA, "U27 holds the header here");
-            Ti99DebugTarget.LoadDiskDsr(folder)[0x1000].Should().Be(0x11);
+            Ti99DebugTarget.LoadDiskDsr(folder, build: false)[0].Should().Be(0xAA, "U27 holds the header here");
+            Ti99DebugTarget.LoadDiskDsr(folder, build: false)[0x1000].Should().Be(0x11);
             target.Hardware()[9].Value.Should().Be("DSK1: empty, DSK2: volume.dsk, DSK3: empty");
             target.Hardware()[9].Devices.Should().Equal("dsk1", "dsk2", "dsk3");
             target.Hardware()[4].Value.Should().Be("256 bytes of RAM, 16 KB of video RAM", "no 32K card was asked for");
@@ -526,7 +526,9 @@ public class Ti99DebugTargetTests
             contradiction.Should().Throw<ArgumentException>().WithMessage("disks go in*diskController*");
             File.Move(Path.Join(set, "fdc_dsr.u26"), Path.Join(folder, "ti99_4a", "fdc_dsr.u26"));
             File.Move(Path.Join(set, "fdc_dsr.u27"), Path.Join(folder, "ti99_4a", "fdc_dsr.u27"));
-            Ti99DebugTarget.LoadDiskDsr(folder)[0].Should().Be(0xAA, "the set may sit with the console's dumps");
+            Ti99DebugTarget.LoadDiskDsr(folder, build: false)[0]
+                .Should().Be(0xAA, "the set may sit with the console's dumps");
+
             File.Delete(Path.Join(folder, "ti99_4a", "fdc_dsr.u27"));
             Action missing = () => Ti99DebugTarget.Launch(new JsonObject
             {
@@ -534,7 +536,19 @@ public class Ti99DebugTargetTests
                 ["diskController"] = true
             });
 
-            missing.Should().Throw<ArgumentException>().WithMessage("*fdc_dsr.u27 is missing*");
+            missing.Should().Throw<ArgumentException>().WithMessage("*fdc_dsr.u27 is missing*", "half the set is there");
+            File.Delete(Path.Join(folder, "ti99_4a", "fdc_dsr.u26"));
+            Action dumps = () => Ti99DebugTarget.Launch(new JsonObject
+            {
+                ["romDirectory"] = folder,
+                ["roms"] = "dumps",
+                ["diskController"] = true
+            });
+
+            dumps.Should().Throw<ArgumentException>().WithMessage("*fdc_dsr.u26 is missing*");
+            Ti99DebugTarget.LoadDiskDsr(folder, build: true).Should().Equal(
+                Ti99SdkModules.BuildDisk(),
+                "the SDK's build takes a missing set's place");
         }
         finally
         {

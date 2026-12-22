@@ -9,7 +9,8 @@ using Retrocore.Machines.Ti99;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native sources for the TI-99/4A's console ROM and its RS232 card's, byte-identical to the chips.
+///  The SDK's native sources for the ROMs of the TI-99/4A's console, disk controller and RS232 card,
+///  byte-identical to the chips.
 /// </summary>
 internal static class Ti99SdkModules
 {
@@ -17,6 +18,11 @@ internal static class Ti99SdkModules
     ///  Gets the console ROM's source file name.
     /// </summary>
     internal const string ConsoleSource = "Ti99Console.asm";
+
+    /// <summary>
+    ///  Gets the disk controller's DSR ROM's source file name.
+    /// </summary>
+    internal const string DiskSource = "Ti99Disk.asm";
 
     /// <summary>
     ///  Gets the RS232 card's DSR ROM's source file name.
@@ -49,6 +55,24 @@ internal static class Ti99SdkModules
     internal static AssemblyResult AssembleConsole(string path) => Assemble(path, 0, Ti99Bus.RomSize);
 
     /// <summary>
+    ///  Assembles the disk controller's DSR ROM.
+    /// </summary>
+    /// <param name="path">The <c>Ti99Disk.asm</c> source.</param>
+    /// <returns>The 8K assembly, from <c>&gt;4000</c>, byte-identical to the card's two chips.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleDisk(string path) =>
+        Assemble(path, Ti99PeripheralCard.DsrStart, Ti99PeripheralCard.DsrSpace);
+
+    /// <summary>
+    ///  Builds the disk controller's DSR ROM.
+    /// </summary>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <returns>The ROM's 8 KB from <c>&gt;4000</c>.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static byte[] BuildDisk(string? directory = null) =>
+        AssembleDisk(Path.Join(SourceDirectory(directory), DiskSource)).Sections[0].Bytes.ToArray();
+
+    /// <summary>
     ///  Assembles the RS232 card's DSR ROM.
     /// </summary>
     /// <param name="path">The <c>Ti99Rs232.asm</c> source.</param>
@@ -74,6 +98,15 @@ internal static class Ti99SdkModules
     /// <param name="rom">The console's ROM.</param>
     internal static void AddConsole(DebugInfo debug, string? directory, ReadOnlySpan<byte> rom) =>
         Add(debug, Path.Join(SourceDirectory(directory), ConsoleSource), AssembleConsole, Ti99MemoryArea.Rom, rom);
+
+    /// <summary>
+    ///  Adds the disk controller's source when the SDK's build of it is the ROM the card has.
+    /// </summary>
+    /// <param name="debug">The debug information.</param>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <param name="rom">The card's DSR ROM.</param>
+    internal static void AddDisk(DebugInfo debug, string? directory, ReadOnlySpan<byte> rom) =>
+        Add(debug, Path.Join(SourceDirectory(directory), DiskSource), AssembleDisk, Ti99MemoryArea.DiskDsr, rom);
 
     /// <summary>
     ///  Adds the RS232 card's source when the SDK's build of it is the ROM the card has.

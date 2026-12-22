@@ -294,8 +294,8 @@ internal sealed partial class DebugSession
 
     private bool BreaksOn(byte filterBit) => (_filterMask & filterBit) != 0;
 
-    // Adds modules for code the machine has loaded, such as SOS's drivers, and binds the source breakpoints again so
-    // lines in that code stop; each binding the editor shows is updated.
+    // Adds modules for code the machine has loaded, such as SOS's drivers, and binds the source and function
+    // breakpoints again so lines and names in that code stop; each binding the editor shows is updated.
     private void AddLoadedModules()
     {
         if (_target is null) { return; }
@@ -313,6 +313,8 @@ internal sealed partial class DebugSession
                 });
             }
         }
+
+        RebindFunctionBreakpoints();
     }
 
     // Binds the function breakpoints again, as when the hints file's names change, and updates each binding the

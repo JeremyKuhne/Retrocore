@@ -549,16 +549,14 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <remarks>
     ///  <para>
     ///   What plays the ROM's part: the boot ROM, SOS's kernel from $B800 up, and Business BASIC's interpreter, from
-    ///   $5200, while it is in memory. Invokable modules and drivers, in the switchable banks, are machine code: below
-    ///   <c>$A000</c> the interpreter counts only while its own bank is in the window, not a module's that PERFORM or
-    ///   EXFN switched in.
+    ///   $5200 or $5500, while it is in memory. Invokable modules and drivers, in the switchable banks, are machine
+    ///   code: below <c>$A000</c> the interpreter counts only while its own bank is in the window, not a module's that
+    ///   PERFORM or EXFN switched in.
     ///  </para>
     /// </remarks>
     public override bool InRom(uint address) => ReadArea(address) is Apple3MemoryArea.Rom
         || address >= SosKernelStart
-        || (address is >= Apple3SdkModules.BusinessBasicOrigin and < BusinessBasicEnd
-            && BusinessBasicActive
-            && (address >= SwitchableEnd || BusinessBasicInWindow));
+        || (address >= Apple3SdkModules.BusinessBasicOrigin && InBusinessBasic(address));
 
     /// <inheritdoc/>
     /// <exception cref="ArgumentException">The address reads ROM, I/O or nothing.</exception>
@@ -592,9 +590,9 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     ///  <para>
     ///   The boot ROM's source, <c>BootRom.asm</c>, applies where the ROM is mapped. SOS 1.3's kernel,
     ///   <c>Sos/SosKernel.asm</c>, applies wherever memory holds its bytes: the loader and INIT while they run, and
-    ///   the rest of the kernel in the system bank once the loader has moved it there. Business BASIC 1.23's
-    ///   interpreter, <c>BusinessBasic/BusinessBasic.asm</c>, applies where SOS loaded it, at <c>$5200</c> in the bank
-    ///   the window shows while it runs.
+    ///   the rest of the kernel in the system bank once the loader has moved it there. Business BASIC's
+    ///   interpreter, <c>BusinessBasic/BusinessBasic.asm</c>, 1.23 or 1.1, applies where SOS loaded it, at <c>$5200</c>
+    ///   or <c>$5500</c> in the bank the window shows while it runs.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -625,23 +623,30 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
             _sosDrivers = new SosDriverModules(this, sos, Path.Join(roms, "Sos", "Drivers"));
         }
 
-        // Business BASIC runs where SOS loaded it, at $5200 in the bank the window shows while it runs.
+        // Business BASIC runs where SOS loaded it, in the bank the window shows while it runs. 1.23 is first, so a
+        // name both versions define is 1.23's until AddLoadedModules finds 1.1 in memory.
         string basic = Path.Join(roms, "BusinessBasic", "BusinessBasic.asm");
         if (File.Exists(basic))
         {
-            AssemblyResult business = Apple3SdkModules.AssembleBusinessBasic(basic);
-            debug.Add(new SourceMapModule(business, area: null));
-            AddBusinessBasic(business);
+            AssemblyResult latest = Apple3SdkModules.AssembleBusinessBasic(basic);
+            AddBusinessBasic(debug, latest, Apple3SdkModules.BusinessBasicOrigin, Apple3SdkModules.BusinessBasicSize);
+            AssemblyResult first = Apple3SdkModules.AssembleBusinessBasic11(basic);
+            AddBusinessBasic(debug, first, Apple3SdkModules.BusinessBasic11Origin, Apple3SdkModules.BusinessBasic11Size);
         }
     }
 
     /// <inheritdoc cref="IProgramService.AddLoadedModules"/>
     /// <remarks>
     ///  <para>
-    ///   SOS's drivers map to the SDK's sources as SOS loads them.
+    ///   SOS's drivers map to the SDK's sources as SOS loads them, and names both versions of Business BASIC define
+    ///   become those of the one in memory.
     ///  </para>
     /// </remarks>
-    public override bool AddLoadedModules(DebugInfo debug) => _sosDrivers?.Scan(debug) ?? false;
+    public override bool AddLoadedModules(DebugInfo debug)
+    {
+        bool added = _sosDrivers?.Scan(debug) ?? false;
+        return PreferActiveBusiness(debug) || added;
+    }
 
     /// <inheritdoc cref="IInputService.Key"/>
     public override bool Key(int code) => ((IKeyboard)_machine).Type(code);

@@ -317,6 +317,28 @@ internal static class Apple3SdkModules
     internal const int BusinessBasicSize = 25963;
 
     /// <summary>
+    ///  Assembles Business BASIC 1.1's interpreter, the SOS.INTERP file, from its header at <c>$54F2</c>.
+    /// </summary>
+    /// <param name="path">The <c>BusinessBasic.asm</c> source.</param>
+    /// <returns>The file.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleBusinessBasic11(string path) => Assemble(
+        Path.Join(Path.GetDirectoryName(path), "_VERSION_110.asm"),
+        BusinessBasic11Origin,
+        BusinessBasic11Size,
+        $"VERSION = 110\n.include \"{Path.GetFileName(path)}\"\n");
+
+    /// <summary>
+    ///  Where Business BASIC 1.1's SOS.INTERP starts: its 14-byte header, before the code it loads at <c>$5500</c>.
+    /// </summary>
+    internal const int BusinessBasic11Origin = 0x54F2;
+
+    /// <summary>
+    ///  The size of Business BASIC 1.1's SOS.INTERP file.
+    /// </summary>
+    internal const int BusinessBasic11Size = 25600;
+
+    /// <summary>
     ///  Assembles the SoftCard ///'s 256-byte address mapping PROM.
     /// </summary>
     /// <param name="path">The <c>SoftCard3Prom.asm</c> source.</param>

@@ -51,7 +51,8 @@ internal sealed class RangeModule(IDebugModule inner, AssemblyResult result, Enu
     public bool Covers(uint address) => InRange(address) && inner.Covers(address);
 
     /// <inheritdoc/>
-    public bool DocumentsAt(uint address) => InRange(address);
+    public bool DocumentsAt(IDebugMemory memory, uint address) =>
+        InRange(address) && inner.DocumentsAt(memory, address);
 
     /// <inheritdoc/>
     public DebugPosition? Position(IDebugMemory memory, uint address) =>

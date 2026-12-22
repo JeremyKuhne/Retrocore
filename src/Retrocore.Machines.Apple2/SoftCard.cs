@@ -24,7 +24,7 @@ namespace Retrocore.Machines.Apple2;
 ///   The Apple's RESET turns the card off, and the Z80 starts from zero at the first switch after it.
 ///  </para>
 /// </remarks>
-public sealed class SoftCard : Z80Card
+public sealed class SoftCard : Z80Card, IApple2SlotCard
 {
     // The Apple page each Z80 4K page reads: $0-$A shift up by $1000, $B-$D reach the high ROM or language card,
     // $E the I/O page and $F the zero page.
@@ -116,4 +116,16 @@ public sealed class SoftCard : Z80Card
 
     /// <inheritdoc/>
     protected internal override void HostWrite(ushort address, byte value) => _host.Write(address, value);
+
+    /// <inheritdoc/>
+    Apple2SlotPage IApple2SlotCard.Page => Apple2SlotPage.None;
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.PeekPage(byte offset) => 0xFF;
+
+    /// <inheritdoc/>
+    void IApple2SlotCard.WritePage(byte offset, byte value) => Switch();
+
+    /// <inheritdoc/>
+    void IApple2SlotCard.Reset() => Reset();
 }

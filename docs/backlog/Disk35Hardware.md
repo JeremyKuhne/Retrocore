@@ -1,8 +1,8 @@
 # Backlog: the 3.5 controller at the hardware level
 
 Status: **in progress since 2026-12-22.** Phases 1 to 5 are built: `Apple2SuperDriveCard` runs Apple's firmware, which
-finds its two SuperDrives and reads, writes and formats 400K, 800K, 720K and 1440K disks in them. Booting ProDOS 8
-through it is not tested yet.
+finds its two SuperDrives and reads, writes and formats 400K, 800K, 720K and 1440K disks in them. ProDOS 8 boots
+through it on an Apple IIgs; booting it on a IIe is not tested yet.
 `Apple2Bus.InstallSuperDrive` puts it in a slot; no launch option does yet.
 The compatible card is built (see [Apple2.md](../Apple2.md#debugging), "The 3.5 disk controller"). This plan is for a
 second mode that runs Apple's own EPROM on an emulated card, for full fidelity: real timing, the diagnostics, the
@@ -162,8 +162,8 @@ The card caches a track (18 slots at $1000-$33FF) and reads ahead after a miss.
 - `ReadWriteTagged`'s media check indexes `MediaKind` by a leftover Y, effectively drive 1's.
 - Should the hardware mode support UniDisk 3.5s on the bus (`Bus::PassCommand`, $F812)? That is a second processor
   per drive.
-- A IIgs is not a Retrocore machine yet, so its paths ($C036 speed, `[dp],Y` transfers) would be tested only once one
-  is.
+- The host firmware's IIgs paths ($C036 speed, `[dp],Y` transfers) are tested only by ProDOS 8 starting, saving and
+  running a program on an Apple IIgs with ROM 01 and 03 (`Apple2gsSlotTests`), not one by one.
 
 ## Not part of this
 

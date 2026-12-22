@@ -32,5 +32,10 @@ public enum Apple2gsMemoryArea
     /// <summary>
     ///  The soft switches and device registers of <c>$C000</c>-<c>$C0FF</c>.
     /// </summary>
-    Io
+    Io,
+
+    /// <summary>
+    ///  A card's ROM, registers or RAM, in its slot's page or at <c>$C800</c>-<c>$CFFF</c>.
+    /// </summary>
+    Card
 }

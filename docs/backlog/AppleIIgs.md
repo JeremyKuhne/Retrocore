@@ -1,8 +1,8 @@
 # Backlog: the Apple IIgs
 
 Status: **in progress**, proposed 2026-12-18 and started 2026-12-21. The ROM sets are in the plans repository, and
-phases 2 to 5 are done: the core machine, its keyboard and mouse, Super Hi-Res, and sound; of phase 6 the drives are
-done, and the slots are next ([Progress](#progress)). The proposed decisions below go ahead as written unless Jeremy
+phases 2 to 6 are done: the core machine, its keyboard and mouse, Super Hi-Res, sound, the drives and the slots. The
+debugger and the launch are next ([Progress](#progress)). The proposed decisions below go ahead as written unless Jeremy
 changes them; each phase ends in a review.
 
 The Apple IIgs (1986) is an Apple IIe and a 16-bit computer on one board. A WDC 65C816 runs at 2.8 MHz from fast RAM
@@ -24,7 +24,7 @@ runs SingleStepTests' 65816 fixtures where a developer supplies them (five group
 debugger steps it and disassembles mapped program banks, and native assembly supports it. The Apple II machine has the
 IIe's memory, soft switches, video and timing, Disk II, the mouse card, ProFile, the SmartPort side of the 3.5
 controller and the Mockingboard. The real 3.5 controller's EPROM, an SDK source, has "65816 paths for the IIgs"
-([Apple2.md](../Apple2.md)) that nothing exercises yet ([Disk35Hardware.md](Disk35Hardware.md)). The [Macintosh
+([Apple2.md](../Apple2.md)), which `Apple2gsSlotTests` exercises ([Disk35Hardware.md](Disk35Hardware.md)). The [Macintosh
 plan](Macintosh.md) proposes the IWM, the Sony 3.5-inch drive in `Chips`, the Macintosh clock chip and ADB devices;
 the IIgs needs the same parts and shares them. What is new is the FPI and Mega II's memory map, shadowing and timing,
 Super Hi-Res, the DOC, the ADB microcontroller (and a 740-family core to run its firmware), and the machine.
@@ -227,7 +227,6 @@ What is missing:
 - the 740 core and the ADB microcontroller; the ADB keyboard and mouse;
 - the IWM's Disk II and 3.5-inch modes behind the Disk Interface register;
 - the clock chip and its battery RAM file;
-- a slot-card interface shared by both Apple II buses;
 - the Toolbox's and GS/OS's call names in the debugger.
 
 ## Evidence
@@ -255,8 +254,8 @@ What is missing:
 - **ROM sets** (phase 0, 2026-12-21): MAME 0.289's `apple2gs`, `apple2gsr1` and `apple2gsr0`, which MAME verifies, in
   the plans repository's `RetroCore/assets/apple2gs-roms`.
 - **Memory and time** (phase 2): `Apple2gsBus`, `MegaII`, `Apple2gsClock` and a machine that steps the 65C816 on them.
-  Phase 2 starts before the rest of phases 0 and 1, whose parts it does not need; the shared slot-card interface waits
-  for the slots (phase 6).
+  Phase 2 starts before the rest of phases 0 and 1, whose parts it does not need; the shared slot-card interface came
+  with the slots (phase 6).
 - **Registers and interrupts** (phase 2): the ADB GLU (`AdbGlu`) with a stand-in for the keyboard microcontroller that
   answers its commands (`AdbStandIn`), the VGC's and the Mega II's interrupts, the clock chip (`MacRealTimeClock`) and
   the IWM's registers (`Iwm`), both in `Chips` for the Macintosh too. ROM 00, 01 and 03 each run from reset to "Check
@@ -296,15 +295,21 @@ What is missing:
   drives, which MAME's machine does not show. A 3.5-inch disk's tracks start near the angles that Apple's
   formatter leaves them at (`SonyGcrTrack`), which makes reading a disk in order a fifth faster than with every track
   starting at one angle.
+- **The slots** (phase 6): the IIe's cards share an interface (`IApple2SlotCard`), and `Apple2gsSlots` holds the Disk
+  II, the ProFile, the Retrocore Block Controller, the Mockingboard and the 3.5 controller that runs Apple's firmware.
+  The startup scan finds each of the four with a disk, and ProDOS 8 runs from it (`Apple2gsSlotTests`). The mouse card
+  and the 3.5 controller with Retrocore's own firmware stand in for devices that the IIgs has built in, and the
+  SoftCard needs the IIe's bus, so those stay with the IIe. `Apple2gsBatteryRam` gives a slot to its card as the
+  Control Panel does. The other half of decision 6 is not done: each bus still has its own memory switches, as the
+  IIgs's follow the rules of the Mega II and the FPI.
 - **Serial ports** (phase 7): the SCC (`Scc8530`) with the schematic's clocks, and its two ports, whose class
   (`SccSerialPort`, in `Chips` too) the Lisa shares. The firmware prints on port 1 at 9600 bits a second with `PR#1`
   and takes what comes in at port 2 as typed with `IN#2`, on ROM 00, 01 and 03 (`Apple2gsSerialTests`).
 - **The self-test** passes on ROM 00, 01 and 03 (`Apple2gsSerialTests`, with `RETROCORE_IIGS_SELF_TEST`).
 
 Phases 2 to 5 are complete but for the mouse firmware's calls from a program, which wait for software that makes them,
-and the Desktop's screen size (phase 8). Of phase 6, the cards in the slots are to come; of phase 7, saving the clock's
-battery RAM, which comes with the launch in phase 8. Not started from the hosts yet: the debugger, the extension and
-the Desktop come in phase 8.
+and the Desktop's screen size (phase 8). Phase 6 is complete. Of phase 7, saving the clock's battery RAM is to come,
+with the launch in phase 8. Not started from the hosts yet: the debugger, the extension and the Desktop come in phase 8.
 
 What the documents and MAME said to phase 0's questions about memory:
 

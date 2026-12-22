@@ -331,7 +331,11 @@ public sealed class Apple2SuperDriveTests
         }
     }
 
-    private static byte[] Assemble()
+    /// <summary>
+    ///  Assembles the card's EPROM from the source of Apple's firmware.
+    /// </summary>
+    /// <returns>The EPROM's 32K.</returns>
+    internal static byte[] Assemble()
     {
         string path = Path.Join(s_inputs, "Disk35", "Disk35Controller.asm");
         AssemblyOptions options = new(ProcessorVariant.Wdc65C02, origin: 0x8000, 0x8000)

@@ -1575,9 +1575,10 @@ public sealed class ProjectLaunchTests
             """);
 
         string main = Write("main.s", """
+            .include <machine.inc>
             Start:
                 li   R1, RC_RAM_KB * $100
-                movb R1, @$83B0
+                movb R1, @Scratchpad + $B0
             Loop:
                 jmp  Loop
             """);
@@ -1597,7 +1598,7 @@ public sealed class ProjectLaunchTests
             client.Request("setBreakpoints", new JsonObject
             {
                 ["source"] = new JsonObject { ["path"] = main },
-                ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 5 })
+                ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 6 })
             });
 
             client.Request("configurationDone", []);

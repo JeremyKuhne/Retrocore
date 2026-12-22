@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Basic;
 using Touki.Text;
 
@@ -32,21 +33,30 @@ internal sealed partial class Apple3DebugTarget
     private const ushort SubscriptFlagAddress = BusinessBasicDialect.ZeroPage + 0x0A;
     private const byte EmptyStack = 0xFE;
 
-    // The first address past the interpreter, and the start of SOS's kernel in the system bank.
-    private const int BusinessBasicEnd = Apple3SdkModules.BusinessBasicOrigin + Apple3SdkModules.BusinessBasicSize;
+    // The start of SOS's kernel in the system bank.
     private const int SosKernelStart = 0xB800;
 
     // The end of the switchable banks' window.
     private const int SwitchableEnd = 0xA000;
 
-    // Business BASIC 1.23, from the SDK's source: its hooks, the bytes at ExecuteStatement that say it is in memory,
-    // and its error messages' table.
-    private BasicRom? _businessRom;
-    private byte[] _businessGone = [];
-    private int _businessErrors;
+    // The versions of Business BASIC the SDK's source builds and Apple's disks have, 1.23 and 1.1. They share the zero
+    // page and the stack's entries. The version last in memory is first, 1.23 until one is, as its module is among the
+    // session's. The array is replaced, not changed: the session reads it while the machine runs.
+    private BusinessInterpreter[] _businessInterpreters = [];
 
-    // Where BASIC keeps the bank register value it runs with, BasicBank (Apple's BASICBNK).
-    private int _businessBank;
+    // The version in memory, if any.
+    private BusinessInterpreter? ActiveBusiness
+    {
+        get
+        {
+            foreach (BusinessInterpreter interpreter in _businessInterpreters)
+            {
+                if (InBasicBank(interpreter)) { return interpreter; }
+            }
+
+            return null;
+        }
+    }
 
     /// <inheritdoc/>
     public override bool HostsBasic => true;
@@ -54,14 +64,14 @@ internal sealed partial class Apple3DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Business BASIC 1.23, while its interpreter is in memory where SOS loads it: at <c>$5200</c> in the bank
-    ///   the window shows.
+    ///   Business BASIC 1.23 or 1.1, while its interpreter is in memory where SOS loads it: at <c>$5200</c> or
+    ///   <c>$5500</c> in the bank it recorded at its start.
     ///  </para>
     /// </remarks>
-    public override BasicDialect? Basic => BusinessBasicActive ? BasicDialect.BusinessBasic : null;
+    public override BasicDialect? Basic => ActiveBusiness is not null ? BasicDialect.BusinessBasic : null;
 
     /// <inheritdoc/>
-    public override BasicRom? BasicRom => BusinessBasicActive ? _businessRom : null;
+    public override BasicRom? BasicRom => ActiveBusiness?.Rom;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -69,7 +79,7 @@ internal sealed partial class Apple3DebugTarget
     ///   Business BASIC's source, before SOS has loaded it from the disk.
     ///  </para>
     /// </remarks>
-    public override bool HasBasicSource => _businessRom is not null;
+    public override bool HasBasicSource => _businessInterpreters.Length != 0;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -216,55 +226,86 @@ internal sealed partial class Apple3DebugTarget
         Poke(TextPointerAddress - BusinessBasicDialect.XByteOffset, xByte);
     }
 
-    // Whether Business BASIC's interpreter is in memory: ExecuteStatement's bytes are where its source puts them, in
-    // the bank BASIC recorded at its start. That bank is not always the one the window shows: SOS shows its drivers'
-    // banks while they run, as the console's does while BASIC waits for a key.
-    private bool BusinessBasicActive
+    // Whether a version's interpreter is in memory: ExecuteStatement's bytes are where its source puts them, in the
+    // bank BASIC recorded at its start. That bank is not always the one the window shows: SOS shows its drivers' banks
+    // while they run, as the console's does while BASIC waits for a key.
+    private bool InBasicBank(BusinessInterpreter interpreter)
     {
-        get
+        byte bank = Peek((ushort)interpreter.Bank);
+        ReadOnlySpan<byte> gone = interpreter.Gone;
+        for (int index = 0; index < gone.Length; index++)
         {
-            if (_businessRom is not { } rom || _businessGone.Length == 0) { return false; }
-            byte bank = Peek((ushort)_businessBank);
-            for (int index = 0; index < _businessGone.Length; index++)
-            {
-                if (_machine.Bus.PeekBank(bank, (ushort)(rom.Gone + index)) != _businessGone[index]) { return false; }
-            }
-
-            return true;
+            if (_machine.Bus.PeekBank(bank, (ushort)(interpreter.Rom.Gone + index)) != gone[index]) { return false; }
         }
+
+        return true;
     }
 
     // Whether the bank in the $2000-$9FFF window now is BASIC's: ExecuteStatement's bytes are there.
-    private bool BusinessBasicInWindow
+    private static bool InWindow(BusinessInterpreter interpreter, IDebugMemory memory)
     {
-        get
+        ReadOnlySpan<byte> gone = interpreter.Gone;
+        for (int index = 0; index < gone.Length; index++)
         {
-            if (_businessRom is not { } rom) { return false; }
-            for (int index = 0; index < _businessGone.Length; index++)
-            {
-                if (Peek((ushort)(rom.Gone + index)) != _businessGone[index]) { return false; }
-            }
-
-            return true;
+            if (memory.Peek((uint)(interpreter.Rom.Gone + index)) != gone[index]) { return false; }
         }
+
+        return true;
     }
 
-    // Takes the interpreter's hooks from its assembled source. STOP, END (which runs into STOP) and CONTROL-C all stop
-    // at Statements::StopOrEnd (STOP2), then run into its Finish (ENDCON), as running off the program's end does.
-    private void AddBusinessBasic(Assembler.AssemblyResult business)
+    // Whether an address below SOS's kernel is Business BASIC's own code or data.
+    private bool InBusinessBasic(uint address) =>
+        ActiveBusiness is { } interpreter
+            && address >= interpreter.Origin
+            && address < interpreter.End
+            && (address >= SwitchableEnd || InWindow(interpreter, this));
+
+    // Takes a version's hooks from its assembled source, and adds its source. STOP, END (which runs into STOP) and
+    // CONTROL-C all stop at Statements::StopOrEnd (STOP2), then run into its Finish (ENDCON), as running off the
+    // program's end does.
+    private void AddBusinessBasic(DebugInfo debug, AssemblyResult business, int origin, int size)
     {
-        _businessRom = BasicRom.From(
-            business.SymbolsWithHistoricalNames,
+        IReadOnlyDictionary<string, long> symbols = business.SymbolsWithHistoricalNames;
+        BasicRom? rom = BasicRom.From(
+            symbols,
             "MAIN",
             run: "RUN",
             resume: "CONT",
             [("STOP2", "STOP"), ("ENDCON", "ENDCON")]);
 
-        if (_businessRom is not { } rom) { return; }
-        int gone = rom.Gone - Apple3SdkModules.BusinessBasicOrigin;
-        _businessGone = business.Sections[0].Bytes.Slice(gone, BusinessGoneLength).ToArray();
-        _businessErrors = (int)business.SymbolsWithHistoricalNames["ERRTAB"];
-        _businessBank = (int)business.SymbolsWithHistoricalNames["BASICBNK"];
+        if (rom is null)
+        {
+            debug.Add(new SourceMapModule(business, area: null));
+            return;
+        }
+
+        byte[] gone = business.Sections[0].Bytes.Slice(rom.Gone - origin, BusinessGoneLength).ToArray();
+        int errors = (int)symbols["ERRTAB"];
+        int bank = (int)symbols["BASICBNK"];
+        BusinessInterpreter interpreter = new(rom, origin, origin + size, gone, errors, bank);
+        _businessInterpreters = [.. _businessInterpreters, interpreter];
+
+        // Other code runs at the same addresses, the other version's and, in other banks, SOS's drivers', and some of
+        // its bytes can happen to be BASIC's. So below $A000 a version's source applies only while its own bank is in
+        // the window, and from there up only while it is in memory. The window tells that while BASIC starts, before it
+        // records its bank.
+        bool Applies(IDebugMemory memory, uint address) =>
+            InWindow(interpreter, memory) || (address >= SwitchableEnd && InBasicBank(interpreter));
+
+        SourceMapModule module = new(business, area: null, condition: Applies);
+        interpreter.Module = module;
+        debug.Add(module);
+    }
+
+    // Puts the version in memory first, so a name both versions define is its own, whichever bank the window shows and
+    // whatever its variables hold; returns whether another was first.
+    private bool PreferActiveBusiness(DebugInfo debug)
+    {
+        if (ActiveBusiness is not { } active || ReferenceEquals(active, _businessInterpreters[0])) { return false; }
+        BusinessInterpreter other = _businessInterpreters[0];
+        if (active.Module is { } module && other.Module is { } first) { debug.Swap(first, module); }
+        _businessInterpreters = [active, .. _businessInterpreters.Where(each => !ReferenceEquals(each, active))];
+        return true;
     }
 
     // One of BASIC's pointers in its zero page, as a flat address.
@@ -277,10 +318,10 @@ internal sealed partial class Apple3DebugTarget
     // The message of an error, the code'th of ErrorMessages' words, each ending with bit 7 set; null past its end.
     private string? ErrorMessage(int code)
     {
-        if (code < 1 || _businessErrors == 0) { return null; }
+        if (code < 1 || ActiveBusiness is not { } interpreter) { return null; }
         using ValueStringBuilder text = new(stackalloc char[64]);
         int found = 1;
-        for (int at = _businessErrors; at < _businessErrors + 0x400; at++)
+        for (int at = interpreter.Errors; at < interpreter.Errors + 0x400; at++)
         {
             byte value = Peek((ushort)at);
             if (found == code) { text.Append((char)(value & 0x7F)); }

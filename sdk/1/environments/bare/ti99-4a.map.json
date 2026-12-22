@@ -12,7 +12,9 @@
     { "start": "$6000", "end": "$7FFF", "why": "the cartridge's ROM, whose banks a write selects, and Mini Memory's RAM", "writable": true },
     { "start": "$8000", "end": "$82FF", "why": "the scratchpad again, which repeats through the 1K" },
     { "start": "$8370", "end": "$837F", "why": "the GPL status block, which the console's keyboard scan and other routines read and write", "writable": true },
-    { "start": "$83C0", "end": "$83DF", "why": "the console's interrupt workspace" },
+    { "start": "$83C0", "end": "$83D3", "why": "the console's interrupt workspace" },
+    { "start": "$83D4", "end": "$83D5", "why": "the console's copy of VDP register 1", "writable": true },
+    { "start": "$83D6", "end": "$83DF", "why": "the console's interrupt workspace, past its copy of VDP register 1" },
     { "start": "$83E0", "end": "$83FF", "why": "the GPL workspace: R0-R15 as the console starts a program, and as its routines use them", "writable": true },
     { "start": "$8400", "end": "$9FFF", "why": "the sound chip, the VDP, the speech synthesizer and the GROMs", "writable": true },
     { "start": "$A000", "end": "$FFFF", "why": "addresses with no RAM, without the memory expansion" }

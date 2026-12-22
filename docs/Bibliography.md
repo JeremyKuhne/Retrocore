@@ -23,6 +23,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | CVPG | ColecoVision Programmers' Manual, revision 5 | 1982 | Coleco Industries | <https://archive.org/details/colecovision-programmers-guide-revision-5> |
 | ADAMTRM | ADAM Technical Reference Manual, preliminary release | 1984 | Coleco Industries | <https://archive.org/details/coleco-adam-technical-reference-manual> |
 | SBM | ADAM SmartBASIC Manual, revised edition | 1983 | Coleco Industries | <https://archive.org/details/coleco-adam-smart-basic-manual> |
+| TIEA81 | TI-99/4A Editor/Assembler manual | 1981 | Texas Instruments | <https://archive.org/details/editor-assembler-manual> |
 | WD279X | WD279X-02 Floppy Disk Formatter/Controller Family data sheet, in the Storage Management Products Handbook (pages 111-136) | 1984 | Western Digital | <https://bitsavers.trailing-edge.com/components/westernDigital/_dataBooks/wd1984storageProducts_01.pdf> |
 | MC6801RM | MC6801 8-Bit Single-Chip Microcomputer Reference Manual, MC6801RM(AD2) | May 1984 | Motorola | <https://bitsavers.trailing-edge.com/components/motorola/6801/MC6801RM_AD2_MC6801_Reference_Manual_May84.pdf> |
 | LBRM84 | Lisa Boot ROM Manual, version 1.3, for the boot ROM 341-0175-H | February 1984 | Apple Computer | <https://archive.org/details/bitsavers_applelisaL3Feb84_1653564> |
@@ -100,6 +101,8 @@ SYSTEM.APPLE, which is byte-identical to Apple Pascal 1.1's. The full method, wi
 - **UCSD20:** the OCR text. SYSCOMREC's offsets computed from its declaration (identifier lists allocated
   backward, as its own comment says); the Compiler's p-code and standard-procedure comments by their numbers.
 - **UCSD20IO:** the unit numbers, the unit I/O calls and the BIOS entry points, matched by function.
+- **TIEA81:** the Internet Archive's OCR text: the names of its predefined symbols (section 16.3-16.5) and its equates
+  (section 24.4.8), by address, for the scratchpad, the ports and the keyboard scan.
 
 ## How the BASIC documents were checked
 

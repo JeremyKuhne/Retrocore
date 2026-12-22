@@ -153,6 +153,8 @@ public sealed partial class WesternDigitalFloppyDiskController
                 Finish();
                 return;
             case Phase.Verifying:
+                // With READY tied true, the search for the track's ID fields waits for the disk to turn.
+                if (_readyTied && !Turning) { return; }
                 if (!Ready || Current is not { } disk || !HasTrack(disk)) { _status |= SeekError; }
                 Finish();
                 return;
@@ -195,6 +197,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     // Waits for the next ID field: any for read address, else the one the track and sector registers name.
     private void Search()
     {
+        if (_readyTied && !Turning) { return; }
         if (!Ready || _selected < 0)
         {
             _status |= NotReady;
@@ -209,7 +212,7 @@ public sealed partial class WesternDigitalFloppyDiskController
             return;
         }
 
-        // Only a controller with READY tied true gets here with no disk; it searches until it times out.
+        // Only a controller whose sensors are not wired gets here with no disk; it searches until it times out.
         if (Current is not { } disk) { return; }
 
         IReadOnlyList<FloppySector> sectors = disk.Track(_cylinders[_selected], Side);
@@ -316,8 +319,11 @@ public sealed partial class WesternDigitalFloppyDiskController
             return;
         }
 
-        // A drive selected or a disk changed during the write leaves the sector's disk out from under the head, unwritten.
-        if (_sector is { } sector && _sectorDisk is { } disk && ReferenceEquals(disk, Current))
+        // A drive selected or a disk changed during the write leaves the sector's disk out from under the head,
+        // unwritten, and a drive does not write a protected disk, which one selected after the command may hold.
+        if (_sector is { } sector
+            && _sectorDisk is { IsWriteProtected: false } disk
+            && ReferenceEquals(disk, Current))
         {
             // The FD1771 writes the mark its a1 a0 bits select; the WD1791's a0 selects $F8.
             byte mark = Is179x
@@ -387,7 +393,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     // The track takes the sectors written to it.
     private void CommitTrack()
     {
-        if (_trackBytes is not null && _selected >= 0 && Current is { } disk)
+        if (_trackBytes is not null && _selected >= 0 && Current is { IsWriteProtected: false } disk)
         {
             disk.Format(_cylinders[_selected], Side, ParseTrack(_trackBytes, _doubleDensity));
         }

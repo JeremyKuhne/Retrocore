@@ -98,7 +98,10 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
         if (Kind is MediaItemKind.Folder or MediaItemKind.Volume) { return null; }
         if (Kind == MediaItemKind.Image && kind is null && LocalPath is { } path)
         {
-            return new(FilePreviewKind.Text, MediaImage.Open(path).Description);
+            // A name can end like an image's without being one: a Model 100 document's ends in .DO too.
+            MediaImage image = MediaImage.Open(path);
+            FilePreview? text = image.Volumes.Count == 0 ? FilePreview.Of("", new(Name, Name, Type), Contents()) : null;
+            return text?.Kind == FilePreviewKind.Text ? text : new(FilePreviewKind.Text, image.Description);
         }
 
         string fileSystem = Volume?.FileSystem ?? "";

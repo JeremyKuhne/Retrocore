@@ -45,6 +45,10 @@ public class MediaLocationTests
         listing.Items[2].Preview(kind: null)?.Text.Should().Contain("Volume 1: ProDOS \"WORK\"");
         listing.Items[2].Preview(FilePreviewKind.Bytes)?.Kind.Should().Be(FilePreviewKind.Bytes);
 
+        // A document can end in an image's extension.
+        Write("letter.do", "DEAR SIR\n"u8.ToArray());
+        List(folder).Items.Single(item => item.Name == "letter.do").Preview(kind: null)?.Text.Should().Be("DEAR SIR\n");
+
         MediaLocation image = Open(listing, "work.po");
         (image.Title, image.Path, image.SearchPath).Should().Be(("work.po", disk, disk));
         MediaLocation directory = Open(List(image), "DIR");

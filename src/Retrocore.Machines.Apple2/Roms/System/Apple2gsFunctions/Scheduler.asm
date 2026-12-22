@@ -12,8 +12,8 @@ SuperHiResLines:
 .a16
 .i16
 
-;; Returns from a tool set's function: the return addresses of the function and of its caller are above the caller's
-;; parameters' place once those are gone. No code in the ROM comes in at the first two entries.
+;; Returns from a tool set's function. It moves the two return addresses, the function's and its caller's, up over the
+;; parameters, which removes those. No code in the ROM comes in at the first two entries.
 ;; In: Y = the bytes of the parameters
 ;; In: S = the two return addresses, three bytes each, then the parameters
 ;; Out: A = the error, or 0, carry = set for an error
@@ -198,8 +198,8 @@ SchedulerFunctionsEnd:
 ;; Subtracts 1 from the busy word, which does not go below 0, and at 0 runs the tasks in the queue, first in first out:
 ;; what <DecrementBusyVector> jumps to. A task that uses the busy word itself does not start the queue again.
 ;;
-;; It is called far with 16-bit registers. Each task is called far with 8-bit registers and the interrupts off, and
-;; returns with an rtl.
+;; It is called far with 16-bit registers. Each task is called far with 16-bit registers, the data bank $E0 and the
+;; interrupts off, and returns with an rtl, with registers of either size.
 ;; Keeps: A, X, Y
 .proc DecrementBusy
     php
@@ -292,7 +292,7 @@ SchedulerFunctionsEnd:
     ply
     plx
 
-    ;; For <IncrementBusy>, which keeps A and P only.
+    ;; For <IncrementBusy>, which pushes A and P only.
     Registers:
     pla
     plp

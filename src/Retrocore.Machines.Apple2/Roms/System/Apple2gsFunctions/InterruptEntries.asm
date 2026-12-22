@@ -1,6 +1,6 @@
 ; retrocore: style=strict
-;; What the hardware's vectors in bank $00 go to. The Mega II shows $C071-$C07F of the ROM in the I/O space of bank $00,
-;; so an interrupt finds this code whatever else the space has.
+;; What the hardware's vectors in bank $00 go to. While I/O shadowing is on, the I/O space of bank $00 shows the ROM at
+;; $C071-$C07F, so an interrupt finds this code there. A program that turns the shadowing off copies it to RAM.
 
 .a8
 .i8
@@ -13,9 +13,9 @@
     jmp ReinstallAccessories
 .endproc
 
-;; Goes to <InterruptVectors>, for a BRK in native mode, with the V flag set.
+;; Goes to <InterruptVectors>, for a BRK in native mode, and sets the V flag to say so.
 ;; Entry:
-;;   Interrupt = for an IRQ in either mode or a BRK in emulation mode, with the V flag clear
+;;   Interrupt = for an IRQ in either mode or a BRK in emulation mode; clears the V flag
 .proc NativeBreak
     sep #%01000000
 
@@ -27,9 +27,9 @@
     jml InterruptVectors
 .endproc
 
-;; Goes to <AbortOrCoprocessor> for an ABORT, with the carry set.
+;; Goes to <AbortOrCoprocessor> for an ABORT, and sets the carry to say so.
 ;; Entry:
-;;   Coprocessor = for a COP, with the carry clear
+;;   Coprocessor = for a COP; clears the carry
 .proc Abort
     sec
 

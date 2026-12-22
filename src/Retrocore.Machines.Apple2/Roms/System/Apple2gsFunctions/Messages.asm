@@ -4,7 +4,7 @@
 ;; Prints a message of the table at <MessagePointer>.
 ;;
 ;; A message is one of three kinds, by its first byte. From $20 up, it is text without bit 7, which is printed with it
-;; set, up to a last character that has it set already. A first byte of 0 is skipped, and the bytes after it are printed
+;; set, up to a last character from $A0 up, or to a 0. A first byte of 0 is skipped, and the bytes after it are printed
 ;; as they are, up to a 0. A first byte below $20 starts such a message too, and is a count for the byte after it. In
 ;; every kind, a byte from 1 to $1F is a count: it prints the character after it that many times.
 ;; In: A = the message's number

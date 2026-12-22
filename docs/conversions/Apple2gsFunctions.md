@@ -60,5 +60,8 @@ calls, with the *Toolbox Quick Reference* for the Scheduler's; the *Apple IIGS H
 - Three places end two entries with one path by an opcode whose operand is the other entry's instruction, a branch that
   is never taken: `SchBootInit`, `NativeBreak` and `Abort`.
 - `DecrementBusy` runs the queue's tasks also when the busy word was 0 already.
-- A message whose first byte is 0 or a count is printed as it is, up to a 0, and any other ends with the character that
-  has bit 7 set.
+- A message whose first byte is 0 or a count is printed as it is, up to a 0, and any other ends with a character from
+  `$A0` up, or at a 0.
+- `SchVersion` returns `$0200`. The table of versions in Apple's IIgs technical note #100 has `$0300`: it is for system
+  software 6.0, which replaces tool sets of the ROM.
+- `SchAddTask` counts its task before it stores the address, and does not turn interrupts off for that.

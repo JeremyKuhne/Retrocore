@@ -1050,5 +1050,5 @@ SCHEDULER_VERSION = $0200
 ;; The address of the character that <PrintMessage> prints, two bytes; the third is the bank.
 MessageAddress = $06
 
-;; The first byte that is a character in a message. Those below are counts.
+;; The first byte that is a character in a message. A lower one is a count, or 0.
 FIRST_TEXT = $20

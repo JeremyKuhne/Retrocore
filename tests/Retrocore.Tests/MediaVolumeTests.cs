@@ -472,7 +472,8 @@ public class MediaVolumeTests
             (MediaExplorerFixtures.Atr(720), "atr", "ATR"),
             ([.. "WOZ2"u8, 1, 2, 3], "woz", "WOZ"),
             ([.. "2IMG"u8, .. new byte[80]], "2mg", "2MG"),
-            ([.. "RIFF"u8, .. new byte[8]], "wav", "WAV")
+            ([.. "RIFF"u8, .. new byte[8]], "wav", "WAV"),
+            ([.. "IMD 1.18"u8, 1, 2], "dsk", "IMD")
         ];
 
         foreach ((byte[] bytes, string? extension, string format) in images)

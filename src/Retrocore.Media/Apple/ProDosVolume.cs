@@ -173,8 +173,12 @@ public sealed class ProDosVolume : IMediaVolume
     public HostFile Export(string path)
     {
         byte[] contents = Read(path);
-        ProDosEntry entry = Locate(PathOf(path));
-        return new(HostFile.SafeName($"{entry.Name}#{entry.Type:X2}{entry.Aux:X4}"), contents);
+        string clean = PathOf(path);
+        ProDosEntry entry = Locate(clean);
+        int slash = clean.LastIndexOf('/');
+        MediaFile? listed = List(slash < 0 ? "" : clean[..slash]).FirstOrDefault(file => MediaFileRules.Same(file.Path, clean));
+        string name = HostFile.SafeName($"{entry.Name}#{entry.Type:X2}{entry.Aux:X4}");
+        return new(name, contents, Problem: listed?.Problem);
     }
 
     /// <summary>

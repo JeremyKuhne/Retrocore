@@ -93,7 +93,11 @@ public static class MediaRecognizer
 
         if (Attempt(() => Jv1Format.Read(image)) is { } jv1) { AddFloppy(readings, jv1, "JV1"); }
 
-        if (readings.Count == 0) { return [new(kind.Length == 0 ? "Unknown" : kind, [], [])]; }
+        if (readings.Count == 0)
+        {
+            string format = ImdFormat.IsImd(image) ? "IMD" : TelediskFormat.IsTeledisk(image) ? "TD0" : kind;
+            return [new(format.Length == 0 ? "Unknown" : format, [], [])];
+        }
 
         // The extension's own format first; the sort keeps the others in the order above.
         return [.. readings.OrderByDescending(reading => kind.Length != 0 && reading.Format == kind)];

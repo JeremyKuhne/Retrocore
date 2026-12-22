@@ -101,8 +101,13 @@ public class MediaCommandTests
         MediaExplorerFixtures.Entry(block.Slice(4 + (2 * 0x27), 0x27), "LOOP", 13, directory, 1, 512, 15, 0, 0xE3);
         "NEW"u8.CopyTo(image.AsSpan(20 * 512));
         MediaExplorerFixtures.Entry(root.Slice(4 + (3 * 0x27), 0x27), "OLD", 1, 20, 1, 3, 6, 0x2000, 0xE3);
+        root.Slice(4 + 0x27, 0x27).CopyTo(root[(4 + (4 * 0x27))..]);
         string folder = Folder("loop");
-        Run(1, "get", Write("loop.po", image), "--all", folder).Should().Contain("DIR/LOOP: 'LOOP' leads back").And.Contain("Copied 3 files");
+        Run(1, "get", Write("loop.po", image), "--all", folder).Should()
+            .Contain("DIR/LOOP: 'LOOP' leads back").And.Contain("Copied 4 files")
+            .And.Contain("OLD#2: copied, but").And.Contain("DIR#2: copied, but");
+
+        File.Exists(Path.Join(folder, "DIR (2)", "CHILD#040000")).Should().BeTrue();
         File.ReadAllText(Path.Join(folder, "OLD#062000")).Should().Be("OLD");
         File.ReadAllText(Path.Join(folder, "OLD#062000 (2)")).Should().Be("NEW");
 

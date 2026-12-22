@@ -208,6 +208,16 @@ internal static class MediaCommand
         HashSet<string> written = [with(StringComparer.OrdinalIgnoreCase)];
         int copied = 0;
         int failed = 0;
+        void Warn(MediaFile file, string problem) =>
+            error.WriteLine($"{Printable(file.Path)}: copied, but something is wrong with it. {problem}");
+
+        string Unique(string target, string name)
+        {
+            string path = Path.Join(target, name);
+            for (int next = 2; !written.Add(path); next++) { path = Path.Join(target, $"{name} ({next})"); }
+            return path;
+        }
+
         void Copy(string directory, string target)
         {
             IReadOnlyList<MediaFile> files = volume.List(directory);
@@ -218,23 +228,15 @@ internal static class MediaCommand
                 {
                     if (file.IsDirectory)
                     {
-                        Copy(file.Path, Path.Join(target, HostFile.SafeName(file.Name)));
+                        Copy(file.Path, Unique(target, HostFile.SafeName(file.Name)));
+                        if (file.Problem is not null) { Warn(file, file.Problem); }
                         continue;
                     }
 
                     HostFile copy = volume.Export(file.Path);
-                    string path = Path.Join(target, copy.Name);
-                    for (int next = 2; !written.Add(path); next++)
-                    {
-                        path = Path.Join(target, $"{copy.Name} ({next})");
-                    }
-
-                    Write(copy, path, overwrite);
+                    Write(copy, Unique(target, copy.Name), overwrite);
                     copied++;
-                    if (copy.Problem is not null)
-                    {
-                        error.WriteLine($"{Printable(file.Path)}: copied, but something is wrong with it. {copy.Problem}");
-                    }
+                    if (copy.Problem is not null) { Warn(file, copy.Problem); }
                 }
                 catch (Exception exception) when (exception is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
                 {

@@ -11,11 +11,12 @@ namespace Retrocore.Media.Floppy;
 ///  <para>
 ///   A Kaypro II disk is single sided and double density, 40 tracks of ten 512-byte sectors numbered 0-9: 204,800
 ///   bytes. A Kaypro 4 disk has a second side whose sectors are numbered 10-19, each cylinder's side 0 then side 1:
-///   409,600 bytes. Bytes past the last whole track, which some images carry, are ignored.
+///   409,600 bytes. Its sectors' IDs say side 0 on both sides, as Kaypro's own disks' do. Bytes past the last whole
+///   track, which some images carry, are ignored.
 ///  </para>
 ///  <para>
 ///   Every track must save as those ten sectors, in double density with the <c>$FB</c> mark, no CRC errors and IDs
-///   naming where they are; anything else is listed as lost. Single-density disks need DMK.
+///   naming their track and side 0; anything else is listed as lost. Single-density disks need DMK.
 ///  </para>
 /// </remarks>
 public static class KayproFormat
@@ -80,7 +81,7 @@ public static class KayproFormat
                 for (int sector = 0; sector < SectorsPerTrack; sector++)
                 {
                     ReadOnlySpan<byte> data = image.Slice(track + (sector * SectorSize), SectorSize);
-                    disk.Add(cylinder, side, new((byte)cylinder, (byte)side, (byte)(FirstSector(side) + sector), data, doubleDensity: true));
+                    disk.Add(cylinder, side, new((byte)cylinder, side: 0, (byte)(FirstSector(side) + sector), data, doubleDensity: true));
                 }
             }
         }
@@ -138,9 +139,9 @@ public static class KayproFormat
             if (!sector.DoubleDensity) { losses.Add("Single-density sectors", cylinder); }
             if (sector.DataAddressMark != 0xFB) { losses.Add("Data address marks other than $FB", cylinder); }
             if (sector.CrcError) { losses.Add("Sectors with CRC errors", cylinder); }
-            if (sector.Track != cylinder || sector.Side != side)
+            if (sector.Track != cylinder || sector.Side != 0)
             {
-                losses.Add("Sector IDs naming another track or side", cylinder);
+                losses.Add("Sector IDs naming another track, or side 1", cylinder);
             }
 
             sector.Data.CopyTo(track[(index * SectorSize)..]);

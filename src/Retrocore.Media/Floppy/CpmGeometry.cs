@@ -97,6 +97,22 @@ public sealed record CpmGeometry(int ReservedTracks, int TrackBytes, int BlockSi
         DirectoryBlocks: 4);
 
     /// <summary>
+    ///  Gets the Kaypro 4's, as its ROM's (81-232's) disk table gives it: tracks of ten 512-byte sectors, each
+    ///  cylinder's side 0 then its side 1, the first track reserved; 197 2K blocks, 64 entries in block 0, and two
+    ///  extents to an entry (EXM 1). AL0 (<c>$C0</c>) reserves block 1 too, as the system goes on there.
+    /// </summary>
+    public static CpmGeometry Kaypro4 { get; } = new(
+        ReservedTracks: 1,
+        TrackBytes: 10 * 512,
+        BlockSize: 2048,
+        Blocks: 197,
+        DirectoryEntries: 64,
+        DirectoryBlocks: 2)
+    {
+        ExtentMask = 1
+    };
+
+    /// <summary>
     ///  Gets where a block starts in the image.
     /// </summary>
     /// <param name="block">The block.</param>

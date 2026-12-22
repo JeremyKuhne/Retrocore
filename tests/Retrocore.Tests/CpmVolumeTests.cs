@@ -34,6 +34,7 @@ public sealed partial class CpmVolumeTests
     [DataRow("SoftCard", ".po", "ProDOS order", 128, 2)]
     [DataRow("Altair", ".dsk", "Altair 8-inch", 150, 2)]
     [DataRow("Kaypro II", ".img", "Kaypro sectors", 195, 4)]
+    [DataRow("Kaypro 4", ".img", "Kaypro sectors", 197, 2)]
     [DataRow("Model 4", ".dmk", "DMK", 85, 2)]
     [DataRow("Model 4", ".jv3", "JV3", 85, 2)]
     public void EachMachinesDiskIsAVolume(string machine, string extension, string format, int blocks, int directory)
@@ -71,6 +72,54 @@ public sealed partial class CpmVolumeTests
             reading.Format.Should().Be(format);
             return reading.Volumes.Should().ContainSingle().Subject;
         }
+    }
+
+    /// <summary>
+    ///  A Kaypro's disk reads from an IMD image too, but not with a sector missing.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    [TestMethod]
+    [DataRow("Kaypro II")]
+    [DataRow("Kaypro 4")]
+    public void KayproDisksReadFromImd(string machine)
+    {
+        FloppyDisk disk = KayproFormat.Read(CpmVolume.Read(Blank(machine, ".img")).Inject("FILE.TXT", [1]));
+        MediaReading reading = MediaRecognizer.Read(ImdFormat.Encode(disk).Bytes, "imd")[0];
+        reading.Format.Should().Be("IMD");
+        IMediaVolume volume = reading.Volumes.Should().ContainSingle().Subject;
+        volume.FileSystem.Should().Be($"CP/M ({machine})");
+        volume.Read("FILE.TXT")[0].Should().Be(1);
+
+        FloppyDisk partial = new();
+        foreach ((int cylinder, int side, IReadOnlyList<FloppySector> sectors) in disk.Tracks())
+        {
+            foreach (FloppySector sector in sectors.Skip(cylinder == 39 ? 1 : 0))
+            {
+                partial.Add(cylinder, side, sector);
+            }
+        }
+
+        MediaRecognizer.Read(ImdFormat.Encode(partial).Bytes, "imd")[0].Volumes.Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  Kaypro's CP/M disk for the Kaypro 4 reads the same from its sectors' image and its IMD one.
+    /// </summary>
+    [TestMethod]
+    public void AKaypro4SystemDiskReads()
+    {
+        string path = Path.Join(KayproTests.External, "kaypro4-cpm22f.img");
+        if (!File.Exists(path)) { Assert.Inconclusive($"{path} is not there."); }
+        IMediaVolume volume = MediaRecognizer.Read(File.ReadAllBytes(path), "img")[0].Volumes.Should().ContainSingle().Subject;
+        volume.FileSystem.Should().Be("CP/M (Kaypro 4)");
+        volume.List().Should().HaveCount(30);
+        volume.List().Select(file => file.Problem).Should().OnlyContain(problem => string.IsNullOrEmpty(problem));
+        volume.Space?.Free.Should().Be(64);
+        volume.Read("STAT.COM").Should().HaveCount(5248);
+
+        IMediaVolume imd = MediaRecognizer.Read(File.ReadAllBytes(Path.ChangeExtension(path, ".imd")), "imd")[0].Volumes[0];
+        imd.List().Should().Equal(volume.List());
+        foreach (MediaFile file in volume.List()) { imd.Read(file.Path).Should().Equal(volume.Read(file.Path)); }
     }
 
     /// <summary>
@@ -182,6 +231,7 @@ public sealed partial class CpmVolumeTests
     [DataRow("SoftCard")]
     [DataRow("Altair")]
     [DataRow("Kaypro II")]
+    [DataRow("Kaypro 4")]
     [DataRow("Model 4")]
     [DataRow("Model 4", ".jv3")]
     public void EachMachinesDiskTakesAFile(string machine, string extension = ".dsk")
@@ -226,7 +276,7 @@ public sealed partial class CpmVolumeTests
         Action zeros = () => CpmVolume.Read(new byte[CpmSectorOrder.SoftCardBytes], ".dsk");
         zeros.Should().Throw<InvalidDataException>().WithMessage("*SoftCard's CP/M disk, but its directory is not CP/M's.");
         Action small = () => CpmVolume.Read(new byte[1000], ".dsk");
-        small.Should().Throw<InvalidDataException>().WithMessage("The image is not a SoftCard, Altair or Kaypro II CP/M disk*");
+        small.Should().Throw<InvalidDataException>().WithMessage("The image is not a SoftCard, Altair or Kaypro CP/M disk*");
         Action order = () => CpmVolume.Read(Blank("SoftCard", ".dsk"), ".po");
         order.Should().Throw<InvalidDataException>().WithMessage("*from a DOS-order one*");
     }
@@ -303,9 +353,9 @@ public sealed partial class CpmVolumeTests
                 return image;
             }
 
-            case "Kaypro II":
+            case "Kaypro II" or "Kaypro 4":
             {
-                byte[] image = new byte[KayproFormat.SingleSidedLength];
+                byte[] image = new byte[machine == "Kaypro 4" ? KayproFormat.DoubleSidedLength : KayproFormat.SingleSidedLength];
                 image.AsSpan().Fill(0xE5);
                 return image;
             }

@@ -15,7 +15,7 @@ namespace Retrocore.Media.Floppy;
 /// <remarks>
 ///  <para>
 ///   An image is known by its size: 143,360 bytes for a SoftCard's (the Apple II's or the Apple III's), in DOS's sector
-///   order; 204,800 for a Kaypro II's, or up to a track more; and <see cref="AltairDisk.ImageBytes"/>, with or without a trailer, for an
+///   order; 204,800 for a Kaypro II's and 409,600 for a Kaypro 4's, or up to a track more; and <see cref="AltairDisk.ImageBytes"/>, with or without a trailer, for an
 ///   Altair's 8-inch disk. Any other is read as a TRS-80's, for the Model 4's CP/M, which is changed in a JV3 or DMK
 ///   image. The directory must then be CP/M's (<see cref="CpmDisk.IsDirectory"/>), as a DOS 3.3 disk's, of the same
 ///   size, is not.
@@ -85,9 +85,11 @@ public sealed class CpmVolume
                 return copy;
             });
         }
-        else if (raw && KayproFormat.IsImage(bytes.Length) && bytes.Length < KayproFormat.DoubleSidedLength)
+        else if (raw && KayproFormat.IsImage(bytes.Length))
         {
-            volume = new("Kaypro II", bytes, CpmGeometry.KayproII, records => records);
+            volume = bytes.Length < KayproFormat.DoubleSidedLength
+                ? new("Kaypro II", bytes, CpmGeometry.KayproII, records => records)
+                : new("Kaypro 4", bytes, CpmGeometry.Kaypro4, records => records);
         }
         else
         {
@@ -180,7 +182,7 @@ public sealed class CpmVolume
         catch (Exception exception) when (exception is InvalidDataException or ArgumentException)
         {
             throw new InvalidDataException(
-                $"The image is not a SoftCard, Altair or Kaypro II CP/M disk, by its size of {image.Length:N0} bytes, nor a Model 4's: {exception.Message}",
+                $"The image is not a SoftCard, Altair or Kaypro CP/M disk, by its size of {image.Length:N0} bytes, nor a Model 4's: {exception.Message}",
                 exception);
         }
     }

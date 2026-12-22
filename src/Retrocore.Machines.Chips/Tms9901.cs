@@ -56,10 +56,11 @@ public sealed class Tms9901
     public const int ClockLevel = 3;
 
     // The pins as levels: bits 1-15 INT1-INT15, where INT7-INT15 are the pins P15-P7 share; bits 16-22 P0-P6.
-    private const uint SharedPins = 0b1111_1111_1000_0000;
     private const int MaximumClock = 0x3FFF;
 
     private uint _pins = uint.MaxValue;
+    private uint _outputPins;
+    private uint _outputPinLevels;
     private ushort _masks;
     private ushort _outputs;
     private ushort _outputLatch;
@@ -83,6 +84,11 @@ public sealed class Tms9901
     {
         get
         {
+            if (_masks == 0)
+            {
+                return null;
+            }
+
             int active = ActiveInterrupts & _masks;
             return active == 0 ? null : (byte)BitOperations.TrailingZeroCount(active);
         }
@@ -124,6 +130,18 @@ public sealed class Tms9901
         ArgumentOutOfRangeException.ThrowIfLessThan(interrupt, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(interrupt, 15);
         SetPin(interrupt, high);
+    }
+
+    /// <summary>
+    ///  Sets several interrupt inputs' pin levels at once, bits 1-15 for INT1-INT15; inputs outside
+    ///  <paramref name="mask"/> keep their levels.
+    /// </summary>
+    /// <param name="mask">Which inputs to set, bits 1-15 (bit 0 is ignored).</param>
+    /// <param name="high">The levels for the inputs in <paramref name="mask"/>, bits 1-15 set where high.</param>
+    public void SetInterruptPins(ushort mask, ushort high)
+    {
+        uint pinsMask = mask & 0xFFFEu;
+        _pins = (_pins & ~pinsMask) | (high & pinsMask);
     }
 
     /// <summary>
@@ -189,6 +207,7 @@ public sealed class Tms9901
                     // RST2: every port back to an input (§2.3); the clock stays (§2.5). The manual names only the I/O
                     // pins as RST2's, so the masks stay too.
                     _outputs = 0;
+                    _outputPins = 0;
                 }
 
                 break;
@@ -201,8 +220,11 @@ public sealed class Tms9901
 
                 break;
             default:
+                uint pinBit = 1u << PortPin(select - 16);
                 _outputs |= (ushort)bit;
+                _outputPins |= pinBit;
                 _outputLatch = (ushort)(value ? _outputLatch | bit : _outputLatch & ~bit);
+                _outputPinLevels = value ? _outputPinLevels | pinBit : _outputPinLevels & ~pinBit;
                 break;
         }
     }
@@ -231,11 +253,38 @@ public sealed class Tms9901
     public void Advance(long clocks)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(clocks);
-        long total = _prescaler + clocks;
-        _prescaler = (int)(total % ClocksPerDecrement);
-        for (long decrements = total / ClocksPerDecrement; decrements > 0; decrements--)
+        ulong total = (ulong)_prescaler + (ulong)clocks;
+        _prescaler = (int)(total & (ClocksPerDecrement - 1));
+        ulong decrements = total >> 6;
+        if (decrements == 0)
         {
-            Decrement();
+            return;
+        }
+
+        if (_clockRegister == 0)
+        {
+            _decrementer = (int)(((ulong)_decrementer - decrements) & MaximumClock);
+        }
+        else
+        {
+            // From zero the register's value is reloaded and counted at once, matching a start at _clockRegister.
+            uint period = (uint)_clockRegister;
+            uint start = _decrementer == 0 ? period : (uint)_decrementer;
+            if (decrements < start)
+            {
+                _decrementer = (int)(start - (uint)decrements);
+            }
+            else
+            {
+                _clockInterrupt = true;
+                uint remainder = (uint)((decrements - start) % period);
+                _decrementer = remainder == 0 ? 0 : (int)(period - remainder);
+            }
+        }
+
+        if (!_clockMode)
+        {
+            _readRegister = _decrementer;
         }
     }
 
@@ -249,6 +298,8 @@ public sealed class Tms9901
         _masks = 0;
         _outputs = 0;
         _outputLatch = 0;
+        _outputPins = 0;
+        _outputPinLevels = 0;
         _clockMode = false;
         _clockRegister = 0;
         _decrementer = 0;
@@ -262,37 +313,14 @@ public sealed class Tms9901
     {
         get
         {
-            int active = 0;
-            for (int level = 1; level <= 15; level++)
-            {
-                if (!Level(level))
-                {
-                    active |= 1 << level;
-                }
-            }
-
+            uint effectiveLevels = (_pins & ~_outputPins) | (_outputPinLevels & _outputPins);
+            int active = (int)(~effectiveLevels & 0xFFFEu);
             if (_clockRegister != 0)
             {
                 active = (active & ~(1 << ClockLevel)) | (_clockInterrupt ? 1 << ClockLevel : 0);
             }
 
             return active;
-        }
-    }
-
-    // One decrement: from zero the register's value is reloaded and counted at once, so the decrementer passes
-    // through the register's value of states, zero included, each period.
-    private void Decrement()
-    {
-        _decrementer = _decrementer == 0 ? (_clockRegister - 1) & MaximumClock : _decrementer - 1;
-        if (!_clockMode)
-        {
-            _readRegister = _decrementer;
-        }
-
-        if (_decrementer == 0 && _clockRegister != 0)
-        {
-            _clockInterrupt = true;
         }
     }
 
@@ -305,12 +333,7 @@ public sealed class Tms9901
     // A pin's level: the port's output while it is one, otherwise what drives it from outside.
     private bool Level(int pin)
     {
-        int port = pin >= 16 ? pin - 16 : (SharedPins & (1u << pin)) != 0 ? 22 - pin : -1;
-        if (port >= 0 && (_outputs & (1 << port)) != 0)
-        {
-            return (_outputLatch & (1 << port)) != 0;
-        }
-
-        return (_pins & (1u << pin)) != 0;
+        uint bit = 1u << pin;
+        return (((_outputPins & bit) != 0 ? _outputPinLevels : _pins) & bit) != 0;
     }
 }

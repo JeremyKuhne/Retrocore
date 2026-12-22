@@ -176,6 +176,51 @@ public sealed class BusinessBasicDialectTests
     }
 
     /// <summary>
+    ///  A function's formula and argument variable are found from its entry when bank pairs separate them from
+    ///  VariablesStart, and a function that uses itself is refused rather than followed for ever.
+    /// </summary>
+    [TestMethod]
+    public void FunctionsAcrossBanks()
+    {
+        BankedBasicMemory memory = new();
+        int start = BusinessBasicDialect.Flat(0x81, 0x81F0);
+        memory.SetPointer(0x1A39, start);
+        memory.SetPointer(0x1A49, BusinessBasicDialect.Flat(0x84, 0x7000));
+        byte[] definition = Dialect.Tokenize(" DEF FN AGAIN(FAR)=FN AGAIN(FAR)+1:END");
+        new BasicProgram(Dialect, [new(10, definition)]).Write(memory);
+
+        // The function's entry, a filler of 40K in place of other variables, then the argument variable's.
+        BasicVariables variables = new(Dialect, memory);
+        int table = BusinessBasicDialect.Pointer(memory, 0x1A3B);
+        byte[] entry = [13, .. "AGAIN"u8, 0x10];
+        for (int index = 0; index < entry.Length; index++) { memory.WriteFlat(table + index, entry[index]); }
+        int next = table + entry[0];
+        for (int count = 0; count < 200; count++, next += 200) { WriteReal($"V{count}", next, 200); }
+        WriteReal("FAR", next, 9);
+        memory.SetPointer(0x1A3F, next + 9);
+        variables.BusinessDefinition("AGAIN").Should().BeNull("no DEF has run");
+
+        // As DEF fills it: the formula's address, and VariablesStart less the argument variable's value's.
+        int formula = start + 3 + Array.IndexOf(definition, (byte)'=') + 1;
+        (byte bank, int address) = BusinessBasicDialect.Split(formula);
+        int value = next + 5;
+        int banks = -2;
+        int rest = table - value - (banks * 0x8000);
+        byte[] filled = [(byte)address, (byte)(address >> 8), bank, (byte)rest, (byte)(rest >> 8), unchecked((byte)banks)];
+        for (int index = 0; index < filled.Length; index++) { memory.WriteFlat(table + 7 + index, filled[index]); }
+
+        variables.BusinessDefinition("AGAIN").Should().Be(("FAR", "FN AGAIN(FAR)+1"));
+        Action endless = () => new BasicEvaluator(Dialect, memory).Evaluate("FN AGAIN(1)");
+        endless.Should().Throw<FormatException>().WithMessage("*too deep*");
+
+        void WriteReal(string name, int at, byte length)
+        {
+            byte[] bytes = [length, .. System.Text.Encoding.ASCII.GetBytes(name), 0x00];
+            for (int index = 0; index < bytes.Length; index++) { memory.WriteFlat(at + index, bytes[index]); }
+        }
+    }
+
+    /// <summary>
     ///  The programs on Apple's Business BASIC 1.23 disk read from their files and list as text that tokenizes back
     ///  to the same lines.
     /// </summary>

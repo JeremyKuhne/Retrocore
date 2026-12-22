@@ -13,13 +13,22 @@ namespace Retrocore.Basic;
 /// </summary>
 /// <remarks>
 ///  <para>
+///   An expression is tokenized as a program line is, so <c>AND</c> needs a separator before it as well as after, and
+///   a brace starts an escape: <c>"{{"</c> is a string of one brace.
+///  </para>
+///  <para>
 ///   Names are any length, with <c>%</c> for an integer, <c>&amp;</c> for a long integer and <c>$</c> for a string;
 ///   a name BASIC has not made yet is zero or empty. Reals and integers work as reals and long integers as exact
 ///   64-bit integers; a real mixed with a long integer is a type mismatch, as in BASIC, but a whole number written
 ///   in the expression works as either. The operators, tightest first, are <c>^</c>; <c>*</c>, <c>/</c>, <c>DIV</c>
 ///   and <c>MOD</c>; <c>+</c> and <c>-</c>; the comparisons; <c>AND</c>; and <c>OR</c>. <c>NOT</c> and a sign take
 ///   one value, so <c>NOT A=B</c> is <c>(NOT A)=B</c>. A comparison is 1 or 0. Functions that read the machine or
-///   SOS, such as <c>RND(</c>, <c>TIME$</c> and <c>EOF</c>, are refused, as are user functions.
+///   SOS, such as <c>RND(</c>, <c>TIME$</c> and <c>EOF</c>, are refused.
+///  </para>
+///  <para>
+///   <c>FN</c> evaluates the formula of the last DEF that ran for a name, with its argument, a real, standing in for
+///   the argument variable. BASIC sets the variable itself for the while, so a function the formula uses sees the
+///   argument too. As in BASIC, a name can follow <c>FN</c> directly, and then may be a reserved word.
 ///  </para>
 /// </remarks>
 internal sealed class BusinessBasicExpression
@@ -27,17 +36,24 @@ internal sealed class BusinessBasicExpression
     private const int MaximumDepth = 32;
     private const int Digits = 6;
 
+    // Starts a name in the scanned tokens, which can spell the same as a reserved word: FNMOD( is FN and the name MOD.
+    private const char NameMark = '@';
+
+    // 2 to the 127th, just past the largest real.
+    private const float OverflowAt = 1.7014118E38f;
+
     private static readonly string[] s_operators =
         ["<>", "><", ">=", "=>", "<=", "=<", "=", "<", ">", "+", "-", "*", "/", "^", "(", ")", ","];
     private static readonly HashSet<string> s_words = ["AND", "OR", "NOT", "MOD", "DIV"];
     private static readonly HashSet<string> s_refused =
     [
         "RND(", "FRE", "PDL(", "BUTTON(", "TYP(", "REC(", "EOF", "ERR", "ERRLIN", "KBD", "TIME$", "DATE$", "PREFIX$",
-        "HPOS", "VPOS", "EXFN.", "EXFN%.", "FN", "SPC(", "TAB("
+        "HPOS", "VPOS", "OUTREC", "INDENT", "EXFN.", "EXFN%.", "SPC(", "TAB("
     ];
 
     private readonly BasicVariables _variables;
-    private readonly List<string> _tokens = [];
+    private readonly Dictionary<string, BasicValue> _arguments = [];
+    private List<string> _tokens = [];
     private int _at;
     private int _depth;
 
@@ -55,10 +71,14 @@ internal sealed class BusinessBasicExpression
     /// <exception cref="FormatException">The expression is not Business BASIC, or is refused.</exception>
     internal BasicResult Evaluate(string expression)
     {
-        Scan(expression);
+        Scan(BusinessBasicDialect.Instance.Tokenize(expression));
         _at = 0;
         BasicValue value = Or();
-        if (_at < _tokens.Count) { throw Syntax($"'{string.Join(' ', _tokens.Skip(_at))}' is left over"); }
+        if (_at < _tokens.Count)
+        {
+            throw Syntax($"'{string.Join(' ', _tokens.Skip(_at).Select(token => token.TrimStart(NameMark)))}' is left over");
+        }
+
         return new(value);
     }
 
@@ -202,7 +222,9 @@ internal sealed class BusinessBasicExpression
 
             if (token[0] == '"') { return BasicValue.Of([.. token[1..^1].Select(character => (byte)character)]); }
             if (char.IsAsciiDigit(token[0]) || token[0] == '.') { return Literal(token); }
+            if (token[0] == NameMark) { return Variable(token[1..]); }
             if (!char.IsAsciiLetter(token[0])) { throw Syntax($"'{token}' does not start an expression"); }
+            if (token == "FN") { return UserFunction(); }
             if (s_refused.Contains(token)) { throw Syntax($"{token.TrimEnd('(')} needs the running machine"); }
             return token switch
             {
@@ -229,7 +251,7 @@ internal sealed class BusinessBasicExpression
                 "CONV&(" => Numeric(Close(Or()), value => BasicValue.OfLong(Long(value))),
                 "CONV%(" => Numeric(Close(Or()), value => new(Whole(value, short.MinValue, short.MaxValue))),
                 _ when token.EndsWith('(') => throw Syntax($"{token.TrimEnd('(')} is not supported in the debugger"),
-                _ => Variable(token)
+                _ => throw Syntax($"'{token}' does not start an expression")
             };
         }
         finally
@@ -238,12 +260,59 @@ internal sealed class BusinessBasicExpression
         }
     }
 
+    // FN name(argument): the formula of its DEF, with the argument variable standing for the argument meanwhile.
+    private BasicValue UserFunction()
+    {
+        string name = Peek() ?? throw Syntax("a function's name is missing");
+        bool plain = name[0] == NameMark && (char.IsAsciiLetterOrDigit(name[^1]) || name[^1] == '.');
+        name = name.TrimStart(NameMark);
+        if (!plain)
+        {
+            throw Syntax($"'{name}' is not a function's name");
+        }
+
+        _at++;
+        Expect("(");
+
+        // The argument is stored in the variable, whose three mantissa bytes round as a single does, a half to even.
+        float argument = (float)RealOnly(Close(Or())).Number;
+        if (Math.Abs(argument) >= OverflowAt) { throw new FormatException("?OVERFLOW ERROR."); }
+        if (_variables.BusinessFormula(name) is not { } function)
+        {
+            throw new FormatException("?UNDEF'D FUNCTION ERROR.");
+        }
+
+        (List<string> tokens, int at) = (_tokens, _at);
+        bool nested = _arguments.TryGetValue(function.Parameter, out BasicValue outer);
+        _arguments[function.Parameter] = new(argument);
+        try
+        {
+            _tokens = [];
+            Scan(function.Formula);
+            _at = 0;
+            BasicValue value = RealOnly(Or());
+            if (_at < _tokens.Count) { throw Syntax($"FN {name}'s formula has more after it"); }
+            return value;
+        }
+        finally
+        {
+            (_tokens, _at) = (tokens, at);
+            if (nested) { _arguments[function.Parameter] = outer; }
+            else { _arguments.Remove(function.Parameter); }
+        }
+    }
+
+    // A function's argument and value are reals: neither a string nor a long integer.
+    private static BasicValue RealOnly(BasicValue value) =>
+        value.IsString || value.Long is not null ? throw Mismatch() : value;
+
     // A variable or an array element; a variable BASIC has not made is zero or empty.
     private BasicValue Variable(string name)
     {
         bool text = name.EndsWith('$');
         if (!Take("("))
         {
+            if (_arguments.TryGetValue(name, out BasicValue argument)) { return argument; }
             if (_variables.Find(name) is not { } variable) { return text ? BasicValue.Of([]) : Zero(name); }
             return _variables.Read(variable.Kind, variable.ValueAddress);
         }
@@ -388,92 +457,72 @@ internal sealed class BusinessBasicExpression
         return value;
     }
 
-    // Splits the expression into numbers, names (with their type character, and a function's parenthesis), strings,
-    // words and operators, as Business BASIC reads them.
-    private void Scan(string expression)
+    // Splits tokenized text into numbers, names (NameMark, then their type character last), strings, reserved words and
+    // operators. The tokenizer has already told the reserved words from the names, as it does for a program: FNABS( is
+    // FN and a name.
+    private void Scan(ReadOnlySpan<byte> text)
     {
         _tokens.Clear();
         int at = 0;
-        while (at < expression.Length)
+        while (at < text.Length)
         {
-            char character = expression[at];
-            if (character == ' ')
-            {
-                at++;
-                continue;
-            }
-
+            char character = (char)text[at];
             if (character == '"')
             {
-                int close = expression.IndexOf('"', at + 1);
-                if (close < 0) { throw Syntax("a string has no closing quote"); }
-                _tokens.Add(expression[at..(close + 1)]);
-                at = close + 1;
+                // As in BASIC, the end of the line closes a string too.
+                int length = text[(at + 1)..].IndexOf((byte)'"');
+                if (length < 0) { length = text.Length - at - 1; }
+                _tokens.Add($"\"{Encoding.Latin1.GetString(text.Slice(at + 1, length))}\"");
+                at += length + 2;
                 continue;
             }
 
-            bool fraction = character == '.' && at + 1 < expression.Length && char.IsAsciiDigit(expression[at + 1]);
+            if (BusinessBasicDialect.Instance.KeywordAt(text, at, out int size) is { } word)
+            {
+                bool value = word.EndsWith('(') || word == "FN" || s_words.Contains(word) || s_refused.Contains(word);
+                if (!value) { throw Syntax($"{word} does not belong in an expression"); }
+                _tokens.Add(word);
+                at += size;
+                continue;
+            }
+
+            int start = at;
+            bool fraction = character == '.' && at + 1 < text.Length && char.IsAsciiDigit((char)text[at + 1]);
             if (char.IsAsciiDigit(character) || fraction)
             {
-                int start = at;
-                while (at < expression.Length && (char.IsAsciiDigit(expression[at]) || expression[at] == '.'))
-                {
-                    at++;
-                }
-
-                if (at < expression.Length && expression[at] is 'E' or 'e')
+                while (at < text.Length && (char.IsAsciiDigit((char)text[at]) || text[at] == '.')) { at++; }
+                if (at < text.Length && text[at] is (byte)'E' or (byte)'e')
                 {
                     int exponent = at + 1;
-                    if (exponent < expression.Length && expression[exponent] is '+' or '-') { exponent++; }
-                    if (exponent < expression.Length && char.IsAsciiDigit(expression[exponent]))
+                    if (exponent < text.Length && text[exponent] is (byte)'+' or (byte)'-') { exponent++; }
+                    if (exponent < text.Length && char.IsAsciiDigit((char)text[exponent]))
                     {
                         at = exponent;
-                        while (at < expression.Length && char.IsAsciiDigit(expression[at])) { at++; }
+                        while (at < text.Length && char.IsAsciiDigit((char)text[at])) { at++; }
                     }
                 }
 
-                _tokens.Add(expression[start..at]);
+                _tokens.Add(Encoding.ASCII.GetString(text[start..at]));
                 continue;
             }
 
             if (char.IsAsciiLetter(character))
             {
-                int start = at;
-                while (at < expression.Length && (char.IsAsciiLetterOrDigit(expression[at]) || expression[at] == '.'))
-                {
-                    at++;
-                }
-
-                string word = expression[start..at].ToUpperInvariant();
-                if (s_words.Contains(word))
-                {
-                    _tokens.Add(word);
-                    continue;
-                }
-
-                if (at < expression.Length && expression[at] is '%' or '&' or '$') { word += expression[at++]; }
-                if (at < expression.Length && expression[at] == '(' && IsFunction(word + "("))
-                {
-                    word += "(";
-                    at++;
-                }
-
-                _tokens.Add(word);
+                while (at < text.Length && (char.IsAsciiLetterOrDigit((char)text[at]) || text[at] == '.')) { at++; }
+                if (at < text.Length && text[at] is (byte)'%' or (byte)'&' or (byte)'$') { at++; }
+                _tokens.Add(NameMark + Encoding.ASCII.GetString(text[start..at]).ToUpperInvariant());
                 continue;
             }
 
+            string rest = Encoding.Latin1.GetString(text.Slice(at, Math.Min(2, text.Length - at)));
             string? symbol = s_operators.FirstOrDefault(
-                candidate => string.CompareOrdinal(expression, at, candidate, 0, candidate.Length) == 0);
+                candidate => rest.StartsWith(candidate, StringComparison.Ordinal));
 
             if (symbol is null) { throw Syntax($"'{character}' is not Business BASIC"); }
             _tokens.Add(symbol);
             at += symbol.Length;
         }
     }
-
-    // A reserved word that is a function with its parenthesis, from either of Business BASIC's lists.
-    private static bool IsFunction(string word) =>
-        BusinessBasicDialect.Instance.Functions.Contains(word) || BasicDialect.BusinessBasic.Keywords.Contains(word);
 
     private string? Peek() => _at < _tokens.Count ? _tokens[_at] : null;
 

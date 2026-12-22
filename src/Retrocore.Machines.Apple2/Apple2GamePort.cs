@@ -92,8 +92,8 @@ public sealed partial class Apple2GamePort
             if (joystick < controllers.Count)
             {
                 ControllerState controller = controllers[joystick];
-                _paddles[joystick * 2] = Axis(controller.LeftX, controller.Buttons, ControllerButtons.Left, ControllerButtons.Right);
-                _paddles[joystick * 2 + 1] = Axis(controller.LeftY, controller.Buttons, ControllerButtons.Up, ControllerButtons.Down);
+                _paddles[joystick * 2] = controller.StickX();
+                _paddles[joystick * 2 + 1] = controller.StickY();
             }
             else
             {
@@ -107,15 +107,6 @@ public sealed partial class Apple2GamePort
         _buttons[0] = first.HasFlag(ControllerButtons.South);
         _buttons[1] = first.HasFlag(ControllerButtons.East);
         _buttons[2] = first.HasFlag(ControllerButtons.West) || second.HasFlag(ControllerButtons.South);
-    }
-
-    // A stick's position as a paddle, 0 at the left or top to 255 at the right or bottom; the d-pad pushes it
-    // all the way.
-    private static byte Axis(short stick, ControllerButtons buttons, ControllerButtons low, ControllerButtons high)
-    {
-        if (buttons.HasFlag(low) && !buttons.HasFlag(high)) { return 0; }
-        if (buttons.HasFlag(high) && !buttons.HasFlag(low)) { return 255; }
-        return (byte)((stick + 32768) >> 8);
     }
 
     /// <summary>

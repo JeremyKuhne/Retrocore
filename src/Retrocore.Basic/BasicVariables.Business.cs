@@ -17,6 +17,11 @@ namespace Retrocore.Basic;
 ///   type ($41 a simple variable's, $81 an array element's) and the descriptor's offset from VariablesStart or
 ///   ArraysStart.
 ///  </para>
+///  <para>
+///   A function's six-byte value is two three-byte addresses, low, high and an X-byte: its formula's in the program,
+///   just past the <c>=</c> of its DEF, and its argument variable's, as VariablesStart less the address. All six are
+///   zero until a DEF has run, and a second DEF of the same name replaces them.
+///  </para>
 /// </remarks>
 public sealed partial class BasicVariables
 {
@@ -84,6 +89,58 @@ public sealed partial class BasicVariables
         }
 
         return arrays;
+    }
+
+    /// <summary>
+    ///  Gets a Business BASIC function's argument variable and formula, from the last DEF that ran for it.
+    /// </summary>
+    /// <param name="name">The function's name, without FN, in either case.</param>
+    /// <returns>
+    ///  The argument variable's name and the formula as the program's text shows it, or null when no DEF has run for the
+    ///  name or its line is gone.
+    /// </returns>
+    internal (string Parameter, string Body)? BusinessDefinition(string name) =>
+        BusinessFormula(name) is { } function ? (function.Parameter, _dialect.Detokenize(function.Formula)) : null;
+
+    /// <summary>
+    ///  Gets a Business BASIC function's argument variable and tokenized formula, as
+    ///  <see cref="BusinessDefinition(string)"/> finds them.
+    /// </summary>
+    /// <param name="name">The function's name, without FN, in either case.</param>
+    /// <returns>The argument variable's name and the formula's bytes, or null when it is not defined.</returns>
+    internal (string Parameter, byte[] Formula)? BusinessFormula(string name)
+    {
+        List<BasicVariable> variables = BusinessSimple();
+        BasicVariable? function = variables.Find(variable => variable.Kind == BasicVariableKind.Function
+            && string.Equals(variable.Name, name, StringComparison.OrdinalIgnoreCase));
+
+        if (function is null) { return null; }
+        int at = function.ValueAddress;
+        byte formulaBank = Flat.Read(at + 2);
+        byte argumentBank = Flat.Read(at + 5);
+        if (argumentBank == 0) { return null; }
+        int formula = BusinessBasicDialect.Flat(formulaBank, Flat.Read(at) | (Flat.Read(at + 1) << 8));
+
+        // BASIC tells a DEF that is gone the same way: no = just before the formula.
+        if (Flat.Read(formula - 1) != '=') { return null; }
+
+        // VariablesStart less the address: the banks between them, a signed count of 32K, and the rest.
+        int offset = ((sbyte)argumentBank * 0x8000) + (Flat.Read(at + 3) | (Flat.Read(at + 4) << 8));
+        int address = Pointer(Pointers.Variables) - offset;
+        if (variables.Find(variable => variable.ValueAddress == address) is not { } argument) { return null; }
+
+        // The formula runs to a colon outside quotes, or to the line's end.
+        List<byte> tokens = [];
+        bool quoted = false;
+        while (tokens.Count < byte.MaxValue)
+        {
+            byte token = Flat.Read(formula + tokens.Count);
+            if (token == 0 || (token == ':' && !quoted)) { break; }
+            if (token == '"') { quoted = !quoted; }
+            tokens.Add(token);
+        }
+
+        return (argument.Name, tokens.ToArray());
     }
 
     private BasicValue BusinessRead(BasicVariableKind kind, int address)

@@ -219,8 +219,8 @@ UserIo:
     lda #ERROR_USER_IO
     jmp Report
 
-;; Reports <ERROR_UNIMPLEMENTED>: for the standard procedures SIN to SQT, before 1.2 for <EFJ> and <NFJ>, and for what
-;; the System Utilities' interpreter leaves out.
+;; Reports <ERROR_UNIMPLEMENTED>: for the standard procedures SIN to SQT (before 1.0, COS to SQT), before 1.2 for <EFJ>
+;; and <NFJ>, and for what the later System Utilities' interpreter leaves out.
 Unimplemented:
     lda #ERROR_UNIMPLEMENTED
     jmp Report

@@ -8,7 +8,8 @@
 ;; bit, always 1, is not stored, and a real with exponent 0 is 0.0. The routines unpack reals into 6 bytes of zero
 ;; page (see <REAL_SIGN>) to work on them.
 ;;
-;; The first interpreter for the Apple III has the same floating point: its SOS.INTERP.asm includes this file.
+;; The first interpreter for the Apple III has the same floating point, but for negating 0.0: its
+;; SOS.INTERP.asm includes this file.
 
 ; Reals.
 

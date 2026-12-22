@@ -11,7 +11,7 @@ Stack = $1B00
 
 ; Memory in the interpreter's bank, below its code.
 
-;; A SOS device's name, its length first: where <OpenDevice> and <FindDevices> have SOS put one.
+;; A SOS device's name, its length first: <FindDevices> has SOS put it here, and <OpenDevice> opens it.
 DeviceName = $2100
 
 ;; Where <Initialize> reads SYSTEM.MISCINFO, and then SYSTEM.PASCAL's segment dictionary: a block.

@@ -336,8 +336,8 @@ LoadFailedMessageAddress:
     jmp ExecutionError::StackOverflow
 .endif
 
-    ; It must not go below the heap's top, once the heap's directory is given back. Before 1.0,
-    ; <ExecutionError::StackOverflow> gives that back.
+    ; It must not go below the heap's top. From 1.0 the heap's directory is given back to make room; before, that is a
+    ; stack overflow all the same.
     CheckHeap:
 .if VERSION >= 100
     sec
@@ -725,7 +725,8 @@ LoadFailedMessageAddress:
     lda (TableEntry),y
     bne ReadCode
 
-    ; A data segment: take its size below ProgramStackTop, clear of the heap once the heap's directory is given back.
+    ; A data segment: take its size below ProgramStackTop, clear of the heap. From 1.0 the heap's directory is
+    ; given back to make room.
     ldy #SegmentEntry::SIZE
     sec
     lda ProgramStackTop

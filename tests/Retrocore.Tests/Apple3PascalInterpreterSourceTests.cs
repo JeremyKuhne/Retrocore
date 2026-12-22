@@ -57,7 +57,7 @@ public sealed class Apple3PascalInterpreterSourceTests
     ///  header gives: the rest of its last block is not part of the interpreter.
     /// </summary>
     /// <param name="version">The version.</param>
-    /// <param name="utilities">Whether it is the System Utilities' interpreter.</param>
+    /// <param name="utilities">Whether it is the System Utilities' interpreter that leaves things out.</param>
     /// <param name="disk">The disk.</param>
     [TestMethod]
     [DataRow(100, false, "Apple3Pascal1.0Disk1BadFiler.dsk")]
@@ -82,7 +82,7 @@ public sealed class Apple3PascalInterpreterSourceTests
     ///  assembles its comment.
     /// </summary>
     /// <param name="version">The version, or 0 for the default build.</param>
-    /// <param name="utilities">Whether it is the System Utilities' interpreter.</param>
+    /// <param name="utilities">Whether it is the System Utilities' interpreter that leaves things out.</param>
     [TestMethod]
     [DataRow(0, false)]
     [DataRow(100, false)]

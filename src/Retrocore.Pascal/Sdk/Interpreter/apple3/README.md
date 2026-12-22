@@ -1,10 +1,10 @@
 # Apple III Pascal's interpreter
 
-`SOS.INTERP`, the 6502 interpreter that runs Apple III Pascal's p-code under SOS, as Retrocore native assembly. The
-SOS System Utilities are a Pascal program, and the same source builds the interpreter on their disk, which leaves out
-real numbers and the Compiler's searches. SOS 1.0's have a whole one, older than Pascal 1.0's, that Apple gives no
-number: 90 is this source's. Each build assembles byte for byte to the disk's file, up to the length the
-file's header gives; the rest of the file's last block is not part of the interpreter.
+`SOS.INTERP`, the 6502 interpreter that runs Apple III Pascal's p-code under SOS, as Retrocore native assembly. The SOS
+System Utilities are a Pascal program, and the same source builds the interpreter on their disk. SOS 1.1's and 1.3's
+leave out real numbers and the Compiler's searches. SOS 1.0's have a whole one, older than Pascal 1.0's, that Apple
+gives no number: 90 is this source's. Each build assembles byte for byte to the disk's file, up to the length the file's
+header gives; the rest of the file's last block is not part of the interpreter.
 
 | Build | `VERSION` | `SYSTEM_UTILITIES` | Origin |
 | --- | --- | --- | --- |

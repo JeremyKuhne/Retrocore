@@ -5,7 +5,8 @@
 
 ; The file.
 
-;; Where the interpreter loads: for each build, far enough below $B800, where SOS starts, for it to fit.
+;; Where the interpreter loads: for each build, far enough below SOS for it to fit. SOS starts at $B800, but for
+;; the build before 1.0 at $C000: it runs under SOS 1.0.
 .if SYSTEM_UTILITIES
 LOAD_ADDRESS = $830E
 .elseif VERSION >= 120
@@ -123,6 +124,7 @@ REAL_MANTISSA = 2
 REAL_GUARD = 5
 
 ; I/O results, which the BIOS and the unit routines leave in X and in SYSCOM, as SYSTEM.PASCAL numbers its messages.
+; Before 1.0 the BIOS leaves SOS's own error numbers instead, but for IO_OK and IO_BAD_UNIT.
 
 ;; No error.
 IO_OK = 0
@@ -305,7 +307,8 @@ COMPARISON_LESS = 2
 COMPARISON_GREATER = 4
 
 ;; The outcome unordered: one of the reals is not a number (from 1.1), or in the projective mode one is an infinity and
-;; the other a number. No kind has it, so every comparison pushes false for it, <NEQ at Pcodes::NotEqual> too.
+;; the other a number. Reals before 1.0 have neither. No kind has it, so every comparison pushes false for it, <NEQ at
+;; Pcodes::NotEqual> too.
 COMPARISON_UNORDERED = 8
 
 ;; The kind <LEQ at Pcodes::LessOrEqual> tests for: less or equal.
@@ -335,8 +338,8 @@ WORD_BITS = 16
 NEGATE_ZERO = 1
 .endif
 
-; Floating point exceptions, the bits of SyscomRecord::REAL_EXCEPTIONS and SyscomRecord::REAL_TRAPS. They are those of
-; the IEEE standard that was then a draft (P754), and one for conversions to integers.
+; Floating point exceptions, from 1.0: the bits of SyscomRecord::REAL_EXCEPTIONS and SyscomRecord::REAL_TRAPS. They are
+; those of the IEEE standard that was then a draft (P754), and one for conversions to integers.
 
 ;; An operation with no answer, such as 0 divided by 0, or one on a signaling NaN.
 EXCEPTION_INVALID = $01

@@ -54,7 +54,7 @@ DICTIONARY_NUMBERS = 256
 .if VERSION < 100
 ; The files segments are read from, before 1.0.
 
-;; The room for a pathname: SOS's longest is 80 characters.
+;; The room for a pathname, in characters. `SetSegmentFile` does not check that one fits.
 PATHNAME_ROOM = 80
 
 ;; <SegmentFileNames>' number for SYSTEM.PASCAL, which <Initialize> gives the segments in its dictionary.
@@ -159,7 +159,7 @@ MiscInfoNameAddress:
     .word MiscInfoName
 
 ;; What to do when a file is not there: go to the start of the bottom line, beep, say it, and clear the rest of the
-;; line. Before 1.0 it scrolls the screen up a line first, and again after it.
+;; line. Before 1.0 it scrolls the screen up a line before the message and after it, and does not clear.
 PutDiskMessage:
     .byte PutDiskMessageEnd - * - 1
 .if VERSION >= 100
@@ -220,8 +220,8 @@ BreakFlagPointer:
 ;; Takes memory from SOS, opens SYSTEM.PASCAL, sets up the p-machine's registers and tables, and starts the system by
 ;; calling procedure 1 of segment 0.
 ;;
-;; An error from SOS that it has no answer to stops it in a loop. SYSTEM.MISCINFO and SYSTEM.PASCAL can be missing: it
-;; asks for the disk and tries again.
+;; An error from SOS that it has no answer to stops it in a loop, but for closing SYSTEM.PASCAL before 1.0.
+;; SYSTEM.MISCINFO and SYSTEM.PASCAL can be missing: it asks for the disk and tries again.
 .proc Initialize
 
     ;; SYSTEM.MISCINFO's options, and then <SyscomRecord::SEGMENT_TABLE>'s address.

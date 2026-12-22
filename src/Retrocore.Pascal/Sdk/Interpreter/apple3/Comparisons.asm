@@ -9,7 +9,7 @@
 
 ; The types EQU to GEQ compare, their first operand.
 
-;; Two reals, which `CompareReals` compares; the System Utilities' interpreter has it unimplemented.
+;; Two reals, which `CompareReals` compares; the later System Utilities' interpreter has it unimplemented.
 COMPARE_REAL = 2
 
 ;; Two strings, either of which may be a character.

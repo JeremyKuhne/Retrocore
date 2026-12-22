@@ -193,8 +193,8 @@ NewFrame = Mark
     lda Segment
     sta NativeSegment
 .else
-    ; Count its segment's use down already, when it was called by its segment's number. After the last use the
-    ; segment's memory stays taken, and the next use reads the segment again into more.
+    ; Count its segment's use down already, when it was called by its segment's number. After the last use,
+    ; memory that SOS gave for the segment stays taken, and the next use reads the segment again into more.
     lda Segment
     bmi FollowEnter
     asl a

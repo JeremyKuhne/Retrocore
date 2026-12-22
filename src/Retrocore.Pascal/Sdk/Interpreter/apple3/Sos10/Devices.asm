@@ -2,7 +2,8 @@
 ;; Finding the SOS devices for the p-machine's units, in the first interpreter, and the BIOS's calls that every kind of
 ;; device handles the same way.
 ;;
-;; It has no table of errors: a unit call's I/O result is SOS's own error number.
+;; It has no table of errors: a unit call's I/O result is SOS's own error number, but for
+;; <IO_BAD_UNIT>.
 
 ;; Takes a device as the printer, and opens it, when <DeviceName> is <PrinterName> and there is no printer yet.
 ;; In: Y = the SOS device number
@@ -244,7 +245,7 @@
     jsr TakeGraphics
     beq Step
 
-    ; No: it is an attached unit, if it opens. The count goes up first, so the last place in the table is never used.
+    ; No: it is an attached unit, if it opens. The count goes up first, so the last place in the table is never filled.
     jsr OpenDevice
     bne Step
     inc AttachedCount
@@ -445,7 +446,7 @@
     tax
 
     ; Follow the console's keyboard mode, which says how many bytes a key gives (see ConsoleRead). Y is not 0 here, as
-    ; it was meant to be, but the control word shifted right with its bit 2 on top, $87: this reads the byte that far
+    ; it was meant to be, but the control word shifted right with its bit 1 on top, $87: this reads the byte that far
     ; into the list, not the mode.
     bcc Done
     lda SosParameter

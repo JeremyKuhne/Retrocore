@@ -1,8 +1,8 @@
 ; retrocore: style=strict
 ;; The dispatch tables: the routine for each opcode from <FIRST_TABLE_OPCODE> up, and for each standard procedure.
 
-;; An entry of <OpcodeTable> for an opcode that works on real numbers, which the System Utilities' interpreter does not
-;; have.
+;; An entry of <OpcodeTable> for an opcode that works on real numbers, which the later System Utilities' interpreter
+;; does not have.
 ;; Parameters:
 ;;   number = the opcode
 ;;   routine = the routine that runs it
@@ -14,8 +14,8 @@
     .endif
 .endmacro
 
-;; An entry of <CspTable> for a standard procedure that works on real numbers, which the System Utilities' interpreter
-;; does not have.
+;; An entry of <CspTable> for a standard procedure that works on real numbers, which the later System Utilities'
+;; interpreter does not have.
 ;; Parameters:
 ;;   number = the standard procedure's number
 ;;   routine = the routine that runs it
@@ -184,7 +184,7 @@ CspTable:
     StandardProcedure CSP::UREAD, StandardProcedures::UnitRead
     StandardProcedure CSP::UWRITE, StandardProcedures::UnitWrite
 .if SYSTEM_UTILITIES
-    ; The Compiler's searches, which the System Utilities do not have.
+    ; The Compiler's searches, which the later System Utilities do not have.
     StandardProcedure CSP::IDS, NoIdentifierSearch
     StandardProcedure CSP::TRS, NoTreeSearch
 .else
@@ -211,7 +211,8 @@ CspTable:
     StandardProcedure CSP::RSEG, StandardProcedures::ReleaseSegment
     RealProcedure CSP::TNC, StandardProcedures::Truncate
     RealProcedure CSP::RND, StandardProcedures::Round
-    ; SIN, COS, LOG, ATAN, LN, EXP and SQT: the TRANSCEND unit, in SYSTEM.LIBRARY, has these.
+    ; SIN, COS, LOG, ATAN, LN, EXP and SQT: the TRANSCEND unit, in SYSTEM.LIBRARY, has these. Before 1.0, SIN's number
+    ; is another procedure's.
 .if VERSION >= 100
     StandardProcedure CSP::SIN, ExecutionError::Unimplemented
 .else

@@ -27,9 +27,9 @@ same original: where a routine does the same in both, this source has the same n
 only the Apple III has was written from the code and the manual: the BIOS on SOS, the X-bytes, memory from SOS, segments
 in banks, relocation, and IEEE real numbers.
 
-SOS 1.0's shares most of its code with 1.0's. Its BIOS shares only its vectors, so that is in files of its own, in
-`Sos10`. Its floating point is Apple Pascal 1.1's, instruction for instruction but for one check, so the build includes
-`Interpreter/1.1`'s `RealMath.asm`.
+The interpreter on SOS 1.0's System Utilities disk shares most of its code with Pascal 1.0's. Its BIOS shares only its
+vectors, so that is in files of its own, in `Sos10`. Its floating point is Apple Pascal 1.1's, instruction for
+instruction but for one check, so the build includes `Interpreter/1.1`'s `RealMath.asm`.
 
 ## Sources and citations
 
@@ -51,20 +51,20 @@ The Compiler's reserved words are in `IdSearch.asm` with the Compiler's token nu
 
 - **Before 1.0**, in SOS 1.0's System Utilities, the BIOS gives SOS's own error numbers as I/O results and has one
   parameter list for every call. The disks are the devices named `.D1` to `.D6`, and the graphics screen one named
-  `.GRFX`, whose commands it collects before it writes them. Segments are read from files that it opens by name each time:
-  SYSTEM.PASCAL, SYSTEM.LIBRARY or the program, whose name standard procedure 25 sets, and it asks for the disk when the
-  file is not there. Real numbers have no infinities or NaNs, a stack overflow is an execution error like the others, and
-  `OTHERWISE` is not a reserved word.
-- **The BIOS.** Before 1.1 the interpreter calls its routines through vectors; from 1.1 the vectors are still there, and the calls go
-  straight to the routines. The `Bios` scope has a name for each that is one or the other.
-- **Speed.** From 1.2 the steps past a p-code of one, two or three bytes fetch and run the next themselves, integers
-  are added and subtracted in place on the stack, and a call builds its frame and the words below it at once.
+  `.GRFX`, whose commands it collects before it writes them. Segments are read from files that it opens by name each
+  time: SYSTEM.PASCAL, SYSTEM.LIBRARY or the program, whose name standard procedure 25 sets, and it asks for the disk
+  when the file is not there. Real numbers have no infinities or NaNs, a stack overflow is an execution error like the
+  others, and `OTHERWISE` is not a reserved word.
+- **The BIOS.** Before 1.1 the interpreter calls its routines through vectors; from 1.1 the vectors are still there, and
+  the calls go straight to the routines. The `Bios` scope has a name for each that is one or the other.
+- **Speed.** From 1.2 the steps past a p-code of one, two or three bytes fetch and run the next themselves, integers are
+  added and subtracted in place on the stack, and a call builds its frame and the words below it at once.
 - **The language.** 1.2 adds the p-codes EFJ and NFJ, which compare and jump, `CYCLE` and `LEAVE` (reserved words only
   once standard procedure 16 says so), and four other standard procedures: 14 reports a language error, 15 duplicates
   the top word, and 17 and 18 push a static link and call with one, for procedures passed as parameters.
 - **Real numbers.** 1.1 mended several of 1.0's faults, below.
-- **The System Utilities.** From SOS 1.1, their opcodes and standard procedures for real numbers, and the Compiler's identifier and
-  tree searches, are execution error 11.
+- **The System Utilities.** From SOS 1.1, their opcodes and standard procedures for real numbers, and the Compiler's
+  identifier and tree searches, are execution error 11.
 
 ## Found in the conversion
 
@@ -86,8 +86,10 @@ And in SOS 1.0's:
 
 - `UNITSTATUS` for unit 0 leaves 20 as its I/O result when it has done what was asked.
 - Setting the console's keyboard mode with `UNITSTATUS` keeps the wrong byte of the list as the mode.
-- The table of attached devices never gets its 20th device, and the count of them goes on past it.
-- After an assembled procedure of another segment returns, the memory of its segment is never given back.
+- The table of attached devices never gets its 20th device, and the count of them goes on past it: with 20 or more,
+  the last unit is device 0, and units beyond the table's end are taken from what follows it.
+- When a call of an assembled procedure is its segment's only use, memory that SOS gave for the segment is never given
+  back.
 - Two routines that show each call and each return on the console are still there, and nothing calls them.
 
 ## Verification

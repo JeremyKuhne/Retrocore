@@ -113,9 +113,9 @@ KeyboardMode:
 ;; The BIOS's console init: drops the keys already typed, sets the console's modes, and arms the break key.
 ;;
 ;; The modes are reads that end at no character, a byte for each key, reads that wait, and no echo. When dropping the
-;; keys or the first mode fails, it does no more.
+;; keys or the first mode fails, it does no more; it ignores an error from the other modes.
 ;; In: Stack = under the return address: the address of the flag the break key sets, then SYSCOM's address
-;; Out: X = the SOS error of the request that failed, or else that of arming the break key
+;; Out: X = the SOS error of dropping the keys or of the first mode, or else that of arming the break key
 .proc ConsoleInit
 
     ;; SYSCOM's address, in the data's banks.

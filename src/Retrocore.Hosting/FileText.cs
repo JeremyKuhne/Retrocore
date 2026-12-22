@@ -1,0 +1,357 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Globalization;
+using Retrocore.Basic;
+using Retrocore.Media;
+using Retrocore.Media.Volumes;
+using Touki.Text;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  A file of a disk image as text to edit: a BASIC program as its listing, or text, whose lines end in line feeds.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The text has every byte of the file, so that one opened and not changed is the same file. Most of its characters and
+///   line ends say how the file has them: an Apple's with the top bit set or clear, and a line's end as a carriage return,
+///   a line feed or both. A byte that is not in that form shows as <c>\x</c> and its value in hex, and one can be typed
+///   so. What follows the text, such as a CP/M file's end marks, is not shown, and is kept.
+///  </para>
+///  <para>
+///   A program goes back to its BASIC's tokens, as that BASIC would save them. What its file has after the program is
+///   lost when the program changes, which <see cref="Warning"/> says.
+///  </para>
+/// </remarks>
+internal sealed class FileText
+{
+    private const byte EndOfText = 0x1A;
+    private const int CpmRecord = 128;
+
+    private readonly TextFamily _family;
+    private readonly byte[] _contents;
+    private readonly BasicDialect? _dialect;
+
+    // A program's lines as the file has them, by their text, so that one not changed keeps its tokens.
+    private readonly Dictionary<string, BasicLine> _lines = [];
+
+    // How most of the file has its characters and line ends, and what is after its text.
+    private readonly bool _high;
+    private readonly string _lineEnd = "\r";
+    private readonly byte[] _tail = [];
+
+    private FileText(string fileSystem, MediaFile file, byte[] contents)
+    {
+        _contents = contents;
+        _family = TextConversion.FamilyOf(fileSystem);
+        if (FilePreview.Program(fileSystem, file, contents) is { } program)
+        {
+            _dialect = program.Dialect;
+            Text = program.ToText();
+            int previous = -1;
+            foreach ((string listed, BasicLine line) in Text.Split('\n').Zip(program.Lines))
+            {
+                if (line.Number <= previous)
+                {
+                    throw new NotSupportedException($"{file.Name} has lines out of order, which editing it as text would change.");
+                }
+
+                previous = line.Number;
+                _lines[listed] = line;
+            }
+
+            if (TextConversion.AfterEnd(fileSystem, program, contents) is not null)
+            {
+                Warning = "The file has more after the program's end, which a change to the program leaves out.";
+            }
+
+            return;
+        }
+
+        if (contents.Length != 0 && !FilePreview.IsPlainText(fileSystem, file, contents))
+        {
+            throw new NotSupportedException($"{file.Name} is not text, nor a program in a BASIC that Retrocore has.");
+        }
+
+        if (FilePreview.IsPascalText(fileSystem, file))
+        {
+            // Its pages end in zeros, and its characters have no top bits.
+            _family = TextFamily.Pascal;
+            _lineEnd = "\n";
+            Text = Shown(System.Text.Encoding.Latin1.GetBytes(PascalTextFile.Read(contents)));
+            return;
+        }
+
+        ReadOnlySpan<byte> text = contents;
+        int end = _family == TextFamily.Cpm ? text.IndexOf(EndOfText) : text.LastIndexOfAnyExcept((byte)0) + 1;
+        if (end >= 0)
+        {
+            _tail = text[end..].ToArray();
+            text = text[..end];
+        }
+
+        if (text.Contains((byte)0))
+        {
+            throw new NotSupportedException($"{file.Name} has zeros among its text, as a file of records does, and is not edited as text.");
+        }
+
+        if (_family is TextFamily.Dos or TextFamily.ProDos)
+        {
+            int high = 0;
+            foreach (byte value in text) { high += value >> 7; }
+            _high = text.Length == 0 ? _family == TextFamily.Dos : high > text.Length / 2;
+        }
+
+        _lineEnd = LineEnd(text);
+        Text = Shown(text);
+    }
+
+    /// <summary>
+    ///  Gets the text to edit.
+    /// </summary>
+    internal string Text { get; }
+
+    /// <summary>
+    ///  Gets the name of the BASIC that the text is a program of, or null for text.
+    /// </summary>
+    internal string? Dialect => _dialect?.DisplayName;
+
+    /// <summary>
+    ///  Gets what a change loses, or null for nothing.
+    /// </summary>
+    internal string? Warning { get; }
+
+    /// <summary>
+    ///  Opens a file as text.
+    /// </summary>
+    /// <param name="fileSystem">The <see cref="IMediaVolume.FileSystem"/> of the volume the file is on.</param>
+    /// <param name="file">The file, as the volume lists it.</param>
+    /// <param name="contents">The file's contents.</param>
+    /// <returns>The text.</returns>
+    /// <exception cref="NotSupportedException">The file is not one to edit as text.</exception>
+    internal static FileText Open(string fileSystem, MediaFile file, byte[] contents)
+    {
+        if (file.Problem is not null) { throw new NotSupportedException($"{file.Name} is damaged: {file.Problem}"); }
+        if (TextConversion.FamilyOf(fileSystem) == TextFamily.None)
+        {
+            throw new NotSupportedException($"Retrocore does not write {fileSystem} files yet.");
+        }
+
+        FileText text = new(fileSystem, file, contents);
+        return text.IsExact()
+            ? text
+            : throw new NotSupportedException($"{file.Name} would not be the same file as text, so it is not edited as text.");
+    }
+
+    /// <summary>
+    ///  Gives the file's contents with changed text.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="problems">What is wrong with it, by line. Only what a BASIC warns of comes with contents.</param>
+    /// <returns>
+    ///  The contents, those the file has when the text is not changed; or null when the text cannot be kept.
+    /// </returns>
+    internal byte[]? ToContents(string text, out IReadOnlyList<BasicDiagnostic> problems)
+    {
+        problems = [];
+        text = TextConversion.Lines(text);
+        return text == Text ? _contents : Encode(text, out problems);
+    }
+
+    private byte[]? Encode(string text, out IReadOnlyList<BasicDiagnostic> problems)
+    {
+        if (_dialect is not null) { return EncodeProgram(text, _dialect, out problems); }
+        List<BasicDiagnostic> found = [];
+        string[] lines = text.Split('\n');
+        List<byte> bytes = [with(capacity: text.Length + lines.Length)];
+        for (int line = 0; line < lines.Length; line++)
+        {
+            if (line != 0)
+            {
+                foreach (char end in _lineEnd) { bytes.Add(Stored(end)); }
+            }
+
+            string characters = lines[line];
+            for (int index = 0; index < characters.Length; index++)
+            {
+                char character = characters[index];
+                if (Escaped(characters.AsSpan(index)) is { } value)
+                {
+                    bytes.Add(value);
+                    index += 3;
+                    bool isRefused = _family switch
+                    {
+                        // Each of these ends or packs the text there.
+                        TextFamily.Cpm => value is 0 or EndOfText,
+                        TextFamily.Pascal => value is 0 or 0x10 or >= 0x80,
+                        _ => value == 0
+                    };
+
+                    if (!isRefused) { continue; }
+                    found.Add(new(line, BasicSeverity.Error, $"\\x{value:X2} does not go in this kind of text.", index - 3, index + 1));
+                }
+                else if (character is '\t' or (>= ' ' and < '\x7F'))
+                {
+                    bytes.Add(Stored(character));
+                }
+                else
+                {
+                    int length = char.IsSurrogatePair(characters, index) ? 2 : 1;
+                    string shown = length == 1 && char.IsControl(character) ? $"The control code ${(int)character:X2}" : $"'{characters.Substring(index, length)}'";
+                    found.Add(new(line, BasicSeverity.Error, $"{shown} is not in the file system's text.", index, index + length));
+                    index += length - 1;
+                }
+            }
+        }
+
+        problems = found;
+        if (found.Count != 0) { return null; }
+        if (_family == TextFamily.Pascal) { return Pages([.. bytes], out problems); }
+        if (_family != TextFamily.Cpm) { return [.. bytes, .. _tail]; }
+
+        // The rest of the last record is end marks, as the systems' own editors leave it.
+        while (bytes.Count % CpmRecord != 0) { bytes.Add(EndOfText); }
+        return [.. bytes];
+    }
+
+    private byte[]? EncodeProgram(string text, BasicDialect dialect, out IReadOnlyList<BasicDiagnostic> problems)
+    {
+        // A line that is not changed can be one that its BASIC would not take, as it was not typed: another with its
+        // number is read in its place, or none where the number itself is not one.
+        string[] typed = text.Split('\n');
+        SortedDictionary<int, BasicLine> lines = [];
+        for (int index = 0; index < typed.Length; index++)
+        {
+            if (!_lines.TryGetValue(typed[index], out BasicLine same)) { continue; }
+            if (!lines.TryAdd(same.Number, same)) { continue; }
+            typed[index] = same.Number <= dialect.MaximumLineNumber ? $"{same.Number} REM" : "";
+        }
+
+        BasicParseResult result = BasicProgram.Parse(string.Join('\n', typed), dialect);
+        problems = result.Diagnostics;
+        if (result.Program is not { } parsed) { return null; }
+        if (parsed.Dialect.Name != dialect.Name)
+        {
+            problems = [new(0, BasicSeverity.Error, $"The file's type is for {dialect.DisplayName}, not {parsed.Dialect.DisplayName}.")];
+            return null;
+        }
+
+        foreach (BasicLine line in parsed.Lines) { lines.TryAdd(line.Number, line); }
+        try
+        {
+            return TextConversion.Stored(_family, new(parsed.Dialect, lines.Values)).Contents;
+        }
+        catch (InvalidDataException exception)
+        {
+            problems = [new(0, BasicSeverity.Error, exception.Message)];
+            return null;
+        }
+    }
+
+    // Pascal's pages, after the one that the file has the Editor's settings in.
+    private byte[]? Pages(byte[] bytes, out IReadOnlyList<BasicDiagnostic> problems)
+    {
+        problems = [];
+        try
+        {
+            byte[] pages = PascalTextFile.Write(System.Text.Encoding.Latin1.GetString(bytes), trim: false);
+            _contents.AsSpan(0, Math.Min(PascalTextFile.PageSize, _contents.Length)).CopyTo(pages);
+            return pages;
+        }
+        catch (ArgumentException exception)
+        {
+            problems = [new(0, BasicSeverity.Error, exception.Message)];
+            return null;
+        }
+    }
+
+    // Whether the text, stored again, is what the file has, but for what the file's system fills its last block with.
+    private bool IsExact()
+    {
+        // Links can differ, as each BASIC makes them again when it loads a program that was elsewhere in memory.
+        if (_dialect is not null) { return _lines.Count != 0; }
+        if (Encode(Text, out _) is not { } again) { return false; }
+        return _family switch
+        {
+            // The pages can be cut in other places.
+            TextFamily.Pascal => PascalTextFile.Read(again) == PascalTextFile.Read(_contents),
+            TextFamily.Cpm => _contents.AsSpan().StartsWith(again.AsSpan()[..(_contents.Length - _tail.Length)]),
+            _ => _contents.AsSpan().SequenceEqual(again)
+        };
+    }
+
+    private byte Stored(char character) => (byte)(_high ? character | 0x80 : character);
+
+    // The text's bytes as characters, with a line feed for each line's end.
+    private string Shown(ReadOnlySpan<byte> bytes)
+    {
+        using ValueStringBuilder text = new(stackalloc char[256]);
+        for (int index = 0; index < bytes.Length; index++)
+        {
+            if (IsLineEnd(bytes[index..]))
+            {
+                text.Append('\n');
+                index += _lineEnd.Length - 1;
+                continue;
+            }
+
+            // An escape's own characters, where the file has them, are told from it by one for the first.
+            byte value = bytes[index];
+            int character = _high ? value ^ 0x80 : value;
+            bool isPlain = character is '\t' or (>= ' ' and < 0x7F);
+            if (isPlain && !(character == '\\' && IsEscape(bytes[index..])))
+            {
+                text.Append((char)character);
+            }
+            else
+            {
+                text.Append($"\\x{value:X2}");
+            }
+        }
+
+        return text.ToString();
+    }
+
+    // How most of the lines end, or the system's own way when there are none.
+    private string LineEnd(ReadOnlySpan<byte> text)
+    {
+        byte carriageReturn = Stored('\r');
+        byte lineFeed = Stored('\n');
+        int both = text.Count([carriageReturn, lineFeed]);
+        int returns = text.Count(carriageReturn) - both;
+        int feeds = text.Count(lineFeed) - both;
+        if (both + returns + feeds == 0) { return _family == TextFamily.Cpm ? "\r\n" : "\r"; }
+        return both >= Math.Max(returns, feeds) ? "\r\n" : returns >= feeds ? "\r" : "\n";
+    }
+
+    private bool IsLineEnd(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.Length < _lineEnd.Length) { return false; }
+        for (int index = 0; index < _lineEnd.Length; index++)
+        {
+            if (bytes[index] != Stored(_lineEnd[index])) { return false; }
+        }
+
+        return true;
+    }
+
+    private bool IsEscape(ReadOnlySpan<byte> bytes)
+    {
+        Span<char> characters = stackalloc char[4];
+        if (bytes.Length < characters.Length) { return false; }
+        for (int index = 0; index < characters.Length; index++)
+        {
+            characters[index] = (char)(_high ? bytes[index] ^ 0x80 : bytes[index]);
+        }
+
+        return Escaped(characters) is not null;
+    }
+
+    // The byte that an escape at the text's start stands for, or null when there is none.
+    private static byte? Escaped(ReadOnlySpan<char> text) =>
+        text is ['\\', 'x', var high, var low, ..] && char.IsAsciiHexDigit(high) && char.IsAsciiHexDigit(low)
+            ? byte.Parse(text[2..4], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture)
+            : null;
+}

@@ -1,0 +1,6 @@
+<!-- The text editor control's own styles, which code cannot load in a native build. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Retrocore.Desktop.EditorStyles">
+  <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+</Styles>

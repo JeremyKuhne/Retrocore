@@ -1,0 +1,140 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Text;
+using Retrocore.Basic;
+using Retrocore.Hosting;
+using Retrocore.Media;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  Files of disk images opened as text, changed and stored again.
+/// </summary>
+[TestClass]
+public class FileTextTests
+{
+    /// <summary>
+    ///  Text keeps the way most of the file has its characters and line ends, and shows what is not so.
+    /// </summary>
+    /// <param name="system">The file system.</param>
+    /// <param name="type">The file's type.</param>
+    /// <param name="code">The type's code, or -1 for none.</param>
+    /// <param name="stored">The file, a byte to each character.</param>
+    /// <param name="text">Its text.</param>
+    /// <param name="changed">The file with the first letter made an X.</param>
+    [TestMethod]
+    [DataRow("DOS 3.3", "T", -1, "\u00C1\u00C2\u008D\u00C3\u008D", "AB\nC\n", "\u00D8\u00C2\u008D\u00C3\u008D")]
+    [DataRow("DOS 3.3", "T", -1, "\u00C1\u00C2B\u00A0", @"AB\x42 ", "\u00D8\u00C2B\u00A0")]
+    [DataRow("ProDOS", "TXT", 4, "AB\rC\u00C4\rD", "AB\nC\\xC4\nD", "XB\rC\u00C4\rD")]
+    [DataRow("ProDOS", "TXT", 4, "AB\nC\nD\rE", "AB\nC\nD\\x0DE", "XB\nC\nD\rE")]
+    [DataRow("ProDOS", "TXT", 4, "A\\x41\r", "A\\x5Cx41\n", "X\\x41\r")]
+    [DataRow("SOS", "TXT", 4, "A\r\u0009B\r\0\0", "A\n\tB\n", "X\r\u0009B\r\0\0")]
+    public void EveryByteIsThere(string system, string type, int code, string stored, string text, string changed)
+    {
+        byte[] contents = Encoding.Latin1.GetBytes(stored);
+        FileText open = FileText.Open(system, new("A", "A", type) { TypeCode = code < 0 ? null : code }, contents);
+        open.Text.Should().Be(text);
+        open.Dialect.Should().BeNull();
+        open.ToContents(text.ReplaceLineEndings("\r\n"), out _).Should().BeSameAs(contents);
+        byte[]? again = open.ToContents($"X{text[1..]}", out IReadOnlyList<BasicDiagnostic> problems);
+        problems.Should().BeEmpty();
+        again.Should().Equal(Encoding.Latin1.GetBytes(changed));
+    }
+
+    /// <summary>
+    ///  A CP/M file's last record is filled with end marks, and Pascal's text keeps its first page.
+    /// </summary>
+    [TestMethod]
+    public void WhatIsAroundTheTextIsKept()
+    {
+        byte[] record = [.. "One\r\nTwo\r\n"u8, 0x1A, .. new byte[117]];
+        FileText open = FileText.Open("CP/M 2.2", new("A.TXT", "A.TXT", "TXT"), record);
+        open.Text.Should().Be("One\nTwo\n");
+        open.ToContents("1\n", out _).Should().Equal([.. "1\r\n"u8, .. Enumerable.Repeat((byte)0x1A, 125)]);
+        open.ToContents(new string('A', 128), out _).Should().HaveCount(128);
+
+        byte[] pages = PascalTextFile.Write("  begin\nend\n");
+        pages[3] = 0x42;
+        open = FileText.Open("Apple Pascal", new("A.TEXT", "A.TEXT", nameof(PascalFileKind.Text)), pages);
+        open.Text.Should().Be("  begin\nend\n");
+        byte[] changed = open.ToContents("  begin\n  x\nend\n", out _) ?? [];
+        changed.Should().HaveCount(2048);
+        changed[3].Should().Be(0x42);
+        PascalTextFile.Read(changed).Should().Be("  begin\n  x\nend\n");
+        open.ToContents(new string('A', 1100), out IReadOnlyList<BasicDiagnostic> problems).Should().BeNull();
+        problems.Should().ContainSingle();
+    }
+
+    /// <summary>
+    ///  Text that the system cannot keep is refused, with the line and the place.
+    /// </summary>
+    [TestMethod]
+    public void WhatCannotBeKeptIsRefused()
+    {
+        FileText open = FileText.Open("ProDOS", new("A", "A", "TXT") { TypeCode = 4 }, "A\r"u8.ToArray());
+        open.ToContents("A\nB\u00E9\U0001F600\n\\x00\n", out IReadOnlyList<BasicDiagnostic> problems).Should().BeNull();
+        problems.Select(problem => (problem.Line, problem.Start, problem.End)).Should().Equal((1, 1, 2), (1, 2, 4), (2, 0, 4));
+
+        // Records, and what is neither text nor a program.
+        Refuses("ProDOS", "TXT", 4, [0x41, 0, 0, 0x41]);
+        Refuses("DOS 3.3", "B", code: null, [1, 2, 3, 0]);
+        Refuses("Commodore 1541", "SEQ", code: null, "A"u8.ToArray());
+
+        static void Refuses(string system, string type, int? code, byte[] contents)
+        {
+            Action open = () => FileText.Open(system, new("A", "A", type) { TypeCode = code }, contents);
+            open.Should().Throw<NotSupportedException>();
+        }
+    }
+
+    /// <summary>
+    ///  A program is its listing. A line that is not changed keeps its tokens, though its BASIC would make others of it.
+    /// </summary>
+    [TestMethod]
+    public void AProgramKeepsTheLinesNotChanged()
+    {
+        // Line 10's PRINT is spelled in letters, which AppleSoft would make a token.
+        byte[] end = [0x80];
+        BasicProgram program = new(BasicDialect.AppleSoft, [new(10, "PRINT"u8.ToArray()), new(20, end)]);
+        byte[] contents = [.. program.ToImage(), 1, 2, 3, 4];
+        FileText open = FileText.Open("DOS 3.3", new("HELLO", "HELLO", "A"), contents);
+        open.Dialect.Should().Be(BasicDialect.AppleSoft.DisplayName);
+        open.Warning.Should().NotBeNull();
+        open.ToContents(open.Text, out _).Should().BeSameAs(contents);
+
+        byte[]? changed = open.ToContents(open.Text + "30 HOME\n", out IReadOnlyList<BasicDiagnostic> problems);
+        problems.Should().BeEmpty();
+        BasicProgram again = BasicProgram.FromImage(BasicDialect.AppleSoft, changed);
+        again.Lines.Select(line => line.Number).Should().Equal(10, 20, 30);
+        again.Lines[0].Tokens.ToArray().Should().Equal("PRINT"u8.ToArray());
+
+        // A line put there twice is no longer the one it was.
+        open.ToContents(open.Text + "10 PRINT\n", out problems).Should().BeNull();
+        problems.Should().ContainSingle().Which.Line.Should().Be(2);
+
+        open.ToContents("REM retrocore integer\n10 PRINT\n", out problems).Should().BeNull();
+        problems.Should().ContainSingle();
+        open.ToContents("10 PRINT \"\u00E9\"\n", out problems).Should().BeNull();
+        problems.Should().ContainSingle().Which.Line.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  Lines that a program's BASIC does not take typed, as Apple's own programs have, stay when others change; ones out
+    ///  of order cannot.
+    /// </summary>
+    [TestMethod]
+    public void LinesThatCannotBeTypedStay()
+    {
+        BasicLine[] lines = [new(10, "\"HI\""u8.ToArray()), new(65534, "\u007F"u8.ToArray())];
+        FileText open = FileText.Open("DOS 3.3", new("A", "A", "A"), new BasicProgram(BasicDialect.AppleSoft, lines).ToImage());
+        byte[]? changed = open.ToContents(open.Text.Replace("HI", "HO", StringComparison.Ordinal), out _);
+        BasicProgram again = BasicProgram.FromImage(BasicDialect.AppleSoft, changed);
+        again.Lines[1].Number.Should().Be(65534);
+        again.Lines[1].Tokens.ToArray().Should().Equal("\u007F"u8.ToArray());
+
+        byte[] disordered = new BasicProgram(BasicDialect.AppleSoft, lines.Reverse()).ToImage();
+        ((Action)(() => FileText.Open("DOS 3.3", new("A", "A", "A"), disordered))).Should().Throw<NotSupportedException>();
+    }
+}

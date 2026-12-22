@@ -193,9 +193,15 @@ public static class TextConversion
         return Plain(from, file, contents) is { } text ? AsText(to, family, name, text) : null;
     }
 
-    // What is said of the bytes that follow a program in its file, as machine code can, and that its listing lacks; or
-    // null for none. Zeros at the file's end do not count, nor a stray byte or two, nor the rest of a CP/M record.
-    private static string? AfterEnd(string fileSystem, BasicProgram program, byte[] contents)
+    /// <summary>
+    ///  Says what follows a program in its file, as machine code can, and that its listing lacks. Zeros at the file's end
+    ///  do not count, nor a stray byte or two, nor the rest of a CP/M record.
+    /// </summary>
+    /// <param name="fileSystem">The <see cref="IMediaVolume.FileSystem"/> of the volume the file is on.</param>
+    /// <param name="program">The program.</param>
+    /// <param name="contents">The file's contents.</param>
+    /// <returns>What is said, or null for nothing.</returns>
+    internal static string? AfterEnd(string fileSystem, BasicProgram program, byte[] contents)
     {
         const int Stray = 2;
         int end = Stored(TextFamily.ProDos, program).Contents.Length + FilePreview.ProgramStart(fileSystem);
@@ -205,7 +211,12 @@ public static class TextConversion
         return length <= Stray ? null : $"The {length:N0} bytes after the program's end are not in its listing.";
     }
 
-    private static TextFamily FamilyOf(string fileSystem) => fileSystem switch
+    /// <summary>
+    ///  Gets the family of a file system.
+    /// </summary>
+    /// <param name="fileSystem">The volume's <see cref="IMediaVolume.FileSystem"/>.</param>
+    /// <returns>The family.</returns>
+    internal static TextFamily FamilyOf(string fileSystem) => fileSystem switch
     {
         "DOS 3.2" or "DOS 3.3" => TextFamily.Dos,
         "ProDOS" or "SOS" => TextFamily.ProDos,
@@ -230,8 +241,14 @@ public static class TextConversion
         _ => []
     };
 
-    // A program as the system's SAVE writes it, with the file's type and address.
-    private static (byte[] Contents, string? Type, int? Address) Stored(TextFamily family, BasicProgram program)
+    /// <summary>
+    ///  Gives a program as a system's <c>SAVE</c> writes it, with the file's type and address.
+    /// </summary>
+    /// <param name="family">The system's family.</param>
+    /// <param name="program">The program.</param>
+    /// <returns>The file.</returns>
+    /// <exception cref="InvalidDataException">A line, or the program, is longer than the system keeps.</exception>
+    internal static (byte[] Contents, string? Type, int? Address) Stored(TextFamily family, BasicProgram program)
     {
         byte[] image;
         try
@@ -343,8 +360,12 @@ public static class TextConversion
         return bytes.ContainsAny((byte)0, EndOfText) || !System.Text.Unicode.Utf8.IsValid(bytes) ? null : Encoding.UTF8.GetString(bytes);
     }
 
-    // Text with a line feed after each line. A form feed is within one, as systems keep it.
-    private static string Lines(string text) =>
+    /// <summary>
+    ///  Gives text with a line feed after each line. A form feed is within one, as systems keep it.
+    /// </summary>
+    /// <param name="text">The text, its lines ending in any way.</param>
+    /// <returns>The text.</returns>
+    internal static string Lines(string text) =>
         text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
 
     // A program's lines with the bytes themselves that the text form has escapes for. Those that no text file has within

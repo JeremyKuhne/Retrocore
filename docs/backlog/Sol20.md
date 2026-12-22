@@ -78,8 +78,8 @@ group's newsletters [9] name North Star far more than any other maker's but Heli
 
 | | North Star MDS-A | Helios II |
 | --- | --- | --- |
-| Drive | 5.25-inch, 35 tracks of 10 hard sectors of 256 bytes, one side, single density [5] | An 8-inch PerSci 270, which holds two diskettes of up to 384,000 bytes [8]; 16 sectors a track, which blocks of up to 4,095 bytes span, on 32-hole diskettes [12 7.4] |
-| Controller | 1 KB of addresses at `$E800-$EBFF`: reading an address is the command. A 256-byte boot PROM at `$E900`. The processor moves each byte, and waits on READY for it [5] | Ports `$F0-$F7`: status, transfer command, length, address and drive command [12 7.3]. Moves its own data by DMA, about 12 bytes at a time, so the core needs HOLD |
+| Drive | 5.25-inch, 35 tracks of 10 hard sectors of 256 bytes, one side, single density [5] | An 8-inch PerSci 270, which holds two diskettes of up to 384,000 bytes [8]; 16 sectors a track, which blocks of up to 4,095 bytes span, on 32-hole diskettes [12 7.4, 7.11.1] |
+| Controller | 1 KB of addresses at `$E800-$EBFF`: reading an address is the command. A 256-byte boot PROM at `$E900`. The processor moves each byte, and waits on READY for it [5] | Ports `$F0-$F7`: status, transfer command, length, address and drive command [12 7.3]. Moves its own data by DMA, about 12 bytes at a time [12 7.7.4], so the core needs HOLD |
 | Documents | Theory of operation, commands, status bits, sector layout and schematic [5]; the software's manual [6] | Its technical manual: ports, disk format, theory of operation and both boards' schematics [12]; a service manual [12]; PTDOS 1.5's manuals [8] |
 | Software | CP/M 2.2 set up for a 48 KB Sol, two CP/M disks of Sol games, and North Star DOS disks not set up for it, all in [10]; 32 more images, five of them with a DOS, four of those at sector 4, where a system disk has it; the boot PROM, put together from the dumps of its two halves, in [11] | One disk with PTDOS 1.5 on it, as the bit timings read off it [10] |
 | Oracle | MAME has the card, `mdsa` | None found |

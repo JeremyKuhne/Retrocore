@@ -147,7 +147,7 @@ public sealed class Apple2gsDebugTargetTests
         wrong.Should().Throw<ArgumentException>().WithMessage("*341-0728*");
 
         args["roms"] = "sdk";
-        Apple2gsDebugTarget.MissingRoms(args).Should().StartWith("The SDK has no source of the Apple IIgs's ROMs yet");
+        Apple2gsDebugTarget.MissingRoms(args).Should().StartWith("The SDK has the source of the Apple IIgs's AppleSoft only");
     });
 
     /// <summary>

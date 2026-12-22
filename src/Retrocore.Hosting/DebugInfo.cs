@@ -19,7 +19,7 @@ internal sealed class DebugInfo
     private uint _lastPageNumber;
 
     /// <summary>
-    ///  Gets the modules, searched in the order they were added.
+    ///  Gets the modules, searched in the order they were added, but for those whose places <see cref="Swap"/> exchanged.
     /// </summary>
     internal IReadOnlyList<IDebugModule> Modules => _modules;
 
@@ -34,7 +34,21 @@ internal sealed class DebugInfo
         _lastPage = null;
     }
 
-    // The modules that cover an address, in the order they were added.
+    /// <summary>
+    ///  Exchanges two modules' places, so a name both define is the second's first: for two versions of a program, once
+    ///  the later one is in memory.
+    /// </summary>
+    /// <param name="first">A module.</param>
+    /// <param name="second">Another module.</param>
+    internal void Swap(IDebugModule first, IDebugModule second)
+    {
+        int from = _modules.IndexOf(first), to = _modules.IndexOf(second);
+        (_modules[from], _modules[to]) = (second, first);
+        _covering.Clear();
+        _lastPage = null;
+    }
+
+    // The modules that cover an address, in their order.
     private IDebugModule[] Covering(uint address)
     {
         uint number = address >> 16;

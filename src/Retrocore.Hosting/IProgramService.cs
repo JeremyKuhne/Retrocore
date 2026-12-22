@@ -33,10 +33,10 @@ internal interface IProgramService : IProgramLoader
 
     /// <summary>
     ///  Adds modules for code the machine has loaded since the last call, such as the drivers an operating system
-    ///  relocates as it boots. The session calls it while running and at each stop, so it must be cheap when
-    ///  nothing has changed.
+    ///  relocates as it boots, and puts first the module of a program's version that memory now holds. The session
+    ///  calls it while running and at each stop, so it must be cheap when nothing has changed.
     /// </summary>
     /// <param name="debug">The session's modules.</param>
-    /// <returns>Whether it added any, so that source breakpoints bind again.</returns>
+    /// <returns>Whether it changed any, so that source and function breakpoints bind again.</returns>
     bool AddLoadedModules(DebugInfo debug);
 }

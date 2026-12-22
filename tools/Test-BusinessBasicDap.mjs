@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// Business BASIC through the debug adapter, on the Apple III from Apple's Business BASIC 1.23 disk: a program typed at
-// its prompt is read back from banked memory; a breakpoint in a GOSUB stops on the BASIC thread with the GOSUB's frame
-// below it, with its variables, FOR loop, expressions and a condition; stepping out and over, and Set Next Statement; an error stops at its statement with BASIC's message; and
-// STOP and CONTROL-C stop the program; a program written while one runs; and a basic launch of a workspace file.
+// Business BASIC through the debug adapter, on the Apple III from Apple's Business BASIC 1.23 disk, or the disk in
+// RETROCORE_APPLE3_BUSINESS_BASIC, such as 1.1's: a program typed at its prompt is read back from banked memory; a
+// breakpoint in a GOSUB stops on the BASIC thread with the GOSUB's frame below it, with its variables, FOR loop,
+// expressions and a condition; stepping out and over, and Set Next Statement; an error stops at its statement with
+// BASIC's message; and STOP and CONTROL-C stop the program; a program written while one runs; and a basic launch of a
+// workspace file.
 // Skips without the disk, as CI runs it.
 
 import { resolve, join } from "node:path";
@@ -159,7 +161,7 @@ try {
 
     // STOP's message, after the type-ahead buffer is emptied, then a loop that CONTROL-C stops.
     await request("continue", { threadId: 1 });
-    await screen(text => text.includes("PROGRAM INTERRUPTED"), "STOP's message");
+    await screen(text => /PROGRAM INTERRUPTED|BREAK IN/.test(text), "STOP's message");
     await request("retro/type", { text: "40 GOTO 40\rRUN\r" });
     await new Promise(done => setTimeout(done, 1500));
     await request("retro/key", { code: 3 });

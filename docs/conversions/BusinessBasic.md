@@ -224,7 +224,7 @@ see: `BackUpTextPointer` loses X when it steps back a page, and `NextStatement` 
 line number moves the pointer to the next one.
 
 Verified by the two tests above, with the documentation lint run over the 1.1 and 1.3 builds too, and by booting the
-disk to its prompt. Its contracts weren't checked in the debugger, which doesn't recognize 1.1 yet.
+disk to its prompt. The debugger recognizes 1.1 too; the routines' contracts were checked in it on 1.23 only.
 
 ## Rename table
 

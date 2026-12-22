@@ -38,9 +38,10 @@ internal interface IDebugModule
     ///  of a module tied to one range of addresses only within it, so the code after the range, such as the 64's
     ///  kernal after BASIC's part of its chip, is not taken for the range's last routine.
     /// </summary>
+    /// <param name="memory">The machine's memory: some modules apply only while it holds their program.</param>
     /// <param name="address">The frame's address.</param>
     /// <returns>Whether the module's routines can hold the address.</returns>
-    bool DocumentsAt(uint address) => true;
+    bool DocumentsAt(IDebugMemory memory, uint address) => true;
 
     /// <summary>
     ///  Gets the addresses where a breakpoint on a source line stops: each start of that line's code.

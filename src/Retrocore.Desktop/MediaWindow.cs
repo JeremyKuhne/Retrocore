@@ -767,14 +767,23 @@ internal sealed class MediaWindow : Window
     /// <returns>When it is shown.</returns>
     internal async Task MakeImage(string path, NewImageKind kind, string? name, int? kilobytes, string? system, MediaPane? into = null) => await Work(async () =>
     {
-        if (ImageEdits.Find(path) is { IsChanged: true } edit)
+        foreach (string each in (string[])[path, .. system is null ? (string[])[] : [system]])
         {
-            Notify($"{edit.Name} has changes that are not saved. Save or undo them first.");
-            return;
+            if (ImageEdits.Find(each) is { IsChanged: true } edit)
+            {
+                Notify($"{edit.Name} has changes that are not saved. Save or undo them first.");
+                return;
+            }
         }
 
         ImageEdits.Replace(path, await Task.Run(() => NewImageFile.Write(path, kind, name, kilobytes, system, overwrite: true)));
         await Changed(path);
+        if (Path.GetDirectoryName(Path.GetFullPath(path)) is { } folder)
+        {
+            await _left.FolderChanged(folder);
+            await _right.FolderChanged(folder);
+        }
+
         await OpenAsync(() => MediaLocation.Of(path), path, into);
     });
 

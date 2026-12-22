@@ -239,7 +239,7 @@ public class MediaCommandTests
     public void MakesNewImages()
     {
         string disk = Path.Join(_folder, "new.2mg");
-        Run(0, "new", disk, "ProDOS", "games", "--size", "800K").Should().Contain($"Made {disk}, a ProDOS or SOS disk.");
+        Run(0, "new", disk, "ProDOS", "games", "--size", "800K").Should().Contain($"Made {disk}, a new ProDOS or SOS disk.");
         Run(0, "info", disk).Should().Contain("ProDOS \"GAMES\", 1593 of 1600 blocks free");
         Run(1, "new", disk, "prodos").Should().Contain("--overwrite");
         Run(0, "put", disk, Write("PRODOS", [1, 2]), "--type", "SYS");

@@ -125,6 +125,43 @@ public sealed class NewImageTests
     }
 
     /// <summary>
+    ///  ProDOS starts only with a system program, and SOS only with all three of its files; a disk with both gives both.
+    /// </summary>
+    [TestMethod]
+    public void ProDosAndSosAreCopiedWhole()
+    {
+        byte[] image = NewImage.Create(Kind("prodos"), ".po");
+        image[0] = 0x01;
+        IEditableVolume disk = Open(image, ".po");
+        Add("PRODOS", "$FF");
+        Add("NOTES.SYSTEM", "TXT");
+        Add("SOS.KERNEL", "$0C");
+        Add("SOS.INTERP", "$0C");
+        Action make = () => NewImage.Create(Kind("prodos"), ".po", system: disk);
+        make.Should().Throw<ArgumentException>().WithMessage("*no system to copy*");
+        Add("SOS.DRIVER", "$0C");
+        Copied().Should().Equal("SOS.KERNEL", "SOS.INTERP", "SOS.DRIVER");
+        Add("REAL.SYSTEM", "$FF");
+        Copied().Should().Equal("PRODOS", "REAL.SYSTEM", "SOS.KERNEL", "SOS.INTERP", "SOS.DRIVER");
+
+        void Add(string name, string type) => disk = Open(disk.Write(name, [1], new(type)), ".po");
+
+        IEnumerable<string> Copied() => Open(NewImage.Create(Kind("prodos"), ".po", system: disk), ".po").List().Select(file => file.Name);
+    }
+
+    /// <summary>
+    ///  A SoftCard III's system goes with the file of user 31 that keeps others off its tracks.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void SoftCard3SystemKeepsItsTracks()
+    {
+        byte[] image = Startable("cpm-softcard", ".dsk", "softcard3/Apple Softcard III CPM Master Diskette (076-0002) Apple 1982.dsk");
+        Open(image, ".dsk").List().Should().ContainSingle().Which.Path.Should().Be("31:cp/m.sys");
+        Open(Startable("cpm-softcard", ".dsk", "softcard-disks/CPM2.2(56k).dsk"), ".dsk").List().Should().BeEmpty();
+    }
+
+    /// <summary>
     ///  A DOS 3.2 disk's system is its first three tracks, of 13 sectors, and the rest of the new disk stays free.
     /// </summary>
     [TestMethod]

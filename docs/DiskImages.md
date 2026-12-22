@@ -108,7 +108,7 @@ is not given to a new file.
 
 ```text
 > retrocore media new work.po prodos WORK --size 800
-Made work.po, a ProDOS or SOS disk.
+Made work.po, a new ProDOS or SOS disk.
 
 > retrocore media new boot.dsk dos33 --system "System Master.dsk"
 Made boot.dsk, a startable DOS 3.3 disk.

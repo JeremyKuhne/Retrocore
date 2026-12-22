@@ -81,7 +81,7 @@ public static class NewImage
             throw new ArgumentException(
                 kind.Id == "rsdos"
                     ? "The Color Computer has Disk BASIC in ROM, so its disks need no system."
-                    : $"A {kind.System} disk that starts its machine is made with the system's own BACKUP.",
+                    : $"A startable {kind.System} disk is made with the system's own BACKUP.",
                 nameof(system));
         }
 
@@ -116,12 +116,12 @@ public static class NewImage
     {
         ArgumentNullException.ThrowIfNull(kind);
         ArgumentNullException.ThrowIfNull(name);
-        if (kind.LongestName == 0) { return $"A {kind.System} disk has no name."; }
+        if (kind.LongestName == 0) { return $"A new {kind.System} disk has no name."; }
         bool inner = kind.Id is "prodos" or "pascal";
         bool fits = name.Length != 0 && name.Length <= kind.LongestName && char.IsAsciiLetter(name[0]);
         return fits && name.All(character => char.IsAsciiLetterOrDigit(character) || (inner && character == '.'))
             ? null
-            : $"'{name}' does not name a {kind.System} disk: its name is 1 to {kind.LongestName} letters{(inner ? ", digits and periods" : " and digits")}, a letter first.";
+            : $"'{name}' does not name a new {kind.System} disk: its name is 1 to {kind.LongestName} letters{(inner ? ", digits and periods" : " and digits")}, a letter first.";
     }
 
     /// <summary>
@@ -151,7 +151,7 @@ public static class NewImage
     /// <returns>The exception.</returns>
     internal static ArgumentException OtherSystem(IMediaVolume system, string wanted) => new(
         system.FileSystem != wanted
-            ? $"A {wanted} disk does not take its system from a {system.FileSystem} one."
+            ? $"A new {wanted} disk does not take its system from a disk of {system.FileSystem}."
             : system is IEditableVolume
                 ? $"The {wanted} disk is of another size, so its system does not fit."
                 : $"The {wanted} disk is in a format that Retrocore only reads, so its system is not copied. Save it in another first.",

@@ -134,24 +134,28 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume
     private int Bitmap { get; }
 
     /// <summary>
-    ///  Gets the files that start SOS, or ProDOS with its first system program, <c>BASIC.SYSTEM</c> when it has it.
+    ///  Gets the files that start SOS, and those that start ProDOS with its first system program, or with
+    ///  <c>BASIC.SYSTEM</c> when it has it: each only when all of them are there.
     /// </summary>
     IReadOnlyList<string> ISystemVolume.SystemFiles
     {
         get
         {
-            string[] names = [.. List().Where(file => !file.IsDirectory).Select(file => file.Name)];
-            if (names.Contains("SOS.KERNEL"))
-            {
-                return [.. names.Where(name => name is "SOS.KERNEL" or "SOS.INTERP" or "SOS.DRIVER")];
-            }
+            // Block 0 starts ProDOS and block 1 SOS, so a disk can have both.
+            MediaFile[] files = [.. List().Where(file => !file.IsDirectory)];
+            string[] names = [.. files.Select(file => file.Name)];
+            string[] programs =
+            [
+                .. files.Where(file => file.TypeCode == 0xFF).Select(file => file.Name).Where(name => name.EndsWith(".SYSTEM", StringComparison.Ordinal))
+            ];
 
-            if (!names.Contains("PRODOS")) { return []; }
-            string? program = names.Contains("BASIC.SYSTEM")
-                ? "BASIC.SYSTEM"
-                : names.FirstOrDefault(name => name.EndsWith(".SYSTEM", StringComparison.Ordinal));
-
-            return program is null ? ["PRODOS"] : ["PRODOS", program];
+            string? program = programs.Contains("BASIC.SYSTEM") ? "BASIC.SYSTEM" : programs.FirstOrDefault();
+            string[] sos = ["SOS.KERNEL", "SOS.INTERP", "SOS.DRIVER"];
+            return
+            [
+                .. names.Contains("PRODOS") && program is not null ? (string[])["PRODOS", program] : [],
+                .. sos.All(names.Contains) ? sos : []
+            ];
         }
     }
 

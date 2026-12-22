@@ -228,7 +228,7 @@ internal static class MediaCommand
 
         if (!overwrite && File.Exists(image)) { throw new IOException($"{image} already exists. {OverwriteHint}"); }
         NewImageFile.Write(image, kind, name, size, system, overwrite);
-        output.WriteLine($"Made {image}, a {(system is null ? "" : "startable ")}{kind.System} disk.");
+        output.WriteLine($"Made {image}, a {(system is null ? "new" : "startable")} {kind.System} disk.");
         return 0;
     }
 

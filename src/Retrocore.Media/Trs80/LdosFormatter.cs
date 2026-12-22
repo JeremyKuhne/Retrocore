@@ -40,7 +40,7 @@ internal static class LdosFormatter
         FloppyDisk disk = new();
         for (int cylinder = 0; cylinder < Cylinders; cylinder++)
         {
-            // Each sector is half a turn from the one before it, as FORMAT has them.
+            // Every other place around the track has the next sector, as FORMAT has them.
             disk.Format(cylinder, 0, [.. Enumerable.Range(0, Sectors).Select(place => Sector(cylinder, (place / 2) + (place % 2 * (Sectors / 2))))]);
         }
 

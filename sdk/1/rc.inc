@@ -23,7 +23,8 @@
 ;; | `rc_exit` | Ends the program as its environment ends one. It never comes back to the program. |
 ;;
 ;; Each keeps every register but A and the flags: X and Y on the 6502, BC, DE, HL, IX and IY on the Z80, and B, X, Y
-;; and U on the 6809.
+;; and U on the 6809. The TMS 9900 has no A: the character is in the high byte of R0, where `MOVB` puts one, and a
+;; line's length is the word in R0. Its other registers and its status are kept.
 
 .ifndef RC_INC
 
@@ -41,6 +42,8 @@ RC_NEWLINE = $0D
 .include <rc/z80.inc>
 .elseif .defined(RC_CPU_6809)
 .include <rc/6809.inc>
+.elseif .defined(RC_CPU_TMS9900)
+.include <rc/tms9900.inc>
 .else
 .error "The SDK's portable macros are not yet built for this target's CPU."
 .endif

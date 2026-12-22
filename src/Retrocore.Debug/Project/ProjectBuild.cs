@@ -351,14 +351,16 @@ internal static partial class ProjectBuild
         File.WriteAllText(build.Record, record.ToJsonString(new() { WriteIndented = true }));
     }
 
-    // A program's binary is one block: each segment must start where the one below it ends.
+    // A program's binary is one block: each segment must start where the one below it ends, but for the bytes that
+    // align it, which are 0 in the binary.
     private static void RequireOneBlock(ProjectTarget target, List<(int Address, ReadOnlyMemory<byte> Bytes)> segments)
     {
         List<(int Address, ReadOnlyMemory<byte> Bytes)> ordered = [.. segments.OrderBy(segment => segment.Address)];
         for (int index = 1; index < ordered.Count; index++)
         {
             int end = ordered[index - 1].Address + ordered[index - 1].Bytes.Length;
-            if (ordered[index].Address != end)
+            int gap = ordered[index].Address - end;
+            if (gap < 0 || gap >= MemoryMap.Alignment(target))
             {
                 throw new ProjectException(
                     $"{target.Project.File}: target {target.Name}: a program's binary is one block, but its code and data end at ${end - 1:X4} and the next part starts at ${ordered[index].Address:X4}.");

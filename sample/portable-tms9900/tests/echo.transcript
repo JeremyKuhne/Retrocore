@@ -1,0 +1,13 @@
+# What `retrocore test` plays on every target: the name typed is greeted, and the key typed is shown. A machine that
+# shows only capitals writes them, so letters match in either case. Lines are typed as keys, as the debugger does not
+# recognise the program's own reads as a line read, and only once the prompt shows: a DOS that is still loading the
+# program drops the keys typed before it starts.
+case: any
+input: keys
+Name?
+> Ada
+Hello, Ada!
+Key?
+> x
+X
+Bye.

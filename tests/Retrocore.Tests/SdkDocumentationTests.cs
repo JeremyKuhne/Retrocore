@@ -214,6 +214,7 @@ public class SdkDocumentationTests
         ["iie"] = "Retrocore.Machines.Apple2",
         ["portable"] = "Retrocore.Machines.Apple2",
         ["portable-6809"] = "Retrocore.Machines.Coco",
+        ["portable-tms9900"] = "Retrocore.Machines.Ti99",
         ["portable-z80"] = "Retrocore.Machines.Trs80",
         ["project"] = "Retrocore.Machines.Apple2",
         ["softcard"] = "Retrocore.Machines.Apple2",

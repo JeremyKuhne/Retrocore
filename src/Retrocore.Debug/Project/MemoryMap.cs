@@ -324,7 +324,8 @@ internal sealed class MemoryMap
     ///   rather than by the linker. A source with no <c>.section</c> assembles at the load address as before, in
     ///   <c>CODE</c>. <c>STARTUP</c> is for the code an environment that starts a program at its first byte, such as
     ///   <c>prodos</c> and <c>sos</c>, starts it at: a <c>JMP</c> on to its entry, which a platform folder can put
-    ///   there whatever its family's folder puts first in <c>CODE</c>.
+    ///   there whatever its family's folder puts first in <c>CODE</c>. On a CPU whose words are at even addresses, the
+    ///   TMS 9900, each section starts at one, so a source's <c>.align 2</c> in it puts what follows at one too.
     ///  </para>
     /// </remarks>
     /// <param name="target">The target, which the configuration's comment names.</param>
@@ -343,14 +344,22 @@ internal sealed class MemoryMap
         text.WriteFormatted($"    RAM: start = ${Load:X4}, size = ${0x10000 - Load:X4}, file = %O;\n");
         text.Write("}\nSEGMENTS {\n");
         if (zeroPage is not null) { text.Write("    ZEROPAGE: load = ZP, type = zp, optional = yes;\n"); }
-        text.Write("    STARTUP: load = RAM, type = ro, optional = yes;\n");
-        text.Write("    CODE: load = RAM, type = ro, optional = yes;\n");
-        text.Write("    RODATA: load = RAM, type = ro, optional = yes;\n");
-        text.Write("    DATA: load = RAM, type = rw, optional = yes;\n");
-        text.Write("    BSS: load = RAM, type = bss, define = yes, optional = yes;\n");
+        string align = Alignment(target) is int bytes and > 1 ? $"align = {bytes}, " : "";
+        text.WriteFormatted($"    STARTUP: load = RAM, type = ro, {align}optional = yes;\n");
+        text.WriteFormatted($"    CODE: load = RAM, type = ro, {align}optional = yes;\n");
+        text.WriteFormatted($"    RODATA: load = RAM, type = ro, {align}optional = yes;\n");
+        text.WriteFormatted($"    DATA: load = RAM, type = rw, {align}optional = yes;\n");
+        text.WriteFormatted($"    BSS: load = RAM, type = bss, define = yes, {align}optional = yes;\n");
         text.Write("}\n");
         return text.ToString();
     }
+
+    /// <summary>
+    ///  Gets what each section's address is a multiple of: the word on a CPU that drops a word address's low bit.
+    /// </summary>
+    /// <param name="target">The target.</param>
+    /// <returns>The bytes: 2 on the TMS 9900, 1 on the others.</returns>
+    internal static int Alignment(ProjectTarget target) => target.Cpu == ProjectCpu.Tms9900 ? 2 : 1;
 
     /// <summary>
     ///  Checks where a build put each section against the target's map.
@@ -395,13 +404,13 @@ internal sealed class MemoryMap
         if (errors.Count == 0) { return; }
 
         // How far over its free RAM the program runs: the sections that run on from its load address, each starting
-        // where one before it ends, or within it.
+        // where one before it ends, but for the bytes that align it, or within it.
         MemoryArea home = LoadArea;
         List<(string Name, int Start, int End)> loaded = [];
         int reached = Load - 1;
         foreach ((string Name, int Start, int End) section in sections.Where(section => section.Start >= Load).OrderBy(section => section.Start))
         {
-            if (section.Start > reached + 1) { break; }
+            if (section.Start > reached + Alignment(target)) { break; }
             loaded.Add(section);
             reached = Math.Max(reached, section.End);
         }

@@ -6,6 +6,7 @@ using System.Buffers.Binary;
 using Retrocore.Media;
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Commodore;
+using Retrocore.Media.Floppy;
 using Retrocore.Media.Tpdd;
 using Retrocore.Media.Trs80;
 using Retrocore.Media.Volumes;
@@ -234,6 +235,11 @@ public class MediaVolumeTests
             volume.Read(file.Path).Should().Equal("THE BLOCK"u8.ToArray());
         }
 
+        MediaExplorerFixtures.Word(root, 0x25, 500);
+        volume = Single(image, "po", "ProDOS order");
+        volume.Problems.Should().ContainSingle().Which.Should().Contain("more files");
+        volume.List().Should().HaveCount(4);
+
         MediaExplorerFixtures.Word(root, 2, 2);
         MediaReading reading = MediaRecognizer.Read(image, "po").Should().ContainSingle().Subject;
         reading.Format.Should().Be("ProDOS order");
@@ -286,6 +292,34 @@ public class MediaVolumeTests
         volume.Read("OLD/CMD").Should().Equal("OLD"u8.ToArray());
         volume.Export("OLD/CMD").Name.Should().Be("OLD.CMD");
         volume.Space?.UnitBytes.Should().Be(6 * 256);
+    }
+
+    /// <summary>
+    ///  An LDOS file whose extents go on in an entry that is not an extension does not read as another file's.
+    /// </summary>
+    [TestMethod]
+    public void LdosExtentsStayInTheirFile()
+    {
+        FloppyDisk disk = DmkFormat.Read(MediaExplorerFixtures.Trs("DMK").Image);
+        FloppySector sector = disk.Track(LdosLayout.Of(disk).Directory, 0).Single(found => found.Data.IndexOf("OLD     CMD"u8) >= 0);
+        byte[] data = sector.Data.ToArray();
+        data[data.AsSpan().IndexOf("OLD     CMD"u8) - 5 + 22] = 0xFE;
+        disk.Write(sector, data, sector.DataAddressMark);
+        MediaFile file = Single(DmkFormat.Write(disk), "dmk", "DMK").List().Should().ContainSingle().Subject;
+        file.Problem.Should().Contain("not an extension");
+    }
+
+    /// <summary>
+    ///  A sector with a bad checksum is a note.
+    /// </summary>
+    [TestMethod]
+    public void BadChecksumsAreNoted()
+    {
+        FloppyDisk disk = DmkFormat.Read(MediaExplorerFixtures.Trs("DMK").Image);
+        FloppySector sector = disk.Track(3, 0)[0];
+        disk.Write(sector, sector.Data.ToArray(), sector.DataAddressMark, crcError: true);
+        MediaReading reading = MediaRecognizer.Read(DmkFormat.Write(disk), "dmk").Should().ContainSingle().Subject;
+        reading.Notes.Should().Equal($"Track 3, side 0, sector {sector.Sector} has a bad checksum, and reads as it is.");
     }
 
     /// <summary>
@@ -349,6 +383,14 @@ public class MediaVolumeTests
         files[0].Problem.Should().Contain("leaves the disk");
         files[1].Problem.Should().Contain("never closed");
         files[1].Length.Should().Be(5);
+
+        // A directory that leads to itself, and a sector the error codes mark.
+        (entries[0], entries[1]) = (18, 1);
+        byte[] codes = new byte[683];
+        codes[20] = 5;
+        MediaReading reading = MediaRecognizer.Read([.. image, .. codes], "d64").Should().ContainSingle().Subject;
+        reading.Volumes[0].Problems.Should().ContainSingle().Which.Should().Contain("breaks off");
+        reading.Notes.Should().ContainSingle().Which.Should().StartWith("Track 1, sector 20 is marked damaged");
     }
 
     /// <summary>

@@ -49,15 +49,17 @@ image of another file system shows its format and no volumes.
 CP/M disks have their own command for now, [`--cpm`](Apple2.md#slots-and-cards).
 
 A damaged file does not stop the others: it is listed with what is wrong with it, and `get --all` copies the rest. One
-that reads in spite of its damage is copied with a warning.
+that reads in spite of its damage is copied with a warning. Sectors that the image itself marks bad or does not have
+are reported for the whole image, not for the files that use them.
 
 ## Copies
 
 A copy holds the file's contents, without what the file system stores among them, such as the address and length that
 start a DOS 3.3 binary file. Its name keeps the type and address:
 
-- An Apple II file is `NAME#TTAAAA`, its ProDOS type and auxiliary type in hex, as CiderPress II names files.
-  [`tools/DosDisk`](Dos.md#building-disks) puts text, BASIC and binary files named so back on a disk.
+- An Apple II file is `NAME#TTAAAA`, its ProDOS type and auxiliary type in hex, as CiderPress II names files. A Pascal
+  file that is not code, text or data has only its name. [`tools/DosDisk`](Dos.md#building-disks) puts text, BASIC and
+  binary files named so back on a disk.
 - An Acorn file has an `.inf` file beside it with its addresses and lock.
 - A Commodore file ends in its type, such as `.prg`, and keeps its load address as its first two bytes.
 - A TRS-80 or Color Computer file keeps its extension: `BASIC/CMD` is `BASIC.CMD`.

@@ -9,7 +9,7 @@ explorers, the filesystem layer's interface and the command line are now planned
 manager](MediaManager.md) (2026-12-21), which replaces the parts of this plan that differ: Apple file systems are
 Retrocore's own code from the documents, so there is no CiderPress2 adapter. The table below is what there was when this
 plan was written. [`Retrocore.Media`](../../src/Retrocore.Media) then held only what the machines need to run. This
-design turns it into a library for reading, writing and browsing retro media, with four ways to use it.
+design turns it into a library for reading, writing and browsing retro media.
 
 ## What exists
 

@@ -219,7 +219,7 @@ registers, found by its bytes, as `SosDriverModules` finds a driver.
 
 - ~~A Pascal language and grammar in the extension~~ and ~~named variables~~: built in the second round.
 - ~~SOS volumes~~, ~~saving a disk~~, ~~paced pasting~~ and ~~Apple III Pascal 1.0~~: built in the third round.
-- Writing Pascal volumes, with the media library ([Media.md](Media.md)).
+- Writing Pascal volumes, with [the media manager](MediaManager.md).
 - ~~Apple Pascal 1.3~~: built in the fourth round.
 
 ## Order

@@ -25,6 +25,7 @@ internal static class CommodoreVolumes
         CbmDosDisk disk = CbmDosDisk.FromD64(image);
         int blocks = GcrLayout.Sectors - GcrLayout.SectorsOn(CbmDosDisk.DirectoryTrack);
         FlatVolume volume = new("Commodore DOS 2", disk.Name, new(disk.BlocksFree, blocks, CbmDosDisk.BlockData, "blocks"));
+        if (disk.DirectoryProblem is { } broken) { volume.Report(broken); }
         foreach (CbmDosFile file in disk.Files)
         {
             byte[]? contents = null;

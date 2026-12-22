@@ -62,7 +62,7 @@ public static class MediaRecognizer
 
         if (D64Format.IsD64(image) && CommodoreVolumes.Read(image) is { } commodore)
         {
-            readings.Add(new("D64", [commodore], []));
+            readings.Add(new("D64", [commodore], DamagedSectors(image)));
         }
 
         if (TpddVolumes.IsImage(image.Length) && Attempt(() => TpddVolumes.Read(image)) is { } portable)
@@ -169,7 +169,34 @@ public static class MediaRecognizer
     private static void AddFloppy(List<MediaReading> readings, FloppyDisk disk, string format)
     {
         IMediaVolume?[] volumes = [Trs80Volumes.Ldos(disk), Trs80Volumes.RsDos(disk)];
-        foreach (IMediaVolume volume in volumes.OfType<IMediaVolume>()) { readings.Add(new(format, [volume], [])); }
+        List<string> notes = [];
+        foreach ((int cylinder, int side, IReadOnlyList<FloppySector> sectors) in disk.Tracks())
+        {
+            foreach (FloppySector sector in sectors.Where(sector => sector.CrcError))
+            {
+                notes.Add($"Track {cylinder}, side {side}, sector {sector.Sector} has a bad checksum, and reads as it is.");
+            }
+        }
+
+        foreach (IMediaVolume volume in volumes.OfType<IMediaVolume>()) { readings.Add(new(format, [volume], notes)); }
+    }
+
+    // The sectors that a D64 image's error codes, when it has them, mark damaged.
+    private static List<string> DamagedSectors(ReadOnlySpan<byte> image)
+    {
+        List<string> notes = [];
+        ReadOnlySpan<byte> codes = image[D64Format.Size..];
+        for (int track = 1; codes.Length != 0 && track <= GcrLayout.Tracks; track++)
+        {
+            for (int sector = 0; sector < GcrLayout.SectorsOn(track); sector++)
+            {
+                byte code = codes[GcrLayout.FirstSector(track) + sector];
+                if (code <= 1) { continue; }
+                notes.Add($"Track {track}, sector {sector} is marked damaged (code ${code:X2}), and reads as it is.");
+            }
+        }
+
+        return notes;
     }
 
     // The readings of a disk of 16 sectors a track, one for each sector order a directory reads in. A disk made for two

@@ -23,7 +23,9 @@ namespace Retrocore.Debug;
 ///   is a folder, the current one by default, or a new file's path. In a folder, the copy's name keeps the file's type
 ///   and address (<see cref="HostFile"/>). <c>get image --all folder</c> copies every file, its directories as folders;
 ///   a file that does not read is reported, the rest are copied, and the exit code is 1. A file that reads though
-///   something is wrong with it is copied, with a warning.
+///   something is wrong with it is copied, with a warning. What is wrong with the volume, such as a directory that breaks
+///   off, is reported too, and also makes the exit code 1, since files may be missing; so are sectors that did not read,
+///   which do not.
 ///  </para>
 /// </remarks>
 internal static class MediaCommand
@@ -83,15 +85,15 @@ internal static class MediaCommand
                 case ["info", string image] when !all && !overwrite && number is null:
                     return Info(image, json, output);
                 case ["ls", string image] when !all && !overwrite:
-                    return List(Volume(image, number), "", json, output);
+                    return List(Open(image, number), "", json, output, error);
                 case ["ls", string image, string directory] when !all && !overwrite:
-                    return List(Volume(image, number), directory, json, output);
+                    return List(Open(image, number), directory, json, output, error);
                 case ["get", string image, string folder] when all && !json:
-                    return GetAll(Volume(image, number), folder, overwrite, output, error);
+                    return GetAll(Open(image, number), folder, overwrite, output, error);
                 case ["get", string image, string name] when !all && !json:
-                    return Get(Volume(image, number), name, ".", overwrite, output, error);
+                    return Get(Open(image, number), name, ".", overwrite, output, error);
                 case ["get", string image, string name, string target] when !all && !json:
-                    return Get(Volume(image, number), name, target, overwrite, output, error);
+                    return Get(Open(image, number), name, target, overwrite, output, error);
                 default:
                     error.WriteLine(Usage);
                     return 2;
@@ -107,10 +109,11 @@ internal static class MediaCommand
     private static IReadOnlyList<MediaReading> Read(string image) =>
         MediaRecognizer.Read(File.ReadAllBytes(image), Path.GetExtension(image));
 
-    private static IMediaVolume Volume(string image, int? number)
+    // The volume of a number, and the reading it is in.
+    private static (IMediaVolume Volume, MediaReading Reading) Open(string image, int? number)
     {
         IReadOnlyList<MediaReading> readings = Read(image);
-        IMediaVolume[] volumes = [.. readings.SelectMany(reading => reading.Volumes)];
+        (IMediaVolume, MediaReading)[] volumes = [.. readings.SelectMany(reading => reading.Volumes.Select(volume => (volume, reading)))];
         if (volumes.Length == 0)
         {
             string notes = string.Concat(readings.SelectMany(reading => reading.Notes).Select(note => $" {note}"));
@@ -165,12 +168,25 @@ internal static class MediaCommand
         return 0;
     }
 
-    private static int List(IMediaVolume volume, string directory, bool json, TextWriter output)
+    // What is wrong with the volume, or did not read in its image, which a file's own problem does not say.
+    private static void Warn(IMediaVolume volume, MediaReading reading, TextWriter writer)
     {
+        foreach (string problem in volume.Problems.Concat(reading.Notes)) { writer.WriteLine(problem); }
+    }
+
+    private static int List(
+        (IMediaVolume Volume, MediaReading Reading) source,
+        string directory,
+        bool json,
+        TextWriter output,
+        TextWriter error)
+    {
+        (IMediaVolume volume, MediaReading reading) = source;
         IReadOnlyList<MediaFile> files = volume.List(directory);
         if (json)
         {
             output.WriteLine(new JsonArray([.. files.Select(file => (JsonNode)Json(file))]).ToJsonString());
+            Warn(volume, reading, error);
             return 0;
         }
 
@@ -188,27 +204,41 @@ internal static class MediaCommand
             output.WriteLine($"{locked} {file.Type.PadRight(type)}  {file.Sectors,8}  {file.Length,9}  {address,9}  {Printable(file.Path)}{hidden}{problem}");
         }
 
-        foreach (string problem in volume.Problems) { output.WriteLine(problem); }
+        Warn(volume, reading, output);
         return 0;
     }
 
-    private static int Get(IMediaVolume volume, string name, string target, bool overwrite, TextWriter output, TextWriter error)
+    private static int Get(
+        (IMediaVolume Volume, MediaReading Reading) source,
+        string name,
+        string target,
+        bool overwrite,
+        TextWriter output,
+        TextWriter error)
     {
+        (IMediaVolume volume, MediaReading reading) = source;
         HostFile file = volume.Export(name);
         string path = Directory.Exists(target) || Path.EndsInDirectorySeparator(target) ? Path.Join(target, file.Name) : target;
         Write(file, path, overwrite);
         output.WriteLine($"Copied {Printable(name)}, {file.Contents.Length} bytes, to {path}.");
         if (file.Problem is not null) { error.WriteLine($"{Printable(name)}: {file.Problem}"); }
+        Warn(volume, reading, error);
         return 0;
     }
 
-    private static int GetAll(IMediaVolume volume, string folder, bool overwrite, TextWriter output, TextWriter error)
+    private static int GetAll(
+        (IMediaVolume Volume, MediaReading Reading) source,
+        string folder,
+        bool overwrite,
+        TextWriter output,
+        TextWriter error)
     {
+        (IMediaVolume volume, MediaReading reading) = source;
         // Names are compared without case, as Windows and macOS compare them.
         HashSet<string> written = [with(StringComparer.OrdinalIgnoreCase)];
         int copied = 0;
         int failed = 0;
-        void Warn(MediaFile file, string problem) =>
+        void WarnOf(MediaFile file, string problem) =>
             error.WriteLine($"{Printable(file.Path)}: copied, but something is wrong with it. {problem}");
 
         string Unique(string target, string name)
@@ -229,14 +259,14 @@ internal static class MediaCommand
                     if (file.IsDirectory)
                     {
                         Copy(file.Path, Unique(target, HostFile.SafeName(file.Name)));
-                        if (file.Problem is not null) { Warn(file, file.Problem); }
+                        if (file.Problem is not null) { WarnOf(file, file.Problem); }
                         continue;
                     }
 
                     HostFile copy = volume.Export(file.Path);
                     Write(copy, Unique(target, copy.Name), overwrite);
                     copied++;
-                    if (copy.Problem is not null) { Warn(file, copy.Problem); }
+                    if (copy.Problem is not null) { WarnOf(file, copy.Problem); }
                 }
                 catch (Exception exception) when (exception is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
                 {
@@ -248,7 +278,8 @@ internal static class MediaCommand
 
         Copy("", folder);
         output.WriteLine($"Copied {copied} files to {folder}{(failed == 0 ? "." : $"; {failed} failed.")}");
-        return failed == 0 ? 0 : 1;
+        Warn(volume, reading, error);
+        return failed == 0 && volume.Problems.Count == 0 ? 0 : 1;
     }
 
     // Writes a copy, and its .inf file beside it, never over a file unless asked.

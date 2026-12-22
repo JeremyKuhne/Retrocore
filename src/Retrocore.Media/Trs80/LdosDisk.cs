@@ -237,7 +237,13 @@ public static class LdosDisk
                     throw new InvalidDataException($"{shown}'s extension entries lead round in a loop.");
                 }
 
+                // An extension entry in use has bits 7 and 4 of its first byte set; another's entry is no part of this.
                 extents = layout.Entry(place);
+                if ((extents[0] & 0x90) != 0x90)
+                {
+                    throw new InvalidDataException($"{shown}'s extents go on in an entry that is not an extension.");
+                }
+
                 pair = -1;
                 continue;
             }

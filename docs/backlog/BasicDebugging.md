@@ -19,7 +19,7 @@ dialect keeps the ROM whose BASIC that is.
 ## Disk images
 
 Import and export of programs as files on disk images, once the media library writes them
-([the media manager](MediaManager.md), phase 3):
+([the media manager](MediaManager.md), phase 3, and phase 7 for TRSDOS 2.3 and NEWDOS/80):
 
 | Machine | Files |
 | --- | --- |

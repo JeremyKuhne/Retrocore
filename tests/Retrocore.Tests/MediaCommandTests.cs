@@ -102,14 +102,25 @@ public class MediaCommandTests
         "NEW"u8.CopyTo(image.AsSpan(20 * 512));
         MediaExplorerFixtures.Entry(root.Slice(4 + (3 * 0x27), 0x27), "OLD", 1, 20, 1, 3, 6, 0x2000, 0xE3);
         root.Slice(4 + 0x27, 0x27).CopyTo(root[(4 + (4 * 0x27))..]);
+        root.Slice(4 + 0x27, 0x27).CopyTo(root[(4 + (5 * 0x27))..]);
+        MediaExplorerFixtures.Word(root[(4 + (5 * 0x27))..], 0x11, 21);
+        block.CopyTo(image.AsSpan(21 * 512));
         string folder = Folder("loop");
         Run(1, "get", Write("loop.po", image), "--all", folder).Should()
-            .Contain("DIR/LOOP: 'LOOP' leads back").And.Contain("Copied 4 files")
-            .And.Contain("OLD#2: copied, but").And.Contain("DIR#2: copied, but");
+            .Contain("DIR/LOOP: 'LOOP': It leads to").And.Contain("DIR#2: 'DIR': It leads to")
+            .And.Contain("DIR#3/LOOP: 'LOOP': It leads to").And.Contain("Copied 4 files")
+            .And.Contain("OLD#2: copied, but").And.Contain("DIR#3: copied, but");
 
-        File.Exists(Path.Join(folder, "DIR (2)", "CHILD#040000")).Should().BeTrue();
+        Directory.GetFiles(folder, "CHILD#040000", SearchOption.AllDirectories).Should().HaveCount(2);
         File.ReadAllText(Path.Join(folder, "OLD#062000")).Should().Be("OLD");
         File.ReadAllText(Path.Join(folder, "OLD#062000 (2)")).Should().Be("NEW");
+
+        // A catalog that breaks off may have lost files.
+        image = MediaVolumeTests.Dos();
+        image[(((17 * 16) + 15) * 256) + 1] = 50;
+        folder = Folder("catalog");
+        Run(1, "get", Write("catalog.dsk", image), "--all", folder).Should().Contain("Copied 3 files").And.Contain("track 50");
+        Run(0, "ls", Write("catalog.dsk", image), "--json").Should().Contain("track 50");
 
         image = MediaVolumeTests.Dos();
         int entry = (((17 * 16) + 15) * 256) + 11;

@@ -214,6 +214,22 @@ public sealed class CbmDosDisk
     }
 
     /// <summary>
+    ///  Gets what stops the directory's chain before its end, or null: a link that leaves the directory's track or
+    ///  loops. The files after it are not in <see cref="Files"/>.
+    /// </summary>
+    internal string? DirectoryProblem
+    {
+        get
+        {
+            (int track, int sector, _) = Entries()[^1];
+            ReadOnlySpan<byte> last = Sector(track, sector);
+            return last[0] == 0
+                ? null
+                : $"The directory breaks off: sector {sector} leads to track {last[0]}, sector {last[1]}.";
+        }
+    }
+
+    /// <summary>
     ///  Reads a file's bytes by following its chain of blocks.
     /// </summary>
     /// <param name="name">The file's name, as <see cref="Files"/> gives it; the first entry with it is read.</param>

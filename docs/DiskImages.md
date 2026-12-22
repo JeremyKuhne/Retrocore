@@ -50,13 +50,14 @@ HFS "System Tools", 55 of 1594 blocks free
 `info`, `ls` and `find` take `--json`. `ls`, `get` and `view` take `--volume <number>`, one of `info`'s numbers, for an
 image with several volumes; the first is the default. `get` replaces a file only with `--overwrite`.
 
-`view` chooses the form from the file's type and contents; `--text`, `--hex` and `--code` say which instead. Text shows a
-byte that is no character as `\x` and its code. `--code` shows the instructions of the machine's processor, where the
+`view` chooses the form from the file's type and contents; `--text`, `--hex` and `--code` say which instead. Text shows
+a byte that is no character as `\x` and its code. `--code` shows the instructions of the machine's processor, where the
 file loads: an address the disk has for the file, the blocks of an RS-DOS machine-language file or an LDOS or TRSDOS 6
-program, `$0100` for a CP/M `.COM` file, or else 0. It reads one instruction after another, so data shows as
-instructions too. `find` looks for the text anywhere in a name, or matches the whole name when
-the text has `*` or `?`, and ignores case. With `--contents` it also looks in the files, as text and as listings, and
-shows the line. It exits with 1 when it finds nothing.
+program, the address in a SOS interpreter's header, `$0100` for a CP/M `.COM` file, or else 0. It reads one instruction
+after another, so data shows as instructions too. Apple Pascal's files, which are mostly p-code, and the Portable Disk
+Drive's have no such form. `find` looks for the text anywhere in a name, or matches the whole name when the text has `*`
+or `?`, and ignores case. With `--contents` it also looks in the files, as text and as listings, and shows the line. It
+exits with 1 when it finds nothing.
 
 ## Changing an image
 

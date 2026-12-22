@@ -27,6 +27,9 @@ internal static class CodeListing
     // The one that a ProDOS system program loads at, whatever its auxiliary type.
     private const int SystemProgram = 0x2000;
 
+    // The type of SOS's own files, an interpreter among them.
+    private const int SosSystemFile = 0x0C;
+
     // How many of an instruction's bytes are shown in their column, which the longest of these processors' fit in.
     private const int BytesShown = 5;
 
@@ -44,7 +47,7 @@ internal static class CodeListing
         (List<(int Address, ReadOnlyMemory<byte> Bytes)> blocks, int? entry) = Blocks(fileSystem, file, contents);
         using ValueStringBuilder text = new(stackalloc char[256]);
         Span<char> written = stackalloc char[Disassembler.InstructionTextBufferSize];
-        foreach ((int address, ReadOnlyMemory<byte> block) in blocks)
+        foreach ((int address, ReadOnlyMemory<byte> block) in Joined(blocks))
         {
             if (text.Length != 0) { text.Append('\n'); }
             ReadOnlySpan<byte> bytes = block.Span;
@@ -54,6 +57,8 @@ internal static class CodeListing
                 bool decodes = Disassembler.TryDecode(bytes[at..], (uint)here, set, out DisassembledInstruction instruction)
                     && !instruction.IsUndocumented;
 
+                // The one that the program starts at is not in the middle of another.
+                decodes = decodes && !(here < entry && here + instruction.Size > entry);
                 int size = decodes ? instruction.Size : 1;
                 if (here == entry) { text.Append("; Starts here\n"); }
                 text.Append($"{here:X4} ");
@@ -84,13 +89,14 @@ internal static class CodeListing
     {
         (string set, string name) = fileSystem switch
         {
-            "ProDOS" => ("Wdc65C02", "65C02"),
-            "DOS 3.2" or "DOS 3.3" or "SOS" or "Apple Pascal" or "Acorn DFS" => ("Mos6502", "6502"),
+            "ProDOS" => ("Rockwell65C02", "65C02"),
+            "DOS 3.2" or "DOS 3.3" or "SOS" or "Acorn DFS" => ("Mos6502", "6502"),
             "RS-DOS" => ("M6809", "6809"),
             "CP/M (Altair)" => ("I8080", "8080"),
             _ when FilePreview.IsCommodore(fileSystem) => ("Mos6502", "6502"),
             _ when FilePreview.IsCpm(fileSystem) => ("Z80", "Z80"),
             _ when TextConversion.FamilyOf(fileSystem) is TextFamily.Ldos or TextFamily.Trsdos6 => ("Z80", "Z80"),
+            "" => throw new NotSupportedException("Only the files on a disk image are shown as instructions."),
             _ => throw new NotSupportedException($"Retrocore does not show {fileSystem} files as instructions.")
         };
 
@@ -127,10 +133,43 @@ internal static class CodeListing
 
         if (fileSystem == "ProDOS" && file.TypeCode == 0xFF) { return ([(SystemProgram, contents)], SystemProgram); }
 
+        if (fileSystem == "SOS" && file.TypeCode == SosSystemFile)
+        {
+            try
+            {
+                SosInterpreterFile interpreter = SosInterpreterFile.Read(contents);
+                return ([(interpreter.LoadAddress, interpreter.Code)], interpreter.LoadAddress);
+            }
+            catch (InvalidDataException)
+            {
+                // Another system file, such as SOS.DRIVER.
+            }
+        }
+
         // A Commodore program's first two bytes are its address.
         int skipped = FilePreview.IsCommodore(fileSystem) && file.Type == "PRG" ? Math.Min(2, contents.Length) : 0;
         int first = (int)(FilePreview.FirstAddress(fileSystem, file) + skipped) & 0xFFFF;
-        return ([(first, contents.AsMemory(skipped))], null);
+        return ([(first, contents.AsMemory(skipped))], (int?)file.ExecutionAddress & 0xFFFF);
+    }
+
+    // The blocks with each that goes on from the one before it made one with that, as a file's records can end anywhere in
+    // an instruction.
+    private static List<(int Address, ReadOnlyMemory<byte> Bytes)> Joined(List<(int Address, ReadOnlyMemory<byte> Bytes)> blocks)
+    {
+        List<(int Address, List<byte> Bytes)> joined = [];
+        foreach ((int address, ReadOnlyMemory<byte> bytes) in blocks)
+        {
+            if (joined is [.., { } last] && last.Address + last.Bytes.Count == address)
+            {
+                last.Bytes.AddRange(bytes.Span);
+            }
+            else
+            {
+                joined.Add((address, [.. bytes.Span]));
+            }
+        }
+
+        return [.. joined.Select(block => (block.Address, (ReadOnlyMemory<byte>)block.Bytes.ToArray()))];
     }
 
     // The blocks that LOADM loads, or null for a file that has not its form.

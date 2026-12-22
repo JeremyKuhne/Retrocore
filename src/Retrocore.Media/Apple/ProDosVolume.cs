@@ -24,7 +24,6 @@ public sealed class ProDosVolume : IMediaVolume
     private const int BlockSize = 512;
     private const int Root = 2;
     private const int EntrySize = 0x27;
-    private const int PerBlock = 13;
     private const int IndexSize = 256;
     private const string Shared = "It leads to a directory that is already another's.";
 
@@ -35,7 +34,16 @@ public sealed class ProDosVolume : IMediaVolume
         (0xF0, "CMD"), (0xFA, "INT"), (0xFB, "IVR"), (0xFC, "BAS"), (0xFD, "VAR"), (0xFE, "REL"), (0xFF, "SYS")
     ];
 
+    // SOS's types, as Business BASIC's CATALOG names them; 15 is a directory, and 13 and 14 are reserved.
+    private static readonly (int Code, string Name)[] s_sosTypes =
+    [
+        (0x01, "BAD"), (0x02, "PASCOD"), (0x03, "PASTXT"), (0x04, "TEXT"), (0x05, "PASDTA"), (0x06, "BINARY"),
+        (0x07, "FONT"), (0x08, "FOTO"), (0x09, "BASIC"), (0x0A, "DATA"), (0x0B, "WPTEXT"), (0x0C, "SYSTEM"),
+        (0x10, "RPSDAT"), (0x11, "RPSIDX"), (0x12, "AFDISC"), (0x13, "ASMOD"), (0x14, "AFRPT"), (0x15, "SCNLIB")
+    ];
+
     private readonly byte[] _image;
+    private bool? _isSos;
     private readonly HashSet<int> _directories = [];
     private readonly HashSet<int> _claimed = [];
 
@@ -69,9 +77,10 @@ public sealed class ProDosVolume : IMediaVolume
     public int Blocks { get; }
 
     /// <summary>
-    ///  Gets <c>SOS</c> when the volume holds the SOS kernel, else <c>ProDOS</c>: the two share a file system.
+    ///  Gets <c>SOS</c> when the volume holds the SOS kernel or has SOS 1.0's 12 entries a directory block, else
+    ///  <c>ProDOS</c>: the two share a file system.
     /// </summary>
-    public string FileSystem => Entries(Root, strict: false).Any(entry => MediaFileRules.Same(entry.Name, "SOS.KERNEL")) ? "SOS" : "ProDOS";
+    public string FileSystem => IsSos ? "SOS" : "ProDOS";
 
     /// <inheritdoc/>
     public VolumeSpace? Space
@@ -108,6 +117,9 @@ public sealed class ProDosVolume : IMediaVolume
 
     private int Bitmap { get; }
 
+    private bool IsSos => _isSos ??= PerBlock(Block(Root)) == 12
+        || Entries(Root, strict: false).Any(entry => MediaFileRules.Same(entry.Name, "SOS.KERNEL"));
+
     /// <summary>
     ///  Checks for the ProDOS volume directory at block 2.
     /// </summary>
@@ -118,7 +130,7 @@ public sealed class ProDosVolume : IMediaVolume
         if (image.Length < 3 * BlockSize || image.Length % BlockSize != 0) { return false; }
         ReadOnlySpan<byte> root = image.Slice(Root * BlockSize, BlockSize);
         int length = root[4] & 15;
-        return (root[4] >> 4) == 15 && length is >= 1 and <= 15 && root[0x23] == EntrySize && root[0x24] == PerBlock;
+        return (root[4] >> 4) == 15 && length is >= 1 and <= 15 && HasEntries(root);
     }
 
     /// <summary>
@@ -332,7 +344,7 @@ public sealed class ProDosVolume : IMediaVolume
             if (!Holds(entry)) { throw new InvalidDataException($"'{entry.Name}': {Shared}"); }
             RejectReservedDirectoryBlock(key);
             byte[] header = Block(key);
-            if ((header[4] >> 4) != 14 || header[0x23] != EntrySize || header[0x24] != PerBlock)
+            if ((header[4] >> 4) != 14 || !HasEntries(header))
             {
                 throw new InvalidDataException($"'{entry.Name}' has no ProDOS subdirectory header.");
             }
@@ -413,22 +425,23 @@ public sealed class ProDosVolume : IMediaVolume
     private IEnumerable<ProDosEntry> Entries(int key, bool strict = true)
     {
         byte[] header = Block(key);
-        if (header[0x23] != EntrySize || header[0x24] != PerBlock)
+        if (!HasEntries(header))
         {
             throw new InvalidDataException("The ProDOS directory has an unsupported entry size.");
         }
 
         List<int> chain = DirectoryChain(key);
-        if (strict && key == Root && Word(header, 0x25) > Capacity(chain.Count))
+        int perBlock = PerBlock(header);
+        if (strict && key == Root && Word(header, 0x25) > Capacity(chain.Count, perBlock))
         {
-            throw new InvalidDataException($"The ProDOS volume directory has more than its {Capacity(chain.Count)} slots.");
+            throw new InvalidDataException($"The ProDOS volume directory has more than its {Capacity(chain.Count, perBlock)} slots.");
         }
 
         HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (int block in chain)
         {
             byte[] data = Block(block);
-            for (int index = block == key ? 1 : 0; index < PerBlock; index++)
+            for (int index = block == key ? 1 : 0; index < perBlock; index++)
             {
                 int offset = 4 + (index * EntrySize);
                 int storage = data[offset] >> 4;
@@ -479,12 +492,13 @@ public sealed class ProDosVolume : IMediaVolume
     private ProDosEntry Slot(int directory, int parent)
     {
         int block = directory;
+        int perBlock = PerBlock(Block(directory));
         HashSet<int> seen = [];
         while (true)
         {
             if (!seen.Add(block)) { throw new InvalidDataException("The ProDOS directory loops."); }
             byte[] data = Block(block);
-            for (int index = block == directory ? 1 : 0; index < PerBlock; index++)
+            for (int index = block == directory ? 1 : 0; index < perBlock; index++)
             {
                 int offset = 4 + (index * EntrySize);
                 if ((data[offset] >> 4) == 0) { return new("", 0, 0, 0, 0, 0, 0, 0, block, offset); }
@@ -494,7 +508,7 @@ public sealed class ProDosVolume : IMediaVolume
             if (next != 0) { block = next; continue; }
             if (directory == Root)
             {
-                throw new IOException($"The ProDOS volume directory is full ({Capacity(seen.Count)} files).");
+                throw new IOException($"The ProDOS volume directory is full ({Capacity(seen.Count, perBlock)} files).");
             }
 
             next = Allocate();
@@ -739,9 +753,15 @@ public sealed class ProDosVolume : IMediaVolume
         }
     }
 
-    private int RootCapacity() => Capacity(DirectoryChain(Root).Count);
+    private int RootCapacity() => Capacity(DirectoryChain(Root).Count, PerBlock(Block(Root)));
 
-    private static int Capacity(int blocks) => (blocks * PerBlock) - 1;
+    private static int Capacity(int blocks, int perBlock) => (blocks * perBlock) - 1;
+
+    // Whether a directory's first block gives entries of the one size there is, and as many a block as ProDOS and later
+    // SOS put there, 13, or as SOS 1.0 did, 12.
+    private static bool HasEntries(ReadOnlySpan<byte> header) => header[0x23] == EntrySize && header[0x24] is (12 or 13);
+
+    private static int PerBlock(ReadOnlySpan<byte> header) => header[0x24];
 
     private byte[] Block(int block)
     {
@@ -838,9 +858,9 @@ public sealed class ProDosVolume : IMediaVolume
         return hour < 24 && minute < 60 ? new(year, month, day, hour, minute, 0) : new(year, month, day);
     }
 
-    private static string TypeName(int type)
+    private string TypeName(int type)
     {
-        foreach ((int code, string name) in s_types)
+        foreach ((int code, string name) in IsSos ? s_sosTypes : s_types)
         {
             if (code == type) { return name; }
         }

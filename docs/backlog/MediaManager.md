@@ -1,8 +1,8 @@
 # Backlog: the media manager
 
 Status: **approved 2026-12-21; phase 1 built, except for CP/M volumes.** Its listings are checked
-against the directory commands of the emulated DOS 3.3, Color Computer, Commodore 4040 and Acorn DFS; ProDOS, SOS,
-Pascal, LDOS and the Portable Disk Drive have only been checked on disks the tests build. What phase 1 reads and its
+against the directory commands of the emulated DOS 3.3, SOS (Business BASIC), Apple Pascal, LDOS, TRSDOS 6, LS-DOS,
+Color Computer, Commodore 4040 and Acorn DFS; ProDOS's own `CATALOG` and the Portable Disk Drive are still to check. What phase 1 reads and its
 commands are in [disk images](../DiskImages.md). The media manager is a two-pane file explorer for disk, hard disk and tape images. It
 moves files between images and the local file system, converts them on the way, and edits text, BASIC and binary files
 in place. It is built on the [media library](Media.md), whose explorers this plan replaces.

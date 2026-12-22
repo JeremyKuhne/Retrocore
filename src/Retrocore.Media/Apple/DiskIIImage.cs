@@ -131,7 +131,7 @@ public static class DiskIIImage
     {
         Span<byte> block = stackalloc byte[512];
         Block(image, proDosOrder, number: 2, block);
-        if (BinaryPrimitives.ReadUInt16LittleEndian(block) != 0 || (block[4] >> 4) != 0xF || block[0x23] != 0x27 || block[0x24] != 0x0D)
+        if (BinaryPrimitives.ReadUInt16LittleEndian(block) != 0 || (block[4] >> 4) != 0xF || block[0x23] != 0x27 || block[0x24] is not (12 or 13))
         {
             return 0;
         }

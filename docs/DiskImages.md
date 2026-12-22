@@ -42,6 +42,8 @@ several volumes; the first is the default. `get` replaces a file only with `--ov
 | Acorn DFS, each side a volume | SSD, DSD |
 | Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |
 
+A disk of another system whose directory has LDOS's form, such as NEWDOS/80's, lists as `TRS-80 DOS`.
+
 An image is recognized by its contents, and `info` shows every way it reads. The extension only orders those ways, but
 for Acorn images: `.dsd` says that one has two sides, and a damaged or odd-sized one reads only as `.ssd` or `.dsd`. An
 image of another file system shows its format and no volumes.

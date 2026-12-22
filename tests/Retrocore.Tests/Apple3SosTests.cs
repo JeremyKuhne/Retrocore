@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Machines;
@@ -10,6 +11,7 @@ using Retrocore.Machines.Apple3;
 using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -149,7 +151,23 @@ public class Apple3SosTests
 
         Type(machine, "UNLOCK RENUMBER.DOC\rDELETE RENUMBER.DOC\rSAVE SIX\rCATALOG\r");
         RunUntil(machine, "BLOCKS FREE", seconds: 30, disk: MediaSpeed.Normal);
+        machine.RunFor(TimeSpan.FromSeconds(1));
         Screen(machine).Should().Contain(" SIX ");
+
+        // The volume on the disk lists what CATALOG does: each lock, type, block count, name, date
+        // of change, and length, and the free blocks.
+        WozDisk disk = machine.Drives[0].Eject() ?? throw new InvalidOperationException("The disk left the drive.");
+        byte[] image = SectorDiskReader.Read(disk, proDosOrder: false);
+        IMediaVolume volume = MediaRecognizer.Read(image, "dsk")[0].Volumes[0];
+        volume.FileSystem.Should().Be("SOS");
+        string screen = Screen(machine);
+        screen.Should().Contain($"BLOCKS FREE: {volume.Space?.Free} ");
+        foreach (MediaFile file in volume.List().TakeLast(16))
+        {
+            string changed = file.Modified?.ToString("MM/dd/yy HH:mm", CultureInfo.InvariantCulture) ?? "";
+            string locked = file.Locked ? @"\*" : " ";
+            screen.Should().MatchRegex($@"{locked}{file.Type,-7}{file.Sectors:00000} {Regex.Escape(file.Name)} +{changed} \S+ \S+  {file.Length} ");
+        }
     }
 
     /// <summary>

@@ -186,6 +186,26 @@ public class MediaVolumeTests
     }
 
     /// <summary>
+    ///  SOS 1.0's volume, whose directories have 12 entries a block, reads and takes files, with SOS's types.
+    /// </summary>
+    [TestMethod]
+    public void EarlySosVolumesHaveTwelveEntriesABlock()
+    {
+        byte[] image = MediaExplorerFixtures.ProDos(280);
+        MediaExplorerFixtures.Block(image, 2)[0x24] = 12;
+        for (int file = 0; file < 12; file++) { image = ProDosVolume.Read(image).Inject($"FILE{file}", [(byte)file]); }
+
+        // The first block has the header and 11 files, so the rest start the next, and nothing is past its twelfth.
+        MediaExplorerFixtures.Block(image, 2)[4 + (12 * 0x27)].Should().Be(0);
+        MediaExplorerFixtures.Block(image, 3)[4].Should().NotBe(0);
+        IMediaVolume volume = Single(image, "dsk", "ProDOS order");
+        volume.FileSystem.Should().Be("SOS");
+        volume.List().Should().HaveCount(14);
+        volume.List()[1].Type.Should().Be("BINARY");
+        volume.Read("FILE11").Should().Equal(11);
+    }
+
+    /// <summary>
     ///  A ProDOS entry with an unknown storage type, or a block outside the volume, is marked, and the others read; the
     ///  writer still refuses the volume.
     /// </summary>
@@ -287,7 +307,7 @@ public class MediaVolumeTests
     {
         byte[] image = MediaExplorerFixtures.Trs(format).Image;
         IMediaVolume volume = Single(image, format.ToLowerInvariant(), format);
-        volume.FileSystem.Should().Be("LDOS");
+        volume.FileSystem.Should().Be("TRS-80 DOS");
         volume.List().Should().Equal(new MediaFile("OLD/CMD", "OLD/CMD", "CMD", 3, Sectors: 1));
         volume.Read("OLD/CMD").Should().Equal("OLD"u8.ToArray());
         volume.Export("OLD/CMD").Name.Should().Be("OLD.CMD");

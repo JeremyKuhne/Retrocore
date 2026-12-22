@@ -38,8 +38,11 @@ internal static class Trs80Volumes
         int fits = files.Count(file => file.HashFits);
         if (fits == 0 || fits * 2 < files.Count) { return null; }
 
+        // The cylinders the table counts, as DIR does, though the image may leave off the last ones; the table has room
+        // for 203.
+        int cylinders = Math.Min(table[0xCC] + 35, 203);
         int free = 0;
-        for (int cylinder = 0; cylinder < layout.Cylinders; cylinder++)
+        for (int cylinder = 0; cylinder < cylinders; cylinder++)
         {
             for (int granule = 0; granule < layout.GranulesPerCylinder; granule++)
             {
@@ -50,7 +53,7 @@ internal static class Trs80Volumes
         FlatVolume volume = new(
             SystemName(table[0xCB]),
             Encoding.ASCII.GetString(table, 0xD0, 8).TrimEnd(' ', '\0', '\r'),
-            new(free, layout.Cylinders * layout.GranulesPerCylinder, layout.SectorsPerGranule * LdosDisk.SectorSize, "granules"));
+            new(free, cylinders * layout.GranulesPerCylinder, layout.SectorsPerGranule * LdosDisk.SectorSize, "granules"));
 
         foreach (LdosFile file in files)
         {
@@ -172,12 +175,13 @@ internal static class Trs80Volumes
 
     private static bool IsPrintable(string name) => name.Length != 0 && name.All(character => character is >= ' ' and <= '~');
 
-    // The system that formatted a disk, by the version its allocation table gives, a digit in each half.
+    // The system that formatted a disk, by the version its allocation table gives, a digit in each half. Another
+    // system's, such as NEWDOS/80's, whose directory has the same form, is not told apart.
     private static string SystemName(byte version) => (version >> 4, version & 0x0F) switch
     {
         (5, int minor) => $"LDOS 5.{minor}",
         (6, >= 3 and int minor) => $"LS-DOS 6.{minor}",
         (6, int minor) => $"TRSDOS 6.{minor}",
-        _ => "LDOS"
+        _ => "TRS-80 DOS"
     };
 }

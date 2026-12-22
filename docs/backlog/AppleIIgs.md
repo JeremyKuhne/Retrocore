@@ -326,8 +326,7 @@ What is missing:
   settings, before the firmware has written any, come from a second machine with the same ROMs that runs until it has
   written them ([AppleIIgs.md](../AppleIIgs.md#cards)).
 - **AppleSoft** (phase 8, and the first of phase 9's sources): the SDK's source builds bank `$FF`'s `$D000`-`$F7FF`,
-  which is the same in ROM 00, 01 and 03, with `APPLE2GS`
-  (`AppleSoftTests`), and the debugger steps programs with it
+  which is the same in ROM 00, 01 and 03, with `APPLE2GS` (`AppleSoftTests`), and the debugger steps programs with it
   (`Apple2gsBasicTests`). It is the enhanced IIe's but for double low resolution, written from the ROM's bytes, and the
   cassette's statements, which go to the ampersand vector ([AppleIIgs.md](../AppleIIgs.md#applesoft)).
 

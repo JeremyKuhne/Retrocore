@@ -972,7 +972,10 @@ code file's p-code ([Pascal.md](../docs/Pascal.md#disks-and-code-files)).
 
 `Retrocore.Debug --dos catalog disk.dsk` lists a DOS 3.3 or 3.2 disk's files,
 with each binary file's address and length (`--json` for a machine to read), and
-`--dos extract disk.dsk "NAME" out.bin` copies one out. `Retrocore.Debug
+`--dos extract disk.dsk "NAME" out.bin` copies one out.
+`Retrocore.Debug --cpm files disk.dsk` lists a CP/M disk's files, and `--cpm
+extract`, `add` and `delete` copy one out, add one and delete one
+([Apple2.md](../docs/Apple2.md#slots-and-cards)). `Retrocore.Debug
 --disassemble --disk disk.dsk --file "NAME" out.asm` turns a binary file into
 native source, or a plain file with `--origin`. It names what the program uses of
 the Monitor, firmware, BASIC and DOS by the SDK sources' names (`--machine` and

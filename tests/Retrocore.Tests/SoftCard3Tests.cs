@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
 using Retrocore.Assembler;
 using Retrocore.Cpu.Z80;
 using Retrocore.Machines;
 using Retrocore.Machines.Apple3;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Tests;
 
@@ -231,18 +233,58 @@ public sealed class SoftCard3Tests
     [TestMethod]
     public void CpmBootsAndListsTheDisk()
     {
-        string path = Path.Join(Fixtures, Master);
-        if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_SOFTCARD3 to a folder with {Master}."); }
-
-        Apple3Machine machine = Machine();
-        machine.Bus.InstallSoftCard(slot: 4, Prom());
-        WozDisk media = SectorDiskConverter.Convert(File.ReadAllBytes(path), proDosOrder: false);
-        machine.Drives[0].Insert(media.Writable(), Master, "DSK");
-
-        RunUntil(machine, "A>", seconds: 60);
+        Apple3Machine machine = Booted(MasterImage());
         Screen(machine).Should().Contain("Apple SoftCard /// CP/M").And.Contain("56K Version 2.20");
         foreach (char key in "DIR\r") { machine.Bus.QueueKey((byte)key); }
         RunUntil(machine, "DDT      COM", seconds: 10);
+    }
+
+    /// <summary>
+    ///  A file's blocks 128 to 139 are the disk's first three tracks, where <see cref="CpmVolume"/> reads them: CP/M
+    ///  dumps a file whose one block is 139 from the end of track 2.
+    /// </summary>
+    [TestMethod]
+    public void CpmReadsTheLastBlocksFromTheReservedTracks()
+    {
+        byte[] image = MasterImage();
+        CpmVolume volume = CpmVolume.Read(image);
+        volume.List()[0].Should().Be(new MediaFile("cp/m.sys", "31:cp/m.sys", "sys", 12 * 1024, Sectors: 12));
+        byte[] records = CpmSectorOrder.SoftCard(image);
+        volume.Read("31:cp/m.sys").Should().Equal(records[..(12 * 1024)]);
+
+        CpmDisk.Add(records, CpmGeometry.SoftCard, "LAST", "TXT", [1]);
+        byte[] last = [0, .. "LAST    TXT"u8];
+        int entry = Enumerable.Range(0, 48).Select(index => CpmGeometry.SoftCard.BlockOffset(0) + (index * 32))
+            .Single(offset => records.AsSpan(offset, last.Length).SequenceEqual(last));
+
+        records[entry + 16] = 139;
+        CpmSectorOrder.SoftCard(image, records);
+        byte[] contents = CpmVolume.Read(image).Read("LAST.TXT");
+        contents.Should().Equal(records[(11 * 1024)..((11 * 1024) + 128)]);
+        contents.Distinct().Should().HaveCountGreaterThan(16, "the block has the system's code, which says where it is from");
+
+        Apple3Machine machine = Booted(image);
+        foreach (char key in "DUMP LAST.TXT\r") { machine.Bus.QueueKey((byte)key); }
+        RunUntil(machine, "0070", seconds: 10);
+        Screen(machine).Should().Contain($"0000 {string.Join(' ', contents[..8].Select(value => value.ToString("X2", CultureInfo.InvariantCulture)))}");
+    }
+
+    private static byte[] MasterImage()
+    {
+        string path = Path.Join(Fixtures, Master);
+        if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_SOFTCARD3 to a folder with {Master}."); }
+        return File.ReadAllBytes(path);
+    }
+
+    // A machine with the card in slot 4, CP/M booted from an image to A>.
+    private static Apple3Machine Booted(byte[] image)
+    {
+        Apple3Machine machine = Machine();
+        machine.Bus.InstallSoftCard(slot: 4, Prom());
+        WozDisk media = SectorDiskConverter.Convert(image, proDosOrder: false);
+        machine.Drives[0].Insert(media.Writable(), Master, "DSK");
+        RunUntil(machine, "A>", seconds: 60);
+        return machine;
     }
 
     /// <summary>

@@ -60,12 +60,20 @@ internal sealed partial class CocoDebugTarget
     private ushort _unhookedError;
 
     /// <inheritdoc/>
-    public override bool HostsBasic => true;
+    public override bool HostsBasic => !Dragon;
 
     /// <inheritdoc/>
-    public override BasicDialect? Basic => Coco3
-        ? BasicDialect.SuperExtendedColorBasicWith(DiskBasicVersion)
-        : BasicDialect.ColorBasicWith(_machine.Bus.HasExtendedBasic, DiskBasicVersion);
+    /// <remarks>
+    ///  <para>
+    ///   The Dragon's BASIC is Microsoft's too, but with tokens and addresses of its own, which are not described yet.
+    ///  </para>
+    /// </remarks>
+    public override BasicDialect? Basic => _machine.Model switch
+    {
+        CocoModel.Dragon32 => null,
+        CocoModel.Coco3 => BasicDialect.SuperExtendedColorBasicWith(DiskBasicVersion),
+        _ => BasicDialect.ColorBasicWith(_machine.Bus.HasExtendedBasic, DiskBasicVersion)
+    };
 
     /// <inheritdoc/>
     public override BasicRom? BasicRom => _basicRom;
@@ -202,7 +210,10 @@ internal sealed partial class CocoDebugTarget
     /// </remarks>
     public override bool InRom(uint address)
     {
-        if (_machine.Bus.Area((ushort)address) is CocoMemoryArea.ColorBasic or CocoMemoryArea.ExtendedBasic or CocoMemoryArea.Cartridge)
+        if (_machine.Bus.Area((ushort)address) is CocoMemoryArea.ColorBasic
+            or CocoMemoryArea.ExtendedBasic
+            or CocoMemoryArea.DragonBasic
+            or CocoMemoryArea.Cartridge)
         {
             return true;
         }

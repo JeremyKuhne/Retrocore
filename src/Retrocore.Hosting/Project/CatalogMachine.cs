@@ -62,7 +62,7 @@ namespace Retrocore.Hosting.Project;
 /// </param>
 /// <param name="Upgrade">
 ///  The CPU the launch's <c>cpu</c> can put in <paramref name="Cpu"/>'s place, as a target whose code needs it has, or
-///  null for a machine with none: the Color Computers' 6309.
+///  null for a machine with none: the Color Computers' and the Dragon's 6309.
 /// </param>
 internal sealed record CatalogMachine(
     string Id,
@@ -105,6 +105,7 @@ internal sealed record CatalogMachine(
         Of("coco1", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco1", ram: 16, screen: (32, 16), environments: ["colorbasic", "diskbasic"], header: true, upgrade: ProjectCpu.HD6309),
         Of("coco2", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco2", ram: 64, screen: (32, 16), environments: ["colorbasic", "diskbasic"], header: true, upgrade: ProjectCpu.HD6309),
         Of("coco3", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco3", ram: 128, screen: (32, 16), environments: ["colorbasic", "diskbasic"], header: true, upgrade: ProjectCpu.HD6309),
+        Of("dragon32", "dragon", "dragon", ProjectCpu.M6809, 0x3000, model: "dragon32", ram: 32, screen: (32, 16), upgrade: ProjectCpu.HD6309),
         Of("pet2001-basic2", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet2001-basic2", ram: 8, screen: (40, 25), environments: ["basic"], header: true),
         Of("pet2001", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet2001", ram: 8, screen: (40, 25), environments: ["basic"], header: true),
         Of("pet4032", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet4032", ram: 32, screen: (40, 25), environments: ["basic"], header: true),
@@ -145,14 +146,15 @@ internal sealed record CatalogMachine(
     ];
 
     /// <summary>
-    ///  Gets whether the machine runs only on dumps of its ROMs, which the SDK can't build yet: the Macintosh and the
-    ///  Apple IIgs.
+    ///  Gets whether the machine runs only on dumps of its ROMs, which the SDK can't build yet: the Macintosh, the Apple
+    ///  IIgs and the Dragon.
     /// </summary>
     internal bool NeedsDumps => Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K
         or DebugMachines.MacPlus
         or DebugMachines.MacSE
-        or DebugMachines.Apple2gs;
+        or DebugMachines.Apple2gs
+        or DebugMachines.Dragon;
 
     /// <summary>
     ///  Gets every machine a project can target: the catalog's, but the ones without a project CPU.

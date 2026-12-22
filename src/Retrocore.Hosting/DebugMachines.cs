@@ -55,6 +55,11 @@ internal static class DebugMachines
     internal const string Coco = "coco";
 
     /// <summary>
+    ///  The Dragon, the Color Computer's relative from Dragon Data; the launch's <c>model</c> says which.
+    /// </summary>
+    internal const string Dragon = "dragon";
+
+    /// <summary>
     ///  The Commodore PET 2001; the launch's <c>model</c> says which BASIC.
     /// </summary>
     internal const string Pet = "pet";
@@ -170,6 +175,7 @@ internal static class DebugMachines
         Apple3 => Apple3,
         Apple1 => Apple1,
         Coco => Coco,
+        Dragon => Dragon,
         Pet => Pet,
         Vic20 => Vic20,
         C64 => C64,
@@ -192,7 +198,7 @@ internal static class DebugMachines
         null => throw new ArgumentException($"machine is required, such as \"{Apple2}\", \"{Apple3}\", \"{Trs80Model1}\" or \"{Coco}\"."),
         _ => throw new ArgumentException(
             $"Unknown machine \"{machine}\"; the known machines are \"{Apple2}\", \"{Apple2gs}\", \"{Apple1}\", \"{Apple3}\", \"{Trs80Model1}\", "
-                + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", "
+                + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", \"{Dragon}\", "
                 + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{C128}\", \"{Altair}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", \"{Atari}\", \"{Lisa}\", "
                 + $"\"{Mac128K}\", \"{Mac512K}\", \"{MacPlus}\", \"{MacSE}\", \"{ColecoVision}\", \"{Adam}\", \"{Alto}\" and \"{Ti99}\".")
     };

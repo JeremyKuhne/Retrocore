@@ -982,6 +982,7 @@ internal sealed class MainWindow : Window
                 Reset("Power", "Cold power cycle (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "coco":
+            case "dragon":
                 Code("Break", 1, "Break (Esc)");
                 Code("Clear", 31, "Clear (Home)");
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
@@ -999,7 +1000,7 @@ internal sealed class MainWindow : Window
             : machine switch
             {
                 "apple2" => "Ctrl+Letter: control char · Left/Right Alt: Open/Closed Apple · Ctrl+F12: Control-Reset",
-                "trs80-model1" or "trs80-model3" or "coco" => "Esc: Break · Home: Clear · Ctrl+F12: Reset",
+                "trs80-model1" or "trs80-model3" or "coco" or "dragon" => "Esc: Break · Home: Clear · Ctrl+F12: Reset",
                 "trs80-model2" => "Esc: Break · Ctrl+Letter: control char · Ctrl+F12: Reset",
                 "pet" => "Esc: Stop · Home: Home · Backspace: Del · Insert: Inst · Ctrl+F12: Reset",
                 "kaypro2" => "Ctrl+Letter: control char · Esc: Esc · Ctrl+F12: Reset",

@@ -31,6 +31,7 @@ internal static class MachineIcon
         ["kaypro2"] = ("#173404", "#97C459", false),
         ["apple1"] = ("#2C2C2A", "#E6F1FB", true),
         ["coco"] = ("#3FB23F", "#0B2A0B", false),
+        ["dragon"] = ("#3FB23F", "#0B2A0B", false),
         ["bbc"] = ("#3FB23F", "#0B2A0B", false),
         ["pet"] = ("#2C2C2A", "#E6F1FB", false),
         ["vic20"] = ("#3FB23F", "#0B2A0B", false),

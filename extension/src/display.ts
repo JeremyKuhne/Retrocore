@@ -233,7 +233,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <span id="atari-functions" hidden><button data-code="246" title="F1 (cursor up)">F1</button><button data-code="247" title="F2 (cursor down)">F2</button><button data-code="248" title="F3 (cursor left)">F3</button><button data-code="249" title="F4 (cursor right)">F4</button></span>
 <button id="atari-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 2. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
 </span>
-<span class="keys" data-machine="coco">
+<span class="keys" data-machine="coco dragon">
 <button data-code="1" title="Break (Esc)">Break</button>
 <button data-code="31" title="Clear (Home)">Clear</button>
 <button id="coco-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
@@ -298,7 +298,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
 </select></label>
 </span>
-<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a apple2gs">
+<span class="keys" data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a apple2gs">
 <button id="sound" title="Audio output">Sound: speaker</button>
 <label class="volume" title="Audio volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
 </span>
@@ -331,7 +331,7 @@ const isMac=name=>name==='mac128k'||name==='mac512k'||name==='macplus'||name==='
 // lines fill 4:3, as the VIC-20's 200 dots by 248 lines (224 by 296 on PAL) do. The 64's 384 dots by its frame's lines
 // (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
 // are; NTSC's are narrower on a TV. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092; the Macintosh's 512x342 are square.
-const aspect={'apple2gs':'4/3','lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','macplus':'512/342','macse':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3'};
+const aspect={'apple2gs':'4/3','lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','macplus':'512/342','macse':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','dragon':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3'};
 // The picture is kept between frames: a running frame whose picture has not changed carries no pixels. The pixels
 // decode straight into the kept ImageData, and the canvas is resized only when the picture's size changes.
 let image;
@@ -346,9 +346,9 @@ speedSelect.addEventListener('change',()=>{
 function speedText(frame){
     const speed=frame.speed;
     if(!speed||typeof speed.actual!=='number')return [];
-    // Accelerated is the Model I's, Apple-1's, Color Computer's, PET's, VIC-20's or Atari's fast cassette or the IIe's
+    // Accelerated is the Model I's, Apple-1's, Color Computer's, Dragon's, PET's, VIC-20's or Atari's fast cassette or the IIe's
     // fast disk, running flat out while the media moves.
-    const tapes=['trs80-model1','trs80-model3','apple1','coco','pet','vic20','bbc','atari800'];
+    const tapes=['trs80-model1','trs80-model3','apple1','coco','dragon','pet','vic20','bbc','atari800'];
     const fast=speed.accelerated===true?[frame.mediaSpeed?(frame.mediaSpeed.tape!==null&&frame.mediaSpeed.disk!==null?'Fast media':frame.mediaSpeed.tape!==null?'Fast tape':'Fast disk'):tapes.includes(frame.machine)?'Fast tape':'Fast disk']:[];
     return [...(speed.setting==='max'?['Max']:[]),...fast,speed.actual.toFixed(2)+'×',(speed.hertz/1e6).toFixed(2)+' MHz'];
 }
@@ -774,6 +774,7 @@ const keys={
     // The Apple-1's back arrow is the underscore, which the Monitor takes as a backspace.
     'apple1':{Enter:13,Backspace:95,ArrowLeft:95,Escape:27},
     'coco':{Enter:13,Backspace:8,ArrowLeft:8,ArrowRight:9,ArrowUp:11,ArrowDown:10,Home:31,Escape:1},
+    'dragon':{Enter:13,Backspace:8,ArrowLeft:8,ArrowRight:9,ArrowUp:11,ArrowDown:10,Home:31,Escape:1},
     // The BBC Micro's DELETE is 127, and its cursor keys and COPY are the MOS's codes &88-&8B and &87.
     // SHIFT LOCK is the keyboard's &8C, and £ its own key, SHIFT with _, whose code &60 the BBC shows as £.
     'bbc':{Enter:13,Backspace:127,Delete:127,Tab:9,Escape:27,End:135,ArrowLeft:136,ArrowRight:137,ArrowDown:138,ArrowUp:139,ScrollLock:140,'£':96},
@@ -811,6 +812,7 @@ const hints={
     'apple3':'Ctrl+Letter: control char · Left/Right Alt: Open/Solid Apple · Ctrl+F12: Control-Reset',
     'apple1':'Backspace: _ · Esc: ESC · Ctrl+F12: Reset · Uppercase only',
     'coco':'Esc: BREAK · Home: CLEAR · Ctrl+F12: Reset',
+    'dragon':'Esc: BREAK · Home: CLEAR · Ctrl+F12: Reset',
     'bbc':'Esc: ESCAPE · End: COPY · Scroll Lock: SHIFT LOCK · Buttons: f0–f9 · Ctrl+F12: Break · Ctrl+Shift+F12: Shift-Break',
     'altair':'Ctrl+Letter: control char · Arrows: ^H/^J/^K/^L · Ctrl+F12: Reset',
     'osi400':'Ctrl+Letter: control char · Arrows: ^H/^J/^K/^L · Ctrl+F12: Reset',
@@ -840,7 +842,7 @@ const ctrl=document.getElementById('ctrl');
 // narrower than 4:3; the Apple IIgs's 704x240, with its border, shows each line twice. A panel smaller than the
 // machine's size fits the picture instead. Sizes are in CSS pixels for the display's scaling, ratio physical pixels
 // to each.
-const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432]};
+const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'dragon':[640,480],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432]};
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
         :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;

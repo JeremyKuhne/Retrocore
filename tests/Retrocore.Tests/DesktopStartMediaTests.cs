@@ -387,14 +387,16 @@ public sealed partial class DesktopStartMediaTests
                 }
             }
 
-            // The debugger tests' synthetic chips stand in for these machines' ROMs: the Apple IIgs's and the
-            // Macintosh's, as CI has no dumps and the SDK can't build them, and the others' to keep their launches quick.
+            // The debugger tests' synthetic chips stand in for these machines' ROMs: the Apple IIgs's, the Macintosh's
+            // and the Dragon's, as CI has no dumps and the SDK can't build them, and the others' to keep their launches
+            // quick.
             string? romFolder = family switch
             {
                 "apple2gs" => Apple2gsDebugTargetTests.RomFolder(),
                 "lisa" => LisaDebugTargetTests.RomFolder(),
                 "colecovision" => ColecoDebugTargetTests.RomFolder("", "313_10031-4005_73108a.u2"),
                 "adam" => AdamDebugTargetTests.RomFolder(),
+                "dragon" => DragonDebugTargetTests.RomFolder(),
                 "ti99-4a" => Ti99DebugTargetTests.RomFolder(subfolder: null),
                 "mac128k" or "mac512k" or "macplus" or "macse" => MacDebugTargetTests.RomFolder(),
                 _ => null

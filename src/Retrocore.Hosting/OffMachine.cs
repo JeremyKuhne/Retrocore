@@ -703,7 +703,7 @@ internal static class OffMachine
             DebugMachines.Trs80Model2 => Trs80Model2DebugTarget.Launch(args),
             DebugMachines.Apple3 => Apple3DebugTarget.Launch(args),
             DebugMachines.Apple1 => Apple1DebugTarget.Launch(args),
-            DebugMachines.Coco => CocoDebugTarget.Launch(args),
+            DebugMachines.Coco or DebugMachines.Dragon => CocoDebugTarget.Launch(args),
             DebugMachines.Pet => PetDebugTarget.Launch(args),
             DebugMachines.Vic20 => Vic20DebugTarget.Launch(args),
             DebugMachines.C64 => C64DebugTarget.Launch(args),

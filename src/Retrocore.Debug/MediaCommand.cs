@@ -460,10 +460,11 @@ internal static class MediaCommand
     // The same, or null when there is none.
     private static MediaFile? Seek(IMediaVolume volume, string path)
     {
-        // A ProDOS path can start with the volume's name.
+        // A ProDOS path can start with the volume's name, which alone is the volume directory and no file.
         if (volume.FileSystem is "ProDOS" or "SOS" && path is ['/', ..])
         {
             string root = $"/{volume.Name}/";
+            if ($"{path}/".Equals(root, StringComparison.OrdinalIgnoreCase)) { return null; }
             path = path.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? path[root.Length..] : path[1..];
         }
 

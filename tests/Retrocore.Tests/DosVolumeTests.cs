@@ -371,10 +371,42 @@ public class DosVolumeTests
         MediaRecognizer.Read(flipped)[0].Notes.Should().ContainSingle();
         Open(flipped, "WOZ").Invoking(disk => disk.Write("NEW", [1])).Should().Throw<InvalidDataException>().WithMessage("Not all of the WOZ*");
 
+        // A zero bit between two nibbles of the data reads, but leaves no room to write over it.
+        WozDisk loose = WozDisk.Load(woz, writable: true);
+        DiskTrack bits = loose.Track(18 * 4) ?? throw new AssertFailedException("The track is gone.");
+        byte[] wider = new byte[(bits.BitCount + 8) / 8];
+        int inserted = DataStart(bits) + (100 * 8);
+        for (int bit = 0; bit <= bits.BitCount; bit++)
+        {
+            int from = bit < inserted ? bit : bit - 1;
+            bool one = bit != inserted && (bits.Bits[from >> 3] & (0x80 >> (from & 7))) != 0;
+            if (one) { wider[bit >> 3] |= (byte)(0x80 >> (bit & 7)); }
+        }
+
+        loose.SetTrack(18 * 4, wider, bits.BitCount + 1);
+        IEditableVolume gapped = Open(loose.Export(), "WOZ");
+        gapped.Invoking(disk => disk.Write("FULL", [.. Enumerable.Repeat((byte)0xA5, 480 * 256)], new("S")))
+            .Should()
+            .Throw<InvalidDataException>()
+            .WithMessage("The data of track 18, sector * has bits between its nibbles*");
+
         // Track 18's address marks are gone, so its sectors are not there to write.
         WozDisk damaged = WozDisk.Load(woz, writable: true);
         damaged.SetTrack(18 * 4, new byte[6400], bitCount: 51024);
         Open(damaged.Export(), "WOZ").Invoking(disk => disk.Write("NEW", [1])).Should().Throw<InvalidDataException>().WithMessage("Not all of the WOZ*Track 18*");
+    }
+
+    // The bit after a track's first data mark, D5 AA AD.
+    private static int DataStart(DiskTrack track)
+    {
+        int last = 0;
+        for (int bit = 0; bit < track.BitCount; bit++)
+        {
+            last = ((last << 1) | ((track.Bits[bit >> 3] >> (7 - (bit & 7))) & 1)) & 0xFFFFFF;
+            if (last == 0xD5AAAD) { return bit + 1; }
+        }
+
+        throw new AssertFailedException("The track has no data.");
     }
 
     // A WOZ that is not write-protected.

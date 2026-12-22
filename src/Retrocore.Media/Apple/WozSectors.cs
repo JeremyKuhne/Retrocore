@@ -163,9 +163,14 @@ internal static class WozSectors
 
             if (data + 3 + DataNibbles > nibbles.Length || !IsMark(nibbles, data, third: 0xAD)) { continue; }
 
-            // The new nibbles take the old ones' places only when those are eight bits each.
+            // The new nibbles take the old ones' places only when those are eight bits each. A copy left as it was would
+            // be read again.
             int start = nibbles[data + 3].Start;
-            if (nibbles[data + 3 + DataNibbles - 1].Start - start != (DataNibbles - 1) * 8) { continue; }
+            if (nibbles[data + 3 + DataNibbles - 1].Start - start != (DataNibbles - 1) * 8)
+            {
+                throw new InvalidDataException($"The data of track {track}, sector {physical} has bits between its nibbles, so it cannot be written over, and the WOZ image is not changed.");
+            }
+
             SectorDiskConverter.EncodeSector(sectors.Slice(Place(track, physical), SectorSize), encoded);
             for (int bit = 0; bit < DataNibbles * 8; bit++)
             {

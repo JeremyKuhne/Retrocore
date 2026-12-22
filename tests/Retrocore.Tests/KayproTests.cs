@@ -197,6 +197,8 @@ public sealed class KayproTests
         Screen(machine).Should().Contain("KAYPRO II 64k CP/M vers 2.2");
         Type(machine, "DIR\r");
         RunUntil(machine, "PIP", seconds: 10, disk: MediaSpeed.Normal);
+        RunUntil(machine, "\nA>_", seconds: 10, disk: MediaSpeed.Normal);
+        CpmVolumeTests.ListsWhatDirDoes(Screen(machine), File.ReadAllBytes(Path.Join(External, "cpm22-rom149.img")), "img");
     }
 
     /// <summary>

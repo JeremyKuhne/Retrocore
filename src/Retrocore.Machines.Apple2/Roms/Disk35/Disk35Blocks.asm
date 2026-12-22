@@ -61,9 +61,11 @@ SPAN_FAILED = $A7
 ;; byte count must be <TAGGED_BLOCK_SIZE>, and the address parameter is the block number.
 ;;
 ;; The read is taken only when <CardState> is 1, READBLOCK's command, which never reaches this handler: READ
-;; arrives as $08, so as the code stands both READ and WRITE go to <WriteBlock>, and a READ writes the buffer's
-;; bytes to the block. The read's copy also takes the data from $0E00-$0FFF, past the buffer <ReadTaggedBlock>
-;; reads into ($0C00-$0DFF).
+;; arrives as $08, so as the code stands both READ and WRITE go to <WriteBlock>: a READ gives the host what is left
+;; in the sector's cache buffer and writes that to the block. The cache's buffers hold 512 bytes, so a WRITE through
+;; one at an odd multiple of $200, the window's upper half, runs its last 12 bytes past it to $CC00-$CC0B, over the
+;; host's own code. The read's copy also takes the data from $0E00-$0FFF, past the buffer <ReadTaggedBlock> reads into
+;; ($0C00-$0DFF).
 ;; Out: on the read, the tags and data at $0C00-$0E0B and CardData = 6; on an error, ErrorCode = the error and
 ;;   CardData = 0
 .proc ReadWriteTagged

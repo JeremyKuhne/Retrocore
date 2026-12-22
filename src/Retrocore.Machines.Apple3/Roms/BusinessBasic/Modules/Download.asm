@@ -104,7 +104,7 @@ CONTROL_LOAD_FONT = $10
     ;; <FontPointer>'s X-byte.
     FontPointerXByte = FontPointer+X_BYTE_OFFSET
 
-    ;; READ's parameters: the file, where the font goes, how much to read and how much was.
+    ;; `READ`'s parameters: the file, where the font goes, how much to read and how much was.
     ReadList:
     .byte 4
 
@@ -113,7 +113,7 @@ CONTROL_LOAD_FONT = $10
     .byte 0
     .word FontPointer, FONT_SIZE, 0
 
-    ;; CLOSE's parameters: the file.
+    ;; `CLOSE`'s parameters: the file.
     CloseList:
     .byte 1
 
@@ -127,7 +127,7 @@ CONTROL_LOAD_FONT = $10
 
     ;; <ArrayName>'s address as a pointer in the bank.
     ArrayNameAddress:
-    .word ArrayName-WINDOW_START
+    BankPointer ArrayName
 
     ;; The array's name, with a colon after it, where BASIC stops reading. A string of 255 characters puts the colon
     ;; over <FindArray>'s first instruction.
@@ -251,7 +251,7 @@ CONTROL_LOAD_FONT = $10
     bcc TooSmall
     rts
 
-    ;; Ends the statement with TYPE MISMATCH.
+    ;; Ends the statement with `TYPE MISMATCH`.
     StringArray:
     ldx #ERROR_TYPE_MISMATCH
     bne ToError                             ; always
@@ -310,7 +310,7 @@ CONTROL_LOAD_FONT = $10
     pha
     rts
 
-    ;; GET_DEV_NUM's parameters: the console's name, and where its number goes.
+    ;; `GET_DEV_NUM`'s parameters: the console's name, and where its number goes.
     ConsoleList:
     .byte 2
     .word ConsoleName
@@ -323,7 +323,7 @@ CONTROL_LOAD_FONT = $10
     ConsoleName:
     .byte 8, ".CONSOLE"
 
-    ;; D_CONTROL's parameters: the device, the request, and where the font is.
+    ;; `D_CONTROL`'s parameters: the device, the request, and where the font is.
     ControlList:
     .byte 3
 

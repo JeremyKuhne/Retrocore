@@ -56,7 +56,7 @@ NAME_SIZE = 16
     ;; <Text>'s address as a pointer in the bank.
     ;; Also: BUFPNTR (BBINV)
     TextAddress:
-    .word Text-WINDOW_START
+    BankPointer Text
 
     ;; The line, and one character more, which <ClearNext> clears.
     ;; Also: BUFFER (BBINV)
@@ -354,11 +354,11 @@ NAME_SIZE = 16
     ;; The bytes of the free blocks as a decimal number.
     DECIMAL_SIZE = DIGIT_COUNT/2
 
-    ;; The bytes D_INFO is asked for: slot, unit, type, subtype, a spare byte, blocks and manufacturer, two each, and
+    ;; The bytes `D_INFO` is asked for: slot, unit, type, subtype, a spare byte, blocks and manufacturer, two each, and
     ;; half the version.
     INFORMATION_SIZE = 10
 
-    ;; D_INFO's parameters: the device, where its name goes, where what it is goes, and how much of that.
+    ;; `D_INFO`'s parameters: the device, where its name goes, where what it is goes, and how much of that.
     InformationList:
     .byte 4
 
@@ -368,7 +368,7 @@ NAME_SIZE = 16
     .word DeviceName, DeviceInformation
     .byte INFORMATION_SIZE
 
-    ;; VOLUME's parameters: the device's name, where the volume's name goes, and its sizes.
+    ;; `VOLUME`'s parameters: the device's name, where the volume's name goes, and its sizes.
     VolumeList:
     .byte 4
     .word DeviceName, VolumeName
@@ -409,7 +409,7 @@ NAME_SIZE = 16
     DeviceName:
     .res NAME_SIZE
 
-    ;; What D_INFO tells of the device: its slot and unit, then its type.
+    ;; What `D_INFO` tells of the device: its slot and unit, then its type.
     DeviceInformation:
     .res 2
 
@@ -425,7 +425,7 @@ NAME_SIZE = 16
     ReturnAddress:
     .res 2
 
-    ;; D_STATUS's parameters: the device, request 0, and where the status goes.
+    ;; `D_STATUS`'s parameters: the device, request 0, and where the status goes.
     StatusList:
     .byte 3
 

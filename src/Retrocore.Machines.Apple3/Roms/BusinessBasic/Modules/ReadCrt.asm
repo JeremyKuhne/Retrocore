@@ -42,7 +42,7 @@ STATUS_READ_SCREEN = $11
     pha
     rts
 
-    ;; GET_DEV_NUM's parameters: the console's name, and where its number goes.
+    ;; `GET_DEV_NUM`'s parameters: the console's name, and where its number goes.
     ConsoleList:
     .byte 2
     .word ConsoleName
@@ -55,7 +55,7 @@ STATUS_READ_SCREEN = $11
     ConsoleName:
     .byte 8, ".CONSOLE"
 
-    ;; D_STATUS's parameters: the device, the request, and where the character goes.
+    ;; `D_STATUS`'s parameters: the device, the request, and where the character goes.
     StatusList:
     .byte 3
 

@@ -61,6 +61,11 @@ internal static class SdkModules
     internal const int DiskIIOrigin = 0xC600;
 
     /// <summary>
+    ///  Gets where the EPROM of Apple's 3.5 controller starts in its card's address space.
+    /// </summary>
+    internal const int SuperDriveOrigin = 0x8000;
+
+    /// <summary>
     ///  Gets the size of each Disk II ROM: the boot ROM and the sequencer.
     /// </summary>
     internal const int DiskIIRomSize = 0x100;
@@ -469,6 +474,27 @@ internal static class SdkModules
         AssemblyResult boot = AssembleDiskII(DiskIIPath($"Boot{sectors}.asm", directory), DiskIIOrigin);
         AssemblyResult sequencer = AssembleDiskII(DiskIIPath($"Sequencer{sectors}.asm", directory), origin: 0);
         return new(boot.Sections[0].Bytes.Span, sequencer.Sections[0].Bytes.Span, P6PromLayout.Raw);
+    }
+
+    /// <summary>
+    ///  Builds the EPROM of Apple's 3.5 controller (341-0438-A), from the source that assembles to the same bytes.
+    /// </summary>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>The assembly, whose one section is the EPROM, at $8000 in the card's address space.</returns>
+    internal static AssemblyResult AssembleSuperDrive(string? directory = null)
+    {
+        string path = Path.Join(directory ?? RomDirectory, "Disk35", "Disk35Controller.asm");
+        AssemblyOptions options = new(ProcessorVariant.Wdc65C02, SuperDriveOrigin, Apple2SuperDriveCard.RomSize)
+        {
+            SourceResolver = new FileAssemblySourceResolver()
+        };
+
+        // Not AssembleForMachine, which refuses 65816 source: the slot firmware has a IIgs's transfers in it, which this
+        // machine never reaches.
+        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
+        return result.Success
+            ? result
+            : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
     }
 
     /// <summary>

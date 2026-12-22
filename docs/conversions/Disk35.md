@@ -5,7 +5,9 @@ Two sources:
 - `src/Retrocore.Machines.Apple2/Roms/Disk35/`: Apple's Apple II 3.5 Disk Controller Card EPROM (341-0438-A), decoded
   by the SDK. Its root is `Disk35Controller.asm`: the card's page-zero image, the host's slot page and code, the
   diagnostics' host side, the card's self-tests and, from $D000, the card's own 65C02 firmware. One build, checked
-  by `Apple2Disk35Tests.SourceMatchesTheChip` (SHA-256 of the 32 KB).
+  by `Apple2Disk35Tests.SourceMatchesTheChip` (SHA-256 of the 32 KB). The dump, `341-0438-A.bin` (CRC32 `c73ff25b`),
+  is from the Apple II Documentation Project's mirror (`Interface Cards/Disk Drive Controllers/Apple II 3.5 Disk
+  Controller Card/ROM Images`).
 - `src/Retrocore.Machines.Apple2/Roms/Disk35.rom.asm`: the emulator's own 256-byte slot ROM, which carries each call
   to the C# card. One build, checked by `Apple2Disk35Tests.SlotRomMatchesItsDigest`, added before the conversion.
 
@@ -60,9 +62,11 @@ matches the pinned 32 KiB digest and the supplied chip dump. The emulator's own 
 ## Found in the code and documented, not changed
 
 - SmartPort READ ($08) takes the write path: `ReadWriteTagged` reads only when `CardState` is 1, which READ, arriving
-  as $08, never is, so a READ writes the buffer to the block. The dead read path also copies from $0E00, past the
-  buffer it read into. Its media check reads `MediaKind` at a leftover Y (0, or a media kind after a fresh
-  identification), so it checks drive 1's kind whatever the drive.
+  as $08, never is, so a READ gives the host what is left in the sector's cache buffer and writes that to the block.
+  The cache's buffers hold 512 bytes, so a WRITE through one at an odd multiple of $200 puts the last 12 of its 524
+  bytes over the host's own code at $CC00-$CC0B, and the next call does not return. The dead read path also copies
+  from $0E00, past the buffer it read into. Its media check reads `MediaKind` at a leftover Y (0, or a media kind
+  after a fresh identification), so it checks drive 1's kind whatever the drive.
 - READAHEAD stores the run's high byte in `ParameterLow`, and on a failed check leaves two bytes on the stack that
   `SetError`'s RTS returns through. READSPAN's skip pause tests a byte it has just cleared.
 - `WriteMfmDataField` always returns carry clear; control $0C stores the list's fifth byte, not its third; $0C and $13
@@ -81,8 +85,8 @@ These were the conversion's open questions, settled after it merged.
 
 - Q1. SmartPort READ ($08) taking the write path is a bug in Apple's firmware, as decoded: the host passes READ to the
   card as $08, and `ReadWriteTagged` reads only for command 1. The emulated card (`Apple2Disk35Card`) keeps doing a
-  correct tagged READ rather than copy the bug. Running the EPROM, once the hardware mode of
-  docs/backlog/Disk35Hardware.md exists, can confirm it.
+  correct tagged READ rather than copy the bug. Running the firmware on the emulated card confirms it, and so does
+  what a tagged WRITE does to $CC00-$CC0B (`Apple2SuperDriveTests`).
 - Q2. The names worked out from the code alone stand: the ISM's mode bits (`ISM_MODE_ACTION` $08, `ISM_MODE_WRITE`
   $10, `ISM_MODE_MOTOR` $80), `MediaMode`'s values as commented numbers, and `FormatOptionList`'s fields (`SHOWN`,
   `LINK`, `CURRENT`).

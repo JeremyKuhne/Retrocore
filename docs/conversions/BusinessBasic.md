@@ -242,15 +242,15 @@ each version from an SDK-built disk and debugs a program in it.
 
 ## The invokable modules
 
-READCRT.INV, TIMESET.INV, VOLUMES.INV, DOWNLOAD.INV, REQUEST.INV and BGRAF.INV came from their files on the 1.23 disk
-(the 1.1 disk's are the same bytes), read from the disassembly with the disk's programs and `.DOC` programs that use them. No
-listing of them is known. The System Demo disk has another READCRT.INV, 104 bytes of code to this one's 82, which isn't
+READCRT.INV, TIMESET.INV, VOLUMES.INV, DOWNLOAD.INV, REQUEST.INV, BGRAF.INV and RENUMBER.INV came from their files on
+the 1.23 disk (the 1.1 disk's are the same bytes), read from the disassembly with the disk's programs and `.DOC` programs
+that use them. No listing of them is known. The System Demo disk has another READCRT.INV, 104 bytes of code to this one's 82, which isn't
 converted.
 
 - BD23. The names in `Also:` (BBINV) are those the files keep: each procedure's, cut to 8 characters as `PERFORM`
   compares them, and the labels one procedure exports to another (`.DEF` and `.REF` records: CLRBUF, CURDEVNU, BUFPNTR,
   BUFFER and DOARRAY2; and REQUEST's REQNUM, BUF, RETURN, RETADR, BLDSTRN, BUFPNT, GETPARMS, ERROR, MOVESTR, DOARRAY and
-  GETRFNM; and 26 in BGRAF). All other names are ours, and those of BASIC's memory are its source's.
+  GETRFNM; and 26 in BGRAF and 20 in RENUMBER). All other names are ours, and those of BASIC's memory are its source's.
 - BD24. A source assembles what `INVOKE` leaves in memory, with the relocation tables zero, so it can be read, linked
   and debugged at its address. `BusinessBasicModule` fills the tables. A built file isn't Apple's byte for byte: where
   Apple's links a word in one procedure to a label in another by name, ours lists the word as relative to the module,

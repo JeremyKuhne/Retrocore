@@ -296,7 +296,7 @@ STATEMENT_SOUND:
 ;; POSITION: moves the screen's cursor: POSITION aexp1, aexp2.
 ;;
 ;; aexp1 is the column, kept as 16 bits for the 320-dot graphics mode, aexp2 the row, 0-255. Nothing moves on the
-;; screen until the next PRINT, PLOT or DRAWTO. DRAWTO, PLOT and LOCATE read their coordinates through it.
+;; screen until the next PRINT, PUT or GET. DRAWTO, PLOT and LOCATE read their coordinates through it.
 ;; In: TOKEN_OFFSET = the first expression's token
 ;; Out: COLCRS = the column, ROWCRS = the row
 ;; Errors: 3 (ERR_VALUE) when the row is above 255, 7 (ERR_NUMBER_TOO_BIG) when it is from 32768
@@ -323,7 +323,7 @@ STATEMENT_COLOR:
     sta PLOT_COLOR
     rts
 
-;; DRAWTO: draws a line from the cursor to a point: DRAWTO aexp1, aexp2.
+;; DRAWTO: draws a line from the last point drawn to a point: DRAWTO aexp1, aexp2.
 ;;
 ;; The point is the column and row, as for POSITION. The line is drawn in COLOR's colour by the screen's DRAWTO
 ;; command, through IOCB 6, which GRAPHICS opened; ICAX1 is set to $0C and ICAX2 to 0 for it, as the OS asks.

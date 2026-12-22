@@ -117,7 +117,13 @@ folder, an image or a drive in tabs, with the selected file's preview below.
 - **The preview** takes the form `media view` would; **Text** and **Hex** choose one, and F3 gives it the
   panes' room too.
 - **Copying** goes from an image or a drive to the folder the other pane shows, or to one you choose, with the names
-  [below](#copies). It asks once when names are taken.
+  [below](#copies), and from a folder, an image or a drive to the image the other pane shows. Files can be dragged too,
+  also from the system's own windows to an image's list. It asks once when names are taken.
+- **On an image** files can also be moved to the other pane, renamed, deleted and locked, and on ProDOS and SOS
+  directories made, where [the command line](#changing-an-image) can do so. Dragging with Shift held moves.
+- **Nothing is written until you save.** A dot marks a changed image's tabs, and **Unsaved** in the places lists such
+  images. Undo takes back any change, those saved too, and a move on both its images at once. Closing the window asks
+  about what is not saved. When something else changed the file meanwhile, saving asks before it replaces that.
 - **Search** looks through the image or folder the pane shows, by name, and in the files with **Contents** ticked.
 - **A machine's drive** shows the disk as it was when read, with what the machine had written to it. **Read Again** in
   the menu, or Ctrl+R, reads it again.
@@ -126,11 +132,16 @@ folder, an image or a drive in tabs, with the selected file's preview below.
 | --- | --- |
 | Enter, Backspace | Opens a folder, an image or a file's preview; goes up |
 | Alt+Left, Alt+Right | Back and forward |
-| Tab, F6 | The other pane |
+| Tab | The other pane |
+| F2 | Renames the selected file |
 | F3 | The preview over both panes, and back |
-| F5 | Copies the selected files |
+| F5, F6 | Copies or moves the selected files to the other pane |
+| F7 | Makes a directory |
+| F8, Delete | Deletes the selected files from their image |
 | F9 | One pane, with a tree of its folders, or two |
 | Ctrl+T, Ctrl+W, Ctrl+Tab | A new tab, close it, the next one |
+| Ctrl+Z, Ctrl+Y | Undoes the last change to the image; makes it again |
+| Ctrl+S | Saves the image |
 | Ctrl+O, Ctrl+R | Opens an image; reads the place again |
 | Ctrl+F, Ctrl+Shift+F | Filters the pane by name; searches |
 
@@ -179,6 +190,11 @@ start a DOS 3.3 binary file. Its name keeps the type and address:
 - A Commodore file ends in its type, such as `.prg`, and keeps its load address as its first two bytes.
 - A TRS-80 or Color Computer file keeps its extension: `BASIC/CMD` is `BASIC.CMD`.
 
+The window copies such files back to an image with that type and address. A file with none in its name gets a name in
+capitals, and the image's usual type, or that of a text file for `.txt` on DOS and ProDOS; its bytes are copied as they
+are. Where the image takes no such name, the nearest one it does take is used, such as `MY.FILE` for `my file` on
+ProDOS. The window says which names changed, and which types and locks the image has no place for.
+
 A character that a local file system refuses becomes `%` and its code in hex: `A/B` is `A%2FB`.
 
 ## The library
@@ -187,5 +203,6 @@ The commands are over `Retrocore.Media.Volumes`. `MediaRecognizer.Read` gives th
 `IMediaVolume`s, which list and read files and make the copies. One that is an `IEditableVolume` also changes files:
 each change gives a new image, and leaves the old one as it was. Over that, `Retrocore.Hosting` has `VolumeCopy`, which
 copies files and directories to a folder and settles names already taken; `FilePreview`, the forms `view` shows; and
-`MediaSearch`. The commands and the window share these. What comes next, changing more kinds of image first, is in
-[the media manager](backlog/MediaManager.md).
+`MediaSearch`. For changes it has `ImageEdit`, an image with its steps to undo and its save; `VolumeEditor`, which makes
+several changes one step; and `VolumeImport`, which copies files in. The commands and the window share these. What comes
+next is in [the media manager](backlog/MediaManager.md).

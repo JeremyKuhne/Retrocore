@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ;; B3LISTD: `LIST`, which turns the program's tokens back into text; `FOR`, which puts a loop's entry on the stack; the
 ;; statement loop, <NextStatement>, which runs the program one statement at a time; and `RESTORE`, `STOP`, `END`,
-;; `CONT`, `BYE` (not in 1.1), `RUN` and the push of a `GOSUB` entry.
+;; `CONT`, `BYE` (from 1.2 on), `RUN` and the push of a `GOSUB` entry.
 ;;
 ;; A program line in memory is a <ProgramLine>: a one-byte link (the line's length, from this byte to the next line's
 ;; link), the line number (low byte, high byte), the tokenized text, and a zero. A zero link ends the program, and a
@@ -9,7 +9,7 @@
 ;; X-byte, at their address plus <X_BYTE_OFFSET>, as <TextPointer> does in <TextPointerXByte>, and keep their page in
 ;; <POINTER_PAGE_FIRST> to <POINTER_PAGE_LIMIT>-1 ($02-$81). Pages $82 and up of one bank are the same memory as pages
 ;; $02 and up of the next, so a pointer may run past the top and still read the right byte; the code brings it back into
-;; range where a line starts (<NextStatement> says when in 1.1).
+;; range where a line starts (<NextStatement> says when before 1.2).
 ;;
 ;; Apple's Business BASIC 1.3 listing (BB13) gives the names in `Also:`.
 
@@ -49,8 +49,8 @@
 .struct GoSubEntry
     TOKEN .byte                             ;; <TOKEN_GOSUB>, which marks the entry as a `GOSUB` entry.
     LINE .word                              ;; The line number of the `GOSUB`, low byte first.
-    ;; The text pointer to where `RETURN` goes on, as an offset from <ProgramStart>: its bank, then its high and low
-    ;; bytes.
+    ;; The text pointer to where `RETURN` goes on (in 1.0, to the line number before it), as an offset from
+    ;; <ProgramStart>: its bank, then its high and low bytes.
     TEXT_BANK .byte
     TEXT_HIGH .byte                         ;; The text offset's high byte.
     TEXT_LOW .byte                          ;; The text offset's low byte.
@@ -75,6 +75,8 @@ StackTop = $0101
 ;; Each line is printed as a space, its number, <ListIndent> spaces times one more than the `FOR`s open, and its text;
 ;; text wraps at <OutputRecordLength> to the column the text started in. A `FOR` adds a level for the lines after it and
 ;; each variable of a `NEXT` takes one away. `CONTROL-C` stops the listing with BREAK.
+;;
+;; 1.0 has neither `INDENT` nor `OUTREC`: it indents two spaces for each `FOR`, and two more, and doesn't wrap.
 ;; In: A = the character after `LIST`, flags as <GetCurrentCharacter> sets them
 ;; Uses: A, X, Y, LineNumber, SourceStart, VariableSizes, MoveDistance, Fac, AssignedVariable, InputMode
 ;; See: <Lister::WrapCharacter>, <Statements::List::CheckToken>, <FindLine>
@@ -166,6 +168,19 @@ StackTop = $0101
     jsr Lister::WrapSpace                   ; a space before the number
     pla
     jsr Float::PrintDecimalAX
+    .if VERSION = 100
+    lda MoveDistance                        ; Two spaces for each FOR, one more, and one from A after
+    asl
+    tay
+    lda #' '
+
+    ;; Prints one space of the indentation.
+    IndentSpace:
+    jsr PrintCharacter
+    dey
+    bpl IndentSpace
+    ldy ListOffset
+    .else
     ldx ListIndent
     beq SetMargin
 
@@ -192,6 +207,8 @@ StackTop = $0101
     ldy TerminalPosition                    ; the margin for Lister::WrapCharacter's wrap
     sty MoveDistance+1
     ldy ListOffset
+    .endif
+    .if VERSION >= 110
 
     ;; Prints a character of the line, or starts a quoted string at a quote.
     ;; In: A = the character, Y = its index in the line
@@ -199,6 +216,7 @@ StackTop = $0101
     CheckQuote:
     cmp #'"'
     beq QuotedString
+    .endif
 
     ;; Prints a character of the line.
     ;; Also: PLOOP (BB13)
@@ -258,6 +276,8 @@ StackTop = $0101
     Finish:
     jmp PrintNewline
 
+    .if VERSION >= 110
+
     ;; Prints a quoted string as it is, up to its closing quote or the end of the line.
     ;; Also: PLOOP7 (BB13)
     QuotedString:
@@ -268,19 +288,24 @@ StackTop = $0101
     cmp #'"'
     bne QuotedString
     beq ListCharacter
+    .endif
 
     ;; Prints a character, or a token as its reserved word.
     ;;
     ;; A token is one byte, $80-$FE, for a word of <ReservedWords>, or <TOKEN_ESCAPE> and a second byte for a word of
     ;; <ExtendedReservedWords>. A space goes before the word unless it starts the line or follows a token or a colon
     ;; (or, for an escape token, unless it is a function); a space goes after a word that ends in a letter when a token,
-    ;; a letter, a digit or a period follows. `FOR` and `NEXT` change the indentation of the lines after them in
-    ;; <MoveDistance>.
+    ;; a letter, a digit or (but for 1.0) a period follows. `FOR` and `NEXT` change the indentation of the lines after
+    ;; them in <MoveDistance>.
     ;; In: A = the byte, negative = set for a token, Y = its index in the line
     ;; See: <Statements::List::NextTableByte>, <Tokenizer::IsSeparator>
     ;; Also: QPLOP (BB13)
     CheckToken:
+    .if VERSION = 100
+    bpl ListCharacter                       ; a character
+    .else
     bpl CheckQuote                          ; a character
+    .endif
     cmp #TOKEN_FOR
     bne CheckNext
     inc MoveDistance                        ; FOR: one level more
@@ -412,12 +437,15 @@ StackTop = $0101
     jsr Lister::WrapCharacter
     jmp ListWord
 
-    ;; Prints the word's last character, then a space when the word ends in a letter and a token, a letter, a digit or a
-    ;; period follows.
+    ;; Prints the word's last character, then a space when the word ends in a letter and a token, a letter, a digit or
+    ;; (but for 1.0) a period follows.
     ;; Also: PRFINIS (BB13)
     LastCharacter:
     and #CHARACTER_BITS
     jsr Lister::WrapCharacter
+    .if VERSION = 100
+    and #CHARACTER_BITS                     ; Already done
+    .endif
     ldy ListOffset
     iny
     cmp #'A'                                ; ends in a symbol, as in PR# or CHR$(: no space
@@ -554,7 +582,7 @@ StackTop = $0101
     tax
     txs
 
-    ;; Builds the new entry, starting with the text pointer and line number <PushGoSubEntryHere> pushes, then reads `TO`
+    ;; Builds the new entry, starting with the text pointer and line number `PushGoSubEntryHere` pushes, then reads `TO`
     ;; and the limit.
     ;; Also: NOTOL (BB13)
     BuildFrame:
@@ -568,7 +596,11 @@ StackTop = $0101
     jsr CheckStack                          ; room for the entry
     jsr SaveTextPointer
     jsr SkipStatement                       ; TextPointer to the FOR statement's end
+    .if VERSION = 100
+    jsr PushGoSubEntry::WithoutRoomCheck
+    .else
     jsr PushGoSubEntryHere
+    .endif
     pla                                     ; the GOSUB entry's token: not a FOR entry's
     jsr RestoreTextPointer
     lda #TOKEN_TO
@@ -629,8 +661,8 @@ StackTop = $0101
 ;; <TextPointer>+1: a zero link ends the program (or the direct line) at <ReadyForCommand>; otherwise the line number at
 ;; <TextPointer>+2 goes into <CurrentLine> and the pointer moves to <TextPointer>+3, the number's high byte, so
 ;; <GetNextCharacter> reads the text's first byte. When the page reaches <POINTER_PAGE_LIMIT>, <TextPointerXByte> goes
-;; up by one and the page down by a bank's $80 pages; 1.1 checks that only when moving past the line number takes the
-;; pointer to another page. The line number's high byte is $FF while a direct line runs.
+;; up by one and the page down by a bank's $80 pages; 1.0 and 1.1 check that only when moving past the line number takes
+;; the pointer to another page. The line number's high byte is $FF while a direct line runs.
 ;;
 ;; `CONTROL-C` (bit 6 of <PendingEvents>) stops the program, and a key with `ON KBD` (bit 7) goes to its line, before
 ;; the next statement.
@@ -691,7 +723,7 @@ StackTop = $0101
     tya
     adc TextPointer                         ; TextPointer to the number's high byte
     sta TextPointer
-    .if VERSION = 110
+    .if VERSION < 120
     bcc ExecuteStatement                    ; the same page
     .else
     bcc KeepPageInRange
@@ -860,6 +892,9 @@ StackTop = $0101
     and #<(~KEY_CONTROL_C)
     sta PendingEvents                       ; CONTROL-C taken
     ldx #ERROR_BREAK
+    .if VERSION = 100
+    stx ErrorCode
+    .endif
     cmp #KEY_ANY
     bcs Stop
     ldy CurrentLine+1
@@ -867,7 +902,9 @@ StackTop = $0101
     beq Stop                                ; a direct line: no ON ERR
     dey
     sty ErrorLine+1
+    .if VERSION >= 110
     stx ErrorCode
+    .endif
     ldy CurrentLine
     sty ErrorLine
     bit OnErrorActive                       ; ON ERR on?
@@ -1042,8 +1079,8 @@ ERROR_BREAK = $FF
 
 ;; The `RUN` statement: runs the program from its start, from a line (`RUN n` or `RUN ,n`), or loads a program first.
 ;;
-;; Each clears the variables and the stack. `RUN pathname` loads the program, turns `TRACE` off and runs it through
-;; <Files::StartProgram>.
+;; Each clears the variables and the stack. `RUN pathname` loads the program, turns `TRACE` off (1.0 leaves it on) and
+;; runs it through <Files::StartProgram>.
 ;; In: A = the character after `RUN`, flags as <GetCurrentCharacter> sets them
 ;; See: <ResetProgramState>, <Statements::GoSub::Transfer>
 ;; Also: RUN (BB13)
@@ -1066,7 +1103,9 @@ ERROR_BREAK = $FF
     .if VERSION >= 130
     jsr ProgramPrefix::ToVolumeName         ; 1.3: name the program's prefix by its volume
     .endif
+    .if VERSION >= 110
     lsr TraceMode                           ; TRACE off
+    .endif
     jmp Files::StartProgram
 
     ;; Runs from the line after the comma.
@@ -1079,8 +1118,12 @@ ERROR_BREAK = $FF
     ;; Also: RUNL (BB13)
     FromLine:
     jsr ClearVariables
+    .if VERSION = 100
+    jmp Statements::GoSub::Transfer
+    .else
     jsr Statements::GoSub::Transfer
     jmp NextStatement
+    .endif
 .endproc
 
 .endscope
@@ -1089,7 +1132,9 @@ ERROR_BREAK = $FF
 ;;
 ;; The entry holds the text pointer as an offset from <ProgramStart>. For `GOSUB`, the second return address is
 ;; <ExecuteStatement::StatementReturn>, so the entry goes under it; `FOR` and `ON KBD` call through
-;; <PushGoSubEntryHere> and <PushGoSubEntryHereChecked>, so the entry goes at their own level.
+;; `PushGoSubEntryHere` and `PushGoSubEntryHereChecked`, so the entry goes at their own level.
+;;
+;; In 1.0 the entry goes below the caller's return address only, and `RETURN` goes on after <TextPointer>'s statement.
 ;; In: TextPointer = where `RETURN` goes on from, CurrentLine = the line
 ;; Uses: A, X, Y, Pointer1, ListSavedPointer
 ;; Entry:
@@ -1108,10 +1153,12 @@ ERROR_BREAK = $FF
     sta ListSavedPointer
     pla
     tax
+    .if VERSION >= 110
     pla                                     ; and the one above it
     sta Pointer1
     pla
     sta Pointer1+1
+    .endif
     sec                                     ; TextPointer, less ProgramStart
     lda TextPointer
     sbc ProgramStart
@@ -1130,10 +1177,12 @@ ERROR_BREAK = $FF
     pha
     lda #TOKEN_GOSUB
     pha
+    .if VERSION >= 110
     lda Pointer1+1                          ; the return addresses back on top
     pha
     lda Pointer1
     pha
+    .endif
     txa
     pha
     lda ListSavedPointer
@@ -1144,6 +1193,8 @@ ERROR_BREAK = $FF
     Done:
     rts
 .endproc
+
+.if VERSION >= 110
 
 ;; Pushes a <GoSubEntry> at the caller's own level, without checking for room; `FOR` uses it.
 ;; See: <PushGoSubEntry>
@@ -1160,3 +1211,4 @@ ERROR_BREAK = $FF
     jsr PushGoSubEntry
     rts
 .endproc
+.endif

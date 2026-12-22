@@ -156,7 +156,7 @@ false: the left stick or d-pad, with A, B, X or Y to fire. The TMS 9900's call s
 returns from it (such as `B *R11`), and `BLWP`, `XOP`, interrupts and LOAD to the `RTWP` that returns from them.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
-machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
+machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, Apple III Plus, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, Apple-1, the TRS-80 Color Computer,
 Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
@@ -1117,7 +1117,8 @@ remembers it while it stays open.
 
 ## Debugging on the Apple III
 
-`"machine": "apple3"` debugs an Apple III: `ramKilobytes` (128, 256 or 512), `disks` for
+`"machine": "apple3"` debugs an Apple III, or with `"model": "iiiplus"` an Apple III Plus, whose
+`interlace` sets its interlace switch: `ramKilobytes` (128, 256 or 512), `disks` for
 .D1-.D4, `fastDisk`, `sound` and `controllers`, game controllers on the joystick ports
 (on by default). The boot ROM is `apple3.rom` from `romDirectory`,
 `RETROCORE_APPLE3_ROMS` or the cache's `apple3-roms/mame/apple3`, or else assembled from

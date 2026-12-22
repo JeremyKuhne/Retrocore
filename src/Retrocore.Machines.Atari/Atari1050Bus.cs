@@ -46,6 +46,18 @@ public sealed class Atari1050Bus : IBus<ushort, byte>
     /// <returns>The byte.</returns>
     public byte Peek(ushort address) => Access(address, write: false, value: 0, peek: true);
 
+    /// <summary>
+    ///  Gets what answers at an address, for the debugger.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns><c>ram</c>, <c>rom</c>, <c>io</c> or <c>none</c>.</returns>
+    internal static string KindAt(ushort address)
+    {
+        if ((address & 0x1000) != 0) { return "rom"; }
+        if ((address & 0x0400) != 0 || (address & 0x0280) == 0x0280) { return "io"; }
+        return (address & 0x0200) != 0 ? "none" : "ram";
+    }
+
     private byte Access(ushort address, bool write, byte value, bool peek)
     {
         if ((address & 0x1000) != 0) { return _drive.Rom[address & 0x0FFF]; }

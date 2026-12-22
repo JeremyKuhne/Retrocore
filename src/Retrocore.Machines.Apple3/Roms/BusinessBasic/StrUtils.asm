@@ -138,6 +138,8 @@
 ;; so far, and each string's descriptor has its distance below <MemoryTop> reduced by that count. It borrows the
 ;; number reader's and `INPUT`'s bytes for its own state, under the names <CollectGarbage::ScanPointer>,
 ;; <CollectGarbage::FreeLength>, <CollectGarbage::FreeRunEnds> and <CollectGarbage::LastInUse>.
+;;
+;; 1.0 borrows <IntegerType> and <KeptY> in place of <DigitsSeen> and <DigitsLeft>.
 ;; Uses: A, X, Y, Temporary, DigitsLeft, InputMode, CollectorDistance, StringInformationPointer, DigitCount,
 ;;   DigitsSeen, DestinationEnd, SourceEnd, SourceStart
 ;; Errors: <ERROR_VARIABLE> = a temporary string that no temporary descriptor points to
@@ -154,10 +156,18 @@
     ScanPointerXByte = DigitCountXByte
 
     ;; The string's length, read with its information bytes or from its descriptor.
+    .if VERSION = 100
+    FreeLength = IntegerType
+    .else
     FreeLength = DigitsSeen
+    .endif
 
     ;; Set when a run of free space ends at the string just taken.
+    .if VERSION = 100
+    FreeRunEnds = KeptY
+    .else
     FreeRunEnds = DigitsLeft
+    .endif
 
     ;; Whether the last string taken was in use.
     LastInUse = InputMode

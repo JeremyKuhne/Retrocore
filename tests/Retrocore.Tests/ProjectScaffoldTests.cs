@@ -154,8 +154,9 @@ public sealed class ProjectScaffoldTests
     {
         string[] machines =
         [
-            "apple1", "apple2", "apple2-ii", "apple2-iie", "apple2-iie-enhanced", "apple3", "pet", "pet2001", "pet2001-basic2",
-            "pet4032-business", "c64", "vic20", "bbc", "bbca", "apple2:prodos", "apple2-iie:prodos", "apple2-iie-enhanced:prodos"
+            "apple1", "apple2", "apple2-ii", "apple2-iie", "apple2-iie-enhanced", "apple3", "apple3-plus",
+            "pet", "pet2001", "pet2001-basic2", "pet4032-business", "c64", "vic20", "bbc", "bbca",
+            "apple2:prodos", "apple2-iie:prodos", "apple2-iie-enhanced:prodos"
         ];
 
         foreach (string machine in machines)

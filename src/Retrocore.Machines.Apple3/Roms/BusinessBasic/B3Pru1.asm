@@ -98,8 +98,16 @@ FirstDigitPlace = Fac+14
 MaskPointer = NewString
 
 ;; $FF once a spec has taken a value, so the image may start over.
+;;
+;; In 1.0 it is <LiteralText>'s second byte, so a `/` in the image sets it to a line feed. When no number or string spec
+;; follows it, the image starts over past its start, and with values left over the statement never ends unless the image
+;; is long enough; and the new line at the statement's end is left out when a `/` comes after the last value.
 ;; Also: VSPEC (BB13)
+.if VERSION = 100
+ValueSpecSeen = Fac+15
+.else
 ValueSpecSeen = Fac+29
+.endif
 
 ;; How the statement ends: 0 with a new line, a semicolon without one.
 ;; Also: ENDFLG (BB13)
@@ -642,10 +650,12 @@ ROUND_UP_DIGIT = 5
     lsr                                     ; carry = set when only one is a string
     bcc TypesMatch
 
-    ;; Frees the mask, then ends the statement with a type mismatch.
+    ;; Frees the mask, then ends the statement with a type mismatch. 1.0 doesn't free it.
     ;; Also: UTMERR2 (BB13)
     FreeMaskThenTypeMismatch:
+    .if VERSION >= 110
     jsr FreeMask
+    .endif
 
     ;; Ends the statement with a type mismatch.
     ;; Also: UTMERR (BB13)
@@ -762,13 +772,13 @@ ROUND_UP_DIGIT = 5
     bne PadBeforeLoop
 
     ;; Prints the string's <TextLength> characters, then spaces to the field's end. For an
-    ;; empty string 1.1 leaves those spaces out.
+    ;; empty string 1.0 and 1.1 leave those spaces out.
     ;; Also: UEXACT (BB13)
     CopyText:
     ldy #0
     ldx TextLength
-    .if VERSION = 110
-    beq FreeStringThenNext                  ; empty: 1.1 leaves the field short
+    .if VERSION < 120
+    beq FreeStringThenNext                  ; empty: 1.0 and 1.1 leave the field short
     .else
     beq PadAfter
     .endif
@@ -1063,7 +1073,11 @@ ROUND_UP_DIGIT = 5
     ldy ImagePointer+1
     ldx ImagePointerXByte
     bcc Store
+    .if VERSION = 100
+    inx                                     ; A slip: the bank for the page
+    .else
     iny
+    .endif
     jsr Memory::WrapPage
     Store:
     sta SourceStart
@@ -1290,19 +1304,36 @@ ROUND_UP_DIGIT = 5
     ldx #FIELD_ZERO_FILLED                  ; after the point
     bne SetClass
 
-    ;; Sets the fill for leading zeros from the class, or keeps **'s asterisk, with the comma bit for &.
+    ;; Sets the fill for leading zeros from the class, or keeps **'s asterisk, with the comma bit for &. 1.0 keeps any
+    ;; fill set already.
     ;; Also: UB4DPT (BB13)
     BeforePoint:
+    .if VERSION = 100
+    ldy #0                                  ; no commas
+    cpx #FIELD_COMMAS
+    bne *+4
+    ldy #FILL_COMMAS
+    lda FillCharacter
+    and #$FF ^ FILL_COMMAS
+    cmp #1                                  ; carry = set when there is a fill already
+    tya
+    ora FillCharacter
+    bcs SetFill
+    ora a:FillCharacters-FIELD_ZERO_FILLED,X
+    .else
     lda FillCharacter
     and #$FF ^ FILL_COMMAS
     cmp #'*'
     beq SetFill
     lda a:FillCharacters-FIELD_ZERO_FILLED,X
+    .endif
 
-    ;; Adds the comma bit and sets the fill.
+    ;; Adds the comma bit (1.0 has added it) and sets the fill.
     ;; Also: USETCMA (BB13)
     SetFill:
+    .if VERSION >= 110
     ora a:CommaFlags-FIELD_ZERO_FILLED,X
+    .endif
     sta FillCharacter
 
     ;; Sets the class.
@@ -1454,10 +1485,12 @@ ROUND_UP_DIGIT = 5
     rts
 .endproc
 
-;; Frees the mask, then ends the statement with a syntax error.
+;; Frees the mask, then ends the statement with a syntax error. 1.0 doesn't free it.
 ;; Also: USTERR (BB13)
 .proc FreeMaskThenSyntaxError
+    .if VERSION >= 110
     jsr FreeMask
+    .endif
     jmp ToSyntaxError
 .endproc
 

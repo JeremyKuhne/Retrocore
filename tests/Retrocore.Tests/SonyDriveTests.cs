@@ -133,8 +133,8 @@ public class SonyDriveTests
     }
 
     /// <summary>
-    ///  The head steps a track in 6 ms, and is ready 36 ms after the step, or 152 where the speed changes; it stops at
-    ///  the first and last tracks.
+    ///  The drive takes a step in 72 microseconds, and is ready 36 ms after it, or 152 where the speed changes; the
+    ///  head stops at the first and last tracks.
     /// </summary>
     [TestMethod]
     public void HeadSteps()
@@ -153,17 +153,19 @@ public class SonyDriveTests
         Command(drive, Outward);
         Command(drive, StepDone);
         drive.Track.Should().Be(0);
+        Turn(drive, 36 * ClocksPerMillisecond);
         Command(drive, Inward);
         Sense(drive, Inward).Should().BeFalse();
+        const int StepTime = 72 * ClocksPerMillisecond / 1000;
         for (int track = 1; track <= 16; track++)
         {
             Command(drive, StepDone);
             drive.Track.Should().Be(track);
-            Turn(drive, (6 * ClocksPerMillisecond) - 1);
+            Turn(drive, StepTime - 1);
             Sense(drive, StepDone).Should().BeFalse();
             Turn(drive, clocks: 1);
             Sense(drive, StepDone).Should().BeTrue();
-            Turn(drive, ((track == 16 ? 146 : 30) * ClocksPerMillisecond) - 1);
+            Turn(drive, ((track == 16 ? 152 : 36) * ClocksPerMillisecond) - StepTime - 1);
             Sense(drive, NotReady).Should().BeTrue();
             Turn(drive, clocks: 1);
             Sense(drive, NotReady).Should().BeFalse();
@@ -198,9 +200,34 @@ public class SonyDriveTests
         Command(drive, StepDone);
         Sense(drive, StepDone).Should().BeFalse();
         drive.SetLines(phases: 0, select: false, enabled: false);
-        drive.Wait(6 * ClocksPerMillisecond);
+        drive.Wait(ClocksPerMillisecond / 10);
         Sense(drive, StepDone).Should().BeTrue();
         drive.IsMotorOn.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  Steps sent while the head moves add 6 ms each, and the drive is ready 30 ms after it reaches the last track.
+    /// </summary>
+    [TestMethod]
+    public void HeadFollowsTheSteps()
+    {
+        SonyDrive drive = Drive();
+        drive.Insert(Disk());
+        Command(drive, MotorOff);
+        drive.Wait(600 * ClocksPerMillisecond);
+        for (int step = 0; step < 10; step++)
+        {
+            Command(drive, StepDone);
+            Sense(drive, StepDone).Should().BeFalse();
+            drive.Wait(72 * ClocksPerMillisecond / 1000);
+            Sense(drive, StepDone).Should().BeTrue();
+        }
+
+        drive.Track.Should().Be(10);
+        drive.Wait((90 * ClocksPerMillisecond) - (10 * (72 * ClocksPerMillisecond / 1000)) - 1);
+        Sense(drive, NotReady).Should().BeTrue();
+        drive.Wait(clocks: 1);
+        Sense(drive, NotReady).Should().BeFalse();
     }
 
     /// <summary>

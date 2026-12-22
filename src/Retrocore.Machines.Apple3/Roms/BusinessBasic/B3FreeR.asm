@@ -124,7 +124,7 @@
 ;; Bit 7 of X stands for an X-byte step's $80 pages; its other bits are pages.
 ;; In: A = the page, Y = the X-byte, X = the pages to subtract, carry = clear for a borrow from the low bytes
 ;; Out: A = the page, between <POINTER_PAGE_FIRST> and <POINTER_PAGE_LIMIT>-1, Y = the X-byte, carry = set
-;; Uses: Delimiter
+;; Uses: Delimiter (in 1.0, Counter)
 ;; Keeps: X
 ;; See: <Memory::PackPages>, <Memory::NormalizeAfterSubtract>
 ;; Also: FIXYAX (BB13)
@@ -137,10 +137,17 @@
     dey                                     ; bit 7: one X-byte step less
     NoStep:
     lsr
+    .if VERSION = 100
+    sta Counter
+    pla
+    plp
+    sbc Counter                             ; the borrow from the caller's low bytes
+    .else
     sta Delimiter
     pla
     plp
     sbc Delimiter                           ; the borrow from the caller's low bytes
+    .endif
     jmp NormalizeAfterSubtract
 .endproc
 
@@ -187,15 +194,20 @@
 ;; In: A = the first pointer's page less the second's, Y = the first pointer's X-byte, X = the second pointer's
 ;;   X-byte, carry = from the page subtract, clear for a borrow out of the page
 ;; Out: Y = the high byte of the difference in pages, A = its low byte
-;; Uses: Delimiter
+;; Uses: Delimiter (in 1.0, Temporary)
 ;; See: <Memory::PackPages>
 ;; Also: FIXAYX (BB13)
 .proc PageDifference
     jsr NormalizeAfterSubtract
     pha
     tya
+    .if VERSION = 100
+    stx Temporary
+    sbc Temporary                           ; the difference of the X-bytes
+    .else
     stx Delimiter
     sbc Delimiter                           ; the difference of the X-bytes
+    .endif
     tay
     pla
     ; Falls into PackPages.

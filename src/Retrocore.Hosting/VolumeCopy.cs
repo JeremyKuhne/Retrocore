@@ -42,6 +42,11 @@ public sealed partial class VolumeCopy(IMediaVolume volume, Func<string, NameTak
     public List<string> Copies { get; } = [];
 
     /// <summary>
+    ///  Gets how many files and directories were left out as their names were taken, with nothing said of them.
+    /// </summary>
+    public int Skipped { get; private set; }
+
+    /// <summary>
     ///  Gets what was wrong with the files, in order.
     /// </summary>
     public IReadOnlyList<VolumeCopyProblem> Problems => _problems;
@@ -154,6 +159,8 @@ public sealed partial class VolumeCopy(IMediaVolume volume, Func<string, NameTak
             {
                 _problems.Add(new(file.Path, $"{there} already exists.", Copied: false, Taken: copy is not null && File.Exists(there)));
             }
+
+            if (answer == NameTaken.Skip) { Skipped++; }
 
             return null;
         }

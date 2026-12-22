@@ -31,6 +31,8 @@ internal sealed class CpmFiles(
 {
     private const int LastUser = 15;
 
+    private static readonly NameRule s_names = NameRule.EightAndThree('.', character => CpmDisk.IsFileName($"{character}", 1), '-', fromLetter: false);
+
     /// <inheritdoc/>
     public override byte[] Write(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
     {
@@ -59,6 +61,26 @@ internal sealed class CpmFiles(
             if (options.Locked) { CpmDisk.SetReadOnly(changed, geometry, name, type, user, readOnly: true); }
         });
     }
+
+    /// <inheritdoc/>
+    protected override NameRule Names => s_names;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A user number before the name, as in <c>3:NAME.TYP</c>, stays.
+    ///  </para>
+    /// </remarks>
+    public override string FitName(string name, int number = 1)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        int colon = name.IndexOf(':', StringComparison.Ordinal);
+        bool hasUser = colon > 0 && int.TryParse(name.AsSpan(0, colon), NumberStyles.None, CultureInfo.InvariantCulture, out int user) && user <= LastUser;
+        return hasUser ? $"{name[..(colon + 1)]}{base.FitName(name[(colon + 1)..], number)}" : base.FitName(name, number);
+    }
+
+    /// <inheritdoc/>
+    protected override void CheckName(string name) => _ = Parse(name, defaultUser: 0);
 
     /// <inheritdoc/>
     public override byte[] Delete(string path)

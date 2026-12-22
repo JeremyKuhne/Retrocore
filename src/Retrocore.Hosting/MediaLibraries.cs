@@ -235,13 +235,16 @@ internal static class MediaLibraries
             ? "." + bare
             : null;
 
-    // Whether an image runs on a catalog machine: it names none, or names the machine.
+    // Whether an image runs on a catalog machine: it names none, or names the machine, or the Apple III for the Apple
+    // III Plus, which runs all its software.
     private static bool Runs(JsonObject image, string machine) =>
         image["hardware"] is not JsonObject hardware
             || hardware["machines"] is not JsonArray { Count: > 0 } machines
             || machines.Any(named => named is JsonValue value
                 && value.TryGetValue(out string? id)
-                && string.Equals(id, machine, StringComparison.OrdinalIgnoreCase));
+                && (string.Equals(id, machine, StringComparison.OrdinalIgnoreCase)
+                    || (string.Equals(id, "apple3", StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(machine, "apple3-plus", StringComparison.OrdinalIgnoreCase))));
 
     // An image's item: the one at its path, else one with the hash it had whose own path names no file, as browsing
     // finds a moved image's item.

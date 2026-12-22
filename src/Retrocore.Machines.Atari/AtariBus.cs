@@ -495,7 +495,7 @@ public sealed class AtariBus : IBus<ushort, byte>
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The value.</returns>
-    internal byte DmaRead(ushort address) => Peek(_anticPages[address >> 8], address);
+    public byte DmaRead(ushort address) => Peek(_anticPages[address >> 8], address);
 
     /// <summary>
     ///  Ends a machine cycle: POKEY, the serial bus and its devices, and the sound move on.

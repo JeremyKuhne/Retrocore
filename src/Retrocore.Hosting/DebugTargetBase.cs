@@ -301,6 +301,9 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
     /// <inheritdoc cref="IDisplay.HasBeam"/>
     public virtual bool HasBeam => false;
 
+    /// <inheritdoc cref="IDisplay.BeamLines"/>
+    public virtual int BeamLines => 0;
+
     /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public virtual ICharacterSet? CharacterSet => null;
 

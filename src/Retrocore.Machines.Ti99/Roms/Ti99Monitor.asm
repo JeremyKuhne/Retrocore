@@ -14,7 +14,7 @@
 ;; operations of arithmetic set it for a result of 0, `RTN` clears it, and `RTNC` returns with it.
 ;;
 ;; The functions of floating point take their argument and leave their result in <Fac>, with <FloatError> for an error,
-;; and push numbers of eight bytes on the value stack in VDP RAM. They change numbers by rational functions of
+;; and push numbers of eight bytes on the value stack in VDP RAM. They are computed with rational functions of
 ;; polynomials, whose coefficients follow <Atn>, from the highest power, with $8000 at the end.
 ;;
 ;; The names are TI's where its documents give one (the GPL Programmer's Guide, and the Editor/Assembler manual,

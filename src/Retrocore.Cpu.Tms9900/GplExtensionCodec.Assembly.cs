@@ -169,7 +169,7 @@ public sealed partial class GplExtensionCodec
         }
 
         detail |= ChooseForm(body.Span, detail) << FormShift;
-        operand = new() { FieldClass = fieldClass, Bits = bits, Detail = detail, Expression = body };
+        operand = new() { FieldClass = fieldClass, Bits = bits, Detail = detail, Expression = body, Index = indexText };
         return true;
     }
 
@@ -207,7 +207,7 @@ public sealed partial class GplExtensionCodec
         {
             if (!constants(index, out long value) || value is < 0 or > 0xFF)
             {
-                error = $"The index '{index}' must be a CPU RAM byte's address, 0 to $FF, whose names are defined earlier.";
+                error = $"The index '{index}' must be 0 to $FF, from numbers and constants defined earlier.";
                 return false;
             }
 
@@ -219,7 +219,8 @@ public sealed partial class GplExtensionCodec
         if (!grom
             && !TryParseNumber(address.Span, out _, out _)
             && constants(address, out long number)
-            && number is >= short.MinValue and <= ushort.MaxValue)
+            && number <= ushort.MaxValue
+            && number >= (indexed ? short.MinValue : 0))
         {
             // An offset below an index is a word, as in RAM(-1(i))
             newAddress = $"${number & 0xFFFF:X}".AsMemory();
@@ -288,7 +289,7 @@ public sealed partial class GplExtensionCodec
             return false;
         }
 
-        operand = operand with { Detail = index };
+        operand = operand with { Detail = index, Index = indexText };
         return true;
     }
 
@@ -349,7 +350,7 @@ public sealed partial class GplExtensionCodec
             return false;
         }
 
-        // .lobyte(a) is an operator and its operand, not an index
+        // .lobyte(a) and b .mod (c) are operators and their operands, not indexes
         if (EndsWithOperator(span[..open]))
         {
             return false;
@@ -363,7 +364,12 @@ public sealed partial class GplExtensionCodec
     private static bool EndsWithOperator(ReadOnlySpan<char> text) =>
         text.EndsWith(".lobyte", StringComparison.OrdinalIgnoreCase)
             || text.EndsWith(".hibyte", StringComparison.OrdinalIgnoreCase)
-            || text.EndsWith(".bankbyte", StringComparison.OrdinalIgnoreCase);
+            || text.EndsWith(".bankbyte", StringComparison.OrdinalIgnoreCase)
+            || text.EndsWith(".not", StringComparison.OrdinalIgnoreCase)
+            || text.EndsWith(".and", StringComparison.OrdinalIgnoreCase)
+            || text.EndsWith(".or", StringComparison.OrdinalIgnoreCase)
+            || text.EndsWith(".xor", StringComparison.OrdinalIgnoreCase)
+            || text.EndsWith(".mod", StringComparison.OrdinalIgnoreCase);
 
     // Reads a decimal number or a $ hexadecimal one, giving the hexadecimal digits written (0 for decimal).
     private static bool TryParseNumber(ReadOnlySpan<char> text, out uint value, out int hexDigits)
@@ -440,6 +446,12 @@ public sealed partial class GplExtensionCodec
     {
         bits = operand.Bits;
         error = null;
+        if (!operand.Index.IsEmpty && !TryParseNumber(operand.Index.Span, out _, out _))
+        {
+            error = $"The index '{operand.Index}' is not a number.";
+            return false;
+        }
+
         switch (KindOf(operand.FieldClass, operand.Bits))
         {
             case Immediate8Kind:

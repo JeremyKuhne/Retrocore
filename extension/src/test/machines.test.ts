@@ -53,7 +53,8 @@ test("each choice sets a launch option to values it allows, and its default is o
 
 test("the machines are the ones agreed, each with its own id and name, in order", () => {
     assert.deepEqual(machines.map(machine => machine.label), [
-        "Apple IIe (enhanced)", "Apple IIe", "Apple II Plus", "Apple II", "Apple III", "TRS-80 Model I (Level II)",
+        "Apple IIe (enhanced)", "Apple IIe", "Apple II Plus", "Apple II", "Apple III", "Apple III Plus",
+        "TRS-80 Model I (Level II)",
         "TRS-80 Model I (Level I)", "TRS-80 Model III", "TRS-80 Model III (Level I)", "TRS-80 Model 4", "TRS-80 Model 4P",
         "TRS-80 Model II", "TRS-80 Model 12", "TRS-80 Model 16 (Z80 side)", "TRS-80 Model 100", "Tandy 102", "Apple-1", "TRS-80 Color Computer",
         "TRS-80 Color Computer 2", "TRS-80 Color Computer 3", "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
@@ -280,6 +281,9 @@ test("a launch configuration finds its catalog machine as the host reads its mod
     assert.equal(catalogMachine({ machine: "kaypro2" })?.id, "kaypro2");
     assert.equal(catalogMachine({ machine: "kaypro2", model: "2" })?.id, "kaypro2", "a Kaypro II, named");
     assert.equal(catalogMachine({ machine: "kaypro2", model: "4" })?.id, "kaypro4");
+    assert.equal(catalogMachine({ machine: "apple3" })?.id, "apple3");
+    assert.equal(catalogMachine({ machine: "apple3", model: "iii" })?.id, "apple3", "an Apple III, named");
+    assert.equal(catalogMachine({ machine: "apple3", model: "iiiplus" })?.id, "apple3-plus");
     assert.equal(catalogMachine({ machine: "lisa" })?.id, "lisa");
     assert.equal(catalogMachine({ machine: "mac512k" })?.id, "mac512k");
     assert.equal(catalogMachine({ machine: "adam" })?.id, "adam");

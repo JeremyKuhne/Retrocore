@@ -322,6 +322,15 @@ internal static class MachineCatalog
                     new("512 KB", 512, "With a third-party upgrade"),
                 ], 256),
             ]),
+        new("apple3-plus", "Apple III Plus", "The Apple III of 1983: 256 KB and video that can be interlaced",
+            Options(("machine", "apple3"), ("model", "iiiplus")),
+            [
+                new("ramKilobytes", "Memory",
+                [
+                    new("256 KB", 256),
+                    new("512 KB", 512, "With a third-party upgrade"),
+                ], 256),
+            ]),
         new("trs80-model1-level2", "TRS-80 Model I (Level II)", "Z80, Level II BASIC, 48 KB and the Expansion Interface",
             Options(("machine", "trs80-model1")),
             [
@@ -560,6 +569,7 @@ internal static class MachineCatalog
         ["apple2-iiplus"] = new(s_appleDisks, [], [], [], DiskOption: "diskImage"),
         ["apple2-ii"] = new(s_appleDisks, [], [], [], DiskOption: "diskImage"),
         ["apple3"] = new(["dsk", "do", "po", "woz"], [], [], []),
+        ["apple3-plus"] = new(["dsk", "do", "po", "woz"], [], [], []),
         ["trs80-model1-level2"] = new(s_trs80Disks, ["cas"], [], []),
         ["trs80-model1-level1"] = new([], ["cas"], [], []),
         ["trs80-model3"] = new(s_trs80Disks, ["cas"], [], []),
@@ -607,6 +617,7 @@ internal static class MachineCatalog
     private static readonly Dictionary<string, Dictionary<string, string>> s_models = new()
     {
         ["apple2"] = new() { [""] = "iie-enhanced", ["enhanced"] = "iie-enhanced", ["original"] = "iie" },
+        ["apple3"] = new() { ["iii"] = "" },
         ["coco"] = new() { [""] = "coco2" },
         ["pet"] = new() { [""] = "pet2001-basic2" },
         ["bbc"] = new() { [""] = "bbcb" },

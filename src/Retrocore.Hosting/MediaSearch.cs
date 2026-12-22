@@ -37,19 +37,21 @@ public static class MediaSearch
     /// <param name="places">Images and folders.</param>
     /// <param name="contents">Whether to search what files hold too.</param>
     /// <param name="cancellation">Stops the search.</param>
+    /// <param name="changed">Gives an image to search in its file's stead, by its path, or null for the file.</param>
     /// <returns>The files, as they are found.</returns>
     /// <exception cref="OperationCanceledException">The search was stopped.</exception>
     public static IEnumerable<MediaMatch> Find(
         string text,
         IEnumerable<string> places,
         bool contents = false,
-        CancellationToken cancellation = default)
+        CancellationToken cancellation = default,
+        Func<string, byte[]?>? changed = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(text);
         ArgumentNullException.ThrowIfNull(places);
         return places
             .SelectMany(place => Images(place, cancellation))
-            .SelectMany(image => InImage(text, image, contents, cancellation));
+            .SelectMany(image => InImage(text, image, contents, changed, cancellation));
     }
 
     // A folder's files in order, so that a search shows its matches the same way each time.
@@ -79,10 +81,15 @@ public static class MediaSearch
         return files.Order(StringComparer.OrdinalIgnoreCase);
     }
 
-    private static IEnumerable<MediaMatch> InImage(string text, string image, bool contents, CancellationToken cancellation)
+    private static IEnumerable<MediaMatch> InImage(
+        string text,
+        string image,
+        bool contents,
+        Func<string, byte[]?>? changed,
+        CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
-        IReadOnlyList<IMediaVolume> volumes = Volumes(image);
+        IReadOnlyList<IMediaVolume> volumes = Volumes(image, changed?.Invoke(image));
         for (int number = 1; number <= volumes.Count; number++)
         {
             IMediaVolume volume = volumes[number - 1];
@@ -107,13 +114,13 @@ public static class MediaSearch
         }
     }
 
-    private static IReadOnlyList<IMediaVolume> Volumes(string image)
+    private static IReadOnlyList<IMediaVolume> Volumes(string image, byte[]? bytes)
     {
         try
         {
             FileInfo file = new(image);
-            if (!file.Exists || file.Length > LongestImage) { return []; }
-            return MediaRecognizer.Read(File.ReadAllBytes(image), file.Extension)
+            if (bytes is null && (!file.Exists || file.Length > LongestImage)) { return []; }
+            return MediaRecognizer.Read(bytes ?? File.ReadAllBytes(image), file.Extension)
                 .FirstOrDefault(reading => reading.Volumes.Count > 0)?.Volumes ?? [];
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

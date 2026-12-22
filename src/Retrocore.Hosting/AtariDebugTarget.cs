@@ -22,7 +22,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class AtariDebugTarget
-    : MachineDebugTarget<Mos6502Stepper<AtariDebugTarget.Core>>
+    : MachineDebugTarget<Mos6502Stepper<AtariDebugTarget.Core>>, IDmaHeldProcessor
 {
     private const byte JsrOpcode = 0x20;
 
@@ -81,6 +81,13 @@ internal sealed partial class AtariDebugTarget
     {
         _machine = machine;
         _input = new(machine.Bus);
+        AnticViews antic = new(machine.Bus);
+        Chips =
+        [
+            new("ANTIC", antic.Summary, antic.Registers),
+            new("Display list", antic.DisplayListSummary, antic.DisplayList)
+        ];
+
         Stepper = new(new Core(this, machine), machine.Bus.Peek);
         _pixels = new byte[machine.Width * machine.Height * 4];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
@@ -187,6 +194,9 @@ internal sealed partial class AtariDebugTarget
     public override bool IsHeld => (_machine.Processor.Signals & ProcessorSignals.ReadyStall) != 0;
 
     /// <inheritdoc/>
+    public bool RunDmaCycle() => _machine.RunDmaCycle();
+
+    /// <inheritdoc/>
     public override ulong MachineTicks => (ulong)_machine.Bus.Cycles;
 
     /// <inheritdoc/>
@@ -255,6 +265,9 @@ internal sealed partial class AtariDebugTarget
 
     /// <inheritdoc cref="IDeviceService.Requests"/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+
+    /// <inheritdoc cref="IDeviceService.Chips"/>
+    public override IReadOnlyList<DebugChip> Chips { get; }
 
     /// <inheritdoc cref="IDeviceService.Installed"/>
     public override IReadOnlyList<IDevice> InstalledDevices => _machine.Devices;
@@ -332,7 +345,7 @@ internal sealed partial class AtariDebugTarget
     ///   the ROM is a build of its source; Atari BASIC in the left cartridge slot debugs against <c>AtariBasic.asm</c>,
     ///   built for its revision, and only while that slot is mapped. The XL's OS, with the floating point package and the
     ///   self-test in it, debugs against <c>OsXl.asm</c> wherever its ROM is mapped, and its built-in BASIC as the
-    ///   cartridge does.
+    ///   cartridge does. Each drive's 6507 debugs against <c>Atari810.asm</c> or <c>Atari1050.asm</c>.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -377,6 +390,8 @@ internal sealed partial class AtariDebugTarget
             debug.Add(new SourceMapModule(result, AtariMemoryArea.LeftCartridge));
             SetBasic(result.Symbols);
         }
+
+        AddDriveFirmware(debug, sdk);
     }
 
     /// <inheritdoc cref="IInputService.MaximumKey"/>

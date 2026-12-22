@@ -58,6 +58,8 @@ internal static class MediaCommand
                retrocore media mv <image> <name> <new name> [--volume <number>]
                retrocore media lock|unlock <image> <name> [--volume <number>]
                retrocore media mkdir <image> <directory> [--volume <number>]
+               retrocore media new <image> <kind> [name] [--size <K>] [--system <disk>] [--overwrite]
+               retrocore media new
         """;
 
     /// <summary>
@@ -79,6 +81,8 @@ internal static class MediaCommand
         int? number = null;
         string? type = null;
         int? address = null;
+        int? size = null;
+        string? system = null;
         for (int index = 0; index < args.Length; index++)
         {
             switch (args[index])
@@ -113,6 +117,14 @@ internal static class MediaCommand
                     address = at;
                     index++;
                     break;
+                case "--size" when index + 1 < args.Length
+                    && int.TryParse(args[index + 1].TrimEnd('K', 'k'), NumberStyles.None, CultureInfo.InvariantCulture, out int kilobytes):
+                    size = kilobytes;
+                    index++;
+                    break;
+                case "--system" when index + 1 < args.Length:
+                    system = args[++index];
+                    break;
                 case string option when option.StartsWith("--", StringComparison.Ordinal):
                     error.WriteLine(Usage);
                     return 2;
@@ -122,8 +134,14 @@ internal static class MediaCommand
             }
         }
 
-        // Only view takes --hex or --text, only find --contents, and only put --type and --address.
+        // Only view takes --hex or --text, only find --contents, only put --type and --address, and only new the others.
         bool viewing = names is ["view", ..];
+        if ((size ?? (object?)system) is not null && names is not ["new", _, _, ..])
+        {
+            error.WriteLine(Usage);
+            return 2;
+        }
+
         if ((hex && text) || ((hex || text) && !viewing) || (contents && names is not ["find", ..]) || ((type ?? (object?)address) is not null && names is not ["put", ..]))
         {
             error.WriteLine(Usage);
@@ -173,6 +191,13 @@ internal static class MediaCommand
                     Change(image, number, error, volume => volume.SetLocked(name = Find(volume, name).Path, action == "lock"));
                     output.WriteLine($"{(action == "lock" ? "Locked" : "Unlocked")} {Printable(name)}.");
                     return 0;
+                case ["new"] when !all && !overwrite && !json && number is null:
+                    ListKinds(output);
+                    return 0;
+                case ["new", string image, string kind] when !all && !json && number is null:
+                    return New(image, kind, name: null, size, system, overwrite, output);
+                case ["new", string image, string kind, string name] when !all && !json && number is null:
+                    return New(image, kind, name, size, system, overwrite, output);
                 default:
                     error.WriteLine(Usage);
                     return 2;
@@ -183,6 +208,28 @@ internal static class MediaCommand
             error.WriteLine(exception.Message);
             return 1;
         }
+    }
+
+    // The disks that new makes, with the formats of each and what else it takes.
+    private static void ListKinds(TextWriter output)
+    {
+        foreach (NewImageKind kind in NewImage.Kinds)
+        {
+            string sizes = kind.Kilobytes is { } range ? $", {range.Least}K to {range.Most}K" : "";
+            string takes = $"{(kind.LongestName == 0 ? "" : ", a name")}{(kind.Boots ? ", --system" : "")}";
+            output.WriteLine($"{kind.Id,-13}{kind.System,-27}{string.Join(' ', kind.Extensions)}{sizes}{takes}");
+        }
+    }
+
+    private static int New(string image, string id, string? name, int? size, string? system, bool overwrite, TextWriter output)
+    {
+        NewImageKind kind = NewImage.Kinds.FirstOrDefault(kind => string.Equals(kind.Id, id, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ArgumentException($"'{id}' is no kind of disk. The kinds are {string.Join(", ", NewImage.Kinds.Select(kind => kind.Id))}.");
+
+        if (!overwrite && File.Exists(image)) { throw new IOException($"{image} already exists. {OverwriteHint}"); }
+        NewImageFile.Write(image, kind, name, size, system, overwrite);
+        output.WriteLine($"Made {image}, a {(system is null ? "new" : "startable")} {kind.System} disk.");
+        return 0;
     }
 
     // An address in decimal, or in hex after a $ or 0x.
@@ -239,9 +286,15 @@ internal static class MediaCommand
         return 0;
     }
 
-    // Changes a volume, and writes the image it gives as a save does: over the image as it was read, through a link, and
-    // keeping the one it replaces as its backup. An image the machines would not write is left alone.
-    private static void Change(string image, int? number, TextWriter error, Func<IEditableVolume, byte[]> change)
+    /// <summary>
+    ///  Changes a volume, and writes the image it gives as a save does: over the image as it was read, through a link,
+    ///  and keeping the one it replaces as its backup. An image the machines would not write is left alone.
+    /// </summary>
+    /// <param name="image">The image's path.</param>
+    /// <param name="number">The volume's number, or null for the first.</param>
+    /// <param name="error">Where what the save has to say goes.</param>
+    /// <param name="change">Gives the image with the change.</param>
+    internal static void Change(string image, int? number, TextWriter error, Func<IEditableVolume, byte[]> change)
     {
         ImageEdit edit = new(image, File.ReadAllBytes(image));
         edit.CheckWritable();
@@ -264,11 +317,21 @@ internal static class MediaCommand
         if (note is not null) { error.WriteLine(note); }
     }
 
-    private static IReadOnlyList<MediaReading> Read(string image) =>
+    /// <summary>
+    ///  Reads an image, in every way it reads.
+    /// </summary>
+    /// <param name="image">The image's path.</param>
+    /// <returns>The readings.</returns>
+    internal static IReadOnlyList<MediaReading> Read(string image) =>
         MediaRecognizer.Read(File.ReadAllBytes(image), Path.GetExtension(image));
 
-    // The volume of a number, and the reading it is in.
-    private static (IMediaVolume Volume, MediaReading Reading) Open(string image, int? number) =>
+    /// <summary>
+    ///  Opens a volume of an image.
+    /// </summary>
+    /// <param name="image">The image's path.</param>
+    /// <param name="number">The volume's number, or null for the first.</param>
+    /// <returns>The volume, and the reading it is in.</returns>
+    internal static (IMediaVolume Volume, MediaReading Reading) Open(string image, int? number) =>
         Open(image, Read(image), number);
 
     private static (IMediaVolume Volume, MediaReading Reading) Open(string image, IReadOnlyList<MediaReading> readings, int? number)
@@ -442,12 +505,22 @@ internal static class MediaCommand
 
     private static string Terminated(string text) => text.Length == 0 || text[^1] == '\n' ? text : $"{text}\n";
 
-    // A file by its path, in any case when none has it as it is.
-    private static MediaFile Find(IMediaVolume volume, string path) => Seek(volume, path)
+    /// <summary>
+    ///  Finds a file, in any case when none has the name as it is.
+    /// </summary>
+    /// <param name="volume">The volume.</param>
+    /// <param name="path">The file's path.</param>
+    /// <returns>The file.</returns>
+    internal static MediaFile Find(IMediaVolume volume, string path) => Seek(volume, path)
         ?? throw new FileNotFoundException($"The volume has no file '{path}'.", path);
 
-    // The same, or null when there is none.
-    private static MediaFile? Seek(IMediaVolume volume, string path)
+    /// <summary>
+    ///  Finds a file as <see cref="Find"/> does, or none.
+    /// </summary>
+    /// <param name="volume">The volume.</param>
+    /// <param name="path">The file's path.</param>
+    /// <returns>The file, or null when there is none.</returns>
+    internal static MediaFile? Seek(IMediaVolume volume, string path)
     {
         // A ProDOS path can start with the volume's name, which alone is the volume directory and no file.
         if (volume.FileSystem is "ProDOS" or "SOS" && path is ['/', ..])

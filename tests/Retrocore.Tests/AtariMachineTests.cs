@@ -171,8 +171,8 @@ public class AtariMachineTests
             diskDrives: 1,
             driveKind: AtariDiskDriveKind.CommandLevel);
 
-        machine.Cassette.Info.Formats.Should().Equal("cas", "xex");
-        machine.Cassette.Info.SaveFormats.Should().Equal("cas");
+        machine.Cassette.Info.Formats.Should().Equal("cas", "wav", "xex");
+        machine.Cassette.Info.SaveFormats.Should().Equal("cas", "wav");
         machine.Drives[0].Info.Formats.Should().Equal("atr", "xfd", "xex");
         machine.Drives[0].Info.SaveFormats.Should().Equal("atr", "xfd");
     }

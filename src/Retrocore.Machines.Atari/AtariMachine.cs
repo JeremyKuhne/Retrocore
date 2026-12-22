@@ -99,7 +99,7 @@ public sealed class AtariMachine
         ArgumentNullException.ThrowIfNull(roms);
         Model = model;
         Bus = new(roms, model, ramSize ?? model.DefaultRamSize, standard, chip, left, right, diskDrives, driveKind);
-        Devices = [Bus.Cassette, .. Bus.Drives];
+        Devices = [Bus.Cassette, .. Bus.Drives, Bus.PrinterPort.Device];
         Bus.Keyboard.ShiftLock = () => Bus.Peek(0x02BE);
         Processor = new(Bus, ProcessorVariant.Mos6502);
         if (model.IsXl) { Bus.Keyboard.ResetLine = Reset; }
@@ -154,7 +154,7 @@ public sealed class AtariMachine
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The cassette recorder, then the disk drives.
+    ///   The cassette recorder, the disk drives, then the printer.
     ///  </para>
     /// </remarks>
     public IReadOnlyList<IDevice> Devices { get; }

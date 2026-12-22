@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Automation;
@@ -463,6 +464,7 @@ internal sealed class MediaWindow : Window
     private DockPanel Layout()
     {
         FlatButton open = FlatButton.Icon("folder-opened", "Open Image… (Ctrl+O)");
+        FlatButton make = FlatButton.Icon("new-file", "New Image… (Ctrl+N)");
         FlatButton save = FlatButton.Icon("save", "Save Image (Ctrl+S)");
         FlatButton undo = FlatButton.Icon("discard", "Undo (Ctrl+Z)");
         FlatButton redo = FlatButton.Icon("redo", "Redo (Ctrl+Y)");
@@ -470,6 +472,7 @@ internal sealed class MediaWindow : Window
         FlatButton panes = FlatButton.Icon("split-horizontal", "One Pane or Two (F9)");
         FlatButton view = FlatButton.Icon("screen-full", "Large Preview (F3)");
         open.Click += (_, _) => _ = PickImage();
+        make.Click += (_, _) => _ = PickNewImage();
         save.Click += (_, _) => _ = Save();
         undo.Click += (_, _) => _ = Undo();
         redo.Click += (_, _) => _ = Undo(redo: true);
@@ -487,7 +490,9 @@ internal sealed class MediaWindow : Window
 
         StackPanel left = new()
         {
-            Orientation = Orientation.Horizontal, Spacing = 4, Children = { open, save, undo, redo, copy, panes, view }
+            Orientation = Orientation.Horizontal,
+            Spacing = 4,
+            Children = { open, make, save, undo, redo, copy, panes, view }
         };
 
         StackPanel right = new() { Orientation = Orientation.Horizontal, Children = { _contents, _search } };
@@ -553,7 +558,7 @@ internal sealed class MediaWindow : Window
 
         TextBlock keys = new TextBlock
         {
-            Text = "Enter Open   Backspace Up   Tab Other pane   F2 Rename   F3 View   F5 Copy   F6 Move   F7 New directory   F8 Delete   F9 One pane   Ctrl+Z Undo   Ctrl+S Save",
+            Text = "Enter Open   Backspace Up   Tab Other pane   F2 Rename   F3 View   F5 Copy   F6 Move   F7 New directory   F8 Delete   F9 One pane   Ctrl+N New image   Ctrl+Z Undo   Ctrl+S Save",
             FontSize = 12,
             Margin = new Thickness(12, 0),
             VerticalAlignment = VerticalAlignment.Center,
@@ -655,6 +660,132 @@ internal sealed class MediaWindow : Window
             }
         }
     }
+
+    // Asks what disk to make and where, and makes it.
+    private async Task PickNewImage()
+    {
+        if (_overlay.Children.Count != 0 || IsWorking()) { return; }
+        MediaPane pane = _active;
+        const string Title = "New Image";
+        QuickPickItem<NewImageKind>? picked = await QuickPick.Show<NewImageKind>(
+            _overlay,
+            [.. NewImage.Kinds.Select(kind => new QuickPickItem<NewImageKind>
+            {
+                Label = kind.System, Description = string.Join(" ", kind.Extensions), Value = kind
+            })],
+            Title,
+            "Select the kind of disk");
+
+        if (picked?.Value is not { } kind) { return; }
+        int? kilobytes = null;
+        if (kind.Kilobytes is { } sizes)
+        {
+            string? size = await InputBox.Show(
+                _overlay,
+                Title,
+                $"What the disk holds, {sizes.Least} to {sizes.Most} K. 800 is a 3.5-inch disk's.",
+                $"{sizes.Least}",
+                text => Kilobytes(text, sizes) is null ? $"Enter a whole number from {sizes.Least} to {sizes.Most}." : null);
+
+            if (size is null) { return; }
+            kilobytes = Kilobytes(size, sizes);
+        }
+
+        string? name = null;
+        if (kind.LongestName != 0)
+        {
+            name = await InputBox.Show(_overlay, Title, "The volume's name.", "BLANK", text => NewImage.NameProblem(kind, text));
+            if (name is null) { return; }
+        }
+
+        string? system = null;
+        if (kind.Boots)
+        {
+            const string Copy = "Copy the System From…";
+            QuickPickItem<string>? starts = await QuickPick.Show<string>(
+                _overlay,
+                [
+                    Item("No System", "The disk only holds files."),
+                    Item(Copy, "The disk starts its machine, with the system of a disk that does.")
+                ],
+                Title,
+                "Select whether the disk starts its machine");
+
+            if (starts is null) { return; }
+            if (starts.Value == Copy)
+            {
+                IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+                {
+                    Title = $"Copy the System From a Disk of {kind.System}"
+                });
+
+                system = files.FirstOrDefault()?.TryGetLocalPath();
+                if (system is null) { return; }
+            }
+        }
+
+        // An image over 140K, which is what the first size is, has fewer formats.
+        IReadOnlyList<string> extensions = kilobytes > kind.Kilobytes?.Least
+            ? [.. kind.Extensions.Where(extension => extension is ".po" or ".2mg" or ".hdv")]
+            : kind.Extensions;
+
+        IStorageFile? file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = Title,
+            SuggestedFileName = $"{name ?? kind.Id}{extensions[0]}",
+            FileTypeChoices = [.. extensions.Select(Filter)],
+            ShowOverwritePrompt = true
+        });
+
+        if (file?.TryGetLocalPath() is { } path) { await MakeImage(path, kind, name, kilobytes, system, pane); }
+
+        static QuickPickItem<string> Item(string label, string detail) => new()
+        {
+            Label = label, Detail = detail, Value = label
+        };
+
+        static FilePickerFileType Filter(string extension) => new($"{extension} image")
+        {
+            Patterns = [$"*{extension}"]
+        };
+    }
+
+    private static int? Kilobytes(string text, (int Least, int Most) sizes) =>
+        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int size) && size >= sizes.Least && size <= sizes.Most
+            ? size
+            : null;
+
+    /// <summary>
+    ///  Makes a formatted disk's image, in place of the file there if there is one, and opens it.
+    /// </summary>
+    /// <param name="path">The image's path.</param>
+    /// <param name="kind">The kind of disk.</param>
+    /// <param name="name">The volume's name, or null for a plain one.</param>
+    /// <param name="kilobytes">What it holds, in K, or null for a floppy's.</param>
+    /// <param name="system">The image of a disk whose system it takes, or null for none.</param>
+    /// <param name="into">The pane that shows it, or null for the active one.</param>
+    /// <returns>When it is shown.</returns>
+    internal async Task MakeImage(string path, NewImageKind kind, string? name, int? kilobytes, string? system, MediaPane? into = null) => await Work(async () =>
+    {
+        foreach (string each in (string[])[path, .. system is null ? (string[])[] : [system]])
+        {
+            if (ImageEdits.Find(each) is { IsChanged: true } edit)
+            {
+                Notify($"{edit.Name} has changes that are not saved. Save or undo them first.");
+                return;
+            }
+        }
+
+        ImageEdits.Replace(path, await Task.Run(() => NewImageFile.Write(path, kind, name, kilobytes, system, overwrite: true)));
+        await Changed(path);
+        if (Path.GetDirectoryName(Path.GetFullPath(path)) is { } folder)
+        {
+            await _left.FolderChanged(folder);
+            await _right.FolderChanged(folder);
+        }
+
+        await OpenAsync(() => MediaLocation.Of(path), path, into);
+    });
 
     // The places on the left. Drawing the same ones again draws nothing, so this runs each second for the drives.
     private void ShowPlaces()
@@ -1273,6 +1404,9 @@ internal sealed class MediaWindow : Window
                 break;
             case (Key.O, KeyModifiers.Control):
                 _ = PickImage();
+                break;
+            case (Key.N, KeyModifiers.Control):
+                _ = PickNewImage();
                 break;
             case (Key.F, KeyModifiers.Control):
                 _active.FocusFilter();

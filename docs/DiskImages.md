@@ -1,8 +1,8 @@
 # Disk images
 
 `retrocore media` shows what a disk image holds, lists its files and copies them out, whatever computer the image is of.
-It also [changes the files](#changing-an-image) on some. Retrocore Desktop's [media window](#the-media-window) shows
-images beside your folders, and changes none. From a build of this repository, run the command as
+It also [changes the files](#changing-an-image) on some. Retrocore Desktop's [media window](#the-media-window) does the
+same, with images beside your folders. From a build of this repository, run the command as
 `Retrocore.Debug media`.
 
 ```text
@@ -104,6 +104,43 @@ is not given to a new file.
   change, since what is free is then not known, but renaming and locking the others. Except on CP/M, whose directory
   alone says what is free, a sector that a file uses is never given to another, though the disk says that it is free.
 
+## A new image
+
+```text
+> retrocore media new work.po prodos WORK --size 800
+Made work.po, a new ProDOS or SOS disk.
+
+> retrocore media new boot.dsk dos33 --system "System Master.dsk"
+Made boot.dsk, a startable DOS 3.3 disk.
+```
+
+`media new <image> <kind> [name]` makes an image of a formatted disk with no files. The image's extension says its
+format. `media new` alone lists the kinds:
+
+| Kind | System | Images | Name | `--system` |
+| --- | --- | --- | --- | --- |
+| `dos33` | DOS 3.3 | DSK, PO, DO, 2MG, WOZ | | Yes |
+| `dos32` | DOS 3.2 | D13 | | Yes |
+| `prodos` | ProDOS or SOS, 140K to 32,767K | PO, DSK, DO, 2MG, WOZ, HDV | 15 characters | Yes |
+| `pascal` | Apple Pascal | DSK, PO, DO, 2MG, WOZ | 7 characters | Yes |
+| `cpm-softcard` | SoftCard CP/M | DSK, PO, DO, 2MG, WOZ | | Yes |
+| `cpm-altair` | Altair (8-inch) CP/M | DSK | | Yes |
+| `cpm-kaypro2`, `cpm-kaypro4` | Kaypro II and 4 CP/M | IMG, DMK, IMD | | Yes |
+| `cpm-model4` | TRS-80 Model 4 CP/M | DMK, JV3, IMD | | Yes |
+| `ldos`, `trsdos6`, `lsdos` | LDOS 5.1, TRSDOS 6.2, LS-DOS 6.3: 40 tracks, one side | DMK, JV3, IMD | 8 characters | |
+| `rsdos` | Color Computer Disk BASIC | DSK, DMK, IMD | | |
+
+- `--size` is what a ProDOS or SOS volume holds, in K: 140 unless it is given, 800 for a 3.5-inch disk, or up to a hard
+  disk's 32,767. Only PO, 2MG and HDV hold more than 140K.
+- A volume that has a name is `BLANK` when none is given.
+- `--system` copies the system from another disk of the same kind, so that the new one starts its machine: the boot
+  tracks; on Apple Pascal the `SYSTEM.` files; for ProDOS `PRODOS` and `BASIC.SYSTEM`, or the first other `.SYSTEM` file
+  of type `SYS`; and for SOS its kernel, interpreter and driver files. Retrocore has no system of its own to give. LDOS,
+  TRSDOS 6 and LS-DOS disks that start their machine are made with the system's own `BACKUP`, and Disk BASIC is in the
+  Color Computer's ROM. A disk with a damaged sector, or in a format that is only read, such as Teledisk or A2R, is
+  refused.
+- `new` replaces a file only with `--overwrite`, and keeps it as the [backup](Devices.md#saving).
+
 ## The media window
 
 The files button in Retrocore Desktop's activity bar opens the media window, **Browse Files** in a drive's menu opens it
@@ -121,6 +158,8 @@ folder, an image or a drive in tabs, with the selected file's preview below.
   also from the system's own windows to an image's list. It asks once when names are taken.
 - **On an image** files can also be moved to the other pane, renamed, deleted and locked, and on ProDOS and SOS
   directories made, where [the command line](#changing-an-image) can do so. Dragging with Shift held moves.
+- **New Image** asks for the kind of disk, and for its size, name and system where it has them, writes [the
+  image](#a-new-image) and opens it.
 - **Nothing is written until you save.** A dot marks a changed image's tabs, and **Unsaved** in the places lists such
   images. Undo takes back any change, those saved too, and a move on both its images at once. Closing the window asks
   about what is not saved. When something else changed the file meanwhile, saving asks before it replaces that.
@@ -142,7 +181,8 @@ folder, an image or a drive in tabs, with the selected file's preview below.
 | Ctrl+T, Ctrl+W, Ctrl+Tab | A new tab, close it, the next one |
 | Ctrl+Z, Ctrl+Y | Undoes the last change to the image; makes it again |
 | Ctrl+S | Saves the image |
-| Ctrl+O, Ctrl+R | Opens an image; reads the place again |
+| Ctrl+N, Ctrl+O | Makes an image; opens one |
+| Ctrl+R | Reads the place again |
 | Ctrl+F, Ctrl+Shift+F | Filters the pane by name; searches |
 
 ## What reads

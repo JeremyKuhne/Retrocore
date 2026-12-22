@@ -64,8 +64,10 @@ which `INKEY$` then gets.
 **Disks.** The FD1793 is the Model I's controller in WD179x mode: both densities, 179x step rates and record types. A
 drive select with bit 6 set holds the Z80 in WAIT until the controller asks for data or finishes, as Model III DOSes
 use for double density. Either ends the wait until drive select sets it again, so the NMI handler's read of the
-status after INTRQ, which clears INTRQ, is not held: the ROM's boot reads the boot sector this way. Selecting a drive runs the motors for 3 seconds. Four drives take JV1, JV3, DMK, IMD, Teledisk (TD0) or A2R images
-(see [Disk images](#disk-images)).
+status after INTRQ, which clears INTRQ, is not held: the ROM's boot reads the boot sector this way. A wait that neither
+ends is over after 1,024 µs, by the disk board's watchdog timer (M3TR, "Wait State Generation and WAITIMOUT Logic");
+LDOS's sector read runs into it after an error. Selecting a drive runs the motors for 3 seconds. Four drives take JV1,
+JV3, DMK, IMD, Teledisk (TD0) or A2R images (see [Disk images](#disk-images)).
 
 **Cassette.** Tapes play and record from CAS images through port `$FF`, with the motor on port `$EC` bit 1, at either
 speed `Cass?` offers. At 500 baud (L) each bit is a clock pulse and maybe a data pulse, which latch port `$FF` bit 7,

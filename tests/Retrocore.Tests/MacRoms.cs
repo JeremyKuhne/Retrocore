@@ -24,16 +24,20 @@ internal static class MacRoms
     ///  Makes a machine with Apple's ROM, or ends the test inconclusive without it.
     /// </summary>
     /// <param name="model">The model.</param>
+    /// <param name="ramSize">The size of its memory, or null for what it was sold with.</param>
     /// <returns>The machine at power-up.</returns>
-    public static MacintoshMachine LoadMachineOrSkip(MacModel model) => new(
+    public static MacintoshMachine LoadMachineOrSkip(MacModel model, int? ramSize = null) => new(
         model,
         model.Id switch
         {
             "mac128k" => LoadOrSkip("mac128k/342-0220-a.u6d", "mac128k/342-0221-a.u8d"),
+            "mac512k" when model.RomSize == MacModel.MacPlus.RomSize =>
+                LoadOrSkip("mac512ke/342-0341-c.u6d", "mac512ke/342-0342-b.u8d"),
             "mac512k" => LoadOrSkip("mac512k/342-0220-b.u6d", "mac512k/342-0221-b.u8d"),
             "macplus" => LoadOrSkip("macplus/342-0341-c.u6d", "macplus/342-0342-b.u8d"),
             _ => throw new ArgumentOutOfRangeException(nameof(model), model.Id, message: null)
-        });
+        },
+        ramSize);
 
     /// <summary>
     ///  Loads a System disk's raw image (the plans repository's <c>RetroCore/assets/mac-disks</c>) from
@@ -60,7 +64,8 @@ internal static class MacRoms
         string lowPath = Path.Join(Directory, low);
         if (!File.Exists(highPath) || !File.Exists(lowPath))
         {
-            Assert.Inconclusive("Set RETROCORE_MAC_ROMS to a folder with MAME's mac128k, mac512k and macplus sets.");
+            Assert.Inconclusive(
+                "Set RETROCORE_MAC_ROMS to a folder with MAME's mac128k, mac512k, mac512ke and macplus sets.");
         }
 
         byte[] highBytes = File.ReadAllBytes(highPath);

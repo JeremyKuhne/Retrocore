@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using System.Numerics;
 using Retrocore.Cpu;
 using Retrocore.Cpu.M68000;
 using Retrocore.Machines.Chips;
@@ -11,7 +12,7 @@ using Retrocore.Machines.Chips.Scsi;
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  The logic board of the Macintosh 128K, 512K and Plus: main memory, the ROM, the VIA, the serial controller, the
+///  The logic board of the Macintosh 128K, 512K, 512K enhanced and Plus: main memory, the ROM, the VIA, the serial controller, the
 ///  disk controller and the clock on the 68000's bus, with the Plus's SCSI controller, and the waits the board's PALs
 ///  give each.
 /// </summary>
@@ -44,7 +45,8 @@ namespace Retrocore.Machines.Macintosh;
 ///   as the controller's interrupt and DMA request pins aren't connected [6]. The controller's read strobe is UDS and
 ///   its write strobe LDS, whether the 68000 reads or writes, so a program reads at even addresses and writes at odd
 ///   ones; here the other strobe does nothing, where on the board a write at an even address reads the chip. Memory of
-///   1, 2 or 4 MB repeats through its 4 MB. A Plus can also have 2.5 MB, which isn't modeled.
+///   1, 2 or 4 MB repeats through its 4 MB. With 2.5 MB, two sockets have 1 MB each, the first 2 MB, and the other two
+///   256 KB each, which repeat through the rest [6].
 ///  </para>
 ///  <para>
 ///   The serial controller and the VIA are on the high half of the bus, the disk controller on the low half [1]. The
@@ -72,6 +74,11 @@ namespace Retrocore.Machines.Macintosh;
 public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
 {
     /// <summary>
+    ///  The most hard disks on the Macintosh Plus's SCSI port, which has the last of the bus's eight IDs itself.
+    /// </summary>
+    public const int MostHardDisks = 7;
+
+    /// <summary>
     ///  The 68000 clocks in a cycle of the E clock, which the VIA counts.
     /// </summary>
     public const int ClocksPerViaCycle = 10;
@@ -95,6 +102,8 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const uint ScsiAcknowledge = 1 << 9;
     private const int ScsiRegisterShift = 4;
     private const int ScsiInputData = 6;
+    private const int TwoMegabytes = 0x20_0000;
+    private const int HalfMegabyte = 0x8_0000;
     private const ushort Undriven = 0xFFFF;
 
     // The VIA's port A.
@@ -115,8 +124,10 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const byte SoundOff = 0x80;
 
     private readonly byte[] _ram;
+    private readonly int _ramMask;
     private readonly byte[] _rom;
     private readonly bool _isPlus;
+    private readonly List<MacHardDisk> _hardDisks = [];
     private readonly CycleClock _viaClock = new();
     private ulong _clock;
     private ulong _nextVia = ClocksPerViaCycle;
@@ -155,16 +166,18 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         _isPlus = model.HasScsi;
         _rom = rom.ToArray();
         _ram = new byte[memory];
+        _ramMask = (int)BitOperations.RoundUpToPowerOf2((uint)memory) - 2;
         RealTimeClock = new(model.HasExtendedClock);
         if (model.HasScsi)
         {
             ScsiBus = new();
             Scsi = new(ScsiBus);
+            SetHardDiskCount(1);
         }
 
         Video = new MacVideo(_ram);
         Via = new Via6522(_viaClock);
-        Keyboard = new MacKeyboard(Via);
+        Keyboard = new MacKeyboard(Via, model.HasBuiltInKeypad);
         Drives = new MacDrives(Iwm, () => _clock, model.HasDoubleSidedDrives);
         const string Serial = "RS-422 serial port";
         ModemPort = new(Scc, channelB: false, "serialA", "Modem port", Serial, ModemInputsChanged);
@@ -222,7 +235,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public MacDrives Drives { get; }
 
     /// <summary>
-    ///  Gets the real-time clock and its parameter memory: 20 bytes, or the Macintosh Plus's 256.
+    ///  Gets the real-time clock and its parameter memory: 20 bytes, or 256 on the 512K enhanced and the Plus.
     /// </summary>
     public MacRealTimeClock RealTimeClock { get; }
 
@@ -235,6 +248,12 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     ///  Gets the bus of the Macintosh Plus's SCSI port, for its disks, or null.
     /// </summary>
     public ScsiBus? ScsiBus { get; }
+
+    /// <summary>
+    ///  Gets the places for hard disks on the SCSI port, by their SCSI IDs from 0 (see
+    ///  <see cref="SetHardDiskCount"/>).
+    /// </summary>
+    public IReadOnlyList<MacHardDisk> HardDisks => _hardDisks;
 
     /// <summary>
     ///  Gets the keyboard, on the VIA's CB1 and CB2.
@@ -313,6 +332,29 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         LastOperation = BusOperation.None;
         LastStrobes = M68000DataStrobes.None;
+    }
+
+    /// <summary>
+    ///  Sets how many places for hard disks the SCSI port has: one at first, on a Macintosh with the port.
+    /// </summary>
+    /// <param name="count">From 0 to 7, the IDs below the Macintosh's own; 0 on a Macintosh without the port.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is another number.</exception>
+    public void SetHardDiskCount(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, ScsiBus is null ? 0 : MostHardDisks);
+        while (_hardDisks.Count > count)
+        {
+            ScsiBus?.Remove(_hardDisks[^1].Drive);
+            _hardDisks.RemoveAt(_hardDisks.Count - 1);
+        }
+
+        while (_hardDisks.Count < count)
+        {
+            MacHardDisk disk = new(_hardDisks.Count, () => _clock);
+            _hardDisks.Add(disk);
+            ScsiBus?.Add(disk.Drive);
+        }
     }
 
     /// <summary>
@@ -624,7 +666,12 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     // The low half of the bus at an address with VPA: the phase bit, in step, on D0 while A19 is low.
     private static byte LowByte(uint address) => (address & A19) == 0 ? (byte)0xFE : (byte)0xFF;
 
-    private int RamIndex(uint address) => (int)address & (_ram.Length - 2);
+    // With 2.5 MB, the last half a megabyte repeats through the second 2 MB.
+    private int RamIndex(uint address)
+    {
+        int index = (int)address & _ramMask;
+        return index < _ram.Length ? index : TwoMegabytes | (index & (HalfMegabyte - 2));
+    }
 
     private int RomIndex(uint address) => (int)address & (_rom.Length - 2);
 

@@ -35,6 +35,9 @@ configuration names it with `"machine": "apple3"`:
 | `controllers` | [Game controllers](#game-controllers) on the joystick ports (`true` by default), or `false` for none. |
 | `softCard3` | Microsoft's SoftCard /// in this slot, 1-4, for CP/M ([The SoftCard ///](#the-softcard-)). |
 
+[`retrocore media`](DiskImages.md) and the media window list, copy and change the files on SOS disk and ProFile images, and
+make directories on them; [Business BASIC programs](BusinessBasic.md#programs) go on as SOS files.
+
 With no disk, the boot ROM runs its diagnostics and shows RETRY. Press a key to try again once a disk is in.
 
 ## The Apple III Plus

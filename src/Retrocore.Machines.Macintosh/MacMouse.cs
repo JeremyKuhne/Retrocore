@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  The mouse of the 128K, 512K and Plus: its button, and movement as the two lines of each axis.
+///  The mouse of the 128K, 512K (and enhanced) and Plus: its button, and movement as the two lines of each axis.
 /// </summary>
 /// <remarks>
 ///  <para>

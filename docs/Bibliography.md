@@ -19,6 +19,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | IIEROM82 | Apple IIe Reference Manual Addendum: Monitor ROM Listings, For //e Only | 1982 | Apple Computer | <https://archive.org/details/Reference_Manual_Addendum_Monitor_ROM_Listings> |
 | IIETRM85 | Apple IIe Technical Reference Manual | 1985 | Addison-Wesley | <https://archive.org/details/a2etrm> |
 | LDOS51 | LDOS Version 5.1 Operating System Reference Manual | 1981 | Logical Systems | |
+| M3TR | Model III Technical Reference Manual | 1981 | Tandy Corporation | <https://archive.org/details/model-iii-technical-reference-manual-1981> |
 | M100TR | TRS-80 Model 100 Technical Reference Manual | 1984 | Tandy Corporation | <https://archive.org/details/trs-80-model-100-technical-reference-manual> |
 | CVPG | ColecoVision Programmers' Manual, revision 5 | 1982 | Coleco Industries | <https://archive.org/details/colecovision-programmers-guide-revision-5> |
 | ADAMTRM | ADAM Technical Reference Manual, preliminary release | 1984 | Coleco Industries | <https://archive.org/details/coleco-adam-technical-reference-manual> |

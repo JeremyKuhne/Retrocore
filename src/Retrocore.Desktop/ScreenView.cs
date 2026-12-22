@@ -433,6 +433,7 @@ internal sealed class ScreenView : Control
     {
         base.OnPointerExited(e);
         if (!_mouseDown) { ForgetSteps(); }
+        if (_host.HasLightPen) { _host.PointPen(place: null); }
         HidePointer(hide: false);
     }
 
@@ -445,6 +446,8 @@ internal sealed class ScreenView : Control
         {
             return StepMouse(e, _bitmap, pressed, button);
         }
+
+        if (_host.HasLightPen && _host.Running && _bitmap is not null) { return PointPen(e, pressed); }
 
         if (_host.MouseSlot == 0 || !_host.Running || _bitmap is null)
         {
@@ -461,6 +464,20 @@ internal sealed class ScreenView : Control
 
         // The program draws its own pointer once it turns the mouse on, so the window's is hidden over the picture.
         HidePointer(on && picture.Contains(at));
+        return true;
+    }
+
+    // The Atari's light pen: the pointer is where it touches the picture, and its left button the pen's. Off the picture
+    // the pen is lifted.
+    private bool PointPen(PointerEventArgs e, bool? pressed)
+    {
+        Rect picture = PictureBounds;
+        Point at = e.GetPosition(this);
+        (double, double)? place = picture.Contains(at)
+            ? ((at.X - picture.X) / Math.Max(1, picture.Width), (at.Y - picture.Y) / Math.Max(1, picture.Height))
+            : null;
+
+        _host.PointPen(place, pressed);
         return true;
     }
 
@@ -527,6 +544,10 @@ internal sealed class ScreenView : Control
                     if ((_buttonsDown & (1 << button)) != 0) { _host.StepMouse(0, 0, pressed: false, button); }
                 }
             }
+            else if (_host.HasLightPen)
+            {
+                _host.PointPen(place: null, pressed: false);
+            }
             else
             {
                 _host.PlaceMouse(across: null, down: null, pressed: false);
@@ -558,8 +579,8 @@ internal sealed class ScreenView : Control
     }
 
     /// <summary>
-    ///  Gets or sets the 64's control port the numeric keypad drives as a joystick, 1 or 2, or 0 for none. Changing it
-    ///  lets go of the old port's switches.
+    ///  Gets or sets the 64's or the Atari's port the numeric keypad drives as a joystick, 1 or 2, or 0 for none.
+    ///  Changing it lets go of the old port's switches.
     /// </summary>
     internal int JoystickPort
     {
@@ -610,7 +631,7 @@ internal sealed class ScreenView : Control
     private bool StickKey(KeyEventArgs e, bool down)
     {
         bool coleco = _host.KeyMapName == "colecovision" && s_coleco.ContainsKey(e.PhysicalKey);
-        if (!coleco && (_joystickPort == 0 || _host.KeyMapName != "c64" || !s_stick.ContainsKey(e.PhysicalKey)))
+        if (!coleco && (_joystickPort == 0 || !_host.HasKeypadJoystick || !s_stick.ContainsKey(e.PhysicalKey)))
         {
             return false;
         }

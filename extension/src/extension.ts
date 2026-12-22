@@ -24,7 +24,7 @@ import { registerProjectLanguage } from "./projectLanguage";
 import { registerInactiveRanges } from "./inactiveRanges";
 import { newProject, type NewProjectAnswers } from "./newProject";
 import { registerToolStatus } from "./toolStatus";
-import { panelJoystick, panelKeyCode, panelMatrixKey, webviewHtml } from "./display";
+import { panelJoystick, panelKeyCode, panelMatrixKey, panelPen, webviewHtml } from "./display";
 import { movesToActive, showsFrame } from "./displayFollow";
 import { HeldMatrixKeys, routeMatrixKey } from "./heldKeys";
 import { PictureCache } from "./pictures";
@@ -362,9 +362,13 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     const to = key === undefined ? undefined : routeMatrixKey(heldMatrix, displaySession, displayMachine, key);
                     if (to !== undefined) void to.customRequest("trs80m2/key", key).then(undefined, showError);
                 } else if (panelJoystick(input) !== undefined) {
-                    // The 64's joystick, from the numeric keypad, or the ColecoVision's first controller.
+                    // The 64's or the Atari's joystick, from the numeric keypad, or the ColecoVision's first controller.
                     if (displaySession !== undefined) {
                         void displaySession.customRequest("retro/joystick", panelJoystick(input)).then(undefined, showError);
+                    }
+                } else if (panelPen(input) !== undefined) {
+                    if (displaySession !== undefined && displayMachine === "atari800") {
+                        void displaySession.customRequest("atari/pen", panelPen(input)).then(undefined, showError);
                     }
                 } else if (typeof input === "object" && input !== null && "button" in input && typeof input.button === "number"
                     && Number.isInteger(input.button) && input.button >= 0 && input.button <= 1

@@ -185,6 +185,28 @@ public sealed class Antic
     }
 
     /// <summary>
+    ///  Gets <c>PENH</c>: the colour clock, 0-227, at which a controller port's trigger line was last pulled low.
+    /// </summary>
+    public byte PenHorizontal { get; private set; }
+
+    /// <summary>
+    ///  Gets <c>PENV</c>: <c>VCOUNT</c> when a controller port's trigger line was last pulled low; <c>$FF</c> before
+    ///  one has been.
+    /// </summary>
+    public byte PenVertical { get; private set; } = 0xFF;
+
+    /// <summary>
+    ///  Latches the beam's place in the light pen registers, as a trigger line pulled low does: a light pen's, when it
+    ///  sees the beam, or a joystick's button (Hardware Manual, II.32 and III.23).
+    /// </summary>
+    /// <param name="clock">The colour clock on the current scan line, 0-227.</param>
+    internal void LatchPen(int clock)
+    {
+        PenHorizontal = (byte)clock;
+        PenVertical = VerticalCount;
+    }
+
+    /// <summary>
     ///  Gets whether the next CPU cycle is held by <c>WSYNC</c> (the RDY line).
     /// </summary>
     internal bool HoldsCpu => _wsyncFrom >= 0 && _bus.Cycles >= _wsyncFrom;
@@ -208,8 +230,8 @@ public sealed class Antic
     public byte Read(int register) => (register & 0x0F) switch
     {
         0x0B => VerticalCount,
-        0x0C => 0x00,
-        0x0D => 0xFF,
+        0x0C => PenHorizontal,
+        0x0D => PenVertical,
         0x0F => (byte)(NmiStatus | 0x1F),
         _ => 0xFF
     };

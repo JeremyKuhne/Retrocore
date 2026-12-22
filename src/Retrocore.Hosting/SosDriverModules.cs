@@ -4,7 +4,6 @@
 
 using Retrocore.Assembler;
 using Retrocore.Machines.Apple3;
-using System.Text;
 
 namespace Retrocore.Hosting;
 
@@ -50,9 +49,7 @@ internal sealed class SosDriverModules
     private readonly ushort _dibLow;
     private readonly ushort _dibHigh;
     private readonly ushort _bank;
-    private readonly ushort _version;
-    private readonly byte[] _versionText;
-    private readonly HashSet<(string Name, ushort Dib, byte Bank)> _mapped = [];
+    private readonly HashSet<(string Name, ushort Dib, byte Bank, int Release)> _mapped = [];
 
     /// <summary>
     ///  Gets the discovered console input profile, if one has been loaded.
@@ -75,8 +72,6 @@ internal sealed class SosDriverModules
         _dibLow = Symbol(symbols, "DEVMGR::SDT_DIBL");
         _dibHigh = Symbol(symbols, "DEVMGR::SDT_DIBH");
         _bank = Symbol(symbols, "DEVMGR::SDT_BANK");
-        _version = Symbol(symbols, "SYSGLOB::SOSVER");
-        _versionText = Encoding.ASCII.GetBytes("SOS 1.3");
     }
 
     /// <summary>
@@ -97,14 +92,15 @@ internal sealed class SosDriverModules
             if (dib is < 0x2000 or > 0x9FE0) { continue; }
 
             string name = DeviceName(bank, dib);
-            if (!s_sources.TryGetValue(name, out string[]? folders) || !_mapped.Add((name, dib, bank))) { continue; }
-
             int release = _bus.PeekBank(bank, (ushort)(dib + DibRelease)) | (_bus.PeekBank(bank, (ushort)(dib + DibRelease + 1)) << 8);
+            if (!s_sources.TryGetValue(name, out string[]? folders)) { continue; }
+            if (!_mapped.Add((name, dib, bank, release))) { continue; }
+
             foreach (string folder in folders)
             {
                 string root = Path.Join(_drivers, folder, folder + ".asm");
                 if (!File.Exists(root) || Assemble(root, folder, dib, release) is not { } driver) { continue; }
-                if (folders.Length > 1 && !LoadedCode.Matches(driver, _bus, bank)) { continue; }
+                if (!LoadedCode.Matches(driver, _bus, bank)) { continue; }
 
                 debug.Add(new SourceMapModule(driver, _bus.BankArea(bank)));
                 if (name == ".CONSOLE" && release is 0x1300 or 0x1310)
@@ -126,16 +122,8 @@ internal sealed class SosDriverModules
         return added;
     }
 
-    // SOS 1.3's kernel is in place once SYSGLOB's version text is.
-    private bool KernelIsRunning()
-    {
-        for (int index = 0; index < _versionText.Length; index++)
-        {
-            if (_bus.Peek((ushort)(_version + index)) != _versionText[index]) { return false; }
-        }
-
-        return true;
-    }
+    // SOS's kernel is in place once SYSGLOB's version text is. 1.1's device table is where 1.3's is.
+    private bool KernelIsRunning() => _target.SosInMemory != 0;
 
     private string DeviceName(byte bank, ushort dib)
     {
@@ -149,16 +137,18 @@ internal sealed class SosDriverModules
         return new string(name);
     }
 
-    // The driver's source assembled with its code at the DIB's address. The console's and the serial printer's sources
-    // build 1.30 with a symbol set.
+    // The driver's source assembled with its code at the DIB's address, as the build the DIB's release names when the
+    // source has several: $1120 is 1.12, VERSION 112. A release the source doesn't have gets the build before it, or
+    // the oldest, which the code in memory then decides on.
     private static AssemblyResult? Assemble(string root, string folder, ushort origin, int release)
     {
         string text = File.ReadAllText(root);
         string path = root;
-        if (folder is "Console" or "Printer" && release == 0x1300)
+        if (folder is "Console" or "Rs232" or "Printer" or "Grafix" or "Silentype" or "Fmtd1")
         {
-            path = Path.Join(Path.GetDirectoryName(root), $"_{folder}130.asm");
-            text = $"RELEASE_130 = 1\n.include \"{Path.GetFileName(root)}\"\n";
+            int version = ((release >> 12) * 100) + (((release >> 8) & 0x0F) * 10) + ((release >> 4) & 0x0F);
+            path = Path.Join(Path.GetDirectoryName(root), $"_{folder}{version}.asm");
+            text = $"VERSION = {version}\n.include \"{Path.GetFileName(root)}\"\n";
         }
 
         AssemblyOptions options = new("Mos6502", origin, 0x10000 - origin)

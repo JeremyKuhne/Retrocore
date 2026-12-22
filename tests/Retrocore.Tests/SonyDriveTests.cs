@@ -63,7 +63,7 @@ public class SonyDriveTests
         while (clocks > 0) { clocks -= drive.Read(clocks, out _); }
     }
 
-    // The bits that pass one side's head in a number of cells.
+    // The bits that pass one side's head in a number of cells, each transition in the cell nearest to it.
     private static byte[] Bits(SonyDrive drive, int side, int count)
     {
         drive.SetLines(phases: 4, select: side != 0, enabled: true);
@@ -71,7 +71,7 @@ public class SonyDriveTests
         for (int time = 0; time < count * Cell;)
         {
             time += drive.Read((count * Cell) - time, out bool pulse);
-            int cell = (time / Cell) - 1;
+            int cell = ((time + (Cell / 2)) / Cell) - 1;
             if (pulse) { bits[cell >> 3] |= (byte)(0x80 >> (cell & 7)); }
         }
 
@@ -324,6 +324,15 @@ public class SonyDriveTests
         after.AsSpan(0, 12 * 512).SequenceEqual(before.AsSpan(0, 12 * 512)).Should().BeTrue();
         after.AsSpan(24 * 512).SequenceEqual(before.AsSpan(24 * 512)).Should().BeTrue();
 
+        // The disk put in again while it is written keeps the write.
+        disk.WriteBlock(12, new byte[512]);
+        drive.Insert(disk);
+        for (int i = 0; i < Count; i++) { drive.Write(Cell, (track[i >> 3] & (0x80 >> (i & 7))) != 0); }
+        drive.Insert(disk);
+        DiskCopyImage read = DiskCopyImage.Create("", new byte[1600 * 512], [], formatByte: 0x22);
+        SonyGcrTrack.ReadSectors(Bits(drive, side: 1, Count), Count, read, track: 0, side: 1).Should().Be(12);
+        read.SectorData(track: 0, side: 1, sector: 0).SequenceEqual(data.AsSpan(12 * 512, 512)).Should().BeTrue();
+
         Disk35Disk single = Disk(blocks: 800);
         drive.Insert(single);
         Write(drive, track, Count, Cell);
@@ -345,7 +354,7 @@ public class SonyDriveTests
         Action insert = () => plain.Insert(highDensity);
         insert.Should().Throw<ArgumentException>();
 
-        SonyDrive drive = new(ClockRate.FromHertz(ClocksPerMillisecond * 1000), isSuperDrive: true);
+        SonyDrive drive = new(ClockRate.FromHertz(ClocksPerMillisecond * 1000), SonyDriveKind.SuperDrive);
         Sense(drive, SuperDrive).Should().BeTrue();
         Sense(drive, NotHighDensity).Should().BeTrue();
         drive.Insert(highDensity);
@@ -370,7 +379,7 @@ public class SonyDriveTests
     [DataRow(Disk35Format.Mfm720, 100)]
     public void AnIndexPulseComesOnceARevolution(Disk35Format format, int milliseconds)
     {
-        SonyDrive drive = new(ClockRate.FromHertz(ClocksPerMillisecond * 1000), isSuperDrive: true);
+        SonyDrive drive = new(ClockRate.FromHertz(ClocksPerMillisecond * 1000), SonyDriveKind.SuperDrive);
         drive.Insert(Disk35Disk.Blank(format));
         Command(drive, SetMfm);
         Command(drive, 0x2);
@@ -398,7 +407,7 @@ public class SonyDriveTests
     [DataRow(Disk35Format.Mfm720, false)]
     public void ADiskReadInTheOtherModeStillGivesTransitions(Disk35Format format, bool isMfm)
     {
-        SonyDrive drive = new(ClockRate.FromHertz(ClocksPerMillisecond * 1000), isSuperDrive: true);
+        SonyDrive drive = new(ClockRate.FromHertz(ClocksPerMillisecond * 1000), SonyDriveKind.SuperDrive);
         drive.Insert(Disk35Disk.Blank(format));
         Command(drive, isMfm ? SetMfm : SetGcr);
         Command(drive, 0x2);

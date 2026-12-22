@@ -1,23 +1,18 @@
 # Backlog: SOS sources
 
-The SDK has sources for SOS 1.3's kernel, the bootstrap loader and the drivers of its time, each byte-identical to
-Apple's disks, and the debugger maps them where SOS loads them. [Sos.md](../Sos.md) describes them. What is left:
+The SDK has sources for the kernels of SOS 1.3 and of SOS 1.1 of early 1982, the bootstrap loader, SOS 1.3's
+drivers and SOS 1.1's, each byte-identical to Apple's disks, and the debugger maps them where SOS loads them.
+[Sos.md](../Sos.md) describes them. What is left:
 
-- **SOS 1.1's kernel**, as a build of the same source. There are three: 4 September 1981 (Business BASIC
-  1.1), 31 January 1982 (Washington Apple Pi's sys-03b) and 1 February 1982 (the System Demo, the SOS 1.1 System
-  Utilities and Pascal 1.0). SOS 1.0's is on its System Utilities disk. SOS 1.2 was never released.
+- **SOS 1.1's earlier kernel**, of 4 September 1981 (Business BASIC 1.1), as a build of the same source. It differs from
+  the one of February 1982 in about 14,000 bytes, though most of that is code that moved. SOS 1.0's, 18,944 bytes, is on
+  its System Utilities disk. SOS 1.2 was never released.
 - **The older drivers**, as builds of the sources there are:
 
   | Driver | Release | Code bytes | Disks |
   | --- | --- | --- | --- |
-  | `.CONSOLE` | 1.12 | 3,974 | System Demo, SOS 1.1 System Utilities, Business BASIC 1.1, Pascal 1.0 |
   | `.CONSOLE` | 1.00 | 3,988 | SOS 1.0 System Utilities, Business BASIC 1.0 |
-  | `.GRAFIX` | 1.10 | 4,508 | System Demo, Business BASIC 1.1, Pascal 1.0 |
   | `.GRAFIX` | 1.00 | 3,958 | Business BASIC 1.0 |
-  | `.RS232` | 1.01 | 1,884 | System Demo, Business BASIC 1.1 |
-  | `.FMTD1` | 1.10 and 1.00 | 1,188 | SOS 1.1 and 1.0 System Utilities |
-  | `.PRINTER`, serial | 1.00 | 720 | Business BASIC 1.0 |
-  | `.SILENTYPE` | 1.00 | 3,676 | Business BASIC 1.0 |
 
 - **The `.PROFILE` driver 1.00** by MicroMagic and Quark, 2,210 bytes, on another Business BASIC disk
   (`Apple3BusBasic.dsk`). It isn't Apple's.

@@ -498,10 +498,20 @@ FILEIO:
 FILEIO1:
     lda 0,x
     sta DBUFPL
+    .if VERSION >= 130
     jsr WRAPADJ
     lda 1,x
     sta DBUFPH
     lda SISTER+1,x
+    .else
+    lda 1,x
+    ldy SISTER+1,x
+    jsr WRAPADJ
+    sta 1,x
+    sta DBUFPH
+    tya
+    sta SISTER+1,x
+    .endif
     sta SISBPH
     ldy #FCBDEVN
     lda (FCBPTR),y
@@ -563,14 +573,22 @@ GETPRMS:
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 ;; See: <FILEIO2>
 TRASH:
+    .if VERSION >= 130
     .byte $D4, $D1
+    .else
+    .byte $90, $AD
+    .endif
 
 ;; A copy of the ten device-call parameters at DEVICE ($C0-$C9), to repeat a request after a disk switch.
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 ;; See: <FILEIO2>
 RPTBLOK:
+    .if VERSION >= 130
     .byte $A0, $85, $A0, $A0, $8D, $A0, $80, $A0, $A0, $84
+    .else
+    .byte $B7, $A0, $F9, $A0, $A0, $A5, $B2, $9E, $98, $A0
+    .endif
 
 ;; Writes the index buffer to the open file's first block, after making sure the device's bitmap is on the disk.
 ;; In: FCBPTR = the file's FCB, TINDX = its index buffer

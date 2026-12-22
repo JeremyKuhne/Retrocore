@@ -590,9 +590,9 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The boot ROM's source, <c>BootRom.asm</c>, applies where the ROM is mapped. SOS 1.3's kernel,
-    ///   <c>Sos/SosKernel.asm</c>, applies wherever memory holds its bytes: the loader and INIT while they run, and
-    ///   the rest of the kernel in the system bank once the loader has moved it there. Business BASIC's
+    ///   The boot ROM's source, <c>BootRom.asm</c>, applies where the ROM is mapped. SOS's kernel,
+    ///   <c>Sos/SosKernel.asm</c>, 1.3 or 1.1, applies wherever memory holds its bytes: the loader and INIT while they
+    ///   run, and the rest of the kernel in the system bank once the loader has moved it there. Business BASIC's
     ///   interpreter, <c>BusinessBasic/BusinessBasic.asm</c>, 1.23, 1.1 or 1.3, applies where SOS loaded it, at
     ///   <c>$5200</c>, <c>$5500</c> or <c>$5000</c> in the bank the window shows while it runs.
     ///  </para>
@@ -621,7 +621,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         if (File.Exists(kernel))
         {
             AssemblyResult sos = Apple3SdkModules.AssembleSosKernel(kernel);
-            debug.Add(new SourceMapModule(sos, area: null));
+            AddSosKernels(debug, sos, Apple3SdkModules.AssembleSosKernel11(kernel));
             _sosDrivers = new SosDriverModules(this, sos, Path.Join(roms, "Sos", "Drivers"));
         }
 
@@ -644,14 +644,14 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <remarks>
     ///  <para>
     ///   SOS's drivers map to the SDK's sources as SOS loads them, as Business BASIC's invokable modules do as
-    ///   <c>INVOKE</c> loads them, and names that several versions of Business BASIC define become those of the one in
-    ///   memory.
+    ///   <c>INVOKE</c> loads them, and names that several versions of SOS's kernel or Business BASIC define become
+    ///   those of the one in memory.
     ///  </para>
     /// </remarks>
     public override bool AddLoadedModules(DebugInfo debug)
     {
         bool added = _sosDrivers?.Scan(debug) ?? false;
-        bool changed = PreferActiveBusiness(debug);
+        bool changed = PreferActiveSos(debug) | PreferActiveBusiness(debug);
         return ScanBasicModules(debug) || changed || added;
     }
 

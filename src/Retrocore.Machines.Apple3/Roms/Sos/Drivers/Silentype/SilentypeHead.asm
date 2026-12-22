@@ -10,10 +10,12 @@
 ;; Uses: A
 LATCH:
     lda AN1_OFF                         ; the strobe low
+    .if VERSION >= 104
     lda E_REG
     pha
     ora #E_1MHZ
     sta E_REG
+    .endif
     lda LATCHDOTS
     sta D_SR
 LATCH_1:
@@ -32,8 +34,10 @@ LATCH_2:
     lda AN1_OFF
     nop
     lda AN2_OFF
+    .if VERSION >= 104
     pla
     sta E_REG
+    .endif
     rts
 
 ;; Steps the head right: rotates its phases right and sends them, with no dots and the paper motor off.
@@ -53,7 +57,11 @@ PHASEOUT:
     sta LATCHPHASES
     lda #$00
     sta LATCHDOTS
+    .if VERSION >= 104
     jmp LATCH
+    .else
+    beq LATCH
+    .endif
 
 ;; Steps the head left: rotates its phases left and sends them.
 ;; Uses: A
@@ -111,7 +119,11 @@ MOTORSOFF:
     lda #$00
     sta LATCHPHASES
     sta LATCHDOTS
+    .if VERSION >= 104
     jmp LATCH
+    .else
+    beq LATCH
+    .endif
 
 ;; Holds the paper motor alone a moment, then releases both motors.
 ;; Uses: A
@@ -154,7 +166,7 @@ DELAY_1:
 ; ---------------------------------------------------------------------------------------------------------------------
 
 ;; Finds the margin switch: steps the head left until the switch closes, then right until it opens, then a step more,
-;; which is column 0.
+;; which is column 0. Release 1.04 takes a change only when the switch reads the same again after a wait.
 ;; Out: carry = set when the switch was not found, ERRCODE = XIOERROR then
 ;; Uses: A, X, Y, HOMETRIES, DOTS
 FINDHOME:
@@ -179,6 +191,7 @@ FINDHOME_3:
     sec
     rts
 FINDHOME_4:
+    .if VERSION >= 104
     jsr COLUMN                          ; one more step, then make sure
     jsr WAIT
     lda MARGINSW
@@ -187,6 +200,7 @@ FINDHOME_4:
     lda MARGINSW
     bpl FINDHOME_2
     jsr WAIT3
+    .endif
     ldy #$10                            ; move right off the switch, at most 17 steps
     jsr GORIGHT
 FINDHOME_5:
@@ -197,6 +211,7 @@ FINDHOME_5:
     bpl FINDHOME_5
     bmi FINDHOME_3
 FINDHOME_6:
+    .if VERSION >= 104
     jsr WAIT                            ; make sure it has let go
     lda MARGINSW
     bmi FINDHOME_5
@@ -206,6 +221,7 @@ FINDHOME_6:
     jsr WAIT
     lda MARGINSW
     bmi FINDHOME_5
+    .endif
     jsr COLUMN                          ; one step past it is column 0
     jsr HEADOFF
     lda #$00
@@ -275,11 +291,19 @@ COLUMN_3:
     lda DOTS
     beq COLUMN_4
     sec                                 ; each dotted column right to left shortens EXTRAHEAT
+    .if VERSION >= 104
     lda a:EXTRAHEAT
     sbc #$04
     sta a:EXTRAHEAT
     bcs COLUMN_4
     dec a:EXTRAHEAT+1
+    .else
+    lda EXTRAHEAT
+    sbc #$04
+    sta EXTRAHEAT
+    bcs COLUMN_4
+    dec EXTRAHEAT+1
+    .endif
 COLUMN_4:
     lda NEWDOTS                         ; after STEPTIME, the new dots on
     sta LATCHDOTS
@@ -314,15 +338,27 @@ COLUMN_6:
     sta LATCHPHASES
     clc
     lda a:HEATTIME
+    .if VERSION >= 104
     bit a:EXTRAHEAT+1
     bmi COLUMN_7
     adc a:EXTRAHEAT
+    .else
+    bit EXTRAHEAT+1
+    bmi COLUMN_7
+    adc EXTRAHEAT
+    .endif
 COLUMN_7:
     sta DELAYTIME
     lda a:HEATTIME+1
+    .if VERSION >= 104
     bit a:EXTRAHEAT+1
     bmi COLUMN_8
     adc a:EXTRAHEAT+1
+    .else
+    bit EXTRAHEAT+1
+    bmi COLUMN_8
+    adc EXTRAHEAT+1
+    .endif
 COLUMN_8:
     sta DELAYTIME+1
     jsr DELAY

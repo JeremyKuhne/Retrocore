@@ -188,10 +188,19 @@ SELC800:
     sta EXPNSLOT
     ora #$C0
     sta CNADDR+2                    ; the slot's page
+    .if VERSION >= 130
     bit a:$C020
     bit a:$CFFF
+    .else
+    bit a:$CFFF
+    bit a:$C020
+    .endif
 CNADDR:
+    .if VERSION >= 130
     bit a:$C0FF
+    .else
+    bit a:$C000
+    .endif
     plp
 SC8EXIT:
     rts

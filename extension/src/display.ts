@@ -40,7 +40,7 @@ export function panelMatrixKey(input: unknown): PanelMatrixKey | undefined {
 export interface PanelJoystick { port: 1 | 2; up: boolean; down: boolean; left: boolean; right: boolean; fire: boolean; fire2?: true }
 
 /**
- * The 64's joystick in a message from the display panel, as the numeric keypad holds it while the Joystick button
+ * The 64's or the Atari's joystick in a message from the display panel, as the numeric keypad holds it while the Joystick button
  * names a port, or undefined for another message: a port, 1 or 2, and each switch, held when true.
  */
 export function panelJoystick(input: unknown): PanelJoystick | undefined {
@@ -51,6 +51,26 @@ export function panelJoystick(input: unknown): PanelJoystick | undefined {
     const joystick: PanelJoystick = { port: stick.port, up: held("up"), down: held("down"), left: held("left"), right: held("right"), fire: held("fire") };
     if (held("fire2")) joystick.fire2 = true;
     return joystick;
+}
+
+/** The Atari's light pen as the display panel's pointer holds it, for atari/pen. */
+export interface PanelPen { x?: number; y?: number; lifted?: true; pressed?: boolean }
+
+/**
+ * The Atari's light pen in a message from the display panel, or undefined for another message: where it touches the
+ * picture, each of x and y from 0 to 1, or that it is lifted, and its button when that changed.
+ */
+export function panelPen(input: unknown): PanelPen | undefined {
+    if (typeof input !== "object" || input === null || !("pen" in input)) return undefined;
+    const pen = input.pen;
+    if (typeof pen !== "object" || pen === null) return undefined;
+    const { x, y, lifted, pressed } = pen as Record<string, unknown>;
+    const fraction = (value: unknown): value is number => typeof value === "number" && value >= 0 && value <= 1;
+    const result: PanelPen = {};
+    if (lifted === true) result.lifted = true;
+    else if (fraction(x) && fraction(y)) Object.assign(result, { x, y });
+    if (typeof pressed === "boolean") result.pressed = pressed;
+    return Object.keys(result).length === 0 ? undefined : result;
 }
 
 /**
@@ -191,6 +211,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-code="242" title="Option">Option</button>
 <button data-code="243" title="Break (Pause)">Break</button>
 <button data-code="244" title="System Reset (warm reset; Ctrl+F12 for cold power cycle)">System Reset</button>
+<button id="atari-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 2. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
 </span>
 <span class="keys" data-machine="coco">
 <button data-code="1" title="Break (Esc)">Break</button>
@@ -616,8 +637,8 @@ overlay.addEventListener('change',()=>{
 });
 // The 64's frame's lines, as a frame gives them: 235, the 6567R8's, for a frame that gives none.
 const c64Lines=frame=>Number.isInteger(frame?.video?.height)&&frame.video.height>0?frame.video.height:235;
-// The 64's joystick on the numeric keypad, by key code, while the Joystick button names a port: the keys held now,
-// sent whole to retro/joystick at each change.
+// The 64's or the Atari's joystick on the numeric keypad, by key code, while the Joystick button names a port: the keys
+// held now, sent whole to retro/joystick at each change.
 let joystickPort=0;
 const stickKeys={Numpad8:['up'],Numpad2:['down'],Numpad4:['left'],Numpad6:['right'],Numpad7:['up','left'],Numpad9:['up','right'],
     Numpad1:['down','left'],Numpad3:['down','right'],Numpad0:['fire'],Numpad5:['fire'],NumpadEnter:['fire']};
@@ -626,7 +647,7 @@ const stickKeys={Numpad8:['up'],Numpad2:['down'],Numpad4:['left'],Numpad6:['righ
 const colecoKeys={ArrowUp:['up'],ArrowDown:['down'],ArrowLeft:['left'],ArrowRight:['right'],Space:['fire'],KeyZ:['fire'],
     KeyX:['fire2']};
 const stickHeld=new Set();
-const stickKey=event=>machine()==='c64'?joystickPort!==0&&event.code in stickKeys
+const stickKey=event=>machine()==='c64'||machine()==='atari800'?joystickPort!==0&&event.code in stickKeys
     :machine()==='colecovision'&&event.code in colecoKeys;
 function sendStick(){
     const coleco=machine()==='colecovision';
@@ -733,7 +754,7 @@ const hints={
     'c64':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Numpad: joystick · Ctrl+F12: Reset',
     'c128':'Esc: RUN/STOP · Tab: TAB · Home: HOME · Backspace: DEL · Insert: INST · Buttons: ESC, ALT, HELP, 40/80 · Ctrl+F12: Reset',
     'vic20':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Ctrl+F12: Reset',
-    'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · Pause: BREAK · Ctrl+F12: Power cycle',
+    'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · Pause: BREAK · Numpad: joystick · Ctrl+F12: Power cycle',
     'adam':'Insert: MOVE/COPY · Home: STORE/GET · Page Up: CLEAR · Delete: INSERT · End: PRINT · Page Down: DELETE · Caps Lock: LOCK · Ctrl+F12: Reset',
     'ti99-4a':'Letters, digits and symbols type; FCTN editing keys not yet · Ctrl+F12: Power cycle',
     'colecovision':'Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset',
@@ -925,15 +946,18 @@ model2RepeatButton.addEventListener('click',()=>{
     if(![...model2Held].some(held=>model2Keys[held]==='REPEAT'))holdModel2('REPEAT',model2Repeat);
     screen.focus();
 });
-// The 64's joystick button: off, then control port 2, then port 1. Changing port lets go of the old one's switches.
-document.getElementById('joystick').addEventListener('click',()=>{
+// The 64's and the Atari's joystick buttons: off, then the port most games read, 2 on the 64 and 1 on the Atari, then the
+// other. Changing port lets go of the old one's switches.
+const joystickButtons=[['joystick',2],['atari-joystick',1]].map(([id,first])=>({button:document.getElementById(id),first}));
+for(const {button,first} of joystickButtons)button.addEventListener('click',()=>{
     const old=joystickPort;
     stickHeld.clear();
     if(old!==0)api.postMessage({joystick:{port:old}});
-    joystickPort=old===0?2:old===2?1:0;
-    const button=document.getElementById('joystick');
-    button.textContent='Joystick: '+(joystickPort===0?'off':'port '+joystickPort);
-    button.setAttribute('aria-pressed',String(joystickPort!==0));
+    joystickPort=old===0?first:old===first?3-first:0;
+    for(const {button:each} of joystickButtons){
+        each.textContent='Joystick: '+(joystickPort===0?'off':'port '+joystickPort);
+        each.setAttribute('aria-pressed',String(joystickPort!==0));
+    }
     screen.focus();
 });
 for(const button of document.querySelectorAll('[data-button]')){
@@ -1006,6 +1030,40 @@ document.addEventListener('pointerlockchange',()=>{
     if(!mouseLocked()&&altoMouse())for(const button of [0,1,2])api.postMessage({mouse:{pressed:false,button}});
     else if(!mouseLocked()&&mouseCard())api.postMessage({mouse:{pressed:false}});
     showMouse();
+});
+// The Atari's light pen, when the launch puts one in port 1: the pointer is where it touches the picture and its left
+// button is the pen's, at most once a frame, and off the picture the pen is lifted.
+const lightPen=()=>off.hidden&&lastFrame?.machine==='atari800'&&lastFrame?.lightPen===true;
+let penAt,penQueued=false,penPressed=false;
+function sendPen(){
+    penQueued=false;
+    if(penAt!==undefined&&lightPen())api.postMessage({pen:penAt});
+}
+function penPlace(event){
+    const box=screen.getBoundingClientRect();
+    if(!box.width||!box.height)return undefined;
+    const x=(event.clientX-box.left)/box.width,y=(event.clientY-box.top)/box.height;
+    return x>=0&&x<=1&&y>=0&&y<=1?{x,y}:undefined;
+}
+screen.addEventListener('mousedown',event=>{
+    if(!lightPen()||event.button!==0)return;
+    penPressed=true;
+    api.postMessage({pen:{...penPlace(event),pressed:true}});
+});
+// Anywhere, as the pointer can leave the screen with the button down.
+window.addEventListener('mouseup',event=>{
+    if(!penPressed||event.button!==0)return;
+    penPressed=false;
+    api.postMessage({pen:{pressed:false}});
+});
+screen.addEventListener('mousemove',event=>{
+    if(!lightPen())return;
+    penAt=penPlace(event);
+    if(!penQueued){penQueued=true;requestAnimationFrame(sendPen);}
+});
+screen.addEventListener('mouseleave',()=>{
+    penAt=undefined;
+    if(lightPen())api.postMessage({pen:{lifted:true}});
 });
 // Whether the mouse card has the pointer, and how to give it or take it back: a strip under the screen, and the
 // screen's border, which lights while the pointer is captured.

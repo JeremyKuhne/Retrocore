@@ -463,8 +463,13 @@ public class ClassicMacBusTests
         return (byte)((address & 1) == 0 ? value >> 8 : value);
     }
 
-    // The 68000 drives a byte on both halves of the bus.
-    private static void WriteByte(ClassicMacBus bus, uint address, byte value) => bus.Write(
+    /// <summary>
+    ///  Writes a byte, which the 68000 drives on both halves of the bus.
+    /// </summary>
+    /// <param name="bus">The bus.</param>
+    /// <param name="address">The address.</param>
+    /// <param name="value">The byte.</param>
+    internal static void WriteByte(ClassicMacBus bus, uint address, byte value) => bus.Write(
         address & ~1u,
         M68000BusAccess.ForByte(M68000FunctionCode.SupervisorData, address),
         (ushort)(value * 0x101));

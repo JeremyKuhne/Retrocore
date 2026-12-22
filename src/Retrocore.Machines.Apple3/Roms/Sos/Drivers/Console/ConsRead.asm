@@ -45,11 +45,25 @@ CNSLREAD:
     and #<BITON7                    ; not in escape mode yet
     sta a:ESCAPE
     lda #$00
+    .if VERSION >= 130
     sta COUNT
     sta COUNT+$01
     php
     sei
     sta SUSPFLSH                    ; end any suspend or flush of output
+    .else
+    sta SUSPFLSH
+    sta COUNT
+    sta COUNT+$01
+    php
+    sei
+    lda SCRNMODE
+    ora #<BITON7
+    sta SCRNMODE
+    lda E_REG
+    ora #<BITON5                    ; the video on
+    sta E_REG
+    .endif
     lda #<KYBDDSBL
     sta E_IER
     lda #<TRUE
@@ -194,7 +208,7 @@ TSTLNDEL:
     jmp CNSLLOOP
 
 ;; The copy key, when echo and copy are on: reads the character under the cursor in its place, with bit 7 set for a
-;; control character.
+;; control character, except in 1.12.
 TSTCHCPY:
     bit a:ECHO
     bpl CNSLRDY
@@ -203,10 +217,12 @@ TSTCHCPY:
     cmp #<CHCPYCHR
     bne CNSLRDY
     jsr SCRNPICK
+    .if VERSION >= 130
     asl a
     cmp #$40                        ; carry set for a character from a space on
     ror a
     eor #<BITON7
+    .endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Storing what was read

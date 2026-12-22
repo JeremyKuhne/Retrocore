@@ -32,9 +32,15 @@ K_FLAGS:
 I_PATH:
     .byte $E
     .byte ".D1/SOS.INTERP"
+    .if VERSION >= 130
     .byte $AA, $A5, $A0, $F9, $A0, $A0, $A5, $A0, $A0, $A5, $A0, $A0, $C5, $A0, $A0, $98
     .byte $A0, $F0, $A1, $A0, $CC, $A0, $A0, $C5, $A0, $A0, $A0, $A0, $A0, $EE, $A0, $A0
     .byte $C4
+    .else
+    .byte $A0, $9D, $9E, $A0, $A4, $A0, $A0, $A7, $A0, $A0, $95, $A0, $A0, $F0, $A0, $A0
+    .byte $ED, $A0, $A0, $D9, $A0, $D3, $A0, $A0, $CC, $A0, $A0, $C4, $A0, $A0, $B1, $A0
+    .byte $A0
+    .endif
 
 ;; The driver file's pathname, as a length byte and the name, in a 48-byte field.
 ;;
@@ -44,9 +50,15 @@ I_PATH:
 D_PATH:
     .byte $E
     .byte ".D1/SOS.DRIVER"
+    .if VERSION >= 130
     .byte $FF, $9A, $A0, $FF, $9A, $A0, $A0, $A0, $A0, $D0, $A0, $A0, $C1, $A0, $A0, $8A
     .byte $A0, $A0, $F9, $A0, $C1, $E9, $A0, $9E, $A1, $A0, $F5, $A0, $A0, $A5, $A0, $A0
     .byte $88
+    .else
+    .byte $A0, $92, $85, $A0, $82, $A0, $A0, $85, $A0, $A0, $8D, $A0, $FF, $A0, $A0, $84
+    .byte $A8, $A0, $A8, $A0, $A0, $D8, $A0, $C5, $A5, $A0, $BA, $A5, $A0, $FF, $A0, $A0
+    .byte $FF
+    .endif
 
 ;; The loader's own address-and-count header: an unused address of 0, then the loader's length.
 ;;

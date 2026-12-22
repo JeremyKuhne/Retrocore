@@ -114,7 +114,7 @@ internal sealed class DesktopMachines
     }
 
     /// <summary>
-    ///  Puts an image first among those opened last, and saves.
+    ///  Puts an image first among those opened last. <see cref="Save"/> writes it.
     /// </summary>
     /// <param name="path">Its full path.</param>
     internal void AddRecentImage(string path)
@@ -122,7 +122,6 @@ internal sealed class DesktopMachines
         RecentImages.RemoveAll(recent => PathComparer.Equals(recent, path));
         RecentImages.Insert(0, path);
         if (RecentImages.Count > MaximumRecentImages) { RecentImages.RemoveAt(MaximumRecentImages); }
-        Save();
     }
 
     /// <summary>

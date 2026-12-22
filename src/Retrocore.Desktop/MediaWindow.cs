@@ -107,8 +107,8 @@ internal sealed class MediaWindow : Window
     /// <summary>
     ///  Creates the window, at the home folder in both panes.
     /// </summary>
-    /// <param name="session">The machine whose drives it shows.</param>
-    /// <param name="settings">The zoom, and the images opened last.</param>
+    /// <param name="session">The machine whose drives it shows, and the images opened last.</param>
+    /// <param name="settings">The zoom.</param>
     internal MediaWindow(MachineSession session, DesktopSettings settings)
     {
         _session = session;

@@ -114,6 +114,8 @@ internal static class MediaTour
         window.Left.RowMenu?.Close();
         await Settle(window);
         window.Left.SelectAll();
+        await window.Left.ReadAgain();
+        Expect(window.Left.Selected.Count == 3, "reading again keeps the rows selected");
         Press(window, Key.F5);
         await Shot("m04-copied");
         Expect(File.ReadAllBytes(Path.Join(copies, "MAZE#062000")).SequenceEqual(maze), "the copy keeps the type and address in its name");

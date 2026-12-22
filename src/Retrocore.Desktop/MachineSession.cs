@@ -303,7 +303,11 @@ internal sealed class MachineSession : DisposableBase
     ///  Keeps an image as the one the media window opened last.
     /// </summary>
     /// <param name="path">Its full path.</param>
-    internal void AddRecentImage(string path) => _machines?.AddRecentImage(path);
+    internal void AddRecentImage(string path)
+    {
+        _machines?.AddRecentImage(path);
+        SaveMachines();
+    }
 
     /// <summary>
     ///  Gets the machine files set aside, which keep changes in their journals.

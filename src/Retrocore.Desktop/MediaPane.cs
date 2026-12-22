@@ -277,7 +277,15 @@ internal sealed class MediaPane : Border
             _tabs[at].Refresh(location);
         }
 
-        if (show || at == _shown) { ShowTab(at); } else { BuildTabs(); }
+        if (show)
+        {
+            ShowTab(at);
+            return;
+        }
+
+        // Not asked for last, so it does not count as asked for now.
+        BuildTabs();
+        if (Tab is { Listing: null } shown) { Settled = ReadAsync(shown); }
     }
 
     /// <summary>
@@ -620,6 +628,7 @@ internal sealed class MediaPane : Border
 
             _list.ScrollIntoView(select[0]);
             tab.Selected = Selected;
+            tab.Select = [];
         }
 
         _filling = false;

@@ -24,9 +24,10 @@ internal sealed class MediaTab(MediaLocation location)
     internal MediaListing? Listing { get; set; }
 
     /// <summary>
-    ///  Gets the names of the rows to select once the list is shown, or none for the first.
+    ///  Gets or sets the names of the rows to select once the list is shown, or none for the first, and none again once
+    ///  they are.
     /// </summary>
-    internal IReadOnlyCollection<string> Select { get; private set; } = [];
+    internal IReadOnlyCollection<string> Select { get; set; } = [];
 
     /// <summary>
     ///  Gets the column sorted by.

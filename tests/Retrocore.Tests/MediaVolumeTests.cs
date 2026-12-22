@@ -205,6 +205,8 @@ public class MediaVolumeTests
         volume.Read("FILE11").Should().Equal(11);
         byte[] typed = ProDosVolume.Read(image).Inject("PROGRAM", [1], new MediaFileOptions { Type = "BASIC" });
         ProDosVolume.Read(typed).List()[^1].TypeCode.Should().Be(9);
+        typed = ProDosVolume.Read(image).Inject("PROGRAM", [1], new MediaFileOptions { Type = "BAS" });
+        ProDosVolume.Read(typed).List()[^1].TypeCode.Should().Be(9);
     }
 
     /// <summary>
@@ -314,6 +316,22 @@ public class MediaVolumeTests
         volume.Read("OLD/CMD").Should().Equal("OLD"u8.ToArray());
         volume.Export("OLD/CMD").Name.Should().Be("OLD.CMD");
         volume.Space.Should().BeNull("the table's version is not one of LDOS's");
+    }
+
+    /// <summary>
+    ///  A volume whose allocation table has LDOS's version gives its free granules, on as many cylinders as it counts.
+    /// </summary>
+    [TestMethod]
+    public void LdosCountsItsRoom()
+    {
+        FloppyDisk disk = DmkFormat.Read(MediaExplorerFixtures.Trs("DMK").Image);
+        FloppySector sector = disk.Track(LdosLayout.Of(disk).Directory, 0).Single(found => found.Sector == 0);
+        byte[] data = sector.Data.ToArray();
+        data[0xCB] = 0x53;
+        disk.Write(sector, data, sector.DataAddressMark);
+        IMediaVolume volume = Single(DmkFormat.Write(disk), "dmk", "DMK");
+        volume.FileSystem.Should().Be("LDOS 5.3");
+        volume.Space.Should().Be(new VolumeSpace(115, 120, 6 * 256, "granules"));
     }
 
     /// <summary>

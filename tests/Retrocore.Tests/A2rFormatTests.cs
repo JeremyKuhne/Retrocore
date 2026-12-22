@@ -10,6 +10,7 @@ using Retrocore.Machines.Chips;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
+using Retrocore.Media.Volumes;
 
 // A sector to record: its ID, mark and data, and whether to spoil its CRCs.
 using Sector = (byte Track, byte Side, byte Number, byte Mark, byte[] Data, bool IdCrcError, bool DataCrcError);
@@ -234,6 +235,37 @@ public class A2rFormatTests
         Trs80DiskImage.Read(image, ".a2r").Format.Should().Be("A2R");
         Trs80DiskImage.Read(image, ".dsk").Format.Should().Be("A2R");
         FloppyImageCodec.ForImage("A2R", image).Should().BeNull("a changed disk saves in another format");
+    }
+
+    /// <summary>
+    ///  A flux image's files list as those of any other image of the disk do.
+    /// </summary>
+    [TestMethod]
+    public void ItsVolumeLists()
+    {
+        FloppyDisk disk = DmkFormat.Read(MediaExplorerFixtures.Trs("DMK").Image);
+        (int, int[], int)[] tracks =
+        [
+            .. disk.Tracks().Select(track => (
+                track.Cylinder * 4,
+                Intervals(
+                    MfmTrack(track.Sectors.Select(sector => (Sector)(
+                        sector.Track,
+                        sector.Side,
+                        sector.Sector,
+                        sector.DataAddressMark,
+                        sector.Data.ToArray(),
+                        false,
+                        false))),
+                    MfmCellTicks,
+                    revolutions: 1),
+                1))
+        ];
+
+        MediaReading reading = MediaRecognizer.Read(Version2(driveType: 1, tracks), "a2r").Should().ContainSingle().Subject;
+        reading.Format.Should().Be("A2R");
+        reading.Volumes.Should().ContainSingle().Which.Read("OLD/CMD").Should().Equal("OLD"u8.ToArray());
+        MediaRecognizer.Read(Version2(driveType: 1), "a2r").Should().ContainSingle().Which.Format.Should().Be("A2R");
     }
 
     /// <summary>

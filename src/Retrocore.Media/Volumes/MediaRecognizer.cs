@@ -132,6 +132,11 @@ public static class MediaRecognizer
             return Or("DiskCopy 4.2", ProDosVolume.IsVolume(data) ? [BlockReading(data, "DiskCopy 4.2")] : []);
         }
 
+        if (A2rImage.IsA2r(image))
+        {
+            return Attempt(() => A2rFormat.Read(image)) is { } flux ? Floppy(flux, "A2R") : Or("A2R", []);
+        }
+
         // These two start as an Acorn disk's title could, so one is its format only when it reads.
         if (ImdFormat.IsImd(image) && Attempt(() => ImdFormat.Read(image)) is { } imd) { return Floppy(imd, "IMD"); }
         if (TelediskFormat.IsTeledisk(image) && Attempt(() => TelediskFormat.Read(image)) is { } teledisk)

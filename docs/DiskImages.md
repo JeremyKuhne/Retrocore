@@ -36,8 +36,8 @@ several volumes; the first is the default. `get` replaces a file only with `--ov
 | DOS 3.3 and 3.2 | DSK, DO, PO, WOZ (16-sector tracks), 2MG, D13 |
 | ProDOS and SOS, with directories | DSK, DO, PO, WOZ, 2MG, DiskCopy 4.2, HDV and other block images |
 | Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG |
-| LDOS 5, TRSDOS 6 and LS-DOS 6, single-sided | JV1, JV3, DMK, IMD, Teledisk |
-| RS-DOS, 35 tracks | JVC (DSK), DMK, IMD, Teledisk |
+| LDOS 5, TRSDOS 6 and LS-DOS 6, single-sided | JV1, JV3, DMK, IMD, Teledisk, A2R |
+| RS-DOS, 35 tracks | JVC (DSK), DMK, IMD, Teledisk, A2R |
 | Commodore DOS 2 (1541, 4040) | D64, G64 |
 | Acorn DFS, each side a volume | SSD, DSD |
 | Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |

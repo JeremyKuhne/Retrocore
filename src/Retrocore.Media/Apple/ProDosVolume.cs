@@ -34,7 +34,8 @@ public sealed class ProDosVolume : IMediaVolume
         (0xF0, "CMD"), (0xFA, "INT"), (0xFB, "IVR"), (0xFC, "BAS"), (0xFD, "VAR"), (0xFE, "REL"), (0xFF, "SYS")
     ];
 
-    // SOS's types that have a name in Business BASIC 1.23's CATALOG; any other shows as its number.
+    // SOS's types, as Business BASIC 1.23's CATALOG names them, but for 13 and 14, which it calls RESERV, and 15, a
+    // directory, which it calls CAT. Any other shows as its number.
     private static readonly (int Code, string Name)[] s_sosTypes =
     [
         (0x01, "BAD"), (0x02, "PASCOD"), (0x03, "PASTXT"), (0x04, "TEXT"), (0x05, "PASDTA"), (0x06, "BINARY"),
@@ -876,6 +877,7 @@ public sealed class ProDosVolume : IMediaVolume
             if (name == upper) { return code; }
         }
 
+        if (IsSos && upper is ("BAS" or "SYS")) { return upper == "BAS" ? 9 : 12; }
         if (upper is "TXT" or "TEXT") { return 4; }
         if (upper is "BIN" or "BINARY" or "DATA") { return 6; }
         if (upper is "BAS" or "BASIC") { return 0xFC; }

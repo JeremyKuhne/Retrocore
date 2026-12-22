@@ -48,14 +48,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             return new(FilePreviewKind.Listing, program.ToText(), program.Dialect.DisplayName);
         }
 
-        if (IsText(fileSystem, file) is { } declared)
-        {
-            return declared
-                ? new(FilePreviewKind.Text, AsText(fileSystem, file, contents))
-                : Bytes(fileSystem, file, contents);
-        }
-
-        return LooksLikeText(fileSystem, contents)
+        return IsPlainText(fileSystem, file, contents)
             ? new(FilePreviewKind.Text, AsText(fileSystem, file, contents))
             : Bytes(fileSystem, file, contents);
     }
@@ -67,7 +60,12 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     /// <param name="file">The file.</param>
     /// <param name="contents">Its contents.</param>
     /// <returns>The text.</returns>
-    public static string AsText(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents)
+    public static string AsText(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents) =>
+        AsText(fileSystem, file, contents, controls: false);
+
+    /// <inheritdoc cref="AsText(string, MediaFile, ReadOnlySpan{byte})"/>
+    /// <param name="controls">Whether a control code stays as it is, but for a Commodore's.</param>
+    internal static string AsText(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents, bool controls)
     {
         ArgumentNullException.ThrowIfNull(fileSystem);
         ArgumentNullException.ThrowIfNull(file);
@@ -101,6 +99,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             }
 
             char? character = commodore ? Petscii(value, cased) : value is >= 0x20 and < 0x7F or (byte)'\t' ? (char)value : null;
+            if (character is null && controls && !commodore && value < 0x80) { character = (char)value; }
             if (character is { } shown)
             {
                 text.Append(shown);
@@ -161,16 +160,38 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         return new(FilePreviewKind.Bytes, text.ToString());
     }
 
+    /// <summary>
+    ///  Tells whether a file that is no program is text, by its type or else its contents.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <param name="file">The file.</param>
+    /// <param name="contents">Its contents.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsPlainText(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents) =>
+        IsText(fileSystem, file) ?? LooksLikeText(fileSystem, contents);
+
     private static bool IsCommodore(string fileSystem) => fileSystem.StartsWith("Commodore", StringComparison.Ordinal);
 
-    private static bool IsCpm(string fileSystem) => fileSystem.StartsWith("CP/M", StringComparison.Ordinal);
+    /// <summary>
+    ///  Tells whether a file system is one of CP/M's.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsCpm(string fileSystem) => fileSystem.StartsWith("CP/M", StringComparison.Ordinal);
 
     private static bool IsApple(string fileSystem) => fileSystem is "DOS 3.2" or "DOS 3.3" or "ProDOS" or "SOS";
 
     private static bool IsPrg(MediaFile file) => file.Type == "PRG";
 
-    // ProDOS and SOS share their types' codes, whose names differ, and either can have the other's files.
-    private static bool IsPascalText(string fileSystem, MediaFile file) =>
+    /// <summary>
+    ///  Tells whether a file is text in the form that Apple Pascal's Editor keeps it.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <param name="file">The file.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsPascalText(string fileSystem, MediaFile file) =>
+
+        // ProDOS and SOS share their types' codes, whose names differ, and either can have the other's files.
         (fileSystem, file.TypeCode) is ("ProDOS" or "SOS", 0x03)
             || (fileSystem, file.Type) is ("Apple Pascal", nameof(PascalFileKind.Text));
 
@@ -285,8 +306,13 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         }
     }
 
-    // LDOS 5 and the other systems of the Models I and III, whose Disk BASIC has Level II's tokens for its programs.
-    private static bool IsLevel2(string fileSystem) => fileSystem == "TRS-80 DOS" || fileSystem.StartsWith("LDOS", StringComparison.Ordinal);
+    /// <summary>
+    ///  Tells whether a file system is LDOS 5's or another's of the Models I and III, whose Disk BASIC has Level II's
+    ///  tokens for its programs.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsLevel2(string fileSystem) => fileSystem == "TRS-80 DOS" || fileSystem.StartsWith("LDOS", StringComparison.Ordinal);
 
     // Whether the lines' links are the next lines' addresses, from one start, and their numbers rise. Machine code that
     // loads where a BASIC's programs do, or that starts with the byte they start with, breaks off or fails this.
@@ -297,7 +323,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         if (start is null && program.Lines.Count != 0)
         {
             start = (image[0] | (image[1] << 8)) - (4 + program.Lines[0].Tokens.Length + 1);
-            if (start < LowestTrs80) { return false; }
+            if (start < LowestTrs80 || program.Lines[^1].Number > program.Dialect.MaximumLineNumber) { return false; }
         }
 
         int offset = 0;

@@ -1,0 +1,51 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  The systems that keep text and BASIC programs in one way, where Retrocore writes their files.
+/// </summary>
+internal enum TextFamily
+{
+    /// <summary>
+    ///  A system whose files Retrocore does not write.
+    /// </summary>
+    None,
+
+    /// <summary>
+    ///  Apple DOS: a carriage return after each line, and the high bit set.
+    /// </summary>
+    Dos,
+
+    /// <summary>
+    ///  ProDOS and SOS: a carriage return after each line.
+    /// </summary>
+    ProDos,
+
+    /// <summary>
+    ///  Apple Pascal: pages, as <see cref="Media.PascalTextFile"/> writes them.
+    /// </summary>
+    Pascal,
+
+    /// <summary>
+    ///  The Color Computer's Disk BASIC: a carriage return after each line, and a type for text.
+    /// </summary>
+    RsDos,
+
+    /// <summary>
+    ///  LDOS 5 and others for the Models I and III: a carriage return after each line.
+    /// </summary>
+    Ldos,
+
+    /// <summary>
+    ///  TRSDOS 6 and LS-DOS 6: as LDOS, with another BASIC.
+    /// </summary>
+    Trsdos6,
+
+    /// <summary>
+    ///  CP/M: a carriage return and a line feed after each line, and $1A to the end of the last record.
+    /// </summary>
+    Cpm
+}

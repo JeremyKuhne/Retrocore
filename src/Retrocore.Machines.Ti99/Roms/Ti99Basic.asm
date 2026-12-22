@@ -62,22 +62,22 @@
 .endmacro
 
 ;; Text as the screen has it.
-.macro screen text
+.macro screentext text
     .repeat .strlen(text), index
         .byte .strat(text, index) + SCREEN_OFFSET
     .endrepeat
 .endmacro
 
 ;; Text for the screen, after its length.
-.macro message text
+.macro messagetext text
     .byte .strlen(text)
-    screen text
+    screentext text
 .endmacro
 
 ;; The same in FMT, to the right.
 .macro hscreen text
     .byte .strlen(text) - 1
-    screen text
+    screentext text
 .endmacro
 
 ; The scratchpad, from $8300. What isn't here is used by one routine and another for different things.
@@ -609,70 +609,70 @@ Grom1Header:
 .endproc
 
 TextWarning:
-    screen "* WARNING:"
+    screentext "* WARNING:"
 
 MessageIncorrectStatement:
-    message "INCORRECT STATEMENT"
+    messagetext "INCORRECT STATEMENT"
 
 MessageBadName:
-    message "BAD NAME"
+    messagetext "BAD NAME"
 
 MessageMemoryFull:
-    message "MEMORY FULL"
+    messagetext "MEMORY FULL"
 
 MessageCantContinue:
-    message "CAN'T CONTINUE"
+    messagetext "CAN'T CONTINUE"
 
 MessageBadValue:
-    message "BAD VALUE"
+    messagetext "BAD VALUE"
 
 MessageNumberTooBig:
-    message "NUMBER TOO BIG"
+    messagetext "NUMBER TOO BIG"
 
 MessageStringNumberMismatch:
-    message "STRING-NUMBER MISMATCH"
+    messagetext "STRING-NUMBER MISMATCH"
 
 MessageBadArgument:
-    message "BAD ARGUMENT"
+    messagetext "BAD ARGUMENT"
 
 MessageBadSubscript:
-    message "BAD SUBSCRIPT"
+    messagetext "BAD SUBSCRIPT"
 
 MessageNameConflict:
-    message "NAME CONFLICT"
+    messagetext "NAME CONFLICT"
 
 MessageCantDoThat:
-    message "CAN'T DO THAT"
+    messagetext "CAN'T DO THAT"
 
 TextReady:
-    screen "TI BASIC READY"
+    screentext "TI BASIC READY"
 
 MessageBadLineNumber:
-    message "BAD LINE NUMBER"
+    messagetext "BAD LINE NUMBER"
 
 TextBreakpoint:
-    screen "* BREAKPOINT AT "
+    screentext "* BREAKPOINT AT "
 
 MessageForNextError:
-    message "FOR-NEXT ERROR"
+    messagetext "FOR-NEXT ERROR"
 
 TextTryAgain:
-    screen "TRY AGAIN: "
+    screentext "TRY AGAIN: "
 
 MessageIoError:
-    message "I/O ERROR"
+    messagetext "I/O ERROR"
 
 MessageFileError:
-    message "FILE ERROR"
+    messagetext "FILE ERROR"
 
 MessageInputError:
-    message "INPUT ERROR"
+    messagetext "INPUT ERROR"
 
 MessageDataError:
-    message "DATA ERROR"
+    messagetext "DATA ERROR"
 
 MessageLineTooLong:
-    message "LINE TOO LONG"
+    messagetext "LINE TOO LONG"
 
 ;; The item for the console's menu.
 ProgramItem:
@@ -994,8 +994,8 @@ ScreenRegisters:
 
 ;; Moves the line number table's start down, or shows MEMORY FULL.
 ;;
-;; In: TextSize = a line's length; TableRoom = how many bytes more.
-;; Out: TableRoom = the bytes in all.
+;; In: MakeRoom::TextSize = a line's length; MakeRoom::TableRoom = how many bytes more.
+;; Out: MakeRoom::TableRoom = the bytes in all.
 .proc MakeRoom
     TextSize = $02
     TableRoom = $2A
@@ -1015,7 +1015,8 @@ ScreenRegisters:
 
 ;; Moves bytes of VDP RAM to higher addresses, the last first. The routine starts at <MoveUpwards::Move>.
 ;;
-;; In: MoveFrom = the last byte's address; MoveTo = the address for it; MoveCount = how many bytes.
+;; In: MoveUpwards::MoveFrom = the last byte's address; MoveUpwards::MoveTo = the address for it; MoveUpwards::MoveCount
+;; = how many bytes.
 .proc MoveUpwards
     MoveFrom = $00
     MoveTo = $06
@@ -1419,7 +1420,7 @@ LineNumberWords:
 
 ;; <CrunchItems> for INPUT, of the line at <ScreenPlace>. It returns with the condition for an error.
 ;;
-;; Out: ItemCount = how many commas there are.
+;; Out: CrunchData::ItemCount = how many commas there are.
 .proc CrunchData
     SavedStack = $00
     ItemCount = $11
@@ -1538,7 +1539,7 @@ LineNumberWords:
     RTN
 .endproc
 
-;; Leaves a byte for the length of the text that follows, and points <WordStart> at it.
+;; Leaves a byte for the length of the text that follows, and points <StartToken::WordStart> at it.
 .proc StartToken
     WordStart = $02
 
@@ -2284,8 +2285,8 @@ Words10:
 ;; Reads a command's two numbers: 100 and 10 without them, and a comma between them. <ReadOptions::FromHere> has other
 ;; values and another separator.
 ;;
-;; In: Separator = the character between them.
-;; Out: FirstOption; SecondOption.
+;; In: ReadOptions::Separator = the character between them.
+;; Out: ReadOptions::FirstOption = the first number; ReadOptions::SecondOption = the second.
 .proc ReadOptions
     OtherFollows = $00
     Separator = $08
@@ -2337,7 +2338,7 @@ Words10:
 
 ;; Gets the line's next character that isn't a space. <SkipSpaces::Check> starts with the one that there is.
 ;;
-;; Out: CurrentToken; the condition is set at the line's end.
+;; Out: CurrentToken = the character; GplStatus = the condition, set at the line's end.
 .proc SkipSpaces
     CALL GetCharacter
     BS LineEnds
@@ -2371,7 +2372,7 @@ Words10:
 
 ;; Puts a character of a text in <CrunchBuffer>, and gets the next.
 ;;
-;; In: WordStart = the address of the text's length.
+;; In: PutCharacter::WordStart = the address of the text's length.
 .proc PutCharacter
     WordStart = $02
 
@@ -2381,7 +2382,7 @@ Words10:
 
 ;; Gets the line's next character, over the screen's edges.
 ;;
-;; Out: CurrentToken; the condition is set at the line's end.
+;; Out: CurrentToken = the character; GplStatus = the condition, set at the line's end.
 .proc GetCharacter
     DCH @InputEnd,@ScreenPlace
     BS SkipSpaces::LineEnds
@@ -2399,7 +2400,7 @@ Words10:
 
 ;; Crunches a string without quotes, up to a character or the line's end, without the spaces after it.
 ;;
-;; In: Terminator = the character; MakesCapitals = not 0 to make small letters capitals.
+;; In: CrunchUnquoted::Terminator = the character; MakesCapitals = not 0 to make small letters capitals.
 .proc CrunchUnquoted
     WordStart = $02
     Terminator = $13
@@ -2441,7 +2442,7 @@ Words10:
 
 ;; Reads digits of the program.
 ;;
-;; Out: Fac = the number, in a word; the condition is set if it is more than 32767.
+;; Out: Fac = the number, in a word; GplStatus = the condition, set if it is more than 32767.
 .proc ReadInteger
     DCLR @Fac
 
@@ -2581,7 +2582,8 @@ Words10:
 
 ;; Shows a line of the program, or puts it in a file's records.
 ;;
-;; In: EditedLine = the line's address in the table; OutputColumn, LastColumn and OutputPlace, as for <PutListed>.
+;; In: ListLine::EditedLine = the line's address in the table; OutputColumn, LastColumn, ListLine::OutputPlace = as for
+;; <PutListed>.
 .proc ListLine
     OutputPlace = $08
     EditedLine = $14
@@ -2737,8 +2739,9 @@ Words10:
 
 ;; Reads a line number if there is one.
 ;;
-;; In: CurrentToken = a character; Separator = what may follow the number.
-;; Out: ProgramRuns = the number; DigitCount = 0 if there is none; OtherFollows = 0 if <Separator> follows.
+;; In: CurrentToken = a character; ReadOption::Separator = what may follow the number.
+;; Out: ProgramRuns = the number; ReadOption::DigitCount = 0 if there is none; ReadOption::OtherFollows = 0 if
+;; <ReadOption::Separator> follows.
 .proc ReadOption
     OtherFollows = $00
     Separator = $08
@@ -2764,7 +2767,7 @@ Words10:
 ;; Reads a line's number, or shows BAD LINE NUMBER for 0 or more than 32767.
 ;;
 ;; In: CurrentToken = the first digit.
-;; Out: ProgramRuns, and Fac = the number.
+;; Out: ProgramRuns = the number; Fac = the same.
 .proc ReadLineNumber
     Digit = $00
     DigitCount = $0C
@@ -2819,7 +2822,7 @@ Words10:
 
 ;; Gets the program's next token.
 ;;
-;; Out: CurrentToken; the condition is set at the line's end.
+;; Out: CurrentToken = the byte; GplStatus = the condition, set at the line's end.
 .proc GetProgramToken
     XML GET_TOKEN
     CZ @CurrentToken
@@ -2829,7 +2832,7 @@ Words10:
 ;; Finds a line in the line number table.
 ;;
 ;; In: ProgramRuns = the number.
-;; Out: LinePointer = the line, or the first after it; the condition is set if it is the line.
+;; Out: LinePointer = the line, or the first after it; GplStatus = the condition, set if it is the line.
 .proc FindLine
     DST @LastLine,@LinePointer
     DSUB 3,@LinePointer
@@ -2850,8 +2853,9 @@ Words10:
 
 ;; Changes a number to digits.
 ;;
-;; In: Quotient = the number, in a word.
-;; Out: DigitPlace = the scratchpad's address of its digits; DigitsLeft = how many there are.
+;; In: NumberToDigits::Quotient = the number, in a word.
+;; Out: NumberToDigits::DigitPlace = the scratchpad's address of its digits; NumberToDigits::DigitsLeft = how many there
+;; are.
 .proc NumberToDigits
     Dividend = $5C
     Quotient = $5E
@@ -2876,7 +2880,7 @@ Words10:
 
 ;; Shows a number with <PutListed>.
 ;;
-;; In: Arg + 2 = the number, in a word.
+;; In: Arg = the number, in its second word.
 .proc ListNumber
     DigitsLeft = $61
     DigitPlace = $67
@@ -2897,7 +2901,7 @@ Unused2FAB:
 
 ;; Shows a number at <ScreenPlace>.
 ;;
-;; In: Arg + 2 = the number, in a word.
+;; In: Arg = the number, in its second word.
 .proc PutLineNumber
     DigitsLeft = $61
     DigitPlace = $67
@@ -2917,7 +2921,8 @@ Unused2FAB:
 ;; Goes to the program's next line.
 ;;
 ;; In: LinePointer = the line's address in the table.
-;; Out: LinePointer; ProgramPointer; CurrentToken = its first token.
+;; Out: LinePointer = the place of the next line's text's address; ProgramPointer = the byte after its first token;
+;; CurrentToken = that token.
 .proc NextProgramLine
     DSUB 4,@LinePointer
     CZ @GromFlag
@@ -2941,7 +2946,7 @@ Unused2FAB:
 ;; Shows a character of a listed line, or writes it to a file. A full row or record is written before it.
 ;;
 ;; In: CurrentToken = the character.
-;; Out: LastListed.
+;; Out: PutListed::LastListed = the character.
 .proc PutListed
     OutputColumn = $06
     LastColumn = $07
@@ -3260,7 +3265,7 @@ Unused2FAB:
 ;; <EnterSymbol::Enter> makes it for a function's parameter, and <EnterSymbol::FromName> has the name's first character
 ;; already.
 ;;
-;; In: ScanFlags = the SCAN_ flags.
+;; In: EnterSymbol::ScanFlags = the SCAN_ flags.
 ;; Out: SymbolTable = the symbol, if it is new; CurrentToken = the token after the name, or after the subscripts.
 .proc EnterSymbol
     Depth = $00
@@ -3603,7 +3608,7 @@ Unused2FAB:
 ;; Checks whether a character may be in a name: a digit, a letter, @, [, \, ] or _. A small letter becomes a capital.
 ;;
 ;; In: CurrentToken = the character.
-;; Out: CurrentToken; the condition is set if it may.
+;; Out: CurrentToken = the character, a capital for a small letter; GplStatus = the condition, set if it may.
 .proc CheckNameCharacter
     CHE '0',@CurrentToken
     BR NotDigit
@@ -4102,7 +4107,7 @@ SilentList:
     DST $10,@LargestArgument
 .endproc
 
-;; Changes <Fac> to an integer from 1 to <LargestArgument>, or shows BAD VALUE.
+;; Changes <Fac> to an integer from 1 to <TakeLimited::LargestArgument>, or shows BAD VALUE.
 .proc TakePositive
     CALL TakeLimited
     DCZ @Fac
@@ -4110,7 +4115,7 @@ SilentList:
     RTN
 .endproc
 
-;; Changes <Fac> to an integer from 0 to <LargestArgument>, or shows BAD VALUE.
+;; Changes <Fac> to an integer from 0 to <TakeLimited::LargestArgument>, or shows BAD VALUE.
 .proc TakeLimited
     LargestArgument = $10
 
@@ -4122,7 +4127,8 @@ SilentList:
 
 ;; Reads a row and a column.
 ;;
-;; Out: ScreenRow; ScreenColumn; PrintColumn = the column before.
+;; Out: ScreenRow = the row, from 0; ScreenColumn = the column, from 0; ReadPosition::PrintColumn = <ScreenColumn>
+;; before, PRINT's.
 .proc ReadPosition
     PrintColumn = $02
     LargestArgument = $10
@@ -4749,7 +4755,7 @@ Unused37FA:
 
 ;; Checks where PRINT writes text.
 ;;
-;; Out: the condition is set for the screen, or a file of the type DISPLAY.
+;; Out: GplStatus = the condition, set for the screen, or a file of the type DISPLAY.
 .proc CheckDisplayType
     FileBlock = $04
     CharacterOffset = $17
@@ -5129,7 +5135,7 @@ Unused37FA:
 
 ;; Scrolls if the prompt has filled the row.
 ;;
-;; Out: PromptPlace.
+;; Out: StartPrompt::PromptPlace = where to go on.
 .proc StartPrompt
     PromptPlace = $08
 
@@ -5273,7 +5279,7 @@ Unused37FA:
 .endproc
 
 MessageCheckProgram:
-    message "CHECK PROGRAM IN MEMORY"
+    messagetext "CHECK PROGRAM IN MEMORY"
 
 ;; SAVE: writes the line number table and the lines' texts, after a header: the exclusive or of the next two words, the
 ;; table's end, its start, and the memory's end.
@@ -5519,7 +5525,9 @@ FloatOneForEof:
 
 ;; Pushes the variables of an INPUT, after checking the statement to its end.
 ;;
-;; Out: VariableCount; OldValueStack; ProgramPlace = the first variable's place in the program.
+;; Out: PushVariables::VariableCount = how many; PushVariables::OldValueStack = <ValueStack> before;
+;; PushVariables::ProgramPlace = the first variable's place in the
+;; program.
 .proc PushVariables
     ProgramPlace = $0A
     OldValueStack = $0E
@@ -5590,7 +5598,7 @@ FloatOneForEof:
 
 ;; Makes a temporary string of an item in VDP RAM.
 ;;
-;; In: StringSize = its length; ItemPlace = its address.
+;; In: StringSize = its length; MakeItemString::ItemPlace = its address.
 .proc MakeItemString
     ItemPlace = $66
 
@@ -5605,8 +5613,8 @@ FloatOneForEof:
 
 ;; Reads a number of <CrunchItems>' tokens.
 ;;
-;; In: DataToken = the item's token; DataPointer = the text's length.
-;; Out: Fac; the condition is set if the item is a number.
+;; In: ReadNumberItem::DataToken = the item's token; DataPointer = the text's length.
+;; Out: Fac = the number; GplStatus = the condition, set if the item is a number.
 .proc ReadNumberItem
     ItemLength = $00
     DataToken = $01
@@ -5627,7 +5635,7 @@ FloatOneForEof:
 ;; Gets a byte of a DATA line. <GetDataToken::ByFlag> gets it from GROM if `$4D` isn't 0, and <GetDataToken::FromRam>
 ;; from VDP RAM.
 ;;
-;; Out: DataToken.
+;; Out: GetDataToken::DataToken = the byte.
 .proc GetDataToken
     DataToken = $01
     FromGrom = $4D
@@ -5653,8 +5661,9 @@ FloatOneForEof:
 
 ;; Reads a string's item, which may be empty.
 ;;
-;; In: DataToken = its token.
-;; Out: ItemPlace; StringLength; the condition is set if it isn't an item.
+;; In: ReadStringItem::DataToken = its token.
+;; Out: ReadStringItem::ItemPlace = the text's address; StringLength = its length; GplStatus = the condition, set if it
+;; isn't an item.
 .proc ReadStringItem
     DataToken = $01
     ItemPlace = $66
@@ -5686,7 +5695,7 @@ FloatOneForEof:
 
 ;; Reads # and a file's number, up to a colon.
 ;;
-;; Out: Fac = the number; the condition is set for 0 or less.
+;; Out: Fac = the number; GplStatus = the condition, set for 0 or less.
 .proc ReadFileNumber
     CEQ TOKEN_FILE,@CurrentToken
     BR IncorrectFileStatement
@@ -5696,7 +5705,7 @@ FloatOneForEof:
 
 ;; Changes <Fac> to an integer.
 ;;
-;; Out: the condition is set if it is 0 or less.
+;; Out: GplStatus = the condition, set if it is 0 or less.
 .proc TakeInteger
     CEQ TYPE_STRING,@ValueType
     BS StringNumberMismatch
@@ -5713,7 +5722,7 @@ FloatOneForEof:
 ;; Finds an open file.
 ;;
 ;; In: Fac = its number.
-;; Out: FileBlock; the condition is set if there is one.
+;; Out: FindFile::FileBlock = its block; GplStatus = the condition, set if there is one.
 .proc FindFile
     FileBlock = $04
     FileNumber = $17
@@ -5946,7 +5955,7 @@ FloatOneForEof:
 
 ;; Skips a token, with its text or line number.
 ;;
-;; Out: the condition is set at the statement's end.
+;; Out: GplStatus = the condition, set at the statement's end.
 .proc SkipProgramToken
     CZ @CurrentToken
     BS FindFile::Found
@@ -5974,7 +5983,7 @@ FloatOneForEof:
 
 ;; Makes a temporary string of a text in the scratchpad.
 ;;
-;; In: TextAddress; TextLength.
+;; In: TextAddress = the text's address; TextLength = its length.
 .proc MakeTextString
     ST @TextLength,@StringSize+1
     CLR @StringSize
@@ -5986,7 +5995,7 @@ FloatOneForEof:
 ;; Puts a column that is past the line's end in the line.
 ;;
 ;; In: Fac = a column, in a word; ValueType = the length of a line.
-;; Out: Fac + 1 = the column in its line, from 1.
+;; Out: Fac = the column in its line, from 1, in a word.
 .proc TakeColumn
     DIV @ValueType,@Fac
     CZ @Fac+1
@@ -6030,8 +6039,8 @@ FloatOneForEof:
 
 ;; Reads a file's name, and makes its block.
 ;;
-;; In: `$17` = the file's number.
-;; Out: FileBlock.
+;; In: MakeFileBlock::FileNumber = the file's number.
+;; Out: MakeFileBlock::FileBlock = the block.
 .proc MakeFileBlock
     BlockSize = $02
     FileBlock = $04
@@ -6064,7 +6073,8 @@ FloatOneForEof:
 
 ;; Copies a string's characters to the screen or a record.
 ;;
-;; In: Count = how many; StringAddress; OutputPlace; CharacterOffset.
+;; In: CopyCharacters::Count = how many; StringAddress = the first; CopyCharacters::OutputPlace = where to;
+;; CopyCharacters::CharacterOffset = what to add to each.
 .proc CopyCharacters
     Count = $02
     OutputPlace = $08
@@ -6085,7 +6095,7 @@ FloatOneForEof:
 
 ;; Ends the line: scrolls the screen, or writes the record, and starts the next.
 ;;
-;; Out: OutputPlace; OutputColumn = 1.
+;; Out: EndRecord::OutputPlace = the new line's start; EndRecord::OutputColumn = 1.
 .proc EndRecord
     ToColumn = $03
     FileBlock = $04
@@ -6141,7 +6151,7 @@ FloatOneForEof:
 
 ;; Puts spaces up to a column, or zeros in an INTERNAL file.
 ;;
-;; In: ToColumn = the column.
+;; In: PutSpaces::ToColumn = the column.
 .proc PutSpaces
     Character = $02
     ToColumn = $03
@@ -6179,7 +6189,7 @@ FloatOneForEof:
 
 ;; Puts a string on the screen or in records, with a new line where one is full.
 ;;
-;; In: StringAddress; StringLength.
+;; In: StringAddress = the first character; StringLength = how many.
 .proc PutString
     Count = $02
     OutputColumn = $06
@@ -6246,7 +6256,7 @@ FloatOneForEof:
 
 ;; Does the operation whose number follows the call, or shows I/O ERROR.
 ;;
-;; In: FileBlock.
+;; In: DoFileOperation::FileBlock = the file's block.
 .proc DoFileOperation
     FileBlock = $04
 
@@ -6261,7 +6271,7 @@ FloatOneForEof:
 
 ;; Calls the file's device.
 ;;
-;; Out: the condition is set if there was no error.
+;; Out: GplStatus = the condition, set if there was no error.
 .proc TryFileOperation
     FileBlock = $04
 
@@ -6408,7 +6418,8 @@ Unused4D86:
 
 ;; Reads the number after RUN.
 ;;
-;; Out: RunLine = the line's address in the line number table, by default the first line's; ProgramRuns = its number.
+;; Out: ReadRunLine::RunLine = the line's address in the line number table, by default the first line's; ProgramRuns =
+;; its number.
 .proc ReadRunLine
     RunLine = $34
 
@@ -6474,7 +6485,8 @@ Unused4D86:
 
 ;; What the console ROM can't do itself.
 ;;
-;; In: BasicRequest = 0 at the program's end, or a REQUEST_ value as in the console ROM's source, or 3 for the error in
+;; In: BasicRequest = 0 at the program's end, or a REQUEST_ value as in [the console ROM](Ti99Console.asm), or 3 for the
+;; error in
 ;; <BasicError>.
 .proc DoService
     CASE @BasicRequest
@@ -6715,7 +6727,7 @@ GplTable:
 ;; Evaluates a function's argument, and goes to the monitor's routine, which returns to <DoFunction::Return>: both
 ;; addresses are pushed for that.
 ;;
-;; In: FunctionAddress = the routine.
+;; In: DoFunction::FunctionAddress = the routine.
 .proc DoFunction
     FunctionAddress = $5C
 
@@ -7012,7 +7024,7 @@ FloatOne:
 
 ;; Makes a string of a text in the program.
 ;;
-;; In: StringLength + 1 = its length; StringSource = its address.
+;; In: StringLength = its length, in the second byte; StringSource = its address.
 ;; Out: Fac = the string.
 .proc CopyString
     SourceInGrom = $52
@@ -7104,7 +7116,7 @@ FloatOne:
 
 ;; Moves the strings that a variable has up, over those that none has any more.
 ;;
-;; Out: StringTop; ValueStackLimit.
+;; Out: StringTop = <FreeEnd>, from where the strings go down again; ValueStackLimit = the end below them.
 .proc CollectStrings
     OldString = $52
     NewPlace = $54
@@ -7724,7 +7736,7 @@ FloatOne:
 
 ;; Reads a volume of SOUND.
 ;;
-;; Out: Fac + 1 = the sound chip's attenuation, 0 to 15, with $F0 added.
+;; Out: Fac = the sound chip's attenuation, 0 to 15, with $F0 added, in the second byte.
 .proc ReadVolume
     LargestArgument = $10
 
@@ -7740,7 +7752,8 @@ FloatOne:
 ;; Finds the next line with DATA.
 ;;
 ;; In: DataLine = the end of a line's entry in the table.
-;; Out: DataLine; DataPointer = the first item, or $FF in its first byte.
+;; Out: DataLine = the place of the DATA line's text's address in the table; DataPointer = the first item, or $FF in its
+;; first byte.
 .proc FindDataLine
     DDEC @DataLine
     CZ @GromFlag
@@ -7858,7 +7871,7 @@ FloatOne:
 
 ;; Gets a line's number from the program.
 ;;
-;; Out: Fac.
+;; Out: Fac = the number.
 .proc GetLineNumber
     CEQ TOKEN_LINE_NUMBER,@CurrentToken
     BR ReportError::Incorrect
@@ -7886,7 +7899,7 @@ FloatOne:
 ;; Changes a text in VDP RAM to a number.
 ;;
 ;; In: TextLength = its address.
-;; Out: Fac; TextLength = the address of the first character that isn't the number's.
+;; Out: Fac = the number; TextLength = the address of the first character that isn't the number's.
 .proc TextToNumber
     CLR @FloatError
     XML TO_NUMBER
@@ -7955,7 +7968,7 @@ FloatOne:
 
 ;; Gives JOYST's variable a value of -4, 0 or 4.
 ;;
-;; In: Direction.
+;; In: PutDirection::Direction = -4, 0 or 4.
 .proc PutDirection
     Direction = $00
 
@@ -7981,8 +7994,8 @@ FloatOne:
 
 ;; Reads the two variables of KEY and JOYST, and scans the keyboard.
 ;;
-;; In: Fac + 1 = the keyboard's number.
-;; Out: Fac = 1; the condition is set for a new key.
+;; In: Fac = the keyboard's number, in the second byte.
+;; Out: Fac = 1; GplStatus = the condition, set for a new key.
 .proc ScanKeyboard
     Keyboard = $00
 

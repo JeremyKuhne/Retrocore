@@ -37,4 +37,5 @@ The IDs are TIBAS.
 
 ## Open questions
 
-- What the bytes at `Unused2FAB`, `Unused37B0`, `Unused37FA`, `Unused4D86` and `Unused57EE` are, which aren't zeros. Nothing in the console's ROM or GROMs reads them.
+- What the bytes at `Unused2FAB`, `Unused37B0`, `Unused37FA`, `Unused4D86` and `Unused57EE` are, which aren't zeros.
+  Nothing in the console's ROM or GROMs reads them.

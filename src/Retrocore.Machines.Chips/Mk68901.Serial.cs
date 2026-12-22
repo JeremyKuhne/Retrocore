@@ -32,11 +32,13 @@ public sealed partial class Mk68901 : ISerialLine
     // A character was lost while the buffer was full: the overrun flag waits for the buffer to be read.
     private bool _overrunWaiting;
 
-    // The line from outside is in a break, and so is the receiver's input, which loopback takes from the transmitter. The
-    // flag waits for a full buffer to be read, and stays until the break has ended and
-    // the status has been read since the flag was set.
+    // Whether the line from outside is in a break, and whether the receiver's input is, which loopback takes from the
+    // transmitter.
     private bool _outsideInBreak;
     private bool _lineInBreak;
+
+    // The break flag waits for a full buffer to be read, and stays until the break has ended and the status has been
+    // read since the flag was set.
     private bool _breakWaiting;
     private bool _breakRead;
 
@@ -130,7 +132,8 @@ public sealed partial class Mk68901 : ISerialLine
     }
 
     /// <summary>
-    ///  Starts or ends a break on the line: the line at 0 for longer than a character.
+    ///  Starts or ends a break on the line from outside: the line at 0 for longer than a character. The receiver
+    ///  doesn't hear that line in loopback.
     /// </summary>
     /// <param name="active">Whether the line is in a break.</param>
     public void ReceiveBreak(bool active)

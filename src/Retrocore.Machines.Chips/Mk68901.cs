@@ -24,9 +24,9 @@ namespace Retrocore.Machines.Chips;
 ///   The serial port carries whole characters, as <see cref="ISerialLine"/> has it: each leaves
 ///   <see cref="Transmitted"/> as its last stop bit ends, and arrives through <see cref="Receive"/> without parity or
 ///   framing errors, so those flags and character in progress never set. The synchronous format isn't modelled: with it
-///   selected the transmitter holds its characters and the receiver takes none. Nor are the clock cycle an underrun
-///   takes before a read can clear it, and the one the transmitter takes after its enabling before it can be told to
-///   send a break.
+///   selected the transmitter holds its characters and the receiver takes none. Two
+///   delays of a clock aren't modelled either: before a read can clear an underrun, and after the transmitter's
+///   enabling before it can be told to send a break.
 ///  </para>
 ///  <para>
 ///   The chip is taken to be alone or first on its interrupt daisy chain (IEI low). RR and TR, which would ask a DMA
@@ -325,8 +325,8 @@ public sealed partial class Mk68901
 
     /// <summary>
     ///  Resets the chip (RESET): the serial port and the timers stop, the timers' outputs go low, the lines are inputs,
-    ///  and every register but the timers' and the serial port's data and the transmitter's status is cleared. The timers' counters keep their
-    ///  values.
+    ///  and every register is cleared but the timers' and the serial port's data and the transmitter's status, which
+    ///  loses only what the remarks say. The timers' counters keep their values.
     /// </summary>
     /// <remarks>
     ///  <para>

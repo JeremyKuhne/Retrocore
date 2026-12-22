@@ -145,8 +145,8 @@ internal sealed record CatalogMachine(
     ];
 
     /// <summary>
-    ///  Gets whether the machine runs only on dumps of its ROMs, which the SDK can't build yet: of those projects target,
-    ///  the Macintosh.
+    ///  Gets whether the machine runs only on dumps of its ROMs, which the SDK can't build yet: the Macintosh.
+    ///  The Apple IIgs does too, but no project targets it.
     /// </summary>
     internal bool NeedsDumps => Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K

@@ -160,7 +160,8 @@ the column.
 The console 1.00 has a source of its own, because 1.12 put the routines in another order and wrote about a third of the
 code again. It has no control or status 18 and no Control-5, but its console state table, and status 12, 13 and 14, give
 the keys that copy a character, delete one and delete the line. Its control code `$16` waits for vertical blanking to
-end, not to start. `Console10.asm` has the whole list. The names are 1.31's where 1.31 has the same routine or data.
+end, not to start. A shift to the right works in 40 columns. `Console10.asm` has the main differences. Its routines have
+1.31's names where 1.31 has the same routine; there is no listing of 1.00.
 
 The parallel printer driver's listing is of 1.31; the disks have 1.30. Its option to drop a line feed after a carriage
 return compares each byte with a zero-page location instead of with 13, so it can drop the wrong ones, or none; 1.31 fixes that.

@@ -410,7 +410,7 @@ CLREOS1:
 
 ;; Clears from the cursor to the end of its line in the viewport, with spaces in the current video and, in 40 columns,
 ;; the current colors, and points BASE1 and BASE2 at the line.
-;; Entry: CLREOL1 = in the screen line in X from the column in Y
+;; Entry: CLREOL1 = for the screen line in X, from the column in Y
 ;; Out: X = the screen line
 ;; Uses: A, Y, BLANK, TEMPY
 CLREOL:

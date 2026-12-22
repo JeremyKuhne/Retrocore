@@ -155,7 +155,7 @@ LOADSET:
     lda SCLIST+$01
     cmp #$FB
     bcc @L010
-    sbc #$80                        ; keep the four pages in one bank
+    sbc #$80                        ; the same bytes, clear of the 64K's end
     sta SCLIST+$01
     inc $1400+SCLIST+$01
 @L010:
@@ -198,7 +198,7 @@ LOAD8:
     lda SCLIST+$01
     cmp #$FF
     bcc @L030
-    inc $1400+SCLIST+$01            ; keep the list within one bank
+    inc $1400+SCLIST+$01            ; the same bytes, clear of the 64K's end
     sbc #$80
     sta SCLIST+$01
 @L030:
@@ -220,7 +220,7 @@ LOAD8:
     bne @L060
     inc SCLIST+$01
 @L060:
-    sty $1400+IMGPTR+$01            ; the image is too
+    sty $1400+IMGPTR+$01            ; the copy of the set is in the current bank
     ldy #$03
     sty IMGPTR+$01
     asl a

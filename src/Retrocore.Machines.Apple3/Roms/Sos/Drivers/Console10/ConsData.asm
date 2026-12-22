@@ -84,8 +84,8 @@ IMGPTR = WORK2+$02                  ;; LOAD8: where a character's image goes in 
 TEMPY = IMGPTR+$02                  ;; a column, while half of it is in Y
 BLANK = TEMPY+$01                   ;; a space, normal or inverse, for clearing
 FLAGS = BLANK+$01                   ;; bit 7: SCROLL's direction, set for down, or SHIFT's, set for left
-SHFTCOL = FLAGS+$01                 ;; SHIFT: the screen column the viewport's first column shifts right to
-SHFTLAST = SHFTCOL+$01              ;; SHIFT: the last column that moves, counting from 0
+SHFTCOL = FLAGS+$01                 ;; SHIFT: the screen column that many columns past the viewport's first
+SHFTLAST = SHFTCOL+$01              ;; SHIFT: how many columns move, less one: the viewport's width less the shift
 SHFTIDX = SHFTLAST+$01              ;; SHIFT: SHFTLAST, or half of it in 80 columns
 
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -96,8 +96,9 @@ SHFTIDX = SHFTLAST+$01              ;; SHIFT: SHFTLAST, or half of it in 80 colu
 ;; Status and control code 1 read and write it whole, <CONSTLEN> bytes; each part also has its own code.
 ;;
 ;; A flag here is on when bit 7 is set. For the editing switches, bit 6 says more: with <ECHO> it echoes control
-;; characters too, and with <CHDELFLG> and <LNDELFLG> it erases the deleted characters from the screen, but see
-;; <BACKSP>.
+;; characters too, and erases the characters the delete keys take back. With <LNDELFLG> it backs up over the line
+;; instead of starting a new one. With <CHDELFLG> it does nothing here, though later releases erase the character by it
+;; (<BACKSP>).
 ;; See: <CSTAT01>, <CCNTL01>
 CONSTTBL:
 ;; The any-key event: its priority, zero while it is not armed, its identifier, and its handler's address and bank.
@@ -130,11 +131,11 @@ CHCPYFLG:
 CHCPYCHR:
     .byte $00                       ; the copy key
 CHDELFLG:
-    .byte $00                       ; the character delete key deletes a character (bit 6: erasing it)
+    .byte $00                       ; the character delete key deletes a character
 CHDELCHR:
     .byte $00                       ; the character delete key
 LNDELFLG:
-    .byte $00                       ; the line delete key deletes the line (bit 6: erasing it)
+    .byte $00                       ; the line delete key deletes the line (bit 6: backing up over it)
 LNDELCHR:
     .byte $00                       ; the line delete key
 ESCAPE:

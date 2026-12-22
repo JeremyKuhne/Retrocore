@@ -313,9 +313,9 @@ SCRNECHO:
 ;; Backs the screen's cursor up over a deleted input character, when echo is on and the character is not a control
 ;; character, and erases it when control characters are echoed too.
 ;;
-;; Its callers come with overflow set to have the character erased, as <CHDELFLG> or <LNDELFLG> says. The BIT here loses
-;; that, for bit 6 of <ECHO>. Later releases look at <ECHO> with LDA.
-;; In: BUFFPTR = the deleted character
+;; Its callers come with overflow set as bit 6 of <CHDELFLG> or <LNDELFLG> says. The BIT here loses that, for bit 6 of
+;; <ECHO>. Later releases look at <ECHO> with LDA.
+;; In: BUFFPTR = the address of the deleted character
 ;; Uses: A, X, Y
 BACKSP:
     bit a:ECHO

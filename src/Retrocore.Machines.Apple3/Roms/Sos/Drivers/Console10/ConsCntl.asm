@@ -159,7 +159,7 @@ CCNTL05:
     sta E_IER
     rts
 
-;; Control 6: sets the attention event and its key from the list's six bytes, with interrupts on.
+;; Control 6: sets the attention event and its key from the list's six bytes. Interrupts stay on.
 CCNTL06:
     ldy #$05
 @L010:

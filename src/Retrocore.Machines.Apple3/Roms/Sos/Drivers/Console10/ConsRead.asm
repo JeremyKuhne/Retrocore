@@ -4,10 +4,10 @@
 
 ;; The read request: fills the caller's buffer with keys.
 ;;
-;; In console mode the cursor shows while the read waits. With echo on, the keys typed are shown and the line can be
-;; edited: <TSTESCAPE> handles escape mode, <TSTCHDEL> and <TSTLNDEL> the delete keys, and <TSTCHCPY> the copy key.
-;; A read of one byte takes no delete keys. The read ends when the count is reached, after the new-line character when
-;; that is on, or when no key comes.
+;; In console mode the line can be edited: <TSTCHDEL> and <TSTLNDEL> handle the delete keys. With echo on, the cursor
+;; shows while the read waits, the keys typed are shown, and <TSTESCAPE> handles escape mode and <TSTCHCPY> the copy
+;; key. A read of one byte takes no delete keys. The read ends when the count is reached, after the new-line character
+;; when that is on, or when no key comes.
 ;;
 ;; In keyboard mode each key fills two bytes, its character and its modifier byte, so the count is made even, and
 ;; nothing is echoed or edited.
@@ -157,8 +157,8 @@ TSTCHDEL:
 @L030:
     jmp CNSLLOOP
 
-;; The line delete key, <LNDELCHR>, when it is on: takes back everything read. With echo, it backs up over each
-;; character when it erases, or else writes a backslash and starts a new line.
+;; The line delete key, <LNDELCHR>, when it is on: takes back everything read. With echo, bit 6 of the flag says
+;; how it shows that: it backs up over each character (<BACKSP>), or writes a backslash and starts a new line.
 TSTLNDEL:
     bit ONEBYTE
     bmi TSTCHCPY
@@ -168,7 +168,7 @@ TSTLNDEL:
     bne TSTCHCPY
     lda a:ECHO
     bpl @L050
-    bvc @L040                       ; not erasing
+    bvc @L040                       ; a backslash and a new line
 @L010:
     lda COUNT
     ora COUNT+$01
@@ -221,8 +221,8 @@ TSTCHCPY:
 ; Storing what was read
 ; ---------------------------------------------------------------------------------------------------------------------
 
-;; Stores a character, counts it and echoes it, when echo is on; control characters are echoed only when bit 6 of <ECHO>
-;; says so. A buffer pointer that runs off the end of its bank goes on to the next bank, at $8000.
+;; Stores a character, counts it and, when echo is on, echoes it; control characters are echoed only when bit 6 of
+;; <ECHO> says so. A buffer pointer that runs off the end of its bank goes on to the next bank, at $8000.
 CNSLRDY:
     pha
     ldy #$00

@@ -52,9 +52,9 @@ CNSLCLOS:
     jsr DEALCSIR
     rts
 
-;; The initialize request, made when SOS starts: marks the console closed, takes keyboard mode out of the defaults,
-;; turns the video on, gives the interrupt resources the driver's bank, and downloads the character set already at
-;; <TEXTCSA>.
+;; The initialize request, made when SOS starts: marks the console closed, sets the default for keyboard mode to off,
+;; marks the video on for <VERIFY> (<SCRNMODE>), gives the interrupt resources the driver's bank, and downloads the
+;; character set already at <TEXTCSA>.
 ;; Out: carry = clear
 CNSLINIT:
     lda #<FALSE

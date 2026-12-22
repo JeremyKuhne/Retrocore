@@ -8,13 +8,13 @@ using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
 
-// The Dragon 32: its launch, and what its hardware rows say in place of the Color Computer's.
+// The Dragons: their launch, and what their hardware rows say in place of the Color Computer's.
 internal sealed partial class CocoDebugTarget
 {
     private const string DragonRomVariable = "RETROCORE_DRAGON_ROMS";
     private const string DragonRomFolder = "dragon-roms/extract";
 
-    // The launch options that fit the Color Computer alone.
+    // The launch options that fit the Color Computer alone, but for "artifacts", which an NTSC Dragon takes too.
     private static readonly string[] s_cocoOptions =
     [
         "colorBasic", "extendedBasic", "diskBasic", "lowercase", "artifacts", "monitor", "gime", "diskController", "rs232Pak",
@@ -26,9 +26,9 @@ internal sealed partial class CocoDebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   Its BASIC is MAME's dump, <c>d32.rom</c>, in <c>romDirectory</c>, <c>RETROCORE_DRAGON_ROMS</c> or the cache's
-    ///   <c>dragon-roms/extract</c>, or the <c>dragon32</c> folder in one of them. The SDK has no source for it yet, so
-    ///   there is no build to fall back to.
+    ///   Its BASIC is MAME's dump, in <c>romDirectory</c>, <c>RETROCORE_DRAGON_ROMS</c> or the cache's
+    ///   <c>dragon-roms/extract</c>, or the folder named as the model's set in one of them. The SDK has no source for it
+    ///   yet, so there is no build to fall back to.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -36,13 +36,11 @@ internal sealed partial class CocoDebugTarget
     /// <exception cref="ArgumentException">An argument is invalid, or the ROM is missing.</exception>
     private static CocoDebugTarget LaunchDragon(JsonObject args)
     {
-        if (args.String("model") is { } model and not "dragon32")
-        {
-            throw new ArgumentException($"model must be dragon32, not {model}.");
-        }
+        CocoModel model = DragonModel(args);
 
         // A setting at false is one left out.
         if (s_cocoOptions.FirstOrDefault(option => args[option] is { } value
+            && !(option == "artifacts" && model == CocoModel.Tano64)
             && !(value is JsonValue given && given.TryGetValue(out bool fitted) && !fitted)) is { } coco)
         {
             throw new ArgumentException($"{coco} is a Color Computer option; the Dragon has none.");
@@ -55,8 +53,9 @@ internal sealed partial class CocoDebugTarget
 
         CocoConfiguration configuration = new()
         {
-            Model = CocoModel.Dragon32,
+            Model = model,
             RamKilobytes = args.Int("ramKilobytes"),
+            ArtifactColors = model == CocoModel.Tano64 ? ArtifactColors(args) : CocoArtifactColors.None,
             Cpu = CpuVariant(args)
         };
 
@@ -82,14 +81,38 @@ internal sealed partial class CocoDebugTarget
         }
     }
 
-    private static CocoRoms DragonRoms(JsonObject args) => LaunchRoms.Choose(
-        args,
-        DragonRomVariable,
-        DragonRomFolder,
-        dumps => LaunchRoms.Load(() => CocoRoms.Load(CocoModel.Dragon32, dumps), "MAME's dragon32 set"),
-        () => throw new MissingRomsException(
-            $"The Dragon's BASIC has no SDK build yet: set romDirectory or {DragonRomVariable} to the folder of MAME's "
-                + $"dragon32 set, or put it in the cache's {DragonRomFolder}.")).Roms;
+    // The model a launch names, the Dragon 64 when it names none.
+    private static CocoModel DragonModel(JsonObject args) => args.String("model") switch
+    {
+        null or "dragon64" => CocoModel.Dragon64,
+        "dragon32" => CocoModel.Dragon32,
+        "tano64" => CocoModel.Tano64,
+        "dragon200" => CocoModel.Dragon200,
+        { } model => throw new ArgumentException($"model must be dragon32, dragon64, tano64 or dragon200, not {model}.")
+    };
+
+    // MAME's name for a model's set, which its folder of dumps has.
+    private static string DragonSet(CocoModel model) => model switch
+    {
+        CocoModel.Dragon32 => "dragon32",
+        CocoModel.Dragon64 => "dragon64",
+        CocoModel.Tano64 => "tanodr64",
+        _ => "dragon200"
+    };
+
+    private static CocoRoms DragonRoms(JsonObject args)
+    {
+        CocoModel model = DragonModel(args);
+        string set = $"MAME's {DragonSet(model)} set";
+        return LaunchRoms.Choose(
+            args,
+            DragonRomVariable,
+            DragonRomFolder,
+            dumps => LaunchRoms.Load(() => CocoRoms.Load(model, dumps), set),
+            () => throw new MissingRomsException(
+                $"The Dragon's BASIC has no SDK build yet: set romDirectory or {DragonRomVariable} to the folder of {set}, "
+                    + $"or put it in the cache's {DragonRomFolder}.")).Roms;
+    }
 
     // The ROM in a cartridge image: all of it, or what follows a .dgn file's header.
     private static ReadOnlySpan<byte> PackRom(ReadOnlySpan<byte> image, string format) =>
@@ -98,22 +121,26 @@ internal sealed partial class CocoDebugTarget
     private List<HardwareRow> DragonHardware()
     {
         CocoConfiguration configuration = _machine.Configuration;
+        CocoBoard board = configuration.Board;
+        string set = DragonSet(configuration.Model);
         OutputDevice printer = (_machine.Bus.Printer ?? throw new InvalidOperationException("A Dragon has a printer port.")).Device;
-        return
+        List<HardwareRow> rows =
         [
-            new("model", "Dragon", ModelName, "The launch's model: dragon32."),
+            new("model", "Dragon", ModelName, "The launch's model: dragon32, dragon64, tano64 or dragon200."),
             new(
                 "cpu",
                 "Processor",
-                $"{CpuNumber}E at 0.889 MHz",
+                $"{CpuNumber}E at {(board.HeldLines == 0 ? "0.895" : "0.889")} MHz",
                 "The launch's cpu option: 6809 or 6309. The rate is doubled by the SAM's fast rate."),
             new(
                 "rom",
                 "ROM",
-                "Dragon 32 BASIC",
-                "MAME's dump, d32.rom, from romDirectory, RETROCORE_DRAGON_ROMS or the cache's dragon-roms/extract."),
-            new("memory", "Memory", $"{configuration.RamBytes / 1024} KB", "The launch's ramKilobytes option: 32 or 64 KB."),
-            new("video", "Video", "MC6847 VDG, PAL", "50 fields a second of 312 lines, with no artifact colors."),
+                board.IsDragon64 ? $"{ModelName} BASIC and its 64K mode's" : $"{ModelName} BASIC",
+                $"MAME's {set} set, from romDirectory, RETROCORE_DRAGON_ROMS or the cache's dragon-roms/extract."),
+            new("memory", "Memory", $"{configuration.RamBytes / 1024} KB", MemoryDetail()),
+            board.HeldLines == 0
+                ? new("video", "Video", "MC6847 VDG, NTSC", "60 fields a second of 262 lines. The launch's artifacts option picks its colors.")
+                : new("video", "Video", "MC6847 VDG, PAL", "50 fields a second of 312 lines, with no artifact colors."),
             new("cassette", "Cassette", "Cassette recorder", "The cassette port, at 1500 baud.", [_machine.Cassette.Id]),
             new(
                 "cartridge",
@@ -128,5 +155,21 @@ internal sealed partial class CocoDebugTarget
                 "The Centronics port. It sends to a file named with Record, and holds what it gets until there is one.",
                 [printer.Id])
         ];
+
+        if (_machine.Bus.DragonSerial is { } serial)
+        {
+            rows.Add(new(
+                "serial",
+                "Serial",
+                "RS-232 port, a 6551 ACIA",
+                "The seven-pin port. POKE &H3FF,1 sends LLIST and PRINT #-2 to it.",
+                [serial.Device.Id]));
+        }
+
+        return rows;
+
+        string MemoryDetail() => board.IsDragon64
+            ? "64 KB. BASIC uses 32 until EXEC 48000 starts its 64K mode."
+            : "The launch's ramKilobytes option: 32 or 64 KB.";
     }
 }

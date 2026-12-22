@@ -40,23 +40,31 @@ namespace Retrocore.Machines.Coco;
 ///  <para>
 ///   A Dragon has the same map and chips, with what its <see cref="CocoBoard"/> says it does differently: a 16 KB BASIC
 ///   at <c>$8000-$BFFF</c>, the keyboard's rows in another order, a printer on PA1, PB0 and port B of PIA 0
-///   (<see cref="Printer"/>) in place of the serial I/O port, and a RAM-size strap that is low for 32 KB and more.
+///   (<see cref="Printer"/>) in place of the serial I/O port, and a RAM-size strap that is low for 32 KB and more. A
+///   Dragon 64 has a second ROM, which that strap's line selects instead, and a 6551 (<see cref="DragonSerial"/>) between
+///   PIA 0's addresses (<see cref="CocoBoard.IsDragon64"/>).
 ///  </para>
 /// </remarks>
 public sealed partial class CocoBus : IBus<ushort, byte>
 {
     private readonly byte[] _ram;
     private readonly int _ramMask;
-    private readonly byte[] _colorBasic;
-    private readonly byte[] _extendedBasic;
-    private readonly byte _floating;
     private readonly byte[] _rom3;
     private readonly CocoVideo? _video;
     private readonly Coco3Video? _video3;
     private readonly CocoSerialPort? _serialPort;
+    private readonly DragonSerialPort? _dragonSerial;
     private readonly bool _dragon;
 
-    // PIA 1's PB2 where a strap holds it, or null where it follows PIA 0's PB6.
+    // The two BASIC ROMs of 8 KB, or halves of a Dragon's one. A Dragon 64 swaps in its other ROM's: _firstBasic and
+    // _secondBasic have both, low half first, and are null on the other machines.
+    private byte[] _colorBasic;
+    private byte[] _extendedBasic;
+    private readonly (byte[] Low, byte[] High)? _firstBasic;
+    private readonly (byte[] Low, byte[] High)? _secondBasic;
+    private byte _floating;
+
+    // PIA 1's PB2 where a strap, or a Dragon 64's pull-up, holds it, or null where it follows PIA 0's PB6.
     private readonly bool? _ramStrap;
     private int _keyboardVersion = -1;
     private byte _keyboardButtons;
@@ -98,6 +106,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
             _serialPort = new();
         }
 
+        if (board.IsDragon64) { _dragonSerial = new(board.TimeRate); }
         _ram = new byte[configuration.RamBytes];
 
         // DRAM powers up holding no particular values; MAME fills it with $FF, and so does this, so that what
@@ -108,11 +117,17 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         {
             < 0x4000 => false,
             < 0x8000 => true,
-            _ => _dragon ? false : null
+            _ => _dragon ? board.IsDragon64 : null
         };
 
         _colorBasic = roms.ColorBasic.ToArray();
         _extendedBasic = roms.ExtendedBasic.ToArray();
+        if (board.IsDragon64)
+        {
+            _firstBasic = (_extendedBasic, _colorBasic);
+            _secondBasic = (roms.Basic64[..CocoRoms.BasicSize].ToArray(), roms.Basic64[CocoRoms.BasicSize..].ToArray());
+        }
+
         if (roms.IsCoco3)
         {
             _rom3 = roms.Coco3.ToArray();
@@ -294,6 +309,11 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     public DragonPrinterPort? Printer { get; }
 
     /// <summary>
+    ///  Gets a Dragon 64's serial port, a 6551 at <c>$FF04-$FF07</c>, or null on another machine.
+    /// </summary>
+    public DragonSerialPort? DragonSerial => _dragonSerial;
+
+    /// <summary>
     ///  Gets or sets the RS-232 Pak in the cartridge port or a Multi-Pak's slot, or null.
     /// </summary>
     /// <exception cref="InvalidOperationException">
@@ -365,7 +385,8 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     public Span<byte> Ram => _ram;
 
     /// <summary>
-    ///  Gets Color BASIC's ROM, for the debugger to match against its source, or the second half of a Dragon's BASIC.
+    ///  Gets Color BASIC's ROM, for the debugger to match against its source, or the second half of the Dragon's BASIC
+    ///  that is mapped.
     /// </summary>
     internal ReadOnlySpan<byte> ColorBasicRom => _colorBasic;
 
@@ -400,9 +421,13 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     public bool CassetteMotor => Pia1.CA2Output;
 
     /// <summary>
-    ///  Gets whether either PIA 0 output, or on a CoCo 3 the GIME, asks for an IRQ.
+    ///  Gets whether either PIA 0 output, a Dragon 64's ACIA, or on a CoCo 3 the GIME, asks for an IRQ.
     /// </summary>
-    public bool InterruptRequested => Pia0.InterruptA || Pia0.InterruptB || Gime is { InterruptRequested: true };
+    public bool InterruptRequested =>
+        Pia0.InterruptA
+            || Pia0.InterruptB
+            || Gime is { InterruptRequested: true }
+            || _dragonSerial is { Interrupt: true };
 
     /// <summary>
     ///  Gets whether either PIA 1 output, or on a CoCo 3 the GIME, asks for an FIRQ.
@@ -482,6 +507,8 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         _slowAccess = address < 0xFF20;
         return address switch
         {
+            < 0xFF40 when _dragonSerial is not null && (address & 4) != 0 =>
+                address < 0xFF20 ? _dragonSerial.Acia.Read(address) : _floating,
             < 0xFF20 => ReadPia0(address),
             < 0xFF40 => Pia1.Read(address & 3),
             < PortIoEnd => CartridgePort?.Read(address, IsScs(address), _floating) ?? _floating,
@@ -515,7 +542,11 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         }
 
         _slowAccess = address < 0xFF20;
-        if (address < 0xFF20)
+        if (_dragonSerial is not null && address < 0xFF40 && (address & 4) != 0)
+        {
+            if (address < 0xFF20) { _dragonSerial.Acia.Write(address, value); }
+        }
+        else if (address < 0xFF20)
         {
             Pia0.Write(address & 3, value);
             RefreshKeyboard(force: true);
@@ -523,6 +554,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         else if (address < 0xFF40)
         {
             Pia1.Write(address & 3, value);
+            SelectBasic();
         }
         else if (address < PortIoEnd)
         {
@@ -546,6 +578,8 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         if (address < 0xFF00) { return ReadHigh(address); }
         return address switch
         {
+            < 0xFF40 when _dragonSerial is not null && (address & 4) != 0 =>
+                address < 0xFF20 ? _dragonSerial.Acia.Peek(address) : _floating,
             < 0xFF20 => Pia0.Peek(address & 3),
             < 0xFF40 => Pia1.Peek(address & 3),
             < PortIoEnd => CartridgePort?.Peek(address, IsScs(address), _floating) ?? _floating,
@@ -567,6 +601,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         < 0xA000 => _extendedBasic.Length == 0 ? CocoMemoryArea.None : CocoMemoryArea.ExtendedBasic,
         < 0xC000 => CocoMemoryArea.ColorBasic,
         < 0xFF00 => CartridgeRom is null ? CocoMemoryArea.None : CocoMemoryArea.Cartridge,
+        >= 0xFF20 and < 0xFF40 when _dragonSerial is not null && (address & 4) != 0 => CocoMemoryArea.None,
         < 0xFF40 => CocoMemoryArea.Io,
         < PortIoEnd when PortDecodes(address) => CocoMemoryArea.Io,
         < 0xFFC0 => CocoMemoryArea.None,
@@ -625,6 +660,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         {
             bool strobe = (Pia1.PortAOutput & Pia1.PortADirection & 0x02) != 0;
             Pia1.CA1 = Printer.Tick(strobe, Pia0.PortBOutput);
+            _dragonSerial?.Tick(units);
         }
 
         // A ROM pack that starts itself ties CART to the Q clock, so CB1 sees an edge every cycle. The RS-232 Pak's
@@ -690,6 +726,8 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         Sam.Reset();
         Pia0.Reset();
         Pia1.Reset();
+        _dragonSerial?.Reset();
+        SelectBasic();
         Gime?.Reset();
         _video?.Reset();
         _video3?.Reset();
@@ -717,6 +755,15 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         if (address < 0xA000) { return _extendedBasic.Length == 0 ? _floating : _extendedBasic[address - 0x8000]; }
         if (address < 0xC000) { return _colorBasic[address - 0xA000]; }
         return CartridgeRom is { } cartridge ? cartridge.Read(address - 0xC000) : _floating;
+    }
+
+    // Maps the ROM a Dragon 64's PIA 1 selects with PB2: low the second, and high, or not an output yet, the first. The
+    // vectors and what an open bus reads come from the ROM that is mapped.
+    private void SelectBasic()
+    {
+        if (((Pia1.PortBOutput & 0x04) == 0 ? _secondBasic : _firstBasic) is not { } basic) { return; }
+        (_extendedBasic, _colorBasic) = basic;
+        _floating = _colorBasic[0x1FFF];
     }
 
     private void ThrowIfNotTaken(CocoPak? pak)
@@ -828,7 +875,8 @@ public sealed partial class CocoBus : IBus<ushort, byte>
 
     // PB0 reads the serial port's input, or the busy line of a Dragon's printer, which is always ready. RAMSZ (PIA 1 PB2)
     // is strapped for the RAM chips: low for 4 KB chips, high for 16 KB, and PIA 0's PB6 for 64 KB chips, which Color
-    // BASIC reads to choose the SAM's memory size. The Dragon's is low for anything over 16 KB.
+    // BASIC reads to choose the SAM's memory size. The Dragon 32's is low for anything over 16 KB, and a Dragon 64's
+    // is its ROM select, pulled high.
     private void UpdatePia1Inputs()
     {
         bool sense = _ramStrap ?? (Pia0.PortBOutput & 0x40) != 0;

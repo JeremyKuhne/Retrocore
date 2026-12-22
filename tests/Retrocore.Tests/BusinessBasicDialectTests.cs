@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Basic;
+using Retrocore.Hosting;
 using Retrocore.Media;
 
 namespace Retrocore.Tests;
@@ -28,8 +29,18 @@ public sealed class BusinessBasicDialectTests
         byte[] image = result.Sections[0].Bytes.ToArray();
         int Offset(string name) => (int)result.SymbolsWithHistoricalNames[name] - 0x51F2;
 
-        Words(image, Offset("RESLST"), Offset("RESL2")).Should().Equal(Dialect.Keywords);
+        // The words are 1.3's; 1.23 has all but one.
+        IEnumerable<string> words = Dialect.Keywords.Select(word => word == "PROGPREFIX$" ? "" : word);
+        Words(image, Offset("RESLST"), Offset("RESL2")).Should().Equal(words);
         Words(image, Offset("RESL2"), Offset("OPTAB")).Should().Equal(BusinessBasicDialect.Instance.Functions);
+        AssemblyResult last = Apple3SdkModules.AssembleBusinessBasic13(InterpreterPath());
+        byte[] lastImage = last.Sections[0].Bytes.ToArray();
+        int LastOffset(string name) =>
+            (int)last.SymbolsWithHistoricalNames[name] - Apple3SdkModules.BusinessBasic13Origin;
+
+        Words(lastImage, LastOffset("RESLST"), LastOffset("RESL2")).Should().Equal(Dialect.Keywords);
+        Words(lastImage, LastOffset("RESL2"), LastOffset("OPTAB"))
+            .Should().Equal(BusinessBasicDialect.Instance.Functions);
 
         // The tokens the tokenizer and listing depend on.
         Dialect.Keywords[(int)result.SymbolsWithHistoricalNames["REMTK"] - 0x80].Should().Be("REM");
@@ -55,6 +66,7 @@ public sealed class BusinessBasicDialectTests
     [DataRow(" FOR I=1 TO 10", "81 49 3D 31 FF 81 31 30")]
     [DataRow(" ?A$", "D9 41 24")]
     [DataRow(" A$=TIME$", "41 24 3D 9F")]
+    [DataRow(" PROGPREFIX$=\"/A\"", "A6 3D 22 2F 41 22")]
     [DataRow(" X=EXFN.SUM(1)", "58 3D A2 53 55 4D 28 31 29")]
     [DataRow(" Y=FNA(2)", "59 3D FF 8D 41 28 32 29")]
     [DataRow(" ! A NOTE", "C0 20 41 20 4E 4F 54 45")]
@@ -277,10 +289,16 @@ public sealed class BusinessBasicDialectTests
         return memory;
     }
 
-    private static AssemblyResult Interpreter()
+    private static string InterpreterPath()
     {
         string path = Path.Join(AppContext.BaseDirectory, "Inputs", "Apple3", "BusinessBasic", "BusinessBasic.asm");
         if (!File.Exists(path)) { Assert.Inconclusive("The Business BASIC source is not in the test inputs."); }
+        return path;
+    }
+
+    private static AssemblyResult Interpreter()
+    {
+        string path = InterpreterPath();
         AssemblyResult result = new Assembler.Assembler().Assemble(
             new AssemblySource(File.ReadAllText(path), path),
             new AssemblyOptions(ProcessorVariant.Mos6502, 0x51F2, 25963)

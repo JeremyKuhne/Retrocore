@@ -3,7 +3,7 @@
 Apple Business BASIC is the Apple III's BASIC. SOS loads the interpreter from a disk's `SOS.INTERP` file, and its
 programs and variables live in the switchable banks, reached through extended addressing. Its SDK source,
 [`BusinessBasic/BusinessBasic.asm`](../src/Retrocore.Machines.Apple3/Roms/BusinessBasic/BusinessBasic.asm), assembles
-byte-identically to Business BASIC 1.23's `SOS.INTERP`, and to 1.1's.
+byte-identically to Business BASIC 1.23's `SOS.INTERP`, and to 1.1's and 1.3's.
 
 [`Apple3.md`](Apple3.md) covers the machine, and [`Sos.md`](Sos.md) the operating system.
 
@@ -35,7 +35,7 @@ files:
 | `BasicEnd.asm` | The end of the interpreter. |
 
 The file starts with SOS's interpreter header ("SOS NTRP", the load address and the length), loads at `$5200` (1.1's at
-`$5500`) and starts at `ColdStart` (Apple's `INIT`).
+`$5500`, 1.3's at `$5000`) and starts at `ColdStart` (Apple's `INIT`).
 
 ### Invokable modules
 
@@ -91,11 +91,11 @@ the file open, and the next procedures write the screen to it again, not their c
     first string, and from a directory it drops a line's last character; `WRITE#` takes the wrong length for a
     254-character string; and the statement token `$AF`, which no word gives, jumps to `$A200`, the debugger's address
     in Apple's `DEBUG` build and the middle of an instruction in 1.1.
-- `130` builds the 1.3 source as Apple printed it, loading at `$5000`. No 1.3 binary is known, so this build is
-  unchecked.
+- `130` builds 1.3, which loads at `$5000`. Apple's source, both the printed one and the files on a 1.3 disk, has one
+  call that the disk's `SOS.INTERP` lacks: before each prompt it also strips the program's prefix of a file name.
 
-With `VERSION = 130`, `RUNTIME = 1` and `DEBUG = 1` select Apple's run-time and debugger variants. They assemble,
-but nothing exists to check them against; digests pin them, and the root rejects any other combination.
+With `VERSION = 130`, `RUNTIME = 1` and `DEBUG = 1` select Apple's run-time and debugger variants, as printed. They
+assemble, but nothing exists to check them against; digests pin them, and the root rejects any other combination.
 
 Where the PDF's reformatting stretched the spaces in four error messages and in the sign-on, the source follows the
 bytes. Its comments note what Apple's code does as found, among others: engineering-notation PRINT USING fills one
@@ -113,8 +113,8 @@ The BASIC library (`Retrocore.Basic`) reads Business BASIC programs as the `busi
   tokens and a zero; a zero length ends the program. BASIC's pointers are two bytes in its zero page (`$1A00`) with an
   X-byte in `$1600` beside each high byte, and their pages stay from `$02` to `$81`, so the program runs on from one
   bank pair into the next. The library reads them as flat addresses, through the X-bytes.
-- **In files.** A program file (SOS type `$09`) is two bytes, which 1.1 sets to the program's length and 1.23
-  leaves zero and ignores, then the program as it lies in memory.
+- **In files.** A program file (SOS type `$09`) is two bytes, which 1.1 sets to the program's length and later
+  ones leave zero and ignore, then the program as it lies in memory.
 - **As text.** Reserved words are one-byte tokens, or `$FF` and a token from a second list for the functions and words
   such as `THEN` and `TO`. The tokenizer is BASIC's `Tokenize` (Apple's `CRUNCH`): a word is reserved only with a
   separator (not a letter, digit or period) before and after it, so names may hold reserved words, as `PRINTER` does;
@@ -134,16 +134,17 @@ runs puts BASIC back at its prompt first.
 between separators, so `PRINTER` stays a name. Hover gives each word's help and a variable's type (`&` is a long
 integer), and diagnostics, go to definition, references, completion, the outline and **Retrocore: Renumber BASIC
 Program** work as they do for the other BASICs. Names are significant in full, dots included; the name after
-`EXFN.` is a function in an invoked module, not a variable. A number that runs into a word, as in `IF A=1THEN 20`,
+`EXFN.` is a function in an invoked module, not a variable. The words are 1.3's, so `PROGPREFIX$` is one, which 1.23
+takes for a variable. A number that runs into a word, as in `IF A=1THEN 20`,
 gets a warning: BASIC needs a separator before the word, so it reads the variable `THEN20`.
 
 ## Debugging
 
-Business BASIC 1.23 and 1.1 both debug; the debugger recognizes the version in memory by its bytes. The interpreter
-maps where SOS loaded it, at `$5200` (1.1 at `$5500`) in the bank the `$2000-$9FFF` window shows while BASIC runs. A
-breakpoint can be set in its source before the disk boots, and stops once the code is there: one on
-`ExecuteStatement` (Apple's `GONE`) in `B3ListD.asm` stops before every statement BASIC runs. A name both
-versions define, in an expression or a function breakpoint, is that of the version last in memory, and 1.23's before
+Business BASIC 1.23, 1.1 and 1.3 all debug; the debugger recognizes the version in memory by its bytes. The interpreter
+maps where SOS loaded it, at `$5200` (1.1 at `$5500`, 1.3 at `$5000`) in the bank the `$2000-$9FFF` window shows
+while BASIC runs. A breakpoint can be set in its source before the disk boots, and stops once the code is there: one on
+`ExecuteStatement` (Apple's `GONE`) in `B3ListD.asm` stops before every statement BASIC runs. A name several versions
+define, in an expression or a function breakpoint, is that of the version last in memory, and 1.23's before
 any is.
 
 Once Business BASIC is in memory, the debugger shows a **BASIC** thread, as it does for AppleSoft:
@@ -174,10 +175,11 @@ on, the console takes every key, CONTROL-C too, for it; RUN turns it off.
 `BusinessBasicDialectTests` checks the reserved words against the source's tables, the tokenizer, and that every program
 on the 1.23 disk lists and tokenizes back. `BusinessBasicSourceTests` pins the five builds by digest, so no disk is
 needed. `Apple3BusinessBasicTests` boots each version from a SOS disk built from the SDK's sources, and checks that the
-debugger finds that version's hooks and source, its error message, the program and a variable. With Apple's Business
-BASIC disks, 1.23's and 1.1's (`Apple3BusBasic1.23.dsk` and `Apple3BusBasic.dsk` in `RETROCORE_APPLE3_DISKS` or
-`%USERPROFILE%\Retrocore\apple3-disks`), it also compares those builds byte for byte with the disks' `SOS.INTERP` and
+debugger finds that version's hooks and source, its error message, the program and a variable. With the
+Business BASIC disks, 1.23's, 1.1's and 1.3's (`Apple3BusBasic1.23.dsk`, `Apple3BusBasic.dsk` and
+`APPLE-3-WAP-bsb-19a.dsk` in `RETROCORE_APPLE3_DISKS` or `%USERPROFILE%\Retrocore\apple3-disks`),
+`BusinessBasicSourceTests` also compares those builds byte for byte with the disks' `SOS.INTERP` and
 names the first difference. The documentation lint runs over the sources as the editor does. With the 1.23 disk, or
-the one `RETROCORE_APPLE3_BUSINESS_BASIC` names, such as 1.1's, `tools/Test-Apple3Dap.mjs` boots it and stops at
+the one `RETROCORE_APPLE3_BUSINESS_BASIC` names, such as 1.1's or 1.3's, `tools/Test-Apple3Dap.mjs` boots it and stops at
 `ExecuteStatement` as `HELLO` runs, and `tools/Test-BusinessBasicDap.mjs` types a program at the prompt and debugs it
 on the BASIC thread.

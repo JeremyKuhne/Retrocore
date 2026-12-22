@@ -268,6 +268,7 @@ EXFN.|b|EXFN.name [(argument [, argument ...])]|Calls a function in an invoked m
 EXFN%.|b|EXFN%.name [(argument [, argument ...])]|Calls a function in an invoked module and gives the integer it returns; the arguments are passed as PERFORM passes them.
 OUTREC|b|OUTREC / OUTREC = n|The column LIST wraps program lines at, 0 for none; assigning it sets the column.
 INDENT|b|INDENT / INDENT = n|How many spaces LIST indents each level of FOR loop by; assigning it sets the number.
+PROGPREFIX$|b|PROGPREFIX$ / PROGPREFIX$ = path|The program's prefix, as a string, in Business BASIC 1.3; assigning it sets the prefix.
 SUB$(|b|SUB$(s$, start [, length]) = t$|Writes t$'s characters over s$'s from position start on, at most length of them; s$ grows, padded with spaces, when they run past its end.
 OFF|b|OFF ERR / OFF KBD / OFF EOF# n|Turns off the ON ERR, ON KBD or ON EOF# handler.
 NORMAL|b|NORMAL|Sets normal video.

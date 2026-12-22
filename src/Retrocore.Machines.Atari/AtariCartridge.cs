@@ -22,6 +22,9 @@ public sealed class AtariCartridge
     private readonly byte[] _rom;
     private int _bank;
 
+    // Bounty Bob's second bank, at $9000.
+    private int _upperBank;
+
     /// <summary>
     ///  Constructs a cartridge from its ROM.
     /// </summary>
@@ -110,8 +113,14 @@ public sealed class AtariCartridge
     /// </summary>
     public void Reset()
     {
-        _bank = 0;
-        Rd4 = Type is AtariCartridgeType.Standard16 or AtariCartridgeType.Right8 || IsXegs;
+        // Every bank of SpartaDOS X starts it; MAME's powers on in this one.
+        _bank = IsSpartaDos ? 7 : 0;
+        _upperBank = 0;
+        Rd4 = IsXegs || Type is AtariCartridgeType.Standard16
+            or AtariCartridgeType.Right8
+            or AtariCartridgeType.Blizzard16
+            or AtariCartridgeType.BountyBob;
+
         Rd5 = Type != AtariCartridgeType.Right8;
     }
 
@@ -127,12 +136,50 @@ public sealed class AtariCartridge
         return Type switch
         {
             AtariCartridgeType.Standard8 or AtariCartridgeType.Right8 => _rom[offset],
-            AtariCartridgeType.Standard16 => _rom[address - 0x8000],
+            AtariCartridgeType.Standard16 or AtariCartridgeType.Blizzard16 => _rom[address - 0x8000],
             AtariCartridgeType.Oss8 or AtariCartridgeType.Oss091 => (address & 0x1000) == 0
                 ? _rom[(address & 0x0FFF) | (_bank << 12)]
                 : _rom[address & 0x0FFF],
+            AtariCartridgeType.Oss034 or AtariCartridgeType.Oss043 => ReadTwoChips(address),
+            AtariCartridgeType.BountyBob when high => _rom[0x8000 + offset],
+            AtariCartridgeType.BountyBob => (address & 0x1000) == 0
+                ? _rom[(_bank << 12) | offset]
+                : _rom[0x4000 | (_upperBank << 12) | (address & 0x0FFF)],
+            _ when IsSic => _rom[(_bank << 14) | (address & 0x3FFF)],
             _ when IsXegs => high ? _rom[_rom.Length - 0x2000 + offset] : _rom[(_bank << 13) + offset],
             _ => _rom[(_bank << 13) + offset]
+        };
+    }
+
+    /// <summary>
+    ///  Notes an access to an address the cartridge maps, which switches Bounty Bob's banks.
+    /// </summary>
+    /// <param name="address">An address in <c>$8000-$BFFF</c>.</param>
+    public void Access(ushort address)
+    {
+        if (Type != AtariCartridgeType.BountyBob || (address & 0x2FFF) is not (>= 0x0FF6 and <= 0x0FF9)) { return; }
+        int bank = (address & 0x0FFF) - 0x0FF6;
+        if ((address & 0x1000) == 0) { _bank = bank; } else { _upperBank = bank; }
+    }
+
+    // The 034M's and 043M's two chips: the control page's A0 to A2 choose which drive the bus at $A000, and two at once
+    // AND. The two types have the same ROM but for the order of the middle 4 KB banks.
+    private byte ReadTwoChips(ushort address)
+    {
+        int offset = address & 0x0FFF;
+        if ((address & 0x1000) != 0) { return _rom[0x3000 | offset]; }
+        bool swapped = Type == AtariCartridgeType.Oss034;
+        byte first = _rom[offset];
+        byte second = _rom[(swapped ? 0x2000 : 0x1000) | offset];
+        byte third = _rom[(swapped ? 0x1000 : 0x2000) | offset];
+        return _bank switch
+        {
+            0 => first,
+            1 => (byte)(first & third),
+            3 or 7 => third,
+            4 => second,
+            5 => (byte)(second & third),
+            _ => 0xFF
         };
     }
 
@@ -159,6 +206,45 @@ public sealed class AtariCartridge
                 break;
             case AtariCartridgeType.Diamond64:
                 if ((low & 0xF0) == 0xD0) { Select((low & 0x08) == 0, (low ^ 7) & 7); }
+                break;
+            case AtariCartridgeType.SpartaDos64:
+                // $D5E8-$D5EB would show a cartridge plugged into this one's own slot: there is none.
+                if ((low & 0xF0) == 0xE0) { Select((low & 0x08) == 0, (low ^ 7) & 7); }
+                break;
+            case AtariCartridgeType.SpartaDos128:
+                if (low >= 0xE0) { Select((low & 0x08) == 0, ((low ^ 7) & 7) | ((low & 0x10) == 0 ? 8 : 0)); }
+                break;
+            case AtariCartridgeType.Turbosoft64:
+            case AtariCartridgeType.Turbosoft128:
+                Select((low & 0x10) == 0, low & (banks - 1));
+                break;
+            case AtariCartridgeType.Atrax128:
+                if (value is byte atrax) { Select((atrax & 0x80) == 0, atrax & 0x0F); }
+                break;
+            case AtariCartridgeType.Phoenix8:
+            case AtariCartridgeType.Blizzard16:
+                Rd4 = false;
+                Rd5 = false;
+                break;
+            case AtariCartridgeType.Ultracart32:
+                // Off, the next access is to the first bank again.
+                if (!Rd5) { Select(enabled: true, 0); }
+                else { Select(_bank != banks - 1, _bank + 1); }
+                break;
+            case AtariCartridgeType.Oss034:
+            case AtariCartridgeType.Oss043:
+                Select((low & 0x08) == 0, low & 7);
+                break;
+            case AtariCartridgeType.Sic128:
+            case AtariCartridgeType.Sic256:
+            case AtariCartridgeType.Sic512:
+                if (low < 0x20 && value is byte sic)
+                {
+                    _bank = sic & ((_rom.Length >> 14) - 1);
+                    Rd4 = (sic & 0x20) != 0;
+                    Rd5 = (sic & 0x40) == 0;
+                }
+
                 break;
             case AtariCartridgeType.Atarimax128:
                 if (low < 0x20) { Select(low < 0x10, low & 0x0F); }
@@ -205,6 +291,10 @@ public sealed class AtariCartridge
         or AtariCartridgeType.Xegs512
         or AtariCartridgeType.Xegs1024;
 
+    private bool IsSpartaDos => Type is AtariCartridgeType.SpartaDos64 or AtariCartridgeType.SpartaDos128;
+
+    private bool IsSic => Type is AtariCartridgeType.Sic128 or AtariCartridgeType.Sic256 or AtariCartridgeType.Sic512;
+
     private void Select(bool enabled, int bank)
     {
         Rd5 = enabled;
@@ -213,16 +303,27 @@ public sealed class AtariCartridge
 
     private static int ExpectedSize(AtariCartridgeType type) => type switch
     {
-        AtariCartridgeType.Standard8 or AtariCartridgeType.Right8 or AtariCartridgeType.Oss8 => 0x2000,
-        AtariCartridgeType.Standard16 or AtariCartridgeType.Oss091 => 0x4000,
-        AtariCartridgeType.Williams32 or AtariCartridgeType.Xegs32 => 0x8000,
+        AtariCartridgeType.Standard8
+            or AtariCartridgeType.Right8
+            or AtariCartridgeType.Oss8
+            or AtariCartridgeType.Phoenix8 => 0x2000,
+        AtariCartridgeType.Standard16
+            or AtariCartridgeType.Oss034
+            or AtariCartridgeType.Oss043
+            or AtariCartridgeType.Oss091
+            or AtariCartridgeType.Blizzard16 => 0x4000,
+        AtariCartridgeType.Williams32 or AtariCartridgeType.Xegs32 or AtariCartridgeType.Ultracart32 => 0x8000,
+        AtariCartridgeType.BountyBob => 0xA000,
+        AtariCartridgeType.SpartaDos64 or AtariCartridgeType.Turbosoft64 => 0x10000,
         AtariCartridgeType.Williams64 => 0x10000,
         AtariCartridgeType.Express64 => 0x10000,
         AtariCartridgeType.Diamond64 => 0x10000,
         AtariCartridgeType.Xegs64 => 0x10000,
         AtariCartridgeType.Xegs128 or AtariCartridgeType.Atarimax128 => 0x20000,
-        AtariCartridgeType.Xegs256 => 0x40000,
-        AtariCartridgeType.Xegs512 => 0x80000,
+        AtariCartridgeType.SpartaDos128 or AtariCartridgeType.Turbosoft128 or AtariCartridgeType.Atrax128 => 0x20000,
+        AtariCartridgeType.Sic128 => 0x20000,
+        AtariCartridgeType.Xegs256 or AtariCartridgeType.Sic256 => 0x40000,
+        AtariCartridgeType.Xegs512 or AtariCartridgeType.Sic512 => 0x80000,
         _ => 0x100000
     };
 }

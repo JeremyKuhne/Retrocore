@@ -20,6 +20,11 @@ public enum AtariCartridgeType
     Standard16 = 2,
 
     /// <summary>
+    ///  OSS 034M, 16 KB in two chips: as <see cref="Oss043"/>, with its second and third 4 KB the other way around.
+    /// </summary>
+    Oss034 = 3,
+
+    /// <summary>
     ///  Williams 64 KB: eight 8 KB banks at <c>$A000</c>, chosen by an access to <c>$D500-$D507</c>; an access to
     ///  <c>$D508-$D50F</c> turns the cartridge off.
     /// </summary>
@@ -34,6 +39,11 @@ public enum AtariCartridgeType
     ///  Diamond 64 KB: as Express, at <c>$D5D0-$D5DF</c>.
     /// </summary>
     Diamond64 = 10,
+
+    /// <summary>
+    ///  SpartaDOS X 64 KB: as Express, at <c>$D5E0-$D5EF</c>.
+    /// </summary>
+    SpartaDos64 = 11,
 
     /// <summary>
     ///  XEGS 32 KB: a bank written to <c>$D5xx</c> at <c>$8000-$9FFF</c>, the last bank fixed at <c>$A000</c>.
@@ -55,6 +65,18 @@ public enum AtariCartridgeType
     ///  fixed at <c>$B000</c>.
     /// </summary>
     Oss091 = 15,
+
+    /// <summary>
+    ///  Atrax 128 KB: a write to <c>$D5xx</c> chooses one of sixteen banks at <c>$A000</c> by its low four bits, and
+    ///  turns the cartridge off with its high bit.
+    /// </summary>
+    Atrax128 = 17,
+
+    /// <summary>
+    ///  Bounty Bob Strikes Back!, 40 KB: at <c>$8000</c> and at <c>$9000</c>, one of four 4 KB banks each, chosen by an
+    ///  access to <c>$8FF6-$8FF9</c> and <c>$9FF6-$9FF9</c>; the last 8 KB is fixed at <c>$A000</c>.
+    /// </summary>
+    BountyBob = 18,
 
     /// <summary>
     ///  8 KB at <c>$8000-$9FFF</c> in the 800's right slot.
@@ -82,6 +104,17 @@ public enum AtariCartridgeType
     Xegs1024 = 25,
 
     /// <summary>
+    ///  Phoenix 8 KB at <c>$A000</c>: an access to <c>$D5xx</c> turns the cartridge off until the machine is powered on
+    ///  again.
+    /// </summary>
+    Phoenix8 = 39,
+
+    /// <summary>
+    ///  Blizzard 16 KB at <c>$8000</c>: turned off as <see cref="Phoenix8"/> is.
+    /// </summary>
+    Blizzard16 = 40,
+
+    /// <summary>
     ///  Atarimax 128 KB: sixteen banks at <c>$A000</c> chosen by an access to <c>$D500-$D50F</c>; <c>$D510-$D51F</c>
     ///  turns the cartridge off.
     /// </summary>
@@ -93,7 +126,52 @@ public enum AtariCartridgeType
     Atarimax1024 = 42,
 
     /// <summary>
+    ///  SpartaDOS X 128 KB: as <see cref="SpartaDos64"/>, whose addresses choose the upper eight banks, and
+    ///  <c>$D5F0-$D5FF</c> for the lower eight.
+    /// </summary>
+    SpartaDos128 = 43,
+
+    /// <summary>
     ///  OSS 8 KB: two 4 KB banks at <c>$A000</c>, the first fixed at <c>$B000</c>.
     /// </summary>
-    Oss8 = 44
+    Oss8 = 44,
+
+    /// <summary>
+    ///  OSS 043M, 16 KB in two chips: the last 4 KB fixed at <c>$B000</c>, and at <c>$A000</c> one of the others, or two
+    ///  at once, whose bytes AND together, chosen by an access to <c>$D5xx</c>.
+    /// </summary>
+    Oss043 = 45,
+
+    /// <summary>
+    ///  Turbosoft 64 KB: eight banks at <c>$A000</c>, chosen by an access to <c>$D500-$D50F</c>; <c>$D510-$D51F</c> turns
+    ///  the cartridge off.
+    /// </summary>
+    Turbosoft64 = 50,
+
+    /// <summary>
+    ///  Turbosoft 128 KB: sixteen banks.
+    /// </summary>
+    Turbosoft128 = 51,
+
+    /// <summary>
+    ///  Ultracart 32 KB: each access to <c>$D5xx</c> switches in the next of four banks at <c>$A000</c>, and the one after
+    ///  the last turns the cartridge off.
+    /// </summary>
+    Ultracart32 = 52,
+
+    /// <summary>
+    ///  SIC! 128 KB: a write to <c>$D500-$D51F</c> chooses a 16 KB bank by its low bits, maps it at <c>$8000-$9FFF</c>
+    ///  with bit 5, and unmaps it from <c>$A000-$BFFF</c> with bit 6. Its flash memory isn't written.
+    /// </summary>
+    Sic128 = 54,
+
+    /// <summary>
+    ///  SIC! 256 KB.
+    /// </summary>
+    Sic256 = 55,
+
+    /// <summary>
+    ///  SIC! 512 KB.
+    /// </summary>
+    Sic512 = 56
 }

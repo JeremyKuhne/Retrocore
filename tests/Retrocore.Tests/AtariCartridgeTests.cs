@@ -24,12 +24,15 @@ public class AtariCartridgeTests
     }
 
     // A cartridge's ROM from MAME's list, or inconclusive.
-    private static byte[] FromList(string set)
+    // The zip has the set's clones too, each in a folder of its name.
+    private static byte[] FromList(string set, string clone = "")
     {
         string zip = Path.Join(ExternalTestData.Root, "atari8-media", "extract", "a800", "a800", set + ".zip");
         if (!File.Exists(zip)) { Assert.Inconclusive($"MAME's {set} isn't at {zip}."); }
         using ZipArchive archive = ZipFile.OpenRead(zip);
-        ZipArchiveEntry entry = archive.Entries.First(e => e.Name.EndsWith(".rom", StringComparison.OrdinalIgnoreCase));
+        ZipArchiveEntry entry = archive.Entries.First(e => e.Length != 0
+            && (Path.GetDirectoryName(e.FullName) ?? "") == clone);
+
         using Stream stream = entry.Open();
         using MemoryStream memory = new();
         stream.CopyTo(memory);
@@ -109,6 +112,164 @@ public class AtariCartridgeTests
     }
 
     /// <summary>
+    ///  OSS's two-chip cartridges: an access chooses one of three 4 KB banks at <c>$A000</c> or two, which AND, and the
+    ///  034M's and 043M's differ only in the order of two of them.
+    /// </summary>
+    /// <param name="type">The hardware.</param>
+    /// <param name="second">The second 4 KB's place in the ROM.</param>
+    /// <param name="third">The third's.</param>
+    [TestMethod]
+    [DataRow(AtariCartridgeType.Oss043, 1, 2)]
+    [DataRow(AtariCartridgeType.Oss034, 2, 1)]
+    public void OssTwoChips(AtariCartridgeType type, int second, int third)
+    {
+        byte[] contents = [0xF0, 0x3C, 0x55, 0xC7];
+        byte[] rom = new byte[0x4000];
+        for (int i = 0; i < rom.Length; i++) { rom[i] = contents[i >> 12]; }
+        AtariCartridge cartridge = new(rom, type);
+        byte[] expected =
+        [
+            contents[0],
+            (byte)(contents[0] & contents[third]),
+            0xFF,
+            contents[third],
+            contents[second],
+            (byte)(contents[second] & contents[third]),
+            0xFF,
+            contents[third]
+        ];
+
+        cartridge.Read(0xA123).Should().Be(contents[0]);
+        for (int access = 0; access < 8; access++)
+        {
+            cartridge.Control((ushort)(0xD500 | access), value: null);
+            cartridge.Read(0xA123).Should().Be(expected[access], $"$D50{access} chooses it");
+            cartridge.Read(0xB123).Should().Be(contents[3], "the last 4 KB is fixed");
+            cartridge.Control((ushort)(0xD508 | access), value: null);
+            cartridge.Rd5.Should().BeFalse();
+        }
+    }
+
+    /// <summary>
+    ///  The types that choose 8 KB at <c>$A000</c> by the address accessed, or by the byte written.
+    /// </summary>
+    /// <param name="type">The hardware.</param>
+    /// <param name="size">The ROM's size.</param>
+    /// <param name="start">The bank at power-on.</param>
+    /// <param name="address">A control page address.</param>
+    /// <param name="value">The byte written there, or -1 for a read.</param>
+    /// <param name="bank">The bank it chooses, or -1 when it turns the cartridge off.</param>
+    [TestMethod]
+    [DataRow(AtariCartridgeType.SpartaDos64, 0x10000, 7, 0xD5E0, -1, 7)]
+    [DataRow(AtariCartridgeType.SpartaDos64, 0x10000, 7, 0xD5E5, 0, 2)]
+    [DataRow(AtariCartridgeType.SpartaDos64, 0x10000, 7, 0xD5E8, -1, -1)]
+    [DataRow(AtariCartridgeType.SpartaDos64, 0x10000, 7, 0xD5F1, -1, 7)]
+    [DataRow(AtariCartridgeType.SpartaDos128, 0x20000, 7, 0xD5E1, -1, 14)]
+    [DataRow(AtariCartridgeType.SpartaDos128, 0x20000, 7, 0xD5F1, 0, 6)]
+    [DataRow(AtariCartridgeType.SpartaDos128, 0x20000, 7, 0xD5FC, -1, -1)]
+    [DataRow(AtariCartridgeType.SpartaDos128, 0x20000, 7, 0xD501, -1, 7)]
+    [DataRow(AtariCartridgeType.Turbosoft64, 0x10000, 0, 0xD50D, -1, 5)]
+    [DataRow(AtariCartridgeType.Turbosoft128, 0x20000, 0, 0xD50D, 0, 13)]
+    [DataRow(AtariCartridgeType.Turbosoft128, 0x20000, 0, 0xD510, -1, -1)]
+    [DataRow(AtariCartridgeType.Atrax128, 0x20000, 0, 0xD533, 0x4D, 13)]
+    [DataRow(AtariCartridgeType.Atrax128, 0x20000, 0, 0xD50D, -1, 0)]
+    [DataRow(AtariCartridgeType.Atrax128, 0x20000, 0, 0xD500, 0x80, -1)]
+    public void ControlPageChoosesTheBank(AtariCartridgeType type, int size, int start, int address, int value, int bank)
+    {
+        AtariCartridge cartridge = new(Banks(size), type);
+        cartridge.Rd4.Should().BeFalse();
+        cartridge.Rd5.Should().BeTrue();
+        cartridge.Read(0xA000).Should().Be((byte)start);
+        bool changed = cartridge.Control((ushort)address, value < 0 ? null : (byte)value);
+        changed.Should().Be(bank < 0);
+        cartridge.Rd5.Should().Be(bank >= 0);
+        if (bank >= 0) { cartridge.Read(0xBFFF).Should().Be((byte)bank); }
+    }
+
+    /// <summary>
+    ///  Phoenix and Blizzard cartridges turn off at any access to the control page, and stay off until power-on.
+    /// </summary>
+    [TestMethod]
+    public void PhoenixAndBlizzardTurnOffForGood()
+    {
+        AtariCartridge blizzard = new(Banks(0x4000), AtariCartridgeType.Blizzard16);
+        blizzard.Read(0x8000).Should().Be(0);
+        blizzard.Read(0xA000).Should().Be(1);
+        foreach (AtariCartridge cartridge in new[] { blizzard, new(Banks(0x2000), AtariCartridgeType.Phoenix8) })
+        {
+            cartridge.Rd4.Should().Be(cartridge == blizzard);
+            cartridge.Rd5.Should().BeTrue();
+            cartridge.Control(0xD5C3, value: null).Should().BeTrue();
+            cartridge.Rd4.Should().BeFalse();
+            cartridge.Rd5.Should().BeFalse();
+            cartridge.Control(0xD500, 0).Should().BeFalse("nothing turns it on again");
+            cartridge.Reset();
+            cartridge.Rd5.Should().BeTrue();
+        }
+    }
+
+    /// <summary>
+    ///  Ultracart counts through its four banks, off, and the first again.
+    /// </summary>
+    [TestMethod]
+    public void UltracartCounts()
+    {
+        AtariCartridge cartridge = new(Banks(0x8000), AtariCartridgeType.Ultracart32);
+        for (int access = 0; access < 10; access++)
+        {
+            cartridge.Rd5.Should().Be(access % 5 != 4);
+            if (cartridge.Rd5) { cartridge.Read(0xA000).Should().Be((byte)(access % 5)); }
+            cartridge.Control(0xD500, value: null);
+        }
+    }
+
+    /// <summary>
+    ///  SIC! chooses 16 KB and maps each half by the byte written.
+    /// </summary>
+    /// <param name="type">The hardware.</param>
+    /// <param name="size">The ROM's size.</param>
+    /// <param name="bank">The bank chosen.</param>
+    [TestMethod]
+    [DataRow(AtariCartridgeType.Sic128, 0x20000, 5)]
+    [DataRow(AtariCartridgeType.Sic256, 0x40000, 13)]
+    [DataRow(AtariCartridgeType.Sic512, 0x80000, 29)]
+    public void SicMapsEachHalf(AtariCartridgeType type, int size, int bank)
+    {
+        AtariCartridge cartridge = new(Banks(size), type);
+        cartridge.Rd4.Should().BeFalse();
+        cartridge.Read(0xA000).Should().Be(1);
+        cartridge.Control(0xD520, 0x3D);
+        cartridge.Rd4.Should().BeFalse("it answers only at $D500-$D51F");
+        cartridge.Control(0xD51F, 0x3D);
+        cartridge.Rd4.Should().BeTrue();
+        cartridge.Rd5.Should().BeTrue();
+        cartridge.Read(0x8000).Should().Be((byte)(bank * 2));
+        cartridge.Read(0xA000).Should().Be((byte)((bank * 2) + 1));
+        cartridge.Control(0xD500, 0x40);
+        cartridge.Rd4.Should().BeFalse();
+        cartridge.Rd5.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  Bounty Bob's banks follow the CPU's accesses in the cartridge itself, and not the debugger's reads.
+    /// </summary>
+    [TestMethod]
+    public void BountyBobSwitchesInsideTheCartridge()
+    {
+        byte[] rom = new byte[0xA000];
+        for (int i = 0; i < rom.Length; i++) { rom[i] = (byte)(i >> 12); }
+        AtariBus bus = new AtariMachine(AtariMachineTests.Roms(), left: new(rom, AtariCartridgeType.BountyBob)).Bus;
+        (bus.Peek(0x8000), bus.Peek(0x9000), bus.Peek(0xA000), bus.Peek(0xBFFF)).Should().Be((0, 4, 8, 9));
+        _ = bus.Peek(0x8FF8);
+        bus.Peek(0x8000).Should().Be(0);
+        bus.Read(0x8FF8).Should().Be(2);
+        bus.Write(0x9FF9, 0);
+        _ = bus.Read(0x8FF5);
+        _ = bus.Read(0xAFF6);
+        (bus.Peek(0x8000), bus.Peek(0x9000), bus.Peek(0xA000), bus.Peek(0xBFFF)).Should().Be((2, 7, 8, 9));
+    }
+
+    /// <summary>
     ///  A <c>.car</c> file names its type in its header.
     /// </summary>
     [TestMethod]
@@ -146,6 +307,47 @@ public class AtariCartridgeTests
         byte[] frame = machine.RenderBitmap();
         for (int i = 0; i < frame.Length; i += 4) { colors.Add(BitConverter.ToUInt32(frame, i)); }
         colors.Count.Should().BeGreaterThan(2, "the game draws its screen");
+    }
+
+    /// <summary>
+    ///  Programs on the types that switch banks start: each has written its title in screen codes to the RAM.
+    /// </summary>
+    /// <param name="set">MAME's set name.</param>
+    /// <param name="clone">The name of the clone in the set's zip, or empty for the set itself.</param>
+    /// <param name="type">The cartridge's hardware.</param>
+    /// <param name="text">What it shows.</param>
+    [TestMethod]
+    [DataRow("action36", "", AtariCartridgeType.Oss091, "ACTION! (c)1983 ACS")]
+    [DataRow("action36", "action36a", AtariCartridgeType.Oss034, "ACTION! (c)1983 ACS")]
+    [DataRow("action36", "action35", AtariCartridgeType.Oss043, "ACTION! (c)1983 ACS")]
+    [DataRow("bxl103", "bxl102", AtariCartridgeType.Oss034, "Version 1.02")]
+    [DataRow("bxl103", "bxl102a", AtariCartridgeType.Oss043, "Version 1.02")]
+    [DataRow("mac65102", "", AtariCartridgeType.Oss034, "Version 1.02")]
+    [DataRow("mac65102", "mac65100", AtariCartridgeType.Oss043, "Version 1.00")]
+    [DataRow("spart422", "", AtariCartridgeType.SpartaDos64, "SpartaDOS X 4.22")]
+    [DataRow("spart447", "", AtariCartridgeType.SpartaDos128, "SpartaDOS X 4.47")]
+    [DataRow("microcal", "", AtariCartridgeType.Ultracart32, "MICROCALC")]
+    [DataRow("turboblz", "", AtariCartridgeType.Blizzard16, "MICROLOADER")]
+    [DataRow("turbod1", "", AtariCartridgeType.Turbosoft128, "VAQUERO")]
+    [DataRow("bbsb", "", AtariCartridgeType.BountyBob, "1984 BY BIG FIVE")]
+    [DataRow("sprcart", "", AtariCartridgeType.Blizzard16, "CARTRIDGE OFF")]
+    public void ProgramsStart(string set, string clone, AtariCartridgeType type, string text)
+    {
+        AtariMachine machine = new(AtariMachineTests.Roms(), left: new(FromList(set, clone), type));
+        machine.RunFor(TimeSpan.FromSeconds(12));
+
+        // A character's screen code puts the control characters after the capitals; its high bits are color or inverse.
+        char[] ram = new char[0x8000];
+        for (int address = 0; address < ram.Length; address++)
+        {
+            int code = machine.Bus.Peek((ushort)address) & 0x7F;
+            if (code < 0x40) { code += 0x20; }
+            else if (code < 0x60) { code -= 0x40; }
+
+            ram[address] = (char)code;
+        }
+
+        new string(ram).Should().Contain(text);
     }
 
     /// <summary>

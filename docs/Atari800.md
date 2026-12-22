@@ -67,8 +67,9 @@ locking or unlocking it is a change to save; an `.xfd` has no header, so its dis
 (`.xex`) boots from a disk, or a tape, built for it.
 
 **Cartridges.** 8K and 16K cartridges, the 800's right cartridge, and the bank-switched kinds a `.car` header names:
-Williams, Express, Diamond, OSS, XEGS and Atarimax. Unknown `.car` hardware is refused. Cartridges are launch inputs
-here; their bank state is not saved back.
+Williams, Express, Diamond, Turbosoft, OSS, SpartaDOS X, Atrax, XEGS, Atarimax, SIC!, Phoenix, Blizzard, Ultracart and
+Bounty Bob Strikes Back!. Unknown `.car` hardware is refused. Cartridges are launch inputs here; their bank state is not
+saved back.
 
 ## ROMs
 

@@ -144,6 +144,7 @@ Hardware details, system sources, media formats, and launch options are covered 
   [Commodore 128](docs/C128.md) ·
   [BBC Micro Model B and Model A](docs/BbcMicro.md) ·
   [Atari 400, 800, XL and XE](docs/Atari800.md) · [Ohio Scientific Model 400](docs/Osi400.md)
+- **WDC 65C816:** [Apple IIgs](docs/AppleIIgs.md)
 - **Zilog Z80:** [TRS-80 Model I](docs/Trs80ModelI.md) ·
   [TRS-80 Model III, 4, and 4P, and Model II, 12, and 16 (Z80 side)](docs/Trs80Model3And2.md) ·
   [Kaypro II and 4](docs/Kaypro.md) · [ColecoVision](docs/ColecoVision.md) and [Coleco Adam](docs/ColecoAdam.md) ·
@@ -156,8 +157,8 @@ Hardware details, system sources, media formats, and launch options are covered 
 
 The Lisa 2, ColecoVision and Coleco Adam are in both Start Machine catalogs. The Lisa builds all its chips from SDK
 sources when no dump folder is named and no complete set is cached; the ColecoVision does the same for OS7, NTSC or PAL,
-and the Adam for every chip: OS7, EOS, SmartWriter and the 6801s' firmware. The Macintosh 128K, 512K, 512K enhanced and Plus are in both
-too, and need dumps of their ROMs.
+and the Adam for every chip: OS7, EOS, SmartWriter and the 6801s' firmware. The Apple IIgs and the Macintosh 128K, 512K,
+512K enhanced and Plus are in both too, and need dumps of their ROMs.
 
 ## Documentation
 

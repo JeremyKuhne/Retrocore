@@ -2075,6 +2075,7 @@ internal sealed partial class MachinePane : ScrollViewer
             "apple3" => "Audio output (speaker and DAC)",
             "vic20" => "Audio output (VIC sound)",
             "c64" or "c128" => "Audio output (SID sound)",
+            "apple2gs" => "Audio output (speaker and Ensoniq 5503)",
             "kaypro2" => "Audio output (keyboard speaker)",
             "lisa" or "mac128k" or "mac512k" or "macplus" => "Audio output (speaker)",
             "colecovision" or "adam" => "Audio output (SN76489A sound)",

@@ -7,14 +7,16 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  The classic Macintosh's disk drives on the IWM: the one inside, and another that can be plugged in, both 400K on
-///  the 128K and 512K and 800K on the 512K enhanced and the Plus.
+///  The classic Macintosh's disk drives on the IWM: the one inside, another that can be plugged in, and the
+///  Macintosh SE's second internal drive. They are 400K on the 128K and 512K, and 800K on the later models.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The IWM's first drive is the internal one and its second the external one, both on its phases and on the SEL line
 ///   from the VIA's PA5 (<em>Inside Macintosh</em>, "The Macintosh Hardware", second draft, 1985, "The Disk
-///   Interface"). Without an external drive its lines float to 1.
+///   Interface"). Without an external drive its lines float to 1. On the Macintosh SE the first is the lower or the
+///   upper internal drive, by the VIA's PA4 (<em>Guide to the Macintosh Family Hardware</em>, second edition, table
+///   4-3).
 ///  </para>
 /// </remarks>
 public sealed class MacDrives : IIwmDrives
@@ -22,25 +24,28 @@ public sealed class MacDrives : IIwmDrives
     // The least change of speed, in revolutions a minute, passed on to the drives.
     private const double SpeedStep = 0.1;
 
-    private static readonly ClockRate s_clock = ClockRate.FromHertz((int)MacintoshMachine.ClocksPerSecond);
-
+    private readonly ClockRate _clock;
     private readonly Iwm _iwm;
     private readonly Func<ulong> _now;
     private readonly MacFloppyDrive[] _drives;
     private int _phases;
     private int _enabled;
     private bool _select;
+    private bool _selectsUpper;
 
     /// <summary>
     ///  Creates the drives, empty, and puts them on the IWM.
     /// </summary>
     /// <param name="iwm">The IWM.</param>
-    /// <param name="now">Gets the 68000 clock.</param>
+    /// <param name="now">Gets the IWM's clock.</param>
+    /// <param name="clock">The rate of the IWM's clock.</param>
     /// <param name="isDoubleSided">Whether they are the 800K drives, else the 400K ones.</param>
-    internal MacDrives(Iwm iwm, Func<ulong> now, bool isDoubleSided)
+    /// <param name="hasUpper">Whether there is a place for a second internal drive, as in the Macintosh SE.</param>
+    internal MacDrives(Iwm iwm, Func<ulong> now, ClockRate clock, bool isDoubleSided, bool hasUpper)
     {
         _iwm = iwm;
         _now = now;
+        _clock = clock;
         string inside = isDoubleSided
             ? "3½-inch 800K floppy drive, two sides, 80 tracks"
             : "3½-inch 400K floppy drive, one side, 80 tracks";
@@ -56,8 +61,16 @@ public sealed class MacDrives : IIwmDrives
             Create(kind, "disk2", "External drive", outside)
         ];
 
+        if (hasUpper) { _drives = [.. _drives, Create(kind, "disk3", "Upper internal drive", inside)]; }
+
         iwm.Drives = this;
     }
+
+    /// <summary>
+    ///  Gets the drives there are: the internal one, the external one if it is plugged in, and the upper internal one
+    ///  if the computer has it.
+    /// </summary>
+    public IEnumerable<MacFloppyDrive> Present => _drives.Where((_, i) => i == 0 || (i == 1 ? HasExternal : HasUpper));
 
     /// <summary>
     ///  Gets the internal drive.
@@ -68,6 +81,28 @@ public sealed class MacDrives : IIwmDrives
     ///  Gets the external drive, which the computer finds only if <see cref="HasExternal"/>.
     /// </summary>
     public MacFloppyDrive External => _drives[1];
+
+    /// <summary>
+    ///  Gets the Macintosh SE's second internal drive, above the first, or null on the others. The computer finds it
+    ///  only if <see cref="HasUpper"/>.
+    /// </summary>
+    public MacFloppyDrive? Upper => _drives.Length > 2 ? _drives[2] : null;
+
+    /// <summary>
+    ///  Gets or sets whether the Macintosh SE has its second internal drive.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The computer has no place for one.</exception>
+    public bool HasUpper
+    {
+        get;
+        set
+        {
+            if (value && Upper is null) { throw new InvalidOperationException("There is no place for the drive."); }
+            Run();
+            field = value;
+            SetLines();
+        }
+    }
 
     /// <summary>
     ///  Gets or sets whether the external drive is plugged in.
@@ -128,6 +163,18 @@ public sealed class MacDrives : IIwmDrives
     }
 
     /// <summary>
+    ///  Sets which internal drive the Macintosh SE's gate array gives the internal drive's enable to.
+    /// </summary>
+    /// <param name="upper">Whether it is the upper one.</param>
+    internal void SelectUpper(bool upper)
+    {
+        if (upper == _selectsUpper) { return; }
+        Run();
+        _selectsUpper = upper;
+        SetLines();
+    }
+
+    /// <summary>
     ///  Sets the speed of the motors.
     /// </summary>
     /// <param name="speed">The speed, in revolutions a minute.</param>
@@ -151,10 +198,11 @@ public sealed class MacDrives : IIwmDrives
     internal bool IsEnabled(MacFloppyDrive drive) => drive == Enabled;
 
     private MacFloppyDrive Create(SonyDriveKind kind, string id, string name, string description) =>
-        new(this, new SonyDrive(s_clock, kind), id, name, description);
+        new(this, new SonyDrive(_clock, kind), id, name, description);
 
     private MacFloppyDrive? Enabled => _enabled switch
     {
+        1 when _selectsUpper => HasUpper ? Upper : null,
         1 => Internal,
         2 when HasExternal => External,
         _ => null

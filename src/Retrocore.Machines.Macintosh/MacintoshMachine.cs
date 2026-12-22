@@ -9,8 +9,9 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  The Macintosh 128K, 512K, 512K enhanced and Plus: the 68000 on the <see cref="ClassicMacBus"/>, with its memory, screen, timing,
-///  interrupts, real-time clock, sound, keyboard, mouse, disk drives and serial ports, and the Plus's SCSI port.
+///  The Macintosh 128K, 512K, 512K enhanced, Plus and SE: the 68000 on the <see cref="MacBus"/>, with its memory,
+///  screen, timing, interrupts, real-time clock, sound, keyboard, mouse, disk drives and serial ports, and the Plus's
+///  and the SE's SCSI port.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -50,13 +51,22 @@ public sealed class MacintoshMachine
     /// <param name="model">The model.</param>
     /// <param name="rom">Its ROM, high byte first, copied.</param>
     /// <param name="ramSize">The size of its memory, in bytes, or null for the model's own.</param>
-    /// <exception cref="ArgumentException"><paramref name="rom"/> is not the model's size.</exception>
+    /// <param name="transceiver">
+    ///  The firmware of the Macintosh SE's Apple Desktop Bus transceiver, 1K, copied; empty for the others.
+    /// </param>
+    /// <exception cref="ArgumentException">
+    ///  <paramref name="rom"/> is not the model's size, or <paramref name="transceiver"/> is not its firmware.
+    /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">The model doesn't take <paramref name="ramSize"/>.</exception>
-    public MacintoshMachine(MacModel model, ReadOnlySpan<byte> rom, int? ramSize = null)
+    public MacintoshMachine(
+        MacModel model,
+        ReadOnlySpan<byte> rom,
+        int? ramSize = null,
+        ReadOnlySpan<byte> transceiver = default)
     {
         Model = model;
-        Bus = new ClassicMacBus(model, rom, ramSize);
-        Processor = new M68000Processor<ClassicMacBus>(Bus);
+        Bus = new MacBus(model, rom, ramSize, transceiver);
+        Processor = new M68000Processor<MacBus>(Bus);
         Processor.Reset();
     }
 
@@ -68,12 +78,12 @@ public sealed class MacintoshMachine
     /// <summary>
     ///  Gets the logic board.
     /// </summary>
-    public ClassicMacBus Bus { get; }
+    public MacBus Bus { get; }
 
     /// <summary>
     ///  Gets the 68000.
     /// </summary>
-    public M68000Processor<ClassicMacBus> Processor { get; }
+    public M68000Processor<MacBus> Processor { get; }
 
     /// <summary>
     ///  Gets the 68000 clocks since power-up, at which the next step starts.
@@ -98,6 +108,18 @@ public sealed class MacintoshMachine
         Processor.InterruptLevel = Bus.InterruptLevel;
         Processor.Step();
         _clock = _start + Processor.Clocks;
+        if (Bus.HeldClocks != 0) { Hold(Bus.HeldClocks); }
+    }
+
+    // Runs the board on while the last cycle is held, line by line, so that the VIA sees the vertical syncs.
+    private void Hold(ulong clocks)
+    {
+        _start += clocks;
+        for (ulong end = _clock + clocks; _clock < end;)
+        {
+            _clock = Math.Min(end, _clock + MacVideo.ClocksPerLine);
+            Bus.RunTo(_clock);
+        }
     }
 
     /// <summary>
@@ -209,7 +231,7 @@ public sealed class MacintoshMachine
     }
 
     /// <summary>
-    ///  Reads the byte the 68000 would read at an address, without side effects (see <see cref="ClassicMacBus.Peek"/>).
+    ///  Reads the byte the 68000 would read at an address, without side effects (see <see cref="MacBus.Peek"/>).
     /// </summary>
     /// <param name="address">The address; the low 24 bits are used.</param>
     /// <returns>The byte.</returns>
@@ -228,9 +250,8 @@ public sealed class MacintoshMachine
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    IReadOnlyList<IDevice> IMachine.Devices => Bus.Drives.HasExternal
-        ? [Bus.Drives.Internal, Bus.Drives.External, .. Bus.HardDisks, Bus.ModemPort.Device, Bus.PrinterPort.Device]
-        : [Bus.Drives.Internal, .. Bus.HardDisks, Bus.ModemPort.Device, Bus.PrinterPort.Device];
+    IReadOnlyList<IDevice> IMachine.Devices =>
+        [.. Bus.Drives.Present, .. Bus.HardDisks, Bus.ModemPort.Device, Bus.PrinterPort.Device];
 
     /// <inheritdoc/>
     void IMachine.StepCycle() => Step();

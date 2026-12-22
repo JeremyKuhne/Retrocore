@@ -389,30 +389,56 @@ public sealed partial class W65C816DisassemblyTests
     }
 
     /// <summary>
-    ///  The stopped mode does not carry into a following instruction; even skipping it cannot infer a start.
+    ///  The stopped mode carries from the program counter through the instructions that follow it, as they change it,
+    ///  and is unknown again where the code before does not lead.
     /// </summary>
+    /// <param name="code">The code at the program counter, whose P is $30, in hex.</param>
+    /// <param name="emulation">Whether the CPU is in emulation mode there.</param>
+    /// <param name="expected">The last instruction, or null when its width is unknown.</param>
     [TestMethod]
-    public void LiveModeDoesNotCarryPastTheStoppedProgramCounter()
+    [DataRow("EA A9 34", false, "LDA #$34")]
+    [DataRow("C2 20 A9 34 12", false, "LDA #$1234")]
+    [DataRow("C2 20 A2 34", false, "LDX #$34")]
+    [DataRow("C2 30 A2 34 12", false, "LDX #$1234")]
+    [DataRow("C2 30 E2 20 A9 34", false, "LDA #$34")]
+    [DataRow("C2 30 E2 20 A2 34 12", false, "LDX #$1234")]
+    [DataRow("C2 30 20 00 80 A9 34 12", false, "LDA #$1234")]
+    [DataRow("C2 30 A9 34", true, "LDA #$34")]
+    [DataRow("18 FB C2 30 A9 34 12", true, "LDA #$1234")]
+    [DataRow("C2 30 18 FB A9 34 12", false, "LDA #$1234")]
+    [DataRow("C2 30 38 FB A9 34", false, "LDA #$34")]
+    [DataRow("C2 30 38 FB 18 FB A9 34", false, "LDA #$34")]
+    [DataRow("C2 30 18 EA FB A9 34", false, null)]
+    [DataRow("C2 30 28 A9 34", false, null)]
+    [DataRow("C2 30 28 E2 20 A9 34", false, "LDA #$34")]
+    [DataRow("28 C2 30 A9 34 12", false, "LDA #$1234")]
+    [DataRow("28 C2 30 A9 34", true, "LDA #$34")]
+    [DataRow("C2 30 60 A9 34", false, null)]
+    [DataRow("C2 30 80 02 A2 34", false, null)]
+    [DataRow("C2 30 5C 00 80 12 A9 34", false, null)]
+    public void LiveModeCarriesThroughTheCodeThatFollows(string code, bool emulation, string? expected)
     {
         using DapTestClient client = new();
-        BankedTarget target = Attach(client, 0x128000, status: 0x24, emulation: false);
-        target.Bytes[0x128000] = 0xC2;
-        target.Bytes[0x128001] = 0x20;
-        target.Bytes[0x128002] = 0xA9;
+        BankedTarget target = Attach(client, 0x128000, status: 0x30, emulation);
+        target.Fill = 0xDB;
+        byte[] bytes = Convert.FromHexString(code.Replace(" ", ""));
+        for (int offset = 0; offset < bytes.Length; offset++)
+        {
+            target.Bytes[0x128000u + (uint)offset] = bytes[offset];
+        }
 
-        JsonObject[] list = Disassemble(client, 0x128000, count: 3);
-        list.Should().HaveCount(3);
-        list[0].String("instruction").Should().Be("REP #$20");
-        list[1].String("address").Should().Be("0x128002");
-        list[1].String("presentationHint").Should().Be("invalid");
-        list[2].String("presentationHint").Should().Be("invalid");
-        target.Reads.Should().Equal(0x128000u, 0x128001u, 0x128002u);
+        JsonObject[] list = [.. Disassemble(client, 0x128000, count: 10)
+            .TakeWhile(row => row.String("presentationHint") != "invalid" && row.String("instruction") != "STP")];
 
-        target.Reads.Clear();
-        list = Disassemble(client, 0x128000, count: 2, instructionOffset: 2);
-        list.Should().HaveCount(2);
-        list.Should().OnlyContain(row => row.String("presentationHint") == "invalid");
-        target.Reads.Should().Equal(0x128000u, 0x128001u, 0x128002u);
+        if (expected is not null)
+        {
+            list[^1].String("instruction").Should().Be(expected);
+            return;
+        }
+
+        list.Should().NotContain(row => (row.String("instruction") ?? "").Contains("34"));
+        JsonObject skipped = Disassemble(client, 0x128000, count: 1, instructionOffset: list.Length).Single();
+        skipped.String("presentationHint").Should().Be("invalid");
     }
 
     /// <summary>

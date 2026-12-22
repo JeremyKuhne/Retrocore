@@ -11,10 +11,10 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The board the Macintosh 128K and 512K share: its decoding, its cycles' lengths and its chips' wiring, from the
-///  sources <see cref="ClassicMacBus"/> gives.
+///  sources <see cref="MacBus"/> gives.
 /// </summary>
 [TestClass]
-public class ClassicMacBusTests
+public class MacBusTests
 {
     private const uint ViaBase = 0xEF_E1FE;
     private const uint ViaPortB = ViaBase;
@@ -38,7 +38,7 @@ public class ClassicMacBusTests
     [TestMethod]
     public void OverlayPutsTheRomAtZero()
     {
-        ClassicMacBus bus = new(MacModel.Mac128K, PatternRom());
+        MacBus bus = new(MacModel.Mac128K, PatternRom());
         bus.IsOverlaid.Should().BeTrue();
         bus.Area(0).Should().Be(MacMemoryArea.Rom);
         bus.Area(0x40_0000).Should().Be(MacMemoryArea.Rom);
@@ -78,7 +78,7 @@ public class ClassicMacBusTests
     [DataRow(0xF8_0000u, 0xFF_FFFFu, MacMemoryArea.None)]
     public void Decoding(uint first, uint last, MacMemoryArea area)
     {
-        ClassicMacBus bus = WithoutOverlay();
+        MacBus bus = WithoutOverlay();
         bus.Area(first).Should().Be(area);
         bus.Area(last).Should().Be(area);
         bus.Area(first | 0xFF00_0000).Should().Be(area, "the 68000 has 24 address lines");
@@ -94,7 +94,7 @@ public class ClassicMacBusTests
     public void MemoryAndRomRepeat(bool is512K)
     {
         MacModel model = is512K ? MacModel.Mac512K : MacModel.Mac128K;
-        ClassicMacBus bus = WithoutOverlay(model);
+        MacBus bus = WithoutOverlay(model);
         WriteWord(bus, 0x10, 0xBEEF);
         ReadWord(bus, 0x10 + (uint)model.RamSize).Should().Be(0xBEEF);
         ReadWord(bus, 0x10 + ((uint)model.RamSize / 2)).Should().Be(0);
@@ -109,7 +109,7 @@ public class ClassicMacBusTests
     [TestMethod]
     public void EveryCycleIsAnswered()
     {
-        ClassicMacBus bus = WithoutOverlay();
+        MacBus bus = WithoutOverlay();
         for (uint address = 0; address < 0x100_0000; address += 0x8_0000)
         {
             BusEnding expected = address < 0xE0_0000 ? BusEnding.Acknowledged : BusEnding.Peripheral;
@@ -147,7 +147,7 @@ public class ClassicMacBusTests
     [DataRow(349, 7, 3, 7)]
     public void CyclesWaitForTheirSlots(int clock, int ram, int rom, int scc)
     {
-        ClassicMacBus bus = WithoutOverlay();
+        MacBus bus = WithoutOverlay();
         bus.RunTo((ulong)((100 * MacVideo.ClocksPerLine) + clock));
         Wait(bus, 0x00_0000).Should().Be(ram);
         Wait(bus, 0x40_0000).Should().Be(rom);
@@ -169,7 +169,7 @@ public class ClassicMacBusTests
     [DataRow(1009, 11)]
     public void PeripheralCyclesWaitForE(int clock, int length)
     {
-        ClassicMacBus bus = WithoutOverlay();
+        MacBus bus = WithoutOverlay();
         bus.RunTo((ulong)clock);
         (4 + Wait(bus, ViaPortB)).Should().Be(length);
         (4 + Wait(bus, 0xF8_0000)).Should().Be(length);
@@ -191,7 +191,7 @@ public class ClassicMacBusTests
 
         static byte ReadTimerAt(ulong clock)
         {
-            ClassicMacBus bus = WithoutOverlay();
+            MacBus bus = WithoutOverlay();
             WriteByte(bus, ViaBase + (4 << 9), 0xFF);
             WriteByte(bus, ViaBase + (5 << 9), 0xFF);
             bus.RunTo(clock);
@@ -205,18 +205,19 @@ public class ClassicMacBusTests
     [TestMethod]
     public void OnlyTheSoundHoldsUpABlankLine()
     {
+        var video = new MacVideo(new byte[0x2_0000]);
         for (int line = 0; line < MacVideo.LinesPerFrame; line++)
         {
             int total = 0;
             for (int clock = 0; clock < MacVideo.ClocksPerLine; clock += MacVideo.SlotClocks)
             {
-                total += MacVideo.MemoryWait((ulong)((line * MacVideo.ClocksPerLine) + clock));
+                total += video.MemoryWait((ulong)((line * MacVideo.ClocksPerLine) + clock));
             }
 
             total.Should().Be(line < MacVideo.BlankLines ? 4 : 4 * 33, $"line {line}");
         }
 
-        MacVideo.MemoryWait(MacVideo.ClocksPerFrame - 1).Should().Be(5, "the next frame's first slot is the sound's");
+        video.MemoryWait(MacVideo.ClocksPerFrame - 1).Should().Be(5, "the next frame's first slot is the sound's");
     }
 
     /// <summary>
@@ -225,7 +226,7 @@ public class ClassicMacBusTests
     [TestMethod]
     public void BytesUseTheirHalfOfTheBus()
     {
-        ClassicMacBus bus = WithoutOverlay();
+        MacBus bus = WithoutOverlay();
         WriteWord(bus, 0x100, 0x1122);
         WriteByte(bus, 0x100, 0x33);
         ReadWord(bus, 0x100).Should().Be(0x3322);
@@ -245,7 +246,7 @@ public class ClassicMacBusTests
     [TestMethod]
     public void SccChannelsByAddress()
     {
-        ClassicMacBus bus = WithoutOverlay();
+        MacBus bus = WithoutOverlay();
         WriteByte(bus, SccWriteControlA, 12);
         WriteByte(bus, SccWriteControlA, 0x5A);
         WriteByte(bus, SccWriteControlB, 12);
@@ -264,7 +265,7 @@ public class ClassicMacBusTests
     [TestMethod]
     public void WordReadResetsTheScc()
     {
-        ClassicMacBus bus = WithoutOverlay();
+        MacBus bus = WithoutOverlay();
         WriteByte(bus, SccWriteControlB, 9);
         WriteByte(bus, SccWriteControlB, 0x02);
         bus.Scc.MasterInterruptControl.Should().Be(0x02);
@@ -280,7 +281,7 @@ public class ClassicMacBusTests
     [TestMethod]
     public void PhaseReadsInPhase()
     {
-        ClassicMacBus bus = WithoutOverlay();
+        MacBus bus = WithoutOverlay();
         (ReadWord(bus, 0xF0_0000) & 1).Should().Be(0);
         (ReadWord(bus, 0xF8_0000) & 1).Should().Be(1, "nothing drives it");
         bus.Peek(0xF0_0001).Should().Be(0xFE);
@@ -293,7 +294,7 @@ public class ClassicMacBusTests
     [TestMethod]
     public void InterruptLevels()
     {
-        ClassicMacBus bus = WithoutOverlay();
+        MacBus bus = WithoutOverlay();
         WriteByte(bus, ViaInterruptEnable, 0x82);
         bus.RunTo(MacVideo.ClocksPerFrame);
         WriteByte(bus, ViaInterruptFlags, 0x7F);
@@ -325,7 +326,7 @@ public class ClassicMacBusTests
     [TestMethod]
     public void ViaCountsTheEClock()
     {
-        ClassicMacBus bus = WithoutOverlay();
+        MacBus bus = WithoutOverlay();
         WriteByte(bus, ViaBase + (4 << 9), 0xFF);
         WriteByte(bus, ViaBase + (5 << 9), 0xFF);
         bus.RunTo(1_000);
@@ -342,7 +343,7 @@ public class ClassicMacBusTests
     [TestMethod]
     public void RealTimeClockOnPortB()
     {
-        ClassicMacBus bus = WithoutOverlay();
+        MacBus bus = WithoutOverlay();
         WriteByte(bus, ViaPortBDirection, 0x07);
         bus.RealTimeClock.Ram.Length.Should().Be(20);
         bus.RealTimeClock.Seconds = 0xFF;
@@ -370,7 +371,7 @@ public class ClassicMacBusTests
     [TestMethod]
     public void MouseLines()
     {
-        ClassicMacBus bus = new(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]);
+        MacBus bus = new(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]);
         (ReadByte(bus, ViaPortB) & 0x38).Should().Be(0x08);
         (ReadByte(bus, SccReadControlA) & 0x08).Should().Be(0x08);
         (ReadByte(bus, SccReadControlB) & 0x08).Should().Be(0x08);
@@ -394,7 +395,7 @@ public class ClassicMacBusTests
     [TestMethod]
     public void HorizontalBlankingOnPortB()
     {
-        ClassicMacBus bus = WithoutOverlay();
+        MacBus bus = WithoutOverlay();
         ulong line = 50 * MacVideo.ClocksPerLine;
         int shows = 0;
         for (ulong clock = 0; clock < MacVideo.ClocksPerLine; clock++)
@@ -407,7 +408,7 @@ public class ClassicMacBusTests
     }
 
     // Reads a register of the clock as the ROM does: the command's bits out, then the data's in, high bit first.
-    private static byte ReadClock(ClassicMacBus bus, byte command)
+    private static byte ReadClock(MacBus bus, byte command)
     {
         WriteByte(bus, ViaPortBDirection, 0x07);
         WriteByte(bus, ViaPortB, 0x00);
@@ -436,10 +437,10 @@ public class ClassicMacBusTests
     /// </summary>
     /// <param name="model">The model, or null for the 128K.</param>
     /// <returns>The board.</returns>
-    internal static ClassicMacBus WithoutOverlay(MacModel? model = null)
+    internal static MacBus WithoutOverlay(MacModel? model = null)
     {
         model ??= MacModel.Mac128K;
-        ClassicMacBus bus = new(model, PatternRom(model.RomSize));
+        MacBus bus = new(model, PatternRom(model.RomSize));
         WriteByte(bus, ViaPortADirection, 0x10);
         WriteByte(bus, ViaPortA, 0x00);
         bus.IsOverlaid.Should().BeFalse();
@@ -453,17 +454,17 @@ public class ClassicMacBusTests
         return rom;
     }
 
-    private static int Wait(ClassicMacBus bus, uint address) => bus.Write(address, s_word, 0).WaitClocks;
+    private static int Wait(MacBus bus, uint address) => bus.Write(address, s_word, 0).WaitClocks;
 
-    private static ushort ReadWord(ClassicMacBus bus, uint address)
+    private static ushort ReadWord(MacBus bus, uint address)
     {
         bus.Read(address, s_word, out ushort value);
         return value;
     }
 
-    private static void WriteWord(ClassicMacBus bus, uint address, ushort value) => bus.Write(address, s_word, value);
+    private static void WriteWord(MacBus bus, uint address, ushort value) => bus.Write(address, s_word, value);
 
-    private static byte ReadByte(ClassicMacBus bus, uint address)
+    private static byte ReadByte(MacBus bus, uint address)
     {
         bus.Read(address & ~1u, M68000BusAccess.ForByte(M68000FunctionCode.SupervisorData, address), out ushort value);
         return (byte)((address & 1) == 0 ? value >> 8 : value);
@@ -475,7 +476,7 @@ public class ClassicMacBusTests
     /// <param name="bus">The bus.</param>
     /// <param name="address">The address.</param>
     /// <param name="value">The byte.</param>
-    internal static void WriteByte(ClassicMacBus bus, uint address, byte value) => bus.Write(
+    internal static void WriteByte(MacBus bus, uint address, byte value) => bus.Write(
         address & ~1u,
         M68000BusAccess.ForByte(M68000FunctionCode.SupervisorData, address),
         (ushort)(value * 0x101));

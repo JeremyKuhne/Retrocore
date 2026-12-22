@@ -347,7 +347,8 @@ internal sealed partial class AtariDebugTarget
     ///   the ROM is a build of its source; Atari BASIC in the left cartridge slot debugs against <c>AtariBasic.asm</c>,
     ///   built for its revision, and only while that slot is mapped. The XL's OS, with the floating point package and the
     ///   self-test in it, debugs against <c>OsXl.asm</c> wherever its ROM is mapped, and its built-in BASIC as the
-    ///   cartridge does. Each drive's 6507 debugs against <c>Atari810.asm</c> or <c>Atari1050.asm</c>.
+    ///   cartridge does. DOS 2.0S debugs against <c>Dos2.asm</c> once a disk has booted it. Each drive's 6507 debugs
+    ///   against <c>Atari810.asm</c> or <c>Atari1050.asm</c>.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -391,6 +392,27 @@ internal sealed partial class AtariDebugTarget
             Assembler.AssemblyResult result = AtariSdkModules.AssembleBasic(sdk, basic);
             debug.Add(new SourceMapModule(result, AtariMemoryArea.LeftCartridge));
             SetBasic(result.Symbols);
+        }
+
+        // DOS runs from RAM, so its source applies only while memory holds the bytes it assembles to. Its menu comes and
+        // goes, so it is a module of its own.
+        if (File.Exists(Path.Join(sdk, "Dos2.asm")))
+        {
+            Assembler.AssemblyResult dos = AtariSdkModules.AssembleDos(sdk);
+            SourceMapModule whole = new(dos, AtariMemoryArea.Ram);
+            debug.Add(new RangeModule(
+                whole,
+                dos,
+                AtariMemoryArea.Ram,
+                AtariSdkModules.DosOrigin,
+                AtariSdkModules.DosMenuOrigin));
+
+            debug.Add(new RangeModule(
+                whole,
+                dos,
+                AtariMemoryArea.Ram,
+                AtariSdkModules.DosMenuOrigin,
+                AtariSdkModules.DosOrigin + AtariSdkModules.DosSize));
         }
 
         AddDriveFirmware(debug, sdk);

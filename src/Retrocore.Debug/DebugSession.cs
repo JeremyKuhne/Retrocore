@@ -52,6 +52,8 @@ internal sealed partial class DebugSession
         "lisa/mouse",
         "mac/mouse",
         "alto/mouse",
+        "apple2gs/key",
+        "apple2gs/mouse",
         "atari/pen"
     ];
 
@@ -1312,6 +1314,7 @@ internal sealed partial class DebugSession
             DebugMachines.Trs80Model1 => LaunchModelI(args, loads),
             DebugMachines.Trs80Model3 => LaunchModelIII(args, loads),
             DebugMachines.Trs80Model2 => LaunchModelII(args, loads),
+            DebugMachines.Apple2gs => LaunchApple2gs(args, loads),
             DebugMachines.Apple3 => Apple3DebugTarget.Launch(args),
             DebugMachines.Apple1 => LaunchApple1(args, loads || args.String("basic") is not null),
             DebugMachines.Coco => LaunchCoco(args, loads),
@@ -1738,6 +1741,14 @@ internal sealed partial class DebugSession
     {
         Trs80Model2DebugTarget target = Trs80Model2DebugTarget.Launch(args);
         target.Boot(args.Double("bootSeconds") ?? 0);
+        return target;
+    }
+
+    // A program calls the ROM's routines, which work once the firmware has started up, as on the Apple II.
+    private static Apple2gsDebugTarget LaunchApple2gs(JsonObject args, bool loads)
+    {
+        Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args);
+        target.Boot(args.Double("bootSeconds") ?? (loads ? 2 : 0), forProgram: loads);
         return target;
     }
 

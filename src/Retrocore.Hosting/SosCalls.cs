@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Globalization;
-
 namespace Retrocore.Hosting;
 
 /// <summary>
@@ -39,6 +37,17 @@ internal static class SosCalls
         "NEWLINE", "READ", "WRITE", "CLOSE", "FLUSH", "SET_MARK", "GET_MARK", "SET_EOF", "GET_EOF", "SET_LEVEL",
         "GET_LEVEL"
     ];
+
+    /// <summary>
+    ///  Gets SOS's calls, as breakpoints and log messages name them.
+    /// </summary>
+    public static SystemCallSet Set { get; } = new(
+        "sos",
+        "SOS",
+        "OPEN or $C8",
+        digits: 2,
+        takesAnyNumber: false,
+        Names());
 
     /// <summary>
     ///  Gets an SOS call's name.
@@ -129,27 +138,14 @@ internal static class SosCalls
         return ((xByte & 0x80) != 0 ? xByte : (byte)0, pointer);
     }
 
-    /// <summary>
-    ///  Reads an SOS call by its name, such as <c>OPEN</c> or <c>get file info</c>, or its number, such as
-    ///  <c>$C8</c>.
-    /// </summary>
-    /// <param name="text">The name or number.</param>
-    /// <returns>The call's number, or null when it names none.</returns>
-    public static byte? Parse(string text)
+    private static Dictionary<int, string> Names()
     {
-        string item = text.Trim();
-        if (item.StartsWith('$')
-            && byte.TryParse(item.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out byte number))
+        Dictionary<int, string> names = [];
+        for (int number = 0; number <= byte.MaxValue; number++)
         {
-            return Name(number) is null ? null : number;
+            if (Name((byte)number) is { } name) { names.Add(number, name); }
         }
 
-        string name = item.Replace(' ', '_').Replace('.', '_').ToUpperInvariant();
-        for (int call = 0x40; call <= 0xFF; call++)
-        {
-            if (Name((byte)call) == name) { return (byte)call; }
-        }
-
-        return null;
+        return names;
     }
 }

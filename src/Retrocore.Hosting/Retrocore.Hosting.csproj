@@ -29,6 +29,7 @@
     <ProjectReference Include="..\Retrocore.Machines.Trs80\Retrocore.Machines.Trs80.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Coleco\Retrocore.Machines.Coleco.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Kaypro\Retrocore.Machines.Kaypro.csproj" />
+    <ProjectReference Include="..\Retrocore.Machines.Apple2gs\Retrocore.Machines.Apple2gs.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Lisa\Retrocore.Machines.Lisa.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Macintosh\Retrocore.Machines.Macintosh.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Alto\Retrocore.Machines.Alto.csproj" />
@@ -108,6 +109,7 @@
     <None Include="..\Retrocore.Machines.Atari\Roms\OsXl\*.asm" Link="Sdk\Roms\Atari\OsXl\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Atari\Roms\FloatingPoint\*.asm" Link="Sdk\Roms\Atari\FloatingPoint\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Atari\Roms\AtariBasic\*.asm" Link="Sdk\Roms\Atari\AtariBasic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Atari\Roms\Dos2\*.asm" Link="Sdk\Roms\Atari\Dos2\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- The SDK's headers for projects, by major version: sdk/1/ is Sdk/1/, which a target's includes search, and its memory
          maps, which a target's build checks its program against. -->
     <None Include="..\..\sdk\**\*.inc" Link="Sdk\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

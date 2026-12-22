@@ -23,17 +23,23 @@ internal sealed partial class Apple2DebugTarget
         _controllers = new(states => _machine.Bus.GamePort.Apply(states));
     }
 
-    // The Retro Devices view's game port row: the controllers driving it, or why none can.
-    private HardwareRow GamePortRow()
+    private HardwareRow GamePortRow() => GamePortRow(_controllers);
+
+    /// <summary>
+    ///  Gets the Retro Devices view's row for an Apple II's game port: the controllers driving it, or why none can.
+    /// </summary>
+    /// <param name="controllers">What reads the controllers, or null when they are off.</param>
+    /// <returns>The row.</returns>
+    internal static HardwareRow GamePortRow(ControllerMonitor? controllers)
     {
         string value = "Controllers off";
-        if (_controllers?.Error is { } error)
+        if (controllers?.Error is { } error)
         {
             value = "No controllers: " + error;
         }
-        else if (_controllers is not null)
+        else if (controllers is not null)
         {
-            value = _controllers.Names.Count == 0 ? "No controller" : string.Join("; ", _controllers.Names);
+            value = controllers.Names.Count == 0 ? "No controller" : string.Join("; ", controllers.Names);
         }
 
         return new(

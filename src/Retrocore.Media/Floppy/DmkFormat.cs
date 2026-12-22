@@ -618,11 +618,15 @@ public static class DmkFormat
         bool singleOnly,
         bool exactSizes)
     {
-        foreach (DmkField field in Locate(track, singleOnly, exactSizes)) { disk.Add(cylinder, side, field.Sector); }
+        foreach (DmkField field in Locate(track, singleOnly, exactSizes, number => disk.AddWithoutData(cylinder, side, number)))
+        {
+            disk.Add(cylinder, side, field.Sector);
+        }
     }
 
-    // The sectors a track's table finds, each with where its data mark is and how far apart its bytes are.
-    private static List<DmkField> Locate(ReadOnlySpan<byte> track, bool singleOnly, bool exactSizes)
+    // The sectors a track's table finds, each with where its data mark is and how far apart its bytes are;
+    // and is told of each ID that has no data.
+    private static List<DmkField> Locate(ReadOnlySpan<byte> track, bool singleOnly, bool exactSizes, Action<byte>? withoutData = null)
     {
         List<DmkField> fields = [];
         for (int entry = 0; entry < TableEntries; entry++)
@@ -644,7 +648,12 @@ public static class DmkFormat
             int data = offset + (7 * step);
             int limit = Math.Min(track.Length, data + (60 * step));
             while (data < limit && track[data] is not (>= 0xF8 and <= 0xFB)) { data += step; }
-            if (data >= limit) { continue; }
+            if (data >= limit)
+            {
+                withoutData?.Invoke(sectorNumber);
+                continue;
+            }
+
             byte mark = track[data];
 
             // A snapshot, which this writer made, has exact size codes, 0 to 7 for 128 to 16384 bytes. A file is read
@@ -653,6 +662,7 @@ public static class DmkFormat
 
             if (ReadData(track, data, size, step, mark, doubleDensity) is not (byte[] bytes, bool crcError))
             {
+                withoutData?.Invoke(sectorNumber);
                 continue;
             }
 

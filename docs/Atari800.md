@@ -97,6 +97,11 @@ byte-identically to its chip, with `;;` documentation and IntelliSense:
 | [`Atari810.asm`](../src/Retrocore.Machines.Atari/Roms/Atari810.asm) | The 810 disk drive's firmware: revision C by default, revision B as a `VERSION` build. |
 | [`Atari1050.asm`](../src/Retrocore.Machines.Atari/Roms/Atari1050.asm) | The 1050 disk drive's firmware: revision L by default, revisions K, J and H as `VERSION` builds. |
 
+DOS isn't in ROM, but its source is here too: [`Dos2.asm`](../src/Retrocore.Machines.Atari/Roms/Dos2.asm) is DOS 2.0S as
+the 810 Master Diskette has it: the boot sectors, the file manager with its names from the listing in *Inside Atari DOS*,
+the part of the menu that stays in memory (AUTORUN.SYS, the binary loader and MEM.SAV), and the menu itself, DUP.SYS, at
+`$1F0C-$3305`. It assembles byte-identically to the disk's boot sectors, DOS.SYS and DUP.SYS.
+
 An XL or XE takes its OS from its MAME set (`a1200xl`, `a600xl`, `a800xl`, `a65xe` or `a130xe`, the last three of which
 hold the same chip, or `a800xe` for revision 3) in the same way, and its BASIC as the 800's, or else from the set's own
 chip. Without dumps,
@@ -165,6 +170,10 @@ once: a breakpoint in `Atari810.asm` or `Atari1050.asm` stops the machine when a
 wherever it is, in the middle of an instruction if need be, and stepping a drive's thread runs the whole machine until its
 instruction ends. A `sio` drive has no processor.
 
+**DOS.** Once a disk has booted DOS 2.0S, it debugs at `Dos2.asm`'s lines, the menu too while it is in memory, and a
+breakpoint there can be set before the boot. A line applies only where memory holds its bytes, so another DOS shows its
+own disassembly, except where its bytes are the same.
+
 **Atari BASIC.** A `basic` file (`.atari.bas`, or a `.bas` whose first line is `REM retrocore atari`) loads into BASIC's
 tables and RUNs, on the BASIC thread, as for the other BASICs: breakpoints on lines, stepping by statement, GOSUBs in
 the call stack, and the variables, arrays and FOR loops read from the variable value table and the run-time stack.
@@ -197,6 +206,8 @@ drives' firmware and BASIC. `AtariXlTests` covers the XL and XE, on their dumps 
 `Atari810SourceTests` and `Atari1050SourceTests` pin each source's builds by digest, compare them with dumps when they
 are there, and lint them; all but `AtariXlOsSourceTests` and `Atari1050SourceTests` run the machine on their builds (the
 OS's with the floating point dump).
+`AtariDosSourceTests` pins `Dos2.asm`'s bytes and lints it, and with the master disk compares it and debugs the DOS it
+boots.
 `AtariBasicDialectTests` checks the dialect against the ROM running on the machine. `AtariOracleTests` compares traces
 with MAME's when it finds MAME (`RETROCORE_MAME`, or `<cache>\mame\mame.exe`), leaving out interrupts, repeats of a
 waiting loop and what timed registers read.

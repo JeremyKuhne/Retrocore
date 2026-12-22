@@ -60,7 +60,14 @@ internal static class FloppyChanges
             : throw new InvalidDataException($"The change does not read back from the {format} image, so it is not made.");
     }
 
-    private static FloppyDisk Read(byte[] image, string format) => format switch
+    /// <summary>
+    ///  Reads an image whose format <see cref="Takes"/> has.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="format">Its format.</param>
+    /// <returns>The disk.</returns>
+    /// <exception cref="InvalidDataException">The image is not in the format.</exception>
+    internal static FloppyDisk Read(byte[] image, string format) => format switch
     {
         "DMK" => DmkFormat.Read(image),
         "JV1" => Jv1Format.Read(image),

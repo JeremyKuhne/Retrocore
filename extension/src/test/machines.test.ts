@@ -59,10 +59,20 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "TRS-80 Model II", "TRS-80 Model 12", "TRS-80 Model 16 (Z80 side)", "TRS-80 Model 100", "Tandy 102", "Apple-1", "TRS-80 Color Computer",
         "TRS-80 Color Computer 2", "TRS-80 Color Computer 3", "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
         "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "Commodore 128", "BBC Micro Model B", "BBC Micro Model A",
-        "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "MITS Altair 8800", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II", "Kaypro 4", "Apple Lisa 2",
+        "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "MITS Altair 8800", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II",
+        "Kaypro 4", "Apple IIgs (ROM 01)", "Apple IIgs (ROM 03)", "Apple Lisa 2",
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "TI-99/4A"
     ]);
+    for (const [id, model, board] of [["apple2gs", "rom01", 256], ["apple2gs-rom03", "rom03", 1152]] as const) {
+        const iigs = machineById(id);
+        assert.deepEqual(iigs?.configuration, { machine: "apple2gs", model });
+        assert.equal(iigs?.diskOption, "diskImage");
+        const memory = iigs?.choices.find(choice => choice.option === "ramKilobytes");
+        assert.deepEqual(memory?.values.map(value => value.value), [board + 4096, board + 1024, board]);
+        assert.equal(memory?.default, board + 4096, "the launch's own default");
+    }
+    assert.equal(catalogMachine({ machine: "apple2gs" })?.id, "apple2gs", "ROM 01 is the launch's default");
     assert.deepEqual(machineById("ti99-4a")?.configuration, { machine: "ti99-4a" });
     assert.deepEqual(
         machineById("ti99-4a")?.choices.map(choice => [choice.option, choice.default]),

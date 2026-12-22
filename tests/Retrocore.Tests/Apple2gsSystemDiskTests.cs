@@ -24,7 +24,10 @@ public class Apple2gsSystemDiskTests
 {
     private const int ExpansionRam = 4 << 20;
 
-    private static byte[] LoadOrSkip(string file)
+    private static byte[] LoadOrSkip(string file) => File.ReadAllBytes(FindOrSkip(file));
+
+    // The path of one of Apple's system disks; without it the test ends inconclusive.
+    private static string FindOrSkip(string file)
     {
         string folder = Environment.GetEnvironmentVariable("RETROCORE_IIGS_DISKS")
             ?? Path.Join(ExternalTestData.Root, "apple2gs-disks");
@@ -35,7 +38,7 @@ public class Apple2gsSystemDiskTests
             Assert.Inconclusive("Set RETROCORE_IIGS_DISKS to a folder with the Apple IIgs's system disks.");
         }
 
-        return File.ReadAllBytes(path);
+        return path;
     }
 
     /// <summary>

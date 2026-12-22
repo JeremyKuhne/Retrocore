@@ -1,8 +1,8 @@
 # Backlog: the Apple IIgs
 
 Status: **in progress**, proposed 2026-12-18 and started 2026-12-21. The ROM sets are in the plans repository, and
-phases 2 to 6 are done: the core machine, its keyboard and mouse, Super Hi-Res, sound, the drives and the slots. The
-debugger and the launch are next ([Progress](#progress)). The proposed decisions below go ahead as written unless Jeremy
+phases 2 to 7 are done, and the machine launches in the debugger, the extension and the Desktop ([its
+guide](../AppleIIgs.md)). The rest of phase 8 is next ([Progress](#progress)). The proposed decisions below go ahead as written unless Jeremy
 changes them; each phase ends in a review.
 
 The Apple IIgs (1986) is an Apple IIe and a 16-bit computer on one board. A WDC 65C816 runs at 2.8 MHz from fast RAM
@@ -97,6 +97,8 @@ size and hash. The text beside each scan is OCR, so each number taken from it is
     M50740-XXXSP's data sheet, the ADB microcontroller of ROM 00 and 01.
 11. `mitsubishi-740-series-software-manual-1989`: Mitsubishi's *Series 740 Software User's Manual* (1989): the 740
     family's instruction set, a superset of the 6502's.
+12. `toolbox-quick-reference-c-1989`: *Apple IIGS C Toolbox Quick Reference* (Apple, 1989): the names and numbers of the
+    tool sets' calls, those of the *Toolbox Reference*'s volumes 1 and 2 with them.
 
 Shared with the Macintosh plan, in `RetroCore/assets/docs/macintosh`: the IWM's specification, drawing and notes
 (`iwm-spec-1982`, `iwm-343-0041-A-drawing-1984`, `iwm-undocumented-features`, `software-control-of-iwm`); the 800K
@@ -191,9 +193,9 @@ records their file names and hashes in the plans repository's `RetroCore/assets/
    starts. Once a ROM has a source, the launch and the tests take the SDK's build when the dump is missing, as every
    other machine's do.
 8. **The debugger learns the Toolbox and GS/OS.** A `JSL $E10000` with X holding a tool set and function disassembles
-   and steps as the tool's name (from the Toolbox References [9] and the volumes still to find), a `JSL $E100A8` as
+   and steps as the tool's name (from the Toolbox Reference [9] and the quick reference [12]), a `JSL $E100A8` as
    the GS/OS or ProDOS 16 call it names [8], and the call stack steps through the dispatcher; banks `$E0` and `$E1`
-   get the firmware's names [2 App. H]. Names come from Apple's documents; Dave Lyons's Nifty List, already noted in
+   get the firmware's names [2 App. D, H]. Names come from Apple's documents; Dave Lyons's Nifty List, already noted in
    [StaticAnalysis.md](StaticAnalysis.md), is used only once its license is checked.
 9. **Media and software.** 3.5-inch disks as `.2mg` and `.po` (existing) and WOZ 2 for copy-protected 3.5-inch disks;
    5.25-inch as today. System software from Apple's own free release of System 6.0.1, with its provenance recorded in
@@ -306,10 +308,19 @@ What is missing:
   (`SccSerialPort`, in `Chips` too) the Lisa shares. The firmware prints on port 1 at 9600 bits a second with `PR#1`
   and takes what comes in at port 2 as typed with `IN#2`, on ROM 00, 01 and 03 (`Apple2gsSerialTests`).
 - **The self-test** passes on ROM 00, 01 and 03 (`Apple2gsSerialTests`, with `RETROCORE_IIGS_SELF_TEST`).
+- **The launch** (phase 8): `Apple2gsDebugTarget`, with the disk port's drives as media, the battery RAM in its own file
+  (`BatteryRamFile`, which the Lisa's parameter memory shares) and the clock's time; both Start Machine catalogs, with
+  ROM 01 and ROM 03; and the display's keys, held by their place on the keyboard, and its mouse (`Apple2gsDebugTargetTests`, `DesktopApple2gsTests`,
+  `tools/Test-AppleIIgsDap.mjs`). System 6.0.1 was run to the Finder in a debugging session by hand.
 
-Phases 2 to 5 are complete but for the mouse firmware's calls from a program, which wait for software that makes them,
-and the Desktop's screen size (phase 8). Phase 6 is complete. Of phase 7, saving the clock's battery RAM is to come,
-with the launch in phase 8. Not started from the hosts yet: the debugger, the extension and the Desktop come in phase 8.
+- **The Toolbox's and GS/OS's calls** (decision 8) have their names in the Disassembly view, breakpoints and log
+  messages (`ToolboxCalls`, `GsOsCalls`), with the vectors at the start of bank `$E1`
+  ([Breakpoints.md](../Breakpoints.md#toolbox-and-gsos-call-breakpoints)). The copy of [8] ends before its appendix A,
+  so the calls as ProDOS 16 took them show without their parameters.
+
+Phases 2 to 7 are complete but for the mouse firmware's calls from a program, which wait for software that makes them.
+Of phase 8, project targets (a W65C816 project CPU and a `machine.inc`), **Add Card** and the card options, names for
+the firmware's memory in banks `$E0` and `$E1`, and line-by-line debugging of its Applesoft are to come.
 
 What the documents and MAME said to phase 0's questions about memory:
 

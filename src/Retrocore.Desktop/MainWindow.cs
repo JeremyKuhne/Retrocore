@@ -13,6 +13,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Retrocore.Hosting;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
@@ -122,6 +123,7 @@ internal sealed class MainWindow : Window
     private string? _keysFor;
     private FlatButton? _ctrlKey;
     private readonly FlatButton?[] _appleKeys = new FlatButton?[2];
+    private readonly Dictionary<byte, FlatButton> _heldKeys = [];
 
     /// <summary>
     ///  Creates the window for a machine.
@@ -787,6 +789,7 @@ internal sealed class MainWindow : Window
         _keys.Children.Clear();
         _ctrlKey = null;
         Array.Clear(_appleKeys);
+        _heldKeys.Clear();
         string machine = host.KeyMapName;
         bool board = machine == "apple2" && host.Model is { } model && !model.Contains("IIe", StringComparison.Ordinal);
         void Code(string label, int code, string tip) => _keys.Children.Add(KeyItem(label, tip, () => host.Key(code)));
@@ -868,6 +871,22 @@ internal sealed class MainWindow : Window
             case "kaypro2":
                 Code("Esc", 27, "Escape (Esc)");
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
+                break;
+            case "apple2gs":
+                Code("Esc", 27, "Escape (Esc)");
+                (string Name, byte Key, string Held)[] iigsKeys =
+                    [("Open Apple", AdbKeyboard.Command, "Left"), ("Option", AdbKeyboard.Option, "Right")];
+
+                for (int i = 0; i < iigsKeys.Length; i++)
+                {
+                    (string name, byte adb, string side) = iigsKeys[i];
+                    FlatButton key = KeyItem(name, $"Latch {name} (or hold {side} Alt)", () => _screen.ToggleHeldKey(adb));
+                    _heldKeys[adb] = key;
+                    _keys.Children.Add(key);
+                }
+
+                _keys.Children.Add(KeyItem("Control Panel", "Open the Control Panel (Open Apple-Control-Esc)", _screen.OpenControlPanel));
+                Reset("Ctrl-Reset", "Control-Reset (Ctrl+F12 or Ctrl+Break; hold Open Apple to reboot)");
                 break;
             case "lisa":
             case "mac128k" or "mac512k" or "macplus":
@@ -984,6 +1003,7 @@ internal sealed class MainWindow : Window
                 "trs80-model2" => "Esc: Break · Ctrl+Letter: control char · Ctrl+F12: Reset",
                 "pet" => "Esc: Stop · Home: Home · Backspace: Del · Insert: Inst · Ctrl+F12: Reset",
                 "kaypro2" => "Ctrl+Letter: control char · Esc: Esc · Ctrl+F12: Reset",
+                "apple2gs" => "Left/Right Alt: Open Apple/Option · Alt with Ctrl+F12: reboot · Ctrl+F12: Control-Reset",
                 "lisa" => "Ctrl+F12: Reset",
                 "mac128k" or "mac512k" or "macplus" => "Ctrl+Letter: Command-Letter · Ctrl+F12: Reset",
                 "alto" => "Mouse: left/middle/right = red/yellow/blue · Esc: ESC · Delete: DEL · Ctrl+F12: Boot",
@@ -1031,6 +1051,7 @@ internal sealed class MainWindow : Window
         Paint(_ctrlKey, _screen.StickyControl);
         Paint(_appleKeys[0], _screen.IsDown(0));
         Paint(_appleKeys[1], _screen.IsDown(1));
+        foreach ((byte code, FlatButton key) in _heldKeys) { Paint(key, _screen.IsKeyHeld(code)); }
     }
 
     private void Refresh()

@@ -32,7 +32,7 @@ public class MacSerialPortsTests
     [TestMethod]
     public void HandshakeIsNotInverted()
     {
-        ClassicMacBus bus = new(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]);
+        MacBus bus = new(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]);
         bus.ModemPort.Device.Id.Should().Be("serialA");
         bus.PrinterPort.Device.Id.Should().Be("serialB");
         const int Lines = Scc8530.CarrierDetect | Scc8530.ClearToSend;
@@ -60,7 +60,7 @@ public class MacSerialPortsTests
     [TestMethod]
     public void RequestsPullPa7Low()
     {
-        ClassicMacBus bus = new(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]);
+        MacBus bus = new(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]);
         (Read(bus, ViaPortA) & 0x80).Should().Be(0x80);
         WriteRegister(bus, WriteControlA, register: 3, value: 0xC1);
         WriteRegister(bus, WriteControlA, register: 1, value: 0xA0);
@@ -82,9 +82,9 @@ public class MacSerialPortsTests
 
         WriteRegister(bus, WriteControlB, register: 1, value: 0xC0);
         (Read(bus, ViaPortA) & 0x80).Should().Be(0);
-        ClassicMacBusTests.WriteByte(bus, WriteDataB, (byte)'b');
+        MacBusTests.WriteByte(bus, WriteDataB, (byte)'b');
         (Read(bus, ViaPortA) & 0x80).Should().Be(0, "it moved to the shift register");
-        ClassicMacBusTests.WriteByte(bus, WriteDataB, (byte)'c');
+        MacBusTests.WriteByte(bus, WriteDataB, (byte)'c');
         (Read(bus, ViaPortA) & 0x80).Should().Be(0x80);
         bus.RunTo(MacintoshMachine.ClocksPerSecond / 500);
         (Read(bus, ViaPortA) & 0x80).Should().Be(0);
@@ -93,7 +93,7 @@ public class MacSerialPortsTests
 
         // With RTS off, the port's line driver is off, too.
         WriteRegister(bus, WriteControlB, register: 5, value: 0x68);
-        ClassicMacBusTests.WriteByte(bus, WriteDataB, (byte)'d');
+        MacBusTests.WriteByte(bus, WriteDataB, (byte)'d');
         bus.RunTo(MacintoshMachine.ClocksPerSecond / 50);
         bus.PrinterPort.Device.Held.ToArray().Should().Equal("bc"u8.ToArray());
 
@@ -101,8 +101,8 @@ public class MacSerialPortsTests
         bus.PrinterPort.FarEndReady = false;
         WriteRegister(bus, WriteControlB, register: 3, value: 0x20);
         WriteRegister(bus, WriteControlB, register: 5, value: 0x6A);
-        ClassicMacBusTests.WriteByte(bus, WriteDataB, (byte)'e');
-        ClassicMacBusTests.WriteByte(bus, WriteDataB, (byte)'f');
+        MacBusTests.WriteByte(bus, WriteDataB, (byte)'e');
+        MacBusTests.WriteByte(bus, WriteDataB, (byte)'f');
         WriteRegister(bus, WriteControlB, register: 5, value: 0x68);
         bus.PrinterPort.RequestToSend.Should().BeTrue();
         bus.RunTo(3 * MacintoshMachine.ClocksPerSecond / 100);
@@ -115,7 +115,7 @@ public class MacSerialPortsTests
         bus.PrinterPort.RequestToSend.Should().BeFalse();
         WriteRegister(bus, WriteControlB, register: 3, value: 0);
         WriteRegister(bus, WriteControlB, register: 5, value: 0x6A);
-        ClassicMacBusTests.WriteByte(bus, WriteDataB, (byte)'g');
+        MacBusTests.WriteByte(bus, WriteDataB, (byte)'g');
         WriteRegister(bus, WriteControlB, register: 5, value: 0x68);
         bus.PrinterPort.RequestToSend.Should().BeFalse();
         WriteRegister(bus, WriteControlB, register: 3, value: 0x20);
@@ -225,16 +225,16 @@ public class MacSerialPortsTests
     private static void RunFor(MacintoshMachine machine, int milliseconds) =>
         machine.Run((ulong)milliseconds * MacintoshMachine.ClocksPerSecond / 1000);
 
-    private static byte Read(ClassicMacBus bus, uint address)
+    private static byte Read(MacBus bus, uint address)
     {
         M68000BusAccess access = M68000BusAccess.ForByte(M68000FunctionCode.SupervisorData, address);
         bus.Read(address & ~1u, access, out ushort value);
         return (byte)((address & 1) == 0 ? value >> 8 : value);
     }
 
-    private static void WriteRegister(ClassicMacBus bus, uint control, int register, byte value)
+    private static void WriteRegister(MacBus bus, uint control, int register, byte value)
     {
-        ClassicMacBusTests.WriteByte(bus, control, (byte)register);
-        ClassicMacBusTests.WriteByte(bus, control, value);
+        MacBusTests.WriteByte(bus, control, (byte)register);
+        MacBusTests.WriteByte(bus, control, value);
     }
 }

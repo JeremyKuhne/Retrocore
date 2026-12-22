@@ -193,7 +193,7 @@ public class MacintoshMachineInterfaceTests
         return rises;
     }
 
-    private static MacintoshMachine Create() => new(MacModel.Mac128K, ClassicMacBusTests.Rom("""
+    private static MacintoshMachine Create() => new(MacModel.Mac128K, MacBusTests.Rom("""
                     .cpu M68000
                     .org 0
                     .dbyt $0060, $8000

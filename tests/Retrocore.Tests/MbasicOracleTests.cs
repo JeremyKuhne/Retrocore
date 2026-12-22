@@ -199,6 +199,20 @@ public sealed class MbasicOracleTests
         KayproTests.Screen(machine).Should().Contain("Overflow");
     }
 
+    /// <summary>
+    ///  A single whose last division by ten starts from an exponent byte of 5 or less is zero, as MBASIC prints it,
+    ///  though it is large enough for the format.
+    /// </summary>
+    [TestMethod]
+    public void SmallestSinglesAreZero()
+    {
+        BasicDialect.Mbasic.Tokenize("A=5E-39")[^5..].Should().Equal(0x1D, 0, 0, 0, 0);
+
+        KayproMachine machine = StartMbasic();
+        Command(machine, "PRINT 5E-39;9.5E-39", halfSeconds: 4);
+        KayproTests.Screen(machine).Should().Contain(" 0  9.5E-39");
+    }
+
     // A number of up to some digits, with a point among them.
     private static string Digits(Random random, int most)
     {

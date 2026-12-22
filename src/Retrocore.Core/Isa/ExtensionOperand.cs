@@ -29,4 +29,10 @@ public readonly struct ExtensionOperand
     ///  Gets the one expression the assembler evaluates for the field, or empty when there is none.
     /// </summary>
     public ReadOnlyMemory<char> Expression { get; init; }
+
+    /// <summary>
+    ///  Gets the text of an index after <see cref="Expression"/> that may name constants, or empty when there is none.
+    ///  <see cref="ExtensionWordCodec.TryResolve"/> makes it a number.
+    /// </summary>
+    public ReadOnlyMemory<char> Index { get; init; }
 }

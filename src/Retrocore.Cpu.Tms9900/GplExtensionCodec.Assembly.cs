@@ -25,9 +25,11 @@ public sealed partial class GplExtensionCodec
     ///  <para>
     ///   A general operand is <c>@a</c>, <c>*a</c>, <c>RAM(a)</c> or <c>RAM(@a)</c>, each optionally indexed, as
     ///   <c>@a(i)</c> or <c>RAM(a(i))</c>. Its form follows the address's text: a number takes the shortest form that
-    ///   holds it, unless written in hexadecimal with three digits (at least form II) or four (form IV); any other
-    ///   expression takes form IV, since its value is not known when the instruction's length is. The index must be a
-    ///   number, a CPU RAM byte address. An immediate is an expression, which may start with <c>#</c>.
+    ///   holds it, unless written in hexadecimal with three digits (at least form II) or four (form IV); an
+    ///   expression of constants defined earlier is a number to <see cref="TryResolve"/>, and any other takes form IV,
+    ///   since its value is not known when the instruction's length is. The index is a CPU RAM byte's address, a
+    ///   number or such constants. An immediate is an expression, which may start with <c>#</c>. MOVE also takes
+    ///   <c>ROM(a)</c> and <c>ROM(a(i))</c>, and <c>VDP(n)</c> as its destination.
     ///  </para>
     /// </remarks>
     public override bool TryParse(
@@ -60,18 +62,20 @@ public sealed partial class GplExtensionCodec
 
                 return TryParseImmediate(fieldClass, 1, text, out operand, out error);
             case Move:
-                if (general)
+                if (general) { return TryParseOperand(fieldClass, MoveOperand, text, out operand, out error); }
+                if (grom) { return TryParseRom(fieldClass, text, out operand, out error); }
+                error = $"Expected a GS or ROM(address) as MOVE's source, not '{text}'.";
+                return false;
+            case Destination:
+                if (general) { return TryParseOperand(fieldClass, MoveOperand, text, out operand, out error); }
+                if (grom) { return TryParseRom(fieldClass, text, out operand, out error); }
+                if (StartsWith(span, "VDP(") && span[^1] == ')')
                 {
-                    return TryParseOperand(fieldClass, 1, text, out operand, out error);
+                    return TryParseImmediate(fieldClass, MoveVdpRegister, Trim(text[4..^1]), out operand, out error);
                 }
 
-                if (!grom || span[^1] != ')')
-                {
-                    error = $"Expected a GS or ROM(address) as MOVE's source, not '{text}'.";
-                    return false;
-                }
-
-                return TryParseImmediate(fieldClass, 0, Trim(text[4..^1]), out operand, out error);
+                error = $"Expected a GD, ROM(address) or VDP(register) as MOVE's destination, not '{text}'.";
+                return false;
             default:
                 return TryParseImmediate(fieldClass, 0, text, out operand, out error);
         }
@@ -153,18 +157,7 @@ public sealed partial class GplExtensionCodec
 
         if (TrySplitIndex(body, out ReadOnlyMemory<char> address, out ReadOnlyMemory<char> indexText))
         {
-            if (!TryParseNumber(indexText.Span, out uint index, out _))
-            {
-                error = $"The index '{indexText}' must be a CPU RAM byte's address written as a number, 0 to $FF.";
-                return false;
-            }
-
-            if (index > 0xFF)
-            {
-                error = $"The index '{indexText}' is not a CPU RAM byte's address, 0 to $FF.";
-                return false;
-            }
-
+            if (!TryParseIndex(indexText, out uint index, out error)) { return false; }
             detail |= IndexedFlag | index;
             body = address;
         }
@@ -176,7 +169,127 @@ public sealed partial class GplExtensionCodec
         }
 
         detail |= ChooseForm(body.Span, detail) << FormShift;
-        operand = new() { FieldClass = fieldClass, Bits = bits, Detail = detail, Expression = body };
+        operand = new() { FieldClass = fieldClass, Bits = bits, Detail = detail, Expression = body, Index = indexText };
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public override bool SizesByConstants => true;
+
+    /// <inheritdoc/>
+    public override bool TryResolve(
+        byte fieldClass,
+        ReadOnlyMemory<char> text,
+        ExtensionConstants constants,
+        out ReadOnlyMemory<char> resolved,
+        [NotNullWhen(returnValue: false)] out string? error)
+    {
+        resolved = text;
+        error = null;
+        ReadOnlySpan<char> span = text.Span;
+        bool grom = StartsWith(span, "ROM(");
+        bool parenthesized = grom || StartsWith(span, "RAM(");
+        int start = parenthesized ? 4 : 0;
+        if (!grom && start < span.Length && span[start] is '@' or '*')
+        {
+            start++;
+        }
+
+        if (start == 0)
+        {
+            return true;
+        }
+
+        ReadOnlyMemory<char> body = parenthesized ? text[start..^1] : text[start..];
+        bool indexed = TrySplitIndex(body, out ReadOnlyMemory<char> address, out ReadOnlyMemory<char> index);
+        ReadOnlyMemory<char> newIndex = index;
+        if (indexed && !TryParseNumber(index.Span, out _, out _))
+        {
+            if (!constants(index, out long value) || value is < 0 or > 0xFF)
+            {
+                error = $"The index '{index}' must be 0 to $FF, from numbers and constants defined earlier.";
+                return false;
+            }
+
+            newIndex = $"${value:X}".AsMemory();
+        }
+
+        // A GROM address always takes two bytes, and may be a label
+        ReadOnlyMemory<char> newAddress = address;
+        if (!grom
+            && !TryParseNumber(address.Span, out _, out _)
+            && constants(address, out long number)
+            && number <= ushort.MaxValue
+            && number >= (indexed ? short.MinValue : 0))
+        {
+            // An offset below an index is a word, as in RAM(-1(i))
+            newAddress = $"${number & 0xFFFF:X}".AsMemory();
+        }
+
+        if (!newIndex.Equals(index) || !newAddress.Equals(address))
+        {
+            string end = parenthesized ? ")" : "";
+            resolved = (indexed
+                ? $"{text[..start]}{newAddress}({newIndex}){end}"
+                : $"{text[..start]}{newAddress}{end}").AsMemory();
+        }
+
+        return true;
+    }
+
+    // An index: a CPU RAM byte's address. A name's value isn't known until TryResolve writes it as a number.
+    private static bool TryParseIndex(
+        ReadOnlyMemory<char> text,
+        out uint index,
+        [NotNullWhen(returnValue: false)] out string? error)
+    {
+        error = null;
+        if (!TryParseNumber(text.Span, out index, out _))
+        {
+            index = 0;
+            if (text.IsEmpty)
+            {
+                error = "Expected an index between the parentheses.";
+                return false;
+            }
+        }
+
+        if (index > 0xFF)
+        {
+            error = $"The index '{text}' is not a CPU RAM byte's address, 0 to $FF.";
+            return false;
+        }
+
+        return true;
+    }
+
+    // MOVE's GROM address, ROM(a) or ROM(a(i)).
+    private static bool TryParseRom(
+        byte fieldClass,
+        ReadOnlyMemory<char> text,
+        out ExtensionOperand operand,
+        [NotNullWhen(returnValue: false)] out string? error)
+    {
+        operand = default;
+        if (text.Span[^1] != ')')
+        {
+            error = $"Expected ')' to close '{text}'.";
+            return false;
+        }
+
+        ReadOnlyMemory<char> body = Trim(text[4..^1]);
+        if (!TrySplitIndex(body, out ReadOnlyMemory<char> address, out ReadOnlyMemory<char> indexText))
+        {
+            return TryParseImmediate(fieldClass, MoveRom, body, out operand, out error);
+        }
+
+        if (!TryParseIndex(indexText, out uint index, out error)
+            || !TryParseImmediate(fieldClass, MoveIndexedRom, address, out operand, out error))
+        {
+            return false;
+        }
+
+        operand = operand with { Detail = index, Index = indexText };
         return true;
     }
 
@@ -237,10 +350,26 @@ public sealed partial class GplExtensionCodec
             return false;
         }
 
+        // .lobyte(a) and b .mod (c) are operators and their operands, not indexes
+        if (EndsWithOperator(span[..open]))
+        {
+            return false;
+        }
+
         address = Trim(text[..open]);
         index = Trim(text[(open + 1)..^1]);
         return true;
     }
+
+    private static bool EndsWithOperator(ReadOnlySpan<char> text) =>
+        text.EndsWith(".lobyte", StringComparison.OrdinalIgnoreCase)
+            || text.EndsWith(".hibyte", StringComparison.OrdinalIgnoreCase)
+            || text.EndsWith(".bankbyte", StringComparison.OrdinalIgnoreCase)
+            || text.EndsWith(".not", StringComparison.OrdinalIgnoreCase)
+            || text.EndsWith(".and", StringComparison.OrdinalIgnoreCase)
+            || text.EndsWith(".or", StringComparison.OrdinalIgnoreCase)
+            || text.EndsWith(".xor", StringComparison.OrdinalIgnoreCase)
+            || text.EndsWith(".mod", StringComparison.OrdinalIgnoreCase);
 
     // Reads a decimal number or a $ hexadecimal one, giving the hexadecimal digits written (0 for decimal).
     private static bool TryParseNumber(ReadOnlySpan<char> text, out uint value, out int hexDigits)
@@ -286,7 +415,7 @@ public sealed partial class GplExtensionCodec
         byte kind = KindOf(operand.FieldClass, operand.Bits);
         if (kind != OperandKind)
         {
-            return kind is Immediate8Kind or BranchKind ? 1 : 2;
+            return FixedSize(kind);
         }
 
         int size = (operand.Detail >> FormShift) switch
@@ -317,12 +446,28 @@ public sealed partial class GplExtensionCodec
     {
         bits = operand.Bits;
         error = null;
+        // The assembler has made it a number with TryResolve; another caller may not have
+        if (!operand.Index.IsEmpty && !TryParseNumber(operand.Index.Span, out _, out _))
+        {
+            error = $"The index '{operand.Index}' is not a number.";
+            return false;
+        }
+
         switch (KindOf(operand.FieldClass, operand.Bits))
         {
             case Immediate8Kind:
                 if (value is < sbyte.MinValue or > byte.MaxValue)
                 {
                     error = $"The value {value} does not fit in a byte.";
+                    return false;
+                }
+
+                destination[0] = (byte)value;
+                return true;
+            case VdpRegisterKind:
+                if (value is < 0 or > LastVdpRegister)
+                {
+                    error = $"The VDP has registers 0 to 7, not {value}.";
                     return false;
                 }
 
@@ -338,7 +483,7 @@ public sealed partial class GplExtensionCodec
                 bits = (uint)(value >> 8) & 0x1F;
                 destination[0] = (byte)value;
                 return true;
-            case Immediate16Kind or LabelKind or GromKind or TableKind:
+            case Immediate16Kind or LabelKind or GromKind or IndexedGromKind or TableKind:
                 if (value is < short.MinValue or > ushort.MaxValue)
                 {
                     error = $"The value {value} does not fit in two bytes.";
@@ -347,6 +492,11 @@ public sealed partial class GplExtensionCodec
 
                 destination[0] = (byte)(value >> 8);
                 destination[1] = (byte)value;
+                if (KindOf(operand.FieldClass, operand.Bits) == IndexedGromKind)
+                {
+                    destination[2] = (byte)operand.Detail;
+                }
+
                 return true;
         }
 

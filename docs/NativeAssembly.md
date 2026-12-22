@@ -891,11 +891,13 @@ CPU RAM or VDP RAM:
 | `@a` | CPU RAM at `a`, an offset in the interpreter's CPU RAM. |
 | `*a` | Indirect: the address is in CPU RAM at `a`. |
 | `RAM(a)` `RAM(@a)` | VDP RAM at `a`, and VDP RAM at the address in CPU RAM at `a`. |
-| `@a(i)` `*a(i)` `RAM(a(i))` `RAM(@a(i))` | Indexed: the byte in CPU RAM at `i`, a number, is added. |
+| `@a(i)` `*a(i)` `RAM(a(i))` `RAM(@a(i))` | Indexed: the word in CPU RAM at `i` is added. |
 
 The address's text picks its encoding (the guide's forms I-V): a number takes the shortest form that holds it,
-unless written in hexadecimal with three digits (at least the 12-bit form) or four (the 16-bit form), and any other
-expression takes the 16-bit form, since its value is not known when the instruction's length is. The disassembler
+unless written in hexadecimal with three digits (at least the 12-bit form) or four (the 16-bit form). An expression of
+numbers and constants defined earlier in the source takes the shortest form for its value. One that needs a label's
+address or the location counter, itself or through a constant, takes the 16-bit form, since its value is not known when
+the instruction's length is. An index `i` is an expression of the first kind. The disassembler
 writes the digits of the form it read, so its text assembles back to the same bytes.
 
 Format 1 instructions take a source then a destination, as `ADD 3,@$4A`; a plain value is an immediate, one byte, or two
@@ -904,8 +906,9 @@ double-byte value only in `DATA`). The shifts take the destination first, as the
 and `CALL` take any GROM address; `BR` and `BS` one in the same 8K. `MOVE` writes its count, source and destination with
 commas for the guide's `FROM` and `TO`, as `MOVE 8,ROM(Table),RAM($0300)`, where `ROM(a)` is a GROM source; the guide's
 `I/O` is written `IO`; `COINC` takes the mapping byte and GROM table address that follow its operands as two more, as
-`COINC RAM($300),RAM($304),0,Table`; and `RAND` always takes its range. `FMT`'s format codes, and the `MOVE` forms with
-a GROM or VDP register destination or an I=1 source, are not encoded, since the guide gives no encoding for them. The
+`COINC RAM($300),RAM($304),0,Table`; and `RAND` always takes its range. `MOVE` also takes an indexed GROM source,
+`ROM(Table($10))`, and as its destination GROM, for a cartridge with RAM there, or the VDP's registers from one on, as
+`MOVE 8,ROM(Table),VDP(0)`. `FMT`'s format codes are not encoded, since the guide gives no encoding for them. The
 guide's macros (`RB`, `SB`, `TBR`, `POP`, `HOME` and Appendix A's) and its `TOP` operand are not supported. Appendix J's
 `A`, `S`, `M` and `D` assemble as `ADD`, `SUB`, `MUL` and `DIV`.
 

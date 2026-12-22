@@ -133,6 +133,8 @@ internal static partial class AssemblyCompiler
     /// <param name="matcher">The set's operand syntax.</param>
     /// <param name="statement">A classified instruction.</param>
     /// <param name="project">The project, for the instruction's text in diagnostics.</param>
+    /// <param name="symbols">Values known so far in this layout pass.</param>
+    /// <param name="address">The instruction's address in this pass.</param>
     /// <param name="length">Receives the instruction's length in bytes.</param>
     /// <returns>The encoding.</returns>
     /// <exception cref="AssemblyError">No form of the mnemonic takes the operand.</exception>
@@ -141,6 +143,8 @@ internal static partial class AssemblyCompiler
         OperandFormMatcher matcher,
         ref LayoutStatement statement,
         AssemblyProject project,
+        AssemblySymbols symbols,
+        int address,
         out int length)
     {
         if (!codes.TryGet(statement.Mnemonic, statement.Form, out int encoding))
@@ -165,9 +169,64 @@ internal static partial class AssemblyCompiler
             return encoding;
         }
 
+        if (codes.Extensions is { SizesByConstants: true } codec)
+        {
+            ResolveConstants(codes, codec, matcher, ref statement, encoding, form, symbols, address);
+        }
+
         length = PatternLength(codes, matcher, encoding, form, statement.EncodingOperand);
         statement.LiteralValue = length;
         return encoding;
+    }
+
+    // Puts constants' values in the operand's text, once, since labels can't change them in a later pass.
+    private static void ResolveConstants(
+        InstructionSet codes,
+        ExtensionWordCodec codec,
+        OperandFormMatcher matcher,
+        ref LayoutStatement statement,
+        int encoding,
+        OperandForm form,
+        AssemblySymbols symbols,
+        int address)
+    {
+        int line = statement.Line;
+        ReadOnlyMemory<char> operand = statement.EncodingOperand;
+        Span<Range> ranges = stackalloc Range[OperandFormMatcher.MaximumHoles];
+        int count = form.FieldCount == 0 ? 0 : matcher.ExpressionRanges(operand.Span, form.Id, ranges);
+        for (int field = count - 1; field >= 0; field--)
+        {
+            if (form.Field(field) != OperandFieldKind.Extended) { continue; }
+            ReadOnlyMemory<char> text = operand[ranges[field]];
+            if (!codec.TryResolve(
+                codes.ExtendedFieldClass(encoding, field),
+                text,
+                Evaluate,
+                out ReadOnlyMemory<char> resolved,
+                out string? error))
+            {
+                throw new AssemblyError(line, error);
+            }
+
+            if (!resolved.Equals(text))
+            {
+                // From the last field to the first, so that the ranges before it stay right
+                operand = $"{operand[..ranges[field].Start]}{resolved}{operand[ranges[field].End..]}".AsMemory();
+            }
+        }
+
+        statement.EncodingOperand = operand;
+
+        bool Evaluate(ReadOnlyMemory<char> expression, out long value)
+        {
+            ExpressionPrograms programs = symbols.Programs;
+            int start = programs.Count;
+            bool known = TryValue(expression, symbols, address, line, out value, out _, out _, programs)
+                && programs.IsLayoutIndependent(start, programs.Count - start, symbols);
+
+            programs.Truncate(start);
+            return known;
+        }
     }
 
     private static int PatternLength(

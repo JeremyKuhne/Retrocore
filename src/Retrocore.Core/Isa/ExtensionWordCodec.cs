@@ -141,6 +141,34 @@ public abstract class ExtensionWordCodec
     }
 
     /// <summary>
+    ///  Gets whether operands take lengths by the values of the constants they name, so that the assembler calls
+    ///  <see cref="TryResolve"/> before it lays an instruction out.
+    /// </summary>
+    public virtual bool SizesByConstants => false;
+
+    /// <summary>
+    ///  Writes the values of the constants that operand text names in their place, where the text's length depends on
+    ///  them, so that <see cref="TryParse"/> and <see cref="GetSize"/> give the same result from then on.
+    /// </summary>
+    /// <param name="fieldClass">The class.</param>
+    /// <param name="text">The operand text, which <see cref="TryParse"/> accepts.</param>
+    /// <param name="constants">Evaluates the constants known at the instruction.</param>
+    /// <param name="resolved">Receives the text to use, <paramref name="text"/> itself when nothing changes.</param>
+    /// <param name="error">Receives the diagnostic when the text needs a constant it doesn't have.</param>
+    /// <returns>Whether the text can be laid out.</returns>
+    public virtual bool TryResolve(
+        byte fieldClass,
+        ReadOnlyMemory<char> text,
+        ExtensionConstants constants,
+        out ReadOnlyMemory<char> resolved,
+        [NotNullWhen(returnValue: false)] out string? error)
+    {
+        resolved = text;
+        error = null;
+        return true;
+    }
+
+    /// <summary>
     ///  Gets the length of the extension words a parsed field takes, which its text fixes.
     /// </summary>
     /// <param name="operand">An operand <see cref="TryParse"/> gave.</param>

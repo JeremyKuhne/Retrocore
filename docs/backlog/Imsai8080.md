@@ -20,7 +20,7 @@ manual [2]. It loaded a disk's first sector at `$0000` and ran it.
 
 | Software [12, 13] | Result |
 | --- | --- |
-| IMSAI CP/M 1.31 (16K), University of Michigan CP/M 1.3 (52K) | Each signs on, and `DIR` lists the disk. |
+| IMSAI CP/M 1.31 (16K), CP/M 1.3 with Udo Munk's 2014 BIOS (52K) | Each signs on, and `DIR` lists the disk. |
 | IMDOS 2.02 and 2.05 (54K) | Each signs on, and `DIR` lists the disk. |
 | CP/M 2.2 (54K) | Signs on and runs a program. |
 | SCS-1, the Self-Contained System | `DUMP 0 20` works. |
@@ -50,7 +50,7 @@ Page numbers are the user manual's [1] unless another document is cited.
 ### The front panel
 
 It is not the Altair's panel with other labels, and `AltairFrontPanel` models less of either than a view needs: it
-examines and deposits through an address latch of its own, and has no lights, run, stop or step.
+examines and deposits through an address latch of its own, and has no status or output lights, run, stop or step.
 
 - **Lights:** 16 address, 8 data, 8 status, INTERRUPTS ENABLED, RUN, WAIT and HOLD, and 8 PROGRAMMED OUTPUT, where a 0
   bit written to `$FF` lights the light.
@@ -86,6 +86,9 @@ The manual contradicts itself on write protection at power-up: its programming g
 enabled, and its firmware description that they come up protected. The Rev. 3 listing settles it for that firmware: it
 sets each drive's byte to `$7F` at `$0096`-`$00A1`, which is write enabled, and to be restored before use.
 
+IMDOS also writes ports `$DE`, `$DF`, `$EE` and `$EF`, which its source on the 2.02 disk [13] names as the switches of
+two DIO controllers. With no DIO fitted, those writes do nothing.
+
 ### Not in this plan
 
 | Hardware | Why |
@@ -115,7 +118,8 @@ sets each drive's byte to `$7F` at `$0096`-`$00A1`, which is write enabled, and 
 7. **Dumps are user supplied, with SDK sources where the listings allow.** IMSAI published the FIF firmware's listing,
    and SCS-1's and 8K BASIC's.
 8. **Designed from documents**, as [AGENTS.md](../../AGENTS.md#reference-material-first-and-license-exposure) says. The
-   oracles are run as programs; their code is read only after a part is designed and tested.
+   oracles are run as programs. z80pack's code is read only after a part is designed and tested, and SIMH's only if
+   Jeremy agrees to its license, which is not one that AGENTS.md lists.
 
 ## The firmware
 
@@ -140,16 +144,16 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | 4. The panel's view | The view, for the IMSAI and the Altair | Its lights follow a running program without slowing it, and its switches boot CP/M |
 | 5. Debugging with disks | The FIF's 8080 as a second thread, CP/M programs by name, a `cpm` target for the SDK beside the Altair's | A `.COM` file launches under CP/M and steps, and a breakpoint in the firmware stops |
 | 6. More boards | PIC-8, RAM 4A protection, the LIF printer, and MIO cassettes | Each passes tests written from its manual, and IMSAI's software uses it: the BIOS its printer, 8K BASIC its cassette |
-| 7. Video | The VIO-C, its firmware, and the keyboard | CP/M runs on the screen, and the firmware's test pattern and modes match z80pack's |
+| 7. Video | The VIO-C, its firmware, and the keyboard | CP/M runs on the screen, and a screen of text in each of the firmware's modes matches z80pack's |
 | 8. Sources | SCS-1, 4K and 8K BASIC, the VIO-C's firmware, and CP/M 1.31's BOOT and BIOS as SDK sources | Each builds to the bytes in hand, and launches and tests fall back to the build |
 
-Phases 4 to 8 depend on the ones before only where they say so: 4 needs phase 2, and 5 needs phase 3.
+Phases 4 to 8 need phases 2 and 3, as they are finished under CP/M, and can go in any order after them.
 
 ## Oracles
 
 | Program | License | Use |
 | --- | --- | --- |
-| z80pack's `imsaisim` | MIT | The machine with its panel, SIO 2, FIF and VIO-C. Its FIF follows command strings and does not run the firmware, so it checks results, not timing. |
+| z80pack's `imsaisim` | MIT | The machine with its panel, SIO 2, FIF and VIO-C. It comes without the FIF's firmware, so it must carry out the command strings itself, and checks results, not timing. |
 | SIMH's `altairz80` | MIT-style, with a clause against advertising its author's name | A FIF as well (`s100_fif.c`), for a second opinion |
 | MAME | `skeleton/imsai.cpp` is BSD-3-Clause | None for this machine: the driver is a skeleton of an MPU-B system. Its `i8251.cpp` and `i8214.cpp` are BSD-3-Clause too. |
 
@@ -163,10 +167,9 @@ found runs the FIF's firmware, so phase 3's timing rests on the manual, the list
 2. How long the computer waits after an `OUT $FD`, how many states each DMA byte takes from it, and how much of the
    boot's DMA each EXAMINE lets through.
 3. How the PIC-8's port, `$F7`, and the LIF's, `$F6`, are set, and which other choices IMSAI's software expects.
-4. What IMDOS 2.02 reads at ports `$DE` and `$DF`. Its `$EE`, and 2.05's `$EF`, are the MDIO's select ports.
-5. Whether tapes in 8K BASIC's format survive. Its source describes the records and uses the MIO's Tarbell interface at
+4. Whether tapes in 8K BASIC's format survive. Its source describes the records and uses the MIO's Tarbell interface at
    ports 0 and 3 [12], where an SIO 2 at base 0 also has its status port. None was looked for.
-6. The IKB-1 keyboard's codes, without its schematic.
+5. The IKB-1 keyboard's codes, without its schematic.
 
 ## Documents, software and dumps
 

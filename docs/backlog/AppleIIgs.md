@@ -269,8 +269,16 @@ What is missing:
 - **The 740 core** (phase 1): `Retrocore.Cpu.M740`, the processor by [11]'s timing diagrams, each instruction's cycles
   and each addressing mode's bus accesses tested against them, and the M50740 by [10]. Apple's two firmwares, 3 KB and
   4 KB, disassemble from their reset vectors with no undefined instruction, `STP` or `RTI`.
+- **ADB** (phase 3): the M50740 running Apple's firmware behind the ADB GLU (`AdbMicrocontroller`), and the Apple
+  Desktop Bus with its keyboard and mouse at the level of the line's timing (`AdbBus`, `AdbKeyboard` and `AdbMouse` in
+  `Chips`, for the Macintosh too). On ROM 00, 01 and 03 every character can be typed, a held key repeats, Control-Reset
+  resets the machine and Control-Command-Escape opens the Desk Manager; the mouse's movement reaches `$C024`
+  (`Apple2gsAdbTests`, `AdbDeviceTests`). Without the firmware's dump, the stand-in of phase 2 takes typed keys. From
+  power-up the firmware runs the same 14,894 instructions as in MAME, up to the 65C816's first command, whose time
+  differs; after that the two follow the same path with different waits.
 
-Phase 2 is complete. Not started from the hosts yet: the debugger, the extension and the Desktop come in phase 8.
+Phases 2 and 3 are complete but for the mouse firmware's calls from a program, which wait for software that makes them
+(phase 6). Not started from the hosts yet: the debugger, the extension and the Desktop come in phase 8.
 
 What the documents and MAME said to phase 0's questions about memory:
 
@@ -300,7 +308,7 @@ What the ROMs and MAME said about the registers:
   (`$FF7BDA`); [1 ch. 7, Table 7-16] has it the other way about.
 - Reading `$C011`-`$C01F` leaves the key's strobe alone, as on the IIe; [1 ch. 6, Table 6-4] has it cleared.
 - MAME's run of the microcontroller's firmware answers the character sets as 0 to 7 and the layouts as 0 to 9, and
-  keeps its RAM through Sync. The stand-in does the same; phase 3 replaces it with the firmware.
+  keeps its RAM through Sync. The stand-in does the same.
 - The clock chip's 256-byte battery RAM takes two command bytes, `z0111aaa` and `0aaaaa00` (ROM 01, `$FF7BB5`); the
   manuals give only the first 20 bytes' commands.
 - [2 ch. 8] has the quarter-second interrupt every 0.26667 second, which is 16 vertical blankings.
@@ -310,7 +318,6 @@ What the ROMs and MAME said about the registers:
   register, `$C03D`, reads all ones until phase 5.
 - The documents don't give the border's size. The frame is 704 by 240, with 32 pixels and 20 lines around Super
   Hi-Res's 640 by 200; the IIe's 560 dots, as wide on the monitor, are shown one to a pixel in the middle.
-- Still open: the pace of the microcontroller's bytes, which phase 3 answers.
 
 What the documents said about the 740:
 
@@ -325,6 +332,18 @@ What the documents said about the 740:
 - The IIgs clocks the microcontroller with the 3.58 MHz color reference, so its cycle is sixteen periods of the 14.31818
   MHz clock; its INT pin is the vertical blanking, and the bus is on port 2's bit 7 and CNTR, pulled low by port 3's
   bit 3 (logic board schematic, sheet 5).
+
+What the documents and Apple's firmware said about ADB:
+
+- The ADB GLU's registers on the microcontroller's side are in no document. The firmware gives them: port 2's low four
+  bits choose one and bit 4 strobes it. It writes the key at 0, the mouse's X at 2 and Y at 3, whether a key is down at
+  5, the modifiers at 6 and data at 7, and reads the command at 1 and the registers' flags at 4.
+- The mouse's X is the half that `$C024` gives first: ROM 01 reads it so (`$FFC4D2`), as [2 ch. 10] has it.
+- [1 ch. 6] has the SendReset command reset one device; the Macintosh books and Apple's 1985 specification have it reset
+  all, and are followed.
+- [1 ch. 6] calls bit 12 of a device's register 3 the service request's enable in one place and bit 13 in Table 6-12;
+  bit 13 is right, as in the 1985 specification's figure.
+- As it starts, the firmware fills the mouse's registers, so `$C027` shows a movement waiting before there is one.
 
 ## Phases
 

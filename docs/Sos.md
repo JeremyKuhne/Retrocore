@@ -71,9 +71,10 @@ in these:
 - Changing a directory entry also dates the entries of the directories above it, up to the volume directory.
 - A new subdirectory gets a password: seven bytes of page 2. Its password-enable byte comes from a table of eight,
   though always the first, `$76`. A subdirectory whose byte doesn't have five bits set gives `CPTERR`.
-- A search by volume or device name fails when it needs a volume control block and all are taken. Later kernels take
-  over one whose volume has no open files, as `VOLUME` always did. A disk that isn't a SOS volume ends a search by volume
-  name with `NOTSOS`, so the devices after it aren't tried.
+- When a volume isn't logged in and every volume control block is taken, a search by device name gives `VNFERR`, and one
+  by volume name stops with no error code. Later kernels take over a block whose volume has no open files, as `VOLUME`
+  always did. A disk that isn't a SOS volume usually ends a search by volume name with `NOTSOS`, so the devices after it
+  aren't tried.
 - `SET_FILE_INFO` always sets the backup bit when its list has five bytes or more: its copy loop goes back too far. It
   refuses attribute bit 4, as 1.3 does.
 - The event queue has 24 entries instead of 7.

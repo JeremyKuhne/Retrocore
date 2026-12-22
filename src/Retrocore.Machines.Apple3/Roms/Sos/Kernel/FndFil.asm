@@ -432,7 +432,7 @@ LOKNAM2:
 ;; In:    PATHNML = the parsed pathname
 ;; Out:
 ;;   carry   = set for an error
-;;   A       = the error: VNFERR, DUPVOL, NOTSOS, XIOERROR, or one from the device
+;;   A       = the error: VNFERR, DUPVOL, NOTSOS (September 1981), XIOERROR, or one from the device
 ;;   VCBPTR  = the volume's VCB entry
 ;;   DEVNUM  = its device, also in D_DEV
 ;;   D_HEAD  = the root directory's first block, also in BLOKNML/BLOKNMH
@@ -595,7 +595,8 @@ NXTVCB:
 ;; VCB entry. When every VCB entry has open files it returns with carry set but no error code in A.
 ;;
 ;; The kernel of September 1981 does not take over an entry with no open files, so it returns that way as soon as no
-;; entry is free. It also gives NOTSOS at the first disk that is not a SOS volume, without trying the devices after it.
+;; entry is free. It also gives NOTSOS at the first disk that is not a SOS volume, without trying the devices after it,
+;; unless files are open on the volume last seen in that drive.
 ;; In:    PATHNML = the volume name, D_DEV = a device to skip, or 0
 ;; Out:
 ;;   carry   = set for an error

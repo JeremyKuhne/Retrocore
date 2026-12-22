@@ -676,7 +676,7 @@ internal static partial class MediaActions
     // The codec that writes a drive's medium as an extension says, among the formats the drive saves: a Disk II disk
     // as WOZ or sectors, a TRS-80, Color Computer, Kaypro or Adam floppy as JV1, JV3, JVC, DMK, IMD or a raw Kaypro or Adam image, a
     // Commodore tape as TAP or WAV, a block device as bare blocks or 2MG, a Commodore disk as G64, G71, D64, D67 or D71, an Atari
-    // disk as ATR or XFD and its tape as CAS, a Portable Disk Drive's disk as the .pdd1 or .pdd2 its model takes, a TRS-80 tape as CAS, a Color Computer tape or recording as CAS or WAV,
+    // disk as ATR or XFD and its tape as CAS or WAV, a Portable Disk Drive's disk as the .pdd1 or .pdd2 its model takes, a TRS-80 tape as CAS, a Color Computer tape or recording as CAS or WAV,
     // an Altair tape as TAP, an Apple-1 tape as WAV, a Model 100 tape as WAV or as the .BA, .DO or .CO file on it, a
     // tape that is a recording as the WAV file it is, a Lisa floppy as DiskCopy (.image or .dc42), and a Lisa ProFile
     // as raw blocks (.image) or DiskCopy (.dc42, keeping the name its image had).
@@ -700,7 +700,7 @@ internal static partial class MediaActions
             AtariDisk => AtariDiskCodec.For(extension),
             TpddDisk tpdd when TpddDiskCodec.For(extension) is { } codec && codec.Format == Trs80Model100DiskDrive.Format(tpdd) => codec,
             TpddDisk => null,
-            AtariTape => new AtariTapeCodec(),
+            AtariTape => new AtariTapeCodec(extension.TrimStart('.').ToUpperInvariant()),
             CassetteImage or WaveTape when device is CocoCassetteDrive => new CocoTapeCodec(extension),
             CassetteImage => new CassetteCodec(),
             AltairTape => new AltairTapeCodec(),

@@ -1674,7 +1674,7 @@ checks. The machine is configured by:
 - `diskDrives` (0 to 4), `diskDrive` (`atari810` or `atari1050`, the drives at the
   hardware level, or `sio`, at the command level) and `disks` (ATR or XFD images for D1:-D4:);
 - `executable`, an `.xex` that boots from drive 1 on a disk built for it;
-- `cassette`, a `.cas` tape or an `.xex` on a boot tape; `fastCassette` (on by
+- `cassette`, a `.cas` tape, a `.wav` recording of one or an `.xex` on a boot tape; `fastCassette` (on by
   default) and `sound` (`speaker` or `off`);
 - `controllerType`: `joystick`, `paddles` or `lightPen`. Game controllers drive the
   ports, the first port 1 (port 2 with a light pen), unless `controllers` is false: each

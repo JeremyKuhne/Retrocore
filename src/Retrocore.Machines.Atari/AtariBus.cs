@@ -402,6 +402,7 @@ public sealed class AtariBus : IBus<ushort, byte>
             PageRom => _os[address & 0x3FFF],
             PageIo => ReadIo(address),
             PageCartridgeControl => CartridgeControl(address, value: null),
+            PageLeft => ReadCartridge(address),
             byte kind => ReadOther(kind, address)
         };
     }
@@ -423,7 +424,18 @@ public sealed class AtariBus : IBus<ushort, byte>
             case PageCartridgeControl:
                 CartridgeControl(address, value);
                 break;
+            case PageLeft:
+                Left?.Access(address);
+                break;
         }
+    }
+
+    // A read by the CPU, which Bounty Bob's banks follow. ANTIC's (DmaRead) would on the real cartridge too, but don't here.
+    private byte ReadCartridge(ushort address)
+    {
+        if (Left is not { } cartridge) { return 0xFF; }
+        cartridge.Access(address);
+        return cartridge.Read(address);
     }
 
     /// <summary>

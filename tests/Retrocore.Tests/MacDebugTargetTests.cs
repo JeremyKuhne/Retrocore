@@ -139,6 +139,36 @@ public sealed class MacDebugTargetTests
     }
 
     /// <summary>
+    ///  <c>retrocore test</c> asks after each model's own chips: they are missing where the folder lacks them, and not
+    ///  where it has them; a chip of the wrong size is a fault.
+    /// </summary>
+    [TestMethod]
+    public void MissingRomsAreTheModels()
+    {
+        string folder = RomFolder();
+        try
+        {
+            JsonObject args = new() { ["romDirectory"] = folder };
+            MacDebugTarget.MissingRoms("mac128k", args).Should().BeNull();
+            MacDebugTarget.MissingRoms("mac512k", args).Should().BeNull();
+            File.Delete(Path.Join(folder, "342-0221-b.u8d"));
+            MacDebugTarget.MissingRoms("mac128k", args).Should().BeNull();
+            MacDebugTarget.MissingRoms("mac512k", args).Should().Contain("342-0221-b.u8d is missing").And.NotEndWith(".");
+            args["roms"] = "sdk";
+            MacDebugTarget.MissingRoms("mac128k", args).Should().StartWith("The Macintosh 128K needs its ROM");
+
+            args["roms"] = "auto";
+            File.WriteAllBytes(Path.Join(folder, "342-0221-a.u8d"), [0]);
+            Action wrong = () => MacDebugTarget.MissingRoms("mac128k", args);
+            wrong.Should().Throw<ArgumentException>().WithMessage("*has 1 bytes*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  The clock is set to the launch's <c>time</c>, in seconds from the start of 1904; one that isn't a time is
     ///  refused.
     /// </summary>
@@ -360,8 +390,11 @@ public sealed class MacDebugTargetTests
         .GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)
         ?.GetValue(client.Session) ?? throw new AssertFailedException("No target field."));
 
-    // Writes the synthetic ROM as both models' chips, in one folder, which the caller deletes.
-    private static string RomFolder()
+    /// <summary>
+    ///  Writes the synthetic ROM as both models' chips, in one folder.
+    /// </summary>
+    /// <returns>The folder, which the caller deletes.</returns>
+    internal static string RomFolder()
     {
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         byte[] rom = LisaBusTests.Rom(Rom);

@@ -10,7 +10,8 @@ Memory opens in **Retrocore Memory**, the extension's memory editor:
 
 - **Memory** in the Retrocore sidebar's Machine view, while the machine runs. On a machine with banks it lists the
   CPU's 64K and each bank, with where the memory map reads and writes it now; a click opens one. On the Model I,
-  which has none, a click on **Memory** opens the 64K, and on the Lisa, the first 64K window of the CPU's 16M.
+  which has none, a click on **Memory** opens the 64K, and on the Lisa and the Macintosh, the first 64K
+  window of the CPU's 16M.
 - **Open in Retrocore Memory** on an assembly editor's context menu while debugging opens the label or address
   under the cursor, such as `TEXT_PAGE` or `$0400`, or the expression selected.
 - **Retrocore: Open Memory...** is on the debug toolbar, in the Machine, Variables and Watch views' title bars and in the
@@ -35,8 +36,8 @@ close; restarting it keeps them open, and they read the restarted machine.
 ## Retrocore Memory
 
 Retrocore Memory shows the whole 64K of memory as the CPU maps it, or of one bank, in hex and as text, opened at the
-address asked for. On a CPU with wider addresses, as the Lisa's 68000 has, it shows the 64K window the address is in,
-such as `$FE0000-$FEFFFF`, with six-digit addresses; **Go to** an address in another window opens that window in its
+address asked for. On a CPU with wider addresses, as the Lisa's and the Macintosh's 68000s have, it shows the 64K window
+the address is in, such as `$FE0000-$FEFFFF`, with six-digit addresses; **Go to** an address in another window opens that window in its
 place, and a followed expression that points outside the window says so and stays. A bank's gaps show as `··`. What
 comes next is in [MemoryViewer.md](backlog/MemoryViewer.md).
 
@@ -62,7 +63,7 @@ the memory editor's banked listing and export.
   label's bytes begin a row of their own; each byte stays in its column, and **Up** and **Down** keep the column,
   or go to the nearest byte the row has. Each editor remembers the choice.
 - **The machine's characters.** On the Apple-1, the Apple II, the Apple III, the Commodore PET, the TRS-80
-  Models I, II, III and 4, the Kaypro II, and the CoCo 1, 2 and 3, the text column draws each byte as the
+  Models I, II, III and 4, the Kaypro II and 4, and the CoCo 1, 2 and 3, the text column draws each byte as the
   machine's own character generator does under its current modes: the Apple II's inverse and flashing text,
   flashing as it does, the Apple III's character set as SOS loaded it, the PET's uppercase/graphics or
   lowercase/uppercase set, the Model I's block graphics, the Kaypro's blinking high-bit cells, the CoCo's
@@ -275,7 +276,7 @@ The Machine view's **Memory** rows and **Open Memory** list the CPU's memory and
 reads and writes it now, such as `Auxiliary RAM: at $0000-$01FF` with ALTZP on, and read again at each stop.
 `retro/memoryBanks` returns the same list, with `coprocessor` true for a coprocessor's address space, such as `z80`,
 `bigEndian` true where its CPU keeps a word's high byte first, as the 6809 does, and `addressDigits`, the hex digits of
-its addresses: 6 for the Lisa's 68000, 4 for a bank or a 16-bit CPU. The Model I maps each address to one place, so it
+its addresses: 6 for a 68000, 4 for a bank or a 16-bit CPU. The Model I maps each address to one place, so it
 has no banks.
 
 Banks work anywhere an address does:
@@ -308,8 +309,8 @@ Memory evaluates with the context `retrocore`.
 
 Retrocore Memory uses these requests. Those that name places in a `memoryReference`'s space (labels, listing, mark,
 note, starts, find, map, assemble, inspect and export, and the bytes freeze lists) work on a 64K window of it: the one
-the reference's address is in, the whole space of a 16-bit CPU or a bank, and on the Lisa's 68000 such as `0xFE0000`'s,
-the boot ROM's. The addresses they are given (such as `address`, `from` and `starts`) and answer (such as `address`,
+the reference's address is in, the whole space of a 16-bit CPU or a bank, and on a 68000 such as the Lisa's
+`0xFE0000`'s, the boot ROM's. The addresses they are given (such as `address`, `from` and `starts`) and answer (such as `address`,
 `start`, `target`, `comments[].address` and `references[].address`) are offsets in that window, so
 `retro/memory/listing` of `0xFE0000` at `address` `$00F6` lists the reset entry at `$FE00F6`; an operand's `target`
 outside the window, as outside a bank, is null. `retro/memory/read`'s `offset` and `retro/memory/freeze`'s offsets count

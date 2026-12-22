@@ -938,6 +938,7 @@ solution-wide timing. The emulator cycle and PGO paths are unchanged.
 
 - The Model I's loop (`Trs80Machine.StepCycle`: the Z80 plus `Trs80Bus.Tick` per T-state).
 - The Disk II sequencer with a disk in the drive: two sequencer steps per CPU cycle.
+- The Kaypro in the Desktop's PGO corpus, which has no Kaypro workload; it runs on the Z80 core's general path.
 
 ## Machine-loop baselines (2026-11-29)
 

@@ -9,7 +9,7 @@
 ;; and the second half while it is on. Codes $00-$1F are the Greek letters that ESC G shows for lowercase ones, and
 ;; $7F is a checkerboard.
 ;;
-;; Maintained by hand. KayproRomSourceTests check that it assembles byte-identically to the chip's dump.
+;; Maintained by hand. KayproTests check that it assembles byte-identically to the chip's dump.
 
 .cpu Z80
 

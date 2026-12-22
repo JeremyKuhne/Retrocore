@@ -160,7 +160,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-code="27" title="Escape (Esc)">Esc</button>
 <button id="kaypro-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
-<span class="keys" data-machine="lisa">
+<span class="keys" data-machine="lisa mac128k mac512k">
 <button id="lisa-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="alto">
@@ -286,7 +286,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
 </select></label>
 </span>
-<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa colecovision adam ti99-4a">
+<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa mac128k mac512k colecovision adam ti99-4a">
 <button id="sound" title="Audio output">Sound: speaker</button>
 <label class="volume" title="Audio volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
 </span>
@@ -313,12 +313,13 @@ const api=acquireVsCodeApi();
 window.addEventListener('error',event=>api.postMessage({error:event.message}));
 const screen=document.getElementById('screen');
 let lastFrame;
+const isMac=name=>name==='mac128k'||name==='mac512k';
 // The IIe's 560 dots span its 280-dot-wide picture; the Model I's 384x192 and the Color Computer's picture, with its
 // border, fill a 4:3 screen. The PET's 320x200 dots are square, and the Atari's 376 dots by 240
 // lines fill 4:3, as the VIC-20's 200 dots by 248 lines (224 by 296 on PAL) do. The 64's 384 dots by its frame's lines
 // (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
-// are; NTSC's are narrower on a TV. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092.
-const aspect={'lisa':'1440/1092','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3'};
+// are; NTSC's are narrower on a TV. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092; the Macintosh's 512x342 are square.
+const aspect={'lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3'};
 // The picture is kept between frames: a running frame whose picture has not changed carries no pixels. The pixels
 // decode straight into the kept ImageData, and the canvas is resized only when the picture's size changes.
 let image;
@@ -710,6 +711,9 @@ const keys={
     'kaypro2':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127,ArrowUp:0xF1,ArrowDown:0xF2,ArrowLeft:0xF3,ArrowRight:0xF4},
     // The Lisa's keyboard has Return, Backspace and Tab, and no Escape or arrow keys.
     'lisa':{Enter:13,Backspace:8,Tab:9},
+    // The Macintosh's has the same ones; its Command is Ctrl, below.
+    'mac128k':{Enter:13,Backspace:8,Tab:9},
+    'mac512k':{Enter:13,Backspace:8,Tab:9},
     // The Alto types ASCII: Return, BS, TAB, ESC and DEL are keys of its own.
     'alto':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127},
     // The Adam's keys that type no character are 128 plus their place in its matrix, as MAME maps a PC's keys to
@@ -751,6 +755,8 @@ const hints={
     'trs80-model2':'Esc: BREAK · Caps Lock: CAPS · Alt or the Repeat button: REPEAT · Ctrl+F12: Reset',
     'kaypro2':'Ctrl+Letter: control char · Esc: ESC · Ctrl+F12: Reset',
     'lisa':'Ctrl+F12: Reset',
+    'mac128k':'Ctrl+Letter: Command-Letter · Ctrl+F12: Reset',
+    'mac512k':'Ctrl+Letter: Command-Letter · Ctrl+F12: Reset',
     'alto':'Click the screen for the mouse: left, middle and right buttons are red, yellow and blue · Ctrl+F12: Boot',
     'trs80-model100':'Pause: PAUSE · Buttons: F1–F8, LABEL, PRINT, PASTE, BREAK, GRPH/CODE/NUM · Ctrl+F12: Reset',
     'apple3':'Ctrl+Letter: control char · Left/Right Alt: Open/Solid Apple · Ctrl+F12: Control-Reset',
@@ -781,10 +787,10 @@ const ctrl=document.getElementById('ctrl');
 // Atari's 376 dots by 240 lines to 752x480, a little wider than 4:3. The VIC-20's dots are three wide by two tall,
 // 600x496 on NTSC and 672x592 on PAL, a little narrower than its 4:3 TV. The 64's dots double, square (and the 128's VIC-IIe's): 768x470 on
 // NTSC's 6567R8, 768x468 on its 6567R56A and 768x544 on PAL, twice the frame's lines. The Lisa's dots are 2 wide by
-// 3 tall, 1440x1092; the ColecoVision's 280x216 frame doubles to 560x432, a little narrower than 4:3. A panel smaller than that fits the picture
+// 3 tall, 1440x1092; the Macintosh's are square; the ColecoVision's 280x216 frame doubles to 560x432, a little narrower than 4:3. A panel smaller than that fits the picture
 // instead. Sizes are in CSS pixels for
 // the display's scaling, ratio physical pixels to each.
-const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'alto':[606,808],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432]};
+const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'alto':[606,808],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432]};
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
         :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;
@@ -843,7 +849,7 @@ function showKeys(){
         :machine()==='pet'?'Audio output (user port speaker)'
         :machine()==='c64'||machine()==='c128'?'Audio output (SID sound)'
         :machine()==='kaypro2'?'Audio output (keyboard speaker)'
-        :machine()==='lisa'?'Audio output (speaker)'
+        :machine()==='lisa'||isMac(machine())?'Audio output (speaker)'
         :machine()==='vic20'?'Audio output (VIC sound)'
         :machine()==='colecovision'||machine()==='adam'?'Audio output (SN76489A sound)'
         :machine()==='ti99-4a'?'Audio output (SN76489 sound)'
@@ -915,6 +921,11 @@ screen.addEventListener('keydown',event=>{
     // CONTROL with @, a letter or [ \\ ] ^ _ is that character less 64.
     if(event.ctrlKey&&!event.altKey&&event.key.length===1){
         const upper=event.key.toUpperCase().charCodeAt(0);
+        // The Macintosh has a Command key and no Control: Command with a letter is $80 and the letter's place.
+        if(isMac(machine())){
+            if(upper>=65&&upper<=90){api.postMessage({code:128+(upper&31)});event.preventDefault();}
+            return;
+        }
         if(upper>=64&&upper<=95){api.postMessage({code:upper&31});event.preventDefault();}
         return;
     }
@@ -999,17 +1010,18 @@ for(const id of ['restart','startMachine','close']){
     document.getElementById(id).addEventListener('click',()=>api.postMessage({command:id}));
 }
 document.getElementById('basic').addEventListener('click',()=>api.postMessage({command:'basic'}));
-// The mouse card, or the Lisa's mouse: a click on the screen locks the pointer to it, so the mouse moves the
+// The mouse card, or the Lisa's or the Macintosh's mouse: a click on the screen locks the pointer to it, so the mouse moves the
 // machine's mouse and its left button is the machine's; Escape lets go. Movement goes at most once a frame, in the
 // card's picture's 280 by 192 dots, or in the Lisa's mouse's steps, each about one and a half of its 720 dots
-// across and one of its 364 lines down, as the Office System moves its pointer, or in the Alto's display's points,
-// whose three buttons are the left, middle and right.
+// across and one of its 364 lines down, as the Office System moves its pointer, or in the Macintosh's or the Alto's display's points,
+// the Alto's three buttons being the left, middle and right.
 let mouseX=0,mouseY=0,mouseQueued=false;
 // A machine that has ended keeps its last frame, but no longer its mouse.
 const lisaMouse=()=>off.hidden&&lastFrame?.machine==='lisa';
 // The Alto's mouse has three buttons: the left, middle and right are its red, yellow and blue.
 const altoMouse=()=>off.hidden&&lastFrame?.machine==='alto';
-const mouseCard=()=>lisaMouse()||altoMouse()||off.hidden&&lastFrame?.machine==='apple2'&&lastFrame?.mouse>0;
+const macMouse=()=>off.hidden&&isMac(lastFrame?.machine);
+const mouseCard=()=>lisaMouse()||macMouse()||altoMouse()||off.hidden&&lastFrame?.machine==='apple2'&&lastFrame?.mouse>0;
 const mouseLocked=()=>document.pointerLockElement===screen;
 function sendMouse(){
     mouseQueued=false;
@@ -1031,9 +1043,9 @@ screen.addEventListener('mouseup',event=>{
 screen.addEventListener('contextmenu',event=>{if(mouseLocked()&&altoMouse())event.preventDefault();});
 screen.addEventListener('mousemove',event=>{
     if(!mouseLocked()||!mouseCard()||!screen.clientWidth||!screen.clientHeight)return;
-    const lisa=lisaMouse(),alto=altoMouse();
-    mouseX+=event.movementX*(alto?606:lisa?480:280)/screen.clientWidth;
-    mouseY+=event.movementY*(alto?808:lisa?364:192)/screen.clientHeight;
+    const lisa=lisaMouse(),mac=macMouse(),alto=altoMouse();
+    mouseX+=event.movementX*(alto?606:mac?512:lisa?480:280)/screen.clientWidth;
+    mouseY+=event.movementY*(alto?808:mac?342:lisa?364:192)/screen.clientHeight;
     if(!mouseQueued){mouseQueued=true;requestAnimationFrame(sendMouse);}
 });
 document.addEventListener('pointerlockchange',()=>{
@@ -1091,10 +1103,10 @@ function showMouse(){
     state.classList.toggle('captured',captured);
     document.getElementById('bezel').classList.toggle('captured',captured);
     if(!card)return;
-    const owner=lisaMouse()?'the Lisa':altoMouse()?'the Alto':'the mouse card in slot '+lastFrame.mouse;
+    const owner=lisaMouse()?'the Lisa':macMouse()?'the Macintosh':altoMouse()?'the Alto':'the mouse card in slot '+lastFrame.mouse;
     const text=captured
         ?'Mouse captured by '+owner+' · press Esc to release it'
-        :(lisaMouse()?'Lisa mouse':altoMouse()?'Alto mouse':'Mouse card in slot '+lastFrame.mouse)
+        :(lisaMouse()?'Lisa mouse':macMouse()?'Macintosh mouse':altoMouse()?'Alto mouse':'Mouse card in slot '+lastFrame.mouse)
             +' · click the screen to capture the mouse';
     if(state.textContent!==text)state.textContent=text;
 }

@@ -311,9 +311,10 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                                     : machine === "osi400" ? `OSI Model 400 (${model ?? "6502"})` : model ?? "Apple IIe";
         // The Model III and 4 have white phosphor like the Model I, as the Altair's ADM-3A terminal and the
         // PET 2001's screen do; the Model II's and the Kaypro II's are green, like the IIe's. The Kaypro II's model is
-        // its title, as the ColecoVision's is. The Lisa's and the Alto's black on white borrow the Model I's white screen.
+        // its title, as the ColecoVision's is. The Lisa's, the Macintosh's and the
+        // Alto's black on white borrow the Model I's white screen.
         const phosphor = machine === "trs80-model1" || machine === "trs80-model3" || machine === "altair" || machine === "osi400"
-            || machine === "pet" || machine === "lisa" || machine === "alto" ? "trs80-model1"
+            || machine === "pet" || machine === "lisa" || machine === "mac128k" || machine === "mac512k" || machine === "alto" ? "trs80-model1"
             : machine === "apple1" || machine === "coco" ? machine
                 : machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64"
                     || machine === "c128" || machine === "colecovision" || machine === "adam" || machine === "ti99-4a" ? "coco" : "apple2";
@@ -378,8 +379,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     }
                 } else if (typeof input === "object" && input !== null && "mouse" in input
                     && typeof input.mouse === "object" && input.mouse !== null) {
-                    // The mouse card's movement and button, or the Lisa's or the Alto's mouse's steps, from the display's locked
-                    // pointer.
+                    // The mouse card's movement and button, or the Lisa's, the Macintosh's or the Alto's mouse's steps, from
+                    // the display's locked pointer.
                     const mouse = input.mouse as Record<string, unknown>;
                     const args: Record<string, unknown> = {};
                     for (const axis of ["dx", "dy"]) {
@@ -389,7 +390,9 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     if (typeof mouse.pressed === "boolean") args.pressed = mouse.pressed;
                     if (typeof mouse.button === "number" && [0, 1, 2].includes(mouse.button)) args.button = mouse.button;
                     if (displaySession !== undefined && Object.keys(args).length !== 0) {
-                        const request = displayMachine === "lisa" ? "lisa/mouse" : displayMachine === "alto" ? "alto/mouse" : "apple2/mouse";
+                        const request = displayMachine === "lisa" ? "lisa/mouse"
+                            : displayMachine === "mac128k" || displayMachine === "mac512k" ? "mac/mouse"
+                            : displayMachine === "alto" ? "alto/mouse" : "apple2/mouse";
                         void displaySession.customRequest(request, args).then(undefined, showError);
                     }
                 } else if (typeof input === "object" && input !== null && "command" in input && input.command === "screen"
@@ -589,8 +592,8 @@ function soundRequest(session: vscode.DebugSession): string {
 
 /**
  * The display panel's tab icon: a CRT monitor framed in the theme's tab text color, whose screen glows in the
- * machine's phosphor while it runs (green for the IIe, white for the Model I, the PET, the Lisa and the Apple-1, the Color Computer's
- * green text screen, which the colour machines such as the VIC-20 share) and is dark (off) when it stops.
+ * machine's phosphor while it runs (green for the IIe, white for the Model I, the PET, the Lisa, the Macintosh and the
+ * Apple-1, the Color Computer's green text screen, which the colour machines such as the VIC-20 share) and is dark (off) when it stops.
  */
 function machineIcon(extension: vscode.Uri, screen: "apple2" | "trs80-model1" | "apple1" | "coco" | "off"): { light: vscode.Uri; dark: vscode.Uri } {
     const name = screen === "off" ? "crt-off" : screen;

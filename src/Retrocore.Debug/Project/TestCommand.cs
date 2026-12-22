@@ -240,7 +240,12 @@ internal static class TestCommand
     private static string? MissingRoms(ProjectTarget target)
     {
         if (!target.Machine.NeedsDumps || target.MachineFile is not null) { return null; }
-        return Ti99DebugTarget.MissingRoms(target.Options) is { } reason ? $"its machine can't run: {reason}" : null;
+        string machine = target.Machine.Machine;
+        string? reason = machine == DebugMachines.Ti99
+            ? Ti99DebugTarget.MissingRoms(target.Options)
+            : MacDebugTarget.MissingRoms(machine, target.Options);
+
+        return reason is null ? null : $"its machine can't run: {reason}";
     }
 
     // Plays one transcript on a target, in a session of its own; false, having said why, when a step fails.

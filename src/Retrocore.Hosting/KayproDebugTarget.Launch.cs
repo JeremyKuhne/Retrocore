@@ -13,21 +13,24 @@ internal sealed partial class KayproDebugTarget
 {
     // The names a dump of each chip may have: MAME's first.
     private static readonly string[] s_monitorDumps = ["81-149c.u47", "81-149c.rom"];
+    private static readonly string[] s_kaypro4MonitorDumps = ["81-232.u47", "81-232.rom"];
     private static readonly string[] s_characterDumps = ["81-146.u43", "81-146a.bin"];
-    private static readonly string[] s_folders = ["kayproii"];
+    private static readonly string[] s_folders = ["kayproii", "kayproiv"];
 
     // The machine's variable and its folder in the cache, as its tests use them.
     private const string RomVariable = "RETROCORE_KAYPRO_ROMS";
     private const string RomFolder = "kaypro";
 
     /// <summary>
-    ///  Builds a Kaypro II from a launch's arguments: its ROMs, and the disks in <c>disks</c>, drive A first.
+    ///  Builds a Kaypro II, or with <c>model</c> 4 a Kaypro 4, from a launch's arguments: its ROMs, and the disks in
+    ///  <c>disks</c>, drive A first.
     /// </summary>
     /// <remarks>
     ///  The ROMs are MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule: <c>roms</c>,
     ///  then <c>romDirectory</c>, <c>RETROCORE_KAYPRO_ROMS</c> or the cache's <c>kaypro</c> folder (where the tests'
-    ///  dumps are), each holding the monitor ROM (<c>81-149c.u47</c> or <c>81-149c.rom</c>, or the file <c>rom</c>
-    ///  names) in the folder or its <c>kayproii</c> folder. The character generator is its dump (<c>81-146.u43</c> or
+    ///  dumps are), each holding the monitor ROM (<c>81-149c.u47</c> or <c>81-149c.rom</c>, a Kaypro 4's
+    ///  <c>81-232.u47</c> or <c>81-232.rom</c>, or the file <c>rom</c> names) in the folder or its <c>kayproii</c> or
+    ///  <c>kayproiv</c> folder. The character generator is its dump (<c>81-146.u43</c> or
     ///  <c>81-146a.bin</c>) when it is beside the monitor's, and otherwise built from its source; a dump of it that is
     ///  the wrong size or cannot be read fails the set as the monitor's would.
     /// </remarks>
@@ -36,8 +39,17 @@ internal sealed partial class KayproDebugTarget
     /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
     internal static KayproDebugTarget Launch(JsonObject args)
     {
+        KayproModel model = args.String("model") switch
+        {
+            null or "2" or "kaypro2" => KayproModel.KayproII,
+            "4" or "kaypro4" => KayproModel.Kaypro4,
+            _ => throw new ArgumentException("model must be 2 or 4.")
+        };
+
+        string name = NameOf(model);
         string sdk = KayproSdkModules.SourceDirectory(args.FullPath("sdkRoms"));
-        string[] monitors = args.String("rom") is { } named ? [named] : s_monitorDumps;
+        string[] defaults = model == KayproModel.Kaypro4 ? s_kaypro4MonitorDumps : s_monitorDumps;
+        string[] monitors = args.String("rom") is { } named ? [named] : defaults;
         // The character generator loads with the monitor, so a dump of it that is the wrong size or cannot be read
         // fails the set as a bad monitor does: auto falls back to the SDK's build of both.
         ((byte[] monitor, byte[]? characterDump), string? directory) = LaunchRoms.Choose(
@@ -46,20 +58,21 @@ internal sealed partial class KayproDebugTarget
             RomFolder,
             dumps => LaunchRoms.Load(
                 () => (
-                    Dump(dumps, monitors, KayproRoms.MonitorSize),
+                    Dump(dumps, monitors, KayproRoms.MonitorSizeOf(model)),
                     Find(dumps, s_characterDumps) is null
                         ? null
                         : Dump(dumps, s_characterDumps, KayproRoms.CharacterGeneratorSize)),
-                "the Kaypro II's monitor ROM"),
+                $"the {name}'s monitor ROM"),
             () => (
-                KayproSdkModules.AssembleMonitor(Path.Join(sdk, KayproSdkModules.MonitorSource)).Sections[0].Bytes.ToArray(),
+                KayproSdkModules.AssembleMonitor(Path.Join(sdk, KayproSdkModules.MonitorSource), model)
+                    .Sections[0].Bytes.ToArray(),
                 (byte[]?)null));
 
         byte[] characters = characterDump
             ?? KayproSdkModules.AssembleCharacterGenerator(Path.Join(sdk, KayproSdkModules.CharacterGeneratorSource))
                 .Sections[0].Bytes.ToArray();
 
-        KayproMachine machine = new(new(monitor, characters));
+        KayproMachine machine = new(new(monitor, characters, model));
         KayproDebugTarget target = new(machine)
         {
             MonitorImage = monitor,
@@ -70,7 +83,7 @@ internal sealed partial class KayproDebugTarget
         string?[] disks = args.ImagePaths("disks", "cpm.img");
         if (disks.Length > machine.Drives.Count)
         {
-            throw new ArgumentException($"The Kaypro II has {KayproMachine.DriveCount} drives.");
+            throw new ArgumentException($"The {name} has {KayproMachine.DriveCount} drives.");
         }
 
         for (int drive = 0; drive < disks.Length; drive++)

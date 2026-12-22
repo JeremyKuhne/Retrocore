@@ -11,7 +11,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs a Kaypro II: its Z80, with the SDK's monitor ROM source, the screen, the drives and the RAM under the ROM.
+///  Debugs a Kaypro II or Kaypro 4: its Z80, with the SDK's monitor ROM source, the screen, the drives and the RAM under the ROM.
 /// </summary>
 internal sealed partial class KayproDebugTarget
     : MachineDebugTarget<Z80Stepper<KayproDebugTarget.Core>>
@@ -54,8 +54,15 @@ internal sealed partial class KayproDebugTarget
     /// </summary>
     internal Machines.Chips.FloppyDrive BootDrive => _machine.Drives[0];
 
+    private bool IsKaypro4 => _machine.Model == KayproModel.Kaypro4;
+
+    // The machine's name, as the badge on it.
+    private string Name => NameOf(_machine.Model);
+
+    private static string NameOf(KayproModel model) => model == KayproModel.Kaypro4 ? "Kaypro 4" : "Kaypro II";
+
     /// <inheritdoc/>
-    public override string ThreadName => "Kaypro II Z80";
+    public override string ThreadName => $"{Name} Z80";
 
     /// <inheritdoc/>
     public override string Cpu => "Z80";
@@ -204,7 +211,7 @@ internal sealed partial class KayproDebugTarget
     {
         string source = Path.Join(sources, KayproSdkModules.MonitorSource);
         if (!File.Exists(source)) { return; }
-        AssemblyResult result = KayproSdkModules.AssembleMonitor(source);
+        AssemblyResult result = KayproSdkModules.AssembleMonitor(source, _machine.Model);
         if (!result.Sections[0].Bytes.Span.SequenceEqual(MonitorImage)) { return; }
 
         // Not bound to the ROM's area: the transfer routines run where the ROM copies them, at the top of RAM, and each
@@ -245,7 +252,7 @@ internal sealed partial class KayproDebugTarget
     public override JsonObject MachineState() => new()
     {
         ["machine"] = DebugMachines.Kaypro2,
-        ["model"] = "Kaypro II",
+        ["model"] = Name,
         ["cycles"] = CycleCount
     };
 
@@ -285,18 +292,24 @@ internal sealed partial class KayproDebugTarget
     /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware() =>
     [
-        new("model", "Kaypro II", "Z80 at 2.5 MHz", "Non-Linear Systems' Kaypro II (1982), with 81-149C ROM."),
+        new(
+            "model",
+            Name,
+            "Z80 at 2.5 MHz",
+            IsKaypro4
+                ? "Kaypro's first Kaypro 4 (1983), with 81-232 ROM."
+                : "Non-Linear Systems' Kaypro II (1982), with 81-149C ROM."),
         new(
             "rom",
             "ROM",
-            "Monitor ROM 81-149C (2K)" + (SdkRoms ? ", from the SDK's sources" : ""),
+            (IsKaypro4 ? "Monitor ROM 81-232 (4K)" : "Monitor ROM 81-149C (2K)") + (SdkRoms ? ", from the SDK's sources" : ""),
             "The launch's roms option: MAME's dumps from romDirectory, RETROCORE_KAYPRO_ROMS or the cache's kaypro folder, else built from the SDK's sources."),
         new("memory", "Memory", "64 KB, with 4 KB of video RAM", "The ROM and video RAM bank over $0000-$3FFF while the system port's bit 7 is set."),
         new(
             "chips",
             "Peripherals",
             "Z80 SIO and two Z80 PIOs",
-            "The keyboard is on the SIO's channel B. The serial port (channel A) and the printer send to a file named with Record, and hold what they get until there is one.",
+            "The keyboard is on the SIO's channel B. The serial port (channel A) and the printer send to a file named with Record, and hold what they get until there is one; the serial port takes what is typed in its terminal or sent from a file.",
             [_machine.Bus.Printer.Id, _machine.Bus.Serial.Id]),
         new(
             "sound",
@@ -307,7 +320,7 @@ internal sealed partial class KayproDebugTarget
             "disk",
             "Disk controller",
             "FD1793",
-            "Two 5¼-inch single-sided double-density drives, A and B.",
+            $"Two 5¼-inch {(IsKaypro4 ? "double" : "single")}-sided double-density drives, A and B.",
             [.. _machine.Drives.Select(drive => drive.Id)])
     ];
 
@@ -362,7 +375,7 @@ internal sealed partial class KayproDebugTarget
                 "rom",
                 "Monitor ROM",
                 [KayproMemoryArea.Rom],
-                [(0x0000, KayproRoms.MonitorSize)],
+                [(0x0000, KayproRoms.MonitorSizeOf(_machine.Model))],
                 address => MonitorImage.Length > address ? MonitorImage[address] : null,
                 Poke: null),
             new(

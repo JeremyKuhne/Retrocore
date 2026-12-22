@@ -90,7 +90,7 @@ internal static class DebugMachines
     internal const string Bbc = "bbc";
 
     /// <summary>
-    ///  The Kaypro II, running CP/M.
+    ///  The Kaypro II or 4, running CP/M; the launch's <c>model</c> says which.
     /// </summary>
     internal const string Kaypro2 = "kaypro2";
 

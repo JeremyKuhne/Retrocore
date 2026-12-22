@@ -146,17 +146,18 @@ Hardware details, system sources, media formats, and launch options are covered 
   [Atari 400 and 800](docs/Atari800.md) · [Ohio Scientific Model 400](docs/Osi400.md)
 - **Zilog Z80:** [TRS-80 Model I](docs/Trs80ModelI.md) ·
   [TRS-80 Model III, 4, and 4P, and Model II, 12, and 16 (Z80 side)](docs/Trs80Model3And2.md) ·
-  [Kaypro II](docs/Kaypro.md) · [ColecoVision](docs/ColecoVision.md) and [Coleco Adam](docs/ColecoAdam.md) ·
+  [Kaypro II and 4](docs/Kaypro.md) · [ColecoVision](docs/ColecoVision.md) and [Coleco Adam](docs/ColecoAdam.md) ·
   Z80 SoftCards for the [Apple II](docs/Apple2.md) and [Apple III](docs/Apple3.md)
 - **Motorola 6809E, or Hitachi 6309E:** [TRS-80 Color Computer 1, 2, and 3](docs/Coco.md)
 - **Motorola 6800:** [Ohio Scientific Model 400](docs/Osi400.md)
-- **Motorola 68000:** [Apple Lisa 2](docs/Lisa.md)
+- **Motorola 68000:** [Apple Lisa 2](docs/Lisa.md) · [Macintosh 128K and 512K](docs/Macintosh.md)
 - **Intel 8080 / OKI 80C85:** [MITS Altair 8800](docs/Altair8800.md) ·
   [TRS-80 Model 100 and Tandy 102](docs/Trs80Model100.md)
 
 The Lisa 2, ColecoVision and Coleco Adam are in both Start Machine catalogs. The Lisa builds all its chips from SDK
-sources when no dump folder is named and no complete set is cached; the ColecoVision does the same for OS7, NTSC or
-PAL, and the Adam for every chip: OS7, EOS, SmartWriter and the 6801s' firmware.
+sources when no dump folder is named and no complete set is cached; the ColecoVision does the same for OS7, NTSC or PAL,
+and the Adam for every chip: OS7, EOS, SmartWriter and the 6801s' firmware. The Macintosh 128K and 512K are in both too,
+and need dumps of their ROMs.
 
 ## Documentation
 

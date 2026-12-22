@@ -80,6 +80,12 @@ internal static class MachineCatalog
         new("32 MB", "32MB", "Blank (max for MacWorks Plus 1.0.18)"),
     ], "none");
 
+    private static readonly MachineChoice s_macSound = new("sound", "Sound",
+        [new("On", "speaker", "Built-in speaker"), new("Off", "off")], "speaker");
+
+    private static readonly MachineChoice s_macDrive = new("externalDrive", "External drive",
+        [new("None", Value: false), new("400K", Value: true, "The Macintosh External Disk Drive")], Default: false);
+
     // The ColecoVision's video standard, which picks the video chip and OS7, and its sound.
     private static readonly MachineChoice s_colecoVideo = new("video", "Video",
     [
@@ -478,8 +484,14 @@ internal static class MachineCatalog
             ]),
         new("kaypro2", "Kaypro II", "Z80 at 2.5 MHz, 64 KB, 80x24 and two drives, running CP/M 2.2",
             Options(("machine", "kaypro2")), [s_kayproSound]),
+        new("kaypro4", "Kaypro 4", "The Kaypro II of 1983 with double-sided drives: 390 KB a disk, running CP/M 2.2",
+            Options(("machine", "kaypro2"), ("model", "4")), [s_kayproSound]),
         new("lisa", "Apple Lisa 2", "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
             Options(("machine", "lisa")), [s_lisaSound, s_lisaProFile]),
+        new("mac128k", "Macintosh 128K", "68000 at 7.8336 MHz, 128 KB, a 512x342 screen, a mouse and a 400K floppy drive",
+            Options(("machine", "mac128k")), [s_macDrive, s_macSound]),
+        new("mac512k", "Macintosh 512K", "68000 at 7.8336 MHz, 512 KB, a 512x342 screen, a mouse and a 400K floppy drive",
+            Options(("machine", "mac512k")), [s_macDrive, s_macSound]),
         new("colecovision", "ColecoVision",
             "Z80 at 3.58 MHz, 1 KB, the TMS9928A's 256x192 screen and sprites, the SN76489A and two controllers",
             Options(("machine", "colecovision")), [s_colecoVideo, s_colecoExpansion, s_colecoSound]),
@@ -540,7 +552,10 @@ internal static class MachineCatalog
         ["atari400"] = new(["atr", "xfd"], ["cas"], ["rom", "car"], ["xex"]),
         ["altair"] = new(["dsk"], [], [], []),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
+        ["kaypro4"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["lisa"] = new(["image", "dc42"], [], [], []),
+        ["mac128k"] = new(["dc42", "image"], [], [], []),
+        ["mac512k"] = new(["dc42", "image"], [], [], []),
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
         ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
         ["alto"] = new(["dsk"], [], [], []),
@@ -556,6 +571,7 @@ internal static class MachineCatalog
         ["bbc"] = new() { [""] = "bbcb" },
         ["atari800"] = new() { [""] = "atari800" },
         ["osi400"] = new() { [""] = "6502" },
+        ["kaypro2"] = new() { ["2"] = "", ["kaypro2"] = "", ["kaypro4"] = "4" },
         ["trs80-model3"] = new()
         {
             [""] = "3",
@@ -907,7 +923,8 @@ internal static class MachineCatalog
 
     /// <summary>
     ///  Gets the value a launch configuration gives a setting: its own, or what it is when left out, as the debug host
-    ///  decides: the setting's default, except that disks given bring their disk controller.
+    ///  decides: the setting's default, except that disks given bring their disk controller, and a Macintosh's second
+    ///  one its external drive.
     /// </summary>
     /// <param name="choice">The setting.</param>
     /// <param name="configuration">The launch configuration.</param>
@@ -925,7 +942,14 @@ internal static class MachineCatalog
     internal static JsonObject WithSetting(JsonObject configuration, MachineChoice choice, object value)
     {
         JsonObject changed = (JsonObject)configuration.DeepClone();
-        if (Equals(value, Implied(choice, configuration)))
+
+        // A Macintosh's external drive takes its disk with it.
+        if (choice.Option == "externalDrive" && value is false && changed["disks"] is JsonArray { Count: 2 } disks)
+        {
+            disks.RemoveAt(1);
+        }
+
+        if (Equals(value, Implied(choice, changed)))
         {
             changed.Remove(choice.Option);
         }
@@ -971,8 +995,15 @@ internal static class MachineCatalog
         _ => JsonValue.Create(value.ToString() ?? ""),
     };
 
-    private static object Implied(MachineChoice choice, JsonObject configuration) =>
-        choice.Option == "diskController" && StartsWithDisks(configuration) ? true : choice.Default;
+    private static object Implied(MachineChoice choice, JsonObject configuration) => choice.Option switch
+    {
+        "diskController" when StartsWithDisks(configuration) => true,
+        "externalDrive" when NamesSecondDisk(configuration) => true,
+        _ => choice.Default
+    };
+
+    // A Macintosh's second entry in disks plugs its external drive in.
+    private static bool NamesSecondDisk(JsonObject configuration) => configuration["disks"] is JsonArray { Count: 2 };
 
     // A JSON value as the catalog's values are: a string, a whole number or a bool.
     private static object? Plain(JsonValue value)

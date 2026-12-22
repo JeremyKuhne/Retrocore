@@ -58,7 +58,8 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "TRS-80 Model II", "TRS-80 Model 12", "TRS-80 Model 16 (Z80 side)", "TRS-80 Model 100", "Tandy 102", "Apple-1", "TRS-80 Color Computer",
         "TRS-80 Color Computer 2", "TRS-80 Color Computer 3", "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
         "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "Commodore 128", "BBC Micro Model B", "BBC Micro Model A",
-        "Atari 800", "Atari 400", "MITS Altair 8800", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II", "Apple Lisa 2", "ColecoVision", "Coleco Adam",
+        "Atari 800", "Atari 400", "MITS Altair 8800", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II", "Kaypro 4", "Apple Lisa 2",
+        "Macintosh 128K", "Macintosh 512K", "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "TI-99/4A"
     ]);
     assert.deepEqual(machineById("ti99-4a")?.configuration, { machine: "ti99-4a" });
@@ -225,6 +226,17 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(machineById("kaypro2")?.choices.map(choice => [choice.option, choice.default]),
         [["sound", "speaker"]], "the keyboard's sounds are on as the launch defaults them");
     assert.deepEqual(lisa?.choices.map(choice => [choice.option, choice.default]), [["sound", "speaker"], ["profileSize", "none"]], "as the launch defaults them");
+    for (const id of ["mac128k", "mac512k"]) {
+        const mac = machineById(id);
+        assert.deepEqual(mac?.diskFormats, ["dc42", "image"], "DiskCopy 4.2 images");
+        assert.deepEqual(mac?.choices.map(choice => [choice.option, choice.default]), [["externalDrive", false], ["sound", "speaker"]], "as the launch defaults them");
+        const drive = mac?.choices[0];
+        assert.ok(drive);
+        const two = { machine: id, disks: ["a.dc42", "b.dc42"] };
+        assert.equal(settingValue(drive, two), true, "a second disk plugs the drive in");
+        assert.deepEqual(withSetting(two, drive, false), { machine: id, disks: ["a.dc42"] }, "and leaves with it");
+        assert.deepEqual(withSetting({ machine: id, disks: ["a.dc42"] }, drive, true), { machine: id, disks: ["a.dc42"], externalDrive: true });
+    }
     const coleco = machineById("colecovision");
     assert.deepEqual(coleco?.cartridgeFormats, ["col", "rom", "bin"]);
     assert.deepEqual(coleco?.diskFormats, [], "the ColecoVision's games are cartridges");
@@ -263,7 +275,10 @@ test("a launch configuration finds its catalog machine as the host reads its mod
     assert.equal(catalogMachine({ machine: "pet", model: "pet2001" })?.id, "pet2001");
     assert.equal(catalogMachine({ machine: "pet", model: "pet4032-business" })?.id, "pet4032-business");
     assert.equal(catalogMachine({ machine: "kaypro2" })?.id, "kaypro2");
+    assert.equal(catalogMachine({ machine: "kaypro2", model: "2" })?.id, "kaypro2", "a Kaypro II, named");
+    assert.equal(catalogMachine({ machine: "kaypro2", model: "4" })?.id, "kaypro4");
     assert.equal(catalogMachine({ machine: "lisa" })?.id, "lisa");
+    assert.equal(catalogMachine({ machine: "mac512k" })?.id, "mac512k");
     assert.equal(catalogMachine({ machine: "adam" })?.id, "adam");
     assert.equal(catalogMachine({ machine: "alto" })?.id, "alto");
     assert.equal(catalogMachine({ machine: "colecovision", video: "pal" })?.id, "colecovision", "PAL is an option, not a model");

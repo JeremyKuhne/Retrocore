@@ -10,7 +10,7 @@ namespace Retrocore.Desktop;
 /// <param name="Name">The machine's display name.</param>
 /// <param name="Model">The machine's model name, or null.</param>
 /// <param name="MouseSlot">The Apple II mouse card slot, or 0 without one.</param>
-/// <param name="SteppingMouseButtons">The stepping mouse button count (1 for Lisa, 3 for Alto, or 0).</param>
+/// <param name="SteppingMouseButtons">The stepping mouse button count (3 for Alto, 1 for the others', or 0).</param>
 /// <param name="LightPen">Whether the machine has a light pen for the pointer to be.</param>
 /// <param name="SoundModes">The sound modes the machine offers.</param>
 /// <param name="Screens">The monitors the machine's video can be shown on.</param>

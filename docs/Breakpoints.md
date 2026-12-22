@@ -108,8 +108,8 @@ since a write to a soft switch or video memory matters either way. Every bus acc
 dummy reads and the second write of a read-modify-write instruction, but not opcode fetches. The stop's
 description says what was read or written and where, such as `Wrote $41 to $3C05.`, and the exception peek in
 the editor shows it. A port below `$100` matches whatever the CPU drives on the address bus's high byte, as
-8-bit port decoders inspect only the low byte. On the Lisa's 68000 a data breakpoint can watch any of its 16M, such as
-`$FC8001`, and a word cycle matches a watch on either of its bytes, naming both and the word: `Wrote $0900 to
+8-bit port decoders inspect only the low byte. On the Lisa's and the Macintosh's 68000 a data breakpoint can watch
+any of its 16M, such as `$FC8001`, and a word cycle matches a watch on either of its bytes, naming both and the word: `Wrote $0900 to
 $FC8000-$FC8001.` The TI-99/4A's TMS 9900 also moves words. A byte instruction there matches only its own byte, a watch
 on a workspace register's address sees the register used, and most instructions that write memory read it first, `MOV`
 included, so a watch for reads stops there too.
@@ -217,7 +217,7 @@ from there checks them first, so a breakpoint on that instruction stops at once.
 
 ## Breakpoints in a memory bank
 
-On machines with banked memory (such as the Apple II family, the Apple III, and the Kaypro II) a function or
+On machines with banked memory (such as the Apple II family, the Apple III, and the Kaypros) a function or
 instruction breakpoint can name a memory bank ([Memory.md](Memory.md)), such as `bank1:$D000`, `aux:MOVE_DOWN`
 (on the IIe), `system:$A000` (on the Apple III), or `rom:$FA62`. It stops only while the CPU runs that bank's code at
 the address, so `bank1:$D000` does not stop while ROM or bank 2 is mapped there. Source breakpoints already apply only

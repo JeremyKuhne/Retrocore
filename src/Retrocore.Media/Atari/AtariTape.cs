@@ -191,7 +191,6 @@ public sealed class AtariTape : IMedium
             }
 
             int gap = block.Gap;
-            if (gap > ushort.MaxValue && baud == 0) { Chunk(stream, "baud"u8, baud = block.Baud, []); }
             for (; gap > ushort.MaxValue; gap -= ushort.MaxValue) { Chunk(stream, "data"u8, ushort.MaxValue, []); }
             if (block.Durations is { } durations)
             {

@@ -239,12 +239,13 @@ try {
     // A stereo recording has no file to save to, so its sound isn't lost.
     const stereo = readFileSync(savedWav);
     stereo.writeUInt16LE(2, 22);
+    stereo.writeUInt32LE(4 * stereo.readUInt32LE(24), 28);
     stereo.writeUInt16LE(4, 32);
     stereo.writeUInt32LE(4 * Math.floor((stereo.length - 44) / 4), 40);
     writeFileSync(stereoWav, stereo);
     await request("retro/device", { id: "cassette", action: "insert", path: stereoWav });
-    const stereoSaved = await request("retro/device", { id: "cassette", action: "save" }).catch(error => String(error));
-    assert.notEqual(stereoSaved.outcome, "saved", JSON.stringify(stereoSaved));
+    const stereoSaved = await request("retro/device", { id: "cassette", action: "save" });
+    assert.deepEqual([stereoSaved.outcome, stereoSaved.reason], ["readOnly", "noImage"], JSON.stringify(stereoSaved));
 
     // The tape locks.
     await request("retro/device", { id: "cassette", action: "writeProtect", writeProtected: true });

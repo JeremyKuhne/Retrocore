@@ -522,6 +522,29 @@ public class AtariTapeTests
     }
 
     /// <summary>
+    ///  The shortest run said to read back does, of either tone, wherever its samples fall, at the lowest rate and at the
+    ///  usual one.
+    /// </summary>
+    /// <param name="rate">Samples a second.</param>
+    [TestMethod]
+    [DataRow(AtariTapeWave.MinimumRate)]
+    [DataRow(44_100)]
+    public void ShortestToneReadsBack(int rate)
+    {
+        for (ushort length = 20; length < 40; length++)
+        {
+            ushort[] durations = [length, AtariTapeWave.ShortestTone, 33, length, AtariTapeWave.ShortestTone, 27, 40];
+            AtariTape copy = AtariTapeWave.Read(AtariTapeWave.Write(new([new(100, 600, [], durations)]), rate));
+            ushort[] read = copy.Blocks[0].Durations ?? [];
+            read.Should().HaveCount(durations.Length);
+            for (int i = 0; i < read.Length; i++)
+            {
+                Math.Abs(read[i] - durations[i]).Should().BeLessThanOrEqualTo(1);
+            }
+        }
+    }
+
+    /// <summary>
     ///  Noise just after a record leaves its bytes as they are and is kept as tone.
     /// </summary>
     [TestMethod]
@@ -619,7 +642,7 @@ public class AtariTapeTests
         copy.Blocks[0].Data.Should().Equal(tape.Blocks[0].Data);
         AtariTapeCodec.Load(tape.ToCas()).Codec.Format.Should().Be("CAS");
 
-        // Without a description a recording loses nothing, but for tones too short to hear.
+        // Without a description a recording loses nothing, but for tones too short to read back.
         tape.Description = "";
         new AtariTapeCodec("WAV").Encode(tape.Snapshot()).IsLossless.Should().BeTrue();
         AtariTape tones = new([new(100, 600, [], [40, 2, 40])]);

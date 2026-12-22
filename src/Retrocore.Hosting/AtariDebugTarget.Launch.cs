@@ -584,7 +584,7 @@ internal sealed partial class AtariDebugTarget
             (tape, AtariTapeCodec codec, bool losesSound) = AtariTapeCodec.Load(bytes);
             _machine.Cassette.Eject();
 
-            // A save doesn't go back over a stereo recording, whose sound it would lose, but to another file.
+            // Save has no file for a stereo recording, whose sound it would lose: Save As names one.
             if (!losesSound) { MediaActions.Register(tape, full, codec, bytes); }
             _machine.Cassette.Insert(tape, full, codec.Format);
         }

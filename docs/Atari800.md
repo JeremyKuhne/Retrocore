@@ -60,8 +60,8 @@ right, as Atari's OS manual gives the code for the screen's left edge.
 The 410 Program Recorder plays and records tapes at 600 baud, as `.cas` files or as WAV recordings of the tape's sound:
 its data tones, 5,327 Hz for a 1 and 3,995 Hz for a 0. A stereo recording's data is on its right channel, as on Atari's
 own tapes, or on its left when the right is all but silent; the sound on the other isn't played. A recording takes at
-least 16,000 samples a second. A save writes only the data's tones, so one never goes back over a stereo
-recording. The `pwm` chunks of a `.cas` file, the pulses of tapes for turbo recorders, play as the
+least 16,000 samples a second. A save writes only the data's tones, so Save doesn't go back over a stereo
+recording, whose sound it would lose; Save As writes another file. The `pwm` chunks of a `.cas` file, the pulses of tapes for turbo recorders, play as the
 levels a turbo recorder gives, which the OS can't read: it takes the turbo's own loader. In a WAV they are a square wave
 to write, and aren't read back. The disk drives are 810s or 1050s at the hardware
 level, or drives that answer SIO commands at the command level. An 810 is its own 6507, 6532 and FD1771 running the 810's

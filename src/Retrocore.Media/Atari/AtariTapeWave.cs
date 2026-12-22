@@ -39,12 +39,13 @@ public static class AtariTapeWave
     public const int MinimumRate = 16_000;
 
     /// <summary>
-    ///  The highest sample rate read, beyond any recorder's.
+    ///  The highest sample rate read.
     /// </summary>
     public const int MaximumRate = 1_000_000;
 
     /// <summary>
-    ///  The shortest run of a tone, in tenths of a millisecond, that reads back from a recording.
+    ///  The shortest run of a tone, in tenths of a millisecond, that reads back from a
+    ///  recording at any sample rate read.
     /// </summary>
     public const int ShortestTone = 4;
 
@@ -78,7 +79,7 @@ public static class AtariTapeWave
 
         if (file.SampleRate > MaximumRate)
         {
-            throw new InvalidDataException($"The WAV file gives {file.SampleRate:N0} samples a second, more than any recording's.");
+            throw new InvalidDataException($"The WAV file gives {file.SampleRate:N0} samples a second, more than the {MaximumRate:N0} it reads.");
         }
 
         List<double> changes = Changes(file, Channel(file));

@@ -54,7 +54,7 @@ public sealed class AtariTapeCodec : IImageCodec
 
         if (tape.Blocks.Any(block => block.Durations?.Any(length => length is > 0 and < AtariTapeWave.ShortestTone) == true))
         {
-            losses.Add("Tones shorter than 0.4 ms can't be read back from the recording.");
+            losses.Add($"Tones shorter than 0.{AtariTapeWave.ShortestTone} ms can't be read back from the recording.");
         }
 
         return new(AtariTapeWave.Write(tape), losses);

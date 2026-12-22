@@ -122,9 +122,12 @@ SIRTABLE:
     .if VERSION >= 130
     .byte $A0, $D9, $A0, $A0, $A4, $A0, $A0, $CD, $A0, $A0, $94, $A0, $A0, $E5, $A0, $98
     .byte $A0, $A0, $A2, $A0, $A0, $84, $A0, $A0
-    .else
+    .elseif VERSION >= 110
     .byte $AE, $A0, $A0, $F9, $A0, $A0, $E9, $C2, $9E, $98, $D3, $F5, $A0, $A0, $95, $A0
     .byte $A0, $88, $A0, $A0, $A0, $A0, $A0, $80
+    .else
+    .byte $A0, $FE, $C9, $A0, $95, $A0, $A0, $CA, $A0, $A0, $D9, $AA, $B5, $C5, $A0, $C5
+    .byte $D2, $A0, $81, $A0, $A0, $D4, $A0, $A0
     .endif
     .assert * - SIRTABLE == SIRTBLSIZ
 
@@ -133,9 +136,12 @@ SIRADR_L:
     .if VERSION >= 130
     .byte $AE, $D3, $D3, $A0, $C8, $A0, $A0, $A4, $A0, $A0, $81, $A0, $FF, $A1, $A0, $FF
     .byte $82, $A0, $94, $AA, $A0, $90, $A0, $A0
-    .else
+    .elseif VERSION >= 110
     .byte $A0, $A3, $A0, $A0, $E5, $A0, $A0, $AA, $A0, $CF, $D4, $A0, $C5, $A0, $A0, $8A
     .byte $A0, $C6, $A4, $AE, $A0, $86, $A0, $A0
+    .else
+    .byte $A0, $A0, $9E, $A0, $B5, $E5, $A0, $B1, $85, $A0, $CC, $D4, $C5, $8C, $A0, $A0
+    .byte $A0, $A0, $A0, $A0, $A0, $C6, $D3, $B3
     .endif
     .assert * - SIRADR_L == SIRTBLSIZ
 
@@ -145,8 +151,10 @@ SIRADR_L:
 NMIADR_L:
     .if VERSION >= 130
     .res 1, $FD
-    .else
+    .elseif VERSION >= 110
     .res 1, $C2
+    .else
+    .res 1, $A0
     .endif
 
 ;; The high bytes of each resource's interrupt handler address.
@@ -154,9 +162,12 @@ SIRADR_H:
     .if VERSION >= 130
     .byte $C5, $A0, $A0, $A5, $A0, $A0, $8D, $A0, $A0, $E5, $A0, $A0, $A5, $A0, $95, $A0
     .byte $A0, $A5, $A0, $A0, $F3, $A0, $A0, $A9
-    .else
+    .elseif VERSION >= 110
     .byte $A0, $A5, $A0, $A0, $E5, $A0, $A0, $C5, $A0, $A0, $98, $A0, $F0, $99, $A0, $CC
     .byte $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0
+    .else
+    .byte $A0, $B5, $C5, $B2, $C3, $C1, $A0, $CC, $A0, $A0, $C9, $A0, $A0, $D0, $A0, $A0
+    .byte $D3, $A0, $C6, $AF, $B2, $D4, $D4, $A0
     .endif
     .assert * - SIRADR_H == SIRTBLSIZ
 
@@ -165,25 +176,34 @@ SIRADR_B:
     .if VERSION >= 130
     .byte $A0, $C3, $A0, $BD, $A0, $A0, $8F, $A0, $A0, $94, $A0, $A0, $D9, $A0, $A0, $9B
     .byte $A0, $A0, $9F, $A0, $86, $A0, $A0, $B1
-    .else
+    .elseif VERSION >= 110
     .byte $A0, $F5, $A0, $A0, $95, $A0, $A0, $88, $A0, $A0, $F0, $A0, $A0, $80, $A0, $CF
     .byte $A0, $A0, $A0, $A0, $A0, $C3, $A0, $A0
+    .else
+    .byte $A0, $A0, $F0, $A0, $A0, $CC, $A0, $A0, $C5, $A0, $C6, $A0, $B3, $B7, $A0, $B3
+    .byte $BA, $CE, $A0, $CE, $A0, $A0, $D3, $A0
     .endif
     .assert * - SIRADR_B == SIRTBLSIZ
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; The event queue
 ;
-; Events that drivers have seen but the program has not yet been given wait here (see QUEEVENT in Ipl2.asm). There are
-; seven six-byte entries, each a link (the offset of the next entry in its list), then the priority, the ID, and the
-; address and bank of the program's event handler. Entry 0 heads both lists: its link is the first active entry, its
-; priority is 0, which ends the active list, and its third byte is the first free entry. INIT links the queue, so the
-; initial contents are whatever was in memory when Apple built SOS.KERNEL.
+; Events that drivers have seen but the program has not yet been given wait here (see QUEEVENT in Ipl2.asm). There
+; are seven six-byte entries (24 in the kernel of September 1981), each a link (the offset of the next entry in its
+; list), then the priority, the ID, and the address and bank of the program's event handler. Entry 0 heads both
+; lists: its link is the first active entry, its priority is 0, which ends the active list, and its third byte is the
+; first free entry. INIT links the queue, so the initial contents are whatever was in memory when Apple built
+; SOS.KERNEL.
 ; ---------------------------------------------------------------------------------------------------------------------
 
 EVQ_SIZ = 6                         ;; the size of an entry
+.if VERSION >= 110
 EVQ_CNT = $07                       ;; the number of entries, entry 0 included
 EVQ_LEN = $2A                       ;; the size of the queue
+.else
+EVQ_CNT = $18                       ;; the number of entries, entry 0 included
+EVQ_LEN = $90                       ;; the size of the queue
+.endif
 
 ;; The event queue's entries.
 EV_QUEUE:
@@ -191,10 +211,20 @@ EV_QUEUE:
     .byte $FF, $A2, $A0, $A5, $AA, $A0, $88, $A0, $A0, $F0, $A0, $A0, $FD, $CE, $80, $82
     .byte $C6, $89, $9A, $C5, $C5, $A0, $A0, $C5, $A0, $A0, $D3, $A0, $BA, $D2, $A0, $A0
     .byte $C8, $A0, $A0, $A5, $A0, $88, $A0, $A0, $A5, $A0
-    .else
+    .elseif VERSION >= 110
     .byte $F9, $A0, $A0, $98, $A0, $A0, $A5, $A0, $A0, $C5, $A0, $A0, $E6, $A0, $F0, $A1
     .byte $A0, $B1, $A0, $A0, $C5, $A0, $A0, $A6, $A0, $A0, $ED, $A0, $A0, $AA, $A0, $C2
     .byte $A0, $A0, $D3, $A0, $C5, $D0, $A0, $A0, $84, $A0
+    .else
+    .byte $A0, $A0, $CE, $A0, $B6, $D9, $A0, $80, $E5, $A0, $9C, $D2, $B3, $85, $A0, $A0
+    .byte $A4, $A0, $A0, $98, $A0, $B5, $C9, $B3, $ED, $BD, $A0, $BD, $D4, $C5, $CC, $A0
+    .byte $A0, $C5, $A0, $A0, $CC, $A0, $A0, $C9, $A0, $CE, $A0, $A0, $A0, $A0, $A0, $98
+    .byte $AA, $C4, $A5, $A0, $A2, $A2, $A0, $84, $88, $A0, $EA, $A0, $A0, $92, $A0, $B6
+    .byte $90, $A0, $80, $C1, $A0, $80, $C8, $A0, $CE, $A0, $A0, $CF, $A0, $A0, $CE, $A0
+    .byte $B5, $C3, $B4, $84, $D5, $A0, $80, $C9, $A0, $95, $94, $A0, $A2, $D2, $A0, $8E
+    .byte $D6, $A0, $D0, $A0, $A0, $A9, $A0, $C6, $8C, $B2, $8D, $A0, $A0, $C2, $AA, $A0
+    .byte $D3, $AA, $A0, $A0, $A0, $A0, $D2, $AA, $C4, $A0, $A0, $D3, $CE, $A0, $CF, $CE
+    .byte $A0, $88, $A0, $A0, $87, $A0, $B6, $F5, $A0, $A9, $91, $A0, $87, $A0, $A0, $A0
     .endif
     .assert * - EV_QUEUE == EVQ_LEN
 

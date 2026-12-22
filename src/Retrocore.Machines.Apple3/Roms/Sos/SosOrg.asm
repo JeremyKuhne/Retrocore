@@ -15,15 +15,26 @@ ORGBFM = $BC00                      ;; the block file manager
 ORGPATCH = $DE66                    ;; the patch area, which is empty in SOS 1.3 (it starts where OPRMSG does)
 ORGOMSG = $DE66                     ;; the operator messages (asking for a volume)
 ORGIPL = $DFC0                      ;; interrupts, events and the kernel's entry from BRK
-.else
-ORGPATCH = $DE63                    ;; the patch area, 8 bytes of zeros in SOS 1.1
+.elseif VERSION >= 110
+ORGPATCH = $DE63                    ;; the patch area, 8 bytes of zeros in SOS 1.1 of February 1982
 ORGOMSG = $DE6B                     ;; the operator messages (asking for a volume)
 ORGIPL = $DFC5                      ;; interrupts, events and the kernel's entry from BRK
+.else
+ORGPATCH = $DDFC                    ;; the patch area, which is empty in SOS 1.1 of September 1981
+ORGOMSG = $DDFC                     ;; the operator messages (asking for a volume)
+ORGIPL = $DF56                      ;; interrupts, events and the kernel's entry from BRK
 .endif
+.if VERSION >= 110
 ORGUMGR = $E48B                     ;; the utility manager
 ORGDISK3 = $E899                    ;; the built-in Disk III driver
 ORGSERR = $EE04                     ;; error returns and SYSDEATH
 ORGDMGR = $EED9                     ;; the device manager
+.else
+ORGUMGR = $E482                     ;; the utility manager
+ORGDISK3 = $E890                    ;; the built-in Disk III driver
+ORGSERR = $EDF0                     ;; error returns and SYSDEATH
+ORGDMGR = $EEC4                     ;; the device manager
+.endif
 ORGSCMGR = $F05E                    ;; the system call manager
 ORGFMGR = $F2F4                     ;; the file manager
 ORGCFM = $F355                      ;; the character file manager
@@ -36,10 +47,14 @@ ORGEND = $FFBF                      ;; the end of the kernel, just below the I/O
 ; ---------------------------------------------------------------------------------------------------------------------
 
 LENLODR = ORGINIT-ORGLODR           ;; the loader, up to the space it keeps for INIT
+.if VERSION >= 110
 LENINIT = $01B2                     ;; INIT's code; the loader keeps $200 bytes for it
+.else
+LENINIT = $018D                     ;; INIT's code; the loader keeps $200 bytes for it
+.endif
 LENBFMI = ORGBFM-ORGBFMI
 LENBFM = ORGPATCH-ORGBFM
-LENPATCH = ORGOMSG-ORGPATCH         ;; 0 in SOS 1.3, which has no patch area, and 8 in 1.1
+LENPATCH = ORGOMSG-ORGPATCH         ;; 8 in SOS 1.1 of February 1982, and 0 in the others, which have none
 LENOMSG = ORGIPL-ORGOMSG
 LENIPL = ORGUMGR-ORGIPL
 LENUMGR = ORGDISK3-ORGUMGR

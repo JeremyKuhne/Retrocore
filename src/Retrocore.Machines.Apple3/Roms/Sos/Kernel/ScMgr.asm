@@ -178,7 +178,11 @@ SCM020:
     lda (SCPTR),y
     cmp #DBUG
     bne SCM025
+    .if VERSION >= 110
     jsr DBUGBRK
+    .else
+    jmp DBUGBRK
+    .endif
 SCM025:
     sta SCNUM
     iny

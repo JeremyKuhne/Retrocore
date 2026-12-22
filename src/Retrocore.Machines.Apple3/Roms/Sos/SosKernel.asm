@@ -1,4 +1,4 @@
-;; The SOS kernel, 1.3 and 1.1: the SOS.KERNEL file that the SOS bootstrap loader reads into memory and starts.
+;; The SOS kernel, 1.3 and two of 1.1: the SOS.KERNEL file that the SOS bootstrap loader reads into memory and starts.
 ;; Remarks:
 ;;   The file loads at $1E00 and is a series of modules, each assembled for the address it runs from
 ;;   (SosOrg.asm's ORG names) and placed in the file at its load address there (the BLA names, $2000 being
@@ -8,6 +8,8 @@
 ;;   VERSION picks the release, and must be set before this file is read (the default is 130):
 ;;   - 130: SOS 1.3, dated 01-NOV-82
 ;;   - 110: SOS 1.1, dated 1-FEB-82, on the System Demo, SOS 1.1 System Utilities and Pascal 1.0 disks
+;;   - 109: SOS 1.1 as dated 04-SEP-81, on the Business BASIC 1.1 disk. It calls itself 1.1 too; 109 is a
+;;     number of our own, one below the later one's.
 ;;
 ;;   Assembled at $2000 for $5600 bytes, each is byte-identical to that release's SOS.KERNEL.
 

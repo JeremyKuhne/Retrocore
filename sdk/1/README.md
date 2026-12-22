@@ -198,11 +198,11 @@ The program wrote $C1 to $03F0, in the vectors: ... ($03D0-$03FF), which its mem
 
 The zero page is not watched, as a program sets the system's parameters there (the Apple II Monitor's prompt character
 and text window, say), which the maps leave the system's. Writes from 16 bytes below the stack pointer to 8 above it
-count as the stack's, wherever the stack is (on the 6502, only in page 1). A `cpm` program on the Apple II runs on the
-SoftCard's Z80, which the guard does not watch, and it does not watch the TI-99/4A yet, as the debugger steps it a whole
-instruction at a time, without its bus accesses. The launch option `memoryGuard` is `warn` (the default), `stop`, which
-also stops once the instruction ends, or `off`. A target's `memoryMap` that frees an area lets the program write it; a
-`reserved` area it adds may say `"writable": true`.
+count as the stack's, wherever the stack is (on the 6502, only in page 1). The TMS 9900 has no stack, so all of a
+TI-99/4A program's writes count, its workspace registers' too, which are in memory. A `cpm` program on the Apple II runs
+on the SoftCard's Z80, which the guard does not watch. The launch option `memoryGuard` is `warn` (the default), `stop`,
+which also stops once the instruction ends, or `off`. A target's `memoryMap` that frees an area lets the program write
+it; a `reserved` area it adds may say `"writable": true`.
 
 The bare maps, from the ROM sources and the emulator (a test checks names from each `<machine.inc>` against them), and
 the TI-99/4A's from TI's *Editor/Assembler* manual:

@@ -1193,6 +1193,19 @@ internal sealed partial class DebugSession
         return false;
     }
 
+    // Notes the data breakpoints a CPU's step hit: in its one bus cycle, or in each where a step runs several.
+    private void WatchStep(IDebugProcessor cpu)
+    {
+        ReadOnlySpan<ProcessorCycle> cycles = cpu.StepCycles;
+        if (cycles.IsEmpty)
+        {
+            Watch(cpu.LastCycle, ownCycle: null, _dataHits);
+            return;
+        }
+
+        foreach (ref readonly ProcessorCycle cycle in cycles) { Watch(cycle, ownCycle: null, _dataHits); }
+    }
+
     // Notes the data breakpoints a bus cycle hits, for when its instruction finishes. A coprocessor's cycle comes in its
     // own addresses too: a watch on its bank, such as z80:$0100, matches those, and every other watch the machine's.
     // A bank's watch goes by the area the access reached, which the coprocessor names where its map differs from the

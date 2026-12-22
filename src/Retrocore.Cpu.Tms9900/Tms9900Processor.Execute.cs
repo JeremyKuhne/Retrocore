@@ -78,7 +78,8 @@ public sealed partial class Tms9900Processor<TBus>
             return;
         }
 
-        ushort word = ReadWord(destinationAddress, Tms9900BusAccess.ReadBeforeWrite);
+        Tms9900BusAccess access = OperandAccess(destinationAddress, isByte);
+        ushort word = ReadWord(destinationAddress, access | Tms9900BusAccess.ReadBeforeWrite);
         ushort destination = Operand(word, destinationAddress, isByte);
         ushort result;
         switch (operation)
@@ -112,7 +113,7 @@ public sealed partial class Tms9900Processor<TBus>
             SetParity((byte)result);
         }
 
-        WriteWord(destinationAddress, Merge(word, destinationAddress, result, isByte));
+        WriteWord(destinationAddress, Merge(word, destinationAddress, result, isByte), access);
     }
 
     // §3.5.2, §3.5.3 and §3.5.5: COC, CZC, XOR, XOP, LDCR, STCR, MPY and DIV, each with a general source and a
@@ -274,8 +275,9 @@ public sealed partial class Tms9900Processor<TBus>
             SetParity((byte)value);
         }
 
-        ushort word = ReadWord(address, Tms9900BusAccess.ReadBeforeWrite);
-        WriteWord(address, Merge(word, address, value, isByte));
+        Tms9900BusAccess access = OperandAccess(address, isByte);
+        ushort word = ReadWord(address, access | Tms9900BusAccess.ReadBeforeWrite);
+        WriteWord(address, Merge(word, address, value, isByte), access);
     }
 
     // §2.4, §3.2.8: the CRU base is R12's bits 3-14.
@@ -670,7 +672,12 @@ public sealed partial class Tms9900Processor<TBus>
         }
     }
 
-    private ushort ReadOperand(ushort address, bool isByte) => Operand(ReadWord(address), address, isByte);
+    private ushort ReadOperand(ushort address, bool isByte) =>
+        Operand(ReadWord(address, OperandAccess(address, isByte)), address, isByte);
+
+    // Which byte of its word an operand is, for the bus.
+    private static Tms9900BusAccess OperandAccess(ushort address, bool isByte) =>
+        !isByte ? Tms9900BusAccess.None : (address & 1) == 0 ? Tms9900BusAccess.EvenByte : Tms9900BusAccess.OddByte;
 
     // A byte operand is the even (most significant) or odd byte of its word; a workspace register's is its even
     // byte, as its address is always even (§3.5.1 note 1).

@@ -159,6 +159,23 @@ public sealed class MemoryGuardTests
     }
 
     /// <summary>
+    ///  A word write counts for either of its bytes, and without a stack, as on the TMS 9900, no write is a stack's.
+    /// </summary>
+    [TestMethod]
+    public void WordsAndStacklessWritesCount()
+    {
+        MemoryGuard guard = Guard();
+        guard.Check(Program, Stack, 0x03CF, 0x12).Should().BeNull("the byte below the vectors is not kept");
+        guard.Check(Program, Stack, 0x03CF, 0x1234, isWord: true)
+            .Should().StartWith("The program wrote $34 to $03D0, in the vectors");
+
+        TargetBuild build = Build();
+        MemoryMap map = build.Map ?? throw new AssertFailedException("The Apple II has a memory map.");
+        MemoryGuard stackless = new(map, build.Segments, stackPage: false, hasStack: false);
+        stackless.Check(Program, 0x0280, 0x0280, 0x00).Should().NotBeNull("the address given for the stack is not one");
+    }
+
+    /// <summary>
     ///  A map field <c>writable</c> must be true or false, and only on a reserved area.
     /// </summary>
     [TestMethod]

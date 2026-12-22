@@ -8,6 +8,7 @@ using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Ti99;
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -90,7 +91,21 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     public override DebugRegisters Registers => s_registers;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Nothing: a step is a whole instruction or sequence, whose memory cycles <see cref="StepCycles"/> gives.
+    ///  </para>
+    /// </remarks>
     public override ProcessorCycle LastCycle => default;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   They are the processor's own: the workspace registers', which are in memory, and the read of its destination
+    ///   that <c>MOV</c> makes before it writes, are among them. A byte instruction's are its bytes'.
+    ///  </para>
+    /// </remarks>
+    public override ReadOnlySpan<ProcessorCycle> StepCycles => CollectionsMarshal.AsSpan(Stepper.Cycles);
 
     /// <inheritdoc/>
     /// <remarks>

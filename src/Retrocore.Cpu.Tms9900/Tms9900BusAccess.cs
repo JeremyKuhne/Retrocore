@@ -37,5 +37,16 @@ public enum Tms9900BusAccess : byte
     ///  <c>ABS</c> of a value that is not negative and <c>DIV</c> that overflows read the destination this way and
     ///  then write nothing.
     /// </summary>
-    ReadBeforeWrite = 1 << 1
+    ReadBeforeWrite = 1 << 1,
+
+    /// <summary>
+    ///  The cycle is for a byte operand at the word's even address, its most significant byte. The word moves all the
+    ///  same, and a write puts the odd byte back as it was read, so it is marked only for a debugger's sake.
+    /// </summary>
+    EvenByte = 1 << 2,
+
+    /// <summary>
+    ///  The cycle is for a byte operand at the word's odd address, as <see cref="EvenByte"/>.
+    /// </summary>
+    OddByte = 1 << 3
 }

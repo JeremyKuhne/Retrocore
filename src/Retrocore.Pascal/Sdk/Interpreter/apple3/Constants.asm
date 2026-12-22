@@ -124,7 +124,8 @@ REAL_MANTISSA = 2
 REAL_GUARD = 5
 
 ; I/O results, which the BIOS and the unit routines leave in X and in SYSCOM, as SYSTEM.PASCAL numbers its messages.
-; Before 1.0 the BIOS leaves SOS's own error numbers instead, but for IO_OK and IO_BAD_UNIT.
+; Before 1.0 the BIOS leaves SOS's own error numbers instead, but for IO_OK, IO_BAD_UNIT and
+; what DeviceTable leaves.
 
 ;; No error.
 IO_OK = 0

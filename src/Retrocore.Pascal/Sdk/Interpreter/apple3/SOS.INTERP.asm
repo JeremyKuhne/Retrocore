@@ -25,8 +25,8 @@ SYSTEM_UTILITIES = 0
 
 ; Only the six builds the digest tests check (Apple3PascalInterpreterSourceTests).
 .assert VERSION = 90 || VERSION = 100 || VERSION = 110 || VERSION = 120, "VERSION is 90, 100, 110 or 120."
-.assert SYSTEM_UTILITIES = 0 || SYSTEM_UTILITIES = 1, "SYSTEM_UTILITIES is 1 for the System Utilities, or 0."
-.assert SYSTEM_UTILITIES = 0 || VERSION = 100 || VERSION = 110, "The System Utilities' builds are VERSION 100 and 110."
+.assert SYSTEM_UTILITIES = 0 || SYSTEM_UTILITIES = 1, "SYSTEM_UTILITIES is 1 for SOS 1.1's or 1.3's System Utilities, or 0."
+.assert SYSTEM_UTILITIES = 0 || VERSION = 100 || VERSION = 110, "SYSTEM_UTILITIES = 1 is only for VERSION 100 and 110."
 
     .include <Pascal/Pcode.asm>             ; P-code macros, and the standard procedures' numbers, as CSP::IOC
     .cpu Mos6502

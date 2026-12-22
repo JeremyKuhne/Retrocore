@@ -672,8 +672,8 @@ ArgumentCounts:
 ; Code for debugging, which nothing calls: patched into a build of the interpreter, the first two show each call and
 ; each return on the console.
 
-;; Shows a call: `*`, the segment and the procedure, in hexadecimal. It ends with the instruction it was patched in
-;; over, in <FindProcedure>.
+;; Shows a call: `*`, the segment (`FF` for the current one) and the procedure, in hexadecimal. It ends with the
+;; instruction it was patched in over, in <FindProcedure>.
 ;; Out: A = <ProgramStackTop>'s X-byte
 .proc TraceCall
     lda #'*'

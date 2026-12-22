@@ -126,7 +126,7 @@ internal static class MachineCatalog
         new(
             "Disk controller",
             Value: true,
-            "The expansion box's card with drives DSK1-DSK3, from MAME's ti99_fdc DSR ROM"),
+            "The expansion box's card with drives DSK1-DSK3"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Rs232 = new("rs232Card", "RS232 card",

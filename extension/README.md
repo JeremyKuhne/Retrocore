@@ -134,11 +134,11 @@ without the Speech Synthesizer on the console's I/O port, or with a disk in DSK1
 program the debugger loads goes into the 256-byte scratchpad, or with the 32K card (a launch's `memoryExpansion`) at
 `>A000`-`>FFFF`. A [project](#projects) with `tms9900` as its CPU targets it as `ti99-4a`, in the `bare` environment.
 Mini Memory's 4 KB at `>7000` is RAM the memory view can change. A launch's `disks` (TI sector dumps, `.dsk`, or DMK)
-put TI's disk controller card in the box with drives DSK1-DSK3, given MAME's `ti99_fdc` DSR set in `romDirectory` or
-its `ti99_fdc` or `ti99_4a` folder. A launch's `rs232Card` puts TI's RS232 card in the box, with MAME's `ti99_rs232`
-DSR ROM (`rs232pio_dsr.u1`) in `romDirectory` or its `ti99_rs232` or `ti99_4a` folder, or else the SDK's build of it,
-whose source the debugger shows: its serial ports RS232/1 and
-RS232/2 send to the file Record names in Retro Devices and take typed text. A launch's `speech` plugs in the Speech
+put TI's disk controller card in the box with drives DSK1-DSK3, with MAME's `ti99_fdc` DSR set in `romDirectory` or
+its `ti99_fdc` or `ti99_4a` folder, or else the SDK's build of it, whose source the debugger shows. A launch's
+`rs232Card` puts TI's RS232 card in the box, with MAME's `ti99_rs232` DSR ROM (`rs232pio_dsr.u1`) in `romDirectory` or
+its `ti99_rs232` or `ti99_4a` folder, or else the SDK's build of it, whose source it shows too: its serial ports RS232/1
+and RS232/2 send to the file Record names in Retro Devices and take typed text. A launch's `speech` plugs in the Speech
 Synthesizer, given MAME's `ti99_speech` speech ROMs (`cd2325a.u2a` and `cd2326a.u2b`) in `romDirectory` or its
 `ti99_speech` or `ti99_4a` folder.
 A launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from `>6000`) and GROMs (from

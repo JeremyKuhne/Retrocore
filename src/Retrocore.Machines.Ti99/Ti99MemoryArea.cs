@@ -79,5 +79,10 @@ public enum Ti99MemoryArea
     /// <summary>
     ///  The RS232 card's DSR ROM, at <c>&gt;4000</c>-<c>&gt;5FFF</c> while that card is the one paged in.
     /// </summary>
-    Rs232Dsr
+    Rs232Dsr,
+
+    /// <summary>
+    ///  The disk controller's DSR ROM, at <c>&gt;4000</c>-<c>&gt;5FFF</c> while that card is the one paged in.
+    /// </summary>
+    DiskDsr
 }

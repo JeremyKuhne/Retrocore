@@ -11,8 +11,8 @@ using Retrocore.Machines.Ti99;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's TI-99/4A ROM sources assemble to the console's ROM and the RS232 card's, and the debugger shows them
-///  where the machine runs those ROMs.
+///  The SDK's TI-99/4A ROM sources assemble to the console's ROM, the disk controller's and the RS232 card's, and the
+///  debugger shows them where the machine runs those ROMs.
 /// </summary>
 [TestClass]
 public sealed class Ti99RomSourceTests
@@ -22,6 +22,9 @@ public sealed class Ti99RomSourceTests
 
     // Of MAME's rs232pio_dsr.u1.
     private const string Rs232Hash = "3305ABAD8D39F44F02FADD771C08C51B505A526657CD07BC5DD0D1398319E1C7";
+
+    // Of MAME's fdc_dsr.u26 and then fdc_dsr.u27.
+    private const string DiskHash = "F8C8F2C2946C04CB83E63211FC1E8E96125B831C631CC525E27128CCF0E7F00A";
 
     private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Ti99");
 
@@ -70,6 +73,52 @@ public sealed class Ti99RomSourceTests
     }
 
     /// <summary>
+    ///  The disk controller's source assembles to its two ROMs' 8K.
+    /// </summary>
+    [TestMethod]
+    public void DiskSourceMatchesTheRoms()
+    {
+        ReadOnlySpan<byte> rom = Disk().Sections[0].Bytes.Span;
+        rom.Length.Should().Be(Ti99PeripheralCard.DsrSpace);
+        Convert.ToHexString(SHA256.HashData(rom)).Should().Be(DiskHash);
+    }
+
+    /// <summary>
+    ///  Of two cards with their own ROMs at the same addresses, the debugger finds each address in the source of the
+    ///  one paged in.
+    /// </summary>
+    [TestMethod]
+    public void DebuggerTellsTheCardsSourcesApart()
+    {
+        AssemblyResult disk = Disk();
+        AssemblyResult rs232 = Rs232();
+        Ti99Machine machine = new(new Ti99Roms(new byte[Ti99Bus.RomSize], new byte[0x4800]));
+        Ti99ExpansionBox box = new(
+            new Ti99DiskController(disk.Sections[0].Bytes.ToArray()),
+            new Ti99Rs232Card(rs232.Sections[0].Bytes.ToArray()));
+
+        machine.Attach(box);
+        using Ti99DebugTarget target = new(machine);
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, Inputs);
+        debug.Modules.Should().HaveCount(2);
+        uint powerUp = (uint)disk.Symbols["PowerUp"];
+        uint save = (uint)rs232.Symbols["Save"];
+
+        box.WriteCru(Ti99DiskController.CruAddress >> 1, value: true);
+        debug.Modules[0].Position(target, powerUp).Should().NotBeNull();
+        debug.Modules[1].Position(target, save).Should().BeNull("the disk controller is paged in");
+        IMemoryInspection memory = machine;
+        memory.ReadArea(powerUp).Should().Be(Ti99MemoryArea.DiskDsr);
+        memory.KindOf(Ti99MemoryArea.DiskDsr).Should().Be(MemoryKind.Rom);
+        box.WriteCru(Ti99DiskController.CruAddress >> 1, value: false);
+        box.WriteCru(Ti99Rs232Card.FirstCruBase >> 1, value: true);
+        debug.Modules[0].Position(target, powerUp).Should().BeNull("the RS232 card is paged in");
+        debug.Modules[1].Position(target, save).Should().NotBeNull();
+        memory.KindOf(Ti99MemoryArea.DiskDsr).Should().Be(MemoryKind.None);
+    }
+
+    /// <summary>
     ///  The debugger adds the card's source for a card with that ROM, and finds a place in it only while the card is
     ///  the one paged in.
     /// </summary>
@@ -111,6 +160,9 @@ public sealed class Ti99RomSourceTests
         target.AddSdkModules(debug, Inputs);
         return debug;
     }
+
+    private static AssemblyResult Disk() =>
+        Ti99SdkModules.AssembleDisk(Path.Join(Inputs, Ti99SdkModules.DiskSource));
 
     private static AssemblyResult Rs232() =>
         Ti99SdkModules.AssembleRs232(Path.Join(Inputs, Ti99SdkModules.Rs232Source));

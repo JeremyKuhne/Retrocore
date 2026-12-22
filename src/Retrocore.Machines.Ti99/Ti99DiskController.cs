@@ -118,6 +118,9 @@ public sealed class Ti99DiskController : Ti99PeripheralCard
     private long _ranAhead;
     private long _readyClocks;
 
+    /// <inheritdoc/>
+    public override Ti99MemoryArea DsrArea => Ti99MemoryArea.DiskDsr;
+
     /// <summary>
     ///  Creates the card with its DSR ROM.
     /// </summary>

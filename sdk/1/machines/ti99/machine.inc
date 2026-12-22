@@ -31,8 +31,8 @@ GplStackPointer = $8373
 ;; right side and joystick 2.
 KeyboardUnit = $8374
 
-;; The key <KeyboardScan> found, or $FF for none: its ASCII code for the whole keyboard, and a number of its own for half
-;; of it.
+;; The key <KeyboardScan> found, or $FF for none: its ASCII code for the whole keyboard, and a number of its own for
+;; half of it.
 KeyCode = $8375
 
 ;; Joystick up and down, as <KeyboardScan> read it for <KeyboardUnit> 1 or 2: $04 up, $00 centered, $FC down.

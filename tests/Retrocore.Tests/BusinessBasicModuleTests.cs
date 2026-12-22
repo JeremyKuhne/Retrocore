@@ -34,6 +34,7 @@ public sealed class BusinessBasicModuleTests
     private const int ReferenceRecord = 2;
     private const int DefinitionRecord = 6;
     private const int ProcedureRecord = 11;
+    private const int FunctionRecord = 12;
     private const int CodeFileType = 2;
 
     /// <summary>
@@ -47,6 +48,7 @@ public sealed class BusinessBasicModuleTests
     [DataRow("TimeSet", 206, "7BDA96ED380E03D0BC7C517089AAB4364E6835B8E9320BDA2A88C762AA14AC00")]
     [DataRow("Volumes", 790, "259253007B6E334EFEB71729E15E3D44756DD9DE243F43842E9FD376B244CD15")]
     [DataRow("Request", 1184, "32AC97592152B94D1EFA3AE3844796F3241571ACA4FE5C89E9038F30EF4C692E")]
+    [DataRow("Bgraf", 3442, "F5C24EA34E35C87825528285D371AC8D95C842A9A287A38CB0F224EB854C30A8")]
     [DataRow("Download", 750, "6077DCA191B75B3DC3AD861BF7A72B1975AC4A61E50EBD8DD6D155EC1BE93AD8")]
     public void SourceMatchesItsDigest(string source, int size, string digest)
     {
@@ -65,6 +67,7 @@ public sealed class BusinessBasicModuleTests
     [DataRow("Volumes")]
     [DataRow("Download")]
     [DataRow("Request")]
+    [DataRow("Bgraf")]
     public void BuiltFileRelocates(string source)
     {
         byte[] file = BusinessBasicModule.Build(SourcePath(source));
@@ -116,6 +119,7 @@ public sealed class BusinessBasicModuleTests
     [DataRow("Volumes", "VOLUMES.INV")]
     [DataRow("Download", "DOWNLOAD.INV")]
     [DataRow("Request", "REQUEST.INV")]
+    [DataRow("Bgraf", "BGRAF.INV")]
     public void BuiltFileMatchesTheDisk(string source, string name)
     {
         (byte[] Code, string[] Procedures) apple = Load(SosVolumeTests.Volume("Apple3BusBasic1.23.dsk").ReadFile(name), Origin);
@@ -140,6 +144,9 @@ public sealed class BusinessBasicModuleTests
             "SourceStartXByte", "FacMantissa3", "StringPointer", "StringPointerXByte", "ForVariableType", "TextPointer",
             "TextPointerXByte", "ModuleCallJump", "ModuleRoutineNumber", "ReferencePointers", "ReferencePointersXByte",
             "ValueType", "VALUE_TYPE_STRING",
+            "MoveDistance", "MoveDistanceXByte", "ProgramStart", "ProgramStartXByte", "CurrentLine", "StoppedText",
+            "DataPointer", "OnErrorText", "ErrorText", "SegmentStart", "SegmentStartXByte", "POINTER_PAGE_FIRST",
+            "POINTER_PAGE_LIMIT", "SOS_OPEN", "SOS_SET_MARK",
             "FacMantissa3XByte", "FileControlBlocks", "FILE_CONTROL_BLOCK_SIZE", "ERROR_ILLEGAL_QUANTITY",
             "SOS_NEWLINE", "SOS_WRITE", "X_BYTE_OFFSET", "ERROR_OUT_OF_DATA", "ERROR_BAD_SUBSCRIPT", "ERROR_TYPE_MISMATCH", "SOS_READ", "SOS_CLOSE"
         ];
@@ -161,6 +168,7 @@ public sealed class BusinessBasicModuleTests
     [DataRow("Volumes")]
     [DataRow("Download")]
     [DataRow("Request")]
+    [DataRow("Bgraf")]
     public void DocumentationIsClean(string source)
     {
         SourceAnalysis analysis = SourceAnalysis.Assemble(SourcePath(source), _ => null);
@@ -243,13 +251,38 @@ public sealed class BusinessBasicModuleTests
         rows[..9].Should().Equal("18 13 2413 0", "2 2713 313", "11 225", "255 128", "0", "ERROR 5", "DONE", ")", "");
     }
 
+    /// <summary>
+    ///  <c>BGRAF.INV</c>, built from its source, draws through the .GRAFIX driver, moves the program for its memory and
+    ///  gives it back, and saves and loads the screen.
+    /// </summary>
+    [TestMethod]
+    public void BasicDraws()
+    {
+        string[] rows = Run(
+            BasicDisk(["Console", "Grafix"], ["Bgraf"]),
+            _ => true,
+            "10 INVOKE\"BGRAF.INV\":HOME:A%=1234:DIM B%(3):B%(3)=77:PERFORM GRAFIXMODE(%3,%1):PERFORM INITGRAFIX",
+            "20 PERFORM PENCOLOR(%5):PERFORM FILLCOLOR(%2):PERFORM FILLPORT:PERFORM DOTAT(%10,%20):GOSUB 200",
+            "30 PERFORM MOVEREL(%5,%-3):GOSUB 200:PERFORM LINEREL(%4,%0):GOSUB 200",
+            "40 PERFORM MOVETO(%-1,%0):GOSUB 200:P$=\"PIC\":PERFORM GSAVE.P$",
+            "50 PERFORM GRAFIXMODE(%0,%1):PERFORM RELEASE:PERFORM FILLPORT:PERFORM GLOAD.P$",
+            "60 PERFORM MOVETO(%17,%17):GOSUB 200:PRINT A%;\" \";B%(3)",
+            "70 PERFORM RELEASE:PERFORM RELEASE:PRINT\"DONE\":END",
+            "200 PRINT EXFN%.XYCOLOR;\" \";EXFN%.XLOC;\" \";EXFN%.YLOC:RETURN");
+
+        rows[..9].Should().Equal("5 10 20", "2 15 17", "5 19 17", "-1 -1 0", "5 17 17", "1234 77", "DONE", ")", "");
+    }
+
     // A SOS disk with Business BASIC 1.23 and modules, all built from the SDK's sources.
-    private static SosVolumeBuilder BasicDisk(params string[] sources)
+    private static SosVolumeBuilder BasicDisk(params string[] sources) => BasicDisk(["Console"], sources);
+
+    // The same, with a choice of drivers.
+    private static SosVolumeBuilder BasicDisk(string[] drivers, string[] sources)
     {
         string sdk = SosBootDiskTests.SdkDirectory;
         string interpreter = Path.Join(Apple3SdkModules.Directory(sdk), "BusinessBasic", "BusinessBasic.asm");
         SosInterpreterFile code = SosInterpreterFile.Read(Apple3SdkModules.AssembleBusinessBasic(interpreter).Sections[0].Bytes.ToArray());
-        SosVolumeBuilder disk = Apple3SdkModules.BuildSosBootDisk(sdk, "BASIC", code.LoadAddress, code.Code);
+        SosVolumeBuilder disk = Apple3SdkModules.BuildSosBootDisk(sdk, "BASIC", code.LoadAddress, code.Code, drivers: drivers);
         foreach (string source in sources)
         {
             disk.Add($"{source.ToUpperInvariant()}.INV", CodeFileType, 0, BusinessBasicModule.Build(SourcePath(source)));
@@ -344,8 +377,8 @@ public sealed class BusinessBasicModuleTests
             record += RecordSize;
             switch (type)
             {
-                case ProcedureRecord:
-                    procedures.Add($"{name} {value} {extra}");
+                case ProcedureRecord or FunctionRecord:
+                    procedures.Add($"{name} {type} {value} {extra}");
                     break;
                 case DefinitionRecord:
                     definitions[name] = starts[value - 1] + extra;

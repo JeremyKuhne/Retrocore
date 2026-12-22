@@ -39,7 +39,7 @@ The file starts with SOS's interpreter header ("SOS NTRP", the load address and 
 
 ### Invokable modules
 
-`INVOKE` loads modules of machine code, `.INV` files, and `PERFORM` calls their procedures. The sources of five of the
+`INVOKE` loads modules of machine code, `.INV` files, and `PERFORM` calls their procedures. The sources of six of the
 seven on Apple's 1.23 disk are in
 [`BusinessBasic/Modules`](../src/Retrocore.Machines.Apple3/Roms/BusinessBasic/Modules):
 
@@ -50,6 +50,7 @@ seven on Apple's 1.23 disk are in
 | `Volumes.asm` | `INITVOLUMES` and `GETVOLUMES(@A$)` describe SOS's devices, one at a call. |
 | `Download.asm` | `GETFONT(@NAME$,@ARRAY$)` reads a font file into an array, and `LOADFONT(@ARRAY$)` shows it. |
 | `Request.asm` | `CONTROL(%REQUEST,@LIST$) NAME$` and `STATUS(%REQUEST,@LIST$) NAME$` make a request of a device, `DEVINFO(@INFO$) NAME$` tells what it is, and `FILREAD(%FILE,@ARRAY$,%BYTES,@COUNT%)` and `FILWRITE(%FILE,@ARRAY$,%BYTES)` read and write an array in an open file. |
+| `Bgraf.asm` | Graphics through SOS's `.GRAFIX` driver: `GRAFIXMODE(%MODE,%PAGE)`, `INITGRAFIX` and `GRAFIXON`; `MOVETO`, `DOTAT`, `LINETO`, and `MOVEREL`, `DOTREL`, `LINEREL` for distances, each `(%X,%Y)`; `PENCOLOR(%C)`, `FILLCOLOR(%C)`, `FILLPORT`, `VIEWPORT(%LEFT,%RIGHT,%BOTTOM,%TOP)`, `XFROPTION(%OPTION)` and `SETCTAB(%PEN,%SCREEN,%RESULT)`; `DRAWIMAGE`, `NEWFONT` and `SYSFONT`; `GSAVE.NAME$`, `GLOAD.NAME$` and `RELEASE`; and the functions `EXFN%.XYCOLOR`, `EXFN%.XLOC` and `EXFN%.YLOC`. |
 
 A source assembles a module as BASIC has it in memory, byte for byte Apple's but for the tables BASIC relocates it by.
 `ModuleCalls.asm` has what a module needs of BASIC and SOS, and the macros for the parts `INVOKE` reads: each
@@ -61,7 +62,9 @@ Found in Apple's code: `GETVOLUMES` doesn't know a ProFile for a block device, s
 describes a device 24, SOS's last; and with no blocks free it shows no number. `GETFONT` and `FILREAD` take an array one
 integer short, and store 2 bytes past it, and a 255-character `ARRAY$` changes `GETFONT`'s code. `STATUS` always makes a
 string of 255 characters, with what was in its buffer after the status, and `FILREAD` leaves a carriage return ending
-BASIC's reads from the file, even a data file.
+BASIC's reads from the file, even a data file. An error in `GSAVE` once its file is open, such as a full disk, leaves
+the file open and has the next procedures write their commands to it, not the driver. `MOVEREL`, `DOTREL` and `LINEREL`
+make a place below -32768 -1.
 
 ## Versions
 

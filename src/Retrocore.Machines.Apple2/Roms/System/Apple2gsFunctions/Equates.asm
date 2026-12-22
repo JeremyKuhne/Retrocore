@@ -125,7 +125,7 @@ CLOCK_TIME_SIZE = 4
 SCC_CLOCK_CONTROL = 11
 
 ;; What <ResetDevices> puts in <SCC_CLOCK_CONTROL>: a crystal as the clock, and the chip's baud rate generator for
-;; sending and receiving, and on its clock pin.
+;; sending and receiving.
 SCC_CLOCK_BY_CRYSTAL = %11010010
 
 ;; The serial chip's register 3 when read: the interrupts of both channels.
@@ -474,8 +474,8 @@ RestoreScreenHoles = $9C1A
 
 ; The firmware right above the functions, and what they use of the rest.
 
-;; Sets <CursorFlash> from the Control Panel's setting.
-SetCursorFlash = $C3EA
+;; Inherit: <Apple2gsFirmware:StartBlink>
+StartBlink = $C3EA
 
 ;; Asks the ADB microcontroller for the character sets and keyboard layouts that it has, for the settings' lists, and
 ;; gives it the settings.
@@ -487,7 +487,7 @@ ResetAdb = $84FC
 ;; Inherit: <Apple2gsMonitor:SOFT_ENTRY_CHECK>
 SOFT_ENTRY_CHECK = $A5
 
-;; The highest value for each setting, and 1 more.
+;; The highest value for each setting, and 1 more. <ReadSettings> has limits of its own for a few of them.
 SettingLimits = $FF893D
 
 ;; Each setting's standard value.
@@ -511,7 +511,7 @@ PrintMessage16Far = $FFC4F7
 ;; The Control Panel.
 ControlPanel = $FF9283
 
-;; Shows text page two as a desk accessory, until a key is pressed.
+;; Shows text page two as a desk accessory, until Return or Escape is pressed.
 ShowTextPage2 = $FF91AC
 
 ;; What <UserCommandVector> starts as: goes to <UserJump> in emulation mode.
@@ -912,8 +912,8 @@ ACCESSORIES_IN_LIST = %01000000
 ;; The volume that the firmware puts in <SoundControl>.
 SoundVolume = $E100CA
 
-;; The loops that the 80-column firmware's cursor still waits before it changes.
-CursorFlash = $E10145
+;; Inherit: <Apple2gsFirmware:BlinkCount>
+BlinkCount = $E10145
 
 ;; The sound volume for the Toolbox, in bits 7-4.
 ToolVolume = $E11DB0

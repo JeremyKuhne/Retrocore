@@ -131,9 +131,9 @@ routine loads a function's number into Y and goes to `CallFirmware`, which switc
 functions. For ROM 01, their source, `$9F88`-`$BD73` of bank `$FF`, is
 [`Apple2gsFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm): the dispatcher, the
 Monitor's commands with the disassembler and the mini-assembler, the text screen, the clock and the Control Panel's
-settings in its battery-powered memory, and the interrupt handler. The debugger shows it in bank `$FF`. A few more
-functions are in the 80-column firmware, whose source is there for every ROM. Stepping into any other function of ROM 00
-and 03 goes on in the disassembly.
+settings in its battery-powered memory, the interrupt handler and the startup screen. The debugger shows it in bank
+`$FF`. A few more functions are in the 80-column firmware, whose source is there for every ROM. Stepping into any other
+function of ROM 00 and 03 goes on in the disassembly.
 
 ## The 80-column firmware
 

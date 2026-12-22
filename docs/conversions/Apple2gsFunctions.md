@@ -2,9 +2,9 @@
 
 `src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm` and its folder: `$9F88`-`$BD73` of ROM 01's bank
 `$FF`: what the Monitor and the 80-column firmware have `CallFirmware` do, but for six functions in the 80-column
-firmware ([its log](Apple2gsFirmware.md)), and after it the clock chip's memory and time, the Control Panel's settings
-and the interrupt handler. It is written by the SDK from the ROM's bytes; no Apple listing of it is known.
-`Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is there.
+firmware ([its log](Apple2gsFirmware.md)), and after it the clock chip's memory and time, the Control Panel's settings,
+the interrupt handler and the startup screen. It is written by the SDK from the ROM's bytes; no Apple listing of it is
+known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is there.
 
 Documents: IIGSFR87 (the *Apple IIGS Firmware Reference*), chapter 3 for what the commands do, chapter 8 for the
 interrupt handler and appendix D for the vectors in bank `$E1`; the *Apple IIGS Toolbox Reference* for the Toolbox's
@@ -48,11 +48,11 @@ calls; the *Apple IIGS Hardware Reference* for the registers.
 - In the mini-assembler, a blank right after the colon of a line of numbers, `: 12 34`, also stores a byte 255 bytes
   above the address, since the blank ends a number with no digits.
 - `GetLength6502` gives `$34`, `$3C` and `$57` an operand, though the 6502 does not have them.
-- At power-up `PrepareClock` sends the clock chip the command `$37` with `$55`. The chip's documented commands do not
-  have it: `$35` writes the write-protect register.
-- "Fern Bachman Jr.", the author's name, and "1977 Microsoft" are among the startup screen's messages, but the two
-  messages that would print them start with an end mark, so the screen leaves both lines out.
+- At power-up `PrepareClock` sends the clock chip the command `$37` with `$55`. Apple's documents of the chip, for the
+  Macintosh, do not have it: there `$35` writes the write-protect register.
+- "Fern Bachman Jr.", the author's name, and "1977 Microsoft" are among the startup screen's messages, but each is
+  after a message with nothing in it, and no message starts at either, so the screen leaves both out.
 - An interrupt from a serial port that neither the network nor the firmware's own handler serves goes back to the
   program at once: no vector's routine and no user's handler hears of it.
-- After any interrupt but one that the serial ports' vectors dealt with, the language card's RAM can be written, whether
-  the program had it so or not: the state register does not say, so `RestoreProgram` turns writing on.
+- After any interrupt, but for the serial chip's that no user's handler gets, the language card's RAM can be written,
+  whether the program had it so or not: the state register does not say, so `RestoreProgram` turns writing on.

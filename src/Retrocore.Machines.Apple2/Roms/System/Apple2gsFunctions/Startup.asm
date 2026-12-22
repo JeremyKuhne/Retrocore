@@ -32,7 +32,7 @@ Empty1:
 Author:
     .byte "Fern Bachman Jr."
 
-;; Another message with nothing in it (message $102). Its first byte ends the author's name.
+;; Another message with nothing in it (message $102).
 Empty2:
     .byte 0, 0
 

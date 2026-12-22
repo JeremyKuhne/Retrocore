@@ -4,7 +4,8 @@
 ;; A byte goes to or from the chip through <ClockData>, once <ClockControl> starts it. The firmware works with a copy of
 ;; the chip's 256 bytes, from <Settings> up.
 
-;; What <PrepareClock> sends as a command first. The documented command for the chip's write-protect register is $35.
+;; What <PrepareClock> sends as a command first. Apple's documents of the chip, for the Macintosh, give the
+;; write-protect register the command $35.
 CLOCK_COMMAND_PROTECT = $37
 
 ;; What <PrepareClock> writes with <CLOCK_COMMAND_PROTECT>. In the write-protect register, bit 7 clear lets the chip be
@@ -109,7 +110,7 @@ CLOCK_COMMAND_TEST = $31
     cmp l:SettingLimits,x
     bra Test
 
-    ;; The last of the display languages, and what follows it.
+    ;; The count of the display languages, and what follows it.
     CheckLists:
     bne CheckListEntry
     cmp #MAXIMUM_LANGUAGES + 1
@@ -120,7 +121,7 @@ CLOCK_COMMAND_TEST = $31
     cmp #MAXIMUM_LANGUAGES
     bra Test
 
-    ;; The keyboard layout.
+    ;; The keyboard layout. This lets 16 through, though the 16 layouts have the numbers 0-15.
     CheckLayout:
     cmp #MAXIMUM_LAYOUTS + 1
     bra Test

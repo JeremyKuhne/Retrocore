@@ -58,7 +58,8 @@
     plb
     sta a:BreakAccumulator
 
-    ; The shadow and speed registers: fast, and shadowing on for the text pages' I/O and the language card's area.
+    ; The shadow and speed registers: fast, with shadowing on for the text pages, the I/O space and the language
+    ; card's area.
     lda ShadowRegister
     sta a:BreakShadow
     ora #SPEED_FAST << 8
@@ -480,8 +481,8 @@
 ;; The user's handler comes back here too, through an rtl that <CallUser> put on the stack, and is called again while
 ;; <UserInterrupts> has more bits.
 ;; Entry:
-;;   State = restores all but the slot's ROM and the speed
-;;   Registers = restores the registers alone
+;;   State = restores all but the slot's ROM
+;;   Registers = restores the registers, the shadow register and the speed register
 .proc RestoreProgram
     ; The rtl's byte.
     pla

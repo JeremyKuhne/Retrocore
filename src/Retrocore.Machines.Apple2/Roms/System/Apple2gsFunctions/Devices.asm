@@ -14,8 +14,8 @@
     rtl
 .endproc
 
-;; Resets the devices (function $A3): the serial ports' clock, the firmware's memory, the settings, the vectors and the
-;; ADB microcontroller.
+;; Resets the devices (function $A3): the serial ports' clock, the firmware's memory, the settings and the ADB
+;; microcontroller.
 ;;
 ;; When <SoftEntryVector> is valid, the machine was running: the slots stay as they are but for slot 3, and the Tool
 ;; Locator is reset. Otherwise the machine is starting, and the slots follow the settings too.
@@ -176,7 +176,7 @@
     asl a
     asl a
     sta a:ToolVolume
-    jsr SetCursorFlash
+    jsr StartBlink
     jsr SendAdbSettings
     plb
     rts

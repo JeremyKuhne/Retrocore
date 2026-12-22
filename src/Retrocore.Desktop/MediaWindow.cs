@@ -1356,6 +1356,9 @@ internal sealed class MediaWindow : Window
         if (answer != "Bring Back") { return answer is null ? images : []; }
         IReadOnlyCollection<UnsavedImage> still = images;
 
+        // Something begun before the question, such as a long copy, is finished first.
+        while (_working) { await Task.Delay(100, _closed.Token); }
+
         // As work, so that the window does not close, or change an image, before they are back.
         await Work(async () =>
         {

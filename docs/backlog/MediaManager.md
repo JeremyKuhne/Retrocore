@@ -160,7 +160,7 @@ offered separately and is an unsaved change like any other. Recover lists delete
 
 - Each action is one undo step, stored as the sectors before and after, so a 32 MB hard disk is not copied. A move
   between images is one step on both.
-- Unsaved images are kept if the window closes or crashes, and offered next time.
+- Unsaved images are kept if Retrocore stops without closing the window, and offered next time; closing asks.
 
 **Mounted disks**
 

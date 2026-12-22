@@ -39,7 +39,8 @@ internal sealed partial class DebugSession
     private void FreezeCycle(IDebugProcessor cpu)
     {
         if (cpu.LastCycle.Operation is BusOperation.Write or BusOperation.IoWrite
-            || cpu is IBusTakingProcessor { HostCycle.Operation: BusOperation.Write or BusOperation.IoWrite })
+            || cpu is IBusTakingProcessor { HostCycle.Operation: BusOperation.Write or BusOperation.IoWrite }
+            || StepWrote(cpu))
         {
             _freezeWritten = true;
         }
@@ -47,6 +48,17 @@ internal sealed partial class DebugSession
         if (!_freezeWritten || !cpu.IsInstructionBoundary) { return; }
         _freezeWritten = false;
         ApplyFreezes();
+    }
+
+    // Whether a step that runs several bus cycles wrote in one.
+    private static bool StepWrote(IDebugProcessor cpu)
+    {
+        foreach (ref readonly ProcessorCycle cycle in cpu.StepCycles)
+        {
+            if (cycle.Operation == BusOperation.Write) { return true; }
+        }
+
+        return false;
     }
 
     /// <summary>

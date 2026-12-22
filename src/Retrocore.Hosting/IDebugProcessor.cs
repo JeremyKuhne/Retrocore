@@ -64,6 +64,12 @@ internal interface IDebugProcessor : IDebugMemory
     ProcessorCycle LastCycle { get; }
 
     /// <summary>
+    ///  Gets the memory cycles the last <see cref="StepCycle"/> ran, in order, on a processor whose step runs several,
+    ///  a whole instruction's; empty where <see cref="LastCycle"/> is the step's only one. Good until the next step.
+    /// </summary>
+    ReadOnlySpan<ProcessorCycle> StepCycles => [];
+
+    /// <summary>
     ///  Gets the CPU's registers now.
     /// </summary>
     DebugFrame Frame { get; }

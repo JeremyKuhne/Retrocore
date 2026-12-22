@@ -30,6 +30,11 @@ internal sealed partial class Ti99DebugTarget
         /// </summary>
         internal Tms9900CallStack Calls { get; } = new(machine.Console.Bus.Peek);
 
+        /// <summary>
+        ///  Gets the memory cycles the last step ran; none after <see cref="Run"/>.
+        /// </summary>
+        internal List<ProcessorCycle> Cycles { get; } = [];
+
         /// <inheritdoc/>
         public readonly IDebugCallStack CallStack => Calls;
 
@@ -83,7 +88,11 @@ internal sealed partial class Ti99DebugTarget
             byte high = machine.Console.Bus.Peek(pc), low = machine.Console.Bus.Peek((ushort)(pc + 1));
             ushort opcode = (ushort)((high << 8) | low);
 
+            // Run keeps none, as its list would only grow.
+            Cycles.Clear();
+            machine.Console.Bus.Trace = Cycles;
             StepStop stop = machine.Console.Step();
+            machine.Console.Bus.Trace = null;
             _entered = stop == StepStop.InterruptEntered;
 
             // A pass of the idle state or a clock of the hold state ran no instruction.
@@ -100,6 +109,7 @@ internal sealed partial class Ti99DebugTarget
         /// </remarks>
         public void Run(int cycles)
         {
+            Cycles.Clear();
             machine.Console.Run((ulong)Math.Max(cycles, 0));
             _entered = false;
             Calls.Reset();

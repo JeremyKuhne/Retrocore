@@ -1549,6 +1549,127 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  On the TI-99/4A, whose step runs a whole instruction's memory cycles, a data breakpoint stops at the byte a
+    ///  byte instruction writes and not at the other of its word, a frozen byte stays as it was, and the memory guard
+    ///  stops at a write into the console's interrupt workspace.
+    /// </summary>
+    [TestMethod]
+    public void Ti99AccessesReachTheDebugger()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "ti", "cpu": "tms9900", "sources": ["main.s"], "entry": "Start",
+              "targets": { "t": { "machine": "ti99-4a", "environment": "bare" } } }
+            """);
+
+        Write("main.s", """
+            Start:
+                li   R1, $0741
+                movb R1, @$83B0
+                movb R1, @$83B1
+                mov  R1, @$83B2
+                mov  R1, @$83C0
+            Loop:
+                jmp  Loop
+            """);
+
+        string roms = Ti99DebugTargetTests.RomFolder(subfolder: null);
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            JsonObject launch = Launch("t");
+            launch["romDirectory"] = roms;
+            launch["memoryGuard"] = "stop";
+            client.Request("launch", launch);
+            JsonObject watch = new() { ["dataId"] = "mem:83B1:1", ["accessType"] = "write" };
+            client.Request("setDataBreakpoints", new() { ["breakpoints"] = new JsonArray(watch) });
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("retro/memory/freeze", new()
+            {
+                ["memoryReference"] = "0x83B2",
+                ["freeze"] = new JsonArray(new JsonObject { ["offset"] = 0, ["value"] = 0x55 })
+            });
+
+            client.Request("continue", new() { ["threadId"] = 1 });
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be("data breakpoint");
+            stop.String("description").Should().Be("Wrote $07 to $83B1.");
+
+            client.Request("continue", new() { ["threadId"] = 1 });
+            stop = client.Event("stopped");
+            stop.String("reason").Should().Be("exception");
+            stop.String("description").Should()
+                .StartWith("The program wrote $07 to $83C0, in the console's interrupt workspace");
+
+            string? Value(string expression) =>
+                client.Request("evaluate", new() { ["expression"] = expression }).String("result");
+
+            Value("[$83B2]").Should().Be("$55 (85) (frozen)");
+            Value("[$83B3]").Should().Be("$41 (65)");
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  An interrupt that comes as a TI-99/4A program runs saves its context in the console's interrupt workspace. The
+    ///  memory guard does not take that for the program's write, and the program runs on to the handler.
+    /// </summary>
+    [TestMethod]
+    public void Ti99InterruptsPassTheMemoryGuard()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "ti", "cpu": "tms9900", "sources": ["main.s"], "entry": "Start",
+              "targets": { "t": { "machine": "ti99-4a", "environment": "bare" } } }
+            """);
+
+        // The 9901's INT2 and the VDP's interrupt (register 1 = $E0) are enabled.
+        Write("main.s", """
+            Start:
+                limi 2
+                li   R12, 0
+                sbo  2
+                li   R0, $E081
+                movb R0, @$8C02
+                swpb R0
+                movb R0, @$8C02
+            Loop:
+                jmp  Loop
+            """);
+
+        string roms = Ti99DebugTargetTests.RomFolder(subfolder: null, interrupts: true);
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            JsonObject launch = Launch("t");
+            launch["romDirectory"] = roms;
+            launch["memoryGuard"] = "stop";
+            client.Request("launch", launch);
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject
+                {
+                    ["instructionReference"] = $"0x{Ti99DebugTargetTests.InterruptEntry:X4}"
+                })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+            client.Request("evaluate", new() { ["expression"] = "WP" }).String("result").Should().StartWith("$83C0");
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A <c>dfs</c> target's launch fits the disk interface, boots its disk holding SHIFT, and stops at its entry once
     ///  !BOOT has run the program, on the model B and on a model A, whose disk interface the launch fits.
     /// </summary>

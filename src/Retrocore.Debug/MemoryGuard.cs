@@ -19,7 +19,8 @@ namespace Retrocore.Debug;
 ///   stack pointer, from 16 bytes below it to 8 above, count as the stack's, whatever area the stack is in: a call's
 ///   return address, a push, and the registers an interrupt saves, which several systems' stacks put in a reserved area
 ///   (Level II's, Color BASIC's). An area the map marks <c>writable</c>, as the screen, the I/O chips and the stack, is
-///   the program's to write, and so is any area the target's <c>memoryMap</c> frees. Each area is reported at its first
+///   the program's to write, and so is any area the target's <c>memoryMap</c> frees. A TMS 9900 has no stack, and all
+///   the program's writes count, its workspace registers' too, which are in memory. Each area is reported at its first
 ///   write, once until the debugger resets the machine.
 ///  </para>
 /// </remarks>
@@ -35,6 +36,7 @@ internal sealed class MemoryGuard
     private readonly List<(MemoryArea Area, string Why)> _areas = [];
     private readonly bool[] _reported;
     private readonly bool _stackPage;
+    private readonly bool _hasStack;
 
     /// <summary>
     ///  Creates the guard for a build.
@@ -44,8 +46,14 @@ internal sealed class MemoryGuard
     /// <param name="stackPage">
     ///  Whether the stack pointer is an offset in page 1, as the 6502's is, rather than an address.
     /// </param>
-    internal MemoryGuard(MemoryMap map, IEnumerable<(int Address, ReadOnlyMemory<byte> Bytes)> segments, bool stackPage)
+    /// <param name="hasStack">Whether the CPU has a stack, whose writes don't count.</param>
+    internal MemoryGuard(
+        MemoryMap map,
+        IEnumerable<(int Address, ReadOnlyMemory<byte> Bytes)> segments,
+        bool stackPage,
+        bool hasStack = true)
     {
+        _hasStack = hasStack;
         _stackPage = stackPage;
         foreach (MemoryArea area in map.Reserved)
         {
@@ -73,15 +81,24 @@ internal sealed class MemoryGuard
     /// <param name="stack">The stack pointer as the instruction started.</param>
     /// <param name="address">The address written.</param>
     /// <param name="value">The value written.</param>
+    /// <param name="isWord">
+    ///  Whether it is a word, written to the address and the one after it; the warning names the first of them kept.
+    /// </param>
     /// <returns>The warning, the first time the program writes an area; otherwise null.</returns>
-    internal string? Check(uint instruction, int stack, uint address, int value)
+    internal string? Check(uint instruction, int stack, uint address, int value, bool isWord = false)
     {
+        if (isWord)
+        {
+            return Check(instruction, stack, address, value >> 8)
+                ?? Check(instruction, stack, address + 1, value & 0xFF);
+        }
+
         if (address > 0xFFFF || _area[address] == 0 || !_program[instruction & 0xFFFF]) { return null; }
 
         // The window wraps as the stack pointer does: the 6502's within page 1, out of the zero page, and another CPU's
         // around 64K, as a Z80's first push from SP $0000 writes $FFFF.
         int size = _stackPage ? 0x100 : 0x10000;
-        if (!_stackPage || address >> 8 == 1)
+        if (_hasStack && (!_stackPage || address >> 8 == 1))
         {
             int offset = ((int)address - stack) & (size - 1);
             if (offset <= StackAbove || offset >= size - StackBelow) { return null; }

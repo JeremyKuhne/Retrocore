@@ -1585,7 +1585,13 @@ internal sealed partial class DebugSession
             && ReferenceEquals(ProgramProcessor(built), Target.Processor)
             && Target.Processor.InstructionSet.AddressMask <= 0xFFFF)
         {
-            MemoryGuard made = new(guardedMap, built.Segments, stackPage: built.Target.Cpu.Runs(ProjectCpu.Mos6502));
+            // A TMS 9900 has no stack, so none of its writes are a stack's.
+            MemoryGuard made = new(
+                guardedMap,
+                built.Segments,
+                stackPage: built.Target.Cpu.Runs(ProjectCpu.Mos6502),
+                hasStack: !built.Target.Cpu.Runs(ProjectCpu.Tms9900));
+
             if (made.Watches) { _memoryGuard = made; }
         }
 
@@ -2645,7 +2651,7 @@ internal sealed partial class DebugSession
                 }
                 else if (!isZ80CardHost || ((IZ80CardHost)cpu).Stepped)
                 {
-                    Watch(cpu.LastCycle, ownCycle: null, _dataHits);
+                    WatchStep(cpu);
                 }
             }
 
@@ -2659,7 +2665,7 @@ internal sealed partial class DebugSession
                 return false;
             }
 
-            if (_memoryGuard is { } memoryGuard && isMachineCpu && !GuardWrite(memoryGuard, cpu))
+            if (_memoryGuard is { } memoryGuard && isMachineCpu && !GuardStep(memoryGuard, cpu, instruction))
             {
                 return false;
             }

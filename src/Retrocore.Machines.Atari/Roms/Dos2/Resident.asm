@@ -100,8 +100,9 @@ LOAD_FILE_WITH:
 ;; segment that starts or ends in DUP.SYS's memory (<IN_DUP_AREA>) needs it for itself, so if MEM.SAV has the user's
 ;; memory, that is put back first. When the program returns, DUP.SYS is loaded again.
 ;;
-;; A segment outside DUP.SYS's memory sets <LOAD_KEEPS_DUP>, and that stays for the rest of the file: a later segment
-;; in DUP.SYS's memory then neither puts the user's memory back nor has DUP.SYS loaded again.
+;; A segment outside DUP.SYS's memory sets <LOAD_KEEPS_DUP>, if none before it was inside, and that stays for the rest
+;; of the file: a later segment in DUP.SYS's memory then neither puts the user's memory back nor has DUP.SYS loaded
+;; again.
 ;; In: LOAD_FLAGS, LOAD_ONLY = how, ICBAL+IOCB_SIZE, ICBAH+IOCB_SIZE = the name's address
 ;; Out: A, X = 0 when it was loaded; 1 when it couldn't be opened, 3 when it isn't a binary file, or Y = X = A = the
 ;; status of an error in reading it
@@ -121,7 +122,7 @@ LOAD_FILE:
     lda #LOAD_NOT_OPENED
     bne LOAD_RETURN
 LOAD_CHECK_HEADER:
-    ; The header goes in the MEM.SAV buffer's memory, free while DUP.SYS runs.
+    ; The header goes in the buffer DUP.SYS copies files through.
     ldx #IOCB_SIZE
     lda #<BINARY_HEADER
     sta ICBAL,x
@@ -370,7 +371,7 @@ SAVE_MEMORY_STATUS:
 SAVED_DOSINI:
     .word DUPINIT
 
-;; $FF once MEM.SAV has the user's memory, until <DOS_ENTRY> or DUP.SYS clears it.
+;; Nonzero once MEM.SAV has the user's memory, until <DOS_ENTRY> or DUP.SYS clears it.
 MEMORY_SAVED:
     .byte 0
 
@@ -474,7 +475,7 @@ TYPE_Y_TEXT:
     .byte "TYPE Y TO STILL RUN DOS", EOL
 
 ;; Looks for MEM.SAV, by opening it to update and closing it.
-;; Out: negative = clear when it is there, X = IOCB 2's offset, ICAX1 = the mode, to update
+;; Out: negative = clear when it is there and unlocked, X = IOCB 2's offset, ICAX1 = the mode, to update
 ;; Uses: A, Y
 FIND_MEMSAV:
     jsr CLOSE_MEMSAV
@@ -492,16 +493,16 @@ FIND_MEMSAV:
     plp
     rts
 
-;; Writes the binary file that DUP.SYS's option K has opened and started: its one segment, then a segment each for
-;; INITAD and RUNAD, if the user gave them.
+;; Writes the binary file that DUP.SYS's option K, or H for DUP.SYS, has opened and started: its one segment, then a
+;; segment each for INITAD and RUNAD, if the user gave them.
 ;;
-;; DUP.SYS sets the three operands below, each $FF for yes. If the segment is in DUP.SYS's memory, the user's memory is
-;; put back first, and DUP.SYS loaded again after.
+;; DUP.SYS sets the three operands below, each $FF for yes. If the segment starts below $3200, the user's memory is
+;; put back first, and DUP.SYS loaded again after, when MEM.SAV has it; so it is for the memory below DUP.SYS too.
 ;; In: IOCB 1 = the file, with the segment's address and length, SAVE_NEEDS_MEMORY+1, SAVE_INIT+1, SAVE_RUN+1 = what to
 ;; do, INITAD, RUNAD = the addresses
 SAVE_FILE:
 SAVE_NEEDS_MEMORY:
-    lda #0                          ; the operand: $FF for a segment in DUP.SYS's memory
+    lda #0                          ; the operand: $FF for a segment that starts below $3200
     beq SAVE_SEGMENT
     jsr RESTORE_IF_SAVED
 SAVE_SEGMENT:
@@ -815,6 +816,7 @@ SERIAL_INPUT_FULL:
     dec BUFRFL
     bne SERIAL_INPUT_RETURN
 
-;; Where the buffers start: 90 bytes of drive 1's VTOC, that is, up to the end of DOS.SYS's last sector on the disk.
+;; Where the buffers start: the first 90 bytes of drive 2's VTOC buffer, up to the end of DOS.SYS's last sector on the
+;; disk.
 DOS_END:
     .res $1AD6-*

@@ -372,9 +372,9 @@ WTBUR:
 ;; Reads whole sectors straight to the caller's buffer, when it can: a CIO command that gets bytes rather than a
 ;; record.
 ;;
-;; Each sector's 128 bytes, its link too, go to the buffer, and the next sector's data goes over the link.
+;; Each sector goes to the buffer whole, its link too, and the next sector's data goes over the link.
 ;; In: X = the file's control block, its sector buffer used up
-;; Out: carry = clear when it read some, with ICBALZ/ICBAHZ and ICBLLZ/ICBLHZ moved past them
+;; Out: carry = clear when it tried, with ICBALZ/ICBAHZ and ICBLLZ/ICBLHZ moved past what it read
 ;; Uses: A, Y
 ;; Keeps: X
 ;; See: <WTBUR>
@@ -661,8 +661,8 @@ XFV:
 
 ;; Renames every file the name matches: "D:OLD,NEW". A wild card in the new name keeps the old one's character.
 ;;
-;; It doesn't look for a file that has the new name already. Renaming a file to or from DOS.SYS rewrites the boot
-;; sectors to match.
+;; It doesn't look for a file that has the new name already. When either name is DOS.SYS, given in
+;; full, it rewrites the boot sectors to match.
 ;; In: X = the IOCB's offset, ICBAL/ICBAH = the names
 ;; Errors: there is no such file (170), it is locked (167), a bad name (165)
 XRENAME:
@@ -961,7 +961,7 @@ LDENT1:
 
 ;; Reads the next character of the directory's text, making each line as the last ends.
 ;;
-;; The lines are in the file's sector buffer, and FMSTEMP4, which every other file command uses too, is the next
+;; The lines are in the file's sector buffer, and FMSTEMP4, which a lock or unlock uses too, is the next
 ;; character's place in it.
 ;; In: X = the IOCB's offset
 ;; Out: A = the character

@@ -171,7 +171,8 @@ wherever it is, in the middle of an instruction if need be, and stepping a drive
 instruction ends. A `sio` drive has no processor.
 
 **DOS.** Once a disk has booted DOS 2.0S, it debugs at `Dos2.asm`'s lines, and a breakpoint there can be set before the
-boot. The source applies only where memory holds its bytes, so another DOS shows its disassembly.
+boot. A line applies only where memory holds its bytes, so another DOS shows its
+own disassembly, except where its bytes are the same.
 
 **Atari BASIC.** A `basic` file (`.atari.bas`, or a `.bas` whose first line is `REM retrocore atari`) loads into BASIC's
 tables and RUNs, on the BASIC thread, as for the other BASICs: breakpoints on lines, stepping by statement, GOSUBs in

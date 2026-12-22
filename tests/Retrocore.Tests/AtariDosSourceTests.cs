@@ -117,6 +117,8 @@ public sealed class AtariDosSourceTests
 
         string path = Path.GetFullPath(Path.Join(AtariSdkModules.SdkDirectory(directory: null), "Dos2", "Resident.asm"));
         string[] text = File.ReadAllLines(path);
+
+        // The instruction after the label, with lines from 1.
         int line = Array.IndexOf(text, "DOS_ENTRY:") + 2;
         client.Request("setBreakpoints", new()
         {

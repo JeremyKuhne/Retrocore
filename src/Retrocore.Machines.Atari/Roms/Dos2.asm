@@ -2,7 +2,8 @@
 ;;
 ;; The disk operating system Atari shipped with its 810 drive from 1980 (this source is of the boot sectors and DOS.SYS
 ;; on Atari's 810 Master Diskette). The OS boots its first three sectors, and they load DOS.SYS, which stays in memory;
-;; DUP.SYS, the menu, comes in from the disk only when it is asked for. The source is in the order of memory:
+;; DUP.SYS, the menu, comes in from the disk only when it is asked for, or at a boot with no cartridge. The source is
+;; in the order of memory:
 ;;
 ;; - The boot sectors' header and loader, and the sector I/O under everything (Dos2/Boot.asm).
 ;; - The file manager's commands, which CIO calls for the D: device (Dos2/FileManager.asm).
@@ -16,14 +17,15 @@
 ;; and the count of bytes. DOS 2.0S also has the code for double-density drives' 256-byte sectors, which DOS 2.0D was
 ;; sold for.
 ;;
-;; The file manager was written by Paul Laughton of Optimized Systems Software. Its labels here are the ones in its
-;; listing, published in Inside Atari DOS (Bill Wilkinson, Compute! Books, 1982), but for the OS's own locations, which
-;; have the OS's names, and the ones that clash with them: TIMOUT, here SECTOR_TIMEOUT, and TEMP1 to TEMP4, here
-;; FMSTEMP1 to FMSTEMP4. The listing's DCBCWS, the command that writes a sector, is 'P'; the disk's DOS has 'W', which
-;; reads each sector back (DISK_WRITE). The resident part was never published, and its labels are the SDK's.
+;; The file manager was written by Paul Laughton at Shepardson Microsystems. Its labels here are the ones in its
+;; listing, published in Inside Atari DOS (Bill Wilkinson, Compute! Books, 1982), which Optimized Systems Software then
+;; owned, but for the OS's own locations, which have the OS's names, and the ones that clash with them: TIMOUT, here
+;; SECTOR_TIMEOUT, and TEMP1 to TEMP4, here FMSTEMP1 to FMSTEMP4. The listing's DCBCWS, the command that writes a
+;; sector, is 'P'; the disk's DOS has 'W', which reads each sector back (DISK_WRITE). The resident part was never
+;; published, and its labels are the SDK's.
 ;;
 ;; Where DOS has storage, the disk holds what was in memory when the DOS.SYS was written: bytes marked "leftover".
-;; Maintained by hand; it assembles byte-identically to the first 203 bytes of the disk's boot sectors and its DOS.SYS.
+;; Maintained by hand; it assembles byte-identically to the disk's boot sectors and DOS.SYS.
 
 .cpu Mos6502
 
@@ -34,7 +36,7 @@
 
 FMSORG = $0700                      ;; where the boot sectors load, and DOS starts
 MEMSAV_START = $1D7C                ;; the start of the memory MEM.SAV keeps, which DUP.SYS and its buffers use
-BINARY_HEADER = $1DF4               ;; the first two bytes of a file that <LOAD_FILE> loads, in one of those buffers
+BINARY_HEADER = $1DF4               ;; the first two bytes of a file that <LOAD_FILE> loads, in DUP.SYS's copy buffer
 DUP_START = $2075                   ;; DUP.SYS's menu, where the file runs
 DUP_PRINT = $31AA                   ;; DUP.SYS's routine that runs IOCB 0's command, and goes to the menu on BREAK
 DUP_END = $3305                     ;; DUP.SYS's last byte

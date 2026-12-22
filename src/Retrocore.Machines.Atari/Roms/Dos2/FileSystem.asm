@@ -10,7 +10,8 @@
 ;; In: X = the IOCB's offset, ICBAL/ICBAH = the name
 ;; Out: FNAME = the name, Y = the offset of the character that ended it, X = CURFCB
 ;; Uses: A, ZBUFP
-;; Errors: no colon in the first three characters, or a name that doesn't start with a letter or wild card (165)
+;; Errors: no colon in the second or third character, or a name that starts with a digit or anything else but a letter,
+;; a wild card or a period (165)
 ;; See: <FNDCNX>
 FNDCODE:
     lda ICBAL,x
@@ -30,7 +31,7 @@ FD0A:
 ;; In: Y = that character's offset, ZBUFP = the names
 ;; Out: FNAME = the name, Y = the offset of the character that ended it, X = CURFCB
 ;; Uses: A
-;; Errors: as <FNDCODE>'s
+;; Errors: the name's start, as <FNDCODE>'s (165)
 FNDCNX:
     ldx #$0B
     lda #' '
@@ -49,7 +50,7 @@ FD2:
     lda #'?'
     jsr FDSCHAR
     bcc FD2
-    bpl FD1
+    bpl FD1                         ; always: negative is clear
     bmi FDEND
 FD3:
     cmp #'.'
@@ -84,8 +85,7 @@ FNDERR:
 
 ;; Puts a character in <FNAME>, unless its part is full.
 ;; In: A = the character, X = its place, EXTSW = bit 7 set once a period has come
-;; Out: X = the next place, carry = clear when it went in; when not, negative = clear at the end of the name's first
-;; part, and set at the end of the extension
+;; Out: X = the next place, carry = clear when it went in, set when its part is full; negative = clear either way
 ;; Keeps: A, Y
 FDSCHAR:
     cpx #NAME_MAIN
@@ -185,7 +185,7 @@ SDRTN:
 ;; Out: carry = set at the end of a file being updated
 ;; Uses: A, Y
 ;; Keeps: X
-;; Errors: SIO's, after closing the file; the disk is full (162)
+;; Errors: SIO's, after closing the file if it was in writing; the disk is full (162); and <RDNSO>'s
 WRTNXS:
     lda FCBFLG,x
     bmi WRTN1

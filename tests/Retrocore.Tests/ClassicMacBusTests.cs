@@ -271,7 +271,7 @@ public class ClassicMacBusTests
         ReadByte(bus, SccReadControlB);
         bus.Scc.MasterInterruptControl.Should().Be(0x02, "a byte read has no write strobe");
         ReadWord(bus, SccReadControlB);
-        bus.Scc.MasterInterruptControl.Should().Be(0xC0);
+        bus.Scc.MasterInterruptControl.Should().Be(0xC2, "a reset keeps the low two bits");
     }
 
     /// <summary>

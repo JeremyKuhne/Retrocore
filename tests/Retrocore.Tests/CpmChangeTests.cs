@@ -278,8 +278,13 @@ public sealed class CpmChangeTests
     private static IEditableVolume Open(byte[] image, string extension) =>
         MediaRecognizer.Read(image, extension)[0].Volumes[0].Should().BeAssignableTo<IEditableVolume>().Subject;
 
-    // A disk with no files in any of the formats its machine's disk is changed in.
-    private static byte[] Blank(string machine, string extension)
+    /// <summary>
+    ///  Makes a disk with no files, in any of the formats its machine's disk is changed in.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="extension">The format's extension.</param>
+    /// <returns>The image.</returns>
+    internal static byte[] Blank(string machine, string extension)
     {
         byte[] image = CpmVolumeTests.Blank(machine, machine == "Model 4" && extension == ".imd" ? ".dmk" : extension);
         switch (machine, extension)

@@ -37,6 +37,43 @@ internal abstract class FlatFiles(FlatVolume files) : IEditableVolume
     public string Listed(string path) => files.Listed(path);
 
     /// <inheritdoc/>
+    public virtual string FitName(string name, int number = 1)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return number == 1 && Takes(name) ? name : Names.Fit(name, number);
+    }
+
+    /// <summary>
+    ///  Gets what the file system takes as a name.
+    /// </summary>
+    protected abstract NameRule Names { get; }
+
+    /// <summary>
+    ///  Gets whether a new file can have a name as it is.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>Whether it can.</returns>
+    private bool Takes(string name)
+    {
+        try
+        {
+            CheckName(name);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    ///  Refuses a name that a new file cannot have.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <exception cref="ArgumentException">It cannot.</exception>
+    protected abstract void CheckName(string name);
+
+    /// <inheritdoc/>
     public byte[] Read(string path) => files.Read(path);
 
     /// <inheritdoc/>

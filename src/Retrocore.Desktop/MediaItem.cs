@@ -46,6 +46,11 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
     internal string? LocalPath { get; init; }
 
     /// <summary>
+    ///  Gets the path of the image a file or directory is on, or null for a local one or a machine's drive.
+    /// </summary>
+    internal string? Image { get; init; }
+
+    /// <summary>
     ///  Gets the volume a file or directory is on, or null for a local one.
     /// </summary>
     internal IMediaVolume? Volume { get; init; }
@@ -78,6 +83,7 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
             Detail = file.Address is not { } address ? "" : address > 0xFFFF ? $"${address:X8}" : $"${address:X4}",
             DetailOrder = file.Address ?? -1,
             Locked = file.Locked,
+            Image = image.Path,
             Problem = file.Problem,
             Volume = image.Volumes[volume - 1],
             File = file,

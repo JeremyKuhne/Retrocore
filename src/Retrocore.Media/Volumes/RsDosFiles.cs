@@ -23,6 +23,8 @@ internal sealed class RsDosFiles(
     private const byte Text = 3;
     private const string AsciiSuffix = " ASCII";
 
+    private static readonly NameRule s_names = NameRule.EightAndThree('.', IsNameCharacter, '-', fromLetter: false);
+
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
@@ -51,6 +53,12 @@ internal sealed class RsDosFiles(
         byte[] data = contents.ToArray();
         return Changed((disk, bad) => RsDosDisk.Write(disk, (name, extension, type, ascii), data, there, bad));
     }
+
+    /// <inheritdoc/>
+    protected override NameRule Names => s_names;
+
+    /// <inheritdoc/>
+    protected override void CheckName(string name) => _ = Parse(name);
 
     /// <inheritdoc/>
     public override byte[] Delete(string path)

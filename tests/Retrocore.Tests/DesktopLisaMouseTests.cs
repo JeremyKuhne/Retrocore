@@ -82,6 +82,9 @@ public sealed class DesktopLisaMouseTests
         KeyMap.Code("mac512k", Key.Enter, KeyModifiers.None).Should().Be(13);
         KeyMap.Code("macplus", Key.Enter, KeyModifiers.None).Should().Be(13);
         KeyMap.Code("macplus", Key.Left, KeyModifiers.None).Should().Be(28);
+        KeyMap.Code("macplus", Key.Escape, KeyModifiers.None).Should().BeNull();
+        KeyMap.Code("macse", Key.Escape, KeyModifiers.None).Should().Be(27);
+        KeyMap.Code("macse", Key.Q, KeyModifiers.Control).Should().Be(MacKeyboard.CommandA + 16);
         KeyMap.Code("mac512k", Key.Left, KeyModifiers.None).Should().BeNull("its keyboard has no arrows");
         KeyMap.Code("lisa", Key.Q, KeyModifiers.Control).Should().Be(17);
     }
@@ -106,6 +109,30 @@ public sealed class DesktopLisaMouseTests
 
         MachineCatalog.Value(drive, one).Should().Be(expected: false);
         MachineCatalog.WithSetting(one, drive, value: true)["externalDrive"]?.GetValue<bool>().Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  The Macintosh SE's third disk puts in its upper drive, and stays there when the external one's leaves.
+    /// </summary>
+    [TestMethod]
+    public void MacintoshSEUpperDriveTakesItsDisk()
+    {
+        JsonObject three = new() { ["machine"] = "macse", ["disks"] = new JsonArray("a.img", "b.img", "c.img") };
+        CatalogMachine machine = MachineCatalog.Find(three) ?? throw new AssertFailedException("No Macintosh SE.");
+        MachineChoice[] choices = [.. machine.Choices];
+        MachineChoice external = choices.Single(choice => choice.Option == "externalDrive");
+        MachineChoice upper = choices.Single(choice => choice.Option == "upperDrive");
+        MachineCatalog.Value(external, three).Should().Be(expected: true);
+        MachineCatalog.Value(upper, three).Should().Be(expected: true);
+
+        JsonObject two = MachineCatalog.WithSetting(three, external, value: false);
+        two["disks"]?.ToJsonString().Should().Be("""["a.img",null,"c.img"]""");
+        MachineCatalog.Value(external, two).Should().Be(expected: false);
+        MachineCatalog.Value(upper, two).Should().Be(expected: true);
+
+        JsonObject one = MachineCatalog.WithSetting(three, upper, value: false);
+        one["disks"]?.ToJsonString().Should().Be("""["a.img","b.img"]""");
+        MachineCatalog.Value(upper, one).Should().Be(expected: false);
     }
 
     /// <summary>

@@ -19,25 +19,29 @@ internal sealed partial class MacDebugTarget
     /// <summary>
     ///  Gets how long to run the ROM before a program loads. The 64K ROMs have tested memory, set up the system and
     ///  first looked for a disk by 2.4 seconds; the Plus's does it by 8.8 seconds with 1 MB, 16.0 with 2 MB and 30.6
-    ///  with 4 MB. The times here leave a few seconds more, for 512 KB and 2.5 MB too.
+    ///  with 4 MB. The Macintosh SE's has set up the system by 8.0 seconds with 1 MB, 12.5 with 2 MB and 21.6 with 4
+    ///  MB, and then waits for a hard disk. The times here leave a few seconds more, for 512 KB and 2.5 MB too.
     /// </summary>
-    internal double StartupSeconds => HasLargeRom ? 5 + (_machine.Bus.Ram.Length * 8.0 / 0x10_0000) : 5;
+    internal double StartupSeconds =>
+        HasLargeRom ? 5 + (_machine.Bus.Ram.Length * (_machine.Model.IsSE ? 5.0 : 8.0) / 0x10_0000) : 5;
 
     // The clock chip counts from the start of 1904.
     private static readonly DateTime s_epoch = new(1904, 1, 1);
 
     /// <summary>
-    ///  Builds a Macintosh 128K, 512K or Plus, which the launch's <c>machine</c> says, from its arguments: the 512K's
-    ///  <c>model</c>, <c>512k</c> (the default) or <c>512ke</c>, the enhanced one, the ROM, the Plus's memory in
-    ///  <c>ramKilobytes</c>, the floppy disks in <c>disks</c>, for the internal drive and then the
-    ///  external one, which <c>externalDrive</c> or a second entry plugs in, the Plus's SCSI hard disks in
-    ///  <c>hardDisks</c>, by their IDs from 0, the clock chip's parameter RAM from the <c>parameterMemory</c> file,
-    ///  which keeps it between sessions (see <see cref="SaveRecordings"/>), the clock from <c>time</c> or the host's, and
-    ///  the <c>sound</c>, <c>speaker</c> (the default) or <c>off</c>.
+    ///  Builds a Macintosh 128K, 512K, Plus or SE, which the launch's <c>machine</c> says, from its arguments: the
+    ///  512K's <c>model</c>, <c>512k</c> (the default) or <c>512ke</c>, the enhanced one, the ROM, the Plus's or SE's
+    ///  memory in <c>ramKilobytes</c>, the floppy disks in <c>disks</c>, for the internal drive, the external one,
+    ///  which <c>externalDrive</c> or a second entry plugs in, and the SE's second internal one, which
+    ///  <c>upperDrive</c> or a third entry puts in, the Plus's or SE's SCSI hard disks in <c>hardDisks</c>, by their
+    ///  IDs from 0, the clock chip's parameter RAM from the <c>parameterMemory</c> file, which keeps it between
+    ///  sessions (see <see cref="SaveRecordings"/>), the clock from <c>time</c> or the host's, and the <c>sound</c>,
+    ///  <c>speaker</c> (the default) or <c>off</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROM is MAME's <c>mac128k</c>, <c>mac512k</c>, <c>mac512ke</c> or <c>macplus</c> set's two chips, in <c>romDirectory</c>,
+    ///   The ROM is MAME's <c>mac128k</c>, <c>mac512k</c>, <c>mac512ke</c> or <c>macplus</c> set's two chips, or its
+    ///   <c>macse</c> set's one file with the Apple Desktop Bus transceiver's firmware, in <c>romDirectory</c>,
     ///   <c>RETROCORE_MAC_ROMS</c> or the cache's <c>mac-roms/extract</c> folder, each in the folder or its set's. The
     ///   SDK has no source for it yet, so <c>roms</c> can't be <c>sdk</c>.
     ///  </para>
@@ -55,22 +59,40 @@ internal sealed partial class MacDebugTarget
             throw new ArgumentException($"The {model.Name}'s ramKilobytes is {sizes}, not {memory}.");
         }
 
-        MacintoshMachine machine = new(model, ChooseRom(args, model), memory * 1024);
+        (byte[] rom, byte[] transceiver) = ChooseRom(args, model);
+        MacintoshMachine machine = new(model, rom, memory * 1024, transceiver);
+        MacDrives drives = machine.Bus.Drives;
 
         string?[] disks = args.ImagePaths("disks", "System.dc42");
-        if (disks.Length > 2) { throw new ArgumentException($"The {model.Name} has two floppy drives."); }
-        if (disks is [_, not null] && args.Bool("externalDrive") == false)
+        int places = drives.Upper is null ? 2 : 3;
+        if (disks.Length > places)
+        {
+            throw new ArgumentException($"The {model.Name} has {(places == 2 ? "two" : "three")} floppy drives.");
+        }
+
+        if (disks is [_, not null, ..] && args.Bool("externalDrive") == false)
         {
             throw new ArgumentException("The second disk goes in the external drive: leave externalDrive out or true.");
         }
 
-        MacDrives drives = machine.Bus.Drives;
+        if (disks is [_, _, not null] && args.Bool("upperDrive") == false)
+        {
+            throw new ArgumentException("The third disk goes in the upper drive: leave upperDrive out or true.");
+        }
+
+        if (drives.Upper is null && args.Bool("upperDrive") == true)
+        {
+            throw new ArgumentException($"The {model.Name} has no place for upperDrive's second internal drive.");
+        }
 
         // A second entry left empty plugs the drive in too: its image may be gone, and the journal has its disk to put
         // back (OffMachine.WithoutGoneImages).
-        drives.HasExternal = args.Bool("externalDrive") ?? disks.Length == 2;
+        // The third entry does so for the SE's upper drive.
+        drives.HasExternal = args.Bool("externalDrive") ?? disks.Length >= 2;
+        drives.HasUpper = args.Bool("upperDrive") ?? disks.Length == 3;
         if (disks is [{ } first, ..]) { InsertFloppy(drives.Internal, first); }
-        if (disks is [_, { } second]) { InsertFloppy(drives.External, second); }
+        if (disks is [_, { } second, ..]) { InsertFloppy(drives.External, second); }
+        if (disks is [_, _, { } third] && drives.Upper is { } upper) { InsertFloppy(upper, third); }
 
         string?[] hardDisks = args.ImagePaths("hardDisks", "Hard Disk.img");
         if (hardDisks.Length != 0) { InsertHardDisks(machine.Bus, hardDisks); }
@@ -90,7 +112,9 @@ internal sealed partial class MacDebugTarget
     /// <summary>
     ///  Says why a launch would find no ROM. Another fault, such as a chip of the wrong size, is still an exception.
     /// </summary>
-    /// <param name="machine">The launch's machine, <c>mac128k</c>, <c>mac512k</c> or <c>macplus</c>.</param>
+    /// <param name="machine">
+    ///  The launch's machine, <c>mac128k</c>, <c>mac512k</c>, <c>macplus</c> or <c>macse</c>.
+    /// </param>
     /// <param name="args">The launch's other arguments, the <c>model</c> among them.</param>
     /// <returns>The reason, without its full stop, or null when the ROM is there.</returns>
     /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
@@ -116,24 +140,27 @@ internal sealed partial class MacDebugTarget
             _ => throw new ArgumentException($"The Macintosh 512K's model is 512k or 512ke, not {model}.")
         },
         DebugMachines.MacPlus => MacModel.MacPlus,
+        DebugMachines.MacSE => MacModel.MacSE,
         _ => MacModel.Mac128K
     };
 
     /// <summary>
-    ///  Gets MAME's set of a model's ROM, and the names of its chips there, the high bytes' and the low bytes'.
+    ///  Gets MAME's set of a model's ROM, and the names of its chips there: the high bytes' and the low bytes', or on
+    ///  the Macintosh SE the whole ROM's and the Apple Desktop Bus transceiver's.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The set and the two names.</returns>
-    internal static (string Set, string High, string Low) RomChips(MacModel model) => model.Id switch
+    internal static (string Set, string First, string Second) RomChips(MacModel model) => model.Id switch
     {
         DebugMachines.Mac512K when model.RomSize == MacModel.MacPlus.RomSize =>
             ("mac512ke", "342-0341-c.u6d", "342-0342-b.u8d"),
         DebugMachines.Mac512K => (model.Id, "342-0220-b.u6d", "342-0221-b.u8d"),
         DebugMachines.MacPlus => (model.Id, "342-0341-c.u6d", "342-0342-b.u8d"),
+        DebugMachines.MacSE => (model.Id, "macse.rom", "342s0440-b.bin"),
         _ => (model.Id, "342-0220-a.u6d", "342-0221-a.u8d")
     };
 
-    private static byte[] ChooseRom(JsonObject args, MacModel model)
+    private static (byte[] Rom, byte[] Transceiver) ChooseRom(JsonObject args, MacModel model)
     {
         string needed = $"MAME's {RomChips(model).Set} set unzipped, in its folder or alone";
         return LaunchRoms.Choose(
@@ -168,12 +195,19 @@ internal sealed partial class MacDebugTarget
             ? parsed
             : throw new ArgumentException("time must be a date and time, such as 1984-01-24T09:30:00.");
 
-    // Loads the ROM's two chips, the high bytes' and the low bytes', from the folder or the set's.
-    private static byte[] LoadRom(string directory, MacModel model)
+    // Loads the ROM's two chips, the high bytes' and the low bytes', from the folder or the set's, or the Macintosh
+    // SE's ROM, whose dump has them in order, and its transceiver's.
+    private static (byte[] Rom, byte[] Transceiver) LoadRom(string directory, MacModel model)
     {
-        (string set, string highName, string lowName) = RomChips(model);
-        byte[] high = Chip(directory, set, highName, model.RomSize / 2);
-        byte[] low = Chip(directory, set, lowName, model.RomSize / 2);
+        (string set, string first, string second) = RomChips(model);
+        if (model.IsSE)
+        {
+            byte[] whole = Chip(directory, set, first, model.RomSize);
+            return (whole, Chip(directory, set, second, AdbTransceiver.FirmwareSize));
+        }
+
+        byte[] high = Chip(directory, set, first, model.RomSize / 2);
+        byte[] low = Chip(directory, set, second, model.RomSize / 2);
         byte[] rom = new byte[model.RomSize];
         for (int index = 0; index < high.Length; index++)
         {
@@ -181,7 +215,7 @@ internal sealed partial class MacDebugTarget
             rom[(2 * index) + 1] = low[index];
         }
 
-        return rom;
+        return (rom, []);
     }
 
     private static byte[] Chip(string directory, string set, string name, int size)
@@ -218,7 +252,7 @@ internal sealed partial class MacDebugTarget
     {
         if (bus.ScsiBus is null)
         {
-            throw new ArgumentException("Only the Macintosh Plus has a SCSI port for hardDisks.");
+            throw new ArgumentException("Only the Macintosh Plus and the Macintosh SE have a SCSI port for hardDisks.");
         }
 
         if (paths.Length > MacBus.MostHardDisks)
@@ -298,16 +332,27 @@ internal sealed partial class MacDebugTarget
     private static bool WriteProtected(JsonObject args) =>
         args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required.");
 
-    private IReadOnlyList<MacFloppyDrive> Drives => _machine.Bus.Drives.HasExternal
-        ? [_machine.Bus.Drives.Internal, _machine.Bus.Drives.External]
-        : [_machine.Bus.Drives.Internal];
+    // The drives by the number the media request has for each, null for one that isn't there.
+    private IReadOnlyList<MacFloppyDrive?> Drives
+    {
+        get
+        {
+            MacDrives drives = _machine.Bus.Drives;
+            return
+            [
+                drives.Internal,
+                drives.HasExternal ? drives.External : null,
+                drives.HasUpper ? drives.Upper : null
+            ];
+        }
+    }
 
-    // retro/media: inserts, ejects, saves, reverts and undoes the disk in drive 0, the internal one, or 1, or the hard
-    // disk with the SCSI ID that drive gives.
+    // retro/media: inserts, ejects, saves, reverts and undoes the disk in drive 0, the internal one, 1, the external
+    // one, or 2, the Macintosh SE's upper one, or the hard disk with the SCSI ID that drive gives.
     private JsonObject Media(JsonObject args)
     {
         string action = args.String("action") ?? throw new ArgumentException("action is required.");
-        IReadOnlyList<IDevice> devices = args.String("device") switch
+        IReadOnlyList<IDevice?> devices = args.String("device") switch
         {
             "disk" => Drives,
             "hardDisk" => _machine.Bus.HardDisks,
@@ -316,10 +361,12 @@ internal sealed partial class MacDebugTarget
         };
 
         int number = args.Int("drive") ?? 0;
-        if (number < 0 || number >= devices.Count) { throw new ArgumentException($"There is no drive {number}."); }
+        if (number < 0 || number >= devices.Count || devices[number] is not { } device)
+        {
+            throw new ArgumentException($"There is no drive {number}.");
+        }
 
         // The host keeps a changed disk for Undo only after the machine has acted.
-        IDevice device = devices[number];
         void Act(string what, JsonObject with) => DeviceAction(device, what, with);
         JsonObject? answer = MediaActions.Device(device, action, args, Act);
         if (answer is null) { DeviceAction(device, action, args); }
@@ -330,13 +377,13 @@ internal sealed partial class MacDebugTarget
 
     private JsonObject MediaState() => new()
     {
-        ["disks"] = Drives.Select((drive, number) => new JsonObject
+        ["disks"] = Drives.Index().Where(place => place.Item is not null).Select(place => new JsonObject
         {
-            ["drive"] = number,
-            ["path"] = drive.Media?.Label,
-            ["mounted"] = drive.Disk is not null,
-            ["cylinder"] = drive.Head.Track,
-            ["selected"] = drive.Head.Selected
+            ["drive"] = place.Index,
+            ["path"] = place.Item?.Media?.Label,
+            ["mounted"] = place.Item?.Disk is not null,
+            ["cylinder"] = place.Item?.Head.Track,
+            ["selected"] = place.Item?.Head.Selected
         }).ToJsonArray(),
         ["hardDisks"] = _machine.Bus.HardDisks.Select((disk, id) => new JsonObject
         {

@@ -118,6 +118,7 @@ const screens: Record<string, string> = {
     mac128k: "trs80-model1",
     mac512k: "trs80-model1",
     macplus: "trs80-model1",
+    macse: "trs80-model1",
     colecovision: "coco",
     adam: "coco",
     apple2gs: "coco",

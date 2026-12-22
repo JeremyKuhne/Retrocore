@@ -113,8 +113,8 @@ The BASIC library (`Retrocore.Basic`) reads Business BASIC programs as the `busi
   tokens and a zero; a zero length ends the program. BASIC's pointers are two bytes in its zero page (`$1A00`) with an
   X-byte in `$1600` beside each high byte, and their pages stay from `$02` to `$81`, so the program runs on from one
   bank pair into the next. The library reads them as flat addresses, through the X-bytes.
-- **In files.** A program file (SOS type `$09`) is two bytes, which 1.1 sets to the program's length and 1.23
-  leaves zero and ignores, then the program as it lies in memory.
+- **In files.** A program file (SOS type `$09`) is two bytes, which 1.1 sets to the program's length and later
+  ones leave zero and ignore, then the program as it lies in memory.
 - **As text.** Reserved words are one-byte tokens, or `$FF` and a token from a second list for the functions and words
   such as `THEN` and `TO`. The tokenizer is BASIC's `Tokenize` (Apple's `CRUNCH`): a word is reserved only with a
   separator (not a letter, digit or period) before and after it, so names may hold reserved words, as `PRINTER` does;

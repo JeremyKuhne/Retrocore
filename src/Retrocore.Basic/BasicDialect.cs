@@ -74,7 +74,7 @@ public abstract partial class BasicDialect
     public static BasicDialect Integer => IntegerBasicDialect.Instance;
 
     /// <summary>
-    ///  Gets Apple Business BASIC 1.23, the Apple III's.
+    ///  Gets Apple Business BASIC, the Apple III's.
     /// </summary>
     public static BasicDialect BusinessBasic => BusinessBasicDialect.Instance;
 

@@ -17,11 +17,6 @@ namespace Retrocore.Machines.Apple2;
 internal interface IApple2SlotCard
 {
     /// <summary>
-    ///  Gets whether the card answers: a Disk II card does not until it has its firmware.
-    /// </summary>
-    bool IsInstalled => true;
-
-    /// <summary>
     ///  Gets what the card has in its page.
     /// </summary>
     Apple2SlotPage Page => Apple2SlotPage.Memory;
@@ -30,6 +25,11 @@ internal interface IApple2SlotCard
     ///  Gets whether the card pulls the interrupt request line.
     /// </summary>
     bool InterruptRequested => false;
+
+    /// <summary>
+    ///  Gets whether the card has something for the expansion space.
+    /// </summary>
+    bool UsesExpansionSpace => false;
 
     /// <summary>
     ///  Gets or sets whether the card holds the expansion space. One with nothing for it never does.

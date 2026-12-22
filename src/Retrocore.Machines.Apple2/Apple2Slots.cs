@@ -17,12 +17,23 @@ internal sealed class Apple2Slots
     // By slot number; slot 0 never has one of these cards.
     private readonly IApple2SlotCard?[] _cards = new IApple2SlotCard?[Last + 1];
 
+    // Those that use the expansion space, usually none, so an access to a card's page need not ask.
+    private IApple2SlotCard[] _expansionCards = [];
+
     /// <summary>
-    ///  Gets the card that answers in a slot.
+    ///  Gets the card that answers in a slot. A Disk II card does not until it has its firmware.
     /// </summary>
     /// <param name="slot">The slot, 0 to 7. No card is ever in slot 0.</param>
     /// <returns>The card, or <see langword="null"/> when nothing answers.</returns>
-    internal IApple2SlotCard? this[int slot] => _cards[slot] is { IsInstalled: true } card ? card : null;
+    internal IApple2SlotCard? this[int slot]
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get
+        {
+            IApple2SlotCard? card = _cards[slot];
+            return card is DiskIIController { IsInstalled: false } ? null : card;
+        }
+    }
 
     /// <summary>
     ///  Gets the card that holds the expansion space.
@@ -31,9 +42,9 @@ internal sealed class Apple2Slots
     {
         get
         {
-            foreach (IApple2SlotCard? card in _cards)
+            foreach (IApple2SlotCard card in _expansionCards)
             {
-                if (card is { HasExpansionSpace: true }) { return card; }
+                if (card.HasExpansionSpace) { return card; }
             }
 
             return null;
@@ -59,7 +70,11 @@ internal sealed class Apple2Slots
     /// </summary>
     /// <param name="slot">The slot, 1 to 7.</param>
     /// <param name="card">The card, or <see langword="null"/> for none.</param>
-    internal void Set(int slot, IApple2SlotCard? card) => _cards[slot] = card;
+    internal void Set(int slot, IApple2SlotCard? card)
+    {
+        _cards[slot] = card;
+        _expansionCards = [.. _cards.OfType<IApple2SlotCard>().Where(each => each.UsesExpansionSpace)];
+    }
 
     /// <summary>
     ///  Follows an access that the cards see to <c>$C100</c>-<c>$CFFF</c>: one to a card's page gives it the expansion
@@ -68,6 +83,11 @@ internal sealed class Apple2Slots
     /// <param name="address">The address.</param>
     internal void Access(ushort address)
     {
+        if (_expansionCards.Length != 0) { Select(address); }
+    }
+
+    private void Select(ushort address)
+    {
         if (address < 0xC800)
         {
             if (AtPage(address) is { } selected) { selected.HasExpansionSpace = true; }
@@ -75,9 +95,6 @@ internal sealed class Apple2Slots
         }
 
         if (address != 0xCFFF) { return; }
-        foreach (IApple2SlotCard? card in _cards)
-        {
-            card?.HasExpansionSpace = false;
-        }
+        foreach (IApple2SlotCard card in _expansionCards) { card.HasExpansionSpace = false; }
     }
 }

@@ -227,7 +227,6 @@ What is missing:
 - the 740 core and the ADB microcontroller; the ADB keyboard and mouse;
 - the IWM's Disk II and 3.5-inch modes behind the Disk Interface register;
 - the clock chip and its battery RAM file;
-- a slot-card interface shared by both Apple II buses;
 - the Toolbox's and GS/OS's call names in the debugger.
 
 ## Evidence
@@ -296,15 +295,21 @@ What is missing:
   drives, which MAME's machine does not show. A 3.5-inch disk's tracks start near the angles that Apple's
   formatter leaves them at (`SonyGcrTrack`), which makes reading a disk in order a fifth faster than with every track
   starting at one angle.
+- **The slots** (phase 6): the IIe's cards share an interface (`IApple2SlotCard`), and `Apple2gsSlots` holds the Disk
+  II, the ProFile, the Retrocore Block Controller, the Mockingboard and the 3.5 controller that runs Apple's firmware.
+  The startup scan finds each of the four with a disk, and ProDOS 8 runs from it (`Apple2gsSlotTests`). The mouse card
+  and the 3.5 controller with Retrocore's own firmware stand in for devices that the IIgs has built in, and the
+  SoftCard needs the IIe's bus, so those stay with the IIe. `Apple2gsBatteryRam` gives a slot to its card as the
+  Control Panel does. The two buses keep their own memory switches (decision 6): the IIgs's follow the Mega II's and
+  the FPI's rules.
 - **Serial ports** (phase 7): the SCC (`Scc8530`) with the schematic's clocks, and its two ports, whose class
   (`SccSerialPort`, in `Chips` too) the Lisa shares. The firmware prints on port 1 at 9600 bits a second with `PR#1`
   and takes what comes in at port 2 as typed with `IN#2`, on ROM 00, 01 and 03 (`Apple2gsSerialTests`).
 - **The self-test** passes on ROM 00, 01 and 03 (`Apple2gsSerialTests`, with `RETROCORE_IIGS_SELF_TEST`).
 
 Phases 2 to 5 are complete but for the mouse firmware's calls from a program, which wait for software that makes them,
-and the Desktop's screen size (phase 8). Of phase 6, the cards in the slots are to come; of phase 7, saving the clock's
-battery RAM, which comes with the launch in phase 8. Not started from the hosts yet: the debugger, the extension and
-the Desktop come in phase 8.
+and the Desktop's screen size (phase 8). Phase 6 is complete. Of phase 7, saving the clock's battery RAM is to come,
+with the launch in phase 8. Not started from the hosts yet: the debugger, the extension and the Desktop come in phase 8.
 
 What the documents and MAME said to phase 0's questions about memory:
 

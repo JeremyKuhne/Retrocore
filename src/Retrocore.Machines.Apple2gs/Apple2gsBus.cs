@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu;
 using Retrocore.Cpu.W65C816;
+using Retrocore.Machines.Apple2;
 
 namespace Retrocore.Machines.Apple2gs;
 
@@ -73,7 +74,7 @@ namespace Retrocore.Machines.Apple2gs;
 ///   </item>
 ///  </list>
 /// </remarks>
-public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>
+public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>, IApple2SlotHost
 {
     /// <summary>
     ///  The size of a 64 KB bank.
@@ -148,7 +149,7 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>
         _boardSize = (largeBoard ? 16 : 2) * BankSize;
         _ram = new byte[_boardSize + expansion];
         _expansionRepeats = expansion is FullSmallCard or MaximumExpansion;
-        MegaII = new(Clock, characters);
+        MegaII = new(Clock, host: this, characters);
         Speed = largeBoard ? PowerOnStatus : (byte)0;
     }
 
@@ -258,7 +259,7 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>
         if (target.Area == Apple2gsMemoryArea.Io) { value = ReadIo(offset); }
         else
         {
-            value = Fetch(target, address);
+            value = target.Area == Apple2gsMemoryArea.Card ? ReadCard(offset) : Fetch(target, address);
             if (target.InSlotSpace) { MegaII.AccessSlotRom(offset); }
         }
 
@@ -269,11 +270,18 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>
     /// <inheritdoc/>
     public BusResponse Write(uint address, W65C816BusAccess access, byte value)
     {
-        ushort offset = (ushort)address;
         Apple2gsTarget target = DecodeWrite(address);
-        bool shadowed = target.Area == Apple2gsMemoryArea.FastRam && IsShadowed(target.Offset);
+        bool shadowed = IsShadowed(target);
         bool slow = target.Slow || shadowed || !IsFast;
         if (slow) { Clock.Synchronize(); }
+        Store(target, shadowed, address, value);
+        FinishAccess(slow, target.Area == Apple2gsMemoryArea.FastRam);
+        return BusResponse.Acknowledged;
+    }
+
+    private void Store(Apple2gsTarget target, bool shadowed, uint address, byte value)
+    {
+        ushort offset = (ushort)address;
         switch (target.Area)
         {
             case Apple2gsMemoryArea.FastRam:
@@ -288,13 +296,14 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>
                 break;
             case Apple2gsMemoryArea.SlowRam: MegaII.Ram[target.Offset] = value; break;
             case Apple2gsMemoryArea.Io: WriteIo(offset, value); break;
+            case Apple2gsMemoryArea.Card:
+                WriteCard(offset, value);
+                MegaII.AccessSlotRom(offset);
+                break;
             default:
                 if (target.InSlotSpace) { MegaII.AccessSlotRom(offset); }
                 break;
         }
-
-        FinishAccess(slow, target.Area == Apple2gsMemoryArea.FastRam);
-        return BusResponse.Acknowledged;
     }
 
     /// <summary>
@@ -328,6 +337,7 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>
         Apple2gsMemoryArea.FastRam => _ram[target.Offset],
         Apple2gsMemoryArea.SlowRam => MegaII.Ram[target.Offset],
         Apple2gsMemoryArea.Rom => _rom[target.Offset],
+        Apple2gsMemoryArea.Card => PeekCard((ushort)address),
         _ => target.InSlotSpace ? (byte)0 : (byte)(address >> 16)
     };
 
@@ -384,7 +394,7 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>
         {
             return MegaII.IsInternalRom(offset)
                 ? Rom(0xFF, offset, slowSide) with { InSlotSpace = true }
-                : new(Apple2gsMemoryArea.None, 0, Slow: true, InSlotSpace: true);
+                : CardTarget(offset);
         }
 
         if (offset >= 0xD000 && !MegaII.LanguageCardRead) { return Rom(0xFF, offset, slowSide); }
@@ -405,11 +415,35 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>
 
         if (offset is >= 0xC100 and < 0xD000)
         {
-            return new(Apple2gsMemoryArea.None, 0, slowSide || !MegaII.IsInternalRom(offset), InSlotSpace: true);
+            return MegaII.IsInternalRom(offset)
+                ? new(Apple2gsMemoryArea.None, 0, slowSide, InSlotSpace: true)
+                : CardTarget(offset);
         }
 
         if (offset >= 0xD000 && !MegaII.LanguageCardWrite) { return new(Apple2gsMemoryArea.None, 0, slowSide); }
         return slowSide ? Slow(bank, offset, write: true) : Fast(bank, offset, write: true);
+    }
+
+    private Apple2gsTarget CardTarget(ushort offset) => new(
+        MegaII.Slots.At(offset) is null ? Apple2gsMemoryArea.None : Apple2gsMemoryArea.Card,
+        0,
+        Slow: true,
+        InSlotSpace: true);
+
+    private byte PeekCard(ushort offset)
+    {
+        IApple2SlotCard? card = MegaII.Slots.At(offset);
+        return card is null ? (byte)0 : offset >= 0xC800 ? card.PeekExpansion(offset) : card.PeekPage((byte)offset);
+    }
+
+    private byte ReadCard(ushort offset) =>
+        offset < 0xC800 && MegaII.Slots.At(offset) is { } card ? card.ReadPage((byte)offset) : PeekCard(offset);
+
+    private void WriteCard(ushort offset, byte value)
+    {
+        IApple2SlotCard? card = MegaII.Slots.At(offset);
+        if (offset >= 0xC800) { card?.WriteExpansion(offset, value); }
+        else { card?.WritePage((byte)offset, value); }
     }
 
     // Whether an address below the ROM is outside the I/O space and the language card, on the fast side.
@@ -447,6 +481,9 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>
     // Whether a write to a place in the fast RAM is written to the Mega II's too [1 ch. 2, Table 2-1]. The bank is the
     // one the switches chose. Auxiliary hi-res pages lie in the Super Hi-Res buffer, so either bit's shadowing reaches
     // them.
+    private bool IsShadowed(Apple2gsTarget target) =>
+        target.Area == Apple2gsMemoryArea.FastRam && IsShadowed(target.Offset);
+
     private bool IsShadowed(int target)
     {
         if (target >= 2 * BankSize && (Speed & ShadowAllBanks) == 0) { return false; }
@@ -463,6 +500,19 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>
                     && (Shadow & (page < 0x40 ? 0x02 : 0x04)) == 0
                     && !(auxiliary && (Shadow & 0x10) != 0))
         };
+    }
+
+    /// <inheritdoc/>
+    ulong IApple2SlotHost.CycleCount => Clock.Cycles;
+
+    /// <inheritdoc/>
+    byte IApple2SlotHost.Peek(ushort address) => Peek(address);
+
+    /// <inheritdoc/>
+    void IApple2SlotHost.Write(ushort address, byte value)
+    {
+        Apple2gsTarget target = DecodeWrite(address);
+        Store(target, IsShadowed(target), address, value);
     }
 
     private byte PeekIo(ushort address) => address switch

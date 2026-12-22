@@ -228,6 +228,9 @@ public sealed class Apple2SuperDriveCard : IApple2SlotCard
     };
 
     /// <inheritdoc/>
+    bool IApple2SlotCard.UsesExpansionSpace => true;
+
+    /// <inheritdoc/>
     bool IApple2SlotCard.HasExpansionSpace
     {
         get => HasExpansionSpace;

@@ -496,15 +496,17 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     }
 
     // The card that answers at an address in $C100-$CFFF, or null while the IIe's own ROM does there or no card has it.
-    private IApple2SlotCard? CardAt(ushort address) =>
-        InternalRom(address) ? null : address >= 0xC800 ? _slots.ExpansionCard : _slots.AtPage(address);
+    private IApple2SlotCard? CardAt(ushort address) => CardAt(address, InternalRom(address));
+
+    private IApple2SlotCard? CardAt(ushort address, bool internalRom) =>
+        internalRom ? null : address < 0xC800 ? _slots.AtPage(address) : _slots.ExpansionCard;
 
     // Follows an access to $C100-$CFFF: one to a card's page gives it $C800-$CFFF, and one to $CFFF takes that from the
     // cards and from the IIe's own ROM, whichever has it.
-    private void DecodeExpansionSpace(ushort address)
+    private void DecodeExpansionSpace(ushort address, bool internalRom)
     {
         if (address == 0xCFFF) { _internalC8 = false; }
-        if (address == 0xCFFF || !InternalRom(address)) { _slots.Access(address); }
+        if (address == 0xCFFF || !internalRom) { _slots.Access(address); }
     }
 
     /// <summary>
@@ -995,11 +997,12 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         }
         else if (address < 0xD000)
         {
-            IApple2SlotCard? card = CardAt(address);
+            bool internalRom = InternalRom(address);
+            IApple2SlotCard? card = CardAt(address, internalRom);
             if (address >= 0xC800) { card?.WriteExpansion(address, value); }
             else { card?.WritePage((byte)address, value); }
 
-            DecodeExpansionSpace(address);
+            DecodeExpansionSpace(address, internalRom);
         }
         else if (LanguageCardWrite)
         {
@@ -1060,7 +1063,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         }
 
         bool internalRom = InternalRom(address);
-        IApple2SlotCard? slotCard = CardAt(address);
+        IApple2SlotCard? slotCard = CardAt(address, internalRom);
         if (sideEffects && _iie && address is >= 0xC300 and < 0xC400 && !Has(Apple2Switches.SlotC3Rom))
         {
             _internalC8 = true;
@@ -1075,7 +1078,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
                 : sideEffects ? slotCard.ReadPage((byte)address) : slotCard.PeekPage((byte)address);
         }
 
-        if (sideEffects) { DecodeExpansionSpace(address); }
+        if (sideEffects) { DecodeExpansionSpace(address, internalRom); }
         return result;
     }
 

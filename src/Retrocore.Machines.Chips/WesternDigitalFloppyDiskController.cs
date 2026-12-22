@@ -186,7 +186,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     public bool InterruptRequest { get; private set; }
 
     /// <summary>
-    ///  Gets the last command written, for the debugger.
+    ///  Gets the last command written.
     /// </summary>
     public byte LastCommand => _command;
 

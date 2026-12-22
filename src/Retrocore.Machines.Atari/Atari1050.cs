@@ -280,8 +280,9 @@ public sealed class Atari1050 : AtariDiskDrive
         Fdc.Insert(0, _doorOpen == 0 ? _disk?.Floppy : null);
     }
 
-    // Whether the controller's last command was a Write Track, so more of a format may follow.
-    private bool Formatting => (Fdc.LastCommand & 0xF0) == 0xF0;
+    // Whether more of a format may follow: the controller's last command was a Write Track and the motor still runs, as
+    // it does for a few seconds after a format that failed.
+    private bool Formatting => _motor && (Fdc.LastCommand & 0xF0) == 0xF0;
 
     // One phase at a time holds the head: phase 1 (PB5) on track 0, then phase 2 half a track in, phase 3 on track 1,
     // phase 4 half a track on, around again, so phase 1 holds the even tracks and phase 3 the odd ones. The phase after

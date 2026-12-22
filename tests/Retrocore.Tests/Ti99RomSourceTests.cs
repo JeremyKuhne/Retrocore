@@ -81,17 +81,18 @@ public sealed class Ti99RomSourceTests
         byte[] rom = source.Sections[0].Bytes.ToArray();
         Ti99Machine machine = new(new Ti99Roms(new byte[Ti99Bus.RomSize], new byte[0x4800]));
         Ti99Rs232Card card = new(rom);
-        machine.Attach(new Ti99ExpansionBox(new Ti99DiskController(new byte[0x2000]), card));
+        Ti99ExpansionBox box = new(new Ti99DiskController(new byte[0x2000]), card);
+        machine.Attach(box);
         using Ti99DebugTarget target = new(machine);
         DebugInfo debug = new();
         target.AddSdkModules(debug, Inputs);
         debug.Modules.Should().ContainSingle("the console's ROM isn't the one its source assembles to");
 
         debug.Modules[0].Position(target, save).Should().BeNull("no card is paged in");
-        machine.ExpansionBox!.WriteCru(0x1100 >> 1, true);
+        box.WriteCru(0x1100 >> 1, value: true);
         debug.Modules[0].Position(target, save).Should().BeNull("the disk controller is paged in");
-        machine.ExpansionBox.WriteCru(0x1100 >> 1, false);
-        machine.ExpansionBox.WriteCru(Ti99Rs232Card.FirstCruBase >> 1, true);
+        box.WriteCru(0x1100 >> 1, value: false);
+        box.WriteCru(Ti99Rs232Card.FirstCruBase >> 1, value: true);
         debug.Modules[0].Position(target, save).Should().NotBeNull();
         IMemoryInspection memory = machine;
         memory.ReadArea(save).Should().Be(Ti99MemoryArea.Rs232Dsr);

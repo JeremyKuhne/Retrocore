@@ -1204,7 +1204,7 @@ Operations:
 ;; are left.
 ;;
 ;; In: R7 = the bytes left.
-;; Out: R7 and BLOCK_SIZE = the block's bytes, up to 256; BYTES_LEFT = the ones after it.
+;; Out: R7 = the block's bytes, up to 256; BLOCK_SIZE = the same; BYTES_LEFT = the ones after it.
 .proc StartBlock
     mov  R11, @RETURN_2(R4)
     movb R7, R7
@@ -1374,9 +1374,10 @@ Operations:
 Ten:
     .dbyt 10
 
-;; Finds a character in the name, and gets the one after it that isn't a space.
+;; Finds a character in the name, and gets the one after it that isn't a space. The word after the call has the
+;; character in its high half.
 ;;
-;; In: the word after the call = the character, in the high half; R0 = the characters left; R6 = the last one read.
+;; In: R0 = the characters left; R6 = the last one read.
 ;; Out: equal = there is none; R0 = the characters left; R6 = the character after it.
 .proc FindCharacter
     mov  *R11+, R5
@@ -1505,9 +1506,8 @@ Ten:
     b    *R11
 .endproc
 
-;; Sends the VDP the address of a byte of the PAB.
-;;
-;; In: the word after the call = the byte's place, with <VDP_WRITE> to write.
+;; Sends the VDP the address of a byte of the PAB. The word after the call is the byte's place, with <VDP_WRITE> to
+;; write.
 .proc SetPabAddress
     mov  @DEVICE_END(R4), R1
     s    @DEVICE_LENGTH(R4), R1

@@ -50,7 +50,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Adam | Disk drive | `disk1` | Present with MAME's `adam_fdc` set, or with the SDK's build, as in MAME's Adam: the second disk drive (DS2, ADAMnet device 5), the same as the first with its own 6801 and WD2793. Takes the same images and supports the same actions; EOS boots a disk in it when the first drive is empty. |
 | Adam | Printer | `printer` | Present with MAME's `adam_prn` set, or with the SDK's build: the daisy wheel printer, ADAMnet device 2, its own 6801 running its firmware against a model of the wheel, carriage, platen and hammer. What it types goes to the file **Record** names as text, each character as it is typed: before it, a carriage return and line feed for each line the paper has moved on, a carriage return when it is at or left of the last character's column, and spaces to its column. With no file it is held, as on the other printers. |
 | PET, VIC-20, C64 | Datasette | `cassette1`, `cassette2` (PET); `cassette` (VIC-20 and C64) | Plays `.tap`, `.wav`, `.prg`, and `.t64` tapes with deck keys (PLAY, RECORD, STOP, rewind); recordings save as `.tap` or `.wav`. A `.prg` is a tape input, not a save format. |
-| Model I, III, 4, II, CoCo, Altair, BBC Micro, Kaypro II and 4 | Floppy drives | `disk0`-`disk3` (`disk0`-`disk1` on BBC Micro and Kaypros) | Present when the machine's disk controller is fitted. Supports write-protect toggling and saving changed disks to their image or as supported formats (`.jv3`/`.dmk`/`.imd`/`.dsk`/`.jv1` on the Model I, III, 4, and 4P; `.imd`/`.dmk`/`.jv3` on the Model II family; a TRS-80 disk read from a Teledisk or A2R image saves only as another format; `.dsk`/`.jvc`/`.dmk` on CoCo; `.dsk` on Altair; `.ssd`/`.dsd` on BBC Micro; `.img`/`.imd`/`.dmk` on Kaypros, with an inserted `.dsk` also saving in place). On the Model I, drive 3 is single-sided since its select line is the other drives' side select. |
+| Model I, III, 4, II, CoCo, Dragon, Altair, BBC Micro, Kaypro II and 4 | Floppy drives | `disk0`-`disk3` (`disk0`-`disk1` on BBC Micro and Kaypros) | Present when the machine's disk controller is fitted. Supports write-protect toggling and saving changed disks to their image or as supported formats (`.jv3`/`.dmk`/`.imd`/`.dsk`/`.jv1` on the Model I, III, 4, and 4P; `.imd`/`.dmk`/`.jv3` on the Model II family; a TRS-80 disk read from a Teledisk or A2R image saves only as another format; `.dsk`/`.jvc`/`.vdk`/`.dmk` on CoCo and Dragon; `.dsk` on Altair; `.ssd`/`.dsd` on BBC Micro; `.img`/`.imd`/`.dmk` on Kaypros, with an inserted `.dsk` also saving in place). On the Model I, drive 3 is single-sided since its select line is the other drives' side select. |
 | PET | Dual drives (4040, 2040) | `disk8-0`, `disk8-1` ... `disk15-1` | Two mechanisms per IEEE-488 unit (devices 8-15). Both take `.d64`, `.d67`, and `.g64` images; changed disks save back to their image or as `.g64` / `.d64` (4040) / `.d67` (2040). |
 | VIC-20, C64 | Serial-bus drives (1540, 1541) | `disk8`-`disk11` | The VIC-20 takes 1540s or 1541s; the C64 takes 1541s only. They take and save `.d64` and `.g64`, not DOS 1's `.d67`. A disk goes in a drive at one of the device numbers 8-11. |
 | Atari | Disk drives (810, 1050 or SIO) | `d1`-`d4` | Up to four serial-bus drives, running the 810's or 1050's firmware at the hardware level or answering SIO commands directly; reads and saves `.atr` and `.xfd` images. |
@@ -186,7 +186,7 @@ option, empty ones included. Each row names the devices on it, by id:
 | Apple III | `model`, `video` (the Plus only, with its interlace switch), `memory`, `rom`, `disk` (the built-in controller with its four drives), `environment`, `joysticks` (the game controllers driving the joystick ports), `slot1` to `slot4` (a ProFile card, the SoftCard ///, or empty) |
 | Model I | `model`, `rom`, `memory`, `cassette`, `expansion` (with the printer port when installed), `disk` (the controller and its doubler, with its drives), `lowercase` |
 | Color Computer | `model`, `cpu`, `rom`, `memory`, `video`, `cassette`, `cartridge` (the ROM CTS selects), `disk` (the disk controller, with its drives unless it is in a Multi-Pak), `serial` (the serial I/O port, and the RS-232 Pak's output unless it is in a Multi-Pak); with a Multi-Pak, `multiPak` (its switch and the slots SCS and CTS go to, as they are now) and `multiPakSlot1` to `multiPakSlot4`, each with its pak's devices (the disk controller's drives, or the RS-232 Pak's `rs232`) |
-| Dragon | `model`, `cpu`, `rom`, `memory`, `video`, `cassette`, `cartridge`, `printer`, and, except on the Dragon 32, `serial` |
+| Dragon | `model`, `cpu`, `rom`, `memory`, `video`, `cassette`, `cartridge`, `disk`, `printer`, and, except on the Dragon 32, `serial` |
 
 An empty slot's `value` is `empty`, and its `description` says what installs something there. A row's `actions`
 say what `retro/hardware` can do to it: `addCard` on a free IIe slot (1, 2, 4 and 5, 6 without a Disk II, and 7
@@ -376,7 +376,7 @@ sector image cannot hold a track that no longer reads as 16 sectors, data on a q
 another track's sector, or a volume other than 254. The Apple II's block drives (a 3.5 drive, a ProFile and slot 7)
 save the same way: their blocks to bare `.po`, `.hdv` or `.img` images, which keep no lock, or to a 2MG, which keeps
 the header, comment and creator data of the 2MG the disk was read from (a save to bare blocks says it drops them) and
-writes the lock as its locked flag. The TRS-80's and the Color Computer's floppies save to JV1, JV3, JVC, DMK or IMD:
+writes the lock as its locked flag. The TRS-80's and the Color Computer's floppies save to JV1, JV3, JVC, VDK, DMK or IMD:
 DMK holds everything, every ID, mark, density, CRC error and sector order, and a disk read from DMK saves back in its
 image's layout: a track whose sectors are still the image's keeps its gaps, ID offsets and fields it could not read,
 each sector written where it was, and any other track, or one that no longer reads back as the disk has it once
@@ -446,7 +446,7 @@ Lisa's or the Macintosh's floppy drive, lists the changed ones it ejected as `ej
 `discard` names it with `ejected` (a discard is kept for `undo` too); a save of one works as a save of the disk in
 the drive does.
 `differences` answers what the disk changed against its image, as `{ unit, count, summary }` in the image's unit
-(`sector` for a `.dsk`, JV1 or JVC, with the tracks they are on; `block` for a block image or 2MG), or null for WOZ,
+(`sector` for a `.dsk`, JV1, JVC or VDK, with the tracks they are on; `block` for a block image or 2MG), or null for WOZ,
 DMK and JV3, and for an image changed since the disk matched it, whose changes cannot be told from the disk's.
 
 A launch's `recoveryId` (letters, digits, `-` and `_`) names the machine's recovery journal, in local data under

@@ -259,7 +259,7 @@ internal sealed class CocoCartridgeSlot : ICartridgeSlot<CocoCartridge>
 
     private static string Hardware(CocoPak? pak) => pak switch
     {
-        CocoDiskController => "A disk controller occupies this slot; change it at launch.",
+        CocoDiskPak => "A disk controller occupies this slot; change it at launch.",
         CocoRs232Pak => "An RS-232 Pak occupies this slot; change it at launch.",
         _ => "A pak occupies this slot; change it at launch."
     };

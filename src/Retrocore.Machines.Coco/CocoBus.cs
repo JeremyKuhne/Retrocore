@@ -80,7 +80,9 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     // disk controller, in the port or a Multi-Pak's slot, as directly.
     private CocoPak? _cartridgePort;
     private CocoRs232Pak? _rs232InPort;
+    private CocoDiskPak? _diskPakInPort;
     private CocoDiskController? _diskControllerInPort;
+    private DragonDiskController? _dragonDiskInPort;
     private CocoCartridge? _packInPort;
     private CocoMultiPak? _multiPakInPort;
 
@@ -228,7 +230,8 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     ///  </para>
     /// </remarks>
     /// <exception cref="ArgumentException">
-    ///  The machine is a Dragon and the pak is not a ROM pack: the others are the Color Computer's, on its clock.
+    ///  The machine does not take the pak: a Dragon takes ROM packs and disk controllers made for its clock, and a Color
+    ///  Computer any but the Dragon's disk controller.
     /// </exception>
     public CocoPak? CartridgePort
     {
@@ -238,7 +241,9 @@ public sealed partial class CocoBus : IBus<ushort, byte>
             ThrowIfNotTaken(value);
             _cartridgePort = value;
             _rs232InPort = value as CocoRs232Pak;
+            _diskPakInPort = value as CocoDiskPak;
             _diskControllerInPort = value as CocoDiskController;
+            _dragonDiskInPort = value as DragonDiskController;
             _packInPort = value as CocoCartridge;
             _multiPakInPort = value as CocoMultiPak;
         }
@@ -275,7 +280,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     ///  Another pak is in the cartridge port, without a Multi-Pak, or the Multi-Pak has no free slot.
     /// </exception>
     /// <exception cref="ArgumentException">
-    ///  The pak is in another of the Multi-Pak's slots already, or the machine is a Dragon.
+    ///  The pak is in another of the Multi-Pak's slots already, or the machine does not take it.
     /// </exception>
     /// <remarks>
     ///  <para>
@@ -287,10 +292,10 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     ///   retains responsibility for that controller and its media.
     ///  </para>
     /// </remarks>
-    public CocoDiskController? DiskController
+    public CocoDiskPak? DiskController
     {
-        get => Find<CocoDiskController>();
-        set => Replace(Find<CocoDiskController>(), value, DiskControllerSlot);
+        get => Find<CocoDiskPak>();
+        set => Replace(Find<CocoDiskPak>(), value, DiskControllerSlot);
     }
 
     /// <summary>
@@ -444,7 +449,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     ///  </para>
     /// </remarks>
     public bool NonMaskableInterruptRequested =>
-        (_diskControllerInPort ?? _multiPakInPort?.DiskController) is { NonMaskableInterrupt: true };
+        (_diskPakInPort ?? _multiPakInPort?.DiskController) is { NonMaskableInterrupt: true };
 
     /// <summary>
     ///  Gets whether a pak in the cartridge port, or in any of a Multi-Pak's slots, drives HALT.
@@ -454,7 +459,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     ///   Of the paks only the disk controller drives NMI and HALT, and a Multi-Pak holds at most one.
     ///  </para>
     /// </remarks>
-    public bool HaltRequested => (_diskControllerInPort ?? _multiPakInPort?.DiskController) is { Halt: true };
+    public bool HaltRequested => (_diskPakInPort ?? _multiPakInPort?.DiskController) is { Halt: true };
 
     /// <summary>
     ///  Gets the time units the last access takes at the SAM's rate: 2 at the slow rate, 1 at the fast rate, and in
@@ -672,7 +677,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         // The pak in the port is clocked through its own sealed type, which Native AOT calls directly and can inline;
         // the virtual calls through CocoPak that the Multi-Pak brought cost the CoCo 2 with the RS-232 Pak a fifth of
         // its speed (docs/backlog/CoreOptimization.md). A Multi-Pak still clocks its slots' paks virtually. A pak of a
-        // kind missing here would not be clocked: CocoPak's four sealed kinds are all there are.
+        // kind missing here would not be clocked: CocoPak's five sealed kinds are all there are.
         _q = !_q;
         if (_cartridgePort is not null)
         {
@@ -696,6 +701,12 @@ public sealed partial class CocoBus : IBus<ushort, byte>
             {
                 multiPak.Tick(units);
                 cart = multiPak.Cart(_q);
+            }
+            else if (_dragonDiskInPort is { } dragonDisk)
+            {
+                // Its DRQ drives CART.
+                dragonDisk.Tick(units);
+                cart = dragonDisk.Cart(_q);
             }
 
             if (cart is { } level && level != Pia1.CB1) { ChangeCart(level); }
@@ -768,9 +779,20 @@ public sealed partial class CocoBus : IBus<ushort, byte>
 
     private void ThrowIfNotTaken(CocoPak? pak)
     {
-        if (_dragon && pak is not (null or CocoCartridge))
+        if (pak is null or CocoCartridge) { return; }
+        if (_dragon && pak is not CocoDiskPak)
         {
-            throw new ArgumentException("Of the Color Computer's paks, a Dragon takes only ROM packs.");
+            throw new ArgumentException("Of the Color Computer's paks, a Dragon takes only ROM packs and disk controllers.");
+        }
+
+        if (!_dragon && pak is DragonDiskController)
+        {
+            throw new ArgumentException("The Dragon's disk controller goes in a Dragon.");
+        }
+
+        if (pak is CocoDiskPak disk && disk.TimeRate != Configuration.Board.TimeRate)
+        {
+            throw new ArgumentException("The disk controller was made for another machine's clock.");
         }
     }
 

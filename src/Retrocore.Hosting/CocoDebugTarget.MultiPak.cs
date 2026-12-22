@@ -133,7 +133,7 @@ internal sealed partial class CocoDebugTarget
         /// <param name="disk">The disk controller, when a slot holds it.</param>
         /// <param name="rs232">The RS-232 Pak, when a slot holds it.</param>
         /// <returns>The Multi-Pak.</returns>
-        internal CocoMultiPak Build(CocoDiskController? disk, CocoRs232Pak? rs232)
+        internal CocoMultiPak Build(CocoDiskPak? disk, CocoRs232Pak? rs232)
         {
             CocoMultiPak multiPak = new(_switch);
             for (int index = 0; index < _slots.Length; index++)

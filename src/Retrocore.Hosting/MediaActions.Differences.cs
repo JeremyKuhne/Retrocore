@@ -21,7 +21,7 @@ internal static partial class MediaActions
 
     /// <summary>
     ///  Works out what a drive's disk changed against its image, by the image's own unit: the sectors of a
-    ///  <c>.dsk</c>, JV1 or JVC on their tracks, or the blocks of a block image or 2MG.
+    ///  <c>.dsk</c>, JV1, JVC or VDK on their tracks, or the blocks of a block image or 2MG.
     /// </summary>
     /// <param name="device">The drive.</param>
     /// <returns>
@@ -80,6 +80,15 @@ internal static partial class MediaActions
         }
 
         if (codec.Format == "JV1") { return ("sector", Jv1Format.SectorSize, Jv1Format.SectorsPerTrack, 0, 0); }
+        if (codec.Format == VdkFormat.Name && codec is FloppyImageCodec)
+        {
+            // The file's tracks are the disk's when their headers match, which give the tracks and sides.
+            ReadOnlySpan<byte> vdk = VdkFormat.Header(encoded);
+            return VdkFormat.IsVdk(file) && vdk.SequenceEqual(VdkFormat.Header(file))
+                ? ("sector", JvcFormat.SectorSize, JvcFormat.SectorsPerTrack * VdkFormat.Sides(vdk), vdk.Length, vdk.Length)
+                : null;
+        }
+
         if (codec.Format != "JVC" || codec is not FloppyImageCodec) { return null; }
         // The header gives the geometry, or an OS-9 disk's first sector its sides, so a file whose geometry is not the
         // disk's has its sectors elsewhere.

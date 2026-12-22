@@ -17,11 +17,12 @@ namespace Retrocore.Media.Trs80;
 ///   Its first sector is the granule allocation table (GAT): a byte for each cylinder, a bit for each granule, set
 ///   when it is in use or does not exist; at <c>$CB</c> the DOS's version, at <c>$CC</c> the cylinders past 35, at
 ///   <c>$CD</c> the disk's flags, two-sided in bit 5 and the granules on a cylinder less one in bits 0 to 2, and from
-///   <c>$D0</c> the disk's name and date. Its second is the hash index table (HIT): a byte for each directory entry,
-///   0 when it is free, else the hash of the file's name. The rest hold the entries, eight of 32 bytes to a sector.
-///   The HIT's byte <c>p</c> is entry <c>p >> 5</c> of the directory's sector <c>(p &amp; $1F) + 2</c>, and the
-///   first two entries of the first eight sectors are the system's files. The directory's sectors have the deleted
-///   data mark, <c>$F8</c>, which a rewritten sector keeps.
+///   <c>$D0</c> the disk's name and date. Its second is the hash index table (HIT): a byte for each directory entry, 0
+///   when it is free, else the hash of the file's name. The rest hold the entries, eight of 32 bytes to a sector. The
+///   HIT's byte <c>p</c> is entry <c>p >> 5</c> of the directory's sector <c>(p &amp; $1F) + 2</c>, and the first two
+///   entries of the first eight sectors are the system's files, but for a data disk's, whose first two are
+///   <c>BOOT/SYS</c> and <c>DIR/SYS</c>. The directory's sectors have the deleted data mark, <c>$F8</c>, which a
+///   rewritten sector keeps.
 ///  </para>
 ///  <para>
 ///   An entry is its attributes (bit 4 in use, bit 7 an extension of another entry, bits 0 to 2 its protection), its
@@ -98,15 +99,15 @@ public static class LdosDisk
     /// </exception>
     /// <exception cref="FileNotFoundException">The disk has no such file.</exception>
     /// <exception cref="InvalidDataException">
-    ///  The file's extents hold fewer sectors than it uses, lead round in a loop, or name a sector the disk lacks.
+    ///  The file's extents hold fewer sectors than it uses, go on in another's entry, or name a sector the disk lacks.
     /// </exception>
     public static byte[] Read(FloppyDisk disk, string name, string extension)
     {
         LdosLayout layout = LdosLayout.Of(disk);
-        byte[] entry = Find(layout, Key(name, extension))
+        int position = Find(layout, Key(name, extension))
             ?? throw new FileNotFoundException($"The disk has no {Shown(name, extension)}.");
 
-        return Contents(layout, entry, Shown(name, extension));
+        return Contents(layout, position, Shown(name, extension));
     }
 
     /// <summary>
@@ -116,18 +117,18 @@ public static class LdosDisk
     /// <param name="file">The file.</param>
     /// <returns>Its bytes.</returns>
     /// <exception cref="InvalidDataException">
-    ///  The file's extents hold fewer sectors than it uses, lead round in a loop, or name a sector the disk lacks.
+    ///  The file's extents hold fewer sectors than it uses, go on in another's entry, or name a sector the disk lacks.
     /// </exception>
-    internal static byte[] Contents(LdosLayout layout, LdosFile file) => Contents(layout, layout.Entry(file.Position), file.FullName);
+    internal static byte[] Contents(LdosLayout layout, LdosFile file) => Contents(layout, file.Position, file.FullName);
 
-    private static byte[] Contents(LdosLayout layout, byte[] entry, string shown)
+    private static byte[] Contents(LdosLayout layout, int position, string shown)
     {
+        byte[] entry = layout.Entry(position);
         int sectors = entry[20] | (entry[21] << 8);
         int length = Length(entry);
         byte[] contents = new byte[sectors * SectorSize];
         int read = 0;
         byte[] extents = entry;
-        int links = 0;
         for (int pair = 0; read < sectors; pair++)
         {
             if (pair == Extents + 1)
@@ -139,20 +140,15 @@ public static class LdosDisk
             byte place = extents[23 + (pair * 2)];
             if (cylinder == 0xFE)
             {
-                // An extension entry's extents follow; a directory has no more entries than its HIT has bytes, so more
-                // links than that go round in a loop.
-                if (++links > SectorSize)
-                {
-                    throw new InvalidDataException($"{shown}'s extension entries lead round in a loop.");
-                }
-
-                // An extension entry in use has bits 7 and 4 of its first byte set; another's entry is no part of this.
+                // An extension entry's extents follow. As each leads back to only one entry, they cannot go round in a
+                // loop.
                 extents = layout.Entry(place);
-                if ((extents[0] & 0x90) != 0x90)
+                if (!IsExtension(extents, position))
                 {
-                    throw new InvalidDataException($"{shown}'s extents go on in an entry that is not an extension.");
+                    throw new InvalidDataException($"{shown}'s extents go on in an entry that is not its extension.");
                 }
 
+                position = place;
                 pair = -1;
                 continue;
             }
@@ -250,8 +246,17 @@ public static class LdosDisk
         return hash == 0 ? (byte)1 : hash;
     }
 
-    // The entry of a file in use, by its 11-byte name and extension, or null.
-    private static byte[]? Find(LdosLayout layout, byte[] key)
+    /// <summary>
+    ///  Gets whether an entry extends another: bits 7 and 4 of its first byte are set, and its second byte is the
+    ///  other's position.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <param name="before">The position of the entry that leads to it.</param>
+    /// <returns>Whether it does.</returns>
+    internal static bool IsExtension(byte[] entry, int before) => (entry[0] & 0x90) == 0x90 && entry[1] == before;
+
+    // The position of the entry of a file in use, by its 11-byte name and extension, or null.
+    private static int? Find(LdosLayout layout, byte[] key)
     {
         byte[] hit = layout.Read(layout.Directory, 1);
         byte hash = Hash(key);
@@ -261,7 +266,7 @@ public static class LdosDisk
             byte[] entry = layout.Entry(position);
             if ((entry[0] & InUse) != 0 && (entry[0] & 0x80) == 0 && entry.AsSpan(5, 11).SequenceEqual(key))
             {
-                return entry;
+                return position;
             }
         }
 

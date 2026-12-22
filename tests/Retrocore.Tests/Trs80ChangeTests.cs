@@ -286,7 +286,7 @@ public sealed class Trs80ChangeTests
     }
 
     /// <summary>
-    ///  A file whose link leads to another file's extension entry is neither deleted nor written over, as that would
+    ///  A file whose link leads to another file's extension entry is neither read, deleted nor written over, as that would
     ///  take the entry from the other.
     /// </summary>
     [TestMethod]
@@ -305,11 +305,14 @@ public sealed class Trs80ChangeTests
         foreach (int position in (ReadOnlySpan<int>)[8, 9])
         {
             byte[] entry = layout.Entry(position);
+            entry[20] = 7;
             (entry[24], entry[25]) = (0xFE, 10);
             layout.WriteEntry(position, entry);
         }
 
         IEditableVolume volume = Open(DmkFormat.Write(disk), ".dmk");
+        volume.List().Single(file => file.Name == "MINE/DAT").Problem.Should().Contain("not its extension");
+        volume.List().Single(file => file.Name == "OTHER/DAT").Problem.Should().Contain("end before");
         volume.Invoking(there => there.Delete("MINE/DAT")).Should().Throw<InvalidDataException>().WithMessage("*not its extension*");
         volume.Invoking(there => there.Write("MINE/DAT", [3], overwrite: true)).Should().Throw<InvalidDataException>().WithMessage("*not its extension*");
         LdosLayout.Of(DmkFormat.Read(volume.Delete("OTHER/DAT"))).Entry(10)[0].Should().Be(0);

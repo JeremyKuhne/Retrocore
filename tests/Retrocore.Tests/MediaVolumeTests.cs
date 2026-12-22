@@ -346,7 +346,7 @@ public class MediaVolumeTests
         data[data.AsSpan().IndexOf("OLD     CMD"u8) - 5 + 22] = 0xFE;
         disk.Write(sector, data, sector.DataAddressMark);
         MediaFile file = Single(DmkFormat.Write(disk), "dmk", "DMK").List().Should().ContainSingle().Subject;
-        file.Problem.Should().Contain("not an extension");
+        file.Problem.Should().Contain("not its extension");
     }
 
     /// <summary>

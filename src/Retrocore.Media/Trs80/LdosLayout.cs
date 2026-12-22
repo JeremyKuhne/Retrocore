@@ -58,8 +58,8 @@ internal sealed class LdosLayout
     internal bool HasTimes { get; }
 
     /// <summary>
-    ///  Gets whether the disk is a data disk, whose directory keeps no places for the system's files, as the GAT's byte
-    ///  <c>$CD</c> says.
+    ///  Gets whether the disk is a data disk, whose directory keeps places only for <c>BOOT/SYS</c> and <c>DIR/SYS</c>,
+    ///  as the GAT's byte <c>$CD</c> says.
     /// </summary>
     internal bool IsData { get; }
 

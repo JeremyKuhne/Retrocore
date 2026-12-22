@@ -288,24 +288,21 @@ internal static class LdosChanges
     // The positions of a file's entry and its extension entries, as far as they lead.
     private static IEnumerable<int> Chain(LdosLayout layout, int position, string file)
     {
-        HashSet<int> positions = [position];
         yield return position;
         byte[] entry = layout.Entry(position);
         while (Link(entry) is { } next)
         {
-            if ((next & 0x1F) >= layout.DirectorySectors || positions.Contains(next))
+            if ((next & 0x1F) >= layout.DirectorySectors)
             {
-                throw new InvalidDataException($"{file}'s extension entries lead round in a loop, or out of the directory.");
+                throw new InvalidDataException($"{file}'s extension entries lead out of the directory.");
             }
 
-            // An extension's second byte is the position of the entry before it.
             entry = layout.Entry(next);
-            if ((entry[0] & (Extension | LdosDisk.InUse)) != (Extension | LdosDisk.InUse) || entry[1] != position)
+            if (!LdosDisk.IsExtension(entry, position))
             {
                 throw new InvalidDataException($"{file}'s extents go on in an entry that is not its extension.");
             }
 
-            positions.Add(next);
             position = next;
             yield return next;
         }

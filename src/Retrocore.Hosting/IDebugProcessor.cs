@@ -97,6 +97,12 @@ internal interface IDebugProcessor : IDebugMemory
     bool IsTakingInterrupt { get; }
 
     /// <summary>
+    ///  Gets whether a stack that <see cref="StackPointer"/> gives the address of is held to page 1 now, as a 65C816's
+    ///  is in emulation mode. False for the 6502, whose stack pointer is an offset in page 1.
+    /// </summary>
+    bool IsStackInPageOne { get; }
+
+    /// <summary>
     ///  Gets the bits of <see cref="DebugFrame.StackPointer"/> the stack wraps within: $FFFF for a 16-bit stack
     ///  pointer, $FF for the 6502's page-one stack.
     /// </summary>
@@ -189,7 +195,7 @@ internal interface IDebugProcessor : IDebugMemory
 
     /// <summary>
     ///  Describes the operating system call an instruction makes with its main parameters, for a log message's
-    ///  <c>{sos}</c>, <c>{tool}</c> or <c>{gsos}</c>.
+    ///  <c>{sos}</c>, <c>{tool}</c>, <c>{gsos}</c> or <c>{trap}</c>.
     /// </summary>
     /// <param name="address">The instruction's address.</param>
     /// <returns>The description, or null when it makes none.</returns>

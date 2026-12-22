@@ -78,7 +78,7 @@ as it is. On a TRS-80 or RS-DOS disk a sector with a bad checksum is not given t
   name](#copies), such as `MAZE#062000`; a name after the file, `--type` and `--address` say them instead. For those a
   type is one that `ls` shows for a program, text or data, or a ProDOS type such as `TXT` or `'$06'` where the disk's
   system has one like it. A file with neither is binary, at address 0; a Pascal file's type is below. The contents are
-  copied as they are, so text needs the machine's own characters and line ends.
+  copied as they are; `--text` [converts them](#text-and-basic).
 - `put` replaces a file only with `--overwrite`, which keeps the name it has, and the type and address unless they are
   given. A locked file is not replaced, renamed or deleted.
 - On ProDOS and SOS a name after the file can be a directory, or end in `/`, to copy into it. A new file or directory
@@ -197,7 +197,8 @@ folder, an image or a drive in tabs, with the selected file's preview below.
   panes' room too.
 - **Copying** goes from an image or a drive to the folder the other pane shows, or to one you choose, with the names
   [below](#copies), and from a folder, an image or a drive to the image the other pane shows. Files can be dragged too,
-  also from the system's own windows to an image's list. It asks once when names are taken.
+  also from the system's own windows to an image's list. It asks once when names are taken, and once whether to [convert
+  text and BASIC](#text-and-basic) for another system.
 - **On an image** files can also be moved to the other pane, renamed, deleted and locked, and on ProDOS and SOS
   directories made, where [the command line](#changing-an-image) can do so. Dragging with Shift held moves.
 - **New Image** asks for the kind of disk, and for its size, name and system where it has them, writes [the
@@ -276,11 +277,56 @@ start a DOS 3.3 binary file. Its name keeps the type and address:
 - A TRS-80 or Color Computer file keeps its extension: `BASIC/CMD` is `BASIC.CMD`.
 
 The window copies such files back to an image with that type and address. A file with none in its name gets a name in
-capitals, and the image's usual type, or that of a text file for `.txt` on DOS and ProDOS; its bytes are copied as they
-are. Where the image takes no such name, the nearest one it does take is used, such as `MY.FILE` for `my file` on
-ProDOS. The window says which names changed, and which types and locks the image has no place for.
+capitals, and the image's usual type, or a text file's for `.txt` on DOS and ProDOS; its bytes are copied as they are,
+but for [text and BASIC](#text-and-basic). Where the image takes no such name, the nearest one it does take is used,
+such as `MY.FILE` for `my file` on ProDOS. The window says which names changed, except for a change of extension that
+a conversion makes, and which types and locks the image has no place for.
 
 A character that a local file system refuses becomes `%` and its code in hex: `A/B` is `A%2FB`.
+
+### Text and BASIC
+
+```text
+> retrocore media put games.dsk hello.bas --text
+Copied hello.bas, 21 bytes, to HELLO.
+
+> retrocore media get games.dsk --all listings --text
+Copied 1 files to listings.
+```
+
+`--text` makes `get`'s copies of text and BASIC programs ones to read here: UTF-8 in a `.txt` file, and a program's
+listing in a `.bas` file, whose first line names its dialect, such as `applesoft`. A program that was saved as text
+stays as it is, in a `.bas` file if it has that name. A byte that is no character, such as a graphics one, becomes
+`\x8F`, with a warning. Other files, and damaged ones, are copied as above, and so is a text file with zeros in it,
+which holds records. **Copy as Text To…** in the window's menu does the same.
+
+`put --text` goes the other way, and the window does so for every `.txt` and `.bas` file it copies to an image:
+
+| System | Text | A `.bas` file |
+| --- | --- | --- |
+| DOS 3.3 and 3.2 | High-bit ASCII | AppleSoft, or Integer BASIC |
+| ProDOS | ASCII | AppleSoft, Integer BASIC or Business BASIC |
+| SOS | ASCII | Business BASIC, AppleSoft or Integer BASIC |
+| Apple Pascal | The Editor's pages, in a `.TEXT` file | Text |
+| RS-DOS | ASCII | Color BASIC |
+| LDOS 5 | ASCII | Level II and Disk BASIC |
+| TRSDOS 6, LS-DOS 6 | ASCII | Text, which its BASIC loads |
+| CP/M | ASCII, `$1A` after its end | MBASIC |
+
+- A listing is in the first BASIC in the table, unless its first line or name, as in `sums.integer.bas`, says another. A
+  program for DOS, ProDOS or SOS loses the `.bas` from its name.
+- A listing with an error, or in a BASIC the system does not have, is copied as text with a warning; the latter as
+  `LIST` would show it, without the line that names the dialect. So is one that has lines without numbers and names no
+  dialect, for TRSDOS 6, LS-DOS and for CP/M, where CBASIC's source files are such.
+- TRSDOS 6, LS-DOS and Pascal have no BASIC that Retrocore checks other listings against.
+- A character that the system does not have becomes `?`, with a warning.
+- A file that is not UTF-8, or that has zeros or a `$1A` in it, as a CP/M text file's exact copy has, is copied as it is
+  by the window, and refused by `put --text`.
+
+Between two images the window copies files as they are stored where both systems keep them alike. It asks once whether
+to convert the others: text to the other system's, and a program whose BASIC the other does not have to its listing. A
+move leaves the original of one that did not convert whole, such as a program with machine code after its end, which a
+listing does not have.
 
 ## The library
 

@@ -56,6 +56,7 @@ public sealed class SdkCompatibilityTests
         ("coco2", "bare", "cpu machine"),
         ("coco3", "bare", "cpu machine"),
         ("ti99-4a", "bare", "cpu machine"),
+        ("apple2gs", "bare", "cpu machine"),
         ("apple1", "wozmon", "cpu machine"),
         ("apple2-ii", "dos33", "cpu machine"),
         ("apple2-iiplus", "dos33", "cpu machine"),

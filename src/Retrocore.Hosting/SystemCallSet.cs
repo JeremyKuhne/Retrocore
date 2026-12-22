@@ -15,13 +15,20 @@ namespace Retrocore.Hosting;
 /// <param name="digits">The hexadecimal digits of a call's number.</param>
 /// <param name="takesAnyNumber">Whether a number that has no name can still be a call.</param>
 /// <param name="names">The calls' names by number.</param>
+/// <param name="call">
+///  Finds the number that names a call from any that makes it, or null when the number can't be a call. Null when each
+///  call has one number.
+/// </param>
+/// <param name="otherNames">The second names that some calls have, with their numbers, or null for none.</param>
 internal sealed class SystemCallSet(
     string id,
     string title,
     string example,
     int digits,
     bool takesAnyNumber,
-    IReadOnlyDictionary<int, string> names)
+    IReadOnlyDictionary<int, string> names,
+    Func<int, int?>? call = null,
+    IReadOnlyDictionary<string, int>? otherNames = null)
 {
     /// <summary>
     ///  Gets the word a breakpoint's name starts with, and a log message's placeholder, such as <c>sos</c>.
@@ -39,9 +46,19 @@ internal sealed class SystemCallSet(
     public string Example => example;
 
     /// <summary>
-    ///  Gets the calls' names by number.
+    ///  Finds a call's name.
     /// </summary>
-    public IReadOnlyDictionary<int, string> Names => names;
+    /// <param name="number">The call's number.</param>
+    /// <returns>The name, or null when it has none.</returns>
+    public string? Name(int number) => Call(number) is { } known ? names.GetValueOrDefault(known) : null;
+
+    /// <summary>
+    ///  Says whether two numbers make the same call, as Macintosh trap words with different flags do.
+    /// </summary>
+    /// <param name="first">The first number.</param>
+    /// <param name="second">The second number.</param>
+    /// <returns>Whether they do.</returns>
+    public bool Same(int first, int second) => first == second || (Call(first) is { } known && known == Call(second));
 
     /// <summary>
     ///  Writes a call's number, such as <c>$C8</c>.
@@ -67,17 +84,25 @@ internal sealed class SystemCallSet(
             && int.TryParse(item.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int number)
             && number >> (digits * 4) == 0)
         {
-            return takesAnyNumber || names.ContainsKey(number) ? number : null;
+            return Call(number) is not null && (takesAnyNumber || Name(number) is not null) ? number : null;
         }
 
         string wanted = Letters(item);
-        foreach ((int call, string name) in names)
+        IEnumerable<(string Name, int Number)> all =
+        [
+            .. names.Select(known => (known.Value, known.Key)),
+            .. (otherNames ?? new Dictionary<string, int>()).Select(other => (other.Key, other.Value))
+        ];
+
+        foreach ((string name, int known) in all)
         {
-            if (Letters(name).Equals(wanted, StringComparison.OrdinalIgnoreCase)) { return call; }
+            if (Letters(name).Equals(wanted, StringComparison.OrdinalIgnoreCase)) { return known; }
         }
 
         return null;
 
         static string Letters(string name) => name.Replace(" ", "").Replace("_", "").Replace(".", "");
     }
+
+    private int? Call(int number) => call is null ? number : call(number);
 }

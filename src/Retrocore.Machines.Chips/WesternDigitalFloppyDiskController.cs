@@ -451,6 +451,24 @@ public sealed partial class WesternDigitalFloppyDiskController
         Step();
     }
 
+    /// <summary>
+    ///  Advances the disks and the command a number of T-states, as <see cref="Tick"/> that many times would.
+    /// </summary>
+    /// <param name="ticks">The T-states.</param>
+    public void Advance(long ticks)
+    {
+        for (; ticks > 0; ticks--)
+        {
+            if (_phase == Phase.Idle && _rotationCycles > 0)
+            {
+                _idleTicks += ticks;
+                return;
+            }
+
+            Step();
+        }
+    }
+
     // Runs one T-state.
     private void Step()
     {

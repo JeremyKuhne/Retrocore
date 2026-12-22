@@ -5,9 +5,15 @@
 namespace Retrocore.Machines.Coco;
 
 /// <summary>
-///  The Color Computer's keyboard: a matrix of seven rows, read on PIA 0's port A, and eight columns, strobed by
-///  its port B.
+///  The keyboard: a matrix of seven rows, read on PIA 0's port A, and eight columns, strobed by its port B.
 /// </summary>
+/// <remarks>
+///  <para>
+///   A <see cref="CocoKey"/>'s value is its place in the Color Computer's matrix. The Dragon has the same keys in the
+///   same columns, with the two rows of digits first, on PA0 and PA1, and the four of letters after them (<i>Inside the
+///   Dragon</i>, page 202).
+///  </para>
+/// </remarks>
 public sealed class CocoKeyboard
 {
     // A typed key is held 40 ms and released for 40 ms before the next.
@@ -23,6 +29,15 @@ public sealed class CocoKeyboard
     private (CocoKey Key, bool Shift)? _current;
     private int _remaining;
 
+    // How far the first six rows are moved around, 0 or 2.
+    private readonly int _rowOffset;
+
+    /// <summary>
+    ///  Creates a keyboard with no key down.
+    /// </summary>
+    /// <param name="digitRowsFirst">Whether the digits' rows come before the letters', as on a Dragon.</param>
+    public CocoKeyboard(bool digitRowsFirst = false) => _rowOffset = digitRowsFirst ? 2 : 0;
+
     /// <summary>
     ///  Gets a counter that changes whenever a key goes up or down, so the bus knows to rescan the matrix.
     /// </summary>
@@ -35,7 +50,7 @@ public sealed class CocoKeyboard
     /// <param name="pressed">Whether it is down.</param>
     public void Set(CocoKey key, bool pressed)
     {
-        int row = (int)key >> 3;
+        int row = Row(key);
         byte bit = (byte)(1 << ((int)key & 7));
         byte old = _rows[row];
         _rows[row] = pressed ? (byte)(old | bit) : (byte)(old & ~bit);
@@ -47,7 +62,7 @@ public sealed class CocoKeyboard
     /// </summary>
     /// <param name="key">The key.</param>
     /// <returns>Whether it is pressed.</returns>
-    public bool IsPressed(CocoKey key) => (_rows[(int)key >> 3] & (1 << ((int)key & 7))) != 0;
+    public bool IsPressed(CocoKey key) => (_rows[Row(key)] & (1 << ((int)key & 7))) != 0;
 
     /// <summary>
     ///  Gets whether any key is down.
@@ -134,6 +149,13 @@ public sealed class CocoKeyboard
             _current = next;
             _remaining = HoldCycles;
         }
+    }
+
+    // The row a key is on. The last, with ENTER and SHIFT, is where it is on every keyboard.
+    private int Row(CocoKey key)
+    {
+        int row = (int)key >> 3;
+        return row < 6 ? (row + _rowOffset) % 6 : row;
     }
 
     private static (CocoKey Key, bool Shift)? Map(byte code) => code switch

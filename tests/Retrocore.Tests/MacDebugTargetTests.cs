@@ -816,6 +816,60 @@ public sealed class MacDebugTargetTests
     }
 
     /// <summary>
+    ///  With Apple's ROM, a function breakpoint stops at a trap by its name, and with a log message writes its
+    ///  parameters.
+    /// </summary>
+    [TestMethod]
+    public void BreakpointsNameTraps()
+    {
+        MacRoms.LoadMachineOrSkip(Model("macplus"));
+        string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
+        try
+        {
+            string source = Path.Join(folder, "program.s");
+            File.WriteAllText(source, """
+                .cpu M68000
+                        MOVEQ #16,D0
+                        .dbyt $A71E                 ; NewPtr ,SYS,CLEAR
+                        SUBQ.W #4,A7
+                        .dbyt $A975                 ; TickCount
+                        MOVE.L [A7]+,D3
+                Done:   BRA Done
+                """);
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "macplus",
+                ["romDirectory"] = MacRoms.Directory,
+                ["source"] = source,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("setFunctionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(
+                    new JsonObject { ["name"] = "trap TickCount" },
+                    new JsonObject { ["name"] = "trap $A11E", ["logMessage"] = "{trap} from {PC}" },
+                    new JsonObject { ["name"] = "trap nothing" },
+                    new JsonObject { ["name"] = "sos OPEN" })
+            }).Array("breakpoints")?.OfType<JsonObject>().Select(breakpoint => breakpoint.Bool("verified"))
+                .Should().Equal(true, true, false, false);
+
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("output").String("output").Should().Contain("NewPtr 16 bytes from $10002");
+            client.Event("stopped").String("description").Should().Be("Macintosh call TickCount ($A975) at $010006.");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  The system's low-memory globals have their names in the Memory view and its listing once the ROM turns the
     ///  overlay off: until then the ROM is there.
     /// </summary>

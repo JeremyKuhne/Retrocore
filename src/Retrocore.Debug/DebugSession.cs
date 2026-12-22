@@ -212,6 +212,7 @@ internal sealed partial class DebugSession
     // that had it.
     private bool _steppedFinished;
     private int _instructionStack;
+    private bool _instructionStackInPageOne;
 
     /// <summary>
     ///  Registers the DAP and machine-view request handlers.
@@ -703,6 +704,11 @@ internal sealed partial class DebugSession
 
         return result;
     }
+
+    /// <summary>
+    ///  Gets the machine launched, for tests to look at, or null.
+    /// </summary>
+    internal IDebugTarget? Launched => _target;
 
     private IDebugTarget Target => _target ?? throw new InvalidOperationException("No machine has been launched.");
 
@@ -1602,13 +1608,15 @@ internal sealed partial class DebugSession
         if (guard != "off"
             && built?.Map is { } guardedMap
             && ReferenceEquals(ProgramProcessor(built), Target.Processor)
-            && Target.Processor.InstructionSet.AddressMask <= 0xFFFF)
+            && (Target.Processor.InstructionSet.AddressMask <= 0xFFFF || Target is Apple2gsDebugTarget))
         {
-            // A TMS 9900 has no stack, so none of its writes are a stack's.
+            // A TMS 9900 has no stack, so none of its writes are a stack's. A 65C816's is anywhere in bank $00, but in
+            // page 1 in emulation mode, which each write says.
             MemoryGuard made = new(
                 guardedMap,
                 built.Segments,
-                stackPage: built.Target.Cpu.Runs(ProjectCpu.Mos6502),
+                stackPage: built.Target.Cpu.Runs(ProjectCpu.Mos6502)
+                    && Target.Processor.InstructionSet.AddressMask <= 0xFFFF,
                 hasStack: !built.Target.Cpu.Runs(ProjectCpu.Tms9900));
 
             if (made.Watches) { _memoryGuard = made; }
@@ -2836,6 +2844,7 @@ internal sealed partial class DebugSession
         int stack = cpu.StackPointer;
         _instructionStart = pc;
         _instructionStack = stack;
+        if (_memoryGuard is not null) { _instructionStackInPageOne = cpu.IsStackInPageOne; }
         bool machineCpu = IsMachineCpu(cpu);
         if (machineCpu)
         {

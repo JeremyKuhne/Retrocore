@@ -125,7 +125,7 @@ internal sealed record CatalogMachine(
         Of("alto", "alto", "alto", cpu: null, 0x400, ram: 0, screen: (0, 0)),
         // The TI-99/4A's load address is its debug target's default without the memory expansion, the scratchpad; its
         // screen is the TMS9918A's 32x24 names, as the ColecoVision's.
-        Of("ti99-4a", "ti99-4a", "ti99", ProjectCpu.Tms9900, 0x8300, ram: 1, screen: (32, 24))
+        Of("ti99-4a", "ti99-4a", "ti99", ProjectCpu.Tms9900, 0x8300, ram: 1, screen: (32, 24), header: true)
     ];
 
     /// <summary>

@@ -343,6 +343,7 @@ public sealed partial class ProjectHeaderTests
     [DataRow("vic20", "basic", "")]
     [DataRow("bbcb", "bare", "Mos")]
     [DataRow("bbcb", "dfs", "Mos")]
+    [DataRow("ti99-4a", "bare", "")]
     public void HeadersAreCleanInTheEditor(string machine, string environment, string modules)
     {
         string cpu = CatalogMachine.Find(machine)?.Cpu?.Name ?? "6502";
@@ -350,7 +351,7 @@ public sealed partial class ProjectHeaderTests
             { "sdk": "1", "cpu": "{{cpu}}", "sources": ["main.s"], "targets": { "t": { "machine": "{{machine}}", "environment": "{{environment}}" } } }
             """);
 
-        string end = cpu == "z80" ? "ret" : "rts";
+        string end = cpu switch { "z80" => "ret", "tms9900" => "b *R11", _ => "rts" };
         Write("main.s", $".include <cpu.inc>\n.include <machine.inc>\n.include <environment.inc>\n{end}");
         ProjectTarget target = RetrocoreProject.Load(_folder).Target("t");
         SourceAnalysis analysis = SourceAnalysis.Assemble(ProjectSources.RootFor(target), _ => null);

@@ -68,7 +68,7 @@ public class Apple2gsSerialTests
     ///  <para>
     ///   Its twelve tests are of the ROM, the RAM, the soft switches, the RAM's addressing, the speeds, the serial
     ///   ports, the clock, the battery RAM, the Apple Desktop Bus, shadowing, the interrupts and the sound chip. It
-    ///   runs only with <c>RETROCORE_IIGS_SELF_TEST</c> set, as the three take about a minute.
+    ///   runs only with <c>RETROCORE_IIGS_SELF_TEST</c> set: the three ROMs take about a minute.
     ///  </para>
     /// </remarks>
     [TestMethod]

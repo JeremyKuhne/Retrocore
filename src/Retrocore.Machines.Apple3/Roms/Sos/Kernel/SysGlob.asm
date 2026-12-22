@@ -50,7 +50,7 @@ GRSIZE:
 ;; - $192B <REQBUF>: request a buffer
 ;; - $192E <GETBUFADR>: get a buffer's address
 ;; - $1931 <RELBUF>: release a buffer
-;; - $1934 <CLRBMASK>: let the next SET_FILE_INFO clear a file's backup bit
+;; - $1934 <CLRBMASK>: let the next SET_FILE_INFO clear a file's backup bit (SOS 1.3 only)
 USERNMI:
     jmp NMIEXIT
     jmp ALLOCSIR                    ; $1913
@@ -64,7 +64,9 @@ USERNMI:
     jmp REQBUF                      ; $192B
     jmp GETBUFADR                   ; $192E
     jmp RELBUF                      ; $1931
+    .if VERSION >= 130
     jmp CLRBMASK                    ; $1934
+    .endif
     .res SYSGLOB+$80-* , $00
 
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -107,9 +109,17 @@ NMIEXIT:
 
 ;; SOS's version, which the welcome screen shows; the copyright follows it.
 SOSVER:
+    .if VERSION >= 130
     .byte "SOS 1.3   01-NOV-82"
+    .else
+    .byte "SOS 1.1    1-FEB-82"
+    .endif
 SOSVERL = * - SOSVER                ;; the version's length
+    .if VERSION >= 130
     .byte "(C) 1980, 1982 BY APPLE COMPUTER INC."
+    .else
+    .byte "(C) 1980, 1981 BY APPLE COMPUTER INC."
+    .endif
 E1908 = $1908                       ;; the mouse driver's flag, which the disk driver sets while it reads or writes
 SZPAGE = $1800                      ;; SOS's zero page
 SXPAGE = $1400                      ;; SOS's extend page: the X bytes of pointers in SZPAGE
@@ -150,6 +160,7 @@ QEV_THIS:
 QEV_LAST:
     .byte $00
 
+    .if VERSION >= 130
 ;; The mask the block file manager uses when it sets a file's backup bit: <BACKBIT>, unless <CLRBMASK> changed it.
 BACKMASK:
     .byte BACKBIT
@@ -165,6 +176,7 @@ CLRBMASK:
     and #BACKBIT
     sta BACKMASK
     rts
+    .endif
     .res SYSGLOB+$F6-* , $00
 
 ;; The registers SYSDEATH saves for its report: bank, zero page, environment, Y, X, A, status, the program counter

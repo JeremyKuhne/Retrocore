@@ -31,7 +31,11 @@ ST_FREE:
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; MMGR_INIT sets it.
 ;; See: <ST_FLINK>, <ST_BLINK>
 ST_ENTRY:
+    .if VERSION >= 130
     .res 1, $A0
+    .else
+    .res 1, $81
+    .endif
 ST_SIZ = 7                              ;; bytes per segment table entry
 ST_CNT = 32                             ;; segment table entries; entry 0 is not a segment
 ;; The segment table: for each segment number 1-31, seven fields, each its own 32-byte array.
@@ -46,6 +50,7 @@ ST_CNT = 32                             ;; segment table entries; entry 0 is not
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; MMGR_INIT links every entry into the
 ;; free list.
 ST_TBL:
+    .if VERSION >= 130
     .byte $A9, $A0, $C5, $AF, $A0, $A0, $E0, $A0, $C3, $A0, $A0, $BA, $D5, $A0, $D4, $A0
     .byte $A0, $C3, $A0, $A0, $90, $A0, $A0, $9E, $A0, $A0, $E0, $A0, $9D, $9E, $A0, $9F
     .byte $A0, $A0, $A7, $A0, $A0, $80, $A0, $A0, $F0, $A0, $D5, $EE, $AE, $A0, $A0, $D3
@@ -60,6 +65,22 @@ ST_TBL:
     .byte $C6, $A0, $85, $A0, $A0, $8A, $A0, $A0, $A0, $A0, $A0, $85, $A0, $A0, $82, $A0
     .byte $A6, $A0, $A0, $81, $A0, $C5, $9A, $A0, $A0, $CC, $AE, $C3, $8E, $AE, $D3, $C8
     .byte $A0, $A2, $A0, $A0, $C2, $A0, $A0, $D3, $A0, $A0, $90, $A0, $A0, $CC, $A0, $D3
+    .else
+    .byte $A0, $AA, $AE, $80, $D2, $D6, $80, $A0, $BA, $D5, $80, $CD, $A5, $A0, $BA, $F9
+    .byte $A0, $A0, $82, $A0, $A0, $A0, $A0, $A0, $8D, $A0, $95, $A0, $A0, $9C, $A0, $A0
+    .byte $A8, $A0, $A0, $E0, $A0, $A0, $A5, $A0, $A0, $81, $A0, $A0, $A0, $C4, $CE, $A0
+    .byte $CC, $80, $A0, $A0, $A9, $A0, $A0, $E0, $A0, $D0, $FA, $A0, $9F, $A0, $A0, $9E
+    .byte $A0, $A0, $80, $A0, $A0, $F0, $A0, $A0, $C5, $A0, $A0, $A0, $A0, $A0, $A0, $BA
+    .byte $CC, $AE, $C6, $C4, $A0, $A0, $CD, $A0, $A0, $D2, $A0, $85, $A0, $A0, $C2, $A0
+    .byte $A0, $CC, $A0, $A0, $99, $A0, $A0, $C8, $A0, $A0, $80, $A0, $85, $A0, $A0, $C2
+    .byte $A0, $CC, $96, $AE, $A0, $C9, $C3, $D2, $CE, $C2, $D4, $C5, $CD, $D5, $A0, $A0
+    .byte $F9, $AE, $D5, $A5, $A0, $80, $80, $A0, $80, $A2, $A0, $95, $CA, $A0, $88, $A0
+    .byte $A0, $A0, $A0, $A0, $80, $A0, $FF, $82, $A0, $89, $FD, $A0, $C3, $A0, $A0, $A0
+    .byte $A0, $C3, $D0, $D2, $D3, $C5, $C7, $FF, $C2, $C4, $D3, $91, $D2, $91, $A0, $A0
+    .byte $87, $A0, $A0, $F5, $A0, $A0, $A1, $A0, $A0, $A2, $A0, $9D, $B1, $A0, $85, $A0
+    .byte $A0, $F0, $A0, $A0, $A3, $A0, $A0, $C5, $A0, $A0, $AA, $A0, $A0, $D4, $D6, $C5
+    .byte $A0, $A0, $8A, $A0, $A0, $A0, $A0, $A0, $86, $A0, $A0, $82, $A0, $9D, $A0, $A0
+    .endif
     .assert * - ST_TBL == ST_SIZ*ST_CNT
 ST_BLINK = ST_TBL                       ;; each segment's link to the next one up in memory
 ST_FLINK = ST_BLINK+ST_CNT              ;; each segment's link to the next one down; bit 7 set in a free entry
@@ -130,7 +151,11 @@ RLS_NUM = M_TPARMX+1                    ;; RELEASE_SEG: the segment number, 0 fo
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 RGN_BKPG:
+    .if VERSION >= 130
     .byte $A0, $91
+    .else
+    .byte $A0, $A0
+    .endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; The calls.

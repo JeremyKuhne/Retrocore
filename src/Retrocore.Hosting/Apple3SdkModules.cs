@@ -29,7 +29,7 @@ internal static class Apple3SdkModules
     internal const int SosKernelOrigin = 0x2000;
 
     /// <summary>
-    ///  The size of SOS 1.3's SOS.KERNEL file.
+    ///  The size of the SOS.KERNEL file, 1.3's and 1.1's.
     /// </summary>
     internal const int SosKernelSize = 22016;
 
@@ -59,6 +59,15 @@ internal static class Apple3SdkModules
     /// <returns>The file's image, its statements at the addresses each module runs from.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleSosKernel(string path) => Assemble(path, SosKernelOrigin, SosKernelSize);
+
+    /// <summary>
+    ///  Assembles SOS 1.1's kernel of 1 February 1982, as the SOS.KERNEL file.
+    /// </summary>
+    /// <param name="path">The <c>SosKernel.asm</c> source.</param>
+    /// <returns>The file's image, its statements at the addresses each module runs from.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleSosKernel11(string path) =>
+        AssembleVersion(path, version: 110, SosKernelOrigin, SosKernelSize);
 
     /// <summary>
     ///  Assembles SOS's bootstrap loader, block 0 of a SOS disk, at <c>$A000</c>.
@@ -323,7 +332,7 @@ internal static class Apple3SdkModules
     /// <returns>The file.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleBusinessBasic11(string path) =>
-        AssembleBusinessBasic(path, version: 110, BusinessBasic11Origin, BusinessBasic11Size);
+        AssembleVersion(path, version: 110, BusinessBasic11Origin, BusinessBasic11Size);
 
     /// <summary>
     ///  Where Business BASIC 1.1's SOS.INTERP starts: its 14-byte header, before the code it loads at <c>$5500</c>.
@@ -342,7 +351,7 @@ internal static class Apple3SdkModules
     /// <returns>The file.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleBusinessBasic13(string path) =>
-        AssembleBusinessBasic(path, version: 130, BusinessBasic13Origin, BusinessBasic13Size);
+        AssembleVersion(path, version: 130, BusinessBasic13Origin, BusinessBasic13Size);
 
     /// <summary>
     ///  Where Business BASIC 1.3's SOS.INTERP starts: its 14-byte header, before the code it loads at <c>$5000</c>.
@@ -354,7 +363,8 @@ internal static class Apple3SdkModules
     /// </summary>
     internal const int BusinessBasic13Size = 26461;
 
-    private static AssemblyResult AssembleBusinessBasic(string path, int version, int origin, int size) => Assemble(
+    // Another version sets its symbol and includes the source, from beside it.
+    private static AssemblyResult AssembleVersion(string path, int version, int origin, int size) => Assemble(
         Path.Join(Path.GetDirectoryName(path), $"_VERSION_{version}.asm"),
         origin,
         size,

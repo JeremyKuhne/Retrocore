@@ -204,7 +204,11 @@ DNUM = D_TPARMX+$01                 ;; the device number
 ;;
 ;; Its initial value is whatever was in memory when Apple built SOS.KERNEL; DMGR_INIT sets it at run time.
 DNUM_TEMP:
+    .if VERSION >= 130
     .res 1, $C3
+    .else
+    .res 1, $85
+    .endif
 
 ;; Initializes every device in the system device table, the last first, with the D_INIT request (8).
 ;;

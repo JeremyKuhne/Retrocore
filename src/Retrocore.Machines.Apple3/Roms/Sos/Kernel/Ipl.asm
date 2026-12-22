@@ -25,7 +25,7 @@ BITOFF4 = $EF                       ;; every bit but 4
 BITOFF5 = $DF                       ;; every bit but 5
 BITOFF6 = $BF                       ;; every bit but 6
 BITOFF7 = $7F                       ;; every bit but 7
-BACKBIT = $20                       ;; the backup bit that BACKMASK keeps after a SOS call
+BACKBIT = $20                       ;; the backup bit that BACKMASK keeps after a SOS call (SOS 1.3)
 
 ;; The bank register: which bank of memory is at $2000-$9FFF.
 B_REG = $FFEF
@@ -119,32 +119,56 @@ SIRTBLSIZ = $18
 
 ;; Each resource's allocation: bit 7 set when it is allocated, the whole byte the ID that <ALLOCSIR> gave the owner.
 SIRTABLE:
+    .if VERSION >= 130
     .byte $A0, $D9, $A0, $A0, $A4, $A0, $A0, $CD, $A0, $A0, $94, $A0, $A0, $E5, $A0, $98
     .byte $A0, $A0, $A2, $A0, $A0, $84, $A0, $A0
+    .else
+    .byte $AE, $A0, $A0, $F9, $A0, $A0, $E9, $C2, $9E, $98, $D3, $F5, $A0, $A0, $95, $A0
+    .byte $A0, $88, $A0, $A0, $A0, $A0, $A0, $80
+    .endif
     .assert * - SIRTABLE == SIRTBLSIZ
 
 ;; The low bytes of each resource's interrupt handler address.
 SIRADR_L:
+    .if VERSION >= 130
     .byte $AE, $D3, $D3, $A0, $C8, $A0, $A0, $A4, $A0, $A0, $81, $A0, $FF, $A1, $A0, $FF
     .byte $82, $A0, $94, $AA, $A0, $90, $A0, $A0
+    .else
+    .byte $A0, $A3, $A0, $A0, $E5, $A0, $A0, $AA, $A0, $CF, $D4, $A0, $C5, $A0, $A0, $8A
+    .byte $A0, $C6, $A4, $AE, $A0, $86, $A0, $A0
+    .endif
     .assert * - SIRADR_L == SIRTBLSIZ
 
 ;; A copy of resource 0's handler address low byte, set before each NMI is passed on, so that with the first byte of
 ;; <SIRADR_H> after it it makes the address for <CALLNMI>'s indirect jump. Its initial value is whatever was in memory
 ;; when Apple built SOS.KERNEL.
 NMIADR_L:
+    .if VERSION >= 130
     .res 1, $FD
+    .else
+    .res 1, $C2
+    .endif
 
 ;; The high bytes of each resource's interrupt handler address.
 SIRADR_H:
+    .if VERSION >= 130
     .byte $C5, $A0, $A0, $A5, $A0, $A0, $8D, $A0, $A0, $E5, $A0, $A0, $A5, $A0, $95, $A0
     .byte $A0, $A5, $A0, $A0, $F3, $A0, $A0, $A9
+    .else
+    .byte $A0, $A5, $A0, $A0, $E5, $A0, $A0, $C5, $A0, $A0, $98, $A0, $F0, $99, $A0, $CC
+    .byte $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0
+    .endif
     .assert * - SIRADR_H == SIRTBLSIZ
 
 ;; The bank each resource's interrupt handler is in.
 SIRADR_B:
+    .if VERSION >= 130
     .byte $A0, $C3, $A0, $BD, $A0, $A0, $8F, $A0, $A0, $94, $A0, $A0, $D9, $A0, $A0, $9B
     .byte $A0, $A0, $9F, $A0, $86, $A0, $A0, $B1
+    .else
+    .byte $A0, $F5, $A0, $A0, $95, $A0, $A0, $88, $A0, $A0, $F0, $A0, $A0, $80, $A0, $CF
+    .byte $A0, $A0, $A0, $A0, $A0, $C3, $A0, $A0
+    .endif
     .assert * - SIRADR_B == SIRTBLSIZ
 
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -163,9 +187,15 @@ EVQ_LEN = $2A                       ;; the size of the queue
 
 ;; The event queue's entries.
 EV_QUEUE:
+    .if VERSION >= 130
     .byte $FF, $A2, $A0, $A5, $AA, $A0, $88, $A0, $A0, $F0, $A0, $A0, $FD, $CE, $80, $82
     .byte $C6, $89, $9A, $C5, $C5, $A0, $A0, $C5, $A0, $A0, $D3, $A0, $BA, $D2, $A0, $A0
     .byte $C8, $A0, $A0, $A5, $A0, $88, $A0, $A0, $A5, $A0
+    .else
+    .byte $F9, $A0, $A0, $98, $A0, $A0, $A5, $A0, $A0, $C5, $A0, $A0, $E6, $A0, $F0, $A1
+    .byte $A0, $B1, $A0, $A0, $C5, $A0, $A0, $A6, $A0, $A0, $ED, $A0, $A0, $AA, $A0, $C2
+    .byte $A0, $A0, $D3, $A0, $C5, $D0, $A0, $A0, $84, $A0
+    .endif
     .assert * - EV_QUEUE == EVQ_LEN
 
 EVQ_FREE = EV_QUEUE+2               ;; entry 0's third byte: the first free entry
@@ -257,8 +287,10 @@ GIR020:
     sta E_REG
     cli
     jsr SCMGR
+    .if VERSION >= 130
     lda #BACKBIT
     sta BACKMASK
+    .endif
     jsr CHKBUF
     sei
     ldx SP_SAVE

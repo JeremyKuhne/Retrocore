@@ -117,8 +117,8 @@ public static class ImageConverter
             "2MG" => TwoImg(image),
             "DiskCopy 4.2" => DiskCopy(DiskCopyImage.Load(image)),
             "ProDOS blocks" => Blocks(Wrap(image, locked: false), locked: false),
-            "JV1" or "JV3" or "JVC" => Floppy(FloppyChanges.Read(image, reading.Format), []),
-            "DMK" => Floppy(DmkFormat.Read(image), [], RestNote(image, DmkFormat.ImageLength(image))),
+            "JV1" or "JV3" or "JVC" => Floppy(Whole(image, reading.Format), []),
+            "DMK" => Floppy(Whole(image, reading.Format), [], RestNote(image, DmkFormat.ImageLength(image))),
             "IMD" => Floppy(ImdFormat.Read(image), [], HasImdComment(image) ? CommentNote : null),
             "TD0" => Floppy(TelediskFormat.Read(image), [], TelediskFormat.HasComment(image) ? CommentNote : null),
             "A2R" => Flux(image),
@@ -152,11 +152,27 @@ public static class ImageConverter
                 format switch
                 {
                     "Unknown" or "DSK" or "IMG" => "Retrocore cannot tell what kind of disk this is, so it is not converted.",
-                    "DO" or "PO" or "HDV" or "D13" or "D64" or "D67" or "D71" or "DMK" or "JV1" or "JV3" or "JVC" =>
-                        $"This does not read as a {format} image: its size is not one's, or it is damaged. It is not converted.",
+                    "DO" or "PO" or "HDV" or "D13" or "D64" or "D67" or "D71" =>
+                        NotWhole(format),
                     _ => $"Retrocore does not convert {format} images."
                 });
     }
+
+    // A floppy disk's image, whose format may only be its extension's word for one that is cut short or damaged.
+    private static FloppyDisk Whole(byte[] image, string format)
+    {
+        try
+        {
+            return FloppyChanges.Read(image, format);
+        }
+        catch (InvalidDataException exception)
+        {
+            throw new InvalidDataException(NotWhole(format), exception);
+        }
+    }
+
+    private static string NotWhole(string format) =>
+        $"This does not read as a {format} image, because of its size or damage, so it is not converted.";
 
     private static WozDisk Sectors(byte[] image, string format) => DiskIIImage.Load(image, format, writable: true).Disk;
 

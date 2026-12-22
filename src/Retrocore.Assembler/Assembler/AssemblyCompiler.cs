@@ -1803,7 +1803,7 @@ internal static partial class AssemblyCompiler
             if (!TryExpressionRange(operand.Span, expression.Span, moved, out ranges[field])) { return -1; }
             if (!index.IsEmpty)
             {
-                // Only a parenthesis is between the address and its index, so one range has both
+                // Only a parenthesis is between the address and its index, so one range has the names of both
                 if (!TryExpressionRange(operand.Span, index.Span, moved, out Range indexRange)) { return -1; }
                 ranges[field] = ranges[field].Start..indexRange.End;
             }

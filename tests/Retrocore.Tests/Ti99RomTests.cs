@@ -35,8 +35,8 @@ public class Ti99RomTests
     {
         Ti99Machine machine = Start();
         Screen(machine).Should().Contain("TI BASIC READY");
-        Type(machine, "10 REM !\"#$%&'()*+,-./\r20 REM :;<=>?@[\\]^_`{|}~\r30 FOR I=1 TO 1000\r40 NEXT I\r");
-        Type(machine, "50 INPUT A$\r60 PRINT A$&\"-OK\";2^3\rRUN\rTYPED EARLY\r");
+        Type(machine, "10 REM !\"#$%&'()*+,-./\r20 REM :;<=>?@[\\]^_`{|}~\r30 FOR I=1 TO 2000\r40 NEXT I\r");
+        Type(machine, "50 INPUT B$\r60 INPUT A$\r70 PRINT A$&\"-OK\";2^3\rRUN\r\rTYPED EARLY\r");
         machine.Run(Second);
         string screen = Screen(machine);
         screen.Should().Contain(">10 REM !\"#$%&'()*+,-./ ");

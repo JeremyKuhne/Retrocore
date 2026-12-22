@@ -83,7 +83,7 @@ namespace Retrocore.Machines.Ti99;
 ///   clock mode [2 §2.5]. The I/O port sees every CRU write and answers the reads the 9901 does not.
 ///  </para>
 ///  <para>
-///   This model's reading of the schematic, to be checked when phase 0 can run the console's ROMs:
+///   This model's reading of the schematic, with which the console's ROMs run:
 ///  </para>
 ///  <list type="bullet">
 ///   <item>

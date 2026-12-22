@@ -22,27 +22,23 @@ namespace Retrocore.Machines.Ti99;
 ///   capital while Alpha Lock is down, as the guide says (I-4).
 ///  </para>
 ///  <para>
-///   A program that is busy does not scan the keyboard, as TI BASIC doesn't while it takes in a line. So a key goes
-///   down only after the program has read all the key columns with no typed key down, and its time starts once the
-///   program reads its column; the console's scan stops at a key it finds. Reading some columns is not a scan: TI
-///   BASIC looks for the CLEAR key alone while it is busy. A program that never reads them all gets the key
-///   <see cref="PartialScanClocks"/> after it reads the key's column.
+///   A program that is busy does not scan the keyboard, as TI BASIC doesn't while it takes in a line, so a key goes
+///   down, and is let go, only once the program has read a line other than column 0 since the last change
+///   (<see cref="Ti99Keyboard.LinesRead"/>). Column 0, with FCTN, SHIFT, ENTER and the space bar, says nothing: the
+///   console's interrupt routine reads it for the QUIT key and a busy TI BASIC for the CLEAR key, while the console's
+///   scan starts at column 5. A program that reads column 0 alone gets no typed keys.
 ///  </para>
 /// </remarks>
 public sealed class Ti99Typing
 {
     /// <summary>
-    ///  The processor clocks a typed key is held once the program has read its column, and then let go, once the
-    ///  program has scanned the keyboard, before the next: about five frames.
+    ///  The processor clocks a typed key is held once the program has scanned the keyboard, and then let go once it has
+    ///  scanned again, before the next: about five frames.
     /// </summary>
     public const int HoldClocks = 250_000;
 
-    /// <summary>
-    ///  The processor clocks after which reading the next key's column alone counts as a scan: a second.
-    /// </summary>
-    public const int PartialScanClocks = 3_000_000;
-
-    private const int AllColumns = (1 << Ti99Keyboard.KeyColumns) - 1;
+    // The lines whose reading is a scan: all but column 0.
+    private const int ScanLines = ~1;
 
     private static readonly Ti99Key[] s_letters =
     [
@@ -62,10 +58,8 @@ public sealed class Ti99Typing
     private (Ti99Key Key, Ti99Key? Modifier)? _held;
     private long _remaining;
 
-    // Whether the time waits for the program to read the held key's column, or, with none held, to scan the keyboard;
-    // and the clocks left before the next key's column alone is enough of a scan.
+    // Whether the time waits for the program to scan the keyboard.
     private bool _awaitsScan;
-    private long _partial;
 
     /// <summary>
     ///  Creates the typing for a keyboard.
@@ -103,24 +97,7 @@ public sealed class Ti99Typing
     public void Advance(long clocks)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(clocks);
-        if (_held is { } held)
-        {
-            if (_awaitsScan)
-            {
-                if ((_keyboard.LinesRead & Column(held.Key)) == 0) { return; }
-                _awaitsScan = false;
-            }
-
-            _remaining -= clocks;
-            if (_remaining > 0) { return; }
-            Press(held, down: false);
-            _held = null;
-            _remaining = HoldClocks;
-            AwaitScan();
-            return;
-        }
-
-        if (!_keys.TryPeek(out (Ti99Key Key, Ti99Key? Modifier) next))
+        if (Pending == 0)
         {
             _remaining = Math.Max(0, _remaining - clocks);
             return;
@@ -128,22 +105,23 @@ public sealed class Ti99Typing
 
         if (_awaitsScan)
         {
-            int read = _keyboard.LinesRead;
-            if ((read & AllColumns) != AllColumns)
-            {
-                if ((read & Column(next.Key)) == 0) { return; }
-                _partial -= clocks;
-                if (_partial > 0) { return; }
-            }
-
+            if ((_keyboard.LinesRead & ScanLines) == 0) { return; }
             _awaitsScan = false;
         }
 
         _remaining -= clocks;
         if (_remaining > 0) { return; }
-        _keys.Dequeue();
-        Press(next, down: true);
-        _held = next;
+        if (_held is { } held)
+        {
+            Press(held, down: false);
+            _held = null;
+        }
+        else
+        {
+            _held = _keys.Dequeue();
+            Press(_held.Value, down: true);
+        }
+
         _remaining = HoldClocks;
         AwaitScan();
     }
@@ -211,12 +189,9 @@ public sealed class Ti99Typing
 
     private static Ti99Key Digit(int digit) => s_digits[digit];
 
-    private static int Column(Ti99Key key) => 1 << Ti99Keyboard.LineOf(key);
-
     private void AwaitScan()
     {
         _awaitsScan = true;
-        _partial = PartialScanClocks;
         _keyboard.ForgetReads();
     }
 

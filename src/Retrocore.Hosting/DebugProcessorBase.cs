@@ -76,6 +76,9 @@ internal abstract class DebugProcessorBase : DisposableBase, IDebugProcessor
     public virtual int StackPointer => Frame.StackPointer;
 
     /// <inheritdoc/>
+    public virtual bool IsStackInPageOne => false;
+
+    /// <inheritdoc/>
     public abstract bool IsInstructionBoundary { get; }
 
     /// <inheritdoc/>

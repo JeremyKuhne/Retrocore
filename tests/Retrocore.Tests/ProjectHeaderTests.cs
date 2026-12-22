@@ -218,7 +218,7 @@ public sealed partial class ProjectHeaderTests
     }
 
     /// <summary>
-    ///  The same three includes build on each of the five starting machines, each finding its own headers, and a
+    ///  The same three includes build on each machine below, each finding its own headers, and a
     ///  65C02 target's code can test for the CMOS instructions.
     /// </summary>
     /// <param name="machine">The catalog machine.</param>
@@ -231,6 +231,7 @@ public sealed partial class ProjectHeaderTests
     [DataRow("pet2001", "6502")]
     [DataRow("pet4032", "6502")]
     [DataRow("bbcb", "6502")]
+    [DataRow("apple2gs", "65c02")]
     public void HeadersResolveForEachMachine(string machine, string cpu)
     {
         Write("retrocore.json", $$"""
@@ -344,6 +345,7 @@ public sealed partial class ProjectHeaderTests
     [DataRow("bbcb", "bare", "Mos")]
     [DataRow("bbcb", "dfs", "Mos")]
     [DataRow("ti99-4a", "bare", "")]
+    [DataRow("apple2gs", "bare", "")]
     public void HeadersAreCleanInTheEditor(string machine, string environment, string modules)
     {
         string cpu = CatalogMachine.Find(machine)?.Cpu?.Name ?? "6502";

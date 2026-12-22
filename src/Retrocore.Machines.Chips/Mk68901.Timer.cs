@@ -47,7 +47,15 @@ public sealed partial class Mk68901
         /// <summary>
         ///  Gets or sets whether the input was at its active level when the chip last looked.
         /// </summary>
-        internal bool Active { get; set; }
+        internal bool Active
+        {
+            get;
+            set
+            {
+                field = value;
+                DropPartialCount();
+            }
+        }
 
         /// <summary>
         ///  Gets or sets the level on the timer's output.
@@ -95,20 +103,33 @@ public sealed partial class Mk68901
             int counter = Counter;
             int prescale = Prescales[control & 7];
             Control = control;
-            if (prescale == _prescale) { return; }
+            if (prescale == _prescale)
+            {
+                DropPartialCount();
+                return;
+            }
+
             _prescale = prescale;
             _counter = counter;
             _remaining = (long)counter * prescale;
         }
 
         /// <summary>
-        ///  Writes the data register, and the counter too while the timer is stopped.
+        ///  Writes the data register, and the counter too while the timer is stopped, by its control or, in the pulse
+        ///  width mode, by its input.
         /// </summary>
         /// <param name="value">The value.</param>
         internal void SetData(byte value)
         {
             _data = value;
             if (Control == 0) { _counter = Reload; }
+            else if (IsPulseWidth && !Active) { _remaining = (long)Reload * _prescale; }
+        }
+
+        // A stopped timer loses the prescaler's part of a count.
+        private void DropPartialCount()
+        {
+            if (!IsRunning) { _remaining = (long)Counter * _prescale; }
         }
 
         /// <summary>

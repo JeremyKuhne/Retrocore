@@ -16,15 +16,17 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   Time is counted in cycles of the timer clock (XTAL1, 2.4576 MHz in the Atari ST): <see cref="Advance"/> runs any
-///   number of them at once, and <see cref="ClocksToNextEvent"/> says how many may pass before anything the machine
-///   can see happens by itself. The serial port's clocks, RC and TC, are taken to be timer D's output, as the Atari ST
+///   number of them at once, and <see cref="ClocksToNextEvent"/> says how many may pass before an interrupt or the
+///   transmitter's next step. The serial port's clocks, RC and TC, are taken to be timer D's output, as the Atari ST
 ///   wires them.
 ///  </para>
 ///  <para>
 ///   The serial port carries whole characters, as <see cref="ISerialLine"/> has it: each leaves
 ///   <see cref="Transmitted"/> as its last stop bit ends, and arrives through <see cref="Receive"/> without parity or
 ///   framing errors, so those flags and character in progress never set. The synchronous format isn't modelled: with it
-///   selected the transmitter holds its characters and the receiver takes none.
+///   selected the transmitter holds its characters and the receiver takes none. Nor are the clock cycle an underrun
+///   takes before a read can clear it, and the one the transmitter takes after its enabling before it can be told to
+///   send a break.
 ///  </para>
 ///  <para>
 ///   The chip is taken to be alone or first on its interrupt daisy chain (IEI low). RR and TR, which would ask a DMA
@@ -304,7 +306,7 @@ public sealed partial class Mk68901
                 _timerD.SetData(value);
                 break;
             case SyncCharacter:
-                _syncCharacter = (byte)(value & WordMask);
+                _syncCharacter = (byte)(value & SyncMask);
                 break;
             case UsartControl:
                 _usartControl = (byte)(value & 0xFE);
@@ -323,13 +325,13 @@ public sealed partial class Mk68901
 
     /// <summary>
     ///  Resets the chip (RESET): the serial port and the timers stop, the timers' outputs go low, the lines are inputs,
-    ///  and every register but the timers' and the serial port's data is cleared. The timers' counters keep their
+    ///  and every register but the timers' and the serial port's data and the transmitter's status is cleared. The timers' counters keep their
     ///  values.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   The data sheet leaves the transmitter's status out of the registers a reset clears, though it turns the
-    ///   transmitter off: in the model's reading its control bits and errors go, and buffer empty stays as it was.
+    ///   transmitter off: in the model's reading enable and break go, and underrun, which turning it off clears.
     ///  </para>
     /// </remarks>
     public void Reset()
@@ -345,7 +347,8 @@ public sealed partial class Mk68901
 
     /// <summary>
     ///  Gets the timer clocks that may pass before the chip does something of its own that the machine could see: a
-    ///  timer whose channel is enabled times out, or the transmitter reaches the end of a character.
+    ///  timer whose channel is enabled times out, or the transmitter starts or ends a character. Timers' outputs and
+    ///  counters change without it.
     ///  <see cref="long.MaxValue"/> when nothing is on its way.
     /// </summary>
     public long ClocksToNextEvent

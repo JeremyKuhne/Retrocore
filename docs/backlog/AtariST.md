@@ -294,7 +294,7 @@ used.
 ### 1. The chips
 
 - `Mk68901`: its interrupt priorities, vectors and end-of-interrupt modes, the timers' delay, event and pulse modes,
-  and the serial port [18]. Done, but for the serial port's synchronous format, which no ST uses.
+  and the serial port [18]. Done, but for the serial port's synchronous format.
 - The YM2149's envelope and levels [19]: done, as `Ay38910Model.Ym2149`.
 - The WD1772's rates, motor and spin-up [4].
 - The HD6301V1 and its 4 KB ROM, checked against Hitachi's tables [21] and by its firmware's traces in MAME.

@@ -66,6 +66,10 @@ public class Mk68901Tests
         chip.Read(Tsr).Should().Be(0x80, "the transmit buffer is empty");
         chip.Advance(1000);
         chip.Read(Tddr).Should().Be(2);
+
+        chip.Write(Tsr, 0x25);
+        chip.Reset();
+        chip.Read(Tsr).Should().Be(0xA4, "reset turns the transmitter off and leaves the rest of its status");
     }
 
     /// <summary>
@@ -437,6 +441,21 @@ public class Mk68901Tests
 
         Pulse(chip, 0x10);
         chip.InterruptRequest.Should().BeFalse();
+
+        // Between pulses the timer is stopped: it takes new data at once, and has lost its part of a count.
+        chip.Write(Tadr, 100);
+        chip.Read(Tadr).Should().Be(100);
+        chip.TimerAInput = true;
+        chip.Advance(43);
+        chip.TimerAInput = false;
+        chip.Read(Tadr).Should().Be(90);
+        chip.TimerAInput = true;
+        chip.Advance(3);
+        chip.Read(Tadr).Should().Be(90);
+        chip.Advance(1);
+        chip.Read(Tadr).Should().Be(89);
+        chip.Write(Tadr, 50);
+        chip.Read(Tadr).Should().Be(89, "a running timer waits for its time-out");
     }
 
     /// <summary>
@@ -572,6 +591,61 @@ public class Mk68901Tests
     }
 
     /// <summary>
+    ///  A transmitter turned off in a break and on again before the character's boundary ends the break there.
+    /// </summary>
+    [TestMethod]
+    public void TurningTheTransmitterOffAndOnEndsABreak()
+    {
+        Mk68901 chip = Serial(out List<byte> sent);
+        chip.Write(Tsr, 0x01);
+        chip.Advance(1000);
+        chip.Write(Tsr, 0x09);
+        chip.Advance(16);
+        chip.Write(Udr, 0x55);
+        chip.Write(Tsr, 0x00);
+        chip.Write(Tsr, 0x01);
+        chip.IsSendingBreak.Should().BeTrue();
+        chip.Advance(2560);
+        chip.IsSendingBreak.Should().BeFalse();
+        chip.Advance(2560);
+        sent.Should().Equal([0x55]);
+    }
+
+    /// <summary>
+    ///  Leaving loopback, or a reset, in a looped break gives the receiver its line back.
+    /// </summary>
+    /// <param name="reset">Whether to reset rather than write the status.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void LeavingLoopbackEndsALoopedBreak(bool reset)
+    {
+        Mk68901 chip = Serial(out _);
+        chip.Write(Rsr, 0x01);
+        chip.Write(Tsr, 0x07);
+        chip.Advance(1000);
+        chip.Write(Tsr, 0x0F);
+        chip.Advance(16);
+        chip.Read(Rsr).Should().Be(0x09);
+        if (reset)
+        {
+            chip.Reset();
+            chip.Write(Tcdcr, 0x01);
+            chip.Write(Ucr, 0x88);
+            chip.Write(Tsr, 0x01);
+            chip.Write(Rsr, 0x01);
+        }
+        else
+        {
+            chip.Write(Tsr, 0x01);
+        }
+
+        chip.Read(Rsr).Should().Be(0x01);
+        chip.ReceiveBreak(active: true);
+        chip.Read(Rsr).Should().Be(0x09);
+    }
+
+    /// <summary>
     ///  A received character fills the buffer and interrupts; reading it empties the buffer. The receiver takes
     ///  nothing while it is off or its clock is stopped.
     /// </summary>
@@ -700,6 +774,12 @@ public class Mk68901Tests
         chip.Peek(Rsr).Should().Be(0x41);
         chip.Peek(Rsr).Should().Be(0x41);
         chip.Write(Scr, 0x16);
+        chip.Read(Scr).Should().Be(0x16);
+        chip.Write(Ucr, 0xA4);
+        chip.Write(Scr, 0x96);
+        chip.Read(Scr).Should().Be(0x96, "7 bits and their parity bit");
+        chip.Write(Ucr, 0xA0);
+        chip.Write(Scr, 0x96);
         chip.Read(Scr).Should().Be(0x16);
     }
 

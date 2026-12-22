@@ -32,8 +32,10 @@ public sealed partial class Mk68901 : ISerialLine
     // A character was lost while the buffer was full: the overrun flag waits for the buffer to be read.
     private bool _overrunWaiting;
 
-    // The line is in a break. The flag waits for a full buffer to be read, and stays until the break has ended and
+    // The line from outside is in a break, and so is the receiver's input, which loopback takes from the transmitter. The
+    // flag waits for a full buffer to be read, and stays until the break has ended and
     // the status has been read since the flag was set.
+    private bool _outsideInBreak;
     private bool _lineInBreak;
     private bool _breakWaiting;
     private bool _breakRead;
@@ -80,6 +82,9 @@ public sealed partial class Mk68901 : ISerialLine
     private int WordLength => 8 - ((_usartControl >> 5) & 3);
 
     private int WordMask => (1 << WordLength) - 1;
+
+    // A sync word shorter than 8 bits has its parity bit with it, if parity is enabled.
+    private int SyncMask => (1 << Math.Min(8, WordLength + ((_usartControl >> 2) & 1))) - 1;
 
     // The serial clocks in a bit.
     private int BitClocks => (_usartControl & 0x80) != 0 ? 16 : 1;
@@ -130,17 +135,22 @@ public sealed partial class Mk68901 : ISerialLine
     /// <param name="active">Whether the line is in a break.</param>
     public void ReceiveBreak(bool active)
     {
-        if (!IsLoopback) { SetLineBreak(active); }
+        _outsideInBreak = active;
+        FollowLine();
     }
 
     private void ResetSerial()
     {
         _syncCharacter = _usartControl = _receiverStatus = 0;
-        _transmitterStatus &= TransmitBufferEmpty;
+        _transmitterStatus &= unchecked((byte)~(Underrun | SendBreak | TransmitterEnable));
         _overrunWaiting = _breakWaiting = _breakRead = _underrunArmed = false;
         _sending = Sending.Nothing;
         _sendingClocks = 0;
+        FollowLine();
     }
+
+    // Takes the receiver's input from the line, or in loopback from the transmitter.
+    private void FollowLine() => SetLineBreak(IsLoopback ? _sending == Sending.Break : _outsideInBreak);
 
     private void ReceiveCharacter(byte value)
     {
@@ -268,8 +278,15 @@ public sealed partial class Mk68901 : ISerialLine
         else if (wasEnabled)
         {
             _transmitterStatus &= unchecked((byte)~Underrun);
-            if (_sending is Sending.Nothing or Sending.Mark) { EndTransmission(); }
+            if (_sending is Sending.Nothing or Sending.Mark)
+            {
+                _sending = Sending.Nothing;
+                EndTransmission();
+            }
         }
+
+        // Loopback may have been turned on or off.
+        FollowLine();
     }
 
     private void WriteTransmitBuffer(byte value)
@@ -310,7 +327,7 @@ public sealed partial class Mk68901 : ISerialLine
         if ((_transmitterStatus & SendBreak) != 0)
         {
             _sending = Sending.Break;
-            if (IsLoopback) { SetLineBreak(active: true); }
+            FollowLine();
             return;
         }
 
@@ -338,7 +355,12 @@ public sealed partial class Mk68901 : ISerialLine
             return;
         }
 
-        if (sent == Sending.Break)
+        if (sent == Sending.Break && (_transmitterStatus & SendBreak) == 0)
+        {
+            // The transmitter was turned off and on again within the character.
+            EndSentBreak();
+        }
+        else if (sent == Sending.Break)
         {
             // Each character's time in a break interrupts, so that software can time it, unless an error holds the
             // channel's signal already.
@@ -349,7 +371,7 @@ public sealed partial class Mk68901 : ISerialLine
         }
 
         if (CanStart) { StartNext(); }
-        else if (sent == Sending.Character) { SetUnderrunIfEmpty(); }
+        else if (sent != Sending.Mark) { SetUnderrunIfEmpty(); }
     }
 
     private void EndSentBreak()
@@ -357,7 +379,7 @@ public sealed partial class Mk68901 : ISerialLine
         _sending = Sending.Nothing;
         _sendingClocks = 0;
         _underrunArmed = true;
-        if (IsLoopback) { SetLineBreak(active: false); }
+        FollowLine();
     }
 
     private bool HasTransmitError => (_transmitterStatus & (Underrun | EndOfTransmission)) != 0;

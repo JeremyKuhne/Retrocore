@@ -79,7 +79,7 @@ internal static class AcornVolumes
             AcornDfsFile file = entry.File;
             byte[]? contents = damage is null ? file.Data : null;
             string? problem = damage;
-            if (contents is not null && (entry.StartSector * SectorSize) + contents.Length > image.Length)
+            if (contents is { Length: > 0 } && (entry.StartSector * SectorSize) + contents.Length > image.Length)
             {
                 problem = "The image ends before the file does, and the rest reads as zeros.";
             }

@@ -25,7 +25,7 @@ namespace Retrocore.Debug;
 ///   a file that does not read is reported, the rest are copied, and the exit code is 1. A file that reads though
 ///   something is wrong with it is copied, with a warning. What is wrong with the volume, such as a directory that breaks
 ///   off, is reported too, and also makes the exit code 1, since files may be missing; so are sectors that the image
-///   marks bad, which do not.
+///   marks bad or that do not decode from its tracks, which do not.
 ///  </para>
 /// </remarks>
 internal static class MediaCommand

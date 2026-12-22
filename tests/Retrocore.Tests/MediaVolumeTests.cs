@@ -416,6 +416,13 @@ public class MediaVolumeTests
         cut.List()[0].Problem.Should().Contain("ends before the file");
         cut.Read("$.OLD").Should().HaveCount(3);
 
+        // An empty file after the last one has nothing to miss.
+        AcornDfsDisk trimmed = AcornDfsDisk.Create();
+        trimmed.Add(new('$', "A", 0, 0, [1, 2, 3]));
+        trimmed.Add(new('$', "EMPTY", 0, 0, []));
+        byte[] whole = AcornDiskImage.Encode(trimmed.ToDisk(), doubleSided: false).Bytes;
+        Single(whole[..((2 * 256) + 3)], "ssd", "SSD").List().Should().OnlyContain(file => file.Problem == null);
+
         AcornDfsDisk first = AcornDfsDisk.Create();
         first.Title = "FRONT";
         AcornDfsDisk second = AcornDfsDisk.Create();

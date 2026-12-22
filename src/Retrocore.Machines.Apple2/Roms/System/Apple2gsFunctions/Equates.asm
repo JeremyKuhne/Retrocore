@@ -20,6 +20,9 @@ AdbData = $C026
 ;; The character set's language in bits 7-5, bit 4 set for 50 Hz, and bit 3 set to use the language.
 LanguageSelect = $C02B
 
+;; Clears the clock's interrupt when bit 6 of what is written is clear, and the scan line's by bit 5.
+VgcInterruptsOff = $C032
+
 ;; The byte to or from the clock chip.
 ClockData = $C033
 
@@ -192,6 +195,9 @@ JSL_OPCODE = $22
 ;; The opcode of bcc.
 BCC_OPCODE = $90
 
+;; The opcode of bvc.
+BVC_OPCODE = $50
+
 ;; The opcode of rtl.
 RTL_OPCODE = $6B
 
@@ -266,6 +272,9 @@ RestoreSlotsAndSpeed = $F9E1
 ;; The ROM's version, which <Apple2gsMonitor:IdentifyMachine> gives a program in Y.
 VersionByte = $FB59
 
+;; Inherit: <Apple2gsMonitor:Startup::CheckSlot3Rom>
+CheckSlot3Rom = $FA2B
+
 ;; Inherit: <Apple2gsMonitor:NextInstruction>
 GetNextAddress = $F953
 
@@ -300,6 +309,9 @@ ToggleText = $FE4E
 
 ;; Inherit: <Apple2gsMonitor:SetPcFromA1>
 SetPcFromA1 = $FE62
+
+;; Inherit: <Apple2gsMonitor:SetNormal>
+SetNormal = $FE84
 
 ;; Inherit: <Apple2gsMonitor:Commands::GetLineMask>
 GetLineMask = $FE75
@@ -375,6 +387,9 @@ MODE_CURSOR_OFF = %00010000
 ;; Inherit: <Apple2gsFirmware:MODE_PASCAL>
 MODE_PASCAL = %10000000
 
+;; The character that turns 80 columns off, and leaves the 80-column firmware on.
+COLUMNS_40 = $11
+
 ; The 80-column firmware's routines, and the byte of slot 3's ROM that starts them.
 
 ;; The entry of slot 3, for the built-in firmware or a card.
@@ -446,6 +461,9 @@ InvertCursor = $CED2
 ;; Inherit: <Apple2gsFirmware:WaitWithCursor>
 WaitWithCursor = $CEFC
 
+;; Inherit: <Apple2gsFirmware:TakeKey>
+TakeKey = $CF74
+
 ;; Inherit: <Apple2gsFirmware:ArrowKeys>
 ArrowKeys = $FFC3FA
 
@@ -463,12 +481,6 @@ PrepareToolMemory = $1C00
 ;; Starts the built-in disk port's firmware at power-up.
 StartDiskPort = $6540
 
-;; Saves text page one's screen holes in page zero.
-SaveScreenHoles = $9C17
-
-;; Puts back the screen holes that <SaveScreenHoles> saved.
-RestoreScreenHoles = $9C1A
-
 ; The firmware right above the functions, and what they use of the rest.
 
 ;; Inherit: <Apple2gsFirmware:StartBlink>
@@ -484,38 +496,17 @@ ResetAdb = $84FC
 ;; Inherit: <Apple2gsMonitor:SOFT_ENTRY_CHECK>
 SOFT_ENTRY_CHECK = $A5
 
-;; The highest value for each setting, and 1 more. <ReadSettings> has limits of its own for a few of them.
-SettingLimits = $FF893D
-
-;; Each setting's standard value.
-SettingDefaults = $FF898A
-
-;; Moves the cursor to the start of a line of a screen of 40 columns, or of 40 in the middle of 80.
-;; In: Y = the line
-;; Keeps: A
-MoveToLine = $9612
-
 ;; What the vector at $E10098 jumps to: <PrintMessage> and an rtl.
 PrintMessage8Far = $FFC4F3
 
 ;; What the vector at $E1009C jumps to: <PrintMessage::Message16> and an rtl.
 PrintMessage16Far = $FFC4F7
 
-;; The Control Panel.
-ControlPanel = $FF9283
-
-;; The Alternate Display Mode desk accessory: Return turns the copying of text page two to the slow memory on or
-;; off and leaves, and Escape leaves.
-AlternateDisplayMode = $FF91AC
-
 ;; What <UserCommandVector> starts as: goes to <UserJump> in emulation mode.
 CallUserCommand = $00FE19
 
 ;; Starts the Toolbox: it returns with the carry set for an error.
 StartTools = $FE0000
-
-;; The table of the messages, which <MessagePointer> has the address of: an address in its bank for each.
-MessageTable = $FF86BB
 
 ; The messages, by number.
 
@@ -569,8 +560,24 @@ TOOL_RESET_LOCATOR = $0501
 ;; The Toolbox's WriteTimeHex, in the Miscellaneous Tool Set: sets the clock from six bytes.
 TOOL_WRITE_TIME = $0E03
 
+;; The Toolbox's ReadTimeHex, in the Miscellaneous Tool Set: gives the date and time in eight bytes.
+TOOL_READ_TIME = $0D03
+
 ;; The Toolbox's ReadAsciiTime, in the Miscellaneous Tool Set: writes the date and time as 20 characters.
 TOOL_READ_ASCII_TIME = $0F03
+
+;; The Toolbox's TotalMem, in the Memory Manager: the size of all the memory.
+TOOL_TOTAL_MEMORY = $1D02
+
+;; The Toolbox's FreeMem, in the Memory Manager: the size of the free memory.
+TOOL_FREE_MEMORY = $1B02
+
+;; A function of the RAM disk's tools, tool set 13, that Apple's documents don't have: gives the RAM disk's size.
+TOOL_RAM_DISK_SIZE = $0C0D
+
+;; Another function of the RAM disk's tools, which does nothing in this ROM. The Control Panel calls it when Return
+;; keeps the RAM disk's settings.
+TOOL_RAM_DISK_CHANGED = $0B0D
 
 ;; The Toolbox's SaveScrn, in the Desk Manager: saves the text screen.
 TOOL_SAVE_SCREEN = $0905
@@ -701,6 +708,12 @@ RomToolsVector = $E1007C
 ;; memory.
 ;; Also: TOWRITEBR (IIGSFR87)
 FirmwareVectors = $E10080
+
+;; Inherit: <FirmwareVectors>
+WriteSettingsVector = FirmwareVectors
+
+;; The vector to <ApplySettings>.
+ApplySettingsVector = $E10094
 
 ;; The vector to <PrintMessage>, called far.
 ;; Also: TOPRINTMSG8 (IIGSFR87)
@@ -865,8 +878,12 @@ NumberHigh = $E10140
 ;; How many digits the last number had.
 NumberDigits = $E10142
 
-;; A word that <ResetMemory> clears.
-FirmwareWord143 = $E10143
+;; A byte that the Control Panel's printer port screen clears when Return keeps its settings. <ResetMemory> clears it
+;; and the next.
+PrinterPortFlag = $E10143
+
+;; A byte that the Control Panel's modem port screen clears when Return keeps its settings.
+ModemPortFlag = $E10144
 
 ;; The high word of the number before a command's character.
 FirstNumberHigh = $E10146
@@ -888,7 +905,8 @@ BellPitch = $E1016D
 ;; The bell's volume, which goes down to 0.
 BellVolume = $E1016F
 
-;; A byte after <TextPage2Task> that <ResetMemory> clears.
+;; Whether <AlternateDisplayMode> turned the copying of text page two on: $FF for on. It is after <TextPage2Task>, and
+;; <ResetMemory> clears it.
 TextPage2TaskFlag = $E1017C
 
 ;; Whether the Monitor and the Memory Peeker are desk accessories: <ACCESSORIES_WANTED> and <ACCESSORIES_IN_LIST>.
@@ -944,8 +962,35 @@ SettingSlots = $E102E0
 ;; The Control Panel's display language.
 SettingLanguage = $E102E9
 
+;; The Control Panel's format for the date.
+SettingDateFormat = $E102F4
+
+;; The Control Panel's format for the time: 1 for 24 hours.
+SettingTimeFormat = $E102F5
+
+;; The RAM disk's smallest size, in units of 32 KB, and after it the largest.
+SettingRamDiskMinimum = $E102F6
+
+;; How many display languages the machine has.
+SettingLanguageCount = $E102F8
+
+;; The numbers of the display languages that the machine has.
+SettingLanguages = $E102F9
+
+;; How many keyboard layouts the machine has.
+SettingLayoutCount = $E10301
+
+;; The numbers of the keyboard layouts that the machine has.
+SettingLayouts = $E10302
+
 ;; The setting for the display language, by number.
 SETTING_LANGUAGE = SettingLanguage - Settings
+
+;; The setting for the text's color, by number.
+SETTING_TEXT_COLOR = SettingTextColor - Settings
+
+;; The setting for the time's format, by number.
+SETTING_TIME_FORMAT = $35
 
 ;; The setting for the keyboard's layout, by number.
 SETTING_KEYBOARD_LAYOUT = $2A

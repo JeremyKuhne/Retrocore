@@ -1,9 +1,16 @@
 ; retrocore: style=strict
-;; The Apple IIgs's firmware functions, ROM 01 ($9C51-$C0FF of bank $FF)
+;; The Apple IIgs's firmware functions, ROM 01 ($86BB-$C0FF of bank $FF)
 ;;
 ;; What the Monitor and the 80-column firmware have <Apple2gsMonitor:CallFirmware> do, and the firmware around it in
 ;; the ROM's bank $FF, assembles byte-identically from these files, in address order:
 ;;
+;; - Apple2gsFunctions/PanelMessageTable.asm, $86BB-$88C4: <MessageTable>, the addresses of the messages.
+;; - Apple2gsFunctions/PanelTables.asm, $88C5-$89DB: the Control Panel's tables of its screens and settings.
+;; - Apple2gsFunctions/PanelMessages.asm, $89DC-$91AB: the messages, <PanelMessages>.
+;; - Apple2gsFunctions/StartupMenu.asm, $91AC-$9282: the Alternate Display Mode accessory and the startup menu.
+;; - Apple2gsFunctions/PanelSettings.asm, $9283-$9611: the <ControlPanel>, and the keys that change its settings.
+;; - Apple2gsFunctions/PanelScreens.asm, $9612-$9A4E: how it prints its screens.
+;; - Apple2gsFunctions/PanelInput.asm, $9A4F-$9C50: its keys, its tables for a screen, and the time each second.
 ;; - Apple2gsFunctions/Mouse.asm, $9C51-$9F87: the mouse firmware, which slot 4's ROM calls.
 ;; - Apple2gsFunctions/Dispatcher.asm, $9F88-$A05C: <DispatchFunction> and its tables of the functions.
 ;; - Apple2gsFunctions/State.asm, $A05D-$A2A2: the bell, the standard registers, paddles, and what starts at power-up.
@@ -61,9 +68,17 @@ ROM_VERSION = 1
 .include "Apple2gsMonitor/Equates.asm"
 .include "Apple2gsMonitor/FirmwareFunctions.asm"
 .include "Apple2gsFunctions/Equates.asm"
+.include "Apple2gsFunctions/PanelEquates.asm"
 
-.org $9C51
+.org $86BB
 
+.include "Apple2gsFunctions/PanelMessageTable.asm"
+.include "Apple2gsFunctions/PanelTables.asm"
+.include "Apple2gsFunctions/PanelMessages.asm"
+.include "Apple2gsFunctions/StartupMenu.asm"
+.include "Apple2gsFunctions/PanelSettings.asm"
+.include "Apple2gsFunctions/PanelScreens.asm"
+.include "Apple2gsFunctions/PanelInput.asm"
 .include "Apple2gsFunctions/Mouse.asm"
 .include "Apple2gsFunctions/Dispatcher.asm"
 .include "Apple2gsFunctions/State.asm"

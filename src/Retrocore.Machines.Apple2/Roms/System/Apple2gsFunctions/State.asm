@@ -150,7 +150,7 @@ BELL_FADE_WAIT = 5
     rep #%00100000
     .a16
     stz a:NetworkInterrupts
-    stz a:FirmwareWord143
+    stz a:PrinterPortFlag
     stz a:MegaInterruptsSeen
     stz a:AdbStatusSeen
 
@@ -323,7 +323,7 @@ VECTOR_TABLE_SIZE = $28
     stz a:FreeVectors,x
     dex
     bpl ClearVectors
-    lda #.bankbyte(MessageTable)
+    lda #.bankbyte(FIRMWARE_BANK)
     sta a:MessagePointer + 2
 
     ; Page three's jumps.

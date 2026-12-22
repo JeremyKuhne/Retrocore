@@ -2,14 +2,6 @@
 ;; What the screen shows as the machine starts, the firmware's vectors, and the names of the people who made the
 ;; machine.
 
-;; A message in plain ASCII, with bit 7 set in its last character.
-;; Parameters: text = the message
-.macro PlainText text
-    .repeat .strlen(text), index
-        .byte .strat(text, index) & $7F | (index = .strlen(text) - 1) << 7
-    .endrepeat
-.endmacro
-
 ;; The messages that <ShowCopyright> prints, as <PrintMessage> takes them.
 ;;
 ;; A message starts with a byte below $20 and ends with a 0, or it is plain ASCII up to a last character with bit 7 set.
@@ -109,12 +101,12 @@ CopyrightLines:
     jml FIRMWARE_BANK + ReadSettings
     jml FIRMWARE_BANK + WriteTime
     jml FIRMWARE_BANK + ReadTime
-    jml ControlPanel
+    jml FIRMWARE_BANK + ControlPanel
     jml FIRMWARE_BANK + ApplySettings
     jml PrintMessage8Far
     jml PrintMessage16Far
     jml CallUserCommand
-    jml AlternateDisplayMode
+    jml FIRMWARE_BANK + AlternateDisplayMode
 .endproc
 
 ;; The names of the people who made the machine (message $FE): in three columns, for a screen of 40.

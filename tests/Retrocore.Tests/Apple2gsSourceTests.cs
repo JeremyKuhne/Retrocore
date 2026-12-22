@@ -43,7 +43,7 @@ public sealed class Apple2gsSourceTests
     /// <param name="version">The ROM.</param>
     /// <param name="expectedHash">
     ///  The SHA-256 of the source's part of the ROM's bank $FF: $F800-$FFFF, $C300-$C3FF and
-    ///  $C800-$CFFF, or $9C51-$C0FF.
+    ///  $C800-$CFFF, or $86BB-$C0FF.
     /// </param>
     [TestMethod]
     [DataRow(Monitor, Apple2gsRomVersion.Rom00, "E31E71CCDF8172EDBFA0FF9E9C76AB1501E2B8D07F99D748EC124C654A36373D")]
@@ -52,7 +52,7 @@ public sealed class Apple2gsSourceTests
     [DataRow(Firmware, Apple2gsRomVersion.Rom00, "7105E7B07F460375EE958D32F2DDF860BCBE474290C2B25BDDE74BC47A57C154")]
     [DataRow(Firmware, Apple2gsRomVersion.Rom01, "7105E7B07F460375EE958D32F2DDF860BCBE474290C2B25BDDE74BC47A57C154")]
     [DataRow(Firmware, Apple2gsRomVersion.Rom03, "A0E22832007D34FF0EB8945545BCE5FEEC049720D0B3E37DCD88522BFE2769DF")]
-    [DataRow(Functions, Apple2gsRomVersion.Rom01, "7A5C4557DA4244F7A34A4B3F15D8F0FA254A1FECFA9A09DECF6D5DEE7C9CA16B")]
+    [DataRow(Functions, Apple2gsRomVersion.Rom01, "EDF39D5755831E043C00265219996601D05E924060D960758E67893CED12BDDE")]
     public void SourceMatchesTheRom(string module, Apple2gsRomVersion version, string expectedHash)
     {
         AssemblyResult result = Assemble(module, version);
@@ -101,7 +101,7 @@ public sealed class Apple2gsSourceTests
     public void UncheckedBuildIsRefused(string module, int version)
     {
         string path = SourcePath(module);
-        AssemblyOptions options = new(ProcessorVariant.Mos6502, module == Functions ? 0x9C51 : 0xC300, 0x3D00)
+        AssemblyOptions options = new(ProcessorVariant.Mos6502, module == Functions ? 0x86BB : 0xC300, 0x3D00)
         {
             SourceResolver = new FileAssemblySourceResolver(),
             PredefinedSymbols = new Dictionary<string, long> { ["ROM_VERSION"] = version }
@@ -206,6 +206,7 @@ public sealed class Apple2gsSourceTests
         Path.GetFileName(debug.Position(target, 0xFF_CDAD)?.Chain[0].Path).Should().Be("Screen.asm");
 
         // The functions are in bank $FF only.
+        debug.Label(target, 0xFF_9283).Should().Be(hasFunctions ? "ControlPanel" : null);
         debug.Label(target, 0xFF_9C51).Should().Be(hasFunctions ? "MouseCall" : null);
         debug.Label(target, 0xFF_9F88).Should().Be(hasFunctions ? "DispatchFunction" : null);
         debug.Label(target, 0x00_9F88).Should().BeNull();
@@ -358,7 +359,7 @@ public sealed class Apple2gsSourceTests
         {
             Monitor => [(SdkModules.MonitorOrigin, bytes)],
             Firmware => [(0xC300, bytes[..0x100]), (0xC800, bytes[0x500..])],
-            _ => [(0x9C51, bytes)]
+            _ => [(0x86BB, bytes)]
         };
     }
 }

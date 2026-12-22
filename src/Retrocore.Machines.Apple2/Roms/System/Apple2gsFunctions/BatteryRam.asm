@@ -35,7 +35,7 @@ CLOCK_COMMAND_TEST = $31
 
     ;; Copies a standard value.
     CopyDefault:
-    lda l:SettingDefaults,x
+    lda l:FIRMWARE_BANK + SettingDefaults,x
     sta l:Settings,x
     inx
     cpx #SETTING_COUNT
@@ -107,7 +107,7 @@ CLOCK_COMMAND_TEST = $31
     beq Good
     cpx #SETTING_LANGUAGE_COUNT
     bcs CheckLists
-    cmp l:SettingLimits,x
+    cmp l:FIRMWARE_BANK + SettingLimits,x
     bra Test
 
     ;; The count of the display languages, and what follows it.

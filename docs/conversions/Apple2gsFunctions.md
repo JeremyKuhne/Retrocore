@@ -1,16 +1,17 @@
 # The Apple IIgs firmware's functions: conversion log
 
-`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm` and its folder: `$9C51`-`$C0FF` of ROM 01's bank
+`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm` and its folder: `$86BB`-`$C0FF` of ROM 01's bank
 `$FF`: what the Monitor and the 80-column firmware have `CallFirmware` do, but for six functions in the 80-column
-firmware ([its log](Apple2gsFirmware.md)), before it the mouse firmware, and after it the clock chip's memory and time,
-the Control Panel's settings, the interrupt handler, the startup screen, the Toolbox's Scheduler, the code that the
-hardware's vectors go to, and the printing of messages. It is written by the SDK from the ROM's bytes; no Apple listing
-of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is there.
+firmware ([its log](Apple2gsFirmware.md)), before it the Control Panel, with the messages and the menu at the start, and
+the mouse firmware, and after it the clock chip's memory and time, the interrupt handler, the startup screen, the
+Toolbox's Scheduler, the code that the hardware's vectors go to, and the printing of messages. It is written by the SDK
+from the ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump
+when it is there.
 
 Documents: IIGSFR87 (the *Apple IIGS Firmware Reference*), chapter 3 for what the commands do, chapter 8 for the
-interrupt handler, chapter 10 for the mouse and appendix D for the vectors in bank `$E1`; the *Apple IIGS Toolbox
-Reference* for the Toolbox's calls, with the *Toolbox Quick Reference* for the Scheduler's; the *Apple IIGS Hardware
-Reference* for the registers.
+interrupt handler, chapter 10 for the mouse, appendix G for the Control Panel and appendix D for the vectors in bank
+`$E1`; the *Apple IIGS Toolbox Reference* for the Toolbox's calls, with the *Toolbox Quick Reference* for the
+Scheduler's; the *Apple IIGS Hardware Reference* for the registers.
 
 ## Decisions
 
@@ -58,8 +59,8 @@ Reference* for the registers.
   program at once: no vector's routine and no user's handler hears of it.
 - After any interrupt, but for the serial chip's that no user's handler gets, the language card's RAM can be written,
   whether the program had it so or not: the state register does not say, so `RestoreProgram` turns writing on.
-- Four places join two paths by the opcode of a branch that is never taken, whose operand is the other path's first
-  instruction: `ColdStart` in the devices' reset, `SchBootInit`, `NativeBreak` and `Abort`.
+- Five places join two paths by the opcode of a branch that is never taken, whose operand is the other path's first
+  instruction: `ColdStart` in the devices' reset, `SchBootInit`, `NativeBreak`, `Abort` and `SaveScreenHoles`.
 - `DecrementBusy` runs the queue's tasks also when the busy word was 0 already.
 - A message whose first byte is 0 or a count is printed as it is, up to a 0, and any other ends with a character from
   `$A0` up, or at a 0.
@@ -73,3 +74,13 @@ Reference* for the registers.
   With two positive limits for Y it goes to the low limit instead, as `Apple2gsMouseFirmwareTests` checks.
 - A position that a program stores outside two limits of the same sign goes to the wrong one of them if its first
   movement passes 0 towards them: from -1 with the limits 0 and 1023, a movement of 40 goes to 1023.
+- The Control Panel does not let the text and the background have the same color: `ChangeDisplay` goes on to the next
+  one. A program or an earlier setting may still have made them the same.
+- `CheckPorts` keeps the slots' screen open while slots 1, 2 and 7 all have their built-in firmware, since AppleTalk
+  needs one of the ports. The manual does not say so.
+- The clock's screen counts February by the year's last two digits, so 1900 would be a leap year as 2000 is. Years 40 to
+  99 are the 1900s, and 0 to 39 the 2000s.
+- `ShowScreen` calls `FillLine` once more after the line it draws over a screen's name. The cursor is at the line's end
+  by then, so that draws nothing.
+- After Return on the RAM disk's screen, the Control Panel calls function `$0B` of tool set `$0D`, which does nothing in
+  this ROM. Apple's documents have no functions for that tool set; function `$0C` gives the RAM disk's size.

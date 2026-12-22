@@ -216,6 +216,13 @@ public class DragonMachineTests
             () => _ = new CocoMachine(new(), dragon),
             () => _ = new CocoMachine(dragon32, dragon, new CocoDiskController(new byte[CocoRoms.BasicSize])),
             () => new CocoMachine(dragon32, dragon).Bus.Rs232Pak = new CocoRs232Pak(),
+            () => new CocoMachine(dragon32, dragon).Bus.CartridgePort = new CocoMultiPak(),
+            () =>
+            {
+                CocoBus bus = new CocoMachine(dragon32, dragon).Bus;
+                bus.Cartridge = new(new byte[0x2000]);
+                bus.Rs232Pak = new CocoRs232Pak();
+            },
             () => CocoRoms.ForDragon32(new byte[CocoRoms.BasicSize])
         ]).Should().AllSatisfy(build => build.Should().Throw<ArgumentException>());
     }

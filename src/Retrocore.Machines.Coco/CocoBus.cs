@@ -723,7 +723,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     {
         if (_dragon && pak is not (null or CocoCartridge))
         {
-            throw new ArgumentException("Of the Color Computer's paks, a Dragon takes only ROM packs.", nameof(pak));
+            throw new ArgumentException("Of the Color Computer's paks, a Dragon takes only ROM packs.");
         }
     }
 

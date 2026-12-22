@@ -340,7 +340,8 @@ or `dumps`. The dumps come from:
 1. `romDirectory`, else the machine's `RETROCORE_*_ROMS` variable, which must hold them;
 2. else the machine's folder in the cache, the one its tests use (such as `c64-roms/extract`), when they load from it;
 3. else the SDK's build is used, which `dumps` refuses. The TI-99/4A's launch doesn't use the SDK's
-   build of the console yet, and the Macintosh has no source, so both machines need their dumps.
+   build of the console yet, and the Macintosh and most of the Apple IIgs have no source, so these
+   machines need their dumps.
 
 Under `auto`, a chip missing from the cache's folder, or one that cannot be read, falls back to the SDK's build. A
 machine's tests and DAP scripts pass no `romDirectory` of their own, and `roms` only where they need one kind.

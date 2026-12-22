@@ -100,7 +100,7 @@ The program loads at `$2000` in bank `$00` and starts in emulation mode, so `w65
 `.i8`, which say so to the assembler ([NativeAssembly.md](NativeAssembly.md#w65c816-tooling)). An instruction with no
 long form, such as `STX` or `INC`, takes a label with `a:`, as in `stx a:Count`. The SDK's memory map gives that bank,
 so the build checks the program's sections there and the debugger reports writes into what the Monitor keeps. A linker
-configuration of the target's own can put the program in another bank, which the map doesn't check. `<machine.inc>`
+configuration of the target's own can put the program in another bank, which neither checks. `<machine.inc>`
 names the locations it shares with the IIe, its own registers, Super Hi-Res's memory in bank `$E1`, the Toolbox's
 dispatcher and the Monitor's routines, which a program calls in emulation mode.
 

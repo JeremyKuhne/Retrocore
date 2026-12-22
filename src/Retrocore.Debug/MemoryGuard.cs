@@ -86,13 +86,20 @@ internal sealed class MemoryGuard
     /// <param name="isWord">
     ///  Whether it is a word, written to the address and the one after it; the warning names the first of them kept.
     /// </param>
+    /// <param name="inPageOne">Whether the stack is in page 1 for now, as a 65C816's in emulation mode.</param>
     /// <returns>The warning, the first time the program writes an area; otherwise null.</returns>
-    internal string? Check(uint instruction, int stack, uint address, int value, bool isWord = false)
+    internal string? Check(
+        uint instruction,
+        int stack,
+        uint address,
+        int value,
+        bool isWord = false,
+        bool inPageOne = false)
     {
         if (isWord)
         {
-            return Check(instruction, stack, address, value >> 8)
-                ?? Check(instruction, stack, address + 1, value & 0xFF);
+            return Check(instruction, stack, address, value >> 8, inPageOne: inPageOne)
+                ?? Check(instruction, stack, address + 1, value & 0xFF, inPageOne: inPageOne);
         }
 
         if (address > 0xFFFF || _area[address] == 0 || instruction > 0xFFFF || !_program[instruction])
@@ -102,8 +109,9 @@ internal sealed class MemoryGuard
 
         // The window wraps as the stack pointer does: the 6502's within page 1, out of the zero page, and another CPU's
         // around 64K, as a Z80's first push from SP $0000 writes $FFFF.
-        int size = _stackPage ? 0x100 : 0x10000;
-        if (_hasStack && (!_stackPage || address >> 8 == 1))
+        inPageOne |= _stackPage;
+        int size = inPageOne ? 0x100 : 0x10000;
+        if (_hasStack && (!inPageOne || address >> 8 == 1))
         {
             int offset = ((int)address - stack) & (size - 1);
             if (offset <= StackAbove || offset >= size - StackBelow) { return null; }

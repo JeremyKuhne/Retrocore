@@ -212,6 +212,7 @@ internal sealed partial class DebugSession
     // that had it.
     private bool _steppedFinished;
     private int _instructionStack;
+    private bool _instructionStackInPageOne;
 
     /// <summary>
     ///  Registers the DAP and machine-view request handlers.
@@ -1604,7 +1605,8 @@ internal sealed partial class DebugSession
             && ReferenceEquals(ProgramProcessor(built), Target.Processor)
             && (Target.Processor.InstructionSet.AddressMask <= 0xFFFF || Target is Apple2gsDebugTarget))
         {
-            // A TMS 9900 has no stack, so none of its writes are a stack's. A 65C816's is anywhere in bank $00.
+            // A TMS 9900 has no stack, so none of its writes are a stack's. A 65C816's is anywhere in bank $00, but in
+            // page 1 in emulation mode, which each write says.
             MemoryGuard made = new(
                 guardedMap,
                 built.Segments,
@@ -2837,6 +2839,7 @@ internal sealed partial class DebugSession
         int stack = cpu.StackPointer;
         _instructionStart = pc;
         _instructionStack = stack;
+        if (_memoryGuard is not null) { _instructionStackInPageOne = cpu.IsStackInPageOne; }
         bool machineCpu = IsMachineCpu(cpu);
         if (machineCpu)
         {

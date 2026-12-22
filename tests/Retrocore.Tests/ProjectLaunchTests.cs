@@ -1620,8 +1620,8 @@ public sealed class ProjectLaunchTests
 
     /// <summary>
     ///  An Apple IIgs target launches at <c>$2000</c> in emulation mode, its source steps on into native mode, and the
-    ///  memory guard stops at its write into the Monitor's vectors, but not at one into the screen, or into its stack in
-    ///  the Monitor's input buffer.
+    ///  memory guard stops at its writes into the Monitor's input buffer, just above the stack, and vectors, but not at
+    ///  one into the screen, or into its stack once native mode has it in the input buffer.
     /// </summary>
     [TestMethod]
     public void AppleIIgsTargetsLaunchWithTheirMemoryGuarded()
@@ -1634,7 +1634,10 @@ public sealed class ProjectLaunchTests
         Write("main.s", """
             .include <cpu.inc>
             .include <machine.inc>
+            .a8
+            .i8
             Start:
+                sta  InputBuffer
                 clc
                 xce
                 rep  #$30
@@ -1669,6 +1672,10 @@ public sealed class ProjectLaunchTests
             client.Event("stopped").String("reason").Should().Be("entry");
             client.Request("continue", new JsonObject { ["threadId"] = 1 });
             client.Event("stopped").String("description")
+                .Should().MatchRegex(@"^The program wrote \$[0-9A-F]{2} to \$0200, in the Monitor's input buffer");
+
+            client.Request("continue", new JsonObject { ["threadId"] = 1 });
+            client.Event("stopped").String("description")
                 .Should().StartWith("The program wrote $34 to $03FE, in the vectors: DOS's and ProDOS's from $03D0,");
 
             Evaluate("E").Should().StartWith("$0");
@@ -1685,8 +1692,9 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
-    ///  With Apple's ROMs, the routines the Apple IIgs's <c>&lt;machine.inc&gt;</c> names do what it says, called
-    ///  from a project's program, and leave the zero page the memory map gives a program alone.
+    ///  With Apple's ROMs, the routines the Apple IIgs's <c>&lt;machine.inc&gt;</c> names return to a project's
+    ///  program that calls them, and leave the zero page the memory map gives a program alone. The text on the screen,
+    ///  the keys read and the Toolbox's version are checked too, but not what the rest do, such as <c>Beep</c>.
     /// </summary>
     /// <param name="machine">The catalog machine.</param>
     /// <param name="version">Its ROM.</param>

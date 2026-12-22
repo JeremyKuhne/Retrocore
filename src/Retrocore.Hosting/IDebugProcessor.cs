@@ -97,6 +97,12 @@ internal interface IDebugProcessor : IDebugMemory
     bool IsTakingInterrupt { get; }
 
     /// <summary>
+    ///  Gets whether the stack is in page 1 now though <see cref="StackPointer"/> is an address, as a 65C816's in
+    ///  emulation mode.
+    /// </summary>
+    bool IsStackInPageOne { get; }
+
+    /// <summary>
     ///  Gets the bits of <see cref="DebugFrame.StackPointer"/> the stack wraps within: $FFFF for a 16-bit stack
     ///  pointer, $FF for the 6502's page-one stack.
     /// </summary>

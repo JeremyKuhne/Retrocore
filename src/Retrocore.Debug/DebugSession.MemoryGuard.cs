@@ -46,7 +46,8 @@ internal sealed partial class DebugSession
             _instructionStack,
             cycle.Address,
             cycle.Value,
-            cycle.IsWord);
+            cycle.IsWord,
+            _instructionStackInPageOne);
 
         if (warning is null) { return; }
         Notify("output", new JsonObject { ["category"] = "console", ["output"] = $"{warning}\n" });

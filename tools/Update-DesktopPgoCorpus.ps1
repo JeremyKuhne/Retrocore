@@ -73,8 +73,8 @@ $profiles.Add($trainingProfile)
 # The other machines shipped in the same binary, idling as a launch builds them, so that code they share is tuned for
 # them too and code of their own is tuned at all. Each needs only what its launch does without a disk or tape. The
 # machines slowest against their own clocks train for less of it. The CoCo 3 is left out: it shares the CoCo 2's code
-# over another bus, and training on both took 13% from the CoCo 2. The TI-99/4A and the Macintosh are left out because
-# not all of their ROMs can be built here. The Lisa and the Model 100 have clocks that would otherwise start at the
+# over another bus, and training on both took 13% from the CoCo 2. The Macintosh is left out because its ROMs
+# can't be built here, and the TI-99/4A because the checked-in profile was trained before its could be. The Lisa and the Model 100 have clocks that would otherwise start at the
 # host's time; the Apple III's always reads it, which no launch setting changes.
 $time = '2026-01-01T00:00:00'
 $others = @(

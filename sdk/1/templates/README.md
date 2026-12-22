@@ -89,7 +89,7 @@ starts with:
   its QUIT goes, when ProDOS 2.4.3's disk is found; then the `z80` and `6809` templates' targets that need no disk of
   the user's own (`trs80-level2`, `coco-colorbasic`, `coco-diskbasic`) and, when their disks are found, those that do
   (`trs80-trsdos`, `trs80-cpm`, `kaypro-cpm`, `apple2-cpm`). `ProjectScaffoldTests` plays the `tms9900` template's
-  transcript, when the console's ROMs are found.
+  transcript.
 
 ## The repository's files
 
@@ -117,7 +117,7 @@ folder when there is none; `retrocore new` makes a repository of its own, so its
 file with comments is never rewritten, as that would lose them: the command says what to add.
 
 The workflow restores the pinned tool, runs `dotnet retrocore build --all` and `dotnet retrocore test`, each with
-`--allow-missing-media` where a target needs the user's own boot media or ROM images, then keeps `artifacts/`. Until
+`--allow-missing-media` where a target needs the user's own boot media, then keeps `artifacts/`. Until
 the tool is
 published to a feed, `dotnet tool restore` needs a source holding its package: on the developer's machine, the folder
 feed `tools/Publish-LocalFeed.ps1` makes and adds as a NuGet source of the user, or `--add-source` with a folder

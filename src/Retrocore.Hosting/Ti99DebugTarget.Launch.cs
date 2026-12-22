@@ -110,6 +110,9 @@ internal sealed partial class Ti99DebugTarget
         }
 
         List<Ti99PeripheralCard> cards = [];
+
+        // The cards' and the synthesizer's dumps sit beside the console's, whichever ROMs the console runs.
+        string? deviceRoms = romDirectory ?? LaunchRoms.Folder(args, RomVariable, RomFolder);
         bool buildCards = args.String("roms") != "dumps";
         if (args.Bool("memoryExpansion") == true)
         {
@@ -125,12 +128,12 @@ internal sealed partial class Ti99DebugTarget
 
         if (diskController)
         {
-            cards.Add(new Ti99DiskController(LoadDiskDsr(romDirectory, buildCards, args.FullPath("sdkRoms"))));
+            cards.Add(new Ti99DiskController(LoadDiskDsr(deviceRoms, buildCards, args.FullPath("sdkRoms"))));
         }
 
         if (args.Bool("rs232Card") == true)
         {
-            cards.Add(new Ti99Rs232Card(LoadRs232Dsr(romDirectory, buildCards, args.FullPath("sdkRoms"))));
+            cards.Add(new Ti99Rs232Card(LoadRs232Dsr(deviceRoms, buildCards, args.FullPath("sdkRoms"))));
         }
 
         if (cards.Count > 0)
@@ -140,7 +143,7 @@ internal sealed partial class Ti99DebugTarget
 
         if (args.Bool("speech") == true)
         {
-            machine.AttachSpeech(new Ti99SpeechSynthesizer(LoadSpeechRoms(romDirectory)));
+            machine.AttachSpeech(new Ti99SpeechSynthesizer(LoadSpeechRoms(deviceRoms)));
         }
 
         for (int drive = 0; drive < disks.Length; drive++)
@@ -196,7 +199,7 @@ internal sealed partial class Ti99DebugTarget
     ///  Loads the disk controller's DSR ROM from the console's ROM folder, or from its <c>ti99_fdc</c> folder or the
     ///  <c>ti99_4a</c> folder the console's dumps may be in; with neither chip there, builds it from the SDK's source.
     /// </summary>
-    /// <param name="directory">The folder, or null when the console's ROMs weren't dumps.</param>
+    /// <param name="directory">The folder, or null when there is none.</param>
     /// <param name="build">Whether the SDK's build may take the missing dumps' place.</param>
     /// <param name="sources">The SDK's ROM source directory, or null for the one beside the host.</param>
     /// <returns>The DSR ROM's 8 KB from <c>&gt;4000</c>.</returns>
@@ -250,7 +253,7 @@ internal sealed partial class Ti99DebugTarget
     ///  Loads the Speech Synthesizer's speech ROMs from the console's ROM folder, or from its <c>ti99_speech</c> folder
     ///  or the <c>ti99_4a</c> folder the console's dumps may be in.
     /// </summary>
-    /// <param name="directory">The folder, or null when the console's ROMs weren't dumps.</param>
+    /// <param name="directory">The folder, or null when there is none.</param>
     /// <returns>The vocabulary's 32 KB, the first chip's first.</returns>
     /// <exception cref="ArgumentException">A chip is missing or the wrong size.</exception>
     internal static byte[] LoadSpeechRoms(string? directory)
@@ -290,7 +293,7 @@ internal sealed partial class Ti99DebugTarget
     ///  Loads the RS232 card's DSR ROM from the console's ROM folder, or from its <c>ti99_rs232</c> folder or the
     ///  <c>ti99_4a</c> folder the console's dumps may be in; without the dump, builds it from the SDK's source.
     /// </summary>
-    /// <param name="directory">The folder, or null when the console's ROMs weren't dumps.</param>
+    /// <param name="directory">The folder, or null when there is none.</param>
     /// <param name="build">Whether the SDK's build may take a missing dump's place.</param>
     /// <param name="sources">The SDK's ROM source directory, or null for the one beside the host.</param>
     /// <returns>The DSR ROM's 4 KB from <c>&gt;4000</c>.</returns>

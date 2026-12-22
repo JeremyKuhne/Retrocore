@@ -61,7 +61,8 @@ DUPINIT_LOST:
     sta WARMST
     beq FORGET_DUP                  ; always
 
-;; $FF while DUP.SYS is in memory, 0 once something has taken its place.
+;; $FF from when DUP.SYS starts to load, 0 once <FORGET_DUP> or a load that puts the user's memory back has marked it
+;; gone. A segment loaded over it under <LOAD_KEEPS_DUP> leaves it as it was.
 DUP_IN_MEMORY:
     .byte $FF
 
@@ -299,7 +300,7 @@ CALL_INIT:
 CALL_RUN:
     jmp (RUNAD)
 
-;; 0 as a file starts to load, $FF once a segment has taken DUP.SYS's memory.
+;; 0 as a file starts to load, $FF once a segment has taken DUP.SYS's memory in a load without <LOAD_KEEPS_DUP>.
 SEGMENT_IN_DUP:
     .byte 0
 
@@ -318,7 +319,7 @@ MEMSAV_NAME:
 ;; Saves the user's memory, from MEMSAV_START to DUP.SYS's end, in MEM.SAV, through IOCB 2.
 ;;
 ;; When that fails it sets out to delete MEM.SAV, but calls <OPEN_MEMSAV>, which puts OPEN in the delete's place: the
-;; file is opened once more to write, and is left empty when IOCB 2 is closed.
+;; file is opened once more to write and, if that works, is left empty when IOCB 2 is closed.
 ;; Out: Y = 0, negative = clear when it is saved; Y = the status, negative = set when not
 ;; Uses: A, X, ICCOM, ICAX1
 ;; See: <RESTORE_MEMORY>
@@ -496,13 +497,14 @@ FIND_MEMSAV:
 ;; Writes the binary file that DUP.SYS's option K, or H for DUP.SYS, has opened and started: its one segment, then a
 ;; segment each for INITAD and RUNAD, if the user gave them.
 ;;
-;; DUP.SYS sets the three operands below, each $FF for yes. If the segment starts below $3200, the user's memory is
-;; put back first, and DUP.SYS loaded again after, when MEM.SAV has it; so it is for the memory below DUP.SYS too.
+;; DUP.SYS sets the three operands below. The first is nonzero after option K gets a segment that starts below $3200: the
+;; user's memory is then put back before the segment is written, and DUP.SYS loaded again after, when MEM.SAV has it.
+;; Only that case undoes the count here, so a save without MEM.SAV leaves the operand for the next save.
 ;; In: IOCB 1 = the file, with the segment's address and length, SAVE_NEEDS_MEMORY+1, SAVE_INIT+1, SAVE_RUN+1 = what to
 ;; do, INITAD, RUNAD = the addresses
 SAVE_FILE:
 SAVE_NEEDS_MEMORY:
-    lda #0                          ; the operand: $FF for a segment that starts below $3200
+    lda #0                          ; the operand: nonzero to put the user's memory back
     beq SAVE_SEGMENT
     jsr RESTORE_IF_SAVED
 SAVE_SEGMENT:

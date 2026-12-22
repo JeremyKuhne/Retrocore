@@ -110,7 +110,8 @@ FDSC2:
 ;; entry a new file can have, in DHOLES, DHOLED and DHFNUM.
 ;; In: FNAME = the name, with a question mark matching any character
 ;; Out: carry = clear when it found one, set when not, CDIRS, CDIRD = its sector and offset, Y = the same offset plus
-;; <NAME_SIZE>, SFNUM = its number, DHOLES = the free entry's sector, or $FF when there is none, X = CURFCB
+;; <NAME_SIZE>, SFNUM = its number, DHOLES = the sector of the free entry it passed, or $FF when it passed none, X =
+;; CURFCB
 ;; Uses: A
 ;; See: <CSFDIR>
 SFDIR:
@@ -301,7 +302,7 @@ RDNXTS:
 ;; Out: carry = set at the end of the file, when FCBLSN is 0
 ;; Uses: A, Y
 ;; Keeps: X
-;; Errors: SIO's, or the sector is another file's (164), unless the file is being deleted: that ends it there
+;; Errors: SIO's, or the sector is another file's (164), unless the command is a delete: that ends it there
 RDNSO:
     lda FCBLSN,x
     ora FCBLSN+1,x
@@ -819,7 +820,7 @@ ERDVDC:
 ERFLOCK:
     inc ERRNO
 
-;; Error 166: a point past the end of the sector's data.
+;; Error 166: a point past the end of the sector's data, or to sector 0.
 ERRPDL:
     inc ERRNO
 
@@ -880,7 +881,7 @@ GREAT:
     lda #SUCCES
     bne RETURN
 
-;; Ends a read at the end of the file, 136.
+;; Ends a read, or a write to a file being updated, at the end of the file, 136.
 ;; See: <RETURN>
 ERREOF:
     lda #EOFERR

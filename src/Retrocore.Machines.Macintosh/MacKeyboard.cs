@@ -64,6 +64,16 @@ public sealed class MacKeyboard
     private const byte KeypadModel = 0x13;
     private const byte KeyUp = 0x80;
 
+    /// <summary>
+    ///  The code <see cref="Type"/> takes for Command and A; those for the other letters follow it.
+    /// </summary>
+    public const int CommandA = 0x81;
+
+    /// <summary>
+    ///  The code <see cref="Type"/> takes for Command and Z.
+    /// </summary>
+    public const int CommandZ = CommandA + ('Z' - 'A');
+
     // The keyboard's times, in 68000 clocks.
     private static readonly ulong s_bit = Microseconds(330);
     private static readonly ulong s_sendSetup = Microseconds(40);
@@ -99,7 +109,7 @@ public sealed class MacKeyboard
     private MacKey? _typing;
     private bool _hasKeypad;
     private bool _pressedKey;
-    private bool _typingShift;
+    private MacKey? _typingModifier;
     private ulong _nextTyping = ulong.MaxValue;
     private MacKeyboardState _state;
     private ulong _next = ulong.MaxValue;
@@ -152,7 +162,7 @@ public sealed class MacKeyboard
 
         // A key that typing holds down is no longer typing's to release.
         if (key == _typing) { _pressedKey = false; }
-        if (key == MacKey.Shift) { _typingShift = false; }
+        if (key == _typingModifier) { _typingModifier = null; }
         Down(key);
         return true;
     }
@@ -185,17 +195,17 @@ public sealed class MacKeyboard
     }
 
     /// <summary>
-    ///  Queues a character to type, its key held for <see cref="HoldClocks"/> with Shift if it needs it. A key that is
-    ///  down when its turn comes types nothing and stays down.
+    ///  Queues a character to type, its key held for <see cref="HoldClocks"/> with Shift or Command if it needs it. A
+    ///  key that is down when its turn comes types nothing and stays down.
     /// </summary>
     /// <param name="code">
-    ///  An ASCII character the U.S. keyboard has, carriage return for Return, 3 for Enter, 8 or 127 for Backspace, or 9
-    ///  for Tab.
+    ///  An ASCII character the U.S. keyboard has, carriage return for Return, 3 for Enter, 8 or 127 for Backspace, 9
+    ///  for Tab, or <see cref="CommandA"/> to <see cref="CommandZ"/> for Command with a letter.
     /// </param>
     /// <returns>Whether the keyboard has a key for it; one it has none for is left out.</returns>
     public bool Type(int code)
     {
-        if (!TryMap(code, out _, out _)) { return false; }
+        if (!IsCommand(code) && !TryMap(code, out _, out _)) { return false; }
         _typed.Enqueue((byte)code);
         if (_nextTyping == ulong.MaxValue) { _nextTyping = 0; }
         return true;
@@ -204,7 +214,7 @@ public sealed class MacKeyboard
     /// <summary>
     ///  Gets the key, and whether Shift, that type a character.
     /// </summary>
-    /// <param name="code">The character, as <see cref="Type"/> takes it.</param>
+    /// <param name="code">The character, as <see cref="Type"/> takes it, but for Command with a letter.</param>
     /// <param name="key">Receives the key.</param>
     /// <param name="shift">Receives whether Shift is held with it.</param>
     /// <returns>Whether the keyboard has a key for it.</returns>
@@ -427,7 +437,7 @@ public sealed class MacKeyboard
         if (_typing is { } held)
         {
             if (_pressedKey) { Release(held); }
-            if (_typingShift) { Release(MacKey.Shift); }
+            if (_typingModifier is { } modifier) { Release(modifier); }
             _typing = null;
             return;
         }
@@ -438,15 +448,20 @@ public sealed class MacKeyboard
             return;
         }
 
-        TryMap(code, out MacKey key, out bool shift);
-        _typingShift = shift && !IsDown(MacKey.Shift);
-        if (_typingShift) { Down(MacKey.Shift); }
+        MacKey? needed = null;
+        if (IsCommand(code)) { needed = MacKey.Command; }
+        TryMap(needed is null ? code : code - CommandA + 'a', out MacKey key, out bool shift);
+        if (shift) { needed = MacKey.Shift; }
+        _typingModifier = needed is { } wanted && !IsDown(wanted) ? needed : null;
+        if (_typingModifier is { } pressed) { Down(pressed); }
 
         // A key that is down already isn't typing's to press or to release.
         _pressedKey = !IsDown(key);
         Down(key);
         _typing = key;
     }
+
+    private static bool IsCommand(int code) => code is >= CommandA and <= CommandZ;
 
     private void Go(MacKeyboardState state, ulong next)
     {

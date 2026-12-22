@@ -844,6 +844,7 @@ internal sealed class MainWindow : Window
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "lisa":
+            case "mac128k" or "mac512k":
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "colecovision":
@@ -951,6 +952,7 @@ internal sealed class MainWindow : Window
                 "pet" => "Esc: Stop · Home: Home · Backspace: Del · Insert: Inst · Ctrl+F12: Reset",
                 "kaypro2" => "Ctrl+Letter: control char · Esc: Esc · Ctrl+F12: Reset",
                 "lisa" => "Ctrl+F12: Reset",
+                "mac128k" or "mac512k" => "Ctrl+Letter: Command-Letter · Ctrl+F12: Reset",
                 "alto" => "Mouse: left/middle/right = red/yellow/blue · Esc: ESC · Delete: DEL · Ctrl+F12: Boot",
                 "adam" => "F1–F6: Smart Keys · F7: Wild Card · F8: Undo · F9: Home · Insert: Move/Copy · Home: Store/Get · Page Up: Clear · Delete: Insert · End: Print · Page Down: Delete · Caps Lock: Lock · Ctrl+F12: Reset",
                 "ti99-4a" => "Letters, digits and symbols type; FCTN editing keys not yet · Ctrl+F12: Power cycle",

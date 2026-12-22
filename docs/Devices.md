@@ -65,6 +65,8 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Model 100/Tandy 102 | RS-232 port | `serial` | What the IM6402 UART sends on the RS-232 connector at the rate and format the ROM set, to a file as the printer's are (`.txt` or `.bin`); it takes what the host **sends**, at that rate, through RST 6.5; see [Trs80Model100.md](Trs80Model100.md#the-serial-port-and-printer). |
 | Lisa | Floppy and ProFile | `floppy`, `profile` | The Sony drive takes DiskCopy 4.2 `.image` or `.dc42` disks; the ProFile takes raw `.image` blocks or DiskCopy `.dc42` images. Both save to their images ([Lisa.md](Lisa.md)). |
 | Lisa | Serial ports | `serialA`, `serialB` | What the Z8530's channels send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**, at the rate its transmitter is set to, while its receiver is on; see [Lisa.md](Lisa.md). |
+| Macintosh 128K, 512K | Floppy drives | `disk1`, `disk2` | The internal 400K drive and, when plugged in, the external one take DiskCopy 4.2 `.dc42` or `.image` disks, and save to their images ([Macintosh.md](Macintosh.md)). |
+| Macintosh 128K, 512K | Serial ports | `serialA`, `serialB` | The modem and printer ports, on the Z8530's channels A and B, as the Lisa's are; what a port sends goes out while the program has RTS on ([Macintosh.md](Macintosh.md)). |
 | CoCo | Serial I/O, RS-232 Pak | `serial`; `rs232` (with `rs232Pak`, or in a `multiPak` slot) | What the serial I/O port sends bit by bit on PIA 1's PA1, read at the launch's `serialBaud` (600 by default, as `PRINT #-2` starts), and what the RS-232 Pak's 6551 sends at its programmed rate, to a file as the printer's are (`.txt` or `.bin`). Both take what the host **sends**: text or a file, into PB0 on a line's cable (`serialCable` `line`) at `serialBaud`, or into the 6551 at its rate; see [Coco.md](Coco.md#serial-ports). |
 
 Cartridges are launch-time ROM inputs, not listed media devices: CoCo ROM packs use the cartridge port, the
@@ -258,8 +260,8 @@ exists is reported in the Debug Console and skipped.
 { "id": "rs232", "action": "watch", "watching": true }
 ```
 
-The older `retro/media` request still accepts the machine's legacy device names: `disk` and `drive` on the Kaypro,
-`disk` and `profile` on the Lisa, and `cassette` (the default) or `tpdd` (`disk` also works) on the Model 100 and
+The older `retro/media` request still accepts the machine's legacy device names: `disk`, with the drive's number
+as `drive`, on the Kaypro and the Macintosh, `disk` and `profile` on the Lisa, and `cassette` (the default) or `tpdd` (`disk` also works) on the Model 100 and
 Tandy 102. It uses the same save, revert and discard/Undo outcomes; a discard also returns the legacy media state.
 
 An action the device does not support is an error.
@@ -273,7 +275,7 @@ must be one of its `formats`, then inserts it or starts the machine's RECORD act
 drive's `mountGeneration`, never writes over a file already there or into a read-only library, and refuses an image
 format that cannot hold the blank whole. **New Blank Image...** on a drive's row sends it. The Lisa's ProFile makes
 5, 10, 16 and 32 MB drives and any whole number of megabytes up to 64 (`MB`), and its floppy drive a 400K
-disk, or with the 800K drive an 800K one too ([Lisa.md](Lisa.md)).
+disk, or with the 800K drive an 800K one too ([Lisa.md](Lisa.md)). The Macintosh's drives make a 400K disk.
 If an image is written but cannot be attached, the error gives its path. The image is left there so it can be
 inserted manually; Retrocore does not delete a file another process may have replaced.
 
@@ -378,7 +380,8 @@ saved as another format then comes from that image. A drive's `saveFormats` list
 `recordFormats`, when it records to fewer formats than it saves (the Model 100's records only to WAV), lists what Record
 offers; without it, Record offers what the
 drive saves as, or, for one that saves nothing, what it takes. The Lisa's floppy and ProFile save to DiskCopy 4.2
-images, and the ProFile to raw blocks too ([Lisa.md](Lisa.md)). Commodore's PET, VIC-20 and C64 floppy drives save
+images, and the ProFile to raw blocks too ([Lisa.md](Lisa.md)); the Macintosh's drives save to DiskCopy 4.2 images.
+Commodore's PET, VIC-20 and C64 floppy drives save
 G64 and their DOS's sector format (D67 for a PET 2040, D64 for a PET 4040 or a serial 1540/1541); the BBC Micro
 saves SSD/DSD, the Atari ATR/XFD, the Altair DSK, and Kaypro IMG/IMD/DMK. The Model 100's TPDD saves a disk as its
 own PDD1 or PDD2 format. A drive that does not advertise `save` has no host save action.
@@ -425,8 +428,8 @@ A disk can also leave its drive and come back. `revert` reads the disk's image a
 the image would (a bad image leaves the disk), and answers `reverted`; a changed disk it replaced, or one an `eject` or
 `insert` let go of through `discards`, is kept, and the drive's `undo` (`{ id, label, format, why, when, changed }`)
 names it until `undo` with `medium` set to that id puts it back (answering `changed` first for a changed disk in the
-drive, as an eject does) and answers `undone`. A drive the machine ejects disks from by itself, the 3.5 drive or the
-Lisa's floppy drive, lists the changed ones it ejected as `ejected`, each kept until a `save`, `insertAgain` or
+drive, as an eject does) and answers `undone`. A drive the machine ejects disks from by itself, the 3.5 drive, or the
+Lisa's or the Macintosh's floppy drive, lists the changed ones it ejected as `ejected`, each kept until a `save`, `insertAgain` or
 `discard` names it with `ejected` (a discard is kept for `undo` too); a save of one works as a save of the disk in
 the drive does.
 `differences` answers what the disk changed against its image as the file is now, as `{ unit, count, summary }` in

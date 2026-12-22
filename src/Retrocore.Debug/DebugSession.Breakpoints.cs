@@ -25,6 +25,9 @@ internal sealed partial class DebugSession
     private readonly Dictionary<uint, List<BreakpointSite>> _breakpoints = [];
     private readonly ulong[] _breakpointBits = new ulong[1024];
 
+    // Where the machine goes on to code it has just loaded; their bits are set too, though most have no breakpoint.
+    private uint[] _loadPoints = [];
+
     // Scanline breakpoints, each at a beam position: the scanline times 65, plus the column.
     private readonly List<(int Position, BreakpointState State)> _beamBreakpoints = [];
 
@@ -341,7 +344,7 @@ internal sealed partial class DebugSession
         _pascalBreakpoints.Clear();
         _states.Clear();
         _breakpoints.Clear();
-        Array.Clear(_breakpointBits);
+        ClearBreakpointBits();
         _basicSites.Clear();
         _watches.Clear();
         _dataHits.Clear();
@@ -1018,7 +1021,7 @@ internal sealed partial class DebugSession
             _breakpoints.Remove(address);
         }
 
-        Array.Clear(_breakpointBits);
+        ClearBreakpointBits();
         foreach (uint address in _breakpoints.Keys)
         {
             SetBreakpointBit(address);
@@ -1035,6 +1038,20 @@ internal sealed partial class DebugSession
         }
 
         sites.Add(site);
+    }
+
+    // Sets where the machine goes on to code it has just loaded, for Hit to look for its modules there.
+    private void SetLoadPoints(IReadOnlyList<uint> addresses)
+    {
+        _loadPoints = [.. addresses];
+        foreach (uint address in _loadPoints) { SetBreakpointBit(address); }
+    }
+
+    // Clears every bit but the load points'.
+    private void ClearBreakpointBits()
+    {
+        Array.Clear(_breakpointBits);
+        foreach (uint address in _loadPoints) { SetBreakpointBit(address); }
     }
 
     private void SetBreakpointBit(uint address) =>
@@ -1098,6 +1115,11 @@ internal sealed partial class DebugSession
     /// <returns>The stop, or null.</returns>
     private BreakpointStop? Hit(uint pc, IDebugProcessor cpu)
     {
+        if (_loadPoints.Length != 0 && HasBreakpointBit(pc) && _loadPoints.Contains(pc) && IsMachineCpu(cpu))
+        {
+            AddLoadedModules();
+        }
+
         List<BreakpointSite> sites = SitesAt(pc);
         if (sites.Count == 0 && _systemCallBreakpoints.Count == 0) { return null; }
 

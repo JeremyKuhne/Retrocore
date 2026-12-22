@@ -1564,6 +1564,7 @@ internal sealed partial class DebugSession
         string? sdkRoms = args.FullPath("sdkRoms");
         _firstSdkModule = _debug.Modules.Count;
         Target.Program.AddSdkModules(_debug, sdkRoms);
+        SetLoadPoints(Target.Program.LoadPoints);
         string contracts = args.String("checkContracts") ?? "warn";
         _stopOnContracts = contracts == "stop";
 

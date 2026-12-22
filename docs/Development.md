@@ -339,10 +339,11 @@ or `dumps`. The dumps come from:
 
 1. `romDirectory`, else the machine's `RETROCORE_*_ROMS` variable, which must hold them;
 2. else the machine's folder in the cache, the one its tests use (such as `c64-roms/extract`), when they load from it;
-3. else the SDK's build is used, which `dumps` refuses. The Macintosh has no source yet, so it needs its dumps.
+3. else the SDK's build is used, which `dumps` refuses. The Apple IIgs and the Macintosh have no source yet, so they
+   need their dumps.
 
-Under `auto`, a chip missing from the cache's folder, or one that cannot be read, falls back to the SDK's build. A
-machine's tests and DAP scripts pass no `romDirectory` of their own, and `roms` only where they need one kind.
+Under `auto`, a machine's own chip missing from the cache's folder, or one that cannot be read, falls back to the SDK's
+build. A machine's tests and DAP scripts pass no `romDirectory` of their own, and `roms` only where they need one kind.
 
 ### Media format oracles
 

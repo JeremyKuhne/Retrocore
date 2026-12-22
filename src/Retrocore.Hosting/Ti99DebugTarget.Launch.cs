@@ -261,7 +261,9 @@ internal sealed partial class Ti99DebugTarget
         string needed = $"its speech ROMs, MAME's {SpeechSet} set ({string.Join(" and ", s_speechRoms)})";
         if (directory is null)
         {
-            throw new ArgumentException($"The Speech Synthesizer needs {needed}: set romDirectory to their folder.");
+            throw new ArgumentException(
+                $"The Speech Synthesizer needs {needed}: set romDirectory to their folder, and roms to sdk if the "
+                    + "console's aren't there.");
         }
 
         string[] folders = [directory, Path.Join(directory, SpeechSet), Path.Join(directory, "ti99_4a")];

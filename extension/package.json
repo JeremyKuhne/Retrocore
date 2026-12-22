@@ -2284,7 +2284,7 @@
               "speech": {
                 "type": "boolean",
                 "default": false,
-                "description": "TI-99/4A: the Solid State Speech Synthesizer on the console's I/O port, a TMS 5220 reading its vocabulary from two TMS 6100 speech ROMs, with the expansion box, if any, behind it. Needs MAME's ti99_speech set (cd2325a.u2a and cd2326a.u2b) in romDirectory's folder or its ti99_speech or ti99_4a folder."
+                "description": "TI-99/4A: the Solid State Speech Synthesizer on the console's I/O port, a TMS 5220 reading its vocabulary from two TMS 6100 speech ROMs, with the expansion box, if any, behind it. Needs MAME's ti99_speech set (cd2325a.u2a and cd2326a.u2b) in romDirectory's folder or its ti99_speech or ti99_4a folder, with roms as sdk if the console's set isn't there too."
               },
               "memoryExpander": {
                 "type": "boolean",

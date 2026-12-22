@@ -49,9 +49,9 @@ The IDs are CP.
 - CP-2. `CCP_BASE` places all of them. `CpmEquates.asm` gives the Kaypro's, `$E400`, unless a root defines it first.
 - CP-3. Names are the SDK's, and Digital Research's are in `Also:`. The functions' names are the manual's, in
   `BdosFunction`; `CpmBdos` has the same list for the debugger, and a test compares the two.
-- CP-4. Digital Research's `$` in a name (`get$block`) means nothing to its assembler, so `Also:` has the name without it. Its
-  names for registers (`arech` and the others in `seek`) are not kept: the comments say what each register holds. Nor
-  are its CCP's names for the fields of its two FCBs (`submod`, `subrc`, `subcr` and `comrec`), which are
+- CP-4. Digital Research's `$` in a name (`get$block`) means nothing to its assembler, so `Also:` has the name without
+  it. Its names for registers (`arech` and the others in `seek`) are not kept: the comments say what each register
+  holds. Nor are its CCP's names for the fields of its two FCBs (`submod`, `subrc`, `subcr` and `comrec`), which are
   `FileControlBlock`'s.
 - CP-5. The file control block is a `.struct`, `FileControlBlock`, and the directory's entry is its first 32 bytes.
 - CP-6. The manual's names of the BIOS's entries (BOOT, SELDSK) are in comments, not `Also:`, as in
@@ -85,7 +85,7 @@ The IDs are CP.
   `$FF` is 0, and SAVE adds one again before it tests for 0.
 - `REN B:NEW=O?D` leaves the prompt on B:. The question mark is an error, which goes back to the drive the last name
   parsed had, and that was none.
-- A function that logs a drive in, as the first to use it does, leaves `$FF` as its result when the user has a file there
-  whose name starts with a dollar sign. That is how the CCP learns of a SUBMIT file, but a sequential read or write of
-  another drive's file, within an extent, then returns it too, the write without writing. A program that opens its files
-  first doesn't see it, unless it resets a drive.
+- A function that logs a drive in, as the first to use it does, leaves `$FF` as its result when the user has a file
+  there whose name starts with a dollar sign. That is how the CCP learns of a SUBMIT file, but a sequential read or
+  write of another drive's file, within an extent, then returns it too, the write without writing. A program that
+  opens its files first doesn't see it, unless it resets a drive.

@@ -1,7 +1,8 @@
 # Backlog: the early Macintosh (128K, 512K, Plus and SE)
 
-Status: **proposed 2026-12-18.** Nothing is built yet. The proposed decisions below go ahead as written unless Jeremy
-changes them; each phase ends in a review.
+Status: **phase 2 started 2026-12-22.** The 128K and 512K run Apple's ROMs to their request for a disk; the
+[progress](#progress) section has the detail. The proposed decisions below go ahead as written unless Jeremy changes
+them; each phase ends in a review.
 
 The original Macintosh (1984) is a 68000 at 7.8336 MHz with 128 KB of memory, 64 KB of ROM, a 512-by-342
 black-and-white screen drawn from main memory, a sound generator that also reads main memory, a 6522 VIA for the
@@ -179,12 +180,12 @@ records their file names and hashes in the plans repository's `RetroCore/assets/
    so a program's timing in RAM differs from its timing in ROM as on the machine [2] [1 ch. 5]. The phase read and
    the SCC's phase shift are kept as documented, with the clocks always in phase.
 3. **Chips are shared, in `Retrocore.Machines.Chips`.** The existing `Via6522` and `Scc8530` (which gains what the Mac
-   uses and it lacks: the status-modified vector in RR2 and W/REQ [18]; its DCD interrupts, which the mouse uses,
-   already exist); a new `Iwm` from the IWM specification and drawing [8] [9] [10] [11], which the SWIM of the 3.5
-   controller's hardware mode ([Disk35Hardware.md](Disk35Hardware.md)) contains and a later IIc also needs;
-   `SonyDrive`, moved from `LisaSonyDrive` (which has the 400K drive's speed byte and the 800K drive's zones and
-   sides) and given the Mac's source of the 400K drive's speed, the PWM value from RAM [12] [13]; a new `Ncr5380` with
-   a `ScsiBus` and a SCSI hard disk over `IBlockDevice` [17]; and a new `MacRealTimeClock` [2] [1 ch. 3].
+   uses and it lacked: the status-modified vector in RR2, now built, and W/REQ [18]; its DCD interrupts, which the
+   mouse uses, already exist); a new `Iwm` from the IWM specification and drawing [8] [9] [10] [11], which the SWIM of
+   the 3.5 controller's hardware mode ([Disk35Hardware.md](Disk35Hardware.md)) contains and a later IIc also needs;
+   `SonyDrive`, moved from `LisaSonyDrive` (which has the 400K drive's speed byte and the 800K drive's zones and sides)
+   and given the Mac's source of the 400K drive's speed, the PWM value from RAM [12] [13]; a new `Ncr5380` with a
+   `ScsiBus` and a SCSI hard disk over `IBlockDevice` [17]; and a new `MacRealTimeClock` [2] [1 ch. 3].
 4. **Keyboards at the protocol level; the ADB transceiver runs its firmware.** The serial keyboards and keypad are
    modeled from their protocol [2] [6] [1 ch. 7], which is all the Mac sees of them; their 8021 firmware is not run.
    The SE's ADB transceiver sits between the ROM's ADB Manager and the bus with timing the ROM depends on, so it runs
@@ -225,12 +226,12 @@ What it reuses:
 
 What is missing:
 
-- the PALs' and BBU's maps and timing, the video and sound fetches, and the overlay;
+- the BBU's map and timing;
 - the IWM, and the 400K drive's speed taken from the PWM value in RAM;
 - the NCR 5380, a SCSI bus and hard disk, and partitioned disk images;
-- the real-time clock and its parameter RAM file;
+- the real-time clock's parameter RAM file;
 - the serial keyboard and keypad, the ADB transceiver (and a PIC1654S core), the ADB keyboard and mouse;
-- the SCC's status-modified vector and W/REQ;
+- the SCC's W/REQ;
 - trap names for the debugger and disassembler;
 - MFS and HFS readers.
 
@@ -249,6 +250,38 @@ What is missing:
 - **Disk images and system software**: Apple's releases (System 1.x-3.x for the 128K and 512K, System 3.x-6.x for
   the Plus and SE), and MAME's Macintosh software lists, each list's license checked from its own file before it is
   used as a list of dumps.
+
+## Progress
+
+- **The 128K's and 512K's board** (phases 0 and 2): `MacintoshMachine` with `ClassicMacBus`, `MacVideo`, `MacModel` and
+  the real-time clock's 20-byte part, without the drives, keyboard, mouse, sound and serial ports. Apple's ROMs for
+  both test the machine and reach the disk with the blinking question mark, whose two screens are the same as MAME's
+  (`MacintoshMachineTests`). From reset to where the 128K's ROM first lets interrupts in, some 928,000 instructions, it
+  runs the same ones as in MAME (`MacOracleTests`), leaving out its beep's waits for vertical blanking. MAME's machine
+  has no memory waits, so the clocks aren't compared: the waits the board gives are checked against the PALs, and those
+  of the VIA's cycles against the 68000's manual.
+- **The SCC's vector** (phase 1): RR2 read on channel B has the interrupt's status, high or low. W/REQ is still to
+  come.
+
+### What phase 0 found
+
+- **The memory's interleave.** The 1983 prototype's PALs [32], decoded and run with the schematic's counters [7] (the
+  plans repository's `docs/macintosh/pals/sim`), give slots of four clocks. Each line's first slot reads the sound's
+  and disk speed's word, and on a line that shows, 32 of the slots from clock 8 to clock 260, every other one, read the
+  screen's. A 68000 memory cycle ends with the first free slot that starts once the cycle has; a ROM or IWM cycle with
+  the first slot of any kind; and an SCC cycle at every other slot's end, at least five clocks on. The VIA's cycles and
+  the autovectors' wait for the 68000's E clock instead: 10 to 19 clocks (Motorola's *M68000 User's Manual*, revision 8,
+  appendix B, in the plans repository's `docs/m68000`).
+- **The address map.** The PALs decode A21-A23. The ROM's chips and the VIA are enabled only with A20 low, and the
+  phase bit is driven on D0 with A19 low from `$E00000`. Undecoded addresses still end with DTACK, or VPA from
+  `$E00000`. What they read as isn't documented; they read as 1s here.
+- **The phase read.** The bit reads 1 when the board's clock and the 68000's are out of step. The ROM adds up three
+  reads of `$F00000` and, if the sum is over 1, reads a word from the SCC's read half, which gives the SCC its read and
+  write strobes together, its reset, and moves the board's clock. Here the clocks are always in step.
+- **The clock.** The seconds answer a second set of commands, `z0010001` to `z0011101`, that *Inside Macintosh* [23]
+  doesn't list: the ROMs read them both ways to compare. Where the 20 bytes lie in the 256-byte part is still open.
+- **PB6.** The documents say horizontal blanking, and the prototype's PAL gives a bit of its word counter; the
+  documents are followed.
 
 ## Phases
 
@@ -293,7 +326,7 @@ Then, from the documents (and the dumps where they hold the answer):
   a GCR track read and written back through it.
 - `SonyDrive`: moved out of the Lisa with its registers, speeds and sides, and given the 400K drive's speed from a PWM
   value and the 800K drive's PWM gating of read data [12] [13]; the Lisa keeps its behavior (its tests stay green).
-- `Scc8530`: the status-modified vector (WR9's VIS and status high/low) and W/REQ [18].
+- `Scc8530`: the status-modified vector (WR9's VIS and status high/low; built) and W/REQ [18].
 - `MacRealTimeClock`: the command protocol, seconds, parameter RAM, write protect and the one-second interrupt [2]
   [1 ch. 3], with its parameter RAM saved as a machine file.
 - `Ncr5380`, `ScsiBus` and `ScsiHardDisk`: arbitration, selection, the phases, the pseudo-DMA mode and the commands a

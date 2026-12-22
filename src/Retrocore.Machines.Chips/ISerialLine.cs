@@ -11,7 +11,8 @@ namespace Retrocore.Machines.Chips;
 public interface ISerialLine
 {
     /// <summary>
-    ///  Gets the CPU cycles one character takes on the line, start and stop bits included.
+    ///  Gets the cycles one character takes on the line, start and stop bits included: the CPU's, or those of another
+    ///  clock that the port counts.
     /// </summary>
     int CyclesPerCharacter { get; }
 

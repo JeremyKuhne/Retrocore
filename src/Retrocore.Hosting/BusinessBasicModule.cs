@@ -111,8 +111,8 @@ internal static class BusinessBasicModule
                 throw new InvalidDataException($"{path}'s procedure {procedure + 1} has {words.Length} words to relocate, not what its EndProcedure says.");
             }
 
-            // A word's address counts from the procedure if it is in it, and from the segment otherwise. A label less
-            // WindowStart, a pointer in the bank, falls outside, which relocates it the same.
+            // A word's address counts from the procedure if it is in it, and from the segment otherwise. A pointer in the
+            // bank is WindowStart below the address, so it counts from the segment, and relocates the same.
             List<int> inSegment = [];
             List<int> inProcedure = [];
             foreach (int offset in words)

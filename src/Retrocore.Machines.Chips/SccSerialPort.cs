@@ -2,14 +2,13 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 
-namespace Retrocore.Machines.Lisa;
+namespace Retrocore.Machines.Chips;
 
 /// <summary>
-///  One of the Lisa's two RS-232 serial ports, a channel of the I/O board's Z8530 serial controller, as the other end
-///  of its line sees it.
+///  A serial port on a channel of an <see cref="Scc8530"/>, as the other end of its line sees it: one of the Lisa's two
+///  RS-232 ports, or of the Apple IIgs's two.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -18,7 +17,7 @@ namespace Retrocore.Machines.Lisa;
 ///   cref="Sender"/>, each once the receiver is enabled and holds none, as a line with flow control sends them, a
 ///   character's time apart (<see cref="CyclesPerCharacter"/>); while the receiver is off, in local loopback, or held
 ///   off by auto enables without DCD, they wait. The time is the transmitter's: the receiver's own clock and word
-///   length (WR11 bits 5-6, WR3 bits 6-7) are not consulted, as the Lisa's software sets both sides alike, and a
+///   length (WR11 bits 5-6, WR3 bits 6-7) are not consulted, as Apple's software sets both sides alike, and a
 ///   character arrives with all 8 bits.
 ///  </para>
 ///  <para>
@@ -28,7 +27,7 @@ namespace Retrocore.Machines.Lisa;
 ///   outputs are <see cref="DataTerminalReady"/> and <see cref="RequestToSend"/>; the far end does not act on them.
 ///  </para>
 /// </remarks>
-public sealed class LisaSerialPort : ISerialLine
+public sealed class SccSerialPort : ISerialLine
 {
     private readonly Scc8530 _scc;
     private readonly bool _channelB;
@@ -38,15 +37,16 @@ public sealed class LisaSerialPort : ISerialLine
     /// </summary>
     /// <param name="scc">The serial controller.</param>
     /// <param name="channelB">Whether it is channel B, else channel A.</param>
-    internal LisaSerialPort(Scc8530 scc, bool channelB)
+    /// <param name="id">Its device's identifier, such as <c>serialA</c>.</param>
+    /// <param name="name">Its device's name, such as <c>Serial port A</c>.</param>
+    /// <param name="description">What its device is, such as <c>RS-232 serial port</c>.</param>
+    public SccSerialPort(Scc8530 scc, bool channelB, string id, string name, string description)
     {
+        ArgumentNullException.ThrowIfNull(scc);
         _scc = scc;
         _channelB = channelB;
-        char letter = channelB ? 'B' : 'A';
-        string id = $"serial{letter}";
-        string name = $"Serial port {letter}";
-        string controller = $"Z8530 SCC channel {letter}";
-        Device = OutputDevice.SerialPort(id, name, "RS-232 serial port", controller);
+        string controller = $"Z8530 SCC channel {(channelB ? 'B' : 'A')}";
+        Device = OutputDevice.SerialPort(id, name, description, controller);
         Sender = new SerialSender(this);
         Device.Input = Sender;
         FarEndReady = true;
@@ -82,8 +82,8 @@ public sealed class LisaSerialPort : ISerialLine
     public OutputDevice Device { get; }
 
     /// <summary>
-    ///  Gets the far end of the line, which sends the host's characters to the channel, its time counted in 68000
-    ///  clocks.
+    ///  Gets the far end of the line, which sends the host's characters to the channel, its time counted in the
+    ///  controller's ticks.
     /// </summary>
     public SerialSender Sender { get; }
 
@@ -91,8 +91,8 @@ public sealed class LisaSerialPort : ISerialLine
     public Action<byte>? Transmitted { get; set; }
 
     /// <summary>
-    ///  Gets the 68000 clocks one character takes at the channel's transmit settings, or 0 while its transmit clock has
-    ///  no rate.
+    ///  Gets the controller's ticks that one character takes at the channel's transmit settings, or 0 while its
+    ///  transmit clock has no rate.
     /// </summary>
     public int CyclesPerCharacter => (int)Math.Min(_scc.CharacterTicks(_channelB), int.MaxValue);
 
@@ -106,7 +106,7 @@ public sealed class LisaSerialPort : ISerialLine
     ///  Takes a character the channel has sent, as its last bit leaves.
     /// </summary>
     /// <param name="value">The character.</param>
-    internal void Send(byte value)
+    public void Send(byte value)
     {
         Device.Send(value);
         Transmitted?.Invoke(value);

@@ -1,0 +1,512 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Buffers.Binary;
+using Retrocore.Cpu;
+using Retrocore.Cpu.M68000;
+using Retrocore.Machines.Chips;
+
+namespace Retrocore.Machines.Macintosh;
+
+/// <summary>
+///  The logic board the Macintosh 128K and 512K share: main memory, the ROM, the VIA, the serial controller, the disk
+///  controller and the clock on the 68000's bus, with the waits the board's PALs give each.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The PALs decode A21-A23 [1] [2]: with the overlay off, main memory from <c>$000000</c>, the ROM from
+///   <c>$400000</c>, the serial controller from <c>$800000</c>, the disk controller from <c>$C00000</c>, and the VIA
+///   and the clock phase bit from <c>$E00000</c>. At reset the VIA's PA4 (vOverlay) floats high, which puts the ROM
+///   from <c>$000000</c> and main memory from <c>$600000</c> until the ROM drives it low. Each repeats through its
+///   block: the ROM's chips are also enabled only while A20 is low, and so is the VIA; and the phase bit is driven on
+///   D0 while A19 is low.
+///  </para>
+///  <para>
+///   Every cycle ends, with DTACK below <c>$E00000</c> and with VPA above, and none in a bus error [3]. When it ends
+///   follows memory's slots of four clocks [2]: main memory's at the end of the first slot, at least four clocks after
+///   the cycle starts, that neither the screen nor the sound has (see <see cref="MacVideo"/>); the ROM's, the disk
+///   controller's and an undecoded address's at the end of the first slot of any kind; and the serial controller's at
+///   the end of every other slot, at least five clocks on. So a program runs faster in the ROM than in memory. The
+///   68000 ends a VPA cycle itself, in time with its E clock, a tenth of its own and the VIA's: with the first of E's
+///   falls at least ten clocks after the cycle starts, so in 10 to 19 clocks [5]. Where E's falls are from power-up
+///   isn't documented; here one is at clock 0.
+///  </para>
+///  <para>
+///   The serial controller and the VIA are on the high half of the bus, the disk controller on the low half [1]. The
+///   serial controller's read strobe is the decode of <c>$800000</c>-<c>$9FFFFF</c> and its write strobe is LDS [2], so
+///   a word access in its read half gives it both, which resets it [4]. The board's clock changes phase on such an
+///   access, which the ROM uses to put it in step with the 68000's when the phase bit says it isn't [3]; the clocks
+///   are always in step here, and the phase bit reads 0.
+///  </para>
+///  <para>
+///   An undriven bus reads as 1s here, as does the clock's data line while the clock is disabled; what they read as on
+///   the board isn't documented. The clock's one-second line, the VIA's CA2, falls as the second is counted and rises
+///   half a second later; the documents give only the second's length. The 68000's <c>RESET</c> instruction doesn't
+///   reach the chips, whose reset line it pulls on the board.
+///  </para>
+///  <para>
+///   References: [1] schematic 050-0073-C (Apple, 1983); [2] the equations of the board's PALs, decoded from the fuse
+///   maps of a 1983 prototype and run as the schematic wires them (the plans repository's
+///   <c>docs/macintosh/pals/sim</c>); [3] <em>Guide to the Macintosh Family Hardware</em>, second edition (Apple,
+///   1990), chapter 3; [4] <em>Z8030/Z8530 SCC Technical Manual</em> (Zilog, 1986), the pin descriptions; [5]
+///   <em>M68000 Microprocessors User's Manual</em>, revision 8 (Motorola, 1993), appendix B; and <em>Inside
+///   Macintosh</em>, "The Macintosh Hardware", second draft (Apple, February 1985), for the VIA's lines.
+///  </para>
+/// </remarks>
+public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
+{
+    /// <summary>
+    ///  The 68000 clocks in a cycle of the E clock, which the VIA counts.
+    /// </summary>
+    public const int ClocksPerViaCycle = 10;
+
+    // The rate of PCLK and both RTxC.
+    private const ulong SccClock = 3_672_000;
+
+    // Two slots, the second of which ends the serial controller's cycle, which takes at least five clocks.
+    private const int SccSlotClocks = 2 * MacVideo.SlotClocks;
+    private const int SccShortestCycle = 5;
+    private const int ShortestCycle = 4;
+
+    private const uint AddressMask = 0xFF_FFFF;
+    private const uint A19 = 1 << 19;
+    private const uint A20 = 1 << 20;
+    private const uint A21 = 1 << 21;
+    private const uint SccChannelA = 0x02;
+    private const uint SccData = 0x04;
+    private const int RegisterShift = 9;
+    private const ushort Undriven = 0xFFFF;
+
+    // The VIA's port A.
+    private const byte AlternateSoundOff = 0x08;
+    private const byte OverlayOn = 0x10;
+    private const byte AlternateScreenOff = 0x40;
+
+    // The VIA's port B.
+    private const byte ClockData = 0x01;
+    private const byte ClockClock = 0x02;
+    private const byte ClockDisable = 0x04;
+    private const byte HorizontalBlank = 0x40;
+
+    private readonly byte[] _ram;
+    private readonly byte[] _rom;
+    private readonly CycleClock _viaClock = new();
+    private ulong _clock;
+    private ulong _nextVia = ClocksPerViaCycle;
+    private ulong _nextHalfSecond = MacintoshMachine.ClocksPerSecond / 2;
+    private bool _secondEnds;
+    private uint _outputs;
+    private bool _clockLine;
+    private bool _clockOutput = true;
+
+    /// <summary>
+    ///  Creates the board at power-up, its memory 0.
+    /// </summary>
+    /// <param name="rom">The ROM, high byte first, copied.</param>
+    /// <param name="ramSize">The size of main memory: 128K or 512K.</param>
+    /// <exception cref="ArgumentException"><paramref name="rom"/> is not 64K.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ramSize"/> is another size.</exception>
+    public ClassicMacBus(ReadOnlySpan<byte> rom, int ramSize)
+    {
+        if (rom.Length != MacModel.Mac128K.RomSize) { throw new ArgumentException("The ROM is 64K.", nameof(rom)); }
+        if (ramSize != MacModel.Mac128K.RamSize && ramSize != MacModel.Mac512K.RamSize)
+        {
+            throw new ArgumentOutOfRangeException(nameof(ramSize), ramSize, "Memory is 128K or 512K.");
+        }
+
+        _rom = rom.ToArray();
+        _ram = new byte[ramSize];
+        Video = new MacVideo(_ram);
+        Via = new Via6522(_viaClock);
+        Reset();
+    }
+
+    /// <summary>
+    ///  Gets main memory.
+    /// </summary>
+    public Span<byte> Ram => _ram;
+
+    /// <summary>
+    ///  Gets the ROM, high byte first.
+    /// </summary>
+    public ReadOnlySpan<byte> Rom => _rom;
+
+    /// <summary>
+    ///  Gets the video, whose reads of memory hold up the 68000's.
+    /// </summary>
+    public MacVideo Video { get; }
+
+    /// <summary>
+    ///  Gets the VIA, which interrupts at level 1.
+    /// </summary>
+    public Via6522 Via { get; }
+
+    /// <summary>
+    ///  Gets the serial controller, which interrupts at level 2: channel A is the modem port, and B the printer port.
+    /// </summary>
+    public Scc8530 Scc { get; } = new(MacintoshMachine.ClocksPerSecond, SccClock, SccClock, SccClock);
+
+    /// <summary>
+    ///  Gets the disk controller, with no drives yet.
+    /// </summary>
+    public Iwm Iwm { get; } = new();
+
+    /// <summary>
+    ///  Gets the real-time clock and its 20 bytes of parameter memory.
+    /// </summary>
+    public MacRealTimeClock RealTimeClock { get; } = new(isExtended: false);
+
+    /// <summary>
+    ///  Gets whether the ROM is at <c>$000000</c> and main memory at <c>$600000</c>, as they are from reset until the
+    ///  VIA's PA4 is driven low.
+    /// </summary>
+    public bool IsOverlaid { get; private set; }
+
+    /// <summary>
+    ///  Gets or sets whether the programmer's interrupt switch is pressed.
+    /// </summary>
+    public bool InterruptSwitch { get; set; }
+
+    /// <summary>
+    ///  Gets the interrupt level the board requests: 4 for the interrupt switch, plus 2 for the serial controller or,
+    ///  without it, 1 for the VIA. All are autovectored.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   IPL0 is the VIA's request only while the serial controller has none (the TSG PAL). Level 3, which the Guide's
+    ///   table 3-1 says can appear only very briefly before it reverts to level 2, isn't modeled.
+    ///  </para>
+    /// </remarks>
+    public int InterruptLevel =>
+        (InterruptSwitch ? 4 : 0) | (Scc.InterruptRequest ? 2 : Via.InterruptRequested ? 1 : 0);
+
+    /// <summary>
+    ///  Gets the program counter the ROM's reset vector gives.
+    /// </summary>
+    public uint ResetProgramCounter => BinaryPrimitives.ReadUInt32BigEndian(_rom.AsSpan(4));
+
+    /// <summary>
+    ///  Gets the last bus cycle's operation since <see cref="ClearLastAccess"/>: a read, a write, an interrupt
+    ///  acknowledge, or none.
+    /// </summary>
+    public BusOperation LastOperation { get; private set; }
+
+    /// <summary>
+    ///  Gets the last bus cycle's address, as the 68000 drove it.
+    /// </summary>
+    public uint LastAddress { get; private set; }
+
+    /// <summary>
+    ///  Gets the last bus cycle's data strobes: which bytes of the word at <see cref="LastAddress"/> it moved.
+    /// </summary>
+    public M68000DataStrobes LastStrobes { get; private set; }
+
+    /// <summary>
+    ///  Gets the word the last bus cycle read or wrote.
+    /// </summary>
+    public ushort LastValue { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the last bus cycle read program space.
+    /// </summary>
+    public bool LastWasProgram { get; private set; }
+
+    /// <summary>
+    ///  Forgets the last bus cycle, so <see cref="LastOperation"/> tells whether the next step had one.
+    /// </summary>
+    internal void ClearLastAccess()
+    {
+        LastOperation = BusOperation.None;
+        LastStrobes = M68000DataStrobes.None;
+    }
+
+    /// <summary>
+    ///  Resets the VIA, the serial controller and the disk controller, as the reset switch does. Memory, the video's
+    ///  timing and the clock keep on.
+    /// </summary>
+    public void Reset()
+    {
+        Via.Reset();
+        Scc.Reset();
+        Iwm.Reset();
+        OutputsChanged();
+    }
+
+    /// <summary>
+    ///  Runs the video, the VIA, the serial controller and the clock's seconds to a clock.
+    /// </summary>
+    /// <param name="clock">
+    ///  The 68000 clocks since power-up. A call that runs past a whole vertical sync doesn't show it to the VIA.
+    /// </param>
+    public void RunTo(ulong clock)
+    {
+        RunViaTo(clock);
+        Video.RunTo(clock);
+        bool sync = Video.VerticalSync;
+        if (sync != Via.CA1) { Via.CA1 = sync; }
+
+        while (_nextHalfSecond <= clock)
+        {
+            // Two halves make a second whose clocks, 7,833,600, are even.
+            _nextHalfSecond += MacintoshMachine.ClocksPerSecond / 2;
+            if (_secondEnds) { RealTimeClock.Tick(); }
+            Via.CA2 = !_secondEnds;
+            _secondEnds = !_secondEnds;
+        }
+
+        Scc.RunTo(clock);
+        _clock = clock;
+    }
+
+    /// <inheritdoc/>
+    public BusResponse Read(uint address, M68000BusAccess access, out ushort value)
+    {
+        LastAddress = address;
+        LastStrobes = access.Strobes;
+        LastWasProgram = access.IsProgram;
+        if (access.IsInterruptAcknowledge)
+        {
+            // The acknowledge cycle's address is at the top of memory, where the PALs give VPA.
+            value = 0;
+            LastOperation = BusOperation.InterruptAcknowledge;
+            LastValue = 0;
+            return PeripheralResponse;
+        }
+
+        BusResponse response;
+        value = Undriven;
+        MacMemoryArea area = Area(address);
+        switch (area)
+        {
+            case MacMemoryArea.Ram:
+                value = BinaryPrimitives.ReadUInt16BigEndian(_ram.AsSpan(RamIndex(address)));
+                response = BusResponse.AcknowledgedAfter(MacVideo.MemoryWait(_clock));
+                break;
+            case MacMemoryArea.Rom:
+                value = BinaryPrimitives.ReadUInt16BigEndian(_rom.AsSpan(RomIndex(address)));
+                response = BusResponse.AcknowledgedAfter(SlotWait);
+                break;
+            case MacMemoryArea.Scc:
+                if ((address & A21) == 0) { value = ReadScc(address, access.Strobes); }
+                response = BusResponse.AcknowledgedAfter(SccWait);
+                break;
+            case MacMemoryArea.Iwm:
+                value = (ushort)(0xFF00 | Iwm.Read(Register(address), _clock));
+                response = BusResponse.AcknowledgedAfter(SlotWait);
+                break;
+            case MacMemoryArea.Via:
+                RunViaTo(_clock + (ulong)PeripheralClocks - ClocksPerViaCycle);
+                Via.PortBInput = PortB;
+                value = (ushort)((Via.Read((byte)Register(address)) << 8) | LowByte(address));
+                response = PeripheralResponse;
+                break;
+            case MacMemoryArea.Phase:
+                value = (ushort)(0xFF00 | LowByte(address));
+                response = PeripheralResponse;
+                break;
+            default:
+                response = IsPeripheral(address) ? PeripheralResponse : BusResponse.AcknowledgedAfter(SlotWait);
+                break;
+        }
+
+        LastOperation = BusOperation.Read;
+        LastValue = value;
+        return response;
+    }
+
+    /// <inheritdoc/>
+    public BusResponse Write(uint address, M68000BusAccess access, ushort value)
+    {
+        LastOperation = BusOperation.Write;
+        LastAddress = address;
+        LastStrobes = access.Strobes;
+        LastValue = value;
+        LastWasProgram = false;
+
+        // The 68000 puts a byte it writes on both halves of the bus.
+        byte high = access.Strobes == M68000DataStrobes.Lower ? (byte)value : (byte)(value >> 8);
+        byte low = access.Strobes == M68000DataStrobes.Upper ? (byte)(value >> 8) : (byte)value;
+        switch (Area(address))
+        {
+            case MacMemoryArea.Ram:
+                int index = RamIndex(address);
+                if ((access.Strobes & M68000DataStrobes.Upper) != 0) { _ram[index] = high; }
+                if ((access.Strobes & M68000DataStrobes.Lower) != 0) { _ram[index + 1] = low; }
+                return BusResponse.AcknowledgedAfter(MacVideo.MemoryWait(_clock));
+            case MacMemoryArea.Scc:
+                if ((access.Strobes & M68000DataStrobes.Lower) != 0) { WriteScc(address, high); }
+                return BusResponse.AcknowledgedAfter(SccWait);
+            case MacMemoryArea.Iwm:
+                Iwm.Write(Register(address), low, _clock);
+                return BusResponse.AcknowledgedAfter(SlotWait);
+            case MacMemoryArea.Via:
+                RunViaTo(_clock + (ulong)PeripheralClocks - ClocksPerViaCycle);
+                Via.PortBInput = PortB;
+                Via.Write((byte)Register(address), high);
+                OutputsChanged();
+                return PeripheralResponse;
+            default:
+                return IsPeripheral(address) ? PeripheralResponse : BusResponse.AcknowledgedAfter(SlotWait);
+        }
+    }
+
+    /// <summary>
+    ///  Gets what answers an address now.
+    /// </summary>
+    /// <param name="address">The address; the low 24 bits are used.</param>
+    /// <returns>The area.</returns>
+    public MacMemoryArea Area(uint address)
+    {
+        switch ((address & AddressMask) >> 21)
+        {
+            case 0 or 1 when !IsOverlaid:
+            case 3 when IsOverlaid:
+                return MacMemoryArea.Ram;
+            case <= 3:
+                return (address & A20) == 0 ? MacMemoryArea.Rom : MacMemoryArea.None;
+            case 4 or 5:
+                return MacMemoryArea.Scc;
+            case 6:
+                return MacMemoryArea.Iwm;
+            default:
+                return (address & A20) == 0
+                    ? MacMemoryArea.Via
+                    : (address & A19) == 0 ? MacMemoryArea.Phase : MacMemoryArea.None;
+        }
+    }
+
+    /// <summary>
+    ///  Reads the byte the 68000 would read at an address, without side effects.
+    /// </summary>
+    /// <param name="address">The address; the low 24 bits are used.</param>
+    /// <returns>
+    ///  The byte; <c>$FF</c> for the serial and disk controllers, whose reads change them, and for an undriven byte.
+    /// </returns>
+    public byte Peek(uint address)
+    {
+        bool isOdd = (address & 1) != 0;
+        return Area(address) switch
+        {
+            MacMemoryArea.Ram => _ram[RamIndex(address) | (isOdd ? 1 : 0)],
+            MacMemoryArea.Rom => _rom[RomIndex(address) | (isOdd ? 1 : 0)],
+            MacMemoryArea.Via when !isOdd => Via.Peek((byte)Register(address), Via.PortAInput, PortB),
+            MacMemoryArea.Via or MacMemoryArea.Phase when isOdd => LowByte(address),
+            _ => 0xFF
+        };
+    }
+
+    /// <summary>
+    ///  Writes a byte of main memory where the 68000 reads it, for a debugger.
+    /// </summary>
+    /// <param name="address">The address; the low 24 bits are used.</param>
+    /// <param name="value">The byte.</param>
+    /// <returns>Whether main memory answers the address.</returns>
+    public bool TryPoke(uint address, byte value)
+    {
+        if (Area(address) != MacMemoryArea.Ram) { return false; }
+        _ram[RamIndex(address) | (int)(address & 1)] = value;
+        return true;
+    }
+
+    // The clocks of a VPA cycle that starts now: to the first of E's falls at least ten on.
+    private int PeripheralClocks
+    {
+        get
+        {
+            int sinceFall = (int)(_clock % ClocksPerViaCycle);
+            return sinceFall == 0 ? ClocksPerViaCycle : (2 * ClocksPerViaCycle) - sinceFall;
+        }
+    }
+
+    private BusResponse PeripheralResponse => BusResponse.Peripheral.Delayed(PeripheralClocks - ShortestCycle);
+
+    // The clocks to the end of the first slot a whole cycle fits before.
+    private int SlotWait => (int)((0u - (uint)_clock) & (MacVideo.SlotClocks - 1));
+
+    // The clocks beyond four to the end of the first second slot at least five clocks on.
+    private int SccWait
+    {
+        get
+        {
+            int start = (int)(_clock % SccSlotClocks);
+            int end = (start + SccShortestCycle + SccSlotClocks - 1) & ~(SccSlotClocks - 1);
+            return end - start - ShortestCycle;
+        }
+    }
+
+    // Runs the VIA to a clock, which for its own access is the start of the E cycle that ends with the access.
+    private void RunViaTo(ulong clock)
+    {
+        while (_nextVia <= clock)
+        {
+            _viaClock.Advance();
+            _nextVia += ClocksPerViaCycle;
+        }
+    }
+
+    // What drives the VIA's port B: the clock's data, the mouse's lines, idle, and horizontal blanking.
+    private byte PortB =>
+        (byte)(0xFF ^ (_clockOutput ? 0 : ClockData) ^ (Video.HorizontalBlank ? 0 : HorizontalBlank));
+
+    private static bool IsPeripheral(uint address) => (address & AddressMask) >> 21 == 7;
+
+    // The registers of the VIA and the disk controller are on A9-A12.
+    private static int Register(uint address) => (int)(address >> RegisterShift) & 0xF;
+
+    // The low half of the bus at an address with VPA: the phase bit, in step, on D0 while A19 is low.
+    private static byte LowByte(uint address) => (address & A19) == 0 ? (byte)0xFE : (byte)0xFF;
+
+    private int RamIndex(uint address) => (int)address & (_ram.Length - 2);
+
+    private int RomIndex(uint address) => (int)address & (_rom.Length - 2);
+
+    private ushort ReadScc(uint address, M68000DataStrobes strobes)
+    {
+        if ((strobes & M68000DataStrobes.Lower) != 0)
+        {
+            Scc.Reset();
+            return Undriven;
+        }
+
+        bool channelB = (address & SccChannelA) == 0;
+        byte value = (address & SccData) == 0 ? Scc.ReadControl(channelB) : Scc.ReadData(channelB);
+        return (ushort)((value << 8) | 0xFF);
+    }
+
+    private void WriteScc(uint address, byte value)
+    {
+        if ((address & A21) == 0)
+        {
+            Scc.Reset();
+            return;
+        }
+
+        bool channelB = (address & SccChannelA) == 0;
+        if ((address & SccData) == 0) { Scc.WriteControl(channelB, value); }
+        else { Scc.WriteData(channelB, value); }
+    }
+
+    // Takes the VIA's outputs to what they drive.
+    private void OutputsChanged()
+    {
+        byte a = Via.PortAOutput;
+        byte b = Via.PortBOutput;
+        uint outputs = (uint)(a | (b << 8));
+        if (outputs == _outputs) { return; }
+        _outputs = outputs;
+        IsOverlaid = (a & OverlayOn) != 0;
+        Video.ShowsAlternateScreen = (a & AlternateScreenOff) == 0;
+        Video.ReadsAlternateSound = (a & AlternateSoundOff) == 0;
+
+        RealTimeClock.Enabled = (b & ClockDisable) == 0;
+        if (!RealTimeClock.Enabled) { _clockOutput = true; }
+        bool clock = (b & ClockClock) != 0;
+        if (clock == _clockLine) { return; }
+        _clockLine = clock;
+
+        // The clock takes a bit as its clock rises and gives the next as it falls.
+        if (clock) { RealTimeClock.ClockIn((b & ClockData) != 0); }
+        else { _clockOutput = RealTimeClock.ClockOut(); }
+    }
+}

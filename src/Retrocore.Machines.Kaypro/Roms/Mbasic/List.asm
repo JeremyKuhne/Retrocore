@@ -436,7 +436,7 @@ FN_PEEK:
     CALL FRQINT                     ; HL = the address
     CALL PRODIR
     LD A,[HL]
-    JP SNGFLT                       ; A to FAC
+    JP ReturnByte                   ; A to FAC
 
 ;; Runs POKE, storing a byte at an address.
 ;; In:    HL = the text after POKE
@@ -447,7 +447,7 @@ ST_POKE:
     CALL PRODIR
     CALL SYNCHR
     .byte ','
-    CALL GETBYT                     ; A = the byte
+    CALL EvaluateByte               ; A = the byte
     POP DE
     LD [DE],A
     RET
@@ -456,7 +456,7 @@ ST_POKE:
 ;; In:    HL = the text
 ;; Out:   DE = the address, HL = the text after the expression
 FRMQNT:
-    CALL FRMEVL
+    CALL EvaluateExpression
     PUSH HL
     CALL FRQINT
     EX DE,HL                        ; DE = the address
@@ -472,7 +472,7 @@ FRMQNT:
 FRQINT:
     LD BC,FN_CINT                   ; FRCINT when done
     PUSH BC
-    CALL GETYPR
+    CALL TestValueType
     RET M                           ; an integer already
     LD A,[FAC]                      ; FAC's exponent
     CP $90                          ; 32768 to 65535?

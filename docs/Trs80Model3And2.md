@@ -64,7 +64,7 @@ which `INKEY$` then gets.
 **Disks.** The FD1793 is the Model I's controller in WD179x mode: both densities, 179x step rates and record types. A
 drive select with bit 6 set holds the Z80 in WAIT until the controller asks for data or finishes, as Model III DOSes
 use for double density. Either ends the wait until drive select sets it again, so the NMI handler's read of the
-status after INTRQ, which clears INTRQ, is not held: the ROM's boot reads the boot sector this way. Selecting a drive runs the motors for 3 seconds. Four drives take JV1, JV3, DMK, IMD or Teledisk (TD0) images
+status after INTRQ, which clears INTRQ, is not held: the ROM's boot reads the boot sector this way. Selecting a drive runs the motors for 3 seconds. Four drives take JV1, JV3, DMK, IMD, Teledisk (TD0) or A2R images
 (see [Disk images](#disk-images)).
 
 **Cassette.** Tapes play and record from CAS images through port `$FF`, with the motor on port `$EC` bit 1, at either
@@ -275,7 +275,7 @@ IORQ, data, IEI and IEO lines on such sequences.
 
 ## Disk images
 
-These machines, like the Model I, read five formats, by extension or, for `.dsk`, by contents:
+These machines, like the Model I, read six formats, by extension or, for `.dsk`, by contents:
 
 | Format | Notes |
 | --- | --- |
@@ -284,12 +284,24 @@ These machines, like the Model I, read five formats, by extension or, for `.dsk`
 | DMK | Raw tracks with their ID marks' offsets, single and double density. |
 | IMD | ImageDisk, the usual format for Model II disks: FM and MFM, compressed, deleted and bad sectors. |
 | TD0 | Teledisk, read only: normal (`TD`) and packed with Teledisk 2's advanced compression (`td`), its comment, raw, pattern and run-length sectors, FM and MFM, deleted and bad sectors. A sector skipped as unused or with no data field is left off its track, and one Teledisk read twice over a turn is kept once. A disk read from one saves as another format, such as IMD. |
+| A2R | Applesauce flux captures, versions 2 and 3, read only (see below). A disk read from one saves as another format, such as DMK. |
 
-A changed disk saves to its image in its own format, but for a Teledisk image, which is read only. Any disk saves as DMK,
+A changed disk saves to its image in its own format, but for a Teledisk or A2R image, which is read only. Any disk saves as DMK,
 and as JV3 or IMD, and on the Model III and 4 as JV1 (`.dsk`, `.jv1`), where it fits
 ([Devices.md](Devices.md#the-debug-protocol)). A DMK or IMD image keeps its layout: its tracks, gaps and ID offsets, or
 its comment, modes and compression, so an unchanged disk saves byte for byte. A new IMD image is at 250 kbps, or at 500
 kbps, an 8-inch drive's, when a track holds more than a 5¼-inch track does.
+
+An A2R image holds the times between flux transitions, several revolutions of each track, as an Applesauce read the
+disk (the [A2R 2.x](https://applesaucefdc.com/a2r2-reference/) and [3.x](https://applesaucefdc.com/a2r/) references).
+`A2rFormat` finds in them what a Western Digital controller reads, as the FD1771 and FD179x data sheets define it: FM
+and MFM address marks, ID fields and data fields with their CRCs, in FM at 4 and 2 microsecond cells and MFM at 2 and 1,
+so a track may mix densities. A sector is the first copy, in any revolution, whose data CRC matched; when none did,
+the data most revolutions read, with a CRC error. An ID field no revolution read with a good CRC, or with no data field
+after it, is left out. A drive stepped in quarter tracks, an Apple drive's, gives each whole track; captures between
+tracks are skipped. Only LDOS 5.3.1's single-density Model I disk, an Apple drive's capture, has been read from a real
+image (`Trs80RomTests.LdosBootsFromAnA2rFluxImage`); MFM and version 3 images are tested only on flux built from the
+documents, and 8-inch images not at all.
 
 ## DOSes
 

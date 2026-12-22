@@ -11,6 +11,13 @@
 ; BASIC
 ; ---------------------------------------------------------------------------------------------------------------------
 
+;; What kind of value an expression has, and which kind <ROUTINE_EVALUATE> is to accept.
+;; Also: VALTYP (BB13)
+ValueType = $07
+
+;; <ValueType> for a string.
+VALUE_TYPE_STRING = $FF
+
 ;; How a variable is looked up: 0 takes subscripts, and <WHOLE_ARRAY> takes a name alone as an array's.
 ;; Also: SUBFLG (BB13)
 SubscriptMode = $0A
@@ -19,9 +26,29 @@ SubscriptMode = $0A
 ;; entry.
 WHOLE_ARRAY = $40
 
+;; How far <ROUTINE_OPEN_GAP> or <ROUTINE_CLOSE_GAP> moves memory, with its X-byte at <MoveDistanceXByte>.
+;; Also: DELTA (BB13)
+MoveDistance = $15
+
 ;; A pointer, with its X-byte at <Pointer1XByte>.
 ;; Also: INDEX1 (BB13), INDEX (BB13)
 Pointer1 = $35
+
+;; The program's first line, with its X-byte at <ProgramStartXByte>; the byte before it is 0.
+;; Also: TXTTAB (BB13)
+ProgramStart = $39
+
+;; The number of the line running; its high byte is $FF for a statement typed without a line number.
+;; Also: CURLIN (BB13)
+CurrentLine = $4B
+
+;; Where the program stopped, for `CONT`, with an X-byte.
+;; Also: OLDTXT (BB13)
+StoppedText = $4F
+
+;; Where `READ` takes its next value, with an X-byte.
+;; Also: DATPTR (BB13)
+DataPointer = $53
 
 ;; The variable a string is assigned to, with its X-byte at <AssignedVariableXByte>.
 ;; Also: FORPNT (BB13)
@@ -31,8 +58,9 @@ AssignedVariable = $57
 ;; Also: LOWTR (BB13)
 SourceStart = $67
 
-;; Two bytes of BASIC's accumulator, which a procedure can use, but not between <ROUTINE_COPY_TEXT>, which leaves the
-;; string there, and <ROUTINE_ASSIGN_STRING>.
+;; Two bytes of BASIC's accumulator, which a procedure can use, but not between <ROUTINE_COPY_TEXT> and
+;; <ROUTINE_ASSIGN_STRING>, or <ROUTINE_EVALUATE> and <ROUTINE_FREE_STRING>: the first of each leaves the address of a
+;; string's descriptor there.
 ;; Also: FACMO (BB13)
 FacMantissa3 = $6C
 
@@ -43,6 +71,14 @@ StringPointer = $7B
 ;; A byte of BASIC's that a procedure can use.
 ;; Also: TEMPFOR (BB13)
 ForVariableType = $8A
+
+;; Where `ON ERR` goes, with an X-byte.
+;; Also: ERRTO (BB13)
+OnErrorText = $8B
+
+;; The statement the last error happened in, with an X-byte.
+;; Also: ERRPOS (BB13)
+ErrorText = $92
 
 ;; The text BASIC reads next, with its X-byte at <TextPointerXByte>.
 ;; Also: TXTPTR (BB13)
@@ -65,9 +101,25 @@ ReferencePointers = $E8
 ;; Also: SYSPAG (BB13)
 X_BYTE_OFFSET = $1601
 
+;; The lowest high byte of a pointer with an X-byte.
+;; Also: MINPG (BB13)
+POINTER_PAGE_FIRST = 2
+
+;; One past the highest high byte of a pointer with an X-byte.
+;; Also: MAXPG (BB13)
+POINTER_PAGE_LIMIT = $82
+
+;; <MoveDistance>'s X-byte.
+;; Also: DELTAB (BB13)
+MoveDistanceXByte = MoveDistance+X_BYTE_OFFSET
+
 ;; <Pointer1>'s X-byte.
 ;; Also: INDEX1B (BB13), INDEXB (BB13)
 Pointer1XByte = Pointer1+X_BYTE_OFFSET
+
+;; <ProgramStart>'s X-byte.
+;; Also: TXTTABB (BB13)
+ProgramStartXByte = ProgramStart+X_BYTE_OFFSET
 
 ;; <AssignedVariable>'s X-byte.
 ;; Also: FORPNTB (BB13)
@@ -76,6 +128,10 @@ AssignedVariableXByte = AssignedVariable+X_BYTE_OFFSET
 ;; <SourceStart>'s X-byte.
 ;; Also: LOWTRB (BB13)
 SourceStartXByte = SourceStart+X_BYTE_OFFSET
+
+;; <FacMantissa3>'s X-byte, when the two bytes hold the address of a string's descriptor.
+;; Also: FACMOB (BB13)
+FacMantissa3XByte = FacMantissa3+X_BYTE_OFFSET
 
 ;; <StringPointer>'s X-byte.
 ;; Also: STRNG1B (BB13)
@@ -89,8 +145,36 @@ TextPointerXByte = TextPointer+X_BYTE_OFFSET
 ;; Also: BANKPNTB (BB13)
 ReferencePointersXByte = ReferencePointers+X_BYTE_OFFSET
 
+;; The start of the memory SOS gave BASIC for programs, with its X-byte at <SegmentStartXByte>.
+;; Also: RAMLOC (BB13)
+SegmentStart = $1E07
+
+;; <SegmentStart>'s X-byte.
+;; Also: RAMLOCB (BB13)
+SegmentStartXByte = $1E09
+
+;; The control blocks of the files a program opens, <FILE_CONTROL_BLOCK_SIZE> bytes each from file 1's, with SOS's
+;; reference number first in each.
+;; Also: FCB (BB13)
+FileControlBlocks = $1E6B
+
+;; The size of a file's control block.
+;; Also: FCBLEN (BB13)
+FILE_CONTROL_BLOCK_SIZE = 14
+
+;; Evaluates the expression <TextPointer> is at, which must be of <ValueType>'s kind, and passes it.
+ROUTINE_EVALUATE = 0
+
 ;; Finds the variable whose name <TextPointer> is at, making it when it does not exist.
 ROUTINE_FIND_VARIABLE = 1
+
+;; Moves the memory from <SourceStart> to the end of the variables up by <MoveDistance>, and the pointers to the arrays
+;; and variables with it.
+ROUTINE_OPEN_GAP = 2
+
+;; Moves the memory from <Pointer1> to the end of the variables down to <SourceStart>, and adds <MoveDistance>, which is
+;; negative, to the pointers to the arrays and variables.
+ROUTINE_CLOSE_GAP = 3
 
 ;; Finds the string whose descriptor <Pointer1> points to: A = its length, <Pointer1> = its text.
 ROUTINE_FIND_STRING = 13
@@ -98,8 +182,14 @@ ROUTINE_FIND_STRING = 13
 ;; Ends the statement with error X, an ERROR_ value.
 ROUTINE_REPORT_ERROR = 14
 
-;; Opens the file whose name <TextPointer> is at, a string in quotes, and checks its type: A = <OPEN_READ>, X = the
-;; type; it leaves the file's reference number in A.
+;; Ends the statement with the SOS error in A.
+ROUTINE_REPORT_SOS_ERROR = 15
+
+;; Frees the string <ROUTINE_EVALUATE> made, if it made one.
+ROUTINE_FREE_STRING = 20
+
+;; Opens the file whose name <TextPointer> is at, a string, and checks its type: A = <OPEN_READ> or
+;; <OPEN_AS_ALLOWED>, X = the type; it leaves the file's reference number in A.
 ROUTINE_OPEN_FILE = 22
 
 ;; Copies the Y characters at <StringPointer> into string space.
@@ -111,9 +201,16 @@ ROUTINE_ASSIGN_STRING = 34
 ;; <ROUTINE_OPEN_FILE>'s access: only to read.
 OPEN_READ = 1
 
+;; <ROUTINE_OPEN_FILE>'s access: what the file allows, making the file if there is none.
+OPEN_AS_ALLOWED = 0
+
 ;; BASIC's OUT OF DATA error.
 ;; Also: ERROD (BB13)
 ERROR_OUT_OF_DATA = 4
+
+;; BASIC's ILLEGAL QUANTITY error.
+;; Also: ERRFC (BB13)
+ERROR_ILLEGAL_QUANTITY = 5
 
 ;; BASIC's BAD SUBSCRIPT error.
 ;; Also: ERRBS (BB13)
@@ -126,6 +223,10 @@ ERROR_TYPE_MISMATCH = 16
 ; ---------------------------------------------------------------------------------------------------------------------
 ; The machine and SOS
 ; ---------------------------------------------------------------------------------------------------------------------
+
+;; The pages of memory set aside for graphics from the start of bank 0, SOS's GRSIZE, which the
+;; .GRAFIX driver checks its modes against.
+GraphicsMemoryPages = $1907
 
 ;; Which bank of memory shows at $2000-$9FFF: the module's own while its code runs.
 BankRegister = $FFEF
@@ -162,13 +263,29 @@ SOS_DEVICE_INFORMATION = $85
 ;; Also: SVLM (BB13)
 SOS_VOLUME = $C5
 
+;; SOS's NEWLINE call: makes reads from a file stop at a character, or not.
+;; Also: SNWL (BB13)
+SOS_NEWLINE = $C9
+
+;; SOS's call that opens a file and gives its reference number.
+;; Also: SOPN (BB13)
+SOS_OPEN = $C8
+
 ;; SOS's READ call: reads from an open file.
 ;; Also: SRED (BB13)
 SOS_READ = $CA
 
+;; SOS's call that writes to an open file.
+;; Also: SWRT (BB13)
+SOS_WRITE = $CB
+
 ;; SOS's call that closes a file.
 ;; Also: SCLS (BB13)
 SOS_CLOSE = $CC
+
+;; SOS's SET_MARK call: moves to a place in a file.
+;; Also: SSTM (BB13)
+SOS_SET_MARK = $CE
 
 ;; SOS's error for a device that is not open, its XNOTOPEN.
 SOS_ERROR_NOT_OPEN = $23
@@ -216,4 +333,14 @@ SOS_ERROR_NO_DRIVE = $28
     .assert .strlen(name) = 8, "A linker record's name has 8 characters."
     .byte name, $0B, 0
     .word number, words, 0
+.endmacro
+
+;; A linker record: a function `EXFN%.` can call, with no arguments.
+;; Parameters:
+;;   name = its name, 8 characters with spaces at the end
+;;   number = its number, from 1
+.macro FunctionRecord name, number
+    .assert .strlen(name) = 8, "A linker record's name has 8 characters."
+    .byte name, $0C, 0
+    .word number, 0, 0
 .endmacro

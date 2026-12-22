@@ -1,0 +1,222 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Chips;
+using Retrocore.Media;
+
+namespace Retrocore.Machines.Apple2gs;
+
+/// <summary>
+///  The drives on the disk port, which the IWM drives: two 5.25-inch ones and two 3.5-inch ones.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Bit 6 of the Disk Interface register gives the port to the 3.5-inch drives, and bit 7 is their SEL line [1 ch.
+///   7], by the numbers of <c>docs/backlog/AppleIIgs.md</c>. A 5.25-inch drive's stepper is on the four phases, and its
+///   write protection on SENSE, which phase 1 also sets, as on the Disk II's card. It reads and writes only while it is
+///   enabled, but its disk is taken to stand still in between.
+///  </para>
+///  <para>
+///   An Apple 3.5 Drive has a chip between the port and Sony's drive, the DSIC, that keeps the drive enabled, and so its
+///   motor on, for a second after it is deselected, or until another drive is selected. A strobe reaches the drive only
+///   while it is selected. The schematics of the chip (<c>apple-3.5-drive-schematic</c>) are Apple's of 1985, which
+///   times the second with a 74LS123, 220 kilohms and 10 microfarads, and Sony's gate array of 1986, whose counter is
+///   reset while the drive is selected, so that the second starts again each time. The array is followed, with the
+///   74LS123's time, as the rate of its clock is not given.
+///  </para>
+/// </remarks>
+public sealed class DiskPort : IIwmDrives
+{
+    /// <summary>
+    ///  The 5.25-inch drives.
+    /// </summary>
+    public const int Drives525 = 2;
+
+    // The IWM's clock, 7.159 MHz.
+    private static readonly ClockRate s_clock = new(Numerator: 78_750_000, Denominator: 11);
+
+    // 0.45 times 220 kilohms times 10 microfarads, 0.99 second.
+    private const ulong HoldClocks = 7_087_500;
+
+    private const int Strobe = 8;
+
+    private readonly DiskIIDrive[] _drives = [new(), new()];
+    private readonly SonyDrive[] _drives35 = [new(s_clock), new(s_clock)];
+    private readonly Iwm _iwm;
+    private readonly Func<ulong> _now;
+    private bool _is35;
+    private bool _select;
+    private int _phases;
+    private int _enabled;
+
+    // The 3.5-inch drive that is on, though it may be deselected, and how long for in that case.
+    private SonyDrive? _on;
+    private ulong _hold;
+
+    /// <summary>
+    ///  Creates the port's drives, and puts them on the IWM.
+    /// </summary>
+    /// <param name="iwm">The IWM.</param>
+    /// <param name="now">Gives the time in the IWM's clocks.</param>
+    internal DiskPort(Iwm iwm, Func<ulong> now)
+    {
+        _iwm = iwm;
+        _now = now;
+        iwm.Drives = this;
+    }
+
+    /// <inheritdoc/>
+    public bool Sense
+    {
+        get
+        {
+            if (Enabled35 is { } sony) { return sony.Sense; }
+            return Enabled is not { } drive || (_phases & 2) != 0 || (drive.Media?.IsWriteProtected ?? true);
+        }
+    }
+
+    /// <summary>
+    ///  Gets a 3.5-inch drive, turned to the present.
+    /// </summary>
+    /// <param name="drive">The drive, 1 or 2.</param>
+    /// <returns>The drive.</returns>
+    public SonyDrive Drive35(int drive)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(drive, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(drive, _drives35.Length);
+        _iwm.Run(_now());
+        _drives35[drive - 1].Store();
+        return _drives35[drive - 1];
+    }
+
+    /// <summary>
+    ///  Puts a disk in a 5.25-inch drive, in place of any there.
+    /// </summary>
+    /// <param name="drive">The drive, 1 or 2.</param>
+    /// <param name="disk">The disk.</param>
+    public void Mount525(int drive, WozDisk disk)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        DiskIIDrive target = GetDrive(drive);
+        _iwm.Run(_now());
+        target.SetMedia(disk);
+    }
+
+    /// <summary>
+    ///  Takes the disk out of a 5.25-inch drive, with any changes unsaved.
+    /// </summary>
+    /// <param name="drive">The drive, 1 or 2.</param>
+    /// <returns>The disk, or null for an empty drive.</returns>
+    public WozDisk? Eject525(int drive)
+    {
+        DiskIIDrive target = GetDrive(drive);
+        _iwm.Run(_now());
+        WozDisk? disk = target.Media;
+        target.SetMedia(media: null);
+        return disk;
+    }
+
+    /// <summary>
+    ///  Gets a 5.25-inch drive's track, in quarters.
+    /// </summary>
+    /// <param name="drive">The drive, 1 or 2.</param>
+    /// <returns>The quarter track.</returns>
+    public int QuarterTrack(int drive) => GetDrive(drive).QuarterTrack;
+
+    /// <summary>
+    ///  Gives the port to the 3.5-inch drives or the 5.25-inch ones.
+    /// </summary>
+    /// <param name="is35">Whether it is the 3.5-inch drives.</param>
+    /// <param name="select">Their SEL line.</param>
+    internal void Select(bool is35, bool select)
+    {
+        if (is35 == _is35 && select == _select) { return; }
+        _iwm.Run(_now());
+        if (is35 != _is35) { Enabled?.EndWrite(); }
+        _is35 = is35;
+        _select = select;
+        SetLines();
+    }
+
+    /// <inheritdoc/>
+    public void SetLines(int phases, int drive)
+    {
+        if (drive != _enabled) { Enabled?.EndWrite(); }
+        _phases = phases;
+        _enabled = drive;
+        SetLines();
+    }
+
+    /// <inheritdoc/>
+    public int Read(int clocks, out bool pulse)
+    {
+        SonyDrive? sony = Enabled35;
+        pulse = false;
+        int turned = sony?.Read(clocks, out pulse) ?? Enabled?.Read(clocks, out pulse) ?? clocks;
+        WaitOthers(sony, (ulong)turned);
+        return turned;
+    }
+
+    /// <inheritdoc/>
+    public void Write(int clocks, bool transition)
+    {
+        SonyDrive? sony = Enabled35;
+        sony?.Write(clocks, transition);
+        Enabled?.Write(clocks, transition);
+        WaitOthers(sony, (ulong)clocks);
+    }
+
+    /// <inheritdoc/>
+    public void Wait(ulong clocks)
+    {
+        if (_on is not null)
+        {
+            ulong held = Math.Min(clocks, _hold);
+            WaitOthers(enabled: null, held);
+            clocks -= held;
+            _hold -= held;
+            if (_hold > 0) { return; }
+            _on = null;
+            SetLines();
+        }
+
+        WaitOthers(enabled: null, clocks);
+    }
+
+    private void WaitOthers(SonyDrive? enabled, ulong clocks)
+    {
+        foreach (SonyDrive drive in _drives35)
+        {
+            if (drive != enabled) { drive.Wait(clocks); }
+        }
+    }
+
+    private DiskIIDrive? Enabled => _is35 || _enabled == 0 ? null : _drives[_enabled - 1];
+
+    private SonyDrive? Enabled35 => !_is35 || _enabled == 0 ? null : _drives35[_enabled - 1];
+
+    private void SetLines()
+    {
+        Enabled?.Attract((byte)_phases);
+        SonyDrive? enabled = Enabled35;
+        if (_enabled != 0)
+        {
+            _on = enabled;
+            _hold = HoldClocks;
+        }
+
+        foreach (SonyDrive drive in _drives35)
+        {
+            drive.SetLines(drive == enabled ? _phases : _phases & ~Strobe, _select, enabled: drive == _on);
+        }
+    }
+
+    private DiskIIDrive GetDrive(int drive)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(drive, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(drive, Drives525);
+        return _drives[drive - 1];
+    }
+}

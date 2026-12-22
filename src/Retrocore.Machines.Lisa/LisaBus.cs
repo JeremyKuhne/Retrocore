@@ -184,8 +184,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Floppy = new LisaFloppyController(floppyRom, floppyStateProm, KeyboardVia, ParallelVia);
         long second = (long)LisaMachine.ClocksPerSecond;
         ProFile = new LisaProFilePort(ParallelVia, KeyboardVia, () => (long)_clock, ProFileActivityClocks, second);
-        SerialA = new LisaSerialPort(Scc, channelB: false);
-        SerialB = new LisaSerialPort(Scc, channelB: true);
+        SerialA = new(Scc, channelB: false, "serialA", "Serial port A", "RS-232 serial port");
+        SerialB = new(Scc, channelB: true, "serialB", "Serial port B", "RS-232 serial port");
         Scc.Transmitted = (channelB, value) => (channelB ? SerialB : SerialA).Send(value);
         Reset();
     }
@@ -253,12 +253,12 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// <summary>
     ///  Gets serial port A, the serial controller's channel A.
     /// </summary>
-    public LisaSerialPort SerialA { get; }
+    public SccSerialPort SerialA { get; }
 
     /// <summary>
     ///  Gets serial port B, the serial controller's channel B.
     /// </summary>
-    public LisaSerialPort SerialB { get; }
+    public SccSerialPort SerialB { get; }
 
     /// <summary>
     ///  Gets the I/O board's and the keyboard's COPs, which run from power-up; the 68000 waits in reset until

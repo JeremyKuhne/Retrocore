@@ -120,7 +120,7 @@ DISPI:
     CALL INCHRI
     OR A
     JP Z,DISPI                      ; Control-O returns zero: wait for a real key
-    CALL MAKUPS                     ; raise a lowercase letter to a capital
+    CALL ReadUppercase::Convert     ; raise a lowercase letter to a capital
     SUB '0'                         ; digit keys build a repeat count
     JP C,NOTDGI
     CP 10
@@ -157,7 +157,7 @@ NTZERD:
     JP Z,SPED
     CP 'a'-'0'
     JP C,NOTLW4
-    SUB 'a'-'A'                     ; fold a lowercase command to its capital (MAKUPS has already)
+    SUB 'a'-'A'                     ; meant for lowercase, which is a capital by now: only { and up
 NOTLW4:
     CP 'Q'-'0'                      ; Q quits without changes
     JP Z,QED
@@ -495,7 +495,7 @@ QED:
 ;; Errors: FC (5) for an empty format, a format without fields, or a field over 24 digits; SN (2) for a bad
 ;;          separator; TM (13) for a format or string field that is not a string
 PRINUS:
-    CALL FRMCHK                     ; evaluate the format string
+    CALL EvaluateExpression::AfterCharacter ; evaluate the format string
     CALL CHKSTR                     ; it must be a string
     CALL SYNCHR                     ; check for the semicolon
     .byte ';'
@@ -711,7 +711,7 @@ ENDNUM:
     JP Z,FLDFIN                     ; no value left: finish the statement
     PUSH BC                         ; save the digit counts and flags
     PUSH DE
-    CALL FRMEVL                     ; evaluate the value to print
+    CALL EvaluateExpression         ; evaluate the value to print
     POP DE
     POP BC
     PUSH BC
@@ -810,7 +810,7 @@ ISSTR1:
     POP AF                          ; zero when no values remain
     JP Z,FLDFIN                     ; nothing left to print
     PUSH BC                         ; save the counts
-    CALL FRMEVL                     ; evaluate the value to print
+    CALL EvaluateExpression         ; evaluate the value to print
     CALL CHKSTR                     ; it must be a string
     POP BC
     PUSH BC

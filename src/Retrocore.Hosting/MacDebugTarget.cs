@@ -11,8 +11,8 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs a Macintosh 128K or 512K: its 68000 and memory, the screen, the keyboard, the mouse, the 400K floppy drives,
-///  the serial ports and the clock with its parameter RAM.
+///  Debugs a Macintosh 128K, 512K or Plus: its 68000 and memory, the screen, the keyboard, the mouse, the floppy
+///  drives, the Plus's SCSI hard disks, the serial ports and the clock with its parameter RAM.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -26,9 +26,11 @@ internal sealed partial class MacDebugTarget
     private static readonly DebugRegisters s_registers = new(M68000Isa.Description);
 
     private const string LowMemorySource = "LowMemory.asm";
+    private const string LowMemory128KRomSource = "LowMemory128KRom.asm";
 
-    // Where the 64K ROM puts the system heap, after its globals and the trap table.
-    private const int LowMemorySize = 0xB00;
+    // Where the ROMs put the system heap, after their globals and the trap tables.
+    private const int HeapStart64KRom = 0xB00;
+    private const int HeapStart128KRom = 0x1400;
 
     private readonly MacintoshMachine _machine;
     private readonly byte[] _pixels;
@@ -44,6 +46,13 @@ internal sealed partial class MacDebugTarget
         : base(machine)
     {
         _machine = machine;
+        int heap = HasLargeRom ? HeapStart128KRom : HeapStart64KRom;
+        Regions =
+        [
+            new("Exception vectors", 0x0000, 0x100, "ram"),
+            new("System globals", 0x0100, heap - 0x100, "ram")
+        ];
+
         Stepper = new(new Core(machine), (address, _) => machine.Peek(address));
         _pixels = new byte[machine.Bus.Video.Width * machine.Bus.Video.Height * 4];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
@@ -114,8 +123,8 @@ internal sealed partial class MacDebugTarget
     /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
-    ///   Where the ROM reads a disk's boot blocks to: above the system's heap and the ROM's own stack, which goes down
-    ///   from <c>$FC00</c>, and below the 128K's screen.
+    ///   Where the 64K ROM reads a disk's boot blocks to: above the system's heap and the ROM's own stack, which goes
+    ///   down from <c>$FC00</c>, and below the 128K's screen. The Plus's stack goes down from the middle of its memory.
     ///  </para>
     /// </remarks>
     public override int DefaultLoadAddress => 0x01_0000;
@@ -138,14 +147,11 @@ internal sealed partial class MacDebugTarget
     ///  <para>
     ///   The 64K ROM's system keeps its globals from <c>$100</c> to <c>$AFF</c>, among them the trap dispatch table
     ///   from <c>$400</c> to <c>$7FF</c> (<em>Inside Macintosh</em>'s "Programming Macintosh Applications in Assembly
-    ///   Language", its figure of RAM's organization).
+    ///   Language", its figure of RAM's organization). The 128K ROM's keeps them to <c>$13FF</c>, with the Operating
+    ///   System's table from <c>$400</c> and the Toolbox's from <c>$C00</c> (Volume IV, "Using Assembly Language").
     ///  </para>
     /// </remarks>
-    public override IReadOnlyList<DebugRegion> Regions { get; } =
-    [
-        new("Exception vectors", 0x0000, 0x100, "ram"),
-        new("System globals", 0x0100, 0xA00, "ram")
-    ];
+    public override IReadOnlyList<DebugRegion> Regions { get; }
 
     /// <inheritdoc cref="IDeviceService.Requests"/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
@@ -193,13 +199,22 @@ internal sealed partial class MacDebugTarget
     ///  <para>
     ///   The SDK's equates of the system's low-memory globals, <c>LowMemory.asm</c> in the <c>Macintosh</c> folder (or
     ///   in <paramref name="directory"/> itself), name them once the ROM turns the overlay off, which puts RAM there.
+    ///   <c>LowMemory128KRom.asm</c> has the ones that only the 128K ROM keeps.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string root = directory ?? SdkModules.RomDirectory;
-        string direct = Path.Join(root, LowMemorySource);
-        string source = File.Exists(direct) ? direct : Path.Join(root, "Macintosh", LowMemorySource);
+        AddLowMemory(debug, root, LowMemorySource);
+        if (HasLargeRom) { AddLowMemory(debug, root, LowMemory128KRomSource); }
+    }
+
+    private bool HasLargeRom => _machine.Model.RomSize == 0x2_0000;
+
+    private void AddLowMemory(DebugInfo debug, string root, string name)
+    {
+        string direct = Path.Join(root, name);
+        string source = File.Exists(direct) ? direct : Path.Join(root, "Macintosh", name);
         if (!File.Exists(source)) { return; }
 
         AssemblyResult result = AssembleLowMemory(source);
@@ -212,12 +227,12 @@ internal sealed partial class MacDebugTarget
     }
 
     /// <summary>
-    ///  Assembles the SDK's equates of low memory, which give no code.
+    ///  Assembles the SDK's equates of low memory, which give no code, so any space that holds both sources' will do.
     /// </summary>
-    /// <param name="path">The <c>LowMemory.asm</c> source.</param>
+    /// <param name="path">The <c>LowMemory.asm</c> or <c>LowMemory128KRom.asm</c> source.</param>
     /// <returns>The assembly, successful or not.</returns>
     internal static AssemblyResult AssembleLowMemory(string path) =>
-        LisaDebugTarget.AssembleChip(path, origin: 0, LowMemorySize);
+        LisaDebugTarget.AssembleChip(path, origin: 0, HeapStart128KRom);
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
@@ -263,7 +278,7 @@ internal sealed partial class MacDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Writes the clock chip's 20 bytes of parameter RAM to the launch's <c>parameterMemory</c> file, as the battery
+    ///   Writes the clock chip's parameter RAM to the launch's <c>parameterMemory</c> file, as the battery
     ///   keeps them while the Macintosh is off: to a file beside it first, then over it, so a save that fails leaves
     ///   the file as it was.
     ///  </para>
@@ -296,54 +311,87 @@ internal sealed partial class MacDebugTarget
     }
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>
-    public override IReadOnlyList<HardwareRow> Hardware() =>
-    [
-        new("model", "Model", _machine.Model.Name, "Apple's Macintosh of 1984: a 68000 at 7.8336 MHz."),
-        new(
-            "rom",
-            "ROM",
-            _machine.Model == MacModel.Mac128K ? "342-0220-A and 342-0221-A" : "342-0220-B and 342-0221-B",
-            "MAME's mac128k or mac512k set, from romDirectory, RETROCORE_MAC_ROMS or the cache's mac-roms/extract "
-                + "folder."),
-        new(
-            "memory",
-            "Memory",
-            $"{_machine.Model.RamSize / 1024} KB",
-            "RAM, which the screen and the sound are read from too."),
-        new(
-            "chips",
-            "Peripherals",
-            "A 6522 VIA, a Z8530 SCC, an IWM and Apple's clock chip",
-            "The VIA talks to the keyboard and the clock; the SCC runs the serial ports and takes the mouse's "
-                + "interrupts, and the IWM the floppy drives."),
-        new(
-            "sound",
-            "Sound",
-            SoundMode == "off" ? "off" : "speaker",
-            "The launch's sound option: the sound buffer's 370 samples a frame, at the volume on the VIA's PA0-PA2."),
-        new(
-            "disk",
-            "Floppy drives",
-            _machine.Bus.Drives.HasExternal ? "Internal and external, 400K" : "Internal, 400K",
-            "Each takes a DiskCopy 4.2 image of a 400K disk, with the disks option; the externalDrive option plugs "
-                + "in the external one, as a second disk does.",
-            _machine.Bus.Drives.HasExternal
-                ? [_machine.Bus.Drives.Internal.Id, _machine.Bus.Drives.External.Id]
-                : [_machine.Bus.Drives.Internal.Id]),
-        new(
-            "serial",
-            "Serial ports",
-            "Modem and printer, on the Z8530's channels A and B",
-            "Each port sends to a file named with Record, holding what it sends until there is one, and takes what "
-                + "the host sends at its rate.",
-            [_machine.Bus.ModemPort.Device.Id, _machine.Bus.PrinterPort.Device.Id]),
-        new(
-            "parameterMemory",
-            "Parameter memory",
-            _parameterMemoryPath ?? "none",
-            "The launch's parameterMemory option: the file that keeps the clock chip's 20 bytes of parameter RAM, the "
-                + "Control Panel's settings, between sessions, as the battery does; saved as the session ends.")
-    ];
+    public override IReadOnlyList<HardwareRow> Hardware()
+    {
+        bool hasScsi = _machine.Model.HasScsi;
+        string parameterBytes = _machine.Model.HasExtendedClock ? "256" : "20";
+        string kilobytes = _machine.Model.HasDoubleSidedDrives ? "800K" : "400K";
+        (string high, string low) = RomChips(_machine.Model);
+        List<HardwareRow> rows =
+        [
+            new(
+                "model",
+                "Model",
+                _machine.Model.Name,
+                $"Apple's Macintosh of {(hasScsi ? 1986 : 1984)}: a 68000 at 7.8336 MHz."),
+            new(
+                "rom",
+                "ROM",
+                $"{ChipName(high)} and {ChipName(low)}",
+                $"MAME's {_machine.Model.Id} set, from romDirectory, RETROCORE_MAC_ROMS or the cache's "
+                    + "mac-roms/extract folder."),
+            new(
+                "memory",
+                "Memory",
+                $"{_machine.Bus.Ram.Length / 1024} KB",
+                "RAM, which the screen and the sound are read from too."
+                    + (hasScsi ? " The launch's ramKilobytes option: 1024, 2048 or 4096." : "")),
+            new(
+                "chips",
+                "Peripherals",
+                hasScsi
+                    ? "A 6522 VIA, a Z8530 SCC, an IWM, an NCR 5380 and Apple's clock chip"
+                    : "A 6522 VIA, a Z8530 SCC, an IWM and Apple's clock chip",
+                "The VIA talks to the keyboard and the clock; the SCC runs the serial ports and takes the mouse's "
+                    + $"interrupts, and the IWM the floppy drives{(hasScsi ? ", and the 5380 the SCSI port" : "")}."),
+            new(
+                "sound",
+                "Sound",
+                SoundMode == "off" ? "off" : "speaker",
+                "The launch's sound option: the sound buffer's 370 samples a frame, at the volume on the "
+                    + "VIA's PA0-PA2."),
+            new(
+                "disk",
+                "Floppy drives",
+                $"{(_machine.Bus.Drives.HasExternal ? "Internal and external" : "Internal")}, {kilobytes}",
+                "Each takes a DiskCopy 4.2 image of a disk, or its data alone, with the disks option; the "
+                    + "externalDrive option plugs in the external one, as a second disk does.",
+                _machine.Bus.Drives.HasExternal
+                    ? [_machine.Bus.Drives.Internal.Id, _machine.Bus.Drives.External.Id]
+                    : [_machine.Bus.Drives.Internal.Id]),
+            new(
+                "serial",
+                "Serial ports",
+                "Modem and printer, on the Z8530's channels A and B",
+                "Each port sends to a file named with Record, holding what it sends until there is one, and takes what "
+                    + "the host sends at its rate.",
+                [_machine.Bus.ModemPort.Device.Id, _machine.Bus.PrinterPort.Device.Id]),
+            new(
+                "parameterMemory",
+                "Parameter memory",
+                _parameterMemoryPath ?? "none",
+                $"The launch's parameterMemory option: the file that keeps the clock chip's {parameterBytes} bytes of "
+                    + "parameter RAM, the Control Panel's settings, between sessions, as the battery does; saved as "
+                    + "the session ends.")
+        ];
+
+        if (hasScsi)
+        {
+            int disks = _machine.Bus.HardDisks.Count(disk => disk.Disk is not null);
+            rows.Insert(rows.FindIndex(row => row.Id == "disk") + 1, new(
+                "hardDisk",
+                "SCSI hard disks",
+                disks == 0 ? "none" : $"{disks}",
+                "The launch's hardDisks option: images of the disks' 512-byte blocks alone, by their SCSI IDs from 0. "
+                    + "The ROM starts from one when no floppy disk is in.",
+                [.. _machine.Bus.HardDisks.Select(disk => disk.Id)]));
+        }
+
+        return rows;
+    }
+
+    // A ROM chip's part number, as it is printed, from its file's name.
+    private static string ChipName(string file) => Path.GetFileNameWithoutExtension(file).ToUpperInvariant();
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
     public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;

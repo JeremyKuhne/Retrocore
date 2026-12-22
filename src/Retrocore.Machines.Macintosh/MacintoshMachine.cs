@@ -229,8 +229,8 @@ public sealed class MacintoshMachine
 
     /// <inheritdoc/>
     IReadOnlyList<IDevice> IMachine.Devices => Bus.Drives.HasExternal
-        ? [Bus.Drives.Internal, Bus.Drives.External, Bus.ModemPort.Device, Bus.PrinterPort.Device]
-        : [Bus.Drives.Internal, Bus.ModemPort.Device, Bus.PrinterPort.Device];
+        ? [Bus.Drives.Internal, Bus.Drives.External, .. Bus.HardDisks, Bus.ModemPort.Device, Bus.PrinterPort.Device]
+        : [Bus.Drives.Internal, .. Bus.HardDisks, Bus.ModemPort.Device, Bus.PrinterPort.Device];
 
     /// <inheritdoc/>
     void IMachine.StepCycle() => Step();

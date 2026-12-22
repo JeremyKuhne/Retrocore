@@ -14,15 +14,14 @@ namespace Retrocore.Machines.Macintosh;
 /// </summary>
 public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSource
 {
-    private const byte SingleSidedFormat = 0x02;
-    private const byte DoubleSidedFormat = 0x22;
+    private static readonly string[] s_formats = ["dc42", "image", "img", "dsk"];
 
     private static readonly BlankMedium s_blank = new()
     {
         Id = "400K",
         Label = "400K disk",
         Description = "One side, 800 sectors, for the Finder to initialize",
-        Formats = ["dc42", "image"]
+        Formats = s_formats
     };
 
     private static readonly BlankMedium s_blankDoubleSided = new()
@@ -30,7 +29,7 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
         Id = "800K",
         Label = "800K disk",
         Description = "Two sides, 1,600 sectors, for the Finder to initialize",
-        Formats = ["dc42", "image"]
+        Formats = s_formats
     };
 
     private readonly MacDrives _drives;
@@ -56,8 +55,8 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
             Name = name,
             Description = description,
             Controller = "IWM on the logic board",
-            Formats = ["dc42", "image"],
-            SaveFormats = ["dc42", "image"],
+            Formats = s_formats,
+            SaveFormats = s_formats,
             Operations = MediaOperations.Insert
                 | MediaOperations.Eject
                 | MediaOperations.WriteProtect
@@ -212,9 +211,9 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
             throw new ArgumentException($"{Info.Name} makes no {kind} blank.", nameof(kind));
         }
 
-        bool isDoubleSided = kind == s_blankDoubleSided.Id;
-        byte[] data = new byte[DiskCopyImage.SectorsPerSide * DiskCopyImage.SectorSize * (isDoubleSided ? 2 : 1)];
-        return DiskCopyImage.Create("Blank", data, [], isDoubleSided ? DoubleSidedFormat : SingleSidedFormat);
+        int sides = kind == s_blankDoubleSided.Id ? 2 : 1;
+        byte[] data = new byte[DiskCopyImage.SectorsPerSide * DiskCopyImage.SectorSize * sides];
+        return DiskCopyImage.Create("Blank", data, [], DiskCopyImage.MacintoshFormat(sides));
     }
 
     /// <summary>

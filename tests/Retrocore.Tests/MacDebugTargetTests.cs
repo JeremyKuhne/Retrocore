@@ -15,8 +15,9 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Macintosh 128K and 512K under the debugger: the launch from a folder of ROMs, stopping at the 68000's reset
-///  entry, breakpoints and the call stack in the ROM, programs in RAM, the disks, the clock and its parameter RAM. A
+///  The Macintosh 128K, 512K and Plus under the debugger: the launch from a folder of ROMs, stopping at the 68000's
+///  reset entry, breakpoints and the call stack in the ROM, programs in RAM, the disks, the clock and its parameter
+///  RAM. A
 ///  synthetic ROM stands in for Apple's in most tests; Apple's runs from MAME's sets (see <see cref="MacRoms"/>).
 /// </summary>
 [TestClass]
@@ -53,6 +54,7 @@ public sealed class MacDebugTargetTests
     [TestMethod]
     [DataRow("mac128k", "Macintosh 128K", 128)]
     [DataRow("mac512k", "Macintosh 512K", 512)]
+    [DataRow("macplus", "Macintosh Plus", 1024)]
     public void LaunchStopsAtTheResetEntry(string id, string name, int kilobytes)
     {
         string folder = RomFolder();
@@ -67,9 +69,17 @@ public sealed class MacDebugTargetTests
             target.CallStack.Depth().Should().Be(0);
             target.ContractModel.Should().Be(name);
             target.Machine.Bus.Ram.Length.Should().Be(kilobytes * 1024);
-            string[] rows = ["model", "rom", "memory", "chips", "sound", "disk", "serial", "parameterMemory"];
+            bool isPlus = id == "macplus";
+            string[] rows = isPlus
+                ? ["model", "rom", "memory", "chips", "sound", "disk", "hardDisk", "serial", "parameterMemory"]
+                : ["model", "rom", "memory", "chips", "sound", "disk", "serial", "parameterMemory"];
+
             target.Hardware().Select(row => row.Id).Should().Equal(rows);
-            target.Devices.Installed.Should().HaveCount(3, "the internal drive and the two ports");
+            target.Hardware()[2].Value.Should().Be($"{kilobytes} KB");
+            target.Devices.Installed.Should().HaveCount(
+                isPlus ? 4 : 3,
+                "the internal drive and the two ports, and the Plus's place for a hard disk");
+
             target.MachineState().String("machine").Should().Be(id);
             ((string?)target.DisplayState(running: false)["sound"]).Should().Be("speaker");
             target.Requests["retro/sound"](new() { ["mode"] = "off" }).String("mode").Should().Be("off");
@@ -156,6 +166,8 @@ public sealed class MacDebugTargetTests
             File.Delete(Path.Join(folder, "342-0221-b.u8d"));
             MacDebugTarget.MissingRoms("mac128k", args).Should().BeNull();
             MacDebugTarget.MissingRoms("mac512k", args).Should().Contain("342-0221-b.u8d is missing").And.NotEndWith(".");
+            File.Delete(Path.Join(folder, "342-0341-c.u6d"));
+            MacDebugTarget.MissingRoms("macplus", args).Should().Contain("342-0341-c.u6d is missing");
             args["roms"] = "sdk";
             MacDebugTarget.MissingRoms("mac128k", args).Should().StartWith("The Macintosh 128K needs its ROM");
 
@@ -284,6 +296,173 @@ public sealed class MacDebugTargetTests
     }
 
     /// <summary>
+    ///  The Plus takes 1, 2 or 4 MB of memory, and the 512K only its own.
+    /// </summary>
+    [TestMethod]
+    public void PlusTakesItsMemorySizes()
+    {
+        string folder = RomFolder();
+        try
+        {
+            JsonObject args = new() { ["machine"] = "macplus", ["romDirectory"] = folder, ["ramKilobytes"] = 4096 };
+            MacDebugTarget target = MacDebugTarget.Launch(args);
+            target.Machine.Bus.Ram.Length.Should().Be(4096 * 1024);
+            target.Hardware()[2].Value.Should().Be("4096 KB");
+
+            Action launch = () => MacDebugTarget.Launch(args);
+            args["ramKilobytes"] = 512;
+            launch.Should().Throw<ArgumentException>()
+                .WithMessage("The Macintosh Plus's ramKilobytes is 1024, 2048, 4096, not 512.");
+
+            args["machine"] = "mac512k";
+            args["ramKilobytes"] = 1024;
+            launch.Should().Throw<ArgumentException>().WithMessage("*is 512, not 1024.");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  <c>hardDisks</c> connects the Plus's hard disks by their SCSI IDs, an empty entry keeping its place; the media
+    ///  request ejects, inserts, locks and saves them by ID, and a file that is no disk's image is refused, as every
+    ///  hard disk is on a model without the port.
+    /// </summary>
+    [TestMethod]
+    public void HardDisksGoOnTheScsiPort()
+    {
+        string folder = RomFolder();
+        string first = Path.Join(folder, "first.hda"), second = Path.Join(folder, "second.img");
+        try
+        {
+            File.WriteAllBytes(first, new byte[8 * 512]);
+            File.WriteAllBytes(second, new byte[16 * 512]);
+            JsonObject args = new()
+            {
+                ["machine"] = "macplus",
+                ["romDirectory"] = folder,
+                ["hardDisks"] = new JsonArray(null, first)
+            };
+
+            MacDebugTarget target = MacDebugTarget.Launch(args);
+            IReadOnlyList<MacHardDisk> places = target.Machine.Bus.HardDisks;
+            places.Select(place => place.Id).Should().Equal("scsi0", "scsi1");
+            places.Select(place => place.BlockCount).Should().Equal(0, 8);
+            Disks(target.DeviceState()["media"]).Select(item => item.Bool("mounted")).Should().Equal(false, true);
+
+            JsonObject Request(string action, int drive, string? path = null, bool? writeProtected = null)
+            {
+                JsonObject request = new() { ["device"] = "hardDisk", ["drive"] = drive, ["action"] = action };
+                if (path is not null) { request["path"] = path; }
+                if (writeProtected is { } isLocked) { request["writeProtected"] = isLocked; }
+                return target.Requests["retro/media"](request);
+            }
+
+            Disks(Request("insert", drive: 0, second))[0].String("path").Should().EndWith("second.img");
+            places[0].Disk?.WriteBlock(3, [.. Enumerable.Repeat((byte)0x5A, 512)]);
+            Request("save", drive: 0);
+            File.ReadAllBytes(second)[(3 * 512)..(4 * 512)].Should().OnlyContain(value => value == 0x5A);
+            Request("writeProtect", drive: 0, writeProtected: true);
+            places[0].Disk?.IsWriteProtected.Should().BeTrue();
+            Request("eject", drive: 0);
+            places[0].Media.Should().BeNull();
+            ((Action)(() => Request("eject", drive: 2))).Should().Throw<ArgumentException>()
+                .WithMessage("There is no drive 2.");
+
+            Action launch = () => MacDebugTarget.Launch(args);
+            File.WriteAllBytes(first, new byte[700]);
+            launch.Should().Throw<InvalidDataException>().WithMessage("first.hda is not a hard disk's image*");
+            args["machine"] = "mac512k";
+            launch.Should().Throw<ArgumentException>().WithMessage("Only the Macintosh Plus has a SCSI port*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        static JsonNode?[] Disks(JsonNode? media) => [.. media.Array("hardDisks") ?? []];
+    }
+
+    /// <summary>
+    ///  A launch has the places on the SCSI port that its saved machine's media go in, whatever its own option gives.
+    /// </summary>
+    [TestMethod]
+    public void SavedHardDisksHaveTheirPlaces()
+    {
+        JsonObject saved = new()
+        {
+            ["media"] = new JsonObject { ["scsi0"] = null, ["scsi2"] = new JsonObject { ["path"] = "/disk.img" } }
+        };
+
+        JsonObject bare = new() { ["machine"] = "macplus" };
+        LaunchMedia.WithSaved(bare, saved)["hardDisks"]?.ToJsonString().Should().Be("[null,null,null]");
+        JsonObject one = new() { ["machine"] = "macplus", ["hardDisks"] = new JsonArray("a.img") };
+        LaunchMedia.WithSaved(one, saved)["hardDisks"]?.ToJsonString().Should().Be("[\"a.img\",null,null]");
+        saved["media"]?.AsObject().Remove("scsi2");
+        LaunchMedia.WithSaved(bare, saved).Should().BeSameAs(bare);
+    }
+
+    /// <summary>
+    ///  A floppy disk's data alone, 400K or 800K, is a disk whatever its file's name, and saves back as it was; a
+    ///  DiskCopy image named <c>.img</c> saves back as DiskCopy.
+    /// </summary>
+    [TestMethod]
+    public void RawFloppyImagesSaveBackRaw()
+    {
+        string folder = RomFolder();
+        string single = Path.Join(folder, "single.img"), both = Path.Join(folder, "both.dsk");
+        string diskCopy = Path.Join(folder, "copy.img");
+        try
+        {
+            byte[] data = new byte[800 * DiskCopyImage.SectorSize];
+            for (int i = 0; i < data.Length; i++) { data[i] = (byte)(i * 7); }
+            File.WriteAllBytes(single, data);
+            File.WriteAllBytes(both, new byte[2 * data.Length]);
+            File.WriteAllBytes(
+                diskCopy,
+                new DiskCopyCodec("DC42").Encode(DiskCopyImage.Create("", data, [], 0x02).Snapshot()).Bytes.ToArray());
+
+            MacDebugTarget target = MacDebugTarget.Launch(new()
+            {
+                ["machine"] = "macplus",
+                ["romDirectory"] = folder,
+                ["disks"] = new JsonArray(single, both)
+            });
+
+            MacDrives drives = target.Machine.Bus.Drives;
+            drives.Internal.Media?.Format.Should().Be("IMG");
+            drives.External.Media?.Format.Should().Be("DSK");
+            DiskCopyImage disk = Disk(drives.Internal);
+            disk.Data.ToArray().Should().Equal(data);
+            disk.WriteSector(0, 0, 5, new byte[DiskCopyImage.TagSize], new byte[DiskCopyImage.SectorSize]);
+            JsonObject save = new() { ["device"] = "disk", ["drive"] = 0, ["action"] = "save" };
+            target.Requests["retro/media"](save);
+            data.AsSpan(5 * DiskCopyImage.SectorSize, DiskCopyImage.SectorSize).Clear();
+            File.ReadAllBytes(single).Should().Equal(data);
+
+            target.Requests["retro/media"](new()
+            {
+                ["device"] = "disk",
+                ["drive"] = 0,
+                ["action"] = "insert",
+                ["path"] = diskCopy
+            });
+
+            Disk(drives.Internal).WriteSector(0, 0, 5, new byte[DiskCopyImage.TagSize], new byte[DiskCopyImage.SectorSize]);
+            target.Requests["retro/media"](save);
+            DiskCopyImage.Load(File.ReadAllBytes(diskCopy)).Data.ToArray().Should().Equal(data);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        static DiskCopyImage Disk(MacFloppyDrive drive) =>
+            drive.Medium as DiskCopyImage ?? throw new AssertFailedException("No disk.");
+    }
+
+    /// <summary>
     ///  Under the debug adapter, a breakpoint in the ROM stops inside a call the call stack follows back to its caller,
     ///  the video request gives the whole screen, and the mouse request moves the mouse.
     /// </summary>
@@ -337,12 +516,15 @@ public sealed class MacDebugTargetTests
     ///  looked for a disk, and runs from there.
     /// </summary>
     /// <param name="id">The machine.</param>
+    /// <param name="kilobytes">Its memory, or null for the model's own.</param>
     [TestMethod]
     [DataRow("mac128k")]
     [DataRow("mac512k")]
-    public void ProgramRunsOnceTheRomIsReady(string id)
+    [DataRow("macplus")]
+    [DataRow("macplus", 4096)]
+    public void ProgramRunsOnceTheRomIsReady(string id, int? kilobytes = null)
     {
-        MacModel model = id == "mac512k" ? MacModel.Mac512K : MacModel.Mac128K;
+        MacModel model = Model(id);
         MacRoms.LoadMachineOrSkip(model);
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         try
@@ -356,13 +538,16 @@ public sealed class MacDebugTargetTests
 
             using DapTestClient client = new();
             client.Request("initialize", []);
-            client.Request("launch", new()
+            JsonObject launch = new()
             {
                 ["machine"] = id,
                 ["romDirectory"] = MacRoms.Directory,
                 ["source"] = source,
                 ["stopOnEntry"] = true
-            });
+            };
+
+            if (kilobytes is { } size) { launch["ramKilobytes"] = size; }
+            client.Request("launch", launch);
 
             client.Request("configurationDone", []);
             client.Event("stopped").String("reason").Should().Be("entry");
@@ -370,7 +555,8 @@ public sealed class MacDebugTargetTests
             target.ProgramCounter.Should().Be(0x01_0000);
             target.Machine.Bus.IsOverlaid.Should().BeFalse();
             Span<byte> ram = target.Machine.Bus.Ram;
-            BinaryPrimitives.ReadUInt32BigEndian(ram[0x108..]).Should().Be((uint)model.RamSize, "MemTop");
+            BinaryPrimitives.ReadUInt32BigEndian(ram[0x108..]).Should().Be((uint)ram.Length, "MemTop");
+            ram.Length.Should().Be((kilobytes * 1024) ?? model.RamSize);
             BinaryPrimitives.ReadUInt16BigEndian(ram[0x210..]).Should().BeInRange(1, 2, "the drive the ROM looks in");
             client.Request("setInstructionBreakpoints", new()
             {
@@ -396,9 +582,11 @@ public sealed class MacDebugTargetTests
     [TestMethod]
     [DataRow("mac128k")]
     [DataRow("mac512k")]
+    [DataRow("macplus")]
     public void TrapsAreCallsByName(string id)
     {
-        MacRoms.LoadMachineOrSkip(id == "mac512k" ? MacModel.Mac512K : MacModel.Mac128K);
+        MacRoms.LoadMachineOrSkip(Model(id));
+        bool isPlus = id == "macplus";
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         try
         {
@@ -442,11 +630,16 @@ public sealed class MacDebugTargetTests
             listing.Select(row => row?["instruction"]?.GetValue<string>()).Should().ContainInOrder(
                 "_TickCount", "_NewPtr ,SYS,CLEAR", "_BitAnd", ".dbyt $A0FF");
 
-            // The dispatch table's words are half offsets from the ROM's base, which the dispatcher adds at $2AE.
+            // The 64K ROM's dispatch table has words, half offsets from the ROM's base, which the dispatcher adds at
+            // $2AE; the 128K ROM's for the Toolbox has addresses.
             Span<byte> ram = target.Machine.Bus.Ram;
-            BinaryPrimitives.ReadUInt32BigEndian(ram[0x2A6..]).Should().Be(0xB00, "LowMemory.asm ends at the heap");
-            uint routine = BinaryPrimitives.ReadUInt32BigEndian(ram[0x2AE..])
-                + (2u * BinaryPrimitives.ReadUInt16BigEndian(ram[(0x400 + (2 * 0x175))..]));
+            BinaryPrimitives.ReadUInt32BigEndian(ram[0x2A6..])
+                .Should().Be(isPlus ? 0x1400u : 0xB00u, "the named globals end at the heap");
+
+            uint routine = isPlus
+                ? BinaryPrimitives.ReadUInt32BigEndian(ram[(0xC00 + (4 * 0x175))..])
+                : BinaryPrimitives.ReadUInt32BigEndian(ram[0x2AE..])
+                    + (2u * BinaryPrimitives.ReadUInt16BigEndian(ram[(0x400 + (2 * 0x175))..]));
 
             client.Request("setInstructionBreakpoints", new()
             {
@@ -546,32 +739,74 @@ public sealed class MacDebugTargetTests
     /// <summary>
     ///  Each of the SDK's equates of low memory has an address of its own there, and a description.
     /// </summary>
+    /// <param name="name">The source.</param>
+    /// <param name="count">How many it has.</param>
+    /// <param name="start">Where they start.</param>
+    /// <param name="end">The address after them.</param>
+    /// <param name="alias">A name of one, historical where it has one.</param>
+    /// <param name="address">Its address.</param>
     [TestMethod]
-    public void LowMemoryEquatesAreDocumented()
+    [DataRow("LowMemory.asm", 142, 0x100, 0xB00, "SysParam", 0x1F8)]
+    [DataRow("LowMemory128KRom.asm", 9, 0xB00, 0x1400, "WidthPtr", 0xB10)]
+    public void LowMemoryEquatesAreDocumented(string name, int count, int start, int end, string alias, int address)
     {
-        string source = Path.Join(AppContext.BaseDirectory, "Sdk", "Roms", "Macintosh", "LowMemory.asm");
+        string source = Path.Join(AppContext.BaseDirectory, "Sdk", "Roms", "Macintosh", name);
         AssemblyResult result = MacDebugTarget.AssembleLowMemory(source);
         result.Success.Should().BeTrue();
         AssemblySymbol[] symbols = [.. result.SymbolDefinitions];
-        symbols.Should().HaveCount(142);
+        symbols.Should().HaveCount(count);
         symbols.Select(symbol => symbol.Value).Should().OnlyHaveUniqueItems().And.BeInAscendingOrder();
-        symbols.Should().OnlyContain(symbol => symbol.IsConstant && symbol.Value >= 0x100 && symbol.Value < 0xB00);
+        symbols.Should().OnlyContain(symbol => symbol.IsConstant && symbol.Value >= start && symbol.Value < end);
         SourceMapModule module = new(result, area: null, equates: M68000Isa.Description);
         module.AddressConstants.Should().HaveCount(symbols.Length);
         symbols.Where(symbol => string.IsNullOrEmpty(module.Documentation.Find(symbol.Name)?.Summary))
             .Should().BeEmpty();
 
-
-        module.TryResolve("SysParam", out long parameters).Should().BeTrue("its historical name works too");
-        parameters.Should().Be(0x1F8);
+        module.TryResolve(alias, out long value).Should().BeTrue();
+        value.Should().Be(address);
     }
+
+    /// <summary>
+    ///  The 128K ROM's own globals have their names on the Plus alone, where the 64K ROM has its heap.
+    /// </summary>
+    /// <param name="id">The machine.</param>
+    [TestMethod]
+    [DataRow("mac512k")]
+    [DataRow("macplus")]
+    public void LargeRomsGlobalsAreThePluss(string id)
+    {
+        string folder = RomFolder();
+        try
+        {
+            MacDebugTarget target = MacDebugTarget.Launch(new() { ["machine"] = id, ["romDirectory"] = folder });
+            DebugInfo debug = new();
+            target.AddSdkModules(debug, directory: null);
+            debug.Resolve("Ticks").Should().Be(0x16A);
+            Func<long> font = () => debug.Resolve("SysFontFam");
+            if (id == "macplus") { font().Should().Be(0xBA6); }
+            else { font.Should().Throw<FormatException>(); }
+
+            target.Regions[1].Length.Should().Be(id == "macplus" ? 0x1300 : 0xA00);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static MacModel Model(string id) => id switch
+    {
+        "macplus" => MacModel.MacPlus,
+        "mac512k" => MacModel.Mac512K,
+        _ => MacModel.Mac128K
+    };
 
     private static MacDebugTarget Target(DapTestClient client) => (MacDebugTarget)(typeof(DebugSession)
         .GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)
         ?.GetValue(client.Session) ?? throw new AssertFailedException("No target field."));
 
     /// <summary>
-    ///  Writes the synthetic ROM as both models' chips, in one folder.
+    ///  Writes the synthetic ROM as each model's chips, in one folder.
     /// </summary>
     /// <returns>The folder, which the caller deletes.</returns>
     internal static string RomFolder()
@@ -590,6 +825,11 @@ public sealed class MacDebugTargetTests
             File.WriteAllBytes(Path.Join(folder, $"342-0220-{revision}.u6d"), high);
             File.WriteAllBytes(Path.Join(folder, $"342-0221-{revision}.u8d"), low);
         }
+
+        Array.Resize(ref high, MacModel.MacPlus.RomSize / 2);
+        Array.Resize(ref low, high.Length);
+        File.WriteAllBytes(Path.Join(folder, "342-0341-c.u6d"), high);
+        File.WriteAllBytes(Path.Join(folder, "342-0342-b.u8d"), low);
 
         return folder;
     }

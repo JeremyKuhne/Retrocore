@@ -9,6 +9,7 @@ using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coleco;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Macintosh;
 using Retrocore.Machines.Ti99;
 using Retrocore.Machines.Trs80Model100;
 using Retrocore.Media;
@@ -711,7 +712,10 @@ internal static partial class MediaActions
             Trs80Model100Tape => new Trs80Model100TapeCodec(),
             WaveTape when extension.TrimStart('.').Equals(WaveTapeCodec.Name, StringComparison.OrdinalIgnoreCase) => new WaveTapeCodec(),
             WaveTape => null,
-            DiskCopyImage => DiskCopyCodec.For(extension),
+            // The Lisa's software needs the tags, which only a DiskCopy image keeps.
+            DiskCopyImage => DiskCopyCodec.For(extension) is { } codec && (!codec.IsRaw || device is MacFloppyDrive)
+                ? codec
+                : null,
             TaggedBlockDevice => ProFileImageCodec.For(extension, (Source(medium)?.Codec as ProFileImageCodec)?.Name),
             _ => BlockImageCodec.For(extension),
         };

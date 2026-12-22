@@ -54,6 +54,7 @@ internal static class MachineIcon
         // The Macintosh's and the Alto's black on white too.
         ["mac128k"] = ("#2C2C2A", "#E6F1FB", false),
         ["mac512k"] = ("#2C2C2A", "#E6F1FB", false),
+        ["macplus"] = ("#2C2C2A", "#E6F1FB", false),
         ["alto"] = ("#2C2C2A", "#E6F1FB", false),
     };
 

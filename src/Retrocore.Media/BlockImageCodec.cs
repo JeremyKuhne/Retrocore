@@ -50,7 +50,7 @@ public sealed class BlockImageCodec : IImageCodec
         return format switch
         {
             "2MG" => new(format, twoImg: true),
-            "PO" or "HDV" or "IMG" or "DSK" => new(format, twoImg: false),
+            "PO" or "HDV" or "IMG" or "DSK" or "HDA" => new(format, twoImg: false),
             _ => null,
         };
     }

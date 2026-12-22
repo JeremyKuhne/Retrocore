@@ -301,6 +301,27 @@ const macDrive: MachineChoice = {
     default: false
 };
 
+const macPlusDrive: MachineChoice = {
+    option: "externalDrive",
+    label: "External drive",
+    values: [
+        { label: "None", value: false },
+        { label: "800K", detail: "The Macintosh 800K External Drive", value: true }
+    ],
+    default: false
+};
+
+const macPlusRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "1 MB", value: 1024 },
+        { label: "2 MB", value: 2048 },
+        { label: "4 MB", value: 4096 }
+    ],
+    default: 1024
+};
+
 const macSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -1440,15 +1461,15 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [lisaSound, lisaProFile]
     },
-    // The Macintosh 128K and 512K run MAME's dumps of their ROMs, from romDirectory (or RETROCORE_MAC_ROMS, or the
-    // cache's mac-roms/extract); the SDK can't build them yet. A disk is a DiskCopy 4.2 image of a 400K disk, in the
-    // internal drive.
+    // The Macintosh 128K, 512K and Plus run MAME's dumps of their ROMs, from romDirectory (or RETROCORE_MAC_ROMS, or
+    // the cache's mac-roms/extract); the SDK can't build them yet. A disk is a DiskCopy 4.2 or raw image, in the
+    // internal drive, of a 400K disk or, on the Plus, an 800K one too.
     {
         id: "mac128k",
         label: "Macintosh 128K",
         detail: "68000 at 7.8336 MHz, 128 KB, a 512x342 screen, a mouse and a 400K floppy drive",
         configuration: { machine: "mac128k" },
-        diskFormats: ["dc42", "image"],
+        diskFormats: ["dc42", "image", "img", "dsk"],
         tapeFormats: [],
         basicDialects: [],
         dos: false,
@@ -1459,11 +1480,22 @@ export const machines: readonly Machine[] = [
         label: "Macintosh 512K",
         detail: "68000 at 7.8336 MHz, 512 KB, a 512x342 screen, a mouse and a 400K floppy drive",
         configuration: { machine: "mac512k" },
-        diskFormats: ["dc42", "image"],
+        diskFormats: ["dc42", "image", "img", "dsk"],
         tapeFormats: [],
         basicDialects: [],
         dos: false,
         choices: [macDrive, macSound]
+    },
+    {
+        id: "macplus",
+        label: "Macintosh Plus",
+        detail: "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, a mouse, an 800K floppy drive and SCSI hard disks",
+        configuration: { machine: "macplus" },
+        diskFormats: ["dc42", "image", "img", "dsk"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [macPlusRam, macPlusDrive, macSound]
     },
     // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
     // or with no folder named and none in the cache the SDK's build, NTSC or PAL. A cartridge starts in

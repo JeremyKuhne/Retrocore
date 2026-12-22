@@ -129,6 +129,24 @@ public sealed class ScsiHardDiskTests
     }
 
     /// <summary>
+    ///  Each block that moves is told of, with whether it was written.
+    /// </summary>
+    [TestMethod]
+    public void EachBlockMovedIsToldOf()
+    {
+        List<(uint Block, bool IsWrite)> moved = [];
+        ScsiHost host = new();
+        host.Bus.Add(new ScsiHardDisk(Id, new MemoryBlockDevice(new byte[16 * 512], isReadOnly: false))
+        {
+            BlockMoved = (block, isWrite) => moved.Add((block, isWrite))
+        });
+
+        Assert.AreEqual(Good, host.RunWith(Id, [0x0A, 0, 0, 4, 2, 0], new byte[1024]));
+        Assert.AreEqual(Good, host.Run(Id, 0x08, 0, 0, 9, 2, 0).Status);
+        CollectionAssert.AreEqual(new[] { (4u, true), (5u, true), (9u, false), (10u, false) }, moved);
+    }
+
+    /// <summary>
     ///  A transfer past the end moves nothing, and its sense has the first address that isn't there.
     /// </summary>
     [TestMethod]

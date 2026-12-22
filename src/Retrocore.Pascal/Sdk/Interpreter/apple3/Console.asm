@@ -105,8 +105,8 @@ KeyboardMode:
     rts
 .endproc
 
-;; Sets the console's modes: reads that end at no character, a byte for each key, no type-ahead, reads that wait, and no
-;; echo.
+;; Sets the console's modes: reads that end at no character, a byte for each key, reads that wait, and no echo; and
+;; drops the keys already typed.
 ;; Out: X = the I/O result of the last request that failed, or <IO_OK>
 .proc SetConsoleModes
 

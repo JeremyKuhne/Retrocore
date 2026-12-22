@@ -144,7 +144,7 @@ GraphicsLastPages:
 GraphicsPages:
     .byte $00, $20, $40, $60, $80
 
-;; How much of the data's end SYSCOM takes, less the two bytes <DataTop> leaves out.
+;; How much of the data's end SYSCOM takes.
 SyscomSize:
     .word .sizeof(SyscomRecord)
 
@@ -346,8 +346,8 @@ BreakFlagPointer:
     GraphicsFailed:
     bne GraphicsFailed
 
-    ; Find the largest free memory for the data. The first call asks for more than there is, and SOS puts the largest
-    ; size there is in the list for the second.
+    ; Find the largest free memory for the data. The first call asks for 255 pages; when there is no room for
+    ; that, SOS puts the largest size there is in the list, for the second.
     FindData:
     lda #6
     sta CallParameters

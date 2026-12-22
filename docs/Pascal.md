@@ -552,8 +552,8 @@ what both have. It compiles the same way, on 1.2's disks built from 1.1's and th
 
 - `PcodeTests`, `PascalListingTests` and `PascalMediaTests` need no files for most of their tests.
 - `PascalInterpreterSourceTests` pins the interpreter's source by digest and lint; with Apple Pascal 1.1's APPLE1, it
-  compares it byte for byte with `SYSTEM.APPLE`. `Apple3PascalInterpreterSourceTests` does the same for Apple III
-  Pascal's five builds and their disks' `SOS.INTERP`.
+  compares it byte for byte with `SYSTEM.APPLE`. `Apple3PascalInterpreterSourceTests` does the same for the five
+  builds of Apple III Pascal's, with their disks' `SOS.INTERP`.
 - With the disks, `PascalMediaTests` and `PcodeTests` read and disassemble every code file on them;
   `Apple3PascalTests` and `Apple2PascalTests` boot Pascal, compile and run a program, and read its frames: Apple III
   Pascal 1.0, 1.1 and 1.2 (on disks built as above), and Apple Pascal 1.0, 1.1 and 1.2 on the II Plus, 1.1 and 1.2

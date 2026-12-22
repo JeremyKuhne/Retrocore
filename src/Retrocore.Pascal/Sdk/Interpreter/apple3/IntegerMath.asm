@@ -228,7 +228,7 @@
     sta Multiply::Multiplicand+1
     jmp Calculate
 
-    ; Yes: pop the multiplicand. If it is positive too, multiply.
+    ; Yes: pop the multiplicand. If it is positive, multiply.
     MultiplierNegative:
     pla
     sta Multiply::Multiplicand

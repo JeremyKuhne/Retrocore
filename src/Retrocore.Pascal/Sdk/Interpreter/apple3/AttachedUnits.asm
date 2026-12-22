@@ -73,9 +73,9 @@ AttachedDleFlags:
 ;;
 ;; The control word's bit 2 keeps a DLE and its count from becoming blanks, and bit 3 keeps a line feed from following
 ;; each Return. With both set the bytes go straight to the device; otherwise they are built up on the heap and written
-;; when it is full and at the end. In: Stack = under the return address: the block, the count of bytes, their address,
-;; the unit, a byte that is not used,
-;;   and the control word
+;; when it is full and at the end.
+;; In: Stack = under the return address: the block, the count of bytes, their address, the unit, a byte that is
+;;   not used, and the control word
 ;; Out: X = the I/O result
 .proc AttachedWrite
 

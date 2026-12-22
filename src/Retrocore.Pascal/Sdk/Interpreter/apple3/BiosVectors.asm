@@ -2,8 +2,8 @@
 ;; The start of the interpreter: the BIOS's vectors, a JMP to each of its routines, then its variables and the names of
 ;; the SOS devices it looks for.
 ;;
-;; The BIOS is the part that turns the p-machine's units into SOS devices. Everything else calls it through these
-;; vectors, so its routines can move without the rest changing.
+;; The BIOS is the part that turns the p-machine's units into SOS devices. 1.0's builds call it through these
+;; vectors, and from 1.1 the calls go straight to its routines: see <Bios>.
 
 ;; Where SOS starts the interpreter, its first byte.
 .proc Start
@@ -279,7 +279,7 @@ DeviceTable = ::DeviceTable
 ; The BIOS's variables.
 
 .if VERSION >= 110
-    ; Two addresses in the BIOS: the search for block devices past `.D1`, and the page the file's header is in. Nothing
+    ; Two addresses in the BIOS: the search for the disks from `.D1` on, and the page the file's header is in. Nothing
     ; reads them.
     .word FindDevices::Disks
     .word Start - FILE_HEADER_SIZE

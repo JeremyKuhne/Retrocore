@@ -1,7 +1,7 @@
 ; retrocore: style=strict
-;; What the file's length takes in after the interpreter's last routine: 8 zeros, and then what was in memory when Apple
-;; built each file. 1.0's builds run up to $B800, where SOS starts, and what they have there is code from an older
-;; <UnitIo.asm>. Nothing uses any of it.
+;; What the file's length takes in after the interpreter's last routine: 8 zeros or 9, and then what was in memory when
+;; Apple built each file. 1.0's builds run up to $B800, where SOS starts, and what they have there is code from an
+;; older <UnitIo.asm>. Nothing uses any of it.
 
 .if SYSTEM_UTILITIES && VERSION < 110
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $0E, $28, $00, $00, $02, $00, $01

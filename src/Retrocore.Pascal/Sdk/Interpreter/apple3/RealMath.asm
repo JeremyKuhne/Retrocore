@@ -40,7 +40,7 @@ MANTISSA_BITS = 24
 ;; The quotient bits <RealMath::DivideMantissas> works out: the mantissa's and the guard byte's.
 QUOTIENT_BITS = 32
 
-;; How far <RealMath::Denormalize> shifts a mantissa before it is all in the guard byte. 1.0 stops a bit too soon.
+;; From how many places on <RealMath::Denormalize> takes a mantissa to be all shifted out. 1.0's is one less.
 .if VERSION >= 110
 DENORMAL_SHIFTS = MANTISSA_BITS + 2
 .else
@@ -68,7 +68,7 @@ NAN_DIVIDE = 4
 ;; The same, from multiplying 0 by an infinity.
 NAN_MULTIPLY = 8
 
-;; The same, from a warning mode result that lost what it had of a denormalized operand.
+;; The same, from a warning mode result that lost less than its denormalized operand had: its low bits mean nothing.
 NAN_UNNORMALIZED = $0C
 
 ; How SyscomRecord::REAL_ROUNDING says to round: 0 is toward 0.
@@ -426,8 +426,9 @@ OperandShifts = Work3 + 1
 .endproc
 
 ;; Shifts <Result> right <ShiftsNeeded> places, or lowers its exponent instead while it is above 1. A result that ends
-;; up denormalized is <EXCEPTION_UNDERFLOW>. In the warning mode it is not when it lost no more than its operand had,
-;; but from 1.1 it is <EXCEPTION_INVALID>, and a NaN, when it lost less. A trapped exception ends the handler.
+;; up denormalized is <EXCEPTION_UNDERFLOW>. In the warning mode it is not when it lost no more places than its
+;; operand had. When it lost none, or from 1.1 fewer, it is <EXCEPTION_INVALID> and a NaN instead. A trapped exception
+;; ends the handler.
 ;; Out: Carry = clear
 .proc Denormalize
     ; Did NormalizeResult find no room?
@@ -498,7 +499,7 @@ OperandShifts = Work3 + 1
     jmp Done
 .endif
 
-    ; Nothing lost, or less than the operand had: that is not valid when an operand was denormalized.
+    ; Nothing lost, or from 1.1 less than the operand had: that is not valid when an operand was denormalized.
     CheckOperands:
     lda OperandShifts
     beq Done
@@ -607,7 +608,7 @@ OperandShifts = Work3 + 1
 .endproc
 
 ;; Shifts <Result> left until its mantissa's top bit is 1, lowering its exponent, which must stay at 1 or above.
-;; Out: OperandShifts = $FF when the exponent is below 2 to begin with
+;; Out: OperandShifts = one less, $FF from 0, when the exponent is too low to begin with
 .proc NormalizeResult
     lda Result+REAL_MANTISSA
     bmi Done
@@ -702,7 +703,7 @@ OperandShifts = Work3 + 1
 .endproc
 
 ;; Shifts an unpacked real's mantissa right, with its guard byte.
-;; In: X = the unpacked real; A, Y = how many places
+;; In: X = the unpacked real, Y = how many places
 ;; Keeps: X
 .proc ShiftMantissa
     tya
@@ -878,7 +879,8 @@ OperandShifts = Work3 + 1
     rts
 .endproc
 
-;; Puts the operand with the greater magnitude in <Left>, moving everything but the signs.
+;; Puts the operand with the greater magnitude in <Left>, moving everything but the signs and the
+;; guard bytes, which are 0.
 ;; Out: A = that operand's sign, for the difference
 .proc OrderOperands
     lda Right+REAL_EXPONENT
@@ -1159,7 +1161,7 @@ OperandShifts = Work3 + 1
     cmp RealMath::Right+REAL_EXPONENT
     bne CheckLeftInfinity
     cmp RealMath::Left+REAL_EXPONENT
-    bne ResultIsZero
+    bne PushQuotient
     Invalid:
     RaiseException EXCEPTION_INVALID
     beq NotTrapped
@@ -1192,11 +1194,11 @@ OperandShifts = Work3 + 1
     lda #REAL_NOT_FINITE
     sta Result+REAL_EXPONENT
     RaiseException EXCEPTION_DIVIDE_BY_ZERO
-    beq ResultIsZero
+    beq PushQuotient
     jmp ExecutionError::FloatingPoint
 
-    ; A number by an infinity is 0, which Result still is.
-    ResultIsZero:
+    ; A number by an infinity is 0, which Result still is. One by 0 comes here with its infinity.
+    PushQuotient:
     jmp PushResult
 
     ; Two numbers. In the warning mode, a denormalized divisor is invalid.
@@ -1647,7 +1649,8 @@ OperandShifts = Work3 + 1
 .scope RealMath continued
 
 ;; Converts <Right> to an integer, by dropping its fraction or by rounding it as <SyscomRecord::REAL_ROUNDING> says. One
-;; that is too large is <EXCEPTION_INTEGER_OVERFLOW>, and gives 0 when that is not trapped.
+;; that is too large is <EXCEPTION_INTEGER_OVERFLOW>, and gives 0 when that is not trapped, or 1 or -1 when rounding
+;; takes that 0 up or down.
 ;; In: Right = the real, ToInteger::Rounds = 0 to drop its fraction
 ;; Out: ToInteger::Integer = the integer, its high byte first
 .proc ToInteger

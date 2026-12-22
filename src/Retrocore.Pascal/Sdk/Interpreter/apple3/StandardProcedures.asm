@@ -27,13 +27,12 @@ SegmentPointerAddress:
 ; StandardProcedures: ExitProcedure.
 .scope StandardProcedures continued
 
-;; <EXIT at StandardProcedures::ExitProcedure>: leaves a procedure, by sending the current procedure to its exit code
-;; and each caller's frame back to the procedure to its caller's, so each returns into its exit code. Its parameters,
-;; from the top of the stack: the procedure and its segment.
+;; <EXIT at StandardProcedures::ExitProcedure>: leaves a procedure, by having it, the current procedure and those
+;; between them go on at their exit code. Its parameters, from the top of the stack: the procedure and its segment.
 ;;
 ;; In the system's outer block, at a negative lexical level, it leaves the system, as <XIT at Pcodes::ExitSystem> does.
-;; Reaching that block without finding the procedure is <ExecutionError::ExitFromUncalledProc>. Also: EXIT (A3PTRM,
-;; UCSD20)
+;; Reaching that block without finding the procedure is <ExecutionError::ExitFromUncalledProc>.
+;; Also: EXIT (A3PTRM, UCSD20)
 .proc ExitProcedure
 
     ;; The procedure to leave.
@@ -519,7 +518,7 @@ SegmentPointerAddress:
     ;; A letter's first entry in <ReservedWords>.
     Entry = Work2
 
-    ; Keep the Boolean, 0 or 1, under its high byte.
+    ; Keep the Boolean, 0 or 1, on top of its high byte.
     lda #0
     sta XBytes+Entry+1
     pla

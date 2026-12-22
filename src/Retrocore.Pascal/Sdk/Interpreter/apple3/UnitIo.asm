@@ -2,7 +2,7 @@
 ;; Unit I/O: messages, the standard procedures UNITREAD, UNITWRITE, UNITCLEAR, UNITSTATUS, UNITBUSY and UNITWAIT,
 ;; IORESULT and the I/O check, and the character units' reading and writing.
 ;;
-;; A unit is a disk, which <UnitDrives> gives the drive of; a character unit, whose BIOS routines <UnitWriters> and
+;; A unit is a disk, which <UnitDrives> gives the drive of; a character unit, whose routines <UnitWriters> and
 ;; <UnitReaders> give; or, from <ATTACHED_UNIT> up, an attached one, which the BIOS reads and writes itself.
 
 ; Characters.

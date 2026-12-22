@@ -137,7 +137,7 @@ ExitFromUncalledProc:
     lda #ERROR_EXIT_FROM_UNCALLED_PROC
     jmp Report
 
-;; What <StackOverflow> writes on the bottom line, up one line and over two.
+;; What <StackOverflow> writes at the bottom of the screen.
 OverflowMessage:
     .byte OverflowMessageEnd - * - 1
     .byte SCREEN_MOVE_CURSOR, 0, 23, ASCII_LF, "Stack overflow", SCREEN_CLEAR_LINE_END
@@ -217,7 +217,7 @@ StringOverflow:
 .if VERSION >= 120
     jmp Report
 
-;; What <StandardProcedures::LanguageError> writes on the bottom line, up one line and over two.
+;; What <StandardProcedures::LanguageError> writes at the bottom of the screen.
 LanguageMessage:
     .byte LanguageMessageEnd - * - 1
     .byte SCREEN_MOVE_CURSOR, 0, 23, ASCII_LF, "Source language error", SCREEN_CLEAR_LINE_END

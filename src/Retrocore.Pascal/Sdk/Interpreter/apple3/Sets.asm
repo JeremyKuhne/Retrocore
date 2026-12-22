@@ -63,17 +63,6 @@ WORD_BIT_MASK = $0F
 ;;   Y = the stack index of the lower set's first byte
 ;;   PopSetOperands::LowerSet = the same
 ;;   S = just below the top set's first byte, so PLA pulls it
-;; Pops the top set's length for <INT at Pcodes::SetIntersection>, <DIF at Pcodes::SetDifference> and
-;; <UNI at Pcodes::SetUnion>, and finds both sets. Their result goes in place of the lower set.
-;;
-;; The sets are under its return address, so it pulls that, and returns by jumping to it plus 1.
-;; Out:
-;;   A = the lower set's size in bytes
-;;   PopSetOperands::TopSize = the top set's size in bytes
-;;   PopSetOperands::LowerLength = the stack index of the lower set's length word
-;;   Y = the stack index of the lower set's first byte
-;;   PopSetOperands::LowerSet = the same
-;;   S = just below the top set's first byte, so PLA pulls it
 .proc PopSetOperands
 
     ;; The return address, less 1, as JSR pushed it.
@@ -523,8 +512,8 @@ BitMasks:
 .endproc
 
 ;; <SRS at Pcodes::SubrangeSet>: pops an upper and a lower bound, and pushes the set of the elements from one to the
-;; other, or the empty set when the lower is the greater. A negative lower bound, or an upper one above 511, pushes the
-;; empty set and reports <ERROR_VALUE_RANGE>.
+;; other, or the empty set when the lower is the greater. A negative bound, or an upper one above 511, pushes the empty
+;; set and reports <ERROR_VALUE_RANGE>.
 ;; Also: SRS (A3PTRM, UCSD20)
 .proc SubrangeSet
 

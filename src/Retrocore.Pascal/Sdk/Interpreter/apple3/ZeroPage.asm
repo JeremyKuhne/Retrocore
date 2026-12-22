@@ -3,8 +3,8 @@
 ;;
 ;; SOS gives the interpreter a zero page of its own, at <ZeroPage>. A pointer's X-byte, the byte <XBytes> above its
 ;; high byte, says which banks an indirect instruction reaches through it: with bit 7 set, the bank in bits 0-3 at
-;; $0000-$7FFF and the next above it. The pages under $1600 to $16FF keep the X-bytes, so the X-byte of a pointer P is
-;; at `XBytes+P+1`.
+;; $0000-$7FFF and the next above it. The page <XBytes> keeps the X-bytes, so that of a pointer P is at
+;; `XBytes+P+1`.
 
 ;; The interpreter's zero page, in the memory that is always switched in.
 ZeroPage = $1A00
@@ -65,7 +65,7 @@ Address = $66
 ;; A byte of working storage.
 Scratch = $68
 
-;; The high byte of a pointer to the byte of the stack that <Scratch> gives the place of, which <Initialize> sets.
+;; The stack's page, which <Initialize> puts above <Scratch>; nothing reads it.
 StackPointerPage = Scratch + 1
 
 ;; Where a move copies from.
@@ -123,11 +123,11 @@ Dictionary = $92
 
 ; The data, and the devices.
 
-;; Where the data starts: the bottom of the heap, in the lowest page of the banks its X-byte gives. Every pointer to
-;; data takes its X-byte from here.
+;; Where the data starts: the bottom of the heap. Pointers to data take their X-byte from here, or from
+;; <DataTop>, which has the same.
 DataBase = $98
 
-;; Where the data ends: the top of the program stack, just below SYSCOM.
+;; The data's last word, which is SYSCOM's: <Initialize> puts SYSCOM, and the program stack below it, up to here.
 DataTop = $9A
 
 ;; SYSCOM's address: see <SyscomRecord>.

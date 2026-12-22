@@ -574,7 +574,7 @@ NewFrame = Mark
     jsr FindProcedure
 
     ;; Where <Pcodes::CallExternalProcedure> goes for a procedure above lexical level 0.
-    ;; In: Procedure = the attributes, from <ATTR_DATA_SIZE>, LocalFrame = Mark = the new frame
+    ;; In: Procedure = the attributes, from <ATTR_DATA_SIZE>, LocalFrame = the new frame
     FindStaticLink:
     ldy #ATTR_LEXICAL_LEVEL - ATTR_DATA_SIZE
     lda (Procedure),y
@@ -714,7 +714,7 @@ NewFrame = Mark
     jsr FindProcedure
 
     ;; Where <Pcodes::CallExternalProcedure> goes for a procedure at lexical level 0 or below.
-    ;; In: Mark = the new frame
+    ;; In: NewFrame = the new frame
     NewBase:
     ; Push the old GlobalFrame, and keep the stack pointer that leaves.
     lda GlobalFrame+1

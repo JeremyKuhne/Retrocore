@@ -33,7 +33,7 @@ SYSTEM_UTILITIES = 0
     .include "Constants.asm"                ; Constants the files share
     .include "ZeroPage.asm"                 ; The p-machine's registers and working storage
     .include "Syscom.asm"                   ; SYSCOM
-    .include "Memory.asm"                   ; X-bytes, the stack, the segment tables and the hardware
+    .include "Memory.asm"                   ; The stack, the segment tables and the hardware
 
     ; SOS's interpreter header: its label, the length of the optional part, which is not there, then where the file
     ; loads and its length.

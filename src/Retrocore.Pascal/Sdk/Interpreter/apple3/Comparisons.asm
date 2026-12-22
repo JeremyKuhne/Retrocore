@@ -31,7 +31,7 @@ COMPARE_WORDS = 12
 .scope Pcodes continued
 
 ;; <NEQ at Pcodes::NotEqual>: compares the two operands on the stack for inequality.
-;; Also: NEQ (A3PTRM, UCSD20), NEQBOOL (A3PTRM), NEQBYT (A3PTRM), NEQPOWR (A3PTRM), NEQREAL (A3PTRM)
+;; Also: NEQ (A3PTRM, UCSD20), NEQBOOL (A3PTRM), NEQBYT (A3PTRM), NEQPOWR (A3PTRM), NEQREAL (A3PTRM),
 ;;   NEQSTR (A3PTRM), NEQWORD (A3PTRM)
 .proc NotEqual
     lda #COMPARISON_NOT_EQUAL
@@ -54,7 +54,7 @@ COMPARE_WORDS = 12
 
 ;; <GEQ at Pcodes::GreaterOrEqual>: compares whether the lower operand on the stack is greater than or equal to the top
 ;; one.
-;; Also: GEQBOOL (A3PTRM), GEQBYT (A3PTRM), GEQPOWR (A3PTRM), GEQREAL (A3PTRM)
+;; Also: GEQBOOL (A3PTRM), GEQBYT (A3PTRM), GEQPOWR (A3PTRM), GEQREAL (A3PTRM),
 ;;   GEQSTR (A3PTRM)
 .proc GreaterOrEqual
     lda #COMPARISON_GREATER_OR_EQUAL
@@ -62,7 +62,7 @@ COMPARE_WORDS = 12
 .endproc
 
 ;; <LEQ at Pcodes::LessOrEqual>: compares whether the lower operand on the stack is less than or equal to the top one.
-;; Also: LEQ (A3PTRM, UCSD20), LEQBOOL (A3PTRM), LEQBYT (A3PTRM), LEQPOWR (A3PTRM), LEQREAL (A3PTRM)
+;; Also: LEQ (A3PTRM, UCSD20), LEQBOOL (A3PTRM), LEQBYT (A3PTRM), LEQPOWR (A3PTRM), LEQREAL (A3PTRM),
 ;;   LEQSTR (A3PTRM)
 .proc LessOrEqual
     lda #COMPARISON_LESS_OR_EQUAL
@@ -73,7 +73,7 @@ COMPARE_WORDS = 12
 ;;
 ;; Its operand is the type it compares, <COMPARE_REAL> to <COMPARE_WORDS>, followed for arrays by their size.
 ;; Entry: Compare = makes the comparison in A instead, a kind such as <COMPARISON_LESS_OR_EQUAL>
-;; Also: EQU (A3PTRM, UCSD20), EQUBOOL (A3PTRM), EQUBYT (A3PTRM), EQUPOWR (A3PTRM), EQUREAL (A3PTRM)
+;; Also: EQU (A3PTRM, UCSD20), EQUBOOL (A3PTRM), EQUBYT (A3PTRM), EQUPOWR (A3PTRM), EQUREAL (A3PTRM),
 ;;   EQUSTR (A3PTRM), EQUWORD (A3PTRM)
 .proc Equal
 
@@ -91,12 +91,6 @@ COMPARE_WORDS = 12
 
     ;; A string of one character, made from a lower operand that is a character.
     LowerCharString = Result
-
-    ;; The two reals, 8 bytes, most significant first: the lower one, then the top one at <TopReal>.
-    Reals = Pointer
-
-    ;; The top real, in <Reals>.
-    TopReal = Reals + REAL_SIZE
 
     ;; The top boolean's bit 0.
     TopBoolean = Pointer

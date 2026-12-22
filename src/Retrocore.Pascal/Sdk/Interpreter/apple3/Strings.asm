@@ -143,7 +143,7 @@
     lda ProgramStackTop
     pha
 
-    ; Copy the bytes, from the last. A length of 128 or more copies none of them.
+    ; Copy the bytes, from the last. A Size of 129 or more copies none of them.
     ldy Size
     dey
     bmi LinkCopy

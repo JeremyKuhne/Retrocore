@@ -28,13 +28,13 @@ in banks, relocation, and IEEE real numbers.
 
 ## Sources and citations
 
-195 definitions carry 248 old names:
+196 definitions carry 249 old names:
 
-- **A3PTRM** (169): Apple's *Apple III Pascal Technical Reference Manual* (1983), from the scan's OCR text. The p-codes
+- **A3PTRM** (170): Apple's *Apple III Pascal Technical Reference Manual* (1983), from the scan's OCR text. The p-codes
   and standard procedures by number, the p-machine's registers, SYSCOM's fields, the mark stack, the procedure
   attributes and the execution errors. Where the manual prints a name as words (`PROCEDURE NUMBER`), the old name is the
   words together.
-- **UCSD20** (154) and **UCSD20IO** (19): UCSD's II.0 listings, for the names the manual keeps or leaves out, as
+- **UCSD20** (155) and **UCSD20IO** (19): UCSD's II.0 listings, for the names the manual keeps or leaves out, as
   [PascalInterpreter.md](PascalInterpreter.md) cites them.
 
 Kusche's disassembly (WK11) and Apple's documents for the Apple II (A2POSRM, A2PBIOS) are not cited: they describe the
@@ -49,7 +49,7 @@ The Compiler's reserved words are in `IdSearch.asm` with the Compiler's token nu
 - **Speed.** From 1.2 the steps past a p-code of one, two or three bytes fetch and run the next themselves, integers
   are added and subtracted in place on the stack, and a call builds its frame and the words below it at once.
 - **The language.** 1.2 adds the p-codes EFJ and NFJ, which compare and jump, `CYCLE` and `LEAVE` (reserved words only
-  once standard procedure 16 says so), and four more standard procedures: 14 reports a language error, 15 duplicates
+  once standard procedure 16 says so), and four other standard procedures: 14 reports a language error, 15 duplicates
   the top word, and 17 and 18 push a static link and call with one, for procedures passed as parameters.
 - **Real numbers.** 1.1 mended several of 1.0's faults, below.
 - **The System Utilities.** Their opcodes and standard procedures for real numbers, and the Compiler's identifier and

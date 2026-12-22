@@ -170,7 +170,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-code="27" title="Escape (Esc)">Esc</button>
 <button id="kaypro-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
-<span class="keys" data-machine="lisa mac128k mac512k macplus">
+<span class="keys" data-machine="lisa mac128k mac512k macplus macse">
 <button id="lisa-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="alto">
@@ -298,7 +298,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
 </select></label>
 </span>
-<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa mac128k mac512k macplus colecovision adam ti99-4a apple2gs">
+<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a apple2gs">
 <button id="sound" title="Audio output">Sound: speaker</button>
 <label class="volume" title="Audio volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
 </span>
@@ -325,13 +325,13 @@ const api=acquireVsCodeApi();
 window.addEventListener('error',event=>api.postMessage({error:event.message}));
 const screen=document.getElementById('screen');
 let lastFrame;
-const isMac=name=>name==='mac128k'||name==='mac512k'||name==='macplus';
+const isMac=name=>name==='mac128k'||name==='mac512k'||name==='macplus'||name==='macse';
 // The IIe's 560 dots span its 280-dot-wide picture; the Model I's 384x192 and the Color Computer's picture, with its
 // border, fill a 4:3 screen. The PET's 320x200 dots are square, and the Atari's 376 dots by 240
 // lines fill 4:3, as the VIC-20's 200 dots by 248 lines (224 by 296 on PAL) do. The 64's 384 dots by its frame's lines
 // (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
 // are; NTSC's are narrower on a TV. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092; the Macintosh's 512x342 are square.
-const aspect={'apple2gs':'4/3','lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','macplus':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3'};
+const aspect={'apple2gs':'4/3','lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','macplus':'512/342','macse':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3'};
 // The picture is kept between frames: a running frame whose picture has not changed carries no pixels. The pixels
 // decode straight into the kept ImageData, and the canvas is resized only when the picture's size changes.
 let image;
@@ -754,10 +754,12 @@ const keys={
     'kaypro2':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127,ArrowUp:0xF1,ArrowDown:0xF2,ArrowLeft:0xF3,ArrowRight:0xF4},
     // The Lisa's keyboard has Return, Backspace and Tab, and no Escape or arrow keys.
     'lisa':{Enter:13,Backspace:8,Tab:9},
-    // The Macintosh's has the same ones, and the Plus's the arrow keys too; its Command is Ctrl, below.
+    // The Macintosh's has the same ones, the Plus's the arrow keys too, and the SE's also Escape; its Command is Ctrl,
+    // below.
     'mac128k':{Enter:13,Backspace:8,Tab:9},
     'mac512k':{Enter:13,Backspace:8,Tab:9},
     'macplus':{Enter:13,Backspace:8,Tab:9,ArrowLeft:28,ArrowRight:29,ArrowUp:30,ArrowDown:31},
+    'macse':{Enter:13,Backspace:8,Tab:9,Escape:27,ArrowLeft:28,ArrowRight:29,ArrowUp:30,ArrowDown:31},
     // The Alto types ASCII: Return, BS, TAB, ESC and DEL are keys of its own.
     'alto':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127},
     // The Adam's keys that type no character are 128 plus their place in its matrix, as MAME maps a PC's keys to
@@ -803,6 +805,7 @@ const hints={
     'mac128k':'Ctrl+Letter: Command-Letter · Ctrl+F12: Reset',
     'mac512k':'Ctrl+Letter: Command-Letter · Ctrl+F12: Reset',
     'macplus':'Ctrl+Letter: Command-Letter · Ctrl+F12: Reset',
+    'macse':'Ctrl+Letter: Command-Letter · Esc: ESC · Ctrl+F12: Reset',
     'alto':'Click the screen for the mouse: left, middle and right buttons are red, yellow and blue · Ctrl+F12: Boot',
     'trs80-model100':'Pause: PAUSE · Buttons: F1–F8, LABEL, PRINT, PASTE, BREAK, GRPH/CODE/NUM · Ctrl+F12: Reset',
     'apple3':'Ctrl+Letter: control char · Left/Right Alt: Open/Solid Apple · Ctrl+F12: Control-Reset',
@@ -837,7 +840,7 @@ const ctrl=document.getElementById('ctrl');
 // narrower than 4:3; the Apple IIgs's 704x240, with its border, shows each line twice. A panel smaller than the
 // machine's size fits the picture instead. Sizes are in CSS pixels for the display's scaling, ratio physical pixels
 // to each.
-const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432]};
+const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432]};
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
         :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;
@@ -972,7 +975,8 @@ screen.addEventListener('keydown',event=>{
     // CONTROL with @, a letter or [ \\ ] ^ _ is that character less 64.
     if(event.ctrlKey&&!event.altKey&&event.key.length===1){
         const upper=event.key.toUpperCase().charCodeAt(0);
-        // The Macintosh has a Command key and no Control: Command with a letter is $80 and the letter's place.
+        // The Macintosh's shortcuts are Command's: Command with a letter is $80 and the letter's place. The SE's Control
+        // isn't mapped yet.
         if(isMac(machine())){
             if(upper>=65&&upper<=90){api.postMessage({code:128+(upper&31)});event.preventDefault();}
             return;

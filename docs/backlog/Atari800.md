@@ -5,8 +5,6 @@ debugger, the extension and the Desktop are done ([the guide](../Atari800.md)). 
 
 ## Later
 
-- The 1200XL's first OS, revision 10, as a build of `OsXl.asm`: many of its routines are in another order than
-  revision 11's.
 - The 850 interface's serial ports, `R1:` to `R4:`, and other serial bus devices.
 
 ## Known gaps

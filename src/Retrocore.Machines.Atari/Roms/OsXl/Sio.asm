@@ -18,7 +18,7 @@
 ;;
 ;; The OS User's Manual describes the protocol and the variables (section 9 and appendix L). The code is rev. B's, with
 ;; the retries' counts out of zero page and the times that depend on the video standard in tables by PALNTS
-;; (Tables.asm), as one ROM serves both.
+;; (SioTimes.asm), as one ROM serves both.
 
 ; The device and the protocol.
 
@@ -382,6 +382,15 @@ SIO_TIMED_OUT:
     lda #TIMOUT
     sta STATUS
     rts
+.if OS_1200XL_FIRST
+
+    .res SETVBV_REV_A - *, $00      ; unused
+
+; At rev. A's address of SETVBV's routine, for programs that call it there, as rev. B has it too.
+    jmp SET_VBLANK_VECTOR
+
+    .res 20, $00                    ; unused
+.endif
 
 ;; The serial input ready interrupt's handler (VSERIN): stores the byte received and adds it to the checksum, or, when
 ;; the frame is in, compares it with the checksum; records frame errors and overruns.
@@ -422,6 +431,16 @@ SIO_INPUT_READY_RETURN:
     tay
     pla
     rti
+.if OS_1200XL_FIRST
+
+    .res SIO_REV_B - *, $00         ; unused
+
+; SIO's entry at the address of rev. B's SIO_MAIN, for programs that call it there.
+    jmp SIO_MAIN
+
+    .res 26, $00                    ; unused
+
+.endif
 SIO_INPUT_READY_STORE:
     lda SERIN
     ldy #0

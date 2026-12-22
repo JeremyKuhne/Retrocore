@@ -327,7 +327,7 @@
         "trs80-model4p", "trs80-model2", "trs80-model12", "trs80-model16", "trs80-model100", "tandy102", "apple1", "coco1", "coco2", "coco3",
         "pet2001-basic2", "pet2001", "pet4032", "pet4032-business", "vic20", "c64", "c128", "bbcb", "bbca", "atari800", "atari400",
         "atari1200xl", "atari600xl", "atari800xl", "atari65xe", "atari130xe",
-        "altair", "osi400-6502", "osi400-6800", "kaypro2", "kaypro4", "lisa", "mac128k", "mac512k", "mac512ke", "macplus", "colecovision", "adam", "ti99-4a"
+        "altair", "osi400-6502", "osi400-6800", "kaypro2", "kaypro4", "lisa", "mac128k", "mac512k", "mac512ke", "macplus", "macse", "colecovision", "adam", "ti99-4a"
       ]
     }
   }

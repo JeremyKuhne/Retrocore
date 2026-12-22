@@ -284,8 +284,8 @@ Not yet here, each needing more than these views:
 
 What the views turned up:
 
-- VS Code has no `eject` Codicon, so the extension's Eject action (`$(eject)`) has no icon there; the desktop app
-  draws one in the Codicons' style.
+- VS Code has no `eject` Codicon, so the desktop app draws one in the Codicons' style, and the extension's Eject
+  action has the same picture as an SVG (`eject-light.svg` and `eject-dark.svg`).
 - Avalonia reads a colour with alpha as `#AARRGGBB` where VS Code's themes write `#RRGGBBAA`; the palette converts
   them.
 

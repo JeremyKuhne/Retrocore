@@ -20,15 +20,21 @@ internal static partial class MediaActions
     private const int SummaryRuns = 4;
 
     /// <summary>
-    ///  Works out what a drive's disk changed against its image as the file is now, by the image's own unit: the
-    ///  sectors of a <c>.dsk</c>, JV1 or JVC on their tracks, or the blocks of a block image or 2MG.
+    ///  Works out what a drive's disk changed against its image, by the image's own unit: the sectors of a
+    ///  <c>.dsk</c>, JV1 or JVC on their tracks, or the blocks of a block image or 2MG.
     /// </summary>
     /// <param name="device">The drive.</param>
     /// <returns>
     ///  <c>{ unit, count, summary }</c>, such as <c>sector</c>, 14 and <c>tracks 17-18</c>; or null for a disk with no
-    ///  image, an image that cannot be read, a format with no fixed units (WOZ, DMK, JV3), or a JVC whose geometry
-    ///  (its header, or the sides an OS-9 disk gives) is not the disk's.
+    ///  image, an image that cannot be read or has changed since the disk matched it, a format with no fixed units
+    ///  (WOZ, DMK, JV3), or a JVC whose geometry (its header, or the sides an OS-9 disk gives) is not the disk's.
     /// </returns>
+    /// <remarks>
+    ///  <para>
+    ///   The host keeps the revision the disk matched, not its bytes, so once the file has changed nothing tells the
+    ///   machine's changes from the file's.
+    ///  </para>
+    /// </remarks>
     internal static JsonObject? Differences(IDevice device)
     {
         if (device is not IMediumSlot { Medium: { } disk } || Source(disk) is not { Codec: { } codec } source)
@@ -46,6 +52,7 @@ internal static partial class MediaActions
             return null;
         }
 
+        if (!source.Baseline.SameAs(FileRevision.Of(source.Path, file))) { return null; }
         byte[] encoded = codec.Encode(disk.Snapshot()).Bytes;
 
         // A 2MG's blocks are compared, not its header or the comment and creator data after them.

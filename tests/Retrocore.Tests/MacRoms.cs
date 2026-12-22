@@ -81,7 +81,7 @@ internal static class MacRoms
         if (!File.Exists(highPath) || !File.Exists(lowPath))
         {
             Assert.Inconclusive(
-                "Set RETROCORE_MAC_ROMS to a folder with MAME's mac128k, mac512k, mac512ke and macplus sets.");
+                $"Set RETROCORE_MAC_ROMS to a folder with MAME's {Path.GetDirectoryName(high)} set.");
         }
 
         byte[] highBytes = File.ReadAllBytes(highPath);

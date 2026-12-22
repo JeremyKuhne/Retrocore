@@ -92,7 +92,7 @@ byte-identically to its chip, with `;;` documentation and IntelliSense:
 | --- | --- |
 | [`Os.asm`](../src/Retrocore.Machines.Atari/Roms/Os.asm) | The OS, `$E000-$FFFF`: rev. B by default, rev. A and the PAL OS as `VERSION` builds; its character set is [`Os/CharacterSet.asm`](../src/Retrocore.Machines.Atari/Roms/Os/CharacterSet.asm). |
 | [`FloatingPoint.asm`](../src/Retrocore.Machines.Atari/Roms/FloatingPoint.asm) | The floating point package, `$D800-$DFFF`. |
-| [`OsXl.asm`](../src/Retrocore.Machines.Atari/Roms/OsXl.asm) | The XL and XE's OS, `$C000-$FFFF`, with the self-test and the floating point package: revision 2 (the 800XL, 65XE and 130XE) by default; revision 1 (the 600XL), revision 3 (the 800XE and the last 65XEs and 130XEs) and revision 11 (the 1200XL) as `VERSION` builds. |
+| [`OsXl.asm`](../src/Retrocore.Machines.Atari/Roms/OsXl.asm) | The XL and XE's OS, `$C000-$FFFF`, with the self-test and the floating point package: revision 2 (the 800XL, 65XE and 130XE) by default; revision 1 (the 600XL), revision 3 (the 800XE and the last 65XEs and 130XEs) and revisions 11 and 10 (the 1200XL, and its first) as `VERSION` builds. |
 | [`AtariBasic.asm`](../src/Retrocore.Machines.Atari/Roms/AtariBasic.asm) | Atari BASIC, `$A000-$BFFF`: rev. C by default, rev. B and rev. A as `VERSION` builds. |
 | [`Atari810.asm`](../src/Retrocore.Machines.Atari/Roms/Atari810.asm) | The 810 disk drive's firmware: revision C by default, revision B as a `VERSION` build. |
 | [`Atari1050.asm`](../src/Retrocore.Machines.Atari/Roms/Atari1050.asm) | The 1050 disk drive's firmware: revision L by default, revisions K, J and H as `VERSION` builds. |
@@ -126,7 +126,7 @@ Launch with `"machine": "atari800"`. The options:
 | --- | --- |
 | `model` | `atari800` (the default), `atari400`, `atari1200xl`, `atari600xl`, `atari800xl`, `atari65xe` or `atari130xe`. |
 | `video` | `ntsc` (the default) or `pal`, on which the 400 and 800 run the PAL OS. |
-| `os` | On the 400 and 800, `b` (the default) or `a`; on the 65XE and 130XE, `2` (the default) or `3`, the last ones'. |
+| `os` | On the 400 and 800, `b` (the default) or `a`; on the 1200XL, `11` (the default) or `10`, its first; on the 65XE and 130XE, `2` (the default) or `3`, the last ones'. |
 | `chip` | `gtia` (the default) or, on the 400 and 800, `ctia`. |
 | `ramKilobytes` | 8 to 48 in 8 KB steps on the 400 and 800; 16 (the default) or 64 on the 600XL. |
 | `basicCartridge` | `c` (the default), `b`, `a` or `none`: Atari BASIC's revision in the left slot, or built in the XL and XE but for the 1200XL (`b` by default on the 600XL and 800XL), where `none` starts with it off. |

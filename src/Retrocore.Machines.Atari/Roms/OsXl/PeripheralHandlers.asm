@@ -205,6 +205,10 @@ HANDLER_READ_DCB:
     .word HANDLER_BLOCK_SIZE
     .byte 0, 0                      ; the block's number goes in the first
 HANDLER_READ_DCB_SIZE = * - HANDLER_READ_DCB ;; the bytes in <HANDLER_READ_DCB>
+.if OS_1200XL_FIRST
+
+.include "HandlerChecksum.asm"
+.endif
 
 ;; Finds the handler on the chain that links to an address.
 ;; In: A = the address's high byte, Y = its low byte; both 0 to find the last
@@ -345,9 +349,13 @@ HANDLER_CALL_INIT:
     sta TEMP1+1
     jmp (TEMP1)
 
+.if OS_1200XL_FIRST
+.include "HandlerNames.asm"
+.else
 ; At rev. A's address of SETVBV's routine, for programs that call it there, as rev. B has it too.
     .assert * = SETVBV_REV_A, "The JMP is at rev. A's address."
     jmp SET_VBLANK_VECTOR
+.endif
 
 ;; PHUNLV: takes a handler off the chain.
 ;;
@@ -401,6 +409,7 @@ HANDLER_REMOVE_REFUSED:
 HANDLER_REMOVE_FAILED:
     sec
     rts
+.if OS_1200XL_FIRST = 0
 
     .byte $00, $00                  ; unused
 
@@ -410,4 +419,5 @@ HANDLER_REMOVE_FAILED:
     jmp SIO_MAIN
 .else
     jmp PARALLEL_SIO_ENTRY
+.endif
 .endif

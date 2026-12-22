@@ -36,7 +36,7 @@ public class VolumeCopyTests
 
         VolumeCopy copy = Copy(NameTaken.Refuse);
         copy.Copies.Should().BeEmpty();
-        copy.Problems.Should().ContainSingle().Which.Copied.Should().BeFalse();
+        copy.Problems.Should().ContainSingle().Which.Should().Match<VolumeCopyProblem>(problem => !problem.Copied && problem.Taken);
         copy = Copy(NameTaken.Skip);
         copy.Copies.Should().BeEmpty();
         copy.Problems.Should().BeEmpty();
@@ -82,6 +82,8 @@ public class VolumeCopyTests
     public void DirectoriesJoinOrTakeANumber()
     {
         IMediaVolume volume = MediaRecognizer.Read(MediaVolumeTests.Dos(), "dsk")[0].Volumes[0];
+
+        // The disk has no directories: this one's files are the root's.
         MediaFile[] files = [new("GAMES", "", "DIR", IsDirectory: true)];
         string games = Path.Join(_folder, "GAMES");
         Copy(NameTaken.Refuse).Copies.Should().HaveCount(3).And.OnlyContain(path => Path.GetDirectoryName(path) == games);
@@ -90,7 +92,7 @@ public class VolumeCopyTests
         File.WriteAllText(games, "MINE");
         Copy(NameTaken.KeepBoth).Copies.Should().HaveCount(3).And.OnlyContain(path => Path.GetDirectoryName(path) == $"{games} (2)");
         Copy(NameTaken.Skip).Problems.Should().BeEmpty();
-        Copy(NameTaken.Refuse).Problems.Should().ContainSingle().Which.Taken.Should().BeTrue();
+        Copy(NameTaken.Refuse).Problems.Should().ContainSingle().Which.Taken.Should().BeFalse();
         File.ReadAllText(games).Should().Be("MINE");
 
         VolumeCopy Copy(NameTaken taken)
@@ -117,6 +119,10 @@ public class VolumeCopyTests
         MediaMatch[] found = [.. MediaSearch.Find("tree", [_folder], contents: true)];
         found.Select(match => (match.File.Name, match.Line)).Should().Equal(("CODE", ")TREE"), ("LOG", "A TREE"));
         MediaSearch.Find("tree", [disk]).Should().BeEmpty();
+
+        // A link back to the folder is not followed.
+        if (!OperatingSystem.IsWindows()) { Directory.CreateSymbolicLink(Path.Join(_folder, "again"), _folder); }
+        MediaSearch.Find("log", [_folder]).Should().ContainSingle().Which.Image.Should().Be(disk);
 
         using CancellationTokenSource stop = new();
         stop.Cancel();

@@ -36,15 +36,21 @@ public class FilePreviewTests
     [DataRow("Commodore DOS 2", "PRG", "basic7", "011C", 0x1C01)]
     public void ProgramsList(string fileSystem, string type, string dialect, string prefix, int address)
     {
-        BasicDialect basic = BasicDialect.FromName(dialect) ?? throw new InvalidOperationException(dialect);
-        BasicProgram program = BasicProgram.Parse("10 PRINT \"HELLO\"\n20 GOTO 10\n", basic).Program
-            ?? throw new InvalidOperationException("The program does not parse.");
-
-        byte[] contents = [.. Convert.FromHexString(prefix), .. program.ToImage()];
+        byte[] contents = [.. Convert.FromHexString(prefix), .. Program(dialect).ToImage()];
         FilePreview preview = FilePreview.Of(fileSystem, new("HELLO", "HELLO", type, Address: address == 0 ? null : address), contents);
         preview.Kind.Should().Be(FilePreviewKind.Listing);
         preview.Text.Should().Contain("PRINT").And.Contain("\"HELLO\"").And.Contain("GOTO");
         preview.Dialect.Should().NotBeNullOrEmpty();
+    }
+
+    /// <summary>
+    ///  A program of one line, with a number over 255, has nothing but the file's first byte to show where it starts.
+    /// </summary>
+    [TestMethod]
+    public void OneLineProgramsList()
+    {
+        byte[] program = [0xFF, 0x12, 0x60, 0xE8, 0x03, 0x91, 0x20, 0x22, 0x48, 0x49, 0x22, 0x00, 0x00, 0x00];
+        FilePreview.Of("CP/M (SoftCard)", new("A.BAS", "A.BAS", "BAS"), program).Text.Should().Be("1000 PRINT \"HI\"\n");
     }
 
     /// <summary>
@@ -63,9 +69,9 @@ public class FilePreviewTests
         FilePreview.Of("Commodore DOS 2", new("A", "A", "PRG", Address: 0x801), code).Kind.Should().Be(FilePreviewKind.Bytes);
         FilePreview.Of("LDOS 5.3", new("A/CMD", "A/CMD", "CMD"), [0xFF, 1, 2, 3, 4, 5, 0, 0, 0]).Kind.Should().Be(FilePreviewKind.Bytes);
 
-        // A damaged DOS file still has its length before its program.
+        // A damaged DOS file has its length before its program, so one that would list is not one.
         MediaFile damaged = new("A", "A", "A", Problem: "Its length does not fit.");
-        FilePreview.Of("DOS 3.3", damaged, [0xFF, 0xFF, 9, 8, 10, 0, 0xBA, 0, 0, 0]).Kind.Should().Be(FilePreviewKind.Bytes);
+        FilePreview.Of("DOS 3.3", damaged, Program("applesoft").ToImage()).Kind.Should().Be(FilePreviewKind.Bytes);
         FilePreview.Of("CP/M (Altair)", new("A.BAS", "A.BAS", "BAS"), "10 END\r\n\x1A"u8).Text.Should().Be("10 END\n");
     }
 
@@ -108,8 +114,13 @@ public class FilePreviewTests
         // An auxiliary type that is not an address is not shown as one, and an Acorn's addresses end at 32 bits.
         FilePreview.Bytes("ProDOS", new("R", "R", "TXT", Address: 128), [1]).Text.Should().StartWith("0000  01");
         FilePreview.Bytes("ProDOS", new("R", "R", "BIN", Address: 128), [1]).Text.Should().StartWith("0080  01");
+        FilePreview.Bytes("SOS", new("R", "R", "BINARY", Address: 0x2000), [1]).Text.Should().StartWith("2000  01");
         FilePreview.Bytes("Acorn DFS", new("R", "R", "", Address: 0xFFFFFFFF), new byte[17]).Text.Should().Contain("\n0000000F  00");
     }
+
+    private static BasicProgram Program(string dialect) =>
+        BasicProgram.Parse("10 PRINT \"HELLO\"\n20 GOTO 10\n", BasicDialect.FromName(dialect) ?? throw new InvalidOperationException(dialect)).Program
+            ?? throw new InvalidOperationException("The program does not parse.");
 
     private static string Text(string fileSystem, string type, ReadOnlySpan<byte> contents)
     {

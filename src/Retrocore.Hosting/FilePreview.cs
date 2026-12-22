@@ -123,11 +123,11 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         ArgumentNullException.ThrowIfNull(file);
 
         // A Commodore program's contents start with its address, so its bytes load two places before their offsets.
-        // ProDOS's auxiliary type is an address for some types only, and SOS's for none.
+        // ProDOS's auxiliary type is an address for some types only, as is SOS's.
         bool loads = fileSystem switch
         {
             "ProDOS" => file.Type is "BIN" or "BAS" or "SYS",
-            "SOS" => false,
+            "SOS" => file.Type == "BINARY",
             _ => file.Address is not null
         };
 
@@ -233,8 +233,10 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             "RS-DOS" when file.Type == "BASIC" && contents is [0xFF, _, _, ..] => (BasicDialect.ColorBasic, 3),
             "Acorn DFS" when contents is [0x0D, .., 0x0D, 0xFF] => (BasicDialect.BbcBasic, 0),
             "Portable Disk Drive" when file.Name.EndsWith(".BA", StringComparison.OrdinalIgnoreCase) => (BasicDialect.Model100, 0),
-            _ when IsLevel2(fileSystem) && contents is [0xFF, ..] => (BasicDialect.Level2, 0),
-            _ when IsCpm(fileSystem) && file.Type == "BAS" && contents is [0xFF, ..] => (BasicDialect.Mbasic, 0),
+
+            // Microsoft's Disk BASICs start a file with $FF, and Commodore's with its address.
+            _ when IsLevel2(fileSystem) && contents is [0xFF, ..] => (BasicDialect.Level2, 1),
+            _ when IsCpm(fileSystem) && file.Type == "BAS" && contents is [0xFF, ..] => (BasicDialect.Mbasic, 1),
             _ when IsCommodore(fileSystem) && IsPrg(file) => (file.Address switch
             {
                 0x0401 => BasicDialect.PetBasic4,
@@ -251,7 +253,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         {
             BasicProgram program = BasicProgram.FromImage(dialect, contents[start..]);
             bool prg = IsCommodore(fileSystem);
-            if ((prg || IsLevel2(fileSystem)) && !IsLinked(program, contents[(prg ? 2 : 1)..], prg ? file.Address : null))
+            if ((prg || IsLevel2(fileSystem)) && !IsLinked(program, contents[start..], prg ? file.Address : null))
             {
                 return null;
             }

@@ -137,7 +137,7 @@ public sealed partial class VolumeCopy(IMediaVolume volume, NameTaken taken = Na
             if (there is null || taken == NameTaken.Replace) { return path; }
             if (taken == NameTaken.Refuse)
             {
-                _problems.Add(new(file.Path, $"{there} already exists.", Copied: false, Taken: true));
+                _problems.Add(new(file.Path, $"{there} already exists.", Copied: false, Taken: copy is not null && File.Exists(there)));
             }
 
             return null;

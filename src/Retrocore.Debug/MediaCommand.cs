@@ -256,7 +256,7 @@ internal static class MediaCommand
         string path = Directory.Exists(target) || Path.EndsInDirectorySeparator(target) ? Path.Join(target, file.Name) : target;
         if (!overwrite && VolumeCopy.Taken(path, file) is { } there)
         {
-            throw new IOException($"{there} already exists. {OverwriteHint}");
+            throw new IOException($"{there} already exists.{(File.Exists(there) ? $" {OverwriteHint}" : "")}");
         }
 
         VolumeCopy.Write(file, path, overwrite);

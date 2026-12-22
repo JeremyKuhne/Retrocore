@@ -19,7 +19,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 ///  <para>
 ///   A folder is searched with the folders in it. An image is searched the first way it reads that has a volume. A file
-///   that is not an image, that cannot be opened or that a folder has hidden is passed over.
+///   that is not an image or cannot be opened is passed over, and so are hidden ones in it and links to other folders.
 ///  </para>
 /// </remarks>
 public static class MediaSearch
@@ -46,15 +46,35 @@ public static class MediaSearch
     {
         ArgumentException.ThrowIfNullOrEmpty(text);
         ArgumentNullException.ThrowIfNull(places);
-        return places.SelectMany(Images).SelectMany(image => InImage(text, image, contents, cancellation));
+        return places
+            .SelectMany(place => Images(place, cancellation))
+            .SelectMany(image => InImage(text, image, contents, cancellation));
     }
 
-    private static IEnumerable<string> Images(string place)
+    // A folder's files in order, so that a search shows its matches the same way each time.
+    private static IEnumerable<string> Images(string place, CancellationToken cancellation)
     {
-        EnumerationOptions options = new() { RecurseSubdirectories = true, IgnoreInaccessible = true };
-        return Directory.Exists(place)
-            ? Directory.EnumerateFiles(place, "*", options).Order(StringComparer.OrdinalIgnoreCase)
-            : [place];
+        if (!Directory.Exists(place)) { return [place]; }
+        EnumerationOptions options = new()
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true,
+            MaxRecursionDepth = 32
+        };
+
+        FileSystemEnumerable<string> files = new(place, (ref FileSystemEntry entry) => entry.ToSpecifiedFullPath(), options)
+        {
+            ShouldIncludePredicate = (ref FileSystemEntry entry) => !entry.IsDirectory,
+
+            // A link to a folder can loop. OneDrive's folders are reparse points too, with no target, and are followed.
+            ShouldRecursePredicate = (ref FileSystemEntry entry) =>
+            {
+                cancellation.ThrowIfCancellationRequested();
+                return (entry.Attributes & FileAttributes.ReparsePoint) == 0 || !MediaLibrary.IsLink(entry.ToFullPath());
+            }
+        };
+
+        return files.Order(StringComparer.OrdinalIgnoreCase);
     }
 
     private static IEnumerable<MediaMatch> InImage(string text, string image, bool contents, CancellationToken cancellation)

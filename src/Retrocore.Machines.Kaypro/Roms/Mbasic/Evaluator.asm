@@ -511,7 +511,7 @@
     JP NZ,FindVarptrVariable
     CALL SkipAndEvaluateByte        ; the file's number
     PUSH HL
-    CALL GETPTR                     ; DE = its buffer
+    CALL FindFileBuffer             ; DE = its buffer
     POP HL
     JP FindVarptrVariable::ReturnAddress
 .endproc
@@ -556,7 +556,7 @@
     CP TOKEN_STRING                 ; STRING$
     JP Z,StringFunction
     CP TOKEN_INPUT                  ; INPUT$, which has INPUT's token
-    JP Z,FIXINP
+    JP Z,InputStringFunction
     CP TOKEN_FN                     ; FN
     JP Z,CallUserFunction
 .endproc
@@ -633,7 +633,7 @@
 
 ;; Reads a line number, or an &H or &O constant.
 ;;
-;; <INIT> reads the numbers of the command line's /F:, /M: and /S: switches through it, so they may be &H or &O
+;; <Initialize> reads the numbers of the command line's /F:, /M: and /S: switches through it, so they may be &H or &O
 ;; constants (Init.asm). Line numbers in programs are read by <ReadLineNumber> itself.
 ;;
 ;; In:    A = the first character, HL = the text at it

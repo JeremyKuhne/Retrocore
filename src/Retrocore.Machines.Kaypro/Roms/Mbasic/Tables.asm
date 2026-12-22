@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ;; MBASIC 5.21: statement and function dispatch, reserved words, operators and error messages
 ;;
-;; The interpreter's constant tables, at $0103-$0773, after the jump to <INIT>. GW-BASIC keeps the dispatch
+;; The interpreter's constant tables, at $0103-$0773, after the jump to <Initialize>. GW-BASIC keeps the dispatch
 ;; tables and the reserved words in IBMRES.ASM, and the operator tables and the error messages in GWDATA.ASM.
 ;;
 ;; <IntegerConversions>, at $0103 and $0105, gives a USR routine the addresses of <CintFunction> and
@@ -110,31 +110,31 @@ StatementTable:
     Statement LineInputStatement, TOKEN_LINE
     Statement 0, $B2                ; no reserved word
     Statement 0, $B3                ; no reserved word
-    Statement ST_WHILE, TOKEN_WHILE
-    Statement ST_WEND, TOKEN_WEND
-    Statement ST_CALL, TOKEN_CALL
-    Statement ST_WRITE, TOKEN_WRITE
+    Statement WhileStatement, TOKEN_WHILE
+    Statement WendStatement, TOKEN_WEND
+    Statement CallStatement, TOKEN_CALL
+    Statement WriteStatement, TOKEN_WRITE
     Statement DataStatement, TOKEN_COMMON ; skipped like DATA; CHAIN reads it
-    Statement ST_CHAIN, TOKEN_CHAIN
+    Statement ChainStatement, TOKEN_CHAIN
     Statement OptionStatement, TOKEN_OPTION
     Statement RandomizeStatement, TOKEN_RANDOMIZE
     Statement 0, $BC                ; no reserved word
-    Statement ST_SYSTEM, TOKEN_SYSTEM
+    Statement SystemStatement, TOKEN_SYSTEM
     Statement 0, $BE                ; no reserved word
-    Statement ST_OPEN, TOKEN_OPEN
-    Statement ST_FIELD, TOKEN_FIELD
-    Statement ST_GET, TOKEN_GET
-    Statement ST_PUT, TOKEN_PUT
-    Statement ST_CLOSE, TOKEN_CLOSE
-    Statement ST_LOAD, TOKEN_LOAD
-    Statement ST_MERGE, TOKEN_MERGE
-    Statement ST_FILES, TOKEN_FILES
-    Statement ST_NAME, TOKEN_NAME
-    Statement ST_KILL, TOKEN_KILL
-    Statement ST_LSET, TOKEN_LSET
-    Statement ST_RSET, TOKEN_RSET
-    Statement ST_SAVE, TOKEN_SAVE
-    Statement ST_RESET, TOKEN_RESET
+    Statement OpenStatement, TOKEN_OPEN
+    Statement FieldStatement, TOKEN_FIELD
+    Statement GetStatement, TOKEN_GET
+    Statement PutStatement, TOKEN_PUT
+    Statement CloseStatement, TOKEN_CLOSE
+    Statement LoadStatement, TOKEN_LOAD
+    Statement MergeStatement, TOKEN_MERGE
+    Statement FilesStatement, TOKEN_FILES
+    Statement NameStatement, TOKEN_NAME
+    Statement KillStatement, TOKEN_KILL
+    Statement LsetStatement, TOKEN_LSET
+    Statement RsetStatement, TOKEN_RSET
+    Statement SaveStatement, TOKEN_SAVE
+    Statement ResetStatement, TOKEN_RESET
 
 .assert * - StatementTable = (TOKEN_RESET - TOKEN_END + 1) * 2, "One handler for each token through RESET."
 
@@ -183,16 +183,16 @@ FunctionTable:
     Function 0, $A8
     Function 0, $A9
     Function 0, $AA                 ; $2A, no reserved word
-    Function FN_CVI, FUNCTION_CVI
-    Function FN_CVS, FUNCTION_CVS
-    Function FN_CVD, FUNCTION_CVD
+    Function CviFunction, FUNCTION_CVI
+    Function CviFunction::Cvs, FUNCTION_CVS
+    Function CviFunction::Cvd, FUNCTION_CVD
     Function 0, $AE                 ; $2E, no reserved word
-    Function FN_EOF, FUNCTION_EOF
-    Function FN_LOC, FUNCTION_LOC
-    Function FN_LOF, FUNCTION_LOF
-    Function FN_MKI, FUNCTION_MKI
-    Function FN_MKS, FUNCTION_MKS
-    Function FN_MKD, FUNCTION_MKD
+    Function EofFunction, FUNCTION_EOF
+    Function LocFunction, FUNCTION_LOC
+    Function LofFunction, FUNCTION_LOF
+    Function MkiFunction, FUNCTION_MKI
+    Function MkiFunction::Mks, FUNCTION_MKS
+    Function MkiFunction::Mkd, FUNCTION_MKD
 
 .assert * - FunctionTable = (FUNCTION_MKD & $7F) * 2, "One handler for each number through MKD$."
 

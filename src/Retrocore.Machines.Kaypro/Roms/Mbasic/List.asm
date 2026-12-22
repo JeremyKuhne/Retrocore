@@ -45,13 +45,13 @@
 ;; Throws away <NextStatement>'s return address: LIST ends at <ReadyForCommand>, or at <ShowReady> after the range.
 ;;
 ;; In:    HL = the text after LIST, zero = set at the end of the statement
-;; Errors: FC error (<PROCHK>) if the program is protected
+;; Errors: FC error (<CheckProtection>) if the program is protected
 ;; Also: ST_LIST (L2BAS), LIST (GWBAS)
 .proc ListStatement
     POP BC                          ; drop the return to NextStatement
     CALL ReadLineRange              ; BC = the first line, the last line number stacked
     PUSH BC
-    CALL PROCHK                     ; not even a listing of a protected program
+    CALL CheckProtection            ; not even a listing of a protected program
 .endproc
 
 ;; Prints the line at the top of the stack, and the lines after it up to the number under it.
@@ -129,14 +129,14 @@
 ;;
 ;; In:    HL = the line's text, after its link and number
 ;; Out:   InputBuffer = the line, ending in a zero unless it was cut short
-;; Errors: FC error (<PROCHK>) if the program is protected
+;; Errors: FC error (<CheckProtection>) if the program is protected
 ;; Also: BUFLIN (GWBAS)
 .proc ExpandLine
     LD BC,InputBuffer               ; BC = where to store, InputBuffer
     LD D,$FF                        ; D = room left
     XOR A
     LD [WorkA],A                    ; WorkA = special, no space first
-    CALL PROCHK
+    CALL CheckProtection
     JP SameCharacter
     ;; Also: PLOOP (GWBAS)
     NextCharacter:
@@ -503,11 +503,11 @@
 ;;
 ;; In:    FAC = the address, -32768 to 65535
 ;; Out:   FAC = the byte, as an integer
-;; Errors: FC error (<PRODIR>) in direct mode with a protected program
+;; Errors: FC error (<CheckDirectProtection>) in direct mode with a protected program
 ;; Also: FN_PEEK (L2BAS), PEEK (GWBAS)
 .proc PeekFunction
     CALL ConvertToAddress           ; HL = the address
-    CALL PRODIR
+    CALL CheckDirectProtection
     LD A,[HL]
     JP ReturnByte                   ; A to FAC
 .endproc
@@ -515,12 +515,12 @@
 ;; Runs POKE, storing a byte at an address.
 ;;
 ;; In:    HL = the text after POKE
-;; Errors: FC error (<PRODIR>) in direct mode with a protected program
+;; Errors: FC error (<CheckDirectProtection>) in direct mode with a protected program
 ;; Also: ST_POKE (L2BAS), POKE (GWBAS)
 .proc PokeStatement
     CALL EvaluateAddress            ; DE = the address
     PUSH DE
-    CALL PRODIR
+    CALL CheckDirectProtection
     CALL CheckCharacter
     .byte ','
     CALL EvaluateByte               ; A = the byte

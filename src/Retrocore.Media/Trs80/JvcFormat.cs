@@ -21,14 +21,15 @@ namespace Retrocore.Media.Trs80;
 ///   Images of OS-9 disks usually have no header even when the disk has two sides, as other programs read the geometry
 ///   from the disk itself: its first sector, OS-9's identification sector, gives the disk's sectors, sides and
 ///   sectors per track. A headerless image whose identification sector describes two sides of 18 sectors that fill it
-///   is read as that, and a disk that has one is written without a header (<see cref="Sides"/>).
+///   is read as that and saves back without a header (<see cref="Sides"/>).
 ///  </para>
 ///  <para>
 ///   A disk saves back with the header it was read with, its sides grown to the disk's, so a geometry other than
-///   Disk BASIC's stays. A disk from elsewhere takes its geometry from its first track, with the shortest header
-///   that gives it. Every track must then be sectors of that size, numbered from the first sector on, in double
-///   density with the <c>$FB</c> mark, no CRC errors and IDs naming where they are; anything else is listed as
-///   lost. A track's sector order is not kept, which a program sees only in its timing.
+///   Disk BASIC's stays. An image without one gains a header only when it would otherwise read as other
+///   sides. A disk from elsewhere takes its geometry from its first track, with the shortest header that gives it.
+///   Every track must then be sectors of that size, numbered from the first sector on, in double density with the
+///   <c>$FB</c> mark, no CRC errors and IDs naming where they are; anything else is listed as lost. A track's sector
+///   order is not kept, which a program sees only in its timing.
 ///  </para>
 /// </remarks>
 public static class JvcFormat
@@ -132,7 +133,7 @@ public static class JvcFormat
 
     /// <summary>
     ///  Writes a disk as JVC with the header of the image it was read from, its sides grown to the disk's, listing
-    ///  what that geometry cannot hold.
+    ///  what that geometry cannot hold. No header gains one when the image would otherwise read as other sides.
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <param name="header">The header, as <see cref="Header"/> gives it; empty for none.</param>

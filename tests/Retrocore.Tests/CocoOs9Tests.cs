@@ -149,8 +149,8 @@ public class CocoOs9Tests
         return CocoMachineTests.Screen(machine);
     }
 
-    // Runs until the last line with text is what OS-9 asks with, and a second more: OS-9 reads the keyboard on its
-    // clock's interrupt, which disk transfers mask, so keys typed during one are lost.
+    // Runs until the last line with text is what OS-9 asks with, and two seconds of cycles more: OS-9 reads the
+    // keyboard on its clock's interrupt, which disk transfers mask, so keys typed during one are lost.
     private static void WaitFor(CocoMachine machine, string prompt)
     {
         CocoDebugTarget target = new(machine);

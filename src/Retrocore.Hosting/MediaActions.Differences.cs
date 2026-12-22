@@ -26,8 +26,8 @@ internal static partial class MediaActions
     /// <param name="device">The drive.</param>
     /// <returns>
     ///  <c>{ unit, count, summary }</c>, such as <c>sector</c>, 14 and <c>tracks 17-18</c>; or null for a disk with no
-    ///  image, an image that cannot be read, a format with no fixed units (WOZ, DMK, JV3), or a JVC whose header (its
-    ///  geometry) is not the disk's.
+    ///  image, an image that cannot be read, a format with no fixed units (WOZ, DMK, JV3), or a JVC whose geometry
+    ///  (its header, or the sides an OS-9 disk gives) is not the disk's.
     /// </returns>
     internal static JsonObject? Differences(IDevice device)
     {

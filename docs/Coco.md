@@ -259,10 +259,11 @@ also documents both chips and the density/NMI/HALT wiring. Retrocore uses the sh
 separate cycle-complete WD1773 implementation, with a sector-level model and approximate head settling and rotation.
 
 READY is tied true, as in MAME's controller: a read or write is taken with no drive selected, no disk or the motor
-stopped, and searches until the disk turns, five index pulses pass or a force interrupt ends it. Disk BASIC and
-OS-9 time it out themselves, so an empty drive is an I/O error. OS-9 Level One's driver depends on it: it writes the
-command, then selects the drive. The write protect input is read as the command arrives, so a drive selected later
-with a protected disk takes the write's bytes and does not write them.
+stopped, and waits for a disk to turn; then it finds the sector or gives up after five index pulses. A force interrupt
+ends it at any time. Disk BASIC times it out itself, so an empty drive is an I/O error. OS-9 Level One's driver depends
+on READY: it writes the command, then selects the drive. With an empty drive it hangs, on MAME too: it gives up on the
+data without ending the command, then waits for the controller to finish it. The write protect input is read as the
+command arrives, so a drive selected later with a protected disk takes the write's bytes and does not write them.
 [`CocoDiskTests`](../tests/Retrocore.Tests/CocoDiskTests.cs) checks this, the density-dependent transfers,
 record marks, step-rate command boundaries and fifth-index timeout without external ROMs.
 
@@ -271,12 +272,13 @@ record marks, step-rate command boundaries and fifth-index timeout without exter
 Microware's OS-9 runs from its own disks, which Retrocore does not supply: Level One on a CoCo 1, 2 or 3 with 64 KB,
 and Level Two on a CoCo 3. Put the system disk in drive 0 and type `DOS`, which Disk BASIC 1.1 has and 1.0 does not;
 it loads the boot from track 34. Either processor runs them. OS-9 reads the keyboard on its clock's interrupt, which
-disk transfers mask, so keys typed during one are lost, as on the machine; wait for the prompt.
+disk transfers mask, so keys typed during one are lost; wait for the prompt.
 
-OS-9 disks may have 40 or 80 tracks and two sides, and their images (`.dsk`, or `.os9` in some archives) usually no
-header. The disk's first sector, the identification sector the *OS-9 Technical Reference* describes, gives the disk's
-sectors (`DD.TOT`), sides (bit 0 of `DD.FMT`) and sectors per track (`DD.SPT`). A headerless image is read with two
-sides when they are two sides of 18 sectors and the whole file, and saves back without a header.
+OS-9 disks may have 40 or 80 tracks and two sides, and their images usually have no header. Some archives name them
+`.os9`; rename one to `.dsk` for a file picker to offer it. The disk's first sector, the identification sector the *OS-9
+Technical Reference* describes, gives the disk's sectors (`DD.TOT`), sides (bit 0 of `DD.FMT`) and sectors per track
+(`DD.SPT`). A headerless image is read with two sides when they are two sides of 18 sectors and the whole file, and
+saves back without a header.
 
 [`CocoOs9Tests`](../tests/Retrocore.Tests/CocoOs9Tests.cs) boots Level One 2.00.00, Level Two 2.00.01 and
 Multi-Vue's disk, and lists, writes, formats and opens a window; it needs the disks. The screens of Level One's
@@ -505,7 +507,7 @@ raises an error past ERROR's entry: the others that jump into it, from Extended 
 | `CocoSerialTests` | The serial I/O port bit by bit, the RS-232 Pak's ACIA, CART and RESET, its ROM's place in the cartridge slot, its terminal started by `EXEC &HC000`, sending and receiving, what the host sends reaching the terminal at 300 and 19200 baud and a 6809 loop on the serial I/O port, its ROM built from the source when the dump is missing, and the debugger mapping it to `Rs232Pak.asm`. |
 | `SerialInputProtocolTests` | `retro/device`'s `send`, `stopSending` and `watch` on both ports: text and its line endings, files as bytes and as text, characters left out, what waits and drains, the printer's cable refusing, and a 6809 program's output through the pak as `retro/serial` events, echoing what the host sends. |
 | `CocoDiskTests` | DSKINI, SAVE, DIR and LOAD on a CoCo 2 and 3, the controller's READY, and JVC images, OS-9's two-sided ones included. |
-| `CocoOs9Tests` | OS-9 Level One on a CoCo 2 and Level Two on a CoCo 3, with either processor: booting, commands, writing, formatting, a window, and a two-sided disk. They need the OS-9 disks (`coco-os9`). |
+| `CocoOs9Tests` | OS-9 Level One on a CoCo 2 and Level Two on a CoCo 3, each booting and running commands with either processor; and Level Two writing files, formatting, opening a window and booting a two-sided disk. They need the OS-9 disks (`coco-os9`). |
 | `FloppyMediaSaveTests` | Floppy writes counted; DMK holding every kind of sector; what JV1, JV3 and JVC list as lost; a JVC header kept; saving through the host; and Disk BASIC's SAVE saved as JVC and DMK, pinned by digest, loading and running again. |
 | `BasicConformanceTests`, `BasicTokenizerTests` | Color BASIC lines typed on a CoCo 2, and Super Extended BASIC lines on a CoCo 3, from the SDK's sources are stored as the library tokenizes them, with and without Disk BASIC; the keyword tables match the three ROMs' and `Coco3.asm`'s. |
 | `CocoBasicThreadTests` | The CoCo 3's BASIC thread: statement starts in its ROM's copy in RAM, errors ON ERR takes, ON ERR and ON BRK turned off at the prompt, and ?HR ERROR. |

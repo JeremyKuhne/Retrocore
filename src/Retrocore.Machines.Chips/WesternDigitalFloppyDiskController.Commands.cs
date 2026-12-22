@@ -212,7 +212,7 @@ public sealed partial class WesternDigitalFloppyDiskController
             return;
         }
 
-        // Only a controller with READY tied true gets here with no disk; it searches until it times out.
+        // Only a controller whose sensors are not wired gets here with no disk; it searches until it times out.
         if (Current is not { } disk) { return; }
 
         IReadOnlyList<FloppySector> sectors = disk.Track(_cylinders[_selected], Side);

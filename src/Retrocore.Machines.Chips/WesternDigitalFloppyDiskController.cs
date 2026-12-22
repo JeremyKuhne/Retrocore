@@ -476,7 +476,7 @@ public sealed partial class WesternDigitalFloppyDiskController
 
     // Runs the idle T-states counted, as Step would one at a time with no command: the motor counts down unless held,
     // the disk turns while it runs, and the index's rising edges are counted. A wired index shows for the first
-    // pulse's cycles of each turn while the drive is ready, so it rises on the first T-state if it shows then and was
+    // pulse's cycles of each turn while a disk turns, so it rises on the first T-state if it shows then and was
     // not shown before, and, if the pulse is shorter than a turn, again each time the turn wraps to 0. A turn past
     // one revolution, which only a restore could give, comes out within one.
     private void Settle()
@@ -512,7 +512,7 @@ public sealed partial class WesternDigitalFloppyDiskController
 
         if (turning == 0 || Current is null)
         {
-            // Not ready from the first T-state, so no index shows.
+            // No disk turns from the first T-state, so no index shows.
             _wasIndex = false;
             return;
         }
@@ -531,7 +531,7 @@ public sealed partial class WesternDigitalFloppyDiskController
 
         _indexPulses += (first ? 1 : 0) + (int)wraps;
 
-        // Once the motor stops, the drive is not ready and no index shows.
+        // Once the motor stops, the disk does not turn and no index shows.
         _wasIndex = turning == ticks && _rotation < pulse;
     }
 

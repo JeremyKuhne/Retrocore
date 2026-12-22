@@ -50,6 +50,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     private string? _cartridgeRamPath;
     private byte[]? _savedCartridgeRam;
     private readonly byte[] _pixels;
+    private readonly Ti99ScreenText _text;
     private string _screen = DebugScreens.Color;
 
     /// <summary>
@@ -62,6 +63,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
         _machine = machine;
         Stepper = new(machine);
         _pixels = new byte[machine.Video.Width * machine.Video.Height * 4];
+        _text = new(machine.Console.Bus.Groms[0].Contents);
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
@@ -485,6 +487,26 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
         return string.Join(
             ", ",
             controller.Drives.Select(drive => $"{drive.Info.Name}: {Path.GetFileName(drive.Media?.Label) ?? "empty"}"));
+    }
+
+    /// <inheritdoc/>
+    public override DebugTextSurface? ReadTextSurface(string surface)
+    {
+        if (surface is not ("visibleText" or "textMemory")) { return null; }
+
+        Tms9918 video = _machine.Console.Bus.Video;
+        if (_text.Rows(video) is not { } rows) { return null; }
+
+        bool enabled = (video.Registers[1] & 0x40) != 0;
+        return new(
+            DebugMachines.Ti99,
+            ContractModel,
+            enabled ? "text" : "blank",
+            rows[0].Length,
+            rows.Length,
+            0,
+            enabled || surface == "textMemory" ? rows : [],
+            "consolePatterns");
     }
 
     /// <inheritdoc/>

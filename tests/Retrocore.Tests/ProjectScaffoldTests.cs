@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Debug.Project;
+using Retrocore.Hosting;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -41,14 +42,15 @@ public sealed class ProjectScaffoldTests
 
     /// <summary>
     ///  The templates ship beside the host: the 6502 template builds for the five starting machines, the 64 and the
-    ///  VIC-20, the Apple II under DOS 3.3 first and ProDOS as well; the 6809 template for the Color Computer under Color BASIC and Disk BASIC; and
-    ///  the Z80 template for the TRS-80 under Level II, TRSDOS and CP/M, the Kaypro II and the SoftCard under CP/M.
+    ///  VIC-20, the Apple II under DOS 3.3 first and ProDOS as well; the 6809 template for the Color Computer under
+    ///  Color BASIC and Disk BASIC; the TMS 9900 template for the bare TI-99/4A; and the Z80 template for the TRS-80
+    ///  under Level II, TRSDOS and CP/M, the Kaypro II and the SoftCard under CP/M.
     /// </summary>
     [TestMethod]
     public void TheTemplatesShipBesideTheHost()
     {
         List<ProjectTemplate> templates = ProjectTemplate.LoadAll(ProjectTemplate.DefaultRoot);
-        templates.Select(template => template.Name).Should().Equal("6502", "6809", "z80");
+        templates.Select(template => template.Name).Should().Equal("6502", "6809", "tms9900", "z80");
         string[] Families(ProjectTemplate template) =>
         [
             .. template.Families.Select(family => $"{family.Name}:{family.Machine}:{string.Join(",", family.Environments.Select(environment => $"{environment.Name}@{environment.Machine}"))}")
@@ -65,7 +67,7 @@ public sealed class ProjectScaffoldTests
 
         Families(templates[1]).Should().Equal("coco:coco2:colorbasic@coco2,diskbasic@coco2");
 
-        Families(templates[2]).Should().Equal(
+        Families(templates[3]).Should().Equal(
             "trs80:trs80-model1-level2:level2@trs80-model1-level2,trsdos@trs80-model3,cpm@trs80-model4",
             "kaypro:kaypro2:cpm@kaypro2",
             "apple2:apple2-iiplus:cpm@apple2-iie-enhanced");
@@ -191,6 +193,60 @@ public sealed class ProjectScaffoldTests
     }
 
     /// <summary>
+    ///  The TMS 9900 template builds for the TI-99/4A, with the memory expansion's option its program needs, and its
+    ///  README and workflow skip the play where there are no dumps of the machine's ROMs. With them, the transcript
+    ///  plays.
+    /// </summary>
+    [TestMethod]
+    public void TheTms9900TemplateBuildsForTheExpandedConsole()
+    {
+        string project = Path.Join(_folder, "ti");
+        (int code, _, string error) = Run(init: false, "tms9900", "greet", "--output", project);
+        code.Should().Be(0, error);
+        const string Target = """
+            "ti99-bare": { "machine": "ti99-4a", "environment": "bare", "options": { "memoryExpansion": true } }
+            """;
+
+        File.ReadAllText(Path.Join(project, RetrocoreProject.FileName)).Should().Contain(Target);
+        string readme = File.ReadAllText(Path.Join(project, "README.md"));
+        readme.Should().NotContain(Placeholder, "every placeholder is filled");
+        readme.Should().Contain("`dotnet retrocore test --allow-missing-media`");
+        readme.Should().Contain("machines: `ti99-bare`.");
+
+        ProjectTarget target = RetrocoreProject.Load(project).Targets.Single();
+        TargetBuild build = ProjectBuild.Build(target);
+        File.Exists(build.Binary).Should().BeTrue();
+        build.Segments[0].Address.Should().Be(0xA000);
+
+        using StringWriter played = new();
+        using StringWriter failures = new();
+        string? missing = Ti99DebugTarget.MissingRoms([]);
+        code = TestCommand.Run(["--project", project, "--allow-missing-media"], played, failures);
+        code.Should().Be(0, failures.ToString());
+        played.ToString().ReplaceLineEndings("\n").Should().EndWith(
+            missing is null ? "1 passed, 0 failed, 0 skipped.\n" : "0 passed, 0 failed, 1 skipped.\n");
+    }
+
+    /// <summary>
+    ///  Only ROMs that are not there are missing, as with an empty folder or none: an argument that is wrong is a fault,
+    ///  so a play is not skipped for it.
+    /// </summary>
+    [TestMethod]
+    public void OnlyAbsentRomsAreMissing()
+    {
+        string folder = Path.Join(_folder, "roms");
+        Directory.CreateDirectory(folder);
+        JsonObject args = new() { ["romDirectory"] = folder };
+        Ti99DebugTarget.MissingRoms(args).Should().Contain(" is missing; romDirectory needs ");
+
+        args["romDirectory"] = Path.Join(folder, "none");
+        Ti99DebugTarget.MissingRoms(args).Should().StartWith("romDirectory's chips cannot be read: ");
+
+        Action wrong = () => Ti99DebugTarget.MissingRoms(new JsonObject { ["roms"] = "none" });
+        wrong.Should().Throw<ArgumentException>().WithMessage("roms must be auto, sdk or dumps.");
+    }
+
+    /// <summary>
     ///  Every environment of the 6809 and Z80 templates builds, for each family's machine and another of its machines:
     ///  a target gets its family's console where the template has one and its environment's folder, and builds its
     ///  program alone where its boot disk is the user's own and not found.
@@ -280,7 +336,9 @@ public sealed class ProjectScaffoldTests
             "The 6502 template's apple2 environment prodos does not build for apple2-ii; it builds for apple2-iie-enhanced, apple2-iie, apple2-iiplus.");
 
         Refusal("6502", "my game", "--output", other).Should().Contain("'my game' cannot name a project");
-        Refusal("pdp11", "game", "--output", other).Should().Contain("There is no template 'pdp11'; the templates are 6502, 6809, z80.");
+        Refusal("pdp11", "game", "--output", other).Should().Contain(
+            "There is no template 'pdp11'; the templates are 6502, 6809, tms9900, z80.");
+
         Run(init: false, "6502").Code.Should().Be(2);
 
         // A folder where a repository file goes, or a file where one of its folders goes, is refused before anything

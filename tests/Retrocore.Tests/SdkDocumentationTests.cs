@@ -226,6 +226,7 @@ public class SdkDocumentationTests
     {
         ["6502"] = "Retrocore.Machines.Apple2",
         ["6809"] = "Retrocore.Machines.Coco",
+        ["tms9900"] = "Retrocore.Machines.Ti99",
         ["z80"] = "Retrocore.Machines.Trs80"
     };
 

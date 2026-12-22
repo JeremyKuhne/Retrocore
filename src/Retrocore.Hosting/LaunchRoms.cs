@@ -85,7 +85,7 @@ internal static class LaunchRoms
         }
 
         return mode == "dumps"
-            ? throw new ArgumentException(
+            ? throw new MissingRomsException(
                 $"roms is dumps, but there are none: set romDirectory or {variable}, or put them in {cached}.")
             : (build(), null);
     }
@@ -131,7 +131,11 @@ internal static class LaunchRoms
         catch (FileNotFoundException exception)
         {
             string chip = exception.FileName is { } file ? Path.GetFileName(file) : "A chip";
-            throw new ArgumentException($"{chip} is missing; romDirectory needs {needs}.", exception);
+            throw new MissingRomsException($"{chip} is missing; romDirectory needs {needs}.", exception);
+        }
+        catch (DirectoryNotFoundException exception)
+        {
+            throw new MissingRomsException($"romDirectory's chips cannot be read: {exception.Message}", exception);
         }
         catch (Exception exception)
             when (exception is IOException or UnauthorizedAccessException or InvalidDataException

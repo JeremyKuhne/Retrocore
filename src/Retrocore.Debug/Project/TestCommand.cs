@@ -217,7 +217,7 @@ internal static class TestCommand
             }
 
             TargetBuild build = ProjectBuild.Build(target);
-            if (build.Media.Missing is not { } missing) { return (build, false); }
+            if ((build.Media.Missing ?? MissingRoms(target)) is not { } missing) { return (build, false); }
             if (allowMissingMedia)
             {
                 output.WriteLine($"{name}: skipped, as {missing}.");
@@ -233,6 +233,14 @@ internal static class TestCommand
             error.WriteLine(exception.Message);
             return (null, false);
         }
+    }
+
+    // Why a target's machine can't run, its ROMs being ones the SDK can't build and their dumps not found, or null. A
+    // machine file may name their folder, so its launch says what is missing.
+    private static string? MissingRoms(ProjectTarget target)
+    {
+        if (!target.Machine.NeedsDumps || target.MachineFile is not null) { return null; }
+        return Ti99DebugTarget.MissingRoms(target.Options) is { } reason ? $"its machine can't run: {reason}" : null;
     }
 
     // Plays one transcript on a target, in a session of its own; false, having said why, when a step fails.

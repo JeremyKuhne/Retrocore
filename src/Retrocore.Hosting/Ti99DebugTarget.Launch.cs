@@ -91,15 +91,7 @@ internal sealed partial class Ti99DebugTarget
     /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
     internal static Ti99DebugTarget Launch(JsonObject args)
     {
-        (Ti99Roms roms, string? romDirectory) = LaunchRoms.Choose(
-            args,
-            RomVariable,
-            RomFolder,
-            dumps => LaunchRoms.Load(() => LoadRoms(dumps), RomsNeeded),
-            () => throw new ArgumentException(
-                $"The TI-99/4A needs its ROMs, which the SDK can't build yet: set romDirectory or {RomVariable} to "
-                    + $"{RomsNeeded}."));
-
+        (Ti99Roms roms, string? romDirectory) = ChooseRoms(args);
         Ti99Machine machine = new(roms, Tms9918Model.Tms9918A);
         string? cartridge = args.FullPath("cartridge"), cartridgeGroms = args.FullPath("cartridgeGroms");
         if (cartridge is not null || cartridgeGroms is not null)
@@ -169,6 +161,34 @@ internal sealed partial class Ti99DebugTarget
         target.Stepper.Step();
         return target;
     }
+
+    /// <summary>
+    ///  Says why a launch would find no ROMs. Another fault, such as a chip of the wrong size, is still an exception.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
+    /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
+    internal static string? MissingRoms(JsonObject args)
+    {
+        try
+        {
+            ChooseRoms(args);
+            return null;
+        }
+        catch (MissingRomsException exception)
+        {
+            return exception.Message.TrimEnd('.');
+        }
+    }
+
+    private static (Ti99Roms Roms, string? Directory) ChooseRoms(JsonObject args) => LaunchRoms.Choose(
+        args,
+        RomVariable,
+        RomFolder,
+        dumps => LaunchRoms.Load(() => LoadRoms(dumps), RomsNeeded),
+        () => throw new MissingRomsException(
+            $"The TI-99/4A needs its ROMs, which the SDK can't build yet: set romDirectory or {RomVariable} to "
+                + $"{RomsNeeded}."));
 
     // Reads a disk image into a drive, in place of the disk there.
     private static void InsertDisk(FloppyDrive drive, string path)

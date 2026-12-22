@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text.Json.Nodes;
+
 namespace Retrocore.Debug.Project;
 
 /// <summary>
@@ -20,6 +22,11 @@ namespace Retrocore.Debug.Project;
 /// </param>
 internal sealed record TemplateEnvironment(string Name, string Suffix, string Machine, IReadOnlyList<string> Machines)
 {
+    /// <summary>
+    ///  Gets the <c>options</c> its targets give, such as the TI-99/4A's <c>memoryExpansion</c>, or null for none.
+    /// </summary>
+    internal JsonObject? Options { get; init; }
+
     /// <summary>
     ///  Gets the name of a target of the environment on a machine: <c>&lt;family&gt;-&lt;suffix&gt;</c> for the
     ///  machine the family's name means here, and <c>&lt;catalog id&gt;-&lt;suffix&gt;</c> for another.

@@ -26,11 +26,12 @@
 ;; VERSION selects the build: VERSION_L (the default), VERSION_K, VERSION_J or VERSION_H. What changed:
 ;;
 ;; - J from H: one instruction, which makes a received bit a cycle longer (RECEIVE_BYTE).
-;; - K from J: RECEIVE_BYTE is another cycle longer a bit and samples the first 6 cycles later; the sum of the ROM is
-;;   tested, where the test before couldn't fail; the drive no longer starts the motor to read or write a sector with no
-;;   disk in; the burn-in has pauses with the motor off (COOL_DOWN), and no longer looks for a protected disk itself, as
-;;   its format does; a sector that isn't found on its second try is counted once, not again and again until it's found
-;;   or the count is full (LOG_ERROR); and Diagnose Result's last three bytes start with the revision (REVISION).
+;; - K from J: RECEIVE_BYTE is another cycle longer a bit and samples the first 6 cycles later; the sum of the ROM
+;;   is tested, where the test before couldn't fail; the drive no longer starts the motor to read or write a sector
+;;   with no disk in; the burn-in has pauses with the motor off (COOL_DOWN), and no longer looks for a missing or
+;;   protected disk itself, as its format does; a sector that isn't found on its second try is counted once, not
+;;   again and again until it's found or the count is full (LOG_ERROR); and Diagnose Result's last three bytes start
+;;   with the revision (REVISION).
 ;; - L from K: the controller reads and writes sectors whatever side their ID fields give (FDC_READ_SECTOR), where the
 ;;   others want side 0.
 ;;
@@ -1140,8 +1141,8 @@ SEND_BUFFER:
     jmp SEND_BYTES
 
 ; retrocore: ignore=keeps:X -- the INC and DEC of SAVED_X cancel, and LDX loads it back
-;; Sends a byte to the computer: a start bit, the 8 bits from bit 0 and a stop bit, 51 or 52 cycles each (52.1 is 19,200
-;; baud).
+;; Sends a byte to the computer: a start bit and the 8 bits from bit 0, 51 or 52 cycles each (52.1 is 19,200 baud),
+;; and a stop bit, which lasts until the next byte, at least the 41 cycles left here.
 ;; In: Y = the byte
 ;; Keeps: A, X
 ;; Uses: Y, SEND_BITS, SAVED_A, SAVED_X
@@ -2583,7 +2584,8 @@ FILL_BUFFER_LOOP:
 ;; Counts an error of a burn-in in the current sector's record: its kind's bit in the record's first byte (ERROR_...),
 ;; and one more in that kind's count, for all but lost data. A count that passes 127 goes to FAILED.
 ;;
-;; A sector that isn't found is written again, if it was being read, and tried once more before it counts.
+;; A sector that isn't found is written again, if it was being read, and tried once more before it counts; when that
+;; write fails, it counts at once.
 ;; In: WRITING = $FF for a write, 0 for a read, Y = the caller's place in FORMAT_ORDER, NOT_FOUND_ONCE = 0 for the
 ;; sector's first error
 ;; Out: TRY_AGAIN = $FF for the caller to try the sector again, or 0
@@ -2715,7 +2717,7 @@ WRITE_AND_CHECK_END:
     rts
 
 ;; Waits for sector 1 to pass, steps in to the next track and reads the first ID field that comes, which should be of a
-;; sector no further on than TARGET_SECTOR: how long a seek of one track takes.
+;; sector numbered no higher than TARGET_SECTOR: how long a seek of one track takes.
 ;; Out: carry = set if the ID field didn't read, or came too late
 ;; Uses: A, X, Y
 CHECK_NEXT_ID:
@@ -2755,7 +2757,7 @@ CHECK_NEXT_ID_GOOD:
     rts
 
 ;; Diagnose's seek time test: CHECK_NEXT_ID on every track from track 0 in.
-;; In: TARGET_SECTOR = the last sector that may come first
+;; In: TARGET_SECTOR = the highest number of a sector that may come first
 ;; Out: carry = set if a track failed
 ;; Uses: A, X, Y
 DIAGNOSE_NEXT_IDS:
@@ -2949,8 +2951,8 @@ DISK_SPEED:
     bcs DIAGNOSE_FAILED
     jmp DIAGNOSE_GOOD
 
-;; Times the motor's start: stops it for five seconds, starts it, and counts milliseconds until an ID field of track 20,
-;; where it moved the head, reads well. After 65,536 the test fails.
+;; Times the motor's start: stops it for five seconds, starts it, and counts periods of a little over 1,024 us until
+;; an ID field of track 20, where it moved the head, reads well. After 65,536 the test fails.
 ;; Out: SPEED_COUNT = the count
 ;; See: <DIAGNOSE_ANSWER>
 SPIN_UP_TIME:

@@ -24,8 +24,6 @@ extension and the Desktop are done ([the guide](../Atari800.md)). What is left i
   chunks of newer `.cas` files are not read, and the 410's audio track is not played.
 - **Disks:** an `.atr` image holds no bad or weak sectors and no timing, so copy protection fails. APE's and Altirra's
   extensions to the format do.
-- **The 810:** revision E of its ROM, with its download commands, is not built. The firmware times the motor's run-on
-  after a command with two FD1771 Restores that no track 0 sensor ends. The emulated FD1771 ends them at once, so the
-  motor stops sooner than a real one.
+- **The 810:** revision E of its ROM, with its download commands, is not built.
 - **The 1050:** an image has one density, track 0's, so a track a program writes in the other isn't kept.
 - **Speed:** an idle 810 or 1050 runs its firmware all the time; letting it sleep would save that.

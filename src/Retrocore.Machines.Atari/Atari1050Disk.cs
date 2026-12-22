@@ -14,15 +14,16 @@ namespace Retrocore.Machines.Atari;
 /// <remarks>
 ///  <para>
 ///   Every revision of the firmware formats a track with its odd sectors, then its even ones (its table at <c>$FA07</c>
-///   in revision K). A disk of 1,040 sectors is enhanced density, and one of 256-byte sectors is the double density of
-///   other makers' drives, MFM too, which the 1050's own firmware can't read. The three boot sectors, 128 bytes in an
-///   image, fill the first half of theirs.
+///   in revision K). A disk of more than 720 sectors, of 128 bytes, is enhanced density, and one of 256-byte sectors is
+///   the double density of other makers' drives, MFM too, which the 1050's own firmware can't read. The three boot
+///   sectors, 128 bytes in an image, fill the first half of theirs. A sector past the end of a short image isn't on the
+///   disk, until the disk is formatted.
 ///  </para>
 ///  <para>
 ///   What the controller writes goes back to the image when its command ends (<see cref="Sync"/>), so the image is what
 ///   saves. Formatting may change the disk's density: as soon as track 0 has the new one's sectors, the image becomes a
 ///   disk of that density. The tracks not yet formatted then have nothing the drive could read, and read as zeros in the
-///   image.
+///   image. A short image becomes a whole one as soon as a sector past its end is formatted.
 ///  </para>
 /// </remarks>
 internal sealed class Atari1050Disk
@@ -59,8 +60,9 @@ internal sealed class Atari1050Disk
                 for (int sector = first; sector <= perTrack; sector += 2)
                 {
                     int logical = (track * perTrack) + sector;
+                    if (logical > image.SectorCount) { continue; }
                     data.AsSpan().Clear();
-                    if (logical <= image.SectorCount) { image.ReadSector(logical, data); }
+                    image.ReadSector(logical, data);
                     Invert(data);
                     Floppy.Add(track, 0, new((byte)track, 0, (byte)sector, data, enhanced || image.SectorSize == 256));
                 }
@@ -81,8 +83,7 @@ internal sealed class Atari1050Disk
     public FloppyDisk Floppy { get; }
 
     /// <summary>
-    ///  Copies what the controller has written back to the image, a sector at a time where it differs, and follows the
-    ///  image's write protection.
+    ///  Copies what the controller has written back to the image, a sector at a time where it differs.
     /// </summary>
     public void Sync()
     {
@@ -100,7 +101,6 @@ internal sealed class Atari1050Disk
         }
 
         _synced = Floppy.Version;
-        FollowProtection();
     }
 
     /// <summary>
@@ -121,7 +121,10 @@ internal sealed class Atari1050Disk
         if (size is not (128 or 256)) { return; }
         int perTrack = doubleDensity && size == 128 ? EnhancedSectorsPerTrack : SectorsPerTrack;
         bool enhanced = Image.SectorCount > Tracks * SectorsPerTrack;
-        if (size != Image.SectorSize || (size == 128 && doubleDensity != enhanced))
+        bool grown = Floppy.Tracks().Any(track => track.Sectors.Any(sector =>
+            sector.Sector >= 1 && sector.Sector <= perTrack && (track.Cylinder * perTrack) + sector.Sector > Image.SectorCount));
+
+        if (size != Image.SectorSize || (size == 128 && doubleDensity != enhanced) || grown)
         {
             Image.IsWriteProtected = false;
             Image.Format(Tracks * perTrack, size);

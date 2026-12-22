@@ -217,6 +217,48 @@ public class Atari1050Tests
     }
 
     /// <summary>
+    ///  Locking the disk while the drive formats it takes effect once the format is done.
+    /// </summary>
+    [TestMethod]
+    public void LockingDuringAFormatWaitsForItsEnd()
+    {
+        AtariDisk disk = AtariDisk.Create();
+        (AtariMachine machine, Atari1050 drive) = Started(disk);
+        drive.InstructionStarting = () =>
+        {
+            if (drive.Track == 5 && drive.Fdc.IsBusy) { disk.IsWriteProtected = true; }
+        };
+
+        Sio(machine, 0x21, timeout: 100).Should().Be(1);
+        drive.InstructionStarting = null;
+        disk.IsWriteProtected.Should().BeTrue();
+        Sio(machine, 0x50, 5, direction: 0x80).Should().Be(0x90);
+    }
+
+    /// <summary>
+    ///  A sector past the end of a short image isn't found, and formatting makes the image a whole one.
+    /// </summary>
+    /// <param name="sectors">The image's sectors.</param>
+    /// <param name="format">The format command: <c>$21</c> for single density, <c>$22</c> for enhanced.</param>
+    /// <param name="whole">The sectors of a whole disk.</param>
+    [TestMethod]
+    [DataRow(700, 0x21, 720)]
+    [DataRow(1000, 0x22, 1040)]
+    public void ShortImagesGrowWhenFormatted(int sectors, int format, int whole)
+    {
+        AtariDisk disk = AtariDisk.Create(sectors);
+        (AtariMachine machine, _) = Started(disk);
+        Sio(machine, 0x52, sectors).Should().Be(1);
+        Sio(machine, 0x52, sectors + 1).Should().NotBe(1);
+        Sio(machine, 0x50, sectors + 1, direction: 0x80).Should().NotBe(1);
+        disk.SectorCount.Should().Be(sectors);
+
+        Sio(machine, (byte)format, timeout: 100).Should().Be(1);
+        disk.SectorCount.Should().Be(whole);
+        WriteAndRead(machine, disk, whole);
+    }
+
+    /// <summary>
     ///  A disk ejected and another put in with no time between is a change the firmware sees: it tells the new density.
     /// </summary>
     [TestMethod]

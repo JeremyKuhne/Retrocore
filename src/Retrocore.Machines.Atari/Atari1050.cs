@@ -196,9 +196,11 @@ public sealed class Atari1050 : AtariDiskDrive
         {
             if (_emptyFor < DoorOpenCycles) { _emptyFor++; }
         }
-        else if (!_busy)
+        else if (!_busy && (_bus?.Sio.CommandLine ?? CommandLine))
         {
-            // The sensor follows the disk's protection between commands; a command keeps what it started with.
+            // A real disk's notch doesn't change in the drive. The sensor sees the host's change as the computer starts
+            // the next command: the firmware looks before a format's first track, not at each, and would wait for good
+            // for a controller that refused one.
             _disk.FollowProtection();
         }
 

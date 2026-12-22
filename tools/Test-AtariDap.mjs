@@ -9,8 +9,8 @@
 // stops at its statement. A breakpoint in BASIC's cartridge (AtariBasic/Execution.asm) and one in the OS (Os/Editor.asm)
 // stop as BASIC runs a typed line. Then, on the ROMs the debug host chooses (MAME's dumps from RETROCORE_ATARI_ROMS or
 // the cache's atari8-roms/extract, never committed, or the SDK's build of the same chips), the machine starts from a
-// binary load file (.xex) and from a disk, booted by the 810, and the 6502 sample runs. An 800XL then runs the BASIC
-// file, stops in its own OS's source and starts from the .xex.
+// binary load file (.xex) and from a disk, booted by the 810 and by the 1050, and the 6502 sample runs. An 800XL then
+// runs the BASIC file, stops in its own OS's source and starts from the .xex.
 
 import { startDap } from "./DapClient.mjs";
 import { resolve, join } from "node:path";

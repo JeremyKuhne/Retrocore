@@ -44,7 +44,7 @@ internal sealed class Apple2SuperDrivePort : IIwmDrives
     private SonyDrive? _on;
     private ulong _hold;
 
-    // The crystal's clocks that the drives have still to turn for, at most one of the SWIM's.
+    // The crystal's clocks that the drives have still to turn for.
     private int _owed;
 
     /// <summary>

@@ -243,7 +243,21 @@ public class AtariTapeTests
     public void LongGapsAndRecordsFitTheFields()
     {
         AtariTape tape = new([new(Gap: 70_000, Baud: AtariTape.StandardBaud, Data: [0x55, 0x55, 0xFC], Durations: null)]);
-        AtariTape.Load(tape.ToCas()).Blocks[0].Gap.Should().Be(ushort.MaxValue);
+        AtariTape.Load(tape.ToCas()).Blocks.Should().ContainSingle().Which.Gap.Should().Be(70_000);
+        tape = new(
+        [
+            new(65_535, 600, [], Durations: null),
+            new(200_000, 600, [], [40, 40]),
+            new(65_536, 820, [1], Durations: null),
+            new(600_000, 820, [], Durations: null)
+        ]);
+
+        AtariTape.Load(tape.ToCas()).Duration.Should().BeApproximately(tape.Duration, 0.0001);
+        AtariTape.Load(tape.ToCas()).Blocks.Should().HaveCount(3);
+
+        AtariTurboSignal pulses = new(AtariTurboKind.States, new(44_100, FallsFirst: true, HighBitFirst: false), [10, 0, 10, 0]);
+        tape = new([new(150_000, 600, [], Durations: null, pulses)]);
+        AtariTape.Load(tape.ToCas()).Blocks.Should().ContainSingle().Which.Gap.Should().Be(150_000);
 
         byte[] data = new byte[70_000];
         data.AsSpan().Fill(0x5A);
@@ -599,9 +613,16 @@ public class AtariTapeTests
         new AtariTapeCodec().Encode(tape.Snapshot()).IsLossless.Should().BeTrue();
         EncodedImage wave = new AtariTapeCodec("WAV").Encode(tape.Snapshot());
         wave.Losses.Should().ContainSingle().Which.Should().Contain("description");
-        (AtariTape copy, AtariTapeCodec codec) = AtariTapeCodec.Load(wave.Bytes);
+        (AtariTape copy, AtariTapeCodec codec, bool losesSound) = AtariTapeCodec.Load(wave.Bytes);
+        losesSound.Should().BeFalse();
         codec.Format.Should().Be("WAV");
         copy.Blocks[0].Data.Should().Equal(tape.Blocks[0].Data);
         AtariTapeCodec.Load(tape.ToCas()).Codec.Format.Should().Be("CAS");
+
+        // Without a description a recording loses nothing, but for tones too short to hear.
+        tape.Description = "";
+        new AtariTapeCodec("WAV").Encode(tape.Snapshot()).IsLossless.Should().BeTrue();
+        AtariTape tones = new([new(100, 600, [], [40, 2, 40])]);
+        new AtariTapeCodec("WAV").Encode(tones.Snapshot()).Losses.Should().ContainSingle().Which.Should().Contain("0.4 ms");
     }
 }

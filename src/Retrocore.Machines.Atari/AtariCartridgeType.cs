@@ -26,7 +26,7 @@ public enum AtariCartridgeType
 
     /// <summary>
     ///  Williams 64 KB: eight 8 KB banks at <c>$A000</c>, chosen by an access to <c>$D500-$D507</c>; an access to
-    ///  <c>$D508-$D50F</c> turns the cartridge off.
+    ///  <c>$D508-$D50F</c> turns the cartridge off. A4 to A7 aren't decoded, so every 16 addresses do the same.
     /// </summary>
     Williams64 = 8,
 
@@ -126,8 +126,8 @@ public enum AtariCartridgeType
     Atarimax1024 = 42,
 
     /// <summary>
-    ///  SpartaDOS X 128 KB: as <see cref="SpartaDos64"/>, whose addresses choose the upper eight banks, and
-    ///  <c>$D5F0-$D5FF</c> for the lower eight.
+    ///  SpartaDOS X 128 KB: as <see cref="SpartaDos64"/>, but <c>$D5E0-$D5EF</c> chooses among the upper eight banks,
+    ///  and <c>$D5F0-$D5FF</c> among the lower eight.
     /// </summary>
     SpartaDos128 = 43,
 

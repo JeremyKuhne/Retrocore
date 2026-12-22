@@ -124,7 +124,7 @@ public sealed class AtariTape : IMedium
             }
             else if (type.SequenceEqual("data"u8))
             {
-                blocks.Add(new(aux, baud, data.ToArray(), Durations: null));
+                blocks.Add(new(Gap(blocks, aux, turbo: false), baud, data.ToArray(), Durations: null));
             }
             else if (type.SequenceEqual("fsk "u8))
             {
@@ -134,7 +134,7 @@ public sealed class AtariTape : IMedium
                     durations[i] = BinaryPrimitives.ReadUInt16LittleEndian(data[(i * 2)..]);
                 }
 
-                blocks.Add(new(aux, baud, [], durations));
+                blocks.Add(new(Gap(blocks, aux, turbo: false), baud, [], durations));
             }
             else if (type.SequenceEqual("pwms"u8))
             {
@@ -162,7 +162,7 @@ public sealed class AtariTape : IMedium
                 if (signal is not null)
                 {
                     int silence = signal.Kind == AtariTurboKind.Bytes ? 0 : aux;
-                    blocks.Add(new(silence, baud, [], Durations: null, signal));
+                    blocks.Add(new(Gap(blocks, silence, turbo: true), baud, [], Durations: null, signal));
                 }
             }
         }
@@ -190,6 +190,9 @@ public sealed class AtariTape : IMedium
                 continue;
             }
 
+            int gap = block.Gap;
+            if (gap > ushort.MaxValue && baud == 0) { Chunk(stream, "baud"u8, baud = block.Baud, []); }
+            for (; gap > ushort.MaxValue; gap -= ushort.MaxValue) { Chunk(stream, "data"u8, ushort.MaxValue, []); }
             if (block.Durations is { } durations)
             {
                 byte[] data = new byte[durations.Length * 2];
@@ -198,7 +201,7 @@ public sealed class AtariTape : IMedium
                     BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(i * 2), durations[i]);
                 }
 
-                Chunk(stream, "fsk "u8, block.Gap, data);
+                Chunk(stream, "fsk "u8, gap, data);
                 continue;
             }
 
@@ -208,7 +211,7 @@ public sealed class AtariTape : IMedium
                 Chunk(stream, "baud"u8, baud, []);
             }
 
-            Chunk(stream, "data"u8, block.Gap, block.Data);
+            Chunk(stream, "data"u8, gap, block.Data);
         }
 
         return stream.ToArray();
@@ -254,6 +257,22 @@ public sealed class AtariTape : IMedium
     /// </summary>
     public void MarkChanged() => IsDirty = true;
 
+    // A block's gap, with that of a full empty block before it, which ToCas writes for a gap longer than a field holds.
+    private static int Gap(List<AtariTapeBlock> blocks, int gap, bool turbo)
+    {
+        if (blocks is not [.., { Data.Length: 0, Durations: null or [] } last]
+            || last.Gap < ushort.MaxValue
+            || last.Turbo is not null != turbo
+            || last.Turbo is { Data.IsEmpty: false }
+            || gap > int.MaxValue - last.Gap)
+        {
+            return gap;
+        }
+
+        blocks.RemoveAt(blocks.Count - 1);
+        return gap + last.Gap;
+    }
+
     private static void Turbo(Stream stream, int silence, AtariTurboSignal signal, ref AtariTurboSettings last)
     {
         if (signal.Settings != last)
@@ -264,6 +283,7 @@ public sealed class AtariTape : IMedium
             Chunk(stream, "pwms"u8, (last.FallsFirst ? 1 : 2) | (last.HighBitFirst ? 4 : 0), rate);
         }
 
+        for (; silence > ushort.MaxValue; silence -= ushort.MaxValue) { Chunk(stream, "pwml"u8, ushort.MaxValue, []); }
         if (signal.Kind == AtariTurboKind.Bytes)
         {
             // Its lengths are where the others' silence is, so a silence is a chunk of its own.
@@ -278,7 +298,6 @@ public sealed class AtariTape : IMedium
     }
 
     // A chunk longer than its 16-bit length holds goes as several, the rest with no gap: the same signal, unbroken.
-    // A gap longer than the aux field holds, 65.5 seconds, is cut to the longest it can.
     private static void Chunk(Stream stream, ReadOnlySpan<byte> type, int aux, ReadOnlySpan<byte> data, int restAux = 0)
     {
         Span<byte> header = stackalloc byte[8];

@@ -93,6 +93,8 @@ writeFileSync(right, Buffer.alloc(0x2000, 0xEA));
 
 // Where the tape and the .xex's boot disk are saved.
 const savedCas = join(folder, `saved-${process.pid}.cas`);
+const savedWav = join(folder, `saved-${process.pid}.wav`);
+const stereoWav = join(folder, `stereo-${process.pid}.wav`);
 const savedAtr = join(folder, `saved-${process.pid}.atr`);
 
 // A disk whose boot sector, loaded at $0700, runs the same program from $0706.
@@ -223,6 +225,27 @@ try {
     assert.equal(diskSaved.outcome, "saved", JSON.stringify(diskSaved));
     assert.deepEqual([...readFileSync(savedAtr).subarray(0, 2)], [0x96, 0x02]);
 
+    // RECORD to a new WAV file, whose save asks about nothing; inserted again, it saves to its own file.
+    await request("retro/device", { id: "cassette", action: "record", path: savedWav, new: true });
+    await request("retro/device", { id: "cassette", action: "stop" });
+    for (const path of [undefined, savedWav]) {
+        if (path) await request("retro/device", { id: "cassette", action: "insert", path });
+        assert.equal((await device("cassette")).media.format, "WAV");
+        const waveSaved = await request("retro/device", { id: "cassette", action: "save" });
+        assert.equal(waveSaved.outcome, "saved", JSON.stringify(waveSaved));
+        assert.equal((await device("cassette")).media.changed, false);
+    }
+
+    // A stereo recording has no file to save to, so its sound isn't lost.
+    const stereo = readFileSync(savedWav);
+    stereo.writeUInt16LE(2, 22);
+    stereo.writeUInt16LE(4, 32);
+    stereo.writeUInt32LE(4 * Math.floor((stereo.length - 44) / 4), 40);
+    writeFileSync(stereoWav, stereo);
+    await request("retro/device", { id: "cassette", action: "insert", path: stereoWav });
+    const stereoSaved = await request("retro/device", { id: "cassette", action: "save" }).catch(error => String(error));
+    assert.notEqual(stereoSaved.outcome, "saved", JSON.stringify(stereoSaved));
+
     // The tape locks.
     await request("retro/device", { id: "cassette", action: "writeProtect", writeProtected: true });
     const cassette = await device("cassette");
@@ -257,13 +280,13 @@ try {
     await request("configurationDone");
     await screen(text => text.startsWith("HI"), "the .xex's HI on the 800XL");
 
-    console.log("Atari DAP passed: an Atari BASIC file stops on entry, steps, stops in a GOSUB with its caller below, shows its variables, FOR loop and memory, reads and writes its program and stops on an error and at STOP; breakpoints in AtariBasic/Execution.asm and Os/Editor.asm stop; and the machine runs an .xex with a raw ROM in the right slot, works the recorder's keys, saves its tape and disk, boots a disk through the 810 and the 1050 and runs the 6502 sample, and an 800XL runs the BASIC file, stops in OsXl/Editor.asm and runs the .xex, the BASIC parts from the SDK's sources and the rest on the ROMs the debug host chose.");
+    console.log("Atari DAP passed: an Atari BASIC file stops on entry, steps, stops in a GOSUB with its caller below, shows its variables, FOR loop and memory, reads and writes its program and stops on an error and at STOP; breakpoints in AtariBasic/Execution.asm and Os/Editor.asm stop; and the machine runs an .xex with a raw ROM in the right slot, works the recorder's keys, saves its tape and disk, records a tape to a WAV file, boots a disk through the 810 and the 1050 and runs the 6502 sample, and an 800XL runs the BASIC file, stops in OsXl/Editor.asm and runs the .xex, the BASIC parts from the SDK's sources and the rest on the ROMs the debug host chose.");
 } catch (error) {
     fail(error);
 } finally {
     clearTimeout(timeout);
     close();
-    for (const path of [file, xex, right, atr, savedCas, savedAtr]) rmSync(path, { force: true });
+    for (const path of [file, xex, right, atr, savedCas, savedWav, stereoWav, savedAtr]) rmSync(path, { force: true });
 }
 
 if (failure()) {

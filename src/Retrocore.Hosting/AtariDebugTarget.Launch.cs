@@ -275,7 +275,7 @@ internal sealed partial class AtariDebugTarget
                 break;
             case (Atari410 cassette, "record"):
                 // RECORD over the tape in it at the head, or a blank one put in for it.
-                if (cassette.Tape is null) { cassette.Insert(new AtariTape([], "Blank tape"), "Blank tape"); }
+                if (cassette.Tape is null) { cassette.Insert(new AtariTape(), "Blank tape"); }
                 cassette.Record();
                 break;
             case (Atari410 cassette, "play"):
@@ -581,9 +581,11 @@ internal sealed partial class AtariDebugTarget
         }
         else
         {
-            (tape, AtariTapeCodec codec) = AtariTapeCodec.Load(bytes);
+            (tape, AtariTapeCodec codec, bool losesSound) = AtariTapeCodec.Load(bytes);
             _machine.Cassette.Eject();
-            MediaActions.Register(tape, full, codec, bytes);
+
+            // A save doesn't go back over a stereo recording, whose sound it would lose, but to another file.
+            if (!losesSound) { MediaActions.Register(tape, full, codec, bytes); }
             _machine.Cassette.Insert(tape, full, codec.Format);
         }
 
@@ -601,10 +603,9 @@ internal sealed partial class AtariDebugTarget
             throw new ArgumentException($"{full} is a folder; a recording needs a file name.");
         }
 
-        AtariTape tape = new([], Path.GetFileName(full));
-
-        // A .wav path takes the recording as its sound; any other as .cas.
+        // A .wav path takes the recording as its sound, which has no place for a description; any other as .cas.
         bool wave = string.Equals(Path.GetExtension(path), ".wav", StringComparison.OrdinalIgnoreCase);
+        AtariTape tape = new([], wave ? "" : Path.GetFileName(full));
         AtariTapeCodec codec = new(wave ? "WAV" : "CAS");
         byte[] blank = codec.Encode(tape.Snapshot()).Bytes.ToArray();
         TapeMedia.Write(full, blank, isNew, authorized);

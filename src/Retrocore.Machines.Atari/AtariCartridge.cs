@@ -14,7 +14,8 @@ namespace Retrocore.Machines.Atari;
 ///  <para>
 ///   A cartridge drives <c>RD4</c> to map itself at <c>$8000-$9FFF</c> and <c>RD5</c> at <c>$A000-$BFFF</c>, either
 ///   unmapping the RAM there; some turn <c>RD5</c> off from the control page to give the RAM back. The banking
-///   follows MAME's <c>a800</c> cartridge devices. Writes to the cartridge's ROM do nothing.
+///   follows MAME's <c>a800</c> cartridge devices. Writes to the cartridge's ROM do nothing but
+///   switch Bounty Bob's banks, as reads do.
 ///  </para>
 /// </remarks>
 public sealed class AtariCartridge
@@ -113,7 +114,7 @@ public sealed class AtariCartridge
     /// </summary>
     public void Reset()
     {
-        // Every bank of SpartaDOS X starts it; MAME's powers on in this one.
+        // SpartaDOS X powers on in bank 7, as MAME's does.
         _bank = IsSpartaDos ? 7 : 0;
         _upperBank = 0;
         Rd4 = IsXegs || Type is AtariCartridgeType.Standard16
@@ -199,7 +200,7 @@ public sealed class AtariCartridge
         {
             case AtariCartridgeType.Williams32:
             case AtariCartridgeType.Williams64:
-                if ((low & 0xF0) == 0) { Select((low & 0x08) == 0, low & 7 & (banks - 1)); }
+                Select((low & 0x08) == 0, low & 7 & (banks - 1));
                 break;
             case AtariCartridgeType.Express64:
                 if ((low & 0xF0) == 0x70) { Select((low & 0x08) == 0, (low ^ 7) & 7); }

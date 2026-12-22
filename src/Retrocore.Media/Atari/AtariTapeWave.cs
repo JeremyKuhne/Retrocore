@@ -11,8 +11,8 @@ namespace Retrocore.Media.Atari;
 /// <remarks>
 ///  <para>
 ///   Reading, the two tones' strengths are measured over a window of three cycles of space, which four of mark fit too,
-///   so that each is silent to the other's measure; the stronger is the level. A run of mark longer than any byte's
-///   ends a record. A record that starts with the two <c>$55</c> bytes the OS times its rate by is read as bytes, for
+///   so that each is silent to the other's measure; the stronger is the level. 30 ms of mark, twice what a byte
+///   at 600 baud can hold, ends a record. A record that starts with the two <c>$55</c> bytes the OS times its rate by is read as bytes, for
 ///   as long as its level changes fall between bits; what isn't bytes, such as noise after a record, is kept as its
 ///   tones' lengths.
 ///  </para>
@@ -38,6 +38,16 @@ public static class AtariTapeWave
     /// </summary>
     public const int MinimumRate = 16_000;
 
+    /// <summary>
+    ///  The highest sample rate read, beyond any recorder's.
+    /// </summary>
+    public const int MaximumRate = 1_000_000;
+
+    /// <summary>
+    ///  The shortest run of a tone, in tenths of a millisecond, that reads back from a recording.
+    /// </summary>
+    public const int ShortestTone = 4;
+
     // Mark for longer than this, in seconds, is a gap between records: a byte's bits and stop bit are 15 ms at 600 baud.
     private const double GapSeconds = 0.030;
 
@@ -53,7 +63,7 @@ public static class AtariTapeWave
     /// <param name="wave">The WAV file.</param>
     /// <returns>The tape, blank when the recording has no data on it.</returns>
     /// <exception cref="InvalidDataException">
-    ///  The file isn't a PCM or float WAV file, is cut short or has too low a sample rate.
+    ///  The file isn't a PCM or float WAV file, is cut short or has too low or high a sample rate.
     /// </exception>
     public static AtariTape Read(ReadOnlySpan<byte> wave)
     {
@@ -64,6 +74,11 @@ public static class AtariTapeWave
         {
             throw new InvalidDataException(
                 $"The recording's {file.SampleRate:N0} samples a second can't hold the tape's tones; it takes {MinimumRate:N0}.");
+        }
+
+        if (file.SampleRate > MaximumRate)
+        {
+            throw new InvalidDataException($"The WAV file gives {file.SampleRate:N0} samples a second, more than any recording's.");
         }
 
         List<double> changes = Changes(file, Channel(file));

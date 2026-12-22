@@ -24,11 +24,14 @@ public sealed class AtariTapeCodec : IImageCodec
     ///  Reads a tape image, <c>.cas</c> or WAV, by its contents.
     /// </summary>
     /// <param name="image">The file's bytes.</param>
-    /// <returns>The tape, and the codec that writes it back.</returns>
+    /// <returns>
+    ///  The tape, the codec that writes it, and whether writing it to the same file would lose the sound on a
+    ///  stereo recording's other channel.
+    /// </returns>
     /// <exception cref="InvalidDataException">The file is neither, or can't be read.</exception>
-    public static (AtariTape Tape, AtariTapeCodec Codec) Load(ReadOnlySpan<byte> image) => WaveFile.IsWave(image)
-        ? (AtariTapeWave.Read(image), new("WAV"))
-        : (AtariTape.Load(image), new());
+    public static (AtariTape Tape, AtariTapeCodec Codec, bool LosesSound) Load(ReadOnlySpan<byte> image) => WaveFile.IsWave(image)
+        ? (AtariTapeWave.Read(image), new("WAV"), WaveFile.Read(image).Channels > 1)
+        : (AtariTape.Load(image), new(), false);
 
     /// <inheritdoc/>
     public EncodedImage Encode(MediumSnapshot snapshot)
@@ -47,6 +50,11 @@ public sealed class AtariTapeCodec : IImageCodec
         if (tape.Blocks.Any(block => block.Turbo is not null))
         {
             losses.Add("The turbo blocks can't be read back from the recording.");
+        }
+
+        if (tape.Blocks.Any(block => block.Durations?.Any(length => length is > 0 and < AtariTapeWave.ShortestTone) == true))
+        {
+            losses.Add("Tones shorter than 0.4 ms can't be read back from the recording.");
         }
 
         return new(AtariTapeWave.Write(tape), losses);

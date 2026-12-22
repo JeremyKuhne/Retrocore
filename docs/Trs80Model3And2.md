@@ -620,3 +620,5 @@ What the comparison has to allow for:
 - **The RS-232 ports**, the Model 4's sound beyond the speaker bit, its hi-res graphics board and hard disks, and the
   Model II's hard disks and serial devices.
 - **The Model 16's 68000.**
+- **Comparing TRSDOS 1.3's banner with MAME**, whose Model III has two drives where this one has four
+  ([Comparing with MAME](#comparing-with-mame)).

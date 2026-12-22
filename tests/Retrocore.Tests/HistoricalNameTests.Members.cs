@@ -13,7 +13,7 @@ namespace Retrocore.Tests;
 // (docs/DocComments.md).
 public sealed partial class HistoricalNameTests
 {
-    // The backlog item's probe: documented struct fields and enum members, with old names code uses.
+    // A probe: documented struct fields and enum members, with old names code uses.
     private const string Probe = """
         ; retrocore: style=strict
         ;; A probe.

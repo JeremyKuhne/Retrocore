@@ -124,7 +124,7 @@ public sealed class BusinessBasicSourceTests
     }
 
     /// <summary>
-    ///  The source passes the documentation lint as the editor runs it, in each build.
+    ///  The source passes the documentation lint as the editor runs it, in each version.
     /// </summary>
     /// <param name="definitions">The build's definitions; none for the default, 1.23.</param>
     [TestMethod]

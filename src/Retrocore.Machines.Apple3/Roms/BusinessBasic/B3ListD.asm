@@ -9,7 +9,7 @@
 ;; X-byte, at their address plus <X_BYTE_OFFSET>, as <TextPointer> does in <TextPointerXByte>, and keep their page in
 ;; <POINTER_PAGE_FIRST> to <POINTER_PAGE_LIMIT>-1 ($02-$81). Pages $82 and up of one bank are the same memory as pages
 ;; $02 and up of the next, so a pointer may run past the top and still read the right byte; the code brings it back into
-;; range where a line starts.
+;; range where a line starts (<NextStatement> says when in 1.1).
 ;;
 ;; Apple's Business BASIC 1.3 listing (BB13) gives the names in `Also:`.
 
@@ -629,7 +629,8 @@ StackTop = $0101
 ;; <TextPointer>+1: a zero link ends the program (or the direct line) at <ReadyForCommand>; otherwise the line number at
 ;; <TextPointer>+2 goes into <CurrentLine> and the pointer moves to <TextPointer>+3, the number's high byte, so
 ;; <GetNextCharacter> reads the text's first byte. When the page reaches <POINTER_PAGE_LIMIT>, <TextPointerXByte> goes
-;; up by one and the page down by a bank's $80 pages. The line number's high byte is $FF while a direct line runs.
+;; up by one and the page down by a bank's $80 pages; 1.1 checks that only when moving past the line number takes the
+;; pointer to another page. The line number's high byte is $FF while a direct line runs.
 ;;
 ;; `CONTROL-C` (bit 6 of <PendingEvents>) stops the program, and a key with `ON KBD` (bit 7) goes to its line, before
 ;; the next statement.

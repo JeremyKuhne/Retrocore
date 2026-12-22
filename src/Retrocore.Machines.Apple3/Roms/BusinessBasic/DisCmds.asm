@@ -772,10 +772,10 @@ DescriptorTypNumbers:
 
 ;; Works out an item's length in the file from its descriptor: the descriptor and the value, with a string's length
 ;; byte and characters.
-;; In: DataItemDescriptor = the descriptor, FacMantissa3 = the string, for a string
 ;;
 ;; 1.1 gets a 254-character string's length wrong: 1, where the later versions give 0.
-;; Out: A = the length, 0 for the 256 of a string of 254 or 255 characters, DataItemLength = the same
+;; In: DataItemDescriptor = the descriptor, FacMantissa3 = the string, for a string
+;; Out: A = the length, 0 for the 256 of a string of 255 characters, or of 254 after 1.1, DataItemLength = the same
 ;; Uses: Y
 ;; Also: CALCLEN (BB13)
 .proc ItemLength
@@ -1116,8 +1116,8 @@ DescriptorTypNumbers:
 ;; See: <ReadTextLine::CatalogLine>, <Console::ReadKey>
 ;; Also: DSKLIN (BB13)
 .proc ReadTextLine
-    ;; How many bytes of <CatalogBuffer> a catalog line copies to <InputBuffer>: the line and, but in
-    ;; 1.1, its 0 and what follows it.
+    ;; How many bytes of <CatalogBuffer> a catalog line copies to <InputBuffer>: the line, its 0 and
+    ;; what follows it. In 1.1 it is the line alone, whose last character `ReadTextLine::Finish` then drops.
     .if VERSION = 110
     CATALOG_LINE_COPY = 69
     .else

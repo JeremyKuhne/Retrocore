@@ -1351,9 +1351,9 @@ LastKey:
 ;; Each statement's routine, less one, by its token from `END` ($80) to `NEW` ($E0): the statement loop pushes the
 ;; address and returns to it.
 ;;
-;; A keyword that isn't a statement, such as `FRE` or a token with no keyword, gives a syntax error (<SyntaxError>).
-;; Some keywords share a routine: `POP`'s is `RETURN`'s, `CAT`'s is `CATALOG`'s, and `IMAGE` and `ELSE` are skipped like
-;; `REM`.
+;; A keyword that isn't a statement, such as `FRE` or a token with no keyword, gives a syntax error (<SyntaxError>),
+;; except $AF in 1.1. Some keywords share a routine: `POP`'s is `RETURN`'s, `CAT`'s is `CATALOG`'s, and `IMAGE` and
+;; `ELSE` are skipped like `REM`.
 ;; See: <ReservedWords>, <ValueWordTable>
 ;; Also: STMDSP (BB13)
 StatementTable:

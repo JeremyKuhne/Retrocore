@@ -5,7 +5,7 @@
 ; The program's length
 ; ---------------------------------------------------------------------------------------------------------------------
 
-; Files: the program's length, a record length, and records.
+; Files: the program's length.
 .scope Files continued
 
 ;; Works out the program's length, <ArraysStart> less <ProgramStart>, as a 32-bit number in <LengthLeft>.

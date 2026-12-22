@@ -88,6 +88,7 @@ internal static class CodeListing
 
     private static (InstructionSet Set, string Name) Processor(string fileSystem, MediaFile file)
     {
+        // A disk of both systems does not say which its binary files are for, so they go by the one the volume is named for.
         (string set, string name) = fileSystem switch
         {
             "ProDOS" or "SOS" when file.TypeCode == ProDosSystemFile => ("Rockwell65C02", "65C02"),

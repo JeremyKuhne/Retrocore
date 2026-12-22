@@ -277,7 +277,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     // LDOS 5 and the other systems of the Models I and III, whose Disk BASIC has Level II's tokens for its programs.
     private static bool IsLevel2(string fileSystem) => fileSystem == "TRS-80 DOS" || fileSystem.StartsWith("LDOS", StringComparison.Ordinal);
 
-    // Whether every line's link is the next line's address, from one start, and the line numbers rise. Machine code that
+    // Whether the lines' links are the next lines' addresses, from one start, and their numbers rise. Machine code that
     // loads where a BASIC's programs do, or that starts with the byte they start with, breaks off or fails this.
     private static bool IsLinked(BasicProgram program, ReadOnlySpan<byte> image, long? start)
     {

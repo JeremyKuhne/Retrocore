@@ -83,13 +83,36 @@ internal static class MediaLibraries
     /// <summary>
     ///  Keeps a saved image's hash in its library's <c>library.retrocore</c>, when the library has an item for it, so
     ///  the item still follows the image by its hash: the item at the image's path, or else the one with the hash the
-    ///  image had, as browsing matches an item to an image moved within the library.
+    ///  image had, as browsing matches an item to an image moved within the library. A save follows an image's own link,
+    ///  so when the path is one, the file it leads to keeps its hash in its library too.
     /// </summary>
     /// <param name="path">The image's full path, just saved.</param>
     /// <param name="was">The image's SHA-256 before the save, or null for a new image.</param>
     /// <param name="sha256">Its SHA-256 now.</param>
     /// <returns>Why the hash could not be kept, or null.</returns>
     internal static string? Saved(string path, string? was, string sha256)
+    {
+        string? note = KeepHash(path, was, sha256);
+        if (Resolved(path) is not { } target || string.Equals(target, Path.GetFullPath(path), LaunchMedia.PathComparison))
+        {
+            return note;
+        }
+
+        // The target has the links of its folders followed, which a library's folder, as it is written, may not.
+        string there = Of(target) is null ? Found().Libraries.Select(In).FirstOrDefault(full => full is not null) ?? target : target;
+        string? other = KeepHash(there, was, sha256);
+        return note ?? other;
+
+        string? In(MediaLibrary library)
+        {
+            string? root = RealPath(library.Root);
+            string? inside = root is null ? null : MediaLibrary.Inside(root, target);
+            return inside is null ? null : library.FullPathOf(inside);
+        }
+    }
+
+    // Keeps the hash of the image at a path, as the path is written.
+    private static string? KeepHash(string path, string? was, string sha256)
     {
         if (WritesIntoReadOnly(path) || Of(path) is not { } library || library.PathOf(Path.GetFullPath(path)) is not { } inside)
         {

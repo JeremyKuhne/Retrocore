@@ -77,6 +77,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | BBINV | The invokable modules' code files on the Apple /// Business BASIC 1.23 disk, which keep the names their procedures are called and linked by | | Apple Computer | |
 | A2POSRM | Apple II Apple Pascal Operating System Reference Manual (A2L0028, 030-0100-00) | 1980 | Apple Computer | <https://archive.org/details/Apple_Pascal_Operating_System_Reference_Manual> |
 | A2PBIOS | ATTACH-BIOS Document for Apple II Pascal 1.1, by Barry Haynes (January 12, 1980) | 1980 | Apple Computer | <https://archive.org/details/Apple_II_Pascal_ATTACH> |
+| A3PTRM | Apple III Pascal Technical Reference Manual | 1983 | Apple Computer | <https://archive.org/details/Apple_III_Pascal_Technical_Reference_Manual> |
 | WK11 | Apple ][ Pascal 1.1 P-Code Interpreter 6502 Disassembly, by Willi Kusche (1990s) | | | <https://archive.org/details/Apple_2_Pascal_11_PCodeIntDism> |
 | UCSD20 | UCSD Pascal II.0 system source listings (scanned May 2006) | 1979 | University of California, San Diego | <https://archive.org/details/UCSD_PASCAL_II.0_Listing> |
 | UCSD20IO | UCSD Pascal II.0 I/O System | 1978 | University of California, San Diego | <https://archive.org/details/UCSD_PASCAL_II.0_IO_System_Dec78> |
@@ -101,6 +102,8 @@ SYSTEM.APPLE, which is byte-identical to Apple Pascal 1.1's. The full method, wi
   execution errors by what it says each is.
 - **UCSD20:** the OCR text. SYSCOMREC's offsets computed from its declaration (identifier lists allocated
   backward, as its own comment says); the Compiler's p-code and standard-procedure comments by their numbers.
+- **A3PTRM:** the scan's OCR text, for Apple III Pascal's interpreter (`src/Retrocore.Pascal/Sdk/Interpreter/apple3`):
+  p-codes and standard procedures by their numbers, and registers, fields, attributes and errors by what it says each is.
 - **UCSD20IO:** the unit numbers, the unit I/O calls and the BIOS entry points, matched by function.
 - **TIEA81:** the Internet Archive's OCR text: the names of its predefined symbols (section 16.3-16.5) and its equates
   (section 24.4.8), by address, for the scratchpad, the ports and the keyboard scan.

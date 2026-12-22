@@ -67,17 +67,34 @@ internal sealed class FlatVolume : IMediaVolume
             : throw new FileNotFoundException($"{FileSystem} has no directories, so the volume has no '{directory}'.", directory);
     }
 
+    /// <summary>
+    ///  Finds a file's place in the list.
+    /// </summary>
+    /// <param name="path">Its path, in any case when no file has it as it is.</param>
+    /// <returns>Its place, or -1 when the volume has no such file.</returns>
+    internal int Find(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        int index = _files.FindIndex(file => file.File.Path == path);
+        return index >= 0 ? index : _files.FindIndex(file => MediaFileRules.Same(file.File.Path, path));
+    }
+
+    /// <summary>
+    ///  Finds the place in the list of a file that must be there.
+    /// </summary>
+    /// <param name="path">Its path, in any case when no file has it as it is.</param>
+    /// <returns>Its place.</returns>
+    /// <exception cref="FileNotFoundException">The volume has no such file.</exception>
+    internal int Require(string path) =>
+        Find(path) is >= 0 and int index ? index : throw new FileNotFoundException($"The volume has no file '{path}'.", path);
+
     /// <inheritdoc/>
     public byte[] Read(string path) => Export(path).Contents;
 
     /// <inheritdoc/>
     public HostFile Export(string path)
     {
-        ArgumentNullException.ThrowIfNull(path);
-        int index = _files.FindIndex(file => file.File.Path == path);
-        if (index < 0) { index = _files.FindIndex(file => MediaFileRules.Same(file.File.Path, path)); }
-        if (index < 0) { throw new FileNotFoundException($"The volume has no file '{path}'.", path); }
-        (MediaFile file, byte[]? contents, string hostName, string? inf) = _files[index];
+        (MediaFile file, byte[]? contents, string hostName, string? inf) = _files[Require(path)];
         return contents is null
             ? throw new InvalidDataException($"'{file.Path}' does not read. {file.Problem}")
             : new(HostFile.SafeName(hostName), (byte[])contents.Clone(), inf, file.Problem);

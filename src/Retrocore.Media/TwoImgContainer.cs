@@ -87,6 +87,29 @@ public sealed class TwoImgContainer
         return DataAt(image, out _);
     }
 
+    /// <summary>
+    ///  Gets whether a 2MG file's disk is locked.
+    /// </summary>
+    /// <param name="image">The file.</param>
+    /// <returns>True when it is.</returns>
+    internal static bool IsLocked(ReadOnlySpan<byte> image) =>
+        (BinaryPrimitives.ReadUInt32LittleEndian(image[FlagsOffset..]) & Locked) != 0;
+
+    /// <summary>
+    ///  Replaces a 2MG file's data, whatever its sector order, and keeps the rest of the file.
+    /// </summary>
+    /// <param name="image">The file.</param>
+    /// <param name="data">The new data, as long as the old.</param>
+    /// <returns>The new file.</returns>
+    /// <exception cref="InvalidDataException">The data runs past the file's end.</exception>
+    internal static byte[] Replace(ReadOnlySpan<byte> image, ReadOnlySpan<byte> data)
+    {
+        DataAt(image, out int start);
+        byte[] file = image.ToArray();
+        data.CopyTo(file.AsSpan(start));
+        return file;
+    }
+
     // The data and its offset. Some writers leave the offset or length zero, meaning just after the header and all of the
     // blocks; the length is figured in 64 bits, so a block count too large for the file cannot wrap to one that fits.
     private static ReadOnlySpan<byte> DataAt(ReadOnlySpan<byte> image, out int start)

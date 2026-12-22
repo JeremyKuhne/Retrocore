@@ -241,6 +241,7 @@ public static class DosDisk
 
                 for (int index = 0; index < name.Length; index++) { name[index] = (char)(file[3 + index] & 0x7F); }
                 files.Add(new(
+                    (((track * sectorsPerTrack) + sector) * SectorSize) + CatalogEntryStart + (entry * CatalogEntrySize),
                     name.TrimEnd(' ').ToString(),
                     (DosFileType)(file[2] & 0x7F),
                     Locked: (file[2] & 0x80) != 0,
@@ -352,7 +353,16 @@ public static class DosDisk
     /// </summary>
     /// <param name="image">Whole tracks of 16 sectors.</param>
     /// <returns>The sectors, in DOS's order.</returns>
-    internal static byte[] FromProDosOrder(ReadOnlySpan<byte> image)
+    internal static byte[] FromProDosOrder(ReadOnlySpan<byte> image) => Reorder(image, toProDos: false);
+
+    /// <summary>
+    ///  Puts a disk's sectors in ProDOS's order.
+    /// </summary>
+    /// <param name="disk">Whole tracks of 16 sectors, in DOS 3.3's order.</param>
+    /// <returns>The sectors, in ProDOS's order.</returns>
+    internal static byte[] ToProDosOrder(ReadOnlySpan<byte> disk) => Reorder(disk, toProDos: true);
+
+    private static byte[] Reorder(ReadOnlySpan<byte> image, bool toProDos)
     {
         // The disk's physical sector p holds DOS's sector p*7 mod 15 and ProDOS's p*8 mod 15; physical sector 15 is 15
         // in both.
@@ -364,8 +374,9 @@ public static class DosDisk
             {
                 int dos = physical == 15 ? 15 : physical * 7 % 15;
                 int proDos = physical == 15 ? 15 : physical * 8 % 15;
-                image.Slice(((track * SectorsPerTrack) + proDos) * SectorSize, SectorSize)
-                    .CopyTo(disk.AsSpan(((track * SectorsPerTrack) + dos) * SectorSize));
+                (int from, int to) = toProDos ? (dos, proDos) : (proDos, dos);
+                image.Slice(((track * SectorsPerTrack) + from) * SectorSize, SectorSize)
+                    .CopyTo(disk.AsSpan(((track * SectorsPerTrack) + to) * SectorSize));
             }
         }
 

@@ -13,7 +13,7 @@ namespace Retrocore.Pascal;
 ///   registers in the same zero-page words: BASE, the outer block's mark stack control word (MSCW), at <c>$50</c>; MP,
 ///   the current procedure's, at <c>$52</c>; JTAB, its attributes, at <c>$54</c>; SEG, its segment's last word, at
 ///   <c>$56</c>; and IPC, the next p-code, at <c>$58</c>. Each fetches the next opcode with <c>LDA ($58),Y</c>, after
-///   <c>LDY #0</c> on the Apple II and <c>LDY $70</c> (a flag that is zero while nothing traces) on the Apple III, and
+///   <c>LDY #0</c> on the Apple II and <c>LDY $70</c> (not zero once the break key is pressed) on the Apple III, and
 ///   handles <c>SLDC</c> at once (<c>BPL</c>) before doubling the opcode (<c>ASL</c>) to dispatch the rest.
 ///  </para>
 ///  <para>

@@ -1,4 +1,4 @@
-;; SOS .GRAFIX DRIVER, RELEASE 1.30
+;; SOS .GRAFIX DRIVER 1.30 AND 1.10
 ;;
 ;; The Apple III's graphics driver, as Business BASIC and other programs use it. A program opens .GRAFIX and writes
 ;; to it: printable characters are drawn on the graphics screen at the pen, in the current character set, and control
@@ -34,15 +34,20 @@
 ;; Every other control character is ignored. Characters 32-127 and 160-255 are drawn as they are; 128-159 are drawn
 ;; as the character set's characters 0-31.
 ;;
-;; The DIB (<GRAFIX_DIB>) names the device .GRAFIX, type $62, subtype $01, release 1.30. The configuration block
+;; The DIB (<GRAFIX_DIB>) names the device .GRAFIX, type $62, subtype $01, version <RELEASE>. The configuration block
 ;; (<DCB>) holds the settings <CONTROL_RESET> restores; the System Configuration Program can change them.
+;;
+;; One source builds two releases of the driver. By default it builds 1.30, from the Business BASIC 1.23 disk. With
+;; <VERSION> set to 110 it builds 1.10, from the System Demo, Business BASIC 1.1 and Pascal 1.0 disks. That differs only
+;; in its version number, in having no comment record, and in <APPLY_STATE>, where it makes every character set whose
+;; <FONTORDER> is 0 seven by eight dots, not just the system's.
 ;;
 ;; The driver's data is laid out from <GRAFIX_DIB>, the code's address 0, which is where SOS relocates it from. Labels
 ;; and comments are ours: Apple published no source for this driver. The file is split into three: this one (the
 ;; DIB, the data and the requests), GrafixWrite.asm (writing: characters, control codes, clearing the viewport) and
 ;; GrafixDraw.asm (blocks of dots, line clipping, screen addresses and the dot routines).
 ;;
-;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .GRAFIX 1.30.
+;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .GRAFIX 1.30 and 1.10.
 
 .cpu Mos6502
 
@@ -59,8 +64,17 @@ SUBTYPE = $01
 ;; The manufacturer: Apple.
 MANID = $0001
 
-;; The driver's release, 1.30.
+;; Picks the release: 130, the default, or 110.
+.ifndef VERSION
+VERSION = 130
+.endif
+
+;; The driver's release as SOS reports it, in BCD: $1300 for 1.30, $1100 for 1.10.
+.if VERSION >= 130
 RELEASE = $1300
+.else
+RELEASE = $1100
+.endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; SOS
@@ -349,12 +363,15 @@ SRCBITS = $F4
 ; The comment record, then the driver
 ; ---------------------------------------------------------------------------------------------------------------------
 
+.if VERSION >= 130
+;; Release 1.30's comment record: $FFFF, the text's length and the text, which SOS.DRIVER keeps apart from the code.
 DRIVER_COMMENT:
     .word $FFFF
     .word DRIVER_COMMENT_END - DRIVER_COMMENT - 4
     .byte "Copyright (C) 1983 Apple Computer, Inc.  Graphics Driver."
 DRIVER_COMMENT_END:
     .logicalorg * - (DRIVER_COMMENT_END - DRIVER_COMMENT)
+.endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; The device information block and the configuration block
@@ -932,7 +949,7 @@ SAVE_ZPAGE_1:
 ;; - The transfer mode is cut to 0-7, and gives <OPERATION> and <DRAWFLAGS>; BIC is AND with the color inverted.
 ;; - DRAWFLAGS bit 6 is set when the color operator table differs from the default.
 ;; - The character set gives <BM_ROWBYTES> and <CHARSIZE>, and <BITORDER>. The system character set ($0C00, X-byte
-;;   0) is always 7 by 8, from bit 0.
+;;   0) is always 7 by 8, from bit 0. Release 1.10 makes every set whose <FONTORDER> is 0 that size.
 ;; - A negative viewport edge becomes 0, an edge past the screen becomes the screen's, and a left edge right of the
 ;;   right one, or a bottom above the top, is swapped with it.
 ;; - When the graphics driver has the screen (<SCRNMODE> bit 6), the screen is turned on or off as SCRNMODE bit 7
@@ -1038,6 +1055,7 @@ APPLY_STATE_9:
     cmp #$0C
     bne APPLY_STATE_10
     lda a:FONT+2
+    .if VERSION >= 130
     bne APPLY_STATE_10
     sta BITORDER                        ; the system set: from bit 0
     bne APPLY_STATE_11                  ; retrocore: ignore=never-taken -- never: A is 0, as the original has it
@@ -1049,6 +1067,18 @@ APPLY_STATE_9:
 APPLY_STATE_10:
     lda a:FONTORDER
     sta BITORDER
+    .else
+    beq :+                              ; the system set: A is 0, from bit 0
+APPLY_STATE_10:
+    lda a:FONTORDER
+:
+    sta BITORDER
+    bne APPLY_STATE_11
+    ldx #$07
+    stx a:CHARWIDTH
+    inx
+    stx a:CHARHEIGHT
+    .endif
 APPLY_STATE_11:
     ldx a:CHARWIDTH                     ; the bytes in a row of a character
     beq APPLY_STATE_12

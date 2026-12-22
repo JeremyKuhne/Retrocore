@@ -81,8 +81,10 @@ VERIFY:
     asl a
     ora a:TCB
     sta a:TCOLOR
+    .if VERSION >= 130
     php
     sei
+    .endif
     lda SCRNMODE
     asl a
     bmi @L500                       ; graphics: leave the switches alone
@@ -98,7 +100,7 @@ VERIFY:
     ora #<BITON7
 @L410:
     sta SCRNMODE
-.if RELEASE_130
+    .if VERSION = 130
     ; 1.30 touches the first switch of each pair, then the second if the mode bit is set, so turning on color or
     ; 80 columns passes through black and white or 40 columns for a moment, which makes noise on the screen.
     lsr a
@@ -111,7 +113,23 @@ VERIFY:
     bcc @L430
     bit VMODE1+$01
 @L430:
-.else
+    .elseif VERSION < 130
+    ; 1.12 touches only the switch it wants in each pair, by branches.
+    lsr a
+    bcs @L415
+    bit VMODE0
+    bcc @L420
+@L415:
+    bit VMODE0+$01
+@L420:
+    lsr a
+    bcs @L425
+    bit VMODE1
+    bcc @L430
+@L425:
+    bit VMODE1+$01
+@L430:
+    .else
     ; 1.31 touches only the switch it wants in each pair, indexed by the mode bit.
     lsr a
     and #$01
@@ -121,11 +139,13 @@ VERIFY:
     tax
     lda VMODE0,x
     lda VMODE1,y
-.endif
+    .endif
     bit VMODE2
     bit VMODE3
 @L500:
+    .if VERSION >= 130
     plp
+    .endif
     jsr TBASCAL
     rts
 
@@ -154,11 +174,12 @@ CURSOR:
     rts
 
 ;; Reads the character under the cursor from the screen.
-;; Out: A = the screen's byte
+;; Out: A = the screen's byte, with bit 7 clear in 1.12
 ;; Uses: Y
 ;; Keeps: X
 SCRNPICK:
     lda a:TPX
+    .if VERSION >= 130
     tay
     bit a:HMODE
     bpl @L010
@@ -170,6 +191,20 @@ SCRNPICK:
 @L010:
     lda (BASE1),y
 @L020:
+    .else
+    bit a:HMODE
+    bpl @L010
+    lsr a
+    bcc @L010
+    tay
+    lda (BASE2),y
+    and #<BITOFF7
+    rts
+@L010:
+    tay
+    lda (BASE1),y
+    and #<BITOFF7
+    .endif
     rts
 
 ;; Points BASE1 and BASE2 at the cursor's line, from the viewport's left edge.

@@ -710,10 +710,17 @@ PRINTLINE_1:
     jsr BACKCELL
     jmp PRINTLINE_1
 PRINTLINE_2:
+    .if VERSION >= 104
     lda #<LINEHEAT
     sta a:EXTRAHEAT
     lda #>LINEHEAT
     sta a:EXTRAHEAT+1
+    .else
+    lda #<LINEHEAT
+    sta EXTRAHEAT
+    lda #>LINEHEAT
+    sta EXTRAHEAT+1
+    .endif
     lda #MODE_UNIDIR
     bit a:MODES
     beq PRINTLINE_8                     ; bidirectional
@@ -811,24 +818,42 @@ CLEARLINE:
 ;; Saves <FONT>, <STYLE> and <CHARSPACE> in <LINESTYLE>.
 ;; Uses: A
 SAVESTYLE:
+    .if VERSION >= 104
     lda a:FONT
     sta a:LINESTYLE
     lda a:STYLE
     sta a:LINESTYLE+1
     lda a:CHARSPACE
     sta a:LINESTYLE+2
+    .else
+    lda a:FONT
+    sta LINESTYLE
+    lda a:STYLE
+    sta LINESTYLE+1
+    lda a:CHARSPACE
+    sta LINESTYLE+2
+    .endif
 SAVESTYLE_1:
     rts
 
 ;; Restores <FONT>, <STYLE> and <CHARSPACE> from <LINESTYLE>.
 ;; Uses: A
 RESTSTYLE:
+    .if VERSION >= 104
     lda a:LINESTYLE
     sta a:FONT
     lda a:LINESTYLE+1
     sta a:STYLE
     lda a:LINESTYLE+2
     sta a:CHARSPACE
+    .else
+    lda LINESTYLE
+    sta a:FONT
+    lda LINESTYLE+1
+    sta a:STYLE
+    lda LINESTYLE+2
+    sta a:CHARSPACE
+    .endif
     rts
 
 ;; Moves the paper the line's net motion, <VMOVE>, before it is printed right to left.

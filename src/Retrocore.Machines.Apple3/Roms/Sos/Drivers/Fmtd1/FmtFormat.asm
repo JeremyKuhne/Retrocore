@@ -19,11 +19,56 @@ MYSEEK:
     lsr CURTRK
     rts
 
+.if VERSION >= 130
 ;; Checks that the formatter can start: it always can.
 ;; Out: A = 0
 FMTSTARTUP:
     lda #$00
     rts
+.else
+;; Finds out which of the two boot ROMs the machine has, by the LDY immediate that starts its RDADR16, and readies the
+;; formatter for it: puts its <DNIBL>'s page in <READ16>, and its jumps in <ROMJUMPS>.
+;; Out: A = 0, or XDEVSPEC for another ROM
+;; Uses: X, Y, E_SAVE
+FMTSTARTUP:
+    lda E_REG
+    sta a:E_SAVE
+    ora #$03                            ; the ROM in
+    sta E_REG
+    lda $F1BD
+    cmp #$A0
+    bne FMTSTARTUP_010
+    lda a:DNIBLS+$01
+    ldy #ROM1JUMPS-ROM1JUMPS
+    jmp FMTSTARTUP_020
+FMTSTARTUP_010:
+    lda $F1B9
+    cmp #$A0
+    bne FMTSTARTUP_040
+    lda a:DNIBLS+$03
+    ldy #ROM2JUMPS-ROM1JUMPS
+FMTSTARTUP_020:
+    sta a:RDNIBL1+$02
+    sta a:RDNIBL2+$02
+    sta a:RDNIBL3+$02
+    ldx #$00
+FMTSTARTUP_030:
+    lda a:ROM1JUMPS,y
+    sta a:ROMJUMPS,x
+    iny
+    inx
+    cpx #ROM2JUMPS-ROM1JUMPS
+    bne FMTSTARTUP_030
+    lda a:E_SAVE
+    sta E_REG
+    lda #$00
+    rts
+FMTSTARTUP_040:
+    lda a:E_SAVE
+    sta E_REG
+    lda #XDEVSPEC
+    rts
+.endif
 
 ;; Formats the disk in a drive: writes and verifies its 35 tracks with copies of the sector image.
 ;;
@@ -32,9 +77,10 @@ FMTSTARTUP:
 ;; back to track 0. With interrupts off it writes each track (<WT16>), checks that the drive's speed kept the gaps
 ;; between <DCB_MINSYNC> and <DCB_MAXSYNC>, and finds sector 0 again to line the next track up. It then stops the
 ;; motor, returns the head to track 0, and restores what it saved and the caller's interrupt flag and environment.
+;; Releases before 1.30 don't check here for gaps too small or too large.
 ;; In: X = the drive, 1-4, USERBUF = the sector image's address and extension byte
 ;; Out: A = 0 = formatted, 1 = the disk won't format, 2 = write-protected, 3 = the drive is too slow,
-;;   4 = the drive is too fast
+;;   4 = the drive is too fast (3 and 4 only in 1.30)
 ;; Uses: X, Y
 ;; See: <FORMTRK>
 DSKFORM:
@@ -102,14 +148,18 @@ WAITUP_040:
     sta NVOL
     lda #$AA
     sta AA
+    .if VERSION >= 130
     lda a:DCB_MAXSYNC
     clc
     adc #$02                            ; start with gaps too large; WT16 shrinks them
+    .else
+    lda #FIRSTSYNC                      ; start with gaps too large; WT16 shrinks them
+    .endif
     sta NSYNC
     lda #$00
     sta TRK
 
-;; Formats the next track: checks write protection, writes and verifies it, checks the drive's speed, and finds
+;; Formats the next track: checks write protection, writes and verifies it, checks the drive's speed (1.30), and finds
 ;; sector 0 so that the next track starts in line with it.
 FORMTRK:
     lda TRK
@@ -127,6 +177,7 @@ FORMTRK:
     jmp FORMDONE
 FORMTRK_010:
     jsr WT16
+    .if VERSION >= 130
     bcc FORMTRK_020
     lda #$01                            ; the disk won't format, unless the gaps shrank too far
     ldy NSYNC
@@ -148,6 +199,13 @@ FORMTRK_025:
     jmp FORMDONE
 FORMTRK_030:
     lda a:DCB_SECTRETRY
+    .else
+    bcc FORMTRK_030
+    lda #$01                            ; the disk won't format
+    jmp FORMDONE
+FORMTRK_030:
+    lda #MAXSECTRETRY
+    .endif
     sta RETRYCNT
 
 ;; Reads address fields until sector 0's, then its data field, to stand just past sector 0 for the next track.

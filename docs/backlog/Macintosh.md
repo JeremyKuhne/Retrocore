@@ -182,7 +182,7 @@ records their file names and hashes in the plans repository's `RetroCore/assets/
 3. **Chips are shared, in `Retrocore.Machines.Chips`.** The existing `Via6522` and `Scc8530` (which gains what the Mac
    uses and it lacked: the status-modified vector in RR2, now built, and W/REQ [18]; its DCD interrupts, which the
    mouse uses, already exist); a new `Iwm` from the IWM specification and drawing [8] [9] [10] [11], which the SWIM of
-   the 3.5 controller's hardware mode ([Disk35Hardware.md](Disk35Hardware.md)) contains and a later IIc also needs;
+   the 3.5 controller's hardware mode ([Apple2.md](../Apple2.md#apples-card-in-full)) contains and a later IIc also needs;
    `SonyDrive`, moved from `LisaSonyDrive` (which has the 400K drive's speed byte and the 800K drive's zones and sides)
    and given the Mac's source of the 400K drive's speed, the PWM value from RAM [12] [13]; a new `Ncr5380` with a
    `ScsiBus` and a SCSI hard disk over `IBlockDevice` [17]; and a new `MacRealTimeClock` [2] [1 ch. 3].

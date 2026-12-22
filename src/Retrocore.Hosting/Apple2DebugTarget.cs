@@ -924,7 +924,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   This CPU, then the SoftCard's Z80 while one is installed.
+    ///   This CPU, then the SoftCard's Z80 and the 3.5 controller's 65C02 while their cards are installed.
     ///  </para>
     /// </remarks>
     public override IReadOnlyList<IDebugProcessor> Processors
@@ -932,17 +932,41 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         get
         {
             SoftCardDebugProcessor? z80 = SoftCard;
-            if (_processors is null || (_processors.Length == 2 ? _processors[1] != z80 : z80 is not null))
+            SuperDriveDebugProcessor? superDrive = SuperDrive;
+            if (_processors is null || z80 != _listedSoftCard || superDrive != _listedSuperDrive)
             {
-                _processors = z80 is null ? [this] : [this, z80];
+                List<IDebugProcessor> processors = [this];
+                if (z80 is not null) { processors.Add(z80); }
+                if (superDrive is not null) { processors.Add(superDrive); }
+                _processors = [.. processors];
+                _listedSoftCard = z80;
+                _listedSuperDrive = superDrive;
             }
 
             return _processors;
         }
     }
 
-    // The last list of processors, kept while the SoftCard's Z80 is the same.
+    /// <summary>
+    ///  Gets the view of the 3.5 controller's own processor while the card that runs Apple's firmware is installed, else
+    ///  null.
+    /// </summary>
+    internal SuperDriveDebugProcessor? SuperDrive
+    {
+        get
+        {
+            if (_machine.Bus.SuperDrive is not { } card) { return null; }
+            if (_superDrive?.Card != card) { _superDrive = new(this, card); }
+            return _superDrive;
+        }
+    }
+
+    private SuperDriveDebugProcessor? _superDrive;
+
+    // The last list of processors, kept while the cards' are the same.
     private IDebugProcessor[]? _processors;
+    private SoftCardDebugProcessor? _listedSoftCard;
+    private SuperDriveDebugProcessor? _listedSuperDrive;
 
     /// <inheritdoc/>
     public override IDebugProcessor ActiveProcessor =>
@@ -1032,7 +1056,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     ///   the ROMs of the slots that have one are read-only.
     ///  </para>
     ///  <para>
-    ///   With the SoftCard, <c>z80</c> is memory as its Z80 sees it, through the card's translation.
+    ///   With the SoftCard, <c>z80</c> is memory as its Z80 sees it, through the card's translation. With Apple's 3.5
+    ///   controller, <c>disk35</c> is the memory of the card's own processor.
     ///  </para>
     /// </remarks>
     public override IReadOnlyList<DebugMemoryBank> Banks
@@ -1046,21 +1071,12 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                 _bankCards = _machine.Bus.CardChanges;
             }
 
-            if (SoftCard is not { } softCard) { return _banks; }
-            if (_softCardBanks?[^1] != softCard.Bank || !ReferenceEquals(_softCardBase, _banks))
-            {
-                _softCardBanks = [.. _banks, softCard.Bank];
-                _softCardBase = _banks;
-            }
-
-            return _softCardBanks;
+            return _banks;
         }
     }
 
     private List<DebugMemoryBank>? _banks;
     private int _bankCards;
-    private DebugMemoryBank[]? _softCardBanks;
-    private List<DebugMemoryBank>? _softCardBase;
     private SoftCardDebugProcessor? _softCard;
 
     /// <inheritdoc/>
@@ -1120,11 +1136,13 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                     ? "ProFile card"
                     : _machine.Bus.DiskIIIn(slot) is not null
                         ? "Disk II boot"
-                        : slot == _machine.Bus.Disk35Slot || slot == _machine.Bus.SuperDrive?.Slot ? "3.5 controller" : "Retrocore Block Controller";
+                        : slot == _machine.Bus.Disk35ControllerSlot ? "3.5 controller" : "Retrocore Block Controller";
 
             banks.Add(Bank($"slot{slot}", $"Slot {slot} ROM ({card})", [(page, 0x100)], area));
         }
 
+        if (SoftCard is { } softCard) { banks.Add(softCard.Bank); }
+        if (SuperDrive is { } superDrive) { banks.Add(superDrive.Bank); }
         return banks;
     }
 
@@ -1221,7 +1239,27 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
 
         _integerRom = IntegerBasicRom(integer?.SymbolsWithHistoricalNames);
         AddInputFirmware(monitor, firmware);
+        AddLoadedModules(debug);
     }
+
+    /// <inheritdoc cref="IProgramService.AddLoadedModules"/>
+    /// <remarks>
+    ///  <para>
+    ///   The 3.5 controller's firmware has its source from when the card that runs it first goes in.
+    ///  </para>
+    /// </remarks>
+    public override bool AddLoadedModules(DebugInfo debug)
+    {
+        if (_hasSuperDriveModule || _superDriveFirmware is not { } firmware) { return false; }
+        _hasSuperDriveModule = true;
+        debug.Add(new SourceMapModule(firmware, SuperDriveMemoryArea.Card));
+        return true;
+    }
+
+    // The firmware of the 3.5 controller that runs Apple's, once one has been put in, and whether the session has its
+    // source.
+    private Assembler.AssemblyResult? _superDriveFirmware;
+    private bool _hasSuperDriveModule;
 
     /// <summary>
     ///  Removes this launch's packaged assemblies for use by a compatible launch on the same connection.
@@ -1417,7 +1455,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc cref="IDeviceService.Installed"/>
     public override IReadOnlyList<Machines.Devices.IDevice> InstalledDevices => _machine.Devices;
 
-    // The launch's 3.5 controller: disk35 names its slot, and disk35Images the disks in its drives, in order.
+    // The launch's 3.5 controller: disk35 names its slot, disk35Mode whether it answers calls itself or runs Apple's
+    // firmware, and disk35Images the disks in its drives, in order.
     private void InstallDisk35(JsonObject args)
     {
         JsonArray? images = args["disk35Images"] as JsonArray;
@@ -1432,7 +1471,14 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             return;
         }
 
-        HardwareAction($"slot{slot}", "addDisk35", []);
+        bool isHardware = args.String("disk35Mode") switch
+        {
+            null or "" or "simple" => false,
+            "hardware" => true,
+            _ => throw new ArgumentException("disk35Mode is simple or hardware.")
+        };
+
+        HardwareAction($"slot{slot}", isHardware ? "addSuperDrive" : "addDisk35", []);
         if (images is null) { return; }
         if (images.Count > 2)
         {
@@ -1443,7 +1489,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         {
             if (images[drive]?.GetValue<string>() is { Length: > 0 } image)
             {
-                Apple2Loader.Insert(_machine.Bus.Disk35.Drives[drive], Path.GetFullPath(image));
+                Apple2Loader.Insert(_machine.Bus.Disk35Drives[drive], Path.GetFullPath(image));
             }
         }
     }
@@ -1811,16 +1857,21 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                 ]);
         }
 
-        if (slot == _machine.Bus.Disk35Slot)
+        if (slot != 0 && slot == _machine.Bus.Disk35ControllerSlot)
         {
+            bool isHardware = _machine.Bus.SuperDrive is not null;
+            string launch = isHardware ? "disk35, a slot, and disk35Mode hardware" : "disk35 and a slot";
+            string how = isHardware
+                ? "Apple's Apple II 3.5 Disk Controller Card, with Apple's firmware on its own 65C02 and two SuperDrives"
+                : "A SmartPort with two SuperDrives, answering as Apple's Apple II 3.5 Disk Controller Card does";
+
             return new(
                 $"slot{slot}",
                 $"Slot {slot}",
-                "3.5 disk controller",
-                "A SmartPort with two SuperDrives, answering as Apple's Apple II 3.5 Disk Controller Card does: 400K and "
-                    + "800K Apple disks and 720K and 1440K MFM disks, as .po, .2mg, .hdv, .img or .dsk images. The launch "
-                    + "installs it with disk35 and a slot, and disk35Images; Remove Card takes it out and ejects its disks.",
-                [.. _machine.Bus.Disk35.Drives.Select(drive => drive.Id)],
+                isHardware ? "3.5 disk controller (Apple's firmware)" : "3.5 disk controller",
+                $"{how}: 400K and 800K Apple disks and 720K and 1440K MFM disks, as .po, .2mg, .hdv, .img or .dsk images. "
+                    + $"The launch installs it with {launch}, and disk35Images; Remove Card takes it out and ejects its disks.",
+                [.. _machine.Bus.Disk35Drives.Select(drive => drive.Id)],
                 ["removeCard"]);
         }
 
@@ -1950,10 +2001,17 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             case "removeCard" when slot > 0 && slot == _machine.Bus.MouseSlot:
                 _machine.Bus.RemoveMouse();
                 break;
-            case "addDisk35" when _machine.Bus.Disk35Slot != 0:
-                throw new ArgumentException($"The 3.5 controller is already in slot {_machine.Bus.Disk35Slot}.");
+            case "addDisk35" or "addSuperDrive" when _machine.Bus.Disk35ControllerSlot != 0:
+                throw new ArgumentException($"The 3.5 controller is already in slot {_machine.Bus.Disk35ControllerSlot}.");
             case "addDisk35" when slot > 0 && _machine.Bus.IsSlotFree(slot):
                 _machine.Bus.InstallDisk35(slot);
+                break;
+            case "addSuperDrive" when slot > 0 && _machine.Bus.IsSlotFree(slot):
+                _superDriveFirmware ??= SdkModules.AssembleSuperDrive(SdkRoms);
+                _machine.Bus.InstallSuperDrive(slot, _superDriveFirmware.Sections[0].Bytes.Span);
+                break;
+            case "removeCard" when slot > 0 && slot == _machine.Bus.SuperDrive?.Slot:
+                _machine.Bus.RemoveSuperDrive();
                 break;
             case "removeCard" when slot > 0 && slot == _machine.Bus.Disk35Slot:
                 _machine.Bus.RemoveDisk35();
@@ -2034,7 +2092,10 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
 
             // The Retrocore Block Controller, and a Disk II with the launch's own ROM dumps, are the launch's to give.
             bool launchOwned = current is "blockController" or "diskII" || card is "blockController" or "diskII";
-            if (card == current || launchOwned) { continue; }
+
+            // The launch says which kind of 3.5 controller there is.
+            bool isSame = card == current || (IsDisk35(card) && IsDisk35(current));
+            if (isSame || launchOwned) { continue; }
             string id = $"slot{slot}";
             try
             {
@@ -2063,8 +2124,11 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
 
                         HardwareAction(id, "addMouse", []);
                         break;
-                    case "disk35":
+                    case SimpleDisk35:
                         HardwareAction(id, "addDisk35", []);
+                        break;
+                    case HardwareDisk35:
+                        HardwareAction(id, "addSuperDrive", []);
                         break;
                     case "proFile":
                         HardwareAction(id, "addProFile", []);
@@ -2094,15 +2158,23 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         return problems;
     }
 
-    // Whether a saved slot holds the 3.5 controller.
+    // The 3.5 controller's two kinds, as Cards saves them: the one that answers calls itself, and Apple's firmware.
+    private const string SimpleDisk35 = "disk35";
+    private const string HardwareDisk35 = "superDrive";
+
+    private string Disk35Card => _machine.Bus.SuperDrive is null ? SimpleDisk35 : HardwareDisk35;
+
+    private static bool IsDisk35(string? card) => card is SimpleDisk35 or HardwareDisk35;
+
+    // Whether a saved slot holds the 3.5 controller, of either kind.
     private static bool IsDisk35(KeyValuePair<string, JsonNode?> entry) =>
-        entry.Value?.GetValueKind() == System.Text.Json.JsonValueKind.String && entry.Value.GetValue<string>() == "disk35";
+        entry.Value?.GetValueKind() == System.Text.Json.JsonValueKind.String && IsDisk35(entry.Value.GetValue<string>());
 
     // Moves the 3.5 controller, one per machine, to the slot the saved cards give it, taking out what is there unless
     // the launch gave it.
     private void MoveDisk35To(JsonObject cards, List<string> problems)
     {
-        int from = _machine.Bus.Disk35Slot;
+        int from = _machine.Bus.Disk35ControllerSlot;
         string? saved = cards.FirstOrDefault(IsDisk35).Key;
         if (from == 0 || saved is null || !int.TryParse(saved, out int to) || to == from) { return; }
 
@@ -2111,7 +2183,15 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         try
         {
             if (current != "empty") { HardwareAction($"slot{to}", "removeCard", []); }
-            if (_machine.Bus.IsSlotFree(to)) { _machine.Bus.MoveDisk35(to); }
+            if (!_machine.Bus.IsSlotFree(to)) { return; }
+            if (_machine.Bus.SuperDrive is null)
+            {
+                _machine.Bus.MoveDisk35(to);
+            }
+            else
+            {
+                _machine.Bus.MoveSuperDrive(to);
+            }
         }
         catch (ArgumentException error)
         {
@@ -2120,8 +2200,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     }
 
     // A slot's card, as Cards saves it: languageCard or firmwareCard (slot 0 of the II and II Plus), mockingboard,
-    // softCard, mouse, disk35, proFile, diskII16 or diskII13 for a Disk II built from the SDK's ROMs, diskII for one with
-    // the launch's ROM dumps, blockController, or empty.
+    // softCard, mouse, disk35 or superDrive, proFile, diskII16 or diskII13 for a Disk II built from the SDK's ROMs, diskII
+    // for one with the launch's ROM dumps, blockController, or empty.
     private string CardIn(int slot)
     {
         if (slot == 0)
@@ -2134,7 +2214,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         if (slot == 4 && _machine.Bus.MockingboardInstalled) { return "mockingboard"; }
         if (_machine.Bus.SoftCard?.Slot == slot) { return "softCard"; }
         if (slot == _machine.Bus.MouseSlot) { return "mouse"; }
-        if (slot == _machine.Bus.Disk35Slot) { return "disk35"; }
+        if (slot == _machine.Bus.Disk35ControllerSlot) { return Disk35Card; }
         if (_machine.Bus.ProFileIn(slot) is not null) { return "proFile"; }
         if (_machine.Bus.DiskIIIn(slot) is not null)
         {

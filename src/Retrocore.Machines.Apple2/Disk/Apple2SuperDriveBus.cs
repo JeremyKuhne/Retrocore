@@ -25,7 +25,11 @@ namespace Retrocore.Machines.Apple2;
 /// </remarks>
 public sealed class Apple2SuperDriveBus : IBus<ushort, byte>
 {
-    private const int IOPage = 0x0A;
+    /// <summary>
+    ///  The page with the SWIM, the head select line and the light.
+    /// </summary>
+    internal const int IOPage = 0x0A;
+
     private readonly Apple2SuperDriveCard _card;
 
     /// <summary>

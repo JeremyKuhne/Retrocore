@@ -1,7 +1,7 @@
 # Retrocore Assembly and Debugger
 
 Native Retrocore assembly highlighting, language features and source debugging on
-the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
+the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II and 4, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
 ROMs or debug session. Language features (errors as you type, go to definition,
 hover, completion and symbols) come from a language server in the .NET debug host,
 which starts when a `retrocore-asm` document opens; see
@@ -193,7 +193,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      recent ones, and **Save as Machine...** keeps one.
    - **Options…** lists that machine's own choices, such as the II's Monitor, the II
      and II Plus's memory and slot 0 card, the Mockingboard, the Model I's ROM, memory,
-     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Kaypro II's and the Lisa's sound, the Macintosh's external drive and sound, the ColecoVision's video standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc goes back.
+     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Kaypros' and the Lisa's sound, the Macintosh's external drive and sound, the ColecoVision's video standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc goes back.
      The ROM picks Level I or Level II BASIC (and on the Model I, Level II 1.3 or 1.2), so
      the Level I and Level II entries are the same machine with a different ROM. Level I
      cannot start from a disk, so it is refused for one, and a BASIC file that names its
@@ -1725,7 +1725,7 @@ cache's `kaypro` folder, in the folder or its `kayproii` or `kayproiv` folder; b
 
 - `model`: `2` (the default) or `4`;
 - `disks`: images for drive A, then drive B: raw `.img` (or `.dsk`), IMD or DMK images of
-  double-density 5.25-inch disks, single-sided, or on the Kaypro 4 double-sided too; changes save as `.img` or DMK;
+  double-density 5.25-inch disks, single-sided, or on the Kaypro 4 double-sided too; changes save as `.img`, IMD or DMK;
 - `fastDisk`: run as fast as possible while a drive is busy (on by default);
 - `bootSeconds`: emulated seconds the ROM runs before a program loads (0 by default);
 - `sound`: `speaker` (the default; the keyboard's bell and key clicks) or `off`;
@@ -1909,7 +1909,7 @@ statement that called it; it shows **BASIC: ready** at the prompt.
 `.applesoft.bas`, `.integer.bas`, `.apple1.bas`, `.business.bas`, `.level2.bas`, `.level1.bas`, `.colorbasic.bas`,
 `.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas`, `.atari.bas` and `.smartbasic.bas` files are AppleSoft,
 Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, MBASIC (BASIC-80 5.21, the
-Kaypro II's CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC and SmartBASIC (the Coleco Adam's,
+Kaypros' CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC and SmartBASIC (the Coleco Adam's,
 which a launch loads from the Data Pack in `dataPack1`). Business BASIC, MBASIC and SmartBASIC take a reserved word only
 between separators, so their highlighting leaves `PRINTER` a name, and Business BASIC's and MBASIC's names count in
 full, dots included (MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended
@@ -2040,7 +2040,7 @@ CR and Backspace as BS, at the port's line rate. The Command Palette opens the o
 a card's or pak's port before the machine's own. When the debug session ends, the terminal says so and keeps what
 it showed; opening the port's terminal again, as after a restart, opens a new one.
 
-A serial port the machine receives on (such as the Kaypro II's, and the Color Computer's serial I/O port on a line's
+A serial port the machine receives on (such as the Kaypros', and the Color Computer's serial I/O port on a line's
 cable and its RS-232 Pak) also
 has **Send File...** while the machine runs: the file goes into the port at its line's rate, as the far end of the line
 would send it, as text with its line endings as CR or as its bytes, as you pick (a text file's extension offers text

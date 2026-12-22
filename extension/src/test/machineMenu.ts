@@ -58,7 +58,7 @@ export async function testMachineMenu(workspace: vscode.WorkspaceFolder): Promis
         "Commodore 128 (Retrocore)",
         "BBC Micro Model B (Retrocore)", "BBC Micro Model A (Retrocore)", "Atari 800 (Retrocore)", "Atari 400 (Retrocore)",
         "MITS Altair 8800 (Retrocore)", "OSI Model 400 (6502) (Retrocore)", "OSI Model 400 (6800) (Retrocore)",
-        "Kaypro II (Retrocore)", "Apple Lisa 2 (Retrocore)", "Macintosh 128K (Retrocore)", "Macintosh 512K (Retrocore)",
+        "Kaypro II (Retrocore)", "Kaypro 4 (Retrocore)", "Apple Lisa 2 (Retrocore)", "Macintosh 128K (Retrocore)", "Macintosh 512K (Retrocore)",
         "ColecoVision (Retrocore)", "Coleco Adam (Retrocore)",
         "Xerox Alto II (Retrocore)", "TI-99/4A (Retrocore)"
     ]);

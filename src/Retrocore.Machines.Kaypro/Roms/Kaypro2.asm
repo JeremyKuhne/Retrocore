@@ -1,9 +1,9 @@
 ;; KAYPRO II MONITOR ROM 81-149C ($0000-$07FF) AND KAYPRO 4 MONITOR ROM 81-232 ($0000-$0FFF)
 ;;
-;; The Kaypro II's only ROM: 2K at $0000, banked in with the 4K of video RAM at $3000 while the system port's bit 7
-;; is set. It sets up the SIO, the PIOs and the screen, then boots CP/M from drive A: it reads the disk's first
-;; 128-byte sector to $FA00, which says where the system loads, where it starts and how many sectors it has, reads
-;; those sectors from track 0 and track 1, and jumps to it.
+;; The Kaypro II's only ROM, unless MODEL = 4 (below): 2K at $0000, banked in with the 4K of video RAM at $3000 while
+;; the system port's bit 7 is set. It sets up the SIO, the PIOs and the screen, then boots CP/M from drive A: it reads
+;; the disk's first 128-byte sector to $FA00, which says where the system loads, where it starts and how many sectors
+;; it has, reads those sectors from track 0 and track 1, and jumps to it.
 ;;
 ;; CP/M's BIOS calls the ROM for everything it does with the hardware, through the jump table at $0000. The table's
 ;; disk entries are those of the CP/M 2.2 BIOS (SELDSK, SETTRK, SETSEC, SETDMA, READ, WRITE, SECTRAN), and READ and
@@ -13,7 +13,7 @@
 ;; (eighteen 128-byte sectors a track, as an 8-inch CP/M disk's) when that fails.
 ;;
 ;; The ROM copies its disk parameter headers and blocks and the routines that move bytes to and from the disk into
-;; the top of RAM at $FE71-$FF53, where they work with the ROM banked out: BDOS reads the parameters there, and the
+;; the top of RAM, at $FE71-$FF53, where they work with the ROM banked out: BDOS reads the parameters there, and the
 ;; transfer routines can reach the RAM under the ROM.
 ;;
 ;; With MODEL = 4 it is the first Kaypro 4's ROM, 81-232, a revision for double-sided drives that fills little more than
@@ -31,7 +31,7 @@
 ;; The labels are our own, named after what each routine does, and after the CP/M BIOS entries and Digital
 ;; Research's deblocking names where the code is theirs.
 ;;
-;; Maintained by hand. KayproRomSourceTests check that it assembles byte-identically to both ROMs.
+;; Maintained by hand. KayproTests check that it assembles byte-identically to both ROMs.
 
 .cpu Z80
 .include <ascii.inc>
@@ -80,7 +80,7 @@ SIO_TRANSMIT_EMPTY = 2              ;; the transmitter can take one
 ; FD1793 commands and status.
 FDC_RESTORE = $00                   ;; to track 0, at the fastest stepping rate
 FDC_SEEK = $10                      ;; to the track in the data register
-FDC_READ = $88                      ;; one sector, with its side checked
+FDC_READ = $88                      ;; one sector, with no check of its side
 FDC_WRITE = $AC                     ;; one sector, after the head settles, with no write precompensation
 FDC_READ_ADDRESS = $C4              ;; the next ID field, after the head settles; its track goes in the sector register
 FDC_FORCE_INTERRUPT = $D0           ;; ends a command with no interrupt
@@ -125,7 +125,7 @@ SINGLE_RECORDS = 18                 ;; the records a single-density track holds
 CPM_SECTORS = HOST_SECTORS * HOST_SIZE / SECTOR_SIZE ;; CP/M records a double-density track holds
 SECTOR_MASK = HOST_SIZE / SECTOR_SIZE - 1
 SECTOR_SHIFT = 2                    ;; log2 of CP/M records in a host sector
-UNALLOCATED_RECORDS = 8             ;; the records in an allocation block, which a new block's writes skip reading
+UNALLOCATED_RECORDS = 8             ;; a 1K block's records, whose writes need no read; half a 2K block's
 WRITE_ALLOCATED = 0                 ;; WRITE's type in C: to an allocated block
 WRITE_DIRECTORY = 1                 ;; to the directory, written at once
 WRITE_UNALLOCATED = 2               ;; to the first record of an unallocated block
@@ -169,7 +169,7 @@ TRACK: .res 1                       ;; its head's cylinder
 .endif
 DENSITY: .res 1                     ;; its density: SINGLE_DENSITY, or 0 for double
 .if MODEL = 4
-DOUBLE_SIDED: .res 1                ;; nonzero for a double-sided disk
+DOUBLE_SIDED: .res 1                ;; nonzero for a double-sided disk; a single-density one leaves it as it was
 DRIVE_STATE_SIZE = * - DRIVE_STATE
 STATE_A: .res DRIVE_STATE_SIZE      ;; drive A's state while B is selected; its first byte $FF before its first select
 STATE_B: .res DRIVE_STATE_SIZE      ;; and drive B's
@@ -378,7 +378,8 @@ BOOT_FAILED_STOP:
 
 ;; The disk parameter headers, blocks and single-density sector translation that DISK_RESET copies to DPH_A on.
 DISK_TABLES:
-    ; Drive A: no translation until a disk is found to be single density, BDOS's scratch, and its density.
+    ; Drive A: no translation until a disk is found to be single density, BDOS's scratch, and a byte that is the
+    ; drive's density on the Kaypro II.
     .word 0, 0, 0, 0, DIRBUF, DPB_DOUBLE, CSV_A, ALV_A
     .byte 0
     ; Drive B.
@@ -473,7 +474,8 @@ SETTRK:
     JP NZ,SEEK                      ; a single-density disk seeks at once
     RET
 
-;; CP/M's HOME: moves the selected drive's head to track 0, first writing the host buffer if a write is pending.
+;; CP/M's HOME: moves the selected drive's head to track 0, first forgetting the sector in the host buffer
+;; unless it has a write pending.
 HOME_DISK:
     LD A,[DENSITY]
     OR A
@@ -513,7 +515,7 @@ WRITE:
     LD [WRTYPE],A
     CP WRITE_UNALLOCATED
     JP NZ,CHKUNA
-    ; The first record of a new block: the block's records need not be read before they are written.
+    ; The first record of a new block: UNALLOCATED_RECORDS from it need not be read before they are written.
     LD A,UNALLOCATED_RECORDS
     LD [UNACNT],A
     LD A,[SEKDSK]
@@ -659,9 +661,13 @@ SEKTRKCMP:
     CP [HL]
     RET
 
-;; Selects a drive for the controller, saving the track register of the one it leaves. The first time a drive is
-;; selected, it is restored to track 0 and its disk's density is found by reading an ID field: double density if one
-;; reads, single otherwise.
+;; Selects a drive for the controller, saving the track register of the one it leaves, or on the Kaypro 4 its
+;; DRIVE_STATE. The first time a drive is selected, it is restored to track 0 and its disk's density is found by
+;; reading an ID field: double density if one reads, single otherwise. The Kaypro 4 finds a double-density disk's sides
+;; too.
+;;
+;; The Kaypro 4's has a bug: after a drive's first select fails, as with no disk in it, the next select of the other
+;; drive gives that drive's saved state to the failed one, and leaves the failed one's, single density, in DRIVE_STATE.
 ;; In: C = the drive
 ;; Out: HL = its disk parameter header, or 0 for no such drive
 SELECT_DRIVE:
@@ -708,7 +714,7 @@ SELECT_DRIVE_STATE:
     JR Z,SELECT_DRIVE_FIRST
     LD BC,DRIVE_STATE_SIZE
     LDIR
-    ; Both drives' headers have DPB_DOUBLE, so it is made this disk's at each select.
+    ; Both drives' double-density disks use DPB_DOUBLE, so it is made this disk's at each select.
     LD BC,DPB_SIZE
     LD DE,DPB_DOUBLE
     LD HL,DPB_SINGLE_SIDED
@@ -970,7 +976,7 @@ SEEK_CYLINDER:
     JR FDC_WAIT
 
 ;; Sets the sector to read or write.
-;; In: C = the sector, 0 to 9 on either side
+;; In: C = the sector: 0 to 9 in double density, on either side
 SET_SECTOR:
 .if MODEL = 4
     IN A,[SYSTEM_PORT]

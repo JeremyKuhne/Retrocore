@@ -41,8 +41,8 @@ the ROM, and the ROM puts one in RAM there before it banks the ROM out to transf
 512-byte sectors numbered 0-9: a raw image is 204,800 bytes (`.img` or `.dsk`); IMD and DMK images hold single
 density too. The Kaypro 4's double-sided images are 409,600 bytes, side 1's sectors numbered 10-19, and it takes
 Kaypro II disks as well: its ROM looks for side 1's sectors when it first selects a drive. A Kaypro II reads only side
-0 of a double-sided disk. The 1984 Kaypros, which are other machines, have the same disks, but their CP/M (2.2F with
-its system port at `$14`, or 2.2G) doesn't start here. `retrocore media`
+0 of a double-sided disk. The 1984 Kaypros, which are other machines with their
+system port at `$14`, have the same disks, but their CP/M doesn't start here. `retrocore media`
 ([disk images](DiskImages.md)) reads both machines' disks in any of these formats, and `--cpm`
 ([CP/M's files](Apple2.md#slots-and-cards)) the raw images. Disks save back as raw images, IMD or DMK, an IMD or DMK
 image in its own layout.

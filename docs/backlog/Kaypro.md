@@ -10,7 +10,8 @@ display, drives, the extension's and Desktop's machine entries, and MBASIC as a 
 - `Retrocore.Machines.Kaypro`: the machine, banked memory, the system PIO, the SIO's keyboard channel (the shared
   `Z80Sio` gained a receive buffer), the FD1793 with its HALT-gated NMI, and the display.
 - Raw Kaypro disk images (`KayproFormat`), read and saved, beside IMD and DMK.
-- `Kaypro2.asm` and `Kaypro2CharacterGenerator.asm`, byte-identical to 81-149C and 81-146A.
+- `Kaypro2.asm` and `Kaypro2CharacterGenerator.asm`, byte-identical to 81-149C and 81-146A, and the first with `MODEL = 4`
+  to the Kaypro 4's 81-232, whose double-sided drives the machine has too.
 - `Mbasic/`, byte-identical to MBASIC.COM 5.21: 19 modules following GW-BASIC's, in the maintained style, every
   routine documented, with Microsoft's names from GW-BASIC's source and Level2.asm in `Also:`. Where each name came
   from is in [the naming log](../conversions/Mbasic.md).

@@ -109,7 +109,12 @@ public static class TelediskFormat
                 ReadOnlySpan<byte> id = body.AsSpan(offset, 6);
                 offset += 6;
                 byte flags = id[4];
-                if ((flags & (Skipped | NoData)) != 0) { continue; }
+                if ((flags & (Skipped | NoData)) != 0)
+                {
+                    disk.AddWithoutData(cylinder, head & 1, id[2]);
+                    continue;
+                }
+
                 if (id[3] > 7)
                 {
                     throw new InvalidDataException($"A Teledisk sector's size code is {id[3]}; sectors hold at most 16384 bytes.");
@@ -140,6 +145,14 @@ public static class TelediskFormat
 
         return disk;
     }
+
+    /// <summary>
+    ///  Gets whether an image has a comment, whatever its date.
+    /// </summary>
+    /// <param name="image">The file's bytes.</param>
+    /// <returns>Whether it has one.</returns>
+    /// <exception cref="InvalidDataException">The image is not Teledisk, or its comment fails its CRC.</exception>
+    internal static bool HasComment(ReadOnlySpan<byte> image) => CommentEnd(image, Body(image, out _)) != 0;
 
     /// <summary>
     ///  Reads an image's comment.

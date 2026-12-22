@@ -43,7 +43,12 @@ public static class ImdFormat
         {
             for (int index = 0; index < track.Numbers.Length; index++)
             {
-                if (track.Data[index] is not { } data) { continue; }
+                if (track.Data[index] is not { } data)
+                {
+                    disk.AddWithoutData(track.Cylinder, track.Side, track.Numbers[index]);
+                    continue;
+                }
+
                 byte record = track.Records[index];
                 bool deleted = record is 3 or 4 or 7 or 8;
                 FloppySector sector = new(

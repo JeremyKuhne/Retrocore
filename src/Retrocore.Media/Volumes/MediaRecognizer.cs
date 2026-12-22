@@ -28,7 +28,8 @@ namespace Retrocore.Media.Volumes;
 public static class MediaRecognizer
 {
     private const int AppleTrack = 16 * DosDisk.SectorSize;
-    private const int ThirteenSectorDisk = DosDisk.TrackCount * 13 * DosDisk.SectorSize;
+    private const int ThirteenSectorTrack = 13 * DosDisk.SectorSize;
+    private const int ThirteenSectorDisk = DosDisk.TrackCount * ThirteenSectorTrack;
 
     /// <summary>
     ///  Reads an image.
@@ -57,9 +58,11 @@ public static class MediaRecognizer
                 order => order ? "ProDOS order" : "DOS order",
                 changed => changed));
         }
-        else if (image.Length == ThirteenSectorDisk && IsThirteenSectorVtoc(image))
+        else if (image.Length % ThirteenSectorTrack == 0 && image.Length / ThirteenSectorTrack is >= DosDisk.TrackCount and <= 40 && IsThirteenSectorVtoc(image))
         {
-            readings.Add(new("D13", [AppleVolumes.Dos(image, 13, changed => changed)], []));
+            // DOS uses 35 tracks, whatever more the image has.
+            byte[] rest = image[ThirteenSectorDisk..];
+            readings.Add(new("D13", [AppleVolumes.Dos(image[..ThirteenSectorDisk], 13, changed => [.. changed, .. rest])], []));
         }
         else if (ProDosVolume.IsVolume(image))
         {
@@ -117,7 +120,18 @@ public static class MediaRecognizer
     {
         if (image.AsSpan().StartsWith("WOZ1"u8) || image.AsSpan().StartsWith("WOZ2"u8))
         {
-            // A disk of 13 sectors a track, a copy-protected one or a 3.5-inch one has no 16 sectors to read.
+            // A copy-protected disk or a 3.5-inch one has no sectors to read.
+            SectorImage? thirteen = Attempt(() => SectorDiskReader.DecodeThirteenSector(WozDisk.Load(image)));
+            if (thirteen is not null && IsThirteenSectorVtoc(thirteen.Bytes))
+            {
+                IMediaVolume volume = AppleVolumes.Dos(
+                    thirteen.Bytes[..ThirteenSectorDisk],
+                    13,
+                    _ => throw new InvalidDataException("A WOZ image of 13 sectors a track is only read. Convert it to D13 to change it."));
+
+                return [new("WOZ", [volume], thirteen.Unreadable)];
+            }
+
             SectorImage? sectors = Attempt(() => SectorDiskReader.Decode(WozDisk.Load(image), proDosOrder: false));
             if (sectors is null) { return Or("WOZ", []); }
             List<MediaReading> found = AppleSectors(
@@ -202,18 +216,29 @@ public static class MediaRecognizer
     // A disk whose format is known, so its notes stand though no volume reads.
     private static List<MediaReading> Floppy(byte[] image, FloppyDisk disk, string format, params IReadOnlyList<string> lost)
     {
-        List<string> notes = [.. lost, .. BadChecksums(disk)];
-        return Or(format, [.. FloppyVolumes(image, disk, format).Select(volume => new MediaReading(format, [volume], notes))], notes);
+        List<string> notes = [.. lost, .. disk.SectorsWithoutData(unread: true), .. BadChecksums(disk)];
+        return Or(format, [.. FloppyVolumes(image, disk, format).Select(volume => new MediaReading(format, [volume], [.. notes, .. AcornGaps(volume, disk)]))], notes);
     }
 
     private static void AddFloppy(List<MediaReading> readings, byte[] image, FloppyDisk disk, string format)
     {
-        List<string> notes = BadChecksums(disk);
+        List<string> notes = [.. disk.SectorsWithoutData(unread: true), .. BadChecksums(disk)];
         foreach (IMediaVolume volume in FloppyVolumes(image, disk, format))
         {
-            readings.Add(new(format, [volume], notes));
+            readings.Add(new(format, [volume], [.. notes, .. AcornGaps(volume, disk)]));
         }
     }
+
+    // The tracks an Acorn volume has, by its catalogue, without all ten of DFS's sectors, which files read as zeros. The other systems' volumes
+    // say so of each file.
+    private static IEnumerable<string> AcornGaps(IMediaVolume volume, FloppyDisk disk) => volume.FileSystem != "Acorn DFS"
+        ? []
+        : from cylinder in Enumerable.Range(0, ((volume.Space?.Total ?? 0) + 9) / 10)
+          from side in Enumerable.Range(0, disk.Sides)
+          where disk.Track(cylinder, side).Where(IsAcorn).DistinctBy(sector => sector.Sector).Count() < 10
+          select $"Track {cylinder}, side {side} is missing sectors, which read as zeros.";
+
+    private static bool IsAcorn(FloppySector sector) => sector.Sector < 10 && !sector.DoubleDensity && sector.Data.Length == 256;
 
     private static List<IMediaVolume> FloppyVolumes(byte[] image, FloppyDisk disk, string format)
     {
@@ -223,6 +248,16 @@ public static class MediaRecognizer
 
         IMediaVolume?[] volumes = [Trs80Volumes.Ldos(disk, make), Trs80Volumes.RsDos(disk, make)];
         List<IMediaVolume> found = [.. volumes.OfType<IMediaVolume>()];
+
+        // The formats that are bare sectors are read as Acorn's own already.
+        if (found.Count == 0 && format is not ("JV1" or "JVC") && disk.Track(0, 0).Any(sector => !sector.DoubleDensity))
+        {
+            bool doubleSided = disk.Sides > 1;
+            found.AddRange(AcornVolumes.Sides(AcornDiskImage.Encode(disk, doubleSided).Bytes, doubleSided)
+                .Select(side => AcornVolumes.Read(side, named: false))
+                .OfType<IMediaVolume>());
+        }
+
         if (found.Count == 0
             && Attempt(() => Kaypro(
                 CpmSectorOrder.Kaypro(disk),
@@ -273,8 +308,12 @@ public static class MediaRecognizer
         return volume is null ? null : new(format, [volume], []);
     }
 
-    // The sectors of a flux image that the disk leaves out.
-    private static List<string> LostSectors(IReadOnlyList<A2rTrack> tracks)
+    /// <summary>
+    ///  Lists the sectors of a flux image that its disk leaves out.
+    /// </summary>
+    /// <param name="tracks">What read from each track.</param>
+    /// <returns>A sentence for each track and kind of damage.</returns>
+    internal static List<string> LostSectors(IReadOnlyList<A2rTrack> tracks)
     {
         List<string> notes = [];
         foreach (A2rTrack track in tracks)

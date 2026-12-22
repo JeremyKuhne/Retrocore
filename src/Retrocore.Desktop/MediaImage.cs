@@ -19,9 +19,9 @@ internal sealed class MediaImage
     private static readonly HashSet<string> s_extensions =
     [
         with(StringComparer.OrdinalIgnoreCase),
-        ".2mg", ".a2r", ".adf", ".atr", ".cas", ".d13", ".d64", ".d71", ".d81", ".dc42", ".dmk", ".do", ".dsd", ".dsk",
-        ".g64", ".hdv", ".image", ".imd", ".img", ".jv1", ".jv3", ".jvc", ".nib", ".pdd1", ".pdd2", ".po", ".ssd", ".t64", ".tap",
-        ".td0", ".uef", ".woz"
+        ".2mg", ".a2r", ".adf", ".atr", ".cas", ".d13", ".d64", ".d67", ".d71", ".d81", ".dc42", ".dmk", ".do", ".dsd", ".dsk",
+        ".g64", ".g71", ".hdv", ".image", ".imd", ".img", ".jv1", ".jv3", ".jvc", ".nib", ".pdd1", ".pdd2", ".po", ".ssd", ".t64", ".tap",
+        ".td0", ".uef", ".woz", ".xfd"
     ];
 
     private readonly Func<MediaImage> _again;
@@ -39,10 +39,16 @@ internal sealed class MediaImage
         Name = name;
         Path = path;
         Bytes = bytes;
+        Extension = extension;
         Readings = MediaRecognizer.Read(bytes, extension);
         Volumes = [.. Readings.SelectMany(reading => reading.Volumes)];
         _again = again;
     }
+
+    /// <summary>
+    ///  Gets its extension, which its name may not have.
+    /// </summary>
+    internal string Extension { get; }
 
     /// <summary>
     ///  Gets what it is called: its file's name, or its drive's.

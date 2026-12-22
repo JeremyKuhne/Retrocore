@@ -300,6 +300,22 @@ internal static class MediaTour
         await window.MakeImage(Path.Join(disks, "new.po"), proDos, "OTHER", kilobytes: null, system: null, window.Left);
         await Settle(window);
         Expect(!window.Left.Rows.Any() && !window.Right.Rows.Any(), "an image made anew shows so in every pane");
+
+        (_, IReadOnlyList<ConvertedImage> formats) = MediaWindow.Conversions(MediaImage.Open(Path.Join(disks, "new.po")), volume: 1);
+        ConvertedImage woz = formats.First(converted => converted.Format == "WOZ");
+        Expect(woz.Image.IsLossless, "a ProDOS disk is a WOZ with nothing lost");
+        await window.SaveConverted(Path.Join(disks, "new.woz"), woz, window.Right);
+        await Settle(window);
+        ImageLocation? saved = window.Right.Location as ImageLocation;
+        Expect(saved?.Title == "new.woz" && saved.Volume?.Name == "OTHER", "a converted image is saved and shown");
+        IReadOnlyList<string> losses = [.. Enumerable.Range(1, 20).Select(track => $"Track {track} is not formatted.")];
+        EncodedImage less = new(woz.Image.Bytes, losses);
+        Task lossy = window.SaveConverted(Path.Join(disks, "lossy.woz"), new("WOZ", "woz", less), window.Right);
+        await shot("m04d-losses");
+        Press(window, Key.Escape);
+        await lossy;
+        Expect(!File.Exists(Path.Join(disks, "lossy.woz")), "a conversion that loses something asks first");
+        window.Right.CloseTab();
         window.Left.Go(MediaLocation.Of(disks));
         await Settle(window);
         await window.MakeImage(Path.Join(disks, "another.po"), proDos, name: null, kilobytes: null, system: null, window.Right);

@@ -47,7 +47,8 @@ internal abstract class EditTarget(ImageLocation on, string name)
         other.GetType() == GetType()
             && other.Name == Name
             && other.On.Number == on.Number
-            && ImageEdits.IsSame(other.ImagePath, ImagePath);
+            && other.On.Image.Path is { } path
+            && ImageEdits.IsSame(path, ImagePath);
 
     /// <summary>
     ///  Reads it from its image as that is now.

@@ -576,7 +576,13 @@ internal sealed class MediaWindow : Window
     /// <returns>When it is open.</returns>
     internal async Task EditSector()
     {
-        if (!_map.IsVisible || OnImage("Sectors are edited only") is not { } on) { return; }
+        if (!_map.IsVisible || IsWorking() || _map.On is not { } on) { return; }
+        if (on.Image.Path is null)
+        {
+            Notify("A machine's disk is only shown. Save it as an image to edit its sectors.", "info");
+            return;
+        }
+
         (int index, string name) = _map.Selected;
         await EditBytes(new SectorTarget(on, index, name), on.Volume?.FileSystem ?? "", warning: null);
     }
@@ -671,13 +677,14 @@ internal sealed class MediaWindow : Window
         _previewed.Children.Remove(editor);
         _formButtons.IsVisible = true;
         _done.IsVisible = false;
-        _focusMap = _isMap && focused && editor.Target is SectorTarget;
+        _focusMap = _isMap && (!_panes.IsVisible || (focused && editor.Target is SectorTarget));
         ShowPreview();
+        if (_focusMap) { return; }
         if (!_panes.IsVisible)
         {
             FocusPreview();
         }
-        else if (focused && !_focusMap)
+        else if (focused)
         {
             _active.FocusList();
         }
@@ -1484,6 +1491,8 @@ internal sealed class MediaWindow : Window
     // Shows the map of the active pane's volume, with the first selected file's sectors, or says why there is none.
     private async Task ShowMap(int asked, IReadOnlyList<MediaItem> selected)
     {
+        // While the volume is read again after a change, its map stays as it was.
+        if (_map.IsVisible && _active.Tab?.Listing is null) { return; }
         ImageLocation? on = _active.Location as ImageLocation;
         string title = on?.Title ?? "";
         string text = "Open a volume of an image to see its map.";
@@ -1491,16 +1500,19 @@ internal sealed class MediaWindow : Window
         {
             try
             {
-                // An image that no longer reads after a change still lists as it was before.
-                SectorMap? map = await Task.Run(() => ReferenceEquals(on.Current(), on) ? volume.Map() : null);
+                // The place in an image that no longer reads after a change is still the one from before.
+                MediaLocation now = on;
+                SectorMap? map = await Task.Run(() => ReferenceEquals(now = on.Current(), on) ? volume.Map() : null);
                 if (asked != _previews) { return; }
                 if (map is null)
                 {
+                    // The pane is about to read the volume again, and then this shows its map.
+                    if (now is ImageLocation { Volume: not null }) { return; }
                     throw new InvalidDataException($"{title} no longer has the volume that this map was of. Undo brings it back.");
                 }
 
                 _previewTitle.Text = $"{title}  ·  Map";
-                _map.Show(volume, map, selected is [{ File: { } file }, ..] ? file.Path : null);
+                _map.Show(on, volume, map, selected is [{ File: { } file }, ..] ? file.Path : null);
                 _preview.IsVisible = false;
                 _map.IsVisible = true;
                 if (_focusMap) { _map.View.Focus(); }
@@ -1514,7 +1526,7 @@ internal sealed class MediaWindow : Window
         }
         else if (on?.Volume is { } other)
         {
-            text = $"Retrocore does not map a {other.FileSystem} volume's sectors.";
+            text = $"Retrocore does not map {other.FileSystem} volumes in this kind of image yet.";
         }
 
         if (asked != _previews) { return; }
@@ -1522,6 +1534,10 @@ internal sealed class MediaWindow : Window
         _preview.IsVisible = true;
         _previewTitle.Text = title;
         _preview.Text = text;
+        if (!_focusMap) { return; }
+        _focusMap = false;
+        if (_panes.IsVisible) { _active.FocusList(); }
+        else { _preview.Focus(); }
     }
 
     private List<IReadOnlyList<TreeAction>> RowMenu()
@@ -1541,7 +1557,7 @@ internal sealed class MediaWindow : Window
         else if (_active.Location is ImageLocation shown)
         {
             menu.Add([new(Icon: null, $"Convert {shown.Title}…", () => _ = PickConversion(() => shown.Image, shown.Number)),
-                .. shown.Image.Path is null ? (TreeAction[])[] : [new(Icon: null, "Edit Image Bytes", () => _ = EditImage(() => shown.Image))]]);
+                .. shown.Image.Path is null ? (TreeAction[])[] : [new(Icon: null, "Edit Image Bytes", () => _ = EditImage(() => MediaImage.Open(shown.Image.Path)))]]);
         }
 
         bool files = selected.Count != 0 && selected.All(each => each.File is not null);

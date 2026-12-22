@@ -364,10 +364,14 @@ internal static class MediaTour
         await Settle(window);
         await shot("m12b-unreadable");
         Expect(window.Map is null && window.PreviewText.Contains("no file system", StringComparison.Ordinal), "the map says that the volume is gone");
+        Expect(window.Left.IsKeyboardFocusWithin, "and the list has the keyboard");
         await window.Undo();
         await Settle(window);
+        Expect(window.Map is not null && window.Left.IsKeyboardFocusWithin, "the map is back, and leaves the keyboard where it is");
+        map.View.Focus();
         await window.Undo();
         await Settle(window);
+        Expect(window.Map is not null && map.View.IsFocused, "a map that is read again keeps the keyboard");
         Expect(window.Left.Rows.Any(item => item.Name == "MAZE"), "Undo brings back a disk that no longer read");
         Expect(MediaImage.Open(disk).Bytes.SequenceEqual(before), "and every byte of it");
         window.ShowAs(kind: null);

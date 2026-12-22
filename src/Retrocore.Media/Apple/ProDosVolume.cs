@@ -225,7 +225,7 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, ISectorVolum
     // file's forks are not followed.
     private List<int> Pointed(ProDosEntry entry)
     {
-        List<int> blocks = [entry.Key];
+        List<int> blocks = entry.Key == 0 ? [] : [entry.Key];
         for (int level = entry.Storage, from = 0; level is 2 or 3; level--)
         {
             int to = blocks.Count;

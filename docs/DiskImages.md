@@ -305,18 +305,20 @@ left from a longer version or read by the program itself: a change leaves them o
 **Map** over the preview shows every sector of the active pane's volume, in the file system's own order: a column is a
 track, or 8 blocks of a Pascal disk and 16 of a ProDOS one. The selected file's sectors have a colour of their own,
 the other files' are gray in two shades, the directory's and the system's have another, and free ones are outlined. A
-sector that something is wrong with has a red line around it: more than one file has it, or a file has one that the
-disk says is free. Under the map is the name of the selected sector and what has it, and beside it are its bytes.
+subdirectory's blocks are shown as a file's. A sector that something is wrong with has a red line around it: more than
+one file has it, or a file has one that the disk says is free. Under the map is the name of the selected sector and
+what has it, and beside it are its bytes.
 
 Enter or F4 in the map edits the sector in hex, whose length stays. It is stored as you leave the editor, as one
 change to undo, exactly as typed: nothing checks that the disk still makes sense. A sector that the disk cannot do
-without can leave the image with no file system that reads, which Undo takes back.
+without can leave the image with no file system that reads, which Undo takes back, or the whole image's bytes can
+mend.
 
 **Edit Image Bytes** in a row's menu opens the whole image file in hex, also of an image with no file system that
 reads.
 
-The map and its sectors are there on the systems that Retrocore writes. On CP/M a sector is a record of 128 bytes, as
-its files count them, whatever the disk's own sectors are.
+The map and its sectors are there on the systems that Retrocore writes, in the kinds of image it changes. On CP/M a
+sector is a record of 128 bytes, as its files count them, whatever the disk's own sectors are.
 
 ## What reads
 

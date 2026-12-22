@@ -138,6 +138,7 @@ public static class LdosDisk
             byte place = entry[23 + (pair * 2)];
             if (cylinder == 0xFE)
             {
+                if ((place & 0x1F) >= layout.DirectorySectors) { break; }
                 entry = layout.Entry(place);
                 if (!IsExtension(entry, position)) { break; }
                 position = place;
@@ -145,7 +146,8 @@ public static class LdosDisk
                 continue;
             }
 
-            if (cylinder == 0xFF) { break; }
+            // A granule that the cylinder has not is none on the next.
+            if (cylinder == 0xFF || place >> 5 >= layout.GranulesPerCylinder) { break; }
             (int Cylinder, int Granule) at = (cylinder, place >> 5);
             for (int run = 0; run <= (place & 0x1F); run++)
             {

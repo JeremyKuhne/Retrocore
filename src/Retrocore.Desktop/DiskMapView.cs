@@ -15,8 +15,8 @@ namespace Retrocore.Desktop;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Files next to each other in the map take turns at two shades, and the file of the selected sector has a colour of
-///   its own, so a file in pieces is seen whole. The selected sector's name and use are shown below the map as text.
+///   The files take turns at two shades, in the order of their first sectors, and the file of the selected sector has a
+///   colour of its own, so a file in pieces is seen whole. The selected sector's name and use are shown below the map as text.
 ///  </para>
 /// </remarks>
 internal sealed class DiskMapView : Control
@@ -57,6 +57,7 @@ internal sealed class DiskMapView : Control
     internal static readonly StyledProperty<IBrush?> TextProperty = AvaloniaProperty.Register<DiskMapView, IBrush?>(nameof(Text));
 
     private const double SmallestCell = 6;
+    private const double LowestCell = 3;
     private const double LargestCell = 22;
 
     private SectorMap? _map;
@@ -141,17 +142,19 @@ internal sealed class DiskMapView : Control
     /// <summary>
     ///  Gets how many columns fit.
     /// </summary>
-    internal int ColumnsShown => Math.Max(1, (int)(Bounds.Width / CellSize));
+    internal int ColumnsShown => Math.Max(1, (int)(Bounds.Width / CellSize.Width));
 
     private int LastLeft => Math.Max(0, Columns - ColumnsShown);
 
-    // As large as shows the whole map, within what can be told apart and what looks like a cell.
-    private double CellSize
+    // As large as shows the whole map, within what can be told apart and what looks like a cell. A track is always shown
+    // whole, in lower cells when there is not the height for square ones.
+    private Size CellSize
     {
         get
         {
-            double fits = Math.Min(Bounds.Width / Math.Max(1, Columns), Bounds.Height / Math.Max(1, _map?.PerTrack ?? 1));
-            return Math.Clamp(Math.Floor(fits), SmallestCell, LargestCell);
+            double wide = Math.Clamp(Math.Floor(Bounds.Width / Math.Max(1, Columns)), SmallestCell, LargestCell);
+            double high = Math.Clamp(Math.Floor(Bounds.Height / Math.Max(1, _map?.PerTrack ?? 1)), LowestCell, LargestCell);
+            return new Size(Math.Max(SmallestCell, Math.Min(wide, high)), Math.Min(wide, high));
         }
     }
 
@@ -207,7 +210,7 @@ internal sealed class DiskMapView : Control
         // What is drawn on is what the pointer presses.
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
         if (_map is null) { return; }
-        double size = CellSize;
+        Size size = CellSize;
         IReadOnlyList<string> chosen = _map.Sectors[Selected].Files;
         Pen free = new(Free);
         Pen problem = new(Problem, thickness: 2);
@@ -272,10 +275,10 @@ internal sealed class DiskMapView : Control
         if (_map is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) { return; }
         Focus();
         e.Handled = true;
-        double size = CellSize;
+        Size size = CellSize;
         Point at = e.GetPosition(this);
-        int column = _left + (int)(at.X / size);
-        int row = (int)(at.Y / size);
+        int column = _left + (int)(at.X / size.Width);
+        int row = (int)(at.Y / size.Height);
         int index = (column * _map.PerTrack) + row;
         if (row >= _map.PerTrack || index >= _map.Sectors.Count) { return; }
         bool isSame = index == Selected;
@@ -319,10 +322,14 @@ internal sealed class DiskMapView : Control
     }
 
     // A sector's cell, with a line between it and the next.
-    private Rect Cell(int index, double size)
+    private Rect Cell(int index, Size size)
     {
         int track = _map?.PerTrack ?? 1;
-        return new((((index / track) - _left) * size) + 1, (index % track * size) + 1, size - 1, size - 1);
+        return new(
+            (((index / track) - _left) * size.Width) + 1,
+            (index % track * size.Height) + 1,
+            size.Width - 1,
+            size.Height - 1);
     }
 
     private void Refresh()

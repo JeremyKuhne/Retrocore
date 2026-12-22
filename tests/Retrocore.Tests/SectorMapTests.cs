@@ -106,6 +106,47 @@ public sealed class SectorMapTests
     }
 
     /// <summary>
+    ///  A file whose list of places leads off an LDOS disk leaves the others their map, and takes no sector of theirs.
+    /// </summary>
+    /// <param name="cylinder">The first extent's cylinder, or $FE for a link.</param>
+    /// <param name="place">Its granule and length, or where the link goes.</param>
+    [TestMethod]
+    [DataRow(0xFE, 0x1F)]
+    [DataRow(0x05, 0xE0)]
+    public void ADamagedLdosFileHasNoSectors(int cylinder, int place)
+    {
+        IEditableVolume volume = Open(NewImage.Create(Kind("ldos"), ".dmk", "WORK"), ".dmk");
+        volume = Open(volume.Write("ONE/TXT", [1]), ".dmk");
+        volume = Open(volume.Write("TWO/TXT", [2]), ".dmk");
+        ISectorVolume sectors = (ISectorVolume)volume;
+        SectorMap map = sectors.Map();
+        int entries = Enumerable.Range(0, map.Sectors.Count).First(index => Entry(index) >= 0);
+        byte[] directory = sectors.ReadSector(entries);
+        directory[Entry(entries) + 22 - 5] = (byte)cylinder;
+        directory[Entry(entries) + 23 - 5] = (byte)place;
+        SectorMap damaged = ((ISectorVolume)Open(sectors.WriteSector(entries, directory), ".dmk")).Map();
+        damaged.Sectors.Should().NotContain(use => use.Files.Contains("ONE/TXT"));
+        damaged.Sectors.Should().Contain(use => use.Files.Contains("TWO/TXT"));
+        damaged.Sectors.Should().NotContain(use => use.Files.Count > 1);
+
+        int Entry(int index) => sectors.ReadSector(index).AsSpan().IndexOf("ONE     TXT"u8);
+    }
+
+    /// <summary>
+    ///  Sectors of DOS's tracks that the disk says are free are, and one in use is the system's.
+    /// </summary>
+    [TestMethod]
+    public void DosTracksCanBeFree()
+    {
+        ISectorVolume volume = (ISectorVolume)Open(NewImage.Create(Kind("dos33"), ".dsk"), ".dsk");
+        byte[] table = volume.ReadSector(17 * 16);
+        table.AsSpan(0x38 + 4, 2).Fill(0xFF);
+        SectorMap map = ((ISectorVolume)Open(volume.WriteSector(17 * 16, table), ".dsk")).Map();
+        map.Sectors[16].Kind.Should().Be(SectorKind.Free);
+        map.Sectors[32].Kind.Should().Be(SectorKind.System);
+    }
+
+    /// <summary>
     ///  Only a whole sector that the volume has is written.
     /// </summary>
     [TestMethod]

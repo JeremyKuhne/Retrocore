@@ -28,7 +28,7 @@ internal sealed class SectorTarget(ImageLocation on, int index, string name) : E
     /// <inheritdoc/>
     internal override byte[] Store(ImageEdit edit, byte[] contents)
     {
-        // Applied as it is, though the volume may not read after it: that is for Undo, or for the next sector to mend.
+        // Applied as it is, though the volume may not read after it: that is for Undo to mend.
         edit.CheckWritable();
         edit.Apply($"Edit {name}", Volume(edit).WriteSector(index, contents));
         return contents;

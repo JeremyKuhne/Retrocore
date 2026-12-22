@@ -61,6 +61,7 @@ public class MediaCommandTests
         lines[2 + 17].Should().Be(" 17  DDDDDDDDDDDDDDDD");
         string.Concat(lines.Skip(2)).Count(letter => letter == '@').Should().Be(3);
         string.Concat(lines.Skip(2)).Count(letter => letter == '#').Should().Be(4);
+        Run(0, "map", Write("work.po", MediaExplorerFixtures.ProDos(280)), "dir/child").Should().Contain("#@#");
         Run(1, "map", Write("work.ssd", MediaExplorerFixtures.Ssd())).Should().Contain("does not map");
     }
 

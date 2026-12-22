@@ -159,7 +159,7 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
         // DOS is on tracks 0 to 2, but a disk without it can give them to files.
         for (int index = 0; index < DosDisk.DosTrackCount * sectorsPerTrack; index++)
         {
-            map.MarkUnclaimed(index, SectorKind.System);
+            if (map.KindOf(index) == SectorKind.Used) { map.MarkUnclaimed(index, SectorKind.System); }
         }
 
         return new("sector", HasTracks: true, sectorsPerTrack, First: 0, DosDisk.SectorSize, map.Build());

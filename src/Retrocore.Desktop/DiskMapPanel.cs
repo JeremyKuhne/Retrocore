@@ -28,7 +28,7 @@ internal sealed class DiskMapPanel : DockPanel
     private readonly TextBox _bytes;
     private ISectorVolume? _volume;
     private SectorMap? _map;
-    private string? _file;
+    private (string? Image, int? Volume, string File)? _file;
 
     /// <summary>
     ///  Makes the panel, with no map yet.
@@ -89,19 +89,27 @@ internal sealed class DiskMapPanel : DockPanel
     internal string Said => _said.Text ?? "";
 
     /// <summary>
+    ///  Gets where the volume is, once there is a map.
+    /// </summary>
+    internal ImageLocation? On { get; private set; }
+
+    /// <summary>
     ///  Shows a volume's map.
     /// </summary>
+    /// <param name="on">Where the volume is.</param>
     /// <param name="volume">The volume.</param>
     /// <param name="map">Its map.</param>
     /// <param name="file">
     ///  The path of the file to select the first sector of, or null. The same one as the last time leaves the selection.
     /// </param>
-    internal void Show(ISectorVolume volume, SectorMap map, string? file)
+    internal void Show(ImageLocation on, ISectorVolume volume, SectorMap map, string? file)
     {
+        On = on;
         _volume = volume;
         _map = map;
         int selected = View.Selected;
-        if (file is not null && file != _file)
+        (string? Image, int? Volume, string File)? shown = file is null ? null : (on.Image.Path, on.Number, file);
+        if (file is not null && shown != _file)
         {
             for (int index = 0; index < map.Sectors.Count; index++)
             {
@@ -111,7 +119,7 @@ internal sealed class DiskMapPanel : DockPanel
             }
         }
 
-        _file = file;
+        _file = shown;
         View.Show(map, selected);
     }
 

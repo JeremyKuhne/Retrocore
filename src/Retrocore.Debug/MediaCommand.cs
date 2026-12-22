@@ -655,13 +655,17 @@ internal static class MediaCommand
         (IMediaVolume volume, MediaReading reading) = source;
         if (volume is not ISectorVolume sectors)
         {
-            throw new NotSupportedException($"Retrocore does not map a {volume.FileSystem} volume's sectors.");
+            throw new NotSupportedException($"Retrocore does not map {volume.FileSystem} volumes in this kind of image yet.");
         }
 
         string? path = name is null ? null : Find(volume, name).Path;
         SectorMap map = sectors.Map();
+
+        // A directory in a path is as it was typed, when no other path is.
+        bool exact = path is not null && map.Sectors.Any(use => use.Files.Contains(path));
+        StringComparison comparison = exact ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
         output.WriteLine(Describe(volume));
-        output.WriteLine($"Each letter is a {map.Unit}: # a file's, . free, D the directory's, S the system's, ? in use by no file, - outside the volume, ! a problem{(path is null ? "" : $", and @ {Printable(path)}'s")}");
+        output.WriteLine($"Each letter is a {map.Unit}: # a file's or subdirectory's, . free, D the directory's, S the system's, ? in use by no file, - outside the volume, ! a problem{(path is null ? "" : $", and @ {Printable(path)}'s")}");
         int digits = $"{map.Sectors.Count}".Length;
         for (int start = 0; start < map.Sectors.Count; start += map.PerTrack)
         {
@@ -689,7 +693,7 @@ internal static class MediaCommand
         char Letter(SectorUse use)
         {
             if (use.Problem is not null) { return '!'; }
-            if (use.Files.Count != 0) { return use.Files[0] == path ? '@' : '#'; }
+            if (use.Files.Count != 0) { return use.Files[0].Equals(path, comparison) ? '@' : '#'; }
             return use.Kind switch
             {
                 SectorKind.Free => '.',

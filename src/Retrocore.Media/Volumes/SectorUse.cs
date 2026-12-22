@@ -20,6 +20,7 @@ public readonly record struct SectorUse(SectorKind Kind, IReadOnlyList<string> F
         ( > 1, _) => "More than one file has it.",
         (_, SectorKind.Free) => "A file has it, but the disk says that it is free.",
         (_, SectorKind.Outside) => "A file has it, but the file system does not.",
+        (_, SectorKind.Directory) => "A file has it, but it is the directory's.",
         _ => "A file has it, but it is the system's."
     };
 }

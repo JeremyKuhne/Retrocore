@@ -30,6 +30,13 @@ internal sealed class SectorMapBuilder(int count)
     }
 
     /// <summary>
+    ///  Gets what was said last of what the volume says of a sector.
+    /// </summary>
+    /// <param name="index">The sector.</param>
+    /// <returns>What it is, or null when nothing was said.</returns>
+    internal SectorKind? KindOf(int index) => _kinds[index];
+
+    /// <summary>
     ///  Says what a sector is when no file has it, once the files' are claimed.
     /// </summary>
     /// <param name="index">The sector. One past the disk is ignored.</param>

@@ -1,0 +1,322 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Assembler;
+using Retrocore.Debug.Language;
+using Retrocore.Documentation;
+using Retrocore.Hosting;
+using Retrocore.Machines.Apple3;
+using Retrocore.Media;
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  Verifies the sources of Business BASIC's invokable modules, and the <c>.INV</c> files built from them.
+/// </summary>
+/// <remarks>
+///  <para>
+///   A source assembles a module as BASIC has it in memory, except its attribute tables, which are empty. The digests are
+///   of Apple's files loaded that way at $3000, so the source is checked with no disk. The disk
+///   (<c>RETROCORE_APPLE3_DISKS</c>) adds the files' own check.
+///  </para>
+/// </remarks>
+[TestClass]
+public sealed class BusinessBasicModuleTests
+{
+    private const int Origin = 0x3000;
+    private const int WindowStart = 0x2000;
+    private const int BlockSize = 512;
+    private const int RecordSize = 16;
+    private const int ReferenceRecord = 2;
+    private const int DefinitionRecord = 6;
+    private const int ProcedureRecord = 11;
+    private const int CodeFileType = 2;
+
+    /// <summary>
+    ///  Each source assembles without diagnostics to Apple's code.
+    /// </summary>
+    /// <param name="source">The source.</param>
+    /// <param name="size">The code's size, with its attribute tables and dictionary.</param>
+    /// <param name="digest">The SHA-256 of Apple's code at $3000, its attribute tables cleared.</param>
+    [TestMethod]
+    [DataRow("ReadCrt", 82, "CF85B896D14C154F9B0FABB6D8DF739CC7053D56510DAA863AEE3B3EF69BCAC6")]
+    [DataRow("TimeSet", 206, "7BDA96ED380E03D0BC7C517089AAB4364E6835B8E9320BDA2A88C762AA14AC00")]
+    [DataRow("Volumes", 790, "259253007B6E334EFEB71729E15E3D44756DD9DE243F43842E9FD376B244CD15")]
+    [DataRow("Download", 750, "6077DCA191B75B3DC3AD861BF7A72B1975AC4A61E50EBD8DD6D155EC1BE93AD8")]
+    public void SourceMatchesItsDigest(string source, int size, string digest)
+    {
+        byte[] code = Assemble(source, Origin);
+        code.Should().HaveCount(size);
+        Convert.ToHexString(SHA256.HashData(code)).Should().Be(digest);
+    }
+
+    /// <summary>
+    ///  A built file, relocated as <c>INVOKE</c> does it, is the source assembled at that address.
+    /// </summary>
+    /// <param name="source">The source.</param>
+    [TestMethod]
+    [DataRow("ReadCrt")]
+    [DataRow("TimeSet")]
+    [DataRow("Volumes")]
+    [DataRow("Download")]
+    public void BuiltFileRelocates(string source)
+    {
+        byte[] file = BusinessBasicModule.Build(SourcePath(source));
+        foreach (int origin in (int[])[Origin, 0x23AE, 0x9000])
+        {
+            Load(file, origin).Code.Should().Equal(Assemble(source, origin), $"at ${origin:X4}");
+        }
+    }
+
+    /// <summary>
+    ///  A source that isn't in a module's shape is refused, and the message says why.
+    /// </summary>
+    /// <param name="from">What to replace in <c>ReadCrt.asm</c>.</param>
+    /// <param name="to">What to put there.</param>
+    /// <param name="message">What the message says.</param>
+    [TestMethod]
+    [DataRow(".proc ReadCharacter", "    nop\n.proc ReadCharacter", "code before its first procedure")]
+    [DataRow("EndProcedure 7", "EndProcedure 6", "7 words to relocate")]
+    [DataRow("EndDictionary 1", "EndDictionary 2", "dictionary has another count")]
+    [DataRow("    rts\n", "    lda #<ReadCharacter\n    rts\n", "not in a word")]
+    [DataRow("LinkerRecords:", "Records:", "has no LinkerRecords")]
+    public void BadSourceIsRefused(string from, string to, string message)
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-module-").FullName;
+        try
+        {
+            string text = File.ReadAllText(SourcePath("ReadCrt")).ReplaceLineEndings("\n");
+            text.Should().Contain(from);
+            string path = Path.Join(folder, "ReadCrt.asm");
+            File.WriteAllText(path, text.Replace(from, to));
+            File.Copy(SourcePath("ModuleCalls"), Path.Join(folder, "ModuleCalls.asm"));
+            Action build = () => BusinessBasicModule.Build(path);
+            build.Should().Throw<InvalidDataException>().WithMessage($"*{message}*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  With Apple's disk, its files load as the built ones do, with the same procedures.
+    /// </summary>
+    /// <param name="source">The source.</param>
+    /// <param name="name">Apple's file.</param>
+    [TestMethod]
+    [DataRow("ReadCrt", "READCRT.INV")]
+    [DataRow("TimeSet", "TIMESET.INV")]
+    [DataRow("Volumes", "VOLUMES.INV")]
+    [DataRow("Download", "DOWNLOAD.INV")]
+    public void BuiltFileMatchesTheDisk(string source, string name)
+    {
+        (byte[] Code, string[] Procedures) apple = Load(SosVolumeTests.Volume("Apple3BusBasic1.23.dsk").ReadFile(name), Origin);
+        (byte[] Code, string[] Procedures) built = Load(BusinessBasicModule.Build(SourcePath(source)), Origin);
+        built.Code.Should().Equal(apple.Code);
+        built.Procedures.Should().Equal(apple.Procedures);
+    }
+
+    /// <summary>
+    ///  The modules' names for BASIC's memory have the addresses BASIC's source gives them, in both versions.
+    /// </summary>
+    [TestMethod]
+    public void ModuleNamesAreBasics()
+    {
+        string interpreter = Path.Join(Path.GetDirectoryName(SourcePath("ReadCrt")), "..", "BusinessBasic.asm");
+        IReadOnlyDictionary<string, long> basic = Apple3SdkModules.AssembleBusinessBasic(interpreter).Symbols;
+        IReadOnlyDictionary<string, long> first = Apple3SdkModules.AssembleBusinessBasic11(interpreter).Symbols;
+        IReadOnlyDictionary<string, long> module = Apple3SdkModules.Assemble(SourcePath("Download"), Origin, 0x1000).Symbols;
+        string[] names =
+        [
+            "SubscriptMode", "Pointer1", "Pointer1XByte", "AssignedVariable", "AssignedVariableXByte", "SourceStart",
+            "SourceStartXByte", "FacMantissa3", "StringPointer", "StringPointerXByte", "ForVariableType", "TextPointer",
+            "TextPointerXByte", "ModuleCallJump", "ModuleRoutineNumber", "ReferencePointers", "ReferencePointersXByte",
+            "X_BYTE_OFFSET", "ERROR_OUT_OF_DATA", "ERROR_BAD_SUBSCRIPT", "ERROR_TYPE_MISMATCH", "SOS_READ", "SOS_CLOSE"
+        ];
+
+        foreach (string name in names)
+        {
+            module[name].Should().Be(basic[name], name);
+            module[name].Should().Be(first[name], $"{name} in 1.1");
+        }
+    }
+
+    /// <summary>
+    ///  The sources pass the documentation lint as the editor runs it.
+    /// </summary>
+    /// <param name="source">The source.</param>
+    [TestMethod]
+    [DataRow("ReadCrt")]
+    [DataRow("TimeSet")]
+    [DataRow("Volumes")]
+    [DataRow("Download")]
+    public void DocumentationIsClean(string source)
+    {
+        SourceAnalysis analysis = SourceAnalysis.Assemble(SourcePath(source), _ => null);
+        DocumentationResolver resolver = new(
+            analysis.Documentation,
+            [],
+            isDirective: name => DirectiveDocs.Describe(name) is not null,
+            isInstruction: InstructionDocs.IsMnemonic);
+
+        string[] problems = [.. resolver.Lint().Select(problem => $"{Path.GetFileName(problem.Path)}:{problem.Line + 1}: {problem.Text}")];
+        problems.Should().BeEmpty($"the lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+    }
+
+    /// <summary>
+    ///  Business BASIC, booted from a disk built from the SDK's sources, invokes the built modules and performs their
+    ///  procedures.
+    /// </summary>
+    [TestMethod]
+    public void BasicPerformsTheProcedures()
+    {
+        // A font file whose bytes tell their places.
+        byte[] font = [.. Enumerable.Range(0, 0x400).Select(index => (byte)(index ^ (index >> 8)))];
+        string sdk = SosBootDiskTests.SdkDirectory;
+        string interpreter = Path.Join(Apple3SdkModules.Directory(sdk), "BusinessBasic", "BusinessBasic.asm");
+        SosInterpreterFile code = SosInterpreterFile.Read(Apple3SdkModules.AssembleBusinessBasic(interpreter).Sections[0].Bytes.ToArray());
+        SosVolumeBuilder disk = Apple3SdkModules.BuildSosBootDisk(sdk, "BASIC", code.LoadAddress, code.Code);
+        foreach (string source in (string[])["ReadCrt", "TimeSet", "Volumes", "Download"])
+        {
+            disk.Add($"{source.ToUpperInvariant()}.INV", CodeFileType, 0, BusinessBasicModule.Build(SourcePath(source)));
+        }
+
+        disk.Add("MY.FONT", fileType: 7, auxType: 0, font);
+        Apple3Machine machine = Apple3MachineTests.Machine();
+        Apple3DebugTarget target = new(machine);
+        machine.Drives[0].Insert(SectorDiskConverter.Convert(disk.Build(proDosOrder: false), proDosOrder: false), "sdk", "DSK");
+        Wait(() => machine.ReadTextScreen().Any(row => row.StartsWith(')')), 90, "BASIC's prompt");
+
+        // READC reads the Z, INITVOLUMES starts the devices again, GETVOLUMES ends with OUT OF DATA, and a font takes
+        // 512 integers, high byte first.
+        string[] lines =
+        [
+            "10 INVOKE\"READCRT.INV\",\"TIMESET.INV\",\"VOLUMES.INV\",\"DOWNLOAD.INV\"",
+            "20 HOME:PRINT\"QZ\":HPOS=2:VPOS=1:PERFORM READC(@V%):VPOS=3:HPOS=1:PRINT\"READ \";V%",
+            "30 PERFORM GETVOLUMES(@A$):PERFORM INITVOLUMES:ON ERR GOTO 60",
+            "40 PERFORM GETVOLUMES(@A$):PRINT\"[\";A$;\"]\"",
+            "50 GOTO 40",
+            "60 OFF ERR:PRINT\"ERROR \";ERR",
+            "70 DIM F%(511):N$=CHR$(34)+\"MY.FONT\"+CHR$(34):R$=\"F%\":PERFORM GETFONT(@N$,@R$)",
+            "80 PRINT F%(0);\" \";F%(1);\" \";F%(511):PERFORM LOADFONT(@R$)",
+            "90 PERFORM TIMSET(%2052,%258,%515,%1,%1,%515):PRINT DATE$;\" \";TIME$:PRINT\"DONE\"",
+            "RUN"
+        ];
+
+        foreach (string line in lines)
+        {
+            foreach (char key in $"{line}\r") { target.Key(key).Should().BeTrue(); }
+        }
+
+        // The console takes a new character set over some frames, after the program's end.
+        Wait(() => ScreenRows().Contains("DONE") && machine.Video.CharacterRam.SequenceEqual(font), 60, "the font");
+        ScreenRows()[..10].Should().Equal(
+            "QZ",
+            "",
+            "READ 90",
+            $"[.D1            BASIC            {disk.TotalBlocks - disk.BlocksUsed,6} BLOCKS FREE      ]",
+            "[.CONSOLE       Device Open                              ]",
+            "ERROR 4",
+            "1 515 -516",
+            "84/12/23 01:23:00",
+            "DONE",
+            ")");
+
+        string[] ScreenRows() => [.. machine.ReadTextScreen().Select(row => row.TrimEnd())];
+
+        void Wait(Func<bool> done, int seconds, string what) =>
+            MediaRun.Until(target, done, (ulong)seconds * (ulong)target.ClockHertz, what);
+    }
+
+    // The module's code as BASIC has it in memory, with its attribute tables empty.
+    private static byte[] Assemble(string source, int origin)
+    {
+        AssemblyResult result = Apple3SdkModules.Assemble(SourcePath(source), origin, 0x1000);
+        result.Diagnostics.Should().BeEmpty();
+        return result.Sections[0].Bytes[..(int)(result.Symbols["LinkerRecords"] - origin)].ToArray();
+    }
+
+    // Loads a file as INVOKE does: relocates each procedure from its attribute table, turns the dictionary's pointers
+    // into addresses, and links the references. The tables are then cleared, as BASIC doesn't read them again.
+    private static (byte[] Code, string[] Procedures) Load(byte[] file, int origin)
+    {
+        int size = Word(file, 6);
+        byte[] code = file[BlockSize..(BlockSize + size)];
+        int[] starts = new int[code[^1]];
+        List<(int First, int End)> tables = [];
+        for (int procedure = 0; procedure < starts.Length; procedure++)
+        {
+            int entry = size - 4 - (2 * procedure);
+            int table = entry - Word(code, entry);
+            int start = table - 2 - Word(code, table - 2);
+            Word(code, table).Should().Be(0, "it is assembled code");
+            starts[procedure] = start;
+            Set(entry, origin + start - WindowStart);
+
+            // The lists: relative to the base, the segment, the procedure and the interpreter.
+            int at = table - 4;
+            foreach (int? target in (int?[])[null, origin, origin + start, null])
+            {
+                int count = Word(code, at);
+                if (target is null) { count.Should().Be(0, "BASIC can't relocate such a word"); }
+                for (int index = 0; index < count; index++)
+                {
+                    at -= 2;
+                    Add(at - Word(code, at), target ?? 0);
+                }
+
+                at -= 2;
+            }
+
+            tables.Add((at + 2, table + 2));
+        }
+
+        foreach ((int first, int end) in tables) { code.AsSpan(first..end).Clear(); }
+
+        List<string> procedures = [];
+        Dictionary<string, int> definitions = [];
+        List<(string Name, int Offset)> references = [];
+        int record = BlockSize + ((size + BlockSize - 1) / BlockSize * BlockSize);
+        while (file[record + 8] is not 0 and byte type)
+        {
+            string name = Encoding.ASCII.GetString(file, record, 8);
+            int value = Word(file, record + 10);
+            int extra = Word(file, record + 12);
+            record += RecordSize;
+            switch (type)
+            {
+                case ProcedureRecord:
+                    procedures.Add($"{name} {value} {extra}");
+                    break;
+                case DefinitionRecord:
+                    definitions[name] = starts[value - 1] + extra;
+                    break;
+                case ReferenceRecord:
+                    for (int index = 0; index < extra; index++)
+                    {
+                        references.Add((name, Word(file, record + (2 * index))));
+                    }
+
+                    record += (extra + 7) / 8 * RecordSize;
+                    break;
+            }
+        }
+
+        foreach ((string name, int offset) in references) { Add(offset, definitions[name]); }
+        return (code, [.. procedures]);
+
+        void Add(int offset, int value) => Set(offset, Word(code, offset) + value);
+
+        void Set(int offset, int value) => BinaryPrimitives.WriteUInt16LittleEndian(code.AsSpan(offset), (ushort)value);
+    }
+
+    private static int Word(byte[] bytes, int offset) => BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(offset));
+
+    private static string SourcePath(string name) =>
+        Path.GetFullPath(Path.Join(Apple3SdkModules.Directory(SosBootDiskTests.SdkDirectory), "BusinessBasic", "Modules", $"{name}.asm"));
+}

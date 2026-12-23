@@ -209,7 +209,8 @@
     lda #ERROR_BAD_BLOCK
     bra Fail
 
-    ;; There is no memory for it.
+    ;; There is no memory for it. The block's number, which has to come from the stack, takes the error's place in A, so
+    ;; the caller gets that for an error, and none for block 0.
     NoMemory:
     lda #ERROR_IO
     pla
@@ -221,8 +222,8 @@
     rts
 .endproc
 
-;; Writes an empty directory on the RAM disk before the first command but Init: ProDOS's, with the volume name RAM5, or
-;; Pascal's when ProDOS 8 is not there.
+;; Writes an empty directory on the RAM disk before the first command, unless that is Init: Pascal's when there is a 0
+;; at the entry of ProDOS 8, and otherwise ProDOS's. The volume's name is RAM5.
 ;; In: A = the command
 ;; Keeps: A
 .proc FormatRamDisk
@@ -237,7 +238,7 @@
     jsr FindRamBlock::FindBlockOfA
     bcs RestoreCommand
 
-    ; ProDOS 8 has a jump at its entry. Without one the directory is Pascal's.
+    ; ProDOS 8 has a jump at its entry. With a 0 there the directory is Pascal's.
     lda l:PRODOS_ENTRY
     ldx #PascalDirectory - ProDosDirectory
     ldy #PASCAL_BLOCK_COUNT

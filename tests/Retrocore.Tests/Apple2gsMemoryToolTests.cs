@@ -105,8 +105,10 @@ public class Apple2gsMemoryToolTests
         // With an address there the block comes after the screens instead, without an error.
         Address(machine, Make(machine, 0x100, Owner, FixedAddress | NoSpecial, address: 0xE1_5000)).Should().Be(0xE1_A000);
 
+        // The second block of $C000 bytes would go over the end of the bank that the first is in.
+        uint first = Address(machine, Make(machine, 0xC000, Owner, Fixed));
         uint oneBank = Address(machine, Make(machine, 0xC000, Owner, Fixed | NoCross));
-        ((oneBank + 0xBFFF) >> 16).Should().Be(oneBank >> 16);
+        oneBank.Should().Be((first & 0xFF_0000) + 0x1_0000);
     }
 
     /// <summary>
@@ -126,7 +128,9 @@ public class Apple2gsMemoryToolTests
         Poke(machine, Buffer, bytes);
         Call(machine, PtrToHand, [.. Long(Buffer), .. Long(handle), .. Long(0x20)]).Should().Be(0);
 
+        uint before = Address(machine, handle);
         Call(machine, SetHandleSize, [.. Long(0x1_2000), .. Long(handle)]).Should().Be(0);
+        Address(machine, handle).Should().NotBe(before);
         Get(machine, GetHandleSize, Long(handle)).Should().Be(0x1_2000);
         Bytes(machine, Address(machine, handle), 0x20).Should().Equal(bytes);
 

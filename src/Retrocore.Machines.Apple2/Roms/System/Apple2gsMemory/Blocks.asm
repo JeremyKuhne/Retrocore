@@ -9,7 +9,7 @@
 .proc MakeBlock
     jsl EnterVector
 
-    ; The handle has an owner until it gets its own.
+    ; The owner of the handles, when there is a new table of them.
     lda #$FFFF
     sta BlockOwner
     jsl TakeFreeHandleVector

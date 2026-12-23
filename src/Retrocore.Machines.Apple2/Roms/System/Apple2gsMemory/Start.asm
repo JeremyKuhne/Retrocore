@@ -115,7 +115,8 @@
     jml LeaveVector
 .endproc
 
-;; The addresses and the sizes of the markers' blocks: the memory that a program cannot have.
+;; The addresses and the sizes of the markers' blocks: the memory that a program cannot have. The last one's
+;; size is what a 32-bit address has from there, not a 24-bit one.
 Markers:
     .dword $000000, $0800
     .dword $00C000, $4800
@@ -130,7 +131,7 @@ FirstLists:
     .dword StaticHandles + HANDLE_BYTES, StaticHandles + 2 * HANDLE_BYTES, StaticHandles + 3 * HANDLE_BYTES
     .dword StaticHandles + 4 * HANDLE_BYTES, StaticHandles + 5 * HANDLE_BYTES
 
-;; Looks for the last bank of RAM below bank $80: writes a different word to the start of each bank from $7F down to 1,
+;; Looks for the last bank of RAM below bank $80: writes a different word to the start of each bank from $7F down to 2,
 ;; and looks from the top for the first that has it.
 ;; Out: A = the bank after it, X = the banks from there to bank $E0, TopBank = the bank after it
 ;; Uses: BlockAddress
@@ -145,7 +146,7 @@ FirstLists:
     MarkNext:
     sta [BlockAddress]
 
-    ; There is no word for bank 0.
+    ; Bank 1 gets no word.
     dec BlockAddress + 2
     inc a
     cmp #$FFFF - 1
@@ -165,7 +166,7 @@ FirstLists:
     cmp #$FFFF - 1
     bne CheckNext
 
-    ;; This one has RAM, or it is bank 0.
+    ;; This one has RAM, or it is bank 1.
     Found:
     lda BlockAddress + 2
     inc a
@@ -208,8 +209,8 @@ FirstLists:
     bit #ATTRIBUTE_TABLE
     bne NextBlock
 
-    ;; Takes this one from the list. Its handle goes to the free list when it is one of <StaticHandles>. The others that
-    ;; the system does not own go with their tables, but for the system's own.
+    ;; Takes this one from the list. Its handle goes to the free list when <MarkHandles> marked it or when it is one of
+    ;; <StaticHandles>. The others go with their tables.
     DropBlock:
     lda LowerHandle
     sta WorkHandle
@@ -221,7 +222,7 @@ FirstLists:
     pha
     jsr UnlinkHandle
 
-    ; The system's own tables, whose handles are in them.
+    ; A handle that <MarkHandles> marked is in a table that stays.
     ldy #HandleOwner
     lda [WorkHandle],y
     and #OWNER_NUMBER_HIGH
@@ -233,7 +234,7 @@ FirstLists:
     cmp #StaticHandlesEnd & $FFFF
     bcs GoOn
 
-    ;; The handle stays in memory.
+    ;; The handle can be used again.
     FreeHandle:
     jsr AddToFreeList
 
@@ -386,8 +387,8 @@ FirstLists:
     bra NextBlock
 .endproc
 
-;; Takes the handles that <MarkHandles> marked from a list. Those of <StaticHandles> go to the free list; the others go
-;; with their tables.
+;; Takes the handles that the system does not own from a list. Those that <MarkHandles> marked and those of
+;; <StaticHandles> go to the free list; the others go with their tables.
 ;; In: X = the list, an offset from <UsedList>
 .proc DropHandles
     lda UsedList + 2,x

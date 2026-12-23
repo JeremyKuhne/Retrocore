@@ -138,9 +138,9 @@ MemoryVectors0:
 ;; Starts a function: makes its page zero on the stack, with the data bank $E1, and makes the system busy. The function
 ;; calls it by <EnterVector>.
 ;; In: X = the function's number in the high byte
-;; Out: D = the page, with <CallError>, <BlockAddress>'s low word and <PurgePass> at 0, and <ArgumentSize> set
+;; Out: D = the page, with <CallError> and <PurgePass> at 0, and <ArgumentSize> set
 ;; Entry:
-;;   MakePage = goes on with the size of the arguments in A, X and Y pushed again with the data bank under them
+;;   MakePage = goes on with the size of the arguments in A, and the data bank for the function on the stack
 .proc EnterCall
     txa
     xba

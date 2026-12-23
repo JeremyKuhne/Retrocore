@@ -22,7 +22,7 @@ routines that run when memory is short.
 The Memory Manager:
 
 - ROM 00 purges no block to make room for a new one: `NewHandle` gives `$0201`. ROM 01 added that code. It purges the
-  blocks of level 3 first, then level 2, then level 1. With one of level 3 go the others of its owner that can.
+  blocks of level 3 first, then level 2, then level 1. With one of level 3 go the others of level 3 that its owner has.
 - A handle that `DisposeHandle` freed is still valid for `CheckHandle`, as it is in the list of free handles. It has no
   address.
 - `NewHandle` with a fixed address in the screens of bank `$E1`, and the attribute that keeps a block off them, makes
@@ -31,19 +31,23 @@ The Memory Manager:
   so too.
 - After it purged a block of level 3 it looks at the wrong half of the count of bytes that it still needs, so it can
   stop too early or purge too much.
-- The handles are in tables of 50, which are blocks of the Memory Manager's own. The first handle of a table is the
-  table's.
+- The first 51 handles are in the Memory Manager's own data. More come in tables of 51, each a block, whose first handle
+  is the table's.
 - `$E116B4` is a jump that a program can change, to a routine that frees memory when purging did not. The ROM's own
   frees nothing.
 
 The RAM disk:
 
-- It has memory only for the parts that were written: 16 KB for each 32 blocks.
-- Its directory depends on what runs when a program first uses it: ProDOS's when there is a jump at `$BF00`, and
-  Pascal's otherwise. A machine that looks for a disk to start from makes Pascal's in ROMs 00 and 01, and ProDOS's in
-  ROM 03. The volume's name is `RAM5` in both.
-- A SmartPort command `$0A`-`$3F` returns to the wrong place. SmartPort itself does not pass one on.
+- Beyond its smallest size it gets memory as its blocks are first read or written: 16 KB for each 32 blocks.
+- When there is no memory left, the block's number takes the place of the error `$27`, so for block 0 the command ends
+  without an error.
+- Its directory depends on what runs when a program first uses it: Pascal's when the byte at `$BF00` is
+  0, and ProDOS's otherwise. A machine that looks for a disk to start from makes Pascal's in ROMs 00 and 01, and
+  ProDOS's in ROM 03. The volume's name is `RAM5` in both.
+- A SmartPort command `$0A`-`$3F` or `$4A`-`$FF` returns to the wrong place. SmartPort itself does not pass one on.
 
 The Memory Peeker:
 
 - The total that it prints for a list covers the `=` before it.
+- It does not show the total of the free memory when that is a whole number of banks, because its test for 0 leaves out
+  the byte with the bank.

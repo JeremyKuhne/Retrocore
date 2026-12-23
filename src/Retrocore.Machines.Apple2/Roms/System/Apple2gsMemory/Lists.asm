@@ -423,7 +423,7 @@
 .endproc
 
 ;; Makes a block with new handles, each linked to the one before and the one after it. The first is the block's own.
-;; In: A = the count of handles
+;; In: A = the count of handles, BlockOwner = their owner
 ;; Out: carry = set when there is room, with WorkHandle = the table, Y = its size
 ;; Out: BlockAddress, BlockAttributes, BlockSize = 0
 .proc MakeHandleTable
@@ -449,7 +449,7 @@
     sta WorkHandle + 2
     jsr LinkHandle
 
-    ; The block is the Memory Manager's. The handles have no owner that counts.
+    ; The block is the Memory Manager's. Its other handles have the caller's.
     lda #OWNER_NONE
     ldy #HandleOwner
     sta [WorkHandle],y

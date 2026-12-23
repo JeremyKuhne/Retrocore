@@ -212,7 +212,8 @@
     jsl PurgeRegionVector
     bcs Compact
 
-    ; A routine of the system's can free something of its own. When it does, the purge goes on.
+    ; A routine of the system's can free something of its own. When it does, it leaves in A the pass that <PurgeRegion>
+    ; gets.
     lda PurgePass
     jsl NoRoomVector
     bcc Return
@@ -262,7 +263,7 @@
     dey
     dey
 
-    ;; The next word of the handle, from its owner back to its size and attributes.
+    ;; The next word of the handle, from its size back to its owner and attributes.
     NextWord:
     lda [LowerHandle],y
     tyx
@@ -328,12 +329,12 @@
     rtl
 .endproc
 
-;; Purges the blocks below a marker, from the top, until as many bytes are free as the new block has. A block with purge
-;; level 3 goes with all the others of its owner that can.
+;; Purges the blocks below a marker, from the top, until those have more bytes than the new block. A block with purge
+;; level 3 goes with all the others of that level that its owner has.
 ;; In: A, PurgePass = the pass: 2 for level 3, 3 for level 2 and 4 for level 1
 ;; In: BlockSize = the bytes
 ;; In: BlockAttributes, BlockAddress = as for <ChooseRegion>
-;; Out: carry = set when that was enough or there was no more to purge, clear for pass 5
+;; Out: carry = set when that was enough or there was no more to purge, clear for pass 5 and more
 ;; Out: PurgePass = the last pass less one
 .proc PurgeRegion
     cmp #PURGE_PASSES
@@ -388,7 +389,7 @@
     bpl NextBlock
     bra Finish
 
-    ;; Purge level 3: the others with the same owner go too. Bits 8-11 of the owner do not count.
+    ;; Purge level 3: the others of that level with the same owner go too. Bits 8-11 of the owner do not count.
     PurgeOwner:
     ldy #HandleOwner
     lda [ScanHandle],y
@@ -511,7 +512,7 @@ PurgeLevels:
 ;; Out: BytesNeeded = less the block's size and 1
 .proc PurgeScanned
     .i8
-    ; The one above it leads to the one below, and it leads to the old first one of the purge list.
+    ; The one below it leads to the one above, and it leads to the old first one of the purge list.
     phb
     ldy #HandleNext
     lda UpperHandle
@@ -527,7 +528,7 @@ PurgeLevels:
     tay
     phy
 
-    ; The one below it leads to the one above.
+    ; The one below it is the previous one of the one above.
     ldy #HandlePrevious + 2
     lda LowerHandle + 2
     sta [UpperHandle],y

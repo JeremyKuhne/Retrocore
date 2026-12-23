@@ -135,7 +135,8 @@
     ora PeekHandle + 2
     bne ShowHandle
 
-    ; The total of the free memory, unless it is 0.
+    ; The total of the free memory. It leaves out byte 2 of the total here, so the line does not come for a whole number
+    ; of banks below 256, 0 too.
     lda PeekTotal
     ora PeekTotal + 1
     ora PeekTotal + 3

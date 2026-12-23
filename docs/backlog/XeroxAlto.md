@@ -320,8 +320,7 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
 - Packs that save, a second drive, the Diablo 44 and blank packs (built, 4a), and the Alto file system in
   `Retrocore.Media` (built, 4b).
 - Bravo, Laurel, the games, Smalltalk-76 on the XM, and Smalltalk-72's animation system, compared with ContrAlto 2's
-  screens (built, 4c). BravoX, Invaders and a few others wait for the
-  Ethernet of phase 5.
+  screens (built, 4c). BravoX, Invaders and a few others need the Ethernet of phase 5.
 - ROM1's Mesa microcode as SDK source, byte-identical, so the 2K ROM configuration runs from the SDK too.
 
 ### 5. The Ethernet
@@ -653,7 +652,7 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   (a warm reset is the boot button), keyboard and memory inspection, and `AltoDisplay` is its `IVideoSource` (a frame is
   196,000 cycles, an even and an odd field). The byte-addressed host sees the emulator's view of memory: the normal bank
   of the emulator task's bank register, word w at bytes 2w (high) and 2w + 1, the I/O page readable but not pokeable.
-  Typed characters press and release their keys for 200,000 cycles each, SHIFT with the shifted ones (before them since 4c); the manual names
+  Typed characters press and release their keys for 200,000 cycles each, SHIFT first for the shifted ones; the manual names
   the keys but not their characters, so they type the US typewriter layout's. `AltoHostingTests` checks these, typing
   "keytest" to the Executive among them. Next, 3f-2: a debug target, with the emulator's instructions disassembled in
   octal from main memory (the debugger is byte-addressed and decodes from ISA encodings, which the emulator's macro-only
@@ -739,8 +738,7 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   packs. Another 40 or so programs were run beside ContrAlto once and looked at; the games that move or pick at random
   can't be compared point for point. One difference is ContrAlto's: a field's first line has the last field's polarity
   there, and the first display control block's here, since DHT runs at the start of vertical retrace (section 4.2).
-  BravoX, Chat, FTP, Maze and
-  BattleShip stop in Swat for want of a network interface, on both. Invaders runs on ContrAlto but waits here for the
+  BravoX, Chat, FTP, Maze and BattleShip stop in Swat for want of a network interface, on both. Invaders runs on ContrAlto but waits here for the
   Ethernet to post a packet it sends, so it needs phase 5; the Mesa Chess on `allgames.dsk` waits too,
   probably for the same, as it has set up a packet's buffer that is never posted. One fault came out: a typed capital had SHIFT and its key go down together, and Bravo took the letter
   small, so `AltoKeyboard.Type` now puts SHIFT down first. Next, 4d: ROM1's Mesa microcode as source.

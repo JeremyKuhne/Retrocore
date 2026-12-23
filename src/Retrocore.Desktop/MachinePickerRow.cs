@@ -17,7 +17,7 @@ namespace Retrocore.Desktop;
 internal sealed class MachinePickerRow
 {
     /// <summary>
-    ///  A row's height, but for one with its versions under it.
+    ///  A row's height; one with its versions under it is as high as they need.
     /// </summary>
     internal const double Height = 44;
 
@@ -65,9 +65,9 @@ internal sealed class MachinePickerRow
             line.Children.Add(mark);
         }
 
-        // "Apple" beside "Apple IIe" says nothing, and neither does "Other makers".
+        // "Apple" beside "Apple IIe" says nothing, and neither does "Other makers". A narrow row has room for its name.
         string named = machine.Maker.Split(' ')[0];
-        if (showMaker && named != "Other" && !machine.Label.StartsWith(named, StringComparison.Ordinal))
+        if (showMaker && !narrow && named != "Other" && !machine.Label.StartsWith(named, StringComparison.Ordinal))
         {
             TextBlock maker = Block(machine.Maker, 12, 0.7);
             maker.Margin = new Thickness(8, 0, 0, 0);

@@ -55,7 +55,8 @@ internal sealed class MachinePicker
         _recent = MachineDirectory.Recent(recent);
         _before = TopLevel.GetTopLevel(layer)?.FocusManager?.GetFocusedElement();
 
-        // With only one machine used lately, there is more to choose from among a maker's: the shown one's, if it has one.
+        // With fewer than two machines used lately, a maker's give more to choose from: the shown machine's maker, or
+        // the first when the catalog lacks the machine shown.
         _maker = MachineDirectory.Makers[0];
         if (_recent.Count > 1)
         {

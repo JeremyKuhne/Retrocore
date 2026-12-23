@@ -9,7 +9,7 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The Apple IIgs's, the Macintosh's or the Atari ST's keys the screen holds down: by a key of the host's while it is
+///  The Apple IIgs's, the Macintosh's or the Atari ST's keys, or the Alto's keyset's, the screen holds down: by a key of the host's while it is
 ///  down, or by a button that latches one, such as Open Apple.
 /// </summary>
 /// <remarks>
@@ -28,8 +28,13 @@ namespace Retrocore.Desktop;
 ///   States keyboard. Either Alt is Alternate, Page Up Help and Page Down Undo. Its Caps Lock is a key like the others,
 ///   which TOS turns over.
 ///  </para>
+///  <para>
+///   The Alto's keyboard is typed, and its keyset's five keys are the host's keys that it lacks, as the display panel's
+///   <c>altoKeys</c> have them: Home and the left, up, right and down arrows, from the left. In Maze War they turn
+///   around, turn left, go forward, turn right and back up.
+///  </para>
 /// </remarks>
-/// <param name="send">Presses or lets go of a key, by its Apple Desktop Bus code, or the ST's scan code.</param>
+/// <param name="send">Presses or lets go of a key, by the code <see cref="MachineHost.HoldKey"/> takes.</param>
 internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
 {
     private static readonly Dictionary<PhysicalKey, byte> s_codes = new()
@@ -226,6 +231,15 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
         [PhysicalKey.NumPad9] = StKey.Keypad9
     };
 
+    private static readonly Dictionary<PhysicalKey, byte> s_altoKeyset = new()
+    {
+        [PhysicalKey.Home] = 0,
+        [PhysicalKey.ArrowLeft] = 1,
+        [PhysicalKey.ArrowUp] = 2,
+        [PhysicalKey.ArrowRight] = 3,
+        [PhysicalKey.ArrowDown] = 4
+    };
+
     private readonly Dictionary<PhysicalKey, byte> _down = [];
     private readonly HashSet<byte> _latched = [];
     private bool _capsLockDown;
@@ -235,12 +249,12 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     /// </summary>
     /// <param name="key">The host's key.</param>
     /// <param name="machine">
-    ///  The launch's machine, <c>apple2gs</c>, <c>atarist</c> or a Macintosh's such as <c>mac128k</c>.
+    ///  The launch's machine, <c>apple2gs</c>, <c>atarist</c>, <c>alto</c> or a Macintosh's such as <c>mac128k</c>.
     /// </param>
     /// <returns>Whether the machine has the key.</returns>
     internal bool Press(PhysicalKey key, string machine)
     {
-        if (key == PhysicalKey.CapsLock && machine != "atarist")
+        if (key == PhysicalKey.CapsLock && machine is not ("atarist" or "alto"))
         {
             if (_capsLockDown) { return true; }
             _capsLockDown = true;
@@ -258,6 +272,7 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
 
     private static byte? Code(PhysicalKey key, string machine)
     {
+        if (machine == "alto") { return s_altoKeyset.TryGetValue(key, out byte keyset) ? keyset : null; }
         if (machine == "atarist") { return s_atariSt.TryGetValue(key, out StKey st) ? (byte)st : null; }
         if (!s_codes.TryGetValue(key, out byte code)) { return null; }
         if (machine == "apple2gs" || (machine == "macse" && key == PhysicalKey.ControlRight)) { return code; }

@@ -1257,7 +1257,7 @@ internal sealed class MainWindow : Window
                 "mac128k" or "mac512k" or "macplus" => "Ctrl: Command · Alt: Option · Ctrl+F12: Reset",
                 "macse" => "Left Ctrl: Command · Right Ctrl: Control · Alt: Option · Esc: ESC · Ctrl+F12: Reset",
                 "atarist" => "Page Up: Help · Page Down: Undo · Home: Clr Home · Alt: Alternate · F1–F10 · Joystick on: arrows or numpad move, Ctrl fires · Ctrl+F12: Reset",
-                "alto" => "Mouse: left/middle/right = red/yellow/blue · Esc: ESC · Delete: DEL · Ctrl+F12: Boot",
+                "alto" => "Mouse: left/middle/right = red/yellow/blue · Home/←/↑/→/↓: keyset · Esc: ESC · Delete: DEL · Ctrl+F12: Boot",
                 "adam" => "F1–F6: Smart Keys · F7: Wild Card · F8: Undo · F9: Home · Insert: Move/Copy · Home: Store/Get · Page Up: Clear · Delete: Insert · End: Print · Page Down: Delete · Caps Lock: Lock · Ctrl+F12: Reset",
                 "ti99-4a" => "F1–F9: FCTN 1–9 · Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Joystick on: arrows or numpad move, Ctrl fires · Ctrl+F12: Power cycle",
                 "colecovision" => "Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset",

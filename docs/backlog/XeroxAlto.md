@@ -227,7 +227,7 @@ What is missing:
   Alto's documents and tools use octal, so the debugger shows it);
 - the Diablo drive and pack image, the Alto file system;
 - a portrait 606 by 808 one-bit display in the Desktop and extension, a three-button mouse (the host's middle button
-  or a modifier) and the keyset (five host keys);
+  or a modifier) and the keyset (Home and the arrow keys, left to right);
 - a UDP Ethernet link.
 
 ## Evidence
@@ -329,7 +329,8 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
 - The controller's FIFO and state machine under the Ethernet task, from section 7 and the Ethernet board's
   schematic, the host address, and the UDP link (built, 5a).
 - The Ethernet PROMs' sources (built, 5a).
-- Two Retrocore Altos playing Maze War (built, 5a), and the keyset in the clients, which the game is played with.
+- Two Retrocore Altos playing Maze War (built, 5a), and the keyset in the clients, which the game is played with
+  (built).
 - The other programs that need the Ethernet: BravoX, Chat, `FTP`, BattleShip, Invaders and the Mesa Chess.
 - Booting from the net with IFS run as a server, and IFS's file service from the Executive's `FTP`.
 
@@ -774,3 +775,5 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   One fault came out in the engine: a fetch after a store in the same reference read the word stored, not the other
   word of the pair (section 2.3's double-word store/fetch), so EBLOC's interrupts were lost. The memory address
   board's flip-flop a2b (`AIM.SIL-7`) toggles at each store or fetch of a reference, and the engine now does.
+  The keyset is on Home and the arrow keys in VS Code and the Desktop (`alto/keyset`), which the Alto's keyboard lacks;
+  Maze War's five keys turn around, turn left, go forward, turn right and back up.

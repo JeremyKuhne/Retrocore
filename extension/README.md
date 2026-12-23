@@ -133,7 +133,8 @@ first (Save writes a pack back to its image); New makes blank packs, for CopyDis
 emulated instructions, shown in octal, and takes the display's mouse, whose left, middle and right buttons are its
 red, yellow and blue. `ethernet` fits its Ethernet board, on a cable with the Altos on this computer (`computer`) or on the
 local network (`network`, UDP port 42424, which ContrAlto also uses) that are set the same, at the address in
-`hostAddress` or a random one. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's
+`hostAddress` or a random one. Home and the arrow keys are its five-key keyset, from the left, which Maze War is played
+with: turn around, turn left, forward, turn right and back. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's
 instructions and microcode, which a project doesn't build, so Start Machine offers no source or binary and no project
 targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`, and without a folder or a whole set in the cache (or with `roms: sdk`) builds the ROM and the GROMs

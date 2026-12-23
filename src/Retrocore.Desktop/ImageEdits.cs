@@ -34,13 +34,23 @@ internal static class ImageEdits
     /// <param name="image">The image.</param>
     /// <returns>The image to change.</returns>
     /// <exception cref="IOException">Its file changed since it was read, or cannot be read.</exception>
-    /// <exception cref="NotSupportedException">It is the disk in a machine's drive.</exception>
+    /// <exception cref="NotSupportedException">It is no file.</exception>
     /// <exception cref="UnauthorizedAccessException">Its file cannot be read.</exception>
     internal static ImageEdit For(MediaImage image)
     {
+        if (image.Drive is { } drive)
+        {
+            if (Find(drive.Key) is { } found && (found.IsChanged || (found.IsOf(drive) && found.Bytes.AsSpan().SequenceEqual(image.Bytes))))
+            {
+                return Same(found.Bytes, found);
+            }
+
+            return s_edits[drive.Key] = new(drive, image.Bytes);
+        }
+
         if (image.Path is not { } path)
         {
-            throw new NotSupportedException("The disk in a machine's drive is not changed here yet. Save it as an image, and open that.");
+            throw new NotSupportedException($"{image.Name} is no file.");
         }
 
         if (Find(path) is { IsChanged: true } edit) { return Same(edit.Bytes, edit); }
@@ -134,5 +144,5 @@ internal static class ImageEdits
         return images;
     }
 
-    private static string Key(string path) => ImageWriter.Resolve(path);
+    private static string Key(string path) => DriveDisk.IsKey(path) ? path : ImageWriter.Resolve(path);
 }

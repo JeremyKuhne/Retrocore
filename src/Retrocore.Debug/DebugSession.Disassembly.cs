@@ -320,7 +320,12 @@ internal sealed partial class DebugSession
     {
         foreach (IDebugModule module in _debug.Modules)
         {
-            if (!DebugInfo.Active(module, memory, address) || module.Position(memory, address) is null) { continue; }
+            if (!DebugInfo.Active(module, memory, address)
+                || !(module.Covers(address) && module.LabelApplies(memory, address)))
+            {
+                continue;
+            }
+
             return ExactSymbol(module, address);
         }
 

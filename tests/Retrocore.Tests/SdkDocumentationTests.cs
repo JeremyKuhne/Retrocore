@@ -504,6 +504,19 @@ public class SdkDocumentationTests
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
     }
 
+    /// <summary>
+    ///  The IMSAI's floppy firmware, with its modules, passes the lint as the editor runs it.
+    /// </summary>
+    [TestMethod]
+    public void ImsaiDocumentationIsCleanInTheEditor()
+    {
+        string folder = Path.Join(s_inputs, "Imsai");
+        List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().Equal("Fifware.asm");
+        List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
+        problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+    }
+
     private static readonly string[] s_sdkFolders =
         ["AppleSoft", "DiskII", "Dos", "IntegerBasic", "Microsoft6502Basic", "ProgrammersAid", "System"];
 
@@ -723,11 +736,30 @@ public class SdkDocumentationTests
             sets.Add(Set(result, module, modelName));
         }
 
-        // The Apple IIgs's Monitor and 80-column firmware, for the sources' default ROM.
+        // The Apple IIgs's Monitor, 80-column firmware, functions, serial firmware, 3.5-inch disk firmware, SmartPort firmware,
+        // self-test and slot pages, for the sources' default ROM.
         AssemblyResult iigsMonitor = SdkModules.AssembleApple2gsMonitor(SdkModules.Apple2gsMonitorPath(s_inputs), Apple2gsRomVersion.Rom01);
         sets.Add(Set(iigsMonitor, "Apple2gsMonitor"));
         AssemblyResult iigsFirmware = SdkModules.AssembleApple2gsFirmware(SdkModules.Apple2gsFirmwarePath(s_inputs), Apple2gsRomVersion.Rom01);
         sets.Add(Set(iigsFirmware, "Apple2gsFirmware"));
+        AssemblyResult iigsFunctions = SdkModules.AssembleApple2gsFunctions(SdkModules.Apple2gsFunctionsPath(s_inputs), Apple2gsRomVersion.Rom01);
+        sets.Add(Set(iigsFunctions, "Apple2gsFunctions"));
+        AssemblyResult iigsSerial = SdkModules.AssembleApple2gsSerial(SdkModules.Apple2gsSerialPath(s_inputs), Apple2gsRomVersion.Rom01);
+        sets.Add(Set(iigsSerial, "Apple2gsSerial"));
+        AssemblyResult iigsDisk35 = SdkModules.AssembleApple2gsDisk35(SdkModules.Apple2gsDisk35Path(s_inputs), Apple2gsRomVersion.Rom01);
+        sets.Add(Set(iigsDisk35, "Apple2gsDisk35"));
+        AssemblyResult iigsSmartPort = SdkModules.AssembleApple2gsSmartPort(SdkModules.Apple2gsSmartPortPath(s_inputs), Apple2gsRomVersion.Rom01);
+        sets.Add(Set(iigsSmartPort, "Apple2gsSmartPort"));
+        AssemblyResult iigsSelfTest = SdkModules.AssembleApple2gsSelfTest(SdkModules.Apple2gsSelfTestPath(s_inputs), Apple2gsRomVersion.Rom01);
+        sets.Add(Set(iigsSelfTest, "Apple2gsSelfTest"));
+        AssemblyResult iigsMemory = SdkModules.AssembleApple2gsMemory(SdkModules.Apple2gsMemoryPath(s_inputs), Apple2gsRomVersion.Rom01);
+        sets.Add(Set(iigsMemory, "Apple2gsMemory"));
+        AssemblyResult iigsSound = SdkModules.AssembleApple2gsSound(SdkModules.Apple2gsSoundPath(s_inputs), Apple2gsRomVersion.Rom01);
+        sets.Add(Set(iigsSound, "Apple2gsSound"));
+        AssemblyResult iigsAdb = SdkModules.AssembleApple2gsAdb(SdkModules.Apple2gsAdbPath(s_inputs), Apple2gsRomVersion.Rom01);
+        sets.Add(Set(iigsAdb, "Apple2gsAdb"));
+        AssemblyResult iigsSlots = SdkModules.AssembleApple2gsSlots(SdkModules.Apple2gsSlotsPath(s_inputs), Apple2gsRomVersion.Rom01);
+        sets.Add(Set(iigsSlots, "Apple2gsSlots"));
 
         // The Retrocore Block Controller's ROM, without the source generator's .rom declaration; its exports are the C#
         // card's API. It includes the ProDOS block-device names, beside it.

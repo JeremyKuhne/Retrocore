@@ -3,15 +3,16 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json.Nodes;
+using Retrocore.Machines.AtariST;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Macintosh;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The media a launch reads before restoring saved state: the Lisa's floppy and ProFile, the Macintosh Plus's and SE's
-///  places for hard disks, and the Apple II's and Apple IIgs's Retrocore Block Controller, whose card the launch
-///  installs with its block <c>diskImage</c> or empty.
+///  The media a launch reads before restoring saved state: the Lisa's floppy and ProFile, the places for hard disks of
+///  the Macintosh Plus and SE and the Atari ST, and the Apple II's and Apple IIgs's Retrocore Block Controller, whose
+///  card the launch installs with its block <c>diskImage</c> or empty.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -38,9 +39,9 @@ internal static class LaunchMedia
         ["diskImage", "cassette", "cassette1", "cassette2", "tpdd", "dataPack1", "dataPack2", "cartridge", "executable", "profile"];
 
     /// <summary>
-    ///  Gets the launch options that each list images.
+    ///  Gets the launch options that each list images, or a program's files.
     /// </summary>
-    internal static IReadOnlyList<string> StartLists { get; } = ["disks", "hardDisks"];
+    internal static IReadOnlyList<string> StartLists { get; } = ["disks", "hardDisks", "programFiles"];
 
     /// <summary>
     ///  Changes the paths of the images a machine starts with, wherever a set of options names them.
@@ -68,14 +69,14 @@ internal static class LaunchMedia
     }
 
     /// <summary>
-    ///  Gives the images a machine file's launch names by paths relative to the machine's folder their full paths, as its
-    ///  drives' references have them, so a machine that has its images in its folder starts wherever the folder is.
+    ///  Gives the images a machine file's launch names by paths relative to the machine's folder their full paths, as
+    ///  its drives' references have them, so a machine that has its images in its folder starts wherever the folder is.
     /// </summary>
     /// <param name="launch">The launch options, changed in place.</param>
     /// <param name="folder">The machine file's folder.</param>
     /// <param name="workspace">
-    ///  The folder a launch's relative paths are otherwise to, or null for the current one: an image that is there and not
-    ///  in the machine's folder is left to it.
+    ///  The folder a launch's relative paths are otherwise to, or null for the current one: an image that is there and
+    ///  not in the machine's folder is left to it.
     /// </param>
     internal static void Place(JsonObject launch, string folder, string? workspace) => ChangePaths(launch, path =>
     {
@@ -100,9 +101,10 @@ internal static class LaunchMedia
     /// <param name="configuration">The launch configuration.</param>
     /// <param name="saved">The saved machine, or null; a node that is not one gives nothing.</param>
     /// <returns>
-    ///  The configuration, or a copy with saved Lisa drives, as many <c>hardDisks</c> as a Macintosh Plus or SE had,
-    ///  CoCo, Dragon and Coleco cartridges, or the saved slot 7 block image in place of the launch's own, so a superseded
-    ///  launch image need not be read. Cartridge slots are ROM-only; split-file launches stay their own.
+    ///  The configuration, or a copy with saved Lisa drives, as many <c>hardDisks</c> as a Macintosh Plus or SE or an
+    ///  Atari ST had, CoCo, Dragon and Coleco cartridges, or the saved slot 7 block image in place of the launch's own,
+    ///  so a superseded launch image need not be read. Cartridge slots are ROM-only; split-file launches stay their
+    ///  own.
     /// </returns>
     internal static JsonObject WithSaved(JsonObject configuration, JsonNode? saved)
     {
@@ -137,9 +139,12 @@ internal static class LaunchMedia
             return configuration;
         }
 
-        if (Text(configuration, "machine") is DebugMachines.MacPlus or DebugMachines.MacSE)
+        switch (Text(configuration, "machine"))
         {
-            return HardDiskPlaces(configuration, media);
+            case DebugMachines.MacPlus or DebugMachines.MacSE:
+                return HardDiskPlaces(configuration, media, MacBus.MostHardDisks, MacBus.HardDiskId);
+            case DebugMachines.AtariSt:
+                return HardDiskPlaces(configuration, media, StBus.MostHardDisks, StBus.HardDiskId);
         }
 
         JsonObject moved = Cartridges(configuration, media);
@@ -176,14 +181,18 @@ internal static class LaunchMedia
         return moved;
     }
 
-    // Gives a Macintosh Plus or SE the places on its SCSI port that its saved media go in, those the launch doesn't
-    // have empty.
-    private static JsonObject HardDiskPlaces(JsonObject configuration, JsonObject media)
+    // Gives a Macintosh Plus or SE or an Atari ST the places on its hard disk port that its saved media go in, those
+    // the launch doesn't have empty.
+    private static JsonObject HardDiskPlaces(
+        JsonObject configuration,
+        JsonObject media,
+        int most,
+        Func<int, string> deviceId)
     {
         JsonArray? given = configuration["hardDisks"] as JsonArray;
         int count = Math.Max(given?.Count ?? 0, 1);
-        int needed = Enumerable.Range(1, MacBus.MostHardDisks)
-            .LastOrDefault(places => media.ContainsKey(MacHardDisk.IdOf(places - 1)));
+        int needed = Enumerable.Range(1, most)
+            .LastOrDefault(places => media.ContainsKey(deviceId(places - 1)));
 
         if (needed <= count) { return configuration; }
         JsonObject launch = (JsonObject)configuration.DeepClone();

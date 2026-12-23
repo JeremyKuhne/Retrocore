@@ -1,0 +1,150 @@
+; retrocore: style=strict
+;; The test of the RAM's address lines ($7C86-$7D34).
+
+;; Test 4: the RAM's address lines. Every word of the four banks from $0400 to $BFFC and from $D000 to $FFFC gets its
+;; own address plus the word at <TestedBank> before the first is read. Shadowing is off, and the language card shows its
+;; first bank.
+;; Out: carry = set for bad RAM. The codes go to bank $E1, where <ShowTestNumber> does not look.
+.proc AddressTest
+    pea $00E1
+    plb
+    lda ShadowRegister
+    pha
+    lda #SHADOW_ALL_OFF
+    sta ShadowRegister
+    ldx #BANK_COUNT - 1
+
+    ;; The next bank.
+    FillNext:
+    lda l:FIRMWARE_BANK + AddressTestBanks,x
+    sta TestedBank
+    sta CellPointer + 2
+    phx
+    rep #%00110000
+    .a16
+    .i16
+    stz CellPointer
+    ldy #$0400
+    ldx #$BFFE
+    jsr FillAddresses
+    sep #%00100000
+    .a8
+    lda LanguageCardBank1ReadWrite
+    lda LanguageCardBank1ReadWrite
+    rep #%00100000
+    .a16
+    ldy #$D000
+    ldx #$FFFE
+    jsr FillAddresses
+    sep #%00110000
+    .a8
+    .i8
+    plx
+    dex
+    bpl FillNext
+    ldx #BANK_COUNT - 1
+
+    ;; The next bank again.
+    CheckNext:
+    lda l:FIRMWARE_BANK + AddressTestBanks,x
+    sta TestedBank
+    sta CellPointer + 2
+    phx
+    rep #%00110000
+    .a16
+    .i16
+    stz CellPointer
+    ldy #$0400
+    ldx #$BFFE
+    jsr CheckAddresses
+    bcs CheckDone
+    sep #%00100000
+    .a8
+    lda LanguageCardBank1ReadWrite
+    lda LanguageCardBank1ReadWrite
+    rep #%00100000
+    .a16
+    ldy #$D000
+    ldx #$FFFE
+    jsr CheckAddresses
+
+    ;; The carry is set for bad RAM.
+    CheckDone:
+    sep #%00110000
+    .a8
+    .i8
+    plx
+    bcs Finish
+    dex
+    bpl CheckNext
+
+    ;; Puts the switches back.
+    Finish:
+    bit LanguageCardRomWriteBank2
+    pla
+    sta ShadowRegister
+    plb
+    rtl
+.endproc
+
+;; Writes to each word its address plus the bank.
+;; In: Y = the first word, X = the word after the last, CellPointer = 0 in the bank, TestedBank = the bank
+;; In: A, X, Y = 16 bits wide
+.proc FillAddresses
+    stx RangeEnd
+
+    ;; The next word.
+    NextWord:
+    tyx
+    tya
+    clc
+    adc TestedBank
+    txy
+    sta [CellPointer],y
+    iny
+    iny
+    cpy RangeEnd
+    bcc NextWord
+    rts
+.endproc
+
+;; Compares what <FillAddresses> wrote.
+;; In: Y = the first word, X = the word after the last, CellPointer = 0 in the bank, TestedBank = the bank
+;; In: A, X, Y = 16 bits wide
+;; Out: carry = set for bad RAM, with TestCode = the right value's low byte
+;; Out: TestDetail, TestDetail2 = the address
+.proc CheckAddresses
+    stx RangeEnd
+
+    ;; The next word.
+    NextWord:
+    tyx
+    tya
+    clc
+    adc TestedBank
+    txy
+    cmp [CellPointer],y
+    bne Bad
+    iny
+    iny
+    cpy RangeEnd
+    bcc NextWord
+    clc
+    rts
+
+    ;; The word is another.
+    Bad:
+    sta TestCode
+    tya
+    xba
+    sta TestDetail
+    sec
+    rts
+.endproc
+
+;; The banks that <AddressTest> tests, from the last.
+AddressTestBanks:
+    .byte $00, $01, $E0, $E1
+
+;; The count of <AddressTestBanks>.
+BANK_COUNT = * - AddressTestBanks

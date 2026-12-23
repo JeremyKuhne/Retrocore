@@ -3,7 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Imsai;
+using Retrocore.Media.Floppy;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -15,6 +17,14 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class ImsaiDebugTargetTests
 {
+    private readonly string _folder = Directory.CreateTempSubdirectory("retrocore-imsai-").FullName;
+
+    /// <summary>
+    ///  Deletes the test's files.
+    /// </summary>
+    [TestCleanup]
+    public void Cleanup() => Directory.Delete(_folder, recursive: true);
+
     /// <summary>
     ///  A launch's options reach the machine, and its defaults are 64 KB, 9600 baud and the switches down.
     /// </summary>
@@ -34,7 +44,7 @@ public sealed class ImsaiDebugTargetTests
 
         ImsaiConfiguration set = target.Machine.Configuration;
         (set.RamKilobytes, set.BaudRate, set.Switches, set.UpperCase).Should().Be((4, 75, 0x5A00, true));
-        target.Hardware().Select(row => row.Id).Should().Equal("model", "memory", "serial", "terminal", "panel");
+        target.Hardware().Select(row => row.Id).Should().Equal("model", "memory", "serial", "disk", "terminal", "panel");
 
         Action tooMuch = () => ImsaiDebugTarget.Launch(new JsonObject { ["ramKilobytes"] = 65 });
         tooMuch.Should().Throw<ArgumentException>().WithMessage("RAM must be 1 to 64 KB.");
@@ -74,5 +84,295 @@ public sealed class ImsaiDebugTargetTests
         Action past = () => target.Load(0x0FFF, [0x00, 0x00]);
         past.Should().Throw<ArgumentException>().WithMessage("Program must fit in RAM; $1000 is not RAM.");
         target.Peek(0x0FFF).Should().Be(0x76, "nothing loads when part of it does not fit");
+    }
+
+    /// <summary>
+    ///  A launch with a disk starts at the FIF's loader, with the SDK's firmware, and so does a reset. The disk's first
+    ///  sector then runs.
+    /// </summary>
+    [TestMethod]
+    public void ALaunchWithADiskBootsIt()
+    {
+        string path = Path.Join(_folder, "boot.dsk");
+        File.WriteAllBytes(path, BootImage());
+        using ImsaiDebugTarget target = Launch(path);
+        target.Drives.Should().HaveCount(4);
+        target.Drives[0].Media?.Format.Should().Be("3740");
+        for (int pass = 0; pass < 2; pass++)
+        {
+            target.Peek(1).Should().Be(0x87);
+            target.Peek(0x4000).Should().Be(0);
+            target.RunCycles(2_000_000);
+            target.Peek(0x4000).Should().Be(0xA5);
+            target.Machine.Bus.Write(0x4000, 0);
+            target.Reset();
+        }
+
+        target.Requests["retro/media"](new JsonObject { ["action"] = "eject", ["device"] = "disk0" });
+        target.Drives[0].Disk.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A program launched with a disk in drive 0 runs in place of the loader, and a reset stops at 0 and then boots the
+    ///  disk, though the program wrote over the loader.
+    /// </summary>
+    [TestMethod]
+    public void AProgramRunsWithADiskInDrive0()
+    {
+        string path = Path.Join(_folder, "boot.dsk");
+        File.WriteAllBytes(path, BootImage());
+        string program = Path.Join(_folder, "loop.bin");
+
+        // MVI A,$76 (a HLT) / STA $0087 / JMP to itself.
+        File.WriteAllBytes(program, [0x3E, 0x76, 0x32, 0x87, 0x00, 0xC3, 0x05, 0x01]);
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject
+        {
+            ["machine"] = "imsai",
+            ["program"] = program,
+            ["disks"] = new JsonArray(path),
+            ["speed"] = "max",
+            ["stopOnEntry"] = true
+        });
+
+        client.Request("setInstructionBreakpoints", new JsonObject
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0105" })
+        });
+
+        client.Request("setExceptionBreakpoints", new JsonObject { ["filters"] = new JsonArray("machineReset") });
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        Address(client).Should().Be("0x0100");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+        client.Request("readMemory", new JsonObject { ["memoryReference"] = "0x0087", ["count"] = 1 })
+            .String("data").Should().Be(Convert.ToBase64String([0x76]));
+
+        client.Request("retro/reset", []);
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("description").Should().Be("The machine reset.");
+        Address(client).Should().Be("0x0000");
+        client.Request("readMemory", new JsonObject { ["memoryReference"] = "0x0000", ["count"] = 3 })
+            .String("data").Should().Be(Convert.ToBase64String([0xC3, 0x87, 0x00]));
+
+        // The boot sector's second instruction.
+        client.Request("setInstructionBreakpoints", new JsonObject
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0002" })
+        });
+
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+        Address(client).Should().Be("0x0002");
+    }
+
+    /// <summary>
+    ///  A host that looks at a disk in the middle of a write sees that it changed, and the write goes on.
+    /// </summary>
+    [TestMethod]
+    public void ADiskInMidWriteHasChanged()
+    {
+        string path = Path.Join(_folder, "work.dsk");
+        File.WriteAllBytes(path, BootImage());
+        using ImsaiDebugTarget target = Launch(null, path);
+        ImsaiFloppyDrive drive = target.Drives[1];
+        target.Load(0x9000, [.. Enumerable.Repeat((byte)0x5C, 128)]);
+        target.Load(0x2000, [0x12, 0, 0, 1, 1, 0x00, 0x90]);
+
+        // OUT $FD with 2, then a loop.
+        target.Load(0x0100, [0x3E, 0x02, 0xD3, 0xFD, 0xC3, 0x04, 0x01]);
+        target.ProgramCounter = 0x0100;
+        for (int run = 0; run < 40_000 && drive.Activity != DeviceActivity.Writing; run++)
+        {
+            target.RunCycles(100);
+        }
+
+        target.RunCycles(4_000);
+        drive.Activity.Should().Be(DeviceActivity.Writing);
+        (drive.Media?.Changed).Should().Be(expected: true);
+        (drive.Medium?.IsDirty).Should().Be(expected: true);
+        target.RunCycles(100_000);
+        target.Peek(0x2001).Should().Be(1);
+        FloppySector sector = drive.Disk.Should().NotBeNull().And.Subject.As<FloppyDisk>().Track(1, side: 0)[0];
+        sector.Data.ToArray().Should().Equal(Enumerable.Repeat((byte)0x5C, 128));
+        sector.CrcError.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A disk that the machine changed saves back to its file, and to a new one with another format's extension.
+    /// </summary>
+    [TestMethod]
+    public void AChangedDiskSaves()
+    {
+        string path = Path.Join(_folder, "work.dsk");
+        File.WriteAllBytes(path, BootImage());
+        using ImsaiDebugTarget target = Launch(null, path);
+        ImsaiFloppyDrive drive = target.Drives[1];
+        byte[] data = [.. Enumerable.Repeat((byte)0x5C, 128)];
+        target.Load(0x9000, data);
+        RunString(target, [0x12, 0, 0, 1, 1, 0x00, 0x90]);
+        (drive.Media?.Changed).Should().Be(expected: true);
+        MediaActions.Device(drive, "save", [])?.String("outcome").Should().Be("saved");
+        byte[] saved = File.ReadAllBytes(path);
+        saved.Length.Should().Be(Ibm3740Format.Length);
+        saved.AsSpan(26 * 128, 128).IndexOfAnyExcept((byte)0x5C).Should().Be(-1);
+        (drive.Media?.Changed).Should().Be(expected: false);
+
+        string copy = Path.Join(_folder, "copy.imd");
+        MediaActions.Device(drive, "save", new JsonObject { ["path"] = copy })?.String("outcome").Should().Be("saved");
+        ImdFormat.Read(File.ReadAllBytes(copy)).Track(1, side: 0)[0].Data[0].Should().Be(0x5C);
+        string raw = Path.Join(_folder, "copy.dsk");
+        MediaActions.Device(drive, "save", new JsonObject { ["path"] = raw })?.String("outcome").Should().Be("saved");
+        File.ReadAllBytes(raw).Should().Equal(saved);
+    }
+
+    /// <summary>
+    ///  A step is a whole instruction, also when the FIF takes the bus after it or in it.
+    /// </summary>
+    [TestMethod]
+    public void AStepWaitsForTheFloppysTransfers()
+    {
+        string path = Path.Join(_folder, "work.dsk");
+        File.WriteAllBytes(path, BootImage());
+        using ImsaiDebugTarget target = Launch(null, path);
+        target.RunCycles(200_000);
+        target.Load(0x2000, [0x22, 0, 0, 0, 1, 0x00, 0x90]);
+
+        // MVI A,2 / OUT $FD, then INR B / JMP back to it.
+        target.Load(0x0100, [0x3E, 0x02, 0xD3, 0xFD, 0x04, 0xC3, 0x04, 0x01]);
+        target.ProgramCounter = 0x0100;
+        Step(target).Should().Be(7);
+        Step(target);
+        int held = 0;
+        for (int step = 0; step < 200_000 && target.Peek(0x2001) == 0; step++)
+        {
+            target.ProgramCounter.Should().Be(step % 2 == 0 ? 0x0104u : 0x0105u);
+            if (Step(target) > (step % 2 == 0 ? 5UL : 10UL)) { held++; }
+        }
+
+        target.Peek(0x2001).Should().Be(1);
+        held.Should().BeGreaterThan(100, "128 bytes and the string go through the bus");
+    }
+
+    /// <summary>
+    ///  The debugger steps and runs through a hold of any length: an <c>OUT $FD</c> sent while the FIF moves a sector
+    ///  holds the CPU until the command's end.
+    /// </summary>
+    [TestMethod]
+    public void TheDebuggerWaitsOutAHold()
+    {
+        string path = Path.Join(_folder, "work.dsk");
+        File.WriteAllBytes(path, BootImage());
+        string program = Path.Join(_folder, "hold.bin");
+
+        // MVI A,2 / OUT $FD, which reads the sector, MVI A,$20 / OUT $FD, NOP, and a JMP to itself.
+        byte[] code = [0x3E, 0x02, 0xD3, 0xFD, 0x3E, 0x20, 0xD3, 0xFD, 0x00, 0xC3, 0x09, 0x01];
+        File.WriteAllBytes(program, code);
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject
+        {
+            ["machine"] = "imsai",
+            ["program"] = program,
+            ["disks"] = new JsonArray(null, path),
+            ["speed"] = "max",
+            ["stopOnEntry"] = true
+        });
+
+        client.Request("writeMemory", new JsonObject
+        {
+            ["memoryReference"] = "0x2000",
+            ["data"] = Convert.ToBase64String([0x22, 0, 0, 30, 1, 0x00, 0x90])
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        foreach (string expected in (string[])["0x0102", "0x0104", "0x0106", "0x0108", "0x0109", "0x0109"])
+        {
+            client.Request("stepIn", new JsonObject { ["threadId"] = 1, ["granularity"] = "instruction" });
+            client.Event("stopped").String("reason").Should().Be("step");
+            Address(client).Should().Be(expected);
+        }
+
+        // The CPU samples HOLD in the NOP's fetch and stops after it, so the hold is part of the JMP's step.
+        client.Request("readMemory", new JsonObject { ["memoryReference"] = "0x2001", ["count"] = 1 })
+            .String("data").Should().Be(Convert.ToBase64String([1]));
+
+        client.Request("setInstructionBreakpoints", new JsonObject
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0109" })
+        });
+
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+        Address(client).Should().Be("0x0109");
+    }
+
+    private static string? Address(DapTestClient client) =>
+        client.Request("stackTrace", new JsonObject { ["threadId"] = 1 })["stackFrames"]?[0] is JsonObject frame
+            ? frame.String("instructionPointerReference")
+            : null;
+
+    /// <summary>
+    ///  A launch refuses more disks than the FIF has drives, disks without the FIF, a file that is not a disk, and
+    ///  firmware that is not 2 KB.
+    /// </summary>
+    [TestMethod]
+    public void ALaunchChecksItsDisks()
+    {
+        string path = Path.Join(_folder, "work.dsk");
+        File.WriteAllBytes(path, BootImage());
+        Action many = () => Launch(path, path, path, path, path);
+        many.Should().Throw<ArgumentException>().WithMessage("*4 drives*");
+        JsonObject without = new() { ["disks"] = new JsonArray(path), ["diskController"] = false };
+        Refuses(without).Should().Contain("diskController");
+        string small = Path.Join(_folder, "small.dsk");
+        File.WriteAllBytes(small, new byte[1000]);
+        Action load = () => Launch(small);
+        load.Should().Throw<InvalidDataException>();
+        Refuses(new JsonObject { ["floppyFirmware"] = small }).Should().Contain("2048 bytes");
+        using ImsaiDebugTarget empty = ImsaiDebugTarget.Launch(new JsonObject { ["diskController"] = true });
+        empty.Drives.Should().HaveCount(4);
+        empty.Peek(0).Should().Be(0, "without a disk the firmware leaves the memory alone");
+    }
+
+    private static ImsaiDebugTarget Launch(params string?[] disks)
+    {
+        JsonObject args = new() { ["disks"] = new JsonArray([.. disks.Select(disk => (JsonNode?)disk)]) };
+        return ImsaiDebugTarget.Launch(args);
+    }
+
+    private static string Refuses(JsonObject args)
+    {
+        Action launch = () => ImsaiDebugTarget.Launch(args);
+        return launch.Should().Throw<ArgumentException>().Which.Message;
+    }
+
+    private static ulong Step(ImsaiDebugTarget target)
+    {
+        ulong start = target.CycleCount;
+        do { target.StepCycle(); } while (!target.IsInstructionBoundary);
+        return target.CycleCount - start;
+    }
+
+    // Has a program send the pointer to a command string at $2000, and waits for its status.
+    private static void RunString(ImsaiDebugTarget target, byte[] command)
+    {
+        target.RunCycles(200_000);
+        target.Load(0x2000, command);
+        target.Load(0x0100, [0x3E, 0x02, 0xD3, 0xFD, 0xC3, 0x04, 0x01]);
+        target.ProgramCounter = 0x0100;
+        target.RunCycles(3_000_000);
+        target.Peek(0x2001).Should().Be(1);
+    }
+
+    // A disk whose first sector is MVI A,$A5; STA $4000; HLT.
+    private static byte[] BootImage()
+    {
+        byte[] image = new byte[Ibm3740Format.Length];
+        ((byte[])[0x3E, 0xA5, 0x32, 0x00, 0x40, 0x76]).CopyTo(image, 0);
+        return image;
     }
 }

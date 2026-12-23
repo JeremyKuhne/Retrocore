@@ -24,6 +24,16 @@ internal sealed class ImageEdit
     private const int BlockSize = 256;
 
     private readonly List<ImageStep> _steps = [];
+    private readonly DriveDisk? _drive;
+
+    // The drive's disk as it was read, and as each save left it. The last is the one that the image is of.
+    private readonly List<DiskStamp> _stamps = [];
+
+    // The drives' disks whose changes were made as one with changes that are saved here, and undone for good.
+    private readonly List<ImageEdit> _undone = [];
+
+    // The disk that a save found instead of that one.
+    private DiskStamp _other;
     private FileRevision _revision;
 
     // How many steps the image has now, and had as its file was last written, or -1 when that can no longer be reached.
@@ -38,6 +48,20 @@ internal sealed class ImageEdit
     /// <exception cref="IOException">Its file cannot be looked at.</exception>
     /// <exception cref="UnauthorizedAccessException">Its file cannot be looked at.</exception>
     internal ImageEdit(string path, byte[] bytes) : this(path, bytes, FileRevision.Of(path, bytes)) { }
+
+    /// <summary>
+    ///  Starts from the disk in a machine's drive.
+    /// </summary>
+    /// <param name="drive">The disk.</param>
+    /// <param name="bytes">Its image.</param>
+    internal ImageEdit(DriveDisk drive, byte[] bytes)
+    {
+        _drive = drive;
+        _stamps.Add(drive.Stamp);
+        _revision = new(0, Written: default, "");
+        Path = drive.Key;
+        Bytes = bytes;
+    }
 
     private ImageEdit(string path, byte[] bytes, FileRevision revision)
     {
@@ -70,19 +94,35 @@ internal sealed class ImageEdit
     }
 
     /// <summary>
-    ///  Gets the image's full path.
+    ///  Gets the image's full path, or its drive's key (<see cref="DriveDisk.Key"/>).
     /// </summary>
     internal string Path { get; }
 
     /// <summary>
-    ///  Gets the image's file name.
+    ///  Gets the image's file name, or its drive's.
     /// </summary>
-    internal string Name => System.IO.Path.GetFileName(Path);
+    internal string Name => _drive?.Name ?? System.IO.Path.GetFileName(Path);
+
+    /// <summary>
+    ///  Gets the image's extension, which can start with the dot or not.
+    /// </summary>
+    internal string Extension => _drive?.Extension ?? System.IO.Path.GetExtension(Path);
+
+    /// <summary>
+    ///  Gets the machine's drive that has the disk, or null for an image file.
+    /// </summary>
+    internal DriveDisk? Drive => _drive;
 
     /// <summary>
     ///  Gets the image as it is kept in case the window does not close as it should.
     /// </summary>
     internal UnsavedImage Unsaved => new(Path, _revision, Bytes);
+
+    /// <summary>
+    ///  Gets the changed disk that the last save took out of the drive, for the drive's Undo, or null when it was
+    ///  unchanged.
+    /// </summary>
+    internal string? Replaced { get; private set; }
 
     /// <summary>
     ///  Gets the image with its changes.
@@ -105,15 +145,67 @@ internal sealed class ImageEdit
     internal ImageStep? NextUndone => _at == _steps.Count ? null : _steps[_at];
 
     /// <summary>
-    ///  Refuses an image that a save may not write: a read-only one, or one in a library or cache that is.
+    ///  Refuses an image that a save may not write: a read-only one, or one in a library or cache that is, or a drive's
+    ///  disk that cannot be replaced.
     /// </summary>
     /// <exception cref="IOException">It may not be written.</exception>
     internal void CheckWritable()
     {
+        if (_drive is { } drive)
+        {
+            if (drive.WhyFixed() is { } reason) { throw new IOException(reason); }
+            return;
+        }
+
         if (MediaActions.IsReadOnlyImage(Path) || MediaActions.IsReadOnlyImage(ImageWriter.Resolve(Path)))
         {
             throw new IOException($"{Name} is read-only, or in a library or cache that is.");
         }
+    }
+
+    /// <summary>
+    ///  Gets the image as it is kept in case Retrocore stops. A drive's disk is not kept, so a file moved to or from one
+    ///  could else be left on neither.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   While a drive's disk has changes that are not in the drive yet, a change made as one with them is left out, with
+    ///   those after it. If it is saved in this image and was undone, it is kept as saved instead; and once another change
+    ///   follows that undo, nothing is kept.
+    ///  </para>
+    /// </remarks>
+    /// <returns>The image, or null when none of its changes are kept.</returns>
+    internal UnsavedImage? ToKeep()
+    {
+        if (_drive is not null || !IsChanged) { return null; }
+        if (_undone.Any(image => image.IsChanged)) { return null; }
+        byte[] image = Bytes;
+        if (_savedAt > _at)
+        {
+            // Changes that are saved were undone, so the last such one and those before it are left done.
+            int last = _steps.FindLastIndex(_savedAt - 1, _savedAt - _at, WaitsForDrive);
+            if (last < 0) { return Unsaved; }
+            if (last == _savedAt - 1) { return null; }
+            foreach (ImageStep step in _steps[_at..(last + 1)])
+            {
+                image = Patched(image, step.After, step.Differences.Select(difference => (difference.Offset, difference.After)));
+            }
+
+            return new(Path, _revision, image);
+        }
+
+        int first = _steps.FindIndex(Math.Max(_savedAt, 0), WaitsForDrive);
+        if (first < 0 || first >= _at) { return Unsaved; }
+        if (first == _savedAt) { return null; }
+        for (int at = _at; at > first; at--)
+        {
+            ImageStep step = _steps[at - 1];
+            image = Patched(image, step.Before, step.Differences.Select(difference => (difference.Offset, difference.Before)));
+        }
+
+        return new(Path, _revision, image);
+
+        static bool WaitsForDrive(ImageStep step) => step.Images?.Any(image => image._drive is not null && image.IsChanged) == true;
     }
 
     /// <summary>
@@ -126,8 +218,13 @@ internal sealed class ImageEdit
     internal bool Apply(string name, byte[] changed, List<ImageEdit>? images = null)
     {
         if (changed.AsSpan().SequenceEqual(Bytes)) { return false; }
+        if (_savedAt > _at)
+        {
+            _undone.AddRange(_steps[_at.._savedAt].SelectMany(step => step.Images ?? []).Where(image => image._drive is not null));
+            _savedAt = -1;
+        }
+
         _steps.RemoveRange(_at, _steps.Count - _at);
-        if (_savedAt > _at) { _savedAt = -1; }
         images?.Add(this);
         _steps.Add(new(name, images, Bytes.Length, changed.Length, Differences(Bytes, changed)));
         _at++;
@@ -142,7 +239,7 @@ internal sealed class ImageEdit
     internal void Undo()
     {
         ImageStep step = LastDone ?? throw new InvalidOperationException("There is nothing to undo.");
-        Bytes = Patched(step.Before, step.Differences.Select(difference => (difference.Offset, difference.Before)));
+        Bytes = Patched(Bytes, step.Before, step.Differences.Select(difference => (difference.Offset, difference.Before)));
         _at--;
     }
 
@@ -153,18 +250,34 @@ internal sealed class ImageEdit
     internal void Redo()
     {
         ImageStep step = NextUndone ?? throw new InvalidOperationException("There is nothing to redo.");
-        Bytes = Patched(step.After, step.Differences.Select(difference => (difference.Offset, difference.After)));
+        Bytes = Patched(Bytes, step.After, step.Differences.Select(difference => (difference.Offset, difference.After)));
         _at++;
     }
 
     /// <summary>
-    ///  Writes the image over its file, unless the file changed since, and keeps what it replaces as its backup.
+    ///  Writes the image over its file, unless the file changed since, and keeps what it replaces as its backup. A
+    ///  drive's disk goes in the drive, unless the machine wrote to the one there since.
     /// </summary>
     /// <param name="authorized">Another revision of the file that the user agreed to replace, or null.</param>
     /// <returns>What came of it, and what to say about the library that has the image, or null.</returns>
     /// <exception cref="IOException">It could not be written.</exception>
     internal (ImageWrite Write, string? Note) Save(Overwrite? authorized = null)
     {
+        if (_drive is { } drive)
+        {
+            DriveWrite put = drive.Write(Bytes, authorized is null ? _stamps[^1] : _other);
+            if (!put.Written)
+            {
+                _other = put.Stamp;
+                return (new("conflict", _revision), null);
+            }
+
+            Replaced = put.Undo;
+            _stamps.Add(put.Stamp);
+            _savedAt = _at;
+            return (new("written", _revision), null);
+        }
+
         ImageWrite written = ImageWriter.Write(Path, Bytes, _revision, authorized);
         if (written is not { Outcome: "written", Revision: { } now }) { return (written, null); }
 
@@ -172,8 +285,16 @@ internal sealed class ImageEdit
         string? note = MediaLibraries.Saved(Path, _revision.Sha256, now.Sha256);
         _revision = now;
         _savedAt = _at;
+        _undone.Clear();
         return (written, note);
     }
+
+    /// <summary>
+    ///  Gets whether a drive's disk is the one that was read here, or that a save left in the drive.
+    /// </summary>
+    /// <param name="drive">The disk.</param>
+    /// <returns>Whether it is.</returns>
+    internal bool IsOf(DriveDisk drive) => _stamps.Contains(drive.Stamp);
 
     /// <summary>
     ///  Gets whether the file is still as it was last read or written here.
@@ -208,10 +329,10 @@ internal sealed class ImageEdit
             image.AsSpan()[Math.Min(from, image.Length)..Math.Min(to, image.Length)];
     }
 
-    private byte[] Patched(int length, IEnumerable<(int Offset, byte[] Data)> parts)
+    private static byte[] Patched(byte[] from, int length, IEnumerable<(int Offset, byte[] Data)> parts)
     {
         byte[] image = new byte[length];
-        Bytes.AsSpan(0, Math.Min(length, Bytes.Length)).CopyTo(image);
+        from.AsSpan(0, Math.Min(length, from.Length)).CopyTo(image);
         foreach ((int offset, byte[] data) in parts) { data.CopyTo(image, offset); }
         return image;
     }

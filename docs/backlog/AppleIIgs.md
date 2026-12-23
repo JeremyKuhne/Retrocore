@@ -2,8 +2,8 @@
 
 Status: **in progress**, proposed 2026-12-18 and started 2026-12-21. The ROM sets are in the plans repository, and
 phases 2 to 7 are done, and the machine launches in the debugger, the extension and the Desktop ([its
-guide](../AppleIIgs.md)). The rest of phase 8 is next ([Progress](#progress)). The proposed decisions below go ahead as written unless Jeremy
-changes them; each phase ends in a review.
+guide](../AppleIIgs.md)). The rest of phase 8 is next ([Progress](#progress)). The proposed decisions below go ahead as
+written unless Jeremy changes them; each phase ends in a review.
 
 The Apple IIgs (1986) is an Apple IIe and a 16-bit computer on one board. A WDC 65C816 runs at 2.8 MHz from fast RAM
 and ROM, or at 1 MHz whenever it touches the old machine [1 ch. 2]. Two custom chips split the work: the FPI (Fast
@@ -307,19 +307,20 @@ What is missing:
 - **Serial ports** (phase 7): the SCC (`Scc8530`) with the schematic's clocks, and its two ports, whose class
   (`SccSerialPort`, in `Chips` too) the Lisa shares. The firmware prints on port 1 at 9600 bits a second with `PR#1`
   and takes what comes in at port 2 as typed with `IN#2`, on ROM 00, 01 and 03 (`Apple2gsSerialTests`).
-- **The self-test** passes on ROM 00, 01 and 03 (`Apple2gsSerialTests`, with `RETROCORE_IIGS_SELF_TEST`).
+- **The self-test** passes on ROM 00, 01 and 03 (`Apple2gsSelfTestTests`, with `RETROCORE_IIGS_SELF_TEST`).
 - **The launch** (phase 8): `Apple2gsDebugTarget`, with the disk port's drives as media, the battery RAM in its own file
   (`BatteryRamFile`, which the Lisa's parameter memory shares) and the clock's time; both Start Machine catalogs, with
-  ROM 01 and ROM 03; and the display's keys, held by their place on the keyboard, and its mouse (`Apple2gsDebugTargetTests`, `DesktopApple2gsTests`,
-  `tools/Test-AppleIIgsDap.mjs`). System 6.0.1 was run to the Finder in a debugging session by hand.
+  ROM 01 and ROM 03; and the display's keys, held by their place on the keyboard, and its mouse
+  (`Apple2gsDebugTargetTests`, `DesktopApple2gsTests`, `tools/Test-AppleIIgsDap.mjs`). System 6.0.1 was run to the
+  Finder in a debugging session by hand.
 
 - **The Toolbox's and GS/OS's calls** (decision 8) have their names in the Disassembly view, breakpoints and log
   messages (`ToolboxCalls`, `GsOsCalls`), with the vectors at the start of bank `$E1`
   ([Breakpoints.md](../Breakpoints.md#toolbox-and-gsos-call-breakpoints)). The copy of [8] ends before its appendix A,
   so the calls as ProDOS 16 took them show without their parameters.
 
-- **Projects** target it as `apple2gs` and `apple2gs-rom03`, in the `bare` environment: the `w65c816` CPU, the memory map
-  of bank `$00`, and a `<machine.inc>` of its registers, Super Hi-Res's memory and the Monitor's routines, with [2
+- **Projects** target it as `apple2gs` and `apple2gs-rom03`, in the `bare` environment: the `w65c816` CPU, the memory
+  map of bank `$00`, and a `<machine.inc>` of its registers, Super Hi-Res's memory and the Monitor's routines, with [2
   App. C and E]'s names, which `ProjectLaunchTests` calls with ROM 01 and ROM 03, all but `KEYIN`
   ([AppleIIgs.md](../AppleIIgs.md#projects)).
 - **Cards from the launch and Add Card** (phase 8): a card's slot is set to it in the battery RAM, whose standard
@@ -336,8 +337,29 @@ What is missing:
 - **The 80-column firmware** (phase 9): `Apple2gsFirmware.asm` builds bank `$FF`'s `$C300`-`$C3FF` and `$C800`-`$CFFF`
   of the three ROMs, the enhanced IIe's firmware with a program's own cursor and the Event Manager's keys
   ([its log](../conversions/Apple2gsFirmware.md)). The debugger maps it in both banks too.
+- **The Monitor's functions** (phase 9): `Apple2gsFunctions.asm` builds bank `$FF`'s `$86BB`-`$C0FF` of ROM 01 ([its
+  log](../conversions/Apple2gsFunctions.md)), with the Control Panel, the mouse firmware, the settings, the clock, the
+  interrupt handler and the Scheduler tool set, and the debugger maps it in that bank.
+- **The serial firmware** (phase 9): `Apple2gsSerial.asm` builds bank `$FF`'s `$4800`-`$55FF` and `$C100`-`$C2FF` of ROM
+  01 ([its log](../conversions/Apple2gsSerial.md)); `Apple2gsSerialFirmwareTests` calls it on the three ROMs.
+- **The slots' pages** (phase 9): `Apple2gsSlots.asm` builds bank `$FF`'s `$C400`-`$C7FF` of ROM 01 ([its
+  log](../conversions/Apple2gsSlots.md)); `Apple2gsMouseFirmwareTests` and `Apple2gsSlotFirmwareTests` call them.
+- **The 3.5-inch disk firmware** (phase 9): `Apple2gsDisk35.asm` builds bank `$FF`'s `$5600`-`$653F` of ROM 01 ([its
+  log](../conversions/Apple2gsDisk35.md)); `Apple2gsDisk35FirmwareTests` calls it on the three ROMs.
+- **SmartPort's firmware** (phase 9): `Apple2gsSmartPort.asm` builds bank `$FF`'s `$6540`-`$713F` of ROM 01 ([its
+  log](../conversions/Apple2gsSmartPort.md)); `Apple2gsSmartPortFirmwareTests` calls it on the three ROMs.
+- **The self-test's source** (phase 9): `Apple2gsSelfTest.asm` builds bank `$FF`'s `$7140`-`$7FFF` of ROM 01 ([its
+  log](../conversions/Apple2gsSelfTest.md)); `Apple2gsSelfTestTests` runs it on the three ROMs.
+- **The Apple Desktop Bus tools** (phase 9): `Apple2gsAdb.asm` builds bank `$FF`'s `$8000`-`$86BA` of ROM 01 ([its
+  log](../conversions/Apple2gsAdb.md)); `Apple2gsAdbToolTests` calls them on the three ROMs.
+- **The Memory Manager's source** (phase 9), with the RAM disk and the Memory Peeker: `Apple2gsMemory.asm` builds bank
+  `$FF`'s `$0000`-`$1BFF` of ROM 01 ([its log](../conversions/Apple2gsMemory.md)); `Apple2gsMemoryToolTests` calls the
+  tools on the three ROMs.
+- **The sound tools' source** (phase 9): `Apple2gsSound.asm` builds bank `$FF`'s `$3E00`-`$47FF` of ROM 01 ([its
+  log](../conversions/Apple2gsSound.md)); `Apple2gsSoundToolTests` calls them on the three ROMs. The rest of the bank is
+  next: AppleTalk's code, `$1C00`-`$3DFF`.
 
-Phases 2 to 7 are complete but for the mouse firmware's calls from a program, which wait for software that makes them.
+Phases 2 to 7 are complete; `Apple2gsMouseFirmwareTests` calls the mouse firmware from AppleSoft and from machine code.
 Of phase 8, names for the firmware's memory in banks `$E0` and `$E1`, and **Add Card** for the 3.5 controller with
 Apple's firmware, whose drives need ids that differ from the disk port's, are to come.
 

@@ -412,6 +412,17 @@ const altoDrives: MachineChoice = {
     default: "auto"
 };
 
+const altoControlStore: MachineChoice = {
+    option: "controlStore",
+    label: "Microcode",
+    values: [
+        { label: "2K ROM", detail: "ROM0, ROM1 with the Mesa emulator, and 1K of RAM", value: "2kRom" },
+        { label: "1K ROM", detail: "ROM0 and 1K of RAM, which a few programs, such as Othello, need", value: "1kRom" },
+        { label: "3K RAM", detail: "ROM0 and 3K of RAM", value: "3kRam" }
+    ],
+    default: "2kRom"
+};
+
 const macPlusRam: MachineChoice = {
     option: "ramKilobytes",
     label: "Memory",
@@ -1226,8 +1237,7 @@ export const machines: readonly Machine[] = [
             cocoSound
         ]
     },
-    // The clones have no SDK build yet: each needs MAME's set. The Micro-SEP 1600's BASIC has Spanish words, which the
-    // editor's Color BASIC does not know.
+    // The Micro-SEP 1600's BASIC has Spanish words, which the editor's Color BASIC does not know.
     {
         id: "cp400",
         label: "CP 400",
@@ -1596,6 +1606,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
+        executableFormats: ["prg", "app", "tos", "ttp"],
         choices: [stTos, stRam, stMonitor, stSound]
     },
     {
@@ -1607,6 +1618,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
+        executableFormats: ["prg", "app", "tos", "ttp"],
         choices: [megaStTos, megaStRam, stMonitor, stSound]
     },
     // The Altair has no ROM: it starts in empty RAM, and a launched source or program runs on its terminal.
@@ -1664,13 +1676,14 @@ export const machines: readonly Machine[] = [
             }
         ]
     },
-    // The IMSAI has no ROM either: it runs empty RAM, or a launched source or program on its terminal.
+    // The IMSAI has no ROM either: it runs empty RAM, a launched source or program on its terminal, or a disk.
     {
         id: "imsai",
         label: "IMSAI 8080",
-        detail: "8080, a terminal on the SIO 2, the front panel and 64 KB",
+        detail: "8080, a terminal on the SIO 2, the front panel, FIF 8-inch disks and 64 KB",
         configuration: { machine: "imsai" },
-        diskFormats: [],
+        // The FIF, which a launch with disks fits, puts a loader for drive 0 in the RAM.
+        diskFormats: ["dsk", "img", "imd", "dmk", "td0"],
         tapeFormats: [],
         basicDialects: [],
         dos: false,
@@ -1693,6 +1706,15 @@ export const machines: readonly Machine[] = [
                 values: [
                     { label: "Off", value: false },
                     { label: "On", detail: "Letters type as capitals, as IMSAI's BASICs need", value: true }
+                ],
+                default: false
+            },
+            {
+                option: "diskController",
+                label: "Disk controller",
+                values: [
+                    { label: "None", value: false },
+                    { label: "FIF", detail: "Four 8-inch drives; a disk in drive 0 boots", value: true }
                 ],
                 default: false
             }
@@ -1912,7 +1934,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [adamExpander, adamSound]
     },
-    // The Alto II XM runs its microcode from the SDK's ROM0 source and boots the Diablo pack in drive 0, as its boot
+    // The Alto II XM runs its microcode from the SDK's ROM sources and boots the Diablo pack in drive 0, as its boot
     // button does; with no pack it waits for one.
     {
         id: "alto",
@@ -1924,7 +1946,7 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         programs: false,
-        choices: [altoDrives]
+        choices: [altoDrives, altoControlStore]
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
     // cache's ti99-roms/extract), else the SDK's build of them. A cartridge, a standard, paged or Mini Memory .rpk or a

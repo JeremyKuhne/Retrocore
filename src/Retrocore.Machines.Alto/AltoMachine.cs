@@ -7,7 +7,7 @@ using Retrocore.Cpu.Alto;
 namespace Retrocore.Machines.Alto;
 
 /// <summary>
-///  The Alto II: the microcoded processor running the SDK's ROM0, and its memory.
+///  The Alto II: the microcoded processor running the SDK's ROMs, and its memory.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -20,14 +20,16 @@ namespace Retrocore.Machines.Alto;
 ///   change nothing.
 ///  </para>
 ///  <para>
-///   The control store is the 1K ROM configuration, ROM0 and 1K of RAM, until ROM1 has a source (decision 5 of the
-///   plan); ROM0 and the constant ROM are assembled from the SDK's source.
+///   The control store is the 2K ROM configuration unless the machine is made with another: ROM0, ROM1 with the Mesa
+///   emulator, and 1K of RAM. The ROMs and the constant ROM are assembled from the SDK's source.
 ///  </para>
 /// </remarks>
 public sealed partial class AltoMachine : IAltoEngineHost
 {
     private static readonly Lazy<(uint[] Rom0, ushort[] Constants, int EmulatorStart)> s_sdkMicrocode =
         new(AssembleSdkMicrocode);
+
+    private static readonly Lazy<uint[]> s_sdkRom1 = new(AssembleSdkRom1);
 
     private bool _expectSecondWord;
 
@@ -38,12 +40,17 @@ public sealed partial class AltoMachine : IAltoEngineHost
     /// <param name="diskModel">
     ///  The model of the disk drives, or <see langword="null"/> for the packs' model (<see cref="AltoDiskController"/>).
     /// </param>
-    public AltoMachine(bool extendedMemory = true, DiabloModel? diskModel = null)
+    /// <param name="controlStore">The control store's configuration; only the 2K ROM has ROM1.</param>
+    public AltoMachine(
+        bool extendedMemory = true,
+        DiabloModel? diskModel = null,
+        AltoControlStoreConfiguration controlStore = AltoControlStoreConfiguration.TwoKRom)
     {
         Disk = new AltoDiskController(diskModel);
         Memory = new AltoMemory(extendedMemory);
         (uint[] rom0, ushort[] constants, _) = s_sdkMicrocode.Value;
-        Engine = new AltoEngine<AltoMachine>(AltoControlStoreConfiguration.OneKRam, rom0, [], constants, this);
+        uint[] rom1 = controlStore == AltoControlStoreConfiguration.TwoKRom ? s_sdkRom1.Value : [];
+        Engine = new AltoEngine<AltoMachine>(controlStore, rom0, rom1, constants, this);
         for (int word = 0; word < AltoKeyboard.Words; word++)
         {
             int keyboardWord = word;
@@ -184,5 +191,14 @@ public sealed partial class AltoMachine : IAltoEngineHost
             AltoSdkMicrocode.RomImage(assembly),
             AltoSdkMicrocode.ConstantImage(assembly),
             assembly.Labels["EmuStart"]);
+    }
+
+    private static uint[] AssembleSdkRom1()
+    {
+        AltoMicroassembly assembly = AltoSdkMicrocode.AssembleRom1();
+        return assembly.Succeeded
+            ? AltoSdkMicrocode.RomImage(assembly)
+            : throw new InvalidOperationException(
+                $"The SDK's ROM1 source doesn't assemble: {assembly.Diagnostics[0]}");
     }
 }

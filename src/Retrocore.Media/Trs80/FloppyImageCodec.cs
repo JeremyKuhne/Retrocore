@@ -7,9 +7,10 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Media.Trs80;
 
 /// <summary>
-///  Writes a TRS-80, Color Computer, Dragon, Kaypro, Coleco Adam, TI-99/4A or Atari ST floppy disk as an image: JV1,
+///  Writes a TRS-80, Color Computer, Dragon, Kaypro, Coleco Adam, TI-99/4A, Atari ST or IMSAI floppy disk as an image: JV1,
 ///  JV3, JVC, VDK, DMK, IMD, a raw Kaypro image (IMG), a raw Adam image (ADAM, a <c>.dsk</c> file), a TI sector dump
-///  (TI99, a <c>.dsk</c> file), or an Atari ST's sectors (ST) or packed tracks (MSA).
+///  (TI99, a <c>.dsk</c> file), an Atari ST's sectors (ST) or packed tracks (MSA), or an 8-inch single-density disk's
+///  sectors (3740, a <c>.dsk</c> file).
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -87,7 +88,7 @@ public sealed class FloppyImageCodec : IImageCodec
 
         bool written = format is "JV1" or "JV3" or "JVC" or "DMK" or "IMD" or "IMG" or VdkFormat.Name;
         written |= format is StDiskFormat.Name or MsaFormat.Name;
-        return written || format is AdamDiskFormat.Name or Ti99DiskFormat.Name ? new(format, jvcHeader: null) : null;
+        return written || format is AdamDiskFormat.Name or Ti99DiskFormat.Name or Ibm3740Format.Name ? new(format, jvcHeader: null) : null;
     }
 
     /// <summary>
@@ -103,6 +104,8 @@ public sealed class FloppyImageCodec : IImageCodec
     {
         "JV1" or "JV3" or "IMG" or AdamDiskFormat.Name or Ti99DiskFormat.Name or StDiskFormat.Name or MsaFormat.Name =>
             new(format, jvcHeader: null),
+
+        Ibm3740Format.Name => new(format, jvcHeader: null),
 
         "JVC" => new(format, JvcFormat.Header(image).ToArray()),
         "DMK" => new(format, jvcHeader: null, DmkFormat.Layout(image)),
@@ -155,6 +158,7 @@ public sealed class FloppyImageCodec : IImageCodec
             Ti99DiskFormat.Name => Ti99DiskFormat.Encode(disk),
             StDiskFormat.Name => StDiskFormat.Encode(disk),
             MsaFormat.Name => MsaFormat.Encode(disk),
+            Ibm3740Format.Name => Ibm3740Format.Encode(disk),
             _ when _jvcHeader is not null => JvcFormat.Encode(disk, _jvcHeader),
             _ => JvcFormat.Encode(disk),
         };

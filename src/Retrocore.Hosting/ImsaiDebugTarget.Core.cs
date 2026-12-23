@@ -20,7 +20,13 @@ internal sealed partial class ImsaiDebugTarget
         public I8080Registers Registers => machine.Processor.Registers;
 
         /// <inheritdoc/>
-        public bool IsInstructionBoundary => machine.Processor.IsInstructionBoundary;
+        /// <remarks>
+        ///  <para>
+        ///   A state that the FIF holds the CPU in after an instruction belongs to the next one, so a step waits for the
+        ///   CPU to run.
+        ///  </para>
+        /// </remarks>
+        public bool IsInstructionBoundary => machine.Processor.IsInstructionBoundary && !machine.Processor.IsHolding;
 
         /// <inheritdoc/>
         public bool IsIdle => machine.Processor.IsWaiting;

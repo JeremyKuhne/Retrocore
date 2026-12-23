@@ -8,6 +8,8 @@
 
 XBINIT_SIGNON = $80B2               ;; XBINIT where it shows the sign-on
 
+XBINIT_SHOW = $80B5                 ;; XBINIT where it shows the sign-on at X
+
 XBINIT_RSTVEC = $80B8               ;; XBINIT past its sign-on: sets the warm start and ends the cold start
 
 ;; Inherit: <ExtendedBasic:XBWMST>
@@ -16,7 +18,7 @@ XBWMST = $80C0
 ;; Inherit: <ExtendedBasic:XSIGNON>
 XSIGNON = $80E8
 
-XSIGNON_LAST = $813A                ;; XSIGNON's second carriage return at its end
+XSIGNON_LAST = $813A                ;; XSIGNON's last byte before its zero, which Coco3.asm patches to end it sooner
 
 ;; Inherit: <ExtendedBasic:XCOMMAND>
 XCOMMAND = $813C
@@ -30,6 +32,8 @@ XFUNCTION_DISK = $816C              ;; XFUNCTION's jump to Disk BASIC's function
 
 ;; Inherit: <ExtendedBasic:XVEC3>
 XVEC3 = $8273
+
+XVEC3_DEVICE = $8279                ;; XVEC3 for a device but the screen
 
 ;; Inherit: <ExtendedBasic:XVEC8>
 XVEC8 = $8286
@@ -67,6 +71,8 @@ XVEC15 = $8846
 
 NODIRECT_RUNNING = $886A            ;; NODIRECT's check for a running program
 
+NODIRECT_ID = $886C                 ;; NODIRECT where it raises ?ID ERROR
+
 ;; Inherit: <ExtendedBasic:XVEC17>
 XVEC17 = $88F0
 
@@ -83,11 +89,34 @@ PUTCHR3 = $8C37                     ;; the CoCo 3's screen output, which start-u
 
 CLS3 = $8C46                        ;; the CoCo 3's CLS, which start-up patches in after CLS's hook
 
+;; Inherit: <ExtendedBasic:PRINTR_BACK>
+PRINTR_BACK = $8C1E
+
+;; Inherit: <ExtendedBasic:MSERROR>
+MSERROR = $8CD0
+
 ;; Inherit: <ExtendedBasic:XVEC4>
 XVEC4 = $8CF1
 
+;; Inherit: <ExtendedBasic:REPEAT>
+REPEAT = $8CF2
+
+;; Inherit: <ExtendedBasic:UNTIL>
+UNTIL = $8CFE
+
+;; Inherit: <ExtendedBasic:RELAY>
+RELAY = $8D20
+
+;; Inherit: <ExtendedBasic:BUTTONFN>
+BUTTONFN = $8D92
+
+;; Inherit: <ExtendedBasic:CMERGE>
+CMERGE = $8DC2
+
 ;; Inherit: <ExtendedBasic:XVEC9>
 XVEC9 = $8E90
+
+PCLS_BACK = $9542                   ;; PCLS with no color: clears to the background color
 
 ;; Inherit: <ExtendedBasic:COLOR>
 COLOR = $9546

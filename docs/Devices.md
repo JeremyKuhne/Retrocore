@@ -50,7 +50,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Adam | Disk drive | `disk1` | Present with MAME's `adam_fdc` set, or with the SDK's build, as in MAME's Adam: the second disk drive (DS2, ADAMnet device 5), the same as the first with its own 6801 and WD2793. Takes the same images and supports the same actions; EOS boots a disk in it when the first drive is empty. |
 | Adam | Printer | `printer` | Present with MAME's `adam_prn` set, or with the SDK's build: the daisy wheel printer, ADAMnet device 2, its own 6801 running its firmware against a model of the wheel, carriage, platen and hammer. What it types goes to the file **Record** names as text, each character as it is typed: before it, a carriage return and line feed for each line the paper has moved on, a carriage return when it is at or left of the last character's column, and spaces to its column. With no file it is held, as on the other printers. |
 | PET, VIC-20, C64 | Datasette | `cassette1`, `cassette2` (PET); `cassette` (VIC-20 and C64) | Plays `.tap`, `.wav`, `.prg`, and `.t64` tapes with deck keys (PLAY, RECORD, STOP, rewind); recordings save as `.tap` or `.wav`. A `.prg` is a tape input, not a save format. |
-| Model I, III, 4, II, CoCo, Dragon, Altair, BBC Micro, Kaypro II and 4 | Floppy drives | `disk0`-`disk3` (`disk0`-`disk1` on BBC Micro and Kaypros) | Present when the machine's disk controller is fitted. Supports write-protect toggling and saving changed disks to their image or as supported formats (`.jv3`/`.dmk`/`.imd`/`.dsk`/`.jv1` on the Model I, III, 4, and 4P; `.imd`/`.dmk`/`.jv3` on the Model II family; a TRS-80 disk read from a Teledisk or A2R image saves only as another format; `.dsk`/`.jvc`/`.vdk`/`.dmk` on CoCo and Dragon; `.dsk` on Altair; `.ssd`/`.dsd` on BBC Micro; `.img`/`.imd`/`.dmk` on Kaypros, with an inserted `.dsk` also saving in place). On the Model I, drive 3 is single-sided since its select line is the other drives' side select. |
+| Model I, III, 4, II, CoCo, Dragon, Altair, IMSAI, BBC Micro, Kaypro II and 4 | Floppy drives | `disk0`-`disk3` (`disk0`-`disk1` on BBC Micro and Kaypros) | Present when the machine's disk controller is fitted. Supports write-protect toggling and saving changed disks to their image or as supported formats (`.jv3`/`.dmk`/`.imd`/`.dsk`/`.jv1` on the Model I, III, 4, and 4P; `.imd`/`.dmk`/`.jv3` on the Model II family; a TRS-80 disk read from a Teledisk or A2R image saves only as another format; `.dsk`/`.jvc`/`.vdk`/`.dmk` on CoCo and Dragon; `.dsk` on Altair; `.dsk`/`.imd`/`.dmk` on IMSAI; `.ssd`/`.dsd` on BBC Micro; `.img`/`.imd`/`.dmk` on Kaypros, with an inserted `.dsk` also saving in place). On the Model I, drive 3 is single-sided since its select line is the other drives' side select. |
 | PET | Dual drives (4040, 2040) | `disk8-0`, `disk8-1` ... `disk15-1` | Two mechanisms per IEEE-488 unit (devices 8-15). Both take `.d64`, `.d67`, and `.g64` images; changed disks save back to their image or as `.g64` / `.d64` (4040) / `.d67` (2040). |
 | VIC-20, C64 | Serial-bus drives (1540, 1541) | `disk8`-`disk11` | The VIC-20 takes 1540s or 1541s; the C64 takes 1541s only. They take and save `.d64` and `.g64`, not DOS 1's `.d67`. A disk goes in a drive at one of the device numbers 8-11. |
 | Atari | Disk drives (810, 1050 or SIO) | `d1`-`d4` | Up to four serial-bus drives, running the 810's or 1050's firmware at the hardware level or answering SIO commands directly; reads and saves `.atr` and `.xfd` images, and reads `.atx` ones, of copy-protected disks. |
@@ -73,6 +73,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Lisa | Serial ports | `serialA`, `serialB` | What the Z8530's channels send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**, at the rate its transmitter is set to, while its receiver is on; see [Lisa.md](Lisa.md). |
 | Atari ST | Floppy drives | `disk0`, `disk1` | Drives A and B: `.st` and `.msa` images, and DMK and IMD, saved to their images ([AtariST.md](AtariST.md)). |
 | Atari ST | Printer, serial and MIDI ports | `printer`, `serial`, `midi` | What each port sends, to a file; the serial port and MIDI IN take what the host **sends**. |
+| Atari ST, Mega ST | Hard disks | `acsi0`-`acsi7` | One place, or as many as the launch's `hardDisks` has: raw `.img` or `.hda` images of 512-byte blocks, saved to their images ([AtariST.md](AtariST.md#hard-disks)). |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE | Floppy drives | `disk1`-`disk3` | The internal drive, 400K on the 128K and 512K and 800K on the others, and, when they are there, the external one, `disk2`, and the SE's second internal one, `disk3`, take DiskCopy 4.2 `.dc42` or `.image` disks or raw `.img` or `.dsk` ones, and save to their images ([Macintosh.md](Macintosh.md)). |
 | Macintosh Plus, SE | SCSI hard disks | `scsi0`-`scsi6` | One place, or as many as the launch's `hardDisks` has: raw `.img` or `.hda` images of 512-byte blocks, saved to their images ([Macintosh.md](Macintosh.md)). |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE | Serial ports | `serialA`, `serialB` | The modem and printer ports, on the Z8530's channels A and B, as the Lisa's are; what a port sends goes out while the program has RTS on ([Macintosh.md](Macintosh.md)). |
@@ -276,9 +277,11 @@ exists is reported in the Debug Console and skipped.
 { "id": "rs232", "action": "watch", "watching": true }
 ```
 
-The older `retro/media` request still accepts the machine's legacy device names: `disk`, with the drive's number
-as `drive`, on the Kaypro, the Atari ST and the Macintosh, `hardDisk`, with the SCSI ID as `drive`, on the Macintosh Plus and SE, `disk` and `profile` on the Lisa, and `cassette` (the default) or `tpdd` (`disk` also works) on the Model 100 and
-Tandy 102. It uses the same save, revert and discard/Undo outcomes; a discard also returns the legacy media state.
+The older `retro/media` request still accepts the machine's legacy device names: `disk`, with the drive's number as
+`drive`, on the Kaypro, the Atari ST and the Macintosh, `hardDisk`, with the SCSI ID as `drive` on the Macintosh Plus
+and SE and the controller's number on the Atari ST, `disk` and `profile` on the Lisa, and `cassette` (the default) or
+`tpdd` (`disk` also works) on the Model 100 and Tandy 102. It uses the same save, revert and discard/Undo outcomes; a
+discard also returns the legacy media state.
 
 An action the device does not support is an error.
 
@@ -402,7 +405,7 @@ images, and the ProFile to raw blocks too ([Lisa.md](Lisa.md)); the Macintosh's 
 images and raw ones, and the Plus's and the SE's hard disks to raw ones.
 Commodore's PET, VIC-20 and C64 floppy drives save
 G64 and their DOS's sector format (D67 for a PET 2040, D64 for a PET 4040 or a serial 1540/1541); the BBC Micro
-saves SSD/DSD, the Atari ATR/XFD, the Altair DSK, and Kaypro IMG/IMD/DMK. The Model 100's TPDD saves a disk as its
+saves SSD/DSD, the Atari ATR/XFD, the Altair DSK, the IMSAI DSK (an 8-inch disk's sectors), IMD and DMK, and Kaypro IMG/IMD/DMK. The Model 100's TPDD saves a disk as its
 own PDD1 or PDD2 format. A drive that does not advertise `save` has no host save action.
 
 A save is safe ([the media persistence plan](backlog/MediaPersistence.md#saving)): it writes a temporary file beside the
@@ -568,12 +571,12 @@ disk's load or last save found, or `library` once a save is refused for one, unt
 Every disk and tape keeps a history of versions in local data, under `History\`, as Time Machine keeps a file's. A
 session that keeps a recovery journal adds a version of each medium as it goes in (`inserted`, or `built` for a disk the
 launch built), at each checkpoint that changed it (`checkpoint`), as the session stops (`stopped`), before a revert, a
-restore or a discard drops it (`reverted`, `restored`, `discarded`), as the machine ejects it (`ejected`), after
-each save (`saved`), and as a launch rebuilds a disk the last run changed (`rebuilt`, below); a disk put back from the
-journal is first kept as `recovered`. A version is a manifest of 4 KB
-chunks of the medium's lossless snapshot, each chunk named by its SHA-256 and stored once, however many versions and
-media share it; a manifest is published in one step under a short store lock, which thinning and clearing take too, and
-a chunk no manifest names is removed only once it is an hour old. A version whose chunks are gone is listed with
+restore or a discard drops it (`reverted`, `restored`, `discarded`), as the media window replaces it with its own
+(`rewritten`), as the machine ejects it (`ejected`), after each save (`saved`), and as a launch rebuilds a disk the last
+run changed (`rebuilt`, below); a disk put back from the journal is first kept as `recovered`. A version is a manifest
+of 4 KB chunks of the medium's lossless snapshot, each chunk named by its SHA-256 and stored once, however many versions
+and media share it; a manifest is published in one step under a short store lock, which thinning and clearing take too,
+and a chunk no manifest names is removed only once it is an hour old. A version whose chunks are gone is listed with
 `missing`, the count gone, and refused when read; the history is not failed by it. The history of an image follows its
 path, so a disk inserted again goes on with it; Save As starts a new one. The off machine reads the history and never
 adds to it.

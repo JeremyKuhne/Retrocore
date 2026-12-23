@@ -73,10 +73,12 @@ public sealed class DesktopOpenFileTests
     [DataRow("game.2mg", 819_264, "apple2-iie-enhanced")]
     [DataRow("game.hdv", 33_553_920, "apple2-iie-enhanced")]
     [DataRow("game.dsk", 337_568, "altair")]
+    [DataRow("game.dsk", 256_256, "imsai")]
     [DataRow("game.vdk", 184_332, "dragon64")]
     [DataRow("game.atr", 92_176, "atari800xl")]
     [DataRow("game.ssd", 102_400, "bbcb")]
     [DataRow("game.atx", 100_208, "atari800xl")]
+    [DataRow("game.ttp", 1024, "atarist")]
     [DataRow("game.rom", 8192, null)]
     [DataRow("game.st", 737_280, "atarist")]
     [DataRow("game.msa", 1024, "atarist")]
@@ -85,6 +87,27 @@ public sealed class DesktopOpenFileTests
         string path = Write(name, new byte[length]);
         StartFile.Best(path)?.Machine.Id.Should().Be(machine);
         (StartFile.Best(path) is null).Should().Be(machine is null);
+    }
+
+    /// <summary>
+    ///  A <c>.prg</c> goes by its first word: a GEMDOS program's to the Atari ST, and any other, the address it loads
+    ///  at, to a Commodore.
+    /// </summary>
+    /// <param name="first">The first byte.</param>
+    /// <param name="second">The second.</param>
+    /// <param name="machine">The machine.</param>
+    [TestMethod]
+    [DataRow(0x60, 0x1A, "atarist")]
+    [DataRow(0x01, 0x08, "c64")]
+    public void AProgramGoesByItsFirstWord(int first, int second, string machine)
+    {
+        byte[] file = new byte[0x20];
+        file[0] = (byte)first;
+        file[1] = (byte)second;
+        string path = Write("game.prg", file);
+        StartFileChoice best = StartFile.Best(path) ?? throw new AssertFailedException("No machine.");
+        best.Machine.Id.Should().Be(machine);
+        (StartFile.Configuration(best, path)["executable"] is not null).Should().Be(machine == "atarist");
     }
 
     /// <summary>

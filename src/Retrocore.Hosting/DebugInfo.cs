@@ -140,7 +140,7 @@ internal sealed class DebugInfo
 
     /// <summary>
     ///  Resolves a symbol: from the first module whose code is where the symbol names, installed and mapped, else from
-    ///  the first module that defines it.
+    ///  the first module in memory whose bytes there have changed, else from the first module that defines it.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -150,6 +150,11 @@ internal sealed class DebugInfo
     ///  <para>
     ///   Names are found in any case, but the modules that spell the name as it is given come before the others: on a
     ///   Kaypro, <c>READ</c> is the ROM's routine and <c>read</c> CP/M's.
+    ///  </para>
+    ///  <para>
+    ///   A variable that has changed no longer holds the bytes it was assembled with, so its module has no position
+    ///   there. While the module's code is in memory, a later module takes the name only with a symbol outside any
+    ///   scope: a ROM routine's inner label does not hide the variable.
     ///  </para>
     ///  <para>
     ///   A name the hints file gives in the space wins, as its names do over the sources' in the listing.
@@ -178,21 +183,24 @@ internal sealed class DebugInfo
     private long? Resolve(string name, IDebugMemory? memory, bool spelled)
     {
         long? first = null;
+        long? changed = null;
         foreach (IDebugModule module in _modules)
         {
             if ((spelled && !module.Spells(name)) || !module.TryResolve(name, out long value)) { continue; }
             if (memory is null) { return value; }
+            if (changed is not null && module.IsInnerName(name)) { continue; }
             first ??= value;
-            if (value >= 0
-                && value <= AddressMask
-                && Active(module, memory, (uint)value)
-                && module.Position(memory, (uint)value) is not null)
+            if (value >= 0 && value <= AddressMask && Active(module, memory, (uint)value))
             {
-                return value;
+                if (module.Position(memory, (uint)value) is not null) { return value; }
+
+                // The value is in one of the module's statements, but memory no longer matches it. A value outside its
+                // statements, or a program that is not in memory, leaves the name to the later modules.
+                if (changed is null && module.Covers((uint)value) && module.InMemory(memory)) { changed = value; }
             }
         }
 
-        return first;
+        return changed ?? first;
     }
 
     /// <summary>
@@ -206,7 +214,7 @@ internal sealed class DebugInfo
         Enum? read = null;
         foreach (IDebugModule module in Covering(address))
         {
-            if (Active(module, memory, address, ref read) && module.Position(memory, address) is not null)
+            if (Active(module, memory, address, ref read) && module.LabelApplies(memory, address))
             {
                 return module.Label(address);
             }

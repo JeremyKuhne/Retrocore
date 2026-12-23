@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.IO.Compression;
 using Retrocore.Machines.AtariST;
 
 namespace Retrocore.Tests;
@@ -37,6 +38,25 @@ internal static class StRoms
             LoadOrSkip("st/keyboard.u1"),
             monitor,
             ramSize);
+
+    /// <summary>
+    ///  Loads a hard disk that Atari's HDX 3.5 formatted and HINSTALL put its driver on, version 4.02, from
+    ///  <c>RETROCORE_ATARIST_DISKS</c> (the plans repository's <c>RetroCore/assets/atarist-disks</c>) or the test
+    ///  cache's <c>atarist-disks</c>, or ends the test inconclusive without it.
+    /// </summary>
+    /// <returns>Its 20 MB.</returns>
+    public static byte[] LoadHardDiskOrSkip()
+    {
+        string folder = Environment.GetEnvironmentVariable("RETROCORE_ATARIST_DISKS")
+            ?? Path.Join(ExternalTestData.Root, "atarist-disks");
+
+        string path = Path.Join(folder, "hard-disk-ahdi-4.02.img.gz");
+        if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_ATARIST_DISKS to a folder with {path}."); }
+        using GZipStream packed = new(File.OpenRead(path), CompressionMode.Decompress);
+        using MemoryStream image = new();
+        packed.CopyTo(image);
+        return image.ToArray();
+    }
 
     /// <summary>
     ///  Loads one of the dumps, or ends the test inconclusive without it.

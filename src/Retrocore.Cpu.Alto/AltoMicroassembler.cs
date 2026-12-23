@@ -56,6 +56,10 @@ namespace Retrocore.Cpu.Alto;
 ///   F2 = 7 when F1 is taken; constant 0 is left out when the statement loads R, which puts 0 on the bus.
 ///  </para>
 ///  <para>
+///   A goto may also name a literal symbol of type 2, a defined address: <c>$name$L004120,0,0;</c> makes
+///   <c>:name</c> put 120B into NEXT, for code in another bank.
+///  </para>
+///  <para>
 ///   Numbers are octal. R registers from 40B are the S registers and M of the RAM-related tasks (section 8.7 of the
 ///   hardware manual): as destinations they are BS 4 with RSELECT less 40B, as sources BS 3. Symbols are matched
 ///   with letter case ignored, as Mu's are.
@@ -72,6 +76,7 @@ public sealed partial class AltoMicroassembler
     // 15B as the destination, against its side-effect column (14B sets BS 1, loading R; 15B BS 0, reading it); the
     // side effects are what the hardware needs, and AltoMicroassemblerXeroxTests assembles Xerox's ROM0 source to
     // the dump with them.
+    private const int TypeAddress = 2;
     private const int TypeRDestination = 3;
     private const int TypeRSource = 4;
     private const int TypeConstant = 5;

@@ -13,7 +13,8 @@
 ;;
 ;; Assembles byte-identically to Extended Color BASIC 1.0 or 1.1: VERSION selects the version (11, the default, or
 ;; 10). 1.0 loads DLOADM's flag the other way round, shows PRINT USING's exponents wrongly from 10, starts PMODE's
-;; page from the wrong byte, and does not keep a program's place when PCLEAR moves it.
+;; page from the wrong byte, and does not keep a program's place when PCLEAR moves it. CLONE (CloneEquates.asm) builds
+;; a clone's Extended BASIC instead, from the version it came from.
 ;;
 ;; Labels follow the names Microsoft's BASIC and Spectral Associates' Extended Basic Unravelled use where they have
 ;; them, such as <XVEC20>, <PUFOUT> and <PLYTMR>. The comments are our own.
@@ -27,7 +28,11 @@ VERSION = 11
 .ifndef COCO3
 COCO3 = 0
 .endif
+.include "CloneEquates.asm"
 .assert (COCO3 = 0) | (VERSION = 11), "The CoCo 3's Extended BASIC is 1.1, patched."
+.assert (CLONE != CLONE_CP400) & (CLONE != CLONE_MX1600) & (CLONE != CLONE_MICROSEP1600) | (VERSION = 11), "This clone's Extended BASIC is 1.1."
+.assert (CLONE != CLONE_COLOR64) & (CLONE != CLONE_CD6809) | (VERSION = 10), "This clone's Extended BASIC is 1.0."
+.assert (CLONE != CLONE_MICROSEP3) | COCO3, "The Micro-SEP Model 3 is a CoCo 3."
 
 .cpu M6809
 .include <ascii.inc>
@@ -38,6 +43,10 @@ COCO3 = 0
 .if COCO3
 .include "Coco3Equates.asm"
 .include "Coco3Entries.asm"
+.endif
+.if CLONE = CLONE_MICROSEP1600
+.include "SpanishBasicEquates.asm"
+.include "SpanishBasicEntries.asm"
 .endif
 
 .org $8000
@@ -114,7 +123,12 @@ XBINIT_USR:
     CMPX ROMPAK
     LBEQ ROMPAK+2                   ; then it starts instead
     ANDCC #$AF                      ; clear the interrupt and fast-interrupt masks
+.if CLONE = CLONE_MICROSEP1600
+    JMP SPSTART                     ; the Spanish BASIC, which comes back below with its own sign-on
+.else
     LDX #XSIGNON-1
+.endif
+XBINIT_SHOW:
     JSR STROUT1
     LDX #XBWMST
     STX RSTVEC                      ; RESET now warm starts here
@@ -174,7 +188,29 @@ XCOMVEC:
 
 ;; The sign-on message, ended by a zero.
 XSIGNON:
-.if COCO3
+.if CLONE = CLONE_CP400
+    .byte "COLOR BASIC V1.0", Ascii::CR, "PROLOGICA 1984", 0
+    .byte "1.0(C) ", Ascii::CR, Ascii::CR, 0
+    .byte "123456789012345678901234567890123456789012"
+.elseif CLONE = CLONE_MX1600
+    .byte "EXTENDED COLOR BASIC 1.1", Ascii::CR, "COPYRIGHT (C) 1985 DYNACOM ", Ascii::CR, Ascii::CR, 0
+    .res 29, 0
+.elseif CLONE = CLONE_COLOR64
+    .byte "EXTENDED COLOR BASIC 1.0", Ascii::CR
+    .res 27, ' '
+    .byte Ascii::CR, "         C O L O R  6 4     ", Ascii::CR, Ascii::CR, 0
+.elseif CLONE = CLONE_CD6809
+    .byte "codimex       6809       codimexA  RESOLUCAO  COLORIDA  "
+    .byte $BF, $FF, $9F, $CF, $DF, $EF, $AF, $80 ; blocks: every color but green, then black
+    .byte "BASIC (E) # 1984", Ascii::CR, Ascii::CR, 0, 0
+.elseif CLONE = CLONE_MICROSEP3
+    .byte "* PROGRAMA MICROSEP       SEIT *"
+    .byte $80, $80, $80, $80, $80, $80, $80, "microsoft", $80, "microware", $80, $80, $80, $80, $80, $80
+    .byte "SECB 2.0", $8F, $9F, $AF, $BF, $CF, $DF, $EF, $FF, " ", $FF, $EF, 0
+.elseif CLONE = CLONE_MICROSEP1600
+    .byte "CIEA EXTENDED BASIC 1.1", Ascii::CR, "COPR. 1982 MICROSOFT", Ascii::CR ; never shown
+    .byte "LICENSED TO CIEA                    ", Ascii::CR, Ascii::CR, 0
+.elseif COCO3
     .byte "EXTENDED COLOR BASIC 2.0", Ascii::CR, "COPR. 1982, 1986 BY TANDY  ", Ascii::CR
 .elseif VERSION = 10
     .byte "EXTENDED COLOR BASIC 1."
@@ -183,7 +219,9 @@ XSIGNON:
     .byte "EXTENDED COLOR BASIC 1."
     .byte "1", Ascii::CR, "COPYRIGHT (C) 1982 BY TANDY", Ascii::CR
 .endif
+.if CLONE = CLONE_NONE
     .byte "UNDER LICENSE FROM MICROSOFT", Ascii::CR, Ascii::CR, 0
+.endif
 
 ;; Runs an Extended BASIC command, or passes a token that is not one on to Disk BASIC's table.
 ;;
@@ -1181,7 +1219,11 @@ HEXOCT:
     JSR GETCCH                      ; octal, with its first digit read
     BRA HEXOCT_OCTAL_CHECK
 HEXOCT_OCTAL_DIGIT:
+.if CLONE = CLONE_MICROSEP1600
+    CMPA #'7'
+.else
     CMPA #'8'                       ; 8 slips through: only 9 is refused
+.endif
     LBHI SNERR
     LDB #3
     BSR HEXOCT_SHIFT
@@ -1880,9 +1922,34 @@ HEXDOL_NEXT:
 ;;
 ;; The program arrives through console in, as device -3, a block at a time from <DLOPEN>.
 ;;
+;; The Micro-SEP 1600 has no DLOAD: its word there resets the machine, and the errors are the others'.
+;;
 ;; Errors: ?FM ERROR when the file is not of the kind asked for; ?NE ERROR when the host has no such file
 DLOAD:
+.if CLONE = CLONE_MICROSEP1600
+    JMP RESVEC                      ; DLOAD is gone: it resets the machine
+    JMP RESVEC
+
+;; Moves the printer's column after a character: on, or back after a backspace. Color BASIC's <ColorBasic:PRINTR>
+;; comes here, and goes on at <PRINTR_COLUMN>.
+;;
+;; In:   A = the character
+PRINTR_BACK:
+    CMPA #Ascii::BS
+    BNE PRINTR_BACK_ON
+    TST LPTPOS
+    BEQ PRINTR_BACK_DONE
+    DEC LPTPOS
+PRINTR_BACK_DONE:
+    LDB LPTPOS
+    JMP PRINTR_COLUMN
+PRINTR_BACK_ON:
+    INC LPTPOS
+    BRA PRINTR_BACK_DONE
+    ; What follows, down to <DLOAD_FM>, is Tandy's DLOAD, and never runs.
+.else
     JSR CLSALL_CASSETTE
+.endif
 .if COCO3
     ; DLOAD is gone from the CoCo 3: it falls into RESET's routine, which takes its place
 
@@ -1938,6 +2005,7 @@ CLS3_LORES:
     .byte <NAMEND_CHECK             ; the last byte of 1.1's JSR NAMEND_CHECK, left in place
 .else
 DLOAD_KIND:
+.if CLONE != CLONE_MICROSEP1600
 .if VERSION = 10
     CLR ,-S                         ; not DLOADM
     CMPA #'M'
@@ -1956,6 +2024,7 @@ DLOAD_NAME:
     BEQ DLOAD_OPEN
     JSR SYNCOM
     CMPA #','
+.endif
     BEQ DLOAD_OPEN                  ; no baud
     JSR GETBYT
     LDA #$B0                        ; 300 baud
@@ -2062,6 +2131,225 @@ BINBYTE:
 BINBYTE_IO:
     JMP IOERR
 
+.if CLONE = CLONE_MICROSEP1600
+;; The Micro-SEP 1600's error hook, in place of <XVEC17>: shows an error in Spanish, closing the disk files first when
+;; a disk controller is fitted, and leaves Disk BASIC's own errors to it.
+;;
+;; In:   B = the error's code
+MSERROR:
+    CMPB #ERR_NE+2
+    LBHS DVEC17                     ; one of Disk BASIC's
+    LEAS 2,S                        ; not back to <ColorBasic:ERROR>
+    JSR RSTSTK
+    JSR HASDISK
+    BNE MSERROR_SHOW
+    JSR DRESET
+    PSHS B
+    JSR DVEC7                       ; close every file
+    PULS B
+MSERROR_SHOW:
+    JMP SPERROR
+;; DLOAD's, which its unused code still calls.
+DLOPEN = MSERROR
+    .byte $7C, $7E, $A6, $44        ; unused
+
+;; The console in hook until the Spanish BASIC sets its own: nothing to do.
+XVEC4:
+    RTS
+
+;; Runs REPETIR (REPEAT): keeps on the stack where the loop starts, for HASTA, and goes on.
+REPEAT:
+    LDX CURLIN
+    LDY CHARAD
+    LDB #TK_REPETIR
+    PSHS B,X,Y
+    JMP LOOPBODY
+
+;; Runs HASTA (UNTIL): goes on when the condition is true, and otherwise goes back to the REPETIR that the stack keeps.
+;;
+;; Errors: ?SN ERROR when it goes back and there is none. A true condition drops the loop's seven bytes unchecked.
+UNTIL:
+    JSR FRMNUM
+    LDA FP0EXP
+    BNE UNTIL_TRUE
+    LEAS 2,S                        ; not back to the interpreter
+    PULS A,X,Y
+    CMPA #TK_REPETIR
+    BEQ UNTIL_AGAIN
+    JMP SNERR
+UNTIL_AGAIN:
+    STX CURLIN
+    STY CHARAD
+    JSR GETCCH
+    BRA REPEAT
+UNTIL_TRUE:
+    LEAS 7,S                        ; the return and the loop
+    JSR GETCCH
+    JMP GONE2
+
+;; Runs REL (RELAY): REL(n[,time]) turns bit 1 of PIA 1's port B, the single-bit sound line, into an output for 0 or an
+;; input for 1, and with a time turns it back after that many sixtieths of a second. The port's data direction register
+;; stays selected, with bits 0 and 2 made outputs too. No document says what the machine has on the line.
+;;
+;; Errors: ?FC ERROR when n is more than 1
+RELAY:
+    JSR SYNLPR
+    JSR GETBYT
+    CMPB #1
+    LBHI FCERR
+    PSHS B
+    JSR GETCCH
+    LDX ZERO                        ; no time
+    CMPA #','
+    BNE RELAY_SET
+    JSR GETNCH
+    JSR GETADR
+RELAY_SET:
+    JSR GETCCH
+    CMPA #')'
+    PULS B
+    LBNE SNERR
+    JSR GETNCH
+    TSTB
+    BEQ RELAY_OUTPUT
+RELAY_INPUT:
+    BSR RELAY_SELECT
+    LDB #$FD
+    ANDB PIA1+2
+RELAY_STORE:
+    STB PIA1+2
+    LDB #$05
+    ORB PIA1+2
+    STB PIA1+2
+    BRA RELAY_WAIT
+RELAY_OUTPUT:
+    BSR RELAY_SELECT
+    LDB #$02
+    ORB PIA1+2
+    BRA RELAY_STORE
+;; Selects port B's data direction register, at <PIA1>+2, and turns sound off.
+RELAY_SELECT:
+    LDB PIA1+3
+    ANDB #$F3
+    STB PIA1+3
+    RTS
+;; Waits as PLAY does for a note, with <PLAYIRQ> counting <PLYTMR> down by one: when it runs out, the interrupt returns
+;; to <RELAY_BACK>, from the frame U points at.
+RELAY_WAIT:
+    CMPX ZERO
+    BNE RELAY_WAIT_START
+    JMP GETCCH
+RELAY_WAIT_START:
+    LDU #RELAY_BACK
+    PSHS U
+    LEAU ,S
+    CLR VD5
+    CLR VD6
+    INC VD6
+    STX PLYTMR
+RELAY_WAIT_LOOP:
+    BRA RELAY_WAIT_LOOP
+RELAY_BACK:
+    LDB PIA1+2
+    LDX ZERO                        ; no time now
+    ANDB #$02
+    BNE RELAY_INPUT
+    BRA RELAY_OUTPUT
+
+;; Runs the BOTON function (BUTTON): 1 while a joystick's button is down, 0 for the right joystick or 1 for the left.
+;;
+;; Only the number's low byte counts: 129 to 255 read the right button too, and 128 the left.
+;;
+;; Errors: ?FC ERROR when the low byte is 2 to 127, or the number is not from 0 to 65535
+BUTTONFN:
+    JSR PARENS
+    JSR ADRCHK
+    TFR X,D
+    CMPB #1
+    LBGT FCERR
+    BMI BUTTONFN_RIGHT
+    LDA #$02                        ; the left button's bit
+    .byte $8C                       ; CMPX #: skips the LDA below
+BUTTONFN_RIGHT:
+    LDA #$01                        ; the right one's
+    PSHS A
+    BSR BUTTONS
+    ANDA ,S+
+    BEQ BUTTONFN_DOWN
+    CLRB
+    .byte $8C                       ; CMPX #: skips the LDB below
+BUTTONFN_DOWN:
+    LDB #1
+    CLRA
+    JMP GIVABF
+
+;; Reads the joysticks' buttons, with no column of the keyboard strobed.
+;;
+;; Out:  A = PIA 0's port A, a bit clear for each button down
+BUTTONS:
+    LDA #$FF
+    STA PIA0+2
+    LDA PIA0
+    ANDA #$7F
+    RTS
+
+;; While <CMERGE> loads: where the program starts.
+CMTEXT = $EE
+
+;; Runs CJUNTAR (CMERGE): adds a program from the cassette to the end of the one in memory. It is loaded as CLOAD loads
+;; one saved in BASIC's own form, but over the program's end, so its lines must have the higher numbers.
+;;
+;; Errors: ?FM ERROR for another kind of file and ?IO ERROR when a block of the program does not read, which leave the
+;; program in memory as it was; ?SN ERROR for the statement, ?IO ERROR for the file's header and ?OM ERROR, which leave
+;; BASIC with no program, <TXTTAB> being past it
+CMERGE:
+    LDX TXTTAB
+    STX CMTEXT
+    LDX VARTAB
+    LEAX -2,X                       ; the program's end: over its last two zeros
+    STX TXTTAB
+    CLR FILSTA
+    JSR NAMEND
+    JSR FINDFL
+    TST CASBUF+10
+    BNE CMERGE_FM                   ; gaps: text
+    LDA CASBUF+8
+    BNE CMERGE_FM                   ; not a BASIC program
+    JSR ERASEP                      ; no variables, and nothing after the program
+    JSR CASON
+    LDX TXTTAB
+CMERGE_BLOCK:
+    STX CBUFAD
+    LDD CBUFAD
+    INCA
+    JSR CHKMEM                      ; room for a block
+    JSR GETBLK
+    BNE CMERGE_IO
+    LDA BLKTYP
+    BEQ CMERGE_FM                   ; another file's header
+    BPL CMERGE_BLOCK
+    STX VARTAB                      ; the end
+    JSR CLOAD_MOTOR
+    LDX #MSGOK-1
+    JSR STROUT1
+    JSR CLRVAR
+    JSR LINKLN
+    LDX CMTEXT
+    STX TXTTAB
+    JMP MAINLP
+CMERGE_FM:
+    LDB #ERR_FM
+    .byte $8C                       ; CMPX #: skips the LDB below
+CMERGE_IO:
+    LDB #ERR_IO
+    JSR ERASEP
+    LDX CMTEXT
+    STX TXTTAB
+    JSR CLRVAR
+    JMP ERROR
+    .byte $86, $02, $B7, $FF, $20, $8D, $CD, $68, $E4, $24, $EF, $86, $02 ; unused: the end of RSOUT
+    .byte $B7, $FF, $20, $32, $61, $35, $87
+.else
 ;; Asks the host for the file named in <CFNBUF> and reads its first block.
 ;;
 ;; Out:  A = the file's type, B = its text flag
@@ -2113,7 +2401,12 @@ XVEC4_CHAR:
     PSHS A
     STX CINPTR
     DEC CINCTR
+.if CLONE = CLONE_MICROSEP3
+    BNE XVEC4_NEXT                  ; always reads on, in code the CoCo 3 does not use
+.else
     BNE XVEC4_RETURN
+.endif
+XVEC4_NEXT:
     BSR DLNEXT
 XVEC4_RETURN:
     PULS A,B,X,Y,U,PC
@@ -2148,7 +2441,11 @@ DLFILE_NAME:
     STA 2,Y                         ; the type
     BSR DLRECV
     BNE DLFILE_RETRY
+.if CLONE = CLONE_MICROSEP3
+    STA <<0,X                       ; not the text flag, in code the CoCo 3 does not use
+.else
     STA 3,Y                         ; the text flag
+.endif
     BSR DLCHECK
     BNE DLFILE_RETRY
     LEAS 2,S
@@ -2354,6 +2651,7 @@ RSOUT_LEVEL:
     STA PIA1                        ; the stop bit
     LEAS 1,S
     PULS CC,A,B,PC
+.endif
 ;; PRINT USING's ! field: the string's first character.
 USING_ONE:
     LDA #1
@@ -3736,7 +4034,11 @@ PMOD:
     CMPB #5
     BHS PMODE_FC
 .if VERSION = 10
+.if (CLONE = CLONE_COLOR64) | (CLONE = CLONE_CD6809)
+    LDA #$06                        ; the clones mend 1.0's: the first page is at $0600, without a disk controller
+.else
     LDA VALTYP                      ; 1.0 loads $06 rather than GRPRAM here
+.endif
 .else
     LDA GRPRAM
 .endif

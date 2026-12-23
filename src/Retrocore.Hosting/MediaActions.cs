@@ -9,6 +9,7 @@ using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coleco;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Imsai;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Machines.Ti99;
 using Retrocore.Machines.Trs80Model100;
@@ -691,6 +692,8 @@ internal static partial class MediaActions
             AcornTape => new AcornTapeCodec(),
             FloppyDisk when extension.TrimStart('.').ToUpperInvariant() is "SSD" or "DSD" =>
                 new AcornDiskCodec(extension.TrimStart('.').ToUpperInvariant()),
+            FloppyDisk when device is ImsaiFloppyDrive =>
+                FloppyImageCodec.For(extension, device.Info.SaveFormats, ImsaiFloppyDrive.DskFormat),
             FloppyDisk => FloppyImageCodec.For(extension, device.Info.SaveFormats, (device as FloppyDrive)?.DskFormat),
             CommodoreTape when device is CommodoreDatasette deck =>
                 new CommodoreTapeCodec(extension.TrimStart('.').ToUpperInvariant(), deck.TapMachine, deck.TapVideo),

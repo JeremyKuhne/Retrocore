@@ -50,13 +50,38 @@ public static class CocoTape
     /// </summary>
     public const byte Basic = 0;
 
+    /// <summary>
+    ///  The file type of a data file.
+    /// </summary>
+    internal const byte Data = 1;
+
+    /// <summary>
+    ///  The leader's byte.
+    /// </summary>
+    internal const byte Leader = 0x55;
+
+    /// <summary>
+    ///  The byte before a block's type.
+    /// </summary>
+    internal const byte Sync = 0x3C;
+
+    /// <summary>
+    ///  The type of a name block.
+    /// </summary>
+    internal const byte NameBlock = 0x00;
+
+    /// <summary>
+    ///  The type of a data block.
+    /// </summary>
+    internal const byte DataBlock = 0x01;
+
+    /// <summary>
+    ///  The type of the block that ends a file.
+    /// </summary>
+    internal const byte EndBlock = 0xFF;
+
     // The leader's $55 bytes, as CSAVEM writes them.
     private const int LeaderLength = 128;
-    private const byte Leader = 0x55;
-    private const byte Sync = 0x3C;
-    private const byte NameBlock = 0x00;
-    private const byte DataBlock = 0x01;
-    private const byte EndBlock = 0xFF;
 
     /// <summary>
     ///  Writes a tape of a machine-language file.
@@ -116,8 +141,6 @@ public static class CocoTape
     // A file: a leader and its name block, then another leader, its data in blocks of 255 and the end block.
     private static byte[] WriteFile(string name, byte type, int entry, int address, ReadOnlySpan<byte> bytes)
     {
-        List<byte> tape = [];
-        tape.AddRange(Enumerable.Repeat(Leader, LeaderLength));
         byte[] header =
         [
             .. name.PadRight(NameLength).Select(character => (byte)character),
@@ -126,13 +149,31 @@ public static class CocoTape
             (byte)(address >> 8), (byte)address
         ];
 
+        return WriteFile(header, bytes, hasGaps: false);
+    }
+
+    /// <summary>
+    ///  Writes a file.
+    /// </summary>
+    /// <param name="header">The name block's 15 bytes.</param>
+    /// <param name="bytes">The data blocks' bytes.</param>
+    /// <param name="hasGaps">
+    ///  Whether every block has a leader, as <c>CSAVE</c> with <c>A</c> and <c>PRINT #-1</c> write a file, and the
+    ///  header says so too.
+    /// </param>
+    /// <returns>The tape's bytes.</returns>
+    internal static byte[] WriteFile(ReadOnlySpan<byte> header, ReadOnlySpan<byte> bytes, bool hasGaps)
+    {
+        List<byte> tape = [.. Enumerable.Repeat(Leader, LeaderLength)];
         Block(tape, NameBlock, header);
-        tape.AddRange(Enumerable.Repeat(Leader, LeaderLength));
+        if (!hasGaps) { tape.AddRange(Enumerable.Repeat(Leader, LeaderLength)); }
         for (int offset = 0; offset < bytes.Length; offset += BlockSize)
         {
+            if (hasGaps) { tape.AddRange(Enumerable.Repeat(Leader, LeaderLength)); }
             Block(tape, DataBlock, bytes.Slice(offset, Math.Min(BlockSize, bytes.Length - offset)));
         }
 
+        if (hasGaps) { tape.AddRange(Enumerable.Repeat(Leader, LeaderLength)); }
         Block(tape, EndBlock, []);
         return [.. tape];
     }

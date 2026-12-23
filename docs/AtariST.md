@@ -27,16 +27,37 @@ the keyboard's. They come from the folder `romDirectory` names, else `RETROCORE_
 | `time` | The Mega ST's clock's time to start at, as an ISO 8601 date and time; the host's by default. |
 | `monitor` | `color` (the default), for the low and medium resolutions, or `monochrome`, for the high one. TOS reads which it is as it starts, so a change restarts the machine. |
 | `disks` | Images for drives A and B: `.st`, `.msa`, `.dmk` or `.imd`. A `null` leaves its drive empty. |
+| `hardDisks` | Hard disks on the hard disk port, up to eight raw images of their 512-byte blocks (`.img` or `.hda`), by their controllers' numbers from 0. A `null` leaves its number's place empty. Without the option there is one empty place, number 0. |
+| `executable` | A GEMDOS program (`.prg`, `.app`, `.tos` or `.ttp`), which TOS starts. See [Programs](#programs). |
+| `programFiles` | Files to put on the disk beside the `executable`. |
+| `commandLine` | The `executable`'s command line, up to 125 characters. The debugger sets it as the program starts, so the desktop app doesn't. |
 | `sound` | `speaker` (the default) or `off`. |
-| `bootSeconds` | How long to run before stopping, from the reset entry. When the launch loads a program it is about 5 by default with a disk in drive A, and 60 without; else 0. |
+| `bootSeconds` | How long to run before stopping, from the reset entry. Only 0 with an `executable`. When the launch loads a program it is about 5 by default with a disk in drive A, and 60 without; else 0. |
 | `screen` | With the color monitor, `color` (the default) or a monochrome screen's `white`, `green` or `amber`, which are also the monochrome monitor's. |
 
 **Put a disk in drive A.** With none, TOS keeps trying the drive, and takes about a minute to draw the desktop. With any
 readable disk it takes a few seconds.
 
-A launch stops where the 68000's reset exception enters the ROM. Its program (`source` or `program`) loads into RAM at
-`$010000` by default once TOS has drawn its desktop, and the PC is set to that address. The program is not one GEMDOS
-started: it runs in supervisor mode, so that it can reach the chips, and it ends by looping or resetting.
+A launch stops where the 68000's reset exception enters the ROM, unless it starts something.
+
+### Programs
+
+`executable` starts a program built for the ST, as a double click on the desktop does. It goes on a new disk in drive A,
+with its `.RSC` file, if one of its name is beside it, the `programFiles`, and the `DESKTOP.INF` that the desktop of TOS
+1.04 writes to start a program by itself, so `tos` must be `1.04`, `disks` can have only drive B's, and there can be no
+hard disk: the debugger takes out one that a saved machine has. A `.ttp` is on it as a `.TOS`, since the desktop would
+ask for its command line, and a name that GEMDOS can't have, of more than 8 characters and 3, or one with an `@`,
+becomes `PROGRAM.PRG` or `PROGRAM.TOS`. The disk holds 711 KB. It is in no file of the host's until it is saved from the
+drive.
+
+The launch stops at the program's first instruction, about 7 seconds after power-on in the machine's time, or more for a
+long one. The symbols in the file name its addresses in breakpoints, expressions, the listing and the call stack: the
+assemblers' and linkers' usual 14-byte ones, and the long names of HiSoft's (GenST's `OPT X+`). There are no source
+lines.
+
+`source` and `program` load code into RAM at `$010000` by default once TOS has drawn its desktop, and the PC is set to
+that address. The program is not one GEMDOS started: it runs in supervisor mode, so that it can reach the chips, and it
+ends by looping or resetting.
 
 ## The keyboard, the mouse and the joysticks
 
@@ -78,6 +99,20 @@ The drives read and save `.st` images, a disk's sectors alone, and `.msa` ones, 
 A changed disk saves to its image. The printer, serial and MIDI ports write what the machine sends to a file, and the
 serial port and MIDI IN take what the host sends ([Devices](Devices.md)).
 
+## Hard disks
+
+A hard disk on the ST's hard disk port, the Atari Computer System Interface, is a raw image of its blocks. The host makes
+blank ones, of 20 MB, the size of Atari's SH204, or of any size to 256 MB. TOS has no hard disk driver of its own, so a
+new disk needs Atari's:
+
+1. Start with a floppy of Atari's Hard Disk Utilities in drive A, whose `AUTO` folder starts the driver, `AHDI.PRG`.
+2. Partition the disk with `HDX.PRG`. Its **Format** also checks every block, which takes the ST a quarter of an hour for
+   20 MB; a blank disk needs only **Partition**.
+3. Install the driver on the disk with `HINSTALL.PRG`. TOS then starts from the disk without the floppy.
+
+The disk is a SCSI one behind an adapter, as Atari's drives were, and answers SCSI's six-byte commands. It takes no time
+to seek, and moves its bytes at the port's 1 MB a second.
+
 ## Debugging
 
 Breakpoints, stepping and the call stack work in the ROM and in RAM, over the 68000's 24-bit addresses, as on the
@@ -92,6 +127,6 @@ names in expressions, from the SDK's
 
 ## What is not modeled
 
-- A cartridge in a launch, and hard disks on the DMA port.
+- A cartridge in a launch.
 - The boot ROM of the first 520STs in a launch, which loads TOS from a disk.
 - Game controllers as the joysticks.

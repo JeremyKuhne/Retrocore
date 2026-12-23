@@ -1415,11 +1415,17 @@ internal sealed partial class DebugSession
         }
         else if (Target is StDebugTarget st)
         {
-            // A program loads once TOS has cleared memory and shown the desktop.
+            // A program loads once TOS has cleared memory and shown the desktop. An executable's disk is one the
+            // launch built.
+            if (st.ProgramDisk is { } programDisk) { _launchDisks.Add(programDisk); }
+
             OpenJournal(args);
             double seconds = args.Double("bootSeconds") ?? (loads ? st.StartupSeconds : 0);
             if (seconds > 0) { st.Boot(seconds, forProgram: loads); }
         }
+
+        IDebugModule? startedProgram = null;
+        if (Target is StDebugTarget { LaunchProgram: not null } starting) { startedProgram = StartProgram(starting); }
 
         _basicVersion = null;
         _basicStatement = null;
@@ -1445,6 +1451,7 @@ internal sealed partial class DebugSession
         _debug = new() { AddressMask = Target.Processor.InstructionSet.AddressMask };
         _firstSdkModule = int.MaxValue;
         LoadHints(args, sourceFile, program);
+        if (startedProgram is not null) { _debug.Add(startedProgram); }
         if (built is not null || sourceFile is not null)
         {
             // The retrocore assembler builds any dialect in place, and the debugger reads its source map directly.
@@ -1650,7 +1657,11 @@ internal sealed partial class DebugSession
         _basicStatement = null;
         _stopOnEntry = args.Bool("stopOnEntry") ?? true;
         _powerOn = "The machine reset as it powered on.";
-        if (loads || booted) { _powerOn = "The machine reset as it powered on, and is at the program's entry."; }
+        if (loads || booted || startedProgram is not null)
+        {
+            _powerOn = "The machine reset as it powered on, and is at the program's entry.";
+        }
+
         if (booted && built?.Target.BasicEntry is { } basicEntry)
         {
             string started = built.Target.Built?.BasicProgramName(basicEntry) ?? basicEntry;
@@ -1733,6 +1744,33 @@ internal sealed partial class DebugSession
         }
 
         return WithIdentity(launched);
+    }
+
+    // Runs an Atari ST until TOS starts the launch's executable, from its disk even if the journal had another for
+    // drive A, as with a project's image (BootImage). GEMDOS then has loaded it for its symbols to name.
+    private StProgramModule StartProgram(StDebugTarget target)
+    {
+        try
+        {
+            StProgramModule module = target.StartProgram(() => _transport?.ThrowIfLaunchCancelled());
+            ForgetBoundaries();
+            if (target.ProgramDisk is { } disk) { _checkpoints?.History.LaunchBuilt(disk); }
+            _checkpoints?.History.Look(target.Devices.Installed);
+            if (target.LaunchProgram is { Program.HasOtherSymbols: true } launch)
+            {
+                Say($"{Path.GetFileName(launch.Path)} has symbols in a format of its compiler's own, which aren't read.");
+            }
+
+            return module;
+        }
+        catch
+        {
+            CloseJournal();
+            ReleaseTarget();
+            _target = null;
+            _mediaSpeed = null;
+            throw;
+        }
     }
 
     // The Monitor sets up the PIA as it starts, so a loaded program's output through ECHO, and BASIC's own, reaches

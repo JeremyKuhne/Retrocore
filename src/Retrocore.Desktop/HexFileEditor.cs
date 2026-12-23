@@ -72,7 +72,7 @@ internal sealed class HexFileEditor : FileEditor
         : base(target, contents)
     {
         _document = new ByteDocument(contents, isFixed);
-        _isBigEndian = fileSystem is "RS-DOS" or "Alto";
+        _isBigEndian = fileSystem is "RS-DOS" or "Color Computer tape" or "Alto";
         View = new HexView(_document, first, FilePreview.IsApple(fileSystem), font);
         View.Themed(HexView.ForegroundProperty, Palette.Text);
         View.Themed(HexView.BackgroundProperty, Palette.Editor);

@@ -37,9 +37,6 @@ LAST_LINE = SCREEN_LINES - 1
 ;; The bits of <StateRegister> that read and write auxiliary memory, $0200-$BFFF.
 STATE_AUX_READ_WRITE = %00110000
 
-;; The bit of <StateRegister> that shows ROM in the language card area.
-STATE_LANGUAGE_CARD_ROM = %00001000
-
 ; The Monitor's bell, which MonitorEntries.asm does not have.
 
 ;; Inherit: <Apple2gsMonitor:RingBell::Always>

@@ -49,7 +49,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     for (const id of ["dragon32", "dragon64", "tano64", "dragon200"]) {
         assert.deepEqual(kinds(id), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"], id);
     }
-    assert.deepEqual(kinds("atarist"), ["machine", "source", "program", "disk"]);
+    assert.deepEqual(kinds("atarist"), ["machine", "source", "program", "executable", "disk"]);
     assert.deepEqual(kinds("altair"), ["machine", "source", "program", "disk"], "an Altair disk boots through DBL; a tape needs a bootstrap keyed in first");
     assert.deepEqual(kinds("osi400-6800"), ["machine", "source", "program"], "the Model 400 has only its serial terminal");
     assert.deepEqual(kinds("trs80-model100"), ["machine", "source", "program", "basic", "disk", "tape"], "the Model 100 runs its BASIC files, takes TPDD disks and plays WAV tapes and its .BA, .DO and .CO files as tapes");
@@ -140,6 +140,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(kinds("alto"), ["machine", "disk"], "the Alto boots packs; its programs aren't Retrocore's to build");
     assert.deepEqual(setupConfiguration({ machineId: "alto", kind: "disk", path: "diags.dsk", options: {} }).disks, ["diags.dsk"]);
     assert.equal(setupConfiguration({ machineId: "alto", kind: "machine", options: { diabloModel: "44" } }).diabloModel, "44");
+    assert.equal(setupConfiguration({ machineId: "alto", kind: "machine", options: { controlStore: "1kRom" } }).controlStore, "1kRom");
     assert.equal(runChoices(machine("alto")).find(choice => choice.kind === "disk")?.detail, "Boots it from the first drive");
     for (const id of ["atari800", "atari400", "atari1200xl", "atari600xl", "atari800xl", "atari65xe", "atari130xe"]) {
         assert.deepEqual(kinds(id), ["machine", "source", "program", "basic", "executable", "cartridge", "disk", "tape"]);

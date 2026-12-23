@@ -3,17 +3,16 @@
 // See LICENSE file in the project root for full license information
 
 using System.Globalization;
-using Retrocore.Machines.Chips.Scsi;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 
-namespace Retrocore.Machines.Macintosh;
+namespace Retrocore.Machines.Chips.Scsi;
 
 /// <summary>
-///  A place for a hard disk on the Macintosh's SCSI port, as a host sees it: its image's blocks, with what the host
-///  calls it. Without an image nothing answers there.
+///  A machine's place for a SCSI hard disk, as a host sees it: its image's blocks, with what the host calls it. Without
+///  an image nothing answers there.
 /// </summary>
-public sealed class MacHardDisk : IBlockStorage, IMediumSlot, IBlankMediumSource
+public sealed class ScsiHardDiskSlot : IBlockStorage, IMediumSlot, IBlankMediumSource
 {
     /// <summary>
     ///  The largest blank disk, in megabytes.
@@ -21,36 +20,11 @@ public sealed class MacHardDisk : IBlockStorage, IMediumSlot, IBlankMediumSource
     public const int MostBlankMegabytes = 256;
 
     private const int BlocksPerMegabyte = 2048;
-    private const ulong ActivityClocks = MacintoshMachine.ClocksPerSecond / 10;
 
     private static readonly string[] s_formats = ["img", "hda"];
 
-    private static readonly BlankMedium[] s_blanks =
-    [
-        new()
-        {
-            Id = "20MB",
-            Label = "20 MB",
-            Description = "For Apple's HD SC Setup to initialize, as the size of Apple's Hard Disk 20SC",
-            Formats = s_formats
-        },
-        new()
-        {
-            Id = "MB",
-            Label = "Other size...",
-            Description = $"Whole megabytes, from 1 to {MostBlankMegabytes}",
-            Formats = s_formats,
-            Size = new()
-            {
-                Unit = "MB",
-                Minimum = 1,
-                Maximum = MostBlankMegabytes,
-                Default = 40
-            }
-        },
-    ];
-
     private readonly Func<ulong> _now;
+    private readonly ulong _activityClocks;
     private string _label = "";
     private string _format = "";
     private bool _isWrite;
@@ -59,34 +33,42 @@ public sealed class MacHardDisk : IBlockStorage, IMediumSlot, IBlankMediumSource
     /// <summary>
     ///  Creates the place, with no disk.
     /// </summary>
-    /// <param name="id">The SCSI ID.</param>
-    /// <param name="now">Gets the 68000 clock.</param>
-    internal MacHardDisk(int id, Func<ulong> now)
+    /// <param name="scsiId">The drive's SCSI ID.</param>
+    /// <param name="id">The device's id, such as <c>scsi0</c>.</param>
+    /// <param name="name">Its name, such as <c>SCSI disk 0</c>.</param>
+    /// <param name="description">What it is.</param>
+    /// <param name="controller">The controller it is on.</param>
+    /// <param name="commonSize">What a blank 20 MB disk is, for a host's menu.</param>
+    /// <param name="clocksPerSecond">The rate of <paramref name="now"/>'s clock.</param>
+    /// <param name="now">Gets the machine's clock.</param>
+    public ScsiHardDiskSlot(
+        int scsiId,
+        string id,
+        string name,
+        string description,
+        string controller,
+        string commonSize,
+        ulong clocksPerSecond,
+        Func<ulong> now)
     {
         _now = now;
-        Drive = new(id) { BlockMoved = Touch };
-        Id = IdOf(id);
+        _activityClocks = clocksPerSecond / 10;
+        Drive = new(scsiId) { BlockMoved = Touch };
+        Id = id;
         Info = new()
         {
-            Name = $"SCSI disk {id}",
-            Description = $"Hard disk with SCSI ID {id}",
-            Controller = "NCR 5380 on the logic board",
+            Name = name,
+            Description = description,
+            Controller = controller,
             Formats = s_formats,
             SaveFormats = s_formats,
             Operations = MediaOperations.Insert
                 | MediaOperations.Eject
                 | MediaOperations.WriteProtect
                 | MediaOperations.Save,
-            Blanks = s_blanks
+            Blanks = Sizes(commonSize)
         };
     }
-
-    /// <summary>
-    ///  Gets the device id of the place with a SCSI ID.
-    /// </summary>
-    /// <param name="id">The SCSI ID.</param>
-    /// <returns>The device id, such as <c>scsi0</c>.</returns>
-    public static string IdOf(int id) => $"scsi{id}";
 
     /// <summary>
     ///  Gets the drive on the bus.
@@ -117,7 +99,7 @@ public sealed class MacHardDisk : IBlockStorage, IMediumSlot, IBlankMediumSource
     public int MountGeneration { get; private set; } = MountGenerations.Next();
 
     /// <inheritdoc/>
-    public DeviceActivity Activity => LastBlock is null || _now() - _lastTime > ActivityClocks
+    public DeviceActivity Activity => LastBlock is null || _now() - _lastTime > _activityClocks
         ? DeviceActivity.Idle
         : _isWrite ? DeviceActivity.Writing : DeviceActivity.Reading;
 
@@ -187,12 +169,13 @@ public sealed class MacHardDisk : IBlockStorage, IMediumSlot, IBlankMediumSource
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Every block is 0, so the disk has no driver or partitions until a program such as HD SC Setup writes them.
+    ///   Every block is 0, so the disk has no driver or partitions until a program of the machine's writes them, such as
+    ///   the Macintosh's HD SC Setup.
     ///  </para>
     /// </remarks>
     public IMedium CreateBlank(string kind, int? size)
     {
-        BlankMedium blank = s_blanks.FirstOrDefault(candidate => candidate.Id == kind)
+        BlankMedium blank = Info.Blanks.FirstOrDefault(candidate => candidate.Id == kind)
             ?? throw new ArgumentException($"{Info.Name} makes no {kind} blank.", nameof(kind));
 
         int megabytes = (blank.Size, size) switch
@@ -213,4 +196,29 @@ public sealed class MacHardDisk : IBlockStorage, IMediumSlot, IBlankMediumSource
         _isWrite = isWrite;
         _lastTime = _now();
     }
+
+    private static BlankMedium[] Sizes(string commonSize) =>
+    [
+        new()
+        {
+            Id = "20MB",
+            Label = "20 MB",
+            Description = commonSize,
+            Formats = s_formats
+        },
+        new()
+        {
+            Id = "MB",
+            Label = "Other size...",
+            Description = $"Whole megabytes, from 1 to {MostBlankMegabytes}",
+            Formats = s_formats,
+            Size = new()
+            {
+                Unit = "MB",
+                Minimum = 1,
+                Maximum = MostBlankMegabytes,
+                Default = 40
+            }
+        },
+    ];
 }

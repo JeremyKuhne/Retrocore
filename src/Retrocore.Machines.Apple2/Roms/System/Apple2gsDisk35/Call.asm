@@ -1,0 +1,132 @@
+; retrocore: style=strict
+;; The 3.5-inch drives' entry for SmartPort, and what their start sets ($5600-$5690).
+
+;; Runs a SmartPort command for the 3.5-inch drives. The first call since the start, or since SmartPort's Init of unit
+;; 0, finds the drives, starts the motors of those with a disk, and ejects a disk that has no address field to
+;; read. A disk that would not come out in an earlier call is ejected first.
+;; In: X = the unit
+;; In: Command = the command, with <COMMAND_EXTENDED> for an extended one
+;; In: ParameterCount = its count of parameters, and the parameters from <BlockNumber>
+;; In: BufferPointer = the buffer or the list
+;; Out: carry = set for an error, A = the error or 0
+;; Out: X, Y = the count of bytes that a status or a read gives, low byte first
+;; Out: DBR = $E1
+.proc CallDrives
+    jsr Prepare
+    stz a:TaggedBlocks
+
+    ; The first call since the start or Init.
+    lda #SMARTPORT_VALID
+    cmp a:SmartPortValid
+    beq RetryEject
+    sta a:SmartPortValid
+    lda #DRIVE_CLEAR_SWITCHED
+    jsr SendCommand
+    jsr ResetFormat
+    sec
+    ror a:EjectPending
+    lda #FIRST_SPIN_UP_TIME
+    sta a:SpinUpTimes
+    sta a:SpinUpTimes + 1
+    jsr ResetHooks
+    jsr ResetMarks
+    jsr StartDrives
+    jsr DetectDrives
+
+    ;; Tries again to eject a disk that did not come out.
+    RetryEject:
+    bit a:EjectPending
+    bmi Run
+    ldx a:EjectPending
+    stx a:Drive
+    jsr SelectDrive
+    jsr Eject
+
+    ;; Runs the command, then leaves the port to the 5.25-inch drives.
+    Run:
+    jsr RunCommand
+    bit Iwm::MotorOff
+    stz DiskPort
+    clc
+
+    ; The error that a routine left counts, not its carry.
+    lda a:ErrorCode
+    beq Return
+    sec
+
+    ;; The error is in A.
+    Return:
+    rts
+.endproc
+
+;; Makes <FormatDisk> write two sides with an interleave of 4 again.
+.proc ResetFormat
+    lda #DEFAULT_INTERLEAVE
+    sta a:Interleave
+    lda #TWO_SIDES
+    sta a:FormatSides
+    rts
+.endproc
+
+;; Copies <DefaultHooks> to <HookTable>.
+;; Keeps: Y
+.proc ResetHooks
+    ldx #HOOK_TABLE_SIZE - 1
+
+    ;; The table's bytes, last first.
+    Copy:
+    lda l:FIRMWARE_BANK + DefaultHooks,x
+    sta HookTable,x
+    dex
+    bpl Copy
+    rts
+.endproc
+
+;; Copies <DefaultMarks> to <Marks>.
+;; Keeps: Y
+.proc ResetMarks
+    ldx #MARKS_SIZE - 1
+
+    ;; The table's bytes, last first.
+    Copy:
+    lda l:FIRMWARE_BANK + DefaultMarks,x
+    sta a:Marks,x
+    dex
+    bpl Copy
+    rts
+.endproc
+
+;; Ends the command with <ERROR_NO_DRIVE>. Nothing calls this. Falls into <SetError>.
+;; Out: carry = set
+.proc NoDriveError
+    lda #ERROR_NO_DRIVE
+.endproc
+
+;; Ends the command with an error.
+;; In: A = the error
+;; Out: ErrorCode = the error, carry = set
+;; Keeps: X, Y
+.proc SetError
+    sec
+    sta a:ErrorCode
+    rts
+.endproc
+
+;; SmartPort's `Read`: a block with its 12 tag bytes before its 512.
+;; In: Parameters = the block's number after the count of bytes
+;; Its results are <ReadBlockCommand>'s.
+.proc ReadTagged
+    jsr MoveBlockNumber
+    lda #COMMAND_READ_BLOCK
+    sta Command
+
+    ; With its tags.
+    lda #$FF
+    sta a:TaggedBlocks
+    jsr ReadBlockCommand
+    bcs Return
+
+    ;; <ReadBlockCommand> has set the carry.
+    Return:
+    rts
+.endproc

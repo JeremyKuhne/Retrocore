@@ -6,6 +6,8 @@ using System.Text;
 using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Trs80;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -73,6 +75,41 @@ public class FileTextTests
         FileText.Open("CP/M 2.2", new("A.TXT", "A.TXT", "TXT"), more).Warning.Should().BeNull();
         more[200] = 0x41;
         FileText.Open("CP/M 2.2", new("A.TXT", "A.TXT", "TXT"), more).Warning.Should().NotBeNull();
+    }
+
+    /// <summary>
+    ///  A program on a tape is edited as its listing, and the tape then has it.
+    /// </summary>
+    /// <param name="dialect">The BASIC's name.</param>
+    [TestMethod]
+    [DataRow("Level1")]
+    [DataRow("Level2")]
+    [DataRow("Color")]
+    public void ATapesProgramIsEdited(string dialect)
+    {
+        BasicDialect basic = dialect switch
+        {
+            "Level1" => BasicDialect.Level1,
+            "Level2" => BasicDialect.Level2,
+            _ => BasicDialect.ColorBasicWith(extended: true, disk: 0)
+        };
+
+        BasicProgram program = BasicProgram.Parse("10 PRINT 1\n", basic).Program ?? throw new InvalidOperationException();
+        byte[] tape = basic == BasicDialect.Level1 || basic == BasicDialect.Level2
+            ? BasicTape.Write(program, 'A')
+            : CocoTape.WriteBasic("A", program.ToImage());
+
+        ITapeVolume volume = Volume(tape);
+        MediaFile file = volume.List().Single();
+        FileText open = FileText.Open(volume.FileSystem, file, volume.Read(file.Path));
+        open.Text.Trim().Should().Be("10 PRINT 1");
+        byte[] changed = open.ToContents("10 PRINT 1\n20 GOTO 10\n", out _) ?? [];
+        ITapeVolume edited = Volume(volume.Write(file.Path, changed, overwrite: true));
+        file = edited.List().Single();
+        file.Problem.Should().BeNull();
+        FileText.Open(edited.FileSystem, file, edited.Read(file.Path)).Text.Trim().Should().Be("10 PRINT 1\n20 GOTO 10");
+
+        static ITapeVolume Volume(byte[] tape) => MediaRecognizer.Read(tape, "cas").Single().Volumes.OfType<ITapeVolume>().Single();
     }
 
     /// <summary>

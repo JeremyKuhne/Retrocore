@@ -250,7 +250,6 @@ internal static class TestCommand
             DebugMachines.Apple2gs => Apple2gsDebugTarget.MissingRoms(options),
             DebugMachines.Dragon => CocoDebugTarget.MissingDragonRoms(options),
             DebugMachines.AtariSt => StDebugTarget.MissingRoms(options),
-            DebugMachines.Coco => CocoDebugTarget.MissingCloneRoms(options),
             _ => MacDebugTarget.MissingRoms(machine, options)
         };
 

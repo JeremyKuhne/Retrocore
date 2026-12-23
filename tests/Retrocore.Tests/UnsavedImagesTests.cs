@@ -155,6 +155,58 @@ public class UnsavedImagesTests
         left.Discard();
     }
 
+    /// <summary>
+    ///  A file moved to a machine's disk is kept in its image until it is in the drive.
+    /// </summary>
+    [TestMethod]
+    public void AMoveToADriveIsKeptOnceItIsInTheDrive()
+    {
+        DiskStamp first = new(new(), 1);
+        DiskStamp second = new(new(), 1);
+        DiskStamp expected = first;
+        DriveDisk drive = new("Machine", "drive1", "disk.dsk", "Machine: Drive 1", "dsk", first, () => null, Write);
+        ImageEdit to = new(drive, [0]);
+        ImageEdit from = Changed("from.dsk", [1, 2], [1, 3]);
+        List<ImageEdit> together = [];
+        to.Apply("Move", [2], together);
+        from.Apply("Move", [1, 0], together);
+        from.Apply("Change", [9, 0]);
+        to.ToKeep().Should().BeNull("a drive's changes are not kept");
+        from.ToKeep()?.Bytes.Should().Equal(1, 3);
+        from.Undo();
+        from.Undo();
+        from.Undo();
+        from.ToKeep().Should().BeNull();
+        from.Redo();
+        from.Redo();
+
+        // The machine has the disk anew, and writes to it again before the answer to the question.
+        expected = second;
+        to.Save().Write.Outcome.Should().Be("conflict");
+        expected = second with { Version = 2 };
+        to.Save(new Overwrite(Sha256: null)).Write.Outcome.Should().Be("conflict", "it is not the disk asked about");
+        to.Save(new Overwrite(Sha256: null)).Write.Outcome.Should().Be("written");
+        to.IsChanged.Should().BeFalse();
+        from.ToKeep()?.Bytes.Should().Equal(1, 0);
+
+        // Undone past a save, the other image is kept as if the move, and what was done before it, were not undone.
+        from.Save().Write.Outcome.Should().Be("written");
+        from.Undo();
+        to.Undo();
+        from.ToKeep().Should().BeNull();
+        from.Undo();
+        from.ToKeep().Should().BeNull();
+        from.Apply("Change", [7, 7]);
+        from.ToKeep().Should().BeNull();
+        to.Redo();
+        from.ToKeep()?.Bytes.Should().Equal(7, 7);
+
+        // It is known as it was read, too, for what still shows that.
+        to.IsOf(drive).Should().BeTrue();
+
+        DriveWrite Write(byte[] image, DiskStamp replace) => new(replace == expected, expected, Undo: null);
+    }
+
     private ImageEdit Changed(string name, byte[] before, byte[] after)
     {
         string path = Path.Join(_folder, name);

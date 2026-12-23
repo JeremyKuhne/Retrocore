@@ -162,7 +162,7 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private readonly byte[] _rom;
     private readonly bool _isPlus;
     private readonly bool _isSE;
-    private readonly List<MacHardDisk> _hardDisks = [];
+    private readonly List<ScsiHardDiskSlot> _hardDisks = [];
     private readonly CycleClock _viaClock = new();
     private ulong _clock;
     private ulong _nextVia = ClocksPerViaCycle;
@@ -313,7 +313,14 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     ///  Gets the places for hard disks on the SCSI port, by their SCSI IDs from 0 (see
     ///  <see cref="SetHardDiskCount"/>).
     /// </summary>
-    public IReadOnlyList<MacHardDisk> HardDisks => _hardDisks;
+    public IReadOnlyList<ScsiHardDiskSlot> HardDisks => _hardDisks;
+
+    /// <summary>
+    ///  Gets the device id of a place for a hard disk.
+    /// </summary>
+    /// <param name="id">The SCSI ID.</param>
+    /// <returns>The device id, such as <c>scsi0</c>.</returns>
+    public static string HardDiskId(int id) => $"scsi{id}";
 
     /// <summary>
     ///  Gets the Macintosh SE's Apple Desktop Bus transceiver, on the VIA's CB1 and CB2, or null.
@@ -428,7 +435,17 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
         while (_hardDisks.Count < count)
         {
-            MacHardDisk disk = new(_hardDisks.Count, () => _clock);
+            int id = _hardDisks.Count;
+            ScsiHardDiskSlot disk = new(
+                id,
+                HardDiskId(id),
+                $"SCSI disk {id}",
+                $"Hard disk with SCSI ID {id}",
+                "NCR 5380 on the logic board",
+                "For Apple's HD SC Setup to initialize, as the size of Apple's Hard Disk 20SC",
+                MacintoshMachine.ClocksPerSecond,
+                () => _clock);
+
             _hardDisks.Add(disk);
             ScsiBus?.Add(disk.Drive);
         }

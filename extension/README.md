@@ -120,9 +120,7 @@ character ROM, the Atari 400, 800, XL and XE their OS, floating point package, A
 810's and 1050's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
 ([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K, 512K, 512K enhanced, Plus and SE need MAME's `mac128k`,
-`mac512k`, `mac512ke`, `macplus` and `macse` dumps ([the Macintosh guide](../docs/Macintosh.md)), the Color Computer's
-clones MAME's `cp400`, `mx1600`, `lzcolor64`, `cd6809`, `ms1600` and `msm3` ([the Color Computer
-guide](../docs/Coco.md#the-clones)), the Atari ST MAME's `st` ([its guide](../docs/AtariST.md)), and the Dragons
+`mac512k`, `mac512ke`, `macplus` and `macse` dumps ([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st` ([its guide](../docs/AtariST.md)), and the Dragons
 MAME's `dragon32`, `dragon64`, `tanodr64` and `dragon200`, with `dragon_fdc` or `sdtandy_fdc` for disks ([their
 guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
 from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is named and the cache has none. The
@@ -130,7 +128,7 @@ Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
 `roms: sdk`) builds every chip from its source, with the printer and all its drives;
 the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs needs MAME's sets ([its guide](../docs/AppleIIgs.md)); a [project](#projects) targets it as `apple2gs` or `apple2gs-rom03`, in the `bare` environment. The Xerox Alto II needs no dumps: its microcode is built from
-the SDK's ROM0 source. It has two Diablo Model 31 drives, or one Model 44 (`diabloModel`, which follows the packs), and boots the pack in the
+the SDK's source, ROM1's Mesa emulator included. `controlStore` picks `2kRom` (the default), `1kRom`, which a few programs such as Othello need, or `3kRam`. It has two Diablo Model 31 drives, or one Model 44 (`diabloModel`, which follows the packs), and boots the pack in the
 first (Save writes a pack back to its image); New makes blank packs, for CopyDisk or Install to write. It steps its
 emulated instructions, shown in octal, and takes the display's mouse, whose left, middle and right buttons are its
 red, yellow and blue. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's
@@ -211,6 +209,8 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its
      cartridge port, and on the Dragon a `.dgn` or `.rom` one; on the ColecoVision and Adam, a cartridge in its slot; on the TI-99/4A, a standard, paged or
      Mini Memory board's `.rpk` or a ROM image of up to 8 KB in its cartridge port;
+   - on the Atari ST and Mega ST, a GEMDOS program (`.prg`, `.app`, `.tos` or `.ttp`), which TOS 1.04 starts from a
+     disk built for it;
    - on the Apple II family, a source file on a fresh DOS 3.3 disk, which boots and
      runs it.
 
@@ -1335,7 +1335,13 @@ and out and a disk CP/M has changed is saved back to its image.
 - `ramKilobytes`: 1 to 64 from `$0000` (64 by default);
 - `switches`: the front panel's 16 switches, whose high 8 `IN $FF` reads;
 - `baudRate`: the SIO 2's, 9600 by default;
-- `upperCase`: caps lock, so letters type as capitals, as IMSAI's BASICs need.
+- `upperCase`: caps lock, so letters type as capitals, as IMSAI's BASICs need;
+- `disks`: up to four images for the FIF floppy system, `.dsk`, `.img`, IMD, DMK or Teledisk;
+- `diskController`: fits the FIF without a disk;
+- `floppyFirmware`: a 2 KB file to run as the FIF's firmware, in place of the SDK's build from source (`sdkRoms` names
+  another folder of sources).
+
+A launch with a disk in drive 0 and no program boots it, such as CP/M or IMDOS. The drives are in Retro Devices.
 
 The IMSAI has no ROM. A program (`source` or `program`, loaded at `$0100` by default) starts there; one that uses the
 terminal sets up the SIO 2's first 8251 (`$4E`, then `$27`, to port `$03`) and talks to the terminal through ports `$02` and `$03`. The
@@ -1416,8 +1422,8 @@ ejected; the direct or CTS-selected slot says **reset to start**. An unselected 
 controller or RS-232 Pak in a slot is launch-only and never replaced by a ROM action. Cartridge images are not saved
 back.
 
-`model` is also a clone's, `cp400`, `mx1600`, `color64`, `cd6809`, `microsep1600` or `microsep3`, which needs MAME's set for
-it and has its own BASIC. It takes the options above but `colorBasic`, `extendedBasic` and `lowercase`, and `gime` and
+`model` is also a clone's, `cp400`, `mx1600`, `color64`, `cd6809`, `microsep1600` or `microsep3`, which has its own BASIC, built
+from the SDK's sources without a dump. It takes the options above but `colorBasic`, `extendedBasic` and `lowercase`, and `gime` and
 `monitor` only on the Micro-SEP Model 3; `artifacts` is `none` by default on the Brazilian ones. The Micro-SEP 1600's BASIC has Spanish words. See
 [the clones](../docs/Coco.md#the-clones).
 
@@ -1466,10 +1472,12 @@ for what is emulated.
 
 ## Debugging on the Atari ST
 
-`"machine": "atarist"` debugs an Atari ST at the 68000's level, on MAME's dumps of TOS and the keyboard's firmware. `model`
-picks the ST or the Mega ST, `tos` the version of TOS, `ramKilobytes` the memory, `monitor` the color or monochrome screen, and `disks` the images in
-drives A and B. Function breakpoints such as `gemdos Fopen` stop at TOS's calls by name. The key bar has Help, Undo, F1 to
-F10 and **Joystick**, which makes the numeric keypad one. See the [Atari ST guide](../docs/AtariST.md).
+`"machine": "atarist"` debugs an Atari ST at the 68000's level, on MAME's dumps of TOS and the keyboard's firmware.
+`model` picks the ST or the Mega ST, `tos` the version of TOS, `ramKilobytes` the memory, `monitor` the color or
+monochrome screen, and `disks` the images in drives A and B. `executable` starts a GEMDOS program from a disk built for
+it, stopping at its first instruction with its symbols' names, with `programFiles` beside it and a `commandLine`.
+Function breakpoints such as `gemdos Fopen` stop at TOS's calls by name. The key bar has Help, Undo, F1 to F10 and
+**Joystick**, which makes the numeric keypad one. See the [Atari ST guide](../docs/AtariST.md).
 
 ## Debugging on the Commodore PET
 

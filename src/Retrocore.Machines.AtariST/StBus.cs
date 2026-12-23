@@ -6,6 +6,7 @@ using System.Buffers.Binary;
 using Retrocore.Cpu;
 using Retrocore.Cpu.M68000;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Chips.Scsi;
 
 namespace Retrocore.Machines.AtariST;
 
@@ -83,11 +84,20 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const int BlitterCycles = 64;
     private const int ProcessorTurn = BlitterCycles * StGlue.SlotClocks;
 
+    /// <summary>
+    ///  The most hard disks on the hard disk port (<em>Application Notes on the Atari Computer System Interface</em>,
+    ///  Atari, 1985, section 1).
+    /// </summary>
+    public const int MostHardDisks = 8;
+
     private const int ShortestCycle = 4;
     private const int ClocksPerECycle = 10;
     private const int ChipWait = StGlue.SlotClocks;
     private const int Unanswered = 64;
     private const int DmaBurstClocks = StDma.BurstSize / 2 * StGlue.SlotClocks;
+
+    // The hard disk port moves up to 8 megabits a second (Application Notes on the ACSI, section 1).
+    private const int ClocksPerPortByte = 8;
     private const ushort Undriven = 0xFFFF;
 
     // The drives have 80 cylinders, and step to a few more, which programs format.
@@ -112,6 +122,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const byte DriveAOff = 0x02;
     private const byte DriveBOff = 0x04;
 
+    private readonly List<ScsiHardDiskSlot> _hardDisks = [];
     private readonly byte[] _rom;
     private readonly bool _isMonochrome;
     private byte[] _cartridge = [];
@@ -119,6 +130,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private ulong _timerRemainder;
     private ulong _keyboardRemainder;
     private ulong _soundClock;
+    private ulong _portClock;
     private ulong _nextAciaClock = ClocksPerAciaClock;
     private ulong _changeClock;
     private ulong _crystalRemainder;
@@ -168,6 +180,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Ports = new(Mfp, MidiAcia);
         Blitter = model.HasBlitter ? new(this) : null;
         Clock = model.HasClock ? new() : null;
+
+        SetHardDiskCount(1);
 
         // The board ties the controller's DDEN low.
         FloppyController.SetDensity(doubleDensity: true);
@@ -323,6 +337,52 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     }
 
     /// <summary>
+    ///  Gets the places for hard disks on the hard disk port, by their controllers' numbers from 0 (see
+    ///  <see cref="SetHardDiskCount"/>).
+    /// </summary>
+    public IReadOnlyList<ScsiHardDiskSlot> HardDisks => _hardDisks;
+
+    /// <summary>
+    ///  Gets the device id of a place for a hard disk.
+    /// </summary>
+    /// <param name="number">The controller's number.</param>
+    /// <returns>The device id, such as <c>acsi0</c>.</returns>
+    public static string HardDiskId(int number) => $"acsi{number}";
+
+    /// <summary>
+    ///  Sets how many places for hard disks the port has: one at first.
+    /// </summary>
+    /// <param name="count">From 0 to 8.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is another number.</exception>
+    public void SetHardDiskCount(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, MostHardDisks);
+        while (_hardDisks.Count > count)
+        {
+            _hardDisks.RemoveAt(_hardDisks.Count - 1);
+            Dma.Adapters.RemoveAt(_hardDisks.Count);
+        }
+
+        while (_hardDisks.Count < count)
+        {
+            int number = _hardDisks.Count;
+            ScsiHardDiskSlot disk = new(
+                scsiId: 0,
+                HardDiskId(number),
+                $"Hard disk {number}",
+                $"Hard disk with controller number {number}",
+                "Hard disk port",
+                "For Atari's HDX to partition, as the size of the SH204",
+                StMachine.ClocksPerSecond,
+                () => _clock);
+
+            _hardDisks.Add(disk);
+            Dma.Adapters.Add(new(number, disk.Drive));
+        }
+    }
+
+    /// <summary>
     ///  Resets what the reset line reaches, as the reset switch and the <c>RESET</c> instruction do: every chip but the
     ///  6850s and the clock, which have no reset pin. Memory and its configuration stay (<see
     ///  cref="StMemoryController"/>).
@@ -365,13 +425,32 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
         RunClock(elapsed);
         FloppyController.Advance((long)elapsed);
-        if (Dma.Transfer()) { BusHeldUntil = Math.Max(BusHeldUntil, clock) + DmaBurstClocks; }
+        if (Dma.Transfer()) { HoldForDma(clock); }
+        RunPort(clock);
         ulong sound = clock / StAudio.ClocksPerTick;
         Audio.Advance((long)(sound - _soundClock));
         _soundClock = sound;
         RunKeyboard(elapsed);
         InputsChanged();
     }
+
+    // Moves the hard disk port's bytes that are due by a clock.
+    private void RunPort(ulong clock)
+    {
+        while (_portClock <= clock)
+        {
+            if (!Dma.TransferPort(out bool usesMemory))
+            {
+                _portClock = clock;
+                return;
+            }
+
+            _portClock += ClocksPerPortByte;
+            if (usesMemory) { HoldForDma(clock); }
+        }
+    }
+
+    private void HoldForDma(ulong clock) => BusHeldUntil = Math.Max(BusHeldUntil, clock) + DmaBurstClocks;
 
     /// <summary>
     ///  Says when a bus cycle of the 68000's ended, before which the blitter can't have the bus.
@@ -496,7 +575,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         int lines = 0xFF & ~PortLines;
         if (KeyboardAcia.Interrupt || MidiAcia.Interrupt) { lines &= ~AciaLine; }
-        if (FloppyController.InterruptRequest) { lines &= ~DiskLine; }
+        if (FloppyController.InterruptRequest || Dma.PortInterruptRequest) { lines &= ~DiskLine; }
         if (Blitter is { IsBusy: false }) { lines &= ~BlitterLine; }
         if (_isMonochrome) { lines &= ~MonochromeLine; }
         if (Mfp.Inputs != (byte)lines) { Mfp.Inputs = (byte)lines; }

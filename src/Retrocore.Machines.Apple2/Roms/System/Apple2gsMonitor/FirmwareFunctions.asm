@@ -1,17 +1,17 @@
 ; retrocore: style=strict
 ;; The numbers of the functions the Apple IIgs's Monitor has the firmware run: it loads one into Y and goes to
-;; <CallFirmware>, whose dispatcher finds the function's address in a table. Numbers below $80 are the text screen's,
-;; with one table for the 80-column firmware's variants and one for 40 columns, and $80 and up are the Monitor's
-;; commands and the rest.
+;; <Apple2gsMonitor:CallFirmware>, whose dispatcher finds the function's address in a table. Numbers below $80 are the
+;; text screen's, with one table for the 80-column firmware's variants and one for 40 columns, and $80 and up are the
+;; Monitor's commands and the rest.
 ;;
 ;; The commands' numbers count down from <FIRMWARE_CALL_TOOL> in the order of the entries at
 ;; <Commands::CallTool>.
 
-;; The firmware function that prints the character in A in 80 columns, for <ScreenOutByWidth>.
+;; The firmware function that prints the character in A in 80 columns, for <Apple2gsMonitor:ScreenOutByWidth>.
 FIRMWARE_OUTPUT = $00
 
-;; The firmware function that makes a key read in escape mode a command, for <Escape::ReadEscapeKey>: the arrow keys
-;; become letters.
+;; The firmware function that makes a key read in escape mode a command, for
+;; <Apple2gsMonitor:Escape::ReadEscapeKey>: the arrow keys become letters.
 FIRMWARE_ESCAPE_KEY = $01
 
 ;; The firmware function that waits for a key, for <KeyboardIn>.
@@ -23,33 +23,34 @@ FIRMWARE_LINE_BASE = $04
 ;; The firmware function that clears the window and homes the cursor, for <Home>.
 FIRMWARE_HOME = $05
 
-;; The firmware function that scrolls the window up a line, for <Scroll>.
+;; The firmware function that scrolls the window up a line, for <Apple2gsMonitor:Scroll>.
 FIRMWARE_SCROLL = $06
 
-;; The firmware function that clears from the cursor to the end of the line, for <ClearToEndOfLine>.
+;; The firmware function that clears from the cursor to the end of the line, for <Apple2gsMonitor:ClearToEndOfLine>.
 FIRMWARE_CLEAR_TO_END_OF_LINE = $07
 
-;; The firmware function that clears from a column to the end of the line, for <ClearLineFrom>.
+;; The firmware function that clears from a column to the end of the line, for <Apple2gsMonitor:ClearLineFrom>.
 FIRMWARE_CLEAR_LINE_FROM = $08
 
-;; The firmware function that resets its text state, for <Startup::Reset>.
+;; The firmware function that resets its text state, for <Apple2gsMonitor:Startup::Reset>.
 FIRMWARE_RESET = $09
 
-;; The firmware function that clears from the cursor to the end of the window, for <ClearToEndOfWindow>.
+;; The firmware function that clears from the cursor to the end of the window, for <Apple2gsMonitor:ClearToEndOfWindow>.
 FIRMWARE_CLEAR_TO_END_OF_WINDOW = $0A
 
-;; The firmware function that shows the cursor, before <ReadKey> reads a key. In 80 columns it does
+;; The firmware function that shows the cursor, before <Apple2gsMonitor:ReadKey> reads a key. In 80 columns it does
 ;; nothing.
 FIRMWARE_READ_KEY = $0B
 
 ;; The firmware function that sets the window's width and bottom for 40 or 80 columns and moves the cursor to the
-;; bottom line, for <SetWindow>.
+;; bottom line, for <Apple2gsMonitor:SetWindow>.
 FIRMWARE_SET_WINDOW = $0C
 
-;; The firmware function that gets the character under the 80-column cursor, for <LineInput::PickUnderCursor>.
+;; The firmware function that gets the character under the 80-column cursor, for
+;; <Apple2gsMonitor:LineInput::PickUnderCursor>.
 FIRMWARE_CHARACTER_UNDER_CURSOR = $0D
 
-;; The firmware function that finishes a hook that <SetHook> stored.
+;; The firmware function that finishes a hook that <Apple2gsMonitor:SetHook> stored.
 FIRMWARE_SET_HOOK = $0E
 
 ;; The firmware function that shows memory from A1 to A2, a line at a time.
@@ -139,7 +140,7 @@ FIRMWARE_RESET_REGISTERS = $96
 ;; The firmware function that prints the address in PC, then decodes the instruction there.
 FIRMWARE_PRINT_PC_AND_DECODE = $97
 
-;; The firmware function that shows "Check startup device!" and waits, for <Startup::PowerUp>.
+;; The firmware function that shows "Check startup device!" and waits, for <Apple2gsMonitor:Startup::PowerUp>.
 FIRMWARE_NO_STARTUP_DEVICE = $98
 
 ;; The firmware function that disassembles the instruction at PC, for <PrintInstruction>.
@@ -148,10 +149,11 @@ FIRMWARE_PRINT_INSTRUCTION = $99
 ;; The firmware function that gets the length of a 65C816 instruction from its opcode, for <GetInstructionLength>.
 FIRMWARE_INSTRUCTION_LENGTH = $9A
 
-;; The firmware function that moves the cursor left, for <Backspace>: negative when it was in the first column.
+;; The firmware function that moves the cursor left, for <Apple2gsMonitor:Backspace>: negative when it was in the first
+;; column.
 FIRMWARE_CURSOR_LEFT = $9B
 
-;; The firmware function that moves the cursor to the window's last column, for <Backspace>.
+;; The firmware function that moves the cursor to the window's last column, for <Apple2gsMonitor:Backspace>.
 FIRMWARE_CURSOR_TO_LINE_END = $9C
 
 ;; The firmware function that starts the hardware and the Toolbox, for <Startup::PrepareMachine>.
@@ -193,7 +195,8 @@ FIRMWARE_TOGGLE_TEXT_PAGE_2_COPY = $A6
 ;; it.
 FIRMWARE_SET_TEXT_PAGE_2_SHADOW = $A7
 
-;; The firmware function that shows the machine's name on the screen's top line, for <Startup::ShowTitle>.
+;; The firmware function that shows the machine's name on the screen's top line, for
+;; <Apple2gsMonitor:Startup::ShowTitle>.
 FIRMWARE_SHOW_NAME = $A8
 
 ;; The firmware function that shows text page one, for <Commands::ShowText>.

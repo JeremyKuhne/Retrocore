@@ -45,7 +45,7 @@ internal static class CocoTestRoms
     {
         CocoBoard board = CocoBoard.For(model);
         if (board.IsDragon) { return Dragon(model); }
-        if (board.CloneSet is not null) { return CloneDump(directory => CocoRoms.Load(model, directory)); }
+        if (board.CloneSet is not null) { return Clone(model); }
         if (Dumps is { } directory) { return CocoRoms.Load(model, directory, color, extended); }
         if (model == CocoModel.Coco3) { return CocoRoms.ForCoco3(s_coco3.Value); }
         byte[] colorBasic = Built("ColorBasic.asm", color);
@@ -83,28 +83,48 @@ internal static class CocoTestRoms
 
     /// <summary>
     ///  Gets the folder of the clones' ROM dumps, <c>RETROCORE_COCO_CLONE_ROMS</c> or the cache's
-    ///  <c>coco-clone-roms/extract</c>, or ends the test as inconclusive when a model's are not there: they have no SDK
-    ///  source yet.
+    ///  <c>coco-clone-roms/extract</c>, or null when a model's are not there and the SDK builds them.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The folder.</returns>
-    internal static string CloneDirectory(CocoModel model) => CloneDump(directory =>
+    internal static string? CloneDirectory(CocoModel model)
     {
-        _ = CocoRoms.Load(model, directory);
-        return directory;
-    });
+        string directory = CloneDumps;
+        try
+        {
+            _ = CocoRoms.Load(model, directory);
+            return directory;
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    private static CocoRoms Clone(CocoModel model) => CloneDirectory(model) is { } directory
+        ? CocoRoms.Load(model, directory)
+        : CocoSdkModules.BuildClone(SourceDirectory, model);
+
+    private static string CloneDumps => Environment.GetEnvironmentVariable("RETROCORE_COCO_CLONE_ROMS")
+        ?? Path.Join(ExternalTestData.Root, "coco-clone-roms", "extract");
 
     /// <summary>
-    ///  Gets the Disk BASIC a clone runs: its maker's own dump, or Tandy's 1.1.
+    ///  Gets the Disk BASIC a clone runs: its maker's own, or Tandy's 1.1 where it has none. Without its dump, the CP
+    ///  450's is built from its source, and the CD-6809's, which has none, ends the test as inconclusive.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The 8 KB ROM.</returns>
-    internal static byte[] CloneDiskBasic(CocoModel model) =>
-        CloneDump(directory => CocoRoms.LoadCloneDiskBasic(model, directory)) ?? DiskBasic();
+    internal static byte[] CloneDiskBasic(CocoModel model)
+    {
+        if (CocoRoms.LoadCloneDiskBasic(model, CloneDumps) is { } rom) { return rom; }
+        if (model == CocoModel.Cd6809) { Assert.Inconclusive("The CD-6809's Disk BASIC has no source."); }
+        string path = Path.Join(SourceDirectory, "DiskBasic.asm");
+        return model == CocoModel.Cp400
+            ? CocoSdkModules.AssembleDiskBasic(path, 11, model).Sections[0].Bytes.ToArray()
+            : DiskBasic();
+    }
 
     private static TRom DragonDump<TRom>(Func<string, TRom> load) => Dump("RETROCORE_DRAGON_ROMS", "dragon-roms", load);
-
-    private static TRom CloneDump<TRom>(Func<string, TRom> load) => Dump("RETROCORE_COCO_CLONE_ROMS", "coco-clone-roms", load);
 
     private static TRom Dump<TRom>(string variable, string folder, Func<string, TRom> load)
     {

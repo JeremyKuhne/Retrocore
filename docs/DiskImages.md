@@ -28,7 +28,7 @@ Copied MAZE, 300 bytes, to files/MAZE#062000.
 | `media get <image> <name> [output]` | Copies a file to a folder, the current one by default, or to a new file's path |
 | `media get <image> --all <folder>` | Copies every file, with directories as folders |
 | `media view <image> <name>` | Shows a file: text, a BASIC program's listing, or bytes in hex |
-| `media map <image> [name]` | Shows which of a volume's sectors are files', free, or the system's, and which are the named file's |
+| `media map <image> [name]` | Shows which of a volume's sectors are files', free, or the system's, and which are the named file's; for a tape, when each file plays |
 | `media find <text> <image or folder>...` | Finds files by name, in images and in folders of them |
 
 A Macintosh's disk is a DiskCopy 4.2 image, its raw sectors, or a SCSI hard disk's blocks with their partitions. Its
@@ -75,6 +75,7 @@ Copied maze.bin, 300 bytes, to MAZE.
 | `media put <image> <file> [name]` | Copies a file onto the image |
 | `media rm <image> <name>` | Deletes a file, or an empty directory |
 | `media mv <image> <name> <new name>` | Renames a file |
+| `media order <tape> <name> <place>` | Moves a file to a place on a [tape](#tapes), the first being 1 |
 | `media lock <image> <name>`, `media unlock` | Locks or unlocks a file |
 | `media mkdir <image> <directory>` | Makes a directory on a ProDOS or SOS volume |
 
@@ -130,6 +131,53 @@ as it is. On a TRS-80 or RS-DOS disk a sector with a bad checksum is not given t
   LDOS, TRSDOS 6, LS-DOS or RS-DOS disk is refused too. On ProDOS and SOS a damaged file or subdirectory stops every
   change, since what is free is then not known, but renaming and locking the others. Except on CP/M, whose directory
   alone says what is free, a sector that a file uses is never given to another, though the disk says that it is free.
+
+### Tapes
+
+```text
+> retrocore media map games.cas
+Color Computer tape
+  Starts   Lasts  File
+    0:00    0:12  MAZE      machine
+    0:12    0:04  MENU      BASIC
+
+> retrocore media order games.cas MENU 1
+MENU is now file 1.
+```
+
+A CAS image of a TRS-80 Model I, III or 4 tape or of a Color Computer tape lists its files in the order that they are
+on it. They are added, replaced, renamed, deleted and moved as a disk's are, and every file that is not changed keeps
+its bytes, leader and all. What follows a file up to the next one's leader goes with it.
+
+A file's contents have the form that a disk of the same machine gives them, so it copies between the two as it is. A
+file copied from a tape gets the extension that a disk needs:
+
+| Tape | File | Contents | Extension |
+| --- | --- | --- | --- |
+| Level II, Model III BASIC | `BASIC`, from `CSAVE` | The tokenized program after `$FF`, as LDOS saves it | `.BAS` |
+| | `SYSTEM` | A load module, as a `/CMD` file has it | `.CMD` |
+| | `data`, all that a program recorded in a row with `PRINT #-1` | The tape's bytes, with their leaders; they are not replaced | |
+| Level I | `BASIC` or `memory` | The bytes of memory from its address, which for a program is `$4200` | |
+| Color Computer | `BASIC`, `data` | As RS-DOS has them, also with ` ASCII` in the type, which BASIC wants of a data file, whatever is in it | `.BAS`, `.DAT` |
+| | `machine` | As `SAVEM` writes it, which must load in one piece | `.BIN` |
+
+- A new file goes at the end of the tape. A BASIC program's name on a Level II tape is one character, the first of the
+  name given; Level I's files have none.
+- A TRS-80 file is recorded at the speed of the tape's first one, 500 or 1500 baud, and Level I's at its 250. The times
+  are those of the bytes at that speed, without the seconds that its motor takes to start.
+- A tape keeps only what a TRS-80 program loads and its start: a copy says so of a `/CMD` file with other records, such
+  as its name, and a move leaves the original. A TRS-80 tape takes no text but a listing that converts to its BASIC.
+- A file with a bad checksum, or that the tape ends in, is listed with what is wrong. A damaged Level I file cannot be
+  told from data, and shows as that.
+- A change after which the machine could not tell the files apart is refused, such as a file put after one that the tape
+  ends in.
+- Nothing on a tape without programs would say which machine it is for, so the last one is not deleted.
+- A copy of a Level I file has its address in its name, as in `LEVEL1#064200`, and goes back to a Level I tape so.
+- WAV recordings, and the tapes of other machines, have no files here yet.
+
+In the [media window](#the-media-window) **Map** shows the tape's files along its length, and a click on one selects
+it. **Move Earlier on the Tape** and **Move Later on the Tape** in a file's menu, or Alt+Shift+Up and Alt+Shift+Down,
+move it.
 
 ## A new image
 
@@ -208,9 +256,9 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
   of another kind is refused, and one of 160K, which an Adam's has too.
 - An image with several volumes that read in different formats is converted as the first, or as the one `--volume`
   gives.
-- A disk's lock, a comment in an IMD, Teledisk or 2MG image, DiskCopy's or a VDK's name for a disk, and a WOZ's own title and the
-  like are beside the data, as are bytes after the disk's own in a DMK, ATR or Kaypro image. A note
-  says which of them a format does not keep.
+- A disk's lock, a comment in an IMD, Teledisk or 2MG image, DiskCopy's or a VDK's name for a disk, and a WOZ's own
+  title and the like are beside the data, as are bytes after the disk's own in a DMK, ATR or Kaypro image. A note says
+  which of them a format does not keep.
 - Tapes, and the Altair's, Alto's and Portable Disk Drive's disks, have no other format here.
 
 ## The media window
@@ -247,8 +295,18 @@ folder, an image or a drive in tabs, with the selected file's preview below.
   Escape, **Done** or editing another file puts it in the image, not saved yet, as one change to undo. A change that is
   not in the image yet is lost if Retrocore stops.
 - **Search** looks through the image or folder the pane shows, by name, and in the files with **Contents** ticked.
-- **A machine's drive** shows the disk as it was when read, with what the machine had written to it. **Read Again** in
-  the menu, or Ctrl+R, reads it again.
+- **A machine's drive** shows the disk in it, with what the machine has written, and reads it again shortly after the
+  machine writes; **Read Again** in the menu, or Ctrl+R, does so at once. It is changed like an image, beside the
+  machine: Save puts the changed disk in the drive, between two instructions. It is still the disk of its own image,
+  changed, and is saved to that image in the Drives section. If the machine wrote to the disk meanwhile, Save asks
+  before it replaces that, and then offers to put the machine's back. A disk with changes that are not in the drive yet
+  stays shown, and under **Unsaved**, though the drive has another image's disk by then; it is saved once it is put
+  back.
+  - A program that has a file open, or a system that keeps the directory in memory, can write old data over the change,
+    so leave it to a moment when the machine does nothing with the disk.
+  - A locked disk is not changed, nor one in a drive that takes a disk only as the machine starts.
+  - Changes that are not in the drive yet are not offered again when Retrocore stops. Nor is the other image's part of a
+    move to or from the drive's disk, and what was changed on it after that.
 
 A pane too narrow for every column, as when zoomed in, leaves out the address or date, then the type, then the size.
 
@@ -260,6 +318,7 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 | F2 | Renames the selected file |
 | F3 | The preview over both panes, and back |
 | F4 | Edits the selected file, as text or in hex |
+| Alt+Shift+Up, Alt+Shift+Down | Moves the selected file earlier or later on its [tape](#tapes) |
 | F5, F6 | Copies or moves the selected files to the other pane |
 | F7 | Makes a directory |
 | F8, Delete | Deletes the selected files from their image |
@@ -336,6 +395,7 @@ changes. On CP/M a sector is a record of 128 bytes, as its files count them, wha
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, SCSI disks' blocks |
 | Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
+| [Tapes](#tapes) of the TRS-80 Model I, III and 4 and the Color Computer | CAS |
 
 A disk of another system whose directory has LDOS's form, such as NEWDOS/80's, lists as `TRS-80 DOS`, without its free
 space.

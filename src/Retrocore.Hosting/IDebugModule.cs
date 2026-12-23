@@ -68,6 +68,15 @@ internal interface IDebugModule
     bool Spells(string name);
 
     /// <summary>
+    ///  Gets whether a name the module resolves is only the plain name of a symbol in a scope: <c>Next</c> for
+    ///  <c>Copy::Next</c>, where no symbol outside the scopes has it. A module that does not tell the two
+    ///  apart says no.
+    /// </summary>
+    /// <param name="name">The name, as for <see cref="TryResolve"/>.</param>
+    /// <returns>Whether the module knows that code outside the symbol's scope would not reach it by the name.</returns>
+    bool IsInnerName(string name) => false;
+
+    /// <summary>
     ///  Gets the closest label at or before an address.
     /// </summary>
     /// <param name="address">The address.</param>

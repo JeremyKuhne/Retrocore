@@ -1,0 +1,55 @@
+# The Apple IIgs's Memory Manager, RAM disk and Memory Peeker: conversion log
+
+`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMemory.asm` and its folder: the Toolbox's tool set 2, the disk in RAM
+that SmartPort uses, and the Memory Peeker desk accessory in ROM 01's bank `$FF`, `$0000`-`$1BFF`. It is written by the
+SDK from the ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the
+dump when it is there. `Apple2gsMemoryToolTests` calls the tools in the ROMs, through the Toolbox's dispatcher, and
+`Apple2gsSmartPortFirmwareTests` reads the RAM disk's directories.
+
+Documents: the *Apple IIGS Toolbox Quick Reference* (1989) and *Toolbox Reference*, volume 1 (1988), for the functions,
+their arguments, attributes and errors; volume 3 (draft of 1989) for what later versions add; IIGSFR87 (the *Apple IIGS
+Firmware Reference*) for SmartPort's commands and the vectors; Apple II technical note IIgs #57 and the notes on
+routines that run when memory is short.
+
+## Decisions
+
+- N1. ROM 01 only, as `Apple2gsAdb.asm`. The root refuses the other ROMs, which have other revisions of the code.
+- N2. The functions have Retrocore's names. A comment starts with the Toolbox's.
+- N3. A function's page zero is on the stack, so its names in `Equates.asm` are offsets from the page.
+
+## Found in the code
+
+The Memory Manager:
+
+- ROM 00 purges no block to make room for a new one: `NewHandle` gives `$0201`. ROM 01 added that code. It purges the
+  blocks of level 3 first, then level 2, then level 1. With one of level 3 go the others of level 3 that its owner has.
+- A handle that `DisposeHandle` freed is still valid for `CheckHandle`, as it is in the list of free handles. It has no
+  address.
+- `NewHandle` with a fixed address in the screens of bank `$E1`, and the attribute that keeps a block off them, makes
+  the block after them, at `$A000`, and gives no error.
+- When a new block needs a purge and the purge list was empty before, the code writes over `$0C`-`$0F` of bank 0. ROM 03
+  does so too.
+- After it purged a block of level 3 it looks at the wrong half of the count of bytes that it still needs, so it can
+  stop too early or purge too much.
+- The first 51 handles are in the Memory Manager's own data. More come in tables of 51, each a block, whose first handle
+  is the table's.
+- `SetHandleSize` can move a locked block that must be in one bank: up to the next bank, when it does not fit in its
+  own and the gap goes on there.
+- `$E116B4` is a jump that a program can change, to a routine that frees memory when purging did not. The ROM's own
+  frees nothing.
+
+The RAM disk:
+
+- Beyond its smallest size it gets memory as its blocks are first read or written: 16 KB for each 32 blocks.
+- When there is no memory left, the block's number takes the place of the error `$27`, so for block 0 the command ends
+  without an error.
+- Its directory depends on what runs when a program first uses it: Pascal's when the byte at `$BF00` is
+  0, and ProDOS's otherwise. A machine that looks for a disk to start from makes Pascal's in ROMs 00 and 01, and
+  ProDOS's in ROM 03. The volume's name is `RAM5` in both.
+- A SmartPort command `$0A`-`$3F` or `$4A`-`$FF` returns to the wrong place. SmartPort itself does not pass one on.
+
+The Memory Peeker:
+
+- The total that it prints for a list covers the `=` before it.
+- It does not show the total of the free memory when that is a whole number of banks, because its test for 0 leaves out
+  the byte with the bank.

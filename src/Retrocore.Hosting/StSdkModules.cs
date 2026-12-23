@@ -41,9 +41,9 @@ internal static class StSdkModules
     internal const int TosOrigin = 0xFC_0000;
 
     /// <summary>
-    ///  Gets the size of what TOS 1.04's source has: its BIOS and GEMDOS, up to the VDI's lowest part.
+    ///  Gets the size of what TOS 1.04's source has: its BIOS, GEMDOS and VDI, up to the AES.
     /// </summary>
-    internal const int TosSize = 0xA292;
+    internal const int TosSize = 0x13B34;
 
     /// <summary>
     ///  Gets the keyboard's program's source file name.
@@ -81,7 +81,7 @@ internal static class StSdkModules
         Assemble(path, M68000Isa.Name, BootRomOrigin, BootRomSize);
 
     /// <summary>
-    ///  Assembles the BIOS and GEMDOS of TOS 1.04.
+    ///  Assembles the BIOS, GEMDOS and VDI of TOS 1.04.
     /// </summary>
     /// <param name="path">The <c>Tos.asm</c> source.</param>
     /// <returns>The assembly at <see cref="TosOrigin"/>, byte-identical to the ROM's first part.</returns>

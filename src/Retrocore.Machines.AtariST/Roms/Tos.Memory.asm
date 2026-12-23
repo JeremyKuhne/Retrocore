@@ -572,3 +572,791 @@ TypedEnds = $6110
 
 ;; The start of the memory for programs.
 SystemEnd = $611C
+
+;; The routine that takes the next character for the text screen, and so what the characters before it mean: a long. It
+;; is one of <TakeAnyCharacter>, <TakeEscape>, <TakeRow>, <TakeColumn>, <TakeTextColor> and <TakeBackColor>.
+;; Also: con_state (COMPENDIUM92)
+ConsoleState = $04A8
+
+;; The row of an ESC Y whose column is still to come: a word.
+;; Also: save_row (COMPENDIUM92)
+AskedRow = $04AC
+
+; The VDI's room for drawing, which the text's effects, the polygons' edges and the contour fill share.
+
+;; The columns where a polygon's edges cross the line in hand: words.
+RowCrossings = $181C
+
+;; 0 when a contour fill ends where the color <FillLimit> is, and 1 when it covers only what has that color: a word.
+FillsOneColor = $181C
+
+;; The color that ends a contour fill, or that it covers: a word.
+FillLimit = $181E
+
+;; The contour fill's queue: the number of its first word in <FillQueue>, always 0. A word.
+FillFirst = $1820
+
+;; The number of the first word after the queue's last piece: a word.
+FillEnd = $1822
+
+;; The number of the next piece to look at: a word.
+FillNext = $1824
+
+;; The number of the piece in hand while the queue is searched: a word.
+FillSlot = $1826
+
+;; The number of the first free place in the queue, or -1: a word.
+FillFree = $1828
+
+;; The line of the piece in hand, with <COMES_FROM_ABOVE> as its bit 15: a word.
+FillLine = $182A
+
+;; The first column of the piece in hand: a word.
+FillLeft = $182C
+
+;; The last column of the piece in hand: a word.
+FillRight = $182E
+
+;; The first column of the piece found on the next line: a word.
+NextLeft = $1830
+
+;; The last column of the piece found on the next line: a word.
+NextRight = $1832
+
+;; The first column of the piece looked for: a word.
+SeekLeft = $1834
+
+;; The last column of the piece looked for: a word.
+SeekRight = $1836
+
+;; What leads from <FillLine> to the next line, 1 or -1: a word.
+FillStep = $1838
+
+;; Not 0 when the contour fill is to end: a word.
+FillStops = $183A
+
+;; Not 0 when the piece found on the next line is still to fill: a word.
+NextIsNew = $183C
+
+;; The line of the pieces at the left, as <FillLine>: a word.
+LeftLine = $183E
+
+;; <FillStep> for the pieces at the left: a word.
+LeftStep = $1840
+
+;; <NextIsNew> for the pieces at the left: a word.
+LeftIsNew = $1842
+
+;; <NextWasQueued> for the pieces at the left: a word.
+LeftWasQueued = $1844
+
+;; 1 when the piece found was in the queue already, and has been filled and taken out: a word.
+NextWasQueued = $1846
+
+;; Where the text's place is across it, <TextAlign>: a word.
+TextAlignX = $1844
+
+;; Which of the text's lines its place is on, 0 to 5: a word.
+TextAlignY = $1846
+
+;; The contour fill's queue: three words for each piece, <FillLine>, <FillLeft> and <FillRight>, or -1 as the first for
+;; a free place.
+FillQueue = $1848
+
+;; The first column of the queue's first piece: a word.
+FillQueueLeft = $184A
+
+;; The last column of the queue's first piece: a word.
+FillQueueRight = $184C
+
+;; What each blank of justified text is wider by, across the screen: a word.
+SpaceX = $184C
+
+;; The same down the screen: a word.
+SpaceY = $184E
+
+;; The number of blanks that get a pixel more: a word.
+SpaceRest = $1850
+
+;; That pixel's step across the screen: a word.
+SpaceRestX = $1852
+
+;; That pixel's step down the screen: a word.
+SpaceRestY = $1854
+
+;; What each character of justified text is wider by, across the screen: a word.
+LetterX = $1856
+
+;; The same down the screen: a word.
+LetterY = $1858
+
+;; The number of characters that get a pixel more: a word.
+LetterRest = $185A
+
+;; That pixel's step across the screen: a word.
+LetterRestX = $185C
+
+;; That pixel's step down the screen: a word.
+LetterRestY = $185E
+
+;; What <VdiTrap> returns in D0: 0, or 1 after a call that has set it because its answer of points has sizes in it. Not
+;; all such calls do. It lies in <FillQueue> and behind <RowCrossings>: after a contour fill with five pieces or more in
+;; the queue, <VdiTrap> returns what is left of them, as a rule $FFFF, and after a polygon with more than 34 crossings
+;; on a line, a column. A word.
+AnswersSizes = $1860
+
+;; The VDI's own room for text with effects: two buffers, the second <SecondTextRoom> bytes on.
+TextRoom = $1908
+
+;; A copy of the call's points: two words each, up to <MOST_POINTS> points. The call works on the copy.
+CallPoints = $1B1C
+
+;; The length of the text in pixels: a word.
+TextLength = $0EF4
+
+;; The lines that the text needs, with its effects: a word.
+TextLines = $0F56
+
+; The VDI: arcs, wide lines and polygons.
+
+;; The angle in hand, in tenths of a degree: a word.
+ArcAngle = $274E
+
+;; The angle at which the arc starts: a word.
+ArcStart = $2750
+
+;; The angle from the arc's start to its end: a word.
+ArcSpan = $2756
+
+;; The angle at which the arc ends: a word.
+ArcEnd = $275E
+
+;; How many of a polygon's edges cross the line in hand: a word.
+Crossings = $2760
+
+;; The polygon's last line: a word.
+PolygonBottom = $2762
+
+;; The polygon's first line: a word.
+PolygonTop = $2764
+
+;; The number of straight pieces to draw the arc with: a word.
+ArcSteps = $2766
+
+;; <Workstation::LINE_START>, kept by <KeepFillSettings>: a word.
+KeptLineStart = $276A
+
+;; <Workstation::LINE_END>, kept by <KeepFillSettings>: a word.
+KeptLineEnd = $276C
+
+;; <Workstation::FILL_COLOR>, kept by <KeepFillSettings>: a word.
+KeptFillColor = $276E
+
+;; <Workstation::OUTLINES_FILLS>, kept by <KeepFillSettings>: a word.
+KeptOutlines = $2770
+
+;; A copy of <ArcStart>: a word.
+ArcFirst = $2778
+
+;; The column of the arc's center: a word.
+CenterX = $277A
+
+;; The arc's radius across the screen: a word.
+RadiusX = $277C
+
+;; The line of the arc's center: a word.
+CenterY = $2780
+
+;; The arc's radius down the screen: a word.
+RadiusY = $2782
+
+; The VDI: the line-A variables. The word $A000 returns the address of <ScreenPlanes>, and the documents count from it.
+
+;; The font in use: a long.
+;; Also: CUR_FONT (SALAD87)
+CurrentFont = $2752
+
+;; The column of the pointer's hot spot in its form: a word.
+;; Also: M_POS_HX (SALAD87)
+PointerHotX = $2784
+
+;; The line of the pointer's hot spot in its form: a word.
+;; Also: M_POS_HY (SALAD87)
+PointerHotY = $2786
+
+;; How the pointer is drawn: 1 for a form with a mask, or -1 to invert what is under it. A word.
+;; Also: M_PLANES (SALAD87)
+PointerMode = $2788
+
+;; The color of the pointer's mask: a word.
+;; Also: M_CDB_BG (SALAD87)
+PointerBackColor = $278A
+
+;; The color of the pointer's form: a word.
+;; Also: M_CDB_FG (SALAD87)
+PointerFrontColor = $278C
+
+;; The pointer's mask and form: for each of its 16 lines a word of the mask, and then a word of the form.
+;; Also: MASK_FORM (SALAD87)
+PointerForm = $278E
+
+;; What `vq_extnd` answers about the screen: 45 words.
+;; Also: INQ_TAB (SALAD87)
+DeviceDetails = $27CE
+
+;; The number of colors for the background: a word.
+DeviceBackgrounds = $27D0
+
+;; The effects of text that there are, <TextEffect>: a word.
+DeviceEffects = $27D2
+
+;; The number of planes: a word.
+DevicePlanes = $27D6
+
+;; 1 when the colors go through a palette, or 0: a word.
+DeviceHasPalette = $27D8
+
+;; The most points of a call: a word.
+DeviceMostPoints = $27EA
+
+;; Whether drawing keeps to a rectangle: a word.
+DeviceClips = $27F4
+
+;; What `v_opnwk` answers about the screen: 45 words. The first is the number of its last column.
+;; Also: DEV_TAB (SALAD87)
+DeviceTable = $2828
+
+;; The number of the screen's last line, <DeviceTable>'s second word.
+LastLine = $282A
+
+;; The width of a pixel in thousandths of a millimeter: a word.
+PixelWidth = $282E
+
+;; The height of a pixel in thousandths of a millimeter: a word.
+PixelHeight = $2830
+
+;; The number of sizes of text: a word.
+DeviceTextSizes = $2832
+
+;; The number of typefaces, of this workstation once a call has started: a word.
+DeviceFaces = $283C
+
+;; The number of colors: a word.
+DeviceColors = $2842
+
+;; 1 for a screen in color, or 0: a word.
+DeviceHasColor = $286E
+
+;; The number of colors to choose from, or 0 for more than 32767: a word.
+DeviceShades = $2876
+
+;; The column of the pointer's hot spot on the screen: a word.
+;; Also: GCURX (SALAD87)
+PointerX = $2882
+
+;; The line of the pointer's hot spot on the screen: a word.
+;; Also: GCURY (SALAD87)
+PointerY = $2884
+
+;; How often the pointer has been hidden without being shown again: a word.
+;; Also: M_HID_CT (SALAD87)
+PointerHides = $2886
+
+;; The mouse's buttons that are down: bit 0 for the left one, and bit 1 for the right one. A word.
+;; Also: MOUSE_BT (SALAD87)
+PointerButtons = $2888
+
+;; The red, green and blue that a program asked for, for each of the 16 colors: 48 words.
+;; Also: REQ_COL (SALAD87)
+RequestedColors = $288A
+
+;; The sizes of text, lines and markers: 15 words, of which `v_opnwk` answers the first 12.
+;; Also: SIZ_TAB (SALAD87)
+DeviceSizes = $28EA
+
+;; The height of the lowest character: a word.
+LowestCharacter = $28EC
+
+;; The width of the widest character: a word.
+WidestCharacter = $28EE
+
+;; The height of the highest character: a word.
+HighestCharacter = $28F0
+
+;; The width of the thinnest line: a word.
+ThinnestLine = $28F2
+
+;; The width of the thickest line: a word.
+ThickestLine = $28F6
+
+;; The width of the smallest marker: a word.
+NarrowestMarker = $28FA
+
+;; The height of the smallest marker: a word.
+LowestMarker = $28FC
+
+;; The height of the largest marker: a word.
+HighestMarker = $2900
+
+;; The key or button of the call for input: a word.
+InputCharacter = $2908
+
+;; How the choice device answers, <InputMode>: a word.
+ChoiceMode = $290A
+
+;; The workstation of the call: a long.
+;; Also: CUR_WORK (SALAD87)
+CurrentWorkstation = $290C
+
+;; The font that a new workstation starts with: a long.
+;; Also: DEF_FONT (SALAD87)
+DefaultFont = $2910
+
+;; The first fonts of the lists to look through: longs, up to one of 0.
+;; Also: FONT_RING (SALAD87)
+FontLists = $2914
+
+;; <FontLists>'s second: the fonts whose headers were copied to memory.
+MiddleFonts = $2918
+
+;; <FontLists>'s third: the fonts that the workstation has loaded.
+LoadedFonts = $291C
+
+;; <FontLists>'s fourth, 0.
+FontListsEnd = $2920
+
+;; The number of typefaces in the lists, without loaded ones: a word.
+;; Also: FONT_COUNT (SALAD87)
+FontCount = $2924
+
+;; The width of the lines that <RoundHalves> is for, or -1: a word.
+RoundWidth = $2926
+
+;; How the locator answers, <InputMode>: a word.
+LocatorMode = $2928
+
+;; The words in <RoundHalves>: a word.
+RoundLines = $292A
+
+;; For each line from the middle of a wide line's round end, half its width: words.
+RoundHalves = $292C
+
+;; How the keyboard answers, <InputMode>: a word.
+StringMode = $297C
+
+;; How the valuator answers, <InputMode>: a word.
+ValuatorMode = $297E
+
+;; The mouse's buttons: the left one in bit 0 and the right one in bit 1. Bit 5 is set when it has moved, bit 6 when the
+;; left button has changed, and bit 7 when the right one has: a byte.
+;; Also: CUR_MS_STAT (SALAD87)
+MouseState = $2980
+
+;; How often the text cursor has been hidden without being shown again: a word.
+;; Also: V_HID_CNT (SALAD87)
+CursorHides = $2982
+
+;; The column where the next vertical blanking draws the pointer: a word.
+;; Also: CUR_X (SALAD87)
+NewPointerX = $2984
+
+;; The line where the next vertical blanking draws the pointer: a word.
+;; Also: CUR_Y (SALAD87)
+NewPointerY = $2986
+
+;; Not 0 when the next vertical blanking is to draw the pointer in its new place: a byte.
+;; Also: CUR_FLAG (SALAD87)
+PointerMoved = $2988
+
+;; Not 0 while the vertical blanking isn't to draw the pointer, as while its form changes: a byte.
+;; Also: MOUSE_FLAG (SALAD87)
+PointerIsBusy = $2989
+
+;; <CallGemdosFromC>'s return address: a long.
+VdiReturn = $298A
+
+;; The text cursor's column that ESC j keeps: a word.
+;; Also: V_SAV_XY (SALAD87)
+SavedColumn = $298E
+
+;; The text cursor's row that ESC j keeps: a word.
+SavedRow = $2990
+
+;; The number of lines that were saved from under the pointer: a word.
+;; Also: SAVE_LEN (SALAD87)
+PointerSaveLines = $2992
+
+;; The address on the screen of what was saved from under the pointer: a long.
+;; Also: SAVE_ADDR (SALAD87)
+PointerSavePlace = $2994
+
+;; What <PointerSave> holds (<POINTER_IS_SAVED>, <POINTER_IS_WIDE>): bits of a byte.
+;; Also: SAVE_STAT (SALAD87)
+PointerSaveState = $2998
+
+;; The piece of the screen that is under the pointer: room for four planes of 16 longs.
+;; Also: SAVE_AREA (SALAD87)
+PointerSave = $299A
+
+;; A program's routine for each tick of the timer, which <VdiTimer> calls: a long.
+;; Also: USER_TIM (SALAD87)
+UserTimer = $2A9A
+
+;; The timer's routine from before, to which <VdiTimer> goes on: a long.
+;; Also: NEXT_TIM (SALAD87)
+NextTimer = $2A9E
+
+;; A program's routine for a change of the mouse's buttons: a long.
+;; Also: USER_BUT (SALAD87)
+UserButton = $2AA2
+
+;; A program's routine that draws the pointer: a long.
+;; Also: USER_CUR (SALAD87)
+UserPointer = $2AA6
+
+;; A program's routine for a movement of the mouse: a long.
+;; Also: USER_MOT (SALAD87)
+UserMotion = $2AAA
+
+;; The lines of a character on the text screen: a word.
+;; Also: V_CEL_HT (SALAD87)
+CellHeight = $2AAE
+
+;; The number of the text screen's last column: a word.
+;; Also: V_CEL_MX (SALAD87)
+LastColumn = $2AB0
+
+;; The number of the text screen's last row: a word.
+;; Also: V_CEL_MY (SALAD87)
+LastRow = $2AB2
+
+;; The bytes from a row of text to the next: a word.
+;; Also: V_CEL_WR (SALAD87)
+RowBytes = $2AB4
+
+;; The color of the text screen's background: a word.
+;; Also: V_COL_BG (SALAD87)
+TextBackColor = $2AB6
+
+;; The color of the text screen's characters: a word.
+;; Also: V_COL_FG (SALAD87)
+TextColor = $2AB8
+
+;; The text cursor's address on the screen: a long.
+;; Also: V_CUR_AD (SALAD87)
+CursorPlace = $2ABA
+
+;; The bytes from the screen's start to the text screen's first row: a word.
+;; Also: V_CUR_OF (SALAD87)
+TextOffset = $2ABE
+
+;; The text cursor's column: a word.
+;; Also: V_CUR_XY (SALAD87)
+CursorColumn = $2AC0
+
+;; The text cursor's row: a word.
+CursorRow = $2AC2
+
+;; The vertical blankings between two changes of the blinking text cursor: a byte.
+;; Also: V_PERIOD (SALAD87)
+BlinkPeriod = $2AC4
+
+;; The vertical blankings until the next change of the text cursor: a byte.
+;; Also: V_CUR_CT (SALAD87)
+BlinkCount = $2AC5
+
+;; The address of the pictures of the text screen's characters: a long.
+;; Also: V_FNT_AD (SALAD87)
+TextFontData = $2AC6
+
+;; The last character that the text screen's font has: a word.
+;; Also: V_FNT_ND (SALAD87)
+TextFontLast = $2ACA
+
+;; The first character that the text screen's font has: a word.
+;; Also: V_FNT_ST (SALAD87)
+TextFontFirst = $2ACC
+
+;; The bytes across the pictures of the text screen's font: a word.
+;; Also: V_FNT_WD (SALAD87)
+TextFontWidth = $2ACE
+
+;; The pixels across the screen: a word.
+;; Also: V_REZ_HZ (SALAD87)
+ScreenWidth = $2AD0
+
+;; The address of the table that has the place of each character in the text screen's font: a long.
+;; Also: V_OFF_AD (SALAD87)
+TextFontPlaces = $2AD2
+
+;; The state of the text screen (<TextFlag>): a byte.
+TextFlags = $2AD6
+
+;; What `Cursconf`'s function 6 sets, and what <BlinkCount> starts from after a character is written, when it isn't 0: a
+;; byte.
+CursorDelay = $2AD7
+
+;; The lines of the screen: a word.
+;; Also: V_REZ_VT (SALAD87)
+ScreenHeight = $2AD8
+
+;; The bytes from a line of the screen to the next: a word.
+;; Also: BYTES_LIN (SALAD87)
+LineBytes = $2ADA
+
+;; The screen's planes: a word.
+;; Also: PLANES (SALAD87)
+ScreenPlanes = $2ADC
+
+;; The bytes across the screen, for drawing: a word.
+;; Also: WIDTH (SALAD87)
+FormBytes = $2ADE
+
+;; The call's control array: a long.
+;; Also: CONTRL (SALAD87)
+CallControl = $2AE0
+
+;; The call's input of words: a long.
+;; Also: INTIN (SALAD87)
+IntegerInput = $2AE4
+
+;; The call's input of points: a long.
+;; Also: PTSIN (SALAD87)
+PointInput = $2AE8
+
+;; Where the call's answer of words goes: a long.
+;; Also: INTOUT (SALAD87)
+IntegerOutput = $2AEC
+
+;; Where the call's answer of points goes: a long.
+;; Also: PTSOUT (SALAD87)
+PointOutput = $2AF0
+
+;; Not 0 when the color to draw in has its bit of plane 0 set: a word.
+;; Also: COLBIT0 (SALAD87)
+ColorBit0 = $2AF4
+
+;; The same for plane 1.
+;; Also: COLBIT1 (SALAD87)
+ColorBit1 = $2AF6
+
+;; The same for plane 2.
+;; Also: COLBIT2 (SALAD87)
+ColorBit2 = $2AF8
+
+;; The same for plane 3.
+;; Also: COLBIT3 (SALAD87)
+ColorBit3 = $2AFA
+
+;; 0 for a line that another follows from its last pixel, and not 0 otherwise. Drawn with exclusive or, a line with 0
+;; leaves that pixel out, which the next would invert back. A word.
+;; Also: LSTLIN (SALAD87)
+IsLastLine = $2AFC
+
+;; The pattern to draw a line with: a word.
+;; Also: LNMASK (SALAD87)
+LineMask = $2AFE
+
+;; How to draw, <WriteModes>: a word.
+;; Also: WMODE (SALAD87)
+WriteMode = $2B00
+
+;; A drawing's first column: a word.
+X1 = $2B02
+
+;; A drawing's first line: a word.
+Y1 = $2B04
+
+;; A drawing's last column: a word.
+X2 = $2B06
+
+;; A drawing's last line: a word.
+Y2 = $2B08
+
+;; The address of the pattern to fill with: a long.
+;; Also: PATPTR (SALAD87)
+PatternPlace = $2B0A
+
+;; The bits of a line's number that count in the pattern: a word.
+;; Also: PATMSK (SALAD87)
+PatternMask = $2B0E
+
+;; Not 0 when the pattern has words for each of the planes: a word.
+;; Also: MFILL (SALAD87)
+PatternPlanes = $2B10
+
+;; Not 0 when drawing keeps to the rectangle that follows: a word.
+;; Also: CLIP (SALAD87)
+Clips = $2B12
+
+;; The first column to draw in: a word.
+;; Also: XMINCL (SALAD87)
+ClipLeft = $2B14
+
+;; The first line to draw in: a word.
+;; Also: YMINCL (SALAD87)
+ClipTop = $2B16
+
+;; The last column to draw in: a word.
+;; Also: XMAXCL (SALAD87)
+ClipRight = $2B18
+
+;; The last line to draw in: a word.
+;; Also: YMAXCL (SALAD87)
+ClipBottom = $2B1A
+
+;; The fractions that add up while text is scaled: a word. The VDI's own text starts with $7FFF, and programs are told
+;; to start with $8000.
+;; Also: XDDA (SALAD87)
+ScaleSum = $2B1C
+
+;; What each pixel of scaled text adds to <ScaleSum>: a word.
+;; Also: DDAINC (SALAD87)
+ScaleStep = $2B1E
+
+;; Not 0 when text is made larger, 0 when it is made smaller: a word.
+;; Also: SCALDIR (SALAD87)
+ScalesUp = $2B20
+
+;; Not 0 when all characters of the font are equally wide: a word.
+;; Also: MONO (SALAD87)
+IsMonospaced = $2B22
+
+;; The column of the character in the font's picture: a word.
+;; Also: SOURCEX (SALAD87)
+SourceX = $2B24
+
+;; The line of the character in the font's picture: a word.
+;; Also: SOURCEY (SALAD87)
+SourceY = $2B26
+
+;; The column of the character on the screen: a word.
+;; Also: DESTX (SALAD87)
+TextX = $2B28
+
+;; The line of the character on the screen: a word.
+;; Also: DESTY (SALAD87)
+TextY = $2B2A
+
+;; The width of the character: a word.
+;; Also: DELX (SALAD87)
+TextWidth = $2B2C
+
+;; The height of the character: a word.
+;; Also: DELY (SALAD87)
+TextHeight = $2B2E
+
+;; The address of the font's picture: a long.
+;; Also: FBASE (SALAD87)
+FontData = $2B30
+
+;; The bytes across the font's picture: a word.
+;; Also: FWIDTH (SALAD87)
+FontBytes = $2B34
+
+;; The effects of the text, <TextEffect>: a word.
+;; Also: STYLE (SALAD87)
+TextEffects = $2B36
+
+;; The pattern that light text is thinned with: a word.
+;; Also: LITEMASK (SALAD87)
+LightMask = $2B38
+
+;; The pattern whose bits say on which lines slanted text moves by a pixel: a word.
+;; Also: SKEWMASK (SALAD87)
+SkewMask = $2B3A
+
+;; The pixels that thick text is wider: a word.
+;; Also: WEIGHT (SALAD87)
+ThickPixels = $2B3C
+
+;; What slanted text needs to the right, above its base line: a word.
+;; Also: ROFF (SALAD87)
+SkewRight = $2B3E
+
+;; What slanted text needs to the left, below its base line: a word.
+;; Also: LOFF (SALAD87)
+SkewLeft = $2B40
+
+;; Not 0 when text is scaled: a word.
+;; Also: SCALE (SALAD87)
+Scales = $2B42
+
+;; The angle that text is turned by, in tenths of a degree: 0, 900, 1800, 2700, or by a fault of <SetTextAngle> 3600. A
+;; word.
+;; Also: CHUP (SALAD87)
+TextAngle = $2B44
+
+;; The color of the text: a word.
+;; Also: TEXTFG (SALAD87)
+TextFront = $2B46
+
+;; The address of two buffers in which text gets its effects: a long.
+;; Also: SCRTCHP (SALAD87)
+EffectBuffer = $2B48
+
+;; The bytes from <EffectBuffer>'s address to the second buffer: a word.
+;; Also: SCRPT2 (SALAD87)
+EffectBuffer2 = $2B4C
+
+;; The color of the text's background: a word.
+;; Also: TEXTBG (SALAD87)
+TextBack = $2B4E
+
+;; Not 0 when `Copy raster form` is to turn a form of one plane into colors: a word.
+;; Also: COPYTRAN (SALAD87)
+CopiesTransparent = $2B50
+
+;; The routine that a contour fill calls now and then, when it comes to its queue's end, and that ends the fill with an
+;; answer that isn't 0: a long.
+;; Also: SEEDABORT (SALAD87)
+FillAbort = $2B52
+
+;; The ten routines that depend on the blitter, which <SetBlitterUse> chooses: the one that draws a character of the
+;; text screen. Longs.
+DrawCharacterRoutine = $2B56
+
+;; The routine that moves the text screen's rows up.
+ScrollUpRoutine = $2B5A
+
+;; The routine that moves the text screen's rows down.
+ScrollDownRoutine = $2B5E
+
+;; The routine that clears a rectangle of the text screen.
+ClearCellsRoutine = $2B62
+
+;; The routine that copies a rectangle of pixels.
+CopyFormRoutine = $2B66
+
+;; The routine that draws a text whose characters start at a byte.
+DrawFastTextRoutine = $2B6A
+
+;; The routine that fills a rectangle.
+DrawRectangleRoutine = $2B6E
+
+;; The routine that draws a vertical line.
+DrawLineRoutine = $2B72
+
+;; The routine that draws a horizontal line.
+DrawRowRoutine = $2B76
+
+;; The routine that draws a character of the VDI's text.
+DrawTextRoutine = $2B7A
+
+;; The address of <WithBlitter>: a long.
+BlitterRoutines = $2B7E
+
+;; The address of <WithoutBlitter>: a long.
+PlainRoutines = $2B82
+
+;; Bit 0 is set when the blitter is in use: a word.
+UsesBlitter = $2B86
+
+;; The screen's workstation, which the others follow.
+FirstWorkstation = $3BAA
+
+;; A copy of <Font8x8>'s header.
+MiddleFont = $52CA
+
+;; A copy of <Font8x16>'s header.
+LargeFont = $5626

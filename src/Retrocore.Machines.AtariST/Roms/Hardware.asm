@@ -68,6 +68,62 @@ HIGH_RESOLUTION = 2
 ;; <Resolution>'s bits.
 RESOLUTION_BITS = $03
 
+;; The blitter's 16 words of the half-tone, by the target's lines.
+BlitterHalftone = $FFFF8A00
+
+;; What leads from a word of the blitter's source to the next: a word.
+BlitterSourceStep = $FFFF8A20
+
+;; What leads from the last word of a line of the blitter's source to the next line: a word.
+BlitterSourceSkip = $FFFF8A22
+
+;; The address of the blitter's source: a long.
+BlitterSource = $FFFF8A24
+
+;; The bits that the blitter writes of the first word of a line: a word.
+BlitterFirstMask = $FFFF8A28
+
+;; The bits that the blitter writes of the words between the first and the last: a word.
+BlitterMiddleMask = $FFFF8A2A
+
+;; The bits that the blitter writes of the last word of a line: a word.
+BlitterLastMask = $FFFF8A2C
+
+;; What leads from a word of the blitter's target to the next: a word.
+BlitterTargetStep = $FFFF8A2E
+
+;; What leads from the last word of a line of the blitter's target to the next line: a word.
+BlitterTargetSkip = $FFFF8A30
+
+;; The address of the blitter's target: a long.
+BlitterTarget = $FFFF8A32
+
+;; The words of a line that the blitter writes: a word.
+BlitterColumns = $FFFF8A36
+
+;; The lines that the blitter still has to write: a word.
+BlitterLines = $FFFF8A38
+
+;; What the blitter takes as its source, <BLITTER_HALFTONE> and <BLITTER_SOURCE>: a byte.
+BlitterInput = $FFFF8A3A
+
+;; <BlitterInput>: the half-tone. With <BLITTER_SOURCE> it masks the source, and with neither all bits are 1.
+BLITTER_HALFTONE = $01
+
+;; <BlitterInput>: the words from <BlitterSource>.
+BLITTER_SOURCE = $02
+
+;; How the blitter combines the source and the target, one of 16 rules (<LogicRules>): a byte.
+BlitterRule = $FFFF8A3B
+
+;; The blitter's state: a byte. Bit 7 starts it, and is set while it works; with bit 6 it keeps the bus until it is
+;; done; with bit 5 the skewed source says which line of the half-tone counts, instead of bits 0 to 3.
+BlitterControl = $FFFF8A3C
+
+;; How far the blitter moves its source to the right, 0 to 15: a byte. Bit 7 has it read a word more at the start of
+;; each line, and bit 6 a word less at the end.
+BlitterSkew = $FFFF8A3D
+
 ;; What <DmaMode> has selected: a register of the floppy controller, or the count of sectors. A word.
 DmaData = $FFFF8604
 

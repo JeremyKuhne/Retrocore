@@ -84,7 +84,8 @@ palmode = $0448
 ;; The resolution to take when a color monitor replaces a monochrome one: a byte.
 defshiftmd = $044A
 
-;; A copy of the Shifter's resolution: 0 is 320 by 200, 1 is 640 by 200 and 2 is 640 by 400: a word.
+;; A copy of the Shifter's resolution: 0 is 320 by 200, 1 is 640 by 200 and 2 is 640 by 400: a word,
+;; whose first byte has it.
 sshiftmd = $044C
 
 ;; The address of the screen that TOS draws on: a long.

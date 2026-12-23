@@ -48,7 +48,9 @@ public interface IRepairableVolume : IEditableVolume, ISectorVolume
     /// <returns>The new image, on which the file reads as it did.</returns>
     /// <exception cref="FileNotFoundException">The volume has no such file.</exception>
     /// <exception cref="InvalidDataException">The volume or the file is damaged.</exception>
-    /// <exception cref="IOException">The file or the image is locked, or there is no room for the copy.</exception>
+    /// <exception cref="IOException">
+    ///  The image is locked, or on some systems the file is, or there is no room for the copy.
+    /// </exception>
     /// <exception cref="NotSupportedException">The file is stored in a way Retrocore does not read.</exception>
     byte[] Separate(string path);
 }

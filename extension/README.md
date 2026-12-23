@@ -2013,9 +2013,9 @@ the statement that called it; it shows **BASIC: ready** at the prompt.
   TI BASIC has, one too big being the biggest, as after its NUMBER TOO BIG; RND and EOF are refused in one, and a
   condition is a number, as IF's is.
 - **TI Extended BASIC** (version 110) runs from its cartridge, which a launch's `cartridge` names; `basic` then runs a
-  program in it, and a file without a dialect of its own is taken as its. A line has any number of statements between
-  `::`, and those after THEN and ELSE are part of the IF. In a subprogram the BASIC frame has the subprogram's variables,
-  functions and loops, and a parameter that shares the caller's variable changes that when it is set. **Step Over** runs
+  program in it, unless the file is TI BASIC's. A line has any number of statements between
+  `::`, and the one right after THEN or ELSE is part of the IF. In a subprogram the BASIC frame has the subprogram's
+  variables, functions and loops, its caller's frame has the caller's, and a parameter that shares the caller's variable changes that when it is set. **Step Over** runs
   a CALL without stopping in its subprogram, and **Step Out** runs to the statement after the CALL. An error has the
   code CALL ERR gives, and one that ON ERROR takes counts as handled. A main program that runs into a SUB ends there.
 

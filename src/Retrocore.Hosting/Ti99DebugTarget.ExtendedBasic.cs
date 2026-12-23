@@ -37,11 +37,17 @@ internal sealed partial class Ti99DebugTarget
     private const ushort ExtendedRun = 0x6502;
     private const ushort ExtendedContinue = 0x652A;
 
-    // In GROM, the program's end, a BREAK's or CLEAR's place being kept for CONTINUE, and the way from an error back to
-    // the prompt, which undoes the CALLs in progress.
+    // In GROM, the program's end, a BREAK's or CLEAR's place being kept for CONTINUE, a warning with its message
+    // found, and the way from an error or a warning that stops the program back to the prompt, which drops the calls in
+    // progress.
     private const ushort ExtendedEnd = 0xA0DF;
     private const ushort ExtendedBreak = 0xA12B;
+    private const ushort ExtendedWarning = 0x6D12;
     private const ushort ExtendedToCommands = 0x6D44;
+
+    // The flags ON WARNING sets, and that of ON WARNING STOP.
+    private const int ExtendedFlags = 0x8345;
+    private const byte WarningStops = 0x04;
 
     // The message found for an error, its code, the message that needs I/O ERROR's digits, and ON ERROR's line, or 0,
     // in VDP RAM.
@@ -68,7 +74,8 @@ internal sealed partial class Ti99DebugTarget
         {
             [ExtendedStop - CartridgeRom] = "STOP",
             [ExtendedEnd] = "PRGEND",
-            [ExtendedBreak] = BasicRom.Breakpoint
+            [ExtendedBreak] = BasicRom.Breakpoint,
+            [ExtendedWarning] = BasicRom.UnhookedError
         });
 
     // Whether the cartridge is the Extended BASIC whose places these are, with the console's hooks known.
@@ -88,36 +95,58 @@ internal sealed partial class Ti99DebugTarget
         get
         {
             if (!InExtendedBasic) { return null; }
-            List<(int, int, string)> calls = [];
-            int bottom = Word(ValueStackBase);
-            for (int item = BasicStack; item > bottom && item < Tms9918.VideoMemorySize;)
-            {
-                switch (BasicPeek((ushort)(item + 2)))
-                {
-                    case GosubMark:
-                        Add(item + 4, "GOSUB");
-                        item -= StackItem;
-                        break;
-                    case CallMark:
-                        item -= StackItem;
-                        Add(item, "CALL");
-                        item -= StackItem;
-                        break;
-                    case ForMark:
-                        item -= ExtendedForSize;
-                        break;
-                    default:
-                        item -= StackItem;
-                        break;
-                }
-            }
-
+            (List<(int, int, string)> calls, _) = ExtendedCalls();
             return calls;
-
-            // The text pointer is past the character after the call: a :: or the line's end after a CALL.
-            void Add(int place, string kind) =>
-                calls.Add((LineAt(Word(place + 2) - 2), Word(place) - 2, kind));
         }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Each of Extended BASIC's subprograms has a symbol table, and a CALL's items keep the caller's.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<BasicScope>? BasicScopes => InExtendedBasic ? ExtendedCalls().Scopes : null;
+
+    // The calls on the value stack, and the variables of the running statement and of each CALL's caller.
+    private (List<(int Line, int TextPointer, string Kind)> Calls, List<BasicScope> Scopes) ExtendedCalls()
+    {
+        List<(int, int, string)> calls = [];
+        List<BasicScope> scopes =
+        [
+            new(Word(TiBasicDialect.SymbolTable), Frame: 0, BasicStack, BasicMemory)
+        ];
+
+        int bottom = Word(ValueStackBase);
+        for (int item = BasicStack; item > bottom && item < Tms9918.VideoMemorySize;)
+        {
+            switch (BasicPeek((ushort)(item + 2)))
+            {
+                case GosubMark:
+                    Add(item + 4, "GOSUB");
+                    item -= StackItem;
+                    break;
+                case CallMark:
+                    item -= StackItem;
+                    Add(item, "CALL");
+                    int table = Word(item + 4);
+                    item -= StackItem;
+                    scopes.Add(new(table, calls.Count, item, new TiSymbolTableMemory(BasicMemory, table)));
+                    break;
+                case ForMark:
+                    item -= ExtendedForSize;
+                    break;
+                default:
+                    item -= StackItem;
+                    break;
+            }
+        }
+
+        return (calls, scopes);
+
+        // The text pointer is past the character after the call: a :: or the line's end after a CALL.
+        void Add(int place, string kind) =>
+            calls.Add((LineAt(Word(place + 2) - 2), Word(place) - 2, kind));
     }
 
     // Adds Extended BASIC's hooks when the cartridge is the one they are for.
@@ -142,7 +171,13 @@ internal sealed partial class Ti99DebugTarget
     // A place in the cartridge: in its GROMs, or in its ROM from the ROM's start.
     private ushort ExtendedPlace(ushort pc)
     {
-        if (pc == Stepper.GplFetch && Stepper.GromAddress is >= ConsoleRomEnd and ushort address) { return address; }
+        if (pc == Stepper.GplFetch && Stepper.GromAddress is >= ConsoleRomEnd and ushort address)
+        {
+            // A warning is a place only when it stops a program.
+            bool stops = BasicPeek(TiBasicDialect.ProgramRuns) != 0 && (BasicPeek(ExtendedFlags) & WarningStops) != 0;
+            return address == ExtendedWarning && !stops ? Elsewhere : address;
+        }
+
         return pc is >= CartridgeRom and < CartridgeRom + CartridgeHalf ? (ushort)(pc - CartridgeRom) : Elsewhere;
     }
 
@@ -157,13 +192,16 @@ internal sealed partial class Ti99DebugTarget
             : (BasicCurrentLine, address);
     }
 
-    // The error whose message has been found, with the code CALL ERR gives.
+    // The error whose message has been found, with the code CALL ERR gives. ON ERROR takes no warning.
     private (int Code, string Message, bool Handled) ExtendedBasicError()
     {
         int message = Word(ExtendedMessage);
         string text = Message(message);
         if (message == ExtendedIoMessage) { text = $"{text} {IoErrorDigits()}"; }
-        bool handled = BasicPeek(TiBasicDialect.ProgramRuns) != 0 && Word(ExtendedErrorLine) != 0;
+        bool handled = BasicPlace((ushort)ProgramCounter) != ExtendedWarning
+            && BasicPeek(TiBasicDialect.ProgramRuns) != 0
+            && Word(ExtendedErrorLine) != 0;
+
         return (BasicPeek(ExtendedErrorCode), text, handled);
     }
 }

@@ -97,11 +97,12 @@ internal sealed partial class Ti99DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   TI BASIC is always the menu's first item, and Extended BASIC's cartridge the second; the title screen takes
-    ///   any key.
+    ///   TI BASIC is always the menu's first item, and Extended BASIC's cartridge the second, which a file that names
+    ///   neither is taken for; the title screen takes any key.
     ///  </para>
     /// </remarks>
-    public override char BasicPromptKey => _hasExtendedBasic ? '2' : '1';
+    public override char BasicPromptKey(BasicDialect? dialect) =>
+        _hasExtendedBasic && dialect is null or TiExtendedBasicDialect ? '2' : '1';
 
     /// <inheritdoc/>
     public override bool BasicRomInMemory => true;
@@ -268,6 +269,8 @@ internal sealed partial class Ti99DebugTarget
         BasicPoke(SubroutineStack, EmptyStack);
         if (InExtendedBasic)
         {
+            // Extended BASIC's functions run in the second bank, and its GPL expects the first.
+            _machine.Cartridge?.Write(CartridgeRom, 0);
             SetWord(GplAddressRegister, ExtendedToCommands);
         }
         else

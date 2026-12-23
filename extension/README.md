@@ -2,7 +2,7 @@
 
 Native Retrocore assembly highlighting, language features and source debugging on
 the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer and its
-Brazilian and Mexican clones, the Dragon 32, 64 and 200, the Commodore PET 2001 and 4032, the Commodore VIC-20, the
+Brazilian and Mexican clones, the Dragon 32, 64, 200 and 200-E, the Commodore PET 2001 and 4032, the Commodore VIC-20, the
 Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the Atari
 ST, Mega ST and STE, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the IMSAI 8080, the Ohio Scientific Model 400, the
 Kaypro II and 4, the Apple IIgs, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus and SE, the
@@ -176,7 +176,7 @@ machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, Ap
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, Apple-1, the TRS-80 Color Computer,
 Color Computer 2 and Color Computer 3, the CP 400, MX-1600, Color 64, CD-6809, Micro-SEP 1600 and Micro-SEP Model 3,
-the Dragon 32, Dragon 64, Tano Dragon 64 and Dragon 200, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET
+the Dragon 32, Dragon 64, Tano Dragon 64, Dragon 200 and Dragon 200-E, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET
 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model
 A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the Atari ST, Mega ST and STE, the
 MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
@@ -1433,10 +1433,10 @@ from the SDK's sources without a dump. It takes the options above but `colorBasi
 
 `"machine": "dragon"` debugs a Dragon, a Color Computer relative with a parallel printer port and,
 except on the Tano, a PAL display, in the same way. `model` is `dragon64`, the default, `dragon32`, `tano64` (the 64 for
-NTSC) or `dragon200`. It takes `cpu`, `cartridge` (a ROM image or a `.dgn` file), `autostart`, `cassette`,
+NTSC), `dragon200` or `dragon200e`, which has Spanish letters. It takes `cpu`, `cartridge` (a ROM image or a `.dgn` file), `autostart`, `cassette`,
 `fastCassette`, `sound`, on the Dragon 32 `ramKilobytes` (32 or 64), and on the Tano `artifacts`. `disks` (`.vdk`, `.dsk`,
 `.jvc` or `.dmk`) puts a disk controller in the cartridge port, whose DOS `dragonDos` or `dosRom` picks. Its
-ROMs are the SDK's sources `DragonBasic.asm` and `DragonDos.asm`, or MAME's dumps (`roms`); SuperDOS needs its dump. `basic` runs a `.dragonbasic.bas` file on the [BASIC thread](#the-basic-thread). See the [Dragon guide](../docs/Dragon.md).
+ROMs are the SDK's sources `DragonBasic.asm`, `CharacterGenerator.asm` (the 200-E's) and `DragonDos.asm`, or MAME's dumps (`roms`); SuperDOS needs its dump. `basic` runs a `.dragonbasic.bas` file on the [BASIC thread](#the-basic-thread). See the [Dragon guide](../docs/Dragon.md).
 
 ## Debugging on the ColecoVision
 

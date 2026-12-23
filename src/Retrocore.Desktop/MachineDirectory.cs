@@ -50,6 +50,7 @@ internal static class MachineDirectory
             One("dragon64", "Dragon 64", "6809, 64 KB", "dragon data"),
             One("tano64", "Tano Dragon 64", "6809, 64 KB, from the United States", ""),
             One("dragon200", "Dragon 200", "6809, 64 KB, from Spain", "eurohard"),
+            One("dragon200e", "Dragon 200-E", "6809, 64 KB, from Spain, with Spanish letters", "eurohard"),
             One("cp400", "CP 400", "6809, 64 KB, from Brazil", "prologica\ncoco"),
             One("mx1600", "MX-1600", "6809, 64 KB, from Brazil", "dynacom\ncoco"),
             One("color64", "Color 64", "6809, 64 KB, from Brazil", "lz\ncoco"),

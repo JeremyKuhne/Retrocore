@@ -32,6 +32,7 @@ public sealed class CocoBoard
         CocoModel.Dragon64 => Dragon64,
         CocoModel.Tano64 => Tano64,
         CocoModel.Dragon200 => Dragon200,
+        CocoModel.Dragon200E => Dragon200E,
         CocoModel.Coco3 => Coco3,
         CocoModel.Cp400 => Cp400,
         CocoModel.Mx1600 => Mx1600,
@@ -187,6 +188,19 @@ public sealed class CocoBoard
     public static CocoBoard Dragon200 { get; } = Pal64("Dragon 200");
 
     /// <summary>
+    ///  Gets the Dragon 200-E's board: the Dragon 200's, with its characters in a ROM under the VDG and a Spanish
+    ///  keyboard.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   No drawing of it was found. go4retro traced the character ROM's board from photographs, in <i>Expanding the
+    ///   MC6847: Deciphering the Interface, Part 2</i> (2024); <see cref="CocoVideo"/> has what it does. The keyboard's
+    ///   matrix is the Dragon's, which its BASIC reads by other tables; <see cref="CocoKeyboard"/> has its keys.
+    ///  </para>
+    /// </remarks>
+    public static CocoBoard Dragon200E { get; } = Pal64("Dragon 200-E", spanish: true);
+
+    /// <summary>
     ///  Gets the machine's name.
     /// </summary>
     public required string Name { get; init; }
@@ -289,6 +303,11 @@ public sealed class CocoBoard
     /// </remarks>
     public bool IsDragon64 { get; init; }
 
+    /// <summary>
+    ///  Gets whether the machine is the Dragon 200-E, with its Spanish keyboard and the ROM its characters come from.
+    /// </summary>
+    public bool IsSpanishDragon { get; init; }
+
     private static CocoBoard Clone(string name, string set, int color, int extended, bool palM, bool highRom = false) => new()
     {
         Name = name,
@@ -301,7 +320,7 @@ public sealed class CocoBoard
         HighRom = highRom
     };
 
-    private static CocoBoard Pal64(string name) => new()
+    private static CocoBoard Pal64(string name, bool spanish = false) => new()
     {
         Name = name,
         TimeRate = Dragon32.TimeRate,
@@ -309,6 +328,7 @@ public sealed class CocoBoard
         DigitRowsFirst = true,
         ParallelPrinter = true,
         IsDragon = true,
-        IsDragon64 = true
+        IsDragon64 = true,
+        IsSpanishDragon = spanish
     };
 }

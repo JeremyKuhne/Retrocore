@@ -107,6 +107,7 @@ public sealed class DragonBasicThreadTests
     [DataRow(CocoModel.Dragon64, true)]
     [DataRow(CocoModel.Tano64, true)]
     [DataRow(CocoModel.Dragon200, true)]
+    [DataRow(CocoModel.Dragon200E, true)]
     public void StatementsStartWithTheirLines(CocoModel model, bool ram)
     {
         (CocoMachine machine, CocoDebugTarget target) = Boot(model);

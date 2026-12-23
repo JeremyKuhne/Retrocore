@@ -20,17 +20,17 @@ internal sealed partial class AltoDebugTarget
     ///  (Alto <c>.dsk</c> files, as ContrAlto and Salto write them), the first in drive 0; <c>diabloModel</c>, the
     ///  Diablo drives' model: <c>31</c>, two drives, or <c>44</c>, one drive whose removable pack is drive 0 and fixed
     ///  pack drive 1. Without it, or with <c>auto</c>, the drives are the model their packs are for, and 31 before any
-    ///  pack goes in; <c>controlStore</c>: <c>2kRom</c>, ROM0, ROM1 and 1K of RAM, which is the default, <c>1kRom</c>,
-    ///  ROM0 and 1K of RAM, or <c>3kRam</c>, ROM0 and 3K of RAM; <c>ethernet</c>, the Ethernet board and what its
-    ///  cable reaches: <c>none</c>, no board, which is the default, <c>computer</c>, the Altos on this computer that
-    ///  say the same, or <c>network</c>, those on the local network that do; <c>hostAddress</c>, the board's address,
-    ///  1 to 254, or a random one without it; <c>hardDisks</c>, Trident pack images (<c>.dsk80</c> or <c>.dsk300</c>)
-    ///  by drive number; <c>tridentDrives</c>, the Trident drives, 0 to 8, or as many as <c>hardDisks</c> has without
-    ///  it; <c>doverPrinter</c>, whether the machine has the Orbit with a Dover laser printer, which it doesn't
-    ///  without it; and <c>bootKeys</c>, the keys held while the boot button is pressed, here and at a reset, with
-    ///  spaces between them: <c>BS</c>, <c>LF</c>, <c>TOP</c> (the blank key right of BS), <c>MIDDLE</c> (the one
-    ///  right of RETURN), or the character a key but the space bar types without SHIFT. They pick what it boots from,
-    ///  which is drive 0's pack without any.
+    ///  pack goes in; <c>controlStore</c>: <c>2kRom</c>, ROM0, ROM1 and 1K of RAM, which is the Alto II's default,
+    ///  <c>1kRom</c>, ROM0 and 1K of RAM, or <c>3kRam</c>, ROM0 and 3K of RAM; <c>ethernet</c>, the Ethernet board and
+    ///  what its cable reaches: <c>none</c>, no board, which is the default, <c>computer</c>, the Altos on this
+    ///  computer that say the same, or <c>network</c>, those on the local network that do; <c>hostAddress</c>, the
+    ///  board's address, 1 to 254, or a random one without it; <c>hardDisks</c>, Trident pack images (<c>.dsk80</c> or
+    ///  <c>.dsk300</c>) by drive number; <c>tridentDrives</c>, the Trident drives, 0 to 8, or as many as
+    ///  <c>hardDisks</c> has without it; <c>doverPrinter</c>, whether the machine has the Orbit with a Dover laser
+    ///  printer, which it doesn't without it; and <c>bootKeys</c>, the keys held while the boot button is pressed,
+    ///  here and at a reset, with spaces between them: <c>BS</c>, <c>LF</c>, <c>TOP</c> (the blank key right of BS),
+    ///  <c>MIDDLE</c> (the one right of RETURN), or the character a key but the space bar types without SHIFT. They
+    ///  pick what it boots from, which is drive 0's pack without any.
     /// </param>
     /// <param name="connects">
     ///  Whether the Ethernet's cable is connected; a machine that is off doesn't open the network.

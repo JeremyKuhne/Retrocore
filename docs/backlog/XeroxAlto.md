@@ -129,10 +129,10 @@ code.
 
 ## Proposed decisions
 
-1. **One machine first, in its own project.** `Retrocore.Machines.Alto`, with the machine id `alto-ii`: the Alto II
-   XM with 256K words, the 2K ROM configuration (ROM0, ROM1 with Mesa, 1K RAM), two Diablo 31 drives and the
-   Ethernet. The 1K ROM and 3K RAM configurations (the launch's `controlStore`), the Diablo 44, the Trident and the Orbit
-   are options; the Alto I is the launch's `model`.
+1. **One machine first, in its own project.** `Retrocore.Machines.Alto`, with the machine id `alto-ii` (the Alto I's is
+   `alto-i`): the Alto II XM with 256K words, the 2K ROM configuration (ROM0, ROM1 with Mesa, 1K RAM), two Diablo 31
+   drives and the Ethernet. The 1K ROM and 3K RAM configurations (the launch's `controlStore`), the Diablo 44, the
+   Trident and the Orbit are options; the Alto I is the launch's `model`.
 2. **A new processor project for the microcoded engine.** `Retrocore.Cpu.Alto`: the microinstruction format (the
    fields and the F1, F2 and BS values per task, from appendix A; constants for the engine, which
    `AltoMicrocodeDisassembler` and, to come, the microassembler share; `AltoMicrocodeIsa.txt` names the registers
@@ -845,15 +845,16 @@ there.
   network's Executive in the usual order.
 - **Phase 7a, the Alto I** (2026-12-23): the launch's `model` `alto1` (Start Machine's and the Desktop's "Xerox Alto I")
   is an Alto I with 64K words, 1K of ROM and 1K of control RAM, from section 2.3 and the schematics
-  (`AltoI_Schematics.pdf` in the plans repo, whose pages 65 to 71 are the memory interface). `AltoIRom0.mu` is its ROM0,
+  (`AltoI_Schematics.pdf` in the plans repo, whose pages from 65 are the memory interface). `AltoIRom0.mu` is its ROM0,
   version 23, byte-identical: 894 of its words are the Alto II's at other addresses. The rest are for the store in
-  cycle 5, the clock's place in R37, and the traps where the Alto II has its own instructions, and a task 6 that no
-  document describes and nothing here wakes: it moves words between a device and a list of blocks at 520B, like the
-  disk's. `VERS` reads an unprogrammed location of the constant ROM for its ones. The memory waits for cycle 5 to
-  store as well as to fetch, and keeps nothing: a fetch after cycle 6 from an even address reads 0, as does an I/O
-  address that nothing answers. The refresh task's microcode never blocks; the refresh cycle ends its wakeup (sheet
-  65). `DP14`, the dispatch on IR, follows section 3.4's table where the Alto II's doesn't; Xerox's `MadTest` calls it
-  "new" and the Alto II's "old", and completes a pass on both. The Alto I's boots of two packs match ContrAlto 2's as
-  the Alto II's do, but for one thing: ContrAlto's takes the next `MAR<-` in cycle 7 of a reference, where the
-  schematic makes it wait in cycles 3 and 4 only and section 2.3 has an example with it in cycle 6. Bravo, Pinball and
-  Smalltalk-72 show ContrAlto's screens, and `FTP` copies a file from an Alto I to an Alto II.
+  cycle 5, the clock's place in R37, and the traps where the Alto II has its own instructions, and a task 6 that
+  nothing here wakes: it moves words between a device and a list of blocks at 520B, like the disk's. No document
+  describes it; appendix J gives tasks 5 and 6 to a tape controller, but that one's list is at 622B. `VERS` reads an
+  unprogrammed location of the constant ROM for its ones. The memory waits for cycle 5 to store as well as to fetch,
+  and keeps nothing: a fetch after cycle 6 from an even address reads 0, as does an I/O address that nothing answers.
+  The refresh task's microcode never blocks; the refresh cycle ends its wakeup (sheet 65). `DP14`, the dispatch on IR,
+  follows section 3.4's table where the Alto II's doesn't; Xerox's `MadTest` calls it "new" and the Alto II's "old",
+  and completes a pass on both. The Alto I's boots of two packs match ContrAlto 2's as the Alto II's do, but for one
+  thing: ContrAlto's takes the next `MAR<-` in cycle 7 of a reference, where the schematic makes it wait in cycles 3
+  and 4 only and section 2.3 has an example with it in cycle 6. Bravo, Pinball and Smalltalk-72 show ContrAlto's
+  screens, and `FTP` copies a file from an Alto I to an Alto II.

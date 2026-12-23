@@ -62,8 +62,8 @@ public sealed class AltoMouse
     public ushort UtilityIn => (ushort)(0xFFFF & ~MemorySwitch & ~_pressed);
 
     /// <summary>
-    ///  Gets or sets the last value stored into UTILOUT. Reading UTILOUT gives 177777B, as an I/O address no device
-    ///  reads does; the manual doesn't say it can be read back.
+    ///  Gets or sets the last value stored into UTILOUT. Reading UTILOUT gives what an I/O address no device reads
+    ///  does, 177777B or on the Alto I 0; the manual doesn't say it can be read back.
     /// </summary>
     public ushort UtilityOut { get; set; }
 

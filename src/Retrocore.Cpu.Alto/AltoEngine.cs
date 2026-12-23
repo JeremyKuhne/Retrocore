@@ -42,8 +42,8 @@ namespace Retrocore.Cpu.Alto;
 ///   the Alto II. Nothing latches the words. A reference to an even address gets that word in cycle 5 and the odd word
 ///   of the pair in cycle 6; one to an odd address gets the odd word whenever it fetches. An even address's fetch after
 ///   cycle 6 finds nothing driving the memory's bus, whose lines are low true, and so reads 0. A store is written in
-///   cycle 5 only; the manual says that some Alto Is were modified to store a second word, the odd one, in cycle 6, and
-///   this one is. A later store changes nothing, in the I/O page too. The other differences are in the control board's
+///   cycle 5; the manual says that some Alto Is were modified to store a second word, the odd one, in cycle 6, and this
+///   one is. A later store changes nothing, in the I/O page too. The other differences are in the control board's
 ///   PROMs (<see cref="AltoControlProms"/>): <c>ACSOURCE</c> follows section 3.4's table, and <c>SWMODE</c> works in
 ///   any RAM-related task.
 ///  </para>

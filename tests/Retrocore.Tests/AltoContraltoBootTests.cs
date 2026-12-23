@@ -134,7 +134,7 @@ public class AltoContraltoBootTests
         }
 
         UInt128[] common = [.. runs.Keys.Where(recorder.Runs.ContainsKey)];
-        common.Should().HaveCountGreaterThan(1700);
+        common.Should().HaveCountGreaterThan(model == AltoModel.AltoI ? 1700 : 1750);
         common.Where(run => !runs[run].SetEquals(recorder.Runs[run])).Should().BeEmpty("their cycles are the same");
 
         // This machine has no Ethernet board, so its task never runs.

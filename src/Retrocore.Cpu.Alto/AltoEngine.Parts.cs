@@ -135,9 +135,9 @@ public sealed partial class AltoEngine<THost>
     }
 
     /// <summary>
-    ///  Reads <c>&lt;-MD</c> on the Alto I. The even word's drivers are on in cycle 5 alone, the odd word's from cycle
-    ///  6, or for an odd address whenever the reference fetches; an I/O register drives the bus as long as MAR has its
-    ///  address.
+    ///  Reads <c>&lt;-MD</c> on the Alto I. For an even address, that word's drivers are on in cycle 5 alone and the
+    ///  odd word's in cycle 6 alone; for an odd one, the odd word's are on whenever the reference fetches. An I/O
+    ///  register drives the bus as long as MAR has its address.
     /// </summary>
     private ushort ReadAltoIMemoryData()
     {

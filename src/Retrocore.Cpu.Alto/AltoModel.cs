@@ -16,8 +16,8 @@ public enum AltoModel
     AltoII,
 
     /// <summary>
-    ///  The Alto I, of 1973: 64K words of memory with a parity bit, whose words must be taken as they come, and 1K of
-    ///  ROM and 1K of RAM.
+    ///  The Alto I, of 1973: 64K words of memory with a parity bit, that latches none of what it fetches, and 1K of ROM
+    ///  and 1K of RAM.
     /// </summary>
     AltoI,
 }

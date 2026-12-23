@@ -65,7 +65,8 @@ DiskSectorTaskTwin: MAR_ 523, :KsecClearLatches;   Task 5, that nothing wakes, s
 ; words: the next block, a command that goes to the device with F1 = 14B, a word that gets -1 when the block is done,
 ; the interrupts to give then, the count of words, and the buffer, which goes from its last word to its first. F1 = 15B
 ; lets the device pick what comes next, F1 = 16B gives it a word and F1 = 17B takes one. The task is RAM-related: S31
-; and S32 are its count and its block or buffer.
+; and S32 are its count and its block or buffer. The manual's appendix J gives tasks 5 and 6 to a tape controller, but
+; that one's list is at 622B (appendix H).
 ListTask: L_ 0, :ListSaveBlock;
 ;
 ; Task 7, the Ethernet task (7.3).
@@ -227,7 +228,7 @@ EthInputAdvance: EPNTR_ L, L_ T, :EthInputData;
 EthHostLeft: R25_ LLCY8, :EthDestination;          The host address in the left byte.
 EthPostStatus: EPNTR_ L, TASK, :EthPostCount;      EPNTR: the status, microcode byte then 377B.
 EthCountdownWait: ECNTR_ L, EWFCT, :EthCountdown;  EWFCT after TASK: wake at the next tick (7.3).
-EthInputEnd: L_ 377, :EthPost;                     Status 0, input done, or EthOverrun's 2 (ORs above).
+EthInputEnd: L_ 377, :EthPost;                     Status 0, input done (7.1).
 EthCommandDuring: SINK_ R0, TASK, ERBFCT, :EthCommandDispatch; ERBFCT picks the command.
 EthReceiveCountdown: SINK_ R0, EWFCT, :EthCountdown; A transmission waits: back to the countdown.
 EthAwaitPacket: SINK_ R0, :EthCheckAddress;        Resumes at EthCheckAddress when a packet arrives.
@@ -265,7 +266,7 @@ EthHost: L_ MDANDT, BUS=0, :EthHostLeft;           BUS=0 picks EthPromiscuous wh
 EthCompareHost: L_ R25-T, SH=0, :EthMatch;         SH=0 picks EthBroadcast for destination 0.
 EthMatch: SINK_ R0, TASK, SH=0, :EthNotBroadcast;  SH=0 picks EthAccept when it is the host.
 EthReceiveStart: SINK_ R0, TASK, EISFCT, :EthReceiveCountdown; EISFCT: hunt for a packet (7.3).
-EthInputCount: T_ ECNTR-1, BUS=0, :EthInputAdvance; BUS=0 picks EthInputEnd when ECNTR is 0.
+EthInputCount: T_ ECNTR-1, BUS=0, :EthInputAdvance; BUS=0 picks EthOverrun when ECNTR is 0.
 EthInputSave: ECNTR_ L, :EthInputWord;
 EthRandom: L_ R37, :EthRandomShift;                The clock (R37) for the random interval (7.3).
 EthRandomShift: EPNTR_ LLSH1, :EthFetchLoad;       Up, as the clock is in the high bits of R37.

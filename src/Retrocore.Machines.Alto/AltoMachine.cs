@@ -22,8 +22,8 @@ namespace Retrocore.Machines.Alto;
 ///   and the Orbit (<see cref="AltoOrbit"/>) with its Dover printer when it is asked for.
 ///  </para>
 ///  <para>
-///   The control store is the 2K ROM configuration unless the machine is made with another: ROM0, ROM1 with the Mesa
-///   emulator, and 1K of RAM. The ROMs and the constant ROM are assembled from the SDK's source.
+///   The Alto II's control store is the 2K ROM configuration unless the machine is made with another: ROM0, ROM1 with
+///   the Mesa emulator, and 1K of RAM. The ROMs and the constant ROM are assembled from the SDK's source.
 ///  </para>
 ///  <para>
 ///   The Alto I (<see cref="AltoModel.AltoI"/>) has its own ROM0, 1K of RAM and 64K words of memory, and the devices

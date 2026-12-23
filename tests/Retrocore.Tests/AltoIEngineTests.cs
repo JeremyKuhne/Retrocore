@@ -115,7 +115,7 @@ public class AltoIEngineTests
     ///  cycle less than on the Alto II, and one that has stored in cycle 5 is followed by the next in 6.
     /// </summary>
     [TestMethod]
-    public void AbandonedReferenceWaitsForCycleFive()
+    public void AbandonedReferenceCostsACycleLess()
     {
         Abandon(AltoModel.AltoI).Should().Equal(false, false, true, true, false, false);
         Abandon(AltoModel.AltoII).Should().Equal(false, false, true, true, true, false);

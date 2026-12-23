@@ -184,13 +184,13 @@ to hot code (Windows, .NET 11, PowerShell 7.6 or later, Git, and `dotnet-trace` 
 The converter is built from pinned official runtime sources. Training generates fresh SDK DOS disks for the IIe's
 math/string, graphics, active stereo Mockingboard and active Disk II workloads, and assembles the 64's workload
 ([`tools\PgoWorkloads\C64\Training.asm`](../tools/PgoWorkloads/C64/Training.asm), a cartridge with a disk it loads),
-adds the other machines but the CoCo 3, TI-99/4A, Macintosh and Dragon idling at their prompts, runs the JIT application with
-instrumented PGO, and validates nonempty edge/block counts before replacing the profile. The 64 and the 1541 use the ROM
-dumps when they are present and the SDK's builds otherwise, as their launches do; the 64's disk step needs PowerShell
-7.6 or later. The adjacent JSON records provenance. `tools\Update-DesktopPgo.ps1` can also train one custom disk, or any
-launch configuration, independently. Recheck normal-speed behavior before accepting a refreshed profile; training
-throughput alone is not the acceptance test, and check that every machine starts and runs as fast as before: the
-machines share code, so training one can slow another.
+adds the other machines but the CoCo 3, TI-99/4A, IMSAI, Macintosh and Dragon idling at their prompts, runs the JIT
+application with instrumented PGO, and validates nonempty edge/block counts before replacing the profile. The 64 and the
+1541 use the ROM dumps when they are present and the SDK's builds otherwise, as their launches do; the 64's disk step
+needs PowerShell 7.6 or later. The adjacent JSON records provenance. `tools\Update-DesktopPgo.ps1` can also train one
+custom disk, or any launch configuration, independently. Recheck normal-speed behavior before accepting a refreshed
+profile; training throughput alone is not the acceptance test, and check that every machine starts and runs as fast as
+before: the machines share code, so training one can slow another.
 
 ## External files
 

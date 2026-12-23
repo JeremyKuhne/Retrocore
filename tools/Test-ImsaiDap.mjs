@@ -189,7 +189,7 @@ try {
     await request("continue", { threadId: 1 });
     await screen(screen => screen.includes("IMSAI 8080"), "the greeting after RESET");
 
-    // SCS-1, when its image is there, assembles and dumps memory from its terminal.
+    // SCS-1, when its image is there, dumps memory from its terminal.
     if (existsSync(selfContained)) {
         const { start, bytes } = hexBytes(selfContained);
         writeFileSync(image, bytes);

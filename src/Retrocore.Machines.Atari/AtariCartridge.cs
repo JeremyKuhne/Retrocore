@@ -15,8 +15,12 @@ namespace Retrocore.Machines.Atari;
 ///  <para>
 ///   A cartridge drives <c>RD4</c> to map itself at <c>$8000-$9FFF</c> and <c>RD5</c> at <c>$A000-$BFFF</c>, either
 ///   unmapping the RAM there; some turn <c>RD5</c> off from the control page to give the RAM back. The banking
-///   follows MAME's <c>a800</c> cartridge devices. Writes to the cartridge's ROM do nothing but
-///   switch Bounty Bob's banks, as reads do.
+///   follows MAME's <c>a800</c> cartridge devices. A write to ROM does nothing but switch Bounty
+///   Bob's banks, as a read does.
+///  </para>
+///  <para>
+///   Atarimax's cartridges and SIC!'s of 128 KB and 512 KB aren't ROM but flash memory, which a program erases and writes
+///   (<see cref="AtariFlashChip"/>). What it wrote stays until the cartridge is loaded again; the image isn't changed.
 ///  </para>
 ///  <para>
 ///   A SpartaDOS X cartridge has a slot of its own on top, and shows either its ROM or the cartridge plugged in there
@@ -43,6 +47,12 @@ public sealed class AtariCartridge
     // Corina's RAM and EEPROM, and the X2212's RAM and EEPROM in Telelink II.
     private readonly byte[] _ram;
     private readonly byte[] _eeprom;
+
+    // The flash memory chips that a program can write, which share the ROM's bytes in order; none for most cartridges.
+    private readonly AtariFlashChip[] _flash;
+
+    // The byte last written to SIC!'s control register, which reads back.
+    private byte _sicControl;
 
     // What Corina's window shows: bits 5 and 6 of the byte written.
     private int _view;
@@ -95,6 +105,13 @@ public sealed class AtariCartridge
             _ => []
         };
 
+        _flash = Type switch
+        {
+            AtariCartridgeType.Atarimax128 or AtariCartridgeType.Sic128 or AtariCartridgeType.Sic512 => [new(_rom)],
+            _ when IsAtarimax1024 => [new(_rom.AsMemory(0, 0x80000)), new(_rom.AsMemory(0x80000))],
+            _ => []
+        };
+
         Reset();
     }
 
@@ -104,7 +121,7 @@ public sealed class AtariCartridge
     public AtariCartridgeType Type { get; }
 
     /// <summary>
-    ///  Gets the ROM.
+    ///  Gets the ROM, or the flash memory with what a program wrote to it.
     /// </summary>
     public ReadOnlySpan<byte> Rom => _rom;
 
@@ -205,8 +222,17 @@ public sealed class AtariCartridge
         _view = 0;
         _ram.AsSpan().Fill(0xFF);
 
+        _sicControl = 0;
+        foreach (AtariFlashChip chip in _flash) { chip.Reset(); }
+
         // SpartaDOS X powers on in bank 7, as MAME's does.
-        _bank = HasSlot ? 7 : 0;
+        _bank = Type switch
+        {
+            AtariCartridgeType.SpartaDos64 or AtariCartridgeType.SpartaDos128 => 7,
+            AtariCartridgeType.OldAtarimax1024 => 0x7F,
+            _ => 0
+        };
+
         _upperBank = 0;
         _rd4 = IsXegs || IsMegaCart || IsCorina || Type is AtariCartridgeType.Standard16
             or AtariCartridgeType.Right8
@@ -218,7 +244,19 @@ public sealed class AtariCartridge
     }
 
     /// <summary>
-    ///  Reads the cartridge.
+    ///  Reads the cartridge as the CPU does: flash memory shows its status while it is written or erased.
+    /// </summary>
+    /// <param name="address">An address in <c>$8000-$BFFF</c> the cartridge maps.</param>
+    /// <param name="cycle">The machine's cycle.</param>
+    /// <returns>The byte.</returns>
+    public byte Read(ushort address, long cycle)
+    {
+        if (ShowsPlugged) { return Plugged?.Read(address, cycle) ?? 0xFF; }
+        return FlashAt(address, out int offset) is { } chip ? chip.Read(offset, cycle) : Read(address);
+    }
+
+    /// <summary>
+    ///  Reads the cartridge's contents, with no side effects.
     /// </summary>
     /// <param name="address">An address in <c>$8000-$BFFF</c> the cartridge maps.</param>
     /// <returns>The byte.</returns>
@@ -248,15 +286,16 @@ public sealed class AtariCartridge
     }
 
     /// <summary>
-    ///  Writes the cartridge's RAM or EEPROM, if it has any at the address.
+    ///  Writes the cartridge's RAM, EEPROM or flash memory, if it has any at the address.
     /// </summary>
     /// <param name="address">An address in <c>$8000-$BFFF</c> the cartridge maps.</param>
     /// <param name="value">The value.</param>
-    public void Write(ushort address, byte value)
+    /// <param name="cycle">The machine's cycle, which times flash memory.</param>
+    public void Write(ushort address, byte value, long cycle)
     {
         if (ShowsPlugged)
         {
-            Plugged?.Write(address, value);
+            Plugged?.Write(address, value, cycle);
         }
         else if (Type == AtariCartridgeType.Telelink2)
         {
@@ -270,6 +309,23 @@ public sealed class AtariCartridge
         {
             _eeprom[address & 0x1FFF] = value;
         }
+        else if ((!IsSic || (_sicControl & 0x80) != 0) && FlashAt(address, out int offset) is { } chip)
+        {
+            // SIC!'s control register protects its flash memory unless bit 7 is set.
+            chip.Write(offset, value, cycle);
+        }
+    }
+
+    // The flash memory chip at an address and the offset in it, or null.
+    private AtariFlashChip? FlashAt(ushort address, out int offset)
+    {
+        offset = 0;
+        if (_flash.Length == 0) { return null; }
+        offset = IsSic ? (_bank << 14) | (address & 0x3FFF) : (_bank << 13) | (address & 0x1FFF);
+        int size = _rom.Length / _flash.Length;
+        AtariFlashChip chip = _flash[offset / size];
+        offset %= size;
+        return chip;
     }
 
     // Corina's window: the first 512 KB of its flash memory, the second or its RAM, its EEPROM twice, or nothing.
@@ -321,6 +377,15 @@ public sealed class AtariCartridge
             _ => 0xFF
         };
     }
+
+    /// <summary>
+    ///  Reads the cartridge control page, with no side effects. Only SIC!'s register drives the bus.
+    /// </summary>
+    /// <param name="address">The address, <c>$D500-$D5FF</c>.</param>
+    /// <returns>The byte.</returns>
+    public byte ReadControl(ushort address) => IsSic && (address & 0xFF) < 0x20
+        ? _sicControl
+        : Plugged?.ReadControl(address) ?? 0xFF;
 
     /// <summary>
     ///  An access to the cartridge control page, which switches banks.
@@ -397,6 +462,7 @@ public sealed class AtariCartridge
             case AtariCartridgeType.Sic512:
                 if (low < 0x20 && value is byte sic)
                 {
+                    _sicControl = sic;
                     _bank = sic & ((_rom.Length >> 14) - 1);
                     _rd4 = (sic & 0x20) != 0;
                     _rd5 = (sic & 0x40) == 0;
@@ -406,6 +472,7 @@ public sealed class AtariCartridge
             case AtariCartridgeType.Atarimax128:
                 if (low < 0x20) { Select(low < 0x10, low & 0x0F); }
                 break;
+            case AtariCartridgeType.OldAtarimax1024:
             case AtariCartridgeType.Atarimax1024:
                 Select(low < 0x80, low & 0x7F);
                 break;
@@ -460,6 +527,8 @@ public sealed class AtariCartridge
     private bool IsSwitchable => Type is >= AtariCartridgeType.MegaCart16 and <= AtariCartridgeType.SwitchableXegs1024;
 
     private bool IsCorina => Type is AtariCartridgeType.Corina or AtariCartridgeType.CorinaRam;
+
+    private bool IsAtarimax1024 => Type is AtariCartridgeType.OldAtarimax1024 or AtariCartridgeType.Atarimax1024;
 
     private bool IsSic => Type is AtariCartridgeType.Sic128 or AtariCartridgeType.Sic256 or AtariCartridgeType.Sic512;
 

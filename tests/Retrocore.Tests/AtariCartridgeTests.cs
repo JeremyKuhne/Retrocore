@@ -175,6 +175,9 @@ public class AtariCartridgeTests
     [DataRow(AtariCartridgeType.Atrax128, 0x20000, 0, 0xD50D, -1, 0)]
     [DataRow(AtariCartridgeType.Atrax128, 0x20000, 0, 0xD500, 0x80, -1)]
     [DataRow(AtariCartridgeType.ADawliah32, 0x8000, 0, 0xD5C7, -1, 1)]
+    [DataRow(AtariCartridgeType.OldAtarimax1024, 0x100000, 127, 0xD503, 0, 3)]
+    [DataRow(AtariCartridgeType.Atarimax1024, 0x100000, 0, 0xD57E, -1, 126)]
+    [DataRow(AtariCartridgeType.Atarimax1024, 0x100000, 0, 0xD580, -1, -1)]
     public void ControlPageChoosesTheBank(AtariCartridgeType type, int size, int start, int address, int value, int bank)
     {
         AtariCartridge cartridge = new(Banks(size), type);
@@ -415,6 +418,65 @@ public class AtariCartridgeTests
         cartridge.Control(0xD500, 0x40);
         cartridge.Rd4.Should().BeFalse();
         cartridge.Rd5.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  SIC!'s control register reads back what was written, and no other cartridge drives the control page.
+    /// </summary>
+    [TestMethod]
+    public void SicControlReadsBack()
+    {
+        AtariBus bus = new AtariMachine(AtariMachineTests.Roms(), left: new(Banks(0x20000), AtariCartridgeType.Sic128)).Bus;
+        bus.Read(0xD500).Should().Be(0);
+        bus.Write(0xD51F, 0xB9);
+        bus.Read(0xD500).Should().Be(0xB9);
+        bus.Peek(0xD507).Should().Be(0xB9);
+        bus.Read(0xD520).Should().Be(0xFF);
+
+        bus = new AtariMachine(AtariMachineTests.Roms(), left: new(Banks(0x20000), AtariCartridgeType.Atarimax128)).Bus;
+        bus.Read(0xD500).Should().Be(0xFF);
+    }
+
+    /// <summary>
+    ///  A program in the machine writes a byte to SIC!'s flash memory, and waits while the chip's bit 6 toggles.
+    /// </summary>
+    [TestMethod]
+    public void AProgramWritesFlashMemory()
+    {
+        byte[] erased = new byte[0x20000];
+        erased.AsSpan().Fill(0xFF);
+        AtariCartridge cartridge = new(erased, AtariCartridgeType.Sic128);
+        AtariMachine machine = new(AtariMachineTests.Roms(), left: cartridge);
+        machine.RunFor(TimeSpan.FromSeconds(2));
+        byte[] program =
+        [
+            0xA9, 0xA1, 0x8D, 0x00, 0xD5,           // LDA #$A1; STA $D500: writes on, bank 1 at $8000
+            0xA9, 0xAA, 0x8D, 0x55, 0x95,           // LDA #$AA; STA $9555
+            0xA9, 0xA0, 0x8D, 0x00, 0xD5,           // LDA #$A0; STA $D500: bank 0
+            0xA9, 0x55, 0x8D, 0xAA, 0xAA,           // LDA #$55; STA $AAAA
+            0xA9, 0xA1, 0x8D, 0x00, 0xD5,           // LDA #$A1; STA $D500: bank 1
+            0xA9, 0xA0, 0x8D, 0x55, 0x95,           // LDA #$A0; STA $9555
+            0x8D, 0x00, 0xD5,                       // STA $D500: bank 0
+            0xA9, 0x42, 0x8D, 0x34, 0x92,           // LDA #$42; STA $9234
+            0xEE, 0x01, 0x06,                       // INC $0601, counting the polls
+            0xAD, 0x34, 0x92, 0xCD, 0x34, 0x92,     // LDA $9234; CMP $9234
+            0xD0, 0xF5,                             // BNE the INC
+            0x8D, 0x00, 0x06,                       // STA $0600
+            0x4C, 0x34, 0x40                        // JMP here
+        ];
+
+        for (int i = 0; i < program.Length; i++) { machine.Bus.Poke((ushort)(0x4000 + i), program[i]); }
+        machine.Bus.Poke(0x0600, 0);
+        machine.Bus.Poke(0x0601, 0);
+        while (!machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
+        var registers = machine.Processor.Registers;
+        registers.ProgramCounter = 0x4000;
+        machine.Processor.Registers = registers;
+        machine.RunFrame();
+        machine.Bus.Peek(0x0600).Should().Be(0x42);
+        machine.Bus.Peek(0x0601).Should().BeGreaterThan(1, "the chip was busy at first");
+        cartridge.Rom[0x1234].Should().Be(0x42);
+        erased[0x1234].Should().Be(0xFF, "the image isn't changed");
     }
 
     /// <summary>

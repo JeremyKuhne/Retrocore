@@ -99,8 +99,11 @@ SIC!, Phoenix, Blizzard, Ultracart, aDawliah, Corina, Telelink II and Bounty Bob
 is refused. Corina's two boards and Telelink II are known from a raw image too, by their size (1 MB or 512 KB, and 8 KB
 of EEPROM at the end) and by its contents. A SpartaDOS X cartridge has a slot on top for another, given as
 `pluggedCartridge` or as BASIC, which its `CAR` command starts; Atari BASIC debugs against its source there, but a
-BASIC program doesn't debug. Cartridges are launch inputs here: their bank state is not saved back, nor is what a
-program stores in Corina's or Telelink II's EEPROM.
+BASIC program doesn't debug. A program can erase and write the flash memory of Atarimax's cartridges and of SIC!'s of
+128 KB and 512 KB, by the commands and in the time of AMD's data sheets
+([`AtariFlashChip`](../src/Retrocore.Machines.Atari/AtariFlashChip.cs)). Cartridges are launch inputs here: their bank
+state is not saved back, nor is what a program stores in flash memory or in Corina's or Telelink II's EEPROM, which
+stays only until the machine is launched again.
 
 ## ROMs
 
@@ -226,7 +229,8 @@ Enter fire. The debug host's requests for these are `retro/joystick` (a `port` f
 `Atari1050Tests`, `AtariTapeTests` and `AtariCartridgeTests` cover the 400 and 800, on MAME's `a800` set and Atari
 BASIC's cartridges when they are there and otherwise on the SDK's builds of the OS, the floating point package, the
 drives' firmware and BASIC. `AtariXlTests` covers the XL and XE, on their dumps or else the SDK's builds.
-`AtariOsSourceTests`, `AtariXlOsSourceTests`, `AtariFloatingPointSourceTests`, `AtariBasicSourceTests`,
+`AtariFlashTests` checks the flash memory chips by their data sheets. `AtariOsSourceTests`, `AtariXlOsSourceTests`,
+`AtariFloatingPointSourceTests`, `AtariBasicSourceTests`,
 `Atari810SourceTests` and `Atari1050SourceTests` pin each source's builds by digest, compare them with dumps when they
 are there, and lint them; all but `AtariXlOsSourceTests` and `Atari1050SourceTests` run the machine on their builds (the
 OS's with the floating point dump).

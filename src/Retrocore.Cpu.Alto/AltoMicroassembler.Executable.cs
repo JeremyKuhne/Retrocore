@@ -137,6 +137,10 @@ public sealed partial class AltoMicroassembler
             {
                 _microcode[pending.Address] |= (uint)target;
             }
+            else if (_symbols.TryGetValue(pending.Label, out Symbol symbol) && symbol.Word1 >> 10 == TypeAddress)
+            {
+                _microcode[pending.Address] |= (uint)(symbol.Word1 & (Words - 1));
+            }
             else
             {
                 Error(pending.File, pending.Line, $"'{pending.Label}' is not a label.");

@@ -254,11 +254,7 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
             ContractModel,
             "Xerox's Alto II (1976): the microcoded processor at 5.88 MHz, its emulator task running the Nova-like "
                 + "instruction set."),
-        new(
-            "microcode",
-            "Microcode",
-            "ROM0, from the SDK's source",
-            "Built from the SDK's AltoIIRom0.mu, with 1K of control RAM."),
+        MicrocodeRow(),
         new(
             "memory",
             "Memory",
@@ -274,6 +270,24 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
                 : "Removable 2.5 MB packs, .dsk images; the boot button boots drive 0's.",
             [.. _machine.Disk.Drives.Select(drive => drive.Id)])
     ];
+
+    private HardwareRow MicrocodeRow()
+    {
+        (string value, string detail) = _machine.Engine.Configuration switch
+        {
+            AltoControlStoreConfiguration.TwoKRom => (
+                "2K ROM, from the SDK's source",
+                "ROM0 from AltoIIRom0.mu, and ROM1, the Mesa emulator, from AltoIIRom1.mu; with 1K of control RAM."),
+            AltoControlStoreConfiguration.ThreeKRam => (
+                "1K ROM, from the SDK's source, and 3K RAM",
+                "ROM0 from AltoIIRom0.mu, with 3K of control RAM."),
+            _ => (
+                "1K ROM, from the SDK's source",
+                "ROM0 from AltoIIRom0.mu, with 1K of control RAM."),
+        };
+
+        return new HardwareRow("microcode", "Microcode", value, detail);
+    }
 
     private bool HasModel44 => _machine.Disk.Model == DiabloModel.Model44;
 

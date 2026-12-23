@@ -9,9 +9,9 @@ assembler. Phase 3, the machine, is built: its memory and core (3a) run the emul
 display (3b) shows ROM0's picture, the keyboard, mouse and keyset (3c) answer, and the disk controller and Diablo
 drive (3d) boot the Executive from a Bitsavers pack, where three of Xerox's diagnostics (3e) pass; it runs in the
 debugger, Start Machine and the Desktop, with its packs as drives (3f), and its boots match ContrAlto 2's (3g), which
-completes the phase. Phase 4 has the Diablo 44 and blank packs (4a), the Alto
-file system (4b), and Xerox's software compared with ContrAlto 2's screens (4c); ROM1 is left. The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a
-review.
+completes the phase. Phase 4 has the Diablo 44 and blank packs (4a), the Alto file system (4b), Xerox's software
+compared with ContrAlto 2's screens (4c), and ROM1's Mesa emulator from source, with the 2K ROM the default (4d), which
+completes the phase; phase 5, the Ethernet, is next. The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](../ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
 
@@ -91,7 +91,7 @@ the plans repository. None may be committed.
 | ROM | Size | What it is |
 | --- | --- | --- |
 | ROM0 microcode (`55X.3`, `64X.3`, `65X.3`, `63X.3`, `53X.3`, `60X.3`, `61X.3`, `62X.3`) | 1K × 32 bits | Eight 1K × 4 PROMs, together one microinstruction per address. The 2K control board's PROM table and sheets `2KCONTR.SIL-12` and `-13` give the order (U55 bits 0-3, then U64, U65, U63, U53, U60, U61, U62) and the complemented address; the chips hold the control RAM form's complement (`AltoProms`, phase 2a), so the assembler's PROM output can match: the standard microcode II:3, with the emulator, the display, disk, Ethernet, refresh, cursor and parity tasks and the boot. |
-| ROM1 microcode (`XM51.U52`, `U54`, `U70`-`U75`) | 1K × 32 bits | XM Mesa 5.1, by the dumpers' checksum file: the Mesa emulator for the 2K ROM configuration. The zip also has a second eight-chip ROM1 set (`XM652.41`, `XM654.41`, `XM670.41`-`XM675.41`) that its checksum file doesn't list, and ContrAlto 2 ships a set whose `U70` differs from the dump; phase 0 identifies each. |
+| ROM1 microcode (`XM51.U52`, `U54`, `U70`-`U75`) | 1K × 32 bits | XM Mesa 5.1, by the dumpers' checksum file: the Mesa emulator for the 2K ROM configuration. The zip also has a second eight-chip ROM1 set (`XM652.41`, `XM654.41`, `XM670.41`-`XM675.41`) that its checksum file doesn't list: version 41, Mesa 6.0's. ContrAlto 2 ships the 5.1 set with one bit of `U70` wrong (phase 4d). U54 has bits 0-3, then U74, U75, U73, U52, U70, U71 and U72, in ROM0's form. |
 | Constant PROMs (`C0.3`-`C3.3`, also dumped as `MADR.A3`-`A6`) | 256 × 16 bits | Four 256 × 4 PROMs. |
 | Control PROMs (`2KCTL.U3`, `U38`, `U76`, `3KCRAM.A37`, `SW1_U51_0180`, `SW2_U51_0240`, `SW3K_U51_0783`) | 256 × 4 and 32 × 8 | The 2K control board's and 3K CRAM board's PROMs. The bank-switch PROM sits in position 51: SW2K if ROM1 exists, SW1K if not, and the other one is kept in unused socket 76 [8.4]; this dump's `2KCTL.U76` is the SW1K chip (`SW1_U51_0180`, checksum 0180), so the 2K ROM's is `SW2_U51_0240`. Section 8.4 names only SW1K and SW2K; `SW3K_U51_0783` is the 3K RAM board's (phase 2c-3a); the zip's `C03.BIN` and `CTR.BIN` are copies of `2KCTL.U3` and `U38`. `U3` is the emulator's dispatch on IR and `U38` the task counter, which gives each task's starting address (phase 2c-3a). |
 | Memory PROMs (`MADR.A32`, `A64`, `A65`, `A90`, `A91`) | 256 × 4 | On the XM memory address interface board. `A32` is the mouse's, built from the board's schematic and matching the dump (phase 3c); `A90` and `A91` decode an encoded keyboard on the XM board's "Keyboard Logic" sheet (sheet 13), the path the ADL keyboard takes; the Microswitch keyboard doesn't use them. |
@@ -126,8 +126,8 @@ code.
 
 1. **One machine first, in its own project.** `Retrocore.Machines.Alto`, with the machine id `alto-ii`: the Alto II
    XM with 256K words, the 2K ROM configuration (ROM0, ROM1 with Mesa, 1K RAM), two Diablo 31 drives and the
-   Ethernet. The 1K ROM and 3K RAM configurations, the Diablo 44 and the Trident are options, though the 1K ROM is the
-   default until ROM1 has its source (decision 5); the Alto I is a later variant.
+   Ethernet. The 1K ROM and 3K RAM configurations (the launch's `controlStore`), the Diablo 44 and the Trident are
+   options; the Alto I is a later variant.
 2. **A new processor project for the microcoded engine.** `Retrocore.Cpu.Alto`: the microinstruction format (the
    fields and the F1, F2 and BS values per task, from appendix A; constants for the engine, which
    `AltoMicrocodeDisassembler` and, to come, the microassembler share; `AltoMicrocodeIsa.txt` names the registers
@@ -153,8 +153,8 @@ code.
    microassembler, ROM0's source and the sources of the PROMs the engine reads (the constants, the emulator's dispatch,
    task priority, the ALU (generated from section 2.1's table) and the bank switch, SW1K and SW2K), and from phase 3 the
    machine runs only what those build, with the logic PROMs below modelled in code from their schematics; the dumps
-   check them. Until phase 4 gives ROM1 its source, the machine runs the 1K ROM configuration (ROM0 and the RAM), and
-   the 2K ROM becomes its default then. The Ethernet PROMs are modelled in code until phase 5 gives them sources, and
+   check them. The machine ran the 1K ROM configuration (ROM0 and the RAM) until phase 4 gave ROM1 its source, and the
+   2K ROM is its default since. The Ethernet PROMs are modelled in code until phase 5 gives them sources, and
    the memory and 3K RAM PROMs until phase 6 (the display's and the mouse's are built from their schematics in phases
    3b and 3c), so no phase needs a dump to run.
    - **The microassembler.** Section 9 and the manual's examples use the notation of Mu, Xerox's microassembler: a
@@ -272,8 +272,8 @@ In Jeremy's private `plans` repository under `RetroCore/assets`, as the Coleco a
   engine's code, which comes after the engine's own design.
 
 Then: the pack image format, whether MAME's `alto2` boots the Executive from a pack (its status is that oracle's
-limit), which Mesa version each ROM1 set is, whether the ALU and Ethernet PROMs were ever dumped, and how the Alto I
-PROMs marked 23 differ from the manual's version 24.
+limit), which Mesa version each ROM1 set is (settled in phase 4d), whether the ALU and
+Ethernet PROMs were ever dumped, and how the Alto I PROMs marked 23 differ from the manual's version 24.
 
 ### 1. The engine
 
@@ -321,7 +321,7 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   `Retrocore.Media` (built, 4b).
 - Bravo, Laurel, the games, Smalltalk-76 on the XM, and Smalltalk-72's animation system, compared with ContrAlto 2's
   screens (built, 4c). BravoX, Invaders and a few others need the Ethernet of phase 5.
-- ROM1's Mesa microcode as SDK source, byte-identical, so the 2K ROM configuration runs from the SDK too.
+- ROM1's Mesa microcode as SDK source, byte-identical, so the 2K ROM configuration runs from the SDK too (built, 4d).
 
 ### 5. The Ethernet
 
@@ -741,4 +741,19 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   BravoX, Chat, FTP, Maze and BattleShip stop in Swat for want of a network interface, on both. Invaders runs on ContrAlto but waits here for the
   Ethernet to post a packet it sends, so it needs phase 5; the Mesa Chess on `allgames.dsk` waits too,
   probably for the same, as it has set up a packet's buffer that is never posted. One fault came out: a typed capital had SHIFT and its key go down together, and Bravo took the letter
-  small, so `AltoKeyboard.Type` now puts SHIFT down first. Next, 4d: ROM1's Mesa microcode as source.
+  small, so `AltoKeyboard.Type` now puts SHIFT down first.
+- **Phase 4d, ROM1** (2026-12-23): `Roms/AltoIIRom1.mu` is ROM1, the Mesa emulator, in Mu's language, and assembles to
+  the dump's `XM51` PROMs bit for bit (`AltoRom1SourceTests`). Its statements are in routine order rather than address
+  order, with the predefinitions that put each where the PROMs have it, and `AltoII.Constants.mu` holds the constant
+  ROM for both ROMs. The byte codes' names and behavior are Xerox's *Mesa 6.0 Bytecodes*, *Mesa Processor Principles
+  of Operation* and *Mesa 4.0 Microcode Update* (plans repo, `docs/mesa`); the routines were checked with the listing
+  of version 41, and nothing of it was copied. Mu's symbol type 2, a defined address, now works as a goto, for ROM1's
+  jumps into ROM0 and the RAM. ROM1 isn't the whole of Mesa: the double-precision codes, block transfers, RR and WR
+  run in the control RAM, whose microcode RunMesa loads, and MUL, DIV, BITBLT and field cycles in ROM0. A code word's
+  even byte, which runs first, is its right half. ContrAlto 2's ROM1 lacks a bit at 1022B, where BNDCK (the bounds
+  check) returns: without it the difference never reaches L, so the dump's is right. The machine now has the 2K ROM
+  unless the launch's `controlStore` (Start Machine's and the Desktop's "Microcode") says `1kRom` or `3kRam`.
+  `AltoRom1MesaTests` run small programs of byte codes from Nova code's `JMPRAM` to STOP, and need no pack. With the
+  packs, Laurel, which is written in Mesa, runs 955 of ROM1's 1,022 words on the way to its first screen, and the
+  sessions of phase 4c match ContrAlto 2 with the 2K ROM. Othello is the exception, on both: it jumps to 1775B in its
+  own RAM microcode, which the 2K ROM's board takes to ROM1 (8.4), so it needs the 1K ROM, and its session has it.

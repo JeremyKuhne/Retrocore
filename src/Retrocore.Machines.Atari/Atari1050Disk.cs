@@ -26,6 +26,10 @@ namespace Retrocore.Machines.Atari;
 ///   drive could read, and read as zeros in the image. A short image becomes a whole one as soon as a sector past its
 ///   end is formatted.
 ///  </para>
+///  <para>
+///   An image that has its tracks, as an ATX does, gives them as they are, each in its own density, and takes back each
+///   one the controller has written to (<see cref="AtariTracks"/>).
+///  </para>
 /// </remarks>
 internal sealed class Atari1050Disk
 {
@@ -51,6 +55,13 @@ internal sealed class Atari1050Disk
     {
         Image = image;
         Floppy = new() { IsWriteProtected = image.IsWriteProtected };
+        if (image.Tracks is { } tracks)
+        {
+            AtariTracks.Copy(tracks, Floppy);
+            _synced = Floppy.Version;
+            return;
+        }
+
         bool enhanced = image.SectorSize == 128 && image.SectorCount > Tracks * SectorsPerTrack;
         int perTrack = enhanced ? EnhancedSectorsPerTrack : SectorsPerTrack;
         byte[] data = new byte[image.SectorSize];
@@ -93,7 +104,14 @@ internal sealed class Atari1050Disk
         {
             try
             {
-                CopyBack();
+                if (Image.Tracks is { } tracks)
+                {
+                    AtariTracks.CopyBack(Floppy, tracks, Image);
+                }
+                else
+                {
+                    CopyBack();
+                }
             }
             finally
             {

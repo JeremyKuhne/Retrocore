@@ -41,6 +41,30 @@ internal sealed class VolumeEditor
     internal IEditableVolume Volume { get; private set; }
 
     /// <summary>
+    ///  Puts a file's contents back unchanged, to find before it is edited that its volume takes them, and what that does
+    ///  to the space the file takes. The editor is then to be dropped, not committed.
+    /// </summary>
+    /// <param name="file">The file, as the volume lists it.</param>
+    /// <param name="contents">Its contents.</param>
+    /// <returns>What storing a change does besides, or null.</returns>
+    internal string? TryStore(MediaFile file, byte[] contents)
+    {
+        // What is free says it, as a DOS catalog's own count of a file's sectors can be anything.
+        VolumeSpace? before = Volume.Space;
+        Change(volume => volume.Write(file.Path, contents, overwrite: true));
+
+        // Elsewhere what is left out reads as zeros, and nothing reads past a file's length.
+        if (Volume.FileSystem is not ("DOS 3.2" or "DOS 3.3")) { return null; }
+        if (before is null || Volume.Space is not { } after) { return null; }
+        return (after.Free - before.Free) switch
+        {
+            < 0 and int added => $"The file has parts that were never written, which a change fills with zeros (sectors: {-added:N0}).",
+            > 0 and int freed => $"The file has more on the disk than its length says, which a change leaves out (sectors: {freed:N0}).",
+            _ => null
+        };
+    }
+
+    /// <summary>
     ///  Makes a change. One that fails leaves the volume as it was.
     /// </summary>
     /// <param name="change">Gives the image with the change.</param>

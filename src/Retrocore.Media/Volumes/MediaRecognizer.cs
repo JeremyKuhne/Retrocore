@@ -210,6 +210,7 @@ public static class MediaRecognizer
 
         if (G64Format.IsG71(image)) { return Or("G71", []); }
         if (AtariDisk.IsAtr(image)) { return Or("ATR", []); }
+        if (AtariDisk.IsAtx(image)) { return Or("ATX", []); }
         if (T64Format.IsT64(image)) { return Or("T64", []); }
         if (TapFormat.IsTap(image)) { return Or("TAP", []); }
         if (UefFormat.IsUef(image)) { return Or("UEF", []); }

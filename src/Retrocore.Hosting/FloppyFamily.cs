@@ -32,5 +32,10 @@ internal enum FloppyFamily
     /// <summary>
     ///  A TI-99/4A's: sector dumps (<c>.dsk</c>) and DMK.
     /// </summary>
-    Ti99
+    Ti99,
+
+    /// <summary>
+    ///  An Atari ST's: ST, MSA, IMD and DMK.
+    /// </summary>
+    AtariSt
 }

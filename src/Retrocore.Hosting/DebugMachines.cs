@@ -85,6 +85,11 @@ internal static class DebugMachines
     internal const string Altair = "altair";
 
     /// <summary>
+    ///  The IMSAI 8080.
+    /// </summary>
+    internal const string Imsai = "imsai";
+
+    /// <summary>
     ///  The Ohio Scientific Model 400 Superboard, with a 6502 or a 6800; the launch's <c>model</c> says which.
     /// </summary>
     internal const string Osi400 = "osi400";
@@ -108,6 +113,11 @@ internal static class DebugMachines
     ///  The Atari 800, 400, 1200XL, 600XL, 800XL, 65XE or 130XE; the launch's <c>model</c> says which.
     /// </summary>
     internal const string Atari = "atari800";
+
+    /// <summary>
+    ///  The Atari 520ST or 1040ST, with TOS in its ROM; the launch's <c>ramKilobytes</c> says how much memory it has.
+    /// </summary>
+    internal const string AtariSt = "atarist";
 
     /// <summary>
     ///  The Apple Lisa 2, with its 400K floppy drive (or Sun Remarketing's 800K one) and a ProFile.
@@ -181,11 +191,13 @@ internal static class DebugMachines
         C64 => C64,
         C128 => C128,
         Altair => Altair,
+        Imsai => Imsai,
         Osi400 => Osi400,
         Kaypro2 => Kaypro2,
         Trs80Model100 => Trs80Model100,
         Bbc => Bbc,
         Atari => Atari,
+        AtariSt => AtariSt,
         Lisa => Lisa,
         Mac128K => Mac128K,
         Mac512K => Mac512K,
@@ -199,7 +211,8 @@ internal static class DebugMachines
         _ => throw new ArgumentException(
             $"Unknown machine \"{machine}\"; the known machines are \"{Apple2}\", \"{Apple2gs}\", \"{Apple1}\", \"{Apple3}\", \"{Trs80Model1}\", "
                 + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", \"{Dragon}\", "
-                + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{C128}\", \"{Altair}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", \"{Atari}\", \"{Lisa}\", "
-                + $"\"{Mac128K}\", \"{Mac512K}\", \"{MacPlus}\", \"{MacSE}\", \"{ColecoVision}\", \"{Adam}\", \"{Alto}\" and \"{Ti99}\".")
+                + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{C128}\", \"{Altair}\", \"{Imsai}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", "
+                + $"\"{Atari}\", \"{AtariSt}\", \"{Lisa}\", \"{Mac128K}\", \"{Mac512K}\", \"{MacPlus}\", \"{MacSE}\", \"{ColecoVision}\", "
+                + $"\"{Adam}\", \"{Alto}\" and \"{Ti99}\".")
     };
 }

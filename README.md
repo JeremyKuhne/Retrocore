@@ -108,8 +108,9 @@ user, so `dotnet tool restore` finds it in a repository that pins a version the 
 
 [`Retrocore.Desktop`](src/Retrocore.Desktop) runs the full machine catalog in a standalone Avalonia and SDL3 window
 outside VS Code, with the same collapsible Machine, Drives, and Display & Sound views over the emulated screen. Its
-**Start Machine** starts a machine as it is or with a disk, tape, cartridge or executable of the machine's formats. To
-run it:
+**Open a Disk or Game** starts a disk, tape, cartridge or program in the machine it is for, as does dropping the file on
+the window; with a machine running, it asks whether to insert the file in one of that machine's drives instead.
+**Start Machine** starts a machine as it is or with a file of the machine's formats. To run it:
 
 ```powershell
 dotnet run --project src\Retrocore.Desktop -c Release
@@ -152,7 +153,7 @@ Hardware details, system sources, media formats, and launch options are covered 
 - **Motorola 6809E, or Hitachi 6309E:** [TRS-80 Color Computer 1, 2, and 3](docs/Coco.md) · [Dragon 32, 64, Tano 64, and 200](docs/Dragon.md)
 - **Motorola 6800:** [Ohio Scientific Model 400](docs/Osi400.md)
 - **Motorola 68000:** [Apple Lisa 2](docs/Lisa.md) · [Macintosh 128K, 512K, 512K enhanced, Plus and SE](docs/Macintosh.md)
-- **Intel 8080 / OKI 80C85:** [MITS Altair 8800](docs/Altair8800.md) ·
+- **Intel 8080 / OKI 80C85:** [MITS Altair 8800](docs/Altair8800.md) · [IMSAI 8080](docs/Imsai8080.md) ·
   [TRS-80 Model 100 and Tandy 102](docs/Trs80Model100.md)
 
 The Lisa 2, ColecoVision and Coleco Adam are in both Start Machine catalogs. The Lisa builds all its chips from SDK

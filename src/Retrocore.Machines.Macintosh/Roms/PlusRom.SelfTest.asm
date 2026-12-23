@@ -8,6 +8,10 @@
 .enum DebuggerFlag
     ;; Set at the startup, with the ROM's own debugger. Nothing in the ROM looks at it.
     ROM_DEBUGGER_BIT = 5
+    ;; Has every system error go to the debugger, and not only the interrupts that the ROM doesn't expect.
+    ALL_ERRORS_BIT = 6
+    ;; Set while a system error is shown, for an exception then not to change the registers that were kept.
+    SHOWING_BIT = 7
 .endenum
 
 ;; How far apart the lines of the screen that <DrawFace> draws are, after its two bytes.
@@ -392,7 +396,7 @@ Cross:
     .byte %00010000, %00001000
     .byte %00000000, %00000000
 
-;; Points the 68000's vectors at the system error handler, and <Debugger> at the ROM's debugger.
+;; Points the 68000's vectors at the system error handler, and <Debugger> at <SerialDebugger>.
 ;; In: a6 = where to return to
 ;; Keeps: d1-d7, a3-a7
 .proc SetErrorVectors
@@ -425,7 +429,7 @@ Cross:
     Clear:
     clr.l [a0]+
     dbf d0,Clear
-    lea [RomDebugger,pc],a0
+    lea [SerialDebugger,pc],a0
     move.l a0,[Debugger].w
     bset #DebuggerFlag::ROM_DEBUGGER_BIT,[Debugger].w
     jmp [a6]

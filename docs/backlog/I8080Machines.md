@@ -1,12 +1,13 @@
 # Backlog: the remaining 8080 and 8085 machines
 
-Status: **proposed 2026-12-18.** No machine here is built. An inventory of the machines built on the 8080 and 8085 (and
-their clones) that Retrocore does not run yet, ranked by how many were made, with a plan to build them in that order.
-Jeremy asked for the list and its order on 2026-12-18; the proposed decisions below go ahead as written unless he
-changes them.
+Status: **proposed 2026-12-18.** An inventory of the machines built on the 8080 and 8085 (and their clones) that
+Retrocore did not run then, ranked by how many were made, with a plan to build them in that order. The IMSAI 8080, step
+6, is the first built, and [launches](../Imsai8080.md), though its plan goes on. Jeremy asked for the list and its order
+on 2026-12-18; the proposed decisions below go ahead as written unless he changes them.
 
-Retrocore runs two 8080-family machines today: the [Altair 8800](Altair8800.md) (8080) and the
-[TRS-80 Model 100](Trs80Model100.md) with the Tandy 102 (80C85). The [CPU core](../I8080.md) runs both chips.
+Retrocore runs three 8080-family machines today: the [Altair 8800](Altair8800.md) and the [IMSAI 8080](../Imsai8080.md)
+(8080), and the [TRS-80 Model 100](Trs80Model100.md) with the Tandy 102 (80C85). The [CPU core](../I8080.md) runs both
+chips.
 
 ## What counts
 
@@ -50,7 +51,7 @@ Sol-20's on 2026-12-22 at 0.264).
 | TK-80 ([its plan](Tk80.md)) | NEC's variant of the CPU, HOLD, the multiplexed seven-segment display and hex keypad; the TK-80BS's video and keyboard | The 8255 from the Radio-86RK; for the TK-80BS, the shared 8251 (`Usart8251`) | NEC's TK-80 manual (with the monitor's listing); for the TK-80BS, only a catalog and magazine articles | MAME `trainer/tk80.cpp`, and `nec/tk80bs.cpp` for the TK-80BS, whose ROMs there are not NEC's (both BSD-3-Clause, checked 2026-12-22) |
 | Radio-86RK | 8275 CRTC, 8257 DMA, 8255 | Cassette encoders | *Radio* magazine 1986 series (schematics and the monitor's listing) | MAME `ussr/radio86.cpp` (BSD-3-Clause) |
 | Vector-06C | Its palette and bitplane video, the 8253 | The 8255 from the Radio-86RK; `WesternDigitalFloppyDiskController` for its WD1793 floppy; `Ay38910` for the optional AY | Its service documentation and published schematics | MAME `ussr/vector06.cpp` (BSD-3-Clause) |
-| IMSAI 8080 | The IMSAI front panel's switches and lights (on a front panel model shared with the Altair), the SIO-2 board, the FIF disk controller | The Altair's S-100 parts, terminal, and front panel model once extended | Listed in [Imsai8080.md](Imsai8080.md) | z80pack `imsaisim` (MIT), SIMH `altairz80` (X11-style licence, owner decides before its code is read); MAME has only a skeleton |
+| IMSAI 8080 | The IMSAI front panel's switches and lights (built, on a front panel model shared with the Altair), the SIO-2 board (built), the FIF disk controller | The Altair's S-100 parts, terminal and front panel model | Listed in [Imsai8080.md](Imsai8080.md) | z80pack `imsaisim` (MIT), SIMH `altairz80` (X11-style licence, owner decides before its code is read); MAME has only a skeleton |
 | Sol-20 | Its 64x16 video, CUTS (Kansas City) cassette, keyboard and ports, an S-100 card interface, and North Star's disk controller; the Sol-10 comes with it ([plan](Sol20.md)) | `Uart6402`, `SerialTerminal`, the WAV player; S-100 parts shared with the Altair and IMSAI | *Sol Systems Manual*, with the SOLOS listing | MAME `skeleton/ptcsol.cpp` (BSD-3-Clause) |
 | PMD 85 | Its 288x256 bitmap video, ROM modules | The 8251, 8255 and 8253 from the IMSAI, Radio-86RK and Vector-06C; cassette | Tesla documentation, PMD 85 Infoserver | MAME `tesla/pmd85.cpp` (BSD-3-Clause) |
 | Heathkit H8 | The octal front panel (keypad, LEDs), PAM-8 ROM, H8-5 serial and cassette, H17 hard-sectored drives | Cassette, `FloppyDrive` | Heathkit manuals with PAM-8's listing, HDOS sources (said to be public domain) | MAME's H8 driver (licence to check) |
@@ -68,8 +69,8 @@ Built in the ranking's order, except that the Kyotronic 85 and M10 come first be
 4. **The Vector-06C.** Brings the 8253; reuses the 8255 from step 3 and the WD floppy controller.
 5. **The NEC TK-80**, then the TK-80BS, planned in [Tk80.md](Tk80.md). Reuses the 8255. The TK-80BS and the IMSAI share
    the 8251, which is built.
-6. **The IMSAI 8080**, planned in [Imsai8080.md](Imsai8080.md). The Altair's S-100 parts and terminal carry over; its
-   floppy controller, which has an 8080 of its own, is most of the work.
+6. **The IMSAI 8080**, planned in [Imsai8080.md](Imsai8080.md), and built up to its disks. The Altair's S-100 parts
+   and terminal carry over; its floppy controller, which has an 8080 of its own, is most of the work.
 7. **The Sol-20**, with the Sol-10, a Sol-20 without its slots. Planned in [Sol20.md](Sol20.md).
 8. **The PMD 85.** Reuses the 8251, 8255 and 8253 from steps 6, 3 and 4.
 9. **The Heathkit H8.**

@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Altair;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.S100;
 using System.Text;
 
 namespace Retrocore.Tests;
@@ -68,7 +69,7 @@ internal sealed class AltairBasicSession
     internal static AltairBasicSession FromTape(byte[] tape, ushort loadAddress, AltairConsole console, ushort switches)
     {
         AltairBasicSession session = new(console, switches);
-        AltairFrontPanel panel = session.Machine.FrontPanel;
+        S100FrontPanel panel = session.Machine.FrontPanel;
         byte[] bootstrap =
         [
             0x21, (byte)loadAddress, (byte)(loadAddress >> 8),  // LXI H,load address
@@ -86,8 +87,13 @@ internal sealed class AltairBasicSession
             0x03, 0x00                                          // $0003, the loop
         ];
 
+        // A press takes the CPU some machine cycles, far fewer than these.
+        const int Press = 100;
+        panel.Stop();
+        session.Machine.Run(Press);
         panel.Switches = 0;
         panel.Examine();
+        session.Machine.Run(Press);
         for (int index = 0; index < bootstrap.Length; index++)
         {
             panel.Switches = bootstrap[index];
@@ -99,9 +105,15 @@ internal sealed class AltairBasicSession
             {
                 panel.DepositNext();
             }
+
+            session.Machine.Run(Press);
         }
 
+        panel.Switches = 0;
+        panel.Examine();
+        session.Machine.Run(Press);
         panel.Switches = switches;
+        panel.Run();
         AltairCassette cassette = session.Machine.Bus.Cassette
             ?? throw new InvalidOperationException("The 88-ACR is missing.");
 

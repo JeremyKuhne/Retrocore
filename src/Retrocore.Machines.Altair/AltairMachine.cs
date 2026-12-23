@@ -5,6 +5,7 @@
 using Retrocore.Cpu;
 using Retrocore.Cpu.I8080;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.S100;
 
 namespace Retrocore.Machines.Altair;
 
@@ -72,7 +73,12 @@ public sealed class AltairMachine
     /// <summary>
     ///  Gets the front panel.
     /// </summary>
-    public AltairFrontPanel FrontPanel => Bus.FrontPanel;
+    public S100FrontPanel FrontPanel => Bus.FrontPanel;
+
+    /// <summary>
+    ///  Gets what the front panel's lights show.
+    /// </summary>
+    public S100PanelLights Lights => FrontPanel.Lights(Processor);
 
     /// <inheritdoc/>
     public IReadOnlyList<IDevice> Devices { get; }
@@ -82,7 +88,7 @@ public sealed class AltairMachine
 
     /// <summary>
     ///  RESET, as the front panel's switch: the 8080 restarts at 0 and the 88-2SIO's ACIAs master reset. RAM keeps its
-    ///  contents.
+    ///  contents, and a stopped CPU stays stopped.
     /// </summary>
     public void Reset()
     {
@@ -101,6 +107,7 @@ public sealed class AltairMachine
     {
         Bus.Tick();
         UpdateSignals();
+        if (Bus.FrontPanel.IsActive) { Bus.FrontPanel.Tick(Processor); }
     }
 
     private void UpdateSignals()

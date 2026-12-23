@@ -103,9 +103,9 @@ public sealed partial class DesktopStartMediaTests
             choices.Where(choice => choice.Kind != StartKind.Machine).Should().OnlyContain(choice => choice.Formats.Count != 0, machine.Id);
         }
 
-        // Every machine but the OSI boards starts with something.
+        // Every machine but the IMSAI and the OSI boards starts with something.
         MachineCatalog.Machines.Where(machine => MachineCatalog.StartChoices(machine).Count == 1).Select(machine => machine.Id)
-            .Should().BeEquivalentTo("osi400-6502", "osi400-6800");
+            .Should().BeEquivalentTo("imsai", "osi400-6502", "osi400-6800");
 
         StartChoice Choice(string id, StartKind kind) => MachineCatalog.StartChoices(Machine(id)).Single(choice => choice.Kind == kind);
         Choice("c64", StartKind.Cartridge).Detail.Should().Be("Plugs it into the expansion port; one that starts itself runs at power-on. Cartridges with RAM or freezer state are launch-only");
@@ -430,6 +430,13 @@ public sealed partial class DesktopStartMediaTests
 
             HashSet<string> disks = Taken(devices, DeviceKind.FloppyDrive, DeviceKind.BlockStorage);
             HashSet<string> tapes = Taken(devices, DeviceKind.TapeDrive);
+
+            // An Apple II's larger images go in slot 7's block drive, which such an image brings.
+            if (family == "apple2")
+            {
+                configuration["diskController"] = "blockController";
+                disks.UnionWith(Taken(Devices(configuration), DeviceKind.BlockStorage));
+            }
 
             media.Disks.Except(disks).Should().BeEmpty($"{machine.Id}'s drives take {string.Join(", ", disks)}");
             media.Tapes.Except(tapes).Should().BeEmpty($"{machine.Id}'s decks take {string.Join(", ", tapes)}");

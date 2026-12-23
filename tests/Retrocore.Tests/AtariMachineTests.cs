@@ -173,7 +173,7 @@ public class AtariMachineTests
 
         machine.Cassette.Info.Formats.Should().Equal("cas", "wav", "xex");
         machine.Cassette.Info.SaveFormats.Should().Equal("cas", "wav");
-        machine.Drives[0].Info.Formats.Should().Equal("atr", "xfd", "xex");
+        machine.Drives[0].Info.Formats.Should().Equal("atr", "xfd", "atx", "xex");
         machine.Drives[0].Info.SaveFormats.Should().Equal("atr", "xfd");
     }
 

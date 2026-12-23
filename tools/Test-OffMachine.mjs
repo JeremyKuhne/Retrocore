@@ -72,6 +72,7 @@ const machines = [
     { name: "TRS-80 Model II", configuration: { machine: "trs80-model2" } },
     { name: "Color Computer 2", configuration: { machine: "coco", model: "coco2" } },
     { name: "Altair 8800", configuration: { machine: "altair" } },
+    { name: "IMSAI 8080", configuration: { machine: "imsai" } },
     { name: "OSI Model 400 (6502)", configuration: { machine: "osi400" } },
     { name: "OSI Model 400 (6800)", configuration: { machine: "osi400", model: "6800" } },
     { name: "Atari 800", configuration: { machine: "atari800" } },

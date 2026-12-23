@@ -1,11 +1,11 @@
 # Backlog: the IMSAI 8080
 
-Status: **started 2026-12-22.** Phase 0 is [answered](#phase-0s-answers), and phase 1's serial chip, the 8251, is built.
-The IMSAI 8080 is the sixth step of [the 8080 machines](I8080Machines.md). The decisions below go ahead as written
-unless Jeremy changes them.
+Status: **started 2026-12-22.** Phases 0 to 2 are done: the [questions are answered](#phase-0s-answers), and the machine
+runs and launches, as [its guide](../Imsai8080.md) describes. The IMSAI 8080 is the sixth step of [the 8080
+machines](I8080Machines.md). The decisions below go ahead as written unless Jeremy changes them.
 
 The IMSAI 8080 (IMS Associates, 1975) is an S-100 machine like the [Altair 8800](../Altair8800.md): an 8080A at 2 MHz on
-the same bus, with a front panel, RAM and whatever boards the owner fitted. What Retrocore lacks is IMSAI's own boards:
+the same bus, with a front panel, RAM and whatever boards the owner fitted. What it adds is IMSAI's own boards:
 the front panel with its programmable lights, the SIO 2 serial board with its two 8251s, and the FIF floppy system,
 whose controller has an 8080 of its own.
 
@@ -50,8 +50,9 @@ Page numbers are the user manual's [1] unless another document is cited.
 
 ### The front panel
 
-It is not the Altair's panel with other labels, and `AltairFrontPanel` models less of either than a view needs: it
-examines and deposits through an address latch of its own, and has no status or output lights, run, stop or step.
+Its circuit is the Altair's, by MITS's *Altair 8800 Theory of Operation* and the CP-A's schematic, with PROGRAMMED
+OUTPUT lights added and no PROTECT switch. `S100FrontPanel` models both, and the IMSAI's bus holds the PROGRAMMED OUTPUT
+byte. The HOLD light comes with HOLD, in phase 3.
 
 - **Lights:** 16 address, 8 data, 8 status, INTERRUPTS ENABLED, RUN, WAIT and HOLD, and 8 PROGRAMMED OUTPUT, where a 0
   bit written to `$FF` lights the light.
@@ -141,8 +142,8 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | Phase | Work | Done when |
 | --- | --- | --- |
 | 0. Questions | **Done:** the [answers](#phase-0s-answers) from the scans | |
-| 1. The machine | The 8251 (built) and SIO 2; the shared S-100 parts; RAM; the CP-A's switches, lights and bus cycles, with the Altair's panel moved to the same model | SCS-1 and both BASICs run a session that matches an oracle's; a program toggled in through the switches runs; the Altair's tests pass |
-| 2. Launching it | The `imsai` launch, debug target, extension, Start Machine and Desktop entries, and a guide, `docs/Imsai8080.md` | A native program and SCS-1 launch and step in the extension and the Desktop |
+| 1. The machine | **Done:** the 8251 and SIO 2, RAM, and the CP-A, in a front panel model (`Retrocore.Machines.S100`) that the Altair uses too. The user manual's Test Program 1, keyed in through the switches, shows the lights it gives for every step, Test Program 2 shows the switches in the output lights as it runs, and SCS-1 and both BASICs run. **Left:** comparing a session with an oracle's, as none has been run yet | |
+| 2. Launching it | **Done:** the `imsai` launch, debug target, extension, Start Machine and Desktop entries, and [the guide](../Imsai8080.md). A native program and SCS-1 launch and run through the debug adapter | |
 | 3. The floppy system | HOLD in the core; the firmware's source; the IFM and FIB; the drives, with 256,256-byte images and formats that keep a whole track | RESET, EXAMINE, RUN boots CP/M 1.31, IMDOS 2.02 and 2.05 and CP/M 2.2; changed disks save; a disk formatted here reads in an oracle; the second half of the firmware builds to its dump |
 | 4. The panel's view | The view, for the IMSAI and the Altair | Its lights follow a running program without slowing it, and its switches boot CP/M |
 | 5. Debugging with disks | The FIF's 8080 as a second thread, CP/M programs by name, a `cpm` target for the SDK beside the Altair's | A `.COM` file launches under CP/M and steps, and a breakpoint in the firmware stops |

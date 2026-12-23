@@ -47,9 +47,12 @@ internal sealed partial class DebugSession
         "retro/joystick",
         "apple1/clearScreen",
         "altair/clearScreen",
+        "imsai/clearScreen",
         "osi400/clearScreen",
         "trs80m2/key",
         "lisa/mouse",
+        "atarist/key",
+        "atarist/mouse",
         "mac/key",
         "mac/mouse",
         "alto/mouse",
@@ -697,7 +700,7 @@ internal sealed partial class DebugSession
         if (name == "retro/media") { NotifyDevices(); }
 
         // Clearing the screen changes the picture, so a stopped machine sends the panel a frame showing it.
-        if (name is "apple1/clearScreen" or "altair/clearScreen" or "osi400/clearScreen"
+        if (name is "apple1/clearScreen" or "altair/clearScreen" or "imsai/clearScreen" or "osi400/clearScreen"
             && _run is not { IsCancellationRequested: false })
         {
             NotifyFrame(running: false);
@@ -1332,11 +1335,13 @@ internal sealed partial class DebugSession
             DebugMachines.C64 => LaunchC64(args, loads),
             DebugMachines.C128 => LaunchC128(args, loads),
             DebugMachines.Altair => AltairDebugTarget.Launch(args),
+            DebugMachines.Imsai => ImsaiDebugTarget.Launch(args),
             DebugMachines.Osi400 => LaunchOsi400(args, loads),
             DebugMachines.Bbc => LaunchBbc(args, loads),
             DebugMachines.Kaypro2 => LaunchKaypro(args),
             DebugMachines.Trs80Model100 => LaunchModel100(args, loads),
             DebugMachines.Atari => LaunchAtari(args, loads),
+            DebugMachines.AtariSt => StDebugTarget.Launch(args),
             DebugMachines.Lisa => LisaDebugTarget.Launch(args, writesMedia: false),
             DebugMachines.Mac128K
                 or DebugMachines.Mac512K
@@ -1407,6 +1412,13 @@ internal sealed partial class DebugSession
             OpenJournal(args);
             double seconds = args.Double("bootSeconds") ?? (loads ? mac.StartupSeconds : 0);
             if (seconds > 0) { mac.Boot(seconds); }
+        }
+        else if (Target is StDebugTarget st)
+        {
+            // A program loads once TOS has cleared memory and shown the desktop.
+            OpenJournal(args);
+            double seconds = args.Double("bootSeconds") ?? (loads ? st.StartupSeconds : 0);
+            if (seconds > 0) { st.Boot(seconds, forProgram: loads); }
         }
 
         _basicVersion = null;
@@ -1544,7 +1556,7 @@ internal sealed partial class DebugSession
         }
 
         // The disks the last run kept go back in their drives, over what the launch and saved machine put there.
-        if (Target is not (LisaDebugTarget or MacDebugTarget)) { OpenJournal(args); }
+        if (Target is not (LisaDebugTarget or MacDebugTarget or StDebugTarget)) { OpenJournal(args); }
 
         // A project target whose environment boots its image boots it now, over them, to its program's entry (BootImage).
         if (built is not null && booted)

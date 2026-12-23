@@ -140,7 +140,7 @@ KEY_UP_EVENTS = $10
 
 ; Drawing.
 
-;; QuickDraw's globals that the startup uses, as offsets from the current port's address, the last of them.
+;; QuickDraw's globals that the startup uses, as offsets from its variable for the current port, the last of them.
 .enum QuickDrawGlobals
     ;; The gray pattern.
     ;; Also: gray (INSIDEMAC3)
@@ -437,7 +437,7 @@ HexDigits:
 ;; Out: d2 = the data read
 ;; Keeps: d0, d7, a0, a2-a5, a7
 .proc ClockCommand
-    ori #$0300,sr
+    ori #INTERRUPTS_HELD,sr
     movea.l #ViaBase,a1
     move.b [a1],d3
     moveq #PortB::CLOCK_SHIFT_BIT,d4
@@ -514,7 +514,7 @@ HexDigits:
     jmp [a6]
 .endproc
 
-;; Sounds the startup bell, which the SysBeep trap uses too: a square wave that each frame smooths, so that
+;; Sounds the startup bell, which <SysBeep> uses too: a square wave that each frame smooths, so that
 ;; it softens as it fades.
 ;; In: d3 = how many frames, a6 = where to return to
 ;; Keeps: d6, d7, a2, a3, a6, a7

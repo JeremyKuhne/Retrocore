@@ -95,6 +95,7 @@ internal sealed record MachineFileStart(
         {
             file = MachineFile.Read(path);
             launch = file.Launch(folders, workspace, withRun: !project);
+            LaunchMedia.Place(launch, System.IO.Path.GetDirectoryName(path) ?? path, workspace);
             references = MediaReferences.For(path, folders, problems);
         }
         catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
@@ -169,6 +170,12 @@ internal sealed record MachineFileStart(
     // The length and time of each library image the launch put in, by its full path, as last seen.
     private readonly Dictionary<string, (long Length, DateTime Written)?> _libraryImages = [];
     private JsonObject? _expectedState = File.State;
+
+    /// <summary>
+    ///  Takes the file's state as this launch has it, after the machine's own session changed it in the file itself.
+    /// </summary>
+    /// <param name="state">The state now in the file.</param>
+    internal void Expect(JsonObject? state) => _expectedState = state;
 
     /// <summary>
     ///  Gets whether an image in a library the machine was launched with was written since the file last kept its

@@ -121,6 +121,7 @@ internal sealed partial class DebugSession
                 snapshot["monitor"] = display.Monitor;
                 bool terminal = Target is Apple1DebugTarget
                     or AltairDebugTarget
+                    or ImsaiDebugTarget
                     or Trs80Model100DebugTarget
                     or IOsi400DebugTarget;
 

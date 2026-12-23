@@ -68,7 +68,8 @@ export interface Machine {
     choices: MachineChoice[];
 }
 
-const appleDisks = ["dsk", "do", "po", "woz", "d13"];
+// The .2mg and .hdv images, and a .po larger than a floppy, go in the Retrocore Block Controller.
+const appleDisks = ["dsk", "do", "po", "woz", "d13", "2mg", "hdv"];
 // The Apple IIgs's 3.5-inch disks and hard disks, and its 5.25-inch disks.
 const iigsDisks = ["2mg", "po", "hdv", "img", "dsk", "do", "woz"];
 
@@ -1343,7 +1344,7 @@ export const machines: readonly Machine[] = [
         label: "Atari 800",
         detail: "6502 at 1.79 MHz, OS rev. B, Atari BASIC rev. C and 48 KB",
         configuration: { machine: "atari800", model: "atari800" },
-        diskFormats: ["atr", "xfd"],
+        diskFormats: ["atr", "xfd", "atx"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
@@ -1356,7 +1357,7 @@ export const machines: readonly Machine[] = [
         label: "Atari 400",
         detail: "6502 at 1.79 MHz, OS rev. B, Atari BASIC rev. C and 16 KB",
         configuration: { machine: "atari800", model: "atari400" },
-        diskFormats: ["atr", "xfd"],
+        diskFormats: ["atr", "xfd", "atx"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
@@ -1369,7 +1370,7 @@ export const machines: readonly Machine[] = [
         label: "Atari 1200XL",
         detail: "6502C at 1.79 MHz, the XL OS rev. 11, F1 to F4, Atari BASIC rev. C and 64 KB",
         configuration: { machine: "atari800", model: "atari1200xl" },
-        diskFormats: ["atr", "xfd"],
+        diskFormats: ["atr", "xfd", "atx"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
@@ -1382,7 +1383,7 @@ export const machines: readonly Machine[] = [
         label: "Atari 600XL",
         detail: "6502C at 1.79 MHz, the XL OS rev. 1, built-in Atari BASIC rev. B and 16 KB",
         configuration: { machine: "atari800", model: "atari600xl" },
-        diskFormats: ["atr", "xfd"],
+        diskFormats: ["atr", "xfd", "atx"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
@@ -1395,7 +1396,7 @@ export const machines: readonly Machine[] = [
         label: "Atari 800XL",
         detail: "6502C at 1.79 MHz, the XL OS rev. 2, built-in Atari BASIC rev. B and 64 KB",
         configuration: { machine: "atari800", model: "atari800xl" },
-        diskFormats: ["atr", "xfd"],
+        diskFormats: ["atr", "xfd", "atx"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
@@ -1408,7 +1409,7 @@ export const machines: readonly Machine[] = [
         label: "Atari 65XE",
         detail: "6502C at 1.79 MHz, the XL OS rev. 2, built-in Atari BASIC rev. C and 64 KB",
         configuration: { machine: "atari800", model: "atari65xe" },
-        diskFormats: ["atr", "xfd"],
+        diskFormats: ["atr", "xfd", "atx"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
@@ -1421,7 +1422,7 @@ export const machines: readonly Machine[] = [
         label: "Atari 130XE",
         detail: "6502C at 1.79 MHz, the XL OS rev. 2, built-in Atari BASIC rev. C and 128 KB",
         configuration: { machine: "atari800", model: "atari130xe" },
-        diskFormats: ["atr", "xfd"],
+        diskFormats: ["atr", "xfd", "atx"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
@@ -1479,6 +1480,40 @@ export const machines: readonly Machine[] = [
                 values: [
                     { label: "None", value: false },
                     { label: "88-DCDD", detail: "Four 8-inch drives, with DBL at $FF00 to boot drive 0", value: true }
+                ],
+                default: false
+            }
+        ]
+    },
+    // The IMSAI has no ROM either: it runs empty RAM, or a launched source or program on its terminal.
+    {
+        id: "imsai",
+        label: "IMSAI 8080",
+        detail: "8080, a terminal on the SIO 2, the front panel and 64 KB",
+        configuration: { machine: "imsai" },
+        diskFormats: [],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [
+            {
+                option: "ramKilobytes",
+                label: "Memory",
+                values: [
+                    { label: "64 KB", value: 64 },
+                    { label: "48 KB", value: 48 },
+                    { label: "32 KB", value: 32 },
+                    { label: "16 KB", value: 16 },
+                    { label: "4 KB", detail: "One RAM 4A board", value: 4 }
+                ],
+                default: 64
+            },
+            {
+                option: "upperCase",
+                label: "Caps lock",
+                values: [
+                    { label: "Off", value: false },
+                    { label: "On", detail: "Letters type as capitals, as IMSAI's BASICs need", value: true }
                 ],
                 default: false
             }

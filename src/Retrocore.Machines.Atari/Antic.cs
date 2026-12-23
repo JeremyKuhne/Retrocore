@@ -17,9 +17,27 @@ namespace Retrocore.Machines.Atari;
 ///   four cycles, each put off to the next free cycle when playfield DMA has the bus, but only one at a time.
 ///   Playfield DMA follows the fetch width (64, 80 or 96 cycles, one step wider with horizontal scrolling): bitmap
 ///   fetches from cycle 28, 20 or 12, character names from 26, 18 or 10 and their data three cycles after each name,
-///   each start one cycle later for each two colour clocks of <c>HSCROL</c>. Fetches from cycle 106 on don't take the
-///   bus. A bitmap byte fetched on cycle <c>c</c> shows from colour clock <c>2c + 8</c>, and character data from
-///   <c>2c + 6</c>, one clock later again for an odd <c>HSCROL</c>.
+///   each start one cycle later for each two colour clocks of <c>HSCROL</c>. A bitmap byte fetched on cycle <c>c</c>
+///   shows from colour clock <c>2c + 8</c>, and character data from <c>2c + 6</c>, one clock later again for an odd
+///   <c>HSCROL</c>.
+///  </para>
+///  <para>
+///   The fetches come from the DMA clock (4.12), a ring of two, four or eight cycles in an eight-bit shift register.
+///   The playfield's start puts a bit into it, which asks for a character's name at once, a bitmap byte two cycles
+///   later and a character's data three later, each time round; the playfield's stop takes out the bit then at the
+///   head. A write that moves the stop to a cycle with no bit there leaves the clock running into the next scan line,
+///   and so does a slower mode line after one whose last bits have yet to shift out. Such abnormal DMA skips playfield
+///   bytes and overlaps the other fetches: the bus then carries the AND of the addresses, and each takes the byte.
+///  </para>
+///  <para>
+///   Fetches on cycle 0 and from cycle 106 on, and those while <c>DMACTL</c> has the playfield off, don't take the
+///   bus: ANTIC loads whatever is on it, mostly the CPU's byte. The manual gives both 111 and 113 as the last such
+///   cycle and has cycle 0 both ways; its charts show such a fetch on 113 and on the next line's cycle 0. It also
+///   has the line buffer both loaded and left alone while the playfield is off (4.11); here it's loaded.
+///  </para>
+///  <para>
+///   One effect of abnormal DMA is left out: in mode 8, with fetches on both even and odd cycles, ANTIC shifts pixels
+///   out at twice the speed.
 ///  </para>
 ///  <para>
 ///   The playfield is handed to GTIA as a code per colour clock in <see cref="Gtia.Playfield"/>: <c>0</c> for the
@@ -36,15 +54,25 @@ public sealed class Antic
     private readonly Gtia _gtia;
     private readonly int _linesPerFrame;
 
-    // What each cycle of the line's playfield DMA does: 0 nothing, 1 a name or bitmap fetch, 2 a character data fetch,
-    // 3 a bitmap byte replayed from the line buffer on a later scan line.
-    private readonly byte[] _playfieldKind = new byte[AtariTiming.CyclesPerLine + 8];
+    // What the DMA clock asks for on a cycle: a character's name, its data, or a bitmap byte.
+    private const int NameFetch = 1;
+    private const int DataFetch = 2;
+    private const int BitmapFetch = 4;
 
-    // The index into the line buffer of each fetch.
-    private readonly byte[] _playfieldIndex = new byte[AtariTiming.CyclesPerLine + 8];
+    // The line buffer's counter has 63 states, of which the first 48 have memory behind them.
+    private const int LineBufferSize = 48;
+    private const int LineBufferStates = 63;
 
     // Character names, or bitmap bytes, from the first line of the mode line.
-    private readonly byte[] _lineBuffer = new byte[48];
+    private readonly byte[] _lineBuffer = new byte[LineBufferSize];
+
+    // The character names of the DMA clock's last four cycles, and this cycle's place: a character's data is fetched
+    // three cycles after its name, maybe on the next scan line.
+    private readonly byte[] _names = new byte[4];
+    private int _nameSlot;
+
+    // Whether this cycle's names and bitmap bytes come from memory, as on a mode line's first scan line.
+    private bool _loadsLineBuffer;
 
     private ushort _displayList;
     private byte _addressLow;
@@ -52,7 +80,10 @@ public sealed class Antic
     private byte _instruction;
     private int _mode;
     private int _row;
-    private int _endRow;
+    private int _heightRow;
+    private bool _endsVerticalScroll;
+    private bool _interruptRow;
+    private bool _lastRow;
     private bool _previousVerticalScroll;
     private bool _firstLine;
     private bool _modeLineDone = true;
@@ -60,11 +91,40 @@ public sealed class Antic
     private bool _hires;
     private int _dmaStartLine;
 
-    // Playfield set up for this line.
-    private bool _playfieldLine;
-    private int _scroll;
-    private int _displayLeft;
-    private int _displayRight;
+    // The DMA clock, its head in bit 0, and its length for the mode of the cycle before.
+    private int _dmaClock;
+    private int _dmaRing = 2;
+
+    // The playfield's start and stop, which reach the DMA clock two cycles after their positions compare.
+    private int _startPipe;
+    private int _stopPipe;
+
+    // The cycles that compare as the playfield's start, its stop and the wide playfield's stop, or -1, and the colour
+    // clocks of the playfield's edges.
+    private int _startCycle = -1;
+    private int _stopCycle = -1;
+    private int _wideStopCycle = -1;
+    private int _leftEdge = -1;
+    private int _rightEdge = -1;
+
+    // Whether this line's playfield has started, so that the line buffer's counter runs.
+    private bool _playfieldStarted;
+    private int _lineBufferIndex;
+
+    // What this cycle's playfield fetches put on the address bus, and what waits for the cycle's byte.
+    private int _fetchAddress = 0xFFFF;
+    private int _virtualFetch;
+    private byte _busData = 0xFF;
+
+    // A bitmap byte read from the line buffer on the cycle after its fetch: the fetch's cycle, or -1.
+    private int _bitmapCycle = -1;
+    private int _bitmapIndex;
+
+    // Whether the beam is within the playfield's width.
+    private bool _inPlayfield;
+
+    // DMACTL as of a cycle ago: a write takes two cycles to reach the DMA.
+    private byte _dmaControlBefore;
 
     private bool _refreshPending;
     private long _wsyncFrom = -1;
@@ -255,17 +315,24 @@ public sealed class Antic
     {
         switch (register & 0x0F)
         {
-            case 0x00: DmaControl = (byte)(value & 0x3F); break;
+            case 0x00:
+                DmaControl = (byte)(value & 0x3F);
+                PlacePlayfield();
+                break;
             case 0x01: CharacterControl = (byte)(value & 0x07); break;
             case 0x02: _displayList = (ushort)((_displayList & 0xFF00) | value); break;
             case 0x03: _displayList = (ushort)((_displayList & 0x00FF) | (value << 8)); break;
-            case 0x04: HorizontalScroll = (byte)(value & 0x0F); break;
+            case 0x04:
+                HorizontalScroll = (byte)(value & 0x0F);
+                PlacePlayfield();
+                break;
             case 0x05: VerticalScroll = (byte)(value & 0x0F); break;
             case 0x07: PlayerMissileBase = value; break;
             case 0x09: CharacterBase = value; break;
             case 0x0A:
-                // The CPU runs one more cycle, then waits for cycle 105 (Altirra 4.9).
-                _wsyncFrom = _bus.Cycles + 2;
+                // The CPU runs one more cycle, then waits for cycle 105. A read-modify-write instruction writes twice,
+                // and its first write starts the wait, unless the second is too late for this line's (Altirra 4.9).
+                if (_wsyncFrom < 0 || Cycle == 104) { _wsyncFrom = _bus.Cycles + 2; }
                 break;
             case 0x0E: NmiEnable = (byte)(value & 0xC0); break;
             case 0x0F: NmiStatus = 0; break;
@@ -284,37 +351,47 @@ public sealed class Antic
         // Release WSYNC on cycle 105.
         if (_wsyncFrom >= 0 && cycle == 105 && _bus.Cycles >= _wsyncFrom) { _wsyncFrom = -1; }
 
+        byte dmaControl = _dmaControlBefore;
+        _dmaControlBefore = DmaControl;
         bool display = Line >= AtariTiming.FirstDisplayLine && Line < AtariTiming.VerticalBlankLine;
+        int fetches = 0;
+        if (display && ((_dmaClock | _startPipe | _stopPipe) != 0 || cycle == _startCycle || _bitmapCycle >= 0))
+        {
+            fetches = RunDmaClock(cycle);
+        }
+
         bool busy = false;
         switch (cycle)
         {
             case 0:
-                if (display && (DmaControl & 0x0C) != 0)
+                if (display && (dmaControl & 0x0C) != 0)
                 {
-                    _gtia.LoadMissiles(_bus.DmaRead(PlayerMissileAddress(0x180, 0x300)), Line);
+                    _gtia.LoadMissiles(Fetch(PlayerMissileAddress(0x180, 0x300)), Line);
                     busy = true;
                 }
 
                 break;
             case 1:
-                busy = FetchInstruction(display);
+                busy = FetchInstruction(display, dmaControl);
                 break;
             case 2:
             case 3:
             case 4:
             case 5:
-                if (display && (DmaControl & 0x08) != 0)
+                if (display && (dmaControl & 0x08) != 0)
                 {
                     int player = cycle - 2;
                     ushort address = PlayerMissileAddress(0x200 + (player * 0x80), 0x400 + (player * 0x100));
-                    _gtia.LoadPlayer(player, _bus.DmaRead(address), Line);
+                    _gtia.LoadPlayer(player, Fetch(address), Line);
                     busy = true;
                 }
 
                 break;
             case 6:
             case 7:
-                busy = FetchAddress(cycle);
+                // VSCROL must be written by cycle 5 to move a display list interrupt (Altirra 4.7).
+                if (cycle == 6) { _interruptRow = OnLastRow; }
+                busy = FetchAddress(cycle, dmaControl);
                 if (cycle == 7) { RaiseNmis(); }
                 break;
             case 8:
@@ -322,7 +399,7 @@ public sealed class Antic
                 // write, so it sees cycle 7's. One enabled on cycle 7 itself comes a cycle late.
                 _nmiRequested = _nmiForced || (_nmiCandidates & NmiEnable) != 0;
                 _nmiLate = !_nmiForced && (_nmiCandidates & _nmiEnableAtSeven) == 0;
-                if (display) { SetUpPlayfield(); }
+                if (display) { _gtia.Hires = _hires; }
                 break;
             case 9:
                 // ... and by cycle 8 to disable it.
@@ -334,12 +411,13 @@ public sealed class Antic
             case 10:
                 TakeNmiEdge(late: true);
                 break;
+            case 109:
+                // ... and by cycle 108 to end a mode line.
+                _lastRow = OnLastRow;
+                break;
         }
 
-        if (!busy && _playfieldLine && cycle < _playfieldKind.Length && _playfieldKind[cycle] != 0)
-        {
-            busy = PlayfieldFetch(cycle);
-        }
+        if (fetches != 0) { busy = FetchPlayfield(cycle, fetches, busy, (dmaControl & 3) != 0); }
 
         // Refresh: due on cycles 25, 29, ... 57; a blocked one waits for a free cycle, and only one can wait.
         bool due = cycle >= 25 && cycle <= 57 && ((cycle - 25) & 3) == 0;
@@ -351,9 +429,32 @@ public sealed class Antic
         {
             _refreshPending = false;
             busy = true;
+
+            // Nothing drives the bus in a refresh cycle.
+            _busData = 0xFF;
         }
 
         return busy;
+    }
+
+    /// <summary>
+    ///  Gets whether ANTIC loads this cycle's byte from the bus without having taken it.
+    /// </summary>
+    internal bool FetchesVirtually => _virtualFetch != 0;
+
+    /// <summary>
+    ///  Gets the byte ANTIC's own DMA last put on the bus.
+    /// </summary>
+    internal byte BusData => _busData;
+
+    /// <summary>
+    ///  Gives ANTIC the cycle's byte for the fetches that didn't take the bus.
+    /// </summary>
+    /// <param name="data">The byte on the bus.</param>
+    internal void EndVirtualFetch(byte data)
+    {
+        TakePlayfield(Cycle, _virtualFetch, data);
+        _virtualFetch = 0;
     }
 
     /// <summary>
@@ -361,6 +462,9 @@ public sealed class Antic
     /// </summary>
     internal void EndCycle()
     {
+        bool display = Line >= AtariTiming.FirstDisplayLine && Line < AtariTiming.VerticalBlankLine;
+        if (display ? _mode >= 2 : _hires) { WindowPlayfield(display); }
+
         _gtia.RenderCycle(Line, Cycle);
         if (++Cycle == AtariTiming.CyclesPerLine)
         {
@@ -377,6 +481,9 @@ public sealed class Antic
     {
         NmiEnable = 0;
         DmaControl = 0;
+        _dmaControlBefore = 0;
+        PlacePlayfield();
+        StopDmaClock();
 
         // WSYNC isn't reset (Altirra 4.1, "Reset behavior"): a CPU held by it is still released on cycle 105.
     }
@@ -400,7 +507,18 @@ public sealed class Antic
         }
 
         _gtia.StartLine(line);
-        _playfieldLine = false;
+        _playfieldStarted = false;
+        _lineBufferIndex = 0;
+        _bitmapCycle = -1;
+        _inPlayfield = false;
+    }
+
+    // Reads a byte for the display list or the players and missiles. A playfield fetch on the same cycle, which only
+    // abnormal DMA has, shares the bus: it carries the AND of the addresses.
+    private byte Fetch(ushort address)
+    {
+        _busData = _bus.DmaRead((ushort)(address & _fetchAddress));
+        return _busData;
     }
 
     /// <summary>
@@ -415,40 +533,44 @@ public sealed class Antic
     };
 
     // Cycle 1: a new mode line fetches its instruction.
-    private bool FetchInstruction(bool display)
+    private bool FetchInstruction(bool display, byte dmaControl)
     {
         if (!display || !_modeLineDone) { return false; }
 
         _firstLine = true;
         bool fetched = false;
-        if (!_waitForVerticalBlank && (DmaControl & 0x20) != 0)
+        if (!_waitForVerticalBlank && (dmaControl & 0x20) != 0)
         {
             InstructionAddress = _displayList;
-            _instruction = _bus.DmaRead(_displayList);
+            _instruction = Fetch(_displayList);
             _displayList = NextDisplayListAddress(_displayList);
             fetched = true;
         }
 
         _mode = _instruction & 0x0F;
+        PlacePlayfield();
         _dmaStartLine = Line;
         _hires = _mode is 2 or 3 or 0x0F;
 
         bool verticalScroll = _mode >= 2 && (_instruction & 0x20) != 0;
-        int height = Height(_instruction);
-
         _row = verticalScroll && !_previousVerticalScroll ? VerticalScroll : 0;
-        _endRow = !verticalScroll && _previousVerticalScroll ? VerticalScroll : (height - 1) & 0x0F;
+        _heightRow = (Height(_instruction) - 1) & 0x0F;
+        _endsVerticalScroll = !verticalScroll && _previousVerticalScroll;
         _previousVerticalScroll = verticalScroll;
         _modeLineDone = false;
         return fetched;
     }
 
+    // Whether the scan line is its mode line's last. VSCROL ends the first mode line after a vertically scrolled region,
+    // as it stands when the row is compared.
+    private bool OnLastRow => _row == (_endsVerticalScroll ? VerticalScroll : _heightRow);
+
     // Cycles 6 and 7: the address of an LMS or a jump, on the mode line's first scan line; a jump that vertical
     // scrolling stretches over more scan lines fetches it again on each (Altirra 4.7, "Mode lines with unusual
     // height").
-    private bool FetchAddress(int cycle)
+    private bool FetchAddress(int cycle, byte dmaControl)
     {
-        if (_waitForVerticalBlank || (DmaControl & 0x20) == 0) { return false; }
+        if (_waitForVerticalBlank || (dmaControl & 0x20) == 0) { return false; }
         bool jump = _mode == 1;
         bool lms = _mode >= 2 && (_instruction & 0x40) != 0;
         if (!jump && !lms) { return false; }
@@ -459,7 +581,7 @@ public sealed class Antic
         bool again = jump && display && !_firstLine && !_modeLineDone;
         if (!again && (!_firstLine || Line != _dmaStartLine)) { return false; }
 
-        byte value = _bus.DmaRead(_displayList);
+        byte value = Fetch(_displayList);
         _displayList = NextDisplayListAddress(_displayList);
         if (cycle == 6)
         {
@@ -513,7 +635,7 @@ public sealed class Antic
         }
 
         bool display = line >= AtariTiming.FirstDisplayLine && line < AtariTiming.VerticalBlankLine;
-        if (display && (_instruction & 0x80) != 0 && _row == _endRow)
+        if (display && (_instruction & 0x80) != 0 && _interruptRow)
         {
             NmiStatus = (byte)((NmiStatus & 0x20) | 0x80);
             _nmiCandidates = 0x80;
@@ -547,142 +669,251 @@ public sealed class Antic
         return FetchWindow((instruction & 0x10) != 0 && width < 3 ? width + 1 : width) / FetchStep(mode);
     }
 
-    // Cycle 8: plan the line's playfield DMA from DMACTL, HSCROL and the mode.
-    private void SetUpPlayfield()
+    private void StopDmaClock()
     {
-        Array.Clear(_playfieldKind);
-        int width = DmaControl & 3;
-        _gtia.Hires = _hires && width != 0;
-        if (_mode < 2 || width == 0) { return; }
+        _dmaClock = 0;
+        _startPipe = 0;
+        _stopPipe = 0;
+        _fetchAddress = 0xFFFF;
+        _virtualFetch = 0;
+        _bitmapCycle = -1;
+    }
 
-        bool scrolled = (_instruction & 0x10) != 0;
-        int fetchWidth = scrolled && width < 3 ? width + 1 : width;
-        int delay = scrolled ? HorizontalScroll >> 1 : 0;
-        _scroll = scrolled ? HorizontalScroll & 1 : 0;
-        (_displayLeft, _displayRight) = width switch
+    // Works out where the playfield starts and stops, from DMACTL, HSCROL and the instruction.
+    private void PlacePlayfield()
+    {
+        int width = DmaControl & 3;
+        (_leftEdge, _rightEdge) = width switch
         {
+            // Turned off, the playfield keeps its edges, for when it's turned on again.
+            0 => (_leftEdge, _rightEdge),
             1 => (0x40, 0xC0),
             2 => (0x30, 0xD0),
             _ => (0x2C, 0xDE)
         };
 
-        bool character = _mode <= 7;
-        int step = FetchStep(_mode);
-        int count = FetchWindow(fetchWidth) / step;
-        if (character)
+        if (width == 0 || _mode < 2)
         {
-            int start = 34 - (fetchWidth * 8) + delay;
-            for (int index = 0; index < count; index++)
-            {
-                int name = start + (index * step);
-                if (_firstLine)
-                {
-                    _playfieldKind[name] = 1;
-                    _playfieldIndex[name] = (byte)index;
-                }
-
-                _playfieldKind[name + 3] = 2;
-                _playfieldIndex[name + 3] = (byte)index;
-            }
-        }
-        else
-        {
-            int start = 36 - (fetchWidth * 8) + delay;
-            for (int index = 0; index < count; index++)
-            {
-                int fetch = start + (index * step);
-                _playfieldKind[fetch] = _firstLine ? (byte)1 : (byte)3;
-                _playfieldIndex[fetch] = (byte)index;
-            }
+            _startCycle = -1;
+            _stopCycle = -1;
+            _wideStopCycle = -1;
+            return;
         }
 
-        _playfieldLine = true;
+        bool scrolled = (_instruction & 0x10) != 0;
+        int fetchWidth = scrolled && width < 3 ? width + 1 : width;
+        int delay = scrolled ? HorizontalScroll >> 1 : 0;
+        _startCycle = 32 - (fetchWidth * 8) + delay;
+        _stopCycle = 80 + (fetchWidth * 8) + delay;
+        _wideStopCycle = 104 + delay;
     }
 
-    // A playfield fetch, or on later lines of a bitmap mode the replay of one: returns whether it took the bus.
-    private bool PlayfieldFetch(int cycle)
+    // Moves the DMA clock on a cycle and works out what it asks for, and the address the playfield puts on the bus.
+    private int RunDmaClock(int cycle)
     {
-        int kind = _playfieldKind[cycle];
-        int index = _playfieldIndex[cycle];
-        bool enabled = (DmaControl & 3) != 0;
-
-        // Fetches from cycle 106 don't take the bus, though the counter still moves on.
-        bool real = cycle < 106 && enabled;
-        if (kind == 3)
+        _fetchAddress = 0xFFFF;
+        if (_mode < 2)
         {
-            if (enabled) { DrawBitmap(cycle, _lineBuffer[index]); }
-            return false;
+            // A blank line or a jump stops the clock.
+            StopDmaClock();
+            return 0;
         }
 
-        if (kind == 1)
+        // The register keeps eight bits whatever the ring's length, so a shorter ring's last bits are still in it when
+        // a slower mode line, whose instruction comes on cycle 1, makes the ring longer: the bits there on cycle 2 come
+        // round on 3.
+        int clock = ((_dmaClock << 1) & 0xFF) | ((_dmaClock >> (_dmaRing - 1)) & 1);
+        _dmaRing = FetchStep(_mode);
+
+        _nameSlot = (_nameSlot + 1) & 3;
+
+        // The first scan line begins with the line itself, before its instruction is fetched on cycle 1.
+        _loadsLineBuffer = _firstLine || _modeLineDone;
+
+        _startPipe = (_startPipe << 1) & 7;
+        _stopPipe = (_stopPipe << 1) & 7;
+        if (cycle == _startCycle) { _startPipe |= 1; }
+
+        // The wide playfield's stop is always there, to end one whose own stop moved behind it.
+        if (cycle == _stopCycle || cycle == _wideStopCycle) { _stopPipe |= 1; }
+
+        if ((_startPipe & 4) != 0)
         {
-            byte data = real ? _bus.DmaRead(_memoryScan) : (byte)0xFF;
+            clock |= 1;
+            _playfieldStarted = true;
+        }
+
+        if ((_stopPipe & 4) != 0) { clock &= ~1; }
+        _dmaClock = clock;
+
+        int fetches = 0;
+        if (_mode <= 7)
+        {
+            if ((clock & 1) != 0) { fetches = NameFetch; }
+            if ((clock & 8) != 0) { fetches |= DataFetch; }
+        }
+        else if ((clock & 4) != 0)
+        {
+            fetches = BitmapFetch;
+        }
+
+        if ((fetches & BitmapFetch) == 0 && _bitmapCycle >= 0) { DrawBufferedBitmap(_bitmapIndex); }
+        if (!Blocked(cycle))
+        {
+            if ((fetches & (NameFetch | BitmapFetch)) != 0 && _loadsLineBuffer) { _fetchAddress = _memoryScan; }
+            if ((fetches & DataFetch) != 0) { _fetchAddress &= CharacterAddress(_names[(_nameSlot + 1) & 3]); }
+        }
+
+        return fetches;
+    }
+
+    // Playfield fetches never take the bus on these cycles, though the counters still move on.
+    private static bool Blocked(int cycle) => cycle is 0 or >= 106;
+
+    // A cycle's playfield fetches: returns whether ANTIC has the bus.
+    private bool FetchPlayfield(int cycle, int fetches, bool busy, bool enabled)
+    {
+        // After the mode line's first scan line, names and bitmap bytes come from the line buffer.
+        if (!_loadsLineBuffer && (fetches & DataFetch) == 0)
+        {
+            TakePlayfield(cycle, fetches, 0);
+            return busy;
+        }
+
+        if (Blocked(cycle) || (!busy && !enabled))
+        {
+            _virtualFetch = fetches;
+            return busy;
+        }
+
+        if (!busy) { _busData = _bus.DmaRead((ushort)_fetchAddress); }
+        TakePlayfield(cycle, fetches, _busData);
+        return true;
+    }
+
+    // Gives the byte on the bus to a cycle's playfield fetches.
+    private void TakePlayfield(int cycle, int fetches, byte data)
+    {
+        if ((fetches & DataFetch) != 0)
+        {
+            byte name = _names[(_nameSlot + 1) & 3];
+            DrawCharacter(cycle, name, BlankRow(name) ? (byte)0 : data);
+        }
+
+        if ((fetches & (NameFetch | BitmapFetch)) == 0) { return; }
+
+        int index = _lineBufferIndex;
+        if (_loadsLineBuffer)
+        {
             _memoryScan = (ushort)((_memoryScan & 0xF000) | ((_memoryScan + 1) & 0x0FFF));
-            if (enabled) { _lineBuffer[index] = data; }
-            if (_mode >= 8 && enabled) { DrawBitmap(cycle, data); }
-            return real;
+            if (index < LineBufferSize) { _lineBuffer[index] = data; }
         }
 
-        // Character data: the name came from the first line's fetch.
-        byte name = _lineBuffer[index];
-        int row = _row & 0x0F;
-        ushort address;
-        bool blankRow = false;
-        if (_mode <= 5)
+        if ((fetches & NameFetch) != 0)
         {
-            int dataRow = _mode == 5 ? row >> 1 : row;
-            if (_mode <= 3)
-            {
-                if (dataRow >= 10) { dataRow -= 8; }
-                if (_mode == 3 || dataRow >= 8)
-                {
-                    bool descender = (name & 0x60) == 0x60;
-                    blankRow = descender ? dataRow < 2 : dataRow >= 8;
-                }
-            }
-
-            dataRow &= 7;
-            if ((CharacterControl & 4) != 0) { dataRow = 7 - dataRow; }
-            address = (ushort)(((CharacterBase & 0xFC) << 8) | ((name & 0x7F) << 3) | dataRow);
+            _names[_nameSlot] = BufferedByte(index);
         }
         else
         {
-            int dataRow = _mode == 7 ? row >> 1 : row;
-            dataRow &= 7;
-            if ((CharacterControl & 4) != 0) { dataRow = 7 - dataRow; }
-            address = (ushort)(((CharacterBase & 0xFE) << 8) | ((name & 0x3F) << 3) | dataRow);
+            // Of fetches on successive cycles, all but the last read the line buffer once it has moved on.
+            if (_bitmapCycle >= 0) { DrawBufferedBitmap(index); }
+            _bitmapCycle = cycle;
+            _bitmapIndex = index;
         }
 
-        byte glyph = real ? _bus.DmaRead(address) : (byte)0xFF;
-        if (blankRow) { glyph = 0; }
-        if (enabled) { DrawCharacter(cycle, name, glyph); }
-        return real;
+        // The counter waits at the first byte for the playfield's start.
+        if (_playfieldStarted) { _lineBufferIndex = index + 1 == LineBufferStates ? 0 : index + 1; }
+    }
+
+    private byte BufferedByte(int index) => index < LineBufferSize ? _lineBuffer[index] : (byte)0xFF;
+
+    private void DrawBufferedBitmap(int index)
+    {
+        DrawBitmap(_bitmapCycle, BufferedByte(index));
+        _bitmapCycle = -1;
+    }
+
+    // The row of a character's data that a scan line shows, before the row is taken within the character.
+    private int DataRow => _mode is 5 or 7 ? (_row & 0x0F) >> 1 : _row & 0x0F;
+
+    // Whether a scan line of a mode 2 or 3 character is one of the blank ones: in mode 3 the first two rows of the
+    // descenders, $60-$7F, and the last two of the others.
+    private bool BlankRow(byte name)
+    {
+        if (_mode > 3) { return false; }
+        int row = DataRow;
+        if (row >= 10) { row -= 8; }
+        if (_mode == 2 && row < 8) { return false; }
+        return (name & 0x60) == 0x60 ? row < 2 : row >= 8;
+    }
+
+    private ushort CharacterAddress(byte name)
+    {
+        int row = DataRow & 7;
+        if ((CharacterControl & 4) != 0) { row = 7 - row; }
+        return _mode <= 5
+            ? (ushort)(((CharacterBase & 0xFC) << 8) | ((name & 0x7F) << 3) | row)
+            : (ushort)(((CharacterBase & 0xFE) << 8) | ((name & 0x3F) << 3) | row);
+    }
+
+    // Keeps the playfield within its width, as DMACTL stands when the beam gets to each edge, and hides it while DMACTL
+    // has it off. In vertical blank, a high-resolution instruction left in the register opens the blanking there.
+    private void WindowPlayfield(bool display)
+    {
+        int clock = Cycle * 2;
+        bool ends = clock == _rightEdge || clock == 0xDE;
+        bool enabled = (DmaControl & 3) != 0;
+        if (display && _inPlayfield && !ends && enabled) { return; }
+
+        if (ends) { _inPlayfield = false; }
+        if (clock == _leftEdge)
+        {
+            _inPlayfield = true;
+            if (_hires && display)
+            {
+                // High resolution shows PF2 across the playfield, data or not.
+                foreach (ref byte code in _gtia.Playfield[clock..0xDE]) { code |= Gtia.HiresFlag; }
+            }
+        }
+
+        bool shown = _inPlayfield && enabled;
+        if (!display)
+        {
+            _gtia.BlankingOpen = shown;
+        }
+        else if (!shown)
+        {
+            Span<byte> playfield = _gtia.Playfield;
+            playfield[clock] = 0;
+            playfield[clock + 1] = 0;
+        }
     }
 
     private void DrawBitmap(int cycle, byte data)
     {
-        int clock = (2 * cycle) + 8 + _scroll;
+        if (HoldsShiftRegister(cycle)) { return; }
+        int clock = (2 * cycle) + 8 + ScrollClock;
         Span<byte> playfield = _gtia.Playfield;
         switch (_mode)
         {
             case 0x08:
                 for (int pixel = 0; pixel < 4; pixel++)
                 {
-                    Fill(playfield, clock + (pixel * 4), 4, FourColor((data >> (6 - (pixel * 2))) & 3));
+                    Load(playfield, clock + (pixel * 4), 4, FourColor((data >> (6 - (pixel * 2))) & 3));
                 }
 
                 break;
             case 0x09:
                 for (int pixel = 0; pixel < 8; pixel++)
                 {
-                    Fill(playfield, clock + (pixel * 2), 2, (byte)((data >> (7 - pixel)) & 1));
+                    Load(playfield, clock + (pixel * 2), 2, (byte)((data >> (7 - pixel)) & 1));
                 }
 
                 break;
             case 0x0A:
                 for (int pixel = 0; pixel < 4; pixel++)
                 {
-                    Fill(playfield, clock + (pixel * 2), 2, FourColor((data >> (6 - (pixel * 2))) & 3));
+                    Load(playfield, clock + (pixel * 2), 2, FourColor((data >> (6 - (pixel * 2))) & 3));
                 }
 
                 break;
@@ -690,7 +921,7 @@ public sealed class Antic
             case 0x0C:
                 for (int pixel = 0; pixel < 8; pixel++)
                 {
-                    Fill(playfield, clock + pixel, 1, (byte)((data >> (7 - pixel)) & 1));
+                    Load(playfield, clock + pixel, 1, (byte)((data >> (7 - pixel)) & 1));
                 }
 
                 break;
@@ -698,14 +929,14 @@ public sealed class Antic
             case 0x0E:
                 for (int pixel = 0; pixel < 4; pixel++)
                 {
-                    Fill(playfield, clock + pixel, 1, FourColor((data >> (6 - (pixel * 2))) & 3));
+                    Load(playfield, clock + pixel, 1, FourColor((data >> (6 - (pixel * 2))) & 3));
                 }
 
                 break;
             default:
                 for (int pixel = 0; pixel < 4; pixel++)
                 {
-                    Fill(playfield, clock + pixel, 1, (byte)(Gtia.HiresFlag | ((data >> (6 - (pixel * 2))) & 3)));
+                    Load(playfield, clock + pixel, 1, (byte)(Gtia.HiresFlag | ((data >> (6 - (pixel * 2))) & 3)));
                 }
 
                 break;
@@ -714,7 +945,8 @@ public sealed class Antic
 
     private void DrawCharacter(int cycle, byte name, byte glyph)
     {
-        int clock = (2 * cycle) + 6 + _scroll;
+        if (HoldsShiftRegister(cycle)) { return; }
+        int clock = (2 * cycle) + 6 + ScrollClock;
         Span<byte> playfield = _gtia.Playfield;
         if (_mode <= 3)
         {
@@ -748,14 +980,19 @@ public sealed class Antic
         }
     }
 
-    private void Fill(Span<byte> playfield, int clock, int count, byte code)
+    // The colour clock that an odd HSCROL adds, with a mode line that scrolls.
+    private int ScrollClock => (_instruction & 0x10) != 0 ? HorizontalScroll & 1 : 0;
+
+    // The shift register is held clear on cycles 0-7.
+    private static bool HoldsShiftRegister(int cycle) => cycle < 8;
+
+    // Loads bits into the shift register, which keeps those it has yet to shift out: with abnormal DMA they OR together.
+    private static void Load(Span<byte> playfield, int clock, int count, byte code)
     {
-        for (int index = 0; index < count; index++)
-        {
-            int at = clock + index;
-            if (at >= _displayLeft && at < _displayRight && at < playfield.Length) { playfield[at] = code; }
-        }
+        foreach (ref byte at in playfield.Slice(clock, count)) { at |= code; }
     }
+
+    private static void Fill(Span<byte> playfield, int clock, int count, byte code) => playfield.Slice(clock, count).Fill(code);
 
     private static byte FourColor(int bits) => (byte)bits;
 
@@ -766,7 +1003,7 @@ public sealed class Antic
         if (display && !_modeLineDone)
         {
             _firstLine = false;
-            if (_row == _endRow)
+            if (_lastRow)
             {
                 _modeLineDone = true;
             }
@@ -786,6 +1023,10 @@ public sealed class Antic
         {
             // A mode line running into vertical blank is cut short.
             _modeLineDone = true;
+
+            // The DMA clock stops, and the instruction register keeps all but bit 6 (Altirra 4.7 and 4.12).
+            StopDmaClock();
+            _instruction &= 0xBF;
         }
     }
 

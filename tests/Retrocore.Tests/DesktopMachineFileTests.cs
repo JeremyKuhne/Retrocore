@@ -442,6 +442,312 @@ public sealed class DesktopMachineFileTests
         session.IsQuickStart(shown).Should().BeTrue();
     }
 
+    /// <summary>
+    ///  A Mockingboard put in is heard at once, and the machine's file keeps the sound, so the machine is heard wherever
+    ///  it is opened; taken out, the machine is back to its speaker, with nothing left in its settings.
+    /// </summary>
+    [TestMethod]
+    public void AMockingboardPutInIsHeardAndKept()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string path;
+        using (MachineSession session = new(user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0])))
+        {
+            Quiet(session);
+            path = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+            session.Host.SoundMode.Should().Be("speaker");
+            session.Hardware("slot4", new JsonObject { ["action"] = "addMockingboard" });
+            session.Host.SoundMode.Should().Be("mockingboard");
+            session.Start();
+            session.Host.SoundMode.Should().Be("mockingboard", "the machine started has the setting");
+            session.Stop();
+            session.TakeOutputNotes().Should().BeEmpty();
+        }
+
+        SoundOption(path).Should().Be("mockingboard");
+        using MachineSession again = Open(user, path);
+        again.Host.SoundModes.Should().Contain("mockingboard");
+        again.Host.SoundMode.Should().Be("mockingboard");
+        again.Hardware("slot4", new JsonObject { ["action"] = "removeCard" });
+        again.Host.SoundMode.Should().Be("speaker");
+        SoundOption(path).Should().BeNull("the speaker is the machine's own default");
+        again.Start();
+        again.Host.SoundModes.Should().NotContain("mockingboard", "the card taken out stays out");
+        again.Stop();
+    }
+
+    /// <summary>
+    ///  A sound turned off is kept with the machine and stays off as a Mockingboard goes in, and one machine's sound is
+    ///  not carried to the next machine shown.
+    /// </summary>
+    [TestMethod]
+    public void SoundTurnedOffStaysWithItsMachine()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        using MachineSession session = new(user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0]));
+        Quiet(session);
+        string path = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+        session.SetSound("off");
+        SoundOption(path).Should().Be("off");
+        session.Hardware("slot4", new JsonObject { ["action"] = "addMockingboard" });
+        session.Host.SoundMode.Should().Be("off");
+        session.Start();
+        session.Host.SoundMode.Should().Be("off");
+        session.Host.SoundModes.Should().Contain("mockingboard", "the card is in though it is not heard");
+        session.Stop();
+
+        session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "c64")));
+        session.Host.SoundMode.Should().Be("speaker", "the Apple's setting is its own");
+        session.Show(path);
+        session.Host.SoundMode.Should().Be("off");
+    }
+
+    /// <summary>
+    ///  A saved machine brings its disk into its folder: the image itself is left alone, the folder copied elsewhere
+    ///  starts with the copy, and the machine's file names nothing outside its folder.
+    /// </summary>
+    /// <param name="changed">Whether the disk has changes that are not saved, which go to the copy.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void ASavedMachineBringsItsDisksAlong(bool changed)
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string woz = Woz("bring.woz");
+        byte[] original = File.ReadAllBytes(woz);
+        JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, woz);
+        string path;
+        using (MachineSession session = new(user.Settings, user.Machines, named: configuration))
+        {
+            Quiet(session);
+            path = session.SaveAsMachine(session.MachineFile ?? throw new InvalidOperationException("No machine file."), "Brought");
+            if (changed)
+            {
+                session.Device(Drive, "writeProtect", new JsonObject { ["writeProtected"] = true });
+                Media(State(session)).Changed.Should().BeTrue();
+            }
+
+            session.OutsideMedia().Should().Equal(woz);
+            session.BringMedia().Should().BeEmpty();
+            session.OutsideMedia().Should().BeEmpty();
+            string copy = Path.Join(Path.GetDirectoryName(path), "Disks", Path.GetFileName(woz));
+            Media(State(session)).Label.Should().Be(copy);
+            Media(State(session)).Changed.Should().BeFalse();
+            File.ReadAllBytes(woz).Should().Equal(original, "the original stays as it is");
+            session.Start();
+            Media(State(session)).Label.Should().Be(copy);
+            session.Stop();
+            session.TakeOutputNotes().Should().BeEmpty();
+        }
+
+        File.ReadAllText(path).Should().NotContain(Path.GetFileName(s_root), "nothing outside the folder is named");
+        string elsewhere = Path.Join(s_root, $"Elsewhere {Guid.NewGuid():N}");
+        foreach (string file in Directory.GetFiles(Path.GetDirectoryName(path) ?? "", "*", SearchOption.AllDirectories))
+        {
+            string to = Path.Join(elsewhere, Path.GetRelativePath(Path.GetDirectoryName(path) ?? "", file));
+            Directory.CreateDirectory(Path.GetDirectoryName(to) ?? "");
+            File.Copy(file, to);
+        }
+
+        File.Delete(woz);
+        Directory.Delete(Path.GetDirectoryName(path) ?? "", recursive: true);
+        using MachineSession moved = Open(DesktopUser.In(s_root), Path.Join(elsewhere, Path.GetFileName(path)));
+        moved.Problems.Should().BeEmpty();
+        moved.Missing().Should().BeEmpty();
+        Media(State(moved)).Label.Should().Be(Path.Join(elsewhere, "Disks", Path.GetFileName(woz)));
+        Media(State(moved)).WriteProtected.Should().Be(changed);
+        moved.Start();
+        moved.Stop();
+    }
+
+    /// <summary>
+    ///  A disk the machine's file names with a variable, or relative to nothing in its folder, is brought along too.
+    /// </summary>
+    [TestMethod]
+    public void ADiskNamedWithAVariableIsBrought()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string home = user.Places.Folders.UserProfile;
+        Directory.CreateDirectory(home);
+        string woz = Path.Join(home, $"variable-{Guid.NewGuid():N}.woz");
+        File.Move(Woz("variable.woz"), woz);
+        string path;
+        using (MachineSession session = new(user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, woz)))
+        {
+            Quiet(session);
+            path = session.SaveAsMachine(session.MachineFile ?? throw new InvalidOperationException("No machine file."), "Variable");
+        }
+
+        string named = File.ReadAllText(path).Replace(woz.Replace("\\", "\\\\"), "${userHome}/" + Path.GetFileName(woz), StringComparison.OrdinalIgnoreCase);
+        named.Should().Contain("${userHome}");
+        File.WriteAllText(path, named);
+        using (MachineSession session = Open(user, path))
+        {
+            session.OutsideMedia().Should().Equal(woz);
+            session.BringMedia().Should().BeEmpty();
+            Media(State(session)).Label.Should().StartWith(Path.GetDirectoryName(path));
+        }
+
+        File.ReadAllText(path).Should().NotContain("${userHome}");
+    }
+
+    /// <summary>
+    ///  A quick start's folder is not kept, so its disks are not copied there.
+    /// </summary>
+    [TestMethod]
+    public void AQuickStartTakesNoCopies()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        using MachineSession session = new(user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, Woz("quick.woz")));
+        Quiet(session);
+        session.IsQuickStart(session.MachineFile ?? "").Should().BeTrue();
+        session.Invoking(each => each.BringMedia()).Should().Throw<InvalidOperationException>().WithMessage("Save * as a machine*");
+    }
+
+    /// <summary>
+    ///  An image in two drives, changed in one, stays where it is, as one copy cannot hold both.
+    /// </summary>
+    [TestMethod]
+    public void AnImageChangedInOneOfTwoDrivesIsLeft()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string first = Woz("whole.woz");
+        using MachineSession session = new(user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, first));
+        Quiet(session);
+        session.SaveAsMachine(session.MachineFile ?? throw new InvalidOperationException("No machine file."), "Left");
+        string other = session.Host.DeviceStates().First(device => device.Kind == State(session).Kind && device.Id != Drive).Id;
+        session.Device(other, "insert", new JsonObject { ["path"] = first });
+        bool locked = !Second().WriteProtected;
+        session.Device(other, "writeProtect", new JsonObject { ["writeProtected"] = locked });
+        Second().Changed.Should().BeTrue();
+        session.BringMedia().Should().Equal(first);
+        session.OutsideMedia().Should().Equal(first);
+        Second().Changed.Should().BeTrue("its changes are kept");
+
+        MediaState Second() => Media(session.Host.DeviceStates().First(device => device.Id == other));
+    }
+
+    /// <summary>
+    ///  When an image cannot be copied, the machine is as it was, and copying again brings them all.
+    /// </summary>
+    [TestMethod]
+    public void AFailedCopyLeavesTheMachine()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string first = Woz("first.woz");
+        string second = Woz("second.woz");
+        using MachineSession session = new(user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, first));
+        Quiet(session);
+        string path = session.SaveAsMachine(session.MachineFile ?? throw new InvalidOperationException("No machine file."), "Partly");
+        string other = session.Host.DeviceStates().First(device => device.Kind == State(session).Kind && device.Id != Drive).Id;
+        session.Device(other, "insert", new JsonObject { ["path"] = second });
+        using (new FileStream(second, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            session.Invoking(each => each.BringMedia()).Should().Throw<IOException>();
+        }
+
+        string copies = Path.Join(Path.GetDirectoryName(path), "Disks");
+        Media(State(session)).Label.Should().Be(first);
+        session.OutsideMedia().Should().BeEquivalentTo(first, second);
+        Directory.GetFiles(copies).Should().BeEmpty();
+        session.BringMedia().Should().BeEmpty();
+        session.OutsideMedia().Should().BeEmpty();
+        Directory.GetFiles(copies).Should().HaveCount(2);
+    }
+
+    /// <summary>
+    ///  A machine whose disk was moved says which is missing, and Locate puts it back in its drive and in the machine's
+    ///  file, so the machine finds it the next time.
+    /// </summary>
+    /// <param name="slashes">Whether the file names the disk with forward slashes.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AMissingDiskIsLocated(bool slashes)
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string woz = Woz("missing.woz");
+        string path;
+        using (MachineSession session = new(user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, woz)))
+        {
+            Quiet(session);
+            path = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+            session.Start();
+            session.Stop();
+            session.Missing().Should().BeEmpty();
+        }
+
+        string moved = Path.Join(s_root, $"Moved {Guid.NewGuid():N}", Path.GetFileName(woz));
+        Directory.CreateDirectory(Path.GetDirectoryName(moved) ?? "");
+        File.Move(woz, moved);
+        if (slashes)
+        {
+            string named = File.ReadAllText(path).Replace(woz.Replace("\\", "\\\\"), woz.Replace('\\', '/'));
+            named.Should().Contain(woz.Replace('\\', '/'));
+            File.WriteAllText(path, named);
+        }
+
+        using (MachineSession session = Open(user, path))
+        {
+            State(session).Media.Should().BeNull();
+            MissingMedium missing = session.Missing().Should().ContainSingle().Subject;
+            missing.Device.Should().Be(Drive);
+            Path.GetFullPath(missing.Path).Should().Be(woz);
+
+            // A file that is not a disk leaves it missing.
+            string wrong = Path.Join(s_root, $"wrong-{Guid.NewGuid():N}.woz");
+            File.WriteAllText(wrong, "not a disk");
+            session.Invoking(each => each.Locate(missing, wrong)).Should().Throw<Exception>();
+            session.Missing().Should().Equal(missing);
+
+            session.Locate(missing, moved).Should().Equal(missing);
+            session.Missing().Should().BeEmpty();
+            session.Problems.Should().NotContain(problem => problem.Contains(woz, StringComparison.OrdinalIgnoreCase));
+            Media(State(session)).Label.Should().Be(moved);
+            session.Invoking(each => each.Locate(missing, moved)).Should().Throw<InvalidOperationException>("it is not missing now");
+
+            // Taken out, it is not missing; and the file still takes the machine's changes.
+            session.Device(Drive, "eject", []);
+            State(session).Media.Should().BeNull();
+            session.Missing().Should().BeEmpty();
+            session.Device(Drive, "insert", new JsonObject { ["path"] = moved });
+            session.TakeOutputNotes().Should().BeEmpty();
+        }
+
+        using MachineSession again = Open(user, path);
+        again.Problems.Should().BeEmpty();
+        Media(State(again)).Label.Should().Be(moved);
+    }
+
+    /// <summary>
+    ///  A drive is found by the image it holds, and reverting it reads the image as it was written since.
+    /// </summary>
+    /// <param name="running">Whether the machine runs.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AnImageWrittenSinceIsReadAgain(bool running)
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string woz = Woz("again.woz");
+        string other = Woz("a different one.woz");
+        using MachineSession session = new(user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, woz));
+        Quiet(session);
+        if (running) { session.Start(); }
+        MachinePane.DrivesWith(session.Host, other).Should().BeEmpty();
+        DeviceState drive = MachinePane.DrivesWith(session.Host, woz).Should().ContainSingle().Subject;
+        drive.Id.Should().Be(Drive);
+
+        File.Copy(other, woz, overwrite: true);
+        session.Device(Drive, "revert", new JsonObject { ["generation"] = drive.Generation });
+        DeviceState now = MachinePane.DrivesWith(session.Host, woz).Should().ContainSingle().Subject;
+        now.Generation.Should().NotBe(drive.Generation, "the disk is a new mount");
+        Media(now).Changed.Should().BeFalse();
+        if (running) { session.Stop(); }
+    }
+
+    private static string? SoundOption(string path) => (string?)MachineFile.Read(path).Options?["sound"];
+
     // A new machine in the user's default data folder, as VS Code's New Machine... makes one, booting the WOZ.
     private static string DataFolderMachine(DesktopUser user, string name, string woz)
     {

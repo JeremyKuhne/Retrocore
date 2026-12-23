@@ -1,7 +1,7 @@
 # Backlog: the 68000 Atari computers (ST, Mega ST, STacy, STE, Mega STE and ST Book)
 
-Status: **planned and started 2026-12-22.** Phase 1's chips are built, and
-phase 2's ST runs TOS to the desktop, but no client launches it yet. The proposed decisions below go ahead as written
+Status: **planned and started 2026-12-22.** Phase 1's chips are built, and phase 2's ST runs TOS to the desktop, and the
+debugger launches it, but the clients' catalogs don't have it yet. The proposed decisions below go ahead as written
 unless Jeremy changes them; each phase ends in a review.
 
 The Atari 520ST (1985) is an 8 MHz 68000 with 512 KB of memory, a 192 KB ROM holding TOS (the GEM desktop on a GEMDOS,
@@ -312,11 +312,13 @@ used.
   Memory's sizes, the borders, the waits and the interrupts have tests. TOS 1.00 loaded from disk by the boot ROM
   waits for a disk image that has it; the boot ROM runs, and asks for the disk.
 - The keyboard with its firmware, the mouse and joysticks, the DMA chip and the WD1772, the sound chip and cartridges:
-  done. `.ST` and `.MSA` disks read and save (`StDiskFormat`, `MsaFormat`), but nothing inserts one until
-  `StDebugTarget` does. The serial, printer and MIDI ports, whose
+  done. `.ST` and `.MSA` disks read and save (`StDiskFormat`, `MsaFormat`). The serial, printer and MIDI ports, whose
   output goes to files and whose input the host sends: done (`StPorts`).
-- `StDebugTarget`, as the Lisa's and Macintosh's, which the clients launch the machine through: the 68000's registers,
-  memory and breakpoints, and the disk and cartridge slots.
+- `StDebugTarget`, as the Lisa's and Macintosh's, which the clients launch the machine through: done for the 68000's
+  registers, memory and breakpoints, the screen, the keys, mouse and joysticks, the disks and the ports, as `machine`
+  `atarist`. Left: the cartridge slot, and game controllers for the joysticks.
+- The extension's and the Desktop's catalogs, and a project's machine.
+- With no disk in drive A, TOS tries it for most of a minute before the desktop: 58 seconds, and 59 in MAME 0.289.
 - Traces against MAME's from reset to the first disk access, and screens against both oracles', with raster and border
   programs among them. The desktop's screen memory is MAME's, byte for byte, with the three ROMs in low resolution.
 
@@ -328,7 +330,10 @@ used.
 ### 4. The rest of the debugger
 
 - The keyboard's 6301 as a thread of `StDebugTarget`.
-- `StTraps`, the system variables' include, and programs (`.PRG`, `.TOS`, `.TTP`) loaded with their symbols.
+- `StTraps` and `SystemVariables.asm`: done, for breakpoints, log messages, the call stack and expressions. The guide's
+  address for `_drvbits` is a misprint. Left: a `TRAP`'s call in the disassembly, from the instruction that pushed its
+  number.
+- Programs (`.PRG`, `.TOS`, `.TTP`) loaded with their symbols.
 
 ### 5. The STE
 

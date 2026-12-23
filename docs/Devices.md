@@ -53,7 +53,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Model I, III, 4, II, CoCo, Dragon, Altair, BBC Micro, Kaypro II and 4 | Floppy drives | `disk0`-`disk3` (`disk0`-`disk1` on BBC Micro and Kaypros) | Present when the machine's disk controller is fitted. Supports write-protect toggling and saving changed disks to their image or as supported formats (`.jv3`/`.dmk`/`.imd`/`.dsk`/`.jv1` on the Model I, III, 4, and 4P; `.imd`/`.dmk`/`.jv3` on the Model II family; a TRS-80 disk read from a Teledisk or A2R image saves only as another format; `.dsk`/`.jvc`/`.vdk`/`.dmk` on CoCo and Dragon; `.dsk` on Altair; `.ssd`/`.dsd` on BBC Micro; `.img`/`.imd`/`.dmk` on Kaypros, with an inserted `.dsk` also saving in place). On the Model I, drive 3 is single-sided since its select line is the other drives' side select. |
 | PET | Dual drives (4040, 2040) | `disk8-0`, `disk8-1` ... `disk15-1` | Two mechanisms per IEEE-488 unit (devices 8-15). Both take `.d64`, `.d67`, and `.g64` images; changed disks save back to their image or as `.g64` / `.d64` (4040) / `.d67` (2040). |
 | VIC-20, C64 | Serial-bus drives (1540, 1541) | `disk8`-`disk11` | The VIC-20 takes 1540s or 1541s; the C64 takes 1541s only. They take and save `.d64` and `.g64`, not DOS 1's `.d67`. A disk goes in a drive at one of the device numbers 8-11. |
-| Atari | Disk drives (810, 1050 or SIO) | `d1`-`d4` | Up to four serial-bus drives, running the 810's or 1050's firmware at the hardware level or answering SIO commands directly; reads and saves `.atr` and `.xfd` images. |
+| Atari | Disk drives (810, 1050 or SIO) | `d1`-`d4` | Up to four serial-bus drives, running the 810's or 1050's firmware at the hardware level or answering SIO commands directly; reads and saves `.atr` and `.xfd` images, and reads `.atx` ones, of copy-protected disks. |
 | Apple II | Drive 1-2 | `disk1`, `disk2` (slot 6); `slotNdisk1`, `slotNdisk2` (other slots) | Present for each installed Disk II card: slot 6 from `dos`, `diskController: "diskII"`, or, with no `diskController`, `diskBootRom` or a floppy `diskImage`, and any free slot via **Add Card**. Its ROMs are the SDK's 16- or 13-sector builds ([DiskII.md](DiskII.md)), or dumps given for slot 6 as `diskBootRom` and `diskSequencerRom`. Takes WOZ images, and DOS-order (`.dsk`, `.do`), ProDOS-order (`.po`) or 13-sector (`.d13`) sector images converted to WOZ; only a 13-sector card reads a `.d13`, and a changed one cannot be saved back to it: a `.woz` keeps its sectors, and a sector image none of them. A disk loads with its lock as the [default lock](#the-default-lock) says (a WOZ keeps its own; a sector image keeps none and loads unlocked, unless its file is read-only or cached); the machine writes it in memory. The head reads while the motor turns and writes in the card's write mode; the track counts quarter tracks. |
 | Apple III | Built-in and external drives | `disk1`-`disk4` | Built-in `.D1` and three external Disk III 5¼-inch drives (`.D2`-`.D4`), taking WOZ, DOS-order, and ProDOS-order images with write protection and saving as on the Apple II. |
 | Apple II | 3.5 drive 1-2 | `disk35d1`, `disk35d2` | Present while the 3.5 disk controller, of either kind (`disk35Mode`), is in a slot (`disk35`, or **Add Card**). SuperDrives: 400K and 800K Apple disks and 720K and 1440K MFM disks, from `.po`, `.2mg`, `.hdv`, `.img` and 3.5-inch `.dsk` images; write protection can be changed, and a changed disk saves to its image (a 2MG keeps its header, comment and creator data, and its locked flag is the lock) or as `.po`, `.2mg`, `.hdv` or `.img`. The `simple` controller's head is where the last block was, its track, side and sector by the disk's layout, and a block shows as reading or writing for a thirtieth of a second; the `hardware` one's is the mechanism's own track and side, and it shows as reading while its disk turns. A program's CONTROL eject takes the disk out. |
@@ -71,6 +71,8 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Apple IIgs | Serial ports | `serial1`, `serial2` | What the printer port and the modem port send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**. See [AppleIIgs.md](AppleIIgs.md). |
 | Lisa | Floppy and ProFile | `floppy`, `profile` | The Sony drive takes DiskCopy 4.2 `.image` or `.dc42` disks; the ProFile takes raw `.image` blocks or DiskCopy `.dc42` images. Both save to their images ([Lisa.md](Lisa.md)). |
 | Lisa | Serial ports | `serialA`, `serialB` | What the Z8530's channels send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**, at the rate its transmitter is set to, while its receiver is on; see [Lisa.md](Lisa.md). |
+| Atari ST | Floppy drives | `disk0`, `disk1` | Drives A and B: `.st` and `.msa` images, and DMK and IMD, saved to their images. |
+| Atari ST | Printer, serial and MIDI ports | `printer`, `serial`, `midi` | What each port sends, to a file; the serial port and MIDI IN take what the host **sends**. |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE | Floppy drives | `disk1`-`disk3` | The internal drive, 400K on the 128K and 512K and 800K on the others, and, when they are there, the external one, `disk2`, and the SE's second internal one, `disk3`, take DiskCopy 4.2 `.dc42` or `.image` disks or raw `.img` or `.dsk` ones, and save to their images ([Macintosh.md](Macintosh.md)). |
 | Macintosh Plus, SE | SCSI hard disks | `scsi0`-`scsi6` | One place, or as many as the launch's `hardDisks` has: raw `.img` or `.hda` images of 512-byte blocks, saved to their images ([Macintosh.md](Macintosh.md)). |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE | Serial ports | `serialA`, `serialB` | The modem and printer ports, on the Z8530's channels A and B, as the Lisa's are; what a port sends goes out while the program has RTS on ([Macintosh.md](Macintosh.md)). |
@@ -275,7 +277,7 @@ exists is reported in the Debug Console and skipped.
 ```
 
 The older `retro/media` request still accepts the machine's legacy device names: `disk`, with the drive's number
-as `drive`, on the Kaypro and the Macintosh, `hardDisk`, with the SCSI ID as `drive`, on the Macintosh Plus and SE, `disk` and `profile` on the Lisa, and `cassette` (the default) or `tpdd` (`disk` also works) on the Model 100 and
+as `drive`, on the Kaypro, the Atari ST and the Macintosh, `hardDisk`, with the SCSI ID as `drive`, on the Macintosh Plus and SE, `disk` and `profile` on the Lisa, and `cassette` (the default) or `tpdd` (`disk` also works) on the Model 100 and
 Tandy 102. It uses the same save, revert and discard/Undo outcomes; a discard also returns the legacy media state.
 
 An action the device does not support is an error.
@@ -799,17 +801,18 @@ workspace, only once it is started again.
 Retrocore Desktop ([MachineSession.cs](../src/Retrocore.Desktop/MachineSession.cs)) shows one machine file at a time:
 the one it is given (`retrocore-desktop <file>`, the command its file association runs on Windows for a `.retrocore`
 file, as Windows reads a machine file's extension from its last dot; one that is not a machine file, as a library's
-`library.retrocore`, is said and not opened), else the one it showed last, else a new quick start of the Apple IIe;
+`library.retrocore`, is said and not opened; a disk, tape, cartridge or program starts in the machine it is for), else the one it showed last, else a new quick start of the Apple IIe;
 local data's `desktop.json` names it and the machines set aside. **Start Machine**, **Switch Machine** and `--machine`
 make a new recent quick start; the one left is set aside while its journal keeps anything, offered as the app starts
 with **Show It** and **Discard**. Nothing starts by itself: a plain launch opens the **Machine Library** view with the
 last machine set up, off; a file or `--machine` opens the Machine view with it off; `--start` starts it. Off, a setting
 is written into the file's options and the cards and media into its state, as the extension's off machine writes
-them. The **Machine Library** view has **New Machine** and **Open Machine File** at its top, then **Recent** (the quick
+them. The **Machine Library** view has **Open a Disk or Game**, **New Machine** and **Open Machine File** at its top, then **Recent** (the quick
 starts), **Starred** and **Saved** (the data folder's `Machines`, grouped by folder when there is more than one), each
 with its star; clicking one shows it and switches to the Machine view, and its menu has **Open Machine** and, for
 a quick start, **Save as Machine...**, which moves it into the default data folder under the name given (`keep`); the
-one shown is moved only while off. A machine not saved yet, a quick start, has a dot after its name and a save action,
+one shown is moved only while off, and the app then offers to copy the images it uses from elsewhere into its folder. A
+machine not saved yet, a quick start, has a dot after its name and a save action,
 here and on the Machine view's row. A machine left for another, running or not, is kept in its file as it is first.
 Save As and a tape's Record start in a machine file's `Disks` or `Tapes` folder, other than a quick start's, as the
 extension's do. Saved has **Refresh**, and the Machine section's **...** menu has Open Machine File... and Save as

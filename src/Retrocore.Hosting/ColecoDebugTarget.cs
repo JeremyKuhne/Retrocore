@@ -22,7 +22,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class ColecoDebugTarget
-    : MachineDebugTarget<Z80Stepper<ColecoDebugTarget.Core>>
+    : MachineDebugTarget<Z80Stepper<ColecoDebugTarget.Core>>, IControllerTarget
 {
     private const ushort RamStart = 0x6000;
     private const ushort CartridgeStart = 0x8000;
@@ -66,6 +66,9 @@ internal sealed partial class ColecoDebugTarget
     ///  Gets the cartridge's file names for the Machine view, or null with none.
     /// </summary>
     internal string? CartridgeName { get; private set; }
+
+    /// <inheritdoc/>
+    public void ReadControllers() => _input.Read();
 
     /// <inheritdoc/>
     public override string ThreadName => "ColecoVision Z80";

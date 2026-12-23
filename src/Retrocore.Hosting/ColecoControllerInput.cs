@@ -72,9 +72,13 @@ internal sealed class ColecoControllerInput(ColecoController first, ColecoContro
     internal void Start(JsonObject args)
     {
         _roller = args.Bool("rollerController") ?? false;
-        if (!(args.Bool("controllers") ?? true)) { return; }
-        _controllers = new(ApplyControllers);
+        if (args.Bool("controllers") ?? true) { Read(); }
     }
+
+    /// <summary>
+    ///  Starts reading game controllers, if they are not read already.
+    /// </summary>
+    internal void Read() => _controllers ??= new(ApplyControllers);
 
     /// <summary>
     ///  Sets the buttons the game controllers hold, the first on the first ColecoVision controller and the second on

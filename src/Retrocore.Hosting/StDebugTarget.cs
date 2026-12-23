@@ -1,0 +1,438 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Assembler;
+using Retrocore.Cpu.M68000;
+using Retrocore.Isa;
+using Retrocore.Machines.AtariST;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  Debugs an Atari 520ST or 1040ST: its 68000 and memory, the screen, the keyboard, the mouse and joysticks, the
+///  floppy drives, and the printer, serial and MIDI ports.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Addresses are the 68000's 24-bit addresses. Memory reads as it does in supervisor mode, so the system variables
+///   below <c>$800</c> and the chips' registers show in user mode too, where the 68000 would have a bus error.
+///  </para>
+/// </remarks>
+internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<StDebugTarget.Core>>
+{
+    private const string VariablesSource = "SystemVariables.asm";
+
+    private static readonly DebugRegisters s_registers = new(M68000Isa.Description);
+
+    private readonly StMachine _machine;
+    private readonly string _tos;
+    private readonly StMonitor _monitor;
+    private readonly byte[] _pixels;
+    private string _screen;
+    private bool _leftButton;
+    private bool _rightButton;
+
+    /// <summary>
+    ///  Creates the target.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="tos">The version of TOS in its ROM, such as <c>1.04</c>.</param>
+    /// <param name="monitor">The monitor it was given.</param>
+    internal StDebugTarget(StMachine machine, string tos, StMonitor monitor)
+        : base(machine)
+    {
+        _machine = machine;
+        _tos = tos;
+        _monitor = monitor;
+        _screen = Screens.Contains(DebugScreens.Color) ? DebugScreens.Color : DebugScreens.White;
+        Stepper = new(new Core(machine), (address, _) => machine.Peek(address));
+        _pixels = new byte[machine.Bus.Shifter.Width * machine.Bus.Shifter.Height * 4];
+        Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
+        {
+            ["retro/media"] = Media,
+            ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
+            ["atarist/key"] = PressKey,
+            ["atarist/mouse"] = Mouse,
+            ["retro/joystick"] = Joystick,
+            ["retro/sound"] = args =>
+            {
+                SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
+                return new JsonObject { ["mode"] = SoundMode };
+            }
+        };
+    }
+
+    /// <summary>
+    ///  Gets the machine.
+    /// </summary>
+    internal StMachine Machine => _machine;
+
+    /// <inheritdoc/>
+    public override string ThreadName => "Atari ST 68000";
+
+    /// <inheritdoc/>
+    public override string Cpu => M68000Isa.Name;
+
+    /// <inheritdoc/>
+    public override InstructionSet InstructionSet => M68000Isa.InstructionSet;
+
+    /// <inheritdoc/>
+    public override DebugRegisters Registers => s_registers;
+
+    /// <inheritdoc/>
+    public override ProcessorCycle LastCycle => _machine.LastCycle;
+
+    /// <inheritdoc/>
+    public override DebugFrame Frame => M68000Frames.Of(_machine.Processor.Registers);
+
+    /// <inheritdoc/>
+    public override uint ProgramCounter
+    {
+        get => _machine.Processor.Registers.ProgramCounter & M68000Frames.AddressMask;
+        set
+        {
+            M68000Registers registers = _machine.Processor.Registers;
+            registers.ProgramCounter = value & M68000Frames.AddressMask;
+            _machine.Processor.Registers = registers;
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Between boundaries, the 68000 runs an interrupt's or a trace's sequence rather than an instruction. An
+    ///   address error's is not one: it cuts short the instruction it faults in.
+    ///  </para>
+    /// </remarks>
+    public override bool IsTakingInterrupt =>
+        !_machine.Processor.IsInstructionBoundary
+            && _machine.Processor.Sequence is M68000Sequence.Interrupt or M68000Sequence.Trace;
+
+    /// <inheritdoc/>
+    public override int InstructionSteps => LisaDebugTarget.StepsPerInstruction;
+
+    /// <inheritdoc/>
+    public override bool Accelerated => false;
+
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
+    /// <remarks>
+    ///  <para>
+    ///   In the memory TOS leaves for programs, above its own variables and below the screen of the smallest machine. A
+    ///   program loaded there starts from the desktop, which runs in supervisor mode, so it can reach the chips, and
+    ///   ends by looping or resetting, as GEMDOS didn't start it.
+    ///  </para>
+    /// </remarks>
+    public override int DefaultLoadAddress => 0x01_0000;
+
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
+    public override Enum ProgramArea => StMemoryArea.Ram;
+
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
+    public override string ContractModel => _machine.Model.Name;
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<string> UsedRegisters { get; } =
+        ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "A0", "A1", "A2", "A3", "A4", "A5", "A6"];
+
+    /// <inheritdoc/>
+    public override (string Name, ushort Start, int Length) MemoryScope => ("System variables", 0x0400, 0x100);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The exception vectors are the 68000's. TOS keeps its documented variables from <c>$400</c> (<em>A
+    ///   Hitchhiker's Guide to the BIOS</em>, Atari, 1985, "System Variables"), and only supervisor mode reaches memory
+    ///   below <c>$800</c>.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<DebugRegion> Regions { get; } =
+    [
+        new("Exception vectors", 0x0000, 0x400, "ram"),
+        new("System variables", 0x0400, 0x400, "ram")
+    ];
+
+    /// <inheritdoc cref="IDeviceService.Requests"/>
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+
+    /// <inheritdoc/>
+    public override (uint Target, int Length)? CallAt(uint address) => M68000CallStack.CallAt(this, address);
+
+    /// <inheritdoc/>
+    public override string? Trap(uint address) => null;
+
+    /// <inheritdoc cref="IProgramLoader.Load"/>
+    /// <exception cref="ArgumentException">The program does not fit in memory.</exception>
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
+    {
+        int end = address + bytes.Length;
+        if (address < 0
+            || (bytes.Length != 0 && !(CanPoke((uint)address) && CanPoke((uint)(end - 1))))
+            || end > _machine.Bus.MemoryController.Ram.Length)
+        {
+            throw new ArgumentException(
+                $"Program must fit in the {_machine.Model.Name}'s {_machine.Bus.MemoryController.Ram.Length / 1024} KB "
+                    + $"of RAM, above the reset vectors; it is at ${address:X6} to ${end - 1:X6}.");
+        }
+
+        for (int i = 0; i < bytes.Length; i++) { Poke((uint)(address + i), bytes[i]); }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The SDK has no source for TOS, but names its system variables.
+    ///  </para>
+    /// </remarks>
+    public override void AddSdkModules(DebugInfo debug, string? directory)
+    {
+        string root = directory ?? SdkModules.RomDirectory;
+        string direct = Path.Join(root, VariablesSource);
+        string source = File.Exists(direct) ? direct : Path.Join(root, "AtariST", VariablesSource);
+        if (!File.Exists(source)) { return; }
+
+        AssemblyResult result = AssembleVariables(source);
+        if (result.Success) { debug.Add(new SourceMapModule(result, area: null, equates: M68000Isa.Description)); }
+    }
+
+    /// <summary>
+    ///  Assembles the SDK's equates of TOS's system variables, which give no code, so any space that holds them will
+    ///  do.
+    /// </summary>
+    /// <param name="path">The <c>SystemVariables</c> source.</param>
+    /// <returns>The assembly, successful or not.</returns>
+    internal static AssemblyResult AssembleVariables(string path) =>
+        LisaDebugTarget.AssembleChip(path, origin: 0, size: 0x800);
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<SystemCallSet> SystemCallSets => StTraps.Sets;
+
+    /// <inheritdoc/>
+    public override SystemCall? SystemCall(uint address)
+    {
+        M68000Registers registers = _machine.Processor.Registers;
+        return StTraps.Find(WordAt(address), registers.A7, registers.D0, registers.D1, Peek);
+    }
+
+    /// <inheritdoc/>
+    public override string? DescribeSystemCall(uint address)
+    {
+        M68000Registers registers = _machine.Processor.Registers;
+        return SystemCall(address) is { } call
+            ? StTraps.Describe(call, registers.A7, registers.D1, Peek)
+            : null;
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   TOS's routine that the caller's trap or Line-A word calls. The stack still has the function's number.
+    ///  </para>
+    /// </remarks>
+    public override string? SystemCallMade(in DebugFrame caller)
+    {
+        // M68000Frames puts D0 and D1 first.
+        ushort word = WordAt(caller.ProgramCounter);
+        return StTraps.Find(word, (uint)caller.StackPointer, caller[0], caller[1], Peek) is { } call
+            ? call.Set.Name(call.Number) ?? $"{call.Set.Title} {call.Name}"
+            : null;
+    }
+
+    /// <inheritdoc/>
+    public override string? SystemCallWord(ushort word) =>
+        StTraps.LineA.Name(word) is { } name ? $".dbyt ${word:X4} ; {name}" : null;
+
+    private ushort WordAt(uint address) => (ushort)((Peek(address) << 8) | Peek(address + 1));
+
+    /// <inheritdoc/>
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    {
+        yield return ("retro/media", MediaState());
+    }
+
+    /// <inheritdoc/>
+    public override JsonObject MachineState() => new()
+    {
+        ["machine"] = _machine.Model.Id,
+        ["model"] = _machine.Model.Name,
+        ["cycles"] = CycleCount
+    };
+
+    /// <inheritdoc cref="IDisplay.State"/>
+    /// <remarks>
+    ///  <para>
+    ///   The ST's screen is all graphics, so it has no rows of text.
+    ///  </para>
+    /// </remarks>
+    public override JsonObject ScreenState() => new()
+    {
+        ["columns"] = 0,
+        ["rows"] = new JsonArray(),
+        ["video"] = VideoObject(),
+        ["screen"] = _screen,
+        ["screens"] = Screens.ToJsonArray()
+    };
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public override JsonObject DeviceState() => new()
+    {
+        ["media"] = MediaState()
+    };
+
+    /// <inheritdoc/>
+    public override JsonNode? SoundState => SoundMode;
+
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
+    public override IReadOnlyList<HardwareRow> Hardware()
+    {
+        StPorts ports = _machine.Bus.Ports;
+        return
+        [
+            new(
+                "model",
+                "Model",
+                _machine.Model.Name,
+                "Atari's 520ST or 1040ST: a 68000 at 8 MHz, with the GLUE, the memory controller, the Shifter and "
+                    + "the DMA chip."),
+            new(
+                "rom",
+                "ROM",
+                $"TOS {_tos}",
+                $"The launch's tos option: {string.Join(", ", s_versions.Keys)}, from MAME's st set in romDirectory, "
+                    + "RETROCORE_ATARIST_ROMS or the cache's atarist-roms/extract folder."),
+            new(
+                "memory",
+                "Memory",
+                $"{_machine.Bus.MemoryController.Ram.Length / 1024} KB",
+                "RAM, which the screen is read from too. The launch's ramKilobytes option: 512 (the 520ST), 1024 (the "
+                    + "1040ST), 2048 or 4096."),
+            new(
+                "monitor",
+                "Monitor",
+                _monitor == StMonitor.Monochrome ? "SM124, monochrome" : "SC1224, color",
+                "The launch's monitor option: color, for 320 by 200 and 640 by 200, or monochrome, for 640 by 400. The "
+                    + "ST looks at which is plugged in as it starts."),
+            new(
+                "chips",
+                "Peripherals",
+                "An MK68901, a YM2149, a WD1772, two 6850s and the keyboard's HD6301",
+                "The 68901 gathers the interrupts and has the timers and the serial port; the YM2149 has the sound, "
+                    + "the drive selects and the printer port; the 6850s talk to the keyboard and the MIDI ports."),
+            new(
+                "sound",
+                "Sound",
+                SoundMode == "off" ? "off" : "speaker",
+                "The launch's sound option: the YM2149's three channels, through the monitor's speaker."),
+            new(
+                "disk",
+                "Floppy drives",
+                "Two, double-sided",
+                "Each takes an .st, .msa, .dmk or .imd image of a 3½-inch disk, with the disks option.",
+                [.. _machine.Drives.Select(drive => drive.Id)]),
+            new(
+                "ports",
+                "Printer, serial and MIDI ports",
+                "Centronics, RS-232 and MIDI",
+                "Each sends to a file named with Record, holding what it sends until there is one.",
+                [ports.Printer.Id, ports.Serial.Id, ports.Midi.Id])
+        ];
+    }
+
+    /// <inheritdoc cref="IDisplay.Monitors"/>
+    public override IReadOnlyList<string> Screens =>
+        _monitor == StMonitor.Monochrome ? DebugScreens.Monochrome : DebugScreens.WithColor;
+
+    /// <inheritdoc cref="IDisplay.Monitor"/>
+    public override string Screen
+    {
+        get => _screen;
+        set => _screen = DebugScreens.Require(value, Screens);
+    }
+
+    /// <inheritdoc cref="IDisplay.Render"/>
+    public override ReadOnlySpan<byte> RenderVideo()
+    {
+        Render(scanned: true);
+        return _pixels;
+    }
+
+    /// <inheritdoc cref="IDisplay.Size"/>
+    public override (int Width, int Height) VideoSize => (_machine.Bus.Shifter.Width, _machine.Bus.Shifter.Height);
+
+    private void Render(bool scanned)
+    {
+        _machine.Bus.Shifter.Render(_pixels, scanned);
+        DebugScreens.Show(_pixels, _screen);
+    }
+
+    // atarist/key: presses or releases a key by the scan code its firmware sends for it (StKey), or with releaseAll
+    // lets go of every key. A code no key has does nothing.
+    private JsonObject PressKey(JsonObject args)
+    {
+        StKeyboard keyboard = _machine.Bus.Keyboard;
+        if (args.Bool("releaseAll") ?? false)
+        {
+            keyboard.ReleaseAll();
+            return [];
+        }
+
+        int code = args.Int("code") ?? throw new ArgumentException("code is required.");
+        bool pressed = args.Bool("pressed") ?? throw new ArgumentException("pressed is required.");
+        if (code is >= 0 and <= byte.MaxValue && Enum.IsDefined((StKey)code)) { keyboard.SetKey((StKey)code, pressed); }
+        return [];
+    }
+
+    // atarist/mouse: moves the mouse by dx steps right and dy steps down, and sets the buttons that left and right
+    // give.
+    private JsonObject Mouse(JsonObject args)
+    {
+        StKeyboard keyboard = _machine.Bus.Keyboard;
+        keyboard.MoveMouse(args.Int("dx") ?? 0, args.Int("dy") ?? 0);
+        _leftButton = args.Bool("left") ?? _leftButton;
+        _rightButton = args.Bool("right") ?? _rightButton;
+        keyboard.SetMouseButtons(_leftButton, _rightButton);
+        return [];
+    }
+
+    // retro/joystick: a joystick's switches as the display's keys hold them. Ports 1 and 2 are the ones the display has
+    // names for: 1 is the ST's port 1, which games read, and 2 its port 0, which the mouse is in.
+    private JsonObject Joystick(JsonObject args)
+    {
+        int port = args.Int("port") ?? throw new ArgumentException("port is required.");
+        if (port is not (1 or 2)) { throw new ArgumentException("port must be 1 or 2."); }
+        StJoystick held = StJoystick.None;
+        foreach (StJoystick part in Enum.GetValues<StJoystick>())
+        {
+            if (args.Bool(part.ToString().ToLowerInvariant()) ?? false) { held |= part; }
+        }
+
+        StKeyboard keyboard = _machine.Bus.Keyboard;
+        if (port == 1) { keyboard.Joystick1 = held; }
+        else { keyboard.Joystick0 = held; }
+        return new JsonObject
+        {
+            ["port1"] = Switches(keyboard.Joystick1),
+            ["port2"] = Switches(keyboard.Joystick0)
+        };
+    }
+
+    private static string Switches(StJoystick stick) =>
+        stick == StJoystick.None ? "centred" : stick.ToString().ToLowerInvariant();
+
+    private JsonObject VideoObject() => new()
+    {
+        ["width"] = _machine.Bus.Shifter.Width,
+        ["height"] = _machine.Bus.Shifter.Height,
+        ["pixelFormat"] = "rgba",
+        ["cycles"] = CycleCount
+    };
+
+    private JsonObject VideoFrame(bool scanned)
+    {
+        Render(scanned);
+        JsonObject frame = VideoObject();
+        frame["pixels"] = Convert.ToBase64String(_pixels);
+        return frame;
+    }
+}

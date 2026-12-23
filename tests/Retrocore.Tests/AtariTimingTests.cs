@@ -714,4 +714,414 @@ public class AtariTimingTests
         Pixel(machine, 102, 0x80).Should().NotBe(player);
         Pixel(machine, 100, 0x88).Should().NotBe(player);
     }
+
+    /// <summary>
+    ///  A read-modify-write instruction writes <c>WSYNC</c> twice: the first write starts the wait, so the instruction
+    ///  after it starts on cycle 105, where one after a single write has already fetched its opcode. With the writes on
+    ///  cycles 103 and 104, the instruction starts on 105 too, but its second cycle waits for the next line's (Altirra
+    ///  4.9).
+    /// </summary>
+    /// <param name="secondWrite">The cycle to put the second write on.</param>
+    /// <param name="operandLine">How many lines later the next instruction's operand is read.</param>
+    [TestMethod]
+    [DataRow(90, 0)]
+    [DataRow(103, 0)]
+    [DataRow(104, 1)]
+    public void ReadModifyWriteOfWsync(int secondWrite, int operandLine)
+    {
+        // INC WSYNC is six cycles, its last two the writes.
+        byte[] code = new byte[128];
+        Array.Fill(code, (byte)0xEA);
+        AtariMachine machine = Run(code);
+        for (int i = 0; i < 400 && !(machine.Processor.IsInstructionBoundary && machine.Antic.Cycle == secondWrite - 5); i++)
+        {
+            if (machine.Processor.IsInstructionBoundary && machine.Processor.Registers.ProgramCounter > 0x2060)
+            {
+                var registers = machine.Processor.Registers;
+                registers.ProgramCounter = 0x2000;
+                machine.Processor.Registers = registers;
+            }
+
+            machine.StepCycle();
+        }
+
+        machine.Antic.Cycle.Should().Be(secondWrite - 5);
+        ushort pc = machine.Processor.Registers.ProgramCounter;
+        foreach (byte value in (byte[])[0xEE, 0x0A, 0xD4, 0xA9, 0x00])
+        {
+            machine.Bus.Poke(pc++, value);
+        }
+
+        int line = machine.Antic.Line;
+        int start = -1;
+        int operand = -1;
+        int operandAt = -1;
+        List<int> writes = [];
+        for (int i = 0; i < 400 && operand < 0; i++)
+        {
+            machine.StepCycle();
+            ProcessorCycle cycle = machine.LastCycle;
+            if (cycle.Operation == BusOperation.Write && cycle.Address == 0xD40A) { writes.Add(Cycle(machine)); }
+            if (cycle.IsStalled) { continue; }
+            if (cycle.Address == pc - 2 && cycle.IsOpcodeFetch) { start = Cycle(machine); }
+            if (cycle.Address == pc - 1)
+            {
+                operand = Cycle(machine);
+                operandAt = machine.Antic.Line;
+            }
+        }
+
+        writes.Should().Equal(secondWrite - 1, secondWrite);
+        start.Should().Be(105);
+        operand.Should().Be(operandLine == 0 ? 106 : 105);
+        operandAt.Should().Be(line + operandLine);
+    }
+
+    // Runs to a cycle of a scan line, before ANTIC begins it: a register written then is as if on the cycle before.
+    private static void RunTo(AtariMachine machine, int line, int cycle)
+    {
+        while (!(machine.Antic.Line == line && machine.Antic.Cycle == cycle)) { machine.Run(1); }
+    }
+
+    // The playfield bytes ANTIC counts over the scan line that starts at line 32, with a register written in it.
+    private static int BytesFetched(byte dmaControl, byte instruction, byte scroll, int cycle, ushort register, byte value)
+    {
+        AtariMachine machine = Display(dmaControl, instruction, (byte)(instruction & 0xBF));
+        machine.Bus.Write(0xD404, scroll);
+        machine.RunFrame();
+        RunTo(machine, 32, cycle + 1);
+        machine.Bus.Write(register, value);
+        RunTo(machine, 33, 0);
+        return machine.Antic.MemoryScan - 0x4000;
+    }
+
+    /// <summary>
+    ///  A write to <c>HSCROL</c> or <c>DMACTL</c> in the middle of a scan line moves the playfield's stop, and with it
+    ///  how many bytes the memory scan counter counts. If the DMA clock has no bit on the new stop's cycle, the clock
+    ///  isn't stopped and counts on to the end of the line (Altirra 4.7, 4.11 and 4.12).
+    /// </summary>
+    /// <param name="dmaControl"><c>DMACTL</c> before.</param>
+    /// <param name="instruction">The display list instruction.</param>
+    /// <param name="cycle">The cycle of the write.</param>
+    /// <param name="register">The register.</param>
+    /// <param name="value">The value.</param>
+    /// <param name="expected">The bytes counted.</param>
+    [TestMethod]
+
+    // The manual's examples: a scrolled, narrow mode 7 line from HSCROL 0 to 8, and mode E from narrow to normal.
+    [DataRow(0x21, 0x57, 60, 0xD404, 0x08, 21)]
+    [DataRow(0x21, 0x4E, 60, 0xD400, 0x22, 36)]
+
+    // Mode E, scrolled and normal, takes 48 bytes, from cycle 12 to 106. HSCROL 4 moves the stop two cycles, one byte
+    // more; HSCROL 2 moves it one, where the clock has no bit, and the fetches run on to cycle 112.
+    [DataRow(0x22, 0x5E, 60, 0xD404, 0x00, 48)]
+    [DataRow(0x22, 0x5E, 60, 0xD404, 0x04, 49)]
+    [DataRow(0x22, 0x5E, 60, 0xD404, 0x02, 51)]
+
+    // DMACTL moves a stop until cycle 87 for the narrow playfield's, and 88 is the first safe cycle.
+    [DataRow(0x21, 0x4E, 87, 0xD400, 0x22, 36)]
+    [DataRow(0x21, 0x4E, 88, 0xD400, 0x22, 32)]
+
+    // A stop moved behind the beam leaves the wide playfield's, and with the playfield off there's none.
+    [DataRow(0x22, 0x4E, 92, 0xD400, 0x21, 44)]
+    [DataRow(0x22, 0x4E, 60, 0xD400, 0x20, 47)]
+
+    // The start: the normal playfield's is behind the beam once cycle 16 has come, and then none starts.
+    [DataRow(0x21, 0x4E, 15, 0xD400, 0x22, 40)]
+    [DataRow(0x21, 0x4E, 16, 0xD400, 0x22, 0)]
+    public void MidLineWritesMoveThePlayfieldsEnds(
+        int dmaControl, int instruction, int cycle, int register, int value, int expected)
+    {
+        int bytes = BytesFetched((byte)dmaControl, (byte)instruction, scroll: 0, cycle, (ushort)register, (byte)value);
+        bytes.Should().Be(expected);
+    }
+
+    /// <summary>
+    ///  A mode 8 line after a scrolled mode E line whose last fetches ran to the end of the line finds their bits still
+    ///  in the DMA clock, from <c>HSCROL</c> 10 on, and counts too many bytes (Altirra 4.7, "Mode 8/9 horizontal
+    ///  scrolling bug").
+    /// </summary>
+    /// <param name="scroll">The <c>HSCROL</c> value.</param>
+    /// <param name="corrupted">Whether the mode 8 line is corrupted.</param>
+    [TestMethod]
+    [DataRow(8, false)]
+    [DataRow(9, false)]
+    [DataRow(10, true)]
+    [DataRow(15, true)]
+    public void SlowModeAfterAScrolledLineKeepsItsLastFetches(int scroll, bool corrupted)
+    {
+        AtariMachine machine = Display(0x22, 0x5E, 0x08);
+        machine.Bus.Write(0xD404, (byte)scroll);
+        machine.RunFrame();
+        RunTo(machine, 34, 0);
+        int bytes = machine.Antic.MemoryScan - 0x4000 - 48;
+        if (corrupted)
+        {
+            bytes.Should().BeGreaterThan(10);
+        }
+        else
+        {
+            bytes.Should().Be(10);
+        }
+    }
+
+    /// <summary>
+    ///  An abnormal pattern goes on into later scan lines, two cycles earlier in the clock's eight on each, until the
+    ///  playfield's stop meets it: the manual's example, of mode 8 with the stop moved four cycles (Altirra 4.12). On
+    ///  the first of the mode line's scan lines the clock runs on to cycle 113; on later ones nothing is counted, but
+    ///  the next mode line starts clean.
+    /// </summary>
+    [TestMethod]
+    public void AbnormalDmaClearsItself()
+    {
+        AtariMachine machine = Display(0x22, 0x58, 0x18);
+        machine.RunFrame();
+        RunTo(machine, 32, 60);
+        machine.Bus.Write(0xD404, 0x08);
+        RunTo(machine, 33, 0);
+
+        // Fetches every eight cycles from 12 to 108, where the stop on cycle 106 would have ended them at 100.
+        (machine.Antic.MemoryScan - 0x4000).Should().Be(13);
+        RunTo(machine, 41, 0);
+        (machine.Antic.MemoryScan - 0x4000 - 13).Should().Be(12);
+    }
+
+    /// <summary>
+    ///  A fetch from cycle 106 on doesn't take the bus: ANTIC loads the byte the CPU has on it (Altirra 4.14, "Virtual
+    ///  DMA cycles"). A wide mode E line's last byte is fetched on cycle 106 and shows from colour clock 220.
+    /// </summary>
+    [TestMethod]
+    public void LateFetchesLoadTheProcessorsByte()
+    {
+        AtariMachine machine = Display(0x23, 0x4E, 0x0E);
+
+        // Only NOPs, $EA, on the bus: 11 is PF2 and 10 PF1. Memory holds zeros.
+        for (int address = 0x2000; address < 0x3000; address++) { machine.Bus.Poke((ushort)address, 0xEA); }
+        machine.Bus.Poke(0x2FFD, 0x4C);
+        machine.Bus.Poke(0x2FFE, 0x00);
+        machine.Bus.Poke(0x2FFF, 0x20);
+        machine.RunFrame();
+        machine.RunFrame();
+        Pixel(machine, 32, 219).Should().Be(machine.Gtia.Rgba(0x00), "cycle 104's byte came from memory");
+        Pixel(machine, 32, 220).Should().Be(machine.Gtia.Rgba(0x94));
+        Pixel(machine, 32, 221).Should().Be(machine.Gtia.Rgba(0x0E));
+    }
+
+    /// <summary>
+    ///  With the playfield turned off in the middle of a line, the background shows until it's turned on again, and the
+    ///  bytes the line buffer missed don't move what follows (Altirra 4.11).
+    /// </summary>
+    [TestMethod]
+    public void PlayfieldTurnedOffMidLineLeavesABackgroundGap()
+    {
+        AtariMachine machine = Display(0x22, 0x4E);
+        for (int i = 0; i < 40; i++) { machine.Bus.Poke((ushort)(0x4000 + i), 0xFF); }
+        machine.RunFrame();
+        machine.RunFrame();
+        RunTo(machine, 32, 50);
+        machine.Bus.Write(0xD400, 0x20);
+        RunTo(machine, 32, 70);
+        machine.Bus.Write(0xD400, 0x22);
+        RunTo(machine, 34, 0);
+        uint playfield = machine.Gtia.Rgba(0x94);
+        uint background = machine.Gtia.Rgba(0x00);
+        Pixel(machine, 32, 98).Should().Be(playfield);
+        Pixel(machine, 32, 101).Should().Be(background);
+        Pixel(machine, 32, 138).Should().Be(background);
+        Pixel(machine, 32, 160).Should().Be(playfield);
+        Pixel(machine, 32, 0xCF).Should().Be(playfield);
+        Pixel(machine, 32, 0xD0).Should().Be(background);
+    }
+
+    /// <summary>
+    ///  A playfield turned on in the middle of a line, before its start, shows, in high resolution too; and one that's
+    ///  off while the beam passes its left edge shows once it's on again (Altirra 4.11).
+    /// </summary>
+    /// <param name="instruction">The mode line, whose bytes are $FF.</param>
+    /// <param name="off">The cycle the playfield is turned off.</param>
+    /// <param name="on">The cycle it's turned on.</param>
+    [TestMethod]
+    [DataRow(0x4E, 2, 10)]
+    [DataRow(0x4F, 2, 10)]
+    [DataRow(0x4E, 20, 26)]
+    [DataRow(0x4F, 20, 26)]
+    public void PlayfieldTurnedOnMidLineShows(int instruction, int off, int on)
+    {
+        AtariMachine machine = Display(0x22, (byte)instruction);
+        for (int i = 0; i < 40; i++) { machine.Bus.Poke((ushort)(0x4000 + i), 0xFF); }
+        machine.RunFrame();
+        machine.RunFrame();
+        RunTo(machine, 32, off);
+        machine.Bus.Write(0xD400, 0x20);
+        RunTo(machine, 32, on);
+        machine.Bus.Write(0xD400, 0x22);
+        RunTo(machine, 34, 0);
+        uint lit = machine.Gtia.Rgba(instruction == 0x4F ? (byte)0x9E : (byte)0x94);
+        Pixel(machine, 32, 0x60).Should().Be(lit);
+        Pixel(machine, 32, 0xCF).Should().Be(lit);
+        Pixel(machine, 32, 0xD0).Should().Be(machine.Gtia.Rgba(0x00));
+    }
+
+    /// <summary>
+    ///  A playfield widened as it starts shows from the wider playfield's edge, though its first byte comes after the
+    ///  beam has passed that edge (Altirra 4.11).
+    /// </summary>
+    [TestMethod]
+    public void PlayfieldWidenedAsItStartsShows()
+    {
+        // Narrow and scrolled by 14, mode E starts on cycle 23; the normal playfield's left edge is on cycle 24.
+        AtariMachine machine = Display(0x21, 0x5E);
+        for (int i = 0; i < 48; i++) { machine.Bus.Poke((ushort)(0x4000 + i), 0xFF); }
+        machine.Bus.Write(0xD404, 0x0E);
+        machine.RunFrame();
+        machine.RunFrame();
+        RunTo(machine, 32, 24);
+        machine.Bus.Write(0xD400, 0x22);
+        RunTo(machine, 34, 0);
+        Pixel(machine, 32, 0x60).Should().Be(machine.Gtia.Rgba(0x94));
+    }
+
+    /// <summary>
+    ///  A power-on in the middle of a playfield fetch leaves nothing of its address on the bus for later fetches.
+    /// </summary>
+    [TestMethod]
+    public void PowerOnDropsThePlayfieldsAddress()
+    {
+        AtariMachine machine = Display(0x22, 0x42);
+        machine.RunFrame();
+        RunTo(machine, 32, 61);
+        machine.Antic.PowerOn();
+        RunTo(machine, 248, 0);
+        machine.Bus.Write(0xD402, 0x00);
+        machine.Bus.Write(0xD403, 0x30);
+        machine.Bus.Write(0xD400, 0x22);
+        RunTo(machine, 8, 2);
+        machine.Antic.Instruction.Should().Be(0x70);
+        RunTo(machine, 32, 8);
+        machine.Antic.MemoryScan.Should().Be(0x4000);
+    }
+
+    /// <summary>
+    ///  Abnormal DMA that runs into the next line overlaps the display list's fetch on cycle 1: ANTIC reads from the
+    ///  AND of the two addresses, and the memory scan counter counts on (Altirra 4.12).
+    /// </summary>
+    [TestMethod]
+    public void AbnormalDmaOverlapsTheDisplayList()
+    {
+        // Mode E with HSCROL 2 fetches from cycle 13; back at 0, the stop on cycle 106 misses the odd cycles.
+        AtariMachine machine = Display(0x22, 0x5E, 0x0E);
+        machine.Bus.Write(0xD404, 0x02);
+        machine.RunFrame();
+        machine.Bus.Poke(0x0002, 0x70);
+        RunTo(machine, 32, 60);
+        machine.Bus.Write(0xD404, 0x00);
+        RunTo(machine, 33, 1);
+        machine.Antic.MemoryScan.Should().Be(0x4033);
+        machine.Antic.DisplayList.Should().Be(0x3006);
+        machine.Run(1);
+        machine.Antic.Instruction.Should().Be(0x70, "$3006 AND $4033 is $0002");
+        machine.Antic.MemoryScan.Should().Be(0x4034);
+    }
+
+    /// <summary>
+    ///  A character's data that falls on the next line still goes by the name fetched three cycles before (Altirra
+    ///  4.11 and 4.12).
+    /// </summary>
+    [TestMethod]
+    public void AbnormalCharacterDataKeepsItsNameAcrossLines()
+    {
+        // A wide mode 2 line loads all 48 names. On its last scan line, narrow but scrolled, ANTIC goes through them
+        // from cycle 18, and with the stop missed takes the 48th on cycle 112.
+        AtariMachine machine = Display(0x23, 0x52, 0x02);
+        machine.Bus.Poke(0x4000 + 46, 0x02);
+        machine.Bus.Poke(0x4000 + 47, 0x01);
+        machine.RunFrame();
+        RunTo(machine, 39, 0);
+        machine.Bus.Write(0xD400, 0x21);
+        RunTo(machine, 39, 60);
+        machine.Bus.Write(0xD404, 0x02);
+        machine.Bus.Write(0xD402, 0xF8);
+        machine.Bus.Poke(0x2008, 0x70);
+        machine.Bus.Poke(0x2010, 0x60);
+        machine.Bus.Poke(0x30F8, 0x0E);
+        RunTo(machine, 40, 2);
+        machine.Antic.Instruction.Should().Be(0x70, "the data of name $01 is at $E00F, and $30F8 AND $E00F is $2008");
+    }
+
+    /// <summary>
+    ///  Display list DMA must be enabled by cycle 113 for the next line's instruction, fetched on cycle 1; enabled on
+    ///  cycle 0, it starts a line later (Altirra 4.7).
+    /// </summary>
+    /// <param name="line">The line of the write.</param>
+    /// <param name="cycle">The cycle of the write.</param>
+    /// <param name="fetched">Whether line 8 fetches an instruction.</param>
+    [TestMethod]
+    [DataRow(7, 113, true)]
+    [DataRow(8, 0, false)]
+    public void DisplayListDmaTakesTwoCyclesToStart(int line, int cycle, bool fetched)
+    {
+        AtariMachine machine = Display(0x00, 0x42);
+        machine.RunFrame();
+        RunTo(machine, line, cycle);
+        machine.Run(1);
+        machine.Bus.Write(0xD400, 0x22);
+        RunTo(machine, 8, 2);
+        machine.Antic.DisplayList.Should().Be(fetched ? (ushort)0x3001 : (ushort)0x3000);
+    }
+
+    /// <summary>
+    ///  <c>VSCROL</c>, written by cycle 108, ends the mode line that follows a vertically scrolled region (Altirra 4.7).
+    /// </summary>
+    /// <param name="cycle">The cycle of the write.</param>
+    /// <param name="ended">Whether the mode line ends on that scan line.</param>
+    [TestMethod]
+    [DataRow(108, true)]
+    [DataRow(109, false)]
+    public void VerticalScrollEndsALineAsItStandsOnCycle108(int cycle, bool ended)
+    {
+        // A scrolled mode 2 line, lines 32-39 with VSCROL 0, then one that ends the region at VSCROL's row.
+        AtariMachine machine = Display(0x22, 0x62, 0x02, 0x02);
+        machine.RunFrame();
+        RunTo(machine, 39, 0);
+        machine.Bus.Write(0xD405, 0x07);
+        RunTo(machine, 42, cycle);
+        machine.Run(1);
+        machine.Bus.Write(0xD405, 0x02);
+        RunTo(machine, 43, 2);
+        machine.Antic.InstructionAddress.Should().Be(ended ? (ushort)0x3007 : (ushort)0x3006);
+    }
+
+    /// <summary>
+    ///  A high-resolution instruction left in ANTIC's register at line 248 keeps the blanking open while the playfield
+    ///  is on, so players go on colliding in vertical blank; a blank line doesn't (Altirra 4.7 and 6.8).
+    /// </summary>
+    /// <param name="instruction">The instruction of line 247.</param>
+    /// <param name="collides">Whether two players there collide in vertical blank.</param>
+    [TestMethod]
+    [DataRow(0x0F, true)]
+    [DataRow(0x0E, false)]
+    [DataRow(0x00, false)]
+    public void HighResolutionOnTheLastLineOpensTheBlanking(int instruction, bool collides)
+    {
+        AtariMachine machine = Display(0x22, 0x42);
+        ushort at = 0x3000;
+        for (int i = 0; i < 29; i++) { machine.Bus.Poke(at++, 0x70); }
+        machine.Bus.Poke(at++, 0x60);
+        machine.Bus.Poke(at, (byte)instruction);
+        machine.Bus.Write(0xD000, 0x80);
+        machine.Bus.Write(0xD001, 0x80);
+        machine.Bus.Write(0xD00D, 0xFF);
+        machine.Bus.Write(0xD00E, 0xFF);
+        machine.RunFrame();
+
+        // This list has no jump back.
+        machine.Bus.Write(0xD402, 0x00);
+        machine.Bus.Write(0xD403, 0x30);
+        machine.RunFrame();
+        RunTo(machine, 249, 0);
+        machine.Bus.Write(0xD01E, 0);
+        RunTo(machine, 251, 0);
+        machine.Bus.Read(0xD00C).Should().Be(collides ? (byte)0x02 : (byte)0x00);
+        machine.Bus.Read(0xD004).Should().Be(collides ? (byte)0x04 : (byte)0x00, "the blanking code reads as lit PF2 pixels");
+    }
 }

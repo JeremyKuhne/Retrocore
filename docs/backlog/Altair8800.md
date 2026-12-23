@@ -6,8 +6,8 @@ Status: **built, but for the front panel's view.** The machine, its debugger, BA
 ## Next
 
 **The front panel** as a view in the extension: its lights follow the address and data buses while the machine runs, and
-its switches examine and deposit memory. `AltairFrontPanel` already models the switches. The
-[IMSAI's plan](Imsai8080.md) shares the view.
+its switches examine and deposit memory. `S100FrontPanel` already models the switches and lights. The [IMSAI's
+plan](Imsai8080.md) shares the view.
 
 ## Later
 

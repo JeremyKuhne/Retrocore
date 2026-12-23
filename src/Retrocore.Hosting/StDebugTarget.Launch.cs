@@ -1,0 +1,234 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.AtariST;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+internal sealed partial class StDebugTarget
+{
+    // The machine's variable and its folder in the cache, as its tests use them.
+    private const string RomVariable = "RETROCORE_ATARIST_ROMS";
+    private const string RomFolder = "atarist-roms/extract";
+    private const string Needed = "MAME's st set unzipped, in its folder or alone";
+    private const string KeyboardRom = "keyboard.u1";
+    // The 68000's interrupt mask while TOS runs, which leaves out the horizontal blank's interrupts.
+    private const int UsualMask = 3;
+
+    private const string DefaultTos = "1.04";
+
+    // The versions of TOS whose ROMs are 192 KB, and MAME's names of the United States ones.
+    private static readonly OrderedDictionary<string, string> s_versions = new()
+    {
+        ["1.00"] = "tos100.bin",
+        ["1.02"] = "tos102.bin",
+        [DefaultTos] = "tos104.bin"
+    };
+
+    /// <summary>
+    ///  Gets how long to run TOS before a program loads. With a disk in drive A, it has cleared memory and drawn the
+    ///  desktop by 3.6 seconds with 1 MB and 4.9 with 4 MB. With none, it tries the drive first and draws the desktop
+    ///  at 58 seconds (59 in MAME 0.289's <c>st</c>). The times here leave a little more.
+    /// </summary>
+    internal double StartupSeconds =>
+        _machine.Drives[0].Disk is null ? 60 : 5 + (_machine.Bus.MemoryController.Ram.Length * 0.25 / 0x10_0000);
+
+    /// <summary>
+    ///  Builds an Atari 520ST or 1040ST from a launch's arguments: the version of TOS in <c>tos</c>, <c>1.00</c>,
+    ///  <c>1.02</c> or <c>1.04</c> (the default), the memory in <c>ramKilobytes</c>, <c>512</c>, <c>1024</c> (the
+    ///  default), <c>2048</c> or <c>4096</c>, the <c>monitor</c>, <c>color</c> (the default) or <c>monochrome</c>, the
+    ///  floppy disks in <c>disks</c>, for drives A and B, and the <c>sound</c>, <c>speaker</c> (the default) or
+    ///  <c>off</c>.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The ROMs are TOS's and the keyboard's, from MAME's <c>st</c> set, in <c>romDirectory</c>,
+    ///   <c>RETROCORE_ATARIST_ROMS</c> or the cache's <c>atarist-roms/extract</c> folder, in the folder or its set's.
+    ///   The SDK has no source for them, so <c>roms</c> can't be <c>sdk</c>.
+    ///  </para>
+    /// </remarks>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The target, stopped where the 68000's reset exception enters the ROM.</returns>
+    /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
+    internal static StDebugTarget Launch(JsonObject args)
+    {
+        StModel model = StModel.St;
+        int memory = args.Int("ramKilobytes") ?? model.RamSize / 1024;
+        if (!model.RamSizes.Contains(memory * 1024))
+        {
+            string sizes = string.Join(", ", model.RamSizes.Select(size => size / 1024));
+            throw new ArgumentException($"The {model.Name}'s ramKilobytes is {sizes}, not {memory}.");
+        }
+
+        StMonitor monitor = args.String("monitor") switch
+        {
+            null or "" or "color" => StMonitor.Color,
+            "monochrome" => StMonitor.Monochrome,
+            _ => throw new ArgumentException("monitor must be color or monochrome.")
+        };
+
+        string?[] disks = args.ImagePaths("disks", "Disk.st");
+        if (disks.Length > 2) { throw new ArgumentException($"The {model.Name} has two floppy drives."); }
+
+        string tos = VersionOf(args);
+        (byte[] rom, byte[] keyboard) = ChooseRoms(args, tos);
+        StMachine machine = new(model, rom, keyboard, monitor, memory * 1024);
+        for (int i = 0; i < disks.Length; i++)
+        {
+            if (disks[i] is { } disk) { FloppyMedia.Insert(machine.Drives[i], disk, FloppyFamily.AtariSt); }
+        }
+
+        StDebugTarget target = new(machine, tos, monitor);
+        target.SetSound(args.String("sound") ?? "speaker");
+
+        // The 68000 powers up at a boundary, with its reset exception to take.
+        machine.Step();
+        target.ToBoundary();
+        return target;
+    }
+
+    /// <summary>
+    ///  Says why a launch would find no ROMs. Another fault, such as a ROM of the wrong size, is still an exception.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
+    /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
+    internal static string? MissingRoms(JsonObject args)
+    {
+        try
+        {
+            ChooseRoms(args, VersionOf(args));
+            return null;
+        }
+        catch (MissingRomsException exception)
+        {
+            return exception.Message.TrimEnd('.');
+        }
+    }
+
+    private static string VersionOf(JsonObject args)
+    {
+        string tos = args.String("tos") is { Length: > 0 } given ? given : DefaultTos;
+        return s_versions.ContainsKey(tos)
+            ? tos
+            : throw new ArgumentException($"tos must be one of {string.Join(", ", s_versions.Keys)}, not {tos}.");
+    }
+
+    private static (byte[] Tos, byte[] Keyboard) ChooseRoms(JsonObject args, string tos) => LaunchRoms.Choose(
+        args,
+        RomVariable,
+        RomFolder,
+        directory => LaunchRoms.Load(
+            () => (Chip(directory, s_versions[tos], StModel.RomSize), Chip(directory, KeyboardRom, StKeyboard.RomSize)),
+            Needed),
+        () => throw new MissingRomsException(
+            $"The {StModel.St.Name} needs its ROMs, which the SDK can't build: set romDirectory or {RomVariable} to "
+                + $"{Needed}.")).Roms;
+
+    private static byte[] Chip(string directory, string name, int size)
+    {
+        string path = Trs80Model3DebugTarget.Find(directory, ["st"], name)
+            ?? throw new FileNotFoundException($"{name} is missing.", Path.Join(directory, name));
+
+        byte[] chip = File.ReadAllBytes(path);
+        return chip.Length == size
+            ? chip
+            : throw new InvalidDataException($"{name} has {chip.Length} bytes, not {size}.");
+    }
+
+    /// <summary>
+    ///  Runs the machine for a while, ending at an instruction boundary while the 68000 runs.
+    /// </summary>
+    /// <param name="seconds">The machine time to run.</param>
+    /// <param name="forProgram">
+    ///  Whether a program loads next: the machine then runs on, for up to a second, out of any interrupt it is
+    ///  in, which would hold the timers' and the keyboard's from the program.
+    /// </param>
+    internal void Boot(double seconds, bool forProgram)
+    {
+        _machine.Run((ulong)(seconds * StMachine.ClocksPerSecond));
+        ToBoundary();
+        ulong end = _machine.Clock + StMachine.ClocksPerSecond;
+        while (forProgram && InterruptMask > UsualMask && _machine.Clock < end)
+        {
+            _machine.Step();
+            ToBoundary();
+        }
+    }
+
+    private int InterruptMask => (_machine.Processor.Registers.StatusRegister >> 8) & 7;
+
+    // Runs on to the 68000's next boundary; a halted one has none, and is left where it is.
+    private void ToBoundary()
+    {
+        while (!_machine.Processor.IsHalted && !_machine.Processor.IsInstructionBoundary) { _machine.Step(); }
+        Stepper.Forget();
+    }
+
+    /// <inheritdoc cref="IDeviceService.Installed"/>
+    public override IReadOnlyList<IDevice> InstalledDevices => ((Machines.IMachine)_machine).Devices;
+
+    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
+    public override void DeviceAction(IDevice device, string action, JsonObject args)
+    {
+        switch (device, action)
+        {
+            case (FloppyDrive drive, "insert"):
+                string path = args.String("path") ?? throw new ArgumentException("path is required.");
+                FloppyMedia.Insert(drive, path, FloppyFamily.AtariSt);
+                break;
+            case (FloppyDrive drive, "eject"):
+                drive.Eject();
+                break;
+            case (FloppyDrive drive, "writeProtect"):
+                drive.SetWriteProtected(
+                    args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
+
+                break;
+            default:
+                throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+        }
+    }
+
+    // retro/media: inserts, ejects, saves, reverts and undoes the disk in drive 0, A, or 1, B.
+    private JsonObject Media(JsonObject args)
+    {
+        string action = args.String("action") ?? throw new ArgumentException("action is required.");
+        if (args.String("device") != "disk")
+        {
+            throw new ArgumentException(
+                "device must be disk; actions include insert, eject, writeProtect, save, revert and undo.");
+        }
+
+        int number = args.Int("drive") ?? 0;
+        if (number < 0 || number >= _machine.Drives.Count)
+        {
+            throw new ArgumentException($"There is no drive {number}.");
+        }
+
+        // The host keeps a changed disk for Undo only after the machine has acted.
+        IDevice device = _machine.Drives[number];
+        void Act(string what, JsonObject with) => DeviceAction(device, what, with);
+        JsonObject? answer = MediaActions.Device(device, action, args, Act);
+        if (answer is null) { DeviceAction(device, action, args); }
+        else if (answer.String("outcome") != "discarded") { return answer; }
+
+        return MediaActions.WithAnswer(MediaState(), answer);
+    }
+
+    private JsonObject MediaState() => new()
+    {
+        ["disks"] = _machine.Drives.Select(drive => new JsonObject
+        {
+            ["drive"] = drive.Drive,
+            ["path"] = drive.Media?.Label,
+            ["mounted"] = drive.Disk is not null,
+            ["cylinder"] = drive.Head.Track,
+            ["selected"] = drive.Head.Selected
+        }).ToJsonArray()
+    };
+}

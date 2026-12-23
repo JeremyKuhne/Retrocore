@@ -109,9 +109,10 @@ public sealed partial class BasicSource
     // and Business BASIC's names are any length, so a word such as LOC is an ordinary name there; Integer BASIC's
     // tokenizer refuses another BASIC's statements itself.
     private static HashSet<string> ForeignWords(BasicDialect dialect) =>
-        dialect is IntegerBasicDialect or AtariBasicDialect or SmartBasicDialect || dialect == BasicDialect.BusinessBasic
-            ? s_noForeignWords
-            : s_foreignWords.GetValue(dialect, BuildForeignWords);
+        dialect is IntegerBasicDialect or AtariBasicDialect or SmartBasicDialect or TiBasicDialect
+            || dialect == BasicDialect.BusinessBasic
+                ? s_noForeignWords
+                : s_foreignWords.GetValue(dialect, BuildForeignWords);
 
     private static HashSet<string> BuildForeignWords(BasicDialect dialect)
     {
@@ -141,10 +142,10 @@ public sealed partial class BasicSource
         byte[] scanned)
     {
         string resolved = labels.Count == 0 ? text.Statements : BasicProgram.Resolved(dialect, text, labels);
-        if (dialect is IntegerBasicDialect or AtariBasicDialect or SmartBasicDialect or Level1Dialect)
+        if (dialect is IntegerBasicDialect or AtariBasicDialect or SmartBasicDialect or TiBasicDialect or Level1Dialect)
         {
-            // Integer BASIC's, Atari BASIC's and SmartBASIC's stored tokens, and Level I's text, are not the Microsoft
-            // form the scanner read, so their offsets are found in the stored bytes themselves.
+            // Integer BASIC's, Atari BASIC's, SmartBASIC's and TI BASIC's stored tokens, and Level I's text, are not the
+            // Microsoft form the scanner read, so their offsets are found in the stored bytes themselves.
             byte[] stored;
             try
             {
@@ -160,6 +161,9 @@ public sealed partial class BasicSource
                 AtariBasicDialect => AtariBasicDialect.StatementOffsets(stored),
                 SmartBasicDialect => SmartBasicDialect.StatementOffsets(stored),
                 Level1Dialect => Level1Dialect.StatementOffsets(stored),
+
+                // A line has one statement.
+                TiBasicDialect => [0],
                 _ => IntegerBasicDialect.StatementOffsets(stored)
             };
 

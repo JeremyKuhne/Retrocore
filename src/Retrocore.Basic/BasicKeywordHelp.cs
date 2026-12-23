@@ -36,8 +36,8 @@ public static class BasicKeywordHelp
             "basic7" => '7',
             "atari" => 't',
 
-            // The Model 100's words have no help of their own yet, and AppleSoft's would mislead.
-            "model100" => '\0',
+            // The Model 100's and TI BASIC's words have no help of their own yet, and AppleSoft's would mislead.
+            "model100" or "tibasic" => '\0',
             _ => 'a'
         };
 

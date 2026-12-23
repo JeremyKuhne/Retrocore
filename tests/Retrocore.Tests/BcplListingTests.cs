@@ -815,6 +815,48 @@ public class BcplListingTests
             (7, 14, true),
             (9, 15, true));
 
+        const string Tests = """
+            let Main() be
+            [
+              compiletest alto then [
+              test n eq 0 then Init() or Run()
+              ] or [
+              test n eq 0 then Init() or Run()
+              Run()
+              ]
+            ]
+            """;
+
+        Places(Either.Replace("  Init()\n", "  test n eq 0 then Init() or Run()\n"), Tests).Should().Equal(
+            (1, 1, true),
+            (5, 6, true),
+            (7, 7, true),
+            (9, 9, true));
+
+        // The brackets after a procedure without any are a block of the next statement's.
+        const string Block = """
+            let Main() be
+             55001|LAB     1|sta X   1,P|   (TEMP1) of last frame is the return address
+              let inner(x) = x + 1
+             55001|        5|sta X   1,P|   (TEMP1) of last frame is the return address
+              6366|        7|jsr    @366,Z|   (RETURN)
+                Init()
+             64517|LAB    10|JSRII  .+117 |   @(Init ) 0 args
+              6366|       12|jsr    @366,Z|   (RETURN)
+            """;
+
+        const string BlockSource = """
+            let Main() be
+            [
+              let inner(x) = x + 1
+              [
+                Init()
+              ] repeatuntil inner(n) gr 3
+            ]
+            """;
+
+        Places(Block, BlockSource).Should().Equal((1, 1, true), (5, 3, true), (8, 5, true), (10, 7, true));
+
         // The second procedure on a line begins there, and the bracket closes it, though it has no statements.
         const string Short = """
             let A(x) = x; let B() be

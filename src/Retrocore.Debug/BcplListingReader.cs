@@ -157,7 +157,7 @@ internal sealed partial class BcplListingReader
 
         // What going on from a line, with the lines listed from another on, leaves out.
         int[][] costs = new int[_lines.Length + 1][];
-        int[] own = [.. _code.Select(line => NoCode().IsMatch(line) || Conditional().IsMatch(line) ? 0 : 1)];
+        int[] own = [.. _code.Select(line => Unlisted().IsMatch(line) ? 0 : 1)];
         int?[] skips = [.. Enumerable.Range(0, _lines.Length).Select(Skipped)];
         costs[^1] = [.. Enumerable.Range(0, listed.Length + 1).Select(next => (listed.Length - next) * NotInSource)];
         for (int line = _lines.Length - 1; line >= 0; line--)
@@ -212,17 +212,22 @@ internal sealed partial class BcplListingReader
             Math.Min(costs[line + 1][next + 1], skips[line] is { } to ? costs[to][next + 1] : int.MaxValue);
     }
 
-    // The line of the bracket that closes the branch that a line of conditional compilation begins, or null when it
-    // begins none that goes on after it.
+    // Where the source goes on after the branch that a line of conditional compilation begins: after the bracket that
+    // closes it, or on that line when it has more. Null for a line that begins none, or one that ends on the line
+    // itself.
     private int? Skipped(int line)
     {
-        if (Conditional().Matches(_code[line]) is not [.., { } word]) { return null; }
+        if (Conditional().Matches(_code[line]) is not [.., { } word] || Test().IsMatch(_code[line])) { return null; }
         Stack<(int Line, string Before, string Tag)> open = [];
         string text = _code[line][(word.Index + word.Length)..];
         for (int at = line; at < _lines.Length; at++)
         {
             if (at != line) { text = _code[at]; }
-            if (Brackets(open, at, text) is true) { return at == line ? null : at; }
+            if (Brackets(open, at, text) is true)
+            {
+                if (at == line) { return null; }
+                return EndsInBracket().IsMatch(text) ? at + 1 : at;
+            }
 
             // The bracket that opens is on the line or begins the next.
             if (at > line && open.Count == 0 && text.Length != 0) { return null; }
@@ -295,7 +300,12 @@ internal sealed partial class BcplListingReader
         Stack<(int Line, string Before, string Tag)> open = [];
         for (int at = procedure; at < _lines.Length; at++)
         {
-            if (at > last && open.Count == 0 && !NoCode().IsMatch(_code[at])) { return null; }
+            if (at > last && open.Count == 0 && !NoCode().IsMatch(_code[at]))
+            {
+                // Only what its line leaves open can begin here.
+                if (at != procedure + 1 || !Opens().IsMatch(_code[procedure])) { return null; }
+            }
+
             string text = at == procedure ? Header().Replace(_code[at], "") : _code[at];
             bool? closed = Brackets(open, at, text);
             if (closed is null) { return null; }
@@ -348,6 +358,23 @@ internal sealed partial class BcplListingReader
         return false;
     }
 
+    // What the compiler doesn't list, or not always: an empty line, brackets, and conditional compilation's own words.
+    // A test's ifso, ifnot and or are the same words, but have more on their lines or no code there.
+    [GeneratedRegex(
+        @"\bcompile(if|test)\b|^\s*([\[\]][A-Za-z0-9]*\s*|(ifso|ifnot|or)\b\s*)*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Unlisted();
+
+    [GeneratedRegex(@"\btest\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Test();
+
+    // A procedure's line whose body begins on the next.
+    [GeneratedRegex(@"\b(be|valof|into|do|then)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Opens();
+
+    [GeneratedRegex(@"\][A-Za-z0-9]*\s*$", RegexOptions.CultureInvariant)]
+    private static partial Regex EndsInBracket();
+
     [GeneratedRegex(@"\bcompile(if|test)\b|\b(ifso|ifnot|or)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Conditional();
 
@@ -373,8 +400,8 @@ internal sealed partial class BcplListingReader
     [GeneratedRegex(@"[\[\]](?<tag>[A-Za-z0-9]*)", RegexOptions.CultureInvariant)]
     private static partial Regex Bracket();
 
-    // An empty line, or only brackets.
-    [GeneratedRegex(@"^\s*([\[\]][A-Za-z0-9]*\s*)*$", RegexOptions.CultureInvariant)]
+    // An empty line, or brackets that close.
+    [GeneratedRegex(@"^\s*(\][A-Za-z0-9]*\s*)*$", RegexOptions.CultureInvariant)]
     private static partial Regex NoCode();
 
     // What a line has that isn't code: strings, characters after a $, and a comment.

@@ -19,7 +19,7 @@ internal static class TitleIcon
     private static readonly int[] s_sizes = [16, 20, 24, 28, 32, 48];
 
     /// <summary>
-    ///  Gives a window an icon in its title bar's text colour, redrawn when the theme changes.
+    ///  Gives a window an icon in the theme's text colour, redrawn when the theme changes.
     /// </summary>
     /// <param name="window">The window.</param>
     /// <param name="name">The icon's name in <see cref="Codicon"/>, one of its font's.</param>

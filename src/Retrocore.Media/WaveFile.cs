@@ -222,6 +222,87 @@ public readonly ref struct WaveFile
     }
 
     /// <summary>
+    ///  Gives the bytes of the frames, without any after the last whole one.
+    /// </summary>
+    /// <returns>The bytes.</returns>
+    internal byte[] FrameBytes() => _data[..(Frames * _frame)].ToArray();
+
+    /// <summary>
+    ///  Gets the bytes in a frame.
+    /// </summary>
+    internal int FrameLength => _frame;
+
+    /// <summary>
+    ///  Writes a sample in this file's format, the same in every channel.
+    /// </summary>
+    /// <param name="frame">Where the frame's bytes go.</param>
+    /// <param name="value">The sample, on the scale of a signed 16-bit one.</param>
+    internal void PutFrame(Span<byte> frame, short value)
+    {
+        for (int channel = 0; channel < Channels; channel++)
+        {
+            Span<byte> at = frame[(channel * _width)..];
+            if (IsFloat)
+            {
+                BinaryPrimitives.WriteSingleLittleEndian(at, value / 32768f);
+                continue;
+            }
+
+            if (_width == 1)
+            {
+                at[0] = (byte)((value >> 8) + 128);
+                continue;
+            }
+
+            // The most significant 16 bits of a wider sample.
+            at[..(_width - 2)].Clear();
+            BinaryPrimitives.WriteInt16LittleEndian(at[(_width - 2)..], value);
+        }
+    }
+
+    /// <summary>
+    ///  Gives a WAV file with other samples, and its other chunks as they are.
+    /// </summary>
+    /// <param name="wave">The file.</param>
+    /// <param name="samples">The bytes of the samples, in the file's format.</param>
+    /// <returns>The new file.</returns>
+    /// <exception cref="InvalidDataException">The file has no samples, or the new one is too large.</exception>
+    internal static byte[] Replace(ReadOnlySpan<byte> wave, ReadOnlySpan<byte> samples)
+    {
+        // The last of more than one has the samples.
+        int found = -1;
+        int after = 0;
+        for (int offset = 12; offset + 8 <= wave.Length;)
+        {
+            uint declared = BinaryPrimitives.ReadUInt32LittleEndian(wave[(offset + 4)..]);
+            int size = (int)Math.Min(declared, (uint)(wave.Length - offset - 8));
+            int next = Math.Min(offset + 8 + size + (size & 1), wave.Length);
+            if (wave.Slice(offset, 4).SequenceEqual("data"u8))
+            {
+                (found, after) = (offset, next);
+            }
+
+            offset = next;
+        }
+
+        if (found < 0) { throw new InvalidDataException("The WAV file has no samples."); }
+        long length = found + 8L + samples.Length + (samples.Length & 1) + wave.Length - after;
+        if (length > Array.MaxLength)
+        {
+            throw new InvalidDataException("The recording would be larger than a WAV file here can be.");
+        }
+
+        byte[] changed = new byte[length];
+        wave[..found].CopyTo(changed);
+        BinaryPrimitives.WriteInt32LittleEndian(changed.AsSpan(4), changed.Length - 8);
+        "data"u8.CopyTo(changed.AsSpan(found));
+        BinaryPrimitives.WriteInt32LittleEndian(changed.AsSpan(found + 4), samples.Length);
+        samples.CopyTo(changed.AsSpan(found + 8));
+        wave[after..].CopyTo(changed.AsSpan(changed.Length - (wave.Length - after)));
+        return changed;
+    }
+
+    /// <summary>
     ///  Makes a 16-bit mono WAV file of silence, its header written, for <see cref="Put"/> to fill.
     /// </summary>
     /// <param name="samples">The samples.</param>

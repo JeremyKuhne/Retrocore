@@ -115,6 +115,7 @@ public static class TextConversion
         {
             TextFamily.Dos or TextFamily.ProDos => stem,
             TextFamily.Alto => $"{stem}.bas",
+            TextFamily.Model100 => $"{stem}.BA",
             _ => $"{stem}.BAS"
         };
 
@@ -228,6 +229,7 @@ public static class TextConversion
         "ProDOS" or "SOS" => TextFamily.ProDos,
         "Apple Pascal" => TextFamily.Pascal,
         "Alto" => TextFamily.Alto,
+        _ when FilePreview.IsModel100(fileSystem) => TextFamily.Model100,
         _ when FilePreview.IsRsDos(fileSystem) => TextFamily.RsDos,
         _ when FilePreview.IsLevel2(fileSystem) => TextFamily.Ldos,
         "TRS-80 Level I tape" => TextFamily.Level1,
@@ -247,6 +249,7 @@ public static class TextConversion
         TextFamily.Ldos => [BasicDialect.Level2],
         TextFamily.Level1 => [BasicDialect.Level1],
         TextFamily.Cpm => [BasicDialect.Mbasic],
+        TextFamily.Model100 => [BasicDialect.Model100],
         _ => []
     };
 
@@ -278,6 +281,8 @@ public static class TextConversion
                 : throw new InvalidDataException("The program is larger than 65,535 bytes.");
         }
 
+        // Its files leave out the zero link that ends the lines in memory.
+        if (family == TextFamily.Model100) { return (image[..^2], null, null); }
         return family is TextFamily.Ldos or TextFamily.Cpm
             ? ([0xFF, .. image], null, null)
             : program.Dialect.Name switch
@@ -316,13 +321,15 @@ public static class TextConversion
             throw new InvalidDataException($"A {fileSystem} has no text files, only programs. {why}".TrimEnd());
         }
 
+        // The mark that ends a text there is not one of its characters.
+        bool hasEnd = family is TextFamily.Cpm or TextFamily.Model100;
         text = Lines(text);
         int lost = 0;
         int first = -1;
         char[] characters = text.ToCharArray();
         for (int index = 0; index < characters.Length; index++)
         {
-            if (characters[index] < 0x80 && (family != TextFamily.Cpm || characters[index] != EndOfText)) { continue; }
+            if (characters[index] < 0x80 && !(hasEnd && characters[index] == EndOfText)) { continue; }
             if (first < 0) { first = index; }
 
             // The halves of one character become one mark each.
@@ -354,7 +361,9 @@ public static class TextConversion
 
         bool apple = family is TextFamily.Dos or TextFamily.ProDos;
         if (!apple && family != TextFamily.Alto && EndsWith(name, ".TEXT")) { name = $"{name[..^".TEXT".Length]}.TXT"; }
-        byte[] stored = Encoding.ASCII.GetBytes(text.Replace("\n", family == TextFamily.Cpm ? "\r\n" : "\r", StringComparison.Ordinal));
+        if (family == TextFamily.Model100) { name = Path.ChangeExtension(name, ".DO"); }
+        string lineEnd = family is TextFamily.Cpm or TextFamily.Model100 ? "\r\n" : "\r";
+        byte[] stored = Encoding.ASCII.GetBytes(text.Replace("\n", lineEnd, StringComparison.Ordinal));
         if (family == TextFamily.Dos)
         {
             foreach (ref byte value in stored.AsSpan()) { value |= 0x80; }

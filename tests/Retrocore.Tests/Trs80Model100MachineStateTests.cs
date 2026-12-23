@@ -10,6 +10,7 @@ using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Trs80Model100;
+using Retrocore.Media.Trs80;
 
 namespace Retrocore.Tests;
 

@@ -149,6 +149,10 @@ A CAS image of a TRS-80 Model I, III or 4 tape or of a Color Computer tape lists
 on it. They are added, replaced, renamed, deleted and moved as a disk's are, and every file that is not changed keeps
 its bytes, leader and all. What follows a file up to the next one's leader goes with it.
 
+A Model 100's tape is a WAV recording, and is changed in the same way: the sound of every file that is not changed stays
+as it was recorded, with the recording's other chunks, and a new file's is made as the machine makes it, in the
+recording's own sample rate and format.
+
 A file's contents have the form that a disk of the same machine gives them, so it copies between the two as it is. A
 file copied from a tape gets the extension that a disk needs:
 
@@ -160,6 +164,9 @@ file copied from a tape gets the extension that a disk needs:
 | Level I | `BASIC` or `memory` | The bytes of memory from its address, which for a program is `$4200` | |
 | Color Computer | `BASIC`, `data` | As RS-DOS has them, also with ` ASCII` in the type, which BASIC wants of a data file, whatever is in it | `.BAS`, `.DAT` |
 | | `machine` | As `SAVEM` writes it, which must load in one piece | `.BIN` |
+| Model 100 | `BASIC` | The tokenized program, as a Portable Disk Drive has it, without the zero link at its end | `.BA` |
+| | `text` | The text, without its `$1A` | `.DO` |
+| | `machine` | Its load address, length and start, low bytes first, and its bytes | `.CO` |
 
 - A new file goes at the end of the tape. A BASIC program's name on a Level II tape is one character, the first of the
   name given; Level I's files have none.
@@ -171,9 +178,13 @@ file copied from a tape gets the extension that a disk needs:
   told from data, and shows as that.
 - A change after which the machine could not tell the files apart is refused, such as a file put after one that the tape
   ends in.
+- A Model 100 file's name has six characters and the extension that says its kind, which a new name does not change. Text
+  and listings that are copied to its tape become `.DO` and `.BA` files.
+- A Model 100 recording needs enough samples a second for the machine's 2,400 Hz tone, and 11,025 is enough. A change to
+  one that has too few is refused.
 - Nothing on a tape without programs would say which machine it is for, so the last one is not deleted.
 - A copy of a Level I file has its address in its name, as in `LEVEL1#064200`, and goes back to a Level I tape so.
-- WAV recordings, and the tapes of other machines, have no files here yet.
+- WAV recordings of other machines' tapes, and the other machines' own tape images, have no files here yet.
 
 In the [media window](#the-media-window) **Map** shows the tape's files along its length, and a click on one selects
 it. **Move Earlier on the Tape** and **Move Later on the Tape** in a file's menu, or Alt+Shift+Up and Alt+Shift+Down,
@@ -396,6 +407,7 @@ changes. On CP/M a sector is a record of 128 bytes, as its files count them, wha
 | Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
 | [Tapes](#tapes) of the TRS-80 Model I, III and 4 and the Color Computer | CAS |
+| [Tapes](#tapes) of the Model 100 and 102 | WAV |
 
 A disk of another system whose directory has LDOS's form, such as NEWDOS/80's, lists as `TRS-80 DOS`, without its free
 space.

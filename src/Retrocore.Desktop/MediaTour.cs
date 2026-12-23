@@ -496,6 +496,33 @@ internal static class MediaTour
         await Settle(window);
         File.Delete(text);
         File.Delete(tape);
+        await OpenRecording(window, Path.ChangeExtension(tape, ".wav"), shot);
+    }
+
+    // A Model 100's tape is a recording of its sound.
+    private static async Task OpenRecording(MediaWindow window, string tape, Func<string, Task> shot)
+    {
+        // 10 PRINT 6*7
+        byte[] program = [0x12, 0x80, 0x0A, 0x00, 0xA3, 0x20, (byte)'6', 0xD2, (byte)'7', 0x00, 0x00, 0x00];
+        Trs80Model100Tape sound = Trs80Model100TapeFiles.ToTape([new("PROG", "BA", program), new("LIST", "DO", "Milk\r\n"u8.ToArray())]);
+        File.WriteAllBytes(tape, sound.ToWave());
+        window.OpenPath(tape);
+        await Settle(window);
+        window.Left.FocusList();
+        window.Left.SelectRow("PROG.BA");
+        window.ShowMap();
+        await shot("m13b-recording");
+        Expect(window.Tape is not null && window.Left.Rows.Count() == 2, "a recording of a Model 100's tape lists its files");
+        Press(window, Key.F4);
+        await Settle(window);
+        Expect(window.Editor is TextFileEditor, "F4 edits its BASIC program");
+        Press(window, Key.Escape);
+        await Settle(window);
+        window.ShowAs(kind: null);
+        await Settle(window);
+        Press(window, Key.W, KeyModifiers.Control);
+        await Settle(window);
+        File.Delete(tape);
     }
 
     // Changes the disk in a drive beside the machine, puts it in the drive, and is asked when the machine has another.

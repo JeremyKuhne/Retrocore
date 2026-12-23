@@ -9,7 +9,9 @@ namespace Retrocore.Media.Volumes;
 /// </summary>
 /// <param name="Start">Where its leader starts in the image.</param>
 /// <param name="End">Where the next file's starts, or the image ends.</param>
-/// <param name="NameAt">Where its name is in the image, or null when it has none.</param>
+/// <param name="NameAt">
+///  Where its name, or on a recording of sound the block with it, is, or null when it has none.
+/// </param>
 /// <param name="File">The file.</param>
 /// <param name="Contents">Its contents, or null when they did not read.</param>
 /// <param name="HostName">An exact copy's name.</param>
@@ -19,6 +21,11 @@ internal sealed record TapeRecording(int Start, int End, int? NameAt, MediaFile 
     ///  Gets how many bytes of its part are neither the file's nor a leader's.
     /// </summary>
     internal int Loose { get; init; }
+
+    /// <summary>
+    ///  Gets where the block with its name ends, on a recording of sound.
+    /// </summary>
+    internal int HeaderEnd { get; init; }
 
     /// <summary>
     ///  Counts the bytes of a stretch of tape that a leader does not have.

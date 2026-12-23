@@ -57,5 +57,10 @@ internal enum TextFamily
     /// <summary>
     ///  The Xerox Alto: a carriage return after each line, and names in small letters too. It has no BASIC.
     /// </summary>
-    Alto
+    Alto,
+
+    /// <summary>
+    ///  The Model 100: a carriage return and a line feed after each line, in a file whose name ends in <c>.DO</c>.
+    /// </summary>
+    Model100
 }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-namespace Retrocore.Machines.Trs80Model100;
+namespace Retrocore.Media.Trs80;
 
 public static partial class Trs80Model100TapeFiles
 {
@@ -68,6 +68,31 @@ public static partial class Trs80Model100TapeFiles
             }
 
             return bytes;
+        }
+
+        /// <summary>
+        ///  Finds where the leader of the block whose sync was just passed starts.
+        /// </summary>
+        /// <returns>The CPU cycles from the tape's start.</returns>
+        internal long LeaderStart()
+        {
+            // The leader's bits are a 0 and a 1 in turn, from the 0 whose first half has the motor's wait.
+            int at = Position - s_sync.Length;
+            while (at >= 2 && bits[at - 1] && !bits[at - 2]) { at -= 2; }
+            return at == 0 ? 0 : ends[at - 1];
+        }
+
+        /// <summary>
+        ///  Finds where the zeros after a block end.
+        /// </summary>
+        /// <param name="most">The most bits that they are.</param>
+        /// <param name="longest">The most CPU cycles in one of their bits; a longer one has the motor's wait.</param>
+        /// <returns>The CPU cycles from the tape's start.</returns>
+        internal long ZerosEnd(int most, int longest)
+        {
+            int at = Position;
+            while (at < bits.Count && at < Position + most && !bits[at] && Cycles(at, at + 1) <= longest) { at++; }
+            return ends[at - 1];
         }
 
         private bool Matches(int at)

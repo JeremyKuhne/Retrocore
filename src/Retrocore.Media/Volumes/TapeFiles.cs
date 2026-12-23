@@ -23,7 +23,7 @@ internal abstract class TapeFiles : ITapeVolume
     {
         _tape = tape;
         Recordings = recordings;
-        _files = new(fileSystem, "", space: null) { Listing = path => Stem(path).ToUpperInvariant() };
+        _files = new(fileSystem, "", space: null) { Listing = path => OnTape(path).ToUpperInvariant() };
         foreach (TapeRecording recording in recordings)
         {
             _files.Add(recording.File, recording.Contents, recording.HostName);
@@ -38,7 +38,7 @@ internal abstract class TapeFiles : ITapeVolume
     }
 
     /// <summary>
-    ///  Gets the image.
+    ///  Gets the bytes that the files are in, which are the image unless <see cref="ToImage"/> says otherwise.
     /// </summary>
     protected ReadOnlySpan<byte> Image => _tape;
 
@@ -101,6 +101,26 @@ internal abstract class TapeFiles : ITapeVolume
     /// <inheritdoc/>
     public abstract string FitName(string name, int number = 1);
 
+    /// <summary>
+    ///  Gives a file's name as the tape has it, from another way to write it.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The name, in any case.</returns>
+    protected virtual string OnTape(string name) => Stem(name);
+
+    /// <summary>
+    ///  Notes something wrong with the tape.
+    /// </summary>
+    /// <param name="problem">What is wrong.</param>
+    protected void Report(string problem) => _files.Report(problem);
+
+    /// <summary>
+    ///  Makes the image of the tape.
+    /// </summary>
+    /// <param name="tape">The bytes that its files are in.</param>
+    /// <returns>The image.</returns>
+    protected virtual byte[] ToImage(byte[] tape) => tape;
+
     /// <inheritdoc/>
     public byte[] Write(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
     {
@@ -128,7 +148,7 @@ internal abstract class TapeFiles : ITapeVolume
     {
         byte[] tape = [.. parts.SelectMany(part => part)];
         return AreApart(tape, parts)
-            ? tape
+            ? ToImage(tape)
             : throw new IOException(
                 "The machine could not tell the tape's files apart then. One is cut short or has too short a leader to follow another, or "
                     + "two files of data would run together.");
@@ -141,17 +161,25 @@ internal abstract class TapeFiles : ITapeVolume
         int at = 0;
         for (int index = 0; index < found.Count; at += parts[index++].Length)
         {
-            // What a file has after it can be more of the next one's leader.
-            int start = found[index].Start;
-            bool isApart = start <= at
-                ? !tape.AsSpan(start, at - start).ContainsAnyExcept(tape[at])
-                : start - at <= ShortBy;
-
-            if (!isApart) { return false; }
+            if (!IsAt(tape, found[index].Start, at)) { return false; }
         }
 
         return true;
     }
+
+    /// <summary>
+    ///  Tells whether a file that was found at one place is the one whose part starts at another.
+    /// </summary>
+    /// <param name="tape">The tape.</param>
+    /// <param name="start">Where it was found.</param>
+    /// <param name="at">Where the part starts.</param>
+    /// <returns>Whether it is.</returns>
+    protected virtual bool IsAt(byte[] tape, int start, int at) =>
+
+        // What a file has after it can be more of the next one's leader.
+        start <= at
+            ? !tape.AsSpan(start, at - start).ContainsAnyExcept(tape[at])
+            : start - at <= ShortBy;
 
     /// <summary>
     ///  Gets how many bytes of the leader after it a whole file can take for its own.
@@ -198,20 +226,18 @@ internal abstract class TapeFiles : ITapeVolume
             throw new IOException($"'{path}' has no name on the tape.");
         }
 
-        byte[] changed = [.. _tape];
-        Rename(changed, at, name, recording);
-        return changed;
+        return ToImage(Renamed(at, name, recording));
     }
 
     /// <summary>
-    ///  Writes a file's name over the one it has.
+    ///  Gives the tape with another name for a file.
     /// </summary>
-    /// <param name="tape">The image to change.</param>
     /// <param name="at">Where the name is.</param>
     /// <param name="name">The name.</param>
     /// <param name="recording">The file.</param>
+    /// <returns>The bytes that the files are in.</returns>
     /// <exception cref="ArgumentException">The file cannot have the name.</exception>
-    protected abstract void Rename(byte[] tape, int at, string name, TapeRecording recording);
+    protected abstract byte[] Renamed(int at, string name, TapeRecording recording);
 
     /// <inheritdoc/>
     public byte[] Move(string path, int place)

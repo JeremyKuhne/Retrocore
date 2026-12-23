@@ -94,6 +94,10 @@ internal static class MediaTour
         window.Left.SelectRow("MAZE");
         await Shot("m03-hex");
         Expect(window.PreviewText.StartsWith("2000  00 01 02", StringComparison.Ordinal), "a binary file shows its bytes at its address");
+        window.ShowAs(FilePreviewKind.Code);
+        await Shot("m03a-code");
+        Expect(window.PreviewText.StartsWith("2000  00 ", StringComparison.Ordinal) && window.PreviewText.Contains("BRK"), "or as instructions");
+        window.ShowAs(kind: null);
 
         window.Left.SortBy(MediaSort.Size);
         window.Left.SortBy(MediaSort.Size);
@@ -219,10 +223,10 @@ internal static class MediaTour
         byte[] before = File.ReadAllBytes(disk);
         window.Left.SelectRow("HELLO");
         await Settle(window);
-        FileEditor editor = await Open();
+        TextFileEditor editor = await Open();
         Expect(editor.IsKeyboardFocusWithin && editor.Text.StartsWith("10 HOME\n", StringComparison.Ordinal), "F4 edits a program's listing");
         editor.Text = "10 HOME\n20 END\n30 PRINT \"£\"\n";
-        editor.Read(out _);
+        editor.Read();
         await shot("m11-edit-problem");
         Expect(editor.Problem?.StartsWith("Line 3", StringComparison.Ordinal) == true, "what a BASIC does not take is said, with its line");
         Press(window, Key.S, KeyModifiers.Control);
@@ -276,17 +280,47 @@ internal static class MediaTour
         Press(window, Key.S, KeyModifiers.Control);
         await Settle(window);
         Expect(File.ReadAllBytes(disk).SequenceEqual(before), "each file's edit is undone as one change");
-        window.Left.SelectRow("MAZE");
-        Press(window, Key.F4);
-        await Settle(window);
-        Expect(window.Editor is null, "a binary file is not edited as text");
+        await EditBytes(window, disk, shot);
 
-        async Task<FileEditor> Open()
+        async Task<TextFileEditor> Open()
         {
             Press(window, Key.F4);
             await Settle(window);
-            return window.Editor ?? throw new TourCheckException("Expected the editor.");
+            return window.Editor as TextFileEditor ?? throw new TourCheckException("Expected the editor.");
         }
+    }
+
+    // Edits a binary file in hex, undoes that, and saves; the image is then as it was again.
+    private static async Task EditBytes(MediaWindow window, string disk, Func<string, Task> shot)
+    {
+        byte[] before = File.ReadAllBytes(disk);
+        window.Left.SelectRow("MAZE");
+        Press(window, Key.F4);
+        await Settle(window);
+        HexFileEditor editor = window.Editor as HexFileEditor ?? throw new TourCheckException("Expected the hex editor.");
+        byte[] maze = editor.Contents;
+        Expect(editor.View.IsFocused && maze.Length == 300, "F4 edits a binary file in hex");
+        editor.View.Type("4C");
+        Press(window, Key.Tab);
+        editor.View.Type("HI");
+        Expect(editor.Read().AsSpan().StartsWith((ReadOnlySpan<byte>)[0x4C, (byte)'H', (byte)'I', maze[3]]), "digits and characters go over the bytes");
+        await shot("m11c-edit-hex");
+        for (int step = 0; step < 3; step++) { Press(window, Key.Z, KeyModifiers.Control); }
+        Expect(!editor.IsChanged && editor.Read().SequenceEqual(maze), "each is undone in the editor");
+        Press(window, Key.End, KeyModifiers.Control);
+        editor.View.Type("!");
+        Press(window, Key.S, KeyModifiers.Control);
+        await Settle(window);
+        IMediaVolume saved = MediaImage.Open(disk).Volumes[0];
+        MediaFile file = saved.List().First(file => file.Name == "MAZE");
+        Expect(file.Address == 0x2000 && saved.Read("MAZE").Length == 301, "typing past the end makes the file longer, at its address");
+        Press(window, Key.Escape);
+        await Settle(window);
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+        Press(window, Key.S, KeyModifiers.Control);
+        await Settle(window);
+        Expect(window.Editor is null && File.ReadAllBytes(disk).SequenceEqual(before), "the edit is undone as one change");
     }
 
     // Copies a file into the image and moves one off it, undoes that, and saves; the image is then as it was again.

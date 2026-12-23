@@ -252,7 +252,7 @@ public class Apple2gsMemoryToolTests
 
     /// <summary>
     ///  Without room for a new block, the blocks that can be purged go, those of the highest level first. That
-    ///  writes over four bytes of page zero when no handle was empty before. ROM 00 does not purge.
+    ///  writes over four bytes of page zero when the purge list was empty before. ROM 00 does not purge.
     /// </summary>
     /// <param name="version">The ROM.</param>
     [TestMethod]

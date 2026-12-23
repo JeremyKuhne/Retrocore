@@ -2,7 +2,7 @@
 ;; The routine that moves blocks, compaction and purging ($0EEA-$11A3).
 
 ;; Copies bytes, also between banks and to a place that overlaps. It makes the block move instruction on the stack, with
-;; an RTL after it, and runs it for a part of the bytes at a time, which does not go over the end of a bank.
+;; an RTL after it, and runs it for a part of the bytes at a time, which stays in one bank at each side.
 ;; In: MoveSource, MoveTarget, MoveSize = what to copy
 ;; Out: MoveSize = no meaning
 .proc MoveBytes
@@ -336,7 +336,7 @@
 ;; In: BlockSize = the bytes
 ;; In: BlockAttributes, BlockAddress = as for <ChooseRegion>
 ;; Out: carry = set when that was enough or there was no more to purge, clear for pass 5 and more
-;; Out: PurgePass = one less than the pass of the next step: this one again when that was enough, and <PURGE_PASSES>
+;; Out: PurgePass = the pass of the next step, less one. That is this pass again when it was enough, and <PURGE_PASSES>
 ;;   when there is no more to purge
 .proc PurgeRegion
     cmp #PURGE_PASSES

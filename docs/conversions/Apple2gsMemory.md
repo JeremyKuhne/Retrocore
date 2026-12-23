@@ -27,7 +27,7 @@ The Memory Manager:
   address.
 - `NewHandle` with a fixed address in the screens of bank `$E1`, and the attribute that keeps a block off them, makes
   the block after them, at `$A000`, and gives no error.
-- When a new block needs a purge and no handle was empty before, the code writes over `$0C`-`$0F` of bank 0. ROM 03 does
+- When a new block needs a purge and the purge list was empty before, the code writes over `$0C`-`$0F` of bank 0. ROM 03 does
   so too.
 - After it purged a block of level 3 it looks at the wrong half of the count of bytes that it still needs, so it can
   stop too early or purge too much.

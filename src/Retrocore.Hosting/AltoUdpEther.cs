@@ -20,7 +20,8 @@ namespace Retrocore.Hosting;
 ///   A cable is one of two kinds. On the local network, datagrams are broadcast to port 42424 on every network the
 ///   computer is on, so the Altos of other computers hear them, ContrAlto's included. On this computer alone, they go to
 ///   a multicast group over the loopback interface, which nothing outside the computer hears. The two are separate:
-///   Altos on one computer hear each other when they are on the same kind.
+///   Altos on one computer hear each other when they are on the same kind, and by broadcast only while the computer is
+///   on a network.
 ///  </para>
 ///  <para>
 ///   A datagram is the packet's length in words, without a checksum, and its words, all high byte first. That format and
@@ -33,7 +34,8 @@ namespace Retrocore.Hosting;
 ///  </para>
 ///  <para>
 ///   A computer on several networks broadcasts a packet on each, so a station that hears more than one of them gets
-///   copies, each from the sender's address on its network. The first is taken and the others dropped.
+///   copies, each from the sender's address on its network. The first is taken, and one that comes before the sender's
+///   next packet is dropped. A later one is taken as a packet sent twice, which the Alto's protocols allow for.
 ///  </para>
 /// </remarks>
 internal sealed class AltoUdpEther : DisposableBase, IAltoEther

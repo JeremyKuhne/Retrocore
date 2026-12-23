@@ -27,7 +27,7 @@ internal sealed partial class AltoDebugTarget
         catch (Win32Exception e)
         {
             int port = network ? AltoUdpEther.NetworkPort : AltoUdpEther.ComputerPort;
-            throw new ArgumentException($"The Ethernet can't open UDP port {port}: {e.Message}", e);
+            throw new ArgumentException($"The Ethernet can't open the network, UDP port {port}: {e.Message}", e);
         }
 
         board.Ether = _ether;

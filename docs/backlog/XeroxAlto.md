@@ -273,8 +273,8 @@ In Jeremy's private `plans` repository under `RetroCore/assets`, as the Coleco a
   engine's code, which comes after the engine's own design.
 
 Then: the pack image format, whether MAME's `alto2` boots the Executive from a pack (its status is that oracle's
-limit), which Mesa version each ROM1 set is (settled in phase 4d), whether the ALU
-PROMs were ever dumped (the Ethernet's were), and how the Alto I PROMs marked 23 differ from the manual's version 24.
+limit), which Mesa version each ROM1 set is (settled in phase 4d), whether the ALU PROMs were ever dumped (images of
+the Ethernet's are kept with Salto), and how the Alto I PROMs marked 23 differ from the manual's version 24.
 
 ### 1. The engine
 

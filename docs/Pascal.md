@@ -1,6 +1,7 @@
 # Apple Pascal
 
-Retrocore runs Apple's Pascal on both of its Apple machines and debugs the programs it runs:
+Retrocore runs Apple's Pascal on both of its Apple machines and debugs the programs it runs. It also debugs
+[TI's p-System](#the-ti-994as-p-system) on the TI-99/4A.
 
 - **Apple III Pascal** 1.0, 1.1 and 1.2 on the Apple III;
 - **Apple Pascal** 1.0, 1.1 and 1.2 on a 64K Apple II Plus, with the language card, 1.1 and 1.2 on the IIe, and
@@ -124,6 +125,28 @@ line 9 is in segment 1, procedure 1, at offset 13, so `pascal 1.1+13` stops at `
 Compiler's `Listing file` prompt, or with `(*$L name*)` at the top of the program.
 
 Conditions, hit counts and log messages work as on any breakpoint, with the CPU's expressions.
+
+### The TI-99/4A's p-System
+
+With TI's P-Code card (a launch's `pcodeCard`) the console runs the UCSD p-System's version IV.0, and the **Pascal**
+thread debugs its p-code too: the same frames, steps and breakpoints, at the same `pascal FILEOPS.9+$0A` names. The
+interpreter is TI's, in the card's ROMs, and runs p-code from the card's GROMs, the memory expansion or the video
+processor's RAM. What differs from Apple Pascal:
+
+- Segments go by name only: each program or unit numbers the segments it uses its own way. The names come from the
+  p-System's own records in memory, so no disk is needed for them.
+- A caller's segment can be out of memory while it waits for a call to return. Its frame then has its name and procedure,
+  but no offset or locals.
+- **Globals** are those of the frame's program or unit, and are listed where the p-System says how many there are, which
+  it doesn't for the units in the card's GROMs.
+- The registers are IPC, MP, SP, BASE, SEG (where the running segment starts) and EREC (its environment record). IPC and
+  SEG name the memory code runs from, such as `P-Code card GROM $6308`.
+- A p-code's operands show as they are in the code, but a jump shows the offset it goes to. `LCO`, `LDC`, `LDCRL` and
+  `XJP` have only an offset into the segment's constants, in words.
+- The debugger doesn't read IV.0's compiler listings or code files, so there are no source breakpoints or names of
+  variables.
+
+At a prompt the interpreter waits for a key in the card's ROM, and runs no p-code until one comes.
 
 ## Disks and code files
 
@@ -576,6 +599,9 @@ what both have. It compiles the same way, on 1.2's disks built from 1.1's and th
 - `node tools/Test-PascalDap.mjs` drives the debug host on the Apple III, the II Plus (1.1) and a 128K IIe (1.3),
   and on the Apple III compiles a program and stops in its source. On the IIe, with 1.3_2.DSK (the Compiler) beside
   1.3_1.DSK, it compiles one too and checks that Retrocore Memory finds its variable in the bank 1.3 keeps it in.
+- `PSystemTests` decode version IV.0's p-code and read its stack from memory of the tests' own. With the P-Code card's
+  ROMs, `Ti99RomTests` read the stack at the p-System's command line, and `node tools/Test-PSystemDap.mjs` drives the
+  debug host on it.
 
 ### The disks
 
@@ -598,6 +624,7 @@ They also read Pascal 1.0's: `UCSD Pascal 1.0_1.DSK` and `1.0_2.DSK`, and Apple 
 
 ## What is not done yet
 
+- **The p-System's listings and code files.** Version IV.0's differ from II.1's, and nothing reads them yet.
 - **Writing files to Pascal volumes.** `--pascal` reads the Apple II's Pascal volumes and builds SOS ones, but has no
   command that puts a file on a Pascal volume; `PascalVolume` can, for the compiles above.
 - **What the decompiler leaves out**, each a warning: a unit's variables, whether the library declares the unit or it is

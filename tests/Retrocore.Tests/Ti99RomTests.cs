@@ -10,6 +10,7 @@ using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Ti99;
 using Retrocore.Media.Floppy;
+using Retrocore.Pascal;
 
 namespace Retrocore.Tests;
 
@@ -156,6 +157,90 @@ public partial class Ti99RomTests
         }
 
         Screen(machine, offset: 0).Should().StartWith("Command: E(dit, R(un").And.Contain("U.C.S.D.  p-System  IV.0");
+    }
+
+    /// <summary>
+    ///  At its command line, the p-System's p-machine is found, and its procedures are read from the card's GROMs, from
+    ///  the one that waits for a key out to the kernel's first.
+    /// </summary>
+    [TestMethod]
+    public void ThePSystemsProceduresAreRead()
+    {
+        RequireDumps([.. s_console, "ti99_pcode/pcode_rom0.u1"]);
+        using Ti99DebugTarget target = Launch(new JsonObject { ["pcodeCard"] = true });
+        Ti99PSystemRuntime pSystem = target.PSystem ?? throw new AssertFailedException("The card has no p-System.");
+        target.Runtimes[^1].Should().BeSameAs(pSystem);
+        pSystem.Scan().Should().BeFalse("the card's ROM has not run");
+
+        for (int i = 0; i < 60 && !AtCommandLine(); i++) { target.Machine.Run(Second); }
+
+        pSystem.Scan().Should().BeTrue();
+        // The interpreter waits for the key in the card's ROM, and runs p-code again once it comes.
+        target.Machine.Console.Typing.Type('?').Should().BeTrue();
+        PascalFrame top = NextFetch(target) ?? throw new AssertFailedException("The key ran no p-code.");
+        IReadOnlyList<PascalFrame> frames = pSystem.Frames();
+        frames[0].Should().Be(top);
+        frames.Select(pSystem.Describe).Should().Equal(
+            "PASCALIO.17",
+            "PASCALIO.2",
+            "PASCALIO.9",
+            "SCREENOP.9",
+            "SCREENOP.21",
+            "GETCMD.1",
+            "KERNEL.43",
+            "KERNEL.1");
+
+        frames.Should().OnlyContain(frame => frame.InMemory && frame.Segment.Bank == Ti99PSystemMemory.CardGrom);
+        pSystem.NamedRegisters[0].Name.Should().Be("IPC");
+        pSystem.Format(pSystem.NamedRegisters[0].Pointer).Should().Be($"P-Code card GROM ${top.Code.Address:X4}");
+
+        // Each p-code ends where the next one the interpreter fetches starts, but for jumps, and for calls and returns,
+        // which change MP. The p-System draws its next line of commands, and waits for a key again.
+        int followed = 0;
+        while (NextFetch(target) is { } next)
+        {
+            PSystemInstruction instruction = PSystemPcode.Decode(offset => Code(top, offset), top.Offset)
+                ?? throw new AssertFailedException($"{pSystem.Describe(top)}+${top.Offset:X4} did not decode.");
+
+            if (next.Mark == top.Mark && next.Entry == top.Entry)
+            {
+                int[] ends = instruction.Opcode.Operands is [PSystemOperand.ShortJump or PSystemOperand.LongJump]
+                    ? [instruction.Offset + instruction.Length, instruction.Operands[0]]
+                    : [instruction.Offset + instruction.Length];
+
+                if (instruction.Opcode.Mnemonic != "XJP")
+                {
+                    ends.Should().Contain(next.Offset, $"{pSystem.Describe(top)}+${top.Offset:X4} is {instruction}");
+                    followed++;
+                }
+            }
+
+            top = next;
+        }
+
+        followed.Should().BeGreaterThan(500);
+
+        bool AtCommandLine() => Screen(target.Machine, offset: 0).Contains("Command:", StringComparison.Ordinal);
+
+        byte Code(PascalFrame frame, int offset) =>
+            pSystem.Memory.Read((ushort)(frame.Entry.Address + offset), frame.Entry.Bank);
+    }
+
+    // Runs to the p-machine's next fetch of a p-code: null when it waits for a key.
+    private static PascalFrame? NextFetch(Ti99DebugTarget target)
+    {
+        for (int step = 0; step < 200_000; step++)
+        {
+            target.Machine.Console.Step();
+            if (target.PSystem is { } pSystem
+                && pSystem.AtFetch(target.Machine.Console.Processor.Registers.ProgramCounter))
+            {
+                return pSystem.ObserveFetch()
+                    ?? throw new AssertFailedException("The registers do not make sense.");
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

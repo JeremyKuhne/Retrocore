@@ -25,7 +25,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
 
 
     private readonly Apple2Machine _machine;
-    private PascalRuntime? _pascal;
+    private ApplePascalRuntime? _pascal;
     private ILanguageRuntime[]? _runtimes;
     private readonly Apple2Model _model;
     private readonly DebugCallStack _calls;
@@ -87,7 +87,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     ///   auxiliary 64K, which the interpreter's code bank follows at each fetch.
     ///  </para>
     /// </remarks>
-    internal PascalRuntime Pascal => _pascal ??= new PascalRuntime(
+    internal ApplePascalRuntime Pascal => _pascal ??= new ApplePascalRuntime(
         this,
         "Apple Pascal",
         new Apple2PascalMemory(_machine.Bus),

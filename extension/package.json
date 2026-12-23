@@ -699,6 +699,16 @@
           }
         ],
         "priority": "option"
+      },
+      {
+        "viewType": "retrocore.imageBytes",
+        "displayName": "Retrocore Bytes",
+        "selector": [
+          {
+            "filenamePattern": "retrocore-media:/*/*/raw/*"
+          }
+        ],
+        "priority": "option"
       }
     ],
     "menus": {

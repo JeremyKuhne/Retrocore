@@ -34,6 +34,8 @@ internal static partial class LanguageHost
         server.OnRequest("retrocore/media/open", parameters => images.Open(parameters ?? []));
         server.OnRequest("retrocore/media/list", parameters => images.List(parameters ?? []));
         server.OnRequest("retrocore/media/view", parameters => images.View(parameters ?? []));
+        server.OnRequest("retrocore/media/disassemble", parameters => images.Disassemble(parameters ?? []));
+        server.OnRequest("retrocore/media/find", parameters => images.Find(parameters ?? []));
         server.OnRequest("retrocore/media/copy", parameters => images.Copy(parameters ?? []));
         server.OnRequest("retrocore/media/close", parameters => images.Close(parameters ?? []));
         server.OnRequest("retrocore/media/add", parameters => images.Add(parameters ?? []));

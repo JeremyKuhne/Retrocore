@@ -10,7 +10,8 @@
 
 import * as vscode from "vscode";
 import { randomBytes } from "node:crypto";
-import { addressAt, bookmarkStore, inSpace, breakpointAt, breakpointName, cpuWatches, hex, intelHex, parseIntelHex, parseReference, referenceIn, resolveIn, withBookmark, type MemoryBookmark } from "./memoryModel";
+import { addressAt, bookmarkStore, inSpace, breakpointAt, breakpointName, cpuWatches, hex, parseReference, referenceIn, resolveIn, withBookmark, type MemoryBookmark } from "./memoryModel";
+import { answerCommon, loadFile, saveRange } from "./memoryRequests";
 import { memoryEditorHtml } from "./memoryView";
 
 /** Memory as the CPU maps it, or a bank, as the debug host's retro/memoryBanks describes it. */
@@ -99,63 +100,6 @@ function message(error: unknown): string {
 }
 
 /** The session's focused stack frame, if one is. */
-// Saves a range the page sends its bytes for, in the form the file's extension asks: Intel HEX for .hex and .ihx,
-// native assembly from the debugger for .asm and .s, and the bytes as they are for anything else.
-async function saveRange(session: vscode.DebugSession, base: string, origin: number, digits: number, received: { [key: string]: unknown }): Promise<unknown> {
-    // The offset is in the view's window; the title, file name and Intel HEX give the address.
-    const offset = Number(received.offset), data = received.data as number[];
-    const span = `${hex(origin + offset, digits)}-${hex(origin + offset + data.length - 1, digits)}`;
-    const folder = vscode.workspace.workspaceFolders?.[0]?.uri;
-    const chosen = await vscode.window.showSaveDialog({
-        title: `Save $${span} (${data.length} bytes)`,
-        defaultUri: folder === undefined ? undefined : vscode.Uri.joinPath(folder, `memory-${span}.bin`),
-        filters: { "Binary": ["bin"], "Intel HEX": ["hex", "ihx"], "Native assembly": ["asm", "s"], "All files": ["*"] },
-        saveLabel: "Save"
-    });
-    if (chosen === undefined) return { cancelled: true };
-    const extension = chosen.path.slice(chosen.path.lastIndexOf(".") + 1).toLowerCase();
-    let contents: Uint8Array, form: string, exact: boolean | undefined;
-    if (extension === "hex" || extension === "ihx") {
-        contents = Buffer.from(intelHex(data, origin + offset), "latin1");
-        form = "Intel HEX";
-    } else if (extension === "asm" || extension === "s") {
-        const exported = await session.customRequest("retro/memory/export", { memoryReference: base, address: offset, count: data.length, starts: received.starts }) as { source: string; exact: boolean };
-        contents = Buffer.from(exported.source, "utf8");
-        form = "assembly";
-        exact = exported.exact;
-    } else {
-        contents = Uint8Array.from(data);
-        form = "bytes";
-    }
-    await vscode.workspace.fs.writeFile(chosen, contents);
-    return { path: vscode.workspace.asRelativePath(chosen), form, exact };
-}
-
-// Reads a file to load into memory: Intel HEX, by its .hex or .ihx extension, as the runs of bytes it gives
-// addresses in the view's window (as offsets from its origin), or any other file's bytes as they are, which the page
-// writes at the cursor.
-async function loadFile(origin: number): Promise<unknown> {
-    const folder = vscode.workspace.workspaceFolders?.[0]?.uri;
-    const chosen = await vscode.window.showOpenDialog({
-        title: "Load into memory",
-        defaultUri: folder,
-        canSelectMany: false,
-        filters: { "Binary or Intel HEX": ["bin", "hex", "ihx"], "All files": ["*"] },
-        openLabel: "Load"
-    });
-    if (chosen === undefined || chosen.length === 0) return { cancelled: true };
-    const bytes = await vscode.workspace.fs.readFile(chosen[0]);
-    const name = vscode.workspace.asRelativePath(chosen[0]);
-    const extension = chosen[0].path.slice(chosen[0].path.lastIndexOf(".") + 1).toLowerCase();
-    if (extension === "hex" || extension === "ihx") {
-        const runs = parseIntelHex(Buffer.from(bytes).toString("latin1"), origin);
-        if (typeof runs === "string") throw new Error(`${name}: ${runs}`);
-        return { name, runs };
-    }
-    if (bytes.length > windowSize) throw new Error(`${name} is ${bytes.length} bytes, more than the 64K view holds.`);
-    return { name, data: Array.from(bytes) };
-}
-
 function focusedFrame(session: vscode.DebugSession): number | undefined {
     const focused = vscode.debug.activeStackItem;
     return focused instanceof vscode.DebugStackFrame && focused.session.id === session.id ? focused.frameId : undefined;
@@ -508,6 +452,11 @@ export function registerMemory(context: vscode.ExtensionContext): void {
                 // A closed editor's page is gone, and its webview throws if posted to.
                 const reply = async (result: unknown) => { if (!disposed) await panel.webview.postMessage({ type: "reply", id: received.id, result }); };
                 try {
+                    const common = await answerCommon(received);
+                    if (common !== undefined) {
+                        await reply(common.result);
+                        return;
+                    }
                     switch (received.type) {
                         case "read":
                             await reply(await session.customRequest("retro/memory/read", { memoryReference: base, offset: received.offset, count: received.count, subscriber }));
@@ -822,35 +771,12 @@ export function registerMemory(context: vscode.ExtensionContext): void {
                             }
                             break;
                         }
-                        case "copy":
-                            await vscode.env.clipboard.writeText(String(received.text));
-                            await reply(null);
-                            break;
-                        case "paste":
-                            await reply({ text: await vscode.env.clipboard.readText() });
-                            break;
-                        case "input": {
-                            // A value for the page to write, such as a word from the inspector or a fill's pattern.
-                            const text = await vscode.window.showInputBox({
-                                title: String(received.title),
-                                prompt: typeof received.prompt === "string" ? received.prompt : undefined,
-                                value: typeof received.value === "string" ? received.value : ""
-                            });
-                            await reply(text === undefined ? { cancelled: true } : { text });
-                            break;
-                        }
-                        case "pick": {
-                            // One of the page's choices, such as Copy as's forms.
-                            const items = (received.items as { label: string; detail?: string }[]).map((item, index) => ({ label: item.label, detail: item.detail, index }));
-                            const picked = await vscode.window.showQuickPick(items, { title: String(received.title) });
-                            await reply(picked === undefined ? { cancelled: true } : { index: picked.index });
-                            break;
-                        }
                         case "save":
-                            await reply(await saveRange(session, base, origin, digits, received));
+                            await reply(await saveRange(origin, digits, received, "memory", async (address, count) =>
+                                await session.customRequest("retro/memory/export", { memoryReference: base, address, count, starts: received.starts }) as { source: string; exact: boolean }));
                             break;
                         case "load":
-                            await reply(await loadFile(origin));
+                            await reply(await loadFile(origin, "Load into memory"));
                             break;
                     }
                 } catch (error) {

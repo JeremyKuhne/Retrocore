@@ -60,7 +60,7 @@ export interface MediaFile {
     problem?: string;
 }
 
-/** What a file is shown as: what its type and contents say, its bytes in hex, its processor's instructions, or its own bytes for a hex editor. */
+/** What a file is shown as: what its type and contents say, its bytes in hex, its processor's instructions, or its own bytes to edit. */
 export type Shown = "file" | "bytes" | "code" | "raw";
 
 /** Where a file is: its image, its volume's number, the directory that lists it, and its own path. */
@@ -165,13 +165,14 @@ export function fileDetails(file: MediaFile): string[] {
 
 /**
  * The parts of a file's document address: a path to read, whose last part is the tab's name, and a query that finds the
- * file. A / in a file's own name, which DOS 3.3 allows, is a division slash in the path, as no path could keep it.
+ * file. A / in a file's own name, which DOS 3.3 allows, is a division slash in the path, as no path could keep it. The
+ * editor of a file's own bytes is only for a path with raw in it.
  */
 export function fileUri(address: FileAddress, name: string, show: Shown): { path: string; query: string } {
     const image = address.image.slice(Math.max(address.image.lastIndexOf("/"), address.image.lastIndexOf("\\")) + 1);
     const label = `${name.replace(/[/\\]/g, "\u2215")}${show === "bytes" ? " (bytes)" : show === "code" ? " (code)" : ""}`;
     return {
-        path: `/${image}/${address.volume}/${label}`,
+        path: `/${image}/${address.volume}/${show === "raw" ? "raw/" : ""}${label}`,
         query: JSON.stringify([address.image, address.volume, address.directory, address.file, show])
     };
 }

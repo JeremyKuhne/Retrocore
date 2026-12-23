@@ -569,7 +569,9 @@ each with its `format`, `notes` and `volumes`; `retrocore/media/list` a director
 --json` gives them; `retrocore/media/view` a file's `text`; and `retrocore/media/copy` copies files of one or more images'
 volumes to a local folder, or, with names that are `taken` there and no answer about them, gives the names and copies nothing. An image is read
 again when its file's length or time changed, unless it has changes that are not saved, and let go with
-`retrocore/media/close`, which drops those; with `discard` it stays open.
+`retrocore/media/close`, which drops those; with `discard` it stays open. For the editor of a file's bytes
+([MediaImages.Bytes.cs](../src/Retrocore.Debug/Language/MediaImages.Bytes.cs)), `retrocore/media/disassemble` lists the bytes
+it has now as instructions, and `retrocore/media/find` finds one among them.
 
 These change an image ([MediaImages.Changes.cs](../src/Retrocore.Debug/Language/MediaImages.Changes.cs)), and give the
 paths of the images `changed`: `retrocore/media/write` stores a file's `text`, or its `data` in base 64;

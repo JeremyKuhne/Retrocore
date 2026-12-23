@@ -6,7 +6,6 @@ using Retrocore.Assembler;
 using Retrocore.Hosting;
 using Retrocore.Isa;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 
 namespace Retrocore.Debug;
 
@@ -32,7 +31,7 @@ internal sealed partial class DebugSession
     private JsonObject MemoryFind(JsonObject args)
     {
         long origin = ViewOrigin(args, out DebugMemoryBank? bank);
-        Regex matcher = InstructionPattern(args.String("pattern") ?? "");
+        InstructionPattern pattern = new(args.String("pattern") ?? "");
         int from = args.Int("from") ?? 0;
         bool backward = args.Bool("backward") ?? false;
 
@@ -62,7 +61,7 @@ internal sealed partial class DebugSession
 
             string text = instruction.ToString();
             string named = ListingOperands.Named(instruction, directPage, names);
-            if (matcher.IsMatch(Normalized(text)) || matcher.IsMatch(Normalized(named)))
+            if (pattern.IsMatch(text) || pattern.IsMatch(named))
             {
                 return new JsonObject { ["address"] = offset, ["size"] = instruction.Size, ["text"] = named };
             }
@@ -70,29 +69,4 @@ internal sealed partial class DebugSession
 
         return new JsonObject { ["address"] = null };
     }
-
-    // A find pattern as a regular expression over normalized text: ? any one character, * any run. It never
-    // backtracks, as many runs against a long label would take exponential time while the machine waits.
-    private static Regex InstructionPattern(string pattern)
-    {
-        string normal = Normalized(pattern);
-        if (normal.Length == 0) { throw new ArgumentException("Type an instruction such as STA $C0??."); }
-        string expression = string.Concat(normal.Select(character => character switch
-        {
-            '?' => ".",
-            '*' => ".*",
-            _ => Regex.Escape(character.ToString())
-        }));
-
-        return new Regex($"^{expression}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
-    }
-
-    // Text with runs of spaces made one and none around commas, so LD A, B is LD A,B.
-    private static string Normalized(string text) => SpacedComma().Replace(Spaces().Replace(text.Trim(), " "), ",");
-
-    [GeneratedRegex(@"\s+")]
-    private static partial Regex Spaces();
-
-    [GeneratedRegex(@"\s*,\s*")]
-    private static partial Regex SpacedComma();
 }

@@ -50,7 +50,7 @@ internal static class CodeListing
     internal static FilePreview Of(string fileSystem, MediaFile file, byte[] contents)
     {
         (InstructionSet set, string name) = Processor(fileSystem, file);
-        (List<(int Address, ReadOnlyMemory<byte> Bytes)> blocks, int? entry) = Blocks(fileSystem, file, contents);
+        (List<LoadedBlock> blocks, int? entry) = Blocks(fileSystem, file, contents);
 
         // The 68000 has a longer address, and its instructions are words.
         bool isWide = name == Motorola;
@@ -59,20 +59,17 @@ internal static class CodeListing
         int shown = isWide ? WideBytesShown : BytesShown;
         using ValueStringBuilder text = new(stackalloc char[256]);
         Span<char> written = stackalloc char[Disassembler.InstructionTextBufferSize];
-        foreach ((int address, ReadOnlyMemory<byte> block) in Joined(blocks))
+        foreach (List<LoadedBlock> run in Runs(blocks))
         {
             if (text.Length != 0) { text.Append('\n'); }
-            ReadOnlySpan<byte> bytes = block.Span;
-            for (int at = 0; at < bytes.Length;)
+            byte[] bytes = Bytes(run, contents);
+            int address = run[0].Address;
+
+            // The instruction that the program starts at is not in the middle of another.
+            foreach ((int at, int size, DisassembledInstruction? decoded) in
+                Decode(bytes, address, set, isWide, at => ((address + at) & last) == entry))
             {
                 int here = (address + at) & last;
-                bool decodes = Disassembler.TryDecode(bytes[at..], (uint)here, set, out DisassembledInstruction instruction)
-                    && !instruction.IsUndocumented;
-
-                // The one that the program starts at is not in the middle of another.
-                decodes = decodes && !(here < entry && here + instruction.Size > entry);
-                int unit = isWide && at + 2 <= bytes.Length ? 2 : 1;
-                int size = decodes ? instruction.Size : unit;
                 if (here == entry) { text.Append("; Starts here\n"); }
                 text.Append(here.ToString(digits, CultureInfo.InvariantCulture));
                 text.Append(' ');
@@ -82,26 +79,125 @@ internal static class CodeListing
                 }
 
                 text.Append("  ");
-                if (decodes && instruction.TryFormat(written, out int length))
+                if (decoded is { } instruction && instruction.TryFormat(written, out int length))
                 {
                     text.Append(written[..length]);
                 }
-                else if (size == 2)
-                {
-                    text.Append($".word ${BinaryPrimitives.ReadUInt16BigEndian(bytes[at..]):X4}");
-                }
                 else
                 {
-                    text.Append($".byte ${bytes[at]:X2}");
+                    text.Append(Data(bytes.AsSpan(at, size), isWide));
                 }
 
                 text.Append('\n');
-                at += size;
             }
         }
 
         return new(FilePreviewKind.Code, text.ToString(), name);
     }
+
+    /// <summary>
+    ///  Lists all of a file's bytes in their order in it, for one who edits them: the instructions, and byte by byte those
+    ///  that are none, such as a header's.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <param name="file">The file.</param>
+    /// <param name="contents">Its contents, as they are being edited.</param>
+    /// <param name="starts">The places in the contents where an instruction starts, whatever is before it.</param>
+    /// <returns>The file's lines, and where the bytes of each address are in it.</returns>
+    /// <exception cref="NotSupportedException">The file system says nothing of the processor.</exception>
+    internal static (IEnumerable<CodeLine> Lines, Func<int, int?> OffsetOf) Lines(
+        string fileSystem,
+        MediaFile file,
+        byte[] contents,
+        IReadOnlySet<int> starts)
+    {
+        (InstructionSet set, string name) = Processor(fileSystem, file);
+        (List<LoadedBlock> blocks, int? entry) = Blocks(fileSystem, file, contents);
+        return (All(), address =>
+        {
+            foreach (LoadedBlock block in blocks)
+            {
+                if (address >= block.Address && address < block.Address + block.Length)
+                {
+                    return block.Offset + address - block.Address;
+                }
+            }
+
+            return null;
+        });
+
+        IEnumerable<CodeLine> All()
+        {
+            bool isWide = name == Motorola;
+            int next = 0;
+            foreach (List<LoadedBlock> run in Runs(blocks))
+            {
+                byte[] bytes = Bytes(run, contents);
+                int piece = 0;
+                int before = 0;
+                foreach ((int at, int size, DisassembledInstruction? decoded) in Decode(bytes, run[0].Address, set, isWide, Starts))
+                {
+                    for (int each = at; each < at + size;)
+                    {
+                        while (each >= before + run[piece].Length) { before += run[piece++].Length; }
+                        int offset = run[piece].Offset + each - before;
+                        for (; next < offset; next++) { yield return Plain(next); }
+
+                        // An instruction with another record's header in its middle is on the line of its first bytes.
+                        int here = Math.Min(at + size - each, before + run[piece].Length - each);
+                        DisassembledInstruction? shown = each == at ? decoded : null;
+                        string text = shown?.ToString() ?? Data(contents.AsSpan(offset, here), isWide);
+                        yield return new(offset, here, text, shown);
+                        each += here;
+                        next = offset + here;
+                    }
+                }
+
+                bool Starts(int at)
+                {
+                    if (((run[0].Address + at) & (isWide ? 0xFF_FFFF : 0xFFFF)) == entry) { return true; }
+                    if (starts.Count == 0) { return false; }
+                    foreach (LoadedBlock block in run)
+                    {
+                        if (at < block.Length) { return starts.Contains(block.Offset + at); }
+                        at -= block.Length;
+                    }
+
+                    return false;
+                }
+            }
+
+            for (; next < contents.Length; next++)
+            {
+                yield return Plain(next);
+            }
+        }
+
+        CodeLine Plain(int offset) => new(offset, Size: 1, Data(contents.AsSpan(offset, 1), isWide: false), Instruction: null);
+    }
+
+    /// <summary>
+    ///  Tells whether a file's processor keeps a word's high byte first.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <param name="file">The file.</param>
+    /// <returns>Whether it does, and not when the file system says nothing of the processor.</returns>
+    internal static bool IsBigEndian(string fileSystem, MediaFile file)
+    {
+        try
+        {
+            return Processor(fileSystem, file).Name is Motorola or "6809" or "TMS 9900";
+        }
+        catch (NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    // Bytes that are no instruction, two of the 68000's as a word.
+    private static string Data(ReadOnlySpan<byte> bytes, bool isWide) => isWide && bytes.Length == 2
+        ? $".word ${BinaryPrimitives.ReadUInt16BigEndian(bytes):X4}"
+        : $".byte {string.Join(',', bytes.ToArray().Select(value => $"${value:X2}"))}";
 
     private static (InstructionSet Set, string Name) Processor(string fileSystem, MediaFile file)
     {
@@ -128,7 +224,7 @@ internal static class CodeListing
     }
 
     // The bytes that the file loads, each block with its address, and where the program starts when the file says so.
-    private static (List<(int Address, ReadOnlyMemory<byte> Bytes)> Blocks, int? Entry) Blocks(
+    private static (List<LoadedBlock> Blocks, int? Entry) Blocks(
         string fileSystem,
         MediaFile file,
         byte[] contents)
@@ -142,10 +238,10 @@ internal static class CodeListing
         {
             try
             {
-                (List<(int Address, byte[] Bytes)> loaded, int start) = LoadModule.Read(contents);
+                (List<(int Address, int Offset, int Length)> loaded, int start) = LoadModule.Records(contents);
                 if (loaded.Count != 0)
                 {
-                    return ([.. loaded.Select(block => (block.Address, (ReadOnlyMemory<byte>)block.Bytes))], start);
+                    return ([.. loaded.Select(block => new LoadedBlock(block.Address, block.Offset, block.Length))], start);
                 }
             }
             catch (InvalidDataException)
@@ -160,7 +256,7 @@ internal static class CodeListing
             {
                 // Its code, before GEMDOS adds where it is to its addresses.
                 int code = (int)new StProgram(contents).TextLength;
-                return ([(0, contents.AsMemory(StProgram.HeaderLength, code))], 0);
+                return ([new(0, StProgram.HeaderLength, code)], 0);
             }
             catch (InvalidDataException)
             {
@@ -176,13 +272,13 @@ internal static class CodeListing
         // SmartBASIC's BSAVE puts a header with the address before the bytes.
         if (FilePreview.IsAdam(fileSystem) && file.Address is { } loads && contents.Length > FilePreview.AdamHeader)
         {
-            return ([((int)loads, contents.AsMemory(FilePreview.AdamHeader))], (int)loads);
+            return ([After(FilePreview.AdamHeader, (int)loads)], (int)loads);
         }
 
         // The Editor/Assembler's programs have their address in a header too, and start at their first byte.
         if (FilePreview.IsTi99(fileSystem) && file.Address is { } header && contents.Length > FilePreview.Ti99Header)
         {
-            return ([((int)header, contents.AsMemory(FilePreview.Ti99Header))], (int)header);
+            return ([After(FilePreview.Ti99Header, (int)header)], (int)header);
         }
 
         // A .CO file has where its bytes load, how many they are and where they start before them.
@@ -192,17 +288,19 @@ internal static class CodeListing
             && BinaryPrimitives.ReadUInt16LittleEndian(contents.AsSpan(2)) is var length
             && length <= contents.Length - 6)
         {
-            return ([(BinaryPrimitives.ReadUInt16LittleEndian(contents), contents.AsMemory(6, length))], BinaryPrimitives.ReadUInt16LittleEndian(contents.AsSpan(4)));
+            return (
+                [new(BinaryPrimitives.ReadUInt16LittleEndian(contents), 6, length)],
+                BinaryPrimitives.ReadUInt16LittleEndian(contents.AsSpan(4)));
         }
 
         if (FilePreview.IsCpm(fileSystem) && file.Type.Equals("COM", StringComparison.OrdinalIgnoreCase))
         {
-            return ([(TransientArea, contents)], TransientArea);
+            return ([After(0, TransientArea)], TransientArea);
         }
 
         if (fileSystem is "ProDOS" or "SOS" && file.TypeCode == ProDosSystemFile)
         {
-            return ([(SystemProgram, contents)], SystemProgram);
+            return ([After(0, SystemProgram)], SystemProgram);
         }
 
         if (fileSystem is "ProDOS" or "SOS" && file.TypeCode == SosSystemFile)
@@ -210,7 +308,10 @@ internal static class CodeListing
             try
             {
                 SosInterpreterFile interpreter = SosInterpreterFile.Read(contents);
-                return ([(interpreter.LoadAddress, interpreter.Code)], interpreter.LoadAddress);
+
+                // Its label, its header with the count before it, and its address and length come first.
+                int code = 8 + 2 + interpreter.Header.Length + 4;
+                return ([new(interpreter.LoadAddress, code, interpreter.Code.Length)], interpreter.LoadAddress);
             }
             catch (InvalidDataException)
             {
@@ -221,40 +322,77 @@ internal static class CodeListing
         // A Commodore program's first two bytes are its address.
         int skipped = FilePreview.IsCommodore(fileSystem) && file.Type == "PRG" ? Math.Min(2, contents.Length) : 0;
         int first = (int)(FilePreview.FirstAddress(fileSystem, file) + skipped) & 0xFFFF;
-        return ([(first, contents.AsMemory(skipped))], (int?)file.ExecutionAddress & 0xFFFF);
+        return ([After(skipped, first)], (int?)file.ExecutionAddress & 0xFFFF);
+
+        // All that is after a header.
+        LoadedBlock After(int offset, int address) => new(address, offset, contents.Length - offset);
     }
 
-    // A block that goes on from the one before it is joined to it, as a file's records can end inside an instruction.
-    private static List<(int Address, ReadOnlyMemory<byte> Bytes)> Joined(List<(int Address, ReadOnlyMemory<byte> Bytes)> blocks)
+    // Blocks that each go on from the one before are one run, as a file's records can end inside an instruction.
+    private static List<List<LoadedBlock>> Runs(List<LoadedBlock> blocks)
     {
-        List<(int Address, List<byte> Bytes)> joined = [];
-        foreach ((int address, ReadOnlyMemory<byte> bytes) in blocks)
+        List<List<LoadedBlock>> runs = [];
+        foreach (LoadedBlock block in blocks)
         {
-            if (joined is [.., { } last] && last.Address + last.Bytes.Count == address)
+            if (runs is [.., [.., { } last] run] && last.Address + last.Length == block.Address)
             {
-                last.Bytes.AddRange(bytes.Span);
+                run.Add(block);
             }
             else
             {
-                joined.Add((address, [.. bytes.Span]));
+                runs.Add([block]);
             }
         }
 
-        return [.. joined.Select(block => (block.Address, (ReadOnlyMemory<byte>)block.Bytes.ToArray()))];
+        return runs;
+    }
+
+    // A run's instructions, and the bytes that are none, from its start on. No instruction is cut by one that starts
+    // where the caller says, by its place in the run.
+    private static IEnumerable<(int At, int Size, DisassembledInstruction? Instruction)> Decode(
+        byte[] bytes,
+        int address,
+        InstructionSet set,
+        bool isWide,
+        Func<int, bool> starts)
+    {
+        for (int at = 0; at < bytes.Length;)
+        {
+            int here = (address + at) & (isWide ? 0xFF_FFFF : 0xFFFF);
+            bool decodes = Disassembler.TryDecode(bytes.AsSpan(at), (uint)here, set, out DisassembledInstruction instruction);
+            decodes = decodes && !instruction.IsUndocumented;
+            for (int inside = 1; decodes && inside < instruction.Size; inside++)
+            {
+                decodes = !starts(at + inside);
+            }
+
+            // The 68000's instructions are words.
+            int unit = isWide && at + 2 <= bytes.Length && !starts(at + 1) ? 2 : 1;
+            int size = decodes ? instruction.Size : unit;
+            yield return (at, size, decodes ? instruction : null);
+            at += size;
+        }
+    }
+
+    private static byte[] Bytes(List<LoadedBlock> run, byte[] contents)
+    {
+        List<byte> bytes = [];
+        foreach (LoadedBlock block in run) { bytes.AddRange(contents.AsSpan(block.Offset, block.Length)); }
+        return [.. bytes];
     }
 
     // The blocks that LOADM loads, or null for a file that has not its form.
-    private static (List<(int Address, ReadOnlyMemory<byte> Bytes)> Blocks, int? Entry)? MachineLanguage(byte[] contents)
+    private static (List<LoadedBlock> Blocks, int? Entry)? MachineLanguage(byte[] contents)
     {
         const int Header = 5;
-        List<(int Address, ReadOnlyMemory<byte> Bytes)> blocks = [];
+        List<LoadedBlock> blocks = [];
         for (int at = 0; at + Header <= contents.Length;)
         {
             int length = BinaryPrimitives.ReadUInt16BigEndian(contents.AsSpan(at + 1));
             int address = BinaryPrimitives.ReadUInt16BigEndian(contents.AsSpan(at + 3));
             if (contents[at] == 0xFF) { return blocks.Count == 0 ? null : (blocks, address); }
             if (contents[at] != 0 || at + Header + length > contents.Length) { return null; }
-            blocks.Add((address, contents.AsMemory(at + Header, length)));
+            blocks.Add(new(address, at + Header, length));
             at += Header + length;
         }
 
@@ -263,12 +401,12 @@ internal static class CodeListing
 
     // The parts of an Atari's binary file, each after the addresses of its first byte and its last, with $FFFF before the
     // first and before any other. The one for $02E0 says where DOS starts the program.
-    private static (List<(int Address, ReadOnlyMemory<byte> Bytes)> Blocks, int? Entry)? Segments(byte[] contents)
+    private static (List<LoadedBlock> Blocks, int? Entry)? Segments(byte[] contents)
     {
         const int Mark = 0xFFFF;
         const int RunAddress = 0x02E0;
         if (contents.Length < 6 || Word(0) != Mark) { return null; }
-        List<(int, ReadOnlyMemory<byte>)> blocks = [];
+        List<LoadedBlock> blocks = [];
         int? entry = null;
         int offset = 0;
         while (offset + 4 <= contents.Length)
@@ -283,14 +421,14 @@ internal static class CodeListing
             int length = Word(offset + 2) - first + 1;
             offset += 4;
             if (length <= 0) { return null; }
-            ReadOnlyMemory<byte> bytes = contents.AsMemory(offset, Math.Min(length, contents.Length - offset));
-            if (first == RunAddress && bytes.Length >= 2)
+            int there = Math.Min(length, contents.Length - offset);
+            if (first == RunAddress && there >= 2)
             {
                 entry = Word(offset);
             }
-            else if (!bytes.IsEmpty)
+            else if (there != 0)
             {
-                blocks.Add((first, bytes));
+                blocks.Add(new(first, offset, there));
             }
 
             offset += length;

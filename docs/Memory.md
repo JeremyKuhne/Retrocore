@@ -230,6 +230,30 @@ W65C816 yet.
   **Ctrl+C** copies the selection as hex bytes, or as the characters it shows from the text column, and **Ctrl+V**
   pastes there.
 
+## A file's bytes
+
+**Edit Bytes**, on a file in the extension's [Disk Images view](../extension/README.md#disk-images), opens the file's own
+bytes in the same editor, with no machine running: the hex and text columns, the listing, the inspector, Go to, Find, Fill,
+Copy as, and saving and loading a selection.
+
+- A file whose directory entry gives its load address, such as a DOS 3.3 binary or a Commodore program, and that fits below
+  `$10000`, has its bytes at their addresses, with a header before the program's own, as a Commodore program's two bytes are.
+  A BBC Micro's `$FFFF1900` is `$1900` here. Any other, such as a TRS-80 `/CMD` file, a CP/M `.COM` file or a program on a
+  Color Computer or Model 100 tape, has them at their offsets. One longer than 64K is shown in parts, chosen at the right of
+  the toolbar, and Go to and Find go to any of them.
+- The listing is of the file's processor as its system has it, and has every byte beside the ones it shows. Its operands
+  are for where the instructions load, also in a file of several blocks, such as a TRS-80 `/CMD` file, whose headers are
+  `.byte`. A click on an operand goes to the byte in the file that loads there. **Decode from here** (Ctrl+D) starts an
+  instruction where it reads from the wrong byte.
+- Bytes typed or pasted at the place after the last one make the file longer. **Insert** (the Insert key) puts bytes or text
+  before the cursor, and **Remove** (Delete) takes the selection out; what is after them moves. A file at its addresses cannot
+  go on past `$FFFF`.
+- Undo and redo are VS Code's own, and so is saving, which puts the bytes in the image; the image's file waits for **Save
+  Image**. A file changed in its image meanwhile is asked about before it is replaced. A locked file only shows.
+
+What needs a machine is not there: its own characters (text is ASCII, with or without the top bit), labels, breakpoints,
+assembling in place, comparing, freezing and watching, and a number's floating-point forms.
+
 ## Memory references
 
 A memory reference is an address, optionally naming a bank first:

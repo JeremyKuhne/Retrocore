@@ -370,9 +370,11 @@ function chosenOptions(machine: Machine, configuration: Record<string, unknown>)
         options.diskController = true;
     }
 
-    // A TI-99/4A cartridge's GROMs, when they are in a file of their own, go with its ROM.
-    const { cartridge, cartridgeGroms } = configuration;
-    if (machine.configuration.machine === "ti99-4a" && typeof cartridge === "string" && typeof cartridgeGroms === "string") {
+    // A TI-99/4A cartridge's GROMs, when they are in a file of their own, go with its ROM, which a setup that runs a
+    // source or a program leaves out.
+    const { source, program, cartridge, cartridgeGroms } = configuration;
+    const keeps = source === undefined && program === undefined && typeof cartridge === "string";
+    if (machine.configuration.machine === "ti99-4a" && keeps && typeof cartridgeGroms === "string") {
         options.cartridgeGroms = cartridgeGroms;
     }
     return options;

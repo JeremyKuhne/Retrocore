@@ -6,8 +6,8 @@ namespace Retrocore.Cpu.Alto;
 
 /// <summary>
 ///  The Alto II control board's logic PROMs, built from the manual's tables: the emulator's dispatch (U3), the task
-///  counter (U38) and the bank switch (U51). Each is byte-identical to its dump; the engine takes its dispatch and bank
-///  switch from these.
+///  counter (U38) and the bank switch (U51), and the 3K RAM board's control (A37). Each is byte-identical to its dump;
+///  the engine takes its dispatch and bank switch from these.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -47,6 +47,15 @@ namespace Retrocore.Cpu.Alto;
 ///   switch banks". On the 2K board, A2's ground leaves the words with A2 = 1 unaddressed, and SW1K and SW2K leave them
 ///   blank.
 ///  </para>
+///  <para>
+///   <b>The 3K RAM's control, A37</b> (<c>3KCRAM.A37</c>, drawing 217812E, <c>217812E_CRAM3K.pdf</c>, sheet 8). A
+///   256 x 4 PROM that starts the RAM functions. A0 is F1[0] and A1 to A3 are F1[1] to F1[3] complemented; A4 is
+///   GoodTask, high in a RAM-related task; A5 is LRPCO, which has the running bank's PC0; A6 is ExCont, from the
+///   backplane; and A7 is NxtClkInh, high in the cycle after a <c>WRTRAM</c> or <c>RDRAM</c>. O1 is LRPCO, inverted by
+///   <c>SWMODE</c> (10B); O2, which goes nowhere, is high for <c>RMR&lt;-</c> (13B); O3 is low for <c>RDRAM</c> (12B)
+///   and O4 for <c>WRTRAM</c> (11B), each only when NxtClkInh is low, so that the held instruction doesn't start its
+///   function again. With ExCont low every output is low.
+///  </para>
 /// </remarks>
 public static class AltoControlProms
 {
@@ -59,6 +68,11 @@ public static class AltoControlProms
     ///  The task counter PROM's file in the Alto II XM dump.
     /// </summary>
     public const string TaskCounterFile = "2KCTL.U38.BIN";
+
+    /// <summary>
+    ///  The 3K RAM board's control PROM's file in the Alto II XM dump.
+    /// </summary>
+    public const string RamControlFile = "3KCRAM.A37.BIN";
 
     /// <summary>
     ///  ROM0's code in the bank switch PROMs.
@@ -98,6 +112,37 @@ public static class AltoControlProms
         {
             int next = (count + 1) & 0xF;
             prom[count] = (byte)~(ReverseNibble(next) | (count << 4));
+        }
+
+        return prom;
+    }
+
+    /// <summary>
+    ///  Builds the 3K RAM board's control PROM, A37.
+    /// </summary>
+    /// <returns>The PROM's 256 bytes.</returns>
+    public static byte[] BuildRamControl()
+    {
+        byte[] prom = new byte[256];
+        for (int address = 0; address < prom.Length; address++)
+        {
+            if ((address & 0x40) == 0)
+            {
+                continue;
+            }
+
+            int function1 = ReverseNibble((address & 0xF) ^ 0xE);
+            bool goodTask = (address & 0x10) != 0;
+            int bank = (address >> 5) & 1;
+            bool held = (address & 0x80) != 0;
+            prom[address] = (byte)((goodTask, function1) switch
+            {
+                (true, SwitchModeFunction) => 0xC | (bank ^ 1),
+                (true, 0x9) when !held => 0x4 | bank,
+                (true, 0xA) when !held => 0x8 | bank,
+                (true, 0xB) => 0xE | bank,
+                _ => 0xC | bank,
+            });
         }
 
         return prom;

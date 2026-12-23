@@ -12,8 +12,7 @@ namespace Retrocore.Machines.Alto;
 ///  <para>
 ///   The words are undecoded: the program reads the keys' state, and nothing in the hardware queues or repeats keys.
 ///   The bits no key uses (figure 6's "xxx") read 1. The memory board's keyboard logic also takes an encoded
-///   keyboard through its PROMs (A90, A91, drawing 216645's "Keyboard Logic" sheet), the path the earlier ADL
-///   keyboard takes; that path isn't modeled, as the Microswitch keyboard doesn't use it.
+///   keyboard through its PROMs (<see cref="AltoEncodedKeyboardProms"/>), the path the earlier ADL keyboard takes; that path isn't modeled, as the Microswitch keyboard doesn't use it.
 ///  </para>
 /// </remarks>
 public sealed class AltoKeyboard

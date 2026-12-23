@@ -28,7 +28,8 @@ namespace Retrocore.Machines.Alto;
 ///   error has occurred (<see cref="StartReference"/>). MESR (177025B) is low true, so with no error it reads 177777B;
 ///   that its bank bits, 14-15, read ones too with the extended memory option is an assumption, as the manual gives
 ///   them only for an error, or -1 without the option. A store into MESR, which resets the error logic, changes
-///   nothing. MECR (177026B) reads back what was stored, and booting sets it to all ones.
+///   nothing. MECR (177026B) is only for stores, which change nothing either: the memory board's decode puts nothing on
+///   the bus for a fetch from it (<see cref="AltoIoDecodeProms"/>), so it reads 177777B.
 ///  </para>
 /// </remarks>
 public sealed class AltoMemory
@@ -72,7 +73,6 @@ public sealed class AltoMemory
     private readonly Func<ushort>?[] _ioReads = new Func<ushort>?[IoWords];
     private readonly Action<ushort>?[] _ioWrites = new Action<ushort>?[IoWords];
     private ushort _errorAddress;
-    private ushort _errorControl = 0xFFFF;
 
     /// <summary>
     ///  Creates the memory, cleared.
@@ -135,13 +135,12 @@ public sealed class AltoMemory
     }
 
     /// <summary>
-    ///  Does what booting does to memory: clears the bank registers and sets MECR to all ones, disabling the error
-    ///  interrupts.
+    ///  Does what booting does to memory: clears the bank registers. It also sets MECR to all ones, which disables
+    ///  the error interrupts that this memory never has.
     /// </summary>
     public void Boot()
     {
         Array.Clear(_bankRegisters);
-        _errorControl = 0xFFFF;
     }
 
     /// <summary>
@@ -167,8 +166,7 @@ public sealed class AltoMemory
         return address switch
         {
             ErrorAddress => _errorAddress,
-            ErrorStatus => 0xFFFF,
-            ErrorControl => _errorControl,
+            ErrorStatus or ErrorControl => 0xFFFF,
             >= BankRegisters and <= LastBankRegister when Extended => _bankRegisters[address - BankRegisters],
             _ => _ioReads[address - IoPage]?.Invoke() ?? 0xFFFF,
         };
@@ -193,9 +191,7 @@ public sealed class AltoMemory
         {
             case ErrorAddress:
             case ErrorStatus:
-                break;
             case ErrorControl:
-                _errorControl = value;
                 break;
             case >= BankRegisters and <= LastBankRegister when Extended:
                 _bankRegisters[address - BankRegisters] = (byte)(value & 0xF);

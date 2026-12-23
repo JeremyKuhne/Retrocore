@@ -13,7 +13,7 @@ completes the phase. Phase 4 has the Diablo 44 and blank packs (4a), the Alto fi
 compared with ContrAlto 2's screens (4c), and ROM1's Mesa emulator from source, with the 2K ROM the default (4d), which
 completes the phase. Phase 5 has the Ethernet board and its cable over UDP (5a), and the keyset and the
 software that needs them, with a net boot and FTP from an IFS server (5b), which completes the phase but for the few
-things [it leaves](#5-the-ethernet); phase 6, the rest, is next.
+things [it leaves](#5-the-ethernet). Phase 6, the rest, has the last of the PROMs (6a).
 The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](../ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
@@ -97,7 +97,7 @@ the plans repository. None may be committed.
 | ROM1 microcode (`XM51.U52`, `U54`, `U70`-`U75`) | 1K × 32 bits | XM Mesa 5.1, by the dumpers' checksum file: the Mesa emulator for the 2K ROM configuration. The zip also has a second eight-chip ROM1 set (`XM652.41`, `XM654.41`, `XM670.41`-`XM675.41`) that its checksum file doesn't list: version 41, Mesa 6.0's. ContrAlto 2 ships the 5.1 set with one bit of `U70` wrong (phase 4d). U54 has bits 0-3, then U74, U75, U73, U52, U70, U71 and U72, in ROM0's form. |
 | Constant PROMs (`C0.3`-`C3.3`, also dumped as `MADR.A3`-`A6`) | 256 × 16 bits | Four 256 × 4 PROMs. |
 | Control PROMs (`2KCTL.U3`, `U38`, `U76`, `3KCRAM.A37`, `SW1_U51_0180`, `SW2_U51_0240`, `SW3K_U51_0783`) | 256 × 4 and 32 × 8 | The 2K control board's and 3K CRAM board's PROMs. The bank-switch PROM sits in position 51: SW2K if ROM1 exists, SW1K if not, and the other one is kept in unused socket 76 [8.4]; this dump's `2KCTL.U76` is the SW1K chip (`SW1_U51_0180`, checksum 0180), so the 2K ROM's is `SW2_U51_0240`. Section 8.4 names only SW1K and SW2K; `SW3K_U51_0783` is the 3K RAM board's (phase 2c-3a); the zip's `C03.BIN` and `CTR.BIN` are copies of `2KCTL.U3` and `U38`. `U3` is the emulator's dispatch on IR and `U38` the task counter, which gives each task's starting address (phase 2c-3a). |
-| Memory PROMs (`MADR.A32`, `A64`, `A65`, `A90`, `A91`) | 256 × 4 | On the XM memory address interface board. `A32` is the mouse's, built from the board's schematic and matching the dump (phase 3c); `A90` and `A91` decode an encoded keyboard on the XM board's "Keyboard Logic" sheet (sheet 13), the path the ADL keyboard takes; the Microswitch keyboard doesn't use them. |
+| Memory PROMs (`MADR.A32`, `A64`, `A65`, `A90`, `A91`) | 256 × 4 | On the XM memory address interface board, built from its schematic and matching the dumps. `A32` is the mouse's (phase 3c); `A65` and `A64` decode the I/O addresses 177000B-177037B, and `A90` and `A91` an encoded keyboard, the path the ADL keyboard takes, which the Microswitch keyboard doesn't use (phase 6a). |
 | Display PROMs (`DISPL.A38`, `A63`, `A66`) | 256 × 4 and 32 × 8 | On the display control board: the FIFO's control and the horizontal and vertical timing. Built from the board's schematic and matching the dumps (phase 3b). |
 | ALU and Ethernet PROMs (`alu.a10`, `enet.a41`, `a42`, `a49`) | 32 × 8 and 256 × 4 | Not in the Bitsavers dump; the Salto simulator's PROM folder on Bitsavers has images of them (the plans repository's `alto-roms/Salto_roms`), which its checksum lists don't name. The ALU PROM is built from section 2.1's table and matches `alu.a10` (phase 2c-3b); the Ethernet board's come from its schematic, checked against those images. |
 | Alto I (`00_23`-`37_23`, `C0_23`-`C3_23`, `DP14`) | 32 × 256 × 4 | The Alto I's microcode and constants (Bitsavers' `Alto_I_Firmware.zip`), PROMs marked 23 while the manual documents version 24; phase 0 compares them. For the later Alto I variant. |
@@ -155,11 +155,10 @@ code.
    the machine runs at all, not in a late phase as with the Adam's and the TI-99's ROMs. Phase 2 builds a
    microassembler, ROM0's source and the sources of the PROMs the engine reads (the constants, the emulator's dispatch,
    task priority, the ALU (generated from section 2.1's table) and the bank switch, SW1K and SW2K), and from phase 3 the
-   machine runs only what those build, with the logic PROMs below modelled in code from their schematics; the dumps
-   check them. The machine ran the 1K ROM configuration (ROM0 and the RAM) until phase 4 gave ROM1 its source, and the
-   2K ROM is its default since. The memory and 3K RAM PROMs are modelled in code until phase 6 (the display's, the
-   mouse's and the Ethernet's are built from their schematics in phases 3b, 3c and 5a), so no phase needs a dump to
-   run.
+   machine runs only what those build, with the other logic PROMs built from their schematics as their boards come;
+   the dumps check them. The machine ran the 1K ROM configuration (ROM0 and the RAM) until phase 4 gave ROM1 its source, and the
+   2K ROM is its default since. The display's, the mouse's and the Ethernet's PROMs are built in phases 3b, 3c and
+   5a and the memory board's and the 3K RAM's in phase 6a, so no phase needs a dump to run.
    - **The microassembler.** Section 9 and the manual's examples use the notation of Mu, Xerox's microassembler: a
      statement is the microinstruction's operations (`L<- MD`, `MAR<- L<- DASTART+1`), its functions (`TASK`,
      `BUS=0`) and its successor (`:label`), with predefinitions that place dispatch targets at aligned addresses and
@@ -341,9 +340,9 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
 
 ### 6. The rest of the PROMs and options
 
-- The 3K RAM control and memory PROMs as sources, replacing the logic modelled in code, so every PROM the machine
-  has is built from the SDK (the display's and the mouse's are built from their schematics in phases 3b and 3c).
-- The 3K RAM configuration.
+- The 3K RAM's control PROM and the rest of the memory board's, so every PROM in the Alto II XM's dump but the second
+  ROM1 set (Mesa 6.0's) is built in Retrocore (6a, done).
+- Software for the 3K RAM configuration, which the launch's `controlStore` already chooses.
 - The Trident controller and T-80 and T-300 packs from the TriCon documents; the Orbit and Dover, printing to PDF or
   PNG; the audio DAC (the Smalltalk-72 music system that uses it runs on the Alto I, in phase 7).
 
@@ -789,3 +788,10 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   which fetches `DMT.boot` over EFTP and runs it. It answers the OS's time request, and the Alto's `FTP` lists and
   retrieves its files (plans repo, `tools/ifs-server`). IFS takes only the datagrams sent from port 42424, so
   `AltoUdpEther` sends from the port that it listens on and knows its own datagrams by what is in them.
+- **Phase 6a, the last PROMs** (2026-12-23): the memory address board's I/O decode (`AltoIoDecodeProms`: `MADR.A65`
+  and `A64`) and encoded keyboard (`AltoEncodedKeyboardProms`: `A91` and `A90`), from drawing 216645B's sheets 7 and 13
+  to 15, and the 3K RAM board's control (`AltoControlProms.BuildRamControl`: `3KCRAM.A37`), from drawing 217812E's
+  sheet 8, each bit for bit its dump. The keyboard's codes are in no document; read from the dumps through the
+  sheets, they follow the keyboard's columns. The machine keeps its own I/O map, which a test checks against the
+  decode. That found one difference: nothing puts MECR (177026B) on the bus, so it now reads 177777B, not what was
+  stored.

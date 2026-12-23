@@ -68,8 +68,8 @@ public sealed class ImsaiFloppyDebugTests
 
     /// <summary>
     ///  Its memory is the board's: the firmware, which cannot be changed, the RAM, which can, and the window on the
-    ///  computer's memory. Each instruction it ends is one more boundary, except
-    ///  where an interrupt returns to the boundary it was taken at, and a reset starts it at 0 with no calls.
+    ///  computer's memory. Each instruction the firmware ends is one more boundary, except where an interrupt returns
+    ///  to the boundary it was taken at, and a reset starts it at 0 with no calls.
     /// </summary>
     [TestMethod]
     public void ItsMemoryAndBoundariesAreItsOwn()
@@ -105,6 +105,59 @@ public sealed class ImsaiFloppyDebugTests
         target.Reset();
         view.IsInstructionBoundary.Should().BeTrue();
         view.ProgramCounter.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  With a firmware of the user's own, a step over its <c>HLT</c> stops at the wait, which nothing ends, and a call
+    ///  followed from a program counter that was set has its caller.
+    /// </summary>
+    [TestMethod]
+    [Timeout(120000)]
+    public void AStepStopsInAWait()
+    {
+        // LXI SP,$0A00; CALL $0010; HLT; and at $0010, RET.
+        byte[] firmware = new byte[0x800];
+        ((ReadOnlySpan<byte>)[0x31, 0x00, 0x0A, 0xCD, 0x10, 0x00, 0x76]).CopyTo(firmware);
+        firmware[0x10] = 0xC9;
+        string path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(path, firmware);
+            JsonObject arguments = Arguments();
+            arguments["floppyFirmware"] = path;
+            using ImsaiDebugTarget target = ImsaiDebugTarget.Launch(arguments);
+            ImsaiFloppyDebugProcessor view = target.FloppyProcessor ?? throw new AssertFailedException("The machine has no FIF.");
+            for (int cycle = 0; cycle < 1000; cycle++) { view.StepCycle(); }
+            view.IsWaiting.Should().BeTrue();
+            view.IsInstructionBoundary.Should().BeTrue();
+            target.Reset();
+            view.ProgramCounter = 0x0003;
+            do { view.StepCycle(); } while (!view.IsInstructionBoundary);
+            view.ProgramCounter.Should().Be(0x0010);
+            view.CallStack.Innermost.Should().NotBeNull("the call at the counter that was set is followed");
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", (JsonObject)arguments.DeepClone());
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "fif:0x0006" })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            JsonObject stopped = client.Event("stopped");
+            stopped.String("reason").Should().Be("instruction breakpoint");
+            int floppy = stopped.Int("threadId") ?? 0;
+            client.Request("next", new() { ["threadId"] = floppy });
+            client.Event("stopped").String("reason").Should().Be("step");
+            Frames(client, floppy)[0].String("instructionPointerReference").Should().EndWith("7");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     /// <summary>

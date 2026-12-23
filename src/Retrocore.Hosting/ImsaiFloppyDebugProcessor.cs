@@ -140,6 +140,11 @@ internal sealed partial class ImsaiFloppyDebugProcessor : DebugProcessorBase, IA
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Halted, it is at one too, unlike the computer's, so that a step that halts it finishes at the wait.
+    ///  </para>
+    /// </remarks>
     public override bool IsInstructionBoundary => _processor.IsInstructionBoundary;
 
     /// <inheritdoc/>

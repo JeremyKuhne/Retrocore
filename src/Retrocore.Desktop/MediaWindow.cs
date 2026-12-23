@@ -312,12 +312,12 @@ internal sealed class MediaWindow : Window
     internal IEnumerable<string?> Notifications => _notifications.Children.Select(AutomationProperties.GetName);
 
     /// <summary>
-    ///  Gets whether a drive's medium can be opened: a disk, as tapes' files are not read yet.
+    ///  Gets whether a drive's medium can be opened: a disk or a tape.
     /// </summary>
     /// <param name="device">The drive.</param>
     /// <returns>Whether it can.</returns>
     internal static bool CanBrowse(DeviceState device) =>
-        device.Media is not null && device.Generation is not null && device.Kind is not (DeviceKind.Cartridge or DeviceKind.TapeDrive);
+        device.Media is not null && device.Generation is not null && device.Kind != DeviceKind.Cartridge;
 
     /// <summary>
     ///  Takes the zoom from the settings.
@@ -2106,9 +2106,9 @@ internal sealed class MediaWindow : Window
                     ? $"{edit.Name} is no longer there. Save it again?"
                     : $"{edit.Name} changed on disk since it was opened here. Replace it with yours? The one there is kept as its backup.";
 
-                if (edit.Drive is not null)
+                if (edit.Drive is { } on)
                 {
-                    question = $"The machine wrote to the disk in {edit.Name} since it was read here, or the disk was inserted again. Replace it with yours?";
+                    question = $"The machine wrote to the {on.Medium} in {edit.Name} since it was read here, or the {on.Medium} was inserted again. Replace it with yours?";
                 }
 
                 string? answer = await Dialog.Ask(_overlay, question, [gone ? "Save" : "Replace"]).WaitAsync(_closed.Token);
@@ -2125,10 +2125,14 @@ internal sealed class MediaWindow : Window
             {
                 note = edit.Drive is null
                     ? $"{edit.Name} could not be written: it or its folder is read-only, or it changed again."
-                    : $"The disk in {edit.Name} changed again, so it was not replaced. Save once the machine leaves it alone.";
+                    : $"The {edit.Drive.Medium} in {edit.Name} changed again, so it was not replaced. Save once the machine leaves it alone.";
             }
 
-            if (saved && edit.Drive is not null && !_warned)
+            if (saved && edit.Drive is { IsTape: true })
+            {
+                note = $"The changed tape is in {edit.Name}, at its start. Save the tape in the Drives section to keep it in its image.";
+            }
+            else if (saved && edit.Drive is not null && !_warned)
             {
                 _warned = true;
                 note = $"The changed disk is in {edit.Name}. A program that has files open, or a system that keeps the directory in memory, can still write old data over it. Save the disk in the Drives section to keep it in its image.";
@@ -2146,7 +2150,7 @@ internal sealed class MediaWindow : Window
     private void OfferUndo(DriveDisk drive, string undo)
     {
         MachineHost host = _session.Host;
-        string message = $"Your disk replaced the one that the machine wrote to in {drive.Name}.";
+        string message = $"Your {drive.Medium} replaced the one that the machine wrote to in {drive.Name}.";
         Notification.Show(_notifications, message, "info", [("Put the Machine's Back", PutBack)]);
 
         void PutBack()

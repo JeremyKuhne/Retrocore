@@ -3,7 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Trs80Model100;
 using Retrocore.Media;
+using Retrocore.Media.Trs80;
 
 namespace Retrocore.Hosting;
 
@@ -25,6 +27,10 @@ internal static partial class MediaActions
         string? own = Source(medium)?.Codec?.Format;
         string named = Path.GetExtension(device.Media?.Label ?? "").TrimStart('.');
         List<(string Extension, IImageCodec Codec)> codecs = [];
+
+        // A Model 100's own file, such as a .BA, is one of the tape's, and only its recording has them all.
+        if (medium is Trs80Model100Tape) { own = named = Trs80Model100TapeCodec.Name; }
+
         foreach (string format in device.Info.SaveFormats.OrderByDescending(format => Is(format, own)).ThenByDescending(format => Is(format, named)))
         {
             if (CodecFor(device, medium, format) is { } codec) { codecs.Add((format, codec)); }

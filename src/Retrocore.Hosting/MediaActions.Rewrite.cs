@@ -24,6 +24,11 @@ internal static partial class MediaActions
             return $"The {Medium(device)} in {name} goes in only as the machine starts, so it cannot be changed now.";
         }
 
+        if (device is ITapeDrive { Transport.Mode: TapeMode.Recording })
+        {
+            return $"The tape in {name} is being recorded. Save it and insert it to change it.";
+        }
+
         return disk.IsWriteProtected
             ? $"The {Medium(device)} in {name} is locked. Unlock it in the Drives section first."
             : null;
@@ -31,7 +36,8 @@ internal static partial class MediaActions
 
     /// <summary>
     ///  Puts a changed disk in a drive in place of the one there, as if the machine had written it: it is still the disk
-    ///  of its own image, changed against it. The one it replaces is kept for Undo when it had changes.
+    ///  of its own image, changed against it. A tape is at its start then. The one it
+    ///  replaces is kept for Undo when it had changes.
     /// </summary>
     /// <param name="device">The drive. The machine must not run while this is called.</param>
     /// <param name="image">The changed disk as an image, in a format that the drive reads.</param>
@@ -64,6 +70,11 @@ internal static partial class MediaActions
         if (device is not IMediumSlot { Medium: { } disk } drive || device.Media is not { } media)
         {
             throw new IOException($"{device.Info.Name} is empty.");
+        }
+
+        if (device is ITapeDrive tape && IsPlaying(tape.Transport))
+        {
+            throw new IOException($"The machine is playing the tape in {device.Info.Name}. Save once it has stopped.");
         }
 
         DiskSource? source = Source(disk);
@@ -148,4 +159,8 @@ internal static partial class MediaActions
             }
         }
     }
+
+    // Whether the machine is reading a tape. One that has come to its end has nothing more to give.
+    private static bool IsPlaying(TapeTransport tape) =>
+        tape.Motor && tape.Mode == TapeMode.Playing && tape.Position < tape.Length;
 }

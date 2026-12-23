@@ -277,11 +277,11 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 ## The media window
 
 The files button in Retrocore Desktop's activity bar opens the media window, **Browse Files** in a drive's menu opens it
-on that drive's disk, and `retrocore-desktop --media <image or folder>` opens it on a path. Two panes each show a
-folder, an image or a drive in tabs, with the selected file's preview below.
+on that drive's disk or tape, and `retrocore-desktop --media <image or folder>` opens it on a path. Two panes each show
+a folder, an image or a drive in tabs, with the selected file's preview below.
 
-- **Places** on the left are your folders and drives, the media libraries, the machine's drives with a disk in them, and
-  the images opened last.
+- **Places** on the left are your folders and drives, the media libraries, the machine's drives with a disk or tape in
+  them, and the images opened last.
 - **Images** open like folders. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
 - **The preview** takes the form `media view` would; **Text**, **Hex** and **Code** choose one, and F3 gives it the
@@ -308,9 +308,9 @@ folder, an image or a drive in tabs, with the selected file's preview below.
   Escape, **Done** or editing another file puts it in the image, not saved yet, as one change to undo. A change that is
   not in the image yet is lost if Retrocore stops.
 - **Search** looks through the image or folder the pane shows, by name, and in the files with **Contents** ticked.
-- **A machine's drive** shows the disk in it, with what the machine has written, and reads it again shortly after the
-  machine writes; **Read Again** in the menu, or Ctrl+R, does so at once. It is changed like an image, beside the
-  machine: Save puts the changed disk in the drive, between two instructions. It is still the disk of its own image,
+- **A machine's drive** shows the disk or tape in it, with what the machine has written, and reads it again shortly
+  after the machine writes; **Read Again** in the menu, or Ctrl+R, does so at once. It is changed like an image, beside
+  the machine: Save puts the changed disk in the drive, between two instructions. It is still the disk of its own image,
   changed, and is saved to that image in the Drives section. If the machine wrote to the disk meanwhile, Save asks
   before it replaces that, and then offers to put the machine's back. A disk with changes that are not in the drive yet
   stays shown, and under **Unsaved**, though the drive has another image's disk by then; it is saved once it is put
@@ -320,6 +320,10 @@ folder, an image or a drive in tabs, with the selected file's preview below.
   - A locked disk is not changed, nor one in a drive that takes a disk only as the machine starts.
   - Changes that are not in the drive yet are not offered again when Retrocore stops. Nor is the other image's part of a
     move to or from the drive's disk, and what was changed on it after that.
+  - A tape is changed the same way, and is at its start once it is saved to the drive. It is not changed while the
+    machine plays or records it. A recording goes back in as a tape to play once it is saved to its file and inserted.
+    A Model 100's tape opens as its recording, also when it came from a `.BA`, `.DO` or `.CO` file; saving it to that
+    file again from the Drives section keeps only that kind of file, and asks first.
 
 A pane too narrow for every column, as when zoomed in, leaves out the address or date, then the type, then the size.
 

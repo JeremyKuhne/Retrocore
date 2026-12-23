@@ -132,7 +132,8 @@ the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs needs MAME's
 the SDK's source, ROM1's Mesa emulator included, and so is the Alto I's (`model: alto1`), which has its own ROM, 64K words
 of memory and only the 1K ROM. `controlStore` picks the Alto II's, `2kRom` (the default), `1kRom`, which a few programs such as Othello need, or `3kRam`. It has two Diablo Model 31 drives, or one Model 44 (`diabloModel`, which follows the packs), and boots the pack in the
 first (Save writes a pack back to its image); New makes blank packs, for CopyDisk or Install to write. It steps its
-emulated instructions, shown in octal, and takes the display's mouse, whose left, middle and right buttons are its
+emulated instructions, shown in octal, with `JSR`'s callers and the interrupts as its call stack, as in Bravo and other
+programs written in BCPL, and takes the display's mouse, whose left, middle and right buttons are its
 red, yellow and blue. With the 2K ROM, a program written in Mesa, such as Laurel, shows its byte codes on a thread of
 their own, **Mesa**, to break at, pause and step in, with the local frames of the procedures that called each other as
 its call stack. The emulated instructions run only for interrupts and what the program calls them for, so step on that

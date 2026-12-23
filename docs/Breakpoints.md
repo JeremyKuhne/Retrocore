@@ -258,7 +258,8 @@ new stack pointer has moved past is suspended, shown so in the call stack, and c
 so stepping over CP/M's `CALL 5` waits for BDOS to return on its own stack. A step out whose caller is lost (its stack
 reused while it was suspended, abandoned when an outer call returned, a 6502 stack page that wraps, or more than 4,096
 calls) stops there and says so. A step out, or a step over a call, whose call never comes back, as when it switches to
-another task's stack, runs until that stack is reused or the step's budget pauses it.
+another task's stack, runs until that stack is reused or the step's budget pauses it. An Alto's calls leave nothing on
+a stack, so there a call ends when a jump lands at its return address, and is lost when the same call is made again.
 
 Calls are followed from the instructions the CPU fetched and the interrupts it took, so a call made another way, such as
 a Z80 `PUSH` and `JP` or a 6502 `PHA`, `PHA` and `RTS`, is not one. A caller whose stack is out of use is suspended

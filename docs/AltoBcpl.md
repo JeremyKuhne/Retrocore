@@ -83,7 +83,8 @@ memory.
 - The code after an inner procedure, in the one around it, has the inner one's name, as the map doesn't say where a
   procedure ends.
 - When two files, or two procedures, have the same name for something that isn't external, the first has the plain name
-  and the next is `file::name`, then `file::name2`.
+  and the next is `file::name`, then `file::name2`. The file's name has `_` for what isn't a letter or a digit, and
+  before a first digit.
 - An operating system procedure's name, such as `Ws`, stands for the static that has its address, so a function
   breakpoint on it never stops.
 - The breakpoint is an address: another program that runs there before yours stops at it too.

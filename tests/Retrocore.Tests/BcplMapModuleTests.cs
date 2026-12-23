@@ -55,7 +55,7 @@ public class BcplMapModuleTests
     }
 
     /// <summary>
-    ///  Two files, and two procedures of one file, can have the same name for what isn't external.
+    ///  Two files, and the labels in two procedures of one file, can have the same name when it isn't external.
     /// </summary>
     [TestMethod]
     public void TellsNamesApart()
@@ -63,21 +63,22 @@ public class BcplMapModuleTests
         BcplMapModule module = new(
             "   a.BR\t\t\t  1400\r\tMain\t\t  1001\t  1401\tP     X\r\tNext\t\t  1002\t  1403\tL      \r"
                 + "\tNext\t\t  1003\t  1405\tL      \r\t\t\t\t  1410\t\t    11 (9)\r"
-                + "   b.BR\t\t\t  1411\r\tNext\t\t  1004\t  1412\tP      \r"
+                + "   1-b.BR\t\t\t  1411\r\tNext\t\t  1004\t  1412\tP      \r"
                 + "\tMain\t\t  1001\t  1401\tP     X\r\t\t\t\t  1413\t\t     3 (3)\r"
                 + "   SYS.BK\r\tWs\t\t  1005\t     4\tP     X\r   MINE.BK\r\tMyWs\t\t  1006\t     5\tP     X\r"
-                + "a.BR\r\tN\t\t  1007\t     5\tV      \rb.BR\r\tN\t\t  1010\t     5\tV      \r");
+                + "a.BR\r\tN\t\t  1007\t     5\tV      \r1-b.BR\r\tN\t\t  1010\t     5\tV      \r\tN\t\t  1011\t     5\tV      \r");
 
         module.Labels.Should().BeEquivalentTo(
         [
             ("Main", 0x301 * 2L),
             ("Next", 0x303 * 2L),
             ("a::Next", 0x305 * 2L),
-            ("b::Next", 0x30A * 2L),
+            ("_1_b::Next", 0x30A * 2L),
             ("Ws", 0x205 * 2L),
             ("MyWs", 0x206 * 2L),
             ("N", 0x207 * 2L),
-            ("b::N", 0x208 * 2L)
+            ("_1_b::N", 0x208 * 2L),
+            ("_1_b::N2", 0x209 * 2L)
         ]);
 
         module.Labels.Should().OnlyContain(label => module.Label((uint)label.Value) == label.Name);

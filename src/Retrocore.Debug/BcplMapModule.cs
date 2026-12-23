@@ -85,7 +85,7 @@ internal sealed partial class BcplMapModule : IDebugModule
 
         if (_code.Count == 0)
         {
-            throw new InvalidDataException("The file isn't a BCPL load map with its procedures, which BLDR/L/V writes.");
+            throw new InvalidDataException("The file isn't a BCPL load map with its code's names, which BLDR/L/V writes.");
         }
 
         // The operating system's procedures are in .BK files, whose lines have no code here.
@@ -146,10 +146,12 @@ internal sealed partial class BcplMapModule : IDebugModule
     /// <inheritdoc/>
     public DocumentationSet Documentation => field ??= DocumentationSet.Create([], new Dictionary<string, long>());
 
-    // A name that no other has: the name itself, else after its file's name, else with a number after it as well.
+    // A name that no other has: the name itself, else after its file's name, else with a number after it as well. An
+    // expression's name has only letters, digits and _, and doesn't begin with a digit, which an Alto file's name may.
     private string Unused(string name, string file)
     {
         string unused = name;
+        file = NotInNames().Replace(file, "_");
         for (int number = 1; _values.ContainsKey(unused); number++)
         {
             unused = $"{file}::{name}{(number == 1 ? "" : number)}";
@@ -183,6 +185,10 @@ internal sealed partial class BcplMapModule : IDebugModule
     // The last word of a file's code and the code's length, in octal and decimal.
     [GeneratedRegex(@"^\t\t+\s*(?<last>[0-7]{1,6})\s+[0-7]+ \(\d+\)")]
     private static partial Regex End();
+
+    // What a file's name can have and an expression's can't, with the place before a first digit.
+    [GeneratedRegex(@"[^a-zA-Z0-9_]|^(?=[0-9])")]
+    private static partial Regex NotInNames();
 
     // A file's name, alone or with where its code begins.
     [GeneratedRegex(@"^ *(?<name>[^\s.]+\.(BR|BK))(\s+[0-7]+)?\s*$", RegexOptions.IgnoreCase)]

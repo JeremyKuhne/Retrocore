@@ -154,7 +154,7 @@ Hardware details, system sources, media formats, and launch options are covered 
 - **Motorola 6800:** [Ohio Scientific Model 400](docs/Osi400.md)
 - **Motorola 68000:** [Apple Lisa 2](docs/Lisa.md) · [Macintosh 128K, 512K, 512K enhanced, Plus and SE](docs/Macintosh.md) ·
   [Atari ST](docs/AtariST.md)
-- **Intel 8080 / OKI 80C85:** [MITS Altair 8800](docs/Altair8800.md) ·
+- **Intel 8080 / OKI 80C85:** [MITS Altair 8800](docs/Altair8800.md) · [IMSAI 8080](docs/Imsai8080.md) ·
   [TRS-80 Model 100 and Tandy 102](docs/Trs80Model100.md)
 
 The Lisa 2, ColecoVision and Coleco Adam are in both Start Machine catalogs. The Lisa builds all its chips from SDK

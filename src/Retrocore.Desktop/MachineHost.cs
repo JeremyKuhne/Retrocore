@@ -776,7 +776,7 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Gets whether the machine's terminal has a clear screen key, as the Apple-1's and the Altair's do.
+    ///  Gets whether the machine's terminal has a clear screen key, as the Apple-1's, the Altair's and the IMSAI's do.
     /// </summary>
     internal bool CanClearScreen => ClearRequest() is not null;
 

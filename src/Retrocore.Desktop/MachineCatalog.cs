@@ -581,6 +581,19 @@ internal static class MachineCatalog
                     new("88-DCDD", Value: true, "Four 8-inch drives, with DBL at $FF00 to boot drive 0"),
                 ], Default: false),
             ]),
+        new("imsai", "IMSAI 8080", "8080, a terminal on the SIO 2, the front panel and 64 KB",
+            Options(("machine", "imsai")),
+            [
+                new("ramKilobytes", "Memory",
+                [
+                    new("64 KB", 64),
+                    new("48 KB", 48),
+                    new("32 KB", 32),
+                    new("16 KB", 16),
+                    new("4 KB", 4, "One RAM 4A board"),
+                ], 64),
+                new("upperCase", "Caps lock", [new("Off", Value: false), new("On", Value: true, "Letters type as capitals, as IMSAI's BASICs need")], Default: false),
+            ]),
         new("osi400-6502", "OSI Model 400 (6502)", "6502, the 65A serial monitor, an ACIA terminal and 1 KB",
             Options(("machine", "osi400"), ("model", "6502")),
             [

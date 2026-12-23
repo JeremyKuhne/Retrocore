@@ -227,6 +227,11 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button id="altair-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 <button id="altair-clear" title="Clear screen (^Z)">Clear Screen</button>
 </span>
+<span class="keys" data-machine="imsai">
+<button data-code="27" title="Escape (Esc)">Esc</button>
+<button id="imsai-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
+<button id="imsai-clear" title="Clear screen (^Z)">Clear Screen</button>
+</span>
 <span class="keys" data-machine="osi400">
 <button data-code="27" title="Escape (Esc)">Esc</button>
 <button id="osi400-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
@@ -348,7 +353,7 @@ const isMac=name=>name==='mac128k'||name==='mac512k'||name==='macplus'||name==='
 // (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
 // are; NTSC's are narrower on a TV. The Atari ST's frame, 832 by 552 dots in color with its border and 640 by 400 in
 // monochrome, is as wide and tall as it is drawn. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092; the Macintosh's 512x342 are square.
-const aspect={'apple2gs':'4/3','lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','macplus':'512/342','macse':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','dragon':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3'};
+const aspect={'apple2gs':'4/3','lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','macplus':'512/342','macse':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','dragon':'4/3','altair':'4/3','imsai':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3'};
 // The picture is kept between frames: a running frame whose picture has not changed carries no pixels. The pixels
 // decode straight into the kept ImageData, and the canvas is resized only when the picture's size changes.
 let image;
@@ -822,8 +827,9 @@ const keys={
     // The Atari types ATASCII: BACK S is $7E, TAB $7F, CLEAR $7D and the cursor keys $1C-$1F; BREAK, above 127, is
     // held rather than typed.
     'atari800':{Enter:13,Escape:27,Backspace:126,Tab:127,Home:125,ArrowUp:28,ArrowDown:29,ArrowLeft:30,ArrowRight:31,Pause:243},
-    // The Altair's ADM-3A sends ASCII, with its arrows as ^H, ^L, ^K and ^J.
+    // The Altair's ADM-3A, as the IMSAI's terminal, sends ASCII, with its arrows as ^H, ^L, ^K and ^J.
     'altair':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127,ArrowLeft:8,ArrowRight:12,ArrowUp:11,ArrowDown:10},
+    'imsai':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127,ArrowLeft:8,ArrowRight:12,ArrowUp:11,ArrowDown:10},
     // The Model 400's terminal is the same ADM-3A.
     'osi400':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127,ArrowLeft:8,ArrowRight:12,ArrowUp:11,ArrowDown:10},
     // The PET's keys are PETSCII: DEL 20, INST 148, the cursor keys 157, 29, 145 and 17, HOME 19 and STOP 3; Tab is
@@ -856,6 +862,7 @@ const hints={
     'dragon':'Esc: BREAK · Home: CLEAR · Ctrl+F12: Reset',
     'bbc':'Esc: ESCAPE · End: COPY · Scroll Lock: SHIFT LOCK · Buttons: f0–f9 · Ctrl+F12: Break · Ctrl+Shift+F12: Shift-Break',
     'altair':'Ctrl+Letter: control char · Arrows: ^H/^J/^K/^L · Ctrl+F12: Reset',
+    'imsai':'Ctrl+Letter: control char · Arrows: ^H/^J/^K/^L · Ctrl+F12: Reset',
     'osi400':'Ctrl+Letter: control char · Arrows: ^H/^J/^K/^L · Ctrl+F12: Reset',
     'pet':'Esc: STOP · Home: HOME · Backspace: DEL · Insert: INST · Tab: TAB (business keyboard) · Ctrl+F12: Reset',
     'c64':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Numpad: joystick · Ctrl+F12: Reset',
@@ -884,7 +891,7 @@ const ctrl=document.getElementById('ctrl');
 // narrower than 4:3; the Apple IIgs's 704x240, with its border, shows each line twice. A panel smaller than the
 // machine's size fits the picture instead. Sizes are in CSS pixels for the display's scaling, ratio physical pixels
 // to each.
-const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'dragon':[640,480],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432]};
+const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'dragon':[640,480],'altair':[640,480],'imsai':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432]};
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
         :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;
@@ -1105,10 +1112,10 @@ for(const button of document.querySelectorAll('[data-code]')){
     button.addEventListener('click',()=>{api.postMessage({code:Number(button.dataset.code)});screen.focus();});
 }
 ctrl.addEventListener('click',()=>{ctrl.setAttribute('aria-pressed',String(ctrl.getAttribute('aria-pressed')!=='true'));screen.focus();});
-for(const id of ['reset','trs80-reset','model3-reset','model2-reset','iigs-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','c128-reset','altair-reset','osi400-reset','bbc-reset','atarist-reset']){
+for(const id of ['reset','trs80-reset','model3-reset','model2-reset','iigs-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','c128-reset','altair-reset','imsai-reset','osi400-reset','bbc-reset','atarist-reset']){
     document.getElementById(id).addEventListener('click',event=>{api.postMessage(event.shiftKey?{command:'reset',shift:true}:{command:'reset'});screen.focus();});
 }
-for(const id of ['apple1-clear','altair-clear','osi400-clear']){
+for(const id of ['apple1-clear','altair-clear','imsai-clear','osi400-clear']){
     document.getElementById(id).addEventListener('click',()=>{api.postMessage({command:'clearScreen'});screen.focus();});
 }
 // The session ended: the last picture stays, dimmed, with ways to go on. The next session's first frame hides it.

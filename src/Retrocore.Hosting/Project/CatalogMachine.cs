@@ -44,7 +44,7 @@ namespace Retrocore.Hosting.Project;
 /// </param>
 /// <param name="Columns">
 ///  The text screen's columns as the machine's ROM starts it: the Model 4 and 4P start in the Model III's 64 by 16,
-///  the Model II, 12 and 16 in 80 by 24, the Altair's, Model 400's and Kaypro's terminals are 80 by 24, and the Model
+///  the Model II, 12 and 16 in 80 by 24, the Altair's, IMSAI's, Model 400's and Kaypro's terminals are 80 by 24, and the Model
 ///  100's LCD is 40 by 8. The Lisa has no text screen: by convention it is 90 columns of 8 dots by 30 rows of 12 of
 ///  its 720 by 364 bitmap's lines, and the Macintosh 64 of 8 by 28 of 12 of its 512 by 342. The Atari ST's is the 40 by
 ///  25 of TOS's low resolution, its color monitor's. The ColecoVision's is the video chip's 32 by 24 pattern names.
@@ -128,6 +128,7 @@ internal sealed record CatalogMachine(
         // The Atari ST's load address is its debug target's default; its screen is the 40x25 of TOS's low resolution.
         Of("atarist", "atarist", "atarist", ProjectCpu.M68000, 0x1_0000, ram: 1024, screen: (40, 25)),
         Of("altair", "altair", "altair", ProjectCpu.I8080, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),
+        Of("imsai", "imsai", "imsai", ProjectCpu.I8080, 0x0100, ram: 64, screen: (80, 24)),
         Of("osi400-6502", "osi400", "osi", ProjectCpu.Mos6502, 0x0200, model: "6502", ram: 1, screen: (80, 24)),
         Of("osi400-6800", "osi400", "osi", ProjectCpu.M6800, 0x0200, model: "6800", ram: 1, screen: (80, 24)),
         Of("kaypro2", "kaypro2", "kaypro", ProjectCpu.Z80, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),

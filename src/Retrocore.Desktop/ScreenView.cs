@@ -366,7 +366,7 @@ internal sealed class ScreenView : Control
     private static (double Across, double Down) SharpBase(string machine, bool other, double width, double height) => machine switch
     {
         "trs80-model1" => (768, 576),
-        "trs80-model3" or "altair" or "osi400" => (640, 480),
+        "trs80-model3" or "altair" or "imsai" or "osi400" => (640, 480),
         "trs80-model2" => (640, 576),
         "kaypro2" => (560, 480),
         "trs80-model100" => (720, 192),
@@ -402,6 +402,7 @@ internal sealed class ScreenView : Control
             or "coco"
             or "dragon"
             or "altair"
+            or "imsai"
             or "osi400"
             or "kaypro2"
             or "atari800"

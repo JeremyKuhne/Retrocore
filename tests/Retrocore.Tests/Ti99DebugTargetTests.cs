@@ -1097,6 +1097,9 @@ public class Ti99DebugTargetTests
 
             string alone = Path.Join(folder, "ti99_4a");
             Ti99DebugTarget.LoadRoms(alone, qi: true).Groms[0][7].Should().Be(0x5A, "the set is beside the 99/4A's");
+            grom[7] = 0x3C;
+            File.WriteAllBytes(Path.Join(folder, "994qi_grom0.u29"), grom);
+            Ti99DebugTarget.LoadRoms(folder, qi: true).Groms[0][7].Should().Be(0x3C, "it is in romDirectory itself");
             grom[7] = 0xA5;
             File.WriteAllBytes(Path.Join(alone, "994qi_grom0.u29"), grom);
             Ti99DebugTarget.LoadRoms(alone, qi: true).Groms[0][7].Should().Be(0xA5);

@@ -532,7 +532,8 @@ internal sealed partial class Ti99DebugTarget
     /// </summary>
     /// <param name="directory">The folder.</param>
     /// <param name="qi">
-    ///  True for the 99/4QI's GROM 0, with the 99/4A's chips or in a <c>ti99_4qi</c> folder beside them.
+    ///  True for the 99/4QI's GROM 0, with the 99/4A's chips, in the folder, or in a <c>ti99_4qi</c> folder there
+    ///  or beside them.
     /// </param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="FileNotFoundException">A chip is missing.</exception>

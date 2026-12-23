@@ -42,9 +42,8 @@ internal sealed class ScreenView : Control
     private long _frameSeen;
     private bool _animating;
 
-    // The Apple keys or game-port buttons: held by an Alt key, or latched by the status bar's buttons.
+    // The Apple keys or game-port buttons: held by an Alt key.
     private readonly bool[] _held = new bool[2];
-    private readonly bool[] _latched = new bool[2];
 
     // The Apple IIgs's or the Macintosh's keys, held while they are down rather than typed.
     private readonly HeldKeys _heldKeys;
@@ -71,12 +70,7 @@ internal sealed class ScreenView : Control
     {
         _session = session;
         _host = session.Host;
-        _heldKeys = new(key =>
-        {
-            _host.HoldKey(key.Code, key.Down);
-            KeysChanged?.Invoke(this, EventArgs.Empty);
-        });
-
+        _heldKeys = new(key => _host.HoldKey(key.Code, key.Down));
         _onFrame = OnFrame;
         _copyFrame = Copy;
         Focusable = true;
@@ -98,7 +92,6 @@ internal sealed class ScreenView : Control
             _host = _session.Host;
             _frameSeen = 0;
             Array.Clear(_held);
-            Array.Clear(_latched);
             _heldKeys.Clear();
 
             // Joystick keys held as another machine came in are not sent again: their keyup may not be a 64's.
@@ -107,15 +100,9 @@ internal sealed class ScreenView : Control
             _buttonsDown = 0;
             ForgetSteps();
             HidePointer(hide: false);
-            KeysChanged?.Invoke(this, EventArgs.Empty);
             InvalidateVisual();
         };
     }
-
-    /// <summary>
-    ///  Raised when a latched key changes: Ctrl after the letter it applied to, or an Apple key.
-    /// </summary>
-    internal event EventHandler? KeysChanged;
 
     /// <summary>
     ///  Raised when the screen asks for the clipboard's text to be typed, as Shift+Insert or Paste does.
@@ -156,49 +143,6 @@ internal sealed class ScreenView : Control
     internal bool HasPicture => _bitmap is not null;
 
     /// <summary>
-    ///  Gets or sets whether the next letter typed is a control character, as the panel's Ctrl button makes it.
-    /// </summary>
-    internal bool StickyControl
-    {
-        get;
-        set
-        {
-            field = value;
-            KeysChanged?.Invoke(this, EventArgs.Empty);
-        }
-    }
-
-    /// <summary>
-    ///  Gets whether an Apple key or game-port button is down, held or latched.
-    /// </summary>
-    /// <param name="button">0 or 1.</param>
-    /// <returns>True while it is down.</returns>
-    internal bool IsDown(int button) => _held[button] || _latched[button];
-
-    /// <summary>
-    ///  Latches an Apple key or game-port button down, or lets it go, as the panel's buttons do.
-    /// </summary>
-    /// <param name="button">0 or 1.</param>
-    internal void ToggleLatch(int button)
-    {
-        _latched[button] = !_latched[button];
-        SendButton(button);
-    }
-
-    /// <summary>
-    ///  Gets whether one of the machine's held keys is down, held or latched.
-    /// </summary>
-    /// <param name="code">The key's code on its machine, as <see cref="HeldKeys"/> has them.</param>
-    /// <returns>True while it is down.</returns>
-    internal bool IsKeyHeld(byte code) => _heldKeys.IsDown(code);
-
-    /// <summary>
-    ///  Latches one of the Apple IIgs's keys down, or lets it go, as the panel's buttons do.
-    /// </summary>
-    /// <param name="code">The key's Apple Desktop Bus code.</param>
-    internal void ToggleHeldKey(byte code) => _heldKeys.ToggleLatch(code);
-
-    /// <summary>
     ///  Presses keys together, long enough for the keyboard to be read, such as the Apple IIgs's Open Apple-Control-Esc,
     ///  which the host's own shortcuts can take first, or the Atari ST's Help.
     /// </summary>
@@ -217,22 +161,6 @@ internal sealed class ScreenView : Control
                 }
             },
             TimeSpan.FromMilliseconds(100));
-    }
-
-    /// <summary>
-    ///  Types a key, applying a latched Ctrl to a letter, as the panel's keys do.
-    /// </summary>
-    /// <param name="code">The ASCII code.</param>
-    internal void Type(int code)
-    {
-        if (StickyControl)
-        {
-            if (code is >= 97 and <= 122) { code -= 32; }
-            if (code is >= 64 and <= 95) { code &= 31; }
-            StickyControl = false;
-        }
-
-        _host.Key(code);
     }
 
     /// <inheritdoc/>
@@ -633,8 +561,7 @@ internal sealed class ScreenView : Control
 
     private void SendButton(int button)
     {
-        _host.Button(button, IsDown(button));
-        KeysChanged?.Invoke(this, EventArgs.Empty);
+        _host.Button(button, _held[button]);
     }
 
     /// <summary>
@@ -774,7 +701,7 @@ internal sealed class ScreenView : Control
 
         if (KeyMap.Code(_host.KeyMapName, e.Key, e.KeyModifiers) is { } code)
         {
-            Type(code);
+            _host.Key(code);
             e.Handled = true;
             return;
         }
@@ -812,12 +739,12 @@ internal sealed class ScreenView : Control
         {
             if (character is > (char)0 and < (char)127 and not '\r' and not '\n' and not '\b' and not '\t')
             {
-                Type(character);
+                _host.Key(character);
             }
             else if (character == '£' && _host.KeyMapName == "bbc")
             {
                 // The BBC Micro's £ is its own key, SHIFT with _, whose code its character set shows as £.
-                Type(Retrocore.Hosting.BbcDebugTarget.Pound);
+                _host.Key(Retrocore.Hosting.BbcDebugTarget.Pound);
             }
             else if (character is >= '¡' and <= 'ÿ' && _host.KeyMapName == "dragon")
             {

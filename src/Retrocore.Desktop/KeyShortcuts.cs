@@ -1,0 +1,202 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Desktop;
+
+/// <summary>
+///  What the person's keyboard does in each machine, as the keys panel lists it: the machine's keys that are
+///  somewhere else, or have another name, on a PC's, as <see cref="KeyMap"/> and <see cref="ScreenView"/> press them.
+/// </summary>
+internal static class KeyShortcuts
+{
+    private static readonly KeyShortcut[] s_joystick =
+    [
+        new("Arrows, numeric keypad", "Joystick, when it is on"),
+        new("Ctrl", "Fire, when it is on")
+    ];
+
+    /// <summary>
+    ///  Gets the keys that work with every machine.
+    /// </summary>
+    internal static IReadOnlyList<KeyShortcut> Common { get; } =
+    [
+        new("Shift+Insert", "Paste (or right-click)"),
+        new("Ctrl+Shift+E", "Side pane or screen")
+    ];
+
+    /// <summary>
+    ///  Gets a machine's own keys.
+    /// </summary>
+    /// <param name="machine">The machine's key map, such as <c>apple2</c>.</param>
+    /// <param name="model">The model, such as <c>Atari 1200XL</c>, for the machines whose models' keys differ.</param>
+    /// <returns>The keys, or none for a machine this doesn't know.</returns>
+    internal static IReadOnlyList<KeyShortcut> For(string machine, string? model) => machine switch
+    {
+        "apple2" when IsBoard(model) =>
+        [
+            new("Ctrl+Letter", "Control character"),
+            new("Left Alt", "Button 0"),
+            new("Right Alt", "Button 1"),
+            new("Esc", "Esc"),
+            new("Ctrl+F12", "Reset")
+        ],
+        "apple2" or "apple3" =>
+        [
+            new("Ctrl+Letter", "Control character"),
+            new("Left Alt", "Open Apple"),
+            new("Right Alt", machine == "apple3" ? "Solid Apple" : "Closed Apple"),
+            new("Esc", "Esc"),
+            new("Ctrl+F12", "Control-Reset"),
+            .. machine == "apple3" ? Array.Empty<KeyShortcut>() : [new("Left Alt+Ctrl+F12", "Restart")]
+        ],
+        "atari800" =>
+        [
+            .. HasHelp(model) ? [new("F1", "Help")] : Array.Empty<KeyShortcut>(),
+            new("F2, F3, F4", "Start, Select, Option"),
+            .. model == "Atari 1200XL" ? [new("F5 to F8", "F1 to F4")] : Array.Empty<KeyShortcut>(),
+            new("Backspace", "Back S"),
+            new("Home", "Clear"),
+            new("Pause", "Break"),
+            .. s_joystick,
+            new("Ctrl+F12", "Power off and on")
+        ],
+        "trs80-model1" or "trs80-model3" or "coco" or "dragon" => [new("Esc", "Break"), new("Home", "Clear"), new("Ctrl+F12", "Reset")],
+        "trs80-model2" => [new("Esc", "Break"), new("Ctrl+Letter", "Control character"), new("Ctrl+F12", "Reset")],
+        "pet" =>
+        [
+            new("Esc", "Stop"),
+            new("Home", "Home"),
+            new("Backspace", "Del"),
+            new("Insert", "Inst"),
+            new("Ctrl+F12", "Reset")
+        ],
+        "kaypro2" => [new("Ctrl+Letter", "Control character"), new("Esc", "Esc"), new("Ctrl+F12", "Reset")],
+        "apple2gs" =>
+        [
+            new("Left Alt", "Open Apple"),
+            new("Right Alt", "Option"),
+            new("Ctrl+F12", "Control-Reset"),
+            new("Left Alt+Ctrl+F12", "Restart")
+        ],
+        "lisa" => [new("Ctrl+F12", "Reset")],
+        "mac128k" or "mac512k" or "macplus" => [new("Ctrl", "Command"), new("Alt", "Option"), new("Ctrl+F12", "Reset")],
+        "macse" =>
+        [
+            new("Left Ctrl", "Command"),
+            new("Right Ctrl", "Control"),
+            new("Alt", "Option"),
+            new("Esc", "Esc"),
+            new("Ctrl+F12", "Reset")
+        ],
+        "atarist" =>
+        [
+            new("Page Up", "Help"),
+            new("Page Down", "Undo"),
+            new("Home", "Clr Home"),
+            new("Alt", "Alternate"),
+            new("F1 to F10", "F1 to F10"),
+            .. s_joystick,
+            new("Ctrl+F12", "Reset")
+        ],
+        "alto" =>
+        [
+            new("Esc", "ESC"),
+            new("Delete", "DEL"),
+            new("Left mouse button", "Red"),
+            new("Middle mouse button", "Yellow"),
+            new("Right mouse button", "Blue"),
+            new("Ctrl+F12", "Boot")
+        ],
+        "adam" =>
+        [
+            new("F1 to F6", "Smart Keys"),
+            new("F7", "Wild Card"),
+            new("F8", "Undo"),
+            new("F9", "Home"),
+            new("Esc", "Escape/WP"),
+            new("Insert", "Move/Copy"),
+            new("Home", "Store/Get"),
+            new("Page Up", "Clear"),
+            new("Delete", "Insert"),
+            new("End", "Print"),
+            new("Page Down", "Delete"),
+            new("Caps Lock", "Lock"),
+            new("Ctrl+F12", "Reset")
+        ],
+        "ti99-4a" =>
+        [
+            new("F1 to F9", "FCTN 1 to 9"),
+            new("Esc", "CLEAR"),
+            new("Delete", "DEL"),
+            new("Insert", "INS"),
+            new("Tab", "AID"),
+            new("Home", "BEGIN"),
+            new("Ctrl+Letter", "CTRL"),
+            .. s_joystick,
+            new("Ctrl+F12", "Power cycle")
+        ],
+        "colecovision" =>
+        [
+            new("Arrows", "Joystick"),
+            new("Space, Z", "Left fire"),
+            new("X", "Right fire"),
+            new("0 to 9, *, #", "Keypad"),
+            new("Ctrl+F12", "Reset")
+        ],
+        "trs80-model100" => [new("F1 to F8", "F1 to F8"), new("Pause", "Pause"), new("Ctrl+F12", "Reset")],
+        "apple1" => [new("Backspace", "_ (rubs out)"), new("Esc", "Esc"), new("Ctrl+F12", "Reset")],
+        "altair" or "imsai" or "osi400" =>
+        [
+            new("Ctrl+Letter", "Control character"),
+            new("Esc", "Esc"),
+            new("Left, Down, Up, Right", "^H, ^J, ^K, ^L"),
+            new("Ctrl+F12", "Reset")
+        ],
+        "vic20" =>
+        [
+            new("Esc", "Run/Stop"),
+            new("Home", "Home"),
+            new("Backspace", "Del"),
+            new("Insert", "Inst"),
+            new("F1 to F8", "f1 to f8"),
+            new("Ctrl+F12", "Reset")
+        ],
+        "c64" =>
+        [
+            new("Esc", "Run/Stop"),
+            new("Home", "Home"),
+            new("Backspace", "Del"),
+            new("Insert", "Inst"),
+            new("F1 to F8", "f1 to f8"),
+            .. s_joystick,
+            new("Ctrl+F12", "Reset")
+        ],
+        "c128" =>
+        [
+            new("Esc", "Run/Stop"),
+            new("Tab", "Tab"),
+            new("Home", "Home"),
+            new("Backspace", "Del"),
+            new("Insert", "Inst"),
+            new("F1 to F8", "f1 to f8"),
+            new("Ctrl+F12", "Reset")
+        ],
+        "bbc" =>
+        [
+            new("Esc", "Escape"),
+            new("End", "Copy"),
+            new("F1 to F9, F10", "f1 to f9, f0"),
+            new("Ctrl+F12", "Break"),
+            new("Shift+Ctrl+F12", "Boot the disk")
+        ],
+        _ => []
+    };
+
+    // The II and II Plus have the game port's buttons, and no Apple keys.
+    private static bool IsBoard(string? model) => model is not null && !model.Contains("IIe", StringComparison.Ordinal);
+
+    // Whether an Atari has the XL's and XE's HELP key.
+    private static bool HasHelp(string? model) => model is not null
+        && (model.EndsWith("XL", StringComparison.Ordinal) || model.EndsWith("XE", StringComparison.Ordinal));
+}

@@ -79,7 +79,7 @@ States keyboard's, whatever the host's.
 | Numeric keypad | The keypad, or a joystick. In the desktop app the arrow keys and Ctrl are the joystick too while it is on. |
 | Ctrl+F12, Ctrl+Break | The reset switch |
 
-Help and Undo are on the key bar too. Shift+Insert pastes the clipboard's text, typed on the ST's keyboard.
+In the editor, Help and Undo are on the key bar too. Shift+Insert pastes the clipboard's text, typed on the ST's keyboard.
 
 In the editor, a click on the screen captures the mouse, and Esc lets it go. In the desktop app the pointer over the
 picture moves the ST's. The host's left and right buttons are the mouse's. A step of the mouse is a dot of the ST's

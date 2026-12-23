@@ -72,8 +72,8 @@ card's in a later launch that has no card there, until the Control Panel changes
 
 The keys work by their place on the keyboard and are held while yours are down, so any combination reaches the machine:
 Left Alt is Open Apple and Right Alt is Option, with keys and with the mouse, and the keypad is the Apple IIgs's own.
-Caps Lock is a switch. The key bar latches Open Apple and Option, and its **Control Panel** button presses Open
-Apple-Control-Esc, which Windows can take for itself. Ctrl+F12 is Control-Reset; with Left Alt it starts the machine
+Caps Lock is a switch. The editor's key bar latches Open Apple and Option. A **Control Panel** button, on that bar or
+in the panel the desktop app's keyboard icon opens, presses Open Apple-Control-Esc, which Windows can take for itself. Ctrl+F12 is Control-Reset; with Left Alt it starts the machine
 again. Pasted text is typed.
 
 Click the screen in the editor to give the machine your mouse until Esc; in the desktop app the pointer over the

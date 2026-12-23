@@ -287,7 +287,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(withSetting(three, upper, false), { machine: "macse", disks: ["a.img", "b.img"] }, "and leaves with it");
     assert.deepEqual(withSetting(three, external, false), { machine: "macse", disks: ["a.img", null, "c.img"], externalDrive: false });
     const st = machineById("atarist");
-    assert.deepEqual(st?.diskFormats, ["st", "msa", "dmk", "imd"]);
+    assert.deepEqual(st?.diskFormats, ["st", "msa", "stx", "dmk", "imd"]);
     assert.deepEqual(st?.choices.map(choice => [choice.option, choice.default]),
         [["tos", "1.04"], ["ramKilobytes", 1024], ["monitor", "color"], ["sound", "speaker"]], "as the launch defaults them");
     const mega = machineById("megast");

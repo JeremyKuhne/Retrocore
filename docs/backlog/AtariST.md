@@ -127,6 +127,7 @@ The boards:
 38. `megafile-30-60-service-manual`: Atari's ACSI hard disks.
 39. For later: `tt030-hardware-reference-1990-06`, `tt030-schematic-1990-08-08` and
     `falcon030-developer-documentation-1992-10-01`.
+40. `pasti-stx-format-guerin-2014-01`: *Pasti File Documentation*, version 0.5, on the STX format, from files.
 
 Not found (searched December 2026: archive.org and Bitsavers): National's LMC1992 data sheet, a hardware specification
 of the Mega STE or the STacy, and any Atari document giving the custom chips' internal timing, which the [timing
@@ -390,7 +391,12 @@ used.
   (`Retrocore.Media/Fat`), and `.ST` and `.MSA` convert to each other. TOS reads the second of a volume's two allocation
   tables, and writes it seconds before the first, so that one is read here too.
   `retrocore media new` makes formatted floppies, and hard disks with partitions that Atari's driver uses.
-- `.STX`, if decision 8 allows it.
+- **Done:** `.STX` images of protected disks (`StxFormat`), from Jean Louis-Guérin's description of the format [40],
+  which 50 images from archive.org agreed with. 49 of them start on the ST, or ask for the disk that starts; the other is
+  a bad copy with two tracks. One game showed that the WD1772 takes its sector register while a command runs, which
+  its data sheet only says not to do.
+- Readings without a document: a protected track is taken as double density whatever its sectors' lengths; and a
+  write to a sector changes its data in the track's image, but not the CRC there.
 - **Done:** the keyboard's ROM ([log](../conversions/IntelligentKeyboard.md)) and the first 520STs' boot ROM
   ([log](../conversions/AtariStBootRom.md)) as SDK sources, which an ST starts with when there are no dumps.
 - Ask about TOS.

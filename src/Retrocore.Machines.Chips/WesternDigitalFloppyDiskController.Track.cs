@@ -34,9 +34,16 @@ public sealed partial class WesternDigitalFloppyDiskController
         return crc;
     }
 
+    // The head's track as its image has it, for a track read in the density of the images that have any, or nothing.
+    private ReadOnlySpan<byte> TrackImage =>
+        _doubleDensity && !IsHighDensity && _selected >= 0 && Current is { } disk
+            ? disk.TrackImage(_cylinders[_selected], Side)
+            : [];
+
     // The track as read track returns it: gaps, then each sector's ID field and data field.
     private byte[] RawTrack()
     {
+        if (TrackImage is { IsEmpty: false } image) { return image.ToArray(); }
         List<byte> track = [];
         byte gap = _doubleDensity ? (byte)0x4E : (byte)0xFF;
         if (_selected >= 0 && Current is { } disk)

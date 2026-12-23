@@ -510,6 +510,19 @@ public sealed class StDebugTargetTests
             File.ReadAllBytes(first)[(8 * StBoard.SectorSize)..(9 * StBoard.SectorSize)]
                 .Should().OnlyContain(value => value == 0x5A);
 
+            // A protected disk saves as what it was.
+            FloppyDisk copied = StBoard.Disk(StBoard.FormattedImage());
+            copied.SetTrackImage(79, 0, new byte[6300]);
+            string third = Path.Join(folder, "third.stx");
+            File.WriteAllBytes(third, StxFormat.Encode(copied).Bytes);
+            Request("insert", drive: 0, ("path", third));
+            disk = target.Machine.Drives[0].Disk ?? throw new AssertFailedException("The disk is out.");
+            disk.Write(disk.Track(0, 0)[8], data, dataAddressMark: 0xFB);
+            Request("save", drive: 0);
+            FloppyDisk saved = StxFormat.Read(File.ReadAllBytes(third));
+            saved.Track(0, 0)[8].Data.ToArray().Should().Equal(data);
+            saved.TrackImage(79, 0).Length.Should().Be(6300);
+
             Request("writeProtect", drive: 1, ("writeProtected", true));
             target.Machine.Drives[1].Disk?.IsWriteProtected.Should().BeTrue();
             Request("eject", drive: 1);

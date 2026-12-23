@@ -856,7 +856,7 @@ internal static class MachineCatalog
     private static readonly string[] s_petDisks = ["d64", "d67", "g64"];
     private static readonly string[] s_commodoreDisks = ["d64", "g64"];
     private static readonly string[] s_commodoreTapes = ["tap", "wav", "prg", "t64"];
-    private static readonly string[] s_stDisks = ["st", "msa", "dmk", "imd"];
+    private static readonly string[] s_stDisks = ["st", "msa", "stx", "dmk", "imd"];
     private static readonly string[] s_stCartridges = ["bin", "img", "rom"];
     private static readonly string[] s_stExecutables = ["prg", "app", "tos", "ttp"];
 

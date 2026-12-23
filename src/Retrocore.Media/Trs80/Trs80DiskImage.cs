@@ -129,13 +129,13 @@ public static class Trs80DiskImage
     }
 
     /// <summary>
-    ///  Reads an Atari ST disk image: MSA by its extension, or by its signature at a length no sector
+    ///  Reads an Atari ST disk image: MSA or STX by its extension, or by its signature at a length no sector
     ///  image has, IMD or DMK by its extension, and the disk's sectors (<see cref="StDiskFormat"/>) otherwise, as
     ///  an <c>.st</c> file is.
     /// </summary>
     /// <param name="image">The file's bytes.</param>
     /// <param name="extension">The file's extension, such as <c>.st</c>.</param>
-    /// <returns>The disk and its format's name, <c>ST</c>, <c>MSA</c>, <c>IMD</c> or <c>DMK</c>.</returns>
+    /// <returns>The disk and its format's name, <c>ST</c>, <c>MSA</c>, <c>STX</c>, <c>IMD</c> or <c>DMK</c>.</returns>
     /// <exception cref="InvalidDataException">The image is not in the format it appears to be.</exception>
     public static (FloppyDisk Disk, string Format) ReadAtariSt(ReadOnlySpan<byte> image, string? extension) =>
         (extension ?? "").ToLowerInvariant() switch
@@ -143,6 +143,8 @@ public static class Trs80DiskImage
             ".imd" => (ImdFormat.Read(image), "IMD"),
             ".dmk" => (DmkFormat.Read(image), "DMK"),
             ".msa" => (MsaFormat.Read(image), MsaFormat.Name),
+            ".stx" => (StxFormat.Read(image), StxFormat.Name),
+            _ when StxFormat.IsStx(image) && !StDiskFormat.IsImage(image) => (StxFormat.Read(image), StxFormat.Name),
             _ when MsaFormat.IsMsa(image) && !StDiskFormat.IsImage(image) => (MsaFormat.Read(image), MsaFormat.Name),
             _ => (StDiskFormat.Read(image), StDiskFormat.Name)
         };

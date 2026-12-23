@@ -215,6 +215,11 @@ public static class MediaRecognizer
             return Floppy(image, msa, MsaFormat.Name);
         }
 
+        if (StxFormat.IsStx(image) && Attempt(() => StxFormat.Read(image)) is { } stx)
+        {
+            return Floppy(image, stx, StxFormat.Name);
+        }
+
         if (VdkFormat.IsVdk(image)) { return Floppy(image, VdkFormat.Read(image), VdkFormat.Name); }
         if (G64Format.IsG64(image))
         {

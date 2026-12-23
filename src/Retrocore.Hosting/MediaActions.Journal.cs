@@ -313,6 +313,7 @@ internal static partial class MediaActions
             (nameof(Disk35Disk), TwoImgContainer.SnapshotKind) => Disk35Disk.Load(image, writeProtected),
             (nameof(MemoryBlockDevice), TwoImgContainer.SnapshotKind) => MemoryBlockDevice.Load(image, writeProtected),
             (nameof(FloppyDisk), DmkFormat.SnapshotKind) => DmkFormat.ReadSnapshot(image),
+            (nameof(FloppyDisk), StxFormat.SnapshotKind) => StxFormat.Read(image),
             (nameof(AcornTape), AcornTape.SnapshotKind) => UefFormat.Read(image),
             (nameof(CommodoreDisk), CommodoreDisk.SnapshotKind) => G64Format.Read(image),
             (nameof(CommodoreTape), CommodoreTape.SnapshotKind) => CommodoreTape.FromSnapshot(image),

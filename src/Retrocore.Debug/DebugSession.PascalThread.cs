@@ -174,7 +174,8 @@ internal sealed partial class DebugSession
         }
         else if (numbered && !pascal.NumbersSegments)
         {
-            state.Problem ??= $"{pascal.Name} numbers a program's segments its own way: name the segment, as in pascal FILER.{procedure}.";
+            state.Problem ??= $"{pascal.Name} numbers a program's segments its own way: "
+                + $"name the segment, as in pascal FILER.{procedure}.";
         }
 
         if (state.Problem is null) { _pascalBreakpoints.Add((where, state)); }
@@ -200,7 +201,9 @@ internal sealed partial class DebugSession
             for (int index = 0; index < stack.Count; index++)
             {
                 PascalFrame frame = stack[index];
-                string name = pascal.Describe(frame) + (frame.InMemory ? $"+${frame.Offset:X4}" : " (its segment is not in memory)");
+                string name = pascal.Describe(frame)
+                    + (frame.InMemory ? $"+${frame.Offset:X4}" : " (its segment is not in memory)");
+
                 (PascalListing Listing, PascalListingLine Line, string? Path)? place = PascalPlace(frame);
                 if (place?.Listing.ProcedureName(frame.SegmentNumber, frame.Procedure) is { } procedure)
                 {

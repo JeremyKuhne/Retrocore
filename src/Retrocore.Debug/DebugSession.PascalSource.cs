@@ -99,7 +99,9 @@ internal sealed partial class DebugSession
 
         if (!pascal.ReadsListings)
         {
-            state.Problem ??= $"The debugger does not read {pascal.Name}'s listings yet: stop at a procedure, as in pascal FILER.2.";
+            state.Problem ??= $"The debugger does not read {pascal.Name}'s listings yet: "
+                + "stop at a procedure, as in pascal FILER.2.";
+
             return null;
         }
 
@@ -198,7 +200,7 @@ with(StringComparer.OrdinalIgnoreCase),             wanted, $"{SourceBase(path)}
     // when a breakpoint's source has that listing.
     private (PascalListing Listing, PascalListingLine Line, string? Path)? PascalPlace(PascalFrame frame)
     {
-        if (Pascal is not { } pascal || !pascal.ReadsListings || pascal.SegmentName(frame) is not { } name) { return null; }
+        if (Pascal is not { ReadsListings: true } pascal || pascal.SegmentName(frame) is not { } name) { return null; }
 
         // Sources are kept once a breakpoint is set in them, so two can share a listing's name, as HELLO.PAS in two
         // folders, or one since deleted: the frame is in the one that still has the listing's line there.

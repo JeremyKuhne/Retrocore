@@ -28,6 +28,7 @@ internal sealed partial class DebugSession
             top.Procedure == Procedure
                 && top.Offset == Offset
                 && (Number is not { } number || number == top.SegmentNumber)
-                && (Segment is null || string.Equals(pascal.SegmentName(top), Segment, StringComparison.OrdinalIgnoreCase));
+                && (Segment is null
+                    || string.Equals(pascal.SegmentName(top), Segment, StringComparison.OrdinalIgnoreCase));
     }
 }

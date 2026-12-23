@@ -227,7 +227,9 @@ internal sealed class ApplePascalRuntime : PascalRuntime
     ///  </para>
     /// </remarks>
     internal override PascalFrame? Globals(PascalFrame frame, IReadOnlyList<PascalFrame> frames) =>
-        Registers is { } registers ? frames.FirstOrDefault(outer => outer.Mark.Address == registers.Base.Address) : null;
+        Registers is { } registers
+            ? frames.FirstOrDefault(outer => outer.Mark.Address == registers.Base.Address)
+            : null;
 
     /// <inheritdoc/>
     internal override PascalPointer? Mark => Registers?.Mark;

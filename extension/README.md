@@ -154,7 +154,8 @@ and RS232/2 send to the file Record names in Retro Devices and take typed text. 
 Synthesizer, given MAME's `ti99_speech` speech ROMs (`cd2325a.u2a` and `cd2326a.u2b`) in `romDirectory` or its
 `ti99_speech` or `ti99_4a` folder. A launch's `pcodeCard` puts TI's P-Code card in the box, with the 32K card it needs,
 given MAME's `ti99_pcode` set in `romDirectory` or its `ti99_pcode` or `ti99_4a` folder: the console then starts the
-UCSD p-System at power-up in place of its title screen.
+UCSD p-System at power-up in place of its title screen. The debugger's Pascal thread steps its p-code
+([Pascal.md](../docs/Pascal.md#the-ti-994as-p-system)).
 A launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from `>6000`) and GROMs (from
 `G>6000`, 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the standard board, of the paged one,
 whose two banks of up to 8 KB a write to `>6000` or `>6002` selects, as Extended BASIC's, or of Mini Memory's, whose
@@ -1857,7 +1858,8 @@ Breakpoints view is supported:
 - **source** breakpoints in the gutter, in your program and the SDK's ROM sources;
 - **function** breakpoints on a label or address expression, such as `DISPLAY_CHAR`
   or `$C600`, a scanline such as `scanline 192:0`, an Apple III SOS call such
-  as `sos OPEN`, or an Apple Pascal procedure such as `pascal HELLO.2`;
+  as `sos OPEN`, or a Pascal procedure, on the Apples and TI's p-System, such as
+  `pascal HELLO.2`;
 - **instruction** breakpoints in the Disassembly view, which shows each
   instruction's bytes, label and source line;
 - **data** breakpoints that watch memory, or a Z80 I/O port, for reads, writes or

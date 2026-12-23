@@ -4,6 +4,7 @@
 
 using Retrocore.Media;
 using Retrocore.Pascal;
+using System.Globalization;
 
 namespace Retrocore.Hosting;
 
@@ -117,8 +118,11 @@ internal abstract class PascalRuntime(IDebugProcessor host, string name, IPascal
     /// </summary>
     /// <param name="frame">The frame.</param>
     /// <returns>The name.</returns>
-    internal string Describe(PascalFrame frame) =>
-        $"{SegmentName(frame) ?? frame.SegmentNumber.ToString(System.Globalization.CultureInfo.InvariantCulture)}.{frame.Procedure}";
+    internal string Describe(PascalFrame frame)
+    {
+        string segment = SegmentName(frame) ?? frame.SegmentNumber.ToString(CultureInfo.InvariantCulture);
+        return $"{segment}.{frame.Procedure}";
+    }
 
     /// <summary>
     ///  Decodes the p-code at a frame's IPC.

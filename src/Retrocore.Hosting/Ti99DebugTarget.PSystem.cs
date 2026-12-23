@@ -24,5 +24,7 @@ internal sealed partial class Ti99DebugTarget
     ///  Gets the p-System's p-machine, or null without the P-Code card.
     /// </summary>
     internal Ti99PSystemRuntime? PSystem => field ??=
-        _machine.ExpansionBox?.Cards.OfType<Ti99PcodeCard>().FirstOrDefault() is { } card ? new(this, _machine, card) : null;
+        _machine.ExpansionBox?.Cards.OfType<Ti99PcodeCard>().FirstOrDefault() is { } card
+            ? new(this, _machine, card)
+            : null;
 }

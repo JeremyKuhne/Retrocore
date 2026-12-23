@@ -10,7 +10,9 @@ namespace Retrocore.Pascal;
 /// <param name="Segment">
 ///  Where its segment's last word (the segment number and procedure count) is, or its first in the p-System's IV.0.
 /// </param>
-/// <param name="SegmentNumber">Its segment's number, or 0 in IV.0, whose programs number segments each their way.</param>
+/// <param name="SegmentNumber">
+///  Its segment's number, or 0 in IV.0, whose programs number segments each their way.
+/// </param>
 /// <param name="Procedure">Its procedure number.</param>
 /// <param name="LexicalLevel">Its nesting, or 0 in IV.0, whose code doesn't say.</param>
 /// <param name="JumpTable">Its attributes, JTAB, or IV.0's Data_Size.</param>

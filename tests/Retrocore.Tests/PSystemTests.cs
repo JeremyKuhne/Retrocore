@@ -22,6 +22,9 @@ public class PSystemTests
     /// <summary>
     ///  Each kind of parameter reads as the guide's formats say, and a jump goes from the p-code after it.
     /// </summary>
+    /// <param name="code">The p-code's bytes.</param>
+    /// <param name="text">What it decodes to.</param>
+    /// <param name="length">Its length in bytes.</param>
     [TestMethod]
     [DataRow(new byte[] { 0x05 }, "SLDC 5", 1)]
     [DataRow(new byte[] { 0x2F }, "SLDL16", 1)]
@@ -40,7 +43,9 @@ public class PSystemTests
     [DataRow(new byte[] { 0xA9, 0x02, 0x00, 0x00 }, "NAT-INFO 2", 4)]
     public void PcodesDecode(byte[] code, string text, int length)
     {
-        PSystemInstruction instruction = PSystemPcode.Decode(offset => code[offset], 0)!;
+        PSystemInstruction instruction = PSystemPcode.Decode(offset => code[offset], 0)
+            ?? throw new AssertFailedException("The p-code did not decode.");
+
         instruction.ToString().Should().Be(text);
         instruction.Length.Should().Be(length);
     }
@@ -64,7 +69,7 @@ public class PSystemTests
     [TestMethod]
     public void TheStackReadsThroughTheEnvironmentRecords()
     {
-        TestMemory memory = Machine();
+        PSystemTestMemory memory = Machine();
         IReadOnlyList<PascalFrame> frames = Reader(memory).Frames(Registers());
 
         frames.Should().HaveCount(2);
@@ -91,7 +96,7 @@ public class PSystemTests
     [TestMethod]
     public void ACallersSegmentCanBeOutOfMemory()
     {
-        TestMemory memory = Machine();
+        PSystemTestMemory memory = Machine();
         PSystemMachine reader = new(memory, record => record == SecondRecord ? new(Second, 2) : null);
         IReadOnlyList<PascalFrame> frames = reader.Frames(Registers());
 
@@ -112,21 +117,29 @@ public class PSystemTests
         reader.Frames(Registers() with { Procedure = 3 }).Should().BeEmpty();
         reader.Frames(Registers() with { Procedure = 0 }).Should().BeEmpty();
         reader.Frames(Registers() with { Code = new(Second + 0x100, 2) }).Should().BeEmpty();
-        reader.Frames(Registers() with { Code = new(Second + 0x22, 2) }).Should().BeEmpty("the code starts after Data_Size");
+        reader.Frames(Registers() with { Code = new(Second + 0x22, 2) }).Should()
+            .BeEmpty("the code starts after Data_Size");
     }
 
-    private static PSystemMachine Reader(TestMemory memory) =>
+    private static PSystemMachine Reader(PSystemTestMemory memory) =>
         new(memory, record => record == SecondRecord ? new PascalPointer(Second, 2) : new PascalPointer(First, 0));
 
     private static PSystemRegisters Registers() =>
-        new(SecondRecord, Procedure: 2, new(Second, 2), new(Second + 0x25, 2), new(0x8000, 0), new(0x7FFE, 0), new(0x9000, 0));
+        new(
+            SecondRecord,
+            Procedure: 2,
+            new(Second, 2),
+            new(Second + 0x25, 2),
+            Mark: new(0x8000, 0),
+            Stack: new(0x7FFE, 0),
+            Base: new(0x9000, 0));
 
     // Procedure 2 of SECOND, called from procedure 1 of FIRST, whose own caller is no higher on the stack.
-    private static TestMemory Machine()
+    private static PSystemTestMemory Machine()
     {
-        TestMemory memory = new();
+        PSystemTestMemory memory = new();
 
-        // FIRST: the dictionary at $20, one procedure, its Data_Size at $0E and its code from $10: NOP, NOP, NOP, RPU 0.
+        // FIRST: the dictionary at $20, one procedure, its Data_Size at $0E and its code from $10: three NOPs and RPU 0.
         memory.Words(0, First, 0x0010);
         memory.Words(0, First + 0x0C, 0x0013, 0x0000);
         memory.Bytes(0, First + 0x10, 0x9C, 0x9C, 0x9C, 0x96, 0x00);
@@ -142,26 +155,5 @@ public class PSystemTests
         memory.Words(0, 0x8000, 0x8100, 0x8100, 0x0012, FirstRecord, 0x0001);
         memory.Words(0, 0x8100, 0x8100, 0x8100, 0x0000, 0x0000, 0x0000);
         return memory;
-    }
-
-    private sealed class TestMemory : IPascalMemory
-    {
-        private readonly Dictionary<(ushort Address, byte Bank), byte> _bytes = [];
-
-        public byte Read(ushort address, byte bank) => _bytes.GetValueOrDefault((address, bank));
-
-        internal void Bytes(byte bank, int address, params byte[] bytes)
-        {
-            foreach (byte value in bytes) { _bytes[((ushort)address++, bank)] = value; }
-        }
-
-        internal void Words(byte bank, int address, params ushort[] words)
-        {
-            foreach (ushort value in words)
-            {
-                Bytes(bank, address, (byte)(value >> 8), (byte)value);
-                address += 2;
-            }
-        }
     }
 }

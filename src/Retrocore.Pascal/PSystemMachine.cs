@@ -83,7 +83,17 @@ public sealed class PSystemMachine(IPascalMemory memory, Func<ushort, PascalPoin
 
             frame = locate(environment) is { } segment
                 ? Frame(segment, procedure, segment.Plus(offset), caller, environment)
-                : new PascalFrame(default, 0, procedure, 0, default, default, default, offset, caller, 0)
+                : new PascalFrame(
+                    Segment: default,
+                    SegmentNumber: 0,
+                    procedure,
+                    LexicalLevel: 0,
+                    JumpTable: default,
+                    Code: default,
+                    Entry: default,
+                    offset,
+                    caller,
+                    Words: 0)
                 {
                     MarkSize = MarkSize,
                     Environment = environment,
@@ -94,7 +104,12 @@ public sealed class PSystemMachine(IPascalMemory memory, Func<ushort, PascalPoin
         return frames;
     }
 
-    private PascalFrame? Frame(PascalPointer segment, int procedure, PascalPointer code, PascalPointer mark, ushort environment)
+    private PascalFrame? Frame(
+        PascalPointer segment,
+        int procedure,
+        PascalPointer code,
+        PascalPointer mark,
+        ushort environment)
     {
         int dictionary = Word(segment, 0) * 2;
         int count = Word(segment, dictionary);

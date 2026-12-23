@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Machines.Chips;
 using Retrocore.Machines.Ti99;
 using Retrocore.Pascal;
 
@@ -160,7 +159,8 @@ internal sealed class Ti99PSystemRuntime : PascalRuntime
     }
 
     /// <inheritdoc/>
-    internal override IReadOnlyList<PascalFrame> Frames() => _registers is { } registers ? _pSystem.Frames(registers) : [];
+    internal override IReadOnlyList<PascalFrame> Frames() =>
+        _registers is { } registers ? _pSystem.Frames(registers) : [];
 
     /// <inheritdoc/>
     /// <remarks>
@@ -173,7 +173,10 @@ internal sealed class Ti99PSystemRuntime : PascalRuntime
     {
         ushort data = Word(At(frame.Environment + GlobalData));
         if (data == 0) { return null; }
-        if (frames.FirstOrDefault(outer => outer.Words != 0 && outer.Mark.Address == data) is { } block) { return block; }
+        if (frames.FirstOrDefault(outer => outer.Words != 0 && outer.Mark.Address == data) is { } block)
+        {
+            return block;
+        }
 
         // The one of the program's segments with the size of this data.
         ushort vector = Word(At(frame.Environment + EnvironmentVector));

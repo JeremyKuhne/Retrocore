@@ -486,7 +486,7 @@ OwnMemory = $3CE4
 ;; <DivideLongs>'s remainder: a long.
 Remainder = $52C4
 
-;; How often <RunGemdosCall> has started the call: a word.
+;; How often <AskGemdos> has started the call: a word.
 Tries = $52C8
 
 ;; The last answer of the BIOS's disk calls: a long.
@@ -528,7 +528,7 @@ TableSectorBytes = $5E92
 ;; The directories that are some program's current one: 40 longs. Number 0 isn't used.
 Directories = $5E96
 
-;; <RunGemdosCall>'s place, for an error in the call.
+;; <AskGemdos>'s place, for an error in the call.
 CallReturnPoint = $5F36
 
 ;; How many programs have each of <Directories>: bytes.
@@ -1372,8 +1372,44 @@ SwitchStatus = $63C8
 ;; The status register while <LockInterrupts> keeps the interrupts out: a word.
 GemStatus = $63CA
 
-;; The address of the AES's routine for the mouse's buttons: a long.
-ButtonRoutine = $6B02
+;; The status register while <PushStart> keeps the interrupts out: a word.
+SwitchStatus2 = $63CC
+
+;; Where the stack of the dispatcher starts, which goes down from here to <SwitchStatus2>.
+DispatcherStack = $664E
+
+;; The return address of a routine that adds a call's number to its caller's arguments: a long.
+CallReturn = $6652
+
+;; The return address of <TrapGemdos>: a long.
+GemdosReturn2 = $6656
+
+;; GEMDOS's routine for critical errors from before the AES: a long.
+OldErrorRoutine = $665A
+
+;; <ProcessContext::STACK> while <ShowCriticalError> runs: a long.
+StackBeforeError = $665E
+
+;; The vector of the trap 2 from before the AES, which is the VDI's: a long.
+OldGemTrap = $6662
+
+;; <ProcessContext::STACK> while a program runs: a long.
+StackBeforeProgram = $6666
+
+;; The stack pointer while <DrawListedFile> has its own: a long.
+StackBeforeDrawing = $666E
+
+;; What the last <DivideNumbers> has left, or $80000000 after a division by 0: a long.
+DivisionRemainder = $6672
+
+;; The stack pointer while <ShowCriticalError> has its own: a long.
+StackBeforeAlert = $6676
+
+;; Where the stack for critical errors starts, which goes down from here.
+ErrorStack = $6A7A
+
+;; The routine that draws the mouse pointer while <PlayEvents> moves it, which is the VDI's: a long.
+PointerRoutine = $6B02
 
 ;; The address of the AES's routine for the timer's interrupt: a long.
 TickRoutine = $6B06
@@ -1417,7 +1453,7 @@ StepIsSent = $6FEE
 ;; Not 0 when the shell has a program to run, and 0 for the Desktop: a word.
 RunsProgram = $7006
 
-;; Not 0 when the program to run is in the cartridge or was put into memory by the caller: a word.
+;; Not 0 when the program to run is in the cartridge: a word.
 FromCartridge = $6DE0
 
 ;; The address of the environment that GEM was started with: a long.
@@ -1644,7 +1680,11 @@ MenuSave = $A804
 ;; The size of this memory: a long.
 MenuSaveBytes = $6E1C
 
-;; A copy of one of the pictures in the windows' borders.
+;; A copy of the icon that is drawn.
+IconToDraw = $6D22
+
+;; A copy of the <PictureDetails> of the picture that is drawn, or of one of the windows' borders that is made ready at
+;; the start.
 GadgetPicture = $6D44
 
 ;; The address of the tree <TITLE_TREE>, the line at the top with a program's name: a long.
@@ -1782,3 +1822,358 @@ RainbowStart = $0812
 
 ;; The offset of the next line's color in <RainbowColors>: a word.
 RainbowColor = $0814
+
+;; The interrupts of the timer since <TimerEvents> was last brought up to date: a long. It only counts while <TicksLeft>
+;; isn't 0.
+TicksPassed = $6B16
+
+;; The interrupts until the first of <TimerEvents> has happened, or 0 when none waits: a long.
+TicksLeft = $6B1A
+
+;; The interrupts of the timer since the start: a long.
+TickCount = $6B1E
+
+;; The mouse pointer's place from the left, as the AES knows it: a word.
+GemMouseX = $6CDE
+
+;; Its place from the top: a word.
+GemMouseY = $6CE0
+
+;; The mouse's buttons, as the AES knows them, the left one in bit 0: a word.
+GemButtons = $A84C
+
+;; How often they were clicked for that: a word.
+GemClicks = $A7C6
+
+;; <GemMouseX> at the last change of the buttons: a word.
+MouseXBefore = $7094
+
+;; <GemMouseY> at that time: a word.
+MouseYBefore = $70C0
+
+;; <GemButtons> before that change: a word.
+ButtonsBefore = $7096
+
+;; <GemClicks> before that change: a word.
+ClicksBefore = $6FEC
+
+;; How often the buttons have changed since a process was last told about the mouse: a word.
+ButtonChanges = $A848
+
+;; The buttons of the event that was taken last, for the process's answer: a word.
+AnsweredButtons = $70E0
+
+;; How many wait for more than one click. While there are none, a click isn't held back to see if another follows: a
+;; word.
+ClickWaiters = $6DD6
+
+;; The base page of the accessory that uses the third of <GemMemory::PROCESSES>: a long.
+FirstAccessory = $6F1A
+
+;; How many accessories have a <ProcessRecord> in memory of their own: a word.
+AccessoryCount = $6CE4
+
+;; Their base pages: longs.
+AccessoryPages = $6CBA
+
+;; Their memory, which starts with the <ProcessRecord>: longs.
+AccessoryRecords = $6CEE
+
+;; How many lines of the menu belong to accessories: a word.
+AccessoryNameCount = $6CE8
+
+;; The texts of these lines: longs.
+AccessoryNames = $6D0A
+
+;; The numbers of their processes: words.
+AccessoryOwners = $6E2C
+
+;; The object of the first of these lines in the menu's tree: a word.
+FirstAccessoryLine = $6CB8
+
+;; The message that the screen manager sends.
+ManagerMessage = $701A
+
+;; The number of the window on top, or -1: a word.
+TopWindow = $708C
+
+;; The address of <BorderObjects>: a long.
+BorderTree = $6E4A
+
+;; The tree of the window in hand, made for each anew (<WindowObject>).
+BorderObjects = $7262
+
+;; The address of <WindowObjects>: a long.
+WindowTree = $7066
+
+;; The windows as a tree, the lowest one first. Its root is the desktop, which is window 0.
+WindowObjects = $6F28
+
+;; Not 0 to draw no windows and send no messages about them: a word.
+StopsWindows = $6E26
+
+;; 1 when the window that is to come to the top wasn't covered by others: a word.
+WasUncovered = $6E3C
+
+;; The tree that the program wants to have behind the windows, or 0: a long.
+OwnDesktop = $6E38
+
+;; The object of that tree that drawing starts with: a word.
+OwnDesktopObject = $703A
+
+;; The title of the window in <BorderObjects>.
+TitleText = $6D68
+
+;; Its information line.
+InfoText = $6D92
+
+;; The interrupts that a click has to be followed by another in: a word.
+ClickTime = $6D62
+
+;; The number for that from `evnt_dclick`, 0 to 4: a word.
+ClickSpeed = $6DAE
+
+;; How many buttons' events the screen manager is to ignore, as <ShowMenuBar> has made them up: a word.
+SkippedClicks = $6CEA
+
+;; The tree of the menu, or 0 when there is none: a long.
+MenuTree = $705C
+
+;; Where the menu's titles are.
+MenuTitlesArea = $6E3E
+
+;; What the screen manager waits for with the mouse, as <EventKind::PLACE> has it: 0 for entering, a word, and then
+;; <MenuArea>.
+LeavesMenu = $6E62
+
+;; Where the mouse opens the menus.
+MenuArea = $6E64
+
+;; The number of the process that has shown the menu. <ShowMenuBar> writes a long, whose low word has the number, but
+;; <HandleMenuBar> reads the high word, which is 0.
+MenuProcess = $6FE8
+
+;; The object that is the first menu's box, behind which its lines are: a word.
+MenusObject = $6CE6
+
+;; Where a click belongs to <AreaOwner>.
+OwnedArea = $6C7E
+
+;; The process that gets the clicks in <OwnedArea>: a long.
+AreaOwner = $6FFC
+
+;; Not 0 while the mouse pointer is shown: a word.
+MouseIsShown = $707C
+
+;; <MouseIsShown> from before <TakePointer>: a word.
+WasMouseShown = $A84A
+
+;; How often the mouse pointer was hidden without being shown again: a word.
+MouseHides = $6E06
+
+;; <MouseHides> from before <TakePointer>: a word.
+MouseHidesBefore = $7082
+
+;; How many times <TakeMouse> was called without giving it back: a word.
+DialogDepth = $702A
+
+;; <MenuTree> from before <TakeMouse>: a long.
+MenuBefore = $6A7E
+
+;; <OwnedArea> from that time.
+OwnedAreaBefore = $6A82
+
+;; <MouseOwner> from that time, which nothing reads: a long.
+MouseOwnerBefore = $6A8A
+
+;; <KeyboardOwner> from that time: a long.
+KeyboardOwnerBefore = $6A8E
+
+;; The words that the VDI's calls answer with. The array goes on up to <VdiAnsweredPoints>.
+VdiAnswerWords = $6C56
+
+;; The keys Shift, Control and Alternate that are held, as the VDI's function 128 tells them: a word.
+ShiftKeysNow = $A822
+
+;; Not 0 while <PlayEvents> moves the mouse: a word.
+PlaysEvents = $6FF6
+
+;; The VDI's routine for the mouse's movements from before <PlayEvents>: a long.
+OldMoveRoutine = $7084
+
+;; <GemMouseX> at the start of <PlayEvents>, which nothing reads: a word.
+PlayStartX = $70E4
+
+;; <GemMouseY> at that time, which nothing reads either: a word.
+PlayStartY = $70E6
+
+;; The first <VisiblePiece> that isn't used: a long.
+FreePieces = $A796
+
+;; The place of a window as a <VisiblePiece>, for which <FindPieces> has <CutPieces> cut the lower windows. Its first
+;; long is only cleared.
+CoveringPiece = $6E56
+
+;; The place in <CoveringPiece>: the window's rectangle with its shadow.
+CoveringArea = $6E5A
+
+;; Not 0 while <KeepMouseShape> has the mouse pointer's shape: where it is in the VDI's memory, a long. The AES's
+;; `graf_mouse` ends <TakePointer> for its change, and sets the first byte alone meanwhile, to know that it has to take
+;; the pointer again.
+KeptMouseShape = $6C00
+
+;; What the AES's `rsrc_gaddr` has found: a long.
+FoundResource = $6A94
+
+;; The file selector's tree, <FileSelector>: a long.
+SelectorTree = $6F10
+
+;; Where the file selector is on the screen, with its frame.
+SelectorArea = $A7E4
+
+;; The drive that the file selector shows, 0 for A: a word.
+SelectorDrive = $6AEC
+
+;; How many names there is memory for in <SelectorNames>: a long.
+MostNames = $703C
+
+;; The address of the file selector's list: 16 bytes for each name, first a 7 for a folder and a space for a file, and
+;; then the name as <SplitFileName> makes it: a long.
+SelectorNames = $6D52
+
+;; The address of the path that can be typed in, the text of <FileSelector::PATH>: a long.
+SelectorPath = $6D8C
+
+;; The address of the pattern above the list, the text of <FileSelector::PATTERN>: a long.
+SelectorPattern = $6E4E
+
+;; The address of the name that was chosen, the text of <FileSelector::NAME>: a long.
+SelectorName = $6D58
+
+;; The number of the name in the list's first line: a word.
+FirstName = $7088
+
+;; The number of names in <SelectorNames>: a word.
+NameCount = $7038
+
+;; The address of the last path that could be read: a long.
+ShownPath = $6AE8
+
+;; The end of the path from the last `\` on, 40 bytes.
+PathEndText = $6AC0
+
+;; The pattern to go on with in another folder, with a `\` before it, 40 bytes.
+PatternWithSlash = $6A98
+
+;; The address of the file selector's memory for paths, and then the place 128 bytes behind it, which nothing uses: a
+;; long.
+SelectorMemory = $A844
+
+;; The address of what `Fsfirst` finds for the file selector: a long.
+SelectorMatch = $6DCA
+
+;; Not 0 until the file selector has read a folder for the first time, which leaves the name as the program has given
+;; it: a word.
+KeepsName = $7018
+
+;; Not 0 while the screen is that for graphics, <SetScreenKind>: a word.
+ShowsGraphics = $6E10
+
+;; The VDI's routine for the mouse's buttons from before the AES's: a long.
+OldButtonRoutine = $6DBA
+
+;; The VDI's routine for the mouse's movements from before the AES's: a long.
+OldMouseRoutine = $6E14
+
+;; What <VdiTrap> is given: the addresses of the arrays.
+VdiArrays = $6AEE
+
+;; The shape that <KeepMouseShape> has kept: 37 words.
+KeptShape = $6C04
+
+;; The program's stack pointer during <ButtonInterrupt> and <MoveInterrupt>: a long.
+MouseStack = $6B0A
+
+;; The program's stack pointer during <CountTick>: a long.
+TimerStack = $6B0E
+
+;; The cartridge's program to look at next, or 0: a long.
+CartridgeProgram = $7034
+
+;; Where <FindFirstCartridge> and <FindNextCartridge> put what they find: a long.
+CartridgeMatch = $6E46
+
+;; A copy of the text object that is drawn or typed in.
+FieldDetails = $70C4
+
+;; The <GlobalArray> of the program whose resource is worked on: a long.
+ResourceOwner = $6FF2
+
+;; The address of that resource: a long.
+ResourceNow = $A800
+
+;; The header of a resource file, to learn its size.
+HeaderRoom = $6DE2
+
+;; The message of <SendRedraw>.
+RedrawMessage = $7042
+
+;; How many pixels the bar of <DesktopDialog::FORMAT> gets longer for a track: a word.
+BarStep = $6BE2
+
+;; The width of the whole bar: a word.
+BarWidth = $6BE4
+
+;; The path of the file that <RenewDisk> opens, `A:\\X` for drive A.
+RenewedPath = $6BE6
+
+;; The drive of <RenewDisk>: a word.
+RenewedDrive = $6BEE
+
+;; <hdv_bpb> from before <RenewDisk>: a long.
+KeptParametersRoutine = $6BF0
+
+;; <hdv_mediach> from before <RenewDisk>: a long.
+KeptMediaRoutine = $6BF4
+
+;; <hdv_rw> from before <RenewDisk>: a long.
+KeptSectorsRoutine = $6BF8
+
+;; The return address of <AskBios> during the call: a long.
+AskBiosReturn = $6C4E
+
+;; The return address of <AskXbios> during the call: a long.
+AskXbiosReturn = $6C52
+
+;; The end of the stack for <ButtonInterrupt> and <MoveInterrupt>.
+MouseStackEnd = $6B7E
+
+;; The end of the stack for <CountTick>.
+TimerStackEnd = $6BDE
+
+;; The address of the copy of the ROM's resources, or 0 without memory for it: a long.
+ResourceMemory = $7002
+
+;; Where the AES's resource ends, from the start of <RomResources>: a word.
+AesResourceSize = $7064
+
+;; The length of the text of the ROM's DESKTOP.INF: a word.
+SettingsSize = $707E
+
+;; The size of the Desktop's resource: a word.
+DesktopResourceSize = $708E
+
+;; The address of the Desktop's resource: a long.
+DesktopResource = $7090
+
+;; 1 when the AES's resource was prepared: a word.
+IsAesResourceReady = $70E2
+
+;; 1 when the Desktop's resource was prepared: a word.
+IsDesktopResourceReady = $A818
+
+;; The address of the AES's resource: a long.
+AesResource = $A824
+
+;; The address of the text of the ROM's DESKTOP.INF: a long.
+RomSettings = $A840

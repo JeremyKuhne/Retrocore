@@ -84,7 +84,7 @@
     ClearMemory:
     move.w d1,[a0]+
     dbmi d0,ClearMemory
-    move.l #IgnoreButton,[ButtonRoutine]
+    move.l #IgnorePointer,[PointerRoutine]
     move.l #CountTick,[TickRoutine]
     move.l #DrawListedFile,[FileTextDrawing]
 

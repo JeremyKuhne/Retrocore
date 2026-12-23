@@ -9,8 +9,8 @@
 ;;
 
 ;; The routines that are called through <GemCalls>, by the places of their entries in it, as distances from its start.
-;; The table has two or more entries for some routines, and the calls use this one or that: where both have a name, that
-;; of the later one ends with 2.
+;; The table has two or more entries for some routines, and the calls use this one or that: where more than one has a
+;; name, those of the later ones end with 2 and 3.
 .enum GemCall
     ;; <CallVdiWithWord>.
     CallVdiWithWord = $000
@@ -110,40 +110,198 @@
     ShowDesktopAlert = $0DC
     ;; <FindResourceAndYield>.
     FindResourceAndYield = $0E0
+    ;; <ShowPlainText>.
+    ShowPlainText = $0E4
     ;; <ShowGemdosErrorAndYield>.
     ShowGemdosErrorAndYield = $0E8
     ;; <AskXbios>.
     AskXbios = $0EC
     ;; <AskBios>.
     AskBios = $0F0
+    ;; <ShowSystemAlert>.
+    ShowSystemAlert = $0F4
+    ;; <AskForMore>.
+    AskForMore = $0F8
+    ;; <FindProgramNumber>.
+    FindProgramNumber = $0FC
+    ;; <PlayEvents>.
+    PlayEvents = $100
+    ;; <RecordEvents>.
+    RecordEvents = $104
+    ;; <WaitForKey>.
+    WaitForKey = $108
+    ;; <WaitForPlace>.
+    WaitForPlace = $10C
+    ;; <WaitForMessage>.
+    WaitForMessage = $110
+    ;; <WaitForTime>.
+    WaitForTime = $114
     ;; <CopyText>.
     CopyText = $118
+    ;; <RegisterAccessory>.
+    RegisterAccessory = $11C
+    ;; <AddObject>.
+    AddObject = $120
+    ;; <RemoveObject>.
+    RemoveObject = $124
     ;; <DrawObjects>.
     DrawObjects = $128
+    ;; <FindObject>.
+    FindObject = $12C
     ;; <FindObjectPlace>.
     FindObjectPlace = $130
+    ;; <ReorderObject>.
+    ReorderObject = $134
+    ;; <EditField>.
+    EditField = $138
+    ;; <HandleDialogKey>.
+    HandleDialogKey = $13C
+    ;; <HandleDialogButton>.
+    HandleDialogButton = $140
+    ;; <DragRubberBox>.
+    DragRubberBox = $144
+    ;; <DragBox>.
+    DragBox = $148
+    ;; <MoveBox>.
+    MoveBox = $14C
+    ;; <WatchObject>.
+    WatchObject = $150
+    ;; <DragObject>.
+    DragObject = $154
+    ;; <TakePointer>.
+    TakePointer = $158
+    ;; <ReadMouseState>.
+    ReadMouseState = $15C
+    ;; <GetScrapPath>.
+    GetScrapPath = $160
+    ;; <SetScrapPath>.
+    SetScrapPath = $164
+    ;; <RunFileSelector>.
+    RunFileSelector = $168
+    ;; <CreateWindow>.
+    CreateWindow = $16C
+    ;; <OpenWindow>.
+    OpenWindow = $170
+    ;; <CloseWindow>.
+    CloseWindow = $174
+    ;; <DeleteWindow>.
+    DeleteWindow = $178
+    ;; <FindWindowAt>.
+    FindWindowAt = $17C
     ;; <LockScreen>.
     LockScreen = $180
+    ;; <ResetWindows>.
+    ResetWindows = $184
+    ;; <LoadResource>.
+    LoadResource = $188
+    ;; <SetResource>.
+    SetResource = $18C
+    ;; <FixObject>.
+    FixObject = $190
+    ;; <ReadProgramToRun>.
+    ReadProgramToRun = $194
     ;; <SetProgramToRun>.
     SetProgramToRun = $198
     ;; <GetDesktopText>.
     GetDesktopText = $19C
     ;; <PutDesktopText>.
     PutDesktopText = $1A0
+    ;; <FindProgramFile>.
+    FindProgramFile = $1A4
+    ;; <FindVariable>.
+    FindVariable = $1A8
     ;; <CopyWordsDown>.
     CopyWordsDown = $1AC
+    ;; <RunGemCall>.
+    RunGemCall = $1B0
+    ;; <ChooseSteps>.
+    ChooseSteps = $1B8
+    ;; <MoveBox>, again.
+    MoveBox2 = $1BC
+    ;; <DrawDottedCorners>.
+    DrawDottedCorners = $1C0
+    ;; <DrawDottedBox>.
+    DrawDottedBox = $1C4
+    ;; <DrawBoxes>.
+    DrawBoxes = $1C8
+    ;; <PrepareInverting>.
+    PrepareInverting = $1CC
+    ;; <GetObjectArea>.
+    GetObjectArea = $1D4
+    ;; <IsSameRectangle>.
+    IsSameRectangle = $1EC
+    ;; <HoldMouse>.
+    HoldMouse = $1F0
+    ;; <MeasureToMouse>.
+    MeasureToMouse = $200
+    ;; <HoldBox>.
+    HoldBox = $204
+    ;; <GetMousePlace>.
+    GetMousePlace = $218
+    ;; <KeepInRectangle>.
+    KeepInRectangle = $21C
+    ;; <GetObjectPlace>.
+    GetObjectPlace = $22C
+    ;; <DragBox>, again.
+    DragBox2 = $230
     ;; <ScaleRounded>.
     ScaleRounded = $234
     ;; <SetForm>.
     SetForm = $238
+    ;; <CallMfree>.
+    CallMfree = $240
+    ;; <MeasureScreen>.
+    MeasureScreen = $244
     ;; <MeasureText>.
     MeasureText = $24C
     ;; <CopyRectangle>.
     CopyRectangle = $250
+    ;; <GetDrawingArea>.
+    GetDrawingArea = $254
+    ;; <CallWithRequest>.
+    CallWithRequest = $258
+    ;; <TakeObjectDetails>.
+    TakeObjectDetails = $25C
+    ;; <IsInClip>.
+    IsInClip = $264
     ;; <CopyBytesDown>.
     CopyBytesDown = $268
+    ;; <SplitColors>.
+    SplitColors = $26C
+    ;; <DrawFrame>.
+    DrawFrame = $270
+    ;; <FillArea>.
+    FillArea = $274
+    ;; <FillTemplate>.
+    FillTemplate = $278
+    ;; <DrawTextIn>.
+    DrawTextIn = $27C
+    ;; <DrawIcon>.
+    DrawIcon = $280
+    ;; <CallOwnDrawing>.
+    CallOwnDrawing = $284
+    ;; <DrawStraightLine>.
+    DrawStraightLine = $288
+    ;; <FindParent>.
+    FindParent = $28C
+    ;; <FindObjectPlace>, again.
+    FindObjectPlace2 = $290
+    ;; <VisitObjects>.
+    VisitObjects = $294
     ;; <MakeRectangle>.
     MakeRectangle = $298
+    ;; <IsInRectangle>.
+    IsInRectangle = $29C
+    ;; <FindObjectBefore>.
+    FindObjectBefore = $2A0
+    ;; <RemoveObject>, again.
+    RemoveObject2 = $2A4
+    ;; <DrawObject>.
+    DrawObject = $2A8
+    ;; <SetFieldText>.
+    SetFieldText = $2AC
+    ;; <FindSelected>.
+    FindSelected = $2B0
     ;; <FindObjectAndYield>.
     FindObjectAndYield = $2B4
     ;; <IsOnIcon>.
@@ -340,10 +498,26 @@
     SplitPath = $434
     ;; <ShowProgressObject>.
     ShowProgressObject = $438
+    ;; <ShowDialogObject>.
+    ShowDialogObject = $43C
+    ;; <RedrawObject>.
+    RedrawObject = $440
     ;; <ClearSelection>.
     ClearSelection = $444
+    ;; <FormatWholeDisk>.
+    FormatWholeDisk = $448
+    ;; <CopyWholeDisk>.
+    CopyWholeDisk = $44C
+    ;; <AskXbios>, again.
+    AskXbios2 = $450
+    ;; <MoveBar>.
+    MoveBar = $454
+    ;; <TransferOrAsk>.
+    TransferOrAsk = $458
     ;; <GetLarger>.
     GetLarger = $45C
+    ;; <MarkBadCluster>.
+    MarkBadCluster = $460
     ;; <MeasureDisk>.
     MeasureDisk = $464
     ;; <StartListing>.
@@ -640,14 +814,160 @@
     CopyOnScreen = $6AC
     ;; <ScrollWindow>.
     ScrollWindow = $6B0
+    ;; <MarkEvent>.
+    MarkEvent = $6B4
+    ;; <AwaitOne>.
+    AwaitOne = $6B8
+    ;; <FindProcess>.
+    FindProcess = $6BC
+    ;; <SetFirstVdiAddress>.
+    SetFirstVdiAddress = $6C0
+    ;; <CallVdi>, again.
+    CallVdi2 = $6C4
+    ;; <GetSecondVdiAddress>.
+    GetSecondVdiAddress = $6C8
+    ;; <AddPendingCall>.
+    AddPendingCall = $6CC
     ;; <LockInterrupts>.
     LockInterrupts = $6D0
     ;; <UnlockInterrupts>.
     UnlockInterrupts = $6D4
+    ;; <UseQueue>.
+    UseQueue = $6D8
+    ;; <AwaitLock>.
+    AwaitLock = $6DC
+    ;; <TakeTypedKey>.
+    TakeTypedKey = $6E0
+    ;; <FinishEvent>.
+    FinishEvent = $6E4
+    ;; <AddEvent>.
+    AddEvent = $6E8
+    ;; <MatchButtons>.
+    MatchButtons = $6EC
+    ;; <DropEvent>.
+    DropEvent = $6F0
+    ;; <MakeProcessMemory>.
+    MakeProcessMemory = $6F4
+    ;; <LoadProgramFile>.
+    LoadProgramFile = $6F8
+    ;; <StartProcess>.
+    StartProcess = $6FC
+    ;; <LoadCartridgeAccessories>.
+    LoadCartridgeAccessories = $700
     ;; <CallDsetpath>.
     CallDsetpath = $704
+    ;; <LoadAccessory>.
+    LoadAccessory = $708
     ;; <PrepareProcess>.
     PrepareProcess = $70C
+    ;; <SendMessage>.
+    SendMessage = $710
+    ;; <BuildBorders>.
+    BuildBorders = $714
+    ;; <GetWindowPlace>.
+    GetWindowPlace = $718
+    ;; <SplitRectangle>.
+    SplitRectangle = $71C
+    ;; <DragCorner>.
+    DragCorner = $720
+    ;; <WaitTicks>.
+    WaitTicks = $724
+    ;; <SendWhenReleased>.
+    SendWhenReleased = $728
+    ;; <HandleWindowClick>.
+    HandleWindowClick = $72C
+    ;; <TrackMenu>.
+    TrackMenu = $730
+    ;; <TellMousePlace>.
+    TellMousePlace = $734
+    ;; <TellButtons>.
+    TellButtons = $738
+    ;; <GiveTopWindowMouse>.
+    GiveTopWindowMouse = $73C
+    ;; <HandleBorderClick>.
+    HandleBorderClick = $740
+    ;; <HandleMenuBar>.
+    HandleMenuBar = $744
+    ;; <KeepMouseShape>.
+    KeepMouseShape = $748
+    ;; <CallVdiWithWord>, again.
+    CallVdiWithWord2 = $74C
+    ;; <RestoreMouseShape>.
+    RestoreMouseShape = $750
+    ;; <GiveMouse>.
+    GiveMouse = $754
+    ;; <SaveContext>.
+    SaveContext = $758
+    ;; <AppendProcess>.
+    AppendProcess = $75C
+    ;; <RunPendingCalls>.
+    RunPendingCalls = $760
+    ;; <ReadKeyboard>.
+    ReadKeyboard = $764
+    ;; <RestoreContext>.
+    RestoreContext = $768
+    ;; <StartEvent>.
+    StartEvent = $76C
+    ;; <AwaitEvents>.
+    AwaitEvents = $770
+    ;; <TakeEvent>.
+    TakeEvent = $774
+    ;; <TellMouse>.
+    TellMouse = $778
+    ;; <TestPlace>.
+    TestPlace = $77C
+    ;; <CancelEvents>.
+    CancelEvents = $780
+    ;; <AnswerEvent>.
+    AnswerEvent = $784
+    ;; <TryLock>.
+    TryLock = $788
+    ;; <ParseAlertPart>.
+    ParseAlertPart = $78C
+    ;; <SetObjectPlace>.
+    SetObjectPlace = $790
+    ;; <ParseAlert>.
+    ParseAlert = $794
+    ;; <LayOutAlert>.
+    LayOutAlert = $798
+    ;; <SaveUnderDialog>.
+    SaveUnderDialog = $79C
+    ;; <RestoreUnderDialog>.
+    RestoreUnderDialog = $7A0
+    ;; <FindField>.
+    FindField = $7A4
+    ;; <GetObjectState>.
+    GetObjectState = $7A8
+    ;; <TakeMouse>.
+    TakeMouse = $7AC
+    ;; <DropKeys>.
+    DropKeys = $7B0
+    ;; <GrowBox>.
+    GrowBox = $7B4
+    ;; <ShrinkBox>.
+    ShrinkBox = $7B8
+    ;; <DrawDesktop>.
+    DrawDesktop = $7BC
+    ;; <RedrawWindows>.
+    RedrawWindows = $7C0
+    ;; <FindSystemText>.
+    FindSystemText = $7C4
+    ;; <ShowLines>.
+    ShowLines = $7C8
+    ;; <FindPathEnd>.
+    FindPathEnd = $7CC
+    ;; <ShowSelectorFolder>.
+    ShowSelectorFolder = $7D0
+    ;; <CallDgetpath>.
+    CallDgetpath = $7D4
+    ;; <GetMousePlace>, again.
+    GetMousePlace2 = $7D8
+    ;; <ReadSelectorFolder>.
+    ReadSelectorFolder = $7DC
+    ;; <SetSelectorText>.
+    SetSelectorText = $7E0
+    ;; <SortNames>.
+    SortNames = $7E4
     ;; <DisableInterrupts>.
     DisableInterrupts = $7E8
     ;; <TakeGemTrap>.
@@ -688,6 +1008,162 @@
     CloseGemScreen = $830
     ;; <GiveBackGemTrap>.
     GiveBackGemTrap = $834
+    ;; <GiveKey>.
+    GiveKey = $838
+    ;; <CountClickTime>.
+    CountClickTime = $83C
+    ;; <DrawPointerAt>.
+    DrawPointerAt = $840
+    ;; <MatchPlace>.
+    MatchPlace = $844
+    ;; <GetObjectArea>, again.
+    GetObjectArea2 = $848
+    ;; <CopyUnderMenu>.
+    CopyUnderMenu = $84C
+    ;; <SetMousePlace>.
+    SetMousePlace = $850
+    ;; <GetMouseButtons>.
+    GetMouseButtons = $854
+    ;; <ChangeSelected>.
+    ChangeSelected = $858
+    ;; <OpenMenu>.
+    OpenMenu = $85C
+    ;; <DrawStraightLine>, again.
+    DrawStraightLine2 = $860
+    ;; <SetProcessName>.
+    SetProcessName = $864
+    ;; <GetCharacterArea>.
+    GetCharacterArea = $868
+    ;; <IsInRanges>.
+    IsInRanges = $86C
+    ;; <FindPlace>.
+    FindPlace = $870
+    ;; <FillTemplate>, again.
+    FillTemplate2 = $874
+    ;; <GetTypedPart>.
+    GetTypedPart = $878
+    ;; <DrawFieldPart>.
+    DrawFieldPart = $87C
+    ;; <DeleteCharacter>.
+    DeleteCharacter = $880
+    ;; <IsAllowed>.
+    IsAllowed = $884
+    ;; <InsertCharacter>.
+    InsertCharacter = $888
+    ;; <FindInTemplate>.
+    FindInTemplate = $88C
+    ;; <IsProcess>.
+    IsProcess = $890
+    ;; <TakeProcessRecord>.
+    TakeProcessRecord = $894
+    ;; <PushStart>.
+    PushStart = $898
+    ;; <MoveQueueBytes>.
+    MoveQueueBytes = $89C
+    ;; <AttachResource>.
+    AttachResource = $8A0
+    ;; <FitResource>.
+    FitResource = $8A4
+    ;; <ScaleCoordinate>.
+    ScaleCoordinate = $8A8
+    ;; <GetResourceAddress>.
+    GetResourceAddress = $8AC
+    ;; <GetTableEntry>.
+    GetTableEntry = $8B0
+    ;; <FixPlace>.
+    FixPlace = $8B4
+    ;; <FixOne>.
+    FixOne = $8B8
+    ;; <ChooseOwner>.
+    ChooseOwner = $8BC
+    ;; <CallFseek>.
+    CallFseek = $8C0
+    ;; <FixTrees>.
+    FixTrees = $8C4
+    ;; <FixTexts>.
+    FixTexts = $8C8
+    ;; <FixKind>.
+    FixKind = $8CC
+    ;; <FixObjects>.
+    FixObjects = $8D0
+    ;; <ReadResource>.
+    ReadResource = $8D4
+    ;; <TakeTrapAndErrors>.
+    TakeTrapAndErrors = $8D8
+    ;; <SetScreenKind>.
+    SetScreenKind = $8DC
+    ;; <MakeMenuSave>.
+    MakeMenuSave = $8E0
+    ;; <ForceMouse>.
+    ForceMouse = $8E4
+    ;; <HideMouse>, again.
+    HideMouse3 = $8E8
+    ;; <DrawTitleObject>.
+    DrawTitleObject = $8EC
+    ;; <TryFile>.
+    TryFile = $8F0
+    ;; <FindPathEntry>.
+    FindPathEntry = $8F4
+    ;; <SwitchToText>.
+    SwitchToText = $8F8
+    ;; <RunCartridgeProgram>.
+    RunCartridgeProgram = $8FC
+    ;; <RunDesktop>.
+    RunDesktop = $900
+    ;; <RunProgramNow>.
+    RunProgramNow = $904
+    ;; <FindWindowPlace>.
+    FindWindowPlace = $908
+    ;; <AppendObject>.
+    AppendObject = $90C
+    ;; <PlaceBorder>.
+    PlaceBorder = $910
+    ;; <DrawInWindow>.
+    DrawInWindow = $914
+    ;; <DrawWindow>.
+    DrawWindow = $918
+    ;; <PlaceInBar>.
+    PlaceInBar = $91C
+    ;; <PlaceSlider>.
+    PlaceSlider = $920
+    ;; <ClearTree>.
+    ClearTree = $924
+    ;; <BuildBar>.
+    BuildBar = $928
+    ;; <UnitePieces>.
+    UnitePieces = $92C
+    ;; <CutAtLeft>.
+    CutAtLeft = $930
+    ;; <SendRedraw>.
+    SendRedraw = $934
+    ;; <SetWindowPlace>.
+    SetWindowPlace = $938
+    ;; <VisitObjects>, again.
+    VisitObjects2 = $93C
+    ;; <MoveOnScreen>.
+    MoveOnScreen = $940
+    ;; <TakePiece>.
+    TakePiece = $944
+    ;; <StartWindowRecord>.
+    StartWindowRecord = $948
+    ;; <ChangeWindow>.
+    ChangeWindow = $94C
+    ;; <ShowWindow>.
+    ShowWindow = $950
+    ;; <GetNextPiece>.
+    GetNextPiece = $954
+    ;; <GetMenuMemory>.
+    GetMenuMemory = $958
+    ;; <SetWindowText>.
+    SetWindowText = $95C
+    ;; <GiveUpLock>.
+    GiveUpLock = $960
+    ;; <MakePiece>.
+    MakePiece = $964
+    ;; <SplitPiece>.
+    SplitPiece = $968
+    ;; <NextCartridgeProgram>.
+    NextCartridgeProgram = $96C
 .endenum
 
 ;; Calls a routine through <GemCalls>, with its arguments on the stack.

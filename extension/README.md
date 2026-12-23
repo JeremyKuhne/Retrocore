@@ -4,7 +4,7 @@ Native Retrocore assembly highlighting, language features and source debugging o
 the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer and its
 Brazilian and Mexican clones, the Dragon 32, 64, 200 and 200-E, the Commodore PET 2001 and 4032, the Commodore VIC-20, the
 Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the Atari
-ST, Mega ST, STE and Mega STE, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the IMSAI 8080, the Ohio Scientific Model 400, the
+ST, Mega ST, STacy, STE and Mega STE, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the IMSAI 8080, the Ohio Scientific Model 400, the
 Kaypro II and 4, the Apple IIgs, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus and SE, the
 ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
 ROMs or debug session. Language features (errors as you type, go to definition,
@@ -182,8 +182,8 @@ Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, 
 Color Computer 2 and Color Computer 3, the CP 400, MX-1600, Color 64, CD-6809, Micro-SEP 1600 and Micro-SEP Model 3,
 the Dragon 32, Dragon 64, Tano Dragon 64, Dragon 200 and Dragon 200-E, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET
 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model
-A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the Atari ST, Mega ST, STE and Mega
-STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
+A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the Atari ST, Mega ST, STacy, STE
+and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus and SE, the ColecoVision, the Coleco
 Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is; the Altair and the IMSAI,
 which have no ROM, run empty RAM. **Debug: Select and Start Debugging** lists them too.
@@ -215,7 +215,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its
      cartridge port, and on the Dragon a `.dgn` or `.rom` one; on the ColecoVision and Adam, a cartridge in its slot; on the TI-99/4A, a standard, paged or
      Mini Memory board's `.rpk` or a ROM image of up to 8 KB in its cartridge port;
-   - on the Atari ST, Mega ST, STE and Mega STE, a GEMDOS program (`.prg`, `.app`, `.tos` or `.ttp`), which TOS starts from a
+   - on the Atari ST, Mega ST, STacy, STE and Mega STE, a GEMDOS program (`.prg`, `.app`, `.tos` or `.ttp`), which TOS starts from a
      disk built for it, or a cartridge (`.bin`, `.img` or `.rom`) in its port;
    - on the Apple II family, a source file on a fresh DOS 3.3 disk, which boots and
      runs it.
@@ -1343,15 +1343,21 @@ and out and a disk CP/M has changed is saved back to its image.
 
 - `ramKilobytes`: 1 to 64 from `$0000` (64 by default);
 - `switches`: the front panel's 16 switches, whose high 8 `IN $FF` reads;
-- `baudRate`: the SIO 2's, 9600 by default;
+- `baudRate`: the SIO 2's and the MIO's, 9600 by default;
 - `upperCase`: caps lock, so letters type as capitals, as IMSAI's BASICs need;
 - `disks`: up to four images for the FIF floppy system, `.dsk`, `.img`, IMD, DMK or Teledisk;
 - `diskController`: fits the FIF without a disk;
 - `command`: a command typed at the first CP/M prompt that stays a second with the disks idle, such as a program's name;
+- `memoryProtection`: RAM 4A boards, whose 1 KB blocks a program protects;
+- `priorityInterrupts`: the PIC-8, with `interruptLevels` and `clockIntervals` for its jumpers;
+- `mio`: the MIO, `second` beside the SIO 2 or `terminal` in its place, with a `cassette` (`.tap`), `cassetteBitRate` and
+  `fastCassette`;
+- `linePrinter`: the LIF and a printer;
 - `floppyFirmware`: a 2 KB file to run as the FIF's firmware, in place of the SDK's build from source (`sdkRoms` names
   another folder of sources).
 
-A launch with a disk in drive 0 and no program boots it, such as CP/M or IMDOS. The drives are in Retro Devices.
+A launch with a disk in drive 0 and no program boots it, such as CP/M or IMDOS. The drives, the cassette and
+the printer are in Retro Devices.
 
 The IMSAI has no ROM. A program (`source` or `program`, loaded at `$0100` by default) starts there; one that uses the
 terminal sets up the SIO 2's first 8251 (`$4E`, then `$27`, to port `$03`) and talks to the terminal through ports `$02` and `$03`. The
@@ -1484,7 +1490,7 @@ for what is emulated.
 ## Debugging on the Atari ST
 
 `"machine": "atarist"` debugs an Atari ST's 68000, with its keyboard's HD6301 as a second thread, on MAME's
-dumps of TOS and the keyboard's firmware. `model` picks the ST, the Mega ST, the STE or the Mega STE, `tos` the version of TOS,
+dumps of TOS and the keyboard's firmware. `model` picks the ST, the Mega ST, the STacy, the STE or the Mega STE, `tos` the version of TOS,
 `ramKilobytes` the memory, `monitor` the color or monochrome screen, `disks` the images in drives A and B, and
 `cartridge` a ROM in the cartridge port. `executable` starts a GEMDOS program from a disk built for it, stopping
 at its first instruction with its symbols' names, with `programFiles` beside it and a `commandLine`.

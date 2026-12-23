@@ -132,6 +132,14 @@ internal static class MachineCatalog
         new("Local network", "network", "Reaches the network's Altos set to this, and ContrAlto's"),
     ], "none");
 
+    // The Alto's Trident controller and drives.
+    private static readonly MachineChoice s_altoTridents = new("tridentDrives", "Trident disks",
+    [
+        new("None", 0, "No Trident controller"),
+        new("One drive", 1, "For a T-80 or T-300 pack, 76 or 289 MB"),
+        new("Two drives", 2, "Each for a T-80 or T-300 pack"),
+    ], 0);
+
     // The ColecoVision's video standard, which picks the video chip and OS7, and its sound.
     private static readonly MachineChoice s_colecoVideo = new("video", "Video",
     [
@@ -373,6 +381,16 @@ internal static class MachineCatalog
         new("Color", "color", "The SC1224: 320x200 in 16 colors and 640x200 in 4"),
         new("Monochrome", "monochrome", "The SM124: 640x400 in black and white"),
     ], "color");
+
+    private static readonly MachineChoice s_stacyTos = new("tos", "TOS",
+        [new("1.04", "1.04", "April 1989")], "1.04");
+
+    private static readonly MachineChoice s_stacyRam = new("ramKilobytes", "Memory",
+        [new("1 MB", 1024), new("2 MB", 2048), new("4 MB", 4096)], 1024);
+
+    private static readonly MachineChoice s_stacyMonitor = new("monitor", "Monitor",
+        [new("Its own panel", "monochrome", "640 by 400"), new("Color, on its port", "color", "320 by 200 and 640 by 200")],
+        "monochrome");
 
     private static readonly MachineChoice s_stSound = new("sound", "Sound",
         [new("On", "speaker", "The YM2149 through the monitor's speaker"), new("Off", "off")], "speaker");
@@ -650,6 +668,8 @@ internal static class MachineCatalog
             Options(("machine", "atarist")), [s_stTos, s_stRam, s_stMonitor, s_stSound]),
         new("megast", "Atari Mega ST", "The ST of 1987 with the blitter, a clock and 2 or 4 MB",
             Options(("machine", "atarist"), ("model", "megast")), [s_megaStTos, s_megaStRam, s_stMonitor, s_stSound]),
+        new("stacy", "Atari STacy", "The portable ST of 1989 with an LCD panel, a trackball, a clock and 1, 2 or 4 MB",
+            Options(("machine", "atarist"), ("model", "stacy")), [s_stacyTos, s_stacyRam, s_stacyMonitor, s_stSound]),
         new("atariste", "Atari STE", "The ST of 1989 with 4096 colors, scrolling, sampled sound in stereo and the blitter",
             Options(("machine", "atarist"), ("model", "ste")), [s_steTos, s_steRam, s_stMonitor, s_steSound]),
         new("megaste", "Atari Mega STE", "The STE of 1991 at 8 or 16 MHz with a cache, a clock, more serial ports and high-density drives",
@@ -747,7 +767,7 @@ internal static class MachineCatalog
             Options(("machine", "adam")), [s_adamExpander, s_adamSound]),
         new("alto", "Xerox Alto II",
             "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and Diablo disk drives",
-            Options(("machine", "alto")), [s_altoDrives, s_altoControlStore, s_altoEthernet]),
+            Options(("machine", "alto")), [s_altoDrives, s_altoTridents, s_altoControlStore, s_altoEthernet]),
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
             Options(("machine", "ti99-4a")),
@@ -826,6 +846,7 @@ internal static class MachineCatalog
         ["atari130xe"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
         ["atarist"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["megast"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
+        ["stacy"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["atariste"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["megaste"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["altair"] = new(["dsk"], [], [], []),
@@ -1270,6 +1291,13 @@ internal static class MachineCatalog
             changed.Remove("memoryExpansion");
         }
 
+        // The Alto's Trident drives take their packs with them too.
+        if (choice.Option == "tridentDrives" && value is int drives && changed["hardDisks"] is JsonArray packs)
+        {
+            while (packs.Count > drives) { packs.RemoveAt(packs.Count - 1); }
+            if (packs.Count == 0) { changed.Remove("hardDisks"); }
+        }
+
         if (Equals(value, Implied(choice, changed)))
         {
             changed.Remove(choice.Option);
@@ -1324,7 +1352,8 @@ internal static class MachineCatalog
     /// <returns>
     ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, a
     ///  TI-99/4A's P-Code card its memory expansion, a Macintosh's second disk its external drive and its third the
-    ///  upper one, an Atari cartridge takes BASIC's place, and an executable leaves an XL's or XE's built-in BASIC off.
+    ///  upper one, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place, and an executable leaves
+    ///  an XL's or XE's built-in BASIC off.
     /// </returns>
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {
@@ -1333,6 +1362,7 @@ internal static class MachineCatalog
         if (choice.Option == "memoryExpansion" && HasPcodeCard(configuration)) { return true; }
         if (choice.Option == "externalDrive" && NamesDisks(configuration, 2)) { return true; }
         if (choice.Option == "upperDrive" && NamesDisks(configuration, 3)) { return true; }
+        if (choice.Option == "tridentDrives" && configuration["hardDisks"] is JsonArray packs) { return packs.Count; }
 
         bool basicOff = choice.Option == "basicCartridge"
             && (Text(configuration["cartridge"]) is not null

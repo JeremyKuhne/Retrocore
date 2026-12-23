@@ -18,6 +18,7 @@ namespace Retrocore.Machines.Alto;
 ///   (<see cref="AltoDiskController"/>) wakes the disk sector and word tasks and answers their functions, for two
 ///   Diablo Model 31 drives or a Model 44. The Ethernet board (<see cref="AltoEthernet"/>) is fitted when the machine
 ///   is given a host address; without it the Ethernet task's functions read all ones onto the bus and change nothing.
+///   The Trident controller (<see cref="TridentController"/>) and its drives are fitted when the machine is given any.
 ///  </para>
 ///  <para>
 ///   The control store is the 2K ROM configuration unless the machine is made with another: ROM0, ROM1 with the Mesa
@@ -45,18 +46,30 @@ public sealed partial class AltoMachine : IAltoEngineHost
     /// <param name="hostAddress">
     ///  The Ethernet board's host address, 1 to 254, or <see langword="null"/> for a machine without the board.
     /// </param>
+    /// <param name="tridentDrives">
+    ///  The Trident drives, up to 8, or 0 for a machine without the Trident controller.
+    /// </param>
     public AltoMachine(
         bool extendedMemory = true,
         DiabloModel? diskModel = null,
         AltoControlStoreConfiguration controlStore = AltoControlStoreConfiguration.TwoKRom,
-        int? hostAddress = null)
+        int? hostAddress = null,
+        int tridentDrives = 0)
     {
         Disk = new AltoDiskController(diskModel);
         Ethernet = hostAddress is { } address ? new AltoEthernet(address) : null;
+        Trident = tridentDrives == 0 ? null : new TridentController(tridentDrives);
         Memory = new AltoMemory(extendedMemory);
         (uint[] rom0, ushort[] constants, _) = s_sdkMicrocode.Value;
         uint[] rom1 = controlStore == AltoControlStoreConfiguration.TwoKRom ? s_sdkRom1.Value : [];
         Engine = new AltoEngine<AltoMachine>(controlStore, rom0, rom1, constants, this);
+        if (Trident is not null)
+        {
+            // The board says when either task runs (KTSKACT, sheet 7), which makes them the two more that a control RAM
+            // board can take as RAM-related (section 8.1).
+            Engine.RamRelatedTasks |= (1 << AltoTasks.TridentOutput) | (1 << AltoTasks.TridentInput);
+        }
+
         for (int word = 0; word < AltoKeyboard.Words; word++)
         {
             int keyboardWord = word;
@@ -110,8 +123,14 @@ public sealed partial class AltoMachine : IAltoEngineHost
     /// </summary>
     public AltoEthernet? Ethernet { get; }
 
+    /// <summary>
+    ///  Gets the Trident disk controller, or <see langword="null"/> without one.
+    /// </summary>
+    public TridentController? Trident { get; }
+
     /// <inheritdoc/>
-    public ushort WakeupRequests => (ushort)(Display.Wakeups | Disk.Wakeups | (Ethernet?.Wakeups ?? 0));
+    public ushort WakeupRequests =>
+        (ushort)(Display.Wakeups | Disk.Wakeups | (Ethernet?.Wakeups ?? 0) | (Trident?.Wakeups ?? 0));
 
     /// <inheritdoc/>
     public int MouseBits => Mouse.Read();
@@ -127,6 +146,7 @@ public sealed partial class AltoMachine : IAltoEngineHost
         _bootRequested = false;
         Disk.Reset();
         Ethernet?.Reset();
+        Trident?.Reset();
         Engine.Reset();
     }
 
@@ -151,6 +171,7 @@ public sealed partial class AltoMachine : IAltoEngineHost
         }
 
         Disk.Step();
+        Trident?.Step();
         Keyboard.Tick();
         if (_bootRequested)
         {
@@ -192,6 +213,11 @@ public sealed partial class AltoMachine : IAltoEngineHost
             return Disk.ReadBus(functions);
         }
 
+        if (IsTridentTask(functions.Task))
+        {
+            return Trident?.ReadBus(functions) ?? 0xFFFF;
+        }
+
         return Ethernet is { } ethernet && IsEthernetTask(functions.Task) ? ethernet.ReadBus(functions) : (ushort)0xFFFF;
     }
 
@@ -200,6 +226,7 @@ public sealed partial class AltoMachine : IAltoEngineHost
     {
         AltoTasks.DiskSector or AltoTasks.DiskWord => Disk.NextModifier(functions),
         AltoTasks.Ethernet => Ethernet?.NextModifier(functions) ?? 0,
+        AltoTasks.TridentOutput or AltoTasks.TridentInput => 0,
         _ => Display.NextModifier(functions, bus)
     };
 
@@ -216,8 +243,17 @@ public sealed partial class AltoMachine : IAltoEngineHost
         {
             Disk.Execute(functions, bus);
         }
+        else if (IsTridentTask(functions.Task))
+        {
+            Trident?.Execute(functions, bus);
+        }
         else if (IsEthernetTask(functions.Task))
         {
+            if (functions.Task == AltoTasks.Emulator && functions.Function1 == AltoFunction1.StartFunction)
+            {
+                Trident?.StartIo(bus);
+            }
+
             if (Ethernet is { } ethernet)
             {
                 ethernet.Execute(functions, bus);
@@ -234,6 +270,8 @@ public sealed partial class AltoMachine : IAltoEngineHost
 
     // The Ethernet board answers its own task, and the emulator's STARTF and RSNF.
     private static bool IsEthernetTask(int task) => task is AltoTasks.Ethernet or AltoTasks.Emulator;
+
+    private static bool IsTridentTask(int task) => task is AltoTasks.TridentOutput or AltoTasks.TridentInput;
 
     private static bool IsDiskTask(int task) => task is AltoTasks.DiskSector or AltoTasks.DiskWord;
 

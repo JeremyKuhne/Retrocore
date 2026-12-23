@@ -270,6 +270,7 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
                 ? "A removable and a fixed 5 MB pack, .dsk images; the boot button boots the removable one's."
                 : "Removable 2.5 MB packs, .dsk images; the boot button boots drive 0's.",
             [.. _machine.Disk.Drives.Select(drive => drive.Id)]),
+        TridentRow(),
         EthernetRow()
     ];
 
@@ -290,6 +291,20 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
 
         return new HardwareRow("microcode", "Microcode", value, detail);
     }
+
+    private HardwareRow TridentRow() => _machine.Trident is { } trident
+        ? new(
+            "trident",
+            "Trident disks",
+            trident.Drives.Length == 1 ? "One drive" : $"{trident.Drives.Length} drives",
+            "The Trident controller, for T-80 (.dsk80) and T-300 (.dsk300) packs. TFU, Xerox's utility for them, wants the "
+                + "Ethernet board too.",
+            [.. trident.Drives.Select(drive => drive.Id)])
+        : new(
+            "trident",
+            "Trident disks",
+            "None",
+            "The launch's tridentDrives option fits the controller and its drives.");
 
     private HardwareRow EthernetRow() => _machine.Ethernet is { } board
         ? new(

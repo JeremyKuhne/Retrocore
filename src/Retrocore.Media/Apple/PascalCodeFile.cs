@@ -65,6 +65,11 @@ public sealed class PascalCodeFile
             throw new InvalidDataException("A code file starts with its 512-byte segment dictionary.");
         }
 
+        if (PSystemCodeFile.IsCodeFile(data))
+        {
+            throw new InvalidDataException("This code file is of the p-System's version IV.0, not of Apple Pascal.");
+        }
+
         List<PascalSegment> segments = [];
         for (int slot = 0; slot < Slots; slot++)
         {

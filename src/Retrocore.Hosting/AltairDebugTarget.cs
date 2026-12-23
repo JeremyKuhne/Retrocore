@@ -129,12 +129,9 @@ internal sealed partial class AltairDebugTarget
 
         if (args.String("cassette") is { } tape)
         {
-            if (target._machine.Bus.Cassette is null)
-            {
-                throw new ArgumentException("A cassette needs the 88-ACR cassette interface.");
-            }
-
-            target.Insert(tape);
+            S100CassetteMedia.Insert(
+                target._machine.Bus.Cassette ?? throw new ArgumentException("A cassette needs the 88-ACR cassette interface."),
+                tape);
         }
 
         return target;
@@ -491,15 +488,11 @@ internal sealed partial class AltairDebugTarget
             case (AltairDiskDrive drive, "writeProtect"):
                 drive.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
                 break;
-            case (AltairCassette, "insert"):
-                Insert(path ?? throw new ArgumentException("path is required."));
+            case (AltairCassette cassette, "insert"):
+                S100CassetteMedia.Insert(cassette, path ?? throw new ArgumentException("path is required."));
                 break;
             case (AltairCassette cassette, "record"):
-                // The recording's file is written blank first, so a bad path leaves the tape in the recorder.
-                AltairTape blank = new();
-                string full = TapeMedia.Record(path, blank, new AltairTapeCodec(), args.Bool("new") == true, MediaActions.Authorized(args));
-                cassette.Eject();
-                cassette.Record(blank, full);
+                S100CassetteMedia.Record(cassette, args);
                 break;
             case (AltairCassette cassette, "eject"):
                 cassette.Eject();
@@ -635,20 +628,6 @@ internal sealed partial class AltairDebugTarget
         MediaActions.Register(disk, full, codec, bytes);
     }
 
-    // The new tape is read before the one in the recorder comes out, so a file that cannot be read leaves it in.
-    private void Insert(string path)
-    {
-        string full = Path.GetFullPath(path);
-        AltairCassette drive = _machine.Bus.Cassette
-            ?? throw new InvalidOperationException("This Altair has no 88-ACR.");
-
-        byte[] bytes = File.ReadAllBytes(full);
-        AltairTape tape = new(bytes);
-        MediaActions.Register(tape, full, new AltairTapeCodec(), bytes);
-        drive.Eject();
-        drive.Play(tape, full);
-    }
-
     private JsonObject MediaState()
     {
         JsonArray disks = Drives.Select(drive => (JsonNode)new JsonObject
@@ -661,16 +640,7 @@ internal sealed partial class AltairDebugTarget
             ["selected"] = drive.Head.Selected
         }).ToJsonArray();
 
-        if (_machine.Bus.Cassette is not { } tape) { return new JsonObject { ["cassette"] = null, ["disks"] = disks }; }
-        JsonObject cassette = new()
-        {
-            ["path"] = tape.Media?.Label,
-            ["recording"] = tape.Transport.Mode == TapeMode.Recording,
-            ["motor"] = tape.Transport.Motor,
-            ["atEnd"] = tape.AtEnd
-        };
-
-        return new JsonObject { ["cassette"] = cassette, ["disks"] = disks };
+        return new JsonObject { ["cassette"] = S100CassetteMedia.State(_machine.Bus.Cassette), ["disks"] = disks };
     }
 
     private JsonObject VideoObject() => new JsonObject

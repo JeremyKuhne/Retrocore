@@ -229,6 +229,7 @@ public static class TextConversion
         "ProDOS" or "SOS" => TextFamily.ProDos,
         "Apple Pascal" => TextFamily.Pascal,
         "Alto" => TextFamily.Alto,
+        "FAT12" or "FAT16" => TextFamily.Gemdos,
         _ when FilePreview.IsModel100(fileSystem) => TextFamily.Model100,
         _ when FilePreview.IsRsDos(fileSystem) => TextFamily.RsDos,
         _ when FilePreview.IsLevel2(fileSystem) => TextFamily.Ldos,
@@ -362,7 +363,7 @@ public static class TextConversion
         bool apple = family is TextFamily.Dos or TextFamily.ProDos;
         if (!apple && family != TextFamily.Alto && EndsWith(name, ".TEXT")) { name = $"{name[..^".TEXT".Length]}.TXT"; }
         if (family == TextFamily.Model100) { name = Path.ChangeExtension(name, ".DO"); }
-        string lineEnd = family is TextFamily.Cpm or TextFamily.Model100 ? "\r\n" : "\r";
+        string lineEnd = family is TextFamily.Cpm or TextFamily.Model100 or TextFamily.Gemdos ? "\r\n" : "\r";
         byte[] stored = Encoding.ASCII.GetBytes(text.Replace("\n", lineEnd, StringComparison.Ordinal));
         if (family == TextFamily.Dos)
         {

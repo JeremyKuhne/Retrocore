@@ -486,6 +486,12 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
 
         int hostF1 = f1 == AltoFunction1.Block || (f1 >= 8 && f1 >= FirstHostFunction1(emulator, ramRelated)) ? f1 : 0;
         int hostF2 = !emulator && f2 >= 8 ? f2 : 0;
+        if (storesMd && !constant && bs == AltoBusSource.None)
+        {
+            hostBusSource = bs;
+            hostF2 = f2;
+        }
+
         AltoTaskFunctions functions = new(task, hostBusSource, hostF1, hostF2);
 
         // The bus: the AND of every source gated to it (2.1, 2.2). The constant ROM is gated by F1 or F2 = 7 and by

@@ -60,6 +60,7 @@
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsMemory\*.asm" Link="Sdk\Roms\System\Apple2gsMemory\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsAppleTalk\*.asm" Link="Sdk\Roms\System\Apple2gsAppleTalk\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsSound\*.asm" Link="Sdk\Roms\System\Apple2gsSound\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsToolbox\*.asm" Link="Sdk\Roms\System\Apple2gsToolbox\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsAdb\*.asm" Link="Sdk\Roms\System\Apple2gsAdb\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsFirmware\*.asm" Link="Sdk\Roms\System\Apple2gsFirmware\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsFunctions\*.asm" Link="Sdk\Roms\System\Apple2gsFunctions\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

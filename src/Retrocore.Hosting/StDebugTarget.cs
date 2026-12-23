@@ -12,7 +12,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs an Atari ST, Mega ST, STE or Mega STE: its 68000 and memory, the screen, the keyboard, the mouse and
+///  Debugs an Atari ST, Mega ST, STacy, STE or Mega STE: its 68000 and memory, the screen, the keyboard, the mouse and
 ///  joysticks, the floppy and hard disks, and the printer, serial and MIDI ports.
 /// </summary>
 /// <remarks>
@@ -356,9 +356,10 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
                 "model",
                 "Model",
                 _machine.Model.Name,
-                "The launch's model option: st, Atari's 520ST or 1040ST, megast, the Mega ST, ste, the 520STE or "
-                    + "1040STE, or megaste, the Mega STE. A 68000 at 8 MHz, or on the Mega STE at 16 too, with the "
-                    + "GLUE, the memory controller, the Shifter and the DMA chip, and on all but the ST the blitter."),
+                "The launch's model option: st, Atari's 520ST or 1040ST, megast, the Mega ST, stacy, the portable "
+                    + "STacy, ste, the 520STE or 1040STE, or megaste, the Mega STE. A 68000 at 8 MHz, or on the Mega "
+                    + "STE at 16 too, with the GLUE, the memory controller, the Shifter and the DMA chip, and on all "
+                    + "but the ST and STacy the blitter."),
             new(
                 "rom",
                 "ROM",
@@ -372,18 +373,24 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
                 $"{_machine.Bus.MemoryController.Ram.Length / 1024} KB",
                 "RAM, which the screen is read from too. The launch's ramKilobytes option: 512 (the 520ST or 520STE), "
                     + "1024 (the 1040ST or 1040STE), 2048 or 4096, on the Mega ST the last two and on the "
-                    + "Mega STE all but the first."),
+                    + "STacy and Mega STE all but the first."),
             new(
                 "monitor",
                 "Monitor",
-                _monitor == StMonitor.Monochrome ? "SM124, monochrome" : "SC1224, color",
-                "The launch's monitor option: color, for 320 by 200 and 640 by 200, or monochrome, for 640 by 400. The "
-                    + "ST looks at which is plugged in as it starts."),
+                (_machine.Bus.Lcd, _monitor) switch
+                {
+                    (not null, _) => "The LCD panel, monochrome",
+                    (_, StMonitor.Monochrome) => "SM124, monochrome",
+                    _ => "SC1224, color"
+                },
+                "The launch's monitor option: color, for 320 by 200 and 640 by 200, or monochrome, for 640 by 400, "
+                    + "which is the STacy's own panel. The ST looks at which it has as it starts."),
             new(
                 "chips",
                 "Peripherals",
                 "An MK68901, a YM2149, a WD1772, two 6850s"
                     + $"{(_machine.Bus.Clock is null ? "" : ", an RP5C15 clock")}"
+                    + $"{(_machine.Bus.Lcd is null ? "" : ", a SHADOW LCD controller")}"
                     + $"{(_machine.Bus.SerialController is null ? "" : ", a Z8530")} and the keyboard's HD6301",
                 "The 68901 gathers the interrupts and has the timers and the serial port; the YM2149 has the sound, "
                     + "the drive selects and the printer port; the 6850s talk to the keyboard and the MIDI ports."),

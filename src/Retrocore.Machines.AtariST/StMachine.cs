@@ -10,7 +10,7 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.AtariST;
 
 /// <summary>
-///  An Atari ST, Mega ST, STE or Mega STE: the 68000 on the <see cref="StBus"/>, with its memory, video, sound,
+///  An Atari ST, Mega ST, STacy, STE or Mega STE: the 68000 on the <see cref="StBus"/>, with its memory, video, sound,
 ///  keyboard and floppy disk drives.
 /// </summary>
 /// <remarks>

@@ -205,6 +205,15 @@ ROM 01's tool set 9, for the keyboard, the mouse and other devices of the bus, i
 has the interrupt handlers for the devices' answers too, and the reset that gives the microcontroller the Control
 Panel's settings. [Its log](conversions/Apple2gsAdb.md) lists what the calls do that the documents do not say.
 
+## The Toolbox in bank $FE
+
+The rest of ROM 01's Toolbox is
+[`Apple2gsToolbox.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsToolbox.asm), all of bank `$FE`: the Tool
+Locator, which every call goes through, QuickDraw II, the Desk Manager, the Event Manager, and the Miscellaneous,
+Integer Math, SANE and Text tool sets. The functions have the names of the *Toolbox Reference*, and the debugger shows
+them in a program's call. [Its log](conversions/Apple2gsToolbox.md) lists what the calls do that the documents do not
+say, Apple's bugs, and which of them ROM 03 corrected.
+
 ## The slots' pages
 
 ROM 01's pages of slots 4 to 7 have their source too,
@@ -236,8 +245,7 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 
 ## What is not there yet
 
-- The source of ROM 01's bank `$FE`, and of what is not AppleSoft, the Monitor or the 80-column firmware in ROMs 00 and
-  03. ROM 01's bank `$FF` is complete.
+- The source of what is not AppleSoft, the Monitor or the 80-column firmware in ROMs 00 and 03. ROM 01's is complete.
 - Other machines on an AppleTalk network.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
 - The 3.5 controller with Apple's firmware, whose drives have the disk port's names, from **Add Card**.

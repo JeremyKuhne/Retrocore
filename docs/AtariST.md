@@ -1,22 +1,23 @@
 # The Atari ST
 
 Retrocore's Atari ST is [`StMachine`](../src/Retrocore.Machines.AtariST/StMachine.cs): Atari's 520ST and 1040ST of 1985
-and 1986, Mega ST of 1987, STE of 1989 and Mega STE of 1991, a 68000 at 8 MHz with 512 KB to 4 MB of memory, and TOS and
-its GEM desktop in ROM. It has the ST's screens, 320 by 200 in 16 colors, 640 by 200 in 4 and 640 by 400 in black and
-white; its YM2149 sound chip; a keyboard whose own microcomputer runs Atari's firmware; a mouse and two joysticks; two
-3½-inch floppy drives; and printer, serial and MIDI ports. The Mega ST adds the blitter, which moves blocks of the
-screen, and a clock, and the [STE](#the-ste) the blitter, 4096 colors, scrolling, sampled sound and two more controller
-ports. The [Mega STE](#the-mega-ste) runs at 16 MHz too. This guide covers launching it, using it and what debugging it
-shows. [The plan](backlog/AtariST.md) has how the machine was worked out from Atari's documents, and the models that
-come next.
+and 1986, Mega ST of 1987, STacy and STE of 1989 and Mega STE of 1991, a 68000 at 8 MHz with 512 KB to 4 MB of memory,
+and TOS and its GEM desktop in ROM. It has the ST's screens, 320 by 200 in 16 colors, 640 by 200 in 4 and 640 by 400 in
+black and white; its YM2149 sound chip; a keyboard whose own microcomputer runs Atari's firmware; a mouse and two
+joysticks; two 3½-inch floppy drives; and printer, serial and MIDI ports. The Mega ST adds the blitter, which moves
+blocks of the screen, and a clock, the portable [STacy](#the-stacy) a clock and an LCD panel, and the [STE](#the-ste)
+the blitter, 4096 colors, scrolling, sampled sound and two more controller ports. The [Mega STE](#the-mega-ste) runs at
+16 MHz too. This guide covers launching it, using it and what debugging it shows. [The plan](backlog/AtariST.md) has how
+the machine was worked out from Atari's documents, and the models that come next.
 
 ## Launching
 
 **Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list the **Atari ST**, the **Atari Mega
-ST**, the **Atari STE** and the **Atari Mega STE**, which start as they are or with a disk image in drive A. The desktop
-app's **Open a Disk or Game** starts an Atari ST with an `.st` or `.msa` disk. A launch configuration has `"machine":
-"atarist"`, with `"model": "megast"` for the Mega ST, `"ste"` for the STE or `"megaste"` for the Mega STE, and a
-project's target is `atarist`, `megast`, `atariste` or `megaste`, with `68000` as its CPU.
+ST**, the **Atari STacy**, the **Atari STE** and the **Atari Mega STE**, which start as they are or with a disk image in
+drive A. The desktop app's **Open a Disk or Game** starts an Atari ST with an `.st` or `.msa` disk. A launch
+configuration has `"machine": "atarist"`, with `"model": "megast"` for the Mega ST, `"stacy"` for the STacy, `"ste"` for
+the STE or `"megaste"` for the Mega STE, and a project's target is `atarist`, `megast`, `stacy`, `atariste` or
+`megaste`, with `68000` as its CPU.
 
 The ROMs are those of MAME's `st` set, unzipped: `tos100.bin`, `tos102.bin` or `tos104.bin`, TOS's, and `keyboard.u1`,
 the keyboard's. They come from the folder `romDirectory` names, else `RETROCORE_ATARIST_ROMS`, else the cache's
@@ -27,11 +28,11 @@ yet, so a launch needs them.
 
 | Option | What it does |
 | --- | --- |
-| `model` | `st` (the default), `megast`, `ste` or `megaste`. |
-| `tos` | The version of TOS, the United States one: `1.00`, `1.02` or `1.04` (the default). The Mega ST takes the last two, the STE `1.06` or `1.62` (its default), and the Mega STE `2.05` or `2.06` (its default). |
-| `ramKilobytes` | The memory: 512, as in the 520ST, 1024, as in the 1040ST and 1040STE (the default), 2048 or 4096; on the Mega ST, 2048 (the default) or 4096; on the Mega STE, 1024, 2048 (the default) or 4096. |
-| `time` | The Mega ST's and Mega STE's clock's time to start at, as an ISO 8601 date and time; the host's by default. |
-| `monitor` | `color` (the default), for the low and medium resolutions, or `monochrome`, for the high one. TOS reads which it is as it starts, so a change restarts the machine. |
+| `model` | `st` (the default), `megast`, `stacy`, `ste` or `megaste`. |
+| `tos` | The version of TOS, the United States one: `1.00`, `1.02` or `1.04` (the default). The Mega ST takes the last two, the STacy the last, the STE `1.06` or `1.62` (its default), and the Mega STE `2.05` or `2.06` (its default). |
+| `ramKilobytes` | The memory: 512, as in the 520ST, 1024, as in the 1040ST and 1040STE (the default), 2048 or 4096; on the Mega ST, 2048 (the default) or 4096; on the STacy, 1024 (the default), 2048 or 4096; on the Mega STE, 1024, 2048 (the default) or 4096. |
+| `time` | The Mega ST's, STacy's and Mega STE's clock's time to start at, as an ISO 8601 date and time; the host's by default. |
+| `monitor` | `color` (the default), for the low and medium resolutions, or `monochrome`, for the high one. The STacy's own panel is `monochrome`, its default, and `color` puts a color monitor on its port. TOS reads which it is as it starts, so a change restarts the machine. |
 | `disks` | Images for drives A and B: `.st`, `.msa`, `.dmk` or `.imd`. A `null` leaves its drive empty. |
 | `hardDisks` | Hard disks on the hard disk port, up to eight raw images of their 512-byte blocks (`.img` or `.hda`), by their controllers' numbers from 0. A `null` leaves its number's place empty. Without the option there is one empty place, number 0. |
 | `cartridge` | An image of a cartridge's ROM, up to 128 KB, high byte first. TOS looks for one at `$FA0000` as it starts, so a change asks for a reset. |
@@ -105,6 +106,13 @@ TOS 1.02 and later find the blitter of the Mega ST, the STE and the Mega STE and
 the desktop's Options menu is turned off. The 68000 waits while the blitter has the bus, so an instruction that starts
 or meets a transfer can take much longer than usual, and in the blitter's HOG mode until the transfer is done.
 
+## The STacy
+
+The STacy is an ST in a portable case, with the Mega ST's clock and no blitter, and came with TOS 1.04. Its LCD panel is
+640 by 400 in black and white, and TOS takes it for a monochrome monitor. Bit 1 of `$FF827E` turns the panel off and bit
+2 its backlight, and bit 0 turns off the chip that drives it: with any of them the picture here is black. The mouse is
+its trackball. Its hard disk goes on the hard disk port, as any ST's.
+
 ## The STE
 
 What the STE adds has registers of its own, which Atari's *STE Developer Addendum* describes:
@@ -142,6 +150,19 @@ The drives read and save `.st` images, a disk's sectors alone, and `.msa` ones, 
 A changed disk saves to its image. The printer, serial and MIDI ports write what the machine sends to a file, and the
 serial ports and MIDI IN take what the host sends ([Devices](Devices.md)).
 
+Retrocore also lists, copies, changes and deletes the files on such disks and on hard disks' partitions, without the
+machine: in the desktop app's media window, and with `retrocore media` ([Disk and tape images](DiskImages.md)).
+
+```text
+> retrocore media mkdir work.st AUTO
+Made the directory AUTO.
+
+> retrocore media put work.st clock.prg AUTO/
+Copied clock.prg, 2140 bytes, to AUTO/CLOCK.PRG.
+```
+
+`retrocore media new work.st atarist` makes a formatted disk, as **New Image** in the media window does.
+
 ## Hard disks
 
 A hard disk on the ST's hard disk port, the Atari Computer System Interface, is a raw image of its blocks. The host
@@ -152,6 +173,9 @@ so a new disk needs Atari's:
 2. Partition the disk with `HDX.PRG`. Its **Format** also checks every block, which takes the ST a quarter of an hour
    for 20 MB; a blank disk needs only **Partition**.
 3. Install the driver on the disk with `HINSTALL.PRG`. TOS then starts from the disk without the floppy.
+
+`retrocore media new disk.img atarist-hd` makes a disk that is partitioned already, so that step 2 isn't needed
+([its sizes](DiskImages.md#a-new-image)).
 
 The disk is a SCSI one behind an adapter, as Atari's drives were, and answers SCSI's six-byte commands. It takes no time
 to seek, and moves its bytes at the port's 1 MB a second.

@@ -208,8 +208,8 @@ the dispatches, which sit on the processor's boards and change its R addressing,
 `Retrocore.Machines.Alto`, with `AltoMachine`, `AltoMemory` (banks, XM bank registers, error checking and the I/O
 page), `AltoDisplay` (with the cursor and the memory refresh task's wakeup, built in phase 3b), `AltoKeyboard`,
 `AltoMouse` (with the keyset), `AltoDiskController`, `DiabloDrive` (with `DiabloPack` and `DiabloTrack`, built in
-phase 3d), `AltoEthernet`, and later `TridentController`,
-`AltoOrbit` and `AltoAudio`.
+phase 3d), `AltoEthernet`, `TridentController` (with `TridentDrive`, `TridentPack` and `TridentTrack`, built in phase
+6b), and later `AltoOrbit` and `AltoAudio`.
 
 What it reuses:
 
@@ -343,8 +343,9 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
 - The 3K RAM's control PROM and the rest of the memory board's, so every PROM in the Alto II XM's dump but the second
   ROM1 set (Mesa 6.0's) is built in Retrocore (6a, done).
 - Software for the 3K RAM configuration, which the launch's `controlStore` already chooses.
-- The Trident controller and T-80 and T-300 packs from the TriCon documents; the Orbit and Dover, printing to PDF or
-  PNG; the audio DAC (the Smalltalk-72 music system that uses it runs on the Alto I, in phase 7).
+- The Trident controller and T-80 and T-300 packs from the TriCon documents (6b, done).
+- The Orbit and Dover, printing to PDF or PNG; the audio DAC (the Smalltalk-72 music system that uses it runs on the
+  Alto I, in phase 7).
 
 ### 7. Later
 
@@ -795,3 +796,19 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   sheets, they follow the keyboard's columns. The machine keeps its own I/O map, which a test checks against the
   decode. The decode showed one difference: nothing puts MECR (177026B) on the bus, so a stored value can't be read
   back; it now reads 177777B, this machine's value for an address that no device answers.
+- **Phase 6b, the Trident disks** (2026-12-23): `TridentController` is the TriCon board of drawing 216468J (sheets 7
+  to 17) with the multiplexer of drawing 216621, a word at a time, for up to eight T-80 and T-300 drives, each the
+  model its pack needs. The launch's `tridentDrives` or `hardDisks` fits it. Its two tasks, 3 and 17B, run microcode
+  that programs load in the control RAM, and are RAM-related (the hardware manual's 8.1). The board's PROMs have no
+  dump: the block delays come from the "words lost" in Bates's manual (section 5), of which a write's are certain and
+  a read's, which the manual doesn't give, are only short enough to start in the preamble. Sheet 16's decoder has its
+  outputs' names in another order from its pins; the pins are right, as Xerox's microcode shows: a control word's bits
+  1-3 are 1 for the control lines, 3 for a head, 5 for a cylinder and 7 for a drive. Packs are ContrAlto's `.dsk80` and
+  `.dsk300` images, in sector order from the index pulse; a header's sector number is one less than its place, as the
+  controller's count is of the next sector. A sector in another format is kept in memory but has no place in an image.
+  Tested with `TRIEX` and `TFU` from `diags.dsk` (`AltoTridentSoftwareTests`): they format a blank pack, make a file
+  system, copy a file both ways and correct a bad bit from the controller's remainders. The manual's correction
+  equation (section 6) comes out 2,047 bits short with the remainders as sheet 15 gives them; `TFU` corrects the right
+  bit from them all the same. `TFU` lists ContrAlto's Spruce server's T-300 pack with the screen that ContrAlto 2
+  shows, point for point. Both programs want the Ethernet board fitted. The drives' spin-up time, and where bad data
+  would read better with the heads off the track's center, aren't modeled.

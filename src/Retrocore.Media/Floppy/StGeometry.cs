@@ -153,6 +153,23 @@ internal readonly record struct StGeometry(int Cylinders, int Sides, int Sectors
     }
 
     /// <summary>
+    ///  Gives the geometry that a disk's boot sector counts its volume's sectors by: its sectors to a track and its
+    ///  sides, whatever others the disk has, and the cylinders that hold all its sectors.
+    /// </summary>
+    /// <param name="boot">The boot sector.</param>
+    /// <returns>The geometry, or null when no disk has it.</returns>
+    public static StGeometry? OfVolume(ReadOnlySpan<byte> boot)
+    {
+        if (boot.Length < SectorSize) { return null; }
+        int total = BinaryPrimitives.ReadUInt16LittleEndian(boot[TotalSectors..]);
+        int sectors = BinaryPrimitives.ReadUInt16LittleEndian(boot[TrackSectors..]);
+        int sides = BinaryPrimitives.ReadUInt16LittleEndian(boot[Heads..]);
+        if (total == 0 || sides is not (1 or 2) || !FitsTrack(sectors)) { return null; }
+        int cylinders = (total + (sides * sectors) - 1) / (sides * sectors);
+        return cylinders <= MostCylinders ? new(cylinders, sides, sectors) : null;
+    }
+
+    /// <summary>
     ///  Makes a disk of sectors in order: each cylinder's side 0, then its side 1.
     /// </summary>
     /// <param name="image">The sectors.</param>
@@ -200,6 +217,53 @@ internal readonly record struct StGeometry(int Cylinders, int Sides, int Sectors
         }
 
         return image;
+    }
+
+    /// <summary>
+    ///  Finds the sectors of this geometry that a disk hasn't, which <see cref="Write"/> gives as zeros.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <returns>Their places in the image, counted in sectors.</returns>
+    public IReadOnlyList<int> Missing(FloppyDisk disk)
+    {
+        List<int> missing = [];
+        for (int track = 0; track < Cylinders * Sides; track++)
+        {
+            IReadOnlyList<FloppySector> sectors = disk.Track(track / Sides, track % Sides);
+            for (int number = 1; number <= SectorsPerTrack; number++)
+            {
+                if (!sectors.Any(sector => sector.Sector == number && sector.Data.Length == SectorSize))
+                {
+                    missing.Add((track * SectorsPerTrack) + number - 1);
+                }
+            }
+        }
+
+        return missing;
+    }
+
+    /// <summary>
+    ///  Writes sectors in order to a disk, those that are not what it has.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <param name="image">The sectors, as <see cref="Write"/> gives them.</param>
+    /// <exception cref="InvalidDataException">The disk hasn't one that changes.</exception>
+    public void Change(FloppyDisk disk, ReadOnlySpan<byte> image)
+    {
+        byte[] now = Write(disk, new());
+        for (int offset = 0; offset < image.Length; offset += SectorSize)
+        {
+            ReadOnlySpan<byte> data = image.Slice(offset, SectorSize);
+            if (data.SequenceEqual(now.AsSpan(offset, SectorSize))) { continue; }
+            int track = offset / TrackLength;
+            int number = (offset % TrackLength / SectorSize) + 1;
+            FloppySector sector = disk.Track(track / Sides, track % Sides)
+                .FirstOrDefault(sector => sector.Sector == number && sector.Data.Length == SectorSize)
+                ?? throw new InvalidDataException(
+                    $"The change needs sector {number} of track {track / Sides}, side {track % Sides}, which the disk doesn't have.");
+
+            disk.Write(sector, data, sector.DataAddressMark);
+        }
     }
 
     // Whether this has at least another's cylinders, sides and sectors to a track.

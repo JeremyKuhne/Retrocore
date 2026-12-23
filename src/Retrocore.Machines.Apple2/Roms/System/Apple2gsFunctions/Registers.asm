@@ -272,7 +272,7 @@ STACKED_BY_CALL = 10
 ;; The characters of the decimal number, at the start of <InputBuffer>.
 DECIMAL_LENGTH = 16
 
-;; Prints the number at <Address2> and <NumberHigh> in decimal, with the Toolbox's Long2Dec, over the input line.
+;; Prints the number at <Address2> and <NumberHigh> in decimal, with the Toolbox's <Long2Dec>, over the input line.
 ;; In: overflow = clear for an unsigned number, set for a signed one, which prints its sign
 .proc PrintDecimal
     php

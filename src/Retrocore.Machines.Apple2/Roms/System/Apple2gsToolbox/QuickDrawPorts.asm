@@ -1,0 +1,1773 @@
+; retrocore: style=strict
+;; Ports: their start and end, their fields, their patterns and the pen ($12E4-$1AD8). A port is the caller's record
+;; of $AA bytes.
+
+;; OpenPort: makes the regions of a port and starts it as <InitPort> does. The port becomes the current one.
+;; Out: A = 0 or the error, carry = set for an error
+.proc OpenPort
+    ;; The address of the port.
+    NewPort = $09
+
+    jsr StartCall
+    lda NewPort,s
+    sta Port
+    lda NewPort + 2,s
+    sta Port + 2
+    pea 0
+    pea 0
+    ldx #TOOL_NEW_RGN
+    jsl ToolDispatcher
+    bcs Failed
+    pea 0
+    pea 0
+    ldx #TOOL_NEW_RGN
+    jsl ToolDispatcher
+    bcs Failed
+    ldy #PORT_CLIP_REGION
+    pla
+    sta [Port],y
+    iny
+    iny
+    pla
+    sta [Port],y
+    ldy #PORT_VISIBLE_REGION
+    pla
+    sta [Port],y
+    iny
+    iny
+    pla
+    sta [Port],y
+    bra InitPort::SetFields
+
+    ;; A bug of Apple's: the space for the region's handle is still on the stack, and so is the first region's handle
+    ;; when there is no room for the second. The end takes its bytes for the program's direct page and return
+    ;; addresses.
+    Failed:
+    tax
+    jmp ReturnBusy4::PullPageWithError
+.endproc
+
+;; InitPort: gives the fields of a port that has its regions the values of <NewPort320> or <NewPort640>, and makes it
+;; the current one.
+;; Out: A = 0 or the error, carry = set for an error
+.proc InitPort
+    ;; The address of the port.
+    NewPort = $09
+
+    jsr StartCall
+    lda NewPort,s
+    sta Port
+    lda NewPort + 2,s
+    sta Port + 2
+
+    ;; Copies the fields after the regions.
+    SetFields:
+    ldy #PORT_SIZE - 2
+
+    ;; Copies a word.
+    NextField:
+    tyx
+    lda l:FIRMWARE_BANK + NewPort320,x
+    sta [Port],y
+    dey
+    dey
+    cpy #PORT_BACK_PATTERN
+    bpl NextField
+    bit MasterScb - 1
+    bpl Narrow
+    ldy #PORT_CLIP_REGION - 2
+
+    ;; Copies the image and the rectangle for 640 pixels a line.
+    Next640:
+    tyx
+    lda l:FIRMWARE_BANK + NewPort640,x
+    sta [Port],y
+    dey
+    dey
+    bpl Next640
+    bra SetRegions
+
+    ;; The screen has 320 pixels a line.
+    Narrow:
+    ldy #PORT_CLIP_REGION - 2
+
+    ;; Copies them for 320 pixels a line.
+    Next320:
+    tyx
+    lda l:FIRMWARE_BANK + NewPort320,x
+    sta [Port],y
+    dey
+    dey
+    bpl Next320
+
+    ;; The clipping region is the largest, and the visible region is the image's rectangle, which is the port's too.
+    SetRegions:
+    pea FIRMWARE_BANK >> 16
+    pea EverywhereRegion
+    ldy #PORT_CLIP_REGION + 2
+    lda [Port],y
+    pha
+    dey
+    dey
+    lda [Port],y
+    pha
+    ldx #TOOL_COPY_RGN
+    jsl ToolDispatcher
+    bcs Failed
+    ldy #PORT_VISIBLE_REGION + 2
+    lda [Port],y
+    pha
+    dey
+    dey
+    lda [Port],y
+    pha
+    lda Port
+    clc
+    adc #PORT_BOUNDS
+    pei (Port + 2)
+    pha
+    ldx #TOOL_RECT_RGN
+    jsl ToolDispatcher
+    bcs Failed
+
+    ; The system's font.
+    ldx #QUICKDRAW_PAGE_1
+    ldy #PORT_FONT
+    lda <SystemFont,x
+    sta [Port],y
+    iny
+    iny
+    lda <SystemFont + 2,x
+    sta [Port],y
+    jmp ReturnBusy4::PullPage
+
+    ;; Gives the error.
+    Failed:
+    tax
+    jmp ReturnBusy4::PullPageWithError
+.endproc
+
+;; ClosePort: disposes of the regions of a port.
+;; Out: A = 0 or the error, carry = set for an error
+.proc ClosePort
+    ;; The address of the port.
+    ClosedPort = $09
+
+    phd
+    tsc
+    tcd
+    ldy #PORT_CLIP_REGION + 2
+    jsr DisposeRegion
+    bcs Failed
+    ldy #PORT_VISIBLE_REGION + 2
+    jsr DisposeRegion
+    bcs Failed
+    jmp Return4::PullPage
+
+    ;; Gives the error.
+    Failed:
+    tax
+    jmp Return4::PullPageWithError
+
+    ;; Disposes of the region whose handle's high word is at Y of the port.
+    DisposeRegion:
+    lda [ClosedPort],y
+    pha
+    dey
+    dey
+    lda [ClosedPort],y
+    pha
+    ldx #TOOL_DISPOSE_RGN
+    jsl ToolDispatcher
+    rts
+.endproc
+
+;; SetPort: makes a port the current one.
+;; Out: A = 0, carry = clear
+.proc SetPort
+    ;; The address of the port.
+    NewPort = $09
+
+    jsr StartCall
+    lda NewPort,s
+    sta Port
+    lda NewPort + 1,s
+    sta Port + 1
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; GetPort: gives the address of the current port.
+;; Out: A = 0, carry = clear
+.proc GetPort
+    ;; The address of the port.
+    Result = $09
+
+    jsr StartCall
+    lda Port
+    sta Result,s
+    lda Port + 2
+    and #$00FF
+    sta Result + 2,s
+    jmp ReturnBusy0::PullPage
+.endproc
+
+;; SetPortLoc: gives the current port another image: its mode, address, line size and rectangle.
+;; Out: A = 0, carry = clear
+.proc SetPortLoc
+    ;; The address of the caller's description of an image.
+    Record = $09
+
+    jsr StartCall
+    lda Record,s
+    sta Work
+    lda Record + 1,s
+    sta Work + 1
+    ldy #PORT_RECTANGLE - 2
+
+    ;; Copies a word.
+    NextWord:
+    lda [Work],y
+    sta [Port],y
+    dey
+    dey
+    bpl NextWord
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; GetPortLoc: writes the description of the current port's image to the caller's record.
+;; Out: A = 0, carry = clear
+.proc GetPortLoc
+    ;; The address for the description of the image.
+    Record = $09
+
+    jsr StartCall
+    lda Record,s
+    sta Work
+    lda Record + 1,s
+    sta Work + 1
+    ldy #PORT_RECTANGLE - 2
+
+    ;; Copies a word.
+    NextWord:
+    lda [Port],y
+    sta [Work],y
+    dey
+    dey
+    bpl NextWord
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; SetPortRect: sets the rectangle of the current port.
+;; Out: A = 0, carry = clear
+.proc SetPortRect
+    ;; The address of the rectangle.
+    Rectangle = $09
+
+    jsr StartCall
+    phb
+    lda Rectangle + 1,s
+    tax
+    lda Rectangle + 1 + 1,s
+    pha
+    plb
+    plb
+    ldy #PORT_RECTANGLE
+
+    ;; Copies a word.
+    NextWord:
+    lda a:0,x
+    sta [Port],y
+    inx
+    inx
+    iny
+    iny
+    cpy #PORT_CLIP_REGION
+    bcc NextWord
+    plb
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; GetPortRect: writes the rectangle of the current port to the caller's.
+;; Out: A = 0, carry = clear
+.proc GetPortRect
+    ;; The address for the rectangle.
+    Rectangle = $09
+
+    jsr StartCall
+    phb
+    lda Rectangle + 1,s
+    tax
+    lda Rectangle + 1 + 1,s
+    pha
+    plb
+    plb
+    ldy #PORT_RECTANGLE
+
+    ;; Copies a word.
+    NextWord:
+    lda [Port],y
+    sta a:0,x
+    inx
+    inx
+    iny
+    iny
+    cpy #PORT_CLIP_REGION
+    bcc NextWord
+    plb
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; SetPortSize: gives the port's rectangle another height and width. Its top left corner stays.
+;; Out: A = 0, carry = clear
+.proc SetPortSize
+    ;; The height.
+    NewHeight = $09
+
+    ;; The width.
+    NewWidth = $0B
+
+    jsr StartCall
+    jsl CopyPortHeadVector
+    lda NewHeight,s
+    clc
+    adc PortTop
+    sta PortBottom
+    lda NewWidth,s
+    clc
+    adc PortLeft
+    sta PortRight
+    jsl FIRMWARE_BANK + StorePortHead
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; MovePortTo: moves the port's rectangle to a point. Its size stays.
+;; Out: A = 0, carry = clear
+.proc MovePortTo
+    ;; The top.
+    NewTop = $09
+
+    ;; The left edge.
+    NewLeft = $0B
+
+    jsr StartCall
+    jsl CopyPortHeadVector
+    lda PortBottom
+    sec
+    sbc PortTop
+    clc
+    adc NewTop,s
+    sta PortBottom
+    lda NewTop,s
+    sta PortTop
+    lda PortRight
+    sec
+    sbc PortLeft
+    clc
+    adc NewLeft,s
+    sta PortRight
+    lda NewLeft,s
+    sta PortLeft
+    jsl FIRMWARE_BANK + StorePortHead
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; SetOrigin: gives the top left corner of the port's rectangle other coordinates. The rectangle of the image and the
+;; visible region move with it, and the clipping region does not.
+;; Out: A = 0 or the error, carry = set for an error
+.proc SetOrigin
+    ;; The top.
+    NewTop = $09
+
+    ;; The left edge.
+    NewLeft = $0B
+
+    jsr StartCall
+    jsl CopyPortHeadVector
+    lda NewTop,s
+    sec
+    sbc PortTop
+    tay
+    clc
+    adc BoundsTop
+    sta BoundsTop
+    tya
+    clc
+    adc BoundsBottom
+    sta BoundsBottom
+
+    ; X is the change down, and in the next part Y is the change across.
+    tya
+    clc
+    adc PortTop
+    sta PortTop
+    tya
+    clc
+    adc PortBottom
+    sta PortBottom
+    tyx
+    lda NewLeft,s
+    sec
+    sbc PortLeft
+    tay
+    clc
+    adc BoundsLeft
+    sta BoundsLeft
+    tya
+    clc
+    adc BoundsRight
+    sta BoundsRight
+    tya
+    clc
+    adc PortLeft
+    sta PortLeft
+    tya
+    clc
+    adc PortRight
+    sta PortRight
+    pea 0
+    pea 0
+    phy
+    phx
+    ldy #PORT_VISIBLE_REGION
+    lda [Port],y
+    sta 5,s
+    iny
+    iny
+    lda [Port],y
+    sta 7,s
+    ldx #TOOL_OFFSET_RGN
+    jsl ToolDispatcher
+    bcs Failed
+    jsl FIRMWARE_BANK + StorePortHead
+    jmp ReturnBusy4::PullPage
+
+    ;; Gives the error. The port has its old rectangles still.
+    Failed:
+    tax
+    jmp ReturnBusy4::PullPageWithError
+.endproc
+
+;; SetClip: copies a region to the clipping region.
+;; Out: A = 0 or the error, carry = set for an error
+.proc SetClip
+    ;; The handle of the region.
+    Region = $09
+
+    jsr StartCall
+    lda Region,s
+    tax
+    lda Region + 2,s
+    pha
+    phx
+    ldy #PORT_CLIP_REGION + 2
+    lda [Port],y
+    pha
+    dey
+    dey
+    lda [Port],y
+    pha
+    ldx #TOOL_COPY_RGN
+    jsl ToolDispatcher
+    tax
+    jmp ReturnBusy4::PullPageWithError
+.endproc
+
+;; GetClip: copies the clipping region to a region.
+;; Out: A = 0 or the error, carry = set for an error
+.proc GetClip
+    ;; The handle of the caller's region.
+    Region = $09
+
+    jsr StartCall
+    ldy #PORT_CLIP_REGION + 2
+    lda [Port],y
+    pha
+    dey
+    dey
+    lda [Port],y
+    pha
+    lda Region + 4,s
+    tax
+    lda Region + 2 + 4,s
+    pha
+    phx
+    ldx #TOOL_COPY_RGN
+    jsl ToolDispatcher
+    tax
+    jmp ReturnBusy4::PullPageWithError
+.endproc
+
+;; ClipRect: makes the clipping region a rectangle.
+;; Out: A = 0 or the error, carry = set for an error
+.proc ClipRect
+    ;; The address of the rectangle.
+    Rectangle = $09
+
+    jsr StartCall
+    ldy #PORT_CLIP_REGION + 2
+    lda [Port],y
+    pha
+    dey
+    dey
+    lda [Port],y
+    pha
+    lda Rectangle + 4,s
+    tax
+    lda Rectangle + 2 + 4,s
+    pha
+    phx
+    ldx #TOOL_RECT_RGN
+    jsl ToolDispatcher
+    tax
+    jmp ReturnBusy4::PullPageWithError
+.endproc
+
+;; SetVisRgn: copies a region to the visible region.
+;; Out: A = 0 or the error, carry = set for an error
+.proc SetVisRgn
+    ;; The handle of the region.
+    Region = $09
+
+    jsr StartCall
+    lda Region,s
+    tax
+    lda Region + 2,s
+    pha
+    phx
+    ldy #PORT_VISIBLE_REGION + 2
+    lda [Port],y
+    pha
+    dey
+    dey
+    lda [Port],y
+    pha
+    ldx #TOOL_COPY_RGN
+    jsl ToolDispatcher
+    tax
+    jmp ReturnBusy4::PullPageWithError
+.endproc
+
+;; GetVisRgn: copies the visible region to a region.
+;; Out: A = 0 or the error, carry = set for an error
+.proc GetVisRgn
+    ;; The handle of the caller's region.
+    Region = $09
+
+    jsr StartCall
+    ldy #PORT_VISIBLE_REGION + 2
+    lda [Port],y
+    pha
+    dey
+    dey
+    lda [Port],y
+    pha
+    lda Region + 4,s
+    tax
+    lda Region + 2 + 4,s
+    pha
+    phx
+    ldx #TOOL_COPY_RGN
+    jsl ToolDispatcher
+    tax
+    jmp ReturnBusy4::PullPageWithError
+.endproc
+
+;; HidePen: lowers the pen's level by one, so that nothing is drawn while it is negative.
+;; Out: A = 0, carry = clear
+.proc HidePen
+    jsr StartCall
+    ldy #PORT_PEN_HIDDEN
+    lda [Port],y
+    dec a
+    sta [Port],y
+    jmp ReturnBusy0::PullPage
+.endproc
+
+;; ShowPen: raises the pen's level by one.
+;; Out: A = 0, carry = clear
+.proc ShowPen
+    jsr StartCall
+    ldy #PORT_PEN_HIDDEN
+    lda [Port],y
+    inc a
+    sta [Port],y
+    jmp ReturnBusy0::PullPage
+.endproc
+
+;; GetPen: writes the pen's place to the caller's point.
+;; Out: A = 0, carry = clear
+.proc GetPen
+    ;; The address for the point.
+    Point = $09
+
+    jsr StartCall
+    lda Point,s
+    sta Work
+    lda Point + 1,s
+    sta Work + 1
+    ldy #PORT_PEN_PLACE
+    lda [Port],y
+    sta [Work]
+    iny
+    iny
+    lda [Port],y
+    ldy #2
+    sta [Work],y
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; GetPenState: writes the pen's place, size, mode, pattern and mask to the caller's record.
+;; Out: A = 0, carry = clear
+.proc GetPenState
+    ;; The address for the pen's state.
+    Record = $09
+
+    jsr StartCall
+    lda Record,s
+    tax
+    lda Record + 1,s
+    phb
+    pha
+    plb
+    plb
+    ldy #PORT_PEN_PLACE
+
+    ;; Copies a word.
+    NextWord:
+    lda [Port],y
+    sta a:0,x
+    inx
+    inx
+    iny
+    iny
+    cpy #PORT_PEN_HIDDEN
+    bcc NextWord
+    plb
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; SetPenState: sets the pen's place, size, mode, pattern and mask from a record.
+;; Out: A = 0, carry = clear
+.proc SetPenState
+    ;; The address of the pen's state.
+    Record = $09
+
+    jsr StartCall
+    lda Record,s
+    tax
+    lda Record + 1,s
+    phb
+    pha
+    plb
+    plb
+    ldy #PORT_PEN_PLACE
+
+    ;; Copies a word.
+    NextWord:
+    lda a:0,x
+    sta [Port],y
+    inx
+    inx
+    iny
+    iny
+    cpy #PORT_PEN_HIDDEN
+    bcc NextWord
+    plb
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; SetPenPat: sets the pen's pattern.
+;; Out: A = 0, carry = clear
+.proc SetPenPat
+    jsr StartCall
+    jsl ReadPatternVector
+    jsl FIRMWARE_BANK + StorePenPattern
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; GetPenPat: writes the pen's pattern to the caller's.
+;; Out: A = 0, carry = clear
+.proc GetPenPat
+    jsr StartCall
+    jsl CopyPenPatternVector
+    jsl FIRMWARE_BANK + WritePattern
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; SetSolidPenPat: gives the pen a pattern of one color.
+;; Out: A = 0, carry = clear
+.proc SetSolidPenPat
+    ;; The number of the color.
+    Color = $09
+
+    jsr StartCall
+    lda Color,s
+    tax
+    lda [Port]
+    jsr FillPatternWork
+    jsl FIRMWARE_BANK + StorePenPattern
+    jmp ReturnBusy2::PullPage
+.endproc
+
+;; SetPenMask: sets the pen's mask, eight bytes with a bit for each pixel.
+;; Out: A = 0, carry = clear
+.proc SetPenMask
+    jsr StartCall
+    jsl FIRMWARE_BANK + ReadPenMask
+    jsl FIRMWARE_BANK + StorePenMask
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; GetPenMask: writes the pen's mask to the caller's.
+;; Out: A = 0, carry = clear
+.proc GetPenMask
+    jsr StartCall
+    jsl CopyPenMaskVector
+    jsl FIRMWARE_BANK + WritePenMask
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; SetBackPat: sets the background's pattern.
+;; Out: A = 0, carry = clear
+.proc SetBackPat
+    jsr StartCall
+    jsl ReadPatternVector
+    jsl FIRMWARE_BANK + StoreBackPattern
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; GetBackPat: writes the background's pattern to the caller's.
+;; Out: A = 0, carry = clear
+.proc GetBackPat
+    jsr StartCall
+    jsl CopyBackPatternVector
+    jsl FIRMWARE_BANK + WritePattern
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; SetSolidBackPat: gives the background a pattern of one color.
+;; Out: A = 0, carry = clear
+.proc SetSolidBackPat
+    ;; The number of the color.
+    Color = $09
+
+    jsr StartCall
+    lda Color,s
+    tax
+    lda [Port]
+    jsr FillPatternWork
+    jsl FIRMWARE_BANK + StoreBackPattern
+    jmp ReturnBusy2::PullPage
+.endproc
+
+;; SolidPattern: fills the caller's pattern with a color, for the machine's screen mode.
+;; Out: A = 0, carry = clear
+.proc SolidPattern
+    ;; The number of the color.
+    Color = $0D
+
+    jsr StartCall
+    lda Color,s
+    tax
+    lda MasterScb
+    jsr FillPatternWork
+    jsl FIRMWARE_BANK + WritePattern
+    jmp ReturnBusy6::PullPage
+.endproc
+
+;; Fills <PatternWork> with a color.
+;; In: X = the color, A = the mode of the image
+.proc FillPatternWork
+    jsr ColorToWord
+    ldx #QUICKDRAW_PAGE_1
+
+    ;; Sets a word.
+    NextWord:
+    sta <PatternWork,x
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 32
+    bcc NextWord
+    rts
+.endproc
+
+;; Repeats a color for the pixels of a word.
+;; In: X = the color, A = the mode of the image
+;; Out: A = the word
+.proc ColorToWord
+    and #CONTROL_640
+    beq Narrow
+    txa
+    and #3
+    asl a
+    tax
+    lda l:FIRMWARE_BANK + ColorWords640,x
+    rts
+
+    ;; A pixel has four bits.
+    Narrow:
+    txa
+    and #15
+    asl a
+    tax
+    lda l:FIRMWARE_BANK + ColorWords320,x
+    rts
+.endproc
+
+;; A word of pixels for each color at 640 pixels a line.
+ColorWords640:
+    .word $0000, $5555, $AAAA, $FFFF
+
+;; A word of pixels for each color at 320 pixels a line.
+ColorWords320:
+    .word $0000, $1111, $2222, $3333, $4444, $5555, $6666, $7777
+    .word $8888, $9999, $AAAA, $BBBB, $CCCC, $DDDD, $EEEE, $FFFF
+
+;; SetPenSize: sets the height and the width of the pen.
+;; Out: A = 0, carry = clear
+.proc SetPenSize
+    ;; The height.
+    NewHeight = $09
+
+    ;; The width.
+    NewWidth = $0B
+
+    jsr StartCall
+    lda NewHeight,s
+    ldy #PORT_PEN_SIZE
+    sta [Port],y
+    lda NewWidth,s
+    iny
+    iny
+    sta [Port],y
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; GetPenSize: writes the pen's height and width to the caller's point.
+;; Out: A = 0, carry = clear
+.proc GetPenSize
+    ;; The address for the size.
+    Point = $09
+
+    jsr StartCall
+    lda Point,s
+    sta Work
+    lda Point + 1,s
+    sta Work + 1
+    ldy #PORT_PEN_SIZE
+    lda [Port],y
+    sta [Work]
+    iny
+    iny
+    lda [Port],y
+    ldy #2
+    sta [Work],y
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; PenNormal: gives the pen its first size, mode, pattern and mask. Its place stays.
+;; Out: A = 0, carry = clear
+.proc PenNormal
+    jsr StartCall
+    ldx #0
+    ldy #PORT_PEN_SIZE
+
+    ;; Copies a word.
+    NextWord:
+    lda l:FIRMWARE_BANK + NewPort320 + PORT_PEN_SIZE,x
+    sta [Port],y
+    inx
+    inx
+    iny
+    iny
+    cpy #PORT_PEN_HIDDEN
+    bcc NextWord
+    jmp ReturnBusy0::PullPage
+.endproc
+
+;; MoveTo: moves the pen to a point.
+;; Out: A = 0, carry = clear
+.proc MoveTo
+    ;; The line.
+    NewLine = $09
+
+    ;; The column.
+    NewColumn = $0B
+
+    jsr StartCall
+    lda NewLine,s
+    ldy #PORT_PEN_PLACE
+    sta [Port],y
+    lda NewColumn,s
+    iny
+    iny
+    sta [Port],y
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; Move: moves the pen by a distance.
+;; Out: A = 0, carry = clear
+.proc Move
+    ;; The distance down.
+    Down = $09
+
+    ;; The distance to the right.
+    Across = $0B
+
+    jsr StartCall
+    lda Down,s
+    ldy #PORT_PEN_PLACE
+    clc
+    adc [Port],y
+    sta [Port],y
+    lda Across,s
+    iny
+    iny
+    clc
+    adc [Port],y
+    sta [Port],y
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; SetFont: sets the port's font, and gives it the ID 0.
+;; Out: A = 0, carry = clear
+.proc SetFont
+    ;; The handle of the font.
+    NewFont = $09
+
+    jsr StartCall
+    lda NewFont,s
+    ldy #PORT_FONT
+    sta [Port],y
+    lda NewFont + 2,s
+    iny
+    iny
+    sta [Port],y
+    ldy #PORT_FONT_ID
+    lda #0
+    sta [Port],y
+    iny
+    iny
+    sta [Port],y
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; SetPenMode: sets the mode of the pen of the current port.
+;; Out: A = 0, carry = clear
+.proc SetPenMode
+    ldy #PORT_PEN_MODE
+    bra SetArcRot::SetWord
+.endproc
+
+;; SetTextSize: sets the size of the text of the current port.
+;; Out: A = 0, carry = clear
+.proc SetTextSize
+    ldy #PORT_TEXT_SIZE
+    bra SetArcRot::SetWord
+.endproc
+
+;; SetFontFlags: sets the font flags of the current port.
+;; Out: A = 0, carry = clear
+.proc SetFontFlags
+    ldy #PORT_FONT_FLAGS
+    bra SetArcRot::SetWord
+.endproc
+
+;; SetTextFace: sets the style of the text of the current port.
+;; Out: A = 0, carry = clear
+.proc SetTextFace
+    ldy #PORT_TEXT_FACE
+    bra SetArcRot::SetWord
+.endproc
+
+;; SetTextMode: sets the mode of the text of the current port.
+;; Out: A = 0, carry = clear
+.proc SetTextMode
+    ldy #PORT_TEXT_MODE
+    bra SetArcRot::SetWord
+.endproc
+
+;; SetForeColor: sets the color of the text of the current port.
+;; Out: A = 0, carry = clear
+.proc SetForeColor
+    ldy #PORT_TEXT_COLOR
+    bra SetArcRot::SetWord
+.endproc
+
+;; SetBackColor: sets the background color of the text of the current port.
+;; Out: A = 0, carry = clear
+.proc SetBackColor
+    ldy #PORT_TEXT_BACK
+    bra SetArcRot::SetWord
+.endproc
+
+;; SetArcRot: sets the rotation of arcs, which this ROM does not use.
+;; Out: A = 0, carry = clear
+.proc SetArcRot
+    ;; The value.
+    NewValue = $09
+
+    ldy #PORT_ARC_ROTATION
+
+    ;; Sets the word at Y of the port, and ends the call.
+    SetWord:
+    jsr StartCall
+    lda NewValue,s
+    sta [Port],y
+    jmp ReturnBusy2::PullPage
+.endproc
+
+;; SetSpaceExtra: sets the extra width of a space, a fixed-point number.
+;; Out: A = 0, carry = clear
+.proc SetSpaceExtra
+    ldy #PORT_SPACE_EXTRA
+    bra SetFontID::SetLong
+.endproc
+
+;; SetCharExtra: sets the extra width of a character, a fixed-point number.
+;; Out: A = 0, carry = clear
+.proc SetCharExtra
+    ldy #PORT_CHARACTER_EXTRA
+    bra SetFontID::SetLong
+.endproc
+
+;; SetPicSave: sets the handle of the open picture of the current port.
+;; Out: A = 0, carry = clear
+.proc SetPicSave
+    ldy #PORT_PICTURE
+    bra SetFontID::SetLong
+.endproc
+
+;; SetRgnSave: sets the handle of the open region of the current port.
+;; Out: A = 0, carry = clear
+.proc SetRgnSave
+    ldy #PORT_REGION
+    bra SetFontID::SetLong
+.endproc
+
+;; SetPolySave: sets the handle of the open polygon of the current port.
+;; Out: A = 0, carry = clear
+.proc SetPolySave
+    ldy #PORT_POLYGON
+    bra SetFontID::SetLong
+.endproc
+
+;; SetGrafProcs: sets the address of the program's own standard procedures.
+;; Out: A = 0, carry = clear
+.proc SetGrafProcs
+    ldy #PORT_PROCEDURES
+    bra SetFontID::SetLong
+.endproc
+
+;; SetUserField: sets the program's long.
+;; Out: A = 0, carry = clear
+.proc SetUserField
+    ldy #PORT_USER
+    bra SetFontID::SetLong
+.endproc
+
+;; SetSysField: sets the system's long.
+;; Out: A = 0, carry = clear
+.proc SetSysField
+    ldy #PORT_SYSTEM
+    bra SetFontID::SetLong
+.endproc
+
+;; SetClipHandle: sets the handle of the clipping region of the current port.
+;; Out: A = 0, carry = clear
+.proc SetClipHandle
+    ldy #PORT_CLIP_REGION
+    bra SetFontID::SetLong
+.endproc
+
+;; SetVisHandle: sets the handle of the visible region of the current port.
+;; Out: A = 0, carry = clear
+.proc SetVisHandle
+    ldy #PORT_VISIBLE_REGION
+    bra SetFontID::SetLong
+.endproc
+
+;; SetFontID: sets the ID of the font of the current port.
+;; Out: A = 0, carry = clear
+.proc SetFontID
+    ;; The long.
+    NewLong = $09
+
+    ldy #PORT_FONT_ID
+
+    ;; Sets the long at Y of the port, and ends the call.
+    SetLong:
+    jsr StartCall
+    lda NewLong,s
+    sta [Port],y
+    lda NewLong + 2,s
+    iny
+    iny
+    sta [Port],y
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; GetPenMode: gives the mode of the pen of the current port.
+;; Out: A = 0, carry = clear
+.proc GetPenMode
+    ldy #PORT_PEN_MODE
+    bra GetArcRot::GetWord
+.endproc
+
+;; GetTextSize: gives the size of the text of the current port.
+;; Out: A = 0, carry = clear
+.proc GetTextSize
+    ldy #PORT_TEXT_SIZE
+    bra GetArcRot::GetWord
+.endproc
+
+;; GetFontFlags: gives the font flags of the current port.
+;; Out: A = 0, carry = clear
+.proc GetFontFlags
+    ldy #PORT_FONT_FLAGS
+    bra GetArcRot::GetWord
+.endproc
+
+;; GetTextFace: gives the style of the text of the current port.
+;; Out: A = 0, carry = clear
+.proc GetTextFace
+    ldy #PORT_TEXT_FACE
+    bra GetArcRot::GetWord
+.endproc
+
+;; GetTextMode: gives the mode of the text of the current port.
+;; Out: A = 0, carry = clear
+.proc GetTextMode
+    ldy #PORT_TEXT_MODE
+    bra GetArcRot::GetWord
+.endproc
+
+;; GetForeColor: gives the color of the text of the current port.
+;; Out: A = 0, carry = clear
+.proc GetForeColor
+    ldy #PORT_TEXT_COLOR
+    bra GetArcRot::GetWord
+.endproc
+
+;; GetBackColor: gives the background color of the text of the current port.
+;; Out: A = 0, carry = clear
+.proc GetBackColor
+    ldy #PORT_TEXT_BACK
+    bra GetArcRot::GetWord
+.endproc
+
+;; GetArcRot: gives the rotation of arcs, which this ROM does not use.
+;; Out: A = 0, carry = clear
+.proc GetArcRot
+    ;; The value.
+    Result = $09
+
+    ldy #PORT_ARC_ROTATION
+
+    ;; Gives the word at Y of the port, and ends the call.
+    GetWord:
+    jsr StartCall
+    lda [Port],y
+    sta Result,s
+    jmp ReturnBusy0::PullPage
+.endproc
+
+;; GetFont: gives the handle of the font of the current port.
+;; Out: A = 0, carry = clear
+.proc GetFont
+    ldy #PORT_FONT
+    bra GetVisHandle::GetLong
+.endproc
+
+;; GetFontID: gives the ID of the font of the current port.
+;; Out: A = 0, carry = clear
+.proc GetFontID
+    ldy #PORT_FONT_ID
+    bra GetVisHandle::GetLong
+.endproc
+
+;; GetSpaceExtra: gives the extra width of a space, a fixed-point number.
+;; Out: A = 0, carry = clear
+.proc GetSpaceExtra
+    ldy #PORT_SPACE_EXTRA
+    bra GetVisHandle::GetLong
+.endproc
+
+;; GetCharExtra: gives the extra width of a character, a fixed-point number.
+;; Out: A = 0, carry = clear
+.proc GetCharExtra
+    ldy #PORT_CHARACTER_EXTRA
+    bra GetVisHandle::GetLong
+.endproc
+
+;; GetPicSave: gives the handle of the open picture of the current port.
+;; Out: A = 0, carry = clear
+.proc GetPicSave
+    ldy #PORT_PICTURE
+    bra GetVisHandle::GetLong
+.endproc
+
+;; GetRgnSave: gives the handle of the open region of the current port.
+;; Out: A = 0, carry = clear
+.proc GetRgnSave
+    ldy #PORT_REGION
+    bra GetVisHandle::GetLong
+.endproc
+
+;; GetPolySave: gives the handle of the open polygon of the current port.
+;; Out: A = 0, carry = clear
+.proc GetPolySave
+    ldy #PORT_POLYGON
+    bra GetVisHandle::GetLong
+.endproc
+
+;; GetGrafProcs: gives the address of the program's own standard procedures.
+;; Out: A = 0, carry = clear
+.proc GetGrafProcs
+    ldy #PORT_PROCEDURES
+    bra GetVisHandle::GetLong
+.endproc
+
+;; GetUserField: gives the program's long.
+;; Out: A = 0, carry = clear
+.proc GetUserField
+    ldy #PORT_USER
+    bra GetVisHandle::GetLong
+.endproc
+
+;; GetSysField: gives the system's long.
+;; Out: A = 0, carry = clear
+.proc GetSysField
+    ldy #PORT_SYSTEM
+    bra GetVisHandle::GetLong
+.endproc
+
+;; GetClipHandle: gives the handle of the clipping region of the current port.
+;; Out: A = 0, carry = clear
+.proc GetClipHandle
+    ldy #PORT_CLIP_REGION
+    bra GetVisHandle::GetLong
+.endproc
+
+;; GetVisHandle: gives the handle of the visible region of the current port.
+;; Out: A = 0, carry = clear
+.proc GetVisHandle
+    ;; The handle of the region.
+    Result = $09
+
+    ldy #PORT_VISIBLE_REGION
+
+    ;; Gives the long at Y of the port, and ends the call.
+    GetLong:
+    jsr StartCall
+    lda [Port],y
+    sta Result,s
+    iny
+    iny
+    lda [Port],y
+    sta Result + 2,s
+    jmp ReturnBusy0::PullPage
+.endproc
+
+;; Copies the port's image description and rectangle to the direct page, from <PortScb> to <PortRight>, through
+;; <CopyPortHeadVector>.
+.proc CopyPortHead
+    ldy #PORT_CLIP_REGION - 2
+
+    ;; Copies a word.
+    NextWord:
+    tyx
+    lda [Port],y
+    sta PortScb,x
+    dey
+    dey
+    bpl NextWord
+    rtl
+.endproc
+
+;; Copies the direct page's image description and rectangle back to the port.
+.proc StorePortHead
+    ldy #PORT_CLIP_REGION - 2
+
+    ;; Copies a word.
+    NextWord:
+    tyx
+    lda PortScb,x
+    sta [Port],y
+    dey
+    dey
+    bpl NextWord
+    rtl
+.endproc
+
+;; Copies the caller's pattern to <PatternWork>, through <ReadPatternVector>.
+;; In: 12,s = the address of the pattern, a long
+.proc ReadPattern
+    ;; The address of the caller's pattern.
+    Pattern = $0C
+
+    lda Pattern,s
+    sta Work
+    lda Pattern + 1,s
+    sta Work + 1
+    ldy #0
+    ldx #QUICKDRAW_PAGE_1
+
+    ;; Copies a word.
+    NextWord:
+    lda [Work],y
+    sta <PatternWork,x
+    inx
+    inx
+    iny
+    iny
+    cpy #32
+    bcc NextWord
+    rtl
+.endproc
+
+;; Copies <PatternWork> to the caller's pattern.
+;; In: 12,s = the address of the pattern, a long
+.proc WritePattern
+    ;; The address for the pattern.
+    Pattern = $0C
+
+    lda Pattern,s
+    sta Work
+    lda Pattern + 1,s
+    sta Work + 1
+    ldy #0
+    ldx #QUICKDRAW_PAGE_1
+
+    ;; Copies a word.
+    NextWord:
+    lda <PatternWork,x
+    sta [Work],y
+    inx
+    inx
+    iny
+    iny
+    cpy #32
+    bcc NextWord
+    rtl
+.endproc
+
+;; Makes <PatternWork> the pen's pattern, shifted for the image's left edge, through <PreparePenPatternVector>.
+.proc PreparePenPattern
+    jsl CopyPenPatternVector
+    lda BoundsLeft
+    and #7
+    tay
+    jsl ShiftPatternVector
+    rtl
+.endproc
+
+;; The same with the background's pattern, through <PrepareBackPatternVector>.
+.proc PrepareBackPattern
+    jsl CopyBackPatternVector
+    lda BoundsLeft
+    and #7
+    tay
+    jsl ShiftPatternVector
+    rtl
+.endproc
+
+;; Copies the pen's pattern to <PatternWork>, through <CopyPenPatternVector>.
+.proc CopyPenPattern
+    ldx #QUICKDRAW_PAGE_1
+    ldy #PORT_PEN_PATTERN
+
+    ;; Copies a word.
+    NextWord:
+    lda [Port],y
+    sta <PatternWork,x
+    iny
+    iny
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 32
+    bcc NextWord
+    rtl
+.endproc
+
+;; Copies the background's pattern to <PatternWork>, through <CopyBackPatternVector>.
+.proc CopyBackPattern
+    ldx #QUICKDRAW_PAGE_1
+    ldy #PORT_BACK_PATTERN
+
+    ;; Copies a word.
+    NextWord:
+    lda [Port],y
+    sta <PatternWork,x
+    iny
+    iny
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 32
+    bcc NextWord
+    rtl
+.endproc
+
+;; Copies <PatternWork> to the pen's pattern.
+.proc StorePenPattern
+    ldx #QUICKDRAW_PAGE_1
+    ldy #PORT_PEN_PATTERN
+
+    ;; Copies a word.
+    NextWord:
+    lda <PatternWork,x
+    sta [Port],y
+    iny
+    iny
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 32
+    bcc NextWord
+    rtl
+.endproc
+
+;; Copies <PatternWork> to the background's pattern.
+.proc StoreBackPattern
+    ldx #QUICKDRAW_PAGE_1
+    ldy #PORT_BACK_PATTERN
+
+    ;; Copies a word.
+    NextWord:
+    lda <PatternWork,x
+    sta [Port],y
+    iny
+    iny
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 32
+    bcc NextWord
+    rtl
+.endproc
+
+;; Shifts each line of <PatternWork> to the left, around, through <ShiftPatternVector>. A pattern starts at the port's
+;; column 0, not at the image's edge.
+;; In: Y = the pixels
+.proc ShiftPattern
+    tya
+    cmp #0
+    beq Done
+    asl a
+    bit PortScb - 1
+    bmi Wide
+    asl a
+    sta PixelShift
+    ldx #QUICKDRAW_PAGE_1
+
+    ;; Shifts a line of eight pixels, two words.
+    NextNarrow:
+    lda <PatternWork + 2,x
+    tay
+    lda <PatternWork,x
+    phx
+    jsl RotateBitsVector
+    plx
+    sta <PatternWork,x
+    tya
+    sta <PatternWork + 2,x
+    inx
+    inx
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 32
+    bcc NextNarrow
+
+    ;; Returns.
+    Done:
+    rtl
+
+    ;; A pixel has two bits.
+    Wide:
+    sta PixelShift
+    ldx #QUICKDRAW_PAGE_1
+
+    ;; Shifts a line of eight pixels, a word.
+    NextWide:
+    ; Only the first eight words change, which is a pattern of 640 pixels a line.
+    lda <PatternWork,x
+    tay
+    phx
+    jsl RotateBitsVector
+    plx
+    sta <PatternWork,x
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 16
+    bcc NextWide
+    rtl
+.endproc
+
+;; Makes <MaskWork> the pen's mask with a pixel's bits for each bit, shifted for the image's left edge, through
+;; <PreparePenMaskVector>.
+.proc PreparePenMask
+    jsl CopyPenMaskVector
+    jsl ExpandPenMaskVector
+    lda BoundsLeft
+    and #7
+    jsl ShiftPenMaskVector
+    rtl
+.endproc
+
+;; Copies the caller's mask to <MaskWork>.
+;; In: 12,s = the address of the mask, a long
+.proc ReadPenMask
+    ;; The address of the caller's mask.
+    Mask = $0C
+
+    lda Mask,s
+    sta Work
+    lda Mask + 1,s
+    sta Work + 1
+    ldy #0
+    ldx #QUICKDRAW_PAGE_1
+
+    ;; Copies a word.
+    NextWord:
+    lda [Work],y
+    sta <MaskWork,x
+    inx
+    inx
+    iny
+    iny
+    cpy #8
+    bcc NextWord
+    rtl
+.endproc
+
+;; Copies <MaskWork> to the caller's mask.
+;; In: 12,s = the address of the mask, a long
+.proc WritePenMask
+    ;; The address for the mask.
+    Mask = $0C
+
+    lda Mask,s
+    sta Work
+    lda Mask + 1,s
+    sta Work + 1
+    ldy #0
+    ldx #QUICKDRAW_PAGE_1
+
+    ;; Copies a word.
+    NextWord:
+    lda <MaskWork,x
+    sta [Work],y
+    inx
+    inx
+    iny
+    iny
+    cpy #8
+    bcc NextWord
+    rtl
+.endproc
+
+;; Copies <MaskWork> to the pen's mask.
+.proc StorePenMask
+    ldx #QUICKDRAW_PAGE_1
+    ldy #PORT_PEN_MASK
+
+    ;; Copies a word.
+    NextWord:
+    lda <MaskWork,x
+    sta [Port],y
+    iny
+    iny
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 8
+    bcc NextWord
+    rtl
+.endproc
+
+;; Copies the pen's mask to <MaskWork>, through <CopyPenMaskVector>.
+.proc CopyPenMask
+    ldx #QUICKDRAW_PAGE_1
+    ldy #PORT_PEN_MASK
+
+    ;; Copies a word.
+    NextWord:
+    lda [Port],y
+    sta <MaskWork,x
+    iny
+    iny
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 8
+    bcc NextWord
+    rtl
+.endproc
+
+;; Gives each bit of <MaskWork> all the bits of its pixel, through <ExpandPenMaskVector>, from the last byte to the
+;; first.
+.proc ExpandPenMask
+    bit PortScb - 1
+    bpl Narrow
+    jmp Wide
+
+    ;; A pixel has four bits, so a byte becomes two words.
+    Narrow:
+    phd
+    tdc
+    clc
+    adc #QUICKDRAW_PAGE_1
+    tcd
+    ldx #7
+
+    ;; Expands a byte.
+    NextNarrow:
+    lda <MaskWork,x
+    jsr ExpandNarrow
+    dex
+    bpl NextNarrow
+    pld
+    rtl
+
+    ;; Writes the long of byte X's bits.
+    ExpandNarrow:
+    phx
+    tay
+    txa
+    asl a
+    asl a
+    pha
+    tya
+    and #$00FF
+    asl a
+    asl a
+    tax
+    lda l:FIRMWARE_BANK + PixelMasks320 + 2,x
+    tay
+    lda l:FIRMWARE_BANK + PixelMasks320,x
+    plx
+    sta <MaskWork,x
+    inx
+    inx
+    tya
+    sta <MaskWork,x
+    plx
+    rts
+
+    ;; A pixel has two bits, so a byte becomes a word.
+    Wide:
+    phd
+    tdc
+    clc
+    adc #QUICKDRAW_PAGE_1
+    tcd
+    ldx #7
+
+    ;; Expands a byte.
+    NextWide:
+    lda <MaskWork,x
+    jsr ExpandWide
+    dex
+    bpl NextWide
+    pld
+    rtl
+
+    ;; Writes the word of byte X's bits.
+    ExpandWide:
+    phx
+    tay
+    txa
+    asl a
+    pha
+    tya
+    and #$00FF
+    asl a
+    tax
+    lda l:FIRMWARE_BANK + PixelMasks640,x
+    plx
+    sta <MaskWork,x
+    plx
+    rts
+.endproc
+
+;; Shifts each line of <MaskWork> to the left, around, through <ShiftPenMaskVector>.
+;; In: A = the pixels
+.proc ShiftPenMask
+    cmp #0
+    beq Done
+    asl a
+    bit PortScb - 1
+    bmi Wide
+    asl a
+    sta PixelShift
+    ldx #QUICKDRAW_PAGE_1
+
+    ;; Shifts a line of eight pixels, two words.
+    NextNarrow:
+    lda <MaskWork + 2,x
+    tay
+    lda <MaskWork,x
+    phx
+    jsl RotateBitsVector
+    plx
+    sta <MaskWork,x
+    tya
+    sta <MaskWork + 2,x
+    inx
+    inx
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 32
+    bcc NextNarrow
+
+    ;; Returns.
+    Done:
+    rtl
+
+    ;; A pixel has two bits.
+    Wide:
+    sta PixelShift
+    ldx #QUICKDRAW_PAGE_1
+
+    ;; Shifts a line of eight pixels, a word.
+    NextWide:
+    lda <MaskWork,x
+    tay
+    phx
+    jsl RotateBitsVector
+    plx
+    sta <MaskWork,x
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 16
+    bcc NextWide
+    rtl
+.endproc
+
+;; Turns the 32 bits of two words of an image to the left, around, through <RotateBitsVector>. The first byte of an
+;; image's word is the left one, so the bytes change places before and after.
+;; In: A = the first word, Y = the second word, PixelShift = the bits
+;; Out: A = the first word, Y = the second word
+.proc RotateBits
+    xba
+    sta Work
+    tya
+    xba
+    sta Work + 2
+    ldx PixelShift
+    beq Done
+
+    ;; Turns them by a bit.
+    NextBit:
+    lda Work + 2
+    asl a
+    rol Work
+    rol Work + 2
+    dex
+    bne NextBit
+
+    ;; Gives the words.
+    Done:
+    lda Work + 2
+    xba
+    tay
+    lda Work
+    xba
+    rtl
+.endproc

@@ -3,12 +3,13 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json.Nodes;
+using Retrocore.Machines;
 using Retrocore.Machines.Alto;
 using Retrocore.Machines.Devices;
 
 namespace Retrocore.Hosting;
 
-// The Diablo drives as devices: loading, unloading, write-protecting and saving packs.
+// The Diablo and Trident drives as devices: loading, unloading, write-protecting and saving packs.
 internal sealed partial class AltoDebugTarget
 {
     /// <inheritdoc/>
@@ -21,7 +22,7 @@ internal sealed partial class AltoDebugTarget
     public override JsonObject DeviceState() => new() { ["media"] = MediaState() };
 
     /// <inheritdoc cref="IDeviceService.Installed"/>
-    public override IReadOnlyList<IDevice> InstalledDevices => _machine.Disk.Drives;
+    public override IReadOnlyList<IDevice> InstalledDevices => ((IMachine)_machine).Devices;
 
     /// <inheritdoc cref="IDeviceService.DeviceAction"/>
     public override void DeviceAction(IDevice device, string action, JsonObject args)
@@ -35,6 +36,15 @@ internal sealed partial class AltoDebugTarget
                 drive.Eject();
                 break;
             case (DiabloDrive drive, "writeProtect"):
+                drive.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
+                break;
+            case (TridentDrive drive, "insert"):
+                Insert(drive, args.String("path") ?? throw new ArgumentException("path is required."));
+                break;
+            case (TridentDrive drive, "eject"):
+                drive.Eject();
+                break;
+            case (TridentDrive drive, "writeProtect"):
                 drive.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
                 break;
             default:
@@ -60,23 +70,44 @@ internal sealed partial class AltoDebugTarget
         MediaActions.Register(pack, full, codec, bytes);
     }
 
-    // retro/media: loads, unloads, write-protects, saves, reverts and undoes packs, as retro/device does, by drive 0-1.
+    // Loads a Trident pack the same way, after checking its size, since a T-300's image is 289 MB.
+    private static void Insert(TridentDrive drive, string path)
+    {
+        string full = Path.GetFullPath(path);
+        long length = new FileInfo(full).Length;
+        if (TridentModel.ForImage(length) is null)
+        {
+            throw new ArgumentException(
+                $"{full} is {length} bytes; a Trident pack image is {TridentModel.T80.ImageBytes} (T-80) or "
+                    + $"{TridentModel.T300.ImageBytes} (T-300).");
+        }
+
+        byte[] bytes = File.ReadAllBytes(full);
+        (TridentPack pack, TridentPackCodec codec) = TridentPackCodec.Load(bytes);
+        drive.Insert(pack, full, codec.Format);
+        MediaActions.Register(pack, full, codec, bytes);
+    }
+
+    // retro/media: loads, unloads, write-protects, saves, reverts and undoes packs, as retro/device does, by drive:
+    // disk 0-1, or trident 0-7.
     private JsonObject Media(JsonObject args)
     {
         string action = args.String("action") ?? throw new ArgumentException("action is required.");
-        if (args.String("device") != "disk")
+        IDevice[] drives = args.String("device") switch
         {
-            throw new ArgumentException("device must be disk; actions include insert, eject, writeProtect, save, revert and undo.");
-        }
+            "disk" => _machine.Disk.Drives,
+            "trident" => _machine.Trident?.Drives ?? [],
+            _ => throw new ArgumentException("device must be disk or trident; actions include insert, eject, writeProtect, save, revert and undo.")
+        };
 
         int number = args.Int("drive") ?? 0;
-        if (number < 0 || number >= _machine.Disk.Drives.Length)
+        if (number < 0 || number >= drives.Length)
         {
             throw new ArgumentException($"There is no drive {number}.");
         }
 
         // The host keeps a changed pack for Undo only after the machine has acted.
-        IDevice device = _machine.Disk.Drives[number];
+        IDevice device = drives[number];
         JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => DeviceAction(device, what, with));
         if (answer is null) { DeviceAction(device, action, args); }
         else if (answer.String("outcome") != "discarded") { return answer; }
@@ -87,6 +118,15 @@ internal sealed partial class AltoDebugTarget
     private JsonObject MediaState() => new()
     {
         ["disks"] = _machine.Disk.Drives.Select(drive => new JsonObject
+        {
+            ["drive"] = drive.Number,
+            ["path"] = drive.Media?.Label,
+            ["mounted"] = drive.Pack is not null,
+            ["writeProtected"] = drive.Pack?.IsWriteProtected ?? false,
+            ["cylinder"] = drive.Cylinder,
+            ["selected"] = drive.Head.Selected
+        }).ToJsonArray(),
+        ["tridents"] = (_machine.Trident?.Drives ?? []).Select(drive => new JsonObject
         {
             ["drive"] = drive.Number,
             ["path"] = drive.Media?.Label,

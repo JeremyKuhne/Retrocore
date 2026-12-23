@@ -12,11 +12,13 @@ namespace Retrocore.Media.Volumes;
 /// <param name="Extensions">The extensions of the images it is made in, the usual first, each with its dot.</param>
 /// <param name="LongestName">The most characters a volume's name has, or 0 when it has none.</param>
 /// <param name="Boots">Whether it can be made to start its machine, with the system from another disk.</param>
-/// <param name="Kilobytes">The least and most it can hold, in K, when it has a choice of sizes, or null.</param>
+/// <param name="Kilobytes">
+///  The least and most it can hold, in K, and what it holds when that isn't said, when it has a choice of sizes, or null.
+/// </param>
 public sealed record NewImageKind(
     string Id,
     string System,
     IReadOnlyList<string> Extensions,
     int LongestName = 0,
     bool Boots = true,
-    (int Least, int Most)? Kilobytes = null);
+    (int Least, int Most, int Usual)? Kilobytes = null);

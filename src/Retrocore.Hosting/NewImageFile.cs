@@ -17,7 +17,7 @@ internal static class NewImageFile
     /// <param name="path">The image's path, whose extension says its format.</param>
     /// <param name="kind">The kind of disk.</param>
     /// <param name="name">The volume's name, or null for one that says nothing.</param>
-    /// <param name="kilobytes">What it holds, in K, or null for a floppy's.</param>
+    /// <param name="kilobytes">What it holds, in K, or null for the usual.</param>
     /// <param name="system">The image of a disk whose system it takes, or null for none.</param>
     /// <param name="overwrite">Whether it may replace a file, which is kept as its backup.</param>
     /// <returns>The image's bytes.</returns>

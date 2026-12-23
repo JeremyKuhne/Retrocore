@@ -44,7 +44,7 @@ Bugs:
   or address. It keeps those it had: after `FFStopSound` the volume is 0. After the start of the machine its pitch is
   0, so that half never ends and `FFSoundDoneStatus` stays 0. ROMs 00 and 03 do so too.
 - In the same way a last wave that the interrupt handler starts, and that ends in the half it fills, plays with the
-  pitch and the volume of the wave before it.
+  pitch, the volume and the size of the wave before it.
 - When a wave that fits in half the buffer has another after it, the generator starts as the last one without such a
   second wave did. If that one had a single oscillator, on whichever generator, the first oscillator does not start the
   second here. ROM 00 does so too; ROM 03 has it right.

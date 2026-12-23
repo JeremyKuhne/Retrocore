@@ -501,9 +501,9 @@ HalfSizes:
     .word $0100, $0200, $0400, $0800, $1000, $2000, $4000, $8000
 
 ;; Puts the start of a wave in both halves of a generator's buffer, and sets up its oscillators. When the wave ends in
-;; the first half, the wave after it goes in the second, and when there is none, one oscillator plays alone. When a wave
-;; without one after it ends in the second half, the second oscillator gets its control register alone: it keeps its
-;; pitch, volume and address.
+;; the first half, the wave after it goes in the second, and when there is none, one oscillator plays alone. When the
+;; first wave ends in the second half and none comes after it, the second oscillator gets its control register alone: it
+;; keeps its pitch, volume and address.
 ;; In: X = the generator's block
 ;; Out: OneOscillator = $FF when the second oscillator does not play, 0 when it plays the same wave; it stays as it was
 ;;   when the second oscillator plays the next wave

@@ -140,6 +140,32 @@ public class Ti99MemoryCardTests
     }
 
     /// <summary>
+    ///  A page the card has no RAM for reads as nothing and takes no poke: with 128K, <c>&gt;20</c>-<c>&gt;3F</c>, and
+    ///  the pages repeat every <c>&gt;40</c>.
+    /// </summary>
+    [TestMethod]
+    public void AnAmsPageWithoutRamIsNoMemory()
+    {
+        Ti99AmsCard card = new(128);
+        Ti99Machine machine = Machine(card);
+        IMemoryInspection inspection = machine;
+        Initialize(machine);
+        Cru(machine, AmsBase, 1, value: true);
+        Write(machine, 0x4014, 0x2000);
+        Write(machine, 0x4016, 0x5F00);
+        Write(machine, 0xA000, 0x1234);
+        Read(machine, 0xA000).Should().Be(0xFFFF);
+        inspection.KindAt(0xA000).Should().Be(MemoryKind.None);
+        inspection.CanPoke(0xA000).Should().BeFalse();
+        Action poke = () => inspection.Poke(0xA000, 1);
+        poke.Should().Throw<ArgumentException>();
+
+        inspection.KindAt(0xB000).Should().Be(MemoryKind.Ram);
+        inspection.Poke(0xB000, 0x5A);
+        card.Ram.Span[0x1F000].Should().Be(0x5A);
+    }
+
+    /// <summary>
     ///  Bits 1 and 2 of a banked card's block are its bank's number, the first the least significant, and bits 3 and 4
     ///  too on Myarc's 512K [49] [50] [51]: every bank is its own 32K, and RESET selects the first.
     /// </summary>

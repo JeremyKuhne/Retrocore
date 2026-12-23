@@ -330,7 +330,8 @@ public sealed class Ti99Machine
     /// <remarks>
     ///  <para>
     ///   The cartridge's space is ROM only as far as its ROM's image reaches, and RAM where the board has RAM; the
-    ///   DSR space is ROM only as far as the selected card's DSR ROM reaches, or the Super AMS card's registers.
+    ///   DSR space is ROM only as far as the selected card's DSR ROM reaches, and I/O where the Super AMS card's
+    ///   registers are; the memory expansion's space is RAM only where the card has some.
     ///  </para>
     /// </remarks>
     MemoryKind IMemoryInspection.KindAt(uint address)
@@ -338,6 +339,11 @@ public sealed class Ti99Machine
         if (Ti99Bus.AreaAt((ushort)address) is Ti99MemoryArea.Dsr)
         {
             return ExpansionBox?.PeekMemory((ushort)address) is null ? MemoryKind.None : Kind(Ti99MemoryArea.Dsr);
+        }
+
+        if (Ti99Bus.AreaAt((ushort)address) is Ti99MemoryArea.LowExpansion or Ti99MemoryArea.HighExpansion)
+        {
+            return IsExpansionRam(address) ? MemoryKind.Ram : MemoryKind.None;
         }
 
         if (Ti99Bus.AreaAt((ushort)address) is not Ti99MemoryArea.Cartridge)
@@ -399,11 +405,13 @@ public sealed class Ti99Machine
         Console.Bus.Ram[(int)address & (Ti99Bus.RamSize - 1)] = value;
     }
 
-    // Whether an address is in the memory expansion's RAM, >2000-3FFF and >A000-FFFF.
+    // Whether an address is in the memory expansion's RAM, >2000-3FFF and >A000-FFFF, where a Super AMS card may have a
+    // page it has no RAM for.
     private bool IsExpansionRam(uint address) =>
         address <= 0xFFFF
-            && HasMemoryExpansion
-            && Ti99MemoryExpansion.OffsetOf((ushort)address) >= 0;
+            && Ti99MemoryExpansion.OffsetOf((ushort)address) >= 0
+            && (!Console.Bus.ExpansionRam.IsEmpty
+                || ExpansionBox?.MemoryExpansion?.Locate((ushort)address) >= 0);
 
     // Whether an address is in the cartridge's RAM, on the boards with any.
     private bool IsCartridgeRam(uint address) => Cartridge?.IsRam(address) == true;
@@ -414,8 +422,8 @@ public sealed class Ti99Machine
         : area;
 
     // The memory expansion's space is RAM when the box has the card or the console its own. The DSR space is ROM while
-    // a card's DSR is selected, for the whole area (KindAt narrows it to the ROM's image), or the Super AMS card's
-    // registers. The speech areas are a device with the Speech Synthesizer on the port, and nothing without it. The
+    // a card's DSR is selected, for the whole area (KindAt narrows it to the ROM's image), and I/O while the Super
+    // AMS card's registers are there. The speech areas are a device with the Speech Synthesizer on the port, and nothing without it. The
     // cartridge's is ROM when a cartridge with ROM is in, in any of its banks, whose peek reads the selected one, and
     // none otherwise; a cartridge's RAM in it is KindAt's. The sound chip, the video display processor and the GROMs are the console's devices.
     private MemoryKind Kind(Ti99MemoryArea area) => area switch

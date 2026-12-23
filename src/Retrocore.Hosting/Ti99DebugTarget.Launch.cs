@@ -214,7 +214,7 @@ internal sealed partial class Ti99DebugTarget
         if (pcodeCard && !memoryExpansion)
         {
             throw new ArgumentException(
-                "pcodeCard needs the memory expansion: leave memoryExpansion out, or not false.");
+                "pcodeCard needs the memory expansion: memoryExpansion can't be false.");
         }
 
         if (pcodeCard && args.String("basic") is not null)

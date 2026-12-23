@@ -52,7 +52,7 @@ internal sealed record MachineFileStart(
         "preLaunchTask", "postDebugTask", "presentation", "internalConsoleOptions", "debugServer",
         "suppressMultipleSessionWarning", "retrocoreTarget", "retrocoreOrigin", "mediaSpeedDefaults",
         "speed", "ioMode", "textOnly", "bootSeconds", "screen", "tapeSpeed", "diskSpeed", "fastCassette", "fastDisk",
-        "command", "commandLine", "programFiles", "bcpl"
+        "command", "commandLine", "programFiles"
     ];
 
     /// <summary>

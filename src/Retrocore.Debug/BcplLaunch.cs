@@ -24,7 +24,8 @@ internal sealed record BcplLaunch(string Source, byte[] Image, BcplMapModule Nam
     /// <param name="poll">Runs now and then on the way, and throws to stop.</param>
     /// <returns>The program, or null for a launch without the option.</returns>
     /// <exception cref="ArgumentException">
-    ///  The launch isn't an Alto's, gives another program or no pack, or a file's name isn't one the Alto takes.
+    ///  The launch isn't an Alto's, gives another program, <c>bootKeys</c> or no pack, or a file's name isn't one the
+    ///  Alto takes.
     /// </exception>
     /// <exception cref="InvalidDataException">The program has errors, or the pack doesn't have the tools.</exception>
     /// <exception cref="IOException">A file doesn't read, or the pack has no room.</exception>

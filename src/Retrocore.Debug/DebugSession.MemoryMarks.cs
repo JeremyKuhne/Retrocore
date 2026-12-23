@@ -28,7 +28,7 @@ internal sealed partial class DebugSession
     // Finds and reads a launch's hints file: its hints setting, or <name>.hints.json beside its program or source.
     private void LoadHints(JsonObject args, string? sourceFile, string? program)
     {
-        string? beside = sourceFile ?? program ?? args.String("debugFile");
+        string? beside = sourceFile ?? program ?? args.String("debugFile") ?? args.FilePaths("bcpl").FirstOrDefault();
         string? path = args.String("hints") ?? (beside is null ? null : Path.ChangeExtension(beside, ".hints.json"));
         _hintsPath = path is null ? null : Path.GetFullPath(path);
         MarkHints = MemoryHints.Empty;

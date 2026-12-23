@@ -354,7 +354,7 @@ internal static partial class EmulatedBcplTools
         catch (TimeoutException exception)
         {
             string hint = tool == "compiler"
-                ? " The compiler goes round for good on a source that uses fewer than two of its names but has others: make its first procedure external."
+                ? " The compiler goes round for good on a source with unused names that uses fewer than two. An external procedure counts as used."
                 : "";
 
             throw new TimeoutException($"{exception.Message}{hint}", exception);

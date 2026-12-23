@@ -71,6 +71,8 @@ public static class MediaRecognizer
             readings.Add(BlockReading(image, "ProDOS blocks", changed => changed));
         }
 
+        if (FatVolumes.Sectors(image) is { } fat) { readings.Add(fat); }
+
         // Only an Alto pack has its size and a directory's label on its second sector.
         if (AltoVolume.Read(image) is { } alto) { readings.Add(new(alto.Pack, [alto], [])); }
 
@@ -208,6 +210,11 @@ public static class MediaRecognizer
             return Floppy(image, teledisk, "TD0");
         }
 
+        if (MsaFormat.IsMsa(image) && Attempt(() => MsaFormat.Read(image)) is { } msa)
+        {
+            return Floppy(image, msa, MsaFormat.Name);
+        }
+
         if (VdkFormat.IsVdk(image)) { return Floppy(image, VdkFormat.Read(image), VdkFormat.Name); }
         if (G64Format.IsG64(image))
         {
@@ -282,6 +289,7 @@ public static class MediaRecognizer
 
         IMediaVolume?[] volumes = [Trs80Volumes.Ldos(disk, make), Trs80Volumes.RsDos(disk, make)];
         List<IMediaVolume> found = [.. volumes.OfType<IMediaVolume>()];
+        if (found.Count == 0 && FatVolumes.Floppy(disk, make) is { } fat) { found.Add(fat); }
 
         // The formats that are bare sectors are read as Acorn's own already.
         if (found.Count == 0 && format is not ("JV1" or "JVC" or VdkFormat.Name) && disk.Track(0, 0).Any(sector => !sector.DoubleDensity))

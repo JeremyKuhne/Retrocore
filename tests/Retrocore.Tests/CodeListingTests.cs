@@ -37,6 +37,8 @@ public sealed class CodeListingTests
     [DataRow("LDOS 5.1", "CMD", 0, -1, "01040052 3EC9 02020152", "5200  3E              .byte $3E\n; Starts here\n5201  C9              RET\n")]
     [DataRow("RS-DOS", "ML", 2, -1, "0000023000 1239 FF00003001", "3000  12              NOP\n; Starts here\n3001  39              RTS\n")]
     [DataRow("RS-DOS", "ML", 2, -1, "1239", "0000  12              NOP\n0001  39              RTS\n")]
+    [DataRow("FAT12", "", 0, -1, "601A 00000006 00000002 00000000 00000000 00000000 00000000 0000 7001 FFFF 4E75 1234", "; Starts here\n000000  70 01                          MOVEQ #$01,D0\n000002  FF FF                          .word $FFFF\n000004  4E 75                          RTS\n")]
+    [DataRow("FAT16", "", 0, -1, "4E71 13FC 0001 00FF 8260 60", "000000  4E 71                          NOP\n000002  13 FC 00 01 00 FF 82 60        MOVE.B #$01,[$FF8260]\n00000A  60                             .byte $60\n")]
     public void InstructionsAreShown(string system, string type, int code, int address, string contents, string expected)
     {
         MediaFile file = new("A", "A", type, Address: address < 0 ? null : address, TypeCode: code);

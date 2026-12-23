@@ -198,6 +198,7 @@ internal static class StartFile
             "SOS" => "apple3",
             "DOS 3.3" or "DOS 3.2" or "ProDOS" or "Apple Pascal" or "CP/M (SoftCard)" => "apple2-iie-enhanced",
             "MFS" or "HFS" => "macplus",
+            "FAT12" when extension is "dmk" or "imd" => "atarist",
             "RS-DOS" => "coco2",
             _ when system.StartsWith("CP/M (Altair", StringComparison.Ordinal) => "altair",
             _ when system == "CP/M (8-inch)" => "imsai",

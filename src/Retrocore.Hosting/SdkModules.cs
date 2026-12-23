@@ -916,7 +916,27 @@ internal static class SdkModules
     internal static AssemblyResult AssembleApple2gsSlots(string path, Apple2gsRomVersion version) =>
         AssembleApple2gsRom(path, version, origin: 0xC400, size: 0x400);
 
-    private static AssemblyResult AssembleApple2gsRom(string path, Apple2gsRomVersion version, ushort origin, int size)
+    /// <summary>
+    ///  Gets the root of the source of a tool set that the Apple IIgs's ROM 03 added.
+    /// </summary>
+    /// <param name="name">The source's name, without <c>.asm</c>.</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>The source's path.</returns>
+    internal static string Apple2gsToolSetPath(string name, string? directory = null) =>
+        Path.Join(directory ?? RomDirectory, "System", $"{name}.asm");
+
+    /// <summary>
+    ///  Assembles a part of an Apple IIgs ROM.
+    /// </summary>
+    /// <param name="path">The part's source.</param>
+    /// <param name="version">The ROM, given to the source as <c>ROM_VERSION</c>.</param>
+    /// <param name="origin">The part's first address in its bank.</param>
+    /// <param name="size">The part's size, in bytes.</param>
+    /// <returns>The assembly, at the part's addresses in bank $00.</returns>
+    /// <exception cref="InvalidDataException">
+    ///  The source has errors, as it does for a ROM that it does not build.
+    /// </exception>
+    internal static AssemblyResult AssembleApple2gsRom(string path, Apple2gsRomVersion version, ushort origin, int size)
     {
         int number = version switch
         {

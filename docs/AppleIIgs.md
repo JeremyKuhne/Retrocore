@@ -214,6 +214,17 @@ Integer Math, SANE and Text tool sets. The functions have the names of the *Tool
 them in a program's call. [Its log](conversions/Apple2gsToolbox.md) lists what the calls do that the documents do not
 say, Apple's bugs, and which of them ROM 03 corrected.
 
+## ROM 03's tool sets
+
+ROM 03 has tool sets in banks `$FC` and `$FD` that the other ROMs load from a system disk. Five of them, in bank `$FC`,
+have their source:
+[LineEdit](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsLineEdit.asm), the
+[Dialog Manager](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsDialogManager.asm), the
+[Scrap Manager](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsScrapManager.asm), the
+[Font Manager](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFontManager.asm) and the
+[List Manager](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsListManager.asm). The debugger shows them on ROM 03.
+[Their log](conversions/Apple2gsToolSets.md) lists what the calls do that the documents do not say, and Apple's bugs.
+
 ## The slots' pages
 
 ROM 01's pages of slots 4 to 7 have their source too,

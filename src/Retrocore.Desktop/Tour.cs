@@ -246,6 +246,7 @@ internal static class Tour
                 window.ZoomTo(0);
             }),
             ("13-fit-zoom-in", () => window.ZoomTo(DesktopSettings.MaximumZoom)),
+            ("13-popups", () => CheckPopups(window)),
             ("13a-narrow-picker", () =>
             {
                 string[] recent = ["pet4032-business", "apple2-iie"];
@@ -377,6 +378,44 @@ internal static class Tour
             Expect(viewport.Contains(new Rect(topLeft, bottomRight)), "the off-screen button fits at maximum zoom in a narrow window");
             Expect(bottomRight.Y - topLeft.Y > 2.9 * button.Bounds.Height, "the off-screen button scales with the UI");
         }
+    }
+
+    // The menus, tooltips and drop-down lists, each a window of its own, are as large as what opens them.
+    private static void CheckPopups(MainWindow window)
+    {
+        double scale = window.ChromeScale;
+        Control[] controls = [.. window.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible)];
+
+        Control row = controls.FirstOrDefault(control => control is not ScreenView && control.ContextMenu is not null)
+            ?? throw new TourCheckException("Expected a row with a menu.");
+
+        foreach ((Control owner, string what) in new[] { (row, "a row's menu"), (window.Screen, "the screen's menu") })
+        {
+            ContextMenu menu = owner.ContextMenu ?? throw new TourCheckException($"Expected {what}.");
+            menu.Open(owner);
+            ExpectScale(menu, scale, what);
+            menu.Close();
+        }
+
+        ComboBox choice = controls.OfType<ComboBox>().FirstOrDefault() ?? throw new TourCheckException("Expected a drop-down list.");
+        choice.IsDropDownOpen = true;
+        ExpectScale(choice.ContainerFromIndex(0), scale, "a drop-down list");
+        choice.IsDropDownOpen = false;
+
+        Control tipped = controls.FirstOrDefault(control => ToolTip.GetTip(control) is Control)
+            ?? throw new TourCheckException("Expected a tooltip.");
+
+        ToolTip.SetIsOpen(tipped, value: true);
+        ExpectScale(ToolTip.GetTip(tipped) as Control, scale, "a tooltip");
+        ToolTip.SetIsOpen(tipped, value: false);
+    }
+
+    private static void ExpectScale(Control? shown, double scale, string what)
+    {
+        TopLevel? root = TopLevel.GetTopLevel(shown);
+        root?.UpdateLayout();
+        double actual = root is null ? 0 : shown?.TransformToVisual(root)?.M11 ?? 0;
+        Expect(Math.Abs(actual - scale) < 0.01, $"{what} is zoomed with the window, by {scale:0.##}: it is by {actual:0.##}");
     }
 
     // The machine picker's search box.

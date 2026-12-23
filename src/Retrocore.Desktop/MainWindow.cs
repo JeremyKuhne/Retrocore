@@ -263,8 +263,10 @@ internal sealed class MainWindow : Window
             },
             RoutingStrategies.Tunnel);
 
-        // The screen's context menu pastes, as the panel's does.
+        // The screen's context menu pastes, as the panel's does. A menu is zoomed as what it is placed by is, and the
+        // screen isn't, so it is placed by the overlay; it opens at the pointer all the same.
         _screen.ContextMenu = ViewTree.Menu([[new TreeAction(Icon: null, "Paste", Paste)]]);
+        _screen.ContextMenu.PlacementTarget = _overlay;
         _screen.PasteRequested += (_, _) => Paste();
         _screen.KeysChanged += (_, _) => PaintKeys();
 
@@ -309,6 +311,11 @@ internal sealed class MainWindow : Window
     ///  Gets the machine's screen.
     /// </summary>
     internal ScreenView Screen => _screen;
+
+    /// <summary>
+    ///  Gets how much the window's chrome is zoomed: 1 at 100%.
+    /// </summary>
+    internal double ChromeScale => _settings.Scale;
 
     /// <summary>
     ///  Gets the machine's off-screen controls, for the tour's layout checks.

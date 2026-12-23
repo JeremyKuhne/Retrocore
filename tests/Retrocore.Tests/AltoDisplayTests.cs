@@ -27,7 +27,10 @@ public class AltoDisplayTests
     private const int CursorMap = 0x119;
     private const int WaitingInterrupts = 0x12A;
 
-    private const int Idle = 0x200;
+    /// <summary>
+    ///  Where <see cref="StartIdle"/>'s machine waits, 1000B.
+    /// </summary>
+    internal const int Idle = 0x200;
     private const int Dcb = 0x400;
     private const int Bitmap = 0x1000;
 
@@ -237,10 +240,11 @@ public class AltoDisplayTests
     /// <param name="diskModel">
     ///  The disk drives' model, or <see langword="null"/> for the packs', Model 31s until one goes in.
     /// </param>
+    /// <param name="hostAddress">The Ethernet board's address, or <see langword="null"/> for no board.</param>
     /// <returns>The machine, not yet stepped.</returns>
-    internal static AltoMachine StartIdle(DiabloModel? diskModel = null)
+    internal static AltoMachine StartIdle(DiabloModel? diskModel = null, int? hostAddress = null)
     {
-        AltoMachine alto = new(diskModel: diskModel);
+        AltoMachine alto = new(diskModel: diskModel, hostAddress: hostAddress);
 
         // JMP . at Idle, PC is R6, NWW is R4.
         alto.Memory.Bank(0)[Idle] = 0x0100;

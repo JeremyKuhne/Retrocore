@@ -190,10 +190,10 @@ Retrocore.Debug --pascal disassemble EDT-FIL.DSK SYSTEM.FILER FILERPRO.1
 
 `segments` adds the units a program or unit uses and the numbers its code calls them by; `***` is how a unit's
 initialization goes on to the next unit's, and at last to the program. `disassemble` shows the names of the segments
-that calls go to, the strings and packed arrays of characters that `LCO` points at, and where an `XJP` goes for each
-case. It shows assembled procedures as TMS 9900 code. The commands that read an Apple Pascal code file, such as
-`decompile` and `compare`, refuse one of IV.0. A file whose dictionary or segments don't make sense, as in a damaged
-dump, is refused too.
+that calls go to, the characters that `LCO` points at, as a packed array when the next p-code takes one and else as a
+string, and where an `XJP` goes for each case. It shows assembled procedures as TMS 9900 code. The commands that read
+an Apple Pascal code file, such as `decompile` and `compare`, refuse one of IV.0. A file whose dictionary or segments
+don't make sense, as in a damaged dump, is refused too.
 
 The libraries behind them are `PSystemVolume` and `PSystemCodeFile` in `Retrocore.Media`, and `PSystemDisassembler` in
 `Retrocore.Pascal`, from the p-System's Internal Architecture guide.

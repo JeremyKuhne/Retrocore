@@ -139,7 +139,8 @@ public class PSystemFileTests
     }
 
     /// <summary>
-    ///  An <c>LCO</c>'s constant shows as what the next p-code takes it for: a packed array has no length byte.
+    ///  An <c>LCO</c>'s constant shows as a packed array, with no length byte, when the next p-code takes one, and else
+    ///  as a string.
     /// </summary>
     /// <param name="constant">The constant's characters.</param>
     /// <param name="next">The p-code after the <c>LCO</c>, in hexadecimal.</param>

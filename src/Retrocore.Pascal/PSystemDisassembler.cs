@@ -108,8 +108,9 @@ public sealed class PSystemDisassembler(PSystemCodeFile file)
         string Call(int number, int procedure) => file.NameOf(segment, number) is { } name ? $"{name}.{procedure}" : "";
     }
 
-    // The constant at an offset in words, when it is characters. What takes it tells whether it is a packed array, of
-    // the words MOV moves or the bytes EQBYT, LEBYT or GEBYT compares, or a string: its length, then as many characters.
+    // The constant at an offset in words, when it is characters. It is a packed array when the next p-code takes one: of
+    // the words MOV moves or the bytes EQBYT, LEBYT or GEBYT compares. Otherwise it is taken for a string, which has its
+    // length first.
     private static string Characters(PSystemSegment segment, int offset, PSystemInstruction? next)
     {
         int at = segment.Constants + (offset * 2);

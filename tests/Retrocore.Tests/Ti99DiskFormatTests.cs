@@ -202,8 +202,14 @@ public class Ti99DiskFormatTests
         encoded.Bytes.Should().Equal(image);
         encoded.Losses.Should().ContainSingle().Which.Should().Contain("past 39");
 
+        disk.Add(41, 0, new FloppySector(41, 0, 0, new byte[256], doubleDensity: false));
+        disk.Add(42, 0, new FloppySector(42, 0, 0, new byte[256], doubleDensity: false));
+        Ti99DiskFormat.Encode(disk).Losses.Should().ContainSingle().Which.Should().Contain("40-42");
+
         disk.Add(43, 0, new FloppySector(43, 0, 0, new byte[256], doubleDensity: false));
-        Ti99DiskFormat.Encode(disk).Bytes.Length.Should().Be(2 * image.Length, "a disk with more is one of 80 tracks");
+        encoded = Ti99DiskFormat.Encode(disk);
+        encoded.Bytes.Length.Should().Be(2 * image.Length, "a disk with more is one of 80 tracks");
+        encoded.Losses.Should().Contain(loss => loss.Contains("first sector"), "nothing in it tells the 80 tracks");
     }
 
     /// <summary>

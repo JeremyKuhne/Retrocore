@@ -39,7 +39,7 @@ namespace Retrocore.Machines.Ti99;
 ///   <item>
 ///    <description>
 ///     The switches choose a drive's step time: closed 20 ms, as shipped, and open 6 ms (Appendix D). The DSR ROM reads
-///     them and gives the 1770 the rate; later ROMs read them as marking 80-track drives.
+///     them and gives the 1770 the rate; Bagnaresi's notes have them mark 80-track drives instead.
 ///    </description>
 ///   </item>
 ///   <item>

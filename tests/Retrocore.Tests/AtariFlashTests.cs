@@ -7,7 +7,8 @@ using Retrocore.Machines.Atari;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Flash memory in Atari cartridges, by AMD's data sheets for the Am29F010B and Am29F040B.
+///  Flash memory in Atari cartridges, by AMD's data sheets for the Am29F010B and Am29F040B. The last test
+///  takes Winbond's chip too.
 /// </summary>
 [TestClass]
 public class AtariFlashTests
@@ -239,8 +240,7 @@ public class AtariFlashTests
     }
 
     /// <summary>
-    ///  SIC!'s flash memory takes commands only while bit 7 of its control register is set, and the 256 KB board's not at
-    ///  all.
+    ///  SIC!'s flash memory takes commands only while bit 7 of its control register is set, on every board.
     /// </summary>
     /// <param name="type">The hardware.</param>
     /// <param name="size">Its size.</param>
@@ -249,7 +249,8 @@ public class AtariFlashTests
     [TestMethod]
     [DataRow(AtariCartridgeType.Sic128, 0x20000, 0x80, 0x12)]
     [DataRow(AtariCartridgeType.Sic128, 0x20000, 0x00, 0xFF)]
-    [DataRow(AtariCartridgeType.Sic256, 0x40000, 0x80, 0xFF)]
+    [DataRow(AtariCartridgeType.Sic256, 0x40000, 0x80, 0x12)]
+    [DataRow(AtariCartridgeType.Sic256, 0x40000, 0x00, 0xFF)]
     [DataRow(AtariCartridgeType.Sic512, 0x80000, 0x80, 0x12)]
     public void SicProtectsItsFlashMemory(AtariCartridgeType type, int size, int enable, int expected)
     {
@@ -258,7 +259,7 @@ public class AtariFlashTests
         Write(0, 0xAAAA, 0x55);
         Write(1, 0x9555, 0xA0);
         Write(7, 0xBFFF, 0x12);
-        cartridge.Read(0xBFFF, 100).Should().Be((byte)expected);
+        cartridge.Read(0xBFFF, Second).Should().Be((byte)expected);
         cartridge.Rom[0x1FFFF].Should().Be((byte)expected);
 
         void Write(int bank, ushort address, byte value)

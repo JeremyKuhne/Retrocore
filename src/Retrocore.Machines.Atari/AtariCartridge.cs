@@ -19,8 +19,10 @@ namespace Retrocore.Machines.Atari;
 ///   Bob's banks, as a read does.
 ///  </para>
 ///  <para>
-///   Atarimax's cartridges and SIC!'s of 128 KB and 512 KB aren't ROM but flash memory, which a program erases and writes
-///   (<see cref="AtariFlashChip"/>). What it wrote stays until the cartridge is loaded again; the image isn't changed.
+///   Atarimax's and SIC!'s cartridges aren't ROM but flash memory, which a program erases and writes
+///   (<see cref="AtariFlashChip"/>, and in the 256 KB SIC! <see cref="AtariPageFlashChip"/>, the chip of that size that
+///   the Altirra Hardware Reference Manual, 8.4, lists for SIC!). What it wrote stays until the cartridge is loaded
+///   again; the image isn't changed.
 ///  </para>
 ///  <para>
 ///   A SpartaDOS X cartridge has a slot of its own on top, and shows either its ROM or the cartridge plugged in there
@@ -49,7 +51,7 @@ public sealed class AtariCartridge
     private readonly byte[] _eeprom;
 
     // The flash memory chips that a program can write, which share the ROM's bytes in order; none for most cartridges.
-    private readonly AtariFlashChip[] _flash;
+    private readonly IAtariFlashChip[] _flash;
 
     // The byte last written to SIC!'s control register, which reads back.
     private byte _sicControl;
@@ -107,8 +109,11 @@ public sealed class AtariCartridge
 
         _flash = Type switch
         {
-            AtariCartridgeType.Atarimax128 or AtariCartridgeType.Sic128 or AtariCartridgeType.Sic512 => [new(_rom)],
-            _ when IsAtarimax1024 => [new(_rom.AsMemory(0, 0x80000)), new(_rom.AsMemory(0x80000))],
+            AtariCartridgeType.Atarimax128 or AtariCartridgeType.Sic128 or AtariCartridgeType.Sic512 =>
+                [new AtariFlashChip(_rom)],
+            AtariCartridgeType.Sic256 => [new AtariPageFlashChip(_rom)],
+            _ when IsAtarimax1024 =>
+                [new AtariFlashChip(_rom.AsMemory(0, 0x80000)), new AtariFlashChip(_rom.AsMemory(0x80000))],
             _ => []
         };
 
@@ -223,7 +228,7 @@ public sealed class AtariCartridge
         _ram.AsSpan().Fill(0xFF);
 
         _sicControl = 0;
-        foreach (AtariFlashChip chip in _flash) { chip.Reset(); }
+        foreach (IAtariFlashChip chip in _flash) { chip.Reset(); }
 
         // SpartaDOS X powers on in bank 7, as MAME's does.
         _bank = Type switch
@@ -317,13 +322,13 @@ public sealed class AtariCartridge
     }
 
     // The flash memory chip at an address and the offset in it, or null.
-    private AtariFlashChip? FlashAt(ushort address, out int offset)
+    private IAtariFlashChip? FlashAt(ushort address, out int offset)
     {
         offset = 0;
         if (_flash.Length == 0) { return null; }
         offset = IsSic ? (_bank << 14) | (address & 0x3FFF) : (_bank << 13) | (address & 0x1FFF);
         int size = _rom.Length / _flash.Length;
-        AtariFlashChip chip = _flash[offset / size];
+        IAtariFlashChip chip = _flash[offset / size];
         offset %= size;
         return chip;
     }

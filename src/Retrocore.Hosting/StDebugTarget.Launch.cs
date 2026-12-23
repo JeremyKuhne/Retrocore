@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
 using Retrocore.Machines.AtariST;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Chips.Scsi;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
@@ -19,12 +21,16 @@ internal sealed partial class StDebugTarget
     // The 68000's interrupt mask while TOS runs, which leaves out the horizontal blank's interrupts.
     private const int UsualMask = 3;
 
+    private const string FirstTos = "1.00";
     private const string DefaultTos = "1.04";
+
+    // TOS counts the clock's years from GEMDOS's first.
+    private const int ClockBaseYear = 1980;
 
     // The versions of TOS whose ROMs are 192 KB, and MAME's names of the United States ones.
     private static readonly OrderedDictionary<string, string> s_versions = new()
     {
-        ["1.00"] = "tos100.bin",
+        [FirstTos] = "tos100.bin",
         ["1.02"] = "tos102.bin",
         [DefaultTos] = "tos104.bin"
     };
@@ -38,11 +44,13 @@ internal sealed partial class StDebugTarget
         _machine.Drives[0].Disk is null ? 60 : 5 + (_machine.Bus.MemoryController.Ram.Length * 0.25 / 0x10_0000);
 
     /// <summary>
-    ///  Builds an Atari 520ST or 1040ST from a launch's arguments: the version of TOS in <c>tos</c>, <c>1.00</c>,
-    ///  <c>1.02</c> or <c>1.04</c> (the default), the memory in <c>ramKilobytes</c>, <c>512</c>, <c>1024</c> (the
-    ///  default), <c>2048</c> or <c>4096</c>, the <c>monitor</c>, <c>color</c> (the default) or <c>monochrome</c>, the
-    ///  floppy disks in <c>disks</c>, for drives A and B, and the <c>sound</c>, <c>speaker</c> (the default) or
-    ///  <c>off</c>.
+    ///  Builds an Atari ST or Mega ST from a launch's arguments: the <c>model</c>, <c>st</c> (the default) or
+    ///  <c>megast</c>, the version of TOS in <c>tos</c>, <c>1.00</c> (not on the Mega ST), <c>1.02</c> or <c>1.04</c>
+    ///  (the default), the memory in <c>ramKilobytes</c>, <c>512</c>, <c>1024</c> (the ST's default), <c>2048</c> (the
+    ///  Mega ST's default and least) or <c>4096</c>, the <c>monitor</c>, <c>color</c> (the default) or
+    ///  <c>monochrome</c>, the floppy disks in <c>disks</c>, for drives A and B, the hard disks in <c>hardDisks</c>, by
+    ///  their controllers' numbers, the Mega ST's clock's <c>time</c>, the host's by default, and the <c>sound</c>,
+    ///  <c>speaker</c> (the default) or <c>off</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -56,7 +64,7 @@ internal sealed partial class StDebugTarget
     /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
     internal static StDebugTarget Launch(JsonObject args)
     {
-        StModel model = StModel.St;
+        StModel model = ModelOf(args);
         int memory = args.Int("ramKilobytes") ?? model.RamSize / 1024;
         if (!model.RamSizes.Contains(memory * 1024))
         {
@@ -74,12 +82,29 @@ internal sealed partial class StDebugTarget
         string?[] disks = args.ImagePaths("disks", "Disk.st");
         if (disks.Length > 2) { throw new ArgumentException($"The {model.Name} has two floppy drives."); }
 
-        string tos = VersionOf(args);
-        (byte[] rom, byte[] keyboard) = ChooseRoms(args, tos);
+        string?[] hardDisks = args.ImagePaths("hardDisks", "Hard Disk.img");
+        if (hardDisks.Length > StBus.MostHardDisks)
+        {
+            throw new ArgumentException($"The hard disk port takes {StBus.MostHardDisks} hard disks.");
+        }
+
+        string tos = VersionOf(args, model);
+        (byte[] rom, byte[] keyboard) = ChooseRoms(args, model, tos);
         StMachine machine = new(model, rom, keyboard, monitor, memory * 1024);
         for (int i = 0; i < disks.Length; i++)
         {
             if (disks[i] is { } disk) { FloppyMedia.Insert(machine.Drives[i], disk, FloppyFamily.AtariSt); }
+        }
+
+        if (hardDisks.Length != 0) { machine.Bus.SetHardDiskCount(hardDisks.Length); }
+        for (int i = 0; i < hardDisks.Length; i++)
+        {
+            if (hardDisks[i] is { } disk) { HardDiskMedia.Insert(machine.Bus.HardDisks[i], disk); }
+        }
+
+        if (machine.Bus.Clock is { } clock)
+        {
+            clock.SetTime(args.String("time") is { } text ? ParseTime(text) : DateTime.Now, ClockBaseYear);
         }
 
         StDebugTarget target = new(machine, tos, monitor);
@@ -101,7 +126,8 @@ internal sealed partial class StDebugTarget
     {
         try
         {
-            ChooseRoms(args, VersionOf(args));
+            StModel model = ModelOf(args);
+            ChooseRoms(args, model, VersionOf(args, model));
             return null;
         }
         catch (MissingRomsException exception)
@@ -110,15 +136,35 @@ internal sealed partial class StDebugTarget
         }
     }
 
-    private static string VersionOf(JsonObject args)
+    private static DateTime ParseTime(string time) =>
+        DateTime.TryParse(time, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out DateTime parsed)
+            ? parsed
+            : throw new ArgumentException("time must be a date and time, such as 1987-09-01T09:30:00.");
+
+    private static StModel ModelOf(JsonObject args) => args.String("model") switch
+    {
+        null or "" or "st" => StModel.St,
+        "megast" => StModel.MegaSt,
+        string other => throw new ArgumentException($"model must be st or megast, not {other}.")
+    };
+
+    private static string VersionOf(JsonObject args, StModel model)
     {
         string tos = args.String("tos") is { Length: > 0 } given ? given : DefaultTos;
+        if (model.HasBlitter && tos == FirstTos)
+        {
+            throw new ArgumentException($"TOS {tos} is older than the {model.Name}: tos must be 1.02 or 1.04.");
+        }
+
         return s_versions.ContainsKey(tos)
             ? tos
             : throw new ArgumentException($"tos must be one of {string.Join(", ", s_versions.Keys)}, not {tos}.");
     }
 
-    private static (byte[] Tos, byte[] Keyboard) ChooseRoms(JsonObject args, string tos) => LaunchRoms.Choose(
+    private static (byte[] Tos, byte[] Keyboard) ChooseRoms(
+        JsonObject args,
+        StModel model,
+        string tos) => LaunchRoms.Choose(
         args,
         RomVariable,
         RomFolder,
@@ -126,7 +172,7 @@ internal sealed partial class StDebugTarget
             () => (Chip(directory, s_versions[tos], StModel.RomSize), Chip(directory, KeyboardRom, StKeyboard.RomSize)),
             Needed),
         () => throw new MissingRomsException(
-            $"The {StModel.St.Name} needs its ROMs, which the SDK can't build: set romDirectory or {RomVariable} to "
+            $"The {model.Name} needs its ROMs, which the SDK can't build: set romDirectory or {RomVariable} to "
                 + $"{Needed}.")).Roms;
 
     private static byte[] Chip(string directory, string name, int size)
@@ -189,29 +235,34 @@ internal sealed partial class StDebugTarget
                     args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
 
                 break;
+            case (ScsiHardDiskSlot disk, _) when HardDiskMedia.Act(disk, action, args):
+                break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
         }
     }
 
-    // retro/media: inserts, ejects, saves, reverts and undoes the disk in drive 0, A, or 1, B.
+    // retro/media: inserts, ejects, saves, reverts and undoes the disk in drive 0, A, or 1, B, or the hard disk
+    // whose controller's number drive gives.
     private JsonObject Media(JsonObject args)
     {
         string action = args.String("action") ?? throw new ArgumentException("action is required.");
-        if (args.String("device") != "disk")
+        IReadOnlyList<IDevice> devices = args.String("device") switch
         {
-            throw new ArgumentException(
-                "device must be disk; actions include insert, eject, writeProtect, save, revert and undo.");
-        }
+            "disk" => _machine.Drives,
+            "hardDisk" => _machine.Bus.HardDisks,
+            _ => throw new ArgumentException(
+                "device must be disk or hardDisk; actions include insert, eject, writeProtect, save, revert and undo.")
+        };
 
         int number = args.Int("drive") ?? 0;
-        if (number < 0 || number >= _machine.Drives.Count)
+        if (number < 0 || number >= devices.Count)
         {
             throw new ArgumentException($"There is no drive {number}.");
         }
 
         // The host keeps a changed disk for Undo only after the machine has acted.
-        IDevice device = _machine.Drives[number];
+        IDevice device = devices[number];
         void Act(string what, JsonObject with) => DeviceAction(device, what, with);
         JsonObject? answer = MediaActions.Device(device, action, args, Act);
         if (answer is null) { DeviceAction(device, action, args); }
@@ -229,6 +280,7 @@ internal sealed partial class StDebugTarget
             ["mounted"] = drive.Disk is not null,
             ["cylinder"] = drive.Head.Track,
             ["selected"] = drive.Head.Selected
-        }).ToJsonArray()
+        }).ToJsonArray(),
+        ["hardDisks"] = HardDiskMedia.State(_machine.Bus.HardDisks)
     };
 }

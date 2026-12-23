@@ -47,7 +47,7 @@ internal static class Tour
         string blank = Path.Join(folder, "blank.po");
         List<(string Name, Action Act)> steps =
         [
-            ("01-running", () => { }),
+            ("01-running", () => Expect(window.Icon is not null, "the title bar has the app's icon")),
             ("02-selected", () => window.Pane.MachineTree.SelectRow("hardware/slot6")),
             ("03-off", session.Stop),
             ("04-switch", () => window.Pane.MachineTree.Click("switch")),

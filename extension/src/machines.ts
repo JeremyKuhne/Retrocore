@@ -469,6 +469,27 @@ const stRam: MachineChoice = {
     default: 1024
 };
 
+// The Mega ST came with TOS 1.02.
+const megaStTos: MachineChoice = {
+    option: "tos",
+    label: "TOS",
+    values: [
+        { label: "1.04", detail: "April 1989", value: "1.04" },
+        { label: "1.02", detail: "April 1987", value: "1.02" }
+    ],
+    default: "1.04"
+};
+
+const megaStRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "2 MB", detail: "The Mega ST 2", value: 2048 },
+        { label: "4 MB", detail: "The Mega ST 4", value: 4096 }
+    ],
+    default: 2048
+};
+
 const stMonitor: MachineChoice = {
     option: "monitor",
     label: "Monitor",
@@ -1216,8 +1237,7 @@ export const machines: readonly Machine[] = [
             cocoSound
         ]
     },
-    // The clones have no SDK build yet: each needs MAME's set. The Micro-SEP 1600's BASIC has Spanish words, which the
-    // editor's Color BASIC does not know.
+    // The Micro-SEP 1600's BASIC has Spanish words, which the editor's Color BASIC does not know.
     {
         id: "cp400",
         label: "CP 400",
@@ -1575,7 +1595,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: atariXeChoices
     },
-    // The Atari ST runs MAME's dumps of TOS and the keyboard's firmware, from romDirectory (or RETROCORE_ATARIST_ROMS, or
+    // The Atari ST and Mega ST run MAME's dumps of TOS and the keyboard's firmware, from romDirectory (or RETROCORE_ATARIST_ROMS, or
     // the cache's atarist-roms/extract); the SDK can't build them yet.
     {
         id: "atarist",
@@ -1587,6 +1607,17 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         choices: [stTos, stRam, stMonitor, stSound]
+    },
+    {
+        id: "megast",
+        label: "Atari Mega ST",
+        detail: "The ST of 1987 with the blitter, a clock and 2 or 4 MB",
+        configuration: { machine: "atarist", model: "megast" },
+        diskFormats: ["st", "msa", "dmk", "imd"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [megaStTos, megaStRam, stMonitor, stSound]
     },
     // The Altair has no ROM: it starts in empty RAM, and a launched source or program runs on its terminal.
     {
@@ -1643,13 +1674,14 @@ export const machines: readonly Machine[] = [
             }
         ]
     },
-    // The IMSAI has no ROM either: it runs empty RAM, or a launched source or program on its terminal.
+    // The IMSAI has no ROM either: it runs empty RAM, a launched source or program on its terminal, or a disk.
     {
         id: "imsai",
         label: "IMSAI 8080",
-        detail: "8080, a terminal on the SIO 2, the front panel and 64 KB",
+        detail: "8080, a terminal on the SIO 2, the front panel, FIF 8-inch disks and 64 KB",
         configuration: { machine: "imsai" },
-        diskFormats: [],
+        // The FIF, which a launch with disks fits, puts a loader for drive 0 in the RAM.
+        diskFormats: ["dsk", "img", "imd", "dmk", "td0"],
         tapeFormats: [],
         basicDialects: [],
         dos: false,
@@ -1672,6 +1704,15 @@ export const machines: readonly Machine[] = [
                 values: [
                     { label: "Off", value: false },
                     { label: "On", detail: "Letters type as capitals, as IMSAI's BASICs need", value: true }
+                ],
+                default: false
+            },
+            {
+                option: "diskController",
+                label: "Disk controller",
+                values: [
+                    { label: "None", value: false },
+                    { label: "FIF", detail: "Four 8-inch drives; a disk in drive 0 boots", value: true }
                 ],
                 default: false
             }
@@ -1950,6 +1991,7 @@ const models: Record<string, Record<string, string>> = {
     atari800: { "": "atari800" },
     osi400: { "": "6502" },
     mac512k: { "512k": "" },
+    atarist: { st: "" },
     kaypro2: { "2": "", kaypro2: "", kaypro4: "4" },
     "trs80-model3": { "": "3", III: "3", model3: "3", model4: "4", "4P": "4p", model4p: "4p" },
     "trs80-model2": { "": "2", II: "2", model2: "2", model12: "12", "16b": "16", "6000": "16", model16: "16" },

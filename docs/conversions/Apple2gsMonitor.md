@@ -18,7 +18,7 @@ do; the IIe Monitor's source for what kept its place.
   what the function does. ROM 00 numbers a few of them differently.
 - G4. The commands from `FindPattern` to `NativeMode` (`CallTool` in ROM 00) are each one `iny`, and fall through to the
   end: the count is the function's number less `$80`. `.assert`s tie the ends to their numbers.
-- G5. Addresses outside the 2 KB are equates in `Apple2gsMonitor/Equates.asm`, by ROM, until those parts have sources.
+- G5. Addresses outside the 2 KB are equates in `Apple2gsMonitor/Equates.asm` and `FunctionEntries.asm`, by ROM.
 
 ## Found in the code
 

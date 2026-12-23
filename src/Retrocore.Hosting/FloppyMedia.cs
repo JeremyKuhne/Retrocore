@@ -3,13 +3,14 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Imsai;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Puts TRS-80, Color Computer, Kaypro, Coleco Adam, TI-99/4A and Atari ST disk images in their drives, recording where
+///  Puts TRS-80, Color Computer, Kaypro, Coleco Adam, TI-99/4A, Atari ST and IMSAI disk images in their drives, recording where
 ///  each came from so it saves back.
 /// </summary>
 internal static class FloppyMedia
@@ -40,6 +41,22 @@ internal static class FloppyMedia
             _ => Trs80DiskImage.Read(bytes, extension)
         };
 
+        drive.Eject();
+        MediaActions.Register(disk, full, FloppyImageCodec.ForImage(format, bytes), bytes);
+        drive.Insert(disk, full, format);
+    }
+
+    /// <summary>
+    ///  Inserts a disk image in an IMSAI's drive, as <see cref="Insert(FloppyDrive, string, FloppyFamily)"/> does: an
+    ///  8-inch disk's sectors, IMD, Teledisk or DMK.
+    /// </summary>
+    /// <param name="drive">The drive.</param>
+    /// <param name="path">The image's path.</param>
+    internal static void Insert(ImsaiFloppyDrive drive, string path)
+    {
+        string full = Path.GetFullPath(path);
+        byte[] bytes = File.ReadAllBytes(full);
+        (FloppyDisk disk, string format) = Trs80DiskImage.ReadIbm3740(bytes, Path.GetExtension(full));
         drive.Eject();
         MediaActions.Register(disk, full, FloppyImageCodec.ForImage(format, bytes), bytes);
         drive.Insert(disk, full, format);

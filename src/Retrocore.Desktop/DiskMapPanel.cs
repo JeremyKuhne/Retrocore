@@ -110,7 +110,7 @@ internal sealed class DiskMapPanel : DockPanel
         int selected = View.Selected;
         (string Image, int? Volume, string File)? shown = file is null
             ? null
-            : (on.Image.Path ?? on.Image.Name, on.Number, file);
+            : (on.Image.Key ?? on.Image.Name, on.Number, file);
 
         if (file is not null && shown != _file)
         {

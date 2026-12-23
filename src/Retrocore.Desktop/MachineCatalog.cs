@@ -329,6 +329,13 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_stRam = new("ramKilobytes", "Memory",
         [new("1 MB", 1024, "The 1040ST"), new("512 KB", 512, "The 520ST"), new("2 MB", 2048), new("4 MB", 4096)], 1024);
 
+    // The Mega ST came with TOS 1.02.
+    private static readonly MachineChoice s_megaStTos = new("tos", "TOS",
+        [new("1.04", "1.04", "April 1989"), new("1.02", "1.02", "April 1987")], "1.04");
+
+    private static readonly MachineChoice s_megaStRam = new("ramKilobytes", "Memory",
+        [new("2 MB", 2048, "The Mega ST 2"), new("4 MB", 4096, "The Mega ST 4")], 2048);
+
     private static readonly MachineChoice s_stMonitor = new("monitor", "Monitor",
     [
         new("Color", "color", "The SC1224: 320x200 in 16 colors and 640x200 in 4"),
@@ -606,6 +613,8 @@ internal static class MachineCatalog
             [s_atariXeBasic, s_atariXlVideo, s_atariDrives, s_atariControllers, s_atariSound]),
         new("atarist", "Atari ST", "68000 at 8 MHz, 512 KB to 4 MB, GEM on TOS in ROM, a mouse and 3.5-inch floppy drives",
             Options(("machine", "atarist")), [s_stTos, s_stRam, s_stMonitor, s_stSound]),
+        new("megast", "Atari Mega ST", "The ST of 1987 with the blitter, a clock and 2 or 4 MB",
+            Options(("machine", "atarist"), ("model", "megast")), [s_megaStTos, s_megaStRam, s_stMonitor, s_stSound]),
         new("altair", "MITS Altair 8800", "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch disks and 64 KB",
             Options(("machine", "altair")),
             [
@@ -629,7 +638,7 @@ internal static class MachineCatalog
                     new("88-DCDD", Value: true, "Four 8-inch drives, with DBL at $FF00 to boot drive 0"),
                 ], Default: false),
             ]),
-        new("imsai", "IMSAI 8080", "8080, a terminal on the SIO 2, the front panel and 64 KB",
+        new("imsai", "IMSAI 8080", "8080, a terminal on the SIO 2, the front panel, FIF 8-inch disks and 64 KB",
             Options(("machine", "imsai")),
             [
                 new("ramKilobytes", "Memory",
@@ -641,6 +650,11 @@ internal static class MachineCatalog
                     new("4 KB", 4, "One RAM 4A board"),
                 ], 64),
                 new("upperCase", "Caps lock", [new("Off", Value: false), new("On", Value: true, "Letters type as capitals, as IMSAI's BASICs need")], Default: false),
+                new("diskController", "Disk controller",
+                [
+                    new("None", Value: false),
+                    new("FIF", Value: true, "Four 8-inch drives; a disk in drive 0 boots"),
+                ], Default: false),
             ]),
         new("osi400-6502", "OSI Model 400 (6502)", "6502, the 65A serial monitor, an ACIA terminal and 1 KB",
             Options(("machine", "osi400"), ("model", "6502")),
@@ -766,7 +780,9 @@ internal static class MachineCatalog
         ["atari65xe"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
         ["atari130xe"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
         ["atarist"] = new(["st", "msa", "dmk", "imd"], [], [], []),
+        ["megast"] = new(["st", "msa", "dmk", "imd"], [], [], []),
         ["altair"] = new(["dsk"], [], [], []),
+        ["imsai"] = new(["dsk", "img", "imd", "dmk", "td0"], [], [], []),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["kaypro4"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["apple2gs"] = new(s_iigsDisks, [], [], [], DiskOption: "diskImage"),
@@ -796,6 +812,7 @@ internal static class MachineCatalog
         ["atari800"] = new() { [""] = "atari800" },
         ["osi400"] = new() { [""] = "6502" },
         ["mac512k"] = new() { ["512k"] = "" },
+        ["atarist"] = new() { ["st"] = "" },
         ["kaypro2"] = new() { ["2"] = "", ["kaypro2"] = "", ["kaypro4"] = "4" },
         ["trs80-model3"] = new()
         {

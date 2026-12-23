@@ -73,12 +73,8 @@ public class ImsaiSoftwareTests
 
     private static ImsaiMachine Start(string name, out StringBuilder output)
     {
-        string directory = Environment.GetEnvironmentVariable("RETROCORE_IMSAI_ROMS") is { Length: > 0 } configured
-            ? configured
-            : Path.Join(ExternalTestData.Root, "imsai-roms");
-
-        string path = Path.Join(directory, name);
-        if (!File.Exists(path)) { Assert.Inconclusive($"IMSAI's program ({path}) is missing."); }
+        string? path = ImsaiTestFiles.Rom(name);
+        if (path is null) { Assert.Inconclusive($"Set RETROCORE_IMSAI_ROMS to the folder with IMSAI's {name}."); }
         Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).Should().Be(s_digests[name]);
 
         ImsaiMachine machine = new(new ImsaiConfiguration { UpperCase = true });

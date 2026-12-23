@@ -11,8 +11,8 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs an Atari 520ST or 1040ST: its 68000 and memory, the screen, the keyboard, the mouse and joysticks, the
-///  floppy drives, and the printer, serial and MIDI ports.
+///  Debugs an Atari ST or Mega ST: its 68000 and memory, the screen, the keyboard, the mouse and joysticks, the
+///  floppy and hard disks, and the printer, serial and MIDI ports.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -256,7 +256,7 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     /// <inheritdoc/>
     public override JsonObject MachineState() => new()
     {
-        ["machine"] = _machine.Model.Id,
+        ["machine"] = DebugMachines.AtariSt,
         ["model"] = _machine.Model.Name,
         ["cycles"] = CycleCount
     };
@@ -289,14 +289,15 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     public override IReadOnlyList<HardwareRow> Hardware()
     {
         StPorts ports = _machine.Bus.Ports;
+        int disks = _machine.Bus.HardDisks.Count(disk => disk.Disk is not null);
         return
         [
             new(
                 "model",
                 "Model",
                 _machine.Model.Name,
-                "Atari's 520ST or 1040ST: a 68000 at 8 MHz, with the GLUE, the memory controller, the Shifter and "
-                    + "the DMA chip."),
+                "The launch's model option: st, Atari's 520ST or 1040ST, or megast, the Mega ST. A 68000 at 8 MHz, "
+                    + "with the GLUE, the memory controller, the Shifter and the DMA chip, and the Mega ST's blitter."),
             new(
                 "rom",
                 "ROM",
@@ -308,7 +309,7 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
                 "Memory",
                 $"{_machine.Bus.MemoryController.Ram.Length / 1024} KB",
                 "RAM, which the screen is read from too. The launch's ramKilobytes option: 512 (the 520ST), 1024 (the "
-                    + "1040ST), 2048 or 4096."),
+                    + "1040ST), 2048 or 4096, and on the Mega ST the last two."),
             new(
                 "monitor",
                 "Monitor",
@@ -318,7 +319,8 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
             new(
                 "chips",
                 "Peripherals",
-                "An MK68901, a YM2149, a WD1772, two 6850s and the keyboard's HD6301",
+                "An MK68901, a YM2149, a WD1772, two 6850s"
+                    + $"{(_machine.Bus.Clock is null ? "" : ", an RP5C15 clock")} and the keyboard's HD6301",
                 "The 68901 gathers the interrupts and has the timers and the serial port; the YM2149 has the sound, "
                     + "the drive selects and the printer port; the 6850s talk to the keyboard and the MIDI ports."),
             new(
@@ -332,6 +334,13 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
                 "Two, double-sided",
                 "Each takes an .st, .msa, .dmk or .imd image of a 3½-inch disk, with the disks option.",
                 [.. _machine.Drives.Select(drive => drive.Id)]),
+            new(
+                "hardDisk",
+                "Hard disks",
+                disks == 0 ? "none" : $"{disks}",
+                "The launch's hardDisks option: images of the disks' 512-byte blocks alone, by their controllers' "
+                    + "numbers on the hard disk port, from 0. TOS starts one whose first block starts Atari's driver.",
+                [.. _machine.Bus.HardDisks.Select(disk => disk.Id)]),
             new(
                 "ports",
                 "Printer, serial and MIDI ports",

@@ -172,6 +172,8 @@ internal static class StartFile
                 return "coco2";
             case "dgn" or "vdk":
                 return "dragon64";
+            case "st" or "msa":
+                return "atarist";
             case "col":
                 return "colecovision";
             case "ddp":
@@ -205,6 +207,7 @@ internal static class StartFile
                 // A game's disk often has no file system, but only Apple's 5.25-inch disks are this size.
                 ("po" or "woz", _) or ("dsk" or "do", AppleFloppy) => "apple2-iie-enhanced",
                 ("dsk", 337_568 or 337_664) => "altair",
+                ("dsk", 256_256) => "imsai",
                 _ => null,
             },
         };

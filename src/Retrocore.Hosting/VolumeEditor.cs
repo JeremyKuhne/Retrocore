@@ -122,7 +122,7 @@ internal sealed class VolumeEditor
 
     private IEditableVolume Read()
     {
-        IMediaVolume[] volumes = [.. MediaRecognizer.Read(_image, System.IO.Path.GetExtension(_edit.Path)).SelectMany(reading => reading.Volumes)];
+        IMediaVolume[] volumes = [.. MediaRecognizer.Read(_image, _edit.Extension).SelectMany(reading => reading.Volumes)];
         if (_number > volumes.Length) { throw new InvalidDataException($"{_edit.Name} has no volume {_number}."); }
         return volumes[_number - 1] as IEditableVolume
             ?? throw new NotSupportedException($"Retrocore does not change {volumes[_number - 1].FileSystem} files in this kind of image yet.");

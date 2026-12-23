@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
+
 namespace Retrocore.Desktop;
 
 /// <summary>
@@ -137,6 +139,12 @@ internal sealed class MediaTab(MediaLocation location)
         Listing = null;
         Selected = [];
     }
+
+    /// <summary>
+    ///  Gets or sets the disk that this was last read again for as the machine changed it, so that one that does not read
+    ///  is tried once.
+    /// </summary>
+    internal DiskStamp? Followed { get; set; }
 
     /// <summary>
     ///  Has the same place on an image as it is now, as its list is read.

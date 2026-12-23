@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
@@ -168,6 +169,16 @@ internal static class Codicon
             IsHitTestVisible = false,
         }.Themed(TextBlock.ForegroundProperty, colour);
     }
+
+    /// <summary>
+    ///  Gets one of the font's icons as text to draw.
+    /// </summary>
+    /// <param name="name">The icon's name.</param>
+    /// <param name="brush">Its colour.</param>
+    /// <param name="size">Its size.</param>
+    /// <returns>The text.</returns>
+    internal static FormattedText Text(string name, IBrush brush, double size) => new(
+        s_glyphs[name].ToString(), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(s_font), size, brush);
 
     /// <summary>
     ///  Recolours an icon <see cref="Create"/> made.

@@ -5,6 +5,7 @@
 using Retrocore.Debug;
 using Retrocore.Hosting;
 using Retrocore.Machines.AtariST;
+using Retrocore.Machines.Chips.Scsi;
 using Retrocore.Media.Floppy;
 using System.Reflection;
 using System.Text.Json.Nodes;
@@ -56,10 +57,10 @@ public sealed class StDebugTargetTests
             target.ContractModel.Should().Be("Atari ST");
             target.Machine.Bus.MemoryController.Ram.Length.Should().Be(0x10_0000);
             target.Hardware().Select(row => row.Id)
-                .Should().Equal("model", "rom", "memory", "monitor", "chips", "sound", "disk", "ports");
+                .Should().Equal("model", "rom", "memory", "monitor", "chips", "sound", "disk", "hardDisk", "ports");
 
             target.Hardware()[1].Value.Should().Be("TOS 1.04");
-            target.Devices.Installed.Should().HaveCount(5, "two drives and three ports");
+            target.Devices.Installed.Should().HaveCount(6, "two drives, a hard disk and three ports");
             target.Devices.Installed.Select(device => device.Id).Should().OnlyHaveUniqueItems();
             target.MachineState().String("machine").Should().Be("atarist");
             target.Screens[0].Should().Be("color");
@@ -107,6 +108,7 @@ public sealed class StDebugTargetTests
             Refuses("monitor", "rgb", "monitor must be color or monochrome.");
             Refuses("disks", new JsonArray("a.st", "b.st", "c.st"), "The Atari ST has two floppy drives.");
             Refuses("tos", "1.00", "tos100.bin is missing; romDirectory needs MAME's st set*");
+            Refuses("model", "falcon", "model must be st or megast, not falcon.");
             Refuses("roms", "sdk", "The Atari ST needs its ROMs, which the SDK can't build*");
 
             void Refuses(string option, JsonNode value, string message)
@@ -120,6 +122,91 @@ public sealed class StDebugTargetTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>
+    ///  Hard disks go in the places their controllers' numbers give, change and save there, and a restart from a saved
+    ///  machine has as many places as it had.
+    /// </summary>
+    [TestMethod]
+    public void HardDisksGoOnTheHardDiskPort()
+    {
+        string folder = RomFolder();
+        string image = Path.Join(folder, "disk.img");
+        try
+        {
+            File.WriteAllBytes(image, new byte[8 * 512]);
+            JsonObject args = new()
+            {
+                ["machine"] = "atarist",
+                ["romDirectory"] = folder,
+                ["hardDisks"] = new JsonArray(null, image)
+            };
+
+            StDebugTarget target = StDebugTarget.Launch(args);
+            IReadOnlyList<ScsiHardDiskSlot> places = target.Machine.Bus.HardDisks;
+            places.Select(place => place.BlockCount).Should().Equal(0, 8);
+            target.InstalledDevices.Select(device => device.Id).Should().Contain(["acsi0", "acsi1"]);
+            target.Hardware().Single(row => row.Id == "hardDisk").Value.Should().Be("1");
+            places[1].Disk?.WriteBlock(3, [.. Enumerable.Repeat((byte)0x5A, 512)]);
+            Request("save");
+            File.ReadAllBytes(image)[(3 * 512)..(4 * 512)].Should().OnlyContain(value => value == 0x5A);
+            JsonNode? state = Request("eject")["hardDisks"]?[1];
+            state?["mounted"]?.GetValue<bool>().Should().BeFalse();
+            places[1].Media.Should().BeNull();
+
+            JsonObject saved = new() { ["media"] = new JsonObject { ["acsi2"] = new JsonObject() } };
+            JsonObject restart = LaunchMedia.WithSaved(new() { ["machine"] = "atarist" }, saved);
+            restart["hardDisks"]?.ToJsonString().Should().Be("[null,null,null]");
+
+            args["hardDisks"] = new JsonArray([.. Enumerable.Repeat<JsonNode?>(element: null, count: 9)]);
+            ((Action)(() => StDebugTarget.Launch(args))).Should().Throw<ArgumentException>()
+                .WithMessage("The hard disk port takes 8 hard disks.");
+
+            JsonObject Request(string action) => target.Requests["retro/media"](
+                new() { ["device"] = "hardDisk", ["drive"] = 1, ["action"] = action });
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The Mega ST's launch has its memory and its clock's time, and refuses what the Mega ST didn't have.
+    /// </summary>
+    [TestMethod]
+    public void LaunchesAMegaSt()
+    {
+        string folder = RomFolder();
+        try
+        {
+            StDebugTarget target = StDebugTarget.Launch(Arguments("time", "1987-09-01T10:20:30"));
+            target.MachineState().String("machine").Should().Be("atarist");
+            target.ContractModel.Should().Be("Atari Mega ST");
+            target.Machine.Bus.MemoryController.Ram.Length.Should().Be(0x20_0000);
+            target.Hardware().Single(row => row.Id == "chips").Value.Should().Contain("RP5C15");
+            target.Peek(0xFF_FC21).Should().Be(0xF0);
+            target.Peek(0xFF_FC23).Should().Be(0xF3);
+            target.Peek(0xFF_FC37).Should().Be(0xF7, "the years count from 1980");
+
+            Refuses("tos", "1.00", "TOS 1.00 is older than the Atari Mega ST: tos must be 1.02 or 1.04.");
+            Refuses("ramKilobytes", 1024, "The Atari Mega ST's ramKilobytes is 2048, 4096, not 1024.");
+            Refuses("time", "noon-ish", "time must be a date and time*");
+
+            void Refuses(string option, JsonNode value, string message)
+            {
+                Action launch = () => StDebugTarget.Launch(Arguments(option, value));
+                launch.Should().Throw<ArgumentException>().WithMessage(message);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        JsonObject Arguments(string option, JsonNode value) =>
+            new() { ["romDirectory"] = folder, ["model"] = "megast", [option] = value };
     }
 
     /// <summary>

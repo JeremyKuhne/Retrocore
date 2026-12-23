@@ -816,24 +816,115 @@ internal sealed class MachineHost : DisposableBase
     ///  disk is copied, not while the image is made.
     /// </summary>
     /// <param name="id">The drive's id.</param>
+    /// <param name="on">Gives the machine that is on, which is another object each time it stops.</param>
     /// <param name="again">Reads the drive again, from the machine that is on then.</param>
     /// <returns>The image.</returns>
     /// <exception cref="InvalidDataException">The drive is empty, or no image format it has holds the disk.</exception>
-    internal MediaImage DiskImage(string id, Func<MediaImage> again)
+    internal MediaImage DiskImage(string id, Func<MachineHost> on, Func<MediaImage> again)
     {
         string name = id;
-        Func<(byte[] Bytes, string Extension)?>? make;
+        string label = "";
+        Func<DriveImage?>? make;
         using (Gate())
         {
             IDevice? device = _target.Devices.Installed.FirstOrDefault(each => each.Id == id);
             name = device?.Info.Name ?? name;
             make = device is null ? null : MediaActions.ImageOf(device);
+            label = device?.Media?.Label ?? label;
         }
 
         if (make is null) { throw new InvalidDataException($"{name} is empty."); }
-        return make() is { } image
-            ? new($"{Name}: {name}", path: null, image.Bytes, image.Extension, again)
-            : throw new InvalidDataException($"{name}'s disk fits no image format that Retrocore can read.");
+        if (make() is not { } image)
+        {
+            throw new InvalidDataException($"{name}'s disk fits no image format that Retrocore can read.");
+        }
+
+        string full = $"{Name}: {name}";
+        DriveDisk drive = new(Name, id, label, full, image.Extension, image.Stamp, WhyFixed, Write);
+        return new(full, drive, image.Bytes, again);
+
+        string? WhyFixed() => image.IsWhole
+            ? on().WhyFixed(id)
+            : $"The disk in {name} has parts that no image format holds, so it is not changed here.";
+
+        DriveWrite Write(byte[] changed, DiskStamp expected)
+        {
+            while (true)
+            {
+                MachineHost host = on();
+                DriveWrite write = host.WriteDisk(id, changed, image.Extension, expected, label);
+
+                // The machine may have stopped, and be another now, while its disk was changed.
+                if (on() == host) { return write; }
+            }
+        }
+    }
+
+    // Why the disk in a drive cannot be changed now, or null when it can.
+    private string? WhyFixed(string id)
+    {
+        using (Gate())
+        {
+            return _target.Devices.Installed.FirstOrDefault(each => each.Id == id) is { } device
+                ? MediaActions.WhyNotRewritten(device)
+                : null;
+        }
+    }
+
+    /// <summary>
+    ///  Gets which disk a drive has, and how it is, without reading it.
+    /// </summary>
+    /// <param name="id">The drive's id.</param>
+    /// <returns>The disk's stamp, or null for an empty drive or none.</returns>
+    internal DiskStamp? StampOf(string id)
+    {
+        using (Gate()) { return StampOf(_target.Devices.Installed.FirstOrDefault(each => each.Id == id)); }
+    }
+
+    private static DiskStamp? StampOf(IDevice? device) =>
+        device is IMediumSlot { Medium: { } medium } ? DiskStamp.Of(medium) : null;
+
+    /// <summary>
+    ///  Puts a changed disk in a drive in place of the one there, between two instructions of the machine.
+    /// </summary>
+    /// <param name="id">The drive's id.</param>
+    /// <param name="image">The changed disk as an image.</param>
+    /// <param name="extension">The image's extension, without the dot.</param>
+    /// <param name="expected">The disk to replace, as it was then.</param>
+    /// <param name="label">That disk's label.</param>
+    /// <returns>What came of it.</returns>
+    /// <exception cref="ArgumentException">There is no such drive, or it does not take the image.</exception>
+    /// <exception cref="InvalidDataException">
+    ///  The image does not read as the kind of disk that the drive has.
+    /// </exception>
+    /// <exception cref="IOException">
+    ///  The disk in the drive cannot be changed, or is another image's, or the image could not be written for the drive
+    ///  to read.
+    /// </exception>
+    /// <exception cref="UnauthorizedAccessException">The image could not be written for the drive to read.</exception>
+    private DriveWrite WriteDisk(string id, byte[] image, string extension, DiskStamp expected, string label)
+    {
+        using (Gate())
+        {
+            IDevice device = _target.Devices.Installed.FirstOrDefault(device => device.Id == id)
+                ?? throw new ArgumentException($"There is no device '{id}'.");
+
+            JsonObject answer;
+            try
+            {
+                answer = MediaActions.Rewrite(device, image, extension, expected, label, Act);
+                _checkpoints?.History.Look(_target.Devices.Installed);
+            }
+            finally
+            {
+                RefreshHardwareCache();
+                CommitOff();
+            }
+
+            return new(answer.String("outcome") == "rewritten", StampOf(device) ?? expected, answer.String("undo"));
+
+            void Act(string action, JsonObject args) => _target.Devices.DeviceAction(device, action, args);
+        }
     }
 
     /// <summary>

@@ -32,6 +32,18 @@ internal static class StBoard
         new(StModel.St, Rom(), new byte[StKeyboard.RomSize], monitor, ramSize);
 
     /// <summary>
+    ///  Makes a Mega ST's board, with the same ROMs, and sets up its memory.
+    /// </summary>
+    /// <returns>The board.</returns>
+    public static StBus CreateMega()
+    {
+        // Two banks of 2 MB, of which this has the first.
+        StBus bus = new(StModel.MegaSt, Rom(), new byte[StKeyboard.RomSize]);
+        bus.WriteByte(0xFF_8001, 0xA);
+        return bus;
+    }
+
+    /// <summary>
     ///  Makes the ROM: each word is its number.
     /// </summary>
     /// <returns>The ROM.</returns>

@@ -4,7 +4,7 @@ Native Retrocore assembly highlighting, language features and source debugging o
 the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer and its
 Brazilian and Mexican clones, the Dragon 32, 64 and 200, the Commodore PET 2001 and 4032, the Commodore VIC-20, the
 Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the Atari
-ST, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the IMSAI 8080, the Ohio Scientific Model 400, the
+ST and Mega ST, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the IMSAI 8080, the Ohio Scientific Model 400, the
 Kaypro II and 4, the Apple IIgs, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus and SE, the
 ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
 ROMs or debug session. Language features (errors as you type, go to definition,
@@ -120,9 +120,7 @@ character ROM, the Atari 400, 800, XL and XE their OS, floating point package, A
 810's and 1050's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
 ([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K, 512K, 512K enhanced, Plus and SE need MAME's `mac128k`,
-`mac512k`, `mac512ke`, `macplus` and `macse` dumps ([the Macintosh guide](../docs/Macintosh.md)), the Color Computer's
-clones MAME's `cp400`, `mx1600`, `lzcolor64`, `cd6809`, `ms1600` and `msm3` ([the Color Computer
-guide](../docs/Coco.md#the-clones)), the Atari ST MAME's `st` ([its guide](../docs/AtariST.md)), and the Dragons
+`mac512k`, `mac512ke`, `macplus` and `macse` dumps ([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st` ([its guide](../docs/AtariST.md)), and the Dragons
 MAME's `dragon32`, `dragon64`, `tanodr64` and `dragon200`, with `dragon_fdc` or `sdtandy_fdc` for disks ([their
 guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
 from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is named and the cache has none. The
@@ -137,7 +135,7 @@ red, yellow and blue. Start Machine and Run and Debug start it, bare or with a p
 instructions and microcode, which a project doesn't build, so Start Machine offers no source or binary and no project
 targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`, and without a folder or a whole set in the cache (or with `roms: sdk`) builds the ROM and the GROMs
-from their sources. The debugger shows the console ROM's source and steps through it by name. Start Machine starts it
+from their sources. The debugger shows the console ROM's source and the GROMs', and steps through them by name. Start Machine starts it
 bare, with a source file or binary program, with a cartridge (a standard, paged or Mini Memory board's `.rpk` or a ROM
 image of up to 8 KB) or with a `.wav` tape
 in CS1, with or without the expansion box's 32K memory card, its disk controller and its RS232 card, and with or
@@ -165,6 +163,11 @@ numeric keypad joystick 1, then joystick 2, then off: 8, 2, 4 and 6 push it (7, 
 keypad's Enter fire. The first game controller is joystick 1 too and a second joystick 2, unless `controllers` is
 false: the left stick or d-pad, with A, B, X or Y to fire. The TMS 9900's call stack follows `BL` to the `B` that
 returns from it (such as `B *R11`), and `BLWP`, `XOP`, interrupts and LOAD to the `RTWP` that returns from them.
+GPL, the byte code in the GROMs that TI BASIC, the title screen and many cartridges are written in, has a **GPL** thread
+of its own beside the TMS 9900's, when the console's ROM is TI's: its PC and status byte, its calls, and the console
+GROMs' sources, with breakpoints and steps by its lines. The interpreter in the console ROM runs it, so stepping it runs
+the whole machine until its instruction ends. Its memory references name the GROMs, as `grom:0x2000`; what GPL works on
+is in the processor's memory from `>8300`, so its `@$72` is the byte at `cpu:$8372`.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, Apple III Plus, TRS-80
@@ -173,7 +176,7 @@ Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, 
 Color Computer 2 and Color Computer 3, the CP 400, MX-1600, Color 64, CD-6809, Micro-SEP 1600 and Micro-SEP Model 3,
 the Dragon 32, Dragon 64, Tano Dragon 64 and Dragon 200, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET
 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model
-A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the Atari ST, the
+A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the Atari ST and Mega ST, the
 MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus and SE, the ColecoVision, the Coleco
 Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is; the Altair and the IMSAI,
@@ -1330,7 +1333,13 @@ and out and a disk CP/M has changed is saved back to its image.
 - `ramKilobytes`: 1 to 64 from `$0000` (64 by default);
 - `switches`: the front panel's 16 switches, whose high 8 `IN $FF` reads;
 - `baudRate`: the SIO 2's, 9600 by default;
-- `upperCase`: caps lock, so letters type as capitals, as IMSAI's BASICs need.
+- `upperCase`: caps lock, so letters type as capitals, as IMSAI's BASICs need;
+- `disks`: up to four images for the FIF floppy system, `.dsk`, `.img`, IMD, DMK or Teledisk;
+- `diskController`: fits the FIF without a disk;
+- `floppyFirmware`: a 2 KB file to run as the FIF's firmware, in place of the SDK's build from source (`sdkRoms` names
+  another folder of sources).
+
+A launch with a disk in drive 0 and no program boots it, such as CP/M or IMDOS. The drives are in Retro Devices.
 
 The IMSAI has no ROM. A program (`source` or `program`, loaded at `$0100` by default) starts there; one that uses the
 terminal sets up the SIO 2's first 8251 (`$4E`, then `$27`, to port `$03`) and talks to the terminal through ports `$02` and `$03`. The
@@ -1411,8 +1420,8 @@ ejected; the direct or CTS-selected slot says **reset to start**. An unselected 
 controller or RS-232 Pak in a slot is launch-only and never replaced by a ROM action. Cartridge images are not saved
 back.
 
-`model` is also a clone's, `cp400`, `mx1600`, `color64`, `cd6809`, `microsep1600` or `microsep3`, which needs MAME's set for
-it and has its own BASIC. It takes the options above but `colorBasic`, `extendedBasic` and `lowercase`, and `gime` and
+`model` is also a clone's, `cp400`, `mx1600`, `color64`, `cd6809`, `microsep1600` or `microsep3`, which has its own BASIC, built
+from the SDK's sources without a dump. It takes the options above but `colorBasic`, `extendedBasic` and `lowercase`, and `gime` and
 `monitor` only on the Micro-SEP Model 3; `artifacts` is `none` by default on the Brazilian ones. The Micro-SEP 1600's BASIC has Spanish words. See
 [the clones](../docs/Coco.md#the-clones).
 
@@ -1461,8 +1470,8 @@ for what is emulated.
 
 ## Debugging on the Atari ST
 
-`"machine": "atarist"` debugs an Atari ST at the 68000's level, on MAME's dumps of TOS and the keyboard's firmware. `tos`
-picks the version of TOS, `ramKilobytes` the memory, `monitor` the color or monochrome screen, and `disks` the images in
+`"machine": "atarist"` debugs an Atari ST at the 68000's level, on MAME's dumps of TOS and the keyboard's firmware. `model`
+picks the ST or the Mega ST, `tos` the version of TOS, `ramKilobytes` the memory, `monitor` the color or monochrome screen, and `disks` the images in
 drives A and B. Function breakpoints such as `gemdos Fopen` stop at TOS's calls by name. The key bar has Help, Undo, F1 to
 F10 and **Joystick**, which makes the numeric keypad one. See the [Atari ST guide](../docs/AtariST.md).
 

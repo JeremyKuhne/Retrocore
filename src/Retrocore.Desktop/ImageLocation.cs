@@ -35,9 +35,9 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
     internal IMediaVolume? Volume => volume is { } number ? image.Volumes[number - 1] : null;
 
     /// <summary>
-    ///  Gets whether it is files that can be changed: a volume's that Retrocore changes, on an image that is a file.
+    ///  Gets whether it is files that can be changed: a volume's that Retrocore changes, on an image file or in a drive.
     /// </summary>
-    internal bool CanChange => Volume is IEditableVolume && image.Path is not null;
+    internal bool CanChange => Volume is IEditableVolume && image.Key is not null;
 
     /// <inheritdoc/>
     internal override string Title => image.Name;
@@ -57,7 +57,7 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
     internal override string Icon => image.Path is null ? "device-desktop" : "save";
 
     /// <inheritdoc/>
-    internal override bool IsUnsaved => image.Path is { } path && ImageEdits.Find(path) is { IsChanged: true };
+    internal override bool IsUnsaved => image.Key is { } path && ImageEdits.Find(path) is { IsChanged: true };
 
     /// <inheritdoc/>
     internal override string DetailHeading => volume is null ? "" : "Address";
@@ -132,7 +132,7 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
 
     /// <inheritdoc/>
     internal override MediaLocation Current() =>
-        image.Path is not { } path || ImageEdits.Find(path) is not { } edit || edit.Bytes.AsSpan().SequenceEqual(image.Bytes)
+        image.Key is not { } path || ImageEdits.Find(path) is not { } edit || edit.Bytes.AsSpan().SequenceEqual(image.Bytes)
             ? this
             : Again();
 

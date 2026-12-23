@@ -30,7 +30,32 @@ public sealed record StModel(string Id, string Name, int RamSize)
     public static StModel St { get; } = new("atarist", "Atari ST", Megabyte);
 
     /// <summary>
+    ///  Gets the Mega ST 2 and Mega ST 4 of 1987, with 2 or 4 MB of memory, the blitter and a clock.
+    /// </summary>
+    public static StModel MegaSt { get; } = new("megast", "Atari Mega ST", 2 * Megabyte)
+    {
+        HasBlitter = true,
+        HasClock = true,
+        RamSizes = [2 * Megabyte, 4 * Megabyte]
+    };
+
+    /// <summary>
+    ///  Gets the models.
+    /// </summary>
+    public static IReadOnlyList<StModel> All { get; } = [St, MegaSt];
+
+    /// <summary>
     ///  Gets the sizes of memory the model takes, in bytes: one or two banks of 512 KB or 2 MB.
     /// </summary>
-    public IReadOnlyList<int> RamSizes { get; } = [Megabyte / 2, Megabyte, 2 * Megabyte, 4 * Megabyte];
+    public IReadOnlyList<int> RamSizes { get; init; } = [Megabyte / 2, Megabyte, 2 * Megabyte, 4 * Megabyte];
+
+    /// <summary>
+    ///  Gets whether the model has the bit-block transfer processor (<see cref="StBlitter"/>).
+    /// </summary>
+    public bool HasBlitter { get; init; }
+
+    /// <summary>
+    ///  Gets whether it has a clock that a battery keeps running.
+    /// </summary>
+    public bool HasClock { get; init; }
 }

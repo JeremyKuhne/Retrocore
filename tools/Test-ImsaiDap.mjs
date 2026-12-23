@@ -7,7 +7,8 @@
 // frames and hardware, clears the screen while stopped, echoes typed keys, reads the front panel's switches and lights
 // its programmed output, stops on a write to the serial data port and where the machine resets, and runs on after the
 // reset. The IMSAI has no ROM, so nothing is needed but the repository; with SCS-1's image in the external test data
-// (RETROCORE_IMSAI_ROMS, or the cache's imsai-roms folder), it also runs IMSAI's Self-Contained System.
+// (RETROCORE_IMSAI_ROMS, or the cache's imsai-roms folder), it also runs IMSAI's Self-Contained System,
+// and with a CP/M disk (RETROCORE_IMSAI_DISKS, or the cache's imsai-disks folder), it boots it on the FIF.
 
 import { resolve, join } from "node:path";
 import { writeFileSync, existsSync, unlinkSync, readFileSync } from "node:fs";
@@ -60,6 +61,9 @@ const lineOf = label => program.findIndex(line => line.startsWith(`${label}:`)) 
 
 const roms = process.env.RETROCORE_IMSAI_ROMS || join(process.env.RETROCORE_CACHE || join(homedir(), "Retrocore"), "imsai-roms");
 const selfContained = join(roms, "scs1.hex");
+const disks = process.env.RETROCORE_IMSAI_DISKS
+    || join(process.env.RETROCORE_CACHE || join(homedir(), "Retrocore"), "imsai-disks");
+const cpm = join(disks, "imsai-cpm13.dsk");
 
 // Forgets queued events of a kind, so a wait sees only what happens next.
 function drop(name) {
@@ -121,7 +125,7 @@ try {
     assert.equal((await request("threads")).threads[0].name, "IMSAI 8080");
     const hardware = async () => Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
     let rows = await hardware();
-    assert.deepEqual(Object.keys(rows), ["model", "memory", "serial", "terminal", "panel"]);
+    assert.deepEqual(Object.keys(rows), ["model", "memory", "serial", "disk", "terminal", "panel"]);
     assert.equal(rows.memory.value, "64 KB at $0000");
     assert.equal(rows.serial.value, "Two 8251 USARTs at ports $02 and $04, 9600 baud");
     assert.equal(rows.panel.value, "Switches $A500, programmed output $00");
@@ -205,6 +209,19 @@ try {
         await screen(screen => screen.includes("DUMP 0 F") && (start !== 0 || screen.includes(dump)), "SCS-1's dump");
     } else {
         console.log(`SCS-1 (${selfContained}) is missing, so it was not run.`);
+    }
+
+    // CP/M boots from a disk in drive 0, and its drive has a device.
+    if (existsSync(cpm)) {
+        events.length = 0;
+        await request("launch", { machine: "imsai", disks: [cpm], stopOnEntry: false, speed: "max" });
+        await request("configurationDone");
+        await screen(screen => screen.includes("CP/M VERS 1.31") && screen.includes("A>"), "CP/M's prompt");
+        await type("DIR STAT.COM\r");
+        await screen(screen => /A: STAT +COM/.test(screen), "CP/M's directory");
+        assert.equal((await request("retro/devices")).devices.filter(device => /^disk\d$/.test(device.id)).length, 4);
+    } else {
+        console.log(`CP/M (${cpm}) is missing, so it was not booted.`);
     }
 
     await request("disconnect", {});

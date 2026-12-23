@@ -9,6 +9,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The Apple II Monitor (`Roms/System/Monitor.asm` and `Monitor/`) | Converted | [Monitor.md](Monitor.md) |
 | The Apple IIgs Monitor (`Roms/System/Apple2gsMonitor.asm` and `Apple2gsMonitor/`) | Written in the style | [Apple2gsMonitor.md](Apple2gsMonitor.md) |
 | The Apple IIgs 80-column firmware (`Roms/System/Apple2gsFirmware.asm` and `Apple2gsFirmware/`) | Written in the style | [Apple2gsFirmware.md](Apple2gsFirmware.md) |
+| The Apple IIgs firmware's functions (`Roms/System/Apple2gsFunctions.asm` and `Apple2gsFunctions/`) | Written in the style, in part | [Apple2gsFunctions.md](Apple2gsFunctions.md) |
 | The IIe's shared equates (`Roms/System/IIeEquates.asm`) | Converted | [IIeEquates.md](IIeEquates.md) |
 | The IIe internal firmware (`Roms/System/Firmware.*`) | Converted | [Firmware.md](Firmware.md) |
 | Microsoft 6502 BASIC (`src/Retrocore.Basic/Roms/Microsoft6502Basic/MsBasic.*`, with AppleSoft's `src/Retrocore.Machines.Apple2/Roms/AppleSoft` and PET BASIC's `src/Retrocore.Machines.Commodore/Roms/Basic`) | Converted | [Basic.md](Basic.md) |
@@ -48,6 +49,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The TI-99/4A's console GROMs 1 and 2, TI BASIC (`src/Retrocore.Machines.Ti99/Roms/Ti99Basic.asm`), in GPL | Written in the style | [Ti99Basic.md](Ti99Basic.md) |
 | The TI-99/4A's disk controller's ROM (`src/Retrocore.Machines.Ti99/Roms/Ti99Disk.asm`) | Written in the style | [Ti99Disk.md](Ti99Disk.md) |
 | The TI-99/4A's RS232 card's ROM (`src/Retrocore.Machines.Ti99/Roms/Ti99Rs232.asm`) | Written in the style | [Ti99Rs232.md](Ti99Rs232.md) |
+| The firmware of the IMSAI's FIF floppy system (`src/Retrocore.Machines.Imsai/Roms/Fifware*.asm`) | Written in the style | [Fifware.md](Fifware.md) |
 | The Sol-20's SOLOS 1.3 ROM (`src/Retrocore.Machines.Sol/Roms/Solos.asm`) | Written in the style | [Solos.md](Solos.md) |
 | OS7, the ColecoVision's and the Adam's ROM (`src/Retrocore.Machines.Coleco/Roms/Os7.asm`), with Coleco's names | Named, not converted | [Os7.md](Os7.md) |
 | EOS 6, the Adam's operating system (`src/Retrocore.Machines.Coleco/Roms/Eos.asm`), with Coleco's names | Named, not converted | [Eos.md](Eos.md) |

@@ -367,7 +367,7 @@ MAME's:
 
 | Model | Machine | RAM | BASIC | Disk BASIC, by default |
 | --- | --- | --- | --- | --- |
-| `cp400` | Prológica CP 400, 1983 | 64 KB, or 16 | Color 1.1 and Extended 1.1, `PROLOGICA 1984` | The CP 450's, from 1.1, with a word more (`SO08`) |
+| `cp400` | Prológica CP 400, 1983 | 64 KB, or 16 | Color 1.1 and Extended 1.1, `PROLOGICA 1984` | The CP 450's, from 1.1, with a word more: `SO08` starts a system disk on a Z80 board, which Retrocore doesn't have |
 | `mx1600` | Dynacom MX-1600, 1984 | 64 KB | Color 1.2 and Extended 1.1 | Tandy's 1.1 |
 | `color64` | LZ Color 64, 1983 | 64 KB | Color 1.1 and Extended 1.0 | Tandy's 1.1 |
 | `cd6809` | Codimex CD-6809, 1983 | 64 KB, or 16 | Color 1.1 and Extended 1.0, the 1984 set | A. J. Flexser's ADOS with Codimex's messages, which has `DOS` and nine more: `AUTO`, `RAM`, `ROM`, `CAT`, `SCAN`, `DISABLE`, `MON`, `PRT` and `PEEP` |
@@ -376,8 +376,7 @@ MAME's:
 
 The lines, map and keyboard are the Color Computer's: Prológica's technical manual and drawing of the CP 400, and
 Codimex's drawings of the CD-6809, show them. No drawing was found of the others. A clone's ROMs have Tandy's code at
-Tandy's addresses, apart from their messages and a few patches, so their BASIC debugs against the sources of the version
-they came from, wherever the bytes are the same.
+Tandy's addresses, apart from their messages and a few patches. Their BASIC debugs against their own build of the SDK's sources.
 
 **PAL-M.** Brazil's television has NTSC's lines and field rate and nearly its subcarrier, and codes color as PAL does. The timing is the CoCo's.
 What two-color graphics show on a PAL-M set is not known, so `artifacts` is `none` by default on the Brazilian machines;
@@ -389,16 +388,25 @@ for `PRINT`, `CORRER` for `RUN`), adds `MIENTRAS`, `REPETIR`, `MFIN`, `HASTA`, `
 `BOTON`, and gives messages in Spanish. The debugger lists, writes and evaluates a program in those words, except `EVAL`
 and `BOTON`, and names errors by Color BASIC's letters, as `?SN ERROR`. A jump to a named
 label is not resolved in a program in them, which uses line numbers. With Tandy's disk controller fitted, Disk BASIC's
-start-up puts the English words back, on MAME too, and the debugger follows. The editor's Color BASIC does not know the Spanish words.
+start-up puts the English words back, on MAME too, and the debugger follows; `EXEC &HF000` brings the Spanish ones
+back, which the debugger does not follow. At the keyboard the down arrow starts moving the cursor with `I`, `J`, `K` and `M`, with `N` and `U` scrolling back and
+forward through sixteen lines that have left the screen, until the down arrow again, and the right arrow copies the
+character under it. On a graphics page, printing `CHR$(27)` draws the text after it there up to the line's end. The editor's Color BASIC does not know the Spanish words.
 
 They run on MAME's `cp400`, `mx1600`, `lzcolor64`, `cd6809`, `ms1600` and `msm3` sets, with `cp450_fdc` and `cd6809_fdc` for
 the disk controllers, from `romDirectory`, `RETROCORE_COCO_CLONE_ROMS` or the cache's `coco-clone-roms/extract`, each set in
-the folder itself or one of its name. The SDK can't build them yet. `diskBasic` picks Tandy's Disk BASIC in place of a
-maker's, as does a missing dump of the maker's. The SDK's projects build machine-language programs for them, `bare`.
+the folder itself or one of its name. Without them the SDK's sources build their BASIC, by the launch's
+`roms` as for the Color Computers. They build the CP 450's Disk BASIC too. Codimex's has no source: without its dump Tandy's
+runs in its place. `diskBasic` picks Tandy's for either. The SDK's projects build machine-language programs for them, `bare`.
 
 ## ROMs
 
-Every ROM the three Color Computers run is an SDK source, maintained by hand and byte-identical to the ROM: Color BASIC 1.0 to 1.3,
+Every ROM the three Color Computers run is an SDK source, maintained by hand and byte-identical to the ROM. So are the
+clones', but for Codimex's Disk BASIC: they are
+[conditions](../src/Retrocore.Machines.Coco/Roms/CloneEquates.asm) in the same sources, and
+[`SpanishBasic.asm`](../src/Retrocore.Machines.Coco/Roms/SpanishBasic.asm) for the Micro-SEP 1600's third ROM and
+[`Cp450.asm`](../src/Retrocore.Machines.Coco/Roms/Cp450.asm) for what the CP 450 adds. The
+versions are Color BASIC 1.0 to 1.3,
 Extended Color BASIC 1.0 and 1.1, Disk Extended Color BASIC 1.0 and 1.1, the CoCo 3's 32 KB ROM, and the RS-232 Pak's
 4 KB terminal ROM, [`ColorBasic.asm`](../src/Retrocore.Machines.Coco/Roms/ColorBasic.asm),
 [`ExtendedBasic.asm`](../src/Retrocore.Machines.Coco/Roms/ExtendedBasic.asm),

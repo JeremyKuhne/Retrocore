@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.IO.Compression;
 using Retrocore.Machines.AtariST;
 
 namespace Retrocore.Tests;
@@ -25,9 +26,37 @@ internal static class StRoms
     /// <param name="tos">The ROM: <c>tos100.bin</c>, <c>tos102.bin</c>, <c>tos104.bin</c> or the boot ROM's.</param>
     /// <param name="monitor">The monitor.</param>
     /// <param name="ramSize">The size of its memory, or null for the model's own.</param>
+    /// <param name="model">The model, or null for the ST.</param>
     /// <returns>The machine at power-up.</returns>
-    public static StMachine LoadMachineOrSkip(string tos, StMonitor monitor, int? ramSize = null) =>
-        new(StModel.St, LoadOrSkip($"st/{tos}"), LoadOrSkip("st/keyboard.u1"), monitor, ramSize);
+    public static StMachine LoadMachineOrSkip(
+        string tos,
+        StMonitor monitor,
+        int? ramSize = null,
+        StModel? model = null) => new(
+            model ?? StModel.St,
+            LoadOrSkip($"st/{tos}"),
+            LoadOrSkip("st/keyboard.u1"),
+            monitor,
+            ramSize);
+
+    /// <summary>
+    ///  Loads a hard disk that Atari's HDX 3.5 formatted and HINSTALL put its driver on, version 4.02, from
+    ///  <c>RETROCORE_ATARIST_DISKS</c> (the plans repository's <c>RetroCore/assets/atarist-disks</c>) or the test
+    ///  cache's <c>atarist-disks</c>, or ends the test inconclusive without it.
+    /// </summary>
+    /// <returns>Its 20 MB.</returns>
+    public static byte[] LoadHardDiskOrSkip()
+    {
+        string folder = Environment.GetEnvironmentVariable("RETROCORE_ATARIST_DISKS")
+            ?? Path.Join(ExternalTestData.Root, "atarist-disks");
+
+        string path = Path.Join(folder, "hard-disk-ahdi-4.02.img.gz");
+        if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_ATARIST_DISKS to a folder with {path}."); }
+        using GZipStream packed = new(File.OpenRead(path), CompressionMode.Decompress);
+        using MemoryStream image = new();
+        packed.CopyTo(image);
+        return image.ToArray();
+    }
 
     /// <summary>
     ///  Loads one of the dumps, or ends the test inconclusive without it.

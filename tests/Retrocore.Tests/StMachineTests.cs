@@ -29,7 +29,7 @@ public class StMachineTests
         StMachine machine = Create();
         IMachine generic = machine;
         generic.Id.Should().Be("atarist");
-        generic.Devices.Select(device => device.Id).Should().Equal("disk0", "disk1", "printer", "serial", "midi");
+        generic.Devices.Select(device => device.Id).Should().Equal("disk0", "disk1", "acsi0", "printer", "serial", "midi");
         machine.StepInstruction().Stop.Should().Be(StepStop.ResetCompleted);
         ((IMachineLifecycle)machine).AtResetEntry.Should().BeTrue();
         ulong start = machine.Clock;
@@ -129,6 +129,82 @@ public class StMachineTests
     }
 
     /// <summary>
+    ///  A Mega ST reaches the same desktop.
+    /// </summary>
+    /// <param name="tos">The ROM.</param>
+    /// <param name="hash">The SHA-256 of the screen, as MAME 0.289's <c>st</c> has it.</param>
+    [TestMethod]
+    [DataRow("tos102.bin", "9d277fc39d451723e3223c40aae2a3743d252446073fea6f2c7372bf61b7e480")]
+    [DataRow("tos104.bin", "70ee15ffe76d43c48ad6545e8cf64aa864b58dff11392bf198069f10a186740b")]
+    public void MegaStReachesTheDesktop(string tos, string hash)
+    {
+        const int megaScreen = 0x1F_8000;
+        StMachine machine = StRoms.LoadMachineOrSkip(tos, StMonitor.Color, model: StModel.MegaSt);
+        InsertDisk(machine);
+        machine.RunTo(7 * StMachine.ClocksPerSecond);
+        machine.Bus.MemoryController.VideoBase.Should().Be(megaScreen);
+        Convert.ToHexStringLower(SHA256.HashData(machine.Bus.MemoryController.Ram.Slice(megaScreen, ScreenSize)))
+            .Should().Be(hash);
+    }
+
+    /// <summary>
+    ///  TOS draws a window with the blitter as it does without it, once its Options menu turns that off.
+    /// </summary>
+    /// <param name="tos">The ROM.</param>
+    [TestMethod]
+    [DataRow(data: "tos102.bin")]
+    [DataRow(data: "tos104.bin")]
+    public void TosDrawsWithTheBlitter(string tos)
+    {
+        byte[] with = Draw(clicks: 0, out bool usedWith);
+        byte[] without = Draw(clicks: 1, out bool usedWithout);
+        usedWith.Should().BeTrue();
+        usedWithout.Should().BeFalse();
+        with.AsSpan().SequenceEqual(without).Should().BeTrue();
+
+        byte[] Draw(int clicks, out bool used)
+        {
+            StMachine machine = StRoms.LoadMachineOrSkip(tos, StMonitor.Color, model: StModel.MegaSt);
+            InsertDisk(machine);
+            machine.RunTo(7 * StMachine.ClocksPerSecond);
+
+            // From the middle of the screen to the Options menu, and to Blitter, its last line.
+            StKeyboard keyboard = machine.Bus.Keyboard;
+            keyboard.MoveMouse(24, -92);
+            machine.Run(StMachine.ClocksPerSecond / 2);
+            keyboard.MoveMouse(0, 63);
+            machine.Run(StMachine.ClocksPerSecond / 2);
+            for (int i = 0; i < clicks; i++) { Click(); }
+
+            // A click elsewhere lets the menu go. Then a double click on drive A's icon.
+            keyboard.MoveMouse(0, 60);
+            machine.Run(StMachine.ClocksPerSecond / 2);
+            Click();
+            machine.Run(StMachine.ClocksPerSecond / 2);
+            machine.Bus.WriteWord(0xFF_8A32, 0);
+            keyboard.MoveMouse(-144, -111);
+            machine.Run(StMachine.ClocksPerSecond / 2);
+            Click();
+            Click();
+            machine.Run(StMachine.ClocksPerSecond * 4);
+
+            // The pointer is the same in the corner, whatever steps TOS has missed.
+            keyboard.MoveMouse(400, 300);
+            machine.Run(StMachine.ClocksPerSecond * 2);
+            used = machine.Bus.ReadWord(0xFF_8A32) != 0;
+            return machine.Bus.MemoryController.Ram.Slice(0x1F_8000, ScreenSize).ToArray();
+
+            void Click()
+            {
+                keyboard.SetMouseButtons(left: true, right: false);
+                machine.Run(StMachine.ClocksPerSecond / 20);
+                keyboard.SetMouseButtons(left: false, right: false);
+                machine.Run(StMachine.ClocksPerSecond / 10);
+            }
+        }
+    }
+
+    /// <summary>
     ///  TOS finds the monochrome monitor and other sizes of memory.
     /// </summary>
     /// <param name="ramSize">The size of memory.</param>
@@ -147,12 +223,19 @@ public class StMachineTests
 
     /// <summary>
     ///  From TOS 1.04's desktop, the mouse opens drive A's window, and New Folder with a typed name writes a folder to
-    ///  the disk.
+    ///  the disk, on a Mega ST with its clock's date.
     /// </summary>
+    /// <param name="isMega">Whether the machine is a Mega ST.</param>
     [TestMethod]
-    public void DesktopMakesAFolder()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void DesktopMakesAFolder(bool isMega)
     {
-        StMachine machine = StartTos("tos104.bin", StMonitor.Color);
+        StModel model = isMega ? StModel.MegaSt : StModel.St;
+        StMachine machine = StRoms.LoadMachineOrSkip("tos104.bin", StMonitor.Color, model: model);
+        InsertDisk(machine);
+        machine.Bus.Clock?.SetTime(new(1989, 4, 6, 12, 34, 56), 1980);
+        machine.RunTo((isMega ? 7UL : 6) * StMachine.ClocksPerSecond);
         StKeyboard keyboard = machine.Bus.Keyboard;
 
         // From the middle of the screen to drive A's icon, for a double click.
@@ -178,6 +261,13 @@ public class StMachineTests
         ReadOnlySpan<byte> root = disk.Track(0, 0)[7].Data;
         root[32..43].SequenceEqual("STUFF      "u8).Should().BeTrue();
         root[43].Should().Be(0x10, "a folder's attribute");
+        if (isMega)
+        {
+            // The date's day, month and years since 1980, and the time's hour.
+            int date = root[56] | (root[57] << 8);
+            (date & 31, (date >> 5) & 15, date >> 9, root[55] >> 3).Should().Be((6, 4, 9, 12));
+        }
+
         disk.IsDirty.Should().BeTrue();
 
         // The folder is on the disk as saved, in both formats.

@@ -8,7 +8,7 @@ namespace Retrocore.Cpu.I8080;
 ///  The 8080's and 8085's input lines, asserted when set.
 /// </summary>
 [Flags]
-public enum I8080Signals : byte
+public enum I8080Signals : ushort
 {
     /// <summary>
     ///  No line is asserted.
@@ -54,5 +54,12 @@ public enum I8080Signals : byte
     /// <summary>
     ///  SID (8085): the serial input bit <c>RIM</c> reads into bit 7.
     /// </summary>
-    SerialInput = 128
+    SerialInput = 128,
+
+    /// <summary>
+    ///  HOLD (modelled on the 8080 only): a device asks for the bus. The processor gives it up
+    ///  (<see cref="I8080Processor{TBus}.IsBusReleased"/>) once the bus access in progress is done, and stops before
+    ///  its next machine cycle until the line clears.
+    /// </summary>
+    Hold = 256
 }

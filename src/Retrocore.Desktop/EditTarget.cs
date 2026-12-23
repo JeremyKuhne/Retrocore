@@ -21,7 +21,7 @@ internal abstract class EditTarget(ImageLocation on, string name)
     /// <summary>
     ///  Gets the image's path.
     /// </summary>
-    internal string ImagePath => on.Image.Path ?? throw new InvalidOperationException("The image is no file.");
+    internal string ImagePath => on.Image.Key ?? throw new InvalidOperationException("The image is no file.");
 
     /// <summary>
     ///  Gets what tells it from others of its kind.
@@ -47,7 +47,7 @@ internal abstract class EditTarget(ImageLocation on, string name)
         other.GetType() == GetType()
             && other.Name == Name
             && other.On.Number == on.Number
-            && other.On.Image.Path is { } path
+            && other.On.Image.Key is { } path
             && ImageEdits.IsSame(path, ImagePath);
 
     /// <summary>

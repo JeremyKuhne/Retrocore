@@ -32,7 +32,7 @@ public class ImsaiMachineTests
     {
         ImsaiMachine machine = new(new ImsaiConfiguration());
         machine.Run(Press);
-        machine.Lights.Should().Be(new S100PanelLights(0, 0, Fetch, InterruptsEnabled: false, Run: false, Wait: true));
+        machine.Lights.Should().Be(new S100PanelLights(0, 0, Fetch, InterruptsEnabled: false, Run: false, Wait: true, Hold: false));
         ulong before = machine.Processor.CycleCount;
         machine.Run(Press);
         machine.Lights.Address.Should().Be(0);
@@ -40,7 +40,7 @@ public class ImsaiMachineTests
 
         machine.Reset();
         machine.Run(Press);
-        machine.Lights.Should().Be(new S100PanelLights(0, 0, Fetch, InterruptsEnabled: false, Run: false, Wait: true));
+        machine.Lights.Should().Be(new S100PanelLights(0, 0, Fetch, InterruptsEnabled: false, Run: false, Wait: true, Hold: false));
     }
 
     /// <summary>
@@ -349,5 +349,5 @@ public class ImsaiMachineTests
 
     private static void Check(ImsaiMachine machine, ushort address, byte data, byte status) =>
         machine.Lights.Should().Be(
-            new S100PanelLights(address, data, status, InterruptsEnabled: false, Run: false, Wait: true));
+            new S100PanelLights(address, data, status, InterruptsEnabled: false, Run: false, Wait: true, Hold: false));
 }

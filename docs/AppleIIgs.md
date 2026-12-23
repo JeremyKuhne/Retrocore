@@ -25,9 +25,10 @@ AppleSoft program too. A launch configuration with `"machine": "apple2gs"` does 
 }
 ```
 
-The SDK has the source of the ROMs' AppleSoft, Monitor and 80-column firmware but not of the rest, so a launch needs
-MAME's sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_IIGS_ROMS`, else the cache's
-`apple2gs-roms/extract` folder; each chip may be in that folder or in its set's folder there:
+The SDK has the source of the ROMs' AppleSoft, Monitor and 80-column firmware, and of part of ROM 01's other firmware,
+but not of the rest, so a launch needs MAME's sets, unzipped, in the folder `romDirectory` names, else
+`RETROCORE_IIGS_ROMS`, else the cache's `apple2gs-roms/extract` folder; each chip may be in that folder or in
+its set's folder there:
 
 | Chip | `rom01` (`apple2gsr1`) | `rom03` (`apple2gs`) | `rom00` (`apple2gsr0`) |
 | --- | --- | --- | --- |
@@ -127,8 +128,10 @@ in bank `$00` prints. The firmware calls some of the same routines in bank `$FF`
 It has the IIe Monitor's entry points, at the same addresses, but most of the work is in the rest of bank `$FF`: a
 routine loads a function's number into Y and goes to `CallFirmware`, which switches to native mode and the fast speed.
 [`FirmwareFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMonitor/FirmwareFunctions.asm) lists the
-functions. Stepping into one goes on in the disassembly, but for the few functions that are in the 80-column
-firmware, and the routines there that the others call.
+functions. For ROM 01, the source of the first part of them, `$9F88`-`$AACF` of bank `$FF`, is
+[`Apple2gsFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm): the dispatcher, the
+registers, the time, arithmetic, `G`, `X`, `R` and `U`, and showing memory. The debugger shows it in bank `$FF`. A few
+more are in the 80-column firmware. Stepping into any other goes on in the disassembly.
 
 ## The 80-column firmware
 
@@ -164,6 +167,6 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 
 ## What is not there yet
 
-- A source of the ROMs but for AppleSoft, the Monitor and the 80-column firmware.
+- A source of the ROMs but for AppleSoft, the Monitor, the 80-column firmware and part of ROM 01's functions.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
 - The 3.5 controller with Apple's firmware, whose drives have the disk port's names, from **Add Card**.

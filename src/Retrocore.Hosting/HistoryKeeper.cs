@@ -335,7 +335,7 @@ internal sealed class HistoryKeeper : DisposableBase
     /// <param name="device">Its drive.</param>
     /// <param name="medium">The disk.</param>
     /// <param name="label">Its label.</param>
-    /// <param name="why"><c>reverted</c>, <c>restored</c> or <c>discarded</c>.</param>
+    /// <param name="why"><c>reverted</c>, <c>restored</c>, <c>discarded</c> or <c>rewritten</c>.</param>
     internal void Dropping(IDevice device, IMedium medium, string label, string why)
     {
         if (_disposed) { return; }

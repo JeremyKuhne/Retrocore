@@ -31,12 +31,29 @@ public sealed class ImsaiConfiguration
     public bool UpperCase { get; set; }
 
     /// <summary>
+    ///  Gets or sets the FIF floppy system's 2 KB of firmware, or empty for a machine without the FIF.
+    /// </summary>
+    public ReadOnlyMemory<byte> FloppyFirmware { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the drives on the FIF: 1 to 4.
+    /// </summary>
+    public int FloppyDrives { get; set; } = 4;
+
+    /// <summary>
     ///  Checks the settings.
     /// </summary>
     /// <exception cref="ArgumentException">A setting is out of range.</exception>
     public void Validate()
     {
         if (RamKilobytes is < 1 or > 64) { throw new ArgumentException("RAM must be 1 to 64 KB."); }
+        if (FloppyDrives is < 1 or > 4) { throw new ArgumentException("The FIF has 1 to 4 drives."); }
+        if (FloppyFirmware.Length is not (0 or ImsaiFloppyController.FirmwareSize))
+        {
+            throw new ArgumentException(
+                $"The FIF's firmware is {ImsaiFloppyController.FirmwareSize} bytes, not {FloppyFirmware.Length}.");
+        }
+
         if (!ImsaiSio2.BaudRates.Contains(BaudRate))
         {
             throw new ArgumentException(

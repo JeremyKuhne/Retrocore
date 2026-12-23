@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
 using Retrocore.Hosting;
 using Retrocore.Machines.Alto;
 using Retrocore.Machines.Apple2;
@@ -73,6 +74,93 @@ public sealed class MediaUndoTests
         drive.Media?.Label.Should().Be(image);
         MediaActions.Undoable(drive).Should().BeNull();
         DeviceJson.Write(drive)["undo"].Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A disk changed outside the machine goes in its drive in place of the one there, still the disk of its own image, and
+    ///  not when the machine wrote to the drive's since.
+    /// </summary>
+    [TestMethod]
+    public void RewriteChangesTheDiskInItsDrive()
+    {
+        (Apple2SimpleDisk35Drive drive, string image) = Drive("rewrite.po");
+        byte[] before = File.ReadAllBytes(image);
+        DriveImage read = MediaActions.ImageOf(drive)?.Invoke() ?? throw new InvalidOperationException("No image.");
+        read.IsWhole.Should().BeTrue();
+        read.Bytes.Should().Equal(before);
+        byte[] changed = [.. before];
+        changed[1000] ^= 0xFF;
+        JsonObject answer = MediaActions.Rewrite(drive, changed, read.Extension, read.Stamp, image, Machine(drive));
+        answer.String("outcome").Should().Be("rewritten");
+        answer.String("undo").Should().BeNull("the disk replaced is its image");
+        drive.Media.Should().Match<MediaState>(media => media.Label == image && media.Changed);
+        MediaActions.Source(drive.Medium ?? throw new InvalidOperationException("The drive is empty."))?.Path.Should().Be(image);
+        MediaActions.ImageOf(drive)?.Invoke()?.Bytes.Should().Equal(changed);
+        File.ReadAllBytes(image).Should().Equal(before, "nothing is saved yet");
+
+        // The machine writes after the copy was made.
+        IMedium written = drive.Medium;
+        DriveImage copy = MediaActions.ImageOf(drive)?.Invoke() ?? throw new InvalidOperationException("No image.");
+        Write(drive, block: 7, 0x42);
+        MediaActions.Rewrite(drive, before, copy.Extension, copy.Stamp, image, Machine(drive)).String("outcome").Should().Be("conflict");
+        drive.Medium.Should().BeSameAs(written);
+        MediaActions.Rewrite(drive, before, copy.Extension, DiskStamp.Of(written), image, Machine(drive)).String("undo").Should().NotBeNull();
+        MediaActions.Undoable(drive)?.Medium.Should().BeSameAs(written);
+
+        // An image the drive does not take leaves the disk where it was, as does a lock.
+        IMedium now = drive.Medium;
+        Action bad = () => MediaActions.Rewrite(drive, [1, 2, 3], copy.Extension, DiskStamp.Of(now), image, Machine(drive));
+        bad.Should().Throw<Exception>().Which.Should().Match(exception => exception is InvalidDataException || exception is ArgumentException);
+        drive.Medium.Should().BeSameAs(now);
+        now.IsWriteProtected = true;
+        Action locked = () => MediaActions.Rewrite(drive, changed, copy.Extension, DiskStamp.Of(now), image, Machine(drive));
+        locked.Should().Throw<IOException>().WithMessage("*locked*");
+        now.IsWriteProtected = false;
+
+        // A failure once the machine has the changed disk puts the one it had back too.
+        Action<string, JsonObject> insert = Machine(drive);
+        Action failed = () => MediaActions.Rewrite(drive, changed, copy.Extension, DiskStamp.Of(now), image, InsertAndFail);
+        failed.Should().Throw<IOException>().WithMessage("Failed.");
+        drive.Medium.Should().BeSameAs(now);
+        drive.Media?.Label.Should().Be(image);
+
+        // Another image's disk is never replaced.
+        Action other = () => MediaActions.Rewrite(drive, changed, copy.Extension, copy.Stamp, "/other/first.po", insert);
+        other.Should().Throw<IOException>().WithMessage("*has rewrite-*.po now. Put first.po back*");
+        drive.Medium.Should().BeSameAs(now);
+
+        // A save writes it to the image it is of.
+        MediaActions.Device(drive, "save", [])?.String("outcome").Should().Be("saved");
+        File.ReadAllBytes(image).Should().Equal(before);
+
+        void InsertAndFail(string action, JsonObject args)
+        {
+            insert(action, args);
+            throw new IOException("Failed.");
+        }
+    }
+
+    /// <summary>
+    ///  A change to the disk of a 2MG file keeps what the file has besides blocks, though its name says it has none.
+    /// </summary>
+    [TestMethod]
+    public void RewriteKeepsATwoImgComment()
+    {
+        (Apple2SimpleDisk35Drive drive, string image) = Drive("comment.po");
+        byte[] file = [.. ProDosChangeTests.TwoImg(File.ReadAllBytes(image)), .. "Mine"u8];
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(0x20), file.Length - 4);
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(0x24), 4);
+        File.WriteAllBytes(image, file);
+        DeviceAction(drive, image);
+        drive.Medium?.IsWriteProtected = false;
+        DriveImage read = MediaActions.ImageOf(drive)?.Invoke() ?? throw new InvalidOperationException("No image.");
+        read.Extension.Should().Be("2mg");
+        byte[] changed = [.. read.Bytes];
+        changed[1000] ^= 0xFF;
+        MediaActions.Rewrite(drive, changed, read.Extension, read.Stamp, image, Machine(drive)).String("outcome").Should().Be("rewritten");
+        MediaActions.Device(drive, "save", [])?.String("outcome").Should().Be("saved");
+        File.ReadAllBytes(image).Should().Equal(changed);
+        changed[^4..].Should().Equal("Mine"u8.ToArray());
     }
 
     /// <summary>

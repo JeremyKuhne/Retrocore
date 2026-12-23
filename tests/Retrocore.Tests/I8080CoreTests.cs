@@ -86,6 +86,169 @@ public class I8080CoreTests
     }
 
     /// <summary>
+    ///  HOLD, state by state, as the <i>8080 Microcomputer Systems User's Manual</i> has it (98-153B, pp. 2-12, 2-13
+    ///  and 2-19): sampled in T2 with READY, acknowledged from T3 of a read and after T3 of a write, and the last
+    ///  state without the bus is the one that finds the line clear.
+    /// </summary>
+    /// <param name="name">The case.</param>
+    /// <param name="code">The program.</param>
+    /// <param name="hold">HOLD in each state, 1 when asserted.</param>
+    /// <param name="wait">READY in each state, 1 when low.</param>
+    /// <param name="expected">
+    ///  Each state: <c>.</c> with the bus, <c>b</c> without it but working, <c>H</c> stopped.
+    /// </param>
+    [TestMethod]
+    [DataRow("Figure 2-9: a read", (byte[])[0x00, 0x00], "0111100000", "0000000000", "..bbHH....")]
+    [DataRow("Figure 2-9: a wait state", (byte[])[0x00, 0x00], "11111000000", "01000000000", "...bbH.....")]
+    [DataRow("Figure 2-10: a write", (byte[])[0x77, 0x00], "00111111000", "00000000000", ".......HH..")]
+    [DataRow("Figure 2-10: from the write's T2", (byte[])[0x77, 0x00], "00000111000", "00000000000", ".......HH..")]
+    [DataRow("An output", (byte[])[0xD3, 0x01, 0x00], "0000000011100", "0000000000000", "..........HH.")]
+    [DataRow("An input", (byte[])[0xDB, 0x01, 0x00], "0000000011100", "0000000000000", ".........bHH.")]
+    [DataRow("Gone before the machine cycle ends", (byte[])[0x00, 0x00], "01100000", "00000000", "..bb....")]
+    [DataRow("Too late for T2", (byte[])[0x00, 0x00], "0011111100", "0000000000", "......bbH.")]
+    [DataRow("DAD's second machine cycle", (byte[])[0x09, 0x00], "0000011100000000", "0000000000000000", "......bHH.......")]
+    [DataRow("DAD's third machine cycle", (byte[])[0x09, 0x00], "0000000011100000", "0000000000000000", ".........bHH....")]
+    [DataRow("The five-state M1", (byte[])[0x03, 0x00], "0111110000", "0000000000", "..bbbHH...")]
+    [DataRow("A halt", (byte[])[0x76], "000000001110000", "000000000000000", ".........HHH...")]
+    public void HoldReleasesTheBus(string name, byte[] code, string hold, string wait, string expected)
+    {
+        (I8080Processor<Z80TestBus> cpu, _) = Create(I8080Variant.I8080, code);
+        cpu.Registers = cpu.Registers with { HL = 0x2000, SP = 0x8000 };
+        string actual = "";
+        for (int state = 0; state < hold.Length; state++)
+        {
+            cpu.Signals = (hold[state] == '1' ? I8080Signals.Hold : 0) | (wait[state] == '1' ? I8080Signals.Wait : 0);
+            cpu.StepCycle();
+            actual += cpu.IsHolding ? 'H' : cpu.IsBusReleased ? 'b' : '.';
+            if (cpu.IsHolding)
+            {
+                cpu.IsBusReleased.Should().BeTrue();
+                cpu.LastCycle.Operation.Should().Be(BusOperation.None);
+            }
+        }
+
+        actual.Should().Be(expected, name);
+        cpu.CycleCount.Should().Be((ulong)hold.Length);
+    }
+
+    /// <summary>
+    ///  HOLD that comes with the interrupt that ends a halt waits for the acknowledge's T2, as in any machine cycle.
+    /// </summary>
+    [TestMethod]
+    public void HoldWithTheInterruptThatEndsAHaltWaitsForTheAcknowledge()
+    {
+        // EI / HLT.
+        (I8080Processor<Z80TestBus> cpu, _) = Create(I8080Variant.I8080, [0xFB, 0x76]);
+        cpu.Registers = cpu.Registers with { SP = 0x8000 };
+        while (cpu.Status != ProcessorExecutionStatus.Waiting) { cpu.StepCycle(); }
+        cpu.Signals = I8080Signals.Hold | I8080Signals.InterruptRequest;
+        string actual = "";
+        for (int state = 0; state < 7; state++)
+        {
+            cpu.StepCycle();
+            actual += cpu.IsHolding ? 'H' : cpu.IsBusReleased ? 'b' : '.';
+        }
+
+        actual.Should().Be("..bbbHH");
+    }
+
+    /// <summary>
+    ///  HOLD only puts states between machine cycles: whenever it comes, a program makes the same bus accesses and
+    ///  ends with the same registers, and each instruction still ends where it does.
+    /// </summary>
+    [TestMethod]
+    public void HoldChangesNothingButTheTime()
+    {
+        // LXI SP,8000 / LXI H,2000 / MVI C,5 / loop: INR M / DAD D / PUSH H / XTHL / CALL sub / POP D / OUT 1 / IN 2 /
+        // DCR C / JNZ loop / HLT / sub: RST 1, which returns / RET
+        byte[] code =
+        [
+            0x31, 0x00, 0x80, 0x21, 0x00, 0x20, 0x0E, 0x05, 0x34, 0x19, 0xE5, 0xE3, 0xCD, 0x1A, 0x10, 0xD1, 0xD3, 0x01,
+            0xDB, 0x02, 0x0D, 0xC2, 0x08, 0x10, 0x76, 0x00, 0xCF, 0xC9
+        ];
+
+        (List<ProcessorCycle> accesses, I8080Registers registers, List<ushort> boundaries) Execute(Random? random)
+        {
+            (I8080Processor<Z80TestBus> cpu, Z80TestBus bus) = Create(I8080Variant.I8080, code);
+            bus.Memory[0x0008] = 0xC9;
+            List<ProcessorCycle> accesses = [];
+            List<ushort> boundaries = [];
+            while (!cpu.IsWaiting)
+            {
+                if (random?.Next(4) == 0) { cpu.Signals ^= I8080Signals.Hold; }
+                cpu.StepCycle();
+                if (cpu.IsHolding) { continue; }
+                if (cpu.LastCycle.Operation != BusOperation.None)
+                {
+                    accesses.Add(cpu.LastCycle with { Number = 0 });
+                }
+
+                if (cpu.IsInstructionBoundary) { boundaries.Add(cpu.Registers.PC); }
+            }
+
+            return (accesses, cpu.Registers, boundaries);
+        }
+
+        var plain = Execute(random: null);
+        plain.accesses.Should().HaveCountGreaterThan(100);
+        Random random = new(8080);
+        for (int run = 0; run < 50; run++)
+        {
+            var held = Execute(random);
+            held.accesses.Should().Equal(plain.accesses);
+            held.registers.Should().Be(plain.registers);
+            held.boundaries.Should().Equal(plain.boundaries);
+        }
+    }
+
+    /// <summary>
+    ///  An instruction step runs through HOLD, a held processor runs out of states without reaching a boundary, and an
+    ///  interrupt waits for the bus to come back.
+    /// </summary>
+    [TestMethod]
+    public void AnInstructionStepWaitsForHold()
+    {
+        (I8080Processor<Z80TestBus> cpu, _) = Create(I8080Variant.I8080, 0xFB, 0x00, 0x00);
+        cpu.StepInstruction();
+        cpu.StepCycle();
+        cpu.Signals = I8080Signals.Hold | I8080Signals.InterruptRequest;
+        ProcessorExecutionResult result = cpu.StepInstruction();
+        (result.Stop, result.Cycles).Should().Be((StepStop.InstructionRetired, 3UL));
+        result = cpu.StepInstruction(20);
+        (result.Stop, result.Cycles).Should().Be((StepStop.BudgetExhausted, 20UL));
+        cpu.IsInstructionBoundary.Should().BeTrue();
+        cpu.Registers.PC.Should().Be(Origin + 2);
+
+        cpu.Signals = I8080Signals.InterruptRequest;
+        result = cpu.StepInstruction();
+        result.Stop.Should().Be(StepStop.InterruptEntered);
+        result.Cycles.Should().Be(12, "one more state without the bus, and RST's 11");
+        cpu.Registers.PC.Should().Be(0x0038);
+    }
+
+    /// <summary>
+    ///  RESET takes the bus back, and a HOLD still asserted is taken again in the fetch at 0.
+    /// </summary>
+    [TestMethod]
+    public void ResetEndsAHold()
+    {
+        (I8080Processor<Z80TestBus> cpu, _) = Create(I8080Variant.I8080, 0x00);
+        cpu.Signals = I8080Signals.Hold;
+        cpu.Run(10);
+        cpu.IsHolding.Should().BeTrue();
+        cpu.Signals |= I8080Signals.Reset;
+        string states = "";
+        for (int state = 0; state < 6; state++)
+        {
+            cpu.StepCycle();
+            states += cpu.IsHolding ? 'H' : cpu.IsBusReleased ? 'b' : '.';
+        }
+
+        states.Should().Be("..bbHH");
+        cpu.Registers.PC.Should().Be(1);
+    }
+
+    /// <summary>
     ///  IN and OUT put the port number on both halves of the address bus at T1, and transfer on T3 after READY.
     /// </summary>
     /// <param name="variant">The CPU.</param>
@@ -509,13 +672,15 @@ public class I8080CoreTests
     }
 
     /// <summary>
-    ///  The 8080 has only RESET, INT and READY.
+    ///  The 8080 has only RESET, INT, READY and HOLD, and the 8085's HOLD is not modelled.
     /// </summary>
     [TestMethod]
     public void The8080RejectsThe8085sLines()
     {
         (I8080Processor<Z80TestBus> cpu, _) = Create(I8080Variant.I8080, 0x00);
         cpu.Invoking(processor => processor.Signals = I8080Signals.Trap).Should().Throw<ArgumentOutOfRangeException>();
+        (cpu, _) = Create(I8080Variant.I8085, 0x00);
+        cpu.Invoking(processor => processor.Signals = I8080Signals.Hold).Should().Throw<ArgumentOutOfRangeException>();
     }
 
     /// <summary>

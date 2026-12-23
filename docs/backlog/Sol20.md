@@ -137,7 +137,7 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | 5. North Star | The S-100 card interface; the MDS-A card and its drives; `.nsi` images | The Sol's CP/M 2.2 disk boots by `EXEC E900`; a game runs from SOLGAMES; North Star's DOS and BASIC run with the Sol's console routines; changed disks save |
 | 6. Double density | The MDS-A-D card, with its 512-byte sectors | Its CP/M 2.2 disk for the Sol boots, and passes the checks that the Altair's CP/M does |
 | 7. ROM sources and projects | `Solos.asm` in the packaged SDK, for a launch without a dump; the `sol` SDK target; projects, which build to a tape | A launch without a dump runs the source; a project runs from F5 on both models |
-| 8. Helios II | HOLD in the 8080, the controller, a codec for its disks, and PTDOS, from the manual [12] | PTDOS boots from the disk in [10] and lists that disk's files |
+| 8. Helios II | The controller, with the 8080's HOLD, a codec for its disks, and PTDOS, from the manual [12] | PTDOS boots from the disk in [10] and lists that disk's files |
 
 Phases 1 to 4 and 7 are the whole of a Sol-10. After these, if wanted: BASIC/5 and Extended Cassette BASIC as dialects
 with BASIC debugging, the ALS-8 and FOCAL, the 6 and 5 clock divisors, and the VDM-1, the S-100 display card that is the

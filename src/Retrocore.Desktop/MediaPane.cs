@@ -335,7 +335,7 @@ internal sealed class MediaPane : Border
 
         bool Shows(MediaTab tab) => tab.Location switch
         {
-            ImageLocation on => on.Image.Path is { } image && ImageEdits.IsSame(image, path),
+            ImageLocation on => on.Image.Key is { } image && ImageEdits.IsSame(image, path),
             SearchLocation => tab.Listing is not { } found
                 || found.Items.Select(item => item.Image).OfType<string>().Distinct().Any(image => ImageEdits.IsSame(image, path)),
             _ => false

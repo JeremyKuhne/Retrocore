@@ -1,9 +1,9 @@
 ; retrocore: style=strict
 ;; TOS 1.04 ($FC0000-$FEFFFF)
 ;;
-;; The operating system of the ST, the Mega ST and the STacy, from 1989, in 192 KB of ROM. The source goes to
-;; $FE788E so far, which is all code: the BIOS with the XBIOS, GEMDOS, the VDI, the AES and the Desktop. The data comes
-;; after them.
+;; The operating system of the ST, the Mega ST and the STacy, from 1989, in 192 KB of ROM: the BIOS with
+;; the XBIOS, GEMDOS, the VDI, the AES and the Desktop. The code goes to $FE788D. The data comes after it, first
+;; the table that the AES and the Desktop call their routines through, and last the resources, their menus and dialogs.
 ;;
 ;; <Restart> sets up the hardware and finds out how much memory there is, unless it is a reset that has left all that as
 ;; it was. Then <SetUpSystem> prepares the system's variables, the ports and the drives, runs what a cartridge or a boot
@@ -46,7 +46,7 @@
 ;; (HITCHHIKER90) and the *GEMDOS Reference Manual* (GEMDOS90). No published listing of TOS was read, so the others are
 ;; Retrocore's, after what the code does.
 ;;
-;; It assembles byte-identically to the ROM's first part, which StTosSourceTests checks.
+;; It assembles byte-identically to the ROM, which StTosSourceTests checks.
 
 .cpu M68000
 
@@ -55,8 +55,8 @@
 .include "Tos.Equates.asm"
 .include "Tos.Types.asm"
 .include "Tos.Memory.asm"
-.include "Tos.Later.asm"
 .include "Tos.GemCalls.asm"
+.include "Tos.ResourceMacros.asm"
 
 .org $FC0000
 
@@ -134,3 +134,14 @@
 .include "Tos.TypeFile.asm"
 .include "Tos.FormatDisk.asm"
 .include "Tos.GemSystem.asm"
+
+; The data.
+.include "Tos.GemTable.asm"
+.include "Tos.BiosData.asm"
+.include "Tos.GemdosData.asm"
+.include "Tos.Fonts.asm"
+.include "Tos.VdiData.asm"
+.include "Tos.DesktopTables.asm"
+.include "Tos.AesTables.asm"
+.include "Tos.AesDialogTrees.asm"
+.include "Tos.DesktopDialogTrees.asm"

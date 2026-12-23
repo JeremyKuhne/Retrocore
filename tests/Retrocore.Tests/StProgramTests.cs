@@ -220,7 +220,6 @@ public sealed class StProgramTests
     [TestMethod]
     public void StartTakesOutAHardDisk()
     {
-        StRoms.LoadOrSkip("st/tos104.bin");
         MemoryBlockDevice disk = new(StRoms.LoadHardDiskOrSkip(), isReadOnly: false);
         disk.MarkChanged();
         string path = Path.GetTempFileName();

@@ -40,10 +40,11 @@ public sealed class StBootRomSourceTests
     /// </summary>
     [TestMethod]
     public void SourceMatchesTheDump() =>
-        StSdkModules.BuildBootRom(directory: null).Should().Equal(StRoms.LoadOrSkip("st/tos099.bin"));
+        StSdkModules.BuildBootRom(directory: null).Should().Equal(StRoms.LoadDumpOrSkip("st/tos099.bin"));
 
     /// <summary>
-    ///  With <c>roms</c> <c>sdk</c> an ST starts with the build, shows its picture, and tries the disk in drive A.
+    ///  With <c>roms</c> <c>sdk</c>, <c>tos</c> <c>boot</c> starts an ST with the build, which shows its picture and tries
+    ///  the disk in drive A.
     /// </summary>
     [TestMethod]
     public void StartsWithoutDumps()
@@ -122,19 +123,16 @@ public sealed class StBootRomSourceTests
             File.WriteAllBytes(program, header);
             Refuses("boot", "executable", program, "The boot ROM can't start a program by itself*");
             Refuses("boot", "model", "megast", "The Atari Mega ST's tos must be one of 1.02, 1.04, not boot.");
-            Refuses(tos: null, "executable", program, "The Atari ST needs TOS's ROM, which the SDK can't build*");
-            Refuses(tos: null, "model", "megast", "The Atari Mega ST needs TOS's ROM, which the SDK can't build*");
-            Refuses("1.04", "sound", "off", "The Atari ST needs TOS's ROM, which the SDK can't build*");
         }
         finally
         {
             File.Delete(program);
         }
 
-        static void Refuses(string? tos, string option, string value, string message)
+        static void Refuses(string tos, string option, string value, string message)
         {
             JsonObject args = Arguments();
-            if (tos is not null) { args["tos"] = tos; }
+            args["tos"] = tos;
             args[option] = value;
             ((Action)(() => StDebugTarget.Launch(args))).Should().Throw<ArgumentException>().WithMessage(message);
         }
@@ -143,6 +141,7 @@ public sealed class StBootRomSourceTests
     private static JsonObject Arguments() => new()
     {
         ["roms"] = "sdk",
+        ["tos"] = "boot",
         ["sound"] = "off",
         ["controllers"] = false
     };

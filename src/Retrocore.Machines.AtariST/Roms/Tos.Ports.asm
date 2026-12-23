@@ -513,7 +513,7 @@
 .proc RingBell
     btst #BELL_BIT,[conterm,a5]
     beq Done
-    move.l #$FE841C,[SoundPlace,a5]
+    move.l #BellSound,[SoundPlace,a5]
     move.b #0,[SoundDelay,a5]
     Done:
     rts

@@ -15,6 +15,7 @@ namespace Retrocore.Tests;
 /// </summary>
 internal static class StRoms
 {
+    private static readonly Lazy<byte[]> s_tos = new(() => StSdkModules.BuildTos(directory: null));
     private static readonly Lazy<byte[]> s_keyboard = new(() => StSdkModules.BuildKeyboard(directory: null));
 
     /// <summary>
@@ -36,7 +37,8 @@ internal static class StRoms
     public static byte[] Keyboard => (byte[])s_keyboard.Value.Clone();
 
     /// <summary>
-    ///  Makes an ST with one of Atari's ROMs and the keyboard's, or ends the test inconclusive without Atari's.
+    ///  Makes an ST with one of Atari's ROMs and the keyboard's, or ends the test inconclusive without Atari's, as
+    ///  <see cref="LoadOrSkip"/> does.
     /// </summary>
     /// <param name="tos">
     ///  The ROM: <c>tos100.bin</c>, <c>tos102.bin</c>, <c>tos104.bin</c> or the boot ROM's, or for the STE
@@ -101,11 +103,26 @@ internal static class StRoms
     }
 
     /// <summary>
+    ///  Loads one of the ROMs: its dump, or without it the SDK's build of TOS 1.04 or the boot ROM, byte for byte the
+    ///  same (<see cref="StTosSourceTests"/>, <see cref="StBootRomSourceTests"/>), or ends the test inconclusive.
+    /// </summary>
+    /// <param name="name">The file's name, with its set's folder.</param>
+    /// <returns>Its bytes.</returns>
+    public static byte[] LoadOrSkip(string name) => File.Exists(Path.Join(Directory, name))
+        ? LoadDumpOrSkip(name)
+        : name switch
+        {
+            "st/tos104.bin" => (byte[])s_tos.Value.Clone(),
+            "st/tos099.bin" => StSdkModules.BuildBootRom(directory: null),
+            _ => LoadDumpOrSkip(name)
+        };
+
+    /// <summary>
     ///  Loads one of the dumps, or ends the test inconclusive without it.
     /// </summary>
     /// <param name="name">The file's name, with its set's folder.</param>
     /// <returns>Its bytes.</returns>
-    public static byte[] LoadOrSkip(string name)
+    public static byte[] LoadDumpOrSkip(string name)
     {
         string path = Path.Join(Directory, name);
         if (!File.Exists(path)) { Assert.Inconclusive("Set RETROCORE_ATARIST_ROMS to a folder with MAME's st set."); }

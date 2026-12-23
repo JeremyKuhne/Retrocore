@@ -226,8 +226,8 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has the keyboard's program, the boot ROM and the first part of TOS 1.04, whose sources also have TOS's
-    ///   system variables. For another TOS, it has only the names of those.
+    ///   The SDK has the keyboard's program, the boot ROM and TOS 1.04, whose sources also have TOS's system variables.
+    ///   For another TOS, it has only the names of those.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -370,7 +370,9 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
                 $"The launch's tos option: {string.Join(", ", VersionsOf(_machine.Model).Keys)}, from MAME's "
                     + $"{SetOf(_machine.Model)} set in romDirectory, "
                     + "RETROCORE_ATARIST_ROMS or the cache's atarist-roms/extract folder"
-                    + (_tos == BootRom ? ". The boot ROM, which loads TOS from a disk, can be the SDK's build." : ".")),
+                    + (_tos == BootRom
+                        ? ". The boot ROM, which loads TOS from a disk, can be the SDK's build."
+                        : CanBuild(_tos) ? $". TOS {_tos} can be the SDK's build." : ".")),
             new(
                 "memory",
                 "Memory",

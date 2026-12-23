@@ -1,9 +1,9 @@
 # TOS 1.04: conversion log
 
 `src/Retrocore.Machines.AtariST/Roms/Tos.asm` and the `Tos.*.asm` it includes: the operating system of the ST, the Mega
-ST and the STacy from 1989, MAME's `tos104.bin` (`$FC0000`-`$FEFFFF`), 192 KB. The source has its first 161,934 bytes so
-far, up to `$FE788E`, which is all code: the BIOS with the XBIOS, GEMDOS, the VDI, the AES, and the Desktop. It
-assembles byte for byte to them.
+ST and the STacy from 1989, MAME's `tos104.bin` (`$FC0000`-`$FEFFFF`), 192 KB: the BIOS with
+the XBIOS, GEMDOS, the VDI, the AES, and the Desktop. It assembles byte for byte to the ROM, and a launch uses it when
+there is no dump.
 
 | Module | What it has | Addresses |
 | --- | --- | --- |
@@ -75,12 +75,20 @@ assembles byte for byte to them.
 | `Tos.FormatDisk.asm` | Formatting and copying floppy disks | `$FE6A28` to `$FE754F` |
 | `Tos.GemSystem.asm` | The BIOS's calls, the pointer's shape, forgetting a disk, the ROM's resources, and the routine for line-F instructions | `$FE7550` to `$FE788D` |
 | `Tos.GemCalls.asm` | The numbers of the routines that are called with line-F instructions, and the macros for them | |
+| `Tos.GemTable.asm` | The table that the line-F instructions go through, and where the AES is | `$FE788E` to `$FE8209` |
+| `Tos.BiosData.asm` | The BIOS's data: disk formats, the printers' codes, the keys' characters and sounds | `$FE820A` to `$FE8453` |
+| `Tos.GemdosData.asm` | GEMDOS's tables and texts | `$FE8454` to `$FE87E9` |
+| `Tos.Fonts.asm` | The three fonts | `$FE87EA` to `$FEA97B` |
+| `Tos.VdiData.asm` | The VDI's patterns, markers, sines and tables | `$FEA97C` to `$FEB02F` |
+| `Tos.DesktopTables.asm` | The Desktop's short texts and tables | `$FEB030` to `$FEB2D7` |
+| `Tos.AesTables.asm` | The AES's, and those of `Tos.TypeFile.asm` and `Tos.FormatDisk.asm` | `$FEB2D8` to `$FEBA0F` |
+| `Tos.AesDialogTrees.asm` | The AES's resource: the file selector, the alerts and their texts | `$FEBA10` to `$FECDC9` |
+| `Tos.DesktopDialogTrees.asm` | The Desktop's: its menu, dialogs, icons and texts, then the usual DESKTOP.INF, and the ROM's end | `$FECDCA` to `$FEFFFF` |
+| `Tos.ResourceMacros.asm` | The macros for the resources' records | |
 | `Tos.Equates.asm`, `Tos.Types.asm`, `Tos.Memory.asm` | The constants, the layouts of the records and the variables | |
-| `Tos.Later.asm` | The names of what is still to come, for the parts that use it | |
 
 `Hardware.asm` has the chips' registers, what the processor needs, and the values that the boot ROM's source and this
-one share. What is to come is data: the table of the line-F instructions' routines, the printers' codes, the
-keyboard's tables, GEMDOS's tables and texts, the VDI's fonts, patterns and tables, and the AES's tables and resources.
+one share.
 
 ## Sources and citations
 
@@ -105,7 +113,8 @@ keyboard's tables, GEMDOS's tables and texts, the VDI's fonts, patterns and tabl
 3. **Writing the source.** A script wrote it from the disassembly, the names and the comments, and compared its assembly
    with the ROM. It is maintained by hand from here.
 4. **Checking.** `StTosSourceTests` pins the digest, compares the build with the dump when `RETROCORE_ATARIST_ROMS`
-   names a folder that has it, and sees that the debugger shows the source. `AtariStDocumentationIsCleanInTheEditor` runs
+   names a folder that has it, and sees that the debugger shows the source.
+   The tests that run TOS 1.04 use the build when there is no dump. `AtariStDocumentationIsCleanInTheEditor` runs
    the editor's lint on it.
 
 ## Decisions
@@ -120,9 +129,14 @@ keyboard's tables, GEMDOS's tables and texts, the VDI's fonts, patterns and tabl
   layouts (`Tos.Types.asm`) say what their fields hold.
 - TOS-4. The AES and the Desktop call their routines, and return from them, with line-F instructions, two bytes instead
   of six for a call and eight for a return. The macros `CallGem` and `ReturnGem` make them. `CallGem` takes a member of
-  `GemCall`, whose value is the routine's place in a table at `$FE788E`, which comes with the data.
+  `GemCall`, whose value is the routine's place in a table at `$FE788E`, `GemCalls`.
 - TOS-5. The Desktop's dialogs are trees of objects in its resource, and the code has their addresses as displacements
   from the tree. They are written as the object's name times the size of a `ScreenObject` and the field.
 - TOS-6. Faults are documented where they are, not fixed.
 - TOS-7. The code takes the addresses in two of its own `move.l` instructions for variables (`NoAreaAddress` and
   `ScreenAreaAddress`), and changes a third instruction while it runs (`GemCallTrap`). These instructions are written as data.
+- TOS-8. The resources are written as they would be in a resource editor's list, a macro for each record, and all
+  distances in them are computed. A few bytes behind them and the text for DESKTOP.INF are what the build left there,
+  and are written as they are.
+- TOS-9. The fonts are written a character's row at a time, eight characters side by side, though the ROM has a whole
+  font's first rows, then its second ones.

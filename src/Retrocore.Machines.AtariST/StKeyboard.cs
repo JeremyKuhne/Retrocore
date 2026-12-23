@@ -92,7 +92,7 @@ public sealed class StKeyboard
     private int _mouseCycles;
 
     // The mouse and the joysticks share pins, and are moved by the machine's thread, the display's and the one that reads
-    // game controllers.
+    // game controllers. Each change is made under the lock; reads take the values as they stand.
     private readonly Lock _switches = new();
 
     // Where each wheel of the mouse is, in quarters of a turn.

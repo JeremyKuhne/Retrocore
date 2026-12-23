@@ -64,19 +64,18 @@ public sealed class MacPlusRomSourceNumberTests
         double.PositiveInfinity, double.NegativeInfinity, double.NaN, double.MaxValue
     ];
 
-    private MacintoshMachine _machine = null!;
-    private MacRomContractChecker _checker = null!;
-    private MacDrawingCalls _calls = null!;
+    private readonly MacintoshMachine _machine;
+    private readonly MacRomContractChecker _checker;
+    private readonly MacDrawingCalls _calls;
 
     // Where the operands are.
-    private uint _x;
-    private uint _y;
+    private readonly uint _x;
+    private readonly uint _y;
 
     /// <summary>
     ///  Starts a machine, without a disk, and puts the three packages' addresses where the ROM keeps them.
     /// </summary>
-    [TestInitialize]
-    public void Start()
+    public MacPlusRomSourceNumberTests()
     {
         AssemblyResult assembled = MacPlusRomSourceTests.Assemble();
         string[] names =
@@ -466,9 +465,8 @@ public sealed class MacPlusRomSourceNumberTests
         int first = BinaryPrimitives.ReadUInt16BigEndian(number);
         ulong digits = BinaryPrimitives.ReadUInt64BigEndian(number[2..]);
         int exponent = first & 0x7FFF;
-        double value = exponent == 0x7FFF
-            ? digits << 1 == 0 ? double.PositiveInfinity : double.NaN
-            : Math.ScaleB((double)digits, exponent - 0x3FFF - 63);
+        double special = digits << 1 == 0 ? double.PositiveInfinity : double.NaN;
+        double value = exponent == 0x7FFF ? special : Math.ScaleB((double)digits, exponent - 0x3FFF - 63);
         return (first & 0x8000) != 0 ? -value : value;
     }
 }

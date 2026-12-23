@@ -77,8 +77,9 @@ internal sealed partial class MacManagerCalls
 
         // Four voices: how long, then each one's rate and place, and the addresses of the waves of 256 bytes.
         uint form = _calls.Bytes([.. Enumerable.Range(0, 256).Select(index => (byte)index)]);
-        uint voices = _calls.Words(6, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4, 0, 0, 0, Hi(form), Lo(form), Hi(form),
-            Lo(form), Hi(form), Lo(form), Hi(form), Lo(form));
+        int[] rates = [1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4, 0, 0, 0];
+        int[] forms = [Hi(form), Lo(form), Hi(form), Lo(form), Hi(form), Lo(form), Hi(form), Lo(form)];
+        uint voices = _calls.Words([6, .. rates, .. forms]);
         Drive("Write", SoundDriver, buffer: _calls.Words(1, Hi(voices), Lo(voices)), count: 6).Should().Be(0);
 
         // A sound that is stopped before its end.
@@ -211,7 +212,8 @@ internal sealed partial class MacManagerCalls
         Control(DiskDriver, 21, [], drive: 2);
         Control(DiskDriver, 7, [], drive: 2).Should().Be(0);
 
-        // The internal drive's disk has two sides, and block 1590 is on the second. The first block tells the driver so.
+        // The internal drive's disk has two sides, and block 1590 is on the second. The first block tells the driver
+        // so.
         Drive("Read", DiskDriver, buffer: second, count: 512, drive: 1).Should().Be(0);
         Drive("Read", DiskDriver, buffer: second, count: 512, position: 1590 * 512, drive: 1).Should().Be(0);
         _calls.BytesAt(second, 512).Should().AllBeEquivalentTo((byte)0x5A);

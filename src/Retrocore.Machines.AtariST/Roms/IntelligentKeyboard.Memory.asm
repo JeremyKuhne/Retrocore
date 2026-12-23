@@ -88,7 +88,7 @@ ButtonTicks = $009D
 StickTicks = $009E
 
 ;; <Port4>'s switches once they have settled, 1 for one that is closed: joystick 0's in bits 0 to 3 and joystick 1's
-;; in bits 4 to 7, each up, down, left and right.
+;; in bits 4 to 7, each up, down, left and right. While the mouse has joystick 0's port its bits say nothing.
 SettledSticks = $009F
 
 ;; The switches as they were when <StickTicks> started.
@@ -240,7 +240,8 @@ LEFT_PRESSED = $04
 ;; <ButtonChanges>: it went up.
 LEFT_LET_GO = $08
 
-;; What they did since the computer last asked for the position, as in <ButtonChanges>.
+;; What they did since the computer last asked for the position or set it, as in <ButtonChanges>. Only while the
+;; position is kept.
 UnreportedButtons = $00C2
 
 ;; What <ReadWheel> last gave for sideways movement.
@@ -311,7 +312,7 @@ EVENTS = $08
 ;; <JoystickMode>: joystick 0 gives arrow keys.
 ARROWS = $04
 
-;; <JoystickMode>: they are reported at regular times, and nothing else is.
+;; <JoystickMode>: they are reported at regular times, and neither the keys nor the mouse are.
 MONITORED = $02
 
 ;; <JoystickMode>: joystick 1's fire button is reported without a pause.
@@ -352,7 +353,7 @@ MOST_COMMAND_BYTES = 7
 ;; The first parameter.
 Parameters = CommandBytes + 1
 
-;; The ticks for which a break has lasted, or 0 for no break.
+;; The ticks for which a break has lasted, from 1, or 0 for no break.
 BreakTicks = $00D4
 
 ;; Where the next byte goes in <ReportQueue>.
@@ -367,7 +368,8 @@ QueueRoom = $00D7
 ;; <QueueRoom>: the queue is empty.
 QUEUE_EMPTY = $80
 
-;; <QueueEnd> as it was when the computer paused the reports: those before it are still sent.
+;; <QueueEnd> as it was when the computer paused the reports: those before it are still sent. When the
+;; queue was full it is also <QueueStart>, so none are.
 PauseEnd = $00D8
 
 ;; The bytes to send, in a ring.
@@ -430,10 +432,10 @@ WHEEL_MEMORY = WHEEL_NEGATIVE | WHEEL_WAY
 
 ; What a movement did, in Work2.
 
-;; It reached the least a signed byte holds, and lost the rest.
+;; It reached the least a signed byte holds, and lost what was beyond.
 LOWEST = $80
 
-;; It reached the most, and lost the rest.
+;; It reached the most, and lost what was beyond.
 HIGHEST = $40
 
 ;; It reached the threshold below 0.

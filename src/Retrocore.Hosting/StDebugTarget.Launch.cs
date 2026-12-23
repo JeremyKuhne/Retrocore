@@ -252,22 +252,27 @@ internal sealed partial class StDebugTarget
     private static (byte[] Tos, byte[] Keyboard) ChooseRoms(
         JsonObject args,
         StModel model,
-        string tos) => LaunchRoms.Choose(
-        args,
-        RomVariable,
-        RomFolder,
-        directory => LaunchRoms.Load(
-            () => (
-                Tos(directory, model, tos),
-                KeyboardChip(args, directory, SetOf(model))),
-            Needed(model)),
-        () => throw new MissingRomsException(
-            $"The {model.Name} needs TOS's ROM, which the SDK can't build: set romDirectory or {RomVariable} to "
-                + $"{Needed(model)}.")).Roms;
+        string tos)
+    {
+        (byte[] rom, byte[]? keyboard) = LaunchRoms.Choose<(byte[], byte[]?)>(
+            args,
+            RomVariable,
+            RomFolder,
+            directory => LaunchRoms.Load(
+                () => (Tos(directory, model, tos), KeyboardChip(args, directory, SetOf(model))),
+                Needed(model)),
+            () => throw new MissingRomsException(
+                $"The {model.Name} needs TOS's ROM, which the SDK can't build: set romDirectory or {RomVariable} to "
+                    + $"{Needed(model)}.")).Roms;
 
-    private static byte[] KeyboardChip(JsonObject args, string directory, string set) =>
+        // Built out here, so that an error in the source isn't taken for one in the dumps.
+        return (rom, keyboard ?? StSdkModules.BuildKeyboard(args.FullPath("sdkRoms")));
+    }
+
+    // The keyboard's dump, or null for the SDK's build.
+    private static byte[]? KeyboardChip(JsonObject args, string directory, string set) =>
         args.String("roms") != "dumps" && Trs80Model3DebugTarget.Find(directory, [set], KeyboardRom) is null
-            ? StSdkModules.BuildKeyboard(args.FullPath("sdkRoms"))
+            ? null
             : Chip(directory, set, KeyboardRom, StKeyboard.RomSize);
 
     // TOS 2.05 is in two chips, unless they have been joined under the name the others have.

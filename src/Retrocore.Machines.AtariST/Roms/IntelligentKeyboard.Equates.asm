@@ -136,7 +136,7 @@ JOYSTICK1_REPORT = $FF
 ;; The bit of a key's code that says it went up.
 KEY_UP = $80
 
-; Keys' codes (IKBD85's appendix A).
+; Keys' codes (IKBD85's appendix A, and its section 4.3 for the mouse's buttons).
 
 ;; The left button, as a key.
 LEFT_BUTTON_KEY = $74
@@ -199,20 +199,20 @@ SECOND_TICKS = 1000
 ;; The microseconds from the read of <TimerCount> to the write of <TimerCompare>, in <Reset> and <TimerInterrupt>.
 COMPARE_DELAY = $13
 
-;; The ticks for which both buttons must stay as they are before a change counts, by the counter's last value.
+;; What <ButtonTicks>, which starts at 1, has counted to when the buttons are looked at again after a change.
 BUTTON_TICKS = 10
 
-;; The same for the joysticks.
+;; What <StickTicks> has when the joysticks are.
 STICK_TICKS = 5
 
 ;; The ticks after which a break that goes on resets the program.
 BREAK_LIMIT = 205
 
-;; What <TenthTicks> starts at, for a tenth of a second. It takes 101 ticks, as the tick that finds 0 starts it again.
+;; What <TenthTicks> starts at, for a tenth of a second. The tick that finds 0 starts it again, so it takes 101 of the
+;; ticks that <TimerInterrupt> counts, which leaves out about one in 65 while there are two joysticks.
 TENTH_TICKS = 100
 
-;; What <HundredthTicks> starts at, for a hundredth of a second. It takes 11 ticks, as the tick that finds 0 starts it
-;; again.
+;; What <HundredthTicks> starts at, for a hundredth of a second. As with <TENTH_TICKS>, it takes one more: 11.
 HUNDREDTH_TICKS = 10
 
 ;; The bytes in <ReportQueue>.
@@ -224,5 +224,3 @@ MOST_KEYS = 2
 ;; The columns 1 to 4, before this one, have one each of Control, the Shifts and Alternate, and 2 to 4 a key in row 0.
 FIRST_FULL_COLUMN = 5
 
-;; The first of <ColumnSelect>'s values, for column 1.
-FIRST_SELECT = $0002

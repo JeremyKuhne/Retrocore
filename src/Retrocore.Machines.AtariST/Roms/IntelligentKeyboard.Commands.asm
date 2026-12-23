@@ -4,8 +4,8 @@
 ;; $F8D4-$FC58. Finds a command's routine and has the routines of all but the inquiries. IntelligentKeyboard.asm
 ;; describes the program as a whole.
 
-;; Runs the command in <CommandBytes>, or goes on with one that waited for its parameters. One that <CommandRoutines>
-;; doesn't have is ignored. So is an inquiry while the reports are paused, or the joysticks monitored.
+;; Runs the command in <CommandBytes>, or goes on with one that waited for its parameters. One that is neither
+;; $80 nor in <CommandRoutines> is ignored. So is an inquiry while the reports are paused, or the joysticks monitored.
 .proc RunCommand
     aim #PARAMETERS_READY | SKIPS_BYTES | REPORTS_LOST | PAUSED,CommandState
     ldab CommandBytes
@@ -118,8 +118,8 @@ CommandRoutines:
 
 ;; Starts the program again, keeping the time ($80, and then <RESET_CONFIRMED>). Another byte than that is ignored.
 ;;
-;; But <NeedParameters> leaves the parameters' count in <BYTES_LEFT>, and nothing here clears it. So the next
-;; command that takes any runs at its first byte, with what earlier commands left in <CommandBytes>.
+;; But <NeedParameters> leaves the parameters' count in <BYTES_LEFT>, and nothing here clears it. If the next
+;; command takes any it runs at its first byte, with what earlier commands left in <CommandBytes>.
 .proc ResetCommand
     aim #~RECEIVE_INTERRUPTS & $FF,SerialStatus
     ldab #2
@@ -192,7 +192,8 @@ CommandRoutines:
     jmp CommandDone
 .endproc
 
-;; Reports both joysticks at regular times and nothing else ($17, and the hundredths of a second between reports).
+;; Reports both joysticks at regular times, and neither the keys nor the mouse ($17, and the hundredths of a second
+;; between reports).
 .proc MonitorJoysticks
     ldab #2
     jsr NeedParameters
@@ -423,7 +424,7 @@ CommandRoutines:
 .endproc
 
 ;; Sets the mouse's position ($0E, a byte of 0, and the bytes of <PositionX> and <PositionY>), and keeps it from then
-;; on, whatever the mouse did before.
+;; on, whatever the mouse did before. While joystick 0 has the mouse's port the mouse isn't followed.
 .proc LoadPosition
     ldab #6
     jsr NeedParameters
@@ -514,7 +515,8 @@ CommandRoutines:
 ;; the bytes after it go one place too early.
 ;;
 ;; It returns without <CommandDone>, so <CommandLength> isn't cleared: it is 1 after the last byte, and the byte that
-;; comes next is taken as the second one of a command whose first is that last byte.
+;; comes next is taken as the second one of a command whose first is that last byte. With a count of 0 the command stays
+;; in <CommandBytes> and runs again at each byte, until there is no room for more: then only a break or power-on helps.
 .proc LoadMemory
     ;; How often the wait for a byte looks for it.
     LOOKS = 100

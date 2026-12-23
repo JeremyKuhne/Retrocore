@@ -290,8 +290,8 @@
     jmp WatchFireButton
 .endproc
 
-;; Reads the buttons and <Port4>'s switches. A change of the buttons counts once <BUTTON_TICKS> ticks have passed and
-;; each button that changed still is as it was when it did.
+;; Reads the buttons and <Port4>'s switches. When the buttons change, they are looked at again when <ButtonTicks> has
+;; counted to <BUTTON_TICKS>, and a button that still is as it was when they changed has settled.
 ;; Out: A = the switches, 0 for one that is closed, SettledButtons = the buttons
 .proc ReadInputs
     ldaa Port2

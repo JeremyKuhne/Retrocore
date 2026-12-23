@@ -413,6 +413,8 @@ public sealed class StDebugTargetTests
             wrong.Should().Throw<ArgumentException>().WithMessage("*keyboard.u1 has 1 bytes, not 4096*");
             File.Delete(keyboard);
             StDebugTarget.MissingRoms(args).Should().BeNull("the SDK builds the keyboard's");
+            args["sdkRoms"] = folder;
+            wrong.Should().Throw<ArgumentException>().WithMessage("There is no *IntelligentKeyboard.asm to build*");
             args["roms"] = "dumps";
             StDebugTarget.MissingRoms(args).Should().Contain("keyboard.u1 is missing");
         }

@@ -8,7 +8,8 @@
 ;; <Reset> tests the memory and the ROM, reports a key that is stuck, and goes to <MainLoop>, which goes round without
 ;; end: it runs a command when one has come (<RunCommand>), follows the mouse (<FollowMouse>) and reads the joysticks
 ;; (<FollowJoysticks>). Two interrupts do the rest. <TimerInterrupt> comes a thousand times a second: it keeps the
-;; clock, counts the waits, and every second time reads one of the 15 columns of keys (<ScanColumn>). <SerialInterrupt>
+;; clock, counts the waits, and every second time reads one of the 15 columns of keys (<ScanColumn>), but not
+;; while the joysticks are monitored. <SerialInterrupt>
 ;; collects a command's bytes and sends those that <QueueReport> has put in the queue.
 ;;
 ;; Atari's *Intelligent Keyboard (ikbd) Protocol* (IKBD85) describes the commands and the reports. It gives no names of

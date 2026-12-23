@@ -25,7 +25,7 @@ it, so the names are the SDK's own.
 3. **Writing the source.** The disassembly was rewritten a part at a time in the maintained style, and assembled and
    compared with the ROM after each. It is maintained by hand from here.
 4. **Checking the comments.** `StKeyboardTests` runs the program and asks it: its modes, its clock over the ends of
-   days, months and years, the mouse's position and scale, and the faults below that a program can meet.
+   days, months and years, the mouse's position and scale, and most of the faults below.
 
 ## Decisions
 
@@ -43,11 +43,13 @@ it, so the names are the SDK's own.
   - joystick 1's button gives no key when joystick 0 gives arrow keys (`ArrowsFromJoystick`);
   - a load of memory leaves out bytes of 0, where IKBD85 has it take any, and the byte after it is taken as the
     parameter of the last byte loaded (`LoadMemory`);
-  - after a refused reset the next command that takes parameters runs with old ones (`ResetCommand`);
+  - after a load of no bytes the program takes no more commands until a break or power-on (`LoadMemory`);
+  - after a refused reset a command that takes parameters runs with old ones (`ResetCommand`);
   - keys are still reported while the fire button is watched, as the timer's interrupt tests that with `BITB` and then
     branches on the carry, which `BITB` leaves alone (`TimerInterrupt`);
-  - the tenths of a second of the arrows' repeats are 101 ms, and the hundredths that the time between two
-    reports of monitored joysticks is counted in 11 ms (`TENTH_TICKS`, `HUNDREDTH_TICKS`).
+  - the same test loses about one tick in 65 while there are two joysticks;
+  - the tenths of a second that time the arrows' repeats take 101 of the ticks that are left, and the hundredths that
+    time the reports of monitored joysticks 11 (`TENTH_TICKS`, `HUNDREDTH_TICKS`).
 - IKB-5. The bytes between the sum's byte and the vectors are what the ROM has there (`Unused`). The program doesn't
   reach them, and its sum leaves them out.
 

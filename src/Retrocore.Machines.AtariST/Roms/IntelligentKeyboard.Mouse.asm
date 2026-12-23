@@ -244,7 +244,9 @@
 ;; <MainLoop>.
 ;;
 ;; While the reports flow, that is when a movement has reached its threshold and the queue is empty, when it can't grow,
-;; or when a button changed. While they are paused, only a movement that can't grow or a button gives one.
+;; or when a button changed. While they are paused, only a movement that can't grow or a button gives one. When the
+;; buttons are keys (<AS_KEYS>) a change of one gives a key's code instead, unless the reports are paused and a movement
+;; has reached its threshold.
 .proc ReportMotion
     clr Work2
     ldab WheelStepsY

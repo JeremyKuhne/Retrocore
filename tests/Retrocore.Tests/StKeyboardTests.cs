@@ -245,6 +245,22 @@ public class StKeyboardTests
     }
 
     /// <summary>
+    ///  After a load of no bytes the firmware answers nothing more, until a break resets it.
+    /// </summary>
+    [TestMethod]
+    public void FirmwareStopsAfterALoadOfNothing()
+    {
+        StBus bus = StartFirmware();
+        SendAll(bus, 0x20, 0x00, 0xB0, 0);
+        for (int i = 0; i < 10; i++) { Send(bus, 0x8B); }
+        Received(bus, 1).Should().BeEmpty();
+        bus.WriteByte(Control, 0xF6);
+        bus.RunTo(bus.Glue.NextSlot + (StMachine.ClocksPerSecond / 2));
+        bus.WriteByte(Control, 0x96);
+        Received(bus, 1).Should().Equal(0xF1);
+    }
+
+    /// <summary>
     ///  A mouse that goes a step back and a step on again moves on by one each time.
     /// </summary>
     [TestMethod]

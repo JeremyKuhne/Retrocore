@@ -149,7 +149,8 @@ public sealed class PSystemMachine(IPascalMemory memory, Func<ushort, PascalPoin
             words)
         {
             MarkSize = MarkSize,
-            Environment = environment
+            Environment = environment,
+            Locals = Math.Max(locals, 0)
         };
     }
 

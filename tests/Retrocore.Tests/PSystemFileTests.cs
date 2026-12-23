@@ -4,7 +4,9 @@
 
 using System.Buffers.Binary;
 using System.Text;
+using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using Retrocore.Pascal;
 
 namespace Retrocore.Tests;
@@ -237,6 +239,68 @@ public class PSystemFileTests
             Action action = () => read(data);
             action.Should().Throw<InvalidDataException>().WithMessage(message);
         }
+    }
+
+    /// <summary>
+    ///  The debugger finds code files and listings on the disks in the drives, and reads them again once one is written.
+    /// </summary>
+    [TestMethod]
+    public void TheLibraryReadsTheDisks()
+    {
+        const string Listing = """
+                1   0    0:d    1  (*$L MAIN.LST.TEXT*)
+                2   2    1:d    1  PROGRAM MAIN;
+                3   2    1:0    0  BEGIN
+                4   2    1:1    1    CASE X OF
+                5   2     :0    0  END.
+            """;
+
+        byte[] image = new byte[180 * Block];
+        Span<byte> directory = image.AsSpan(2 * Block);
+        byte[] code = CodeFile(mostFirst: true);
+        byte[] text = PascalTextFile.Write(Listing);
+        byte[] notes = PascalTextFile.Write("Not a listing.");
+        Word(directory, 2, 6, mostFirst: true);
+        Name(directory[6..], "WORK");
+        Word(directory, 14, 180, mostFirst: true);
+        int block = 6;
+        int count = 0;
+        foreach ((string name, PascalFileKind kind, byte[] data) in
+            ((string, PascalFileKind, byte[])[])
+            [
+                ("MAIN.CODE", PascalFileKind.Code, code),
+                ("BAD.CODE", PascalFileKind.Code, code[..Block]),
+                ("MAIN.LST.TEXT", PascalFileKind.Text, text),
+                ("NOTES.TEXT", PascalFileKind.Text, notes)
+            ])
+        {
+            Span<byte> entry = directory[(++count * 26)..];
+            Word(entry, 0, block, mostFirst: true);
+            data.CopyTo(image.AsSpan(block * Block));
+            block += data.Length / Block;
+            Word(entry, 2, block, mostFirst: true);
+            Word(entry, 4, (int)kind, mostFirst: true);
+            Name(entry[6..], name);
+            Word(entry, 22, Block, mostFirst: true);
+        }
+
+        Word(directory, 16, count, mostFirst: true);
+        FloppyDisk disk = Ti99DiskFormat.Read(image);
+        List<FloppyDisk> drives = [disk];
+        PSystemLibrary library = new(() => drives);
+        library.Listings.Select(listing => listing.File).Should().Equal("WORK:MAIN.LST.TEXT");
+        library.Generation.Should().Be(1);
+        library.Refresh().Should().BeFalse();
+
+        // The procedure's first p-code is two bytes, so code the listing places inside it starts after it.
+        PascalListingLine statement = library.Listings[0].Listing.Statement(4) ?? throw new InvalidDataException();
+        library.FirstPcode("MAIN", statement).Should().Be(2);
+        library.FirstPcode("OTHER", statement).Should().Be(1);
+        disk.Write(disk.Track(39, 0)[0], new byte[256], 0xFB);
+        library.Refresh().Should().BeTrue();
+        library.Generation.Should().Be(2);
+        drives.Clear();
+        library.Listings.Should().BeEmpty();
     }
 
     // Program MAIN, segment 2, with a segment procedure HELPER, segment 3, and a unit AWAY with no code, named by a

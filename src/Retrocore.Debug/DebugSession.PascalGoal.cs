@@ -17,13 +17,15 @@ internal sealed partial class DebugSession
     /// <param name="Listing">The listing of the line it started on, to step by line; null to step by p-code.</param>
     /// <param name="Line">The line it started on.</param>
     /// <param name="LineStart">Where the line's first p-code is, from the procedure's entry.</param>
+    /// <param name="Environment">Its segment's environment record, in the p-System's version IV.0.</param>
     private sealed record PascalGoal(
         PascalStep Step,
         ushort Mark,
         ulong Deadline,
         PascalListing? Listing = null,
         PascalListingLine? Line = null,
-        int LineStart = 0)
+        int LineStart = 0,
+        ushort Environment = 0)
     {
         /// <summary>
         ///  Gets or sets whether a p-code past the line's first has run, so coming back to its first starts it again.
@@ -39,8 +41,11 @@ internal sealed partial class DebugSession
         internal bool LeftLine(PascalFrame top)
         {
             if (Listing is null || Line is null) { return true; }
-            if (top.SegmentNumber != Line.Segment || top.Procedure != Line.Procedure) { return true; }
-            if (Listing.LineAt(top.SegmentNumber, top.Procedure, top.Offset) is not { } now || now.Line != Line.Line)
+            if (top.Environment != Environment || top.Procedure != Line.Procedure) { return true; }
+
+            // Apple Pascal numbers segments, and has no environment records.
+            if (Environment == 0 && top.SegmentNumber != Line.Segment) { return true; }
+            if (Listing.LineAt(Line.Segment, top.Procedure, top.Offset) is not { } now || now.Line != Line.Line)
             {
                 return true;
             }

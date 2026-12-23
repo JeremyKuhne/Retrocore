@@ -190,10 +190,26 @@ internal sealed class ApplePascalRuntime : PascalRuntime
     }
 
     /// <inheritdoc/>
-    internal override PascalSegment? CodeSegment(string name, int number)
+    internal override int FirstPcode(string name, PascalListingLine statement)
     {
         Refresh();
-        return _library.Segment(name, number);
+        if (_library.Segment(name, statement.Segment) is not { } segment
+            || segment.Procedure(statement.Procedure) is not { IsNative: false } procedure)
+        {
+            return statement.Offset;
+        }
+
+        try
+        {
+            return PcodeDisassembler.Disassemble(segment, procedure)
+                .FirstOrDefault(instruction => instruction.Offset - procedure.Entry >= statement.Offset) is { } first
+                    ? first.Offset - procedure.Entry
+                    : statement.Offset;
+        }
+        catch (InvalidDataException)
+        {
+            return statement.Offset;
+        }
     }
 
     /// <inheritdoc/>
@@ -333,11 +349,7 @@ internal sealed class ApplePascalRuntime : PascalRuntime
             {
                 if (text)
                 {
-                    // A text file is a listing when most of its lines are a listing's.
-                    string plain = PascalTextFile.Read(data);
-                    PascalListing listing = PascalListing.Parse(plain);
-                    int lines = plain.Split('\n').Count(line => line.Trim().Length != 0);
-                    if (listing.Lines.Count != 0 && listing.Lines.Count * 2 >= lines)
+                    if (PascalListing.Find(PascalTextFile.Read(data)) is { } listing)
                     {
                         _listings.Add((name, listing));
                     }

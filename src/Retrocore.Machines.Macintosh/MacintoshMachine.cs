@@ -284,7 +284,8 @@ public sealed class MacintoshMachine
     void IMachineLifecycle.Reset(ResetKind kind)
     {
         IMachineLifecycle.Check(ResetKind.Warm, kind);
-        Bus.Keyboard.ReleaseAll();
+        // The keys that are held stay down, as Caps Lock does on the real keyboard.
+        Bus.Keyboard.StopTyping();
         Bus.Mouse.Stop();
         PressReset();
     }

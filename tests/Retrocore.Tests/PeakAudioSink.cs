@@ -16,6 +16,17 @@ internal sealed class PeakAudioSink : IAudioSink
     /// </summary>
     public float Peak { get; private set; }
 
+    /// <summary>
+    ///  Gets the largest sample magnitude since the last call, and starts over.
+    /// </summary>
+    /// <returns>The magnitude.</returns>
+    public float Take()
+    {
+        float peak = Peak;
+        Peak = 0;
+        return peak;
+    }
+
     /// <inheritdoc/>
     public void WriteSamples(ReadOnlySpan<float> interleavedStereo)
     {

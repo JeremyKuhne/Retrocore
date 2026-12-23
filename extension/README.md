@@ -115,7 +115,7 @@ character ROM, the Atari 400, 800, XL and XE their OS, floating point package, A
 810's and 1050's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
 ([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K, 512K, 512K enhanced, Plus and SE need MAME's `mac128k`,
-`mac512k`, `mac512ke`, `macplus` and `macse` dumps ([the Macintosh guide](../docs/Macintosh.md)), and the Dragons MAME's `dragon32`, `dragon64`, `tanodr64` and `dragon200` ([their guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
+`mac512k`, `mac512ke`, `macplus` and `macse` dumps ([the Macintosh guide](../docs/Macintosh.md)), and the Dragons MAME's `dragon32`, `dragon64`, `tanodr64` and `dragon200`, with `dragon_fdc` or `sdtandy_fdc` for disks ([their guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
 from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is named and the cache has none. The
 Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
@@ -1345,7 +1345,7 @@ interrupts on the 6809's S stack. The machine is configured by:
   `diskController` and `rs232Pak`; without it, two or more of those go in a Multi-Pak themselves (the RS-232 Pak in
   slot 1, a ROM pack in slot 3, the disk controller in slot 4), its switch on the pack's slot or else the controller's.
   Machine shows the Multi-Pak's selection and each slot, the disk controller's with its drives;
-- `diskController`, `diskBasic` and `disks` (JVC `.dsk` images for drives 0-3);
+- `diskController`, `diskBasic` and `disks` (JVC, VDK or DMK images for drives 0-3);
 - `cassette`, `fastCassette` and `sound` (`speaker` or `off`);
 - `serialCable` (`printer`, the default, or `line`) and `serialBaud` (600 by default) for the serial I/O port,
   and `rs232Pak`, the Deluxe RS-232 Program Pak at `$FF68`, with its terminal ROM (`EXEC &HC000`); what each
@@ -1375,8 +1375,9 @@ back.
 `"machine": "dragon"` debugs a Dragon, a Color Computer relative with a parallel printer port and,
 except on the Tano, a PAL display, in the same way. `model` is `dragon64`, the default, `dragon32`, `tano64` (the 64 for
 NTSC) or `dragon200`. It takes `cpu`, `cartridge` (a ROM image or a `.dgn` file), `autostart`, `cassette`,
-`fastCassette`, `sound`, on the Dragon 32 `ramKilobytes` (32 or 64), and on the Tano `artifacts`. It needs MAME's set for
-the model, and its BASIC does not debug yet. See the [Dragon guide](../docs/Dragon.md).
+`fastCassette`, `sound`, on the Dragon 32 `ramKilobytes` (32 or 64), and on the Tano `artifacts`. `disks` (`.vdk`, `.dsk`,
+`.jvc` or `.dmk`) puts a disk controller in the cartridge port, whose DOS `dragonDos` or `dosRom` picks. It needs MAME's
+set for the model, and for the controller, and its BASIC does not debug yet. See the [Dragon guide](../docs/Dragon.md).
 
 ## Debugging on the ColecoVision
 
@@ -1681,6 +1682,9 @@ checks. The machine is configured by:
   XL or XE but the 1200XL, the built-in BASIC's revision, or `none` to start with it off;
 - `cartridge`, a left cartridge (`.rom` or `.car`), which then holds no BASIC, and
   `rightCartridge`, the 800's right slot (an 8 KB `.rom` or a right-slot `.car`);
+- `pluggedCartridge`, a cartridge in the slot on top of a SpartaDOS X `cartridge`, where the
+  400, 800 and 1200XL put Atari BASIC with `basicCartridge`; SpartaDOS X's `CAR` starts it.
+  A machine saved from the launch keeps neither;
 - `diskDrives` (0 to 4), `diskDrive` (`atari810` or `atari1050`, the drives at the
   hardware level, or `sio`, at the command level) and `disks` (ATR or XFD images for D1:-D4:);
 - `executable`, an `.xex` that boots from drive 1 on a disk built for it;

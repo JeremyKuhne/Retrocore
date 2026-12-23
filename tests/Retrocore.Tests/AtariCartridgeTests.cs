@@ -174,6 +174,7 @@ public class AtariCartridgeTests
     [DataRow(AtariCartridgeType.Atrax128, 0x20000, 0, 0xD533, 0x4D, 13)]
     [DataRow(AtariCartridgeType.Atrax128, 0x20000, 0, 0xD50D, -1, 0)]
     [DataRow(AtariCartridgeType.Atrax128, 0x20000, 0, 0xD500, 0x80, -1)]
+    [DataRow(AtariCartridgeType.ADawliah32, 0x8000, 0, 0xD5C7, -1, 1)]
     public void ControlPageChoosesTheBank(AtariCartridgeType type, int size, int start, int address, int value, int bank)
     {
         AtariCartridge cartridge = new(Banks(size), type);
@@ -221,6 +222,172 @@ public class AtariCartridgeTests
             if (cartridge.Rd5) { cartridge.Read(0xA000).Should().Be((byte)(access % 5)); }
             cartridge.Control(0xD500, value: null);
         }
+    }
+
+    /// <summary>
+    ///  aDawliah counts through its four banks without turning off.
+    /// </summary>
+    [TestMethod]
+    public void ADawliahCountsWithoutTurningOff()
+    {
+        AtariCartridge cartridge = new(Banks(0x8000), AtariCartridgeType.ADawliah32);
+        for (int access = 0; access < 9; access++)
+        {
+            cartridge.Rd5.Should().BeTrue();
+            cartridge.Read(0xA000).Should().Be((byte)(access % 4));
+            cartridge.Control(0xD5FF, value: null).Should().BeFalse();
+        }
+    }
+
+    /// <summary>
+    ///  The MegaCart chooses all 16 KB by the byte written, and the switchable XEGS boards the lower 8 KB; both turn off
+    ///  with its high bit, and on again without it.
+    /// </summary>
+    /// <param name="first">The type of the smallest size.</param>
+    /// <param name="number">Its number in a <c>.car</c> header.</param>
+    /// <param name="size">The smallest size.</param>
+    /// <param name="sizes">How many sizes there are, each twice the one before.</param>
+    [TestMethod]
+    [DataRow(AtariCartridgeType.MegaCart16, 26, 0x4000, 7)]
+    [DataRow(AtariCartridgeType.SwitchableXegs32, 33, 0x8000, 6)]
+    public void SwitchableCartridgesTurnOff(AtariCartridgeType first, int number, int size, int sizes)
+    {
+        for (int i = 0; i < sizes; i++, size *= 2)
+        {
+            byte[] car = [.. "CART"u8, 0, 0, 0, (byte)(number + i), .. new byte[8], .. Banks(size)];
+            AtariCartridge cartridge = AtariCartridge.Load(car);
+            cartridge.Type.Should().Be(first + i);
+            bool mega = first == AtariCartridgeType.MegaCart16;
+            int banks = size / 0x2000;
+            int bank = (mega ? banks / 2 : banks) - 1;
+            (cartridge.Rd4, cartridge.Rd5, cartridge.Read(0x8000)).Should().Be((true, true, (byte)0));
+            cartridge.Control(0xD5A5, (byte)bank).Should().BeFalse();
+            cartridge.Read(0x9FFF).Should().Be((byte)(mega ? banks - 2 : banks - 1));
+            cartridge.Read(0xA000).Should().Be((byte)(banks - 1));
+            cartridge.Control(0xD500, value: null).Should().BeFalse("only writes count");
+            cartridge.Control(0xD500, 0x80).Should().BeTrue();
+            (cartridge.Rd4, cartridge.Rd5).Should().Be((false, false));
+            cartridge.Control(0xD500, 0).Should().BeTrue();
+            (cartridge.Rd4, cartridge.Rd5, cartridge.Read(0x8000)).Should().Be((true, true, (byte)0));
+        }
+    }
+
+    /// <summary>
+    ///  Corina's window shows either half of its memory, whose second half is RAM on one board, or its EEPROM, and a raw
+    ///  image's size tells which board it is.
+    /// </summary>
+    /// <param name="type">The hardware.</param>
+    /// <param name="size">The image's size.</param>
+    [TestMethod]
+    [DataRow(AtariCartridgeType.Corina, 0x102000)]
+    [DataRow(AtariCartridgeType.CorinaRam, 0x82000)]
+    public void CorinaWindows(AtariCartridgeType type, int size)
+    {
+        AtariCartridge cartridge = AtariCartridge.Load(Banks(size));
+        cartridge.Type.Should().Be(type);
+        byte[] car = [.. "CART"u8, 0, 0, 0, (byte)type, .. new byte[8], .. Banks(size)];
+        AtariCartridge.Load(car).Type.Should().Be(type);
+        AtariBus bus = new AtariMachine(AtariMachineTests.Roms(), left: cartridge).Bus;
+        (bus.Read(0x8000), bus.Read(0xBFFF)).Should().Be(((byte)0, (byte)1));
+        bus.Write(0xD501, 0x05);
+        bus.Read(0x8000).Should().Be(0, "it answers only at $D500");
+        bus.Write(0xD500, 0x1F);
+        (bus.Read(0x8000), bus.Read(0xA000)).Should().Be(((byte)62, (byte)63));
+        bus.Write(0x8000, 0x42);
+        bus.Read(0x8000).Should().Be(62, "the first half is flash memory");
+
+        bus.Write(0xD500, 0x23);
+        bus.Write(0x8123, 0x42);
+        bus.Read(0x8123).Should().Be((byte)(type == AtariCartridgeType.CorinaRam ? 0x42 : 70));
+        bus.Write(0xD500, 0x24);
+        bus.Read(0x8123).Should().Be((byte)(type == AtariCartridgeType.CorinaRam ? 0xFF : 72), "another bank");
+
+        bus.Write(0xD500, 0x40);
+        bus.Read(0x8000).Should().Be((byte)((size >> 13) - 1), "the image ends with the EEPROM's contents");
+        bus.Write(0xA456, 0x99);
+        bus.Read(0x8456).Should().Be(0x99, "its 8 KB shows twice");
+        cartridge.Reset();
+        bus.Write(0xD500, 0x40);
+        bus.Read(0x8456).Should().Be(0x99, "it keeps its contents with the power off");
+
+        bus.Write(0xD500, 0x80);
+        bus.Area(0x8000).Should().Be(AtariMemoryArea.Ram);
+        bus.Area(0xA000).Should().Be(AtariMemoryArea.Ram);
+    }
+
+    /// <summary>
+    ///  Telelink II is known by its contents, and keeps its numbers in an X2212: it finds a new one erased, and what it
+    ///  stores there survives the power going off.
+    /// </summary>
+    [TestMethod]
+    public void TelelinkKeepsItsNumbers()
+    {
+        AtariCartridge cartridge = AtariCartridge.Load(FromList("telelnk2"));
+        cartridge.Type.Should().Be(AtariCartridgeType.Telelink2);
+        AtariBus bus = new AtariMachine(AtariMachineTests.Roms(), left: cartridge).Bus;
+        bus.Read(0xD501);
+        bus.Read(0x9000).Should().Be(0xFF);
+        bus.Write(0x9012, 0x35);
+        bus.Read(0x9012).Should().Be(0xF5, "it is four bits wide");
+        bus.Read(0x9F12).Should().Be(0xF5, "it repeats every 256 bytes");
+        bus.Read(0xD501);
+        bus.Read(0x9012).Should().Be(0xFF, "a recall brings back what was stored");
+        bus.Write(0x9012, 0x35);
+        bus.Write(0xD502, 0);
+        bus.Write(0x9012, 0x03);
+        cartridge.Reset();
+        bus.Read(0xD501);
+        bus.Read(0x9012).Should().Be(0xF5);
+    }
+
+    /// <summary>
+    ///  A SpartaDOS X cartridge shows the cartridge on top at <c>$D5E8-$D5EB</c>, with its lines and banks, and nothing at
+    ///  <c>$D5EC-$D5EF</c>.
+    /// </summary>
+    [TestMethod]
+    public void SpartaDosShowsTheCartridgeOnTop()
+    {
+        byte[] top = new byte[0x8000];
+        for (int i = 0; i < top.Length; i++) { top[i] = (byte)(0x80 | (i >> 13)); }
+        AtariCartridge plugged = new(top, AtariCartridgeType.Xegs32);
+        AtariCartridge cartridge = new(Banks(0x10000), AtariCartridgeType.SpartaDos64, plugged);
+        AtariBus bus = new AtariMachine(AtariMachineTests.Roms(), left: cartridge).Bus;
+        bus.Area(0x8000).Should().Be(AtariMemoryArea.Ram);
+        bus.Read(0xA000).Should().Be(7);
+        bus.Write(0xD5E9, 2);
+        (bus.Read(0x8000), bus.Read(0xA000)).Should().Be(((byte)0x82, (byte)0x83), "it sees the control page too");
+        bus.Read(0xD5EC);
+        bus.Area(0x8000).Should().Be(AtariMemoryArea.Ram);
+        bus.Area(0xA000).Should().Be(AtariMemoryArea.Ram);
+        bus.Read(0xD5E0);
+        bus.Area(0x8000).Should().Be(AtariMemoryArea.Ram);
+        bus.Read(0xA000).Should().Be(7);
+
+        Action other = () => _ = new AtariCartridge(Banks(0x8000), AtariCartridgeType.Xegs32, plugged);
+        other.Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
+    ///  SpartaDOS X's <c>CAR</c> starts the BASIC cartridge on top of it.
+    /// </summary>
+    /// <param name="set">MAME's set name.</param>
+    /// <param name="type">The cartridge's hardware.</param>
+    [TestMethod]
+    [DataRow("spart422", AtariCartridgeType.SpartaDos64)]
+    [DataRow("spart447", AtariCartridgeType.SpartaDos128)]
+    public void SpartaDosStartsBasicOnTop(string set, AtariCartridgeType type)
+    {
+        AtariCartridge basic = AtariMachineTests.Basic('C');
+        AtariCartridge cartridge = new(FromList(set), type, basic);
+        AtariMachine machine = new(AtariMachineTests.Roms(), left: cartridge);
+        machine.RunFor(TimeSpan.FromSeconds(12));
+        AtariMachineTests.Type(machine, "CAR\r");
+        machine.RunFor(TimeSpan.FromSeconds(5));
+        AtariMachineTests.Type(machine, "PRINT 6*7\r");
+        machine.RunFor(TimeSpan.FromSeconds(1));
+        string text = string.Join('\n', machine.ReadTextScreen());
+        text.Should().Contain("READY").And.Contain("42");
+        cartridge.ShowsPlugged.Should().BeTrue();
     }
 
     /// <summary>
@@ -279,6 +446,10 @@ public class AtariCartridgeTests
         "CART"u8.CopyTo(car);
         car[7] = 12;
         AtariCartridge.Load(car).Type.Should().Be(AtariCartridgeType.Xegs32);
+
+        car.AsSpan(4, 4).Fill(0xFF);
+        Action load = () => AtariCartridge.Load(car);
+        load.Should().Throw<NotSupportedException>();
     }
 
     /// <summary>
@@ -330,6 +501,7 @@ public class AtariCartridgeTests
     [DataRow("turbod1", "", AtariCartridgeType.Turbosoft128, "VAQUERO")]
     [DataRow("bbsb", "", AtariCartridgeType.BountyBob, "1984 BY BIG FIVE")]
     [DataRow("sprcart", "", AtariCartridgeType.Blizzard16, "CARTRIDGE OFF")]
+    [DataRow("telelnk2", "", AtariCartridgeType.Telelink2, "STORED INFORMATION HAS BEEN LOST")]
     public void ProgramsStart(string set, string clone, AtariCartridgeType type, string text)
     {
         AtariMachine machine = new(AtariMachineTests.Roms(), left: new(FromList(set, clone), type));
@@ -347,6 +519,28 @@ public class AtariCartridgeTests
         }
 
         new string(ram).Should().Contain(text);
+    }
+
+    /// <summary>
+    ///  The two games on Corina cartridges start on an XL: each shows its publisher's logo, in many colors.
+    /// </summary>
+    /// <param name="set">MAME's set name.</param>
+    /// <param name="type">The cartridge's hardware.</param>
+    [TestMethod]
+    [DataRow("yakungfu", AtariCartridgeType.Corina)]
+    [DataRow("bombjake", AtariCartridgeType.CorinaRam)]
+    public void CorinaGamesStart(string set, AtariCartridgeType type)
+    {
+        AtariCartridge cartridge = AtariCartridge.Load(FromList(set));
+        cartridge.Type.Should().Be(type);
+        AtariRoms roms = AtariXlTests.Machine(AtariModel.Atari800XL).Bus.Roms;
+        AtariMachine machine = new(roms, AtariModel.Atari800XL, left: cartridge, standard: AtariVideoStandard.Pal);
+        machine.RunFor(TimeSpan.FromSeconds(4));
+        machine.RunFrame();
+        HashSet<uint> colors = [];
+        byte[] frame = machine.RenderBitmap();
+        for (int i = 0; i < frame.Length; i += 4) { colors.Add(BitConverter.ToUInt32(frame, i)); }
+        colors.Count.Should().BeGreaterThan(8);
     }
 
     /// <summary>

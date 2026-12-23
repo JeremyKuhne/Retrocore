@@ -469,6 +469,7 @@ public sealed class AtariBus : IBus<ushort, byte>
                 break;
             case PageLeft:
                 Left?.Access(address);
+                Left?.Write(address, value);
                 break;
         }
     }
@@ -509,7 +510,7 @@ public sealed class AtariBus : IBus<ushort, byte>
     };
 
     /// <summary>
-    ///  Writes RAM directly, as a loader or the debugger does.
+    ///  Writes RAM directly, with no side effects.
     /// </summary>
     /// <param name="address">The address.</param>
     /// <param name="value">The value; ignored where there is no RAM.</param>

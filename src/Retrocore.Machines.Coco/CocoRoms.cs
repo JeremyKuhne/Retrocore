@@ -197,6 +197,29 @@ public sealed class CocoRoms
     }
 
     /// <summary>
+    ///  Loads the 8 KB DOS of a Dragon's disk controller, from a directory or the folder in it named as MAME's set for the
+    ///  controller or for a machine with it.
+    /// </summary>
+    /// <param name="directory">The directory.</param>
+    /// <param name="superDos">
+    ///  Whether it is SuperDOS for the Color Computer's controller, <c>sdtandy.rom</c>, rather than DragonDOS,
+    ///  <c>ddos10.rom</c>.
+    /// </param>
+    /// <returns>The ROM.</returns>
+    /// <exception cref="FileNotFoundException">The dump is missing.</exception>
+    public static byte[] LoadDragonDos(string directory, bool superDos = false)
+    {
+        ArgumentNullException.ThrowIfNull(directory);
+        (string name, string[] folders) = superDos
+            ? ("sdtandy.rom", (string[])["", "sdtandy_fdc", "tanodr64"])
+            : ("ddos10.rom", ["", "dragon_fdc", "dragon64", "dragon32", "dragon200"]);
+
+        return TryFind(directory, name, folders) is { } path
+            ? File.ReadAllBytes(path)
+            : throw new FileNotFoundException($"'{name}' was not found in '{directory}'.", name);
+    }
+
+    /// <summary>
     ///  Loads the Deluxe RS-232 Program Pak's 4 KB ROM, <see cref="CocoRs232Pak.RomFileName"/>, from a directory or
     ///  its <c>coco_fdc</c>, <c>coco</c>, <c>coco2b</c>, <c>coco3</c> and <c>coco_rs232</c> subdirectories.
     /// </summary>

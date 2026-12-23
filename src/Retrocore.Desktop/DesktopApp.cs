@@ -40,6 +40,7 @@ internal sealed class DesktopApp(
     public override void Initialize()
     {
         Styles.Add(new FluentTheme());
+        Styles.Add(new EditorStyles());
         Palette.Install(this);
 
         // Follow System is the default variant, which follows the system's light or dark mode as it changes.

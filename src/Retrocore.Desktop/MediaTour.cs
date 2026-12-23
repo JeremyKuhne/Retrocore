@@ -10,6 +10,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Retrocore.Basic;
+using Retrocore.Hosting;
 using Retrocore.Media;
 using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
@@ -127,6 +128,7 @@ internal static class MediaTour
         Press(window, Key.Tab);
         Expect(window.Left.IsKeyboardFocusWithin, "Tab comes back");
         await Change(window, disk, disks, Shot);
+        await Edit(window, disk, Shot);
         Press(window, Key.Back);
         await Settle(window);
         Expect(window.Left.Location?.Path == disks, "Backspace goes up to the folder the image is in");
@@ -192,8 +194,99 @@ internal static class MediaTour
         Press(window, Key.Escape);
         Press(window, Key.Z, KeyModifiers.Control);
         await Settle(window);
+
+        // As a window leaves it that stops without closing.
+        byte[] saved = File.ReadAllBytes(disk);
+        byte[] changed = [.. saved];
+        changed[^1] ^= 0xFF;
+        using (UnsavedImages stopped = new()) { stopped.Keep([new(disk, FileRevision.Of(disk, saved), changed)]); }
+        Task recover = window.Recover();
+        await Shot("m09b-recover");
+        Press(window, Key.Enter);
+        await recover;
+        await Settle(window);
+        Expect(window.Left.Location?.IsUnsaved == true, "changes from a window that stopped come back");
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+        Expect(window.Left.Location?.IsUnsaved == false && File.ReadAllBytes(disk).SequenceEqual(saved), "they can be undone");
         Application.Current?.RequestedThemeVariant = ThemeVariant.Dark;
         await Shot("m10-dark");
+    }
+
+    // Edits a program and a text file, undoes that, and saves; the image is then as it was again.
+    private static async Task Edit(MediaWindow window, string disk, Func<string, Task> shot)
+    {
+        byte[] before = File.ReadAllBytes(disk);
+        window.Left.SelectRow("HELLO");
+        await Settle(window);
+        FileEditor editor = await Open();
+        Expect(editor.IsKeyboardFocusWithin && editor.Text.StartsWith("10 HOME\n", StringComparison.Ordinal), "F4 edits a program's listing");
+        editor.Text = "10 HOME\n20 END\n30 PRINT \"£\"\n";
+        editor.Read(out _);
+        await shot("m11-edit-problem");
+        Expect(editor.Problem?.StartsWith("Line 3", StringComparison.Ordinal) == true, "what a BASIC does not take is said, with its line");
+        Press(window, Key.S, KeyModifiers.Control);
+        await Settle(window);
+        Expect(File.ReadAllBytes(disk).SequenceEqual(before), "it is not saved");
+        Press(window, Key.Escape);
+        await shot("m11a-edit-ask");
+        Press(window, Key.Enter);
+        await Settle(window);
+        Expect(window.Editor == editor, "it can be edited on");
+
+        // Stored twice, the second time with the keyboard in the list.
+        editor.Text = "10 HOME\n20 PRINT \"ONCE\"\n";
+        Press(window, Key.S, KeyModifiers.Control);
+        await Settle(window);
+        editor.Text = "10 HOME\n20 PRINT \"CHANGED\"\n";
+        window.Left.FocusList();
+        Press(window, Key.S, KeyModifiers.Control);
+        await Settle(window);
+        IMediaVolume saved = MediaImage.Open(disk).Volumes[0];
+        MediaFile hello = saved.List().First(file => file.Name == "HELLO");
+        Expect(
+            hello.Type == "A" && FilePreview.Of(saved.FileSystem, hello, saved.Read("HELLO")).Text.Contains("CHANGED", StringComparison.Ordinal),
+            "Ctrl+S stores the text as a program, and saves the image");
+
+        // The editor does not go on with a text that the image no longer has.
+        window.Left.FocusList();
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+        Expect(window.Editor is null && window.PreviewText.Contains("ONCE", StringComparison.Ordinal), "undoing the edit shows the file as it is again");
+        Press(window, Key.Y, KeyModifiers.Control);
+        await Settle(window);
+        editor = await Open();
+
+        // Another file edited is after the first is put in the image.
+        editor.Text += "30 END\n";
+        window.Left.SelectRow("README");
+        editor = await Open();
+        await shot("m11b-edit-text");
+        Expect(editor.Text == "ONE\nTWO\n" && window.Left.Location?.IsUnsaved == true, "F4 on another file edits that one, and keeps the change to the first");
+        editor.Text = "ONE\nTHREE\n";
+        Press(window, Key.Escape);
+        await Settle(window);
+        Expect(window.Editor is null && window.PreviewText == "ONE\nTHREE\n", "Escape keeps the text, and shows the file's preview again");
+        for (int step = 0; step < 4; step++)
+        {
+            Press(window, Key.Z, KeyModifiers.Control);
+            await Settle(window);
+        }
+
+        Press(window, Key.S, KeyModifiers.Control);
+        await Settle(window);
+        Expect(File.ReadAllBytes(disk).SequenceEqual(before), "each file's edit is undone as one change");
+        window.Left.SelectRow("MAZE");
+        Press(window, Key.F4);
+        await Settle(window);
+        Expect(window.Editor is null, "a binary file is not edited as text");
+
+        async Task<FileEditor> Open()
+        {
+            Press(window, Key.F4);
+            await Settle(window);
+            return window.Editor ?? throw new TourCheckException("Expected the editor.");
+        }
     }
 
     // Copies a file into the image and moves one off it, undoes that, and saves; the image is then as it was again.

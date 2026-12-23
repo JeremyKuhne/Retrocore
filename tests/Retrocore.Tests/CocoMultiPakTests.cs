@@ -425,7 +425,7 @@ public class CocoMultiPakTests
             multiPak.Slots[1].Should().BeOfType<CocoCartridge>().Which.Autostart.Should().BeFalse();
             multiPak.Slots[2].Should().BeOfType<CocoCartridge>().Which.Autostart.Should().BeTrue();
             multiPak.Slots[3].Should().BeSameAs(bus.DiskController);
-            CocoDiskController disk = bus.DiskController ?? throw new AssertFailedException("No disk controller.");
+            CocoDiskPak disk = bus.DiskController ?? throw new AssertFailedException("No disk controller.");
             disk.Drives[0].Disk.Should().NotBeNull("disks go in the drives of the Multi-Pak's controller");
             bus.CartridgeRom.Should().BeSameAs(multiPak.Slots[1]);
             bus.Peek(0xC001).Should().Be(0x34);

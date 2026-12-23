@@ -216,7 +216,7 @@ internal sealed partial class CocoDebugTarget
         JsonObject args,
         CocoConfiguration configuration,
         CocoRoms roms,
-        CocoDiskController? disk,
+        CocoDiskPak? disk,
         string?[] disks,
         byte[]? rs232Rom,
         MultiPakLayout? layout)
@@ -296,7 +296,7 @@ internal sealed partial class CocoDebugTarget
     // What the cartridge port holds: one pak alone, or two or more in a Multi-Pak, the RS-232 Pak in slot 1, a ROM pack
     // in slot 3 and the disk controller in slot 4, where the Multi-Pak's owner's manual suggests. The switch selects the
     // ROM pack, or else the disk controller, so that its ROM has the slot as it did with no Multi-Pak.
-    private static CocoPak? Port(CocoCartridge? pack, CocoDiskController? disk, CocoRs232Pak? rs232)
+    private static CocoPak? Port(CocoCartridge? pack, CocoDiskPak? disk, CocoRs232Pak? rs232)
     {
         CocoPak?[] fitted = [rs232, pack, disk];
         if (fitted.Count(pak => pak is not null) < 2) { return pack ?? disk ?? (CocoPak?)rs232; }

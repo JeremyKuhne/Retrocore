@@ -203,8 +203,13 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         (fileSystem, file.TypeCode) is ("ProDOS" or "SOS", 0x03)
             || (fileSystem, file.Type) is ("Apple Pascal", nameof(PascalFileKind.Text));
 
-    // Whether the file system says that a file is text, or null when it says nothing.
-    private static bool? IsText(string fileSystem, MediaFile file) => fileSystem switch
+    /// <summary>
+    ///  Tells whether the file system says that a file is text.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <param name="file">The file.</param>
+    /// <returns>Whether it does, or null when it says nothing.</returns>
+    internal static bool? IsText(string fileSystem, MediaFile file) => fileSystem switch
     {
         "DOS 3.2" or "DOS 3.3" => file.Type == "T",
         "ProDOS" or "SOS" => file.TypeCode == 0x04 || IsPascalText(fileSystem, file),

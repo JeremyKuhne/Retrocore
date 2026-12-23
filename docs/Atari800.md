@@ -55,19 +55,23 @@ when a trigger line is pulled low, by a joystick's button or by the light pen as
 button is the port's up line. The pen sees only a lit part of the picture, and its place reads 19 color clocks to the
 right, as Atari's OS manual gives the code for the screen's left edge.
 
-**Sound.** POKEY's four channels and the console speaker, through the TV.
+**Sound.** POKEY's four channels, the console speaker and a tape's sound track, through the TV.
 
 **Serial bus.** SIO at 19,200 baud, with the command line, motor control and the proceed and interrupt lines.
-The 410 Program Recorder plays and records tapes at 600 baud, as `.cas` files or as WAV recordings of the tape's sound:
-its data tones, 5,327 Hz for a 1 and 3,995 Hz for a 0. A stereo recording's data is on its right channel, as on Atari's
-own tapes, or on its left when the right is all but silent; the sound on the other isn't played. A recording takes at
-least 16,000 samples a second. A save writes only the data's tones, so Save doesn't go back over a stereo
-recording, whose sound it would lose; Save As writes another file. The `pwm` chunks of a `.cas` file, the pulses of tapes for turbo recorders, play as the
-levels a turbo recorder gives, which the OS can't read: it takes the turbo's own loader. In a WAV they are a square wave
-to write, and aren't read back. The disk drives are 810s or 1050s at the hardware
-level, or drives that answer SIO commands at the command level. An 810 is its own 6507, 6532 and FD1771 running the 810's
-firmware on a 288 rpm disk; a 1050 its own 6507, 6532 and WD2793 with the 1050's firmware, which also reads, writes and
-formats enhanced density (MFM, 26 sectors a track, 1,040 on a disk: 130 KB) and tells a disk's density when it goes in.
+The 410 Program Recorder plays and records tapes at 600 baud, as `.cas` files or as WAV recordings of the tape's
+sound: its data tones, 5,327 Hz for a 1 and 3,995 Hz for a 0. A stereo recording's data is on its right channel, as on
+Atari's own tapes, or on its left when the right is all but silent. With the data on the right, the left is the tape's
+sound, unless it is the data too; the sound plays through the TV while the motor runs; set `fastCassette` off to hear
+it at its speed. A tape that the recovery journal brings back, and any saved, has only the data. A recording takes at
+least 16,000 samples a second. A save writes only the data's tones, so Save doesn't go back over a stereo recording,
+whose sound it would lose; Save As writes another file. The `pwm` chunks of a `.cas` file, the pulses of tapes for
+turbo recorders, play as the levels a turbo recorder gives, which the OS can't read: it takes the turbo's own loader.
+A WAV holds them as a square wave, and those of a recording are read as their lengths, which is all the loader needs:
+a stretch of it is taken for turbo by the halves of its pulses, which are longer than the tones'. The disk drives are
+810s or 1050s at the hardware level, or drives that answer SIO commands at the command level. An 810 is its own 6507,
+6532 and FD1771 running the 810's firmware on a 288 rpm disk; a 1050 its own 6507, 6532 and WD2793 with the 1050's
+firmware, which also reads, writes and formats enhanced density (MFM, 26 sectors a track, 1,040 on a disk: 130 KB) and
+tells a disk's density when it goes in.
 They read and write `.atr` and `.xfd` images. A disk loads with its `.atr`'s lock (bit 0 of the
 header's flags, at offset 15, APE's read-only flag; atari800 takes any bit set there), which a save writes back, so
 locking or unlocking it is a change to save; an `.xfd` has no header, so its disk loads unlocked. A binary load file
@@ -90,9 +94,13 @@ inside Atari's own handler doesn't work with this one. The far end of each line 
 command isn't there.
 
 **Cartridges.** 8K and 16K cartridges, the 800's right cartridge, and the bank-switched kinds a `.car` header names:
-Williams, Express, Diamond, Turbosoft, OSS, SpartaDOS X, Atrax, XEGS, Atarimax, SIC!, Phoenix, Blizzard, Ultracart and
-Bounty Bob Strikes Back!. Unknown `.car` hardware is refused. Cartridges are launch inputs here; their bank state is not
-saved back.
+Williams, Express, Diamond, Turbosoft, OSS, SpartaDOS X, Atrax, XEGS and its switchable boards, MegaCart, Atarimax,
+SIC!, Phoenix, Blizzard, Ultracart, aDawliah, Corina, Telelink II and Bounty Bob Strikes Back!. Unknown `.car` hardware
+is refused. Corina's two boards and Telelink II are known from a raw image too, by their size (1 MB or 512 KB, and 8 KB
+of EEPROM at the end) and by its contents. A SpartaDOS X cartridge has a slot on top for another, given as
+`pluggedCartridge` or as BASIC, which its `CAR` command starts; Atari BASIC debugs against its source there, but a
+BASIC program doesn't debug. Cartridges are launch inputs here: their bank state is not saved back, nor is what a
+program stores in Corina's or Telelink II's EEPROM.
 
 ## ROMs
 
@@ -142,6 +150,7 @@ Launch with `"machine": "atari800"`. The options:
 | `ramKilobytes` | 8 to 48 in 8 KB steps on the 400 and 800; 16 (the default) or 64 on the 600XL. |
 | `basicCartridge` | `c` (the default), `b`, `a` or `none`: Atari BASIC's revision in the left slot, or built in the XL and XE but for the 1200XL (`b` by default on the 600XL and 800XL), where `none` starts with it off. |
 | `cartridge`, `rightCartridge` | A cartridge image for the left slot, which then holds no BASIC (or an XL's or XE's one slot, over its BASIC), or the 800's right slot (an 8 KB `.rom`, or a `.car` of the right-slot type). |
+| `pluggedCartridge` | A cartridge image for the slot on top of a SpartaDOS X `cartridge`. On the 400, 800 and 1200XL, `basicCartridge` puts Atari BASIC there. |
 | `diskDrives`, `diskDrive` | 0 to 4 drives, by default as many as `disks` names, or 1 for an `executable`; `atari810` (the default), `atari1050` or `sio`. |
 | `disks` | `.atr` and `.xfd` images, or an `.xex`, for D1: to D4:. |
 | `executable` | An `.xex`, which boots from drive 1, with an XL's or XE's built-in BASIC off unless `basicCartridge` says. |

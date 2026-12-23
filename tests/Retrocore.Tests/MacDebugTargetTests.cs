@@ -616,6 +616,15 @@ public sealed class MacDebugTargetTests
             video.Int("height").Should().Be(342);
             Convert.FromBase64String(video.String("pixels") ?? "").Length.Should().Be(512 * 342 * 4);
 
+            client.Request("mac/key", new() { ["code"] = 0x37, ["pressed"] = true });
+            client.Request("mac/key", new() { ["code"] = 0x0C, ["pressed"] = true });
+            MacKeyboard keyboard = Target(client).Machine.Bus.Keyboard;
+            keyboard.IsDown(MacKey.Command).Should().BeTrue();
+            client.Request("mac/key", new() { ["code"] = 0x0C, ["pressed"] = false });
+            (keyboard.IsDown(MacKey.Q), keyboard.IsDown(MacKey.Command)).Should().Be((false, true));
+            client.Request("mac/key", new() { ["releaseAll"] = true });
+            keyboard.IsDown(MacKey.Command).Should().BeFalse();
+
             client.Request("mac/mouse", new() { ["dx"] = 3, ["dy"] = -2, ["pressed"] = true });
             MacMouse mouse = Target(client).Machine.Bus.Mouse;
             (mouse.PendingRight, mouse.PendingDown, mouse.ButtonPressed).Should().Be((3L, -2L, true));

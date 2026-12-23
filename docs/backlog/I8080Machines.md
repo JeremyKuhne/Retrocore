@@ -41,7 +41,8 @@ The Zenith Z-100 has an 8085, but beside an 8088 that runs MS-DOS; it is an 8088
 Retrocore's shared chips (`Retrocore.Machines.Chips`) have one Intel peripheral, the 8155 (`Pio8155`), and no 8251
 USART, 8253 timer, 8255 PPI, 8257 DMA, 8259 interrupt controller or 8275 CRT controller. The list below names, for each
 machine, what is new and what it reuses. Oracles are run as separate programs only, and each MAME driver's SPDX line is
-checked before its code is read (the per-file licences below were checked on 2026-12-18 at MAME's `master`).
+checked before its code is read (the per-file licences below were checked on 2026-12-18 at MAME's `master`, and the
+Sol-20's on 2026-12-22 at 0.264).
 
 | Machine | New chips and parts | Reuses | Primary documents | Oracle |
 | --- | --- | --- | --- | --- |
@@ -50,7 +51,7 @@ checked before its code is read (the per-file licences below were checked on 202
 | Radio-86RK | 8275 CRTC, 8257 DMA, 8255 | Cassette encoders | *Radio* magazine 1986 series (schematics and the monitor's listing) | MAME `ussr/radio86.cpp` (BSD-3-Clause) |
 | Vector-06C | Its palette and bitplane video, the 8253 | The 8255 from the Radio-86RK; `WesternDigitalFloppyDiskController` for its WD1793 floppy; `Ay38910` for the optional AY | Its service documentation and published schematics | MAME `ussr/vector06.cpp` (BSD-3-Clause) |
 | IMSAI 8080 | The IMSAI front panel's switches and lights (on a front panel model shared with the Altair), the SIO-2 board and its 8251, the FIF disk controller | The Altair's S-100 parts, terminal, and front panel model once extended | Listed in [Imsai8080.md](Imsai8080.md) | z80pack `imsaisim` (MIT), SIMH `altairz80` (X11-style licence, owner decides before its code is read); MAME has only a skeleton |
-| Sol-20 | VDM-style 64x16 video, CUTS (Kansas City) cassette, the keyboard port, SOLOS/CONSOL, and its disk systems (which ones to settle from its documents) | S-100 parts from the Altair | *Sol Systems Manual*, the SOLOS listing | MAME's Sol-20 driver (licence to check) |
+| Sol-20 | Its 64x16 video, CUTS (Kansas City) cassette, keyboard and ports, an S-100 card interface, and North Star's disk controller; the Sol-10 comes with it ([plan](Sol20.md)) | `Uart6402`, `SerialTerminal`, the WAV player; S-100 parts shared with the Altair and IMSAI | *Sol Systems Manual*, with the SOLOS listing | MAME `skeleton/ptcsol.cpp` (BSD-3-Clause) |
 | PMD 85 | Its 288x256 bitmap video, ROM modules | The 8251, 8255 and 8253 from the IMSAI, Radio-86RK and Vector-06C; cassette | Tesla documentation, PMD 85 Infoserver | MAME `tesla/pmd85.cpp` (BSD-3-Clause) |
 | Heathkit H8 | The octal front panel (keypad, LEDs), PAM-8 ROM, H8-5 serial and cassette, H17 hard-sectored drives | Cassette, `FloppyDrive` | Heathkit manuals with PAM-8's listing, HDOS sources (said to be public domain) | MAME's H8 driver (licence to check) |
 | Compucolor II | SMC CRT 5027, TMS 5501, its disk drive | | Compucolor manuals, the *Programming and Reference Manual* | MAME `isc/compucolor.cpp` (BSD-3-Clause) |
@@ -69,7 +70,7 @@ Built in the ranking's order, except that the Kyotronic 85 and M10 come first be
    the 8251: the first one built brings it.
 6. **The IMSAI 8080**, planned in [Imsai8080.md](Imsai8080.md). The Altair's S-100 parts and terminal carry over; its
    floppy controller, which has an 8080 of its own, is most of the work.
-7. **The Sol-20.**
+7. **The Sol-20**, with the Sol-10, a Sol-20 without its slots. Planned in [Sol20.md](Sol20.md).
 8. **The PMD 85.** Reuses the 8251, 8255 and 8253 from steps 6, 3 and 4.
 9. **The Heathkit H8.**
 10. **The Compucolor II.**
@@ -99,11 +100,10 @@ The 8080 and 8085 also ran hardware that is not a personal computer. It is recor
 3. **The Intel peripherals are shared chips**, in `Retrocore.Machines.Chips` beside `Pio8155`, each tested against
    its Intel data sheet as the 6850 was.
 4. **Every ROM is user supplied**, as for the other machines, with SDK sources where documents (published listings
-   for the Radio-86RK, Sol-20 and H8) make that practical.
+   for the Radio-86RK, Sol-20 and H8) make that practical. SOLOS waits on [its license](Sol20.md#rom-sources).
 
 ## Open
 
 - Unit counts were not found for the Model 100's relatives, the Radio-86RK family as a whole, the Vector-06C or anything
   below rank 6; the ranking there is an estimate and may change as each machine's documents are gathered.
-- Which disk systems the Sol-20 plan covers, settled from its documents.
-- The licences of MAME's Sol-20 and H8 drivers are not settled yet; each is checked before its code is read.
+- The licence of MAME's H8 driver is not settled yet; it is checked before its code is read.

@@ -10,9 +10,9 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 // The joysticks: game controllers, which SDL reads on a thread of its own whatever window has focus, and the display's
-// keys, through retro/joystick. A port's stick is the two together, so either moves it. The ports are numbered as the
-// display names them: 1 is the ST's port 1, which most games read, and 2 its port 0, which the mouse is in. 3 to 6 are
-// the STE's joysticks 0 to 3, on its controller ports.
+// keys, through retro/joystick. A port's stick is the two together, so either moves it. The request's port 1
+// is the ST's port 1, which most games read, and 2 its port 0, which the mouse is in. 3 to 6 are the STE's joysticks 0
+// to 3, on its controller ports.
 internal sealed partial class StDebugTarget : IControllerTarget
 {
     // A controller's stick, past which it pushes the joystick's switch: half way.
@@ -22,6 +22,9 @@ internal sealed partial class StDebugTarget : IControllerTarget
 
     private readonly StJoystick[] _keyJoysticks = new StJoystick[KeyboardPorts + StControllerPorts.Joysticks];
     private readonly StJoystick[] _controllerJoysticks = new StJoystick[KeyboardPorts + StControllerPorts.Joysticks];
+
+    // Held while a stick changes, as the controllers' thread and the requests' can do so together.
+    private readonly Lock _joystickLock = new();
     private ControllerMonitor? _controllers;
 
     private int JoystickPorts => _machine.Bus.Controllers is null ? KeyboardPorts : _keyJoysticks.Length;
@@ -38,12 +41,15 @@ internal sealed partial class StDebugTarget : IControllerTarget
     /// <param name="controllers">The connected controllers; more than there are ports are ignored.</param>
     internal void ApplyControllers(IReadOnlyList<ControllerState> controllers)
     {
-        for (int i = 0; i < JoystickPorts; i++)
+        lock (_joystickLock)
         {
-            _controllerJoysticks[i] = i < controllers.Count ? Stick(controllers[i]) : StJoystick.None;
-        }
+            for (int i = 0; i < JoystickPorts; i++)
+            {
+                _controllerJoysticks[i] = i < controllers.Count ? Stick(controllers[i]) : StJoystick.None;
+            }
 
-        ApplyJoysticks();
+            ApplyJoysticks();
+        }
     }
 
     // retro/joystick: a port's switches as the display's keys hold them.
@@ -62,11 +68,14 @@ internal sealed partial class StDebugTarget : IControllerTarget
             if (args.Bool(part.ToString().ToLowerInvariant()) ?? false) { held |= part; }
         }
 
-        _keyJoysticks[port - 1] = held;
-        ApplyJoysticks();
-        JsonObject state = [];
-        for (int i = 0; i < JoystickPorts; i++) { state[$"port{i + 1}"] = Switches(Held(i)); }
-        return state;
+        lock (_joystickLock)
+        {
+            _keyJoysticks[port - 1] = held;
+            ApplyJoysticks();
+            JsonObject state = [];
+            for (int i = 0; i < JoystickPorts; i++) { state[$"port{i + 1}"] = Switches(Held(i)); }
+            return state;
+        }
     }
 
     private static string Switches(StJoystick stick) =>
@@ -113,7 +122,11 @@ internal sealed partial class StDebugTarget : IControllerTarget
             { } monitor => string.Join("; ", monitor.Names)
         };
 
-        return $"{controllers}; port 1 {Switches(Held(0))}, port 0 {Switches(Held(1))}";
+        string others = string.Concat(
+            Enumerable.Range(0, JoystickPorts - KeyboardPorts)
+                .Select(i => $", joystick {i} {Switches(Held(i + KeyboardPorts))}"));
+
+        return $"{controllers}; port 1 {Switches(Held(0))}, port 0 {Switches(Held(1))}{others}";
     }
 
     /// <inheritdoc/>
@@ -127,7 +140,10 @@ internal sealed partial class StDebugTarget : IControllerTarget
         if (!disposing) { return; }
         _controllers?.Dispose();
         _controllers = null;
-        _controllerJoysticks.AsSpan().Clear();
-        ApplyJoysticks();
+        lock (_joystickLock)
+        {
+            _controllerJoysticks.AsSpan().Clear();
+            ApplyJoysticks();
+        }
     }
 }

@@ -1038,8 +1038,8 @@ internal sealed class MainWindow : Window
         {
             TextBlock joystick = new() { Text = JoystickLabel() };
             string tip = $"Cycle keyboard joystick: Off, Port {PortName(first)}, Port {PortName(3 - first)}. "
-                + "The arrow keys or numpad move; Ctrl or numpad 0, 5, or Enter fires."
-                + (machine == "atarist" ? "" : " Game controllers work without this.");
+                + "The arrow keys or numpad move; Ctrl or numpad 0, 5, or Enter fires. "
+                + "Game controllers work without this.";
 
             _keys.Children.Add(StatusItem(joystick, tip, () =>
             {

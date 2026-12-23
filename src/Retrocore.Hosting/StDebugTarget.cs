@@ -438,7 +438,7 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
                 JoysticksText(),
                 "Game controllers drive port 1, which most games read, and then port 0, the mouse's"
                     + (_machine.Bus.Controllers is null ? ". " : ", and the controller ports' joysticks 0 to 3. ")
-                    + "The display's keys can drive them too.")
+                    + "The display's keys can drive the first two too.")
         ];
     }
 

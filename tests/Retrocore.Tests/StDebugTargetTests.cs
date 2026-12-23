@@ -50,7 +50,7 @@ public sealed class StDebugTargetTests
         string folder = RomFolder();
         try
         {
-            StDebugTarget target = StDebugTarget.Launch(new() { ["romDirectory"] = folder });
+            StDebugTarget target = StDebugTarget.Launch(new() { ["romDirectory"] = folder, ["controllers"] = false });
             target.IsInstructionBoundary.Should().BeTrue();
             target.ProgramCounter.Should().Be(Entry);
             target.Frame.StackPointer.Should().Be(0x8000);
@@ -92,6 +92,7 @@ public sealed class StDebugTargetTests
             JsonObject args = new()
             {
                 ["romDirectory"] = folder,
+                ["controllers"] = false,
                 ["tos"] = "1.02",
                 ["ramKilobytes"] = 512,
                 ["monitor"] = "monochrome"
@@ -113,7 +114,7 @@ public sealed class StDebugTargetTests
 
             void Refuses(string option, JsonNode value, string message)
             {
-                JsonObject wrong = new() { ["romDirectory"] = folder, [option] = value };
+                JsonObject wrong = new() { ["romDirectory"] = folder, ["controllers"] = false, [option] = value };
                 Action launch = () => StDebugTarget.Launch(wrong);
                 launch.Should().Throw<ArgumentException>().WithMessage(message);
             }
@@ -140,6 +141,7 @@ public sealed class StDebugTargetTests
             {
                 ["machine"] = "atarist",
                 ["romDirectory"] = folder,
+                ["controllers"] = false,
                 ["hardDisks"] = new JsonArray(null, image)
             };
 
@@ -206,7 +208,7 @@ public sealed class StDebugTargetTests
         }
 
         JsonObject Arguments(string option, JsonNode value) =>
-            new() { ["romDirectory"] = folder, ["model"] = "megast", [option] = value };
+            new() { ["romDirectory"] = folder, ["controllers"] = false, ["model"] = "megast", [option] = value };
     }
 
     /// <summary>
@@ -223,7 +225,14 @@ public sealed class StDebugTargetTests
             string second = Path.Join(folder, "second.img");
             File.WriteAllBytes(first, [0x12, 0x34]);
             File.WriteAllBytes(second, [0x56, 0x78]);
-            JsonObject args = new() { ["romDirectory"] = folder, ["machine"] = "atarist", ["cartridge"] = first };
+            JsonObject args = new()
+            {
+                ["romDirectory"] = folder,
+                ["controllers"] = false,
+                ["machine"] = "atarist",
+                ["cartridge"] = first
+            };
+
             StDebugTarget target = StDebugTarget.Launch(args);
             CartridgeSlot<StCartridge> port = target.Machine.Bus.CartridgePort;
             target.Peek(0xFA_0001).Should().Be(0x34);
@@ -333,7 +342,7 @@ public sealed class StDebugTargetTests
         }
 
         JsonObject Arguments(string option, JsonNode value) =>
-            new() { ["romDirectory"] = folder, ["model"] = "ste", [option] = value };
+            new() { ["romDirectory"] = folder, ["controllers"] = false, ["model"] = "ste", [option] = value };
     }
 
     /// <summary>
@@ -388,7 +397,7 @@ public sealed class StDebugTargetTests
         }
 
         JsonObject Arguments(string option, JsonNode value) =>
-            new() { ["romDirectory"] = folder, ["model"] = "megaste", [option] = value };
+            new() { ["romDirectory"] = folder, ["controllers"] = false, ["model"] = "megaste", [option] = value };
     }
 
     /// <summary>
@@ -430,7 +439,7 @@ public sealed class StDebugTargetTests
         }
 
         JsonObject Arguments(string option, JsonNode value) =>
-            new() { ["romDirectory"] = folder, ["model"] = "stacy", [option] = value };
+            new() { ["romDirectory"] = folder, ["controllers"] = false, ["model"] = "stacy", [option] = value };
     }
 
     /// <summary>
@@ -442,7 +451,7 @@ public sealed class StDebugTargetTests
         string folder = RomFolder();
         try
         {
-            JsonObject args = new() { ["romDirectory"] = folder };
+            JsonObject args = new() { ["romDirectory"] = folder, ["controllers"] = false };
             StDebugTarget.MissingRoms(args).Should().BeNull();
             args["tos"] = "1.00";
             StDebugTarget.MissingRoms(args).Should().Contain("tos100.bin is missing").And.NotEndWith(".");
@@ -482,7 +491,13 @@ public sealed class StDebugTargetTests
         {
             File.WriteAllBytes(first, StBoard.FormattedImage());
             File.WriteAllBytes(second, MsaFormat.Encode(StBoard.Disk(StBoard.FormattedImage())).Bytes);
-            JsonObject args = new() { ["romDirectory"] = folder, ["disks"] = new JsonArray(null, second) };
+            JsonObject args = new()
+            {
+                ["romDirectory"] = folder,
+                ["controllers"] = false,
+                ["disks"] = new JsonArray(null, second)
+            };
+
             StDebugTarget target = StDebugTarget.Launch(args);
             Mounted().Should().Equal(false, true);
 
@@ -534,6 +549,7 @@ public sealed class StDebugTargetTests
             {
                 ["machine"] = "atarist",
                 ["romDirectory"] = folder,
+                ["controllers"] = false,
                 ["stopOnEntry"] = true
             });
 
@@ -592,7 +608,12 @@ public sealed class StDebugTargetTests
         string folder = RomFolder();
         try
         {
-            StDebugTarget target = StDebugTarget.Launch(new() { ["romDirectory"] = folder, ["ramKilobytes"] = 512 });
+            StDebugTarget target = StDebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["controllers"] = false,
+                ["ramKilobytes"] = 512
+            });
 
             // The ROM's first instruction makes the banks whole.
             target.Boot(0.001, forProgram: true);

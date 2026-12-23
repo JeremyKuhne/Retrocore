@@ -27,7 +27,7 @@ internal sealed partial class Ti99DebugTarget
         private bool _entered;
 
         // Where the GPL interpreter fetches an instruction, and what it fetches as TI BASIC starts; and the console's
-        // power-up, which leaves TI BASIC. An odd address is none, before WatchBasic.
+        // power-up, which leaves TI BASIC. An odd address is none, before WatchGpl and WatchBasic.
         private ushort _fetch = 1;
         private ushort _basicStart = 1;
         private ushort _powerUp = 1;
@@ -44,7 +44,7 @@ internal sealed partial class Ti99DebugTarget
 
         /// <summary>
         ///  Gets where in the console ROM the GPL interpreter fetches an instruction, or 1 before
-        ///  <see cref="WatchBasic"/>.
+        ///  <see cref="WatchGpl"/>.
         /// </summary>
         internal readonly ushort GplFetch => _fetch;
 
@@ -54,7 +54,7 @@ internal sealed partial class Ti99DebugTarget
         internal bool InBasic { get; private set; }
 
         /// <summary>
-        ///  Gets the address of the next byte the GROMs give, which is one before the counter they all keep.
+        ///  Gets or sets the address of the next byte the GROMs give, which is one before the counter they all keep.
         /// </summary>
         internal readonly ushort GromAddress
         {
@@ -63,20 +63,39 @@ internal sealed partial class Ti99DebugTarget
                 int next = machine.Console.Bus.Groms[0].Address;
                 return (ushort)((next & ~(Tmc0430.Space - 1)) | ((next - 1) & (Tmc0430.Space - 1)));
             }
+            set
+            {
+                foreach (Tmc0430 grom in machine.Console.Bus.Groms)
+                {
+                    grom.WriteAddress((byte)(value >> 8));
+                    grom.WriteAddress((byte)value);
+                }
+            }
+        }
+
+        /// <summary>
+        ///  Gets the view of GPL that is told of each of the interpreter's fetches; null before <see cref="WatchGpl"/>.
+        /// </summary>
+        internal GplDebugProcessor? Gpl { get; private set; }
+
+        /// <summary>
+        ///  Follows GPL for its view.
+        /// </summary>
+        /// <param name="gpl">The view.</param>
+        /// <param name="fetch">Where in the console ROM the GPL interpreter fetches an instruction.</param>
+        /// <param name="powerUp">The console ROM's first instruction after a reset.</param>
+        internal void WatchGpl(GplDebugProcessor gpl, ushort fetch, ushort powerUp)
+        {
+            Gpl = gpl;
+            _fetch = fetch;
+            _powerUp = powerUp;
         }
 
         /// <summary>
         ///  Follows whether TI BASIC runs, for <see cref="InBasic"/>.
         /// </summary>
-        /// <param name="fetch">Where in the console ROM the GPL interpreter fetches an instruction.</param>
         /// <param name="start">TI BASIC's first instruction, in GROM.</param>
-        /// <param name="powerUp">The console ROM's first instruction after a reset.</param>
-        internal void WatchBasic(ushort fetch, ushort start, ushort powerUp)
-        {
-            _fetch = fetch;
-            _basicStart = start;
-            _powerUp = powerUp;
-        }
+        internal void WatchBasic(ushort start) => _basicStart = start;
 
         /// <inheritdoc/>
         public readonly IDebugCallStack CallStack => Calls;
@@ -137,7 +156,7 @@ internal sealed partial class Ti99DebugTarget
             StepStop stop = machine.Console.Step();
             machine.Console.Bus.Trace = null;
             _entered = stop == StepStop.InterruptEntered;
-            FollowBasic();
+            FollowGpl();
 
             // A pass of the idle state or a clock of the hold state ran no instruction.
             bool ran = running || stop is StepStop.InterruptEntered or StepStop.ResetCompleted;
@@ -159,24 +178,27 @@ internal sealed partial class Ti99DebugTarget
             while (processor.Clocks < end)
             {
                 machine.Console.Step();
-                FollowBasic();
+                FollowGpl();
             }
 
             _entered = false;
             Calls.Reset();
         }
 
-        // Sees TI BASIC start and the console reset, at the instruction that is next.
-        private void FollowBasic()
+        // Follows GPL and sees TI BASIC start and the console reset, at the instruction that is next.
+        private void FollowGpl()
         {
             ushort next = machine.Console.Processor.Registers.ProgramCounter;
             if (next == _fetch)
             {
-                if (GromAddress == _basicStart) { InBasic = true; }
+                ushort address = GromAddress;
+                if (address == _basicStart) { InBasic = true; }
+                Gpl?.Fetches(address);
             }
             else if (next == _powerUp)
             {
                 InBasic = false;
+                Gpl?.Forget();
             }
         }
     }

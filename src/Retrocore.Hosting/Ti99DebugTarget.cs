@@ -154,6 +154,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     {
         base.Reset();
         Stepper.Calls.Reset();
+        Gpl?.Forget();
     }
 
     /// <inheritdoc/>
@@ -283,14 +284,13 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The sources of the console's ROM and of the disk controller's and the RS232 card's, for each ROM that is the
-    ///   one its source assembles to.
+    ///   The sources of the console's ROM and GROMs and of the disk controller's and the RS232 card's ROMs, for each that
+    ///   is the one its source assembles to.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        Ti99SdkModules.AddConsole(debug, directory, _machine.Console.Bus.Rom);
-        AddBasic(directory);
+        AddConsole(debug, directory);
         if (_machine.DiskController is { } disk)
         {
             Ti99SdkModules.AddDisk(debug, directory, disk.DsrRom.Span);

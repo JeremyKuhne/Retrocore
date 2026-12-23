@@ -278,23 +278,22 @@ internal sealed partial class Ti99DebugTarget
             || (address is >= Ti99PeripheralCard.DsrStart and < 0x8000
                 && !(address >= CartridgeRamStart && _machine.Cartridge is { Ram.IsEmpty: false }));
 
-    // Adds TI BASIC's hooks, when the console's ROM and GROMs are the ones the SDK's sources assemble to.
-    private void AddBasic(string? directory)
+    // Adds TI BASIC's hooks and its GROMs' source, when the console's ROM and GROMs are the ones the SDK's sources
+    // assemble to.
+    private void AddBasic(DebugInfo debug, string? directory, AssemblyResult rom)
     {
-        string folder = Ti99SdkModules.SourceDirectory(directory);
-        string console = Path.Join(folder, Ti99SdkModules.ConsoleSource);
-        string source = Path.Join(folder, Ti99SdkModules.BasicSource);
-        if (!File.Exists(console) || !File.Exists(source)) { return; }
-        AssemblyResult rom = Ti99SdkModules.AssembleConsole(console);
+        string source = Path.Join(Ti99SdkModules.SourceDirectory(directory), Ti99SdkModules.BasicSource);
+        if (!File.Exists(source)) { return; }
         AssemblyResult basic = Ti99SdkModules.AssembleBasic(source);
         ReadOnlySpan<byte> image = basic.Sections[0].Bytes.Span;
         const int Second = Ti99SdkModules.BasicSecondStart - Ti99SdkModules.BasicStart;
-        if (!rom.Sections[0].Bytes.Span.SequenceEqual(_machine.Console.Bus.Rom)
-            || !image[..Ti99SdkModules.GromSize].SequenceEqual(_machine.Console.Bus.Groms[1].Contents)
+        if (!image[..Ti99SdkModules.GromSize].SequenceEqual(_machine.Console.Bus.Groms[1].Contents)
             || !image[Second..].SequenceEqual(_machine.Console.Bus.Groms[2].Contents))
         {
             return;
         }
+
+        debug.Add(new SourceMapModule(basic, Ti99GromArea.Grom));
 
         ushort Rom(string name) => (ushort)rom.Symbols[name];
         ushort Grom(string name) => (ushort)basic.Symbols[name];
@@ -320,7 +319,7 @@ internal sealed partial class Ti99DebugTarget
         _loopIsOpen = Grom("ScanProgram::LoopIsOpen");
         _loopMessage = Grom("MessageForNextError");
         _ioMessage = Grom("MessageIoError");
-        Stepper.WatchBasic(Rom("Interpreter::Fetch"), Grom("CommandNew"), Rom("PowerUp"));
+        Stepper.WatchBasic(Grom("CommandNew"));
     }
 
     // A message in GROM: its length, then its text as the screen has it.

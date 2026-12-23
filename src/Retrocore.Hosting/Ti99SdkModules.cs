@@ -158,8 +158,19 @@ internal static class Ti99SdkModules
     /// <param name="debug">The debug information.</param>
     /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
     /// <param name="rom">The console's ROM.</param>
-    internal static void AddConsole(DebugInfo debug, string? directory, ReadOnlySpan<byte> rom) =>
+    /// <returns>The ROM's assembly, or null when its source isn't there or isn't that ROM's.</returns>
+    internal static AssemblyResult? AddConsole(DebugInfo debug, string? directory, ReadOnlySpan<byte> rom) =>
         Add(debug, Path.Join(SourceDirectory(directory), ConsoleSource), AssembleConsole, Ti99MemoryArea.Rom, rom);
+
+    /// <summary>
+    ///  Adds the source of the first of the console's GROMs, the monitor's, when the SDK's build of it is the GROM the
+    ///  console has.
+    /// </summary>
+    /// <param name="debug">The debug information.</param>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <param name="grom">The console's GROM 0.</param>
+    internal static void AddMonitor(DebugInfo debug, string? directory, ReadOnlySpan<byte> grom) =>
+        Add(debug, Path.Join(SourceDirectory(directory), MonitorSource), AssembleMonitor, Ti99GromArea.Grom, grom);
 
     /// <summary>
     ///  Adds the disk controller's source when the SDK's build of it is the ROM the card has.
@@ -179,17 +190,18 @@ internal static class Ti99SdkModules
     internal static void AddRs232(DebugInfo debug, string? directory, ReadOnlySpan<byte> rom) =>
         Add(debug, Path.Join(SourceDirectory(directory), Rs232Source), AssembleRs232, Ti99MemoryArea.Rs232Dsr, rom);
 
-    private static void Add(
+    private static AssemblyResult? Add(
         DebugInfo debug,
         string source,
         Func<string, AssemblyResult> assemble,
-        Ti99MemoryArea area,
+        Enum area,
         ReadOnlySpan<byte> rom)
     {
-        if (!File.Exists(source)) { return; }
+        if (!File.Exists(source)) { return null; }
         AssemblyResult result = assemble(source);
-        if (!result.Sections[0].Bytes.Span.SequenceEqual(rom)) { return; }
+        if (!result.Sections[0].Bytes.Span.SequenceEqual(rom)) { return null; }
         debug.Add(new SourceMapModule(result, area));
+        return result;
     }
 
     private static AssemblyResult Assemble(string path, ushort origin, int size, string cpu = Tms9900Isa.Name)

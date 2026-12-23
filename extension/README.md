@@ -128,7 +128,7 @@ red, yellow and blue. Start Machine and Run and Debug start it, bare or with a p
 instructions and microcode, which a project doesn't build, so Start Machine offers no source or binary and no project
 targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`, and without a folder or a whole set in the cache (or with `roms: sdk`) builds the ROM and the GROMs
-from their sources. The debugger shows the console ROM's source and steps through it by name. Start Machine starts it
+from their sources. The debugger shows the console ROM's source and the GROMs', and steps through them by name. Start Machine starts it
 bare, with a source file or binary program, with a cartridge (a standard, paged or Mini Memory board's `.rpk` or a ROM
 image of up to 8 KB) or with a `.wav` tape
 in CS1, with or without the expansion box's 32K memory card, its disk controller and its RS232 card, and with or
@@ -156,6 +156,11 @@ numeric keypad joystick 1, then joystick 2, then off: 8, 2, 4 and 6 push it (7, 
 keypad's Enter fire. The first game controller is joystick 1 too and a second joystick 2, unless `controllers` is
 false: the left stick or d-pad, with A, B, X or Y to fire. The TMS 9900's call stack follows `BL` to the `B` that
 returns from it (such as `B *R11`), and `BLWP`, `XOP`, interrupts and LOAD to the `RTWP` that returns from them.
+GPL, the byte code in the GROMs that TI BASIC, the title screen and many cartridges are written in, has a **GPL** thread
+of its own beside the TMS 9900's, when the console's ROM is TI's: its PC and status byte, its calls, and the console
+GROMs' sources, with breakpoints and steps by its lines. The interpreter in the console ROM runs it, so stepping it runs
+the whole machine until its instruction ends. Its memory references name the GROMs, as `grom:0x2000`; what GPL works on
+is in the processor's memory from `>8300`, so its `@$72` is the byte at `cpu:$8372`.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, Apple III Plus, TRS-80

@@ -511,6 +511,18 @@ internal sealed class MediaPane : Border
         if (Rows.FirstOrDefault(item => item.Name == name) is { } item) { _list.SelectedItem = item; }
     }
 
+    /// <summary>
+    ///  Selects the row of a file on an image.
+    /// </summary>
+    /// <param name="path">The file's path.</param>
+    internal void SelectFile(string path)
+    {
+        if (Rows.FirstOrDefault(item => item.File?.Path == path) is { } item)
+        {
+            _list.SelectedItem = item;
+        }
+    }
+
     // Runs what may read a disk off the window's thread, and says what went wrong, giving null.
     private async Task<T?> Attempt<T>(Func<T?> action) where T : class
     {

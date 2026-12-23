@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
+using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -239,6 +241,67 @@ public class Trs80Model3RomTests
         Type(machine, "RUN\r");
         Screen(machine).Should().Contain("HI 42");
     }
+
+    /// <summary>
+    ///  The machine loads what a changed tape has, at each speed: of two programs that it saved, one renamed and moved
+    ///  before the other, which is replaced, and a SYSTEM program added after them.
+    /// </summary>
+    /// <param name="speed">The speed that Cass? is given.</param>
+    [TestMethod]
+    [DataRow("H")]
+    [DataRow("L")]
+    public void LoadsAChangedTape(string speed)
+    {
+        Trs80Model3Machine machine = Model3(Trs80Model3Variant.Model3);
+        machine.Run(Trs80Model3Timing.ClockHertz);
+        Type(machine, speed + "\r");
+        Type(machine, "\r");
+        machine.Run(Trs80Model3Timing.ClockHertz * 2UL);
+
+        CassetteImage tape = new();
+        machine.Bus.Cassette.Record(tape);
+        foreach ((string name, string line) in (ReadOnlySpan<(string, string)>)[("A", "10 PRINT \"FIRST\""), ("B", "10 PRINT \"HI\";6*7")])
+        {
+            Type(machine, $"NEW\r");
+            Type(machine, $"{line}\r");
+            Type(machine, $"CSAVE \"{name}\"\r");
+            RunUntil(machine, () => !machine.Bus.Cassette.MotorOn, seconds: 60, tape: MediaSpeed.Normal);
+        }
+
+        machine.Bus.Cassette.Stop();
+        ITapeVolume volume = Tape([.. tape.Bytes]);
+        volume.List().Select(file => (file.Name, file.Type, file.Problem)).Should().Equal(("A", "BASIC", null), ("B", "BASIC", null));
+
+        // LD A,"*" and LD ($3C3F),A, then a loop.
+        byte[] code = LoadModule.Write(0x7000, [0x3E, 0x2A, 0x32, 0x3F, 0x3C, 0x18, 0xFE], 0x7000);
+        BasicProgram other = BasicProgram.Parse("10 PRINT \"CHANGED\";2+3\n", BasicDialect.Level2).Program ?? throw new InvalidOperationException();
+        volume = Tape(volume.Write("A", [0xFF, .. other.ToImage()], overwrite: true));
+        volume = Tape(volume.Rename("B", "Z"));
+        volume = Tape(volume.Move("Z", 0));
+        byte[] changed = volume.Write("STAR", code);
+        Tape(changed).List().Select(file => file.Name).Should().Equal("Z", "A", "STAR");
+
+        machine.Bus.Cassette.Play(new CassetteImage(changed));
+        foreach ((string name, string shown) in (ReadOnlySpan<(string, string)>)[("Z", "HI 42"), ("A", "CHANGED 5")])
+        {
+            Type(machine, "NEW\r");
+            Type(machine, $"CLOAD \"{name}\"\r");
+            RunUntil(machine, () => !machine.Bus.Cassette.MotorOn, seconds: 60, tape: MediaSpeed.Normal);
+            machine.Run(Trs80Model3Timing.ClockHertz);
+            Type(machine, "RUN\r");
+            Screen(machine).Should().Contain(shown);
+        }
+
+        Type(machine, "SYSTEM\r");
+        Type(machine, "STAR\r");
+        RunUntil(machine, () => !machine.Bus.Cassette.MotorOn, seconds: 60, tape: MediaSpeed.Normal);
+        machine.Run(Trs80Model3Timing.ClockHertz);
+        Type(machine, "/\r");
+        Text(machine).Split('\n')[0].Should().HaveLength(64).And.EndWith("*");
+    }
+
+    private static ITapeVolume Tape(byte[] tape) =>
+        MediaRecognizer.Read(tape, "cas").Single().Volumes.Should().ContainSingle().Which.Should().BeAssignableTo<ITapeVolume>().Subject;
 
     /// <summary>
     ///  The Model III with Level I BASIC boots to READY, runs a statement, typed in either case, saves and loads a

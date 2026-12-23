@@ -66,6 +66,39 @@ public class MediaCommandTests
     }
 
     /// <summary>
+    ///  A tape's files are shown with their times, and put in another order.
+    /// </summary>
+    [TestMethod]
+    public void PutsATapeInOrder()
+    {
+        byte[] one = CocoTape.Write("ONE", 0x3000, new byte[14000], 0x3000);
+        byte[] two = CocoTape.Write("TWO", 0x3000, [1, 2, 3], 0x3000);
+        string tape = Write("games.cas", [.. one, .. two]);
+        Run(0, "ls", tape).Should().Contain("ONE").And.Contain("TWO");
+        string[] lines = Run(0, "map", tape).TrimEnd().Split('\n');
+        lines[0].Should().Be("Color Computer tape");
+        lines[2].Should().MatchRegex(@"^ +0:00 +1:1\d  ONE +machine$");
+        lines[3].Should().MatchRegex(@"^ +1:1\d +0:01  TWO +machine$");
+        Run(0, "order", tape, "two", "1").Should().Be("TWO is now file 1.\n");
+        File.ReadAllBytes(tape).Should().Equal([.. two, .. one]);
+        Run(1, "order", tape, "two", "3").Should().Contain("files 1 to 2");
+        Run(1, "order", tape, "two", "0").Should().Contain("files 1 to 2");
+        Run(1, "map", tape, "two").Should().Contain("all of its files");
+        Run(1, "order", Write("order.dsk", MediaVolumeTests.Dos()), "maze", "1").Should().Contain("no order");
+        Run(0, "rm", tape, "one");
+        File.ReadAllBytes(tape).Should().Equal(two);
+        Run(1, "rm", tape, "two").Should().Contain("last file");
+
+        // A name is without its extension, and a Level II program's is one character.
+        string list = Write("list.bas", "10 PRINT 1\n"u8.ToArray());
+        Run(0, "put", tape, list, "--text").Should().Contain("to LIST.");
+        Run(0, "ls", tape).Should().MatchRegex("BASIC .* LIST\n");
+        tape = Write("system.cas", SystemTape.Write("GAME", 0x7000, [1, 2, 3], 0x7000));
+        Run(0, "put", tape, list, "--text").Should().Contain("to L.");
+        Run(0, "view", tape, "L").Should().Be("10 PRINT 1\n");
+    }
+
+    /// <summary>
     ///  <c>get</c> names a copy in a folder by its type and address, writes it to a path given, and replaces a file only
     ///  when asked.
     /// </summary>

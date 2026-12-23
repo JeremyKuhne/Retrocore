@@ -5,6 +5,7 @@
 using Retrocore.Hosting;
 using Retrocore.Machines.Coco;
 using Retrocore.Media.Trs80;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -36,6 +37,49 @@ public class CocoPeripheralTests
         CocoMachineTests.Type(machine, "run\r");
         CocoMachineTests.Screen(machine).Should().Contain("F PROG").And.Contain("TAPED");
     }
+
+    /// <summary>
+    ///  The machine loads what a changed tape has: a program that it saved, renamed, after a machine-language one that
+    ///  was added and moved before it, and a listing in text.
+    /// </summary>
+    [TestMethod]
+    public void LoadsAChangedTape()
+    {
+        CocoMachine machine = Boot();
+        CocoMachineTests.Type(machine, "10 print \"taped\"\r");
+        CassetteImage tape = new();
+        machine.Cassette.Record(tape, "test");
+        CocoMachineTests.Type(machine, "csave \"prog\"\r");
+        RunSeconds(machine, 8, MediaSpeed.Normal);
+        machine.Cassette.Eject();
+
+        ITapeVolume volume = Tape([.. tape.Bytes]);
+        volume.List().Select(file => (file.Name, file.Type, file.Problem)).Should().Equal(("PROG", "BASIC", null));
+        volume = Tape(volume.Rename("PROG", "OTHER"));
+        volume = Tape(volume.Write("CODE", [0, 0, 3, 0x30, 0, 7, 8, 9, 0xFF, 0, 0, 0x30, 0]));
+        volume = Tape(volume.Move("CODE", 0));
+        byte[] changed = volume.Write("LISTING", "10 PRINT \"LISTED\"\r"u8, new("BASIC ASCII"));
+        Tape(changed).List().Select(file => file.Name).Should().Equal("CODE", "OTHER", "LISTING");
+
+        machine.Cassette.Play(new CassetteImage(changed), "test");
+        CocoMachineTests.Type(machine, "cloadm\r");
+        RunSeconds(machine, 8, MediaSpeed.Normal);
+        CocoMachineTests.Screen(machine).Should().Contain("F CODE").And.NotContain("ERROR");
+        Enumerable.Range(0x3000, 3).Select(address => machine.Bus.Peek((ushort)address)).Should().Equal(7, 8, 9);
+
+        CocoMachineTests.Type(machine, "cload \"other\"\r");
+        RunSeconds(machine, 8, MediaSpeed.Normal);
+        CocoMachineTests.Type(machine, "run\r");
+        CocoMachineTests.Screen(machine).Should().Contain("F OTHER").And.Contain("TAPED");
+
+        CocoMachineTests.Type(machine, "cload\r");
+        RunSeconds(machine, 10, MediaSpeed.Normal);
+        CocoMachineTests.Type(machine, "run\r");
+        CocoMachineTests.Screen(machine).Should().Contain("F LISTING").And.Contain("LISTED");
+    }
+
+    private static ITapeVolume Tape(byte[] tape) =>
+        MediaRecognizer.Read(tape, "cas").Single().Volumes.Should().ContainSingle().Which.Should().BeAssignableTo<ITapeVolume>().Subject;
 
     /// <summary>
     ///  CLOADM reads a tape whose blocks hold <c>$55</c> bytes, alone, in a run of 40 and before a <c>$3C</c>: the

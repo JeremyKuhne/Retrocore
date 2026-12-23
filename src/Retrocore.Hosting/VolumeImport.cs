@@ -169,6 +169,13 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
 
         // CP/M's user number is in a file's path, not its name, and only CP/M has them.
         string name = file.Name;
+
+        // A tape's names have no extensions, which a disk's need.
+        if (from is ITapeVolume && editor.Volume is not ITapeVolume)
+        {
+            name = from.Export(file.Path).Name;
+        }
+
         if (!editor.Volume.HasAppleTypes && file.Path.EndsWith($":{name}", StringComparison.Ordinal))
         {
             string user = file.Path[..^name.Length];
@@ -202,8 +209,18 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         bool untyped = type is not null && !editor.Volume.HasAppleTypes;
         if (untyped) { (type, address) = (null, null); }
 
-        // RS-DOS's types are not in its names, and only it has them.
-        if (from.FileSystem == editor.Volume.FileSystem && from.FileSystem == "RS-DOS") { type = file.Type; }
+        // A Color Computer's types are not in its names, and only it has them.
+        if (FilePreview.IsRsDos(from.FileSystem) && FilePreview.IsRsDos(editor.Volume.FileSystem))
+        {
+            type = file.Type;
+        }
+
+        // Only a Level I tape has a file's address beside its contents and no types.
+        if (from.FileSystem == editor.Volume.FileSystem && from.FileSystem == "TRS-80 Level I tape")
+        {
+            address = (int?)file.Address;
+        }
+
         if (copy.Problem is not null) { _problems.Add(new(file.Path, copy.Problem, Copied: true)); }
         if (!File(file.Path, name, copy.Contents, new(type, address, Locked: file.Locked), directory)) { return false; }
         if (untyped) { Untyped++; }
@@ -229,7 +246,10 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         if (Place(from, name, directory, isDirectory: false) is not { } place) { return false; }
         string path = Joined(directory, place.Name);
         Write(from, path, contents, options, place.Replaces);
-        Placed(before ?? name, place.Name, path);
+
+        // A tape can keep less of a new file's name, which is its last.
+        if (!place.Replaces && editor.Volume is ITapeVolume tape) { path = tape.Parts[^1].Path; }
+        Placed(before ?? name, editor.Volume is ITapeVolume ? path : place.Name, path);
         Copies++;
         return true;
     }

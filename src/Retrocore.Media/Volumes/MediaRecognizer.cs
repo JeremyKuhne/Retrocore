@@ -22,7 +22,8 @@ namespace Retrocore.Media.Volumes;
 ///   nothing in it does, and without <c>.ssd</c> or <c>.dsd</c> its catalogue must be undamaged and of a usual size.
 ///  </para>
 ///  <para>
-///   Tapes are recognized by their formats, but their files are not listed yet.
+///   A TRS-80's or Color Computer's tape has no signature either: it is one when it starts with a leader and a program of
+///   the machine's follows. Other machines' tapes are recognized by their formats, but their files are not listed yet.
 ///  </para>
 /// </remarks>
 public static class MediaRecognizer
@@ -45,6 +46,7 @@ public static class MediaRecognizer
         ArgumentNullException.ThrowIfNull(image);
         string kind = (extension ?? "").TrimStart('.').ToUpperInvariant();
         if (Signed(image) is { } signed) { return signed; }
+        if (kind == "CAS" && Tape(image) is { } tape) { return [tape]; }
 
         List<MediaReading> readings = [];
         if (image.Length % AppleTrack == 0 && image.Length / AppleTrack is >= 35 and <= 40)
@@ -105,6 +107,8 @@ public static class MediaRecognizer
 
         if (Attempt(() => Jv1Format.Read(image)) is { } jv1) { AddFloppy(readings, image, jv1, "JV1"); }
 
+        if (readings.Count == 0 && Tape(image) is { } other) { readings.Add(other); }
+
         // CP/M's directory says nothing of itself, so a disk is CP/M's only when it reads as nothing else.
         if (readings.Count == 0 && CpmBySize(image) is { } cpm) { readings.Add(cpm); }
 
@@ -116,6 +120,13 @@ public static class MediaRecognizer
 
         // The extension's own format first; the sort keeps the others in the order above.
         return [.. readings.OrderByDescending(reading => kind.Length != 0 && reading.Format == kind)];
+    }
+
+    private static MediaReading? Tape(byte[] image)
+    {
+        IMediaVolume? tape = CocoTapeFiles.Open(image);
+        tape ??= Trs80TapeFiles.Open(image);
+        return tape is null ? null : new("CAS", [tape], []);
     }
 
     // An image whose format its first bytes give, or null.

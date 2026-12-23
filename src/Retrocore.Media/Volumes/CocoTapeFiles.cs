@@ -1,0 +1,160 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Buffers.Binary;
+using Retrocore.Media.Trs80;
+
+namespace Retrocore.Media.Volumes;
+
+/// <summary>
+///  A Color Computer tape, whose files can be changed.
+/// </summary>
+internal sealed class CocoTapeFiles : TapeFiles
+{
+    private const string AsciiSuffix = " ASCII";
+
+    private static readonly NameRule s_names = NameRule.Whole(CocoTape.NameLength, char.IsAsciiLetterOrDigit, fromLetter: true);
+
+    private CocoTapeFiles(byte[] tape, IReadOnlyList<TapeRecording> recordings)
+        : base("Color Computer tape", tape, recordings)
+    {
+    }
+
+    /// <summary>
+    ///  Opens a tape.
+    /// </summary>
+    /// <param name="tape">The image.</param>
+    /// <returns>The volume, or null when the image is no such tape.</returns>
+    internal static CocoTapeFiles? Open(byte[] tape)
+    {
+        IReadOnlyList<TapeRecording> recordings = CocoTapeReader.Read(tape);
+        return recordings.Count == 0 ? null : new(tape, recordings);
+    }
+
+    /// <inheritdoc/>
+    protected override double BytesPerSecond => 1500 / 8.0;
+
+    /// <inheritdoc/>
+    public override string FitName(string name, int number = 1)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return s_names.Fit(Stem(name), number);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A type is one that the volume lists, such as <c>BASIC</c> or <c>data ASCII</c>. A new file without one has the
+    ///   type that its contents have the form of on a disk, or else is data, in ASCII when it is text.
+    ///  </para>
+    /// </remarks>
+    protected override byte[] Record(string name, ReadOnlySpan<byte> contents, MediaFileOptions options, TapeRecording? there)
+    {
+        if (options.Address is not null || options.ExecutionAddress is not null)
+        {
+            throw new ArgumentException("A Color Computer program has its addresses in its contents.", nameof(options));
+        }
+
+        (byte type, bool ascii) = Kind(options.Type ?? there?.File.Type ?? KindOf(name, contents));
+        int address = 0;
+        int entry = 0;
+        ReadOnlySpan<byte> bytes = contents;
+        if (type == CocoTape.Basic && !ascii)
+        {
+            if (contents is not [0xFF, _, _, _, _, ..] || BinaryPrimitives.ReadUInt16BigEndian(contents[1..]) != contents.Length - 3)
+            {
+                throw new ArgumentException("The contents are no BASIC program as a disk has it: $FF, its length and the program.", nameof(contents));
+            }
+
+            bytes = contents[3..];
+        }
+        else if (type == CocoTape.MachineLanguage && !ascii)
+        {
+            (address, bytes, entry) = Module(contents);
+        }
+
+        byte[] header = new byte[CocoTapeReader.TypeAt + 7];
+        (there?.NameAt is { } at ? Image.Slice(at, CocoTape.NameLength) : Named(Stem(name))).CopyTo(header);
+        header[CocoTapeReader.TypeAt] = type;
+        if (ascii) { header.AsSpan(CocoTapeReader.TypeAt + 1, 2).Fill(0xFF); }
+        BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(CocoTapeReader.TypeAt + 3), (ushort)entry);
+        BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(CocoTapeReader.TypeAt + 5), (ushort)address);
+        return CocoTape.WriteFile(header, bytes, hasGaps: ascii);
+    }
+
+    /// <inheritdoc/>
+    protected override void Rename(byte[] tape, int at, string name, TapeRecording recording)
+    {
+        // The name block's checksum is its type, 0, its length and its bytes.
+        Named(name).CopyTo(tape, at);
+        int length = tape[at - 1];
+        tape[at + length] = (byte)(length + tape[at..(at + length)].Sum(value => value));
+    }
+
+    private static byte[] Named(string name)
+    {
+        string upper = name.ToUpperInvariant();
+        return CocoTape.IsName(upper)
+            ? [.. upper.PadRight(CocoTape.NameLength).Select(character => (byte)character)]
+            : throw new ArgumentException(
+                $"'{name}' is not a tape file's name: 1 to {CocoTape.NameLength} letters and digits from a letter.",
+                nameof(name));
+    }
+
+    // The type of a new file that is given none.
+    private static string KindOf(string name, ReadOnlySpan<byte> contents)
+    {
+        if (contents is [0xFF, _, _, _, _, ..] && BinaryPrimitives.ReadUInt16BigEndian(contents[1..]) == contents.Length - 3)
+        {
+            return "BASIC";
+        }
+
+        if (contents.Length > 10 && contents[0] == 0 && contents[^5] == 0xFF) { return "machine"; }
+        bool text = contents.Length != 0 && contents.IndexOfAnyExceptInRange((byte)0x09, (byte)'~') < 0;
+        string kind = name.EndsWith(".BAS", StringComparison.OrdinalIgnoreCase) && text ? "BASIC" : "data";
+        return text ? $"{kind}{AsciiSuffix}" : kind;
+    }
+
+    private static (byte Type, bool Ascii) Kind(string type)
+    {
+        bool ascii = type.EndsWith(AsciiSuffix, StringComparison.OrdinalIgnoreCase);
+        string name = ascii ? type[..^AsciiSuffix.Length] : type;
+        return name.ToUpperInvariant() switch
+        {
+            "BASIC" or "BAS" => (CocoTape.Basic, ascii),
+            "DATA" => (CocoTape.Data, ascii),
+            "MACHINE" or "BIN" or "$06" => (CocoTape.MachineLanguage, ascii),
+
+            // A disk's text files are the editor's; a tape has only data.
+            "TEXT" => (CocoTape.Data, ascii),
+            "TXT" or "$04" => (CocoTape.Data, true),
+            _ => throw new ArgumentException($"A Color Computer tape has no file type '{type}'; its types are BASIC, data and machine, with ASCII after one for a file of text.", nameof(type))
+        };
+    }
+
+    // A program as SAVEM writes it, whose blocks a tape needs to follow one another.
+    private static (int Address, byte[] Bytes, int Entry) Module(ReadOnlySpan<byte> contents)
+    {
+        const int Header = 5;
+        List<byte> bytes = [];
+        int? first = null;
+        for (int at = 0; at + Header <= contents.Length;)
+        {
+            int length = BinaryPrimitives.ReadUInt16BigEndian(contents[(at + 1)..]);
+            int address = BinaryPrimitives.ReadUInt16BigEndian(contents[(at + 3)..]);
+            if (contents[at] == 0xFF && first is { } start) { return (start, [.. bytes], address); }
+            if (contents[at] != 0 || at + Header + length > contents.Length) { break; }
+            if (first is not null && address != first + bytes.Count)
+            {
+                throw new ArgumentException("The program loads at more than one place, and a tape's loads at one.", nameof(contents));
+            }
+
+            first ??= address;
+            bytes.AddRange(contents.Slice(at + Header, length));
+            at += Header + length;
+        }
+
+        throw new ArgumentException("The contents are no machine-language program as a disk has it.", nameof(contents));
+    }
+}

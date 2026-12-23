@@ -227,9 +227,10 @@ public static class TextConversion
         "DOS 3.2" or "DOS 3.3" => TextFamily.Dos,
         "ProDOS" or "SOS" => TextFamily.ProDos,
         "Apple Pascal" => TextFamily.Pascal,
-        "RS-DOS" => TextFamily.RsDos,
         "Alto" => TextFamily.Alto,
+        _ when FilePreview.IsRsDos(fileSystem) => TextFamily.RsDos,
         _ when FilePreview.IsLevel2(fileSystem) => TextFamily.Ldos,
+        "TRS-80 Level I tape" => TextFamily.Level1,
         _ when fileSystem.StartsWith("TRSDOS 6", StringComparison.Ordinal) || fileSystem.StartsWith("LS-DOS", StringComparison.Ordinal) => TextFamily.Trsdos6,
         _ when FilePreview.IsCpm(fileSystem) => TextFamily.Cpm,
         _ => TextFamily.None
@@ -244,6 +245,7 @@ public static class TextConversion
         TextFamily.ProDos => [BasicDialect.AppleSoft, BasicDialect.Integer, BasicDialect.BusinessBasic],
         TextFamily.RsDos => [BasicDialect.ColorBasic],
         TextFamily.Ldos => [BasicDialect.Level2],
+        TextFamily.Level1 => [BasicDialect.Level1],
         TextFamily.Cpm => [BasicDialect.Mbasic],
         _ => []
     };
@@ -281,6 +283,7 @@ public static class TextConversion
             : program.Dialect.Name switch
             {
                 "integer" => (image, "$FA", null),
+                "level1" => (image, null, 0x4200),
 
                 // The auxiliary type is a record's length, 512 bytes.
                 "business" => (image, "$09", 0x0200),

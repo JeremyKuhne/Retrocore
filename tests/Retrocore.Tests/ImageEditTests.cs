@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Basic;
 using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Trs80;
 using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
@@ -236,6 +238,52 @@ public class ImageEditTests
         import.Problems.Should().ContainSingle().Which.Problem.Should().Contain("lock");
         import.Untyped.Should().Be(import.Copies);
         Volume(edit.Bytes, extension).Read("MAZE").Should().Equal(1, 2, 3);
+    }
+
+    /// <summary>
+    ///  A tape's files go to a disk of the same machine and back with their contents and types, under names that each
+    ///  takes, and are read there as they were on the tape.
+    /// </summary>
+    [TestMethod]
+    public void FilesGoBetweenATapeAndADisk()
+    {
+        byte[] coco = BasicProgram.Parse("10 PRINT 1\n", BasicDialect.ColorBasicWith(extended: true, disk: 0)).Program?.ToImage() ?? [];
+        byte[] trs80 = BasicProgram.Parse("10 PRINT 1\n", BasicDialect.Level2).Program?.ToImage() ?? [];
+        byte[] code = [0x86, 1, 0x39];
+        (string, byte[], string[])[] tapes =
+        [
+            ("RS-DOS", [.. CocoTape.WriteBasic("PROG", coco), .. CocoTape.Write("CODE", 0x3000, code, 0x3000)], ["PROG.BAS", "CODE.BIN"]),
+            ("LDOS", [.. new byte[255], 0xA5, 0xD3, 0xD3, 0xD3, (byte)'P', .. trs80, .. SystemTape.Write("CODE", 0x7000, code, 0x7000)], ["P/BAS", "CODE/CMD"])
+        ];
+
+        foreach ((string system, byte[] tape, string[] names) in tapes)
+        {
+            IEditableVolume from = Volume(tape, ".cas");
+            (byte[] image, string extension) = Blank(system);
+            ImageEdit edit = new(Write($"{system}{extension}", image), image);
+            VolumeImport import = Import(edit, copy => copy.Files(from, from.List(), ""));
+            import.Problems.Should().BeEmpty();
+            import.Untyped.Should().Be(0);
+            IEditableVolume disk = Volume(edit.Bytes, extension);
+            disk.List().Select(file => file.Name).Should().Contain(names);
+            MediaFile[] files = [.. names.Select(name => disk.List().Single(file => file.Name == name))];
+            files.Select(file => disk.Read(file.Path)).Should().BeEquivalentTo(from.List().Select(file => from.Read(file.Path)), options => options.WithStrictOrdering());
+
+            // Each shows as the same on both.
+            FilePreview.Of(disk.FileSystem, files[0], disk.Read(files[0].Path)).Text.Should().Contain("10 PRINT 1")
+                .And.Be(FilePreview.Of(from.FileSystem, from.List()[0], from.Read(from.List()[0].Path)).Text);
+
+            CodeListing.Of(from.FileSystem, from.List()[1], from.Read("CODE")).Text.Should()
+                .Be(CodeListing.Of(disk.FileSystem, files[1], disk.Read(files[1].Path)).Text)
+                .And.Contain(system == "LDOS" ? "\n7000" : "\n3000");
+
+            // Back on the tape with nothing else, each records as it was.
+            edit = new(Write($"{system}.cas", tape), tape);
+            Import(edit, copy => copy.Files(disk, files, ""), _ => NameTaken.Replace).Problems.Should().BeEmpty();
+            IEditableVolume back = Volume(edit.Bytes, ".cas");
+            back.List().Select(file => (file.Name, file.Type)).Should().Equal(from.List().Select(file => (file.Name, file.Type)));
+            back.Read("CODE").Should().Equal(from.Read("CODE"));
+        }
     }
 
     /// <summary>

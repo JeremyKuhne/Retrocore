@@ -172,6 +172,9 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         bool loads = fileSystem switch
         {
             "ProDOS" or "SOS" => file.TypeCode is 0x06 or 0xFC or 0xFF,
+
+            // A program there has its addresses in its contents too, as on a disk.
+            _ when IsTape(fileSystem) => false,
             _ => file.Address is not null
         };
 
@@ -210,6 +213,16 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     /// <returns>Whether it is.</returns>
     internal static bool IsApple(string fileSystem) => fileSystem is "DOS 3.2" or "DOS 3.3" or "ProDOS" or "SOS";
 
+    /// <summary>
+    ///  Tells whether a file system keeps files as the Color Computer's Disk BASIC does, on a disk or a tape.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <returns>Whether it does.</returns>
+    internal static bool IsRsDos(string fileSystem) => fileSystem is "RS-DOS" or "Color Computer tape";
+
+    // Whether a volume is a tape whose programs are in the form that they have on a disk.
+    private static bool IsTape(string fileSystem) => fileSystem is "TRS-80 tape" or "Color Computer tape";
+
     private static bool IsPrg(MediaFile file) => file.Type == "PRG";
 
     /// <summary>
@@ -235,7 +248,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         "DOS 3.2" or "DOS 3.3" => file.Type == "T",
         "ProDOS" or "SOS" => file.TypeCode == 0x04 || IsPascalText(fileSystem, file),
         "Apple Pascal" => IsPascalText(fileSystem, file),
-        "RS-DOS" when file.Type.EndsWith("ASCII", StringComparison.Ordinal) => true,
+        _ when IsRsDos(fileSystem) && file.Type.EndsWith("ASCII", StringComparison.Ordinal) => true,
         _ when IsCommodore(fileSystem) && IsPrg(file) => false,
         _ => null
     };
@@ -284,7 +297,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     internal static int ProgramStart(string fileSystem) => fileSystem switch
     {
         // Disk BASIC's file starts with $FF and the program's length.
-        "RS-DOS" => 3,
+        _ when IsRsDos(fileSystem) => 3,
 
         // Microsoft's Disk BASICs start a file with $FF, and Commodore's with its address.
         _ when IsLevel2(fileSystem) || IsCpm(fileSystem) => 1,
@@ -317,11 +330,12 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             }, 0),
 
             // Disk BASIC's file starts with $FF and the program's length.
-            "RS-DOS" when file.Type == "BASIC" && contents is [0xFF, _, _, ..] => (BasicDialect.ColorBasic, 3),
+            _ when IsRsDos(fileSystem) && file.Type == "BASIC" && contents is [0xFF, _, _, ..] => (BasicDialect.ColorBasic, 3),
             "Acorn DFS" when contents is [0x0D, .., 0x0D, 0xFF] => (BasicDialect.BbcBasic, 0),
             "Portable Disk Drive" when file.Name.EndsWith(".BA", StringComparison.OrdinalIgnoreCase) => (BasicDialect.Model100, 0),
 
             // Microsoft's Disk BASICs start a file with $FF, and Commodore's with its address.
+            "TRS-80 Level I tape" when file.Type == "BASIC" => (BasicDialect.Level1, 0),
             _ when IsLevel2(fileSystem) && contents is [0xFF, ..] => (BasicDialect.Level2, 1),
             _ when IsCpm(fileSystem) && file.Type == "BAS" && contents is [0xFF, ..] => (BasicDialect.Mbasic, 1),
             _ when IsCommodore(fileSystem) && IsPrg(file) => (file.Address switch
@@ -362,7 +376,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
     /// <returns>Whether it is.</returns>
-    internal static bool IsLevel2(string fileSystem) => fileSystem == "TRS-80 DOS" || fileSystem.StartsWith("LDOS", StringComparison.Ordinal);
+    internal static bool IsLevel2(string fileSystem) => fileSystem is "TRS-80 DOS" or "TRS-80 tape" || fileSystem.StartsWith("LDOS", StringComparison.Ordinal);
 
     // Whether the lines' links are the next lines' addresses, from one start, and their numbers rise. Machine code that
     // loads where a BASIC's programs do, or that starts with the byte they start with, breaks off or fails this.

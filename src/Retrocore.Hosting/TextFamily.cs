@@ -40,6 +40,11 @@ internal enum TextFamily
     Ldos,
 
     /// <summary>
+    ///  Tapes of the TRS-80's Level I BASIC, which has no text files.
+    /// </summary>
+    Level1,
+
+    /// <summary>
     ///  TRSDOS 6 and LS-DOS 6: as LDOS, with another BASIC.
     /// </summary>
     Trsdos6,

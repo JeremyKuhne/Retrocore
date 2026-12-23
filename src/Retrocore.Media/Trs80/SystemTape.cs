@@ -34,8 +34,16 @@ public static class SystemTape
     private const int LeaderLength = 255;
     private const byte Sync = 0xA5;
     private const byte Header = 0x55;
-    private const byte Data = 0x3C;
-    private const byte End = 0x78;
+
+    /// <summary>
+    ///  The byte that starts a data block.
+    /// </summary>
+    internal const byte Data = 0x3C;
+
+    /// <summary>
+    ///  The byte before the entry address, which ends the tape.
+    /// </summary>
+    internal const byte End = 0x78;
 
     /// <summary>
     ///  Writes a tape of bytes that load at an address.
@@ -62,23 +70,38 @@ public static class SystemTape
         }
 
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)entry, 0xFFFFu, nameof(entry));
-        List<byte> tape = [.. new byte[LeaderLength], Sync, Header, .. name.PadRight(NameLength).Select(character => (byte)character)];
-        for (int offset = 0; offset < bytes.Length; offset += BlockSize)
-        {
-            ReadOnlySpan<byte> block = bytes.Slice(offset, Math.Min(BlockSize, bytes.Length - offset));
-            int at = address + offset;
-            int sum = (at & 0xFF) + (at >> 8);
-            tape.Add(Data);
-            tape.Add((byte)block.Length);
-            tape.Add((byte)at);
-            tape.Add((byte)(at >> 8));
-            foreach (byte value in block)
-            {
-                tape.Add(value);
-                sum += value;
-            }
+        return [.. new byte[LeaderLength], Sync, .. Write(name, [(address, bytes.ToArray())], entry)];
+    }
 
-            tape.Add((byte)sum);
+    /// <summary>
+    ///  Writes what follows a tape's leader and sync byte.
+    /// </summary>
+    /// <param name="name">The name, 1 to 6 ASCII characters.</param>
+    /// <param name="blocks">The bytes that load, and where.</param>
+    /// <param name="entry">Where the program starts.</param>
+    /// <returns>The bytes.</returns>
+    internal static byte[] Write(string name, IReadOnlyList<(int Address, byte[] Bytes)> blocks, int entry)
+    {
+        List<byte> tape = [Header, .. name.PadRight(NameLength).Select(character => (byte)character)];
+        foreach ((int address, byte[] bytes) in blocks)
+        {
+            for (int offset = 0; offset < bytes.Length; offset += BlockSize)
+            {
+                ReadOnlySpan<byte> block = bytes.AsSpan(offset, Math.Min(BlockSize, bytes.Length - offset));
+                int at = (address + offset) & 0xFFFF;
+                int sum = (at & 0xFF) + (at >> 8);
+                tape.Add(Data);
+                tape.Add((byte)block.Length);
+                tape.Add((byte)at);
+                tape.Add((byte)(at >> 8));
+                foreach (byte value in block)
+                {
+                    tape.Add(value);
+                    sum += value;
+                }
+
+                tape.Add((byte)sum);
+            }
         }
 
         tape.Add(End);

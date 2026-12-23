@@ -94,7 +94,8 @@ internal static class CodeListing
             "ProDOS" or "SOS" when file.TypeCode == ProDosSystemFile => ("Rockwell65C02", "65C02"),
             "ProDOS" when file.TypeCode != SosSystemFile => ("Rockwell65C02", "65C02"),
             "ProDOS" or "DOS 3.2" or "DOS 3.3" or "SOS" or "Acorn DFS" => ("Mos6502", "6502"),
-            "RS-DOS" => ("M6809", "6809"),
+            _ when FilePreview.IsRsDos(fileSystem) => ("M6809", "6809"),
+            "TRS-80 Level I tape" => ("Z80", "Z80"),
             "CP/M (Altair)" => ("I8080", "8080"),
             _ when FilePreview.IsCommodore(fileSystem) => ("Mos6502", "6502"),
             _ when FilePreview.IsCpm(fileSystem) => ("Z80", "Z80"),
@@ -112,7 +113,11 @@ internal static class CodeListing
         MediaFile file,
         byte[] contents)
     {
-        if (fileSystem == "RS-DOS" && MachineLanguage(contents) is { } program) { return program; }
+        if (FilePreview.IsRsDos(fileSystem) && MachineLanguage(contents) is { } program)
+        {
+            return program;
+        }
+
         if (TextConversion.FamilyOf(fileSystem) is TextFamily.Ldos or TextFamily.Trsdos6)
         {
             try

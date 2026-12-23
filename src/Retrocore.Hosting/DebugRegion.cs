@@ -17,7 +17,7 @@ namespace Retrocore.Hosting;
 /// <param name="Detail">
 ///  Where an offset in the region is, such as <c>row 3, column 12</c> on a text screen, or null for none.
 /// </param>
-internal sealed record DebugRegion(string Name, ushort Start, int Length, string Kind, Func<int, string?>? Detail = null)
+internal sealed record DebugRegion(string Name, int Start, int Length, string Kind, Func<int, string?>? Detail = null)
 {
     /// <summary>
     ///  Gets whether the region holds an address.

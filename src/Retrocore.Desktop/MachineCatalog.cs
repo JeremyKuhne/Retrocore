@@ -181,8 +181,8 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_adamSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
-    // The TI-99/4A's and 99/4QI's video standard, their expansion box with its 32K memory expansion, its disk controller, its RS232 card and its
-    // P-Code card, the Speech Synthesizer, and its sound.
+    // The TI-99/4A's and 99/4QI's video standard, and theirs and the 99/4's expansion box with its 32K memory expansion,
+    // its disk controller, its RS232 card and its P-Code card, the Speech Synthesizer, and sound.
     private static readonly MachineChoice s_ti99Video = new("video", "Video",
         [new("NTSC", "ntsc", "The TMS9918A at 60 Hz"), new("PAL", "pal", "The TMS9929A at 50 Hz")], "ntsc");
 
@@ -786,6 +786,10 @@ internal static class MachineCatalog
         new("alto", "Xerox Alto II",
             "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and Diablo disk drives",
             Options(("machine", "alto")), [s_altoDrives, s_altoTridents, s_altoControlStore, s_altoEthernet, s_altoBoot, s_altoPrinter]),
+        new("alto1", "Xerox Alto I",
+            "The Alto of 1973: microcoded, a 170 ns cycle, 64K words, the Alto II's screen, mouse, keyboard and disk drives",
+            Options(("machine", "alto"), ("model", "alto1")),
+            [s_altoDrives, s_altoTridents, s_altoEthernet, s_altoBoot, s_altoPrinter]),
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
             Options(("machine", "ti99-4a")),
@@ -794,6 +798,10 @@ internal static class MachineCatalog
             "The TI-99/4A of 1983, whose menu leaves out cartridges of ROM alone",
             Options(("machine", "ti99-4a"), ("model", "99-4qi")),
             [s_ti99Video, s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
+        new("ti99-4", "TI-99/4",
+            "The first of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator, from MAME's ti99_4 set",
+            Options(("machine", "ti99-4a"), ("model", "99-4")),
+            [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13", "2mg", "hdv"];
@@ -886,8 +894,10 @@ internal static class MachineCatalog
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
         ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
         ["alto"] = new(["dsk", "dsk44"], [], [], []),
+        ["alto1"] = new(["dsk", "dsk44"], [], [], []),
         ["ti99-4a"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
         ["ti99-4qi"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
+        ["ti99-4"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
     };
 
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.
@@ -906,6 +916,7 @@ internal static class MachineCatalog
         ["ti99-4a"] = new() { ["99-4a"] = "" },
         ["atarist"] = new() { ["st"] = "" },
         ["kaypro2"] = new() { ["2"] = "", ["kaypro2"] = "", ["kaypro4"] = "4" },
+        ["alto"] = new() { ["alto2"] = "" },
         ["trs80-model3"] = new()
         {
             [""] = "3",

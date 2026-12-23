@@ -155,8 +155,7 @@ internal sealed partial class Apple2gsDebugTarget
     public override (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0x0000, 0x100);
 
     /// <inheritdoc/>
-    public override IReadOnlyList<DebugRegion> Regions { get; } =
-        [new("Zero page", 0x0000, 0x100, "ram"), new("Stack page", 0x0100, 0x100, "ram")];
+    public override IReadOnlyList<DebugRegion> Regions => Apple2gsRegions.All;
 
     /// <inheritdoc cref="IDeviceService.Requests"/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
@@ -220,6 +219,12 @@ internal sealed partial class Apple2gsDebugTarget
                 Insert(drive, ImagePath());
                 break;
             case (Apple2gsFloppyDrive drive, "writeProtect"):
+                drive.SetWriteProtected(WriteProtected());
+                break;
+            case (Apple2Disk35Drive drive, "insert"):
+                Apple2Loader.Insert(drive, ImagePath());
+                break;
+            case (Apple2Disk35Drive drive, "writeProtect"):
                 drive.SetWriteProtected(WriteProtected());
                 break;
             case (Apple2FloppyDrive drive, "insert"):

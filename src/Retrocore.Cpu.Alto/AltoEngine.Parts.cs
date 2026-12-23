@@ -87,17 +87,19 @@ public sealed partial class AltoEngine<THost>
 
     /// <summary>
     ///  <c>ACSOURCE</c>'s dispatch on IR (section 3.4): the complement of the SH field for an arithmetic instruction,
-    ///  otherwise the dispatch PROM's, which sends the S group's IR[3-7] = 1, 3 and 4 to 16B rather than the table's
-    ///  5, 6 and 7 (<see cref="AltoControlProms"/>).
+    ///  otherwise the dispatch PROM's. The Alto I's gives the table's values; the Alto II's sends the S group's
+    ///  IR[3-7] = 1, 3 and 4 to 16B rather than the table's 5, 6 and 7 (<see cref="AltoControlProms"/>).
     /// </summary>
     private int AcSourceDispatch() => (_ir & 0x8000) != 0
         ? ((_ir >> 6) & 3) ^ 3
-        : AltoControlProms.DispatchBuiltIn(acSource: true, _ir);
+        : _altoI
+            ? AltoControlProms.AltoIAcSourceDispatchBuiltIn(_ir)
+            : AltoControlProms.DispatchBuiltIn(acSource: true, _ir);
 
     /// <summary>
-    ///  Starts a memory reference. True memory is read now, both words, so that the reference's fetches return what
-    ///  was there before its stores (section 2.3's double-word exchange); a refresh (<c>MAR&lt;-</c> with RSELECT 37B)
-    ///  reads nothing.
+    ///  Starts a memory reference. The Alto II's true memory is read now, both words, so that the reference's fetches
+    ///  return what was there before its stores (section 2.3's double-word exchange); a refresh (<c>MAR&lt;-</c> with
+    ///  RSELECT 37B) reads nothing. The Alto I reads its memory at each fetch.
     /// </summary>
     private void StartMemoryReference(int task, ushort address, bool extended, bool refresh)
     {
@@ -106,7 +108,7 @@ public sealed partial class AltoEngine<THost>
         _memoryExtended = extended;
         _memoryCycle = 1;
         _otherWord = false;
-        if (!refresh && address < IoPage)
+        if (!refresh && !_altoI && address < IoPage)
         {
             _firstWord = _host.ReadMemory(task, address, extended);
             _secondWord = _host.ReadMemory(task, (ushort)(address ^ 1), extended);
@@ -115,9 +117,15 @@ public sealed partial class AltoEngine<THost>
 
     /// <summary>
     ///  Reads <c>&lt;-MD</c>: the word at MAR, or at MAR XOR 1 after an odd number of the reference's stores and fetches.
+    ///  On the Alto I the cycle picks the word.
     /// </summary>
     private ushort ReadMemoryData()
     {
+        if (_altoI)
+        {
+            return ReadAltoIMemoryData();
+        }
+
         if (_mar >= IoPage)
         {
             return _host.ReadMemory(_memoryTask, _mar, _memoryExtended);
@@ -125,6 +133,38 @@ public sealed partial class AltoEngine<THost>
 
         return _otherWord ? _secondWord : _firstWord;
     }
+
+    /// <summary>
+    ///  Reads <c>&lt;-MD</c> on the Alto I. For an even address, that word's drivers are on in cycle 5 alone and the
+    ///  odd word's in cycle 6 alone; for an odd one, the odd word's are on whenever the reference fetches. An I/O
+    ///  register drives the bus as long as MAR has its address.
+    /// </summary>
+    private ushort ReadAltoIMemoryData()
+    {
+        ushort address = _mar;
+        if (address < IoPage && _memoryCycle > AltoIDataCycle)
+        {
+            if (_memoryCycle > AltoIDataCycle + 1 && (address & 1) == 0)
+            {
+                return 0;
+            }
+
+            address |= 1;
+        }
+
+        return _host.ReadMemory(_memoryTask, address, extended: false);
+    }
+
+    /// <summary>
+    ///  Gets the address that a store on the Alto I writes in this cycle: MAR's in cycle 5, the odd one of its pair in
+    ///  cycle 6, or <see langword="null"/> once the pulses that write have passed.
+    /// </summary>
+    private ushort? AltoIWordAddress() => _memoryCycle switch
+    {
+        <= AltoIDataCycle => _mar,
+        AltoIDataCycle + 1 when _mar < IoPage => (ushort)(_mar | 1),
+        _ => null,
+    };
 
     private AltoMicroinstruction Fetch(AltoMicrocodeBank bank, int address) =>
         bank == AltoMicrocodeBank.Rom0 ? new(_rom0[address]) : FetchOther(bank, address);

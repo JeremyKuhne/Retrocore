@@ -20,6 +20,7 @@ internal sealed partial class Apple2gsDebugTarget
     private const string ProFileCard = "proFile";
     private const string BlockControllerCard = "blockController";
     private const string DiskIICard = "diskII";
+    private const string SuperDriveCard = "superDrive";
 
     // The most of the machine's time that a second machine takes to write the standard settings in its battery RAM.
     private const int SettingsSeconds = 5;
@@ -32,6 +33,9 @@ internal sealed partial class Apple2gsDebugTarget
 
     // The sectors a track has with each Disk II card's ROMs, by slot.
     private readonly Dictionary<int, int> _diskSectors = [];
+
+    // The 3.5 controller's EPROM, built from the SDK's source the first time a card needs it.
+    private byte[]? _superDriveRom;
 
     // Builds another machine with this one's ROMs, or null when the target has none to build it from.
     private Func<Apple2gsMachine>? _another;
@@ -55,6 +59,10 @@ internal sealed partial class Apple2gsDebugTarget
                 break;
             case "addProFile" when Slots.IsFree(slot):
                 Slots.InstallProFile(slot);
+                break;
+            case "addSuperDrive" when Slots.IsFree(slot):
+                _superDriveRom ??= SdkModules.AssembleSuperDrive().Sections[0].Bytes.ToArray();
+                Slots.InstallSuperDrive(slot, _superDriveRom);
                 break;
             case "removeCard" when slot != 0 && CardIn(slot) is not (EmptySlot or BlockControllerCard):
                 Slots.Remove(slot);
@@ -87,6 +95,7 @@ internal sealed partial class Apple2gsDebugTarget
             {
                 MockingboardCard => "addMockingboard",
                 ProFileCard => "addProFile",
+                SuperDriveCard => "addSuperDrive",
                 DiskIICard + "16" or DiskIICard + "13" => "addDiskII",
                 EmptySlot or BlockControllerCard => "",
                 _ => null
@@ -116,6 +125,7 @@ internal sealed partial class Apple2gsDebugTarget
         null => EmptySlot,
         Mockingboard => MockingboardCard,
         Apple2ProFileCard => ProFileCard,
+        Apple2SuperDriveCard => SuperDriveCard,
         RetrocoreBlockController => BlockControllerCard,
         _ => $"{DiskIICard}{_diskSectors[slot]}"
     };
@@ -128,7 +138,8 @@ internal sealed partial class Apple2gsDebugTarget
         {
             null => HardwareRow.Empty(
                 slot,
-                $"Add Card puts a Disk II controller, a Mockingboard or a ProFile card here, in place of {BuiltIn(slot)}.",
+                "Add Card puts a Disk II controller, a Mockingboard, a ProFile card or a 3.5 controller here, in place of "
+                    + $"{BuiltIn(slot)}.",
                 free: true),
             RetrocoreBlockController storage => new(
                 id,
@@ -152,6 +163,15 @@ internal sealed partial class Apple2gsDebugTarget
                     + ".po or .hdv image of up to 65535 blocks. The launch's proFiles puts it in; Remove Card takes it "
                     + $"out. {SettingNote}",
                 [card.Drive.Id],
+                ["removeCard"]),
+            Apple2SuperDriveCard card => new(
+                id,
+                label,
+                "3.5 controller, Apple's firmware",
+                "Apple's Apple II 3.5 Disk Controller Card, with Apple's firmware on its own 65C02 and two SuperDrives, which "
+                    + "take 400K, 800K, 720K and 1440K disks. Remove Card takes it out and ejects its disks. "
+                    + SettingNote,
+                [.. card.Drives.Select(drive => drive.Id)],
                 ["removeCard"]),
             _ => new(
                 id,

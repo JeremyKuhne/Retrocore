@@ -835,8 +835,8 @@ const colecoSound: MachineChoice = {
     default: "speaker"
 };
 
-// The TI-99/4A's and 99/4QI's choices: the video standard, the expansion box with its 32K memory expansion, its disk controller, its RS232 card and
-// its P-Code card, the Speech Synthesizer, and its sound.
+// The TI-99/4A's and 99/4QI's video standard, and theirs and the 99/4's choices: the expansion box with its 32K memory
+// expansion, its disk controller, its RS232 card and its P-Code card, the Speech Synthesizer, and sound.
 const ti99Video: MachineChoice = {
     option: "video",
     label: "Video",
@@ -2154,6 +2154,19 @@ export const machines: readonly Machine[] = [
         programs: false,
         choices: [altoDrives, altoTridents, altoControlStore, altoEthernet, altoBoot, altoPrinter]
     },
+    // The Alto I has its own ROM0, from the SDK's source, and no other control store.
+    {
+        id: "alto1",
+        label: "Xerox Alto I",
+        detail: "The Alto of 1973: microcoded, a 170 ns cycle, 64K words, the Alto II's screen, mouse, keyboard and disk drives",
+        configuration: { machine: "alto", model: "alto1" },
+        diskFormats: ["dsk", "dsk44"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        programs: false,
+        choices: [altoDrives, altoTridents, altoEthernet, altoBoot, altoPrinter]
+    },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
     // cache's ti99-roms/extract), else the SDK's build of them. A cartridge, a standard, paged or Mini Memory .rpk or a
     // ROM image from >6000 (8 KB), goes in the cartridge port, a .wav tape in CS1, a sector dump or DMK disk in DSK1 of
@@ -2187,6 +2200,22 @@ export const machines: readonly Machine[] = [
         basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
         dos: false,
         choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
+    },
+    // The 99/4 needs MAME's ti99_4 set, as the SDK has no source for its ROMs. The debugger can't run a BASIC file in its
+    // TI BASIC, and no project targets it.
+    {
+        id: "ti99-4",
+        label: "TI-99/4",
+        detail: "The first of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator, from MAME's ti99_4 set",
+        configuration: { machine: "ti99-4a", model: "99-4" },
+        diskFormats: ["dsk", "dmk"],
+        tapeFormats: ["wav"],
+        tapeOption: "cassette1",
+        cartridgeFormats: ["rpk", "bin"],
+        basicDialects: [],
+        dos: false,
+        programs: false,
+        choices: [ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
     }
 ];
 
@@ -2218,6 +2247,7 @@ const models: Record<string, Record<string, string>> = {
     "ti99-4a": { "99-4a": "" },
     atarist: { st: "" },
     kaypro2: { "2": "", kaypro2: "", kaypro4: "4" },
+    alto: { alto2: "" },
     "trs80-model3": { "": "3", III: "3", model3: "3", model4: "4", "4P": "4p", model4p: "4p" },
     "trs80-model2": { "": "2", II: "2", model2: "2", model12: "12", "16b": "16", "6000": "16", model16: "16" },
     "trs80-model100": { "": "100", m100: "100", model100: "100", t102: "102", tandy102: "102" }

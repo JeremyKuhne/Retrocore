@@ -7,7 +7,7 @@ using Retrocore.Cpu.Alto;
 namespace Retrocore.Machines.Alto;
 
 /// <summary>
-///  The Alto II: the microcoded processor running the SDK's ROMs, and its memory.
+///  The Alto, an Alto II or an Alto I: the microcoded processor running the SDK's ROMs, and its memory.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -22,28 +22,46 @@ namespace Retrocore.Machines.Alto;
 ///   and the Orbit (<see cref="AltoOrbit"/>) with its Dover printer when it is asked for.
 ///  </para>
 ///  <para>
-///   The control store is the 2K ROM configuration unless the machine is made with another: ROM0, ROM1 with the Mesa
-///   emulator, and 1K of RAM. The ROMs and the constant ROM are assembled from the SDK's source.
+///   The Alto II's control store is the 2K ROM configuration unless the machine is made with another: ROM0, ROM1 with
+///   the Mesa emulator, and 1K of RAM. The ROMs and the constant ROM are assembled from the SDK's source.
+///  </para>
+///  <para>
+///   The Alto I (<see cref="AltoModel.AltoI"/>) has its own ROM0, 1K of RAM and 64K words of memory, and the devices
+///   are the same. Its refresh task's microcode never blocks: the memory interface ends the wakeup when it does the
+///   refresh cycle (sheet 1 of the interface, page 65 of the plans repository's <c>AltoI_Schematics.pdf</c>).
 ///  </para>
 /// </remarks>
 public sealed partial class AltoMachine : IAltoEngineHost
 {
+    // MAR<- with this register refreshes the memory (section 2.3).
+    private const int RefreshRegister = 0x1F;
+
     private static readonly Lazy<(uint[] Rom0, ushort[] Constants, int EmulatorStart)> s_sdkMicrocode =
-        new(AssembleSdkMicrocode);
+        new(() => AssembleSdkMicrocode(AltoModel.AltoII));
+
+    private static readonly Lazy<(uint[] Rom0, ushort[] Constants, int EmulatorStart)> s_altoIMicrocode =
+        new(() => AssembleSdkMicrocode(AltoModel.AltoI));
 
     private static readonly Lazy<uint[]> s_sdkRom1 = new(AssembleSdkRom1);
 
+    private readonly bool _altoI;
     private bool _expectSecondWord;
     private bool _bootRequested;
 
     /// <summary>
     ///  Creates the machine and boots it.
     /// </summary>
-    /// <param name="extendedMemory">Whether the extended memory option is fitted, as on the Alto II XM.</param>
+    /// <param name="extendedMemory">
+    ///  Whether the extended memory option is fitted, as on the Alto II XM, or <see langword="null"/> for the model's
+    ///  usual memory: with it on the Alto II, without it on the Alto I, which can't have it.
+    /// </param>
     /// <param name="diskModel">
     ///  The model of the disk drives, or <see langword="null"/> for the packs' model (<see cref="AltoDiskController"/>).
     /// </param>
-    /// <param name="controlStore">The control store's configuration; only the 2K ROM has ROM1.</param>
+    /// <param name="controlStore">
+    ///  The control store's configuration, or <see langword="null"/> for the model's: the 2K ROM, which alone has ROM1,
+    ///  on the Alto II, and the 1K RAM, its only one, on the Alto I.
+    /// </param>
     /// <param name="hostAddress">
     ///  The Ethernet board's host address, 1 to 254, or <see langword="null"/> for a machine without the board.
     /// </param>
@@ -51,14 +69,18 @@ public sealed partial class AltoMachine : IAltoEngineHost
     ///  The Trident drives, up to 8, or 0 for a machine without the Trident controller.
     /// </param>
     /// <param name="doverPrinter">Whether the machine has the Orbit, with a Dover printer on it.</param>
+    /// <param name="model">The model, the Alto II if it isn't given.</param>
+    /// <exception cref="ArgumentException">The Alto I is given an option that only the Alto II has.</exception>
     public AltoMachine(
-        bool extendedMemory = true,
+        bool? extendedMemory = null,
         DiabloModel? diskModel = null,
-        AltoControlStoreConfiguration controlStore = AltoControlStoreConfiguration.TwoKRom,
+        AltoControlStoreConfiguration? controlStore = null,
         int? hostAddress = null,
         int tridentDrives = 0,
-        bool doverPrinter = false)
+        bool doverPrinter = false,
+        AltoModel model = AltoModel.AltoII)
     {
+        _altoI = model == AltoModel.AltoI;
         Disk = new AltoDiskController(diskModel);
         Ethernet = hostAddress is { } address ? new AltoEthernet(address) : null;
         Trident = tridentDrives == 0 ? null : new TridentController(tridentDrives);
@@ -68,10 +90,15 @@ public sealed partial class AltoMachine : IAltoEngineHost
             Orbit = new AltoOrbit { Adapter = new RosAdapter(Dover) };
         }
 
-        Memory = new AltoMemory(extendedMemory);
-        (uint[] rom0, ushort[] constants, _) = s_sdkMicrocode.Value;
-        uint[] rom1 = controlStore == AltoControlStoreConfiguration.TwoKRom ? s_sdkRom1.Value : [];
-        Engine = new AltoEngine<AltoMachine>(controlStore, rom0, rom1, constants, this);
+        Memory = new AltoMemory(extendedMemory ?? !_altoI, model);
+        AltoControlStoreConfiguration usual = _altoI
+            ? AltoControlStoreConfiguration.OneKRam
+            : AltoControlStoreConfiguration.TwoKRom;
+
+        AltoControlStoreConfiguration configuration = controlStore ?? usual;
+        (uint[] rom0, ushort[] constants, _) = _altoI ? s_altoIMicrocode.Value : s_sdkMicrocode.Value;
+        uint[] rom1 = configuration == AltoControlStoreConfiguration.TwoKRom ? s_sdkRom1.Value : [];
+        Engine = new AltoEngine<AltoMachine>(configuration, rom0, rom1, constants, this, model);
         if (Trident is not null)
         {
             // The board says when either task runs (KTSKACT, sheet 7), which makes them the two more that a control RAM
@@ -102,7 +129,7 @@ public sealed partial class AltoMachine : IAltoEngineHost
     ///  Gets the ROM0 address of the emulator's <c>EmuStart</c>, where the emulator task starts each emulated
     ///  instruction: it fetches the word at PC, or at PC+1 when SKIP is set.
     /// </summary>
-    public static int EmulatorStart => s_sdkMicrocode.Value.EmulatorStart;
+    public int EmulatorStart => (_altoI ? s_altoIMicrocode : s_sdkMicrocode).Value.EmulatorStart;
 
     /// <summary>
     ///  Gets the processor.
@@ -198,17 +225,24 @@ public sealed partial class AltoMachine : IAltoEngineHost
     public void Step()
     {
         int task = Engine.InstructionTask;
+        AltoMicroinstruction instruction = Engine.Instruction;
+        bool refreshes = _altoI
+            && instruction.Function1 == AltoFunction1.LoadMar
+            && instruction.RSelect == RefreshRegister;
+
         Display.BeginCycle(task);
         if (Ethernet is { } ethernet)
         {
             ethernet.BeginCycle(task);
             Engine.Step();
+            EndRefresh(refreshes);
             Display.EndCycle();
             ethernet.EndCycle(Display.RefreshPulse);
         }
         else
         {
             Engine.Step();
+            EndRefresh(refreshes);
             Display.EndCycle();
         }
 
@@ -222,11 +256,20 @@ public sealed partial class AltoMachine : IAltoEngineHost
         }
     }
 
+    // The Alto I's refresh cycle, once the memory takes it, ends the wakeup that asked for it.
+    private void EndRefresh(bool refreshes)
+    {
+        if (refreshes && !Engine.Suspended)
+        {
+            Display.EndRefreshWakeup();
+        }
+    }
+
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The processor reads both words of a reference to true memory as MAR is loaded, its address first and then
-    ///   that address XOR 1, so the first of each pair starts the reference MEAR reports.
+    ///   The Alto II's processor reads both words of a reference to true memory as MAR is loaded, its address first and
+    ///   then that address XOR 1, so the first of each pair starts the reference MEAR reports.
     ///  </para>
     /// </remarks>
     public ushort ReadMemory(int task, ushort address, bool extended)
@@ -333,9 +376,13 @@ public sealed partial class AltoMachine : IAltoEngineHost
 
     private static bool IsDiskTask(int task) => task is AltoTasks.DiskSector or AltoTasks.DiskWord;
 
-    private static (uint[] Rom0, ushort[] Constants, int EmulatorStart) AssembleSdkMicrocode()
+    private static (uint[] Rom0, ushort[] Constants, int EmulatorStart) AssembleSdkMicrocode(
+        AltoModel model)
     {
-        AltoMicroassembly assembly = AltoSdkMicrocode.AssembleRom0();
+        AltoMicroassembly assembly = model == AltoModel.AltoI
+            ? AltoSdkMicrocode.AssembleAltoIRom0()
+            : AltoSdkMicrocode.AssembleRom0();
+
         if (!assembly.Succeeded)
         {
             throw new InvalidOperationException(
@@ -343,7 +390,7 @@ public sealed partial class AltoMachine : IAltoEngineHost
         }
 
         return (
-            AltoSdkMicrocode.RomImage(assembly),
+            AltoSdkMicrocode.RomImage(assembly, model),
             AltoSdkMicrocode.ConstantImage(assembly),
             assembly.Labels["EmuStart"]);
     }

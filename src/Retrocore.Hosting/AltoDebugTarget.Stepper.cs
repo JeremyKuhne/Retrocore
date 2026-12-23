@@ -49,7 +49,7 @@ internal sealed partial class AltoDebugTarget
         public EmulatorStepper(AltoMachine machine)
         {
             _machine = machine;
-            _start = AltoMachine.EmulatorStart;
+            _start = machine.EmulatorStart;
         }
 
         /// <inheritdoc/>

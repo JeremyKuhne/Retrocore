@@ -76,7 +76,7 @@ START_GAP = 7
 LEAST_GAP = 4
 
 ;; How many bytes went by after a track's end up to its first sector's address, together with what <FindAddress> has
-;; left of its limit, if that is <ADDRESS_BYTES>. But it is <NEW_ADDRESS_BYTES> here for a <START_GAP> of up to 8, as
+;; left of its limit, if that is <ADDRESS_BYTES>. But it is <NEW_ADDRESS_BYTES> here for a gap of up to 8 groups, as
 ;; <FormatTrack> doesn't give it the drive, so the gap comes out some 6 groups too long.
 GAP_LIMIT = 1504
 

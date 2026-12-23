@@ -5,8 +5,8 @@
 ;; numbers of 80 bits (<Extended>). <Elems68K> goes to <ElementaryPackage>. All the arithmetic is done by
 ;; <FloatingPointPackage>.
 ;;
-;; A result replaces an operand, but for interest, where X is only the place for it. The package keeps to the rules of
-;; the arithmetic: a result that isn't a number has a code that says which function it is from, and the flags of
+;; A result replaces an operand, but for interest, where X only takes the result. The package keeps to the rules of the
+;; arithmetic: a result that isn't a number has a code that says which function it is from, and the flags of
 ;; <FloatState> say what went wrong. Flags from steps on the way are taken back.
 ;;
 ;; In all routines A4 is the address of the number that becomes the result, called X here; D1 and D2 are the kinds of

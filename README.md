@@ -163,7 +163,7 @@ The Lisa 2, ColecoVision and Coleco Adam are in both Start Machine catalogs. The
 sources when no dump folder is named and no complete set is cached; the ColecoVision does the same for OS7, NTSC or PAL,
 and the Adam for every chip: OS7, EOS, SmartWriter and the 6801s' firmware. The Apple IIgs, the Macintosh 128K, 512K,
 512K enhanced, Plus and SE and the Atari ST, Mega ST, STacy, STE and Mega STE are in both too, and need dumps of
-their ROMs.
+their ROMs. So are the TI-99/4A and 99/4QI, which run on dumps or the SDK's build, and the TI-99/4, which needs dumps.
 
 ## Documentation
 

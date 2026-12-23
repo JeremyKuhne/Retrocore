@@ -29,7 +29,7 @@ public sealed partial class AltoMachine : IMachine, IMachineClock, IMachineLifec
     public const int CyclesPerSecond =
         (1_000_000_000 + (AltoDiskController.NanosecondsPerCycle / 2)) / AltoDiskController.NanosecondsPerCycle;
 
-    string IMachine.Id => "alto-ii";
+    string IMachine.Id => _altoI ? "alto-i" : "alto-ii";
 
     ICpuDebugView IMachine.Cpu => Engine;
 

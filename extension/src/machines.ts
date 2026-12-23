@@ -1411,6 +1411,18 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [cocoCpu, dragonDisk, cocoSound]
     },
+    {
+        id: "dragon200e",
+        label: "Dragon 200-E",
+        detail: "A Dragon 200 with a Spanish keyboard, lowercase and accented letters",
+        configuration: { machine: "dragon", model: "dragon200e" },
+        diskFormats: ["vdk", "dsk", "jvc", "dmk"],
+        tapeFormats: ["cas", "wav"],
+        basicDialects: ["dragonbasic"],
+        cartridgeFormats: ["dgn", "rom"],
+        dos: false,
+        choices: [cocoCpu, dragonDisk, cocoSound]
+    },
     // Without dumps, the PETs build BASIC, the screen editor and the kernal from the SDK's sources. A tape starts in
     // the built-in Datasette, cassette #1, with PLAY down; a .prg goes in as the tape SAVE writes.
     {

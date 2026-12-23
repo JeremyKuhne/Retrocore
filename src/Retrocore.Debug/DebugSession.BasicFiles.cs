@@ -78,7 +78,7 @@ internal sealed partial class DebugSession
     {
         string full = Path.GetFullPath(path);
         if (BasicRuntime?.HasSource != true) { throw new InvalidOperationException(NoBasicSource); }
-        ReachPrompt();
+        ReachPrompt(BasicSource.Analyze(File.ReadAllText(full), path: full).Dialect);
         BasicDialect dialect = Basic;
         BasicFile file = Load(full);
         if (file.Source.Parse.Program is not { } program)
@@ -106,10 +106,10 @@ internal sealed partial class DebugSession
         }
     }
 
-    // Runs the machine from power-up to BASIC's prompt, pressing ENTER for the Model I's MEMORY SIZE? or 1 for
-    // the TI-99/4A's menu. BASIC's hooks are looked for as it runs, as a BASIC loaded from disk has none until it is in
-    // memory.
-    private void ReachPrompt()
+    // Runs the machine from power-up to BASIC's prompt, pressing ENTER for the Model I's MEMORY SIZE? or the number
+    // in the TI-99/4A's menu of the BASIC the launched file names. BASIC's hooks are looked for as it runs, as a BASIC
+    // loaded from disk has none until it is in memory.
+    private void ReachPrompt(BasicDialect? dialect)
     {
         ForgetBoundaries();
         ulong end = Target.MachineTicks + (ulong)(Target.MachineHertz * Interpreter.BootSeconds);
@@ -121,7 +121,7 @@ internal sealed partial class DebugSession
             // Once a second until the prompt, as the ROM may not be reading the keyboard yet.
             if (Interpreter.PressesReturnForPrompt && Target.MachineTicks >= press)
             {
-                Target.Input.Key(Interpreter.PromptKey);
+                Target.Input.Key(Interpreter.PromptKey(dialect));
                 press += (ulong)Target.MachineHertz;
             }
 

@@ -2,7 +2,7 @@
 
 Native Retrocore assembly highlighting, language features and source debugging on
 the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer and its
-Brazilian and Mexican clones, the Dragon 32, 64 and 200, the Commodore PET 2001 and 4032, the Commodore VIC-20, the
+Brazilian and Mexican clones, the Dragon 32, 64, 200 and 200-E, the Commodore PET 2001 and 4032, the Commodore VIC-20, the
 Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the Atari
 ST, Mega ST and STE, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the IMSAI 8080, the Ohio Scientific Model 400, the
 Kaypro II and 4, the Apple IIgs, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus and SE, the
@@ -176,7 +176,7 @@ machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, Ap
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, Apple-1, the TRS-80 Color Computer,
 Color Computer 2 and Color Computer 3, the CP 400, MX-1600, Color 64, CD-6809, Micro-SEP 1600 and Micro-SEP Model 3,
-the Dragon 32, Dragon 64, Tano Dragon 64 and Dragon 200, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET
+the Dragon 32, Dragon 64, Tano Dragon 64, Dragon 200 and Dragon 200-E, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET
 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model
 A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the Atari ST, Mega ST and STE, the
 MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
@@ -1435,10 +1435,10 @@ from the SDK's sources without a dump. It takes the options above but `colorBasi
 
 `"machine": "dragon"` debugs a Dragon, a Color Computer relative with a parallel printer port and,
 except on the Tano, a PAL display, in the same way. `model` is `dragon64`, the default, `dragon32`, `tano64` (the 64 for
-NTSC) or `dragon200`. It takes `cpu`, `cartridge` (a ROM image or a `.dgn` file), `autostart`, `cassette`,
+NTSC), `dragon200` or `dragon200e`, which has Spanish letters. It takes `cpu`, `cartridge` (a ROM image or a `.dgn` file), `autostart`, `cassette`,
 `fastCassette`, `sound`, on the Dragon 32 `ramKilobytes` (32 or 64), and on the Tano `artifacts`. `disks` (`.vdk`, `.dsk`,
 `.jvc` or `.dmk`) puts a disk controller in the cartridge port, whose DOS `dragonDos` or `dosRom` picks. Its
-ROMs are the SDK's sources `DragonBasic.asm` and `DragonDos.asm`, or MAME's dumps (`roms`); SuperDOS needs its dump. `basic` runs a `.dragonbasic.bas` file on the [BASIC thread](#the-basic-thread). See the [Dragon guide](../docs/Dragon.md).
+ROMs are the SDK's sources `DragonBasic.asm`, `CharacterGenerator.asm` (the 200-E's) and `DragonDos.asm`, or MAME's dumps (`roms`); SuperDOS needs its dump. `basic` runs a `.dragonbasic.bas` file on the [BASIC thread](#the-basic-thread). See the [Dragon guide](../docs/Dragon.md).
 
 ## Debugging on the ColecoVision
 
@@ -1906,8 +1906,9 @@ text: AppleSoft on the Apple II Plus, IIe and IIgs, Integer BASIC on the II, Lev
 Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BASIC on the Color Computer 1, 2 and 3, with
 Extended and Disk Extended Color BASIC's words when their ROMs are fitted and Super Extended Color BASIC's on the CoCo 3,
 the Dragon's BASIC on the Dragons, with DragonDOS's words when a disk controller is fitted,
-BBC BASIC II on the BBC Micro, Atari BASIC on the Atari, SmartBASIC on the Adam once it is loaded, and TI BASIC on the
-TI-99/4A once it is chosen from the menu. It is in three places besides the Command Palette:
+BBC BASIC II on the BBC Micro, Atari BASIC on the Atari, SmartBASIC on the Adam once it is loaded, and TI BASIC or,
+with its cartridge, TI Extended BASIC on the TI-99/4A once it is chosen from the menu. It is in three places besides the
+Command Palette:
 
 - the **BASIC program** button on the machine panel's key bar;
 - the **BASIC program** row under the machine in the Machine view, which shows the
@@ -1943,9 +1944,9 @@ character, `{$84}` for any byte, and `{{` for a brace.
 ### The BASIC thread
 
 A session running AppleSoft, Integer BASIC, Level II, Level I, Color BASIC, the Dragon's BASIC, BBC BASIC,
-Atari BASIC, SmartBASIC or TI BASIC has a **BASIC** thread beside the CPU's.
-Its call stack is the statement running, then each GOSUB in progress at the
-statement that called it; it shows **BASIC: ready** at the prompt.
+Atari BASIC, SmartBASIC, TI BASIC or TI Extended BASIC has a **BASIC** thread beside the CPU's.
+Its call stack is the statement running, then each GOSUB in progress, and each CALL of an Extended BASIC subprogram, at
+the statement that called it; it shows **BASIC: ready** at the prompt.
 
 - **Breakpoints** in the machine's program stop at a line's first statement; an
   inline breakpoint (Shift+F9) stops at a later one. Conditions are BASIC
@@ -1974,7 +1975,7 @@ statement that called it; it shows **BASIC: ready** at the prompt.
   error in a DATA item READ takes stops in the READ's line, though Level I reports it with no line.
 - **Variables:** a BASIC frame has **Variables**, **Arrays** (each expanding to its
   elements), **Functions** (DEF FN, in AppleSoft
-  and Business BASIC, and TI BASIC's DEF), **Loops** (the FOR loops in
+  and Business BASIC, and the TI BASICs' DEF), **Loops** (the FOR loops in
   progress) and **Program** (where the program, variables, arrays and strings are).
   Set Value takes a BASIC expression and writes it as BASIC stores it; a string goes
   into string space. Watches, hovers and the Debug Console evaluate BASIC
@@ -2015,6 +2016,12 @@ statement that called it; it shows **BASIC: ready** at the prompt.
   have no codes, but for I/O ERROR's two digits, and a program can't take one. A watch's results are kept to the numbers
   TI BASIC has, one too big being the biggest, as after its NUMBER TOO BIG; RND and EOF are refused in one, and a
   condition is a number, as IF's is.
+- **TI Extended BASIC** (version 110) runs from its cartridge, which a launch's `cartridge` names; `basic` then runs a
+  program in it, unless the file is TI BASIC's. A line has any number of statements between `::`, and the one right
+  after THEN or ELSE is part of the IF. In a subprogram the BASIC frame has the subprogram's variables, functions and
+  loops, and its caller's frame has the caller's; setting a parameter that shares the caller's variable changes that.
+  **Step Over** runs a CALL without stopping in its subprogram, and **Step Out** runs to the statement after the CALL.
+  An error has the code CALL ERR gives, and one that ON ERROR takes counts as handled. A main program that runs into a SUB ends there.
 
 ### BASIC files
 

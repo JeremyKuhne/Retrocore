@@ -170,8 +170,14 @@ internal sealed partial class CocoDebugTarget
         "dragon32" => CocoModel.Dragon32,
         "tano64" => CocoModel.Tano64,
         "dragon200" => CocoModel.Dragon200,
-        { } model => throw new ArgumentException($"model must be dragon32, dragon64, tano64 or dragon200, not {model}.")
+        "dragon200e" => CocoModel.Dragon200E,
+        { } model => throw new ArgumentException($"model must be dragon32, dragon64, tano64, dragon200 or dragon200e, not {model}.")
     };
+
+    /// <summary>
+    ///  Gets the letters beyond ASCII that the machine's keyboard types, by their Latin-1 codes, or null for none.
+    /// </summary>
+    internal string? SpanishLetters => _machine.Configuration.Board.IsSpanishDragon ? CocoKeyboard.SpanishLetters : null;
 
     // MAME's name for a model's set, which its folder of dumps has.
     private static string DragonSet(CocoModel model) => model switch
@@ -179,6 +185,7 @@ internal sealed partial class CocoDebugTarget
         CocoModel.Dragon32 => "dragon32",
         CocoModel.Dragon64 => "dragon64",
         CocoModel.Tano64 => "tanodr64",
+        CocoModel.Dragon200E => "dragon200e",
         _ => "dragon200"
     };
 
@@ -232,7 +239,7 @@ internal sealed partial class CocoDebugTarget
         OutputDevice printer = (_machine.Bus.Printer ?? throw new InvalidOperationException("A Dragon has a printer port.")).Device;
         List<HardwareRow> rows =
         [
-            new("model", "Dragon", ModelName, "The launch's model: dragon32, dragon64, tano64 or dragon200."),
+            new("model", "Dragon", ModelName, "The launch's model: dragon32, dragon64, tano64, dragon200 or dragon200e."),
             new(
                 "cpu",
                 "Processor",
@@ -248,7 +255,11 @@ internal sealed partial class CocoDebugTarget
             new("memory", "Memory", $"{configuration.RamBytes / 1024} KB", MemoryDetail()),
             board.HeldLines == 0
                 ? new("video", "Video", "MC6847 VDG, NTSC", "60 fields a second of 262 lines. The launch's artifacts option picks its colors.")
-                : new("video", "Video", "MC6847 VDG, PAL", "50 fields a second of 312 lines, with no artifact colors."),
+                : new(
+                    "video",
+                    "Video",
+                    board.IsSpanishDragon ? "MC6847 VDG with a character ROM, PAL" : "MC6847 VDG, PAL",
+                    "50 fields a second of 312 lines, with no artifact colors."),
             new("cassette", "Cassette", "Cassette recorder", "The cassette port, at 1500 baud.", [_machine.Cassette.Id]),
             new(
                 "cartridge",

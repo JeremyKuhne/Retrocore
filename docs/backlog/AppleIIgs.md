@@ -356,8 +356,10 @@ What is missing:
   `$FF`'s `$0000`-`$1BFF` of ROM 01 ([its log](../conversions/Apple2gsMemory.md)); `Apple2gsMemoryToolTests` calls the
   tools on the three ROMs.
 - **The sound tools' source** (phase 9): `Apple2gsSound.asm` builds bank `$FF`'s `$3E00`-`$47FF` of ROM 01 ([its
-  log](../conversions/Apple2gsSound.md)); `Apple2gsSoundToolTests` calls them on the three ROMs. The rest of the bank is
-  next: AppleTalk's code, `$1C00`-`$3DFF`.
+  log](../conversions/Apple2gsSound.md)); `Apple2gsSoundToolTests` calls them on the three ROMs.
+- **AppleTalk's source** (phase 9): `Apple2gsAppleTalk.asm` builds bank `$FF`'s `$1C00`-`$3DFF` of ROM 01 ([its
+  log](../conversions/Apple2gsAppleTalk.md)); `Apple2gsAppleTalkTests` makes most of the calls on the three ROMs. ROM
+  01's bank `$FF` is complete with it; its bank `$FE`, the rest of the Toolbox, is next.
 
 Phases 2 to 7 are complete; `Apple2gsMouseFirmwareTests` calls the mouse firmware from AppleSoft and from machine code.
 Of phase 8, names for the firmware's memory in banks `$E0` and `$E1`, and **Add Card** for the 3.5 controller with

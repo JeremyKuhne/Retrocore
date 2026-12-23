@@ -551,6 +551,7 @@ internal sealed class MachineHost : DisposableBase
             text,
             out int skipped,
             _target is BbcDebugTarget ? BbcDebugTarget.Pound : null,
+            (_target as CocoDebugTarget)?.SpanishLetters,
             tabs: _target is not Ti99DebugTarget);
 
         using (Gate())

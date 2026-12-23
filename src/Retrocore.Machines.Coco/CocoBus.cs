@@ -93,6 +93,9 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     private CocoCartridge? _packInPort;
     private CocoMultiPak? _multiPakInPort;
 
+    // The Dragon 200-E's BASIC has its keyboard in capitals until CASFLG, at $0149, is zero.
+    private bool SpanishCapitals() => _ram[LowRam(0x0149)] != 0;
+
     /// <summary>
     ///  Builds the bus for a configuration and its ROMs.
     /// </summary>
@@ -103,7 +106,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         Configuration = configuration;
         CocoBoard board = configuration.Board;
         _dragon = board.IsDragon;
-        Keyboard = new(board.DigitRowsFirst);
+        Keyboard = new(board.DigitRowsFirst, board.IsSpanishDragon ? SpanishCapitals : null);
         Cassette = new(board.TimeRate);
         Audio = new(board.TimeRate);
         if (board.ParallelPrinter)
@@ -151,7 +154,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
             _rom3 = [];
             _floating = _colorBasic[0x1FFF];
             CocoArtifactColors artifacts = board.ArtifactColors ? configuration.ArtifactColors : CocoArtifactColors.None;
-            _video = new(this, configuration.LowercaseVdg, artifacts, board.HeldLines);
+            _video = new(this, configuration.LowercaseVdg, artifacts, board.HeldLines, roms.CharacterRom);
             VideoOutput = _video;
         }
 

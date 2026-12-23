@@ -58,6 +58,11 @@ internal sealed class TiExtendedBasicDialect : TiBasicDialect
     /// </summary>
     internal const int ExpansionFreeEnd = 0x8386;
 
+    /// <summary>
+    ///  The address of a statement's first token, set as each starts, one after THEN or ELSE too (2 bytes).
+    /// </summary>
+    internal const int StatementPointer = 0x831E;
+
     // Where CONTINUE goes on from, or 0, in VDP RAM.
     private const int ExtendedContinuePlace = 0x0386;
 
@@ -113,6 +118,34 @@ internal sealed class TiExtendedBasicDialect : TiBasicDialect
     ///  </para>
     /// </remarks>
     public override bool InDirectMode(IBasicMemory memory) => memory.Read(ProgramRuns) == 0;
+
+    /// <summary>
+    ///  Tests whether a stored statement has a CALL, which can be after THEN or ELSE.
+    /// </summary>
+    /// <param name="memory">The machine's memory.</param>
+    /// <param name="address">The address of the statement's first token.</param>
+    /// <returns>Whether there is one before the statement's end.</returns>
+    internal static bool Calls(IBasicMemory memory, int address)
+    {
+        for (int at = address; at < address + byte.MaxValue; at++)
+        {
+            switch (memory.Read(at))
+            {
+                case Call:
+                    return true;
+                case 0 or Separator or TailRemark or Rem or Data or ImageText:
+                    return false;
+                case Quoted or Unquoted:
+                    at += 1 + memory.Read(at + 1);
+                    break;
+                case LineNumber:
+                    at += 2;
+                    break;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     ///  Gets Extended BASIC's words and their tokens, the commands' too, by their length, as the cartridge has them.

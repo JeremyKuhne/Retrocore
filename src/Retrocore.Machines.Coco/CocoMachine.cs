@@ -48,7 +48,8 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
         if (roms.IsCoco3 != board.HasGime
             || roms.IsDragon != board.IsDragon
             || roms.Basic64.IsEmpty == board.IsDragon64
-            || roms.HighRom.IsEmpty == board.HighRom)
+            || roms.HighRom.IsEmpty == board.HighRom
+            || roms.CharacterRom.IsEmpty == board.IsSpanishDragon)
         {
             throw new ArgumentException("The ROMs are not this model's.", nameof(roms));
         }
@@ -278,10 +279,15 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     void IAudioSource.Flush() => Bus.Audio.Flush();
 
     /// <inheritdoc/>
-    int IKeyboard.MaximumCode => 0x7F;
+    /// <remarks>
+    ///  <para>
+    ///   A Dragon takes Latin-1, for the 200-E's Spanish letters; the others have no key for them.
+    ///  </para>
+    /// </remarks>
+    int IKeyboard.MaximumCode => Configuration.Board.IsDragon ? 0xFF : 0x7F;
 
     /// <inheritdoc/>
-    bool IKeyboard.Type(int code) => code is >= 0 and <= 0x7F && Bus.Keyboard.Type((byte)code);
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 0xFF && Bus.Keyboard.Type((byte)code);
 
     /// <inheritdoc/>
     int? IKeyboard.Pending => null;

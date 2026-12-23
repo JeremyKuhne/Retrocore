@@ -26,10 +26,11 @@ internal sealed partial class Ti99DebugTarget
     {
         private bool _entered;
 
-        // Where the GPL interpreter fetches an instruction, and what it fetches as TI BASIC starts; and the console's
-        // power-up, which leaves TI BASIC. An odd address is none, before WatchGpl and WatchBasic.
+        // Where the GPL interpreter fetches an instruction, and what it fetches as TI BASIC and Extended BASIC start;
+        // and the console's power-up, which leaves them. 1 is none, before they are watched for.
         private ushort _fetch = 1;
         private ushort _basicStart = 1;
+        private ushort _extendedStart = 1;
         private ushort _powerUp = 1;
 
         /// <summary>
@@ -49,9 +50,9 @@ internal sealed partial class Ti99DebugTarget
         internal readonly ushort GplFetch => _fetch;
 
         /// <summary>
-        ///  Gets whether TI BASIC has started, and the console has not reset since.
+        ///  Gets the first instruction, in GROM, of the BASIC that has started, with no reset of the console since, or 0.
         /// </summary>
-        internal bool InBasic { get; private set; }
+        internal ushort BasicStarted { get; private set; }
 
         /// <summary>
         ///  Gets or sets the address of the next byte the GROMs give, which is one before the counter they all keep.
@@ -92,10 +93,16 @@ internal sealed partial class Ti99DebugTarget
         }
 
         /// <summary>
-        ///  Follows whether TI BASIC runs, for <see cref="InBasic"/>.
+        ///  Follows whether TI BASIC runs, for <see cref="BasicStarted"/>.
         /// </summary>
         /// <param name="start">TI BASIC's first instruction, in GROM.</param>
         internal void WatchBasic(ushort start) => _basicStart = start;
+
+        /// <summary>
+        ///  Follows whether a cartridge's Extended BASIC runs, for <see cref="BasicStarted"/>.
+        /// </summary>
+        /// <param name="start">Its first instruction, in GROM.</param>
+        internal void WatchExtendedBasic(ushort start) => _extendedStart = start;
 
         /// <inheritdoc/>
         public readonly IDebugCallStack CallStack => Calls;
@@ -192,12 +199,12 @@ internal sealed partial class Ti99DebugTarget
             if (next == _fetch)
             {
                 ushort address = GromAddress;
-                if (address == _basicStart) { InBasic = true; }
+                if (address == _basicStart || address == _extendedStart) { BasicStarted = address; }
                 Gpl?.Fetches(address);
             }
             else if (next == _powerUp)
             {
-                InBasic = false;
+                BasicStarted = 0;
                 Gpl?.Forget();
             }
         }

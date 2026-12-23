@@ -403,7 +403,8 @@ public sealed partial class BasicVariables
         if (Find(name) is { } existing) { return existing; }
         if (TiBasic)
         {
-            throw new InvalidOperationException("TI BASIC makes a variable only when RUN or a typed line names it.");
+            throw new InvalidOperationException(
+                $"{_dialect.DisplayName} makes a variable only when RUN or a typed line names it.");
         }
 
         if (IntegerBasic) { return IntegerCreate(name); }

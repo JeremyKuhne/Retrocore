@@ -174,6 +174,45 @@ public class CocoOracleTests
     }
 
     /// <summary>
+    ///  The Dragon 200-E shows its lowercase, accented and other Spanish letters as MAME's does: the same codes, from
+    ///  the same keys, in the ROM's BASIC and the 64K mode's.
+    /// </summary>
+    /// <param name="ram">Whether to start the 64K mode first.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    [TestCategory("Conformance")]
+    public void Dragon200EMatchesMame(bool ram)
+    {
+        // MAME types every letter without SHIFT, Ñ too, so the line is in lowercase, which BASIC shows and then refuses. It
+        // types the accent and its vowel as two keys, and this keyboard as one letter. Each has a second to itself, as a
+        // blink of the cursor soon after a character can lose the accent, and none is typed in the 64K mode, where an
+        // accent leaves the keyboard dead to all but vowels.
+        (double At, string Text)[] script =
+        [
+            (3, "10 FOR I=1 TO 3:PRINT I*I;SQR(I):NEXT\r"),
+            (8, ram ? "EXEC 48000\r" : "\r"),
+            (11, "RUN\r"),
+            (13, "POKE &H149,0\r"),
+            (15, "print\"abc ü ¡a? ¿b? @;+")
+        ];
+
+        (double, string)[] accented = ram ? [] : [(19, "á"), (20, "é"), (21, "í"), (22, "ó"), (23, "ú")];
+        (double, string)[] accents = ram ? [] : [(19, "'a"), (20, "'e"), (21, "'i"), (22, "'o"), (23, "'u")];
+
+        Compare(
+            "dragon200e",
+            bios: null,
+            CocoModel.Dragon200E,
+            0,
+            0,
+            [.. script, .. accented, (24, "ñ\"\r")],
+            finish: 27,
+            landmark: " 9  1.73205081",
+            oracleScript: [.. script, .. accents, (24, "Ñ\"\r")]);
+    }
+
+    /// <summary>
     ///  The Brazilian clones and the Micro-SEP Model 3 sign on, run a program and report an error as MAME's do.
     /// </summary>
     /// <param name="driver">MAME's driver.</param>
@@ -340,7 +379,7 @@ public class CocoOracleTests
         foreach ((double at, string text) in script)
         {
             machine.Run((ulong)(at * machine.Configuration.Board.ClockHertz) - machine.Processor.CycleCount);
-            foreach (char character in text) { machine.Bus.Keyboard.Type((byte)character); }
+            foreach (char character in text) { machine.Bus.Keyboard.Type((byte)character).Should().BeTrue(); }
         }
 
         machine.Run((ulong)(finish * machine.Configuration.Board.ClockHertz) - machine.Processor.CycleCount);
@@ -369,7 +408,8 @@ public class CocoOracleTests
         (double At, string Text)[] script,
         double finish,
         string landmark,
-        Func<string, string>? oracleScreen = null)
+        Func<string, string>? oracleScreen = null,
+        (double At, string Text)[]? oracleScript = null)
     {
         CocoBoard board = CocoBoard.For(model);
         string mame = board.IsDragon
@@ -384,7 +424,7 @@ public class CocoOracleTests
         };
 
         string ram = $"{kilobytes}K";
-        (byte[] oracle, _) = RunMame(mame, zips, driver, bios, ram, script, finish, disk: null);
+        (byte[] oracle, _) = RunMame(mame, zips, driver, bios, ram, oracleScript ?? script, finish, disk: null);
         CocoMachine machine = CocoMachineTests.Create(model, color, extended, kilobytes);
         Play(machine, script, finish);
 
@@ -398,6 +438,15 @@ public class CocoOracleTests
         Console.WriteLine(expected);
         expected.Should().Contain(landmark, "MAME got through the script");
         actual.Should().Be(expected);
+
+        // The codes themselves, which tell apart the characters that the text shows alike.
+        if (oracleScreen is null)
+        {
+            Codes(address => machine.Bus.Peek((ushort)address)).Should().Equal(Codes(address => oracle[address]));
+        }
+
+        byte[] Codes(Func<int, byte> read) =>
+            [.. Enumerable.Range(0x0400, 0x200).Select(address => address == cursor ? (byte)0x60 : read(address))];
 
         int start = (oracle[ProgramStart] << 8) | oracle[ProgramStart + 1];
         int end = (oracle[VariablesStart] << 8) | oracle[VariablesStart + 1];

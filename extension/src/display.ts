@@ -1049,10 +1049,11 @@ screen.addEventListener('keydown',event=>{
     }
     const special=keys[machine()]??keys['apple2'];
     // A typed character is ASCII; a special key's code can be above it, as the Kaypro II's arrows and the BBC's COPY,
-    // cursor and function keys are, so a character such as ñ cannot press f1.
+    // cursor and function keys are, so a character such as ñ cannot press f1. The Dragon 200-E has keys for ñ and other
+    // Spanish letters, by their Latin-1 codes; the other Dragons ignore them.
     const mapped=event.key in special;
     let code=mapped?special[event.key]:event.key.length===1?event.key.charCodeAt(0):-1;
-    if(code>=0&&code<(mapped?256:128)){send(code);event.preventDefault();}
+    if(code>=0&&code<(mapped||machine()==='dragon'?256:128)){send(code);event.preventDefault();}
 });
 screen.addEventListener('keyup',event=>{
     // A key held comes up though it is VS Code's by now, as P is once Shift joins Ctrl.

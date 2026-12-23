@@ -7,7 +7,7 @@ tools in the ROMs, through the Toolbox's dispatcher, and plays waves with them.
 
 Documents: the *Apple IIGS Toolbox Reference*, volume 2 (1988), chapter 21, for the functions, the parameter block and
 the errors; volume 3 (draft of 1989), chapter 47, for the sound chip's modes; the *Apple IIGS Hardware Reference*
-(1989), chapter 5, for its registers; Apple's note *Ensoniq DOC* of 1985 for what a reset leaves in the chip.
+(1989), chapter 5, for its registers; Apple's *Ensoniq DOC ERS* (June 1986) for what a reset leaves in the chip.
 
 ## Decisions
 
@@ -25,25 +25,26 @@ What differs from the reference:
   does so after the sound has ended too: the generator stays in use, and its bit in `FFSoundStatus` stays 1, until
   `FFStopSound`.
 - `FFSoundDoneStatus` gives `$FFFF` when the generator has stopped and 0 when it plays, as volume 3 corrects volume 2.
-- `FFStartSound` can give `$0817` too, when there is no handler for the sound chip's interrupts. Starting the tools sets
-  one.
+- A wave of 0 pages is one without pages, and not one of 65,536 as volume 3 has it.
 - `GetSoundVolume` sets the low byte of its result alone.
 
 Bugs:
 
-- `FFStopSound` for several generators frees only the last that it stops, the one with the lowest number. For the
-  others it writes its zeros in the wrong place of bank 0: the high byte of X comes from the mask. ROM 00 also loses
-  the number of the generator after the first one, so it does not stop the rest. ROM 03 has it right.
-- `FFStopSound` adds the byte at `$20` of the tools' page, and not `$20`, to find the pitch's high byte. So that byte
-  stays, and with generator 2 in use the zeros go to the second oscillator's pitch, or to its wave's address. ROM 00
+- `FFStopSound` for several generators leaves one in use when it also stops another of the 8 below it. Its zeros go to
+  the wrong place of bank 0 then: the high byte of X comes from the mask. The generator with the lowest number is always
+  freed. ROM 00 also loses the number of the generator after the first one, so it does not stop the rest. ROM 03 frees
+  them all.
+- `FFStopSound` adds the byte at `$20` of the tools' page, and not `$20`, to find the pitch's high byte. So the
+  pitch's high byte stays, and with generator 2 in use the zeros go to the second oscillator's pitch, or to its wave's address. ROM 00
   does not touch the pitches.
-- It stops the oscillators with their mode as it was. In swap mode, stopping one of a pair starts the other, so after it
+- It stops both oscillators in the mode of the first. In swap mode, stopping one of a pair starts the other, so after it
   the first oscillator plays on, with a volume of 0. ROM 03 changes the mode.
 - When a wave ends in the second half of the buffer at its start, and no wave follows it, the second oscillator gets no
   pitch, volume or address. It plays that half with those of the sound before it. When there was none, its pitch is 0:
   the half never ends, and `FFSoundDoneStatus` stays 0. ROMs 00 and 03 do so too.
-- When one short wave follows another, the generator starts as the one before it did: after a wave that fits in half a
-  buffer the first oscillator does not start the second. ROM 00 does so too; ROM 03 has it right.
+- When a wave that fits in half the buffer has another after it, the generator starts as the last one without such a
+  second wave did. If that one had a single oscillator, on whichever generator, the first oscillator does not start the
+  second here. ROM 00 does so too; ROM 03 has it right.
 - The interrupt handler sets up an oscillator again after a new wave starts, by the parameter block that was read last.
   When another generator has read one since, the oscillator gets that one's pitch, volume and size.
 - `SoundBootInit` counts the bytes of the sound RAM with X as the dispatcher left it, `$0108`, so the last `$0108` bytes

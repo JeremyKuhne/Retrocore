@@ -16,8 +16,8 @@ SoundRoutines:
     .dword FIRMWARE_BANK + GeneratorBlocks
     .dword FIRMWARE_BANK + StopAddressStep
 
-;; Reads a register of the sound chip. A program calls it by <SoundRoutines>, as the others up to <StopAddressStep>.
-;; <SoundData> gives what the read before it asked for, so it reads twice.
+;; Reads a register of the sound chip. A program calls it by <SoundRoutines>. <SoundData> gives what the read before it
+;; asked for, so it reads twice.
 ;; In: X = the register
 ;; Out: A = the byte
 ;; Entry:

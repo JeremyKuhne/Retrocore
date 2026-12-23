@@ -1,7 +1,8 @@
 ; retrocore: style=strict
-;; The functions that start and stop generators, and those that tell about them ($425B-$4615).
+;; The functions that start and stop generators, and most of those that tell about them ($425B-$4615).
 
-;; FFStopSound: stops generators and frees them. A generator that is not in <ActiveGenerators> is left alone.
+;; FFStopSound: stops generators and frees them, but one stays in use when it also has to stop another of the 8
+;; generators below it. A generator that is not in <ActiveGenerators> is left alone.
 ;; The stack has a bit for each generator to stop.
 ;; Out: A = 0, carry = clear
 .proc StopGenerators
@@ -79,8 +80,8 @@
     dec a
     bne Wait
 
-    ; Stops both oscillators, without an interrupt. They stay in swap mode, so stopping the second starts the first
-    ; again.
+    ; Stops both oscillators, without an interrupt. Both get the first one's mode. In swap mode, stopping the second
+    ; starts the first again.
     lda 1,s
     clc
     adc #SOUND_CHIP_CONTROLS
@@ -102,7 +103,8 @@
     inc a:SoundAddress
     sta l:SLOW_BANK + SoundData
 
-    ; Frees the generator.
+    ; Frees the generator. X gets the high byte of A too, which is still that of <StoppingGenerators>: when it is not 0,
+    ; the zeros go to another place.
     lda ToolsStarted
     beq NextGenerator
     phx

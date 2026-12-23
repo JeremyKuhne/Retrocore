@@ -144,7 +144,7 @@ ParameterNext = 12
 ;; The offset of the volume, a word. 0 leaves the volume as it was.
 ParameterVolume = 16
 
-;; The bits of <ParameterSize> that count.
+;; The bits of <ParameterSize> with the number. The sound chip's register gets the others too.
 SIZE_NUMBER = %00000111
 
 ; The end of the tools' page: what the routines work with.
@@ -164,7 +164,8 @@ GeneratorBlock = $F7
 ;; The pages of the half of the buffer that are left, a word.
 PagesLeft = $F8
 
-;; $FF for a wave that one oscillator plays alone, and otherwise 0.
+;; $FF for a wave that one oscillator plays alone, and 0 for one that both play. When another wave follows in the second
+;; half, <LoadWave> leaves it as it was for the last wave of any generator.
 OneOscillator = $FA
 
 ;; The bits of the control register that stay for a wave with one oscillator: the swap mode turns into the one that
@@ -256,7 +257,7 @@ TOOL_SET_SOUND_HANDLER = $1208
 
 ; The errors.
 
-;; The high byte of this set's errors.
+;; The number of this tool set, in the high byte of its errors.
 SOUND_ERRORS = $0800
 
 ;; There is no sound chip.

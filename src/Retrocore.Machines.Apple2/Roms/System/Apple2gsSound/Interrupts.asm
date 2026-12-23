@@ -1,5 +1,6 @@
 ; retrocore: style=strict
-;; The interrupts of the sound chip, and the refill of the generators' buffers ($4616-$47FF).
+;; The interrupts of the sound chip, the refill of the generators' buffers, and the function that tells whether one
+;; plays ($4616-$47FF).
 
 ;; The handler of the sound chip's interrupts, for the time that the tools are started. It goes on for as long as an
 ;; oscillator has one.
@@ -122,7 +123,8 @@
     jsr FillBuffer
     bra Return
 
-    ;; The last pages have been played: stops the oscillator.
+    ;; The wave has no pages for this half: the oscillator stays stopped. When the last pages were in the other half,
+    ;; the other oscillator plays them now.
     EndWave:
     sep #%00100000
     lda #OSCILLATOR_HALTED

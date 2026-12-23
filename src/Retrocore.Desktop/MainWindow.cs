@@ -1081,6 +1081,7 @@ internal sealed class MainWindow : Window
                 Clear();
                 break;
             case "altair":
+            case "imsai":
                 Code("Esc", 27, "Escape (Esc)");
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 Clear();
@@ -1183,7 +1184,7 @@ internal sealed class MainWindow : Window
                 "trs80-model100" => "F1–F8: function keys · Pause: Pause · Grph/Code/Num latch for next key · Ctrl+F12: Reset",
                 "apple3" => "Ctrl+Letter: control char · Left/Right Alt: Open/Solid Apple · Ctrl+F12: Control-Reset",
                 "apple1" => "Backspace: _ · Esc: Esc · Ctrl+F12: Reset · Uppercase only",
-                "altair" or "osi400" => "Ctrl+Letter: control char · Arrows: ^H/^J/^K/^L · Ctrl+F12: Reset",
+                "altair" or "imsai" or "osi400" => "Ctrl+Letter: control char · Arrows: ^H/^J/^K/^L · Ctrl+F12: Reset",
                 "vic20" => "Esc: Run/Stop · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Ctrl+F12: Reset",
                 "c64" => "Esc: Run/Stop · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Joystick on: arrows or numpad move, Ctrl fires · Ctrl+F12: Reset",
                 "c128" => "Esc: Run/Stop · Tab: Tab · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Ctrl+F12: Reset",

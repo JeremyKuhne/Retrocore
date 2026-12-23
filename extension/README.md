@@ -153,7 +153,7 @@ bare, with a source file or binary program (which it doesn't offer for the 99/4)
 package or a ROM image, banked when over 8 KB) or with a `.wav` tape
 in CS1, with or without the expansion box's 32K memory card, its disk controller, its RS232 card and its P-Code card,
 and with or without the Speech Synthesizer on the console's I/O port, or with a disk in DSK1, which brings the disk controller. A
-program the debugger loads goes into the 256-byte scratchpad, or with the 32K card (a launch's `memoryExpansion`) at
+program the debugger loads goes into the 256-byte scratchpad, or with the 32K (a launch's `memoryExpansion`) at
 `>A000`-`>FFFF`. `"memoryExpansion": "16-bit"` is a console modified to hold the 32K itself, without wait states. A
 [project](#projects) with `tms9900` as its CPU targets it as `ti99-4a` or `ti99-4qi`, in the `bare` environment.
 Mini Memory's 4 KB at `>7000` is RAM the memory view can change. A launch's `disks` (TI sector dumps, `.dsk`, or DMK)

@@ -251,8 +251,9 @@ folder, an image or a drive in tabs, with the selected file's preview below.
   machine writes; **Read Again** in the menu, or Ctrl+R, does so at once. It is changed like an image, beside the
   machine: Save puts the changed disk in the drive, between two instructions. It is still the disk of its own image,
   changed, and is saved to that image in the Drives section. If the machine wrote to the disk meanwhile, Save asks
-  before it replaces that, and then offers to put the machine's back. When the drive has another image's disk by then,
-  Save asks for the first to be put back; its changes stay under **Unsaved**.
+  before it replaces that, and then offers to put the machine's back. A disk with changes that are not in the drive yet
+  stays shown, and under **Unsaved**, though the drive has another image's disk by then; it is saved once it is put
+  back.
   - A program that has a file open, or a system that keeps the directory in memory, can write old data over the change,
     so leave it to a moment when the machine does nothing with the disk.
   - A locked disk is not changed, nor one in a drive that takes a disk only as the machine starts.

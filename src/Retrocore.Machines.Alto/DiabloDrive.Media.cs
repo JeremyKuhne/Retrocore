@@ -8,8 +8,27 @@ using Retrocore.Media;
 namespace Retrocore.Machines.Alto;
 
 // The drive as a device that holds a pack: what is in it, and loading, unloading and saving it.
-public sealed partial class DiabloDrive : IDiskDrive, IMediumSlot
+public sealed partial class DiabloDrive : IDiskDrive, IMediumSlot, IBlankMediumSource
 {
+    // Both are the same format, whose size gives the model; .dsk44 is ContrAlto's extension for a Model 44's.
+    private static readonly string[] s_formats = ["dsk", "dsk44"];
+
+    private static readonly BlankMedium s_blank31 = new()
+    {
+        Id = "31",
+        Label = "Model 31 pack",
+        Description = "4,872 sectors, for CopyDisk or the operating system's Install to write",
+        Formats = ["dsk"]
+    };
+
+    private static readonly BlankMedium s_blank44 = new()
+    {
+        Id = "44",
+        Label = "Model 44 pack",
+        Description = "9,744 sectors, for CopyDisk or the operating system's Install to write",
+        Formats = s_formats
+    };
+
     private string _label = "";
     private string _format = "";
 
@@ -23,12 +42,15 @@ public sealed partial class DiabloDrive : IDiskDrive, IMediumSlot
     public DeviceInfo Info => new()
     {
         Name = $"Drive {Number}",
-        Description = "Diablo Model 31 cartridge drive",
+        Description = Model == DiabloModel.Model31
+            ? "Diablo Model 31 cartridge drive"
+            : $"Diablo Model 44, the {(IsFixed ? "fixed" : "removable")} pack",
         Controller = "the disk controller, KADR's drive bit",
-        Formats = ["dsk"],
-        SaveFormats = ["dsk"],
+        Formats = s_formats,
+        SaveFormats = s_formats,
+        Blanks = Blanks,
         Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
-        Tracks = DiabloPack.Cylinders,
+        Tracks = Model.Cylinders,
         Sides = DiabloPack.Heads
     };
 
@@ -63,9 +85,11 @@ public sealed partial class DiabloDrive : IDiskDrive, IMediumSlot
     /// <param name="label">What the host calls it, such as its file's path.</param>
     /// <param name="format">Its image format.</param>
     /// <param name="changed">Whether it has changes its image lacks.</param>
+    /// <exception cref="ArgumentException">The pack is the other model's.</exception>
     public void Insert(DiabloPack pack, string label, string format, bool changed = false)
     {
         ArgumentNullException.ThrowIfNull(pack);
+        ThrowIfNotTaken(pack);
         if (changed)
         {
             pack.MarkChanged();
@@ -137,9 +161,46 @@ public sealed partial class DiabloDrive : IDiskDrive, IMediumSlot
         }
     }
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Every word is 0, headers and labels too, until the Alto writes the pack.
+    ///  </para>
+    /// </remarks>
+    public IMedium CreateBlank(string kind, int? size)
+    {
+        if (!Info.Blanks.Any(blank => blank.Id == kind))
+        {
+            throw new ArgumentException($"{Info.Name} makes no {kind} blank.", nameof(kind));
+        }
+
+        return size is null
+            ? new DiabloPack(kind == s_blank44.Id ? DiabloModel.Model44 : DiabloModel.Model31)
+            : throw new ArgumentException("A blank pack has one size.", nameof(size));
+    }
+
+    // The blanks of the models whose packs the drive takes now, its own first.
+    private BlankMedium[] Blanks => Model == DiabloModel.Model31
+        ? _controller.Takes(this, DiabloModel.Model44) ? [s_blank31, s_blank44] : [s_blank31]
+        : _controller.Takes(this, DiabloModel.Model31) ? [s_blank44, s_blank31] : [s_blank44];
+
+    private void ThrowIfNotTaken(DiabloPack pack)
+    {
+        if (!_controller.Takes(this, pack.Model))
+        {
+            string drives = Model == DiabloModel.Model31 ? "Model 31 drives" : "a Model 44";
+            throw new ArgumentException(
+                $"This is a pack for a Diablo {pack.Model.Name}, and this Alto has {drives}"
+                    + (_controller.FollowsPacks ? ", as its other pack needs." : "."),
+                nameof(pack));
+        }
+    }
+
     private void Load(DiabloPack pack, string label, string format)
     {
+        ThrowIfNotTaken(pack);
         Eject();
+        _controller.Use(pack.Model);
         Pack = pack;
         _label = label;
         _format = format;

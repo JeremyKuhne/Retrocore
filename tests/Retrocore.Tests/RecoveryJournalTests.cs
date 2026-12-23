@@ -1392,6 +1392,46 @@ public sealed class RecoveryJournalTests
     }
 
     /// <summary>
+    ///  A Model 44's kept packs come back into a new Alto that has none, as when their images are gone, whose drives
+    ///  follow them.
+    /// </summary>
+    [TestMethod]
+    public void Model44PacksComeBackIntoEmptyDrives()
+    {
+        string id = Id();
+        AltoDiskController disk = new();
+        List<string> images = [];
+        foreach (DiabloDrive drive in disk.Drives)
+        {
+            string image = Path.Join(s_root, $"gone-{Guid.NewGuid():N}.dsk44");
+            images.Add(image);
+            DiabloPack pack = new(DiabloModel.Model44);
+            byte[] bytes = pack.ToImage();
+            File.WriteAllBytes(image, bytes);
+            drive.Insert(pack, image, DiabloPackCodec.Name);
+            MediaActions.Register(pack, image, new DiabloPackCodec(), bytes);
+            ushort[] words = new ushort[DiabloPack.ImageSectorWords - 1];
+            words[^1] = (ushort)(0x1234 + drive.Number);
+            pack.SetWords(DiabloPack.Index(405, 1, 11), words);
+        }
+
+        Stop(Open(id), disk.Drives);
+        images.ForEach(File.Delete);
+
+        AltoDiskController next = new();
+        RecoveryJournal journal = Open(id);
+        MediaActions.Recover(next.Drives, journal).Should().BeEmpty();
+        next.Model.Should().Be(DiabloModel.Model44);
+        foreach (DiabloDrive drive in next.Drives)
+        {
+            DiabloPack back = drive.Pack ?? throw new AssertFailedException($"Drive {drive.Number} is empty.");
+            back.Words(DiabloPack.Index(405, 1, 11))[^1].Should().Be((ushort)(0x1234 + drive.Number));
+        }
+
+        Stop(journal, next.Drives);
+    }
+
+    /// <summary>
     ///  A VIC-20's TAP image is kept and comes back with its codec's machine and video, so it saves as the VIC-20's
     ///  image it was, even into a Datasette whose own images are the PET's.
     /// </summary>

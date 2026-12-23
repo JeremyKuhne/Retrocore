@@ -9,7 +9,7 @@ assembler. Phase 3, the machine, is built: its memory and core (3a) run the emul
 display (3b) shows ROM0's picture, the keyboard, mouse and keyset (3c) answer, and the disk controller and Diablo
 drive (3d) boot the Executive from a Bitsavers pack, where three of Xerox's diagnostics (3e) pass; it runs in the
 debugger, Start Machine and the Desktop, with its packs as drives (3f), and its boots match ContrAlto 2's (3g), which
-completes the phase. The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a
+completes the phase. Phase 4 has the Diablo 44 and blank packs (4a). The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a
 review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](../ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
@@ -316,7 +316,8 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
 
 ### 4. Disks and software
 
-- Packs that save, a second drive, the Diablo 44, blank packs, and the Alto file system in `Retrocore.Media`.
+- Packs that save, a second drive, the Diablo 44 and blank packs (built, 4a), and the Alto file system in
+  `Retrocore.Media`.
 - Bravo, Laurel, the games, BravoX (Mesa, so ROM1), Smalltalk-76 on the XM, and Smalltalk-72's animation system, each
   to its first screen, then compared with ContrAlto 2's.
 - ROM1's Mesa microcode as SDK source, byte-identical, so the 2K ROM configuration runs from the SDK too.
@@ -703,3 +704,18 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   against sheet 16 found one fault here, fixed: once a ready drive is selected, a latch left set by the other wakes
   the disk sector task at once, not at the next sector. The runner gives ContrAlto host address 377B, which the Alto
   without an Ethernet board reads. Phase 3 is complete.
+- **Phase 4a, the second drive, blank packs and the Diablo 44** (2026-12-22): `DiabloModel` has each drive's geometry
+  and timing. The launch's `diabloModel` (Start Machine's and the Desktop's "Disk drives") picks two Model 31s or one
+  Model 44, or follows the packs, whose size gives their model: a pack of the other model put in the empty drives changes
+  them. The Model 44 has 406 cylinders a pack, figure 7's seek
+  times and a bit clock from the board's 5,000 kHz crystal (sheet 14); its removable pack is drive 0 and its fixed one
+  drive 1, under one arm, with nine track address lines and Logical Address Interlock past cylinder 407 (the Diablo
+  *Series 40* manual, 81603, section 4.2, fetched from Bitsavers). New makes a blank pack for either. Xerox's CopyDisk,
+  which goes on without the Ethernet when Swat is told to proceed, shows 203 or 406 cylinders, and copies the
+  diagnostics pack from drive 0 onto a blank in drive 1 with every sector alike, on a Model 44 with formatted, empty
+  sectors after the Model 31's to fill the pack (`AltoDiagnosticsTests.CopyDiskWritesABlankPack`). One thing the documents leave open: at figure 7's 25 ms a turn, a
+  sector is 5,208 bit cells, too short for ROM0's write of one after the 86 µs that sheet 16's one-shot holds the word
+  timing clear, and the drawings and the parts list give that one-shot the same parts for both drives. ContrAlto 2
+  times both models as a Model 31, so it doesn't settle it. The sector here is 5,500 cells, a turn 26.4 ms. The fixed
+  pack, always there on a real drive, is an image like any other, and the drive reads as not ready on that side without
+  one. Next, 4b: the Alto file system.

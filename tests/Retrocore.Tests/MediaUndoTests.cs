@@ -484,6 +484,33 @@ public sealed class MediaUndoTests
     }
 
     /// <summary>
+    ///  A kept disk its drive refuses, a Model 44 pack while the Alto's other drive holds a Model 31's, stays kept, and
+    ///  the drive keeps the disk it has.
+    /// </summary>
+    [TestMethod]
+    public void ARefusedDiskLeavesTheDrivesOwn()
+    {
+        AltoDiskController disk = new();
+        DiabloDrive drive = disk.Drives[0];
+        drive.Insert(new DiabloPack(DiabloModel.Model44), "large", DiabloPackCodec.Name, changed: true);
+        MediaActions.KeepReplaced(drive, "replaced");
+        DiabloPack small = new();
+        drive.Insert(small, "small", DiabloPackCodec.Name);
+        disk.Drives[1].Insert(new DiabloPack(), "other", DiabloPackCodec.Name);
+
+        JsonObject again = new() { ["ejected"] = MediaActions.Ejected(drive).Single().Id };
+        Action insert = () => MediaActions.Device(drive, "insertAgain", again);
+        insert.Should().Throw<ArgumentException>().WithMessage("*Model 44*other pack*");
+        drive.Pack.Should().BeSameAs(small);
+        drive.Media?.Label.Should().Be("small");
+        MediaActions.Ejected(drive).Should().ContainSingle();
+
+        disk.Drives[1].Eject();
+        MediaActions.Device(drive, "insertAgain", again)?.String("outcome").Should().Be("inserted");
+        disk.Model.Should().Be(DiabloModel.Model44);
+    }
+
+    /// <summary>
     ///  A drive says how its disk differs from its image, by the image's own unit: blocks of a block image, sectors on
     ///  their tracks for a sector image.
     /// </summary>

@@ -76,6 +76,7 @@ public sealed class DesktopOpenFileTests
     [DataRow("game.vdk", 184_332, "dragon64")]
     [DataRow("game.atr", 92_176, "atari800xl")]
     [DataRow("game.ssd", 102_400, "bbcb")]
+    [DataRow("game.atx", 100_208, "atari800xl")]
     [DataRow("game.rom", 8192, null)]
     public void AFileGoesToItsMachine(string name, int length, string? machine)
     {

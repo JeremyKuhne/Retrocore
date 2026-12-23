@@ -11,8 +11,8 @@ ScreenRow = $0106
 ;; The lowest the stack pointer has been, which the vertical blanking's handler follows, or 0 for it not to.
 StackLow = $0110
 
-;; The debugger that system errors can enter: an interrupt that the ROM doesn't expect always, and the others while bit
-;; 6 of its high byte is set. Bit 7 is set while a system error is shown, and <DebuggerFlag> has the startup's bit.
+;; The debugger that system errors can enter: an interrupt that the ROM doesn't expect always, and the others by its
+;; high byte, which has flags (<DebuggerFlag>).
 Debugger = $0120
 
 ;; Nonzero while the disk driver reads to compare with memory: a byte. The startup clears the long here.
@@ -33,11 +33,18 @@ EventLimit = $0154
 ;; The System file's version, which its own code sets: a word.
 SystemVersion = $015A
 
+;; Bit 7 is clear while the windows that a system error's alert was over have yet to be drawn again, which the event
+;; manager does: a byte.
+AlertUncovered = $015D
+
 ;; The tick the mouse's button last went up or down at.
 MouseButtonTicks = $016E
 
 ;; The mouse's button, in bit 7: 0 while it is down. A byte.
 MouseButton = $0172
+
+;; The keys that are held, a bit each by the key's code: 16 bytes.
+KeysHeld = $0174
 
 ;; The key that repeats while it is held, or 0: a word.
 RepeatingKey = $0184
@@ -50,7 +57,7 @@ UnitCount = $01D2
 ;; Also: IWM (INSIDEMAC3)
 IwmAddress = $01E0
 
-;; The keyboard driver's routine that the vertical blanking's handler calls twice a second, or 0.
+;; The keyboard driver's routine that the vertical blanking's handler calls every 32 ticks, or 0.
 KeyboardTask = $021A
 
 ;; The alarm's state: a byte. Bit 7 is clear while the Apple menu's title is inverted, bit 6 asks for a beep, bit 5 is
@@ -60,14 +67,30 @@ AlarmState = $021F
 ;; The events that a flush of the event queue, the FlushEvents trap, may remove: a word.
 RemovableEvents = $025E
 
+;; Nonzero while the sound driver plays: a byte.
+SoundPlaying = $027E
+
 ;; A table of the low memory that belongs to one program, which <StartSystem> makes.
 ProgramMemoryTable = $0286
+
+;; What has serial port A now, as <PortBUse> has it for port B: a byte.
+PortAUse = $0290
 
 ;; The routine that the event manager calls for the alarm, <FlashAlarm>.
 AlarmHook = $029A
 
+;; The lines of the SCC's channel A at its last external or status interrupt: a byte.
+SccLinesA = $02CE
+
+;; The lines of the SCC's channel B at its last external or status interrupt: a byte.
+SccLinesB = $02CF
+
 ;; The address of the first of the drive speed's bytes, which are among the sound's words at the end of memory.
 SpeedBytes = $0312
+
+;; A routine that <DrawAlertBox> goes to once instead of drawing a system error's alert, or not above 0 for none. Its
+;; top bit is set when it has.
+AlertHook = $0334
 
 ;; A routine told of each new application heap, or 0.
 ;; Also: IAZNotify (MACTN87)
@@ -122,6 +145,30 @@ MousePosition = $0830
 ;; The rectangle the cursor stays in: 8 bytes.
 CursorLimits = $0834
 
+;; Where the cursor is on the screen: a rectangle 32 columns wide, or all 0: 8 bytes.
+CursorRect = $083C
+
+;; The cursor's image, 16 words, which is inverted on the screen after <CursorMask> has been cleared.
+CursorImage = $0844
+
+;; The cursor's mask, 16 words.
+CursorMask = $0864
+
+;; The point of the cursor's image that is at the mouse: down and across, words.
+CursorHotSpot = $0884
+
+;; The screen's address of <CursorRect>'s first long.
+CursorAddress = $0888
+
+;; What is on the screen under the cursor, a long for each of its lines: 64 bytes.
+CursorSaved = $088C
+
+;; Nonzero while the cursor is on the screen: a byte.
+CursorDrawn = $08CC
+
+;; Nonzero while a routine changes the cursor, for the vertical blanking's to leave it alone: a byte.
+CursorBusy = $08CD
+
 ;; Nonzero when the mouse has moved since the cursor was drawn: a byte. The startup sets this byte and
 ;; <CursorFollows>.
 CursorMoved = $08CE
@@ -129,17 +176,29 @@ CursorMoved = $08CE
 ;; Nonzero to have the cursor follow the mouse: a byte.
 CursorFollows = $08CF
 
+;; How often the cursor has been hidden and not shown again, below 0: a word.
+CursorLevel = $08D0
+
+;; Nonzero while the cursor is hidden until the mouse moves: a byte.
+CursorObscured = $08D2
+
 ;; Whether the mouse's fast movements are doubled: a byte.
 MouseScaling = $08D3
 
 ;; The bits of the mouse's position that are kept, as a point: all, or fewer for a grid.
 MouseGrid = $08D6
 
+;; What is added to the mouse's position after <MouseGrid>, a point, or 0. Nothing in the ROM sets it.
+MouseOffset = $08DA
+
 ;; The routine that the vertical blanking's handler calls to move the cursor.
 CursorTask = $08EE
 
 ;; Nonzero until the Window Manager is set up: a byte.
 NoWindows = $08F2
+
+;; Nonzero until QuickDraw is set up: a byte.
+NoQuickDraw = $08F3
 
 ;; The name of the scrap's file, which <ScrapName> points at: 16 bytes.
 ScrapNameText = $0970

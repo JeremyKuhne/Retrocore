@@ -106,11 +106,14 @@ internal sealed class MediaWindow : Window
 
     private readonly (FilePreviewKind? Kind, FlatButton Button)[] _forms;
     private readonly StackPanel _formButtons = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
-    private readonly FlatButton _done = FlatButton.Text("Done", primary: false, "Put the text in the image and show the selected file again (Esc)");
+    private readonly FlatButton _done = FlatButton.Text("Done", primary: false, "Put the changes in the image and show the selected file again (Esc)");
 
     // The preview, or the editor in its place.
     private readonly Panel _previewed = new();
     private FileEditor? _editor;
+
+    // What was looked for in bytes last.
+    private string _found = "";
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(1) };
     private MediaPane _active;
     private FilePreviewKind? _form;
@@ -169,7 +172,8 @@ internal sealed class MediaWindow : Window
         [
             (null, Form("Auto", "Show the file as its type says", kind: null)),
             (FilePreviewKind.Text, Form("Text", "Show the file as text", FilePreviewKind.Text)),
-            (FilePreviewKind.Bytes, Form("Hex", "Show the file's bytes", FilePreviewKind.Bytes))
+            (FilePreviewKind.Bytes, Form("Hex", "Show the file's bytes", FilePreviewKind.Bytes)),
+            (FilePreviewKind.Code, Form("Code", "Show the file as the machine's instructions", FilePreviewKind.Code))
         ];
 
         _zoom.Child = Layout();
@@ -458,8 +462,8 @@ internal sealed class MediaWindow : Window
     }
 
     /// <summary>
-    ///  Edits the active pane's selected file as text, in the preview's place. A file being edited is put in its image
-    ///  first.
+    ///  Edits the active pane's selected file, in the preview's place: as text when it is text or a program and the
+    ///  preview is not asked for its bytes, and else in hex. A file being edited is put in its image first.
     /// </summary>
     /// <returns>When it is open.</returns>
     internal async Task Edit()
@@ -470,28 +474,41 @@ internal sealed class MediaWindow : Window
             bool isKept = open.IsChanged || open.IsKeyboardFocusWithin;
             if (isKept && SelectedFile() is { } same && open.IsOf(same.On, same.File))
             {
-                open.FocusText();
+                open.FocusContents();
                 return;
             }
 
-            // Its text goes in its image, which can be this one and is then another.
+            // Its changes go in its image, which can be this one and is then another.
             if (!await LeaveEditor()) { return; }
         }
 
         if (OnImage("Files are edited only") is null || SelectedFile() is not { } selected) { return; }
         (ImageLocation on, MediaFile file) = selected;
+        bool asBytes = _form is FilePreviewKind.Bytes or FilePreviewKind.Code;
         await Work(async () =>
         {
-            (FileText text, byte[] contents) = await Task.Run(() =>
+            (FileText? text, byte[] contents, string fileSystem, string? warning) = await Task.Run(() =>
             {
                 // Asked first, so that nothing is typed that cannot be stored.
                 VolumeEditor editor = new(ImageEdits.For(on.Image), on.Number ?? 1);
                 if (file.Locked) { throw new IOException($"{file.Name} is locked. Unlock it to edit it."); }
+                if (file.Problem is { } problem)
+                {
+                    throw new IOException($"{file.Name} is damaged, and is not edited. {problem}");
+                }
+
                 byte[] contents = editor.Volume.Read(file.Path);
-                return (FileText.Open(editor.Volume.FileSystem, file, contents), contents);
+                string fileSystem = editor.Volume.FileSystem;
+                FileText? text = asBytes ? null : AsText(fileSystem, contents);
+
+                string? warning = editor.TryStore(file, contents);
+                return (text, contents, fileSystem, warning);
             });
 
-            FileEditor editor = new(on, file, text, contents, s_fixed);
+            FileEditor editor = text is null
+                ? new HexFileEditor(on, file, fileSystem, contents, warning, s_fixed)
+                : new TextFileEditor(on, file, text, contents, warning, s_fixed);
+
             _editor = editor;
             _previews++;
             editor.Changed += (_, _) => ShowTitle();
@@ -500,14 +517,42 @@ internal sealed class MediaWindow : Window
             _formButtons.IsVisible = false;
             _done.IsVisible = true;
             ShowTitle();
-            editor.Read(out _);
+            editor.Read();
+
+            FileText? AsText(string fileSystem, byte[] contents)
+            {
+                try
+                {
+                    return FileText.Open(fileSystem, file, contents);
+                }
+                catch (NotSupportedException)
+                {
+                    // Its bytes are edited instead.
+                    return null;
+                }
+            }
 
             void ShowTitle()
             {
                 string changed = editor.IsChanged ? "  ·  changed" : "";
-                _previewTitle.Text = $"{file.Name}  ·  {text.Dialect ?? "Text"}, {on.Title}{changed}";
+                _previewTitle.Text = $"{file.Name}  ·  {editor.Kind}, {on.Title}{changed}";
             }
         });
+    }
+
+    // Asks for bytes, and goes to the next place that has them.
+    private async Task FindBytes(HexFileEditor editor)
+    {
+        string? typed = await InputBox.Show(
+            _overlay,
+            "Find",
+            "Bytes in hex, such as A9 00, or text in quotes.",
+            _found,
+            text => ByteDocument.Parse(text) is null ? "Type hex digits in twos, or text in quotes." : null).WaitAsync(_closed.Token);
+
+        if (typed is null || ByteDocument.Parse(typed) is not { } wanted) { return; }
+        _found = typed;
+        if (!editor.Find(wanted.Bytes, wanted.Mask)) { Notify($"{editor.File.Name} does not have {typed}.", "info"); }
     }
 
     // The file selected in the active pane, and where it is, or null when it is not one file of an image.
@@ -518,7 +563,7 @@ internal sealed class MediaWindow : Window
     }
 
     /// <summary>
-    ///  Puts the text being edited in its image, and shows the selected file's preview again. Asks when it cannot be
+    ///  Puts what is edited in its image, and shows the selected file's preview again. Asks when it cannot be
     ///  stored.
     /// </summary>
     /// <returns>Whether no file is being edited now.</returns>
@@ -589,12 +634,12 @@ internal sealed class MediaWindow : Window
         if (!isSame && _editor == editor && !editor.IsChanged) { CloseEditor(editor); }
     }
 
-    // Puts the text in its image as one change. Gives whether the image has it.
+    // Puts the changes in its image as one change. Gives whether the image has it.
     private async Task<bool> StoreText(FileEditor editor)
     {
         if (!editor.IsChanged) { return true; }
         if (IsWorking()) { return false; }
-        if (editor.Read(out string text) is not { } contents) { return false; }
+        if (editor.Read() is not { } contents) { return false; }
         bool stored = false;
         MediaFile file = editor.File;
         editor.IsStoring = true;
@@ -608,7 +653,7 @@ internal sealed class MediaWindow : Window
                     VolumeEditor volume = new(edit, editor.On.Number ?? 1);
                     if (!volume.Volume.Read(file.Path).AsSpan().SequenceEqual(editor.Contents))
                     {
-                        throw new IOException($"{file.Name} was changed in the image since it was opened here. Copy your text, press Escape, and edit the file again.");
+                        throw new IOException($"{file.Name} was changed in the image since it was opened here. Copy what you typed, press Escape, and edit the file again.");
                     }
 
                     volume.Change(on => on.Write(file.Path, contents, overwrite: true));
@@ -617,7 +662,7 @@ internal sealed class MediaWindow : Window
                     return (edit, now);
                 });
 
-                editor.Stored(now, text);
+                editor.Stored(now);
                 stored = true;
                 await Changed(edit.Path);
             });
@@ -651,7 +696,7 @@ internal sealed class MediaWindow : Window
     }
 
     /// <summary>
-    ///  Saves the image the active pane shows, or that of the text with the keyboard.
+    ///  Saves the image the active pane shows, or that of the file edited with the keyboard.
     /// </summary>
     /// <returns>When it is saved.</returns>
     internal async Task Save()
@@ -701,7 +746,7 @@ internal sealed class MediaWindow : Window
         }
         else if (_editor is { } editor)
         {
-            editor.FocusText();
+            editor.FocusContents();
         }
         else
         {
@@ -712,7 +757,7 @@ internal sealed class MediaWindow : Window
     /// <summary>
     ///  Shows the preview in a form.
     /// </summary>
-    /// <param name="kind">Text or bytes, or null for what the file's type says.</param>
+    /// <param name="kind">Text, bytes or instructions, or null for what the file's type says.</param>
     internal void ShowAs(FilePreviewKind? kind)
     {
         _form = kind;
@@ -1886,7 +1931,16 @@ internal sealed class MediaWindow : Window
         // A dialog has its own keys, and so does a box being typed in, but for the window's own.
         if (_overlay.Children.Count != 0) { return; }
 
-        if (_editor is { IsKeyboardFocusWithin: true } editor && !IsEditorKey(e, editor)) { return; }
+        if (_editor is { IsKeyboardFocusWithin: true } editor && !IsEditorKey(e, editor))
+        {
+            if (editor is HexFileEditor hex && (e.Key, e.KeyModifiers) == (Key.F, KeyModifiers.Control))
+            {
+                _ = FindBytes(hex);
+                e.Handled = true;
+            }
+
+            return;
+        }
 
         // What acts on the panes brings them back from under the large preview first.
         if (e is { KeyModifiers: KeyModifiers.Control, Key: Key.F or Key.R or Key.T or Key.W }

@@ -325,10 +325,11 @@
       "enum": [
         "apple2-iie-enhanced", "apple2-iie", "apple2-iiplus", "apple2-ii", "apple3", "apple3-plus",
         "trs80-model1-level2", "trs80-model1-level1", "trs80-model3", "trs80-model3-level1", "trs80-model4",
-        "trs80-model4p", "trs80-model2", "trs80-model12", "trs80-model16", "trs80-model100", "tandy102", "apple1", "coco1", "coco2", "coco3", "dragon32", "dragon64", "tano64", "dragon200",
+        "trs80-model4p", "trs80-model2", "trs80-model12", "trs80-model16", "trs80-model100", "tandy102", "apple1", "coco1", "coco2", "coco3", "cp400", "mx1600", "color64", "cd6809", "microsep1600", "microsep3",
+        "dragon32", "dragon64", "tano64", "dragon200",
         "pet2001-basic2", "pet2001", "pet4032", "pet4032-business", "vic20", "c64", "c128", "bbcb", "bbca", "atari800", "atari400",
         "atari1200xl", "atari600xl", "atari800xl", "atari65xe", "atari130xe",
-        "altair", "osi400-6502", "osi400-6800", "kaypro2", "kaypro4", "apple2gs", "apple2gs-rom03", "lisa", "mac128k", "mac512k", "mac512ke", "macplus", "macse", "colecovision", "adam", "ti99-4a"
+        "altair", "imsai", "osi400-6502", "osi400-6800", "kaypro2", "kaypro4", "apple2gs", "apple2gs-rom03", "lisa", "mac128k", "mac512k", "mac512ke", "macplus", "macse", "colecovision", "adam", "ti99-4a"
       ]
     }
   }

@@ -30,10 +30,15 @@ namespace Retrocore.Basic;
 ///  <para>
 ///   <see cref="DragonBasicDialect"/> is the Dragon's, with its words in another order.
 ///  </para>
+///  <para>
+///   The CoCo's clones have its words, some with a few more in their maker's Disk BASIC, except the Micro-SEP 1600,
+///   whose BASIC has Spanish words for the same tokens.
+///  </para>
 /// </remarks>
 internal class ColorBasicDialect : BasicDialect
 {
     private const byte PrintToken = 0x87;
+    private const byte ForToken = 0x80;
     private const byte RemTokenByte = 0x82;
     private const byte ElseToken = 0x84;
     private const byte ApostropheToken = 0x83;
@@ -65,6 +70,33 @@ internal class ColorBasicDialect : BasicDialect
         "CVN", "FREE", "LOC", "LOF", "MKN$", "AS"
     ];
 
+    // The Micro-SEP 1600's words for the same tokens, with its own seven commands and two functions after them, as its
+    // ROM's tables have them ($FC3A, $FD0E, $FD5C, $FDE6, $FE24, $FE9F, $F8B4 and $F8DB). Its AND and OR start with a
+    // backslash, for Y and O alone would be names. The disk's words are in the tables though no disk controller is.
+    private static readonly string[] s_spanishCommands =
+    [
+        "DESDE", "IR", "COM", "'", "OSINO", "SI", "DATOS", "IMPRIM", "EN", "PEDIR", "FIN", "SGTE", "DIM", "LEER",
+        "CORRER", "RESTAURAR", "RETORNO", "ALTO", "DEPOS", "CONT", "LISTAR", "LIMPIAR", "NUEVO", "CCARGAR", "CGUARDAR",
+        "ABRIR", "CERRAR", "IMPLIST", "GRAF", "BORRAR", "BPANT", "MOTOR", "SONIDO", "AUDIO", "EJEC", "SALTAR", "TAB(",
+        "AL", "SUB", "LUEGO", "NO", "INC", "APAG", "+", "-", "*", "/", "^", "\\Y", "\\O", ">", "=", "<",
+        "ELIM", "EDITAR", "TRAZAR", "NTRAZAR", "DEF", "SEA", "LINEA", "PBPANT", "PGRAF", "PBORRAR", "PANTALLA", "MGRAF",
+        "COLOR", "CIRCULO", "PINTAR", "OBTENER", "PONER", "DIBUJAR", "GCOPIAR", "MODO", "TOCAR", "SCARGAR", "RENUM",
+        "FN", "USANDO",
+        "DIR", "DISCO", "CAMPO", "ARCHIVOS", "QUITAR", "CARGAR", "JIZQ", "JUNTAR", "CAMBIAR", "JDER", "GUARDAR",
+        "ESCRIBIR", "REVISAR", "DESCARGAR", "INIDISC", "RESPALDAR", "COPIAR", "DISENT$", "DISAL$", "SOP",
+        "MIENTRAS", "REPETIR", "MFIN", "HASTA", "HACER", "REL", "CJUNTAR"
+    ];
+
+    private static readonly string[] s_spanishFunctions =
+    [
+        "SGNO", "PENT", "ABS", "USR", "AZAR", "SEN", "EXAM", "LONG", "TEXTO$", "VAL", "ASC", "CAR$", "FDA", "PAL",
+        "IZQ$", "DER$", "CENT$", "PUNTO", "TECLA$", "MEM",
+        "ATN", "COS", "TAN", "EXP", "FIJO", "LOG", "POS", "RAIZ", "HEX$", "APNTVAR", "LOCTEXT", "TIEMPO", "PPUNTO",
+        "LETRA$",
+        "CVN", "LIBRE", "LOC", "ULT", "NUM$", "COMO",
+        "EVAL", "BOTON"
+    ];
+
     // Super Extended Color BASIC's commands, from $E2 after Disk BASIC 1.1's, and its functions, from $FF $A9, after
     // Disk BASIC's last, $FF $A7, leaving $FF $A8 empty: CRUNCH20 in Coco3.asm puts them there whether or not Disk
     // BASIC is fitted.
@@ -84,6 +116,8 @@ internal class ColorBasicDialect : BasicDialect
 
     private readonly string[] _commands;
     private readonly string[] _functions;
+    private string _runCommand = "RUN";
+    private Dictionary<string, string>? _english;
 
     private ColorBasicDialect(string displayName, int commands, int functions)
         : this(displayName, s_commands[..commands], s_functions[..functions])
@@ -133,6 +167,37 @@ internal class ColorBasicDialect : BasicDialect
     internal static ColorBasicDialect Disk { get; } = new("Disk Extended Color BASIC", 98, 40);
 
     /// <summary>
+    ///  Gets the CP 400's Color and Extended BASIC with the Disk BASIC of Prológica's CP 450, 1.1's words and one more.
+    /// </summary>
+    internal static ColorBasicDialect Cp450 { get; } = new("CP 450 Disk BASIC", [.. s_commands, "SO08"], s_functions);
+
+    /// <summary>
+    ///  Gets the CD-6809's Color and Extended BASIC with Codimex's Disk BASIC, 1.1's words and nine more.
+    /// </summary>
+    internal static ColorBasicDialect Codimex { get; } = new(
+        "Codimex Disk BASIC",
+        [.. s_commands, "AUTO", "RAM", "ROM", "CAT", "SCAN", "DISABLE", "MON", "PRT", "PEEP"],
+        s_functions);
+
+    /// <summary>
+    ///  Gets the Micro-SEP 1600's BASIC, with Spanish words.
+    /// </summary>
+    internal static ColorBasicDialect Microsep { get; } = new("Micro-SEP BASIC", s_spanishCommands, s_spanishFunctions)
+    {
+        _runCommand = "CORRER",
+        _english = English()
+    };
+
+    // Each Spanish word's English one: the same token's.
+    private static Dictionary<string, string> English()
+    {
+        Dictionary<string, string> english = [with(StringComparer.Ordinal)];
+        foreach ((string spanish, string word) in s_spanishCommands.Zip(s_commands)) { english.Add(spanish, word); }
+        foreach ((string spanish, string word) in s_spanishFunctions.Zip(s_functions)) { english.Add(spanish, word); }
+        return english;
+    }
+
+    /// <summary>
     ///  Gets the CoCo 3's Super Extended Color BASIC, without Disk BASIC.
     /// </summary>
     internal static ColorBasicDialect SuperExtended { get; } = Super("Super Extended Color BASIC", 78, 34);
@@ -153,6 +218,12 @@ internal class ColorBasicDialect : BasicDialect
 
     /// <inheritdoc/>
     public override string DisplayName { get; }
+
+    /// <inheritdoc/>
+    public override string RunCommand => _runCommand;
+
+    /// <inheritdoc/>
+    public override string EnglishWord(string word) => _english?.GetValueOrDefault(word) ?? word;
 
     /// <inheritdoc/>
     public override IReadOnlyList<string> Keywords => _commands;
@@ -204,6 +275,9 @@ internal class ColorBasicDialect : BasicDialect
     internal override int FunctionPrefix => FunctionPrefixByte;
 
     /// <inheritdoc/>
+    internal override int StackForToken => ForToken;
+
+    /// <inheritdoc/>
     internal override int StackGosubToken => SubToken;
 
     /// <inheritdoc/>
@@ -244,7 +318,7 @@ internal class ColorBasicDialect : BasicDialect
         // CRUNCH stores ELSE as :ELSE and an apostrophe as :'.
         if (line[index + 1] == ElseToken)
         {
-            builder.Append("ELSE");
+            builder.Append(Keyword(ElseToken));
             index++;
             return true;
         }

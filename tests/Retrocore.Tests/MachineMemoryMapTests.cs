@@ -45,7 +45,7 @@ public class MachineMemoryMapTests
         Kinds(Coco(CocoModel.Coco2)).Should().Equal(
             ("None", MemoryKind.None), ("Ram", MemoryKind.Ram), ("ExtendedBasic", MemoryKind.Rom),
             ("ColorBasic", MemoryKind.Rom), ("Cartridge", MemoryKind.Rom), ("Io", MemoryKind.Io),
-            ("DragonBasic", MemoryKind.Rom));
+            ("DragonBasic", MemoryKind.Rom), ("HighRom", MemoryKind.Rom));
 
         Kinds(new KayproMachine(new KayproRoms(new byte[KayproRoms.MonitorSize], new byte[KayproRoms.CharacterGeneratorSize]))).Should().Equal(
             ("Rom", MemoryKind.Rom), ("Video", MemoryKind.Ram), ("Ram", MemoryKind.Ram));

@@ -23,7 +23,17 @@ public class Atari1050Tests
         diskDrives: 1,
         driveKind: AtariDiskDriveKind.Atari1050);
 
-    private static byte Sio(AtariMachine machine, byte command, int sector = 0, int length = 128, byte direction = 0x40, byte timeout = 7)
+    /// <summary>
+    ///  Runs an SIO command on drive 1, whose data is at <c>$4000</c>, and gets the status it ends with.
+    /// </summary>
+    /// <param name="machine">The machine, with its interrupts running.</param>
+    /// <param name="command">The command.</param>
+    /// <param name="sector">The sector.</param>
+    /// <param name="length">The bytes of data.</param>
+    /// <param name="direction"><c>$40</c> to read, <c>$80</c> to write.</param>
+    /// <param name="timeout">The timeout, in about a second each.</param>
+    /// <returns>DSTATS: 1 for success.</returns>
+    internal static byte Sio(AtariMachine machine, byte command, int sector = 0, int length = 128, byte direction = 0x40, byte timeout = 7)
     {
         // The device control block, DDEVIC to DAUX2, and a program at $0600 that calls SIOV and stops.
         byte[] block =

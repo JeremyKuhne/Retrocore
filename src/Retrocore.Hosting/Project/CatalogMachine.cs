@@ -44,7 +44,7 @@ namespace Retrocore.Hosting.Project;
 /// </param>
 /// <param name="Columns">
 ///  The text screen's columns as the machine's ROM starts it: the Model 4 and 4P start in the Model III's 64 by 16,
-///  the Model II, 12 and 16 in 80 by 24, the Altair's, Model 400's and Kaypro's terminals are 80 by 24, and the Model
+///  the Model II, 12 and 16 in 80 by 24, the Altair's, IMSAI's, Model 400's and Kaypro's terminals are 80 by 24, and the Model
 ///  100's LCD is 40 by 8. The Lisa has no text screen: by convention it is 90 columns of 8 dots by 30 rows of 12 of
 ///  its 720 by 364 bitmap's lines, and the Macintosh 64 of 8 by 28 of 12 of its 512 by 342. The ColecoVision's is the
 ///  video chip's 32 by 24 pattern names.
@@ -105,6 +105,12 @@ internal sealed record CatalogMachine(
         Of("coco1", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco1", ram: 16, screen: (32, 16), environments: ["colorbasic", "diskbasic"], header: true, upgrade: ProjectCpu.HD6309),
         Of("coco2", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco2", ram: 64, screen: (32, 16), environments: ["colorbasic", "diskbasic"], header: true, upgrade: ProjectCpu.HD6309),
         Of("coco3", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco3", ram: 128, screen: (32, 16), environments: ["colorbasic", "diskbasic"], header: true, upgrade: ProjectCpu.HD6309),
+        Of("cp400", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "cp400", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
+        Of("mx1600", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "mx1600", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
+        Of("color64", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "color64", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
+        Of("cd6809", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "cd6809", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
+        Of("microsep1600", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "microsep1600", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
+        Of("microsep3", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "microsep3", ram: 128, screen: (32, 16), upgrade: ProjectCpu.HD6309),
         Of("dragon32", "dragon", "dragon", ProjectCpu.M6809, 0x3000, model: "dragon32", ram: 32, screen: (32, 16), upgrade: ProjectCpu.HD6309),
         Of("dragon64", "dragon", "dragon", ProjectCpu.M6809, 0x3000, model: "dragon64", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
         Of("tano64", "dragon", "dragon", ProjectCpu.M6809, 0x3000, model: "tano64", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
@@ -126,6 +132,7 @@ internal sealed record CatalogMachine(
         Of("atari65xe", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari65xe", ram: 64, screen: (40, 24)),
         Of("atari130xe", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari130xe", ram: 128, screen: (40, 24)),
         Of("altair", "altair", "altair", ProjectCpu.I8080, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),
+        Of("imsai", "imsai", "imsai", ProjectCpu.I8080, 0x0100, ram: 64, screen: (80, 24)),
         Of("osi400-6502", "osi400", "osi", ProjectCpu.Mos6502, 0x0200, model: "6502", ram: 1, screen: (80, 24)),
         Of("osi400-6800", "osi400", "osi", ProjectCpu.M6800, 0x0200, model: "6800", ram: 1, screen: (80, 24)),
         Of("kaypro2", "kaypro2", "kaypro", ProjectCpu.Z80, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),
@@ -150,14 +157,15 @@ internal sealed record CatalogMachine(
 
     /// <summary>
     ///  Gets whether the machine runs only on dumps of its ROMs, which the SDK can't build yet: the Macintosh, the Apple
-    ///  IIgs and the Dragon.
+    ///  IIgs, the Dragon and the clones of the Color Computer.
     /// </summary>
     internal bool NeedsDumps => Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K
         or DebugMachines.MacPlus
         or DebugMachines.MacSE
         or DebugMachines.Apple2gs
-        or DebugMachines.Dragon;
+        or DebugMachines.Dragon
+            || Model is "cp400" or "mx1600" or "color64" or "cd6809" or "microsep1600" or "microsep3";
 
     /// <summary>
     ///  Gets every machine a project can target: the catalog's, but the ones without a project CPU.

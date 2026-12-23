@@ -802,8 +802,14 @@ public class SdkDocumentationTests
         return sets;
     }
 
-    // A module's documentation: every source file its assembly took statements or symbols from.
-    private static DocumentationSet Set(AssemblyResult result, string module, string? model = null)
+    /// <summary>
+    ///  Reads the documentation of every file an assembly read, as the editor sees it.
+    /// </summary>
+    /// <param name="result">The assembly.</param>
+    /// <param name="module">The module's name.</param>
+    /// <param name="model">The model it is for, or null when it has none.</param>
+    /// <returns>The set.</returns>
+    internal static DocumentationSet Set(AssemblyResult result, string module, string? model = null)
     {
         IEnumerable<string?> paths = result.SourceMap
             .Select(entry => entry.Location?.Path)

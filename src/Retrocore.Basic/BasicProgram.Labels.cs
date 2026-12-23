@@ -89,6 +89,9 @@ public sealed partial class BasicProgram
             return references;
         }
 
+        // The Micro-SEP 1600's jumps, remarks and data have Spanish words, and it has no GOTO or REM to look for.
+        if (dialect == BasicDialect.MicrosepBasic) { return references; }
+
         bool inString = false;
         for (int index = 0; index < text.Length; index++)
         {

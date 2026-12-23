@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Media.Altair;
+using Retrocore.Media.Alto;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
 
@@ -42,7 +43,8 @@ public static class NewImage
         new("ldos", "LDOS 5.1", s_trs80, LongestName: 8, Boots: false),
         new("trsdos6", "TRSDOS 6.2", s_trs80, LongestName: 8, Boots: false),
         new("lsdos", "LS-DOS 6.3", s_trs80, LongestName: 8, Boots: false),
-        new("rsdos", "Color Computer Disk BASIC", [".dsk", ".dmk", ".imd"], Boots: false)
+        new("rsdos", "Color Computer Disk BASIC", [".dsk", ".dmk", ".imd"], Boots: false),
+        new("alto", "Alto", [".dsk", ".dsk44"], Boots: false)
     ];
 
     /// <summary>
@@ -79,9 +81,12 @@ public static class NewImage
         if (system is not null && !kind.Boots)
         {
             throw new ArgumentException(
-                kind.Id == "rsdos"
-                    ? "The Color Computer has Disk BASIC in ROM, so its disks need no system."
-                    : $"A startable {kind.System} disk is made with the system's own BACKUP.",
+                kind.Id switch
+                {
+                    "rsdos" => "The Color Computer has Disk BASIC in ROM, so its disks need no system.",
+                    "alto" => "The Alto's system is installed for the pack it is on, so a startable pack is a copy of one, less its files.",
+                    _ => $"A startable {kind.System} disk is made with the system's own BACKUP."
+                },
                 nameof(system));
         }
 
@@ -100,6 +105,7 @@ public static class NewImage
             "trsdos6" => Trs80(LdosFormatter.Format(0x62, label), extension),
             "lsdos" => Trs80(LdosFormatter.Format(0x63, label), extension),
             "rsdos" => extension == ".dsk" ? RsDosDisk.Create([]) : Trs80(JvcFormat.Read(RsDosDisk.Create([])), extension),
+            "alto" => AltoFileSystem.Format(extension == ".dsk44" ? AltoPages.Model44Cylinders : AltoPages.Model31Cylinders),
             _ => throw new ArgumentException($"'{kind.Id}' is not a kind of disk it makes.", nameof(kind))
         };
 

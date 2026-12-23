@@ -13,6 +13,7 @@ using Retrocore.Machines.Coco;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Commodore.Vic20;
+using Retrocore.Machines.Imsai;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Machines.Osi;
 using Retrocore.Machines.Trs80;
@@ -44,6 +45,7 @@ public class MachineCapabilityTests
     private static readonly Dictionary<string, Func<IMachine>> s_machines = new()
     {
         ["altair"] = () => new AltairMachine(new AltairConfiguration()),
+        ["imsai"] = Imsai,
         ["apple1"] = () => new Apple1Machine(
             new Apple1Configuration(),
             new Apple1Roms(new byte[Apple1Roms.MonitorSize], new byte[Apple1Roms.CharacterGeneratorSize], new byte[Apple1Roms.CassetteSize])),
@@ -96,10 +98,11 @@ public class MachineCapabilityTests
 
     // The machines with a Z80, an 8080 or an 8085, whose NOP is zero.
     private static readonly HashSet<string> s_z80s =
-        ["altair", "kaypro2", "trs80-model1", "trs80-model2", "trs80-model3", "trs80-model100"];
+        ["altair", "imsai", "kaypro2", "trs80-model1", "trs80-model2", "trs80-model3", "trs80-model100"];
 
     // The machines whose reset takes no cycles, so the CPU is at its handler at once.
-    private static readonly HashSet<string> s_immediateResets = ["altair", "kaypro2", "trs80-model2", "trs80-model100"];
+    private static readonly HashSet<string> s_immediateResets =
+        ["altair", "imsai", "kaypro2", "trs80-model2", "trs80-model100"];
 
     // The resets each machine has.
     private static readonly Dictionary<string, ResetKind> s_resets = new()
@@ -125,7 +128,7 @@ public class MachineCapabilityTests
         machine.Should().BeAssignableTo<IMemoryInspection>();
         (machine is IAudioSource).Should().Be(s_channels.ContainsKey(id));
         (machine is IKeyMatrix).Should().Be(id is "atari800" or "vic20" or "c64" or "trs80-model2");
-        (machine is IPortInspection).Should().Be(id is "altair" or "trs80-model100");
+        (machine is IPortInspection).Should().Be(id is "altair" or "imsai" or "trs80-model100");
         ((IMachineLifecycle)machine).Supported.Should().Be(s_resets.GetValueOrDefault(id, ResetKind.Warm));
     }
 
@@ -538,7 +541,7 @@ public class MachineCapabilityTests
     [TestMethod]
     public void PortPeeksAreRepeatable()
     {
-        foreach (string id in (string[])["altair", "trs80-model100"])
+        foreach (string id in (string[])["altair", "imsai", "trs80-model100"])
         {
             IMachine machine = s_machines[id]();
             Run(machine, 10_000);
@@ -549,6 +552,14 @@ public class MachineCapabilityTests
                 Ports(ports).Should().Equal(first, $"peeking {id}'s ports changes none of them");
             }
         }
+    }
+
+    // An IMSAI powers up stopped, until RUN.
+    private static ImsaiMachine Imsai()
+    {
+        ImsaiMachine machine = new(new ImsaiConfiguration());
+        machine.FrontPanel.Run();
+        return machine;
     }
 
     private static byte[] Ports(IPortInspection ports) => [.. Enumerable.Range(0, 0x100).Select(port => ports.PeekPort((ushort)port))];

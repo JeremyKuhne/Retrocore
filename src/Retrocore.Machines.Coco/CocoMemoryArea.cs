@@ -42,5 +42,10 @@ public enum CocoMemoryArea : byte
     /// <summary>
     ///  A Dragon's BASIC ROM.
     /// </summary>
-    DragonBasic
+    DragonBasic,
+
+    /// <summary>
+    ///  The Micro-SEP 1600's own ROM at <c>$F000-$FEFF</c>.
+    /// </summary>
+    HighRom
 }

@@ -329,8 +329,8 @@
     rtl
 .endproc
 
-;; Purges the blocks below a marker, from the top, until those have more bytes than the new block. A block with purge
-;; level 3 goes with all the others of that level that its owner has.
+;; Purges the blocks below a marker, from the top, until those have more bytes than the new block, with one more counted
+;; for each. A block with purge level 3 goes with all the others of that level that its owner has.
 ;; In: A, PurgePass = the pass: 2 for level 3, 3 for level 2 and 4 for level 1
 ;; In: BlockSize = the bytes
 ;; In: BlockAttributes, BlockAddress = as for <ChooseRegion>

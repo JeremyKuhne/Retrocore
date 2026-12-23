@@ -449,7 +449,7 @@
     sta WorkHandle + 2
     jsr LinkHandle
 
-    ; The block is the Memory Manager's. Its other handles have the caller's.
+    ; The block is the Memory Manager's. Its other handles have the one in <BlockOwner>.
     lda #OWNER_NONE
     ldy #HandleOwner
     sta [WorkHandle],y

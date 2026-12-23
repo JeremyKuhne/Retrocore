@@ -209,8 +209,8 @@
     lda #ERROR_BAD_BLOCK
     bra Fail
 
-    ;; There is no memory for it. The block's number, which has to come from the stack, takes the error's place in A, so
-    ;; the caller gets that for an error, and none for block 0.
+    ;; There is no memory for it, or no table. The block's number, which has to come from the stack, takes the error's
+    ;; place in A, so the caller gets that for an error, and none for block 0.
     NoMemory:
     lda #ERROR_IO
     pla

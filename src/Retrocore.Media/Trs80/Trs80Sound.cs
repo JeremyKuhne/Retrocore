@@ -67,8 +67,8 @@ internal static class Trs80Sound
         [
             .. Runs(tape, pulses, Cell).SelectMany(Slow),
             .. Runs(tape, pulses, Level1Cell).SelectMany(Slow),
-            .. Cycles(tape, levels, Edges(tape, levels, isRise: true)).SelectMany(Fast),
-            .. Cycles(tape, levels, Edges(tape, levels, isRise: false)).SelectMany(Fast)
+            .. Cycles(tape, levels, Edges(tape, levels, isRise: true)).SelectMany(Fast).Select(part => WithoutNoise(tape, part)),
+            .. Cycles(tape, levels, Edges(tape, levels, isRise: false)).SelectMany(Fast).Select(part => WithoutNoise(tape, part))
         ];
 
         // A part that starts in another's leader is the same recording upside down, and one that starts later ends the
@@ -85,8 +85,8 @@ internal static class Trs80Sound
                     continue;
                 }
 
-                // The pulses of a slower leader read as wrong start bits, which end a part of 1500 baud. So what is inside
-                // one is no leader but its own bytes, as a run of $FF can sound like zeros at 250 baud.
+                // The pulses of a slower leader read as wrong start bits, which end a part of 1500 baud. So what starts
+                // inside one is no recording but its own bytes, and is left out.
                 if (other.Bytes[0] == Trs80TapeReader.FastLeader && part.Bytes[0] != Trs80TapeReader.FastLeader)
                 {
                     continue;
@@ -249,42 +249,18 @@ internal static class Trs80Sound
         return runs;
     }
 
-    // The bits of cycles that each start at an edge. One a quarter as large as those before it, or less, is noise after
-    // the machine stopped.
+    // The bits of cycles that each start at an edge.
     private static List<SoundBits> Cycles(WaveTape tape, ulong[] levels, List<int> edges)
     {
         const double Threshold = (OneCycle + ZeroCycle) / 2;
         const double Longest = ZeroCycle * 1.5;
-        const double Fade = 0.98;
-        const double Quiet = 0.25;
         double most = Longest * tape.SampleRate;
-        WaveFile file = tape.Read();
-        int channel = tape.Channel;
-        double size = 0;
         List<SoundBits> runs = [];
         List<(bool IsOne, int Frame, bool IsLate)> bits = [];
         for (int index = 0; index < edges.Count; index++)
         {
             int edge = edges[index];
             int next = index + 1 < edges.Count ? edges[index + 1] : tape.Frames;
-            int lowest = short.MaxValue;
-            int highest = short.MinValue;
-            for (int frame = edge; frame < next; frame++)
-            {
-                int sample = file.Sample(frame, channel);
-                lowest = Math.Min(lowest, sample);
-                highest = Math.Max(highest, sample);
-            }
-
-            bool isQuiet = highest - lowest <= size * Quiet;
-            size = Math.Max(highest - lowest, size * Fade);
-            if (isQuiet)
-            {
-                if (bits.Count != 0) { runs.Add(new(bits, edge)); }
-                bits = [];
-                continue;
-            }
-
             double length = next - edge;
             bool isLong = length > most;
             if (isLong)
@@ -297,14 +273,13 @@ internal static class Trs80Sound
             }
 
             bits.Add((length < Threshold * tape.SampleRate, edge, false));
-            if (next - edge > LongestPause * tape.SampleRate)
+            if (index + 1 == edges.Count || next - edge > LongestPause * tape.SampleRate)
             {
                 runs.Add(new(bits, (int)Math.Min(next, edge + length)));
                 bits = [];
             }
         }
 
-        if (bits.Count != 0) { runs.Add(new(bits, tape.Frames)); }
         return runs;
     }
 
@@ -382,6 +357,45 @@ internal static class Trs80Sound
             yield return new(run.FrameAt(leader), run.FrameAt(sync), run.FrameAt(at), bytes, frames);
             bit = at;
             turns = 0;
+        }
+    }
+
+    // A 1500 baud recording without the few bytes that the noise after it can read as: those at its end that are at most a
+    // quarter as loud as its sync byte. More of them are a recording that grows quiet.
+    private static SoundPart WithoutNoise(WaveTape tape, SoundPart part)
+    {
+        const int Most = 8;
+        const int Quiet = 4;
+        WaveFile file = tape.Read();
+        int channel = tape.Channel;
+        int sync = part.Frames.IndexOf(part.Sync);
+        int least = Loudness(file, sync) / Quiet;
+        int kept = part.Bytes.Count;
+        while (kept > sync + 1 && Loudness(file, kept - 1) <= least)
+        {
+            if (part.Bytes.Count - kept == Most) { return part; }
+            kept--;
+        }
+
+        if (kept == part.Bytes.Count) { return part; }
+        int to = part.Frames[kept];
+        return part with { To = to, Bytes = part.Bytes[..kept], Frames = part.Frames[..kept] };
+
+        // How far the second half of a byte's sound goes from its lowest to its highest. The first can have the cycle
+        // that ends the recording.
+        int Loudness(WaveFile file, int at)
+        {
+            int lowest = int.MaxValue;
+            int highest = int.MinValue;
+            int end = at + 1 < part.Frames.Count ? part.Frames[at + 1] : part.To;
+            for (int frame = (part.Frames[at] + end) / 2; frame < end; frame++)
+            {
+                int sample = file.Sample(frame, channel);
+                lowest = Math.Min(lowest, sample);
+                highest = Math.Max(highest, sample);
+            }
+
+            return highest - lowest;
         }
     }
 

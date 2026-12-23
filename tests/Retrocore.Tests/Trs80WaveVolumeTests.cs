@@ -151,6 +151,7 @@ public class Trs80WaveVolumeTests
         // The zeros and sync byte in what is left of a damaged program can be a leader.
         tape.List()[0].Name.Should().Be("GAME");
         tape.List()[^1].Name.Should().Be("H");
+        tape.List().Skip(1).SkipLast(1).Select(file => file.Type).Should().AllBe("data");
         tape.List()[0].Problem.Should().NotBeNull();
         tape.List()[^1].Problem.Should().BeNull();
         tape.Read("H").Should().Equal(whole.Read("H"));

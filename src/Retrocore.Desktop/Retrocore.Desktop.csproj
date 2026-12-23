@@ -12,7 +12,7 @@
     <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- Drawn from Assets\app.svg and, at 32 pixels and smaller, Assets\app-small.svg. -->
+    <!-- Drawn by tools\New-DesktopIcon.ps1. -->
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <RetrocorePgoProfile Condition="'$(RetrocorePgoProfile)' == '' and '$(RuntimeIdentifier)' == 'win-x64'">$(MSBuildThisFileDirectory)Profiles\Apple2-win-x64-net11.mibc</RetrocorePgoProfile>
   </PropertyGroup>

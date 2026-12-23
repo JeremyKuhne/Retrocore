@@ -252,8 +252,8 @@ VS Code's default where the theme leaves one out), with VS Code's Codicon font (
   card's switches, context menus, Markdown tooltips as VS Code's hovers draw them, and the arrow keys, Enter, Space and
   Shift+F10 as VS Code's lists take them.
 - **The icons**: the program, its title bar and its taskbar button have an old monitor with lines of text
-  (`Assets/app.ico`, drawn from `app.svg`, and from `app-small.svg` at 32 pixels and smaller). The media window's title
-  bar has the files icon of the button that opens it, in the theme's color (`TitleIcon`).
+  (`Assets/app.ico`, which `tools/New-DesktopIcon.ps1` draws on whole pixels at each size, so that it is sharp). The
+  media window's title bar has the files icon of the button that opens it, in the theme's color (`TitleIcon`).
 - **The sections**: headers in capitals with their actions on hover, an ellipsis menu, a count badge (the Drives
   section counts disks changed and not saved, as the extension's badge does) and a message line (what of the saved
   cards and media could not be put back). The pane has VS Code's 35 pixel title, RETROCORE or SETTINGS.

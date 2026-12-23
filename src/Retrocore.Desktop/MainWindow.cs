@@ -15,7 +15,6 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Retrocore.Hosting;
-using Retrocore.Machines.AtariST;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
@@ -139,6 +138,7 @@ internal sealed class MainWindow : Window
     private readonly FlatButton _zoomStatus;
     private readonly TextBlock _zoomStatusText = new();
     private readonly FlatButton _keyboardStatus;
+    private readonly KeysPanel _keysPanel;
     private readonly TextBlock _zoomSetting = new TextBlock
     {
         VerticalAlignment = VerticalAlignment.Center,
@@ -153,9 +153,6 @@ internal sealed class MainWindow : Window
     private GridLength _paneWidth = GridLength.Auto;
     private PaneView _view;
     private string? _keysFor;
-    private FlatButton? _ctrlKey;
-    private readonly FlatButton?[] _appleKeys = new FlatButton?[2];
-    private readonly Dictionary<byte, FlatButton> _heldKeys = [];
 
     /// <summary>
     ///  Creates the window for a machine.
@@ -228,7 +225,9 @@ internal sealed class MainWindow : Window
 
         _settingsButton.Click += (_, _) => ShowView(PaneView.Settings);
         _zoomStatus = StatusItem(_zoomStatusText, "Reset Zoom (Ctrl+0)", () => ZoomTo(0));
-        _keyboardStatus = StatusItem(Codicon.Create("keyboard", Palette.StatusText, 14), "Keyboard", () => _screen.Focus());
+        _keyboardStatus = StatusItem(Codicon.Create("keyboard", Palette.StatusText), "Keyboard Shortcuts", ShowKeys);
+        _keysPanel = new(_keyboardStatus);
+        _keysPanel.Closed += (_, _) => _screen.Focus();
 
         Border status = StatusBar();
         Border activity = ActivityBar();
@@ -263,10 +262,11 @@ internal sealed class MainWindow : Window
             },
             RoutingStrategies.Tunnel);
 
-        // The screen's context menu pastes, as the panel's does.
+        // The screen's context menu pastes, as the panel's does. A menu is zoomed as what it is placed by is, and the
+        // screen isn't, so it is placed by the overlay; it opens at the pointer all the same.
         _screen.ContextMenu = ViewTree.Menu([[new TreeAction(Icon: null, "Paste", Paste)]]);
+        _screen.ContextMenu.PlacementTarget = _overlay;
         _screen.PasteRequested += (_, _) => Paste();
-        _screen.KeysChanged += (_, _) => PaintKeys();
 
         // A click in the screen collapses the side pane, so the whole picture is the machine's.
         _screen.AddHandler(
@@ -309,6 +309,11 @@ internal sealed class MainWindow : Window
     ///  Gets the machine's screen.
     /// </summary>
     internal ScreenView Screen => _screen;
+
+    /// <summary>
+    ///  Gets how much the window's chrome is zoomed: 1 at 100%.
+    /// </summary>
+    internal double ChromeScale => _settings.Scale;
 
     /// <summary>
     ///  Gets the machine's off-screen controls, for the tour's layout checks.
@@ -633,6 +638,9 @@ internal sealed class MainWindow : Window
     {
         double scale = _settings.Scale;
         ScaleTransform transform = new(scale, scale);
+
+        // The room the keys panel opened with was for the zoom before.
+        _keysPanel.IsOpen = false;
         _paneZoom.LayoutTransform = transform;
         _activityZoom.LayoutTransform = transform;
         _statusZoom.LayoutTransform = transform;
@@ -657,6 +665,7 @@ internal sealed class MainWindow : Window
             }
             else
             {
+                _keysPanel.IsOpen = false;
                 _screen.Focus();
             }
 
@@ -958,6 +967,7 @@ internal sealed class MainWindow : Window
         right.Children.Add(_zoomStatus);
         right.Children.Add(_keys);
         right.Children.Add(_keyboardStatus);
+        right.Children.Add(_keysPanel);
         DockPanel.SetDock(right, Dock.Right);
         Border left = new() { Padding = new Thickness(10, 0, 5, 0), Child = _status };
         _statusZoom.Child = new DockPanel { Height = 22, Children = { right, left } };
@@ -985,11 +995,21 @@ internal sealed class MainWindow : Window
         item.Click += (_, _) =>
         {
             press();
-            _screen.Focus();
+            if (!_keysPanel.IsOpen) { _screen.Focus(); }
         };
 
         return item;
     }
+
+    /// <summary>
+    ///  Gets the panel of the machine's keys.
+    /// </summary>
+    internal KeysPanel Keys => _keysPanel;
+
+    /// <summary>
+    ///  Opens the machine's keys over the status bar, or closes them.
+    /// </summary>
+    internal void ShowKeys() => _keysPanel.Toggle((_body.Bounds.Height / _settings.Scale) - 8);
 
     private FlatButton KeyItem(string label, string tip, Action press) => StatusItem(new TextBlock
     {
@@ -1018,182 +1038,65 @@ internal sealed class MainWindow : Window
     // The number a machine gives a joystick port: the Atari ST's second is its port 0, which the mouse is in.
     private int PortName(int port) => port == 2 && _session.Host.KeyMapName == "atarist" ? 0 : port;
 
-    // The machine's own keys, as the display panel's key bar has them for each machine.
+    // The machine's keys: those a PC's keyboard lacks are the keys panel's buttons, and the status bar has only what
+    // shows a setting, or opens a window.
     private void BuildKeys(MachineHost host)
     {
         _keys.Children.Clear();
-        _ctrlKey = null;
-        Array.Clear(_appleKeys);
-        _heldKeys.Clear();
+        List<PanelKey> keys = [];
         string machine = host.KeyMapName;
-        bool board = machine == "apple2" && host.Model is { } model && !model.Contains("IIe", StringComparison.Ordinal);
-        void Code(string label, int code, string tip) => _keys.Children.Add(KeyItem(label, tip, () => host.Key(code)));
-        void Reset(string label, string tip) => _keys.Children.Add(KeyItem(label, tip, host.Reset));
-        void Clear() => _keys.Children.Add(KeyItem("Clear Screen", machine == "apple1"
-            ? "Clear screen"
-            : "Clear screen (^Z)", host.ClearScreen));
-
-        // The 64's, the Atari's and the TI's joystick on the keys: off, the port most games read, then the other.
-        void Joystick(int first)
+        void Press(string label, string tip, Action press) => keys.Add(new(label, tip, () =>
         {
-            TextBlock joystick = new() { Text = JoystickLabel() };
-            string tip = $"Cycle keyboard joystick: Off, Port {PortName(first)}, Port {PortName(3 - first)}. "
-                + "The arrow keys or numpad move; Ctrl or numpad 0, 5, or Enter fires. "
-                + "Game controllers work without this.";
+            _machinePane.StopTyping();
+            press();
+        }));
 
-            _keys.Children.Add(StatusItem(joystick, tip, () =>
-            {
-                int port = _screen.JoystickPort;
-                _screen.JoystickPort = port == 0 ? first : port == first ? 3 - first : 0;
-                joystick.Text = JoystickLabel();
-            }));
-        }
+        void Code(string label, int code, string tip) => Press(label, tip, () => host.Key(code));
+        void Lock(string label, int code, string tip) => _keys.Children.Add(KeyItem(label, tip, () => host.Key(code)));
 
         switch (machine)
         {
-            case "apple2" or "apple3":
-                bool three = machine == "apple3";
-                _ctrlKey = KeyItem("Ctrl", "Latch Control for the next key (or hold Ctrl)",
-                    () => _screen.StickyControl = !_screen.StickyControl);
-
-                _keys.Children.Add(_ctrlKey);
-                Code("Ctrl-C", 3, "Send Ctrl+C");
-                Reset("Ctrl-Reset", three
-                    ? "Control-Reset (Ctrl+F12 or Ctrl+Break)"
-                    : "Control-Reset (Ctrl+F12 or Ctrl+Break; hold Open Apple to reboot)");
-
-                Code("Esc", 27, "Escape (Esc)");
-                string[] names = board ? ["Button 0", "Button 1"] : three ? ["Open Apple", "Solid Apple"] : ["Open Apple", "Closed Apple"];
-                for (int button = 0; button < 2; button++)
-                {
-                    int which = button;
-                    FlatButton key = KeyItem(names[button],
-                        $"Latch {names[button]} (or hold {(button == 0 ? "Left" : "Right")} Alt)",
-                        () => _screen.ToggleLatch(which));
-
-                    _appleKeys[button] = key;
-                    _keys.Children.Add(key);
-                }
-
-                break;
-            case "trs80-model1":
-                Code("Break", 1, "Break (Esc)");
-                Code("Clear", 31, "Clear (Home)");
-                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
-                break;
-            case "trs80-model3":
-                Code("Break", 1, "Break (Esc)");
-                Code("Clear", 31, "Clear (Home)");
-                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
-                break;
             case "trs80-model2":
-                Code("Break", 3, "Break (Esc)");
                 Code("Hold", 0, "Hold");
                 Code("F1", 1, "F1");
                 Code("F2", 2, "F2");
-                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "trs80-model100":
                 Code("Label", 136, "Toggle function key labels");
                 Code("Print", 137, "Print screen");
                 Code("Paste", 138, "Paste from Model 100 buffer");
-                Code("Pause", 139, "Pause (Pause)");
                 Code("Break", 140, "Send BREAK");
-                Code("Grph", 141, "Latch GRPH for the next key");
-                Code("Code", 142, "Latch CODE for the next key");
-                Code("Num", 143, "Latch NUM keypad for the next key");
-                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
-                break;
-            case "kaypro2":
-                Code("Esc", 27, "Escape (Esc)");
-                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
+                Code("Grph", 141, "Hold GRPH for the next key");
+                Code("Code", 142, "Hold CODE for the next key");
+                Code("Num", 143, "Hold NUM keypad for the next key");
                 break;
             case "apple2gs":
-                Code("Esc", 27, "Escape (Esc)");
-                (string Name, byte Key, string Held)[] iigsKeys =
-                    [("Open Apple", AdbKeyboard.Command, "Left"), ("Option", AdbKeyboard.Option, "Right")];
+                Press("Control Panel", "Open the Control Panel (Open Apple-Control-Esc)",
+                    () => _screen.TapHeldKeys(AdbKeyboard.Command, AdbKeyboard.Control, AdbKeyboard.Escape));
 
-                for (int i = 0; i < iigsKeys.Length; i++)
-                {
-                    (string name, byte adb, string side) = iigsKeys[i];
-                    FlatButton key = KeyItem(name, $"Latch {name} (or hold {side} Alt)", () => _screen.ToggleHeldKey(adb));
-                    _heldKeys[adb] = key;
-                    _keys.Children.Add(key);
-                }
-
-                _keys.Children.Add(KeyItem(
-                    "Control Panel",
-                    "Open the Control Panel (Open Apple-Control-Esc)",
-                    () => _screen.TapHeldKeys(AdbKeyboard.Command, AdbKeyboard.Control, AdbKeyboard.Escape)));
-
-                Reset("Ctrl-Reset", "Control-Reset (Ctrl+F12 or Ctrl+Break; hold Open Apple to reboot)");
-                break;
-            case "lisa":
-            case "mac128k" or "mac512k" or "macplus" or "macse":
-                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
-                break;
-            case "colecovision":
-                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
-                break;
-            case "adam":
-                Code("Esc", 27, "Escape/WP (Esc)");
-                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
-                break;
-            case "atarist":
-                _keys.Children.Add(KeyItem("Help", "Help (Page Up)", () => _screen.TapHeldKeys((byte)StKey.Help)));
-                _keys.Children.Add(KeyItem("Undo", "Undo (Page Down)", () => _screen.TapHeldKeys((byte)StKey.Undo)));
-                Joystick(FirstPort(host));
-                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
-                break;
-            case "ti99-4a":
-                Joystick(FirstPort(host));
-                Reset("Power Cycle", "Power cycle (Ctrl+F12 or Ctrl+Break)");
-                break;
-            case "alto":
-                Code("Esc", 27, "ESC (Esc)");
-                Reset("Boot", "The boot button (Ctrl+F12 or Ctrl+Break): boots the pack in drive 0 again");
                 break;
             case "apple1":
-                Code("Esc", 27, "Escape (Esc)");
-                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
-                Clear();
+                Press("Clear Screen", "Clear screen", host.ClearScreen);
                 break;
             case "altair":
             case "imsai":
-                Code("Esc", 27, "Escape (Esc)");
-                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
-                if (host.CanClearScreen) { Clear(); }
+                if (host.CanClearScreen) { Press("Clear Screen", "Clear screen (^Z)", host.ClearScreen); }
                 _keys.Children.Add(KeyItem("Front Panel", "Open the front panel's window", () => ShowFrontPanel()));
                 break;
             case "osi400":
-                Code("Esc", 27, "Escape (Esc)");
-                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
-                Clear();
+                Press("Clear Screen", "Clear screen (^Z)", host.ClearScreen);
                 break;
             case "pet":
-                Code("Stop", 3, "Stop (Esc)");
                 Code("Clr", 147, "Clear screen");
-                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "vic20":
-                Code("Run/Stop", 3, "Run/Stop (Esc)");
-                Code("Restore", 256, "Restore (NMI)");
-                Code("Stop+Restore", 257, "Run/Stop + Restore (warm reset)");
-                Code("Clr", 147, "Clear screen");
-                Code("C= Shift", 258, "Switch character set (Shift+Commodore)");
-                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
-                break;
             case "c64":
-                Code("Run/Stop", 3, "Run/Stop (Esc)");
                 Code("Restore", 256, "Restore (NMI)");
                 Code("Stop+Restore", 257, "Run/Stop + Restore (warm reset)");
                 Code("Clr", 147, "Clear screen");
                 Code("C= Shift", 258, "Switch character set (Shift+Commodore)");
-                Joystick(FirstPort(host));
-                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "c128":
-                Code("Run/Stop", 3, "Run/Stop (Esc)");
                 Code("Restore", 256, "Restore (NMI)");
                 Code("Stop+Restore", 257, "Run/Stop + Restore (warm reset)");
                 Code("ESC", 268, "The 128's ESC key");
@@ -1201,10 +1104,10 @@ internal sealed class MainWindow : Window
                 Code("Alt", 276, "The 128's ALT key");
                 Code("Line Feed", 271, "Line Feed");
                 Code("No Scroll", 283, "No Scroll, which pauses the screen");
-                Code("Caps Lock", 284, "CAPS LOCK, a locking key");
                 Code("Clr", 147, "Clear screen");
                 Code("C= Shift", 258, "Switch character set (Shift+Commodore)");
-                Code("40/80", 285, "40/80 DISPLAY, a locking key read at reset");
+                Lock("Caps Lock", 284, "CAPS LOCK, a locking key");
+                Lock("40/80", 285, "40/80 DISPLAY, a locking key read at reset");
                 TextBlock shown = new() { Text = ShownLabel(host) };
                 _keys.Children.Add(StatusItem(shown, "Switch the monitor between the 40-column and 80-column screens", () =>
                 {
@@ -1212,98 +1115,44 @@ internal sealed class MainWindow : Window
                     shown.Text = ShownLabel(host);
                 }));
 
-                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "atari800":
-                Code("Start", 0xF0, "Start (F2)");
-                Code("Select", 0xF1, "Select (F3)");
-                Code("Option", 0xF2, "Option (F4)");
-                Code("Break", 0xF3, "Break (Pause)");
                 Code("System Reset", 0xF4, "System Reset (warm reset)");
-                if (HasHelp(host)) { Code("Help", 0xF5, "Help (F1)"); }
-                if (HasFunctionKeys(host))
-                {
-                    for (int key = 0; key < 4; key++) { Code($"F{key + 1}", 0xF6 + key, $"F{key + 1} (F{key + 5})"); }
-                }
-
-                Joystick(FirstPort(host));
-                Reset("Power", "Cold power cycle (Ctrl+F12 or Ctrl+Break)");
-                break;
-            case "coco":
-            case "dragon":
-                Code("Break", 1, "Break (Esc)");
-                Code("Clear", 31, "Clear (Home)");
-                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
-                break;
-            case "bbc":
-                Code("Escape", 27, "Escape (Esc)");
-                Code("Copy", 0x87, "Copy character under cursor (End)");
-                Reset("Break", "Break (Ctrl+F12 or Ctrl+Break; Shift+Ctrl+F12 boots disk)");
                 break;
         }
 
-        // The keyboard's hint, as the panel writes it under the screen.
-        string hint = board
-            ? "Ctrl+Letter: control char · Left/Right Alt: buttons 0/1 · Ctrl+F12: Reset · Uppercase only"
-            : machine switch
-            {
-                "apple2" => "Ctrl+Letter: control char · Left/Right Alt: Open/Closed Apple · Ctrl+F12: Control-Reset",
-                "trs80-model1" or "trs80-model3" or "coco" or "dragon" => "Esc: Break · Home: Clear · Ctrl+F12: Reset",
-                "trs80-model2" => "Esc: Break · Ctrl+Letter: control char · Ctrl+F12: Reset",
-                "pet" => "Esc: Stop · Home: Home · Backspace: Del · Insert: Inst · Ctrl+F12: Reset",
-                "kaypro2" => "Ctrl+Letter: control char · Esc: Esc · Ctrl+F12: Reset",
-                "apple2gs" => "Left/Right Alt: Open Apple/Option · Alt with Ctrl+F12: reboot · Ctrl+F12: Control-Reset",
-                "lisa" => "Ctrl+F12: Reset",
-                "mac128k" or "mac512k" or "macplus" => "Ctrl: Command · Alt: Option · Ctrl+F12: Reset",
-                "macse" => "Left Ctrl: Command · Right Ctrl: Control · Alt: Option · Esc: ESC · Ctrl+F12: Reset",
-                "atarist" => "Page Up: Help · Page Down: Undo · Home: Clr Home · Alt: Alternate · F1–F10 · Joystick on: arrows or numpad move, Ctrl fires · Ctrl+F12: Reset",
-                "alto" => "Mouse: left/middle/right = red/yellow/blue · Home/←/↑/→/↓: keyset · Esc: ESC · Delete: DEL · Ctrl+F12: Boot",
-                "adam" => "F1–F6: Smart Keys · F7: Wild Card · F8: Undo · F9: Home · Insert: Move/Copy · Home: Store/Get · Page Up: Clear · Delete: Insert · End: Print · Page Down: Delete · Caps Lock: Lock · Ctrl+F12: Reset",
-                "ti99-4a" when host.Model == "TI-99/4" => "Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · F3: ERASE · F6: PROC'D · F8: REDO · F9: BACK · Joystick on: arrows or numpad move, Ctrl fires · Ctrl+F12: Power cycle · Uppercase only",
-                "ti99-4a" => "F1–F9: FCTN 1–9 · Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Joystick on: arrows or numpad move, Ctrl fires · Ctrl+F12: Power cycle",
-                "colecovision" => "Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset",
-                "trs80-model100" => "F1–F8: function keys · Pause: Pause · Grph/Code/Num latch for next key · Ctrl+F12: Reset",
-                "apple3" => "Ctrl+Letter: control char · Left/Right Alt: Open/Solid Apple · Ctrl+F12: Control-Reset",
-                "apple1" => "Backspace: _ · Esc: Esc · Ctrl+F12: Reset · Uppercase only",
-                "altair" or "imsai" or "osi400" => "Ctrl+Letter: control char · Arrows: ^H/^J/^K/^L · Ctrl+F12: Reset",
-                "vic20" => "Esc: Run/Stop · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Ctrl+F12: Reset",
-                "c64" => "Esc: Run/Stop · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Joystick on: arrows or numpad move, Ctrl fires · Ctrl+F12: Reset",
-                "c128" => "Esc: Run/Stop · Tab: Tab · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Ctrl+F12: Reset",
-                "bbc" => "Esc: Escape · End: Copy · F1–F9, F10: f1–f9, f0 · Ctrl+F12: Break",
-                "atari800" => $"Backspace: Back S · Home: Clear · {(HasHelp(host) ? "F1: Help · " : "")}F2–F4: Start/Select/Option · {(HasFunctionKeys(host) ? "F5–F8: F1–F4 · " : "")}Pause: Break · Joystick on: arrows or numpad move, Ctrl fires · Ctrl+F12: Power",
-                _ => "",
-            };
+        if (host.HasKeyJoystick) { _keys.Children.Add(JoystickItem(FirstPort(host))); }
 
-        string common = "Right-click or Shift+Insert: Paste · Ctrl+Shift+E: Toggle pane focus";
-        ToolTip.SetTip(_keyboardStatus, hint.Length == 0 ? common : $"{hint} · {common}");
-        PaintKeys();
+        Press(
+            machine switch
+            {
+                "apple2" or "apple2gs" or "apple3" => "Ctrl-Reset",
+                "alto" => "Boot",
+                "bbc" => "Break",
+                "atari800" => "Power",
+                "ti99-4a" => "Power Cycle",
+                _ => "Reset",
+            },
+            "Ctrl+F12 or Ctrl+Break",
+            host.Reset);
+
+        _keysPanel.Show(host.Name, KeyShortcuts.For(machine, host.Model), keys);
     }
 
-    // Whether an Atari is the 1200XL, with F1 to F4.
-    private static bool HasFunctionKeys(MachineHost host) => host.Model == "Atari 1200XL";
-
-    // Whether an Atari has the XL's and XE's HELP key.
-    private static bool HasHelp(MachineHost host) => host.Model is { } model
-        && (model.EndsWith("XL", StringComparison.Ordinal) || model.EndsWith("XE", StringComparison.Ordinal));
-
-    // The latched keys show as down, in the accent colour, as the panel's pressed buttons do.
-    private void PaintKeys()
+    // The 64's, the Ataris' and the TI's joystick on the keys: off, the port most games read, then the other.
+    private FlatButton JoystickItem(int first)
     {
-        void Paint(FlatButton? key, bool down)
-        {
-            if (key is null) { return; }
-            key.DownColour = Palette.Button;
-            key.Down = down;
-            if (key.Child is TextBlock text)
-            {
-                text.Themed(TextBlock.ForegroundProperty, down ? Palette.ButtonText : Palette.StatusText);
-            }
-        }
+        TextBlock joystick = new() { Text = JoystickLabel() };
+        string tip = $"Cycle keyboard joystick: Off, Port {PortName(first)}, Port {PortName(3 - first)}. "
+            + "The arrow keys or numpad move; Ctrl or numpad 0, 5, or Enter fires. "
+            + "Game controllers work without this.";
 
-        Paint(_ctrlKey, _screen.StickyControl);
-        Paint(_appleKeys[0], _screen.IsDown(0));
-        Paint(_appleKeys[1], _screen.IsDown(1));
-        foreach ((byte code, FlatButton key) in _heldKeys) { Paint(key, _screen.IsKeyHeld(code)); }
+        return StatusItem(joystick, tip, () =>
+        {
+            int port = _screen.JoystickPort;
+            _screen.JoystickPort = port == 0 ? first : port == first ? 3 - first : 0;
+            joystick.Text = JoystickLabel();
+        });
     }
 
     private void Refresh()
@@ -1333,10 +1182,11 @@ internal sealed class MainWindow : Window
         ShowCrash(host);
         _machinePane.TypeLoad();
         _keys.IsVisible = running;
+        _keysPanel.CanPress = running;
         string hostName = host.Name;
         _offText.Text = $"{hostName} is off.";
 
-        string state = !running ? "off" : host.Stopped is null ? "running" : "crashed: press Reset";
+        string state = !running ? "off" : host.Stopped is null ? "running" : "crashed: press Ctrl+F12";
         List<string> parts = [hostName, state];
         if (running)
         {

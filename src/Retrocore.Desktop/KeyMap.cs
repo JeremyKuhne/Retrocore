@@ -438,6 +438,24 @@ internal static class KeyMap
             return key - Key.A + (machine is "mac128k" or "mac512k" or "macplus" or "macse" ? MacKeyboard.CommandA : 1);
         }
 
+        // The Apple II's and III's other control characters, by the keys' places on a United States keyboard: Windows
+        // gives no text for them.
+        if (machine is "apple2" or "apple3")
+        {
+            int? control = (key, modifiers) switch
+            {
+                (Key.D2, KeyModifiers.Control | KeyModifiers.Shift) => 0,
+                (Key.OemOpenBrackets, KeyModifiers.Control) => 27,
+                (Key.OemPipe, KeyModifiers.Control) => 28,
+                (Key.OemCloseBrackets, KeyModifiers.Control) => 29,
+                (Key.D6, KeyModifiers.Control | KeyModifiers.Shift) => 30,
+                (Key.OemMinus, KeyModifiers.Control | KeyModifiers.Shift) => 31,
+                _ => null,
+            };
+
+            if (control is not null) { return control; }
+        }
+
         return s_maps.TryGetValue(machine, out Dictionary<Key, int>? map) && map.TryGetValue(key, out int code) ? code : null;
     }
 }

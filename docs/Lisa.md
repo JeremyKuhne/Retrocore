@@ -15,8 +15,8 @@ starts as it is or with a floppy disk image in its drive, and a project's target
 `68000` as its CPU: a `bare` program loads at `$020000`, as a launch's does, and runs only once a segment maps that
 memory (below). The screen keeps its shape, its dots two wide by three tall, and dims as the Lisa sets its contrast
 (dark while the boot ROM tests the screen's memory, dimmer as the Office System dims an idle screen, as LisaEm's notes
-have it); the key bar's Reset presses the reset switch on the back, and Return, Backspace and Tab type the Lisa's
-keys, as letters, digits and symbols do.
+have it). Reset, on the editor's key bar or in the panel the desktop app's keyboard icon opens, presses the reset
+switch on the back, and Return, Backspace and Tab type the Lisa's keys, as letters, digits and symbols do.
 
 A launch configuration with `"machine": "lisa"` starts a Lisa 2. Its ROMs are, by default, MAME's `lisa2`, `lisa2fdc`
 and `lisavideo` sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_LISA_ROMS`, else the cache's

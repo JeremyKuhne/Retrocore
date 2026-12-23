@@ -296,7 +296,7 @@ internal sealed partial class MachinePane : ScrollViewer
             + (!running
                 ? $"*{Tip.Escape(name)}* · Off"
                 : host.Stopped is { } why
-                    ? $"*{Tip.Escape(name)}* · Stopped ({Tip.Escape(why)}). Press Reset to continue."
+                    ? $"*{Tip.Escape(name)}* · Stopped ({Tip.Escape(why)}). Press Ctrl+F12 to reset it."
                     : $"*{Tip.Escape(name)}* · Running")
             + (unsaved ? $"\n\n{UnsavedTip}" : "");
 

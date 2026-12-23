@@ -72,8 +72,8 @@ public sealed class DesktopApple2gsTests
     }
 
     /// <summary>
-    ///  A key goes down once while either of the host's keys for it, or a latch, holds it; Caps Lock turns over with
-    ///  each press; and losing the keyboard lets go of the keys held but not of the latched ones.
+    ///  A key goes down once while either of the host's keys for it holds it; Caps Lock turns over with each press; and
+    ///  losing the keyboard lets go of the keys held but not of Caps Lock.
     /// </summary>
     [TestMethod]
     public void HeldKeysGoDownAndUpOnce()
@@ -90,7 +90,6 @@ public sealed class DesktopApple2gsTests
         keys.Press(PhysicalKey.F5, "apple2gs").Should().BeFalse("the Apple IIgs has no F5");
         keys.Release(PhysicalKey.F5).Should().BeFalse();
 
-        keys.ToggleLatch(AdbKeyboard.Command);
         keys.Press(PhysicalKey.AltLeft, "apple2gs");
         keys.Press(PhysicalKey.CapsLock, "apple2gs");
         keys.Press(PhysicalKey.CapsLock, "apple2gs").Should().BeTrue("held down, it stays as it is");
@@ -98,11 +97,10 @@ public sealed class DesktopApple2gsTests
         keys.Press(PhysicalKey.Q, "apple2gs");
         Sent().Should().Equal((AdbKeyboard.Command, true), (AdbKeyboard.CapsLock, true), ((byte)0x0C, true));
         keys.ReleaseAll();
-        Sent().Should().Equal(((byte)0x0C, false));
-        keys.IsDown(AdbKeyboard.Command).Should().BeTrue("it is latched");
+        Sent().Should().BeEquivalentTo([(AdbKeyboard.Command, false), ((byte)0x0C, false)]);
+        keys.IsDown(AdbKeyboard.CapsLock).Should().BeTrue("it is a switch");
         keys.Press(PhysicalKey.CapsLock, "apple2gs");
-        keys.ToggleLatch(AdbKeyboard.Command);
-        Sent().Should().Equal((AdbKeyboard.CapsLock, false), (AdbKeyboard.Command, false));
+        Sent().Should().Equal((AdbKeyboard.CapsLock, false));
 
         (byte, bool)[] Sent()
         {

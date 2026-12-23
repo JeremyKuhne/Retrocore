@@ -40,8 +40,8 @@ internal sealed class GplCallStack : IDebugCallStack
     private const byte ReturnWithConditionOpcode = 0x01;
     private const byte ParseOpcode = 0x0E;
 
-    // The first opcode of formats 1 and 6 (§3.2), which change the stack pointer as any byte in memory. Those below are
-    // taken to change it as the console ROM does, though a MOVE can write it too; so does SWGR, one of format 1's.
+    // The first opcode of formats 1 and 6 (§3.2), which change the stack pointer as any byte in memory. Those below
+    // are taken to change it as the console ROM does, though a MOVE can write it too; so does SWGR, one of format 1's.
     private const byte FirstWithOperands = 0x80;
     private const byte SwitchGromOpcode = 0xF8;
     private const byte SwitchGromMask = 0xFC;

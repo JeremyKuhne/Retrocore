@@ -833,6 +833,26 @@ public class BcplListingTests
             (7, 7, true),
             (9, 9, true));
 
+        const string OneLine = """
+            let Main() be
+            [
+              compiletest alto then [
+              Init()
+              ] or [ Setup() ]
+              compiletest dorado then [
+              Setup()
+              Init()
+              ] or [
+              Run()
+              ]
+              compileif dorado then [
+              Init()
+              ]
+            ]
+            """;
+
+        Places(Either, OneLine).Should().Equal((1, 1, true), (5, 4, true), (7, 10, true), (9, 15, true));
+
         // The brackets after a procedure without any are a block of the next statement's.
         const string Block = """
             let Main() be
@@ -866,7 +886,8 @@ public class BcplListingTests
               6366|       11|jsr    @366,Z|   (RETURN)
             """;
 
-        Places(Short, "let A(x) = x; let B() be\n[\n]\n").Should().ContainInOrder((6, 1, true), (9, 3, true));
+        Places(Short, "let A(x) = x; let B() be\n// None.\n[\n]\n").Should()
+            .ContainInOrder((6, 1, true), (9, 4, true));
 
         static IEnumerable<(int, int?, bool)> Places(string listing, string source)
         {

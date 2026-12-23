@@ -302,8 +302,8 @@ internal sealed partial class BcplListingReader
         {
             if (at > last && open.Count == 0 && !NoCode().IsMatch(_code[at]))
             {
-                // Only what its line leaves open can begin here.
-                if (at != procedure + 1 || !Opens().IsMatch(_code[procedure])) { return null; }
+                // Its body can still begin here, when its line ends before that.
+                if (last != procedure || !Opens().IsMatch(_code[procedure])) { return null; }
             }
 
             string text = at == procedure ? Header().Replace(_code[at], "") : _code[at];
@@ -359,20 +359,21 @@ internal sealed partial class BcplListingReader
     }
 
     // What the compiler doesn't list, or not always: an empty line, brackets, and conditional compilation's own words.
-    // A test's ifso, ifnot and or are the same words, but have more on their lines or no code there.
+    // A test's ifso, ifnot and or are the same words, but mostly with code after them.
     [GeneratedRegex(
-        @"\bcompile(if|test)\b|^\s*([\[\]][A-Za-z0-9]*\s*|(ifso|ifnot|or)\b\s*)*$",
+        @"\bcompile(if|test)\b|^\s*([\[\]][A-Za-z0-9]*\s*|(ifso|ifnot|or)\b\s*(\[.*\]\s*$)?)*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Unlisted();
 
     [GeneratedRegex(@"\btest\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Test();
 
-    // A procedure's line whose body begins on the next.
+    // A procedure's line whose body is on others.
     [GeneratedRegex(@"\b(be|valof|into|do|then)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Opens();
 
-    [GeneratedRegex(@"\][A-Za-z0-9]*\s*$", RegexOptions.CultureInvariant)]
+    // A line that has nothing after the bracket that closes, and no other bracket that opens.
+    [GeneratedRegex(@"^[^\[\]]*(\][A-Za-z0-9]*\s*)+$", RegexOptions.CultureInvariant)]
     private static partial Regex EndsInBracket();
 
     [GeneratedRegex(@"\bcompile(if|test)\b|\b(ifso|ifnot|or)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

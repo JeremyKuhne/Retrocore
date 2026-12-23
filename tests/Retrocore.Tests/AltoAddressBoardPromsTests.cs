@@ -15,16 +15,22 @@ namespace Retrocore.Tests;
 [TestClass]
 public class AltoAddressBoardPromsTests
 {
+    // The SHA-256s of the Alto II XM dump's files.
+    private const string SelectSha256 = "5e8fe7efb3011f1ad9a7d09e0800446272aba692dacfb97bf282ae3d5ba9f84f";
+    private const string StrobeSha256 = "184928dce833af925f986bba2d18291f58446354c24daa176b4e304f5473daa6";
+    private const string LatchSha256 = "e7a81fbaae97d69874a79dae6604d5357acddbd6e45c509390cb25b257854192";
+    private const string BitSha256 = "b15c8c6b3a98045405b647df4ae4188943573a6c9bd4484a6a5ebc050ee11ec5";
+
     /// <summary>
     ///  The built PROMs are the dumps, bit for bit.
     /// </summary>
     [TestMethod]
     public void BuildsMatchTheDumpsHashes()
     {
-        Sha256(AltoIoDecodeProms.BuildSelect()).Should().Be("5e8fe7efb3011f1ad9a7d09e0800446272aba692dacfb97bf282ae3d5ba9f84f");
-        Sha256(AltoIoDecodeProms.BuildStrobe()).Should().Be("184928dce833af925f986bba2d18291f58446354c24daa176b4e304f5473daa6");
-        Sha256(AltoEncodedKeyboardProms.BuildLatch()).Should().Be("e7a81fbaae97d69874a79dae6604d5357acddbd6e45c509390cb25b257854192");
-        Sha256(AltoEncodedKeyboardProms.BuildBit()).Should().Be("b15c8c6b3a98045405b647df4ae4188943573a6c9bd4484a6a5ebc050ee11ec5");
+        Sha256(AltoIoDecodeProms.BuildSelect()).Should().Be(SelectSha256);
+        Sha256(AltoIoDecodeProms.BuildStrobe()).Should().Be(StrobeSha256);
+        Sha256(AltoEncodedKeyboardProms.BuildLatch()).Should().Be(LatchSha256);
+        Sha256(AltoEncodedKeyboardProms.BuildBit()).Should().Be(BitSha256);
     }
 
     /// <summary>
@@ -76,11 +82,12 @@ public class AltoAddressBoardPromsTests
             // XBUS (7) has nothing on it, so it reads all ones like an address that nothing answers.
             bool reads = (input & 8) != 0 && input != 0xF;
             string because = Convert.ToString(address, 8);
-            (alto.Memory.Read(0, address, extended: false) != 0xFFFF).Should().Be(reads, because);
-
             alto.Mouse.UtilityOut = 0;
             alto.Memory.Write(0, address, extended: false, 0x1234);
             (alto.Mouse.UtilityOut == 0x1234).Should().Be((stored & 1) != 0, because);
+
+            // Read after the store, to catch a value that reads back where nothing should.
+            (alto.Memory.Read(0, address, extended: false) != 0xFFFF).Should().Be(reads, because);
         }
     }
 

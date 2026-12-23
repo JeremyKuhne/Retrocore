@@ -50,12 +50,12 @@ namespace Retrocore.Cpu.Alto;
 ///  <para>
 ///   <b>The 3K RAM's control, A37</b> (<c>3KCRAM.A37</c>, drawing 217812E, <c>217812E_CRAM3K.pdf</c>, sheet 8). A
 ///   256 x 4 PROM that starts the RAM functions. A0 is F1[0] and A1 to A3 are F1[1] to F1[3] complemented; A4 is
-///   GoodTask, high in a RAM-related task; A5 is LRPCO, high while a RAM bank runs (PC0 or PC1) and not ROM0; A6 is
-///   ExCont, from the backplane; and A7 is NxtClkInh, high in the cycle after a <c>WRTRAM</c> or <c>RDRAM</c>. O1 is
-///   LRPCO, O2, which goes nowhere, is low, and O3 and O4 are high, unless a RAM-related task has one of four
-///   functions: <c>SWMODE</c> (10B) inverts O1, <c>RMR&lt;-</c> (13B) raises O2, <c>RDRAM</c> (12B) lowers O3 and
-///   <c>WRTRAM</c> (11B) lowers O4, these two only when NxtClkInh is low, so that the held instruction doesn't start its
-///   function again. With ExCont low every output is low.
+///   GoodTask, high in a RAM-related task; A5 is LRPCO, PC0 OR PC1, so high in any bank but ROM0; A6 is ExCont, from
+///   the backplane; and A7 is NxtClkInh, high in the cycle after a <c>WRTRAM</c> or <c>RDRAM</c>. O1 is LRPCO, O2,
+///   which goes nowhere, is low, and O3 and O4 are high, unless a RAM-related task has one of four functions:
+///   <c>SWMODE</c> (10B) inverts O1, <c>RMR&lt;-</c> (13B) raises O2, <c>RDRAM</c> (12B) lowers O3 and <c>WRTRAM</c>
+///   (11B) lowers O4, these two only when NxtClkInh is low, so that the held instruction doesn't start its function
+///   again. With ExCont low every output is low.
 ///  </para>
 /// </remarks>
 public static class AltoControlProms

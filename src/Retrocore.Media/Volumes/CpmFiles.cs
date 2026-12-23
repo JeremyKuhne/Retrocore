@@ -210,7 +210,7 @@ internal sealed class CpmFiles(
         IReadOnlyList<IReadOnlyList<int>> files = CpmDisk.Deleted(records, geometry);
         HashSet<int> theirs = [.. files.SelectMany(entries => entries)];
 
-        // An entry that was never used is all the same byte, and names no block.
+        // An entry that was never used is all the same byte, which is not the number of a block of its own.
         IEnumerable<(DeletedFile? File, IReadOnlyCollection<int> Sectors)> rest = Enumerable.Range(0, geometry.DirectoryEntries)
             .Where(index => !theirs.Contains(index) && Entry(index) is [Unused, ..] entry && entry.AsSpan().ContainsAnyExcept(Unused))
             .Select(index => ((DeletedFile?)null, SectorsOf(Blocks(index))));
@@ -231,7 +231,13 @@ internal sealed class CpmFiles(
         byte[] last = Entry(entries[^1]);
         (_, string name, string type) = CpmDisk.KeyOf([0, .. first.AsSpan(1)]) ?? default;
         string full = CpmDisk.Full(name, type);
-        string? doubt = CpmDisk.IsFull(last, geometry) ? "It may have been longer, as its last entry is full." : null;
+        string[] doubts =
+        [
+            .. entries.Count > 1 ? ["It has several entries, which may be left from two files with its name."] : (string[])[],
+            .. CpmDisk.IsFull(last, geometry) ? ["It may have been longer, as its last entry is full."] : (string[])[]
+        ];
+
+        string? doubt = doubts.Length == 0 ? null : string.Join(' ', doubts);
         return new(full, FreeName(full), type, CpmDisk.End(last), Sectors: 0, entries[0], doubt);
     }
 

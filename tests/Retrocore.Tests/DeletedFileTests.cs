@@ -42,7 +42,10 @@ public sealed class DeletedFileTests
             IRecoverableVolume after = Recoverable(before.Delete(gone), extension);
             DeletedFile file = after.Deleted().Should().ContainSingle(kind.Id).Subject;
             MediaFile listed = before.List().Single(other => other.Path == gone);
-            (file.Path, file.Name, file.Type, file.Doubt).Should().Be((gone, gone, listed.Type, null));
+            (file.Path, file.Name, file.Type).Should().Be((gone, gone, listed.Type));
+
+            // A CP/M file this long has several entries.
+            (file.Doubt is null).Should().Be(!kind.Id.StartsWith("cpm", StringComparison.Ordinal), kind.Id);
             (file.Length ?? listed.Length).Should().Be(listed.Length);
             file.Sectors.Should().Be(before.Map().Sectors.Count(use => use.Files.Contains(gone)));
 
@@ -287,6 +290,54 @@ public sealed class DeletedFileTests
         volume = ProDosVolume.Read(volume.Recover(found));
         volume.Read("GONE").Should().Equal([.. Enumerable.Repeat((byte)1, 512), .. Enumerable.Repeat((byte)2, 512)]);
         VolumeCheck.Check(volume).Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  Where a later file has one of the blocks, the other reading of the index block can be all free, and is doubtful.
+    /// </summary>
+    [TestMethod]
+    public void ATakenListIsDoubtful()
+    {
+        const int Index = 0x0121;
+        byte[] image = NewImage.Create(NewImage.Kinds.First(kind => kind.Id == "prodos"), ".hdv", "WORK", kilobytes: 16_384);
+        ProDosVolume empty = ProDosVolume.Read(image);
+
+        // Another file has all the blocks before the index block, the first one of the list among them.
+        ProDosVolume volume = Enumerable.Range(200, 100)
+            .Select(blocks => ProDosVolume.Read(empty.Write("LATER", Contents(blocks * 512, seed: 1))))
+            .First(volume => volume.Map().Sectors[Index - 1].Kind != SectorKind.Free);
+
+        volume.Map().Sectors[Index].Kind.Should().Be(SectorKind.Free);
+        byte[] entry = volume.ReadSector(2);
+        Span<byte> file = entry.AsSpan(4 + (2 * 0x27), 0x27);
+        "GONE"u8.CopyTo(file[1..]);
+        file[0x10] = 6;
+        (file[0x11], file[0x12]) = (Index & 0xFF, Index >> 8);
+        file[0x13] = 3;
+        file[0x16] = 4;
+        file[0x1E] = 0xE3;
+        volume = ProDosVolume.Read(volume.WriteSector(2, entry));
+        byte[] list = new byte[512];
+        (list[0], list[256]) = (0x01, 0x20);
+        (list[1], list[257]) = (0x01, 0x22);
+        volume = ProDosVolume.Read(volume.WriteSector(Index, list));
+        volume.Deleted().Should().ContainSingle().Which.Doubt.Should().StartWith("Its list of blocks");
+    }
+
+    /// <summary>
+    ///  What is left of two CP/M files with one name can look like a single file, so one of several entries is doubtful.
+    /// </summary>
+    [TestMethod]
+    public void ACpmFileOfTwoEntriesIsDoubtful()
+    {
+        IEditableVolume made = Made("cpm-softcard", ".dsk");
+        foreach (int length in (int[])[20_000, 16_384])
+        {
+            made = Open(made.Write("X.TXT", Contents(length, seed: length)), ".dsk");
+            made = Open(made.Delete("X.TXT"), ".dsk");
+        }
+
+        ((IRecoverableVolume)made).Deleted().Should().ContainSingle().Which.Doubt.Should().StartWith("It has several entries");
     }
 
     private static IEditableVolume Made(string id, string extension)

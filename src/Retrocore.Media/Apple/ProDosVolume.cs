@@ -340,11 +340,7 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
             throw new IOException($"The directory already has '{next.ToUpperInvariant()}'.");
         }
 
-        if (Word(Block(erased.Directory), 0x25) == 0xFFFF)
-        {
-            throw new IOException("The ProDOS directory is full.");
-        }
-
+        RequireRoom(erased.Directory);
         (int block, int offset) = Math.DivRem(file.Place, BlockSize);
         Span<byte> entry = work.WriteBlock(block).Slice(offset, EntrySize);
         entry[0] = (byte)((erased.Storage << 4) | own.Length);
@@ -357,7 +353,7 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
 
     private bool IsTaken(int directory, string name) => Entries(directory, strict: false).Any(entry => MediaFileRules.Same(entry.Name, name));
 
-    // The deleted files of the directories that read, whoever has their blocks now.
+    // The deleted files of the directories that read and have a directory's header, whoever has their blocks now.
     private IEnumerable<ProDosDeletedFile> Erased()
     {
         HashSet<int> seen = [Root];
@@ -442,8 +438,9 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
     }
 
     // The blocks an index block names, or null when it is none. ProDOS exchanges the halves of a deleted file's, and SOS and
-    // Retrocore leave them. Where both ways name blocks of the volume, those that are free are the file's, and where both
-    // are, those that follow each other more closely, which is not sure when they do not nearly touch.
+    // Retrocore leave them. Where both ways name blocks of the volume, those that are free are taken for the file's, and
+    // where both or neither are, those that follow each other more closely. Either is sure only when they nearly touch, as
+    // another file may have the file's own by now.
     private List<int>? Named(int block, out bool isSwapped, ref bool isSure)
     {
         const int Near = 16;
@@ -460,7 +457,7 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
         (bool isFree, bool isExchangedFree) = (asIs.All(Available), exchanged.All(Available));
         isSwapped = isFree == isExchangedFree ? Steps(exchanged).Sum() < Steps(asIs).Sum() : isExchangedFree;
         List<int> chosen = isSwapped ? exchanged : asIs;
-        isSure &= isFree != isExchangedFree || Steps(chosen).All(step => step <= Near);
+        isSure &= Steps(chosen).All(step => step <= Near);
         return chosen;
 
         List<int>? OnVolume()

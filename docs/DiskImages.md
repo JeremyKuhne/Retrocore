@@ -463,8 +463,8 @@ DOS 3.3 volume 254, 459 of 560 sectors free
 `media deleted`, or **Recover Deleted Files…** in a row's menu in the media window, lists the deleted files that are
 still whole: the directory has kept where all of the file was, and nothing has been written there since. `media recover`
 with a file's number puts it back, and so does picking it in the window, where it is one change to undo and is not saved
-until you save it. It comes back with its own name, or with a number after it when another file has that now; `media recover`
-takes another name after the number.
+until you save it. It comes back with its own name, or with a number after it when another file has that now;
+`media recover` takes another name after the number.
 
 What deleting leaves differs, so this works on:
 
@@ -475,9 +475,10 @@ What deleting leaves differs, so this works on:
 - **CP/M.** The file comes back as user 0's, as CP/M does not keep whose it was. Of deleted files with the same name,
   only those of one directory entry are listed, unless what is left makes up just one file.
 
-On other systems nothing is left to go by: Disk BASIC on a Color Computer clears the list of a deleted file's granules,
-and Apple Pascal closes up its directory. A file can also have a doubt, which is shown with it: another deleted file had
-some of the same sectors, so one was written over the other; a CP/M file may have gone on past what is left; or a file's
+Other systems' disks are not searched, and some have nothing left to go by: Disk BASIC on a Color Computer clears the
+list of a deleted file's granules, and Apple Pascal closes up its directory. An empty file is not listed. A file can
+also have a doubt, which is shown with it: another deleted file had some of the same sectors, so one was written over the
+other; a CP/M file may have gone on past what is left, or its entries may be from two files with its name; or a file's
 list of blocks on a large ProDOS volume can be read in two ways, as ProDOS exchanges the halves of a deleted file's list
 and SOS does not. Look at such a file before you rely on it.
 

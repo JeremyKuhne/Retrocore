@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Atari ST: a 68000 whose memory the screen and the disks share, held together by Atari's custom chips. -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="KlutzyNinja.Touki" Version="0.10.0" />
+    <InternalsVisibleTo Include="Retrocore.Tests" />
+    <ProjectReference Include="..\Retrocore.Core\Retrocore.Core.csproj" />
+    <ProjectReference Include="..\Retrocore.Cpu.M6800\Retrocore.Cpu.M6800.csproj" />
+    <ProjectReference Include="..\Retrocore.Cpu.M68000\Retrocore.Cpu.M68000.csproj" />
+    <ProjectReference Include="..\Retrocore.Machines.Chips\Retrocore.Machines.Chips.csproj" />
+  </ItemGroup>
+
+</Project>

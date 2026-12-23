@@ -118,6 +118,42 @@ public class Apple2gsSmartPortFirmwareTests
         }
     }
 
+    /// <summary>
+    ///  The RAM disk has an empty directory after the start, which reads it: Pascal's in ROMs 00 and 01, as ProDOS is not
+    ///  there then, and ProDOS's in ROM 03.
+    /// </summary>
+    /// <param name="version">The ROM.</param>
+    [TestMethod]
+    [DataRow(Apple2gsRomVersion.Rom00)]
+    [DataRow(Apple2gsRomVersion.Rom01)]
+    [DataRow(Apple2gsRomVersion.Rom03)]
+    public void RamDiskHasADirectory(Apple2gsRomVersion version)
+    {
+        Apple2gsMachine machine = MachineWithRamDisk(version, StartupRamDisk);
+        CheckDirectory(hasProDos: version == Apple2gsRomVersion.Rom03);
+        if (version != Apple2gsRomVersion.Rom01) { return; }
+
+        // Without the mark of a directory it gets a new one: ProDOS's when its entry has a jump.
+        Poke(machine, 0xE1_164A, [0, 0]);
+        Poke(machine, 0xBF00, [0x4C]);
+        CheckDirectory(hasProDos: true);
+
+        // Blocks 0-6 are used.
+        Call(machine, ReadBlock, unit: 1, [6, 0, 0]).Should().Be((0, false));
+        Bytes(machine, Buffer, 3).Should().Equal(0x01, 0xFF, 0xFF);
+
+        void CheckDirectory(bool hasProDos)
+        {
+            Call(machine, ReadBlock, unit: 1, [2, 0, 0]).Should().Be((0, false));
+            byte[] directory = Bytes(machine, Buffer, 512);
+            Encoding.ASCII.GetString(directory, hasProDos ? 5 : 7, 4).Should().Be("RAM5");
+
+            // 128 KB are 256 blocks.
+            int count = hasProDos ? 0x29 : 0x0E;
+            directory[count..(count + 2)].Should().Equal(0, 1);
+        }
+    }
+
     // A machine at the prompt whose settings give it a RAM disk of 128 KB.
     private static Apple2gsMachine MachineWithRamDisk(Apple2gsRomVersion version, byte startup)
     {

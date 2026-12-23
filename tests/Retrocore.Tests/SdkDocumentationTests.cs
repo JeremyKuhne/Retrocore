@@ -739,6 +739,8 @@ public class SdkDocumentationTests
         sets.Add(Set(iigsSmartPort, "Apple2gsSmartPort"));
         AssemblyResult iigsSelfTest = SdkModules.AssembleApple2gsSelfTest(SdkModules.Apple2gsSelfTestPath(s_inputs), Apple2gsRomVersion.Rom01);
         sets.Add(Set(iigsSelfTest, "Apple2gsSelfTest"));
+        AssemblyResult iigsMemory = SdkModules.AssembleApple2gsMemory(SdkModules.Apple2gsMemoryPath(s_inputs), Apple2gsRomVersion.Rom01);
+        sets.Add(Set(iigsMemory, "Apple2gsMemory"));
         AssemblyResult iigsAdb = SdkModules.AssembleApple2gsAdb(SdkModules.Apple2gsAdbPath(s_inputs), Apple2gsRomVersion.Rom01);
         sets.Add(Set(iigsAdb, "Apple2gsAdb"));
         AssemblyResult iigsSlots = SdkModules.AssembleApple2gsSlots(SdkModules.Apple2gsSlotsPath(s_inputs), Apple2gsRomVersion.Rom01);

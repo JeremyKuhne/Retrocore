@@ -263,9 +263,9 @@ VS Code's default where the theme leaves one out), with VS Code's Codicon font (
   It opens on Recent once that has two machines, and until then on the shown machine's maker. The versions of a machine,
   such as the enhanced and original IIe, are buttons on one row (under it in a narrow or zoomed window), and the selected one's full description is at the
   bottom. The search takes nicknames and words in any order, whatever their punctuation (`c64`, `mac plus`,
-  `trs80 level 1`). Up and Down go on from one maker to the next, Tab and Page Up and Page Down go by maker (by rows, for the
-  page keys, in what a search found), and Left
-  and Right choose a version. `MachineDirectory` has the makers, summaries and nicknames, and a test checks that it has
+  `trs80 level 1`). Among the
+  makers' machines Up and Down go on from one maker to the next, and Tab and Page Up and Page Down go by maker; in what
+  a search found, the arrows and page keys go by rows. Left and Right choose a version. `MachineDirectory` has the makers, summaries and nicknames, and a test checks that it has
   every machine of the catalog.
 - **VS Code's own widgets**: the quick pick (a setting's values, Add Card), the modal dialog (Save over
   an image, Remove Card with disks in it, Reset Saved Machine), and error and information notifications at the bottom

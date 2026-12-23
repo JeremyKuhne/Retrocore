@@ -54,8 +54,10 @@ internal sealed class HexFileEditor : FileEditor
     // nothing of the processor.
     private readonly Func<byte[], IReadOnlySet<int>, (IEnumerable<CodeLine> Lines, Func<int, int?> OffsetOf)>? _lister;
 
-    // The first byte's address with the contents as they are, or null for what has none.
+    // The first byte's address with the contents as they are, or null when it is not a file that is edited.
     private readonly Func<byte[], long>? _first;
+
+    private double _rowWidth;
 
     // The document's version that the addresses are of.
     private int _addressed;
@@ -501,6 +503,13 @@ internal sealed class HexFileEditor : FileEditor
         {
             _addressed = _document.Version;
             View.First = first(Read());
+        }
+
+        // Longer addresses can leave no room for the instructions beside them.
+        if (_rowWidth != View.RowWidth)
+        {
+            _rowWidth = View.RowWidth;
+            InvalidateMeasure();
         }
 
         _code.Select(View.SelectionStart, View.SelectionLength);

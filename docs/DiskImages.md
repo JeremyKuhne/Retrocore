@@ -481,7 +481,7 @@ over 512K are not listed.
 
 | Key | |
 |---|---|
-| Ctrl+F | Finds bytes, text, or an instruction such as `JSR $FD??`, where `?` is any character and `*` any run of them. One that is hex digits alone, such as `DECB`, needs a `*` after it. |
+| Ctrl+F | Finds bytes, text, or an instruction such as `JSR $FD??`, where `?` is any character and `*` any run of them. One that reads as bytes in hex, such as `DECB`, needs a `*` after it. |
 | Ctrl+G | Goes to an address such as `2000`, or an offset such as `+100`, both in hex. |
 | Alt+Left | Goes back to where the caret was before. |
 | Ctrl+L | Fills the selected bytes with others, over and over. |

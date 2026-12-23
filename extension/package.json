@@ -2769,6 +2769,11 @@
                 "enum": [0, 1, 2, 3, 4, 5, 6, 7, 8],
                 "description": "Xerox Alto II: the Trident disk drives, each for a T-80 or T-300 pack; 0 is a machine without the Trident controller. As many as hardDisks has without it. TFU, Xerox's utility for the packs, wants the Ethernet board (ethernet) too."
               },
+              "doverPrinter": {
+                "type": "boolean",
+                "default": false,
+                "description": "Xerox Alto II: the Orbit, Xerox's image generator, with a Dover laser printer on it. Its pages are held until Retro Devices' Record names a PDF file."
+              },
               "hardDisks": {
                 "type": "array",
                 "items": {

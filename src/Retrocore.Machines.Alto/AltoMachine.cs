@@ -18,7 +18,8 @@ namespace Retrocore.Machines.Alto;
 ///   (<see cref="AltoDiskController"/>) wakes the disk sector and word tasks and answers their functions, for two
 ///   Diablo Model 31 drives or a Model 44. The Ethernet board (<see cref="AltoEthernet"/>) is fitted when the machine
 ///   is given a host address; without it the Ethernet task's functions read all ones onto the bus and change nothing.
-///   The Trident controller (<see cref="TridentController"/>) and its drives are fitted when the machine is given any.
+///   The Trident controller (<see cref="TridentController"/>) and its drives are fitted when the machine is given any,
+///   and the Orbit (<see cref="AltoOrbit"/>) with its Dover printer when it is asked for.
 ///  </para>
 ///  <para>
 ///   The control store is the 2K ROM configuration unless the machine is made with another: ROM0, ROM1 with the Mesa
@@ -49,16 +50,24 @@ public sealed partial class AltoMachine : IAltoEngineHost
     /// <param name="tridentDrives">
     ///  The Trident drives, up to 8, or 0 for a machine without the Trident controller.
     /// </param>
+    /// <param name="doverPrinter">Whether the machine has the Orbit, with a Dover printer on it.</param>
     public AltoMachine(
         bool extendedMemory = true,
         DiabloModel? diskModel = null,
         AltoControlStoreConfiguration controlStore = AltoControlStoreConfiguration.TwoKRom,
         int? hostAddress = null,
-        int tridentDrives = 0)
+        int tridentDrives = 0,
+        bool doverPrinter = false)
     {
         Disk = new AltoDiskController(diskModel);
         Ethernet = hostAddress is { } address ? new AltoEthernet(address) : null;
         Trident = tridentDrives == 0 ? null : new TridentController(tridentDrives);
+        if (doverPrinter)
+        {
+            Dover = new DoverPrinter();
+            Orbit = new AltoOrbit { Adapter = new RosAdapter(Dover) };
+        }
+
         Memory = new AltoMemory(extendedMemory);
         (uint[] rom0, ushort[] constants, _) = s_sdkMicrocode.Value;
         uint[] rom1 = controlStore == AltoControlStoreConfiguration.TwoKRom ? s_sdkRom1.Value : [];
@@ -68,6 +77,13 @@ public sealed partial class AltoMachine : IAltoEngineHost
             // The board says when either task runs (KTSKACT, sheet 7), which makes them the two more that a control RAM
             // board can take as RAM-related (section 8.1).
             Engine.RamRelatedTasks |= (1 << AltoTasks.TridentOutput) | (1 << AltoTasks.TridentInput);
+        }
+
+        if (Orbit is not null)
+        {
+            // Its microcode keeps its state in S registers. The manual lets the backpanel wire two tasks more than the
+            // emulator, so an Alto with a Trident as well, as Xerox's print servers were, has one over.
+            Engine.RamRelatedTasks |= 1 << AltoTasks.Orbit;
         }
 
         for (int word = 0; word < AltoKeyboard.Words; word++)
@@ -128,9 +144,22 @@ public sealed partial class AltoMachine : IAltoEngineHost
     /// </summary>
     public TridentController? Trident { get; }
 
+    /// <summary>
+    ///  Gets the Orbit, the image generator for the printer, or <see langword="null"/> without one.
+    /// </summary>
+    public AltoOrbit? Orbit { get; }
+
+    /// <summary>
+    ///  Gets the Dover printer on the Orbit, or <see langword="null"/> without one.
+    /// </summary>
+    public DoverPrinter? Dover { get; }
+
     /// <inheritdoc/>
     public ushort WakeupRequests =>
-        (ushort)(Display.Wakeups | Disk.Wakeups | (Ethernet?.Wakeups ?? 0) | (Trident?.Wakeups ?? 0));
+        (ushort)(Display.Wakeups | Disk.Wakeups | BoardWakeups);
+
+    private int BoardWakeups =>
+        (Ethernet?.Wakeups ?? 0) | (Trident?.Wakeups ?? 0) | (Orbit?.Wakeups ?? 0);
 
     /// <inheritdoc/>
     public int MouseBits => Mouse.Read();
@@ -147,6 +176,7 @@ public sealed partial class AltoMachine : IAltoEngineHost
         Disk.Reset();
         Ethernet?.Reset();
         Trident?.Reset();
+        Orbit?.Boot();
         Engine.Reset();
     }
 
@@ -172,6 +202,7 @@ public sealed partial class AltoMachine : IAltoEngineHost
 
         Disk.Step();
         Trident?.Step();
+        Orbit?.Step();
         Keyboard.Tick();
         if (_bootRequested)
         {
@@ -218,6 +249,11 @@ public sealed partial class AltoMachine : IAltoEngineHost
             return Trident?.ReadBus(functions) ?? 0xFFFF;
         }
 
+        if (functions.Task == AltoTasks.Orbit)
+        {
+            return Orbit?.ReadBus(functions) ?? 0xFFFF;
+        }
+
         return Ethernet is { } ethernet && IsEthernetTask(functions.Task) ? ethernet.ReadBus(functions) : (ushort)0xFFFF;
     }
 
@@ -227,6 +263,7 @@ public sealed partial class AltoMachine : IAltoEngineHost
         AltoTasks.DiskSector or AltoTasks.DiskWord => Disk.NextModifier(functions),
         AltoTasks.Ethernet => Ethernet?.NextModifier(functions) ?? 0,
         AltoTasks.TridentOutput or AltoTasks.TridentInput => 0,
+        AltoTasks.Orbit => Orbit?.NextModifier(functions) ?? 0,
         _ => Display.NextModifier(functions, bus)
     };
 
@@ -247,11 +284,16 @@ public sealed partial class AltoMachine : IAltoEngineHost
         {
             Trident?.Execute(functions, bus);
         }
+        else if (functions.Task == AltoTasks.Orbit)
+        {
+            Orbit?.Execute(functions, bus);
+        }
         else if (IsEthernetTask(functions.Task))
         {
             if (functions.Task == AltoTasks.Emulator && functions.Function1 == AltoFunction1.StartFunction)
             {
                 Trident?.StartIo(bus);
+                Orbit?.StartIo(bus);
             }
 
             if (Ethernet is { } ethernet)

@@ -383,6 +383,67 @@ public class AltoDebugTargetTests
     }
 
     /// <summary>
+    ///  The launch fits the Orbit and its Dover when asked to, and the printer's pages go into a PDF file.
+    /// </summary>
+    [TestMethod]
+    public void LaunchFitsTheDover()
+    {
+        using (AltoDebugTarget none = AltoDebugTarget.Launch([]))
+        {
+            none.Machine.Orbit.Should().BeNull();
+            none.Machine.Dover.Should().BeNull();
+            none.InstalledDevices.Select(device => device.Id).Should().Equal("disk0", "disk1");
+            none.Hardware().Single(row => row.Id == "printer").Value.Should().Be("None");
+        }
+
+        int milliseconds = 0;
+        string path = Path.Join(Path.GetTempPath(), $"alto-dover-{Guid.NewGuid():N}.pdf");
+        try
+        {
+            using AltoDebugTarget target = AltoDebugTarget.Launch(new() { ["doverPrinter"] = true });
+            DoverPrinter dover = target.Machine.Dover ?? throw new InvalidOperationException("No Dover.");
+            target.InstalledDevices.Select(device => device.Id).Should().Equal("disk0", "disk1", "printer");
+            target.Hardware().Single(row => row.Id == "printer").Value.Should().Be("Dover laser printer");
+            Act("record");
+
+            // Two requests make one blank sheet.
+            dover.RequestPrint();
+            Run(500);
+            dover.RequestPrint();
+            Run(3000);
+            dover.Sheets.Should().Be(1);
+            Act("eject");
+            PdfPages.Read(File.ReadAllBytes(path)).Should().ContainSingle();
+
+            // The next file is a document of its own.
+            dover.RequestPrint();
+            Run(3500);
+            Act("record");
+            Run(7000);
+            Act("eject");
+            PdfPages.Read(File.ReadAllBytes(path)).Should().ContainSingle();
+
+            void Act(string action)
+            {
+                JsonObject args = new() { ["path"] = path };
+                MediaActions.Device(dover.Device, action, args, (what, with) => target.DeviceAction(dover.Device, what, with));
+            }
+
+            void Run(int time)
+            {
+                for (int end = milliseconds + time; milliseconds < end; milliseconds++)
+                {
+                    dover.Step(milliseconds * 1_000_000L);
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
     ///  A Trident drive makes a blank pack of either model whatever it holds, in that model's format alone.
     /// </summary>
     [TestMethod]

@@ -133,7 +133,8 @@ closing or dragging it never moves or resizes the machine's picture.
     machine takes the wheel;
   - **Settings → Appearance → Zoom** has the same, with the level shown, and the status bar shows the level while it
     is not 100%, clicking it going back to 100%.
-  - Menus, tooltips and drop-down lists are as large as what they open from.
+  - Menus, tooltips and drop-down lists are as large as what they open from. On Windows 11 the system rounds
+    their corners, as the low-latency swap chain has no transparency for them to draw their own.
   - The media window has the same zoom, with its dialogs and notifications; the keys and the wheel in either window change
     both.
 

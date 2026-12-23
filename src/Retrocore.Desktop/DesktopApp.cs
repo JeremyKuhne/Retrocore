@@ -50,6 +50,7 @@ internal sealed class DesktopApp(
         Style popups = new(x => x.OfType<Popup>());
         popups.Setters.Add(new Setter(Popup.InheritsTransformProperty, value: true));
         Styles.Add(popups);
+        PopupFrame.Install(this);
         Palette.Install(this);
 
         // Follow System is the default variant, which follows the system's light or dark mode as it changes.

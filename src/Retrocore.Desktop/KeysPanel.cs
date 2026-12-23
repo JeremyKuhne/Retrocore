@@ -55,8 +55,8 @@ internal sealed class KeysPanel : Popup
         _frame = new Border
         {
             Width = 340,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(5),
+            BorderThickness = PopupFrame.Edge,
+            CornerRadius = PopupFrame.Radius,
             Focusable = true,
             Child = new ScrollViewer { Content = content },
         }.Themed(Border.BackgroundProperty, Palette.Menu).Themed(Border.BorderBrushProperty, Palette.MenuBorder);

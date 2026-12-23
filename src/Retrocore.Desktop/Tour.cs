@@ -409,6 +409,8 @@ internal static class Tour
 
         ToolTip.SetIsOpen(tipped, value: true);
         ExpectScale(ToolTip.GetTip(tipped) as Control, scale, "a tooltip");
+        ToolTip? tip = (ToolTip.GetTip(tipped) as Control)?.FindAncestorOfType<ToolTip>();
+        Expect(tip?.CornerRadius == PopupFrame.Radius && tip.BorderThickness == PopupFrame.Edge, "a tooltip has the corners and edge its window can show");
         ToolTip.SetIsOpen(tipped, value: false);
     }
 

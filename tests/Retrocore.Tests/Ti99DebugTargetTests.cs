@@ -1091,6 +1091,11 @@ public class Ti99DebugTargetTests
                 target.Machine.Console.Bus.Groms[2].Contents[0].Should().Be(0x02);
                 target.Machine.Console.Keyboard.IsOriginal.Should().BeTrue();
                 target.Hardware()[0].Value.Should().Be("TI-99/4");
+                target.ThreadName.Should().Be("TI-99/4 TMS 9900");
+                target.ReadTextSurface("visibleText").Should().NotBeNull();
+                target.Machine.Console.Bus.Video.WriteControl(0x02);
+                target.Machine.Console.Bus.Video.WriteControl(0x80);
+                target.ReadTextSurface("visibleText").Should().NotBeNull("the TMS9918 has no bitmap mode");
                 target.Hardware()[5].Value.Should().Be("TMS9918");
                 ((string?)target.MachineState()["model"]).Should().Be("TI-99/4");
             }

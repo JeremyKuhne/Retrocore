@@ -41,7 +41,7 @@ namespace Retrocore.Machines.Ti99;
 ///   symbols, those on the letters' keys too, and the keys that edit, which have the same codes here as the 99/4A's.
 ///   So <c>[</c>, <c>]</c>, <c>\</c>, the characters after <c>_</c> but for the letters, and the control codes but for
 ///   ENTER's are on no key. SHIFT with C is CLEAR and with Q is QUIT, in columns 3 and 0 as on the 99/4A.
-///   Its console ROM's scan starts at column 0 (<c>&gt;0378</c>), so SHIFT goes down before the key it changes, or a
+///   Its columns end at 4, so a read of line 5, a joystick, isn't a scan. Its console ROM's scan starts at column 0 (<c>&gt;0378</c>), so SHIFT goes down before the key it changes, or a
 ///   scan under way would see that key alone.
 ///  </para>
 /// </remarks>
@@ -73,8 +73,9 @@ public sealed class Ti99Typing
     /// </summary>
     public const int MaximumCode = 0xC6;
 
-    // The lines whose reading is a scan: the key columns but column 0. The 99/4's scan reads the first four of these.
+    // The lines whose reading is a scan: the key columns but column 0. The 99/4 has five, and its line 5 is a joystick.
     private const int ScanLines = ((1 << Ti99Keyboard.KeyColumns) - 1) & ~1;
+    private const int OriginalScanLines = ScanLines >> 1 & ~1;
 
     // The column of 4, which with FCTN is the CLEAR key, and of the 99/4's C.
     private const int ClearLine = 1 << 3;
@@ -155,7 +156,7 @@ public sealed class Ti99Typing
         {
             // The modifier of CLEAR and QUIT, which the console looks for as it runs a program.
             Ti99Key modifier = _keyboard.IsOriginal ? Ti99Key.Shift : Ti99Key.Function;
-            int scan = ScanLines;
+            int scan = _keyboard.IsOriginal ? OriginalScanLines : ScanLines;
             if (_held is { } key && key.Modifier == modifier)
             {
                 if (key == KeyFor(QuitKey)) { scan |= QuitLine; }

@@ -30,7 +30,8 @@ namespace Retrocore.Hosting.Project;
 /// </param>
 /// <param name="Cpu">
 ///  The CPU a project's code for the machine is assembled for, or null for a machine no project targets: the Xerox
-///  Alto, whose programs are its emulator's instructions and microcode, which the project build does not assemble.
+///  Alto, whose programs are its emulator's instructions and microcode, which the project build does not assemble,
+///  and the TI-99/4, whose ROMs the SDK has no source for.
 /// </param>
 /// <param name="LoadAddress">
 ///  Where a bare program loads when no linker configuration or <c>.org</c> places it: the launch's default load
@@ -168,10 +169,10 @@ internal sealed record CatalogMachine(
     ];
 
     /// <summary>
-    ///  Gets whether the machine may need dumps of its ROMs, which the SDK can't build: the Macintosh, the Apple IIgs and
-    ///  the Atari ST always do, and the Dragon does for SuperDOS.
+    ///  Gets whether the machine may need dumps of its ROMs, which the SDK can't build: the Macintosh, the Apple IIgs,
+    ///  the Atari ST and the TI-99/4 always do, and the Dragon does for SuperDOS.
     /// </summary>
-    internal bool NeedsDumps => Machine is DebugMachines.Mac128K
+    internal bool NeedsDumps => Id == "ti99-4" || Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K
         or DebugMachines.MacPlus
         or DebugMachines.MacSE

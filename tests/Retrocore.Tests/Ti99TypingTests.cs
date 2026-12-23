@@ -116,6 +116,18 @@ public class Ti99TypingTests
         Ti99Typing.OriginalChord('\r').Should().Be((Ti99Key.Enter, (Ti99Key?)null));
         Enumerable.Range(-1, 258).Where(code => Ti99Typing.OriginalChord(code) is not null).Should().BeEquivalentTo(typed);
 
+        // Line 5 is a joystick, whose reading isn't a scan of the keyboard.
+        Ti99Keyboard scanned = new(original: true);
+        Ti99Typing one = new(scanned);
+        Tms9901 lines = new();
+        one.Type('A').Should().BeTrue();
+        ReadColumn(scanned, lines, 5);
+        one.Advance(1);
+        scanned.IsDown(Ti99Key.A).Should().BeFalse();
+        ReadColumn(scanned, lines, 4);
+        one.Advance(1);
+        scanned.IsDown(Ti99Key.A).Should().BeTrue();
+
         // SHIFT with C and with Q are CLEAR and QUIT, which go down before a program that doesn't scan the keyboard.
         Ti99Keyboard keyboard = new(original: true);
         Ti99Typing typing = new(keyboard);

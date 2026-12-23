@@ -11,7 +11,7 @@ namespace Retrocore.Machines.Ti99;
 /// <summary>
 ///  The TI-99/4A (1981): a 3 MHz TMS 9900 with the 8 KB console ROM and 256 bytes of scratchpad RAM, three console
 ///  GROMs, a TMS9918A video display processor with 16 KB of its own memory, an SN76489 sound chip, the TMS 9901 with
-///  the keyboard and joysticks, a cartridge port and the I/O port.
+///  the keyboard and joysticks, a cartridge port and the I/O port. With a TMS9918 it is the TI-99/4 (1979).
 /// </summary>
 /// <remarks>
 ///  <para>

@@ -8,8 +8,8 @@ using System.Runtime.InteropServices;
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
-///  A Texas Instruments TMS9918A, TMS9928A or TMS9929A video display processor (VDP): 16 KB of its own video memory,
-///  four screen modes, 32 sprites and a frame interrupt.
+///  A Texas Instruments TMS9918, TMS9918A, TMS9928A or TMS9929A video display processor (VDP): 16 KB of its own video
+///  memory, four screen modes (three in the TMS9918), 32 sprites and a frame interrupt.
 /// </summary>
 /// <remarks>
 ///  <para>

@@ -76,7 +76,7 @@ namespace Retrocore.Machines.Ti99;
 ///  </para>
 ///  <para>
 ///   The TI-99/4's 40 keys are those of the GPL Programmer's Guide's figure D.1 [6]. No document here has their wiring;
-///   it is what the console's own ROM makes of each line and row, with TI's dumps running (its key scan at <c>&gt;0480</c>
+///   it is what the console's own ROM makes of each line and row, with TI's dumps running (its key scan at <c>&gt;0378</c>
 ///   and the characters at <c>G&gt;1786</c> and <c>G&gt;17C6</c>). Its columns are 0 to 4, the joysticks lines 5 and 6
 ///   (<c>&gt;02AE</c>), and it has no FCTN, CTRL, Alpha Lock, or keys of their own for = , ; and /. Each row's keys in
 ///   columns 0-4, with the joysticks' switches on the same rows as the 99/4A's:

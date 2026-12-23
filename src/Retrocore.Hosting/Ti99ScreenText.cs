@@ -66,7 +66,8 @@ internal sealed class Ti99ScreenText
     internal string[]? Rows(Tms9918 video)
     {
         ReadOnlySpan<byte> registers = video.Registers;
-        bool bitmap = (registers[0] & 0x02) != 0, multicolor = (registers[1] & 0x08) != 0;
+        bool bitmap = video.Model != Tms9918Model.Tms9918 && (registers[0] & 0x02) != 0;
+        bool multicolor = (registers[1] & 0x08) != 0;
         if (bitmap || multicolor) { return null; }
 
         ReadOnlySpan<byte> memory = video.Memory;

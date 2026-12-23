@@ -86,7 +86,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     internal Ti99Machine Machine => _machine;
 
     /// <inheritdoc/>
-    public override string ThreadName => "TI-99/4A TMS 9900";
+    public override string ThreadName => $"{ConsoleName} TMS 9900";
 
     /// <inheritdoc/>
     public override string Cpu => Tms9900Isa.Name;
@@ -198,12 +198,14 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
         _ => "ti99_4a dumps"
     };
 
-    private string ModelName => _model switch
+    private string ModelName => ConsoleName + (IsPal ? " (PAL)" : "");
+
+    private string ConsoleName => _model switch
     {
         Ti99Model.Ti994QI => "TI-99/4QI",
         Ti99Model.Ti994 => "TI-99/4",
         _ => ContractModel
-    } + (IsPal ? " (PAL)" : "");
+    };
 
     /// <inheritdoc/>
     /// <remarks>
@@ -494,7 +496,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "Sound",
             SoundMode == "off" ? "off" : "SN76489",
             "Three tones and a noise channel; the launch's sound option: speaker or off."),
-        new("keyboard", "Keyboard", "Typed keys", "Typed characters press their keys, with SHIFT, FCTN or CTRL as needed."),
+        new("keyboard", "Keyboard", "Typed keys", "Typed characters press their keys, with SHIFT, and but for the 99/4 FCTN or CTRL, as needed."),
         new(
             "cartridgeRam",
             "Cartridge RAM file",

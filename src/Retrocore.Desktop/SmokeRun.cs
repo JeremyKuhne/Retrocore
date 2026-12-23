@@ -99,7 +99,7 @@ internal static class SmokeRun
         Console.Out.WriteLine($"typing reached the screen: {(reached ? "yes" : "no")}");
 
         // The side pane's rows, as its sections show them, so a run shows what the views list for the machine.
-        foreach ((string section, ViewTree tree) in (ReadOnlySpan<(string, ViewTree)>)[("machine", window.Pane.MachineTree), ("drives", window.Pane.DriveTree)])
+        foreach ((string section, ViewTree tree) in (ReadOnlySpan<(string, ViewTree)>)[("media", window.Pane.MediaTree), ("expansions", window.Pane.ExpansionTree), ("built in", window.Pane.BuiltInTree)])
         {
             foreach ((int depth, string label, string? description) in tree.Shown)
             {

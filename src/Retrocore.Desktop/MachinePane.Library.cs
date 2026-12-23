@@ -193,19 +193,13 @@ internal sealed partial class MachinePane
         ? new("star-full", "Unstar", () => Star(id, starred: false))
         : new("star-empty", "Star", () => Star(id, starred: true));
 
-    // The shown machine's star, on its row, as the extension's Machine view has it.
-    private IEnumerable<TreeAction> ShownStar() => _session.Id is { } id ? [StarAction(id, _starred.Contains(id))] : [];
+    // The shown machine's star, at the top of its tab.
+    private TreeAction? ShownStar() => _session.Id is { } id ? StarAction(id, _starred.Contains(id)) : null;
 
     // Whether the machine shown is a recent quick start, which is not saved until Save as Machine... keeps it.
     private bool ShownIsUnsaved() => _session.MachineFile is { } file && _session.IsQuickStart(file);
 
-    // Save as Machine... on the shown machine's row, while it is a quick start; the row shows it only while off, as the
-    // file moves.
-    private IEnumerable<TreeAction> ShownSave() => ShownIsUnsaved() && _session.MachineFile is { } file
-        ? [new("save", "Save as Machine...", () => _ = SaveAsMachine(file, _session.Name))]
-        : [];
-
-    // The machine section's menu items for machine files: Open Machine File..., and Save as Machine... for a quick start,
+    // The machine's menu items for machine files: Open Machine File..., and Save as Machine... for a quick start,
     // which offers to copy its disks, or Copy Disks into Its Folder... for any other.
     private IEnumerable<IReadOnlyList<TreeAction>> MachineFileMenu()
     {

@@ -1,0 +1,190 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Hosting;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace Retrocore.Desktop;
+
+/// <summary>
+///  What can be added to each machine, and how: the cards its slots take, the drives its bus takes, and the settings
+///  that add something to it.
+/// </summary>
+internal static partial class ExpansionCatalog
+{
+    private const string Box = "Expansion box";
+    private const string CartridgePort = "Cartridge port";
+    private const string Bus = "S-100 bus";
+    private const string AltoBoards = "Boards and drives";
+
+    private static readonly ExpansionOption[] s_options =
+    [
+        new("ti99-4a", "memoryExpansion", Box, Name: null),
+        new("ti99-4a", "diskController", Box, Name: null, "disks"),
+        new("ti99-4a", "rs232Card", Box, Name: null, "rs232"),
+        new("ti99-4a", "pcodeCard", Box, Name: null, "pcode"),
+        new("ti99-4a", "speech", "Side port", Name: null, "speech"),
+        new("vic20", "ramExpansion", "Expansion port", Name: null),
+        new("coco", "diskController", CartridgePort, Name: null, "disk"),
+        new("dragon", "diskController", CartridgePort, Name: null, "disk"),
+        new("altair", "diskController", Bus, "88-DCDD disk controller", "disk"),
+        new("imsai", "diskController", Bus, "FIF disk controller", "disk"),
+        new("imsai", "vio", Bus, "VIO-C video board", "video"),
+        new("trs80-model1", "expansionInterface", "Expansion connector", "Expansion Interface", "expansion"),
+        new("bbc", "diskInterface", "Main board", "Disk interface", "disk"),
+        new("apple1", "cassetteInterface", "Expansion connector", "Apple Cassette Interface", "cassette"),
+        new("apple2", "programmersAid", "D0 socket", Name: null, "d0Socket"),
+        new("colecovision", "superGameModule", "Expansion port", Name: null, "expansion"),
+        new("adam", "memoryExpander", "Expansion slot", Name: null),
+        new("mac128k", "externalDrive", "External drive port", "External drive"),
+        new("mac512k", "externalDrive", "External drive port", "External drive"),
+        new("macplus", "externalDrive", "External drive port", "External drive"),
+        new("macse", "externalDrive", "External drive port", "External drive"),
+        new("macse", "upperDrive", "Drive bay", "Second internal drive"),
+        new("lisa", "profileSize", "Parallel port", "Hard disk", "profile"),
+        new("alto", "tridentDrives", AltoBoards, "Trident disks", "trident"),
+        new("alto", "ethernet", AltoBoards, "Ethernet", "ethernet"),
+        new("alto", "doverPrinter", AltoBoards, "Dover printer", "printer"),
+        new("alto", "musicHardware", AltoBoards, "Music hardware", "music"),
+    ];
+
+    // The slot each card is usually in.
+    private static readonly Dictionary<string, string> s_usual = new()
+    {
+        ["addDiskII"] = "slot6",
+        ["addMockingboard"] = "slot4",
+        ["addMouse"] = "slot4",
+        ["addSoftCard"] = "slot4",
+        ["addDisk35"] = "slot5",
+        ["addSuperDrive"] = "slot5",
+        ["addProFile"] = "slot7",
+    };
+
+    /// <summary>
+    ///  Gets whether a hardware row is a place for a card or a drive: a slot, or a number on a bus.
+    /// </summary>
+    /// <param name="row">The row's id.</param>
+    /// <returns>True for one.</returns>
+    internal static bool IsPlace(string row) => PlaceId().IsMatch(row);
+
+    /// <summary>
+    ///  Gets where a slot or a number on a bus is, in a few words, such as <c>slot 6</c> or
+    ///  <c>serial bus · device 8</c>.
+    /// </summary>
+    /// <param name="row">The hardware row.</param>
+    /// <returns>The words.</returns>
+    internal static string PlaceOf(HardwareRow row)
+    {
+        string bus = row.Id.StartsWith("serial", StringComparison.Ordinal) ? "serial bus · " : "";
+        if (row.Id.StartsWith("ieee", StringComparison.Ordinal)) { bus = "IEEE-488 bus · "; }
+        return bus + row.Name.ToLowerInvariant();
+    }
+
+    /// <summary>
+    ///  Gets whether a machine's cards go in with its power off, as all do but the drives on a Commodore's bus.
+    /// </summary>
+    /// <param name="machine">The machine option.</param>
+    /// <returns>True when they do.</returns>
+    internal static bool CardsNeedPowerOff(string machine) => machine is "apple2" or "apple2gs" or "apple3";
+
+    /// <summary>
+    ///  Gets the settings of a machine that add something to it.
+    /// </summary>
+    /// <param name="machine">The machine option.</param>
+    /// <param name="choices">The machine's settings.</param>
+    /// <returns>Each with what it adds.</returns>
+    internal static IEnumerable<(ExpansionOption Option, MachineChoice Choice)> Options(string machine, IReadOnlyList<MachineChoice> choices) =>
+        from choice in choices
+        from option in s_options
+        where option.Machine == machine && option.Option == choice.Option
+        select (option, choice);
+
+    /// <summary>
+    ///  Gets whether a setting's value adds nothing.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>True for none.</returns>
+    internal static bool IsNone(object value) => value is false or 0 or "none";
+
+    /// <summary>
+    ///  Gets what can be added to a machine.
+    /// </summary>
+    /// <param name="machine">The machine option.</param>
+    /// <param name="choices">The machine's settings.</param>
+    /// <param name="configuration">The launch configuration.</param>
+    /// <param name="hardware">The installed hardware.</param>
+    /// <returns>The expansions, those that plug into one thing together.</returns>
+    internal static IReadOnlyList<Expansion> For(
+        string machine,
+        IReadOnlyList<MachineChoice> choices,
+        JsonObject configuration,
+        IReadOnlyList<HardwareRow> hardware)
+    {
+        List<Expansion> found = [];
+        HardwareRow[] places = [.. hardware.Where(row => IsPlace(row.Id))];
+        foreach (Card card in Card.All)
+        {
+            HardwareRow[] fits = [.. places.Where(row => Card.For(row.Id, machine).Contains(card))];
+            HardwareRow[] free = [.. fits.Where(row => row.Actions?.Contains("addCard") == true)];
+            if (free.Length == 0) { continue; }
+            bool slots = free[0].Id.StartsWith("slot", StringComparison.Ordinal);
+            string usual = machine == "apple3" ? "slot4" : s_usual.GetValueOrDefault(card.Action, "");
+            HardwareRow suggested = free.FirstOrDefault(row => row.Id == usual) ?? (slots ? free[^1] : free[0]);
+            found.Add(new(
+                slots ? "Slots" : free[0].Id.StartsWith("ieee", StringComparison.Ordinal) ? "IEEE-488 bus" : "Serial bus",
+                card.Label,
+                card.Detail,
+                [
+                    .. free.Select(row => new ExpansionPlace(row.Name, row == suggested && !slots ? "The next free number" : null)
+                    {
+                        Row = row.Id,
+                        Suggested = row == suggested,
+                    }),
+                    .. fits.Where(row => row.Value != "empty").Select(row => new ExpansionPlace(row.Name, $"Holds the {row.Value}")
+                    {
+                        Row = row.Id,
+                        Taken = true,
+                    }),
+                ])
+            {
+                Card = card,
+                OffOnly = CardsNeedPowerOff(machine),
+            });
+        }
+
+        foreach ((ExpansionOption option, MachineChoice choice) in Options(machine, choices))
+        {
+            object current = MachineCatalog.Value(choice, configuration);
+            ChoiceValue[] kinds = [.. choice.Values.Where(value => !IsNone(value.Value))];
+            ChoiceValue? fitted = kinds.FirstOrDefault(value => Equals(value.Value, current));
+            string label = kinds.Length > 1 ? option.Name ?? choice.Label : option.Name ?? kinds[0].Label;
+            string detail = kinds.Length == 1 ? kinds[0].Detail ?? ""
+                : fitted is null ? $"{kinds.Length} to choose from" : $"In place of the {fitted.Label}";
+
+            found.Add(new(
+                option.Connector,
+                label,
+                detail,
+                [
+                    .. kinds.Select(value => new ExpansionPlace(value.Label, value.Detail)
+                    {
+                        Value = value,
+                        Taken = value == fitted,
+                    }),
+                ])
+            {
+                Choice = choice,
+                OffOnly = true,
+                Unavailable = kinds.Length == 1 && fitted is not null ? "added" : null,
+            });
+        }
+
+        // Those that plug into one thing are together, in the order the first of each came.
+        return [.. found.GroupBy(expansion => expansion.Group).SelectMany(group => group)];
+    }
+
+    [GeneratedRegex(@"^(slot|ieee|serial)\d+$")]
+    private static partial Regex PlaceId();
+}

@@ -72,6 +72,23 @@ internal sealed class FlatButton : Border
     }
 
     /// <summary>
+    ///  Gets or sets why the button does nothing now, or null when it works. It is dimmed, and says this in its tooltip.
+    /// </summary>
+    internal string? Blocked
+    {
+        get;
+        set
+        {
+            if (field == value) { return; }
+            field = value;
+            if (Child is { } content) { content.Opacity = value is null ? 1 : 0.35; }
+            ToolTip.SetTip(this, value ?? AutomationProperties.GetName(this));
+            AutomationProperties.SetHelpText(this, value);
+            Paint();
+        }
+    }
+
+    /// <summary>
     ///  Makes a 22 pixel icon button, as a tree row's or a section's actions are.
     /// </summary>
     /// <param name="icon">The Codicon.</param>
@@ -149,7 +166,7 @@ internal sealed class FlatButton : Border
         if (!_pressed) { return; }
         _pressed = false;
         e.Handled = true;
-        if (IsPointerOver) { Click?.Invoke(this, EventArgs.Empty); }
+        if (IsPointerOver) { Press(); }
     }
 
     /// <inheritdoc/>
@@ -159,7 +176,7 @@ internal sealed class FlatButton : Border
         if (e.Key is Key.Enter or Key.Space && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = true;
-            Click?.Invoke(this, EventArgs.Empty);
+            Press();
         }
     }
 
@@ -169,11 +186,14 @@ internal sealed class FlatButton : Border
     /// <summary>
     ///  Clicks the button, as a screen reader presses it.
     /// </summary>
-    internal void Press() => Click?.Invoke(this, EventArgs.Empty);
+    internal void Press()
+    {
+        if (Blocked is null) { Click?.Invoke(this, EventArgs.Empty); }
+    }
 
     private void Paint()
     {
-        string? background = Down || IsPointerOver ? _hover : _rest;
+        string? background = Down || (IsPointerOver && Blocked is null) ? _hover : _rest;
         if (background is null)
         {
             Background = Brushes.Transparent;

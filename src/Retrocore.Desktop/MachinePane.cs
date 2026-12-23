@@ -15,39 +15,35 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The machine's side pane, as the extension's Retrocore views are: the Machine section with the machine, its
-///  settings and its hardware slot by slot; the Drives section with each controller's drives and their media; and
-///  Display and Sound with the display panel's options. Each action is the extension's, from Add Card to
-///  Insert Media and Save Disk As. It also builds the Machine Library (<see cref="Library"/>), which the
-///  window shows beside the machine's view.
+///  The machine's side pane: the machine and its buttons at the top; then Disks, Tapes and Cartridges, with a row for
+///  each drive, recorder and cartridge port; Expansions, with what is added to the machine and a + that adds more; and
+///  Built In, with the machine's own parts. What can't be changed while the machine runs has its button dimmed, with a
+///  tooltip that says so. It also builds the Machine Library (<see cref="Library"/>), which the window shows beside the
+///  machine's view.
 /// </summary>
 internal sealed partial class MachinePane : ScrollViewer
 {
-    // The icons of the Machine section's rows, by hardware id, when the row is not a slot.
-    private static readonly Dictionary<string, string> s_hardwareIcons = new()
-    {
-        ["cpu"] = "chip",
-        ["rom"] = "file-binary",
-        ["memory"] = "server",
-        ["video"] = "device-desktop",
-        ["builtIn"] = "plug",
-        ["gamePort"] = "game",
-        ["joysticks"] = "game",
-        ["cassette"] = "cassette",
-        ["auxiliary"] = "extensions",
-    };
-
     private readonly MainWindow _window;
     private readonly MachineSession _session;
     private readonly DesktopSettings _settings;
-    private readonly ViewTree _machineTree = new();
-    private readonly ViewTree _driveTree = new();
-    private readonly ViewSection _machine;
-    private readonly ViewSection _drives;
+    private readonly MachineHeader _header;
+    private readonly TextBlock _problems = new TextBlock
+    {
+        FontSize = 13,
+        Margin = new Thickness(16, 0, 12, 8),
+        TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+        IsVisible = false,
+    }.Themed(TextBlock.ForegroundProperty, Palette.Text);
+
+    private readonly ViewTree _mediaTree = new() { Flat = true };
+    private readonly ViewTree _expansionTree = new();
+    private readonly ViewTree _builtInTree = new();
+    private readonly ViewSection _mediaSection;
+    private readonly ViewSection _expansions;
+    private readonly ViewSection _builtIn;
+    private readonly FlatButton _add;
+    private readonly StackPanel _addHolder = new();
     private string? _machineActionsFor = "";
-    private readonly StackPanel _display = new() { Margin = new Thickness(0, 2, 0, 8) };
-    // The machine the Display and Sound section was built for, with the sound modes and screens it offered then.
-    private string? _displayFor;
 
     /// <summary>
     ///  Creates the pane.
@@ -60,13 +56,16 @@ internal sealed partial class MachinePane : ScrollViewer
         _window = window;
         _session = session;
         _settings = settings;
-        _machine = new ViewSection("Machine", _machineTree, first: true);
-        _machine.OpenChanged += (_, _) =>
+        _header = new(new PowerButtons(this, compact: false));
+        _mediaSection = new ViewSection("Disks, Tapes and Cartridges", _mediaTree);
+        _expansions = new ViewSection("Expansions", new StackPanel { Children = { _expansionTree, _addHolder } });
+        _add = _expansions.AddButton("add", "Add an Expansion", () => ShowAddExpansion());
+        _builtIn = new ViewSection("Built In", _builtInTree, open: false);
+        _builtIn.OpenChanged += (_, _) =>
         {
-            if (_machine.Open) { Refresh(); }
+            if (_builtIn.Open) { Refresh(); }
         };
 
-        _drives = new ViewSection("Drives", _driveTree);
         _recent = new ViewSection("Recent", _recentTree, first: true);
         _starredSection = new ViewSection("Starred", _starredTree);
         _saved = new ViewSection("Saved", _savedTree);
@@ -76,7 +75,7 @@ internal sealed partial class MachinePane : ScrollViewer
         {
             Children =
             {
-                _machine, _drives, new ViewSection("Display and Sound", _display)
+                _header, _problems, _mediaSection, _expansions, _builtIn
             }
         };
 
@@ -109,19 +108,29 @@ internal sealed partial class MachinePane : ScrollViewer
     protected override Type StyleKeyOverride => typeof(ScrollViewer);
 
     /// <summary>
-    ///  Gets the Machine section's tree, for the smoke run's checks.
+    ///  Gets the rows of the drives, recorders and cartridge ports, for the smoke run's checks.
     /// </summary>
-    internal ViewTree MachineTree => _machineTree;
+    internal ViewTree MediaTree => _mediaTree;
 
     /// <summary>
-    ///  Gets the Drives section's tree, for the smoke run's checks.
+    ///  Gets the Expansions section's rows, for the smoke run's checks.
     /// </summary>
-    internal ViewTree DriveTree => _driveTree;
+    internal ViewTree ExpansionTree => _expansionTree;
 
     /// <summary>
-    ///  Gets whether the Machine section is open and needs the BASIC line count on refresh.
+    ///  Gets the Built In section, for the tour.
     /// </summary>
-    internal bool ShowsBasic => _machine.Open;
+    internal ViewSection BuiltIn => _builtIn;
+
+    /// <summary>
+    ///  Gets the Built In section's rows, for the smoke run's checks.
+    /// </summary>
+    internal ViewTree BuiltInTree => _builtInTree;
+
+    /// <summary>
+    ///  Gets whether the Built In section is open and needs the BASIC line count on refresh.
+    /// </summary>
+    internal bool ShowsBasic => _builtIn.Open;
 
     /// <summary>
     ///  Draws the sections from the machine as it is now. Unchanged rows are left as they are.
@@ -140,26 +149,38 @@ internal sealed partial class MachinePane : ScrollViewer
         IReadOnlyList<DeviceState> devices = snapshot.Devices;
         List<(HardwareRow Row, List<DeviceState> Devices)> rows = Group(hardware, devices, out List<DeviceState> loose);
 
-        _machineTree.Show(MachineRows(host, hardware, rows, snapshot.Basic));
-        _driveTree.Show(DriveRows(rows, loose, snapshot));
         // Replacing the header buttons on a periodic refresh dismisses an open menu.
         if (_machineActionsFor != _session.MachineFile)
         {
             _machineActionsFor = _session.MachineFile;
-            _machine.SetActions(
-                [],
+            _header.SetMenu(
                 [[new(Icon: null, "Start Machine...", () => _ = StartMachine()), new(Icon: null, "Reset Saved Machine...", () => _ = ResetSaved())], .. MachineFileMenu()]);
         }
+
+        ShowHeader(host, hardware);
+        _header.ShowStar(ShownStar(), _session.Id is { } id && _starred.Contains(id));
 
         // A missing disk is said by its file's name, with Locate on its drive; other problems in their own words.
         _missing = _session.Missing(devices);
         List<string> problems =
         [
-            .. _missing.Select(medium => $"{Path.GetFileName(medium.Path)} is missing, so {medium.Name} is empty. Locate it in Drives."),
+            .. _missing.Select(medium => $"{Path.GetFileName(medium.Path)} is missing, so {medium.Name} is empty. Locate it below."),
             .. _session.Problems.Where(problem => !_missing.Any(medium => problem.Contains(medium.Path, LaunchMedia.PathComparison))),
         ];
 
-        _machine.SetMessage(problems.Count == 0 ? null : string.Join(" ", problems));
+        _problems.Text = string.Join(" ", problems);
+        _problems.IsVisible = problems.Count != 0;
+        _mediaTree.Show(MediaRows(hardware, rows, loose, snapshot));
+        ShowAdd(hardware);
+        _mediaSection.SetMessage(_mediaTree.Shown.Any()
+            ? null
+            : _add.IsVisible ? "No drives. An expansion can add one." : "No drives.");
+
+        _expansionTree.Show(ExpansionRows(hardware, rows, devices));
+        _expansions.SetMessage(_expansionTree.Shown.Any() ? null : "Nothing added.");
+        List<TreeNode> own = BuiltInRows(hardware, devices, snapshot.Basic);
+        _builtInTree.Show(own);
+        _builtIn.SetHint(string.Join(", ", own.Take(3).Select(row => row.Label.ToLowerInvariant())));
         if (!ReferenceEquals(_missingSaid, host))
         {
             _missingSaid = host;
@@ -172,15 +193,7 @@ internal sealed partial class MachinePane : ScrollViewer
         // ejected.
         int ejected = snapshot.UnsavedEjected.Count;
         int changed = ejected + devices.Count(device => device.Media?.Changed == true && device.Can(MediaOperations.Save));
-        _drives.SetBadge(changed, $"{changed} {(changed == 1 ? "disk or tape" : "disks or tapes")} with unsaved changes");
-
-        // Built again for another machine, or when a card changes what this one offers, as adding a Mockingboard does.
-        string displayFor = $"{RuntimeHelpers.GetHashCode(host)}|{string.Join(',', host.SoundModes)}|{string.Join(',', host.Screens)}";
-        if (_displayFor != displayFor)
-        {
-            _displayFor = displayFor;
-            BuildDisplay(host);
-        }
+        _mediaSection.SetBadge(changed, $"{changed} {(changed == 1 ? "disk or tape" : "disks or tapes")} with unsaved changes");
     }
 
     // The images the machine's file has in drives that are not there, as last drawn, and the machine they were last said
@@ -252,181 +265,96 @@ internal sealed partial class MachinePane : ScrollViewer
 
     private static bool IsEmpty(HardwareRow row) => row.Value is "empty" or "none";
 
-    private static string HardwareTooltip(HardwareRow row) => $"**{Tip.Escape(row.Name)}**: {Tip.Escape(row.Value)}\n\n{Tip.Escape(row.Description)}";
-
-    // The Machine section: the machine, with its settings and hardware under it, then its BASIC program, and while it
-    // is off a row to switch to another.
-    private List<TreeNode> MachineRows(
-        MachineHost host,
+    // The Disks, Tapes and Cartridges section: a row for each drive, recorder and cartridge port, with the changed disks
+    // the machine ejected from it under it. Disks come first, then tapes, then cartridges.
+    private List<TreeNode> MediaRows(
         IReadOnlyList<HardwareRow> hardware,
-        List<(HardwareRow Row, List<DeviceState> Devices)> rows,
-        (string DisplayName, int Lines)? basicInfo)
-    {
-        bool running = _session.Running;
-        HardwareRow? model = hardware.FirstOrDefault(row => row.Id == "model");
-        string status = !running ? "off" : host.Stopped is not null ? "stopped" : "running";
-        string machine = host.KeyMapName;
-
-        List<TreeNode> children = [];
-        if (_session.CatalogMachine is { Choices.Count: > 0 } catalog)
-        {
-            children.Add(new TreeNode
-            {
-                Id = "settings",
-                Label = "Settings",
-                Icon = "settings-gear",
-                Description = running ? "read-only while running" : null,
-                Tooltip = running
-                    ? "Hardware settings. Stop the machine to change them."
-                    : "Hardware settings. Compatible added cards and media are preserved.",
-                State = running ? TreeState.Collapsed : TreeState.Expanded,
-                Children = [.. catalog.Choices.Select(choice => SettingRow(choice, running))],
-            });
-        }
-
-        foreach ((HardwareRow row, List<DeviceState> devices) in rows.Where(entry => entry.Row.Id != "model"))
-        {
-            children.Add(HardwareRowNode(row, devices));
-        }
-
-        string name = _session.Name;
-        bool unsaved = ShownIsUnsaved();
-        string tooltip = (model is null ? "" : $"**{Tip.Escape(model.Name)}**: {Tip.Escape(model.Value)}\n\n{Tip.Escape(model.Description)}\n\n")
-            + (!running
-                ? $"*{Tip.Escape(name)}* · Off"
-                : host.Stopped is { } why
-                    ? $"*{Tip.Escape(name)}* · Stopped ({Tip.Escape(why)}). Press Ctrl+F12 to reset it."
-                    : $"*{Tip.Escape(name)}* · Running")
-            + (unsaved ? $"\n\n{UnsavedTip}" : "");
-
-        List<TreeNode> roots =
-        [
-            new TreeNode
-            {
-                Id = "machine",
-                Label = model?.Name ?? name,
-                Description = string.Join(" · ", new[] { model?.Value, status }.Where(part => part is not null)),
-                IconControl = () => MachineIcon.Create(machine, lit: running && host.Stopped is null),
-                Tooltip = tooltip,
-                Unsaved = unsaved,
-                State = TreeState.Expanded,
-                Children = children,
-                Inline = [.. ShownStar(), .. running
-                    ? [new("debug-restart", "Restart", () => _ = Release("restarting", _session.Restart, keeping: true)), new("debug-stop", "Stop", () => _ = Stop())]
-                    : (TreeAction[])[.. ShownSave(), new("play", "Start This Machine", () => Try(_session.Start))]],
-            },
-        ];
-
-        if (running && basicInfo is { } basic)
-        {
-            roots.Add(new TreeNode
-            {
-                Id = "basic",
-                Label = "BASIC program",
-                Description = $"{basic.DisplayName} · {(basic.Lines == 0 ? "no program" : basic.Lines == 1 ? "1 line" : $"{basic.Lines} lines")}",
-                Icon = "file-code",
-                Tooltip = $"**BASIC program**: {Tip.Escape(basic.DisplayName)} program in memory.",
-            });
-        }
-
-        return roots;
-    }
-
-    // One setting: its value, and while off a click to pick another.
-    private TreeNode SettingRow(MachineChoice choice, bool running)
-    {
-        object value = MachineCatalog.Value(choice, _session.Configuration);
-        ChoiceValue? chosen = choice.Values.FirstOrDefault(candidate => Equals(candidate.Value, value));
-        object implied = MachineCatalog.Implied(choice, _session.Configuration);
-        string standard = choice.Values.FirstOrDefault(candidate => Equals(candidate.Value, implied))?.Label ?? implied.ToString() ?? "";
-        string tooltip = $"**{Tip.Escape(choice.Label)}**: {Tip.Escape(chosen?.Label ?? value.ToString() ?? "")}";
-        if (chosen?.Detail is { } detail) { tooltip += $"\n\n{Tip.Escape(detail)}"; }
-        tooltip += $"\n\nDefault: {Tip.Escape(standard)}.";
-        if (running) { tooltip += " Stop the machine to change this setting."; }
-
-        return new TreeNode
-        {
-            Id = $"setting/{choice.Option}",
-            Label = choice.Label,
-            Description = chosen?.Label ?? value.ToString(),
-            Tooltip = tooltip,
-            Command = running ? null : () => _ = ChangeSetting(choice),
-        };
-    }
-
-    // A piece of the installed hardware, with its switches under it.
-    private TreeNode HardwareRowNode(HardwareRow row, List<DeviceState> devices)
-    {
-        bool empty = IsEmpty(row);
-        int drives = devices.Count;
-        List<TreeAction> inline = [];
-        if (row.Actions?.Contains("addCard") == true) { inline.Add(new("add", "Add Card...", () => _ = AddCard(row))); }
-        if (row.Actions?.Contains("removeCard") == true)
-        {
-            inline.Add(new("trash", "Remove Card", () => _ = RemoveCard(row, devices)));
-        }
-
-        return new TreeNode
-        {
-            Id = $"hardware/{row.Id}",
-            Label = row.Name,
-            Description = drives == 0 || empty ? row.Value : $"{row.Value} · {drives} drive{(drives == 1 ? "" : "s")}",
-            Tooltip = HardwareTooltip(row),
-            Icon = empty ? "circle-outline" : s_hardwareIcons.GetValueOrDefault(row.Id, "circuit-board"),
-            IconColour = empty ? Palette.Disabled : Palette.Icon,
-            State = (row.Settings?.Length ?? 0) > 0 ? TreeState.Collapsed : TreeState.None,
-            Inline = inline,
-            Children = [.. (row.Settings ?? []).Select(setting => new TreeNode
-            {
-                Id = $"hardware/{row.Id}/{setting.Id}",
-                Label = setting.Label,
-                Description = setting.Value ? "on" : "off",
-                Tooltip = $"**{Tip.Escape(setting.Label)}**: {Tip.Escape(setting.Description)}",
-                Checked = setting.Value,
-                Check = ticked => Try(() => _session.Hardware(row.Id, new JsonObject
-                {
-                    ["action"] = "setSetting",
-                    ["setting"] = setting.Id,
-                    ["value"] = ticked,
-                })),
-            })],
-        };
-    }
-
-    // The Drives section: each controller with drives on it, its drives under it, and each drive's details under that.
-    private List<TreeNode> DriveRows(
         List<(HardwareRow Row, List<DeviceState> Devices)> rows,
         List<DeviceState> loose,
         MachineHostSnapshot snapshot)
     {
-        List<TreeNode> roots = [];
-        foreach ((HardwareRow row, List<DeviceState> devices) in rows.Where(entry => entry.Devices.Count > 0))
-        {
-            roots.Add(new TreeNode
+        bool configured = HasConfiguredCartridge(snapshot.Devices);
+        IEnumerable<DeviceState> drives = rows.SelectMany(entry => entry.Devices).Concat(loose)
+            .Where(device => !IsOutput(device) && !(configured && device.Kind == DeviceKind.Cartridge))
+            .OrderBy(device => device.Kind switch
             {
-                Id = $"controller/{row.Id}",
-                Label = row.Name,
-                Description = row.Value,
-                Tooltip = HardwareTooltip(row),
-                Icon = s_hardwareIcons.GetValueOrDefault(row.Id, "circuit-board"),
-                State = TreeState.Expanded,
-                Children = [.. devices.Select(device => DriveRow(device, snapshot))],
+                DeviceKind.TapeDrive => 1,
+                DeviceKind.Cartridge => 2,
+                _ => 0,
             });
+
+        List<TreeNode> nodes = [];
+        foreach (DeviceState drive in drives)
+        {
+            nodes.Add(DriveRow(drive, snapshot));
+            nodes.AddRange(snapshot.UnsavedEjected.Where(disk => disk.Drive.Id == drive.Id).Select(disk => EjectedRow(drive, disk.Ejected, disk.Label)));
         }
 
-        roots.AddRange(loose.Select(device => DriveRow(device, snapshot)));
-        return roots;
+        if (configured) { nodes.Add(ConfiguredCartridgeRow(hardware)); }
+        return nodes;
     }
+
+    /// <summary>
+    ///  Gets where a drive is, as its row says it, such as <c>Drive 1 · slot 6</c> or <c>1541 · device 8</c>.
+    /// </summary>
+    /// <param name="device">The drive.</param>
+    /// <param name="row">The hardware row it is on, or null.</param>
+    /// <returns>The words.</returns>
+    internal static string WhereIs(DeviceState device, HardwareRow? row)
+    {
+        string name = device.Info.Name;
+        if (device.Kind == DeviceKind.Cartridge && name == "Cartridge") { return "Cartridge port"; }
+        if (row is null) { return name; }
+        if (name == "Cassette" && row.Value.Contains("Datasette", StringComparison.Ordinal)) { return "Datasette"; }
+        if (!ExpansionCatalog.IsPlace(row.Id)) { return name; }
+        if (row.Id.StartsWith("slot", StringComparison.Ordinal))
+        {
+            return name.Contains("slot", StringComparison.OrdinalIgnoreCase) ? name : $"{name} · {row.Name.ToLowerInvariant()}";
+        }
+
+        // A drive on a bus is known by its model and number, and a dual one's drives by theirs too.
+        string model = row.Value.Split(' ')[0];
+        int unit = name.IndexOf(" of unit", StringComparison.Ordinal);
+        return $"{(unit > 0 ? $"{name[..unit]} · " : "")}{model} · {row.Name.ToLowerInvariant()}";
+    }
+
+    // Where the drive is, then what is worth knowing of what is in it. Its track and the rest are in its details.
+    private static string DriveDetail(DeviceState device, HardwareRow? row)
+    {
+        List<string> parts = [WhereIs(device, row)];
+        if (device.Media is { } media)
+        {
+            if (media.WriteProtected && device.Kind != DeviceKind.Cartridge) { parts.Add("read-only"); }
+            if (media.Changed) { parts.Add(device.Kept ? "changed, kept from the last run" : "changed"); }
+            if (media.Changed && device.Recovery is { Behind: true }) { parts.Add("⚠ recovery behind"); }
+        }
+
+        if (device.Transport is { Mode: not TapeMode.Stopped } transport)
+        {
+            parts.Add(transport.Mode.ToString().ToLowerInvariant());
+        }
+
+        if (device.ResetRequired) { parts.Add("reset to start"); }
+        return string.Join(" · ", parts);
+    }
+
+    private static string DeviceTooltip(DeviceState device) =>
+        $"**{Tip.Escape(device.Info.Name)}**: {Tip.Escape(device.Info.Description)}\n\n"
+            + string.Join("\n", device.Details.Select(row => $"- {row.Detail}: {Tip.Escape(row.Value)}"));
 
     private TreeNode DriveRow(DeviceState device, MachineHostSnapshot snapshot)
     {
         MachineHost host = _session.Host;
         bool running = _session.Running;
-        // An output device's warning is long, so it goes in the tip, as the extension has it, not a row that would
-        // widen the pane over the screen.
-        string warning = device.Output is not null && device.Media?.Warning is { } text ? $"\n\n⚠ {Tip.Escape(text)}" : "";
-        string details = string.Join("\n", device.Details.Select(row => $"- {row.Detail}: {Tip.Escape(row.Value)}"));
-        string tooltip = $"**{Tip.Escape(device.Info.Name)}**: {Tip.Escape(device.Info.Description)}\n\n{details}{warning}";
+        HardwareRow? row = snapshot.Hardware.FirstOrDefault(entry => entry.Devices?.Contains(device.Id) == true);
+        bool filled = device.Media is not null;
+        bool cartridge = device.Kind == DeviceKind.Cartridge;
+        string tooltip = DeviceTooltip(device);
+
+        // A cartridge or a hard disk goes in and comes out only with the power off.
+        string? blocked = null;
+        if (cartridge) { blocked = OffTo("change its cartridge"); }
+        if (device.Kind == DeviceKind.BlockStorage) { blocked = OffTo("change its hard disk"); }
 
         // A tape blank made by starting RECORD is only possible while the machine runs; inserted blanks can be made
         // while it is off too. The only changed media to save while off are those the recovery journal kept.
@@ -441,47 +369,48 @@ internal sealed partial class MachinePane : ScrollViewer
         bool blanks = device.Info.Blanks.Count > 0
             && (running || device.Info.Blanks.Any(blank => blank.Creation != BlankCreation.Record));
 
-        if (blanks)
-        {
-            inline.Add(new("new-file", "New Blank Image...", () => _ = NewBlank(device)));
-        }
-
+        // Buttons for what is done most, and the rest in the menu.
+        List<TreeAction> insert = [];
         if (device.Can(MediaOperations.Insert))
         {
-            string insert = device.Kind == DeviceKind.Cartridge ? "Insert Cartridge..." : "Insert Media...";
-            inline.Add(new("add", insert, () => _ = Insert(device)));
+            string medium = cartridge ? "Cartridge" : device.Kind == DeviceKind.TapeDrive ? "Tape" : "Disk";
+            string title = $"Insert {(filled ? "Another" : "a")} {medium}...";
+            insert.Add(new("add", title, () => _ = Insert(device)) { Blocked = blocked });
+        }
+
+        if (!filled && missing is null) { inline.AddRange(insert); }
+
+        List<TreeAction> more = filled || missing is not null ? [.. insert] : [];
+        if (blanks)
+        {
+            more.Add(new("new-file", "New Blank Image...", () => _ = NewBlank(device)) { Blocked = blocked });
         }
 
         if (device.Can(MediaOperations.Folder))
         {
-            inline.Add(new("folder", "Insert Folder...", () => _ = InsertFolder(device)));
+            more.Add(new("folder", "Insert Folder...", () => _ = InsertFolder(device)));
         }
 
         // A tape drive with keys, as the PET's Datasettes have, presses them on the tape in it. Others record to a
         // file named first. Either way a recording is a changed tape, saved as a disk is.
-        bool deck = device.Kind == DeviceKind.TapeDrive && device.Can(MediaOperations.Keys);
-        if (running && deck)
+        List<TreeAction> keys = [];
+        if (running && device.Kind == DeviceKind.TapeDrive && device.Can(MediaOperations.Keys))
         {
-            if (device.Media is not null) { inline.Add(new("play", "Play", () => Act(device, "play"))); }
-            inline.Add(new("record", "Record", () => Act(device, "record")));
-            if (device.Media is not null)
+            keys.Add(new("record", "Record", () => Act(device, "record")));
+            if (filled)
             {
-                inline.Add(new("debug-stop", "Stop", () => Act(device, "stop")));
-                inline.Add(new("history", "Rewind", () => Act(device, "rewind")));
+                TreeAction play = new("play", "Play", () => Act(device, "play"));
+                TreeAction stop = new("debug-stop", "Stop", () => Act(device, "stop"));
+                inline.Add(device.Transport is { Mode: not TapeMode.Stopped } ? stop : play);
+                keys.AddRange([play, stop, new("history", "Rewind", () => Act(device, "rewind"))]);
             }
         }
         else if (running && device.Can(MediaOperations.Record))
         {
-            string record = device.Kind is DeviceKind.Printer or DeviceKind.SerialPort ? "Send to File..." : "Record to...";
-            inline.Add(new("record", record, () => _ = Record(device)));
+            keys.Add(new("record", "Record to...", () => _ = Record(device)));
         }
 
-        if (device.Media is not null && device.Can(MediaOperations.Eject))
-        {
-            inline.Add(new("eject", "Eject", () => Act(device, "eject")));
-        }
-
-        if (running && device.Kind == DeviceKind.Cartridge && device.ResetRequired)
+        if (running && cartridge && device.ResetRequired)
         {
             inline.Add(new("debug-restart", "Reset to Start", () => Try(() =>
             {
@@ -494,31 +423,26 @@ internal sealed partial class MachinePane : ScrollViewer
             })));
         }
 
-        if (device.Media is { } media && device.Can(MediaOperations.WriteProtect))
-        {
-            inline.Add(media.WriteProtected
-                ? new("unlock", "Allow Writes", () => Act(device, "writeProtect", new JsonObject
-                {
-                    ["writeProtected"] = false
-                }))
-                : new("lock", "Write Protect", () => Act(device, "writeProtect", new JsonObject
-                {
-                    ["writeProtected"] = true
-                })));
-        }
-
         if (device.Media?.Changed == true && device.Can(MediaOperations.Save))
         {
             inline.Add(new("save", "Save Image", () => _ = Save(device)));
         }
 
-        List<IReadOnlyList<TreeAction>> menu = [];
-        if (blanks)
+        if (filled && device.Can(MediaOperations.Eject))
         {
-            menu.Add([new("new-file", "New Blank Image...", () => _ = NewBlank(device))]);
+            inline.Add(new("eject", "Eject", () => Act(device, "eject")) { Blocked = blocked });
         }
 
-        if ((running || device.Media?.Changed == true) && device.Media is not null && device.Can(MediaOperations.Save))
+        List<IReadOnlyList<TreeAction>> menu = [more, keys];
+        if (device.Media is { } media && device.Can(MediaOperations.WriteProtect))
+        {
+            menu.Add([new(Icon: null, media.WriteProtected ? "Allow Writes" : "Write Protect", () => Act(device, "writeProtect", new JsonObject
+            {
+                ["writeProtected"] = !media.WriteProtected
+            }))]);
+        }
+
+        if ((running || device.Media?.Changed == true) && filled && device.Can(MediaOperations.Save))
         {
             string saveAs = device.Kind == DeviceKind.TapeDrive ? "Save Tape As..." : "Save Disk As...";
             menu.Add([new(Icon: null, saveAs, () => _ = SaveAs(device))]);
@@ -529,7 +453,7 @@ internal sealed partial class MachinePane : ScrollViewer
             menu.Add([new("files", "Browse Files", () => _window.ShowMedia().OpenDrive(device.Id))]);
         }
 
-        if (device.Media is not null && device.Can(MediaOperations.Save))
+        if (filled && device.Can(MediaOperations.Save))
         {
             menu.Add([new("history", "Show History...", () => _ = ShowHistory(device))]);
         }
@@ -540,36 +464,39 @@ internal sealed partial class MachinePane : ScrollViewer
             menu.Add([new("discard", "Revert to Image", () => _ = RevertDrive(device, host))]);
         }
 
+        string label = cartridge ? "No cartridge" : device.Kind == DeviceKind.TapeDrive ? "No tape" : "Empty";
+        if (device.Media is { } held) { label = DeviceState.FileName(held); }
+        if (missing is not null) { label = $"Missing: {Path.GetFileName(missing.Path)}"; }
         return new TreeNode
         {
             Id = device.Id,
-            Label = device.Info.Name,
+            Label = label,
+            Detail = DriveDetail(device, row),
+            Dim = !filled && missing is null,
             RefreshKey = device.Generation?.ToString(CultureInfo.InvariantCulture),
-            Description = missing is null ? device.Summary : $"missing: {Path.GetFileName(missing.Path)}",
             Icon = missing is not null ? "warning" : DriveBar.IconOf(device) ?? device.Kind switch
             {
                 DeviceKind.BlockStorage => "database",
-                DeviceKind.Printer => "output",
-                DeviceKind.SerialPort => "plug",
-                DeviceKind.Cartridge => "package",
+                DeviceKind.Cartridge => "cartridge",
                 _ => "save"
             },
             IconColour = Palette.OfDrive(device, Palette.Icon, Palette.Disabled),
             Tooltip = tooltip,
-            Revision = device.Kind == DeviceKind.Cartridge ? $"{RuntimeHelpers.GetHashCode(host)}:{device.Generation}" : null,
-            State = TreeState.Collapsed,
+            Revision = cartridge ? $"{RuntimeHelpers.GetHashCode(host)}:{device.Generation}" : null,
+            ShowsActions = true,
             Inline = inline,
             Menu = menu,
-            // The changed disks the machine ejected come first under their drive, then its details.
+
+            // A click opens the drive's details.
+            State = TreeState.Collapsed,
             Children =
             [
-                .. snapshot.UnsavedEjected.Where(disk => disk.Drive.Id == device.Id).Select(disk => EjectedRow(device, disk.Ejected, disk.Label)),
-                .. device.Details.Select(row => new TreeNode
+                .. device.Details.Select(detail => new TreeNode
                 {
-                    Id = $"{device.Id}/{row.Detail}",
-                    Label = row.Detail,
-                    Description = row.Value,
-                    Tooltip = Tip.Escape(row.Value),
+                    Id = $"{device.Id}/{detail.Detail}",
+                    Label = detail.Detail,
+                    Description = detail.Value,
+                    Tooltip = Tip.Escape(detail.Value),
                 }),
             ],
         };
@@ -590,7 +517,7 @@ internal sealed partial class MachinePane : ScrollViewer
 
         if (device.Can(MediaOperations.Insert))
         {
-            inline.Add(new("debug-step-back", "Insert Again", () => _ = InsertAgain(device, ejected, file, Still)));
+            inline.Add(new("redo", "Insert Again", () => _ = InsertAgain(device, ejected, file, Still)));
         }
 
         inline.Add(new("discard", "Discard", () => _ = DiscardEjected(device, file, Which(), Still)));
@@ -598,11 +525,12 @@ internal sealed partial class MachinePane : ScrollViewer
         return new TreeNode
         {
             Id = $"{device.Id}/ejected/{ejected}",
-            Label = "Ejected",
-            Description = $"{file} · ejected by the machine",
+            Label = file,
+            Detail = $"{device.Info.Name} · ejected by the machine, not saved",
             Tooltip = $"**{Tip.Escape(file)}**: ejected from {Tip.Escape(device.Info.Name)} with unsaved changes.",
-            Icon = "debug-step-out",
-            Reveal = true,
+            Icon = "warning",
+            IconColour = Palette.Seeking,
+            ShowsActions = true,
             Inline = inline,
             Menu = [[new(Icon: null, "Save Disk As...", () => _ = SaveAs(device, ejected: ejected, still: Still))]],
         };
@@ -1221,7 +1149,7 @@ internal sealed partial class MachinePane : ScrollViewer
         await act();
     }
 
-    // Shows the Drives section, where the kept media are.
+    // Shows the machine's view, where the kept media are.
     private void Review() => _window.ShowDrives();
 
     // The changed disks and tapes in the machine, in drives and ejected, by file name, and how many are tapes.
@@ -1643,62 +1571,21 @@ internal sealed partial class MachinePane : ScrollViewer
         if (answer == "Reset") { await Release("resetting the machine", _session.ResetSaved); }
     }
 
-    private async Task ChangeSetting(MachineChoice choice)
-    {
-        if (_session.Running)
-        {
-            _window.Notify("Stop the machine before changing hardware settings.", "info");
-            return;
-        }
-
-        object current = MachineCatalog.Value(choice, _session.Configuration);
-        object implied = MachineCatalog.Implied(choice, _session.Configuration);
-        QuickPickItem<ChoiceValue>? picked = await _window.Pick(
-            [.. choice.Values.Select(candidate => new QuickPickItem<ChoiceValue>
-            {
-                Label = candidate.Label,
-                Detail = candidate.Detail,
-                Description = Equals(candidate.Value, implied) ? "default" : null,
-                Picked = Equals(candidate.Value, current),
-                Value = candidate,
-            })],
-            $"{_session.Name}: {choice.Label}",
-            "Select a value");
-
-        if (picked?.Value is not { } value || Equals(value.Value, current)) { return; }
-
-        // Sound the machine can already make changes as Display's Sound does, leaving its cards; asking to hear a
-        // Mockingboard it lacks sets the machine up with one.
-        if (choice.Option == "sound" && value.Value is string mode && _session.Host.SoundModes.Contains(mode))
-        {
-            Try(() => _session.SetSound(mode));
-            _displayFor = null;
-            return;
-        }
-
-        Try(() => _session.SetSetting(choice, value.Value));
-    }
-
-    private async Task AddCard(HardwareRow row)
-    {
-        QuickPickItem<Card>? picked = await _window.Pick(
-            [.. Card.For(row.Id, _session.Host.KeyMapName).Select(card => new QuickPickItem<Card>
-            {
-                Label = card.Label, Detail = card.Detail, Value = card
-            })],
-            $"Add Card — {row.Name}",
-            "Select a card");
-
-        if (picked?.Value is { } card) { _ = Send(args => _session.Hardware(row.Id, args), card.Args()); }
-    }
-
     // Taking out a card with disks in it ejects them, so it asks first.
     private async Task RemoveCard(HardwareRow row, List<DeviceState> devices)
     {
+        MachineHost host = _session.Host;
         if (devices.Any(device => device.Media is not null))
         {
-            string? answer = await _window.Ask($"Remove {row.Value} from {row.Name}? Mounted media will be ejected.", ["Remove Card"]);
-            if (answer != "Remove Card") { return; }
+            string? answer = await _window.Ask($"Remove {row.Value} from {row.Name}? Mounted media will be ejected.", ["Remove"]);
+            if (answer != "Remove") { return; }
+        }
+
+        if (!ReferenceEquals(host, _session.Host)
+            || (_session.Running && ExpansionCatalog.CardsNeedPowerOff(host.KeyMapName)))
+        {
+            _window.Notify("The machine changed while confirming, so nothing was removed.", "info");
+            return;
         }
 
         _ = Send(args => _session.Hardware(row.Id, args), new JsonObject { ["action"] = "removeCard" });
@@ -2115,134 +2002,4 @@ internal sealed partial class MachinePane : ScrollViewer
         {
             Patterns = [.. formats.Select(format => "*." + format)]
         }];
-
-    // Display and Sound: the display panel's options.
-    private void BuildDisplay(MachineHost host)
-    {
-        _display.Children.Clear();
-        ComboBox speed = Options.Choice(["1×", "2×", "4×", "8×", "Max"], host.Speed switch
-        {
-            2 => 1,
-            4 => 2,
-            8 => 3,
-            0 => 4,
-            _ => 0,
-        });
-
-        speed.SelectionChanged += (_, _) => _session.Host.Speed = speed.SelectedIndex switch
-        {
-            1 => 2,
-            2 => 4,
-            3 => 8,
-            4 => 0,
-            _ => 1,
-        };
-
-        _display.Children.Add(Options.Row("Speed", speed, "Emulation speed. Audio plays only at 1×."));
-
-        const string MediaHelp = "Accelerate or skip supported drive operations.";
-        foreach (bool tape in new[] { true, false })
-        {
-            if (!host.HasMedia(tape)) { continue; }
-            ComboBox media = Options.Choice(["Normal", "Fast", "Skip"], (int)host.GetMediaSpeed(tape));
-            media.SelectionChanged += (_, _) =>
-            {
-                if (media.SelectedIndex < 0) { return; }
-                MediaSpeed mode = (MediaSpeed)media.SelectedIndex;
-                if (tape) { _settings.TapeSpeed = mode; }
-                else { _settings.DiskSpeed = mode; }
-                string option = tape ? "tapeSpeed" : "diskSpeed";
-                _session.Host.SetMediaSpeed(tape, mode);
-                if (MediaSpeedPolicy.LaunchMode(_session.Configuration, tape) is not null)
-                {
-                    try
-                    {
-                        _session.KeepOption(option, MediaSpeedPolicy.Name(mode));
-                    }
-                    catch (InvalidOperationException exception)
-                    {
-                        _window.Notify($"Retrocore: {exception.Message}");
-                    }
-                }
-
-                _settings.Save();
-            };
-
-            _display.Children.Add(Options.Row(tape ? "Tape speed" : "Disk speed", media, MediaHelp));
-        }
-
-        if (host.HasMedia(tape: true) || host.HasMedia(tape: false))
-        {
-            _display.Children.Add(new HyperlinkButton
-            {
-                Content = "Media speed support",
-                NavigateUri = new("https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Devices.md#media-speed")
-            });
-        }
-
-        // The machine's own modes, starting from the one it launched with.
-        IReadOnlyList<string> modes = host.SoundModes;
-        ComboBox sound = Options.Choice(
-            [.. modes.Select(mode => mode switch
-            {
-                "off" => "Off", "mockingboard" => "Speaker + Mockingboard", _ => "Speaker"
-            })],
-            Math.Max(0, modes.ToList().IndexOf(host.SoundMode)));
-
-        sound.SelectionChanged += (_, _) => Try(() => _session.SetSound(modes[Math.Max(0, sound.SelectedIndex)]));
-        _display.Children.Add(Options.Row("Sound", sound, host.KeyMapName switch
-        {
-            "apple2" => "Audio output (speaker, plus Mockingboard when in slot 4)",
-            "apple3" => "Audio output (speaker and DAC)",
-            "vic20" => "Audio output (VIC sound)",
-            "c64" or "c128" => "Audio output (SID sound)",
-            "apple2gs" => "Audio output (speaker and Ensoniq 5503)",
-            "kaypro2" => "Audio output (keyboard speaker)",
-            "lisa" or "mac128k" or "mac512k" or "macplus" or "macse" => "Audio output (speaker)",
-            "colecovision" or "adam" => "Audio output (SN76489A sound)",
-            "ti99-4a" => "Audio output (SN76489 sound)",
-            "atarist" => "Audio output (YM2149 and STE sampled sound)",
-            "alto" when host.HasSoundOption => "Audio output (digital-to-analog converter)",
-            _ => "Audio output",
-        }));
-
-        Slider volume = new()
-        {
-            Minimum = 0,
-            Maximum = 100,
-            Value = host.Volume * 100,
-            Width = Options.Width,
-            MinHeight = 0
-        };
-
-        volume.ValueChanged += (_, _) => _session.Host.Volume = (float)(volume.Value / 100);
-        _display.Children.Add(Options.Row("Volume", volume, "Audio volume"));
-
-        ComboBox scale = Options.Choice(["Sharp", "Fit"], _window.Screen.Sharp ? 0 : 1);
-        scale.SelectionChanged += (_, _) =>
-        {
-            _window.Screen.Sharp = scale.SelectedIndex == 0;
-            _window.Screen.InvalidateVisual();
-        };
-
-        _display.Children.Add(Options.Row("Scale", scale, "Sharp uses integer pixel scaling. Fit scales to the window."));
-
-        IReadOnlyList<string> screens = host.Screens;
-        if (screens.Count > 1)
-        {
-            ComboBox screen = Options.Choice([.. screens.Select(ScreenName)], Math.Max(0, screens.ToList().IndexOf(host.Screen)));
-            screen.SelectionChanged += (_, _) => _session.Host.Screen = screens[Math.Max(0, screen.SelectedIndex)];
-            _display.Children.Add(Options.Row("Screen", screen, "Monitor display mode"));
-        }
-    }
-
-    private static string ScreenName(string screen) => screen switch
-    {
-        "color" => "Color",
-        "rgb" => "Color RGB",
-        "white" => "Black and white",
-        "green" => "Green",
-        "amber" => "Amber",
-        _ => screen,
-    };
 }

@@ -98,7 +98,9 @@ internal sealed class MainWindow : Window
     {
         HorizontalAlignment = HorizontalAlignment.Right,
         VerticalAlignment = VerticalAlignment.Bottom,
-        Margin = new Thickness(0, 0, 12, 12),
+
+        // Above the status bar, whose buttons they would cover.
+        Margin = new Thickness(0, 0, 12, 34),
     };
 
     private readonly Control _libraryView;
@@ -139,6 +141,7 @@ internal sealed class MainWindow : Window
     private readonly TextBlock _zoomStatusText = new();
     private readonly FlatButton _keyboardStatus;
     private readonly KeysPanel _keysPanel;
+    private readonly MachineControls _controls;
     private readonly TextBlock _zoomSetting = new TextBlock
     {
         VerticalAlignment = VerticalAlignment.Center,
@@ -174,7 +177,7 @@ internal sealed class MainWindow : Window
 
         _machinePane = new MachinePane(this, session, settings);
         _libraryView = SideView("Machine Library", _machinePane.Library);
-        _machineView = SideView("Machine", _machinePane);
+        _machineView = SideView(title: null, _machinePane);
         _settingsView = SideView("Settings", SettingsView());
         _view = first == PaneView.Library && !session.KeepsMachines ? PaneView.Machine : first;
         _paneZoom.Child = ViewOf(_view);
@@ -228,6 +231,7 @@ internal sealed class MainWindow : Window
         _keyboardStatus = StatusItem(Codicon.Create("keyboard", Palette.StatusText), "Keyboard Shortcuts", ShowKeys);
         _keysPanel = new(_keyboardStatus);
         _keysPanel.Closed += (_, _) => _screen.Focus();
+        _controls = new(this, session, settings, _machinePane);
 
         Border status = StatusBar();
         Border activity = ActivityBar();
@@ -523,7 +527,7 @@ internal sealed class MainWindow : Window
     internal async Task<bool> SaveMedia(ImageEdit edit) => _media is { } media && await media.Save(edit);
 
     /// <summary>
-    ///  Shows the machine's view in the side pane, where its Drives section is, as Review does.
+    ///  Shows the machine's view in the side pane, where its disks and tapes are, as Review does.
     /// </summary>
     internal void ShowDrives() => Reveal(PaneView.Machine);
 
@@ -639,8 +643,9 @@ internal sealed class MainWindow : Window
         double scale = _settings.Scale;
         ScaleTransform transform = new(scale, scale);
 
-        // The room the keys panel opened with was for the zoom before.
+        // The room the status bar's panels opened with was for the zoom before.
         _keysPanel.IsOpen = false;
+        _controls.ClosePanels();
         _paneZoom.LayoutTransform = transform;
         _activityZoom.LayoutTransform = transform;
         _statusZoom.LayoutTransform = transform;
@@ -666,6 +671,7 @@ internal sealed class MainWindow : Window
             else
             {
                 _keysPanel.IsOpen = false;
+                _controls.ClosePanels();
                 _screen.Focus();
             }
 
@@ -716,8 +722,10 @@ internal sealed class MainWindow : Window
     }
 
     // A view of the side pane: its title in capitals, 35 pixels tall as VS Code's side bar title is, over its sections.
-    private static DockPanel SideView(string title, Control content)
+    // The machine's has none, as the machine's name is at its top.
+    private static Control SideView(string? title, Control content)
     {
+        if (title is null) { return content; }
         TextBlock caption = new TextBlock
         {
             Text = title.ToUpperInvariant(),
@@ -963,6 +971,7 @@ internal sealed class MainWindow : Window
         StackPanel right = new() { Orientation = Orientation.Horizontal };
         right.Children.Add(_zoomStatus);
         right.Children.Add(_keys);
+        right.Children.Add(_controls);
         right.Children.Add(_keyboardStatus);
         right.Children.Add(_keysPanel);
         DockPanel.SetDock(right, Dock.Right);
@@ -1006,7 +1015,17 @@ internal sealed class MainWindow : Window
     /// <summary>
     ///  Opens the machine's keys over the status bar, or closes them.
     /// </summary>
-    internal void ShowKeys() => _keysPanel.Toggle((_body.Bounds.Height / _settings.Scale) - 8);
+    internal void ShowKeys() => _keysPanel.Toggle(PanelRoom);
+
+    /// <summary>
+    ///  Gets the height a panel over the status bar has, before the window's zoom.
+    /// </summary>
+    internal double PanelRoom => (_body.Bounds.Height / _settings.Scale) - 8;
+
+    /// <summary>
+    ///  Gets the status bar's controls of the machine.
+    /// </summary>
+    internal MachineControls Controls => _controls;
 
     private FlatButton KeyItem(string label, string tip, Action press) => StatusItem(new TextBlock
     {
@@ -1174,6 +1193,7 @@ internal sealed class MainWindow : Window
         MachineHostSnapshot snapshot = host.SnapshotRefresh(includeBasic: _machinePane.ShowsBasic);
         _machinePane.Refresh(snapshot);
         _driveBar.Refresh(host, snapshot.Devices);
+        _controls.Refresh();
         bool running = host.Running;
         _offZoom.IsVisible = !running;
         ShowCrash(host);

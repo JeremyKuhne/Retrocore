@@ -1090,8 +1090,53 @@ internal sealed class MachineSession : DisposableBase
             throw new InvalidOperationException(refusal);
         }
 
+        Reconfigure(MachineCatalog.WithSetting(Configuration, choice, value), choice.Option);
+    }
+
+    /// <summary>
+    ///  Changes the cartridge the machine starts with, while it is off, on a machine whose cartridge is part of its
+    ///  configuration, as the 64's is.
+    /// </summary>
+    /// <param name="path">The cartridge's file, or null to take it out.</param>
+    /// <exception cref="InvalidOperationException">The machine runs, or its file cannot be written.</exception>
+    internal void SetCartridge(string? path)
+    {
+        if (Host.Running)
+        {
+            throw new InvalidOperationException("Stop the machine before changing its cartridge.");
+        }
+
+        JsonObject next = (JsonObject)Configuration.DeepClone();
+        if (path is null)
+        {
+            next.Remove("cartridge");
+        }
+        else
+        {
+            next["cartridge"] = path;
+        }
+
+        // An Atari's cartridge takes the place of BASIC's, whose slot is empty once it is out; or it covers the BASIC
+        // built into an XL or XE, which is back once it is out.
+        if (Host.KeyMapName == "atari800")
+        {
+            if (path is not null)
+            {
+                next["basicCartridge"] = "none";
+            }
+            else if (CatalogMachine.HasBuiltInBasic(next["model"]?.GetValue<string>()))
+            {
+                next.Remove("basicCartridge");
+            }
+        }
+
+        Reconfigure(next, "cartridge");
+    }
+
+    // Sets the off machine up again with a changed configuration, keeping its cards and media.
+    private void Reconfigure(JsonObject next, string changed)
+    {
         JsonObject saved = Host.Capture();
-        JsonObject next = MachineCatalog.WithSetting(Configuration, choice, value);
         JsonObject changes;
         using (MachineHost plain = new(Configuration))
         {
@@ -1114,7 +1159,7 @@ internal sealed class MachineSession : DisposableBase
 
         try
         {
-            Replace(MachineFile, next, changes, choice.Option);
+            Replace(MachineFile, next, changes, changed);
         }
         catch when (path is not null)
         {

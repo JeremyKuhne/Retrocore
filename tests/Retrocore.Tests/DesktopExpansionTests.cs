@@ -1,0 +1,171 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Text.Json.Nodes;
+using Retrocore.Desktop;
+using Retrocore.Hosting;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  What Retrocore Desktop's machine tab can add to each machine, where it says it goes, and the cartridges it puts in
+///  machines whose configuration names them.
+/// </summary>
+[TestClass]
+public sealed class DesktopExpansionTests
+{
+    private static string s_root = "";
+
+    /// <summary>
+    ///  Makes the tests' folder.
+    /// </summary>
+    /// <param name="context">The test context.</param>
+    [ClassInitialize]
+    public static void Initialize(TestContext context)
+    {
+        _ = context;
+        s_root = Path.Join(Path.GetTempPath(), $"retrocore-desktop-expansions-{Environment.ProcessId}");
+        Directory.CreateDirectory(s_root);
+    }
+
+    /// <summary>
+    ///  Removes the tests' folder.
+    /// </summary>
+    [ClassCleanup]
+    public static void Cleanup() => Directory.Delete(s_root, recursive: true);
+
+    /// <summary>
+    ///  Each setting the list of expansions names is one its machine has, with a value that adds nothing, so what is
+    ///  added can be taken out again.
+    /// </summary>
+    [TestMethod]
+    public void EachExpansionSettingCanBeTakenOut()
+    {
+        int found = 0;
+        foreach (CatalogMachine machine in MachineCatalog.Machines)
+        {
+            string family = MachineCatalog.Configuration(machine)["machine"]?.GetValue<string>() ?? "";
+            foreach ((ExpansionOption option, MachineChoice choice) in ExpansionCatalog.Options(family, machine.Choices))
+            {
+                found++;
+                choice.Values.Should().Contain(value => ExpansionCatalog.IsNone(value.Value), $"{machine.Id}'s {option.Option}");
+                choice.Values.Should().Contain(value => !ExpansionCatalog.IsNone(value.Value), $"{machine.Id}'s {option.Option}");
+            }
+        }
+
+        found.Should().BePositive();
+    }
+
+    /// <summary>
+    ///  A IIe's cards go in while it is off, a Disk II controller in slot 6 as usual; a slot with a card in it is
+    ///  shown as holding it, and can't be picked.
+    /// </summary>
+    [TestMethod]
+    public void AnAppleSlotWithACardIsTaken()
+    {
+        using MachineSession session = Session("apple2-iie");
+        Expansion disk = For(session).First(expansion => expansion.Label == "Disk II controller");
+        disk.OffOnly.Should().BeTrue();
+        disk.OnlyPlace.Should().BeNull();
+        disk.Places.Single(place => place.Suggested).Row.Should().Be("slot6");
+
+        session.Hardware("slot6", new JsonObject { ["action"] = "addDiskII", ["sectors"] = 16 });
+        disk = For(session).First(expansion => expansion.Label == "Disk II controller");
+        ExpansionPlace taken = disk.Places.Single(place => place.Row == "slot6");
+        taken.Taken.Should().BeTrue();
+        taken.Detail.Should().Be("Holds the Disk II controller, 16-sector");
+        disk.Places.Single(place => place.Suggested).Row.Should().NotBe("slot6");
+    }
+
+    /// <summary>
+    ///  A VIC-20 takes a drive on its serial bus while it runs, and memory only while it is off.
+    /// </summary>
+    [TestMethod]
+    public void AVic20HasAMix()
+    {
+        using MachineSession session = Session("vic20");
+        IReadOnlyList<Expansion> expansions = For(session);
+        expansions.First(expansion => expansion.Label == "1541 disk drive").OffOnly.Should().BeFalse();
+        expansions.Single(expansion => expansion.Choice?.Option == "ramExpansion").OffOnly.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  An expansion there is only one of says it is added once it is.
+    /// </summary>
+    [TestMethod]
+    public void AnAddedExpansionSaysSo()
+    {
+        using MachineSession session = Session("coco2");
+        Expansion disk = For(session).Single(expansion => expansion.Choice?.Option == "diskController");
+        disk.Unavailable.Should().BeNull();
+        disk.OnlyPlace.Should().NotBeNull();
+        session.SetSetting(
+            disk.Choice ?? throw new InvalidOperationException("No setting."),
+            disk.OnlyPlace?.Value?.Value ?? throw new InvalidOperationException("No value."));
+
+        For(session).Single(expansion => expansion.Choice?.Option == "diskController").Unavailable.Should().Be("added");
+    }
+
+    /// <summary>
+    ///  A cartridge goes in and comes out of a machine that is off, and its machine file keeps it.
+    /// </summary>
+    /// <param name="id">The machine.</param>
+    /// <param name="extension">The cartridge file's extension.</param>
+    /// <param name="basic">What BASIC is set to once the cartridge is out, or null for the default.</param>
+    [TestMethod]
+    [DataRow("c64", "bin", null)]
+    [DataRow("atari800", "rom", "none")]
+    [DataRow("atari800xl", "rom", null)]
+    public void ACartridgeGoesInAndOut(string id, string extension, string? basic)
+    {
+        string cartridge = Path.Join(s_root, $"{id}.{extension}");
+        File.WriteAllBytes(cartridge, new byte[8192]);
+        using MachineSession session = Session(id);
+        string file = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+
+        session.SetCartridge(cartridge);
+        ((string?)session.Configuration["cartridge"]).Should().Be(cartridge);
+        MachineFile.Read(file).Options?["cartridge"].Should().NotBeNull();
+
+        session.SetCartridge(path: null);
+        session.Configuration.ContainsKey("cartridge").Should().BeFalse();
+        ((string?)session.Configuration["basicCartridge"]).Should().Be(basic);
+        (MachineFile.Read(file).Options?.ContainsKey("cartridge") ?? false).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A file that is no cartridge leaves the machine and its file as they were.
+    /// </summary>
+    [TestMethod]
+    public void AFileThatIsNoCartridgeChangesNothing()
+    {
+        using MachineSession session = Session("c64");
+        string file = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+        string bad = Path.Join(s_root, "bad.crt");
+        File.WriteAllBytes(bad, [1, 2, 3]);
+        Action insert = () => session.SetCartridge(bad);
+        insert.Should().Throw<ArgumentException>();
+        session.Configuration.ContainsKey("cartridge").Should().BeFalse();
+        (MachineFile.Read(file).Options?.ContainsKey("cartridge") ?? false).Should().BeFalse();
+    }
+
+    private static IReadOnlyList<Expansion> For(MachineSession session) => ExpansionCatalog.For(
+        session.Host.KeyMapName,
+        session.CatalogMachine?.Choices ?? [],
+        session.Configuration,
+        session.Host.Hardware());
+
+    // An off machine with the SDK's ROMs, kept in a file of its own.
+    private static MachineSession Session(string id)
+    {
+        DesktopUser user = DesktopUser.In(Path.Join(s_root, Guid.NewGuid().ToString("N")));
+        JsonObject configuration = MachineCatalog.Configuration(
+            MachineCatalog.ById(id) ?? throw new InvalidOperationException($"No {id}."));
+
+        configuration["roms"] = "sdk";
+        MachineSession session = new(user.Settings, user.Machines, named: configuration);
+        session.Host.SoundOn = false;
+        return session;
+    }
+}

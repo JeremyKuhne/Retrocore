@@ -10,4 +10,16 @@ namespace Retrocore.Desktop;
 /// <param name="Icon">The Codicon, or null in a menu.</param>
 /// <param name="Title">What the action is called, which its tooltip and menu item show.</param>
 /// <param name="Run">What it does.</param>
-internal sealed record TreeAction(string? Icon, string Title, Action Run);
+internal sealed record TreeAction(string? Icon, string Title, Action Run)
+{
+    /// <summary>
+    ///  Gets why the action can't be done now, such as <c>Stop the Commodore 64 to change its cartridge</c>, or null
+    ///  when it can. Its button is dimmed, with this as its tooltip.
+    /// </summary>
+    internal string? Blocked { get; init; }
+
+    /// <summary>
+    ///  Gets whether the action's button waits for the pointer on a row whose others always show.
+    /// </summary>
+    internal bool Quiet { get; init; }
+}

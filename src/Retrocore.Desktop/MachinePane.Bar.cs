@@ -7,7 +7,7 @@ using Retrocore.Machines.Devices;
 
 namespace Retrocore.Desktop;
 
-// What the activity bar's drive icons do, as the Drives section's rows do it.
+// What the activity bar's drive icons do, as the machine tab's rows do it.
 internal sealed partial class MachinePane
 {
     // The machine as the panes last showed it, for a drive's menu.

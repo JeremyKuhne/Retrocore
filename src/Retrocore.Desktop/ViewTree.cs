@@ -23,6 +23,11 @@ internal sealed class ViewTree : Border
     internal const double RowHeight = 22;
 
     /// <summary>
+    ///  A two-line row's height.
+    /// </summary>
+    internal const double TallRowHeight = 42;
+
+    /// <summary>
     ///  Each level's indent, as VS Code's trees have it.
     /// </summary>
     internal const double Indent = 8;
@@ -49,10 +54,16 @@ internal sealed class ViewTree : Border
     }
 
     /// <summary>
-    ///  Gets the rows shown, for the tests and the smoke run: each row's depth, label and description.
+    ///  Gets whether the rows leave no room for a chevron, as none opens with one.
+    /// </summary>
+    internal bool Flat { get; init; }
+
+    /// <summary>
+    ///  Gets the rows shown, for the tests and the smoke run: each row's depth, label and description, or its second
+    ///  line.
     /// </summary>
     internal IEnumerable<(int Depth, string Label, string? Description)> Shown =>
-        _visible.Select(row => (row.Depth, row.Node.Label, row.Node.Description));
+        _visible.Select(row => (row.Depth, row.Node.Label, row.Node.Detail ?? row.Node.Description));
 
     /// <summary>
     ///  Shows rows, keeping which are open and which is selected. Drawing the same rows again draws nothing.
@@ -127,10 +138,11 @@ internal sealed class ViewTree : Border
             {
                 builder.Append(node.Id).Append('\u001F').Append(node.Label).Append('\u001F').Append(node.Description)
                     .Append('\u001F').Append(node.RefreshKey).Append('\u001F').Append(node.Icon).Append('\u001F').Append(node.IconColour).Append('\u001F')
+                    .Append(node.Detail).Append('\u001F').Append(node.Dim).Append('\u001F').Append(node.Editor is null ? "" : "editor").Append('\u001F')
                     .Append(node.Tooltip).Append('\u001F').Append(node.Checked).Append('\u001F').Append(node.State)
                     .Append('\u001F').Append(node.IconControl is null ? "" : "control").Append('\u001F').Append(node.Unsaved)
-                    .Append('\u001F').Append(string.Join(',', node.Inline.Select(action => action.Title)))
-                    .Append('\u001F').Append(string.Join(',', node.Menu.SelectMany(group => group).Select(action => action.Title)));
+                    .Append('\u001F').Append(string.Join(',', node.Inline.Select(action => action.Title + action.Blocked)))
+                    .Append('\u001F').Append(string.Join(',', node.Menu.SelectMany(group => group).Select(action => action.Title + action.Blocked)));
 
                 if (node.Revision is { } revision) { builder.Append('\u001F').Append(revision); }
                 builder.Append('\u001E');
@@ -328,7 +340,13 @@ internal sealed class ViewTree : Border
             if (items.Count != 0) { items.Add(new Separator()); }
             foreach (TreeAction action in group)
             {
-                MenuItem item = new() { Header = action.Title };
+                // A disabled item gets no pointer, so its reason is in its text.
+                MenuItem item = new()
+                {
+                    Header = action.Blocked is null ? action.Title : $"{action.Title} ({action.Blocked})",
+                    IsEnabled = action.Blocked is null,
+                };
+
                 item.Click += (_, _) => action.Run();
                 items.Add(item);
             }

@@ -5,8 +5,6 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
-using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 
@@ -16,62 +14,27 @@ namespace Retrocore.Desktop;
 ///  The keys of the machine shown, opened over the status bar's keyboard icon: what the person's keyboard does in it,
 ///  and buttons for the keys a PC's keyboard doesn't have. A click elsewhere, or Esc, closes it.
 /// </summary>
-internal sealed class KeysPanel : Popup
+internal sealed class KeysPanel : StatusPanel
 {
-    private readonly TextBlock _title = new TextBlock
-    {
-        FontSize = 13,
-        FontWeight = FontWeight.SemiBold,
-        TextWrapping = TextWrapping.Wrap,
-        Margin = new Thickness(0, 0, 0, 6),
-    }.Themed(TextBlock.ForegroundProperty, Palette.Text);
-
+    private readonly TextBlock _title = Title("");
     private readonly StackPanel _rows = new();
     private readonly WrapPanel _buttons = new() { Orientation = Orientation.Horizontal };
     private readonly StackPanel _press = new();
-    private readonly Border _frame;
 
     /// <summary>
     ///  Creates the panel.
     /// </summary>
     /// <param name="owner">What it opens over.</param>
-    internal KeysPanel(Control owner)
+    internal KeysPanel(Control owner) : base(owner, width: 340, "Keys")
     {
-        PlacementTarget = owner;
-        Placement = PlacementMode.TopEdgeAlignedRight;
-        VerticalOffset = -4;
-        IsLightDismissEnabled = true;
-
-        // The app's style that sets this is for popups themselves, not for a class made from one.
-        InheritsTransform = true;
-
         StackPanel common = new();
         foreach (KeyShortcut shortcut in KeyShortcuts.Common) { common.Children.Add(Row(shortcut)); }
         _press.Children.AddRange([Heading("Click to press"), _buttons]);
-        StackPanel content = new()
+        SetContent(new StackPanel
         {
             Margin = new Thickness(14, 10, 14, 12),
             Children = { _title, _rows, _press, Heading("With every machine"), common },
-        };
-
-        _frame = new Border
-        {
-            Width = 340,
-            BorderThickness = PopupFrame.Edge,
-            CornerRadius = PopupFrame.Radius,
-            Focusable = true,
-            Child = new ScrollViewer { Content = content },
-        }.Themed(Border.BackgroundProperty, Palette.Menu).Themed(Border.BorderBrushProperty, Palette.MenuBorder);
-
-        _frame.KeyDown += (_, e) =>
-        {
-            if (e.Key != Key.Escape) { return; }
-            IsOpen = false;
-            e.Handled = true;
-        };
-
-        Child = _frame;
-        Opened += (_, _) => _frame.Focus();
+        });
     }
 
     /// <summary>
@@ -93,7 +56,7 @@ internal sealed class KeysPanel : Popup
     {
         IsOpen = false;
         _title.Text = $"{machine} keys";
-        AutomationProperties.SetName(_frame, _title.Text);
+        AutomationProperties.SetName(Frame, _title.Text);
         _rows.Children.Clear();
         foreach (KeyShortcut shortcut in shortcuts) { _rows.Children.Add(Row(shortcut)); }
         _buttons.Children.Clear();
@@ -111,16 +74,6 @@ internal sealed class KeysPanel : Popup
 
             _buttons.Children.Add(button);
         }
-    }
-
-    /// <summary>
-    ///  Opens the panel, or closes it.
-    /// </summary>
-    /// <param name="room">The height it has, before the window's zoom; a longer list scrolls.</param>
-    internal void Toggle(double room)
-    {
-        _frame.MaxHeight = Math.Max(120, room);
-        IsOpen = !IsOpen;
     }
 
     private static Border Heading(string text) => new Border

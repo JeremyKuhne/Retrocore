@@ -5,6 +5,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
@@ -52,7 +53,7 @@ internal static class Tour
         [
             ("01-running", () => Expect(window.Icon is not null, "the title bar has the app's icon")),
             ("01a-keys", () => CheckKeys(window, Path.Join(folder, "01a-keys-panel.png"), "Ctrl-Reset")),
-            ("02-selected", () => window.Pane.MachineTree.SelectRow("hardware/slot6")),
+            ("02-selected", () => window.Pane.BuiltIn.Open = true),
             ("03-off", session.Stop),
             ("04-new", () =>
             {
@@ -81,13 +82,20 @@ internal static class Tour
             {
                 window.CloseOverlays();
                 window.Reveal(PaneView.Machine);
-                window.Pane.MachineTree.Click("setting/sound");
+                AddExpansionPanel adding = window.Pane.ShowAddExpansion();
+                ExpectScale(adding.Child, window.ChromeScale, "the list of expansions");
+                Expect(!adding.ShowsAlert, "an off machine's list of expansions has no alert");
+                SavePopup(adding, Path.Join(folder, "05-add-panel.png"));
+                adding.Pick("Disk II controller");
+                SavePopup(adding, Path.Join(folder, "05-add-where-panel.png"));
+                Press(adding.Child, Key.Escape);
+                Expect(!adding.IsOpen, "Esc closes the list of expansions");
             }),
             ("06-card", () =>
             {
                 window.CloseOverlays();
                 session.Hardware("slot6", new JsonObject { ["action"] = "addDiskII", ["sectors"] = 16 });
-                window.Pane.DriveTree.SelectRow(Drive());
+                window.Pane.MediaTree.SelectRow(Drive());
             }),
             ("06e-setting", () =>
             {
@@ -157,7 +165,7 @@ internal static class Tour
             {
                 session.Device("printer", "record", new JsonObject { ["path"] = printed });
                 Type(session, "LPRINT 111*111");
-                window.Pane.DriveTree.SelectRow("printer");
+                window.Pane.ExpansionTree.SelectRow("printer");
             }),
             ("11b2-printer-typed", () => { }),
             ("11c-printer-written", () =>
@@ -177,7 +185,6 @@ internal static class Tour
             {
                 if (!OperatingSystem.IsWindows()) { return; }
                 Expect(PrinterRow(window).Contains("could not be written", StringComparison.Ordinal), "the printer's row says its file could not be written");
-                window.Pane.DriveTree.Expand("printer");
             }),
             ("11d2-printer-recovered", () =>
             {
@@ -298,8 +305,8 @@ internal static class Tour
                 ("06c-booting", () =>
                 {
                     session.Start();
-                    window.Pane.DriveTree.SelectRow(Drive());
-                    window.Pane.DriveTree.Expand(Drive());
+                    window.Pane.MediaTree.SelectRow(Drive());
+                    window.Pane.MediaTree.Expand(Drive());
                 }),
                 ("06c2-scrolled", () =>
                 {
@@ -408,10 +415,22 @@ internal static class Tour
             menu.Close();
         }
 
-        ComboBox choice = controls.OfType<ComboBox>().FirstOrDefault() ?? throw new TourCheckException("Expected a drop-down list.");
-        choice.IsDropDownOpen = true;
-        ExpectScale(choice.ContainerFromIndex(0), scale, "a drop-down list");
-        choice.IsDropDownOpen = false;
+        foreach ((FlatButton button, StatusPanel panel) in window.Controls.Panels)
+        {
+            string name = AutomationProperties.GetName(button) ?? "";
+            button.Press();
+            ExpectScale(panel.Child, scale, $"the {name} panel");
+            Expect(panel.Child?.Bounds.Height * scale < window.Bounds.Height, $"the {name} panel fits the window's height");
+            if (panel.Child?.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault() is { } choice)
+            {
+                choice.IsDropDownOpen = true;
+                ExpectScale(choice.ContainerFromIndex(0), scale, $"the {name} panel's drop-down list");
+                choice.IsDropDownOpen = false;
+            }
+
+            Press(panel.Child, Key.Escape);
+            Expect(!panel.IsOpen, $"Esc closes the {name} panel");
+        }
 
         Control tipped = controls.FirstOrDefault(control => ToolTip.GetTip(control) is Control)
             ?? throw new TourCheckException("Expected a tooltip.");
@@ -472,8 +491,16 @@ internal static class Tour
             && top.Y + found.Bounds.Height <= scroller.Bounds.Height;
     }
 
-    private static void Press(Control control, Key key) =>
-        control.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, Source = control });
+    // A popup's picture, in a file of its own, as it is a window of its own.
+    private static void SavePopup(Popup popup, string path)
+    {
+        if (TopLevel.GetTopLevel(popup.Child) is not { } root) { return; }
+        root.UpdateLayout();
+        SavePicture(root, path);
+    }
+
+    private static void Press(Control? control, Key key) =>
+        control?.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, Source = control });
 
     // A check the tour makes; one that fails ends it with exit code 1.
     private static void Expect(bool passed, string what)
@@ -485,9 +512,9 @@ internal static class Tour
     // A line typed at the machine and entered, at the pace a paste goes in so the keyboard takes every key.
     private static void Type(MachineSession session, string line) => session.Host.Type(line + "\n");
 
-    // The printer row's summary in the Drives view.
+    // The printer row's summary in the Expansions section.
     private static string PrinterRow(MainWindow window) =>
-        window.Pane.DriveTree.Shown.FirstOrDefault(row => row.Label == "Printer").Description ?? "";
+        window.Pane.ExpansionTree.Shown.FirstOrDefault(row => row.Label == "Printer").Description ?? "";
 
     // A file another program could read while the printer still writes it.
     private static string ReadWhileOpen(string path)

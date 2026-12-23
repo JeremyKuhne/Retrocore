@@ -10,7 +10,7 @@ using Avalonia.Layout;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The rows of options in Display and Sound and in Settings: a label, then a control at the same edge in every row,
+///  The rows of options in the status bar's panels and in Settings: a label, then a control at the same edge in every row,
 ///  drawn at VS Code's sizes, 26 pixels tall with 13 pixel text.
 /// </summary>
 internal static class Options

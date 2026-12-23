@@ -3,7 +3,7 @@
 ;;
 ;; The names are those of *Inside Macintosh*, Volume III, appendix C (INSIDEMAC3) and Volume IV, appendix B
 ;; (INSIDEMAC4), whose macros have a line under before them: `_NewPtr` there is `Trap NewPtr` here. They don't list
-;; <Traps::InitFileSystem> and <Traps::InitEventQueue>, whose names are this source's own.
+;; <Traps::InitFileSystem>, <Traps::InitEventQueue> and <Traps::GetScreenBits>, whose names are this source's own.
 
 ;; Calls a routine of the Operating System or the Toolbox by its trap word.
 ;; Parameters:
@@ -87,6 +87,18 @@ SetPtrSize = $A020
 ;; Frees a relocatable block, by its handle.
 DisposHandle = $A023
 
+;; Changes the size of a handle's block.
+SetHandleSize = $A024
+
+;; Gives a handle a new block, in place of one that was purged.
+ReallocHandle = $A027
+
+;; Keeps a handle's block from moving.
+HLock = $A029
+
+;; Lets a handle's block move again.
+HUnlock = $A02A
+
 ;; Makes the application's heap zone afresh.
 InitApplZone = $A02C
 
@@ -144,6 +156,9 @@ NewPtr = $A11E
 ;; Makes a block that may move, of D0 bytes, and gives its handle in A0.
 NewHandle = $A122
 
+;; Gets the address of a trap's routine.
+GetTrapAddress = $A146
+
 ;; Gets a volume's information, with what the hierarchical file system adds.
 HGetVInfo = $A207
 
@@ -153,6 +168,9 @@ OpenWD = $A260
 ;; Calls the SCSI Manager's routines, by a number on the stack: a <ScsiCall>.
 SCSIDispatch = $A815
 
+;; Gets the screen as a bit map.
+GetScreenBits = $A833
+
 ;; Sets the cursor's image.
 SetCursor = $A851
 
@@ -161,6 +179,15 @@ HideCursor = $A852
 
 ;; Shows the cursor again.
 ShowCursor = $A853
+
+;; Multiplies two longs.
+LongMul = $A867
+
+;; Multiplies two fixed-point numbers.
+FixMul = $A868
+
+;; Divides two words to a fixed-point number.
+FixRatio = $A869
 
 ;; Sets up a drawing port, whose regions the caller has made.
 InitPort = $A86D
@@ -239,6 +266,9 @@ CopyBits = $A8EC
 
 ;; Sets up the Font Manager.
 InitFonts = $A8FE
+
+;; Gets the font for a text.
+FMSwapFont = $A901
 
 ;; Draws an icon in a rectangle.
 PlotIcon = $A94B

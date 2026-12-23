@@ -236,6 +236,15 @@ ShowCursorRoutine = $0804
 ;; Of <CursorRoutines>, the one that hides the cursor in a rectangle.
 ShieldCursorRoutine = $0808
 
+;; Of <CursorRoutines>, the one that sets the cursor up.
+InitCursorRoutine = $0814
+
+;; Of <CursorRoutines>, the one that sets the cursor's image.
+SetCursorRoutine = $0818
+
+;; Of <CursorRoutines>, the one that hides the cursor until the mouse moves.
+ObscureCursorRoutine = $081C
+
 ;; The mouse's position by its movements, as a point.
 MouseMoved = $0828
 
@@ -300,6 +309,9 @@ CursorTask = $08EE
 ;; Nonzero until the Window Manager is set up: a byte.
 NoWindows = $08F2
 
+;; The routine that QuickDraw asks for a font: <SwapFont>, or what has replaced <FMSwapFont>.
+SwapFontRoutine = $08E0
+
 ;; Nonzero until QuickDraw is set up: a byte.
 NoQuickDraw = $08F3
 
@@ -339,6 +351,42 @@ LineBreakStart = $0BA5
 
 ;; A word the startup clears, and nothing else in the ROM uses.
 Variable0BAC = $0BAC
+
+;; Not 0 to go by a font family's own widths for styles on devices other than the screen, too: a byte that nothing in
+;; the ROM sets.
+Variable0BB3 = $0BB3
+
+; The Font Manager's variables.
+
+;; Not 0 once <FindFont> has tried its first choice of a font's family: a byte.
+SecondFamily = $015E
+
+;; Not 0 once the Font Manager has asked for a font: a byte that it sets and never looks at.
+FontAsked = $0986
+
+;; The size of text whose port has none, unless it is in the system's font and <SysFontSize> has one: a byte, 12.
+DefaultFontSize = $0987
+
+;; The last <FontRequest>. Its family is -1 if the tables of widths no longer hold, and -2 while a font is looked up.
+LastFontRequest = $0988
+
+;; What <FMSwapFont> gave for it, a <FontAnswer>.
+LastFontAnswer = $0998
+
+;; The <FontDevice> of the device in use.
+FontDeviceTable = $09B2
+
+;; The number of the family of <LastFOND>, or of a font without a family: a word, -1 for none.
+LastFamily = $0BC6
+
+;; Not 0 if the widths in use are fractional: a byte.
+FractionalWidths = $0BF5
+
+;; With <FScaleDisable>, what the letters' widths are enlarged by: a fixed-point number.
+AcrossFactor = $0BF6
+
+;; The same for the lines' heights.
+DownFactor = $0BFA
 
 ; The entries of <SystemTable> through which the File Manager calls its own routines, so that a patch can put another in
 ; the place of one: the traps $A0BF to $A0E5, which no document names.
@@ -456,3 +504,42 @@ FindCallFileVector = $0790
 
 ;; Where <SystemTable> has <ShareFileState>.
 ShareFileStateVector = $0794
+
+;; Where <ToolboxTable> has <StdText>.
+StdTextVector = $0E08
+
+;; Where <ToolboxTable> has <StdLine>.
+StdLineVector = $0E40
+
+;; Where <ToolboxTable> has <StdRect>.
+StdRectVector = $0E80
+
+;; Where <ToolboxTable> has <StdRRect>.
+StdRRectVector = $0EBC
+
+;; Where <ToolboxTable> has <StdOval>.
+StdOvalVector = $0ED8
+
+;; Where <ToolboxTable> has <StdArc>.
+StdArcVector = $0EF4
+
+;; Where <ToolboxTable> has <StdPoly>.
+StdPolyVector = $0F14
+
+;; Where <ToolboxTable> has <StdRgn>.
+StdRgnVector = $0F44
+
+;; Where <ToolboxTable> has <StdBits>.
+StdBitsVector = $0FAC
+
+;; Where <ToolboxTable> has <StdTxMeas>.
+StdTxMeasVector = $0FB4
+
+;; Where <ToolboxTable> has <StdGetPic>.
+StdGetPicVector = $0FB8
+
+;; Where <ToolboxTable> has <StdPutPic>.
+StdPutPicVector = $0FC0
+
+;; Where <ToolboxTable> has <StdComment>.
+StdCommentVector = $0FC4

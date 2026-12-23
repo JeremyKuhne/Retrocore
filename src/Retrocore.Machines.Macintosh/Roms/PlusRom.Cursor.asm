@@ -280,7 +280,7 @@ CursorVectors:
 .endproc
 
 ;; Gets the screen's address.
-;; Out: 4(a7) = the screen's first byte
+;; Out: (a7) = the screen's first byte, a long that the caller has made room for
 ;; Keeps: d0-d7, a0-a7
 .proc GetScreenAddress
     move.l [ScrnBase].w,[4,a7]

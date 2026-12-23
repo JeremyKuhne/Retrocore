@@ -234,6 +234,8 @@ folder, an image or a drive in tabs, with the selected file's preview below.
 - **A machine's drive** shows the disk as it was when read, with what the machine had written to it. **Read Again** in
   the menu, or Ctrl+R, reads it again.
 
+A pane too narrow for every column, as when zoomed in, leaves out the address or date, then the type, then the size.
+
 | Key | Does |
 | --- | --- |
 | Enter, Backspace | Opens a folder, an image or a file's preview; goes up |

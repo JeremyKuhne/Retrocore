@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Avalonia.Input;
 using Retrocore.Desktop;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Volumes;
 using System.Diagnostics;
 using System.Text;
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -314,6 +316,28 @@ public sealed class DesktopOpenFileTests
         string either = Write("either.rom", new byte[8192]);
         StartFile.Best(either).Should().BeNull();
         MachinePane.OpenItems(host, best: null, either).Should().BeEmpty("there is only a machine to choose");
+    }
+
+    /// <summary>
+    ///  Ctrl with =, - and 0 zooms from the level it is at, in either window; a pane too narrow for its columns keeps
+    ///  the names.
+    /// </summary>
+    [TestMethod]
+    public void ZoomKeysAndNarrowPanes()
+    {
+        DesktopSettings settings = DesktopSettings.Load(path: null);
+        settings.Zoom = 2;
+        settings.ZoomFor(Key.OemPlus, KeyModifiers.Control).Should().Be(3);
+        settings.ZoomFor(Key.Subtract, KeyModifiers.Control).Should().Be(1);
+        settings.ZoomFor(Key.D0, KeyModifiers.Control).Should().Be(0);
+        settings.ZoomFor(Key.D0, KeyModifiers.None).Should().BeNull();
+        settings.ZoomFor(Key.S, KeyModifiers.Control).Should().BeNull();
+
+        foreach (double width in (double[])[150, 234, 330, 450, 900])
+        {
+            double others = MediaPane.ColumnsFor(width).Split(',').Skip(1).Sum(column => double.Parse(column, CultureInfo.InvariantCulture));
+            (width - others).Should().BeGreaterThanOrEqualTo(150);
+        }
     }
 
     private static string Write(string name, byte[] bytes)

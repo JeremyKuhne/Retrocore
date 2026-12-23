@@ -16,6 +16,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace Retrocore.Desktop;
 
@@ -25,7 +26,10 @@ namespace Retrocore.Desktop;
 internal sealed class MediaPane : Border
 {
     private const double RowHeight = 22;
-    private const string Columns = "*,96,84,120";
+    // The class of the grids laid out in these columns.
+    private const string ColumnsClass = "mediaColumns";
+
+    private string _columns = ColumnsFor(double.PositiveInfinity);
 
     /// <summary>
     ///  What a drag between the panes carries: the pane it came from.
@@ -181,6 +185,7 @@ internal sealed class MediaPane : Border
 
         this.Themed(BackgroundProperty, Palette.Editor);
         Active = false;
+        SizeChanged += (_, e) => FitColumns(e.NewSize.Width);
         GotFocus += (_, _) => Focused?.Invoke(this, EventArgs.Empty);
         PointerPressed += (_, _) => Focused?.Invoke(this, EventArgs.Empty);
     }
@@ -685,7 +690,10 @@ internal sealed class MediaPane : Border
     {
         Grid headings = new()
         {
-            ColumnDefinitions = ColumnDefinitions.Parse(Columns), Height = 24, Margin = new Thickness(10, 0)
+            Classes = { ColumnsClass },
+            ColumnDefinitions = ColumnDefinitions.Parse(_columns),
+            Height = 24,
+            Margin = new Thickness(10, 0),
         };
 
         for (int column = 0; column < s_columns.Length; column++)
@@ -710,7 +718,33 @@ internal sealed class MediaPane : Border
         return headings;
     }
 
-    private static Grid Row(MediaItem item)
+    /// <summary>
+    ///  Gets the widths of the name, type, size and address columns in a pane: a narrow or zoomed one leaves out the
+    ///  address, then the type, then the size, so the names stay readable.
+    /// </summary>
+    /// <param name="width">The pane's width.</param>
+    /// <returns>The widths, as <see cref="ColumnDefinitions"/> has them.</returns>
+    internal static string ColumnsFor(double width) => width switch
+    {
+        >= 450 => "*,96,84,120",
+        >= 330 => "*,96,84,0",
+        >= 234 => "*,0,84,0",
+        _ => "*,0,0,0",
+    };
+
+    // Lays the headings and the rows shown out for the pane's width; rows made later take the columns then.
+    private void FitColumns(double width)
+    {
+        string columns = ColumnsFor(width);
+        if (columns == _columns) { return; }
+        _columns = columns;
+        foreach (Grid grid in this.GetVisualDescendants().OfType<Grid>().Where(grid => grid.Classes.Contains(ColumnsClass)).ToList())
+        {
+            grid.ColumnDefinitions = ColumnDefinitions.Parse(columns);
+        }
+    }
+
+    private Grid Row(MediaItem item)
     {
         string icon = item.Kind switch
         {
@@ -735,7 +769,13 @@ internal sealed class MediaPane : Border
         glyph.HorizontalAlignment = HorizontalAlignment.Left;
 
         // The whole row takes the pointer, not only its text.
-        Grid row = new() { ColumnDefinitions = ColumnDefinitions.Parse(Columns), Background = Brushes.Transparent };
+        Grid row = new()
+        {
+            Classes = { ColumnsClass },
+            ColumnDefinitions = ColumnDefinitions.Parse(_columns),
+            Background = Brushes.Transparent,
+        };
+
         Grid.SetColumn(type, 1);
         Grid.SetColumn(size, 2);
         Grid.SetColumn(detail, 3);

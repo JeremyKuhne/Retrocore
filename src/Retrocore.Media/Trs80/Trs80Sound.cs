@@ -56,7 +56,8 @@ internal static class Trs80Sound
     /// <param name="tape">The sound.</param>
     /// <returns>
     ///  The bytes as a <c>.cas</c> image has them; the frame that each starts at with the end of the last one after them;
-    ///  and the byte that each recording starts at.
+    ///  and the byte that each part starts at, which has one
+    ///  recording or more.
     /// </returns>
     internal static (byte[] Bytes, int[] Frames, int[] Starts) Read(WaveTape tape)
     {
@@ -84,7 +85,8 @@ internal static class Trs80Sound
                     continue;
                 }
 
-                // A slower recording's leader ends one of 1500 baud before it, so within one it is its bytes' sound.
+                // The pulses of a slower leader read as wrong start bits, which end a part of 1500 baud. So what is inside
+                // one is no leader but its own bytes, as a run of $FF can sound like zeros at 250 baud.
                 if (other.Bytes[0] == Trs80TapeReader.FastLeader && part.Bytes[0] != Trs80TapeReader.FastLeader)
                 {
                     continue;
@@ -140,11 +142,13 @@ internal static class Trs80Sound
 
     // Where the sound goes to either side by two fifths of the tape's level or more, but not again while it stays there.
     // The level is that of the loudest tenth of the fiftieths of a second within half a second, so that neither a few
-    // clicks nor a pause between two bytes changes it.
+    // clicks nor a pause between two bytes changes it. A pulse takes a quarter of a millisecond, and what stays there for
+    // much longer, as cycles of 1500 baud in a row can, is none.
     private static List<int> Pulses(WaveTape tape)
     {
         const double CutoffHertz = 500;
         const int BlocksPerSecond = 50;
+        const double LongestPulse = 0.001;
         const double Threshold = 0.4;
         const int Least = 300;
         WaveFile file = tape.Read();
@@ -167,6 +171,7 @@ internal static class Trs80Sound
         passed = 0;
         List<int> pulses = [];
         bool wasHigh = false;
+        int start = 0;
         double least = 0;
         for (int frame = 0; frame < tape.Frames; frame++)
         {
@@ -182,7 +187,16 @@ internal static class Trs80Sound
             passed = keep * (passed + sample - last);
             last = sample;
             bool isHigh = Math.Abs(passed) >= least;
-            if (isHigh && !wasHigh) { pulses.Add(frame); }
+            if (isHigh && !wasHigh)
+            {
+                pulses.Add(frame);
+                start = frame;
+            }
+            else if (wasHigh && !isHigh && frame - start > LongestPulse * tape.SampleRate)
+            {
+                pulses.RemoveAt(pulses.Count - 1);
+            }
+
             wasHigh = isHigh;
         }
 
@@ -235,18 +249,42 @@ internal static class Trs80Sound
         return runs;
     }
 
-    // The bits of cycles that each start at an edge.
+    // The bits of cycles that each start at an edge. One a quarter as large as those before it, or less, is noise after
+    // the machine stopped.
     private static List<SoundBits> Cycles(WaveTape tape, ulong[] levels, List<int> edges)
     {
         const double Threshold = (OneCycle + ZeroCycle) / 2;
         const double Longest = ZeroCycle * 1.5;
+        const double Fade = 0.98;
+        const double Quiet = 0.25;
         double most = Longest * tape.SampleRate;
+        WaveFile file = tape.Read();
+        int channel = tape.Channel;
+        double size = 0;
         List<SoundBits> runs = [];
         List<(bool IsOne, int Frame, bool IsLate)> bits = [];
         for (int index = 0; index < edges.Count; index++)
         {
             int edge = edges[index];
             int next = index + 1 < edges.Count ? edges[index + 1] : tape.Frames;
+            int lowest = short.MaxValue;
+            int highest = short.MinValue;
+            for (int frame = edge; frame < next; frame++)
+            {
+                int sample = file.Sample(frame, channel);
+                lowest = Math.Min(lowest, sample);
+                highest = Math.Max(highest, sample);
+            }
+
+            bool isQuiet = highest - lowest <= size * Quiet;
+            size = Math.Max(highest - lowest, size * Fade);
+            if (isQuiet)
+            {
+                if (bits.Count != 0) { runs.Add(new(bits, edge)); }
+                bits = [];
+                continue;
+            }
+
             double length = next - edge;
             bool isLong = length > most;
             if (isLong)
@@ -259,13 +297,14 @@ internal static class Trs80Sound
             }
 
             bits.Add((length < Threshold * tape.SampleRate, edge, false));
-            if (index + 1 == edges.Count || next - edge > LongestPause * tape.SampleRate)
+            if (next - edge > LongestPause * tape.SampleRate)
             {
                 runs.Add(new(bits, (int)Math.Min(next, edge + length)));
                 bits = [];
             }
         }
 
+        if (bits.Count != 0) { runs.Add(new(bits, tape.Frames)); }
         return runs;
     }
 
@@ -284,8 +323,8 @@ internal static class Trs80Sound
                 continue;
             }
 
-            // Zeros after a recording's start are another's leader only when there are as many as one has and the machine
-            // stopped before them. What reads the bytes tells other leaders from a file's own.
+            // Zeros after a recording's start are another's leader only when there are as many as one has and a pause is
+            // before them. Without one they are in line, and what reads the bytes tells a leader from a file's zeros.
             bool isLeader = zeros >= LeastLeader && run.ByteAt(sync) == Trs80TapeReader.Sync;
             if (isLeader && found.Count != 0)
             {

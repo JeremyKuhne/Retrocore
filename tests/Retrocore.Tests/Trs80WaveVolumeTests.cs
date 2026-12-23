@@ -18,10 +18,12 @@ public class Trs80WaveVolumeTests
     // With zeros enough for a leader and a sync byte, first one that is not in line with the bytes.
     private static readonly byte[] s_code =
     [
+        // What sounds like zeros and a sync byte at 250 baud when it is recorded at 1500, in the first block.
+        .. Enumerable.Repeat((byte)0xFF, 80), 0xEF, 0xFF, 0xEF, 0xFF, 0xFF, 0xEF, 0xFF, 0xEF,
         .. Enumerable.Range(0, 400).Select(index => (byte)((index * 37) ^ (index >> 3))), .. new byte[40], 0x01, 0x4A, 0x55, 0x7F,
 
-        // Zeros and a sync byte in line, and what sounds like them at 250 baud when it is recorded at 1500.
-        .. new byte[40], 0xA5, 0x01, 0x02, .. Enumerable.Repeat((byte)0xFF, 80), 0xEF, 0xFF, 0xEF, 0xFF, 0xFF, 0xEF, 0xFF, 0xEF
+        // Zeros and a sync byte in line.
+        .. new byte[40], 0xA5, 0x01, 0x02
     ];
 
     // 10 PRINT "HELLO"
@@ -145,9 +147,12 @@ public class Trs80WaveVolumeTests
         int middle = (int)((whole.Parts[0].Start + (whole.Parts[0].Length * 0.6)).TotalSeconds * Trs80Sound.SampleRate);
         wave.AsSpan(44 + (middle * 2), 1000).Clear();
         Trs80WaveFiles tape = Trs80WaveFiles.OpenWave(wave) ?? throw new AssertFailedException("It has no files.");
-        tape.List().Select(file => file.Name).Should().Equal("GAME", "H");
+
+        // The zeros and sync byte in what is left of a damaged program can be a leader.
+        tape.List()[0].Name.Should().Be("GAME");
+        tape.List()[^1].Name.Should().Be("H");
         tape.List()[0].Problem.Should().NotBeNull();
-        tape.List()[1].Problem.Should().BeNull();
+        tape.List()[^1].Problem.Should().BeNull();
         tape.Read("H").Should().Equal(whole.Read("H"));
     }
 
@@ -186,19 +191,25 @@ public class Trs80WaveVolumeTests
     /// <summary>
     ///  A recording that starts straight after one of another speed ends it, and both read.
     /// </summary>
+    /// <param name="isFastFirst">Whether the first one is of 1500 baud.</param>
     [TestMethod]
-    public void AnotherSpeedEndsARecording()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AnotherSpeedEndsARecording(bool isFastFirst)
     {
         byte[] slow = Trs80Sound.Write([.. new byte[255], 0xA5, .. s_basic]);
         byte[] fast = Trs80Sound.Write(Fast());
+        (byte[] first, byte[] second) = isFastFirst ? (fast, slow) : (slow, fast);
 
         // Each has a second of silence at each end, of which a twentieth is left between them.
         int cut = Trs80Sound.SampleRate * 2 * 95 / 100 / 2 * 2;
-        byte[] joined = [.. slow.AsSpan(44, slow.Length - 44 - (Trs80Sound.SampleRate * 2)), .. fast.AsSpan(44 + cut)];
+        byte[] joined = [.. first.AsSpan(44, first.Length - 44 - (Trs80Sound.SampleRate * 2)), .. second.AsSpan(44 + cut)];
         byte[] wave = WaveFile.Create(joined.Length / 2, Trs80Sound.SampleRate);
         joined.CopyTo(wave, 44);
         ITapeVolume tape = (ITapeVolume)MediaRecognizer.Read(wave, "wav").Single().Volumes.Single();
-        tape.List().Select(file => (file.Type, file.Problem)).Should().Equal(("BASIC", null), ("SYSTEM", null), ("BASIC", null));
+        string[] types = isFastFirst ? ["SYSTEM", "BASIC", "BASIC"] : ["BASIC", "SYSTEM", "BASIC"];
+        tape.List().Select(file => file.Type).Should().Equal(types);
+        tape.List().Select(file => file.Problem).Should().OnlyContain(problem => string.IsNullOrEmpty(problem));
     }
 
     /// <summary>

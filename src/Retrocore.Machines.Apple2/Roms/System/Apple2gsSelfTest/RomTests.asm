@@ -3,7 +3,8 @@
 
 ;; Test 1: the sum of banks $FE and $FF, 16 bits at a time and with each carry added, is <ROM_SUM>. Tests the low memory
 ;; first, since the test needs it.
-;; Out: carry = set for a wrong sum, with TestCode, TestDetail = the sum
+;; Out: carry = set for a wrong sum
+;; Out: TestCode, TestDetail = the sum
 .proc RomTest
     jsr TestLowMemory
     rep #%00110000

@@ -20,7 +20,7 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
     internal MediaImage Image => image;
 
     /// <summary>
-    ///  Gets the volume's number, from 1, or null when this is the list of them.
+    ///  Gets the volume's number, from 1, or null when this is the list of them, which a recording that no files read from has none in.
     /// </summary>
     internal int? Number => volume;
 
@@ -30,7 +30,7 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
     internal string Directory => directory;
 
     /// <summary>
-    ///  Gets the volume, or null when this is the list of them.
+    ///  Gets the volume, or null when this is the list of them, which a recording that no files read from has none in.
     /// </summary>
     internal IMediaVolume? Volume => volume is { } number ? image.Volumes[number - 1] : null;
 
@@ -92,7 +92,7 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
     /// </summary>
     /// <param name="image">The image.</param>
     /// <returns>The place.</returns>
-    /// <exception cref="InvalidDataException">It has no volume Retrocore reads.</exception>
+    /// <exception cref="InvalidDataException">It has no volume Retrocore reads, and is no recording.</exception>
     internal static ImageLocation Of(MediaImage image)
     {
         // A recording's sound shows, whatever it is of.
@@ -147,7 +147,7 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
     /// </summary>
     /// <param name="now">The image as it is now.</param>
     /// <returns>The place, or the nearest one over it that is there.</returns>
-    /// <exception cref="InvalidDataException">The image has no volumes now.</exception>
+    /// <exception cref="InvalidDataException">The image has no volumes now, and is no recording.</exception>
     internal ImageLocation On(MediaImage now)
     {
         if (volume is not { } number || number > now.Volumes.Count) { return Of(now); }

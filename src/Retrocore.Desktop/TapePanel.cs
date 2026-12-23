@@ -89,7 +89,7 @@ internal sealed class TapePanel : DockPanel
     /// </summary>
     /// <param name="tape">The tape, or null for a recording that no files read from.</param>
     /// <param name="selected">The paths of the files to mark.</param>
-    /// <param name="signal">The recording's sound, or null for a tape that is none.</param>
+    /// <param name="signal">The recording's sound, or null for no recording, or one that is still being read.</param>
     internal void Show(ITapeVolume? tape, IReadOnlyCollection<string> selected, WaveSignal? signal)
     {
         _signal.Show(signal);
@@ -100,7 +100,10 @@ internal sealed class TapePanel : DockPanel
         _strip.ColumnDefinitions.Clear();
         if (tape is null)
         {
-            _times.Text = $"{TimeSpan.FromSeconds(signal?.Seconds ?? 0):h\\:mm\\:ss} of sound, from which no files read.";
+            _times.Text = signal is null
+                ? "Reading the sound."
+                : $"{TimeSpan.FromSeconds(signal.Seconds):h\\:mm\\:ss} of sound, from which no files read.";
+
             return;
         }
 

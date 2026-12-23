@@ -66,7 +66,7 @@ internal sealed class SignalView : Control
                 highest = Math.Max(highest, signal.Parts[part].High);
             }
 
-            double top = middle - (highest / loudest * middle);
+            double top = Math.Min(middle - (highest / loudest * middle), Bounds.Height - 1);
             double bottom = middle - (lowest / loudest * middle);
             context.FillRectangle(brush, new Rect(column, top, 1, Math.Max(1, bottom - top)));
         }

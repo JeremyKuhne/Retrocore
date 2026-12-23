@@ -92,8 +92,8 @@ A disk map draws every sector by its file, and a tape shows its files along its 
  1   D  D  D  .     C  M  H                BASIC       machine $2000   data
 ```
 
-A tape that holds only a recording, in no format Retrocore decodes, shows its signal. It can be converted or exported,
-but not edited by file.
+A tape that holds only a recording, in no format Retrocore decodes, shows its signal. It is neither converted nor
+edited by file.
 
 ## Workflows
 

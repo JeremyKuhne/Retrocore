@@ -747,6 +747,48 @@ public class BcplListingTests
             (15, 3, false),
             (17, 14, true));
 
+        // Either branch can have the listed line, and what follows both tells.
+        const string Either = """
+            let Main() be
+             55001|LAB     1|sta X   1,P|   (TEMP1) of last frame is the return address
+              Init()
+             64517|        5|JSRII  .+117 |   @(Init ) 0 args
+              Run()
+             64517|        7|JSRII  .+117 |   @(Run ) 0 args
+              6366|       11|jsr    @366,Z|   (RETURN)
+            """;
+
+        const string First = """
+            let Main() be
+            [
+              compiletest alto then [
+              Init()
+              ] or [
+              Setup()
+              Init()
+              ]
+              Run()
+            ]
+            """;
+
+        const string Second = """
+            let Main() be
+            [
+              compiletest alto
+              ifso
+              [
+              Init()
+              Setup()
+              ]
+              ifnot
+              Init()
+              Run()
+            ]
+            """;
+
+        Places(Either, First).Should().Equal((1, 1, true), (5, 4, true), (7, 9, true), (9, 10, true));
+        Places(Either, Second).Should().Equal((1, 1, true), (5, 10, true), (7, 11, true), (9, 12, true));
+
         static IEnumerable<(int, int?, bool)> Places(string listing, string source)
         {
             IEnumerable<(string, SourceLine?)> lines = source.Split('\n')

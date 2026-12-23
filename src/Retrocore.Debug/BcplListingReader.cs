@@ -60,7 +60,12 @@ internal sealed partial class BcplListingReader
 
                 // A procedure inside another begins after a jump over it, which its line has too.
                 bool begins = index == 0 || word.Enters;
-                if (word.Enters) { procedures.Push(own); }
+                if (word.Enters)
+                {
+                    procedures.Push(own);
+                    current = own;
+                }
+
                 if (index != 0 && word.Labeled && _jumps.TryGetValue(word.Place, out var jump) && jump.Block < block)
                 {
                     current = Owner(block, index, jump.Word, procedures) ?? current;
@@ -168,26 +173,51 @@ internal sealed partial class BcplListingReader
 
         return found;
 
-        // How many listed lines are the source's from a line on, but for those that make no code, conditional
-        // compilation's among them. A source that ends where the listing does counts one more, to go before a line
-        // further up.
+        // How many listed lines are the source's from a line on, but for those that make no code and the branches of
+        // conditional compilation that aren't listed. A source that ends where the listing does counts one more, to go
+        // before a line further up.
         int Same(int at)
         {
             int count = 0;
-            for (; at < _lines.Length; at++)
+            int? skip = null;
+            while (at < _lines.Length)
             {
                 if (count < listed.Length && _lines[at].Text == listed[count])
                 {
                     count++;
+                    if (!Conditional().IsMatch(_code[at])) { skip = null; }
                 }
                 else if (!NoCode().IsMatch(_code[at]) && !Conditional().IsMatch(_code[at]))
                 {
-                    return count;
+                    if (skip is not { } to) { return count; }
+                    at = to;
+                    skip = null;
+                    continue;
                 }
+
+                if (Conditional().IsMatch(_code[at])) { skip = Skipped(at); }
+                at++;
             }
 
             return count == listed.Length ? count + 1 : count;
         }
+    }
+
+    // Where the source goes on after the branch that a line of conditional compilation begins: at the line of the
+    // bracket that closes it, or after its one line. Null when the branch is on the line itself.
+    private int? Skipped(int line)
+    {
+        Stack<(int Line, string Before, string Tag)> open = [];
+        Match word = Conditional().Matches(_code[line])[^1];
+        string text = _code[line][(word.Index + word.Length)..];
+        for (int at = line; at < _lines.Length; at++)
+        {
+            if (at != line) { text = _code[at]; }
+            if (Brackets(open, at, text) is true) { return at == line ? null : at; }
+            if (at > line && open.Count == 0) { return at + 1; }
+        }
+
+        return null;
     }
 
     // The line whose code begins at a label in a block, after what its own line made, or null when that isn't known. A

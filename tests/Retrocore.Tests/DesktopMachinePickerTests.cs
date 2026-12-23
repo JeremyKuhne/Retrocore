@@ -77,6 +77,7 @@ public sealed class DesktopMachinePickerTests
     [DataRow("1040st", "atarist")]
     [DataRow("mega st", "megast")]
     [DataRow("ti99", "ti99-4a")]
+    [DataRow("99/4qi", "ti99-4qi")]
     [DataRow("vic 20", "vic20")]
     [DataRow("pet business", "pet4032-business")]
     [DataRow("lisa", "lisa")]

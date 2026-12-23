@@ -2105,7 +2105,7 @@
                   "The older name for apple2, from when only the IIe was emulated."
                 ],
                 "default": "apple2",
-                "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3, or a Brazilian or Mexican clone), dragon a Dragon (model picks the 32, 64, Tano 64, 200 or 200-E), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), c64 a Commodore 64 (video picks NTSC or PAL), c128 a Commodore 128 (romYear picks its ROMs, display the screen it starts on), altair a MITS Altair 8800, imsai an IMSAI 8080, osi400 an Ohio Scientific Model 400 (model picks the 6502 or 6800), kaypro2 a Kaypro II or 4 (model picks which), bbc a BBC Micro (model picks the Model B or A), atari800 an Atari 800, 400, 1200XL, 600XL, 800XL, 65XE or 130XE (model picks which), atarist an Atari ST, Mega ST, STacy, STE or Mega STE (model picks which, tos its ROM and monitor its screen), lisa an Apple Lisa 2, mac128k, mac512k, macplus and macse a Macintosh 128K, 512K (model picks the 512K or the 512K enhanced), Plus or SE, colecovision a ColecoVision (video picks NTSC or PAL), adam a Coleco Adam, alto a Xerox Alto II, ti99-4a a TI-99/4A, and apple2gs an Apple IIgs (model picks its ROM)."
+                "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3, or a Brazilian or Mexican clone), dragon a Dragon (model picks the 32, 64, Tano 64, 200 or 200-E), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), c64 a Commodore 64 (video picks NTSC or PAL), c128 a Commodore 128 (romYear picks its ROMs, display the screen it starts on), altair a MITS Altair 8800, imsai an IMSAI 8080, osi400 an Ohio Scientific Model 400 (model picks the 6502 or 6800), kaypro2 a Kaypro II or 4 (model picks which), bbc a BBC Micro (model picks the Model B or A), atari800 an Atari 800, 400, 1200XL, 600XL, 800XL, 65XE or 130XE (model picks which), atarist an Atari ST, Mega ST, STacy, STE or Mega STE (model picks which, tos its ROM and monitor its screen), lisa an Apple Lisa 2, mac128k, mac512k, macplus and macse a Macintosh 128K, 512K (model picks the 512K or the 512K enhanced), Plus or SE, colecovision a ColecoVision (video picks NTSC or PAL), adam a Coleco Adam, alto a Xerox Alto II, ti99-4a a TI-99/4A (model picks the 1983 99/4QI, video NTSC or PAL), and apple2gs an Apple IIgs (model picks its ROM)."
               },
               "roms": {
                 "type": "string",
@@ -2946,7 +2946,9 @@
                   "megaste",
                   "rom01",
                   "rom03",
-                  "rom00"
+                  "rom00",
+                  "99-4a",
+                  "99-4qi"
                 ],
                 "enumDescriptions": [
                   "The enhanced Apple IIe: a 65C02, MouseText and the enhanced firmware.",
@@ -3003,10 +3005,12 @@
                   "The Atari Mega STE: the STE at 8 or 16 MHz with a cache, a clock, two more serial ports, high-density drives and 1, 2 or 4 MB, on TOS 2.05 or 2.06.",
                   "Apple IIgs: ROM 01, 1987's, on the logic board with 256 KB.",
                   "Apple IIgs: ROM 03, 1989's, on the logic board with 1,152 KB.",
-                  "Apple IIgs: ROM 00, 1986's first, on the logic board with 256 KB."
+                  "Apple IIgs: ROM 00, 1986's first, on the logic board with 256 KB.",
+                  "The TI-99/4A of 1981.",
+                  "The TI-99/4QI: the TI-99/4A of 1983, whose menu lists no programs in a cartridge's ROM alone."
                 ],
                 "default": "iie-enhanced",
-                "description": "Apple II: which model of the family. Apple III: iii (when left out) or iiiplus. Color Computer: coco1, coco2 or coco3, or a clone, cp400, mx1600, color64, cd6809, microsep1600 or microsep3. Dragon: dragon64 (the default), dragon32, tano64, dragon200 or dragon200e. PET: pet2001-basic2 (the default), pet2001, pet4032 or pet4032-business. BBC Micro: bbcb or bbca. Atari: atari800 (the default), atari400, atari1200xl, atari600xl, atari800xl, atari65xe or atari130xe. trs80-model3: 3, 4 or 4p. trs80-model2: 2, 12 or 16. trs80-model100: 100 or 102. osi400: 6502 or 6800, 6502 when left out. apple2gs: rom01, rom03 or rom00, rom01 when left out. kaypro2: 2 or 4, 2 when left out. mac512k: 512k or 512ke, 512k when left out; the default shown is the Apple II's."
+                "description": "Apple II: which model of the family. Apple III: iii (when left out) or iiiplus. Color Computer: coco1, coco2 or coco3, or a clone, cp400, mx1600, color64, cd6809, microsep1600 or microsep3. Dragon: dragon64 (the default), dragon32, tano64, dragon200 or dragon200e. PET: pet2001-basic2 (the default), pet2001, pet4032 or pet4032-business. BBC Micro: bbcb or bbca. Atari: atari800 (the default), atari400, atari1200xl, atari600xl, atari800xl, atari65xe or atari130xe. trs80-model3: 3, 4 or 4p. trs80-model2: 2, 12 or 16. trs80-model100: 100 or 102. osi400: 6502 or 6800, 6502 when left out. apple2gs: rom01, rom03 or rom00, rom01 when left out. kaypro2: 2 or 4, 2 when left out. ti99-4a: 99-4a or 99-4qi, 99-4a when left out. mac512k: 512k or 512ke, 512k when left out; the default shown is the Apple II's."
               },
               "basicRevision": {
                 "enum": [
@@ -3306,7 +3310,7 @@
                   "PAL: 50 Hz; on an Atari a 1.77 MHz 6502 (and the 400's and 800's PAL OS), on a VIC-20 the 6561, a 1.11 MHz 6502 and the PAL kernal, on a 64 the 6569 and a 0.99 MHz 6510."
                 ],
                 "default": "ntsc",
-                "description": "Atari: the video standard, which picks the 800's and 400's OS: os on NTSC, the PAL OS on PAL. VIC-20: the video standard, which picks the VIC and the kernal, 901486-06 on NTSC and -07 on PAL. 64: the video standard, which picks the VIC-II and the clock. ColecoVision: the video standard, which picks the TMS9928A or TMS9929A and OS7."
+                "description": "Atari: the video standard, which picks the 800's and 400's OS: os on NTSC, the PAL OS on PAL. VIC-20: the video standard, which picks the VIC and the kernal, 901486-06 on NTSC and -07 on PAL. 64: the video standard, which picks the VIC-II and the clock. ColecoVision: the video standard, which picks the TMS9928A or TMS9929A and OS7. TI-99/4A: the video standard, which picks the TMS9918A or TMS9929A."
               },
               "vicModel": {
                 "enum": [

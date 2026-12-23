@@ -181,8 +181,11 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_adamSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
-    // The TI-99/4A's expansion box with its 32K memory expansion, its disk controller, its RS232 card and its
+    // The TI-99/4A's and 99/4QI's video standard, their expansion box with its 32K memory expansion, its disk controller, its RS232 card and its
     // P-Code card, the Speech Synthesizer, and its sound.
+    private static readonly MachineChoice s_ti99Video = new("video", "Video",
+        [new("NTSC", "ntsc", "The TMS9918A at 60 Hz"), new("PAL", "pal", "The TMS9929A at 50 Hz")], "ntsc");
+
     private static readonly MachineChoice s_ti99Expansion = new("memoryExpansion", "Memory expansion",
     [
         new("None", Value: false, "The console's own 256-byte scratchpad"),
@@ -786,7 +789,11 @@ internal static class MachineCatalog
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
             Options(("machine", "ti99-4a")),
-            [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
+            [s_ti99Video, s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
+        new("ti99-4qi", "TI-99/4QI",
+            "The TI-99/4A of 1983, whose menu leaves out cartridges of ROM alone",
+            Options(("machine", "ti99-4a"), ("model", "99-4qi")),
+            [s_ti99Video, s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13", "2mg", "hdv"];
@@ -880,6 +887,7 @@ internal static class MachineCatalog
         ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
         ["alto"] = new(["dsk", "dsk44"], [], [], []),
         ["ti99-4a"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
+        ["ti99-4qi"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
     };
 
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.
@@ -895,6 +903,7 @@ internal static class MachineCatalog
         ["atari800"] = new() { [""] = "atari800" },
         ["osi400"] = new() { [""] = "6502" },
         ["mac512k"] = new() { ["512k"] = "" },
+        ["ti99-4a"] = new() { ["99-4a"] = "" },
         ["atarist"] = new() { ["st"] = "" },
         ["kaypro2"] = new() { ["2"] = "", ["kaypro2"] = "", ["kaypro4"] = "4" },
         ["trs80-model3"] = new()

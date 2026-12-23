@@ -45,10 +45,11 @@ NO_SPRITES = $D0
 ;; Black characters, 1, on cyan paper, 7, as TI BASIC's are.
 BLACK_ON_CYAN = $17
 
-;; Where the console's GROMs hold its characters, from the space to `~`: seven bytes each, the rows under a blank one.
-CONSOLE_CHARACTERS = $06B4
+;; Where the console's first GROM has the address, which differs in the 99/4QI's, of its characters, from the space to
+;; `~`: seven bytes each, the rows under a blank one.
+CONSOLE_CHARACTERS = $004E
 
-;; The rows <CONSOLE_CHARACTERS> holds of each character.
+;; The rows of each character at the address <CONSOLE_CHARACTERS> holds.
 CHARACTER_ROWS = 7
 
 ;; The bytes of the screen's names.
@@ -273,6 +274,13 @@ RegistersEnd:
 
     ; The console's characters, each a blank row and its seven.
     li   R3, CONSOLE_CHARACTERS
+    movb R3, @GromWriteAddress
+    swpb R3
+    movb R3, @GromWriteAddress
+    movb @GromReadData, R3
+    swpb R3
+    movb @GromReadData, R3
+    swpb R3
     movb R3, @GromWriteAddress
     swpb R3
     movb R3, @GromWriteAddress

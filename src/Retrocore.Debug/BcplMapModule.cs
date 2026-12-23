@@ -170,8 +170,8 @@ internal sealed partial class BcplMapModule : IDebugModule
         return unused;
     }
 
-    // The name of the code at an address: a label's own, or the closest procedure's before it in the same file, or
-    // label's where the file has no procedure.
+    // The name of the code at an address: a label's own, or that of the closest procedure before it in the same file,
+    // where the labels of a file with no procedure count as such.
     private (string Name, uint Value, uint Static)? CodeAt(uint address)
     {
         uint word = address & ~1u;

@@ -208,6 +208,18 @@ public class BcplCommandTests
     }
 
     /// <summary>
+    ///  A source that the compiler goes round on for good is given up, with what to do about it.
+    /// </summary>
+    [TestMethod]
+    [Timeout(600_000)]
+    public void GivesUpWhenTheCompilerNeverFinishes()
+    {
+        string source = Write("loop.bcpl", "external [ Ws ]\nlet Main() be Ws(\"Hi\")\n");
+        Run(1, AltoDiskTests.MediaFile("tdisk4.dsk"), source, "--output", Path.Join(_folder, "loop.dsk")).Should()
+            .Contain("never finished").And.Contain("An external procedure counts as used.");
+    }
+
+    /// <summary>
     ///  The assembler gives an error's file and line itself, and an error of both its passes is given once.
     /// </summary>
     [TestMethod]
@@ -383,7 +395,7 @@ public class BcplCommandTests
         Run(1, pack, source, "--name", "my prog", "--output", none).Should().StartWith("A program can't be named 'my prog'.");
         Run(1, pack, source, Write("two.v2.bcpl", ""), "--output", none).Should().Contain("two.v2.bcpl can't go on the Alto.");
         string assembly = Write("add.asm", Add);
-        Run(1, pack, assembly, source, "--output", none).Should().StartWith("The program starts at the first procedure");
+        Run(1, pack, assembly, source, "--output", none).Should().StartWith("The program starts in its first file");
         Run(1, pack, source, assembly, "--output", none).Should().StartWith("The pack has no ASM.RUN");
         Run(1, pack, source, Path.Join(_folder, "hello.br"), "--output", none).Should().StartWith("Two of the files");
         Run(1, pack, source, "--output", none).Should()

@@ -40,7 +40,7 @@ internal static partial class EmulatedBcplTools
     /// <param name="name">The program's name.</param>
     /// <param name="files">
     ///  The paths of its sources, assembly's (<c>.asm</c>) among them, and of any compiled (<c>.br</c>) files, in the
-    ///  order the loader takes them. The first has the procedure it starts in, so it can't be assembly.
+    ///  order the loader takes them. It starts in the first, which can't be assembly.
     /// </param>
     /// <param name="poll">Runs now and then on the way, and throws to stop.</param>
     /// <returns>The program, or its errors.</returns>
@@ -63,12 +63,12 @@ internal static partial class EmulatedBcplTools
             throw new ArgumentException($"A program can't be named '{name}'. {NameRule}", nameof(name));
         }
 
-        // The loader starts a program at the second word of its first file's code, where the compiler puts its first
-        // procedure and the assembler whatever is second.
+        // The loader starts a program at the second word of its first file's code, where the compiler puts the file's
+        // first procedure. The assembler puts the source's own second word there.
         if (files.Count != 0 && IsAssembly(files[0]))
         {
             throw new ArgumentException(
-                $"The program starts at the first procedure of its first file, so that can't be assembly, as {files[0]} is.",
+                $"The program starts in its first file, which must be BCPL's, not assembly as {files[0]} is.",
                 nameof(files));
         }
 
@@ -396,7 +396,8 @@ internal static partial class EmulatedBcplTools
         }
         catch (TimeoutException exception)
         {
-            string hint = exception.Message.Contains("BCPL/F", StringComparison.Ordinal)
+            // The Executive writes a command with its program's whole name: BCPL.RUN/F hello.bcpl.
+            string hint = exception.Message.Contains($"{Compiler}/", StringComparison.OrdinalIgnoreCase)
                 ? " The compiler goes round for good on a source with unused names that uses fewer than two. An external procedure counts as used."
                 : "";
 

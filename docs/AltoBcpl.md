@@ -24,7 +24,7 @@ all, with the compiler of March 10, 1980; unpack the `.Z` file first. Its `bcpl.
 ## The sources
 
 - Name every source (`.bcpl` or `.asm`) and compiled file (`.br`) of the program, in the order the loader takes them.
-  The program starts at the first procedure of the first one, which can't be in assembly, and has its name; `--name`
+  The program starts at the first procedure of the first one, which must be BCPL's, and has its name; `--name`
   gives it another.
 - A file that a source gets (`get "defs.d"`) comes from beside that source or, if it isn't there, from the pack, which
   has `SYSDEFS.D`, `STREAMS.D` and others.
@@ -76,8 +76,8 @@ The compiler's errors are given at the lines of your files, and the loader's by 
 hello.bcpl(6): error: UNDEFINED NAME: zork
 ```
 
-The assembler gives an error's line itself. Its `BAD ADDRESS FIELD` and `BAD VALUE` can mean a name that isn't defined.
-The rest here is about the compiler.
+The assembler gives an error's line itself. Its `BAD ADDRESS FIELD`, `BAD VALUE` and `IMPROPER VALUE FOR
+STATIC` can mean a name that isn't defined, or is in another case. The rest here is about the compiler.
 
 The line is where the compiler noticed the error, which can be after the mistake, and mending one can bring up others.
 The compiler gives the source line and not its number, so for a line that is in more than one place, the error has the

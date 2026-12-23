@@ -926,5 +926,6 @@ there.
 - **Phase 13, assembly in BCPL programs** (2026-12-23): `retrocore bcpl` and a launch's `bcpl` take `.asm` sources, which
   `ASM.RUN` assembles as *Alto Subsystems* (October 1979) describes it. Its errors have their file and line. The loader
   starts a program at the second word of its first file's code, whether or not a label is there (checked with a program
-  whose first word stops it), so the first file can't be assembly. The load map calls assembly's names labels, and the debugger takes those of a file with no
-  procedure as it does procedures.
+  whose first word stops it), so an assembly source, whose second word can be anything, isn't taken as the first file.
+  The load map calls assembly's names labels, and the debugger takes those of a file with no procedure as it does
+  procedures.

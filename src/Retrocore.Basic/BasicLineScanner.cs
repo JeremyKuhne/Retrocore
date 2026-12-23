@@ -78,6 +78,7 @@ internal sealed class BasicLineScanner
         bool newLines = false;
         string? previous = null;
         string? beforeGoto = null;
+        string? beforeGo = null;
         string? via = null;
         BasicSite? name = null;
         BasicSite? split = null;
@@ -124,7 +125,13 @@ internal sealed class BasicLineScanner
             if (Bbc && statementStart && value == '*') { break; }
             bool wasStart = statementStart;
             statementStart = value == ':';
-            if (value == ':') { newLines = false; }
+            if (value == ':')
+            {
+                newLines = false;
+                previous = null;
+                beforeGoto = null;
+            }
+
             if (_skip.Count != 0 && _skip.Any(range => Column(index) >= range.Start && Column(index) < range.End))
             {
                 name = null;
@@ -158,7 +165,7 @@ internal sealed class BasicLineScanner
                 if (MbasicDialect.IsLineConstant(value) && end == index + 2)
                 {
                     int number = _bytes[index + 1] | (_bytes[index + 2] << 8);
-                    bool zero = previous == "RESUME" || beforeGoto is "ERROR" or "ONERR" or "ERR";
+                    bool zero = previous == "RESUME" || beforeGoto is "ERROR" or "ONERR";
                     if (!(zero && number == 0))
                     {
                         BasicSite reference = Site(BasicSiteKind.LineReference, index, End(index));
@@ -193,8 +200,16 @@ internal sealed class BasicLineScanner
                 BasicSite site = Site(BasicSiteKind.Keyword, index, End(last)) with { Token = token, Word = word };
                 sites.Add(site);
 
-                // Color BASIC's GOTO and GOSUB are GO, then TO or SUB.
-                if (previous == "GO" && word is "TO" or "SUB") { word = "GO" + word; }
+                // Color BASIC's GOTO and GOSUB are GO, then TO or SUB, and the word before them is the one before GO.
+                if (previous == "GO" && word is "TO" or "SUB")
+                {
+                    word = "GO" + word;
+                    previous = beforeGo;
+                }
+                else if (word == "GO")
+                {
+                    beforeGo = previous;
+                }
 
                 // Business BASIC takes a word only with a separator before it, so a name never runs into one.
                 if (!Business
@@ -224,7 +239,9 @@ internal sealed class BasicLineScanner
                     : word is "THEN" or "ELSE";
 
                 if (word == "GOTO") { beforeGoto = previous; }
-                previous = word;
+
+                // The CoCo 3's ON ERR and ON BRK set a trap, as ONERR does. ERR alone is a function in other BASICs.
+                previous = previous == "ON" && word is "ERR" or "BRK" ? "ONERR" : word;
                 index = last;
 
                 // TOP has no token of its own: BBC BASIC's tokeniser makes it TO, then P, which is no variable. Only
@@ -260,7 +277,7 @@ internal sealed class BasicLineScanner
             {
                 if (jump != BasicJump.None && value != '.' && !afterNumber)
                 {
-                    index = Reference(index, sites, via, zero: previous == "RESUME" || beforeGoto is "ERROR" or "ONERR" or "ERR");
+                    index = Reference(index, sites, via, zero: previous == "RESUME" || beforeGoto is "ERROR" or "ONERR");
                     afterNumber = true;
                     if (jump == BasicJump.Single) { jump = BasicJump.None; }
                 }

@@ -1140,7 +1140,7 @@ export const machines: readonly Machine[] = [
         configuration: { machine: "dragon", model: "dragon32" },
         diskFormats: ["vdk", "dsk", "jvc", "dmk"],
         tapeFormats: ["cas", "wav"],
-        basicDialects: [],
+        basicDialects: ["dragonbasic"],
         cartridgeFormats: ["dgn", "rom"],
         dos: false,
         choices: [
@@ -1162,7 +1162,7 @@ export const machines: readonly Machine[] = [
         configuration: { machine: "dragon", model: "dragon64" },
         diskFormats: ["vdk", "dsk", "jvc", "dmk"],
         tapeFormats: ["cas", "wav"],
-        basicDialects: [],
+        basicDialects: ["dragonbasic"],
         cartridgeFormats: ["dgn", "rom"],
         dos: false,
         choices: [cocoCpu, dragonDisk, cocoSound]
@@ -1174,7 +1174,7 @@ export const machines: readonly Machine[] = [
         configuration: { machine: "dragon", model: "tano64" },
         diskFormats: ["vdk", "dsk", "jvc", "dmk"],
         tapeFormats: ["cas", "wav"],
-        basicDialects: [],
+        basicDialects: ["dragonbasic"],
         cartridgeFormats: ["dgn", "rom"],
         dos: false,
         choices: [cocoCpu, tanoDisk, cocoSound]
@@ -1186,7 +1186,7 @@ export const machines: readonly Machine[] = [
         configuration: { machine: "dragon", model: "dragon200" },
         diskFormats: ["vdk", "dsk", "jvc", "dmk"],
         tapeFormats: ["cas", "wav"],
-        basicDialects: [],
+        basicDialects: ["dragonbasic"],
         cartridgeFormats: ["dgn", "rom"],
         dos: false,
         choices: [cocoCpu, dragonDisk, cocoSound]

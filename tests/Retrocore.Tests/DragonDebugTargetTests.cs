@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Basic;
 using Retrocore.Cpu.M6809;
 using Retrocore.Hosting;
 using Retrocore.Machines.Coco;
@@ -63,15 +64,15 @@ public sealed class DragonDebugTargetTests
     }
 
     /// <summary>
-    ///  A Dragon 32's rows name its parts and its printer, and it hosts no BASIC yet.
+    ///  A Dragon 32's rows name its parts and its printer, and it hosts the Dragon's BASIC.
     /// </summary>
     [TestMethod]
     public void LaunchesADragon32()
     {
         using CocoDebugTarget target = Launch(("model", "dragon32"));
         target.Machine.Model.Should().Be(CocoModel.Dragon32);
-        target.HostsBasic.Should().BeFalse();
-        target.Basic.Should().BeNull();
+        target.HostsBasic.Should().BeTrue();
+        target.Basic.Should().BeSameAs(BasicDialect.DragonBasicWith(dragonDos: false));
         target.Hardware().Select(row => (row.Id, row.Value)).Should().Equal(
             ("model", "Dragon 32"),
             ("cpu", "6809E at 0.889 MHz"),
@@ -119,7 +120,7 @@ public sealed class DragonDebugTargetTests
     {
         using CocoDebugTarget target = Launch(("model", model));
         target.ThreadName.Should().Be($"{name} 6809");
-        target.HostsBasic.Should().BeFalse();
+        target.HostsBasic.Should().BeTrue();
         target.Hardware().Select(row => (row.Id, row.Value)).Should().Equal(
             ("model", name),
             ("cpu", $"6809E at {clock}"),

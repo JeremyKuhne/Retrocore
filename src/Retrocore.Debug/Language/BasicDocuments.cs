@@ -37,6 +37,7 @@ internal sealed class BasicDocuments
         LanguageHost.BusinessId => BasicDialect.BusinessBasic,
         LanguageHost.Apple1Id => BasicDialect.Apple1,
         LanguageHost.ColorBasicId => BasicDialect.ColorBasic,
+        LanguageHost.DragonBasicId => BasicDialect.DragonBasic,
         LanguageHost.BbcBasicId => BasicDialect.BbcBasic,
         LanguageHost.MbasicId => BasicDialect.Mbasic,
         LanguageHost.Model100Id => BasicDialect.Model100,

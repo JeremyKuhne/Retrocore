@@ -29,7 +29,9 @@ public sealed class Apple2gsFloppyDrive : IDiskDrive, IMediumSlot
         Info = new()
         {
             Name = $"5.25 drive {drive}",
+            ShortName = $"S6,D{drive}",
             Description = "Apple 5.25 Drive",
+            FloppySize = FloppySize.Inch525,
             Controller = "Disk port, slot 6",
             Formats = ["woz", "dsk", "do", "po"],
             SaveFormats = ["woz", "dsk", "do", "po"],

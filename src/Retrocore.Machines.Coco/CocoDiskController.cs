@@ -45,7 +45,7 @@ public sealed class CocoDiskController : CocoDiskPak
             // The WD1793 is clocked at 1 MHz; the time units are twice the CPU's slow clock.
             new((int)CocoBoard.For(model).TimeRate.Hertz, wd179x: true, readyTied: true),
             HaltEnable,
-            Info)
+            drive => Info(drive, CocoBoard.For(model).IsDragon))
     {
         Reset();
     }
@@ -130,10 +130,13 @@ public sealed class CocoDiskController : CocoDiskPak
         Select();
     }
 
-    private static DeviceInfo Info(int drive) => new()
+    private static DeviceInfo Info(int drive, bool dragon) => new()
     {
-        Name = $"Drive {drive}",
+        // Disk BASIC numbers its drives from 0, and a Dragon's DOS from 1.
+        Name = $"Drive {(dragon ? drive + 1 : drive)}",
+        ShortName = $"{(dragon ? drive + 1 : drive)}",
         Description = "5¼-inch floppy drive",
+        FloppySize = FloppySize.Inch525,
         Controller = "WD1793 in the disk controller cartridge",
         Formats = ["dsk", "jvc", "vdk", "dmk"],
         SaveFormats = ["dsk", "jvc", "vdk", "dmk"],

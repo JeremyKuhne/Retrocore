@@ -100,6 +100,7 @@ public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSourc
     {
         Name = "Floppy drive",
         Description = "3½-inch Sony 400K floppy drive, one side, 80 tracks",
+        FloppySize = FloppySize.Inch35,
         Controller = "6504 floppy disk controller on the I/O board",
         // DiskCopy 4.2 images, named .image in the TOSEC Lisa set.
         Formats = ["image", "dc42"],

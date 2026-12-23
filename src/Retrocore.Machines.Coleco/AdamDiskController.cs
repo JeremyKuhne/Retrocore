@@ -77,7 +77,10 @@ public sealed class AdamDiskController
     private static DeviceInfo DriveInfo(bool second) => new()
     {
         Name = second ? "Disk drive 2" : "Disk drive 1",
+        // SmartBASIC's names, by its DRIVE_DEVICES table: D1 and D2 are the Data Pack drives.
+        ShortName = second ? "D6" : "D5",
         Description = "5¼-inch single-sided double-density floppy drive on ADAMnet, 160K",
+        FloppySize = FloppySize.Inch525,
         Controller = $"Its own 6801 and WD2793, ADAMnet device {(second ? 5 : 4)}",
         Formats = ["dsk", "imd", "dmk"],
         SaveFormats = ["dsk", "imd", "dmk"],

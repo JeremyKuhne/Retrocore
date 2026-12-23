@@ -106,6 +106,7 @@ internal sealed class MainWindow : Window
     private readonly ActivityButton _machineButton;
     private readonly ActivityButton _mediaButton;
     private readonly ActivityButton _settingsButton;
+    private readonly DriveBar _driveBar;
     private readonly GridSplitter _splitter = new()
     {
         Background = Brushes.Transparent,
@@ -211,6 +212,7 @@ internal sealed class MainWindow : Window
 
         _machineButton = new ActivityButton(MachineIcon.Activity(Palette.ActivityInactive), "Machine");
         _mediaButton = new ActivityButton(Codicon.Create("files", Palette.ActivityInactive, 24), "Media Window");
+        _driveBar = new DriveBar(_machinePane);
         _settingsButton = new ActivityButton(Codicon.Create("settings-gear", Palette.ActivityInactive, 24), "Settings");
         _libraryButton.Click += (_, _) => ShowView(PaneView.Library);
         _machineButton.Click += (_, _) => ShowView(PaneView.Machine);
@@ -371,8 +373,17 @@ internal sealed class MainWindow : Window
     // The port most games read: the 64's second, which the keyboard does not share lines with, and the others' first.
     private static int FirstPort(MachineHost host) => host.KeyMapName == "c64" ? 2 : 1;
 
-    // The one local file or folder dragged over the window, or null.
-    private static string? DroppedFile(IDataTransfer data) => data.Contains(DataFormat.File)
+    /// <summary>
+    ///  Gets the drives in the activity bar, for the tour.
+    /// </summary>
+    internal DriveBar Drives => _driveBar;
+
+    /// <summary>
+    ///  Gets the one local file or folder dragged.
+    /// </summary>
+    /// <param name="data">What is dragged.</param>
+    /// <returns>Its path, or null for anything else.</returns>
+    internal static string? DroppedFile(IDataTransfer data) => data.Contains(DataFormat.File)
         && data.TryGetFiles() is [{ } only]
             ? only.TryGetLocalPath()
             : null;
@@ -636,7 +647,9 @@ internal sealed class MainWindow : Window
         DockPanel.SetDock(_machineButton, Dock.Top);
         DockPanel.SetDock(_mediaButton, Dock.Top);
         DockPanel.SetDock(_settingsButton, Dock.Bottom);
-        bar.Children.AddRange([_libraryButton, _machineButton, _mediaButton, _settingsButton, new Panel()]);
+        DockPanel.SetDock(_driveBar, Dock.Top);
+        // Settings is placed before the drives, so a short window cuts off the drives, not it.
+        bar.Children.AddRange([_libraryButton, _machineButton, _mediaButton, _settingsButton, _driveBar, new Panel()]);
         _activityZoom.Child = bar;
         _activityZoom.VerticalAlignment = VerticalAlignment.Stretch;
         return new Border { Child = _activityZoom, BorderThickness = new Thickness(0, 0, 1, 0) }
@@ -1246,6 +1259,7 @@ internal sealed class MainWindow : Window
 
         MachineHostSnapshot snapshot = host.SnapshotRefresh(includeBasic: _machinePane.ShowsBasic);
         _machinePane.Refresh(snapshot);
+        _driveBar.Refresh(host, snapshot.Devices);
         bool running = host.Running;
         _offZoom.IsVisible = !running;
         ShowCrash(host);

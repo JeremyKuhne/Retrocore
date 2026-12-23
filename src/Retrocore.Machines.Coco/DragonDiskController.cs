@@ -102,7 +102,9 @@ public sealed class DragonDiskController : CocoDiskPak
     {
         // DragonDOS numbers its drives from 1.
         Name = $"Drive {drive + 1}",
+        ShortName = $"{drive + 1}",
         Description = "5¼-inch floppy drive",
+        FloppySize = FloppySize.Inch525,
         Controller = "WD2797 in the Dragon's disk controller cartridge",
         Formats = ["vdk", "dsk", "jvc", "dmk"],
         SaveFormats = ["vdk", "dsk", "jvc", "dmk"],

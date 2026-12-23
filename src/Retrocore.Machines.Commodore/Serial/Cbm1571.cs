@@ -129,6 +129,7 @@ public sealed class Cbm1571 : ISerialDrive
         Drive = new(
             $"disk{address}",
             $"Drive {address}",
+            $"{address}",
             $"Commodore 1571 disk drive, 5¼-inch double-sided, 35 tracks a side",
             $"The 1571's 6502, VIAs and gate arrays, on the serial bus as device {address}",
             ["g71", "d71", "g64", "d64"],

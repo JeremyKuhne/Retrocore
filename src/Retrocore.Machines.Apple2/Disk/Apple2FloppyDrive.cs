@@ -29,6 +29,7 @@ public sealed class Apple2FloppyDrive : IDiskDrive, IMediumSlot
             // Slot six's drives keep the names they had when it was the only slot with a Disk II.
             slot == 6 ? $"disk{drive}" : $"slot{slot}disk{drive}",
             slot == 6 ? $"Drive {drive}" : $"Slot {slot}, drive {drive}",
+            $"S{slot},D{drive}",
             "Disk II 5¼-inch floppy drive",
             $"Disk II controller in slot {slot}",
             // DOS 3.2's 13-sector images go in too. Only a 13-sector card reads one, and a changed one cannot be saved
@@ -42,6 +43,7 @@ public sealed class Apple2FloppyDrive : IDiskDrive, IMediumSlot
     /// <param name="drive">The drive, from one.</param>
     /// <param name="id">The device's identifier.</param>
     /// <param name="name">The drive's name.</param>
+    /// <param name="shortName">The few characters its commands name it by.</param>
     /// <param name="description">What the drive is.</param>
     /// <param name="controllerName">What the controller is.</param>
     /// <param name="formats">
@@ -52,6 +54,7 @@ public sealed class Apple2FloppyDrive : IDiskDrive, IMediumSlot
         int drive,
         string id,
         string name,
+        string shortName,
         string description,
         string controllerName,
         IReadOnlyList<string>? formats = null)
@@ -62,7 +65,9 @@ public sealed class Apple2FloppyDrive : IDiskDrive, IMediumSlot
         Info = new()
         {
             Name = name,
+            ShortName = shortName,
             Description = description,
+            FloppySize = FloppySize.Inch525,
             Controller = controllerName,
             Formats = formats ?? ["woz", "dsk", "do", "po"],
             SaveFormats = ["woz", "dsk", "do", "po"],

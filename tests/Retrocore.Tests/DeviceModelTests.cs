@@ -185,7 +185,7 @@ public class DeviceModelTests
     {
         DiskIIController controller = new();
         controller.SetFirmware(new DiskIIFirmware(new byte[256], new byte[256]));
-        Apple2FloppyDrive drive = new(controller, drive: 1, "disk1", "Drive 1", "drive", "controller");
+        Apple2FloppyDrive drive = new(controller, drive: 1, "disk1", "Drive 1", "D1", "drive", "controller");
         drive.Info.Operations.Should().HaveFlag(MediaOperations.WriteProtect);
         Action empty = () => drive.SetWriteProtected(writeProtected: false);
         empty.Should().Throw<InvalidOperationException>();
@@ -208,7 +208,7 @@ public class DeviceModelTests
     {
         DiskIIController controller = new();
         controller.SetFirmware(new DiskIIFirmware(new byte[256], new byte[256]));
-        Apple2FloppyDrive drive = new(controller, drive: 1, "disk1", "Drive 1", "drive", "controller");
+        Apple2FloppyDrive drive = new(controller, drive: 1, "disk1", "Drive 1", "D1", "drive", "controller");
         WozDisk disk = SectorDiskConverter.Convert(new byte[35 * 4096], proDosOrder: false);
         int empty = drive.MountGeneration;
 
@@ -235,7 +235,7 @@ public class DeviceModelTests
     {
         DiskIIController controller = new();
         controller.SetFirmware(new DiskIIFirmware(new byte[256], new byte[256]));
-        Apple2FloppyDrive drive = new(controller, drive: 1, "disk1", "Drive 1", "drive", "controller");
+        Apple2FloppyDrive drive = new(controller, drive: 1, "disk1", "Drive 1", "D1", "drive", "controller");
         drive.Insert(SectorDiskConverter.Convert(new byte[35 * 4096], proDosOrder: false, volume: 7), "seven.woz", "WOZ");
         drive.Media?.Changed.Should().BeFalse();
 

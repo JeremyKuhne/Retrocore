@@ -63,7 +63,9 @@ public sealed partial class Trs80Machine
     private static DeviceInfo DriveInfo(int drive, Trs80Doubler doubler) => new()
     {
         Name = $"Drive {drive}",
+        ShortName = $":{drive}",
         Description = "5¼-inch floppy drive",
+        FloppySize = FloppySize.Inch525,
         Controller = doubler switch
         {
             Trs80Doubler.Percom => "FD1771 with a Percom doubler's WD1791, in the Expansion Interface",

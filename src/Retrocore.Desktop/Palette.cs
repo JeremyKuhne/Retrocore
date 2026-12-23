@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Desktop;
 
@@ -35,6 +36,11 @@ internal static class Palette
     ///  The other views' icons in the activity bar.
     /// </summary>
     internal const string ActivityInactive = "Retrocore.ActivityInactive";
+
+    /// <summary>
+    ///  An empty drive's icon in the activity bar, fainter than the views' icons.
+    /// </summary>
+    internal const string ActivityEmpty = "Retrocore.ActivityEmpty";
 
     /// <summary>
     ///  The bar beside the active view's icon.
@@ -282,6 +288,7 @@ internal static class Palette
         (ActivityBar, "#181818", "#F8F8F8"),
         (ActivityActive, "#D7D7D7", "#1F1F1F"),
         (ActivityInactive, "#868686", "#616161"),
+        (ActivityEmpty, "#4F4F4F", "#BDBDBD"),
         (ActivityBorder, "#0078D4", "#005FB8"),
         (SideBar, "#181818", "#F8F8F8"),
         (Text, "#CCCCCC", "#3B3B3B"),
@@ -469,6 +476,21 @@ internal static class Palette
         control.Bind(property, control.GetResourceObservable(key));
         return control;
     }
+
+    /// <summary>
+    ///  Gets a drive's colour: what its head or tape does, or whether it holds anything.
+    /// </summary>
+    /// <param name="drive">The drive.</param>
+    /// <param name="loaded">The colour of an idle drive with a disk or tape in it.</param>
+    /// <param name="empty">The colour of an empty one.</param>
+    /// <returns>The colour's key.</returns>
+    internal static string OfDrive(DeviceState drive, string loaded, string empty) => drive.Activity switch
+    {
+        DeviceActivity.Writing => Writing,
+        DeviceActivity.Reading => Reading,
+        DeviceActivity.Seeking => Seeking,
+        _ => drive.Media is null ? empty : loaded,
+    };
 
     /// <summary>
     ///  Gets the theme variant a setting names.

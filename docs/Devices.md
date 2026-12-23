@@ -13,7 +13,7 @@ without side effects, so a debugger can show it at any time, even mid-instructio
 | Type | What it is |
 | --- | --- |
 | `IDevice` | Any device: its `Id` (stable for the machine's configuration, such as `disk0`), `Kind`, `Info`, `Media` and `Activity`. |
-| `DeviceInfo` | What the device is, which does not change while the machine runs: `Name`, `Description`, `Controller`, the image `Formats` the host can insert, the `Operations` it allows (insert, eject, record, write protect, save, for a tape deck, keys pressed on its tape, and for a drive that serves one, a host folder as its medium), and its `Tracks` and `Sides`. |
+| `DeviceInfo` | What the device is, which does not change while the machine runs: `Name`, the `ShortName` its machine's commands use (such as `S6,D1` or `8`), `Description`, `Controller`, a floppy drive's `FloppySize`, the image `Formats` the host can insert, the `Operations` it allows (insert, eject, record, write protect, save, for a tape deck, keys pressed on its tape, and for a drive that serves one, a host folder as its medium), and its `Tracks` and `Sides`. |
 | `MediaState` | The media in it: the host's `Label` for it (such as the image's path), its `Format`, whether it is `WriteProtected`, and whether the machine has `Changed` it since it was inserted. |
 | `DeviceActivity` | `Idle`, `Seeking`, `Reading` or `Writing`. |
 | `IDiskDrive` | A floppy drive. Its `Head` gives the motor, whether the controller has selected it, the track (with a fraction for a drive that steps in quarter tracks), the side, and the sector the controller is working on. |

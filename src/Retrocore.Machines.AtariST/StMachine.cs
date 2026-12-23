@@ -348,7 +348,9 @@ public sealed class StMachine
         new DeviceInfo
         {
             Name = $"Drive {letter}",
+            ShortName = $"{letter}:",
             Description = "3½-inch double-sided floppy drive",
+            FloppySize = FloppySize.Inch35,
             Controller = "WD1772",
             Formats = ["st", "msa", "dmk", "imd"],
             SaveFormats = ["st", "msa", "dmk", "imd"],

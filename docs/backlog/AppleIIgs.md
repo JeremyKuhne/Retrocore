@@ -354,7 +354,10 @@ What is missing:
   log](../conversions/Apple2gsAdb.md)); `Apple2gsAdbToolTests` calls them on the three ROMs.
 - **The Memory Manager's source** (phase 9), with the RAM disk and the Memory Peeker: `Apple2gsMemory.asm` builds bank
   `$FF`'s `$0000`-`$1BFF` of ROM 01 ([its log](../conversions/Apple2gsMemory.md)); `Apple2gsMemoryToolTests` calls the
-  tools on the three ROMs. The rest of the bank is next: AppleTalk's code and the sound tools, `$1C00`-`$47FF`.
+  tools on the three ROMs.
+- **The sound tools' source** (phase 9): `Apple2gsSound.asm` builds bank `$FF`'s `$3E00`-`$47FF` of ROM 01 ([its
+  log](../conversions/Apple2gsSound.md)); `Apple2gsSoundToolTests` calls them on the three ROMs. The rest of the bank is
+  next: AppleTalk's code, `$1C00`-`$3DFF`.
 
 Phases 2 to 7 are complete; `Apple2gsMouseFirmwareTests` calls the mouse firmware from AppleSoft and from machine code.
 Of phase 8, names for the firmware's memory in banks `$E0` and `$E1`, and **Add Card** for the 3.5 controller with

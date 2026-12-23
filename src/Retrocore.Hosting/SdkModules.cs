@@ -822,6 +822,25 @@ internal static class SdkModules
         AssembleApple2gsRom(path, version, origin: 0x0000, size: 0x1C00);
 
     /// <summary>
+    ///  Gets the root of the source of the Apple IIgs's sound tools.
+    /// </summary>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>The path of <c>Apple2gsSound.asm</c>.</returns>
+    internal static string Apple2gsSoundPath(string? directory = null) =>
+        Path.Join(directory ?? RomDirectory, "System", "Apple2gsSound.asm");
+
+    /// <summary>
+    ///  Assembles the Apple IIgs's sound tools, byte-identical to $3E00-$47FF of bank $FF of ROM 01, the only ROM the
+    ///  source builds.
+    /// </summary>
+    /// <param name="path">The <c>Apple2gsSound.asm</c> source.</param>
+    /// <param name="version">The ROM, given to the source as <c>ROM_VERSION</c>.</param>
+    /// <returns>The assembly, at the code's addresses in bank $00.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, as it does for any other ROM.</exception>
+    internal static AssemblyResult AssembleApple2gsSound(string path, Apple2gsRomVersion version) =>
+        AssembleApple2gsRom(path, version, origin: 0x3E00, size: 0xA00);
+
+    /// <summary>
     ///  Gets the root of the source of the Apple IIgs's Apple Desktop Bus tools.
     /// </summary>
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>

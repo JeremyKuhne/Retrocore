@@ -1,0 +1,689 @@
+; retrocore: style=strict
+;; The functions that start and stop generators, and those that tell about them ($425B-$4615).
+
+;; FFStopSound: stops generators and frees them. A generator that is not in <ActiveGenerators> is left alone.
+;; The stack has a bit for each generator to stop.
+;; Out: A = 0, carry = clear
+.proc StopGenerators
+    phd
+    phb
+    php
+    sei
+
+    ; The page zero is the tools' page.
+    pha
+    pld
+    sep #%00100000
+    .a8
+    lda #.bankbyte(SLOW_BANK)
+    pha
+    plb
+
+    ; <SoundAddress> stays where it is after a byte from here on.
+    lda l:SLOW_BANK + SoundControl
+    and #%11110000
+    ora SoundVolume
+    pha
+    and #%00001111
+    sta l:SLOW_BANK + SoundControl
+    rep #%00100000
+    .a16
+
+    ; Takes the generators that are to stop and that are in use.
+    lda ActiveGenerators
+    and 12,s
+    sta StoppingGenerators
+    eor ActiveGenerators
+    sta ActiveGenerators
+    ldx #16
+
+    ;; Goes on with the generator below, for as long as there are bits.
+    NextGenerator:
+    dex
+    rep #%00100000
+    lda StoppingGenerators
+    asl a
+    sta StoppingGenerators
+    bcs StopGenerator
+    beq Leave
+    bra NextGenerator
+
+    ;; Stops the generator in X.
+    StopGenerator:
+    sep #%00100000
+    .a8
+    lda l:FIRMWARE_BANK + GeneratorOscillators,x
+
+    ; The low byte of the first oscillator's pitch gets 0, twice.
+    pha
+    clc
+    adc #SOUND_CHIP_PITCHES
+    sta l:SLOW_BANK + SoundAddress
+    lda #0
+    sta l:SLOW_BANK + SoundData
+    sta l:SLOW_BANK + SoundData
+
+    ; This adds the byte of page zero at the address of <SOUND_CHIP_PITCHES_HIGH>, and not the number. The byte is
+    ; <GeneratorMode> of generator 2, so the pitch's high byte never gets the 0.
+    lda 1,s
+    clc
+    adc 2 * GENERATOR_SIZE + GeneratorMode
+    sta l:SLOW_BANK + SoundAddress
+    lda #0
+    sta l:SLOW_BANK + SoundData
+    sta l:SLOW_BANK + SoundData
+    lda #20
+
+    ;; Waits, for the oscillators to take the pitch.
+    Wait:
+    dec a
+    bne Wait
+
+    ; Stops both oscillators, without an interrupt. They stay in swap mode, so stopping the second starts the first
+    ; again.
+    lda 1,s
+    clc
+    adc #SOUND_CHIP_CONTROLS
+    sta l:SLOW_BANK + SoundAddress
+    lda l:SLOW_BANK + SoundData
+    lda l:SLOW_BANK + SoundData
+    and #~OSCILLATOR_INTERRUPT & $FF
+    ora #OSCILLATOR_HALTED
+    sta l:SLOW_BANK + SoundData
+    inc a:SoundAddress
+    sta l:SLOW_BANK + SoundData
+
+    ; Their volumes get 0.
+    pla
+    adc #SOUND_CHIP_VOLUMES
+    sta l:SLOW_BANK + SoundAddress
+    lda #0
+    sta l:SLOW_BANK + SoundData
+    inc a:SoundAddress
+    sta l:SLOW_BANK + SoundData
+
+    ; Frees the generator.
+    lda ToolsStarted
+    beq NextGenerator
+    phx
+    lda l:FIRMWARE_BANK + GeneratorBlocks,x
+    tax
+    lda #0
+    sta GeneratorMode,x
+    sta GeneratorChannel,x
+    plx
+    brl NextGenerator
+
+    ;; No generator is left.
+    Leave:
+    sep #%00100000
+    pla
+    sta l:SLOW_BANK + SoundControl
+    plp
+    .a16
+    plb
+    ldy #2
+    jmp LeaveSoundCall
+.endproc
+
+;; SoundToolStatus: puts $FFFF in the caller's result when the tools are started, and 0 otherwise.
+;; Out: A = 0, carry = clear
+.proc GetSoundStatus
+    sep #%00100000
+    .a8
+    lda ToolStatus
+    sta 7,s
+    sta 8,s
+    rep #%00100000
+    .a16
+    ldy #0
+    jmp LeaveSoundCall::LeaveGood
+.endproc
+
+;; FFSoundStatus: puts <ActiveGenerators> in the caller's result.
+;; Out: A = 0, carry = clear
+.proc GetActiveGenerators
+    lda ActiveGenerators
+    sta 7,s
+    ldy #0
+    jmp LeaveSoundCall::LeaveGood
+.endproc
+
+;; FFGeneratorStatus: puts the first two bytes of a generator's block in the caller's result, the <GeneratorMode> in the
+;; high byte.
+;; The stack has the generator.
+;; In: A = the tools' page, or 0 when they are not started
+;; Out: A = 0 or the error, carry = set for an error
+.proc GetGeneratorStatus
+    cmp #0
+    beq NotStarted
+    phd
+    pha
+    pld
+    lda 9,s
+    cmp #GENERATOR_COUNT
+    bcc ReadStatus
+    ldx #SOUND_ERROR_GENERATOR
+    ldy #2
+    jmp LeaveSoundCall::LeaveWithError
+
+    ;; The number is good.
+    ReadStatus:
+    tax
+    sep #%00110000
+    .a8
+    .i8
+    lda #$FF
+    xba
+    lda l:FIRMWARE_BANK + GeneratorBlocks,x
+    tax
+    rep #%00110000
+    .a16
+    .i16
+    lda GeneratorMode,x
+    xba
+    rep #%00110000
+    sta 11,s
+    ldy #2
+    jmp LeaveSoundCall
+
+    ;; The tools are not started.
+    NotStarted:
+    ldx #SOUND_ERROR_NOT_STARTED
+    ldy #2
+    jmp LeaveSoundCall::LeaveWithErrorOnly
+.endproc
+
+;; SetSoundMIRQV: sets the routine that handles all the sound chip's interrupts.
+;; The stack has its address.
+;; Out: A = 0 or the error, carry = set for an error
+.proc SetMasterHandler
+    lda ToolsStarted
+    and #$00FF
+    bne SetVector
+    ldx #SOUND_ERROR_NOT_STARTED
+    ldy #4
+    jmp LeaveSoundCall::LeaveWithErrorOnly
+
+    ;; The tools are started.
+    SetVector:
+    pea VECTOR_SOUND
+    lda 11,s
+    pha
+    lda 11,s
+    pha
+    ldx #TOOL_SET_VECTOR
+    jsl ToolDispatcher
+    sep #%00100000
+    .a8
+    lda #$FF
+    sta HandlerSet
+    rep #%00100000
+    .a16
+    ldy #4
+    jmp LeaveSoundCall::LeaveGood
+.endproc
+
+;; SetUserSoundIRQV: sets the routine that handles the interrupts of generators that do not play a wave by
+;; <StartGenerator>, and puts the one before it in the caller's result.
+;; The stack has its address.
+;; Out: A = 0 or the error, carry = set for an error
+.proc SetUserHandler
+    lda ToolsStarted
+    and #$00FF
+    bne SwapVector
+    ldx #SOUND_ERROR_NOT_STARTED
+    ldy #4
+    jmp LeaveSoundCall::LeaveWithErrorOnly
+
+    ;; The tools are started.
+    SwapVector:
+    lda UserSoundVector + 1
+    sta 11,s
+    lda UserSoundVector + 3
+    and #$00FF
+    sta 13,s
+    lda 7,s
+    sta UserSoundVector + 1
+    lda 8,s
+    sta UserSoundVector + 2
+
+    ; The jump's opcode.
+    php
+    sep #%00100000
+    .a8
+    lda #JMP_LONG_OPCODE
+    sta UserSoundVector
+    plp
+    ldy #4
+    jmp LeaveSoundCall::LeaveGood
+.endproc
+.a16
+
+;; FFStartSound: has a generator play the wave of a parameter block, and those of the blocks that it leads to.
+;; The stack has the word for <GeneratorMode> and the block's address.
+;; Out: A = 0 or the error, carry = set for an error
+.proc StartGenerator
+    phd
+    php
+    sei
+    jsr LoadParameters
+    bcs LeaveWithError
+    phx
+    jsr LoadWave
+
+    ; Starts the first oscillator. The second starts when the first has played its half.
+    plx
+    sep #%00110000
+    .a8
+    .i8
+    phx
+    lda GeneratorChannel,x
+    and #%00001111
+    tax
+    lda l:FIRMWARE_BANK + GeneratorOscillators,x
+    clc
+    adc #SOUND_CHIP_CONTROLS
+    sta l:SLOW_BANK + SoundAddress
+    lda SoundVolume
+    sta l:SLOW_BANK + SoundControl
+    plx
+    lda GeneratorChannel,x
+    and #OSCILLATOR_CHANNEL
+    ora #OSCILLATOR_INTERRUPT | OSCILLATOR_SWAP
+    bit OneOscillator
+    beq StartOscillator
+    and #ONE_OSCILLATOR_CONTROLS
+
+    ;; Starts it.
+    StartOscillator:
+    sta l:SLOW_BANK + SoundData
+    rep #%00110000
+    .a16
+    .i16
+
+    ; Marks the generator as in use.
+    lda GeneratorChannel,x
+    and #%00001111
+    tay
+    lda #0
+    sec
+
+    ;; Moves the bit up, once more than the number of the generator.
+    ShiftBit:
+    rol a
+    clc
+    dey
+    bpl ShiftBit
+    ora ActiveGenerators
+    sta ActiveGenerators
+    ldx #0
+    plp
+    ldy #6
+    jmp LeaveSoundCall
+
+    ;; The error is in A.
+    LeaveWithError:
+    tax
+    plp
+    ldy #6
+    jmp LeaveSoundCall::LeaveWithError
+.endproc
+
+;; Sets up a generator's block for a wave.
+;; The stack has the arguments of <StartGenerator>, with 9 bytes between them and the return address.
+;; Out: carry = clear, D = the tools' page, X = the generator's block; or carry = set, A = the error
+.proc LoadParameters
+    sep #%00110000
+    .a8
+    .i8
+    lda 17,s
+    and #%00001111
+    cmp #GENERATOR_COUNT
+    bcc CheckTools
+    brl BadGenerator
+
+    ;; The number is good.
+    CheckTools:
+    tax
+    lda l:FIRMWARE_BANK + GeneratorBlocks,x
+    tax
+    lda ToolsStarted
+    bne CheckGenerator
+    brl NotStarted
+
+    ;; The tools are started.
+    CheckGenerator:
+    lda ToolPage + 1
+    pha
+    lda ToolPage
+    pha
+    pld
+    lda GeneratorMode,x
+    and #GENERATOR_MODE
+    beq CheckHandler
+    brl InUse
+
+    ;; The generator is free.
+    CheckHandler:
+    ora HandlerSet
+    bne CopyParameters
+    brl NoHandler
+
+    ;; There is a handler for the interrupts.
+    CopyParameters:
+    rep #%00100000
+    .a16
+
+    ; Takes the address of the parameter block.
+    lda 12,s
+    sta ParameterBlock
+    lda 13,s
+    sta ParameterBlock + 1
+
+    ; The address of the next block, and the volume.
+    ldy #ParameterNext
+    lda [ParameterBlock],y
+    sta GeneratorNext,x
+    iny
+    lda [ParameterBlock],y
+    sta GeneratorNext + 1,x
+    iny
+    iny
+    iny
+    sep #%00100000
+    .a8
+    lda [ParameterBlock],y
+    sta GeneratorVolume,x
+    rep #%00100000
+    .a16
+
+    ; Only the mode for waves is known here.
+    lda 16,s
+    and #$00FF
+    cmp #MODE_WAVE
+    bne BadMode
+    lda 16,s
+    sta GeneratorMode,x
+
+    ; The address and the pages of the wave, and the address of its buffer.
+    ldy #ParameterWave
+    lda [ParameterBlock],y
+    sta GeneratorWave,x
+    iny
+    lda [ParameterBlock],y
+    sta GeneratorWave + 1,x
+    iny
+    iny
+    iny
+    lda [ParameterBlock],y
+    sta GeneratorPages,x
+    ldy #ParameterBuffer
+    lda [ParameterBlock],y
+    sta GeneratorBuffer,x
+
+    ; The size of a half of the buffer, by its number.
+    sep #%00110000
+    .a8
+    ldy #ParameterSize
+    lda [ParameterBlock],y
+    rep #%00110000
+    .a16
+    .i16
+    and #SIZE_NUMBER
+    phx
+    asl a
+    tax
+    lda l:FIRMWARE_BANK + HalfSizes,x
+    plx
+    sta GeneratorHalfSize,x
+    rts
+
+    ;; The tools are not started.
+    NotStarted:
+    .a8
+    .i8
+    rep #%00100000
+    .a16
+    lda #SOUND_ERROR_NOT_STARTED
+    sec
+    rts
+
+    ;; The generator is in use.
+    InUse:
+    .a8
+    rep #%00100000
+    .a16
+    lda #SOUND_ERROR_IN_USE
+    sec
+    rts
+
+    ;; The number is not one of a generator.
+    BadGenerator:
+    .a8
+    rep #%00100000
+    .a16
+    lda #SOUND_ERROR_GENERATOR
+    sec
+    rts
+
+    ;; The mode is another one.
+    BadMode:
+    rep #%00100000
+    lda #SOUND_ERROR_MODE
+    sec
+    rts
+
+    ;; Nothing handles the interrupts.
+    NoHandler:
+    .a8
+    rep #%00100000
+    .a16
+    lda #SOUND_ERROR_NO_HANDLER
+    sec
+    rts
+    .a8
+
+    ; Nothing comes here. The error is not in Apple's documents.
+    rep #%00100000
+    .a16
+    lda #SOUND_ERROR_16
+    sec
+    rts
+.endproc
+.i16
+
+;; The bytes of a half of the buffer for each number of <ParameterSize>.
+HalfSizes:
+    .word $0100, $0200, $0400, $0800, $1000, $2000, $4000, $8000
+
+;; Puts the start of a wave in both halves of a generator's buffer, and sets up its two oscillators. When the wave ends
+;; in the first half, the wave after it goes in the second, and when there is none, one oscillator plays alone.
+;; In: X = the generator's block
+;; Out: OneOscillator = $FF when the second oscillator does not play, 0 when it plays the same wave; it stays as it was
+;;   when the second oscillator plays the next wave
+.proc LoadWave
+    rep #%00110000
+
+    ; Finds the first oscillator.
+    ldy #0
+    tya
+    sep #%00100000
+    .a8
+    phx
+    lda GeneratorChannel,x
+    and #%00001111
+    tax
+    lda l:FIRMWARE_BANK + GeneratorOscillators,x
+    plx
+    pha
+    sta Oscillator
+    lda #GENERATOR_BOTH_HALVES
+    sta GeneratorHalves,x
+    jsr FillBuffer
+
+    ; Goes on with the second.
+    sep #%00100000
+    pla
+    inc a
+    sta Oscillator
+    lda GeneratorMode,x
+    bpl FillSecondHalf
+
+    ; The wave ended in the first half.
+    rep #%00100000
+    .a16
+    lda GeneratorNext,x
+    ora GeneratorNext + 1,x
+    bne LoadSecondWave
+    dec Oscillator
+    jsr SetOscillator
+    sep #%00100000
+    .a8
+    lda #$FF
+    sta OneOscillator
+    bra Return
+
+    ;; The next wave goes in the second half.
+    LoadSecondWave:
+    .a16
+    jsr ServeGenerator::StartNextWave
+    sep #%00100000
+    .a8
+    bit GeneratorMode,x
+    bpl TwoOscillators
+    jsr SetOscillator
+
+    ; The second wave ended too. When none comes after it, its oscillator plays once.
+    rep #%00100000
+    .a16
+    lda GeneratorNext,x
+    ora GeneratorNext + 1,x
+    bne TwoOscillators
+    sep #%00100000
+    .a8
+    lda #OSCILLATOR_ONCE | OSCILLATOR_HALTED
+    jsr SetOscillatorControl
+
+    ;; Both oscillators play.
+    TwoOscillators:
+    bra Return
+
+    ;; The wave goes on in the second half.
+    FillSecondHalf:
+    jsr FillBuffer
+    stz OneOscillator
+
+    ;; Returns.
+    Return:
+    rts
+.endproc
+.a16
+
+;; Sets all the registers of an oscillator and leaves it stopped, in swap mode with an interrupt. The pitch, the volume
+;; and the buffer's size come from the block that <ParameterBlock> has at the time, whichever generator that was for.
+;; In: X = the generator's block, Oscillator = the oscillator
+;; Keeps: X
+.proc SetOscillator
+    .a8
+    .i8
+    php
+    phb
+    stx GeneratorBlock
+    sep #%00110000
+    lda #.bankbyte(SLOW_BANK)
+    pha
+    plb
+
+    ; <SoundAddress> stays where it is after a byte.
+    lda #0
+    ora SoundVolume
+    sta a:SoundControl
+
+    ; The sizes of the wave and the resolution come from the same number.
+    ldy #ParameterSize
+    lda [ParameterBlock],y
+    and #SIZE_NUMBER
+    asl a
+    asl a
+    asl a
+    ora [ParameterBlock],y
+    xba
+    lda Oscillator
+    clc
+    adc #SOUND_CHIP_WAVE_SIZES
+    tax
+    xba
+    stx a:SoundAddress
+    sta a:SoundData
+
+    ; The pitch.
+    lda #SOUND_CHIP_PITCHES
+    clc
+    adc Oscillator
+    tax
+    ldy #ParameterPitch
+    lda [ParameterBlock],y
+    stx a:SoundAddress
+    sta a:SoundData
+    lda #SOUND_CHIP_PITCHES_HIGH
+    clc
+    adc Oscillator
+    tax
+    ldy #ParameterPitch + 1
+    lda [ParameterBlock],y
+    stx a:SoundAddress
+    sta a:SoundData
+
+    ; The volume, but not a volume of 0.
+    lda #SOUND_CHIP_VOLUMES
+    clc
+    adc Oscillator
+    tax
+    ldy #ParameterVolume
+    lda [ParameterBlock],y
+    beq SetAddress
+    stx a:SoundAddress
+    sta a:SoundData
+
+    ;; The address of the half of the buffer, a page.
+    SetAddress:
+    lda #SOUND_CHIP_WAVES
+    clc
+    adc Oscillator
+    tay
+    ldx GeneratorBlock
+    lda GeneratorBuffer + 1,x
+    pha
+    tya
+    ror a
+    pla
+    bcc WriteAddress
+    clc
+    adc GeneratorHalfSize + 1,x
+
+    ;; Writes it.
+    WriteAddress:
+    tyx
+    stx a:SoundAddress
+    sta a:SoundData
+
+    ; The control: stopped, in swap mode, with an interrupt, and with the channel of the generator.
+    lda #SOUND_CHIP_CONTROLS
+    clc
+    adc Oscillator
+    pha
+    ldx GeneratorBlock
+    lda GeneratorChannel,x
+    and #OSCILLATOR_CHANNEL
+    ora #OSCILLATOR_INTERRUPT | OSCILLATOR_SWAP | OSCILLATOR_HALTED
+    plx
+    stx a:SoundAddress
+    sta a:SoundData
+    ldx GeneratorBlock
+    plb
+    plp
+    rts
+.endproc
+.a16
+.i16

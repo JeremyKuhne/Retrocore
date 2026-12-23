@@ -1342,7 +1342,7 @@ and out and a disk CP/M has changed is saved back to its image.
 - `upperCase`: caps lock, so letters type as capitals, as IMSAI's BASICs need;
 - `disks`: up to four images for the FIF floppy system, `.dsk`, `.img`, IMD, DMK or Teledisk;
 - `diskController`: fits the FIF without a disk;
-- `command`: a command typed at CP/M's first prompt with the disks idle for a second, such as a program's name;
+- `command`: a command typed at the first CP/M prompt that stays a second with the disks idle, such as a program's name;
 - `floppyFirmware`: a 2 KB file to run as the FIF's firmware, in place of the SDK's build from source (`sdkRoms` names
   another folder of sources).
 

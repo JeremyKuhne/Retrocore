@@ -1,17 +1,16 @@
 # Backlog: the media manager
 
-Status: **approved 2026-12-21; phases 1 to 3 built.** Phase 1's listings are checked against the
-directory commands of the emulated DOS 3.3, ProDOS, SOS (Business BASIC), Apple Pascal, LDOS, TRSDOS 6, LS-DOS, Color
-Computer, Commodore 4040, Acorn DFS, and the SoftCard's, Altair's and Kaypro II's CP/M; the Portable Disk Drive's is
-still to check. Of phase 3, files change from the command line and, with undo and Save, in the window on DOS 3.3, DOS
-3.2, Apple Pascal, LDOS, TRSDOS 6, LS-DOS, RS-DOS and CP/M disks and on ProDOS and SOS volumes; GS/OS's extended files
-still keep a volume from more than a rename or a lock, and two-sided LDOS disks do not read. New images of all of these
-are made, and the systems start from them or use them, images are converted between formats, and text and BASIC between
-systems as they are copied. Changes that are not saved outlive a window that stops. What reads, the commands and the
-window are in [disk images](../DiskImages.md). The media manager is a two-pane file explorer for disk, hard disk and
-tape images. It moves files between images and the local file system, converts them on the way, and edits text, BASIC
-and binary files in place. It is built on the [media library](Media.md), whose explorers this plan
-replaces.
+Status: **approved 2026-12-21; phases 1 to 3 built, and of phase 4 the text and BASIC editor.** Phase 1's listings are
+checked against the directory commands of the emulated DOS 3.3, ProDOS, SOS (Business BASIC), Apple Pascal, LDOS, TRSDOS
+6, LS-DOS, Color Computer, Commodore 4040, Acorn DFS, and the SoftCard's, Altair's and Kaypro II's CP/M; the Portable
+Disk Drive's is still to check. Of phase 3, files change from the command line and, with undo and Save, in the window on
+DOS 3.3, DOS 3.2, Apple Pascal, LDOS, TRSDOS 6, LS-DOS, RS-DOS and CP/M disks and on ProDOS and SOS volumes; GS/OS's
+extended files still keep a volume from more than a rename or a lock, and two-sided LDOS disks do not read. New images
+of all of these are made, and the systems start from them or use them, images are converted between formats, and text
+and BASIC between systems as they are copied. Changes that are not saved outlive a window that stops. What reads, the
+commands and the window are in [disk images](../DiskImages.md). The media manager is a two-pane file explorer for disk,
+hard disk and tape images. It moves files between images and the local file system, converts them on the way, and edits
+text, BASIC and binary files in place. It is built on the [media library](Media.md), whose explorers this plan replaces.
 
 ## What it does
 
@@ -172,8 +171,8 @@ offered separately and is an unsaved change like any other. Recover lists delete
 
 - A second window of Retrocore Desktop, opened from the activity bar, a drive's menu, or `--media` and a path. It
   keeps to Native AOT and shares Desktop's theme.
-- The hex and disk map controls are drawn by us. The text editor control is AvaloniaEdit (MIT) or our own, to settle
-  in phase 4: AvaloniaEdit under Native AOT is untested here.
+- The hex and disk map controls are drawn by us. The text editor control is AvaloniaEdit (MIT), which works under Native
+  AOT when its styles are included from a XAML file, not from code.
 - Everything works from the keyboard.
 
 ## Phases

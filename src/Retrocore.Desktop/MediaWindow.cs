@@ -104,6 +104,12 @@ internal sealed class MediaWindow : Window
     };
 
     private readonly (FilePreviewKind? Kind, FlatButton Button)[] _forms;
+    private readonly StackPanel _formButtons = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+    private readonly FlatButton _done = FlatButton.Text("Done", primary: false, "Put the text in the image and show the selected file again (Esc)");
+
+    // The preview, or the editor in its place.
+    private readonly Panel _previewed = new();
+    private FileEditor? _editor;
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(1) };
     private MediaPane _active;
     private FilePreviewKind? _form;
@@ -211,6 +217,11 @@ internal sealed class MediaWindow : Window
     ///  Gets the places' tree, for the tour.
     /// </summary>
     internal ViewTree Places => _places;
+
+    /// <summary>
+    ///  Gets the editor open in the preview's place, for the tour, or null.
+    /// </summary>
+    internal FileEditor? Editor => _editor;
 
     /// <summary>
     ///  Gets the preview's text, for the tour.
@@ -402,6 +413,179 @@ internal sealed class MediaWindow : Window
     }
 
     /// <summary>
+    ///  Edits the active pane's selected file as text, in the preview's place. A file being edited is put in its image
+    ///  first.
+    /// </summary>
+    /// <returns>When it is open.</returns>
+    internal async Task Edit()
+    {
+        if (_editor is { } open)
+        {
+            // One not changed here is read again, as the image can have another by now.
+            bool isKept = open.IsChanged || open.IsKeyboardFocusWithin;
+            if (isKept && SelectedFile() is { } same && open.IsOf(same.On, same.File))
+            {
+                open.FocusText();
+                return;
+            }
+
+            // Its text goes in its image, which can be this one and is then another.
+            if (!await LeaveEditor()) { return; }
+        }
+
+        if (OnImage("Files are edited only") is null || SelectedFile() is not { } selected) { return; }
+        (ImageLocation on, MediaFile file) = selected;
+        await Work(async () =>
+        {
+            (FileText text, byte[] contents) = await Task.Run(() =>
+            {
+                // Asked first, so that nothing is typed that cannot be stored.
+                VolumeEditor editor = new(ImageEdits.For(on.Image), on.Number ?? 1);
+                if (file.Locked) { throw new IOException($"{file.Name} is locked. Unlock it to edit it."); }
+                byte[] contents = editor.Volume.Read(file.Path);
+                return (FileText.Open(editor.Volume.FileSystem, file, contents), contents);
+            });
+
+            FileEditor editor = new(on, file, text, contents, s_fixed);
+            _editor = editor;
+            _previews++;
+            editor.Changed += (_, _) => ShowTitle();
+            _preview.IsVisible = false;
+            _previewed.Children.Add(editor);
+            _formButtons.IsVisible = false;
+            _done.IsVisible = true;
+            ShowTitle();
+            editor.Read(out _);
+
+            void ShowTitle()
+            {
+                string changed = editor.IsChanged ? "  ·  changed" : "";
+                _previewTitle.Text = $"{file.Name}  ·  {text.Dialect ?? "Text"}, {on.Title}{changed}";
+            }
+        });
+    }
+
+    // The file selected in the active pane, and where it is, or null when it is not one file of an image.
+    private (ImageLocation On, MediaFile File)? SelectedFile()
+    {
+        if (_active.Location is not ImageLocation on) { return null; }
+        return _active.Selected is [{ File: { IsDirectory: false } file }] ? (on, file) : null;
+    }
+
+    /// <summary>
+    ///  Puts the text being edited in its image, and shows the selected file's preview again. Asks when it cannot be
+    ///  stored.
+    /// </summary>
+    /// <returns>Whether no file is being edited now.</returns>
+    internal async Task<bool> LeaveEditor()
+    {
+        if (_editor is not { } editor) { return true; }
+        if (editor.IsStoring || (editor.IsChanged && IsWorking())) { return false; }
+        if (!await StoreText(editor))
+        {
+            string? answer = await Dialog.Ask(
+                _overlay,
+                $"The changes to {editor.File.Name} are not in the image{(editor.Problem is { } problem ? $". {problem}" : ".")}",
+                ["Keep Editing", "Discard Changes"]).WaitAsync(_closed.Token);
+
+            if (answer != "Discard Changes")
+            {
+                editor.GoToProblem();
+                return false;
+            }
+        }
+
+        // Another can have been answered first.
+        if (_editor != editor) { return _editor is null; }
+        CloseEditor(editor);
+        return true;
+    }
+
+    // Shows the selected file's preview in the editor's place.
+    private void CloseEditor(FileEditor editor)
+    {
+        bool focused = editor.IsKeyboardFocusWithin || _done.IsKeyboardFocusWithin;
+        editor.Stop();
+        _editor = null;
+        _previewed.Children.Remove(editor);
+        _preview.IsVisible = true;
+        _formButtons.IsVisible = true;
+        _done.IsVisible = false;
+        ShowPreview();
+        if (!_panes.IsVisible)
+        {
+            _preview.Focus();
+        }
+        else if (focused)
+        {
+            _active.FocusList();
+        }
+    }
+
+    // Closes the editor when its image has another text for the file, as after an undo, and it has no changes of its own.
+    private async Task LeaveStale(string path)
+    {
+        if (_editor is not { IsStoring: false, IsChanged: false } editor) { return; }
+        if (!ImageEdits.IsSame(path, editor.ImagePath) || ImageEdits.Find(path) is not { } edit) { return; }
+        bool isSame = await Task.Run(() =>
+        {
+            try
+            {
+                byte[] now = new VolumeEditor(edit, editor.On.Number ?? 1).Volume.Read(editor.File.Path);
+                return now.AsSpan().SequenceEqual(editor.Contents);
+            }
+            catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
+            {
+                // Such as a file that was deleted.
+                return false;
+            }
+        });
+
+        if (!isSame && _editor == editor && !editor.IsChanged) { CloseEditor(editor); }
+    }
+
+    // Puts the text in its image as one change. Gives whether the image has it.
+    private async Task<bool> StoreText(FileEditor editor)
+    {
+        if (!editor.IsChanged) { return true; }
+        if (IsWorking()) { return false; }
+        if (editor.Read(out string text) is not { } contents) { return false; }
+        bool stored = false;
+        MediaFile file = editor.File;
+        editor.IsStoring = true;
+        try
+        {
+            await Work(async () =>
+            {
+                (ImageEdit edit, byte[] now) = await Task.Run(() =>
+                {
+                    ImageEdit edit = ImageEdits.Find(editor.ImagePath) ?? throw new IOException($"{editor.On.Title} is no longer open.");
+                    VolumeEditor volume = new(edit, editor.On.Number ?? 1);
+                    if (!volume.Volume.Read(file.Path).AsSpan().SequenceEqual(editor.Contents))
+                    {
+                        throw new IOException($"{file.Name} was changed in the image since it was opened here. Copy your text, press Escape, and edit the file again.");
+                    }
+
+                    volume.Change(on => on.Write(file.Path, contents, overwrite: true));
+                    byte[] now = volume.Volume.Read(file.Path);
+                    volume.Commit($"Edit {file.Name}");
+                    return (edit, now);
+                });
+
+                editor.Stored(now, text);
+                stored = true;
+                await Changed(edit.Path);
+            });
+        }
+        finally
+        {
+            editor.IsStoring = false;
+        }
+
+        return stored;
+    }
+
+    /// <summary>
     ///  Takes back the last change to the image the active pane shows, or makes one taken back again.
     /// </summary>
     /// <param name="redo">Whether to make it again.</param>
@@ -422,12 +606,23 @@ internal sealed class MediaWindow : Window
     }
 
     /// <summary>
-    ///  Saves the image the active pane shows.
+    ///  Saves the image the active pane shows, or that of the text with the keyboard.
     /// </summary>
     /// <returns>When it is saved.</returns>
     internal async Task Save()
     {
         string? path = (_active.Location as ImageLocation)?.Image.Path;
+        if (_editor is { } editor)
+        {
+            // The text being edited goes in its image first, wherever the keyboard is.
+            if (editor.IsKeyboardFocusWithin) { path = editor.ImagePath; }
+            if (path is not null && ImageEdits.IsSame(path, editor.ImagePath) && !await StoreText(editor))
+            {
+                editor.GoToProblem();
+                return;
+            }
+        }
+
         if (path is not null && ImageEdits.Find(path) is { } edit && edit.IsChanged) { _ = await Save(edit); }
     }
 
@@ -455,7 +650,18 @@ internal sealed class MediaWindow : Window
         _panes.IsVisible = !grow;
         _split.IsVisible = !grow;
         _body.RowDefinitions[0].Height = grow ? new GridLength(0) : new GridLength(3, GridUnitType.Star);
-        if (grow) { _preview.Focus(); } else { _active.FocusList(); }
+        if (!grow)
+        {
+            _active.FocusList();
+        }
+        else if (_editor is { } editor)
+        {
+            editor.FocusText();
+        }
+        else
+        {
+            _preview.Focus();
+        }
     }
 
     /// <summary>
@@ -516,8 +722,13 @@ internal sealed class MediaWindow : Window
         _panes.Children.AddRange([_left, _between, _right]);
 
         _previewTitle.Themed(TextBlock.ForegroundProperty, Palette.Text);
-        StackPanel forms = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
-        forms.Children.AddRange(_forms.Select(form => form.Button));
+        _formButtons.Children.AddRange(_forms.Select(form => form.Button));
+        _done.MinWidth = 0;
+        _done.Height = 22;
+        _done.Padding = new Thickness(8, 0);
+        _done.IsVisible = false;
+        _done.Click += (_, _) => _ = LeaveEditor();
+        Panel forms = new() { Children = { _formButtons, _done } };
         DockPanel heading = new() { Height = 30, Margin = new Thickness(12, 0) };
         DockPanel.SetDock(forms, Dock.Right);
         heading.Children.AddRange([forms, _previewTitle]);
@@ -531,7 +742,8 @@ internal sealed class MediaWindow : Window
 
         DockPanel preview = new();
         DockPanel.SetDock(heading, Dock.Top);
-        preview.Children.AddRange([heading, _preview]);
+        _previewed.Children.Add(_preview);
+        preview.Children.AddRange([heading, _previewed]);
         Border previewed = new Border { Child = preview, BorderThickness = new Thickness(0, 1, 0, 0) }
             .Themed(Border.BorderBrushProperty, Palette.Border);
 
@@ -566,7 +778,7 @@ internal sealed class MediaWindow : Window
 
         TextBlock keys = new TextBlock
         {
-            Text = "Enter Open   Backspace Up   Tab Other pane   F2 Rename   F3 View   F5 Copy   F6 Move   F7 New directory   F8 Delete   F9 One pane   Ctrl+N New image   Ctrl+Z Undo   Ctrl+S Save",
+            Text = "Enter Open   Backspace Up   Tab Other pane   F2 Rename   F3 View   F4 Edit   F5 Copy   F6 Move   F7 New directory   F8 Delete   F9 One pane   Ctrl+N New image   Ctrl+Z Undo   Ctrl+S Save",
             FontSize = 12,
             Margin = new Thickness(12, 0),
             VerticalAlignment = VerticalAlignment.Center,
@@ -1040,6 +1252,7 @@ internal sealed class MediaWindow : Window
     {
         int asked = ++_previews;
         if (!TwoPanes) { ShowPlaces(); }
+        if (_editor is not null) { return; }
         IReadOnlyList<MediaItem> selected = _active.Selected;
         if (selected.Count == 0)
         {
@@ -1114,6 +1327,11 @@ internal sealed class MediaWindow : Window
         if (on is not null)
         {
             List<TreeAction> changes = [];
+            if (selected is [{ File: { IsDirectory: false } }])
+            {
+                changes.Add(new(Icon: null, "Edit", () => _ = Edit()));
+            }
+
             if (selected is [{ File: not null }])
             {
                 changes.Add(new(Icon: null, "Rename…", () => _ = Rename()));
@@ -1283,6 +1501,7 @@ internal sealed class MediaWindow : Window
         KeepUnsaved();
         await _left.ImageChanged(path);
         await _right.ImageChanged(path);
+        await LeaveStale(path);
         ShowPlaces();
     }
 
@@ -1491,7 +1710,7 @@ internal sealed class MediaWindow : Window
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
-        if (_closing || (!_working && ImageEdits.Unsaved.Count == 0)) { return; }
+        if (_closing || (!_working && ImageEdits.Unsaved.Count == 0 && _editor is not { IsChanged: true })) { return; }
         e.Cancel = true;
         if (_overlay.Children.Count != 0) { return; }
         if (!IsWorking()) { _ = CloseAsync(); }
@@ -1500,7 +1719,15 @@ internal sealed class MediaWindow : Window
     // Asks what to do about the images with changes, and closes the window unless that is to stay.
     private async Task CloseAsync()
     {
+        if (!await LeaveEditor()) { return; }
         IReadOnlyList<ImageEdit> unsaved = ImageEdits.Unsaved;
+        if (unsaved.Count == 0)
+        {
+            _closing = true;
+            Close();
+            return;
+        }
+
         string names = Names([.. unsaved.Select(edit => edit.Name)]);
         string? answer = await Dialog.Ask(_overlay, $"Save the changes to {names}?", ["Save", "Don't Save"]);
         if (answer is null) { return; }
@@ -1584,10 +1811,22 @@ internal sealed class MediaWindow : Window
         _ => throw new OperationCanceledException()
     };
 
+    // Whether a key pressed in the editor is the window's own.
+    private static bool IsEditorKey(KeyEventArgs e, FileEditor editor) => (e.Key, e.KeyModifiers) switch
+    {
+        (Key.S, KeyModifiers.Control) or (Key.F4, KeyModifiers.None) => true,
+
+        // While the editor's own box finds text, F3 finds the next and Escape closes it.
+        (Key.F3 or Key.Escape, KeyModifiers.None) => !editor.IsSearching,
+        _ => false
+    };
+
     private void OnKey(object? sender, KeyEventArgs e)
     {
         // A dialog has its own keys, and so does a box being typed in, but for the window's own.
         if (_overlay.Children.Count != 0) { return; }
+
+        if (_editor is { IsKeyboardFocusWithin: true } editor && !IsEditorKey(e, editor)) { return; }
 
         // What acts on the panes brings them back from under the large preview first.
         if (e is { KeyModifiers: KeyModifiers.Control, Key: Key.F or Key.R or Key.T or Key.W }
@@ -1603,6 +1842,12 @@ internal sealed class MediaWindow : Window
         {
             case (Key.F3, KeyModifiers.None):
                 TogglePreview();
+                break;
+            case (Key.F4, KeyModifiers.None):
+                _ = Edit();
+                break;
+            case (Key.Escape, KeyModifiers.None) when _editor is { IsKeyboardFocusWithin: true }:
+                _ = LeaveEditor();
                 break;
             case (Key.Escape, KeyModifiers.None) when !_panes.IsVisible:
                 TogglePreview();

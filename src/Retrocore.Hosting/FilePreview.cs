@@ -91,6 +91,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
 
         bool commodore = IsCommodore(fileSystem);
         bool apple = IsApple(fileSystem);
+        bool atascii = IsAtari(fileSystem) && !AtasciiText.IsAscii(contents);
         bool cased = commodore && PetsciiText.IsCased(contents);
         int end = IsCpm(fileSystem) ? contents.IndexOf(EndOfText) : -1;
         if (end >= 0) { contents = contents[..end]; }
@@ -99,7 +100,13 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         {
             byte value = contents[index];
             if (apple) { value &= 0x7F; }
-            if (value is (byte)'\r' or (byte)'\n')
+            if (atascii && value == AtasciiText.LineEnd)
+            {
+                text.Append('\n');
+                continue;
+            }
+
+            if (!atascii && value is (byte)'\r' or (byte)'\n')
             {
                 // A line ends in a carriage return, a line feed, or both in either order.
                 byte other = value == '\r' ? (byte)'\n' : (byte)'\r';
@@ -109,9 +116,19 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
                 continue;
             }
 
-            char? character = commodore ? PetsciiText.Shown(value, cased) : value is >= 0x20 and < 0x7F or (byte)'\t' ? (char)value : null;
+            char? character = value is >= 0x20 and < 0x7F or (byte)'\t' ? (char)value : null;
+            if (commodore) { character = PetsciiText.Shown(value, cased); }
+            if (atascii)
+            {
+                character = AtasciiText.Shown(value) ?? AtasciiText.ShownInverse(value);
+            }
+
             if (value == '`' && IsAcorn(fileSystem)) { character = Pound; }
-            if (controls) { character ??= value < 0x80 && !commodore ? (char)value : (char)(Odd + value); }
+            if (controls)
+            {
+                character ??= value < 0x80 && !commodore && !atascii ? (char)value : (char)(Odd + value);
+            }
+
             if (character is { } shown)
             {
                 text.Append(shown);
@@ -224,6 +241,13 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     internal static bool IsAcorn(string fileSystem) => fileSystem == "Acorn DFS";
 
     /// <summary>
+    ///  Tells whether a file system is one of the Atari 8-bit computers'.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsAtari(string fileSystem) => fileSystem.StartsWith("Atari DOS", StringComparison.Ordinal);
+
+    /// <summary>
     ///  Tells whether a file system is one of CP/M's.
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
@@ -305,10 +329,18 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             contents = contents[..end];
         }
 
+        bool atascii = IsAtari(fileSystem) && !AtasciiText.IsAscii(contents);
         int others = 0;
         foreach (byte value in contents)
         {
             if (value == 0) { return false; }
+            if (atascii)
+            {
+                bool shown = value == AtasciiText.LineEnd || (AtasciiText.Shown(value) ?? AtasciiText.ShownInverse(value)) is not null;
+                if (!shown) { others++; }
+                continue;
+            }
+
             bool character = commodore ? PetsciiText.Shown(value, cased: true) is not null : value is >= 0x20 and < 0x7F;
             if (!character && value is not ((byte)'\r' or (byte)'\n' or (byte)'\t' or (byte)'\f')) { others++; }
         }
@@ -359,6 +391,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             // Disk BASIC's file starts with $FF and the program's length.
             _ when IsRsDos(fileSystem) && file.Type == "BASIC" && contents is [0xFF, _, _, ..] => (BasicDialect.ColorBasic, 3),
             _ when IsAcorn(fileSystem) && contents is [0x0D, .., 0x0D, 0xFF] => (BasicDialect.BbcBasic, 0),
+            _ when IsAtari(fileSystem) => (BasicDialect.AtariBasic, 0),
             _ when IsModel100(fileSystem) && file.Name.EndsWith(".BA", StringComparison.OrdinalIgnoreCase) => (BasicDialect.Model100, 0),
 
             // Microsoft's Disk BASICs start a file with $FF, and Commodore's with its address.
@@ -383,6 +416,11 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         try
         {
             BasicProgram program = BasicProgram.FromImage(dialect, contents[start..]);
+            if (program.Dialect is AtariBasicDialect && !AtariBasicDialect.IsWhole(program))
+            {
+                return null;
+            }
+
             bool prg = IsCommodore(fileSystem);
             if ((prg || IsLevel2(fileSystem)) && !IsLinked(program, contents[start..], prg ? file.Address : null))
             {

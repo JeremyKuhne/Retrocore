@@ -874,7 +874,7 @@ internal static class MediaCommand
         int digits = $"{map.Sectors.Count}".Length;
         for (int track = 0; track < map.Tracks; track++)
         {
-            output.Write($"{(map.HasTracks ? track + map.FirstTrack : map.IndexOf(track, 0))}  ".PadLeft(digits + 2));
+            output.Write($"{(map.HasTracks ? track + map.FirstTrack : map.IndexOf(track, 0) + map.First)}  ".PadLeft(digits + 2));
             for (int place = 0; map.IndexOf(track, place) is >= 0 and int index; place++)
             {
                 output.Write(Letter(map.Sectors[index]));

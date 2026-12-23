@@ -34,7 +34,10 @@ public sealed class AtariDisk : IImageLock
     /// </summary>
     public const string SnapshotKind = "atari-disk";
 
-    private const int HeaderSize = 16;
+    /// <summary>
+    ///  How many bytes an ATR has before its sectors.
+    /// </summary>
+    internal const int HeaderSize = 16;
 
     // The tracks of a disk, and the sectors on one of 128-byte FM or 256-byte sectors, and of 128-byte MFM ones.
     private const int TracksPerDisk = 40;
@@ -143,7 +146,7 @@ public sealed class AtariDisk : IImageLock
                 throw new InvalidDataException($"ATR sectors of {sectorSize} bytes aren't supported.");
             }
 
-            int bytes = (BinaryPrimitives.ReadUInt16LittleEndian(image[2..]) | (image[6] << 16)) * 16;
+            int bytes = BodyLength(image);
             ReadOnlySpan<byte> body = image[HeaderSize..];
             if (bytes > body.Length) { bytes = body.Length; }
             body = body[..bytes];
@@ -160,7 +163,7 @@ public sealed class AtariDisk : IImageLock
             }
 
             // Double density: the boot sectors are 128 bytes, or 256 padded.
-            if (body.Length >= 768 && body.Length % 256 == 0 && (body.Length - 384) % 256 != 0)
+            if (IsPaddedBody(body.Length))
             {
                 int count = body.Length / 256;
                 byte[] data = new byte[DataSize(256, count)];
@@ -197,6 +200,31 @@ public sealed class AtariDisk : IImageLock
     /// <param name="image">The image.</param>
     /// <returns>Whether it is an ATR.</returns>
     public static bool IsAtr(ReadOnlySpan<byte> image) => image.Length >= HeaderSize && image[0] == 0x96 && image[1] == 0x02;
+
+    /// <summary>
+    ///  Gets whether a double-density ATR has 256 bytes for each of the three boot sectors, of which 128 are theirs.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <returns>Whether it does.</returns>
+    internal static bool IsPadded(ReadOnlySpan<byte> image) =>
+        IsPaddedBody(Math.Min(image.Length - HeaderSize, BodyLength(image)));
+
+    /// <summary>
+    ///  Gets where a sector is among an image's sectors.
+    /// </summary>
+    /// <param name="sector">The sector, from 1.</param>
+    /// <param name="sectorSize">The disk's sector size.</param>
+    /// <param name="padded">Whether the boot sectors take as much as the others.</param>
+    /// <returns>The offset of its first byte.</returns>
+    internal static int OffsetOf(int sector, int sectorSize, bool padded) => padded || sectorSize == 128
+        ? (sector - 1) * sectorSize
+        : sector <= 3 ? (sector - 1) * 128 : 384 + ((sector - 4) * 256);
+
+    // An ATR's bytes of sectors, by its header.
+    private static int BodyLength(ReadOnlySpan<byte> image) =>
+        (BinaryPrimitives.ReadUInt16LittleEndian(image[2..]) | (image[6] << 16)) * 16;
+
+    private static bool IsPaddedBody(int length) => length >= 768 && length % 256 == 0;
 
     /// <summary>
     ///  Gets whether an image starts with an ATX header.
@@ -473,7 +501,6 @@ public sealed class AtariDisk : IImageLock
     private (int Offset, int Size) Locate(int sector)
     {
         if (sector < 1 || sector > SectorCount) { throw new ArgumentOutOfRangeException(nameof(sector)); }
-        int offset = SectorSize == 128 || sector <= 3 ? (sector - 1) * 128 : 384 + ((sector - 4) * 256);
-        return (offset, SizeOf(sector));
+        return (OffsetOf(sector, SectorSize, padded: false), SizeOf(sector));
     }
 }

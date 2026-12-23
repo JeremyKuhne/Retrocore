@@ -51,6 +51,7 @@ internal sealed class FileText
     // How most of the file has its characters and line ends, and what is after its text.
     private readonly bool _high;
     private readonly bool _cased;
+    private readonly bool _atascii;
     private readonly string _lineEnd = "\r";
     private readonly byte[] _tail = [];
 
@@ -61,6 +62,11 @@ internal sealed class FileText
         if (_family is TextFamily.ProDos or TextFamily.Commodore) { _address = (int?)file.Address; }
         if (FilePreview.Program(fileSystem, file, contents) is { } program)
         {
+            if (program.Dialect is AtariBasicDialect && !AtariBasicDialect.HasOwnNames(contents, program))
+            {
+                throw new NotSupportedException($"{file.Name} is protected: its variables' names were changed, so it is not edited as text.");
+            }
+
             _dialect = program.Dialect;
             Text = FilePreview.Listing(fileSystem, program);
             int previous = -1;
@@ -86,7 +92,7 @@ internal sealed class FileText
         // An empty file is text where its type says so, or where files have no types.
         bool isText = contents.Length != 0
             ? FilePreview.IsPlainText(fileSystem, file, contents)
-            : FilePreview.IsText(fileSystem, file) ?? _family is TextFamily.Cpm or TextFamily.Ldos or TextFamily.Trsdos6 or TextFamily.Alto or TextFamily.Acorn or TextFamily.Gemdos;
+            : FilePreview.IsText(fileSystem, file) ?? _family is TextFamily.Cpm or TextFamily.Ldos or TextFamily.Trsdos6 or TextFamily.Alto or TextFamily.Acorn or TextFamily.Atari or TextFamily.Gemdos;
 
         if (!isText)
         {
@@ -134,6 +140,7 @@ internal sealed class FileText
         }
 
         _cased = _family == TextFamily.Commodore && PetsciiText.IsCased(text);
+        _atascii = _family == TextFamily.Atari && !AtasciiText.IsAscii(text);
         _lineEnd = LineEnd(text);
         Text = Shown(text);
     }
@@ -230,11 +237,15 @@ internal sealed class FileText
                 {
                     bytes.Add(petscii);
                 }
+                else if (_atascii && AtasciiText.Stored(character) is { } atascii)
+                {
+                    bytes.Add(atascii);
+                }
                 else if (_family == TextFamily.Acorn && character == FilePreview.Pound)
                 {
                     bytes.Add((byte)'`');
                 }
-                else if (!commodore && character is '\t' or (>= ' ' and < '\x7F'))
+                else if (!commodore && !_atascii && character is '\t' or (>= ' ' and < '\x7F'))
                 {
                     bytes.Add(Stored(character));
                 }
@@ -295,7 +306,27 @@ internal sealed class FileText
             return null;
         }
 
-        foreach (BasicLine line in parsed.Lines) { lines.TryAdd(line.Number, line); }
+        BasicDialect own = parsed.Dialect;
+        try
+        {
+            // Atari BASIC's variables are numbers in the file's own table, which the lines that are not changed have.
+            if (dialect is AtariBasicDialect atari)
+            {
+                own = AtariBasicDialect.WithNames(atari.Names);
+            }
+
+            foreach (BasicLine line in parsed.Lines)
+            {
+                if (lines.ContainsKey(line.Number)) { continue; }
+                lines.Add(line.Number, own == parsed.Dialect ? line : new(line.Number, own.Tokenize(parsed.Dialect.Detokenize(line.Tokens.Span))));
+            }
+        }
+        catch (BasicSyntaxException exception)
+        {
+            problems = [new(-1, BasicSeverity.Error, exception.Message)];
+            return null;
+        }
+
         if (lines.Count == 0)
         {
             problems = [new(-1, BasicSeverity.Error, "A program has at least one line.")];
@@ -304,7 +335,7 @@ internal sealed class FileText
 
         try
         {
-            return TextConversion.Stored(_family, new(parsed.Dialect, lines.Values), _address).Contents;
+            return TextConversion.Stored(_family, new(own, lines.Values), _address).Contents;
         }
         catch (InvalidDataException exception)
         {
@@ -378,8 +409,14 @@ internal sealed class FileText
                 continue;
             }
 
+            if (_atascii && value != '\\' && AtasciiText.Shown(value) is { } atascii)
+            {
+                text.Append(atascii);
+                continue;
+            }
+
             int character = _high ? value ^ 0x80 : value;
-            bool isPlain = _family != TextFamily.Commodore && character is '\t' or (>= ' ' and < 0x7F);
+            bool isPlain = _family != TextFamily.Commodore && (!_atascii || character == '\\') && character is '\t' or (>= ' ' and < 0x7F);
             if (isPlain && !(character == '\\' && IsEscape(bytes[index..])))
             {
                 text.Append(character == '`' && _family == TextFamily.Acorn ? FilePreview.Pound : (char)character);
@@ -396,6 +433,7 @@ internal sealed class FileText
     // How most of the lines end, or the system's own way when there are none.
     private string LineEnd(ReadOnlySpan<byte> text)
     {
+        if (_atascii) { return $"{(char)AtasciiText.LineEnd}"; }
         byte carriageReturn = Stored('\r');
         byte lineFeed = Stored('\n');
         int both = text.Count([carriageReturn, lineFeed]);

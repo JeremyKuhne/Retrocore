@@ -71,6 +71,11 @@ public static class TextConversion
             ? null
             : $"{(odd == 1 ? "A byte that is no character is" : $"{odd:N0} bytes that are no characters are")} written as \\x and the value in hex.";
 
+        if (Inverse(volume.FileSystem, copy.Contents) is { } inverse)
+        {
+            problem = problem is null ? inverse : $"{inverse} {problem}";
+        }
+
         return Copy(EndsWith(name, ".txt") || EndsWith(name, ".bas") ? name : $"{name}.txt", shown.ToString(), problem);
 
         // An Apple II file's own name can be one that is refused here without its type.
@@ -211,7 +216,22 @@ public static class TextConversion
 
         // ProDOS keeps Pascal's text files as Pascal does.
         if (FilePreview.IsPascalText(from, file) && family is TextFamily.ProDos or TextFamily.Pascal) { return null; }
-        return Plain(from, file, contents) is { } text ? AsText(to, family, name, text) : null;
+        return Plain(from, file, contents) is { } text ? AsText(to, family, name, text, Inverse(from, contents)) : null;
+    }
+
+    // What an Atari's text loses anywhere else, or null.
+    private static string? Inverse(string fileSystem, ReadOnlySpan<byte> contents)
+    {
+        if (!FilePreview.IsAtari(fileSystem) || AtasciiText.IsAscii(contents)) { return null; }
+        int count = 0;
+        foreach (byte value in contents)
+        {
+            count += AtasciiText.ShownInverse(value) is null ? 0 : 1;
+        }
+
+        return count == 0
+            ? null
+            : $"{(count == 1 ? "A character in inverse video is" : $"{count:N0} characters in inverse video are")} written as plain text.";
     }
 
     /// <summary>
@@ -225,7 +245,9 @@ public static class TextConversion
     internal static string? AfterEnd(string fileSystem, BasicProgram program, byte[] contents)
     {
         const int Stray = 2;
-        int end = Stored(TextFamily.ProDos, program).Contents.Length + FilePreview.ProgramStart(fileSystem);
+
+        // After an Atari's lines is the command that saved them, which is no part of the program.
+        int end = program.Dialect is AtariBasicDialect ? AtariBasicDialect.SavedLength(contents) : Stored(TextFamily.ProDos, program).Contents.Length + FilePreview.ProgramStart(fileSystem);
         if (FilePreview.IsCpm(fileSystem)) { end = (end + CpmRecord - 1) / CpmRecord * CpmRecord; }
         if (end >= contents.Length) { return null; }
         int length = contents.AsSpan(end).TrimEnd([(byte)0, EndOfText]).Length;
@@ -248,6 +270,7 @@ public static class TextConversion
         _ when FilePreview.IsRsDos(fileSystem) => TextFamily.RsDos,
         _ when FilePreview.IsCommodore(fileSystem) => TextFamily.Commodore,
         _ when FilePreview.IsAcorn(fileSystem) => TextFamily.Acorn,
+        _ when FilePreview.IsAtari(fileSystem) => TextFamily.Atari,
         _ when FilePreview.IsLevel2(fileSystem) => TextFamily.Ldos,
         "TRS-80 Level I tape" => TextFamily.Level1,
         _ when fileSystem.StartsWith("TRSDOS 6", StringComparison.Ordinal) || fileSystem.StartsWith("LS-DOS", StringComparison.Ordinal) => TextFamily.Trsdos6,
@@ -268,6 +291,7 @@ public static class TextConversion
         TextFamily.Cpm => [BasicDialect.Mbasic],
         TextFamily.Model100 => [BasicDialect.Model100],
         TextFamily.Acorn => [BasicDialect.BbcBasic],
+        TextFamily.Atari => [BasicDialect.AtariBasic],
         TextFamily.Commodore =>
         [
             BasicDialect.C64Basic,
@@ -318,6 +342,9 @@ public static class TextConversion
         // Where the disk interface leaves a program, whatever its file says, as BASIC loads it there.
         if (family == TextFamily.Acorn) { return (image, null, 0xFF1900); }
 
+        // Its tables are what SAVE writes.
+        if (family == TextFamily.Atari) { return (image, null, null); }
+
         // Its files leave out the zero link that ends the lines in memory.
         if (family == TextFamily.Model100) { return (image[..^2], null, null); }
         return family is TextFamily.Ldos or TextFamily.Cpm
@@ -363,6 +390,7 @@ public static class TextConversion
         text = Lines(text);
         if (family == TextFamily.Acorn) { text = text.Replace(FilePreview.Pound, '`'); }
         bool commodore = family == TextFamily.Commodore;
+        bool atari = family == TextFamily.Atari;
         bool cased = commodore && text.AsSpan().ContainsAnyInRange('a', 'z');
         int lost = 0;
         int first = -1;
@@ -371,7 +399,7 @@ public static class TextConversion
         {
             bool kept = commodore
                 ? characters[index] == '\n' || PetsciiText.Stored(characters[index], cased) is not null
-                : characters[index] < 0x80 && !(hasEnd && characters[index] == EndOfText);
+                : atari ? characters[index] == '\n' || AtasciiText.Stored(characters[index]) is not null : characters[index] < 0x80 && !(hasEnd && characters[index] == EndOfText);
 
             if (kept) { continue; }
             if (first < 0) { first = index; }
@@ -412,6 +440,12 @@ public static class TextConversion
         {
             byte[] petscii = [.. text.Select(character => PetsciiText.Stored(character, cased) ?? (byte)character)];
             return new(name, petscii, "SEQ", Problem: problem);
+        }
+
+        if (atari)
+        {
+            byte[] atascii = [.. text.Select(character => character == '\r' ? AtasciiText.LineEnd : AtasciiText.Stored(character) ?? (byte)character)];
+            return new(name, atascii, Problem: problem);
         }
 
         byte[] stored = Encoding.ASCII.GetBytes(text);

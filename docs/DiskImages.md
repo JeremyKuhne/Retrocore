@@ -96,6 +96,7 @@ They change the files of these systems, and take `--volume` as `ls` does:
 | Color Computer Disk BASIC (RS-DOS) | JVC (`.dsk`), VDK, DMK, IMD |
 | Commodore DOS 2 (1541, 4040) | D64, G64 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3 |
+| Atari DOS 2.0 and 2.5 | ATR, XFD |
 | Altair (8-inch) CP/M | Raw sectors |
 | Kaypro II and 4 CP/M | Raw sectors, DMK, IMD |
 | 8-inch CP/M in IBM's 3740 format, such as the IMSAI's | Raw sectors, DMK, IMD |
@@ -105,11 +106,11 @@ They change the files of these systems, and take `--volume` as `ls` does:
 
 The image is written only once the whole change is made, and the one it replaces is kept as its
 [backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,
-WOZ, DMK or JV3, is not changed, nor is a WOZ with a sector that does not read, or whose tracks are not 16 sectors, as
-DOS 3.2's are not; [converted](#another-format) to D13 it is. Only the changed sectors' data is written, into the image
-as it is, so the rest of a G64's tracks stay as they were read, and a D64's error codes are kept. On a TRS-80, RS-DOS or
-Commodore disk a sector that did not read, had a bad checksum, or that a D64's error codes mark is not given to a new
-file.
+WOZ, DMK, JV3 or ATR, is not changed, nor is a WOZ with a sector that does not read, or whose tracks are not 16 sectors,
+as DOS 3.2's are not; [converted](#another-format) to D13 it is. Only the changed sectors' data is written, into the
+image as it is, so the rest of a G64's tracks stay as they were read, and a D64's error codes are kept. On a TRS-80,
+RS-DOS or Commodore disk a sector that did not read, had a bad checksum, or that a D64's error codes mark is not given
+to a new file.
 
 - `put` takes the name from the file's, and for Apple's own systems, not CP/M, the type and address from a [copy's
   name](#copies), such as `MAZE#062000`; a name after the file, `--type` and `--address` say them instead. For those a
@@ -154,6 +155,12 @@ file.
   that leaves off the empty sectors at its end still does. One that cuts a file short is not made longer until that file
   is replaced or deleted. A disk with the second catalogue of Watford's DFS, which gives 62 files, is not changed, nor
   are that catalogue's files listed.
+- On an Atari disk a name is up to 8 letters and digits, the first a letter, with up to 3 more after a period. There are
+  no types, and a program's addresses are in its contents. A disk with a file that Atari's DOS does not make, such as a
+  directory of MyDOS's, is not changed, nor is one of DOS 1. On a disk that DOS formatted, or that `--system` made, the
+  boot sectors follow `DOS.SYS` when it is written, renamed or deleted, as when DOS does that, so the disk starts or no
+  longer does. On a DOS 2.5 disk with 1,040 sectors a file with a sector past 719 is marked, as DOS 2.5 does, so that
+  DOS 2.0 does not list it.
 - On an Alto pack a name is up to 38 letters, digits and `+ - . ! $`, without the period that ends every name on the
   pack, and there are no types, addresses or locks. A replaced file keeps its place, as programs keep the addresses of
   files as hints, and the pack's boot sector changes with the file it starts, which is not deleted. A new or replaced
@@ -264,6 +271,9 @@ format. `media new` alone lists the kinds:
 | `rsdos` | Color Computer Disk BASIC | DSK, DMK, IMD | | |
 | `commodore` | Commodore 1541 or 4040 | D64, G64 | 16 characters | |
 | `acorn` | Acorn DFS, 80 tracks | SSD, DSD | 12 characters | |
+| `atari` | Atari DOS 2.0 or 2.5, the 810's 90K | ATR, XFD | | Yes |
+| `atari-enhanced` | Atari DOS 2.5, the 1050's 130K | ATR, XFD | | Yes |
+| `atari-double` | Atari DOS 2.0D, 180K | ATR | | Yes |
 | `alto` | Xerox Alto, Diablo 31 or 44 | DSK, DSK44 | | |
 | `atarist`, `atarist-360`, `atarist-1440` | Atari ST, 720K, or 360K on one side, or the Mega STE's 1440K | ST, MSA, DMK, IMD | | |
 | `atarist-hd` | Atari ST hard disk, 1024K to 262,144K, with partitions | IMG | | |
@@ -276,11 +286,12 @@ format. `media new` alone lists the kinds:
 - A volume that has a name is `BLANK` when none is given.
 - `--system` copies the system from another disk of the same kind, so that the new one starts its machine: the boot
   tracks; on Apple Pascal the `SYSTEM.` files; for ProDOS `PRODOS` and `BASIC.SYSTEM`, or the first other `.SYSTEM` file
-  of type `SYS`; and for SOS its kernel, interpreter and driver files. Retrocore has no system of its own to give. LDOS,
-  TRSDOS 6 and LS-DOS disks that start their machine are made with the system's own `BACKUP`, Disk BASIC is in the Color
-  Computer's ROM and TOS in the Atari ST's, a Commodore drive and a BBC Micro have their own, and an Alto's operating
-  system is installed for its own pack, so another that starts is a copy of the pack. A disk with a damaged sector, or
-  in a format that is only read, such as Teledisk or A2R, is refused.
+  of type `SYS`; for SOS its kernel, interpreter and driver files; and for an 8-bit Atari the boot sectors, `DOS.SYS`
+  and `DUP.SYS`. Retrocore has no system of its own to give. LDOS, TRSDOS 6 and LS-DOS disks that start their machine
+  are made with the system's own `BACKUP`, Disk BASIC is in the Color Computer's ROM and TOS in the Atari ST's, a
+  Commodore drive and a BBC Micro have their own, and an Alto's operating system is installed for its own pack, so
+  another that starts is a copy of the pack. A disk with a damaged sector, or in a format that is only read, such as
+  Teledisk or A2R, is refused.
 - A new Commodore disk has two letters or digits at random for its ID, by which the drive tells that a disk was
   changed for another.
 - `new` replaces a file only with `--overwrite`, and keeps it as the [backup](Devices.md#saving).
@@ -470,14 +481,14 @@ change to undo and is not saved until you save it. There are three:
 
 - **Give a file its own copy** of the sectors that it shares. Both files then read as they did, but the shared part can
   belong to only one of them, so look at both. An Apple Pascal disk whose files overlap is not repaired.
-- **Mark what files have as in use**, on DOS, ProDOS, SOS, Commodore disks and the TRS-80's systems, so that no new file
-  is written over them.
+- **Mark what files have as in use**, on DOS, ProDOS, SOS, Commodore and Atari disks and the TRS-80's systems, so that
+  no new file is written over them.
 - **Mark what no file has as free**, on those and RS-DOS. It is not offered while anything else is wrong, or while a
-  DOS, ProDOS, SOS or Commodore file's sectors are not just as many as the directory counts for it, as what a file lost
-  can be there. For the same reason, look at the files that another repair was for before you mark anything free. Some
-  programs keep data on a disk without a file, so a disk that never lost anything can show this too: leave such a disk
-  as it is. A place that an LDOS disk was formatted without is not counted, nor is anything on a TRSDOS 1.3 disk that
-  starts the machine, whose system is in no file.
+  DOS, ProDOS, SOS, Commodore or Atari file's sectors are not just as many as the directory counts for it, as what a
+  file lost can be there. For the same reason, look at the files that another repair was for before you mark anything
+  free. Some programs keep data on a disk without a file, so a disk that never lost anything can show this too: leave
+  such a disk as it is. A place that an LDOS disk was formatted without is not counted, nor is anything on a TRSDOS 1.3
+  disk that starts the machine, whose system is in no file.
 
 ```text
 > retrocore media check work.dsk
@@ -503,6 +514,7 @@ What deleting leaves differs, so this works on:
 - **LDOS, TRSDOS 6, LS-DOS, TRSDOS 2 and NEWDOS/80**, but for a file in more than four pieces.
 - **Commodore disks.** The file's type is lost, so it comes back as `SEQ` when all of it is text and else as `PRG`,
   with a doubt that says so. A relative file comes back as one, with its side sectors.
+- **Atari disks**, but for DOS 1's.
 - **CP/M.** The file comes back as user 0's, as CP/M does not keep whose it was. Of deleted files with the same name,
   only those of one directory entry are listed, unless what is left makes up just one file.
 
@@ -562,6 +574,7 @@ only first   NOTES  T, 600 bytes.
 | RS-DOS, 35 tracks | JVC (DSK), VDK, DMK, IMD, Teledisk, A2R |
 | Commodore DOS 2 (1541, 4040) | D64, G64 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, A2R |
+| Atari DOS 2.0 and 2.5, and DOS 1, which is only read | ATR, XFD; ATX, which is only read |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG |
 | CP/M of the Altair's and the standard (IBM 3740) 8-inch disks, the Kaypro II and 4 and the TRS-80 Model 4 | The 8-inch disks' and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk and A2R |
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, SCSI disks' blocks |
@@ -576,6 +589,10 @@ The Model I's TRSDOS 2 and NEWDOS/80 have one form of disk, so theirs list as `T
 sectors and granules NEWDOS/80's `PDRIVE` gave them. Those with two sides, with sectors numbered from 1, or whose first
 track has another density than the rest do not read. A disk of another system whose directory has LDOS's form lists as
 `TRS-80 DOS`, without its free space, and is only read.
+
+An Atari disk of MyDOS's or another DOS that keeps to DOS 2's form reads as one, but for its subdirectories. Larger
+disks of MyDOS's, and those of DOS 3, DOS XE and SpartaDOS, do not read. Lines of text that a disk has among its files
+list as files with no bytes.
 
 An image is recognized by its contents, and `info` shows every way it reads. The extension only orders those ways, but
 for Acorn images: `.dsd` says that one has two sides, and a damaged or odd-sized one reads only as `.ssd` or `.dsd`. An
@@ -647,6 +664,7 @@ systems:
 | CP/M | ASCII, `$1A` after its end | MBASIC |
 | Commodore DOS 2 | PETSCII, in a `SEQ` file | Commodore BASIC, or BASIC 7.0 |
 | Acorn DFS | ASCII, with `£` for the grave accent | BBC BASIC |
+| Atari DOS | ATASCII | Atari BASIC, in a `.BAS` file |
 | Xerox Alto | ASCII | Text |
 | Atari ST | ASCII, with a carriage return and a line feed after each line | Text |
 | Model 100 tape | ASCII, with a carriage return and a line feed after each line, in a `.DO` file | Model 100 BASIC, in a `.BA` file |
@@ -661,6 +679,11 @@ systems:
 - A listing with an error, or in a BASIC the system does not have, is copied as text with a warning; the latter as
   `LIST` would show it, without the line that names the dialect. So is one that has lines without numbers and names no
   dialect, for TRSDOS 6, LS-DOS, the Alto, the Atari ST and for CP/M, where CBASIC's source files are such.
+- Text of an Atari's in inverse video comes out as plain text, with a warning. Text there with ASCII's line ends, as
+  other computers write it, is taken for ASCII. In the editor a character that has no other form here, such as one in
+  inverse video, is `\xC1` or the like, and stays as it was. A program with statements that Atari BASIC does not have,
+  as Turbo-BASIC XL's can have, is copied as it is. One whose names of variables were changed to protect it is not
+  edited.
 - TRSDOS 6, LS-DOS, Pascal, the Alto and the Atari ST have no BASIC that Retrocore checks other listings against.
 - A character that the system does not have becomes `?`, with a warning.
 - A file that is not UTF-8, or that has zeros or a `$1A` in it, as a CP/M text file's exact copy has, is copied as it is

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers;
 using System.Text;
 
 namespace Retrocore.Basic;
@@ -156,6 +157,9 @@ internal sealed class AtariBasicDialect : BasicDialect
     private const int TokenBuffer = 0x100;
     private const byte NameEnd = 0x80;
     private const byte GoToStatement = 0x0B;
+
+    // What a variable's name has.
+    private static readonly SearchValues<char> s_nameCharacters = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
 
     // The statement and operator names, from the ROM's tables: statements by token from 0, operators from $10.
     private static readonly string[] s_statementNames = StatementNamesFromTables();
@@ -415,6 +419,101 @@ internal sealed class AtariBasicDialect : BasicDialect
             ParseLines(tables[(stmtab - vntp)..(starp - vntp)]));
     }
 
+    /// <summary>
+    ///  Gets how much of a saved program's file its tables take, with the command that saved it after its lines.
+    /// </summary>
+    /// <param name="bytes">The file.</param>
+    /// <returns>The length.</returns>
+    internal static int SavedLength(ReadOnlySpan<byte> bytes) => SaveHeaderSize + HeaderWord(bytes, Starp) - HeaderWord(bytes, Vntp);
+
+    /// <summary>
+    ///  Gets whether a program read from a file is one of Atari BASIC's: its lines' numbers rise, and it has only the
+    ///  tokens that Atari BASIC does. Turbo-BASIC XL and BASIC XL save theirs in the same form, with more.
+    /// </summary>
+    /// <param name="program">The program.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsWhole(BasicProgram program)
+    {
+        int previous = -1;
+        foreach (BasicLine line in program.Lines)
+        {
+            if (line.Number <= previous || !HasOnlyOwnTokens(line.Tokens.Span)) { return false; }
+            previous = line.Number;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///  Gets whether a saved program's names are ones that its variables could have: each its own, and as many and of
+    ///  the types that its table of values says. A program that was protected has others, so that a table made from its
+    ///  names would not be the one its lines use.
+    /// </summary>
+    /// <param name="bytes">The file.</param>
+    /// <param name="program">The program that was read from it.</param>
+    /// <returns>Whether they are.</returns>
+    internal static bool HasOwnNames(ReadOnlySpan<byte> bytes, BasicProgram program)
+    {
+        IReadOnlyList<string> names = program.Dialect is AtariBasicDialect atari ? atari.Names : [];
+        int first = SaveHeaderSize + HeaderWord(bytes, Vvtp) - HeaderWord(bytes, Vntp);
+        int end = SaveHeaderSize + HeaderWord(bytes, Stmtab) - HeaderWord(bytes, Vntp);
+        if (first < SaveHeaderSize || end > bytes.Length || end - first != names.Count * ValueSize)
+        {
+            return false;
+        }
+
+        HashSet<string> seen = [];
+        for (int number = 0; number < names.Count; number++)
+        {
+            if (!IsName(names[number]) || !seen.Add(names[number])) { return false; }
+
+            // The low bits say whether a string or an array has its place yet.
+            if ((bytes[first + (number * ValueSize)] & 0xC0) != TypeOf(names[number]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // Whether BASIC would take a name: a letter, then letters and digits, and what says a string or an array.
+    private static bool IsName(string name)
+    {
+        ReadOnlySpan<char> plain = name.EndsWith('$') || name.EndsWith('(') ? name.AsSpan(0, name.Length - 1) : name;
+        return plain is [>= 'A' and <= 'Z', ..] && !plain.ContainsAnyExcept(s_nameCharacters);
+    }
+
+    // A variable's type in the table of values, before a DIM.
+    private static byte TypeOf(string name) => name.EndsWith('$') ? (byte)0x80 : name.EndsWith('(') ? (byte)0x40 : (byte)0;
+
+    private static bool HasOnlyOwnTokens(ReadOnlySpan<byte> line)
+    {
+        int at = 0;
+        while (at < line.Length)
+        {
+            int next = line[at] - Header;
+            if (next <= at + 1 || next > line.Length || line[at + 1] >= s_statementNames.Length)
+            {
+                return false;
+            }
+
+            bool text = line[at + 1] is RemStatement or DataStatement or AtariBasicSyntax.ErrorToken;
+            for (int token = at + 2; !text && token < next; token++)
+            {
+                byte value = line[token];
+                if (value >= 0x80) { continue; }
+                if (value == NumberToken) { token += AtariNumbers.Size; }
+                else if (value == StringToken && token + 1 < next) { token += 1 + line[token + 1]; }
+                else if (value < 0x10 || value - 0x10 >= s_operatorNames.Length) { return false; }
+            }
+
+            at = next;
+        }
+
+        return true;
+    }
+
     // A pointer's offset in SAVE's header.
     private static int HeaderWord(ReadOnlySpan<byte> bytes, int pointer) => bytes[pointer - Lomem] | (bytes[pointer - Lomem + 1] << 8);
 
@@ -662,8 +761,7 @@ internal sealed class AtariBasicDialect : BasicDialect
         vvtp = TokenBuffer + bytes.Count;
         for (int number = 0; number < names.Count; number++)
         {
-            byte type = names[number].EndsWith('$') ? (byte)0x80 : names[number].EndsWith('(') ? (byte)0x40 : (byte)0;
-            bytes.AddRange([type, (byte)number, 0, 0, 0, 0, 0, 0]);
+            bytes.AddRange([TypeOf(names[number]), (byte)number, 0, 0, 0, 0, 0, 0]);
         }
 
         stmtab = TokenBuffer + bytes.Count;

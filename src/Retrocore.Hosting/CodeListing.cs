@@ -116,7 +116,7 @@ internal static class CodeListing
             "FAT12" or "FAT16" => ("M68000", Motorola),
             "CP/M (Altair)" or "CP/M (8-inch)" => ("I8080", "8080"),
             _ when FilePreview.IsModel100(fileSystem) => ("I8085", "8085"),
-            _ when FilePreview.IsCommodore(fileSystem) => ("Mos6502", "6502"),
+            _ when FilePreview.IsCommodore(fileSystem) || FilePreview.IsAtari(fileSystem) => ("Mos6502", "6502"),
             _ when FilePreview.IsCpm(fileSystem) => ("Z80", "Z80"),
             _ when TextConversion.FamilyOf(fileSystem) is TextFamily.Ldos or TextFamily.Trsdos6 => ("Z80", "Z80"),
             "" => throw new NotSupportedException("Only the files on a disk image are shown as instructions."),
@@ -165,6 +165,11 @@ internal static class CodeListing
             {
                 // Cut short, or data that starts as a program does: its bytes from 0.
             }
+        }
+
+        if (FilePreview.IsAtari(fileSystem) && Segments(contents) is { } segments)
+        {
+            return segments;
         }
 
         // A .CO file has where its bytes load, how many they are and where they start before them.
@@ -241,5 +246,45 @@ internal static class CodeListing
         }
 
         return null;
+    }
+
+    // The parts of an Atari's binary file, each after the addresses of its first byte and its last, with $FFFF before the
+    // first and before any other. The one for $02E0 says where DOS starts the program.
+    private static (List<(int Address, ReadOnlyMemory<byte> Bytes)> Blocks, int? Entry)? Segments(byte[] contents)
+    {
+        const int Mark = 0xFFFF;
+        const int RunAddress = 0x02E0;
+        if (contents.Length < 6 || Word(0) != Mark) { return null; }
+        List<(int, ReadOnlyMemory<byte>)> blocks = [];
+        int? entry = null;
+        int offset = 0;
+        while (offset + 4 <= contents.Length)
+        {
+            if (Word(offset) == Mark)
+            {
+                offset += 2;
+                continue;
+            }
+
+            int first = Word(offset);
+            int length = Word(offset + 2) - first + 1;
+            offset += 4;
+            if (length <= 0) { return null; }
+            ReadOnlyMemory<byte> bytes = contents.AsMemory(offset, Math.Min(length, contents.Length - offset));
+            if (first == RunAddress && bytes.Length >= 2)
+            {
+                entry = Word(offset);
+            }
+            else if (!bytes.IsEmpty)
+            {
+                blocks.Add((first, bytes));
+            }
+
+            offset += length;
+        }
+
+        return blocks.Count == 0 ? null : (blocks, entry);
+
+        int Word(int at) => BinaryPrimitives.ReadUInt16LittleEndian(contents.AsSpan(at));
     }
 }

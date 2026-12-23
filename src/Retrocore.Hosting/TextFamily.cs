@@ -77,5 +77,10 @@ internal enum TextFamily
     /// <summary>
     ///  Acorn's: ASCII with a pound sign for the grave accent, and a carriage return.
     /// </summary>
-    Acorn
+    Acorn,
+
+    /// <summary>
+    ///  The Atari 8-bit computers': ATASCII, with its own line end.
+    /// </summary>
+    Atari
 }

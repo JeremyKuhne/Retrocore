@@ -81,6 +81,9 @@ public static class MediaRecognizer
             readings.Add(new("D64", [commodore], DamagedSectors(image)));
         }
 
+        // Atari's sectors alone, of a disk of 720 or 1,040.
+        if (image.Length is 720 * 128 or 1040 * 128) { readings.AddRange(Atari(image, "XFD")); }
+
         if (TpddVolumes.IsImage(image.Length) && Attempt(() => TpddVolumes.Read(image)) is { } portable)
         {
             readings.Add(new(portable.Count == 1 ? "PDD1" : "PDD2", portable, []));
@@ -232,8 +235,8 @@ public static class MediaRecognizer
         }
 
         if (G64Format.IsG71(image)) { return Or("G71", []); }
-        if (AtariDisk.IsAtr(image)) { return Or("ATR", []); }
-        if (AtariDisk.IsAtx(image)) { return Or("ATX", []); }
+        if (AtariDisk.IsAtr(image)) { return Or("ATR", Atari(image, "ATR")); }
+        if (AtariDisk.IsAtx(image)) { return Or("ATX", Atari(image, "ATX")); }
         if (T64Format.IsT64(image)) { return Or("T64", []); }
         if (TapFormat.IsTap(image)) { return Or("TAP", []); }
         if (UefFormat.IsUef(image)) { return Or("UEF", []); }
@@ -248,6 +251,10 @@ public static class MediaRecognizer
         // A Macintosh volume's signature is only two bytes, in block 2, so it counts when the volume opens.
         return MacDisk(image, "Macintosh blocks") is { } raw && raw.Volumes.Count != 0 ? [raw] : null;
     }
+
+    // The reading of an Atari's disk, when it is one of its DOS.
+    private static List<MediaReading> Atari(byte[] image, string format) =>
+        Attempt(() => AtariVolumes.Read(image)) is { } volume ? [new(format, [volume], [])] : [];
 
     // A D64's volume. Its error codes, one for each sector, are kept, and one over 1 marks its sector damaged.
     private static IMediaVolume? Commodore(byte[] image)

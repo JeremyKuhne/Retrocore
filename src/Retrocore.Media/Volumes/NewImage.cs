@@ -5,6 +5,7 @@
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Altair;
 using Retrocore.Media.Alto;
+using Retrocore.Media.Atari;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Fat;
 using Retrocore.Media.Floppy;
@@ -53,6 +54,9 @@ public static class NewImage
         new("lsdos", "LS-DOS 6.3", s_trs80, LongestName: 8, Boots: false),
         new("rsdos", "Color Computer Disk BASIC", [".dsk", ".dmk", ".imd"], Boots: false),
         new("commodore", "Commodore 1541 or 4040", [".d64", ".g64"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
+        new("atari", "Atari DOS 2.0", [".atr", ".xfd"]),
+        new("atari-enhanced", "Atari DOS 2.5 (1050)", [".atr", ".xfd"]),
+        new("atari-double", "Atari DOS 2.0 (double density)", [".atr"]),
         new("acorn", "Acorn DFS", [".ssd", ".dsd"], LongestName: AcornDfsDisk.MaximumTitleLength, Boots: false),
         new("alto", "Alto", [".dsk", ".dsk44"], Boots: false),
         new("atarist", "Atari ST (720K)", s_atariSt, Boots: false),
@@ -126,6 +130,9 @@ public static class NewImage
             "lsdos" => Trs80(LdosFormatter.Format(0x63, label), extension),
             "rsdos" => extension == ".dsk" ? RsDosDisk.Create([]) : Trs80(JvcFormat.Read(RsDosDisk.Create([])), extension),
             "commodore" => Commodore(label, extension),
+            "atari" => Atari(720, 128, extension),
+            "atari-enhanced" => Atari(1040, 128, extension),
+            "atari-double" => Atari(720, 256, extension),
             "acorn" => Acorn(label, extension),
             "alto" => AltoFileSystem.Format(extension == ".dsk44" ? AltoPages.Model44Cylinders : AltoPages.Model31Cylinders),
             "atarist" => AtariSt(sides: 2, sectorsPerTrack: 9, extension),
@@ -274,6 +281,12 @@ public static class NewImage
         const string Characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
         CbmDosDisk disk = CbmDosDisk.Format(name, new(Random.Shared.GetItems<char>(Characters, 2)));
         return extension == ".g64" ? G64Format.Write(disk.ToDisk()) : disk.ToD64();
+    }
+
+    private static byte[] Atari(int sectors, int size, string extension)
+    {
+        AtariDisk disk = AtariDosDisk.Format(AtariDisk.Create(sectors, size)).Disk;
+        return extension == ".xfd" ? disk.ToXfd() : disk.ToAtr();
     }
 
     // 80 tracks, both sides of a two-sided disk with the title.

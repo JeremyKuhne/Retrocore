@@ -14,7 +14,7 @@ namespace Retrocore.Media.Volumes;
 /// <param name="PerTrack">
 ///  How many there are on a track, the most when not all have as many, or in a row when it has no tracks.
 /// </param>
-/// <param name="First">The first one's number on its track.</param>
+/// <param name="First">The first one's number, on its track or of all of them.</param>
 /// <param name="Size">The bytes in each.</param>
 /// <param name="Sectors">What has each of them.</param>
 public sealed record SectorMap(string Unit, bool HasTracks, int PerTrack, int First, int Size, IReadOnlyList<SectorUse> Sectors)
@@ -71,7 +71,11 @@ public sealed record SectorMap(string Unit, bool HasTracks, int PerTrack, int Fi
     /// <returns>The name.</returns>
     public string NameOf(int index)
     {
-        if (!HasTracks) { return string.Create(CultureInfo.InvariantCulture, $"{Unit} {index}"); }
+        if (!HasTracks)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{Unit} {index + First}");
+        }
+
         (int track, int place) = PlaceOf(index);
         return string.Create(CultureInfo.InvariantCulture, $"track {track + FirstTrack}, {Unit} {place + First}");
     }

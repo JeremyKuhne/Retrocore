@@ -82,12 +82,18 @@ internal static class BasicDiskFiles
     {
         IMediaVolume volume = MediaCommand.Open(image, number).Volume;
         MediaFile file = MediaCommand.Find(volume, path);
-        BasicProgram? program = file.IsDirectory ? null : FilePreview.Program(volume.FileSystem, file, volume.Read(file.Path));
+        byte[] contents = file.IsDirectory ? [] : volume.Read(file.Path);
+        BasicProgram? program = file.IsDirectory ? null : FilePreview.Program(volume.FileSystem, file, contents);
+        if (dialect is AtariBasicDialect && program?.Dialect is AtariBasicDialect && !AtariBasicDialect.HasOwnNames(contents, program))
+        {
+            throw new InvalidOperationException(
+                $"{file.Path} is protected: its variables' names were changed. Load it with the machine's own LOAD.");
+        }
 
         // The machine's own dialect, as one name can be several machines', such as Commodore's, which keep a program at
-        // different places.
+        // different places. But a program of the Atari's has its variables' names, which its lines have the numbers of, there.
         return program?.Dialect.Name == dialect.Name
-            ? new(dialect, program.Lines)
+            ? new(dialect is AtariBasicDialect ? program.Dialect : dialect, program.Lines)
             : throw new InvalidOperationException(program is null
                 ? $"{file.Path} is not a BASIC program."
                 : $"{file.Path} is a program in {program.Dialect.DisplayName}, not {dialect.DisplayName}.");

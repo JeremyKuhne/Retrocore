@@ -930,6 +930,11 @@ const ti99DiskController: MachineChoice = {
             label: "Myarc disk controller",
             detail: "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ddcc1 set",
             value: "myarc"
+        },
+        {
+            label: "Myarc hard disk controller",
+            detail: "Hard disks WDS1-WDS3 and drives DSK1-DSK4, from MAME's ti99_hfdc set",
+            value: "myarc-hfdc"
         }
     ],
     default: false

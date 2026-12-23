@@ -4,12 +4,15 @@
 
 using System.Text;
 using Retrocore.Machines.Ti99;
+using Retrocore.Media;
 using Retrocore.Media.Floppy;
 
 namespace Retrocore.Tests;
 
 public partial class Ti99RomTests
 {
+    private const string HfdcRom = "ti99_hfdc/hfdc_dsr.u34";
+
     /// <summary>
     ///  CorComp's and Myarc's disk controllers, each on its own DSR ROM, format disks in both densities, and TI BASIC
     ///  saves a program through them on a double-density disk and on TI's, loads it back and reads the catalog. CorComp's
@@ -21,12 +24,19 @@ public partial class Ti99RomTests
     [DataRow("ti99_ccdcc/ccdcc_v89.u3 ti99_ccdcc/ccdcc_v89.u4", 18)]
     [DataRow("ti99_ccfdc/ccfdc_v89mg.u1 ti99_ccfdc/ccfdc_v89mg.u2", 18)]
     [DataRow("ti99_ddcc1/ddcc1.u3", 16)]
+    [DataRow(HfdcRom, 18)]
     public void DoubleDensityCardsFormatAndSave(string dumps, int sectorsPerTrack)
     {
         string[] chips = dumps.Split(' ');
         RequireDumps([.. s_console, .. chips]);
         byte[] rom = [.. chips.SelectMany(chip => File.ReadAllBytes(Path.Join(RomRoot, chip)))];
-        Ti99FloppyCard card = chips.Length == 1 ? new Ti99MyarcController(rom) : new Ti99CorCompController(rom);
+        Ti99DiskCard card = chips switch
+        {
+            [HfdcRom] => new Ti99HfdcController(rom),
+            [_] => new Ti99MyarcController(rom),
+            _ => new Ti99CorCompController(rom)
+        };
+
         Ti99Machine machine = Launch([]).Machine;
         machine.Attach(new Ti99ExpansionBox(new Ti99MemoryExpansion(), card));
         machine.PowerOn();
@@ -70,15 +80,53 @@ public partial class Ti99RomTests
             Type(machine, "30 PRINT A$;B;C;D\r40 IF A$<>\"\" THEN 20\rRUN\r");
             machine.Run(6 * Second);
             int sectors = 80 * perTrack;
+            int total = card is Ti99HfdcController ? sectors : sectors - 2;
 
-            // The last number, a program's record length, is left out: Myarc's ROM doesn't give the 0 CorComp's do.
-            Screen(machine).Should().Contain($"TESTDISK 0  {sectors - 2}  {sectors - 4}").And.Contain("HELLO 5  2  ");
+            // Myarc's later card counts the two sectors of the volume's own in the total. The last number, a program's
+            // record length, is left out: Myarc's ROMs don't give the 0 CorComp's do.
+            Screen(machine).Should().Contain($"TESTDISK 0  {total}  {sectors - 4}").And.Contain("HELLO 5  2  ");
 
             var saved = Ti99DiskFormat.Encode(disk);
             saved.Losses.Should().BeEmpty();
             saved.Bytes.Length.Should().Be(image.Length);
             Encoding.ASCII.GetString(saved.Bytes).Should().Contain($"WITH {perTrack}");
         }
+    }
+
+    /// <summary>
+    ///  TI BASIC saves a program on a hard disk through Myarc's Hard and Floppy Disk Controller and its DSR ROM, loads
+    ///  it back and reads the catalog, from a blank of each size.
+    /// </summary>
+    /// <param name="cylinders">The disk's cylinders.</param>
+    [TestMethod]
+    [DataRow(153)]
+    [DataRow(615)]
+    public void HfdcSavesOnAHardDisk(int cylinders)
+    {
+        RequireDumps([.. s_console, HfdcRom]);
+        Ti99HfdcController card = new(File.ReadAllBytes(Path.Join(RomRoot, HfdcRom)));
+        MemoryBlockDevice disk = new(Ti99HardDisk.CreateBlank(cylinders, "TESTDISK"), isReadOnly: false);
+        card.HardDrives[0].Insert(disk);
+        Ti99Machine machine = Launch([]).Machine;
+        machine.Attach(new Ti99ExpansionBox(new Ti99MemoryExpansion(), card));
+        machine.PowerOn();
+        machine.Run(4 * Second);
+        Type(machine, " ");
+        machine.Run(Second);
+        Type(machine, "1");
+        machine.Run(4 * Second);
+        Screen(machine).Should().Contain("TI BASIC READY");
+        Type(machine, "10 PRINT \"FROM THE DISK\"\rSAVE WDS1.HELLO\r");
+        machine.Run(4 * Second);
+        Type(machine, "NEW\rOLD WDS1.HELLO\rRUN\r");
+        machine.Run(4 * Second);
+        Screen(machine).Should().Contain("FROM THE DISK");
+        disk.IsDirty.Should().BeTrue();
+
+        Type(machine, "NEW\r10 OPEN #1:\"WDS1.\",INPUT ,INTERNAL,RELATIVE\r20 INPUT #1:A$,B,C,D\r");
+        Type(machine, "30 PRINT A$;B;C;D\r40 IF A$<>\"\" THEN 20\rRUN\r");
+        machine.Run(6 * Second);
+        Screen(machine).Should().Contain("TESTDISK 0  ").And.Contain("HELLO 5  ");
     }
 
     // Formats the disk in drive 1, 40 tracks on two sides, by the selected card's subprogram >11 (Disk Peripheral

@@ -111,13 +111,14 @@ public sealed class Ti99Machine
     {
         ExpansionBox = box;
         ConnectPort();
-        DiskController = box?.Cards.OfType<Ti99FloppyCard>().FirstOrDefault();
+        DiskController = box?.Cards.OfType<Ti99DiskCard>().FirstOrDefault();
         Rs232Cards = box?.Cards.OfType<Ti99Rs232Card>().ToArray() ?? [];
         Devices =
         [
             Cs1Drive,
             Cs2Drive,
             .. DiskController?.Drives ?? [],
+            .. DiskController?.HardDrives ?? [],
             .. Rs232Cards.SelectMany(card => card.Ports).Select(port => port.Device)
         ];
     }
@@ -160,7 +161,7 @@ public sealed class Ti99Machine
     /// <summary>
     ///  Gets the expansion box's disk controller card, or null for none.
     /// </summary>
-    public Ti99FloppyCard? DiskController { get; private set; }
+    public Ti99DiskCard? DiskController { get; private set; }
 
     /// <summary>
     ///  Gets the expansion box's RS232 cards in slot order, or none.

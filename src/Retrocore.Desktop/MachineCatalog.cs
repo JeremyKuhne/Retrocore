@@ -216,6 +216,7 @@ internal static class MachineCatalog
             "The expansion box's card with drives DSK1-DSK3"),
         new("CorComp disk controller", "corcomp", "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ccdcc or ti99_ccfdc set"),
         new("Myarc disk controller", "myarc", "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ddcc1 set"),
+        new("Myarc hard disk controller", "myarc-hfdc", "Hard disks WDS1-WDS3 and drives DSK1-DSK4, from MAME's ti99_hfdc set"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Rs232 = new("rs232Card", "RS232 card",

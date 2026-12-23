@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Machines.Chips.Scsi;
+using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Reads hard disks' images for the machines with SCSI disks.
+///  Reads hard disks' images for the machines with hard disks.
 /// </summary>
 internal static class HardDiskMedia
 {
@@ -19,7 +19,7 @@ internal static class HardDiskMedia
     /// <param name="place">The place for the disk.</param>
     /// <param name="path">The image's path.</param>
     /// <exception cref="InvalidDataException">The file is not whole blocks.</exception>
-    internal static void Insert(ScsiHardDiskSlot place, string path)
+    internal static void Insert(IHardDiskSlot place, string path)
     {
         string full = Path.GetFullPath(path);
         byte[] bytes = File.ReadAllBytes(full);
@@ -46,7 +46,7 @@ internal static class HardDiskMedia
     /// <param name="args">The action's arguments.</param>
     /// <returns>Whether the action is one of these.</returns>
     /// <exception cref="ArgumentException">An argument is missing.</exception>
-    internal static bool Act(ScsiHardDiskSlot place, string action, JsonObject args)
+    internal static bool Act(IHardDiskSlot place, string action, JsonObject args)
     {
         switch (action)
         {
@@ -71,11 +71,11 @@ internal static class HardDiskMedia
     /// </summary>
     /// <param name="places">The places.</param>
     /// <returns>The state of each.</returns>
-    internal static JsonArray State(IEnumerable<ScsiHardDiskSlot> places) =>
+    internal static JsonArray State(IEnumerable<IDevice> places) =>
         places.Select((disk, number) => new JsonObject
         {
             ["drive"] = number,
             ["path"] = disk.Media?.Label,
-            ["mounted"] = disk.Disk is not null
+            ["mounted"] = disk.Media is not null
         }).ToJsonArray();
 }

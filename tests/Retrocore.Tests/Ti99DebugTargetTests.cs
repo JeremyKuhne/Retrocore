@@ -602,7 +602,7 @@ public class Ti99DebugTargetTests
 
             using (Ti99DebugTarget target = Ti99DebugTarget.Launch(Options()))
             {
-                Ti99FloppyCard card = target.Machine.DiskController
+                Ti99DiskCard card = target.Machine.DiskController
                     ?? throw new AssertFailedException("There's no disk controller.");
 
                 card.Should().BeOfType(name == "myarc" ? typeof(Ti99MyarcController) : typeof(Ti99CorCompController));

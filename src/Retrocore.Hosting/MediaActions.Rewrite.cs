@@ -30,7 +30,7 @@ internal static partial class MediaActions
         }
 
         return disk.IsWriteProtected
-            ? $"The {Medium(device)} in {name} is locked. Unlock it in the Drives section first."
+            ? $"The {Medium(device)} in {name} is locked. Choose Allow Writes in the drive's menu first."
             : null;
     }
 

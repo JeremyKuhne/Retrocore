@@ -410,7 +410,7 @@ a folder, an image or a drive in tabs, with the selected file's preview below.
 - **A machine's drive** shows the disk or tape in it, with what the machine has written, and reads it again shortly
   after the machine writes; **Read Again** in the menu, or Ctrl+R, does so at once. It is changed like an image, beside
   the machine: Save puts the changed disk in the drive, between two instructions. It is still the disk of its own image,
-  changed, and is saved to that image in the Drives section. If the machine wrote to the disk meanwhile, Save asks
+  changed, and is saved to that image from the drive's row in the Machine view. If the machine wrote to the disk meanwhile, Save asks
   before it replaces that, and then offers to put the machine's back. A disk with changes that are not in the drive yet
   stays shown, and under **Unsaved**, though the drive has another image's disk by then; it is saved once it is put
   back.
@@ -424,7 +424,7 @@ a folder, an image or a drive in tabs, with the selected file's preview below.
     that stopped it to read more of a file later loses its place. It is not replaced while the machine plays or records
     it: a recording is changed once it is saved to its file and inserted.
   - A Model 100's tape opens as its recording, also when it came from a `.BA`, `.DO` or `.CO` file. That file holds one
-    of the tape's: saving to it from the Drives section keeps the last of its kind. It asks first, and the tape stays
+    of the tape's: saving to it from the drive's row keeps the last of its kind. It asks first, and the tape stays
     changed, as the rest of it is in no file until it is saved as a `.wav`.
 
 A pane too narrow for every column, as when zoomed in, leaves out the address or date, then the type, then the size.

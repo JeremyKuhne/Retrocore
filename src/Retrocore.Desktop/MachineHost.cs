@@ -857,7 +857,7 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Gets each device as the Drives section shows it.
+    ///  Gets each device as the Disks, Tapes and Cartridges section shows it.
     /// </summary>
     /// <returns>The devices, in the machine's order.</returns>
     internal IReadOnlyList<DeviceState> DeviceStates()
@@ -1528,7 +1528,7 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Gets the BASIC program in the machine's memory, as the Machine section's BASIC program row summarises it.
+    ///  Gets the BASIC program in the machine's memory, as the Built In section's BASIC program row summarises it.
     /// </summary>
     /// <returns>The dialect's name and the program's lines, or null for a machine with no BASIC.</returns>
     internal (string DisplayName, int Lines)? Basic()

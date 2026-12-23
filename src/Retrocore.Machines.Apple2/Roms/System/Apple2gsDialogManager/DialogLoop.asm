@@ -72,7 +72,7 @@
     ;; The pointer to the dialog.
     Dialog = $14
 
-    ;; FindWindow's code for the place of a click.
+    ;; <FindWindow>'s code for the place of a click.
     WindowPart = $18
 
     ;; The handle of the item's control.

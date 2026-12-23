@@ -20,7 +20,7 @@ public enum Tms9918Model
     Tms9928A,
 
     /// <summary>
-    ///  The TMS9929A: the 9928A's outputs at 50 Hz, 313 lines. PAL ColecoVisions'.
+    ///  The TMS9929A: the 9928A's outputs at 50 Hz, 313 lines. PAL ColecoVisions' and TI-99/4As'.
     /// </summary>
     Tms9929A
 }

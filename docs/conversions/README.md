@@ -16,7 +16,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The Apple IIgs self-test (`Roms/System/Apple2gsSelfTest.asm` and `Apple2gsSelfTest/`) | Written in the style | [Apple2gsSelfTest.md](Apple2gsSelfTest.md) |
 | The Apple IIgs Memory Manager, RAM disk and Memory Peeker (`Roms/System/Apple2gsMemory.asm` and `Apple2gsMemory/`) | Written in the style | [Apple2gsMemory.md](Apple2gsMemory.md) |
 | The Apple IIgs Toolbox in bank `$FE` (`Roms/System/Apple2gsToolbox.asm` and `Apple2gsToolbox/`) | Written in the style | [Apple2gsToolbox.md](Apple2gsToolbox.md) |
-| The Apple IIgs tool sets in ROM 03 (`Roms/System/Apple2gsLineEdit.asm`, `Apple2gsDialogManager.asm`, `Apple2gsScrapManager.asm`, `Apple2gsFontManager.asm`, `Apple2gsListManager.asm` and their folders) | Written in the style, in part | [Apple2gsToolSets.md](Apple2gsToolSets.md) |
+| The Apple IIgs tool sets in ROM 03 (`Roms/System/Apple2gsLineEdit.asm`, `Apple2gsDialogManager.asm`, `Apple2gsScrapManager.asm`, `Apple2gsFontManager.asm`, `Apple2gsListManager.asm`, `Apple2gsWindowManager.asm`, `Apple2gsMenuManager.asm`, `Apple2gsControlManager.asm` and their folders) | Written in the style, in part | [Apple2gsToolSets.md](Apple2gsToolSets.md) |
 | The Apple IIgs AppleTalk code (`Roms/System/Apple2gsAppleTalk.asm` and `Apple2gsAppleTalk/`) | Written in the style | [Apple2gsAppleTalk.md](Apple2gsAppleTalk.md) |
 | The Apple IIgs sound tools (`Roms/System/Apple2gsSound.asm` and `Apple2gsSound/`) | Written in the style | [Apple2gsSound.md](Apple2gsSound.md) |
 | The Apple IIgs Apple Desktop Bus tools (`Roms/System/Apple2gsAdb.asm` and `Apple2gsAdb/`) | Written in the style | [Apple2gsAdb.md](Apple2gsAdb.md) |

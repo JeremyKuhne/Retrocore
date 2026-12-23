@@ -3789,7 +3789,7 @@ SilentList:
     DST 4250,@LargestArgument
     CALL TakePositive
 
-    ; From thousandths of a second to the screen's sixtieths
+    ; From thousandths of a second to sixtieths, which count the VDP's interrupts (50 a second on a PAL console)
     DMUL 6,@Fac
     DDIV $64,@Fac
     CZ @Fac+1

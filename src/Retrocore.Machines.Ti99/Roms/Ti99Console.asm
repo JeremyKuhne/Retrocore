@@ -1967,7 +1967,8 @@ QuitKeysMask:
 .endproc
 
 ;; The console's interrupt: a peripheral's goes to the interrupt routines in the peripherals' ROMs, and the VDP's,
-;; sixty times a second, moves the sprites, plays the sound list, tests for QUIT and calls the program's routine.
+;; 60 times a second (50 on a PAL console), moves the sprites, plays the sound list, tests for QUIT and calls the
+;; program's routine.
 ;;
 ;; The first bit of <InterruptFlags> skips the sprites, the sound and QUIT together, and the next three one each. The
 ;; VDP's status, the screen's timeout, <VdpTimer> and the program's routine always have their turn.

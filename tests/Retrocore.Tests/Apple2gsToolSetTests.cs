@@ -85,7 +85,7 @@ public class Apple2gsToolSetTests
         Get(machine, Fonts, FindFamily, 1, 0, 1, 0, Target).Word.Should().Be(Shaston);
         Apple2gsToolCall.Bytes(machine, Target, 8).Should().Equal("\x07Shaston"u8.ToArray());
 
-        Poke(machine, Source, "\x05Added"u8);
+        Poke(machine, Source, [5, .. "Added"u8]);
         Get(machine, Fonts, GetFamNum, 1, 0, Source).Word.Should().Be(NoFamily);
         Get(machine, Fonts, AddFamily, 0, New, 0, Source);
         Get(machine, Fonts, GetFamNum, 1, 0, Source).Word.Should().Be(New);
@@ -204,6 +204,134 @@ public class Apple2gsToolSetTests
         Apple2gsToolCall.Bytes(machine, Members, 15).Should().Equal(5, 0x30, 0, 0, 0, 11, 0x30, 0, 0, 0x80, 0, 0x30, 0, 0, 0);
     }
 
+    /// <summary>
+    ///  <c>CompileText</c> puts the program's strings and the standard ones in a text, and a character that is not a
+    ///  digit ends up in the text without the one before it.
+    /// </summary>
+    [TestMethod]
+    public void TextIsCompiled()
+    {
+        const byte CompileText = 0x60;
+        const ushort Pointers = 0x3200, Name = 0x3220;
+        Apple2gsMachine machine = Start();
+        Poke(machine, Name, [4, .. "File"u8]);
+        Poke(machine, Pointers, [Name & 0xFF, Name >> 8, 0, 0]);
+        ReadOnlySpan<byte> text = "#0 *0, *x"u8;
+        Poke(machine, Source, text);
+        uint copy = Get(machine, Windows, CompileText, 2, 1, 0, Pointers, 0, Source, (ushort)text.Length).Long;
+        Block(machine, copy).Should().Equal("OK File, x"u8.ToArray());
+    }
+
+    /// <summary>
+    ///  A window's content is found by its place, <c>SizeWindow</c> does nothing for a line and a column more than the
+    ///  window has, and <c>MoveControl</c> unlocks the record of a control that the program has locked.
+    /// </summary>
+    [TestMethod]
+    public void WindowHasItsControl()
+    {
+        const byte NewWindow = 0x09, CloseWindow = 0x0B, FrontWindow = 0x15, FindWindow = 0x17, SizeWindow = 0x1C, GetWRefCon = 0x29;
+        const byte NewControl = 0x09, MoveControl = 0x16, FindControl = 0x13, HLock = 0x20;
+        const ushort TitleAndVisible = 0x8020, InContent = 19, Button = 2, Handles = 4, PortBottom = 0x14;
+        Apple2gsMachine machine = Start();
+        byte[] parameters = new byte[0x4E];
+        parameters[0] = (byte)parameters.Length;
+        BinaryPrimitives.WriteUInt16LittleEndian(parameters.AsSpan(0x02), TitleAndVisible);
+        BinaryPrimitives.WriteUInt32LittleEndian(parameters.AsSpan(0x08), 0x1234_5678);
+        parameters[0x3E] = 60;
+        parameters[0x40] = 40;
+        parameters[0x42] = 160;
+        BinaryPrimitives.WriteUInt16LittleEndian(parameters.AsSpan(0x44), 400);
+        parameters.AsSpan(0x46, 4).Fill(0xFF);
+        BinaryPrimitives.WriteUInt16LittleEndian(parameters.AsSpan(0x04), Source);
+        Poke(machine, Source, [5, .. "Title"u8]);
+        Poke(machine, Record, parameters);
+        uint window = Get(machine, Windows, NewWindow, 2, 0, Record).Long;
+        ushort low = (ushort)window, high = (ushort)(window >> 16);
+        Get(machine, Windows, FrontWindow, 2).Long.Should().Be(window);
+        Get(machine, Windows, GetWRefCon, 2, high, low).Long.Should().Be(0x1234_5678);
+        Get(machine, Windows, FindWindow, 1, 0, Target, 100, 100).Word.Should().Be(InContent);
+        Long(machine, Target).Should().Be(window);
+
+        // A button without a title, whose definition procedure is the ROM's number 0.
+        Sides(machine, [10, 10, 24, 80]);
+        uint control = Get(machine, Controls, NewControl, 2, high, low, 0, Rectangle, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0).Long;
+        ushort controlLow = (ushort)control, controlHigh = (ushort)(control >> 16);
+        Get(machine, Memory, HLock, 0, controlHigh, controlLow);
+        IsLocked().Should().BeTrue();
+        Get(machine, Controls, MoveControl, 0, 20, 30, controlHigh, controlLow);
+        IsLocked().Should().BeFalse();
+        Get(machine, Controls, FindControl, 1, 0, Target, 40 + 25, 60 + 35, high, low).Word.Should().Be(Button);
+        Long(machine, Target).Should().Be(control);
+
+        // The size with a line and a column more is taken for the one that the window has.
+        PortSize().Should().Equal(100, 0, 104, 1);
+        Get(machine, Windows, SizeWindow, 0, 361, 101, high, low);
+        PortSize().Should().Equal(100, 0, 104, 1);
+        Get(machine, Windows, SizeWindow, 0, 362, 101, high, low);
+        PortSize().Should().Equal(101, 0, 106, 1);
+
+        Get(machine, Windows, CloseWindow, 0, high, low);
+        Get(machine, Windows, FrontWindow, 2).Long.Should().Be(0);
+
+        byte[] PortSize() => Apple2gsToolCall.Bytes(machine, window + PortBottom, 4);
+
+        bool IsLocked() => (Apple2gsToolCall.Bytes(machine, control + Handles, 2)[1] & 0x80) != 0;
+    }
+
+    /// <summary>
+    ///  <c>CtlStartUp</c> does not come back when the Control Manager has started.
+    /// </summary>
+    [TestMethod]
+    public void SecondControlStartIsLost() =>
+        Apple2gsToolCall.Try(Start(), Controls, StartUp, 0, Owner, Pages + 0x400).Should().BeNull();
+
+    /// <summary>
+    ///  <c>NewMenu</c> reads the items from a text, <c>MenuKey</c> finds one by its key, <c>DeleteMItem</c> gives back
+    ///  10 bytes of an item's 12, and call $440F, which the guide does not have, gives a menu's title.
+    /// </summary>
+    [TestMethod]
+    public void MenuIsMadeFromText()
+    {
+        const byte MenuKey = 0x09, InsertMenu = 0x0D, DeleteMItem = 0x10, FixMenuBar = 0x13, CountMItems = 0x14;
+        const byte GetMItem = 0x25, GetMItemFlag = 0x27, NewMenu = 0x2D, GetMItemStyle = 0x36, TitleOfMenu = 0x44;
+        const byte GetHandleSize = 0x18;
+        const ushort Open = 300, Gone = 301, Disabled = 0x80, Bold = 1, NotFound = 0x0F02;
+        const int TaskData = 0x10;
+        Apple2gsMachine machine = Start();
+        Poke(machine, Source, ">>Test\\N5\r--Open\\N300*Oo\r--Gone\\N301DB\r."u8);
+        uint menu = Get(machine, Menus, NewMenu, 2, 0, Source).Long;
+        ushort low = (ushort)menu, high = (ushort)(menu >> 16);
+        Get(machine, Menus, InsertMenu, 0, high, low, 0);
+        Get(machine, Menus, FixMenuBar, 1).Word.Should().Be(13);
+        Get(machine, Menus, CountMItems, 1, 5).Word.Should().Be(2);
+        (Get(machine, Menus, GetMItemFlag, 1, Open).Word & Disabled).Should().Be(0);
+        (Get(machine, Menus, GetMItemFlag, 1, Gone).Word & Disabled).Should().Be(Disabled);
+        Get(machine, Menus, GetMItemStyle, 1, Gone).Word.Should().Be(Bold);
+        String(Get(machine, Menus, GetMItem, 2, Open).Long).Should().Equal([4, .. "Open"u8]);
+        String(Get(machine, Menus, TitleOfMenu, 2, high, low).Long).Should().Equal([4, .. "Test"u8]);
+
+        Key('o').Should().Be(0x0005_0000 + Open);
+        Key('q').Should().Be(0);
+
+        Size().Should().Be(0x1A + 2 * 12);
+        Get(machine, Menus, DeleteMItem, 0, Gone);
+        Get(machine, Menus, CountMItems, 1, 5).Word.Should().Be(1);
+        Size().Should().Be(0x1A + 2 * 12 - 10);
+        Call(machine, Menus, GetMItem, 2, Gone).Error.Should().Be(NotFound);
+
+        uint Size() => Get(machine, Memory, GetHandleSize, 2, high, low).Long;
+
+        byte[] String(uint address) => Apple2gsToolCall.Bytes(machine, address, 1 + machine.Bus.Peek(address));
+
+        uint Key(char key)
+        {
+            const byte KeyDown = 3, Apple = 1;
+            Poke(machine, Record, [KeyDown, 0, (byte)key, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Apple, 0xEE, 0xEE, 0xEE, 0xEE]);
+            Get(machine, Menus, MenuKey, 0, 0, Record, 0, 0);
+            return Long(machine, Record + TaskData);
+        }
+    }
+
     // A machine without a disk, after its power-up, with the tool sets started as a program starts them. A reset, as
     // for BASIC, would take the Scrap Manager's work area away.
     private static Apple2gsMachine Start()
@@ -236,6 +364,18 @@ public class Apple2gsToolSetTests
         // Moves the return address over the 6 bytes of the number and the pointer.
         Poke(machine, Stacked, [0xA3, 0x04, 0xAA, 0xA3, 0x01, 0x83, 0x07, 0xA3, 0x02, 0x83, 0x08, 0x68, 0x68, 0x68]);
         Poke(machine, Stacked + 14, [0xE0, 0x1C, 0x00, 0xF0, 0x05, 0xA9, 0x00, 0x00, 0x18, 0x6B, 0xA9, 0x61, 0x00, 0x38, 0x6B]);
+    }
+
+    // Reads a long word.
+    private static uint Long(Apple2gsMachine machine, uint address) =>
+        BinaryPrimitives.ReadUInt32LittleEndian(Apple2gsToolCall.Bytes(machine, address, 4));
+
+    // Reads the block of a handle.
+    private static byte[] Block(Apple2gsMachine machine, uint handle)
+    {
+        const byte GetHandleSize = 0x18;
+        int size = (int)Get(machine, Memory, GetHandleSize, 2, (ushort)(handle >> 16), (ushort)handle).Long;
+        return Apple2gsToolCall.Bytes(machine, Long(machine, handle), size);
     }
 
     // Stores a rectangle: the top, the left, the bottom and the right.

@@ -1048,6 +1048,85 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
+    ///  <c>video</c> picks the video chip and <c>model</c> the 99/4QI's GROM 0, from its own folder of dumps beside the
+    ///  99/4A's, from the folder with them, or from the SDK's build. Other values are refused.
+    /// </summary>
+    [TestMethod]
+    public void LaunchesThePalConsoleAndTheQi()
+    {
+        string folder = RomFolder(subfolder: "ti99_4a");
+        try
+        {
+            JsonObject Arguments(params ReadOnlySpan<(string Name, string Value)> options)
+            {
+                JsonObject args = new() { ["romDirectory"] = folder, ["sound"] = "off", ["controllers"] = false };
+                foreach ((string name, string value) in options)
+                {
+                    args[name] = value;
+                }
+
+                return args;
+            }
+
+            using (Ti99DebugTarget pal = Ti99DebugTarget.Launch(Arguments(("video", "pal"))))
+            {
+                pal.Machine.Console.Bus.Video.Model.Should().Be(Tms9918Model.Tms9929A);
+                pal.Hardware()[0].Value.Should().Be("TI-99/4A (PAL)");
+                pal.Hardware()[5].Value.Should().Be("TMS9929A");
+            }
+
+            Action missing = () => Ti99DebugTarget.Launch(Arguments(("model", "99-4qi")));
+            missing.Should().Throw<ArgumentException>().WithMessage("994qi_grom0.u29 is missing; romDirectory needs*");
+            byte[] grom = new byte[Ti99SdkModules.GromSize];
+            grom[7] = 0x5A;
+            string set = Directory.CreateDirectory(Path.Join(folder, "ti99_4qi")).FullName;
+            File.WriteAllBytes(Path.Join(set, "994qi_grom0.u29"), grom);
+            using (Ti99DebugTarget qi = Ti99DebugTarget.Launch(Arguments(("model", "99-4qi"))))
+            {
+                qi.Machine.Console.Bus.Groms[0].Contents[7].Should().Be(0x5A);
+                qi.Machine.Console.Bus.Groms[1].Contents[5].Should().Be(0x15, "the 99/4A's GROM 1");
+                qi.Hardware()[0].Value.Should().Be("TI-99/4QI");
+                qi.Hardware()[5].Value.Should().Be("TMS9918A");
+            }
+
+            using (Ti99DebugTarget first = Ti99DebugTarget.Launch(Arguments(("model", "99-4a"), ("video", "ntsc"))))
+            {
+                first.Machine.Console.Bus.Groms[0].Contents[7].Should().Be(0x07);
+                first.Hardware()[0].Value.Should().Be("TI-99/4A");
+            }
+
+            string alone = Path.Join(folder, "ti99_4a");
+            Ti99DebugTarget.LoadRoms(alone, qi: true).Groms[0][7].Should().Be(0x5A, "the set is beside the 99/4A's");
+            grom[7] = 0x3C;
+            File.WriteAllBytes(Path.Join(folder, "994qi_grom0.u29"), grom);
+            Ti99DebugTarget.LoadRoms(folder, qi: true).Groms[0][7].Should().Be(0x3C, "it is in romDirectory itself");
+            grom[7] = 0xA5;
+            File.WriteAllBytes(Path.Join(alone, "994qi_grom0.u29"), grom);
+            Ti99DebugTarget.LoadRoms(alone, qi: true).Groms[0][7].Should().Be(0xA5);
+            Ti99DebugTarget.LoadRoms(folder, qi: true).Groms[0][7].Should().Be(0xA5);
+
+            JsonObject args = Arguments(("model", "99-4qi"), ("video", "pal"), ("roms", "sdk"));
+            args.Remove("romDirectory");
+            byte[] source = Ti99SdkModules.BuildConsole(qi: true).Groms[0].ToArray();
+            using (Ti99DebugTarget built = Ti99DebugTarget.Launch(args))
+            {
+                built.Machine.Console.Bus.Groms[0].Contents.SequenceEqual(source).Should().BeTrue();
+                built.Hardware()[0].Value.Should().Be("TI-99/4QI (PAL)");
+                ((string?)built.MachineState()["model"]).Should().Be("TI-99/4QI (PAL)");
+            }
+
+            Action model = () => Ti99DebugTarget.Launch(Arguments(("model", "99-4")));
+            model.Should().Throw<ArgumentException>().WithMessage("model is 99-4a or 99-4qi, not 99-4.");
+            Action video = () => Ti99DebugTarget.Launch(Arguments(("video", "secam")));
+            video.Should().Throw<ArgumentException>().WithMessage("video is ntsc or pal, not secam.");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  Through the debugger: a <c>ti99-4a</c> launch stops at entry, and an instruction step runs one.
     /// </summary>
     [TestMethod]

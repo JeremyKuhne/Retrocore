@@ -432,8 +432,12 @@ public sealed partial class DesktopStartMediaTests
 
             if (romFolder is not null) { configuration["romDirectory"] = romFolder; }
 
-            // Stand-ins for the TI-99/4A's disk controller's DSR ROM, so that it isn't built.
-            if (family == "ti99-4a" && romFolder is not null) { Ti99DebugTargetTests.WriteDiskDsr(romFolder); }
+            // Stand-ins for the TI-99/4A's disk controller's DSR ROM, so that it isn't built, and the 99/4QI's GROM 0.
+            if (family == "ti99-4a" && romFolder is not null)
+            {
+                Ti99DebugTargetTests.WriteDiskDsr(romFolder);
+                File.WriteAllBytes(Path.Join(romFolder, "994qi_grom0.u29"), new byte[0x1800]);
+            }
 
             IReadOnlyList<DeviceState> devices;
             try

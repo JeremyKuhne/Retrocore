@@ -21,6 +21,9 @@ public sealed class Apple2gsToolSetSourceTests
     private const string ScrapManager = "Apple2gsScrapManager";
     private const string FontManager = "Apple2gsFontManager";
     private const string ListManager = "Apple2gsListManager";
+    private const string ControlManager = "Apple2gsControlManager";
+    private const string WindowManager = "Apple2gsWindowManager";
+    private const string MenuManager = "Apple2gsMenuManager";
 
     // The first of ROM 03's four banks.
     private const int FirstBank = 0xFC_0000;
@@ -37,6 +40,9 @@ public sealed class Apple2gsToolSetSourceTests
     [DataRow(ScrapManager, "737CD13D82C5EBBCA2E6FF88B242AB9B2B921156E3BCBD7A712CCD2FA7E6F926")]
     [DataRow(FontManager, "57E23F287E54C4370018C365A6D2E48107795B797E22CE84D9D4E240CD013402")]
     [DataRow(ListManager, "577049A0AE5FC99F3461F02310E82F3EF5ED307516E446EBB9346DB35AEAC23B")]
+    [DataRow(ControlManager, "179FEED2101DFCB02C32BB00A2FC88590182610BF1F254C990FDB8360B2A125B")]
+    [DataRow(WindowManager, "53BE4F52A5D35F7F2078099405340DB7D4E534FF96139E4AC2EDDBFD12D0445C")]
+    [DataRow(MenuManager, "9700F7439D5F090FF215CA63EE6C5C5007BF7DD4A2323E1D8DB49C1FC69C8056")]
     public void SourceMatchesTheRom(string module, string expectedHash)
     {
         Apple2gsToolSetSource source = Source(module);
@@ -58,6 +64,9 @@ public sealed class Apple2gsToolSetSourceTests
     [DataRow(ScrapManager)]
     [DataRow(FontManager)]
     [DataRow(ListManager)]
+    [DataRow(ControlManager)]
+    [DataRow(WindowManager)]
+    [DataRow(MenuManager)]
     public void SourceMatchesTheDump(string module)
     {
         Apple2gsToolSetSource source = Source(module);
@@ -78,6 +87,9 @@ public sealed class Apple2gsToolSetSourceTests
     [DataRow(ScrapManager)]
     [DataRow(FontManager)]
     [DataRow(ListManager)]
+    [DataRow(ControlManager)]
+    [DataRow(WindowManager)]
+    [DataRow(MenuManager)]
     public void UncheckedBuildIsRefused(string module)
     {
         Apple2gsToolSetSource source = Source(module);
@@ -98,6 +110,9 @@ public sealed class Apple2gsToolSetSourceTests
     [DataRow(ScrapManager)]
     [DataRow(FontManager)]
     [DataRow(ListManager)]
+    [DataRow(ControlManager)]
+    [DataRow(WindowManager)]
+    [DataRow(MenuManager)]
     public void LinksOnlyWhatItsBuildAssembles(string module) =>
         BuildLinkTests.AssertLinksAssembled(Assemble(Source(module)), module, sdkBuild: true);
 

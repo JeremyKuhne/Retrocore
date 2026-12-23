@@ -437,7 +437,7 @@ WholeMask:
 .endproc
 
 ;; Loads the list's colors, and keeps the port's text mode and font flags.
-.proc StartDrawing
+.proc StartListDrawing
     ldy #CONTROL_COLORS
     lda [ListDefinition::ControlPointer],y
     tax

@@ -248,7 +248,7 @@ public sealed class S100FrontPanel
             data = (status & Input) != 0 ? processor.Bus.PeekPort((byte)address) : processor.Bus.Peek(address);
         }
 
-        return new(address, data, status, processor.InterruptEnable, Running, processor.IsHeld, processor.IsBusReleased);
+        return new(address, data, status, processor.InterruptEnable, Running, processor.IsHeld || processor.IsWaiting, processor.IsBusReleased);
     }
 
     private void Release(int cycles, int bytes, bool jams)

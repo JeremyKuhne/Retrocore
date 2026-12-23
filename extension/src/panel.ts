@@ -160,6 +160,7 @@ function drawPanel(frame){
         if(panelAsked!==frame.machine){panelAsked=frame.machine;api.postMessage({command:'panelLayout'});}
         return;
     }
+    panelAsked=undefined;
     if(!shown){if(changed)layout();return;}
     frame.panel.lights.forEach((level,index)=>panelLights[index]?.setAttribute('opacity',(level/255)**0.45));
     for(const item of panelSwitches){

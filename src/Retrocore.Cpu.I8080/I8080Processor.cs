@@ -258,8 +258,8 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   <c>DAD</c>'s two internal cycles generate no SYNC (98-153B, p. 2-20, note 8), so they keep its fetch's. RESET leaves the
-    ///   byte until the fetch after it.
+    ///   <c>DAD</c>'s two internal cycles generate no SYNC (98-153B, p. 2-20, note 8), so they keep its fetch's.
+    ///   RESET leaves the last bus cycle's until the fetch after it.
     ///  </para>
     /// </remarks>
     public byte StatusLatch => StatusByte(_state.StatusCycle, _state.StatusOperation);
@@ -337,6 +337,7 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
         _state.Holding = false;
         _state.Cycle = I8080MachineCycle.None;
         _state.Operation = I8080Operation.None;
+        _state.Activity = BusOperation.None;
         _state.Halted = false;
         _state.Status = ProcessorExecutionStatus.Running;
     }

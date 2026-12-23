@@ -222,6 +222,8 @@ public sealed class MachinePanelTests
 
         client.Request("continue", new JsonObject { ["threadId"] = 1 });
         client.Request("retro/panel", new JsonObject { ["switch"] = "run", ["up"] = machine == "altair" });
+        // STOP waits for the next fetch, which a pause could come before.
+        SpinWait.SpinUntil(Waiting, TimeSpan.FromSeconds(30)).Should().BeTrue();
         client.Request("pause", new JsonObject { ["threadId"] = 1 });
         client.Event("stopped").String("reason").Should().Be("pause");
         Waiting().Should().BeTrue();
@@ -229,6 +231,7 @@ public sealed class MachinePanelTests
         // Now RUN, after the debugger lets the machine go on, starts the CPU again.
         client.Request("continue", new JsonObject { ["threadId"] = 1 });
         client.Request("retro/panel", new JsonObject { ["switch"] = "run", ["up"] = machine == "imsai" });
+        SpinWait.SpinUntil(() => !Waiting(), TimeSpan.FromSeconds(30)).Should().BeTrue();
         client.Request("pause", new JsonObject { ["threadId"] = 1 });
         client.Event("stopped").String("reason").Should().Be("pause");
         Waiting().Should().BeFalse();
@@ -314,7 +317,8 @@ public sealed class MachinePanelTests
     }
 
     /// <summary>
-    ///  Turning the machine off, as a new host takes its place, leaves the 16 switches where they were put.
+    ///  Turning the machine off, as a new host takes its place, leaves the 16 switches where they were put, and
+    ///  putting it back as its launch gives it, as the launch has them.
     /// </summary>
     [TestMethod]
     public void TheDesktopsSwitchesStayAsTheMachineIsTurnedOff()
@@ -334,6 +338,10 @@ public sealed class MachinePanelTests
 
             session.Host.Should().NotBeSameAs(running);
             session.Host.TakePanel(new byte[layout.Lights.Count]).Should().Be(1 << 10);
+
+            session.ResetSaved();
+
+            session.Host.TakePanel(new byte[layout.Lights.Count]).Should().Be(0);
         }
         finally
         {

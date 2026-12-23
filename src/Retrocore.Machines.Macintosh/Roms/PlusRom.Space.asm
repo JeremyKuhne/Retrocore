@@ -1218,7 +1218,7 @@ LONG_BITS = 32
 ;; Writes the changed blocks of a volume's extents' file, and the volume's information when that file has changed.
 ;; In: a2 = the volume, a6 = the second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none
-;; Keeps: d1-d7, a0-a7
+;; Keeps: d1-d7, a0-a2, a4-a7
 .proc FlushExtents
     move.l [a7]+,-[a6]
     movem.l d1/a1,-[a6]

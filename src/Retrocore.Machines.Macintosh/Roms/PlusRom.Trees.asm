@@ -522,7 +522,7 @@ TREE_FAILURE = 64
 ;; In: d0 = the file's place in the open files' table, a word, d1 = the record's bytes without the key, a word, a0 = its
 ;;   key, a1 = the record, or 0 for zeros, a6 = the second stack
 ;; Out: d0 = 0, or <ERROR_SAME_RECORD> or another error, zero = set when there is none, d2 = the node that it is in
-;; Keeps: d1, d3-d7, a0-a7
+;; Keeps: d3-d7, a0-a7
 .proc AddTreeRecord
     move.l [AddTreeRecordVector].w,-[a7]
     rts
@@ -1572,6 +1572,8 @@ TREE_FAILURE = 64
     lea [WORK_KEY,a1],a1
     jsr [CopyIndexKey,pc]
     bsr.w GetKeyBytes
+
+    ; The room ends before this, so that it goes over what the second stack has there: D1, which <AddTreeRecord> saved.
     move.l d2,[0,a1,d0.w]
     move.l [a7]+,d2
     rts

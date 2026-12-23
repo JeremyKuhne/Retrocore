@@ -594,7 +594,7 @@ KEY_ROUNDING = 1
 ;; Writes a record of the catalog after its caller has changed it in the cache's buffer, where <FindInCatalog> found it.
 ;; In: d2 = where it is, a2 = the volume, a6 = the second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none
-;; Keeps: d1-d7, a0-a7
+;; Keeps: d1-d7, a0-a3, a5-a7
 .proc UpdateInCatalog
     move.l [a7]+,-[a6]
     movem.l d1-d2/a0-a1,-[a6]
@@ -681,7 +681,7 @@ KEY_ROUNDING = 1
 ;; Writes the changed blocks of a volume's catalog, and the volume's information when the catalog has grown.
 ;; In: a2 = the volume, a6 = the second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none
-;; Keeps: d1-d7, a0-a7
+;; Keeps: d1-d7, a0-a2, a4-a7
 .proc FlushCatalog
     move.l [a7]+,-[a6]
     movem.l d1/a1,-[a6]

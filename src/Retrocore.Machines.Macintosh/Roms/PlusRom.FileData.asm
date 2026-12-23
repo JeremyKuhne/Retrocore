@@ -466,7 +466,7 @@ FORK_BYTES = 10
 ;; time go to its record in the catalog or its entry in a flat volume's directory.
 ;; In: d1 = the open file, a word, a1 = the open files' table, a2 = the volume, a6 = the second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none
-;; Keeps: d1-d7, a0-a7
+;; Keeps: d1-d5, d7, a0-a7
 .proc FlushOpenFile
     move.l [a7]+,-[a6]
     movem.l d1-d3/a0-a5,-[a6]

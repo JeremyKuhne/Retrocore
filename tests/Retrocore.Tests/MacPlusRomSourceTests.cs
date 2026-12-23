@@ -6,6 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Hosting;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media;
+using Retrocore.Media.Volumes;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
@@ -313,15 +314,11 @@ public sealed class MacPlusRomSourceTests
     [DataRow("system-6.0.8-system-tools.img", "System Tools", 11)]
     public void VolumesKeepWhatTheirSourceSays(string disk, string name, int files)
     {
-        const uint Program = 0x6_0000;
-        const uint Block = 0x6_0100;
-        const uint Name = 0x6_0200;
-        const int HierarchicalCall = 0x0200;
         string[] names =
         [
             "FindInQueue", "FindVolume", "FindVolumeInDrive", "MarkVolumeChanged", "DateVolume",
             "MarkInformationChanged", "ForgetCacheBlocks", "FindDrive", "FlushCaches", "FlushVolume",
-            "FlushVolumeFiles", "CheckOwnVolume", "FindCallVolume", "FindVolumeByNumber", "SetUpSearch",
+            "FlushVolumeFiles", "MakeCache", "CheckOwnVolume", "FindCallVolume", "FindVolumeByNumber", "SetUpSearch",
             "AddSearchDirectory", "SplitVolumeName", "SetVolumeName", "CheckVolumeWritable",
             "CopyVolumeName", "SetDefaultDirectory", "SetWorkingDirectory"
         ];
@@ -329,7 +326,7 @@ public sealed class MacPlusRomSourceTests
         string[] flatNames = ["DisposeMap", "CheckFlatFork", "FlushFlatVolume", "RemoveVolume"];
         string[] hierarchicalNames =
         [
-            "DivideUp", "FindVolumeOfDirectory", "WriteVolumeInformation", "CheckExtents", "TakeFileEntry",
+            "OpenTree", "MarkExtents", "CountFreeBlocks", "DivideUp", "FindVolumeOfDirectory", "WriteVolumeInformation", "CheckExtents", "TakeFileEntry",
             "OpenVolumeTree", "MakeWorkingDirectory", "FindWorkingDirectory", "ReportOwner",
             "ReportDirectory", "CheckDirectoryNumber"
         ];
@@ -357,130 +354,443 @@ public sealed class MacPlusRomSourceTests
         }
 
         checker.RunTo("GetOSEvent::Done");
-        uint volume = Long(0x358);
+        MacFileCalls calls = new(machine, checker);
+        uint volume = calls.Long(0x358);
         int kind = isFlat ? 0xD2D7 : 0x4244;
-        Word(volume + 8).Should().Be((ushort)kind);
-        Word(volume + 18).Should().Be(3, "the next number and a count were put right");
-        (isFlat ? Word(volume + 20) : Long(volume + 114)).Should().Be((uint)files);
-        Long(volume + 38).Should().Be(next);
+        calls.Word(volume + 8).Should().Be((ushort)kind);
+        calls.Word(volume + 18).Should().Be(3, "the next number and a count were put right");
+        (isFlat ? calls.Word(volume + 20) : calls.Long(volume + 114)).Should().Be((uint)files);
+        calls.Long(volume + 38).Should().Be(next);
 
         // What the calls tell about the volume: by its place in the queue, and as the default one.
-        Bytes(Block + 28, 0, 1);
-        Call(HierarchicalCall | 0xA007).Should().Be(0);
-        Text(Name).Should().Be(name);
-        Word(Block + 22).Should().Be(0xFFFF);
-        Word(Block + 64).Should().Be((ushort)kind);
-        Word(Block + 66).Should().Be(1);
-        Long(Block + 82).Should().Be((uint)files);
-        Bytes(Block + 22, 0, 1);
-        Call(0xA015).Should().Be(0);
-        Call(0xA014).Should().Be(0);
-        Word(Block + 22).Should().Be(0xFFFF);
+        calls.Bytes(MacFileCalls.Block + 28, 0, 1);
+        calls.Call(MacFileCalls.Hierarchical | 0xA007).Should().Be(0);
+        calls.Text(MacFileCalls.Name).Should().Be(name);
+        calls.Word(MacFileCalls.Block + 22).Should().Be(0xFFFF);
+        calls.Word(MacFileCalls.Block + 64).Should().Be((ushort)kind);
+        calls.Word(MacFileCalls.Block + 66).Should().Be(1);
+        calls.Long(MacFileCalls.Block + 82).Should().Be((uint)files);
+        calls.Bytes(MacFileCalls.Block + 22, 0, 1);
+        calls.Call(0xA015).Should().Be(0);
+        calls.Call(0xA014).Should().Be(0);
+        calls.Word(MacFileCalls.Block + 22).Should().Be(0xFFFF);
 
         if (!isFlat)
         {
             // A working directory with an owner, by its number and as the owner's first, and as the default directory.
-            SetName("System Folder");
-            Bytes(Block + 28, 1, 2, 3, 4);
-            Bytes(Block + 48, 0, 0, 0, 0);
-            Call(0xA260, selector: 1).Should().Be(0);
-            ushort number = Word(Block + 22);
+            calls.SetName("System Folder");
+            calls.Bytes(MacFileCalls.Block + 28, 1, 2, 3, 4);
+            calls.Bytes(MacFileCalls.Block + 48, 0, 0, 0, 0);
+            calls.Call(0xA260, selector: 1).Should().Be(0);
+            ushort number = calls.Word(MacFileCalls.Block + 22);
             number.Should().BeInRange(0x8021, 0x9000);
-            Bytes(Block + 26, 0, 0, 0, 0, 0, 0);
-            Call(0xA260, selector: 7).Should().Be(0);
-            Text(Name).Should().Be(name);
-            Long(Block + 28).Should().Be(0x0102_0304);
-            Word(Block + 32).Should().Be(0xFFFF);
-            uint directory = Long(Block + 48);
+            calls.Bytes(MacFileCalls.Block + 26, 0, 0, 0, 0, 0, 0);
+            calls.Call(0xA260, selector: 7).Should().Be(0);
+            calls.Text(MacFileCalls.Name).Should().Be(name);
+            calls.Long(MacFileCalls.Block + 28).Should().Be(0x0102_0304);
+            calls.Word(MacFileCalls.Block + 32).Should().Be(0xFFFF);
+            uint directory = calls.Long(MacFileCalls.Block + 48);
             directory.Should().BeInRange(16, next);
-            Bytes(Block + 22, 0, 0, 0, 0, 0, 1);
-            Bytes(Block + 48, 0, 0, 0, 0);
-            Call(0xA260, selector: 7).Should().Be(0);
-            Word(Block + 22).Should().Be(number);
-            Long(Block + 48).Should().Be(directory);
+            calls.Bytes(MacFileCalls.Block + 22, 0, 0, 0, 0, 0, 1);
+            calls.Bytes(MacFileCalls.Block + 48, 0, 0, 0, 0);
+            calls.Call(0xA260, selector: 7).Should().Be(0);
+            calls.Word(MacFileCalls.Block + 22).Should().Be(number);
+            calls.Long(MacFileCalls.Block + 48).Should().Be(directory);
 
-            SetName("");
-            Call(0xA015).Should().Be(0);
-            Call(HierarchicalCall | 0xA014).Should().Be(0);
-            Word(Block + 22).Should().Be(number);
-            Long(Block + 48).Should().Be(directory);
-            Call(0xA260, selector: 2).Should().Be(0);
-            Bytes(Block + 26, 0, 0);
-            Call(0xA260, selector: 7).Should().Be(-35, "the working directory is gone");
+            calls.SetName("");
+            calls.Call(0xA015).Should().Be(0);
+            calls.Call(MacFileCalls.Hierarchical | 0xA014).Should().Be(0);
+            calls.Word(MacFileCalls.Block + 22).Should().Be(number);
+            calls.Long(MacFileCalls.Block + 48).Should().Be(directory);
+            calls.Call(0xA260, selector: 2).Should().Be(0);
+            calls.Bytes(MacFileCalls.Block + 26, 0, 0);
+            calls.Call(0xA260, selector: 7).Should().Be(-35, "the working directory is gone");
         }
 
-        SetName(name + ":");
-        Call(0xA015).Should().Be(0);
-        Bytes(Block + 28, 0, 0);
-        Bytes(Block + 22, 0, 1);
-        Call(HierarchicalCall | 0xA007).Should().Be(0);
-        SetName("Renamed:x");
-        Call(0xA260, selector: 11).Should().Be(0);
-        Text(volume + 44).Should().Be("Renamed");
-        SetName("");
-        Call(0xA013).Should().Be(0);
+        calls.SetName(name + ":");
+        calls.Call(0xA015).Should().Be(0);
+        calls.Bytes(MacFileCalls.Block + 28, 0, 0);
+        calls.Bytes(MacFileCalls.Block + 22, 0, 1);
+        calls.Call(MacFileCalls.Hierarchical | 0xA007).Should().Be(0);
+        calls.SetName("Renamed:x");
+        calls.Call(0xA260, selector: 11).Should().Be(0);
+        calls.Text(volume + 44).Should().Be("Renamed");
+        calls.SetName("");
+        calls.Call(0xA013).Should().Be(0);
 
         // Offline, and back as the same volume. The volume's drive is 0 and the driver's number tells which it was.
-        Bytes(Block + 22, 0, 1);
-        Call(0xA00F).Should().Be(-55);
-        Call(0xA035).Should().Be(0);
-        Long(volume + 72).Should().Be(0x0000_FFFF);
+        calls.Bytes(MacFileCalls.Block + 22, 0, 1);
+        calls.Call(0xA00F).Should().Be(-55);
+        calls.Call(0xA035).Should().Be(0);
+        calls.Long(volume + 72).Should().Be(0x0000_FFFF);
         machine.Bus.Drives.Internal.Disk.Should().NotBeNull();
-        Call(0xA00F).Should().Be(0);
-        Long(0x358).Should().Be(volume);
-        Long(volume + 72).Should().Be(0x0001_FFFB);
+        calls.Call(0xA00F).Should().Be(0);
+        calls.Long(0x358).Should().Be(volume);
+        calls.Long(volume + 72).Should().Be(0x0001_FFFB);
 
         // The same with the disk out, which has the name by then.
-        Bytes(Block + 22, 0, 1);
-        Call(0xA017).Should().Be(0);
-        Long(volume + 72).Should().Be(1);
+        calls.Bytes(MacFileCalls.Block + 22, 0, 1);
+        calls.Call(0xA017).Should().Be(0);
+        calls.Long(volume + 72).Should().Be(1);
         machine.Bus.Drives.Internal.Disk.Should().BeNull();
         DiskCopyImage ejected = (DiskCopyImage)machine.Bus.Drives.Internal.TakeEjected().Single().Medium;
         Encoding.ASCII.GetString(ejected.Data.Slice(1024 + 37, 7)).Should().Be("Renamed");
         ejected.Data[1024 + 10].Should().Be(isFlat ? (byte)0 : (byte)1, "it was left well");
         machine.Bus.Drives.Internal.Insert(ejected);
-        Call(0xA00F).Should().Be(0);
-        Long(0x358).Should().Be(volume);
-        Long(volume + 72).Should().Be(0x0001_FFFB);
-        Word(volume + 18).Should().Be(0, "nothing had to be put right");
+        calls.Call(0xA00F).Should().Be(0);
+        calls.Long(0x358).Should().Be(volume);
+        calls.Long(volume + 72).Should().Be(0x0001_FFFB);
+        calls.Word(volume + 18).Should().Be(0, "nothing had to be put right");
 
         // System 6.0.8 doesn't unmount the disk with its own file.
-        Bytes(Block + 22, 0, 1);
-        Call(0xA00E).Should().Be(isFlat ? 0 : -47);
-        Long(0x358).Should().Be(isFlat ? 0 : volume);
+        calls.Bytes(MacFileCalls.Block + 22, 0, 1);
+        calls.Call(0xA00E).Should().Be(isFlat ? 0 : -47);
+        calls.Long(0x358).Should().Be(isFlat ? 0 : volume);
         checker.Returned.Should().BeEquivalentTo(names);
+    }
 
-        void Bytes(uint address, params ReadOnlySpan<byte> bytes) => bytes.CopyTo(machine.Bus.Ram[(int)address..]);
+    /// <summary>
+    ///  The File Manager's files do what the source says, on a flat and on a hierarchical disk: files are made, written,
+    ///  read, renamed, moved and deleted, many at once and in many pieces, and the disk is as it was at the end. Each
+    ///  routine keeps what the source says all the while.
+    /// </summary>
+    /// <param name="disk">The disk that the machine starts from.</param>
+    [TestMethod]
+    [DataRow("system-1.1.img")]
+    [DataRow("system-tools-2.0.img")]
+    public void FilesKeepWhatTheirSourceSays(string disk)
+    {
+        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
+        DiskCopyImage image = MacRoms.LoadDiskOrSkip(disk);
+        bool isFlat = image.Data[1024] == 0xD2;
+        string[] modules = ["Files", "FileData", "Space", "Catalog", "Trees", "Caches"];
 
-        void SetName(string text)
+        // GetBlock first goes back into the routine that called it, so its return isn't where a call's is.
+        Dictionary<string, int> routines = modules.SelectMany(RoutinesWithKeeps).Except(["GetBlock"]).ToDictionary(name => name, _ => 7);
+        AssemblyResult assembled = Assemble();
+        MacRomContractChecker checker = new(machine, assembled, routines);
+        machine.Bus.Drives.Internal.Insert(DiskCopyImage.Create("", image.Data.ToArray(), [], image.FormatByte));
+        machine.Run(45 * MacintoshMachine.ClocksPerSecond);
+        checker.RunTo("GetOSEvent::Done");
+        MacFileCalls calls = new(machine, checker);
+        uint volume = calls.Long(0x358);
+
+        // The System has its own versions of these two.
+        if (!isFlat)
         {
-            machine.Bus.Ram[(int)Name] = (byte)text.Length;
-            Encoding.ASCII.GetBytes(text, machine.Bus.Ram[((int)Name + 1)..]);
+            foreach (string name in (string[])["FindBlocks", "TakeCatalogWork"])
+            {
+                uint vector = (uint)assembled.Symbols[$"{name}Vector"];
+                uint routine = (uint)assembled.Symbols[$"{name}::Routine"];
+                calls.Long(vector).Should().NotBe(routine);
+                calls.SetLong(vector, routine);
+            }
         }
 
-        uint Long(uint address) => BinaryPrimitives.ReadUInt32BigEndian(machine.Bus.Ram[(int)address..]);
+        // The hierarchical disk has little room, so one of its own files goes.
+        if (!isFlat) { Delete("TeachText").Should().Be(0); }
 
-        ushort Word(uint address) => BinaryPrimitives.ReadUInt16BigEndian(machine.Bus.Ram[(int)address..]);
+        ushort free = calls.Word(volume + 42);
+        ushort catalog = calls.Word(volume + 162);
+        const uint Text = 0x6_1000;
+        const uint Copy = 0x6_4000;
+        byte[] text = new byte[3000];
+        for (int index = 0; index < text.Length; index++) { text[index] = (byte)(index * 7 + index / 256); }
 
-        string Text(uint address) =>
-            Encoding.ASCII.GetString(machine.Bus.Ram.Slice((int)address + 1, machine.Bus.Ram[(int)address]));
+        text.CopyTo(machine.Bus.Ram[(int)Text..]);
 
-        // Makes a File Manager call with the parameter block, and gives its result.
-        int Call(int trap, uint selector = 0)
+        // A file that is made, opened and written.
+        Create("First file").Should().Be(0);
+        Create("First file").Should().Be(-48, "there is one");
+        calls.SetName("No such file");
+        calls.Call(0xA000).Should().Be(-43);
+        ushort file = Open("First file", 3);
+        Transfer(0xA003, Text, 3000, 0, 0).Should().Be(0);
+        calls.Long(MacFileCalls.Block + 40).Should().Be(3000);
+        calls.Call(0xA018).Should().Be(0);
+        calls.Long(MacFileCalls.Block + 46).Should().Be(3000);
+
+        // Reading from the start, comparing, up to a character, and at the end.
+        Transfer(0xA002, Copy, 2000, 1, 100).Should().Be(0);
+        machine.Bus.Ram.Slice((int)Copy, 2000).SequenceEqual(text.AsSpan(100, 2000)).Should().BeTrue();
+        Transfer(0xA002, Copy, 2000, 0x41, 100).Should().Be(0);
+        machine.Bus.Ram[(int)Copy + 1999]++;
+        Transfer(0xA002, Copy, 2000, 0x41, 100).Should().Be(-36);
+        Transfer(0xA002, Copy, 2000, (text[20] << 8) | 0x81, 5).Should().Be(0);
+        calls.Long(MacFileCalls.Block + 40).Should().Be(16);
+        Transfer(0xA002, Copy, 100, 2, -10).Should().Be(-39);
+        calls.Long(MacFileCalls.Block + 40).Should().Be(10);
+        Transfer(0xA044, 0, 0, 1, -1).Should().Be(-40);
+
+        // Shorter, and with more room.
+        calls.SetLong(MacFileCalls.Block + 28, 1200);
+        calls.Call(0xA012).Should().Be(0);
+        calls.SetLong(MacFileCalls.Block + 28, 0);
+        calls.Call(0xA011).Should().Be(0);
+        calls.Long(MacFileCalls.Block + 28).Should().Be(1200);
+        calls.SetLong(MacFileCalls.Block + 36, 5000);
+        calls.Call(0xA010).Should().Be(0);
+        calls.Long(MacFileCalls.Block + 40).Should().BeGreaterThanOrEqualTo(5000);
+        calls.Call(0xA045).Should().Be(0);
+
+        // Opened again only to be read, and its resource fork.
+        calls.Bytes(MacFileCalls.Block + 26, 0, 3);
+        calls.SetName("First file");
+        calls.Call(0xA000).Should().Be(-49);
+        ushort reader = Open("First file", 1);
+        Transfer(0xA003, Text, 10, 1, 0).Should().Be(-61);
+        Transfer(0xA002, Copy, 1200, 1, 0).Should().Be(0);
+        Close(reader).Should().Be(0);
+        ushort resources = Open("First file", 3, 0xA00A);
+        Transfer(0xA003, Text, 700, 0, 0).Should().Be(0);
+        Close(resources).Should().Be(0);
+        Close(file).Should().Be(0);
+        Close(file).Should().Be(-38);
+
+        // What the disk has about it, and its lock.
+        FileInformation("First file").Should().Be(0);
+        calls.Long(MacFileCalls.Block + 54).Should().Be(1200);
+        calls.Long(MacFileCalls.Block + 64).Should().Be(700);
+        calls.Bytes(MacFileCalls.Block + 32, "TESTretr"u8);
+        calls.Call(0xA00D).Should().Be(0);
+        FileInformation("First file").Should().Be(0);
+        calls.Long(MacFileCalls.Block + 32).Should().Be(0x5445_5354);
+        calls.Call(0xA041).Should().Be(0);
+        calls.Call(0xA009).Should().Be(-45);
+        calls.Call(0xA042).Should().Be(0);
+        Rename("First file", "first File").Should().Be(0);
+        Rename("First file", "Another").Should().Be(0);
+        FileInformation("First file").Should().Be(-43);
+        FileInformation("Another").Should().Be(0);
+
+        if (!isFlat) { UseDirectories(); }
+
+        // Two files that grow in turns, so that they are in many pieces.
+        foreach (string name in (string[])["Left", "Right"])
         {
-            Span<byte> program = machine.Bus.Ram.Slice((int)Program, 6);
-            BinaryPrimitives.WriteUInt16BigEndian(program, (ushort)trap);
-            BinaryPrimitives.WriteUInt16BigEndian(program[2..], 0x60FE);
-            BinaryPrimitives.WriteUInt32BigEndian(machine.Bus.Ram[(int)(Block + 18)..], Name);
-            machine.Processor.Registers = machine.Processor.Registers with
-            {
-                D0 = selector,
-                A0 = Block,
-                ProgramCounter = Program
-            };
+            Create(name).Should().Be(0);
+        }
 
-            checker.RunTo(Program + 2);
-            return (short)machine.Processor.Registers.D0;
+        ushort left = Open("Left", 3), right = Open("Right", 3);
+        for (int round = 0; round < 8; round++)
+        {
+            foreach (ushort growing in (ushort[])[left, right])
+            {
+                calls.SetWord(MacFileCalls.Block + 24, growing);
+                Transfer(0xA003, Text + (uint)round, 2048, 2, 0).Should().Be(0);
+            }
+        }
+
+        calls.SetWord(MacFileCalls.Block + 24, left);
+        for (int round = 0; round < 8; round++)
+        {
+            Transfer(0xA002, Copy, 2048, 1, round * 2048).Should().Be(0);
+            machine.Bus.Ram.Slice((int)Copy, 2048).SequenceEqual(text.AsSpan(round, 2048)).Should().BeTrue();
+        }
+
+        calls.SetLong(MacFileCalls.Block + 28, 9 * 1024);
+        calls.Call(0xA012).Should().Be(0);
+        Close(left).Should().Be(0);
+        Close(right).Should().Be(0);
+
+        Delete("Left").Should().Be(0);
+        Delete("Right").Should().Be(0);
+
+        // More files than a few nodes of the catalog have room for, and the volume's directory after them.
+        int many = isFlat ? 12 : 45;
+        for (int index = 0; index < many; index++)
+        {
+            Create($"One of many files {index * 37 % many:D2}").Should().Be(0);
+        }
+
+        List<string> listed = [];
+        for (int index = 1; ; index++)
+        {
+            calls.SetWord(MacFileCalls.Block + 28, index);
+            if (calls.Call(0xA00C) != 0) { break; }
+            listed.Add(calls.Text(MacFileCalls.Name));
+        }
+
+        listed.Count(name => name.StartsWith("One of many files ", StringComparison.Ordinal)).Should().Be(many);
+        for (int index = 0; index < many; index++)
+        {
+            Delete($"One of many files {index * 23 % many:D2}").Should().Be(0);
+        }
+
+        Delete("Another").Should().Be(0);
+
+        // All blocks are free again, but for those that the catalog has grown by.
+        int grown = isFlat ? 0 : calls.Word(volume + 162) - catalog;
+        calls.Word(volume + 42).Should().Be((ushort)(free - grown));
+        checker.Running.Should().Be(0);
+
+        // One more file, with a buffer of its own, on the disk as this project's own reader sees it.
+        Create("Last").Should().Be(0);
+        file = Open("Last", 3, buffer: 0x6_0400);
+        Transfer(0xA003, Text, 3000, 0, 0).Should().Be(0);
+        Close(file).Should().Be(0);
+        calls.Bytes(MacFileCalls.Block + 22, 0, 1);
+        calls.SetName("");
+        calls.Call(0xA017).Should().Be(0);
+        DiskCopyImage ejected = (DiskCopyImage)machine.Bus.Drives.Internal.TakeEjected().Single().Medium;
+        IMediaVolume read = MediaRecognizer.Read(ejected.Data.ToArray(), "img").Single().Volumes.Single();
+        read.Problems.Should().BeEmpty();
+        read.Read("Last").Should().Equal(text);
+        // What only the other kind of volume uses, and what only the start does.
+        string[] others = isFlat
+            ?
+            [
+                .. RoutinesWithKeeps("Catalog"), .. RoutinesWithKeeps("Trees"), "PushName", "PopName", "FirstDirectoryEntry",
+                "NextDirectoryEntry", "FirstVolumeDirectory", "NextVolumeDirectory", "CheckDirectoryUnused",
+                "GetVolumeBlock", "FindIndexedFile", "GrowFileInOne", "AllocateBits", "FreeBits", "MarkExtents",
+                "CountFreeBlocks", "GetBits", "GetNextBit", "SkipUsedBits", "GetNextLong", "GetMapBlock",
+                "FreeFileExtents", "AddExtents", "CompareExtentKeys", "FindExtentBlocks", "SetFileSpace",
+                "TakeExtentWork", "FlushExtents", "FindExtent", "FindInExtents", "StoreExtents", "MakeCache",
+                "ReleaseCacheBlock"
+            ]
+            :
+            [
+                "FlushVolumeCatalog", "FindListRoom", "NextFlatEntry", "GetFlatEntryBytes", "RemoveFlatEntry",
+                "SetListBlock", "FindFlatFile", "FirstDirectoryBlock", "NextDirectoryBlock", "GetDirectoryBlock",
+                "GetVolumeBlock", "GetVolumeBlockToWrite", "GetNextAllocationBlock", "GrowFlatFile", "FindFreeRun",
+                "SetNextAllocationBlock", "FreeBlockChain", "MarkExtents", "CountFreeBlocks", "OpenTree", "MakeCache"
+            ];
+
+        routines.Keys.Except(checker.Returned).Should().BeEquivalentTo(others);
+
+        void UseDirectories()
+        {
+            calls.SetName("Folder");
+            calls.SetLong(MacFileCalls.Block + 48, 0);
+            calls.Call(0xA260, selector: 6).Should().Be(0);
+            uint folder = calls.Long(MacFileCalls.Block + 48);
+            calls.SetText(0x6_0300, "Folder");
+            Move("Another", 0).Should().Be(0);
+            FileInformation("Another").Should().Be(-43);
+            FileInformation(":Folder:Another").Should().Be(0);
+            Delete("Folder").Should().Be(-47);
+            Move("Folder", folder).Should().Be(-122);
+
+            // What the catalog has about the directory, by its number and by the place in it.
+            calls.SetName("");
+            calls.SetLong(MacFileCalls.Block + 48, folder);
+            calls.Bytes(MacFileCalls.Block + 28, 0xFF, 0xFF);
+            calls.Call(0xA260, selector: 9).Should().Be(0);
+            calls.Text(MacFileCalls.Name).Should().Be("Folder");
+            calls.Word(MacFileCalls.Block + 52).Should().Be(1);
+            calls.Long(MacFileCalls.Block + 100).Should().Be(2);
+            calls.SetLong(MacFileCalls.Block + 48, 0);
+            calls.Call(0xA260, selector: 10).Should().Be(0);
+            calls.SetLong(MacFileCalls.Block + 48, folder);
+            calls.Bytes(MacFileCalls.Block + 28, 0, 1);
+            calls.Call(0xA260, selector: 9).Should().Be(0);
+            calls.Text(MacFileCalls.Name).Should().Be("Another");
+
+            // An open file's information, in one piece, and a range that isn't locked on a disk of the ROM's own.
+            ushort opened = Open(":Folder:Another", 3);
+            calls.Bytes(MacFileCalls.Block + 28, 0, 0);
+            calls.Call(0xA260, selector: 8).Should().Be(0);
+            calls.Text(MacFileCalls.Name).Should().Be("Another");
+            calls.Long(MacFileCalls.Block + 58).Should().Be(folder);
+            calls.Bytes(MacFileCalls.Block + 28, 0, 1);
+            calls.Call(0xA260, selector: 8).Should().Be(0);
+            calls.SetLong(MacFileCalls.Block + 36, 4096);
+            calls.SetWord(MacFileCalls.Block + 24, opened);
+            calls.Call(MacFileCalls.Hierarchical | 0xA010).Should().Be(0);
+            calls.Call(0xA260, selector: 16).Should().Be(0);
+            Close(opened).Should().Be(0);
+
+            // Back, and the directory goes.
+            calls.SetLong(MacFileCalls.Block + 36, 2);
+            calls.SetLong(MacFileCalls.Block + 28, 0);
+            calls.SetName(":Folder:Another");
+            calls.SetLong(MacFileCalls.Block + 48, 0);
+            calls.Call(0xA260, selector: 5).Should().Be(0);
+            FileInformation("Another").Should().Be(0);
+            Rename("Folder", "New folder").Should().Be(0);
+            Delete("New folder").Should().Be(0);
+        }
+
+        // Moves something from the root to the directory whose name is at $60300 and whose parent is given, or 0.
+        int Move(string name, uint parent)
+        {
+            calls.SetName(name);
+            calls.SetLong(MacFileCalls.Block + 28, parent == 0 ? 0x6_0300u : 0);
+            calls.SetLong(MacFileCalls.Block + 36, parent);
+            calls.SetLong(MacFileCalls.Block + 48, 0);
+            return calls.Call(0xA260, selector: 5);
+        }
+
+        int Transfer(int trap, uint buffer, int count, int mode, int position)
+        {
+            calls.SetLong(MacFileCalls.Block + 32, buffer);
+            calls.SetLong(MacFileCalls.Block + 36, (uint)count);
+            calls.SetWord(MacFileCalls.Block + 44, mode);
+            calls.SetLong(MacFileCalls.Block + 46, (uint)position);
+            return calls.Call(trap);
+        }
+
+        ushort Open(string name, byte permission, int trap = 0xA000, uint buffer = 0)
+        {
+            calls.SetName(name);
+            calls.Bytes(MacFileCalls.Block + 22, 0, 1, 0, 0, 0, permission);
+            calls.SetLong(MacFileCalls.Block + 28, buffer);
+            calls.Call(trap).Should().Be(0);
+            return calls.Word(MacFileCalls.Block + 24);
+        }
+
+        int Create(string name)
+        {
+            calls.SetName(name);
+            calls.Bytes(MacFileCalls.Block + 22, 0, 1, 0, 0, 0, 0);
+            return calls.Call(0xA008);
+        }
+
+        int Close(ushort reference)
+        {
+            calls.SetWord(MacFileCalls.Block + 24, reference);
+            return calls.Call(0xA001);
+        }
+
+        int FileInformation(string name)
+        {
+            calls.SetName(name);
+            calls.Bytes(MacFileCalls.Block + 22, 0, 1, 0, 0, 0, 0, 0, 0);
+            return calls.Call(0xA00C);
+        }
+
+        int Rename(string name, string newName)
+        {
+            calls.SetName(name);
+            calls.SetText(0x6_0300, newName);
+            calls.SetLong(MacFileCalls.Block + 28, 0x6_0300);
+            return calls.Call(0xA00B);
+        }
+
+        int Delete(string name)
+        {
+            calls.SetName(name);
+            calls.Bytes(MacFileCalls.Block + 22, 0, 1, 0, 0, 0, 0);
+            return calls.Call(0xA009);
+        }
+
+    }
+
+    // The routines of a module whose documentation has a Keeps section.
+    private static IEnumerable<string> RoutinesWithKeeps(string module)
+    {
+        bool keeps = false;
+        foreach (string line in File.ReadLines(Path.Join(SourceFolder, $"PlusRom.{module}.asm")))
+        {
+            if (line.StartsWith(";; Keeps:", StringComparison.Ordinal))
+            {
+                keeps = true;
+            }
+            else if (line.StartsWith(".proc ", StringComparison.Ordinal))
+            {
+                if (keeps) { yield return line[6..]; }
+                keeps = false;
+            }
         }
     }
 

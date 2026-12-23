@@ -46,6 +46,9 @@ OPEN_TO_READ = 1
 ;; Of <IoParam::PERMISSION>, set when others may write the file at the same time.
 OPEN_SHARED_BIT = 2
 
+;; Of <FileParam::ATTRIBUTES>, the bits that tell which of a file's forks are open.
+FORK_OPEN_BITS = 1 << FILE_OPEN_BIT | 1 << DATA_FORK_OPEN_BIT | 1 << RESOURCE_FORK_OPEN_BIT
+
 ;; What <CheckOpenPermission> has in D3 of <OpenFileEntry::FLAGS>, a word, is that many bits further up.
 FLAGS_SHIFT = 8
 
@@ -236,10 +239,12 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
     movea.l [IoParam::MISCELLANEOUS,a0],a4
     move.l a4,d0
     beq SetBuffer
+
+    ; The program's own buffer starts with the last 10 bytes of a <CacheBuffer>. It is free.
     clr.l [a4]+
     clr.l [a4]+
     clr.w [a4]
-    bset #5,[a4]
+    bset #BUFFER_FREE_BIT,[a4]
     addq.w #2,a4
     SetBuffer:
     move.l a4,[a3]+
@@ -1065,7 +1070,7 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
 ;; Gives a flat volume's file another name, for <RenameFile>: takes its entry out and puts it where there is room, as
 ;; the names' lengths can differ.
 ;; In: d2 = the old name's length, a word, a0 = the parameter block, a2 = the volume, a4 = the old name's characters,
-;;   <NewName> = the new one's
+;;   and the new one's in <NewName>
 ;; Out: d0 = 0, or an error, which <IoParam::RESULT> has too
 .proc RenameFlatFile
     move.l a0,-[a7]
@@ -1336,7 +1341,8 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
     ;; Finds a name on a volume.
     ;; In: d2 = the name's length, a word, d6 = the number of the directory to start in, d7 = where in the catalog it
     ;;   is, or 0, a0 = the parameter block, a2 = the volume, a4 = the name's characters, a6 = the second stack
-    ;; Out: as <FindFile>
+    ;; Out: d0 = 0, or an error, zero = set when there is none, d2 = what is left of the name, its length, a5 = what the
+    ;;   catalog has about it, a <CatalogRecord>, or a flat volume's directory's block
     FindName:
     bsr.w CheckOnline
     bne Return
@@ -1651,7 +1657,7 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
     ;; Tells whether the file is open, and for an open one its length now.
     ;; In: a0 = the parameter block, a2 = the volume, a5 = the file
     TellOpen:
-    andi.b #~(1 << FILE_OPEN_BIT | 1 << DATA_FORK_OPEN_BIT | 1 << RESOURCE_FORK_OPEN_BIT) & $FF,[FileParam::ATTRIBUTES,a0]
+    andi.b #~FORK_OPEN_BITS & $FF,[FileParam::ATTRIBUTES,a0]
     clr.w [IoParam::REFERENCE,a0]
     move.l [FileRecord::FILE,a5],d2
     bsr.w IsHierarchical

@@ -494,7 +494,8 @@ EXTENTS_BYTES = 12
     ;; The file's volume, a <MountedVolume>.
     ;; Also: fcbVPtr (INSIDEMAC4)
     VOLUME = 20
-    ;; What the program gave for the file's buffer, after its first 10 bytes, or 0. The ROM doesn't use it.
+    ;; The block in the file's own buffer, which the program gave, after the first 10 bytes there, or 0: see
+    ;; <GetFileBuffer>.
     ;; Also: fcbBfAdr (INSIDEMAC4)
     BUFFER = 24
     ;; The block of a flat volume's directory that has the file: a word.

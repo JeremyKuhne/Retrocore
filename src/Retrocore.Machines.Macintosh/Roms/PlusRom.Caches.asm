@@ -4,7 +4,9 @@
 ;; The File Manager keeps blocks of the disks in three caches: <VolumeCache> or a volume's own <MountedVolume::CACHE>
 ;; for files and directories, <CatalogCache> for the trees of hierarchical volumes and <BitmapCache> for their bit maps.
 ;; A cache is a <Cache> and its buffers, which are linked in a ring from the one that was used last on. Each buffer is a
-;; <CacheBuffer> and a block. A file can also have a buffer of its own, <OpenFileEntry::BUFFER>, which isn't in a ring.
+;; <CacheBuffer> and a block. A file can also have a buffer of its own, <OpenFileEntry::BUFFER>, which the program gives
+;; when it opens the file. That one isn't in a ring, and only has the end of a <CacheBuffer>, from
+;; <CacheBuffer::DISK_BLOCK> on.
 ;;
 ;; All reading and writing goes through <TransferBlocks>. When a call doesn't wait, that goes back to the program while
 ;; the disk's driver works, and the driver's completion goes on with the call. That is why the File Manager's routines
@@ -750,7 +752,7 @@ TRANSFER_BIT = 7
     bra WriteBuffer::Transfer
 .endproc
 
-;; Writes a buffer's block to the disk, for a file's own buffer, which has neither volume nor file.
+;; Writes a buffer's block to the disk, for a file's own buffer, which doesn't tell the volume or the file.
 ;; In: d1 = the open file, a word, a2 = the volume, a4 = the <CacheBuffer>, a6 = the second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none
 ;; Keeps: d1-d7, a0-a7
@@ -797,8 +799,7 @@ TRANSFER_BIT = 7
 ;; In: d1 = 0 to read, or nonzero to write, a byte, a0 = the driver's parameter block, a6 = the second stack, with the
 ;;   caller's return address, D1 to D7 and A0 to A5
 ;; Out: d0 = 0, or <ERROR_NO_DISK>, or <ERROR_IO> for another error, which <DiskError> gets, zero = set when there is
-;;   none
-;; Keeps: d1-d7, a0-a7
+;;   none, d1-d7, a0-a5 = what the second stack had
 .proc TransferBlocks
     move.l [TransferBlocksVector].w,-[a7]
     rts

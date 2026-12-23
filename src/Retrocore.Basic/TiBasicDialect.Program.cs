@@ -6,7 +6,7 @@ using System.Buffers.Binary;
 
 namespace Retrocore.Basic;
 
-internal sealed partial class TiBasicDialect
+internal partial class TiBasicDialect
 {
     /// <summary>
     ///  StringTop: the strings' first address, the highest (2 bytes).
@@ -43,6 +43,11 @@ internal sealed partial class TiBasicDialect
     ///  DataPointer: the next DATA item (2 bytes).
     /// </summary>
     internal const int DataPointer = 0x8334;
+
+    /// <summary>
+    ///  In Extended BASIC, the first of the program's subprograms, or 0 (2 bytes).
+    /// </summary>
+    internal const int FirstSubprogram = 0x833A;
 
     /// <summary>
     ///  FirstFile: the first of the open files, or 0 (2 bytes).
@@ -102,13 +107,15 @@ internal sealed partial class TiBasicDialect
     // MakeRoom keeps 64 bytes from the value stack's start, but doesn't count a new text's length byte.
     private const int LowestProgram = 0x06F8 + 64 - 1;
 
-    // VDP RAM's end.
-    private const int VideoMemory = 0x4000;
+    /// <summary>
+    ///  VDP RAM's end.
+    /// </summary>
+    private protected const int VideoMemory = 0x4000;
 
     // A saved program's header: FirstLine and LastLine exclusive-ored, LastLine, FirstLine and MemoryTop.
     private const int HeaderSize = 8;
 
-    // The bit of a text's address that BREAK sets.
+    // The bit that BREAK sets, of a text's address in TI BASIC, and of a line's number in Extended BASIC.
     private const int Breakpoint = 0x8000;
 
     // A line's text can have what CrunchBuffer has, with the 0 at its end.
@@ -121,6 +128,41 @@ internal sealed partial class TiBasicDialect
     /// <returns>The address of its first token.</returns>
     internal static int TextAddress(int entry) => entry & ~Breakpoint;
 
+    /// <summary>
+    ///  Gets a line's number from the line number table.
+    /// </summary>
+    /// <param name="entry">The first word of the line's entry.</param>
+    /// <returns>The number.</returns>
+    private protected virtual int EntryNumber(int entry) => entry;
+
+    /// <summary>
+    ///  Gets where a line's text is from the line number table.
+    /// </summary>
+    /// <param name="entry">The second word of the line's entry.</param>
+    /// <returns>The address of its first token.</returns>
+    private protected virtual int EntryText(int entry) => TextAddress(entry);
+
+    /// <summary>
+    ///  Gets the last address of the memory the program is in, where it ends.
+    /// </summary>
+    /// <param name="memory">VDP RAM below $4000, and the processor's memory from there.</param>
+    /// <returns>The address.</returns>
+    private protected virtual int ProgramTop(IBasicMemory memory) => BasicProgram.Word(memory, MemoryTop);
+
+    /// <summary>
+    ///  Gets the lowest address a program can start at.
+    /// </summary>
+    /// <param name="top">The last address of the memory the program is in.</param>
+    /// <returns>The address.</returns>
+    private protected virtual int LowestStart(int top) => LowestProgram;
+
+    /// <summary>
+    ///  Gets whether an address is in memory that can have a program.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>Whether it is in VDP RAM, or in memory that the BASIC uses besides.</returns>
+    private protected virtual bool InProgramMemory(int address) => address < VideoMemory;
+
     /// <inheritdoc/>
     public override bool InDirectMode(IBasicMemory memory) =>
         (memory.Read(BasicFlags) & ReadsCommands) != 0 || BasicProgram.Word(memory, ProgramRuns) == 0;
@@ -128,10 +170,10 @@ internal sealed partial class TiBasicDialect
     /// <inheritdoc/>
     internal override (int Start, int End) ProgramBounds(IBasicMemory memory)
     {
-        int end = BasicProgram.Word(memory, MemoryTop);
+        int end = ProgramTop(memory);
         int start = BasicProgram.Word(memory, FirstLine);
 
-        // Without a program FirstLine is MemoryTop, whose byte isn't used.
+        // Without a program FirstLine is the memory's last address, whose byte isn't used.
         return (start == end ? end + 1 : start, end + 1);
     }
 
@@ -166,7 +208,7 @@ internal sealed partial class TiBasicDialect
         (int start, int end) = Table(memory);
         for (int entry = start; entry < end; entry += EntrySize)
         {
-            addresses[BasicProgram.Word(memory, entry)] = TextAddress(BasicProgram.Word(memory, entry + 2));
+            addresses[EntryNumber(BasicProgram.Word(memory, entry))] = EntryText(BasicProgram.Word(memory, entry + 2));
         }
 
         return addresses;
@@ -181,12 +223,12 @@ internal sealed partial class TiBasicDialect
     internal BasicProgram Read(IBasicMemory memory)
     {
         (int start, int end) = Table(memory);
-        int top = BasicProgram.Word(memory, MemoryTop);
+        int top = ProgramTop(memory);
         List<BasicLine> lines = [];
         for (int entry = end - EntrySize; entry >= start; entry -= EntrySize)
         {
-            int number = BasicProgram.Word(memory, entry);
-            int text = TextAddress(BasicProgram.Word(memory, entry + 2));
+            int number = EntryNumber(BasicProgram.Word(memory, entry));
+            int text = EntryText(BasicProgram.Word(memory, entry + 2));
             int length = text > end && text <= top ? memory.Read(text - 1) : 0;
             byte[] tokens = new byte[Math.Max(0, length - 1)];
             for (int index = 0; index < tokens.Length && text + index <= top; index++)
@@ -196,13 +238,13 @@ internal sealed partial class TiBasicDialect
 
             if (length == 0 || text + length - 1 > top || memory.Read(text + length - 1) != 0)
             {
-                throw new InvalidDataException($"Line {number} at VDP RAM ${text:X4} is not a TI BASIC line.");
+                throw new InvalidDataException($"Line {number} at ${text:X4} is not a {DisplayName} line.");
             }
 
             if (number is 0 or > LastLineNumber)
             {
                 throw new InvalidDataException(
-                    $"The table at ${entry:X4} has a line {number}, which TI BASIC can't have.");
+                    $"The table at ${entry:X4} has a line {number}, which {DisplayName} can't have.");
             }
 
             if (lines.Count > 0 && number <= lines[^1].Number)
@@ -234,23 +276,23 @@ internal sealed partial class TiBasicDialect
     {
         if (bytes.Length < HeaderSize)
         {
-            throw new InvalidDataException("The file is too short for a TI BASIC program.");
+            throw new InvalidDataException($"The file is too short for a {DisplayName} program.");
         }
 
         int check = BinaryPrimitives.ReadUInt16BigEndian(bytes);
         int last = BinaryPrimitives.ReadUInt16BigEndian(bytes[2..]);
         int first = BinaryPrimitives.ReadUInt16BigEndian(bytes[4..]);
         int top = BinaryPrimitives.ReadUInt16BigEndian(bytes[6..]);
-        if (check != (first ^ last) || first > last || last > top || top >= VideoMemory)
+        if (!IsCheck(check, first ^ last) || first > last || last > top || top >= VideoMemory)
         {
             throw new InvalidDataException(
-                $"The file is not a TI BASIC program: its header is "
+                $"The file is not a {DisplayName} program: its header is "
                     + $"${check:X4}, ${last:X4}, ${first:X4} and ${top:X4}.");
         }
 
         if (first < top && bytes.Length < HeaderSize + top - first + 1)
         {
-            throw new InvalidDataException("The file ends inside the TI BASIC program.");
+            throw new InvalidDataException($"The file ends inside the {DisplayName} program.");
         }
 
         byte[] memory = new byte[0x10000];
@@ -262,6 +304,14 @@ internal sealed partial class TiBasicDialect
     }
 
     /// <summary>
+    ///  Checks a saved program's first word.
+    /// </summary>
+    /// <param name="check">The word.</param>
+    /// <param name="expected">FirstLine and LastLine exclusive-ored.</param>
+    /// <returns>Whether it is one that SAVE writes.</returns>
+    private protected virtual bool IsCheck(int check, int expected) => check == expected;
+
+    /// <summary>
     ///  Gets a program as SAVE writes it, had its lines been typed in order.
     /// </summary>
     /// <param name="program">The program.</param>
@@ -269,7 +319,7 @@ internal sealed partial class TiBasicDialect
     /// <returns>The file's contents.</returns>
     /// <exception cref="InvalidOperationException">The program does not fit in the console's memory.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The address is not in VDP RAM.</exception>
-    internal static byte[] Image(BasicProgram program, int top)
+    internal byte[] Image(BasicProgram program, int top)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(top);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(top, VideoMemory);
@@ -301,10 +351,10 @@ internal sealed partial class TiBasicDialect
     /// </exception>
     internal void Write(BasicProgram program, IBasicMemory memory)
     {
-        int top = BasicProgram.Word(memory, MemoryTop);
-        if (top is <= LowestProgram or >= VideoMemory)
+        int top = ProgramTop(memory);
+        if (!InProgramMemory(top) || top <= LowestStart(top))
         {
-            throw new InvalidOperationException($"TI BASIC is not set up: its memory ends at ${top:X4}.");
+            throw new InvalidOperationException($"{DisplayName} is not set up: its memory ends at ${top:X4}.");
         }
 
         byte[] layout = Layout(program, top);
@@ -336,14 +386,15 @@ internal sealed partial class TiBasicDialect
     }
 
     // The table and the texts as they are up to the memory's end after typing the lines in order.
-    private static byte[] Layout(BasicProgram program, int top)
+    private byte[] Layout(BasicProgram program, int top)
     {
         int size = program.Lines.Sum(line => line.Tokens.Length + EntrySize + 2);
         int first = top - size + 1;
-        if (size > 0 && first < LowestProgram)
+        int lowest = LowestStart(top);
+        if (size > 0 && first < lowest)
         {
             throw new InvalidOperationException(
-                $"The program needs {size} bytes, but TI BASIC has room for {top + 1 - LowestProgram}.");
+                $"The program needs {size} bytes, but {DisplayName} has room for {top + 1 - lowest}.");
         }
 
         byte[] layout = new byte[size];
@@ -353,7 +404,7 @@ internal sealed partial class TiBasicDialect
         {
             if (line.Tokens.Length >= LongestText)
             {
-                throw new InvalidOperationException($"Line {line.Number} is too long for TI BASIC.");
+                throw new InvalidOperationException($"Line {line.Number} is too long for {DisplayName}.");
             }
 
             // The length, the text and its 0
@@ -369,16 +420,16 @@ internal sealed partial class TiBasicDialect
     }
 
     // The line number table: its first address, and the one past it.
-    private static (int Start, int End) Table(IBasicMemory memory)
+    private (int Start, int End) Table(IBasicMemory memory)
     {
         int first = BasicProgram.Word(memory, FirstLine);
         int last = BasicProgram.Word(memory, LastLine);
-        int top = BasicProgram.Word(memory, MemoryTop);
+        int top = ProgramTop(memory);
         if (first == last && first == top) { return (first, first); }
-        if (first == 0 || last <= first || last >= top || top >= VideoMemory || (last + 1 - first) % EntrySize != 0)
+        if (first == 0 || last <= first || last >= top || !InProgramMemory(top) || (last + 1 - first) % EntrySize != 0)
         {
             throw new InvalidDataException(
-                $"TI BASIC is not set up: its line number table is from ${first:X4} to ${last:X4}, "
+                $"{DisplayName} is not set up: its line number table is from ${first:X4} to ${last:X4}, "
                     + $"and its memory ends at ${top:X4}.");
         }
 

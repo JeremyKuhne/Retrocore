@@ -32,7 +32,7 @@ namespace Retrocore.Basic;
 ///   stored ones.
 ///  </para>
 /// </remarks>
-internal sealed partial class TiBasicDialect : BasicDialect
+internal partial class TiBasicDialect : BasicDialect
 {
     /// <summary>
     ///  The token of a string in quotes: its length and its characters follow.
@@ -65,6 +65,16 @@ internal sealed partial class TiBasicDialect : BasicDialect
     internal const byte Else = 0x81;
 
     /// <summary>
+    ///  Extended BASIC's token of <c>::</c>, between two statements. TI BASIC has none like it.
+    /// </summary>
+    internal const byte Separator = 0x82;
+
+    /// <summary>
+    ///  Extended BASIC's token of <c>!</c>, a remark after a statement. TI BASIC has none like it.
+    /// </summary>
+    internal const byte TailRemark = 0x83;
+
+    /// <summary>
     ///  The token of <c>GO</c>.
     /// </summary>
     internal const byte Go = 0x85;
@@ -78,6 +88,11 @@ internal sealed partial class TiBasicDialect : BasicDialect
     ///  The token of <c>GOSUB</c>.
     /// </summary>
     internal const byte Gosub = 0x87;
+
+    /// <summary>
+    ///  The token of <c>RETURN</c>.
+    /// </summary>
+    internal const byte Return = 0x88;
 
     /// <summary>
     ///  The token of <c>BREAK</c>.
@@ -140,6 +155,21 @@ internal sealed partial class TiBasicDialect : BasicDialect
     internal const byte Minus = 0xC2;
 
     /// <summary>
+    ///  The token of <c>=</c>, the first operator's.
+    /// </summary>
+    internal const byte Equal = 0xBE;
+
+    /// <summary>
+    ///  The token of <c>^</c>, the last operator's.
+    /// </summary>
+    internal const byte Power = 0xC5;
+
+    /// <summary>
+    ///  The token of <c>&amp;</c>.
+    /// </summary>
+    internal const byte Concatenate = 0xB8;
+
+    /// <summary>
     ///  The token of the semicolon.
     /// </summary>
     internal const byte Semicolon = 0xB4;
@@ -178,11 +208,23 @@ internal sealed partial class TiBasicDialect : BasicDialect
         ("RANDOMIZE", 0x95), ("PERMANENT", 0xFB), ("SEQUENTIAL", 0xF6), ("RESEQUENCE", 0x07)
     ];
 
-    // The tokens from $80, with "" for one that is no word.
-    private static readonly string[] s_keywords = BuildKeywords();
+    private readonly (string Word, byte Token)[] _vocabulary;
 
-    private TiBasicDialect()
+    // The tokens from $80, with "" for one that is no word.
+    private readonly string[] _keywords;
+
+    private TiBasicDialect() : this(s_words)
     {
+    }
+
+    /// <summary>
+    ///  Constructs a TI BASIC with its words.
+    /// </summary>
+    /// <param name="words">The words and their tokens.</param>
+    protected TiBasicDialect((string Word, byte Token)[] words)
+    {
+        _vocabulary = words;
+        _keywords = BuildKeywords(words);
     }
 
     /// <summary>
@@ -208,10 +250,10 @@ internal sealed partial class TiBasicDialect : BasicDialect
     ///   The commands, such as RUN, which a program can't have, aren't here.
     ///  </para>
     /// </remarks>
-    public override IReadOnlyList<string> Keywords => s_keywords;
+    public override IReadOnlyList<string> Keywords => _keywords;
 
     /// <inheritdoc/>
-    public override IEnumerable<string> AllKeywords => s_keywords.Where(word => word.Length > 0);
+    public override IEnumerable<string> AllKeywords => _keywords.Where(word => word.Length > 0);
 
     /// <inheritdoc/>
     public override bool BigEndian => true;
@@ -301,8 +343,27 @@ internal sealed partial class TiBasicDialect : BasicDialect
     public override byte[] Tokenize(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return TiBasicCruncher.Crunch(BasicText.Parse(text, zero: true), out _);
+        return CrunchLine(BasicText.Parse(text, zero: true), out _);
     }
+
+    /// <summary>
+    ///  Changes the text after a line's number to the tokens the console stores.
+    /// </summary>
+    /// <param name="text">The characters, and escaped bytes marked with <see cref="BasicText.Raw"/>.</param>
+    /// <param name="sources">For each byte, the place in the text it came from.</param>
+    /// <returns>The tokens, without the 0 that ends them.</returns>
+    /// <exception cref="BasicSyntaxException">The BASIC refuses the line, with its message.</exception>
+    private protected virtual byte[] CrunchLine(ReadOnlySpan<int> text, out int[] sources) =>
+        TiBasicCruncher.Crunch(text, out sources);
+
+    /// <summary>
+    ///  Lists a line's tokens as text that gives them again when it is typed.
+    /// </summary>
+    /// <param name="line">The tokens, without the 0 that ends them.</param>
+    /// <param name="blank">Whether the line, if it is a remark, had a blank at its end that was left out.</param>
+    /// <returns>The characters, or null for tokens the BASIC doesn't have or a text that is cut off.</returns>
+    private protected virtual byte[]? ListSource(ReadOnlySpan<byte> line, out bool blank) =>
+        TiBasicListing.List(line, source: true, out blank);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -316,7 +377,7 @@ internal sealed partial class TiBasicDialect : BasicDialect
     public override string Detokenize(ReadOnlySpan<byte> line)
     {
         StringBuilder text = new();
-        if (TiBasicListing.List(line, source: true, out bool blank) is { } listed)
+        if (ListSource(line, out bool blank) is { } listed)
         {
             // A remark without a blank at its end ends with an escaped byte.
             int typed = blank ? listed.Length : listed.Length - 1;
@@ -358,7 +419,7 @@ internal sealed partial class TiBasicDialect : BasicDialect
         int[] sources;
         try
         {
-            tokens = TiBasicCruncher.Crunch(text, out sources);
+            tokens = CrunchLine(text, out sources);
         }
         catch (BasicSyntaxException)
         {
@@ -409,6 +470,8 @@ internal sealed partial class TiBasicDialect : BasicDialect
                     if (value == Quoted) { output.Add('"', source + 1); }
                     break;
                 case LineNumber:
+                    // Extended BASIC can have two with no comma between them.
+                    if (afterLine) { output.Add(';', source); }
                     Digits((tokens[at] << 8) | tokens[at + 1], text, source, output);
                     at += 2;
                     break;
@@ -416,11 +479,14 @@ internal sealed partial class TiBasicDialect : BasicDialect
                     output.Add(';', source);
                     break;
                 case Comma or Semicolon or LeftParenthesis or RightParenthesis:
-                    output.Add(s_keywords[value - FirstToken][0], source);
+                    output.Add(_keywords[value - FirstToken][0], source);
                     break;
-                case Rem:
+                case Rem or TailRemark:
                     output.Add(value, source);
                     for (; at < tokens.Length; at++) { output.Add(tokens[at], sources[at]); }
+                    break;
+                case Separator:
+                    output.Add(':', source);
                     break;
                 default:
                     output.Add(value, source);
@@ -431,6 +497,9 @@ internal sealed partial class TiBasicDialect : BasicDialect
         return output;
     }
 
+    // Whether a line can have more than one statement.
+    private bool HasSeparator => _keywords[Separator - FirstToken].Length > 0;
+
     // The digits of a line's number as they were typed, without zeros before it.
     private static void Digits(int number, ReadOnlySpan<int> text, int source, CrunchOutput output)
     {
@@ -439,7 +508,7 @@ internal sealed partial class TiBasicDialect : BasicDialect
     }
 
     // A refused line in the Microsoft form, by its words alone, so that a line being typed still has sites.
-    private static CrunchOutput Approximate(ReadOnlySpan<int> text)
+    private CrunchOutput Approximate(ReadOnlySpan<int> text)
     {
         CrunchOutput output = new(text.Length);
         Span<char> buffer = stackalloc char[32];
@@ -472,7 +541,8 @@ internal sealed partial class TiBasicDialect : BasicDialect
             }
 
             int end = at + 1;
-            if (TiBasicCruncher.IsNameCharacter(unit))
+            if (unit == ':' && end < text.Length && text[end] == ':' && HasSeparator) { end++; }
+            else if (TiBasicCruncher.IsNameCharacter(unit))
             {
                 while (end < text.Length && TiBasicCruncher.IsNameCharacter(text[end])) { end++; }
                 if (end < text.Length && text[end] == '$') { end++; }
@@ -482,7 +552,7 @@ internal sealed partial class TiBasicDialect : BasicDialect
             foreach (int character in text[at..end]) { name.Append((char)TiBasicCruncher.Capital(character)); }
             string word = name.ToString();
             byte token = 0;
-            foreach ((string candidate, byte number) in s_words)
+            foreach ((string candidate, byte number) in _vocabulary)
             {
                 if (candidate == word) { token = number; }
             }
@@ -493,9 +563,16 @@ internal sealed partial class TiBasicDialect : BasicDialect
                 continue;
             }
 
+            if (token == Separator)
+            {
+                output.Add(':', at);
+                at = end;
+                continue;
+            }
+
             output.Add(token, at);
             at = end;
-            if (token is Rem or Data)
+            if (IsRemark(token))
             {
                 while (at < text.Length) { output.Add(text[at], at++); }
             }
@@ -504,11 +581,11 @@ internal sealed partial class TiBasicDialect : BasicDialect
         return output;
     }
 
-    private static string[] BuildKeywords()
+    private static string[] BuildKeywords((string Word, byte Token)[] words)
     {
         string[] keywords = new string[0x100 - FirstToken];
         Array.Fill(keywords, "");
-        foreach ((string word, byte token) in s_words)
+        foreach ((string word, byte token) in words)
         {
             if (token >= FirstToken) { keywords[token - FirstToken] = word; }
         }

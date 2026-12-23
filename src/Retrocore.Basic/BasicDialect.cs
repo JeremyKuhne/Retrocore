@@ -41,7 +41,8 @@ public abstract partial class BasicDialect
         BbcBasicDialect.Instance,
         AtariBasicDialect.Instance,
         SmartBasicDialect.Instance,
-        TiBasicDialect.Instance
+        TiBasicDialect.Instance,
+        TiExtendedBasicDialect.Instance
     ];
 
     /// <summary>
@@ -115,6 +116,11 @@ public abstract partial class BasicDialect
     ///  Gets TI BASIC, the TI-99/4A's.
     /// </summary>
     public static BasicDialect TiBasic => TiBasicDialect.Instance;
+
+    /// <summary>
+    ///  Gets TI Extended BASIC, the TI-99/4A cartridge's.
+    /// </summary>
+    public static BasicDialect TiExtendedBasic => TiExtendedBasicDialect.Instance;
 
     /// <summary>
     ///  Gets the Color Computer's BASIC as the ROMs fitted know it, which crunch only their own words.

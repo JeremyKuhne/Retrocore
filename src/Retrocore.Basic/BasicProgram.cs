@@ -156,7 +156,7 @@ public sealed partial class BasicProgram
         if (Dialect is IntegerBasicDialect) { return IntegerBasicDialect.Image(this); }
         if (Dialect is AtariBasicDialect) { return AtariBasicDialect.Image(this); }
         if (Dialect is SmartBasicDialect) { return SmartBasicDialect.Image(this); }
-        if (Dialect is TiBasicDialect) { return TiBasicDialect.Image(this, address ?? Dialect.DefaultLoadAddress); }
+        if (Dialect is TiBasicDialect ti) { return ti.Image(this, address ?? Dialect.DefaultLoadAddress); }
         if (Dialect is BusinessBasicDialect) { return BusinessBasicDialect.Image(this); }
         if (Dialect is BbcBasicDialect) { return BbcBasicDialect.Image(this); }
         if (Dialect is Level1Dialect) { return Level1Dialect.Image(this); }

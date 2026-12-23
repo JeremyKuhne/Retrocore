@@ -271,7 +271,8 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
                 : "Removable 2.5 MB packs, .dsk images; the boot button boots drive 0's.",
             [.. _machine.Disk.Drives.Select(drive => drive.Id)]),
         TridentRow(),
-        EthernetRow()
+        EthernetRow(),
+        PrinterRow()
     ];
 
     private HardwareRow MicrocodeRow()
@@ -317,6 +318,20 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
             "Ethernet",
             "None",
             "The launch's ethernet option fits the board and picks what its cable reaches.");
+
+    private HardwareRow PrinterRow() => _machine.Dover is { } dover
+        ? new(
+            "printer",
+            "Printer",
+            "Dover laser printer",
+            "On the Orbit, the image generator that Xerox's Orbit and Spruce programs drive. Its pages are held until "
+                + "Record names a PDF file.",
+            [dover.Device.Id])
+        : new(
+            "printer",
+            "Printer",
+            "None",
+            "The launch's doverPrinter option fits the Orbit and a Dover laser printer.");
 
     private bool HasModel44 => _machine.Disk.Model == DiabloModel.Model44;
 

@@ -156,7 +156,7 @@ const addedHardwareOptions = [
     "rs232Card", "speech", "cpu", "disk35Mode", "controllerType", "externalDrive", "hardDisks", "upperDrive", "dragonDos",
     "dosRom", "pluggedCartridge", "diabloModel", "floppyFirmware", "controlStore", "ethernet",
     "hostAddress", "pcodeCard", "memoryProtection", "priorityInterrupts", "interruptLevels", "clockIntervals", "mio",
-    "cassetteBitRate", "linePrinter", "tridentDrives"
+    "cassetteBitRate", "linePrinter", "tridentDrives", "doverPrinter", "bootKeys"
 ] as const;
 
 /**

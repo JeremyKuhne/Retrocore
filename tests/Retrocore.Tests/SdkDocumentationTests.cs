@@ -462,6 +462,20 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
+    ///  The Atari ST's sources, its keyboard's program and TOS's system variables, pass the lint as the editor runs it.
+    /// </summary>
+    [TestMethod]
+    public void AtariStDocumentationIsCleanInTheEditor()
+    {
+        string folder = Path.Join(s_inputs, "AtariST");
+        List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
+        string[] names = [.. sdk.Select(analysis => Path.GetFileName(analysis.Root))];
+        names.Should().BeEquivalentTo(["IntelligentKeyboard.asm", "SystemVariables.asm"]);
+        List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
+        problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+    }
+
+    /// <summary>
     ///  The Coleco sources, OS7 (the ColecoVision's and the Adam's ROM), the Adam's EOS, SmartWriter and SmartBASIC, and
     ///  its ADAMnet master, keyboard, printer, Digital Data Pack and disk drive 6801s' firmware, pass the lint as the
     ///  editor runs it.

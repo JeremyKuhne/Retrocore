@@ -1,0 +1,141 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Globalization;
+using System.IO.Compression;
+
+namespace Retrocore.Machines.Devices;
+
+/// <summary>
+///  Writes a page printer's pages as a PDF document that is whole after each page: each one is added at the end, as an
+///  incremental update (ISO 32000-1, section 7.5.6), so the printer never goes back in its file.
+/// </summary>
+public sealed class PdfPageWriter
+{
+    private const int CatalogObject = 1;
+    private const int PagesObject = 2;
+    private const int FirstPageObject = 3;
+    private const int ObjectsPerPage = 3;
+
+    private long _length;
+    private long _lastTable;
+    private int _pages;
+
+    /// <summary>
+    ///  Starts a new document: the next page is its first.
+    /// </summary>
+    public void StartDocument()
+    {
+        _length = 0;
+        _lastTable = 0;
+        _pages = 0;
+    }
+
+    /// <summary>
+    ///  Gets the bytes that add a page to the document.
+    /// </summary>
+    /// <param name="image">
+    ///  The page's dots: rows from the top, each starting on a byte, a dot a bit, the leftmost the highest, 1 for black.
+    /// </param>
+    /// <param name="width">The dots in a row.</param>
+    /// <param name="height">The rows.</param>
+    /// <param name="pageWidth">The paper's width in points, 72 to the inch.</param>
+    /// <param name="pageHeight">The paper's height in points.</param>
+    /// <returns>The bytes.</returns>
+    /// <exception cref="ArgumentException">The image isn't as large as its width and height say.</exception>
+    public byte[] WritePage(ReadOnlySpan<byte> image, int width, int height, double pageWidth, double pageHeight)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
+        if (image.Length != (width + 7) / 8 * height)
+        {
+            throw new ArgumentException($"{width} x {height} dots don't take {image.Length} bytes.", nameof(image));
+        }
+
+        using MemoryStream output = new();
+        int page = FirstPageObject + (_pages * ObjectsPerPage);
+        _pages++;
+        string size = string.Create(CultureInfo.InvariantCulture, $"{pageWidth:0.###} {pageHeight:0.###}");
+        string matrix = string.Create(CultureInfo.InvariantCulture, $"{pageWidth:0.###} 0 0 {pageHeight:0.###}");
+        long catalogAt = 0;
+        if (_pages == 1)
+        {
+            // The second line's four bytes past 7F say that the file is binary.
+            Write(output, "%PDF-1.4\n%");
+            output.Write([0xE2, 0xE3, 0xCF, 0xD3, (byte)'\n']);
+            catalogAt = Position(output);
+            Write(output, $"{CatalogObject} 0 obj\n<< /Type /Catalog /Pages {PagesObject} 0 R >>\nendobj\n");
+        }
+
+        long pagesAt = Position(output);
+        string[] references = new string[_pages];
+        for (int index = 0; index < _pages; index++)
+        {
+            references[index] = $"{FirstPageObject + (index * ObjectsPerPage)} 0 R";
+        }
+
+        string kids = string.Join(' ', references);
+        Write(output, $"{PagesObject} 0 obj\n<< /Type /Pages /Count {_pages} /Kids [{kids}] >>\nendobj\n");
+
+        long pageAt = Position(output);
+        Write(output, $"{page} 0 obj\n<< /Type /Page /Parent {PagesObject} 0 R /MediaBox [0 0 {size}] ");
+        Write(output, $"/Contents {page + 1} 0 R /Resources << /XObject << /Page {page + 2} 0 R >> >> >>\nendobj\n");
+
+        long contentsAt = Position(output);
+        string contents = $"q {matrix} 0 0 cm /Page Do Q";
+        Write(output, $"{page + 1} 0 obj\n<< /Length {contents.Length} >>\nstream\n{contents}\nendstream\nendobj\n");
+
+        long imageAt = Position(output);
+        byte[] packed = Compress(image);
+        Write(output, $"{page + 2} 0 obj\n<< /Type /XObject /Subtype /Image /Width {width} /Height {height} ");
+        Write(output, "/ColorSpace /DeviceGray /BitsPerComponent 1 /Decode [1 0] /Filter /FlateDecode ");
+        Write(output, $"/Length {packed.Length} >>\nstream\n");
+        output.Write(packed);
+        Write(output, "\nendstream\nendobj\n");
+
+        long tableAt = Position(output);
+        if (_pages == 1)
+        {
+            Write(output, $"xref\n0 {page + ObjectsPerPage}\n0000000000 65535 f \n");
+            WriteEntry(output, catalogAt);
+            WriteEntry(output, pagesAt);
+        }
+        else
+        {
+            Write(output, $"xref\n{PagesObject} 1\n");
+            WriteEntry(output, pagesAt);
+            Write(output, $"{page} {ObjectsPerPage}\n");
+        }
+
+        WriteEntry(output, pageAt);
+        WriteEntry(output, contentsAt);
+        WriteEntry(output, imageAt);
+        string previous = _pages == 1 ? "" : $" /Prev {_lastTable}";
+        Write(output, $"trailer\n<< /Size {page + ObjectsPerPage} /Root {CatalogObject} 0 R{previous} >>\n");
+        Write(output, $"startxref\n{tableAt}\n%%EOF\n");
+
+        _lastTable = tableAt;
+        _length += output.Length;
+        return output.ToArray();
+    }
+
+    private long Position(MemoryStream output) => _length + output.Position;
+
+    private static byte[] Compress(ReadOnlySpan<byte> data)
+    {
+        using MemoryStream packed = new();
+        using (ZLibStream stream = new(packed, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            stream.Write(data);
+        }
+
+        return packed.ToArray();
+    }
+
+    private static void WriteEntry(MemoryStream output, long offset) =>
+        Write(output, string.Create(CultureInfo.InvariantCulture, $"{offset:D10} 00000 n \n"));
+
+    private static void Write(MemoryStream output, string text) =>
+        output.Write(System.Text.Encoding.ASCII.GetBytes(text));
+}

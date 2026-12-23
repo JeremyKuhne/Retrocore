@@ -13,7 +13,9 @@ completes the phase. Phase 4 has the Diablo 44 and blank packs (4a), the Alto fi
 compared with ContrAlto 2's screens (4c), and ROM1's Mesa emulator from source, with the 2K ROM the default (4d), which
 completes the phase. Phase 5 has the Ethernet board and its cable over UDP (5a), and the keyset and the
 software that needs them, with a net boot and FTP from an IFS server (5b), which completes the phase but for the few
-things [it leaves](#5-the-ethernet). Phase 6, the rest, has the last of the PROMs (6a).
+things [it leaves](#5-the-ethernet). Phase 6, the rest, has the last of the PROMs (6a), the
+Trident disks (6b), the Orbit with a Dover printer (6c), and the 3K RAM checked and keys held at the boot (6d), which
+completes the phase. Phase 7, the Alto I and what it needs, comes next.
 The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](../ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
@@ -82,7 +84,7 @@ versions I:24 and II:3), section numbers in brackets. Phase 0 checks each row ag
 | Keyboard | The Microswitch keyboard (61 keys in figure 6; the manual's "61 or 64" covers the earlier, larger ADL keyboard) [1], read as four words at KBDAD (177034B-177037B), a 0 for a key held [5.1]. Software polls; nothing interrupts. |
 | Mouse and keyset | The mouse's buttons and the five-finger keyset are bits of UTILIN (177030B) [5.2, 5.3]. The mouse's motion goes to the microcode, which keeps MOUSEX and MOUSEY (424B, 425B) [5.2, App. B]. |
 | Boot | The button at the rear of the keyboard, or `SIO`, resets every task's micro PC [3.3]. The emulator stores the PC in location 0, turns the display off, disables interrupts and reads KBDAD: without BS held, the keys held are a disk address (0 if none), whose sector's data goes to 1-400B and label to 402B-411B, and the emulator starts at 1; with BS held it waits for an Ethernet "breath of life" packet to host 377B and starts at 3. |
-| Options | UTILOUT (177016B-177017B, the Diablo HyType printer [5.4.1]), the Orbit and its printers, a Versatec, tape controllers, and BBN-1822, SDLC, BiSync and async communications [1]. |
+| Options | UTILOUT (177016B-177017B, the Diablo HyType printer [5.4.1]), the Orbit and its printers (the Orbit and the Dover from Sproull's guide, `OrbitGuide.pdf`), a Versatec, tape controllers, and BBN-1822, SDLC, BiSync and async communications [1]. |
 
 ### The ROMs
 
@@ -129,8 +131,8 @@ code.
 
 1. **One machine first, in its own project.** `Retrocore.Machines.Alto`, with the machine id `alto-ii`: the Alto II
    XM with 256K words, the 2K ROM configuration (ROM0, ROM1 with Mesa, 1K RAM), two Diablo 31 drives and the
-   Ethernet. The 1K ROM and 3K RAM configurations (the launch's `controlStore`), the Diablo 44 and the Trident are
-   options; the Alto I is a later variant.
+   Ethernet. The 1K ROM and 3K RAM configurations (the launch's `controlStore`), the Diablo 44, the Trident and the Orbit
+   are options; the Alto I is a later variant.
 2. **A new processor project for the microcoded engine.** `Retrocore.Cpu.Alto`: the microinstruction format (the
    fields and the F1, F2 and BS values per task, from appendix A; constants for the engine, which
    `AltoMicrocodeDisassembler` and, to come, the microassembler share; `AltoMicrocodeIsa.txt` names the registers
@@ -209,7 +211,7 @@ the dispatches, which sit on the processor's boards and change its R addressing,
 page), `AltoDisplay` (with the cursor and the memory refresh task's wakeup, built in phase 3b), `AltoKeyboard`,
 `AltoMouse` (with the keyset), `AltoDiskController`, `DiabloDrive` (with `DiabloPack` and `DiabloTrack`, built in
 phase 3d), `AltoEthernet`, `TridentController` (with `TridentDrive`, `TridentPack` and `TridentTrack`, built in phase
-6b), and later `AltoOrbit` and `AltoAudio`.
+6b), `AltoOrbit`, `RosAdapter` and `DoverPrinter` (built in phase 6c), and later `AltoAudio`.
 
 What it reuses:
 
@@ -335,22 +337,24 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
 - The other programs that need the Ethernet: BravoX, `FTP`, BattleShip, Invaders and the Mesa Chess (built, 5b).
 - Booting from the net with IFS run as a server, and IFS's file service from `FTP` (checked, 5b).
 - Left: Chat, which needs a server to talk to (and which the Executive fetches from a boot server on a pack without it,
-  such as `allgames.dsk`); holding BS or a disk address's keys at the boot in the clients, which only a program can do
-  now; BattleShip and the Mesa Chess between two machines; and a ContrAlto on the same network.
+  such as `allgames.dsk`); BattleShip and the Mesa Chess between two machines; and a ContrAlto on the same network.
+- Holding BS or a disk address's keys at the boot (the launch's `bootKeys`, done after 6c).
 
 ### 6. The rest of the PROMs and options
 
 - The 3K RAM's control PROM and the rest of the memory board's, so every PROM in the Alto II XM's dump but the second
   ROM1 set (Mesa 6.0's) is built in Retrocore (6a, done).
-- Software for the 3K RAM configuration, which the launch's `controlStore` already chooses.
+- Software for the 3K RAM configuration, which the launch's `controlStore` chooses (checked, 6d).
 - The Trident controller and T-80 and T-300 packs from the TriCon documents (6b, done).
-- The Orbit and Dover, printing to PDF or PNG; the audio DAC (the Smalltalk-72 music system that uses it runs on the
-  Alto I, in phase 7).
+- The Orbit and Dover, printing to PDF (6c, done).
+
+The audio DAC goes with the Alto I in phase 7: the Smalltalk-72 music system, the one program for it here, runs only
+there.
 
 ### 7. Later
 
-- The Alto I, with its own microcode and memory timing, whose sources then follow ROM0's, and Smalltalk-72's
-  music system, which needs it.
+- The Alto I, with its own microcode and memory timing, whose sources then follow ROM0's, and the audio DAC with
+  Smalltalk-72's music system, which needs both.
 - Mesa's byte codes as a debug level, and BCPL's frames and Smalltalk's contexts as call stacks.
 - Building Alto programs: BCPL and Mesa run on the Alto, so the SDK path is a pack built on the host with the
   program's sources and a command file, the way the Apple III's Pascal tools are run on the emulated machine.
@@ -812,3 +816,30 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   bit from them all the same. `TFU` lists ContrAlto's Spruce server's T-300 pack with the screen that ContrAlto 2
   shows, point for point. Both programs want the Ethernet board fitted. The drives' spin-up time, and where bad data
   would read better with the heads off the track's center, aren't modeled.
+- **Phase 6c, the Orbit and the Dover** (2026-12-23): `AltoOrbit` is the image generator, `RosAdapter` the raster
+  output scanner's adapter on its cable and `DoverPrinter` the printing engine, all from Sproull's *Programmer's Guide
+  to Orbit, the ROS Adapter, and the Dover Printer* (April 14, 1978); no schematics are known. The launch's
+  `doverPrinter` fits them. Its task is 1, RAM-related, with microcode that programs load. The board's FIFO never
+  fills here, as the guide doesn't give its length or speed. A page goes from the band buffers through the adapter's
+  scan-line timing to the sheet under the beam, so margins and resolution are what the program's settings make them,
+  and into a PDF (`PdfPageWriter`), an incremental update a page. The adapter's page sync delay counts groups of four
+  lines, as its first version does, which the `Orbit` program knows by the printer's serial number. Where the paper
+  lies and the scan's length are not the guide's typical ones but those that center Spruce's `Align.Press` and make
+  its arms 5 inches with the settings Spruce has as it comes.
+  Tested with `OrbitTest` from `diags.dsk`, whose board and adapter tests find no errors (its test 3 wants jumpers on
+  the cable, and isn't run), and with `Orbit`, which prints a text file (`AltoOrbitSoftwareTests`; both want the
+  Ethernet board). Spruce 11.2, Xerox's print server, prints Press files: put `Sprint.Run`, `Spruce.Run` and
+  `Spruce.Errors` on a pack, run `Sprint` and then `Spruce/I`, choose the Trident for the fonts, spool and bands files
+  of ContrAlto's Spruce server's T-300 pack, wait for each (the fonts file takes a minute or two of the Alto's time),
+  and `Spruce print align.press` prints a title page and the page.
+  Spruce brought out a fault in the engine: its microcode stores in cycle 8 of a memory reference, which the manual
+  forbids (section 2.3). The memory address board's write pulse is over by then (`AIM.SIL-7`), so nothing may change,
+  but the engine stored into the pair's other word, and Spruce ran into it on its title page.
+- **Phase 6d, the 3K RAM and the boot's keys** (2026-12-23): with `controlStore` `3kRam` the software needed no fixes. The
+  twelve sessions compared with ContrAlto 2 show the same screens (`AltoContraltoSoftwareTests` keeps Laurel's as a
+  test), BravoX and the Mesa Chess start, and `MadTest` completes a pass. RunMesa finds the configuration by itself and
+  puts Mesa's microcode in RAM1, where the 1K configuration has it in RAM0 and the 2K one in ROM1.
+  The launch's `bootKeys` holds keys each time the boot button is pressed, until the program has read them: the
+  microcode for a disk boot, and for a boot from the Ethernet the loader that the boot server sends, which reads the
+  second keyboard word for its file's number. Checked with IFS: BS loads its file 0, and BS with `'` file 10B, the
+  network's Executive in the usual order.

@@ -5,7 +5,7 @@
 namespace Retrocore.Tests;
 
 /// <summary>
-///  A file whose disk is full: every write fails.
+///  A file whose disk is full: every write fails, unless it is told not to.
 /// </summary>
 internal sealed class FailingStream : MemoryStream
 {
@@ -14,11 +14,24 @@ internal sealed class FailingStream : MemoryStream
     /// </summary>
     public bool Disposed { get; private set; }
 
-    /// <inheritdoc/>
-    public override void Write(ReadOnlySpan<byte> buffer) => throw new IOException("disk full");
+    /// <summary>
+    ///  Gets or sets whether the disk is full.
+    /// </summary>
+    public bool Fails { get; set; } = true;
 
     /// <inheritdoc/>
-    public override void Write(byte[] buffer, int offset, int count) => throw new IOException("disk full");
+    public override void Write(ReadOnlySpan<byte> buffer) => Write(buffer.ToArray(), 0, buffer.Length);
+
+    /// <inheritdoc/>
+    public override void Write(byte[] buffer, int offset, int count)
+    {
+        if (Fails)
+        {
+            throw new IOException("disk full");
+        }
+
+        base.Write(buffer, offset, count);
+    }
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)

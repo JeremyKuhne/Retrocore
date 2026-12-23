@@ -134,9 +134,13 @@ emulated instructions, shown in octal, and takes the display's mouse, whose left
 red, yellow and blue. `ethernet` fits its Ethernet board, on a cable with the Altos on this computer (`computer`) or on the
 local network (`network`, UDP port 42424, which ContrAlto also uses) that are set the same, at the address in
 `hostAddress` or a random one. Home and the arrow keys are its five-key keyset, from the left, which Maze War is played
-with: turn around, turn left, forward, turn right and back. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's
-instructions and microcode, which a project doesn't build, so Start Machine offers no source or binary and no project
-targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
+with: turn around, turn left, forward, turn right and back. `doverPrinter` fits the Orbit with a Dover laser printer,
+whose pages go into the PDF file that Record names.
+`bootKeys` has the keys held each time it boots, such as `BS` to boot from a server on the Ethernet, `BS '` for that
+server's Executive, or the ones Xerox's MoveToKeys gives a file on the pack. Start Machine and Run and Debug start it,
+bare or with a pack; its programs are its emulator's instructions and microcode, which a project doesn't build, so
+Start Machine offers no source or binary and no project targets it.
+The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`, and without a folder or a whole set in the cache (or with `roms: sdk`) builds the ROM and the GROMs
 from their sources. The debugger shows the console ROM's source and the GROMs', and steps through them by name.
 A launch's `video` as `pal` gives it the TMS9929A at 50 Hz, and its `model` as `99-4qi` makes it the 1983 99/4QI, whose

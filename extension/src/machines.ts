@@ -2012,7 +2012,7 @@ export const machines: readonly Machine[] = [
         tapeOption: "cassette1",
         cartridgeFormats: ["rpk", "bin"],
         basicDialects: ["tibasic", "tiextendedbasic"],
-        // Its BASIC is in GROMs as well as ROM, which only a package holds together.
+        // Its BASIC is in GROMs as well as ROM, and of the files the dialog can pick only a package has both.
         basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
         dos: false,
         choices: [ti99Expansion, ti99DiskController, ti99Rs232, ti99Speech, ti99Sound]

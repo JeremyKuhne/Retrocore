@@ -37,11 +37,36 @@ internal sealed class ImageEdit
     /// <param name="bytes">Its bytes, just read.</param>
     /// <exception cref="IOException">Its file cannot be looked at.</exception>
     /// <exception cref="UnauthorizedAccessException">Its file cannot be looked at.</exception>
-    internal ImageEdit(string path, byte[] bytes)
+    internal ImageEdit(string path, byte[] bytes) : this(path, bytes, FileRevision.Of(path, bytes)) { }
+
+    private ImageEdit(string path, byte[] bytes, FileRevision revision)
     {
         Path = System.IO.Path.GetFullPath(path);
         Bytes = bytes;
-        _revision = FileRevision.Of(Path, bytes);
+        _revision = revision;
+    }
+
+    /// <summary>
+    ///  Brings back an image with changes that were not saved. They are one change to undo, unless the file is another
+    ///  now, or cannot be read: there is then nothing to undo them to. Saving asks before it replaces another file.
+    /// </summary>
+    /// <param name="image">The image as it was kept.</param>
+    /// <param name="images">The images brought back as one with it, which it joins when it can be undone.</param>
+    /// <returns>The image.</returns>
+    internal static ImageEdit Recovered(UnsavedImage image, List<ImageEdit> images)
+    {
+        try
+        {
+            ImageEdit edit = new(image.Path, File.ReadAllBytes(image.Path));
+            if (edit._revision.SameAs(image.Revision))
+            {
+                edit.Apply("Recovered Changes", image.Bytes, images);
+                return edit;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+
+        return new(image.Path, image.Bytes, image.Revision) { _savedAt = -1 };
     }
 
     /// <summary>
@@ -53,6 +78,11 @@ internal sealed class ImageEdit
     ///  Gets the image's file name.
     /// </summary>
     internal string Name => System.IO.Path.GetFileName(Path);
+
+    /// <summary>
+    ///  Gets the image as it is kept in case the window does not close as it should.
+    /// </summary>
+    internal UnsavedImage Unsaved => new(Path, _revision, Bytes);
 
     /// <summary>
     ///  Gets the image with its changes.

@@ -202,6 +202,53 @@ public class CocoOracleTests
         JvcFormat.Write(disk).Should().Equal(oracleDisk);
     }
 
+    /// <summary>
+    ///  DragonDOS formats a disk, saves a program, lists the directory and loads the program back as on MAME, with the
+    ///  same screen and the same bytes on the disk.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   MAME's <c>sdtandy_fdc</c> is no oracle for SuperDOS: in 0.289 every disk command there is <c>?NR ERROR</c>.
+    ///  </para>
+    /// </remarks>
+    /// <param name="driver">MAME's driver.</param>
+    /// <param name="model">The model.</param>
+    [TestMethod]
+    [DataRow("dragon32", CocoModel.Dragon32)]
+    [DataRow("tanodr64", CocoModel.Tano64)]
+    [TestCategory("Conformance")]
+    public void DragonDiskMatchesMame(string driver, CocoModel model)
+    {
+        (double At, string Text)[] script =
+        [
+            (3, "dskinit\r"),
+            (60, "10 print \"saved\";6*7\rsave \"hello\"\r"),
+            (74, "new\rcls\rdir\r"),
+            (80, "load \"hello\"\r"),
+            (84, "list\r")
+        ];
+
+        const double Finish = 88;
+        string mame = Mame(out string zips, "dragon-roms", $"{driver}.zip");
+        byte[] blank = new byte[VdkFormat.Tracks * JvcFormat.SectorsPerTrack * JvcFormat.SectorSize];
+        string ram = model == CocoModel.Dragon32 ? "32K" : "64K";
+        (byte[] oracle, byte[]? oracleDisk) = RunMame(mame, zips, driver, bios: null, ram, script, Finish, blank, "dragon_fdc");
+
+        DragonDiskController pak = new(CocoTestRoms.DragonDos(), model);
+        CocoMachine machine = new(new() { Model = model }, CocoTestRoms.Dragon(model), pak);
+        FloppyDisk disk = JvcFormat.Read(blank);
+        pak.Drives[0].Insert(disk, "blank", "JVC");
+        Play(machine, script, Finish);
+
+        int cursor = (oracle[CursorAddress] << 8) | oracle[CursorAddress + 1];
+        string expected = Screen(address => address == cursor ? (byte)0x60 : oracle[address]);
+        Console.WriteLine(expected);
+        expected.Should().Contain("HELLO   .BAS").And.Contain("10 PRINT \"SAVED\";6*7", "MAME got through the script");
+        Screen(address => address == cursor ? (byte)0x60 : machine.Bus.Peek((ushort)address)).Should().Be(expected);
+        JvcFormat.Write(disk).Should().Equal(oracleDisk);
+        VdkFormat.Encode(disk).Bytes[^blank.Length..].Should().Equal(oracleDisk);
+    }
+
     private static void Play(CocoMachine machine, (double At, string Text)[] script, double finish)
     {
         foreach ((double at, string text) in script)
@@ -286,7 +333,8 @@ public class CocoOracleTests
         string ram,
         (double At, string Text)[] script,
         double finish,
-        byte[]? disk)
+        byte[]? disk,
+        string controller = "fdc")
     {
         string work = Directory.CreateTempSubdirectory("retrocore-mame").FullName;
         try
@@ -307,7 +355,7 @@ public class CocoOracleTests
             else
             {
                 File.WriteAllBytes(image, disk);
-                arguments.AddRange(["-ext", "fdc", "-flop1", image]);
+                arguments.AddRange(["-ext", controller, "-flop1", image]);
             }
 
             arguments.AddRange(["-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo"]);

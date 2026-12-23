@@ -5,9 +5,14 @@
 namespace Retrocore.Machines.Atari;
 
 /// <summary>
-///  The machine's sound: POKEY's four channels and the console speaker that <c>CONSOL</c> bit 3 drives, mixed to the
-///  television's one channel and resampled for an <see cref="IAudioSink"/>.
+///  The machine's sound: POKEY's four channels, the console speaker that <c>CONSOL</c> bit 3 drives and the serial bus's
+///  AUDIO IN, mixed to the television's one channel and resampled for an <see cref="IAudioSink"/>.
 /// </summary>
+/// <remarks>
+///  <para>
+///   The documents give no levels to mix them by: here POKEY has four fifths, and the speaker and AUDIO IN a fifth each.
+///  </para>
+/// </remarks>
 public sealed class AtariAudio
 {
     private readonly AtariBus _bus;
@@ -40,9 +45,9 @@ public sealed class AtariAudio
     }
 
     /// <summary>
-    ///  Gets the level now: POKEY's channels and the speaker, 0 to 1.
+    ///  Gets the level now: POKEY's channels and the speaker, 0 to 1, and a fifth either way for AUDIO IN.
     /// </summary>
-    public float Level => (_bus.Pokey.Output * (0.8f / 60)) + (_bus.Gtia.Speaker ? 0.2f : 0);
+    public float Level => (_bus.Pokey.Output * (0.8f / 60)) + (_bus.Gtia.Speaker ? 0.2f : 0) + (_bus.Cassette.SoundLevel * 0.2f);
 
     /// <summary>
     ///  Sends the samples so far to the sink.

@@ -68,6 +68,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     private readonly bool _wd1772;
     private readonly bool _readyTied;
     private readonly bool _statusWired;
+    private readonly bool _sideSelectOutput;
     private bool _externalIndex;
     private bool _motorHeld;
     private int _selected = -1;
@@ -150,6 +151,13 @@ public sealed partial class WesternDigitalFloppyDiskController
     ///  Whether the controller is a WD1772, as the Atari ST's is: a WD179x with a WD1770's sync cycles and settling
     ///  delay, that runs the motors itself and has the faster step rates.
     /// </param>
+    /// <param name="sideSelectOutput">
+    ///  Whether the controller is a WD2795 or WD2797, which selects the side itself: bit 1 of a Type II or III command
+    ///  sets its side select output, which a sector command compares with the ID field's side, and a sector command's
+    ///  bit 3, the L flag, picks the table that gives an ID field's sector length: the usual 128, 256, 512 and 1024
+    ///  bytes for the length codes 0 to 3 while it is set, and 256, 512, 1024 and 128 while it is clear (WD279X-02 data
+    ///  sheet, commands for models WD2795 and WD2797). A master reset clears the output; a Type I command leaves it.
+    /// </param>
     public WesternDigitalFloppyDiskController(
         int clockHertz,
         bool wd179x = false,
@@ -160,7 +168,8 @@ public sealed partial class WesternDigitalFloppyDiskController
         bool wd1770 = false,
         bool readyTied = false,
         bool statusWired = false,
-        bool wd1772 = false)
+        bool wd1772 = false,
+        bool sideSelectOutput = false)
     {
         _clockHertz = clockHertz;
         _wd179x = wd179x || wd1772;
@@ -171,11 +180,17 @@ public sealed partial class WesternDigitalFloppyDiskController
         _wd1772 = wd1772;
         _readyTied = readyTied || wd1772;
         _statusWired = statusWired;
+        _sideSelectOutput = sideSelectOutput;
         _cyclesPerMillisecond = clockHertz / 1000;
         int usual = eightInch ? clockHertz / 6 : 200 * _cyclesPerMillisecond;
         _rotationCycles = rotationsPerMinute == 0 ? usual : (int)((long)clockHertz * 60 / rotationsPerMinute);
         _indexPulseCycles = 4 * _cyclesPerMillisecond;
     }
+
+    /// <summary>
+    ///  Gets the last cylinder the drives' heads step to, where they stop.
+    /// </summary>
+    public int LastCylinder { get; init; } = 79;
 
     /// <summary>
     ///  Gets or sets where a search finds a track's ID fields, for drives whose disks have one format: the byte of the

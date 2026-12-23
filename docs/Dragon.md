@@ -5,7 +5,7 @@ Computer, so Retrocore runs them as a [`CocoMachine`](../src/Retrocore.Machines.
 their own ([`CocoBoard`](../src/Retrocore.Machines.Coco/CocoBoard.cs)). So it does the Dragon 64 that Tano made for
 the United States, and Eurohard's Dragon 200 of 1985. This guide covers what differs from the [Color Computer 1 and
 2](Coco.md#the-coco-1-and-2): the rest, from the SAM and the VDG to the joysticks and sound, is theirs. The Dragon
-200-E, disks, and debugging in the Dragon's BASIC are [planned](backlog/CocoCompatibles.md).
+200-E is [planned](backlog/CocoCompatibles.md).
 
 ## Starting one
 
@@ -30,11 +30,17 @@ or the set's own folder. The SDK has no source for them yet, so there is no buil
 | `cpu` | `6809`, the default, or `6309`. |
 | `cassette`, `fastCassette` | A `.cas` tape or a `.wav` recording, as on the Color Computer. `CLOAD` loads a BASIC program and `CLOADM` machine code; `EXEC` starts one that does not start itself. |
 | `cartridge`, `autostart` | A ROM image of up to 16 KB, or a `.dgn` file. |
+| `disks` | Up to four `.vdk`, JVC (`.dsk`, `.jvc`) or DMK images, for DragonDOS's drives 1 to 4. They fit the disk controller. |
+| `diskController` | `true` fits it with no disks. It takes the cartridge port, so `cartridge` is refused with it. |
+| `dragonDos` | `dragondos`, or `superdos`, the Tano's default: [the controller and its DOS](#disks). |
+| `dosRom` | An 8 KB ROM image or `.dgn` file for the controller instead, such as another version of DragonDOS. |
 | `sound` | `speaker` or `off`. |
 
-The Color Computer's options for its ROM versions, video chip, disk controller, RS-232 Pak, Multi-Pak and serial port
-are refused, as are `disks` and, on a PAL Dragon, `artifacts`. A program's `source` or `program` loads at `$3000` by
+The Color Computer's options for its ROM versions, video chip, RS-232 Pak, Multi-Pak and serial port are refused, as is
+`artifacts` on a PAL Dragon. A program's `source` or `program` loads at `$3000` by
 default, once BASIC has started, and debugs as on the Color Computer; ROM code shows as disassembly.
+
+`basic` runs a `.dragonbasic.bas` file, and the [BASIC thread](../extension/README.md#the-basic-thread) debugs it.
 
 The keys are the Color Computer's: **Escape** for BREAK, **Home** for CLEAR, and **Ctrl+F12** or **Ctrl+Break** for
 RESET.
@@ -88,6 +94,53 @@ TOSEC's set of 2012 have, all for `$C000`. A file without the `$A1`, or for anot
 had a leader cut to a byte or two, or none, which no ROM could read in real time; the recorder plays whole ones in
 their place ([the Color Computer's cassette](Coco.md#the-coco-1-and-2)).
 
+## BASIC in the debugger
+
+The Dragon's ROM is Color and Extended Color BASIC assembled as one, with the same variables on the direct page, stack
+frames and statement loop, so the [Color Computer's BASIC thread](Coco.md) serves it. It has no source here, so
+[`CocoDebugTarget.DragonBasic.cs`](../src/Retrocore.Hosting/CocoDebugTarget.DragonBasic.cs) gives its routines' addresses,
+which are the same in every model's ROM. A Dragon 64's 64K mode runs the same code `$4000` higher; the address BASIC
+keeps of its command table, at `$0123`, tells which one runs.
+
+**Words.** [`DragonBasicDialect`](../src/Retrocore.Basic/DragonBasicDialect.cs) has the 78 commands from `$80` and 34
+functions from `$FF $80`, in the Dragon's own order, so a Color Computer's tokenized program lists as other words here.
+DragonDOS and SuperDOS add 26 commands from `$CE` and 7 functions from `$FF $A2`. A controller whose ROM lacks those
+words leaves the dialect without them, and so does the 64K mode, which has BASIC's RAM in the DOS's place.
+
+**Errors.** An error stops at `$8344`, or, with a DOS whose routine the error hook at `$0191` jumps to, where that
+routine starts, since the DOS's own errors, numbered from 128, go straight there. DragonDOS's `ERROR GOTO` sets bit 7 of
+`$0614`; an error in a running program then counts as handled.
+
+## Disks
+
+`dragonDos` picks one of two cartridges. Both have a DOS in 8 KB of ROM at `$C000` and four drives, and the disk formats are
+the same: 40 or 80 tracks, on one or two sides, of 18 sectors of 256 bytes. `DSKINIT`, `DIR`, `SAVE`, `LOAD`, `RUN` and
+the rest are BASIC's, and `BOOT` starts a disk with its own system.
+
+| `dragonDos` | Controller | ROM |
+| --- | --- | --- |
+| `dragondos` | Dragon Data's, [`DragonDiskController`](../src/Retrocore.Machines.Coco/DragonDiskController.cs) | DragonDOS 1.0, `ddos10.rom` of MAME's `dragon_fdc` set |
+| `superdos` | Tandy's, [`CocoDiskController`](../src/Retrocore.Machines.Coco/CocoDiskController.cs), as the [Color Computer's](Coco.md) | SuperDOS E7T, `sdtandy.rom` of `sdtandy_fdc`, which TOSEC's set calls the Tano's DOS ROM |
+
+The ROMs come from the machine's ROM folder or the set's own folder in it. DragonDOS 4.0, SuperDOS E6 and other DOSes
+for Dragon Data's controller run with `dosRom`, on the Tano with `"dragonDos": "dragondos"` too, since `dosRom` replaces
+only the ROM.
+
+**Dragon Data's controller.** Its WD2797's command and status, track, sector and data registers are `$FF40-$FF43`, and
+a write to `$FF48` sets a latch: bits 0-1 the drive, bit 2 the motors, without which no drive is selected, bit 3 single
+density, bit 4 write precompensation, which changes nothing here, and bit 5 lets the end of a command raise NMI. The
+board decodes only A2 and A3, so these repeat through `$FF40-$FF5F`. DRQ drives CART, so it comes as PIA 1's CB1 flag or
+FIRQ. RESET clears the latch and resets the chip.
+
+**The WD2797.** Unlike the Color Computer's WD1793 it selects the side itself. Bit 1 of a Type II or III command sets it,
+and a sector command compares it with the ID field's. Bit 3 of a sector command, the L flag, says how an ID's length code
+is read. A length that is not the sector's own ends a read in a CRC error, and leaves one on the disk when it writes; what
+such a write would run over in the next sector is kept, which a real drive would not.
+
+**`.vdk` images.** A `dk` header with the tracks, the sides and a name, then the sectors by track, side and number. A
+changed disk saves to its image with the header it had, its tracks and sides grown to the disk's, or as `.dsk`, `.jvc` or
+`.dmk` ([`VdkFormat`](../src/Retrocore.Media/Trs80/VdkFormat.cs)). The Color Computer reads and saves them too.
+
 ## Sources and checks
 
 *Inside the Dragon* (Smeed and Sommerville, 1983), the *Dragon 64 Supplement* and Dragon Data's drawings SA2120 and CD
@@ -98,5 +151,10 @@ BASIC, printing and tapes with one, and [`Dragon64MachineTests`](../tests/Retroc
 does the others', with the 64K mode and the serial port;
 [`CocoOracleTests`](../tests/Retrocore.Tests/CocoOracleTests.cs) compares its screens with MAME's; and
 [`DragonDebugTargetTests`](../tests/Retrocore.Tests/DragonDebugTargetTests.cs) covers the launch, and loads a tape and
-starts a cartridge from TOSEC's set. Chuckie Egg and Donkey King load from their tapes, and Chuckie Egg's title screen
+starts a cartridge from TOSEC's set.
+[`DragonDiskTests`](../tests/Retrocore.Tests/DragonDiskTests.cs) covers the controllers and their DOSes; the disk that
+DragonDOS formats and saves to is byte for byte the one MAME's writes (`DragonDiskMatchesMame`). MAME 0.289's
+`sdtandy_fdc` ends every SuperDOS disk command in `?NR ERROR`, so SuperDOS is checked only by reading back what it
+writes. [`DragonBasicThreadTests`](../tests/Retrocore.Tests/DragonBasicThreadTests.cs) checks the words against the ROMs'
+tables, typed lines against the tokenizer, and the BASIC thread in the ROM, in the 64K mode and with both DOSes. The controller is from its circuit diagram and the WD279X-02 data sheet, and `.vdk` from the Dragon Archive. Chuckie Egg and Donkey King load from their tapes, and Chuckie Egg's title screen
 and Donkey King's first menu show (2026-12-22, by eye).

@@ -8,8 +8,6 @@ namespace Retrocore.Machines.Chips;
 
 public sealed partial class WesternDigitalFloppyDiskController
 {
-    private const int MaximumCylinder = 79;
-
     // Step rates in milliseconds, by the command's low two bits: the FD1771's at 2 MHz (FD1771 manual, Table 1),
     // doubled for one at 1 MHz.
     private static readonly int[] s_stepRates1771 = [6, 6, 10, 20];
@@ -42,6 +40,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         }
 
         Sector = 1;
+        if (_sideSelectOutput) { Side = 0; }
         Command(0x03);
     }
 
@@ -100,6 +99,9 @@ public sealed partial class WesternDigitalFloppyDiskController
             _wait += SyncCycles;
             return;
         }
+
+        // A WD2795 or WD2797 updates its side select output as a Type II or III command starts.
+        if (_sideSelectOutput) { Side = (value >> 1) & 1; }
 
         if (!Ready)
         {
@@ -180,7 +182,7 @@ public sealed partial class WesternDigitalFloppyDiskController
                 {
                     if (_selected >= 0 && _sensorsWired)
                     {
-                        _cylinders[_selected] = Math.Clamp(_cylinders[_selected] + _direction, 0, MaximumCylinder);
+                        _cylinders[_selected] = Math.Clamp(_cylinders[_selected] + _direction, 0, LastCylinder);
                     }
 
                     if (--_steps > 0)
@@ -328,6 +330,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         if (sector.DoubleDensity != _doubleDensity) { return; }
         bool address = (_command & 0xF0) == 0xC0;
         if (!address && (sector.Track != Track || sector.Sector != Sector)) { return; }
+        if (!address && _sideSelectOutput && sector.Side != Side) { return; }
 
         _sector = sector;
         _sectorDisk = disk;
@@ -345,15 +348,24 @@ public sealed partial class WesternDigitalFloppyDiskController
         _wait = IdToDataBytes * ByteCycles;
         if ((_command & 0xE0) == 0xA0)
         {
-            _buffer = new byte[sector.Data.Length];
+            _buffer = new byte[Length(sector)];
             _request = true;
             _phase = Phase.Writing;
             return;
         }
 
-        _buffer = sector.Data.ToArray();
+        // Past the end of a field shorter than the command takes come its CRC and the gap; the gap's bytes stand for both.
+        _buffer = new byte[Length(sector)];
+        _buffer.AsSpan().Fill(_doubleDensity ? (byte)0x4E : (byte)0xFF);
+        sector.Data[..Math.Min(_buffer.Length, sector.Data.Length)].CopyTo(_buffer);
         _phase = Phase.Reading;
     }
+
+    // The bytes a sector command moves: the sector's, or on a WD2795 or WD2797 what its L flag makes of the ID field's
+    // length code.
+    private int Length(FloppySector sector) => _sideSelectOutput
+        ? 128 << (((_command & 0x08) != 0 ? sector.SizeCode : sector.SizeCode + 1) & 3)
+        : sector.Data.Length;
 
     private void ReadByte()
     {
@@ -374,7 +386,8 @@ public sealed partial class WesternDigitalFloppyDiskController
                 ? (sector.DataAddressMark == 0xFB ? (byte)0 : HeadLoaded)
                 : (byte)((0xFB - sector.DataAddressMark) << 5);
 
-            if (sector.CrcError) { _status |= CrcError; }
+            // The CRC read is the field's only when the command took the field's length.
+            if (sector.CrcError || _buffer.Length != sector.Data.Length) { _status |= CrcError; }
         }
 
         bool multiple = !address && _sector is not null && (_command & 0x10) != 0;
@@ -422,7 +435,16 @@ public sealed partial class WesternDigitalFloppyDiskController
                 ? ((_command & 1) != 0 ? (byte)0xF8 : (byte)0xFB)
                 : (byte)(0xFB - (_command & 3));
 
-            disk.Write(sector, _buffer, mark);
+            // A write of another length than the field's leaves a field whose CRC is not where the ID puts it. The disk
+            // keeps the bytes that fit; what a longer one writes over past them, the next ID field, it does not lose.
+            byte[] data = _buffer;
+            if (_buffer.Length != sector.Data.Length)
+            {
+                data = sector.Data.ToArray();
+                _buffer.AsSpan(0, Math.Min(_buffer.Length, data.Length)).CopyTo(data);
+            }
+
+            disk.Write(sector, data, mark, crcError: data != _buffer);
         }
 
         if ((_command & 0x10) != 0)

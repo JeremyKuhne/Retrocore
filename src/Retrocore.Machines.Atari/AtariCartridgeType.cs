@@ -41,7 +41,8 @@ public enum AtariCartridgeType
     Diamond64 = 10,
 
     /// <summary>
-    ///  SpartaDOS X 64 KB: as Express, at <c>$D5E0-$D5EF</c>.
+    ///  SpartaDOS X 64 KB: as Express, at <c>$D5E0-$D5EF</c>, where <c>$D5E8-$D5EB</c> shows the cartridge plugged into its
+    ///  own slot.
     /// </summary>
     SpartaDos64 = 11,
 
@@ -104,6 +105,72 @@ public enum AtariCartridgeType
     Xegs1024 = 25,
 
     /// <summary>
+    ///  MegaCart 16 KB: a write to <c>$D5xx</c> chooses the 16 KB at <c>$8000-$BFFF</c> by its low bits, and turns the
+    ///  cartridge off with its high bit.
+    /// </summary>
+    MegaCart16 = 26,
+
+    /// <summary>
+    ///  MegaCart 32 KB.
+    /// </summary>
+    MegaCart32 = 27,
+
+    /// <summary>
+    ///  MegaCart 64 KB.
+    /// </summary>
+    MegaCart64 = 28,
+
+    /// <summary>
+    ///  MegaCart 128 KB.
+    /// </summary>
+    MegaCart128 = 29,
+
+    /// <summary>
+    ///  MegaCart 256 KB.
+    /// </summary>
+    MegaCart256 = 30,
+
+    /// <summary>
+    ///  MegaCart 512 KB.
+    /// </summary>
+    MegaCart512 = 31,
+
+    /// <summary>
+    ///  MegaCart 1 MB.
+    /// </summary>
+    MegaCart1024 = 32,
+
+    /// <summary>
+    ///  Switchable XEGS 32 KB: as <see cref="Xegs32"/>, but the written byte's high bit turns the cartridge off.
+    /// </summary>
+    SwitchableXegs32 = 33,
+
+    /// <summary>
+    ///  Switchable XEGS 64 KB.
+    /// </summary>
+    SwitchableXegs64 = 34,
+
+    /// <summary>
+    ///  Switchable XEGS 128 KB.
+    /// </summary>
+    SwitchableXegs128 = 35,
+
+    /// <summary>
+    ///  Switchable XEGS 256 KB.
+    /// </summary>
+    SwitchableXegs256 = 36,
+
+    /// <summary>
+    ///  Switchable XEGS 512 KB.
+    /// </summary>
+    SwitchableXegs512 = 37,
+
+    /// <summary>
+    ///  Switchable XEGS 1 MB.
+    /// </summary>
+    SwitchableXegs1024 = 38,
+
+    /// <summary>
     ///  Phoenix 8 KB at <c>$A000</c>: an access to <c>$D5xx</c> turns the cartridge off until the machine is powered on
     ///  again.
     /// </summary>
@@ -116,18 +183,18 @@ public enum AtariCartridgeType
 
     /// <summary>
     ///  Atarimax 128 KB: sixteen banks at <c>$A000</c> chosen by an access to <c>$D500-$D50F</c>; <c>$D510-$D51F</c>
-    ///  turns the cartridge off.
+    ///  turns the cartridge off. Programs can write its flash memory.
     /// </summary>
     Atarimax128 = 41,
 
     /// <summary>
-    ///  Atarimax 1 MB: 128 banks, <c>$D500-$D57F</c>; <c>$D580-$D5FF</c> turns it off.
+    ///  The first Atarimax 1 MB: as <see cref="Atarimax1024"/>, but it powers on in the last bank.
     /// </summary>
-    Atarimax1024 = 42,
+    OldAtarimax1024 = 42,
 
     /// <summary>
     ///  SpartaDOS X 128 KB: as <see cref="SpartaDos64"/>, but <c>$D5E0-$D5EF</c> chooses among the upper eight banks,
-    ///  and <c>$D5F0-$D5FF</c> among the lower eight, or turns it off, as there.
+    ///  and <c>$D5F0-$D5FF</c> among the lower eight, each with that one's slot and off addresses.
     /// </summary>
     SpartaDos128 = 43,
 
@@ -161,17 +228,48 @@ public enum AtariCartridgeType
 
     /// <summary>
     ///  SIC! 128 KB: a write to <c>$D500-$D51F</c> chooses a 16 KB bank by its low bits, maps it at <c>$8000-$9FFF</c>
-    ///  with bit 5, and unmaps it from <c>$A000-$BFFF</c> with bit 6. Its flash memory isn't written.
+    ///  with bit 5, and unmaps it from <c>$A000-$BFFF</c> with bit 6. Bit 7 lets programs write its flash memory.
     /// </summary>
     Sic128 = 54,
 
     /// <summary>
-    ///  SIC! 256 KB.
+    ///  SIC! 256 KB. Its flash memory isn't written, as which chip it has isn't known.
     /// </summary>
     Sic256 = 55,
 
     /// <summary>
     ///  SIC! 512 KB.
     /// </summary>
-    Sic512 = 56
+    Sic512 = 56,
+
+    /// <summary>
+    ///  aDawliah 32 KB: each access to <c>$D5xx</c> switches in the next of four banks at <c>$A000</c>, the first after the
+    ///  last.
+    /// </summary>
+    ADawliah32 = 69,
+
+    /// <summary>
+    ///  Atarimax 1 MB: 128 banks, <c>$D500-$D57F</c>; <c>$D580-$D5FF</c> turns it off. Programs can write its flash
+    ///  memory, two chips.
+    /// </summary>
+    Atarimax1024 = 75,
+
+    /// <summary>
+    ///  Telelink II: 8 KB at <c>$A000</c>, and at <c>$9000-$9FFF</c>, over and over, the 256 four-bit words of an X2212, RAM
+    ///  backed by EEPROM. A read of <c>$D501</c> recalls the EEPROM into the RAM, and a write to <c>$D502</c> stores the RAM
+    ///  there.
+    /// </summary>
+    Telelink2 = 78,
+
+    /// <summary>
+    ///  Corina with 1 MB of flash memory, and 8 KB of EEPROM at the image's end: a write to <c>$D500</c> maps at
+    ///  <c>$8000-$BFFF</c> the 16 KB bank its low five bits choose, of the first half of the flash memory, or of the second
+    ///  with bit 5, or the EEPROM with bit 6. Bit 7 turns the cartridge off. Its flash memory isn't written.
+    /// </summary>
+    Corina = 84,
+
+    /// <summary>
+    ///  Corina with 512 KB of flash memory and 512 KB of RAM: as <see cref="Corina"/>, the RAM being the second half.
+    /// </summary>
+    CorinaRam = 85
 }

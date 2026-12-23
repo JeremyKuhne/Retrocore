@@ -207,9 +207,8 @@ internal sealed partial class DebugSession
             // The Lisa has no BASIC; its ROMs have no source to stop in.
             DebugMachines.Lisa => [reset, .. checks],
 
-            // The Apple IIgs's BASIC and break instruction are not the debugger's to stop at yet, nor has it a beam
-            // position.
-            DebugMachines.Apple2gs => [reset, .. checks],
+            // The Apple IIgs's break instruction is not the debugger's to stop at yet, nor has it a beam position.
+            DebugMachines.Apple2gs => [reset, .. checks, .. BasicFilters],
 
             // The Macintosh has none of these either.
             DebugMachines.Mac128K

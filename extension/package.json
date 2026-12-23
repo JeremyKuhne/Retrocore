@@ -208,6 +208,21 @@
         }
       },
       {
+        "id": "retrocore-dragonbasic",
+        "aliases": [
+          "Dragon BASIC",
+          "dragonbasic"
+        ],
+        "extensions": [
+          ".dragonbasic.bas"
+        ],
+        "configuration": "./basic-language-configuration.json",
+        "icon": {
+          "light": "./media/basic.svg",
+          "dark": "./media/basic.svg"
+        }
+      },
+      {
         "id": "retrocore-model100",
         "aliases": [
           "Model 100 BASIC",
@@ -399,6 +414,11 @@
         "path": "./syntaxes/colorbasic.tmLanguage.json"
       },
       {
+        "language": "retrocore-dragonbasic",
+        "scopeName": "source.retrocore-dragonbasic",
+        "path": "./syntaxes/dragonbasic.tmLanguage.json"
+      },
+      {
         "language": "retrocore-model100",
         "scopeName": "source.retrocore-model100",
         "path": "./syntaxes/model100.tmLanguage.json"
@@ -497,6 +517,7 @@
             "apple1",
             "level2",
             "colorbasic",
+            "dragonbasic",
             "mbasic",
             "model100",
             "cbmbasic",
@@ -555,6 +576,9 @@
       },
       {
         "language": "retrocore-colorbasic"
+      },
+      {
+        "language": "retrocore-dragonbasic"
       },
       {
         "language": "retrocore-mbasic"
@@ -1378,7 +1402,7 @@
         },
         {
           "command": "retrocore.basic.renumber",
-          "when": "editorLangId =~ /^retrocore-(applesoft|level2|level1|colorbasic|mbasic|model100|cbmbasic|basic7|bbcbasic|atari|smartbasic|tibasic|basic)$/"
+          "when": "editorLangId =~ /^retrocore-(applesoft|level2|level1|colorbasic|dragonbasic|mbasic|model100|cbmbasic|basic7|bbcbasic|atari|smartbasic|tibasic|basic)$/"
         },
         {
           "command": "retrocore.basic.openListing",
@@ -2245,7 +2269,7 @@
                 "anyOf": [
                   {
                     "type": "boolean",
-                    "description": "Model I: the Expansion Interface's disk controller; defaults on when disks are given, since with a controller and no disk the ROM waits for one. Model III, 4 and 4P: the FD1793, likewise on when disks are given. Color Computer: the disk controller cartridge with Disk Extended Color BASIC; defaults on when disks are given. Altair 8800: the 88-DCDD floppy controller with four 8-inch drives; defaults on when disks are given. TI-99/4A: TI's disk controller card in the Peripheral Expansion System, with three drives; defaults on when disks are given. Its ROM is MAME's ti99_fdc set (fdc_dsr.u26 and fdc_dsr.u27), in romDirectory's folder or its ti99_fdc or ti99_4a folder, or without it the SDK's build, which roms dumps refuses."
+                    "description": "Model I: the Expansion Interface's disk controller; defaults on when disks are given, since with a controller and no disk the ROM waits for one. Model III, 4 and 4P: the FD1793, likewise on when disks are given. Color Computer: the disk controller cartridge with Disk Extended Color BASIC; defaults on when disks are given. Dragon: the disk controller cartridge in the one port, in place of a cartridge; defaults on when disks, dragonDos or dosRom are given. Altair 8800: the 88-DCDD floppy controller with four 8-inch drives; defaults on when disks are given. TI-99/4A: TI's disk controller card in the Peripheral Expansion System, with three drives; defaults on when disks are given. Its ROM is MAME's ti99_fdc set (fdc_dsr.u26 and fdc_dsr.u27), in romDirectory's folder or its ti99_fdc or ti99_4a folder, or without it the SDK's build, which roms dumps refuses."
                   },
                   {
                     "enum": [
@@ -2354,7 +2378,7 @@
                   ]
                 },
                 "maxItems": 16,
-                "description": "Model I, III, 4 and 4P: JV1, JV3, DMK, IMD, Teledisk (.td0) or Applesauce A2R flux (.a2r) images for drives 0-3, chosen by extension or, for .dsk, by contents. Model II, 12 and 16: IMD, DMK, JV3, Teledisk or A2R images of 8-inch disks. A Teledisk or A2R image is read only, and a changed one saves as another format. Apple III: DOS- or ProDOS-order (.po) or WOZ images for .D1, the built-in drive, then .D2-.D4. Color Computer: JVC (.dsk) images for drives 0-3, which put the disk controller in the slot. PET: .d64, .d67 or .g64 images for the first disk unit's drive 0, its drive 1, then the next unit's; without diskUnits, as many units as they need, from device 8. VIC-20 and 64: .d64 or .g64 images for the drives in diskUnits' order; without diskUnits, as many drives as they need, from device 8. 128: the same, with .d71 and .g71 images for a 1571. Kaypro II and 4: IMG, DSK, IMD or DMK images of double-density 5.25-inch disks, single-sided or on the 4 double-sided too, for drive A, then B. BBC Micro: SSD or DSD images for drives 0 and 1; a DSD's second side is drive 2 or 3. Atari: ATR or XFD images for D1:-D4:; an .xex boots from a disk built for it. Altair 8800: SIMH .dsk images of 8-inch disks (77 tracks of 32 137-byte sectors) for the 88-DCDD's drives 0-3, which fit the controller and the DBL PROM and boot drive 0. Lisa: one DiskCopy 4.2 image of a 400K disk (TOSEC's .image files). Macintosh: DiskCopy 4.2 images (.dc42 or .image) or raw ones (.img or .dsk) of 400K disks, on the 512K enhanced, the Plus and the SE of 800K ones too, for the internal drive, then the external one, which a second entry plugs in, then the SE's second internal one, which a third entry puts in. Coleco Adam: .dsk (160K, or 320K, whose second side a drive doesn't read), IMD or DMK images for the first and second disk drives; EOS boots a disk in either drive, when the other is empty, as the machine starts without a cartridge (CP/M 2.2's disk boots CP/M); each saves back to its image. Needs MAME's adam_fdc set beside the Adam's dumps, or the SDK's build. Alto: Diablo pack images (.dsk, as ContrAlto and Salto write them) for drives 0 and 1; the boot reads drive 0. Save writes each back to its image. TI-99/4A: sector dumps (.dsk, 90K or 180K, TI's sector order) or DMK images for DSK1-DSK3, which put the disk controller card in the expansion box. Apple IIgs: 5.25-inch disks (.dsk, .do, .po or .woz) for the disk port's two 5.25-inch drives, slot 6."
+                "description": "Model I, III, 4 and 4P: JV1, JV3, DMK, IMD, Teledisk (.td0) or Applesauce A2R flux (.a2r) images for drives 0-3, chosen by extension or, for .dsk, by contents. Model II, 12 and 16: IMD, DMK, JV3, Teledisk or A2R images of 8-inch disks. A Teledisk or A2R image is read only, and a changed one saves as another format. Apple III: DOS- or ProDOS-order (.po) or WOZ images for .D1, the built-in drive, then .D2-.D4. Color Computer: JVC (.dsk) images for drives 0-3, which put the disk controller in the slot. Dragon: VDK, JVC (.dsk) or DMK images for drives 1-4, which put the disk controller in the cartridge port. PET: .d64, .d67 or .g64 images for the first disk unit's drive 0, its drive 1, then the next unit's; without diskUnits, as many units as they need, from device 8. VIC-20 and 64: .d64 or .g64 images for the drives in diskUnits' order; without diskUnits, as many drives as they need, from device 8. 128: the same, with .d71 and .g71 images for a 1571. Kaypro II and 4: IMG, DSK, IMD or DMK images of double-density 5.25-inch disks, single-sided or on the 4 double-sided too, for drive A, then B. BBC Micro: SSD or DSD images for drives 0 and 1; a DSD's second side is drive 2 or 3. Atari: ATR or XFD images for D1:-D4:; an .xex boots from a disk built for it. Altair 8800: SIMH .dsk images of 8-inch disks (77 tracks of 32 137-byte sectors) for the 88-DCDD's drives 0-3, which fit the controller and the DBL PROM and boot drive 0. Lisa: one DiskCopy 4.2 image of a 400K disk (TOSEC's .image files). Macintosh: DiskCopy 4.2 images (.dc42 or .image) or raw ones (.img or .dsk) of 400K disks, on the 512K enhanced, the Plus and the SE of 800K ones too, for the internal drive, then the external one, which a second entry plugs in, then the SE's second internal one, which a third entry puts in. Coleco Adam: .dsk (160K, or 320K, whose second side a drive doesn't read), IMD or DMK images for the first and second disk drives; EOS boots a disk in either drive, when the other is empty, as the machine starts without a cartridge (CP/M 2.2's disk boots CP/M); each saves back to its image. Needs MAME's adam_fdc set beside the Adam's dumps, or the SDK's build. Alto: Diablo pack images (.dsk, as ContrAlto and Salto write them) for drives 0 and 1; the boot reads drive 0. Save writes each back to its image. TI-99/4A: sector dumps (.dsk, 90K or 180K, TI's sector order) or DMK images for DSK1-DSK3, which put the disk controller card in the expansion box. Apple IIgs: 5.25-inch disks (.dsk, .do, .po or .woz) for the disk port's two 5.25-inch drives, slot 6."
               },
               "diskUnits": {
                 "type": "array",
@@ -2464,7 +2488,7 @@
               },
               "mockingboard": {
                 "type": "boolean",
-                "description": "IIe: whether the Mockingboard is in slot 4. Off unless sound is mockingboard; the Retro Devices view's Add Card puts it in while debugging."
+                "description": "IIe: whether the Mockingboard is in slot 4. Off unless sound is mockingboard; the Retro Devices view's Add Card puts it in while debugging. Apple IIgs: true puts it in slot 4 in place of the mouse, heard with the machine's own sound; Add Card puts it in any slot."
               },
               "softCard3": {
                 "type": "integer",
@@ -2607,7 +2631,7 @@
               },
               "batteryRam": {
                 "type": "string",
-                "description": "Apple IIgs: a file that keeps the clock chip's 256 bytes of RAM, the Control Panel's settings, between sessions, as the battery does. When it exists it loads before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed (a file that did not exist yet, at the first checkpoint). Without it the firmware starts with its defaults."
+                "description": "Apple IIgs: a file that keeps the clock chip's 256 bytes of RAM, the Control Panel's settings, between sessions, as the battery does. When it exists it loads before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed (a file that did not exist yet, at the first checkpoint), and when a card goes in or out while the machine is off. Without it the firmware starts with its defaults."
               },
               "proFiles": {
                 "type": "array",
@@ -2621,7 +2645,7 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 7,
-                      "description": "The card's slot: 1 to 7 on the Apple II (not 3 on a IIe), 1 to 4 on the Apple III."
+                      "description": "The card's slot: 1 to 7 on the Apple II (not 3 on a IIe) and the Apple IIgs, 1 to 4 on the Apple III."
                     },
                     "image": {
                       "type": "string",
@@ -2629,7 +2653,7 @@
                     }
                   }
                 },
-                "description": "Apple II and Apple III: ProFile interface cards, each with Apple's ProFile hard disk. The Apple II card boots ProDOS from it; on the Apple III, SOS reaches it through .PROFILE in SOS.DRIVER (the System Utilities disk's is set for slot 4). None by default; the Retro Devices view's Add Card puts one in while debugging."
+                "description": "Apple II, Apple IIgs and Apple III: ProFile interface cards, each with Apple's ProFile hard disk. The Apple II card boots ProDOS from it; on the Apple III, SOS reaches it through .PROFILE in SOS.DRIVER (the System Utilities disk's is set for slot 4). None by default; the Retro Devices view's Add Card puts one in while debugging."
               },
               "logpointLimit": {
                 "type": "integer",
@@ -2881,6 +2905,21 @@
                 "default": "1.1",
                 "description": "Color Computer: the disk controller's Disk Extended Color BASIC ROM, disk10.rom or disk11.rom; without dumps, built from the SDK's DiskBasic.asm."
               },
+              "dragonDos": {
+                "enum": [
+                  "dragondos",
+                  "superdos"
+                ],
+                "enumDescriptions": [
+                  "Dragon Data's controller with a WD2797 and DragonDOS 1.0, MAME's ddos10.rom.",
+                  "The Color Computer's controller with SuperDOS E7T, MAME's sdtandy.rom."
+                ],
+                "description": "Dragon: the disk controller and its DOS, which also puts the controller in the cartridge port. The Tano Dragon 64 has superdos when left out, and the others dragondos."
+              },
+              "dosRom": {
+                "type": "string",
+                "description": "Dragon: an 8 KB ROM image or .dgn file for the disk controller in place of the DOS dragonDos names, such as another version of DragonDOS."
+              },
               "artifacts": {
                 "enum": [
                   "blue-red",
@@ -3013,11 +3052,15 @@
                     }
                   }
                 ],
-                "description": "Color Computer: a ROM pack image (.ccc or .rom, up to 16 KB) in the cartridge slot; with a disk controller or the RS-232 Pak, in slot 3 of a Multi-Pak whose switch selects it, so the disk controller in slot 4 answers once software gives its slot SCS (POKE 65407,35). Dragon: a ROM image of up to 16 KB, or a .dgn file. Atari: a left cartridge (.rom or .car), in BASIC's place, or an XL's or XE's one cartridge, over its built-in BASIC (the 1200XL has none): basicCartridge is none by default with one. VIC-20: a cartridge in the expansion port, or a list of its chips: MAME's chip files, named for where they go (such as game.a0, game.b0 and game.20), a .prg at its address, or a VICE .crt; one that signs itself at $A000 starts at power-on. 64: a VICE .crt, whose header says its hardware (normal, Ocean, Fun Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash), or a raw 8K ROM at $8000 or 16K at $8000-$BFFF (see cartridgeUltimax); one that signs itself at $8004 starts at power-on, and the display's Freeze presses a freezer's button. ColecoVision: a cartridge image (.col, .rom or .bin, up to 2 MB), or a list of its chips' files put together in order, as MAME's software list splits them. Up to 32 KB it is the ROM from $8000; over that its size picks the board, as MAME picks it: 1 or 2 MB an X-in-1 multicart (32 KB games, the last first), anything else a MegaCart (16 KB banks, the last fixed at $8000 and the selected one at $C000; one of two banks or fewer reads its first 32 KB, as a plain cartridge). Adam: the same, started as the cartridge reset switch does; without one the Adam boots a disk in a disk drive or a pack in its first Data Pack drive, or else starts SmartWriter. TI-99/4A: a .rpk package of the standard board (ROM and GROMs), the paged one (two ROM banks, as Extended BASIC's) or Mini Memory's (ROM, 4 KB of RAM at >7000 and GROM), or the cartridge ROM's image from >6000, up to 8 KB, with its GROMs in cartridgeGroms. Cartridges are launch inputs here; unsupported hardware is refused and volatile cartridge state remains launch-only, with no save-back, except Mini Memory's RAM in cartridgeRam."
+                "description": "Color Computer: a ROM pack image (.ccc or .rom, up to 16 KB) in the cartridge slot; with a disk controller or the RS-232 Pak, in slot 3 of a Multi-Pak whose switch selects it, so the disk controller in slot 4 answers once software gives its slot SCS (POKE 65407,35). Dragon: a ROM image of up to 16 KB, or a .dgn file, in place of a disk controller. Atari: a left cartridge (.rom or .car), in BASIC's place, or an XL's or XE's one cartridge, over its built-in BASIC (the 1200XL has none): basicCartridge is none by default with one. VIC-20: a cartridge in the expansion port, or a list of its chips: MAME's chip files, named for where they go (such as game.a0, game.b0 and game.20), a .prg at its address, or a VICE .crt; one that signs itself at $A000 starts at power-on. 64: a VICE .crt, whose header says its hardware (normal, Ocean, Fun Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash), or a raw 8K ROM at $8000 or 16K at $8000-$BFFF (see cartridgeUltimax); one that signs itself at $8004 starts at power-on, and the display's Freeze presses a freezer's button. ColecoVision: a cartridge image (.col, .rom or .bin, up to 2 MB), or a list of its chips' files put together in order, as MAME's software list splits them. Up to 32 KB it is the ROM from $8000; over that its size picks the board, as MAME picks it: 1 or 2 MB an X-in-1 multicart (32 KB games, the last first), anything else a MegaCart (16 KB banks, the last fixed at $8000 and the selected one at $C000; one of two banks or fewer reads its first 32 KB, as a plain cartridge). Adam: the same, started as the cartridge reset switch does; without one the Adam boots a disk in a disk drive or a pack in its first Data Pack drive, or else starts SmartWriter. TI-99/4A: a .rpk package of the standard board (ROM and GROMs), the paged one (two ROM banks, as Extended BASIC's) or Mini Memory's (ROM, 4 KB of RAM at >7000 and GROM), or the cartridge ROM's image from >6000, up to 8 KB, with its GROMs in cartridgeGroms. Cartridges are launch inputs here; unsupported hardware is refused and volatile cartridge state remains launch-only, with no save-back, except Mini Memory's RAM in cartridgeRam."
               },
               "rightCartridge": {
                 "type": "string",
                 "description": "Atari 800: a cartridge for the right slot, which no other model has: an 8 KB .rom, or a .car of the right-slot type."
+              },
+              "pluggedCartridge": {
+                "type": "string",
+                "description": "Atari: a cartridge (.rom or .car) in the slot on top of a SpartaDOS X cartridge, which cartridge names. Its CAR command starts it. On the 400, 800 and 1200XL basicCartridge puts Atari BASIC there instead."
               },
               "basicCartridge": {
                 "enum": [
@@ -3227,7 +3270,7 @@
               },
               "basic": {
                 "type": "string",
-                "description": "A BASIC file to load and RUN: .applesoft.bas, .integer.bas, .apple1.bas, .level2.bas, .level1.bas, .colorbasic.bas, .cbmbasic.bas (or .petbasic.bas), .basic7.bas (the 128), .bbcbasic.bas, .atari.bas, .model100.bas (the Model 100 and Tandy 102, with the ROM's source mapped), .smartbasic.bas (the Adam, with SmartBASIC's Data Pack in dataPack1), .tibasic.bas (the TI-99/4A), or a .bas whose first line names its dialect. Numbered lines, or lines with labels; the machine boots to BASIC's prompt first. Replaces source and program."
+                "description": "A BASIC file to load and RUN: .applesoft.bas, .integer.bas, .apple1.bas, .level2.bas, .level1.bas, .colorbasic.bas, .dragonbasic.bas, .cbmbasic.bas (or .petbasic.bas), .basic7.bas (the 128), .bbcbasic.bas, .atari.bas, .model100.bas (the Model 100 and Tandy 102, with the ROM's source mapped), .smartbasic.bas (the Adam, with SmartBASIC's Data Pack in dataPack1), .tibasic.bas (the TI-99/4A), or a .bas whose first line names its dialect. Numbered lines, or lines with labels; the machine boots to BASIC's prompt first. Replaces source and program."
               },
               "run": {
                 "type": "boolean",

@@ -50,6 +50,7 @@ internal sealed partial class DebugSession
         "osi400/clearScreen",
         "trs80m2/key",
         "lisa/mouse",
+        "mac/key",
         "mac/mouse",
         "alto/mouse",
         "apple2gs/key",
@@ -1179,7 +1180,7 @@ internal sealed partial class DebugSession
 
     // Puts a project target's cards in the machine's slots, as a saved machine's go in: every one must, or the launch
     // fails naming the target. A Disk II and the Retrocore Block Controller come with their media from the launch's
-    // options, which a saved machine leaves to the launch, so they cannot be cards.
+    // options, which a saved machine leaves to the launch, so they cannot be cards, except a Disk II on the Apple IIgs.
     private void PutCards(ProjectTarget target, JsonObject cards)
     {
         if (Target.Devices.Cards() is null)
@@ -1214,9 +1215,11 @@ internal sealed partial class DebugSession
         }
     }
 
-    // The cards a launch's media options put in, which a saved machine and a target's cards leave to the launch.
-    private static bool LaunchOwned(string card) =>
-        card.StartsWith("diskII", StringComparison.Ordinal) || card == "blockController";
+    // The cards a launch's media options put in, which a saved machine and a target's cards leave to the launch. The
+    // Apple IIgs has its own 5.25-inch drives, so no option puts a Disk II in it.
+    private bool LaunchOwned(string card) =>
+        card == "blockController"
+            || (card.StartsWith("diskII", StringComparison.Ordinal) && Target is not Apple2gsDebugTarget);
 
     // A launch that fails before taking the journal it looked at lets it go.
     private JsonObject LaunchHolding(JsonObject args, out bool configured)
@@ -1320,7 +1323,7 @@ internal sealed partial class DebugSession
             DebugMachines.Trs80Model1 => LaunchModelI(args, loads),
             DebugMachines.Trs80Model3 => LaunchModelIII(args, loads),
             DebugMachines.Trs80Model2 => LaunchModelII(args, loads),
-            DebugMachines.Apple2gs => LaunchApple2gs(args, loads),
+            DebugMachines.Apple2gs => Apple2gsDebugTarget.Launch(args),
             DebugMachines.Apple3 => Apple3DebugTarget.Launch(args),
             DebugMachines.Apple1 => LaunchApple1(args, loads || args.String("basic") is not null),
             DebugMachines.Coco or DebugMachines.Dragon => LaunchCoco(args, loads),
@@ -1380,6 +1383,13 @@ internal sealed partial class DebugSession
                     ["output"] = $"The saved machine could not be fully restored: {problem}\n"
                 });
             }
+        }
+
+        // The firmware gives the slots to their cards only as it starts, so it runs, as it does before a program loads,
+        // once the cards above are in.
+        if (Target is Apple2gsDebugTarget iigs)
+        {
+            iigs.Boot(args.Double("bootSeconds") ?? (loads ? 2 : 0), forProgram: loads);
         }
 
         _devices = null;
@@ -1650,6 +1660,7 @@ internal sealed partial class DebugSession
 
             // Apple-1 BASIC is loaded with the machine: E000R starts it.
             if (Target is Apple1DebugTarget apple1) { apple1.StartBasic(); }
+            if (Target is Apple2gsDebugTarget apple2gs) { apple2gs.StartBasic(); }
 
             LaunchBasic(basicFile, args.Bool("run") ?? true);
         }
@@ -1752,14 +1763,6 @@ internal sealed partial class DebugSession
     {
         Trs80Model2DebugTarget target = Trs80Model2DebugTarget.Launch(args);
         target.Boot(args.Double("bootSeconds") ?? 0);
-        return target;
-    }
-
-    // A program calls the ROM's routines, which work once the firmware has started up, as on the Apple II.
-    private static Apple2gsDebugTarget LaunchApple2gs(JsonObject args, bool loads)
-    {
-        Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args);
-        target.Boot(args.Double("bootSeconds") ?? (loads ? 2 : 0), forProgram: loads);
         return target;
     }
 
@@ -2848,8 +2851,8 @@ internal sealed partial class DebugSession
         bool machineCpu = IsMachineCpu(cpu);
         if (machineCpu)
         {
-            // BASIC and the p-machine run only on 16-bit CPUs.
-            ObserveBasic((ushort)pc);
+            // BASIC runs in the first 64 KB, and the p-machine only on 16-bit CPUs.
+            if (pc <= ushort.MaxValue) { ObserveBasic((ushort)pc); }
             ObservePascal((ushort)pc);
         }
 
@@ -3107,7 +3110,7 @@ internal sealed partial class DebugSession
             if (_basicToken != here)
             {
                 _basicToken = here;
-                if (BasicStops((ushort)pc)) { return true; }
+                if (BasicStops(pc)) { return true; }
             }
 
             if (_pascalToken != here)

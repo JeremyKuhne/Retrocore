@@ -236,6 +236,52 @@ public sealed class AtariXlDebugTests
         launch.Should().Throw<ArgumentException>().WithMessage(message);
     }
 
+    /// <summary>
+    ///  A SpartaDOS X cartridge takes BASIC on top of it, which debugs against its source only while it shows; no other
+    ///  cartridge takes one.
+    /// </summary>
+    [TestMethod]
+    public void BasicGoesOnTopOfSpartaDos()
+    {
+        DirectoryInfo folder = Directory.CreateTempSubdirectory("retrocore-");
+        try
+        {
+            string sparta = Path.Join(folder.FullName, "sdx.car");
+            File.WriteAllBytes(sparta, [.. "CART"u8, 0, 0, 0, 11, .. new byte[8 + 0x10000]]);
+            string plain = Path.Join(folder.FullName, "plain.rom");
+            File.WriteAllBytes(plain, new byte[0x2000]);
+            using AtariDebugTarget target = Launch(
+                ("model", "atari800"),
+                ("cartridge", sparta),
+                ("basicCartridge", "b"));
+
+            Row(target, "rom").Should().Contain("left cartridge, 64 KB, Atari BASIC rev. B");
+            DebugInfo debug = new();
+            target.AddSdkModules(debug, directory: null);
+            debug.Position(target, 0xA000).Should().BeNull();
+            target.Machine.Bus.Read(0xD5E8);
+            debug.Position(target, 0xA000).Should().NotBeNull();
+
+            using AtariDebugTarget xl = Launch(("model", "atari800xl"), ("cartridge", sparta), ("pluggedCartridge", plain));
+            Row(xl, "rom").Should().Contain("cartridge on top of it, 8 KB");
+
+            Refused("*basicCartridge none with a cartridge*", ("cartridge", plain), ("basicCartridge", "c"));
+            Refused("*needs a SpartaDOS X cartridge*", ("cartridge", plain), ("pluggedCartridge", plain));
+            Refused("*goes in a SpartaDOS X cartridge*", ("basicCartridge", "none"), ("pluggedCartridge", plain));
+            Refused("*holds one*", ("cartridge", sparta), ("basicCartridge", "c"), ("pluggedCartridge", plain));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+
+        static void Refused(string message, params (string Name, string Value)[] options)
+        {
+            Action launch = () => Launch(options).Dispose();
+            launch.Should().Throw<ArgumentException>().WithMessage(message);
+        }
+    }
+
     private static string Row(AtariDebugTarget target, string id) => target.Hardware().Single(row => row.Id == id).Value;
 
     private static AtariDebugTarget Launch(params ReadOnlySpan<(string Name, string Value)> options)

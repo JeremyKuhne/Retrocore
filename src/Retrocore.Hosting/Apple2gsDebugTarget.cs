@@ -8,6 +8,7 @@ using Retrocore.Isa;
 using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple2gs;
+using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
@@ -53,7 +54,8 @@ internal sealed partial class Apple2gsDebugTarget
     {
         _machine = machine;
         _version = version;
-        Stepper = new(new Core(machine), machine.Bus.Peek);
+        _appleSoft = new(this);
+        Stepper = new(new Core(machine, _appleSoft), machine.Bus.Peek);
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/media"] = Media,
@@ -200,11 +202,6 @@ internal sealed partial class Apple2gsDebugTarget
         for (int i = 0; i < bytes.Length; i++) { Poke((uint)(address + i), bytes[i]); }
     }
 
-    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
-    public override void AddSdkModules(DebugInfo debug, string? directory)
-    {
-    }
-
     /// <inheritdoc cref="IDeviceService.Installed"/>
     public override IReadOnlyList<IDevice> InstalledDevices => ((IMachine)_machine).Devices;
 
@@ -223,6 +220,18 @@ internal sealed partial class Apple2gsDebugTarget
                 Insert(drive, ImagePath());
                 break;
             case (Apple2gsFloppyDrive drive, "writeProtect"):
+                drive.SetWriteProtected(WriteProtected());
+                break;
+            case (Apple2FloppyDrive drive, "insert"):
+                Apple2Loader.Insert(drive, ImagePath());
+                break;
+            case (Apple2FloppyDrive drive, "writeProtect"):
+                drive.SetWriteProtected(WriteProtected());
+                break;
+            case (ProFileDrive drive, "insert"):
+                ProFileMedia.Insert(drive, ImagePath());
+                break;
+            case (ProFileDrive drive, "writeProtect"):
                 drive.SetWriteProtected(WriteProtected());
                 break;
             case (RetrocoreBlockController storage, "insert"):
@@ -318,7 +327,7 @@ internal sealed partial class Apple2gsDebugTarget
                 "sound",
                 "Sound",
                 SoundMode == "off" ? "off" : "speaker",
-                "The launch's sound option: the speaker and the Ensoniq 5503."),
+                "The launch's sound option: the speaker and the Ensoniq 5503, with any Mockingboard."),
             new(
                 "disk",
                 "Disk port",
@@ -328,16 +337,6 @@ internal sealed partial class Apple2gsDebugTarget
                 [.. port.Devices.Select(drive => drive.Id)])
         ];
 
-        if (_machine.Bus.MegaII.Slots.Devices.OfType<RetrocoreBlockController>().FirstOrDefault() is { } storage)
-        {
-            rows.Add(new(
-                "slot7",
-                "Slot 7",
-                "Retrocore Block Controller",
-                "A ProDOS disk of up to 65535 blocks, which the startup scan boots first.",
-                [storage.Id]));
-        }
-
         rows.Add(new(
             "serial",
             "Serial ports",
@@ -346,6 +345,7 @@ internal sealed partial class Apple2gsDebugTarget
             [_machine.Bus.MegaII.PrinterPort.Device.Id, _machine.Bus.MegaII.ModemPort.Device.Id]));
 
         rows.Add(GamePortRow());
+        for (int slot = 1; slot <= LastSlot; slot++) { rows.Add(SlotRow(slot)); }
         rows.Add(new(
             "batteryRam",
             "Battery RAM",

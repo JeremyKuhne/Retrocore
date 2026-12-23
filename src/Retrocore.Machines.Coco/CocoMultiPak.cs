@@ -116,7 +116,8 @@ public sealed class CocoMultiPak : CocoPak
     /// <param name="pak">The pak, or null.</param>
     /// <exception cref="ArgumentOutOfRangeException">The slot is not 1 to 4.</exception>
     /// <exception cref="ArgumentException">
-    ///  The pak is a Multi-Pak, is in another slot already, or is a second disk controller or RS-232 Pak.
+    ///  The pak is a Multi-Pak or the Dragon's disk controller, is in another slot already, or is a second disk controller
+    ///  or RS-232 Pak.
     /// </exception>
     /// <remarks>
     ///  <para>
@@ -132,6 +133,11 @@ public sealed class CocoMultiPak : CocoPak
             if (pak is CocoMultiPak)
             {
                 throw new ArgumentException("A Multi-Pak does not fit a Multi-Pak's slot.", nameof(pak));
+            }
+
+            if (pak is DragonDiskController)
+            {
+                throw new ArgumentException("The Dragon's disk controller goes in a Dragon.", nameof(pak));
             }
 
             for (int other = 0; other < SlotCount; other++)

@@ -168,15 +168,7 @@ public static class JvcFormat
         }
 
         FloppyLosses losses = new();
-        byte[] body = new byte[length];
-        for (int cylinder = 0; cylinder < cylinders; cylinder++)
-        {
-            for (int side = 0; side < sides; side++)
-            {
-                int track = ((cylinder * sides) + side) * sectors * size;
-                Track(disk, cylinder, side, body.AsSpan(track, sectors * size), size, firstSector, losses);
-            }
-        }
+        byte[] body = Sectors(disk, cylinders, sides, sectors, size, firstSector, "JVC", losses);
 
         // The header says how many sides the disk has, as when it gained one, unless the image reads as that without.
         fields[1] = (byte)sides;
@@ -224,8 +216,51 @@ public static class JvcFormat
             : throw new InvalidOperationException($"JVC cannot hold all of the disk: {string.Join(" ", encoded.Losses)}");
     }
 
+    /// <summary>
+    ///  Gets a disk's sectors as an image of bare sectors has them: by track, then side, then number.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <param name="cylinders">The image's cylinders.</param>
+    /// <param name="sides">The image's sides.</param>
+    /// <param name="sectors">The sectors on a track.</param>
+    /// <param name="size">A sector's bytes.</param>
+    /// <param name="firstSector">The first sector's number.</param>
+    /// <param name="format">The image's format, for the losses.</param>
+    /// <param name="losses">Takes what the image cannot hold.</param>
+    /// <returns>The bytes.</returns>
+    internal static byte[] Sectors(
+        FloppyDisk disk,
+        int cylinders,
+        int sides,
+        int sectors,
+        int size,
+        int firstSector,
+        string format,
+        FloppyLosses losses)
+    {
+        byte[] body = new byte[cylinders * sides * sectors * size];
+        for (int cylinder = 0; cylinder < cylinders; cylinder++)
+        {
+            for (int side = 0; side < sides; side++)
+            {
+                int track = ((cylinder * sides) + side) * sectors * size;
+                Track(disk, cylinder, side, body.AsSpan(track, sectors * size), size, firstSector, format, losses);
+            }
+        }
+
+        return body;
+    }
+
     // A track's sectors in order from the first sector's number, each where its number puts it.
-    private static void Track(FloppyDisk disk, int cylinder, int side, Span<byte> track, int size, int firstSector, FloppyLosses losses)
+    private static void Track(
+        FloppyDisk disk,
+        int cylinder,
+        int side,
+        Span<byte> track,
+        int size,
+        int firstSector,
+        string format,
+        FloppyLosses losses)
     {
         int sectors = track.Length / size;
         bool[] seen = new bool[sectors];
@@ -259,7 +294,7 @@ public static class JvcFormat
 
         if (seen.Contains(value: false))
         {
-            losses.Add($"Sectors {Numbers(firstSector, sectors)} missing, which JVC writes as zeros", cylinder);
+            losses.Add($"Sectors {Numbers(firstSector, sectors)} missing, which {format} writes as zeros", cylinder);
         }
     }
 

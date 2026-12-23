@@ -22,7 +22,7 @@ of them as its machine, that one as `mac512ke`, with `68000` as its CPU.
 The ROMs are the two chips of MAME's `mac128k`, `mac512k`, `mac512ke` or `macplus` set, unzipped, in the folder
 `romDirectory` names, else `RETROCORE_MAC_ROMS`, else the cache's `mac-roms/extract` folder, there or in the set's own
 folder. The SE's `macse` set has its ROM in one file, `macse.rom`, and the firmware of its Apple Desktop Bus
-transceiver, `342s0440-b.bin`. The SDK has no source for them yet, so a launch needs them.
+transceiver, `342s0440-b.bin`. The SDK can't build any of them yet, so a launch needs them.
 
 | Set | High bytes | Low bytes |
 | --- | --- | --- |
@@ -51,12 +51,13 @@ runs in supervisor mode on the ROM's own stack: just below it, or with the large
 
 ## The keyboard and the mouse
 
-Letters, digits and symbols type the U.S. keyboard's keys, and Enter, Backspace and Tab its Return, Backspace and Tab.
-Ctrl with a letter types Command with it, such as Ctrl+Q for Command-Q: the Macintosh had no Control key until the SE,
-whose own isn't reached yet. The arrow keys are the Plus's and the SE's, and Esc the SE's; the other models' keyboard
-has none of them. The keypad, where there is one, isn't reached from the host's keyboard, whose own keypad types the
-digits and symbols of the main keys. Typing presses Shift and Command only with a character, so they can't be held while
-the mouse is clicked, and Option isn't reached yet.
+The host's keys are the Macintosh's by their place on the keyboard, and are down while they are held, so that Shift,
+Command and Option work with any key and with the mouse. The layout is the U.S. keyboard's, whatever the host's. Ctrl
+is Command, such as Ctrl+Q for Command-Q, and Alt is Option. The SE's Control is Right Ctrl; the models before it have
+none, and there both are Command. Where the host's layout has AltGr, Windows sends Left Ctrl with it, which makes it
+Command and Option together; Left Alt is Option alone. Caps Lock is a switch. The arrow keys and the keypad, whose
+Clear is Num Lock, are the Plus's and the SE's, and Esc is the SE's; on the other models the host's keypad types the
+main keys' digits and symbols.
 
 In the editor, a click on the screen captures the mouse, and Esc lets it go, without typing Escape on the SE. In the
 desktop app the pointer over the picture moves the Macintosh's. Each dot the pointer moves is a step of the mouse. With
@@ -121,8 +122,14 @@ the 128K ROM's own too, from [`LowMemory128KRom.asm`](../src/Retrocore.Machines.
 such as `SysFontFam` at `$0BA6`, and the SE a few more, such as `TimeDBRA` at `$0D00`, from
 [`LowMemory256KRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/LowMemory256KRom.asm).
 
+The Plus's and the 512K enhanced's ROM, revision 3, is being written as a native source,
+[`PlusRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/PlusRom.asm), from its start on. The debugger shows the source
+where it has reached, with its names, lines and breakpoints: the reset, the self-test and the startup up to the first
+program so far ([its log](conversions/MacPlusRom.md)).
+
 ## What is not modeled
 
 - The two serial ports send to a file and take what the host sends, and their far end is always ready.
 - The keyboard's two-key rollover.
+- The 800K drive's holding back of its data while the line that sets the 400K drive's speed pulses.
 - Cards in the SE's processor-direct slot, which is empty.

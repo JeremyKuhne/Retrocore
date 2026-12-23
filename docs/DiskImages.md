@@ -80,7 +80,7 @@ They change the files of these systems, and take `--volume` as `ls` does:
 | Apple DOS 3.3 and 3.2, Apple Pascal, SoftCard CP/M | DSK, DO, PO, 2MG, WOZ; D13 for DOS 3.2 |
 | ProDOS, SOS | DSK, DO, PO, 2MG, WOZ, HDV, DiskCopy 4.2 |
 | LDOS 5, TRSDOS 6 and LS-DOS 6, single-sided | DMK, JV1, JV3, IMD |
-| Color Computer Disk BASIC (RS-DOS) | JVC (`.dsk`), DMK, IMD |
+| Color Computer Disk BASIC (RS-DOS) | JVC (`.dsk`), VDK, DMK, IMD |
 | Altair (8-inch) CP/M | Raw sectors |
 | Kaypro II and 4 CP/M | Raw sectors, DMK, IMD |
 | TRS-80 Model 4 CP/M | DMK, JV3, IMD |
@@ -182,7 +182,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Apple II, 3.5-inch and hard | PO, HDV, 2MG; DC42 of 400K and 800K |
 | Macintosh and Lisa, 3.5-inch | From DiskCopy 4.2 to PO, HDV and 2MG |
 | Macintosh, raw sectors | PO, HDV, 2MG; DC42 of 400K and 800K |
-| TRS-80, Color Computer and Kaypro | DMK, IMD, JV3, JVC (which is what `.dsk` means), JV1, a Kaypro's IMG; from Teledisk and A2R |
+| TRS-80, Color Computer, Dragon and Kaypro | DMK, IMD, JV3, JVC (which is what `.dsk` means), VDK, JV1, a Kaypro's IMG; from Teledisk and A2R |
 | Acorn | SSD, DSD, DMK, IMD, JV3, JVC, JV1 |
 | Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides |
 | Atari | ATR, XFD |
@@ -196,7 +196,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
   of another kind is refused, and one of 160K, which an Adam's has too.
 - An image with several volumes that read in different formats is converted as the first, or as the one `--volume`
   gives.
-- A disk's lock, a comment in an IMD, Teledisk or 2MG image, DiskCopy's name for a disk, and a WOZ's own title and the
+- A disk's lock, a comment in an IMD, Teledisk or 2MG image, DiskCopy's or a VDK's name for a disk, and a WOZ's own title and the
   like are beside the data, as are bytes after the disk's own in a DMK, ATR or Kaypro image. A note
   says which of them a format does not keep.
 - Tapes, and the Altair's and Portable Disk Drive's disks, have no other format here.
@@ -226,7 +226,14 @@ folder, an image or a drive in tabs, with the selected file's preview below.
   that are not saved are in the new image too.
 - **Nothing is written until you save.** A dot marks a changed image's tabs, and **Unsaved** in the places lists such
   images. Undo takes back any change, those saved too, and a move on both its images at once. Closing the window asks
-  about what is not saved. When something else changed the file meanwhile, saving asks before it replaces that.
+  about what is not saved, and if Retrocore stops without that, as when the PC loses power, the window offers those
+  changes the next time it opens. Those brought back together are one change to undo, but for an image whose file was
+  changed since, or cannot be read, which has nothing to undo them to. When something else changed the file meanwhile,
+  saving asks before it replaces that.
+- **Edit** (F4) opens the selected text file or BASIC program in an editor in the preview's place. [What it
+  keeps](#editing-a-file) is below. Ctrl+S puts the text in the image and saves the image; Escape, **Done** or editing
+  another file puts it in the image, not saved yet, as one change to undo. Text that is not in the image yet is lost if
+  Retrocore stops.
 - **Search** looks through the image or folder the pane shows, by name, and in the files with **Contents** ticked.
 - **A machine's drive** shows the disk as it was when read, with what the machine had written to it. **Read Again** in
   the menu, or Ctrl+R, reads it again.
@@ -238,6 +245,7 @@ folder, an image or a drive in tabs, with the selected file's preview below.
 | Tab | The other pane |
 | F2 | Renames the selected file |
 | F3 | The preview over both panes, and back |
+| F4 | Edits the selected file as text |
 | F5, F6 | Copies or moves the selected files to the other pane |
 | F7 | Makes a directory |
 | F8, Delete | Deletes the selected files from their image |
@@ -249,6 +257,20 @@ folder, an image or a drive in tabs, with the selected file's preview below.
 | Ctrl+R | Reads the place again |
 | Ctrl+F, Ctrl+Shift+F | Filters the pane by name; searches |
 
+### Editing a file
+
+- A BASIC program is edited as its listing, and is a program again when it is put in the image. A line that is not
+  changed keeps the tokens it had, also one that the BASIC would not take typed, as some of Apple's own programs have.
+  A line the BASIC does not take is said under the text as you type, and the program is not stored until it is right.
+- Text shows every byte of the file. One that is no character, or that has not the form that the rest of the file has,
+  such as a line end of another kind, is `\x8F` with its value, and can be typed so. New text has the top bits and the
+  line ends that most of the file had. A CP/M file's text ends at its first end mark, `$1A`; when the text changes, end
+  marks fill its last record, and a warning says when whole records after that one are left out.
+- The file keeps its name, type and address. One opened and not changed stays the same byte for byte.
+- Not edited as text: files of records, which have zeros among their text; programs whose lines are out of order; the
+  programs of TRSDOS 6's BASIC; Pascal's text with bytes that its Editor does not write; and files on systems that
+  Retrocore does not write.
+
 ## What reads
 
 | File system | Images |
@@ -257,7 +279,7 @@ folder, an image or a drive in tabs, with the selected file's preview below.
 | ProDOS and SOS, with directories | DSK, DO, PO, WOZ, 2MG, DiskCopy 4.2, HDV and other block images |
 | Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG |
 | LDOS 5, TRSDOS 6 and LS-DOS 6, single-sided | JV1, JV3, DMK, IMD, Teledisk, A2R |
-| RS-DOS, 35 tracks | JVC (DSK), DMK, IMD, Teledisk, A2R |
+| RS-DOS, 35 tracks | JVC (DSK), VDK, DMK, IMD, Teledisk, A2R |
 | Commodore DOS 2 (1541, 4040) | D64, G64 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, A2R |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG |

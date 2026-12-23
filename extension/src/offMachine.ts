@@ -18,7 +18,7 @@ import { activeTargetRead, withActiveTarget } from "./activeTarget";
 import { entryName, entrySetup, fileLaunch, readEntry, setupFields, withFileMachine, type MachineEntry } from "./machineEntry";
 import { launchesMachineFile, launchTarget, savedName, withProjectMachine } from "./project";
 import type { SavedMachines } from "./savedMachine";
-import { atariBasicRefusal, basicRomRefusal, describeSetup, driveOptions, isUsable, refusal, setupConfiguration, setupFromConfiguration, startOrigin, withOption, type Setup } from "./startFlow";
+import { atariBasicRefusal, basicRomRefusal, describeSetup, dragonDiskRefusal, driveOptions, isUsable, refusal, setupConfiguration, setupFromConfiguration, startOrigin, withOption, type Setup } from "./startFlow";
 
 /** Where an off machine came from, which decides how it boots. */
 export type OffSource =
@@ -447,7 +447,8 @@ export class OffMachine {
     /**
      * Why the machine shown cannot take a setting, if it cannot: it has no such setting; its disks need their
      * controller, and the Model I's controller its Expansion Interface; a 128 with a .d71 or .g71, at its start or
-     * in its drives, keeps its 1571; a cartridge holds BASIC's slot; Level I
+     * in its drives, keeps its 1571; a cartridge holds BASIC's slot or a
+     * Dragon's one port; Level I
      * cannot read the disk a Start Machine setup starts from; or the BASIC file it runs names its dialect, which
      * keeps the ROM whose BASIC that is.
      */
@@ -470,6 +471,8 @@ export class OffMachine {
         // A cartridge holds the left slot, where BASIC would go, or covers an XL's or XE's built-in BASIC.
         const basicOut = atariBasicRefusal(this.name ?? "The machine", configuration, option, value);
         if (basicOut !== undefined) return basicOut;
+        const diskOut = dragonDiskRefusal(this.name ?? "The machine", configuration, option, value);
+        if (diskOut !== undefined) return diskOut;
         // A launch of a machine file that gives the setting itself keeps it, as the host puts what a launch gives over
         // the file. A project target's launch of a machine file is refused outright: the host gives it its target's catalog machine and
         // options, over the file, in more ways than are worth following here.

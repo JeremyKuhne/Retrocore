@@ -15,7 +15,7 @@ internal enum FloppyFamily
     Trs80,
 
     /// <summary>
-    ///  A Color Computer's: JVC and DMK.
+    ///  A Color Computer's or a Dragon's: JVC, VDK and DMK.
     /// </summary>
     Coco,
 

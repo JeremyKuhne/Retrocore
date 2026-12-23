@@ -98,7 +98,7 @@ public sealed class Apple2gsDebugTargetTests
             "serial2");
 
         string[] rows = ["model", "rom", "memory", "sound", "disk", "serial", "gamePort", "batteryRam"];
-        target.Hardware().Select(row => row.Id).Should().Equal(rows);
+        target.Hardware().Select(row => row.Id).Where(id => !id.StartsWith("slot", StringComparison.Ordinal)).Should().Equal(rows);
         target.Hardware().Single(row => row.Id == "memory").Value.Should().Be("4352 KB");
         target.Program.Load(0x02_FFFF, [0x12, 0x34]);
         target.Peek(0x03_0000).Should().Be(0x34);
@@ -116,7 +116,7 @@ public sealed class Apple2gsDebugTargetTests
     [DataRow("model", "\"rom02\"", "model must be rom01, rom03 or rom00.")]
     [DataRow("ramKilobytes", "300", "ramKilobytes is the logic board's 256 and a card's 64 KB banks, up to 4352, not 300.")]
     [DataRow("time", "\"noon-ish\"", "time must be a date and time")]
-    [DataRow("roms", "\"sdk\"", "The SDK has no source of the Apple IIgs's ROMs yet")]
+    [DataRow("roms", "\"sdk\"", "The SDK has the source of the Apple IIgs's AppleSoft only")]
     [DataRow("diskController", "\"diskII\"", "An Apple IIgs's diskController is blockController")]
     [DataRow("model", "\"rom00\"", "342-0077-a is missing; romDirectory needs MAME's apple2gsr0 set unzipped.")]
     public void WrongOptionsAreRefused(string option, string value, string message) => WithRoms((args, _) =>
@@ -147,7 +147,7 @@ public sealed class Apple2gsDebugTargetTests
         wrong.Should().Throw<ArgumentException>().WithMessage("*341-0728*");
 
         args["roms"] = "sdk";
-        Apple2gsDebugTarget.MissingRoms(args).Should().StartWith("The SDK has no source of the Apple IIgs's ROMs yet");
+        Apple2gsDebugTarget.MissingRoms(args).Should().StartWith("The SDK has the source of the Apple IIgs's AppleSoft only");
     });
 
     /// <summary>

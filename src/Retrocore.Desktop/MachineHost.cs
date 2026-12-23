@@ -576,10 +576,10 @@ internal sealed class MachineHost : DisposableBase
     /// <summary>
     ///  Gets whether the machine's keys are held while they are down, as the Apple IIgs's are, rather than typed.
     /// </summary>
-    internal bool HoldsKeys => _target.Devices.Requests.ContainsKey(IigsKeyRequest);
+    internal bool HoldsKeys => KeyRequest() is not null;
 
     /// <summary>
-    ///  Presses or lets go of a key of the Apple IIgs's keyboard; nothing on another machine.
+    ///  Presses or lets go of a key of the Apple IIgs's or the Macintosh's keyboard; nothing on another machine.
     /// </summary>
     /// <param name="code">The key's Apple Desktop Bus code.</param>
     /// <param name="down">Whether it is down.</param>
@@ -587,9 +587,9 @@ internal sealed class MachineHost : DisposableBase
     {
         using (Gate())
         {
-            if (_target.Devices.Requests.TryGetValue(IigsKeyRequest, out Func<JsonObject, JsonObject>? key))
+            if (KeyRequest() is { } key)
             {
-                key(new JsonObject { ["code"] = code, ["pressed"] = down });
+                _target.Devices.Requests[key](new JsonObject { ["code"] = code, ["pressed"] = down });
             }
         }
     }
@@ -1242,6 +1242,20 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
+    ///  Writes an Apple IIgs's battery RAM to its file, when a card that went in or came out of the machine while off
+    ///  changed its slot's setting; a machine that runs writes it as it stops.
+    /// </summary>
+    /// <exception cref="IOException">The file could not be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file cannot be written.</exception>
+    internal void SaveSlotSettings()
+    {
+        using (Gate())
+        {
+            if (!Running && _target is Apple2gsDebugTarget iigs) { iigs.SaveSlotSettings(); }
+        }
+    }
+
+    /// <summary>
     ///  Gets what a drive called a disk the machine ejected from it, which the host keeps until it is saved or let go.
     /// </summary>
     /// <param name="id">The drive's id.</param>
@@ -1550,6 +1564,14 @@ internal sealed class MachineHost : DisposableBase
     // The Apple IIgs's mouse, which moves by steps, and its keys, held while they are down (Apple2gsDebugTarget).
     private const string IigsMouseRequest = "apple2gs/mouse";
     private const string IigsKeyRequest = "apple2gs/key";
+
+    // The Macintosh's keys, held as the Apple IIgs's are (MacDebugTarget's mac/key).
+    private const string MacKeyRequest = "mac/key";
+
+    private static readonly string[] s_keyRequests = [IigsKeyRequest, MacKeyRequest];
+
+    // The machine's request that holds a key down, or null for one whose keys are typed.
+    private string? KeyRequest() => s_keyRequests.FirstOrDefault(_target.Devices.Requests.ContainsKey);
 
     // The machine's own request that changes its sound, such as apple2/sound, or null.
     private string? SoundRequest() => _target.Devices.Requests.Keys.FirstOrDefault(key => key.EndsWith("/sound", StringComparison.Ordinal));

@@ -46,7 +46,8 @@ internal sealed partial class Apple2gsDebugTarget
     ///   <c>disk35Images</c> and <c>disks</c> are the disks in the disk port's 3.5-inch and 5.25-inch drives.
     ///   <c>diskImage</c> goes where it fits: a 5.25-inch disk or a 3.5-inch one in the first drive of its size, and
     ///   a larger ProDOS image in the Retrocore Block Controller, which it puts in slot 7. <c>diskController</c>
-    ///   <c>blockController</c> puts that card in for an image of any size, or empty with none. <c>batteryRam</c> is a
+    ///   <c>blockController</c> puts that card in for an image of any size, or empty with none. <c>mockingboard</c>
+    ///   puts a Mockingboard in slot 4, and <c>proFiles</c> ProFile cards in theirs. <c>batteryRam</c> is a
     ///   file that keeps the Control Panel's settings between sessions (<see cref="SaveRecordings"/>), and <c>time</c> what
     ///   the clock starts at, the host's by default.
     ///  </para>
@@ -67,10 +68,13 @@ internal sealed partial class Apple2gsDebugTarget
                     + $"not {kilobytes}.");
         }
 
-        Apple2gsMachine machine = ChooseRoms(args, version, expansion * 1024);
+        (Apple2gsMachine machine, string? romDirectory) = ChooseRoms(args, version, expansion * 1024);
+
         Apple2gsDebugTarget target = new(machine, version);
+        if (romDirectory is not null) { target._another = () => Build(version, romDirectory, expansion: 0); }
         target.InsertLaunchDisks(args);
         if (args.FullPath("batteryRam") is { } battery) { target.KeepBatteryRam(battery); }
+        target.InstallLaunchCards(args);
         DateTime time = args.String("time") is { } text ? ParseTime(text) : DateTime.Now;
         MacRealTimeClock clock = machine.Bus.MegaII.Vgc.RealTimeClock;
         clock.Seconds = unchecked((uint)(long)(time - s_clockStart).TotalSeconds);
@@ -101,8 +105,12 @@ internal sealed partial class Apple2gsDebugTarget
         }
     }
 
-    // Builds the machine with the dumps that the launch's arguments, the environment or the cache name.
-    private static Apple2gsMachine ChooseRoms(JsonObject args, Apple2gsRomVersion version, int expansion)
+    // Builds the machine with the dumps that the launch's arguments, the environment or the cache name, and says where
+    // they are.
+    private static (Apple2gsMachine Machine, string? Directory) ChooseRoms(
+        JsonObject args,
+        Apple2gsRomVersion version,
+        int expansion)
     {
         string needed = $"MAME's {SetName(version)} set unzipped";
         return LaunchRoms.Choose(
@@ -111,8 +119,8 @@ internal sealed partial class Apple2gsDebugTarget
             RomFolder,
             directory => LaunchRoms.Load(() => Build(version, directory, expansion), needed),
             () => throw new MissingRomsException(
-                $"The SDK has no source of the Apple IIgs's ROMs yet: set romDirectory or {RomVariable} to a folder with "
-                    + $"{needed}.")).Roms;
+                $"The SDK has the source of the Apple IIgs's AppleSoft only: set romDirectory or {RomVariable} to a folder "
+                    + $"with {needed}."));
     }
 
     private static Apple2gsRomVersion Model(string? model) => model switch
@@ -287,17 +295,21 @@ internal sealed partial class Apple2gsDebugTarget
         ulong end = Clock.Ticks + (ulong)(seconds * Clock.TicksPerSecond.Hertz);
         while (Clock.Ticks < end || !_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
         Stepper.Forget();
+        _appleSoft.Forget();
         if (!forProgram) { return; }
-        _machine.Processor.Registers = new(
-            Accumulator: 0,
-            X: 0,
-            Y: 0,
-            StackPointer: 0x01FF,
-            DirectPage: 0,
-            DataBank: 0,
-            ProgramBank: 0,
-            _machine.Processor.Registers.ProgramCounter,
-            Status: 0x30,
-            Emulation: true);
+        SetEmulationRegisters(_machine.Processor.Registers.ProgramCounter, stackPointer: 0x01FF);
     }
+
+    // The registers a 6502 program starts with: emulation mode, interrupts on, and every bank and the direct page 0.
+    private void SetEmulationRegisters(ushort programCounter, ushort stackPointer) => _machine.Processor.Registers = new(
+        Accumulator: 0,
+        X: 0,
+        Y: 0,
+        StackPointer: stackPointer,
+        DirectPage: 0,
+        DataBank: 0,
+        ProgramBank: 0,
+        programCounter,
+        Status: 0x30,
+        Emulation: true);
 }

@@ -311,9 +311,13 @@ What is missing:
   exact copy is MacBinary II [35], whose header Unix's `file` reads. Every file on Apple's System 1.1, 4.1 and 6.0.8
   disks reads, with each resource fork's header leading to its map (`MacVolumeTests`), as does the hard disk that
   HD SC Setup and the Finder wrote (`MacPlusTests`).
+- **The Plus's ROM as source** (phase 7, under way): `PlusRom.asm` has the ROM's first 4 KB, byte for byte: its header,
+  the reset, the self-test and the startup up to the first program. The debugger maps it over the running ROM, and
+  the tests check what its routines keep as they run (`MacPlusRomSourceTests`). Its
+  [log](../conversions/MacPlusRom.md) has the method and the decisions.
 - **The clients:** the five models are in the extension's and the Desktop's catalogs and can be projects' machines, with
-  the mouse, and Command with a letter from Ctrl ([guide](../Macintosh.md)). Option, the SE's Control, and Shift or
-  Command held with the mouse, are left.
+  the mouse, and the keys held by their place, by their Apple Desktop Bus codes on every model
+  ([guide](../Macintosh.md)).
 
 ### What phase 0 found
 
@@ -399,7 +403,7 @@ Then, from the documents (and the dumps where they hold the answer):
   status registers, the clock speed and timer bits [8] [9] [10] [11]; tested from the specification's tables and with
   a GCR track read and written back through it.
 - `SonyDrive`: moved out of the Lisa with its registers, speeds and sides, and given the 400K drive's speed from a PWM
-  value and the 800K drive's PWM gating of read data [12] [13]; the Lisa keeps its behavior (its tests stay green).
+  value [12] [13]; the Lisa keeps its behavior (its tests stay green).
 - `Scc8530`: the status-modified vector (WR9's VIS and status high/low) and W/REQ, both built [18].
 - `MacRealTimeClock`: the command protocol, seconds, parameter RAM, write protect and the one-second interrupt [2]
   [1 ch. 3], with its parameter RAM saved as a machine file.
@@ -450,4 +454,6 @@ Then, from the documents (and the dumps where they hold the answer):
 
 - The SE FDHD with the SWIM [15] and 1.4 MB disks, the Hard Disk 20 on the floppy port [16], the Macintosh Classic,
   LocalTalk and AppleTalk on the SCC, the ImageWriter, and the 68000 processor-direct slot's cards.
+- The gate that keeps the read data of a 699-0326 drive, an 800K one, back while /PWM pulses [13 3.4.9]: only software
+  that drives it as a 400K one would see it.
 - The keyboards' 8021 firmware on an MCS-48 core, if the protocol model ever falls short.

@@ -152,7 +152,7 @@ internal sealed partial class DebugSession
     /// </summary>
     /// <param name="pc">The instruction's address.</param>
     /// <returns>Whether the run stopped.</returns>
-    private bool BasicStops(ushort pc)
+    private bool BasicStops(uint pc)
     {
         if (BasicRuntime is not { Rom: { } rom } basic) { return false; }
         if (_basicGoal is { } goal)
@@ -171,11 +171,11 @@ internal sealed partial class DebugSession
             }
         }
 
-        // BASIC's own addresses mean BASIC only while it is paged in.
-        if (!basic.PagedIn) { return false; }
+        // BASIC's own addresses, all in the first 64 KB, mean BASIC only while it is paged in.
+        if (pc > ushort.MaxValue || !basic.PagedIn) { return false; }
 
-        if (basic.StatementStart(pc) is { } start) { return StatementStops(start.Line, start.Address); }
-        pc = basic.Place(pc);
+        if (basic.StatementStart((ushort)pc) is { } start) { return StatementStops(start.Line, start.Address); }
+        pc = basic.Place((ushort)pc);
         if (pc == rom.Run) { _basicStarting = "RUN starts"; }
         if (pc == rom.Continue) { _basicStarting = "CONT resumes"; }
         if (pc == rom.Prompt) { _basicStarting = null; }
@@ -192,7 +192,7 @@ internal sealed partial class DebugSession
             return ErrorStops();
         }
 
-        if (!rom.Stops.TryGetValue(pc, out string? kind)) { return false; }
+        if (!rom.Stops.TryGetValue((ushort)pc, out string? kind)) { return false; }
         if (kind is BasicRom.IntegerRanOff or BasicRom.UnhookedError)
         {
             // Running off the last line is an error, reported once BASIC has left the program, and an error raised
@@ -509,7 +509,7 @@ internal sealed partial class DebugSession
     private const byte AtariStatementEnd = 0x14;
 
     // Whether the statement that started last calls machine code: CALL, &, USR or SYSTEM, Business BASIC's PERFORM
-    // and EXFN., or Color BASIC's EXEC.
+    // and EXFN., or Color BASIC's and the Dragon's EXEC.
     private bool CallsMachine()
     {
         if (_basicStatement is not { } statement || BasicRuntime?.Dialect is not { } dialect) { return false; }
@@ -549,8 +549,13 @@ internal sealed partial class DebugSession
             ReadOnlySpan<byte> token = [value, text.Read(at + 1)];
             if (!inString && dialect.KeywordAt(token, 0, out int length) is { } word)
             {
-                // Color BASIC's EXEC runs machine code; Business BASIC's reads a file as typed input.
-                if (s_machineCalls.Contains(word) || (word == "EXEC" && dialect.Name == "colorbasic")) { return true; }
+                // Color BASIC's and the Dragon's EXEC runs machine code; Business BASIC's reads a file as typed input.
+                if (s_machineCalls.Contains(word)
+                    || (word == "EXEC" && dialect.Name is "colorbasic" or "dragonbasic"))
+                {
+                    return true;
+                }
+
                 at += length - 1;
             }
         }

@@ -263,11 +263,14 @@ in this repository.
 
 -------------------------------------------------------------------------------
 
-9. Avalonia, MicroCom.Runtime, and Tmds.DBus.Protocol
+9. Avalonia, AvaloniaEdit, MicroCom.Runtime, and Tmds.DBus.Protocol
 
    Used by Retrocore.Desktop:
    - Avalonia, Avalonia.Desktop, and Avalonia.Themes.Fluent (https://github.com/AvaloniaUI/Avalonia) —
      Copyright 2013-2026 (c) The AvaloniaUI Project / .NET Foundation and Contributors
+   - Avalonia.AvaloniaEdit (https://github.com/AvaloniaUI/AvaloniaEdit) — Copyright 2017-2026 © The AvaloniaUI Project;
+     Copyright (c) 2017 Eli Arbel; after AvalonEdit (https://github.com/icsharpcode/AvalonEdit), Copyright (c)
+     AlphaSierraPapa for the SharpDevelop Team
    - MicroCom.Runtime (https://github.com/kekekeks/MicroCom) — Copyright 2021 (c) Nikita Tsukanov
    - Tmds.DBus.Protocol (https://github.com/tmds/Tmds.DBus) — Copyright (c) Tom Deseyn
 
@@ -908,7 +911,7 @@ in this repository.
 28. MAME — the a800 cartridge devices (https://github.com/mamedev/mame)
 
    src/Retrocore.Machines.Atari/AtariCartridge.cs follows MAME 0.289's src/devices/bus/a800/ (rom.cpp, oss.cpp,
-   williams.cpp, sparta.cpp, atrax.cpp, phoenix.cpp, bbsb.cpp, sic.cpp, ultracart.cpp and maxflash.cpp) in how each
+   williams.cpp, sparta.cpp, atrax.cpp, phoenix.cpp, bbsb.cpp, sic.cpp, ultracart.cpp, maxflash.cpp and corina.cpp) in how each
    cartridge switches its banks.
 
    BSD-3-Clause License

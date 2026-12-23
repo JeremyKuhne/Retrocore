@@ -125,7 +125,7 @@ function abbreviations(words) {
 
 // Integer BASIC's names are any length, letters then letters and digits, and Business BASIC's may also hold dots and
 // end in & for a long integer; MBASIC's are letters, digits and dots, 40 of them significant; the other Microsoft
-// BASICs' are read by two. Color BASIC finds words only in capitals and never inside a name, which runs from a
+// BASICs' are read by two. Color BASIC, and the Dragon's, finds words only in capitals and never inside a name, which runs from a
 // capital through letters and digits. BBC BASIC also finds words only in capitals; its names are whole, with _
 // and small letters, and its DATA, like its REM, runs to the end of the line. Its & starts a hexadecimal number,
 // whose capital digits are never searched for words, so &DEF is a number. A * where a statement starts is a command
@@ -406,6 +406,8 @@ const model100 = keywords("Model100Dialect.cs");
 // In CRUNCH's order: the commands, the CoCo 3's last, then the functions, so LOCATE is found before LOC.
 const colorBasic = [...keywords("ColorBasicDialect.cs", "s_commands"), ...keywords("ColorBasicDialect.cs", "s_superCommands"),
     ...keywords("ColorBasicDialect.cs", "s_functions"), ...keywords("ColorBasicDialect.cs", "s_superFunctions")];
+// The Dragon's, in its own order: the commands, DragonDOS's last, then the functions.
+const dragonBasic = [...keywords("DragonBasicDialect.cs", "s_dragonCommands"), ...keywords("DragonBasicDialect.cs", "s_dragonFunctions")];
 const bbcBasic = bbcKeywords();
 const petBasic = keywords("PetBasicDialect.cs");
 // BASIC 7.0's words as CRUNCH tries them: the two-byte statements, then the two-byte functions, then BASIC 2's words
@@ -430,7 +432,8 @@ const outputs = [
     ["level1.tmLanguage.json", grammar("level1", "Level I BASIC", level1, { names: "[A-Za-z]\\$?", wholeLineData: true, abbreviated: abbreviations(level1) })],
     ["integer.tmLanguage.json", grammar("integer", "Integer BASIC", integer, { names: "[A-Za-z][A-Za-z0-9]*\\$?" })],
     ["business.tmLanguage.json", grammar("business", "Business BASIC", business, { names: "[A-Za-z][A-Za-z0-9.]*[$%&]?", business: true })],
-    ["colorbasic.tmLanguage.json", grammar("colorbasic", "Color BASIC", colorBasic, { names: "[A-Z][A-Z0-9]*\\$?", ignoreCase: false, control: new Set(["ERR", "BRK"]) })],
+    ["colorbasic.tmLanguage.json", grammar("colorbasic", "Color BASIC", colorBasic, { names: "[A-Z][A-Z0-9]*\\$?", ignoreCase: false, control: new Set(["ERR", "BRK"]), ownFunctions: new Set(["TIMER", "PPOINT", "JOYSTK"]) })],
+    ["dragonbasic.tmLanguage.json", grammar("dragonbasic", "Dragon BASIC", dragonBasic, { names: "[A-Z][A-Z0-9]*\\$?", ignoreCase: false, ownFunctions: new Set(["TIMER", "PPOINT", "JOYSTK", "FREE", "HIMEM"]) })],
     ["model100.tmLanguage.json", grammar("model100", "Model 100 BASIC", model100)],
     ["mbasic.tmLanguage.json", grammar("mbasic", "MBASIC", mbasic, { names: "[A-Za-z][A-Za-z0-9.]*[$%!#]?", business: true })],
     ["bbcbasic.tmLanguage.json", grammar("bbcbasic", "BBC BASIC", bbcBasic.words, { names: "@%|[A-Za-z_`][A-Za-z0-9_`]*[$%]?", starCommands: true, ignoreCase: false, wholeLineData: true, conditional: bbcBasic.conditional, nameFollows: bbcBasic.nameFollows, abbreviated: bbcBasic.abbreviations, hex: "&[0-9A-F]+", mnemonics: bbcMnemonics() })],
@@ -446,4 +449,4 @@ for (const [file, content] of outputs) {
     writeGenerated(output, JSON.stringify(content, null, 2) + "\n", `${file} is stale. Run npm run generate:grammar.`);
 }
 console.log(`BASIC grammars: ${appleSoft.length} AppleSoft, ${level2.length} Level II, ${level1.length} Level I, ${integer.length} Integer BASIC, `
-    + `${business.length} Business BASIC, ${colorBasic.length} Color BASIC, ${mbasic.length} MBASIC, ${model100.length} Model 100 BASIC, ${petBasic.length} PET BASIC, ${basic7.length} BASIC 7.0, ${bbcBasic.words.length} BBC BASIC, ${atari.length} Atari BASIC, ${smartBasic.length} SmartBASIC and ${tiBasic.length} TI BASIC reserved words.`);
+    + `${business.length} Business BASIC, ${colorBasic.length} Color BASIC, ${dragonBasic.length} Dragon BASIC, ${mbasic.length} MBASIC, ${model100.length} Model 100 BASIC, ${petBasic.length} PET BASIC, ${basic7.length} BASIC 7.0, ${bbcBasic.words.length} BBC BASIC, ${atari.length} Atari BASIC, ${smartBasic.length} SmartBASIC and ${tiBasic.length} TI BASIC reserved words.`);

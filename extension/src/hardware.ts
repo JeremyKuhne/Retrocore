@@ -41,11 +41,21 @@ const serialDevices = ["serial8", "serial9", "serial10", "serial11"];
 
 /** The cards Add Card offers. */
 export const cards: Card[] = [
-    { label: "Disk II controller", detail: "16-sector: DOS 3.3 and ProDOS disks", args: { action: "addDiskII", sectors: 16 } },
-    { label: "Disk II controller, 13-sector", detail: "DOS 3.2 and earlier disks", args: { action: "addDiskII", sectors: 13 } },
+    {
+        label: "Disk II controller", detail: "16-sector: DOS 3.3 and ProDOS disks",
+        args: { action: "addDiskII", sectors: 16 }, machines: ["apple2", "apple2gs"]
+    },
+    {
+        label: "Disk II controller, 13-sector", detail: "DOS 3.2 and earlier disks",
+        args: { action: "addDiskII", sectors: 13 }, machines: ["apple2", "apple2gs"]
+    },
     {
         label: "Mockingboard", detail: "Two AY-3-8910 sound chips; Sound: speaker + Mockingboard plays them",
         args: { action: "addMockingboard" }, slots: ["slot4"]
+    },
+    {
+        label: "Mockingboard", detail: "Two AY-3-8910 sound chips, heard with the machine's own sound",
+        args: { action: "addMockingboard" }, machines: ["apple2gs"]
     },
     {
         label: "Mouse card", detail: "An AppleMouse II-compatible mouse; click the display to move it, Escape to let go",
@@ -53,7 +63,7 @@ export const cards: Card[] = [
     },
     {
         label: "ProFile interface card", detail: "Apple's ProFile hard disk; insert a .po or .hdv image",
-        args: { action: "addProFile" }, machines: ["apple2", "apple3"]
+        args: { action: "addProFile" }, machines: ["apple2", "apple2gs", "apple3"]
     },
     {
         label: "3.5 disk controller", detail: "Two SuperDrives: 400K and 800K Apple disks, 720K and 1.44 MB MFM disks",
@@ -143,7 +153,8 @@ const addedHardwareOptions = [
     "roms", "cartridge", "cartridgeUltimax", "cartridgeGroms", "gime", "serialCable", "serialBaud", "rs232Pak", "multiPak",
     "rightCartridge", "basicCartridge", "superGameModule", "rollerController", "dataPack1", "dataPack2",
     "memoryExpander", "tpdd", "profileSize", "profile", "floppyDrive", "memoryExpansion",
-    "rs232Card", "speech", "cpu", "disk35Mode", "controllerType", "externalDrive", "hardDisks", "upperDrive"
+    "rs232Card", "speech", "cpu", "disk35Mode", "controllerType", "externalDrive", "hardDisks", "upperDrive", "dragonDos",
+    "dosRom", "pluggedCartridge"
 ] as const;
 
 /**

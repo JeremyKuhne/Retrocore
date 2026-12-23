@@ -233,9 +233,9 @@ PassedColumn = $1F
 
 ;; Function 8, 40 columns: makes the window full width and 24 lines deep, and moves the cursor to the last line.
 ;;
-;; The Monitor's <SetWindow> has set the window's top and left. Nothing branches here, but <Dispatch40> reaches it for
-;; function 8: <Handlers40> holds functions 0-5 only, and its ninth byte is <Control::ScrollSteps>'s third, $89, this
-;; routine's address minus one.
+;; The Monitor's <Monitor:SetWindow> has set the window's top and left. Nothing branches here, but <Dispatch40> reaches
+;; it for function 8: <Handlers40> holds functions 0-5 only, and its ninth byte is <Control::ScrollSteps>'s third, $89,
+;; this routine's address minus one.
 ;; Out: WindowWidth, WindowBottom, CV = the last line, TextBase/TextBaseHigh = its base address
 ;; Also: F_SETWND (IIEROM82, IIETRM85), SETWNDREST (UNKN)
 .proc SetWindow40

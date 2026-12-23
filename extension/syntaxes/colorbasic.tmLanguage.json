@@ -442,7 +442,7 @@
               "name": "support.function.retrocore-colorbasic"
             },
             "132": {
-              "name": "keyword.other.retrocore-colorbasic"
+              "name": "support.function.retrocore-colorbasic"
             },
             "133": {
               "name": "support.function.retrocore-colorbasic"
@@ -496,10 +496,10 @@
               "name": "support.function.retrocore-colorbasic"
             },
             "150": {
-              "name": "keyword.other.retrocore-colorbasic"
+              "name": "support.function.retrocore-colorbasic"
             },
             "151": {
-              "name": "keyword.other.retrocore-colorbasic"
+              "name": "support.function.retrocore-colorbasic"
             },
             "152": {
               "name": "support.function.retrocore-colorbasic"

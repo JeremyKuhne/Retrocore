@@ -15,6 +15,7 @@ const dialects: Record<string, string> = {
     business: "retrocore-business",
     apple1: "retrocore-apple1",
     colorbasic: "retrocore-colorbasic",
+    dragonbasic: "retrocore-dragonbasic",
     mbasic: "retrocore-mbasic",
     model100: "retrocore-model100",
     cbmbasic: "retrocore-cbmbasic",
@@ -54,6 +55,7 @@ function sessionDialect(): string | undefined {
     if (session.configuration.machine === "trs80-model3" && session.configuration.rom === "level1") return "level1";
     if (session.configuration.machine === "apple1") return "apple1";
     if (session.configuration.machine === "coco") return "colorbasic";
+    if (session.configuration.machine === "dragon") return "dragonbasic";
     if (session.configuration.machine === "kaypro2") return "mbasic";
     if (session.configuration.machine === "trs80-model100") return "model100";
     // One dialect for the PETs, the VIC-20 and the 64 (the 128's BASIC 7.0 is its own): the machine picks BASIC 1 (the 2001), BASIC 2 (the upgrade

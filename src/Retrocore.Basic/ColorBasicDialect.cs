@@ -27,8 +27,11 @@ namespace Retrocore.Basic;
 ///  <para>
 ///   The 6809 keeps words high byte first: line links, line numbers, pointers and string addresses.
 ///  </para>
+///  <para>
+///   <see cref="DragonBasicDialect"/> is the Dragon's, with its words in another order.
+///  </para>
 /// </remarks>
-internal sealed class ColorBasicDialect : BasicDialect
+internal class ColorBasicDialect : BasicDialect
 {
     private const byte PrintToken = 0x87;
     private const byte RemTokenByte = 0x82;
@@ -87,7 +90,13 @@ internal sealed class ColorBasicDialect : BasicDialect
     {
     }
 
-    private ColorBasicDialect(string displayName, string[] commands, string[] functions)
+    /// <summary>
+    ///  Creates a dialect of its words.
+    /// </summary>
+    /// <param name="displayName">Its name, as shown.</param>
+    /// <param name="commands">Its commands and operators, in token order from <c>$80</c>.</param>
+    /// <param name="functions">Its functions, in token order from <c>$FF $80</c>.</param>
+    private protected ColorBasicDialect(string displayName, string[] commands, string[] functions)
     {
         DisplayName = displayName;
         _commands = commands;

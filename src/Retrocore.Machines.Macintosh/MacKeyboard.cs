@@ -131,6 +131,9 @@ public sealed class MacKeyboard
     private readonly Queue<byte> _transitions = new();
     private readonly Queue<byte> _keypadTransitions = new();
     private readonly List<MacKey> _down = [];
+
+    // Keys held down that typing has let up until its key is.
+    private readonly List<MacKey> _lifted = [];
     private readonly Queue<byte> _typed = new();
     private MacKey? _typing;
     private bool _hasKeypad;
@@ -213,6 +216,7 @@ public sealed class MacKeyboard
         // A key that typing holds down is no longer typing's to release.
         if (key == _typing) { _pressedKey = false; }
         if (key == _typingModifier) { _typingModifier = null; }
+        _lifted.Remove(key);
         Down(key);
         return true;
     }
@@ -223,7 +227,8 @@ public sealed class MacKeyboard
     /// <param name="key">The key.</param>
     public void Release(MacKey key)
     {
-        if (_down.Remove(key)) { Report(key, isUp: true); }
+        _lifted.Remove(key);
+        Up(key);
     }
 
     /// <summary>
@@ -239,8 +244,19 @@ public sealed class MacKeyboard
     public void ReleaseAll()
     {
         while (_down.Count > 0) { Release(_down[^1]); }
+        _lifted.Clear();
         _typed.Clear();
         _typing = null;
+        _nextTyping = ulong.MaxValue;
+    }
+
+    /// <summary>
+    ///  Forgets what was typed, letting go of the keys that typing holds down. The other keys stay down.
+    /// </summary>
+    internal void StopTyping()
+    {
+        _typed.Clear();
+        EndTyping();
         _nextTyping = ulong.MaxValue;
     }
 
@@ -261,6 +277,21 @@ public sealed class MacKeyboard
         _typed.Enqueue((byte)code);
         if (_nextTyping == ulong.MaxValue) { _nextTyping = 0; }
         return true;
+    }
+
+    /// <summary>
+    ///  Gets the key with an Apple Desktop Bus code [5], which names a key here on any of the models' keyboards.
+    /// </summary>
+    /// <param name="code">The code.</param>
+    /// <returns>The key, or null when no Macintosh keyboard here has one with it.</returns>
+    public static MacKey? FromAdbCode(int code)
+    {
+        foreach (MacKey key in Enum.GetValues<MacKey>())
+        {
+            if (AdbCode(key) == code) { return key; }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -479,6 +510,11 @@ public sealed class MacKeyboard
         Report(key, isUp: false);
     }
 
+    private void Up(MacKey key)
+    {
+        if (_down.Remove(key)) { Report(key, isUp: true); }
+    }
+
     private void Report(MacKey key, bool isUp)
     {
         if (_adb is not null)
@@ -530,11 +566,9 @@ public sealed class MacKeyboard
     private void AdvanceTyping(ulong clock)
     {
         _nextTyping = clock + HoldClocks;
-        if (_typing is { } held)
+        if (_typing is not null)
         {
-            if (_pressedKey) { Release(held); }
-            if (_typingModifier is { } modifier) { Release(modifier); }
-            _typing = null;
+            EndTyping();
             return;
         }
 
@@ -555,10 +589,31 @@ public sealed class MacKeyboard
         _typingModifier = needed is { } wanted && !IsDown(wanted) ? needed : null;
         if (_typingModifier is { } pressed) { Down(pressed); }
 
+        // A small letter needs Caps Lock up while it is typed, and a character without Shift needs Shift up.
+        if (code is >= (byte)'a' and <= (byte)'z') { Lift(MacKey.CapsLock); }
+        if (!shift && code is > (byte)' ' and < 0x7F) { Lift(MacKey.Shift); }
+
         // A key that is down already isn't typing's to press or to release.
         _pressedKey = !IsDown(key);
         Down(key);
         _typing = key;
+    }
+
+    private void Lift(MacKey key)
+    {
+        if (!IsDown(key)) { return; }
+        Up(key);
+        _lifted.Add(key);
+    }
+
+    private void EndTyping()
+    {
+        if (_typing is not { } held) { return; }
+        if (_pressedKey) { Up(held); }
+        if (_typingModifier is { } modifier) { Up(modifier); }
+        foreach (MacKey lifted in _lifted) { Down(lifted); }
+        _lifted.Clear();
+        _typing = null;
     }
 
     private static bool IsCommand(int code) => code is >= CommandA and <= CommandZ;

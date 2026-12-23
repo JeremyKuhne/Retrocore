@@ -62,6 +62,11 @@ internal static partial class LanguageHost
     internal const string ColorBasicId = "retrocore-colorbasic";
 
     /// <summary>
+    ///  The VS Code language of the Dragon's BASIC documents, with DragonDOS's words.
+    /// </summary>
+    internal const string DragonBasicId = "retrocore-dragonbasic";
+
+    /// <summary>
     ///  The VS Code language of BBC BASIC documents.
     /// </summary>
     internal const string BbcBasicId = "retrocore-bbcbasic";
@@ -131,6 +136,7 @@ internal static partial class LanguageHost
         or BusinessId
         or Level1Id
         or ColorBasicId
+        or DragonBasicId
         or BbcBasicId
         or MbasicId
         or Model100Id

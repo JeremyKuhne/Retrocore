@@ -10,8 +10,8 @@ backlog](backlog/AppleIIgs.md) has what comes next, what the documents left open
 ## Launching
 
 **Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list it as Apple IIgs (ROM 01) and
-Apple IIgs (ROM 03), which start as they are or with a disk, and in the editor with a source or a binary program too. A
-launch configuration with `"machine": "apple2gs"` does the same:
+Apple IIgs (ROM 03), which start as they are or with a disk, and in the editor with a source, a binary program or an
+AppleSoft program too. A launch configuration with `"machine": "apple2gs"` does the same:
 
 ```json
 {
@@ -25,9 +25,9 @@ launch configuration with `"machine": "apple2gs"` does the same:
 }
 ```
 
-The SDK has no source of the ROMs yet, so a launch needs MAME's sets, unzipped, in the folder `romDirectory` names, else
-`RETROCORE_IIGS_ROMS`, else the cache's `apple2gs-roms/extract` folder; each chip may be in that folder or in its set's
-folder there:
+The SDK has the source of the ROMs' AppleSoft only, so a launch needs MAME's sets, unzipped, in the folder
+`romDirectory` names, else `RETROCORE_IIGS_ROMS`, else the cache's `apple2gs-roms/extract` folder; each chip may be in
+that folder or in its set's folder there:
 
 | Chip | `rom01` (`apple2gsr1`) | `rom03` (`apple2gs`) | `rom00` (`apple2gsr0`) |
 | --- | --- | --- | --- |
@@ -41,9 +41,11 @@ folder there:
 | `ramKilobytes` | The board's memory and a memory expansion card's together. The card has 64 KB banks up to 4 MB, which is the default. |
 | `diskImage` | A disk to start from, which goes where it fits: a 5.25-inch disk or an 800K or 400K one in the first drive of its size, and a larger ProDOS disk in the Retrocore Block Controller, which the launch puts in slot 7. |
 | `diskController` | `blockController` puts the Retrocore Block Controller in slot 7 for a `diskImage` of any size, or empty with none. |
+| `mockingboard` | `true` puts a Mockingboard in slot 4. |
+| `proFiles` | ProFile interface cards, each with Apple's ProFile hard disk: an array of `{ "slot": 2, "image": "disk.po" }`, for slots 1 to 7, the image left out for an empty one. |
 | `disk35Images` | The disks in the two 3.5-inch drives, slot 5: 400K and 800K disks as `.po`, `.2mg`, `.hdv`, `.img` or `.dsk` images. |
 | `disks` | The disks in the two 5.25-inch drives, slot 6: `.dsk`, `.do`, `.po` or `.woz` images. |
-| `batteryRam` | A file that keeps the Control Panel's settings between sessions, as the battery does. When it exists it is loaded before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed. Without it the firmware starts from its defaults. |
+| `batteryRam` | A file that keeps the Control Panel's settings between sessions, as the battery does. When it exists it is loaded before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed, and when a card goes in or out while the machine is off. Without it the firmware starts from its defaults. |
 | `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. |
 | `sound` | `speaker` (the default) or `off`: the speaker and the Ensoniq 5503, in mono. |
 | `controllers` | Whether game controllers drive the game port, as on the [Apple II](Apple2.md); on by default. |
@@ -52,6 +54,18 @@ folder there:
 
 The Control Panel's Startup slot decides where the machine starts from, and by default it scans from slot 7 down.
 System 6.0.1 takes about 80 seconds of the machine's time to reach the Finder.
+
+## Cards
+
+**Add Card** on an empty slot in the Retro Devices view, or in the desktop app's machine pane, puts in a 16- or
+13-sector Disk II controller, a Mockingboard or a ProFile card, and **Remove Card** takes it out; the cards are kept
+with the saved machine. Each slot has built-in firmware too, such as the mouse's in slot 4 and the 3.5-inch drives' in
+slot 5, and the Control Panel's Slots setting chooses which of the two the firmware uses. A card that goes in, as at
+each launch that has it, sets its slot to Your Card, and one that comes out sets it back, but for slot 7, whose standard
+setting is Your Card. The firmware reads the settings only as the power comes on: a slot that was a card's at the last
+start uses a card added while the machine runs at once, and another waits for the next start, for which Control-Open
+Apple-Reset is not enough. With `batteryRam`, the settings are kept in that file with the others, so a slot stays the
+card's in a later launch that has no card there, until the Control Panel changes it.
 
 ## The keyboard and mouse
 
@@ -82,6 +96,27 @@ and sets its button with `pressed`.
 - The disk port's drives are `disk35d1`, `disk35d2`, `disk525d1` and `disk525d2`, and the ports `serial1` (the printer)
   and `serial2` (the modem) ([Devices.md](Devices.md)). A 3.5-inch disk that the machine ejects is kept for you to save.
 
+## AppleSoft
+
+The SDK has the source of the ROM's AppleSoft II, which is the same in ROM 00, 01 and 03
+([`AppleSoft.asm`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/AppleSoft.asm) with `APPLE2GS` as 1), so the debugger
+has a BASIC thread, with breakpoints on lines and statements, steps, GOSUB frames, FOR loops, variables and errors, as
+on the [Apple II](Apple2.md), and stopping in the interpreter shows its source. A launch with `basic` loads a `.bas`
+file and runs it:
+
+```json
+{ "type": "retrocore", "request": "launch", "name": "BASIC", "machine": "apple2gs", "basic": "${workspaceFolder}/program.bas" }
+```
+
+With no disk to start from, the firmware stops at **Check startup device!**, and the launch presses Control-Reset, which
+goes from there to AppleSoft. With a ProDOS 8 disk the program runs under BASIC.SYSTEM.
+
+It is the enhanced IIe's AppleSoft with two differences. With 80 columns and 80STORE on and annunciator 3 off, `GR`,
+`PLOT`, `HLIN`, `VLIN` and `SCRN(` work in double low resolution, 80 columns across: `PR#3` and `POKE 49246,0` turn it
+on. `SCRN(` there loses the lowest bit of the color in an even column, so 9 reads as 8, and in ordinary low resolution
+it takes a column up to 79 too. And there is no cassette port: `LOAD`, `SAVE`, `STORE`, `RECALL` and `SHLOAD` jump to
+the ampersand vector at `$03F5`.
+
 ## Projects
 
 A [Retrocore project](../sdk/1/README.md) targets it as `apple2gs` (ROM 01) or `apple2gs-rom03`, in the `bare`
@@ -106,6 +141,6 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 
 ## What is not there yet
 
-- A source of the ROMs, and debugging its Applesoft programs line by line.
+- A source of the ROMs but for AppleSoft.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
-- Cards other than the Retrocore Block Controller, from the launch or from **Add Card**.
+- The 3.5 controller with Apple's firmware, whose drives have the disk port's names, from **Add Card**.

@@ -71,6 +71,20 @@ public sealed class Apple2gsSlots
     public bool IsFree(int slot) => slot is >= 1 and <= Apple2Slots.Last && _devices[slot] is null;
 
     /// <summary>
+    ///  Gets the card in a slot, or <see langword="null"/> when it is empty.
+    /// </summary>
+    /// <param name="slot">The slot, 1 to 7.</param>
+    /// <returns>The card, as the method that put it in gave it.</returns>
+    public object? CardIn(int slot) => _slots[slot];
+
+    /// <summary>
+    ///  Gets the drives on a slot's card, as <see cref="Devices"/> has them.
+    /// </summary>
+    /// <param name="slot">The slot, 1 to 7.</param>
+    /// <returns>The drives, none for an empty slot.</returns>
+    public IReadOnlyList<IDevice> DevicesIn(int slot) => _devices[slot] ?? [];
+
+    /// <summary>
     ///  Puts a Disk II card in a slot.
     /// </summary>
     /// <param name="slot">The slot, 1 to 7.</param>

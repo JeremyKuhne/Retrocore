@@ -1,8 +1,8 @@
 # Backlog: the 68000 Atari computers (ST, Mega ST, STacy, STE, Mega STE and ST Book)
 
-Status: **planned and started 2026-12-22.** Phase 1's chips are built; no
-machine is yet. The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a
-review.
+Status: **planned and started 2026-12-22.** Phase 1's chips are built, and
+phase 2's ST runs TOS to the desktop, but no client launches it yet. The proposed decisions below go ahead as written
+unless Jeremy changes them; each phase ends in a review.
 
 The Atari 520ST (1985) is an 8 MHz 68000 with 512 KB of memory, a 192 KB ROM holding TOS (the GEM desktop on a GEMDOS,
 BIOS and XBIOS), a bitmap of 320 × 200 in 16 colors, 640 × 200 in 4 or 640 × 400 in black and white read from main
@@ -202,9 +202,9 @@ and [30]'s parts list the STE's 1.62; the other pairings are MAME's.
    in registers and a parameter block. The system variables get names in an SDK include. The keyboard's 6301 is a
    thread of its own, as the Adam's 6801s are.
 7. **ROMs outside the repository, sources last.** Tests that need TOS read it from `RETROCORE_ATARIST_ROMS`, by default
-   `<cache>\atarist-roms`, and are Inconclusive without it; hardware tests use programs written here. Byte-identical
-   SDK sources start with the keyboard's 4 KB ROM and the 16 KB boot ROM, which are small. TOS itself, 192 KB and up of
-   mostly compiled C, is the last and largest piece, and whether to do it is asked then.
+   `<cache>\atarist-roms\extract`, and are Inconclusive without it; hardware tests use programs written here.
+   Byte-identical SDK sources start with the keyboard's 4 KB ROM and the 16 KB boot ROM, which are small. TOS
+   itself, 192 KB and up of mostly compiled C, is the last and largest piece, and whether to do it is asked then.
 8. **Media.** Floppies as `.ST` (plain sectors) and `.MSA` (compressed) images first, then `.STX` for protected disks
    if its format can be found documented apart from copyleft code. Hard disks are plain block images with Atari's
    partitions, as ACSI targets. A FAT12 and FAT16 volume reader lists and extracts files, and any later MS-DOS machine
@@ -231,10 +231,11 @@ What it reuses:
 
 What is missing in shared code, beyond the chips:
 
-- **The E clock** that the 6850s and autovectors wait for ([M68000-Lisa.md](M68000-Lisa.md#the-68000)): `StBus` can end
-  those cycles in time with E, as `MacBus` does, once E's phase is settled in phase 0. For the rest, the core has what
-  the machine needs: `BusHeldUntil` for the blitter's and the DMA chip's turns, `DevicesReset` for the `RESET`
-  instruction, and `SetInterruptLevel` for an interrupt from a given clock, which decides a raster effect's position.
+- **The E clock** that the 6850s and autovectors wait for ([M68000-Lisa.md](M68000-Lisa.md#the-68000)): `StBus` ends
+  those cycles in time with E, as `MacBus` does, with a phase that phase 0 still has to settle. For the rest, the
+  core has what the machine needs: `BusHeldUntil` for the blitter's and the DMA chip's turns, `DevicesReset` for the
+  `RESET` instruction, and `SetInterruptLevel` for an interrupt from a given clock, which decides a raster effect's
+  position.
 - **FAT volumes.**
 
 ## Evidence
@@ -270,6 +271,11 @@ repository's `RetroCore/assets`, each folder with a `README.txt` of sources and 
 Then, from the documents and schematics (and measurement programs where they don't say), the timing the machine rests
 on. These are the plan's main risk: no Atari document found so far gives them.
 
+Phase 2's first part took readings for the ST where it needed them, each recorded in its class's remarks: the 50 Hz
+timing and the clocks of the border tricks as the ST's programmers know them (`StGlue`), one slot's wait for the 68901
+and the sound chip, none for the ROM, and E falling at clock 0 (`StBus`). Programs that measure them are still to be
+run.
+
 - Which clocks the processor may start a RAM cycle on, so how an instruction's time rounds, and which of the ROM, the
   Shifter, the 68901, the sound chip and the 6850s add waits, and how many; and E's phase, which no document gives.
 - GLUE's counters: where sync, blanking and display enable start and end in a line and a frame at 50, 60 and 71 Hz, and
@@ -301,14 +307,18 @@ used.
 
 ### 2. The ST
 
-- The bus with its bus errors and E clock, the memory controller, GLUE, the Shifter and the interrupts, with TOS 1.00
-  to 1.04 from reset to the desktop in low, medium and high resolution, and 1.00 loaded from disk by the boot ROM.
-- The keyboard with its firmware, the mouse and joysticks; the DMA chip and the WD1772 with `.ST` and `.MSA` disks that
-  save; sound; the serial, printer and MIDI ports; cartridges.
+- The bus with its bus errors and E clock, the memory controller, GLUE, the Shifter and the interrupts: done
+  (`Retrocore.Machines.AtariST`), with TOS 1.00, 1.02 and 1.04 from reset to the desktop in color and monochrome.
+  Memory's sizes, the borders, the waits and the interrupts have tests. TOS 1.00 loaded from disk by the boot ROM
+  waits for a disk image that has it; the boot ROM runs, and asks for the disk.
+- The keyboard with its firmware, the mouse and joysticks, the DMA chip and the WD1772, the sound chip and cartridges:
+  done. `.ST` and `.MSA` disks read and save (`StDiskFormat`, `MsaFormat`), but nothing inserts one until
+  `StDebugTarget` does. The serial, printer and MIDI ports, whose
+  output goes to files and whose input the host sends: done (`StPorts`).
 - `StDebugTarget`, as the Lisa's and Macintosh's, which the clients launch the machine through: the 68000's registers,
   memory and breakpoints, and the disk and cartridge slots.
 - Traces against MAME's from reset to the first disk access, and screens against both oracles', with raster and border
-  programs among them.
+  programs among them. The desktop's screen memory is MAME's, byte for byte, with the three ROMs in low resolution.
 
 ### 3. The Mega ST
 

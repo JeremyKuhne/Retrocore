@@ -602,6 +602,10 @@ public class Ti99DebugTargetTests
             bare.Should().Throw<ArgumentException>().WithMessage("*needs the memory expansion*");
             args.Remove("memoryExpansion");
 
+            args["basic"] = "program.bas";
+            bare.Should().Throw<ArgumentException>().WithMessage("*which pcodeCard's p-System replaces*");
+            args.Remove("basic");
+
             File.WriteAllBytes(paged, new byte[0x1000]);
             Action wrongSize = () => Ti99DebugTarget.Launch(args);
             wrongSize.Should().Throw<ArgumentException>().WithMessage("*4096 bytes*");

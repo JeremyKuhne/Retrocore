@@ -143,6 +143,11 @@ internal sealed partial class Ti99DebugTarget
             throw new ArgumentException("pcodeCard needs the memory expansion: leave memoryExpansion out or true.");
         }
 
+        if (pcodeCard && args.String("basic") is not null)
+        {
+            throw new ArgumentException("basic needs the console's title screen, which pcodeCard's p-System replaces.");
+        }
+
         if (memoryExpansion)
         {
             cards.Add(new Ti99MemoryExpansion());

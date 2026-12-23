@@ -375,7 +375,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     public override JsonObject MachineState() => new()
     {
         ["machine"] = DebugMachines.Ti99,
-        ["model"] = ContractModel,
+        ["model"] = ModelName,
         ["cycles"] = CycleCount
     };
 
@@ -549,7 +549,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
         bool enabled = (video.Registers[1] & 0x40) != 0;
         return new(
             DebugMachines.Ti99,
-            ContractModel,
+            ModelName,
             enabled ? "text" : "blank",
             rows[0].Length,
             rows.Length,

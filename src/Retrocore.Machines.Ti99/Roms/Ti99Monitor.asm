@@ -651,7 +651,8 @@ CharacterSets:
     SCAN
     BR WaitForKey
 
-    ;; Lists the programs in the cartridge and the GROMs. This is also the program REVIEW MODULE LIBRARY, which shows
+    ;; Lists the programs in the cartridge's ROM and the GROMs, or on the 99/4QI only the GROMs' (so what follows for a
+    ;; program in ROM never runs there). This is also the program REVIEW MODULE LIBRARY, which shows
     ;; those of the next set of GROMs.
     ShowMenu:
     CALL PlayAcceptTone
@@ -1029,7 +1030,8 @@ TitleColors:
     .byte $0C, $0D, $0F, $04, $02, $0D, $08, $0E
     .byte $05, $09, $0A, $06, $27, $27, $22, $22
 
-;; The tones: how many bytes to send to the sound chip, the bytes, and how many sixtieths of a second they last.
+;; The tones: how many bytes to send to the sound chip, the bytes, and how many of the VDP's interrupts they last,
+;; 60 a second or a PAL console's 50.
 AcceptTone:
     .byte 6, $BF, $DF, $FF, $80, $05, $92, 10
     .byte 1, $9F, 0
@@ -2756,7 +2758,7 @@ MessageItem:
     RTN
 .endproc
 
-;; Turns the unit's motor on, and waits half a second.
+;; Turns the unit's motor on, and waits 31 of the VDP's interrupts, half a second (0.6 on a PAL console).
 .proc MotorOn
     ST $FF,@MotorValue
 
@@ -2772,13 +2774,13 @@ MessageItem:
     RTN
 .endproc
 
-;; Turns the unit's motor off, and waits half a second.
+;; Turns the unit's motor off, and waits as <MotorOn> does.
 .proc MotorOff
     CLR @MotorValue
     BR MotorOn::SetMotor
 .endproc
 
-;; Waits eleven seconds, for the start of the tape to pass.
+;; Waits eleven seconds (thirteen on a PAL console), for the start of the tape to pass.
 .proc PassLeader
     CLR @LeaderSeconds
 

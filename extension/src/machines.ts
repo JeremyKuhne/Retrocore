@@ -814,18 +814,8 @@ const colecoSound: MachineChoice = {
     default: "speaker"
 };
 
-// The TI-99/4A's choices: the console, its video standard, the expansion box with its 32K memory expansion, its disk controller, its RS232 card and
+// The TI-99/4A's and 99/4QI's choices: the video standard, the expansion box with its 32K memory expansion, its disk controller, its RS232 card and
 // its P-Code card, the Speech Synthesizer, and its sound.
-const ti99Model: MachineChoice = {
-    option: "model",
-    label: "Console",
-    values: [
-        { label: "TI-99/4A", detail: "The 1981 console, whose menu lists every cartridge's programs", value: "99-4a" },
-        { label: "TI-99/4QI", detail: "The 1983 console, whose menu leaves out cartridges of ROM alone", value: "99-4qi" }
-    ],
-    default: "99-4a"
-};
-
 const ti99Video: MachineChoice = {
     option: "video",
     label: "Video",
@@ -2161,7 +2151,21 @@ export const machines: readonly Machine[] = [
         // Its BASIC is in GROMs as well as ROM, and of the files the dialog can pick only a package has both.
         basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
         dos: false,
-        choices: [ti99Model, ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
+        choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
+    },
+    {
+        id: "ti99-4qi",
+        label: "TI-99/4QI",
+        detail: "The TI-99/4A of 1983, whose menu leaves out cartridges of ROM alone",
+        configuration: { machine: "ti99-4a", model: "99-4qi" },
+        diskFormats: ["dsk", "dmk"],
+        tapeFormats: ["wav"],
+        tapeOption: "cassette1",
+        cartridgeFormats: ["rpk", "bin"],
+        basicDialects: ["tibasic", "tiextendedbasic"],
+        basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
+        dos: false,
+        choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
     }
 ];
 
@@ -2190,6 +2194,7 @@ const models: Record<string, Record<string, string>> = {
     atari800: { "": "atari800" },
     osi400: { "": "6502" },
     mac512k: { "512k": "" },
+    "ti99-4a": { "99-4a": "" },
     atarist: { st: "" },
     kaypro2: { "2": "", kaypro2: "", kaypro4: "4" },
     "trs80-model3": { "": "3", III: "3", model3: "3", model4: "4", "4P": "4p", model4p: "4p" },

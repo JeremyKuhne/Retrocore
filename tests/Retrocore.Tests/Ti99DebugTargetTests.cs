@@ -1076,7 +1076,7 @@ public class Ti99DebugTargetTests
             }
 
             Action missing = () => Ti99DebugTarget.Launch(Arguments(("model", "99-4qi")));
-            missing.Should().Throw<ArgumentException>().WithMessage("*994qi_grom0.u29*");
+            missing.Should().Throw<ArgumentException>().WithMessage("994qi_grom0.u29 is missing; romDirectory needs*");
             byte[] grom = new byte[Ti99SdkModules.GromSize];
             grom[7] = 0x5A;
             string set = Directory.CreateDirectory(Path.Join(folder, "ti99_4qi")).FullName;
@@ -1096,9 +1096,11 @@ public class Ti99DebugTargetTests
             }
 
             string alone = Path.Join(folder, "ti99_4a");
+            Ti99DebugTarget.LoadRoms(alone, qi: true).Groms[0][7].Should().Be(0x5A, "the set is beside the 99/4A's");
             grom[7] = 0xA5;
             File.WriteAllBytes(Path.Join(alone, "994qi_grom0.u29"), grom);
             Ti99DebugTarget.LoadRoms(alone, qi: true).Groms[0][7].Should().Be(0xA5);
+            Ti99DebugTarget.LoadRoms(folder, qi: true).Groms[0][7].Should().Be(0xA5);
 
             JsonObject args = Arguments(("model", "99-4qi"), ("video", "pal"), ("roms", "sdk"));
             args.Remove("romDirectory");
@@ -1107,6 +1109,7 @@ public class Ti99DebugTargetTests
             {
                 built.Machine.Console.Bus.Groms[0].Contents.SequenceEqual(source).Should().BeTrue();
                 built.Hardware()[0].Value.Should().Be("TI-99/4QI (PAL)");
+                ((string?)built.MachineState()["model"]).Should().Be("TI-99/4QI (PAL)");
             }
 
             Action model = () => Ti99DebugTarget.Launch(Arguments(("model", "99-4")));

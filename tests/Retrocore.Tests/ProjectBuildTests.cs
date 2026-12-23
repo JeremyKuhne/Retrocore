@@ -113,6 +113,7 @@ public sealed class ProjectBuildTests
     [DataRow("atariste", "68000", "nop", 0x1_0000, 2)]
     [DataRow("megaste", "68000", "nop", 0x1_0000, 2)]
     [DataRow("ti99-4a", "tms9900", "idle", 0x8300, 2)]
+    [DataRow("ti99-4qi", "tms9900", "idle", 0x8300, 2)]
     [DataRow("apple2gs", "w65c816", "rts", 0x2000)]
     [DataRow("apple2gs", "6502", "rts", 0x2000)]
     [DataRow("apple2gs-rom03", "w65c816", "xce", 0x2000)]

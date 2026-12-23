@@ -46,11 +46,12 @@ recorded on 2026-12-18 with:
   workspace, do not), for the debugger's memory guard, which reports the program's writes into the others. A
   target's `memoryMap` may give it on a `reserved` area it adds. The build keeps sections out of them as before.
 
-- **The TI-99/4A:** the `tms9900` CPU (`RC_CPU_TMS9900`) and `bare` targets for `ti99-4a`, with a map for the console
-  alone, `ti99-4a`, whose programs load in the scratchpad at `$8300`, and one with the target's `memoryExpansion`
-  option, `ti99-4a-32k`, whose programs load at `$A000`. `RC_RAM_KB` is 1 for the 256-byte scratchpad and 32 with the
-  expansion. Its `cpu.inc` names the TMS 9900's vectors, and its `machine.inc` the scratchpad, the chips' ports and the
-  console's keyboard scan.
+- **The TI-99/4A:** the `tms9900` CPU (`RC_CPU_TMS9900`) and `bare` targets for `ti99-4a` and the 1983 `ti99-4qi`, with
+  a map for the console alone, `ti99`, whose programs load in the scratchpad at `$8300`, and one with the target's
+  `memoryExpansion` option, `ti99-32k`, whose programs load at `$A000`. `RC_RAM_KB` is 1 for the 256-byte scratchpad
+  and 32 with the expansion. Its `cpu.inc` names the TMS 9900's vectors, and its `machine.inc` the scratchpad, the
+  chips' ports and the console's keyboard scan. The maps were first named `ti99-4a` and `ti99-4a-32k`, and have the
+  family's name since the 99/4QI shares them.
 - **The Apple IIgs:** the `w65c816` CPU (`RC_CPU_W65C816`), whose code can be 6502 or 65C02 code too, and `bare` targets
   for `apple2gs` (ROM 01) and `apple2gs-rom03`, with a map of bank `$00`, `apple2gs`, whose programs load at `$2000`.
   `cpu.inc` names the 65C816's own vectors for it, and its `machine.inc` the locations it shares with the IIe, its

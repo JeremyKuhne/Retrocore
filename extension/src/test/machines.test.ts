@@ -75,7 +75,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "Atari ST", "Atari Mega ST", "Atari STacy", "Atari STE", "Atari Mega STE", "MITS Altair 8800", "IMSAI 8080", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II",
         "Kaypro 4", "Apple IIgs (ROM 01)", "Apple IIgs (ROM 03)", "Apple Lisa 2",
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "ColecoVision", "Coleco Adam",
-        "Xerox Alto II", "TI-99/4A"
+        "Xerox Alto II", "TI-99/4A", "TI-99/4QI"
     ]);
     for (const [id, model, board] of [["apple2gs", "rom01", 256], ["apple2gs-rom03", "rom03", 1152]] as const) {
         const iigs = machineById(id);
@@ -89,9 +89,13 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.deepEqual(machineById("ti99-4a")?.configuration, { machine: "ti99-4a" });
     assert.deepEqual(
         machineById("ti99-4a")?.choices.map(choice => [choice.option, choice.default]),
-        [["model", "99-4a"], ["video", "ntsc"], ["memoryExpansion", false], ["diskController", false], ["rs232Card", false],
+        [["video", "ntsc"], ["memoryExpansion", false], ["diskController", false], ["rs232Card", false],
             ["pcodeCard", false], ["speech", false], ["sound", "speaker"]],
         "the expansion box's cards are off and sound on unless chosen otherwise");
+    assert.deepEqual(machineById("ti99-4qi")?.choices, machineById("ti99-4a")?.choices);
+    for (const [id, model] of [["ti99-4a", undefined], ["ti99-4a", "99-4a"], ["ti99-4qi", "99-4qi"]]) {
+        assert.equal(catalogMachine({ machine: "ti99-4a", model })?.id, id);
+    }
     assert.equal(machineById("ti99-4a")?.programs, undefined, "it takes a source file or a binary");
     assert.deepEqual(machineById("ti99-4a")?.basicDialects, ["tibasic", "tiextendedbasic"]);
     assert.deepEqual(machineById("ti99-4a")?.basicModules, { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },

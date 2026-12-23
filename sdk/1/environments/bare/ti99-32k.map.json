@@ -1,5 +1,5 @@
 {
-  "description": "The TI-99/4A with the 32K memory expansion, bare: a program in its 24K at $A000, with its 8K at $2000 and the scratchpad for uninitialized data and what the program copies there, as a launch loads bytes only at $A000 and up.",
+  "description": "The TI-99/4A or 99/4QI with the 32K memory expansion, bare: a program in its 24K at $A000, with its 8K at $2000 and the scratchpad for uninitialized data and what the program copies there, as a launch loads bytes only at $A000 and up.",
   "load": "$A000",
   "free": [
     { "start": "$2000", "end": "$3FFF" },

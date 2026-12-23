@@ -531,7 +531,9 @@ internal sealed partial class Ti99DebugTarget
     ///  Loads the console ROM and GROMs from a folder of dumps, or from its <c>ti99_4a</c> folder.
     /// </summary>
     /// <param name="directory">The folder.</param>
-    /// <param name="qi">True for the 99/4QI's GROM 0, there or in the <c>ti99_4qi</c> folder.</param>
+    /// <param name="qi">
+    ///  True for the 99/4QI's GROM 0, with the 99/4A's chips or in a <c>ti99_4qi</c> folder beside them.
+    /// </param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="FileNotFoundException">A chip is missing.</exception>
     /// <remarks>
@@ -562,8 +564,14 @@ internal sealed partial class Ti99DebugTarget
         string first = Path.Join(folder, s_groms[0]);
         if (qi)
         {
-            string alone = Path.Join(directory, QiGrom);
-            first = File.Exists(alone) ? alone : Path.Join(directory, QiSet, QiGrom);
+            string[] places =
+            [
+                Path.Join(folder, QiGrom),
+                Path.Join(directory, QiSet, QiGrom),
+                Path.Join(folder, "..", QiSet, QiGrom)
+            ];
+
+            first = places.FirstOrDefault(File.Exists) ?? throw new FileNotFoundException(message: null, QiGrom);
         }
 
         byte[] groms =

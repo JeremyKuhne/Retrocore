@@ -81,7 +81,7 @@ internal static class MachineDirectory
             One("bbca", "BBC Micro Model A", "6502, 16 KB", "acorn\nbeeb\nbbc a\nbbc model a"),
             One("colecovision", "ColecoVision", "Z80, 1 KB", "coleco vision"),
             One("adam", "Coleco Adam", "Z80, 64 or 128 KB", "colecovision adam"),
-            One("ti99-4a", "TI-99/4A", "TMS 9900, 256 bytes", "texas instruments"),
+            Several("TI-99/4A", "TMS 9900, 256 bytes", "texas instruments", ("TI-99/4A", "ti99-4a", ""), ("TI-99/4QI", "ti99-4qi", "v2.2")),
             One("kaypro2", "Kaypro II", "Z80, 64 KB, running CP/M", "kaypro 2"),
             One("kaypro4", "Kaypro 4", "Z80, 64 KB, running CP/M", "kaypro iv"),
             One("altair", "MITS Altair 8800", "8080, 64 KB", ""),

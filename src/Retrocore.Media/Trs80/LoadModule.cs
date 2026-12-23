@@ -110,6 +110,29 @@ public static class LoadModule
     }
 
     /// <summary>
+    ///  Tells whether a load module has more than what loads and its start address, such as a name or a comment.
+    /// </summary>
+    /// <param name="module">The file's bytes.</param>
+    /// <returns>Whether it does.</returns>
+    public static bool HasOthers(ReadOnlySpan<byte> module)
+    {
+        while (module.Length >= 2)
+        {
+            int length = module[1];
+            if (module[0] == TransferRecord)
+            {
+                return module[Math.Min(2 + length, module.Length)..].ContainsAnyExcept((byte)0);
+            }
+
+            if (module[0] != LoadRecord) { return true; }
+            if (length <= 2) { length += 256; }
+            module = module[Math.Min(2 + length, module.Length)..];
+        }
+
+        return false;
+    }
+
+    /// <summary>
     ///  Reads a load module as its loader does: the bytes of its load records, each at its address, and the start
     ///  address of its transfer record. Other records are skipped.
     /// </summary>

@@ -27,6 +27,13 @@ internal abstract class TapeFiles : ITapeVolume
         foreach (TapeRecording recording in recordings)
         {
             _files.Add(recording.File, recording.Contents, recording.HostName);
+
+            // A few are what a motor's start or stop left.
+            if (recording.Loose > 16)
+            {
+                string path = _files.List()[^1].Path;
+                _files.Report($"{recording.Loose:N0} bytes beside '{path}' are of no file that reads, and are moved or deleted with it.");
+            }
         }
     }
 
@@ -55,7 +62,7 @@ internal abstract class TapeFiles : ITapeVolume
     public VolumeSpace? Space => null;
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Problems => [];
+    public IReadOnlyList<string> Problems => _files.Problems;
 
     /// <inheritdoc/>
     public bool HasAppleTypes => false;

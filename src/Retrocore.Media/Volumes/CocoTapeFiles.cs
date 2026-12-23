@@ -122,9 +122,11 @@ internal sealed class CocoTapeFiles : TapeFiles
         }
 
         if (contents.Length > 10 && contents[0] == 0 && contents[^5] == 0xFF) { return "machine"; }
-        bool text = contents.Length != 0 && contents.IndexOfAnyExceptInRange((byte)0x09, (byte)'~') < 0;
-        string kind = name.EndsWith(".BAS", StringComparison.OrdinalIgnoreCase) && text ? "BASIC" : "data";
-        return text ? $"{kind}{AsciiSuffix}" : kind;
+
+        // BASIC opens only a data file that says it is text, whatever is in it.
+        bool isText = contents.Length != 0 && contents.IndexOfAnyExceptInRange((byte)0x09, (byte)'~') < 0;
+        string kind = name.EndsWith(".BAS", StringComparison.OrdinalIgnoreCase) && isText ? "BASIC" : "data";
+        return $"{kind}{AsciiSuffix}";
     }
 
     private static (byte Type, bool Ascii) Kind(string type)
@@ -154,7 +156,13 @@ internal sealed class CocoTapeFiles : TapeFiles
         {
             int length = BinaryPrimitives.ReadUInt16BigEndian(contents[(at + 1)..]);
             int address = BinaryPrimitives.ReadUInt16BigEndian(contents[(at + 3)..]);
-            if (contents[at] == 0xFF && first is { } start) { return (start, [.. bytes], address); }
+            if (contents[at] == 0xFF && first is { } start)
+            {
+                return contents[(at + Header)..].ContainsAnyExcept((byte)0)
+                    ? throw new ArgumentException("The file has more after the program's end, which a tape does not hold.", nameof(contents))
+                    : (start, [.. bytes], address);
+            }
+
             if (contents[at] != 0 || at + Header + length > contents.Length) { break; }
             if (first is not null && address != first + bytes.Count)
             {

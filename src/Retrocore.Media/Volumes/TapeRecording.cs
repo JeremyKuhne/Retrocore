@@ -13,4 +13,26 @@ namespace Retrocore.Media.Volumes;
 /// <param name="File">The file.</param>
 /// <param name="Contents">Its contents, or null when they did not read.</param>
 /// <param name="HostName">An exact copy's name.</param>
-internal sealed record TapeRecording(int Start, int End, int? NameAt, MediaFile File, byte[]? Contents, string HostName);
+internal sealed record TapeRecording(int Start, int End, int? NameAt, MediaFile File, byte[]? Contents, string HostName)
+{
+    /// <summary>
+    ///  Gets how many bytes of its part are neither the file's nor a leader's.
+    /// </summary>
+    internal int Loose { get; init; }
+
+    /// <summary>
+    ///  Counts the bytes of a stretch of tape that a leader does not have.
+    /// </summary>
+    /// <param name="tape">The stretch.</param>
+    /// <returns>The count.</returns>
+    internal static int CountLoose(ReadOnlySpan<byte> tape)
+    {
+        int count = 0;
+        foreach (byte value in tape)
+        {
+            if (value is not (0 or 0x55)) { count++; }
+        }
+
+        return count;
+    }
+}

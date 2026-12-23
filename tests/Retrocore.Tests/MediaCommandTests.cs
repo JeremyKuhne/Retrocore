@@ -100,6 +100,11 @@ public class MediaCommandTests
         Run(0, "put", tape, list, "--text").Should().Contain("to L.");
         Run(0, "view", tape, "L").Should().Be("10 PRINT 1\n");
 
+        // What a tape does not hold is said.
+        string named = Write("named.cmd", LoadModule.Write(0x7000, [1, 2, 3], 0x7000, "NAMED"));
+        Run(0, "put", tape, named).Should().Contain("other records");
+        Run(1, "put", tape, Write("bad.bas", "10 PRINT 1\n20 PRINT \"£\"\n"u8.ToArray()), "--text").Should().Contain("Line 2").And.NotContain("copied as text");
+
         // A Level I file goes out and back with its address in its name.
         byte[] level1 = [.. new byte[128], 0xA5, 0x50, 0x00, 0x50, 0x02, 1, 2, 0xFD];
         tape = Write("level1.cas", level1);

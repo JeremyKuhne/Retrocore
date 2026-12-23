@@ -224,6 +224,14 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         if (copy.Problem is not null) { _problems.Add(new(file.Path, copy.Problem, Copied: true)); }
         if (!File(file.Path, name, copy.Contents, new(type, address, Locked: file.Locked), directory)) { return false; }
         if (untyped) { Untyped++; }
+
+        // A move then leaves the original, which has more than its copy.
+        if (TapeListing.LeavesOut(editor.Volume, copy.Contents) is { } less)
+        {
+            _problems.Add(new(file.Path, less, Copied: true));
+            return false;
+        }
+
         if (refused is not null) { _problems.Add(new(file.Path, refused, Copied: true)); }
         return copy.Problem is null;
     }

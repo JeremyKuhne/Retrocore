@@ -308,6 +308,14 @@ public static class TextConversion
 
     private static ConvertedFile AsText(string fileSystem, TextFamily family, string name, string text, string? problem = null)
     {
+        if (fileSystem == "TRS-80 tape" || family == TextFamily.Level1)
+        {
+            string why = problem?.Replace(" It was copied as text.", "", StringComparison.Ordinal)
+                .Replace(", so it was copied as text.", ".", StringComparison.Ordinal) ?? "";
+
+            throw new InvalidDataException($"A {fileSystem} has no text files, only programs. {why}".TrimEnd());
+        }
+
         text = Lines(text);
         int lost = 0;
         int first = -1;

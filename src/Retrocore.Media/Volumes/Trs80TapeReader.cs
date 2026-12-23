@@ -75,7 +75,9 @@ internal static class Trs80TapeReader
         {
             TapeRecording recording = Recording(tape, leader.Start, leader.Sync + 1, isFast: tape[leader.Sync] == FastSync);
             (int Start, int Sync)? next = Leader(tape, recording.End, LaterLeader);
-            recording = recording with { End = next?.Start ?? tape.Length };
+            int end = next?.Start ?? tape.Length;
+            int loose = recording.File.Type == Data ? 0 : TapeRecording.CountLoose(tape.AsSpan(recording.End, end - recording.End));
+            recording = recording with { End = end, Loose = loose };
 
             // Data is recorded a line at a time, each with a leader, which is one file.
             if (recording.File.Type == Data && found.Count != 0 && found[^1].File.Type == Data)
@@ -239,7 +241,11 @@ internal static class Trs80TapeReader
 
                 blocks.Add((address, bytes));
             }
-            else if (kind is 0 or FastLeader)
+            else if (kind is not (0 or FastLeader))
+            {
+                problem ??= "Among its blocks is something that is no block.";
+            }
+            else
             {
                 // The rest of a run, unless it is the next file's leader.
                 int run = at - 1;

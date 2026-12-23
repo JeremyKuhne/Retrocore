@@ -158,13 +158,15 @@ file copied from a tape gets the extension that a disk needs:
 | | `SYSTEM` | A load module, as a `/CMD` file has it | `.CMD` |
 | | `data`, all that a program recorded in a row with `PRINT #-1` | The tape's bytes, with their leaders; they are not replaced | |
 | Level I | `BASIC` or `memory` | The bytes of memory from its address, which for a program is `$4200` | |
-| Color Computer | `BASIC`, `data` | As RS-DOS has them, also as text with ` ASCII` in the type | `.BAS`, `.DAT` |
+| Color Computer | `BASIC`, `data` | As RS-DOS has them, also with ` ASCII` in the type, which BASIC wants of a data file, whatever is in it | `.BAS`, `.DAT` |
 | | `machine` | As `SAVEM` writes it, which must load in one piece | `.BIN` |
 
 - A new file goes at the end of the tape. A BASIC program's name on a Level II tape is one character, the first of the
   name given; Level I's files have none.
 - A TRS-80 file is recorded at the speed of the tape's first one, 500 or 1500 baud, and Level I's at its 250. The times
   are those of the bytes at that speed, without the seconds that its motor takes to start.
+- A tape keeps only what a TRS-80 program loads and its start: a copy says so of a `/CMD` file with other records, such
+  as its name, and a move leaves the original. A TRS-80 tape takes no text but a listing that converts to its BASIC.
 - A file with a bad checksum, or that the tape ends in, is listed with what is wrong. A damaged Level I file cannot be
   told from data, and shows as that.
 - A change after which the machine could not tell the files apart is refused, such as a file put after one that the tape

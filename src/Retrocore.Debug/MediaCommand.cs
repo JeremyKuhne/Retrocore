@@ -425,6 +425,7 @@ internal static class MediaCommand
             }
 
             byte[] changed = volume.Write(name, contents, options, overwrite);
+            problem ??= TapeListing.LeavesOut(volume, contents);
             name = there?.Path ?? (volume is ITapeVolume ? Last(changed) : volume.Listed(name));
             return changed;
         });

@@ -110,6 +110,10 @@ public class TapeVolumeTests
         volume.List()[1].Type.Should().Be("data");
         volume.List()[2].Problem.Should().Contain("ends before");
 
+        bad = SystemTape.Write("CODE", 0x7000, new byte[300], 0x7000);
+        bad[bad.AsSpan().LastIndexOf((byte)0x3C)] = 0x3D;
+        Open(Trs80(isFast: false, bad)).List()[0].Problem.Should().Contain("no block");
+
         // The two lines of data are one file, which has their leaders too.
         volume.Read("DATA").Should().HaveCount((2 * 256) + 5);
         Tapes([.. new byte[300], 0xA5, 1, 2, 3]).Should().BeEmpty("nothing on it is a program");
@@ -293,7 +297,7 @@ public class TapeVolumeTests
         volume = Open(volume.Write("LIST.BAS"[..4], text, new("BASIC ASCII")));
         volume = Open(volume.Write("NUMBERS", [1, 2, 3, 4, 5, 6]));
         volume.List().Select(file => (file.Name, file.Type)).Should().Equal(
-            ("PROG", "BASIC"), ("CODE", "machine"), ("LIST", "BASIC ASCII"), ("NUMBERS", "data"));
+            ("PROG", "BASIC"), ("CODE", "machine"), ("LIST", "BASIC ASCII"), ("NUMBERS", "data ASCII"));
 
         volume.Read("LIST").Should().Equal(text);
         volume.Read("NUMBERS").Should().Equal(1, 2, 3, 4, 5, 6);
@@ -334,6 +338,21 @@ public class TapeVolumeTests
         volume.List().Select(file => file.Problem is null).Should().Equal(true, false, true);
         volume.List()[1].Problem.Should().Contain("name block");
         volume.Delete("ONE").Should().Equal([.. misnamed, .. first]);
+
+        // A damaged block is not left out without a word, nor a file whose name block is not one.
+        byte[] blocks = [.. first];
+        int block = blocks.AsSpan().IndexOf((byte[])[0x55, 0x3C, 1, 45]);
+        blocks[block + 1] ^= 1;
+        volume = Open([.. blocks, .. second]);
+        volume.List().Select(file => file.Problem is null).Should().Equal(false, true);
+        blocks = [.. first];
+        blocks[blocks.AsSpan().IndexOf((byte[])[0x3C, 0, 15]) + 1] = 9;
+        volume = Open([.. blocks, .. second]);
+        volume.List().Single().Name.Should().Be("TWO");
+        volume.Problems.Should().ContainSingle().Which.Should().Contain("beside 'TWO'");
+        volume = Open([.. second, .. blocks, .. second]);
+        volume.List().Should().HaveCount(2);
+        volume.Problems.Should().ContainSingle();
 
         // Data can be larger than memory.
         byte[] large = [.. Enumerable.Range(0, 70_000).Select(index => (byte)(index * 7))];

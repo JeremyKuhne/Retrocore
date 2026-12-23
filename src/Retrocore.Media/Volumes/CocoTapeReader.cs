@@ -46,17 +46,22 @@ internal static class CocoTapeReader
             {
                 // The byte that ends the last block is not the leader's.
                 if (start == at && start < name.Start) { start++; }
-                found[^1] = last with { End = start };
+                found[^1] = Ended(tape, last, start);
             }
 
-            TapeRecording recording = File(tape, found.Count == 0 ? 0 : start, name);
+            int loose = found.Count == 0 ? TapeRecording.CountLoose(tape.AsSpan(0, name.Start)) : 0;
+            TapeRecording recording = File(tape, found.Count == 0 ? 0 : start, name) with { Loose = loose };
             at = recording.End;
             found.Add(recording);
         }
 
-        if (found is [.., { } final]) { found[^1] = final with { End = tape.Length }; }
+        if (found is [.., { } final]) { found[^1] = Ended(tape, final, tape.Length); }
         return found;
     }
+
+    // A file whose part ends after its last block, with what is between.
+    private static TapeRecording Ended(byte[] tape, TapeRecording file, int end) =>
+        file with { End = end, Loose = file.Loose + TapeRecording.CountLoose(tape.AsSpan(file.End, end - file.End)) };
 
     // The next name block, whole or, after enough of a leader, with a byte that is wrong.
     private static CocoBlock? NextName(byte[] tape, int at)
@@ -112,6 +117,13 @@ internal static class CocoTapeReader
             {
                 problem ??= "It has no end block.";
                 break;
+            }
+
+            // After a stop of the motor, which a leader follows, a few bytes can be wrong; more, or others, were a block.
+            int loose = TapeRecording.CountLoose(tape.AsSpan(at, block.Start - at));
+            if (loose > 16 || (loose > 0 && !HasLeader(tape, block.Start)))
+            {
+                problem ??= $"After byte {bytes.Count:N0} is something that is no block.";
             }
 
             at = block.End;

@@ -133,6 +133,7 @@ WORKING_DIRECTORY_BYTES = 16
 FILE_STACK_BYTES = $0500
 
 ;; The bytes of an entry in the event queue.
+;; Also: evtQBlkSize (INSIDEMAC3)
 EVENT_BYTES = 22
 
 ;; Of the events, a key's release, which isn't posted unless a program asks.
@@ -688,7 +689,7 @@ HexDigits:
     move.l #ViaBase,[ViaAddress].w
     move.l #IwmBase,[IwmAddress].w
 
-    ; The disk driver's three vectors, <JFetch>, <JStash> and <JIODone>.
+    ; The drivers' three vectors, <JFetch>, <JStash> and <JIODone>.
     lea [DriverVectors,pc],a0
     lea [JFetch].w,a1
     moveq #3 - 1,d1

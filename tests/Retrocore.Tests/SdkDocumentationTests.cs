@@ -9,6 +9,7 @@ using Retrocore.Debug.Language;
 using Retrocore.Documentation;
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Commodore;
 
 namespace Retrocore.Tests;
@@ -626,7 +627,7 @@ public class SdkDocumentationTests
     public void FallThroughRoutineHasItsOwnContract()
     {
         List<DocumentationSet> sets = Sets();
-        DocumentationSet firmware = sets.Single(set => set.Find("Screen::FlipCursor") is not null);
+        DocumentationSet firmware = sets.Single(set => set.Module == "Firmware" && set.Find("Screen::FlipCursor") is not null);
         Dictionary<uint, DebugContract> contracts = DebugContracts.Build(
             new DocumentationResolver(firmware, sets),
             "Enhanced",
@@ -657,7 +658,7 @@ public class SdkDocumentationTests
 
         // An entry with a comment of its own but no Keeps: of its own, as the IIe's Fill80::Aux, has its clause too.
         List<DocumentationSet> sets = Sets();
-        DocumentationSet firmware = sets.Single(set => set.Symbols.ContainsKey("Fill80::Aux"));
+        DocumentationSet firmware = sets.Single(set => set.Module == "Firmware" && set.Symbols.ContainsKey("Fill80::Aux"));
         Dictionary<uint, DebugContract> iie = DebugContracts.Build(
             new DocumentationResolver(firmware, sets),
             "Enhanced",
@@ -734,6 +735,12 @@ public class SdkDocumentationTests
 
             sets.Add(Set(result, module, modelName));
         }
+
+        // The Apple IIgs's Monitor and 80-column firmware, for the sources' default ROM.
+        AssemblyResult iigsMonitor = SdkModules.AssembleApple2gsMonitor(SdkModules.Apple2gsMonitorPath(s_inputs), Apple2gsRomVersion.Rom01);
+        sets.Add(Set(iigsMonitor, "Apple2gsMonitor"));
+        AssemblyResult iigsFirmware = SdkModules.AssembleApple2gsFirmware(SdkModules.Apple2gsFirmwarePath(s_inputs), Apple2gsRomVersion.Rom01);
+        sets.Add(Set(iigsFirmware, "Apple2gsFirmware"));
 
         // The Retrocore Block Controller's ROM, without the source generator's .rom declaration; its exports are the C#
         // card's API. It includes the ProDOS block-device names, beside it.

@@ -14,6 +14,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Retrocore.Hosting;
+using Retrocore.Machines.AtariST;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
@@ -106,6 +107,7 @@ internal sealed class MainWindow : Window
     private readonly ActivityButton _machineButton;
     private readonly ActivityButton _mediaButton;
     private readonly ActivityButton _settingsButton;
+    private readonly DriveBar _driveBar;
     private readonly GridSplitter _splitter = new()
     {
         Background = Brushes.Transparent,
@@ -211,6 +213,7 @@ internal sealed class MainWindow : Window
 
         _machineButton = new ActivityButton(MachineIcon.Activity(Palette.ActivityInactive), "Machine");
         _mediaButton = new ActivityButton(Codicon.Create("files", Palette.ActivityInactive, 24), "Media Window");
+        _driveBar = new DriveBar(_machinePane);
         _settingsButton = new ActivityButton(Codicon.Create("settings-gear", Palette.ActivityInactive, 24), "Settings");
         _libraryButton.Click += (_, _) => ShowView(PaneView.Library);
         _machineButton.Click += (_, _) => ShowView(PaneView.Machine);
@@ -371,8 +374,17 @@ internal sealed class MainWindow : Window
     // The port most games read: the 64's second, which the keyboard does not share lines with, and the others' first.
     private static int FirstPort(MachineHost host) => host.KeyMapName == "c64" ? 2 : 1;
 
-    // The one local file or folder dragged over the window, or null.
-    private static string? DroppedFile(IDataTransfer data) => data.Contains(DataFormat.File)
+    /// <summary>
+    ///  Gets the drives in the activity bar, for the tour.
+    /// </summary>
+    internal DriveBar Drives => _driveBar;
+
+    /// <summary>
+    ///  Gets the one local file or folder dragged.
+    /// </summary>
+    /// <param name="data">What is dragged.</param>
+    /// <returns>Its path, or null for anything else.</returns>
+    internal static string? DroppedFile(IDataTransfer data) => data.Contains(DataFormat.File)
         && data.TryGetFiles() is [{ } only]
             ? only.TryGetLocalPath()
             : null;
@@ -636,7 +648,9 @@ internal sealed class MainWindow : Window
         DockPanel.SetDock(_machineButton, Dock.Top);
         DockPanel.SetDock(_mediaButton, Dock.Top);
         DockPanel.SetDock(_settingsButton, Dock.Bottom);
-        bar.Children.AddRange([_libraryButton, _machineButton, _mediaButton, _settingsButton, new Panel()]);
+        DockPanel.SetDock(_driveBar, Dock.Top);
+        // Settings is placed before the drives, so a short window cuts off the drives, not it.
+        bar.Children.AddRange([_libraryButton, _machineButton, _mediaButton, _settingsButton, _driveBar, new Panel()]);
         _activityZoom.Child = bar;
         _activityZoom.VerticalAlignment = VerticalAlignment.Stretch;
         return new Border { Child = _activityZoom, BorderThickness = new Thickness(0, 0, 1, 0) }
@@ -949,7 +963,12 @@ internal sealed class MainWindow : Window
     private static string ShownLabel(MachineHost host) => $"Display: {host.Displays[host.ShownDisplay]}";
 
     // The Joystick button's label: the port the arrow keys and numeric keypad drive, or off.
-    private string JoystickLabel() => _screen.JoystickPort == 0 ? "Joystick: off" : $"Joystick: port {_screen.JoystickPort}";
+    private string JoystickLabel() => _screen.JoystickPort == 0
+        ? "Joystick: off"
+        : $"Joystick: port {PortName(_screen.JoystickPort)}";
+
+    // The number a machine gives a joystick port: the Atari ST's second is its port 0, which the mouse is in.
+    private int PortName(int port) => port == 2 && _session.Host.KeyMapName == "atarist" ? 0 : port;
 
     // The machine's own keys, as the display panel's key bar has them for each machine.
     private void BuildKeys(MachineHost host)
@@ -970,8 +989,9 @@ internal sealed class MainWindow : Window
         void Joystick(int first)
         {
             TextBlock joystick = new() { Text = JoystickLabel() };
-            string tip = $"Cycle keyboard joystick: Off, Port {first}, Port {3 - first}. "
-                + "The arrow keys or numpad move; Ctrl or numpad 0, 5, or Enter fires. Game controllers work without this.";
+            string tip = $"Cycle keyboard joystick: Off, Port {PortName(first)}, Port {PortName(3 - first)}. "
+                + "The arrow keys or numpad move; Ctrl or numpad 0, 5, or Enter fires."
+                + (machine == "atarist" ? "" : " Game controllers work without this.");
 
             _keys.Children.Add(StatusItem(joystick, tip, () =>
             {
@@ -1053,7 +1073,11 @@ internal sealed class MainWindow : Window
                     _keys.Children.Add(key);
                 }
 
-                _keys.Children.Add(KeyItem("Control Panel", "Open the Control Panel (Open Apple-Control-Esc)", _screen.OpenControlPanel));
+                _keys.Children.Add(KeyItem(
+                    "Control Panel",
+                    "Open the Control Panel (Open Apple-Control-Esc)",
+                    () => _screen.TapHeldKeys(AdbKeyboard.Command, AdbKeyboard.Control, AdbKeyboard.Escape)));
+
                 Reset("Ctrl-Reset", "Control-Reset (Ctrl+F12 or Ctrl+Break; hold Open Apple to reboot)");
                 break;
             case "lisa":
@@ -1065,6 +1089,12 @@ internal sealed class MainWindow : Window
                 break;
             case "adam":
                 Code("Esc", 27, "Escape/WP (Esc)");
+                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
+                break;
+            case "atarist":
+                _keys.Children.Add(KeyItem("Help", "Help (Page Up)", () => _screen.TapHeldKeys((byte)StKey.Help)));
+                _keys.Children.Add(KeyItem("Undo", "Undo (Page Down)", () => _screen.TapHeldKeys((byte)StKey.Undo)));
+                Joystick(FirstPort(host));
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "ti99-4a":
@@ -1177,6 +1207,7 @@ internal sealed class MainWindow : Window
                 "lisa" => "Ctrl+F12: Reset",
                 "mac128k" or "mac512k" or "macplus" => "Ctrl: Command · Alt: Option · Ctrl+F12: Reset",
                 "macse" => "Left Ctrl: Command · Right Ctrl: Control · Alt: Option · Esc: ESC · Ctrl+F12: Reset",
+                "atarist" => "Page Up: Help · Page Down: Undo · Home: Clr Home · Alt: Alternate · F1–F10 · Joystick on: arrows or numpad move, Ctrl fires · Ctrl+F12: Reset",
                 "alto" => "Mouse: left/middle/right = red/yellow/blue · Esc: ESC · Delete: DEL · Ctrl+F12: Boot",
                 "adam" => "F1–F6: Smart Keys · F7: Wild Card · F8: Undo · F9: Home · Insert: Move/Copy · Home: Store/Get · Page Up: Clear · Delete: Insert · End: Print · Page Down: Delete · Caps Lock: Lock · Ctrl+F12: Reset",
                 "ti99-4a" => "F1–F9: FCTN 1–9 · Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Joystick on: arrows or numpad move, Ctrl fires · Ctrl+F12: Power cycle",
@@ -1246,6 +1277,7 @@ internal sealed class MainWindow : Window
 
         MachineHostSnapshot snapshot = host.SnapshotRefresh(includeBasic: _machinePane.ShowsBasic);
         _machinePane.Refresh(snapshot);
+        _driveBar.Refresh(host, snapshot.Devices);
         bool running = host.Running;
         _offZoom.IsVisible = !running;
         ShowCrash(host);

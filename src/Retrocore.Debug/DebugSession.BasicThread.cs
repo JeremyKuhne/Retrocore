@@ -175,6 +175,7 @@ internal sealed partial class DebugSession
         if (pc > ushort.MaxValue || !basic.PagedIn) { return false; }
 
         if (basic.StatementStart((ushort)pc) is { } start) { return StatementStops(start.Line, start.Address); }
+        pc = basic.Place((ushort)pc);
         if (pc == rom.Run) { _basicStarting = "RUN starts"; }
         if (pc == rom.Continue) { _basicStarting = "CONT resumes"; }
         if (pc == rom.Prompt) { _basicStarting = null; }
@@ -266,9 +267,11 @@ internal sealed partial class DebugSession
         if (ActiveBasic is null || BasicDirect || !Interpreter.PagedIn) { return false; }
         (int code, string message, bool handled) = Interpreter.Error();
         if (!BreaksOn(handled ? BasicHandledFilterBit : BasicErrorsFilterBit)) { return false; }
-        string description = handled
-            ? $"{message} in {CurrentLine} (code {code}); the error handler will take it."
-            : $"{message} in {CurrentLine} (code {code}).";
+        string error = code == BasicRom.NoLine
+            ? message
+            : $"{message} in {CurrentLine}{(code < 0 ? "" : $" (code {code})")}";
+
+        string description = handled ? $"{error}; the error handler will take it." : $"{error}.";
 
         Stopped("exception", description: description, exception: "basic-error", threadId: BasicThread);
         return true;
@@ -299,6 +302,9 @@ internal sealed partial class DebugSession
         {
             "STOP" => StatementWord() is "STOP" or "END" ? StatementWord() : "Ctrl-C",
             BasicRom.StopOrBreak => StatementWord() == "STOP" ? "STOP" : "BREAK",
+            BasicRom.Breakpoint => StatementWord() == "BREAK" && _basicStatement?.Line == CurrentLine
+                ? "BREAK"
+                : "CLEAR or a breakpoint",
             "END" => "END",
             "ENDCON" or "PRGEND" => _basicEnded ? null : "the end of the program",
             _ => StatementWord() is "STOP" or "END" ? StatementWord() : "BREAK"
@@ -520,6 +526,9 @@ internal sealed partial class DebugSession
 
         // SmartBASIC's is CALL's, &'s or USR's, among its statement's tokens.
         if (dialect is SmartBasicDialect) { return SmartBasicDialect.CallsMachine(TextMemory, statement.Address); }
+
+        // TI BASIC has only CALL's subprograms, with one statement on a line.
+        if (dialect is TiBasicDialect) { return TextMemory.Read(statement.Address) == TiBasicDialect.Call; }
 
         // Atari BASIC's machine code is USR's: its token, past the statement's offset and token.
         if (dialect is AtariBasicDialect)

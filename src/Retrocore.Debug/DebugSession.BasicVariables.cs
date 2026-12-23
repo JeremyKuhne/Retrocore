@@ -53,7 +53,9 @@ internal sealed partial class DebugSession
             new JsonObject { ["name"] = "Arrays", ["variablesReference"] = BasicArraysScope, ["expensive"] = false }
         ];
 
-        if (Basic.Name == BasicDialect.AppleSoft.Name || Basic == BasicDialect.BusinessBasic)
+        if (Basic.Name == BasicDialect.AppleSoft.Name
+            || Basic == BasicDialect.BusinessBasic
+            || Basic is TiBasicDialect)
         {
             scopes.Add(new JsonObject
             {
@@ -177,13 +179,15 @@ internal sealed partial class DebugSession
         string undefined = Basic == BasicDialect.BusinessBasic ? "undefined" : "defined";
         foreach (BasicVariable function in BasicVariablesNow.Simple().Where(variable => variable.Kind == BasicVariableKind.Function))
         {
+            // TI BASIC's functions have names as variables do, and may have no parameter.
+            string name = Basic is TiBasicDialect ? function.Name : $"FN {function.Name}";
             string value = DefinedFunction(function.Name) is { } definition
-                ? $"FN {function.Name}({definition.Parameter}) = {definition.Body}"
+                ? $"{name}{(definition.Parameter.Length == 0 ? "" : $"({definition.Parameter})")} = {definition.Body}"
                 : undefined;
 
             list.Add(new JsonObject
             {
-                ["name"] = $"FN {function.Name}",
+                ["name"] = name,
                 ["value"] = value,
                 ["variablesReference"] = 0
             });
@@ -237,6 +241,7 @@ internal sealed partial class DebugSession
         if (Basic is AtariBasicDialect) { return AtariProgramVariables(line, Span); }
         if (Basic is SmartBasicDialect) { return SmartBasicProgramVariables(line, Span); }
         if (Basic is Level1Dialect) { return Level1ProgramVariables(line, Span); }
+        if (Basic is TiBasicDialect) { return TiProgramVariables(line, Span); }
         BasicPointers pointers = Basic.Pointers;
         int start = Word(pointers.ProgramStart);
         int variables = Word(pointers.Variables);
@@ -314,6 +319,27 @@ internal sealed partial class DebugSession
                 ["variablesReference"] = 0
             },
             new JsonObject { ["name"] = "Current line", ["value"] = line, ["variablesReference"] = 0 }
+        ];
+    }
+
+    // TI BASIC's VDP RAM, up from the value stack: free space, the strings, the symbols and files, then the program to
+    // the memory's end, its line number table first. DataPointer has $FF in its first byte after the last DATA item.
+    private List<JsonNode?> TiProgramVariables(string line, Func<int, int, string> span)
+    {
+        int stack = Word(TiBasicDialect.ValueStack) + 8;
+        int limit = Word(TiBasicDialect.ValueStackLimit) + 1;
+        int free = Word(TiBasicDialect.FreeEnd) + 1;
+        int data = Word(TiBasicDialect.DataPointer);
+        string next = data >> 8 == 0xFF ? "none" : $"${data:X4}";
+        (int start, int end) = Basic.ProgramBounds(Interpreter.Memory);
+        return
+        [
+            new JsonObject { ["name"] = "Free", ["value"] = span(stack, limit), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Strings", ["value"] = span(limit, free), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Variables", ["value"] = span(free, start), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Program", ["value"] = span(start, end), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Current line", ["value"] = line, ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Next DATA", ["value"] = next, ["variablesReference"] = 0 }
         ];
     }
 
@@ -440,7 +466,8 @@ internal sealed partial class DebugSession
             {
                 // BBC BASIC's names are case-sensitive, and its DEF FN may have no parameter: FNa is not FNA.
                 bool bbc = Basic is BbcBasicDialect;
-                Match match = (bbc ? BbcDefinition() : Definition()).Match(view.Text(line, statement));
+                Regex definition = bbc ? BbcDefinition() : Basic is TiBasicDialect ? TiDefinition() : Definition();
+                Match match = definition.Match(view.Text(line, statement));
                 StringComparison comparison = bbc ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
                 if (match.Success && string.Equals(match.Groups["name"].Value, name, comparison))
                 {
@@ -450,6 +477,13 @@ internal sealed partial class DebugSession
         }
 
         return null;
+    }
+
+    // A subscript as BASIC takes it: TI BASIC rounds it, a half up, and the others drop its fraction.
+    private int Subscript(BasicValue value)
+    {
+        if (value.IsString) { throw new ArgumentException("A subscript is a number."); }
+        return (int)(Basic is TiBasicDialect ? Math.Floor(value.Number + 0.5) : Math.Truncate(value.Number));
     }
 
     // Sets a BASIC variable or array element from a BASIC expression: setExpression, and setVariable by name.
@@ -469,7 +503,7 @@ internal sealed partial class DebugSession
                 ?? throw new InvalidOperationException($"BASIC has no array {name} yet; DIM it first.");
 
             string[] texts = match.Groups["subscripts"].Value.Split(',');
-            int[] subscripts = [.. texts.Select(text => (int)Math.Truncate(evaluator.Evaluate(text).Value.Number))];
+            int[] subscripts = [.. texts.Select(text => Subscript(evaluator.Evaluate(text).Value))];
             (kind, address) = (array.Kind, array.ElementAddress(subscripts));
         }
         else
@@ -482,8 +516,8 @@ internal sealed partial class DebugSession
                         && Target.Processor.IsInstructionBoundary
                         && Interpreter.StatementStart((ushort)Target.Processor.ProgramCounter) is not null);
 
-                // SmartBASIC makes no variable from here, between statements or not: Create says why.
-                if (!between && Basic is not SmartBasicDialect)
+                // SmartBASIC and TI BASIC make no variable from here, between statements or not: Create says why.
+                if (!between && Basic is not (SmartBasicDialect or TiBasicDialect))
                 {
                     throw new InvalidOperationException(NewVariableBetween);
                 }
@@ -655,6 +689,13 @@ internal sealed partial class DebugSession
     [GeneratedRegex(@"^\s*DEF\s*FN(?<name>[A-Za-z0-9_@\x60]+)\s*(\(\s*(?<parameter>@%|[A-Za-z_\x60][A-Za-z0-9_\x60]*[$%]?)\s*\))?\s*=(?<body>.*)$")]
     private static partial Regex BbcDefinition();
 
+    // TI BASIC's DEF: a name as a variable's, and an optional parameter.
+    [GeneratedRegex(@"^\s*DEF\s*(?<name>[A-Z@\[\]\\_][A-Z0-9@\[\]\\_]*\$?)\s*(\(\s*(?<parameter>[A-Z@\[\]\\_][A-Z0-9@\[\]\\_]*\$?)\s*\))?\s*=(?<body>.*)$")]
+    private static partial Regex TiDefinition();
+
+    [GeneratedRegex(@"^\s*(?<name>[A-Za-z@\[\]\\_][A-Za-z0-9@\[\]\\_]*\$?)\s*(\((?<subscripts>[^()]*)\))?\s*$")]
+    private static partial Regex TiAssignable();
+
     [GeneratedRegex(@"^\s*(?<name>[A-Za-z][A-Za-z0-9]*[$%!#]?)\s*(\((?<subscripts>[^()]*)\))?\s*$")]
     private static partial Regex MicrosoftAssignable();
 
@@ -677,6 +718,7 @@ internal sealed partial class DebugSession
         {
             if (BasicRuntime?.Dialect == BasicDialect.BusinessBasic) { return BusinessAssignable(); }
             if (BasicRuntime?.Dialect is BbcBasicDialect) { return BbcAssignable(); }
+            if (BasicRuntime?.Dialect is TiBasicDialect) { return TiAssignable(); }
             return BasicRuntime?.Dialect == BasicDialect.Mbasic ? MbasicAssignable() : MicrosoftAssignable();
         }
     }

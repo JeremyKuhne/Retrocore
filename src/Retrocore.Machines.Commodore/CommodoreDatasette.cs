@@ -61,6 +61,7 @@ public sealed class CommodoreDatasette : ITapeDrive, IMediumSlot, IBlankMediumSo
         Info = new()
         {
             Name = name,
+            ShortName = id == "cassette2" ? "2" : "1",
             Description = "Commodore C2N or 1530 Datasette",
             Controller = controller,
             Formats = ["tap", "wav", "prg", "t64"],

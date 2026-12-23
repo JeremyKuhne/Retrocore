@@ -8,6 +8,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | --- | --- | --- |
 | The Apple II Monitor (`Roms/System/Monitor.asm` and `Monitor/`) | Converted | [Monitor.md](Monitor.md) |
 | The Apple IIgs Monitor (`Roms/System/Apple2gsMonitor.asm` and `Apple2gsMonitor/`) | Written in the style | [Apple2gsMonitor.md](Apple2gsMonitor.md) |
+| The Apple IIgs 80-column firmware (`Roms/System/Apple2gsFirmware.asm` and `Apple2gsFirmware/`) | Written in the style | [Apple2gsFirmware.md](Apple2gsFirmware.md) |
 | The IIe's shared equates (`Roms/System/IIeEquates.asm`) | Converted | [IIeEquates.md](IIeEquates.md) |
 | The IIe internal firmware (`Roms/System/Firmware.*`) | Converted | [Firmware.md](Firmware.md) |
 | Microsoft 6502 BASIC (`src/Retrocore.Basic/Roms/Microsoft6502Basic/MsBasic.*`, with AppleSoft's `src/Retrocore.Machines.Apple2/Roms/AppleSoft` and PET BASIC's `src/Retrocore.Machines.Commodore/Roms/Basic`) | Converted | [Basic.md](Basic.md) |
@@ -41,7 +42,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The 2040's DOS 1.2 (`src/Retrocore.Machines.Commodore/Roms/Ieee488/Dos2040*.asm`) | Converted | [Dos2040.md](Dos2040.md) |
 | The Color Computer's Deluxe RS-232 Program Pak's terminal ROM (`src/Retrocore.Machines.Coco/Roms/Rs232Pak*.asm`) | Converted | [Rs232Pak.md](Rs232Pak.md) |
 | The Lisa 2's boot ROM, revision H (`src/Retrocore.Machines.Lisa/Roms/BootRom*.asm`) | Converted | [LisaBootRom.md](LisaBootRom.md) |
-| The Macintosh Plus's ROM, revision 3 (`src/Retrocore.Machines.Macintosh/Roms/PlusRom*.asm`) | Being written in the style, from the ROM's start on: reset, startup, self-test, system errors, the ROM's debuggers, interrupts, cursor and trap dispatcher so far | [MacPlusRom.md](MacPlusRom.md) |
+| The Macintosh Plus's ROM, revision 3 (`src/Retrocore.Machines.Macintosh/Roms/PlusRom*.asm`) | Being written in the style, from the ROM's start on: reset, startup, self-test, system errors, the ROM's debuggers, interrupts, cursor, trap dispatcher, Device Manager, keyboard driver, events and the File Manager's queue so far | [MacPlusRom.md](MacPlusRom.md) |
 | The TI-99/4A's console ROM (`src/Retrocore.Machines.Ti99/Roms/Ti99Console.asm`) | Written in the style | [Ti99Console.md](Ti99Console.md) |
 | The TI-99/4A's console GROM 0 (`src/Retrocore.Machines.Ti99/Roms/Ti99Monitor.asm`), in GPL | Written in the style | [Ti99Monitor.md](Ti99Monitor.md) |
 | The TI-99/4A's console GROMs 1 and 2, TI BASIC (`src/Retrocore.Machines.Ti99/Roms/Ti99Basic.asm`), in GPL | Written in the style | [Ti99Basic.md](Ti99Basic.md) |

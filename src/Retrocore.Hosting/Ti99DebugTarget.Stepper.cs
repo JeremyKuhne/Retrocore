@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.Tms9900;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Ti99;
 
 namespace Retrocore.Hosting;
@@ -25,6 +26,12 @@ internal sealed partial class Ti99DebugTarget
     {
         private bool _entered;
 
+        // Where the GPL interpreter fetches an instruction, and what it fetches as TI BASIC starts; and the console's
+        // power-up, which leaves TI BASIC. An odd address is none, before WatchBasic.
+        private ushort _fetch = 1;
+        private ushort _basicStart = 1;
+        private ushort _powerUp = 1;
+
         /// <summary>
         ///  Gets the calls the steps have followed.
         /// </summary>
@@ -34,6 +41,42 @@ internal sealed partial class Ti99DebugTarget
         ///  Gets the memory cycles the last step ran; none after <see cref="Run"/>.
         /// </summary>
         internal List<ProcessorCycle> Cycles { get; } = [];
+
+        /// <summary>
+        ///  Gets where in the console ROM the GPL interpreter fetches an instruction, or 1 before
+        ///  <see cref="WatchBasic"/>.
+        /// </summary>
+        internal readonly ushort GplFetch => _fetch;
+
+        /// <summary>
+        ///  Gets whether TI BASIC has started, and the console has not reset since.
+        /// </summary>
+        internal bool InBasic { get; private set; }
+
+        /// <summary>
+        ///  Gets the address of the next byte the GROMs give, which is one before the counter they all keep.
+        /// </summary>
+        internal readonly ushort GromAddress
+        {
+            get
+            {
+                int next = machine.Console.Bus.Groms[0].Address;
+                return (ushort)((next & ~(Tmc0430.Space - 1)) | ((next - 1) & (Tmc0430.Space - 1)));
+            }
+        }
+
+        /// <summary>
+        ///  Follows whether TI BASIC runs, for <see cref="InBasic"/>.
+        /// </summary>
+        /// <param name="fetch">Where in the console ROM the GPL interpreter fetches an instruction.</param>
+        /// <param name="start">TI BASIC's first instruction, in GROM.</param>
+        /// <param name="powerUp">The console ROM's first instruction after a reset.</param>
+        internal void WatchBasic(ushort fetch, ushort start, ushort powerUp)
+        {
+            _fetch = fetch;
+            _basicStart = start;
+            _powerUp = powerUp;
+        }
 
         /// <inheritdoc/>
         public readonly IDebugCallStack CallStack => Calls;
@@ -94,6 +137,7 @@ internal sealed partial class Ti99DebugTarget
             StepStop stop = machine.Console.Step();
             machine.Console.Bus.Trace = null;
             _entered = stop == StepStop.InterruptEntered;
+            FollowBasic();
 
             // A pass of the idle state or a clock of the hold state ran no instruction.
             bool ran = running || stop is StepStop.InterruptEntered or StepStop.ResetCompleted;
@@ -110,9 +154,30 @@ internal sealed partial class Ti99DebugTarget
         public void Run(int cycles)
         {
             Cycles.Clear();
-            machine.Console.Run((ulong)Math.Max(cycles, 0));
+            Tms9900Processor<Ti99Bus> processor = machine.Console.Processor;
+            ulong end = processor.Clocks + (ulong)Math.Max(cycles, 0);
+            while (processor.Clocks < end)
+            {
+                machine.Console.Step();
+                FollowBasic();
+            }
+
             _entered = false;
             Calls.Reset();
+        }
+
+        // Sees TI BASIC start and the console reset, at the instruction that is next.
+        private void FollowBasic()
+        {
+            ushort next = machine.Console.Processor.Registers.ProgramCounter;
+            if (next == _fetch)
+            {
+                if (GromAddress == _basicStart) { InBasic = true; }
+            }
+            else if (next == _powerUp)
+            {
+                InBasic = false;
+            }
         }
     }
 }

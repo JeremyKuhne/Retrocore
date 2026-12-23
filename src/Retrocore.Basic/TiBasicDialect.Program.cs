@@ -19,6 +19,11 @@ internal sealed partial class TiBasicDialect
     internal const int ValueStackLimit = 0x831A;
 
     /// <summary>
+    ///  ProgramPointer: the program's next byte, in VDP RAM; the statement's first as it starts (2 bytes).
+    /// </summary>
+    internal const int ProgramPointer = 0x832C;
+
+    /// <summary>
     ///  LinePointer: while a program runs, the place of the line's text's address in the line number table, 2 past its
     ///  number (2 bytes).
     /// </summary>
@@ -109,6 +114,13 @@ internal sealed partial class TiBasicDialect
     // A line's text can have what CrunchBuffer has, with the 0 at its end.
     private const int LongestText = 159;
 
+    /// <summary>
+    ///  Gets where a line's text is from its address in the line number table, which a breakpoint of BREAK marks.
+    /// </summary>
+    /// <param name="entry">The second word of the line's entry.</param>
+    /// <returns>The address of its first token.</returns>
+    internal static int TextAddress(int entry) => entry & ~Breakpoint;
+
     /// <inheritdoc/>
     public override bool InDirectMode(IBasicMemory memory) =>
         (memory.Read(BasicFlags) & ReadsCommands) != 0 || BasicProgram.Word(memory, ProgramRuns) == 0;
@@ -154,7 +166,7 @@ internal sealed partial class TiBasicDialect
         (int start, int end) = Table(memory);
         for (int entry = start; entry < end; entry += EntrySize)
         {
-            addresses[BasicProgram.Word(memory, entry)] = BasicProgram.Word(memory, entry + 2) & ~Breakpoint;
+            addresses[BasicProgram.Word(memory, entry)] = TextAddress(BasicProgram.Word(memory, entry + 2));
         }
 
         return addresses;
@@ -174,7 +186,7 @@ internal sealed partial class TiBasicDialect
         for (int entry = end - EntrySize; entry >= start; entry -= EntrySize)
         {
             int number = BasicProgram.Word(memory, entry);
-            int text = BasicProgram.Word(memory, entry + 2) & ~Breakpoint;
+            int text = TextAddress(BasicProgram.Word(memory, entry + 2));
             int length = text > end && text <= top ? memory.Read(text - 1) : 0;
             byte[] tokens = new byte[Math.Max(0, length - 1)];
             for (int index = 0; index < tokens.Length && text + index <= top; index++)

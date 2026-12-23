@@ -290,6 +290,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         Ti99SdkModules.AddConsole(debug, directory, _machine.Console.Bus.Rom);
+        AddBasic(directory);
         if (_machine.DiskController is { } disk)
         {
             Ti99SdkModules.AddDisk(debug, directory, disk.DsrRom.Span);

@@ -381,9 +381,10 @@ internal static class MediaCommand
             {
                 ConvertedFile converted = TextConversion.FromLocal(volume.FileSystem, own, contents)
                     ?? throw new NotSupportedException(
-                        $"{file} does not convert: it is not UTF-8 text, or has a zero or a $1A in it, or {volume.FileSystem} files are not written. Leave out --text.");
+                        $"{file} does not convert: it is not UTF-8 text, or has a zero or a $1A in it, or Retrocore does not convert {volume.FileSystem} text. Leave out --text.");
 
-                (own, contents, problem) = (converted.Name.ToUpperInvariant(), converted.Contents, converted.Problem);
+                own = volume.KeepsCase ? converted.Name : converted.Name.ToUpperInvariant();
+                (contents, problem) = (converted.Contents, converted.Problem);
                 if (!given) { name = own; }
                 (type, address) = (null, null);
                 options = new(options.Type ?? converted.Type, options.Address ?? converted.Address);

@@ -333,6 +333,9 @@ What is missing:
   (`Apple2gsSourceTests`). It shares the IIe Monitor's lo-res graphics, which are the same bytes, and page zero; the
   rest is written from the ROMs' bytes with [2 ch. 3 and App. C]'s names and contracts
   ([its log](../conversions/Apple2gsMonitor.md)). The debugger maps it in banks `$00` and `$FF`.
+- **The 80-column firmware** (phase 9): `Apple2gsFirmware.asm` builds bank `$FF`'s `$C300`-`$C3FF` and `$C800`-`$CFFF`
+  of the three ROMs, the enhanced IIe's firmware with a program's own cursor and the Event Manager's keys
+  ([its log](../conversions/Apple2gsFirmware.md)). The debugger maps it in both banks too.
 
 Phases 2 to 7 are complete but for the mouse firmware's calls from a program, which wait for software that makes them.
 Of phase 8, names for the firmware's memory in banks `$E0` and `$E1`, and **Add Card** for the 3.5 controller with

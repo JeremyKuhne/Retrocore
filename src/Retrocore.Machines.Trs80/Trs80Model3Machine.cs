@@ -85,7 +85,9 @@ public sealed class Trs80Model3Machine : IMachine, IMachineClock, IMachineLifecy
     private static DeviceInfo DriveInfo(int drive) => new()
     {
         Name = $"Drive {drive}",
+        ShortName = $":{drive}",
         Description = "5¼-inch floppy drive",
+        FloppySize = FloppySize.Inch525,
         Controller = "FD1793, selected at port $F4",
         Formats = ["dsk", "jv1", "jv3", "dmk", "imd", "td0", "a2r"],
         SaveFormats = ["jv3", "dmk", "imd", "dsk", "jv1"],

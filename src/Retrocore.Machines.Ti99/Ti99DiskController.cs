@@ -288,7 +288,9 @@ public sealed class Ti99DiskController : Ti99PeripheralCard
     private static DeviceInfo DriveInfo(int drive) => new()
     {
         Name = $"DSK{drive + 1}",
+        ShortName = $"DSK{drive + 1}",
         Description = "5¼-inch double-sided single-density floppy drive",
+        FloppySize = FloppySize.Inch525,
         Controller = $"FD1771 on the disk controller card, CRU >1100 bit {FirstDriveBit + drive}",
         Formats = ["dsk", "dmk"],
         SaveFormats = ["dsk", "dmk"],

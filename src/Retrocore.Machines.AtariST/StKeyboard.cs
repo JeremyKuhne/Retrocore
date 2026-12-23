@@ -243,6 +243,21 @@ public sealed class StKeyboard
     }
 
     /// <summary>
+    ///  Gets the steps to the right the mouse has yet to move, or to the left if negative.
+    /// </summary>
+    internal int PendingRight => _mouseX;
+
+    /// <summary>
+    ///  Gets the steps down the mouse has yet to move, or up if negative.
+    /// </summary>
+    internal int PendingDown => _mouseY;
+
+    /// <summary>
+    ///  Gets whether the mouse's left button is down, and its right.
+    /// </summary>
+    internal (bool Left, bool Right) MouseButtons => (_leftButton, _rightButton);
+
+    /// <summary>
     ///  Presses or releases the mouse's buttons.
     /// </summary>
     /// <param name="left">Whether the left one is down.</param>

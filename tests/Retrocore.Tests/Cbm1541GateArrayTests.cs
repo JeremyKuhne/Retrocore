@@ -134,7 +134,7 @@ public class Cbm1541GateArrayTests
     // A single drive with its motor on, reading, and its gate array with SOE high.
     private static (CommodoreFloppyDrive Drive, Cbm1541GateArray Gate) Running()
     {
-        CommodoreFloppyDrive drive = new("disk8", "Drive 8", "A 1541", "Its gate array", ["g64", "d64"], drive: 0);
+        CommodoreFloppyDrive drive = new("disk8", "Drive 8", "8", "A 1541", "Its gate array", ["g64", "d64"], drive: 0);
         Cbm1541GateArray gate = new(drive) { ReadSelect = true, ByteReadyEnabled = true };
         drive.Motor = true;
         gate.Advance(ticks: 16);

@@ -30,6 +30,9 @@ public sealed class Apple2SimpleDisk35Drive : Apple2Disk35Drive
     internal Apple2SimpleDisk35Drive(Apple2Disk35Card card, int drive) : base(drive) => _card = card;
 
     /// <inheritdoc/>
+    private protected override int Slot => _card.Slot;
+
+    /// <inheritdoc/>
     public override Disk35Disk? Disk => _disk;
 
     /// <inheritdoc/>

@@ -317,7 +317,7 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
 ### 4. Disks and software
 
 - Packs that save, a second drive, the Diablo 44 and blank packs (built, 4a), and the Alto file system in
-  `Retrocore.Media`.
+  `Retrocore.Media` (built, 4b).
 - Bravo, Laurel, the games, BravoX (Mesa, so ROM1), Smalltalk-76 on the XM, and Smalltalk-72's animation system, each
   to its first screen, then compared with ContrAlto 2's.
 - ROM1's Mesa microcode as SDK source, byte-identical, so the 2K ROM configuration runs from the SDK too.
@@ -713,9 +713,21 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   *Series 40* manual, 81603, section 4.2, fetched from Bitsavers). New makes a blank pack for either. Xerox's CopyDisk,
   which goes on without the Ethernet when Swat is told to proceed, shows 203 or 406 cylinders, and copies the
   diagnostics pack from drive 0 onto a blank in drive 1 with every sector alike, on a Model 44 with formatted, empty
-  sectors after the Model 31's to fill the pack (`AltoDiagnosticsTests.CopyDiskWritesABlankPack`). One thing the documents leave open: at figure 7's 25 ms a turn, a
+  sectors after the Model 31's to fill the pack (`AltoDiagnosticsTests.CopyDiskWritesABlankPack`). One thing the documents
+  leave open: at figure 7's 25 ms a turn, a
   sector is 5,208 bit cells, too short for ROM0's write of one after the 86 µs that sheet 16's one-shot holds the word
   timing clear, and the drawings and the parts list give that one-shot the same parts for both drives. ContrAlto 2
   times both models as a Model 31, so it doesn't settle it. The sector here is 5,500 cells, a turn 26.4 ms. The fixed
   pack, always there on a real drive, is an image like any other, and the drive reads as not ready on that side without
-  one. Next, 4b: the Alto file system.
+  one.
+- **Phase 4b, the Alto file system** (2026-12-22): `retrocore media`, the desktop's media window and everything else
+  that reads volumes lists, extracts, adds, replaces, renames and deletes files on a pack of either model, and makes a
+  new, formatted one (`media new pack.dsk alto`). It is the operating system manual's "Disks & Bfs", section 2
+  (`AltoFileSystem`); the places of the fields, which the manual leaves to `AltoFileSys.D`, are what Xerox's own packs
+  show, and every file on the six packs reads whole (`AltoVolumeTests.XeroxsPacksRead`). Free pages are found by their
+  labels, as the manual asks, since the descriptor's bits are hints. The check on what is written is Xerox's own
+  Scavenger, run on this Alto: "You have a beautiful disk!" for new packs of both models and a changed `bcpl.dsk`
+  (`AltoVolumeTests.TheScavengerFindsNothingWrong` keeps the Model 31's). Files copied to a new pack don't make one
+  that starts whole: the operating system keeps the disk addresses it was installed with, so a startable pack is a copy
+  of one. Subdirectories aren't followed; none of the packs has one. Next, 4c: the software, Bravo, Laurel, the games,
+  BravoX and Smalltalk, with its screens beside ContrAlto 2's.

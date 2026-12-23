@@ -22,6 +22,12 @@ ViaBase = $EFE1FE
     ;; Which lines of port A the VIA drives, a 1 for each.
     ;; Also: vDirA (INSIDEMAC3)
     DIRECTION_A = $0600
+    ;; The shift register, which has the keyboard's data.
+    ;; Also: vSR (INSIDEMAC3)
+    SHIFT = $1400
+    ;; The auxiliary control register, which sets what the shift register and the timers do.
+    ;; Also: vACR (INSIDEMAC3)
+    AUXILIARY_CONTROL = $1600
     ;; The peripheral control register, which sets the edges that the interrupt lines answer to.
     ;; Also: vPCR (INSIDEMAC3)
     PERIPHERAL_CONTROL = $1800

@@ -111,6 +111,11 @@ public sealed partial class BasicEvaluator
             return new AtariBasicExpression(_variables, _memory).Evaluate(expression);
         }
 
+        if (_dialect is TiBasicDialect)
+        {
+            return new TiBasicExpression(_variables, _functions).Evaluate(expression);
+        }
+
         if (_dialect is Level1Dialect)
         {
             return new Level1BasicExpression(_variables).Evaluate(expression);
@@ -146,15 +151,23 @@ public sealed partial class BasicEvaluator
 
     /// <summary>
     ///  Tests whether a result is true as a dialect's IF tests it: BBC BASIC's IF takes a number as a 32-bit integer,
-    ///  so 0.5 is false, and takes no string; the others as <see cref="IsTrue(BasicResult)"/>.
+    ///  so 0.5 is false, and takes no string, as TI BASIC's takes none; the others as
+    ///  <see cref="IsTrue(BasicResult)"/>.
     /// </summary>
     /// <param name="result">The result.</param>
     /// <param name="dialect">The dialect.</param>
     /// <returns>Whether it is true.</returns>
-    /// <exception cref="FormatException">BBC BASIC, and the result is a string or too big for an integer.</exception>
+    /// <exception cref="FormatException">
+    ///  BBC BASIC, and the result is a string or too big for an integer; or TI BASIC, and it is a string.
+    /// </exception>
     public static bool IsTrue(BasicResult result, BasicDialect dialect)
     {
         ArgumentNullException.ThrowIfNull(dialect);
+        if (dialect is TiBasicDialect && result.Value.IsString)
+        {
+            throw new FormatException("STRING-NUMBER MISMATCH: a condition is a number.");
+        }
+
         if (dialect is not BbcBasicDialect) { return IsTrue(result); }
         if (result.Value.IsString) { throw new FormatException("Type mismatch: a condition is a number."); }
         // An integer is true when not zero; a real is made one first, which refuses one of 2^31 or more in size.
@@ -174,6 +187,7 @@ public sealed partial class BasicEvaluator
         if (_dialect == BasicDialect.BusinessBasic) { return BusinessBasicExpression.Format(result.Value); }
         if (_dialect is AtariBasicDialect) { return AtariBasicExpression.Format(result.Value); }
         if (_dialect is Level1Dialect) { return Level1BasicExpression.Format(result.Value); }
+        if (_dialect is TiBasicDialect) { return TiBasicExpression.Format(result.Value); }
         if (result.Value.Text is { } text)
         {
             StringBuilder builder = new("\"");

@@ -1,0 +1,367 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "TI BASIC",
+  "scopeName": "source.retrocore-tibasic",
+  "patterns": [
+    {
+      "include": "#pragma"
+    },
+    {
+      "match": "^\\s*(?:@[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*:)\\s*$",
+      "name": "entity.name.label.retrocore-tibasic"
+    },
+    {
+      "match": "^\\s*(\\d+)",
+      "captures": {
+        "1": {
+          "name": "entity.name.label.line-number.retrocore-tibasic"
+        }
+      }
+    },
+    {
+      "include": "#statements"
+    }
+  ],
+  "repository": {
+    "pragma": {
+      "match": "^\\s*(?:REM|')\\s*retrocore\\s+\\S+.*$",
+      "name": "comment.line.pragma.retrocore-tibasic"
+    },
+    "statements": {
+      "patterns": [
+        {
+          "include": "#remark"
+        },
+        {
+          "include": "#data"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#escape"
+        },
+        {
+          "begin": "(?i:(?<![A-Za-z@\\[\\]\\\\_])(?:(GO\\s+TO|GO\\s+SUB|GOTO|GOSUB|THEN|ELSE)|(RESTORE|BREAK|UNBREAK))(?![A-Za-z0-9@\\[\\]\\\\_$]))(?=\\s*[0-9@])",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.control.retrocore-tibasic"
+            },
+            "2": {
+              "name": "keyword.other.retrocore-tibasic"
+            }
+          },
+          "end": "(?=[^\\s,0-9@])|$",
+          "patterns": [
+            {
+              "match": "@[A-Za-z_][A-Za-z0-9_]*",
+              "name": "entity.name.label.retrocore-tibasic"
+            },
+            {
+              "match": "\\d+",
+              "name": "constant.numeric.retrocore-tibasic"
+            },
+            {
+              "match": ",",
+              "name": "punctuation.separator.retrocore-tibasic"
+            }
+          ]
+        },
+        {
+          "match": "(?i:(?<![A-Za-z@\\[\\]\\\\_])(CALL))\\s+([A-Za-z]+)",
+          "captures": {
+            "1": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "2": {
+              "name": "entity.name.function.retrocore-tibasic"
+            }
+          }
+        },
+        {
+          "match": "(?i:(&)|(\\^)|(=)|(\\*)|(/)|(\\+)|(-)|(<)|(>)|(#)|((?<![A-Za-z@\\[\\]\\\\_])GO(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])IF(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])ON(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])TO(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])DEF(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])DIM(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])END(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])EOF(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])FOR(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])LET(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])SUB(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])TAB(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])ABS(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])ATN(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])COS(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])EXP(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])INT(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])LOG(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])RND(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])SGN(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])SIN(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])SQR(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])TAN(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])LEN(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])POS(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])VAL(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])ASC(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])REC(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])BASE(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])ELSE(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])GOTO(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])NEXT(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])READ(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])STEP(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])STOP(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])THEN(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])CHR\\$)|((?<![A-Za-z@\\[\\]\\\\_])SEG\\$)|((?<![A-Za-z@\\[\\]\\\\_])STR\\$)|((?<![A-Za-z@\\[\\]\\\\_])CALL(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])OPEN(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])BREAK(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])GOSUB(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])FIXED(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])INPUT(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])PRINT(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])TRACE(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])CLOSE(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])OPTION(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])RETURN(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])OUTPUT(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])APPEND(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])UPDATE(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])DELETE(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])UNTRACE(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])UNBREAK(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])RESTORE(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])DISPLAY(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])VARIABLE(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])INTERNAL(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])RELATIVE(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])RANDOMIZE(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])PERMANENT(?![A-Za-z0-9@\\[\\]\\\\_$]))|((?<![A-Za-z@\\[\\]\\\\_])SEQUENTIAL(?![A-Za-z0-9@\\[\\]\\\\_$])))",
+          "captures": {
+            "1": {
+              "name": "keyword.operator.retrocore-tibasic"
+            },
+            "2": {
+              "name": "keyword.operator.retrocore-tibasic"
+            },
+            "3": {
+              "name": "keyword.operator.retrocore-tibasic"
+            },
+            "4": {
+              "name": "keyword.operator.retrocore-tibasic"
+            },
+            "5": {
+              "name": "keyword.operator.retrocore-tibasic"
+            },
+            "6": {
+              "name": "keyword.operator.retrocore-tibasic"
+            },
+            "7": {
+              "name": "keyword.operator.retrocore-tibasic"
+            },
+            "8": {
+              "name": "keyword.operator.retrocore-tibasic"
+            },
+            "9": {
+              "name": "keyword.operator.retrocore-tibasic"
+            },
+            "10": {
+              "name": "keyword.operator.retrocore-tibasic"
+            },
+            "11": {
+              "name": "keyword.control.retrocore-tibasic"
+            },
+            "12": {
+              "name": "keyword.control.retrocore-tibasic"
+            },
+            "13": {
+              "name": "keyword.control.retrocore-tibasic"
+            },
+            "14": {
+              "name": "keyword.control.retrocore-tibasic"
+            },
+            "15": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "16": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "17": {
+              "name": "keyword.control.retrocore-tibasic"
+            },
+            "18": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "19": {
+              "name": "keyword.control.retrocore-tibasic"
+            },
+            "20": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "21": {
+              "name": "keyword.control.retrocore-tibasic"
+            },
+            "22": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "23": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "24": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "25": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "26": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "27": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "28": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "29": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "30": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "31": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "32": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "33": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "34": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "35": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "36": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "37": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "38": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "39": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "40": {
+              "name": "keyword.control.retrocore-tibasic"
+            },
+            "41": {
+              "name": "keyword.control.retrocore-tibasic"
+            },
+            "42": {
+              "name": "keyword.control.retrocore-tibasic"
+            },
+            "43": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "44": {
+              "name": "keyword.control.retrocore-tibasic"
+            },
+            "45": {
+              "name": "keyword.control.retrocore-tibasic"
+            },
+            "46": {
+              "name": "keyword.control.retrocore-tibasic"
+            },
+            "47": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "48": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "49": {
+              "name": "support.function.retrocore-tibasic"
+            },
+            "50": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "51": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "52": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "53": {
+              "name": "keyword.control.retrocore-tibasic"
+            },
+            "54": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "55": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "56": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "57": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "58": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "59": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "60": {
+              "name": "keyword.control.retrocore-tibasic"
+            },
+            "61": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "62": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "63": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "64": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "65": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "66": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "67": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "68": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "69": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "70": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "71": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "72": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "73": {
+              "name": "keyword.other.retrocore-tibasic"
+            },
+            "74": {
+              "name": "keyword.other.retrocore-tibasic"
+            }
+          }
+        },
+        {
+          "match": "(?:\\d+\\.?\\d*|\\.\\d+)(?:[E][+-]?\\d+)?",
+          "name": "constant.numeric.retrocore-tibasic"
+        },
+        {
+          "match": "[A-Za-z@\\[\\]\\\\_][A-Za-z0-9@\\[\\]\\\\_]*\\$?",
+          "name": "variable.other.retrocore-tibasic"
+        },
+        {
+          "match": "[:;,]",
+          "name": "punctuation.separator.retrocore-tibasic"
+        }
+      ]
+    },
+    "remark": {
+      "match": "(?i:(?<![A-Za-z@\\[\\]\\\\_])(REM)(?![A-Za-z0-9@\\[\\]\\\\_$])).*$",
+      "name": "comment.line.retrocore-tibasic",
+      "captures": {
+        "1": {
+          "name": "keyword.other.remark.retrocore-tibasic"
+        },
+        "2": {
+          "name": "keyword.other.remark.retrocore-tibasic"
+        }
+      }
+    },
+    "data": {
+      "begin": "(?i:(?<![A-Za-z@\\[\\]\\\\_])(DATA)(?![A-Za-z0-9@\\[\\]\\\\_$]))",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.retrocore-tibasic"
+        }
+      },
+      "end": "(?=$)",
+      "contentName": "string.unquoted.data.retrocore-tibasic",
+      "patterns": [
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#escape"
+        }
+      ]
+    },
+    "string": {
+      "begin": "\"",
+      "end": "\"|$",
+      "name": "string.quoted.double.retrocore-tibasic",
+      "patterns": [
+        {
+          "include": "#escape"
+        }
+      ]
+    },
+    "escape": {
+      "match": "\\{(?:\\{|\\$[0-9A-Fa-f]{2}|CTRL-.)\\}",
+      "name": "constant.character.escape.retrocore-tibasic"
+    }
+  }
+}

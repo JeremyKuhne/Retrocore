@@ -99,6 +99,9 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume
     public bool HasAppleTypes => true;
 
     /// <inheritdoc/>
+    public bool KeepsCase => false;
+
+    /// <inheritdoc/>
     public VolumeSpace? Space
     {
         get

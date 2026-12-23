@@ -592,9 +592,10 @@ internal sealed class MachineHost : DisposableBase
     internal bool HoldsKeys => KeyRequest() is not null;
 
     /// <summary>
-    ///  Presses or lets go of a key of the Apple IIgs's or the Macintosh's keyboard; nothing on another machine.
+    ///  Presses or lets go of a key of the Apple IIgs's, the Macintosh's or the Atari ST's keyboard; nothing on another
+    ///  machine.
     /// </summary>
-    /// <param name="code">The key's Apple Desktop Bus code.</param>
+    /// <param name="code">The key's Apple Desktop Bus code, or the ST's scan code.</param>
     /// <param name="down">Whether it is down.</param>
     internal void HoldKey(byte code, bool down)
     {
@@ -608,9 +609,9 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Gets whether the arrow keys and numeric keypad can be a joystick: on the 64, the Atari and the TI-99/4A.
+    ///  Gets whether the arrow keys and numeric keypad can be a joystick: on the 64, the Ataris and the TI-99/4A.
     /// </summary>
-    internal bool HasKeyJoystick => KeyMapName is "c64" or "atari800" or "ti99-4a";
+    internal bool HasKeyJoystick => KeyMapName is "c64" or "atari800" or "atarist" or "ti99-4a";
 
     /// <summary>
     ///  Gets whether the machine has a light pen, which the pointer over the picture is.
@@ -637,7 +638,7 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Sets a port's joystick on the 64, the Atari or the TI-99/4A, whose two joysticks count as ports, as the arrow
+    ///  Sets a port's joystick on the 64, an Atari or the TI-99/4A, whose two joysticks count as ports, as the arrow
     ///  keys and numeric keypad hold it; nothing on another machine.
     /// </summary>
     /// <param name="port">The port, 1 or 2.</param>
@@ -716,32 +717,49 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Gets whether the machine has a mouse that moves by steps, as the Lisa's, the Alto's, the Macintosh's and the
-    ///  Apple IIgs's do, rather than a mouse card's.
+    ///  Gets whether the machine has a mouse that moves by steps, as the Lisa's, the Alto's, the Macintosh's, the
+    ///  Apple IIgs's and the Atari ST's do, rather than a mouse card's.
     /// </summary>
     internal bool HasSteppingMouse => SteppingMouseButtons != 0;
 
     /// <summary>
     ///  Gets the buttons of the machine's mouse that moves by steps: the Lisa's, the Apple IIgs's and the
-    ///  Macintosh's one, the Alto's three (red, yellow and blue, left to right), or 0 for a machine without one.
+    ///  Macintosh's one, the Atari ST's two, the Alto's three (red, yellow and blue, left to right), or 0 for a machine
+    ///  without one.
     /// </summary>
     internal int SteppingMouseButtons => _hardwareCache.SteppingMouseButtons;
 
     /// <summary>
-    ///  Moves the Lisa's, the Alto's, the Macintosh's or the Apple IIgs's mouse by steps, and presses or lets go
-    ///  of a button when given.
+    ///  Gets whether the machine's mouse that moves by steps has a button.
+    /// </summary>
+    /// <param name="button">The button: 0 the left, 1 the middle and 2 the right.</param>
+    /// <returns><see langword="true"/> if it does.</returns>
+    internal bool HasMouseButton(int button) => button switch
+    {
+        0 => SteppingMouseButtons > 0,
+        1 => SteppingMouseButtons > 2,
+        2 => SteppingMouseButtons > 1,
+        _ => false
+    };
+
+    /// <summary>
+    ///  Moves the Lisa's, the Alto's, the Macintosh's, the Apple IIgs's or the Atari ST's mouse by steps, and presses
+    ///  or lets go of a button when given.
     /// </summary>
     /// <param name="right">The steps to the right; negative to the left.</param>
     /// <param name="down">The steps down; negative up.</param>
     /// <param name="pressed">Whether the button is down, or null to leave it.</param>
     /// <param name="button">
-    ///  The button, 0 the left (the Alto's red), 1 the middle (yellow) and 2 the right (blue); the others have only 0.
+    ///  The button, 0 the left (the Alto's red), 1 the middle (yellow) and 2 the right (blue); the Atari ST has 0 and 2,
+    ///  and the others only 0.
     /// </param>
     internal void StepMouse(int right, int down, bool? pressed = null, int button = 0)
     {
         using (Gate())
         {
-            bool alto = _target.Devices.Requests.TryGetValue(AltoMouseRequest, out Func<JsonObject, JsonObject>? mouse);
+            bool hasButtons = _target.Devices.Requests.TryGetValue(AltoMouseRequest, out Func<JsonObject, JsonObject>? mouse)
+                || _target.Devices.Requests.TryGetValue(StMouseRequest, out mouse);
+
             if (mouse is null
                 && !_target.Devices.Requests.TryGetValue(LisaMouseRequest, out mouse)
                 && !_target.Devices.Requests.TryGetValue(IigsMouseRequest, out mouse)
@@ -752,7 +770,7 @@ internal sealed class MachineHost : DisposableBase
 
             JsonObject args = new() { ["dx"] = right, ["dy"] = down };
             if (pressed is { } isDown) { args["pressed"] = isDown; }
-            if (alto) { args["button"] = button; }
+            if (hasButtons) { args["button"] = button; }
             mouse(args);
         }
     }
@@ -1436,7 +1454,9 @@ internal sealed class MachineHost : DisposableBase
         string name = model?.Name ?? MachineCatalog.Find(Configuration)?.Label ?? Configuration["machine"]?.GetValue<string>() ?? "Machine";
         bool HasRequest(string request) => _target.Devices.Requests.ContainsKey(request);
         bool oneButton = HasRequest(LisaMouseRequest) || HasRequest(MacMouseRequest) || HasRequest(IigsMouseRequest);
-        int steppingButtons = HasRequest(AltoMouseRequest) ? 3 : oneButton ? 1 : 0;
+        int steppingButtons = oneButton ? 1 : 0;
+        if (HasRequest(StMouseRequest)) { steppingButtons = 2; }
+        else if (HasRequest(AltoMouseRequest)) { steppingButtons = 3; }
 
         JsonObject state = _target.Devices.State();
         int mouseSlot = state["mouse"] is JsonValue slot && slot.TryGetValue(out int number) ? number : 0;
@@ -1585,7 +1605,11 @@ internal sealed class MachineHost : DisposableBase
     // The Macintosh's keys, held as the Apple IIgs's are (MacDebugTarget's mac/key).
     private const string MacKeyRequest = "mac/key";
 
-    private static readonly string[] s_keyRequests = [IigsKeyRequest, MacKeyRequest];
+    // The Atari ST's mouse, which moves by steps and has two buttons, and its keys (StDebugTarget).
+    private const string StMouseRequest = "atarist/mouse";
+    private const string StKeyRequest = "atarist/key";
+
+    private static readonly string[] s_keyRequests = [IigsKeyRequest, MacKeyRequest, StKeyRequest];
 
     // The machine's request that holds a key down, or null for one whose keys are typed.
     private string? KeyRequest() => s_keyRequests.FirstOrDefault(_target.Devices.Requests.ContainsKey);

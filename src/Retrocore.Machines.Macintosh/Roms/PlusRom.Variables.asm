@@ -46,8 +46,14 @@ MouseButton = $0172
 ;; The keys that are held, a bit each by the key's code: 16 bytes.
 KeysHeld = $0174
 
-;; The key that repeats while it is held, or 0: a word.
+;; The key that repeats while it is held, its code and its character, or 0: a word.
 RepeatingKey = $0184
+
+;; The tick that <RepeatingKey> went down at.
+KeyDownTicks = $0186
+
+;; The tick that <RepeatingKey> went down or last repeated at.
+KeyRepeatTicks = $018A
 
 ;; How many entries the unit table has room for: a word.
 ;; Also: UnitNtryCnt (MACTN86)
@@ -57,6 +63,15 @@ UnitCount = $01D2
 ;; Also: IWM (INSIDEMAC3)
 IwmAddress = $01E0
 
+;; Nonzero when the keyboard has answered since <KeyboardTask> last looked: a byte.
+KeyboardAnswered = $0216
+
+;; Nonzero while the next key is the keypad's: a byte.
+KeypadKey = $0217
+
+;; Nonzero until the keyboard has told its model number: a byte.
+KeyboardModelAwaited = $0218
+
 ;; The keyboard driver's routine that the vertical blanking's handler calls every 32 ticks, or 0.
 KeyboardTask = $021A
 
@@ -64,7 +79,7 @@ KeyboardTask = $021A
 ;; cleared each second to have <FlashAlarm> look, and bits 1 and 0 are clear when the alarm has gone off.
 AlarmState = $021F
 
-;; The events that a flush of the event queue, the FlushEvents trap, may remove: a word.
+;; The events that <FlushEvents> may remove: a word.
 RemovableEvents = $025E
 
 ;; Nonzero while the sound driver plays: a byte.
@@ -79,11 +94,22 @@ PortAUse = $0290
 ;; The routine that the event manager calls for the alarm, <FlashAlarm>.
 AlarmHook = $029A
 
+;; The routine that turns a key of the keyboard into a character, or 0, which <TranslateKey> calls. The System file
+;; sets it, and the *Macintosh Technical Notes* (MACTN87) have the name.
+Key1Trans = $029E
+
+;; The routine that turns a key of the keypad into a character, or 0.
+Key2Trans = $02A2
+
 ;; The lines of the SCC's channel A at its last external or status interrupt: a byte.
 SccLinesA = $02CE
 
 ;; The lines of the SCC's channel B at its last external or status interrupt: a byte.
 SccLinesB = $02CF
+
+;; What the keyboard driver posts as the character of a key that has none, or, below 0, to have it post nothing: a
+;; byte. It is $FF from the start, and the driver sets it to that again when it posts such a key.
+NoCharacter = $02F9
 
 ;; The address of the first of the drive speed's bytes, which are among the sound's words at the end of memory.
 SpeedBytes = $0312
@@ -92,12 +118,22 @@ SpeedBytes = $0312
 ;; top bit is set when it has.
 AlertHook = $0334
 
+;; A routine that <EjectDrive> asks first whether it is to eject a disk, or not above 0 for none.
+EjectHook = $0338
+
 ;; A routine told of each new application heap, or 0.
 ;; Also: IAZNotify (MACTN87)
 HeapNotify = $033C
 
 ;; The File Manager's variables, which <InitFileSystem> clears: 81 words from here.
 FileVariables = $0340
+
+;; Nonzero while the call that the File Manager runs is asynchronous: a byte.
+FileCallAsynchronous = $0342
+
+;; Of the File Manager's variables, nonzero to have asynchronous calls wait for their end too: a byte. Nothing in the
+;; ROM sets it.
+FileCallsWait = $0349
 
 ;; Of the File Manager's variables, what it sets to 2 at the start: a word.
 FileVariable034C = $034C
@@ -108,6 +144,13 @@ FileStack = $036A
 ;; The working directories' control blocks, after a word with their size.
 WorkingDirectories = $0372
 
+;; The File Manager's flags: a byte. Bit 6 is set to have no call search <SearchPath>, and bit 5 for the call that runs.
+FileFlags = $0376
+
+;; Nonzero to have the catalogs' cache write its changed buffers without first looking whether enough others are free: a
+;; byte. It is cleared at each call's end.
+CacheChecksOff = $0377
+
 ;; The cache for the volumes' bitmaps.
 BitmapCache = $0378
 
@@ -117,12 +160,25 @@ VolumeCache = $037C
 ;; The cache for the catalogs and extents.
 CatalogCache = $0380
 
-;; The directories that the File Manager also looks for a file in, as a table: how many bytes are for it, and then for
-;; each directory its volume, a word, and its number, a long. The word before it is how far a search is.
+;; The address of a table of the directories that the File Manager also looks for a file in: how many bytes are for it,
+;; and then for each directory its volume, a word, and its number, a long. The word before it is how far a search is.
 SearchPath = $0386
+
+;; The File Manager's last error that the caller didn't get as it was: one of its own, above 0, for which the caller got
+;; <ERROR_INTERNAL>, or what kept it from mounting a volume. A word.
+InternalFileError = $0392
+
+;; A routine that the File Manager calls at the start of each call, or not above 0 for none.
+FileCallHook = $03E2
+
+;; A routine that the File Manager calls at the end of each call, or not above 0 for none.
+FileDoneHook = $03E6
 
 ;; The routine the File Manager calls when a volume's disk isn't in a drive, <AskForDisk>.
 DiskSwitchHook = $03EA
+
+;; The volume control block of the volume that the File Manager's last call used, for <AskForDisk>.
+CallVolume = $03EE
 
 ;; Eight routines that draw and hide the cursor, set from <CursorVectors>.
 CursorRoutines = $0800
@@ -203,6 +259,9 @@ NoQuickDraw = $08F3
 ;; The name of the scrap's file, which <ScrapName> points at: 16 bytes.
 ScrapNameText = $0970
 
+;; Code that <AskForDisk> makes to repeat a call: its trap word and a return.
+RepeatedTrap = $0B00
+
 ;; The address of the drive speed's bytes that the disk driver writes, which the startup sets as <SpeedBytes>.
 SpeedBytesInUse = $0B0A
 
@@ -221,6 +280,9 @@ StartupDriver = $0B34
 
 ;; A5 and A6 while an 'INIT' resource runs: 8 bytes.
 StartupRegisters = $0B36
+
+;; The width added to each space when the fonts' widths were last looked up, or -1 to have them looked up again.
+LastExtraSpace = $0B4C
 
 ;; Where TextEdit starts when it breaks a text into lines again: a byte, 0 for the start of the selection.
 LineBreakStart = $0BA5

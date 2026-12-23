@@ -46,7 +46,9 @@ public sealed class Trs80Model100DiskDrive : IDiskDrive, IMediumSlot
         Info = new()
         {
             Name = "TPDD",
+            ShortName = "TPDD",
             Description = "Tandy Portable Disk Drive",
+            FloppySize = FloppySize.Inch35,
             Controller = "On the RS-232 port at 19,200 baud",
             Formats = ["pdd1", "pdd2"],
             SaveFormats = ["pdd1", "pdd2"],

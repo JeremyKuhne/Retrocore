@@ -26,6 +26,9 @@ public sealed class Apple2HardwareDisk35Drive : Apple2Disk35Drive
     /// <param name="drive">One or two.</param>
     internal Apple2HardwareDisk35Drive(Apple2SuperDriveCard card, int drive) : base(drive) => _card = card;
 
+    /// <inheritdoc/>
+    private protected override int Slot => _card.Slot;
+
     private SonyDrive Mechanism => _card.GetDrive(Drive);
 
     /// <inheritdoc/>

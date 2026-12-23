@@ -61,7 +61,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Dragon 32", "Dragon 64", "Tano Dragon 64", "Dragon 200",
         "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
         "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "Commodore 128", "BBC Micro Model B", "BBC Micro Model A",
-        "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "MITS Altair 8800", "IMSAI 8080", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II",
+        "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "Atari ST", "MITS Altair 8800", "IMSAI 8080", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II",
         "Kaypro 4", "Apple IIgs (ROM 01)", "Apple IIgs (ROM 03)", "Apple Lisa 2",
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "TI-99/4A"
@@ -82,6 +82,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
             ["sound", "speaker"]],
         "the expansion box's cards are off and sound on unless chosen otherwise");
     assert.equal(machineById("ti99-4a")?.programs, undefined, "it takes a source file or a binary");
+    assert.deepEqual(machineById("ti99-4a")?.basicDialects, ["tibasic"]);
     assert.deepEqual(machineById("altair")?.configuration, { machine: "altair" });
     assert.deepEqual(machineById("imsai")?.configuration, { machine: "imsai" });
     assert.deepEqual(machineById("osi400-6800")?.configuration, { machine: "osi400", model: "6800" });
@@ -267,6 +268,10 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.equal(settingValue(upper, three), true, "a third disk puts the upper drive in");
     assert.deepEqual(withSetting(three, upper, false), { machine: "macse", disks: ["a.img", "b.img"] }, "and leaves with it");
     assert.deepEqual(withSetting(three, external, false), { machine: "macse", disks: ["a.img", null, "c.img"], externalDrive: false });
+    const st = machineById("atarist");
+    assert.deepEqual(st?.diskFormats, ["st", "msa", "dmk", "imd"]);
+    assert.deepEqual(st?.choices.map(choice => [choice.option, choice.default]),
+        [["tos", "1.04"], ["ramKilobytes", 1024], ["monitor", "color"], ["sound", "speaker"]], "as the launch defaults them");
     const coleco = machineById("colecovision");
     assert.deepEqual(coleco?.cartridgeFormats, ["col", "rom", "bin"]);
     assert.deepEqual(coleco?.diskFormats, [], "the ColecoVision's games are cartridges");

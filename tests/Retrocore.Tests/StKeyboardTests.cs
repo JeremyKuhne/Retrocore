@@ -120,6 +120,123 @@ public class StKeyboardTests
         Received(bus, 2).Should().Equal(0xFE, 0x06);
     }
 
+    /// <summary>
+    ///  An inquiry gets the command that sets what it asks about, and its parameters, in eight bytes.
+    /// </summary>
+    [TestMethod]
+    public void FirmwareTellsItsModes()
+    {
+        StBus bus = StartFirmware();
+        Ask(0x88).Should().Equal(0xF6, 0x08, 0, 0, 0, 0, 0, 0);
+        Ask(0x8B).Should().Equal(0xF6, 0x0B, 1, 1, 0, 0, 0, 0);
+        Ask(0x94).Should().Equal(0xF6, 0x14, 0, 0, 0, 0, 0, 0);
+        SendAll(bus, 0x0A, 5, 7);
+        Ask(0x88).Should().Equal(0xF6, 0x0A, 5, 7, 0, 0, 0, 0);
+        SendAll(bus, 0x12);
+        Ask(0x92).Should().Equal(0xF6, 0x12, 0, 0, 0, 0, 0, 0);
+
+        byte[] Ask(byte inquiry)
+        {
+            Send(bus, inquiry);
+            return Received(bus, 9);
+        }
+    }
+
+    /// <summary>
+    ///  The clock goes over the ends of a second, a day, a month and a year, with a leap day each fourth year. A byte
+    ///  with a letter among its digits leaves its part of the time alone.
+    /// </summary>
+    /// <param name="set">The time to set, in hexadecimal.</param>
+    /// <param name="next">The time a second later.</param>
+    [TestMethod]
+    [DataRow("870228235959", "870301000000")]
+    [DataRow("880228235959", "880229000000")]
+    [DataRow("880229235959", "880301000000")]
+    [DataRow("920228235959", "920229000000")]
+    [DataRow("900430235959", "900501000000")]
+    [DataRow("991231235959", "000101000000")]
+    [DataRow("FFFFFF1234F1", "870605123401")]
+    public void FirmwareKeepsTheTime(string set, string next)
+    {
+        StBus bus = StartFirmware();
+        SendAll(bus, [0x1B, .. Convert.FromHexString("870605040300")]);
+        SendAll(bus, [0x1B, .. Convert.FromHexString(set)]);
+        bus.RunTo(bus.Glue.NextSlot + (StMachine.ClocksPerSecond * 21UL / 20));
+        Send(bus, 0x1C);
+        Received(bus, 7).Should().Equal([0xFC, .. Convert.FromHexString(next)]);
+    }
+
+    /// <summary>
+    ///  Each step moves the mouse's position by the scale, where Atari's document has the scale as the steps for one.
+    ///  Choosing to keep the position doesn't reset it, where the document says it does.
+    /// </summary>
+    [TestMethod]
+    public void FirmwareKeepsTheMousesPosition()
+    {
+        StBus bus = StartFirmware();
+        SendAll(bus, 0x09, 0x01, 0x40, 0x00, 0xC8);
+        SendAll(bus, 0x0C, 2, 3);
+        bus.Keyboard.MoveMouse(21, 11);
+        Received(bus, 1).Should().BeEmpty();
+        byte[] moved = Position();
+        moved[0].Should().Be(0xF7);
+        int across = (moved[2] << 8) | moved[3];
+        int down = (moved[4] << 8) | moved[5];
+        across.Should().BeInRange(40, 42);
+        down.Should().BeInRange(30, 33);
+        SendAll(bus, 0x09, 0x01, 0x40, 0x00, 0xC8);
+        Position()[2..].Should().Equal(moved[2..]);
+        SendAll(bus, 0x0E, 0, 0x01, 0x30, 0x00, 0x05);
+        Position()[2..].Should().Equal(0x01, 0x30, 0x00, 0x05);
+        bus.Keyboard.MoveMouse(20, -20);
+        Received(bus, 1).Should().BeEmpty();
+        Position()[2..].Should().Equal(0x01, 0x40, 0x00, 0x00);
+
+        byte[] Position()
+        {
+            Send(bus, 0x0D);
+            return Received(bus, 6);
+        }
+    }
+
+    /// <summary>
+    ///  The firmware loads and reads its own memory. It takes the byte that follows a load as the second of a command
+    ///  whose first is the last byte loaded: here <c>$07</c>, which sets what the mouse's buttons do.
+    /// </summary>
+    [TestMethod]
+    public void FirmwareTakesTheLastLoadedByteAsACommand()
+    {
+        StBus bus = StartFirmware();
+        SendAll(bus, 0x20, 0x00, 0xB0, 2, 6, 7);
+        Send(bus, 0x8B);
+        Received(bus, 1).Should().BeEmpty("it was the parameter of $07");
+        Send(bus, 0x8B);
+        Received(bus, 8).Should().Equal(0xF6, 0x0B, 6, 7, 0, 0, 0, 0);
+        foreach (byte value in (byte[])[0x21, 0x00, 0xB0]) { Send(bus, value); }
+        Received(bus, 8).Should().Equal(0xF6, 0x20, 6, 7, 1, 1, 0x8B, 0);
+    }
+
+    /// <summary>
+    ///  After a reset command whose second byte is wrong, the firmware runs the next command at its first byte, with
+    ///  parameters that earlier commands left.
+    /// </summary>
+    [TestMethod]
+    public void FirmwareMisreadsTheCommandAfterARefusedReset()
+    {
+        StBus bus = StartFirmware();
+        SendAll(bus, 0x0B, 3, 4);
+        SendAll(bus, 0x80, 0x02);
+        SendAll(bus, 0x0B, 5, 6);
+        Send(bus, 0x8B);
+        Received(bus, 8).Should().Equal(0xF6, 0x0B, 2, 4, 0, 0, 0, 0);
+    }
+
+    private static void SendAll(StBus bus, params ReadOnlySpan<byte> values)
+    {
+        foreach (byte value in values) { Send(bus, value); }
+        bus.RunTo(bus.Glue.NextSlot + (StMachine.ClocksPerSecond / 100));
+    }
+
     // Moves the mouse and adds up the reports.
     private static (int X, int Y) Moved(StBus bus, int right, int down)
     {
@@ -140,7 +257,7 @@ public class StKeyboardTests
     // sets it.
     private static StBus StartFirmware()
     {
-        StBus bus = new(StModel.St, StBoard.Rom(), StRoms.LoadOrSkip("st/keyboard.u1"));
+        StBus bus = new(StModel.St, StBoard.Rom(), StRoms.Keyboard);
         bus.WriteByte(Control, 0x03);
         bus.WriteByte(Control, 0x96);
         bus.RunTo(StMachine.ClocksPerSecond);
@@ -154,6 +271,9 @@ public class StKeyboardTests
         }
 
         Received(bus, 1).Should().Equal(0xF1);
+
+        // The firmware notes the switches and starts to follow them after it has answered.
+        bus.RunTo(bus.Glue.NextSlot + (StMachine.ClocksPerSecond / 100));
         return bus;
     }
 

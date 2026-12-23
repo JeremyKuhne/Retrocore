@@ -114,7 +114,8 @@ internal sealed partial class StDebugTarget
     ///   The ROMs are TOS's and the keyboard's, from MAME's <c>st</c> set, <c>ste</c> for the STE or
     ///   <c>megaste</c> for the Mega STE, in
     ///   <c>romDirectory</c>, <c>RETROCORE_ATARIST_ROMS</c> or the cache's <c>atarist-roms/extract</c> folder, in the
-    ///   folder or its set's. The SDK has no source for them, so <c>roms</c> can't be <c>sdk</c>.
+    ///   folder or its set's. The SDK has no source for TOS, so <c>roms</c> can't be <c>sdk</c>. It builds the
+    ///   keyboard's when the folder doesn't have it, unless <c>roms</c> is <c>dumps</c>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -258,11 +259,16 @@ internal sealed partial class StDebugTarget
         directory => LaunchRoms.Load(
             () => (
                 Tos(directory, model, tos),
-                Chip(directory, SetOf(model), KeyboardRom, StKeyboard.RomSize)),
+                KeyboardChip(args, directory, SetOf(model))),
             Needed(model)),
         () => throw new MissingRomsException(
-            $"The {model.Name} needs its ROMs, which the SDK can't build: set romDirectory or {RomVariable} to "
+            $"The {model.Name} needs TOS's ROM, which the SDK can't build: set romDirectory or {RomVariable} to "
                 + $"{Needed(model)}.")).Roms;
+
+    private static byte[] KeyboardChip(JsonObject args, string directory, string set) =>
+        args.String("roms") != "dumps" && Trs80Model3DebugTarget.Find(directory, [set], KeyboardRom) is null
+            ? StSdkModules.BuildKeyboard(args.FullPath("sdkRoms"))
+            : Chip(directory, set, KeyboardRom, StKeyboard.RomSize);
 
     // TOS 2.05 is in two chips, unless they have been joined under the name the others have.
     private static byte[] Tos(string directory, StModel model, string tos)

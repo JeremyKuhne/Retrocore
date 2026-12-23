@@ -390,7 +390,9 @@ used.
   tables, and writes it seconds before the first, so that one is read here too.
   `retrocore media new` makes formatted floppies, and hard disks with partitions that Atari's driver uses.
 - `.STX`, if decision 8 allows it.
-- The keyboard's ROM and the boot ROM as SDK sources. Then ask about TOS.
+- **Done:** the keyboard's ROM as an SDK source
+  ([log](../conversions/IntelligentKeyboard.md)).
+- The boot ROM as an SDK source. Then ask about TOS.
 
 ### 8. Later
 

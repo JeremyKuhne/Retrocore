@@ -23,8 +23,10 @@ The ROMs are those of MAME's `st` set, unzipped: `tos100.bin`, `tos102.bin` or `
 the keyboard's. They come from the folder `romDirectory` names, else `RETROCORE_ATARIST_ROMS`, else the cache's
 `atarist-roms/extract` folder, there or in its `st` folder. The STE's are those of the `ste` set, `tos106.bin` or
 `tos162.bin` and `keyboard.u1`, there or in its `ste` folder, and the Mega STE's those of the `megaste` set,
-`tos206.bin` or the two chips of TOS 2.05 and `keyboard.u1`, there or in its `megaste` folder. The SDK can't build them
-yet, so a launch needs them.
+`tos206.bin` or the two chips of TOS 2.05 and `keyboard.u1`, there or in its `megaste` folder. The
+SDK can't build TOS, so a launch needs its ROM. It builds the keyboard's from
+[its source](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), byte for byte the same, when there is no
+`keyboard.u1`. With `roms` set to `dumps` the launch needs that too.
 
 | Option | What it does |
 | --- | --- |
@@ -195,8 +197,10 @@ BIOS or XBIOS call of a `TRAP` when the instruction before it puts the function'
 
 The keyboard's HD6301 is a thread beside the 68000's, with its registers, call stack and memory (`keyboard:$0080`), for
 a program that loads code of its own there. Both run at once. A breakpoint in the keyboard stops the machine with the
-68000 where it is, and stepping the keyboard runs the whole machine until its instruction ends. Its firmware has no
-source here yet.
+68000 where it is, and stepping the keyboard runs the whole machine until its instruction ends. The debugger shows the
+source of Atari's program there,
+[`IntelligentKeyboard.asm`](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), which says how it works,
+what it keeps where in its RAM, and where it differs from Atari's description of its commands.
 
 ## What is not modeled
 

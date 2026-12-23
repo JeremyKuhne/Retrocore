@@ -17,7 +17,7 @@ internal static partial class MediaActions
     /// <param name="device">The device.</param>
     /// <returns>
     ///  Whether it can: a disk of any kind, and a tape of a TRS-80, a Color Computer or a Model 100, whose files are read.
-    ///  Another machine's tape has no files here, and its recorder has keys of its own.
+    ///  Another machine's tape has no files here.
     /// </returns>
     internal static bool CanBrowse(IDevice device) => device is IMediumSlot { Medium: { } medium }
         && (device.Kind == DeviceKind.TapeDrive

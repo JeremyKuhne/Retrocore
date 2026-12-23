@@ -37,7 +37,7 @@ internal static partial class MediaActions
     /// <summary>
     ///  Puts a changed disk in a drive in place of the one there, as if the machine had written it: it is still the disk
     ///  of its own image, changed against it. The one it replaces is kept for Undo when it had
-    ///  changes. A tape is at its start then, and also when the changed one does not go in.
+    ///  changes. A changed tape is at its start.
     /// </summary>
     /// <param name="device">The drive. The machine must not run while this is called.</param>
     /// <param name="image">The changed disk as an image, in a format that the drive reads.</param>

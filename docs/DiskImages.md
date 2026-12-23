@@ -321,10 +321,12 @@ a folder, an image or a drive in tabs, with the selected file's preview below.
   - Changes that are not in the drive yet are not offered again when Retrocore stops. Nor is the other image's part of a
     move to or from the drive's disk, and what was changed on it after that.
   - The tape in the recorder of a TRS-80, a Color Computer or a Model 100 is changed the same way, but not a Color
-    Computer's from a `.wav` file, nor another machine's. It is at its start once it is saved to the drive. It is not
-    replaced while the machine plays or records it: a recording is changed once it is saved to its file and inserted.
+    Computer's from a `.wav` file, nor another machine's. It is at its start once it is saved to the drive, so a program
+    that stopped it to read more of a file later loses its place. It is not replaced while the machine plays or records
+    it: a recording is changed once it is saved to its file and inserted.
   - A Model 100's tape opens as its recording, also when it came from a `.BA`, `.DO` or `.CO` file. That file holds one
-    of the tape's: saving to it from the Drives section keeps the last of its kind, and asks first when others are lost.
+    of the tape's: saving to it from the Drives section keeps the last of its kind. It asks first, and the tape stays
+    changed, as the rest of it is in no file until it is saved as a `.wav`.
 
 A pane too narrow for every column, as when zoomed in, leaves out the address or date, then the type, then the size.
 

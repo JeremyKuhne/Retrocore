@@ -593,7 +593,8 @@ public class BcplListingTests
             ]
             """;
 
-        // The test on line 11 comes before the step of the loop on line 6, and the break on 38 goes to the step of 35's.
+        // The test on line 11 comes before the step of the loop on line 6, and the break on 38 goes to the step of the loop
+        // on line 35.
         Places(Nested, NestedSource).Should().Equal(
             (0x01, 2, true),
             (0x05, 4, true),
@@ -777,17 +778,53 @@ public class BcplListingTests
               compiletest alto
               ifso
               [
+              Setup()
+              Init()
+              ]
+              ifnot
+              [
+              Init()
+              ]
+              Run()
+            ]
+            """;
+
+        const string Neither = """
+            let Main() be
+            [
+              compileif alto then [
+              compiletest dorado then [ Setup() ] or [ Run() ]
+              Init()
+              Run()
+              ]
+              compileif dorado then
+              [
               Init()
               Setup()
               ]
-              ifnot
               Init()
               Run()
             ]
             """;
 
         Places(Either, First).Should().Equal((1, 1, true), (5, 4, true), (7, 9, true), (9, 10, true));
-        Places(Either, Second).Should().Equal((1, 1, true), (5, 10, true), (7, 11, true), (9, 12, true));
+        Places(Either, Second).Should().Equal((1, 1, true), (5, 11, true), (7, 13, true), (9, 14, true));
+        Places(Either.Replace("  Init()\n", "  compileif alto then [\n  Init()\n"), Neither).Should().Equal(
+            (1, 1, true),
+            (5, 13, true),
+            (7, 14, true),
+            (9, 15, true));
+
+        // The second procedure on a line begins there, and the bracket closes it, though it has no statements.
+        const string Short = """
+            let A(x) = x; let B() be
+             55001|LAB     1|sta X   1,P|   (TEMP1) of last frame is the return address
+              6366|        5|jsr    @366,Z|   (RETURN)
+             55001|        6|sta X   1,P|   (TEMP1) of last frame is the return address
+              6366|       11|jsr    @366,Z|   (RETURN)
+            """;
+
+        Places(Short, "let A(x) = x; let B() be\n[\n]\n").Should().ContainInOrder((6, 1, true), (9, 3, true));
 
         static IEnumerable<(int, int?, bool)> Places(string listing, string source)
         {

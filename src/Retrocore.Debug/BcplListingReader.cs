@@ -119,21 +119,14 @@ internal sealed partial class BcplListingReader
             }
         }
 
-        string[] texts = [.. listed.Select(entry => entry.Text).OfType<string>()];
-        int next = 0;
+        int?[] found = Match([.. listed.Select(entry => entry.Text).OfType<string>()]);
         int text = 0;
         int? reading = null;
         foreach ((string? line, BcplListingWord? word) in listed)
         {
             if (line is not null)
             {
-                if (Find(next, texts[text..]) is { } found)
-                {
-                    reading = found;
-                    next = found + 1;
-                }
-
-                text++;
+                reading = found[text++] ?? reading;
             }
             else if (word is not null && reading is { } at)
             {
@@ -142,7 +135,7 @@ internal sealed partial class BcplListingReader
                     && _lines[at + 1].Line?.Path != _lines[at].Line?.Path
                     && Get().IsMatch(_lines[at].Text))
                 {
-                    next = ++at + 1;
+                    at++;
                 }
 
                 _blocks.Add((at, [word]));
@@ -155,66 +148,84 @@ internal sealed partial class BcplListingReader
         }
     }
 
-    // The next source line with the first of the listed texts. Where conditional compilation can have skipped lines, it
-    // is the one after which the source goes on the longest as the listing does.
-    private int? Find(int next, string[] listed)
+    // The source line of each listed one. The compiler lists the lines in their order, and all that have code but for
+    // the branches of conditional compilation that it skips, so of all ways to go through the source this takes the one
+    // that leaves out the fewest others.
+    private int?[] Match(string[] listed)
     {
-        int first = Array.FindIndex(_lines, next, line => line.Text == listed[0]);
-        if (first < 0) { return null; }
-        int best = 0;
-        int found = first;
-        bool conditional = _code[Math.Max(0, next - 1)..first].Any(Conditional().IsMatch);
-        for (int at = first; conditional && at >= 0;)
+        const int NotInSource = 1000;
+
+        // What going on from a line, with the lines listed from another on, leaves out.
+        int[][] costs = new int[_lines.Length + 1][];
+        int[] own = [.. _code.Select(line => NoCode().IsMatch(line) || Conditional().IsMatch(line) ? 0 : 1)];
+        int?[] skips = [.. Enumerable.Range(0, _lines.Length).Select(Skipped)];
+        costs[^1] = [.. Enumerable.Range(0, listed.Length + 1).Select(next => (listed.Length - next) * NotInSource)];
+        for (int line = _lines.Length - 1; line >= 0; line--)
         {
-            int same = Same(at);
-            if (same > best) { (best, found) = (same, at); }
-            at = Array.FindIndex(_lines, at + 1, line => line.Text == listed[0]);
+            int[] costsHere = new int[listed.Length + 1];
+            for (int next = listed.Length; next >= 0; next--)
+            {
+                int cost = Pass(line, next);
+                if (skips[line] is { } to) { cost = Math.Min(cost, costs[to][next]); }
+                if (next < listed.Length)
+                {
+                    cost = Math.Min(cost, costsHere[next + 1] + NotInSource);
+                    if (Matches(line, next)) { cost = Math.Min(cost, Take(line, next)); }
+                }
+
+                costsHere[next] = cost;
+            }
+
+            costs[line] = costsHere;
+        }
+
+        int?[] found = new int?[listed.Length];
+        for (int line = 0, next = 0; line < _lines.Length && next < listed.Length;)
+        {
+            int cost = costs[line][next];
+            if (Matches(line, next) && cost == Take(line, next))
+            {
+                found[next++] = line;
+                line = skips[line] is { } to && costs[to][next] < costs[line + 1][next] ? to : line + 1;
+            }
+            else if (cost == Pass(line, next))
+            {
+                line++;
+            }
+            else if (skips[line] is { } to && cost == costs[to][next])
+            {
+                line = to;
+            }
+            else
+            {
+                next++;
+            }
         }
 
         return found;
 
-        // How many listed lines are the source's from a line on, but for those that make no code and the branches of
-        // conditional compilation that aren't listed. A source that ends where the listing does counts one more, to go
-        // before a line further up.
-        int Same(int at)
-        {
-            int count = 0;
-            int? skip = null;
-            while (at < _lines.Length)
-            {
-                if (count < listed.Length && _lines[at].Text == listed[count])
-                {
-                    count++;
-                    if (!Conditional().IsMatch(_code[at])) { skip = null; }
-                }
-                else if (!NoCode().IsMatch(_code[at]) && !Conditional().IsMatch(_code[at]))
-                {
-                    if (skip is not { } to) { return count; }
-                    at = to;
-                    skip = null;
-                    continue;
-                }
+        bool Matches(int line, int next) => _lines[line].Text == listed[next];
 
-                if (Conditional().IsMatch(_code[at])) { skip = Skipped(at); }
-                at++;
-            }
+        int Pass(int line, int next) => costs[line + 1][next] + own[line];
 
-            return count == listed.Length ? count + 1 : count;
-        }
+        int Take(int line, int next) =>
+            Math.Min(costs[line + 1][next + 1], skips[line] is { } to ? costs[to][next + 1] : int.MaxValue);
     }
 
-    // Where the source goes on after the branch that a line of conditional compilation begins: at the line of the
-    // bracket that closes it, or after its one line. Null when the branch is on the line itself.
+    // The line of the bracket that closes the branch that a line of conditional compilation begins, or null when it
+    // begins none that goes on after it.
     private int? Skipped(int line)
     {
+        if (Conditional().Matches(_code[line]) is not [.., { } word]) { return null; }
         Stack<(int Line, string Before, string Tag)> open = [];
-        Match word = Conditional().Matches(_code[line])[^1];
         string text = _code[line][(word.Index + word.Length)..];
         for (int at = line; at < _lines.Length; at++)
         {
             if (at != line) { text = _code[at]; }
             if (Brackets(open, at, text) is true) { return at == line ? null : at; }
-            if (at > line && open.Count == 0) { return at + 1; }
+
+            // The bracket that opens is on the line or begins the next.
+            if (at > line && open.Count == 0 && text.Length != 0) { return null; }
         }
 
         return null;
@@ -362,8 +373,8 @@ internal sealed partial class BcplListingReader
     [GeneratedRegex(@"[\[\]](?<tag>[A-Za-z0-9]*)", RegexOptions.CultureInvariant)]
     private static partial Regex Bracket();
 
-    // An empty line, or brackets that close.
-    [GeneratedRegex(@"^\s*(\][A-Za-z0-9]*\s*)*$", RegexOptions.CultureInvariant)]
+    // An empty line, or only brackets.
+    [GeneratedRegex(@"^\s*([\[\]][A-Za-z0-9]*\s*)*$", RegexOptions.CultureInvariant)]
     private static partial Regex NoCode();
 
     // What a line has that isn't code: strings, characters after a $, and a comment.

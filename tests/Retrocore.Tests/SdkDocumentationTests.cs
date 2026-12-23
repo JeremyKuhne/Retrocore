@@ -737,7 +737,7 @@ public class SdkDocumentationTests
         }
 
         // The Apple IIgs's Monitor, 80-column firmware, functions, serial firmware, 3.5-inch disk firmware, SmartPort firmware,
-        // self-test and slot pages, for the sources' default ROM.
+        // self-test and slot pages, for the sources' default ROM, and ROM 03's tool sets.
         AssemblyResult iigsMonitor = SdkModules.AssembleApple2gsMonitor(SdkModules.Apple2gsMonitorPath(s_inputs), Apple2gsRomVersion.Rom01);
         sets.Add(Set(iigsMonitor, "Apple2gsMonitor"));
         AssemblyResult iigsFirmware = SdkModules.AssembleApple2gsFirmware(SdkModules.Apple2gsFirmwarePath(s_inputs), Apple2gsRomVersion.Rom01);
@@ -764,6 +764,10 @@ public class SdkDocumentationTests
         sets.Add(Set(iigsAdb, "Apple2gsAdb"));
         AssemblyResult iigsSlots = SdkModules.AssembleApple2gsSlots(SdkModules.Apple2gsSlotsPath(s_inputs), Apple2gsRomVersion.Rom01);
         sets.Add(Set(iigsSlots, "Apple2gsSlots"));
+        foreach (Apple2gsToolSetSource toolSet in Apple2gsToolSetSource.All)
+        {
+            sets.Add(Set(toolSet.Assemble(toolSet.SourcePath(s_inputs), Apple2gsRomVersion.Rom03), toolSet.Name));
+        }
 
         // The Retrocore Block Controller's ROM, without the source generator's .rom declaration; its exports are the C#
         // card's API. It includes the ProDOS block-device names, beside it.

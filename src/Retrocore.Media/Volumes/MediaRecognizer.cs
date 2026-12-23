@@ -302,6 +302,16 @@ public static class MediaRecognizer
 
         if (found.Count == 0
             && Attempt(() => CpmVolumes.Read(
+                "8-inch",
+                CpmSectorOrder.Ibm3740(disk),
+                CpmGeometry.Ibm3740,
+                make is null ? null : records => make(changed => CpmSectorOrder.Ibm3740(changed, records)))) is { } eightInch)
+        {
+            found.Add(eightInch);
+        }
+
+        if (found.Count == 0
+            && Attempt(() => CpmVolumes.Read(
                 "Model 4",
                 CpmSectorOrder.Model4(disk),
                 CpmGeometry.Model4,
@@ -318,6 +328,11 @@ public static class MediaRecognizer
         ? CpmVolumes.Read("Kaypro II", records, CpmGeometry.KayproII, image)
         : CpmVolumes.Read("Kaypro 4", records, CpmGeometry.Kaypro4, image);
 
+    /// <summary>
+    ///  The format of a raw image of an 8-inch disk's sectors (<see cref="Ibm3740Format"/>), as a reading names it.
+    /// </summary>
+    internal const string Ibm3740Sectors = "8-inch sectors";
+
     // The CP/M disk of a machine whose image is known by its size, or null.
     private static MediaReading? CpmBySize(byte[] image)
     {
@@ -330,6 +345,16 @@ public static class MediaRecognizer
             {
                 byte[] changed = [.. image];
                 CpmSectorOrder.Altair(changed, records);
+                return changed;
+            });
+        }
+        else if (Ibm3740Format.IsImage(image.Length))
+        {
+            format = Ibm3740Sectors;
+            volume = CpmVolumes.Read("8-inch", CpmSectorOrder.Ibm3740(image), CpmGeometry.Ibm3740, records =>
+            {
+                byte[] changed = [.. image];
+                CpmSectorOrder.Ibm3740(changed, records);
                 return changed;
             });
         }

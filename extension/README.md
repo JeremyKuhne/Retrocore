@@ -1307,6 +1307,7 @@ conditional calls, `RST` and interrupts. The machine is configured by:
 - `fastCassette`: run as fast as possible while a tape plays or records (on by default);
 - `disks`: up to four SIMH `.dsk` 8-inch disk images, for drives 0 to 3 on the 88-DCDD;
 - `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `disks` are given);
+- `command`: a command typed at CP/M's first prompt, such as a program's name;
 - `proms`: the boot PROMs, `dbl` (MITS's disk boot loader at `$FF00`, fitted with the
   controller) and `mbl` (the multi-boot loader at `$FE00`);
 - `roms` and `romDirectory`: where the PROMs come from. MITS's dumps, `dbl.bin` and
@@ -1343,6 +1344,7 @@ and out and a disk CP/M has changed is saved back to its image.
 - `upperCase`: caps lock, so letters type as capitals, as IMSAI's BASICs need;
 - `disks`: up to four images for the FIF floppy system, `.dsk`, `.img`, IMD, DMK or Teledisk;
 - `diskController`: fits the FIF without a disk;
+- `command`: a command typed at the first CP/M prompt that stays a second with the disks idle, such as a program's name;
 - `floppyFirmware`: a 2 KB file to run as the FIF's firmware, in place of the SDK's build from source (`sdkRoms` names
   another folder of sources).
 

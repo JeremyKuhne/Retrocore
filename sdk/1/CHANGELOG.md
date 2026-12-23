@@ -57,6 +57,9 @@ recorded on 2026-12-18 with:
   registers, Super Hi-Res's memory, the Toolbox's dispatcher and the Monitor's routines a program most often
   calls.
 
+- **The IMSAI 8080 under CP/M:** the `cpm` environment on `imsai`, with the `imsai-64k` map, whose programs go on z80pack's
+  54K CP/M 2.2 disk for it.
+
 ### Fixes
 
 - **Headers included more than once:** each `machine.inc` and `environment.inc` is now assembled once a build, however

@@ -29,6 +29,9 @@ public sealed class CpmChangeTests
     [DataRow("SoftCard", ".woz")]
     [DataRow("SoftCard", ".2mg")]
     [DataRow("Altair", ".dsk")]
+    [DataRow("8-inch", ".dsk")]
+    [DataRow("8-inch", ".imd")]
+    [DataRow("8-inch", ".dmk")]
     [DataRow("Kaypro II", ".img")]
     [DataRow("Kaypro II", ".imd")]
     [DataRow("Kaypro 4", ".img")]
@@ -300,6 +303,10 @@ public sealed class CpmChangeTests
                 return ProDosChangeTests.TwoImg(DosDisk.ToProDosOrder(image));
             case ("Model 4", ".imd"):
                 return ImdFormat.Encode(DmkFormat.Read(image)).Bytes;
+            case ("8-inch", ".imd"):
+                return ImdFormat.Encode(Ibm3740Format.Read(image)).Bytes;
+            case ("8-inch", ".dmk"):
+                return DmkFormat.Write(Ibm3740Format.Read(image));
             case (_, ".imd"):
                 return ImdFormat.Encode(KayproFormat.Read(image)).Bytes;
             case ("Kaypro 4", ".dmk"):

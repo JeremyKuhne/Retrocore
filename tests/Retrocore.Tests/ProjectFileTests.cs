@@ -270,7 +270,7 @@ public sealed class ProjectFileTests
         project.Target("cpm").Cpu.Should().BeSameAs(ProjectCpu.I8080);
         project.Target("cpm-z80").Cpu.Should().BeSameAs(ProjectCpu.Z80);
         Error(project.Target("cpm").RequireSupported).Should().EndWith(
-            "the 'cpm' environment builds only for the Kaypro II, the Model 4, the Altair and the Apple II Plus and IIe with the SoftCard yet, whose CP/M system disks the SDK lists; apple2-ii needs its own.");
+            "the 'cpm' environment builds only for the Kaypro II, the Model 4, the Altair, the IMSAI and the Apple II Plus and IIe with the SoftCard yet, whose CP/M system disks the SDK lists; apple2-ii needs its own.");
     }
 
     /// <summary>

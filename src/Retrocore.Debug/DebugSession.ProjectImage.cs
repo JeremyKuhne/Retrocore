@@ -97,6 +97,9 @@ internal sealed partial class DebugSession
             case AltairDebugTarget altair when target.Environment == "cpm":
                 BootAltairCpm(build, altair, bytes, label);
                 return;
+            case ImsaiDebugTarget imsai when target.Environment == "cpm":
+                BootImsaiCpm(build, imsai, bytes, label);
+                return;
             case Trs80Model3DebugTarget { BootDeck: { } deck } model3:
                 BootLevel2(build, deck, model3: true, bytes, label, model3.RunTapeBootCycles);
                 return;
@@ -432,14 +435,36 @@ internal sealed partial class DebugSession
         Machines.Altair.AltairDiskDrive drive = altair.Drives[0];
         MediaActions.KeepReplaced(drive, $"the build's {build.Media.ImageKind} took its place");
         drive.Insert(Media.Altair.AltairDisk.Load(bytes), label, Media.Altair.AltairDiskCodec.Name);
+        BootSerialCpm(build, drive.Id, altair.TypeAtPrompt);
+    }
+
+    // Boots an IMSAI from a cpm target's CP/M 2.2 disk in drive 0, as BootAltairCpm does an Altair: the launch fits the
+    // FIF, whose firmware puts its boot loader in memory at the reset.
+    private void BootImsaiCpm(TargetBuild build, ImsaiDebugTarget imsai, byte[] bytes, string label)
+    {
+        Machines.Imsai.ImsaiFloppyDrive drive = imsai.Drives[0];
+        MediaActions.KeepReplaced(drive, $"the build's {build.Media.ImageKind} took its place");
+        drive.Insert(Media.Floppy.Ibm3740Format.Read(bytes), label, Media.Floppy.Ibm3740Format.Name);
+
+        // The reset is the boot's: the debugger would stop for it at the program's own jump to 0, its warm boot.
+        imsai.Reset();
+        _ = imsai.TakeResetStop();
+        BootSerialCpm(build, drive.Id, imsai.TypeAtPrompt);
+    }
+
+    // Runs a machine with a serial terminal, whose drive 0 has the build's disk, to CP/M's prompt, has the program's
+    // name typed there, and runs to the program's entry.
+    private void BootSerialCpm(TargetBuild build, string drive, Action<string, double, Action<long>?> typeAtPrompt)
+    {
+        ProjectTarget target = build.Target;
         ForgetBoundaries();
-        long booted = (long)altair.CycleCount;
+        long booted = (long)Target.CycleCount;
         MediaSpeed mode = MediaSpeedSettings.Boot(tape: false);
         long began = Stopwatch.GetTimestamp();
         ImageBootPace pace = mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.ClockHertz) : default;
         try
         {
-            altair.TypeAtPrompt(CpmEnvironment.ProgramName(target), target.Built?.BootSeconds ?? 0, cycles => pace.Wait(cycles, _transport));
+            typeAtPrompt(CpmEnvironment.ProgramName(target), target.Built?.BootSeconds ?? 0, cycles => pace.Wait(cycles, _transport));
         }
         catch (TimeoutException)
         {
@@ -449,10 +474,10 @@ internal sealed partial class DebugSession
 
         // TypeAtPrompt runs in steps, so it may return a little past the boot's limit; the entry then has a cycle. The
         // pace carries on across both, counting from the boot's start.
-        long ran = (long)altair.CycleCount - booted;
+        long ran = (long)Target.CycleCount - booted;
         long left = ((long)(target.Built?.BootSeconds ?? 0) * Target.ClockHertz) - ran;
         RunToEntry(build, Math.Max(1, left), pace with { Start = -ran });
-        RecordImageLoad(tape: false, mode, drive.Id, skipped: false, (ulong)booted, began);
+        RecordImageLoad(tape: false, mode, drive, skipped: false, (ulong)booted, began);
     }
 
     // Boots a TRS-80 from a level2 target's SYSTEM tape in its cassette recorder, as a user would: the Model III's

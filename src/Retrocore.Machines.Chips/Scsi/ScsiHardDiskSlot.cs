@@ -12,7 +12,7 @@ namespace Retrocore.Machines.Chips.Scsi;
 ///  A machine's place for a SCSI hard disk, as a host sees it: its image's blocks, with what the host calls it. Without
 ///  an image nothing answers there.
 /// </summary>
-public sealed class ScsiHardDiskSlot : IBlockStorage, IMediumSlot, IBlankMediumSource
+public sealed class ScsiHardDiskSlot : IBlockStorage, IHardDiskSlot, IBlankMediumSource
 {
     /// <summary>
     ///  The largest blank disk, in megabytes.

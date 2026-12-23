@@ -930,6 +930,11 @@ const ti99DiskController: MachineChoice = {
             label: "Myarc disk controller",
             detail: "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ddcc1 set",
             value: "myarc"
+        },
+        {
+            label: "Myarc hard disk controller",
+            detail: "Hard disks WDS1-WDS3 and drives DSK1-DSK4, from MAME's ti99_hfdc set",
+            value: "myarc-hfdc"
         }
     ],
     default: false
@@ -2384,6 +2389,23 @@ export function startsWithDisks(configuration: Record<string, unknown>): boolean
     return Array.isArray(configuration.disks) && configuration.disks.length !== 0;
 }
 
+// The TI-99/4A's disk controller that takes hard disks.
+const hardDiskController = "myarc-hfdc";
+
+/** Whether a TI-99/4A's launch starts with hard disks, which only Myarc's controller takes. */
+export function bringsHardDiskController(choice: MachineChoice, configuration: Record<string, unknown>): boolean {
+    return choice.option === "diskController"
+        && choice.values.some(value => value.value === hardDiskController)
+        && Array.isArray(configuration.hardDisks) && configuration.hardDisks.length !== 0;
+}
+
+/** Why a TI-99/4A keeps Myarc's hard disk controller, or undefined when a change leaves its hard disks one. */
+export function hardDiskRefusal(name: string, choice: MachineChoice, configuration: Record<string, unknown>, value: string | number | boolean): string | undefined {
+    return bringsHardDiskController(choice, configuration) && value !== hardDiskController
+        ? `${name} starts with hard disks, so it keeps Myarc's hard disk controller.`
+        : undefined;
+}
+
 /** Whether a Dragon's launch names its disk controller's DOS, which fits the controller. */
 export function namesDragonDos(configuration: Record<string, unknown>): boolean {
     return configuration.machine === "dragon"
@@ -2436,13 +2458,14 @@ function hasExpansion(configuration: Record<string, unknown>): boolean {
 
 /**
  * What a choice is when the configuration leaves it out, as the debug host decides: the choice's default, except that
- * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, a TI-99/4A's P-Code card brings its memory expansion, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
+ * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, a TI-99/4A's P-Code card brings its memory expansion and its hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
  * and its memory is 48 KB with the interface, else 16 KB, or 4 KB for Level I.
  */
 export function impliedValue(choice: MachineChoice, configuration: Record<string, unknown>): string | number | boolean {
     // With a Multi-Pak, the disk controller is there when one of its slots holds it.
     const slots = choice.option === "diskController" ? multiPakSlots(configuration) : undefined;
     if (slots !== undefined) return slots.includes("diskController");
+    if (bringsHardDiskController(choice, configuration)) return hardDiskController;
     if (choice.option === "diskController" && (startsWithDisks(configuration) || namesDragonDos(configuration))) return true;
     // A TI-99/4A's P-Code card works only with the memory expansion and brings it.
     if (choice.option === "memoryExpansion" && configuration.pcodeCard === true) return true;

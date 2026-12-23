@@ -207,6 +207,9 @@ internal static class MachineCatalog
         new("Myarc 512K card", "myarc-512k", "Sixteen 32K banks, switched at CRU >1000, without its RAM disk"),
     ], Default: false);
 
+    // The TI-99/4A's disk controller that takes hard disks.
+    private const string HardDiskController = "myarc-hfdc";
+
     private static readonly MachineChoice s_ti99DiskController = new("diskController", "Disk controller",
     [
         new("None", Value: false, "Tapes and cartridges"),
@@ -216,6 +219,7 @@ internal static class MachineCatalog
             "The expansion box's card with drives DSK1-DSK3"),
         new("CorComp disk controller", "corcomp", "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ccdcc or ti99_ccfdc set"),
         new("Myarc disk controller", "myarc", "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ddcc1 set"),
+        new("Myarc hard disk controller", HardDiskController, "Hard disks WDS1-WDS3 and drives DSK1-DSK4, from MAME's ti99_hfdc set"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Rs232 = new("rs232Card", "RS232 card",
@@ -1173,6 +1177,11 @@ internal static class MachineCatalog
         object value,
         IEnumerable<string>? mediaFormats = null)
     {
+        if (BringsHardDiskController(choice, configuration) && !Equals(value, HardDiskController))
+        {
+            return $"{name} starts with hard disks, so it keeps Myarc's hard disk controller.";
+        }
+
         if (choice.Option is "diskController" or "expansionInterface" or "diskInterface" && Equals(value, objB: false) && StartsWithDisks(configuration))
         {
             return $"{name} starts with disks in its drives, so it keeps its {choice.Label.ToLowerInvariant()}.";
@@ -1414,11 +1423,12 @@ internal static class MachineCatalog
     /// <returns>
     ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, a
     ///  TI-99/4A's P-Code card its memory expansion, a Macintosh's second disk its external drive and its third the
-    ///  upper one, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place, and an executable leaves
+    ///  upper one, a TI-99/4A's hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place, and an executable leaves
     ///  an XL's or XE's built-in BASIC off.
     /// </returns>
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {
+        if (BringsHardDiskController(choice, configuration)) { return HardDiskController; }
         if (choice.Option == "diskController" && StartsWithDisks(configuration)) { return true; }
         if (choice.Option == "diskController" && NamesDragonDos(configuration)) { return true; }
         if (choice.Option == "memoryExpansion" && HasPcodeCard(configuration)) { return true; }
@@ -1432,6 +1442,12 @@ internal static class MachineCatalog
 
         return basicOff ? "none" : choice.Default;
     }
+
+    // Whether a TI-99/4A starts with hard disks, which only Myarc's controller takes.
+    private static bool BringsHardDiskController(MachineChoice choice, JsonObject configuration) =>
+        choice.Option == "diskController"
+            && choice.Values.Any(value => Equals(value.Value, HardDiskController))
+            && configuration["hardDisks"] is JsonArray { Count: > 0 };
 
     // Whether a TI-99/4A has the P-Code card, which works only with the memory expansion and brings it.
     private static bool HasPcodeCard(JsonObject configuration) =>

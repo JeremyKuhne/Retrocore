@@ -2,7 +2,7 @@
 ;; The routine that moves blocks, compaction and purging ($0EEA-$11A3).
 
 ;; Copies bytes, also between banks and to a place that overlaps. It makes the block move instruction on the stack, with
-;; an RTL after it, and runs it for the bytes up to the next end of a bank.
+;; an RTL after it, and runs it for a part of the bytes at a time, which does not go over the end of a bank.
 ;; In: MoveSource, MoveTarget, MoveSize = what to copy
 ;; Out: MoveSize = no meaning
 .proc MoveBytes
@@ -62,7 +62,7 @@
     StoreBanks:
     sta 2,s
 
-    ;; Copies up to the start of one of the banks, or to the first byte. <MoveCount> has the bytes less one.
+    ;; Copies a part, at most up to the start of one of the banks. <MoveCount> has the bytes less one.
     CopyPartDown:
     cpx MoveCount
     bcs LimitTarget
@@ -141,7 +141,7 @@
     StoreBanksUp:
     sta 2,s
 
-    ;; Copies up to the end of one of the banks, or to the last byte.
+    ;; Copies a part, at most up to the end of one of the banks.
     CopyPartUp:
     txa
     eor #$FFFF
@@ -192,7 +192,8 @@
     rtl
 .endproc
 
-;; Makes room, a step at a time: compacts, and then for each purge level from 3 to 1 purges and compacts.
+;; Makes room, a step at a time: first compacts, and then purges, from level 3 down to 1 until there is enough, and
+;; compacts.
 ;; In: PurgePass = 0 the first time
 ;; In: BlockAttributes, BlockAddress, BlockSize = as for <FindRoom>
 ;; Out: carry = set when it is worth another look, clear when there is no more to do
@@ -335,7 +336,8 @@
 ;; In: BlockSize = the bytes
 ;; In: BlockAttributes, BlockAddress = as for <ChooseRegion>
 ;; Out: carry = set when that was enough or there was no more to purge, clear for pass 5 and more
-;; Out: PurgePass = the last pass less one
+;; Out: PurgePass = one less than the pass of the next step: this one again when that was enough, and <PURGE_PASSES>
+;;   when there is no more to purge
 .proc PurgeRegion
     cmp #PURGE_PASSES
     bcc Start
@@ -421,7 +423,7 @@
     lda BytesNeeded
     bpl StartPass
 
-    ;; That is all. The next step starts with this pass again.
+    ;; That is all. The next step adds 1 to the pass.
     Finish:
     dec PurgePass
     rep #%00010000
@@ -554,10 +556,10 @@ PurgeLevels:
     ; The old first one gets it as its previous one, by the address and the data bank on the stack.
     plb
     ldy #HandlePrevious
-    sta (CallError,s),y
+    sta (1,s),y
     lda ScanHandle + 2
     ldy #HandlePrevious + 2
-    sta (CallError,s),y
+    sta (1,s),y
     pla
     plb
 

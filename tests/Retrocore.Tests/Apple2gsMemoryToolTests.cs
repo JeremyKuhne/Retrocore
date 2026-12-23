@@ -65,7 +65,7 @@ public class Apple2gsMemoryToolTests
 
         Call(machine, DisposeHandle, Long(handle)).Should().Be(0);
 
-        // The free handle is still a valid one, but it is empty. Its neighbor's address is not a handle.
+        // The free handle is still a valid one, but it is empty. An address inside it is not a handle.
         Address(machine, handle).Should().Be(0);
         Call(machine, CheckHandle, Long(handle)).Should().Be(0);
         Call(machine, CheckHandle, Long(handle + 4)).Should().Be(BadHandle);
@@ -265,8 +265,7 @@ public class Apple2gsMemoryToolTests
         uint large = Get(machine, MaxBlock) & 0xFF_FF00;
         uint handle = Make(machine, large / 2, Owner, Purge3);
         uint keeps = Make(machine, large / 4, Owner, Purge1);
-        byte[] marks = [0x11, 0x22, 0x33, 0x44];
-        Poke(machine, 0x000C, marks);
+        Poke(machine, 0x000C, [0x11, 0x22, 0x33, 0x44]);
 
         (ushort error, uint made) = TryMake(machine, large / 2 - 0x2000, Owner, attributes: 0, address: 0);
         if (version == Apple2gsRomVersion.Rom00)
@@ -280,7 +279,7 @@ public class Apple2gsMemoryToolTests
         Address(machine, made).Should().NotBe(0);
         Address(machine, handle).Should().Be(0);
         Address(machine, keeps).Should().NotBe(0);
-        Bytes(machine, 0x000C, 4).Should().NotEqual(marks);
+        Bytes(machine, 0x000C, 4).Should().Equal(BitConverter.GetBytes(handle));
     }
 
     /// <summary>

@@ -269,7 +269,7 @@ StaticHandles = $E11700
 ;; The count of <StaticHandles>.
 STATIC_HANDLES = 51
 
-;; The end of their page.
+;; The end of their four pages.
 StaticHandlesEnd = $E11B00
 
 ; Numbers.
@@ -321,14 +321,14 @@ STATUS_BLOCK_DEVICE = %11101000
 ;; The bit of the status byte for a disk in the drive.
 STATUS_ONLINE = %00010000
 
+;; SmartPort's error for a control or status code that the RAM disk does not have.
+ERROR_BAD_CONTROL = $21
+
 ;; SmartPort's error for a block that the disk does not have.
 ERROR_BAD_BLOCK = $2D
 
 ;; Inherit: <Apple2gsSmartPort:ERROR_BAD_COMMAND>
 ERROR_BAD_COMMAND = $01
-
-;; Inherit: <Apple2gsSmartPort:ERROR_BAD_CONTROL>
-ERROR_BAD_CONTROL = $21
 
 ;; Inherit: <Apple2gsSmartPort:ERROR_IO>
 ERROR_IO = $27

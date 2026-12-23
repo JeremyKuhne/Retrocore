@@ -329,8 +329,8 @@ ProDosDirectory:
     .word 4
     .word DIRECTORY_PLACE, 0
 
-;; The first word of the bit map, for a disk with 1 to 8 blocks of map: a bit for each block, bit 7 of the first byte
-;; for block 0. The blocks up to the map's last are used.
+;; The first word of the bit map, by the disk's count of blocks / 4096: a bit for each block, bit 7 of the first
+;; byte for block 0. The blocks up to the map's last are used, and one more for a multiple of 4096.
 BitMapStarts:
     .byte $01, $FF, $00, $FF, $00, $7F, $00, $3F, $00, $1F, $00, $0F, $00, $07, $00, $03
 

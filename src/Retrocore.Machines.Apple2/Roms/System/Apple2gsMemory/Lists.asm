@@ -248,7 +248,7 @@
 ;; In: WorkHandle = the handle, or 0 for none
 ;; Entry:
 ;;   AddToList = puts a chain of handles at the start of a list: X has the list, as an offset from <UsedList>, and Y the
-;; size of the chain
+;;     size of the chain
 .proc AddToFreeList
     ldy #HANDLE_BYTES
     ldx #FreeList - UsedList

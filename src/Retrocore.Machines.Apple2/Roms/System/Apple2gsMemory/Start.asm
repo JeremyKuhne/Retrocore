@@ -3,7 +3,7 @@
 
 ;; MMBootInit: makes the lists new when the machine came on, or when they are not good any more. Otherwise only the
 ;; system's blocks stay.
-;; Out: A = 0 or the error, carry = set for an error
+;; Out: A = 0, carry = clear
 .proc BootMemoryManager
     ; Bit 15 is set when the lists were there before.
     lda MemoryReady
@@ -306,7 +306,8 @@ FirstLists:
 .endproc
 
 ;; Marks the handles that go after a reset in the tables of handles: those that the system does not own get the owner
-;; <OWNER_NONE>. A table without any of the system's goes: its own handle gets an owner that is not the system's.
+;; <OWNER_NONE>. A table without any of the system's goes: its own handle gets an owner that is not the system's. A
+;; handle that got <OWNER_NONE> at an earlier reset counts as the system's here, so its table stays.
 ;; Uses: WorkHandle
 .proc MarkHandles
     ; From the first marker.
@@ -363,7 +364,7 @@ FirstLists:
     Return:
     rts
 
-    ;; The table has a handle of the system's, and stays.
+    ;; The table has a handle of the system's, or one with <OWNER_NONE>, and stays.
     KeepTable:
     txa
 

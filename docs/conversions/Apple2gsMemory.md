@@ -6,8 +6,8 @@ SDK from the ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests`
 dump when it is there. `Apple2gsMemoryToolTests` calls the tools in the ROMs, through the Toolbox's dispatcher, and
 `Apple2gsSmartPortFirmwareTests` reads the RAM disk's directories.
 
-Documents: the *Apple IIGS Toolbox Quick Reference* (1989) for the functions, their arguments, attributes and errors;
-the *Apple IIGS Toolbox Reference*, volume 3 (draft of 1989), for what later versions add; IIGSFR87 (the *Apple IIGS
+Documents: the *Apple IIGS Toolbox Quick Reference* (1989) and *Toolbox Reference*, volume 1 (1988), for the functions,
+their arguments, attributes and errors; volume 3 (draft of 1989) for what later versions add; IIGSFR87 (the *Apple IIGS
 Firmware Reference*) for SmartPort's commands and the vectors; Apple II technical note IIgs #57 and the notes on
 routines that run when memory is short.
 
@@ -33,6 +33,8 @@ The Memory Manager:
   stop too early or purge too much.
 - The first 51 handles are in the Memory Manager's own data. More come in tables of 51, each a block, whose first handle
   is the table's.
+- `SetHandleSize` can move a locked block that must be in one bank: up to the next bank, when it does not fit in its
+  own and the gap goes on there.
 - `$E116B4` is a jump that a program can change, to a routine that frees memory when purging did not. The ROM's own
   frees nothing.
 

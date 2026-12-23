@@ -318,7 +318,8 @@
 .endproc
 
 ;; SetHandleSize: changes a block's size. A block that gets larger stays where it is when there is room; otherwise it
-;; moves, when it is not locked or fixed. A block that gets 0 bytes is empty.
+;; moves, when it is not locked or fixed. One that must be in one bank can go up to the next bank in its gap even then.
+;; A block that gets 0 bytes is empty.
 ;; The stack has the size, then the handle.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc SetBlockSize
@@ -633,7 +634,7 @@
 ;; CompactMem: moves the blocks together, but not while an interrupt is being handled.
 ;; Out: A = 0, carry = clear
 .proc CompactMemory
-    ; The Memory Manager moves nothing while <InterruptDepth> is not 0.
+    ; The Memory Manager compacts nothing while <InterruptDepth> is not 0.
     jsl EnterVector
     lda a:InterruptDepth
     and #$00FF

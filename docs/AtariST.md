@@ -161,6 +161,8 @@ Made the directory AUTO.
 Copied clock.prg, 2140 bytes, to AUTO/CLOCK.PRG.
 ```
 
+`retrocore media new work.st atarist` makes a formatted disk, as **New Image** in the media window does.
+
 ## Hard disks
 
 A hard disk on the ST's hard disk port, the Atari Computer System Interface, is a raw image of its blocks. The host
@@ -171,6 +173,9 @@ so a new disk needs Atari's:
 2. Partition the disk with `HDX.PRG`. Its **Format** also checks every block, which takes the ST a quarter of an hour
    for 20 MB; a blank disk needs only **Partition**.
 3. Install the driver on the disk with `HINSTALL.PRG`. TOS then starts from the disk without the floppy.
+
+`retrocore media new disk.img atarist-hd` makes a disk that is partitioned already, so that step 2 isn't needed
+([its sizes](DiskImages.md#a-new-image)).
 
 The disk is a SCSI one behind an adapter, as Atari's drives were, and answers SCSI's six-byte commands. It takes no time
 to seek, and moves its bytes at the port's 1 MB a second.

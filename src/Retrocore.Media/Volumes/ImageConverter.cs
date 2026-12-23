@@ -132,7 +132,7 @@ public static class ImageConverter
             "D64" or "G64" or "G71" => Commodore(image),
             "ATR" or "ATX" or "XFD" => Atari(image),
             "DC42" or "IMAGE" => DiskCopy(DiskCopyImage.Load(image)),
-            "Altair 8-inch" or "Diablo 31" or "Diablo 44" or "PDD1" or "PDD2" => [],
+            "Altair 8-inch" or "Diablo 31" or "Diablo 44" or "PDD1" or "PDD2" or FatVolumes.HardDisk => [],
             _ => Unread(image, Normalize(extension), reading.Format)
         };
 

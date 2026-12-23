@@ -6,8 +6,8 @@ known, so most names are the SDK's own.
 
 ## Sources and citations
 
-- **HITCHHIKER90**: the system's variables, the BIOS's and XBIOS's calls, the boot sector and the cartridge's header. The variables have its names (`SystemVariables.asm`), and the calls are named in the
-  routines' comments.
+- **HITCHHIKER90**: the system's variables, the BIOS's and XBIOS's calls, the boot sector and the cartridge's header.
+  The variables have its names (`SystemVariables.asm`), and the calls are named in the routines' comments.
 - **GEMDOS90**: the disk's parameter block.
 - **IKBD85**: the commands sent to the keyboard, and its reports.
 - The chips' registers are those of the plan's documents ([AtariST.md](../backlog/AtariST.md)), as the machine's own

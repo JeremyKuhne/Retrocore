@@ -124,7 +124,7 @@ public class AltoContraltoSoftwareTests
         AltoDisplayTests.RunFor(alto, AltoKeyboard.TypingCycles);
     }
 
-    // Whether the screen becomes the one given, as it is at the end of a field.
+    // Whether the screen is the one given, now or at the end of a later field.
     private static bool Appears(AltoMachine alto, byte[] screen)
     {
         ulong last = alto.Engine.Cycles + LongestWait;

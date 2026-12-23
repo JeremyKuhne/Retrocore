@@ -29,7 +29,7 @@ public sealed class AltoKeyboard
     public const int Words = 4;
 
     /// <summary>
-    ///  How long a typed character's key is held, and then let go, in processor cycles: 34 ms, a little over two of
+    ///  How long a typed character's key is held, and then let go, and SHIFT is down before it, in processor cycles: 34 ms, a little over two of
     ///  the operating system's keyboard polls, which come every 16 ms (the <i>Alto Operating System Reference
     ///  Manual</i>, October 1979, "Low-level keyboard functions").
     /// </summary>

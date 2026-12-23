@@ -688,3 +688,607 @@
     ;; The size.
     SIZE = $10
 .endenum
+
+;; What the VDI's calls are given and answer about themselves.
+.enum ControlArray
+    ;; The function's number: a word.
+    FUNCTION = 0
+    ;; The number of points in <PointInput>: a word.
+    INPUT_POINTS = 2
+    ;; The number of points in <PointOutput>: a word.
+    OUTPUT_POINTS = 4
+    ;; The number of words in <IntegerInput>: a word.
+    INPUT_WORDS = 6
+    ;; The number of words in <IntegerOutput>: a word.
+    OUTPUT_WORDS = 8
+    ;; The number of the escape function or of the drawing: a word.
+    SUBFUNCTION = $A
+    ;; The workstation's handle: a word.
+    HANDLE = $C
+    ;; The calls that need an address have it here: a form, a routine or room for text. A long.
+    FIRST = $E
+    ;; A second address, given or answered: a long. For `vst_load_fonts`, the size of half the room as a word.
+    SECOND = $12
+    ;; For `vst_load_fonts`, the first font's address: a long.
+    FONTS = $14
+    ;; The size.
+    SIZE = $C
+.endenum
+
+;; A picture in memory, or with the address 0 the screen.
+.enum MemoryForm
+    ;; The address of its first word, or 0 for the screen: a long.
+    ADDRESS = 0
+    ;; Its width in pixels: a word.
+    WIDTH = 4
+    ;; Its height in lines: a word.
+    HEIGHT = 6
+    ;; The words across one of its planes: a word.
+    LINE_WORDS = 8
+    ;; 1 when its planes follow each other, or 0 when it is as on the screen, where words of the planes take turns: a
+    ;; word.
+    IS_STANDARD = $A
+    ;; Its planes: a word.
+    PLANES = $C
+    ;; The size.
+    SIZE = $14
+.endenum
+
+;; A font.
+.enum FontHeader
+    ;; The typeface's number: a word.
+    FACE = 0
+    ;; The size in points: a word.
+    POINTS = 2
+    ;; The typeface's name: 32 bytes.
+    NAME = 4
+    ;; The first character: a word.
+    FIRST = $24
+    ;; The last character: a word.
+    LAST = $26
+    ;; The lines from the base line to the top of the cell: a word.
+    TOP = $28
+    ;; The lines from the base line to the top of the highest letter: a word.
+    ASCENT = $2A
+    ;; The lines from the base line to the top of a small letter: a word.
+    HALF = $2C
+    ;; The lines from the base line to the lowest part of a letter: a word.
+    DESCENT = $2E
+    ;; The lines from the base line to the bottom of the cell: a word.
+    BOTTOM = $30
+    ;; The width of the widest character: a word.
+    WIDEST_CHARACTER = $32
+    ;; The width of the widest cell: a word.
+    WIDEST_CELL = $34
+    ;; What slanted text needs at the left: a word.
+    SKEW_LEFT = $36
+    ;; What slanted text needs at the right: a word.
+    SKEW_RIGHT = $38
+    ;; What thick text is wider by: a word.
+    THICK_PIXELS = $3A
+    ;; The lines of an underline: a word.
+    UNDERLINE_LINES = $3C
+    ;; The pattern for light text: a word.
+    LIGHT_MASK = $3E
+    ;; The pattern for slanted text: a word.
+    SKEW_MASK = $40
+    ;; <FontFlag>: a word.
+    FLAGS = $42
+    ;; The address of what moves each character from its place, bytes: a long.
+    OFFSETS = $44
+    ;; The address of the words with each character's column in the picture: a long.
+    PLACES = $48
+    ;; The picture's address: a long.
+    DATA = $4C
+    ;; The bytes across the picture: a word.
+    LINE_BYTES = $50
+    ;; The picture's lines: a word.
+    HEIGHT = $52
+    ;; The next font, or 0: a long.
+    NEXT = $54
+    ;; The size.
+    SIZE = $5A
+.endenum
+
+;; A program's screen, with all that it has set for its drawing.
+.enum Workstation
+    ;; The angle of the text, in tenths of a degree: a word.
+    TEXT_ANGLE = 0
+    ;; Not 0 when drawing keeps to the rectangle from <Workstation::CLIP_LEFT> on: a word.
+    CLIPS = 2
+    ;; The font: a long.
+    FONT = 4
+    ;; <ScaleStep> for the text's size: a word.
+    SCALE_STEP = 8
+    ;; Not 0 when <Workstation::OWN_PATTERN> has words for each plane: a word.
+    PATTERN_PLANES = $A
+    ;; The bits of a line's number that count in the pattern: a word.
+    PATTERN_MASK = $C
+    ;; The address of the pattern to fill with: a long.
+    PATTERN = $E
+    ;; 1 when the text's size was set in points, 0 when in lines: a word.
+    SIZES_IN_POINTS = $12
+    ;; The address of the room for text with effects: a long.
+    EFFECT_BUFFER = $14
+    ;; The bytes from there to the second half: a word.
+    EFFECT_BUFFER_2 = $18
+    ;; The text's effects, <TextEffect>: a word.
+    TEXT_EFFECTS = $1A
+    ;; Not 0 when text is made larger: a word.
+    SCALES_UP = $1C
+    ;; The color to fill with, as the screen has it: a word.
+    FILL_COLOR = $1E
+    ;; The number of the pattern or hatching to fill with: a word.
+    FILL_INDEX = $20
+    ;; 1 when filled shapes get an outline: a word.
+    OUTLINES_FILLS = $22
+    ;; What to fill with, <FillKind>: a word.
+    FILL_KIND = $24
+    ;; Where the text's place is across it, <TextAlign>: a word.
+    TEXT_ALIGN_X = $26
+    ;; The workstation's number: a word.
+    HANDLE = $28
+    ;; How a line starts, <LineEnd>: a word.
+    LINE_START = $2A
+    ;; The lines' color, as the screen has it: a word.
+    LINE_COLOR = $2C
+    ;; How a line ends, <LineEnd>: a word.
+    LINE_END = $2E
+    ;; The number of the lines' pattern, from 0 on, or -1 after a workstation was opened with the style 0: a word.
+    LINE_STYLE = $30
+    ;; The lines' width in pixels: a word.
+    LINE_WIDTH = $32
+    ;; The fonts that the workstation has loaded, or 0: a long.
+    LOADED_FONTS = $34
+    ;; The markers' color, as the screen has it: a word.
+    MARKER_COLOR = $38
+    ;; The height that was asked for, for markers: a word.
+    MARKER_HEIGHT = $3A
+    ;; The number of the marker, from 0 on: a word.
+    MARKER_KIND = $3C
+    ;; How many times larger than the smallest ones markers are: a word.
+    MARKER_SCALE = $3E
+    ;; The next workstation, or 0: a long.
+    NEXT = $40
+    ;; The number of typefaces: a word.
+    FONT_COUNT = $44
+    ;; Not 0 when the text's size is made from another: a word.
+    SCALES_TEXT = $46
+    ;; The header of the font whose size is made from another.
+    SCALED_FONT = $48
+    ;; The text's color, as the screen has it: a word.
+    TEXT_COLOR = $A2
+    ;; The program's own pattern for lines: a word.
+    OWN_LINE_STYLE = $A4
+    ;; The program's own pattern to fill with: 16 words, or 16 for each plane.
+    OWN_PATTERN = $A6
+    ;; Which of the text's lines its place is on, 0 to 5: a word.
+    TEXT_ALIGN_Y = $126
+    ;; How to draw, <WriteModes>: a word.
+    WRITE_MODE = $128
+    ;; What the program said about its coordinates when it opened the workstation: below 2, it counts lines from the
+    ;; bottom, a kind that is GDOS's to serve. <SetTextHeight> only turns a height around for 0. A word.
+    RAW_POINTS = $12A
+    ;; The first column to draw in: a word.
+    CLIP_LEFT = $12C
+    ;; The last column to draw in: a word.
+    CLIP_RIGHT = $12E
+    ;; The first line to draw in: a word.
+    CLIP_TOP = $130
+    ;; The last line to draw in: a word.
+    CLIP_BOTTOM = $132
+    ;; The size.
+    SIZE = $134
+.endenum
+
+;; What the routine that copies a rectangle of pixels works with, as distances from A6. The first 26 words are also what
+;; the instruction $A007 is given.
+.enum CopyJob
+    ;; The pixels across: a word.
+    ;; Also: B_WD (SALAD87)
+    WIDTH = -76
+    ;; The lines: a word.
+    ;; Also: B_HT (SALAD87)
+    HEIGHT = -74
+    ;; The planes to copy, or that are left: a word.
+    ;; Also: PLANE_CT (SALAD87)
+    PLANES = -72
+    ;; The color for the pixels that are set, whose bits come out one for each plane: a word.
+    ;; Also: FG_COL (SALAD87)
+    FRONT_COLOR = -70
+    ;; The color for the others: a word.
+    ;; Also: BG_COL (SALAD87)
+    BACK_COLOR = -68
+    ;; The rules (<LogicRules>) for the four pairs of a bit of <CopyJob::FRONT_COLOR> and one of <CopyJob::BACK_COLOR>:
+    ;; bytes.
+    ;; Also: OP_TAB (SALAD87)
+    RULES = -66
+    ;; The second of them: a byte.
+    RULE_01 = -65
+    ;; The third: a byte.
+    RULE_10 = -64
+    ;; The fourth: a byte.
+    RULE_11 = -63
+    ;; The first column to copy: a word.
+    ;; Also: S_XMIN (SALAD87)
+    SOURCE_LEFT = -62
+    ;; The first line to copy: a word.
+    ;; Also: S_YMIN (SALAD87)
+    SOURCE_TOP = -60
+    ;; The address of the form to copy from: a long.
+    ;; Also: S_FORM (SALAD87)
+    SOURCE = -58
+    ;; The bytes from a word to the next of the same plane: a word.
+    ;; Also: S_NXWD (SALAD87)
+    SOURCE_STEP = -54
+    ;; The bytes from a line to the next: a word.
+    ;; Also: S_NXLN (SALAD87)
+    SOURCE_BYTES = -52
+    ;; The bytes from a plane to the next: a word.
+    ;; Also: S_NXPL (SALAD87)
+    SOURCE_PLANE = -50
+    ;; The first column to write: a word.
+    ;; Also: D_XMIN (SALAD87)
+    TARGET_LEFT = -48
+    ;; The first line to write: a word.
+    ;; Also: D_YMIN (SALAD87)
+    TARGET_TOP = -46
+    ;; The address of the form to write to: a long.
+    ;; Also: D_FORM (SALAD87)
+    TARGET = -44
+    ;; The bytes from a word to the next of the same plane: a word.
+    ;; Also: D_NXWD (SALAD87)
+    TARGET_STEP = -40
+    ;; The bytes from a line to the next: a word.
+    ;; Also: D_NXLN (SALAD87)
+    TARGET_BYTES = -38
+    ;; The bytes from a plane to the next: a word.
+    ;; Also: D_NXPL (SALAD87)
+    TARGET_PLANE = -36
+    ;; The address of the pattern that masks the source, or 0: a long.
+    ;; Also: P_ADDR (SALAD87)
+    PATTERN = -34
+    ;; The bytes from a line of the pattern to the next: a word.
+    ;; Also: P_NXLN (SALAD87)
+    PATTERN_LINE = -30
+    ;; The bytes from the pattern for a plane to the next: a word.
+    ;; Also: P_NXPL (SALAD87)
+    PATTERN_PLANE = -28
+    ;; The bits that count of the place in the pattern: a word.
+    ;; Also: P_MASK (SALAD87)
+    PATTERN_MASK = -26
+    ;; The target's first line to be written, and then its place in the pattern: a word.
+    PATTERN_PLACE = -24
+    ;; The address of the first word to read of the plane: a long.
+    SOURCE_PLACE = -22
+    ;; The last column to copy: a word.
+    SOURCE_RIGHT = -18
+    ;; The last line to copy: a word.
+    SOURCE_BOTTOM = -16
+    ;; The address of the first word to write of the plane: a long.
+    TARGET_PLACE = -14
+    ;; The last column to write: a word.
+    TARGET_RIGHT = -10
+    ;; The last line to write: a word.
+    TARGET_BOTTOM = -8
+    ;; The words between the first and the last of a line, or -1. <CopyWords> has one less here: a word.
+    MIDDLE_WORDS = -6
+    ;; What leads from the end of a line to the next, in the target: a word.
+    TARGET_SKIP = -4
+    ;; The same in the source: a word.
+    SOURCE_SKIP = -2
+.endenum
+
+;; The entries of the routines from <Logic0> on, as distances from the address in <LogicRoutines>.
+.enum LogicRoutine
+    ;; The entry that takes only what is in the pattern in D7. Each of the entries has one like it two bytes before.
+    PATTERNED = -2
+    ;; The entry for a whole word.
+    MIDDLE = 0
+    ;; The entry for a line's first word.
+    FIRST = 8
+    ;; The entry for a line's last word.
+    LAST = $16
+.endenum
+
+;; What <BlitText> works with, as distances from A4.
+.enum TextJob
+    ;; What the character's thickness still adds to its width: a word.
+    THICKNESS = -46
+    ;; The column of the character on the screen: a word.
+    SCREEN_X = -44
+    ;; Its line: a word.
+    SCREEN_Y = -42
+    ;; Not 0 when a part of the character is outside of the rectangle to draw in: a word.
+    IS_CUT = -40
+    ;; The lines that are cut off, at the top and at the bottom together: a word.
+    CUT_LINES = -38
+    ;; The columns that are cut off, at both sides together: a word.
+    CUT_COLUMNS = -36
+    ;; The lines that are cut off at the top: a word.
+    CUT_TOP = -34
+    ;; The columns that are cut off at the left: a word.
+    CUT_LEFT = -32
+    ;; The height after scaling: a word.
+    SCALED_HEIGHT = -30
+    ;; The width after scaling: a word.
+    SCALED_WIDTH = -28
+    ;; <ScaleSum> for the next character: a word.
+    NEXT_SCALE_SUM = -26
+    ;; How to draw, as <WriteMode>: a word.
+    MODE = -24
+    ;; The bytes from <EffectBuffer>'s address to the buffer that is free: a word.
+    BUFFER = -22
+    ;; Where <SkewText> goes on, as a distance from <SkewNarrow>: a word.
+    SKEW_ROUTINE = -20
+    ;; The inverted pattern for slanted text, or 0: a word.
+    SKEW_MASK = -18
+    ;; The inverted pattern for light text, or 0: a word.
+    LIGHT_MASK = -16
+    ;; The background's color: a word.
+    BACK_COLOR = -14
+    ;; The text's color: a word.
+    FRONT_COLOR = -12
+    ;; The planes to draw in: a word.
+    PLANES = -10
+    ;; The character's lines: a word.
+    LINES = -8
+    ;; The bytes from a word of the last plane back to the first's: a word.
+    PLANES_BACK = -6
+    ;; The bytes from a line to the next, where the character goes: a word.
+    TARGET_BYTES = -4
+    ;; The bytes from a line to the next, where it comes from: a word.
+    SOURCE_BYTES = -2
+.endenum
+
+;; What <DrawText> works with, as distances from A5. Its routines are kept as distances from <DrawOneWord>.
+.enum PlainTextJob
+    ;; <ScaleSum> for the next character: a word.
+    NEXT_SCALE_SUM = -84
+    ;; 1 when the height and the width have changed places: a word.
+    IS_ON_ITS_SIDE = -82
+    ;; The height after scaling: a word.
+    SCALED_HEIGHT = -80
+    ;; The width after scaling: a word.
+    SCALED_WIDTH = -78
+    ;; The bytes from a word to the next of the same plane: a word.
+    TARGET_STEP = -76
+    ;; The planes that are left: a word.
+    PLANES = -74
+    ;; The background's color: a word.
+    BACK_COLOR = -72
+    ;; The text's color: a word.
+    FRONT_COLOR = -70
+    ;; What thick text carries over into the next word: a word.
+    THICK_REST = -68
+    ;; The pattern for slanted text: a word.
+    SKEW_MASK = -66
+    ;; The pattern for light text: a word.
+    LIGHT_MASK = -64
+    ;; What thick text is wider by: a word.
+    THICKNESS = -62
+    ;; The routine after <LightenMiddle>: a word.
+    MIDDLE_AFTER_LIGHT = -60
+    ;; The routine after <ThickenMiddle>: a word.
+    MIDDLE_AFTER_THICK = -58
+    ;; The routine for a word between the first and the last: a word.
+    MIDDLE_ROUTINE = -56
+    ;; The routine after <LightenEdge>: a word.
+    EDGE_AFTER_LIGHT = -54
+    ;; The routine after <ThickenEdge>: a word.
+    EDGE_AFTER_THICK = -52
+    ;; The routine after <SkewFirst>: a word.
+    FIRST_AFTER_SKEW = -50
+    ;; The routine after <LightenFirst>: a word.
+    FIRST_AFTER_LIGHT = -48
+    ;; The routine after <ThickenFirst>: a word.
+    FIRST_AFTER_THICK = -46
+    ;; The routine for the first and the last word of a line that <DrawWordsLeft> or <DrawWordsRight> draws: a word.
+    EDGE_ROUTINE = -44
+    ;; The routine for the first word of a line that <DrawOneWord> or <DrawTwoWords> draws: a word.
+    FIRST_ROUTINE = -42
+    ;; The routine for the second of two words: a word.
+    SECOND_ROUTINE = -40
+    ;; The routine that draws the lines: a word.
+    LINE_ROUTINE = -38
+    ;; How far the character moves to the right, or with bit 15 set to the left: a word.
+    SHIFT = -36
+    ;; The bits of a word that come from the source's word before: a word.
+    SHIFT_MASK = -34
+    ;; The bits of the first word that the character covers: a word.
+    FIRST_MASK = -32
+    ;; The bits of the last word that the character covers: a word.
+    LAST_MASK = -30
+    ;; The bits of a word up to the place <PlainTextJob::THICKNESS> columns before the end, where the character ended
+    ;; before it became thicker, unless it goes straight to the screen in a font whose characters are all equally wide:
+    ;; a word.
+    THICK_MASK = -28
+    ;; The words of a line up to the one that <PlainTextJob::THICK_MASK> is for, and one more, as the first counts
+    ;; twice: a byte.
+    LINE_WORDS = -26
+    ;; How many of them are left: a byte.
+    WORDS_LEFT = -25
+    ;; The words between the first and the last: a word.
+    MIDDLE_WORDS = -24
+    ;; The column in the first word that is written: a word.
+    TARGET_BIT = -22
+    ;; The column in the first word that is read: a word.
+    SOURCE_BIT = -20
+    ;; The character's lines: a word.
+    LINES = -18
+    ;; The character's columns: a word.
+    COLUMNS = -16
+    ;; The bytes from a line to the next, where the character goes: a word.
+    TARGET_BYTES = -14
+    ;; The bytes from a line to the next, where it comes from: a word.
+    SOURCE_BYTES = -12
+    ;; The address of the picture that the character comes from: a long.
+    SOURCE = -6
+    ;; The bytes from <EffectBuffer>'s address to the buffer that is free: a word.
+    BUFFER = -2
+.endenum
+
+;; How the VDI combines what it draws with the screen, as <WriteMode> has it. The program's numbers are one higher.
+.enum WriteModes
+    ;; The pattern's set bits get the color, and the others the background.
+    REPLACE = 0
+    ;; The pattern's set bits get the color, and the others stay.
+    TRANSPARENT = 1
+    ;; The pattern's set bits are inverted.
+    INVERT = 2
+    ;; The pattern's clear bits get the color, and the others stay.
+    REVERSE_TRANSPARENT = 3
+.endenum
+
+;; The 16 ways to combine the bits of a source and a target, by the blitter's numbers, which the VDI uses too.
+.enum LogicRules
+    ;; 0.
+    CLEAR = 0
+    ;; Source and target.
+    AND = 1
+    ;; Source and inverted target.
+    AND_INVERTED_TARGET = 2
+    ;; The source.
+    COPY = 3
+    ;; Inverted source and target.
+    ERASE = 4
+    ;; The target.
+    KEEP = 5
+    ;; Source or target, not both.
+    XOR = 6
+    ;; Source or target.
+    OR = 7
+    ;; Neither of the two.
+    NOR = 8
+    ;; Both or neither.
+    EQUAL = 9
+    ;; The inverted target.
+    INVERT = $A
+    ;; Source or inverted target.
+    OR_INVERTED_TARGET = $B
+    ;; The inverted source.
+    COPY_INVERTED = $C
+    ;; Inverted source or target.
+    OR_INVERTED = $D
+    ;; Not both.
+    NAND = $E
+    ;; 1.
+    SET = $F
+.endenum
+
+;; The numbers of <TextFlags>'s bits.
+.enum TextFlag
+    ;; The text cursor blinks.
+    BLINKS = 0
+    ;; The text cursor is on the screen now.
+    IS_DRAWN = 1
+    ;; A character after the last column goes to the next row.
+    WRAPS = 3
+    ;; Characters have the color and the background exchanged.
+    IS_REVERSED = 4
+    ;; ESC j has kept the text cursor's place.
+    HAS_SAVED = 5
+.endenum
+
+;; Where the place of a text is across it.
+.enum TextAlign
+    ;; At its left end.
+    LEFT = 0
+    ;; In its middle.
+    CENTER = 1
+    ;; At its right end.
+    RIGHT = 2
+.endenum
+
+;; How an input device answers.
+.enum InputMode
+    ;; It waits for an answer.
+    REQUEST = 0
+    ;; It answers with what is there.
+    SAMPLE = 1
+.endenum
+
+;; The numbers of the bits in <TextEffects>.
+.enum TextEffect
+    ;; Thick.
+    THICK = 0
+    ;; Light.
+    LIGHT = 1
+    ;; Slanted.
+    SKEWED = 2
+    ;; Underlined.
+    UNDERLINED = 3
+    ;; Outlined.
+    OUTLINED = 4
+.endenum
+
+;; The numbers of the bits in <FontHeader::FLAGS>'s low byte.
+.enum FontFlag
+    ;; The font to start with.
+    IS_DEFAULT = 0
+    ;; <FontHeader::OFFSETS> has a table.
+    HAS_OFFSETS = 1
+    ;; The words of the picture have their high byte first.
+    IS_MOTOROLA = 2
+    ;; All characters are equally wide.
+    IS_MONOSPACED = 3
+.endenum
+
+;; What <Workstation::FILL_KIND> says to fill with.
+.enum FillKind
+    ;; The background.
+    HOLLOW = 0
+    ;; The color.
+    SOLID = 1
+    ;; One of 24 patterns.
+    PATTERN = 2
+    ;; One of 12 hatchings.
+    HATCH = 3
+    ;; The program's own pattern.
+    OWN = 4
+.endenum
+
+;; How lines start and end. <Workstation::LINE_START> and <Workstation::LINE_END> have these, and the ends of wide lines
+;; are round whenever they end in anything but <LineEnd::SQUARE>.
+.enum LineEnd
+    ;; At the point.
+    SQUARE = 0
+    ;; With an arrow, whose point is the place.
+    ARROW = 1
+    ;; Round.
+    ROUND = 2
+.endenum
+
+;; The words that `vro_cpyfm` and `vrt_cpyfm` are given.
+.enum CopyChoice
+    ;; How to combine the source and the target, or how to draw: a word.
+    RULE = 0
+    ;; `vrt_cpyfm`: the color for the pixels that are set: a word.
+    FRONT_COLOR = 2
+    ;; `vrt_cpyfm`: the color for the others: a word.
+    BACK_COLOR = 4
+    ;; The size.
+    SIZE = 6
+.endenum
+
+;; The points that they are given.
+.enum CopyCorners
+    ;; The first column to copy: a word.
+    SOURCE_LEFT = 0
+    ;; The first line to copy: a word.
+    SOURCE_TOP = 2
+    ;; The last column to copy: a word.
+    SOURCE_RIGHT = 4
+    ;; The last line to copy: a word.
+    SOURCE_BOTTOM = 6
+    ;; The first column to write: a word.
+    TARGET_LEFT = 8
+    ;; The first line to write: a word.
+    TARGET_TOP = $A
+    ;; The last column to write: a word.
+    TARGET_RIGHT = $C
+    ;; The last line to write: a word.
+    TARGET_BOTTOM = $E
+    ;; The size.
+    SIZE = $10
+.endenum

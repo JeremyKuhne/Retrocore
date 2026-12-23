@@ -1077,3 +1077,128 @@ RANDOM_BITS = $00FFFFFF
 
 ;; The bits of a key in <KeyQueue> without the shift keys' state.
 KEY_WITHOUT_SHIFT = $00FFFFFF
+
+; The VDI.
+
+;; The most points that a VDI call works on.
+MOST_POINTS = $0200
+
+;; The handle of <FirstWorkstation>.
+SCREEN_HANDLE = 1
+
+;; 22.5 degrees, in tenths.
+ANGLE_22_5 = $E1
+
+;; 45 degrees.
+ANGLE_45 = $01C2
+
+;; 67.5 degrees.
+ANGLE_67_5 = $02A3
+
+;; 90 degrees.
+ANGLE_90 = $0384
+
+;; 180 degrees.
+ANGLE_180 = $0708
+
+;; 270 degrees.
+ANGLE_270 = $0A8C
+
+;; 360 degrees.
+ANGLE_360 = $0E10
+
+;; What <GetSine> answers for 1.
+WHOLE = $7FFF
+
+;; The number of a word's last pixel, and the bits of a column that are its place in the word.
+LAST_PIXEL = $0F
+
+;; <ScaleStep> for text of twice the size.
+DOUBLE_SIZE = $FFFF
+
+;; The words that the contour fill's queue may have.
+QUEUE_WORDS = $0780
+
+;; What <FillQueue> has as the line of a free place.
+QUEUE_FREE = $FFFF
+
+;; <FillLine>: the bit that says which way the fill goes from this piece, down when it is set.
+COMES_FROM_ABOVE = $8000
+
+;; <BlitterControl>: starts the blitter, and is set while it works.
+BLITTER_BUSY = $80
+
+;; <BlitterControl> with <BLITTER_BUSY>, and the skew 0 in <BlitterSkew>.
+BLITTER_GO = $8000
+
+;; The escape function that moves the text screen down.
+ESCAPE_SET_OFFSET = $65
+
+;; The escape function that gives the text screen a font.
+ESCAPE_SET_FONT = $66
+
+;; The XBIOS's call `Scrdmp`.
+SCREEN_DUMP_CALL = $14
+
+;; <BlitterSkew>: a word more is read at the start of each line.
+BLITTER_READ_AHEAD = $80
+
+;; <BlitterControl>: the blitter keeps the bus until it is done.
+BLITTER_KEEPS_BUS = $4000
+
+;; The XBIOS's call `Initmous`.
+START_MOUSE_CALL = 0
+
+;; The XBIOS's call `Logbase`.
+SCREEN_ADDRESS_CALL = 3
+
+;; The XBIOS's call `Getrez`.
+GET_RESOLUTION_CALL = 4
+
+;; The XBIOS's call `Setscreen`.
+SET_SCREEN_CALL = 5
+
+;; The XBIOS's call `Setpalette`.
+SET_PALETTE_CALL = 6
+
+;; The XBIOS's call `Setcolor`.
+SET_COLOR_CALL = 7
+
+;; The BIOS call `Tickcal`.
+BIOS_TICK_LENGTH = 6
+
+;; The status register's bits for the interrupt level 7, which keep all of the ST's interrupts out.
+HIGHEST_LEVEL = $0700
+
+;; The extend flag among the condition codes. Set before `roxr`, it puts a 1 into the highest bit.
+EXTEND_FLAG = $10
+
+;; The bit of <PlainTextJob::SHIFT> for pixels that move to the left.
+MOVES_LEFT = $8000
+
+;; <WriteMode> for <LogicRules::CLEAR>. The other rules follow, so that text can also be drawn by any of them.
+LOGIC_MODES = 4
+
+;; The values of <PatternMask> with which a pattern repeats within 16 lines, as the numbers of bits: 0, 1, 3, 7 and 15.
+SHORT_PATTERNS = $808B
+
+;; <BlitterSkew>: the last word of each line of the source isn't read.
+BLITTER_SKIPS_LAST = $40
+
+;; The bit of a word's first pixel.
+FIRST_PIXEL = $8000
+
+;; <MouseState>: the bit that is set when the mouse has moved.
+MOUSE_MOVED = 5
+
+;; <PointerSaveState>: the bit that is set when <PointerSave> holds a piece of the screen.
+POINTER_IS_SAVED = 0
+
+;; <PointerSaveState>: the bit that is set when that is a long wide instead of a word.
+POINTER_IS_WIDE = 1
+
+;; The bit of <CopyRaster>'s rule that has the pattern mask the source.
+PATTERN_RULE = 4
+
+;; Of a color's 1000, what the palette's levels are apart.
+COLOR_STEP = $8F

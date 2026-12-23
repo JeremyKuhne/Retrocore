@@ -36,6 +36,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | IKBD85 | Intelligent Keyboard (ikbd) Protocol | February 1985 | Atari | <https://archive.org/details/rearc_atari-st-e-tt-toolkit-b1-52-intelligent-keyboard-ikbd-protocol-1985-02-26> |
 | HITCHHIKER90 | A Hitchhiker's Guide to the BIOS | March 1990 | Atari | <https://archive.org/details/rearc_atari-st-e-tt-toolkit-b1-30-a-hitchhikers-guide-to-the-bios-1990-03-05> |
 | GEMDOS90 | GEMDOS Reference Manual | March 1990 | Atari | <https://archive.org/details/rearc_atari-st-e-tt-toolkit-b1-20-atari-gemdos-reference-manual-1990-03-07> |
+| SALAD87 | S.A.L.A.D., Still Another Line A Document | December 1987 | Atari | <https://archive.org/details/rearc_atari-st-e-tt-toolkit-b1-31-still-another-line-a-document-salad-1987-12-17> |
+| COMPENDIUM92 | The Atari Compendium | 1992 | Scott Sanders | <https://archive.org/details/Atari_Compendium_-_Scott_Sanders> |
 | LBRM84 | Lisa Boot ROM Manual, version 1.3, for the boot ROM 341-0175-H | February 1984 | Apple Computer | <https://archive.org/details/bitsavers_applelisaL3Feb84_1653564> |
 | LHRM83 | Lisa Hardware Reference Manual | May 1983 | Apple Computer | <https://archive.org/details/Lisa_Hardware_Reference_Manual_1983-05-31_Apple> |
 | INSIDEMAC2 | Inside Macintosh, Volume II | 1984 | Apple Computer | <https://bitsavers.trailing-edge.com/pdf/apple/mac/> |

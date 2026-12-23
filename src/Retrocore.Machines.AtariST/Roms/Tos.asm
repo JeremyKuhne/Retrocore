@@ -1,8 +1,9 @@
 ; retrocore: style=strict
 ;; TOS 1.04 ($FC0000-$FEFFFF)
 ;;
-;; The operating system of the ST, the Mega ST and the STacy, from 1989, in 192 KB of ROM. The source has its first two
-;; parts so far, up to $FCA292: the BIOS with the XBIOS, and GEMDOS. The VDI, the AES and the Desktop come after them.
+;; The operating system of the ST, the Mega ST and the STacy, from 1989, in 192 KB of ROM. The source has its first
+;; three parts so far, up to $FD3B34: the BIOS with the XBIOS, GEMDOS, and the VDI. The AES and the Desktop come after
+;; them.
 ;;
 ;; <Restart> sets up the hardware and finds out how much memory there is, unless it is a reset that has left all that as
 ;; it was. Then <SetUpSystem> prepares the system's variables, the ports and the drives, runs what a cartridge or a boot
@@ -15,7 +16,12 @@
 ;; - `trap #14`, the XBIOS (<XbiosTrap>): what is particular to this hardware.
 ;; - `trap #1`, GEMDOS (<GemdosTrap>): files, directories, memory and programs. Below it, it uses the BIOS, and
 ;;   of the XBIOS only `Settime`.
-;; - `trap #2`, GEM: the VDI and the AES.
+;; - `trap #2`, GEM: the VDI and the AES. <VdiTrap> runs the VDI, whose functions (<RunVdi>) draw for a workstation.
+;;   They have their arguments in arrays, whose addresses are in a block that D1 points to.
+;; - The instructions $A000 to $A00F, the line-A routines (<LineATrap>): what the VDI draws with, for programs too.
+;;
+;; The VDI has two sets of routines that draw, one with the blitter and one without it, and <SetBlitterUse> chooses. Its
+;; functions are compiled C and its drawing is assembly, and they share the variables below and above <ScreenPlanes>.
 ;;
 ;; The BIOS is in part assembly, which keeps 0 in A5 to reach the system's variables with short operands, and in part
 ;; compiled C, as is nearly all of GEMDOS. The C's routines have their arguments on the stack, the last one often in
@@ -58,3 +64,21 @@
 .include "Tos.Programs.asm"
 .include "Tos.Blocks.asm"
 .include "Tos.Gemdos.asm"
+
+; The VDI.
+.include "Tos.Screen.asm"
+.include "Tos.Lines.asm"
+.include "Tos.Input.asm"
+.include "Tos.Settings.asm"
+.include "Tos.Shapes.asm"
+.include "Tos.Workstations.asm"
+.include "Tos.Text.asm"
+.include "Tos.BlitText.asm"
+.include "Tos.Pixels.asm"
+.include "Tos.Pointer.asm"
+.include "Tos.Copy.asm"
+.include "Tos.Contour.asm"
+.include "Tos.Colors.asm"
+.include "Tos.PlainCopy.asm"
+.include "Tos.PlainShapes.asm"
+.include "Tos.PlainText.asm"

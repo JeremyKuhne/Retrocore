@@ -3,36 +3,6 @@
 ;;
 ;; Addresses in the part of the ROM that has no source here yet. Each goes as its part arrives.
 
-;; Shows a character on the screen, control characters too.
-WriteRawCharacter = $FCA2FE
-
-;; Writes a character to the screen, and acts on control characters.
-WriteScreenCharacter = $FCA30A
-
-;; Changes the cursor in its time.
-BlinkCursor = $FCA694
-
-;; The XBIOS call `Cursconf`.
-SetCursor = $FCA6C6
-
-;; The VDI.
-VdiTrap = $FCAAC6
-
-;; The VDI's lowest part, which programs call with the instructions that start with %1010.
-LineATrap = $FCAB3C
-
-;; Prepares the screen for text in its resolution.
-StartScreenText = $FCB4C8
-
-;; Prepares the VDI's lowest part to draw, at the start always without the blitter.
-StartDrawing = $FCB552
-
-;; Has the VDI draw with the blitter or without it.
-SetBlitterUse = $FCB5AA
-
-;; Tells which of the two it is.
-GetBlitterUse = $FCB5D2
-
 ;; The AES's block, which `os_magic` leads to: where its memory ends and where it starts.
 GemBlock = $FE81FE
 
@@ -95,3 +65,100 @@ PrinterName = $FE87E0
 
 ;; `prn:`.
 LowerPrinterName = $FE87E5
+
+;; The smallest of the VDI's three fonts, with characters of 6 by 6 dots: its header (<FontHeader>).
+Font6x6 = $FE87EA
+
+;; The header of the font for 200 lines, with characters of 8 by 8 dots.
+Font8x8 = $FE8EC6
+
+;; The header of the font for 400 lines, with characters of 8 by 16 dots.
+Font8x16 = $FEA922
+
+;; The most points in a call, a word: 512. It is copied to <DeviceMostPoints>.
+MostPoints = $FEA97C
+
+;; The lines' first word, solid, and with it the patterns of the six line styles. Words, the first dot in bit 15.
+LineStyles = $FEA97E
+
+;; What a workstation has as its own fill pattern until the program sets one: 16 words.
+OwnPatternAtFirst = $FEA98C
+
+;; The number of lines less 1 of each of the <LaterPatterns>, a word.
+LaterPatternsMask = $FEA9AC
+
+;; The fill patterns from 8 on, of 8 words each.
+LaterPatterns = $FEA9AE
+
+;; The number of lines less 1 of each of the <FirstPatterns>, a word.
+FirstPatternsMask = $FEAAAE
+
+;; The eight shades that come first among the fill patterns, of 4 words each.
+FirstPatterns = $FEAAB0
+
+;; The number of lines less 1 of each of the <FirstHatches>, a word.
+FirstHatchesMask = $FEAAF0
+
+;; The first six hatches, of 8 words each.
+FirstHatches = $FEAAF2
+
+;; The number of lines less 1 of each of the <LaterHatches>, a word.
+LaterHatchesMask = $FEAB52
+
+;; The other six hatches, of 16 words each.
+LaterHatches = $FEAB54
+
+;; The pattern of a hollow shape, a word of 0.
+HollowPattern = $FEAC14
+
+;; The pattern of a solid one, a word of ones.
+SolidPattern = $FEAC16
+
+;; For 1 to 4 planes, the bits of a color's number. Words.
+PlaneMasks = $FEAC18
+
+;; What <DeviceTable> starts out with: 45 words, for the low resolution.
+DeviceTableAtFirst = $FEAC20
+
+;; What <DeviceSizes> starts out with: 12 words.
+DeviceSizesAtFirst = $FEAC7A
+
+;; What <DeviceDetails> starts out with: 45 words.
+DeviceDetailsAtFirst = $FEAC92
+
+;; For each color of a program, its number on the screen, whose bits are the planes'. Words.
+ColorNumbers = $FEAD74
+
+;; The way back: for each number on the screen, the program's color. Words.
+ProgramColors = $FEAD94
+
+;; The routines of the VDI's functions from 1 on: longs.
+LowVdiCalls = $FEADB4
+
+;; The routines of the functions from 100 on: longs.
+HighVdiCalls = $FEAE50
+
+;; The sine of each degree from 0 to 90 and one more, 32,767 standing for 1: words.
+SineTable = $FEAED0
+
+;; The parts of <GetSine> for the quarters of the circle: longs.
+AngleParts = $FEAF88
+
+;; The parts of <SetInputMode> for the devices 0 to 4: longs.
+InputModeParts = $FEAF9C
+
+;; The parts of <GetInputMode> for them.
+InputModeAnswers = $FEAFB0
+
+;; For each kind of marker, the address of its lines: longs. A list starts with the number of lines, and each line with
+;; the number of its points.
+MarkerLists = $FEAFC4
+
+;; The parts of <DrawShape> for the shapes 1 to 10: longs.
+ShapeParts = $FEAFDC
+
+;; The parts of <ChoosePattern> for each <FillKind>: longs.
+PatternParts = $FEB004
+
+;; The parts of <DrawTextCall> for the places of the line in the characters, 0 to 5: longs.
+LineParts = $FEB018

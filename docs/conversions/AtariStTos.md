@@ -1,8 +1,8 @@
 # TOS 1.04: conversion log
 
 `src/Retrocore.Machines.AtariST/Roms/Tos.asm` and the `Tos.*.asm` it includes: the operating system of the ST, the Mega
-ST and the STacy from 1989, MAME's `tos104.bin` (`$FC0000`-`$FEFFFF`), 192 KB. The source has its first 41,618 bytes so
-far, up to `$FCA292`, the BIOS with the XBIOS, and GEMDOS. It assembles byte for byte to them.
+ST and the STacy from 1989, MAME's `tos104.bin` (`$FC0000`-`$FEFFFF`), 192 KB. The source has its first 80,692 bytes so
+far, up to `$FD3B34`: the BIOS with the XBIOS, GEMDOS, and the VDI. It assembles byte for byte to them.
 
 | Module | What it has | Addresses |
 | --- | --- | --- |
@@ -22,12 +22,29 @@ far, up to `$FCA292`, the BIOS with the XBIOS, and GEMDOS. It assembles byte for
 | `Tos.Programs.asm` | Starting and ending programs | `$FC809E` to `$FC8917` |
 | `Tos.Blocks.asm` | The memory for programs, and GEMDOS's own | `$FC8918` to `$FC91AF` |
 | `Tos.Gemdos.asm` | GEMDOS's trap, start and time | `$FC91B0` to `$FCA291` |
+| `Tos.Screen.asm` | The text screen, with the VT52's sequences | `$FCA292` to `$FCAAC5` |
+| `Tos.Lines.asm` | The way into the VDI and the line-A routines, and lines | `$FCAAC6` to `$FCB215` |
+| `Tos.Input.asm` | The screen, the timer and the mouse for a workstation, and the choice of the blitter | `$FCB216` to `$FCB629` |
+| `Tos.Settings.asm` | The VDI's functions by number, and its settings | `$FCB62A` to `$FCCA69` |
+| `Tos.Shapes.asm` | Polygons, rounded rectangles, arcs, wide lines and arrows | `$FCCA6A` to `$FCDFBF` |
+| `Tos.Workstations.asm` | Opening and closing workstations | `$FCDFC0` to `$FCE313` |
+| `Tos.Text.asm` | The VDI's functions for text and fonts | `$FCE314` to `$FCF9D3` |
+| `Tos.BlitText.asm` | Characters with their effects, with the blitter | `$FCF9D4` to `$FD04E1` |
+| `Tos.Pixels.asm` | Fast text, single pixels and rectangles | `$FD04E2` to `$FD099F` |
+| `Tos.Pointer.asm` | The mouse pointer | `$FD09A0` to `$FD0F55` |
+| `Tos.Copy.asm` | Copying rectangles, with the blitter | `$FD0F56` to `$FD14E3` |
+| `Tos.Contour.asm` | The contour fill | `$FD14E4` to `$FD1BD9` |
+| `Tos.Colors.asm` | The palette, and forms for the screen | `$FD1BDA` to `$FD1E33` |
+| `Tos.PlainCopy.asm` | Copying rectangles without the blitter | `$FD1E34` to `$FD2561` |
+| `Tos.PlainShapes.asm` | The screen's text, rectangles and lines without the blitter | `$FD2562` to `$FD2BF1` |
+| `Tos.PlainText.asm` | Characters with their effects without the blitter | `$FD2BF2` to `$FD3B33` |
 | `Tos.Equates.asm`, `Tos.Types.asm`, `Tos.Memory.asm` | The constants, the layouts of the records and the variables | |
 | `Tos.Later.asm` | The names of what is still to come, for the parts that use it | |
 
-`Hardware.asm` has the chips' registers, what the processor needs, and the values that the boot ROM's source and this one
-share. What is to come: the VDI up to `$FD3B33`, the AES and the Desktop up to `$FE81FD`, and the data after that, some of
-which belongs to the first two parts: the printers' codes, the keyboard's tables, and GEMDOS's tables and texts.
+`Hardware.asm` has the chips' registers, what the processor needs, and the values that the boot ROM's source and this
+one share. What is to come: the AES and the Desktop up to `$FE81FD`, and the data after that, some of which belongs to
+the parts that are done: the printers' codes, the keyboard's tables, GEMDOS's tables and texts, and the VDI's fonts,
+patterns and tables.
 
 ## Sources and citations
 
@@ -35,10 +52,13 @@ which belongs to the first two parts: the printers' codes, the keyboard's tables
   the lists of the memory for programs and of the sector buffers, the boot sector and the cartridge's header.
 - **GEMDOS90**: GEMDOS's calls, a program's base page and file, the disk's parameter block.
 - **IKBD85**: the commands sent to the keyboard, and its reports.
+- **SALAD87**: the line-A instructions with their variables, the font's header, and the pointer's form.
+- **COMPENDIUM92**, a secondary source: the VDI's functions, by the names that Digital Research's C library has for
+  them, and two variables of the screen's text.
 - The chips' registers are those of the plan's documents ([AtariST.md](../backlog/AtariST.md)), as the machine's own
   classes have them.
-- No listing or disassembly of TOS by anyone else was read, and none of the sources that Digital Research's successors published, nor
-  EmuTOS's or another emulator's. The names without a document are the SDK's own.
+- No listing or disassembly of TOS by anyone else was read, and none of the sources that Digital Research's successors
+  published, nor EmuTOS's or another emulator's. The names without a document are the SDK's own.
 
 ## How it was done
 

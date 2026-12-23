@@ -360,7 +360,7 @@ CharacterRoutines:
     Long WriteScreenCharacter
     Long MidiOutput
     Long KeyboardOutput
-    Long WriteRawCharacter
+    Long WriteScreenRaw
     Long DoNothing
     Long DoNothing
 
@@ -989,7 +989,7 @@ Bomb:
     ori #INTERRUPT_BITS,sr
     movea.l [BusErrorVector,a0],a1
     move.l #NoBlitter,[BusErrorVector,a0]
-    tst.w [-$7600,a0]
+    tst.w [BlitterHalftone - ADDRESSES,a0]
     moveq #2,d0
     NoBlitter:
     move.l a1,[BusErrorVector,a0]

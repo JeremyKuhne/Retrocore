@@ -54,11 +54,14 @@ internal sealed class HexView : Control
     /// </summary>
     internal static readonly StyledProperty<IBrush?> CaretProperty = AvaloniaProperty.Register<HexView, IBrush?>(nameof(CaretBrush));
 
-    private const double TextSize = 13;
+    /// <summary>
+    ///  The text's size.
+    /// </summary>
+    internal const double TextSize = 13;
+
     private const double Edge = 12;
 
     private readonly ByteDocument _document;
-    private readonly long _first;
     private readonly bool _isApple;
     private readonly Typeface _typeface;
     private readonly Size _cell;
@@ -93,7 +96,7 @@ internal sealed class HexView : Control
     internal HexView(ByteDocument document, long first, bool isApple, FontFamily font)
     {
         _document = document;
-        _first = first;
+        First = first;
         _isApple = isApple;
         _typeface = new Typeface(font);
         FormattedText text = Line("0", brush: null);
@@ -176,8 +179,27 @@ internal sealed class HexView : Control
     /// </summary>
     internal int RowsShown => Math.Max(1, (int)(Bounds.Height / _cell.Height));
 
+    /// <summary>
+    ///  Gets or sets the first byte's address.
+    /// </summary>
+    internal long First
+    {
+        get;
+        set
+        {
+            if (field == value) { return; }
+            field = value;
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    ///  Gets the width that a row takes.
+    /// </summary>
+    internal double RowWidth => CharacterAt(RowLength) + Edge;
+
     // An address has eight digits once the bytes go past the first 64K.
-    private int Digits => _first >= 0 && _first + _document.Length > 0x10000 ? 8 : 4;
+    private int Digits => First >= 0 && First + _document.Length > 0x10000 ? 8 : 4;
 
     /// <summary>
     ///  Keeps the caret and the selection within the bytes, as they were stored and can be fewer.
@@ -216,6 +238,39 @@ internal sealed class HexView : Control
     }
 
     /// <summary>
+    ///  Gives the offset of the byte that is shown with an address.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>Its offset, or null when there is none.</returns>
+    internal int? OffsetOf(long address)
+    {
+        if (Digits == 4 && address > 0xFFFF) { return null; }
+        long offset = (address - First) & (Digits == 4 ? 0xFFFF : 0xFFFFFFFF);
+        return offset < _document.Length ? (int)offset : null;
+    }
+
+    /// <summary>
+    ///  Puts bytes over all the selected ones, over and over.
+    /// </summary>
+    /// <param name="bytes">The bytes.</param>
+    /// <param name="isText">
+    ///  Whether they are characters, whose top bits can be as those of the bytes they replace.
+    /// </param>
+    internal void Fill(byte[] bytes, bool isText)
+    {
+        if (IsReadOnly || bytes.Length == 0 || SelectionLength == 0) { return; }
+        (int start, int length) = (SelectionStart, SelectionLength);
+        byte[] filled = _document.Bytes.Slice(start, length).ToArray();
+        for (int index = 0; index < length; index++)
+        {
+            int kept = isText && _isApple ? filled[index] & 0x80 : 0;
+            filled[index] = (byte)(bytes[index % bytes.Length] | kept);
+        }
+
+        if (_document.Replace(start, length, filled)) { Select(start, length); }
+    }
+
+    /// <summary>
     ///  Types characters, as the keyboard does.
     /// </summary>
     /// <param name="text">The characters.</param>
@@ -249,7 +304,7 @@ internal sealed class HexView : Control
                 DrawPlace(context, start + index, index, y);
             }
 
-            long address = (_first + start) & (Digits == 4 ? 0xFFFF : 0xFFFFFFFF);
+            long address = (First + start) & (Digits == 4 ? 0xFFFF : 0xFFFFFFFF);
             context.DrawText(Line(address.ToString($"X{Digits}", CultureInfo.InvariantCulture), Dim), new Point(Edge, y));
             for (int index = 0; index < bytes.Length; index++)
             {

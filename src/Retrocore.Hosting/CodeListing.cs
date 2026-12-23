@@ -112,7 +112,7 @@ internal static class CodeListing
         IReadOnlySet<int> starts)
     {
         (InstructionSet set, string name) = Processor(fileSystem, file);
-        (List<LoadedBlock> blocks, int? entry) = Blocks(fileSystem, file, contents);
+        (List<LoadedBlock> blocks, int? entry) = Blocks(fileSystem, FilePreview.AsEdited(fileSystem, file, contents), contents);
         return (All(), address =>
         {
             foreach (LoadedBlock block in blocks)
@@ -147,7 +147,8 @@ internal static class CodeListing
                         int here = Math.Min(at + size - each, before + run[piece].Length - each);
                         DisassembledInstruction? shown = each == at ? decoded : null;
                         string text = shown?.ToString() ?? Data(contents.AsSpan(offset, here), isWide);
-                        yield return new(offset, here, text, shown);
+                        int address = (run[0].Address + each) & (isWide ? 0xFF_FFFF : 0xFFFF);
+                        yield return new(offset, here, text, shown, address);
                         each += here;
                         next = offset + here;
                     }
@@ -173,7 +174,71 @@ internal static class CodeListing
             }
         }
 
-        CodeLine Plain(int offset) => new(offset, Size: 1, Data(contents.AsSpan(offset, 1), isWide: false), Instruction: null);
+        CodeLine Plain(int offset) => new(offset, Size: 1, Data(contents.AsSpan(offset, 1), isWide: false), Instruction: null, Address: null);
+    }
+
+    /// <summary>
+    ///  Finds the nearest instruction of a kind from a place on, and then around from the other end.
+    /// </summary>
+    /// <param name="lines">The file's lines, as <see cref="Lines"/> gives them.</param>
+    /// <param name="length">How many bytes the file has.</param>
+    /// <param name="pattern">The instruction to find.</param>
+    /// <param name="from">The place in the file to start at.</param>
+    /// <param name="backward">Whether to look before it rather than after.</param>
+    /// <returns>Its line, or <see langword="null"/> when there is none.</returns>
+    internal static CodeLine? Find(IEnumerable<CodeLine> lines, int length, InstructionPattern pattern, int from, bool backward = false)
+    {
+        CodeLine? nearest = null;
+        int distance = int.MaxValue;
+        foreach (CodeLine line in lines)
+        {
+            // How far it is from there, around the ends.
+            int away = backward ? from - line.Offset : line.Offset - from;
+            if (away < 0) { away += length; }
+            if (line.Instruction is null || away >= distance || !pattern.IsMatch(line.Text)) { continue; }
+            nearest = line;
+            distance = away;
+        }
+
+        return nearest;
+    }
+
+    /// <summary>
+    ///  Finds the line that shows a byte.
+    /// </summary>
+    /// <param name="lines">The file's lines, as <see cref="Lines"/> gives them.</param>
+    /// <param name="offset">The byte's place in the file.</param>
+    /// <returns>The line's index, the last one's for a place past them, or -1 when there are none.</returns>
+    internal static int LineAt(IReadOnlyList<CodeLine> lines, int offset)
+    {
+        int low = 0;
+        int high = lines.Count - 1;
+        while (low < high)
+        {
+            int middle = (low + high + 1) / 2;
+            if (lines[middle].Offset <= offset) { low = middle; } else { high = middle - 1; }
+        }
+
+        return Math.Min(low, lines.Count - 1);
+    }
+
+    /// <summary>
+    ///  Tells whether the file system says what processor a file's instructions are for.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <param name="file">The file.</param>
+    /// <returns>Whether it does.</returns>
+    internal static bool Knows(string fileSystem, MediaFile file)
+    {
+        try
+        {
+            Processor(fileSystem, file);
+            return true;
+        }
+        catch (NotSupportedException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

@@ -39,7 +39,7 @@ internal sealed partial class MediaImages
             if (line.Instruction is { } instruction)
             {
                 // The page that a 6809's short address is in is not known.
-                (int? address, _) = ListingOperands.OperandAddress(instruction, directPage: UnknownPage);
+                (int? address, _) = ListingOperands.OperandAddress(instruction, directPage: ListingOperands.UnknownPage);
                 target = address is { } going ? offsetOf(going) : null;
             }
 
@@ -77,27 +77,13 @@ internal sealed partial class MediaImages
         bool backward = parameters.Bool("backward") ?? false;
         (IEnumerable<CodeLine> all, _) = Instructions(parameters, out int length);
         int from = parameters.Int("from") ?? 0;
-        CodeLine? nearest = null;
-        int distance = int.MaxValue;
-        foreach (CodeLine line in all)
-        {
-            // How far it is from there, around the ends.
-            int away = backward ? from - line.Offset : line.Offset - from;
-            if (away < 0) { away += length; }
-            if (line.Instruction is null || away >= distance || !pattern.IsMatch(line.Text)) { continue; }
-            nearest = line;
-            distance = away;
-        }
-
-        return nearest is not { } found ? [] : new()
+        return CodeListing.Find(all, length, pattern, from, backward) is not { } found ? [] : new()
         {
             ["offset"] = found.Offset,
             ["size"] = found.Size,
             ["text"] = found.Text
         };
     }
-
-    private const int UnknownPage = -1;
 
     private (IEnumerable<CodeLine> Lines, Func<int, int?> OffsetOf) Instructions(JsonObject parameters, out int length)
     {

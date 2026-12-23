@@ -4,7 +4,7 @@
 
 using System.Text.RegularExpressions;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  What to find an instruction by, such as <c>STA $C0??</c>.

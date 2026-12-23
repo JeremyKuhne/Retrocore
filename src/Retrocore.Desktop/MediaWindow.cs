@@ -122,8 +122,6 @@ internal sealed class MediaWindow : Window
     private readonly FlatButton _mapForm;
     private bool _isMap;
 
-    // What was looked for in bytes last.
-    private string _found = "";
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(1) };
 
     // The disk that each drive a pane shows had when last looked at, by the drive's id.
@@ -610,6 +608,14 @@ internal sealed class MediaWindow : Window
     {
         _editor = editor;
         _previews++;
+        if (editor is HexFileEditor hex)
+        {
+            hex.Ask = (title, prompt, value, validate) =>
+                InputBox.Show(_overlay, title, prompt, value, validate).WaitAsync(_closed.Token);
+
+            hex.Tell = message => Notify(message, "info");
+        }
+
         editor.Changed += (_, _) => ShowTitle();
         _preview.IsVisible = false;
         _map.IsVisible = false;
@@ -665,24 +671,6 @@ internal sealed class MediaWindow : Window
 
         Open(new HexFileEditor(target, fileSystem, contents, warning, s_fixed));
     });
-
-    // Asks for bytes, and goes to the next place that has them.
-    private async Task FindBytes(HexFileEditor editor)
-    {
-        string? typed = await InputBox.Show(
-            _overlay,
-            "Find",
-            "Bytes in hex, such as A9 00, or text in quotes.",
-            _found,
-            text => ByteDocument.Parse(text) is null ? "Type hex digits in twos, or text in quotes." : null).WaitAsync(_closed.Token);
-
-        if (typed is null || ByteDocument.Parse(typed) is not { } wanted) { return; }
-        _found = typed;
-        if (!editor.Find(wanted.Bytes, wanted.Mask))
-        {
-            Notify($"{editor.Target.Title} does not have {typed}.", "info");
-        }
-    }
 
     // The file selected in the active pane, and where it is, or null when it is not one file of an image.
     private (ImageLocation On, MediaFile File)? SelectedFile()
@@ -2543,16 +2531,7 @@ internal sealed class MediaWindow : Window
         // A dialog has its own keys, and so does a box being typed in, but for the window's own.
         if (_overlay.Children.Count != 0) { return; }
 
-        if (_editor is { IsKeyboardFocusWithin: true } editor && !IsEditorKey(e, editor))
-        {
-            if (editor is HexFileEditor hex && (e.Key, e.KeyModifiers) == (Key.F, KeyModifiers.Control))
-            {
-                _ = FindBytes(hex);
-                e.Handled = true;
-            }
-
-            return;
-        }
+        if (_editor is { IsKeyboardFocusWithin: true } editor && !IsEditorKey(e, editor)) { return; }
 
         // What acts on the panes brings them back from under the large preview first.
         if (e is { KeyModifiers: KeyModifiers.Control, Key: Key.F or Key.R or Key.T or Key.W }

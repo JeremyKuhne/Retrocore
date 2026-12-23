@@ -15,6 +15,7 @@ namespace Retrocore.Hosting;
 internal sealed class ByteDocument
 {
     private readonly List<byte> _bytes;
+    private SortedSet<int> _marks = [];
 
     // The changes, each with where it is, and the bytes that were there and are there since.
     private readonly Stack<(int Offset, byte[] Old, byte[] New)> _done = new();
@@ -53,6 +54,26 @@ internal sealed class ByteDocument
     ///  Gets whether there are changes since the bytes were read or last stored.
     /// </summary>
     internal bool IsChanged => _stored != _done.Count;
+
+    /// <summary>
+    ///  Gets how many times the bytes have changed, by which one who shows them knows that they have.
+    /// </summary>
+    internal int Version { get; private set; }
+
+    /// <summary>
+    ///  Gets the places that are marked, such as where an instruction starts. They move with the bytes there, stay where
+    ///  those are typed over, and go when those are deleted.
+    /// </summary>
+    internal IReadOnlySet<int> Marks => _marks;
+
+    /// <summary>
+    ///  Marks a place, or takes its mark away.
+    /// </summary>
+    /// <param name="offset">The place.</param>
+    internal void ToggleMark(int offset)
+    {
+        if (!_marks.Remove(offset)) { _marks.Add(offset); }
+    }
 
     /// <summary>
     ///  Puts bytes in the place of others: over them, between them, or in none's place to delete them.
@@ -118,6 +139,8 @@ internal sealed class ByteDocument
             _bytes.AddRange(contents);
             _done.Clear();
             _undone.Clear();
+            _marks.RemoveWhere(mark => mark >= Length);
+            Version++;
         }
 
         _stored = _done.Count;
@@ -202,6 +225,14 @@ internal sealed class ByteDocument
 
     private void Put(int offset, int count, ReadOnlySpan<byte> with)
     {
+        Version++;
+        if (with.Length != count && _marks.Count != 0)
+        {
+            int by = with.Length - count;
+            int kept = offset + Math.Min(count, with.Length);
+            _marks = [.. _marks.Where(mark => mark < kept || mark >= offset + count).Select(mark => mark < kept ? mark : mark + by)];
+        }
+
         int over = Math.Min(count, with.Length);
         with[..over].CopyTo(CollectionsMarshal.AsSpan(_bytes)[offset..]);
         if (count > over) { _bytes.RemoveRange(offset + over, count - over); }

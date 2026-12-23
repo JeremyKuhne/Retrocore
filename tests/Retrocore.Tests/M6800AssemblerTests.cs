@@ -4,8 +4,8 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.M6800;
-using Retrocore.Debug;
 using Retrocore.Debug.Language;
+using Retrocore.Hosting;
 using Retrocore.Isa;
 using NativeAssembler = Retrocore.Assembler.Assembler;
 

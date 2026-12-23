@@ -6,13 +6,18 @@ using Retrocore.Assembler;
 using Retrocore.Isa;
 using System.Globalization;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
-///  The addresses Retrocore Memory's listing gives instruction operands, and the labels it names them by.
+///  The addresses that a listing gives instruction operands, and the labels it names them by.
 /// </summary>
 internal static class ListingOperands
 {
+    /// <summary>
+    ///  The direct page where it is not known, as in a file.
+    /// </summary>
+    public const int UnknownPage = -1;
+
     /// <summary>
     ///  Gets the address an instruction's operand names, for going there: a memory or pointer operand, a branch's
     ///  target, a target the opcode implies, as <c>RST $08</c> has, or a postbyte's pointer or PC-relative address.
@@ -20,7 +25,7 @@ internal static class ListingOperands
     /// <param name="instruction">The instruction.</param>
     /// <param name="directPage">
     ///  The page a one-byte memory operand is an offset in, as the 6809's DP gives; null for a CPU without one, or
-    ///  -1 where it is not known, where such an operand names no address.
+    ///  <see cref="UnknownPage"/> where it is not known, where such an operand names no address.
     /// </param>
     /// <returns>
     ///  The target, null for values, registers and offsets from a register; and the value the instruction's text

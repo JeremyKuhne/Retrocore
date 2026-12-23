@@ -215,7 +215,11 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
             UpdateSignals();
         }
 
-        Stepped?.Invoke();
+        if (Stepped is { } stepped
+            && (_cpu.IsInstructionBoundary || _cpu.FetchedOpcode || _cpu.IsTakingInterrupt || _cpu.IsResetting))
+        {
+            stepped();
+        }
     }
 
     /// <summary>

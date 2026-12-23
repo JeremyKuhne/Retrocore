@@ -122,6 +122,7 @@ internal sealed partial class StDebugTarget
             if (hardDisks[i] is { } disk) { HardDiskMedia.Insert(machine.Bus.HardDisks[i], disk); }
         }
 
+        if (args.String("cartridge") is { Length: > 0 } cartridge) { InsertCartridge(machine, cartridge); }
         if (machine.Bus.Clock is { } clock)
         {
             clock.SetTime(args.String("time") is { } text ? ParseTime(text) : DateTime.Now, ClockBaseYear);
@@ -132,7 +133,8 @@ internal sealed partial class StDebugTarget
 
         if (program is not null) { target.InsertProgramDisk(program); }
 
-        // The 68000 powers up at a boundary, with its reset exception to take.
+        // The 68000 powers up at a boundary, with its reset exception to take, and a cartridge in its port already.
+        machine.Bus.CartridgePort.AcknowledgeReset();
         machine.Step();
         target.ToBoundary();
         return target;
@@ -276,9 +278,27 @@ internal sealed partial class StDebugTarget
                 break;
             case (ScsiHardDiskSlot disk, _) when HardDiskMedia.Act(disk, action, args):
                 break;
+            case (CartridgeSlot<StCartridge> slot, "insert"):
+                MediaActions.CartridgeGeneration(slot, args);
+                InsertCartridge(
+                    _machine,
+                    args.String("path") ?? throw new ArgumentException("path is required."),
+                    args.String("sha256") ?? args.String("sourceHash"));
+
+                break;
+            case (CartridgeSlot<StCartridge> slot, "eject"):
+                MediaActions.CartridgeGeneration(slot, args);
+                slot.Eject();
+                break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
         }
+    }
+
+    private static void InsertCartridge(StMachine machine, string path, string? hash = null)
+    {
+        (string full, byte[] bytes, string format, string sourceHash) = MediaActions.CartridgeImage(path, hash);
+        machine.Bus.CartridgePort.Insert(new(bytes), full, format, board: null, full, sourceHash);
     }
 
     // retro/media: inserts, ejects, saves, reverts and undoes the disk in drive 0, A, or 1, B, or the hard disk

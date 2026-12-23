@@ -5,8 +5,8 @@ media: a cartridge is ROM-only, always write-protected and never changed as medi
 save-back, journal or Undo; it does not implement or require `IMedium`. A machine can still own volatile board state,
 but that state is not persisted by this contract.
 
-`IDevice.Id` names the physical slot, not the image: `cartridge` for C64, VIC-20, ColecoVision, direct CoCo and
-Atari's left slot; `rightCartridge` for Atari's right slot; `multiPakSlot1` through `multiPakSlot4` for CoCo's
+`IDevice.Id` names the physical slot, not the image: `cartridge` for C64, VIC-20, ColecoVision, Atari ST, direct CoCo and
+the 8-bit Atari's left slot; `rightCartridge` for its right slot; `multiPakSlot1` through `multiPakSlot4` for CoCo's
 Multi-Pak. `CartridgeSlotIds` names these constants. The CoCo row describing the CTS-selected ROM is not a
 replacement target. The ID stays stable across mounts and rebuilt slots. `ICartridgeSlot.MountGeneration` is
 process-wide, shared with writable media drives, and changes once on a successful insert, replacement or nonempty
@@ -27,8 +27,9 @@ source-hash metadata. A source can identify an in-memory overlay separately from
 or compute hashes. `IDevice.Media` reports the mount's label and format with `WriteProtected: true` and
 `Changed: false`.
 
-The CoCo and ColecoVision now wire this contract through the hosts, DAP, Desktop's Machine pane and VS Code's Drives
-view. `retro/devices` gives `mountGeneration` even for an empty slot; a mounted cartridge also gives `media.generation`.
+The CoCo, Dragon, ColecoVision and Atari ST wire this contract through the hosts, DAP, Desktop's Machine pane and VS
+Code's Drives view. `retro/devices` gives `mountGeneration` even for an empty slot; a mounted cartridge
+also gives `media.generation`.
 `retro/device` accepts `generation` (or `mountGeneration`) for insert and eject and refuses a stale mount before the
 machine acts. It returns `resetRequired` when a completed change still needs reset, and `resetOnChange` says whether a
 change now would need one. `launchOnly` is explicit; such a slot offers no runtime Insert or Eject. `board`, `source`
@@ -45,5 +46,5 @@ from several launch files is launch-only. A debugger-loaded Coleco program is an
 for `discard: true` with that mount's generation before replacement, and never calls it a saved image.
 
 The approved ROM-only policy keeps unsupported or volatile boards launch-only: C64 Action Replay and EasyFlash,
-VIC-20 cartridges that add RAM, and split-file live replacement. C64, VIC-20 and Atari wiring is separate; no
+VIC-20 cartridges that add RAM, and split-file live replacement. C64, VIC-20 and Atari 8-bit wiring is separate; no
 cartridge image is written back here.

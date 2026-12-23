@@ -105,9 +105,9 @@ internal static class LaunchMedia
     /// <param name="saved">The saved machine, or null; a node that is not one gives nothing.</param>
     /// <returns>
     ///  The configuration, or a copy with saved Lisa drives, as many <c>hardDisks</c> as a Macintosh Plus or SE or an
-    ///  Atari ST had, CoCo, Dragon and Coleco cartridges, or the saved slot 7 block image in place of the launch's own,
-    ///  so a superseded launch image need not be read. Cartridge slots are ROM-only; split-file launches stay their
-    ///  own.
+    ///  Atari ST had, CoCo, Dragon, Coleco and Atari ST cartridges, or the saved slot 7 block image in place of the
+    ///  launch's own, so a superseded launch image need not be read. Cartridge slots are ROM-only; split-file launches
+    ///  stay their own.
     /// </returns>
     internal static JsonObject WithSaved(JsonObject configuration, JsonNode? saved)
     {
@@ -147,7 +147,7 @@ internal static class LaunchMedia
             case DebugMachines.MacPlus or DebugMachines.MacSE:
                 return HardDiskPlaces(configuration, media, MacBus.MostHardDisks, MacBus.HardDiskId);
             case DebugMachines.AtariSt:
-                return HardDiskPlaces(configuration, media, StBus.MostHardDisks, StBus.HardDiskId);
+                return HardDiskPlaces(Cartridges(configuration, media), media, StBus.MostHardDisks, StBus.HardDiskId);
         }
 
         JsonObject moved = Cartridges(configuration, media);
@@ -209,7 +209,7 @@ internal static class LaunchMedia
     {
         string? machine = Text(configuration, "machine");
         bool ports = machine is "coco" or "dragon";
-        if (!ports && machine != "colecovision") { return configuration; }
+        if (!ports && machine is not ("colecovision" or "atarist")) { return configuration; }
         JsonObject moved = (JsonObject)configuration.DeepClone();
         bool changed = false;
         if (machine == "coco" && configuration["multiPak"] is JsonObject layout && layout["slots"] is JsonArray slots)
@@ -275,7 +275,7 @@ internal static class LaunchMedia
             }
         }
         else if (ports && configuration["multiPak"] is null
-            || machine == "colecovision" && configuration["cartridge"] is not JsonArray { Count: > 1 })
+            || machine is "colecovision" or "atarist" && configuration["cartridge"] is not JsonArray { Count: > 1 })
         {
             if (media.ContainsKey(CartridgeSlotIds.Cartridge)
                 && (!ports

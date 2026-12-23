@@ -7,6 +7,7 @@ using Retrocore.Cpu;
 using Retrocore.Cpu.M68000;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Chips.Scsi;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.AtariST;
 
@@ -70,11 +71,6 @@ namespace Retrocore.Machines.AtariST;
 /// </remarks>
 public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 {
-    /// <summary>
-    ///  The size of a cartridge's ROM.
-    /// </summary>
-    public const int CartridgeSize = 0x2_0000;
-
     private const uint AddressMask = 0xFF_FFFF;
     private const uint CartridgeStart = 0xFA_0000;
     private const uint EndOfCartridge = 0xFC_0000;
@@ -138,7 +134,6 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private readonly uint _romStart;
     private readonly uint _romEnd;
     private readonly bool _isMonochrome;
-    private byte[] _cartridge = [];
     private ulong _clock;
     private ulong _timerRemainder;
     private ulong _keyboardRemainder;
@@ -364,19 +359,18 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     }
 
     /// <summary>
-    ///  Puts a cartridge's ROM in the port, or takes it out.
+    ///  Gets the cartridge port, whose cartridge TOS looks for as it starts.
     /// </summary>
-    /// <param name="rom">Up to 128 KB, high byte first, copied; empty for none.</param>
-    /// <exception cref="ArgumentException"><paramref name="rom"/> is larger, or an odd number of bytes.</exception>
-    public void SetCartridge(ReadOnlySpan<byte> rom)
-    {
-        if (rom.Length > CartridgeSize || (rom.Length & 1) != 0)
+    public CartridgeSlot<StCartridge> CartridgePort { get; } = new(
+        CartridgeSlotIds.Cartridge,
+        new DeviceInfo
         {
-            throw new ArgumentException("A cartridge has an even number of bytes, up to 128K.", nameof(rom));
-        }
-
-        _cartridge = rom.ToArray();
-    }
+            Name = "Cartridge",
+            Description = "Cartridge port, 128 KB of ROM at $FA0000.",
+            Controller = "Cartridge port",
+            Formats = ["bin", "img", "rom"]
+        },
+        CartridgeSlotCapabilities.Insert | CartridgeSlotCapabilities.Eject | CartridgeSlotCapabilities.ResetRequired);
 
     /// <summary>
     ///  Gets the places for hard disks on the hard disk port, by their controllers' numbers from 0 (see
@@ -448,6 +442,11 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         PortAChanged();
         InputsChanged();
     }
+
+    /// <summary>
+    ///  Gets the clock the chips have run to.
+    /// </summary>
+    internal ulong DeviceClock => _clock;
 
     /// <summary>
     ///  Runs the video, the 68901, the disks, the sound chip, the serial lines and the keyboard to a clock.
@@ -873,11 +872,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         return BinaryPrimitives.ReadUInt16BigEndian(_rom.AsSpan(offset));
     }
 
-    private ushort ReadCartridge(uint address)
-    {
-        int offset = (int)(address - CartridgeStart) & ~1;
-        return offset < _cartridge.Length ? BinaryPrimitives.ReadUInt16BigEndian(_cartridge.AsSpan(offset)) : Undriven;
-    }
+    private ushort ReadCartridge(uint address) =>
+        CartridgePort.Cartridge?.Read((int)(address - CartridgeStart) & ~1) ?? Undriven;
 
     private void WriteMemory(uint address, M68000DataStrobes strobes, byte high, byte low)
     {

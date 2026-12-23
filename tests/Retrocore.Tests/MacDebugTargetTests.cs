@@ -656,10 +656,10 @@ public sealed class MacDebugTargetTests
     public void ProgramRunsOnceTheRomIsReady(string id, int? kilobytes = null, string? variant = null)
     {
         MacModel model = variant is null ? Model(id) : MacModel.Mac512KEnhanced;
-        MacRoms.LoadMachineOrSkip(model);
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         try
         {
+            string roms = MacRoms.LaunchFolderOrSkip(model, folder);
             string source = Path.Join(folder, "program.s");
             File.WriteAllText(source, """
                 .cpu M68000
@@ -672,7 +672,7 @@ public sealed class MacDebugTargetTests
             JsonObject launch = new()
             {
                 ["machine"] = id,
-                ["romDirectory"] = MacRoms.Directory,
+                ["romDirectory"] = roms,
                 ["source"] = source,
                 ["stopOnEntry"] = true
             };
@@ -728,11 +728,11 @@ public sealed class MacDebugTargetTests
     [DataRow("macse")]
     public void TrapsAreCallsByName(string id)
     {
-        MacRoms.LoadMachineOrSkip(Model(id));
         bool isLarge = id is "macplus" or "macse";
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         try
         {
+            string roms = MacRoms.LaunchFolderOrSkip(Model(id), folder);
             string source = Path.Join(folder, "program.s");
             File.WriteAllText(source, """
                 .cpu M68000
@@ -756,7 +756,7 @@ public sealed class MacDebugTargetTests
             client.Request("launch", new()
             {
                 ["machine"] = id,
-                ["romDirectory"] = MacRoms.Directory,
+                ["romDirectory"] = roms,
                 ["source"] = source,
                 ["stopOnEntry"] = true
             });
@@ -832,10 +832,10 @@ public sealed class MacDebugTargetTests
     [TestMethod]
     public void BreakpointsNameTraps()
     {
-        MacRoms.LoadMachineOrSkip(Model("macplus"));
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         try
         {
+            string roms = MacRoms.LaunchFolderOrSkip(Model("macplus"), folder);
             string source = Path.Join(folder, "program.s");
             File.WriteAllText(source, """
                 .cpu M68000
@@ -852,7 +852,7 @@ public sealed class MacDebugTargetTests
             client.Request("launch", new()
             {
                 ["machine"] = "macplus",
-                ["romDirectory"] = MacRoms.Directory,
+                ["romDirectory"] = roms,
                 ["source"] = source,
                 ["stopOnEntry"] = true
             });

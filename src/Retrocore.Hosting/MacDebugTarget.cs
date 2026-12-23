@@ -233,9 +233,8 @@ internal sealed partial class MacDebugTarget
     ///   <c>LowMemory256KRom.asm</c> the Macintosh SE's own.
     ///  </para>
     ///  <para>
-    ///   The source of the Macintosh Plus's ROM, <c>PlusRom.asm</c> beside them, maps the running ROM as far as it goes
-    ///   (it is being written from the ROM's start on) when the ROM starts with the same bytes: revision 3, which the
-    ///   512K enhanced can have too.
+    ///   The source of the Macintosh Plus's ROM, <c>PlusRom.asm</c> beside them, maps the running ROM when that has
+    ///   the same bytes: revision 3, which the 512K enhanced can have too.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)

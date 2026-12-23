@@ -75,8 +75,8 @@ LONGEST_TIME = 84
 ;; Has a task run after some milliseconds: the PrimeTime trap.
 ;;
 ;; The time counts from when timer 2 was last started, so while it runs for another task, this one comes too early, by
-;; up to <LONGEST_TIME>. If more than its whole time has passed since then, its time goes below 0, and it comes some 83
-;; milliseconds too late instead. A task with a time of 0 never runs.
+;; up to <LONGEST_TIME>. If more than its whole time has passed since then, its time goes below 0, and it comes too late
+;; instead, by up to 83 milliseconds. A task with a time of 0 never runs.
 ;;
 ;; What it leaves in D0 isn't a result, though the documents say so.
 ;; In: a0 = the <TimerTask>, which <InsTimeRoutine> has added, d0 = the milliseconds, a long

@@ -473,7 +473,6 @@ SoundDriver:
 .endproc
 
 ;; Starts a sound that is all in the data.
-;; In: a1 = the data after <SoundKind>
 ;; Out: d0 = 0
 .proc StartFreeSound
     movea.l [SoundDevice].w,a1

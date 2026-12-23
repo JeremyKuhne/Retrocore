@@ -12,7 +12,7 @@ NO_LETTER = $FFFF
 
     RomBlock 11, CrossCursor, PlusCursor
 
-;; The cursor for selecting graphics: a thin cross. It has 16 lines of the image, 16 of the mask, and the point that
+;; The cursor for drawing graphics: a thin cross. It has 16 lines of the image, 16 of the mask, and the point that
 ;; counts.
 CrossCursor:
     .dbyt %0000010000000000

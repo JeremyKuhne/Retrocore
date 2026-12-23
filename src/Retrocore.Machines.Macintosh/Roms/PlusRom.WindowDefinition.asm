@@ -66,7 +66,7 @@ ZOOM_DATA_BYTES = 16
 LEAST_TITLE_LINES = 19
 BOX_LINES = 13
 
-;; How far a box is from the title's end, and how wide it is. The one to zoom counts from the right.
+;; How far a box's image is from the title's end, and how wide the box is. The one to zoom counts from the right.
 CLOSE_BOX_LEFT = 7
 BOX_WIDTH = 11
 ZOOM_BOX_LEFT = -22
@@ -78,8 +78,8 @@ BOX_IMAGE_POINTS = 16
 ZOOM_SLACK = 7
 ZOOM_MARGIN = 3
 
-;; How many points a title leaves free at each side that has a box, and how far from the title's end those at its right
-;; start at most, for a box to zoom.
+;; How many points a title leaves free at each side that has a box, and how far from the title's right end the stripes
+;; there start at least, for a box to zoom.
 TITLE_BOX_ROOM = 32
 ZOOM_BOX_MARGIN = 26
 
@@ -104,7 +104,7 @@ SIZE_BOX_POINTS = 14
     link a6,#WindowDefinitionCall::LOCALS
     movem.l d3-d7/a1-a4,-[a7]
 
-    ; All is drawn in the Window Manager's port.
+    ; All but the size box is drawn in the Window Manager's port.
     movea.l [a5],a0
     move.l [a0],-[a7]
     move.l [WMgrPort].w,[a0]
@@ -156,7 +156,8 @@ SIZE_BOX_POINTS = 14
 .endproc
 
 ;; The routines for <WindowMessage>, as offsets from here. Each gets the parameter in D3, the window in A3, the title's
-;; lines in D7, <WindowShape> in D5 and the whole of <WindowDefinitionCall::KIND> in D6.
+;; lines in D7, <WindowShape> in D5 and the whole of <WindowDefinitionCall::KIND> in D6. A6 is the frame of
+;; <WindowDefinitionCall>, for them and for what they call.
 WindowRoutines:
     .dbyt DrawWholeFrame - WindowRoutines, HitWindow - WindowRoutines, MakeRegions - WindowRoutines
     .dbyt MakeWindow - WindowRoutines, ForgetWindow - WindowRoutines, DrawGrowing - WindowRoutines
@@ -422,7 +423,7 @@ TitleStripes:
     moveq #Mode::XOR,d0
 
     ;; Draws the box to zoom a window in its title.
-    ;; In: a1 = the image, d0 = the <Mode>, a word, Scratch8 = the title's rectangle
+    ;; In: a1 = the image, d0 = the <Mode>, a word, Scratch8 = the title's rectangle, a6 = <WindowDefinitionCall>
     DrawAtRight:
     lea [Scratch8].w,a0
     move.w [Rectangle::RIGHT,a0],[Rectangle::LEFT,a0]
@@ -434,7 +435,7 @@ TitleStripes:
     moveq #Mode::XOR,d0
 
     ;; Draws the box to close a window in its title.
-    ;; In: a1 = the image, d0 = the <Mode>, a word, Scratch8 = the title's rectangle
+    ;; In: a1 = the image, d0 = the <Mode>, a word, Scratch8 = the title's rectangle, a6 = <WindowDefinitionCall>
     DrawAtLeft:
     lea [Scratch8].w,a0
     moveq #CLOSE_BOX_LEFT,d1
@@ -463,7 +464,8 @@ TitleStripes:
 .endproc
 
 ;; Draws a window's title in the middle of its line, or from the box on if it is too long.
-;; In: a3 = the window, Scratch8 = the title's rectangle inside the frame, d6 = <WindowDefinitionCall::KIND>, a word
+;; In: a3 = the window, Scratch8 = the title's rectangle inside the frame, d6 = <WindowDefinitionCall::KIND>, a word,
+;;   a6 = <WindowDefinitionCall>
 ;; Out: d3 = where the stripes at its left end, a word, d4 = where those at its right start, d0-d2, a0-a1 = changed
 .proc DrawTitle
     move.w [Scratch8 + 6].w,d4

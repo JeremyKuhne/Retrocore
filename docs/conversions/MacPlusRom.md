@@ -118,12 +118,12 @@ every other name is this source's own.
 1. **Tracing the code.** `--disassemble` follows the code from the reset entry, the header's branches, the routines that
    the packed table of traps at `$407E58` leads to, and the entries that scripts find: return addresses passed in a
    register (`LEA [ret,PC],A6` and a branch), handlers stored in vectors and in low memory, and tables of word offsets.
-   About 90 KB of the 128 is code, 8 of them in the ROM's resources, which start at `$4176F8`; the rest is data.
+   Of the 131,072 bytes some 120,000 are code, 28,700 of them in the ROM's resources, which start at `$4176F8`.
 2. **Writing a module.** A script writes the module from the disassembly and a file of annotations by address: names,
    comments, and the instructions whose numbers have a meaning. From there the source is maintained by hand.
 3. **Checking.** The bytes, against the digest and the dump; the names in `Also:` sections, against the documents' text;
-   what routines keep, by running them: from the reset to the search for a disk with Apple's ROM, and to the sad
-   Macintosh with the source's own build (`RoutinesKeepWhatTheirSourceSays`); and by typing commands into the ROM's
+   what routines keep, by running them: from the reset to the search for a disk, and with a wrong byte to the sad
+   Macintosh (`RoutinesKeepWhatTheirSourceSays`); and by typing commands into the ROM's
    debugger, whose memory and registers then change as its source says (`ScreenDebuggerObeysItsCommands`). The File
    Manager's volumes are checked by its calls, on a flat and on a hierarchical disk that start out with something wrong
    (`VolumesKeepWhatTheirSourceSays`). Its files are checked the same way, with files that are made, written, compared,
@@ -163,8 +163,8 @@ The drafter's, recorded for the owner's review.
   from the first module on. What it uses of the rest is in `PlusRom.Later.asm`, whose equates go as their routines
   arrive. With the last part, all of them have gone.
 - MP-D4 (2026-12-22). Low memory that no document lists is named for how the ROM uses it, all through the ROM and not
-  only in the modules written so far. A few whose use isn't settled have their address in their name
-  (`FileVariable034C`, `Variable0BAC`).
+  only in the modules written so far. One whose use isn't settled has its address in its name
+  (`FileVariable034C`).
 
 ## What the code shows
 
@@ -332,13 +332,16 @@ The drafter's, recorded for the owner's review.
   long, where *Inside Macintosh*, Volume IV, has a word, so that a task of its 12 bytes is 2 too short. The disk
   driver's own task is one of those, and the long goes over the high word of the address after it.
 - `PrimeTime` counts from when the timer last started. So while it runs for another task, a new one comes too early, by
-  up to 84 milliseconds, or, when that is more than its whole time, some 83 too late (a test run showed it). Of two
+  up to 84 milliseconds, or, when that is more than its whole time, up to 83 too late (a test run showed it). Of two
   tasks whose time is over at once, only one runs. `PrimeTime` and `RmvTime` leave no result in D0.
 - The timer's high byte is written before the low one, so that the timer takes the low byte from the time before.
 - When the printer's file has no driver, a call to `.Print` ends with 0, as if it had worked.
 - The last lines of a free-form sound that doesn't fill a whole frame aren't heard.
 - The disk's driver takes a disk that it hasn't read yet for one with one side. If a write comes first, it goes to the
   place where a one-sided disk has the block: block 40 of an 800K disk went to track 3 and not to track 1 (a test run).
+- Formatting a disk ends as if it had worked when the heads can't move to a track. The gap between a track's sectors is
+  measured some 6 groups too long, as the routine that finds the first sector isn't told which drive it is. An IWM that
+  doesn't take its mode ends in an address error, and not in the error for that.
 - The driver uses the VIA's timer 2 directly to measure the drives' speeds, and so loses the Time Manager's time.
 - With a Hard Disk 20, comparing always counts as right, the count of blocks is one too high after an error, and
   verifying compares the error's first byte where its kind is meant. The messages have two bytes that the documents
@@ -354,5 +357,6 @@ The drafter's, recorded for the owner's review.
   zoomed when it is within 7 points of the zoomed size.
 - Package 7 takes any character for a digit in `StringToNum`, by its low four bits, and reads `1E65540` as 1E4 (both
   run). A number of a call that it doesn't have leaves the parameters on the stack.
-- Package 5 has *e* and a quarter of pi among its constants, which nothing uses.
+- Package 5 raises to the power of -32768 by multiplying, as it does for the powers up to 255. It has *e* and
+  a quarter of pi among its constants, which nothing uses.
 - In package 4, two odd numbers of operations lead beyond the table.

@@ -7,7 +7,7 @@
 ;;
 ;; A track has 12 to 8 sectors. Each has groups of bytes that let the IWM find where a byte starts (<SYNC_BYTES>), an
 ;; address between marks, and the data between marks. Every byte on the disk has bit 7 set and has no more than two
-;; zeros in a row. There are 64 of these besides the marks', so a byte carries 6 bits (<NibbleTable>). Three bytes of a
+;; zeros in a row. 64 of these are used besides the marks', so a byte carries 6 bits (<NibbleTable>). Three bytes of a
 ;; sector become four on the disk: first one with the top two bits of all three, and then the low six of each.
 
 ;; The first byte that <DenibbleTable> has an entry for, and how many bits a byte on the disk carries.
@@ -76,7 +76,8 @@ START_GAP = 7
 LEAST_GAP = 4
 
 ;; How many bytes went by after a track's end up to its first sector's address, together with what <FindAddress> has
-;; left of its limit.
+;; left of its limit, if that is <ADDRESS_BYTES>. But it always is <NEW_ADDRESS_BYTES> here, as <FormatTrack> doesn't
+;; give it the drive, so the gap comes out some 6 groups too long.
 GAP_LIMIT = 1504
 
 ;; How many bytes the IWM reads for a group of <SYNC_BYTES>: they are written as 48 bits, but each is read with 10 bits.
@@ -125,6 +126,8 @@ AddressMarks:
     bsr.w SetDriveLine
 
     ;; Finds the next sector's address, with the drive's head selected already.
+    ;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word, a5-a6 = as <PreparePolling> gives them.
+    ;;   <FormatTrack> has other things in A1 and D1, which only changes how far this looks
     Selected:
     lea [AddressMarks,pc],a2
     move.l [FindAddressVector].w,-[a7]
@@ -588,7 +591,7 @@ DataStart:
     bpl WaitLastMark
     move.b d1,[a3]
 
-    ; The loop is entered in its middle: the third mark goes out as if it were the first of three bytes, and then the
+    ; The loop is entered in its middle: the third mark goes out as if it were the second of three bytes, and then the
     ; sector's number.
     moveq #DATA_MARK_3,d1
     move.b [a1]+,d2
@@ -797,7 +800,8 @@ FormatSpeedLimits:
 
 ;; Moves the heads to <DiskVariable::TRACK>. Every 16 tracks, it checks the speed too.
 ;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word
-;; Out: d0 = 0, or one of the errors, a word, zero = set for 0
+;; Out: d0 = 0, or one of the errors, a word, zero = set for 0. When the heads can't move, zero is clear but D0 is 0, so
+;;   that formatting ends as if it had worked
 .proc GoToNewTrack
     move.b [DiskVariable::SPEED_TRIES,a1],[DiskVariable::SPEEDS_LEFT,a1]
     CheckTrack:
@@ -1211,6 +1215,7 @@ FormatSpeedLimits:
 .endproc
 
 ;; Turns the drive's motor on, as <TurnMotorOn::AndWait> does, but only returns when it is up to speed.
+;; In: a1 = <DiskVariables>
 .proc TurnMotorOnNow
     lea [TurnMotorOn::AndWait,pc],a0
     bra GoToTrackNow::Run

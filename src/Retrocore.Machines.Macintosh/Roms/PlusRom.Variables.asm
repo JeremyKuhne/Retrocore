@@ -539,7 +539,7 @@ MenuAtEnd = $0B28
 ;; The SCSI disks whose drivers have been started, a bit each by number: a byte.
 StartedDisks = $0B2E
 
-;; The variables for the tasks that a program has run after a while: 8 bytes and the tasks' queue.
+;; The address of the variables for the tasks that a program has run after a while, <TimerVariables>: a long.
 TimeManager = $0B30
 
 ;; The driver of the drive being started from: a word.

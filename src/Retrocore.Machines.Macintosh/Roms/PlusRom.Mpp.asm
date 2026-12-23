@@ -32,7 +32,7 @@
     NETWORK = $1A
     ;; The status register's value for AppleTalk's work outside the interrupts: a word.
     STATUS_REGISTER = $1C
-    ;; The driver .ATP's <AtpVariable>, whose high byte is 0 while that is open.
+    ;; The driver .ATP's <AtpVariable>, or 0. <CloseMpp> sets its high byte, for <CloseAtp> to leave the sockets.
     ATP = $1E
     ;; The four types of packets that there are routines for, or a negative byte for a free place, and the routines.
     TYPES = $22
@@ -310,7 +310,7 @@ MppRoutines:
 
     ;; Goes to the routine for the control calls about names.
     ;; In: d3 = the call's code, counted from <MppControl::ANSWER_LOOKUP>, a word, or below 0 for a heap that is made
-    ;;   anew, a0 = the parameter block, a2 = <MppVariable>
+    ;;   anew, a0 = the parameter block, a1 = <NamesCall::NAME>, d1 = <NamesCall::INTERVAL>, a word, a2 = <MppVariable>
     MoreCalls:
     move.l [MppVariable::MORE_CALLS,a2],d2
     bpl LoadNames::ToDone
@@ -335,7 +335,7 @@ MppRoutines:
 
 ;; Sets the routine for the control calls about names, and has it make its variables.
 ;; In: d3 = 7, for its first call, a word, a2 = <MppVariable>
-;; Out: d0-d1, d3, a0-a1, a3 = changed
+;; Out: d0-d3, a0-a1, a3 = changed
 .proc StartNames
     lea [NamesControl,pc],a3
     move.l a3,[MppVariable::MORE_CALLS,a2]
@@ -426,11 +426,11 @@ MppRoutines:
     bra OpenSocket::Open
 .endproc
 
-;; Sends a datagram, with a short header if it stays on this network. It fills in both headers, but for the address that
-;; it goes to and <DatagramHeader::TYPE>, which are where a long header has them.
+;; Sends a datagram, with a short header if it stays on this network, and returns as <SendPacket> does. It fills in both
+;; headers, but for the address that it goes to and <DatagramHeader::TYPE>, which are where a long header has them.
 ;; In: a1 = its parts, the first being the headers, a2 = <MppVariable>, d1 = the socket that sends it, a byte, d3 = 0
 ;;   for no checksum, a byte
-;; Out: d0 = the result, d1-d3, a word, a0-a1, a3 = changed
+;; Out: d0 = the result, a word, d1-d3, a0-a1, a3 = changed
 .proc SendDatagram
     moveq #ERROR_SOCKET,d0
     tst.b d1

@@ -5,9 +5,9 @@
 ;; numbers of 80 bits (<Extended>). <Elems68K> goes to <ElementaryPackage>. All the arithmetic is done by
 ;; <FloatingPointPackage>.
 ;;
-;; A result replaces an operand. The package keeps to the rules of the arithmetic: a result that isn't a number has a
-;; code that says which function it is from, and the flags of <FloatState> say what went wrong. Flags from steps on the
-;; way are taken back.
+;; A result replaces an operand, but for interest, where it has a place of its own. The package keeps to the rules of
+;; the arithmetic: a result that isn't a number has a code that says which function it is from, and the flags of
+;; <FloatState> say what went wrong. Flags from steps on the way are taken back.
 ;;
 ;; In all routines A4 is the address of the number that becomes the result, called X here; D1 and D2 are the kinds of
 ;; the operands from <ElementaryPackage::ClassOf>, less <NumberClass::INFINITE>: 0 for infinity, 1 for zero, 2 for other
@@ -110,7 +110,7 @@ NEAR_1_BIT = 2
     INTEREST = 38 ;; Interest with a rate below -1, or one like none for ever.
 .endenum
 
-;; The largest power for which <WholePower> and <AnyPower> multiply, rather than use logarithms.
+;; The largest power for which <WholePower> and <AnyPower> multiply, rather than use logarithms, but for -32768.
 MOST_MULTIPLIED = 255
 
 ;; The first word of an <Extended> for 2 to the powers -128, 8 and 128. As a signed word, one with a minus is lower than
@@ -139,7 +139,7 @@ LARGE_RATE = $407F
 
     RomBlock 9, ElementaryPackage, FloatingPointPackage
 
-;; Replaces a number by a function of it, and takes the parameters off the stack.
+;; Replaces a number by a function of it, or of two others, and takes the parameters off the stack.
 ;; In: 4(a7) = the function, one of <ElementaryFunction>, a word; 6(a7) = the address of X, an <Extended>; 10(a7) = for
 ;;   a function with two operands, the address of the second; for one with three, the address of the second at 10(a7)
 ;;   and the third at 14(a7)
@@ -1202,7 +1202,7 @@ ElementaryRoutines:
     Trap FP68K
     beq.w AnyPower::NoPowerInCall
 
-    ; A power that is a small whole number goes to <MultiplyPower>.
+    ; A power that is a small whole number goes to <MultiplyPower>. So does -32768, as the comparison is a signed one.
     Work:
     move.w d2,d6
     move.l d4,-[a7]

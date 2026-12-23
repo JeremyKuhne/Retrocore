@@ -490,7 +490,7 @@ SerialRoutines:
 
     ;; Goes on with the write, if nothing stops the output any more.
     ;; In: a2 = <SerialVariable>
-    ;; Out: d0, a0-a1, a3 = changed
+    ;; Out: d0-d2, a0-a1, a3 = changed
     GoOn:
     bsr WritePrinter::IsHeld
     bne Done

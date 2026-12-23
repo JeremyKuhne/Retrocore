@@ -401,7 +401,7 @@ SlowerBytes:
     moveq #DriveLine::STEP_DONE,d0
     bsr.w ReadDriveLine
     bmi Ready
-    moveq #-$4B,d7
+    moveq #ERROR_STEP,d7
     bra Moved
     Ready:
     bsr.w CommandDrive::Again
@@ -559,7 +559,8 @@ SlowerBytes:
 
 ;; Sets the IWM's mode, if it hasn't got it, and moves the heads to track 0.
 ;; Out: d0 = 0, or one of the errors, a word, negative = set for an error, a0 = the IWM, a1 = <DiskVariables>, a2 = the
-;;   VIA, d1 = the drive's record in A1's variables, d2, d5, d7, a4-a5 = changed
+;;   VIA, d1 = the drive's record in A1's variables, d2, d5, d7, a4-a5 = changed. For <ERROR_IWM> it doesn't return: D1
+;;   is odd then, and writing the track with it is an address error
 ;; Keeps: d3-d4, d6, a3, a6
 .proc FindTrack0
     movea.l [a7]+,a5

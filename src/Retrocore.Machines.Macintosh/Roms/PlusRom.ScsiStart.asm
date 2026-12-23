@@ -70,7 +70,7 @@ SCSI_WAIT_TICKS = 60
     ;; Resets the bus.
     ;; Also: SCSIReset (INSIDEMAC4)
     RESET = 0
-    ;; Waits for the bus and takes it.
+    ;; Takes the bus, if it is free.
     ;; Also: SCSIGet (INSIDEMAC4)
     TAKE = 1
     ;; Selects a disk.

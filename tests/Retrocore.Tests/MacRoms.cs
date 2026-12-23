@@ -15,6 +15,9 @@ namespace Retrocore.Tests;
 /// </summary>
 internal static class MacRoms
 {
+    private const string PlusHighChip = "342-0341-c.u6d";
+    private const string PlusLowChip = "342-0342-b.u8d";
+
     private static readonly Lazy<byte[]> s_plusRom =
         new(() => MacDebugTarget.PlusRomBytes(MacPlusRomSourceTests.Assemble()).ToArray());
 
@@ -45,6 +48,46 @@ internal static class MacRoms
         },
         ramSize,
         model.IsSE ? LoadTransceiverOrSkip() : default);
+
+    /// <summary>
+    ///  Gets the folder that a launch of a model takes its ROM from: that of the dumps, or for the Macintosh Plus and the
+    ///  512K enhanced without a dump one that the SDK's build is written to. Ends the test inconclusive when there is
+    ///  neither.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="folder">An empty folder of the test, for the SDK's build.</param>
+    /// <returns>The launch's <c>romDirectory</c>.</returns>
+    public static string LaunchFolderOrSkip(MacModel model, string folder)
+    {
+        _ = LoadMachineOrSkip(model);
+        string set = model.Id == "mac512k" ? "mac512ke" : model.Id;
+        if (model.RomSize != MacModel.MacPlus.RomSize
+            || (File.Exists(Path.Join(Directory, set, PlusHighChip))
+                && File.Exists(Path.Join(Directory, set, PlusLowChip))))
+        {
+            return Directory;
+        }
+
+        WritePlusChips(s_plusRom.Value, folder);
+        return folder;
+    }
+
+    /// <summary>
+    ///  Writes a ROM as the Macintosh Plus's two chips, which the 512K enhanced's launch takes too.
+    /// </summary>
+    /// <param name="rom">The 128K.</param>
+    /// <param name="folder">The folder to write them to.</param>
+    public static void WritePlusChips(ReadOnlySpan<byte> rom, string folder)
+    {
+        byte[] high = new byte[rom.Length / 2], low = new byte[rom.Length / 2];
+        for (int index = 0; index < rom.Length; index++)
+        {
+            (index % 2 == 0 ? high : low)[index / 2] = rom[index];
+        }
+
+        File.WriteAllBytes(Path.Join(folder, PlusHighChip), high);
+        File.WriteAllBytes(Path.Join(folder, PlusLowChip), low);
+    }
 
     /// <summary>
     ///  Loads the dump of the Macintosh Plus's ROM, or ends the test inconclusive without it.

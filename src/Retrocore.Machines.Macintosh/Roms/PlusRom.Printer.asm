@@ -135,7 +135,7 @@ PrinterDriver:
     move.l a2,[a0]
     move.w [a7]+,[CurMap].w
 
-    ; Goes to its routine, with the registers as they were.
+    ; Goes to its routine, with A0 and A1 as they were.
     move.w [a7]+,d1
     bset #LOCKED_BIT,[a2]
     movea.l [a2],a0

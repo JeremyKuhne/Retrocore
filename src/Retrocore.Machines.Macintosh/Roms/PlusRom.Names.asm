@@ -353,8 +353,8 @@ CompareStringsTrap:
     Trap CmpString
 
 ;; Compares two strings, in which capital and small letters are the same.
-;; In: a0 = one, a1 = the other, a2 = <CmpStringRoutine>
-;; Out: zero = set if they are the same, d0, a0-a1 = changed
+;; In: a0 = one, a1 = the other, a2 = <CmpStringRoutine>, d1 = its flags, a word: 0
+;; Out: zero = set if they are the same, d0-d2, a0-a1 = changed
 .proc CompareParts
     moveq #0,d0
     move.b [a0]+,d0
@@ -422,7 +422,7 @@ NamesCalls:
 
 ;; Makes the <NamesVariable>s, and opens a socket for the questions of this computer.
 ;; In: a2 = <MppVariable>
-;; Out: d0 = the result, d1-d2, a word, a0-a1, a3 = changed
+;; Out: d0 = the result, a word, d1-d2, a0-a1, a3 = changed
 .proc MakeNamesVariables
     moveq #NamesVariable::SIZE,d0
     bsr NewBlock

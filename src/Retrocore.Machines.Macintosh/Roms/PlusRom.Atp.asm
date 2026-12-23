@@ -321,7 +321,7 @@ AtpDriver:
     bne Done
     bset #ATP_OPEN_BIT,[PortBUse].w
 
-    ; The address's high byte says whether the driver is open: 0 for open.
+    ; The address's high byte is 0 until <CloseMpp> sets it, for <CloseAtp> to leave the sockets.
     move.l a0,[MppVariable::ATP,a3]
     clr.b [MppVariable::ATP,a3]
     move.b #APPLETALK_VERSION,[DeviceEntry::REQUESTS + 1,a1]
@@ -389,14 +389,14 @@ AtpDriver:
 .endproc
 
 ;; The routines for <AtpControl>, as offsets from the driver's start. Each gets the parameter block in A0, <AtpVariable>
-;; in A2, the socket's number in D1 and its place in D2, and the address in D3.
+;; in A2, the socket's number in D1 and the address in D3, and the first five the socket's place in D2.
 AtpRoutines:
     .dbyt ForgetAnswer - AtpDriver, CloseAtpSocket - AtpDriver, AddAnswer - AtpDriver, SendAnswer - AtpDriver
     .dbyt AwaitRequest - AtpDriver, OpenAtpSocket - AtpDriver, SendRequest - AtpDriver, CancelRequest - AtpDriver
 
 ;; The control call with a code below 0, when a program's heap is made anew. On a Macintosh with 128 KB it closes the
-;; driver.
-;; In: a0 = the parameter block
+;; driver. The system doesn't make that call, as the driver's flags don't ask for it.
+;; In: a0 = the parameter block, a1 = the driver's <DeviceEntry>
 .proc AtpGoodbye
     cmpi.w #2,[MemTop].w
     bgt.w CloseAtpSocket::EndWithEntry
@@ -1029,7 +1029,8 @@ AtpRoutines:
 .endproc
 
 ;; <AtpListener>'s part for a request: reads its data into the buffer of the first call that waits for one.
-;; In: d2 = <AtpHeader::CONTROL>, a byte, d0 = the socket, a byte, a5 = <AtpVariable>
+;; In: d2 = <AtpHeader::CONTROL>, a byte, d0 = the socket, a byte, a5 = <AtpVariable>, (a7) = the packet's place, a
+;;   long, which it takes; a0-a2, a4, d1 = as <AtpListener> gets them
 .proc TakeAtpRequest
     add.b d2,d2
     bpl SkipTwo
@@ -1056,6 +1057,8 @@ AtpRoutines:
 .endproc
 
 ;; <AtpListener>'s part for a release: finishes the call that sent the answer.
+;; In: d0 = the socket, a byte, a5 = <AtpVariable>, (a7) = the packet's place, a long, which it takes; a0-a2, a4,
+;;   d1 = as <AtpListener> gets them
 .proc TakeRelease
     move.b d0,d2
     movea.l [a7]+,a3
@@ -1332,7 +1335,7 @@ AtpRoutines:
 .endproc
 
 ;; Checks a datagram that has been read, and finds who sent it.
-;; In: a2 = <MppVariable>, a3 = after the data, zero = clear if it couldn't be read
+;; In: a2 = <MppVariable>, a3 = after the data, zero = clear if it couldn't be read, d0 = 0 in its second byte
 ;; Out: zero = set if it is right, d0 = 0 for that, a word, d1 = its sender's network, node and socket, a0 = changed
 ;; Keeps: d2-d7, a1-a7
 .proc CheckDatagram

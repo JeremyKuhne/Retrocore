@@ -127,13 +127,13 @@ LONG_TAG_BYTES = 20
 ;; How many bytes come after <DiskMessage::SIZE> in the answer to <DiskCommand::GET_STATE>.
 STATE_BYTES = DiskVariable::SIZE - DiskVariable::MAKERS_BYTES
 
-;; How often a read or a write is tried.
+;; How often a read or a write is tried again after errors, at most: the last time after a reset.
 HARD_DISK_TRIES = 3
 
 ;; How often the driver looks at once whether a hard disk is ready, less 1.
 QUICK_LOOKS = 100
 
-;; How often it looks for a byte before it gives up, less 1.
+;; How often it looks in vain, for some 8 bytes together, before it gives up, less 1.
 BYTE_LOOKS = 80
 
 ;; How often it looks for a hard disk to get ready, in 65,536s.

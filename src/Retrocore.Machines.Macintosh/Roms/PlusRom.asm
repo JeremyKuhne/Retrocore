@@ -7,8 +7,8 @@
 ;; tables that <StartSystem> makes in low memory.
 ;;
 ;; The modules are in the ROM's order: starting and the debugger, the Operating System's managers, the packed trap
-;; table, the Toolbox's managers, and from <RomResourceList> on the resources that the ROM has: drivers, definition
-;; procedures, packages, cursors and the system's font.
+;; table, the Toolbox's managers, the managers of SCSI and of the time, and from <RomResourceList> on the resources that
+;; the ROM has: drivers, definition procedures, packages, cursors and the system's font. The start of SCSI is last.
 ;;
 ;; *Inside Macintosh* gives the names of the traps and of most of low memory, and what they do. No listing of the ROM is
 ;; at hand, so the other names are this source's own.

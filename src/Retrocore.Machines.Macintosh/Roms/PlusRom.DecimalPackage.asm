@@ -248,7 +248,7 @@ FIRST_BYTE_BIT = 24
 ;;
 ;; D6 says how far the text is a number: it is negative while all that was read is one, else the address of the last
 ;; place where it was. A3 is the last character of a string.
-;; In: d1 = 0 for a string, negative for a text that ends with a 0 byte; 4(a7) and up = as <PStr2Dec> says
+;; In: d1 = 0 for a string, $80000000 for a text that ends with a 0 byte; 4(a7) and up = as <PStr2Dec> says
 ;; Out: d0-d1, a0-a1 = changed, the parameters are off the stack
 ;; Keeps: d2-d7, a2-a6
 .proc ReadDecimal

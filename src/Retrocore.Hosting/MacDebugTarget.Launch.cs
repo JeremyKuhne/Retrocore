@@ -170,7 +170,7 @@ internal sealed partial class MacDebugTarget
             RomFolder,
             directory => LaunchRoms.Load(() => LoadRom(directory, model), needed),
             () => throw new MissingRomsException(
-                $"The {model.Name} needs its ROM, which the SDK can't build yet: set romDirectory or {RomVariable} to "
+                $"The {model.Name} needs its ROM, which a launch doesn't build yet: set romDirectory or {RomVariable} to "
                     + $"{needed}.")).Roms;
     }
 

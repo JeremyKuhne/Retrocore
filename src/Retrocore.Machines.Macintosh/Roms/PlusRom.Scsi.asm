@@ -634,7 +634,7 @@ EndScsiCall:
     bne WriteNext
     bra Written
 
-    ; Waits only for the first. The hardware holds the processor until the next byte is there.
+    ; Waits only for the first. After that nothing does, not even the hardware: the device has to be fast enough.
     Blind:
     btst d3,[ScsiRead::STATE,a3]
     beq Blind

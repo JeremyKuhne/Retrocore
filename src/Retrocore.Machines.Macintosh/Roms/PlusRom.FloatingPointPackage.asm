@@ -354,7 +354,7 @@ TURN_SIGN = MINUS | 1 << SIGNS_DIFFER_BIT
 ;; The bit of D3 for a number that was too small to be normal.
 DENORMAL_BIT = 31
 
-;; Shifting by more than this leaves only the last bit.
+;; The most that digits are shifted: what is left then is below half of the last digit, so more makes no difference.
 MOST_SHIFT = 66
 
 ;; The largest power of ten that a number is scaled by, how many powers <TensTable> has, and the first that <SmallTens>
@@ -516,7 +516,7 @@ OperationWords:
     SignsDiffer:
     asl.b #1,d6 ; Finds if the first two bits differ.
     bvc Dispatch
-    bset #DESTINATION_SIGN_BIT,d6
+    bset #SIGNS_DIFFER_BIT + 1,d6
     Dispatch:
     roxr.b #1,d6
     move.w d7,d0
@@ -796,7 +796,7 @@ FloatRoutines:
 .endproc
 
 ;; Makes what is not a number fit the form of the result: a whole number can only be the lowest one.
-;; In: d4-d5 = the digits, d6 = the operation
+;; In: d4-d5 = the digits, d6 = the operation, a4 = <NO_EXPONENT>
 ;; Out: d4-d6, a4 = the result; d0-d1, d3 = changed. For a comparison and for <FloatOperation::CLASSIFY>, as
 ;;   <CompareNumbers::Answer> and <ClassifyNumber::Answer>
 .proc FitNan
@@ -853,7 +853,7 @@ FloatRoutines:
 .endproc
 
 ;; Gives the destination as the result.
-;; In: d6 = its form, a1-a3 = the destination
+;; In: d6 = the operation, with the signs, a1-a3 = the destination
 ;; Out: d4-d6, a4 = the result
 .proc ReturnDestination
     add.b d6,d6
@@ -1569,7 +1569,7 @@ FloatRoutines:
     subx.l d3,d1
     QuotientRounded:
     lsr.b #1,d5
-    btst #DESTINATION_SIGN_BIT,d6
+    btst #SIGNS_DIFFER_BIT + 1,d6
     beq WriteQuotient
     neg.b d5
     WriteQuotient:
@@ -2450,7 +2450,7 @@ FloatRoutines:
     rts
 .endproc
 
-;; The powers of ten that <GetPowerOfTen> uses above those of <SmallTens>: each is a <TenEntry>.
+;; The powers of ten that <GetPowerOfTen> uses for those that <SmallTens> doesn't have: each is a <TenEntry>.
 TensTable:
     TenPower 14, 0, $402D, $B5E620F4, $80000000
     TenPower 27, 0, $4058, $CECB8F27, $F4200F3A
@@ -2500,7 +2500,7 @@ TensTable:
     bge AsItIs
     ChangeLast:
     move.l a2,-[a7]
-    move.w [EXTENDED_BYTES,a2],-[a7]
+    move.w [TenEntry::NUMBER - TenEntry::ROUNDED + Extended::FRACTION_LOW + 2,a2],-[a7]
     tst.w [a2]+
     bpl TooHigh
     addq.w #1,[a7]

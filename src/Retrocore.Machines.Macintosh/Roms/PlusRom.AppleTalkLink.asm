@@ -74,7 +74,7 @@ LINE_TRIES = 32
 ;; Sends a packet when the line is free. It returns to its caller's caller, and to its caller when the packet is sent,
 ;; or can't be.
 ;; In: a1 = the packet's parts, a2 = <MppVariable>, d2 = the node that it goes to, or $FF for all, a byte
-;; Out: d0 = 0, or <ERROR_LINE_BUSY>, d1-d3, a word, a0-a1, a3 = changed
+;; Out: d0 = 0, or <ERROR_LINE_BUSY>, a word, d1-d3, a0-a1, a3 = changed
 .proc SendPacket
     clr.b [MppVariable::TRYING,a2]
     move.l a1,[MppVariable::PARTS,a2]
@@ -362,7 +362,7 @@ SenderStart:
 
 ;; Sends the packet of <MppVariable::PARTS>.
 ;; In: a0-a1 = the SCC, a2 = <MppVariable>
-;; Out: d0-d1, d3, a3 = changed
+;; Out: d0-d3, a3 = changed
 ;; Keeps: d4-d7, a0-a2, a4-a7
 .proc SendFrame
     movem.l a0-a1/a4-a6,[MppVariable::SAVED_REGISTERS,a2]
@@ -431,8 +431,7 @@ SenderStart:
     beq EndFrame::StopSender
 .endproc
 
-;; Ends a frame that is sent: the checksum, the end, and a while in which the line has no clock, so that the others see
-;; that it is free.
+;; Ends a frame that is sent: the checksum, the end, and a while of ones, by which the others see that it is over.
 ;; In: a0-a1 = the SCC, a2 = <MppVariable>
 ;; Out: d3, a3 = changed
 ;; Keeps: d0-d2, d4-d7, a0-a2, a4-a7
@@ -664,8 +663,8 @@ SenderStart:
 ;; In: a0-a1 = the SCC, a2 = <MppVariable>, a3 = where to, d1 = how many bytes there are, a word, d3 = how many there is
 ;;   room for, a word: the others are read but not kept
 ;; Out: d0 = the result of <EndPacket>, a word, with the flags for it, a3 = after the bytes, d3 = how much room is left,
-;;   a word, or below 0 if there wasn't enough, a4-a5 = as before the packet, d1, a0 = changed
-;; Keeps: d2, d4-d7, a1-a2, a6-a7
+;;   a word, or below 0 if there wasn't enough, a4-a5 = as before the packet, d1, a0-a1 = changed
+;; Keeps: d2, d4-d7, a2, a6-a7
 .proc ReadRest
     ; A5 is the VIA's port A. The stack takes what comes at the modem port, and A4 keeps its place.
     movea.l [MppVariable::PORT_A,a2],a5

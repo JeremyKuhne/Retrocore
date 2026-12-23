@@ -50,13 +50,13 @@
     ;; How often a sector is read again after an error, and how often it still is.
     READ_TRIES = $2A
     READS_LEFT = $2B
-    ;; How often the heads go back to track 0 after errors, and how often they still do.
+    ;; How often the heads go back to track 0 after errors, and how often they still do, both 1 more.
     RECALIBRATIONS = $2C
     RECALIBRATIONS_LEFT = $2D
     ;; How many other sectors may go by before the one that is looked for, and how many still may.
     SEARCH_TRIES = $2E
     SEARCHES_LEFT = $2F
-    ;; How often a drive's speed is corrected, and how often it still is.
+    ;; How often a drive's speed is corrected, and how often it still is, both 1 less.
     SPEED_TRIES = $30
     SPEEDS_LEFT = $31
     ;; The request's trap word: its low byte is <READ_CALL> or that of a write. While a disk is formatted, the first
@@ -130,7 +130,8 @@
     ;; How many bytes of the caller's buffer go into a message, or come from it: a long.
     BUFFER_BYTES = $1B6
     ;; What went wrong last with a hard disk: a long. After <TRANSFER_FAILED> its first byte is one of <HardDiskError>,
-    ;; and what the hard disk sent last follows; after <STATUS_FAILED> it is what is from <DiskMessage::STATUS> on.
+    ;; and for an answer to something else what the hard disk sent follows; after <STATUS_FAILED> it is what is from
+    ;; <DiskMessage::STATUS> on.
     HARD_DISK_ERROR = $1BA
     ;; How it went wrong: <STATUS_FAILED> or <TRANSFER_FAILED>.
     ERROR_KIND = $1BE
@@ -528,7 +529,7 @@ ControlTable:
 
 ;; Does a control call, one of <DiskControl>.
 ;; In: a0 = the request, an <IoParam>
-;; Out: d0 = the result, for a call that has ended, or 0, d1-d4, a0-a4 = changed
+;; Out: d0 = the result, for a call that has ended, or 0, d1-d7, a0-a6 = changed
 .proc ControlDisk
     move.w [IoParam::CONTROL_CODE,a0],d0
     cmpi.w #CONTROL_KILL,d0

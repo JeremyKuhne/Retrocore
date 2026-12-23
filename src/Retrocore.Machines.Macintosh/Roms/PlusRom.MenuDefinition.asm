@@ -166,6 +166,7 @@ LINE_ITEM = '-'
     rts
 
     ;; Gets the font's measures into <MenuDefinitionCall>.
+    ;; In: a6 = <MenuDefinitionCall>
     ;; Out: d0-d2, a0-a2 = changed
     GetFont:
     lea [MenuDefinitionCall::ASCENT,a6],a2
@@ -182,7 +183,7 @@ LINE_ITEM = '-'
     rts
 
     ;; Gets how many lines an item has.
-    ;; In: a1 = its <ItemMarks>
+    ;; In: a1 = its <ItemMarks>, a6 = <MenuDefinitionCall>
     ;; Out: d0 = the number, a word
     ;; Keeps: d1-d7, a0-a7
     GetHeight:

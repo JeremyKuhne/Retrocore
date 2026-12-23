@@ -1468,14 +1468,7 @@ public sealed class MacPlusRomSourceTests
     private static string RomFolder(ReadOnlySpan<byte> rom)
     {
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-plus-").FullName;
-        byte[] high = new byte[MacModel.MacPlus.RomSize / 2], low = new byte[high.Length];
-        for (int index = 0; index < rom.Length; index++)
-        {
-            (index % 2 == 0 ? high : low)[index / 2] = rom[index];
-        }
-
-        File.WriteAllBytes(Path.Join(folder, "342-0341-c.u6d"), high);
-        File.WriteAllBytes(Path.Join(folder, "342-0342-b.u8d"), low);
+        MacRoms.WritePlusChips(rom, folder);
         return folder;
     }
 }

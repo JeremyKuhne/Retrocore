@@ -25,7 +25,8 @@ internal sealed partial class DebugSession
     // The space a memory view's marks are kept under: its bank's name, or empty for memory as the CPU maps it.
     private static string HintSpace(DebugMemoryBank? bank) => bank?.Name ?? "";
 
-    // Finds and reads a launch's hints file: its hints setting, or <name>.hints.json beside its program or source.
+    // Finds and reads a launch's hints file: its hints setting, or <name>.hints.json beside its source, program,
+    // debug file or first BCPL file.
     private void LoadHints(JsonObject args, string? sourceFile, string? program)
     {
         string? beside = sourceFile ?? program ?? args.String("debugFile") ?? args.FilePaths("bcpl").FirstOrDefault();

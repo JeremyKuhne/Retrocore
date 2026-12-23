@@ -55,7 +55,8 @@ line's text instead.
 The compiler goes round for good on some very small sources, as it also does on another emulator, ContrAlto 2. All those
 found use fewer than two names, and have others that they don't use, which a first procedure that isn't external is:
 `external [ Ws ]` with a `Main` that calls only `Ws` is one. With `external [ Ws; Main ]` it compiles, so make the first
-procedure external, and have it use another name. The command gives up when the compiler has left the disk alone for a minute of the Alto's time, and says so.
+procedure external, and use at least one name besides it, as `Ws` is here. The command gives up when the compiler has
+left the disk alone for a minute of the Alto's time, and says so.
 
 ## Debugging
 

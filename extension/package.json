@@ -3913,7 +3913,7 @@
               },
               "hints": {
                 "type": "string",
-                "description": "The hints file Retrocore Memory keeps marks, names and comments in, which --disassemble reads too. Defaults to <name>.hints.json beside the source, program or debug file, or for a project launch <project name>.<target>.hints.json beside its retrocore.json."
+                "description": "The hints file Retrocore Memory keeps marks, names and comments in, which --disassemble reads too. Defaults to <name>.hints.json beside the source, program or debug file, or the first of an Alto's bcpl files, or for a project launch <project name>.<target>.hints.json beside its retrocore.json."
               },
               "basic": {
                 "type": "string",

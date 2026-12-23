@@ -2198,7 +2198,7 @@ internal sealed partial class DebugSession
         int frameId = (args.Int("frameId") ?? 0);
         FrameRegisters(frameId);
         List<JsonNode?> scopes = [];
-        if (LocalsOf(frameId).Any())
+        if (LocalsOf(frameId).Count != 0)
         {
             scopes.Add(new JsonObject
             {

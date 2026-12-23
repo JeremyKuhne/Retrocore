@@ -9,5 +9,5 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <param name="Name">The variable's name.</param>
 /// <param name="Address">Where it is in memory.</param>
-/// <param name="Value">Its value.</param>
-internal readonly record struct DebugLocal(string Name, uint Address, short Value);
+/// <param name="Value">Its value, a word.</param>
+internal readonly record struct DebugLocal(string Name, uint Address, ushort Value);

@@ -18,7 +18,7 @@ namespace Retrocore.Debug;
 /// <param name="Returns">Whether it returns from a procedure.</param>
 /// <param name="Results">Whether it jumps to the end of a <c>valof</c>, with the value.</param>
 /// <param name="Chooses">Whether it chooses a case of a switch.</param>
-/// <param name="Use">The local variable it uses, or null.</param>
+/// <param name="Use">The place in the stack frame it uses, or null.</param>
 internal sealed partial record BcplListingWord(
     int Place,
     bool Labeled,
@@ -50,13 +50,11 @@ internal sealed partial record BcplListingWord(
         }
 
         BcplUse? use = null;
-        if (Local().Match(rest) is { Success: true } local && !Temporary().IsMatch(local.Groups["name"].Value))
+        if (Local().Match(rest) is { Success: true } local)
         {
-            use = new(
-                place,
-                local.Groups["name"].Value,
-                Convert.ToInt32(local.Groups["offset"].Value, fromBase: 8),
-                Stores: local.Groups["operation"].Value == "sta");
+            string name = local.Groups["name"].Value;
+            int offset = Convert.ToInt32(local.Groups["offset"].Value, fromBase: 8);
+            use = new(place, Temporary().IsMatch(name) ? null : name, offset);
         }
 
         return new(
@@ -81,9 +79,9 @@ internal sealed partial record BcplListingWord(
     [GeneratedRegex(@"\((BRANCH|LOOKUP)\)", RegexOptions.CultureInvariant)]
     private static partial Regex Choice();
 
-    // An instruction on a word of the stack frame, with the name of what is there.
+    // An instruction on a word of the stack frame, or through it, with the name of what is there.
     [GeneratedRegex(
-        @"^(?<operation>lda|sta|isz|dsz)\s+(?:\S+\s+)?(?<offset>[0-7]+),P\s+\((?<name>[A-Za-z][A-Za-z0-9]*)\)",
+        @"^[a-z]+\s.*?(?<offset>[0-7]+),P\s+@?\((?<name>[A-Za-z][A-Za-z0-9]*)\)",
         RegexOptions.CultureInvariant)]
     private static partial Regex Local();
 

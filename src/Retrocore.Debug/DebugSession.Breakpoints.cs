@@ -867,7 +867,7 @@ internal sealed partial class DebugSession
                 ? Variable(reference, name, out reason)
                 : args.Bool("asAddress") == true
                     ? AddressWatch(name, args.Int("bytes") ?? 1)
-                    : Expression(name, out reason);
+                    : LocalWatch(args.Int("frameId") ?? 1, name) ?? Expression(name, out reason);
         }
         catch (Exception exception) when (IsEvaluationError(exception))
         {
@@ -922,6 +922,11 @@ internal sealed partial class DebugSession
     private (bool, DebugMemoryBank?, int, int)? Variable(int reference, string name, out string? reason)
     {
         reason = null;
+        if (reference is > LocalsScope and < ChipScope && LocalWatch(reference - LocalsScope, name) is { } local)
+        {
+            return local;
+        }
+
         if (reference > DocumentationScope || (reference & 1) != 0)
         {
             reason = "Only memory can be watched; registers and documentation cannot.";

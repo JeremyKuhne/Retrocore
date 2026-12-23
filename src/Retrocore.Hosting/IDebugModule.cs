@@ -55,10 +55,10 @@ internal interface IDebugModule
     ///  Gets the local variables of a call in progress.
     /// </summary>
     /// <param name="memory">The machine's memory.</param>
-    /// <param name="address">Where the call's code is, or where it goes on after the calls it made.</param>
+    /// <param name="address">Where the call's code is: for a caller, at the call it made.</param>
     /// <param name="register">Gives the call's registers by name, or null for one the CPU doesn't have.</param>
     /// <returns>The variables; none where the module knows of none.</returns>
-    IEnumerable<DebugLocal> Locals(IDebugMemory memory, uint address, Func<string, long?> register) => [];
+    IReadOnlyList<DebugLocal> Locals(IDebugMemory memory, uint address, Func<string, long?> register) => [];
 
     /// <summary>
     ///  Resolves a symbol.

@@ -257,7 +257,14 @@ internal sealed partial class DebugSession
         try
         {
             IDebugProcessor processor = FrameProcessor(frameId);
-            ExpressionEvaluator evaluator = new(Target, processor, _debug, read.Groups[1].Value, FrameRegisters(frameId));
+            ExpressionEvaluator evaluator = new(
+                Target,
+                processor,
+                _debug,
+                read.Groups[1].Value,
+                FrameRegisters(frameId),
+                locals: () => LocalsOf(frameId));
+
             long address = evaluator.EvaluateReference(out DebugMemoryBank? bank, out bool cpu);
             uint mask = bank is null ? (cpu ? Target.Processor : processor).InstructionSet.AddressMask : AddressMask(bank);
             if (!cpu) { bank ??= ThreadBank(FrameIndex(frameId).Thread); }

@@ -157,9 +157,10 @@ internal sealed partial class BcplMapModule : IDebugModule
     ///   AC2 has the address of the procedure's stack frame (section 10.1 of the manual), which the variables are in.
     ///  </para>
     /// </remarks>
-    public IEnumerable<DebugLocal> Locals(IDebugMemory memory, uint address, Func<string, long?> register)
+    public IReadOnlyList<DebugLocal> Locals(IDebugMemory memory, uint address, Func<string, long?> register)
     {
-        if (register("AC2") is not { } frame || !LabelApplies(memory, address)) { yield break; }
+        List<DebugLocal> locals = [];
+        if (register("AC2") is not { } frame || !LabelApplies(memory, address)) { return locals; }
         foreach ((uint begins, uint end, IReadOnlyList<BcplProcedure> procedures) in _procedures)
         {
             if (address < begins || address >= end) { continue; }
@@ -167,9 +168,11 @@ internal sealed partial class BcplMapModule : IDebugModule
             foreach ((string name, int offset) in procedures.SelectMany(procedure => procedure.Variables(word)))
             {
                 uint place = (uint)(ushort)(frame + offset) * 2;
-                yield return new(name, place, (short)((memory.Peek(place) << 8) | memory.Peek(place + 1)));
+                locals.Add(new(name, place, (ushort)((memory.Peek(place) << 8) | memory.Peek(place + 1))));
             }
         }
+
+        return locals;
     }
 
     /// <inheritdoc/>

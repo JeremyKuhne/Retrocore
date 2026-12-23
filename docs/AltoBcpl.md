@@ -127,12 +127,15 @@ files that a source gets too.
   the pack has room for.
 
 The Variables view has the local variables of each call in the call stack, under Locals, and their names can be used in
-watches, hovers, conditions and log messages. BCPL's values have no types, so each is a word, in hexadecimal and as a
-signed number.
+watches, hovers, conditions, log messages and data breakpoints. BCPL's values have no types: each is a word, shown in
+hexadecimal and as a signed number.
 
-- The names come from the code that uses a variable, so a parameter that the procedure never uses isn't there, and a
-  variable is there once it has its first value.
-- The compiler doesn't say where a block ends, so a variable stays until another takes its place in the stack frame.
+- In an expression the word has no sign, as a register hasn't, so -1 is `$FFFF`, and `n > $7FFF` is true for a negative
+  `n`. An address in BCPL is a word's, and the debugger's are bytes': what `p` points to is `[p * 2].w`.
+- A procedure has its variables from its first statement on. A condition on a parameter goes there, not on the
+  procedure's own line or name, where the stack frame is still the caller's.
+- The compiler doesn't say where a block ends, so a variable stays until another takes its place in the stack frame. One
+  that begins with `nil` is there after its first use by name.
 - A register's name, such as `PC`, is the register's.
 
 A function breakpoint takes the name of a procedure or a label of the program's, the [call stack](Breakpoints.md)

@@ -103,25 +103,29 @@ internal sealed partial class BcplListingReader
             if (begins || place != places[^1].Line) { places.Add(new(word.Place, place, begins)); }
         }
 
-        return new(places, Procedures(all.Select(entry => (entry.Word, entry.Ends))));
+        return new(places, Procedures(all));
     }
 
     // The procedures. One inside another has its code in the middle of that one's.
-    private static List<BcplProcedure> Procedures(IEnumerable<(BcplListingWord Word, bool Ends)> code)
+    private List<BcplProcedure> Procedures(List<(BcplListingWord Word, int Line, bool Begins, bool Ends)> code)
     {
         List<BcplProcedure> procedures = [];
         Stack<(List<(int First, int Last)> Parts, List<BcplUse> Uses)> open = [];
         int first = 0;
         int last = 0;
-        foreach ((BcplListingWord word, bool ends) in code)
+        int own = -1;
+        int before = 0;
+        foreach ((BcplListingWord word, int line, _, bool ends) in code)
         {
             if (word.Enters)
             {
                 AddPart(word.Place - 1);
+                before = line == own ? before + 1 : 0;
+                own = line;
                 List<(int First, int Last)> parts = [];
                 List<BcplUse> uses = [];
                 open.Push((parts, uses));
-                procedures.Add(new(parts, uses));
+                procedures.Add(new(parts, Parameters(line, before), uses));
                 first = word.Place + EntryWords;
             }
 
@@ -140,6 +144,18 @@ internal sealed partial class BcplListingReader
         {
             if (open.TryPeek(out var current) && first <= end) { current.Parts.Add((first, end)); }
         }
+    }
+
+    // The parameters of a procedure that begins on a line, after others there. Their list can go on after the line.
+    private string[] Parameters(int line, int before)
+    {
+        const int MostLines = 20;
+        string header = string.Join(' ', _code.Skip(line).Take(MostLines));
+        return Parameter().Matches(header).ElementAtOrDefault(before) is { } list && list.Index < _code[line].Length
+            ? [.. list.Groups["names"].Value.Split(',', ';').Select(name => name.Trim()).TakeWhile(IsName)]
+            : [];
+
+        static bool IsName(string name) => name.Length != 0 && name.All(char.IsAsciiLetterOrDigit);
     }
 
     private void AddBlocks(string listing)
@@ -445,6 +461,11 @@ internal sealed partial class BcplListingReader
 
     [GeneratedRegex(@"[\[\]](?<tag>[A-Za-z0-9]*)", RegexOptions.CultureInvariant)]
     private static partial Regex Bracket();
+
+    [GeneratedRegex(
+        @"\b(let|and)\s+[A-Za-z0-9]+\s*\((?<names>[^)]*)\)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Parameter();
 
     // An empty line, or brackets that close.
     [GeneratedRegex(@"^\s*(\][A-Za-z0-9]*\s*)*$", RegexOptions.CultureInvariant)]

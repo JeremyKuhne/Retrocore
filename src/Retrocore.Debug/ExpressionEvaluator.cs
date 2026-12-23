@@ -19,7 +19,7 @@ internal sealed partial class ExpressionEvaluator
     private readonly DebugInfo _symbols;
     private readonly DebugFrame _registers;
     private readonly string[] _tokens;
-    private readonly Func<IEnumerable<DebugLocal>>? _locals;
+    private readonly Func<IReadOnlyList<DebugLocal>>? _locals;
     private int _position;
 
     // The hints file's space names are looked for in: the bank a reference or brackets name, else the frame's own.
@@ -34,7 +34,7 @@ internal sealed partial class ExpressionEvaluator
     /// <param name="expression">The expression.</param>
     /// <param name="registers">Optional suspended caller registers.</param>
     /// <param name="bank">The bank a reference named before the expression, whose hint names it reads first.</param>
-    /// <param name="locals">Gives the call's local variables, whose names are their values.</param>
+    /// <param name="locals">Gives the call's local variables: a name is the word there, without a sign.</param>
     internal ExpressionEvaluator(
         IDebugTarget machine,
         IDebugProcessor processor,
@@ -42,7 +42,7 @@ internal sealed partial class ExpressionEvaluator
         string expression,
         DebugFrame? registers = null,
         DebugMemoryBank? bank = null,
-        Func<IEnumerable<DebugLocal>>? locals = null)
+        Func<IReadOnlyList<DebugLocal>>? locals = null)
         : this(machine, processor, symbols, Tokenize(expression), registers, bank, locals)
     {
     }
@@ -57,7 +57,7 @@ internal sealed partial class ExpressionEvaluator
     /// <param name="tokens">The expression's tokens, which the evaluator does not change.</param>
     /// <param name="registers">Optional suspended caller registers.</param>
     /// <param name="bank">The bank a reference named before the expression, whose hint names it reads first.</param>
-    /// <param name="locals">Gives the call's local variables, whose names are their values.</param>
+    /// <param name="locals">Gives the call's local variables: a name is the word there, without a sign.</param>
     internal ExpressionEvaluator(
         IDebugTarget machine,
         IDebugProcessor processor,
@@ -65,7 +65,7 @@ internal sealed partial class ExpressionEvaluator
         string[] tokens,
         DebugFrame? registers = null,
         DebugMemoryBank? bank = null,
-        Func<IEnumerable<DebugLocal>>? locals = null)
+        Func<IReadOnlyList<DebugLocal>>? locals = null)
     {
         _machine = machine;
         _processor = processor;

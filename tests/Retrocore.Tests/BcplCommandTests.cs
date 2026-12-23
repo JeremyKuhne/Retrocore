@@ -193,6 +193,7 @@ public class BcplCommandTests
         });
 
         Break(main, 9, "sum == 5");
+        Break(adds, 4, "a == 5 && b == 6");
         client.Request("configurationDone", []);
         client.Event("stopped").String("reason").Should().Be("entry");
         Place().Should().Be((main, 4));
@@ -209,6 +210,14 @@ public class BcplCommandTests
         Locals(frames[1]).Should().Equal("sum = $0005 (5)");
         Value("sum", frames[1]).Should().Be("$0005 (5)");
         Value("c + a", frames[0]).Should().Be("$F (15)");
+        Value("a - 6 & $FFFF", frames[0]).Should().Be("$FFFF (65535)");
+        JsonObject watched = new()
+        {
+            ["name"] = "sum",
+            ["frameId"] = frames[1]
+        };
+
+        client.Request("dataBreakpointInfo", watched).String("dataId").Should().EndWith(":2");
         Go("stepOut", "step");
         Place().Should().Be((main, 9));
         Go("next", "step");

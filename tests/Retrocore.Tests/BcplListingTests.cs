@@ -939,52 +939,72 @@ public class BcplListingTests
     }
 
     /// <summary>
-    ///  A place in the stack frame has the variable used last before the code, a parameter from the start and another
-    ///  variable once it is stored, and a procedure inside another has its own.
+    ///  A place in the stack frame has the variable used last before the code, a parameter until then, or nothing when
+    ///  the compiler has taken it. A procedure inside another has its own, and of two with a name the next used is it.
     /// </summary>
     [TestMethod]
     public void KnowsTheVariablesInUse()
     {
         // A | is a tab.
         const string Code = """
-            let Main(a, b) be
+            let Main(a,  // The first.
              55001|LAB     1|sta X   1,P|   (TEMP1) of last frame is the return address
               6370|        2|jsr    @370,Z|   (GETNEWFRAME)
                 12|        3|      12|
               6367|        4|jsr    @367,Z|   (STOREARGS) if more than 3
+             41010|        5|sta 0   10,P|   (n) is NUMARGS
+              @p = 5
+             43005|        6|sta 0  @5,P|  @(p)
               let x = a
-             21004|        5|lda 0   4,P|   (a)
-             41006|        6|sta 0   6,P|   (x)
+             41006|        7|sta 0   6,P|   (x)
               let inner(y) = y
-               410|        7|jmp     .+10 |   (LAB15)
-             55001|       10|sta X   1,P|   (TEMP1) of last frame is the return address
-              6370|       11|jsr    @370,Z|   (GETNEWFRAME)
-                 7|       12|       7|
-              6367|       13|jsr    @367,Z|   (STOREARGS) if more than 3
-             21004|       14|lda 0   4,P|   (y)
+               410|       10|jmp     .+10 |   (LAB16)
+             55001|       11|sta X   1,P|   (TEMP1) of last frame is the return address
+              6370|       12|jsr    @370,Z|   (GETNEWFRAME)
+                 7|       13|       7|
+              6367|       14|jsr    @367,Z|   (STOREARGS) if more than 3
               6366|       15|jsr    @366,Z|   (RETURN)
-              let z = 1
-             41006|LAB    16|sta 0   6,P|   (z)
-             14006|       17|dsz     6,P|   (z)
-             41007|       20|sta 0   7,P|   (TEMP7)
-              6366|       21|jsr    @366,Z|   (RETURN)
+              [ let a = 1
+             41007|LAB    16|sta 0   7,P|   (a)
+             21007|       17|lda 0   7,P|   (a)
+                Ws(a) ]
+             21007|       20|lda 0   7,P|   (a)
+              for i = 1 to a do Ws(i)
+             55006|       21|sta X   6,P|   (TEMP6)
+             21004|       22|lda 0   4,P|   (a)
+              6366|       23|jsr    @366,Z|   (RETURN)
             """;
 
-        string[] source = ["let Main(a, b) be", "[", "  let x = a", "  let inner(y) = y", "  let z = 1", "]"];
+        string[] source =
+        [
+            "let Main(a,  // The first.",
+            "  p; numargs n) be",
+            "[",
+            "  @p = 5",
+            "  let x = a",
+            "  let inner(y) = y",
+            "  [ let a = 1",
+            "    Ws(a) ]",
+            "  for i = 1 to a do Ws(i)",
+            "]"
+        ];
+
         IReadOnlyList<BcplProcedure> procedures = BcplListing.Read(
             Code.Replace('|', '\t'),
             source.Select((line, index) => (line, (SourceLine?)new SourceLine("/s.bcpl", index + 1)))).Procedures;
 
         procedures.Should().HaveCount(2);
+        procedures[0].Uses.Should().Contain(new BcplUse(6, "p", 5));
         At(4).Should().BeEmpty("AC2 has the caller's frame");
-        At(5).Should().Equal(("a", 4));
-        At(6).Should().Equal(("a", 4));
-        At(7).Should().Equal(("a", 4), ("x", 6));
+        At(5).Should().Equal(("a", 4), ("p", 5));
+        At(7).Should().Equal(("a", 4), ("p", 5), ("n", 8));
+        At(8).Should().Equal(("a", 4), ("p", 5), ("x", 6), ("n", 8));
         At(9).Should().BeEmpty();
-        At(12).Should().Equal(("y", 4));
-        At(14).Should().Equal(("a", 4), ("x", 6));
-        At(15).Should().Equal(("a", 4), ("z", 6));
-        At(18).Should().BeEmpty();
+        At(13).Should().Equal(("y", 4));
+        At(15).Should().Equal(("p", 5), ("x", 6), ("a", 7), ("n", 8));
+        At(17).Should().Equal(("a", 4), ("p", 5), ("x", 6), ("n", 8));
+        At(18).Should().Equal(("a", 4), ("p", 5), ("n", 8));
+        At(20).Should().BeEmpty();
 
         IEnumerable<(string, int)> At(int word) => procedures.SelectMany(procedure => procedure.Variables(word));
     }

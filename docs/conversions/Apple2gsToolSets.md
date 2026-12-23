@@ -1,15 +1,18 @@
 # The Apple IIgs's tool sets in ROM 03: conversion log
 
-ROM 03 has tool sets that ROMs 00 and 01 load from a system disk, in banks `$FC` and `$FD`. Five of them have their
+ROM 03 has tool sets that ROMs 00 and 01 load from a system disk, in banks `$FC` and `$FD`. Eight of them have their
 source in `src/Retrocore.Machines.Apple2/Roms/System/`, each a root file with a folder:
 
-| Source | Tool set | Bank `$FC` |
-| --- | --- | --- |
-| `Apple2gsLineEdit.asm` | 20, LineEdit | `$4765`-`$6655` |
-| `Apple2gsDialogManager.asm` | 21, the Dialog Manager | `$6656`-`$9381` |
-| `Apple2gsScrapManager.asm` | 22, the Scrap Manager | `$9382`-`$9E1D` |
-| `Apple2gsFontManager.asm` | 27, the Font Manager | `$9E1E`-`$CB52` |
-| `Apple2gsListManager.asm` | 28, the List Manager | `$E701`-`$FAEA` |
+| Source | Tool set | Bank | Addresses |
+| --- | --- | --- | --- |
+| `Apple2gsLineEdit.asm` | 20, LineEdit | `$FC` | `$4765`-`$6655` |
+| `Apple2gsDialogManager.asm` | 21, the Dialog Manager | `$FC` | `$6656`-`$9381` |
+| `Apple2gsScrapManager.asm` | 22, the Scrap Manager | `$FC` | `$9382`-`$9E1D` |
+| `Apple2gsFontManager.asm` | 27, the Font Manager | `$FC` | `$9E1E`-`$CB52` |
+| `Apple2gsListManager.asm` | 28, the List Manager | `$FC` | `$E701`-`$FAEA` |
+| `Apple2gsWindowManager.asm` | 14, the Window Manager | `$FD` | `$0000`-`$5549` |
+| `Apple2gsMenuManager.asm` | 15, the Menu Manager | `$FD` | `$554A`-`$901F` |
+| `Apple2gsControlManager.asm` | 16, the Control Manager | `$FD` | `$9020`-`$BFB4` |
 
 They are written by the SDK from the ROM's bytes; no Apple listing of them is known. `Apple2gsToolSetSourceTests` checks
 them by SHA-256, and against the dump when it is there. `Apple2gsToolSetTests` starts the tool sets on ROM 03 and calls
@@ -91,3 +94,55 @@ The List Manager:
   member, and a click selects an inactive one unless bit 6 of the list's type is set, which the guide does not have but
   the technical notes do.
 - A program's routine can give a pointer to the member's text instead of drawing it.
+
+The Window Manager:
+
+- `WindStartUp` does not look at the error of `NewHandle`.
+- `ErrorWindow` ends with the carry set, as for an error, when there is none. For an error without a text of its own it
+  releases the resource with the error's number, not the text that it has shown instead.
+- A window's definition procedure does not free the region that scrolling its content uncovers.
+- The outline that `GrowWindow` moves gives the window's definition procedure the pointer with its two words exchanged.
+- `TaskMaster` passes a key that repeats on as a key that goes down.
+- The color table of a window with a handle for it stays locked after drawing: the code that is to unlock it exchanges
+  the two words of the handle, and clears a bit at another address.
+- `DragWindow` looks at the wrong places of the stack to see if the window has moved. With the grace distance 0 and no
+  rectangle, or one in bank 0, the window never moves.
+- `SizeWindow` takes a size of one line and one column more for the one that the window has, and does nothing (tested).
+- `GetFrameColor` copies the handle's record instead of the color table, for a table with a handle.
+- `FindWindow` gives a pointer from an earlier call for the menu bar, where the guide has 0.
+- `ShowHide` takes the highlighting from a window that it hides, which the guide says it does not.
+- `SetDataSize` stores nothing for a direction without a scroll bar.
+- `CompileText` leaves out a `*` or `#` that has no digit after it, and copies what follows (tested).
+
+The Menu Manager:
+
+- `MenuStartUp` does not look at the error of `NewHandle`.
+- `NewMenuBar2` with a template from a resource stores both halves of the resource's number in the low word of its
+  variable. So it does not release the resource, or releases another one.
+- `DeleteMItem` makes the menu's record 10 bytes smaller, where an item has 12 (tested).
+- `MenuRefresh` takes the pointer to the program's routine one byte too low. When a menu closes without its pixels and
+  without the Window Manager, the call goes to an address with a byte of the return address in it.
+- `CountMItems` gives what its direct page had before for a menu that is not there. It stores `$FFFF` first, but loses
+  that.
+- `FlashMenuBar` exchanges the colors in the menu bar's color table. For a bar without one, it writes to the ROM.
+- `MenuShutDown` and `DisposeMenu` do not free the menus' caches. The code that other calls have for it clears a part of
+  the handle before reading all of it, so that `DisposeHandle` gets a wrong handle and the block stays.
+- The limits for a pop-up menu use the place where the bar's colors are kept, so that other numbers come back. Nothing
+  shows, as every routine takes the colors again. When a region's record crosses into the next bank, the code stores the
+  wrong half of the pointer to its rectangle.
+- A pop-up menu's template that ends with the menu has what is behind it taken as its color table.
+- The guide does not have call `$440F`, which gives the pointer to a menu's title (tested), nor bit 3 of an item's
+  flags, for an item without a height.
+- `NewMenuBar` asks the message center for a message of type 4, which the guide does not have. A menu opens without the
+  mouse's button when the mouse is in the bar's first lines, whose number is in the message. The code takes the high
+  word of the pointer to the message from a wrong place: `LDY $02` is there where `LDY #2` is meant.
+
+The Control Manager:
+
+- `FindControl` gives the handle of the window's first control for a place in no control. The guide calls it undefined.
+- `CtlStartUp` does not come back when the tool set is active already (tested). It does not look at the error of
+  `NewHandle`.
+- `MoveControl` unlocks the record of a control that the program has locked (tested).
+- `TrackControl` gives the definition procedure the address of its block of limits 4 bytes too low.
+- A definition procedure number 14 passes the check of the ROM's kinds, and goes to an address from behind the table.
+- The alignment in the template of a static text control is never taken, as the code compares 0 with 9.

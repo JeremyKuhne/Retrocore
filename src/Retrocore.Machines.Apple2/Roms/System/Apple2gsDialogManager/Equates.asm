@@ -187,10 +187,10 @@ USER_CONTROL_PROCEDURE = 0
 ;; The place of the pointer to the title.
 USER_CONTROL_TITLE = 4
 
-;; The place of the word that goes to NewControl as its second parameter.
+;; The place of the word that goes to <NewControl> as its second parameter.
 USER_CONTROL_PARAMETER_2 = 8
 
-;; The place of the word that goes to NewControl as its first parameter.
+;; The place of the word that goes to <NewControl> as its first parameter.
 USER_CONTROL_PARAMETER_1 = $0A
 
 ; The edit record, from the *Toolbox Reference*'s chapter 10.
@@ -260,10 +260,10 @@ DIALOG_ACTIVE = $2348
 ;; The place of the last word to clear, from <PageFont> on.
 PAGE_WORDS_END = $29
 
-;; The bytes of the block with the parameters for NewWindow and an icon's handle.
+;; The bytes of the block with the parameters for <NewWindow> and an icon's handle.
 BLOCK_BYTES = 98
 
-;; The bytes of the parameters for NewWindow.
+;; The bytes of the parameters for <NewWindow>.
 WINDOW_PARAMETERS_BYTES = 78
 
 ;; The bytes of a dialog's record.
@@ -433,7 +433,7 @@ WINDOW_FRAME_ALERT = $2008
 ;; The bit of a frame for a window that is visible.
 WINDOW_VISIBLE = $20
 
-;; The bit of a frame for a window whose record is a block that CloseWindow frees: fAllocated.
+;; The bit of a frame for a window whose record is a block that <CloseWindow> frees: fAllocated.
 WINDOW_RECORD_ALLOCATED = $4
 
 ;; The bit of a line's control byte for 640 pixels.
@@ -452,7 +452,7 @@ TEXT_GROW = 256
 
 ; Windows and the Event Manager.
 
-;; FindWindow's code for a window's contents: wInContent.
+;; <FindWindow>'s code for a window's contents: wInContent.
 WINDOW_CONTENT = $13
 
 ;; The bits of its code without the one for a system window.
@@ -510,7 +510,7 @@ PageAlert = $8E
 ;; The pointers to the texts of <ParamText>.
 PageTexts = $90
 
-;; The handle of the block with the parameters for NewWindow, and an icon's handle.
+;; The handle of the block with the parameters for <NewWindow>, and an icon's handle.
 PageBlockHandle = $A2
 
 ;; The pointer to that block.
@@ -608,61 +608,61 @@ TOOL_SYSTEM_TASK = $1905
 ;; The number of the Toolbox's call <GetNextEvent>.
 TOOL_GET_NEXT_EVENT = $0A06
 
-;; The number of the Toolbox's call NewWindow.
+;; The number of the Toolbox's call <NewWindow>.
 TOOL_NEW_WINDOW = $090E
 
-;; The number of the Toolbox's call CloseWindow.
+;; The number of the Toolbox's call <CloseWindow>.
 TOOL_CLOSE_WINDOW = $0B0E
 
-;; The number of the Toolbox's call FrontWindow.
+;; The number of the Toolbox's call <FrontWindow>.
 TOOL_FRONT_WINDOW = $150E
 
-;; The number of the Toolbox's call FindWindow.
+;; The number of the Toolbox's call <FindWindow>.
 TOOL_FIND_WINDOW = $170E
 
-;; The number of the Toolbox's call BeginUpdate.
+;; The number of the Toolbox's call <BeginUpdate>.
 TOOL_BEGIN_UPDATE = $1E0E
 
-;; The number of the Toolbox's call EndUpdate.
+;; The number of the Toolbox's call <EndUpdate>.
 TOOL_END_UPDATE = $1F0E
 
-;; The number of the Toolbox's call NewControl.
+;; The number of the Toolbox's call <NewControl>.
 TOOL_NEW_CONTROL = $0910
 
-;; The number of the Toolbox's call DisposeControl.
+;; The number of the Toolbox's call <DisposeControl>.
 TOOL_DISPOSE_CONTROL = $0A10
 
-;; The number of the Toolbox's call SetCtlTitle.
+;; The number of the Toolbox's call <SetCtlTitle>.
 TOOL_SET_CTL_TITLE = $0C10
 
-;; The number of the Toolbox's call GetCtlTitle.
+;; The number of the Toolbox's call <GetCtlTitle>.
 TOOL_GET_CTL_TITLE = $0D10
 
-;; The number of the Toolbox's call HideControl.
+;; The number of the Toolbox's call <HideControl>.
 TOOL_HIDE_CONTROL = $0E10
 
-;; The number of the Toolbox's call ShowControl.
+;; The number of the Toolbox's call <ShowControl>.
 TOOL_SHOW_CONTROL = $0F10
 
-;; The number of the Toolbox's call DrawControls.
+;; The number of the Toolbox's call <DrawControls>.
 TOOL_DRAW_CONTROLS = $1010
 
-;; The number of the Toolbox's call HiliteControl.
+;; The number of the Toolbox's call <HiliteControl>.
 TOOL_HILITE_CONTROL = $1110
 
-;; The number of the Toolbox's call FindControl.
+;; The number of the Toolbox's call <FindControl>.
 TOOL_FIND_CONTROL = $1310
 
-;; The number of the Toolbox's call TrackControl.
+;; The number of the Toolbox's call <TrackControl>.
 TOOL_TRACK_CONTROL = $1510
 
-;; The number of the Toolbox's call SetCtlValue.
+;; The number of the Toolbox's call <SetCtlValue>.
 TOOL_SET_CTL_VALUE = $1910
 
-;; The number of the Toolbox's call GetCtlValue.
+;; The number of the Toolbox's call <GetCtlValue>.
 TOOL_GET_CTL_VALUE = $1A10
 
-;; The number of the Toolbox's call GetCtlDPage.
+;; The number of the Toolbox's call <GetCtlDPage>.
 TOOL_GET_CTL_D_PAGE = $1F10
 
 ;; The number of the Toolbox's call <LENew>.

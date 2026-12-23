@@ -4175,5 +4175,5 @@ TOOL_WRITE_LINE = $1A0C
 ;; The number of the Toolbox's call <WriteCString>.
 TOOL_WRITE_C_STRING = $200C
 
-;; The number of the Toolbox's call CheckUpdate.
+;; The number of the Toolbox's call <CheckUpdate>.
 TOOL_CHECK_UPDATE = $0A0E

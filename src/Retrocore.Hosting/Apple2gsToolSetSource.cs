@@ -25,7 +25,10 @@ internal sealed record Apple2gsToolSetSource(string Name, int Bank, ushort Origi
         new("Apple2gsDialogManager", Bank: 0xFC_0000, Origin: 0x6656, Size: 0x2D2C),
         new("Apple2gsScrapManager", Bank: 0xFC_0000, Origin: 0x9382, Size: 0xA9C),
         new("Apple2gsFontManager", Bank: 0xFC_0000, Origin: 0x9E1E, Size: 0x2D35),
-        new("Apple2gsListManager", Bank: 0xFC_0000, Origin: 0xE701, Size: 0x13EA)
+        new("Apple2gsListManager", Bank: 0xFC_0000, Origin: 0xE701, Size: 0x13EA),
+        new("Apple2gsWindowManager", Bank: 0xFD_0000, Origin: 0x0000, Size: 0x554A),
+        new("Apple2gsMenuManager", Bank: 0xFD_0000, Origin: 0x554A, Size: 0x3AD6),
+        new("Apple2gsControlManager", Bank: 0xFD_0000, Origin: 0x9020, Size: 0x2F95)
     ];
 
     /// <summary>

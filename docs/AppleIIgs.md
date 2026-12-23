@@ -216,14 +216,18 @@ say, Apple's bugs, and which of them ROM 03 corrected.
 
 ## ROM 03's tool sets
 
-ROM 03 has tool sets in banks `$FC` and `$FD` that the other ROMs load from a system disk. Five of them, in bank `$FC`,
-have their source:
+ROM 03 has tool sets in banks `$FC` and `$FD` that the other ROMs load from a system disk. Eight of them have their
+source, in bank `$FC`
 [LineEdit](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsLineEdit.asm), the
 [Dialog Manager](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsDialogManager.asm), the
 [Scrap Manager](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsScrapManager.asm), the
 [Font Manager](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFontManager.asm) and the
-[List Manager](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsListManager.asm). The debugger shows them on ROM 03.
-[Their log](conversions/Apple2gsToolSets.md) lists what the calls do that the documents do not say, and Apple's bugs.
+[List Manager](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsListManager.asm), and in bank `$FD` the
+[Window Manager](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsWindowManager.asm), the
+[Menu Manager](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMenuManager.asm) and the
+[Control Manager](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsControlManager.asm). The debugger shows them on
+ROM 03. [Their log](conversions/Apple2gsToolSets.md) lists what the calls do that the documents do not say,
+and Apple's bugs.
 
 ## The slots' pages
 

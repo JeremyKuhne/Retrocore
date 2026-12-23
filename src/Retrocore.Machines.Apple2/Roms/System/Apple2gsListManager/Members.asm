@@ -17,7 +17,7 @@
 
     ;; The control is visible.
     Draw:
-    jsr StartDrawing
+    jsr StartListDrawing
     pea 2
     pea 1
     ldx #TOOL_SET_PEN_SIZE

@@ -357,6 +357,6 @@ The drafter's, recorded for the owner's review.
   zoomed when it is within 7 points of the zoomed size.
 - Package 7 takes any character for a digit in `StringToNum`, by its low four bits, and reads `1E65540` as 1E4 (both
   run). A number of a call that it doesn't have leaves the parameters on the stack.
-- Package 5 multiplies for a number to the power of -32768, if that is an 80-bit number, as it does for whole powers up to 255. It has *e* and
-  a quarter of pi among its constants, which nothing uses.
+- Package 5 works out powers up to 255 by multiplying, and that of -32768 too when it comes as an 80-bit number. Its
+  constants *e* and a quarter of pi have no use.
 - In package 4, two odd numbers of operations lead beyond the table.

@@ -119,10 +119,12 @@ public class BcplMapModuleTests
         BcplMapModule module = new(
             "   a.BR\t\t\t  1400\r\tMain\t\t  1001\t  1401\tP     X\r\t\t\t\t  1410\t\t    11 (9)\r"
                 + "   b.BR\t\t\t  1411\r\tNext\t\t  1004\t  1412\tP     X\r\t\t\t\t  1413\t\t     3 (3)\r",
-            new Dictionary<string, IReadOnlyList<BcplPlace>>(StringComparer.OrdinalIgnoreCase)
+            new Dictionary<string, BcplCode>(StringComparer.OrdinalIgnoreCase)
             {
-                ["A.br"] = [new(1, first, Begins: true), new(5, second, Begins: true), new(7, first, Begins: false)],
-                ["b.BR"] = [new(1, other, Begins: true)],
+                ["A.br"] = new(
+                    [new(1, first, Begins: true), new(5, second, Begins: true), new(7, first, Begins: false)],
+                    []),
+                ["b.BR"] = new([new(1, other, Begins: true)], []),
             });
 
         module.Entries("/work/a.bcpl", 3).Should().Equal(0x301 * 2);

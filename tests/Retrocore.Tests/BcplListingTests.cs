@@ -50,7 +50,7 @@ public class BcplListingTests
 
             File.WriteAllText(code, "let Other() be\n[\n  Ws(\"a\")\n]\n");
 
-            BcplListing.Read(Listing, BcplListing.Lines(main, Gets)).Should().Equal(
+            BcplListing.Read(Listing, BcplListing.Lines(main, Gets)).Places.Should().Equal(
                 new BcplPlace(1, new SourceLine(code, 1), Begins: true),
                 new BcplPlace(5, new SourceLine(code, 3), Begins: true),
                 new BcplPlace(15, new SourceLine(main, 4), Begins: true),
@@ -59,7 +59,7 @@ public class BcplListingTests
                 new BcplPlace(28, new SourceLine(main, 9), Begins: true));
 
             // The same file from the pack, so its lines have nowhere to be.
-            BcplListing.Read(Listing, BcplListing.Lines(main, OnPack)).Select(place => place.Line?.Line)
+            BcplListing.Read(Listing, BcplListing.Lines(main, OnPack)).Places.Select(place => place.Line?.Line)
                 .Should().Equal(null, null, 4, 7, 8, 9);
 
             // A file that is got again, as by itself, is passed over.
@@ -933,8 +933,59 @@ public class BcplListingTests
             IEnumerable<(string, SourceLine?)> lines = source.Split('\n')
                 .Select((line, index) => (line, (SourceLine?)new SourceLine("/s.bcpl", index + 1)));
 
-            return BcplListing.Read(listing.Replace('|', '\t'), lines)
+            return BcplListing.Read(listing.Replace('|', '\t'), lines).Places
                 .Select(place => (place.Word, place.Line?.Line, place.Begins));
         }
+    }
+
+    /// <summary>
+    ///  A place in the stack frame has the variable used last before the code, a parameter from the start and another
+    ///  variable once it is stored, and a procedure inside another has its own.
+    /// </summary>
+    [TestMethod]
+    public void KnowsTheVariablesInUse()
+    {
+        // A | is a tab.
+        const string Code = """
+            let Main(a, b) be
+             55001|LAB     1|sta X   1,P|   (TEMP1) of last frame is the return address
+              6370|        2|jsr    @370,Z|   (GETNEWFRAME)
+                12|        3|      12|
+              6367|        4|jsr    @367,Z|   (STOREARGS) if more than 3
+              let x = a
+             21004|        5|lda 0   4,P|   (a)
+             41006|        6|sta 0   6,P|   (x)
+              let inner(y) = y
+               410|        7|jmp     .+10 |   (LAB15)
+             55001|       10|sta X   1,P|   (TEMP1) of last frame is the return address
+              6370|       11|jsr    @370,Z|   (GETNEWFRAME)
+                 7|       12|       7|
+              6367|       13|jsr    @367,Z|   (STOREARGS) if more than 3
+             21004|       14|lda 0   4,P|   (y)
+              6366|       15|jsr    @366,Z|   (RETURN)
+              let z = 1
+             41006|LAB    16|sta 0   6,P|   (z)
+             14006|       17|dsz     6,P|   (z)
+             41007|       20|sta 0   7,P|   (TEMP7)
+              6366|       21|jsr    @366,Z|   (RETURN)
+            """;
+
+        string[] source = ["let Main(a, b) be", "[", "  let x = a", "  let inner(y) = y", "  let z = 1", "]"];
+        IReadOnlyList<BcplProcedure> procedures = BcplListing.Read(
+            Code.Replace('|', '\t'),
+            source.Select((line, index) => (line, (SourceLine?)new SourceLine("/s.bcpl", index + 1)))).Procedures;
+
+        procedures.Should().HaveCount(2);
+        At(4).Should().BeEmpty("AC2 has the caller's frame");
+        At(5).Should().Equal(("a", 4));
+        At(6).Should().Equal(("a", 4));
+        At(7).Should().Equal(("a", 4), ("x", 6));
+        At(9).Should().BeEmpty();
+        At(12).Should().Equal(("y", 4));
+        At(14).Should().Equal(("a", 4), ("x", 6));
+        At(15).Should().Equal(("a", 4), ("z", 6));
+        At(18).Should().BeEmpty();
+
+        IEnumerable<(string, int)> At(int word) => procedures.SelectMany(procedure => procedure.Variables(word));
     }
 }

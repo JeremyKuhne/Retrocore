@@ -19,6 +19,7 @@ internal sealed partial class ExpressionEvaluator
     private readonly DebugInfo _symbols;
     private readonly DebugFrame _registers;
     private readonly string[] _tokens;
+    private readonly Func<IEnumerable<DebugLocal>>? _locals;
     private int _position;
 
     // The hints file's space names are looked for in: the bank a reference or brackets name, else the frame's own.
@@ -33,14 +34,16 @@ internal sealed partial class ExpressionEvaluator
     /// <param name="expression">The expression.</param>
     /// <param name="registers">Optional suspended caller registers.</param>
     /// <param name="bank">The bank a reference named before the expression, whose hint names it reads first.</param>
+    /// <param name="locals">Gives the call's local variables, whose names are their values.</param>
     internal ExpressionEvaluator(
         IDebugTarget machine,
         IDebugProcessor processor,
         DebugInfo symbols,
         string expression,
         DebugFrame? registers = null,
-        DebugMemoryBank? bank = null)
-        : this(machine, processor, symbols, Tokenize(expression), registers, bank)
+        DebugMemoryBank? bank = null,
+        Func<IEnumerable<DebugLocal>>? locals = null)
+        : this(machine, processor, symbols, Tokenize(expression), registers, bank, locals)
     {
     }
 
@@ -54,13 +57,15 @@ internal sealed partial class ExpressionEvaluator
     /// <param name="tokens">The expression's tokens, which the evaluator does not change.</param>
     /// <param name="registers">Optional suspended caller registers.</param>
     /// <param name="bank">The bank a reference named before the expression, whose hint names it reads first.</param>
+    /// <param name="locals">Gives the call's local variables, whose names are their values.</param>
     internal ExpressionEvaluator(
         IDebugTarget machine,
         IDebugProcessor processor,
         DebugInfo symbols,
         string[] tokens,
         DebugFrame? registers = null,
-        DebugMemoryBank? bank = null)
+        DebugMemoryBank? bank = null,
+        Func<IEnumerable<DebugLocal>>? locals = null)
     {
         _machine = machine;
         _processor = processor;
@@ -68,6 +73,7 @@ internal sealed partial class ExpressionEvaluator
         _registers = registers ?? processor.Frame;
         _space = bank?.Name ?? OwnSpace(processor);
         _tokens = tokens;
+        _locals = locals;
     }
 
     /// <summary>
@@ -273,7 +279,17 @@ internal sealed partial class ExpressionEvaluator
         }
 
         if (char.IsDigit(token[0])) { return long.Parse(token, CultureInfo.InvariantCulture); }
-        return _processor.Registers.Value(_registers, token) ?? _symbols.Resolve(token, _processor, _space);
+        return _processor.Registers.Value(_registers, token) ?? Local(token) ?? _symbols.Resolve(token, _processor, _space);
+    }
+
+    private long? Local(string name)
+    {
+        foreach (DebugLocal local in _locals?.Invoke() ?? [])
+        {
+            if (local.Name == name) { return local.Value; }
+        }
+
+        return null;
     }
 
     private void Expect(string token)

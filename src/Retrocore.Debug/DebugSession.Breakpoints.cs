@@ -1442,7 +1442,14 @@ internal sealed partial class DebugSession
             try
             {
                 state.ConditionTokens ??= ExpressionEvaluator.Tokenize(condition);
-                ExpressionEvaluator evaluator = new(Target, TriggeringCpu, _debug, state.ConditionTokens);
+                ExpressionEvaluator evaluator = new(
+                    Target,
+                    TriggeringCpu,
+                    _debug,
+                    state.ConditionTokens,
+                    locals: () => LocalsAt(TriggeringCpu));
+
+
                 if (evaluator.Evaluate() == 0) { return false; }
             }
             catch (Exception exception) when (IsEvaluationError(exception))
@@ -1569,7 +1576,14 @@ internal sealed partial class DebugSession
         try
         {
             // The CPU that reached the logpoint, as its condition uses: a Z80 logpoint's {A} is the Z80's.
-            long value = new ExpressionEvaluator(Target, TriggeringCpu, _debug, expression).Evaluate();
+            ExpressionEvaluator evaluator = new(
+                Target,
+                TriggeringCpu,
+                _debug,
+                expression,
+                locals: () => LocalsAt(TriggeringCpu));
+
+            long value = evaluator.Evaluate();
             return format switch
             {
                 "d" => value.ToString(CultureInfo.InvariantCulture),

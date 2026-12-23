@@ -128,10 +128,10 @@ internal static partial class EmulatedBcplTools
         pack = Translate(pack, translated, sources, errors, listings, poll);
         if (errors.Count != 0) { return Failed(errors); }
 
-        Dictionary<string, IReadOnlyList<BcplPlace>> places = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, BcplCode> code = [with(StringComparer.OrdinalIgnoreCase)];
         foreach ((string source, string listing) in listings?.Where(entry => !IsAssembly(entry.Key)) ?? [])
         {
-            places[Path.ChangeExtension(source, ".BR")] = BcplListing.Read(listing, BcplListing.Lines(sources[source], Gotten));
+            code[Path.ChangeExtension(source, ".BR")] = BcplListing.Read(listing, BcplListing.Lines(sources[source], Gotten));
         }
 
         string stemsInOrder = string.Join(' ', files.Select(Path.GetFileNameWithoutExtension));
@@ -157,7 +157,7 @@ internal static partial class EmulatedBcplTools
             if (Has(volume, file)) { made[file] = volume.Read(file); }
         }
 
-        return new(made, []) { Lines = places };
+        return new(made, []) { Code = code };
 
         // The files that a line gets, on the host or on the pack.
         IEnumerable<(string Name, string? Path, string[] Text)> Gotten(string? path, string line)

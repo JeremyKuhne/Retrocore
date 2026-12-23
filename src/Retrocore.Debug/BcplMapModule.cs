@@ -36,6 +36,9 @@ internal sealed partial class BcplMapModule : IDebugModule
 
     // The source line of the code from each address on, with whether the line begins there, and where its code ends.
     private readonly SortedList<uint, (SourceLine? Line, bool Begins, uint End)> _lines = [];
+
+    // The procedures of each file, whose words are counted from the first address, with the end of its code.
+    private readonly List<(uint Begins, uint End, IReadOnlyList<BcplProcedure> Procedures)> _procedures = [];
     private readonly Dictionary<string, long> _values = [];
     private readonly Dictionary<string, long> _anyCase = [with(StringComparer.OrdinalIgnoreCase)];
 
@@ -43,9 +46,9 @@ internal sealed partial class BcplMapModule : IDebugModule
     ///  Reads a load map.
     /// </summary>
     /// <param name="map">The map's text, with any line ends.</param>
-    /// <param name="lines">Which source line the code is for, by compiled file (<c>.BR</c>).</param>
+    /// <param name="sources">The sources' lines and variables in the code, by compiled file (<c>.BR</c>).</param>
     /// <exception cref="InvalidDataException">The text has no file's code with a name in it.</exception>
-    internal BcplMapModule(string map, IReadOnlyDictionary<string, IReadOnlyList<BcplPlace>>? lines = null)
+    internal BcplMapModule(string map, IReadOnlyDictionary<string, BcplCode>? sources = null)
     {
         uint begins = 0;
         List<(string Name, uint Static, uint Value, bool Procedure)> waiting = [];
@@ -84,7 +87,12 @@ internal sealed partial class BcplMapModule : IDebugModule
                 }
 
                 waiting.Clear();
-                AddLines(lines?.GetValueOrDefault(file) ?? [], begins, Address(end.Groups["last"].Value) + 2);
+                if (sources?.GetValueOrDefault(file) is { } source)
+                {
+                    uint after = Address(end.Groups["last"].Value) + 2;
+                    AddLines(source.Places, begins, after);
+                    _procedures.Add((begins, after, source.Procedures));
+                }
             }
             else if (FileName().Match(line) is { Success: true } heading)
             {
@@ -142,6 +150,27 @@ internal sealed partial class BcplMapModule : IDebugModule
             && own.Line == line
             && own.Path.Equals(path, StringComparison.OrdinalIgnoreCase))
         .Select(entry => entry.Key);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   AC2 has the address of the procedure's stack frame (section 10.1 of the manual), which the variables are in.
+    ///  </para>
+    /// </remarks>
+    public IEnumerable<DebugLocal> Locals(IDebugMemory memory, uint address, Func<string, long?> register)
+    {
+        if (register("AC2") is not { } frame || !LabelApplies(memory, address)) { yield break; }
+        foreach ((uint begins, uint end, IReadOnlyList<BcplProcedure> procedures) in _procedures)
+        {
+            if (address < begins || address >= end) { continue; }
+            int word = (int)(address - begins) / 2;
+            foreach ((string name, int offset) in procedures.SelectMany(procedure => procedure.Variables(word)))
+            {
+                uint place = (uint)(ushort)(frame + offset) * 2;
+                yield return new(name, place, (short)((memory.Peek(place) << 8) | memory.Peek(place + 1)));
+            }
+        }
+    }
 
     /// <inheritdoc/>
     public bool TryResolve(string name, out long value) =>

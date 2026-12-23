@@ -17,11 +17,13 @@ namespace Retrocore.Debug;
 ///   Each name has a static, a word of memory, and the static's first value, which for a procedure or a label is its
 ///   code's place. The map's addresses are words and the debugger's are bytes. A name stands for its code, or for a
 ///   variable's static. What the operating system defines, which the loader reads from <c>Sys.Bk</c>, has only a
-///   static here: the system puts the value there as the program starts.
+///   static here: the system puts the value there as the program starts. A name that isn't external can be in the map
+///   more than once: the first has it, and a later one its file's name before it, as <c>other::Count</c>, and a number
+///   after it if that is taken too.
 ///  </para>
 ///  <para>
 ///   Nothing says where a procedure ends, so the code after an inner procedure, in the one around it, has the inner
-///   one's name.
+///   one's name. Overlays, whose code shares a place, aren't told apart.
 ///  </para>
 /// </remarks>
 internal sealed partial class BcplMapModule : IDebugModule
@@ -37,18 +39,21 @@ internal sealed partial class BcplMapModule : IDebugModule
     ///  Reads a load map.
     /// </summary>
     /// <param name="map">The map's text, with any line ends.</param>
-    /// <exception cref="InvalidDataException">The text has no procedure's place.</exception>
+    /// <exception cref="InvalidDataException">The text has no file's code with a name in it.</exception>
     internal BcplMapModule(string map)
     {
         List<(string Name, uint Static, uint Value, bool Procedure)> waiting = [];
-        bool isSystem = false;
+        HashSet<uint> cells = [];
+        string file = "";
         foreach (string line in map.Split('\r', '\n', '\f'))
         {
             if (Entry().Match(line) is { Success: true } entry)
             {
-                string name = entry.Groups["name"].Value;
+                // A file that defines an external name again has a line for it too.
                 uint cell = Address(entry.Groups["static"].Value);
-                bool isCode = entry.Groups["kind"].Value != "V" && !isSystem;
+                if (!cells.Add(cell)) { continue; }
+                string name = Unused(entry.Groups["name"].Value, Path.GetFileNameWithoutExtension(file));
+                bool isCode = entry.Groups["kind"].Value != "V" && !IsSystem(file);
                 uint value = isCode ? Address(entry.Groups["value"].Value) : cell;
                 if (isCode)
                 {
@@ -56,10 +61,10 @@ internal sealed partial class BcplMapModule : IDebugModule
                 }
                 else
                 {
-                    _statics.TryAdd(cell, name);
+                    _statics.Add(cell, name);
                 }
 
-                _values.TryAdd(name, value);
+                _values.Add(name, value);
                 _anyCase.TryAdd(name, value);
             }
             else if (End().Match(line) is { Success: true } end)
@@ -72,9 +77,9 @@ internal sealed partial class BcplMapModule : IDebugModule
 
                 waiting.Clear();
             }
-            else if (FileName().Match(line) is { Success: true } file)
+            else if (FileName().Match(line) is { Success: true } heading)
             {
-                isSystem = file.Groups["name"].Value.Equals("SYS.BK", StringComparison.OrdinalIgnoreCase);
+                file = heading.Groups["name"].Value;
             }
         }
 
@@ -82,6 +87,9 @@ internal sealed partial class BcplMapModule : IDebugModule
         {
             throw new InvalidDataException("The file isn't a BCPL load map with its procedures, which BLDR/L/V writes.");
         }
+
+        // The operating system's procedures are in .BK files, whose lines have no code here.
+        static bool IsSystem(string file) => file.EndsWith(".BK", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <inheritdoc/>
@@ -119,7 +127,8 @@ internal sealed partial class BcplMapModule : IDebugModule
     /// <remarks>
     ///  <para>
     ///   The operating system and other programs use the same memory. A procedure is in memory when its static has its
-    ///   place, and the variables are when the program's first procedure is.
+    ///   place, and the variables are when the lowest procedure or label is. Another program that the loader gave the
+    ///   same place for that one passes for this program.
     ///  </para>
     /// </remarks>
     public bool LabelApplies(IDebugMemory memory, uint address)
@@ -136,6 +145,18 @@ internal sealed partial class BcplMapModule : IDebugModule
 
     /// <inheritdoc/>
     public DocumentationSet Documentation => field ??= DocumentationSet.Create([], new Dictionary<string, long>());
+
+    // A name that no other has: the name itself, else after its file's name, else with a number after it as well.
+    private string Unused(string name, string file)
+    {
+        string unused = name;
+        for (int number = 1; _values.ContainsKey(unused); number++)
+        {
+            unused = $"{file}::{name}{(number == 1 ? "" : number)}";
+        }
+
+        return unused;
+    }
 
     // The name of the code at an address: a label's own, or the closest procedure's before it in the same file.
     private (string Name, uint Value, uint Static)? CodeAt(uint address)

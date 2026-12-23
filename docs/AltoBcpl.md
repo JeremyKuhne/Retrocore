@@ -76,10 +76,17 @@ octal. Copy it out, and give it to the debugger with the pack:
 }
 ```
 
-A function breakpoint then takes a procedure's or a label's name, the [call stack](Breakpoints.md) shows the procedures
+A function breakpoint then takes the name of a procedure or a label of the program's, the [call stack](Breakpoints.md) shows the procedures
 by name, and the disassembly and the memory view name the procedures and the static variables while the program is in
-memory. The code after an inner procedure, in the one around it, has the inner one's name, as the map doesn't say where
-a procedure ends.
+memory.
+
+- The code after an inner procedure, in the one around it, has the inner one's name, as the map doesn't say where a
+  procedure ends.
+- When two files, or two procedures, have the same name for something that isn't external, the first has the plain name
+  and the next is `file::name`, then `file::name2`.
+- An operating system procedure's name, such as `Ws`, stands for the static that has its address, so a function
+  breakpoint on it never stops.
+- The breakpoint is an address: another program that runs there before yours stops at it too.
 
 The program's `<program>.SYMS` is for Swat, the Alto's own debugger. The BCPL sources themselves can't be stepped
 through yet.

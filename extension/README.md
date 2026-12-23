@@ -148,8 +148,8 @@ menu leaves out cartridges of ROM alone, with GROM 0 from MAME's `ti99_4qi` set 
 TMS9918 (no bitmap mode) and Equation Calculator in its menu. It needs MAME's `ti99_4` set, has no source to show and
 no TI BASIC debugging, and no project targets it. SHIFT types its symbols and editing keys, so its keyboard has no
 lower-case letters, brackets, braces, backslash or CTRL characters. Start Machine starts each
-bare, with a source file or binary program (but for the 99/4), with a cartridge (a standard, paged or Mini Memory board's `.rpk` or a ROM
-image of up to 8 KB) or with a `.wav` tape
+bare, with a source file or binary program (which it doesn't offer for the 99/4), with a cartridge (a standard, paged
+or Mini Memory board's `.rpk` or a ROM image of up to 8 KB) or with a `.wav` tape
 in CS1, with or without the expansion box's 32K memory card, its disk controller, its RS232 card and its P-Code card,
 and with or without the Speech Synthesizer on the console's I/O port, or with a disk in DSK1, which brings the disk controller. A
 program the debugger loads goes into the 256-byte scratchpad, or with the 32K card (a launch's `memoryExpansion`) at

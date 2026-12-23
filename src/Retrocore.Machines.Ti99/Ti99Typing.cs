@@ -40,9 +40,9 @@ namespace Retrocore.Machines.Ti99;
 ///   The TI-99/4's keys are the GPL Programmer's Guide's figures D.1 and D.1.A: letters are capitals, and SHIFT gives the
 ///   symbols, those on the letters' keys too, and the keys that edit, which have the same codes here as the 99/4A's.
 ///   So <c>[</c>, <c>]</c>, <c>\</c>, the characters after <c>_</c> but for the letters, and the control codes but for
-///   ENTER's are on no key. SHIFT with C is CLEAR and with Q is QUIT, in columns 3 and 0 as on the 99/4A.
-///   Its columns end at 4, so a read of line 5, a joystick, isn't a scan. Its console ROM's scan starts at column 0 (<c>&gt;0378</c>), so SHIFT goes down before the key it changes, or a
-///   scan under way would see that key alone.
+///   ENTER's are on no key. SHIFT with C is CLEAR and with Q is QUIT, in columns 3 and 0 as on the 99/4A. The key
+///   columns are 0 to 4, so reading line 5, a joystick, isn't a scan. The console ROM scans from column 0 up
+///   (<c>&gt;0378</c>), so SHIFT goes down before the key it changes, or a scan under way would see that key alone.
 ///  </para>
 /// </remarks>
 public sealed class Ti99Typing
@@ -73,9 +73,9 @@ public sealed class Ti99Typing
     /// </summary>
     public const int MaximumCode = 0xC6;
 
-    // The lines whose reading is a scan: the key columns but column 0. The 99/4 has five, and its line 5 is a joystick.
+    // The lines whose reading is a scan: the key columns but column 0. The 99/4's key columns end at 4.
     private const int ScanLines = ((1 << Ti99Keyboard.KeyColumns) - 1) & ~1;
-    private const int OriginalScanLines = ScanLines >> 1 & ~1;
+    private const int OriginalScanLines = (ScanLines >> 1) & ~1;
 
     // The column of 4, which with FCTN is the CLEAR key, and of the 99/4's C.
     private const int ClearLine = 1 << 3;

@@ -331,6 +331,7 @@ public sealed class DesktopOpenFileTests
         settings.ZoomFor(Key.Subtract, KeyModifiers.Control).Should().Be(1);
         settings.ZoomFor(Key.D0, KeyModifiers.Control).Should().Be(0);
         settings.ZoomFor(Key.D0, KeyModifiers.None).Should().BeNull();
+        settings.ZoomFor(Key.D0, KeyModifiers.Control | KeyModifiers.Alt).Should().BeNull("a German keyboard's AltGr+0 types }");
         settings.ZoomFor(Key.S, KeyModifiers.Control).Should().BeNull();
 
         foreach (double width in (double[])[150, 234, 330, 450, 900])

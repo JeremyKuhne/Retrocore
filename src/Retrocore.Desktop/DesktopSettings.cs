@@ -65,12 +65,13 @@ internal sealed class DesktopSettings
     internal int Zoom { get; set; }
 
     /// <summary>
-    ///  Gets the level a key pressed with Ctrl zooms to: = or + in, - out and 0 to 100%.
+    ///  Gets the level a key pressed with Ctrl zooms to: = or + in, - out and 0 to 100%. Ctrl with Alt is AltGr, which
+    ///  types characters on these keys on some keyboards.
     /// </summary>
     /// <param name="key">The key.</param>
     /// <param name="modifiers">The modifiers held.</param>
     /// <returns>The level, which may be past the least or the most; or null when the key does not zoom.</returns>
-    internal int? ZoomFor(Key key, KeyModifiers modifiers) => (modifiers & KeyModifiers.Control) == 0
+    internal int? ZoomFor(Key key, KeyModifiers modifiers) => (modifiers & (KeyModifiers.Control | KeyModifiers.Alt)) != KeyModifiers.Control
         ? null
         : key switch
         {

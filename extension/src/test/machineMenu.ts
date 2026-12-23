@@ -53,6 +53,8 @@ export async function testMachineMenu(workspace: vscode.WorkspaceFolder): Promis
         "TRS-80 Model 4 (Retrocore)", "TRS-80 Model 4P (Retrocore)", "TRS-80 Model II (Retrocore)", "TRS-80 Model 12 (Retrocore)",
         "TRS-80 Model 16 (Z80 side) (Retrocore)", "TRS-80 Model 100 (Retrocore)", "Tandy 102 (Retrocore)", "Apple-1 (Retrocore)",
         "TRS-80 Color Computer (Retrocore)", "TRS-80 Color Computer 2 (Retrocore)", "TRS-80 Color Computer 3 (Retrocore)",
+        "CP 400 (Retrocore)", "MX-1600 (Retrocore)", "Color 64 (Retrocore)",
+        "CD-6809 (Retrocore)", "Micro-SEP 1600 (Retrocore)", "Micro-SEP Model 3 (Retrocore)",
         "Dragon 32 (Retrocore)", "Dragon 64 (Retrocore)", "Tano Dragon 64 (Retrocore)", "Dragon 200 (Retrocore)",
         "Commodore PET 2001 (BASIC 2) (Retrocore)", "Commodore PET 2001 (Retrocore)",
         "Commodore PET 4032 (Retrocore)", "Commodore PET 4032 (business keyboard) (Retrocore)", "Commodore VIC-20 (Retrocore)",

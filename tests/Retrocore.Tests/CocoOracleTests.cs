@@ -174,6 +174,92 @@ public class CocoOracleTests
     }
 
     /// <summary>
+    ///  The Brazilian clones and the Micro-SEP Model 3 sign on, run a program and report an error as MAME's do.
+    /// </summary>
+    /// <param name="driver">MAME's driver.</param>
+    /// <param name="model">The model.</param>
+    [TestMethod]
+    [DataRow("cp400", CocoModel.Cp400)]
+    [DataRow("mx1600", CocoModel.Mx1600)]
+    [DataRow("lzcolor64", CocoModel.Color64)]
+    [DataRow("cd6809", CocoModel.Cd6809)]
+    [DataRow("msm3", CocoModel.Microsep3)]
+    [TestCategory("Conformance")]
+    public void ClonesMatchMame(string driver, CocoModel model)
+    {
+        (double At, string Text)[] script =
+        [
+            (4, "10 for i=1 to 4:print i*i;sqr(i):next\r"),
+            (9, "run\r"),
+            (12, "prnt\r?mem\r")
+        ];
+
+        Compare(driver, bios: null, model, 0, 0, script, finish: 16, landmark: " 9  1.73205081");
+    }
+
+    /// <summary>
+    ///  The Micro-SEP 1600's Spanish BASIC signs on, stores, lists and runs a program as MAME's does, with the tokens
+    ///  Color BASIC's words have.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void Microsep1600MatchesMame()
+    {
+        (double At, string Text)[] script =
+        [
+            (4, "10 desde i=1 al 4:imprim i*i;raiz(i):sgte\r"),
+            (10, "correr\r"),
+            (13, "prnt\rlistar\r")
+        ];
+
+        Compare("ms1600", bios: null, CocoModel.Microsep1600, 0, 0, script, finish: 18, landmark: "10 DESDE I=1 AL 4:IMPRIM");
+    }
+
+    /// <summary>
+    ///  A clone with its disk controller saves a program and lists the directory as MAME's does, with the same bytes on
+    ///  the disk: Prológica's and Codimex's own Disk BASIC, and Tandy's on the others.
+    /// </summary>
+    /// <param name="driver">MAME's driver.</param>
+    /// <param name="model">The model.</param>
+    /// <param name="controller">MAME's cartridge.</param>
+    [TestMethod]
+    [DataRow("cp400", CocoModel.Cp400, "cp450_fdc")]
+    [DataRow("mx1600", CocoModel.Mx1600, "fdc")]
+    [DataRow("lzcolor64", CocoModel.Color64, "fdc")]
+    [DataRow("cd6809", CocoModel.Cd6809, "cd6809_fdc")]
+    [DataRow("ms1600", CocoModel.Microsep1600, "fdc")]
+    [DataRow("msm3", CocoModel.Microsep3, "fdc")]
+    [TestCategory("Conformance")]
+    public void CloneDiskMatchesMame(string driver, CocoModel model, string controller)
+    {
+        // Disk BASIC's start-up gives the Micro-SEP 1600 English words.
+        (double At, string Text)[] script = [(4, "10 print \"saved\";6*7\rsave \"hello\"\r"), (14, "dir\r")];
+        const double Finish = 18;
+        string mame = Mame(out string zips, "coco-clone-roms", $"{driver}.zip");
+        Mame(out string tandy, "coco-roms", "coco_fdc.zip");
+        byte[] formatted = JvcFormat.Write(JvcFormat.Formatted());
+        string ram = CocoConfiguration.DefaultRamKilobytes(model).ToString(CultureInfo.InvariantCulture) + "K";
+        (byte[] oracle, byte[]? oracleDisk) =
+            RunMame(mame, $"{zips};{tandy}", driver, bios: null, ram, script, Finish, formatted, controller);
+
+        CocoMachine machine = new(
+            new() { Model = model },
+            CocoTestRoms.Load(model),
+            new CocoDiskController(CocoTestRoms.CloneDiskBasic(model)));
+
+        FloppyDisk disk = JvcFormat.Read(formatted);
+        machine.Bus.DiskController?.Drives[0].Insert(disk, "formatted", "dsk");
+        Play(machine, script, Finish);
+
+        int cursor = (oracle[CursorAddress] << 8) | oracle[CursorAddress + 1];
+        string expected = Screen(address => address == cursor ? (byte)0x60 : oracle[address]);
+        Console.WriteLine(expected);
+        expected.Should().Contain("HELLO    BAS", "MAME got through the script");
+        Screen(address => address == cursor ? (byte)0x60 : machine.Bus.Peek((ushort)address)).Should().Be(expected);
+        JvcFormat.Write(disk).Should().Equal(oracleDisk);
+    }
+
+    /// <summary>
     ///  Disk Extended Color BASIC 1.1 saves a program to a formatted disk byte for byte as MAME's FDC does.
     /// </summary>
     [TestMethod]
@@ -285,13 +371,14 @@ public class CocoOracleTests
         string landmark,
         Func<string, string>? oracleScreen = null)
     {
-        string mame = new CocoConfiguration { Model = model }.Board.IsDragon
+        CocoBoard board = CocoBoard.For(model);
+        string mame = board.IsDragon
             ? Mame(out string zips, "dragon-roms", $"{driver}.zip")
-            : Mame(out zips);
+            : board.CloneSet is not null ? Mame(out zips, "coco-clone-roms", $"{driver}.zip") : Mame(out zips);
 
         int kilobytes = model switch
         {
-            CocoModel.Coco3 => 128,
+            CocoModel.Coco3 or CocoModel.Microsep3 => 128,
             CocoModel.Dragon32 => 32,
             _ => 64
         };

@@ -221,6 +221,7 @@ Code, and normal terminals.
 | `RETROCORE_SOL_ROMS` | The Sol-20's SOLOS 1.3 ROM, `solos.bin`, for the source's tests, which need it only to name a first difference. |
 | `RETROCORE_TRS80M100_ROMS` | Model 100 and Tandy 102 ROMs (`m100rom.m12` and `m102rom.m12`, or `m100.bin` and `t102.bin`; default `<cache>\trs80m100-roms`, where the debug host also looks); optional, as the ROM is built from the SDK's source without them (`roms` chooses); the ROM's source tests need them only to name a first difference. |
 | `RETROCORE_COCO_ROMS` | Color Computer ROM dumps under MAME's names (default `<cache>\coco-roms\extract`, where the debug host also looks); optional for debugging, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
+| `RETROCORE_COCO_CLONE_ROMS` | MAME's `cp400`, `mx1600`, `lzcolor64`, `cd6809`, `ms1600` and `msm3` sets unzipped, each in its folder, or one in the folder itself, with `cp450_fdc` and `cd6809_fdc` for their disk controllers (default `<cache>\coco-clone-roms\extract`, where the debug host also looks). Each of the Color Computer's clones needs its set, as the SDK has no source for their ROMs yet. |
 | `RETROCORE_DRAGON_ROMS` | MAME's `dragon32`, `dragon64`, `tanodr64` and `dragon200` sets unzipped, each in its folder, or one in the folder itself (default `<cache>\dragon-roms\extract`, where the debug host also looks). Each Dragon needs its set, as the SDK has no source for their ROMs yet; a disk controller needs `dragon_fdc` or `sdtandy_fdc`. |
 | `RETROCORE_BBC_ROMS` | BBC Micro ROM dumps: MAME's `bbcb` set unzipped (default `<cache>\bbc-roms\extract\bbcb` for tests; the debug host looks in `<cache>\bbc-roms\extract` and its `bbcb`, `bbc_acorn8271` and `saa5050` folders); optional for the BBC Micro, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
 | `RETROCORE_PET_ROMS` | MAME's `pet2001`, `pet2001n`, `pet4016`, `pet4032b`, `c4040`, and `c2040` sets unzipped, each in its folder (default `<cache>\pet-roms\extract`, where the debug host also looks); optional for PET machines themselves, whose ROMs are built from the SDK's sources without them (`roms` chooses), while the 4040 and 2040 drives use `c4040` and `c2040`. |
@@ -345,7 +346,7 @@ never decide for themselves. The launch's `roms` is `auto` (the default), `sdk` 
 1. `romDirectory`, else the machine's `RETROCORE_*_ROMS` variable, which must hold them;
 2. else the machine's folder in the cache, the one its tests use (such as `c64-roms/extract`), when they load from it;
 3. else the SDK's build is used, which `dumps` refuses. The Macintosh, whose source isn't whole yet, and the Apple IIgs,
-   the Dragon and the Atari ST, which have none, need their dumps.
+   the Dragon, the Color Computer's clones and the Atari ST, which have none, need their dumps.
 
 Under `auto`, a machine's own chip missing from the cache's folder, or one that cannot be read, falls back to the SDK's
 build. A machine's tests and DAP scripts pass no `romDirectory` of their own, and `roms` only where they need one kind.

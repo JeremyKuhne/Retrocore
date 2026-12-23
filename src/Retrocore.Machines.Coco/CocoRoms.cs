@@ -6,8 +6,8 @@ namespace Retrocore.Machines.Coco;
 
 /// <summary>
 ///  A Color Computer's or a compatible's system ROMs: Color BASIC and an optional Extended Color BASIC on a CoCo 1 or
-///  2, the CoCo 3's single 32 KB ROM, or a Dragon's 16 KB BASIC, with a Dragon 64's
-///  second one.
+///  2 or a clone, with the Micro-SEP 1600's third ROM, the CoCo 3's single 32 KB ROM, or a Dragon's 16 KB BASIC, with a
+///  Dragon 64's second one.
 /// </summary>
 public sealed class CocoRoms
 {
@@ -25,6 +25,11 @@ public sealed class CocoRoms
     ///  The size of a Dragon's BASIC, two 8 KB ROMs on a Dragon 32.
     /// </summary>
     public const int DragonBasicSize = 2 * BasicSize;
+
+    /// <summary>
+    ///  The size of the Micro-SEP 1600's ROM at <c>$F000-$FEFF</c>.
+    /// </summary>
+    public const int HighRomSize = 0xF00;
 
     private CocoRoms(ReadOnlyMemory<byte> colorBasic, ReadOnlyMemory<byte> extendedBasic, ReadOnlyMemory<byte> coco3)
     {
@@ -66,6 +71,11 @@ public sealed class CocoRoms
     public ReadOnlyMemory<byte> Basic64 { get; private init; }
 
     /// <summary>
+    ///  Gets the Micro-SEP 1600's own ROM at <c>$F000-$FEFF</c>, <see cref="HighRomSize"/>; empty for another machine.
+    /// </summary>
+    public ReadOnlyMemory<byte> HighRom { get; private init; }
+
+    /// <summary>
     ///  Creates CoCo 1 or 2 ROMs.
     /// </summary>
     /// <param name="colorBasic">Color BASIC, 8 KB.</param>
@@ -96,6 +106,27 @@ public sealed class CocoRoms
     public static CocoRoms ForCoco3(ReadOnlySpan<byte> rom) => rom.Length == Coco3Size
         ? new(colorBasic: default, extendedBasic: default, coco3: rom.ToArray())
         : throw new ArgumentException("The CoCo 3's ROM is 32 KB.", nameof(rom));
+
+    /// <summary>
+    ///  Creates the Micro-SEP 1600's ROMs from its one 32 KB ROM.
+    /// </summary>
+    /// <param name="rom">
+    ///  The ROM: Extended and Color BASIC, 12 KB the machine does not map, and its Spanish BASIC from <c>$7000</c>.
+    /// </param>
+    /// <returns>The ROMs.</returns>
+    /// <exception cref="ArgumentException">The ROM is the wrong size.</exception>
+    public static CocoRoms ForMicrosep1600(ReadOnlySpan<byte> rom)
+    {
+        if (rom.Length != 4 * BasicSize)
+        {
+            throw new ArgumentException("The Micro-SEP 1600's ROM is 32 KB.", nameof(rom));
+        }
+
+        return new(rom[BasicSize..(2 * BasicSize)].ToArray(), rom[..BasicSize].ToArray(), coco3: default)
+        {
+            HighRom = rom.Slice(0x7000, HighRomSize).ToArray()
+        };
+    }
 
     /// <summary>
     ///  Creates a Dragon 32's ROMs.
@@ -136,7 +167,8 @@ public sealed class CocoRoms
     /// <summary>
     ///  Loads dumps by MAME's file names, such as <c>bas12.rom</c>, <c>extbas11.rom</c>, <c>coco3.rom</c> and
     ///  <c>d32.rom</c>, from a directory or its <c>coco</c>, <c>coco2b</c> and <c>coco3</c> subdirectories, or a
-    ///  Dragon's set, named as MAME's driver: <c>dragon32</c>, <c>dragon64</c>, <c>tanodr64</c> or <c>dragon200</c>.
+    ///  Dragon's or a clone's set, named as MAME's driver: <c>dragon32</c>, <c>dragon64</c>, <c>tanodr64</c> or
+    ///  <c>dragon200</c>, or a clone's <see cref="CocoBoard.CloneSet"/>.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -146,8 +178,8 @@ public sealed class CocoRoms
     /// </remarks>
     /// <param name="model">The model.</param>
     /// <param name="directory">The directory.</param>
-    /// <param name="colorBasicVersion">Color BASIC's version, such as <c>12</c> for 1.2; null for 1.2.</param>
-    /// <param name="extendedBasicVersion">Extended BASIC's version, 10 or 11; 0 for none; null for 1.1.</param>
+    /// <param name="colorBasicVersion">A CoCo 1's or 2's Color BASIC, such as <c>12</c> for 1.2; null for 1.2.</param>
+    /// <param name="extendedBasicVersion">Its Extended BASIC, 10 or 11; 0 for none; null for 1.1.</param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="FileNotFoundException">A dump is missing.</exception>
     public static CocoRoms Load(
@@ -172,6 +204,21 @@ public sealed class CocoRoms
                 return LoadDragon64(directory, "tanodr64", ("tano_1.ic18", "tano_2.ic17"), ("d64_1.rom", "d64_2.rom"));
             case CocoModel.Dragon200:
                 return LoadDragon64(directory, "dragon200", ("ic18.rom", "ic17.rom"));
+            case CocoModel.Cp400:
+                // One file of both, in address order.
+                byte[] both = LoadClone(directory, model, "cp400bas.rom")[0];
+                int half = Math.Min(BasicSize, both.Length);
+                return ForCoco12(both.AsSpan(half), both.AsSpan(0, half));
+            case CocoModel.Mx1600:
+                return ForCoco12(LoadClone(directory, model, "mx1600bas.rom", "mx1600extbas.rom"));
+            case CocoModel.Color64:
+                return ForCoco12(LoadClone(directory, model, "color_basic.ci24", "extendido.ci23"));
+            case CocoModel.Cd6809:
+                return ForCoco12(LoadClone(directory, model, "cd6809bas84.rom", "cd6809extbas84.rom"));
+            case CocoModel.Microsep1600:
+                return ForMicrosep1600(LoadClone(directory, model, "ms1600.rom")[0]);
+            case CocoModel.Microsep3:
+                return ForCoco3(LoadClone(directory, model, "msm3.rom")[0]);
         }
 
         int color = colorBasicVersion ?? 12;
@@ -194,6 +241,26 @@ public sealed class CocoRoms
     {
         ArgumentNullException.ThrowIfNull(directory);
         return File.ReadAllBytes(Find(directory, $"disk{version}.rom"));
+    }
+
+    /// <summary>
+    ///  Loads the 8 KB Disk BASIC of a clone maker's own disk controller, Prológica's CP 450 for the CP 400 or Codimex's
+    ///  for the CD-6809, from a directory or the folder in it named as MAME's set for the controller or the machine.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="directory">The directory.</param>
+    /// <returns>The ROM, or null when the dump is not there or the machine's maker has no controller known.</returns>
+    public static byte[]? LoadCloneDiskBasic(CocoModel model, string directory)
+    {
+        ArgumentNullException.ThrowIfNull(directory);
+        (string? name, string[] folders) = model switch
+        {
+            CocoModel.Cp400 => ("cp450_basic_disco_v1.0.rom", (string[])["", "cp450_fdc", "cp400"]),
+            CocoModel.Cd6809 => ("cd6809dsk.u16", ["", "cd6809_fdc", "cd6809"]),
+            _ => (null, [])
+        };
+
+        return name is not null && TryFind(directory, name, folders) is { } path ? File.ReadAllBytes(path) : null;
     }
 
     /// <summary>
@@ -230,6 +297,23 @@ public sealed class CocoRoms
         ArgumentNullException.ThrowIfNull(directory);
         return TryFind(directory, CocoRs232Pak.RomFileName) is { } path ? File.ReadAllBytes(path) : null;
     }
+
+    // A clone's ROMs, all beside each other in the directory or in the machine's own folder.
+    private static byte[][] LoadClone(string directory, CocoModel model, params string[] names)
+    {
+        string set = CocoBoard.For(model).CloneSet ?? throw new ArgumentException("The model is not a clone.", nameof(model));
+        foreach (string folder in (string[])[directory, Path.Join(directory, set)])
+        {
+            if (names.All(name => File.Exists(Path.Join(folder, name))))
+            {
+                return [.. names.Select(name => File.ReadAllBytes(Path.Join(folder, name)))];
+            }
+        }
+
+        throw new FileNotFoundException($"'{string.Join("' and '", names)}' not found in '{directory}'.", names[0]);
+    }
+
+    private static CocoRoms ForCoco12(byte[][] roms) => ForCoco12(roms[0], roms[1]);
 
     // A Dragon 32's BASIC, in one file or its two ROMs' own.
     private static byte[] LoadDragon32(string directory)

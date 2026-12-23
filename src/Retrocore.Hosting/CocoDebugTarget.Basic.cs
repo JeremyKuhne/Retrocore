@@ -66,7 +66,12 @@ internal sealed partial class CocoDebugTarget
     public override BasicDialect? Basic => _machine.Model switch
     {
         _ when Dragon => BasicDialect.DragonBasicWith(HasDragonDosWords),
-        CocoModel.Coco3 => BasicDialect.SuperExtendedColorBasicWith(DiskBasicVersion),
+        _ when Coco3 => BasicDialect.SuperExtendedColorBasicWith(DiskBasicVersion),
+        CocoModel.Cp400 when HasMakersDiskBasic => BasicDialect.Cp450DiskBasic,
+        CocoModel.Cd6809 when HasMakersDiskBasic => BasicDialect.CodimexDiskBasic,
+
+        // Disk BASIC's start-up puts Color and Extended BASIC's own words back.
+        CocoModel.Microsep1600 when DiskBasicVersion == 0 => BasicDialect.MicrosepBasic,
         _ => BasicDialect.ColorBasicWith(_machine.Bus.HasExtendedBasic, DiskBasicVersion)
     };
 
@@ -228,6 +233,7 @@ internal sealed partial class CocoDebugTarget
         if (_machine.Bus.Area((ushort)address) is CocoMemoryArea.ColorBasic
             or CocoMemoryArea.ExtendedBasic
             or CocoMemoryArea.DragonBasic
+            or CocoMemoryArea.HighRom
             or CocoMemoryArea.Cartridge)
         {
             return true;
@@ -278,6 +284,11 @@ internal sealed partial class CocoDebugTarget
         _machine.Bus.DiskController is { } controller && ReferenceEquals(_machine.Bus.CartridgeRom, controller.Rom)
             ? CocoSdkModules.DiskVersionOf(controller.Rom.Bytes) ?? 11
             : 0;
+
+    // Whether the disk ROM in the slot is a clone maker's own, not one of Tandy's.
+    private bool HasMakersDiskBasic => DiskBasicVersion != 0
+        && _machine.Bus.DiskController is { } controller
+        && CocoSdkModules.DiskVersionOf(controller.Rom.Bytes) is null;
 
     // Where Color BASIC runs statements, stops and reports errors, from its source's symbols.
     private static BasicRom? ColorBasicRom(IReadOnlyDictionary<string, long> symbols)

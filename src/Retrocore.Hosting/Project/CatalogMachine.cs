@@ -105,6 +105,12 @@ internal sealed record CatalogMachine(
         Of("coco1", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco1", ram: 16, screen: (32, 16), environments: ["colorbasic", "diskbasic"], header: true, upgrade: ProjectCpu.HD6309),
         Of("coco2", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco2", ram: 64, screen: (32, 16), environments: ["colorbasic", "diskbasic"], header: true, upgrade: ProjectCpu.HD6309),
         Of("coco3", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco3", ram: 128, screen: (32, 16), environments: ["colorbasic", "diskbasic"], header: true, upgrade: ProjectCpu.HD6309),
+        Of("cp400", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "cp400", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
+        Of("mx1600", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "mx1600", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
+        Of("color64", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "color64", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
+        Of("cd6809", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "cd6809", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
+        Of("microsep1600", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "microsep1600", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
+        Of("microsep3", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "microsep3", ram: 128, screen: (32, 16), upgrade: ProjectCpu.HD6309),
         Of("dragon32", "dragon", "dragon", ProjectCpu.M6809, 0x3000, model: "dragon32", ram: 32, screen: (32, 16), upgrade: ProjectCpu.HD6309),
         Of("dragon64", "dragon", "dragon", ProjectCpu.M6809, 0x3000, model: "dragon64", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
         Of("tano64", "dragon", "dragon", ProjectCpu.M6809, 0x3000, model: "tano64", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
@@ -151,14 +157,15 @@ internal sealed record CatalogMachine(
 
     /// <summary>
     ///  Gets whether the machine runs only on dumps of its ROMs, which the SDK can't build yet: the Macintosh, the Apple
-    ///  IIgs and the Dragon.
+    ///  IIgs, the Dragon and the clones of the Color Computer.
     /// </summary>
     internal bool NeedsDumps => Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K
         or DebugMachines.MacPlus
         or DebugMachines.MacSE
         or DebugMachines.Apple2gs
-        or DebugMachines.Dragon;
+        or DebugMachines.Dragon
+            || Model is "cp400" or "mx1600" or "color64" or "cd6809" or "microsep1600" or "microsep3";
 
     /// <summary>
     ///  Gets every machine a project can target: the catalog's, but the ones without a project CPU.

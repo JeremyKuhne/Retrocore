@@ -102,7 +102,7 @@ internal sealed partial class DebugSession
         _basicLaunchedInSync = true;
         if (run)
         {
-            foreach (char character in "RUN\r") { Target.Input.Key(character); }
+            foreach (char character in dialect.RunCommand + "\r") { Target.Input.Key(character); }
         }
     }
 

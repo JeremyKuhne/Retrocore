@@ -9,7 +9,7 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
-///  One of the four floppy drives on a <see cref="WesternDigitalFloppyDiskController"/>.
+///  A floppy drive on a controller, such as a <see cref="WesternDigitalFloppyDiskController"/>.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -19,7 +19,7 @@ namespace Retrocore.Machines.Chips;
 /// </remarks>
 public sealed class FloppyDrive : IDiskDrive, IMediumSlot
 {
-    private readonly WesternDigitalFloppyDiskController _controller;
+    private readonly IFloppyController _controller;
     private string _label = "";
     private string _format = "";
 
@@ -33,7 +33,7 @@ public sealed class FloppyDrive : IDiskDrive, IMediumSlot
     ///  The device id, or null for <c>disk</c> and the drive's number; a machine with a controller for each drive names
     ///  them apart.
     /// </param>
-    public FloppyDrive(WesternDigitalFloppyDiskController controller, int drive, DeviceInfo info, string? id = null)
+    public FloppyDrive(IFloppyController controller, int drive, DeviceInfo info, string? id = null)
     {
         _controller = controller;
         Drive = drive;

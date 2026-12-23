@@ -121,7 +121,7 @@ character ROM, the Atari 400, 800, XL and XE their OS, floating point package, A
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
 ([the Lisa guide](../docs/Lisa.md)). The Macintosh Plus and 512K enhanced run
 their ROM from its source in the same way; the 128K, 512K and SE need MAME's `mac128k`, `mac512k` and `macse` dumps
-([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st`, or `ste` for the STE and `megaste` for the Mega STE ([its guide](../docs/AtariST.md)). The Dragons run
+([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st` for TOS (without it an ST starts with the SDK's build of its first boot ROM), or `ste` for the STE and `megaste` for the Mega STE ([its guide](../docs/AtariST.md)). The Dragons run
 their BASIC and DragonDOS from their sources when no folder of MAME's dumps is named and the cache has none; only
 SuperDOS, the Tano's DOS, needs MAME's `sdtandy_fdc` ([their guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
 from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is named and the cache has none. The
@@ -171,7 +171,9 @@ put TI's disk controller card in the box with drives DSK1-DSK3, with MAME's `ti9
 its `ti99_fdc` or `ti99_4a` folder, or else the SDK's build of it, whose source the debugger shows. A
 `diskController` of `corcomp` or `myarc` is CorComp's or Myarc's card in its place, for four drives (DSK1-DSK4) and
 double density, with MAME's `ti99_ccdcc` (or `ti99_ccfdc`) or `ti99_ddcc1` set in `romDirectory` or its
-`ti99_4a` folder or a folder of the set's name in it. A launch's
+`ti99_4a` folder or a folder of the set's name in it. `myarc-hfdc` is Myarc's Hard and Floppy Disk Controller, with
+MAME's `ti99_hfdc` set, for DSK1-DSK4 and up to three hard disks, WDS1-WDS3: a launch's `hardDisks` names their images
+(their 256-byte sectors alone, an even number of them, `.img`), and Retro Devices makes formatted blank ones. A launch's
 `rs232Card` puts TI's RS232 card in the box, with MAME's `ti99_rs232` DSR ROM (`rs232pio_dsr.u1`) in `romDirectory` or
 its `ti99_rs232` or `ti99_4a` folder, or else the SDK's build of it, whose source it shows too: its serial ports RS232/1
 and RS232/2 send to the file Record names in Retro Devices and take typed text. A launch's `speech` plugs in the Speech
@@ -1525,7 +1527,8 @@ for what is emulated.
 ## Debugging on the Atari ST
 
 `"machine": "atarist"` debugs an Atari ST's 68000, with its keyboard's HD6301 as a second thread, on MAME's
-dumps of TOS and the keyboard's firmware. `model` picks the ST, the Mega ST, the STacy, the STE or the Mega STE, `tos` the version of TOS,
+dumps of TOS and the keyboard's firmware, or without them an ST on the SDK's build of the first 520STs' boot ROM.
+`model` picks the ST, the Mega ST, the STacy, the STE or the Mega STE, `tos` the version of TOS or `boot` for that ROM,
 `ramKilobytes` the memory, `monitor` the color or monochrome screen, `disks` the images in drives A and B, and
 `cartridge` a ROM in the cartridge port. `executable` starts a GEMDOS program from a disk built for it, stopping
 at its first instruction with its symbols' names, with `programFiles` beside it and a `commandLine`.

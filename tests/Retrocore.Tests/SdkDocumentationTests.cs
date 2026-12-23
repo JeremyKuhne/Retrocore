@@ -462,7 +462,7 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The Atari ST's sources, its keyboard's program and TOS's system variables, pass the lint as the editor runs it.
+    ///  The Atari ST's sources, its boot ROM, its keyboard's program and TOS's system variables, pass the lint as the editor runs it.
     /// </summary>
     [TestMethod]
     public void AtariStDocumentationIsCleanInTheEditor()
@@ -470,7 +470,7 @@ public class SdkDocumentationTests
         string folder = Path.Join(s_inputs, "AtariST");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
         string[] names = [.. sdk.Select(analysis => Path.GetFileName(analysis.Root))];
-        names.Should().BeEquivalentTo(["IntelligentKeyboard.asm", "SystemVariables.asm"]);
+        names.Should().BeEquivalentTo(["BootRom.asm", "IntelligentKeyboard.asm"]);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
     }

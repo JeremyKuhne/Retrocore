@@ -4,15 +4,32 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.M6800;
+using Retrocore.Cpu.M68000;
 using Retrocore.Machines.AtariST;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native source for the program of the HD6301 in the Atari ST's keyboard, byte-identical to its ROM.
+///  The SDK's native sources for the first Atari STs' boot ROM and for the program of the HD6301 in the keyboard,
+///  byte-identical to their ROMs.
 /// </summary>
 internal static class StSdkModules
 {
+    /// <summary>
+    ///  Gets the boot ROM's source file name.
+    /// </summary>
+    internal const string BootRomSource = "BootRom.asm";
+
+    /// <summary>
+    ///  Gets where the boot ROM is.
+    /// </summary>
+    internal const int BootRomOrigin = 0xFC_0000;
+
+    /// <summary>
+    ///  Gets the boot ROM's size: 16K.
+    /// </summary>
+    internal const int BootRomSize = 0x4000;
+
     /// <summary>
     ///  Gets the keyboard's program's source file name.
     /// </summary>
@@ -40,25 +57,49 @@ internal static class StSdkModules
     }
 
     /// <summary>
+    ///  Assembles the boot ROM.
+    /// </summary>
+    /// <param name="path">The <c>BootRom.asm</c> source.</param>
+    /// <returns>The 16K assembly at <see cref="BootRomOrigin"/>, byte-identical to the ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleBootRom(string path) =>
+        Assemble(path, M68000Isa.Name, BootRomOrigin, BootRomSize);
+
+    /// <summary>
     ///  Assembles the keyboard's program.
     /// </summary>
     /// <param name="path">The <c>IntelligentKeyboard.asm</c> source.</param>
     /// <returns>The 4K assembly at <see cref="KeyboardOrigin"/>, byte-identical to the keyboard's ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult AssembleKeyboard(string path)
+    internal static AssemblyResult AssembleKeyboard(string path) =>
+        Assemble(path, M6800Isa.HD6301Name, KeyboardOrigin, StKeyboard.RomSize);
+
+    private static AssemblyResult Assemble(string path, string isa, int origin, int size)
     {
         string full = Path.GetFullPath(path);
         AssemblyResult result = SourceBuild.AssembleForMachine(
             new AssemblySource(File.ReadAllText(full), full),
-            new AssemblyOptions(M6800Isa.HD6301Name, KeyboardOrigin, StKeyboard.RomSize)
-            {
-                SourceResolver = new FileAssemblySourceResolver()
-            });
+            new AssemblyOptions(isa, origin, size) { SourceResolver = new FileAssemblySourceResolver() });
 
         return result.Success
             ? result
             : throw new InvalidDataException(
                 string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
+    }
+
+    /// <summary>
+    ///  Builds the boot ROM from its source.
+    /// </summary>
+    /// <param name="directory">The SDK's ROM source directory, or null for the one beside the host.</param>
+    /// <returns>The ROM.</returns>
+    /// <exception cref="ArgumentException">There is no source.</exception>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static byte[] BuildBootRom(string? directory)
+    {
+        string path = SourcePath(directory, BootRomSource);
+        return File.Exists(path)
+            ? AssembleBootRom(path).Sections[0].Bytes.ToArray()
+            : throw new ArgumentException($"There is no {path} to build the boot ROM from.");
     }
 
     /// <summary>
@@ -77,6 +118,34 @@ internal static class StSdkModules
     }
 
     /// <summary>
+    ///  Adds the boot ROM's source to a session's debug information when the machine has the ROM that it assembles to.
+    /// </summary>
+    /// <param name="debug">The session's debug information.</param>
+    /// <param name="directory">The SDK's ROM source directory, or null for the one beside the host.</param>
+    /// <param name="peek">Reads a byte of the machine's memory.</param>
+    /// <returns>Whether the machine has the boot ROM, and its source is there.</returns>
+    internal static bool AddBootRom(DebugInfo debug, string? directory, Func<uint, byte> peek)
+    {
+        string path = SourcePath(directory, BootRomSource);
+        if (!File.Exists(path)) { return false; }
+        AssemblyResult result = AssembleBootRom(path);
+        if (!Matches(result, BootRomOrigin, peek)) { return false; }
+        debug.Add(new SourceMapModule(result, area: null, equates: M68000Isa.Description));
+        return true;
+    }
+
+    private static bool Matches(AssemblyResult result, int origin, Func<uint, byte> peek)
+    {
+        ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
+        for (int i = 0; i < built.Length; i++)
+        {
+            if (peek((uint)(origin + i)) != built[i]) { return false; }
+        }
+
+        return true;
+    }
+
+    /// <summary>
     ///  Adds the keyboard's program's source to a session's debug information when the keyboard has the ROM that it
     ///  assembles to.
     /// </summary>
@@ -88,12 +157,9 @@ internal static class StSdkModules
         string path = SourcePath(directory, KeyboardSource);
         if (!File.Exists(path)) { return; }
         AssemblyResult result = AssembleKeyboard(path);
-        ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
-        for (int i = 0; i < built.Length; i++)
+        if (Matches(result, KeyboardOrigin, keyboard.Peek))
         {
-            if (keyboard.Peek((uint)(KeyboardOrigin + i)) != built[i]) { return; }
+            debug.Add(new SourceMapModule(result, keyboard.Area));
         }
-
-        debug.Add(new SourceMapModule(result, keyboard.Area));
     }
 }

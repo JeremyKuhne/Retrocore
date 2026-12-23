@@ -162,7 +162,8 @@ Hardware details, system sources, media formats, and launch options are covered 
 The Lisa 2, ColecoVision and Coleco Adam are in both Start Machine catalogs. The Lisa builds all its chips from SDK
 sources when no dump folder is named and no complete set is cached; the ColecoVision does the same for OS7, NTSC or PAL,
 and the Adam for every chip: OS7, EOS, SmartWriter and the 6801s' firmware. The Apple IIgs, the Macintosh 128K, 512K
-and SE and the Atari ST, Mega ST, STacy, STE and Mega STE are in both too, and need dumps of their ROMs. So are the
+and SE and the Atari ST, Mega ST, STacy, STE and Mega STE are in both too, and need dumps of their ROMs,
+but for the ST, which without them starts with the SDK's build of the first 520STs' boot ROM. So are the
 Macintosh Plus and 512K enhanced and the TI-99/4A and 99/4QI, which run on dumps or the SDK's build, and the TI-99/4,
 which needs dumps.
 

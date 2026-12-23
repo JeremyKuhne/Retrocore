@@ -504,13 +504,15 @@ const macSound: MachineChoice = {
 };
 
 // The Atari ST's TOS, memory, monitor, which the machine can't change as it runs, and sound.
+// The host starts an ST with neither a tos nor dumps with the boot ROM, so 1.04 says so.
 const stTos: MachineChoice = {
     option: "tos",
     label: "TOS",
     values: [
-        { label: "1.04", detail: "April 1989", value: "1.04" },
+        { label: "1.04", detail: "April 1989, or without its dump the first 520STs' boot ROM", value: "1.04" },
         { label: "1.02", detail: "April 1987", value: "1.02" },
-        { label: "1.00", detail: "November 1985", value: "1.00" }
+        { label: "1.00", detail: "November 1985", value: "1.00" },
+        { label: "On a disk", detail: "The first 520STs' boot ROM, which starts a disk", value: "boot" }
     ],
     default: "1.04"
 };
@@ -930,6 +932,11 @@ const ti99DiskController: MachineChoice = {
             label: "Myarc disk controller",
             detail: "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ddcc1 set",
             value: "myarc"
+        },
+        {
+            label: "Myarc hard disk controller",
+            detail: "Hard disks WDS1-WDS3 and drives DSK1-DSK4, from MAME's ti99_hfdc set",
+            value: "myarc-hfdc"
         }
     ],
     default: false
@@ -1821,7 +1828,8 @@ export const machines: readonly Machine[] = [
         choices: atariXeChoices
     },
     // The Atari ST, Mega ST, STacy, STE and Mega STE run MAME's dumps of TOS and the keyboard's firmware, from
-    // romDirectory (or RETROCORE_ATARIST_ROMS, or the cache's atarist-roms/extract); the SDK can't build them yet.
+    // romDirectory (or RETROCORE_ATARIST_ROMS, or the cache's atarist-roms/extract). The SDK builds the
+    // keyboard's and the ST's boot ROM, which an ST with no dumps starts with, but not TOS.
     {
         id: "atarist",
         label: "Atari ST",
@@ -2396,6 +2404,23 @@ export function startsWithDisks(configuration: Record<string, unknown>): boolean
     return Array.isArray(configuration.disks) && configuration.disks.length !== 0;
 }
 
+// The TI-99/4A's disk controller that takes hard disks.
+const hardDiskController = "myarc-hfdc";
+
+/** Whether a TI-99/4A's launch starts with hard disks, which only Myarc's controller takes. */
+export function bringsHardDiskController(choice: MachineChoice, configuration: Record<string, unknown>): boolean {
+    return choice.option === "diskController"
+        && choice.values.some(value => value.value === hardDiskController)
+        && Array.isArray(configuration.hardDisks) && configuration.hardDisks.length !== 0;
+}
+
+/** Why a TI-99/4A keeps Myarc's hard disk controller, or undefined when a change leaves its hard disks one. */
+export function hardDiskRefusal(name: string, choice: MachineChoice, configuration: Record<string, unknown>, value: string | number | boolean): string | undefined {
+    return bringsHardDiskController(choice, configuration) && value !== hardDiskController
+        ? `${name} starts with hard disks, so it keeps Myarc's hard disk controller.`
+        : undefined;
+}
+
 /** Whether a Dragon's launch names its disk controller's DOS, which fits the controller. */
 export function namesDragonDos(configuration: Record<string, unknown>): boolean {
     return configuration.machine === "dragon"
@@ -2453,13 +2478,14 @@ function runsSoftware(configuration: Record<string, unknown>): boolean {
 
 /**
  * What a choice is when the configuration leaves it out, as the debug host decides: the choice's default, except that
- * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, a TI-99/4A's P-Code card brings its memory expansion, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, an IMSAI's software turns caps lock on, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
+ * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, a TI-99/4A's P-Code card brings its memory expansion and its hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, an IMSAI's software turns caps lock on, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
  * and its memory is 48 KB with the interface, else 16 KB, or 4 KB for Level I.
  */
 export function impliedValue(choice: MachineChoice, configuration: Record<string, unknown>): string | number | boolean {
     // With a Multi-Pak, the disk controller is there when one of its slots holds it.
     const slots = choice.option === "diskController" ? multiPakSlots(configuration) : undefined;
     if (slots !== undefined) return slots.includes("diskController");
+    if (bringsHardDiskController(choice, configuration)) return hardDiskController;
     if (choice.option === "diskController" && (startsWithDisks(configuration) || namesDragonDos(configuration))) return true;
     // A TI-99/4A's P-Code card works only with the memory expansion and brings it.
     if (choice.option === "memoryExpansion" && configuration.pcodeCard === true) return true;

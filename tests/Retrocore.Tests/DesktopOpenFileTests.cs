@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Desktop;
+using Retrocore.Machines.Devices;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Volumes;
 using System.Diagnostics;
@@ -129,6 +130,23 @@ public sealed class DesktopOpenFileTests
         StartFile.Refusal("game.zip").Should().Contain("Extract it");
         StartFile.Refusal("letter.docx").Should().Contain(".docx");
         StartFile.Refusal("game").Should().Contain("no extension");
+    }
+
+    /// <summary>
+    ///  A ProDOS disk larger than a floppy opens in an Apple IIe, in the block drive its launch installs.
+    /// </summary>
+    /// <param name="extension">The image's extension.</param>
+    [TestMethod]
+    [DataRow(".2mg")]
+    [DataRow(".hdv")]
+    public void AProDosHardDiskOpensInAnAppleIIe(string extension)
+    {
+        NewImageKind kind = NewImage.Kinds.First(each => each.Id == "prodos");
+        string path = Write($"hard{extension}", NewImage.Create(kind, extension));
+        StartFileChoice best = StartFile.Best(path) ?? throw new AssertFailedException("No machine.");
+        best.Machine.Id.Should().Be("apple2-iie-enhanced");
+        using MachineHost host = new(StartFile.Configuration(best, path), saved: null);
+        MachinePane.DrivesWith(host, path).Should().ContainSingle().Which.Kind.Should().Be(DeviceKind.BlockStorage);
     }
 
     /// <summary>

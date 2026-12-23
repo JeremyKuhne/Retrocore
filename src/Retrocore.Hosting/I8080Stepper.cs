@@ -109,6 +109,15 @@ internal struct I8080Stepper<TCore> : IStepper where TCore : struct, II8080Core
     }
 
     /// <summary>
+    ///  Notes the registers again at a boundary where they were set after <see cref="Begin"/>.
+    /// </summary>
+    internal void BeginAgain()
+    {
+        _instruction = false;
+        Begin();
+    }
+
+    /// <summary>
     ///  Follows the cycle just run, and at an instruction's end what it did to the calls.
     /// </summary>
     /// <returns>Whether the cycle fetched an opcode.</returns>

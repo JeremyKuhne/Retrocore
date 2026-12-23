@@ -68,7 +68,7 @@ public sealed class ImsaiFloppyDebugTests
 
     /// <summary>
     ///  Its memory is the board's: the firmware, which cannot be changed, the RAM, which can, and the window on the
-    ///  computer's memory. Each instruction it ends is one more boundary but
+    ///  computer's memory. Each instruction it ends is one more boundary, except
     ///  where an interrupt returns to the boundary it was taken at, and a reset starts it at 0 with no calls.
     /// </summary>
     [TestMethod]

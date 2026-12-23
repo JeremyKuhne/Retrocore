@@ -1112,7 +1112,7 @@ public sealed class ProjectLaunchTests
                 .word 5
             LOOP:
                 .byte $C3
-                .word LOOP
+                .word 0
             MESSAGE:
                 .byte "LOADED FROM CP/M", 13, 10, "$"
             """);
@@ -1157,6 +1157,11 @@ public sealed class ProjectLaunchTests
         client.Event("stopped").String("reason").Should().Be("breakpoint", "the program runs to its loop once it has written its line");
         string screen = string.Join("\n", (client.Request("retro/display", [])["rows"] as JsonArray ?? []).Select(row => row?.GetValue<string>()));
         screen.Should().Contain("A>HELLO").And.Contain("LOADED FROM CP/M");
+
+        // The program's warm boot, its jump to 0, is not a reset.
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Request("pause", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("pause");
     }
 
     /// <summary>

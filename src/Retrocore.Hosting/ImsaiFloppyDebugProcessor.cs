@@ -135,12 +135,12 @@ internal sealed partial class ImsaiFloppyDebugProcessor : DebugProcessorBase, IA
         set
         {
             _processor.Registers = _processor.Registers with { PC = (ushort)value };
-            _stepper.Begin();
+            _stepper.BeginAgain();
         }
     }
 
     /// <inheritdoc/>
-    public override bool IsInstructionBoundary => _stepper.IsInstructionBoundary;
+    public override bool IsInstructionBoundary => _processor.IsInstructionBoundary;
 
     /// <inheritdoc/>
     public override bool IsTakingInterrupt => _processor.IsTakingInterrupt;

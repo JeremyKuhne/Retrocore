@@ -139,7 +139,7 @@ Greeting: .byte "HELLO, IMSAI", 13, 10, 0
 ```
 
 The call stack follows `CALL`, the conditional calls and `RST`, and watchpoints work on ports as well as memory. In a
-[project](../sdk/1/README.md), the machine is `imsai`, and its programs use the `bare` environment.
+[project](../sdk/1/README.md), the machine is `imsai`, and its programs use the `bare` or the `cpm` environment.
 
 The panel shows the terminal. **Ctrl** with a letter types its control character, the arrow keys send ^H, ^J, ^K and
 ^L, and **Ctrl+F12** or **Ctrl+Break** is RESET; the key bar has **Esc**, **Reset** and **Clear Screen** (the debug
@@ -169,9 +169,9 @@ the same `panel`. With a `switch`'s id and `up`, true or false, the request push
 Retro Devices has the drives, to insert, eject, save and protect disks.
 
 **The FIF's 8080** is a thread beside the computer's, `FIF 8080`, with its registers, a call stack, its own memory
-(`fif:0x0800` in the memory view) and its firmware's source, `Fifware.asm`. Both run at once: a breakpoint in the firmware
-stops the machine on that thread, and stepping it runs the computer along. The firmware shows its source when its bytes
-are the SDK's build's, so with IMSAI's EPROMs too. The debugger writes only the board's RAM.
+(`fif:0x0800` in the memory view) and its firmware's source, `Fifware.asm`. Both run at once: a breakpoint in the
+firmware stops the machine on that thread, and stepping it runs the computer along. The firmware shows its source when
+its bytes are the SDK's build's; `floppyFirmware` may give others. The debugger writes only the board's RAM.
 
 ### IMSAI's software
 

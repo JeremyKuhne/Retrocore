@@ -132,7 +132,6 @@ internal sealed partial class ImsaiDebugTarget
             busy: () => Drives.Any(drive => drive.Activity != DeviceActivity.Idle),
             cycles => _machine.Run((ulong)cycles));
 
-
         while (!_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
     }
 

@@ -445,7 +445,10 @@ internal sealed partial class DebugSession
         Machines.Imsai.ImsaiFloppyDrive drive = imsai.Drives[0];
         MediaActions.KeepReplaced(drive, $"the build's {build.Media.ImageKind} took its place");
         drive.Insert(Media.Floppy.Ibm3740Format.Read(bytes), label, Media.Floppy.Ibm3740Format.Name);
+
+        // The reset is the boot's: the debugger would stop for it at the program's own jump to 0, its warm boot.
         imsai.Reset();
+        _ = imsai.TakeResetStop();
         BootSerialCpm(build, drive.Id, imsai.TypeAtPrompt);
     }
 

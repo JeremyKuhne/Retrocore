@@ -246,7 +246,7 @@ make.
 | `sos` | the Apple III | SOS calls (`BRK`, a call number, its parameters) | a `SOS.INTERP` on a boot disk with the SDK's SOS 1.3 kernel and drivers |
 | `basic` | the PET, the Commodore 64 and the VIC-20 | the Kernal and BASIC | a PRG with a BASIC `SYS` line, on a TAP tape and a 4040 disk (the 64's and VIC-20's 1541) |
 | `dfs` | the BBC Micro | the MOS (`OSWRCH`, `OSRDCH`, `OSFILE`, …) | a `*RUN` file on a DFS disk (`.ssd`) whose `!BOOT` runs it, and a UEF tape of the same files |
-| `cpm` | the Apple II and IIe with a SoftCard, the Model 4, the Altair, the Kaypro II | the BDOS at `$0005` | a `.COM` file at `$0100` |
+| `cpm` | the Apple II and IIe with a SoftCard, the Model 4, the Altair, the IMSAI, the Kaypro II | the BDOS at `$0005` | a `.COM` file at `$0100` |
 | `level2` | the Model I and III | Level II's routines | a SYSTEM tape (CAS) |
 | `trsdos` | the Model I, III, 4 and 4P | TRSDOS, LDOS and LS-DOS SVCs | a `/CMD` load module |
 | `colorbasic`, `diskbasic` | the Color Computer 1, 2 and 3 | Color BASIC's and Disk BASIC's routines | a DECB `.BIN` for `LOADM`, on a CAS tape or a JVC disk |
@@ -538,13 +538,13 @@ reads each machine's CP/M disk into CP/M's record order and writes the sectors t
   sectors, the record at offset 3 or 7 of the 137-byte sector, and a written sector made as the BIOS makes one
   (`CpmGeometry.Altair`: two reserved tracks, 150 2K blocks, 64 entries, EXM 0).
 
-The environment then builds on the Model 4 and the Altair: `CpmEnvironment` keeps each machine's system disk (its
-boot media set, geometry, the disk it writes and how), writing the Model 4's as DMK. Their maps were read from the BDOS's
-and warm boot's jumps once each had booted (the Model 4's CCP at `$D400`, the Altair's at `$B100`). A launch fits the
-disk controller and boots drive 0: on the Model 4 it waits for `A>` as it waits for a DOS's `Ready`, in the machine's
-time, and on the Altair, which the launch starts at DBL, for `A>` on the terminal's last line. The Z80 sample has a
-`trs80-model4-cpm` target. `CpmLaunchBootsItsDiskOnTheModel4AndAltair` and `Z80SampleRunsUnderCpm` are inconclusive in
-CI, which has neither disk, and `CpmWritesItsCommandAndDisk` checks there only the note naming each disk, not the
+The environment then builds on the Model 4 and the Altair: `CpmEnvironment` keeps each machine's system disk (its boot
+media set, geometry, the disk it writes and how), writing the Model 4's as DMK. Their maps were read from the BDOS's and
+warm boot's jumps once each had booted (the Model 4's CCP at `$D400`, the Altair's at `$B100`). A launch fits the disk
+controller and boots drive 0: on the Model 4 it waits for `A>` as it waits for a DOS's `Ready`, in the machine's time,
+and on the Altair, which the launch starts at DBL, for `A>` on the terminal's last line. The Z80 sample has a
+`trs80-model4-cpm` target. `CpmLaunchBootsItsDiskOnTheModel4AltairAndImsai` and `Z80SampleRunsUnderCpm` are inconclusive
+in CI, which has neither disk, and `CpmWritesItsCommandAndDisk` checks there only the note naming each disk, not the
 disk the build writes; with the disks they passed locally.
 
 On the Apple II Plus and IIe the environment builds on the SoftCard's CP/M disk, Microsoft's 2.20B, which shows 44K;
@@ -854,7 +854,7 @@ media writers can go alongside them, each in its own change.
    previous-major support waits for a second major: until one exists there is nothing to build against.
 7. **More environments.** `prodos`, `cpm`, `level2`, `trsdos`, `colorbasic` and `diskbasic`, and SOS interpreters that
    relocate. Built so far: `prodos`, `level2`, `colorbasic`, `diskbasic`, `cpm` on the Kaypro II, and `trsdos` on the
-   Model III, 4 and 4P, and `cpm` on the Model 4, the Altair and the Apple II's SoftCard (as built under
+   Model III, 4 and 4P, and `cpm` on the Model 4, the Altair, the IMSAI and the Apple II's SoftCard (as built under
    [media writers](#media-writers)). `retrocore new`'s 6502 template offers `prodos` for the Apple II, its Z80
    template `level2`, `trsdos` and `cpm` (on the TRS-80, the Kaypro II and the SoftCard), and its 6809 template
    `colorbasic` and `diskbasic` ([setting up a repository](#setting-up-a-repository)).

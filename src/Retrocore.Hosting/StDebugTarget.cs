@@ -431,7 +431,14 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
                 "Printer, serial and MIDI ports",
                 _machine.Model.IsAccelerated ? "Centronics, three RS-232 and MIDI" : "Centronics, RS-232 and MIDI",
                 "Each sends to a file named with Record, holding what it sends until there is one.",
-                portIds)
+                portIds),
+            new(
+                "joysticks",
+                "Joysticks",
+                JoysticksText(),
+                "Game controllers drive port 1, which most games read, and then port 0, the mouse's"
+                    + (_machine.Bus.Controllers is null ? ". " : ", and the controller ports' joysticks 0 to 3. ")
+                    + "The display's keys can drive them too.")
         ];
     }
 
@@ -512,52 +519,6 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
 
         return [];
     }
-
-    // retro/joystick: a joystick's switches as the display's keys hold them. Ports 1 and 2 are the ones the display has
-    // names for: 1 is the ST's port 1, which games read, and 2 its port 0, which the mouse is in. 3 to 6 are the STE's
-    // joysticks 0 to 3, on its controller ports.
-    private JsonObject Joystick(JsonObject args)
-    {
-        int port = args.Int("port") ?? throw new ArgumentException("port is required.");
-        StControllerPorts? controllers = _machine.Bus.Controllers;
-        int ports = controllers is null ? 2 : 2 + StControllerPorts.Joysticks;
-        if (port < 1 || port > ports)
-        {
-            throw new ArgumentException(controllers is null ? "port must be 1 or 2." : $"port must be 1 to {ports}.");
-        }
-
-        StJoystick held = StJoystick.None;
-        foreach (StJoystick part in Enum.GetValues<StJoystick>())
-        {
-            if (args.Bool(part.ToString().ToLowerInvariant()) ?? false) { held |= part; }
-        }
-
-        StKeyboard keyboard = _machine.Bus.Keyboard;
-        switch (port)
-        {
-            case 1:
-                keyboard.Joystick1 = held;
-                break;
-            case 2:
-                keyboard.Joystick0 = held;
-                break;
-            default:
-                controllers?.SetJoystick(port - 3, held);
-                break;
-        }
-
-        JsonObject state = new()
-        {
-            ["port1"] = Switches(keyboard.Joystick1),
-            ["port2"] = Switches(keyboard.Joystick0)
-        };
-
-        for (int i = 3; i <= ports; i++) { state[$"port{i}"] = Switches(controllers?.Joystick(i - 3) ?? held); }
-        return state;
-    }
-
-    private static string Switches(StJoystick stick) =>
-        stick == StJoystick.None ? "centred" : stick.ToString().ToLowerInvariant();
 
     private JsonObject VideoObject() => new()
     {

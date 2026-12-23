@@ -315,8 +315,8 @@ used.
   done. `.ST` and `.MSA` disks read and save (`StDiskFormat`, `MsaFormat`). The serial, printer and MIDI ports, whose
   output goes to files and whose input the host sends: done (`StPorts`).
 - `StDebugTarget`, as the Lisa's and Macintosh's, which the clients launch the machine through: done for the 68000's
-  registers, memory and breakpoints, the screen, the keys, mouse and joysticks, the disks and the ports, as `machine`
-  `atarist`. Left: game controllers for the joysticks.
+  registers, memory and breakpoints, the screen, the keys, mouse and joysticks, with game controllers for these, the
+  disks and the ports, as `machine` `atarist`.
 - The extension's and the Desktop's catalogs, with keys held by their place, the mouse and the keypad's joystick, and a
   project's machine: done.
 - With no disk in drive A, TOS tries it for most of a minute before the desktop: 58 seconds, and 59 in MAME 0.289.

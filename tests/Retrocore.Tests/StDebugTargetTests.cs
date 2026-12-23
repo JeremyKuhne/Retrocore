@@ -58,7 +58,7 @@ public sealed class StDebugTargetTests
             target.ContractModel.Should().Be("Atari ST");
             target.Machine.Bus.MemoryController.Ram.Length.Should().Be(0x10_0000);
             target.Hardware().Select(row => row.Id)
-                .Should().Equal("model", "rom", "memory", "monitor", "chips", "sound", "disk", "hardDisk", "cartridge", "ports");
+                .Should().Equal("model", "rom", "memory", "monitor", "chips", "sound", "disk", "hardDisk", "cartridge", "ports", "joysticks");
 
             target.Hardware()[1].Value.Should().Be("TOS 1.04");
             target.Devices.Installed.Should().HaveCount(7, "two drives, a hard disk, a cartridge port and three ports");
@@ -253,6 +253,42 @@ public sealed class StDebugTargetTests
     }
 
     /// <summary>
+    ///  The display's keys and game controllers move the joysticks together: the first controller the one in port 1,
+    ///  the second the one in port 0, and a target that ends lets go of what they held.
+    /// </summary>
+    [TestMethod]
+    public void JoysticksTakeKeysAndControllers()
+    {
+        string folder = RomFolder();
+        try
+        {
+            StDebugTarget target = StDebugTarget.Launch(new() { ["romDirectory"] = folder, ["controllers"] = false });
+            StKeyboard keyboard = target.Machine.Bus.Keyboard;
+            Joysticks().Should().Be("controllers off; port 1 centred, port 0 centred");
+            target.Requests["retro/joystick"](new() { ["port"] = 1, ["up"] = true });
+            ControllerState pushed = new("First", 32767, 0, ControllerButtons.South);
+            target.ApplyControllers([pushed, new("Second", 0, -32768, ControllerButtons.Left)]);
+            keyboard.Joystick1.Should().Be(StJoystick.Up | StJoystick.Right | StJoystick.Fire);
+            keyboard.Joystick0.Should().Be(StJoystick.Up | StJoystick.Left);
+            Joysticks().Should().Be("controllers off; port 1 up, right, fire, port 0 up, left");
+
+            target.ApplyControllers([new("First", 16384, -16384, ControllerButtons.Start)]);
+            keyboard.Joystick1.Should().Be(StJoystick.Up, "half way is not past it, and Start is no switch");
+            keyboard.Joystick0.Should().Be(StJoystick.None, "the second is gone");
+
+            target.ApplyControllers([pushed]);
+            target.Dispose();
+            keyboard.Joystick1.Should().Be(StJoystick.Up, "the key is still held");
+
+            string Joysticks() => target.Hardware().Single(row => row.Id == "joysticks").Value;
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  The STE's launch takes its own versions of TOS from its own set, and its joysticks are ports 3 to 6.
     /// </summary>
     [TestMethod]
@@ -272,6 +308,11 @@ public sealed class StDebugTargetTests
             sticks.String("port1").Should().Be("centred");
             target.Machine.Bus.Controllers?.Joystick(1).Should().Be(StJoystick.Up | StJoystick.Fire);
             ((Action)(() => Hold(7))).Should().Throw<ArgumentException>().WithMessage("port must be 1 to 6.");
+
+            ControllerState[] pads = [.. Enumerable.Repeat(new ControllerState("Pad", 0, 0, ControllerButtons.None), 7)];
+            pads[3] = new("Pad", 0, 32767, ControllerButtons.North);
+            target.ApplyControllers(pads);
+            target.Machine.Bus.Controllers?.Joystick(1).Should().Be(StJoystick.Up | StJoystick.Down | StJoystick.Fire);
 
             Refuses("tos", "1.04", "The Atari STE's tos must be one of 1.06, 1.62, not 1.04.");
             Refuses("tos", "1.00", "TOS 1.00 is older than the Atari STE: tos must be 1.06 or 1.62.");

@@ -234,7 +234,7 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
     public virtual bool PressesReturnForPrompt => true;
 
     /// <inheritdoc cref="IBasicRuntime.PromptKey"/>
-    public virtual char BasicPromptKey => '\r';
+    public virtual char BasicPromptKey(BasicDialect? dialect) => '\r';
 
     /// <inheritdoc cref="IBasicRuntime.Place"/>
     public virtual ushort BasicPlace(ushort pc) => pc;
@@ -269,6 +269,9 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
 
     /// <inheritdoc cref="IBasicRuntime.Calls"/>
     public virtual IReadOnlyList<(int Line, int TextPointer, string Kind)>? BasicCalls => null;
+
+    /// <inheritdoc cref="IBasicRuntime.Scopes"/>
+    public virtual IReadOnlyList<BasicScope>? BasicScopes => null;
 
     /// <inheritdoc cref="IBasicRuntime.TextPointer"/>
     public virtual int BasicTextPointer => 0;

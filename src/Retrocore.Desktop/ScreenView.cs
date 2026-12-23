@@ -447,8 +447,7 @@ internal sealed class ScreenView : Control
 
         // The left button over the picture is the mouse card's, or the Lisa's, Macintosh's or Alto's mouse's; the
         // middle and right are the Alto's too, and the right the Atari ST's. Avalonia captures the pointer while one is
-        // down, so its release
-        // comes here wherever the pointer is.
+        // down, so its release comes here wherever the pointer is.
         if (button < 0 || (button > 0 && !_host.HasMouseButton(button)) || !OverPicture(e)) { return; }
 
         if (PlaceMouse(e, pressed: true, button))

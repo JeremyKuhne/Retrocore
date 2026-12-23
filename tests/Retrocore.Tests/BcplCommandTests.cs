@@ -31,6 +31,24 @@ public class BcplCommandTests
         ]
         """;
 
+    // Add(n, lvSum) adds n to the sum: AC0 and AC1 have the arguments, AC2 the caller's frame, whose second word takes the
+    // return address, and the return is past the count of the arguments.
+    private const string Add = """
+        ; Adds to a sum.
+        .bext Add
+        .srel
+        Add: .Add
+        .nrel
+        .Add: sta 3,1,2
+          mov 1,3
+          lda 1,0,3
+          add 0,1
+          sta 1,0,3
+          lda 3,1,2
+          jmp 1,3
+        .end
+        """;
+
     private readonly string _folder = Directory.CreateTempSubdirectory("retrocore-bcpl-").FullName;
 
     /// <summary>
@@ -97,13 +115,14 @@ public class BcplCommandTests
     }
 
     /// <summary>
-    ///  A launch builds the program and stops where it starts, with its procedures' names.
+    ///  A launch builds the program, a procedure of it in assembly, and stops where it starts, with its procedures'
+    ///  names.
     /// </summary>
     [TestMethod]
     [Timeout(600_000)]
     public void ALaunchBuildsAProgram()
     {
-        JsonArray files = [Write("hello.bcpl", Main), Write("add.bcpl", "external [ Add ]\nlet Add(n, lvSum) be @lvSum = @lvSum + n\n")];
+        JsonArray files = [Write("hello.bcpl", Main), Write("add.asm", Add)];
         Write("size.d", "manifest [ Size = 10 ]\n");
         using DapTestClient client = new();
         client.Request("initialize", []);
@@ -122,6 +141,9 @@ public class BcplCommandTests
         client.Request("continue", new() { ["threadId"] = 1 });
         client.Event("stopped").String("reason").Should().Be("function breakpoint");
         Names().Should().Equal("Add", "Main");
+        client.Request("next", new() { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("step");
+        Names().Should().Equal(["Add", "Main"], "its name stands for the code after it too");
 
         IEnumerable<string?> Names() =>
             (client.Request("stackTrace", new() { ["threadId"] = 1 })["stackFrames"] as JsonArray ?? [])
@@ -154,8 +176,8 @@ public class BcplCommandTests
     }
 
     /// <summary>
-    ///  The compiler's errors are given at the lines of the files on the host, an included file's too, and no pack is
-    ///  made.
+    ///  The compiler's and the assembler's errors are given at the lines of the files on the host, an included file's
+    ///  too, and no pack is made.
     /// </summary>
     [TestMethod]
     [Timeout(600_000)]
@@ -166,13 +188,52 @@ public class BcplCommandTests
         Write("size.d", "manifest [ Size = 10 ]\n");
         string first = Write("first.bcpl", "external [ First ]\nget \"defs.d\"\nlet First() be return\n");
         string second = Write("second.bcpl", "external [ Second ]\nget \"size.d\"\nlet Second() be\n[\n  zork(Size, foo)\n]\n");
+        string third = Write("third.asm", ".GET \"names.d\"\n.nrel\n.Third: lda 0,zork ; .get \"gone.d\"\n  jmp 1,3\n.end\n");
+        string names = Write("names.d", ".bext Third\n.srel\nThird: .Third 1\n");
         string made = Path.Join(_folder, "made.dsk");
-        Run(1, tools, first, second, "--output", made).TrimEnd().Split('\n').Should().Equal(
+        Run(1, tools, first, third, second, "--output", made).TrimEnd().Split('\n').Should().Equal(
             $"{declarations}(3): error: CLOSING  ]  EXPECTED",
             $"{second}(5): error: UNDEFINED NAME: zork",
-            $"{second}(5): error: UNDEFINED NAME: foo");
+            $"{second}(5): error: UNDEFINED NAME: foo",
+            $"{names}(3): error: UNUSED CHARACTERS IN LINE TAIL",
+            $"{third}(3): error: BAD ADDRESS FIELD");
 
         File.Exists(made).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  The assembler gives an error's file and line itself, and an error of both its passes is given once.
+    /// </summary>
+    [TestMethod]
+    public void ReadsTheAssemblersErrors()
+    {
+        const string Messages = """
+            IN LINE 12 OF FILE add.asm, UNUSED CHARACTERS IN LINE TAIL:
+
+                   frob 1,2
+
+
+            IN LINE 2 OF FILE NAMES.D, BAD VALUE:
+
+                 bogus
+
+
+            IN LINE 12 OF FILE add.asm, UNUSED CHARACTERS IN LINE TAIL:
+
+                   frob 1,2
+
+
+            4 CODE WORDS, 1 EXTERNAL STATICS,
+
+            1 NORMAL STATICS, 0 PAGE 0 STATICS
+
+            """;
+
+        Dictionary<string, string> sources = [with(StringComparer.OrdinalIgnoreCase)];
+        sources["add.asm"] = "/work/add.asm";
+        EmulatedBcplTools.AssemblerErrors(Messages, sources).Select(error => error.ToString()).Should().Equal(
+            "/work/add.asm(12): error: UNUSED CHARACTERS IN LINE TAIL",
+            "NAMES.D(2): error: BAD VALUE");
     }
 
     /// <summary>
@@ -315,6 +376,9 @@ public class BcplCommandTests
         Run(1, pack, source, "--name", "bldr", "--output", none).Should().StartWith("A program can't be named 'bldr', as");
         Run(1, pack, source, "--name", "my prog", "--output", none).Should().StartWith("A program can't be named 'my prog'.");
         Run(1, pack, source, Write("two.v2.bcpl", ""), "--output", none).Should().Contain("two.v2.bcpl can't go on the Alto.");
+        string assembly = Write("add.asm", Add);
+        Run(1, pack, assembly, source, "--output", none).Should().StartWith("The program starts at the first procedure");
+        Run(1, pack, source, assembly, "--output", none).Should().StartWith("The pack has no ASM.RUN");
         Run(1, pack, source, Path.Join(_folder, "hello.br"), "--output", none).Should().StartWith("Two of the files");
         Run(1, pack, source, "--output", none).Should()
             .Be($"{source}(1): error: gone.d is neither beside the source nor on the pack.\n");

@@ -69,10 +69,12 @@ internal sealed partial class BcplMapModule : IDebugModule
             }
             else if (End().Match(line) is { Success: true } end)
             {
-                // The last word of a file's code follows its names.
+                // The last word of a file's code follows its names. An assembly source's are all labels, and stand for
+                // the code after them.
+                bool assembled = waiting.All(code => !code.Procedure);
                 foreach ((string name, uint cell, uint value, bool procedure) in waiting)
                 {
-                    _code.TryAdd(value, (name, cell, Address(end.Groups["last"].Value) + 2, procedure));
+                    _code.TryAdd(value, (name, cell, Address(end.Groups["last"].Value) + 2, procedure || assembled));
                 }
 
                 waiting.Clear();
@@ -120,7 +122,8 @@ internal sealed partial class BcplMapModule : IDebugModule
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   A goto's label names only its own address: the code after it is still the procedure's.
+    ///   A goto's label names only its own address: the code after it is still the procedure's. In a file with no
+    ///   procedure, which an assembly source makes, a label names what is after it too.
     ///  </para>
     /// </remarks>
     public string? Label(uint address) =>

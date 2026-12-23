@@ -9,8 +9,8 @@ using Retrocore.Media.Volumes;
 namespace Retrocore.Debug;
 
 /// <summary>
-///  The Alto's BCPL compiler and loader, <c>BCPL.RUN</c> and <c>BLDR.RUN</c>, run on an emulated Alto
-///  (<see cref="EmulatedAltoExecutive"/>) from a disk pack that has them.
+///  The Alto's BCPL compiler, assembler and loader, <c>BCPL.RUN</c>, <c>ASM.RUN</c> and <c>BLDR.RUN</c>, run on an
+///  emulated Alto (<see cref="EmulatedAltoExecutive"/>) from a disk pack that has them.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -25,10 +25,13 @@ internal static partial class EmulatedBcplTools
     // The compiler names a source's files by what is before the first period, and .SYMS is the longest it can have.
     private const string NameRule = "A name is up to 33 letters, digits and + - ! $, before one period and its type.";
 
-    private static readonly string[] s_tools = ["Sys.Boot", "Executive.Run", "BCPL.RUN", "BLDR.RUN", EmulatedAltoExecutive.StaticsFile];
+    // What every program takes; the compiler and the assembler are needed only for sources of theirs.
+    private static readonly string[] s_tools = ["Sys.Boot", "Executive.Run", "BLDR.RUN", EmulatedAltoExecutive.StaticsFile];
+
+    private const string Compiler = "BCPL.RUN";
 
     // Programs whose files would replace the tools' or the system's.
-    private static readonly string[] s_taken = ["BCPL", "BLDR", "EXECUTIVE", "SYS"];
+    private static readonly string[] s_taken = ["ASM", "BCPL", "BLDR", "EXECUTIVE", "SYS"];
 
     /// <summary>
     ///  Builds a program.
@@ -36,11 +39,14 @@ internal static partial class EmulatedBcplTools
     /// <param name="pack">The image of a pack with the operating system and the tools.</param>
     /// <param name="name">The program's name.</param>
     /// <param name="files">
-    ///  The paths of its sources and of any compiled (<c>.br</c>) files, in the order the loader takes them.
+    ///  The paths of its sources, assembly's (<c>.asm</c>) among them, and of any compiled (<c>.br</c>) files, in the
+    ///  order the loader takes them. The first has the procedure it starts in, so it can't be assembly.
     /// </param>
     /// <param name="poll">Runs now and then on the way, and throws to stop.</param>
     /// <returns>The program, or its errors.</returns>
-    /// <exception cref="ArgumentException">A name isn't one the Alto takes, or two files share one.</exception>
+    /// <exception cref="ArgumentException">
+    ///  A name isn't one the Alto takes, two files share one, or the first is assembly.
+    /// </exception>
     /// <exception cref="InvalidDataException">The pack doesn't have what it needs, or never starts.</exception>
     /// <exception cref="IOException">A file doesn't read, or the pack has no room.</exception>
     /// <exception cref="TimeoutException">The compiler or the loader never finished.</exception>
@@ -57,7 +63,19 @@ internal static partial class EmulatedBcplTools
             throw new ArgumentException($"A program can't be named '{name}'. {NameRule}", nameof(name));
         }
 
-        foreach (string tool in s_tools)
+        // The loader starts a program at the second word of its first file's code, where the compiler puts its first
+        // procedure and the assembler whatever is second.
+        if (files.Count != 0 && IsAssembly(files[0]))
+        {
+            throw new ArgumentException(
+                $"The program starts at the first procedure of its first file, so that can't be assembly, as {files[0]} is.",
+                nameof(files));
+        }
+
+        IEnumerable<string> translators = files.Where(file => !IsCompiled(file))
+            .Select(file => IsAssembly(file) ? Assembler : Compiler);
+
+        foreach (string tool in s_tools.Concat(translators))
         {
             if (!Has(volume, tool))
             {
@@ -87,12 +105,12 @@ internal static partial class EmulatedBcplTools
             pack = Put(pack, Path.GetFileName(file), File.ReadAllBytes(file));
         }
 
-        // The compiler's output is found by what the pack didn't have before it.
-        string[] compiles = [.. files.Where(file => !IsCompiled(file)).Select(file => Path.GetFileName(file))];
-        foreach (string source in compiles)
+        // The compiler's and the assembler's output is found by what the pack didn't have before it.
+        string[] translated = [.. files.Where(file => !IsCompiled(file)).Select(file => Path.GetFileName(file))];
+        foreach (string source in translated)
         {
             pack = Remove(pack, Path.ChangeExtension(source, ".BR"));
-            pack = Remove(pack, Path.ChangeExtension(source, ".BT"));
+            pack = Remove(pack, Listing(source));
         }
 
         foreach (string extension in (string[])[".RUN", ".BS", ".SYMS"])
@@ -100,13 +118,13 @@ internal static partial class EmulatedBcplTools
             pack = Remove(pack, name + extension);
         }
 
-        if (compiles.Length != 0) { pack = Compile(pack, compiles, sources, errors, poll); }
+        if (translated.Length != 0) { pack = Translate(pack, translated, sources, errors, poll); }
         if (errors.Count != 0) { return Failed(errors); }
 
         string stemsInOrder = string.Join(' ', files.Select(Path.GetFileNameWithoutExtension));
         volume = EmulatedAltoExecutive.Volume(RunImage(pack, "loader", [$"BLDR/L/V/F {name}/S {stemsInOrder}"], poll));
         string map = Has(volume, $"{name}.BS") ? Text(volume.Read($"{name}.BS")) : "";
-        errors.AddRange(LoaderErrors(map, compiles.ToDictionary(source => Path.ChangeExtension(source, ".BR"), source => sources[source])));
+        errors.AddRange(LoaderErrors(map, translated.ToDictionary(source => Path.ChangeExtension(source, ".BR"), source => sources[source])));
 
         // A fatal error, which only the screen shows, leaves the start of a program, but no symbols.
         bool whole = Has(volume, $"{name}.RUN") && Has(volume, $"{name}.SYMS") && volume.Read($"{name}.SYMS").Length != 0;
@@ -188,8 +206,8 @@ internal static partial class EmulatedBcplTools
     }
 
     // Finds the file and the line, from 1, of the source lines an error gives: the lines together, or the last alone.
-    // The line is null when they are in no place or more than one, and the file is then the source unless only one file has
-    // them.
+    // The line is null when they are in no place or more than one, and the file is then the source unless only one file
+    // has them.
     private static (string File, int? Line) Locate(List<string> files, List<string> read, Func<string, string[]> text)
     {
         string[] named = [.. files.Distinct(StringComparer.OrdinalIgnoreCase)];
@@ -214,7 +232,7 @@ internal static partial class EmulatedBcplTools
     ///  for.
     /// </summary>
     /// <param name="map">The map's text.</param>
-    /// <param name="compiled">The path of each source compiled, by its compiled file's name.</param>
+    /// <param name="compiled">The path of each source compiled or assembled, by its compiled file's name.</param>
     /// <returns>The errors.</returns>
     internal static IEnumerable<BcplError> LoaderErrors(string map, IReadOnlyDictionary<string, string> compiled)
     {
@@ -262,31 +280,49 @@ internal static partial class EmulatedBcplTools
             .Select(first => lines[first + wanted.Count - 1].Index);
     }
 
-    // Compiles the sources, adding what is wrong with them to the errors, and gives the pack with the compiled files.
-    private static byte[] Compile(
+    // Compiles and assembles the sources, adding what is wrong with them to the errors, and gives the pack with the
+    // compiled files.
+    private static byte[] Translate(
         byte[] pack,
-        string[] compiles,
+        string[] translated,
         Dictionary<string, string> sources,
         List<BcplError> errors,
         Action? poll)
     {
-        byte[] compiled = RunImage(pack, "compiler", [.. compiles.Select(source => $"BCPL/F {source}")], poll);
-        IEditableVolume volume = EmulatedAltoExecutive.Volume(compiled);
-        foreach (string source in compiles)
-        {
-            string listing = Path.ChangeExtension(source, ".BT");
-            int before = errors.Count;
-            if (Has(volume, listing))
-            {
-                errors.AddRange(CompilerErrors(Text(volume.Read(listing)), source, sources, Lines));
-            }
+        // The compiler goes first: an assembler that stops early can lose the commands after it.
+        string[] ordered = [.. translated.OrderBy(IsAssembly)];
+        byte[] compiled = RunImage(
+            pack,
+            "compiler",
+            [.. ordered.Select(source => IsAssembly(source) ? $"ASM/E {source}" : $"BCPL/F {source}")],
+            poll);
 
-            // A compiler that stops without an error in the listing, such as for want of room, leaves no code.
+        IEditableVolume volume = EmulatedAltoExecutive.Volume(compiled);
+        bool stopped = false;
+        foreach (string source in ordered)
+        {
+            string listing = Has(volume, Listing(source)) ? Text(volume.Read(Listing(source))) : "";
+            BcplError[] found = IsAssembly(source)
+                ? [.. AssemblerErrors(listing, sources)]
+                : [.. CompilerErrors(listing, source, sources, Lines)];
+
+            errors.AddRange(found);
+            if (found.Length != 0 || stopped) { continue; }
+
+            // A tool that stops without an error in the listing, such as for want of room, leaves no code, and may keep
+            // the ones after it from running.
             string code = Path.ChangeExtension(source, ".BR");
-            if (errors.Count == before && (!Has(volume, code) || volume.Read(code).Length == 0))
-            {
-                errors.Add(new(sources[source], Line: null, "The compiler stopped without saying why."));
-            }
+            bool finished = IsAssembly(source)
+                ? Assembled(listing)
+                : Has(volume, code) && volume.Read(code).Length != 0;
+
+            if (finished) { continue; }
+            string why = IsAssembly(source)
+                ? "The assembler stopped without saying why. It does when .GET goes more than three files deep."
+                : "The compiler stopped without saying why.";
+
+            errors.Add(new(sources[source], Line: null, why));
+            stopped = true;
         }
 
         return compiled;
@@ -305,25 +341,33 @@ internal static partial class EmulatedBcplTools
         List<BcplError> errors)
     {
         Dictionary<string, string> sources = [with(StringComparer.OrdinalIgnoreCase)];
-        Queue<string> waiting = [];
+        Queue<(string Path, bool Assembly)> waiting = [];
         foreach (string file in files.Where(file => !IsCompiled(file)))
         {
             sources.Add(Path.GetFileName(file), file);
-            waiting.Enqueue(file);
+            waiting.Enqueue((file, IsAssembly(file)));
         }
 
         List<(string Path, int Line, string Name, string? Beside)> gets = [];
-        while (waiting.TryDequeue(out string? path))
+        while (waiting.TryDequeue(out (string Path, bool Assembly) next))
         {
+            (string path, bool assembly) = next;
             string[] lines = File.ReadAllLines(path);
             for (int line = 0; line < lines.Length; line++)
             {
-                foreach (Match match in Get().Matches(Comment().Replace(lines[line], "")))
+                MatchCollection matches = assembly
+                    ? AssemblyGet().Matches(AssemblyComment().Replace(lines[line], ""))
+                    : Get().Matches(Comment().Replace(lines[line], ""));
+
+                foreach (Match match in matches)
                 {
                     string name = match.Groups["name"].Value;
                     string? beside = Beside(path, name);
                     gets.Add((path, line + 1, name, beside));
-                    if (beside is not null && sources.TryAdd(name, beside)) { waiting.Enqueue(beside); }
+                    if (beside is not null && sources.TryAdd(name, beside))
+                    {
+                        waiting.Enqueue((beside, assembly));
+                    }
                 }
             }
         }
@@ -387,6 +431,9 @@ internal static partial class EmulatedBcplTools
         IEditableVolume volume = EmulatedAltoExecutive.Volume(pack);
         return Has(volume, name) ? volume.Delete(name) : pack;
     }
+
+    // The file a source's errors go in.
+    private static string Listing(string source) => Path.ChangeExtension(source, IsAssembly(source) ? ".ER" : ".BT");
 
     private static bool IsCompiled(string file) => Path.GetExtension(file).Equals(".br", StringComparison.OrdinalIgnoreCase);
 

@@ -607,23 +607,23 @@ public partial class Ti99RomTests
     }
 
     /// <summary>
-    ///  An empty 90 KB disk, as the disk manager formats one: the volume information block, with sectors 0 and 1 in
-    ///  use, and an empty directory.
+    ///  An empty disk of 40 tracks, 90 KB by default, as the disk manager formats one: the volume information block, with
+    ///  sectors 0 and 1 in use, and an empty directory.
     /// </summary>
-    private static byte[] FormattedDisk()
+    private static byte[] FormattedDisk(int sectorsPerTrack = Ti99DiskFormat.SectorsPerTrack, int sides = 1)
     {
-        const int Sectors = Ti99DiskFormat.Tracks * Ti99DiskFormat.SectorsPerTrack;
-        byte[] image = new byte[Sectors * Ti99DiskFormat.SectorSize];
+        int sectors = sides * Ti99DiskFormat.Tracks * sectorsPerTrack;
+        byte[] image = new byte[sectors * Ti99DiskFormat.SectorSize];
         "TESTDISK  "u8.CopyTo(image);
-        image[10] = Sectors >> 8;
-        image[11] = Sectors & 0xFF;
-        image[12] = Ti99DiskFormat.SectorsPerTrack;
+        image[10] = (byte)(sectors >> 8);
+        image[11] = (byte)sectors;
+        image[12] = (byte)sectorsPerTrack;
         "DSK "u8.CopyTo(image.AsSpan(13));
         image[17] = Ti99DiskFormat.Tracks;
-        image[18] = 1;
-        image[19] = 1;
+        image[18] = (byte)sides;
+        image[19] = (byte)(sectorsPerTrack == Ti99DiskFormat.SectorsPerTrack ? 1 : 2);
         image[56] = 0b11;
-        image.AsSpan(56 + (Sectors / 8), 200 - (Sectors / 8)).Fill(0xFF);
+        image.AsSpan(56 + (sectors / 8), 200 - (sectors / 8)).Fill(0xFF);
         return image;
     }
 }

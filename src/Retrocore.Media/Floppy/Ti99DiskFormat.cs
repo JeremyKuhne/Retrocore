@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
+
 namespace Retrocore.Media.Floppy;
 
 /// <summary>
@@ -18,8 +20,20 @@ namespace Retrocore.Media.Floppy;
 ///   single-sided disk of 40 tracks, 184,320 for a double-sided one, and 80,640 and 161,280 for 35 tracks.
 ///  </para>
 ///  <para>
-///   Each sector's ID names the cylinder, the side and its number 0-8. The order the sectors pass the head in, which
-///   the image doesn't hold, is taken as their numbers'. Every track must save as those nine sectors, single density
+///   The later controllers write double density (MFM) too, of the same sectors numbered the same way: 18 a track
+///   (<i>9900 Disk Controller Card</i> manual; <i>Myarc Disk Controller Informations</i>) or, on Myarc's and TI's own
+///   double-density card, 16 (<i>Disk Memory System</i> manual; <i>Dual Density Disk Controller Product
+///   Specification</i>). Drives with 80 tracks a side take either density.
+///  </para>
+///  <para>
+///   A length alone may be more than one disk's: 184,320 bytes are a double-sided disk or a double-density one. The
+///   first sector tells them apart, as a formatted disk's has the disk's geometry: its sectors in bytes 10-11, its
+///   sectors a track in 12, <c>DSK</c> in 13-15, and its tracks a side, sides and density in 17-19. Without one that
+///   fits the length, a disk is taken as the first of its length in the order above.
+///  </para>
+///  <para>
+///   Each sector's ID names the cylinder, the side and its number from 0. The order the sectors pass the head in, which
+///   the image doesn't hold, is taken as their numbers'. Every track must save as its sectors, of the disk's density
 ///   with the <c>$FB</c> mark, no CRC errors and IDs naming where they are; anything else is listed as lost.
 ///  </para>
 /// </remarks>
@@ -31,9 +45,19 @@ public static class Ti99DiskFormat
     public const string Name = "TI99";
 
     /// <summary>
-    ///  The sectors on each track.
+    ///  The sectors on each single-density track.
     /// </summary>
     public const int SectorsPerTrack = 9;
+
+    /// <summary>
+    ///  The sectors on each double-density track.
+    /// </summary>
+    public const int DoubleDensitySectorsPerTrack = 18;
+
+    /// <summary>
+    ///  The sectors on each double-density track as TI's own double-density card has them, and Myarc's may.
+    /// </summary>
+    public const int ShortDoubleDensitySectorsPerTrack = 16;
 
     /// <summary>
     ///  The sector size.
@@ -50,14 +74,36 @@ public static class Ti99DiskFormat
     /// </summary>
     public const int ShortTracks = 35;
 
-    private const int TrackLength = SectorsPerTrack * SectorSize;
+    /// <summary>
+    ///  The tracks on each side of a disk with 80.
+    /// </summary>
+    public const int LongTracks = 80;
+
+    // Every disk an image may be, those an image without a telling first sector is taken for first.
+    private static readonly (int SectorsPerTrack, int Tracks, int Sides)[] s_geometries =
+    [
+        (SectorsPerTrack, Tracks, 1),
+        (SectorsPerTrack, Tracks, 2),
+        (SectorsPerTrack, ShortTracks, 1),
+        (SectorsPerTrack, ShortTracks, 2),
+        (DoubleDensitySectorsPerTrack, Tracks, 2),
+        (DoubleDensitySectorsPerTrack, Tracks, 1),
+        (ShortDoubleDensitySectorsPerTrack, Tracks, 1),
+        (ShortDoubleDensitySectorsPerTrack, Tracks, 2),
+        (DoubleDensitySectorsPerTrack, LongTracks, 2),
+        (DoubleDensitySectorsPerTrack, LongTracks, 1),
+        (ShortDoubleDensitySectorsPerTrack, LongTracks, 2),
+        (ShortDoubleDensitySectorsPerTrack, LongTracks, 1),
+        (SectorsPerTrack, LongTracks, 1),
+        (SectorsPerTrack, LongTracks, 2),
+    ];
 
     /// <summary>
-    ///  Gets whether an image's length is a TI disk's: 35 or 40 tracks, one side or two.
+    ///  Gets whether an image's length is a TI disk's.
     /// </summary>
     /// <param name="length">The image's length.</param>
     /// <returns>Whether it is.</returns>
-    public static bool IsImage(int length) => Geometry(length) is not null;
+    public static bool IsImage(int length) => s_geometries.Any(geometry => Length(geometry) == length);
 
     /// <summary>
     ///  Reads an image.
@@ -67,23 +113,24 @@ public static class Ti99DiskFormat
     /// <exception cref="InvalidDataException">The image is not a TI disk's length.</exception>
     public static FloppyDisk Read(ReadOnlySpan<byte> image)
     {
-        if (Geometry(image.Length) is not (int tracks, int sides))
+        if (Geometry(image) is not { } geometry)
         {
-            throw new InvalidDataException(
-                $"A TI disk image is {Length(Tracks, 1):N0} or {Length(Tracks, 2):N0} bytes (40 tracks, one side or "
-                    + $"two) or {Length(ShortTracks, 1):N0} or {Length(ShortTracks, 2):N0} (35 tracks).");
+            IEnumerable<string> lengths = s_geometries.Select(Length).Distinct().Order().Select(length => $"{length:N0}");
+            throw new InvalidDataException($"A TI disk image is one of {string.Join("; ", lengths)} bytes.");
         }
 
+        (int sectors, int tracks, int sides) = geometry;
+        bool doubleDensity = sectors != SectorsPerTrack;
         FloppyDisk disk = new();
         for (int side = 0; side < sides; side++)
         {
             for (int cylinder = 0; cylinder < tracks; cylinder++)
             {
-                int track = TrackIndex(cylinder, side, tracks) * TrackLength;
-                for (int sector = 0; sector < SectorsPerTrack; sector++)
+                int track = TrackIndex(cylinder, side, tracks) * sectors * SectorSize;
+                for (int sector = 0; sector < sectors; sector++)
                 {
                     ReadOnlySpan<byte> data = image.Slice(track + (sector * SectorSize), SectorSize);
-                    disk.Add(cylinder, side, new((byte)cylinder, (byte)side, (byte)sector, data, doubleDensity: false));
+                    disk.Add(cylinder, side, new((byte)cylinder, (byte)side, (byte)sector, data, doubleDensity));
                 }
             }
         }
@@ -96,8 +143,8 @@ public static class Ti99DiskFormat
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The image has 35 tracks a side if the disk has no more, else 40, and two sides if the disk has sectors on
-    ///   the second.
+    ///   The image has the sectors a track and the density of the disk's track 0, 35 tracks a side if a single-density
+    ///   disk has no more, else 40 or 80, and two sides if the disk has sectors on the second.
     ///  </para>
     /// </remarks>
     /// <param name="disk">The disk.</param>
@@ -105,34 +152,72 @@ public static class Ti99DiskFormat
     public static EncodedImage Encode(FloppyDisk disk)
     {
         ArgumentNullException.ThrowIfNull(disk);
-        int sides = disk.Sides;
-        int tracks = disk.Cylinders <= ShortTracks ? ShortTracks : Tracks;
+        int sectors = SectorsOn(disk);
+        int tracks = disk.Cylinders > Tracks ? LongTracks : Tracks;
+        if (sectors == SectorsPerTrack && disk.Cylinders <= ShortTracks) { tracks = ShortTracks; }
+        (int, int, int) geometry = (sectors, tracks, disk.Sides);
         FloppyLosses losses = new();
-        if (disk.Cylinders > Tracks) { losses.Add($"Tracks past {Tracks - 1}", Tracks); }
-        byte[] image = new byte[Length(tracks, sides)];
-        for (int side = 0; side < sides; side++)
+        if (disk.Cylinders > LongTracks) { losses.Add($"Tracks past {LongTracks - 1}", LongTracks); }
+        byte[] image = new byte[Length(geometry)];
+        int trackLength = sectors * SectorSize;
+        for (int side = 0; side < disk.Sides; side++)
         {
             for (int cylinder = 0; cylinder < tracks; cylinder++)
             {
-                Span<byte> track = image.AsSpan(TrackIndex(cylinder, side, tracks) * TrackLength, TrackLength);
+                Span<byte> track = image.AsSpan(TrackIndex(cylinder, side, tracks) * trackLength, trackLength);
                 Track(disk, cylinder, side, track, losses);
             }
+        }
+
+        if (Geometry(image) != geometry)
+        {
+            losses.Add(
+                $"The disk's {sectors} sectors a track and {tracks} tracks, which its first sector doesn't tell, as a "
+                    + "formatted disk's does.");
         }
 
         return new(image, losses.ToList());
     }
 
-    // The tracks a side and the sides of an image of a length.
-    private static (int Tracks, int Sides)? Geometry(int length) => length switch
+    // The sectors a track of the disk, by its first: 9 in single density, and in double 16, or 18 with sectors past 15.
+    private static int SectorsOn(FloppyDisk disk)
     {
-        Tracks * TrackLength => (Tracks, 1),
-        2 * Tracks * TrackLength => (Tracks, 2),
-        ShortTracks * TrackLength => (ShortTracks, 1),
-        2 * ShortTracks * TrackLength => (ShortTracks, 2),
-        _ => null
-    };
+        IReadOnlyList<FloppySector> track = disk.Track(0, 0);
+        if (!track.Any(sector => sector.DoubleDensity)) { return SectorsPerTrack; }
+        return track.Any(sector => sector.Sector >= ShortDoubleDensitySectorsPerTrack)
+            ? DoubleDensitySectorsPerTrack
+            : ShortDoubleDensitySectorsPerTrack;
+    }
 
-    private static int Length(int tracks, int sides) => sides * tracks * TrackLength;
+    // The disk an image is of: the one its first sector tells, else the first of its length.
+    private static (int SectorsPerTrack, int Tracks, int Sides)? Geometry(ReadOnlySpan<byte> image)
+    {
+        (int SectorsPerTrack, int Tracks, int Sides)? found = null;
+        foreach ((int SectorsPerTrack, int Tracks, int Sides) geometry in s_geometries)
+        {
+            if (Length(geometry) != image.Length) { continue; }
+            if (IsTold(image, geometry)) { return geometry; }
+            found ??= geometry;
+        }
+
+        return found;
+    }
+
+    // Whether the first sector is a formatted disk's of a geometry. Disks TI's first controller formatted have 0 for the
+    // tracks, sides and density.
+    private static bool IsTold(ReadOnlySpan<byte> image, (int SectorsPerTrack, int Tracks, int Sides) geometry)
+    {
+        int density = geometry.SectorsPerTrack == SectorsPerTrack ? 1 : 2;
+        return BinaryPrimitives.ReadUInt16BigEndian(image[10..]) == image.Length / SectorSize
+            && image[12] == geometry.SectorsPerTrack
+            && image[13..16].SequenceEqual("DSK"u8)
+            && (image[17] == 0 || image[17] == geometry.Tracks)
+            && (image[18] == 0 || image[18] == geometry.Sides)
+            && (image[19] == 0 || image[19] == density);
+    }
+
+    private static int Length((int SectorsPerTrack, int Tracks, int Sides) geometry) =>
+        geometry.SectorsPerTrack * geometry.Tracks * geometry.Sides * SectorSize;
 
     // The track's place in TI's numbering: side 0 from the outside in, then side 1 from the inside out.
     private static int TrackIndex(int cylinder, int side, int tracks) =>
@@ -140,13 +225,15 @@ public static class Ti99DiskFormat
 
     private static void Track(FloppyDisk disk, int cylinder, int side, Span<byte> track, FloppyLosses losses)
     {
-        bool[] seen = new bool[SectorsPerTrack];
+        int sectors = track.Length / SectorSize;
+        bool doubleDensity = sectors != SectorsPerTrack;
+        bool[] seen = new bool[sectors];
         foreach (FloppySector sector in disk.Track(cylinder, side))
         {
             int index = sector.Sector;
-            if (index >= SectorsPerTrack || seen[index])
+            if (index >= sectors || seen[index])
             {
-                losses.Add($"Sectors other than 0-{SectorsPerTrack - 1}, or repeated", cylinder);
+                losses.Add($"Sectors other than 0-{sectors - 1}, or repeated", cylinder);
                 continue;
             }
 
@@ -157,7 +244,11 @@ public static class Ti99DiskFormat
             }
 
             seen[index] = true;
-            if (sector.DoubleDensity) { losses.Add("Double-density sectors", cylinder); }
+            if (sector.DoubleDensity != doubleDensity)
+            {
+                losses.Add($"{(sector.DoubleDensity ? "Double" : "Single")}-density sectors", cylinder);
+            }
+
             if (sector.DataAddressMark != 0xFB) { losses.Add("Data address marks other than $FB", cylinder); }
             if (sector.CrcError) { losses.Add("Sectors with CRC errors", cylinder); }
             if (sector.Track != cylinder || sector.Side != side)
@@ -170,7 +261,7 @@ public static class Ti99DiskFormat
 
         if (seen.Contains(value: false))
         {
-            losses.Add($"Sectors 0-{SectorsPerTrack - 1} missing, which the image writes as zeros", cylinder);
+            losses.Add($"Sectors 0-{sectors - 1} missing, which the image writes as zeros", cylinder);
         }
     }
 }

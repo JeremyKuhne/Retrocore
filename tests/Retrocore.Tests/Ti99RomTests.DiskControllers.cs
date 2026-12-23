@@ -1,0 +1,149 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Text;
+using Retrocore.Machines.Ti99;
+using Retrocore.Media.Floppy;
+
+namespace Retrocore.Tests;
+
+public partial class Ti99RomTests
+{
+    /// <summary>
+    ///  CorComp's and Myarc's disk controllers, each on its own DSR ROM, format disks in both densities, and TI BASIC
+    ///  saves a program through them on a double-density disk and on TI's, loads it back and reads the catalog. CorComp's
+    ///  double density has 18 sectors a track and Myarc's 16.
+    /// </summary>
+    /// <param name="dumps">The DSR ROM's chips, in address order.</param>
+    /// <param name="sectorsPerTrack">The sectors a double-density track of the card has.</param>
+    [TestMethod]
+    [DataRow("ti99_ccdcc/ccdcc_v89.u3 ti99_ccdcc/ccdcc_v89.u4", 18)]
+    [DataRow("ti99_ccfdc/ccfdc_v89mg.u1 ti99_ccfdc/ccfdc_v89mg.u2", 18)]
+    [DataRow("ti99_ddcc1/ddcc1.u3", 16)]
+    public void DoubleDensityCardsFormatAndSave(string dumps, int sectorsPerTrack)
+    {
+        string[] chips = dumps.Split(' ');
+        RequireDumps([.. s_console, .. chips]);
+        byte[] rom = [.. chips.SelectMany(chip => File.ReadAllBytes(Path.Join(RomRoot, chip)))];
+        Ti99FloppyCard card = chips.Length == 1 ? new Ti99MyarcController(rom) : new Ti99CorCompController(rom);
+        Ti99Machine machine = Launch([]).Machine;
+        machine.Attach(new Ti99ExpansionBox(new Ti99MemoryExpansion(), card));
+        machine.PowerOn();
+        machine.Run(4 * Second);
+        Type(machine, " ");
+        machine.Run(Second);
+        Type(machine, "1");
+        machine.Run(4 * Second);
+        Screen(machine).Should().Contain("TI BASIC READY");
+
+        foreach (bool doubleDensity in new[] { true, false })
+        {
+            card.Insert(0, new());
+            int perTrack = doubleDensity ? sectorsPerTrack : Ti99DiskFormat.SectorsPerTrack;
+            Format(machine, doubleDensity).Should().Be((0, 80 * perTrack, perTrack));
+            FloppyDisk formatted = card.Drives[0].Disk ?? throw new AssertFailedException("The drive is empty.");
+            formatted.Cylinders.Should().Be(Ti99DiskFormat.Tracks);
+            formatted.Sides.Should().Be(2);
+            var last = formatted.Track(39, 1);
+            last.Select(sector => (int)sector.Sector).Should().BeEquivalentTo(Enumerable.Range(0, perTrack));
+            last.Should().OnlyContain(sector => sector.DoubleDensity == doubleDensity && !sector.CrcError);
+        }
+
+        // Formatting ends in a loop of its own, so BASIC starts again.
+        machine.PowerOn();
+        machine.Run(4 * Second);
+        Type(machine, " ");
+        machine.Run(Second);
+        Type(machine, "1");
+        machine.Run(4 * Second);
+        foreach (int perTrack in new[] { sectorsPerTrack, Ti99DiskFormat.SectorsPerTrack })
+        {
+            byte[] image = FormattedDisk(perTrack, sides: 2);
+            FloppyDisk disk = Ti99DiskFormat.Read(image);
+            card.Insert(0, disk);
+            Type(machine, $"NEW\r10 PRINT \"WITH {perTrack}\"\rSAVE DSK1.HELLO\rNEW\rOLD DSK1.HELLO\rRUN\r");
+            machine.Run(Second);
+            Screen(machine).Should().Contain($"WITH {perTrack}");
+
+            Type(machine, "NEW\r10 OPEN #1:\"DSK1.\",INPUT ,INTERNAL,RELATIVE\r20 INPUT #1:A$,B,C,D\r");
+            Type(machine, "30 PRINT A$;B;C;D\r40 IF A$<>\"\" THEN 20\rRUN\r");
+            machine.Run(6 * Second);
+            int sectors = 80 * perTrack;
+
+            // The last number is a program's record length: TI's and CorComp's ROMs give 0, Myarc's its length in bytes.
+            Screen(machine).Should().Contain($"TESTDISK 0  {sectors - 2}  {sectors - 4}").And.Contain("HELLO 5  2  ");
+
+            var saved = Ti99DiskFormat.Encode(disk);
+            saved.Losses.Should().BeEmpty();
+            saved.Bytes.Length.Should().Be(image.Length);
+            Encoding.ASCII.GetString(saved.Bytes).Should().Contain($"WITH {perTrack}");
+        }
+    }
+
+    // Formats the disk in drive 1, 40 tracks on two sides, by the selected card's subprogram >11 (Disk Peripheral
+    // Software Specification 2.0): the scratchpad gives it the drive, the tracks, a buffer in the video RAM, the density
+    // and the sides, and takes its error, the disk's sectors and the sectors a track. The program goes in the 32K.
+    private static (int Error, int Sectors, int SectorsPerTrack) Format(Ti99Machine machine, bool doubleDensity)
+    {
+        const ushort Program = 0xA000;
+        Ti99ExpansionBox box = machine.ExpansionBox ?? throw new AssertFailedException("There's no expansion box.");
+        ushort[] words =
+        [
+            0x0300, 0x0000,                         // LIMI 0
+            0x02E0, 0x83E0,                         // LWPI >83E0
+            0x020C, Ti99FloppyCard.CruAddress,      // LI   R12,>1100
+            0x1D00,                                 // SBO  0
+            0x06A0, Subprogram(box, 0x11),          // BL   @format
+            0x1000,                                 // NOP, which the subprogram's return skips
+            0x1E00,                                 // SBZ  0
+            0x10FF                                  // JMP  $
+        ];
+
+        for (int word = 0; word < words.Length; word++)
+        {
+            box.WriteMemory((ushort)(Program + (2 * word)), (byte)(words[word] >> 8));
+            box.WriteMemory((ushort)(Program + (2 * word) + 1), (byte)words[word]);
+        }
+
+        Span<byte> scratchpad = machine.Console.Bus.Ram;
+        byte[] parameters = [1, Ti99DiskFormat.Tracks, 0x10, 0x00, (byte)(doubleDensity ? 2 : 1), 2];
+        parameters.CopyTo(scratchpad[0x4C..]);
+        machine.Console.Processor.Registers =
+            machine.Console.Processor.Registers with { ProgramCounter = Program };
+
+        int end = Program + (2 * (words.Length - 1));
+        for (int second = 0; machine.Console.Processor.Registers.ProgramCounter != end; second++)
+        {
+            second.Should().BeLessThan(60, "formatting ends");
+            machine.Run(Second);
+        }
+
+        return (scratchpad[0x50], (scratchpad[0x4A] << 8) | scratchpad[0x4B], scratchpad[0x4D]);
+    }
+
+    // The entry of a disk controller's subprogram with a one-byte name, from the list the word at >400A starts
+    // (Technical Data D.4.2).
+    private static ushort Subprogram(Ti99ExpansionBox box, byte name)
+    {
+        box.WriteCru(Ti99FloppyCard.CruAddress >> 1, value: true);
+        try
+        {
+            for (int item = Word(0x400A); item != 0; item = Word(item))
+            {
+                if (Byte(item + 4) == 1 && Byte(item + 5) == name) { return Word(item + 2); }
+            }
+        }
+        finally
+        {
+            box.WriteCru(Ti99FloppyCard.CruAddress >> 1, value: false);
+        }
+
+        throw new AssertFailedException($"The card has no subprogram >{name:X2}.");
+
+        byte Byte(int address) => box.PeekMemory((ushort)address)
+            ?? throw new AssertFailedException($"Nothing answers >{address:X4}.");
+
+        ushort Word(int address) => (ushort)((Byte(address) << 8) | Byte(address + 1));
+    }
+}

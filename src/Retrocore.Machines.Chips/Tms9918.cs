@@ -28,7 +28,8 @@ namespace Retrocore.Machines.Chips;
 ///   doubled. 2: the name table at × $400. 3: the colour table at × $40. 4: the pattern table at × $800. 5: the sprite
 ///   attributes at × $80. 6: the sprite patterns at × $800. 7: bits 4-7 the text colour, bits 0-3 the backdrop.
 ///   In Graphics II, bit 7 of register 3 and bit 2 of register 4 place the tables at $0000 or $2000, and their low
-///   bits mask the character's table index, as the 99xx chips do.
+///   bits mask the character's table index, as the 99xx chips do. The first of them, the TMS9918, has no Graphics II
+///   (Editor/Assembler manual, page 325), and this model takes its M3 to do nothing.
 ///  </para>
 ///  <para>
 ///   The chip counts its master clock, 10.738635 MHz on the ColecoVision (three to each of the Z80's clocks), two to
@@ -406,7 +407,7 @@ public sealed class Tms9918 : IVideoSource
         row[..Border].Fill(backdrop);
         row[(Border + PictureWidth)..].Fill(backdrop);
 
-        bool graphics2 = (_registers[0] & 2) != 0;
+        bool graphics2 = Model != Tms9918Model.Tms9918 && (_registers[0] & 2) != 0;
         int mode = (graphics2 ? 2 : 0) | ((_registers[1] & 0x10) >> 4) | ((_registers[1] & 0x08) >> 1);
         switch (mode)
         {

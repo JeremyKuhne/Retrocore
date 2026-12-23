@@ -1048,6 +1048,60 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
+    ///  The 99/4 launches from its own dumps, in their folder beside the 99/4A's or alone, and is refused without them, as
+    ///  a PAL console, and with a BASIC program.
+    /// </summary>
+    [TestMethod]
+    public void LaunchesTheOriginalConsole()
+    {
+        string folder = RomFolder(subfolder: "ti99_4a");
+        try
+        {
+            JsonObject Arguments(string? name = null, string? value = null)
+            {
+                JsonObject args = new()
+                {
+                    ["romDirectory"] = folder,
+                    ["model"] = "99-4",
+                    ["sound"] = "off",
+                    ["controllers"] = false
+                };
+
+                if (name is not null) { args[name] = value; }
+                return args;
+            }
+
+            Action launch = () => Ti99DebugTarget.Launch(Arguments());
+            launch.Should().Throw<ArgumentException>().WithMessage("994_rom_hb.u610 is missing; romDirectory needs*ti99_4 set*");
+            Action build = () => Ti99DebugTarget.Launch(new() { ["model"] = "99-4", ["roms"] = "sdk" });
+            build.Should().Throw<ArgumentException>().WithMessage("The TI-99/4 needs its ROMs, which the SDK can't build*");
+            Action pal = () => Ti99DebugTarget.Launch(Arguments("video", "pal"));
+            pal.Should().Throw<ArgumentException>().WithMessage("video pal is*");
+            Action basic = () => Ti99DebugTarget.Launch(Arguments("basic", "a.tibasic.bas"));
+            basic.Should().Throw<ArgumentException>().WithMessage("basic needs*");
+
+            string set = Directory.CreateDirectory(Path.Join(folder, "ti99_4")).FullName;
+            WriteOriginalRoms(set);
+            foreach (string directory in new[] { folder, set })
+            {
+                JsonObject args = Arguments("romDirectory", directory);
+                using Ti99DebugTarget target = Ti99DebugTarget.Launch(args);
+                target.Machine.Console.Bus.Rom[2].Should().Be(0x12);
+                target.Machine.Console.Bus.Rom[3].Should().Be(0x34);
+                target.Machine.Console.Bus.Groms[2].Contents[0].Should().Be(0x02);
+                target.Machine.Console.Keyboard.IsOriginal.Should().BeTrue();
+                target.Hardware()[0].Value.Should().Be("TI-99/4");
+                target.Hardware()[5].Value.Should().Be("TMS9918");
+                ((string?)target.MachineState()["model"]).Should().Be("TI-99/4");
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  <c>video</c> picks the video chip and <c>model</c> the 99/4QI's GROM 0, from its own folder of dumps beside the
     ///  99/4A's, from the folder with them, or from the SDK's build. Other values are refused.
     /// </summary>
@@ -1096,14 +1150,14 @@ public class Ti99DebugTargetTests
             }
 
             string alone = Path.Join(folder, "ti99_4a");
-            Ti99DebugTarget.LoadRoms(alone, qi: true).Groms[0][7].Should().Be(0x5A, "the set is beside the 99/4A's");
+            Ti99DebugTarget.LoadRoms(alone, Ti99Model.Ti994QI).Groms[0][7].Should().Be(0x5A, "the set is beside the 99/4A's");
             grom[7] = 0x3C;
             File.WriteAllBytes(Path.Join(folder, "994qi_grom0.u29"), grom);
-            Ti99DebugTarget.LoadRoms(folder, qi: true).Groms[0][7].Should().Be(0x3C, "it is in romDirectory itself");
+            Ti99DebugTarget.LoadRoms(folder, Ti99Model.Ti994QI).Groms[0][7].Should().Be(0x3C, "it is in romDirectory itself");
             grom[7] = 0xA5;
             File.WriteAllBytes(Path.Join(alone, "994qi_grom0.u29"), grom);
-            Ti99DebugTarget.LoadRoms(alone, qi: true).Groms[0][7].Should().Be(0xA5);
-            Ti99DebugTarget.LoadRoms(folder, qi: true).Groms[0][7].Should().Be(0xA5);
+            Ti99DebugTarget.LoadRoms(alone, Ti99Model.Ti994QI).Groms[0][7].Should().Be(0xA5);
+            Ti99DebugTarget.LoadRoms(folder, Ti99Model.Ti994QI).Groms[0][7].Should().Be(0xA5);
 
             JsonObject args = Arguments(("model", "99-4qi"), ("video", "pal"), ("roms", "sdk"));
             args.Remove("romDirectory");
@@ -1115,8 +1169,8 @@ public class Ti99DebugTargetTests
                 ((string?)built.MachineState()["model"]).Should().Be("TI-99/4QI (PAL)");
             }
 
-            Action model = () => Ti99DebugTarget.Launch(Arguments(("model", "99-4")));
-            model.Should().Throw<ArgumentException>().WithMessage("model is 99-4a or 99-4qi, not 99-4.");
+            Action model = () => Ti99DebugTarget.Launch(Arguments(("model", "99-8")));
+            model.Should().Throw<ArgumentException>().WithMessage("model is 99-4a, 99-4qi or 99-4, not 99-8.");
             Action video = () => Ti99DebugTarget.Launch(Arguments(("video", "secam")));
             video.Should().Throw<ArgumentException>().WithMessage("video is ntsc or pal, not secam.");
         }
@@ -1365,5 +1419,23 @@ public class Ti99DebugTargetTests
         }
 
         return root;
+    }
+
+    /// <summary>
+    ///  Writes stand-ins for the TI-99/4's ROM, whose reset entry is <c>&gt;1234</c>, and GROMs, each byte its number.
+    /// </summary>
+    /// <param name="folder">The folder to write them in.</param>
+    internal static void WriteOriginalRoms(string folder)
+    {
+        byte[] high = new byte[Ti99Bus.RomSize / 2], low = new byte[Ti99Bus.RomSize / 2];
+        (high[0], low[0], high[1], low[1]) = (0x83, 0xE0, 0x12, 0x34);
+        File.WriteAllBytes(Path.Join(folder, "994_rom_hb.u610"), high);
+        File.WriteAllBytes(Path.Join(folder, "994_rom_lb.u611"), low);
+        for (int number = 0; number < Ti99Roms.ConsoleGroms; number++)
+        {
+            byte[] grom = new byte[Ti99SdkModules.GromSize];
+            Array.Fill(grom, (byte)number);
+            File.WriteAllBytes(Path.Join(folder, $"994_grom{number}.u50{number}"), grom);
+        }
     }
 }

@@ -144,7 +144,10 @@ The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROM
 `ti99-roms/extract`, and without a folder or a whole set in the cache (or with `roms: sdk`) builds the ROM and the GROMs
 from their sources. The debugger shows the console ROM's source and the GROMs', and steps through them by name.
 A launch's `video` as `pal` gives it the TMS9929A at 50 Hz, and its `model` as `99-4qi` makes it the 1983 99/4QI, whose
-menu leaves out cartridges of ROM alone, with GROM 0 from MAME's `ti99_4qi` set or its source. Start Machine starts it
+menu leaves out cartridges of ROM alone, with GROM 0 from MAME's `ti99_4qi` set or its source. `model` as `99-4` makes it the TI-99/4 of 1979, with 40 keys, the
+TMS9918 (no bitmap mode) and Equation Calculator in its menu. It needs MAME's `ti99_4` set, has no source to show and
+no TI BASIC debugging, and no project targets it. SHIFT types its symbols and editing keys, so its keyboard has no
+lower-case letters, brackets, braces, backslash or CTRL characters. Start Machine starts each
 bare, with a source file or binary program, with a cartridge (a standard, paged or Mini Memory board's `.rpk` or a ROM
 image of up to 8 KB) or with a `.wav` tape
 in CS1, with or without the expansion box's 32K memory card, its disk controller, its RS232 card and its P-Code card,

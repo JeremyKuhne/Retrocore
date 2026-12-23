@@ -7,7 +7,7 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Machines.Ti99;
 
 /// <summary>
-///  The TI-99/4A's keyboard matrix and its two joysticks, as the TMS 9901 scans them.
+///  The TI-99/4A's keyboard matrix, or the TI-99/4's, and its two joysticks, as the TMS 9901 scans them.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -74,6 +74,55 @@ namespace Retrocore.Machines.Ti99;
 ///   resistor, and a joystick's up switch, pulling low through its driver transistor's resistors [8, sheet 3], is left
 ///   out: up reads low when its switch closes while its joystick's line is selected, whatever Alpha Lock and P5 do.
 ///  </para>
+///  <para>
+///   The TI-99/4's 40 keys are those of the GPL Programmer's Guide's figure D.1 [6]. No document here has their wiring;
+///   it is what the console's own ROM makes of each line and row, with TI's dumps running (its key scan at <c>&gt;0480</c>
+///   and the characters at <c>G&gt;1786</c> and <c>G&gt;17C6</c>). Its columns are 0 to 4, the joysticks lines 5 and 6
+///   (<c>&gt;02AE</c>), and it has no FCTN, CTRL, Alpha Lock, or keys of their own for = , ; and /. Each row's keys in
+///   columns 0-4, with the joysticks' switches on the same rows as the 99/4A's:
+///  </para>
+///  <list type="bullet">
+///   <item>
+///    <description>
+///     INT3: ENTER . M N B.
+///    </description>
+///   </item>
+///   <item>
+///    <description>
+///     INT4: L K J H G.
+///    </description>
+///   </item>
+///   <item>
+///    <description>
+///     INT5: P O I U Y.
+///    </description>
+///   </item>
+///   <item>
+///    <description>
+///     INT6: 0 9 8 7 6.
+///    </description>
+///   </item>
+///   <item>
+///    <description>
+///     INT7: SHIFT Z X C V.
+///    </description>
+///   </item>
+///   <item>
+///    <description>
+///     INT8: space A S D F.
+///    </description>
+///   </item>
+///   <item>
+///    <description>
+///     INT9: Q W E R T.
+///    </description>
+///   </item>
+///   <item>
+///    <description>
+///     INT10: 1 2 3 4 5.
+///    </description>
+///   </item>
+///  </list>
 /// </remarks>
 public sealed class Ti99Keyboard
 {
@@ -88,7 +137,7 @@ public sealed class Ti99Keyboard
     public const int Rows = 8;
 
     /// <summary>
-    ///  The keyboard's columns; the lines after them are the joysticks'.
+    ///  The 99/4A keyboard's columns; the lines after them are the joysticks'.
     /// </summary>
     public const int KeyColumns = 6;
 
@@ -97,27 +146,59 @@ public sealed class Ti99Keyboard
     private const int AlphaLockRow = 4;
     private const ushort RowPinsMask = 0xFF << FirstRowInterrupt;
 
-    // The rows each column (0-5) or joystick line (6-7) pulls low, a bit per row.
+    // The 99/4's keys, a row of the matrix after another, each in columns 0 to 4.
+    private static readonly Ti99Key[] s_original =
+    [
+        Ti99Key.Enter, Ti99Key.Period, Ti99Key.M, Ti99Key.N, Ti99Key.B,
+        Ti99Key.L, Ti99Key.K, Ti99Key.J, Ti99Key.H, Ti99Key.G,
+        Ti99Key.P, Ti99Key.O, Ti99Key.I, Ti99Key.U, Ti99Key.Y,
+        Ti99Key.D0, Ti99Key.D9, Ti99Key.D8, Ti99Key.D7, Ti99Key.D6,
+        Ti99Key.Shift, Ti99Key.Z, Ti99Key.X, Ti99Key.C, Ti99Key.V,
+        Ti99Key.Space, Ti99Key.A, Ti99Key.S, Ti99Key.D, Ti99Key.F,
+        Ti99Key.Q, Ti99Key.W, Ti99Key.E, Ti99Key.R, Ti99Key.T,
+        Ti99Key.D1, Ti99Key.D2, Ti99Key.D3, Ti99Key.D4, Ti99Key.D5
+    ];
+
+    private const int OriginalColumns = 5;
+
+    // The rows each column or joystick line pulls low, a bit per row.
     private readonly byte[] _down = new byte[8];
 
     /// <summary>
-    ///  Gets or sets whether Alpha Lock is down; it is a locking key.
+    ///  Creates a keyboard with no key down.
+    /// </summary>
+    /// <param name="original">True for the TI-99/4's 40 keys, false for the 99/4A's.</param>
+    public Ti99Keyboard(bool original = false) => IsOriginal = original;
+
+    /// <summary>
+    ///  Gets whether the keyboard is the TI-99/4's.
+    /// </summary>
+    public bool IsOriginal { get; }
+
+    /// <summary>
+    ///  Gets or sets whether Alpha Lock is down; it is a locking key. The 99/4 has none, and this does nothing there.
     /// </summary>
     public bool AlphaLock { get; set; }
 
     /// <summary>
-    ///  Presses or releases a key.
+    ///  Presses or releases a key; one the 99/4 lacks does nothing there.
     /// </summary>
     /// <param name="key">The key.</param>
     /// <param name="down">Whether it is down.</param>
-    public void SetKey(Ti99Key key, bool down) => Set((int)key >> 3, (int)key & 7, down);
+    public void SetKey(Ti99Key key, bool down)
+    {
+        if (Place(key) is not { } place) { return; }
+        int bit = 1 << (place & 7);
+        ref byte line = ref _down[place >> 3];
+        line = (byte)(down ? line | bit : line & ~bit);
+    }
 
     /// <summary>
     ///  Gets whether a key is down.
     /// </summary>
     /// <param name="key">The key.</param>
     /// <returns>Whether it is down.</returns>
-    public bool IsDown(Ti99Key key) => (_down[(int)key >> 3] & (1 << ((int)key & 7))) != 0;
+    public bool IsDown(Ti99Key key) => Place(key) is { } place && (_down[place >> 3] & (1 << (place & 7))) != 0;
 
     /// <summary>
     ///  Gets the lines, a bit each, that the program has read a row of since <see cref="ForgetReads"/>.
@@ -153,7 +234,7 @@ public sealed class Ti99Keyboard
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(joystick, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(joystick, 2);
-        _down[KeyColumns + joystick - 1] = (byte)state;
+        _down[(IsOriginal ? OriginalColumns : KeyColumns) + joystick - 1] = (byte)state;
     }
 
     /// <summary>
@@ -165,7 +246,7 @@ public sealed class Ti99Keyboard
     ///  Gets the line P2-P4 select, 0 to 7.
     /// </summary>
     /// <param name="psi">The 9901.</param>
-    /// <returns>The line: 0-5 a keyboard column, 6 and 7 the joysticks.</returns>
+    /// <returns>The line: 0-5 a keyboard column, 6 and 7 the joysticks, or the 99/4's 0-4, and 5 and 6.</returns>
     public static int SelectedLine(Tms9901 psi)
     {
         ArgumentNullException.ThrowIfNull(psi);
@@ -181,7 +262,7 @@ public sealed class Ti99Keyboard
         ArgumentNullException.ThrowIfNull(psi);
         int highPorts = ~psi.OutputPorts | psi.PortOutputs;
         int low = _down[(highPorts >> SelectPort) & 7];
-        if (AlphaLock && (highPorts & (1 << AlphaLockPort)) == 0)
+        if (AlphaLock && !IsOriginal && (highPorts & (1 << AlphaLockPort)) == 0)
         {
             low |= 1 << AlphaLockRow;
         }
@@ -189,6 +270,11 @@ public sealed class Ti99Keyboard
         psi.SetInterruptPins(RowPinsMask, (ushort)~(low << FirstRowInterrupt));
     }
 
-    private void Set(int line, int row, bool down) =>
-        _down[line] = (byte)(down ? _down[line] | (1 << row) : _down[line] & ~(1 << row));
+    // A key's line times 8, plus its row, or null for a key the keyboard lacks. A Ti99Key is its place on the 99/4A's.
+    private int? Place(Ti99Key key)
+    {
+        if (!IsOriginal) { return (int)key; }
+        int index = Array.IndexOf(s_original, key);
+        return index < 0 ? null : (index % OriginalColumns << 3) + (index / OriginalColumns);
+    }
 }

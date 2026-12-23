@@ -88,6 +88,65 @@ public class Ti99TypingTests
     }
 
     /// <summary>
+    ///  The TI-99/4 types capitals, with the symbols and the keys that edit on SHIFT (GPL Programmer's Guide, figures D.1
+    ///  and D.1.A), each code a key of its own; what it has no key for doesn't type.
+    /// </summary>
+    [TestMethod]
+    public void TheOriginalKeyboardTypesCapitals()
+    {
+        const string Keys = "1234567890QWERTYUIOPASDFGHJKLZXCVBNM.";
+        const string Shifted = "!@#$%'&*()\u0085\u008E\u008B\u0086\u0087>_-+\"\u0081\u0088\u0089\u0083\u0084<^/="
+            + "\u008F\u008A\u0082\u008C?:;,";
+
+        Shifted.Should().HaveLength(Keys.Length);
+        HashSet<int> typed = [' ', '\r'];
+        for (int i = 0; i < Keys.Length; i++)
+        {
+            (Ti99Key Key, Ti99Key? Modifier)? alone = Ti99Typing.OriginalChord(Keys[i]);
+            alone.Should().NotBeNull();
+            alone.Value.Modifier.Should().BeNull();
+            Ti99Typing.OriginalChord(Shifted[i]).Should().Be((alone.Value.Key, (Ti99Key?)Ti99Key.Shift), $"{Keys[i]}");
+            Ti99Typing.OriginalChord(char.ToLowerInvariant(Keys[i])).Should().Be(alone);
+            typed.Add(Keys[i]);
+            typed.Add(char.ToLowerInvariant(Keys[i]));
+            typed.Add(Shifted[i]);
+        }
+
+        Ti99Typing.OriginalChord(' ').Should().Be((Ti99Key.Space, (Ti99Key?)null));
+        Ti99Typing.OriginalChord('\r').Should().Be((Ti99Key.Enter, (Ti99Key?)null));
+        Enumerable.Range(-1, 258).Where(code => Ti99Typing.OriginalChord(code) is not null).Should().BeEquivalentTo(typed);
+
+        // SHIFT with C and with Q are CLEAR and QUIT, which go down before a program that doesn't scan the keyboard.
+        Ti99Keyboard keyboard = new(original: true);
+        Ti99Typing typing = new(keyboard);
+        Tms9901 psi = new();
+        typing.Type('[').Should().BeFalse();
+        foreach ((int code, Ti99Key key, int column) in new[]
+        {
+            (Ti99Typing.ClearKey, Ti99Key.C, 3),
+            (Ti99Typing.QuitKey, Ti99Key.Q, 0)
+        })
+        {
+            typing.Type(code).Should().BeTrue();
+            typing.Advance(1);
+            keyboard.IsDown(Ti99Key.Shift).Should().BeTrue("it goes down first");
+            keyboard.IsDown(key).Should().BeFalse();
+            typing.Advance(Ti99Typing.ShiftClocks);
+            keyboard.IsDown(key).Should().BeTrue();
+            keyboard.IsDown(Ti99Key.Shift).Should().BeTrue();
+            ReadColumn(keyboard, psi, column);
+            typing.Advance(Ti99Typing.HoldClocks);
+            typing.Pending.Should().Be(0);
+            keyboard.IsDown(Ti99Key.Shift).Should().BeFalse();
+        }
+
+        typing.Type(Ti99Typing.ClearKey).Should().BeTrue();
+        typing.Advance(Ti99Typing.HoldClocks);
+        typing.Clear();
+        keyboard.IsDown(Ti99Key.Shift).Should().BeFalse();
+    }
+
+    /// <summary>
     ///  A pasted tab is left out, as code 9 is CTRL-I, not a tab.
     /// </summary>
     [TestMethod]

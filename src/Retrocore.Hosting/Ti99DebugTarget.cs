@@ -46,7 +46,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     private static readonly DebugRegisters s_registers = new(Tms9900Isa.Description);
 
     private readonly Ti99Machine _machine;
-    private readonly bool _qi;
+    private readonly Ti99Model _model;
 
     // The launch's cartridgeRam file, and Mini Memory's RAM as it was last written to it or loaded from it.
     private string? _cartridgeRamPath;
@@ -59,15 +59,15 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     ///  Creates the target.
     /// </summary>
     /// <param name="machine">The machine.</param>
-    /// <param name="qi">True for a 99/4QI, whose GROM 0 differs.</param>
-    internal Ti99DebugTarget(Ti99Machine machine, bool qi = false)
+    /// <param name="model">The console, whose ROMs the machine has.</param>
+    internal Ti99DebugTarget(Ti99Machine machine, Ti99Model model = Ti99Model.Ti994A)
         : base(machine)
     {
         _machine = machine;
-        _qi = qi;
+        _model = model;
         Stepper = new(machine);
         _pixels = new byte[machine.Video.Width * machine.Video.Height * 4];
-        _text = new(machine.Console.Bus.Groms[0].Contents, qi);
+        _text = new(machine.Console.Bus.Groms[0].Contents, model);
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
@@ -191,7 +191,19 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
 
     private bool IsPal => _machine.Console.Bus.Video.Model == Tms9918Model.Tms9929A;
 
-    private string ModelName => (_qi ? "TI-99/4QI" : ContractModel) + (IsPal ? " (PAL)" : "");
+    private string DumpSets => _model switch
+    {
+        Ti99Model.Ti994QI => "ti99_4a and ti99_4qi dumps",
+        Ti99Model.Ti994 => "ti99_4 dumps",
+        _ => "ti99_4a dumps"
+    };
+
+    private string ModelName => _model switch
+    {
+        Ti99Model.Ti994QI => "TI-99/4QI",
+        Ti99Model.Ti994 => "TI-99/4",
+        _ => ContractModel
+    } + (IsPal ? " (PAL)" : "");
 
     /// <inheritdoc/>
     /// <remarks>
@@ -443,15 +455,20 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "model",
             "Model",
             ModelName,
-            _qi
-                ? "Texas Instruments' later TI-99/4A (1983), whose menu lists no programs in a cartridge's ROM alone."
-                : "Texas Instruments' TI-99/4A (1981): a TMS 9900 at 3 MHz."),
+            _model switch
+            {
+                Ti99Model.Ti994QI =>
+                    "Texas Instruments' later TI-99/4A (1983), whose menu lists no programs in a cartridge's ROM alone.",
+                Ti99Model.Ti994 =>
+                    "Texas Instruments' TI-99/4 (1979): a TMS 9900 at 3 MHz, 40 keys and no bitmap mode.",
+                _ => "Texas Instruments' TI-99/4A (1981): a TMS 9900 at 3 MHz."
+            }),
         new(
             "rom",
             "ROM",
             "Console ROM (8K), GROMs 0-2 (18K)",
-            $"MAME's ti99_4a{(_qi ? " and ti99_4qi" : "")} dumps from romDirectory, RETROCORE_TI99_ROMS or the cache's "
-                + "ti99-roms/extract folder, else the SDK's build of them."),
+            $"MAME's {DumpSets} from romDirectory, RETROCORE_TI99_ROMS or the cache's ti99-roms/extract folder"
+                + (_model == Ti99Model.Ti994 ? "." : ", else the SDK's build of them.")),
         new(
             "cartridge",
             "Cartridge",
@@ -471,7 +488,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             MemoryText(),
             "The scratchpad repeats through >8000->83FF; Mini Memory's RAM is at >7000->7FFF; the 32K memory "
                 + "expansion, from the launch's memoryExpansion or pcodeCard option, at >2000->3FFF and >A000->FFFF."),
-        new("video", "Video", IsPal ? "TMS9929A" : "TMS9918A", "Its interrupt reaches the processor through the TMS 9901."),
+        new("video", "Video", _machine.Console.Bus.Video.Model.ToString().ToUpperInvariant(), "Its interrupt reaches the processor through the TMS 9901."),
         new(
             "sound",
             "Sound",

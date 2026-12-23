@@ -31,15 +31,18 @@ public sealed class Ti99Machine
     ///  Creates the machine with its console ROM and GROMs and an empty cartridge port, as the power switch leaves it.
     /// </summary>
     /// <param name="roms">The console ROM and GROMs.</param>
-    /// <param name="video">The video display processor: the 9918A (NTSC), or the 9929A for a PAL console.</param>
+    /// <param name="video">
+    ///  The video display processor: the 9918A (NTSC), the 9929A for a PAL console, or the 9918 for a TI-99/4, which
+    ///  has the 99/4's keyboard too.
+    /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="roms"/> is null.</exception>
-    /// <exception cref="ArgumentException"><paramref name="video"/> is not the 9918A or the 9929A.</exception>
+    /// <exception cref="ArgumentException"><paramref name="video"/> is the 9928A, which no TI-99 has.</exception>
     public Ti99Machine(Ti99Roms roms, Tms9918Model video = Tms9918Model.Tms9918A)
     {
         ArgumentNullException.ThrowIfNull(roms);
-        if (video is not (Tms9918Model.Tms9918A or Tms9918Model.Tms9929A))
+        if (video is Tms9918Model.Tms9928A)
         {
-            throw new ArgumentException("A TI-99/4A has a TMS9918A or TMS9929A.", nameof(video));
+            throw new ArgumentException("A TI-99 has a TMS9918, TMS9918A or TMS9929A.", nameof(video));
         }
 
         Tmc0430[] groms = new Tmc0430[Ti99Roms.ConsoleGroms];

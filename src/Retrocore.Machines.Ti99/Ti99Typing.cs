@@ -36,6 +36,14 @@ namespace Retrocore.Machines.Ti99;
 ///   CLEAR and QUIT are for just such a busy program: they go down without waiting, and are let go once the program has
 ///   read a column 1 to 5, column 3 included, or for QUIT, column 0.
 ///  </para>
+///  <para>
+///   The TI-99/4's keys are the GPL Programmer's Guide's figures D.1 and D.1.A: letters are capitals, and SHIFT gives the
+///   symbols, those on the letters' keys too, and the keys that edit, which have the same codes here as the 99/4A's.
+///   So <c>[</c>, <c>]</c>, <c>\</c>, the characters after <c>_</c> but for the letters, and the control codes but for
+///   ENTER's are on no key. SHIFT with C is CLEAR and with Q is QUIT, in columns 3 and 0 as on the 99/4A.
+///   Its console ROM's scan starts at column 0 (<c>&gt;0378</c>), so SHIFT goes down before the key it changes, or a
+///   scan under way would see that key alone.
+///  </para>
 /// </remarks>
 public sealed class Ti99Typing
 {
@@ -44,6 +52,11 @@ public sealed class Ti99Typing
     ///  scanned again, before the next: about five frames.
     /// </summary>
     public const int HoldClocks = 250_000;
+
+    /// <summary>
+    ///  The processor clocks the TI-99/4's SHIFT is down before the key it changes: more than a scan of the keyboard.
+    /// </summary>
+    public const int ShiftClocks = 15_000;
 
     /// <summary>
     ///  The code of CLEAR, FCTN with 4, which stops a TI BASIC program.
@@ -60,13 +73,13 @@ public sealed class Ti99Typing
     /// </summary>
     public const int MaximumCode = 0xC6;
 
-    // The lines whose reading is a scan: the key columns but column 0.
+    // The lines whose reading is a scan: the key columns but column 0. The 99/4's scan reads the first four of these.
     private const int ScanLines = ((1 << Ti99Keyboard.KeyColumns) - 1) & ~1;
 
-    // The column of 4, which with FCTN is the CLEAR key.
+    // The column of 4, which with FCTN is the CLEAR key, and of the 99/4's C.
     private const int ClearLine = 1 << 3;
 
-    // The column of =, which with FCTN is the QUIT key.
+    // The column of =, which with FCTN is the QUIT key, and of the 99/4's Q.
     private const int QuitLine = 1 << 0;
 
     private static readonly Ti99Key[] s_letters =
@@ -86,6 +99,9 @@ public sealed class Ti99Typing
     private readonly Queue<(Ti99Key Key, Ti99Key? Modifier)> _keys = new();
     private (Ti99Key Key, Ti99Key? Modifier)? _held;
     private long _remaining;
+
+    // The 99/4's SHIFT, down before the next key.
+    private bool _shifts;
 
     // Whether the time waits for the program to scan the keyboard.
     private bool _awaitsScan;
@@ -113,7 +129,7 @@ public sealed class Ti99Typing
     /// <returns>Whether the keyboard has a key for it; one it lacks is left out.</returns>
     public bool Type(int code)
     {
-        if (Chord(code) is not { } chord) { return false; }
+        if (KeyFor(code) is not { } chord) { return false; }
         if (code is ClearKey or QuitKey) { Clear(); }
         else if (Pending == 0) { AwaitScan(); }
         _keys.Enqueue(chord);
@@ -137,12 +153,14 @@ public sealed class Ti99Typing
 
         if (_awaitsScan)
         {
-            int scan = _held switch
+            // The modifier of CLEAR and QUIT, which the console looks for as it runs a program.
+            Ti99Key modifier = _keyboard.IsOriginal ? Ti99Key.Shift : Ti99Key.Function;
+            int scan = ScanLines;
+            if (_held is { } key && key.Modifier == modifier)
             {
-                { Modifier: Ti99Key.Function, Key: Ti99Key.Equals } => ScanLines | QuitLine,
-                { Modifier: Ti99Key.Function, Key: not Ti99Key.D4 } => ScanLines & ~ClearLine,
-                _ => ScanLines
-            };
+                if (key == KeyFor(QuitKey)) { scan |= QuitLine; }
+                else if (key != KeyFor(ClearKey)) { scan &= ~ClearLine; }
+            }
 
             if ((_keyboard.LinesRead & scan) == 0) { return; }
             _awaitsScan = false;
@@ -155,8 +173,16 @@ public sealed class Ti99Typing
             Press(held, down: false);
             _held = null;
         }
+        else if (!_shifts && _keyboard.IsOriginal && _keys.Peek().Modifier is { } shift)
+        {
+            _keyboard.SetKey(shift, down: true);
+            _shifts = true;
+            _remaining = ShiftClocks;
+            return;
+        }
         else
         {
+            _shifts = false;
             _held = _keys.Dequeue();
             Press(_held.Value, down: true);
         }
@@ -171,14 +197,16 @@ public sealed class Ti99Typing
     public void Clear()
     {
         if (_held is { } held) { Press(held, down: false); }
+        else if (_shifts) { _keyboard.SetKey(Ti99Key.Shift, down: false); }
         _held = null;
+        _shifts = false;
         _keys.Clear();
         _remaining = 0;
         _awaitsScan = false;
     }
 
     /// <summary>
-    ///  Gets the key, and SHIFT, FCTN or CTRL if it needs one, for a code.
+    ///  Gets the 99/4A's key, and SHIFT, FCTN or CTRL if it needs one, for a code.
     /// </summary>
     /// <param name="code">The key's code: ASCII, 13 for ENTER, or one from 128 up for an FCTN or CTRL key.</param>
     /// <returns>The key and its modifier, or null for a code no key gives.</returns>
@@ -267,6 +295,72 @@ public sealed class Ti99Typing
         MaximumCode => (Ti99Key.Y, Ti99Key.Function),
         _ => null
     };
+
+    /// <summary>
+    ///  Gets the TI-99/4's key, and SHIFT if it needs it, for a code.
+    /// </summary>
+    /// <param name="code">The key's code: ASCII, 13 for ENTER, or one from 129 to 143 for a key that edits.</param>
+    /// <returns>The key and its modifier, or null for a code no key gives.</returns>
+    public static (Ti99Key Key, Ti99Key? Modifier)? OriginalChord(int code)
+    {
+        Ti99Key? shifted = code switch
+        {
+            '!' => Ti99Key.D1,
+            '@' => Ti99Key.D2,
+            '#' => Ti99Key.D3,
+            '$' => Ti99Key.D4,
+            '%' => Ti99Key.D5,
+            '\'' => Ti99Key.D6,
+            '&' => Ti99Key.D7,
+            '*' => Ti99Key.D8,
+            '(' => Ti99Key.D9,
+            ')' => Ti99Key.D0,
+            '>' => Ti99Key.Y,
+            '_' => Ti99Key.U,
+            '-' => Ti99Key.I,
+            '+' => Ti99Key.O,
+            '"' => Ti99Key.P,
+            '<' => Ti99Key.H,
+            '^' => Ti99Key.J,
+            '/' => Ti99Key.K,
+            '=' => Ti99Key.L,
+            '?' => Ti99Key.B,
+            ':' => Ti99Key.N,
+            ';' => Ti99Key.M,
+            ',' => Ti99Key.Period,
+
+            // AID, CLEAR, DELETE, INSERT, QUIT, REDO, ERASE, the arrows left, right, down and up, PROCEED, BEGIN and BACK.
+            0x81 => Ti99Key.A,
+            ClearKey => Ti99Key.C,
+            0x83 => Ti99Key.F,
+            0x84 => Ti99Key.G,
+            QuitKey => Ti99Key.Q,
+            0x86 => Ti99Key.R,
+            0x87 => Ti99Key.T,
+            0x88 => Ti99Key.S,
+            0x89 => Ti99Key.D,
+            0x8A => Ti99Key.X,
+            0x8B => Ti99Key.E,
+            0x8C => Ti99Key.V,
+            0x8E => Ti99Key.W,
+            0x8F => Ti99Key.Z,
+            _ => null
+        };
+
+        if (shifted is { } key) { return (key, Ti99Key.Shift); }
+        return code switch
+        {
+            >= 'a' and <= 'z' => (Letter(code - 'a'), null),
+            >= 'A' and <= 'Z' => (Letter(code - 'A'), null),
+            >= '0' and <= '9' => (Digit(code - '0'), null),
+            ' ' => (Ti99Key.Space, null),
+            '\r' => (Ti99Key.Enter, null),
+            '.' => (Ti99Key.Period, null),
+            _ => null
+        };
+    }
+
+    private (Ti99Key Key, Ti99Key? Modifier)? KeyFor(int code) => _keyboard.IsOriginal ? OriginalChord(code) : Chord(code);
 
     private static Ti99Key Letter(int index) => s_letters[index];
 

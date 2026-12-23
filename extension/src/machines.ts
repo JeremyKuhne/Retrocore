@@ -835,8 +835,8 @@ const colecoSound: MachineChoice = {
     default: "speaker"
 };
 
-// The TI-99/4A's and 99/4QI's choices: the video standard, the expansion box with its 32K memory expansion, its disk controller, its RS232 card and
-// its P-Code card, the Speech Synthesizer, and its sound.
+// The TI-99/4A's and 99/4QI's video standard, and theirs and the 99/4's choices: the expansion box with its 32K memory
+// expansion, its disk controller, its RS232 card and its P-Code card, the Speech Synthesizer, and sound.
 const ti99Video: MachineChoice = {
     option: "video",
     label: "Video",
@@ -2187,6 +2187,22 @@ export const machines: readonly Machine[] = [
         basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
         dos: false,
         choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
+    },
+    // The 99/4 needs MAME's ti99_4 set, as the SDK has no source for its ROMs. The debugger can't run a BASIC file in its
+    // TI BASIC, and no project targets it.
+    {
+        id: "ti99-4",
+        label: "TI-99/4",
+        detail: "The first of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator, from MAME's ti99_4 set",
+        configuration: { machine: "ti99-4a", model: "99-4" },
+        diskFormats: ["dsk", "dmk"],
+        tapeFormats: ["wav"],
+        tapeOption: "cassette1",
+        cartridgeFormats: ["rpk", "bin"],
+        basicDialects: [],
+        dos: false,
+        programs: false,
+        choices: [ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
     }
 ];
 

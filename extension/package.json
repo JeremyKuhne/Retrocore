@@ -2948,7 +2948,8 @@
                   "rom03",
                   "rom00",
                   "99-4a",
-                  "99-4qi"
+                  "99-4qi",
+                  "99-4"
                 ],
                 "enumDescriptions": [
                   "The enhanced Apple IIe: a 65C02, MouseText and the enhanced firmware.",
@@ -3007,10 +3008,11 @@
                   "Apple IIgs: ROM 03, 1989's, on the logic board with 1,152 KB.",
                   "Apple IIgs: ROM 00, 1986's first, on the logic board with 256 KB.",
                   "The TI-99/4A of 1981.",
-                  "The TI-99/4QI: the TI-99/4A of 1983, whose menu lists no programs in a cartridge's ROM alone."
+                  "The TI-99/4QI: the TI-99/4A of 1983, whose menu lists no programs in a cartridge's ROM alone.",
+                  "The TI-99/4 of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator, on MAME's ti99_4 set."
                 ],
                 "default": "iie-enhanced",
-                "description": "Apple II: which model of the family. Apple III: iii (when left out) or iiiplus. Color Computer: coco1, coco2 or coco3, or a clone, cp400, mx1600, color64, cd6809, microsep1600 or microsep3. Dragon: dragon64 (the default), dragon32, tano64, dragon200 or dragon200e. PET: pet2001-basic2 (the default), pet2001, pet4032 or pet4032-business. BBC Micro: bbcb or bbca. Atari: atari800 (the default), atari400, atari1200xl, atari600xl, atari800xl, atari65xe or atari130xe. trs80-model3: 3, 4 or 4p. trs80-model2: 2, 12 or 16. trs80-model100: 100 or 102. osi400: 6502 or 6800, 6502 when left out. apple2gs: rom01, rom03 or rom00, rom01 when left out. kaypro2: 2 or 4, 2 when left out. ti99-4a: 99-4a or 99-4qi, 99-4a when left out. mac512k: 512k or 512ke, 512k when left out; the default shown is the Apple II's."
+                "description": "Apple II: which model of the family. Apple III: iii (when left out) or iiiplus. Color Computer: coco1, coco2 or coco3, or a clone, cp400, mx1600, color64, cd6809, microsep1600 or microsep3. Dragon: dragon64 (the default), dragon32, tano64, dragon200 or dragon200e. PET: pet2001-basic2 (the default), pet2001, pet4032 or pet4032-business. BBC Micro: bbcb or bbca. Atari: atari800 (the default), atari400, atari1200xl, atari600xl, atari800xl, atari65xe or atari130xe. trs80-model3: 3, 4 or 4p. trs80-model2: 2, 12 or 16. trs80-model100: 100 or 102. osi400: 6502 or 6800, 6502 when left out. apple2gs: rom01, rom03 or rom00, rom01 when left out. kaypro2: 2 or 4, 2 when left out. ti99-4a: 99-4a, 99-4qi or 99-4, 99-4a when left out. mac512k: 512k or 512ke, 512k when left out; the default shown is the Apple II's."
               },
               "basicRevision": {
                 "enum": [

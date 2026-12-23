@@ -219,6 +219,34 @@ public class Tms9918Tests
     }
 
     /// <summary>
+    ///  The first TMS9918 has no Graphics II: with M3 set it goes on in Graphics I, a colour for each eight patterns.
+    /// </summary>
+    /// <param name="model">The chip.</param>
+    /// <param name="colour">The colour of the pattern's second row.</param>
+    [TestMethod]
+    [DataRow(Tms9918Model.Tms9918, 4)]
+    [DataRow(Tms9918Model.Tms9918A, 6)]
+    public void TheFirstChipHasNoGraphicsTwo(Tms9918Model model, int colour)
+    {
+        Tms9918 vdp = new(model);
+        WriteRegister(vdp, 0, 0x02);
+        WriteRegister(vdp, 1, 0x40);
+        WriteRegister(vdp, 2, 0x06);    // Names at $1800.
+        WriteRegister(vdp, 3, 0x80);    // Colours at $2000.
+        WriteRegister(vdp, 4, 0x00);    // Patterns at $0000.
+        WriteRegister(vdp, 5, 0x36);
+        Load(vdp, 0x1B00, 208);
+        Load(vdp, 0x0000, 0xFF, 0xFF);
+
+        // Graphics I's colour for the pattern's group, dark blue, is Graphics II's for its first row, and the next byte,
+        // dark red, is for its second.
+        Load(vdp, 0x2000, 0x40, 0x60);
+        vdp.Run(vdp.ClocksPerFrame);
+        Picture(vdp, 0, 0).Should().Be(4);
+        Picture(vdp, 0, 1).Should().Be(colour);
+    }
+
+    /// <summary>
     ///  Graphics II's register 3 and 4 low bits mask the character's index into the tables.
     /// </summary>
     [TestMethod]

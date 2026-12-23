@@ -15,19 +15,15 @@ namespace Retrocore.Hosting;
 ///   The VDP has no character set of its own: a program loads the patterns, under any codes, so TI BASIC shows its
 ///   characters <c>&gt;60</c> above their ASCII codes. A name is the character whose pattern in the console's GROM 0
 ///   it shows: its two sets, the title screen's capitals at <c>G&gt;04B4</c>, 8 bytes each from the space on, and the
-///   rest's at <c>G&gt;06B4</c>, 7 bytes each under a blank row (<c>&gt;23</c> lower in the 99/4QI's). A pattern that
+///   rest's at <c>G&gt;06B4</c>, 7 bytes each under a blank row (<c>&gt;23</c> lower in the 99/4QI's). The 99/4's are at
+///   <c>G&gt;0466</c> and <c>G&gt;0666</c>, the second 6 bytes each between two blank rows, up to <c>_</c>. A pattern that
 ///   is in neither, such as a program's own, is the character its code is in ASCII, or a space for a code that isn't a
 ///   printable character's.
 ///  </para>
 /// </remarks>
 internal sealed class Ti99ScreenText
 {
-    private const int CapitalsStart = 0x04B4;
-    private const int SetStart = 0x06B4;
     private const int NameCount = 256;
-
-    // The 99/4QI's GROM 0 has less code before the sets.
-    private const int QiShift = 0x23;
 
     private readonly Dictionary<ulong, char> _characters = [];
 
@@ -35,22 +31,29 @@ internal sealed class Ti99ScreenText
     ///  Creates the reader for a console.
     /// </summary>
     /// <param name="grom0">The contents of the console's GROM 0.</param>
-    /// <param name="qi">True for the 99/4QI's.</param>
-    internal Ti99ScreenText(ReadOnlySpan<byte> grom0, bool qi = false)
+    /// <param name="model">The console.</param>
+    internal Ti99ScreenText(ReadOnlySpan<byte> grom0, Ti99Model model = Ti99Model.Ti994A)
     {
-        int shift = qi ? QiShift : 0;
+        // Where the sets are, the second's bytes for a character, and its last character.
+        (int capitals, int set, int size, char last) = model switch
+        {
+            Ti99Model.Ti994QI => (0x0491, 0x0691, 7, '~'),
+            Ti99Model.Ti994 => (0x0466, 0x0666, 6, '_'),
+            _ => (0x04B4, 0x06B4, 7, '~')
+        };
+
         _characters.Add(0, ' ');
         Span<byte> pattern = stackalloc byte[8];
-        for (int code = ' '; code <= '~'; code++)
+        for (int code = ' '; code <= last; code++)
         {
-            pattern[0] = 0;
-            grom0.Slice(SetStart - shift + ((code - ' ') * 7), 7).CopyTo(pattern[1..]);
+            pattern.Clear();
+            grom0.Slice(set + ((code - ' ') * size), size).CopyTo(pattern[1..]);
             _characters.TryAdd(BinaryPrimitives.ReadUInt64BigEndian(pattern), (char)code);
         }
 
         for (int code = ' '; code <= '_'; code++)
         {
-            ulong capital = BinaryPrimitives.ReadUInt64BigEndian(grom0[(CapitalsStart - shift + ((code - ' ') * 8))..]);
+            ulong capital = BinaryPrimitives.ReadUInt64BigEndian(grom0[(capitals + ((code - ' ') * 8))..]);
             _characters.TryAdd(capital, (char)code);
         }
     }

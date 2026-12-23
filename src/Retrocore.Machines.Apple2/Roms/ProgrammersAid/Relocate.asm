@@ -7,7 +7,7 @@
 ;;
 ;; 1. `dest<begin.end` Control-Y, with a `*` after it, defines the blocks: the program's source block and where its
 ;;    copy will run.
-;; 2. `dest<begin.end` Control-Y relocates a segment of code; `dest<begin.end` M (the Monitor's Move) copies a segment
+;; 2. `dest<begin.end` Control-Y relocates a segment of code; `dest<begin.end` M (the Monitor's move) copies a segment
 ;;    of data unchanged.
 ;; 3. `.end` Control-Y or `.end` M continues with the next segment.
 ;;

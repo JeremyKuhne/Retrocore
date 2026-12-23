@@ -548,16 +548,16 @@ MESSAGE_ROM_VERSION = $0104
 
 ; The Toolbox's functions.
 
-;; The Toolbox's TLReset, in the Tool Locator.
+;; The Toolbox's <TLReset>, in the Tool Locator.
 TOOL_RESET_LOCATOR = $0501
 
-;; The Toolbox's WriteTimeHex, in the Miscellaneous Tool Set: sets the clock from six bytes.
+;; The Toolbox's <WriteTimeHex>, in the Miscellaneous Tool Set: sets the clock from six bytes.
 TOOL_WRITE_TIME = $0E03
 
-;; The Toolbox's ReadTimeHex, in the Miscellaneous Tool Set: gives the date and time in eight bytes.
+;; The Toolbox's <ReadTimeHex>, in the Miscellaneous Tool Set: gives the date and time in eight bytes.
 TOOL_READ_TIME = $0D03
 
-;; The Toolbox's ReadAsciiTime, in the Miscellaneous Tool Set: writes the date and time as 20 characters.
+;; The Toolbox's <ReadAsciiTime>, in the Miscellaneous Tool Set: writes the date and time as 20 characters.
 TOOL_READ_ASCII_TIME = $0F03
 
 ;; The Toolbox's TotalMem, in the Memory Manager: the size of all the memory.
@@ -573,25 +573,25 @@ TOOL_RAM_DISK_SIZE = $0C0D
 ;; keeps the RAM disk's settings.
 TOOL_RAM_DISK_CHANGED = $0B0D
 
-;; The Toolbox's SaveScrn, in the Desk Manager: saves the text screen.
+;; The Toolbox's <SaveScrn>, in the Desk Manager: saves the text screen.
 TOOL_SAVE_SCREEN = $0905
 
-;; The Toolbox's RestScrn, in the Desk Manager: puts back the text screen that <TOOL_SAVE_SCREEN> saved.
+;; The Toolbox's <RestScrn>, in the Desk Manager: puts back the text screen that <TOOL_SAVE_SCREEN> saved.
 TOOL_RESTORE_SCREEN = $0A05
 
-;; The Toolbox's InstallCDA, in the Desk Manager: adds a classic desk accessory.
+;; The Toolbox's <InstallCDA>, in the Desk Manager: adds a classic desk accessory.
 TOOL_INSTALL_CDA = $0F05
 
-;; The Toolbox's LongMul, in the Integer Math Tool Set: the 64-bit product of two longs.
+;; The Toolbox's <LongMul>, in the Integer Math Tool Set: the 64-bit product of two longs.
 TOOL_LONG_MULTIPLY = $0C0B
 
-;; The Toolbox's LongDivide, in the Integer Math Tool Set: the quotient and remainder of two longs.
+;; The Toolbox's <LongDivide>, in the Integer Math Tool Set: the quotient and remainder of two longs.
 TOOL_LONG_DIVIDE = $0D0B
 
-;; The Toolbox's Long2Dec, in the Integer Math Tool Set: writes a long in decimal.
+;; The Toolbox's <Long2Dec>, in the Integer Math Tool Set: writes a long in decimal.
 TOOL_LONG_TO_DEC = $270B
 
-;; The Toolbox's Dec2Long, in the Integer Math Tool Set: reads a long in decimal.
+;; The Toolbox's <Dec2Long>, in the Integer Math Tool Set: reads a long in decimal.
 TOOL_DEC_TO_LONG = $290B
 
 ;; The signature of a heartbeat task, in its fourth word.

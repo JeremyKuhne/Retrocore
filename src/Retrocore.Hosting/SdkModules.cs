@@ -860,6 +860,25 @@ internal static class SdkModules
         AssembleApple2gsRom(path, version, origin: 0x3E00, size: 0xA00);
 
     /// <summary>
+    ///  Gets the root of the source of the Apple IIgs's Toolbox in bank $FE.
+    /// </summary>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>The path of <c>Apple2gsToolbox.asm</c>.</returns>
+    internal static string Apple2gsToolboxPath(string? directory = null) =>
+        Path.Join(directory ?? RomDirectory, "System", "Apple2gsToolbox.asm");
+
+    /// <summary>
+    ///  Assembles the Apple IIgs's Toolbox in bank $FE, byte-identical to all of that bank of ROM 01, the only ROM the
+    ///  source builds.
+    /// </summary>
+    /// <param name="path">The <c>Apple2gsToolbox.asm</c> source.</param>
+    /// <param name="version">The ROM, given to the source as <c>ROM_VERSION</c>.</param>
+    /// <returns>The assembly, at the bank's addresses in bank $00.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, as it does for any other ROM.</exception>
+    internal static AssemblyResult AssembleApple2gsToolbox(string path, Apple2gsRomVersion version) =>
+        AssembleApple2gsRom(path, version, origin: 0x0000, size: 0x10000);
+
+    /// <summary>
     ///  Gets the root of the source of the Apple IIgs's Apple Desktop Bus tools.
     /// </summary>
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>

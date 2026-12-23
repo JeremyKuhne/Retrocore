@@ -16,7 +16,8 @@ public enum Ti99MemoryArea
     Rom,
 
     /// <summary>
-    ///  The memory expansion's 8 KB block, at <c>&gt;2000</c>-<c>&gt;3FFF</c>, on the I/O port.
+    ///  The memory expansion's 8 KB block, at <c>&gt;2000</c>-<c>&gt;3FFF</c>, on the I/O port, or on the 16-bit bus
+    ///  in a console modified to hold it.
     /// </summary>
     LowExpansion,
 
@@ -72,7 +73,8 @@ public enum Ti99MemoryArea
     GromWrite,
 
     /// <summary>
-    ///  The memory expansion's 24 KB block, at <c>&gt;A000</c>-<c>&gt;FFFF</c>, on the I/O port.
+    ///  The memory expansion's 24 KB block, at <c>&gt;A000</c>-<c>&gt;FFFF</c>, on the I/O port, or on the 16-bit bus
+    ///  in a console modified to hold it.
     /// </summary>
     HighExpansion,
 

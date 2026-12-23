@@ -31,8 +31,8 @@ namespace Retrocore.Machines.Ti99;
 ///  </para>
 ///  <para>
 ///   A console may have the 32K modification of its time, which puts the memory expansion's RAM on the 16-bit side:
-///   <see cref="ExpansionRam"/>, at the card's addresses. Its circuit keeps those cycles from starting the wait-state
-///   generator and the data multiplexer [47], so they too take no wait states and are not byte cycles.
+///   <see cref="ExpansionRam"/>, at the card's addresses. The modification eliminates the wait states there [47], and
+///   the RAM, on the processor's own data bus, takes a word in one cycle.
 ///  </para>
 ///  <para>
 ///   Every other memory cycle starts the wait-state generator [8, sheet 2] and is two byte cycles, the odd byte's
@@ -112,7 +112,8 @@ namespace Retrocore.Machines.Ti99;
 ///   </item>
 ///   <item>
 ///    <description>
-///     The 16-bit side's expansion RAM answers alone: the I/O port sees none of its cycles.
+///     The 16-bit side's expansion RAM answers alone: the data multiplexer doesn't run, and the I/O port sees none of
+///     its cycles.
 ///    </description>
 ///   </item>
 ///   <item>

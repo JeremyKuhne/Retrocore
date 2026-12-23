@@ -113,9 +113,9 @@ public class Ti99BusTests
     }
 
     /// <summary>
-    ///  A console with the 32K modification has the memory expansion's RAM on the 16-bit side, whose cycles don't start
-    ///  the wait-state generator or the data multiplexer [47]: words move in one cycle, and the I/O port sees none.
-    ///  The rest of the port's space is as it was.
+    ///  A console with the 32K modification has the memory expansion's RAM on the 16-bit side, without wait states
+    ///  [47]: words move in one cycle, and the I/O port sees none, as <see cref="Ti99Bus"/>'s remarks read it. The
+    ///  rest of the port's space is as it was.
     /// </summary>
     [TestMethod]
     public void TheConsolesOwnExpansionRamTakesNoWaitStates()

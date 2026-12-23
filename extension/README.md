@@ -163,7 +163,7 @@ its `ti99_fdc` or `ti99_4a` folder, or else the SDK's build of it, whose source 
 its `ti99_rs232` or `ti99_4a` folder, or else the SDK's build of it, whose source it shows too: its serial ports RS232/1
 and RS232/2 send to the file Record names in Retro Devices and take typed text. A launch's `speech` plugs in the Speech
 Synthesizer, given MAME's `ti99_speech` speech ROMs (`cd2325a.u2a` and `cd2326a.u2b`) in `romDirectory` or its
-`ti99_speech` or `ti99_4a` folder. A launch's `pcodeCard` puts TI's P-Code card in the box, with the 32K card it needs,
+`ti99_speech` or `ti99_4a` folder. A launch's `pcodeCard` puts TI's P-Code card in the box, with the 32K of memory it needs,
 given MAME's `ti99_pcode` set in `romDirectory` or its `ti99_pcode` or `ti99_4a` folder: the console then starts the
 UCSD p-System at power-up in place of its title screen. The debugger's Pascal thread steps its p-code
 ([Pascal.md](../docs/Pascal.md#the-ti-994as-p-system)).

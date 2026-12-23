@@ -38,6 +38,13 @@ internal static partial class StTraps
     private const ushort BiosTrap = 0x4E4D;
     private const ushort XbiosTrap = 0x4E4E;
     private const ushort AesMagic = 0xC8;
+
+    // MOVE.W #n,-(SP), MOVE.L #n,-(SP) and CLR.W -(SP), and the bytes that MOVE.L takes.
+    private const ushort PushWord = 0x3F3C;
+    private const ushort PushLong = 0x2F3C;
+    private const ushort PushZero = 0x4267;
+    private const uint LongPushSize = 6;
+
     private const ushort VdiMagic = 0x73;
     private const int EscapeOpcode = 0x05;
     private const int PrimitiveOpcode = 0x0B;
@@ -233,6 +240,32 @@ internal static partial class StTraps
                 ? ((WordAt(peek, control + (2 * Identifier)) & 0xFF) << 8) | opcode
                 : opcode;
         }
+    }
+
+    /// <summary>
+    ///  Names the call to GEMDOS, the BIOS or the XBIOS that a <c>TRAP</c> makes, from the instruction before it, which
+    ///  puts the function's number on the stack: <c>MOVE.W #n,-(SP)</c>, <c>CLR.W -(SP)</c> for 0, or a
+    ///  <c>MOVE.L #n,-(SP)</c>, whose high word is the number and whose low word is the first parameter.
+    /// </summary>
+    /// <param name="address">The instruction's address.</param>
+    /// <param name="peek">Reads a byte of the code.</param>
+    /// <returns>
+    ///  The name, or null when it is no such trap, its number has no name, or another instruction is before it.
+    /// </returns>
+    public static string? NameAt(uint address, Func<uint, byte> peek)
+    {
+        SystemCallSet? set = WordAt(peek, address) switch
+        {
+            GemDosTrap => GemDos,
+            BiosTrap => Bios,
+            XbiosTrap => Xbios,
+            _ => null
+        };
+
+        if (set is null || address < LongPushSize) { return null; }
+        if (WordAt(peek, address - 4) == PushWord) { return set.Name(WordAt(peek, address - 2)); }
+        if (WordAt(peek, address - LongPushSize) == PushLong) { return set.Name(WordAt(peek, address - 4)); }
+        return WordAt(peek, address - 2) == PushZero ? set.Name(0) : null;
     }
 
     private static ushort WordAt(Func<uint, byte> peek, uint address) =>

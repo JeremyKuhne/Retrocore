@@ -6,6 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
 using Retrocore.Isa;
 using Retrocore.Machines.AtariST;
+using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -20,7 +21,7 @@ namespace Retrocore.Hosting;
 ///   below <c>$800</c> and the chips' registers show in user mode too, where the 68000 would have a bus error.
 ///  </para>
 /// </remarks>
-internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<StDebugTarget.Core>>
+internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<StDebugTarget.Core>>, IDmaHeldProcessor
 {
     private const string VariablesSource = "SystemVariables.asm";
 
@@ -50,6 +51,18 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
         _monitor = monitor;
         _screen = Screens.Contains(DebugScreens.Color) ? DebugScreens.Color : DebugScreens.White;
         Stepper = new(new Core(machine), (address, _) => machine.Peek(address));
+
+        // The view follows the keyboard's instructions from the start, for its call stack.
+        Keyboard = new(
+            StepMachine,
+            machine.Bus.Keyboard.Processor,
+            StDebugArea.Keyboard,
+            "keyboard",
+            "Keyboard HD6301",
+            isHD6301: true);
+
+        Processors = [this, Keyboard];
+        Banks = [Keyboard.Bank];
         _pixels = new byte[machine.Bus.Shifter.Width * machine.Bus.Shifter.Height * 4];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
@@ -70,6 +83,35 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     ///  Gets the machine.
     /// </summary>
     internal StMachine Machine => _machine;
+
+    /// <summary>
+    ///  Gets the keyboard's processor.
+    /// </summary>
+    internal M6801DebugProcessor Keyboard { get; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The 68000, then the keyboard's HD6301.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<IDebugProcessor> Processors { get; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The keyboard's address space, such as <c>keyboard:$0080</c>.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<DebugMemoryBank> Banks { get; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The clocks of a 68000 step too long for the keyboard to be a cycle behind, such as a division's.
+    ///  </para>
+    /// </remarks>
+    public bool RunDmaCycle() => _machine.RunDevices();
 
     /// <inheritdoc/>
     public override string ThreadName => "Atari ST 68000";
@@ -245,6 +287,15 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     public override string? SystemCallWord(ushort word) =>
         StTraps.LineA.Name(word) is { } name ? $".dbyt ${word:X4} ; {name}" : null;
 
+    /// <inheritdoc/>
+    public override string? SystemCallAt(uint address, Func<uint, byte> peek) => StTraps.NameAt(address, peek);
+
+    // Runs the machine by no more than a cycle of the keyboard's, or by a bus cycle of the 68000's.
+    private void StepMachine()
+    {
+        if (!RunDmaCycle()) { StepCycle(); }
+    }
+
     private ushort WordAt(uint address) => (ushort)((Peek(address) << 8) | Peek(address + 1));
 
     /// <inheritdoc/>
@@ -346,6 +397,13 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
                 "The launch's hardDisks option: images of the disks' 512-byte blocks alone, by their controllers' "
                     + "numbers on the hard disk port, from 0. TOS starts one whose first block starts Atari's driver.",
                 [.. _machine.Bus.HardDisks.Select(disk => disk.Id)]),
+            new(
+                "cartridge",
+                "Cartridge",
+                _machine.Bus.CartridgePort.Media is { } cartridge ? Path.GetFileName(cartridge.Label) : "none",
+                "The launch's cartridge option: an image of up to 128 KB of ROM, high byte first, at $FA0000. TOS looks "
+                    + "for one as it starts.",
+                [CartridgeSlotIds.Cartridge]),
             new(
                 "ports",
                 "Printer, serial and MIDI ports",

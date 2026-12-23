@@ -1688,7 +1688,7 @@ checks. The machine is configured by:
   400, 800 and 1200XL put Atari BASIC with `basicCartridge`; SpartaDOS X's `CAR` starts it.
   A machine saved from the launch keeps neither;
 - `diskDrives` (0 to 4), `diskDrive` (`atari810` or `atari1050`, the drives at the
-  hardware level, or `sio`, at the command level) and `disks` (ATR or XFD images for D1:-D4:);
+  hardware level, or `sio`, at the command level) and `disks` (ATR, XFD or ATX images for D1:-D4:);
 - `executable`, an `.xex` that boots from drive 1 on a disk built for it;
 - `cassette`, a `.cas` tape, a `.wav` recording of one or an `.xex` on a boot tape; `fastCassette` (on by
   default) and `sound` (`speaker` or `off`);

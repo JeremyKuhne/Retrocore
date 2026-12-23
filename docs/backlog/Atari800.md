@@ -16,7 +16,7 @@ debugger, the extension and the Desktop are done ([the guide](../Atari800.md)). 
   so where the cycle comes from isn't known.
 - **Cartridges:** writing the flash memory of Corina, whose unlocking isn't documented, and of the 256 KB SIC!, whose
   chip isn't known; and keeping what a program stores in flash memory or in Corina's or Telelink II's EEPROM.
-- **Disks:** an `.atr` image holds no bad or weak sectors and no timing, so copy protection fails. APE's and Altirra's
-  extensions to the format do.
+- **Disks:** a changed `.atx` disk saves only as an `.atr` or `.xfd`, without what copy protection needs. APE's and
+  Altirra's extensions to `.atr`, which hold bad sectors too, aren't read.
 - **The 810:** revision E of its ROM, with its download commands, is not built.
-- **The 1050:** an image has one density, track 0's, so a track a program writes in the other isn't kept.
+- **The 1050:** an `.atr` or `.xfd` image has one density, track 0's, so a track a program writes in the other isn't kept.

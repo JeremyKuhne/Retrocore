@@ -7,6 +7,7 @@ using Retrocore.Cpu.I8080;
 using Retrocore.Hosting;
 using Retrocore.Machines.Altair;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.S100;
 using Retrocore.Media.Altair;
 using NativeAssembler = Retrocore.Assembler.Assembler;
 using static Retrocore.Machines.Altair.AltairTerminal;
@@ -219,25 +220,68 @@ public class AltairMachineTests
     public void FrontPanelExaminesAndDeposits()
     {
         AltairMachine machine = new(new AltairConfiguration());
-        AltairFrontPanel panel = machine.FrontPanel;
+        S100FrontPanel panel = machine.FrontPanel;
+        panel.Running.Should().BeTrue();
+        panel.Stop();
+        machine.Run(100);
+        panel.Running.Should().BeFalse();
         panel.Switches = 0x0100;
         panel.Examine();
-        panel.Address.Should().Be(0x0100);
+        machine.Run(100);
+        machine.Lights.Address.Should().Be(0x0100);
         panel.Switches = 0x003E;
         panel.Deposit();
+        machine.Run(100);
         panel.Switches = 0x0042;
         panel.DepositNext();
+        machine.Run(100);
         panel.Switches = 0x0076;
         panel.DepositNext();
+        machine.Run(100);
         machine.Bus.Peek(0x0100).Should().Be(0x3E);
         machine.Bus.Peek(0x0101).Should().Be(0x42);
         machine.Bus.Peek(0x0102).Should().Be(0x76);
-        panel.Data.Should().Be(0x76);
+        machine.Lights.Data.Should().Be(0x76);
 
         // RUN from $0100: MVI A,$42 / HLT.
-        machine.Processor.Registers = machine.Processor.Registers with { PC = 0x0100 };
+        panel.Switches = 0x0100;
+        panel.Examine();
+        machine.Run(100);
+        panel.Run();
         RunToHalt(machine);
         machine.Processor.Registers.A.Should().Be(0x42);
+    }
+
+    /// <summary>
+    ///  STOP waits while the CPU is halted, and stops it in the acknowledge of the interrupt that ends the halt, where
+    ///  the lights show INTA, HLTA, M1 and WO, and the floating bus's <c>RST 7</c>.
+    /// </summary>
+    [TestMethod]
+    public void StopActsInTheInterruptThatEndsAHalt()
+    {
+        AltairMachine machine = Run(
+            """
+                lxi sp,$1000
+                mvi a,3
+                out $10
+                mvi a,$95
+                out $10
+                ei
+                hlt
+            """);
+
+        machine.FrontPanel.Stop();
+        machine.Run(100);
+        machine.Lights.Run.Should().BeTrue();
+        machine.Lights.Status.Should().Be(0x8A);
+        machine.Terminal.Type((byte)'A');
+        machine.Run((ulong)(2 * AltairTiming.CyclesPerCharacter(machine.Configuration.BaudRate)));
+        machine.Lights.Run.Should().BeFalse();
+        machine.Lights.Status.Should().Be(0x2B);
+        machine.Lights.Data.Should().Be(0xFF);
+        machine.FrontPanel.SingleStep();
+        machine.Run(100);
+        machine.Lights.Status.Should().Be(0x04, "RST pushes the program counter");
     }
 
     /// <summary>

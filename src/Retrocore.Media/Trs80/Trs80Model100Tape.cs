@@ -208,7 +208,7 @@ public sealed class Trs80Model100Tape : IMedium
             long cycle = (long)index * ClockHertz / file.SampleRate;
             long length = Math.Max(1, cycle - last);
 
-            // A quiet of more than 14 minutes is more cycles than one half cycle holds, so it is an odd number of them.
+            // A quiet of more than 14 minutes is more cycles than one half cycle holds, so it is several, an odd number, which leave the level as one does.
             for (; length > int.MaxValue; length -= 1L << 31)
             {
                 halves.Add(1 << 30);

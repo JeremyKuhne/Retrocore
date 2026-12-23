@@ -50,7 +50,7 @@ internal sealed class Model100TapeFiles : TapeFiles
         for (int index = 0; index < recordings.Count; index++)
         {
             if (!recordings[index].HasOthers) { continue; }
-            Report($"Beside '{files[index].Path}' is the sound of a block of no file that reads, which goes with it when it is moved or deleted.");
+            Report($"Beside '{files[index].Path}' is the sound of a block of no file that reads, which goes with it when it is moved or deleted, and can be lost when it is replaced.");
         }
     }
 
@@ -183,11 +183,11 @@ internal sealed class Model100TapeFiles : TapeFiles
             throw new ArgumentException("A Model 100 program has its addresses in its contents.", nameof(options));
         }
 
-        // The machine has 32K of memory, and this much text would take over three hours to play.
-        const int Most = 1 << 20;
+        // The machine has 32K of memory, and this much text already takes over 20 minutes to play.
+        const int Most = 0x10000;
         if (contents.Length > Most)
         {
-            throw new ArgumentException("The file is larger than a Model 100's tape takes here, 1 MB.", nameof(contents));
+            throw new ArgumentException("The file is larger than a Model 100's tape takes here, 64K.", nameof(contents));
         }
 
         name = there?.File.Name ?? name;
@@ -247,11 +247,12 @@ internal sealed class Model100TapeFiles : TapeFiles
         }
 
         // Its own data follows a new header.
-        Trs80Model100Tape header = Trs80Model100TapeFiles.Header(Found(recording), extension.Length == 0 ? name : name[..^extension.Length]);
-        byte[] sound = Sound(header);
-        return Reads(sound).Count == 1
-            ? [.. Image[..at], .. sound, .. Image[recording.HeaderEnd..]]
-            : throw TooCoarse();
+        string stem = extension.Length == 0 ? name : name[..^extension.Length];
+        byte[] sound = Sound(Trs80Model100TapeFiles.Header(Found(recording), stem));
+        return Trs80Model100TapeFiles.Find(Trs80Model100Tape.FromWave(WaveFile.Replace(_wave, sound))) is [{ } read]
+            && read.File.Name == Trs80Model100TapeFiles.CheckName(stem)
+                ? [.. Image[..at], .. sound, .. Image[recording.HeaderEnd..]]
+                : throw TooCoarse();
     }
 
     private Trs80Model100Recording Found(TapeRecording recording) =>

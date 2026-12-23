@@ -102,7 +102,7 @@ public class Model100TapeVolumeTests
         Refused(() => volume.Write("A.DO", [1, 0, 2]));
         Refused(() => volume.Write("A.DO", [1, 0x1A, 2]));
         Refused(() => volume.Write("A.BA", s_text));
-        Refused(() => volume.Write("A.DO", new byte[50_000_000]));
+        Refused(() => volume.Write("A.DO", [.. Enumerable.Repeat((byte)'x', 0x10001)]));
         Refused(() => volume.Write("A.BA", []));
         Refused(() => volume.Write("A.CO", s_code.AsSpan(0, 8)));
         Refused(() => volume.Write("A.CO", [.. s_code, 0]));

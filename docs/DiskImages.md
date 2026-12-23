@@ -182,6 +182,7 @@ file copied from a tape gets the extension that a disk needs:
   change. Text and listings that are copied to its tape become `.DO` and `.BA` files.
 - A Model 100 recording needs enough samples a second for the machine's 2,400 Hz tone, and 11,025 is enough. A change to
   one that has too few is refused.
+- A Model 100 tape takes no file of more than 64K, twice the machine's memory.
 - Nothing on a tape without files would say which machine it is for, so the last one is not deleted.
 - A copy of a Level I file has its address in its name, as in `LEVEL1#064200`, and goes back to a Level I tape so.
 - WAV recordings of the TRS-80's and Color Computer's tapes, and any tapes of machines that are not named here, list no

@@ -56,6 +56,49 @@ public partial class Ti99RomTests
     }
 
     /// <summary>
+    ///  The PAL console runs the same ROMs, 50 interrupts a second, and the 99/4QI its own GROM 0, whose title screen
+    ///  has its version and whose menu leaves out a program that only a cartridge's ROM lists.
+    /// </summary>
+    /// <param name="model">The launch's <c>model</c>.</param>
+    /// <param name="video">The launch's <c>video</c>.</param>
+    [TestMethod]
+    [DataRow("99-4a", "ntsc")]
+    [DataRow("99-4a", "pal")]
+    [DataRow("99-4qi", "ntsc")]
+    public void ConsolesShowTheirTitlesAndMenus(string model, string video)
+    {
+        const string Program = "IN ROM";
+        bool qi = model == "99-4qi";
+        using Ti99DebugTarget target = Launch(new() { ["model"] = model, ["video"] = video }, qi);
+        Ti99Machine machine = target.Machine;
+
+        // The cartridge's header at >6000 has its list of programs at >6010: no next one, a start and a name.
+        byte[] rom = new byte[0x2000];
+        (rom[0], rom[1], rom[6], rom[7]) = (0xAA, 1, 0x60, 0x10);
+        (rom[0x12], rom[0x13], rom[0x14]) = (0x60, 0x20, (byte)Program.Length);
+        Encoding.ASCII.GetBytes(Program, rom.AsSpan(0x15));
+        machine.Insert(new Ti99Cartridge(rom, []));
+        machine.PowerOn();
+        machine.Run(4 * Second);
+        string title = string.Concat(target.ReadTextSurface("visibleText")?.Rows ?? []);
+        title.Should().Contain("READY-PRESS ANY KEY TO BEGIN");
+        title.Contains("1983 TEXAS INSTRUMENTS V2.2", StringComparison.Ordinal).Should().Be(qi);
+        title.Contains("1981  TEXAS INSTRUMENTS", StringComparison.Ordinal).Should().Be(!qi);
+
+        // The VDP's interrupt counts at >8379.
+        byte ticks = target.Peek(0x8379);
+        machine.Run(Second);
+        int rate = (byte)(target.Peek(0x8379) - ticks);
+        rate.Should().BeCloseTo(video == "pal" ? 50 : 60, 1);
+
+        Type(machine, " ");
+        machine.Run(Second);
+        string menu = string.Concat(target.ReadTextSurface("visibleText")?.Rows ?? []);
+        menu.Should().Contain("1 FOR TI BASIC");
+        menu.Contains("2 FOR IN ROM", StringComparison.Ordinal).Should().Be(!qi);
+    }
+
+    /// <summary>
     ///  TI BASIC takes its editing keys: the arrows, DEL, INS and ERASE change a line, CLEAR stops a program, the up
     ///  arrow brings a line back to edit, and QUIT goes to the title screen.
     /// </summary>
@@ -439,9 +482,10 @@ public partial class Ti99RomTests
     /// <summary>
     ///  Launches the machine on the console's dumps, or without them on the SDK's build.
     /// </summary>
-    private static Ti99DebugTarget Launch(JsonObject args)
+    private static Ti99DebugTarget Launch(JsonObject args, bool qi = false)
     {
-        if (s_console.All(dump => File.Exists(Path.Join(RomRoot, dump)))) { args["romDirectory"] = RomRoot; }
+        string[] dumps = qi ? [.. s_console, "ti99_4qi/994qi_grom0.u29"] : s_console;
+        if (dumps.All(dump => File.Exists(Path.Join(RomRoot, dump)))) { args["romDirectory"] = RomRoot; }
         else { args["roms"] = "sdk"; }
         args["sound"] = "off";
         args["controllers"] = false;

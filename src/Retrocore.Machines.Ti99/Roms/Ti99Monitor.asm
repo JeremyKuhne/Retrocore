@@ -24,6 +24,13 @@
 ;; Maintained by hand. Ti99RomSourceTests check that it assembles byte-identically to the GROM.
 
 .cpu GPL
+
+.ifndef QI
+;; 1 assembles the 99/4QI's GROM 0, 0 (the default) the 99/4A's.
+QI = 0
+.endif
+.assert (QI = 0) | (QI = 1), "QI is 0 or 1."
+
 .org $0000
 
 ; FMT's instructions, which the interpreter reads after the opcode until fend. A count is 1 to 32, for hstr 1 to 27.
@@ -487,7 +494,11 @@ CharacterSets:
     MOVE 113,@Scratchpad,@Scratchpad+1
     MOVE 62,@Scratchpad,@ProgramStart+2
     MOVE 11,@Scratchpad,@KeyboardNumber
+.if QI
+    MOVE 22,@Scratchpad,@InterruptFlags
+.else
     MOVE 8,@Scratchpad,@InterruptFlags
+.endif
 
     ; The TMS 9901's outputs and masks 3 to 10 are 0, as is the reserved output 16
     DST $308,@CruBase+1
@@ -595,7 +606,11 @@ CharacterSets:
     htex "READY-PRESS ANY KEY TO BEGIN"
     fend
     MOVE 17,ROM(CompanyName),RAM(9*SCREEN_COLUMNS+8)
+.if QI
+    MOVE 28,ROM(CopyrightText),RAM(22*SCREEN_COLUMNS+2)
+.else
     MOVE 24,ROM(CopyrightText),RAM(22*SCREEN_COLUMNS+4)
+.endif
     MOVE 13,ROM(ComputerName),RAM(11*SCREEN_COLUMNS+10)
 
     ; A cartridge can go on from here, at G$6010
@@ -678,6 +693,7 @@ CharacterSets:
     INC @DsrMatches
 
     FindInRom:
+.if QI = 0
     ; The programs in the cartridge's ROM, each with $FFFF before it
     CEQ $AA,@CartridgeRom
     BR NextGromProgram
@@ -693,6 +709,7 @@ CharacterSets:
     INC @DsrMatches
     DST @CpuMemory(RomItem),@RomItem
     BR NextRomProgram
+.endif
 
     NextGromProgram:
     ; Those in GROM, each with 0
@@ -1022,10 +1039,17 @@ BadTone:
     .byte 1, $9F, 0
 
 CopyrightText:
+.if QI
+    .byte 10, "1983 "                       ; with the copyright sign
+.else
     .byte 10, "1981  "                      ; with the copyright sign
+.endif
 
 CompanyName:
     .byte "TEXAS INSTRUMENTS"
+.if QI
+    .byte " V2.2"
+.endif
 
 ComputerName:
     .byte "HOME COMPUTER"
@@ -2381,7 +2405,11 @@ ReviewItem:
     .byte 21, "REVIEW MODULE LIBRARY"
 
 Unused12BF:
+.if QI
+    .res 81 + 35, 0
+.else
     .res 81, 0
+.endif
 
 ;; The devices CS1 and CS2: the next item, the routine, and the name with its length.
 Cassette1:
@@ -2911,4 +2939,8 @@ HalfKeys:
     .byte $00, $00, $00, $00, $00, $00, $00, $00
 
 Unused17F8:
+.if QI
+    .byte $00, $00, $00, $00, $00, $00, $52, $42
+.else
     .byte $00, $00, $00, $00, $00, $00, $9D, $09
+.endif

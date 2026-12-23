@@ -23,6 +23,13 @@ internal sealed partial class Ti99DebugTarget
 
     private const string RomsNeeded = "MAME's ti99_4a set unzipped, in its folder or alone";
 
+    // The 99/4QI's GROM 0, by MAME's name in its ti99_4qi set (mame -listroms ti99_4qi). Its other chips are the
+    // 99/4A's.
+    private const string QiGrom = "994qi_grom0.u29";
+    private const string QiSet = "ti99_4qi";
+    private const string QiRomsNeeded =
+        "MAME's ti99_4a set unzipped, in its folder or alone, and its ti99_4qi set's GROM 0 beside it";
+
     // The disk controller's two 4K DSR ROMs, by MAME's names in its ti99_fdc set (mame -listroms ti99_fdc).
     private static readonly string[] s_diskDsr = ["fdc_dsr.u26", "fdc_dsr.u27"];
     private const string DiskSet = "ti99_fdc";
@@ -54,7 +61,8 @@ internal sealed partial class Ti99DebugTarget
     private const string SpeechSet = "ti99_speech";
 
     /// <summary>
-    ///  Builds a TI-99/4A from a launch's arguments: the console ROM and GROMs, a cartridge from
+    ///  Builds a TI-99/4A from a launch's arguments: <c>model</c> <c>99-4a</c> (the default) or <c>99-4qi</c>,
+    ///  <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, the console ROM and GROMs, a cartridge from
     ///  <c>cartridge</c> and <c>cartridgeGroms</c>, Mini Memory's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
     ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion
     ///  when <c>memoryExpansion</c> is true and its disk controller when <c>diskController</c> is true, as it is by
@@ -70,6 +78,11 @@ internal sealed partial class Ti99DebugTarget
     ///   <c>994a_rom_hb.u610</c> and <c>994a_rom_lb.u611</c>, and <c>994a_grom0.u500</c>-<c>994a_grom2.u502</c>.
     ///   Without them, or with <c>roms</c> as <c>sdk</c>, they are the SDK's build (<see cref="LaunchRoms"/>), from
     ///   <c>sdkRoms</c> or the sources beside the host.
+    ///  </para>
+    ///  <para>
+    ///   The PAL console has the NTSC one's ROMs, with a TMS9929A at 50 Hz. The 99/4QI has another GROM 0, whose menu
+    ///   lists no programs in a cartridge's ROM alone: MAME's <c>994qi_grom0.u29</c>, in its <c>ti99_4qi</c> folder
+    ///   beside the 99/4A's or with them.
     ///  </para>
     ///  <para>
     ///   A cartridge's images are its chips' contents as the address space holds them (<see cref="Ti99Cartridge"/>):
@@ -117,8 +130,22 @@ internal sealed partial class Ti99DebugTarget
     /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
     internal static Ti99DebugTarget Launch(JsonObject args)
     {
-        (Ti99Roms roms, string? romDirectory) = ChooseRoms(args);
-        Ti99Machine machine = new(roms, Tms9918Model.Tms9918A);
+        bool qi = (args.String("model") ?? "99-4a") switch
+        {
+            "99-4a" => false,
+            "99-4qi" => true,
+            string other => throw new ArgumentException($"model is 99-4a or 99-4qi, not {other}.")
+        };
+
+        bool pal = (args.String("video") ?? "ntsc") switch
+        {
+            "ntsc" => false,
+            "pal" => true,
+            string other => throw new ArgumentException($"video is ntsc or pal, not {other}.")
+        };
+
+        (Ti99Roms roms, string? romDirectory) = ChooseRoms(args, qi);
+        Ti99Machine machine = new(roms, pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9918A);
         string? cartridge = args.FullPath("cartridge"), cartridgeGroms = args.FullPath("cartridgeGroms");
         if (cartridge is not null || cartridgeGroms is not null)
         {
@@ -195,7 +222,7 @@ internal sealed partial class Ti99DebugTarget
 
         Play(machine.Cs1Drive, args.FullPath("cassette1"));
         Play(machine.Cs2Drive, args.FullPath("cassette2"));
-        Ti99DebugTarget target = new(machine);
+        Ti99DebugTarget target = new(machine, qi);
         if (args.FullPath("cartridgeRam") is { } ram)
         {
             target.KeepCartridgeRam(ram);
@@ -212,12 +239,12 @@ internal sealed partial class Ti99DebugTarget
         return target;
     }
 
-    private static (Ti99Roms Roms, string? Directory) ChooseRoms(JsonObject args) => LaunchRoms.Choose(
+    private static (Ti99Roms Roms, string? Directory) ChooseRoms(JsonObject args, bool qi) => LaunchRoms.Choose(
         args,
         RomVariable,
         RomFolder,
-        dumps => LaunchRoms.Load(() => LoadRoms(dumps), RomsNeeded),
-        () => Ti99SdkModules.BuildConsole(args.FullPath("sdkRoms")));
+        dumps => LaunchRoms.Load(() => LoadRoms(dumps, qi), qi ? QiRomsNeeded : RomsNeeded),
+        () => Ti99SdkModules.BuildConsole(args.FullPath("sdkRoms"), qi));
 
     // Reads a disk image into a drive, in place of the disk there.
     private static void InsertDisk(FloppyDrive drive, string path)
@@ -504,6 +531,7 @@ internal sealed partial class Ti99DebugTarget
     ///  Loads the console ROM and GROMs from a folder of dumps, or from its <c>ti99_4a</c> folder.
     /// </summary>
     /// <param name="directory">The folder.</param>
+    /// <param name="qi">True for the 99/4QI's GROM 0, there or in the <c>ti99_4qi</c> folder.</param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="FileNotFoundException">A chip is missing.</exception>
     /// <remarks>
@@ -513,7 +541,7 @@ internal sealed partial class Ti99DebugTarget
     ///   halves interleave with U610's first.
     ///  </para>
     /// </remarks>
-    internal static Ti99Roms LoadRoms(string directory)
+    internal static Ti99Roms LoadRoms(string directory, bool qi = false)
     {
         string set = Path.Join(directory, "ti99_4a");
         string folder = !File.Exists(Path.Join(directory, HighBytes)) && Directory.Exists(set) ? set : directory;
@@ -531,7 +559,19 @@ internal sealed partial class Ti99DebugTarget
             rom[(index * 2) + 1] = low[index];
         }
 
-        byte[] groms = [.. s_groms.SelectMany(name => File.ReadAllBytes(Path.Join(folder, name)))];
+        string first = Path.Join(folder, s_groms[0]);
+        if (qi)
+        {
+            string alone = Path.Join(directory, QiGrom);
+            first = File.Exists(alone) ? alone : Path.Join(directory, QiSet, QiGrom);
+        }
+
+        byte[] groms =
+        [
+            .. File.ReadAllBytes(first),
+            .. s_groms.Skip(1).SelectMany(name => File.ReadAllBytes(Path.Join(folder, name)))
+        ];
+
         return new Ti99Roms(rom, groms);
     }
 }

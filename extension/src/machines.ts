@@ -814,8 +814,28 @@ const colecoSound: MachineChoice = {
     default: "speaker"
 };
 
-// The TI-99/4A's choices: the expansion box with its 32K memory expansion, its disk controller, its RS232 card and
+// The TI-99/4A's choices: the console, its video standard, the expansion box with its 32K memory expansion, its disk controller, its RS232 card and
 // its P-Code card, the Speech Synthesizer, and its sound.
+const ti99Model: MachineChoice = {
+    option: "model",
+    label: "Console",
+    values: [
+        { label: "TI-99/4A", detail: "The 1981 console, whose menu lists every cartridge's programs", value: "99-4a" },
+        { label: "TI-99/4QI", detail: "The 1983 console, whose menu leaves out cartridges of ROM alone", value: "99-4qi" }
+    ],
+    default: "99-4a"
+};
+
+const ti99Video: MachineChoice = {
+    option: "video",
+    label: "Video",
+    values: [
+        { label: "NTSC", detail: "The TMS9918A at 60 Hz", value: "ntsc" },
+        { label: "PAL", detail: "The TMS9929A at 50 Hz", value: "pal" }
+    ],
+    default: "ntsc"
+};
+
 const ti99Expansion: MachineChoice = {
     option: "memoryExpansion",
     label: "Memory expansion",
@@ -2141,7 +2161,7 @@ export const machines: readonly Machine[] = [
         // Its BASIC is in GROMs as well as ROM, and of the files the dialog can pick only a package has both.
         basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
         dos: false,
-        choices: [ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
+        choices: [ti99Model, ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
     }
 ];
 

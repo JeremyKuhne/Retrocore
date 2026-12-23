@@ -166,8 +166,17 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_adamSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
-    // The TI-99/4A's expansion box with its 32K memory expansion, its disk controller, its RS232 card and its
+    // The TI-99/4A's console, its video standard, its expansion box with its 32K memory expansion, its disk controller, its RS232 card and its
     // P-Code card, the Speech Synthesizer, and its sound.
+    private static readonly MachineChoice s_ti99Model = new("model", "Console",
+    [
+        new("TI-99/4A", "99-4a", "The 1981 console, whose menu lists every cartridge's programs"),
+        new("TI-99/4QI", "99-4qi", "The 1983 console, whose menu leaves out cartridges of ROM alone"),
+    ], "99-4a");
+
+    private static readonly MachineChoice s_ti99Video = new("video", "Video",
+        [new("NTSC", "ntsc", "The TMS9918A at 60 Hz"), new("PAL", "pal", "The TMS9929A at 50 Hz")], "ntsc");
+
     private static readonly MachineChoice s_ti99Expansion = new("memoryExpansion", "Memory expansion",
     [
         new("None", Value: false, "The console's own 256-byte scratchpad"),
@@ -771,7 +780,7 @@ internal static class MachineCatalog
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
             Options(("machine", "ti99-4a")),
-            [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
+            [s_ti99Model, s_ti99Video, s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13", "2mg", "hdv"];

@@ -46,6 +46,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     private static readonly DebugRegisters s_registers = new(Tms9900Isa.Description);
 
     private readonly Ti99Machine _machine;
+    private readonly bool _qi;
 
     // The launch's cartridgeRam file, and Mini Memory's RAM as it was last written to it or loaded from it.
     private string? _cartridgeRamPath;
@@ -58,13 +59,15 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     ///  Creates the target.
     /// </summary>
     /// <param name="machine">The machine.</param>
-    internal Ti99DebugTarget(Ti99Machine machine)
+    /// <param name="qi">True for a 99/4QI, whose GROM 0 differs.</param>
+    internal Ti99DebugTarget(Ti99Machine machine, bool qi = false)
         : base(machine)
     {
         _machine = machine;
+        _qi = qi;
         Stepper = new(machine);
         _pixels = new byte[machine.Video.Width * machine.Video.Height * 4];
-        _text = new(machine.Console.Bus.Groms[0].Contents);
+        _text = new(machine.Console.Bus.Groms[0].Contents, qi);
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
@@ -185,6 +188,10 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
 
     /// <inheritdoc/>
     public override string ContractModel => "TI-99/4A";
+
+    private bool IsPal => _machine.Console.Bus.Video.Model == Tms9918Model.Tms9929A;
+
+    private string ModelName => (_qi ? "TI-99/4QI" : ContractModel) + (IsPal ? " (PAL)" : "");
 
     /// <inheritdoc/>
     /// <remarks>
@@ -432,13 +439,19 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// <inheritdoc/>
     public override IReadOnlyList<HardwareRow> Hardware() =>
     [
-        new("model", "Model", ContractModel, "Texas Instruments' TI-99/4A (1981): a TMS 9900 at 3 MHz."),
+        new(
+            "model",
+            "Model",
+            ModelName,
+            _qi
+                ? "Texas Instruments' later TI-99/4A (1983), whose menu lists no programs in a cartridge's ROM alone."
+                : "Texas Instruments' TI-99/4A (1981): a TMS 9900 at 3 MHz."),
         new(
             "rom",
             "ROM",
             "Console ROM (8K), GROMs 0-2 (18K)",
-            "MAME's ti99_4a dumps from romDirectory, RETROCORE_TI99_ROMS or the cache's ti99-roms/extract folder, else "
-                + "the SDK's build of them."),
+            $"MAME's ti99_4a{(_qi ? " and ti99_4qi" : "")} dumps from romDirectory, RETROCORE_TI99_ROMS or the cache's "
+                + "ti99-roms/extract folder, else the SDK's build of them."),
         new(
             "cartridge",
             "Cartridge",
@@ -458,7 +471,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             MemoryText(),
             "The scratchpad repeats through >8000->83FF; Mini Memory's RAM is at >7000->7FFF; the 32K memory "
                 + "expansion, from the launch's memoryExpansion or pcodeCard option, at >2000->3FFF and >A000->FFFF."),
-        new("video", "Video", "TMS9918A", "Its interrupt reaches the processor through the TMS 9901."),
+        new("video", "Video", IsPal ? "TMS9929A" : "TMS9918A", "Its interrupt reaches the processor through the TMS 9901."),
         new(
             "sound",
             "Sound",

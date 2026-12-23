@@ -5,8 +5,8 @@
 namespace Retrocore.Debug;
 
 /// <summary>
-///  What the BCPL compiler's listing tells of a source's code.
+///  What the BCPL compiler's or the assembler's listing tells of a source's code.
 /// </summary>
 /// <param name="Places">Which source line the code is for, in order, each up to the next.</param>
-/// <param name="Procedures">The procedures, with the local variables each uses.</param>
+/// <param name="Procedures">BCPL's procedures, with the local variables each uses.</param>
 internal sealed record BcplCode(IReadOnlyList<BcplPlace> Places, IReadOnlyList<BcplProcedure> Procedures);

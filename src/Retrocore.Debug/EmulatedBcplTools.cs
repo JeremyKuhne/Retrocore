@@ -42,7 +42,7 @@ internal static partial class EmulatedBcplTools
     ///  The paths of its sources, assembly's (<c>.asm</c>) among them, and of any compiled (<c>.br</c>) files, in the
     ///  order the loader takes them. It starts in the first, which can't be assembly.
     /// </param>
-    /// <param name="lines">Whether to find which BCPL source line the code is for, for a debugger.</param>
+    /// <param name="lines">Whether to find which source line the code is for, for a debugger.</param>
     /// <param name="poll">Runs now and then on the way, and throws to stop.</param>
     /// <returns>The program, or its errors.</returns>
     /// <exception cref="ArgumentException">
@@ -117,6 +117,7 @@ internal static partial class EmulatedBcplTools
         {
             pack = Remove(pack, Path.ChangeExtension(source, ".BR"));
             pack = Remove(pack, Listing(source));
+            pack = Remove(pack, AssemblyListing(source));
         }
 
         foreach (string extension in (string[])[".RUN", ".BS", ".SYMS"])
@@ -129,9 +130,12 @@ internal static partial class EmulatedBcplTools
         if (errors.Count != 0) { return Failed(errors); }
 
         Dictionary<string, BcplCode> code = [with(StringComparer.OrdinalIgnoreCase)];
-        foreach ((string source, string listing) in listings?.Where(entry => !IsAssembly(entry.Key)) ?? [])
+        foreach ((string source, string listing) in listings ?? [])
         {
-            code[Path.ChangeExtension(source, ".BR")] = BcplListing.Read(listing, BcplListing.Lines(sources[source], Gotten));
+            string path = sources[source];
+            code[Path.ChangeExtension(source, ".BR")] = IsAssembly(source)
+                ? new(AltoAssemblyListing.Read(listing, path, (from, line) => Gotten(from, line, assembly: true)), [])
+                : BcplListing.Read(listing, BcplListing.Lines(path, (from, line) => Gotten(from, line, assembly: false)));
         }
 
         string stemsInOrder = string.Join(' ', files.Select(Path.GetFileNameWithoutExtension));
@@ -160,9 +164,9 @@ internal static partial class EmulatedBcplTools
         return new(made, []) { Code = code };
 
         // The files that a line gets, on the host or on the pack.
-        IEnumerable<(string Name, string? Path, string[] Text)> Gotten(string? path, string line)
+        IEnumerable<(string Name, string? Path, string[] Text)> Gotten(string? path, string line, bool assembly)
         {
-            foreach (string file in Gets(line, assembly: false))
+            foreach (string file in Gets(line, assembly))
             {
                 if (path is not null && Beside(path, file) is { } beside)
                 {
@@ -170,7 +174,8 @@ internal static partial class EmulatedBcplTools
                 }
                 else if (Has(volume, file))
                 {
-                    yield return (file, null, Text(volume.Read(file)).Split('\n'));
+                    string[] text = Text(volume.Read(file)).Split('\n');
+                    yield return (file, null, text[^1].Length == 0 ? text[..^1] : text);
                 }
             }
         }
@@ -343,13 +348,18 @@ internal static partial class EmulatedBcplTools
                     byte[] compiled = Has(volume, code) ? volume.Read(code) : [];
                     if (IsAssembly(source) ? !Assembled(listing) : compiled.Length == 0) { break; }
                     pack = Put(pack, code, compiled);
+                    if (IsAssembly(source))
+                    {
+                        listing = Has(volume, AssemblyListing(source)) ? Text(volume.Read(AssemblyListing(source))) : "";
+                    }
+
                     listings?.Add(source, listing);
                 }
 
                 done++;
             }
 
-            if (done == 0 && listings is not null && !IsAssembly(waiting[0]) && unlisted != waiting[0])
+            if (done == 0 && listings is not null && unlisted != waiting[0])
             {
                 // Its listing alone may be more than the pack has room for.
                 unlisted = waiting[0];
@@ -371,9 +381,13 @@ internal static partial class EmulatedBcplTools
 
         return pack;
 
-        string Command(string source) => IsAssembly(source)
-            ? $"ASM/E {source}"
-            : $"BCPL/F{(listings is null || source == unlisted ? "" : "/A")} {source}";
+        string Command(string source)
+        {
+            bool listed = listings is not null && source != unlisted;
+            return IsAssembly(source)
+                ? $"ASM/E{(listed ? "/L" : "")} {source}"
+                : $"BCPL/F{(listed ? "/A" : "")} {source}";
+        }
 
         string[] Lines(IEditableVolume volume, string name)
         {

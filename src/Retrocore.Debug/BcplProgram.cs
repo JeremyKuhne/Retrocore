@@ -17,7 +17,7 @@ namespace Retrocore.Debug;
 internal sealed record BcplProgram(IReadOnlyDictionary<string, byte[]> Files, IReadOnlyList<BcplError> Errors)
 {
     /// <summary>
-    ///  Gets the BCPL sources' lines and variables in the code, by compiled file (<c>.BR</c>); empty unless the build
+    ///  Gets the sources' lines and BCPL's variables in the code, by compiled file (<c>.BR</c>); empty unless the build
     ///  was asked for them.
     /// </summary>
     internal IReadOnlyDictionary<string, BcplCode> Code { get; init; } = new Dictionary<string, BcplCode>();

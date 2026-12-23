@@ -145,11 +145,36 @@ public class BcplCommandTests
         client.Event("stopped").String("reason").Should().Be("step");
         Names().Should().Equal(["Add", "Main"], "its name stands for the code after it too");
 
+        string? assembly = files[1]?.GetValue<string>();
+        Place().Should().Be((assembly, 7));
+        Break(new JsonObject { ["line"] = 10 });
+        client.Request("continue", new() { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("breakpoint");
+        Place().Should().Be((assembly, 10));
+        Break();
+
         // The next call of it finds 1 in the sum, a word whose address the map's static gives.
         client.Request("continue", new() { ["threadId"] = 1 });
         client.Event("stopped").String("reason").Should().Be("function breakpoint");
         client.Request("evaluate", new() { ["expression"] = "[Total] * 256 + [Total + 1]" }).String("result")
             .Should().Be("$1 (1)");
+
+        void Break(params JsonNode[] breakpoints)
+        {
+            JsonObject arguments = new()
+            {
+                ["source"] = new JsonObject { ["path"] = assembly },
+                ["breakpoints"] = new JsonArray(breakpoints)
+            };
+
+            client.Request("setBreakpoints", arguments);
+        }
+
+        (string? Path, int? Line) Place()
+        {
+            JsonNode? frame = client.Request("stackTrace", new() { ["threadId"] = 1 })["stackFrames"]?[0];
+            return (frame?["source"]?["path"]?.GetValue<string>(), frame?["line"]?.GetValue<int>());
+        }
 
         IEnumerable<string?> Names() =>
             (client.Request("stackTrace", new() { ["threadId"] = 1 })["stackFrames"] as JsonArray ?? [])

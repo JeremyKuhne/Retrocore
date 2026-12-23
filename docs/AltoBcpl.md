@@ -112,8 +112,8 @@ The debugger knows the names in the program's load map, `<program>.BS`, a text f
 and static in octal. To debug a pack that `retrocore bcpl` made, copy the map out with
 `retrocore media get hello.dsk hello.BS --text`, and boot the pack with a launch whose `debugFile` is the map.
 
-In a program that the launch builds, breakpoints go on the lines of the BCPL sources, and the steps are by line, in the
-files that a source gets too.
+In a program that the launch builds, breakpoints go on the lines of the sources, BCPL's and assembly's, and the steps are
+by line, in the files that a source gets too.
 
 - A breakpoint needs a line that has code: the one a statement begins on, or a procedure's closing bracket.
 - The test of a `for`, a `while` or an `until` at the end of the loop is shown on the line with that word, and a switch's
@@ -123,8 +123,12 @@ files that a source gets too.
 - A file that is only on the pack has no lines, though the program can get it.
 - VS Code takes breakpoints in the files it knows as BCPL, by their type `.bcpl`. For another, such as a `.d`, choose
   BCPL as its language.
-- A source in assembly has no lines yet, nor has a source whose listing, which the compiler makes for this, is more than
-  the pack has room for.
+- VS Code takes an `.asm` file for Retrocore's own assembly, so it can show errors that the Alto's assembler doesn't
+  find. Plain Text as the file's language shows none, and takes breakpoints too.
+- In assembly every line that makes a word can have a breakpoint, but only one on an instruction stops. A file that
+  `.getnolist` takes has no lines.
+- A source whose listing, which the compiler or the assembler makes for this, is more than the pack has room for has no
+  lines.
 
 The Variables view has the local variables of each call in the call stack, under Locals, and their names can be used in
 watches, hovers, conditions and log messages. A data breakpoint can be set on one there or on a watch. BCPL's values

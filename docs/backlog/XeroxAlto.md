@@ -363,7 +363,7 @@ there.
 - Building Alto programs, with the Alto's own tools run on the emulated machine: BCPL's (built, 10), with the load map's
   names in the debugger (built, 11), and from a launch (built, 12). Left are a `retrocore.json` environment for it, and
   Mesa. BCPL's programs can have sources in assembly (built, 13), and the debugger shows the lines of the BCPL ones
-  (built, 14) and their local variables (built, 15).
+  (built, 14) with their local variables (built, 15), and those of the assembly (built, 16).
 - RS-232, the other communications boards and raw host Ethernet.
 
 ## Progress
@@ -934,8 +934,10 @@ there.
   (`BCPL/F/A`), after each source line the words made for it. The lines have no numbers, so `BcplListing` finds each in
   the source as the compiler reads it, with the files it gets in their places, and `BcplMapModule` puts them at the load
   map's addresses. Code that has no line, at the end of a loop or a switch, is known by the labels that the lines before
-  jump to, and a procedure's return goes to its closing bracket. `ASM/L` lists an assembly source's lines with their
-  places, which isn't used yet.
+  jump to, and a procedure's return goes to its closing bracket.
 - **Phase 15, BCPL's local variables** (2026-12-23): the listing of phase 14 names each variable's place in the stack
   frame where the code uses it, so `BcplProcedure` tells which are in use at an address, and `IDebugModule.Locals` gives
   them for a call, from its AC2, to the Variables view and the debugger's expressions.
+- **Phase 16, assembly's source lines in the debugger** (2026-12-23): the assembler's listing (`ASM/L`) has each line's
+  number and its first word's place, in the region that `.nrel`, `.srel` or `.zrel` begins. `AltoAssemblyListing` reads
+  the lines of the code's region, through the files that a source takes with `.get`.

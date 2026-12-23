@@ -11,7 +11,7 @@ namespace Retrocore.Debug;
 /// <summary>
 ///  The names in the load map (<c>.BS</c>) that the Alto's BCPL loader writes with <c>/L/V</c>: a program's procedures,
 ///  labels and static variables (section 9.3 of the <i>BCPL Reference Manual</i>). The map has no source lines: a build
-///  gives them (<see cref="BcplListing"/>).
+///  gives them (<see cref="BcplListing"/>, <see cref="AltoAssemblyListing"/>).
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -223,6 +223,8 @@ internal sealed partial class BcplMapModule : IDebugModule
     {
         for (int index = 0; index < lines.Count; index++)
         {
+            // What makes no code can be at the end, where the next file's begins.
+            if (begins + ((uint)lines[index].Word * 2) >= end) { break; }
             uint next = index + 1 < lines.Count ? begins + ((uint)lines[index + 1].Word * 2) : end;
             _lines.TryAdd(begins + ((uint)lines[index].Word * 2), (lines[index].Line, lines[index].Begins, next));
         }

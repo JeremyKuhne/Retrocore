@@ -200,8 +200,7 @@ internal sealed partial class TiBasicExpression
     }
 
     // A function of DEF, whose parameter has the argument while its expression is evaluated, and the parameter of one
-    // that evaluates it has none. Stopped inside a function, a name that isn't the parameter's is still found as TI
-    // BASIC would there, so it may be the running function's.
+    // that evaluates it has none. Other names are the symbol table's.
     private BasicValue Defined(string name, List<BasicValue>? arguments)
     {
         if (_functions?.Invoke(name) is not { } function)
@@ -254,7 +253,7 @@ internal sealed partial class TiBasicExpression
             "SGN" => new(Math.Sign(Number(first))),
             "SIN" => Result(Math.Sin(Angle(first, 0))),
             "SQR" => Number(first) >= 0 ? Result(Math.Sqrt(Number(first))) : throw BadArgument(),
-            "TAN" => Result(Math.Tan(Angle(first, Math.PI / 2))),
+            "TAN" => Result(Math.Tan(Angle(new(Angle(first, 0)), Math.PI / 2))),
             "LEN" => new(Characters(first).Length),
             "ASC" => Characters(first) is [byte character, ..] ? new(character) : throw BadArgument(),
             "CHR$" => BasicValue.Of([(byte)Limited(first, 0)]),
@@ -359,7 +358,7 @@ internal sealed partial class TiBasicExpression
         return Converted(digits) is { } number ? new(number) : throw BadArgument();
     }
 
-    // An angle, refused where its quadrant has more than ten digits; COS and TAN take the quadrant of a sum.
+    // An angle, refused where its quadrant has more than ten digits; COS takes that of a sum, and TAN both.
     private static double Angle(BasicValue value, double added)
     {
         double angle = Number(value);

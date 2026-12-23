@@ -206,10 +206,17 @@ public sealed partial class BasicVariables
         int bottom = Word(TiValueStackBase);
         while (item > bottom && item < TiVideoMemory && loops.Count < MaximumEntries)
         {
-            // An error in a FOR's limit or step leaves three of the variable's items, which are no loop yet.
-            if (_memory.Read(item + 2) != TiLoopMark || _memory.Read(item - TiStackItem + 2) == TiLoopMark)
+            if (_memory.Read(item + 2) != TiLoopMark)
             {
                 item -= TiStackItem;
+                continue;
+            }
+
+            // FOR starts with three of the variable's item, in whose places the limit and the step go: after an error
+            // in either the step's place still has it, and that is no loop.
+            if (_memory.Read(item - TiStackItem + 2) == TiLoopMark)
+            {
+                item -= 3 * TiStackItem;
                 continue;
             }
 

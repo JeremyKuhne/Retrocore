@@ -125,6 +125,11 @@ public partial class Ti99RomTests
     [DataRow("10 DIM A(3)\r20 A(4)=1\r", "BAD SUBSCRIPT", 20)]
     [DataRow("10 OPEN #1:\"DSK9.X\"\r", "I/O ERROR 00", 10)]
     [DataRow("10 PRINT #3:1\r", "FILE ERROR", 10)]
+    [DataRow("10 A=VAL(\".\")\r", "BAD ARGUMENT", 10)]
+    [DataRow("10 A=VAL(\"1E\")\r", "BAD ARGUMENT", 10)]
+    [DataRow("10 A=SIN(2E10)\r", "BAD ARGUMENT", 10)]
+    [DataRow("10 FOR I=1 TO SQR(-1)\r20 NEXT I\r", "BAD ARGUMENT", 10)]
+    [DataRow("10 FOR I=1 TO 2 STEP SQR(-1)\r20 NEXT I\r", "BAD ARGUMENT", 10)]
     [DataRow("10 RETURN\r", "CAN'T DO THAT", 10)]
     [DataRow("10 NEXT I\r", "FOR-NEXT ERROR", 10)]
     [DataRow("10 X=5\r20 DEF F(X)=SQR(X)\r30 A=F(-1)\r", "BAD ARGUMENT", 30)]
@@ -140,6 +145,7 @@ public partial class Ti99RomTests
 
         target.BasicError().Should().Be((line == 0 ? BasicRom.NoLine : -1, message, false));
         BasicVariables variables = new(TiBasicDialect.Instance, Memory(machine));
+        variables.Loops(target.BasicStack, 0, 0).Should().BeEmpty("no loop has started");
         if (program.Contains("F(X)", StringComparison.Ordinal))
         {
             BasicVariable parameter = variables.Find("X") ?? throw new AssertFailedException("X");

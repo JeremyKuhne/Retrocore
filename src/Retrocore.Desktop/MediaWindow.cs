@@ -1425,6 +1425,90 @@ internal sealed class MediaWindow : Window
         }
     }
 
+    /// <summary>
+    ///  Lists what differs between the volumes in the two panes, and shows the file that is picked in both.
+    /// </summary>
+    /// <returns>When the list is closed, or the file shows.</returns>
+    internal async Task ComparePanes()
+    {
+        if (_overlay.Children.Count != 0 || IsWorking()) { return; }
+        if (OnVolume(_left) is not { } left || OnVolume(_right) is not { } right)
+        {
+            Notify("Volumes are compared between the two panes. Open one in each first.", "info");
+            return;
+        }
+
+        VolumeComparison? comparison = null;
+        await Work(async () => comparison = await Task.Run(() =>
+        {
+            (left, right) = ((ImageLocation)left.Current(), (ImageLocation)right.Current());
+            return left.Volume is { } first && right.Volume is { } second
+                ? VolumeComparison.Compare(first, second)
+                : throw new InvalidDataException("An image no longer has its volume.");
+        }));
+
+        if (comparison is null) { return; }
+        string same = $"{comparison.Same:N0} {(comparison.Same == 1 ? "file is" : "files are")} the same.{(comparison.Limit is null ? "" : $" {comparison.Limit}")}";
+        if (comparison.IsSame)
+        {
+            Notify($"Nothing differs between {left.Title} and {right.Title}. {same}", "info");
+            return;
+        }
+
+        List<QuickPickItem<FileDifference>> items =
+        [
+            .. comparison.Files.Select(file => new QuickPickItem<FileDifference>
+            {
+                Label = file.Path,
+                Detail = Described(file),
+                Wraps = true,
+                Value = file
+            }),
+            .. comparison.Rest.Select(text => new QuickPickItem<FileDifference>
+            {
+                Label = "Besides the files",
+                Detail = text,
+                Wraps = true
+            })
+        ];
+
+        string title = $"First {left.Title}, Second {right.Title}: {items.Count:N0} {(items.Count == 1 ? "Difference" : "Differences")}";
+        QuickPickItem<FileDifference>? picked = await QuickPick.Show(_overlay, items, title, $"Select a file to show it in both panes. {same}");
+        if (picked?.Value is { } chosen)
+        {
+            await Reveal(_left, left, chosen.First);
+            await Reveal(_right, right, chosen.Second);
+        }
+
+        _active.FocusList();
+
+        static string Described(FileDifference file) => file.Kind switch
+        {
+            FileDifferenceKind.OnlyFirst => $"Only on the first. {file.Text}",
+            FileDifferenceKind.OnlySecond => $"Only on the second. {file.Text}",
+            _ => file.Text
+        };
+    }
+
+    private static ImageLocation? OnVolume(MediaPane pane) => pane.Location is ImageLocation on && on.Number is not null ? on : null;
+
+    // Shows a file's directory in a pane, with the file selected.
+    private static async Task Reveal(MediaPane pane, ImageLocation on, MediaFile? file)
+    {
+        if (file is null) { return; }
+
+        // A slash can be part of a name too, as in LDOS's.
+        int slash = file.Path.LastIndexOf($"/{file.Name}", StringComparison.Ordinal);
+        string directory = slash < 0 ? "" : file.Path[..slash];
+        if ((pane.Location as ImageLocation)?.Directory != directory)
+        {
+            pane.Go(new ImageLocation(on.Image, on.Number, directory), file.Name);
+            await pane.Settled;
+        }
+
+        pane.SelectFile(file.Path);
+    }
+
     private static string Losses(IReadOnlyList<string> losses) => losses switch
     {
         [] => "Keeps all the data.",
@@ -1847,6 +1931,11 @@ internal sealed class MediaWindow : Window
             }
 
             menu.Add(rescue);
+        }
+
+        if (OnVolume(_left) is not null && OnVolume(_right) is not null)
+        {
+            menu.Add([new(Icon: null, "Compare the Two Panes…", () => _ = ComparePanes())]);
         }
 
         bool files = selected.Count != 0 && selected.All(each => each.File is not null);

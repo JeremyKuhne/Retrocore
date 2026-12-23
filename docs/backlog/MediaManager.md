@@ -1,6 +1,6 @@
 # Backlog: the media manager
 
-Status: **approved 2026-12-21; phases 1 to 6 built, and of phase 7 the checks, repairs and deleted file recovery.**
+Status: **approved 2026-12-21; phases 1 to 6 built, and of phase 7 all but TRSDOS 1.3 and 2.3 and NEWDOS/80.**
 Phase 1's listings are checked against the directory commands of the emulated DOS 3.3, ProDOS, SOS (Business BASIC), Apple
 Pascal, LDOS, TRSDOS 6, LS-DOS, Color Computer, Commodore 4040, Acorn DFS, and the SoftCard's, Altair's and Kaypro II's
 CP/M; the Portable Disk Drive's is still to check. Of phase 3, files change from the command line and, with undo and

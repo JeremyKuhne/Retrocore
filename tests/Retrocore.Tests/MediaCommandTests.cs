@@ -115,6 +115,22 @@ public class MediaCommandTests
     }
 
     /// <summary>
+    ///  <c>compare</c> lists what differs between two images, and ends with 1 when anything does.
+    /// </summary>
+    [TestMethod]
+    public void ComparesTwoImages()
+    {
+        string disk = Write("games.dsk", MediaVolumeTests.Dos());
+        string other = Write("other.dsk", MediaVolumeTests.Dos());
+        Run(0, "compare", disk, other).Should().StartWith("First:  games.dsk, DOS 3.3").And.Contain("Second: other.dsk").And.EndWith("the same.\n");
+        string name = ((IEditableVolume)MediaRecognizer.Read(MediaVolumeTests.Dos(), ".dsk")[0].Volumes[0]).List().First(file => !file.Locked).Path;
+        Run(0, "rm", other, name);
+        Run(1, "compare", disk, other).Should().Contain($"only first   {name}  ");
+        Run(1, "compare", other, disk).Should().Contain($"only second  {name}  ");
+        Run(1, "compare", disk, Write("work.ssd", MediaExplorerFixtures.Ssd())).Should().Contain("only their files are compared");
+    }
+
+    /// <summary>
     ///  A tape's files are shown with their times, and put in another order.
     /// </summary>
     [TestMethod]

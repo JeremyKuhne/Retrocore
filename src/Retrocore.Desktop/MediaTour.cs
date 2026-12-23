@@ -703,8 +703,27 @@ internal static class MediaTour
         Expect(ImageEdits.Find(other)?.Bytes.SequenceEqual(image) == true, "the disk is as it was before the file was deleted");
         Expect(pane.IsKeyboardFocusWithin, "the keyboard goes back to the files after a recovery");
         await window.Undo();
+
+        // Compares it with the disk before, in the other pane, and shows what differs.
+        MediaPane beside = pane == window.Left ? window.Right : window.Left;
+        MediaLocation before = beside.Location ?? throw new TourCheckException("Expected a place in the other pane.");
+        string old = Path.Join(disks, "before.dsk");
+        File.WriteAllBytes(old, Read(image).Write("LETTER", new byte[601], overwrite: true));
+        beside.Go(MediaLocation.Of(old));
+        await Settle(window);
+        Task compare = window.ComparePanes();
+        await shot("m04k-compare");
+        Press(window, Key.Enter);
+        await compare;
+        await shot("m04l-compared");
+        Expect(IsLetter(pane) && IsLetter(beside), "the file that differs is selected in both panes");
+        Expect(pane.IsKeyboardFocusWithin, "the keyboard goes back to the files after a comparison");
+        beside.Go(before);
+        await Settle(window);
         Press(window, Key.W, KeyModifiers.Control);
         await Settle(window);
+
+        static bool IsLetter(MediaPane pane) => pane.Selected.Count == 1 && pane.Selected[0].Name == "LETTER";
 
         static IEditableVolume Read(byte[] image) => (IEditableVolume)MediaRecognizer.Read(image, ".dsk")[0].Volumes[0];
     }

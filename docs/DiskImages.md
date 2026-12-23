@@ -33,6 +33,7 @@ Copied MAZE, 300 bytes, to files/MAZE#062000.
 | `media repair <image> <number>` | Repairs one of those, and checks again |
 | `media deleted <image>` | Lists the deleted files that are still whole, numbered; see [Recovering deleted files](#recovering-deleted-files) |
 | `media recover <image> <number> [name]` | Puts one of those back |
+| `media compare <image> <other image>` | Lists what differs between two images; see [Comparing two images](#comparing-two-images) |
 | `media find <text> <image or folder>...` | Finds files by name, in images and in folders of them |
 
 A Macintosh's disk is a DiskCopy 4.2 image, its raw sectors, or a SCSI hard disk's blocks with their partitions. Its
@@ -477,10 +478,10 @@ What deleting leaves differs, so this works on:
 
 Other systems' disks are not searched, and some have nothing left to go by: Disk BASIC on a Color Computer clears the
 list of a deleted file's granules, and Apple Pascal closes up its directory. An empty file is not listed. A file can
-also have a doubt, which is shown with it: another deleted file had some of the same sectors, so one was written over the
-other; a CP/M file may have gone on past what is left, or its entries may be from two files with its name; or a file's
-list of blocks on a large ProDOS volume can be read in two ways, as ProDOS exchanges the halves of a deleted file's list
-and SOS does not. Look at such a file before you rely on it.
+also have a doubt, which is shown with it: another deleted file had some of the same sectors, so one was written over
+the other; a CP/M file may have gone on past what is left, or its entries may be from two files with its name; or a
+file's list of blocks on a large ProDOS volume can be read in two ways, as ProDOS exchanges the halves of a deleted
+file's list and SOS does not. Look at such a file before you rely on it.
 
 ```text
 > retrocore media deleted silentype.dsk
@@ -490,6 +491,30 @@ SOS "SITYPE", 126 of 280 blocks free
 3. SOS.DRIVER  SYSTEM, 36 blocks, 17,920 bytes
 > retrocore media recover silentype.dsk 1
 Recovered: SOS.KERNEL.
+```
+
+### Comparing two images
+
+`media compare`, or **Compare the Two Panes…** in a row's menu in the media window, lists what differs between two
+volumes: the files that only one has, that are not the same on both, or that only have another name. Picking a file in
+the window shows it in both panes. `media compare` ends with the exit code 1 when anything differs, and `--volume` is the
+number of the volume in both images.
+
+Files are compared as they read, so their places on the disk do not matter, and disks of two systems can be compared.
+A name is the same in any case, and as either system writes it: LDOS's `READ/TXT` is CP/M's `READ.TXT`. Types and
+locks are compared only between disks of one system. Dates are not compared, nor are the directories that LDOS and the
+Alto list as files, and of a Macintosh file's resource fork only the length is. Between two disks of one system and
+size that have a [map](#the-disk-map), the sectors that differ are counted too: the system's, the directory's, free
+ones, and those of files that read the same, such as what is after a file's end.
+
+```text
+> retrocore media compare work.dsk old.dsk
+First:  work.dsk, DOS 3.3 volume 254, 459 of 560 sectors free
+Second: old.dsk, DOS 3.3 volume 254, 462 of 560 sectors free
+changed      LETTER  3 of its 600 bytes differ, the first at $0021.
+only first   NOTES  T, 5 sectors.
+2 sectors of the directory differ: the first is track 17, sector 0.
+4 files are the same.
 ```
 
 ## What reads

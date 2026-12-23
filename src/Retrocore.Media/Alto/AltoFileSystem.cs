@@ -37,8 +37,15 @@ internal sealed class AltoFileSystem
     /// </summary>
     internal const int LongestName = 38;
 
-    private const string DirectoryName = "SysDir";
-    private const string DescriptorName = "DiskDescriptor";
+    /// <summary>
+    ///  The name of the main directory, which is a file.
+    /// </summary>
+    internal const string DirectoryName = "SysDir";
+
+    /// <summary>
+    ///  The name of the file that says which pages are free.
+    /// </summary>
+    internal const string DescriptorName = "DiskDescriptor";
     private const int DirectoryLeader = 1;
 
     // A leader page's words.

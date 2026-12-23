@@ -70,6 +70,7 @@ internal static class MediaCommand
                retrocore media repair <image> <number> [--volume <number>]
                retrocore media deleted <image> [--volume <number>]
                retrocore media recover <image> <number> [name] [--volume <number>]
+               retrocore media compare <image> <other image> [--volume <number>]
                retrocore media find <text> <image or folder>... [--contents] [--json]
                retrocore media put <image> <file> [name] [--text] [--type <type>] [--address <address>] [--volume <number>] [--overwrite]
                retrocore media rm <image> <name> [--volume <number>]
@@ -209,6 +210,8 @@ internal static class MediaCommand
                     return Recover(image, file, name: null, number, output, error);
                 case ["recover", string image, string file, string name] when !all && !overwrite && !json:
                     return Recover(image, file, name, number, output, error);
+                case ["compare", string image, string other] when !all && !overwrite && !json:
+                    return Compare(image, other, number, output);
                 case ["info", string image] when !all && !overwrite && number is null:
                     return Info(image, json, output);
                 case ["ls", string image] when !all && !overwrite:
@@ -726,6 +729,33 @@ internal static class MediaCommand
         }
 
         return faults.Count == 0 ? 0 : 1;
+    }
+
+    private static int Compare(string image, string other, int? number, TextWriter output)
+    {
+        (IMediaVolume first, _) = Open(image, number);
+        (IMediaVolume second, _) = Open(other, number);
+        (string from, string to) = (Path.GetFileName(image), Path.GetFileName(other));
+        if (from == to) { (from, to) = (image, other); }
+        output.WriteLine($"First:  {from}, {Describe(first)}");
+        output.WriteLine($"Second: {to}, {Describe(second)}");
+        VolumeComparison comparison = VolumeComparison.Compare(first, second);
+        foreach (FileDifference file in comparison.Files)
+        {
+            string kind = file.Kind switch
+            {
+                FileDifferenceKind.OnlyFirst => "only first",
+                FileDifferenceKind.OnlySecond => "only second",
+                FileDifferenceKind.Renamed => "renamed",
+                _ => "changed"
+            };
+
+            output.WriteLine($"{kind,-13}{Printable(file.Path)}  {Printable(file.Text)}");
+        }
+
+        foreach (string text in comparison.Rest) { output.WriteLine(Printable(text)); }
+        output.WriteLine($"{comparison.Same:N0} {(comparison.Same == 1 ? "file is" : "files are")} the same.{(comparison.Limit is null ? "" : $" {comparison.Limit}")}");
+        return comparison.IsSame ? 0 : 1;
     }
 
     // Repairs what check numbered, and checks again, as what is left has other numbers.

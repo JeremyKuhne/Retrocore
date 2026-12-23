@@ -67,6 +67,9 @@ internal sealed class AltoVolume : FlatFiles
     internal string Pack => _files.IsModel44 ? "Diablo 44" : "Diablo 31";
 
     /// <inheritdoc/>
+    public override bool IsOwnDirectory(string path) => path is AltoFileSystem.DirectoryName or AltoFileSystem.DescriptorName;
+
+    /// <inheritdoc/>
     protected override NameRule Names => s_names;
 
     /// <inheritdoc/>

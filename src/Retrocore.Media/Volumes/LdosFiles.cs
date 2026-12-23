@@ -106,6 +106,9 @@ internal sealed class LdosFiles(
     }
 
     /// <inheritdoc/>
+    public override bool IsOwnDirectory(string path) => path == "DIR/SYS";
+
+    /// <inheritdoc/>
     public override SectorMap Map()
     {
         SectorMapBuilder map = new(Shape.Count);

@@ -1,9 +1,9 @@
 ; retrocore: style=strict
 ;; TOS 1.04 ($FC0000-$FEFFFF)
 ;;
-;; The operating system of the ST, the Mega ST and the STacy, from 1989, in 192 KB of ROM. The source has its first
-;; three parts so far, up to $FD3B34: the BIOS with the XBIOS, GEMDOS, and the VDI. The AES and the Desktop come after
-;; them.
+;; The operating system of the ST, the Mega ST and the STacy, from 1989, in 192 KB of ROM. The source goes to
+;; $FDCE10 so far: the BIOS with the XBIOS, GEMDOS, the VDI, and of GEM's upper part the AES's start, what it draws
+;; with, and the Desktop. The rest of the AES comes after them.
 ;;
 ;; <Restart> sets up the hardware and finds out how much memory there is, unless it is a reset that has left all that as
 ;; it was. Then <SetUpSystem> prepares the system's variables, the ports and the drives, runs what a cartridge or a boot
@@ -22,6 +22,16 @@
 ;;
 ;; The VDI has two sets of routines that draw, one with the blitter and one without it, and <SetBlitterUse> chooses. Its
 ;; functions are compiled C and its drawing is assembly, and they share the variables below and above <ScreenPlanes>.
+;;
+;; <StartGem> starts the AES with its processes: the main program, which is the Desktop or a program that it has
+;; started, the AES's own screen manager, and one for each accessory. They change only where one of them waits or calls
+;; the AES, so the Desktop's calls (Tos.DesktopCalls.asm) let the others run as a program's trap does. <RunDesktop> is
+;; the Desktop. What it shows, icons and windows, is one tree of objects, and what it works with is in one block of
+;; memory, <DesktopData>.
+;;
+;; The AES and the Desktop are compiled C too, whose calls are single words: <LineFVector>'s routine takes the
+;; instructions $F000 to $FFFF, of which the even ones call a routine through a table (<CallGem>), and the odd ones take
+;; back registers and return (<ReturnGem>).
 ;;
 ;; The BIOS is in part assembly, which keeps 0 in A5 to reach the system's variables with short operands, and in part
 ;; compiled C, as is nearly all of GEMDOS. The C's routines have their arguments on the stack, the last one often in
@@ -42,6 +52,7 @@
 .include "Tos.Types.asm"
 .include "Tos.Memory.asm"
 .include "Tos.Later.asm"
+.include "Tos.GemCalls.asm"
 
 .org $FC0000
 
@@ -82,3 +93,18 @@
 .include "Tos.PlainCopy.asm"
 .include "Tos.PlainShapes.asm"
 .include "Tos.PlainText.asm"
+
+; The AES and the Desktop.
+.include "Tos.AesStart.asm"
+.include "Tos.Graphics.asm"
+.include "Tos.DesktopSettings.asm"
+.include "Tos.DesktopIcons.asm"
+.include "Tos.DesktopFiles.asm"
+.include "Tos.DesktopCalls.asm"
+.include "Tos.DesktopDialogs.asm"
+.include "Tos.DesktopFolders.asm"
+.include "Tos.DesktopActions.asm"
+.include "Tos.DesktopOpen.asm"
+.include "Tos.DesktopRainbow.asm"
+.include "Tos.Desktop.asm"
+.include "Tos.DesktopWindows.asm"

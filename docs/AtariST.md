@@ -222,5 +222,5 @@ source of Atari's program there,
 [`IntelligentKeyboard.asm`](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), which says how it works,
 what it keeps where in its RAM, and where it differs from Atari's description of its commands. With the boot ROM it
 shows the source of that too, [`BootRom.asm`](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm). With TOS 1.04 it
-shows the source of its BIOS, GEMDOS and VDI, [`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm); the AES and
-the Desktop are a disassembly.
+shows the source of its BIOS, GEMDOS, VDI, the AES's start and drawing, and the Desktop,
+[`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm); the rest of the AES is a disassembly.

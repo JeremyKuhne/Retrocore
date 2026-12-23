@@ -868,7 +868,7 @@
         ENTRY = $C
         PLACE = $10
     .endenum
-    ; D6: the next. D7: the index.
+    ; D6: the next one. D7: the index.
     link a6,#Frame::LOCALS
     movem.l d5-d7/a4-a5,-[a7]
     movea.l [Frame::DIRECTORY,a6],a0

@@ -1091,7 +1091,7 @@
         FILE = 8
         GROWS = $C
     .endenum
-    ; D3: the clusters. D4: the candidate. D5: the next. D6: the cluster. D7: the tries.
+    ; D3: the clusters. D4: the candidate. D5: the next one. D6: the cluster. D7: the tries.
     link a6,#0
     movem.l d2-d7/a4-a5,-[a7]
     movea.l [Frame::FILE,a6],a5

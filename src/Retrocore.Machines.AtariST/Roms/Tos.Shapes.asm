@@ -350,7 +350,7 @@
         HALF_HEIGHT = -4
         HALF_WIDTH = -2
     .endenum
-    ; D6: the to. D7: the from.
+    ; D6: the place to write to. D7: the place to read from.
     link a6,#Frame::LOCALS
     movem.l d5-d7/a4-a5,-[a7]
 

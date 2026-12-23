@@ -147,15 +147,18 @@ internal sealed partial class BcplListingReader
     }
 
     // The parameters of a procedure that begins on a line, after others there. Their list can go on after the line.
-    private string[] Parameters(int line, int before)
+    private string?[] Parameters(int line, int before)
     {
         const int MostLines = 20;
         string header = string.Join(' ', _code.Skip(line).Take(MostLines));
         return Parameter().Matches(header).ElementAtOrDefault(before) is { } list && list.Index < _code[line].Length
-            ? [.. list.Groups["names"].Value.Split(',', ';').Select(name => name.Trim()).TakeWhile(IsName)]
+            ? [.. list.Groups["names"].Value.Split(',', ';').Select(name => name.Trim()).TakeWhile(IsName).Select(Named)]
             : [];
 
         static bool IsName(string name) => name.Length != 0 && name.All(char.IsAsciiLetterOrDigit);
+
+        // A parameter can be nil, which has a place and no name.
+        static string? Named(string name) => name.Equals("nil", StringComparison.OrdinalIgnoreCase) ? null : name;
     }
 
     private void AddBlocks(string listing)

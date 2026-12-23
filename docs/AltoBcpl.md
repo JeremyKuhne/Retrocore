@@ -135,7 +135,7 @@ hexadecimal and as a signed number.
 - A procedure has its variables from its first statement on. A condition on a parameter goes there, not on the
   procedure's own line or name, where the stack frame is still the caller's.
 - The compiler doesn't say where a block ends, so a variable stays until another takes its place in the stack frame. One
-  that begins with `nil` is there after its first use by name.
+  that begins with `nil` is there after the first line that reads or sets it, for which `lv x` doesn't count.
 - A register's name, such as `PC`, is the register's.
 
 A function breakpoint takes the name of a procedure or a label of the program's, the [call stack](Breakpoints.md)

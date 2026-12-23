@@ -11,11 +11,11 @@ namespace Retrocore.Debug;
 ///  The first and the last word of each part of its code, from 1: a procedure inside it comes between two. The first
 ///  part begins after the call of the runtime that makes its stack frame, and until then AC2 has the caller's.
 /// </param>
-/// <param name="Parameters">The parameters, which are in the frame from its fifth word on.</param>
+/// <param name="Parameters">The parameters, in the frame from its fifth word on, null for one without a name.</param>
 /// <param name="Uses">Where the code uses the frame, in order.</param>
 internal sealed record BcplProcedure(
     IReadOnlyList<(int First, int Last)> Parts,
-    IReadOnlyList<string> Parameters,
+    IReadOnlyList<string?> Parameters,
     IReadOnlyList<BcplUse> Uses)
 {
     private const int FirstParameter = 4;
@@ -37,7 +37,7 @@ internal sealed record BcplProcedure(
     {
         if (!Parts.Any(part => word >= part.First && word <= part.Last)) { return []; }
         SortedDictionary<int, BcplUse> frame = [];
-        foreach ((int index, string name) in Parameters.Index())
+        foreach ((int index, string? name) in Parameters.Index())
         {
             frame[FirstParameter + index] = new(0, name, FirstParameter + index);
         }

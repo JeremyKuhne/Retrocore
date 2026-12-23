@@ -211,13 +211,9 @@ public class BcplCommandTests
         Value("sum", frames[1]).Should().Be("$0005 (5)");
         Value("c + a", frames[0]).Should().Be("$F (15)");
         Value("a - 6 & $FFFF", frames[0]).Should().Be("$FFFF (65535)");
-        JsonObject watched = new()
-        {
-            ["name"] = "sum",
-            ["frameId"] = frames[1]
-        };
-
-        client.Request("dataBreakpointInfo", watched).String("dataId").Should().EndWith(":2");
+        Watched("sum", frames[1]).Should().EndWith(":2");
+        Watched("[sum * 2].w", frames[1]).Should().Be("mem:000A:2");
+        Watched("[$0400]", 40000).Should().Be("mem:0400:1", "a frame that isn't a CPU's has no variables");
         Go("stepOut", "step");
         Place().Should().Be((main, 9));
         Go("next", "step");
@@ -260,6 +256,17 @@ public class BcplCommandTests
                 new() { ["variablesReference"] = scope.Int("variablesReference") });
 
             return Items(variables, "variables").Select(variable => $"{variable.String("name")} = {variable.String("value")}");
+        }
+
+        string? Watched(string name, int frame)
+        {
+            JsonObject arguments = new()
+            {
+                ["name"] = name,
+                ["frameId"] = frame
+            };
+
+            return client.Request("dataBreakpointInfo", arguments).String("dataId");
         }
 
         string? Value(string expression, int frame) =>

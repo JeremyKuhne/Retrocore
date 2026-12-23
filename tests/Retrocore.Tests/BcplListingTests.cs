@@ -978,7 +978,7 @@ public class BcplListingTests
         string[] source =
         [
             "let Main(a,  // The first.",
-            "  p; numargs n) be",
+            "  p, nil; numargs n) be",
             "[",
             "  @p = 5",
             "  let x = a",

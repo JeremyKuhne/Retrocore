@@ -10,10 +10,14 @@ namespace Retrocore.Debug;
 // The local variables of a CPU's frames, where the program's debug information has them.
 internal sealed partial class DebugSession
 {
+    // None for a frame that isn't a CPU's, or that is no longer there.
     private IReadOnlyList<DebugLocal> LocalsOf(int frameId)
     {
         (int thread, int index) = FrameIndex(frameId);
-        return LocalsAt(ThreadProcessor(thread), DisplayOf(thread)[index].Pc, FrameRegisters(frameId));
+        DisplayFrame[] frames = DisplayOf(thread);
+        return index >= 0 && index < frames.Length
+            ? LocalsAt(ThreadProcessor(thread), frames[index].Pc, FrameRegisters(frameId))
+            : [];
     }
 
     // The variables of the code a CPU is at, for a breakpoint's condition or message.
@@ -26,10 +30,10 @@ internal sealed partial class DebugSession
     // The variable an expression names, unless a register has the name, or null.
     private DebugLocal? LocalNamed(int frameId, string name)
     {
-        if (FrameProcessor(frameId).Registers.Value(FrameRegisters(frameId), name) is not null) { return null; }
         foreach (DebugLocal local in LocalsOf(frameId))
         {
-            if (local.Name == name) { return local; }
+            if (local.Name != name) { continue; }
+            return FrameProcessor(frameId).Registers.Value(FrameRegisters(frameId), name) is null ? local : null;
         }
 
         return null;

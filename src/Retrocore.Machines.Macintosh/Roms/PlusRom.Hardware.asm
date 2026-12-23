@@ -22,6 +22,18 @@ ViaBase = $EFE1FE
     ;; Which lines of port A the VIA drives, a 1 for each.
     ;; Also: vDirA (INSIDEMAC3)
     DIRECTION_A = $0600
+    ;; Timer 1's count, the low byte.
+    ;; Also: vT1C (INSIDEMAC3)
+    TIMER_1_LOW = $0800
+    ;; Timer 1's count, the high byte. Writing it starts the timer.
+    ;; Also: vT1CH (INSIDEMAC3)
+    TIMER_1_HIGH = $0A00
+    ;; Timer 2's count, the low byte. What is written waits until the high byte is written.
+    ;; Also: vT2C (INSIDEMAC3)
+    TIMER_2_LOW = $1000
+    ;; Timer 2's count, the high byte. Writing it starts the timer.
+    ;; Also: vT2CH (INSIDEMAC3)
+    TIMER_2_HIGH = $1200
     ;; The shift register, which has the keyboard's data.
     ;; Also: vSR (INSIDEMAC3)
     SHIFT = $1400
@@ -93,6 +105,9 @@ ViaBase = $EFE1FE
     OUTPUTS = $87
 .endenum
 
+;; The bit of the VIA's interrupt flags and enables that timer 2 sets when it has counted down.
+TIMER_2_BIT = 5
+
 ;; The bit of the VIA's interrupt flags and enables that the screen's vertical blanking sets, once a frame.
 VERTICAL_BLANKING_BIT = 1
 
@@ -105,9 +120,42 @@ IwmBase = $DFE1FF
 
 ;; The IWM's lines, as offsets from <IwmBase>.
 .enum Iwm
+    ;; Turns CA0 off, the first of the three lines that choose what the drive answers or does (<DriveLine>).
+    ;; Also: ph0L (INSIDEMAC3)
+    CA0_OFF = 0
+    ;; Turns CA0 on.
+    ;; Also: ph0H (INSIDEMAC3)
+    CA0_ON = $0200
+    ;; Turns CA1 off.
+    ;; Also: ph1L (INSIDEMAC3)
+    CA1_OFF = $0400
+    ;; Turns CA1 on.
+    ;; Also: ph1H (INSIDEMAC3)
+    CA1_ON = $0600
+    ;; Turns CA2 off.
+    ;; Also: ph2L (INSIDEMAC3)
+    CA2_OFF = $0800
+    ;; Turns CA2 on.
+    ;; Also: ph2H (INSIDEMAC3)
+    CA2_ON = $0A00
+    ;; Turns LSTRB off.
+    ;; Also: ph3L (INSIDEMAC3)
+    STROBE_OFF = $0C00
+    ;; Turns LSTRB on, which has the drive do what the lines say (<DriveCommand>).
+    ;; Also: ph3H (INSIDEMAC3)
+    STROBE_ON = $0E00
     ;; Turns the drive's motor off.
     ;; Also: mtrOff (INSIDEMAC3)
     MOTOR_OFF = $1000
+    ;; Turns the drive on, so that it answers.
+    ;; Also: mtrOn (INSIDEMAC3)
+    DRIVE_ON = $1200
+    ;; Chooses the internal drive.
+    ;; Also: intDrive (INSIDEMAC3)
+    INTERNAL = $1400
+    ;; Chooses the external drives.
+    ;; Also: extDrive (INSIDEMAC3)
+    EXTERNAL = $1600
     ;; Turns Q6 off.
     ;; Also: q6L (INSIDEMAC3)
     Q6_OFF = $1800

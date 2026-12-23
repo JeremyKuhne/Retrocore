@@ -15,17 +15,31 @@ StackLow = $0110
 ;; high byte, which has flags (<DebuggerFlag>).
 Debugger = $0120
 
+;; Where the disk's driver goes on, when it has waited or its work with the drive is done.
+DiskResume = $0124
+
 ;; Nonzero while the disk driver reads to compare with memory: a byte. The startup clears the long here.
 ComparingRead = $012C
 
 ;; Not 0 to have <LoadSeg> call the debugger before the segment's routine runs: a byte.
 BreakOnLoad = $012D
 
+;; The address of the disk driver's variables, a <DiskVariable>.
+DiskVariables = $0134
+
 ;; The last speed the disk driver set for a 400K drive, or -1 for none: a word.
 LastDriveSpeed = $0138
 
+;; What the stack pointer is when the bytes that the disk's driver took from serial port A meanwhile are off the stack.
+PolledBytesEnd = $013A
+
 ;; A routine the disk driver calls, or 0 for none.
 DiskHook = $013E
+
+;; The disk driver's last error: a word. <GoToTrackNow> and the like wait here until a routine is done, and formatting a disk
+;; keeps its results here.
+;; Also: DskErr (INSIDEMAC2)
+DriverError = $0142
 
 ;; The memory that the event queue's entries are in.
 EventBuffer = $0146
@@ -39,6 +53,10 @@ SystemVersion = $015A
 ;; Bit 7 is clear while the windows that a system error's alert was over have yet to be drawn again, which the event
 ;; manager does: a byte.
 AlertUncovered = $015D
+
+;; Bit 7 of this byte is clear if the disk's driver is to let interrupts through more often between sectors. The driver sets
+;; it whenever it has looked at it.
+DiskPauses = $015F
 
 ;; The tick the mouse's button last went up or down at.
 MouseButtonTicks = $016E
@@ -82,8 +100,74 @@ KeyboardTask = $021A
 ;; cleared each second to have <FlashAlarm> look, and bits 1 and 0 are clear when the alarm has gone off.
 AlarmState = $021F
 
+;; The routine that measures the speed of a drive, <MeasureSpeed>.
+;; Also: JFigTrkSpeed (INSIDEMAC2)
+MeasureSpeedVector = $0222
+
+;; The routine that reads and writes disks, <TransferDisk>.
+;; Also: JDiskPrime (INSIDEMAC2)
+TransferVector = $0226
+
+;; The routine that reads a sector's address, <FindAddress>.
+;; Also: JRdAddr (INSIDEMAC2)
+FindAddressVector = $022A
+
+;; The routine that reads a sector's data, <ReadSectorData>.
+;; Also: JRdData (INSIDEMAC2)
+ReadSectorVector = $022E
+
+;; The routine that writes a sector's data, <WriteSectorData>.
+;; Also: JWrData (INSIDEMAC2)
+WriteSectorVector = $0232
+
+;; The routine that moves the heads to a track, <MoveHeads>.
+;; Also: JSeek (INSIDEMAC2)
+SeekVector = $0236
+
+;; The routine that gets ready to take the serial port's bytes, <PreparePolling>.
+;; Also: JSetUpPoll (INSIDEMAC2)
+PreparePollingVector = $023A
+
+;; The routine that moves the heads to track 0, <FindTrack0>.
+;; Also: JRecal (INSIDEMAC2)
+FindTrack0Vector = $023E
+
+;; The routine for the disk driver's control calls, <ControlDisk>.
+;; Also: JControl (INSIDEMAC2)
+DiskControlVector = $0242
+
+;; The routine that has the disk's driver wait, <WaitWithTimer>.
+;; Also: JWakeUp (INSIDEMAC2)
+DiskWaitVector = $0246
+
+;; The routine that reads or writes a track's sectors, <TransferTrack>.
+;; Also: JReSeek (INSIDEMAC2)
+TransferTrackVector = $024A
+
+;; The routine that finds a drive's speeds, <FindSpeeds>.
+;; Also: JMakeSpdTbl (INSIDEMAC2)
+FindSpeedsVector = $024E
+
+;; The routine that sets a drive's lines, <SetDriveLine>.
+;; Also: JAdrDisk (INSIDEMAC2)
+DriveLineVector = $0252
+
+;; The routine that sets a drive's speed for a track, <SetTrackSpeed>.
+;; Also: JSetSpeed (INSIDEMAC2)
+TrackSpeedVector = $0256
+
+;; The address of <NibbleTable>.
+;; Also: NiblTbl (INSIDEMAC2)
+NibbleTableAddress = $025A
+
 ;; The events that <FlushEvents> may remove: a word.
 RemovableEvents = $025E
+
+;; The sound driver's task for the vertical blanking, a <Task>: 14 bytes.
+SoundTask = $026A
+
+;; The sound driver's <DeviceEntry>.
+SoundDevice = $027A
 
 ;; Nonzero while the sound driver plays: a byte.
 SoundPlaying = $027E
@@ -113,6 +197,9 @@ SccLinesB = $02CF
 ;; What the keyboard driver posts as the character of a key that has none, or, below 0, to have it post nothing: a
 ;; byte. It is $FF from the start, and the driver sets it to that again when it posts such a key.
 NoCharacter = $02F9
+
+;; The number of the sector that the disk's driver works on: a word.
+DiskSector = $02FA
 
 ;; The address of the first of the drive speed's bytes, which are among the sound's words at the end of memory.
 SpeedBytes = $0312
@@ -187,7 +274,7 @@ DiskCallStack = $036E
 WorkingDirectories = $0372
 
 ;; The File Manager's flags: a byte. Bit 6 is set to have no call search <SearchPath>, and bit 5 for the call that runs.
-;; Bit 7 is for <TransferBlocks>, bit 1 is set while a call is about a directory and not a file, and bit 0 for
+;; Bit 7 is for <TransferDisk>, bit 1 is set while a call is about a directory and not a file, and bit 0 for
 ;; <GetCatInfo>, which tells about directories too.
 FileFlags = $0376
 
@@ -432,6 +519,19 @@ StartupDriver = $0B34
 ;; A5 and A6 while an 'INIT' resource runs: 8 bytes.
 StartupRegisters = $0B36
 
+;; Whether the VIA's timer 1, which makes the square wave, is stopped: a byte. 0 while it runs, $FF when the sound driver
+;; has stopped it, and else, with the top bit clear, the driver leaves it to the program that has set this.
+SoundTimerStopped = $0B3F
+
+;; The routine that selects a drive, <ChooseDrive>.
+SelectDriveVector = $0B40
+
+;; The routine that sends a command to a Hard Disk 20, <SendCommandToDisk>.
+SendToDiskVector = $0B44
+
+;; The routine that resets a Hard Disk 20, <ResetHardDisk>.
+ResetDiskVector = $0B48
+
 ;; The width added to each space when the fonts' widths were last looked up, or -1 to have them looked up again.
 LastExtraSpace = $0B4C
 
@@ -544,7 +644,7 @@ WriteBlocksVector = $0718
 ;; Where <SystemTable> has <ReadBlocks>.
 ReadBlocksVector = $071C
 
-;; Where <SystemTable> has <TransferBlocks>.
+;; Where <SystemTable> has <TransferDisk>.
 TransferBlocksVector = $0720
 
 ;; Where <SystemTable> has <ReadDiskBlocks>.

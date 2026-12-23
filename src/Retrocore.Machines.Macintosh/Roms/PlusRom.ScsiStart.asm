@@ -62,22 +62,14 @@ SCSI_COMMAND_BYTES = 6
 ;; Of a SCSI command, the bits of its second byte that are the block's highest ones.
 SCSI_BLOCK_BITS = $1F
 
-;; The bytes of the two instructions that tell the SCSI Manager how to read: each is a word and two longs.
-SCSI_INSTRUCTION_BYTES = 20
-
-;; The SCSI Manager's instruction to transfer bytes, and move the address on by as many, a word.
-;; Also: scInc (INSIDEMAC4)
-SCSI_TRANSFER = 1
-
-;; The SCSI Manager's instruction to stop, a word.
-;; Also: scStop (INSIDEMAC4)
-SCSI_STOP = 7
-
 ;; The ticks in which a command has to end.
 SCSI_WAIT_TICKS = 60
 
 ;; The routines of <Traps::SCSIDispatch>.
 .enum ScsiCall
+    ;; Resets the bus.
+    ;; Also: SCSIReset (INSIDEMAC4)
+    RESET = 0
     ;; Waits for the bus and takes it.
     ;; Also: SCSIGet (INSIDEMAC4)
     TAKE = 1
@@ -93,6 +85,20 @@ SCSI_WAIT_TICKS = 60
     ;; Reads, as instructions tell.
     ;; Also: SCSIRead (INSIDEMAC4)
     READ = 5
+    ;; Writes, as instructions tell.
+    ;; Also: SCSIWrite (INSIDEMAC4)
+    WRITE = 6
+    ;; Does nothing.
+    INSTALL = 7
+    ;; Reads, and waits only for the first byte of each instruction.
+    ;; Also: SCSIRBlind (INSIDEMAC4)
+    READ_BLIND = 8
+    ;; Writes, and waits only for the first byte of each instruction.
+    ;; Also: SCSIWBlind (INSIDEMAC4)
+    WRITE_BLIND = 9
+    ;; Is to get the chip's state and the bus's lines, but doesn't work.
+    ;; Also: SCSIStat (INSIDEMAC4)
+    STATUS = 10
 .endenum
 
 ;; Loads and starts the driver of each SCSI disk that isn't in <StartedDisks> yet.
@@ -182,7 +188,7 @@ SCSI_WAIT_TICKS = 60
     move.b d2,[a0]+
     clr.b [a0]+
     mulu d2,d4
-    suba.w #SCSI_INSTRUCTION_BYTES,a7
+    suba.w #2 * INSTRUCTION_BYTES,a7
     move.l a7,d6
 
     ; This word gets each call's result.
@@ -203,10 +209,10 @@ SCSI_WAIT_TICKS = 60
     tst.w [a7]
     bne Failed
     movea.l d6,a0
-    move.w #SCSI_TRANSFER,[a0]+
+    move.w #ScsiOperation::TRANSFER,[a0]+
     move.l a2,[a0]+
     move.l d4,[a0]+
-    move.w #SCSI_STOP,[a0]+
+    move.w #ScsiOperation::STOP,[a0]+
     move.l d6,-[a7]
     move.w #ScsiCall::READ,-[a7]
     Trap SCSIDispatch
@@ -220,12 +226,12 @@ SCSI_WAIT_TICKS = 60
     tst.w [a7]
     bne Failed
     addq.l #2,a7
-    adda.w #SCSI_INSTRUCTION_BYTES,a7
+    adda.w #2 * INSTRUCTION_BYTES,a7
     moveq #0,d0
     rts
     Failed:
     addq.l #2,a7
-    adda.w #SCSI_INSTRUCTION_BYTES,a7
+    adda.w #2 * INSTRUCTION_BYTES,a7
     moveq #-1,d0
     rts
 .endproc

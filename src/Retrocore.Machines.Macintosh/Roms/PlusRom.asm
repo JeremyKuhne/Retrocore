@@ -84,6 +84,15 @@
 .include "PlusRom.Desk.asm"
 .include "PlusRom.TextEdit.asm"
 .include "PlusRom.Packages.asm"
+.include "PlusRom.Scsi.asm"
+.include "PlusRom.TimeManager.asm"
+.include "PlusRom.RomMap.asm"
+.include "PlusRom.Printer.asm"
+.include "PlusRom.Sound.asm"
+.include "PlusRom.SonyDriver.asm"
+.include "PlusRom.SonyDrives.asm"
+.include "PlusRom.SonySectors.asm"
+.include "PlusRom.HardDisk20.asm"
 
 ;; Where this source ends so far.
 SourceEnd:

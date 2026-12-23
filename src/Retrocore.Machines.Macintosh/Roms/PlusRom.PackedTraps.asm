@@ -626,9 +626,9 @@ PackedTraps:
     FarRoutine UprString ; $A054
     NoRoutine 2
     NextRoutine UprString, SetAppBaseRoutine ; $A057
-    NextRoutine SetAppBaseRoutine, TrapA058 ; $A058
-    NearRoutine TrapA058, TrapA059 ; $A059
-    NearRoutine TrapA059, TrapA05A ; $A05A
+    NextRoutine SetAppBaseRoutine, InsTimeRoutine ; $A058
+    NearRoutine InsTimeRoutine, RmvTimeRoutine ; $A059
+    NearRoutine RmvTimeRoutine, PrimeTimeRoutine ; $A05A
     NoRoutine 5
     FarRoutine HfsDispatch ; $A060
     FarRoutine MaxBlock ; $A061

@@ -701,6 +701,80 @@ ERROR_NO_DRIVE = -64
 ;; Also: offLinErr (INSIDEMAC3)
 ERROR_NO_DISK = -65
 
+;; The result of a disk call when the disk gives no bytes at all, as one that isn't formatted.
+;; Also: noNybErr (INSIDEMAC3)
+ERROR_BLANK_DISK = -66
+
+;; The result of a disk call when no sector's address is found.
+;; Also: noAdrMkErr (INSIDEMAC3)
+ERROR_NO_ADDRESS = -67
+
+;; The result of a disk call when the disk's bytes aren't those that they are compared with.
+;; Also: dataVerErr (INSIDEMAC3)
+ERROR_COMPARE = -68
+
+;; The result of a disk call when the checksum of a sector's address is wrong.
+;; Also: badCksmErr (INSIDEMAC3)
+ERROR_ADDRESS_SUM = -69
+
+;; The result of a disk call when a sector's address doesn't end as it should.
+;; Also: badBtSlpErr (INSIDEMAC3)
+ERROR_ADDRESS_END = -70
+
+;; The result of a disk call when a sector's data isn't found after its address.
+;; Also: noDtaMkErr (INSIDEMAC3)
+ERROR_NO_DATA = -71
+
+;; The result of a disk call when the checksum of a sector's data is wrong.
+;; Also: badDCksum (INSIDEMAC3)
+ERROR_DATA_SUM = -72
+
+;; The result of a disk call when a sector's data doesn't end as it should.
+;; Also: badDBtSlp (INSIDEMAC3)
+ERROR_DATA_END = -73
+
+;; The result of a disk call when the IWM ran out of bytes while it wrote.
+;; Also: wrUnderrun (INSIDEMAC3)
+ERROR_LATE_WRITE = -74
+
+;; The result of a disk call when the drive's heads don't step.
+;; Also: cantStepErr (INSIDEMAC3)
+ERROR_STEP = -75
+
+;; The result of a disk call when the drive's heads don't get to track 0.
+;; Also: tk0BadErr (INSIDEMAC3)
+ERROR_NO_TRACK_0 = -76
+
+;; The result of a disk call when the IWM doesn't take its mode.
+;; Also: initIWMErr (INSIDEMAC3)
+ERROR_IWM = -77
+
+;; The result of a disk call when a disk has two sides, but its drive one head.
+;; Also: twoSideErr (INSIDEMAC3)
+ERROR_ONE_HEAD = -78
+
+;; The result of a disk call when the drive's speed can't be set right.
+;; Also: spdAdjErr (INSIDEMAC3)
+ERROR_SPEED = -79
+
+;; The result of a disk call when the heads are over another track than they should.
+;; Also: seekErr (INSIDEMAC3)
+ERROR_WRONG_TRACK = -80
+
+;; The result of a disk call when the sector isn't found on its track.
+;; Also: sectNFErr (INSIDEMAC3)
+ERROR_NO_SECTOR = -81
+
+;; The result of a disk call when sector 0 doesn't come first after a track is formatted.
+ERROR_FORMAT_START = -82
+
+;; The result of a disk call when a track's sectors don't fit on it with gaps that are long enough.
+ERROR_FORMAT_GAPS = -83
+
+;; The result of a disk call when a formatted track can't be read.
+;; Also: firstDskErr (INSIDEMAC3)
+ERROR_VERIFY = -84
+
 ;; The system startup information, a startup disk's first two blocks, as offsets.
 .enum Startup
     ;; The mark of a startup disk, <STARTUP_MARK>.

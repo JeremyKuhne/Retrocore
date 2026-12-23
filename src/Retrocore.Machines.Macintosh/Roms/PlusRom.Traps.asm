@@ -99,6 +99,9 @@ DisposPtr = $A01F
 ;; Changes the size of a block that isn't to move.
 SetPtrSize = $A020
 
+;; Gets the length of a block that doesn't move.
+GetPtrSize = $A021
+
 ;; Frees a relocatable block, by its handle.
 DisposHandle = $A023
 
@@ -141,11 +144,17 @@ GetOSEvent = $A031
 ;; Takes events of some kinds out of the queue.
 FlushEvents = $A032
 
+;; Adds a task to the vertical blanking's.
+VInstall = $A033
+
 ;; Takes a task out of the vertical blanking's queue.
 VRemove = $A034
 
 ;; Puts a volume offline: its files stay open, but the disk is no longer in a drive to the File Manager.
 Offline = $A035
+
+;; Writes the settings to the clock chip's memory.
+WriteParam = $A038
 
 ;; Waits a number of ticks.
 Delay = $A03B
@@ -171,6 +180,9 @@ CompactMem = $A04C
 ;; Discards blocks of the heap that may be read again.
 PurgeMem = $A04D
 
+;; Adds a drive to the drives' queue.
+AddDrive = $A04E
+
 ;; Goes over the drivers in RAM again, after a heap has been made afresh.
 RDrvrInstall = $A04F
 
@@ -188,6 +200,15 @@ UprString = $A054
 
 ;; Sets where the application's heap starts, after the system's.
 SetAppBase = $A057
+
+;; Adds a task to the Time Manager's.
+InsTime = $A058
+
+;; Takes a task from the Time Manager's.
+RmvTime = $A059
+
+;; Has a Time Manager's task run after some milliseconds.
+PrimeTime = $A05A
 
 ;; Calls the hierarchical file system's routines, by a number.
 HFSDispatch = $A060
@@ -642,6 +663,12 @@ DrawControls = $A969
 ;; Finds which control of a window a point is in.
 FindControl = $A96C
 
+;; Takes an entry from a queue.
+Dequeue = $A96E
+
+;; Puts an entry at the end of a queue.
+Enqueue = $A96F
+
 ;; Gets the next event.
 GetNextEvent = $A970
 
@@ -753,11 +780,17 @@ CloseDeskAcc = $A9B7
 ;; Gets a pattern from a resource.
 GetPattern = $A9B8
 
+;; Gets a string from a resource.
+GetString = $A9BA
+
 ;; Gets an icon from a resource.
 GetIcon = $A9BB
 
 ;; Makes a control from a resource.
 GetNewControl = $A9BE
+
+;; Finds a resource's entry in its map.
+RsrcMapEntry = $A9C5
 
 ;; Beeps.
 SysBeep = $A9C8
@@ -821,6 +854,9 @@ PtrToHand = $A9E3
 
 ;; Finds all the packages, but doesn't load them.
 InitAllPacks = $A9E6
+
+;; Calls the floating-point package, PACK 4.
+FP68K = $A9EB
 
 ;; Adds bytes to the end of a relocatable block.
 PtrAndHand = $A9EF

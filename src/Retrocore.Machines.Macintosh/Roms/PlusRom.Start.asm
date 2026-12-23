@@ -197,7 +197,7 @@ RomHeader:
     bra.w RepeatSelfTest
 
     ; Where the ROM's resources are, from its start.
-    Long $0176F8
+    Long RomResourceList - RomStart
 
 ;; The entry of <EjectDrive> for the Toolbox.
 EjectEntry:

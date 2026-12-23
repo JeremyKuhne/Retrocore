@@ -3,8 +3,8 @@
 Retrocore's IMSAI 8080 is [`ImsaiMachine`](../src/Retrocore.Machines.Imsai/ImsaiMachine.cs): a state-exact 8080, RAM,
 the SIO 2 serial board with a terminal, the CP-A front panel, the FIF floppy system, and as options the RAM 4A's write
 protection, the PIC-8 interrupt board, the MIO with its cassette, the LIF printer interface, and the VIO-C video board. It
-boots CP/M and IMDOS from disks, and runs IMSAI's Self-Contained System and its 4K, 8K and 9K BASICs, all from images you supply. This guide
-covers what it emulates and how to debug on it. [The backlog](backlog/Imsai8080.md) has what comes next.
+boots CP/M and IMDOS from disks you supply, and runs IMSAI's Self-Contained System and its 4K, 8K and 9K BASICs, which the
+SDK builds. This guide covers what it emulates and how to debug on it, and [what is left](#not-emulated).
 
 ## The machine
 
@@ -24,7 +24,7 @@ Every other port that chooses no part of the SIO 2 reads `$FF` and ignores write
 
 **CPU.** The 8080 of the MPU-A runs at 2 MHz, with each machine cycle's bus access on the state the chip makes it
 ([`Retrocore.Cpu.I8080`](../src/Retrocore.Cpu.I8080)). The IMSAI has no ROM but the VIO-C's: a program arrives through the front panel,
-the serial port or a disk. Nothing here interrupts the CPU without a [PIC-8](#the-other-boards), as the boards'
+the serial port or a disk, or the launch puts it in RAM. Nothing here interrupts the CPU without a [PIC-8](#the-other-boards), as the boards'
 interrupts go to the bus's vectored lines. A RAM 4A's jumper to the CPU's own interrupt line, PINT (pin 73), is not
 emulated.
 
@@ -87,9 +87,11 @@ second passes with nothing read, as if the operator had stopped it. Writing the 
 the data starts it again. To record, use **Record** in Retro Devices before the
 program writes.
 
-**LIF.** No manual of this board has been found, so it does what IMSAI's software shows. A byte written with bit 7 clear
-is a character to print, `$80` starts the interface, and `$82` stops the motor and feeds a page. Bit 2 read is set when
-the printer is ready, as it always is here. What it prints is held until **Record** in Retro Devices names a file.
+**LIF.** IMSAI's line printer interface is an IFM as the FIF's (the FIF's manual, p. 2-23), but with a crystal of
+16.129 MHz (that manual's assembly diagram of the IFM, Rev. 6). No manual of the LIF itself has been found, so it does
+what IMSAI's software shows. A byte written with bit 7 clear is a character to print, `$80` starts the interface, and
+`$82` stops the motor and feeds a page. Bit 2 read is set when the printer is ready, as it always is here. What it
+prints is held until **Record** in Retro Devices names a file.
 
 ## The VIO-C
 
@@ -208,6 +210,7 @@ The VS Code extension and Retrocore Desktop list **IMSAI 8080**; a launch config
 | `upperCase` | false | Caps lock: letters type as capitals, as IMSAI's BASICs need. |
 | `disks` | | Images for drives 0 to 3. Any fits the FIF. |
 | `diskController` | true with `disks` or `floppyFirmware` | Fits the FIF without a disk, to insert one later. |
+| `software` | `none` | A program of IMSAI's from the SDK to start: `scs1`, `basic4k`, `basic8k` or `basic9k`. It turns `upperCase` on unless the launch says otherwise, and can't be launched with a disk in drive 0. A disk that goes in there later boots when the debugger or the Desktop resets the machine; the panel's own RESET only stops it. |
 | `command` | | A command typed at the first CP/M prompt that stays a second with the disks idle, such as a program's name. |
 | `floppyFirmware` | The SDK's | A 2 KB file with the FIF's firmware, to run in place of the SDK's build. |
 | `memoryProtection` | false | The RAM is on RAM 4A boards, for programs to protect. |
@@ -225,7 +228,7 @@ The VS Code extension and Retrocore Desktop list **IMSAI 8080**; a launch config
 | `sdkRoms` | The SDK's | A folder with the SDK's ROM sources, to build the firmware from. |
 
 A program (`source` or `program`) loads at `$0100` unless the launch says otherwise, and starts there. It must fit in
-the RAM. With neither, the machine boots the disk in drive 0, or runs through empty RAM without one. With both a disk
+the RAM. With neither, the machine runs its `software`, boots the disk in drive 0, or runs through empty RAM. With both a disk
 and a program, the program runs and the disk stays in its drive. The exception filters include **Machine reset**, which
 stops at `$0000`.
 
@@ -289,7 +292,28 @@ its bytes are the SDK's build's; `floppyFirmware` may give others. The debugger 
 
 ### IMSAI's software
 
-The images are yours to supply. A disk needs only its path:
+The Self-Contained System and the BASICs need no files, as the SDK builds them from its sources. The debugger shows a
+program's source, and breakpoints in it stop:
+
+```json
+{
+    "type": "retrocore",
+    "request": "launch",
+    "name": "IMSAI 8K BASIC",
+    "machine": "imsai",
+    "software": "basic8k",
+    "stopOnEntry": false
+}
+```
+
+- **SCS-1** is an editor, assembler and monitor. `DUMP 0 F` shows its first 16 bytes.
+- **The BASICs** need `NEW` before anything else, as their manual says; expressions fail without it. Their faults are in
+  [the conversion log](conversions/ImsaiBasic.md).
+- **9K BASIC** is the 8K's with a line editor (`EDIT`) and a cassette. Its cassette needs
+  `"mio": "terminal"`. `CSAVE` and a name records a program and `CLOAD` loads the tape's next one. With
+  `"memoryProtection": true` it protects the 9 KB it is in.
+
+Disks are yours to supply. A disk needs only its path:
 
 ```json
 {
@@ -308,32 +332,38 @@ disks idle, and a breakpoint at `$0100` stops at the program's start.
 [project](../sdk/1/README.md)'s `cpm` target does all of it: it builds a `.COM` file, puts it on a copy of z80pack's
 CP/M 2.2 disk, and debugs it from its entry with its source.
 
-CP/M 1.31 and 2.2 and IMDOS 2.02 and 2.05 boot to their prompts. Programs on their own are raw binary files; an Intel
-HEX file has to be converted first. Each loads and starts at `$0000`:
+CP/M 1.31 and 2.2 and IMDOS 2.02 and 2.05 boot to their prompts. The SDK has the source of CP/M 1.31's loader,
+[`CpmBoot.asm`](../src/Retrocore.Machines.Imsai/Roms/CpmBoot.asm), and of its BIOS,
+[`CpmBios.asm`](../src/Retrocore.Machines.Imsai/Roms/CpmBios.asm). A program of your own on a `program` path is a raw
+binary file; an Intel HEX file has to be converted first. `loadAddress` and `entryAddress` say where it goes and starts.
 
-```json
-{
-    "type": "retrocore",
-    "request": "launch",
-    "name": "IMSAI 8K BASIC",
-    "machine": "imsai",
-    "program": "${workspaceFolder}/basic8k.bin",
-    "loadAddress": 0,
-    "entryAddress": 0,
-    "upperCase": true,
-    "stopOnEntry": false
-}
-```
-
-- **4K and 8K BASIC** need `NEW` before anything else, as their manual says; expressions fail without it.
-- **9K BASIC** is the 8K's source with its `LARGE` switch on, which has to be assembled. It needs `"mio": "terminal"`, as
-  its terminal and its cassette are the MIO's. `CSAVE` and a name records a program and `CLOAD` loads the tape's next
-  one. With `"memoryProtection": true` it protects the 9 KB it is in.
 - **CP/M and IMDOS** print on the LIF after ^P. CP/M 1.31 takes its printer from the switches as it boots, so it needs
   `"switches": 32768` (`$8000`) too.
 - **On the VIO-C**, add `"vio": true` to a disk's launch. IMDOS then uses the board as it is, and CP/M 2.2 with
   `"terminalPort": "b"`. CP/M 1.31 and Udo Munk's 1.3 write only to the terminal, whose screen isn't shown.
-- **SCS-1**, the Self-Contained System, is an editor, assembler and monitor. `DUMP 0 F` shows its first 16 bytes.
+
+## Not emulated
+
+- **The later IMSAI machines:** the PCS-80 and VDP models, with the 8085 of the MPU-B, a monitor ROM and other disk
+  controllers (MDIO and DIO), and the HD-10 hard disk. IMDOS also writes the ports of two DIO controllers, `$DE`, `$DF`,
+  `$EE` and `$EF`, which does nothing here.
+- **The IKB-1 keyboard's unencoded mode**, a map of its key matrix. The terminal's
+  keyboard stands for its ASCII mode.
+- **z80pack's own additions**, such as its banked memory, which its CP/M 3 needs.
+- **What no document or dump has settled:** the first EPROM of the FIF has no known dump, nor have the VIO-C's character
+  generators, and no manual of the LIF, the VIO-C, the DIO or IMDOS was found. No other simulator has been run beside
+  this machine to compare a session, a screen or a disk formatted here.
+
+## Documents
+
+IMSAI's manuals, schematics and disks used for the machine are in the plans repository, `RetroCore/assets/docs/imsai`,
+`imsai-roms` and `imsai-disks`, each with a `README.txt` of where they are from. They are copyrighted and never
+shipped. The main ones are the *IMSAI 8080 Microcomputer System User Manual* (the bus, the front panel, the CPU, RAM and
+serial boards, the PIC-8 and SCS-1's listing), the *Floppy Disk System* manual (the FIF, with its schematics and the
+firmware's listing), the *CP/M System Alteration Guide*, the MIO's manual, and Intel's data sheets.
+
+No other simulator's code was used. Only the license, which is X11-style, and the opening declarations of SIMH's
+`s100_fif.c` have been read.
 
 ## How it is checked
 
@@ -345,9 +375,11 @@ HEX file has to be converted first. Each loads and starts at `$0000`:
   the lights and switches against the manuals' counts, the lights' levels as a program runs, a program put in and run
   with the switches, and `retro/panel`. `tools/Test-ImsaiDap.mjs` boots CP/M with the switches, given its disk.
 - [`ImsaiSoftwareTests`](../tests/Retrocore.Tests/ImsaiSoftwareTests.cs) run SCS-1 and the BASICs from their
-  terminals, and save and load 9K BASIC's programs on the cassette, with `scs1.hex`, `basic4k.hex`, `basic8k.hex` and
-  `basic9k.hex` in `RETROCORE_IMSAI_ROMS` or the cache's `imsai-roms`
-  folder.
+  terminals, and save and load 9K BASIC's programs on the cassette: z80pack's copies in `RETROCORE_IMSAI_ROMS` or the
+  cache's `imsai-roms` folder, or the SDK's builds without them.
+- [`ImsaiProgramSourceTests`](../tests/Retrocore.Tests/ImsaiProgramSourceTests.cs) compare the SDK's builds of them with those
+  copies, and show the BASICs' faults, and [`ImsaiCpmSourceTests`](../tests/Retrocore.Tests/ImsaiCpmSourceTests.cs)
+  compare those of BOOT and the BIOS with IMSAI's disk.
 - [`ImsaiInterruptTests`](../tests/Retrocore.Tests/ImsaiInterruptTests.cs) and
   [`ImsaiMioTests`](../tests/Retrocore.Tests/ImsaiMioTests.cs) check the PIC-8, the RAM 4A and the MIO against their
   manuals, and the LIF against what its software writes.

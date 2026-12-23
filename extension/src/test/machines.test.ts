@@ -421,6 +421,17 @@ test("an Atari given a cartridge shows BASIC out of the left slot", () => {
     assert.equal("basicCartridge" in withSetting(withCartridge, basic, "none"), false, "left out, as the cartridge implies it");
 });
 
+test("an IMSAI's software turns caps lock on, and off is kept", () => {
+    const { machine, choice } = choiceOf("imsai", "upperCase");
+    const bare = launchConfiguration(machine);
+    const basic = { ...bare, software: "basic8k" };
+    assert.equal(settingValue(choice, bare), false);
+    assert.equal(settingValue(choice, { ...bare, software: "none" }), false);
+    assert.equal(settingValue(choice, basic), true);
+    assert.equal("upperCase" in withSetting(basic, choice, true), false, "left out, as the software implies it");
+    assert.equal(withSetting(basic, choice, false).upperCase, false, "off reaches the debug host");
+});
+
 // A catalog machine and one of its choices, as the tests need them.
 function choiceOf(id: string, option: string): { machine: NonNullable<ReturnType<typeof machineById>>; choice: MachineChoice } {
     const machine = machineById(id);

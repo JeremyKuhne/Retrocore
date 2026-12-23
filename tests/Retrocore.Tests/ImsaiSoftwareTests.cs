@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Imsai;
 using Retrocore.Media.Altair;
@@ -31,6 +32,14 @@ public class ImsaiSoftwareTests
         ["basic4k.hex"] = "1B5486687DF4FCE42FDE2940211C8B888AA831AD9C136BE3CC41F25D54769924",
         ["basic8k.hex"] = "D59EFCD410E61F83C346BC61F1AA250FD2846F27A76322DCE1B2C045E7678C1A",
         ["basic9k.hex"] = "DF107324EEE4997E0939CB9D2DC68B8825E6A60F0F89E3CFBE7338EAD0BD6DA2"
+    };
+
+    private static readonly Dictionary<string, ImsaiProgram> s_sources = new(StringComparer.Ordinal)
+    {
+        ["scs1.hex"] = ImsaiProgram.SelfContained,
+        ["basic4k.hex"] = ImsaiProgram.Basic4K,
+        ["basic8k.hex"] = ImsaiProgram.Basic8K,
+        ["basic9k.hex"] = ImsaiProgram.Basic9K
     };
 
     /// <summary>
@@ -124,11 +133,38 @@ public class ImsaiSoftwareTests
     private static ImsaiMachine Start(string name, out StringBuilder output, ImsaiConfiguration? configuration = null)
     {
         string? path = ImsaiTestFiles.Rom(name);
-        if (path is null) { Assert.Inconclusive($"Set RETROCORE_IMSAI_ROMS to the folder with IMSAI's {name}."); }
+        if (path is null)
+        {
+            ReadOnlySpan<byte> built = ImsaiSdkModules.AssembleProgram(s_sources[name]).Sections[0].Bytes.Span;
+            return Start(built, out output, configuration);
+        }
+
         Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).Should().Be(s_digests[name]);
 
+        byte[] program = new byte[0x10000];
+        int length = 0;
+        foreach (string record in File.ReadLines(path)) { length = Math.Max(length, Load(program, record)); }
+        return Start(program.AsSpan(0, length), out output, configuration);
+    }
+
+    /// <summary>
+    ///  Starts a program in memory at address 0, and runs it for a second.
+    /// </summary>
+    /// <param name="program">The program.</param>
+    /// <param name="output">What the terminal is sent, without its control characters but the line feeds.</param>
+    /// <param name="configuration">The machine, or null for the default with capital letters.</param>
+    /// <returns>The machine.</returns>
+    internal static ImsaiMachine Start(
+        ReadOnlySpan<byte> program,
+        out StringBuilder output,
+        ImsaiConfiguration? configuration = null)
+    {
         ImsaiMachine machine = new(configuration ?? new() { UpperCase = true });
-        foreach (string record in File.ReadLines(path)) { Load(machine, record); }
+        for (int address = 0; address < program.Length; address++)
+        {
+            machine.Bus.Write((ushort)address, program[address]);
+        }
+
         StringBuilder text = new();
         ISerialLine line = machine.Bus.Sio?.ChannelA
             ?? (ISerialLine?)machine.Bus.Mio
@@ -148,18 +184,24 @@ public class ImsaiSoftwareTests
         return machine;
     }
 
-    // One Intel hex record: a count, an address, a type (0 is data), the bytes and a checksum.
-    private static void Load(ImsaiMachine machine, string record)
+    // One Intel hex record: a count, an address, a type (0 is data), the bytes and a checksum. It returns the
+    // address after them.
+    private static int Load(Span<byte> program, string record)
     {
-        if (!record.StartsWith(':') || record[7..9] != "00") { return; }
+        if (!record.StartsWith(':') || record[7..9] != "00") { return 0; }
         int count = int.Parse(record[1..3], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
         int address = int.Parse(record[3..7], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
         byte[] bytes = Convert.FromHexString(record.AsSpan(9, count * 2));
-        for (int index = 0; index < count; index++) { machine.Bus.Write((ushort)(address + index), bytes[index]); }
+        bytes.CopyTo(program[address..]);
+        return address + count;
     }
 
-    // Types a line, a key at a time as a person does, and gives the program two seconds to act on it.
-    private static void Type(ImsaiMachine machine, string line)
+    /// <summary>
+    ///  Types a line, a key at a time as a person does, and gives the program two seconds to act on it.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="line">The line, without its Return.</param>
+    internal static void Type(ImsaiMachine machine, string line)
     {
         foreach (char key in line + "\r")
         {
@@ -170,6 +212,11 @@ public class ImsaiSoftwareTests
         machine.Run(2 * ImsaiTiming.ClockHertz);
     }
 
-    private static string[] Lines(StringBuilder output) =>
+    /// <summary>
+    ///  Splits what a program wrote.
+    /// </summary>
+    /// <param name="output">What it wrote.</param>
+    /// <returns>Its lines, without the empty ones and the spaces around them.</returns>
+    internal static string[] Lines(StringBuilder output) =>
         output.ToString().Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 }

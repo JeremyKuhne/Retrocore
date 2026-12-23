@@ -1377,7 +1377,9 @@ and out and a disk CP/M has changed is saved back to its image.
 - `ramKilobytes`: 1 to 64 from `$0000` (64 by default);
 - `switches`: the front panel's 16 switches, whose high 8 `IN $FF` reads;
 - `baudRate`: the SIO 2's and the MIO's, 9600 by default;
-- `upperCase`: caps lock, so letters type as capitals, as IMSAI's BASICs need;
+- `software`: IMSAI's SCS-1 (`scs1`) or 4K, 8K or 9K BASIC (`basic4k`, `basic8k`, `basic9k`) from the SDK's sources, started
+  in RAM with nothing in drive 0;
+- `upperCase`: caps lock, so letters type as capitals, as IMSAI's BASICs need; on by default with `software`;
 - `disks`: up to four images for the FIF floppy system, `.dsk`, `.img`, IMD, DMK or Teledisk;
 - `diskController`: fits the FIF without a disk;
 - `command`: a command typed at the first CP/M prompt that stays a second with the disks idle, such as a program's name;

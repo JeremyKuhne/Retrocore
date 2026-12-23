@@ -82,6 +82,40 @@ public sealed class ImsaiDebugTargetTests
     }
 
     /// <summary>
+    ///  A launch's software is in RAM and runs, with capital letters and its source, and needs its room and an empty drive 0.
+    /// </summary>
+    /// <param name="name">The software's name.</param>
+    /// <param name="line">What is typed.</param>
+    /// <param name="shown">What its terminal then shows.</param>
+    /// <param name="symbol">A name in its source.</param>
+    [TestMethod]
+    [DataRow("scs1", "DUMP 0 1", "C3 40", "COMM")]
+    [DataRow("basic4k", "print 6*7", " 42", "EXPR")]
+    [DataRow("basic8k", "print 6*7", " 42", "EXPR")]
+    [DataRow("basic9k", "print 6*7", " 42", "FIX")]
+    public void LaunchStartsTheSoftware(string name, string line, string shown, string symbol)
+    {
+        using ImsaiDebugTarget target = ImsaiDebugTarget.Launch(new JsonObject { ["software"] = name });
+        ImsaiMachine machine = target.Machine;
+        machine.Configuration.UpperCase.Should().BeTrue();
+        machine.Run(ImsaiTiming.ClockHertz);
+        if (name != "scs1") { ImsaiSoftwareTests.Type(machine, "new"); }
+        ImsaiSoftwareTests.Type(machine, line);
+        CpmPrompt.Lines(machine.Terminal).Should().Contain(row => row.Contains(shown));
+
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, directory: null);
+        debug.Modules.Should().ContainSingle();
+        debug.Resolve(symbol, target).Should().BePositive();
+
+        Refuses(new JsonObject { ["software"] = name, ["ramKilobytes"] = 3 }).Should().Contain("3 KB");
+        string disk = Path.Join(_folder, "disk.dsk");
+        File.WriteAllBytes(disk, new byte[77 * 26 * 128]);
+        Refuses(new JsonObject { ["software"] = name, ["disks"] = new JsonArray(disk) }).Should().Contain("drive 0");
+        Refuses(new JsonObject { ["software"] = "basic" }).Should().Contain("basic9k");
+    }
+
+    /// <summary>
     ///  The machine powers up and resets stopped, so the target presses RUN: a program runs after the launch, and
     ///  again after a reset.
     /// </summary>
@@ -409,6 +443,33 @@ public sealed class ImsaiDebugTargetTests
         ulong ran = booted.CycleCount;
         booted.BootInserted();
         booted.CycleCount.Should().Be(ran);
+    }
+
+    /// <summary>
+    ///  Software runs beside a disk that a saved machine or the journal puts in drive 0, which boots only at a RESET.
+    /// </summary>
+    [TestMethod]
+    public void ASavedMachinesDiskLeavesTheSoftware()
+    {
+        string disk = Path.Join(_folder, "saved.dsk");
+        File.WriteAllBytes(disk, BootImage());
+        using ImsaiDebugTarget target = ImsaiDebugTarget.Launch(new JsonObject
+        {
+            ["software"] = "basic8k",
+            ["diskController"] = true
+        });
+
+        ImsaiFloppyController floppy = target.Machine.Bus.Floppy.Should().BeOfType<ImsaiFloppyController>().Subject;
+        FloppyMedia.Insert(floppy.Interface.Drives[0], disk);
+        target.BootInserted();
+        target.Machine.Run(ImsaiTiming.ClockHertz);
+        ImsaiSoftwareTests.Type(target.Machine, "new");
+        ImsaiSoftwareTests.Type(target.Machine, "print 6*7");
+        CpmPrompt.Lines(target.Machine.Terminal).Should().Contain(row => row.Contains(" 42"));
+
+        target.Reset();
+        target.Machine.Run(ImsaiTiming.ClockHertz);
+        target.Machine.Bus.Peek(0x4000).Should().Be(0xA5);
     }
 
     /// <summary>

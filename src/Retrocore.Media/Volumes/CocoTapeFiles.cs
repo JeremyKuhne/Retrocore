@@ -57,7 +57,7 @@ internal sealed class CocoTapeFiles : TapeFiles
     /// <remarks>
     ///  <para>
     ///   A type is one that the volume lists, such as <c>BASIC</c> or <c>data ASCII</c>. A new file without one has the
-    ///   type that its contents have the form of on a disk, or else is data, in ASCII when it is text.
+    ///   type that its contents have the form of on a disk, or else is <c>data ASCII</c>.
     ///  </para>
     /// </remarks>
     protected override byte[] Record(string name, ReadOnlySpan<byte> contents, MediaFileOptions options, TapeRecording? there)

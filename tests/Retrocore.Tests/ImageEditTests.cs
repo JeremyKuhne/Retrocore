@@ -277,6 +277,19 @@ public class ImageEditTests
                 .Be(CodeListing.Of(disk.FileSystem, files[1], disk.Read(files[1].Path)).Text)
                 .And.Contain(system == "LDOS" ? "\n7000" : "\n3000");
 
+            // A program's name record does not go on a tape, whether from a folder or a disk, which is said.
+            if (system == "LDOS")
+            {
+                byte[] named = LoadModule.Write(0x7000, code, 0x7000, "NAMED");
+                edit = new(Write("named.cas", tape), tape);
+                string local = Write("named.cmd", named);
+                Import(edit, copy => copy.Files([local], "")).Problems.Should().ContainSingle(problem => problem.Copied);
+                IEditableVolume more = Volume(disk.Write("NAMED/CMD", named), extension);
+                import = Import(edit, copy => copy.Files(more, more.List().Where(file => file.Name == "NAMED/CMD"), ""), _ => NameTaken.Replace);
+                import.Problems.Should().ContainSingle(problem => problem.Copied);
+                import.Copied.Should().BeEmpty("a move leaves the original");
+            }
+
             // Back on the tape with nothing else, each records as it was.
             edit = new(Write($"{system}.cas", tape), tape);
             Import(edit, copy => copy.Files(disk, files, ""), _ => NameTaken.Replace).Problems.Should().BeEmpty();

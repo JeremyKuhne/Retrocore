@@ -226,12 +226,7 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         if (untyped) { Untyped++; }
 
         // A move then leaves the original, which has more than its copy.
-        if (TapeListing.LeavesOut(editor.Volume, copy.Contents) is { } less)
-        {
-            _problems.Add(new(file.Path, less, Copied: true));
-            return false;
-        }
-
+        if (TapeListing.LeavesOut(editor.Volume, copy.Contents) is not null) { return false; }
         if (refused is not null) { _problems.Add(new(file.Path, refused, Copied: true)); }
         return copy.Problem is null;
     }
@@ -257,6 +252,11 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
 
         // A tape can keep less of a new file's name, which is its last.
         if (!place.Replaces && editor.Volume is ITapeVolume tape) { path = tape.Parts[^1].Path; }
+        if (TapeListing.LeavesOut(editor.Volume, contents) is { } less)
+        {
+            _problems.Add(new(from, less, Copied: true));
+        }
+
         Placed(before ?? name, editor.Volume is ITapeVolume ? path : place.Name, path);
         Copies++;
         return true;

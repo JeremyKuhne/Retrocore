@@ -12,6 +12,10 @@ namespace Retrocore.Media.Volumes;
 ///   A tape has no directory and no free space: a new file goes after the last, and one that is replaced stays where it
 ///   is. Two files can have one name.
 ///  </para>
+///  <para>
+///   Unlike a disk, a tape with a <see cref="IMediaVolume.Problems">problem</see> is changed: each file's part of it is
+///   known without the others.
+///  </para>
 /// </remarks>
 public interface ITapeVolume : IEditableVolume
 {

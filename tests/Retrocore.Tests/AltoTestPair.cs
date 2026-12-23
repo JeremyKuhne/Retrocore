@@ -19,10 +19,11 @@ internal sealed class AltoTestPair
     ///  Boots the two from copies of a pack.
     /// </summary>
     /// <param name="image">The pack's image.</param>
-    internal AltoTestPair(byte[] image)
+    /// <param name="first">Host 1's model; host 2 is an Alto II.</param>
+    internal AltoTestPair(byte[] image, AltoModel first = AltoModel.AltoII)
     {
-        First = Start(image, host: 1);
-        Second = Start(image, host: 2);
+        First = Start(image, host: 1, first);
+        Second = Start(image, host: 2, AltoModel.AltoII);
     }
 
     /// <summary>
@@ -88,9 +89,9 @@ internal sealed class AltoTestPair
         }
     }
 
-    private AltoMachine Start(byte[] image, int host)
+    private AltoMachine Start(byte[] image, int host, AltoModel model)
     {
-        AltoMachine alto = new(controlStore: AltoControlStoreConfiguration.OneKRam, hostAddress: host);
+        AltoMachine alto = new(controlStore: AltoControlStoreConfiguration.OneKRam, hostAddress: host, model: model);
         Ether.Connect(alto);
         alto.Disk.Drives[0].Insert(DiabloPack.FromImage(image), "pack", DiabloPackCodec.Name);
         alto.Boot();

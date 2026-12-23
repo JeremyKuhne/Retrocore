@@ -75,7 +75,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "Atari ST", "Atari Mega ST", "Atari STacy", "Atari STE", "Atari Mega STE", "MITS Altair 8800", "IMSAI 8080", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II",
         "Kaypro 4", "Apple IIgs (ROM 01)", "Apple IIgs (ROM 03)", "Apple Lisa 2",
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "ColecoVision", "Coleco Adam",
-        "Xerox Alto II", "TI-99/4A", "TI-99/4QI", "TI-99/4"
+        "Xerox Alto II", "Xerox Alto I", "TI-99/4A", "TI-99/4QI", "TI-99/4"
     ]);
     for (const [id, model, board] of [["apple2gs", "rom01", 256], ["apple2gs-rom03", "rom03", 1152]] as const) {
         const iigs = machineById(id);
@@ -365,6 +365,8 @@ test("a launch configuration finds its catalog machine as the host reads its mod
     assert.equal(catalogMachine({ machine: "macse", upperDrive: true })?.id, "macse");
     assert.equal(catalogMachine({ machine: "adam" })?.id, "adam");
     assert.equal(catalogMachine({ machine: "alto" })?.id, "alto");
+    assert.equal(catalogMachine({ machine: "alto", model: "alto2" })?.id, "alto");
+    assert.equal(catalogMachine({ machine: "alto", model: "alto1" })?.id, "alto1");
     assert.equal(catalogMachine({ machine: "colecovision", video: "pal" })?.id, "colecovision", "PAL is an option, not a model");
     assert.equal(catalogMachine({ machine: "vic20", video: "pal" })?.id, "vic20", "PAL is an option, not a model");
     assert.equal(catalogMachine({ machine: "pdp10" }), undefined);

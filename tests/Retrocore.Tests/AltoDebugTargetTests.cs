@@ -226,6 +226,31 @@ public class AltoDebugTargetTests
     }
 
     /// <summary>
+    ///  The launch's model is the Alto II, or the Alto I with 64K words and its only control store.
+    /// </summary>
+    [TestMethod]
+    public void LaunchPicksTheModel()
+    {
+        using AltoDebugTarget two = AltoDebugTarget.Launch(new() { ["model"] = "alto2" });
+        two.Machine.Engine.Model.Should().Be(AltoModel.AltoII);
+        two.MachineState().String("model").Should().Be("Alto II");
+
+        using AltoDebugTarget one = AltoDebugTarget.Launch(
+            new() { ["model"] = "alto1", ["controlStore"] = "1kRom" });
+
+        one.Machine.Engine.Model.Should().Be(AltoModel.AltoI);
+        one.Machine.Engine.Configuration.Should().Be(AltoControlStoreConfiguration.OneKRam);
+        one.Machine.Memory.BankCount.Should().Be(1);
+        one.MachineState().String("model").Should().Be("Alto I");
+        one.Hardware().Single(row => row.Id == "microcode").Description.Should().Contain("AltoIRom0.mu");
+
+        Action unknown = () => AltoDebugTarget.Launch(new() { ["model"] = "alto3" });
+        unknown.Should().Throw<ArgumentException>().WithMessage("*alto3*");
+        Action rom1 = () => AltoDebugTarget.Launch(new() { ["model"] = "alto1", ["controlStore"] = "2kRom" });
+        rom1.Should().Throw<ArgumentException>().WithMessage("*Alto I*");
+    }
+
+    /// <summary>
     ///  The launch holds the keys it names at its boot and at each reset.
     /// </summary>
     [TestMethod]
@@ -735,7 +760,7 @@ public class AltoDebugTargetTests
         alto.Engine.Skip = false;
         ICpuDebugView view = alto.Engine;
         view.TrySetRegister("BANK", (uint)AltoMicrocodeBank.Rom0);
-        view.TrySetRegister("PC", (uint)AltoMachine.EmulatorStart);
+        view.TrySetRegister("PC", (uint)alto.EmulatorStart);
         return new AltoDebugTarget(alto);
     }
 

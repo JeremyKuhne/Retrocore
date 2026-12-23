@@ -2154,6 +2154,19 @@ export const machines: readonly Machine[] = [
         programs: false,
         choices: [altoDrives, altoTridents, altoControlStore, altoEthernet, altoBoot, altoPrinter]
     },
+    // The Alto I has its own ROM0, from the SDK's source, and no other control store.
+    {
+        id: "alto1",
+        label: "Xerox Alto I",
+        detail: "The Alto of 1973: microcoded, a 170 ns cycle, 64K words, the Alto II's screen, mouse, keyboard and disk drives",
+        configuration: { machine: "alto", model: "alto1" },
+        diskFormats: ["dsk", "dsk44"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        programs: false,
+        choices: [altoDrives, altoTridents, altoEthernet, altoBoot, altoPrinter]
+    },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
     // cache's ti99-roms/extract), else the SDK's build of them. A cartridge, a standard, paged or Mini Memory .rpk or a
     // ROM image from >6000 (8 KB), goes in the cartridge port, a .wav tape in CS1, a sector dump or DMK disk in DSK1 of
@@ -2234,6 +2247,7 @@ const models: Record<string, Record<string, string>> = {
     "ti99-4a": { "99-4a": "" },
     atarist: { st: "" },
     kaypro2: { "2": "", kaypro2: "", kaypro4: "4" },
+    alto: { alto2: "" },
     "trs80-model3": { "": "3", III: "3", model3: "3", model4: "4", "4P": "4p", model4p: "4p" },
     "trs80-model2": { "": "2", II: "2", model2: "2", model12: "12", "16b": "16", "6000": "16", model16: "16" },
     "trs80-model100": { "": "100", m100: "100", model100: "100", t102: "102", tandy102: "102" }

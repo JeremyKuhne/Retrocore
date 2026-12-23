@@ -161,13 +161,13 @@ public class AltoRom1MesaTests
         alto.Engine.R[4] = 0;
         ICpuDebugView view = alto.Engine;
         view.TrySetRegister("BANK", (uint)AltoMicrocodeBank.Rom0);
-        view.TrySetRegister("PC", (uint)AltoMachine.EmulatorStart);
+        view.TrySetRegister("PC", (uint)alto.EmulatorStart);
         for (int cycle = 0; cycle < 100_000; cycle++)
         {
             alto.Step();
             if (alto.Engine.InstructionTask == AltoTasks.Emulator
                 && alto.Engine.InstructionBank == AltoMicrocodeBank.Rom0
-                && alto.Engine.InstructionAddress == AltoMachine.EmulatorStart
+                && alto.Engine.InstructionAddress == alto.EmulatorStart
                 && alto.Engine.R[6] == StopCode)
             {
                 return alto;

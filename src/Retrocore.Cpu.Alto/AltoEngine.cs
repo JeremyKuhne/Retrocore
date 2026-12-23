@@ -7,14 +7,15 @@ using System.Numerics;
 namespace Retrocore.Cpu.Alto;
 
 /// <summary>
-///  The Xerox Alto II's processor: a microcoded engine of TTL parts whose sixteen tasks share one ALU, switching
-///  between them where the microcode allows. <see cref="Step"/> runs one microinstruction cycle, about 170 ns.
+///  The Xerox Alto's processor, the Alto II's or the Alto I's (<see cref="AltoModel"/>): a microcoded engine of TTL
+///  parts whose sixteen tasks share one ALU, switching between them where the microcode allows. <see cref="Step"/>
+///  runs one microinstruction cycle, about 170 ns.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   Designed from the <i>Alto Hardware Manual</i> (Xerox PARC, May 1979); section numbers below are its. The data
 ///   paths are section 2.1's: the R registers, T, L, the ALU (<see cref="AltoAlu"/>), the shifter, the bus that ANDs
-///   every source gated to it, and the constant ROM (2.2). Main memory's timing is the Alto II's (2.3). Control is
+///   every source gated to it, and the constant ROM (2.2). Main memory's timing is the model's (2.3). Control is
 ///   section 2.4's: a micro program counter per task, a fetch one instruction ahead so that a branch condition ORs into
 ///   the NEXT field of the instruction after the one that tests it, and a task switch that takes effect one
 ///   instruction after <c>TASK</c>. The emulator task's own hardware (IR, SKIP, CARRY and their functions) is section
@@ -22,20 +23,32 @@ namespace Retrocore.Cpu.Alto;
 ///   section 8's.
 ///  </para>
 ///  <para>
-///   Memory timing, from section 2.3's rules and examples: counting the instruction that loads MAR as cycle 1, a
-///   store (<c>MD&lt;-</c>) waits for cycle 3, a fetch (<c>&lt;-MD</c>) for cycle 5, and the next <c>MAR&lt;-</c> for
-///   cycle 6; the processor suspends (repeats nothing, changes nothing) until then. Each store or fetch of a reference to
-///   true memory goes to the other word of the pair than the last one did, the first to the address MAR has: a
-///   flip-flop that each toggles and that MAR's low bit is XORed with (the memory address board's <c>AIM.SIL-7</c>,
-///   217173G, a2b). So section 2.3's double-word store/fetch stores at the address and fetches from the address XOR 1.
-///   True memory is read when MAR is loaded, so a double-word exchange returns
-///   the old contents; the I/O page is read at the fetch. The manual forbids two stores more: one before cycle 3, which
-///   is suspended here, and one after cycle 4, which is too late for the pulse that writes the memory (WRITE, on the
-///   same sheet, comes in cycle 5) and changes nothing there. Xerox's print server, Spruce, has microcode that stores
-///   in cycle 8 of a fetch. That the I/O page's registers still take a late store is a choice made here.
+///   The Alto II's memory timing, from section 2.3's rules and examples: counting the instruction that loads MAR as
+///   cycle 1, a store (<c>MD&lt;-</c>) waits for cycle 3, a fetch (<c>&lt;-MD</c>) for cycle 5, and the next
+///   <c>MAR&lt;-</c> for cycle 6; the processor suspends (repeats nothing, changes nothing) until then. Each store or
+///   fetch of a reference to true memory goes to the other word of the pair than the last one did, the first to the
+///   address MAR has: a flip-flop that each toggles and that MAR's low bit is XORed with (the memory address board's
+///   <c>AIM.SIL-7</c>, 217173G, a2b). So section 2.3's double-word store/fetch stores at the address and fetches from
+///   the address XOR 1. True memory is read when MAR is loaded, so a double-word exchange returns the old contents;
+///   the I/O page is read at the fetch. The manual forbids two stores more: one before cycle 3, which is suspended
+///   here, and one after cycle 4, which is too late for the pulse that writes the memory (WRITE, on the same sheet,
+///   comes in cycle 5) and changes nothing there. Xerox's print server, Spruce, has microcode that stores in cycle 8
+///   of a fetch. That the I/O page's registers still take a late store is a choice made here.
 ///  </para>
 ///  <para>
-///   Not modelled yet: the clock stop of <c>RDRAM</c> and <c>WRTRAM</c> (8.8), parity, and the Alto I's timing.
+///   The Alto I's memory timing, from the same section and the control sheets of its memory interface (pages 65 and 66
+///   of the plans repository's <c>AltoI_Schematics.pdf</c>): a store and a fetch both wait for cycle 5 (<c>MTX01</c>),
+///   and a <c>MAR&lt;-</c> in cycles 3 and 4 for cycle 5, so a reference that is abandoned costs a cycle less than on
+///   the Alto II. Nothing latches the words. A reference to an even address gets that word in cycle 5 and the odd word
+///   of the pair in cycle 6; one to an odd address gets the odd word whenever it fetches. An even address's fetch after
+///   cycle 6 finds nothing driving the memory's bus, whose lines are low true, and so reads 0. A store is written in
+///   cycle 5; the manual says that some Alto Is were modified to store a second word, the odd one, in cycle 6, and this
+///   one is. A later store changes nothing, in the I/O page too. The other differences are in the control board's
+///   PROMs (<see cref="AltoControlProms"/>): <c>ACSOURCE</c> follows section 3.4's table, and <c>SWMODE</c> works in
+///   any RAM-related task.
+///  </para>
+///  <para>
+///   Not modelled yet: the clock stop of <c>RDRAM</c> and <c>WRTRAM</c> (8.8), and parity.
 ///  </para>
 /// </remarks>
 /// <typeparam name="THost">What the processor connects to.</typeparam>
@@ -59,8 +72,10 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
     private const int NextMask = BankSize - 1;
     private const int MemoryIdle = 0xFF;
     private const int LastStoreCycle = 4;
+    private const int AltoIDataCycle = 5;
     private const int RefreshRSelect = 0x1F;
 
+    private readonly bool _altoI;
     private readonly AltoControlStoreConfiguration _configuration;
     private readonly uint[] _rom0;
     private readonly uint[]? _rom1;
@@ -117,20 +132,34 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
     /// <param name="rom1">ROM1's 1K, for <see cref="AltoControlStoreConfiguration.TwoKRom"/>; empty otherwise.</param>
     /// <param name="constants">The constant ROM's 256 words.</param>
     /// <param name="host">What the processor connects to.</param>
-    /// <exception cref="ArgumentException">A ROM has the wrong size for the configuration.</exception>
+    /// <param name="model">The model, the Alto II if it isn't given.</param>
+    /// <exception cref="ArgumentException">
+    ///  A ROM has the wrong size for the configuration, or the Alto I is given one of the Alto II's options.
+    /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
-    ///  <paramref name="configuration"/> is not one of the three.
+    ///  <paramref name="configuration"/> or <paramref name="model"/> has no such value.
     /// </exception>
     public AltoEngine(
         AltoControlStoreConfiguration configuration,
         ReadOnlySpan<uint> rom0,
         ReadOnlySpan<uint> rom1,
         ReadOnlySpan<ushort> constants,
-        THost host)
+        THost host,
+        AltoModel model = AltoModel.AltoII)
     {
         if (!Enum.IsDefined(configuration))
         {
             throw new ArgumentOutOfRangeException(nameof(configuration));
+        }
+
+        if (!Enum.IsDefined(model))
+        {
+            throw new ArgumentOutOfRangeException(nameof(model));
+        }
+
+        if (model == AltoModel.AltoI && configuration != AltoControlStoreConfiguration.OneKRam)
+        {
+            throw new ArgumentException("The Alto I has 1K of ROM and 1K of RAM.", nameof(configuration));
         }
 
         if (rom0.Length != BankSize)
@@ -148,6 +177,7 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
             throw new ArgumentException("The constant ROM is 256 words.", nameof(constants));
         }
 
+        _altoI = model == AltoModel.AltoI;
         _configuration = configuration;
         _bankSwitch = AltoControlProms.BuildBankSwitch(configuration);
         _rom0 = rom0.ToArray();
@@ -169,6 +199,11 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
     ///  Gets what the processor connects to.
     /// </summary>
     public ref THost Host => ref _host;
+
+    /// <summary>
+    ///  Gets the model.
+    /// </summary>
+    public AltoModel Model => _altoI ? AltoModel.AltoI : AltoModel.AltoII;
 
     /// <summary>
     ///  Gets the control store's configuration.
@@ -433,7 +468,11 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
         bool fetchesMd = !constant && bs == AltoBusSource.ReadMemoryData;
         bool storesMd = f2 == AltoFunction2.StoreMemoryData && !loadsMar;
 
-        if ((loadsMar && _memoryCycle < 6) || (fetchesMd && _memoryCycle < 5) || (storesMd && _memoryCycle < 3))
+        bool waits = _altoI
+            ? (loadsMar && _memoryCycle is 3 or 4) || ((fetchesMd || storesMd) && _memoryCycle < AltoIDataCycle)
+            : (loadsMar && _memoryCycle < 6) || (fetchesMd && _memoryCycle < 5) || (storesMd && _memoryCycle < 3);
+
+        if (waits)
         {
             Suspended = true;
             return;
@@ -644,6 +683,13 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
         {
             StartMemoryReference(task, alu, f2 == AltoFunction2.StoreMemoryData, rSelect == RefreshRSelect);
         }
+        else if (_altoI)
+        {
+            if (storesMd && AltoIWordAddress() is { } wordAddress)
+            {
+                _host.WriteMemory(_memoryTask, wordAddress, extended: false, bus);
+            }
+        }
         else if (storesMd && (_memoryCycle <= LastStoreCycle || _mar >= IoPage))
         {
             _host.WriteMemory(_memoryTask, (ushort)(_mar ^ (_otherWord ? 1 : 0)), _memoryExtended, bus);
@@ -730,7 +776,7 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
         if (switchMode && fetchTask == task)
         {
             bank = AltoControlProms.SwitchBank(
-                _bankSwitch, _configuration, emulator, bank, nextAddress);
+                _bankSwitch, _configuration, emulator || _altoI, bank, nextAddress);
         }
 
         _mpc[fetchTask] = nextAddress;

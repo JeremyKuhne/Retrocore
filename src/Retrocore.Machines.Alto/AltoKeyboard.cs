@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Alto;
 
 /// <summary>
-///  The Alto II's keyboard, as the program sees it: four words at KBDAD (177034B-177037B), a bit for each key, 0 while
+///  The Alto's keyboard, as the program sees it: four words at KBDAD (177034B-177037B), a bit for each key, 0 while
 ///  the key is down and 1 while it is up (the <i>Alto Hardware Manual</i>, May 1979, section 5.1).
 /// </summary>
 /// <remarks>

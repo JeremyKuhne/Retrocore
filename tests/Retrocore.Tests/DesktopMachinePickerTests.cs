@@ -1,0 +1,102 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Desktop;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The machine picker's rows and its search.
+/// </summary>
+[TestClass]
+public sealed class DesktopMachinePickerTests
+{
+    /// <summary>
+    ///  Every machine of the catalog is in the picker once, so one added to the catalog cannot be left out of it.
+    /// </summary>
+    [TestMethod]
+    public void EveryCatalogMachineIsListedOnce() =>
+        MachineDirectory.Machines.SelectMany(machine => machine.Variants).Select(variant => variant.Machine)
+            .Should().BeEquivalentTo(MachineCatalog.Machines);
+
+    /// <summary>
+    ///  A row says what it is, and each of several versions has a name of its own.
+    /// </summary>
+    [TestMethod]
+    public void RowsAndVersionsAreNamed()
+    {
+        MachineDirectory.Machines.Select(machine => machine.Label).Should().OnlyHaveUniqueItems();
+        foreach (PickerMachine machine in MachineDirectory.Machines)
+        {
+            machine.Summary.Should().NotBeEmpty(machine.Label);
+            if (machine.Variants.Count == 1) { continue; }
+            machine.Variants.Select(variant => variant.Label).Should().OnlyHaveUniqueItems(machine.Label);
+            machine.Variants.Should().OnlyContain(variant => variant.Label.Length != 0, machine.Label);
+        }
+    }
+
+    /// <summary>
+    ///  A machine is found first by the names people use for it, whatever the punctuation, accents and order.
+    /// </summary>
+    /// <param name="query">What is typed.</param>
+    /// <param name="id">The catalog machine that comes first.</param>
+    [TestMethod]
+    [DataRow("c64", "c64")]
+    [DataRow("commodore64", "c64")]
+    [DataRow("64 commodore", "c64")]
+    [DataRow("mac plus", "macplus")]
+    [DataRow("Plus Mac", "macplus")]
+    [DataRow("trs80", "trs80-model1-level2")]
+    [DataRow("trs-80 model 1", "trs80-model1-level2")]
+    [DataRow("level 1", "trs80-model1-level1")]
+    [DataRow("trs80 level 1", "trs80-model1-level1")]
+    [DataRow("model 3 level i", "trs80-model3-level1")]
+    [DataRow("model 4", "trs80-model4")]
+    [DataRow("coco 3", "coco3")]
+    [DataRow("prológica", "cp400")]
+    [DataRow("apple 2e", "apple2-iie-enhanced")]
+    [DataRow("//e", "apple2-iie-enhanced")]
+    [DataRow("iie original", "apple2-iie")]
+    [DataRow("rom 03", "apple2gs-rom03")]
+    [DataRow("apple ii", "apple2-ii")]
+    [DataRow("800xl", "atari800xl")]
+    [DataRow("st", "atarist")]
+    [DataRow("1040st", "atarist")]
+    [DataRow("ti99", "ti99-4a")]
+    [DataRow("vic 20", "vic20")]
+    [DataRow("pet business", "pet4032-business")]
+    [DataRow("lisa", "lisa")]
+    [DataRow("mousetext", "apple2-iie-enhanced")]
+    public void SearchFindsAMachineByItsNames(string query, string id)
+    {
+        IReadOnlyList<(PickerMachine Machine, int Variant)> found = MachineDirectory.Search(query);
+        found.Should().NotBeEmpty(query);
+        found[0].Machine.Variants[found[0].Variant].Machine.Id.Should().Be(id, query);
+    }
+
+    /// <summary>
+    ///  A processor finds every machine with it, and nothing typed or a word no machine has finds none.
+    /// </summary>
+    [TestMethod]
+    public void SearchFindsProcessorsAndNothingElse()
+    {
+        string[] found = [.. MachineDirectory.Search("68000").Select(row => row.Machine.Label)];
+        found.Should().Contain(["Atari ST", "Apple Lisa 2", "Macintosh Plus"]).And.NotContain("Commodore 64");
+        MachineDirectory.Search(" ").Should().BeEmpty();
+        MachineDirectory.Search("commodore zebra").Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  A machine used lately in two versions is one recent row, with the version used last.
+    /// </summary>
+    [TestMethod]
+    public void RecentHasEachMachineOnce()
+    {
+        CatalogMachine Machine(string id) => MachineCatalog.Machines.First(machine => machine.Id == id);
+        IReadOnlyList<(PickerMachine Machine, int Variant)> recent = MachineDirectory.Recent(
+            [Machine("apple2-iie"), Machine("c64"), Machine("apple2-iie-enhanced"), Machine("c64")]);
+
+        recent.Select(row => row.Machine.Variants[row.Variant].Machine.Id).Should().Equal("apple2-iie", "c64");
+    }
+}

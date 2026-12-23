@@ -404,6 +404,16 @@ internal sealed class MainWindow : Window
         QuickPick.Show(_overlay, items, title, placeholder);
 
     /// <summary>
+    ///  Shows the machine picker and waits for a choice.
+    /// </summary>
+    /// <param name="title">The title.</param>
+    /// <param name="current">The machine shown, which has a check, or null.</param>
+    /// <param name="recent">The machines used lately, the latest first.</param>
+    /// <returns>The machine picked, or null when dismissed.</returns>
+    internal Task<CatalogMachine?> PickMachine(string title, CatalogMachine? current, IReadOnlyList<CatalogMachine> recent) =>
+        MachinePicker.Show(_overlay, title, current, recent);
+
+    /// <summary>
     ///  Asks a question in a modal dialog.
     /// </summary>
     /// <param name="message">The question.</param>

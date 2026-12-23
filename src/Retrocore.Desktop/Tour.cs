@@ -3,8 +3,11 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -16,7 +19,7 @@ namespace Retrocore.Desktop;
 
 /// <summary>
 ///  Walks the window through what the side pane does, a step a second, and saves a picture of the window at each:
-///  running, a row selected, stopped and off with its settings, Switch Machine's quick pick, a card added with its
+///  running, a row selected, stopped and off with its settings, the machine picker, a card added with its
 ///  drives, a dialog, a notification, the light theme, the settings, a TRS-80 printing to files, a disk opened on its own whose program crashes a 64, and
 ///  fitted screens at zoom and resize extremes. Checks the printer's file lifecycle, the disk opened, fitted pictures and the off-screen controls'
 ///  layout, and ends with exit code 1 when a check fails: <c>--tour folder</c>.
@@ -51,6 +54,20 @@ internal static class Tour
             ("02-selected", () => window.Pane.MachineTree.SelectRow("hardware/slot6")),
             ("03-off", session.Stop),
             ("04-switch", () => window.Pane.MachineTree.Click("switch")),
+            ("04a-maker", () =>
+            {
+                // Down past the Apples' last goes on to the next maker's first.
+                TextBox search = MachineSearch(window);
+                search.Text = "apple-1";
+                search.Text = "";
+                for (int press = 0; press < 14; press++) { Press(search, Key.Down); }
+                Expect(ShowsText(window, "TRS-80 Model III"), "the machine picker goes from maker to maker");
+            }),
+            ("04b-search", () =>
+            {
+                MachineSearch(window).Text = "trs80 level 1";
+                Expect(ShowsText(window, "TRS-80 Model I (Level I): Z80, Level I BASIC and 4 KB"), "the machine picker finds a version by its nickname");
+            }),
             ("05-setting", () =>
             {
                 window.CloseOverlays();
@@ -103,8 +120,15 @@ internal static class Tour
                 if (Application.Current is { } application) { application.RequestedThemeVariant = ThemeVariant.Light; }
             }),
             ("10-settings", () => window.ShowView(PaneView.Settings)),
+            ("10a-recent", () =>
+            {
+                string[] recent = ["c64", "apple2-iie", "trs80-model1-level1", "atarist"];
+                _ = window.PickMachine("Switch Machine", session.CatalogMachine, [.. recent.Select(MachineCatalog.ById).OfType<CatalogMachine>()]);
+                Expect(ShowsText(window, "Atari ST") && !ShowsText(window, "Apple II Plus"), "the machine picker opens on the machines used lately");
+            }),
             ("11-trs80", () =>
             {
+                window.CloseOverlays();
                 window.ShowView(PaneView.Machine);
                 if (Application.Current is { } application) { application.RequestedThemeVariant = ThemeVariant.Dark; }
                 session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "trs80-model1-level2")));
@@ -340,6 +364,17 @@ internal static class Tour
             Expect(bottomRight.Y - topLeft.Y > 2.9 * button.Bounds.Height, "the off-screen button scales with the UI");
         }
     }
+
+    // The machine picker's search box.
+    private static TextBox MachineSearch(MainWindow window) =>
+        window.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => AutomationProperties.GetName(box) == "Switch Machine")
+            ?? throw new TourCheckException("Expected the machine picker's search box.");
+
+    private static bool ShowsText(MainWindow window, string text) =>
+        window.GetLogicalDescendants().OfType<TextBlock>().Any(block => block.Text == text);
+
+    private static void Press(Control control, Key key) =>
+        control.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, Source = control });
 
     // A check the tour makes; one that fails ends it with exit code 1.
     private static void Expect(bool passed, string what)

@@ -317,7 +317,7 @@ mend.
 **Edit Image Bytes** in a row's menu opens the whole image file in hex, also of an image with no file system that
 reads.
 
-The map and its sectors are there on the systems that Retrocore writes, but the Alto's, in the kinds of image it
+The map and its sectors are there on the systems that Retrocore writes, other than the Alto's, in the kinds of image it
 changes. On CP/M a sector is a record of 128 bytes, as its files count them, whatever the disk's own sectors are.
 
 ## What reads

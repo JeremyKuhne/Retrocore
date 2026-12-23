@@ -30,9 +30,9 @@ internal static class Trs80Sound
     internal const int SampleRate = 44100;
 
     /// <summary>
-    ///  The most bytes of a tape that is made into sound, which take over an hour to play at 500 baud.
+    ///  The most seconds of sound that a tape is made into.
     /// </summary>
-    internal const int LongestTape = 0x40000;
+    internal const int Longest = 45 * 60;
 
     private const double Cell = 1 / 500.0;
     private const double Level1Cell = 1 / 250.0;
@@ -55,10 +55,10 @@ internal static class Trs80Sound
     /// </summary>
     /// <param name="tape">The sound.</param>
     /// <returns>
-    ///  The bytes as a <c>.cas</c> image has them, and the frame that each starts at with the end of the last one after
-    ///  them.
+    ///  The bytes as a <c>.cas</c> image has them; the frame that each starts at with the end of the last one after them;
+    ///  and the byte that each recording starts at.
     /// </returns>
-    internal static (byte[] Bytes, int[] Frames) Read(WaveTape tape)
+    internal static (byte[] Bytes, int[] Frames, int[] Starts) Read(WaveTape tape)
     {
         ulong[] levels = tape.Levels();
         List<int> pulses = Pulses(tape);
@@ -70,21 +70,49 @@ internal static class Trs80Sound
             .. Cycles(tape, levels, Edges(tape, levels, isRise: false)).SelectMany(Fast)
         ];
 
-        // Where two readings of the same sound are, the longer one is the tape's.
+        // One speed's leader and sync byte do not read as another's, so a part that starts in another's leader is the same
+        // recording upside down, and one that starts later ends the other, which took its sound for more bytes.
         List<SoundPart> parts = [];
-        foreach (SoundPart part in found.OrderByDescending(part => part.Bytes.Count))
+        foreach (SoundPart part in found.OrderBy(part => part.From))
         {
-            if (parts.TrueForAll(other => part.To <= other.From || part.From >= other.To))
+            if (parts.Count != 0 && part.From < parts[^1].To)
             {
-                parts.Add(part);
+                SoundPart other = parts[^1];
+                if (part.From <= other.Sync)
+                {
+                    if (part.Bytes.Count > other.Bytes.Count) { parts[^1] = part; }
+                    continue;
+                }
+
+                // A last byte whose sound goes on into this part, by more than the cycle that its start can miss, is none.
+                int kept = other.Frames.Count;
+                while (other.Frames[kept - 1] >= part.From) { kept--; }
+                int to = kept < other.Frames.Count ? other.Frames[kept] : other.To;
+                if (to > part.From + (Cell * tape.SampleRate))
+                {
+                    kept--;
+                    to = other.Frames[kept];
+                }
+
+                other.Bytes.RemoveRange(kept, other.Bytes.Count - kept);
+                other.Frames.RemoveRange(kept, other.Frames.Count - kept);
+                parts[^1] = other with { To = Math.Min(to, part.From) };
             }
+
+            parts.Add(part);
         }
 
-        parts.Sort((one, other) => one.From.CompareTo(other.From));
+        int[] starts = new int[parts.Count];
+        for (int index = 1; index < starts.Length; index++)
+        {
+            starts[index] = starts[index - 1] + parts[index - 1].Bytes.Count;
+        }
+
         return
         (
             [.. parts.SelectMany(part => part.Bytes)],
-            [.. parts.SelectMany(part => part.Frames), parts.Count == 0 ? 0 : parts[^1].To]
+            [.. parts.SelectMany(part => part.Frames), parts.Count == 0 ? 0 : parts[^1].To],
+            starts
         );
     }
 
@@ -114,35 +142,40 @@ internal static class Trs80Sound
         const double Threshold = 0.4;
         const int Least = 300;
         WaveFile file = tape.Read();
+        int channel = tape.Channel;
         double keep = Math.Exp(-2 * Math.PI * CutoffHertz / tape.SampleRate);
         int length = Math.Max(1, tape.SampleRate / BlocksPerSecond);
-        float[] heights = new float[tape.Frames];
-        float[] blocks = new float[(tape.Frames / length) + 1];
+        double[] blocks = new double[(tape.Frames / length) + 1];
+        int first = tape.Frames == 0 ? 0 : file.Sample(0, channel);
+        int last = first;
         double passed = 0;
-        int last = tape.Frames == 0 ? 0 : file.Sample(0, tape.Channel);
         for (int frame = 0; frame < tape.Frames; frame++)
         {
-            int sample = file.Sample(frame, tape.Channel);
+            int sample = file.Sample(frame, channel);
             passed = keep * (passed + sample - last);
             last = sample;
-            heights[frame] = (float)Math.Abs(passed);
-            blocks[frame / length] = Math.Max(blocks[frame / length], heights[frame]);
+            blocks[frame / length] = Math.Max(blocks[frame / length], Math.Abs(passed));
         }
 
+        last = first;
+        passed = 0;
         List<int> pulses = [];
         bool wasHigh = false;
         double least = 0;
-        for (int frame = 0; frame < heights.Length; frame++)
+        for (int frame = 0; frame < tape.Frames; frame++)
         {
             if (frame % length == 0)
             {
                 int block = frame / length;
-                float[] near = blocks[Math.Max(0, block - (BlocksPerSecond / 2))..Math.Min(blocks.Length, block + (BlocksPerSecond / 2) + 1)];
+                double[] near = blocks[Math.Max(0, block - (BlocksPerSecond / 2))..Math.Min(blocks.Length, block + (BlocksPerSecond / 2) + 1)];
                 Array.Sort(near);
                 least = Math.Max(Least, near[near.Length - 1 - (near.Length / 10)] * Threshold);
             }
 
-            bool isHigh = heights[frame] >= least;
+            int sample = file.Sample(frame, channel);
+            passed = keep * (passed + sample - last);
+            last = sample;
+            bool isHigh = Math.Abs(passed) >= least;
             if (isHigh && !wasHigh) { pulses.Add(frame); }
             wasHigh = isHigh;
         }
@@ -271,7 +304,7 @@ internal static class Trs80Sound
                 frames.Add(run.FrameAt(at));
             }
 
-            yield return new(run.FrameAt(leader), run.FrameAt(at), bytes, frames);
+            yield return new(run.FrameAt(leader), run.FrameAt(sync), run.FrameAt(at), bytes, frames);
         }
     }
 
@@ -301,7 +334,7 @@ internal static class Trs80Sound
                 frames.Add(run.FrameAt(at));
             }
 
-            yield return new(run.FrameAt(leader), run.FrameAt(at), bytes, frames);
+            yield return new(run.FrameAt(leader), run.FrameAt(sync), run.FrameAt(at), bytes, frames);
             bit = at;
             turns = 0;
         }
@@ -327,7 +360,7 @@ internal static class Trs80Sound
     ///  Says that a tape is not made into sound.
     /// </summary>
     /// <returns>The exception.</returns>
-    internal static InvalidDataException TooLong() => new("The tape is longer than 256K, which is over an hour of sound.");
+    internal static InvalidDataException TooLong() => new("The tape plays for more than 45 minutes, which is longer than one is written as sound.");
 
     /// <summary>
     ///  Makes a tape into the sound that the machine records: a 16-bit mono WAV file of <see cref="SampleRate"/>.
@@ -339,7 +372,6 @@ internal static class Trs80Sound
     {
         const double Silence = 1;
         const short High = 20_000;
-        if (tape.Length > LongestTape) { throw TooLong(); }
         List<(int Start, int Sync, int End, bool IsLevel1)> parts = Trs80TapeReader.Leaders(tape);
         if (parts.Count == 0) { throw new InvalidDataException("The image is no TRS-80 tape."); }
 
@@ -349,9 +381,11 @@ internal static class Trs80Sound
         foreach ((int start, int sync, int end, bool isLevel1) in parts)
         {
             time += Silence;
+            if (time > Longest) { throw TooLong(); }
             bool isFast = tape[sync] == Trs80TapeReader.FastSync;
             for (int at = start; at < end; at++)
             {
+                if (time > Longest) { throw TooLong(); }
                 if (isFast)
                 {
                     if (at > sync) { Cycle(isOne: false); }

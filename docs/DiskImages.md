@@ -199,7 +199,8 @@ file copied from a tape gets the extension that a disk needs:
 - Nothing on a tape without files would say which machine it is for, so the last one is not deleted.
 - A copy of a Level I file has its address in its name, as in `LEVEL1#064200`, and goes back to a Level I tape so.
 - A TRS-80 recording can run up to a tenth fast or slow, have noise, or have its waves upside down, and hold files of
-  more than one speed. Only what follows a leader is read from it.
+  more than one speed. Only what follows a leader is read from it. A file that is cut short there can take the start of
+  the next one for its own once the recording is a CAS image, which the conversion says.
 - Tapes of machines that are not named here list no files yet.
 
 In the [media window](#the-media-window) **Map** shows the tape's files along its length, and a click on one selects
@@ -295,7 +296,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
   title and the like are beside the data, as are bytes after the disk's own in a DMK, ATR or Kaypro image. A note says
   which of them a format does not keep.
 - A tape's WAV is what the machine would record, of 44,100 samples a second, with a second of silence between a TRS-80's
-  recordings. A tape of more than 256K, over an hour of sound, is not written as one.
+  recordings. A tape that plays for more than 45 minutes is not written as one.
 - A Model 100's tape, the Altair's, Alto's and Portable Disk Drive's disks, and an Atari ST's hard disks have no other
   format here.
 

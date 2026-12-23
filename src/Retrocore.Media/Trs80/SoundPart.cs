@@ -8,7 +8,8 @@ namespace Retrocore.Media.Trs80;
 ///  A recording found in a sound.
 /// </summary>
 /// <param name="From">The frame it starts at.</param>
+/// <param name="Sync">The frame that its sync byte starts at.</param>
 /// <param name="To">The frame after it.</param>
 /// <param name="Bytes">Its bytes, from its leader on.</param>
 /// <param name="Frames">The frame that each byte starts at.</param>
-internal sealed record SoundPart(int From, int To, List<byte> Bytes, List<int> Frames);
+internal sealed record SoundPart(int From, int Sync, int To, List<byte> Bytes, List<int> Frames);

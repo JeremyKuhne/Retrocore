@@ -37,8 +37,8 @@ internal sealed class Trs80WaveFiles : Trs80TapeFiles
     internal static Trs80WaveFiles? OpenWave(byte[] wave)
     {
         WaveTape sound = new(wave);
-        (byte[] bytes, int[] frames) = Trs80Sound.Read(sound);
-        IReadOnlyList<TapeRecording> recordings = Trs80TapeReader.Read(bytes);
+        (byte[] bytes, int[] frames, int[] starts) = Trs80Sound.Read(sound);
+        IReadOnlyList<TapeRecording> recordings = Trs80TapeReader.Read(bytes, starts);
         return recordings.Count == 0 ? null : new(bytes, recordings, frames, sound);
     }
 

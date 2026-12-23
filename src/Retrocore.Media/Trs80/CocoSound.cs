@@ -234,7 +234,6 @@ internal static class CocoSound
     {
         const int Rate = 44100;
         const short High = 20_000;
-        if (bytes.Length > Trs80Sound.LongestTape) { throw Trs80Sound.TooLong(); }
         List<sbyte> samples = Write(bytes, Rate, isInverted: false, hasSilence: true);
         byte[] wave = WaveFile.Create(samples.Count, Rate);
         for (int sample = 0; sample < samples.Count; sample++)
@@ -304,6 +303,7 @@ internal static class CocoSound
         void Level(sbyte level, double seconds)
         {
             time += seconds * rate;
+            if (time > (double)Trs80Sound.Longest * rate) { throw Trs80Sound.TooLong(); }
             while (samples.Count < time) { samples.Add(level); }
         }
 

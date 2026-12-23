@@ -75,47 +75,96 @@ internal static class Trs80TapeReader
         {
             TapeRecording recording = Recording(tape, leader.Start, leader.Sync + 1, isFast: tape[leader.Sync] == FastSync);
             (int Start, int Sync)? next = Leader(tape, recording.End, LaterLeader);
-            int end = next?.Start ?? tape.Length;
-            int loose = recording.File.Type == Data ? 0 : TapeRecording.CountLoose(tape.AsSpan(recording.End, end - recording.End));
-            recording = recording with { End = end, Loose = loose };
-
-            // Data is recorded a line at a time, each with a leader, which is one file.
-            if (recording.File.Type == Data && found.Count != 0 && found[^1].File.Type == Data)
-            {
-                found[^1] = found[^1] with { End = recording.End };
-            }
-            else
-            {
-                found.Add(recording);
-            }
-
+            Add(tape, found, recording, next?.Start ?? tape.Length);
             if (next is null) { break; }
             leader = next.Value;
         }
 
-        // Zeros and an $A5 can be anything, unless a program follows them somewhere.
-        if (found.TrueForAll(recording => recording.File.Type == Data)) { return []; }
-        return [.. found.Select(recording => recording.File.Type == Data ? Whole(tape, recording) : recording)];
+        return Programs(tape, found);
     }
+
+    /// <summary>
+    ///  Finds the files when it is known where each recording starts, so that one that is cut short takes nothing of the
+    ///  next one for its own.
+    /// </summary>
+    /// <param name="tape">The image.</param>
+    /// <param name="starts">Where each recording's leader starts, the first at 0.</param>
+    /// <returns>The files, or an empty list for an image that is no such tape.</returns>
+    internal static IReadOnlyList<TapeRecording> Read(byte[] tape, int[] starts)
+    {
+        List<TapeRecording> found = [];
+        for (int index = 0; index < starts.Length; index++)
+        {
+            int start = starts[index];
+            int end = index + 1 < starts.Length ? starts[index + 1] : tape.Length;
+            byte[] part = tape[start..end];
+            if (Leader(part, 0, least: 1) is not { } leader) { continue; }
+
+            TapeRecording recording = Recording(part, 0, leader.Sync + 1, isFast: part[leader.Sync] == FastSync);
+            recording = recording with
+            {
+                Start = start,
+                End = start + recording.End,
+                NameAt = start + recording.NameAt
+            };
+
+            Add(tape, found, recording, end);
+        }
+
+        return Programs(tape, found);
+    }
+
+    // Adds a recording, whose part of the tape goes on to an end.
+    private static void Add(byte[] tape, List<TapeRecording> found, TapeRecording recording, int end)
+    {
+        int loose = recording.File.Type == Data ? 0 : TapeRecording.CountLoose(tape.AsSpan(recording.End, end - recording.End));
+        recording = recording with { End = end, Loose = loose };
+
+        // Data is recorded a line at a time, each with a leader, which is one file.
+        if (recording.File.Type == Data && found.Count != 0 && found[^1].File.Type == Data)
+        {
+            found[^1] = found[^1] with { End = recording.End };
+        }
+        else
+        {
+            found.Add(recording);
+        }
+    }
+
+    // Zeros and an $A5 can be anything, unless a program follows them somewhere.
+    private static List<TapeRecording> Programs(byte[] tape, List<TapeRecording> found) =>
+        found.TrueForAll(recording => recording.File.Type == Data)
+            ? []
+            : [.. found.Select(recording => recording.File.Type == Data ? Whole(tape, recording) : recording)];
 
     /// <summary>
     ///  Finds the recordings, each with its own leader, of which a file of data can have many.
     /// </summary>
     /// <param name="tape">The image.</param>
-    /// <returns>Where each starts, has its sync byte and ends, and whether it is a Level I block.</returns>
+    /// <returns>
+    ///  Where each starts, has its sync byte and ends, and whether it is at Level I's speed, as every one is on a tape
+    ///  with a block of Level I's and no program of Level II's.
+    /// </returns>
     internal static List<(int Start, int Sync, int End, bool IsLevel1)> Leaders(byte[] tape)
     {
         List<(int Start, int Sync, int End, bool IsLevel1)> found = [];
+        bool isLevel1Tape = false;
+        bool isLevel2Tape = false;
         (int Start, int Sync)? next = Leader(tape, 0, least: 1);
         while (next is { } leader)
         {
             TapeRecording recording = Recording(tape, leader.Start, leader.Sync + 1, isFast: tape[leader.Sync] == FastSync);
             next = Leader(tape, recording.End, LaterLeader);
             bool isLevel1 = recording is { File.Name: "LEVEL1", NameAt: null };
+            isLevel1Tape |= isLevel1;
+            isLevel2Tape |= recording.NameAt is not null;
             found.Add((leader.Start, leader.Sync, next?.Start ?? tape.Length, isLevel1));
         }
 
-        return found;
+        // A damaged block does not say that it is Level I's.
+        return isLevel1Tape && !isLevel2Tape
+            ? [.. found.Select(part => (part.Start, part.Sync, part.End, true))]
+            : found;
     }
 
     private static TapeRecording Whole(byte[] tape, TapeRecording data)

@@ -70,7 +70,7 @@ public class Trs80WaveVolumeTests
     {
         byte[] tape = Tape(kind);
         byte[] wave = Played(Trs80Sound.Write(tape), stretch, noise, inverted, volume, rate);
-        (byte[] bytes, int[] frames) = Trs80Sound.Read(new(wave));
+        (byte[] bytes, int[] frames, _) = Trs80Sound.Read(new(wave));
         bytes.Should().Equal(tape);
         frames.Should().HaveCount(tape.Length + 1).And.BeInAscendingOrder();
     }
@@ -146,6 +146,86 @@ public class Trs80WaveVolumeTests
         tape.List()[0].Problem.Should().NotBeNull();
         tape.List()[1].Problem.Should().BeNull();
         tape.Read("H").Should().Equal(whole.Read("H"));
+    }
+
+    /// <summary>
+    ///  A BASIC program that is cut short takes nothing of the one after it, though the CAS image's bytes would, which its
+    ///  conversion says.
+    /// </summary>
+    /// <param name="isFast">Whether the tape is of 1500 baud.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AProgramCutShortEndsThere(bool isFast)
+    {
+        // 10 REM and 200 characters.
+        byte[] leader = isFast ? [.. Enumerable.Repeat((byte)0x55, 256), 0x7F] : [.. new byte[255], 0xA5];
+        byte[] program = [0xD3, 0xD3, 0xD3, (byte)'A', 0xF7, 0x42, 0x0A, 0x00, 0x93, .. Enumerable.Repeat((byte)'X', 200), 0x00, 0x00, 0x00];
+        byte[] wave = Trs80Sound.Write([.. leader, .. program, .. leader, .. s_basic]);
+        ITapeVolume whole = (ITapeVolume)MediaRecognizer.Read(wave, "wav").Single().Volumes.Single();
+        whole.Problems.Should().BeEmpty();
+        TapePart part = whole.Parts[0];
+
+        // Before the second of silence after it.
+        int end = (int)(((part.Start + part.Length).TotalSeconds - 1) * Trs80Sound.SampleRate);
+        int lost = Trs80Sound.SampleRate / 2;
+        wave.AsSpan(44 + ((end - lost) * 2), lost * 2).Clear();
+
+        MediaReading reading = MediaRecognizer.Read(wave, "wav").Single();
+        ITapeVolume tape = (ITapeVolume)reading.Volumes.Single();
+        tape.List().Select(file => file.Name).Should().Equal("A", "H");
+        tape.List()[0].Problem.Should().NotBeNull();
+        tape.List()[1].Problem.Should().BeNull();
+        tape.Read("H").Should().Equal(whole.Read("H"));
+        ImageConverter.Convert(wave, "wav", reading, "cas").Image.Losses.Should().Contain(loss => loss.StartsWith("'A' does not read"));
+    }
+
+    /// <summary>
+    ///  A recording that starts straight after one of another speed ends it, and both read.
+    /// </summary>
+    [TestMethod]
+    public void AnotherSpeedEndsARecording()
+    {
+        byte[] slow = Trs80Sound.Write([.. new byte[255], 0xA5, .. s_basic]);
+        byte[] fast = Trs80Sound.Write(Fast());
+
+        // Each has a second of silence at each end, of which a twentieth is left between them.
+        int cut = Trs80Sound.SampleRate * 2 * 95 / 100 / 2 * 2;
+        byte[] joined = [.. slow.AsSpan(44, slow.Length - 44 - (Trs80Sound.SampleRate * 2)), .. fast.AsSpan(44 + cut)];
+        byte[] wave = WaveFile.Create(joined.Length / 2, Trs80Sound.SampleRate);
+        joined.CopyTo(wave, 44);
+        ITapeVolume tape = (ITapeVolume)MediaRecognizer.Read(wave, "wav").Single().Volumes.Single();
+        tape.List().Select(file => (file.Type, file.Problem)).Should().Equal(("BASIC", null), ("SYSTEM", null), ("BASIC", null));
+    }
+
+    /// <summary>
+    ///  A damaged block on a Level I tape is written at that tape's speed.
+    /// </summary>
+    [TestMethod]
+    public void ADamagedLevel1BlockKeepsItsSpeed()
+    {
+        byte[] damaged = Level1();
+        damaged[^1]++;
+        double whole = new WaveTape(Trs80Sound.Write([.. Level1(), .. Level1()])).Seconds;
+        new WaveTape(Trs80Sound.Write([.. Level1(), .. damaged])).Seconds.Should().BeApproximately(whole, 0.01);
+    }
+
+    /// <summary>
+    ///  A file that is damaged in the image is not said to be lost in its sound, and a tape of hours is not written.
+    /// </summary>
+    [TestMethod]
+    public void OnlyWhatTheSoundLosesIsSaid()
+    {
+        // With a shorter leader than one that is read from a sound has.
+        byte[] tape = [.. new byte[16], 0xA5, .. SystemTape.Write("GAME", [(0x7000, s_code)], 0x7000)[..300]];
+        ConvertedImage sound = ImageConverter.All(tape, "cas", MediaRecognizer.Read(tape, "cas").Single()).Single();
+        sound.Image.Losses.Should().BeEmpty();
+        sound.Image.Notes.Should().ContainSingle();
+
+        byte[] tooLong = [.. new byte[255], 0xA5, .. s_basic, .. new byte[0x40000]];
+        MediaReading reading = MediaRecognizer.Read(tooLong, "cas").Single();
+        ImageConverter.All(tooLong, "cas", reading).Should().BeEmpty();
+        FluentActions.Invoking(() => ImageConverter.Convert(tooLong, "cas", reading, "wav")).Should().Throw<InvalidDataException>().WithMessage("*45 minutes*");
     }
 
     /// <summary>

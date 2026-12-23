@@ -220,7 +220,7 @@ internal sealed partial class ImsaiFloppyDebugProcessor : DebugProcessorBase, IA
         < RamStart => "rom",
         < RamStart + RamLength or >= 0x8000 => "ram",
         >= 0x4000 or (>= 0x1400 and < 0x1C00) => "io",
-        _ => "unmapped"
+        _ => "none"
     };
 
     /// <inheritdoc/>

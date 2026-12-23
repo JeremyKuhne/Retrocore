@@ -338,6 +338,48 @@ public sealed class ImsaiDebugTargetTests
         empty.Peek(0).Should().Be(0, "without a disk the firmware leaves the memory alone");
     }
 
+    /// <summary>
+    ///  A disk that goes in drive 0 as the saved machine is restored boots as the launch's own does, and is not started
+    ///  again when the launch had booted one.
+    /// </summary>
+    [TestMethod]
+    public void ASavedMachinesDiskBoots()
+    {
+        string path = Path.Join(_folder, "saved.dsk");
+        File.WriteAllBytes(path, BootImage());
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject
+        {
+            ["machine"] = "imsai",
+            ["diskController"] = true,
+            ["stopOnEntry"] = true,
+            ["speed"] = "max",
+            ["machineState"] = new JsonObject
+            {
+                ["media"] = new JsonObject { ["disk0"] = new JsonObject { ["path"] = path } }
+            }
+        });
+
+        client.Request("setInstructionBreakpoints", new JsonObject
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0005" })
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+        client.Request("readMemory", new JsonObject { ["memoryReference"] = "0x4000", ["count"] = 1 })
+            .String("data").Should().Be(Convert.ToBase64String([0xA5]));
+
+        using ImsaiDebugTarget booted = Launch(path);
+        booted.RunCycles(1_000);
+        ulong ran = booted.CycleCount;
+        booted.BootInserted();
+        booted.CycleCount.Should().Be(ran);
+    }
+
     private static ImsaiDebugTarget Launch(params string?[] disks)
     {
         JsonObject args = new() { ["disks"] = new JsonArray([.. disks.Select(disk => (JsonNode?)disk)]) };

@@ -1608,6 +1608,12 @@ internal sealed partial class DebugSession
         // The disks the last run kept go back in their drives, over what the launch and saved machine put there.
         if (Target is not (LisaDebugTarget or MacDebugTarget or StDebugTarget)) { OpenJournal(args); }
 
+        // An IMSAI boots the disk that either put in drive 0 as it does the launch's own.
+        if (Target is ImsaiDebugTarget restored && !booted && sourceFile is null && program is null)
+        {
+            restored.BootInserted();
+        }
+
         // A project target whose environment boots its image boots it now, over them, to its program's entry (BootImage).
         if (built is not null && booted)
         {

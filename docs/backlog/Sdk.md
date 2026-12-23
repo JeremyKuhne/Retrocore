@@ -544,7 +544,7 @@ warm boot's jumps once each had booted (the Model 4's CCP at `$D400`, the Altair
 controller and boots drive 0: on the Model 4 it waits for `A>` as it waits for a DOS's `Ready`, in the machine's time,
 and on the Altair, which the launch starts at DBL, for `A>` on the terminal's last line. The Z80 sample has a
 `trs80-model4-cpm` target. `CpmLaunchBootsItsDiskOnTheModel4AltairAndImsai` and `Z80SampleRunsUnderCpm` are inconclusive
-in CI, which has neither disk, and `CpmWritesItsCommandAndDisk` checks there only the note naming each disk, not the
+in CI, which has none of the disks, and `CpmWritesItsCommandAndDisk` checks there only the note naming each disk, not the
 disk the build writes; with the disks they passed locally.
 
 On the Apple II Plus and IIe the environment builds on the SoftCard's CP/M disk, Microsoft's 2.20B, which shows 44K;

@@ -42,6 +42,9 @@ internal sealed partial class ImsaiDebugTarget
     private readonly byte[] _pixels;
     private readonly S100MachinePanel _panel;
 
+    // Whether drive 0 had a disk when the machine last started.
+    private bool _foundDisk;
+
     // The terminal is white on black; a monitor of another phosphor shows it in that color.
     private string _screen = DebugScreens.White;
 
@@ -441,13 +444,27 @@ internal sealed partial class ImsaiDebugTarget
 
     private static IReadOnlyList<ImsaiFloppyDrive> DrivesOf(ImsaiMachine machine) => machine.Bus.Floppy?.Interface.Drives ?? [];
 
+    /// <summary>
+    ///  Boots the disk in drive 0 when it went in after the machine started, as a saved machine's or the journal's does,
+    ///  so the FIF's firmware, which looks for a disk only as it resets, found none.
+    /// </summary>
+    internal void BootInserted()
+    {
+        if (_foundDisk || Drives is not [{ Disk: not null }, ..]) { return; }
+
+        // The reset is the launch's, not one to stop for.
+        Reset();
+        _ = TakeResetStop();
+    }
+
     // Presses RUN on a machine just reset. With a disk in drive 0, it first presses EXAMINE until the FIF's firmware has
     // written its loader and pointed the jump at 0 to it: the FIF gets at most a byte in for each cycle that the panel
     // gives the stopped CPU. An operator can press it once, and then RUN, which lets in the rest, but the loader would
     // then be running before the launch has put its own program in.
     private void Start()
     {
-        if (Drives is [{ Disk: not null }, ..])
+        _foundDisk = Drives is [{ Disk: not null }, ..];
+        if (_foundDisk)
         {
             // The RAM may still have the last loader's jump, which would end the presses before the first.
             _machine.Bus.Write(1, 0);

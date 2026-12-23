@@ -1069,6 +1069,15 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
+    ///  Boots an IMSAI 8080 whose disk went in after it was built, as a saved machine's and the journal's do.
+    /// </summary>
+    internal void BootInserted()
+    {
+        if (_target is not ImsaiDebugTarget imsai) { return; }
+        using (Gate()) { imsai.BootInserted(); }
+    }
+
+    /// <summary>
     ///  Takes what the recovery journal had to say since the last call: that it could not be written, or can be again.
     /// </summary>
     /// <returns>The notes, each to tell the person once.</returns>

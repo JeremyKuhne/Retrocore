@@ -1110,7 +1110,7 @@ public sealed class ProjectLaunchTests
                 .byte $0E, 9
                 .byte $CD
                 .word 5
-            LOOP:
+            DONE:
                 .byte $C3
                 .word 0
             MESSAGE:
@@ -1154,7 +1154,7 @@ public sealed class ProjectLaunchTests
         client.Request("configurationDone", []);
         client.Event("stopped").String("reason").Should().Be("entry");
         client.Request("continue", new JsonObject { ["threadId"] = 1 });
-        client.Event("stopped").String("reason").Should().Be("breakpoint", "the program runs to its loop once it has written its line");
+        client.Event("stopped").String("reason").Should().Be("breakpoint", "the program goes on to its warm boot once it has written its line");
         string screen = string.Join("\n", (client.Request("retro/display", [])["rows"] as JsonArray ?? []).Select(row => row?.GetValue<string>()));
         screen.Should().Contain("A>HELLO").And.Contain("LOADED FROM CP/M");
 

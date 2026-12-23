@@ -1359,6 +1359,7 @@ internal sealed class MachineSession : DisposableBase
         problems.AddRange(host.BuildProblems);
         if (saved is not null) { problems.AddRange(host.Restore(saved)); }
         problems.AddRange(host.Recover());
+        host.BootInserted();
         Problems = problems;
         MediaSpeed tape = MediaSpeedPolicy.LaunchMode(host.Configuration, tape: true) ?? _settings.TapeSpeed;
         MediaSpeed disk = MediaSpeedPolicy.LaunchMode(host.Configuration, tape: false) ?? _settings.DiskSpeed;

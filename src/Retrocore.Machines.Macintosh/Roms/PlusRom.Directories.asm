@@ -885,9 +885,10 @@ FINDER_BYTES = 32
 .endproc
 
 ;; Finds a working directory and tells its number, its directory, volume and owner, and the volume's name.
-;; In: a0 = the parameter block. With <IoParam::DIRECTORY_INDEX> not above 0 it is the one with the number in
-;;   <IoParam::VOLUME>; otherwise the one in that place of those of the volume that the call names, or of all when
-;;   <IoParam::VOLUME> is 0, and of <IoParam::DIRECTORY_OWNER>, or of all owners when that is 0
+;; In: d1 = 0 in the high word, or a right number may count as a wrong one, a0 = the parameter block. With
+;;   <IoParam::DIRECTORY_INDEX> not above 0 it is the one with the number in <IoParam::VOLUME>; otherwise the one in
+;;   that place of those of the volume that the call names, or of all when <IoParam::VOLUME> is 0, and of
+;;   <IoParam::DIRECTORY_OWNER>, or of all owners when that is 0
 ;; Out: d0 = 0, or an error, zero = set when there is none, d1 = the place of its entry, a word, or 0 when the number
 ;;   was a volume's or a drive's, a1 = <WorkingDirectories>' table, a2 = the volume
 ;; Keeps: d5-d7, a0, a5-a7

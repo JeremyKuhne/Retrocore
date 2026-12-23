@@ -64,7 +64,8 @@ every other name is this source's own.
    Manager's volumes are checked by its calls, on a flat and on a hierarchical disk that start out with something wrong
    (`VolumesKeepWhatTheirSourceSays`). Its files are checked the same way, with files that are made, written, compared,
    moved and deleted, in many pieces and many at once, and the disk is then read by this project's own reader
-   (`FilesKeepWhatTheirSourceSays`): every routine of these modules that says what it keeps runs in one of the two tests.
+   (`FilesKeepWhatTheirSourceSays`): every routine of these modules that says what it keeps runs in one of the two tests,
+   but for `GetVolumeBlock`. `GetBlock`'s registers aren't checked, as it goes back into its caller before it returns.
 
 ## Decisions
 
@@ -136,12 +137,20 @@ The drafter's, recorded for the owner's review.
 - A tree's routines leave their return address and the registers on a second stack, and two of them lose their place on
   it after an error, so that the machine goes on at a wrong address: `FindTreeRecord` when it can't get the node where the
   record was the last time, which a test run showed with a wrong number, and `AddTreeRecord` when it can't get a node
-  above the one that it has split, which is from reading the code.
+  above the one that it has split, which is from reading the code. `AllocateBits` has the same mistake for an error of the
+  disk while it looks for a run of free blocks, also from reading.
 - The room that a tree's routine takes there is 4 bytes too short for a record of the levels above the leaves, so that
   `AddTreeRecord` doesn't keep D1 when it splits a node.
 - `OpenTree` checks the number of levels by its high byte, so that it takes up to 2,303 where a path has room for 8.
 - A file still has a buffer of its own when the program gives one to `Open`, as for the 64K ROM. Its first 10 bytes are
   the caches': which block it has, and whether that has changed. The cache is looked in first.
+- Once the extents' file has grown, `AddExtents` returns a wrong number for the bytes that it has set aside, which
+  `Allocate` gives to the program (from reading the code).
+- `TransferBlocks` returns with the zero flag set when the driver tells that there is no disk, so that `GetCacheBlock`
+  takes the block for read (from reading the code).
+- Closing a changed file goes by the reference number in the parameter block, which a call of `UnmountVol` doesn't have
+  (from reading the code).
+- `Rename` with a volume's name as the new one renames the volume, also when the old name goes on to a file.
 - `FlushTree` returns the file's place in the table as an error when the volume's disk isn't in a drive.
 - Writing out a cache doesn't stop at an error of the disk and doesn't tell it.
 - System 4.1 and System 6.0.8 have their own `FindBlocks` and `TakeCatalogWork`. The tests put the ROM's back.

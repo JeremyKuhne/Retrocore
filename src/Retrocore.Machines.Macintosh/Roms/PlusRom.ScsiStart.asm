@@ -50,7 +50,7 @@ PARTITION_BLOCK = 1
 ;; How much the ROM reads of each of the first two blocks.
 MAP_BYTES = 256
 
-;; Of <HardwareFlags>, bit 7 is the byte's sign: the highest number of a SCSI disk is 6, as the computer's own is 7.
+;; The highest number of a SCSI disk is 6, as the computer's own is 7.
 LAST_SCSI_DISK = 6
 
 ;; The SCSI command to read blocks.
@@ -170,7 +170,7 @@ SCSI_WAIT_TICKS = 60
 ;; In: d2 = how many blocks, at most 255, a word, d3 = the first one, d4 = how many bytes to read of each, a word,
 ;;   d5 = the disk's number, a word, a2 = where they go
 ;; Out: d0 = 0, or -1, zero = set when they were read, d4 = how many bytes there are
-;; Keeps: d1-d3, d5, d7, a2-a7
+;; Keeps: d2, d3, d5, d7, a2-a7
 .proc ReadScsiBlocks
     lea [Scratch8].w,a0
     move.b #SCSI_READ,[a0]+

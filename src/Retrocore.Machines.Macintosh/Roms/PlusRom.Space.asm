@@ -66,7 +66,7 @@ ERROR_EXTENTS_FULL = 17
 ;; Of D3 in <AllocateBits>, set for a caller that wants the blocks in one piece.
 IN_ONE_BIT = 0
 
-;; Of D3 in <AllocateBits>, set to have the next search start after these blocks.
+;; Of D3 in <AllocateBits>, set to have the next search start at these blocks.
 MOVE_START_BIT = 7
 
 ;; Of D3 in <AllocateBits>, set when the search has gone on from the volume's start.
@@ -188,14 +188,15 @@ LONG_BITS = 32
     rts
 .endproc
 
-;; Sets aside more bytes for a flat volume's file, all that are asked for, but no more than a volume of its size has.
+;; Sets aside more bytes for a flat volume's file, all that are asked for.
 ;; In: d1 = the open file, a word, d4 = how many bytes, a1 = the open files' table, a2 = the volume
-;; Out: d0 = 0, or <ERROR_DISK_FULL>, zero = set when there was room, d6 = how many there are more now
+;; Out: d0 = 0, or <ERROR_DISK_FULL>, zero = set when there was room, d6 = how many there are more now, or the volume's
+;;   free bytes with the error
 ;; Keeps: d1-d5, d7, a0-a7
 .proc GrowFlatFile
     move.l d4,d0
 
-    ;; The same for as many as there are.
+    ;; The same for no more than the volume has free.
     ;; In: d0 = how many bytes it has to be at least
     AtLeast:
     movem.l d1-d5/d7/a0-a3,-[a7]
@@ -371,11 +372,12 @@ LONG_BITS = 32
 
 ;; Takes free blocks in a volume's bit map: the first there are from a place on, whole clumps of them as long as they
 ;; follow each other.
-;; In: d2 = the block to start looking at, a word, or 0 for <MountedVolume::SEARCH_START>, which then moves after the
-;;   blocks, d3 = nonzero, a byte, to look for a run that has them all, d4 = how many bytes, a2 = the volume, a3 = the
-;;   file that they are for, an <OpenFileEntry>, a6 = the second stack
+;; In: d2 = the block to start looking at, a word, or 0 for <MountedVolume::SEARCH_START>, which then becomes the first
+;;   of the blocks, d3 = with <IN_ONE_BIT> set to look for a run that has them all, d4 = how many bytes, a2 = the
+;;   volume, a3 = the file that they are for, an <OpenFileEntry>, a6 = the second stack
 ;; Out: d0 = 0, or an error, <ERROR_DISK_FULL> when there are none, zero = set when there is none, d2 = the first block,
-;;   a word, d3 = how many there are, 0 with an error
+;;   a word, d3 = how many there are, 0 with <ERROR_DISK_FULL>. After an error of the disk while it looks for a run, it
+;;   doesn't come back to its caller: D4 is still on the second stack
 ;; Keeps: d1, d4-d7, a0-a7
 .proc AllocateBits
     move.l [AllocateBitsVector].w,-[a7]
@@ -427,7 +429,7 @@ LONG_BITS = 32
     move.l d4,-[a6]
     movem.l d0-d1,-[a6]
     move.l d4,d0
-    move.w [$001E,a2],d1
+    move.w [MountedVolume::BLOCK_BYTES + 2,a2],d1
     jsr [DivideUp,pc]
     move.l d0,d4
     movem.l [a6]+,d0-d1
@@ -848,7 +850,8 @@ LONG_BITS = 32
 ;; piece.
 ;; In: d1 = the open file, a word, d3 = nonzero, a byte, when they have to be in one piece, d4 = how many bytes,
 ;;   a1 = the open files' table, a2 = the volume, a6 = the second stack
-;; Out: d0 = 0, or an error, zero = set when there is none, d6 = how many there are more now
+;; Out: d0 = 0, or an error, zero = set when there is none, d6 = how many there are more now, but something else once
+;;   the extents' file has grown, as <FlushExtents> doesn't keep A3 then
 ;; Keeps: d1-d5, d7, a0-a7
 .proc AddExtents
     move.l [AddExtentsVector].w,-[a7]

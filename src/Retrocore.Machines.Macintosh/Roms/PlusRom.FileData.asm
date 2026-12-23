@@ -2,8 +2,8 @@
 ;; Macintosh Plus ROM: reading and writing files ($404ECE-$4055DF)
 ;;
 ;; The calls about open files. A read or a write starts at a byte of the file and may end in the middle of a block. The
-;; part blocks at its two ends go through <VolumeCache>, and the whole blocks between go straight between the disk and
-;; the program's memory (<ReadBlocks>, <WriteBlocks>).
+;; part blocks at its two ends go through <MountedVolume::CACHE>, and the whole blocks between go straight between the
+;; disk and the program's memory (<ReadBlocks>, <WriteBlocks>).
 ;;
 ;; *Inside Macintosh*, Volume IV (INSIDEMAC4), has the calls. As in <MountVolume>'s source, "the second stack" is the
 ;; File Manager's own at A6.
@@ -35,8 +35,7 @@ ERROR_ONLY_READING = -61
 ;; Of the low byte of <IoParam::POSITION_MODE>, set to compare the file with memory instead of reading it.
 COMPARE_BIT = 6
 
-;; What a file has for the disk's driver in the first block of its resource fork: from this byte on, its name and most
-;; of its record in the catalog.
+;; Where the first block of a file's resource fork has a copy of its name and most of its record in the catalog.
 RESOURCE_COPY = $30
 
 ;; The least length of a resource fork that has them.
@@ -464,7 +463,8 @@ FORK_BYTES = 10
 
 ;; Writes out what an open file has changed, and closes it when <KeepsOpen> is 0. The file's length, its extents and the
 ;; time go to its record in the catalog or its entry in a flat volume's directory.
-;; In: d1 = the open file, a word, a1 = the open files' table, a2 = the volume, a6 = the second stack
+;; In: d1 = the open file, a word, a0 = the parameter block, whose <IoParam::REFERENCE> is the same file when it closes
+;;   a changed one on a hierarchical volume, a1 = the open files' table, a2 = the volume, a6 = the second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none
 ;; Keeps: d1-d5, d7, a0-a7
 .proc FlushOpenFile
@@ -689,7 +689,7 @@ FORK_BYTES = 10
 .endproc
 
 ;; Is a reference number that of an open file?
-;; In: d1 = the number, with 0 in the high word, a1 = the open files' table
+;; In: d1 = the number, a word, a1 = the open files' table
 ;; Out: d0 = 0, or <ERROR_BAD_REFERENCE> or <ERROR_FILE_NOT_OPEN>, zero = set when it is
 ;; Keeps: d1, d3-d7, a0-a7
 .proc CheckFileReference
@@ -846,7 +846,8 @@ FORK_BYTES = 10
 
 ;; Sets aside more bytes for a file: the Allocate trap, and AllocContig, whose trap word has <HIERARCHICAL_BIT>.
 ;; In: a0 = the parameter block, d1 = the trap word
-;; Out: d0 = 0, or an error, which <IoParam::RESULT> has too, and <IoParam::ACTUAL> the bytes that were set aside
+;; Out: d0 = 0, or an error, which <IoParam::RESULT> has too, and <IoParam::ACTUAL> the bytes that were set aside. That
+;;   isn't set when a hierarchical volume fills up, though the file has got what there was
 .proc AllocateFile
     bsr.w StartFileCall
     bsr.w FindCallFileToWrite

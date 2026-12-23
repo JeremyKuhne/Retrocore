@@ -183,10 +183,10 @@ CacheChecksOff = $0377
 ;; The cache for the volumes' bitmaps.
 BitmapCache = $0378
 
-;; The cache for the volumes' other blocks.
+;; The cache for the volumes' other blocks: their information and their files'.
 VolumeCache = $037C
 
-;; The cache for the catalogs and extents.
+;; The cache for the catalogs and extents, and for the directories of flat volumes.
 CatalogCache = $0380
 
 ;; The default volume's reference number, or that of the working directory which a program made the default: a word.
@@ -209,7 +209,7 @@ InternalFileError = $0392
 ;; The File Manager's own parameter block for calls of the disk's driver: <IO_PARAM_BYTES>.
 DiskParameters = $03A4
 
-;; While a file is renamed or moved, the new name's length and its address, two longs.
+;; While a file is renamed, the new name's length and its address, two longs. While one is moved, its own name's.
 NewName = $03D6
 
 ;; The driver's last error for which a call got <ERROR_IO>: a word.

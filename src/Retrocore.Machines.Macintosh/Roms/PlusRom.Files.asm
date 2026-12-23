@@ -527,7 +527,7 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
 
 ;; Writes the changed blocks of a volume's directory, or its catalog, in <CatalogCache>.
 ;; In: a2 = the volume, a6 = the second stack
-;; Out: d0 = 0, or an error, zero = set when there is none, a1 = the cache, d1 = 0
+;; Out: d0 = 0, zero = set, a1 = the cache, d1 = 0
 ;; Keeps: d2-d7, a0, a2-a5, a7
 .proc FlushVolumeCatalog
     move.w [MountedVolume::NUMBER,a2],d0
@@ -880,7 +880,7 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
     tst.w d2 ; something follows a volume's name that nothing has
     bne.w BadName
 
-    ; The old name has to be a volume's as well.
+    ; The new name has to have a volume's. Whether the old one is only that isn't looked at.
     RenameVolume:
     tst.w d3
     beq ToFail
@@ -1303,9 +1303,10 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
 ;; In: a0 = the parameter block, a6 = the second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none, a2 = the volume, a3 = as <FindCallVolume> has it on a
 ;;   hierarchical one, a5 = the file, a record in the catalog, or a <FlatEntry> on a flat volume, whose block A1 has
-;;   then, d6 = the number of the directory that it is in, or that it would be in for <ERROR_NO_FILE>, d7 = where in the
-;;   catalog it is, or where to start looking, a4 = the last part of the name, its characters, d2 = how many, a word.
-;;   For a flat volume that a call names without a file, D0 is <ERROR_BAD_NAME> and D2 is 0
+;;   then, d6 = the number of the directory that it is in, or that it would be in for <ERROR_NO_FILE>, or its own for a
+;;   directory that the call gives by number and without a name, d7 = where in the catalog it is, or where to start
+;;   looking, a4 = the last part of the name, its characters, d2 = how many, a word. For a flat volume that a call names
+;;   without a file, D0 is <ERROR_BAD_NAME> and D2 is 0
 ;; Keeps: d1, a0, a7
 .proc FindFile
     move.l [FindFileVector].w,-[a7]
@@ -1341,8 +1342,8 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
     ;; Finds a name on a volume.
     ;; In: d2 = the name's length, a word, d6 = the number of the directory to start in, d7 = where in the catalog it
     ;;   is, or 0, a0 = the parameter block, a2 = the volume, a4 = the name's characters, a6 = the second stack
-    ;; Out: d0 = 0, or an error, zero = set when there is none, d2 = what is left of the name, its length, a5 = what the
-    ;;   catalog has about it, a <CatalogRecord>, or a flat volume's directory's block
+    ;; Out: d0 = 0, or an error, zero = set when there is none, d2 = what is left of the name, its length, and the rest
+    ;;   as <FindFile>
     FindName:
     bsr.w CheckOnline
     bne Return
@@ -1711,7 +1712,7 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
     movem.l [DirectoryRecord::CREATED,a5],d0-d2
     movem.l d0-d2,[FileParam::CREATED,a0]
     movem.l [DirectoryRecord::FINDER,a5],d0-d3
-    movem.l d0-d3,[IoParam::BUFFER,a0]
+    movem.l d0-d3,[FileParam::FINDER,a0]
     movem.l [DirectoryRecord::MORE_FINDER,a5],d0-d3
     movem.l d0-d3,[FileParam::MORE_FINDER,a0]
     bclr #FILE_OPEN_BIT,[FileParam::ATTRIBUTES,a0]

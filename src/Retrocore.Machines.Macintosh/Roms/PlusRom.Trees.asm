@@ -661,8 +661,8 @@ TREE_FAILURE = 64
     btst #NODE_ADDED_BIT,[a4]
     beq.w Done
 
-    ; Goes up as long as there is something to change. An error of <GetTreeNode> leaves D2 on the second stack, so that
-    ; this routine doesn't come back to its caller.
+    ; Goes up as long as there is something to change. By a mistake, an error of <GetTreeNode> leaves D2 on the second
+    ; stack, so that this routine doesn't come back to its caller.
     GoUp:
     subq.w #1,[Tree::LEVEL,a4]
     beq.w AtRoot
@@ -885,8 +885,8 @@ TREE_FAILURE = 64
     movea.l a0,a3
     suba.l a2,a2
 
-    ; Looks where it was first. An error there goes to a place that takes a word from the second stack which isn't on it
-    ; yet, so that this routine doesn't come back to its caller.
+    ; Looks where it was first. By a mistake, an error there goes to a place that takes a word from the second stack
+    ; which isn't on it yet, so that this routine doesn't come back to its caller.
     tst.l d2
     beq Search
     moveq #0,d1
@@ -938,7 +938,8 @@ TREE_FAILURE = 64
     rts
 .endproc
 
-;; Writes a node after its caller has changed a record in it, which has to be in the cache still.
+;; Notes that a node has changed, after its caller has changed a record in it. It has to be in the cache still, and
+;; <FlushTree> writes it.
 ;; In: d0 = the file's place in the open files' table, a word, d2 = the node, a6 = the second stack
 ;; Out: d0 = 0, or <ERROR_NOT_CACHED> or another error, zero = set when there is none
 ;; Keeps: d1-d7, a0-a7
@@ -1324,7 +1325,7 @@ TREE_FAILURE = 64
     swap d7
     tst.w d7
     bge Move
-    moveq #ERROR_NOT_IN_QUEUE,d0
+    moveq #-1,d0
     bra.w Return
     CheckSecond:
     move.w d6,d0
@@ -1352,7 +1353,7 @@ TREE_FAILURE = 64
     add.w [TreeNode::RECORDS,a3],d1
     cmp.w d1,d3
     ble NextRecord
-    moveq #ERROR_NOT_IN_QUEUE,d0
+    moveq #-1,d0
     bra Return
     Move:
     move.w [TreeNode::RECORDS,a2],d3
@@ -1533,7 +1534,7 @@ TREE_FAILURE = 64
 
 ;; Moves a node's first record to the end of the node before it.
 ;; In: a0 = the node before, a1 = the node, a4 = the tree
-;; Out: d0 = 0, or -1 when there is no room, zero = set when there was, a1 = the node
+;; Out: d0 = 0, or -1 when there is no room, zero = set when there was
 ;; Keeps: d2-d7, a2-a7
 .proc MoveFirstRecord
     movem.l a2-a3,-[a7]
@@ -1547,7 +1548,7 @@ TREE_FAILURE = 64
     jsr [InsertRecord,pc]
     movea.l a3,a1
     beq Remove
-    moveq #ERROR_NOT_IN_QUEUE,d0
+    moveq #-1,d0
     bra Return
     Remove:
     clr.w d1
@@ -1573,7 +1574,8 @@ TREE_FAILURE = 64
     jsr [CopyIndexKey,pc]
     bsr.w GetKeyBytes
 
-    ; The room ends before this, so that it goes over what the second stack has there: D1, which <AddTreeRecord> saved.
+    ; By a mistake the room ends before this, so that it goes over what the second stack has there: D1, which
+    ; <AddTreeRecord> saved.
     move.l d2,[0,a1,d0.w]
     move.l [a7]+,d2
     rts
@@ -1606,7 +1608,7 @@ TREE_FAILURE = 64
     move.w [Tree::NODE_BYTES,a4],d1
     moveq #-TreeNode::DATA,d0
     add.l d1,d0
-    divu #6,d0 ; no record takes less, with its offset
+    divu #6,d0 ; no record of the ROM's trees takes less, with its offset
     cmp.w [TreeNode::RECORDS,a1],d0
     bcs.w IsBad
     move.w [TreeNode::RECORDS,a1],d1
@@ -1737,7 +1739,7 @@ TREE_FAILURE = 64
 
 ;; Tells how many bytes a key takes in a tree's nodes above the leaves, where all have the greatest length.
 ;; In: a4 = the tree
-;; Out: d0 = the bytes with the length's, rounded up to a word
+;; Out: d0 = the bytes with the length's, an even number for an odd length, as both trees have
 ;; Keeps: d1-d7, a0-a7
 .proc GetKeyBytes
     moveq #1,d0
@@ -1883,7 +1885,7 @@ TREE_FAILURE = 64
     add.w d7,d0
     cmp.w d0,d1
     bge HasRoom
-    moveq #ERROR_NOT_IN_QUEUE,d0
+    moveq #-1,d0
     bra Return
     HasRoom:
     movea.l a1,a5

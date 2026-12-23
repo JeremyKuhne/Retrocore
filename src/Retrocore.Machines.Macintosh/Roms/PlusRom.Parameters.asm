@@ -90,8 +90,9 @@
     PROGRAM_DIRECTORY = 94
 .endenum
 
-;; What a call about a file or a directory has from <IoParam::REFERENCE> on, as offsets: what follows
-;; <FileParam::ATTRIBUTES> is laid out as the file's record in the catalog, a <FileRecord> from <FileRecord::FLAGS> on.
+;; What a call about a file or a directory has from <IoParam::REFERENCE> on, as offsets: up to
+;; <FileParam::PARENT>, what follows <FileParam::ATTRIBUTES> is laid out as the file's record in the catalog, a
+;; <FileRecord> from <FileRecord::FLAGS> on.
 .enum FileParam
     ;; Which file or directory of a directory to tell about, or 0 to go by the name: a word.
     ;; Also: ioFDirIndex (INSIDEMAC4)
@@ -348,7 +349,9 @@ CONTROL_TRACK_CACHE = 9
     ;; The bytes of a flat volume's allocation block map: a word.
     ;; Also: vcbMLen (INSIDEMAC4)
     BLOCK_MAP_BYTES = 88
-    ;; Which of the files <GetCatInfo> and <GetFileInformation> told about last by its place, a word, or 0.
+    ;; The place of the file that <GetFileInformation> told about last, a word, or 0 when it went by a name on a
+    ;; hierarchical volume. On a flat volume it is that of the first file in the same block of the directory, a name
+    ;; leaves it as it is, and <GetCatInfo> sets it too.
     ;; Also: vcbDirIndex (INSIDEMAC4)
     LISTED_INDEX = 90
     ;; For a flat volume, the block of the directory that has that file: a word.
@@ -425,7 +428,8 @@ DISK_BLOCK_BYTES = 512
 ;; Of <MountedVolume::ATTRIBUTES>, set when a program has locked the volume.
 LOCKED_BY_SOFTWARE_BIT = 15
 
-;; Of <MountedVolume::ATTRIBUTES>, set on the disk when the volume was unmounted or ejected and all of it written.
+;; Of <MountedVolume::ATTRIBUTES>, set on the disk when the volume was unmounted, ejected or put offline since it
+;; was last used.
 LEFT_WELL_BIT = 8
 
 ;; Of <MountedVolume::ATTRIBUTES>, set for a disk that is protected from writing.

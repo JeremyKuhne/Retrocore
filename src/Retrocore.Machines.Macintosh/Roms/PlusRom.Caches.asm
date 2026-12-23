@@ -2,11 +2,11 @@
 ;; Macintosh Plus ROM: the caches and reading and writing the disk ($40769A-$407D3F)
 ;;
 ;; The File Manager keeps blocks of the disks in three caches: <VolumeCache> or a volume's own <MountedVolume::CACHE>
-;; for files and directories, <CatalogCache> for the trees of hierarchical volumes and <BitmapCache> for their bit maps.
-;; A cache is a <Cache> and its buffers, which are linked in a ring from the one that was used last on. Each buffer is a
-;; <CacheBuffer> and a block. A file can also have a buffer of its own, <OpenFileEntry::BUFFER>, which the program gives
-;; when it opens the file. That one isn't in a ring, and only has the end of a <CacheBuffer>, from
-;; <CacheBuffer::DISK_BLOCK> on.
+;; for files and the volume's information, <CatalogCache> for the trees of hierarchical volumes and the directories of
+;; flat ones, and <BitmapCache> for their bit maps. A cache is a <Cache> and its buffers, which are linked in a ring
+;; from the one that was used last on. Each buffer is a <CacheBuffer> and a block. A file can also have a buffer of its
+;; own, <OpenFileEntry::BUFFER>, which the program gives when it opens the file. That one isn't in a ring, and only has
+;; the end of a <CacheBuffer>, from <CacheBuffer::DISK_BLOCK> on.
 ;;
 ;; All reading and writing goes through <TransferBlocks>. When a call doesn't wait, that goes back to the program while
 ;; the disk's driver works, and the driver's completion goes on with the call. That is why the File Manager's routines
@@ -101,7 +101,8 @@ ERROR_NOT_CACHED = 3
 ;; How far a place in a file is shifted for its block of <DISK_BLOCK_BYTES>.
 DISK_BLOCK_SHIFT = 9
 
-;; Of <FileFlags>, set when the disk's driver and the routine that called it have both got as far as they can.
+;; Of <FileFlags>, set when one of the disk's driver and the routine that called it has got as far as it can. The other
+;; one goes on with the call.
 TRANSFER_BIT = 7
 
 ;; Finds a file's own buffer.
@@ -138,7 +139,7 @@ TRANSFER_BIT = 7
 ;; Writes the changed blocks of a volume or a file in a cache, in their order on the disk. An error of the driver
 ;; doesn't stop it, and it doesn't tell. The catalogs' cache is left as it is when more than a quarter of its buffers
 ;; are free or hold unchanged blocks, unless <CacheChecksOff> is set.
-;; In: d0 = the file's place in the open files' table, a word, or 0 or below for a volume's blocks and its files',
+;; In: d0 = the file's place in the open files' table, a word, or below 0 for a volume's blocks and its files',
 ;;   d1 = <FLUSH_FORGET> to also forget the blocks that aren't held, or 0, a1 = the cache, a2 = the volume when D0 is no
 ;;   file, a6 = the second stack
 ;; Out: d0 = 0, a word, zero = set
@@ -449,7 +450,7 @@ TRANSFER_BIT = 7
 .endproc
 
 ;; Makes a cache in the system heap, with all its buffers free.
-;; In: d0 = how many buffers, a word, d1 = the bytes in each, a word, a6 = a second stack
+;; In: d0 = how many buffers, a word, d1 = the bytes in each, a6 = a second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none, a1 = the cache
 ;; Keeps: d1-d7, a0, a2-a7
 .proc MakeCache
@@ -590,7 +591,7 @@ TRANSFER_BIT = 7
 
 ;; Has a volume's <MountedVolume::CACHE> forget a part of an open file, without writing what has changed.
 ;; In: d0 = the open file, a word, or 0 or below for none, d1 = the first byte, d2 = how many, or -1 for all up to the
-;;   end, a1 = the open files' table
+;;   end
 ;; Keeps: d0-d7, a0-a7
 .proc ForgetRange
     movem.l d0-d6/a0-a4,-[a7]
@@ -743,7 +744,7 @@ TRANSFER_BIT = 7
 
 ;; Reads a buffer's block from the disk.
 ;; In: a2 = the volume, a4 = the <CacheBuffer>, a6 = the second stack
-;; Out: d0 = 0, or an error, zero = set when there is none
+;; Out: d0 = 0, or an error, zero = set when there is none, and for <ERROR_NO_DISK>
 ;; Keeps: d1-d7, a0-a7
 .proc ReadBuffer
     move.l [a7]+,-[a6]
@@ -754,7 +755,7 @@ TRANSFER_BIT = 7
 
 ;; Writes a buffer's block to the disk, for a file's own buffer, which doesn't tell the volume or the file.
 ;; In: d1 = the open file, a word, a2 = the volume, a4 = the <CacheBuffer>, a6 = the second stack
-;; Out: d0 = 0, or an error, zero = set when there is none
+;; Out: d0 = 0, or an error, zero = set when there is none, and for <ERROR_NO_DISK>
 ;; Keeps: d1-d7, a0-a7
 .proc WriteBufferOf
     move.l [a7]+,-[a6]
@@ -764,7 +765,7 @@ TRANSFER_BIT = 7
 
 ;; Writes a buffer's block to the disk.
 ;; In: a4 = the <CacheBuffer>, a6 = the second stack
-;; Out: d0 = 0, or an error, zero = set when there is none
+;; Out: d0 = 0, or an error, zero = set when there is none, and for <ERROR_NO_DISK>
 ;; Keeps: d1-d7, a0-a7
 .proc WriteBuffer
     move.l [a7]+,-[a6]
@@ -798,8 +799,8 @@ TRANSFER_BIT = 7
 ;; stack's routine was started from, and the driver's completion goes on.
 ;; In: d1 = 0 to read, or nonzero to write, a byte, a0 = the driver's parameter block, a6 = the second stack, with the
 ;;   caller's return address, D1 to D7 and A0 to A5
-;; Out: d0 = 0, or <ERROR_NO_DISK>, or <ERROR_IO> for another error, which <DiskError> gets, zero = set when there is
-;;   none, d1-d7, a0-a5 = what the second stack had
+;; Out: d0 = 0, or <ERROR_NO_DISK>, or <ERROR_IO> for another error, which <DiskError> gets, zero = clear only for
+;;   <ERROR_IO>, d1-d7, a0-a5 = what the second stack had
 .proc TransferBlocks
     move.l [TransferBlocksVector].w,-[a7]
     rts
@@ -820,10 +821,10 @@ TRANSFER_BIT = 7
     bclr #TRANSFER_BIT,[FileFlags].w
     tst.b d1
     bne WriteNow
-    Trap Read, IN_SYSTEM
+    Trap Read, ASYNCHRONOUS
     bra Called
     WriteNow:
-    Trap Write, IN_SYSTEM
+    Trap Write, ASYNCHRONOUS
     Called:
     beq Working
     tst.w [IoParam::RESULT,a0]
@@ -862,7 +863,7 @@ TRANSFER_BIT = 7
 
 ;; Reads blocks of the disk that follow each other into the program's memory.
 ;; In: d3 = the first block, d6 = how many bytes, a0 = the parameter block, a2 = the volume, a6 = the second stack
-;; Out: d0 = 0, or an error, zero = set when there is none
+;; Out: d0 = 0, or an error, zero = set when there is none, and for <ERROR_NO_DISK>
 ;; Keeps: d1-d7, a0-a7
 .proc ReadDiskBlocks
     move.l [ReadDiskBlocksVector].w,-[a7]
@@ -894,7 +895,7 @@ TRANSFER_BIT = 7
 ;; Writes the program's memory to blocks of the disk that follow each other.
 ;; In: d1 = the open file, a word, d3 = the first block, d5 = the place in the file, d6 = how many bytes, a0 = the
 ;;   parameter block, a1 = the open files' table, a2 = the volume, a6 = the second stack
-;; Out: d0 = 0, or an error, zero = set when there is none
+;; Out: d0 = 0, or an error, zero = set when there is none, and for <ERROR_NO_DISK>
 ;; Keeps: d1-d7, a0-a7
 .proc WriteDiskBlocks
     move.l [WriteDiskBlocksVector].w,-[a7]

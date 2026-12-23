@@ -352,8 +352,8 @@ DRIVE_LOCKED = IoParam::CONTROL_PARAMETERS + 2
 ;; Mounts the volume in a drive: the MountVol trap. When memory or the table of open files is too full, it puts another
 ;; volume offline and tries again, as long as there is one.
 ;; In: a0 = the parameter block, whose <IoParam::VOLUME> has the drive's number, d1 = the trap word
-;; Out: d0 = 0, or an error, and <IoParam::VOLUME> the volume's reference number. <IoParam::RESULT> has the last try's
-;;   error, which can be another one
+;; Out: d0 = 0, with the volume's reference number in <IoParam::VOLUME>, or an error. <IoParam::RESULT> has the last
+;;   try's error, which can be another one
 .proc MountVolumeWithSpace
     move.w [IoParam::VOLUME,a0],d2
     movem.l d1-d2/a0-a1,-[a7]
@@ -658,8 +658,8 @@ DRIVE_LOCKED = IoParam::CONTROL_PARAMETERS + 2
     Mounted:
     moveq #0,d0
 
-    ; The information goes to the disk at once: until the volume is unmounted or ejected, <LEFT_WELL_BIT> is clear
-    ; there.
+    ; The information goes to the disk at once: until the volume is taken off again, <LEFT_WELL_BIT> is clear there. A
+    ; locked disk keeps it.
     Finish:
     tst.w d0
     bne Return
@@ -868,7 +868,7 @@ DRIVE_LOCKED = IoParam::CONTROL_PARAMETERS + 2
 
 ;; Marks the allocation blocks of three extents as used, if they aren't and the volume can be written.
 ;; In: a0 = the extents, a2 = the volume, a6 = the second stack
-;; Out: d3 = -1 when some weren't or there was an error, and as it was otherwise
+;; Out: d3 = -1 when some weren't or <MarkExtents> had an error, and as it was otherwise
 ;; Keeps: d1, d2, d4-d7, a1-a7
 .proc CheckExtents
     move.l [a7]+,-[a6]
@@ -1045,7 +1045,7 @@ DRIVE_LOCKED = IoParam::CONTROL_PARAMETERS + 2
     tst.b [KeepsOpen].w
     bne WriteInformation
 
-    ; It is unmounted or ejected, so that the disk needs no check the next time.
+    ; It is unmounted, ejected or put offline, so that the disk needs no check the next time.
     bsr.w CheckVolumeWritable
     bne WriteInformation
     bset #LEFT_WELL_BIT,[MountedVolume::ATTRIBUTES,a2]
@@ -1195,7 +1195,7 @@ DRIVE_LOCKED = IoParam::CONTROL_PARAMETERS + 2
 
 ;; Writes out what the open files of a volume have changed, and closes them when <KeepsOpen> is 0. The files of a
 ;; hierarchical volume's own are left out.
-;; In: a2 = the volume, a6 = the second stack
+;; In: a0 = the parameter block, for <FlushOpenFile>, a2 = the volume, a6 = the second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none
 ;; Keeps: d1-d7, a0-a7
 .proc FlushVolumeFiles

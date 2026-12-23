@@ -6,8 +6,8 @@
 ;; that is before the records of what is in it, and tells where its own record is. The routines of the trees
 ;; (<FindTreeRecord>) keep the records in the keys' order.
 ;;
-;; Each routine here takes some of the second stack, the File Manager's own at A6, for a key and a record. A program can
-;; change that room's size with <TakeCatalogWorkVector>.
+;; The routines that use a key and a record take room for them on the second stack, the File Manager's own at A6, by
+;; <TakeCatalogWork>.
 ;;
 ;; *Inside Macintosh*, Volume IV (INSIDEMAC4), has the records.
 
@@ -42,8 +42,8 @@ THREAD_RECORD_BYTES = 46
 ;; The length that a key without a name has.
 SHORT_KEY_LENGTH = 6
 
-;; What is added to a key's length for its length byte, before the lowest bit is cleared to round it up.
-KEY_ROUNDING = 1
+;; What is added to a key's length for its length byte.
+KEY_LENGTH_BYTES = 1
 
 ;; Puts a new file or directory in the catalog, with the volume's next number.
 ;; In: d0 = the number of the directory that it is in, d1 = <DIRECTORY_RECORD> or <FILE_RECORD>, a byte, and a file's
@@ -385,7 +385,7 @@ KEY_ROUNDING = 1
     Copy:
     move.l a1,-[a7]
     lea [a4],a1
-    moveq #KEY_ROUNDING,d0
+    moveq #KEY_LENGTH_BYTES,d0
     add.b [a0],d0
     Trap BlockMove
     movea.l [a7]+,a0
@@ -591,10 +591,11 @@ KEY_ROUNDING = 1
     rts
 .endproc
 
-;; Writes a record of the catalog after its caller has changed it in the cache's buffer, where <FindInCatalog> found it.
+;; Has a record of the catalog written that its caller has changed in the cache's buffer, where <FindInCatalog> found
+;; it.
 ;; In: d2 = where it is, a2 = the volume, a6 = the second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none
-;; Keeps: d1-d7, a0-a3, a5-a7
+;; Keeps: d1-d7, a0-a2, a5-a7
 .proc UpdateInCatalog
     move.l [a7]+,-[a6]
     movem.l d1-d2/a0-a1,-[a6]
@@ -726,7 +727,7 @@ KEY_ROUNDING = 1
     beq Same
     bgt After
     Before:
-    moveq #ERROR_NOT_IN_QUEUE,d0
+    moveq #-1,d0
     bra Return
     Same:
     moveq #0,d0

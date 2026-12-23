@@ -44,6 +44,12 @@ if (args.Length > 0 && args[0] == "media")
     return;
 }
 
+if (args.Length > 0 && args[0] == "bcpl")
+{
+    Environment.ExitCode = BcplCommand.Run(args[1..], Console.Out, Console.Error);
+    return;
+}
+
 if (args is ["--version"])
 {
     Console.WriteLine(Retrocore.Debug.Project.ProjectScaffold.ToolVersion);

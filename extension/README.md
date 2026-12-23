@@ -145,7 +145,8 @@ local network (`network`, UDP port 42424, which ContrAlto also uses) that are se
 with: turn around, turn left, forward, turn right and back. `doverPrinter` fits the Orbit with a Dover laser printer,
 whose pages go into the PDF file that Record names. `musicHardware` fits the converter and organ keyboard that the
 Smalltalk-72 music system, an Alto I program, plays with; it wants the Ethernet board too.
-With it, `sound` is `speaker` (the default) or `off`.
+With it, `sound` is `speaker` (the default) or `off`. `retrocore bcpl` builds BCPL programs for it, with the Alto's own
+compiler ([the guide](../docs/AltoBcpl.md)).
 `bootKeys` has the keys held each time it boots, such as `BS` to boot from a server on the Ethernet, `BS '` for that
 server's Executive, or the ones Xerox's MoveToKeys gives a file on the pack. Start Machine and Run and Debug start it,
 bare or with a pack; its programs are its emulator's instructions and microcode, which a project doesn't build, so

@@ -360,8 +360,8 @@ there.
 - Mesa's byte codes as a debug level (built, 8, for Mesa in ROM1). Left are Mesa in the control RAM, whose microcode
   isn't ROM1's, the names of modules and procedures, and Smalltalk's contexts as a call stack.
 - The calls of the emulated instructions as a call stack, for BCPL's programs above all (built, 9).
-- Building Alto programs: BCPL and Mesa run on the Alto, so the SDK path is a pack built on the host with the
-  program's sources and a command file, the way the Apple III's Pascal tools are run on the emulated machine.
+- Building Alto programs, with the Alto's own tools run on the emulated machine: BCPL's (built, 10). Left are a
+  `retrocore.json` environment for it, the load map's names in the debugger, sources in assembly (`ASM.RUN`), and Mesa.
 - RS-232, the other communications boards and raw host Ethernet.
 
 ## Progress
@@ -904,3 +904,10 @@ there.
   `AltoCallStackTests` has small programs and the debugger's steps. `AltoCallStackSoftwareTests` checks each
   procedure return against the BCPL frames in memory, from the Executive's prompt through the first screens of Bravo and
   Pinball. The operating system makes its own first frame before that, without a call.
+- **Phase 10, building BCPL programs** (2026-12-23): `retrocore bcpl` compiles and loads sources from the host with
+  `BCPL.RUN` and `BLDR.RUN` on an emulated Alto, and writes a pack with the program ([the guide](../AltoBcpl.md)). The
+  Executive runs what `Rem.Cm` has when it starts, so the commands need no typing. They have finished when the keys typed
+  ahead are taken from the operating system's keyboard buffer, whose place word 176777B and `Sys.Bk`'s `OsBuffer` give.
+  A small program takes the Alto about 45 seconds, most of them the loader's.
+  `BcplCommandTests` builds a program of two sources and runs it, and checks the errors' lines, with Bitsavers'
+  `tdisk4.dsk`.

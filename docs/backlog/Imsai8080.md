@@ -1,9 +1,8 @@
 # Backlog: the IMSAI 8080
 
-Status: **started 2026-12-22.** Phases 0 and 1 are done: the [questions are answered](#phase-0s-answers), and
-[`ImsaiMachine`](../../src/Retrocore.Machines.Imsai/ImsaiMachine.cs) runs, though nothing launches it yet. The IMSAI
-8080 is the sixth step of [the 8080 machines](I8080Machines.md). The decisions below go ahead as written unless Jeremy
-changes them.
+Status: **started 2026-12-22.** Phases 0 to 2 are done: the [questions are answered](#phase-0s-answers), and the machine
+runs and launches, as [its guide](../Imsai8080.md) describes. The IMSAI 8080 is the sixth step of [the 8080
+machines](I8080Machines.md). The decisions below go ahead as written unless Jeremy changes them.
 
 The IMSAI 8080 (IMS Associates, 1975) is an S-100 machine like the [Altair 8800](../Altair8800.md): an 8080A at 2 MHz on
 the same bus, with a front panel, RAM and whatever boards the owner fitted. What it adds is IMSAI's own boards:
@@ -144,7 +143,7 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | --- | --- | --- |
 | 0. Questions | **Done:** the [answers](#phase-0s-answers) from the scans | |
 | 1. The machine | **Done:** the 8251 and SIO 2, RAM, and the CP-A, in a front panel model (`Retrocore.Machines.S100`) that the Altair uses too. The user manual's Test Program 1, keyed in through the switches, shows the lights it gives for every step, Test Program 2 shows the switches in the output lights as it runs, and SCS-1 and both BASICs run. **Left:** comparing a session with an oracle's, as none has been run yet | |
-| 2. Launching it | The `imsai` launch, debug target, extension, Start Machine and Desktop entries, and a guide, `docs/Imsai8080.md` | A native program and SCS-1 launch and step in the extension and the Desktop |
+| 2. Launching it | **Done:** the `imsai` launch, debug target, extension, Start Machine and Desktop entries, and [the guide](../Imsai8080.md). A native program and SCS-1 launch and run through the debug adapter | |
 | 3. The floppy system | HOLD in the core; the firmware's source; the IFM and FIB; the drives, with 256,256-byte images and formats that keep a whole track | RESET, EXAMINE, RUN boots CP/M 1.31, IMDOS 2.02 and 2.05 and CP/M 2.2; changed disks save; a disk formatted here reads in an oracle; the second half of the firmware builds to its dump |
 | 4. The panel's view | The view, for the IMSAI and the Altair | Its lights follow a running program without slowing it, and its switches boot CP/M |
 | 5. Debugging with disks | The FIF's 8080 as a second thread, CP/M programs by name, a `cpm` target for the SDK beside the Altair's | A `.COM` file launches under CP/M and steps, and a breakpoint in the firmware stops |

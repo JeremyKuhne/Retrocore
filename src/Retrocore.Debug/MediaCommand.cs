@@ -30,7 +30,7 @@ namespace Retrocore.Debug;
 ///  </para>
 ///  <para>
 ///   <c>view image name</c> shows a file as a BASIC listing, text or hex, as its type says (<see cref="FilePreview"/>);
-///   <c>--hex</c> or <c>--text</c> shows it as that. <c>find text</c> lists the files, on images and on the images in
+///   <c>--hex</c>, <c>--text</c> or <c>--code</c> shows it as that. <c>find text</c> lists the files, on images and on the images in
 ///   folders, whose names have the text or fit it with a <c>*</c> or <c>?</c>, and with <c>--contents</c> those that hold
 ///   it too (<see cref="MediaSearch"/>); the exit code is 1 when there are none.
 ///  </para>
@@ -58,7 +58,7 @@ internal static class MediaCommand
                retrocore media ls <image> [directory] [--volume <number>] [--json]
                retrocore media get <image> <name> [output] [--text] [--volume <number>] [--overwrite]
                retrocore media get <image> --all <folder> [--text] [--volume <number>] [--overwrite]
-               retrocore media view <image> <name> [--hex | --text] [--volume <number>]
+               retrocore media view <image> <name> [--hex | --text | --code] [--volume <number>]
                retrocore media find <text> <image or folder>... [--contents] [--json]
                retrocore media put <image> <file> [name] [--text] [--type <type>] [--address <address>] [--volume <number>] [--overwrite]
                retrocore media rm <image> <name> [--volume <number>]
@@ -84,6 +84,7 @@ internal static class MediaCommand
         bool all = false;
         bool overwrite = false;
         bool hex = false;
+        bool code = false;
         bool text = false;
         bool contents = false;
         int? number = null;
@@ -108,6 +109,9 @@ internal static class MediaCommand
                     break;
                 case "--hex":
                     hex = true;
+                    break;
+                case "--code":
+                    code = true;
                     break;
                 case "--text":
                     text = true;
@@ -150,7 +154,7 @@ internal static class MediaCommand
             }
         }
 
-        // Only view takes --hex, only it and the copies --text, only find --contents, only put --type and --address, only new --size and
+        // Only view takes --hex and --code, only it and the copies --text, only find --contents, only put --type and --address, only new --size and
         // --system, and only convert the others.
         bool viewing = names is ["view", ..];
         if ((size ?? (object?)system) is not null && names is not ["new", _, _, ..])
@@ -165,7 +169,7 @@ internal static class MediaCommand
             return 2;
         }
 
-        if ((hex && text) || (hex && !viewing) || (text && names is not ["view" or "get" or "put", ..]) || (contents && names is not ["find", ..]) || ((type ?? (object?)address) is not null && names is not ["put", ..]))
+        if ((hex && text) || (code && (hex || text)) || ((hex || code) && !viewing) || (text && names is not ["view" or "get" or "put", ..]) || (contents && names is not ["find", ..]) || ((type ?? (object?)address) is not null && names is not ["put", ..]))
         {
             error.WriteLine(Usage);
             return 2;
@@ -176,7 +180,7 @@ internal static class MediaCommand
             switch (names)
             {
                 case ["view", string image, string name] when !all && !overwrite && !json:
-                    return View(Open(image, number), name, hex, text, output, error);
+                    return View(Open(image, number), name, hex, text, code, output, error);
                 case ["find", { Length: > 0 } sought, _, ..] when !all && !overwrite && number is null:
                     return Search(sought, names[2..], contents, json, output);
                 case ["info", string image] when !all && !overwrite && number is null:
@@ -377,9 +381,10 @@ internal static class MediaCommand
             {
                 ConvertedFile converted = TextConversion.FromLocal(volume.FileSystem, own, contents)
                     ?? throw new NotSupportedException(
-                        $"{file} does not convert: it is not UTF-8 text, or has a zero or a $1A in it, or {volume.FileSystem} files are not written. Leave out --text.");
+                        $"{file} does not convert: it is not UTF-8 text, or has a zero or a $1A in it, or Retrocore does not convert {volume.FileSystem} text. Leave out --text.");
 
-                (own, contents, problem) = (converted.Name.ToUpperInvariant(), converted.Contents, converted.Problem);
+                own = volume.KeepsCase ? converted.Name : converted.Name.ToUpperInvariant();
+                (contents, problem) = (converted.Contents, converted.Problem);
                 if (!given) { name = own; }
                 (type, address) = (null, null);
                 options = new(options.Type ?? converted.Type, options.Address ?? converted.Address);
@@ -612,22 +617,24 @@ internal static class MediaCommand
         return failed == 0 && volume.Problems.Count == 0 ? 0 : 1;
     }
 
-    // Shows a file: as what its type says, or as its bytes or text when asked.
+    // Shows a file: as what its type says, or as its bytes, text or instructions when asked.
     private static int View(
         (IMediaVolume Volume, MediaReading Reading) source,
         string name,
         bool hex,
         bool text,
+        bool code,
         TextWriter output,
         TextWriter error)
     {
         (IMediaVolume volume, MediaReading reading) = source;
         MediaFile file = Find(volume, name);
         byte[] contents = volume.Read(file.Path);
-        string shown = (hex, text) switch
+        string shown = (hex, text, code) switch
         {
-            (true, _) => FilePreview.Bytes(volume.FileSystem, file, contents).Text,
-            (_, true) => FilePreview.AsText(volume.FileSystem, file, contents),
+            (true, _, _) => FilePreview.Bytes(volume.FileSystem, file, contents).Text,
+            (_, _, true) => CodeListing.Of(volume.FileSystem, file, contents).Text,
+            (_, true, _) => FilePreview.AsText(volume.FileSystem, file, contents),
             _ => FilePreview.Of(volume.FileSystem, file, contents).Text
         };
 

@@ -285,7 +285,10 @@ internal sealed partial class ReferenceWesternDigitalFloppyDiskController
             return;
         }
 
+        // A last byte that nobody read still asks for it: the status shows the request with the command done.
+        bool unread = _request;
         Finish();
+        _request = unread;
     }
 
     // The first byte must be in the data register when the data field starts, or the write ends with lost data.

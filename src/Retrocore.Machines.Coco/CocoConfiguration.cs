@@ -22,8 +22,9 @@ public sealed record CocoConfiguration
     public CocoBoard Board => CocoBoard.For(Model);
 
     /// <summary>
-    ///  Gets the RAM in kilobytes: 4, 16, 32 or 64 on a CoCo 1, 16 or 64 on a CoCo 2, 128 or 512 on a CoCo 3, 32 or
-    ///  64 on a Dragon 32, and 64 on the other Dragons; null picks the model's default (16, 64, 128, 32 and 64).
+    ///  Gets the RAM in kilobytes: 4, 16, 32 or 64 on a CoCo 1, 16 or 64 on a CoCo 2, a CP 400 or a CD-6809, 128 or 512
+    ///  on a CoCo 3 or a Micro-SEP Model 3, 32 or 64 on a Dragon 32, and 64 on the others; null picks the model's
+    ///  default: 16 on a CoCo 1, 32 on a Dragon 32, 128 with a GIME, and 64 otherwise.
     /// </summary>
     public int? RamKilobytes { get; init; }
 
@@ -63,12 +64,12 @@ public sealed record CocoConfiguration
     ///  Gets a model's default RAM in kilobytes.
     /// </summary>
     /// <param name="model">The model.</param>
-    /// <returns>16 for a CoCo 1, 64 for a CoCo 2, 128 for a CoCo 3, 32 for a Dragon 32 and 64 for the others.</returns>
+    /// <returns>16 for a CoCo 1, 32 for a Dragon 32, 128 for a machine with a GIME and 64 for the others.</returns>
     public static int DefaultRamKilobytes(CocoModel model) => model switch
     {
         CocoModel.Coco1 => 16,
         CocoModel.Dragon32 => 32,
-        CocoModel.Coco3 => 128,
+        CocoModel.Coco3 or CocoModel.Microsep3 => 128,
         _ => 64
     };
 
@@ -82,9 +83,9 @@ public sealed record CocoConfiguration
         bool valid = Model switch
         {
             CocoModel.Coco1 => kilobytes is 4 or 16 or 32 or 64,
-            CocoModel.Coco2 => kilobytes is 16 or 64,
+            CocoModel.Coco2 or CocoModel.Cp400 or CocoModel.Cd6809 => kilobytes is 16 or 64,
             CocoModel.Dragon32 => kilobytes is 32 or 64,
-            CocoModel.Coco3 => kilobytes is 128 or 512,
+            CocoModel.Coco3 or CocoModel.Microsep3 => kilobytes is 128 or 512,
             _ => kilobytes == 64
         };
 
@@ -96,6 +97,9 @@ public sealed record CocoConfiguration
                 CocoModel.Coco2 => "A CoCo 2 has 16 or 64 KB of RAM.",
                 CocoModel.Dragon32 => "A Dragon 32 has 32 or 64 KB of RAM.",
                 CocoModel.Coco3 => "A CoCo 3 has 128 or 512 KB of RAM.",
+                CocoModel.Cp400 or CocoModel.Cd6809 => $"A {Board.Name} has 16 or 64 KB of RAM.",
+                CocoModel.Microsep3 => $"A {Board.Name} has 128 or 512 KB of RAM.",
+                CocoModel.Mx1600 => $"An {Board.Name} has 64 KB of RAM.",
                 _ => $"A {Board.Name} has 64 KB of RAM."
             });
         }
@@ -105,12 +109,17 @@ public sealed record CocoConfiguration
             throw new ArgumentException("A Dragon has the MC6847, without lowercase.");
         }
 
-        if (LowercaseVdg && Model == CocoModel.Coco3)
+        if (LowercaseVdg && !Board.HasGime && Board.CloneSet is not null)
+        {
+            throw new ArgumentException($"A {Board.Name} has the MC6847, without lowercase.");
+        }
+
+        if (LowercaseVdg && Board.HasGime)
         {
             throw new ArgumentException("The CoCo 3's GIME has its own character set; the MC6847T1 is a CoCo 1 or 2 option.");
         }
 
-        if (GimeRevision != CocoGimeRevision.Gime1986 && Model != CocoModel.Coco3)
+        if (GimeRevision != CocoGimeRevision.Gime1986 && !Board.HasGime)
         {
             throw new ArgumentException("Only the CoCo 3 has a GIME.");
         }

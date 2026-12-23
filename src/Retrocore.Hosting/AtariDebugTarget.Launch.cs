@@ -664,7 +664,8 @@ internal sealed partial class AtariDebugTarget
         cassette.Record();
     }
 
-    // An ATR or XFD image, or a binary load file (.xex) on a disk that boots it.
+    // An ATR, ATX or XFD image, or a binary load file (.xex) on a disk that boots it. An ATX has no codec: it isn't
+    // written.
     private void InsertDisk(int drive, string path)
     {
         if (drive < 0 || drive >= _machine.Drives.Count)
@@ -682,7 +683,8 @@ internal sealed partial class AtariDebugTarget
             return;
         }
 
-        string format = Path.GetExtension(full).TrimStart('.').ToUpperInvariant() == "XFD" ? "XFD" : "ATR";
+        bool xfd = Path.GetExtension(full).TrimStart('.').ToUpperInvariant() == "XFD";
+        string format = AtariDisk.IsAtx(bytes) ? "ATX" : xfd ? "XFD" : "ATR";
         AtariDisk disk = AtariDisk.Load(bytes);
         target.Eject();
         MediaActions.Register(disk, full, AtariDiskCodec.For(format), bytes);

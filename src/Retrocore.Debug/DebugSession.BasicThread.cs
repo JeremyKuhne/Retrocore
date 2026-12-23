@@ -444,7 +444,7 @@ internal sealed partial class DebugSession
         return (line, line.StatementAt(address - start - (view.Source.Dialect?.LineHeader ?? 4)));
     }
 
-    // The first reserved word of the statement that started last.
+    // The first reserved word of the statement that started last, in English.
     private string? StatementWord()
     {
         if (_basicStatement is not { } statement || BasicRuntime?.Dialect is not { } dialect) { return null; }
@@ -464,7 +464,7 @@ internal sealed partial class DebugSession
         int at = statement.Address;
         while (text.Read(at) == ' ' && at < statement.Address + 8) { at++; }
         ReadOnlySpan<byte> token = [text.Read(at), text.Read(at + 1)];
-        return dialect.KeywordAt(token, 0, out _);
+        return dialect.KeywordAt(token, 0, out _) is { } word ? dialect.EnglishWord(word) : null;
     }
 
     // Whether an Atari BASIC statement calls USR: its tokens after its offset byte and token, passing over constants
@@ -550,8 +550,9 @@ internal sealed partial class DebugSession
             if (!inString && dialect.KeywordAt(token, 0, out int length) is { } word)
             {
                 // Color BASIC's and the Dragon's EXEC runs machine code; Business BASIC's reads a file as typed input.
-                if (s_machineCalls.Contains(word)
-                    || (word == "EXEC" && dialect.Name is "colorbasic" or "dragonbasic"))
+                string english = dialect.EnglishWord(word);
+                if (s_machineCalls.Contains(english)
+                    || (english == "EXEC" && dialect.Name is "colorbasic" or "dragonbasic"))
                 {
                     return true;
                 }

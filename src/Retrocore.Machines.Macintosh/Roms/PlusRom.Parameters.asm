@@ -147,8 +147,24 @@ STARTUP_BYTES = 2 * 512
 
 ;; System errors, which <SysError> shows.
 .enum SystemError
+    ;; A bus error: nothing answered at an address.
+    ;; Also: dsBusError (INSIDEMAC3)
+    BUS_ERROR = 1
+    ;; A word or a long at an odd address.
+    ;; Also: dsAddressErr (INSIDEMAC3)
+    ADDRESS_ERROR = 2
+    ;; A trap word that the dispatcher didn't get.
+    ;; Also: dsLineAErr (INSIDEMAC3)
+    LINE_A = 9
     ;; A trap word whose routine this ROM doesn't have.
+    ;; Also: dsCoreErr (INSIDEMAC3)
     NO_ROUTINE = 12
+    ;; An interrupt that the ROM doesn't expect, such as the programmer's switch's.
+    ;; Also: dsIrqErr (INSIDEMAC3)
+    UNEXPECTED_INTERRUPT = 13
+    ;; The stack has grown into the application's heap.
+    ;; Also: dsStkNHeap (INSIDEMAC3)
+    STACK_IN_HEAP = 28
     ;; Not an error: the greeting, "Welcome to Macintosh".
     GREETING = 40
     ;; The program to start with, or the Finder, isn't there.

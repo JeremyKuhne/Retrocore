@@ -20,7 +20,7 @@ internal sealed partial class CocoDebugTarget
     private const string RomFolder = "coco-roms/extract";
 
     /// <summary>
-    ///  Launches a Color Computer, or a Dragon (<see cref="LaunchDragon"/>), from a launch request's arguments.
+    ///  Launches a Color Computer or a clone, or a Dragon (<see cref="LaunchDragon"/>), from a launch request's arguments.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -33,6 +33,9 @@ internal sealed partial class CocoDebugTarget
     ///   when they are in the folder the dumps are looked for in (<see cref="LaunchRoms.Folder"/>), whatever
     ///   <c>roms</c> says, and otherwise built from <c>DiskBasic.asm</c> and <c>Rs232Pak.asm</c>.
     ///  </para>
+    ///  <para>
+    ///   A clone's own ROMs are dumps alone (<see cref="CloneRoms"/>).
+    ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
     /// <returns>The target, reset.</returns>
@@ -41,17 +44,17 @@ internal sealed partial class CocoDebugTarget
     {
         if (args.String("machine") == DebugMachines.Dragon) { return LaunchDragon(args); }
 
-        CocoModel model = (args.String("model") ?? "coco2") switch
+        CocoModel model = Model(args);
+        CocoBoard board = CocoBoard.For(model);
+        bool clone = board.CloneSet is not null;
+        if (clone && (args.ContainsKey("colorBasic") || args.ContainsKey("extendedBasic")))
         {
-            "coco1" => CocoModel.Coco1,
-            "coco2" => CocoModel.Coco2,
-            "coco3" => CocoModel.Coco3,
-            _ => throw new ArgumentException("model must be coco1, coco2 or coco3.")
-        };
+            throw new ArgumentException($"A {board.Name} has its own BASIC: leave colorBasic and extendedBasic out.");
+        }
 
         int color = Version(args.String("colorBasic") ?? "1.2", "colorBasic", "1.0", "1.1", "1.2", "1.3");
         int extended = Version(args.String("extendedBasic") ?? "1.1", "extendedBasic", "none", "1.0", "1.1");
-        CocoArtifactColors artifacts = ArtifactColors(args);
+        CocoArtifactColors artifacts = ArtifactColors(args, board.PalM ? "none" : "blue-red");
 
         bool rgb = (args.String("monitor") ?? "composite") switch
         {
@@ -68,12 +71,12 @@ internal sealed partial class CocoDebugTarget
         };
 
         // The GIME and the monitor it drives are the CoCo 3's; their defaults are accepted on any model.
-        if (gime != CocoGimeRevision.Gime1986 && model != CocoModel.Coco3)
+        if (gime != CocoGimeRevision.Gime1986 && !board.HasGime)
         {
             throw new ArgumentException("gime is a CoCo 3 option.");
         }
 
-        if (rgb && model != CocoModel.Coco3)
+        if (rgb && !board.HasGime)
         {
             throw new ArgumentException("monitor is a CoCo 3 option.");
         }
@@ -91,7 +94,7 @@ internal sealed partial class CocoDebugTarget
 
         string? sdkRoms = args.FullPath("sdkRoms");
         string sdk = CocoSdkModules.SdkDirectory(sdkRoms);
-        (CocoRoms roms, string? directory) = LaunchRoms.Choose(
+        (CocoRoms roms, string? directory) = clone ? CloneRoms(args, model) : LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
@@ -112,10 +115,14 @@ internal sealed partial class CocoDebugTarget
         // there, whichever ROMs the machine runs, and otherwise built from their sources like the other ROMs. A dump
         // that is the wrong size or cannot be read refuses the launch from a folder it names, and is passed over for
         // the build in the cache's folder, as the machine's own are under auto.
-        string? cartridges = directory ?? LaunchRoms.Folder(args, RomVariable, RomFolder);
+        string? cartridges = !clone && directory is not null ? directory : LaunchRoms.Folder(args, RomVariable, RomFolder);
         string? variable = Environment.GetEnvironmentVariable(RomVariable);
         bool named = !string.IsNullOrWhiteSpace(args.String("romDirectory")) || !string.IsNullOrWhiteSpace(variable);
-        if (fitsDisk)
+        if (fitsDisk && clone && !args.ContainsKey("diskBasic") && CloneDiskBasic(model, directory) is { } own)
+        {
+            disk = new(own);
+        }
+        else if (fitsDisk)
         {
             int version = Version(args.String("diskBasic") ?? "1.1", "diskBasic", "1.0", "1.1");
             string file = $"disk{version}.rom";
@@ -134,6 +141,22 @@ internal sealed partial class CocoDebugTarget
         target.SdkRoms = directory is null;
         return target;
     }
+
+    // The model a launch names.
+    private static CocoModel Model(JsonObject args) => (args.String("model") ?? "coco2") switch
+    {
+        "coco1" => CocoModel.Coco1,
+        "coco2" => CocoModel.Coco2,
+        "coco3" => CocoModel.Coco3,
+        "cp400" => CocoModel.Cp400,
+        "mx1600" => CocoModel.Mx1600,
+        "color64" => CocoModel.Color64,
+        "cd6809" => CocoModel.Cd6809,
+        "microsep1600" => CocoModel.Microsep1600,
+        "microsep3" => CocoModel.Microsep3,
+        _ => throw new ArgumentException(
+            "model must be coco1, coco2, coco3, cp400, mx1600, color64, cd6809, microsep1600 or microsep3.")
+    };
 
     // The CPU the launch's cpu option names.
     private static M6809Variant CpuVariant(JsonObject args) => (args.String("cpu") ?? "6809") switch
@@ -195,7 +218,7 @@ internal sealed partial class CocoDebugTarget
     }
 
     // The artifact colors a launch names.
-    private static CocoArtifactColors ArtifactColors(JsonObject args) => (args.String("artifacts") ?? "blue-red") switch
+    private static CocoArtifactColors ArtifactColors(JsonObject args, string other = "blue-red") => (args.String("artifacts") ?? other) switch
     {
         "blue-red" => CocoArtifactColors.BlueRed,
         "red-blue" => CocoArtifactColors.RedBlue,

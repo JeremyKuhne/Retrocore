@@ -17,6 +17,8 @@ public sealed class FloppySector
 {
     private readonly byte[] _data;
     private bool _crcError;
+    private bool _hasData = true;
+    private int? _weakOffset;
 
     /// <summary>
     ///  Creates a sector.
@@ -92,6 +94,41 @@ public sealed class FloppySector
     }
 
     /// <summary>
+    ///  Gets where the ID field passes the head, as a fraction of a turn from the index, or null when the image
+    ///  doesn't say, as most don't: the track's sectors are then spread evenly.
+    /// </summary>
+    public double? Angle { get; init; }
+
+    /// <summary>
+    ///  Gets whether the ID field reads with a CRC error, so no read or write finds the sector.
+    /// </summary>
+    public bool IdCrcError { get; init; }
+
+    /// <summary>
+    ///  Gets whether the sector has a data field. A read passes over an ID field without one; a write gives it one.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   <see cref="Data"/> is zeros when there is none, and gives the size in the ID field.
+    ///  </para>
+    /// </remarks>
+    public bool HasData
+    {
+        get => _hasData;
+        init => _hasData = value;
+    }
+
+    /// <summary>
+    ///  Gets the first byte of the data that is weakly recorded, and reads differently each time from there to the
+    ///  field's end, or null.
+    /// </summary>
+    public int? WeakOffset
+    {
+        get => _weakOffset;
+        init => _weakOffset = value;
+    }
+
+    /// <summary>
     ///  Writes the data field: new data and mark, recorded with a good CRC unless the write was cut short.
     /// </summary>
     /// <param name="data">The data, the sector's size.</param>
@@ -108,6 +145,8 @@ public sealed class FloppySector
         data.CopyTo(_data);
         DataAddressMark = dataAddressMark;
         _crcError = crcError;
+        _hasData = true;
+        _weakOffset = null;
     }
 
     private static void CheckMark(byte dataAddressMark)

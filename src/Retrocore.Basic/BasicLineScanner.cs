@@ -200,6 +200,9 @@ internal sealed class BasicLineScanner
                 BasicSite site = Site(BasicSiteKind.Keyword, index, End(last)) with { Token = token, Word = word };
                 sites.Add(site);
 
+                // From here a word is known by what it does.
+                word = _dialect.EnglishWord(word);
+
                 // Color BASIC's GOTO and GOSUB are GO, then TO or SUB, and the word before them is the one before GO.
                 if (previous == "GO" && word is "TO" or "SUB")
                 {
@@ -215,7 +218,7 @@ internal sealed class BasicLineScanner
                 if (!Business
                     && name is { Text.Length: >= 2 } before
                     && before.End == site.Start
-                    && char.IsAsciiLetter(word[0]))
+                    && char.IsAsciiLetter(site.Word[0]))
                 {
                     split = site;
                 }

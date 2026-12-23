@@ -108,8 +108,8 @@ represented row and row count, decoding, and cursor when known. Text does not re
   control effects or mosaics); bitmap text is a lossy guess from the MOS font where a character is eight scanlines
   high. The TI-99/4A's characters are known by their patterns, the console GROM's, or else by their codes as ASCII;
   its bitmap and multicolor modes have no text. Other machines whose display shows text rows (the TRS-80s and Model
-  100, the CoCo, the Kaypro, the Atari, the C64 and VIC-20, the Altair's and OSI's terminals) give those rows as
-  `visibleText`, decoded as `displayRows`, as the display panel shows them.
+  100, the CoCo, the Kaypro, the Atari, the C64 and VIC-20, the Altair's, IMSAI's and OSI's terminals) give those
+  rows as `visibleText`, decoded as `displayRows`, as the display panel shows them.
 - `textMemory` is the current mapped text page on Apple II, Apple III and the TI-99/4A, even if hidden. On Apple III
   in graphics mode it is a 40-column page.
 - `editor` explicitly reports unsupported; no Pascal logical 80-column workspace is inferred from video.

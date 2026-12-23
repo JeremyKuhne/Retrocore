@@ -51,7 +51,8 @@ public sealed partial class WesternDigitalFloppyDiskController
             Sector = Sector,
             Data = Data,
             InterruptRequest = InterruptRequest,
-            Side = Side
+            Side = Side,
+            Noise = _noise
         };
 
         _cylinders.CopyTo(state.Cylinders);
@@ -94,6 +95,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         Data = state.Data;
         InterruptRequest = state.InterruptRequest;
         Side = state.Side;
+        _noise = state.Noise;
         ((ReadOnlySpan<int>)state.Cylinders).CopyTo(_cylinders);
         _sector = snapshot.FoundSector;
         _sectorDisk = snapshot.FoundOn;

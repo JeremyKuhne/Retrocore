@@ -103,9 +103,9 @@ public sealed partial class DesktopStartMediaTests
             choices.Where(choice => choice.Kind != StartKind.Machine).Should().OnlyContain(choice => choice.Formats.Count != 0, machine.Id);
         }
 
-        // Every machine but the OSI boards starts with something.
+        // Every machine but the IMSAI and the OSI boards starts with something.
         MachineCatalog.Machines.Where(machine => MachineCatalog.StartChoices(machine).Count == 1).Select(machine => machine.Id)
-            .Should().BeEquivalentTo("osi400-6502", "osi400-6800");
+            .Should().BeEquivalentTo("imsai", "osi400-6502", "osi400-6800");
 
         StartChoice Choice(string id, StartKind kind) => MachineCatalog.StartChoices(Machine(id)).Single(choice => choice.Kind == kind);
         Choice("c64", StartKind.Cartridge).Detail.Should().Be("Plugs it into the expansion port; one that starts itself runs at power-on. Cartridges with RAM or freezer state are launch-only");
@@ -399,7 +399,7 @@ public sealed partial class DesktopStartMediaTests
             }
 
             // The debugger tests' synthetic chips stand in for these machines' ROMs: the Apple IIgs's, the Macintosh's
-            // and the Dragon's, as CI has no dumps and the SDK can't build them, and the others' to keep their launches
+            // and the Dragon's, and the Color Computer's clones', as CI has no dumps and the SDK can't build them, and the others' to keep their launches
             // quick.
             string? romFolder = family switch
             {
@@ -408,6 +408,7 @@ public sealed partial class DesktopStartMediaTests
                 "colecovision" => ColecoDebugTargetTests.RomFolder("", "313_10031-4005_73108a.u2"),
                 "adam" => AdamDebugTargetTests.RomFolder(),
                 "dragon" => DragonDebugTargetTests.RomFolder(),
+                "coco" when machine.Id is not ("coco1" or "coco2" or "coco3") => CocoCloneTests.RomFolder(),
                 "ti99-4a" => Ti99DebugTargetTests.RomFolder(subfolder: null),
                 "mac128k" or "mac512k" or "macplus" or "macse" => MacDebugTargetTests.RomFolder(),
                 _ => null

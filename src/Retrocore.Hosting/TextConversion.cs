@@ -95,7 +95,7 @@ public static class TextConversion
     /// <param name="contents">The file's contents.</param>
     /// <returns>
     ///  The converted file, or null when the file is to be copied as it is: it is not UTF-8 text, or has the zeros or
-    ///  the end marks of a system's own files, or the system's form is not one that Retrocore writes.
+    ///  the end marks of a system's own files, or Retrocore does not convert the system's text.
     /// </returns>
     /// <exception cref="InvalidDataException">A line, or the program, is longer than the system keeps.</exception>
     public static ConvertedFile? FromLocal(string fileSystem, string name, byte[] contents)
@@ -111,7 +111,13 @@ public static class TextConversion
         string stem = name[..^".bas".Length];
         BasicDialect? named = BasicDialect.FromName(BasicText.DialectOfPath(name));
         if (named is not null) { stem = Path.GetFileNameWithoutExtension(stem); }
-        name = to is TextFamily.Dos or TextFamily.ProDos ? stem : $"{stem}.BAS";
+        name = to switch
+        {
+            TextFamily.Dos or TextFamily.ProDos => stem,
+            TextFamily.Alto => $"{stem}.bas",
+            _ => $"{stem}.BAS"
+        };
+
         BasicDialect[] dialects = Dialects(fileSystem);
         string[] lines = [.. Lines(text).Split('\n').Where(line => !string.IsNullOrWhiteSpace(line))];
         bool isNamed = named is not null || (lines.Length != 0 && BasicText.Pragma(lines[0], out _) is not null);
@@ -162,7 +168,7 @@ public static class TextConversion
     /// <param name="name">The name to give the file.</param>
     /// <returns>
     ///  The converted file, whose bytes can be the same with another type; or null when a copy as stored serves: the file
-    ///  is neither, or both systems are of one <see cref="TextFamily"/>, or the other is not one that Retrocore writes.
+    ///  is neither, or both systems are of one <see cref="TextFamily"/>, or Retrocore does not convert the other's text.
     /// </returns>
     /// <exception cref="InvalidDataException">A line is longer than the other system keeps.</exception>
     public static ConvertedFile? Between(string from, MediaFile file, byte[] contents, string to, string name)
@@ -222,6 +228,7 @@ public static class TextConversion
         "ProDOS" or "SOS" => TextFamily.ProDos,
         "Apple Pascal" => TextFamily.Pascal,
         "RS-DOS" => TextFamily.RsDos,
+        "Alto" => TextFamily.Alto,
         _ when FilePreview.IsLevel2(fileSystem) => TextFamily.Ldos,
         _ when fileSystem.StartsWith("TRSDOS 6", StringComparison.Ordinal) || fileSystem.StartsWith("LS-DOS", StringComparison.Ordinal) => TextFamily.Trsdos6,
         _ when FilePreview.IsCpm(fileSystem) => TextFamily.Cpm,
@@ -335,7 +342,7 @@ public static class TextConversion
         }
 
         bool apple = family is TextFamily.Dos or TextFamily.ProDos;
-        if (!apple && EndsWith(name, ".TEXT")) { name = $"{name[..^".TEXT".Length]}.TXT"; }
+        if (!apple && family != TextFamily.Alto && EndsWith(name, ".TEXT")) { name = $"{name[..^".TEXT".Length]}.TXT"; }
         byte[] stored = Encoding.ASCII.GetBytes(text.Replace("\n", family == TextFamily.Cpm ? "\r\n" : "\r", StringComparison.Ordinal));
         if (family == TextFamily.Dos)
         {

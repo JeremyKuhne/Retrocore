@@ -102,7 +102,7 @@ GROUP_BITS = $8F
 ;; The line the Monitor passes <BaseOfRow> and <BaseOfLine>.
 PassedLine = TextBase
 
-;; The column the Monitor's <ClearLineFrom> passes <ClearLineFrom40> and <ClearLineFrom80>.
+;; The column the Monitor's <Monitor:ClearLineFrom> passes <ClearLineFrom40> and <ClearLineFrom80>.
 PassedColumn = ScrollBase
 
 ;; The opcode the Monitor's <Decode at Monitor:Disassembler::Decode> passes <Decode>.

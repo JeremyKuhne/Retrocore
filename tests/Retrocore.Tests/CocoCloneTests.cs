@@ -89,12 +89,27 @@ public sealed class CocoCloneTests
     }
 
     /// <summary>
+    ///  SO08 copies the Z80's program to address 0 and hands the machine over. With no Z80 there to take it, BASIC starts
+    ///  again.
+    /// </summary>
+    [TestMethod]
+    public void So08CopiesTheZ80sProgram()
+    {
+        (CocoMachine machine, _) = Boot(CocoModel.Cp400, disk: true);
+        foreach (char character in "SO08\r") { machine.Bus.Keyboard.Type((byte)character); }
+        Until(machine, () => machine.Processor.Registers.PC == 0xDF00 - 3);
+        ReadOnlySpan<byte> rom = CocoTestRoms.CloneDiskBasic(CocoModel.Cp400).AsSpan(0x1DB2, 0x136);
+        Enumerable.Range(0, rom.Length).Select(address => machine.Bus.Peek((ushort)address)).Should().Equal(rom.ToArray());
+        machine.Run(4 * (ulong)CocoTiming.ClockHertz);
+        CocoMachineTests.Screen(machine).Should().StartWith("PROLOGICA BASIC DISCO");
+    }
+
+    /// <summary>
     ///  <c>diskBasic</c> gives a clone Tandy's Disk BASIC in place of its maker's.
     /// </summary>
     [TestMethod]
     public void DiskBasicPicksTandys()
     {
-        _ = CocoTestRoms.CloneDiskBasic(CocoModel.Cp400);
         using CocoDebugTarget own = Launch("cp400", ("diskController", true));
         own.Hardware().Single(row => row.Id == "disk").Value.Should().Be("WD1793, the CP 450's Disk BASIC");
         using CocoDebugTarget built = Launch("cp400", ("diskController", true), ("roms", "sdk"));

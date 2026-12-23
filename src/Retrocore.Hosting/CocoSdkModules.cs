@@ -126,10 +126,11 @@ internal static class CocoSdkModules
     /// </summary>
     /// <param name="path">The <c>DiskBasic.asm</c> source.</param>
     /// <param name="version">10 or 11, given to the source as <c>VERSION</c>.</param>
+    /// <param name="model">The CP 400, for its CP 450's ROM, or a Color Computer for Tandy's.</param>
     /// <returns>The assembly, byte-identical to that version's ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult AssembleDiskBasic(string path, int version) =>
-        Assemble(path, DiskBasicOrigin, version);
+    internal static AssemblyResult AssembleDiskBasic(string path, int version, CocoModel model = CocoModel.Coco2) =>
+        Assemble(path, DiskBasicOrigin, RomSize, version, Clone(model));
 
     /// <summary>
     ///  Identifies the CoCo 3's ROM from Extended Color BASIC 2.0's sign-on message, in its lower half.
@@ -229,10 +230,6 @@ internal static class CocoSdkModules
         int digit = rom[offset + text.Length] - '0';
         return digit >= 0 && digit <= highest ? 10 + digit : null;
     }
-
-    // Assembles an 8 KB ROM source at its origin, with VERSION set.
-    private static AssemblyResult Assemble(string path, int origin, int version) =>
-        Assemble(path, origin, RomSize, version, []);
 
     // Assembles a ROM source at its origin, with VERSION, when given, and other symbols set.
     private static AssemblyResult Assemble(string path, int origin, int size, int? version, Dictionary<string, long> symbols)

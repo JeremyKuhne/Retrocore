@@ -117,7 +117,7 @@ internal sealed partial class CocoDebugTarget
         // the build in the cache's folder, as the machine's own are under auto.
         string? cartridges = !clone && directory is not null ? directory : LaunchRoms.Folder(args, RomVariable, RomFolder);
         bool named = Named(args, RomVariable);
-        if (fitsDisk && clone && !args.ContainsKey("diskBasic") && CloneDiskBasic(args, model) is { } own)
+        if (fitsDisk && clone && !args.ContainsKey("diskBasic") && CloneDiskBasic(args, model, sdk) is { } own)
         {
             disk = new(own);
         }
@@ -230,8 +230,8 @@ internal sealed partial class CocoDebugTarget
     };
 
     // Disk BASIC built from DiskBasic.asm.
-    private static byte[] DiskBasicRom(string sdk, int version) =>
-        CocoSdkModules.AssembleDiskBasic(Path.Join(sdk, "DiskBasic.asm"), version).Sections[0].Bytes.ToArray();
+    private static byte[] DiskBasicRom(string sdk, int version, CocoModel model = CocoModel.Coco2) =>
+        CocoSdkModules.AssembleDiskBasic(Path.Join(sdk, "DiskBasic.asm"), version, model).Sections[0].Bytes.ToArray();
 
     // The RS-232 Pak's ROM built from Rs232Pak.asm.
     private static byte[] Rs232PakRom(string sdk) =>

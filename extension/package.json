@@ -2924,7 +2924,7 @@
                   "1.0"
                 ],
                 "default": "1.1",
-                "description": "Color Computer: the disk controller's Disk Extended Color BASIC ROM, disk10.rom or disk11.rom; without dumps, built from the SDK's DiskBasic.asm. Left out, a CP 400 or CD-6809 has its maker's own from MAME's cp450_fdc or cd6809_fdc set, or without it Tandy's 1.1."
+                "description": "Color Computer: the disk controller's Disk Extended Color BASIC ROM, disk10.rom or disk11.rom; without dumps, built from the SDK's DiskBasic.asm. Left out, a CP 400 or CD-6809 has its maker's own from MAME's cp450_fdc or cd6809_fdc set; without it, a CP 400 has the SDK's build of its own and a CD-6809 Tandy's 1.1."
               },
               "dragonDos": {
                 "enum": [

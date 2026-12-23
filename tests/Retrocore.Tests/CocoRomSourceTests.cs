@@ -354,6 +354,18 @@ public sealed class CocoRomSourceTests
     }
 
     /// <summary>
+    ///  The CP 450's Disk BASIC builds byte-identically from <c>DiskBasic.asm</c> and <c>Cp450.asm</c>.
+    /// </summary>
+    [TestMethod]
+    public void Cp450DiskBasicMatchesTheRom()
+    {
+        AssemblyResult result = CocoSdkModules.AssembleDiskBasic(Source("DiskBasic.asm"), 11, CocoModel.Cp400);
+        result.Diagnostics.Should().BeEmpty();
+        Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span))
+            .Should().Be("B4D7F1E07AF8D348BACAB4F9744CC62106517273F390A11935FC9C992A924C9D");
+    }
+
+    /// <summary>
     ///  The Deluxe RS-232 Program Pak's 4 KB terminal ROM builds byte-identically from <c>Rs232Pak.asm</c>.
     /// </summary>
     [TestMethod]

@@ -20,6 +20,8 @@
 ;; in other files' buffers and leaves those files' buffers where they were; and its LOC and LOF, which go negative
 ;; past 32767.
 ;;
+;; CLONE (CloneEquates.asm) builds the Disk BASIC of Prológica's CP 450 instead, from 1.1.
+;;
 ;; Labels follow the names Microsoft's BASIC and Spectral Associates' Disk Basic Unravelled use where they have them,
 ;; such as <DSKCON>, <DVEC0> and <FCBTMP>. The comments are our own.
 ;;
@@ -30,6 +32,9 @@ VERSION = 11
 .endif
 .assert (VERSION = 10) | (VERSION = 11), "VERSION is 10 or 11."
 
+.include "CloneEquates.asm"
+.assert (CLONE = CLONE_NONE) | (CLONE = CLONE_CP400) & (VERSION = 11), "The clone's Disk BASIC is the CP 450's, from 1.1."
+
 .cpu M6809
 .include <ascii.inc>
 
@@ -39,8 +44,10 @@ VERSION = 11
 .include "ExtendedBasicEntries.asm"
 .include "DiskBasicEquates.asm"
 
-;; The highest command token: DSKO$ in 1.0, and DOS, which 1.1 adds.
-.if VERSION = 10
+;; The highest command token: DSKO$ in 1.0, DOS, which 1.1 adds, and SO08 after it in the CP 450's.
+.if CLONE = CLONE_CP400
+DHITOK = TK_SO08
+.elseif VERSION = 10
 DHITOK = TK_DSKO
 .else
 DHITOK = TK_DOS
@@ -176,7 +183,11 @@ DKINIT_PAGES:
     JSR STROUT1
     LDX #DKWMST
     STX RSTVEC                      ; RESET now warm starts here
+.if CLONE = CLONE_CP400
+    JMP INIT80
+.else
     JMP COLDST_RSTFLG
+.endif
 
 ;; Disk BASIC's warm start, where <RSTVEC> points: resets the disk controller, closes the files, and warm starts
 ;; Extended BASIC.
@@ -215,6 +226,10 @@ DVECTAB:
 
 ;; The sign-on message, ended by a zero.
 DSIGNON:
+.if CLONE = CLONE_CP400
+    .byte "PROLOGICA BASIC DISCO VS-1.0  84", Ascii::CR, 0
+    .res 49, ' '                    ; unused
+.else
     .byte "DISK EXTENDED COLOR BASIC 1."
 .if VERSION = 10
     .byte "0", Ascii::CR, "COPYRIGHT (C) 1981 BY TANDY", Ascii::CR
@@ -222,6 +237,7 @@ DSIGNON:
     .byte "1", Ascii::CR, "COPYRIGHT (C) 1982 BY TANDY", Ascii::CR
 .endif
     .byte "UNDER LICENSE FROM MICROSOFT", Ascii::CR, Ascii::CR, 0
+.endif
 
 ;; The commands' reserved words, in token order from <TK_DIR>.
 DCOMWRD:
@@ -247,6 +263,9 @@ DCOMWRD:
 .if VERSION = 11
     KEYWORD "DOS"
 .endif
+.if CLONE = CLONE_CP400
+    KEYWORD "SO08"
+.endif
 
 ;; The commands' routines, in token order from <TK_DIR>.
 DCOMDSP:
@@ -271,6 +290,9 @@ DCOMDSP:
     .dbyt DSKO
 .if VERSION = 11
     .dbyt DOS
+.endif
+.if CLONE = CLONE_CP400
+    .dbyt SO08
 .endif
 
 ;; The functions' reserved words, in token order from <TK_CVN>.
@@ -3070,15 +3092,15 @@ SWAPDSK_SAME:
     PSHS A
     JSR CLRSCN
     LDX #SRCMSG
-    LDB #13
+    LDB #SRCMSG_END-SRCMSG
     LDA ,S+
     BEQ SWAPDSK_SHOW
     LDX #DSTMSG
-    LDB #18
+    LDB #DSTMSG_END-DSTMSG
 SWAPDSK_SHOW:
     JSR STRPRT_COUNT
     LDX #DSKMSG
-    LDB #27
+    LDB #DSKMSG_END-DSKMSG
     JSR STRPRT_COUNT
     LDD #$6405
     STA SNDTON
@@ -3092,11 +3114,26 @@ SWAPDSK_DONE:
 
 ;; The disk swap's messages: which disk, then the rest.
 SRCMSG:
+.if CLONE = CLONE_CP400
+    .byte "INSERE FONTE"
+SRCMSG_END:
+    .byte ' '                       ; unused
+DSTMSG:
+    .byte "INSERE DESTINO"
+DSTMSG_END:
+    .res 15, ' '                    ; unused
+DSKMSG:
+    .byte " E TECLE <ENTER>"
+.else
     .byte "INSERT SOURCE"
+SRCMSG_END:
 DSTMSG:
     .byte "INSERT DESTINATION"
+DSTMSG_END:
 DSKMSG:
     .byte " DISKETTE AND", Ascii::CR, "PRESS 'ENTER'"
+.endif
+DSKMSG_END:
 
 ;; Pushes the file name, extension and drive onto the stack, under the return address, for COPY.
 PUSHNAM:
@@ -3912,6 +3949,9 @@ DIRQSV:
 DIRQSV_EB:
     JMP XIRQSV_TIMER
 
+.if CLONE = CLONE_CP400
+.include "Cp450.asm"
+.else
 ; Unused: in 1.1 to $DF00, where DOS's routine is, and in 1.0 to the end. These are the bytes the ROM holds.
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
@@ -4143,6 +4183,10 @@ DIRQSV_EB:
     .byte $BD, $B2, $6D, $BD, $B1, $41, $96, $4F, $8B, $08, $97, $4F, $BD, $B7, $40, $96
     .byte $B6, $85, $02, $27, $04, $1F, $10, $30, $8B, $9F, $D1, $C6, $01, $D7, $C2, $D7
     .byte $D8, $BD, $9F, $E2, $34, $06, $BD, $9F, $E2, $DD, $D9, $35, $06, $34, $06, $9E
+.endif
+.endif
+
+.if VERSION = 11
 ;; DOS's routine, at $DF00 in 1.1: reads track 34 of drive 0, all 18 sectors, into memory from <DOSBUF>, and runs it
 ;; at <DOSBUF>+2 when it starts with OS, as an OS-9 boot track does. Otherwise it clears the mark and warm starts
 ;; BASIC. It starts with SWI3, which <DOSINI> points at an RTI, so a debugger can stop there.
@@ -4192,6 +4236,19 @@ DOSINI:
     RTS
 
 ; Unused, to the end.
+.if CLONE = CLONE_CP400
+    .byte $1D, $CD, $DB, $18, $C2, $94, $1E, $CD, $CA, $1E, $CA, $7C, $1E, $3D, $C2, $70
+    .byte $1E, $CD, $20, $1F, $C3, $55, $11, $2A, $F6, $21, $CD, $0C, $19, $CD, $D1, $1B
+    .byte $C3, $55, $11, $3A, $44, $21, $B7, $CA, $94, $1E, $2A, $48, $21, $4D, $44, $2A
+    .byte $46, $21, $EB, $3A, $45, $21, $B7, $37, $C3, $55, $11, $CD, $D1, $18, $CD, $FD
+    .byte $1E, $21, $00, $00, $22, $4F, $21, $CD, $4F, $1D, $32, $23, $21, $3E, $2A, $CD
+    .byte $79, $18, $2A, $F6, $21, $CD, $D6, $13, $D2, $B7, $1E, $22, $0C, $00, $CD, $E9
+    .byte $18, $2A, $F4, $21, $22, $64, $21, $C3, $16, $0F, $20, $50, $41, $53, $53, $20
+    .byte $00, $21, $53, $21, $7E, $B7, $C8, $E5, $2A, $54, $21, $2B, $22, $54, $21, $7C
+    .byte $B5, $E1, $C2, $E3, $1E, $77, $3D, $32, $23, $21, $7E, $B7, $C9, $11, $13, $00
+    .byte $21, $CD, $20, $7E, $A0, $23, $BE, $23, $CA, $F9, $1E, $14, $1D, $C2, $EC, $1E
+    .byte $5A, $16, $00, $C9, $3A, $20, $21
+.else
     .byte $00, $00, $00, $00, $00, $00, $00, $05, $10, $93, $D3, $25, $02, $DC, $D3, $DD
     .byte $C3, $A6, $E4, $81, $04, $25, $0A, $DC, $CD, $93, $C5, $24, $11, $4F, $5F, $20
     .byte $0D, $DC, $CD, $D3, $C5, $25, $05, $10, $93, $D5, $25, $02, $DC, $D5, $DD, $C5
@@ -4203,4 +4260,5 @@ DOSINI:
     .byte $E3, $64, $ED, $64, $35, $F6, $7E, $94, $A1, $5F, $9D, $A5, $27, $11, $BD, $B2
     .byte $6D, $BD, $B1, $41, $96, $4F, $8B, $06, $97, $4F, $BD, $B7, $0E, $C4, $3F, $1F
     .byte $98, $C4, $07, $44, $44, $44, $39
+.endif
 .endif

@@ -367,7 +367,7 @@ MAME's:
 
 | Model | Machine | RAM | BASIC | Disk BASIC, by default |
 | --- | --- | --- | --- | --- |
-| `cp400` | Prológica CP 400, 1983 | 64 KB, or 16 | Color 1.1 and Extended 1.1, `PROLOGICA 1984` | The CP 450's, from 1.1, with a word more (`SO08`) |
+| `cp400` | Prológica CP 400, 1983 | 64 KB, or 16 | Color 1.1 and Extended 1.1, `PROLOGICA 1984` | The CP 450's, from 1.1, with a word more: `SO08` starts a system disk on a Z80 board, which Retrocore doesn't have |
 | `mx1600` | Dynacom MX-1600, 1984 | 64 KB | Color 1.2 and Extended 1.1 | Tandy's 1.1 |
 | `color64` | LZ Color 64, 1983 | 64 KB | Color 1.1 and Extended 1.0 | Tandy's 1.1 |
 | `cd6809` | Codimex CD-6809, 1983 | 64 KB, or 16 | Color 1.1 and Extended 1.0, the 1984 set | A. J. Flexser's ADOS with Codimex's messages, which has `DOS` and nine more: `AUTO`, `RAM`, `ROM`, `CAT`, `SCAN`, `DISABLE`, `MON`, `PRT` and `PEEP` |
@@ -396,15 +396,16 @@ character under it. On a graphics page, printing `CHR$(27)` draws the text after
 They run on MAME's `cp400`, `mx1600`, `lzcolor64`, `cd6809`, `ms1600` and `msm3` sets, with `cp450_fdc` and `cd6809_fdc` for
 the disk controllers, from `romDirectory`, `RETROCORE_COCO_CLONE_ROMS` or the cache's `coco-clone-roms/extract`, each set in
 the folder itself or one of its name. Without them the SDK's sources build their BASIC, by the launch's
-`roms` as for the Color Computers. The CP 450's and Codimex's Disk BASIC have no source yet: without a dump, or with
-`diskBasic`, Tandy's runs in its place. The SDK's projects build machine-language programs for them, `bare`.
+`roms` as for the Color Computers. They build the CP 450's Disk BASIC too. Codimex's has no source: without its dump Tandy's
+runs in its place. `diskBasic` picks Tandy's for either. The SDK's projects build machine-language programs for them, `bare`.
 
 ## ROMs
 
 Every ROM the three Color Computers run is an SDK source, maintained by hand and byte-identical to the ROM. So are the
-clones', but the CP 450's and Codimex's Disk BASIC: they are
+clones', but for Codimex's Disk BASIC: they are
 [conditions](../src/Retrocore.Machines.Coco/Roms/CloneEquates.asm) in the same sources, and
-[`SpanishBasic.asm`](../src/Retrocore.Machines.Coco/Roms/SpanishBasic.asm) for the Micro-SEP 1600's third ROM. The
+[`SpanishBasic.asm`](../src/Retrocore.Machines.Coco/Roms/SpanishBasic.asm) for the Micro-SEP 1600's third ROM and
+[`Cp450.asm`](../src/Retrocore.Machines.Coco/Roms/Cp450.asm) for what the CP 450 adds. The
 versions are Color BASIC 1.0 to 1.3,
 Extended Color BASIC 1.0 and 1.1, Disk Extended Color BASIC 1.0 and 1.1, the CoCo 3's 32 KB ROM, and the RS-232 Pak's
 4 KB terminal ROM, [`ColorBasic.asm`](../src/Retrocore.Machines.Coco/Roms/ColorBasic.asm),

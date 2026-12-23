@@ -233,8 +233,12 @@ internal sealed partial class MachinePane
     // view.
     private async Task NewMachine()
     {
+        CatalogMachine? picked = await _window.PickMachine("New Machine", _session.CatalogMachine, RecentMachines());
+        if (picked is not { } chosen) { return; }
+
+        // The machine shown keeps its changed disks and tapes in its journal, set aside, unless it is kept nowhere.
         MachineHost before = _session.Host;
-        await SwitchMachine("New Machine");
+        await Release("switching machines", () => _session.Switch(MachineCatalog.Configuration(chosen)), keeping: _session.KeepsMachines);
         if (!ReferenceEquals(_session.Host, before)) { _window.Reveal(PaneView.Machine); }
     }
 
@@ -249,7 +253,7 @@ internal sealed partial class MachinePane
     }
 
     // Shows a machine file in place of the machine shown, which keeps its changed disks and tapes in its journal, as
-    // Switch Machine does.
+    // New Machine does.
     private async Task ShowMachine(string path)
     {
         if (_session.MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, path)) { return; }

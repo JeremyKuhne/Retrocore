@@ -862,12 +862,13 @@ internal sealed class MainWindow : Window
         }
     }
 
-    // An off machine's screen: what it is, and how to start it or set up another, as the panel shows a session that
+    // An off machine's screen: what it is, and how to start it or find another, as the panel shows a session that
     // ended with Restart and Start Machine.
     private void BuildOff()
     {
         FlatButton start = FlatButton.Text("Start This Machine", primary: true, wrap: true);
-        FlatButton other = FlatButton.Text("Switch Machine…", primary: false, wrap: true);
+        FlatButton other = FlatButton.Text("Machine Library", primary: false, "Pick another machine, or make a new one", wrap: true);
+        other.IsVisible = _session.KeepsMachines;
         start.Focusable = other.Focusable = true;
         start.Click += (_, _) =>
         {
@@ -882,11 +883,7 @@ internal sealed class MainWindow : Window
             }
         };
 
-        other.Click += (_, _) =>
-        {
-            Reveal(PaneView.Machine);
-            _machinePane.MachineTree.Click("switch");
-        };
+        other.Click += (_, _) => Reveal(PaneView.Library);
 
         _off.Children.Add(_offText);
         _off.Children.Add(new WrapPanel

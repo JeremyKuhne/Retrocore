@@ -23,7 +23,7 @@ namespace Retrocore.Desktop;
 ///  <para>
 ///   The app's machine is a machine file (<see cref="MachineFile"/>), opened through <see cref="MachineFileStart"/> as
 ///   the debug host opens one, which takes in another PC's copy of its unsaved media: one opened, as from the file
-///   association, or a recent quick start, which Start Machine, Switch Machine and a <c>--machine</c> start make
+///   association, or a recent quick start, which Start Machine, New Machine and a <c>--machine</c> start make
 ///   (<see cref="DesktopMachines"/>). Its cards, media and settings are written into the file as they change, and its
 ///   id is its recovery id, so its changed disks and tapes are kept in its recovery journal
 ///   (<see cref="RecoveryJournal"/>) as it runs and as it stops or the app closes, and go back in its drives, still
@@ -960,7 +960,7 @@ internal sealed class MachineSession : DisposableBase
     }
 
     /// <summary>
-    ///  Puts another machine in its place, off, as Switch Machine and Start Machine do: a new recent quick start of the
+    ///  Puts another machine in its place, off, as New Machine and Start Machine do: a new recent quick start of the
     ///  configuration, shown as <see cref="Show"/> shows a machine file, so the machine shown keeps its changed disks
     ///  and tapes in its journal and is set aside while that keeps anything. A configuration kept nowhere is put in its
     ///  place instead, its changed disks asked about first.

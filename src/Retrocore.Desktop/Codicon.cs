@@ -26,7 +26,6 @@ internal static class Codicon
         ["arrow-left"] = '\uEA9B',
         ["arrow-right"] = '\uEA9C',
         ["arrow-up"] = '\uEAA1',
-        ["arrow-swap"] = '\uEBCB',
         ["check"] = '\uEAB2',
         ["chevron-down"] = '\uEAB4',
         ["chevron-right"] = '\uEAB6',

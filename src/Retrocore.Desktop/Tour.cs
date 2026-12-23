@@ -54,7 +54,11 @@ internal static class Tour
             ("01a-keys", () => CheckKeys(window, Path.Join(folder, "01a-keys-panel.png"), "Ctrl-Reset")),
             ("02-selected", () => window.Pane.MachineTree.SelectRow("hardware/slot6")),
             ("03-off", session.Stop),
-            ("04-switch", () => window.Pane.MachineTree.Click("switch")),
+            ("04-new", () =>
+            {
+                window.Reveal(PaneView.Library);
+                _ = window.PickMachine("New Machine", session.CatalogMachine, []);
+            }),
             ("04a-maker", () =>
             {
                 // Down past the Apples' last goes on to the next maker's first.
@@ -76,6 +80,7 @@ internal static class Tour
             ("05-setting", () =>
             {
                 window.CloseOverlays();
+                window.Reveal(PaneView.Machine);
                 window.Pane.MachineTree.Click("setting/sound");
             }),
             ("06-card", () =>
@@ -128,7 +133,7 @@ internal static class Tour
             ("10a-recent", () =>
             {
                 string[] recent = ["c64", "apple2-iie", "trs80-model1-level1", "atarist"];
-                _ = window.PickMachine("Switch Machine", session.CatalogMachine, [.. recent.Select(MachineCatalog.ById).OfType<CatalogMachine>()]);
+                _ = window.PickMachine("New Machine", session.CatalogMachine, [.. recent.Select(MachineCatalog.ById).OfType<CatalogMachine>()]);
                 Expect(ShowsText(window, "Atari ST") && !ShowsText(window, "Apple II Plus"), "the machine picker opens on the machines used lately");
             }),
             ("11-trs80", () =>
@@ -252,7 +257,7 @@ internal static class Tour
             ("13a-narrow-picker", () =>
             {
                 string[] recent = ["pet4032-business", "apple2-iie"];
-                _ = window.PickMachine("Switch Machine", session.CatalogMachine, [.. recent.Select(MachineCatalog.ById).OfType<CatalogMachine>()]);
+                _ = window.PickMachine("New Machine", session.CatalogMachine, [.. recent.Select(MachineCatalog.ById).OfType<CatalogMachine>()]);
                 Expect(InView(window, "Commodore PET 4032"), "a machine's name has room at maximum zoom");
             }),
             ("14-fit-zoom-out", () =>
@@ -370,7 +375,11 @@ internal static class Tour
     {
         FlatButton[] buttons = [.. window.OffControls.GetVisualDescendants().OfType<FlatButton>()];
         Rect viewport = new Rect(window.Screen.Bounds.Size).Inflate(1);
-        Expect(buttons.Length == 2, "both off-screen buttons are shown");
+        Expect(buttons.Length == 2, "the off screen has both its buttons");
+
+        // The tour keeps no machines, so it has no library, and that button is shown to be measured.
+        foreach (FlatButton button in buttons) { button.IsVisible = true; }
+        window.UpdateLayout();
         foreach (FlatButton button in buttons)
         {
             Point topLeft = button.TranslatePoint(point: default, window.Screen) ?? throw new TourCheckException("The off-screen button has no position.");
@@ -444,7 +453,7 @@ internal static class Tour
 
     // The machine picker's search box.
     private static TextBox MachineSearch(MainWindow window) =>
-        window.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => AutomationProperties.GetName(box) == "Switch Machine")
+        window.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => AutomationProperties.GetName(box) == "New Machine")
             ?? throw new TourCheckException("Expected the machine picker's search box.");
 
     private static bool ShowsText(MainWindow window, string text) =>

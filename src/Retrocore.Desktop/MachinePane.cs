@@ -17,8 +17,8 @@ namespace Retrocore.Desktop;
 /// <summary>
 ///  The machine's side pane, as the extension's Retrocore views are: the Machine section with the machine, its
 ///  settings and its hardware slot by slot; the Drives section with each controller's drives and their media; and
-///  Display and Sound with the display panel's options. Each action is the extension's, from Switch Machine and Add
-///  Card to Insert Media and Save Disk As. It also builds the Machine Library (<see cref="Library"/>), which the
+///  Display and Sound with the display panel's options. Each action is the extension's, from Add Card to
+///  Insert Media and Save Disk As. It also builds the Machine Library (<see cref="Library"/>), which the
 ///  window shows beside the machine's view.
 /// </summary>
 internal sealed partial class MachinePane : ScrollViewer
@@ -44,7 +44,7 @@ internal sealed partial class MachinePane : ScrollViewer
     private readonly ViewTree _driveTree = new();
     private readonly ViewSection _machine;
     private readonly ViewSection _drives;
-    private (string? File, bool Running)? _machineActionsFor;
+    private string? _machineActionsFor = "";
     private readonly StackPanel _display = new() { Margin = new Thickness(0, 2, 0, 8) };
     // The machine the Display and Sound section was built for, with the sound modes and screens it offered then.
     private string? _displayFor;
@@ -143,12 +143,11 @@ internal sealed partial class MachinePane : ScrollViewer
         _machineTree.Show(MachineRows(host, hardware, rows, snapshot.Basic));
         _driveTree.Show(DriveRows(rows, loose, snapshot));
         // Replacing the header buttons on a periodic refresh dismisses an open menu.
-        (string? File, bool Running) actionsFor = (_session.MachineFile, _session.Running);
-        if (_machineActionsFor != actionsFor)
+        if (_machineActionsFor != _session.MachineFile)
         {
-            _machineActionsFor = actionsFor;
+            _machineActionsFor = _session.MachineFile;
             _machine.SetActions(
-                actionsFor.Running ? [] : [new("arrow-swap", "Switch Machine...", () => _ = SwitchMachine())],
+                [],
                 [[new(Icon: null, "Start Machine...", () => _ = StartMachine()), new(Icon: null, "Reset Saved Machine...", () => _ = ResetSaved())], .. MachineFileMenu()]);
         }
 
@@ -314,7 +313,7 @@ internal sealed partial class MachinePane : ScrollViewer
                 Children = children,
                 Inline = [.. ShownStar(), .. running
                     ? [new("debug-restart", "Restart", () => _ = Release("restarting", _session.Restart, keeping: true)), new("debug-stop", "Stop", () => _ = Stop())]
-                    : (TreeAction[])[.. ShownSave(), new("arrow-swap", "Switch Machine...", () => _ = SwitchMachine()), new("play", "Start This Machine", () => Try(_session.Start))]],
+                    : (TreeAction[])[.. ShownSave(), new("play", "Start This Machine", () => Try(_session.Start))]],
             },
         ];
 
@@ -327,18 +326,6 @@ internal sealed partial class MachinePane : ScrollViewer
                 Description = $"{basic.DisplayName} · {(basic.Lines == 0 ? "no program" : basic.Lines == 1 ? "1 line" : $"{basic.Lines} lines")}",
                 Icon = "file-code",
                 Tooltip = $"**BASIC program**: {Tip.Escape(basic.DisplayName)} program in memory.",
-            });
-        }
-
-        if (!running)
-        {
-            roots.Add(new TreeNode
-            {
-                Id = "switch",
-                Label = "Switch to Another Machine…",
-                Icon = "arrow-swap",
-                Tooltip = "Choose a different machine",
-                Command = () => _ = SwitchMachine(),
             });
         }
 
@@ -1586,15 +1573,6 @@ internal sealed partial class MachinePane : ScrollViewer
         }
 
         return recent;
-    }
-
-    private async Task SwitchMachine(string title = "Switch Machine")
-    {
-        CatalogMachine? picked = await _window.PickMachine(title, _session.CatalogMachine, RecentMachines());
-        if (picked is not { } chosen) { return; }
-
-        // The machine shown keeps its changed disks and tapes in its journal, set aside, unless it is kept nowhere.
-        await Release("switching machines", () => _session.Switch(MachineCatalog.Configuration(chosen)), keeping: _session.KeepsMachines);
     }
 
     private async Task StartMachine()

@@ -836,7 +836,7 @@ Retrocore Desktop ([MachineSession.cs](../src/Retrocore.Desktop/MachineSession.c
 the one it is given (`retrocore-desktop <file>`, the command its file association runs on Windows for a `.retrocore`
 file, as Windows reads a machine file's extension from its last dot; one that is not a machine file, as a library's
 `library.retrocore`, is said and not opened; a disk, tape, cartridge or program starts in the machine it is for), else the one it showed last, else a new quick start of the Apple IIe;
-local data's `desktop.json` names it and the machines set aside. **Start Machine**, **Switch Machine** and `--machine`
+local data's `desktop.json` names it and the machines set aside. **Start Machine**, **New Machine** and `--machine`
 make a new recent quick start; the one left is set aside while its journal keeps anything, offered as the app starts
 with **Show It** and **Discard**. Nothing starts by itself: a plain launch opens the **Machine Library** view with the
 last machine set up, off; a file or `--machine` opens the Machine view with it off; `--start` starts it. Off, a setting

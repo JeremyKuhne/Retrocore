@@ -22,7 +22,7 @@ namespace Retrocore.Media.Floppy;
 ///  <para>
 ///   The later controllers write double density (MFM) too, of the same sectors numbered the same way: 18 a track
 ///   (<i>9900 Disk Controller Card</i> manual; <i>Myarc Disk Controller CRU Informations</i>) or, on Myarc's and TI's
-///   own double-density card, 16 (Myarc's <i>Disk Memory System</i> manual, DDCC-1). Drives with 80 tracks a side take
+///   own double-density card, 16 (Myarc's <i>Disk Memory System</i> manual, DDCC-1, which calls it TI's standard). Drives with 80 tracks a side take
 ///   either density.
 ///  </para>
 ///  <para>
@@ -80,7 +80,7 @@ public static class Ti99DiskFormat
     /// </summary>
     public const int LongTracks = 80;
 
-    // The tracks past the last that a 40-track drive may reach, which some disks have something on.
+    // The tracks past 39 that a disk may have something on and still be taken as one of 40, by this model's choice.
     private const int SpareTracks = 3;
 
     // Every disk an image may be, those an image without a telling first sector is taken for first.
@@ -148,7 +148,7 @@ public static class Ti99DiskFormat
     /// <remarks>
     ///  <para>
     ///   The image has the sectors a track and the density of the disk's track 0, 35 tracks a side if a single-density
-    ///   disk has no more, else 40 or 80, and two sides if the disk has sectors on the second.
+    ///   disk has no more, else 40, or 80 if the disk has more than 43, and two sides if the disk has sectors on the second.
     ///  </para>
     /// </remarks>
     /// <param name="disk">The disk.</param>
@@ -161,7 +161,11 @@ public static class Ti99DiskFormat
         if (sectors == SectorsPerTrack && disk.Cylinders <= ShortTracks) { tracks = ShortTracks; }
         (int, int, int) geometry = (sectors, tracks, disk.Sides);
         FloppyLosses losses = new();
-        if (disk.Cylinders > tracks) { losses.Add($"Tracks past {tracks - 1}", tracks); }
+        for (int cylinder = tracks; cylinder < disk.Cylinders; cylinder++)
+        {
+            losses.Add($"Tracks past {tracks - 1}", cylinder);
+        }
+
         byte[] image = new byte[Length(geometry)];
         int trackLength = sectors * SectorSize;
         for (int side = 0; side < disk.Sides; side++)

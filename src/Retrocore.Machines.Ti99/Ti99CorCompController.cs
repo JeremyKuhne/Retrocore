@@ -39,7 +39,7 @@ namespace Retrocore.Machines.Ti99;
 ///   </item>
 ///   <item>
 ///    <description>
-///     The second bank's first 128 bytes, which its ROM leaves blank but for a last word, are RAM on D0-D3 only: the
+///     The second bank's first 128 bytes, which the ROMs leave blank but for one's last word, are RAM on D0-D3 only: the
 ///     ROM keeps each byte in two, one of them shifted by four bits, and masks off the low half of what it reads back.
 ///    </description>
 ///   </item>

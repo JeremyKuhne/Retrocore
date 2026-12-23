@@ -201,6 +201,9 @@ public class Ti99DiskFormatTests
 
         encoded.Bytes.Should().Equal(image);
         encoded.Losses.Should().ContainSingle().Which.Should().Contain("past 39");
+
+        disk.Add(43, 0, new FloppySector(43, 0, 0, new byte[256], doubleDensity: false));
+        Ti99DiskFormat.Encode(disk).Bytes.Length.Should().Be(2 * image.Length, "a disk with more is one of 80 tracks");
     }
 
     /// <summary>

@@ -166,7 +166,7 @@ put TI's disk controller card in the box with drives DSK1-DSK3, with MAME's `ti9
 its `ti99_fdc` or `ti99_4a` folder, or else the SDK's build of it, whose source the debugger shows. A
 `diskController` of `corcomp` or `myarc` is CorComp's or Myarc's card in its place, for four drives (DSK1-DSK4) and
 double density, with MAME's `ti99_ccdcc` (or `ti99_ccfdc`) or `ti99_ddcc1` set in `romDirectory` or its
-`ti99_4a` folder or one of the set's name. A launch's
+`ti99_4a` folder or a folder of the set's name in it. A launch's
 `rs232Card` puts TI's RS232 card in the box, with MAME's `ti99_rs232` DSR ROM (`rs232pio_dsr.u1`) in `romDirectory` or
 its `ti99_rs232` or `ti99_4a` folder, or else the SDK's build of it, whose source it shows too: its serial ports RS232/1
 and RS232/2 send to the file Record names in Retro Devices and take typed text. A launch's `speech` plugs in the Speech

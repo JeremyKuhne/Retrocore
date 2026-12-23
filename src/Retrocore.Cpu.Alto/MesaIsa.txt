@@ -1,0 +1,20 @@
+# Copyright (c) 2025 Jeremy W Kuhne
+# SPDX-License-Identifier: MIT
+# See LICENSE file in the project root for full license information
+#
+# Mesa's virtual processor on the Alto, whose byte codes the microcode in ROM1 runs, as a debugger sees it: its
+# registers. The byte codes have no encodings here; MesaByteCodes decodes them. Reference: Mesa Processor Principles of
+# Operation (Xerox), for the registers' names and what they hold.
+#
+# PC is the byte code's place in memory, not in its code segment. L and G are the local and global frames' addresses,
+# C the code segment's and MDS the primary bank, which the frames are in. SP counts the words on the evaluation stack,
+# S0 (its bottom) to S7. WDC, the wakeup disable counter, holds off interrupts while it isn't 0.
+#
+# The address width is a debugger's: it addresses memory by byte, in the order byte codes run, the right half of each
+# word first, so the 256K words of an extended Alto's four banks are 512K bytes, 19 bits, and a word reads low byte
+# first.
+
+[isa]
+endian little
+address-bits 19
+registers PC:19 L:16 G:16 C:18 MDS:2 SP:4 S0:16 S1:16 S2:16 S3:16 S4:16 S5:16 S6:16 S7:16 WDC:16

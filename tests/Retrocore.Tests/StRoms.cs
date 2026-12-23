@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.IO.Compression;
+using Retrocore.Hosting;
 using Retrocore.Machines.AtariST;
 
 namespace Retrocore.Tests;
@@ -14,6 +15,8 @@ namespace Retrocore.Tests;
 /// </summary>
 internal static class StRoms
 {
+    private static readonly Lazy<byte[]> s_keyboard = new(() => StSdkModules.BuildKeyboard(directory: null));
+
     /// <summary>
     ///  Gets the folder of the sets.
     /// </summary>
@@ -21,11 +24,18 @@ internal static class StRoms
         ?? Path.Join(ExternalTestData.Root, "atarist-roms", "extract");
 
     /// <summary>
-    ///  Makes an ST with one of Atari's ROMs and the keyboard's, or ends the test inconclusive without them.
+    ///  Gets the keyboard's ROM, as the SDK's source builds it: byte for byte the dump
+    ///  (<see cref="StKeyboardRomSourceTests"/>).
+    /// </summary>
+    public static byte[] Keyboard => (byte[])s_keyboard.Value.Clone();
+
+    /// <summary>
+    ///  Makes an ST with one of Atari's ROMs and the keyboard's, or ends the test inconclusive without Atari's.
     /// </summary>
     /// <param name="tos">
     ///  The ROM: <c>tos100.bin</c>, <c>tos102.bin</c>, <c>tos104.bin</c> or the boot ROM's, or for the STE
-    ///  <c>tos106.bin</c> or <c>tos162.bin</c>.
+    ///  <c>tos106.bin</c> or <c>tos162.bin</c>, or for the Mega STE <c>tos205</c>, in two chips, or
+    ///  <c>tos206.bin</c>.
     /// </param>
     /// <param name="monitor">The monitor.</param>
     /// <param name="ramSize">The size of its memory, or null for the model's own.</param>
@@ -37,8 +47,10 @@ internal static class StRoms
         int? ramSize = null,
         StModel? model = null) => new(
             model ?? StModel.St,
-            LoadOrSkip($"{(model is { IsEnhanced: true } ? "ste" : "st")}/{tos}"),
-            LoadOrSkip("st/keyboard.u1"),
+            tos == "tos205"
+                ? LoadChipsOrSkip()
+                : LoadOrSkip($"{SetOf(model)}/{tos}"),
+            Keyboard,
             monitor,
             ramSize);
 
@@ -50,15 +62,39 @@ internal static class StRoms
     /// <returns>Its 20 MB.</returns>
     public static byte[] LoadHardDiskOrSkip()
     {
-        string folder = Environment.GetEnvironmentVariable("RETROCORE_ATARIST_DISKS")
-            ?? Path.Join(ExternalTestData.Root, "atarist-disks");
-
-        string path = Path.Join(folder, "hard-disk-ahdi-4.02.img.gz");
-        if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_ATARIST_DISKS to a folder with {path}."); }
-        using GZipStream packed = new(File.OpenRead(path), CompressionMode.Decompress);
+        using GZipStream packed = new(new MemoryStream(LoadDiskOrSkip("hard-disk-ahdi-4.02.img.gz")), CompressionMode.Decompress);
         using MemoryStream image = new();
         packed.CopyTo(image);
         return image.ToArray();
+    }
+
+    /// <summary>
+    ///  Loads a file of the folder that <see cref="LoadHardDiskOrSkip"/> reads, or ends the test inconclusive without
+    ///  it.
+    /// </summary>
+    /// <param name="name">The file's name.</param>
+    /// <returns>Its bytes.</returns>
+    public static byte[] LoadDiskOrSkip(string name)
+    {
+        string folder = Environment.GetEnvironmentVariable("RETROCORE_ATARIST_DISKS")
+            ?? Path.Join(ExternalTestData.Root, "atarist-disks");
+
+        string path = Path.Join(folder, name);
+        if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_ATARIST_DISKS to a folder with {name}."); }
+        return File.ReadAllBytes(path);
+    }
+
+    private static string SetOf(StModel? model) =>
+        model is not { IsEnhanced: true } ? "st" : model.IsAccelerated ? "megaste" : "ste";
+
+    // TOS 2.05's chips, the even bytes' and the odd bytes'.
+    private static byte[] LoadChipsOrSkip()
+    {
+        byte[] even = LoadOrSkip("megaste/atari mega ste 205 018 tms27c010.bin");
+        byte[] odd = LoadOrSkip("megaste/atari mega ste 205 019 tms27c010.bin");
+        byte[] rom = new byte[even.Length * 2];
+        for (int i = 0; i < even.Length; i++) { (rom[i * 2], rom[(i * 2) + 1]) = (even[i], odd[i]); }
+        return rom;
     }
 
     /// <summary>

@@ -45,10 +45,12 @@ namespace Retrocore.Machines.AtariST;
 /// </remarks>
 public sealed class StShifter : IVideoSource
 {
-    // The addresses, less $FF8000, of the palette's first register, of the resolution and of the STE's scroll.
+    // The addresses, less $FF8000, of the palette's first register, the resolution, the STE's scroll and the LCD's
+    // control.
     private const int Palette = 0x240;
     private const int Mode = 0x260;
     private const int ScrollOffset = 0x264;
+    private const int LcdOffset = 0x27E;
 
     private const int ColorBits = 0x777;
     private const int EnhancedColorBits = 0xFFF;
@@ -78,6 +80,7 @@ public sealed class StShifter : IVideoSource
 
     private readonly StMemoryController _memory;
     private readonly StGlue _glue;
+    private readonly StLcdController? _lcd;
     private readonly bool _isMonochrome;
     private readonly bool _isEnhanced;
     private readonly int _columns;
@@ -106,8 +109,15 @@ public sealed class StShifter : IVideoSource
     /// <param name="glue">The video's timing.</param>
     /// <param name="monitor">The monitor.</param>
     /// <param name="isEnhanced">Whether it is the STE's.</param>
-    internal StShifter(StMemoryController memory, StGlue glue, StMonitor monitor, bool isEnhanced = false)
+    /// <param name="lcd">The LCD controller beside it, whose panel is the monitor, or null.</param>
+    internal StShifter(
+        StMemoryController memory,
+        StGlue glue,
+        StMonitor monitor,
+        bool isEnhanced = false,
+        StLcdController? lcd = null)
     {
+        _lcd = lcd;
         _isEnhanced = isEnhanced;
         _memory = memory;
         _glue = glue;
@@ -164,6 +174,7 @@ public sealed class StShifter : IVideoSource
     {
         if (offset < Mode) { return _palette[(offset - Palette) >> 1]; }
         if (offset < Mode + 2) { return (ushort)(Resolution << 8); }
+        if (offset == LcdOffset && _lcd is { } lcd) { return (ushort)(lcd.Control * 0x101); }
         return _isEnhanced && offset == ScrollOffset ? Scroll : (ushort)0xFFFF;
     }
 
@@ -178,6 +189,7 @@ public sealed class StShifter : IVideoSource
         if (offset < Mode) { SetColor((offset - Palette) >> 1, value); }
         else if (offset < Mode + 2) { Resolution = (byte)((value >> 8) & 3); }
         else if (_isEnhanced && offset == ScrollOffset) { Scroll = (byte)(value & 0xF); }
+        else if (offset == LcdOffset && _lcd is { } lcd) { lcd.Control = (byte)value; }
     }
 
     /// <summary>
@@ -215,6 +227,12 @@ public sealed class StShifter : IVideoSource
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
+        if (_lcd is { IsShowing: false })
+        {
+            output.Fill(s_black);
+            return;
+        }
+
         uint[] source = _scanned;
         if (!scanned)
         {

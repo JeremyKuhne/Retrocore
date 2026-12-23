@@ -1082,8 +1082,8 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
-    ///  A <c>cpm</c> target's launch on the Model 4 and the Altair fits the disk controller, puts its disk, the machine's
-    ///  CP/M disk with the program added, in drive 0, types the program's name at <c>A&gt;</c>, and stops at
+    ///  A <c>cpm</c> target's launch on the Model 4, the Altair and the IMSAI fits the disk controller, puts its disk,
+    ///  the machine's CP/M disk with the program added, in drive 0, types the program's name at <c>A&gt;</c>, and stops at
     ///  <c>$0100</c>; the program then writes its line through the BDOS. Its target cannot give the disk controller, nor
     ///  on the Altair its PROMs or its console.
     ///  Without the machine's CP/M disk the test is inconclusive.
@@ -1093,7 +1093,8 @@ public sealed class ProjectLaunchTests
     [TestMethod]
     [DataRow("trs80-model4", "z80")]
     [DataRow("altair", "8080")]
-    public void CpmLaunchBootsItsDiskOnTheModel4AndAltair(string machine, string cpu)
+    [DataRow("imsai", "8080")]
+    public void CpmLaunchBootsItsDiskOnTheModel4AltairAndImsai(string machine, string cpu)
     {
         Write("retrocore.json", $$"""
             { "sdk": "1", "name": "hello", "cpu": "{{cpu}}", "sources": ["src/*.s"], "entry": "START",
@@ -1109,9 +1110,9 @@ public sealed class ProjectLaunchTests
                 .byte $0E, 9
                 .byte $CD
                 .word 5
-            LOOP:
+            DONE:
                 .byte $C3
-                .word LOOP
+                .word 0
             MESSAGE:
                 .byte "LOADED FROM CP/M", 13, 10, "$"
             """);
@@ -1153,9 +1154,14 @@ public sealed class ProjectLaunchTests
         client.Request("configurationDone", []);
         client.Event("stopped").String("reason").Should().Be("entry");
         client.Request("continue", new JsonObject { ["threadId"] = 1 });
-        client.Event("stopped").String("reason").Should().Be("breakpoint", "the program runs to its loop once it has written its line");
+        client.Event("stopped").String("reason").Should().Be("breakpoint", "the program goes on to its warm boot once it has written its line");
         string screen = string.Join("\n", (client.Request("retro/display", [])["rows"] as JsonArray ?? []).Select(row => row?.GetValue<string>()));
         screen.Should().Contain("A>HELLO").And.Contain("LOADED FROM CP/M");
+
+        // The program's warm boot, its jump to 0, is not a reset.
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Request("pause", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("pause");
     }
 
     /// <summary>

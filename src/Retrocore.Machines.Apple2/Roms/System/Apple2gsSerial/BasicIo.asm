@@ -4,7 +4,7 @@
 ;; The entries for the slots' ROMs, slot 7's among them, and the last for the network's firmware alone, in native mode
 ;; with 8-bit registers.
 ;;
-;; At $FF4800. They return far. Each one's routine says what it takes.
+;; At $FF4800 in ROM 01, and at $FF0000 in ROM 03. They return far. Each one's routine says what it takes.
 .proc SerialEntries
 
     ;; BASIC's three entries: <BasicPort>.

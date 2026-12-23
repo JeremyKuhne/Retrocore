@@ -55,7 +55,7 @@ public static class MsaFormat
         (int sectors, int sides, int first, int last) =
             (Word(image, 2), Word(image, 4) + 1, Word(image, 6), Word(image, 8));
 
-        if (sectors is < 1 or > StGeometry.MostSectors || sides > 2 || first > last || last >= StGeometry.MostCylinders)
+        if (!StGeometry.FitsTrack(sectors) || sides > 2 || first > last || last >= StGeometry.MostCylinders)
         {
             throw new InvalidDataException(
                 $"The MSA image's header has {sectors} sectors to a track, {sides} sides and "

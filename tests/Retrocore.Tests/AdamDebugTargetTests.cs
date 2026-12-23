@@ -204,7 +204,7 @@ public sealed class AdamDebugTargetTests
                 target.Machine.Run(ColecoTiming.ClockHertz / 100_000);
                 for (int index = 0; index < target.Network.Count; index++)
                 {
-                    Adam6801DebugProcessor running = target.Network[index];
+                    M6801DebugProcessor running = target.Network[index];
                     deepest[index] = Math.Max(deepest[index], running.CallStack.Frames(running.Frame).Length);
                 }
             }
@@ -212,7 +212,7 @@ public sealed class AdamDebugTargetTests
             string[] sources = ["Master.asm", "Keyboard.asm", "DataPack.asm", "Printer.asm", "Disk.asm", "Disk.asm"];
             for (int index = 0; index < target.Network.Count; index++)
             {
-                Adam6801DebugProcessor view = target.Network[index];
+                M6801DebugProcessor view = target.Network[index];
                 view.Cpu.Should().Be("M6801");
                 view.ProgramCounter.Should().BeGreaterThanOrEqualTo(0xF000u, view.ThreadName);
                 (debug.Position(view, view.ProgramCounter)?.Chain[0].Path ?? "").Should().EndWith(
@@ -227,7 +227,7 @@ public sealed class AdamDebugTargetTests
             }
 
             // The internal RAM is the debugger's to write, the registers and ROM are not.
-            Adam6801DebugProcessor keyboard = target.Network[1];
+            M6801DebugProcessor keyboard = target.Network[1];
             keyboard.CanPoke(0x0090).Should().BeTrue();
             keyboard.CanPoke(0x0002).Should().BeFalse();
             keyboard.CanPoke(0xF800).Should().BeFalse();
@@ -261,7 +261,7 @@ public sealed class AdamDebugTargetTests
                 ["controllers"] = false
             });
 
-            foreach (Adam6801DebugProcessor view in target.Network)
+            foreach (M6801DebugProcessor view in target.Network)
             {
                 // From reset, one E cycle at a time, as each one ends.
                 ulong first = view.Boundaries;
@@ -285,7 +285,7 @@ public sealed class AdamDebugTargetTests
                 long counted = (long)(view.Boundaries - first);
                 counted.Should().BeInRange(reached - interrupted, reached - interrupted + 2, view.ThreadName);
                 reached.Should().BeGreaterThan(1000, view.ThreadName);
-                if (view.Area == Adam6801Area.Keyboard)
+                if (view.Area is Adam6801Area.Keyboard)
                 {
                     interrupted.Should().BeGreaterThan(2, "the keyboard's TICK runs on its timer, more often than the margin");
                 }

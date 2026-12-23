@@ -74,6 +74,33 @@
     rts
 .endproc
 
+.if ROM_VERSION = 3
+;; Waits about a millisecond, at the normal speed.
+;; Out: X = 0
+;; Keeps: A, Y
+.proc WaitMillisecond
+    pha
+    lda l:SpeedRegister
+    pha
+    and #<(~SPEED_FAST)
+    sta l:SpeedRegister
+    ldx #100
+
+    ;; 10 cycles, 100 times.
+    Turn:
+    dex
+    nop
+    bne Pad
+
+    ;; Takes time.
+    Pad:
+    bne Turn
+    pla
+    sta l:SpeedRegister
+    pla
+    rts
+.endproc
+.else
 ;; Waits about a millisecond, at the fast speed.
 ;; Out: X = 0
 ;; Keeps: A, Y
@@ -96,6 +123,7 @@
     bne Turn
     rts
 .endproc
+.endif
 
 ;; Enables the bus: turns phases 1 and 3 on.
 ;; Out: X = <IWM_SWITCHES>
@@ -138,7 +166,9 @@
     ;; Tells <FindDevices> that only the bus failed.
     Reinitialize:
     lda #BUS_FAILED
+.if ROM_VERSION != 3
     sta l:BusState
+.endif
     jsr FindDevices
 
     ;; The device took it.

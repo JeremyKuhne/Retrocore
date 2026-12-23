@@ -4,6 +4,7 @@
 
 using Retrocore.Media.Altair;
 using Retrocore.Media.Alto;
+using Retrocore.Media.Fat;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
 
@@ -23,8 +24,12 @@ public static class NewImage
     private const int FloppyKilobytes = DiskBlocks.DiskSize / 1024;
     private const byte CpmBlank = 0xE5;
 
+    // The size of Atari's first hard disk, the SH204.
+    private const int HardDiskKilobytes = 20 * 1024;
+
     private static readonly string[] s_apple = [".dsk", ".po", ".do", ".2mg", ".woz"];
     private static readonly string[] s_trs80 = [".dmk", ".jv3", ".imd"];
+    private static readonly string[] s_atariSt = [".st", ".msa", ".dmk", ".imd"];
 
     /// <summary>
     ///  Gets the kinds of disk that it makes.
@@ -33,10 +38,11 @@ public static class NewImage
     [
         new("dos33", "DOS 3.3", s_apple),
         new("dos32", "DOS 3.2", [".d13"]),
-        new("prodos", "ProDOS or SOS", [".po", ".dsk", ".do", ".2mg", ".woz", ".hdv"], LongestName: 15, Kilobytes: (FloppyKilobytes, 32767)),
+        new("prodos", "ProDOS or SOS", [".po", ".dsk", ".do", ".2mg", ".woz", ".hdv"], LongestName: 15, Kilobytes: (FloppyKilobytes, 32767, FloppyKilobytes)),
         new("pascal", "Apple Pascal", s_apple, LongestName: 7),
         new("cpm-softcard", "CP/M (SoftCard)", s_apple),
         new("cpm-altair", "CP/M (Altair 8-inch)", [".dsk"]),
+        new("cpm-8inch", "CP/M (8-inch, IBM 3740)", [".dsk", ".dmk", ".imd"]),
         new("cpm-kaypro2", "CP/M (Kaypro II)", [".img", ".dmk", ".imd"]),
         new("cpm-kaypro4", "CP/M (Kaypro 4)", [".img", ".dmk", ".imd"]),
         new("cpm-model4", "CP/M (TRS-80 Model 4)", s_trs80),
@@ -44,7 +50,11 @@ public static class NewImage
         new("trsdos6", "TRSDOS 6.2", s_trs80, LongestName: 8, Boots: false),
         new("lsdos", "LS-DOS 6.3", s_trs80, LongestName: 8, Boots: false),
         new("rsdos", "Color Computer Disk BASIC", [".dsk", ".dmk", ".imd"], Boots: false),
-        new("alto", "Alto", [".dsk", ".dsk44"], Boots: false)
+        new("alto", "Alto", [".dsk", ".dsk44"], Boots: false),
+        new("atarist", "Atari ST (720K)", s_atariSt, Boots: false),
+        new("atarist-360", "Atari ST (360K)", s_atariSt, Boots: false),
+        new("atarist-1440", "Atari Mega STE (1440K)", s_atariSt, Boots: false),
+        new("atarist-hd", "Atari ST (hard)", [".img"], Kilobytes: (1024, 256 * 1024, HardDiskKilobytes), Boots: false)
     ];
 
     /// <summary>
@@ -53,7 +63,7 @@ public static class NewImage
     /// <param name="kind">The kind of disk.</param>
     /// <param name="extension">The image's extension, with its dot, which says its format.</param>
     /// <param name="name">The volume's name, or null for one that says nothing.</param>
-    /// <param name="kilobytes">What it holds, in K, for a kind with a choice of sizes, or null for a floppy's.</param>
+    /// <param name="kilobytes">What it holds, in K, for a kind with a choice of sizes, or null for the usual.</param>
     /// <param name="system">A volume whose system it takes, to start its machine, or null for none.</param>
     /// <returns>The image's bytes.</returns>
     /// <exception cref="ArgumentException">
@@ -85,6 +95,9 @@ public static class NewImage
                 {
                     "rsdos" => "The Color Computer has Disk BASIC in ROM, so its disks need no system.",
                     "alto" => "The Alto's system is installed for the pack it is on, so a startable pack is a copy of one, less its files.",
+                    "atarist-hd" => "A hard disk starts an Atari ST once Atari's HINSTALL.PRG has put its driver on it.",
+                    _ when kind.Id.StartsWith("atarist", StringComparison.Ordinal) =>
+                        "An Atari ST has TOS in ROM, so its disks need no system.",
                     _ => $"A startable {kind.System} disk is made with the system's own BACKUP."
                 },
                 nameof(system));
@@ -98,6 +111,7 @@ public static class NewImage
             "pascal" => Apple(PascalVolume.Format(label, proDosOrder: true), proDosOrder: true, extension),
             "cpm-softcard" => Apple(Blank(CpmSectorOrder.SoftCardBytes), proDosOrder: false, extension),
             "cpm-altair" => Altair(),
+            "cpm-8inch" => EightInch(extension),
             "cpm-kaypro2" => Kaypro(KayproFormat.SingleSidedLength, extension),
             "cpm-kaypro4" => Kaypro(KayproFormat.DoubleSidedLength, extension),
             "cpm-model4" => Trs80(Model4(), extension),
@@ -106,6 +120,10 @@ public static class NewImage
             "lsdos" => Trs80(LdosFormatter.Format(0x63, label), extension),
             "rsdos" => extension == ".dsk" ? RsDosDisk.Create([]) : Trs80(JvcFormat.Read(RsDosDisk.Create([])), extension),
             "alto" => AltoFileSystem.Format(extension == ".dsk44" ? AltoPages.Model44Cylinders : AltoPages.Model31Cylinders),
+            "atarist" => AtariSt(sides: 2, sectorsPerTrack: 9, extension),
+            "atarist-360" => AtariSt(sides: 1, sectorsPerTrack: 9, extension),
+            "atarist-1440" => AtariSt(sides: 2, sectorsPerTrack: 18, extension),
+            "atarist-hd" => FatFormatter.HardDisk(kilobytes ?? HardDiskKilobytes),
             _ => throw new ArgumentException($"'{kind.Id}' is not a kind of disk it makes.", nameof(kind))
         };
 
@@ -230,6 +248,12 @@ public static class NewImage
         return image;
     }
 
+    private static byte[] EightInch(string extension)
+    {
+        byte[] sectors = Blank(Ibm3740Format.Length);
+        return extension == ".dsk" ? sectors : Trs80(Ibm3740Format.Read(sectors), extension);
+    }
+
     private static byte[] Kaypro(int length, string extension)
     {
         byte[] sectors = Blank(length);
@@ -247,6 +271,17 @@ public static class NewImage
         }
 
         return disk;
+    }
+
+    private static byte[] AtariSt(int sides, int sectorsPerTrack, string extension)
+    {
+        byte[] sectors = FatFormatter.Floppy(sides, sectorsPerTrack);
+        return extension switch
+        {
+            ".st" => sectors,
+            ".msa" => MsaFormat.Encode(StDiskFormat.Read(sectors)).Bytes,
+            _ => Trs80(StDiskFormat.Read(sectors), extension)
+        };
     }
 
     private static byte[] Trs80(FloppyDisk disk, string extension) => extension switch

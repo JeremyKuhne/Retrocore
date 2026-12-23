@@ -72,7 +72,7 @@ export const cards: Card[] = [
     {
         label: "3.5 disk controller, Apple's firmware",
         detail: "Apple's card in full: its firmware on its own 65C02, driving two SuperDrives",
-        args: { action: "addSuperDrive" }
+        args: { action: "addSuperDrive" }, machines: ["apple2", "apple2gs"]
     },
     {
         label: "Z80 SoftCard", detail: "Microsoft's Z80 card, for CP/M; one at a time",
@@ -155,7 +155,8 @@ const addedHardwareOptions = [
     "memoryExpander", "tpdd", "profileSize", "profile", "floppyDrive", "memoryExpansion",
     "rs232Card", "speech", "cpu", "disk35Mode", "controllerType", "externalDrive", "hardDisks", "upperDrive", "dragonDos",
     "dosRom", "pluggedCartridge", "diabloModel", "floppyFirmware", "controlStore", "ethernet",
-    "hostAddress"
+    "hostAddress", "pcodeCard", "memoryProtection", "priorityInterrupts", "interruptLevels", "clockIntervals", "mio",
+    "cassetteBitRate", "linePrinter", "tridentDrives", "doverPrinter", "bootKeys", "musicHardware"
 ] as const;
 
 /**

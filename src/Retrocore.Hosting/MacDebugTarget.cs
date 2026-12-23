@@ -6,6 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
 using Retrocore.Isa;
 using Retrocore.Machines.Macintosh;
+using System.Buffers.Binary;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -233,9 +234,8 @@ internal sealed partial class MacDebugTarget
     ///   <c>LowMemory256KRom.asm</c> the Macintosh SE's own.
     ///  </para>
     ///  <para>
-    ///   The source of the Macintosh Plus's ROM, <c>PlusRom.asm</c> beside them, maps the running ROM as far as it goes
-    ///   (it is being written from the ROM's start on) when the ROM starts with the same bytes: revision 3, which the
-    ///   512K enhanced can have too.
+    ///   The source of the Macintosh Plus's ROM, <c>PlusRom.asm</c> beside them, maps the running ROM when that has
+    ///   the same bytes as one of the source's three revisions. The 512K enhanced can have the third too.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -269,8 +269,9 @@ internal sealed partial class MacDebugTarget
         string source = SourcePath(root, PlusRomSource);
         if (!File.Exists(source)) { return; }
 
-        AssemblyResult result = AssemblePlusRom(source);
-        if (result.Success && _machine.Bus.Rom.StartsWith(PlusRomBytes(result).Span))
+        // The launch may have built it already, from the same folder.
+        AssemblyResult result = BuiltRom ?? AssemblePlusRom(source, PlusRomRevision(_machine.Bus.Rom));
+        if (result.Success && _machine.Bus.Rom.SequenceEqual(PlusRomBytes(result).Span))
         {
             debug.Add(new SourceMapModule(result, MacMemoryArea.Rom));
         }
@@ -284,20 +285,63 @@ internal sealed partial class MacDebugTarget
     }
 
     /// <summary>
+    ///  Gets the SDK's build of the ROM that the launch runs, or null when it runs a dump.
+    /// </summary>
+    internal AssemblyResult? BuiltRom { get; init; }
+
+    /// <summary>
     ///  Assembles the SDK's source of the Macintosh Plus's ROM where the ROM runs, at <c>$400000</c>.
     /// </summary>
     /// <param name="path">The <c>PlusRom.asm</c> source.</param>
+    /// <param name="revision">The ROM's revision, 1 to 3.</param>
     /// <returns>The assembly, successful or not.</returns>
-    internal static AssemblyResult AssemblePlusRom(string path) =>
-        LisaDebugTarget.AssembleChip(path, PlusRomOrigin, MacModel.MacPlus.RomSize);
+    internal static AssemblyResult AssemblePlusRom(string path, int revision = 3)
+    {
+        string full = Path.GetFullPath(path);
+        return SourceBuild.AssembleForMachine(
+            new AssemblySource(File.ReadAllText(full), full),
+            new AssemblyOptions(M68000Isa.Name, PlusRomOrigin, MacModel.MacPlus.RomSize)
+            {
+                SourceResolver = new FileAssemblySourceResolver(),
+                PredefinedSymbols = new Dictionary<string, long> { ["REVISION"] = revision }
+            });
+    }
+
+    // The revision of a Macintosh Plus's ROM, by the checksum that it starts with; another ROM counts as the third.
+    private static int PlusRomRevision(ReadOnlySpan<byte> rom) => BinaryPrimitives.ReadUInt32BigEndian(rom) switch
+    {
+        0x4D1E_EEE1 => 1,
+        0x4D1E_EAE1 => 2,
+        _ => 3
+    };
 
     /// <summary>
-    ///  Gets the part of the Macintosh Plus's ROM that its source has: up to the source's <c>SourceEnd</c>.
+    ///  Gets the Macintosh Plus's ROM as its source has it.
     /// </summary>
     /// <param name="result">The source's successful assembly.</param>
-    /// <returns>The bytes, from the ROM's start.</returns>
-    internal static ReadOnlyMemory<byte> PlusRomBytes(AssemblyResult result) =>
-        result.Sections[0].Bytes[..(int)(result.Symbols["SourceEnd"] - PlusRomOrigin)];
+    /// <returns>The 128K.</returns>
+    internal static ReadOnlyMemory<byte> PlusRomBytes(AssemblyResult result) => result.Sections[0].Bytes;
+
+    /// <summary>
+    ///  Builds the Macintosh Plus's ROM, which the 512K enhanced has too, from the SDK's source.
+    /// </summary>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <returns>The successful assembly, for <see cref="PlusRomBytes"/>.</returns>
+    /// <exception cref="ArgumentException">The source is missing or has errors.</exception>
+    internal static AssemblyResult BuildPlusRom(string? directory = null)
+    {
+        string root = directory ?? SdkModules.RomDirectory;
+        string source = SourcePath(root, PlusRomSource);
+        if (!File.Exists(source))
+        {
+            throw new ArgumentException($"The SDK's {PlusRomSource} is missing from {root}: set sdkRoms or roms.");
+        }
+
+        AssemblyResult result = AssemblePlusRom(source);
+        return result.Success
+            ? result
+            : throw new ArgumentException($"{PlusRomSource} does not assemble: {result.Diagnostics[0].Message}");
+    }
 
     /// <summary>
     ///  Assembles the SDK's equates of low memory, which give no code, so any space that holds each source's will do.
@@ -414,8 +458,10 @@ internal sealed partial class MacDebugTarget
                 isSE
                     ? "256 KB, and the Apple Desktop Bus transceiver's 342S0440-B"
                     : $"{ChipName(first)} and {ChipName(second)}",
-                $"MAME's {set} set, from romDirectory, RETROCORE_MAC_ROMS or the cache's "
-                    + "mac-roms/extract folder."),
+                BuiltRom is null
+                    ? $"MAME's {set} set, from romDirectory, RETROCORE_MAC_ROMS or the cache's "
+                        + "mac-roms/extract folder."
+                    : $"The SDK's build, from {PlusRomSource}."),
             new(
                 "memory",
                 "Memory",

@@ -6,6 +6,7 @@ using Retrocore.Debug;
 using Retrocore.Hosting;
 using Retrocore.Machines.AtariST;
 using Retrocore.Machines.Chips.Scsi;
+using Retrocore.Machines.Devices;
 using Retrocore.Media.Floppy;
 using System.Reflection;
 using System.Text.Json.Nodes;
@@ -57,10 +58,10 @@ public sealed class StDebugTargetTests
             target.ContractModel.Should().Be("Atari ST");
             target.Machine.Bus.MemoryController.Ram.Length.Should().Be(0x10_0000);
             target.Hardware().Select(row => row.Id)
-                .Should().Equal("model", "rom", "memory", "monitor", "chips", "sound", "disk", "hardDisk", "ports");
+                .Should().Equal("model", "rom", "memory", "monitor", "chips", "sound", "disk", "hardDisk", "cartridge", "ports");
 
             target.Hardware()[1].Value.Should().Be("TOS 1.04");
-            target.Devices.Installed.Should().HaveCount(6, "two drives, a hard disk and three ports");
+            target.Devices.Installed.Should().HaveCount(7, "two drives, a hard disk, a cartridge port and three ports");
             target.Devices.Installed.Select(device => device.Id).Should().OnlyHaveUniqueItems();
             target.MachineState().String("machine").Should().Be("atarist");
             target.Screens[0].Should().Be("color");
@@ -108,8 +109,8 @@ public sealed class StDebugTargetTests
             Refuses("monitor", "rgb", "monitor must be color or monochrome.");
             Refuses("disks", new JsonArray("a.st", "b.st", "c.st"), "The Atari ST has two floppy drives.");
             Refuses("tos", "1.00", "tos100.bin is missing; romDirectory needs MAME's st set*");
-            Refuses("model", "falcon", "model must be st, megast or ste, not falcon.");
-            Refuses("roms", "sdk", "The Atari ST needs its ROMs, which the SDK can't build*");
+            Refuses("model", "falcon", "model must be st, megast, stacy, ste or megaste, not falcon.");
+            Refuses("roms", "sdk", "The Atari ST needs TOS's ROM, which the SDK can't build*");
 
             void Refuses(string option, JsonNode value, string message)
             {
@@ -210,12 +211,55 @@ public sealed class StDebugTargetTests
     }
 
     /// <summary>
+    ///  A launch's cartridge is in the port as the machine starts. Another goes in or it comes out while the machine
+    ///  runs, which asks for a reset, and a restart has the one that is in.
+    /// </summary>
+    [TestMethod]
+    public void CartridgesGoInThePort()
+    {
+        string folder = RomFolder();
+        try
+        {
+            string first = Path.Join(folder, "first.bin");
+            string second = Path.Join(folder, "second.img");
+            File.WriteAllBytes(first, [0x12, 0x34]);
+            File.WriteAllBytes(second, [0x56, 0x78]);
+            JsonObject args = new() { ["romDirectory"] = folder, ["machine"] = "atarist", ["cartridge"] = first };
+            StDebugTarget target = StDebugTarget.Launch(args);
+            CartridgeSlot<StCartridge> port = target.Machine.Bus.CartridgePort;
+            target.Peek(0xFA_0001).Should().Be(0x34);
+            port.ResetRequired.Should().BeFalse();
+            target.Hardware().Single(row => row.Id == "cartridge").Value.Should().Be("first.bin");
+
+            target.DeviceAction(port, "insert", new() { ["path"] = second });
+            target.Peek(0xFA_0001).Should().Be(0x78);
+            port.ResetRequired.Should().BeTrue();
+            target.Machine.PressReset();
+            port.ResetRequired.Should().BeFalse();
+            JsonObject media = new() { [port.Id] = new JsonObject { ["path"] = second } };
+            JsonObject saved = new() { ["media"] = media };
+            StDebugTarget restarted = StDebugTarget.Launch(LaunchMedia.WithSaved(args, saved));
+            restarted.Peek(0xFA_0001).Should().Be(0x78);
+
+            target.DeviceAction(port, "eject", []);
+            target.Peek(0xFA_0001).Should().Be(0xFF);
+            File.WriteAllBytes(first, new byte[3]);
+            Action odd = () => StDebugTarget.Launch(args);
+            odd.Should().Throw<ArgumentException>().WithMessage("An Atari ST cartridge has an even number*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  The STE's launch takes its own versions of TOS from its own set, and its joysticks are ports 3 to 6.
     /// </summary>
     [TestMethod]
     public void LaunchesAnSte()
     {
-        string folder = SteRomFolder();
+        string folder = RomFolder("atariste");
         try
         {
             StDebugTarget target = StDebugTarget.Launch(Arguments("sound", "off"));
@@ -253,6 +297,103 @@ public sealed class StDebugTargetTests
     }
 
     /// <summary>
+    ///  The Mega STE's launch takes TOS 2.06, or 2.05 from its two chips, has the STE's sound but not its controller
+    ///  ports, and has a clock and two more serial ports.
+    /// </summary>
+    [TestMethod]
+    public void LaunchesAMegaSte()
+    {
+        string folder = RomFolder("megaste");
+        try
+        {
+            StDebugTarget target = StDebugTarget.Launch(Arguments("time", "1991-09-01T10:20:30"));
+            target.ContractModel.Should().Be("Atari Mega STE");
+            target.Machine.Bus.MemoryController.Ram.Length.Should().Be(0x20_0000);
+            Row("rom").Value.Should().Be("TOS 2.06");
+            Row("chips").Value.Should().Contain("RP5C15").And.Contain("Z8530");
+            Row("disk").Value.Should().Be("Two, double- and high-density");
+            Row("ports").Devices.Should().Equal("printer", "serial", "midi", "modem2", "serial2");
+            target.InstalledDevices.Select(device => device.Id).Should().Contain(["modem2", "serial2"]);
+            target.StartupSeconds.Should().BeInRange(26.5, 30, "a key ends TOS's wait for a hard disk");
+            ((Action)(() => target.Requests["retro/joystick"](new() { ["port"] = 3, ["up"] = true })))
+                .Should().Throw<ArgumentException>();
+
+            Refuses("tos", "1.62", "The Atari Mega STE's tos must be one of 2.05, 2.06, not 1.62.");
+            Refuses("ramKilobytes", 512, "The Atari Mega STE's ramKilobytes is 1024, 2048, 4096, not 512.");
+            Refuses("tos", "2.05", "atari mega ste 205 018*is missing; romDirectory needs MAME's megaste set*");
+
+            string set = Path.Join(folder, "megaste");
+            byte[] rom = File.ReadAllBytes(Path.Join(set, "tos206.bin"));
+            Half("018", 0);
+            Half("019", 1);
+            target = StDebugTarget.Launch(Arguments("tos", "2.05"));
+            target.StartupSeconds.Should().Be(130);
+            Enumerable.Range(0, 0x40).Select(i => target.Peek(0xE0_0000 + (uint)i)).Should().Equal(rom[..0x40]);
+
+            HardwareRow Row(string id) => target.Hardware().Single(row => row.Id == id);
+
+            void Half(string chip, int odd) => File.WriteAllBytes(
+                Path.Join(set, $"atari mega ste 205 {chip} tms27c010.bin"),
+                [.. rom.Where((_, i) => (i & 1) == odd)]);
+
+            void Refuses(string option, JsonNode value, string message)
+            {
+                Action launch = () => StDebugTarget.Launch(Arguments(option, value));
+                launch.Should().Throw<ArgumentException>().WithMessage(message);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        JsonObject Arguments(string option, JsonNode value) =>
+            new() { ["romDirectory"] = folder, ["model"] = "megaste", [option] = value };
+    }
+
+    /// <summary>
+    ///  A STacy has its LCD panel unless the launch has a color monitor, the clock, TOS 1.04 and 1 MB at least.
+    /// </summary>
+    [TestMethod]
+    public void LaunchesAStacy()
+    {
+        string folder = RomFolder();
+        try
+        {
+            StDebugTarget target = StDebugTarget.Launch(Arguments("time", "1989-12-01T10:20:30"));
+            target.ContractModel.Should().Be("Atari STacy");
+            target.Machine.Bus.MemoryController.Ram.Length.Should().Be(0x10_0000);
+            target.Machine.Bus.Lcd.Should().NotBeNull();
+            Row("rom").Value.Should().Be("TOS 1.04");
+            Row("monitor").Value.Should().Be("The LCD panel, monochrome");
+            Row("chips").Value.Should().Contain("RP5C15").And.Contain("SHADOW");
+
+            Refuses("tos", "1.02", "The Atari STacy's tos must be one of 1.04, not 1.02.");
+            Refuses("ramKilobytes", 512, "The Atari STacy's ramKilobytes is 1024, 2048, 4096, not 512.");
+
+            target = StDebugTarget.Launch(Arguments("monitor", "color"));
+            target.Machine.Bus.Lcd.Should().BeNull();
+            Row("monitor").Value.Should().Be("SC1224, color");
+            Row("chips").Value.Should().NotContain("SHADOW");
+
+            HardwareRow Row(string id) => target.Hardware().Single(row => row.Id == id);
+
+            void Refuses(string option, JsonNode value, string message)
+            {
+                Action launch = () => StDebugTarget.Launch(Arguments(option, value));
+                launch.Should().Throw<ArgumentException>().WithMessage(message);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        JsonObject Arguments(string option, JsonNode value) =>
+            new() { ["romDirectory"] = folder, ["model"] = "stacy", [option] = value };
+    }
+
+    /// <summary>
     ///  A ROM that is missing is a reason not to run; one of the wrong size is a fault.
     /// </summary>
     [TestMethod]
@@ -271,6 +412,10 @@ public sealed class StDebugTargetTests
             Action wrong = () => StDebugTarget.MissingRoms(args);
             wrong.Should().Throw<ArgumentException>().WithMessage("*keyboard.u1 has 1 bytes, not 4096*");
             File.Delete(keyboard);
+            StDebugTarget.MissingRoms(args).Should().BeNull("the SDK builds the keyboard's");
+            args["sdkRoms"] = folder;
+            wrong.Should().Throw<ArgumentException>().WithMessage("There is no *IntelligentKeyboard.asm to build*");
+            args["roms"] = "dumps";
             StDebugTarget.MissingRoms(args).Should().Contain("keyboard.u1 is missing");
         }
         finally
@@ -603,16 +748,30 @@ public sealed class StDebugTargetTests
     }
 
     /// <summary>
-    ///  Writes a folder of ROMs whose <c>ste</c> folder has a synthetic TOS 1.62.
+    ///  Writes a folder of ROMs for a machine of the catalog's.
     /// </summary>
+    /// <param name="machine">The machine's ID.</param>
     /// <returns>The folder, which the caller deletes.</returns>
-    internal static string SteRomFolder()
+    internal static string RomFolder(string machine) => machine switch
+    {
+        "atariste" => SteRomFolder("ste", "tos162.bin"),
+        "megaste" => SteRomFolder("megaste", "tos206.bin"),
+        _ => RomFolder()
+    };
+
+    /// <summary>
+    ///  Writes a folder of ROMs whose set's folder has a synthetic TOS of the STE's or Mega STE's.
+    /// </summary>
+    /// <param name="name">The set's name.</param>
+    /// <param name="tos">The ROM's.</param>
+    /// <returns>The folder, which the caller deletes.</returns>
+    private static string SteRomFolder(string name, string tos)
     {
         string folder = Directory.CreateTempSubdirectory("retrocore-ste-").FullName;
-        string set = Directory.CreateDirectory(Path.Join(folder, "ste")).FullName;
+        string set = Directory.CreateDirectory(Path.Join(folder, name)).FullName;
         byte[] rom = LisaBusTests.Rom(Rom);
         Array.Resize(ref rom, StModel.SteRomSize);
-        File.WriteAllBytes(Path.Join(set, "tos162.bin"), rom);
+        File.WriteAllBytes(Path.Join(set, tos), rom);
         File.WriteAllBytes(Path.Join(set, "keyboard.u1"), new byte[StKeyboard.RomSize]);
         return folder;
     }

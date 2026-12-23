@@ -31,8 +31,8 @@ internal sealed class AltoBootRecorder
     // ROM0's KsecStartWords and KsecStrobe, which start a disk command's transfer and its seek, and the registers they
     // find: the command with its seal removed (R31B), the disk address (R33B) and the command block (R34B). The disk
     // word task uses R31B and R33B for its own words once a transfer has started.
-    private const int KsecStartWords = 0x377;
-    private const int KsecStrobe = 0x3B4;
+    private readonly int _startWords;
+    private readonly int _strobe;
     private const int Command = 0x19;
     private const int DiskAddress = 0x1B;
     private const int CommandBlock = 0x1C;
@@ -52,7 +52,13 @@ internal sealed class AltoBootRecorder
     ///  Records a machine.
     /// </summary>
     /// <param name="alto">The machine, before the first cycle to record.</param>
-    public AltoBootRecorder(AltoMachine alto) => _engine = alto.Engine;
+    /// <param name="labels">Its ROM0 source's labels.</param>
+    public AltoBootRecorder(AltoMachine alto, IReadOnlyDictionary<string, int> labels)
+    {
+        _engine = alto.Engine;
+        _startWords = labels["KsecStartWords"];
+        _strobe = labels["KsecStrobe"];
+    }
 
     /// <summary>
     ///  Each run of consecutive ROM0 microinstructions of one task (see <see cref="RunOf"/>), with the cycles its last
@@ -126,7 +132,7 @@ internal sealed class AltoBootRecorder
         _task = task;
         _address = address;
         _cycles = 1;
-        if (task == AltoTasks.DiskSector && address is KsecStartWords or KsecStrobe)
+        if (task == AltoTasks.DiskSector && (address == _startWords || address == _strobe))
         {
             Commands.Add((_engine.R[Command], _engine.R[DiskAddress], _engine.R[CommandBlock]));
         }

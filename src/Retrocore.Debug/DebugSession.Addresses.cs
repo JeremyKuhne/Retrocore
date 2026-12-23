@@ -10,13 +10,13 @@ namespace Retrocore.Debug;
 internal sealed partial class DebugSession
 {
     /// <summary>
-    ///  Gets the highest address in a bank, or in the machine CPU's memory: $FFFF for a bank, whose CPU is 16-bit, and
+    ///  Gets the highest address in a bank, or in the machine CPU's memory: $FFFF for most banks, whose CPU is 16-bit, and
     ///  for a 16-bit CPU, and more for a wider one, such as the 68000's $FFFFFF.
     /// </summary>
     /// <param name="bank">The bank, or null for memory as the CPU maps it.</param>
     /// <returns>The mask of its addresses.</returns>
     private uint AddressMask(DebugMemoryBank? bank) =>
-        bank is null ? Target.Processor.InstructionSet.AddressMask : 0xFFFF;
+        bank is null ? Target.Processor.InstructionSet.AddressMask : bank.AddressMask;
 
     /// <summary>
     ///  Checks that a value is an address in a bank, or in the machine CPU's memory.

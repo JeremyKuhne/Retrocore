@@ -24,7 +24,7 @@ namespace Retrocore.Hosting;
 ///   clock of the hold state (<see cref="ProcessorStepper"/>). The registers are the processor's own, PC, WP, ST and
 ///   its flag byte STF; the workspace registers R0-R15 are memory, at WP. A program loads into the scratchpad, the
 ///   console's own RAM, or with the 32K memory expansion into its 24 KB at <c>&gt;A000</c> instead: source debugging
-///   maps a program to one memory area. Mini Memory's RAM and the expansion's 8 KB at <c>&gt;2000</c> are memory the
+///   maps a program to one memory area. A cartridge's RAM and the expansion's 8 KB at <c>&gt;2000</c> are memory the
 ///   memory view can change, not places to load a program. A launch runs the RESET sequence, so a program loaded then
 ///   runs with the console ROM's workspace, <c>&gt;83E0</c> in TI's ROM.
 ///  </para>
@@ -40,14 +40,12 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     private const ushort HighExpansionStart = 0xA000;
     private const int HighExpansionSize = 0x6000;
 
-    // Mini Memory's RAM, on its board.
-    private const ushort CartridgeRamStart = 0x7000;
-
     private static readonly DebugRegisters s_registers = new(Tms9900Isa.Description);
 
     private readonly Ti99Machine _machine;
+    private readonly Ti99Model _model;
 
-    // The launch's cartridgeRam file, and Mini Memory's RAM as it was last written to it or loaded from it.
+    // The launch's cartridgeRam file, and the cartridge's RAM as it was last written to it or loaded from it.
     private string? _cartridgeRamPath;
     private byte[]? _savedCartridgeRam;
     private readonly byte[] _pixels;
@@ -58,13 +56,15 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     ///  Creates the target.
     /// </summary>
     /// <param name="machine">The machine.</param>
-    internal Ti99DebugTarget(Ti99Machine machine)
+    /// <param name="model">The console, whose ROMs the machine has.</param>
+    internal Ti99DebugTarget(Ti99Machine machine, Ti99Model model = Ti99Model.Ti994A)
         : base(machine)
     {
         _machine = machine;
+        _model = model;
         Stepper = new(machine);
         _pixels = new byte[machine.Video.Width * machine.Video.Height * 4];
-        _text = new(machine.Console.Bus.Groms[0].Contents);
+        _text = new(machine.Console.Bus.Groms[0].Contents, model);
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
@@ -83,7 +83,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     internal Ti99Machine Machine => _machine;
 
     /// <inheritdoc/>
-    public override string ThreadName => "TI-99/4A TMS 9900";
+    public override string ThreadName => $"{ConsoleName} TMS 9900";
 
     /// <inheritdoc/>
     public override string Cpu => Tms9900Isa.Name;
@@ -173,7 +173,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     ///   <c>&gt;A000</c> with the memory expansion, else the scratchpad's <c>&gt;8300</c>.
     ///  </para>
     /// </remarks>
-    public override int DefaultLoadAddress => HasMemoryExpansion ? HighExpansionStart : ScratchpadStart;
+    public override int DefaultLoadAddress => _machine.HasMemoryExpansion ? HighExpansionStart : ScratchpadStart;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -181,10 +181,29 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     ///   The memory expansion's 24 KB block with the expansion, else the scratchpad.
     ///  </para>
     /// </remarks>
-    public override Enum ProgramArea => HasMemoryExpansion ? Ti99MemoryArea.HighExpansion : Ti99MemoryArea.Scratchpad;
+    public override Enum ProgramArea =>
+        _machine.HasMemoryExpansion ? Ti99MemoryArea.HighExpansion : Ti99MemoryArea.Scratchpad;
 
     /// <inheritdoc/>
     public override string ContractModel => "TI-99/4A";
+
+    private bool IsPal => _machine.Console.Bus.Video.Model == Tms9918Model.Tms9929A;
+
+    private string DumpSets => _model switch
+    {
+        Ti99Model.Ti994QI => "ti99_4a and ti99_4qi dumps",
+        Ti99Model.Ti994 => "ti99_4 dumps",
+        _ => "ti99_4a dumps"
+    };
+
+    private string ModelName => ConsoleName + (IsPal ? " (PAL)" : "");
+
+    private string ConsoleName => _model switch
+    {
+        Ti99Model.Ti994QI => "TI-99/4QI",
+        Ti99Model.Ti994 => "TI-99/4",
+        _ => ContractModel
+    };
 
     /// <inheritdoc/>
     /// <remarks>
@@ -201,8 +220,9 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   With a cartridge's ROM, its bytes from <c>&gt;6000</c> too: on the paged board, the longer bank's. With Mini
-    ///   Memory's RAM, its bytes from <c>&gt;7000</c>. With the memory expansion, its blocks at <c>&gt;2000</c> and
+    ///   With a cartridge's ROM, its bytes from <c>&gt;6000</c> too: on a board with banks, the longest one's, and
+    ///   on an MBX cartridge's the part below its RAM and the banks from <c>&gt;7000</c>. With a cartridge's RAM, the
+    ///   bytes of it the space holds at once. With the memory expansion, its blocks at <c>&gt;2000</c> and
     ///   <c>&gt;A000</c>.
     ///  </para>
     /// </remarks>
@@ -213,16 +233,24 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             List<DebugRegion> regions = [new("Console ROM", 0x0000, Ti99Bus.RomSize, "rom")];
             if (CartridgeRomLength(_machine.Cartridge) is > 0 and int length)
             {
-                regions.Add(new("Cartridge ROM", 0x6000, length, "rom"));
+                if (_machine.Cartridge is { Board: Ti99CartridgeBoard.Mbx } mbx)
+                {
+                    regions.Add(new("Cartridge ROM", 0x6000, Math.Min(length, mbx.RamStart - 0x6000), "rom"));
+                    regions.Add(new("Cartridge ROM (banked)", Ti99Cartridge.MbxBankStart, length, "rom"));
+                }
+                else
+                {
+                    regions.Add(new("Cartridge ROM", 0x6000, length, "rom"));
+                }
             }
 
             if (_machine.Cartridge is { Ram.IsEmpty: false } cartridge)
             {
-                regions.Add(new("Cartridge RAM", CartridgeRamStart, cartridge.Ram.Length, "ram"));
+                regions.Add(new("Cartridge RAM", cartridge.RamStart, cartridge.RamWindow, "ram"));
             }
 
             regions.Add(new("Scratchpad", ScratchpadStart, Ti99Bus.RamSize, "ram"));
-            if (HasMemoryExpansion)
+            if (_machine.HasMemoryExpansion)
             {
                 regions.Add(new("Memory expansion (low)", LowExpansionStart, LowExpansionSize, "ram"));
                 regions.Add(new("Memory expansion (high)", HighExpansionStart, HighExpansionSize, "ram"));
@@ -266,7 +294,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     {
         if (bytes.IsEmpty) { return; }
         int end = address + bytes.Length;
-        (int start, int size, string where) = HasMemoryExpansion
+        (int start, int size, string where) = _machine.HasMemoryExpansion
             ? (HighExpansionStart, HighExpansionSize, "the memory expansion's >A000->FFFF")
             : (ScratchpadStart, Ti99Bus.RamSize, "the scratchpad, >8300->83FF");
 
@@ -368,7 +396,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     public override JsonObject MachineState() => new()
     {
         ["machine"] = DebugMachines.Ti99,
-        ["model"] = ContractModel,
+        ["model"] = ModelName,
         ["cycles"] = CycleCount
     };
 
@@ -384,7 +412,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     public override JsonNode? SoundState => SoundMode;
 
     /// <summary>
-    ///  Gets the file Mini Memory's RAM is kept in between sessions, or null when the launch named none.
+    ///  Gets the file the cartridge's RAM is kept in between sessions, or null when the launch named none.
     /// </summary>
     internal string? CartridgeRamPath => _cartridgeRamPath;
 
@@ -394,7 +422,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Writes Mini Memory's RAM to the launch's <c>cartridgeRam</c> file, as its battery keeps it: to a file beside
+    ///   Writes the cartridge's RAM to the launch's <c>cartridgeRam</c> file, as its battery keeps it: to a file beside
     ///   it first, then over it, so a save that fails leaves the file as it was.
     ///  </para>
     /// </remarks>
@@ -432,19 +460,29 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// <inheritdoc/>
     public override IReadOnlyList<HardwareRow> Hardware() =>
     [
-        new("model", "Model", ContractModel, "Texas Instruments' TI-99/4A (1981): a TMS 9900 at 3 MHz."),
+        new(
+            "model",
+            "Model",
+            ModelName,
+            _model switch
+            {
+                Ti99Model.Ti994QI =>
+                    "Texas Instruments' later TI-99/4A (1983), whose menu lists no programs in a cartridge's ROM alone.",
+                Ti99Model.Ti994 =>
+                    "Texas Instruments' TI-99/4 (1979): a TMS 9900 at 3 MHz, 40 keys and no bitmap mode.",
+                _ => "Texas Instruments' TI-99/4A (1981): a TMS 9900 at 3 MHz."
+            }),
         new(
             "rom",
             "ROM",
             "Console ROM (8K), GROMs 0-2 (18K)",
-            "MAME's ti99_4a dumps from romDirectory, RETROCORE_TI99_ROMS or the cache's ti99-roms/extract folder, else "
-                + "the SDK's build of them."),
+            $"MAME's {DumpSets} from romDirectory, RETROCORE_TI99_ROMS or the cache's ti99-roms/extract folder"
+                + (_model == Ti99Model.Ti994 ? "." : ", else the SDK's build of them.")),
         new(
             "cartridge",
             "Cartridge",
             CartridgeText(_machine.Cartridge),
-            "The launch's cartridge (a .rpk, or its ROM from >6000) and cartridgeGroms (from G>6000) images; Mini "
-                + "Memory's RAM is at >7000."),
+            "The launch's cartridge (a .rpk, or its ROM's image, 8K a bank) and cartridgeGroms (from G>6000)."),
         new(
             "cassette",
             "Cassette",
@@ -456,20 +494,20 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "memory",
             "Memory",
             MemoryText(),
-            "The scratchpad repeats through >8000->83FF; Mini Memory's RAM is at >7000->7FFF; the 32K memory "
-                + "expansion, from the launch's memoryExpansion option, at >2000->3FFF and >A000->FFFF."),
-        new("video", "Video", "TMS9918A", "Its interrupt reaches the processor through the TMS 9901."),
+            "The scratchpad repeats through >8000->83FF; a cartridge's RAM is in >6000->7FFF; the memory "
+                + "expansion, from the launch's memoryExpansion or pcodeCard option, at >2000->3FFF and >A000->FFFF."),
+        new("video", "Video", _machine.Console.Bus.Video.Model.ToString().ToUpperInvariant(), "Its interrupt reaches the processor through the TMS 9901."),
         new(
             "sound",
             "Sound",
             SoundMode == "off" ? "off" : "SN76489",
             "Three tones and a noise channel; the launch's sound option: speaker or off."),
-        new("keyboard", "Keyboard", "Typed keys", "Typed characters press their keys, with SHIFT, FCTN or CTRL as needed."),
+        new("keyboard", "Keyboard", "Typed keys", "Typed characters press their keys, with SHIFT as needed, or on all but the 99/4 FCTN or CTRL."),
         new(
             "cartridgeRam",
             "Cartridge RAM file",
             _cartridgeRamPath ?? "none",
-            "The launch's cartridgeRam option: the file that keeps Mini Memory's RAM between sessions, as its "
+            "The launch's cartridgeRam option: the file that keeps the cartridge's RAM between sessions, as its "
                 + "battery does; saved as the session ends and at checkpoints."),
         new(
             "disks",
@@ -477,7 +515,8 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             DisksText(),
             "The disk controller card in the expansion box, from the launch's diskController option or its disks "
                 + "(DSK1-DSK3, .dsk sector dumps or DMK), with MAME's ti99_fdc DSR ROM in romDirectory "
-                + "or its ti99_fdc or ti99_4a folder, or else the SDK's build of it.",
+                + "or its ti99_fdc or ti99_4a folder, or else the SDK's build of it; or, for four drives in double "
+                + "density, CorComp's with MAME's ti99_ccdcc or ti99_ccfdc set or Myarc's with its ti99_ddcc1.",
             [.. _machine.DiskController?.Drives.Select(drive => drive.Id) ?? []]),
         new(
             "rs232",
@@ -494,6 +533,14 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "The Speech Synthesizer on the console's I/O port, from the launch's speech option, with MAME's "
                 + "ti99_speech speech ROMs in romDirectory or its ti99_speech or ti99_4a folder: a TMS 5220 and two "
                 + "TMS 6100s, with the expansion box, if any, behind it.",
+            []),
+        new(
+            "pcode",
+            "P-Code",
+            _machine.ExpansionBox?.Cards.OfType<Ti99PcodeCard>().Any() == true ? "P-Code card" : "none",
+            "The P-Code card in the expansion box, from the launch's pcodeCard option, which brings the 32K card "
+                + "unless memoryExpansion names another, with MAME's ti99_pcode set in romDirectory or its ti99_pcode "
+                + "or ti99_4a folder: the UCSD p-System's ROMs and GROMs, which start it at power-up.",
             []),
         new(
             "joysticks",
@@ -528,7 +575,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
         bool enabled = (video.Registers[1] & 0x40) != 0;
         return new(
             DebugMachines.Ti99,
-            ContractModel,
+            ModelName,
             enabled ? "text" : "blank",
             rows[0].Length,
             rows.Length,
@@ -566,14 +613,11 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// </remarks>
     protected override ResetKind ResetKind => ResetKind.PowerOn;
 
-    // The bytes of cartridge ROM from >6000: the longer bank's on the paged board; 0 for none.
+    // The bytes of the cartridge ROM's longest bank, or of all of it on a board without banks; 0 for none.
     private static int CartridgeRomLength(Ti99Cartridge? cartridge) =>
-        cartridge is null ? 0 : Math.Max(cartridge.Rom.Length, cartridge.Rom2.Length);
+        cartridge?.RomBanks.Select(bank => bank.Length).DefaultIfEmpty().Max() ?? 0;
 
-    // Whether the expansion box has the 32K memory expansion.
-    private bool HasMemoryExpansion => _machine.ExpansionBox?.MemoryExpansion is not null;
-
-    // The memory row: the scratchpad, Mini Memory's RAM, the memory expansion and the video RAM.
+    // The memory row: the scratchpad, a cartridge's RAM, the memory expansion and the video RAM.
     private string MemoryText()
     {
         List<string> parts = ["256 bytes of RAM"];
@@ -582,9 +626,13 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             parts.Add($"{cartridge.Ram.Length / 1024}K of cartridge RAM");
         }
 
-        if (HasMemoryExpansion)
+        if (!_machine.Console.Bus.ExpansionRam.IsEmpty)
         {
-            parts.Add("the 32K memory expansion");
+            parts.Add("the 32K memory expansion on the 16-bit bus");
+        }
+        else if (_machine.ExpansionBox?.MemoryExpansion is { } card)
+        {
+            parts.Add(card.Description);
         }
 
         parts.Add("16 KB of video RAM");
@@ -597,19 +645,24 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     {
         if (cartridge is null) { return "none"; }
         List<string> parts = [];
-        if (cartridge.IsPaged)
+        // A program can select a bank past an image that isn't a power of two of them.
+        string past = cartridge.Bank < cartridge.BankCount ? "" : ", empty";
+        string selected = $"bank {cartridge.Bank + 1} of {cartridge.BankCount}{past}";
+        if (cartridge.Board is Ti99CartridgeBoard.Paged)
         {
-            string banks = $"{Kilobytes(cartridge.Rom)}K + {Kilobytes(cartridge.Rom2)}K";
+            string banks = $"{Kilobytes(cartridge.Rom.Length)}K + {Kilobytes(cartridge.Rom2.Length)}K";
             parts.Add($"paged ROM ({banks}, bank {cartridge.Bank + 1})");
         }
-        else if (!cartridge.Rom.IsEmpty)
+        else if (cartridge.RomBanks.Sum(bank => bank.Length) is > 0 and int length)
         {
-            parts.Add($"ROM ({Kilobytes(cartridge.Rom)}K)");
+            string size = $"{Kilobytes(length)}K";
+            parts.Add(cartridge.RomBanks.Count > 1 ? $"ROM ({size}, {selected})" : $"ROM ({size})");
         }
 
         if (!cartridge.Ram.IsEmpty)
         {
-            parts.Add($"RAM ({cartridge.Ram.Length / 1024}K)");
+            string size = $"{Kilobytes(cartridge.Ram.Length)}K";
+            parts.Add(cartridge.Board is Ti99CartridgeBoard.SuperSpace ? $"RAM ({size}, {selected})" : $"RAM ({size})");
         }
 
         if (cartridge.Groms.Count == 1) { parts.Add($"GROM {cartridge.Groms[0].Number}"); }
@@ -620,7 +673,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
 
         return parts.Count == 0 ? "empty" : string.Join(", ", parts);
 
-        static int Kilobytes(ReadOnlyMemory<byte> rom) => (rom.Length + 1023) / 1024;
+        static int Kilobytes(int bytes) => (bytes + 1023) / 1024;
     }
 
     // What each recorder holds and does: CS1 and CS2's tapes, whether they play or record, and whose motor runs.

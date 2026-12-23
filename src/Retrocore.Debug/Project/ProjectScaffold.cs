@@ -103,7 +103,7 @@ internal static class ProjectScaffold
     /// <param name="template">The template.</param>
     /// <returns>The ids.</returns>
     internal static IEnumerable<string> Machines(ProjectTemplate template) =>
-        CatalogMachine.All.Where(machine => template.Families.Any(family => family.Name == machine.Family)).Select(machine => machine.Id);
+        CatalogMachine.Targets.Where(machine => template.Families.Any(family => family.Name == machine.Family)).Select(machine => machine.Id);
 
     /// <summary>
     ///  Plans a project's files from a template, checking each against what is there, and writes nothing.

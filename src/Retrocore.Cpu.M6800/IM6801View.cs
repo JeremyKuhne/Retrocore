@@ -56,7 +56,8 @@ public interface IM6801View
     int Mode { get; }
 
     /// <summary>
-    ///  Gets or sets what runs after each E cycle, for a debugger following the instructions; null for nothing.
+    ///  Gets or sets what runs after each E cycle that fetches an opcode, ends an instruction, waits in WAI, or is one
+    ///  of an interrupt's or a reset's, for a debugger following the instructions; null for nothing.
     /// </summary>
     Action? Stepped { get; set; }
 

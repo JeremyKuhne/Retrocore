@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The Apple IIgs's SmartPort firmware, ROM 01 ($6540-$713F of bank $FF)
+;; The Apple IIgs's SmartPort firmware ($6540-$713F of ROM 01's bank $FF)
 ;;
 ;; The code that SmartPort's and ProDOS's calls to slot 5 go to, which passes them to the RAM disk, a ROM disk, the
 ;; 3.5-inch drives or a device on the bus, assembles byte-identically from these files, in address order:
@@ -26,15 +26,16 @@
 ;; $00, and <FIRMWARE_BANK> is in the addresses that need the bank. A routine that changes the data bank leaves it
 ;; $FF unless its lines say otherwise.
 ;;
-;; `ROM_VERSION` is 1: ROM 00 and ROM 03 have other versions of this code, which this source does not build.
+;; `ROM_VERSION` picks the ROM: 1 (the default) or 3. The address ranges here and at the top of the files are ROM 01's.
+;; ROM 03 has this at $5600-$63FF of bank $FF. ROM 00 has another version, which this source does not build.
 ;;
-;; Maintained by hand. Apple2gsSourceTests checks that it assembles byte-identically.
+;; Maintained by hand. Apple2gsSourceTests checks that both builds assemble byte-identically.
 
 .ifndef ROM_VERSION
 ROM_VERSION = 1
 .endif
-; Only the build the digest test checks.
-.assert ROM_VERSION = 1, "ROM_VERSION is 1."
+; Only the builds the digest test checks.
+.assert ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 1 or 3."
 .cpu W65C816
 
 ; The firmware runs in native mode with 8-bit registers.
@@ -48,7 +49,11 @@ ROM_VERSION = 1
 .include "../DiskII/Switches.asm"
 .include "Apple2gsSmartPort/Equates.asm"
 
+.if ROM_VERSION = 3
+.org $5600
+.else
 .org $6540
+.endif
 
 .include "Apple2gsSmartPort/Entries.asm"
 .include "Apple2gsSmartPort/Packets.asm"

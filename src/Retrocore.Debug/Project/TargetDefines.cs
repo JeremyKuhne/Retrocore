@@ -152,7 +152,7 @@ internal static class TargetDefines
     // The target's RAM: its ramKilobytes, or the machine's default. The Model I's default follows its Expansion
     // Interface, which a Level II machine has unless its target says not and a Level I one only when it says so:
     // 48K with it, otherwise 16K under Level II and 4K under Level I, as the launch has it. The VIC-20's follows its
-    // ramExpansion, and the TI-99/4A's its memoryExpansion.
+    // ramExpansion, and the TI-99/4A's its memoryExpansion, which its pcodeCard brings.
     internal static int RamKilobytes(ProjectTarget target)
     {
         // The VIC-20's RAM is its 5K and the expansion's, whatever ramKilobytes says, which its launch does not read; an
@@ -174,13 +174,16 @@ internal static class TargetDefines
             };
         }
 
-        // The TI-99/4A's RAM is the expansion's 32K when it has one, else the scratchpad; its launch does not read
-        // ramKilobytes.
+        // The TI-99/4A's RAM is the 32K an expansion of any size shows at once when it has one, else the scratchpad;
+        // its launch does not read ramKilobytes.
         if (target.Machine.Machine == "ti99-4a")
         {
             try
             {
-                if (target.Options.Bool("memoryExpansion") ?? false) { return 32; }
+                if (Ti99DebugTarget.MemoryExpansion(target.Options, out _) ?? target.Options.Bool("pcodeCard") ?? false)
+                {
+                    return 32;
+                }
             }
             catch (ArgumentException)
             {

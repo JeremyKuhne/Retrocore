@@ -1,8 +1,8 @@
 # Backlog: the IMSAI 8080
 
-Status: **started 2026-12-22.** Phases 0 to 3 are done: the [questions are answered](#phase-0s-answers), and the machine
-runs, launches and boots its disks, as [its guide](../Imsai8080.md) describes. The IMSAI 8080 is the sixth step of [the
-8080 machines](I8080Machines.md). The decisions below go ahead as written unless Jeremy changes them.
+Status: **started 2026-12-22.** Phases 0 to 5 are done: the [questions are answered](#phase-0s-answers), and the machine
+runs, launches, shows its panel, and boots and debugs its disks, as [its guide](../Imsai8080.md) describes. The IMSAI
+8080 is the sixth step of [the 8080 machines](I8080Machines.md). The decisions below go ahead as written unless Jeremy changes them.
 
 The IMSAI 8080 (IMS Associates, 1975) is an S-100 machine like the [Altair 8800](../Altair8800.md): an 8080A at 2 MHz on
 the same bus, with a front panel, RAM and whatever boards the owner fitted. What it adds is IMSAI's own boards:
@@ -140,8 +140,8 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | 2. Launching it | **Done:** the `imsai` launch, debug target, extension, Start Machine and Desktop entries, and [the guide](../Imsai8080.md). A native program and SCS-1 launch and run through the debug adapter | |
 | 3. The floppy system | **Done:** HOLD in the 8080 core, the firmware's source, the IFM and FIB, and the drives. CP/M 1.31 and 2.2 and IMDOS 2.02 and 2.05 boot, changed disks save, and the firmware's second half builds to its dump. **Left:** reading a disk formatted here in an oracle, as none has been run yet | |
 | 4. The panel's view | **Done:** the lights and switches of the [IMSAI](../Imsai8080.md#the-front-panel) and the Altair, in the extension and the Desktop. Each light is as bright as the part of the time it is on, for about 4% of the machine's top speed, and the switches boot CP/M | |
-| 5. Debugging with disks | The FIF's 8080 as a second thread, CP/M programs by name, a `cpm` target for the SDK beside the Altair's, and 256,256-byte images shown as CP/M disks | A `.COM` file launches under CP/M and steps, and a breakpoint in the firmware stops |
-| 6. More boards | PIC-8, RAM 4A protection, the LIF printer, and MIO cassettes | Each passes tests written from its manual, and IMSAI's software uses it: the BIOS its printer, and 9K BASIC the cassette (`CSAVE`, `CLOAD`) and memory protection. 9K BASIC is the 8K source with its `LARGE` switch on [12], which has to be assembled |
+| 5. Debugging with disks | **Done:** the FIF's 8080 as a second thread, whose firmware's breakpoints stop, CP/M programs by name, a `cpm` target for the SDK beside the Altair's, and 256,256-byte images shown as CP/M disks | |
+| 6. More boards | **Done:** the PIC-8, RAM 4A protection, the MIO and its cassette, and the LIF printer. CP/M and IMDOS print, and 9K BASIC, the 8K source with its `LARGE` switch on [12], uses the cassette (`CSAVE`, `CLOAD`) and memory protection. **Left:** the LIF's manual, which has not been found | |
 | 7. Video | The VIO-C, its firmware, and the keyboard | CP/M runs on the screen, and a screen of text in each of the firmware's modes matches z80pack's |
 | 8. Sources | SCS-1, 4K and 8K BASIC, the VIO-C's firmware, and CP/M 1.31's BOOT and BIOS as SDK sources | Each builds to the bytes in hand, and launches and tests fall back to the build |
 

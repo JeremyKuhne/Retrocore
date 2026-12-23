@@ -56,6 +56,7 @@ internal sealed partial class DebugSession
         "mac/key",
         "mac/mouse",
         "alto/mouse",
+        "alto/keyset",
         "apple2gs/key",
         "apple2gs/mouse",
         "atari/pen"
@@ -299,7 +300,7 @@ internal sealed partial class DebugSession
         transport.On("scopes", args => Reply(() =>
             (args.Int("frameId") ?? 0) switch
             {
-                >= BasicFrameBase => BasicScopes(),
+                >= BasicFrameBase and var frame => InScope(FrameScope(frame), BasicScopes),
                 >= PascalFrameBase and var frame => PascalScopesOf(frame),
                 _ => Scopes(args)
             }));
@@ -313,7 +314,11 @@ internal sealed partial class DebugSession
             {
                 // BASIC names no memory, so an address Retrocore Memory opens while a BASIC frame is focused, such
                 // as a label, is the CPU's.
-                if (args.String("context") != AddressContext) { return EvaluateBasic(expression); }
+                if (args.String("context") != AddressContext)
+                {
+                    return InScope(FrameScope(frameId), () => EvaluateBasic(expression));
+                }
+
                 frameId = 1;
             }
 
@@ -324,7 +329,7 @@ internal sealed partial class DebugSession
                 {
                     return Evaluated(args, new JsonObject
                     {
-                        ["result"] = PascalValue(pascal.Memory, named.At, named.Variable),
+                        ["result"] = PascalValue(pascal, named.At, named.Variable),
                         ["type"] = named.Variable.Type,
                         ["variablesReference"] = 0,
                         // On the Apple II, in main or auxiliary RAM by its bank, where Apple Pascal 1.3 keeps it.
@@ -383,7 +388,9 @@ internal sealed partial class DebugSession
         transport.On("setExpression", args => Reply(() =>
         {
             if (!HasBasicThread) { throw new InvalidOperationException(OnlyBasic); }
-            return SetBasic(Required(args, "expression"), Required(args, "value"));
+            return InScope(
+                FrameScope(args.Int("frameId")),
+                () => SetBasic(Required(args, "expression"), Required(args, "value")));
         }));
 
         transport.On("readMemory", args => Reply(() => ReadMemory(args)));
@@ -1419,6 +1426,9 @@ internal sealed partial class DebugSession
         // A project target's cards go in its slots; a saved machine's, restored next, replace them.
         if (built?.Target.Cards is { } cards) { PutCards(built.Target, cards); }
 
+        // A disk that goes in an IMSAI's drive 0 from here on, restored or by hand, is not to boot over the program.
+        if (loads && Target is ImsaiDebugTarget unbooted) { unbooted.PassDiskCheck(); }
+
         // The cards and media the editor saved from the last session of this launch configuration replace the
         // launch's own; a DOS launch's disk, built below, still goes in drive 1.
         if (args["machineState"] is JsonObject saved)
@@ -1608,6 +1618,9 @@ internal sealed partial class DebugSession
         // The disks the last run kept go back in their drives, over what the launch and saved machine put there.
         if (Target is not (LisaDebugTarget or MacDebugTarget or StDebugTarget)) { OpenJournal(args); }
 
+        // An IMSAI boots the disk the saved machine or the journal put in drive 0, as it does the launch's own.
+        if (Target is ImsaiDebugTarget restored && !loads && !booted) { restored.BootInserted(); }
+
         // A project target whose environment boots its image boots it now, over them, to its program's entry (BootImage).
         if (built is not null && booted)
         {
@@ -1648,11 +1661,18 @@ internal sealed partial class DebugSession
             }
         }
 
-        // A Kaypro's command, or MBASIC for a BASIC file, is typed at CP/M's prompt from the disks the session mounts.
-        if (Target is KayproDebugTarget kaypro
-            && (args.String("command") ?? (basicFile is not null ? "MBASIC" : null)) is { } command)
+        // A command, or a Kaypro's MBASIC for a BASIC file, is typed at CP/M's prompt from the disks the session mounts.
+        switch (Target)
         {
-            kaypro.TypeAtPrompt(command, seconds: 30);
+            case KayproDebugTarget kaypro when (args.String("command") ?? (basicFile is not null ? "MBASIC" : null)) is { } command:
+                kaypro.TypeAtPrompt(command, seconds: 30);
+                break;
+            case AltairDebugTarget altair when args.String("command") is { } command:
+                altair.TypeAtPrompt(command, seconds: 30);
+                break;
+            case ImsaiDebugTarget imsai when args.String("command") is { } command:
+                imsai.TypeAtPrompt(command, seconds: 60);
+                break;
         }
 
         // The SDK's ROM sources follow the program, each applying only where its memory area is mapped.
@@ -2471,7 +2491,8 @@ internal sealed partial class DebugSession
             // boundary. On the SoftCard, a CPU waiting for the other to give the bus back is held the same way, once
             // it has not run beside it; one whose own instruction gave the bus away has finished it.
             bool beside = !own && _steppedFinished;
-            bool stillHeld = Held(cpu) && (own ? ReferenceEquals(Cpu, cpu) : !beside);
+            bool within = own && RunsBesideWithin(cpu);
+            bool stillHeld = within || (Held(cpu) && (own ? ReferenceEquals(Cpu, cpu) : !beside));
             bool deferred = own && !stillHeld && _holdReleased && startedHeld;
             if (own && !stillHeld) { startedHeld = false; }
             bool held = stillHeld || deferred;
@@ -2482,7 +2503,10 @@ internal sealed partial class DebugSession
                 {
                     Stopped(
                         "pause",
-                        description: "The CPU is still held by a device; step or continue to go on.",
+                        description: within
+                            ? $"{Beside.First(other => other.Beside.RunsWithinInstruction).Processor.ThreadName} runs within the instruction; "
+                                + "step on its thread or continue."
+                            : "The CPU is still held by a device; step or continue to go on.",
                         threadId: ThreadOf(cpu));
 
                     return;
@@ -2588,11 +2612,18 @@ internal sealed partial class DebugSession
 
     // The instructions and waiting cycles a step runs before it pauses, as its pause message says. On the SoftCard the
     // other CPU's instructions count too, unless the stepped CPU waits for the bus. Cycles its own CPU is held by a
-    // device, or waits for the other to give the bus back, count toward HoldSeconds instead.
+    // device, or waits for the other to give the bus back, or for a processor that runs within its instruction, count
+    // toward HoldSeconds instead. A step of that processor counts 1,024 of the CPU's cycles as one where none of its own
+    // instructions ends in them.
     private const int StepInstructionBudget = 1_000_000;
 
-    // The machine time a step waits for a device to let its CPU go before it pauses.
+    // The machine time a step waits for a device to let its CPU go, or for a processor that runs within its instruction,
+    // before it pauses.
     private const double HoldSeconds = 5;
+
+    // Whether a processor beside the machine's CPU runs within the CPU's instruction, as Mesa does on an Alto.
+    private bool RunsBesideWithin(IDebugProcessor cpu) =>
+        IsMachineCpu(cpu) && Beside.Any(other => other.Beside.RunsWithinInstruction);
 
     // Whether a device holds the CPU: by its WAIT, RDY or HALT line, rather than waiting for an interrupt or power.
     private static bool Held(IDebugProcessor cpu) =>
@@ -2886,6 +2917,9 @@ internal sealed partial class DebugSession
             // A held CPU may stay so for any time too. Its instruction has not finished, so the watchpoints it hit
             // wait for the instruction's end.
             if (cpu.IsHeld) { return true; }
+
+            // Neither has one that a processor beside the CPU runs within, for as long as that runs.
+            if ((count & 0x3FF) == 0x3FF && RunsBesideWithin(cpu)) { return true; }
         }
 
         throw new InvalidOperationException($"Instruction execution exceeded its {budget}-step budget.");

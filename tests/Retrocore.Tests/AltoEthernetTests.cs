@@ -381,10 +381,12 @@ public class AltoEthernetTests
         AltoMachine alto = AltoDisplayTests.StartIdle(hostAddress: fitted ? 0x22 : null);
         AltoDisplayTests.RunFor(alto, 2_000);
         alto.Memory.Bank(0)[DisplayStart] = 0x1234;
+        alto.BootKeys = [AltoKey.Backspace];
         Command(alto, 0x8000);
 
         // Booting turns the display off (3.3).
         alto.Memory.Bank(0)[DisplayStart].Should().Be((ushort)(fitted ? 0 : 0x1234));
+        alto.Keyboard.IsDown(AltoKey.Backspace).Should().BeFalse("only the button's boot has keys held");
     }
 
     /// <summary>

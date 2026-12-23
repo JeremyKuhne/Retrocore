@@ -35,6 +35,93 @@ public static class CpmSectorOrder
         2, 10, 18, 26, 4, 12, 20, 28, 6, 14, 22, 30, 8, 16, 24, 32
     ];
 
+    // CP/M's standard translate table, a skew of 6 (the skeletal CBIOS of Digital Research's CP/M 2): the
+    // one-based sector its record n is.
+    private static readonly int[] s_ibmTranslate =
+        [1, 7, 13, 19, 25, 5, 11, 17, 23, 3, 9, 15, 21, 2, 8, 14, 20, 26, 6, 12, 18, 24, 4, 10, 16, 22];
+
+    /// <summary>
+    ///  Gets the records of an 8-inch CP/M disk in IBM's 3740 format, from its raw image: CP/M's record n is the sector
+    ///  its standard translate table gives, on every track.
+    /// </summary>
+    /// <param name="image">The image, 256,256 bytes.</param>
+    /// <returns>The records, 77 tracks of 26.</returns>
+    /// <exception cref="ArgumentException">The image is not 256,256 bytes.</exception>
+    public static byte[] Ibm3740(ReadOnlySpan<byte> image)
+    {
+        CheckIbm3740(image.Length);
+        byte[] records = new byte[image.Length];
+        for (int record = 0; record < records.Length / CpmDisk.RecordSize; record++)
+        {
+            image.Slice(Ibm3740Offset(record), CpmDisk.RecordSize).CopyTo(records.AsSpan(record * CpmDisk.RecordSize));
+        }
+
+        return records;
+    }
+
+    /// <summary>
+    ///  Puts an 8-inch CP/M disk's records back in its raw image, in the order
+    ///  <see cref="Ibm3740(ReadOnlySpan{byte})"/> reads them.
+    /// </summary>
+    /// <param name="image">The image, which is changed.</param>
+    /// <param name="records">The records.</param>
+    /// <exception cref="ArgumentException">The image or the records are not 256,256 bytes.</exception>
+    public static void Ibm3740(byte[] image, ReadOnlySpan<byte> records)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        CheckIbm3740(image.Length);
+        CheckIbm3740(records.Length);
+        for (int record = 0; record < records.Length / CpmDisk.RecordSize; record++)
+        {
+            records.Slice(record * CpmDisk.RecordSize, CpmDisk.RecordSize).CopyTo(image.AsSpan(Ibm3740Offset(record)));
+        }
+    }
+
+    /// <summary>
+    ///  Gets the records of an 8-inch CP/M disk in IBM's 3740 format, as
+    ///  <see cref="Ibm3740(ReadOnlySpan{byte})"/> does from a raw image.
+    /// </summary>
+    /// <param name="disk">The disk; its tracks past the 77th are left out.</param>
+    /// <returns>The records, 77 tracks of 26.</returns>
+    /// <exception cref="InvalidDataException">The disk lacks one of the sectors.</exception>
+    public static byte[] Ibm3740(FloppyDisk disk)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        byte[] records = new byte[Ibm3740Format.Length];
+        for (int record = 0; record < records.Length / CpmDisk.RecordSize; record++)
+        {
+            Ibm3740Sector(disk, record).Data.CopyTo(records.AsSpan(record * CpmDisk.RecordSize));
+        }
+
+        return records;
+    }
+
+    /// <summary>
+    ///  Puts an 8-inch CP/M disk's records back on it, in the order <see cref="Ibm3740(FloppyDisk)"/> reads them,
+    ///  writing only the sectors that differ.
+    /// </summary>
+    /// <param name="disk">The disk, which is changed.</param>
+    /// <param name="records">The records.</param>
+    /// <exception cref="ArgumentException">The records are not 256,256 bytes.</exception>
+    /// <exception cref="InvalidDataException">The disk lacks one of the sectors; nothing is written then.</exception>
+    public static void Ibm3740(FloppyDisk disk, ReadOnlySpan<byte> records)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        CheckIbm3740(records.Length);
+
+        // Every sector is found before the first is written, so a disk missing one is left as it was.
+        int count = records.Length / CpmDisk.RecordSize;
+        FloppySector[] sectors = [.. Enumerable.Range(0, count).Select(record => Ibm3740Sector(disk, record))];
+        for (int record = 0; record < sectors.Length; record++)
+        {
+            ReadOnlySpan<byte> data = records.Slice(record * CpmDisk.RecordSize, CpmDisk.RecordSize);
+            if (!sectors[record].Data.SequenceEqual(data))
+            {
+                disk.Write(sectors[record], data, sectors[record].DataAddressMark);
+            }
+        }
+    }
+
     /// <summary>
     ///  Gets the records of a SoftCard CP/M disk, a 35-track DOS-order image of sixteen 256-byte sectors: CP/M's
     ///  256-byte sector n is physical sector 3n, wrapping at 16, which the image keeps where DOS keeps that sector.
@@ -274,6 +361,27 @@ public static class CpmSectorOrder
 
     // The Altair's first data track, whose sectors' format differs from the system tracks'.
     private const int AltairDataTrack = 6;
+
+    private static int Ibm3740Offset(int record) =>
+        ((record / s_ibmTranslate.Length * s_ibmTranslate.Length) + s_ibmTranslate[record % s_ibmTranslate.Length] - 1)
+            * CpmDisk.RecordSize;
+
+    private static FloppySector Ibm3740Sector(FloppyDisk disk, int record)
+    {
+        int track = record / s_ibmTranslate.Length;
+        int number = s_ibmTranslate[record % s_ibmTranslate.Length];
+        return disk.Track(track, 0).FirstOrDefault(found => found.Sector == number && found.Data.Length == CpmDisk.RecordSize)
+            ?? throw new InvalidDataException($"The disk has no 128-byte sector {number} on track {track}.");
+    }
+
+    private static void CheckIbm3740(int length)
+    {
+        if (length != Ibm3740Format.Length)
+        {
+            throw new ArgumentException(
+                $"An 8-inch CP/M disk is {Ibm3740Format.Length:N0} bytes, 77 tracks of 26 128-byte sectors; this is {length:N0}.");
+        }
+    }
 
     private static int SoftCardOffset(int track, int sector) =>
         (track * 4096) + (Array.IndexOf(s_dosPhysical, (sector * 3) % 16) * 256);

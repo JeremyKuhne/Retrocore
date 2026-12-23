@@ -18,11 +18,14 @@ internal sealed partial class StDebugTarget
     // The bit of the status register that is set in supervisor mode.
     private const int Supervisor = 0x2000;
 
-    // How long TOS has to start a program: it takes 7 seconds from power-on with a short one, 16 on the STE, and a
-    // disk's 720 KB take 40 more to read.
+    // How long TOS has to start a program: it takes 7 seconds from power-on with a short one, 16 on the STE and 12 on
+    // the Mega STE, and a disk's 720 KB take 40 more to read.
     private const int SecondsToStart = 90;
 
     private const string DesktopFile = "DESKTOP.INF";
+
+    // TOS 2's desktop reads this file first.
+    private const string NewDesktopFile = "NEWDESK.INF";
 
     // What the desktop of TOS 1.04, and the STE's, saves (Options, Save Desktop) with a program installed to start by
     // itself (Options, Install Application, Auto): the #Z line, whose 01 is a GEM program's and 00 a TOS one's. No
@@ -50,6 +53,35 @@ internal sealed partial class StDebugTarget
 
         """;
 
+    // What TOS 2's saves, which has more windows, icons for a cartridge and a hard disk, and .GTP programs.
+    private const string NewDesktopSettings = """
+        #a000000
+        #b000000
+        #c7770007000600070055200505552220770557075055507703111103
+        #d                                             
+        #Z {0} A:\{1}@ 
+        #E 18 03 00 06 43 
+        #W 00 00 00 07 4C 0C 00 @
+        #W 00 00 02 0B 4C 09 00 @
+        #W 00 00 0A 0F 34 09 00 @
+        #W 00 00 0E 01 34 09 00 @
+        #W 00 00 04 07 4C 0C 00 @
+        #W 00 00 0C 0B 4C 09 00 @
+        #W 00 00 08 0F 34 09 00 @
+        #W 00 00 06 01 34 09 00 @
+        #M 00 00 00 FF A FLOPPY DISK@ @ 
+        #M 01 00 00 FF B FLOPPY DISK@ @ 
+        #T 00 07 02 FF   TRASH@ @ 
+        #F FF 04   @ *.*@ 
+        #D FF 01   @ *.*@ 
+        #G 03 FF   *.APP@ @ 
+        #G 03 FF   *.PRG@ @ 
+        #Y 03 FF   *.GTP@ @ 
+        #P 03 FF   *.TTP@ @ 
+        #F 03 04   *.TOS@ @ 
+
+        """;
+
     private StLaunchProgram? _launchProgram;
     private FloppyDisk? _programDisk;
 
@@ -69,10 +101,10 @@ internal sealed partial class StDebugTarget
         if (args.String("executable") is not { Length: > 0 } path) { return null; }
         string[] files = args.FilePaths("programFiles");
         string commandLine = args.String("commandLine") ?? "";
-        if (tos != DefaultTos && !s_steVersions.ContainsKey(tos))
+        if (tos != DefaultTos && !s_steVersions.ContainsKey(tos) && !s_megaSteVersions.ContainsKey(tos))
         {
             throw new ArgumentException(
-                $"TOS {tos} can't start a program by itself: executable needs tos {DefaultTos}, or an STE's.");
+                $"TOS {tos} can't start a program by itself: executable needs tos {DefaultTos}, or an STE's or Mega STE's.");
         }
 
         if ((disks.Length != 0 && disks[0] is not null) || hardDisks.Any(disk => disk is not null))
@@ -99,12 +131,12 @@ internal sealed partial class StDebugTarget
         }
 
         StProgram program = new(File.ReadAllBytes(path));
-        return new(path, program, commandLine, BuildDisk(path, program, files));
+        return new(path, program, commandLine, BuildDisk(path, program, files, s_megaSteVersions.ContainsKey(tos)));
     }
 
     // A disk with the program, the files and the desktop's settings that start the program. A .TTP is on it as a .TOS,
     // as the desktop would ask for its parameters.
-    private static byte[] BuildDisk(string path, StProgram program, string[] beside)
+    private static byte[] BuildDisk(string path, StProgram program, string[] beside, bool isTos2)
     {
         bool gem = Path.GetExtension(path).ToUpperInvariant() is ".PRG" or ".APP";
         string? own = StFileDisk.Name(Path.GetFileNameWithoutExtension(path) + (gem ? ".PRG" : ".TOS"));
@@ -114,14 +146,14 @@ internal sealed partial class StDebugTarget
 
         string settings = string.Format(
             CultureInfo.InvariantCulture,
-            DesktopSettings.ReplaceLineEndings("\r\n"),
+            (isTos2 ? NewDesktopSettings : DesktopSettings).ReplaceLineEndings("\r\n"),
             gem ? "01" : "00",
             name);
 
         List<(string Name, byte[] Bytes)> files =
         [
             (name, program.Bytes),
-            (DesktopFile, Encoding.ASCII.GetBytes($"{settings}\x1A"))
+            (isTos2 ? NewDesktopFile : DesktopFile, Encoding.ASCII.GetBytes($"{settings}\x1A"))
         ];
 
         // The program's resource file goes with it, unless it is given or has a name the program can't open.
@@ -179,6 +211,7 @@ internal sealed partial class StDebugTarget
         }
 
         ulong end = _machine.Clock + (SecondsToStart * (ulong)StMachine.ClocksPerSecond);
+        ulong? key = _machine.Clock + (KeySeconds * (ulong)StMachine.ClocksPerSecond);
         ulong next = _machine.Clock;
         while (_machine.Clock < end)
         {
@@ -193,6 +226,12 @@ internal sealed partial class StDebugTarget
             {
                 poll();
                 next = _machine.Clock + (StMachine.ClocksPerSecond / 10);
+            }
+
+            if (_machine.Clock >= key)
+            {
+                EndHardDiskWait();
+                key = null;
             }
 
             _machine.Step();

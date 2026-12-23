@@ -25,13 +25,16 @@ public abstract class Apple2Disk35Drive : IDiskDrive, IEjectingSlot
     ///  Creates the drive.
     /// </summary>
     /// <param name="drive">One or two.</param>
-    private protected Apple2Disk35Drive(int drive)
+    /// <param name="slot">
+    ///  The slot to name the drive by too, in a machine that has other 3.5-inch drives, or null in one that has none.
+    /// </param>
+    private protected Apple2Disk35Drive(int drive, int? slot = null)
     {
         Drive = drive;
-        Id = $"disk35d{drive}";
+        Id = slot is null ? $"disk35d{drive}" : $"slot{slot}disk35d{drive}";
         _info = new()
         {
-            Name = $"3.5 drive {drive}",
+            Name = slot is null ? $"3.5 drive {drive}" : $"Slot {slot}, 3.5 drive {drive}",
             Description = "Apple SuperDrive: 400K and 800K Apple disks, 720K and 1440K MFM disks",
             FloppySize = FloppySize.Inch35,
             Controller = "Apple II 3.5 Disk Controller Card",

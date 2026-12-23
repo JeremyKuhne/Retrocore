@@ -9,7 +9,7 @@ import * as path from "node:path";
 import { test } from "node:test";
 import { machineById, machines, settingValue, withSetting } from "../machines";
 import {
-    atariBasicRefusal, basicRomRefusal, describeSetup, isUsable, optionDefault, optionValue, refusal, removesDrives, runChoices, setupConfiguration, setupFromConfiguration, withOption,
+    atariBasicRefusal, basicModule, basicRomRefusal, describeSetup, isUsable, optionDefault, optionValue, refusal, removesDrives, runChoices, setupConfiguration, setupFromConfiguration, withOption,
     type Setup
 } from "../startFlow";
 
@@ -49,7 +49,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     for (const id of ["dragon32", "dragon64", "tano64", "dragon200", "dragon200e"]) {
         assert.deepEqual(kinds(id), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"], id);
     }
-    assert.deepEqual(kinds("atarist"), ["machine", "source", "program", "executable", "disk"]);
+    assert.deepEqual(kinds("atarist"), ["machine", "source", "program", "executable", "cartridge", "disk"]);
     assert.deepEqual(kinds("altair"), ["machine", "source", "program", "disk"], "an Altair disk boots through DBL; a tape needs a bootstrap keyed in first");
     assert.deepEqual(kinds("osi400-6800"), ["machine", "source", "program"], "the Model 400 has only its serial terminal");
     assert.deepEqual(kinds("trs80-model100"), ["machine", "source", "program", "basic", "disk", "tape"], "the Model 100 runs its BASIC files, takes TPDD disks and plays WAV tapes and its .BA, .DO and .CO files as tapes");
@@ -104,7 +104,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
         "the TI-99/4A takes programs, BASIC files, cartridges, disks and tapes");
     const ti99 = runChoices(machine("ti99-4a"));
     assert.deepEqual(ti99.find(choice => choice.kind === "cartridge")?.extensions, ["rpk", "bin"]);
-    assert.equal(ti99.find(choice => choice.kind === "cartridge")?.detail, "Plugs it in the cartridge port: a standard, paged or Mini Memory .rpk, or a ROM image of up to 8 KB at >6000");
+    assert.equal(ti99.find(choice => choice.kind === "cartridge")?.detail, "Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB");
     assert.equal(setupConfiguration({ machineId: "ti99-4a", kind: "cartridge", path: "game.rpk", options: {} }).cartridge, "game.rpk");
     assert.deepEqual(ti99.find(choice => choice.kind === "tape")?.extensions, ["wav"]);
     assert.equal(ti99.find(choice => choice.kind === "tape")?.detail, "Puts it in CS1, played once the console reads it with the motor on");
@@ -116,11 +116,15 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(optionValue(machine("ti99-4a"), tiDisk, "diskController"), true, "a disk brings the disk controller");
     assert.match(refusal(machine("ti99-4a"), tiDisk, "diskController", false) ?? "", /keeps its disk controller/);
     assert.equal(setupFromConfiguration({ machine: "ti99-4a", disks: ["volume.dsk"] })?.options.diskController, true);
+    const corComp = setupConfiguration({ ...tiDisk, options: { diskController: "corcomp" } });
+    assert.equal(corComp.diskController, "corcomp", "another maker's card takes the disk");
+    assert.equal(setupFromConfiguration(corComp)?.options.diskController, "corcomp");
     assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42", "b.dc42"] }),
         { machineId: "mac128k", kind: "disk", path: "a.dc42", options: { externalDrive: true } }, "a second disk's drive stays");
     assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42"] })?.options, {});
     assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42", "b.dc42"], externalDrive: false })?.options, {});
     assert.deepEqual(setupFromConfiguration({ machine: "macse", disks: ["a.img", null, "c.img"], externalDrive: false })?.options, { upperDrive: true });
+    assert.deepEqual(setupFromConfiguration({ machine: "alto", hardDisks: ["a.dsk80", "b.dsk300"] })?.options, { tridentDrives: 2 }, "an Alto's Trident drives stay");
     assert.deepEqual(setupFromConfiguration({ machine: "macse", disks: [null, null, "c.img"] }),
         { machineId: "macse", kind: "machine", options: { externalDrive: true, upperDrive: true } }, "a disk in the upper drive doesn't move to the lower");
     const game = setupConfiguration({ machineId: "colecovision", kind: "cartridge", path: "game.col", options: {} });
@@ -196,6 +200,8 @@ test("each kind of setup becomes the launch options that run it, which package.j
         [{ machineId: "atari800", kind: "basic", path: "a.atari.bas", options: {} }, { machine: "atari800", basic: "a.atari.bas" }],
         [{ machineId: "adam", kind: "basic", path: "a.smartbasic.bas", basicTape: "smartbas.ddp", options: {} },
             { machine: "adam", basic: "a.smartbasic.bas", dataPack1: "smartbas.ddp", disks: undefined }],
+        [{ machineId: "ti99-4a", kind: "basic", path: "a.tixb.bas", basicModule: "xb.rpk", options: {} },
+            { machine: "ti99-4a", basic: "a.tixb.bas", cartridge: "xb.rpk", stopOnEntry: true }],
         [{ machineId: "atari800", kind: "executable", path: "game.xex", options: {} }, { machine: "atari800", executable: "game.xex", stopOnEntry: false }],
         [{ machineId: "atari800", kind: "cartridge", path: "star.rom", options: { basicCartridge: "b" } }, { cartridge: "star.rom", basicCartridge: "none" }],
         [{ machineId: "atari800xl", kind: "executable", path: "a.xex", options: {} },
@@ -234,6 +240,29 @@ test("the Adam's BASIC setup round trips with SmartBASIC's Data Pack", () => {
     assert.deepEqual(setupFromConfiguration(configuration), setup);
 });
 
+test("a program for TI Extended BASIC asks for its cartridge, and its setup round trips with it", () => {
+    const ti = machine("ti99-4a");
+    assert.equal(basicModule(ti, "a.tixb.bas")?.title, "TI Extended BASIC's cartridge");
+    assert.equal(basicModule(ti, "a.TIEXTENDEDBASIC.bas")?.title, "TI Extended BASIC's cartridge");
+    assert.equal(basicModule(ti, "a.tibasic.bas"), undefined, "TI BASIC is in the console");
+    assert.equal(basicModule(ti, "a.bas"), undefined);
+    assert.equal(basicModule(machine("adam"), "a.tixb.bas"), undefined);
+    assert.match(runChoices(ti).find(choice => choice.kind === "basic")?.detail ?? "", /TI BASIC or TI Extended BASIC/);
+
+    const setup: Setup = { machineId: "ti99-4a", kind: "basic", path: "a.tixb.bas", basicModule: "xb.rpk", options: {} };
+    assert.deepEqual(setupFromConfiguration(setupConfiguration(setup)), setup);
+    const bare: Setup = { machineId: "ti99-4a", kind: "basic", path: "a.tibasic.bas", options: {} };
+    assert.deepEqual(setupFromConfiguration(setupConfiguration(bare)), bare);
+
+    // Its ROM and GROMs in files of their own, as a launch can name them, stay together, a setting changed too.
+    const split = { machine: "ti99-4a", basic: "a.tixb.bas", cartridge: "xb.bin", cartridgeGroms: "xbg.bin" };
+    const kept = setupFromConfiguration(split);
+    assert.equal(kept && setupConfiguration(kept).cartridgeGroms, "xbg.bin");
+    assert.equal(setupFromConfiguration({ ...split, basic: undefined, source: "a.asm" })?.options.cartridgeGroms, undefined,
+        "a source's setup has no cartridge for them");
+    assert.equal(kept && setupConfiguration(withOption(ti, kept, "memoryExpansion", true)).cartridgeGroms, "xbg.bin");
+});
+
 test("the Model 100's disk setup round trips through its scalar TPDD option without becoming a tape", () => {
     for (const [id, extension] of [["trs80-model100", "pdd1"], ["tandy102", "pdd2"]]) {
         const setup: Setup = { machineId: id, kind: "disk", path: `work.${extension}`, options: {} };
@@ -270,7 +299,7 @@ test("a kept setup is used only while it still names a machine and something it 
     assert.ok(!isUsable({ machineId: "apple4", kind: "machine", options: {} }), "an unknown machine");
     assert.ok(!isUsable({ machineId: "trs80-model1-level1", kind: "disk", path: "x.dsk", options: {} }), "Level I has no disks");
     assert.ok(!isUsable({ machineId: "apple2-iie", kind: "source", options: {} }), "a source needs its file");
-    assert.equal(machines.length, 69);
+    assert.equal(machines.length, 74);
 });
 
 test("a BBC Micro's disk boots from drive 0 with SHIFT held as it starts, as SHIFT-BREAK does", () => {
@@ -424,4 +453,25 @@ test("a Model I launch configuration's memory and ROM become its setup's options
         { revision: "1.2", expansionInterface: false }, "16 KB is what no interface gives, so it is left out");
     assert.deepEqual(setupFromConfiguration({ machine: "trs80-model1", ramKilobytes: 48, expansionInterface: true })?.options, {},
         "Level II's defaults are left out");
+});
+
+test("the TI-99/4A's P-Code card brings its memory expansion and keeps it", () => {
+    const ti = machine("ti99-4a");
+    const bare: Setup = { machineId: "ti99-4a", kind: "machine", options: {} };
+    const pcode = withOption(ti, bare, "pcodeCard", true);
+    assert.deepEqual(setupConfiguration(pcode).pcodeCard, true);
+    assert.equal(optionValue(ti, bare, "memoryExpansion"), false);
+    assert.equal(optionValue(ti, pcode, "memoryExpansion"), true);
+    assert.equal(refusal(ti, bare, "memoryExpansion", false), undefined);
+    assert.equal(refusal(ti, pcode, "memoryExpansion", false), "TI-99/4A has the P-Code card, so it keeps its memory expansion.");
+    assert.equal(refusal(ti, pcode, "pcodeCard", false), undefined);
+
+    // The console's own 32K serves the card too.
+    assert.equal(refusal(ti, pcode, "memoryExpansion", "16-bit"), undefined);
+    const modified = withOption(ti, withOption(ti, bare, "memoryExpansion", "16-bit"), "pcodeCard", true);
+    assert.equal(setupConfiguration(modified).memoryExpansion, "16-bit");
+
+    // A launch that rules the memory expansion out takes the card with it.
+    const card = ti.choices.find(choice => choice.option === "pcodeCard")!;
+    assert.deepEqual(withSetting({ machine: "ti99-4a", memoryExpansion: false }, card, true), { machine: "ti99-4a", pcodeCard: true });
 });

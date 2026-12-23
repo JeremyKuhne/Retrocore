@@ -257,13 +257,14 @@ public class ImsaiMachineTests
     {
         ImsaiMachine machine = new(new ImsaiConfiguration());
         ImsaiBus bus = machine.Bus;
+        ImsaiSio2 sio = machine.Bus.Sio ?? throw new InvalidOperationException("The SIO 2 is missing.");
         bus.Out(0x03, 0xCA);
         bus.Out(0x03, 0x27);
-        bus.Sio.ChannelA.Mode.Should().Be(0xCA);
-        bus.Sio.ChannelA.Command.Should().Be(0x27);
-        bus.Sio.ChannelB.Mode.Should().Be(0);
+        sio.ChannelA.Mode.Should().Be(0xCA);
+        sio.ChannelA.Command.Should().Be(0x27);
+        sio.ChannelB.Mode.Should().Be(0);
         bus.Out(0x05, 0x4E);
-        bus.Sio.ChannelB.Mode.Should().Be(0x4E);
+        sio.ChannelB.Mode.Should().Be(0x4E);
         bus.In(0x03).Should().Be(Usart8251.TransmitReadyBit | Usart8251.TransmitEmptyBit);
         (bus.In(0x08) & 0x33).Should().Be(0x33);
         bus.In(0x00).Should().Be(0xFF);
@@ -272,8 +273,8 @@ public class ImsaiMachineTests
 
         // An address that chooses both channels writes both.
         bus.Out(0x07, 0x40);
-        bus.Sio.ChannelA.Mode.Should().Be(0);
-        bus.Sio.ChannelB.Mode.Should().Be(0);
+        sio.ChannelA.Mode.Should().Be(0);
+        sio.ChannelB.Mode.Should().Be(0);
     }
 
     /// <summary>
@@ -285,16 +286,17 @@ public class ImsaiMachineTests
     {
         ImsaiMachine machine = new(new ImsaiConfiguration());
         ImsaiBus bus = machine.Bus;
+        ImsaiSio2 sio = machine.Bus.Sio ?? throw new InvalidOperationException("The SIO 2 is missing.");
         bus.Out(0x05, 0x4E);
         bus.Out(0x05, 0x27);
-        bus.Sio.InterruptB.Should().BeFalse();
+        sio.InterruptB.Should().BeFalse();
         bus.Out(0x08, 0x10);
-        bus.Sio.InterruptB.Should().BeTrue();
-        bus.Sio.InterruptA.Should().BeFalse();
+        sio.InterruptB.Should().BeTrue();
+        sio.InterruptA.Should().BeFalse();
         bus.Out(0xFF, 0x12);
         machine.ExternalClear();
-        bus.Sio.InterruptB.Should().BeFalse();
-        bus.Sio.ChannelB.Mode.Should().Be(0);
+        sio.InterruptB.Should().BeFalse();
+        sio.ChannelB.Mode.Should().Be(0);
         bus.ProgrammedOutput.Should().Be(0x12);
     }
 

@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.Alto;
+
 namespace Retrocore.Machines.Alto;
 
 /// <summary>
-///  The Alto II's main memory: up to four 64K-word banks, the extended memory option's bank registers, the memory
-///  error registers, and the I/O page the devices answer.
+///  The Alto's main memory: up to four 64K-word banks, the extended memory option's bank registers, the Alto II's
+///  memory error registers, and the I/O page the devices answer.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -28,7 +30,13 @@ namespace Retrocore.Machines.Alto;
 ///   error has occurred (<see cref="StartReference"/>). MESR (177025B) is low true, so with no error it reads 177777B;
 ///   that its bank bits, 14-15, read ones too with the extended memory option is an assumption, as the manual gives
 ///   them only for an error, or -1 without the option. A store into MESR, which resets the error logic, changes
-///   nothing. MECR (177026B) reads back what was stored, and booting sets it to all ones.
+///   nothing. MECR (177026B) is only for stores, which change nothing either: the memory board has no way to put it on
+///   the bus (<see cref="AltoIoDecodeProms"/>), so it reads 177777B here, as an address that no device answers.
+///  </para>
+///  <para>
+///   The Alto I has 64K words and none of these registers. An I/O address that no device answers reads 0 there: the
+///   lines of its memory data bus are low true and pulled up (its memory interface's sheet 3, page 67 of the plans
+///   repository's <c>AltoI_Schematics.pdf</c>).
 ///  </para>
 /// </remarks>
 public sealed class AltoMemory
@@ -67,19 +75,27 @@ public sealed class AltoMemory
     private const int Tasks = 16;
     private const ushort LastBankRegister = BankRegisters + Tasks - 1;
 
+    private readonly bool _altoI;
     private readonly ushort[][] _banks;
     private readonly byte[] _bankRegisters = new byte[Tasks];
     private readonly Func<ushort>?[] _ioReads = new Func<ushort>?[IoWords];
     private readonly Action<ushort>?[] _ioWrites = new Action<ushort>?[IoWords];
     private ushort _errorAddress;
-    private ushort _errorControl = 0xFFFF;
 
     /// <summary>
     ///  Creates the memory, cleared.
     /// </summary>
     /// <param name="extended">Whether the extended memory option is fitted: four banks and the bank registers.</param>
-    public AltoMemory(bool extended)
+    /// <param name="model">The model, the Alto II if it isn't given.</param>
+    /// <exception cref="ArgumentException">The Alto I is given the option, which is the Alto II's.</exception>
+    public AltoMemory(bool extended, AltoModel model = AltoModel.AltoII)
     {
+        _altoI = model == AltoModel.AltoI;
+        if (_altoI && extended)
+        {
+            throw new ArgumentException("The Alto I has 64K words of memory.", nameof(extended));
+        }
+
         Extended = extended;
         _banks = new ushort[extended ? 4 : 1][];
         for (int i = 0; i < _banks.Length; i++)
@@ -116,7 +132,7 @@ public sealed class AltoMemory
     ///  Answers reads and stores of an I/O page address with a device's register.
     /// </summary>
     /// <param name="address">The address, 177000B-177777B.</param>
-    /// <param name="read">Reads the register, or <see langword="null"/> to read 177777B.</param>
+    /// <param name="read">Reads the register, or <see langword="null"/> to read as an unused address.</param>
     /// <param name="write">Stores into the register, or <see langword="null"/> to ignore stores.</param>
     /// <exception cref="ArgumentOutOfRangeException">
     ///  <paramref name="address"/> is not in the I/O page, or is one the memory answers itself.
@@ -125,7 +141,7 @@ public sealed class AltoMemory
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(address, IoPage);
         bool bankRegister = Extended && address is >= BankRegisters and <= LastBankRegister;
-        if (address is >= ErrorAddress and <= ErrorControl || bankRegister)
+        if ((!_altoI && address is >= ErrorAddress and <= ErrorControl) || bankRegister)
         {
             throw new ArgumentOutOfRangeException(nameof(address), "The memory answers this address itself.");
         }
@@ -135,13 +151,12 @@ public sealed class AltoMemory
     }
 
     /// <summary>
-    ///  Does what booting does to memory: clears the bank registers and sets MECR to all ones, disabling the error
-    ///  interrupts.
+    ///  Does what booting does to memory: clears the bank registers. The hardware also sets MECR to all ones,
+    ///  which disables the error interrupts that this memory never has.
     /// </summary>
     public void Boot()
     {
         Array.Clear(_bankRegisters);
-        _errorControl = 0xFFFF;
     }
 
     /// <summary>
@@ -164,11 +179,15 @@ public sealed class AltoMemory
             return _banks[BankOf(task, extended)][address];
         }
 
+        if (_altoI)
+        {
+            return _ioReads[address - IoPage]?.Invoke() ?? 0;
+        }
+
         return address switch
         {
             ErrorAddress => _errorAddress,
-            ErrorStatus => 0xFFFF,
-            ErrorControl => _errorControl,
+            ErrorStatus or ErrorControl => 0xFFFF,
             >= BankRegisters and <= LastBankRegister when Extended => _bankRegisters[address - BankRegisters],
             _ => _ioReads[address - IoPage]?.Invoke() ?? 0xFFFF,
         };
@@ -191,11 +210,7 @@ public sealed class AltoMemory
 
         switch (address)
         {
-            case ErrorAddress:
-            case ErrorStatus:
-                break;
-            case ErrorControl:
-                _errorControl = value;
+            case ErrorAddress or ErrorStatus or ErrorControl when !_altoI:
                 break;
             case >= BankRegisters and <= LastBankRegister when Extended:
                 _bankRegisters[address - BankRegisters] = (byte)(value & 0xF);

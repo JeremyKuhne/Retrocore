@@ -71,6 +71,8 @@ public static class MediaRecognizer
             readings.Add(BlockReading(image, "ProDOS blocks", changed => changed));
         }
 
+        if (FatVolumes.Sectors(image) is { } fat) { readings.Add(fat); }
+
         // Only an Alto pack has its size and a directory's label on its second sector.
         if (AltoVolume.Read(image) is { } alto) { readings.Add(new(alto.Pack, [alto], [])); }
 
@@ -208,6 +210,11 @@ public static class MediaRecognizer
             return Floppy(image, teledisk, "TD0");
         }
 
+        if (MsaFormat.IsMsa(image) && Attempt(() => MsaFormat.Read(image)) is { } msa)
+        {
+            return Floppy(image, msa, MsaFormat.Name);
+        }
+
         if (VdkFormat.IsVdk(image)) { return Floppy(image, VdkFormat.Read(image), VdkFormat.Name); }
         if (G64Format.IsG64(image))
         {
@@ -282,6 +289,7 @@ public static class MediaRecognizer
 
         IMediaVolume?[] volumes = [Trs80Volumes.Ldos(disk, make), Trs80Volumes.RsDos(disk, make)];
         List<IMediaVolume> found = [.. volumes.OfType<IMediaVolume>()];
+        if (found.Count == 0 && FatVolumes.Floppy(disk, make) is { } fat) { found.Add(fat); }
 
         // The formats that are bare sectors are read as Acorn's own already.
         if (found.Count == 0 && format is not ("JV1" or "JVC" or VdkFormat.Name) && disk.Track(0, 0).Any(sector => !sector.DoubleDensity))
@@ -302,6 +310,16 @@ public static class MediaRecognizer
 
         if (found.Count == 0
             && Attempt(() => CpmVolumes.Read(
+                "8-inch",
+                CpmSectorOrder.Ibm3740(disk),
+                CpmGeometry.Ibm3740,
+                make is null ? null : records => make(changed => CpmSectorOrder.Ibm3740(changed, records)))) is { } eightInch)
+        {
+            found.Add(eightInch);
+        }
+
+        if (found.Count == 0
+            && Attempt(() => CpmVolumes.Read(
                 "Model 4",
                 CpmSectorOrder.Model4(disk),
                 CpmGeometry.Model4,
@@ -318,6 +336,11 @@ public static class MediaRecognizer
         ? CpmVolumes.Read("Kaypro II", records, CpmGeometry.KayproII, image)
         : CpmVolumes.Read("Kaypro 4", records, CpmGeometry.Kaypro4, image);
 
+    /// <summary>
+    ///  The format of a raw image of an 8-inch disk's sectors (<see cref="Ibm3740Format"/>), as a reading names it.
+    /// </summary>
+    internal const string Ibm3740Sectors = "8-inch sectors";
+
     // The CP/M disk of a machine whose image is known by its size, or null.
     private static MediaReading? CpmBySize(byte[] image)
     {
@@ -330,6 +353,16 @@ public static class MediaRecognizer
             {
                 byte[] changed = [.. image];
                 CpmSectorOrder.Altair(changed, records);
+                return changed;
+            });
+        }
+        else if (Ibm3740Format.IsImage(image.Length))
+        {
+            format = Ibm3740Sectors;
+            volume = CpmVolumes.Read("8-inch", CpmSectorOrder.Ibm3740(image), CpmGeometry.Ibm3740, records =>
+            {
+                byte[] changed = [.. image];
+                CpmSectorOrder.Ibm3740(changed, records);
                 return changed;
             });
         }

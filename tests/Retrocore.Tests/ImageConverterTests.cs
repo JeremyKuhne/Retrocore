@@ -327,7 +327,7 @@ public sealed class ImageConverterTests
             {
                 "DOS order" => "DO",
                 "ProDOS order" or "ProDOS blocks" => "PO",
-                "Kaypro sectors" => "IMG",
+                "Kaypro sectors" or "8-inch sectors" => "IMG",
                 string format => format
             };
 

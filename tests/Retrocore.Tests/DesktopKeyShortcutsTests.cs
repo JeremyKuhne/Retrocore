@@ -58,6 +58,7 @@ public sealed class DesktopKeyShortcutsTests
     [TestMethod]
     [DataRow("pet4032", "Commodore PET 4032")]
     [DataRow("ti99-4a", "TI-99/4A")]
+    [DataRow("ti99-4", "TI-99/4")]
     [DataRow("apple2-iie", "Apple IIe")]
     public void MachinesAreCalledByTheirNames(string id, string name)
     {
@@ -82,6 +83,9 @@ public sealed class DesktopKeyShortcutsTests
     [DataRow("atari800", "Atari 800XL", "F1", "Help")]
     [DataRow("atari800", "Atari 800XL", "F5 to F8", null)]
     [DataRow("atari800", "Atari 1200XL", "F5 to F8", "F1 to F4")]
+    [DataRow("ti99-4a", "TI-99/4A", "Ctrl+Letter", "CTRL")]
+    [DataRow("ti99-4a", "TI-99/4", "Ctrl+Letter", null)]
+    [DataRow("ti99-4a", "TI-99/4", "F9", "BACK")]
     public void ModelsListTheirOwnKeys(string machine, string? model, string keys, string? does) =>
         KeyShortcuts.For(machine, model).Where(key => key.Keys == keys).Select(key => key.Does).SingleOrDefault().Should().Be(does);
 }

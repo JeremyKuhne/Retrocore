@@ -6,7 +6,7 @@ namespace Retrocore.Cpu.Alto;
 
 /// <summary>
 ///  The standard Alto's task numbers, 0 the lowest priority (<i>Alto Hardware Manual</i>, May 1979, appendix D).
-///  Tasks 1, 2, 3, 5, 6 and 17B are unused in the standard machine.
+///  Tasks 1, 2, 3, 5, 6 and 17B are unused in the standard machine; the Trident controller, an option, has 3 and 17B.
 /// </summary>
 public static class AltoTasks
 {
@@ -19,6 +19,17 @@ public static class AltoTasks
     ///  The emulator, always requesting wakeup.
     /// </summary>
     public const int Emulator = 0;
+
+    /// <summary>
+    ///  The Orbit, the image generator for laser printers (Sproull, <i>Programmer's Guide to Orbit, the ROS Adapter, and
+    ///  the Dover Printer</i>, section 1.9).
+    /// </summary>
+    public const int Orbit = 1;
+
+    /// <summary>
+    ///  The Trident controller's output task (Bates, <i>Trident disk for the Alto</i>, section 7).
+    /// </summary>
+    public const int TridentOutput = 3;
 
     /// <summary>
     ///  KSEC, the disk sector task.
@@ -64,4 +75,9 @@ public static class AltoTasks
     ///  KWD (16B), the disk word task.
     /// </summary>
     public const int DiskWord = 14;
+
+    /// <summary>
+    ///  The Trident controller's input task (17B), the highest priority.
+    /// </summary>
+    public const int TridentInput = 15;
 }

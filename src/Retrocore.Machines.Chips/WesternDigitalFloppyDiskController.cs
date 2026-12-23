@@ -201,6 +201,12 @@ public sealed partial class WesternDigitalFloppyDiskController
     public (int FirstId, int Pitch)? SectorLayout { get; init; }
 
     /// <summary>
+    ///  Gets the step rates in milliseconds, by a Type I command's two rate bits, where they aren't the ones the chip's
+    ///  kind has here. A WD1772 given rates of 6, 12, 20 and 30 steps as a WD1770 does (WD177X-00 data sheet).
+    /// </summary>
+    public IReadOnlyList<int>? StepRates { get; init; }
+
+    /// <summary>
     ///  Gets the track register.
     /// </summary>
     public byte Track { get; private set; }
@@ -245,6 +251,18 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// </summary>
     /// <param name="doubleDensity">Whether the controller reads and writes MFM.</param>
     public void SetDensity(bool doubleDensity) => _doubleDensity = doubleDensity;
+
+    /// <summary>
+    ///  Gets or sets whether a WD1772 has twice its usual clock, as the Atari Mega STE gives it for high-density disks:
+    ///  its data rate and its step rates double, and it finds the sectors of only those tracks that were written so.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A track is taken as written at the higher rate if its sectors have a quarter more data than a double-density
+    ///   track has room for.
+    ///  </para>
+    /// </remarks>
+    public bool IsHighDensity { get; set; }
 
     /// <summary>
     ///  Gets whether a command is running.
@@ -633,9 +651,11 @@ public sealed partial class WesternDigitalFloppyDiskController
     private bool Index => _sensorsWired ? Turning && _rotation < _indexPulseCycles : _externalIndex;
 
     // A WD1770's internal sync cycles before it starts a command; none for the other chips.
-    private int SyncCycles => _wd1770 ? (_doubleDensity ? 24 : 48) * _cyclesPerMillisecond / 1000 : 0;
+    private int SyncCycles => _wd1770 ? (_doubleDensity ? 24 : 48) * _cyclesPerMillisecond / 1000 / Speed : 0;
 
-    private int ByteCycles => (_doubleDensity ? _clockHertz / 31250 : _clockHertz / 15625) / (_eightInch ? 2 : 1);
+    private int ByteCycles => (_doubleDensity ? _clockHertz / 31250 : _clockHertz / 15625) / (_eightInch ? 2 : 1) / Speed;
+
+    private int Speed => IsHighDensity ? 2 : 1;
 
     // Whether the chip reading now behaves as a WD179x: always for an FD179x or WD179x, and with a doubler's WD1791
     // selected beside an FD1771.
@@ -643,7 +663,7 @@ public sealed partial class WesternDigitalFloppyDiskController
 
     // The head-load delay: 15 ms, a WD1770's 30 ms settling delay (WD177X-00: the E flag and verify), or for an
     // FD1771 at 1 MHz its 10 ms at 2 MHz doubled (FD1771 manual; Altirra 10.8, Table 58).
-    private int SettleCycles => (_wd1770 ? 30 : _fd1771At1Megahertz && !Is179x ? 20 : 15) * _cyclesPerMillisecond;
+    private int SettleCycles => (_wd1770 ? 30 : _fd1771At1Megahertz && !Is179x ? 20 : 15) * _cyclesPerMillisecond / Speed;
 
     private byte Status()
     {

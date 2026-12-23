@@ -1,0 +1,14 @@
+{
+  "description": "The IMSAI 8080 with 64K, cpm: a .COM file that CP/M 2.2 (54K) loads at $0100 and runs, which calls the BDOS at $0005.",
+  "load": "$0100",
+  "free": [
+    { "start": "$0100", "end": "$BBFF" }
+  ],
+  "reserved": [
+    { "start": "$0000", "end": "$005B", "why": "CP/M's page zero: the warm boot's jump at $0000 and the BDOS's at $0005" },
+    { "start": "$005C", "end": "$00FF", "why": "CP/M's default file control block at $005C and default record buffer at $0080, which holds the command's tail", "writable": true },
+    { "start": "$BC00", "end": "$C3FF", "why": "the CCP, which a program may write over only when it ends with a warm boot, JP 0, rather than returning to the CCP" },
+    { "start": "$C400", "end": "$D1FF", "why": "the BDOS" },
+    { "start": "$D200", "end": "$FFFF", "why": "CP/M 2.2's BIOS from $D200, with its buffers" }
+  ]
+}

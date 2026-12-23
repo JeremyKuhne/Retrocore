@@ -197,16 +197,16 @@ NetworkPacketVector = $E11036
 ;; Inherit: <Apple2gsSlots:NetworkRoutine>
 NetworkRoutine = $84
 
-;; Inherit: <Apple2gsSlots:NetworkSlot::CallRoutine>
+;; Inherit: <Apple2gsSlots:CallNetworkRoutine>
 NetworkCallRoutine = $C7A0
 
-;; Goes to the routine at <NetworkRoutine> in native mode: <Apple2gsSlots:NetworkSlot::CallRoutine>'s second entry.
+;; Goes to the routine at <NetworkRoutine> in native mode: <Apple2gsSlots:CallNetworkRoutine>'s second entry.
 NetworkCallNative = $C7A1
 
-;; Inherit: <Apple2gsSlots:NetworkSlot::EmptyRoutine>
+;; Inherit: <Apple2gsSlots:EmptyNetworkRoutine>
 NetworkEmptyRoutine = $C7A8
 
-;; Inherit: <Apple2gsSlots:NetworkSlot::NoPascal>
+;; Inherit: <Apple2gsSlots:NoNetworkPascal>
 NetworkNoPascal = $C7AB
 
 ;; Inherit: <Apple2gsSlots:StartNextSlot>
@@ -226,16 +226,16 @@ VECTOR_NETWORK = $0008
 ;; The number of <Apple2gsFunctions:QuarterSecondVector>.
 VECTOR_QUARTER_SECOND = $000E
 
-;; IntSource, of the Miscellaneous Tools: turns a source of interrupts on or off.
+;; <IntSource>, of the Miscellaneous Tools: turns a source of interrupts on or off.
 TOOL_SET_INTERRUPT_SOURCE = $2303
 
 ;; Its number that turns the quarter-second timer's on.
 INTERRUPT_QUARTER_SECOND_ON = $0004
 
-;; ReadBParam, of the Miscellaneous Tools: reads a byte of the battery RAM.
+;; <ReadBParam>, of the Miscellaneous Tools: reads a byte of the battery RAM.
 TOOL_READ_SETTING = $0C03
 
-;; WriteBParam: writes one.
+;; <WriteBParam>: writes one.
 TOOL_WRITE_SETTING = $0B03
 
 ;; The number of the battery RAM's byte with the node's number.

@@ -11,6 +11,35 @@ namespace Retrocore.Tests;
 public partial class Ti99RomTests
 {
     /// <summary>
+    ///  The GPL thread's memory has the whole 8 KB of an emulated GROM, and 6 KB of a TMC0430.
+    /// </summary>
+    [TestMethod]
+    public void GplsMemoryHasAnEmulatedGromsWholeSpace()
+    {
+        string package = Path.Join(Path.GetTempPath(), $"{Guid.NewGuid():N}.rpk");
+        byte[] grom = new byte[0x2000];
+        grom[^1] = 0x5A;
+        File.WriteAllBytes(package, Ti99CartridgePackageTests.Package(
+            Ti99CartridgePackageTests.Layout("gromemu", ("g", "g.bin", "grom_socket")),
+            ("g.bin", grom)));
+
+        try
+        {
+            using Ti99DebugTarget target = Launch(new() { ["cartridge"] = package });
+            target.AddSdkModules(new DebugInfo(), Path.Join(AppContext.BaseDirectory, "Inputs", "Ti99"));
+            GplDebugProcessor gpl = target.Gpl ?? throw new AssertFailedException("The console's ROM is the SDK's.");
+            gpl.Peek(0x7FFF).Should().Be(0x5A);
+            gpl.KindAt(0x7FFF).Should().Be("rom");
+            gpl.KindAt(0x5FFF).Should().Be("none", "a TMC0430 holds 6 KB");
+            gpl.Bank.Regions.Select(region => region.Length).Should().Equal(0x1800, 0x1800, 0x1800, 0x2000);
+        }
+        finally
+        {
+            File.Delete(package);
+        }
+    }
+
+    /// <summary>
     ///  Each instruction the interpreter fetches, from power-up through TI BASIC running a line, is one of the GROMs'
     ///  sources', and TI BASIC comes back to its prompt with the calls it had there before.
     /// </summary>

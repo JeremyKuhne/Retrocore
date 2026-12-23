@@ -330,6 +330,22 @@
         }
       },
       {
+        "id": "retrocore-tiextendedbasic",
+        "aliases": [
+          "TI Extended BASIC",
+          "tiextendedbasic"
+        ],
+        "extensions": [
+          ".tiextendedbasic.bas",
+          ".tixb.bas"
+        ],
+        "configuration": "./tibasic-language-configuration.json",
+        "icon": {
+          "light": "./media/basic.svg",
+          "dark": "./media/basic.svg"
+        }
+      },
+      {
         "id": "retrocore-smartbasic",
         "aliases": [
           "SmartBASIC",
@@ -454,6 +470,11 @@
         "path": "./syntaxes/tibasic.tmLanguage.json"
       },
       {
+        "language": "retrocore-tiextendedbasic",
+        "scopeName": "source.retrocore-tiextendedbasic",
+        "path": "./syntaxes/tiextendedbasic.tmLanguage.json"
+      },
+      {
         "language": "retrocore-smartbasic",
         "scopeName": "source.retrocore-smartbasic",
         "path": "./syntaxes/smartbasic.tmLanguage.json"
@@ -526,7 +547,8 @@
             "bbcbasic",
             "atari",
             "smartbasic",
-            "tibasic"
+            "tibasic",
+            "tiextendedbasic"
           ],
           "default": "",
           "markdownDescription": "Default BASIC dialect for `.bas` files without a `REM retrocore` pragma or dialect extension (such as `.applesoft.bas`). Leave empty to use the active debug session's dialect."
@@ -603,6 +625,9 @@
       },
       {
         "language": "retrocore-tibasic"
+      },
+      {
+        "language": "retrocore-tiextendedbasic"
       },
       {
         "language": "retrocore-basic"
@@ -1402,7 +1427,7 @@
         },
         {
           "command": "retrocore.basic.renumber",
-          "when": "editorLangId =~ /^retrocore-(applesoft|level2|level1|colorbasic|dragonbasic|mbasic|model100|cbmbasic|basic7|bbcbasic|atari|smartbasic|tibasic|basic)$/"
+          "when": "editorLangId =~ /^retrocore-(applesoft|level2|level1|colorbasic|dragonbasic|mbasic|model100|cbmbasic|basic7|bbcbasic|atari|smartbasic|tibasic|tiextendedbasic|basic)$/"
         },
         {
           "command": "retrocore.basic.openListing",
@@ -2069,18 +2094,18 @@
                   "The Apple Lisa 2: a 68000, 1 MB behind its MMU, the 720x364 screen, a 400K floppy drive and a ProFile, on MAME's lisa2, lisa2fdc and lisavideo sets or the SDK's build of them (see romDirectory and roms).",
                   "The Macintosh 128K: a 68000, 128 KB, the 512x342 screen, the keyboard and mouse, one or two 400K floppy drives and two serial ports, on MAME's mac128k set from romDirectory, RETROCORE_MAC_ROMS or the cache.",
                   "The Macintosh 512K: the 128K with 512 KB, on MAME's mac512k set, or the 512K enhanced (see model).",
-                  "The Macintosh Plus: the 128K's board with 1, 2, 2.5 or 4 MB, a 128K ROM, one or two 800K floppy drives and SCSI hard disks, on MAME's macplus set.",
+                  "The Macintosh Plus: the 128K's board with 1, 2, 2.5 or 4 MB, a 128K ROM, one or two 800K floppy drives and SCSI hard disks, on MAME's macplus set or the SDK's build of its ROM.",
                   "The Macintosh SE: a 68000, 1, 2, 2.5 or 4 MB, a 256K ROM, the Apple Desktop Bus's keyboard and mouse, one or two internal 800K floppy drives and an external one, and SCSI hard disks, on MAME's macse set.",
-                  "The Atari ST, Mega ST or STE: a 68000 at 8 MHz, 512 KB to 4 MB (the Mega ST 2 or 4 MB), the 320x200, 640x200 and 640x400 screens, the YM2149, the keyboard, mouse and joysticks, two 3.5-inch floppy drives and MIDI, serial and printer ports, with TOS and GEM in ROM, on MAME's st set, or its ste set for the STE, from romDirectory, RETROCORE_ATARIST_ROMS or the cache's atarist-roms/extract (the SDK can't build it yet).",
+                  "The Atari ST, Mega ST, STacy, STE or Mega STE: a 68000 at 8 MHz, or on the Mega STE at 16 too, 512 KB to 4 MB (the Mega ST 2 or 4 MB, the STacy and Mega STE 1 MB or more), the 320x200, 640x200 and 640x400 screens, the YM2149, the keyboard, mouse and joysticks, two 3.5-inch floppy drives and MIDI, serial and printer ports, with TOS and GEM in ROM, on MAME's st set, or its ste set for the STE or megaste set for the Mega STE, from romDirectory, RETROCORE_ATARIST_ROMS or the cache's atarist-roms/extract (the SDK can't build TOS).",
                   "The ColecoVision: a Z80, OS7, 1 KB, the TMS9928A (TMS9929A for PAL), the SN76489A and two controllers, on MAME's coleco (colecop for PAL) set or the SDK's build of OS7 (see romDirectory); typed digits, * and # press the first controller's keypad.",
                   "The Coleco Adam: a Z80, SmartWriter and EOS (revision 57), 64 KB, the TMS9928A, the SN76489A, ADAMnet's master and keyboard 6801s, the printer, the Digital Data Pack drive and two disk drives where their sets are there, and two controllers, on MAME's adam and adam_kb sets (and adam_prn, adam_ddp and adam_fdc) or the SDK's build of every chip, with the printer and all its drives (see romDirectory); it starts SmartWriter, or a cartridge's game, and types on its keyboard.",
-                  "The Xerox Alto II: its microcoded processor running the SDK's ROM microcode, Mesa's emulator included (controlStore picks the ROMs and control RAM), 256K words (the XM, four banks of 64K), the 606x808 bitmap display, the keyboard, a three-button mouse and two Diablo Model 31 drives or one Model 44 (diabloModel), and the Ethernet when ethernet asks for it; it boots the pack in disks[0], as the boot button does.",
-                  "The TI-99/4A: a TMS 9900, the console ROM and GROMs, 256 bytes of scratchpad, the TMS9918A, the SN76489 and the keyboard, on MAME's ti99_4a set from romDirectory, RETROCORE_TI99_ROMS or the cache's ti99-roms/extract, else the SDK's build of it; typed characters press its keys.",
+                  "The Xerox Alto II, or with model alto1 the Alto I: its microcoded processor running the SDK's ROM microcode, 256K words (the XM, four banks of 64K) and Mesa's emulator on the Alto II (controlStore picks its ROMs and control RAM), 64K words on the Alto I, the 606x808 bitmap display, the keyboard, a three-button mouse, the five-key keyset (Home and the arrows) and two Diablo Model 31 drives or one Model 44 (diabloModel), the Ethernet when ethernet asks for it and Trident drives when tridentDrives or hardDisks does; it boots the pack in disks[0], or what bootKeys picks, as the boot button does.",
+                  "The TI-99/4A: a TMS 9900, the console ROM and GROMs, 256 bytes of scratchpad, the TMS9918A, the SN76489 and the keyboard, on MAME's ti99_4a set from romDirectory, RETROCORE_TI99_ROMS or the cache's ti99-roms/extract, else the SDK's build of it (the 99/4, model 99-4, needs MAME's ti99_4 set); typed characters press its keys.",
                   "The Apple IIgs: a 65C816 at 2.8 MHz, Super Hi-Res, the Ensoniq 5503, the Apple Desktop Bus keyboard and mouse, two 3.5-inch and two 5.25-inch drives and the IIe's slots, on MAME's apple2gsr1, apple2gs or apple2gsr0 set (see romDirectory; the SDK can't build it yet); model says which ROM (rom01 by default).",
                   "The older name for apple2, from when only the IIe was emulated."
                 ],
                 "default": "apple2",
-                "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3, or a Brazilian or Mexican clone), dragon a Dragon (model picks the 32, 64, Tano 64, 200 or 200-E), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), c64 a Commodore 64 (video picks NTSC or PAL), c128 a Commodore 128 (romYear picks its ROMs, display the screen it starts on), altair a MITS Altair 8800, imsai an IMSAI 8080, osi400 an Ohio Scientific Model 400 (model picks the 6502 or 6800), kaypro2 a Kaypro II or 4 (model picks which), bbc a BBC Micro (model picks the Model B or A), atari800 an Atari 800, 400, 1200XL, 600XL, 800XL, 65XE or 130XE (model picks which), atarist an Atari ST, Mega ST or STE (model picks which, tos its ROM and monitor its screen), lisa an Apple Lisa 2, mac128k, mac512k, macplus and macse a Macintosh 128K, 512K (model picks the 512K or the 512K enhanced), Plus or SE, colecovision a ColecoVision (video picks NTSC or PAL), adam a Coleco Adam, alto a Xerox Alto II, ti99-4a a TI-99/4A, and apple2gs an Apple IIgs (model picks its ROM)."
+                "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3, or a Brazilian or Mexican clone), dragon a Dragon (model picks the 32, 64, Tano 64, 200 or 200-E), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), c64 a Commodore 64 (video picks NTSC or PAL), c128 a Commodore 128 (romYear picks its ROMs, display the screen it starts on), altair a MITS Altair 8800, imsai an IMSAI 8080, osi400 an Ohio Scientific Model 400 (model picks the 6502 or 6800), kaypro2 a Kaypro II or 4 (model picks which), bbc a BBC Micro (model picks the Model B or A), atari800 an Atari 800, 400, 1200XL, 600XL, 800XL, 65XE or 130XE (model picks which), atarist an Atari ST, Mega ST, STacy, STE or Mega STE (model picks which, tos its ROM and monitor its screen), lisa an Apple Lisa 2, mac128k, mac512k, macplus and macse a Macintosh 128K, 512K (model picks the 512K or the 512K enhanced), Plus or SE, colecovision a ColecoVision (video picks NTSC or PAL), adam a Coleco Adam, alto a Xerox Alto II or I (model picks which), ti99-4a a TI-99/4A (model picks the 1983 99/4QI or the 1979 99/4; video picks NTSC or, except on the 99/4, PAL), and apple2gs an Apple IIgs (model picks its ROM)."
               },
               "roms": {
                 "type": "string",
@@ -2091,11 +2116,11 @@
                   "The dumps, found as for auto; the launch is refused without them."
                 ],
                 "default": "auto",
-                "description": "PET, VIC-20, 64, the Apple II, II Plus and IIe, the Apple III, the Apple-1, the Color Computer and its clones, the Dragon, the Kaypro II and 4, the Altair 8800's PROMs, the ColecoVision's OS7 (NTSC or PAL), the BBC Micro, the Atari, the Lisa, the Coleco Adam, the TI-99/4A and the TRS-80 Model I, III, 4, 4P, II, 12, 16, 100 and the Tandy 102: whether the ROMs are the chips' dumps (MITS's dbl.bin and mbl.bin for the Altair) or the SDK's build of the same chips, which are byte-identical (the Apple III's archived MAME sets differ at $FFC0-$FFEF, and run without the build's source)."
+                "description": "PET, VIC-20, 64, the Apple II, II Plus and IIe, the Apple III, the Apple-1, the Color Computer and its clones, the Dragon, the Kaypro II and 4, the Altair 8800's PROMs, the ColecoVision's OS7 (NTSC or PAL), the BBC Micro, the Atari, the Lisa, the Coleco Adam, the TI-99/4A (but for the 99/4), the Macintosh Plus and 512K enhanced and the TRS-80 Model I, III, 4, 4P, II, 12, 16, 100 and the Tandy 102: whether the ROMs are the chips' dumps (MITS's dbl.bin and mbl.bin for the Altair) or the SDK's build of the same chips, which are byte-identical (the Apple III's archived MAME sets differ at $FFC0-$FFEF, and run without the build's source)."
               },
               "romDirectory": {
                 "type": "string",
-                "description": "Directory of externally supplied ROM dumps; defaults to RETROCORE_IIE_ROMS for the IIe, RETROCORE_IIPLUS_ROMS for the II Plus, RETROCORE_II_ROMS for the II (for these three, see roms), RETROCORE_APPLE3_ROMS for the Apple III (MAME's apple3 set; see roms), RETROCORE_TRS80_ROMS for the Model I, III, 4, 4P, II, 12 and 16 (the Model III, 4 and II families' dumps are under MAME's names, in the directory or its trs80m3, trs80m4, trs80m4p, trs80m2 or trs80m16 folder; for these, see roms), RETROCORE_APPLE1_ROMS for the Apple-1 (wozmon.bin, with aci.bin and basic.bin where they are there; see roms), RETROCORE_COCO_ROMS for the Color Computer (see roms) and RETROCORE_COCO_CLONE_ROMS for its clones (MAME's set for the model: cp400, mx1600, lzcolor64, cd6809, ms1600 or msm3, in the directory or its folder of that name; see roms), RETROCORE_DRAGON_ROMS for the Dragon (MAME's set for the model: dragon32, dragon64, tanodr64, dragon200 or dragon200e, in the directory or its folder of that name; see roms; with dragon_fdc's ddos10.rom for DragonDOS, else the SDK's build of it, or sdtandy_fdc's sdtandy.rom for SuperDOS), RETROCORE_PET_ROMS for the PET (MAME's pet2001, pet2001n, pet4016 and pet4032b chips, in the directory or its folder for the set), RETROCORE_VIC20_ROMS for the VIC-20 (MAME's vic20 or vic20p chips, 901486-01, 901486-06 or -07 and 901460-03, in the directory or its vic20 or vic20p folder), RETROCORE_C64_ROMS for the 64 (MAME's c64 set, 901226-01, 901227-01, -02 or -03 and 901225-01, in the directory or its c64 folder; for these three, see roms), RETROCORE_C128_ROMS for the 128 (MAME's c128 set, 318018, 318019 and 318020 of the romYear's revisions, 251913-01 and 390059-01, in the directory or its c128 folder; see roms) and RETROCORE_KAYPRO_ROMS for the Kaypro II and 4 (81-149c.u47 or 81-149c.rom for the II, 81-232.u47 or 81-232.rom for the 4, and 81-146.u43 or 81-146a.bin, in the directory or its kayproii or kayproiv folder; see roms), RETROCORE_BBC_ROMS for the BBC Micro and RETROCORE_ATARI_ROMS for the Atari (for these two, see roms). Without dumps the ROMs are assembled from the SDK's sources, which are byte-identical to them; the Color Computer's dumps are under MAME's names (such as bas12.rom, extbas11.rom, coco3.rom and disk11.rom), in the directory or its coco, coco2b, coco3, coco_fdc and coco_rs232 folders (Disk BASIC's, disk10.rom or disk11.rom, and the RS-232 Pak's, deluxe_rs-232_program_pak_1983_26-2226_tandy.rom, are taken from the folder the dumps are looked for in whatever roms says, and otherwise built from DiskBasic.asm and Rs232Pak.asm), and the BBC Micro's too (os12.rom, basic2.rom, dnfs120.rom and saa5050), in the directory or its bbcb, bbc_acorn8271 and saa5050 folders, and the Atari's too (MAME's a800 and a800pal chips, such as co12399b.rom, co12499b.rom and co14599b.rom, or an XL's or XE's a1200xl, a600xl, a800xl, a65xe, a130xe or a800xe set), with the 810's or 1050's firmware in an atari810 or atari1050 folder beside them and Atari BASIC as basic-revc.rom (or -reva or -revb) in the directory or its basic folder. The Altair 8800's PROMs default to RETROCORE_ALTAIR_ROMS, MITS's dbl.bin and mbl.bin; see roms. The Model 100 and Tandy 102 default to RETROCORE_TRS80M100_ROMS, else the cache's trs80m100-roms, and need m100rom.m12 or m102rom.m12 (or m100.bin, m100rom.bin, t102.bin, t102_rom.bin or m102rom.bin) there or in its trs80m100, tandy102 or trs80m100-roms folder; without them, see roms. The Model 400 defaults to RETROCORE_OSI_ROMS, and takes 65A_FE00.bin, 65A_boot_FF00.bin and 68A2.bin from it where they are there, else the SDK's build. The Lisa defaults to RETROCORE_LISA_ROMS, else the cache's lisa-roms/extract, and takes MAME's lisa2, lisa2fdc and lisavideo sets there, in the directory or their own folders; with no folder named and no whole set in the cache, see roms. The Macintosh 128K, 512K, 512K enhanced, Plus and SE default to RETROCORE_MAC_ROMS, else the cache's mac-roms/extract, and need MAME's mac128k set (342-0220-a.u6d and 342-0221-a.u8d), mac512k set (342-0220-b.u6d and 342-0221-b.u8d), mac512ke or macplus set (each 342-0341-c.u6d and 342-0342-b.u8d), or macse set (macse.rom and 342s0440-b.bin) there or in its own folder; the SDK can't build them yet. The Atari ST defaults to RETROCORE_ATARIST_ROMS, else the cache's atarist-roms/extract, and needs MAME's st set there or in its st folder: tos100.bin, tos102.bin or tos104.bin, as tos says, and keyboard.u1, or for the STE its ste set there or in its ste folder: tos106.bin or tos162.bin, and keyboard.u1; the SDK can't build them yet. The ColecoVision defaults to RETROCORE_COLECO_ROMS, else the cache's coleco-roms/extract folder, and takes OS7 from MAME's 313_10031-4005_73108a.u2 (r72114a_8317.u2 for PAL), there or in its coleco (colecop) folder, or the Adam's os7.u2 there or in its adam folder; with no folder named and none in the cache, the ColecoVision runs the SDK's build of OS7, NTSC or PAL (see roms). The Adam defaults to the same, and needs MAME's adam set there or in its adam folder (os7.u2, SmartWriter's alf @1, @2 and @3 rev 57, eos 6 rev 57 08dd.u22 and master rev a 174b.u6) and adam_kb's keyboard.u2 there or in its adam_kb folder, with adam_ddp's tape rev a 8865.u24 there or in its adam_ddp folder for the Digital Data Pack drive and adam_fdc's adam disk u10 ad 31 rev a 09-27-84.u10 there or in its adam_fdc folder for the disk drives and adam_prn's printer.u2 there or in its adam_prn folder for the printer; with no folder named and none in the cache, the Adam runs the SDK's build of every chip (see roms). The TI-99/4A defaults to RETROCORE_TI99_ROMS, else the cache's ti99-roms/extract, for MAME's ti99_4a set there or in its ti99_4a folder: 994a_rom_hb.u610, 994a_rom_lb.u611 and 994a_grom0.u500-994a_grom2.u502 (with no folder named and none in the cache, the SDK's build of them; see roms), with ti99_fdc's fdc_dsr.u26 and fdc_dsr.u27 there or in its ti99_fdc or ti99_4a folder for the disk controller, or else the SDK's build of them, and ti99_rs232's rs232pio_dsr.u1 there or in its ti99_rs232 or ti99_4a folder for the RS232 card, or else the SDK's build of it, and ti99_speech's cd2325a.u2a and cd2326a.u2b there or in its ti99_speech or ti99_4a folder for the Speech Synthesizer. The Apple IIgs defaults to RETROCORE_IIGS_ROMS, else the cache's apple2gs-roms/extract, and needs the model's set there or in its folder: apple2gsr1 for ROM 01 (342-0077-b, 341s0345.bin and 344s0047.bin), apple2gs for ROM 03 (341-0728, 341-0748, 341s0632-2.bin and 344s0047.bin) or apple2gsr0 for ROM 00 (342-0077-a, 341s0345.bin and 344s0047.bin); the SDK can't build them yet (see roms)."
+                "description": "Directory of externally supplied ROM dumps; defaults to RETROCORE_IIE_ROMS for the IIe, RETROCORE_IIPLUS_ROMS for the II Plus, RETROCORE_II_ROMS for the II (for these three, see roms), RETROCORE_APPLE3_ROMS for the Apple III (MAME's apple3 set; see roms), RETROCORE_TRS80_ROMS for the Model I, III, 4, 4P, II, 12 and 16 (the Model III, 4 and II families' dumps are under MAME's names, in the directory or its trs80m3, trs80m4, trs80m4p, trs80m2 or trs80m16 folder; for these, see roms), RETROCORE_APPLE1_ROMS for the Apple-1 (wozmon.bin, with aci.bin and basic.bin where they are there; see roms), RETROCORE_COCO_ROMS for the Color Computer (see roms) and RETROCORE_COCO_CLONE_ROMS for its clones (MAME's set for the model: cp400, mx1600, lzcolor64, cd6809, ms1600 or msm3, in the directory or its folder of that name; see roms), RETROCORE_DRAGON_ROMS for the Dragon (MAME's set for the model: dragon32, dragon64, tanodr64, dragon200 or dragon200e, in the directory or its folder of that name; see roms; with dragon_fdc's ddos10.rom for DragonDOS, else the SDK's build of it, or sdtandy_fdc's sdtandy.rom for SuperDOS), RETROCORE_PET_ROMS for the PET (MAME's pet2001, pet2001n, pet4016 and pet4032b chips, in the directory or its folder for the set), RETROCORE_VIC20_ROMS for the VIC-20 (MAME's vic20 or vic20p chips, 901486-01, 901486-06 or -07 and 901460-03, in the directory or its vic20 or vic20p folder), RETROCORE_C64_ROMS for the 64 (MAME's c64 set, 901226-01, 901227-01, -02 or -03 and 901225-01, in the directory or its c64 folder; for these three, see roms), RETROCORE_C128_ROMS for the 128 (MAME's c128 set, 318018, 318019 and 318020 of the romYear's revisions, 251913-01 and 390059-01, in the directory or its c128 folder; see roms) and RETROCORE_KAYPRO_ROMS for the Kaypro II and 4 (81-149c.u47 or 81-149c.rom for the II, 81-232.u47 or 81-232.rom for the 4, and 81-146.u43 or 81-146a.bin, in the directory or its kayproii or kayproiv folder; see roms), RETROCORE_BBC_ROMS for the BBC Micro and RETROCORE_ATARI_ROMS for the Atari (for these two, see roms). Without dumps the ROMs are assembled from the SDK's sources, which are byte-identical to them; the Color Computer's dumps are under MAME's names (such as bas12.rom, extbas11.rom, coco3.rom and disk11.rom), in the directory or its coco, coco2b, coco3, coco_fdc and coco_rs232 folders (Disk BASIC's, disk10.rom or disk11.rom, and the RS-232 Pak's, deluxe_rs-232_program_pak_1983_26-2226_tandy.rom, are taken from the folder the dumps are looked for in whatever roms says, and otherwise built from DiskBasic.asm and Rs232Pak.asm), and the BBC Micro's too (os12.rom, basic2.rom, dnfs120.rom and saa5050), in the directory or its bbcb, bbc_acorn8271 and saa5050 folders, and the Atari's too (MAME's a800 and a800pal chips, such as co12399b.rom, co12499b.rom and co14599b.rom, or an XL's or XE's a1200xl, a600xl, a800xl, a65xe, a130xe or a800xe set), with the 810's or 1050's firmware in an atari810 or atari1050 folder beside them and Atari BASIC as basic-revc.rom (or -reva or -revb) in the directory or its basic folder. The Altair 8800's PROMs default to RETROCORE_ALTAIR_ROMS, MITS's dbl.bin and mbl.bin; see roms. The Model 100 and Tandy 102 default to RETROCORE_TRS80M100_ROMS, else the cache's trs80m100-roms, and need m100rom.m12 or m102rom.m12 (or m100.bin, m100rom.bin, t102.bin, t102_rom.bin or m102rom.bin) there or in its trs80m100, tandy102 or trs80m100-roms folder; without them, see roms. The Model 400 defaults to RETROCORE_OSI_ROMS, and takes 65A_FE00.bin, 65A_boot_FF00.bin and 68A2.bin from it where they are there, else the SDK's build. The Lisa defaults to RETROCORE_LISA_ROMS, else the cache's lisa-roms/extract, and takes MAME's lisa2, lisa2fdc and lisavideo sets there, in the directory or their own folders; with no folder named and no whole set in the cache, see roms. The Macintosh 128K, 512K, 512K enhanced, Plus and SE default to RETROCORE_MAC_ROMS, else the cache's mac-roms/extract, for MAME's mac128k set (342-0220-a.u6d and 342-0221-a.u8d), mac512k set (342-0220-b.u6d and 342-0221-b.u8d), mac512ke or macplus set (each 342-0341-c.u6d and 342-0342-b.u8d), or macse set (macse.rom and 342s0440-b.bin) there or in its own folder; the SDK builds only the Plus's and the 512K enhanced's (see roms). The Atari ST defaults to RETROCORE_ATARIST_ROMS, else the cache's atarist-roms/extract, and needs MAME's st set there or in its st folder: tos100.bin, tos102.bin or tos104.bin, as tos says, and keyboard.u1, or for the STE its ste set there or in its ste folder: tos106.bin or tos162.bin, and keyboard.u1, or for the Mega STE its megaste set there or in its megaste folder: tos206.bin, or 2.05's two chips, and keyboard.u1; the SDK builds the keyboard's where there is no dump, but can't build TOS. The ColecoVision defaults to RETROCORE_COLECO_ROMS, else the cache's coleco-roms/extract folder, and takes OS7 from MAME's 313_10031-4005_73108a.u2 (r72114a_8317.u2 for PAL), there or in its coleco (colecop) folder, or the Adam's os7.u2 there or in its adam folder; with no folder named and none in the cache, the ColecoVision runs the SDK's build of OS7, NTSC or PAL (see roms). The Adam defaults to the same, and needs MAME's adam set there or in its adam folder (os7.u2, SmartWriter's alf @1, @2 and @3 rev 57, eos 6 rev 57 08dd.u22 and master rev a 174b.u6) and adam_kb's keyboard.u2 there or in its adam_kb folder, with adam_ddp's tape rev a 8865.u24 there or in its adam_ddp folder for the Digital Data Pack drive and adam_fdc's adam disk u10 ad 31 rev a 09-27-84.u10 there or in its adam_fdc folder for the disk drives and adam_prn's printer.u2 there or in its adam_prn folder for the printer; with no folder named and none in the cache, the Adam runs the SDK's build of every chip (see roms). The TI-99/4A defaults to RETROCORE_TI99_ROMS, else the cache's ti99-roms/extract, for MAME's ti99_4a set there or in its ti99_4a folder: 994a_rom_hb.u610, 994a_rom_lb.u611 and 994a_grom0.u500-994a_grom2.u502 (with no folder named and none in the cache, the SDK's build of them; see roms), or for model 99-4 its ti99_4 set there or in its ti99_4 folder (994_rom_hb.u610, 994_rom_lb.u611 and 994_grom0.u500-994_grom2.u502, which the SDK doesn't build), with ti99_fdc's fdc_dsr.u26 and fdc_dsr.u27 there or in its ti99_fdc or ti99_4a folder for the disk controller, or else the SDK's build of them, and ti99_rs232's rs232pio_dsr.u1 there or in its ti99_rs232 or ti99_4a folder for the RS232 card, or else the SDK's build of it, and ti99_speech's cd2325a.u2a and cd2326a.u2b there or in its ti99_speech or ti99_4a folder for the Speech Synthesizer, and ti99_pcode's ten chips there or in its ti99_pcode or ti99_4a folder for the P-Code card. The Apple IIgs defaults to RETROCORE_IIGS_ROMS, else the cache's apple2gs-roms/extract, and needs the model's set there or in its folder: apple2gsr1 for ROM 01 (342-0077-b, 341s0345.bin and 344s0047.bin), apple2gs for ROM 03 (341-0728, 341-0748, 341s0632-2.bin and 344s0047.bin) or apple2gsr0 for ROM 00 (342-0077-a, 341s0345.bin and 344s0047.bin); the SDK can't build them yet (see roms)."
               },
               "highRam": {
                 "type": "boolean",
@@ -2165,7 +2190,7 @@
               },
               "time": {
                 "type": "string",
-                "description": "Model 100 and Tandy 102: the clock's time to start at, as an ISO 8601 date and time; the host's by default. A cold start clears the date, as the ROM does. Lisa: the same, with the year moved by twelve years at a time into 1983-1994, which keeps leap years (but for a century year that isn't one). Apple IIgs: the clock's time to start at; the host's by default. Macintosh and Atari Mega ST: the clock's, as an ISO 8601 date and time too; the host's by default."
+                "description": "Model 100 and Tandy 102: the clock's time to start at, as an ISO 8601 date and time; the host's by default. A cold start clears the date, as the ROM does. Lisa: the same, with the year moved by twelve years at a time into 1983-1994, which keeps leap years (but for a century year that isn't one). Apple IIgs: the clock's time to start at; the host's by default. Macintosh and Atari Mega ST, STacy and Mega STE: the clock's, as an ISO 8601 date and time too; the host's by default."
               },
               "revision": {
                 "enum": [
@@ -2182,7 +2207,7 @@
               },
               "ramKilobytes": {
                 "type": "number",
-                "description": "Model I: RAM in kilobytes, 4-48; defaults to 48 with the Expansion Interface, else 16 (4 for Level I). Apple II and II Plus: 16, 32 or 48 (the default) on the board. Apple III: 128, 256 (the default) or 512. Apple-1: 4 (the default), 8, 16 or 32 from $0000. Color Computer 1 and 2: 4, 16, 32 or 64 (16 on a CoCo 1, 64 on a CoCo 2); CoCo 3: 128 (the default) or 512; its clones: 64, or 16 on the CP 400 and CD-6809, and the Micro-SEP Model 3 as the CoCo 3. Dragon 32: 32 (the default) or 64; the other Dragons have 64. Model III: 16, 32 or 48 (the default). Model 4 and 4P: 64 or 128 (the default). Model II, 12 and 16: 32 to 512 in 32K banks, 64 by default. Altair 8800 and IMSAI 8080: 1 to 64 from $0000, 64 by default. Macintosh Plus and SE: 1024 (the default), 2048, 2560 or 4096. Atari ST: 512, 1024 (the default), 2048 or 4096; Mega ST: 2048 (the default) or 4096; STE: as the ST. PET: 4, 8, 16 or 32; 8 by default, or 32 on a 4032 (16 is the 4016). Atari 800 and 400: 8 to 48 in steps of 8; 48 on the 800 and 16 on the 400 by default; the 600XL 16 (the default) or 64. Model 100 and Tandy 102: 8, 16, 24 or 32 (the default), filled down from $FFFF. Apple IIgs: the logic board's 256 (1152 with rom03), and a memory expansion card's 64 KB banks up to 4096 more, which is the default. The VIC-20's is ramExpansion."
+                "description": "Model I: RAM in kilobytes, 4-48; defaults to 48 with the Expansion Interface, else 16 (4 for Level I). Apple II and II Plus: 16, 32 or 48 (the default) on the board. Apple III: 128, 256 (the default) or 512. Apple-1: 4 (the default), 8, 16 or 32 from $0000. Color Computer 1 and 2: 4, 16, 32 or 64 (16 on a CoCo 1, 64 on a CoCo 2); CoCo 3: 128 (the default) or 512; its clones: 64, or 16 on the CP 400 and CD-6809, and the Micro-SEP Model 3 as the CoCo 3. Dragon 32: 32 (the default) or 64; the other Dragons have 64. Model III: 16, 32 or 48 (the default). Model 4 and 4P: 64 or 128 (the default). Model II, 12 and 16: 32 to 512 in 32K banks, 64 by default. Altair 8800 and IMSAI 8080: 1 to 64 from $0000, 64 by default. Macintosh Plus and SE: 1024 (the default), 2048, 2560 or 4096. Atari ST: 512, 1024 (the default), 2048 or 4096; Mega ST: 2048 (the default) or 4096; STacy: 1024 (the default), 2048 or 4096; STE: as the ST; Mega STE: 1024, 2048 (the default) or 4096. PET: 4, 8, 16 or 32; 8 by default, or 32 on a 4032 (16 is the 4016). Atari 800 and 400: 8 to 48 in steps of 8; 48 on the 800 and 16 on the 400 by default; the 600XL 16 (the default) or 64. Model 100 and Tandy 102: 8, 16, 24 or 32 (the default), filled down from $FFFF. Apple IIgs: the logic board's 256 (1152 with rom03), and a memory expansion card's 64 KB banks up to 4096 more, which is the default. The VIC-20's is ramExpansion."
               },
               "ramExpansion": {
                 "enum": [
@@ -2227,7 +2252,7 @@
                   9600
                 ],
                 "default": 9600,
-                "description": "Altair 8800: the terminal's baud rate, on the 88-2SIO and the 88-SIO, one of 110, 150, 300, 600, 1200, 2400, 4800 or 9600, which sets how fast characters reach the terminal and keys reach the program. IMSAI 8080: the same for the SIO 2, which has 75 baud too. Model 400: the ACIA's, from its 555 timer, any rate from 1 to 9600."
+                "description": "Altair 8800: the terminal's baud rate, on the 88-2SIO and the 88-SIO, one of 110, 150, 300, 600, 1200, 2400, 4800 or 9600, which sets how fast characters reach the terminal and keys reach the program. IMSAI 8080: the same for the SIO 2, which has 75 baud too, and the MIO's serial port. Model 400: the ACIA's, from its 555 timer, any rate from 1 to 9600."
               },
               "console": {
                 "type": "string",
@@ -2270,6 +2295,81 @@
                 "type": "boolean",
                 "description": "BBC Micro Model B: the Intel 8271 disk interface, with DNFS 1.20 in paged ROM socket 0. On by default; off, the Model B has tapes only and PAGE is &E00."
               },
+              "memoryProtection": {
+                "type": "boolean",
+                "default": false,
+                "description": "IMSAI 8080: the RAM is on RAM 4A boards, whose 1 KB blocks a program protects from writes through port $FE."
+              },
+              "priorityInterrupts": {
+                "type": "boolean",
+                "default": false,
+                "description": "IMSAI 8080: the PIC-8 at port $F7, which takes the boards' interrupts to the CPU by priority and has an interval clock. Without it nothing here interrupts the CPU."
+              },
+              "interruptLevels": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "memoryProtection": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 7,
+                    "default": 7,
+                    "description": "A write to a protected block, with memoryProtection."
+                  },
+                  "interval": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 7,
+                    "default": 6,
+                    "description": "The PIC-8's clock."
+                  },
+                  "serialA": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 7,
+                    "default": 5,
+                    "description": "The SIO 2's channel A, which has the terminal."
+                  },
+                  "serialB": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 7,
+                    "default": 4,
+                    "description": "The SIO 2's channel B."
+                  }
+                },
+                "description": "IMSAI 8080 with priorityInterrupts: the level, 0 to 7, that the boards' jumpers give each interrupt. The highest comes first, and level n restarts the CPU at n times 8."
+              },
+              "clockIntervals": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "enum": [0.1, 0.2, 1, 2, 10, 20, 100, 200, 1000]
+                },
+                "default": [1, 10, 100],
+                "description": "IMSAI 8080 with priorityInterrupts: the intervals, in milliseconds, that bits 4, 5 and 6 of port $F7 start."
+              },
+              "mio": {
+                "enum": ["none", "second", "terminal"],
+                "enumDescriptions": [
+                  "No MIO.",
+                  "At ports $40-$43 beside the SIO 2, as the board manual's test programs expect it.",
+                  "At ports $00-$03 in place of the SIO 2, with the terminal on its serial port, as 9K BASIC expects it."
+                ],
+                "default": "none",
+                "description": "IMSAI 8080: the MIO board, with a cassette interface, two parallel ports and a serial port."
+              },
+              "cassetteBitRate": {
+                "enum": [800, 1500, 1689, 2400, 4800],
+                "default": 1500,
+                "description": "IMSAI 8080 with mio: the bits a second that the MIO's jumpers give the cassette. 1500 is Tarbell's standard."
+              },
+              "linePrinter": {
+                "type": "boolean",
+                "default": false,
+                "description": "IMSAI 8080: the LIF line printer interface at port $F6. Its output is held until Retro Devices' Record names a file."
+              },
               "floppyFirmware": {
                 "type": "string",
                 "description": "IMSAI 8080: a 2 KB file with the FIF floppy system's firmware, its two EPROMs one after the other, in place of the SDK's build of it (Fifware.asm)."
@@ -2283,15 +2383,19 @@
                   {
                     "enum": [
                       "diskII",
-                      "blockController"
+                      "blockController",
+                      "corcomp",
+                      "myarc"
                     ],
                     "enumDescriptions": [
                       "Apple II: the Disk II in slot 6, the default for WOZ and DOS-order images, and with diskBootRom.",
-                      "Apple II: the Retrocore Block Controller in slot 7, the default for .po, .hdv and .2mg images; with no diskImage and no dos, it goes in empty. Apple IIgs: the same card, for a diskImage of any size, or empty."
+                      "Apple II: the Retrocore Block Controller in slot 7, the default for .po, .hdv and .2mg images; with no diskImage and no dos, it goes in empty. Apple IIgs: the same card, for a diskImage of any size, or empty.",
+                      "TI-99/4A: CorComp's double-density disk controller card, with four drives. Its ROM is MAME's ti99_ccdcc set (ccdcc_v89.u3 and ccdcc_v89.u4) or ti99_ccfdc set (ccfdc_v89mg.u1 and ccfdc_v89mg.u2), in romDirectory's folder or its ti99_ccdcc, ti99_ccfdc or ti99_4a folder; the SDK has no build of it.",
+                      "TI-99/4A: Myarc's DDCC-1 double-density disk controller card, with four drives. Its ROM is MAME's ti99_ddcc1 set (ddcc1.u3), in romDirectory's folder or its ti99_ddcc1 or ti99_4a folder; the SDK has no build of it."
                     ]
                   }
                 ],
-                "description": "Model I: true or false, whether the Expansion Interface has its disk controller (on by default when disks are given). Color Computer: true or false, whether the disk controller cartridge is in the slot (on by default when disks are given). Apple II: diskII or blockController, where diskImage goes (the Disk II in slot 6, or the Retrocore Block Controller in slot 7 for .po, .hdv and .2mg images); with no diskImage and no dos, that controller goes in empty. Apple IIgs: blockController puts the Retrocore Block Controller in slot 7 for a diskImage of any size, or empty with none; left out, only a diskImage larger than a floppy disk goes there. TI-99/4A: true or false, whether the expansion box has TI's disk controller card (on by default when disks are given)."
+                "description": "Model I: true or false, whether the Expansion Interface has its disk controller (on by default when disks are given). Color Computer: true or false, whether the disk controller cartridge is in the slot (on by default when disks are given). Apple II: diskII or blockController, where diskImage goes (the Disk II in slot 6, or the Retrocore Block Controller in slot 7 for .po, .hdv and .2mg images); with no diskImage and no dos, that controller goes in empty. Apple IIgs: blockController puts the Retrocore Block Controller in slot 7 for a diskImage of any size, or empty with none; left out, only a diskImage larger than a floppy disk goes there. TI-99/4A: true or false, whether the expansion box has TI's disk controller card (on by default when disks are given), or corcomp or myarc for CorComp's or Myarc's double-density card."
               },
               "lowercase": {
                 "type": "boolean",
@@ -2325,7 +2429,7 @@
               },
               "cassette": {
                 "type": "string",
-                "description": "Model I, Model III and 4: a .cas tape to play (500 baud on a Model III or 4). Color Computer and Dragon: a .cas tape, or a .wav recording, which plays as sound through the cassette input. Apple-1: a .wav tape, which plays from the start of the session. Altair 8800: a .tap tape of bytes for the 88-ACR, which plays at 300 baud from the start of the session. BBC Micro: a .uef tape, or any file with a .inf file beside it, which goes on a tape as the MOS saves files. Atari: a .cas tape or a .wav recording for the 410, or an .xex, which goes on a boot tape. Model 100 and Tandy 102: a .wav tape, or a .ba, .do or .co file, which goes on tape as the ROM saves it; it plays when the ROM runs the motor (CLOAD for .ba, OPEN \"CAS:\" for .do, CLOADM for .co). VIC-20, 64 and 128: a .tap, .wav, .prg or .t64 tape in the Datasette, with PLAY down. The PET's and the TI-99/4A's are cassette1 and cassette2."
+                "description": "Model I, Model III and 4: a .cas tape to play (500 baud on a Model III or 4). Color Computer and Dragon: a .cas tape, or a .wav recording, which plays as sound through the cassette input. Apple-1: a .wav tape, which plays from the start of the session. Altair 8800: a .tap tape of bytes for the 88-ACR, which plays at 300 baud from the start of the session. IMSAI 8080: a .tap tape of bytes for the MIO (mio), which plays once a program reads it. BBC Micro: a .uef tape, or any file with a .inf file beside it, which goes on a tape as the MOS saves files. Atari: a .cas tape or a .wav recording for the 410, or an .xex, which goes on a boot tape. Model 100 and Tandy 102: a .wav tape, or a .ba, .do or .co file, which goes on tape as the ROM saves it; it plays when the ROM runs the motor (CLOAD for .ba, OPEN \"CAS:\" for .do, CLOADM for .co). VIC-20, 64 and 128: a .tap, .wav, .prg or .t64 tape in the Datasette, with PLAY down. The PET's and the TI-99/4A's are cassette1 and cassette2."
               },
               "dataPack1": {
                 "type": "string",
@@ -2336,19 +2440,35 @@
                 "description": "Coleco Adam: a .ddp Digital Data Pack image in the second Data Pack drive."
               },
               "memoryExpansion": {
-                "type": "boolean",
+                "enum": [
+                  false,
+                  true,
+                  "16-bit",
+                  "ams-128k",
+                  "ams-256k",
+                  "ams-512k",
+                  "ams-1m",
+                  "foundation-128k",
+                  "myarc-128k",
+                  "myarc-512k"
+                ],
                 "default": false,
-                "description": "TI-99/4A: the Peripheral Expansion System with its 32K memory expansion card, at >2000->3FFF and >A000->FFFF. A program then loads within >A000->FFFF rather than into the scratchpad."
+                "description": "TI-99/4A: true for the Peripheral Expansion System with its 32K memory expansion card, at >2000->3FFF and >A000->FFFF; 16-bit for a console modified to hold the 32K itself, at the same addresses on its 16-bit bus, without wait states; or another memory card in the box, whose 32K a program switches: the Super AMS card (ams-128k to ams-1m, CRU >1E00, 4K pages), Foundation's 128K (foundation-128k, CRU >1E00, 32K banks) or Myarc's (myarc-128k and myarc-512k, CRU >1000, 32K banks), without the banked cards' DSR ROMs. A program then loads within >A000->FFFF rather than into the scratchpad."
               },
               "rs232Card": {
                 "type": "boolean",
                 "default": false,
                 "description": "TI-99/4A: TI's RS232 card in the Peripheral Expansion System, at CRU >1300: two TMS 9902 serial ports, RS232/1 and RS232/2, and a parallel port. What a port sends goes to the file Record names in Retro Devices. Its ROM is MAME's ti99_rs232 set (rs232pio_dsr.u1), in romDirectory's folder or its ti99_rs232 or ti99_4a folder, or without it the SDK's build, which roms dumps refuses."
               },
+              "pcodeCard": {
+                "type": "boolean",
+                "default": false,
+                "description": "TI-99/4A: TI's P-Code card in the Peripheral Expansion System, at CRU >1F00, with the 32K memory expansion it needs: the console starts the UCSD p-System in its ROMs and GROMs at power-up. Needs MAME's ti99_pcode set in romDirectory's folder or its ti99_pcode or ti99_4a folder, with roms as sdk if the 99/4A's set isn't there too."
+              },
               "speech": {
                 "type": "boolean",
                 "default": false,
-                "description": "TI-99/4A: the Solid State Speech Synthesizer on the console's I/O port, a TMS 5220 reading its vocabulary from two TMS 6100 speech ROMs, with the expansion box, if any, behind it. Needs MAME's ti99_speech set (cd2325a.u2a and cd2326a.u2b) in romDirectory's folder or its ti99_speech or ti99_4a folder, with roms as sdk if the console's set isn't there too."
+                "description": "TI-99/4A: the Solid State Speech Synthesizer on the console's I/O port, a TMS 5220 reading its vocabulary from two TMS 6100 speech ROMs, with the expansion box, if any, behind it. Needs MAME's ti99_speech set (cd2325a.u2a and cd2326a.u2b) in romDirectory's folder or its ti99_speech or ti99_4a folder, with roms as sdk if the 99/4A's set isn't there too."
               },
               "memoryExpander": {
                 "type": "boolean",
@@ -2376,7 +2496,7 @@
               "fastCassette": {
                 "type": "boolean",
                 "default": true,
-                "description": "Model I, Color Computer, Dragon, PET, VIC-20, BBC Micro and Atari: run as fast as possible while the cassette motor runs, so tapes load and save quickly. Apple-1 and Altair 8800: the same while a tape plays or records; Model 100: while the motor moves a tape that plays or records. The machine's own timing is unchanged."
+                "description": "Model I, Color Computer, Dragon, PET, VIC-20, BBC Micro and Atari: run as fast as possible while the cassette motor runs, so tapes load and save quickly. Apple-1 and Altair 8800: the same while a tape plays or records; IMSAI 8080: while a program reads or records the tape; Model 100: while the motor moves a tape that plays or records. The machine's own timing is unchanged."
               },
               "disks": {
                 "type": "array",
@@ -2387,7 +2507,7 @@
                   ]
                 },
                 "maxItems": 16,
-                "description": "Model I, III, 4 and 4P: JV1, JV3, DMK, IMD, Teledisk (.td0) or Applesauce A2R flux (.a2r) images for drives 0-3, chosen by extension or, for .dsk, by contents. Model II, 12 and 16: IMD, DMK, JV3, Teledisk or A2R images of 8-inch disks. A Teledisk or A2R image is read only, and a changed one saves as another format. Apple III: DOS- or ProDOS-order (.po) or WOZ images for .D1, the built-in drive, then .D2-.D4. Color Computer: JVC (.dsk) images for drives 0-3, which put the disk controller in the slot. Dragon: VDK, JVC (.dsk) or DMK images for drives 1-4, which put the disk controller in the cartridge port. PET: .d64, .d67 or .g64 images for the first disk unit's drive 0, its drive 1, then the next unit's; without diskUnits, as many units as they need, from device 8. VIC-20 and 64: .d64 or .g64 images for the drives in diskUnits' order; without diskUnits, as many drives as they need, from device 8. 128: the same, with .d71 and .g71 images for a 1571. Kaypro II and 4: IMG, DSK, IMD or DMK images of double-density 5.25-inch disks, single-sided or on the 4 double-sided too, for drive A, then B. BBC Micro: SSD or DSD images for drives 0 and 1; a DSD's second side is drive 2 or 3. Atari: ATR, XFD or ATX images for D1:-D4:; an .xex boots from a disk built for it. Altair 8800: SIMH .dsk images of 8-inch disks (77 tracks of 32 137-byte sectors) for the 88-DCDD's drives 0-3, which fit the controller and the DBL PROM and boot drive 0. IMSAI 8080: .dsk or .img images of 8-inch single-density disks (77 tracks of 26 128-byte sectors), IMD, DMK or Teledisk images for the FIF's drives 0-3, which fit the FIF and boot drive 0. Lisa: one DiskCopy 4.2 image of a 400K disk (TOSEC's .image files). Macintosh: DiskCopy 4.2 images (.dc42 or .image) or raw ones (.img or .dsk) of 400K disks, on the 512K enhanced, the Plus and the SE of 800K ones too, for the internal drive, then the external one, which a second entry plugs in, then the SE's second internal one, which a third entry puts in. Atari ST: .st, .msa, DMK or IMD images for drives A and B; with none in A, TOS takes most of a minute to reach the desktop. Coleco Adam: .dsk (160K, or 320K, whose second side a drive doesn't read), IMD or DMK images for the first and second disk drives; EOS boots a disk in either drive, when the other is empty, as the machine starts without a cartridge (CP/M 2.2's disk boots CP/M); each saves back to its image. Needs MAME's adam_fdc set beside the Adam's dumps, or the SDK's build. Alto: Diablo pack images (.dsk, as ContrAlto and Salto write them; .dsk44 too for a Model 44) for drives 0 and 1, a Model 44's removable and fixed packs; the boot reads drive 0. Save writes each back to its image. TI-99/4A: sector dumps (.dsk, 90K or 180K, TI's sector order) or DMK images for DSK1-DSK3, which put the disk controller card in the expansion box. Apple IIgs: 5.25-inch disks (.dsk, .do, .po or .woz) for the disk port's two 5.25-inch drives, slot 6."
+                "description": "Model I, III, 4 and 4P: JV1, JV3, DMK, IMD, Teledisk (.td0) or Applesauce A2R flux (.a2r) images for drives 0-3, chosen by extension or, for .dsk, by contents. Model II, 12 and 16: IMD, DMK, JV3, Teledisk or A2R images of 8-inch disks. A Teledisk or A2R image is read only, and a changed one saves as another format. Apple III: DOS- or ProDOS-order (.po) or WOZ images for .D1, the built-in drive, then .D2-.D4. Color Computer: JVC (.dsk) images for drives 0-3, which put the disk controller in the slot. Dragon: VDK, JVC (.dsk) or DMK images for drives 1-4, which put the disk controller in the cartridge port. PET: .d64, .d67 or .g64 images for the first disk unit's drive 0, its drive 1, then the next unit's; without diskUnits, as many units as they need, from device 8. VIC-20 and 64: .d64 or .g64 images for the drives in diskUnits' order; without diskUnits, as many drives as they need, from device 8. 128: the same, with .d71 and .g71 images for a 1571. Kaypro II and 4: IMG, DSK, IMD or DMK images of double-density 5.25-inch disks, single-sided or on the 4 double-sided too, for drive A, then B. BBC Micro: SSD or DSD images for drives 0 and 1; a DSD's second side is drive 2 or 3. Atari: ATR, XFD or ATX images for D1:-D4:; an .xex boots from a disk built for it. Altair 8800: SIMH .dsk images of 8-inch disks (77 tracks of 32 137-byte sectors) for the 88-DCDD's drives 0-3, which fit the controller and the DBL PROM and boot drive 0. IMSAI 8080: .dsk or .img images of 8-inch single-density disks (77 tracks of 26 128-byte sectors), IMD, DMK or Teledisk images for the FIF's drives 0-3, which fit the FIF and boot drive 0. Lisa: one DiskCopy 4.2 image of a 400K disk (TOSEC's .image files). Macintosh: DiskCopy 4.2 images (.dc42 or .image) or raw ones (.img or .dsk) of 400K disks, on the 512K enhanced, the Plus and the SE of 800K ones too, for the internal drive, then the external one, which a second entry plugs in, then the SE's second internal one, which a third entry puts in. Atari ST: .st, .msa, DMK or IMD images for drives A and B; with none in A, TOS takes most of a minute to reach the desktop. Coleco Adam: .dsk (160K, or 320K, whose second side a drive doesn't read), IMD or DMK images for the first and second disk drives; EOS boots a disk in either drive, when the other is empty, as the machine starts without a cartridge (CP/M 2.2's disk boots CP/M); each saves back to its image. Needs MAME's adam_fdc set beside the Adam's dumps, or the SDK's build. Alto: Diablo pack images (.dsk, as ContrAlto and Salto write them; .dsk44 too for a Model 44) for drives 0 and 1, a Model 44's removable and fixed packs; the boot reads drive 0. Save writes each back to its image. TI-99/4A: sector dumps (.dsk, TI's sector order: 90K or 180K, up to 360K in double density, or an 80-track disk's, past whose track 39 these cards' ROMs don't reach) or DMK images for DSK1-DSK3, which put the disk controller card in the expansion box, or for DSK1-DSK4 with a diskController of corcomp or myarc, which read double density. Apple IIgs: 5.25-inch disks (.dsk, .do, .po or .woz) for the disk port's two 5.25-inch drives, slot 6."
               },
               "diskUnits": {
                 "type": "array",
@@ -2437,11 +2557,11 @@
               },
               "bootSeconds": {
                 "type": "number",
-                "description": "Model I, III, 4 and Color Computer: emulated seconds the ROM runs before a program loads, to set up its RAM; defaults to 1 on a Model I, III or 4 and 2 on a Color Computer or an Atari when loading a program. Model 100 and Tandy 102: 3 when loading a program, else 0. PET: 3 when loading a program; VIC-20: 4, as its RAM test takes over two seconds with 32K; 64: 4, as its RAM test takes about two; 128: 4. Model II and Kaypro II and 4: 0 by default. Macintosh: 5 when loading a program, as the ROM tests memory first, or on the Plus 13, 21, 25 or 37 with 1, 2, 2.5 or 4 MB, on the SE 10, 15, 17.5 or 25, on the 512K enhanced 9, else 0. Atari ST: 5 to 6 when loading a program with a disk in drive A, and 60 with none, as TOS then keeps trying the drive, or on the STE about 15 and 43, else 0. Model 400: 0.05 when loading a program, so the monitor has set up the ACIA, else 0. Apple IIgs: 2 when loading a program, else 0, so the firmware has set up its memory. Apple II project launches: 0.25 by default, so the Monitor is set up for a bare program."
+                "description": "Model I, III, 4 and Color Computer: emulated seconds the ROM runs before a program loads, to set up its RAM; defaults to 1 on a Model I, III or 4 and 2 on a Color Computer or an Atari when loading a program. Model 100 and Tandy 102: 3 when loading a program, else 0. PET: 3 when loading a program; VIC-20: 4, as its RAM test takes over two seconds with 32K; 64: 4, as its RAM test takes about two; 128: 4. Model II and Kaypro II and 4: 0 by default. Macintosh: 5 when loading a program, as the ROM tests memory first, or on the Plus 13, 21, 25 or 37 with 1, 2, 2.5 or 4 MB, on the SE 10, 15, 17.5 or 25, on the 512K enhanced 9, else 0. Atari ST: 5 to 6 when loading a program with a disk in drive A, and 60 with none, as TOS then keeps trying the drive, or on the STE about 15 and 43, or on the Mega STE 12 and 29 (130 with none on TOS 2.05), else 0. Model 400: 0.05 when loading a program, so the monitor has set up the ACIA, else 0. Apple IIgs: 2 when loading a program, else 0, so the firmware has set up its memory. Apple II project launches: 0.25 by default, so the Monitor is set up for a bare program."
               },
               "command": {
                 "type": "string",
-                "description": "Kaypro II and 4: a command typed at CP/M's first prompt, such as DIR or B:STAT, once the machine's disks are in their drives; MBASIC by default with basic."
+                "description": "Kaypro II and 4, Altair and IMSAI: a command typed at CP/M's first prompt, or on an IMSAI the first that stays a second with the disks idle, such as DIR or B:STAT, once the machine's disks are in their drives; on a Kaypro, MBASIC by default with basic."
               },
               "controllers": {
                 "type": "boolean",
@@ -2489,11 +2609,11 @@
                 ],
                 "enumDescriptions": [
                   "No sound, and no cost.",
-                  "The IIe's speaker, in mono. Costs about 2% of emulation speed. On a Color Computer, its sound through the TV: the DAC, cassette and single-bit sound. On a PET, the VIA's CB2, as a speaker on the user port plays it. On a VIC-20, the VIC's three tones and noise, as the TV plays them. On a 64 or 128, the SID. On a BBC Micro, the SN76489. On an Atari, POKEY through the TV, in mono. On an Atari ST, the YM2149, and the STE's sampled sound, in stereo. On a Model 100, its piezo buzzer. On a Kaypro II or 4, its keyboard's bell and key clicks. On a Lisa, the keyboard VIA's CB2 tone at the volume on its PB1-PB3. On a Macintosh, its speaker: the sound buffer's 370 samples a frame. On a ColecoVision or Adam, the SN76489A through the TV. On a TI-99/4A, the SN76489 through the TV. On an Apple IIgs, the speaker and the Ensoniq 5503, in mono.",
+                  "The IIe's speaker, in mono. Costs about 2% of emulation speed. On a Color Computer, its sound through the TV: the DAC, cassette and single-bit sound. On a PET, the VIA's CB2, as a speaker on the user port plays it. On a VIC-20, the VIC's three tones and noise, as the TV plays them. On a 64 or 128, the SID. On a BBC Micro, the SN76489. On an Atari, POKEY through the TV, in mono. On an Atari ST, the YM2149, and the STE's and Mega STE's sampled sound, in stereo. On a Model 100, its piezo buzzer. On a Kaypro II or 4, its keyboard's bell and key clicks. On a Lisa, the keyboard VIA's CB2 tone at the volume on its PB1-PB3. On a Macintosh, its speaker: the sound buffer's 370 samples a frame. On a ColecoVision or Adam, the SN76489A through the TV. On a TI-99/4A, the SN76489 through the TV. On an Apple IIgs, the speaker and the Ensoniq 5503, in mono. On a Xerox Alto with musicHardware, its digital-to-analog converter.",
                   "The speaker and the Mockingboard's two sound chips, in stereo, and the Mockingboard in slot 4 unless mockingboard is false. Slows emulation by about a quarter, because the chips' output is worked out every cycle."
                 ],
                 "default": "speaker",
-                "description": "IIe, Color Computer, Dragon, PET, VIC-20, 64, 128, BBC Micro, Atari, Atari ST, Model 100, Kaypro II and 4, Lisa, Macintosh, ColecoVision, Adam, TI-99/4A and Apple IIgs: what the display panel plays while the machine runs. Sound plays in time only at the machine's real speed (speed 1); the panel's Sound button changes it while debugging."
+                "description": "IIe, Color Computer, Dragon, PET, VIC-20, 64, 128, BBC Micro, Atari, Atari ST, Model 100, Kaypro II and 4, Lisa, Macintosh, ColecoVision, Adam, TI-99/4A, Apple IIgs and Xerox Alto with musicHardware: what the display panel plays while the machine runs. Sound plays in time only at the machine's real speed (speed 1); the panel's Sound button changes it while debugging."
               },
               "mockingboard": {
                 "type": "boolean",
@@ -2623,7 +2743,7 @@
                   "Two Diablo Model 31 drives, each with a removable pack of 203 cylinders.",
                   "One Diablo Model 44, with a removable pack, which is drive 0, and a fixed one, drive 1, of 406 cylinders each."
                 ],
-                "description": "Xerox Alto II: the disk drives. auto by default."
+                "description": "Xerox Alto: the disk drives. auto by default."
               },
               "controlStore": {
                 "type": "string",
@@ -2637,7 +2757,7 @@
                   "ROM0 and 1K of control RAM. A few programs, such as Othello, jump to RAM addresses that the 2K ROM's board takes to ROM1, so they need this.",
                   "ROM0 and 3K of control RAM."
                 ],
-                "description": "Xerox Alto II: the microcode memory. 2kRom by default."
+                "description": "Xerox Alto: the microcode memory. 2kRom by default on the Alto II; the Alto I has only 1kRom."
               },
               "ethernet": {
                 "type": "string",
@@ -2651,13 +2771,33 @@
                   "The board, on a cable with the other Altos running on this computer.",
                   "The board, on a cable that reaches the local network's Altos that say the same, and ContrAlto's: packets are broadcast on UDP port 42424."
                 ],
-                "description": "Xerox Alto II: the Ethernet board and what its cable reaches. none by default."
+                "description": "Xerox Alto: the Ethernet board and what its cable reaches. none by default."
               },
               "hostAddress": {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 254,
-                "description": "Xerox Alto II with ethernet: the board's host address, in decimal. The Altos on a cable each need their own. A random one without it."
+                "description": "Xerox Alto with ethernet: the board's host address, in decimal. The Altos on a cable each need their own. A random one without it."
+              },
+              "tridentDrives": {
+                "type": "integer",
+                "enum": [0, 1, 2, 3, 4, 5, 6, 7, 8],
+                "description": "Xerox Alto: the Trident disk drives, each for a T-80 or T-300 pack; 0 is a machine without the Trident controller. As many as hardDisks has without it. TFU, Xerox's utility for the packs, wants the Ethernet board (ethernet) too."
+              },
+              "bootKeys": {
+                "type": "string",
+                "default": "",
+                "description": "Xerox Alto: the keys held each time it boots, with spaces between them: BS, LF, TOP (the blank key right of BS), MIDDLE (the one right of RETURN) or the character a key but the space bar types without SHIFT. None boots the disk pack in drive 0; BS boots from a server on the ethernet, with ' too (BS ') its Executive; the keys that MoveToKeys gives a file boot that file."
+              },
+              "doverPrinter": {
+                "type": "boolean",
+                "default": false,
+                "description": "Xerox Alto: the Orbit, Xerox's image generator, with a Dover laser printer on it. Its pages are held until Retro Devices' Record names a PDF file."
+              },
+              "musicHardware": {
+                "type": "boolean",
+                "default": false,
+                "description": "Xerox Alto: the digital-to-analog converter and organ keyboard that the Smalltalk-72 music system plays with. That is an Alto I program (model alto1), and wants the Ethernet board (ethernet) too."
               },
               "hardDisks": {
                 "type": "array",
@@ -2668,7 +2808,7 @@
                   ]
                 },
                 "maxItems": 8,
-                "description": "Macintosh Plus and SE, and Atari ST: images of hard disks, by their numbers from 0, their 512-byte blocks alone (.img or .hda). The numbers are SCSI IDs on the Macintosh, up to seven, and controllers' numbers on the ST's hard disk port, up to eight. A null entry leaves its place empty. Without it there is one empty place, number 0. Save writes each back to its image."
+                "description": "Macintosh Plus and SE, and Atari ST: images of hard disks, by their numbers from 0, their 512-byte blocks alone (.img or .hda). The numbers are SCSI IDs on the Macintosh, up to seven, and controllers' numbers on the ST's hard disk port, up to eight. Xerox Alto: Trident packs, T-80 (.dsk80) or T-300 (.dsk300), by drive number, up to eight. A null entry leaves its place empty. Without it there is one empty place, number 0, or on the Alto what tridentDrives says. Save writes each back to its image."
               },
               "serialLines": {
                 "enum": [
@@ -2819,12 +2959,19 @@
                   "6800",
                   "512k",
                   "512ke",
+                  "alto2",
+                  "alto1",
                   "st",
                   "megast",
+                  "stacy",
                   "ste",
+                  "megaste",
                   "rom01",
                   "rom03",
-                  "rom00"
+                  "rom00",
+                  "99-4a",
+                  "99-4qi",
+                  "99-4"
                 ],
                 "enumDescriptions": [
                   "The enhanced Apple IIe: a 65C02, MouseText and the enhanced firmware.",
@@ -2873,16 +3020,23 @@
                   "Model 400: a 6502, OSI's 414A kit, with the 65A serial monitor.",
                   "Model 400: a 6800, OSI's 415A kit, with the 68A serial monitor.",
                   "The Macintosh 512K.",
-                  "The Macintosh 512K enhanced: the Plus's 128K ROM and an 800K floppy drive, on MAME's mac512ke set.",
+                  "The Macintosh 512K enhanced: the Plus's 128K ROM and an 800K floppy drive, on MAME's mac512ke set or the SDK's build of its ROM.",
+                  "The Xerox Alto II XM: 256K words and the control store that controlStore picks.",
+                  "The Xerox Alto I of 1973: its own ROM microcode and memory timing, 64K words, 1K of ROM and 1K of control RAM.",
                   "The Atari 520ST or 1040ST, by its memory.",
                   "The Atari Mega ST: the ST with the blitter, a clock and 2 or 4 MB, on TOS 1.02 or 1.04.",
+                  "The Atari STacy: the portable ST with an LCD panel, a clock and 1, 2 or 4 MB, on TOS 1.04.",
                   "The Atari 520STE or 1040STE, by its memory: 4096 colors, scrolling, sampled sound and the blitter, on TOS 1.06 or 1.62.",
+                  "The Atari Mega STE: the STE at 8 or 16 MHz with a cache, a clock, two more serial ports, high-density drives and 1, 2 or 4 MB, on TOS 2.05 or 2.06.",
                   "Apple IIgs: ROM 01, 1987's, on the logic board with 256 KB.",
                   "Apple IIgs: ROM 03, 1989's, on the logic board with 1,152 KB.",
-                  "Apple IIgs: ROM 00, 1986's first, on the logic board with 256 KB."
+                  "Apple IIgs: ROM 00, 1986's first, on the logic board with 256 KB.",
+                  "The TI-99/4A of 1981.",
+                  "The TI-99/4QI: the TI-99/4A of 1983, whose menu lists no programs in a cartridge's ROM alone.",
+                  "The TI-99/4 of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator, on MAME's ti99_4 set."
                 ],
                 "default": "iie-enhanced",
-                "description": "Apple II: which model of the family. Apple III: iii (when left out) or iiiplus. Color Computer: coco1, coco2 or coco3, or a clone, cp400, mx1600, color64, cd6809, microsep1600 or microsep3. Dragon: dragon64 (the default), dragon32, tano64, dragon200 or dragon200e. PET: pet2001-basic2 (the default), pet2001, pet4032 or pet4032-business. BBC Micro: bbcb or bbca. Atari: atari800 (the default), atari400, atari1200xl, atari600xl, atari800xl, atari65xe or atari130xe. trs80-model3: 3, 4 or 4p. trs80-model2: 2, 12 or 16. trs80-model100: 100 or 102. osi400: 6502 or 6800, 6502 when left out. apple2gs: rom01, rom03 or rom00, rom01 when left out. kaypro2: 2 or 4, 2 when left out. mac512k: 512k or 512ke, 512k when left out; the default shown is the Apple II's."
+                "description": "Apple II: which model of the family. Apple III: iii (when left out) or iiiplus. Color Computer: coco1, coco2 or coco3, or a clone, cp400, mx1600, color64, cd6809, microsep1600 or microsep3. Dragon: dragon64 (the default), dragon32, tano64, dragon200 or dragon200e. PET: pet2001-basic2 (the default), pet2001, pet4032 or pet4032-business. BBC Micro: bbcb or bbca. Atari: atari800 (the default), atari400, atari1200xl, atari600xl, atari800xl, atari65xe or atari130xe. trs80-model3: 3, 4 or 4p. trs80-model2: 2, 12 or 16. trs80-model100: 100 or 102. osi400: 6502 or 6800, 6502 when left out. apple2gs: rom01, rom03 or rom00, rom01 when left out. kaypro2: 2 or 4, 2 when left out. ti99-4a: 99-4a, 99-4qi or 99-4, 99-4a when left out. mac512k: 512k or 512ke, 512k when left out. alto: alto2 or alto1, alto2 when left out; the default shown is the Apple II's."
               },
               "basicRevision": {
                 "enum": [
@@ -2929,11 +3083,11 @@
                   "Model 400 with a 6502: OSI's 65A serial monitor at $FE00, the only one.",
                   "Model 400 with a 6800: OSI's 68A 8K at $FE00, the default.",
                   "Model 400 with a 6800: OSI's 68A2, the same monitor at $FF00.",
-                  "Atari ST: an SC1224 color monitor, for 320x200 and 640x200, the default.",
-                  "Atari ST: an SM124 monochrome monitor, for 640x400."
+                  "Atari ST: an SC1224 color monitor, for 320x200 and 640x200, the default, except on the STacy.",
+                  "Atari ST: an SM124 monochrome monitor, for 640x400, or the STacy's own panel."
                 ],
                 "default": "original",
-                "description": "Apple II: its Monitor ROM. Color Computer 3: the monitor the GIME drives. Atari ST: the monitor plugged in, color by default. Model 400: OSI's monitor PROM, which answers both pages, $FE00 and $FF00, unless the boot PROM takes $FF00, so it supplies the vectors; 65a on the 6502 and 68a on the 6800 when left out, whatever the default shown, which is the Apple II's."
+                "description": "Apple II: its Monitor ROM. Color Computer 3: the monitor the GIME drives. Atari ST: the monitor plugged in, color by default, or on the STacy monochrome, its own panel. Model 400: OSI's monitor PROM, which answers both pages, $FE00 and $FF00, unless the boot PROM takes $FF00, so it supplies the vectors; 65a on the 6502 and 68a on the 6800 when left out, whatever the default shown, which is the Apple II's."
               },
               "tos": {
                 "type": "string",
@@ -2942,9 +3096,11 @@
                   "1.02",
                   "1.04",
                   "1.06",
-                  "1.62"
+                  "1.62",
+                  "2.05",
+                  "2.06"
                 ],
-                "description": "Atari ST: the version of TOS in ROM, the United States one. The ST takes 1.00, 1.02 and 1.04 (the default), the Mega ST the last two, and the STE 1.06 and 1.62 (its default)."
+                "description": "Atari ST: the version of TOS in ROM, the United States one. The ST takes 1.00, 1.02 and 1.04 (the default), the Mega ST the last two, the STacy the last, the STE 1.06 and 1.62 (its default), and the Mega STE 2.05 and 2.06 (its default)."
               },
               "gime": {
                 "enum": [
@@ -3126,7 +3282,7 @@
               },
               "cartridgeRam": {
                 "type": "string",
-                "description": "TI-99/4A: a file that keeps Mini Memory's 4 KB of RAM between sessions, as its battery does. When it exists it loads at the launch; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed (a file that did not exist yet, at the first checkpoint). Only for a cartridge with RAM."
+                "description": "TI-99/4A: a file that keeps the cartridge's RAM between sessions, as its battery does: Mini Memory's 4 KB, SUPER SPACE II's 32 KB or an MBX cartridge's 1 KB. When it exists it loads at the launch; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed (a file that did not exist yet, at the first checkpoint). Only for a cartridge with RAM."
               },
               "cartridgeUltimax": {
                 "type": "boolean",
@@ -3144,7 +3300,7 @@
                     }
                   }
                 ],
-                "description": "Color Computer: a ROM pack image (.ccc or .rom, up to 16 KB) in the cartridge slot; with a disk controller or the RS-232 Pak, in slot 3 of a Multi-Pak whose switch selects it, so the disk controller in slot 4 answers once software gives its slot SCS (POKE 65407,35). Dragon: a ROM image of up to 16 KB, or a .dgn file, in place of a disk controller. Atari: a left cartridge (.rom or .car), in BASIC's place, or an XL's or XE's one cartridge, over its built-in BASIC (the 1200XL has none): basicCartridge is none by default with one. VIC-20: a cartridge in the expansion port, or a list of its chips: MAME's chip files, named for where they go (such as game.a0, game.b0 and game.20), a .prg at its address, or a VICE .crt; one that signs itself at $A000 starts at power-on. 64: a VICE .crt, whose header says its hardware (normal, Ocean, Fun Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash), or a raw 8K ROM at $8000 or 16K at $8000-$BFFF (see cartridgeUltimax); one that signs itself at $8004 starts at power-on, and the display's Freeze presses a freezer's button. ColecoVision: a cartridge image (.col, .rom or .bin, up to 2 MB), or a list of its chips' files put together in order, as MAME's software list splits them. Up to 32 KB it is the ROM from $8000; over that its size picks the board, as MAME picks it: 1 or 2 MB an X-in-1 multicart (32 KB games, the last first), anything else a MegaCart (16 KB banks, the last fixed at $8000 and the selected one at $C000; one of two banks or fewer reads its first 32 KB, as a plain cartridge). Adam: the same, started as the cartridge reset switch does; without one the Adam boots a disk in a disk drive or a pack in its first Data Pack drive, or else starts SmartWriter. TI-99/4A: a .rpk package of the standard board (ROM and GROMs), the paged one (two ROM banks, as Extended BASIC's) or Mini Memory's (ROM, 4 KB of RAM at >7000 and GROM), or the cartridge ROM's image from >6000, up to 8 KB, with its GROMs in cartridgeGroms. Cartridges are launch inputs here; unsupported hardware is refused and volatile cartridge state remains launch-only, with no save-back, except Mini Memory's RAM in cartridgeRam."
+                "description": "Color Computer: a ROM pack image (.ccc or .rom, up to 16 KB) in the cartridge slot; with a disk controller or the RS-232 Pak, in slot 3 of a Multi-Pak whose switch selects it, so the disk controller in slot 4 answers once software gives its slot SCS (POKE 65407,35). Dragon: a ROM image of up to 16 KB, or a .dgn file, in place of a disk controller. Atari: a left cartridge (.rom or .car), in BASIC's place, or an XL's or XE's one cartridge, over its built-in BASIC (the 1200XL has none): basicCartridge is none by default with one. VIC-20: a cartridge in the expansion port, or a list of its chips: MAME's chip files, named for where they go (such as game.a0, game.b0 and game.20), a .prg at its address, or a VICE .crt; one that signs itself at $A000 starts at power-on. 64: a VICE .crt, whose header says its hardware (normal, Ocean, Fun Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash), or a raw 8K ROM at $8000 or 16K at $8000-$BFFF (see cartridgeUltimax); one that signs itself at $8004 starts at power-on, and the display's Freeze presses a freezer's button. Atari ST: a ROM image of up to 128 KB, high byte first, at $FA0000, where TOS looks for one as it starts. ColecoVision: a cartridge image (.col, .rom or .bin, up to 2 MB), or a list of its chips' files put together in order, as MAME's software list splits them. Up to 32 KB it is the ROM from $8000; over that its size picks the board, as MAME picks it: 1 or 2 MB an X-in-1 multicart (32 KB games, the last first), anything else a MegaCart (16 KB banks, the last fixed at $8000 and the selected one at $C000; one of two banks or fewer reads its first 32 KB, as a plain cartridge). Adam: the same, started as the cartridge reset switch does; without one the Adam boots a disk in a disk drive or a pack in its first Data Pack drive, or else starts SmartWriter. TI-99/4A: a .rpk package, whose layout names its board (standard, paged, minimem, super, mbx, paged379i, paged378, paged377, pagedcru or gromemu), or the cartridge ROM's image from >6000, with its GROMs in cartridgeGroms: over 8 KB, up to 2 MB of 8 KB banks selected by writes to >6000, >6002 and so on, in the opposite order when its name ends in 9.bin or 3.bin (up to 128 KB). Cartridges are launch inputs here; unsupported hardware is refused and volatile cartridge state remains launch-only, with no save-back, except a TI-99/4A cartridge's RAM in cartridgeRam."
               },
               "rightCartridge": {
                 "type": "string",
@@ -3180,7 +3336,7 @@
                   "PAL: 50 Hz; on an Atari a 1.77 MHz 6502 (and the 400's and 800's PAL OS), on a VIC-20 the 6561, a 1.11 MHz 6502 and the PAL kernal, on a 64 the 6569 and a 0.99 MHz 6510."
                 ],
                 "default": "ntsc",
-                "description": "Atari: the video standard, which picks the 800's and 400's OS: os on NTSC, the PAL OS on PAL. VIC-20: the video standard, which picks the VIC and the kernal, 901486-06 on NTSC and -07 on PAL. 64: the video standard, which picks the VIC-II and the clock. ColecoVision: the video standard, which picks the TMS9928A or TMS9929A and OS7."
+                "description": "Atari: the video standard, which picks the 800's and 400's OS: os on NTSC, the PAL OS on PAL. VIC-20: the video standard, which picks the VIC and the kernal, 901486-06 on NTSC and -07 on PAL. 64: the video standard, which picks the VIC-II and the clock. ColecoVision: the video standard, which picks the TMS9928A or TMS9929A and OS7. TI-99/4A: the video standard, which picks the TMS9918A or TMS9929A."
               },
               "vicModel": {
                 "enum": [
@@ -3313,7 +3469,7 @@
               },
               "executable": {
                 "type": "string",
-                "description": "Atari: a binary load file (.xex), which boots from drive 1 on a disk built for it. disks then names no disk for drive 1. Atari ST: a GEMDOS program (.prg, .app, .tos or .ttp), which TOS 1.04, or the STE's, starts from drive A on a disk built for it, with its .rsc file. The launch stops at its first instruction, and its symbols name its addresses."
+                "description": "Atari: a binary load file (.xex), which boots from drive 1 on a disk built for it. disks then names no disk for drive 1. Atari ST: a GEMDOS program (.prg, .app, .tos or .ttp), which TOS 1.04, or the STE's or Mega STE's, starts from drive A on a disk built for it, with its .rsc file. The launch stops at its first instruction, and its symbols name its addresses."
               },
               "programFiles": {
                 "type": "array",
@@ -3374,7 +3530,7 @@
               },
               "basic": {
                 "type": "string",
-                "description": "A BASIC file to load and RUN: .applesoft.bas, .integer.bas, .apple1.bas, .level2.bas, .level1.bas, .colorbasic.bas, .dragonbasic.bas, .cbmbasic.bas (or .petbasic.bas), .basic7.bas (the 128), .bbcbasic.bas, .atari.bas, .model100.bas (the Model 100 and Tandy 102, with the ROM's source mapped), .smartbasic.bas (the Adam, with SmartBASIC's Data Pack in dataPack1), .tibasic.bas (the TI-99/4A), or a .bas whose first line names its dialect. Numbered lines, or lines with labels; the machine boots to BASIC's prompt first. Replaces source and program."
+                "description": "A BASIC file to load and RUN: .applesoft.bas, .integer.bas, .apple1.bas, .level2.bas, .level1.bas, .colorbasic.bas, .dragonbasic.bas, .cbmbasic.bas (or .petbasic.bas), .basic7.bas (the 128), .bbcbasic.bas, .atari.bas, .model100.bas (the Model 100 and Tandy 102, with the ROM's source mapped), .smartbasic.bas (the Adam, with SmartBASIC's Data Pack in dataPack1), .tibasic.bas (the TI-99/4A), .tiextendedbasic.bas or .tixb.bas (the TI-99/4A, with TI Extended BASIC in cartridge), or a .bas whose first line names its dialect. Numbered lines, or lines with labels; the machine boots to BASIC's prompt first. Replaces source and program."
               },
               "run": {
                 "type": "boolean",
@@ -3428,7 +3584,7 @@
               },
               "sdkRoms": {
                 "type": "string",
-                "description": "Directory of the SDK's ROM sources to debug instead of the copy beside the debug host, so breakpoints set in those files bind: the Apple II's Roms directory (BlockController.rom.asm, AppleSoft, Microsoft6502Basic, System, IntegerBasic, DiskII, Dos), the TRS-80's (Level2.asm, Level1.asm, CharacterGenerator.asm, Model3.asm, Model4PBoot.asm, Model2Boot.asm and their character generators), the Color Computer's (ColorBasic.asm, ExtendedBasic.asm, DiskBasic.asm and Coco3.asm, with the Dragons' DragonBasic.asm, DragonDos.asm and, for the 200-E, CharacterGenerator.asm in its Dragon folder), the PET's (Basic/Basic1.asm, Basic2.asm and Basic4.asm, Basic1/Editor1.asm and Kernal1.asm, Basic2/Editor2.asm and Kernal2.asm, Basic4/Editor4.asm and Kernal4.asm, CharacterGenerator.asm and PetEquates.asm, with Microsoft6502Basic beside it as in the SDK), the VIC-20's (Vic20/Basic.asm, Kernal.asm and CharacterGenerator.asm, in the PET's directory or given as that folder), the Kaypro II's and 4's (Kaypro2.asm, Kaypro2CharacterGenerator.asm and MBASIC's modules in Mbasic), the ColecoVision's OS7 and the Adam's (Os7.asm, Eos.asm and SmartWriter.asm, which the debugger shows, and the 6801s' Master.asm, Keyboard.asm, DataPack.asm, Disk.asm and Printer.asm; the Adam's ROMs are built from all eight without the dumps), the Altair 8800's (Dbl.asm and Mbl.asm, which the PROMs are also built from), the IMSAI 8080's (Fifware.asm, which the FIF's firmware is built from; the debugger doesn't show it yet), the BBC Micro's (Mos.asm, BbcBasic.asm, Dnfs.asm and Saa5050.asm, with their Mos, Basic and Dnfs folders), the Atari's (its OS, floating point package, Atari BASIC and the 810's and 1050's firmware), the Model 400's (Monitor65A.asm, Boot.asm and Monitor68A2.asm, which the PROMs are built from where romDirectory has no image), the Lisa's (BootRom.asm and the other chips' sources, which the ROMs are built from without the dumps), the TI-99/4A's (Ti99Console.asm, Ti99Monitor.asm, Ti99Basic.asm, Ti99Disk.asm and Ti99Rs232.asm, which the ROMs and GROMs are built from without the dumps; the debugger shows the ROMs'), or the Model 100's and Tandy 102's (the folder holding Model100.asm and its modules, or the one holding its Trs80Model100 folder; the ROM is built from it, edits and all, when the launch builds the ROM from the source)."
+                "description": "Directory of the SDK's ROM sources to debug instead of the copy beside the debug host, so breakpoints set in those files bind: the Apple II's Roms directory (BlockController.rom.asm, AppleSoft, Microsoft6502Basic, System, IntegerBasic, DiskII, Dos), the TRS-80's (Level2.asm, Level1.asm, CharacterGenerator.asm, Model3.asm, Model4PBoot.asm, Model2Boot.asm and their character generators), the Color Computer's (ColorBasic.asm, ExtendedBasic.asm, DiskBasic.asm and Coco3.asm, with the Dragons' DragonBasic.asm, DragonDos.asm and, for the 200-E, CharacterGenerator.asm in its Dragon folder), the PET's (Basic/Basic1.asm, Basic2.asm and Basic4.asm, Basic1/Editor1.asm and Kernal1.asm, Basic2/Editor2.asm and Kernal2.asm, Basic4/Editor4.asm and Kernal4.asm, CharacterGenerator.asm and PetEquates.asm, with Microsoft6502Basic beside it as in the SDK), the VIC-20's (Vic20/Basic.asm, Kernal.asm and CharacterGenerator.asm, in the PET's directory or given as that folder), the Kaypro II's and 4's (Kaypro2.asm, Kaypro2CharacterGenerator.asm and MBASIC's modules in Mbasic), the ColecoVision's OS7 and the Adam's (Os7.asm, Eos.asm and SmartWriter.asm, which the debugger shows, and the 6801s' Master.asm, Keyboard.asm, DataPack.asm, Disk.asm and Printer.asm; the Adam's ROMs are built from all eight without the dumps), the Altair 8800's (Dbl.asm and Mbl.asm, which the PROMs are also built from), the IMSAI 8080's (Fifware.asm, which the FIF's firmware is built from), the BBC Micro's (Mos.asm, BbcBasic.asm, Dnfs.asm and Saa5050.asm, with their Mos, Basic and Dnfs folders), the Atari's (its OS, floating point package, Atari BASIC and the 810's and 1050's firmware), the Model 400's (Monitor65A.asm, Boot.asm and Monitor68A2.asm, which the PROMs are built from where romDirectory has no image), the Lisa's (BootRom.asm and the other chips' sources, which the ROMs are built from without the dumps), the TI-99/4A's (Ti99Console.asm, Ti99Monitor.asm, Ti99Basic.asm, Ti99Disk.asm and Ti99Rs232.asm, which the ROMs and GROMs are built from without the dumps; the debugger shows the ROMs'), the Atari ST's (SystemVariables.asm and IntelligentKeyboard.asm with its modules, which the keyboard's ROM is built from without its dump), or the Model 100's and Tandy 102's (the folder holding Model100.asm and its modules, or the one holding its Trs80Model100 folder; the ROM is built from it, edits and all, when the launch builds the ROM from the source)."
               },
               "breakpoints": {
                 "type": "array",
@@ -3718,7 +3874,7 @@
           },
           {
             "label": "Retrocore: Atari ST: debug a program",
-            "description": "Start a GEMDOS program (.prg, .app, .tos or .ttp) with TOS 1.04, or the STE's, from a disk built for it, and stop at its first instruction.",
+            "description": "Start a GEMDOS program (.prg, .app, .tos or .ttp) with TOS 1.04, or the STE's or Mega STE's, from a disk built for it, and stop at its first instruction.",
             "body": {
               "type": "retrocore",
               "request": "launch",

@@ -13,7 +13,7 @@ import { entryName, entrySetup, lastMachineKey, readEntry, type MachineEntry, ty
 import { portable } from "./launchVariables";
 import { samePath } from "./machineFiles";
 import { machineById, machines, type Machine } from "./machines";
-import { describeSetup, optionDefault, optionValue, refusal, runChoices, setupConfiguration, withOption, type RunChoice, type Setup } from "./startFlow";
+import { basicModule, describeSetup, optionDefault, optionValue, refusal, runChoices, setupConfiguration, withOption, type RunChoice, type Setup } from "./startFlow";
 
 // How many recent quick starts Start Machine lists.
 const recentShown = 5;
@@ -113,7 +113,7 @@ async function pickSetup(list: MachineList | undefined): Promise<{ setup: Setup;
 
     const run = await pickRun(machine);
     if (run === undefined) return undefined;
-    let setup: Setup = { machineId: machine.id, kind: run.kind, path: run.path, basicDisk: run.basicDisk, basicTape: run.basicTape, options: {} };
+    let setup: Setup = { machineId: machine.id, kind: run.kind, path: run.path, basicDisk: run.basicDisk, basicTape: run.basicTape, basicModule: run.basicModule, options: {} };
 
     // Start or save, after any options. A change of ROM makes it the other Level's machine.
     for (;;) {
@@ -133,7 +133,7 @@ async function pickSetup(list: MachineList | undefined): Promise<{ setup: Setup;
 
 // What the machine runs: a choice, and the file for every choice but the bare machine. The active editor's file comes
 // first when the machine can run it.
-async function pickRun(machine: Machine): Promise<{ kind: RunChoice["kind"]; path?: string; basicDisk?: string; basicTape?: string } | undefined> {
+async function pickRun(machine: Machine): Promise<{ kind: RunChoice["kind"]; path?: string; basicDisk?: string; basicTape?: string; basicModule?: string } | undefined> {
     const active = vscode.window.activeTextEditor?.document.uri;
     const activeExtension = active?.scheme === "file" ? path.extname(active.fsPath).slice(1).toLowerCase() : "";
     const items: RunItem[] = [];
@@ -160,19 +160,21 @@ async function pickRun(machine: Machine): Promise<{ kind: RunChoice["kind"]; pat
     }
 
     // A BASIC loaded from disk, as the Apple III's Business BASIC is, or from tape, as the Adam's SmartBASIC is, needs
-    // that disk or tape as well.
+    // that disk or tape as well, and a program for one on a cartridge, as TI Extended BASIC is, needs the cartridge.
     if (picked.choice.kind !== "basic") return { kind: picked.choice.kind, path: file };
-    const title = machine.basicDisk ?? machine.basicTape;
+    const cartridge = file === undefined ? undefined : basicModule(machine, file);
+    const title = cartridge?.title ?? machine.basicDisk ?? machine.basicTape;
     if (title === undefined) return { kind: picked.choice.kind, path: file };
     const media = await vscode.window.showOpenDialog({
         title,
         canSelectMany: false,
         defaultUri: folder()?.uri,
-        filters: { [title]: machine.basicDisk !== undefined ? machine.diskFormats : machine.tapeFormats }
+        filters: { [title]: cartridge !== undefined ? cartridge.formats : machine.basicDisk !== undefined ? machine.diskFormats : machine.tapeFormats }
     });
 
     const medium = media?.[0]?.fsPath;
     if (medium === undefined) return undefined;
+    if (cartridge !== undefined) return { kind: picked.choice.kind, path: file, basicModule: medium };
     return machine.basicDisk !== undefined
         ? { kind: picked.choice.kind, path: file, basicDisk: medium }
         : { kind: picked.choice.kind, path: file, basicTape: medium };

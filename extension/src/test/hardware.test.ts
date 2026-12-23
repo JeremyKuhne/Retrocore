@@ -39,10 +39,11 @@ test("the Mockingboard is offered only for slot 4, and Disk II, mouse, ProFile, 
         "slot 0 takes the language and firmware cards");
 });
 
-test("the Apple IIgs's slots are offered Disk II, Mockingboard and ProFile cards", () => {
+test("the Apple IIgs's slots are offered Disk II, Mockingboard, ProFile and 3.5 controller cards", () => {
     for (const slot of ["slot1", "slot4", "slot7"]) {
         assert.deepEqual(cardsFor(slot, "apple2gs").map(card => card.label), [
-            "Disk II controller", "Disk II controller, 13-sector", "Mockingboard", "ProFile interface card"
+            "Disk II controller", "Disk II controller, 13-sector", "Mockingboard", "ProFile interface card",
+            "3.5 disk controller, Apple's firmware"
         ]);
     }
 });
@@ -207,6 +208,7 @@ test("the TI-99/4A restores a saved machine only with the same expansion box car
     assert.equal(restorable(plain, expanded), undefined, "adding the expansion starts afresh");
     const serial = { ...bare, rs232Card: true };
     assert.equal(restorable(plain, serial), undefined, "adding the RS232 card starts afresh");
+    assert.equal(restorable(plain, { ...bare, pcodeCard: true }), undefined, "adding the P-Code card starts afresh");
     assert.equal(restorable(plain, { ...bare, speech: true }), undefined, "adding the Speech Synthesizer starts afresh");
 });
 

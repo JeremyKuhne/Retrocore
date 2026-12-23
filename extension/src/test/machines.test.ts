@@ -30,6 +30,17 @@ test("each machine's configuration is launch options package.json declares, with
     }
 });
 
+test("an Alto's Trident packs bring their drives, which take the packs with them", () => {
+    const tridents = machineById("alto")?.choices.find(choice => choice.option === "tridentDrives");
+    assert.ok(tridents !== undefined);
+    const two = { machine: "alto", hardDisks: ["a.dsk80", null] };
+    assert.equal(settingValue(tridents, { machine: "alto" }), 0);
+    assert.equal(settingValue(tridents, two), 2);
+    assert.deepEqual(withSetting(two, tridents, 1), { machine: "alto", hardDisks: ["a.dsk80"] });
+    assert.deepEqual(withSetting(two, tridents, 0), { machine: "alto" });
+    assert.deepEqual(withSetting({ machine: "alto", hardDisks: ["a.dsk80"] }, tridents, 2), { machine: "alto", hardDisks: ["a.dsk80"], tridentDrives: 2 });
+});
+
 test("each choice sets a launch option to values it allows, and its default is one of them", () => {
     for (const machine of machines) {
         for (const choice of machine.choices) {
@@ -61,10 +72,10 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Dragon 32", "Dragon 64", "Tano Dragon 64", "Dragon 200", "Dragon 200-E",
         "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
         "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "Commodore 128", "BBC Micro Model B", "BBC Micro Model A",
-        "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "Atari ST", "Atari Mega ST", "Atari STE", "MITS Altair 8800", "IMSAI 8080", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II",
+        "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "Atari ST", "Atari Mega ST", "Atari STacy", "Atari STE", "Atari Mega STE", "MITS Altair 8800", "IMSAI 8080", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II",
         "Kaypro 4", "Apple IIgs (ROM 01)", "Apple IIgs (ROM 03)", "Apple Lisa 2",
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "ColecoVision", "Coleco Adam",
-        "Xerox Alto II", "TI-99/4A"
+        "Xerox Alto II", "Xerox Alto I", "TI-99/4A", "TI-99/4QI", "TI-99/4"
     ]);
     for (const [id, model, board] of [["apple2gs", "rom01", 256], ["apple2gs-rom03", "rom03", 1152]] as const) {
         const iigs = machineById(id);
@@ -78,11 +89,18 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.deepEqual(machineById("ti99-4a")?.configuration, { machine: "ti99-4a" });
     assert.deepEqual(
         machineById("ti99-4a")?.choices.map(choice => [choice.option, choice.default]),
-        [["memoryExpansion", false], ["diskController", false], ["rs232Card", false], ["speech", false],
-            ["sound", "speaker"]],
+        [["video", "ntsc"], ["memoryExpansion", false], ["diskController", false], ["rs232Card", false],
+            ["pcodeCard", false], ["speech", false], ["sound", "speaker"]],
         "the expansion box's cards are off and sound on unless chosen otherwise");
+    assert.deepEqual(machineById("ti99-4qi")?.choices, machineById("ti99-4a")?.choices);
+    assert.deepEqual(machineById("ti99-4")?.choices, machineById("ti99-4a")?.choices.slice(1), "it has no PAL model");
+    for (const [id, model] of [["ti99-4a", undefined], ["ti99-4a", "99-4a"], ["ti99-4qi", "99-4qi"], ["ti99-4", "99-4"]]) {
+        assert.equal(catalogMachine({ machine: "ti99-4a", model })?.id, id);
+    }
     assert.equal(machineById("ti99-4a")?.programs, undefined, "it takes a source file or a binary");
-    assert.deepEqual(machineById("ti99-4a")?.basicDialects, ["tibasic"]);
+    assert.deepEqual(machineById("ti99-4a")?.basicDialects, ["tibasic", "tiextendedbasic"]);
+    assert.deepEqual(machineById("ti99-4a")?.basicModules, { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
+        "of one file, only a package has its GROMs and its ROM");
     assert.deepEqual(machineById("altair")?.configuration, { machine: "altair" });
     assert.deepEqual(machineById("imsai")?.configuration, { machine: "imsai" });
     assert.deepEqual(machineById("osi400-6800")?.configuration, { machine: "osi400", model: "6800" });
@@ -124,7 +142,7 @@ test("the ROM descriptions list the Lisa and Coleco SDK builds", () => {
     const descriptions = options.machine.enumDescriptions ?? [];
     assert.match(descriptions.find(description => description.startsWith("The Apple Lisa 2")) ?? "", /SDK's build/);
     assert.match(descriptions.find(description => description.startsWith("The ColecoVision")) ?? "", /or the SDK's build of OS7/);
-    assert.match(options.roms.description ?? "", /the Lisa, the Coleco Adam, the TI-99\/4A and the TRS-80/);
+    assert.match(options.roms.description ?? "", /the Lisa, the Coleco Adam, the TI-99\/4A \(but for the 99\/4\), the Macintosh Plus and 512K enhanced and the TRS-80/);
     assert.match(options.sdkRoms.description ?? "", /Os7\.asm, Eos\.asm and SmartWriter\.asm/);
 });
 
@@ -280,6 +298,14 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(ste?.diskFormats, st?.diskFormats);
     assert.deepEqual(ste?.choices.map(choice => [choice.option, choice.default]),
         [["tos", "1.62"], ["ramKilobytes", 1024], ["monitor", "color"], ["sound", "speaker"]], "as the launch defaults them");
+    const stacy = machineById("stacy");
+    assert.deepEqual(stacy?.diskFormats, st?.diskFormats);
+    assert.deepEqual(stacy?.choices.map(choice => [choice.option, choice.default]),
+        [["tos", "1.04"], ["ramKilobytes", 1024], ["monitor", "monochrome"], ["sound", "speaker"]], "as the launch defaults them");
+    const megaSte = machineById("megaste");
+    assert.deepEqual(megaSte?.diskFormats, st?.diskFormats);
+    assert.deepEqual(megaSte?.choices.map(choice => [choice.option, choice.default]),
+        [["tos", "2.06"], ["ramKilobytes", 2048], ["monitor", "color"], ["sound", "speaker"]], "as the launch defaults them");
     const coleco = machineById("colecovision");
     assert.deepEqual(coleco?.cartridgeFormats, ["col", "rom", "bin"]);
     assert.deepEqual(coleco?.diskFormats, [], "the ColecoVision's games are cartridges");
@@ -333,10 +359,14 @@ test("a launch configuration finds its catalog machine as the host reads its mod
     assert.equal(catalogMachine({ machine: "atarist", model: "st" })?.id, "atarist");
     assert.equal(catalogMachine({ machine: "atarist", model: "megast" })?.id, "megast");
     assert.equal(catalogMachine({ machine: "atarist", model: "ste" })?.id, "atariste");
+    assert.equal(catalogMachine({ machine: "atarist", model: "stacy" })?.id, "stacy");
+    assert.equal(catalogMachine({ machine: "atarist", model: "megaste" })?.id, "megaste");
     assert.equal(catalogMachine({ machine: "macplus", ramKilobytes: 4096 })?.id, "macplus");
     assert.equal(catalogMachine({ machine: "macse", upperDrive: true })?.id, "macse");
     assert.equal(catalogMachine({ machine: "adam" })?.id, "adam");
     assert.equal(catalogMachine({ machine: "alto" })?.id, "alto");
+    assert.equal(catalogMachine({ machine: "alto", model: "alto2" })?.id, "alto");
+    assert.equal(catalogMachine({ machine: "alto", model: "alto1" })?.id, "alto1");
     assert.equal(catalogMachine({ machine: "colecovision", video: "pal" })?.id, "colecovision", "PAL is an option, not a model");
     assert.equal(catalogMachine({ machine: "vic20", video: "pal" })?.id, "vic20", "PAL is an option, not a model");
     assert.equal(catalogMachine({ machine: "pdp10" }), undefined);

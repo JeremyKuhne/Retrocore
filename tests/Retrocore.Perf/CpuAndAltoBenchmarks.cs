@@ -221,7 +221,7 @@ public class CpuAndAltoBenchmarks :
         alto.Engine.R[4] = 0;
         ICpuDebugView view = alto.Engine;
         view.TrySetRegister("BANK", (uint)AltoMicrocodeBank.Rom0);
-        view.TrySetRegister("PC", (uint)AltoMachine.EmulatorStart);
+        view.TrySetRegister("PC", (uint)alto.EmulatorStart);
 
         // Mixed high-resolution and low-resolution display control blocks with sparse & dense bitmap words + cursor.
         Random random = new(1979);

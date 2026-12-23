@@ -109,12 +109,13 @@ retrocore --cpm delete cpm.dsk HELLO.COM
 ```
 
 It takes a SoftCard's disk, the Apple II's or the [Apple III's](Apple3.md#the-softcard-), as a DOS-order image (`.dsk`
-or `.do`); and a Kaypro II's or 4's (`.img`), an Altair's 8-inch disk with CP/M 2.2b's format, and a TRS-80 Model 4's with
-Montezuma Micro's (changed in a JV3 or DMK image, and read from the others). A file of a user other than 0 is
-`3:NAME.TYP`. CP/M keeps whole 128-byte records, so a file comes out up to 127 bytes longer than it went in; `--text`
-stops at the text's end (`$1A`) and converts its line endings, each way, and refuses to add text with a character that
-is not one byte (Latin-1). A read-only file, which the list marks with `*`, is neither replaced nor deleted, as in
-CP/M. The command changes the file on disk, not an image a running machine has inserted.
+or `.do`); and a Kaypro II's or 4's (`.img`), an Altair's 8-inch disk with CP/M 2.2b's format, a standard 8-inch disk's
+sectors, such as the IMSAI's (`.dsk`), and a TRS-80 Model 4's with Montezuma Micro's (changed in a JV3 or DMK image, and
+read from the others). A file of a user other than 0 is `3:NAME.TYP`. CP/M keeps whole 128-byte records, so a file comes
+out up to 127 bytes longer than it went in; `--text` stops at the text's end (`$1A`) and converts its line endings, each
+way, and refuses to add text with a character that is not one byte (Latin-1). A read-only file, which the list marks
+with `*`, is neither replaced nor deleted, as in CP/M. The command changes the file on disk, not an image a
+running machine has inserted.
 
 **The mouse card** goes in any free slot (`mouse`, or Add Card), one per machine. Its 256-byte firmware (`Mouse.rom.asm`)
 is the SDK's own, not Apple's: it has the AppleMouse II's identification bytes ($38 at $Cn05, $18 at $Cn07, $01 and
@@ -310,15 +311,24 @@ the tests pin every build by digest.
 | [`Apple2gsMonitor.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMonitor.asm) | The [Apple IIgs](AppleIIgs.md#the-monitor)'s Monitor, `$F800`-`$FFFF` of bank `$FF`: `ROM_VERSION` 0, 1 (the default) or 3 |
 | [`Apple2gsFirmware.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFirmware.asm) | The [Apple IIgs](AppleIIgs.md#the-80-column-firmware)'s 80-column firmware, `$C300`-`$C3FF` and `$C800`-`$CFFF` of bank `$FF`: `ROM_VERSION` as the Monitor's |
 | [`Apple2gsFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm) | The functions that the [Apple IIgs](AppleIIgs.md#the-monitor)'s Monitor calls, and the firmware around them, `$86BB`-`$C0FF` of bank `$FF`: `ROM_VERSION` 1 only |
-| [`Apple2gsSerial.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSerial.asm) | The [Apple IIgs](AppleIIgs.md#the-serial-firmware)'s serial ports' firmware, `$4800`-`$55FF` and `$C100`-`$C2FF` of bank `$FF`: `ROM_VERSION` 1 only |
+| [`Apple2gsSerial.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSerial.asm) | The [Apple IIgs](AppleIIgs.md#the-serial-firmware)'s serial ports' firmware, `$4800`-`$55FF` of ROM 01's bank `$FF` or `$0000`-`$0F12` of ROM 03's, and `$C100`-`$C2FF`: `ROM_VERSION` 1 (the default) or 3 |
 | [`Apple2gsDisk35.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsDisk35.asm) | The [Apple IIgs](AppleIIgs.md#the-35-inch-disk-firmware)'s 3.5-inch disk firmware, `$5600`-`$653F` of bank `$FF`: `ROM_VERSION` 1 only |
-| [`Apple2gsSmartPort.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSmartPort.asm) | The [Apple IIgs](AppleIIgs.md#the-smartport-firmware)'s SmartPort firmware, `$6540`-`$713F` of bank `$FF`: `ROM_VERSION` 1 only |
-| [`Apple2gsSelfTest.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSelfTest.asm) | The [Apple IIgs](AppleIIgs.md#the-self-test)'s self-test, `$7140`-`$7FFF` of bank `$FF`: `ROM_VERSION` 1 only |
-| [`Apple2gsMemory.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMemory.asm) | The [Apple IIgs](AppleIIgs.md#the-memory-manager)'s Memory Manager, RAM disk and Memory Peeker, `$0000`-`$1BFF` of bank `$FF`: `ROM_VERSION` 1 only |
+| [`Apple2gsSmartPort.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSmartPort.asm) | The [Apple IIgs](AppleIIgs.md#the-smartport-firmware)'s SmartPort firmware, `$6540`-`$713F` of ROM 01's bank `$FF` or `$5600`-`$63FF` of ROM 03's: `ROM_VERSION` 1 (the default) or 3 |
+| [`Apple2gsSelfTest.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSelfTest.asm) | The [Apple IIgs](AppleIIgs.md#the-self-test)'s self-test, `$7140`-`$7FFF` of ROM 01's bank `$FF` or `$6400`-`$75FF` of ROM 03's: `ROM_VERSION` 1 (the default) or 3 |
+| [`Apple2gsMemory.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMemory.asm) | The [Apple IIgs](AppleIIgs.md#the-memory-manager)'s Memory Manager, RAM disk and Memory Peeker, `$0000`-`$1BFF` of ROM 01's bank `$FF` or `$0000`-`$1AE6` of ROM 03's bank `$FC`: `ROM_VERSION` 1 (the default) or 3 |
+| [`Apple2gsToolbox.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsToolbox.asm) | The [Apple IIgs](AppleIIgs.md#the-toolbox-in-bank-fe)'s Toolbox in bank `$FE`: the Tool Locator, QuickDraw II, and the Desk, Event, Miscellaneous, Integer Math, SANE and Text tools: `ROM_VERSION` 1 only |
 | [`Apple2gsAppleTalk.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAppleTalk.asm) | The [Apple IIgs](AppleIIgs.md#appletalk)'s AppleTalk code, `$1C00`-`$3DFF` of bank `$FF`: `ROM_VERSION` 1 only |
-| [`Apple2gsSound.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSound.asm) | The [Apple IIgs](AppleIIgs.md#the-sound-tools)'s sound tools, `$3E00`-`$47FF` of bank `$FF`: `ROM_VERSION` 1 only |
-| [`Apple2gsAdb.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAdb.asm) | The [Apple IIgs](AppleIIgs.md#the-apple-desktop-bus-tools)'s Apple Desktop Bus tools, `$8000`-`$86BA` of bank `$FF`: `ROM_VERSION` 1 only |
-| [`Apple2gsSlots.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSlots.asm) | The [Apple IIgs](AppleIIgs.md#the-slots-pages)'s ROM pages of slots 4 to 7, `$C400`-`$C7FF` of bank `$FF`: `ROM_VERSION` 1 only |
+| [`Apple2gsSound.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSound.asm) | The [Apple IIgs](AppleIIgs.md#the-sound-tools)'s sound tools, `$3E00`-`$47FF` of ROM 01's bank `$FF` or `$CB53`-`$D6B1` of ROM 03's bank `$FC`: `ROM_VERSION` 1 (the default) or 3 |
+| [`Apple2gsAdb.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAdb.asm) | The [Apple IIgs](AppleIIgs.md#the-apple-desktop-bus-tools)'s Apple Desktop Bus tools, `$8000`-`$86BA` of ROM 01's bank `$FF` or `$D6B2`-`$DBDE` of ROM 03's bank `$FC`: `ROM_VERSION` 1 (the default) or 3 |
+| [`Apple2gsSlots.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSlots.asm) | The [Apple IIgs](AppleIIgs.md#the-slots-pages)'s ROM pages of slots 4 to 7, `$C400`-`$C7FF` of bank `$FF`: `ROM_VERSION` 1 (the default) or 3 |
+| [`Apple2gsLineEdit.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsLineEdit.asm) | The [Apple IIgs](AppleIIgs.md#rom-03s-tool-sets)'s LineEdit, `$4765`-`$6655` of bank `$FC`: `ROM_VERSION` 3 only |
+| [`Apple2gsDialogManager.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsDialogManager.asm) | The [Apple IIgs](AppleIIgs.md#rom-03s-tool-sets)'s Dialog Manager, `$6656`-`$9381` of bank `$FC`: `ROM_VERSION` 3 only |
+| [`Apple2gsScrapManager.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsScrapManager.asm) | The [Apple IIgs](AppleIIgs.md#rom-03s-tool-sets)'s Scrap Manager, `$9382`-`$9E1D` of bank `$FC`: `ROM_VERSION` 3 only |
+| [`Apple2gsFontManager.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFontManager.asm) | The [Apple IIgs](AppleIIgs.md#rom-03s-tool-sets)'s Font Manager, `$9E1E`-`$CB52` of bank `$FC`: `ROM_VERSION` 3 only |
+| [`Apple2gsListManager.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsListManager.asm) | The [Apple IIgs](AppleIIgs.md#rom-03s-tool-sets)'s List Manager, `$E701`-`$FAEA` of bank `$FC`: `ROM_VERSION` 3 only |
+| [`Apple2gsWindowManager.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsWindowManager.asm) | The [Apple IIgs](AppleIIgs.md#rom-03s-tool-sets)'s Window Manager, `$0000`-`$5549` of bank `$FD`: `ROM_VERSION` 3 only |
+| [`Apple2gsMenuManager.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMenuManager.asm) | The [Apple IIgs](AppleIIgs.md#rom-03s-tool-sets)'s Menu Manager, `$554A`-`$901F` of bank `$FD`: `ROM_VERSION` 3 only |
+| [`Apple2gsControlManager.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsControlManager.asm) | The [Apple IIgs](AppleIIgs.md#rom-03s-tool-sets)'s Control Manager, `$9020`-`$BFB4` of bank `$FD`: `ROM_VERSION` 3 only |
 | [`IntegerBasic.asm`](../src/Retrocore.Machines.Apple2/Roms/IntegerBasic/IntegerBasic.asm) | The II's Integer BASIC ROM, $E000-$F7FF (341-0001 to 341-0003), with the floating point, the Mini-Assembler and SWEET16; `FORFIX` 1 for the 1983 DOS 3.3 System Master's INTBASIC, which fixes FOR to shift both bytes of an enclosing loop's token address (the ROM shifts the low byte twice) |
 | [`ProgrammersAid.asm`](../src/Retrocore.Machines.Apple2/Roms/ProgrammersAid/ProgrammersAid.asm) | Programmer's Aid #1, $D000-$D7FF (341-0016), the II's D0-socket ROM of Integer BASIC utilities: hi-res graphics, renumber and append, relocate, tape verify, a RAM test and music; `RAMTESTFIX` 1 for the 1983 DOS 3.3 System Master's INTBASIC, whose RAM test prints the bad byte where the chip jumps to $02CB |
 | [`AppleSoft.asm`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/AppleSoft.asm) and its modules | AppleSoft II, fully documented in Retrocore's native assembly; shared interpreter and floating-point routines are in [`Microsoft6502Basic`](../src/Retrocore.Basic/Roms/Microsoft6502Basic). `APLPLS` 1 selects the II Plus (341-0011 to 341-0015), whose AppleSoft differs from the original IIe only in its last byte; `ENHNCD` selects the enhanced IIe, and `APPLE2GS` with it the [Apple IIgs](AppleIIgs.md#applesoft). The launch option `basicSource: "macro10"` selects the retained [`applesoft.mac`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/applesoft.mac) overlay and Microsoft's original source for ROM assembly and debugger mapping. |

@@ -21,7 +21,8 @@ SCREEN_HEIGHT = 342
 SCREEN_WIDTH = 512
 
 ;; Entries in <CursorVectors>.
-;; Parameters: name = the routine
+;; Parameters:
+;;   name = the routine
 .macro CursorVector name
     .dbyt name - CursorVectors
 .endmacro
@@ -280,7 +281,7 @@ CursorVectors:
 .endproc
 
 ;; Gets the screen's address.
-;; Out: 4(a7) = the screen's first byte
+;; Out: (a7) = the screen's first byte, a long that the caller has made room for
 ;; Keeps: d0-d7, a0-a7
 .proc GetScreenAddress
     move.l [ScrnBase].w,[4,a7]

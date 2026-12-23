@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
 using Retrocore.Machines.Altair;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple3;
+using Retrocore.Machines.Imsai;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media;
@@ -68,6 +70,47 @@ public sealed class NewImageTests
     }
 
     /// <summary>
+    ///  An Atari ST's hard disk has the fewest partitions that are under 16 MB, up to four, and larger ones after that,
+    ///  whose sectors are larger so that there are fewer than 32,768.
+    /// </summary>
+    /// <param name="kilobytes">The size.</param>
+    /// <param name="partitions">The partitions.</param>
+    /// <param name="cluster">The bytes in a cluster, two sectors.</param>
+    [TestMethod]
+    [DataRow(1024, 1, 1024)]
+    [DataRow(1440, 1, 1024)]
+    [DataRow(1548, 1, 1024)]
+    [DataRow(16 * 1024, 1, 1024)]
+    [DataRow(20 * 1024, 2, 1024)]
+    [DataRow(64 * 1024, 4, 1024)]
+    [DataRow((64 * 1024) + 1, 4, 2048)]
+    [DataRow(102398, 4, 2048)]
+    [DataRow(200 * 1024, 4, 4096)]
+    [DataRow(256 * 1024, 4, 4096)]
+    public void AtariHardDisksHavePartitions(int kilobytes, int partitions, int cluster)
+    {
+        byte[] image = NewImage.Create(Kind("atarist-hd"), ".img", kilobytes: kilobytes);
+        image.Length.Should().Be(kilobytes * 1024);
+
+        // TOS would run a root sector whose words add up to $1234, as 102,398K's would without its serial number.
+        int sum = 0;
+        for (int at = 0; at < 512; at += 2) { sum += BinaryPrimitives.ReadUInt16BigEndian(image.AsSpan(at)); }
+        (sum & 0xFFFF).Should().NotBe(0x1234);
+
+        MediaReading reading = MediaRecognizer.Read(image, ".img").Single();
+        reading.Notes.Should().BeEmpty();
+        reading.Volumes.Should().HaveCount(partitions);
+        foreach (IMediaVolume volume in reading.Volumes)
+        {
+            volume.FileSystem.Should().Be("FAT16");
+            VolumeSpace space = volume.Space ?? throw new AssertFailedException("It has no size.");
+            space.UnitBytes.Should().Be(cluster);
+            space.Free.Should().Be(space.Total);
+            ((long)space.Total * cluster * partitions).Should().BeInRange(image.Length * 95L / 100, image.Length);
+        }
+    }
+
+    /// <summary>
     ///  What a disk cannot be is refused with the reason.
     /// </summary>
     /// <param name="kind">The kind.</param>
@@ -83,6 +126,7 @@ public sealed class NewImageTests
     [DataRow("prodos", ".po", null, 100, "*holds 140 to 32767K*")]
     [DataRow("prodos", ".woz", null, 800, "*.woz holds 140K*")]
     [DataRow("rsdos", ".dsk", null, 160, "*has one size*")]
+    [DataRow("atarist-hd", ".img", null, 1000, "*holds 1024 to 262144K*")]
     public void RefusesWhatItCannotMake(string kind, string extension, string? name, int? kilobytes, string reason)
     {
         Action make = () => NewImage.Create(Kind(kind), extension, name, kilobytes);
@@ -225,6 +269,20 @@ public sealed class NewImageTests
         AltairDiskTests.Type(machine, "SAVE 4 TEST.COM");
         AltairDiskTests.Type(machine, "DIR");
         AltairDiskTests.Screen(machine).Should().Contain("A: TEST     COM");
+    }
+
+    /// <summary>
+    ///  An IMSAI starts CP/M from a new disk that was given it, whose <c>PROFILE.SUB</c> is not there to run.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void ImsaiStartsFromANewDisk()
+    {
+        byte[] system = ImsaiTestFiles.DiskOrSkip("cpm22.dsk");
+        byte[] image = NewImage.Create(Kind("cpm-8inch"), ".dsk", system: Open(system, ".dsk"));
+        ImsaiMachine machine = ImsaiDiskSoftwareTests.Boot(Ibm3740Format.Read(image));
+        ImsaiDiskSoftwareTests.Type(machine, "DIR", seconds: 5);
+        ImsaiDiskSoftwareTests.Screen(machine).Should().Contain("54K CP/M 2.2").And.Contain("NO FILE");
     }
 
     private static void Start(byte[] image, string prompt, bool saves)

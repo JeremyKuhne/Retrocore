@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ;; The TI-99/4A's console: the video chip's 32 by 24 characters
 ;;
-;; A bare program starts before the console's ROM has set up the screen, so this sets the TMS9918A's registers, gives
+;; A bare program starts before the console's ROM has set up the screen, so this sets the video chip's registers, gives
 ;; it the colors, and copies the capitals, digits and symbols of the console's title screen from GROM into its RAM,
 ;; each under its ASCII code. The video chip's RAM is its own: a byte goes there through `VdpWriteData`, at an address
 ;; set through `VdpWriteAddress`.
@@ -44,10 +44,11 @@ NO_SPRITES = $D0
 ;; Black characters, 1, on cyan paper, 7, as TI BASIC's are.
 BLACK_ON_CYAN = $17
 
-;; Where the console's GROMs hold the title screen's characters: the 64 from the space to `_`, eight bytes each.
-TITLE_CHARACTERS = $04B4
+;; Where the console's first GROM has the address, which differs in the 99/4QI's, of the title screen's characters: the
+;; 64 from the space to `_`, eight bytes each.
+TITLE_CHARACTERS = $004C
 
-;; The characters <TITLE_CHARACTERS> holds.
+;; The characters at the address <TITLE_CHARACTERS> holds.
 TITLE_COUNT = 64
 
 .section CODE
@@ -77,6 +78,13 @@ TITLE_COUNT = 64
     bl   @Fill
 
     li   R3, TITLE_CHARACTERS
+    movb R3, @GromWriteAddress
+    swpb R3
+    movb R3, @GromWriteAddress
+    movb @GromReadData, R3
+    swpb R3
+    movb @GromReadData, R3
+    swpb R3
     movb R3, @GromWriteAddress
     swpb R3
     movb R3, @GromWriteAddress

@@ -46,7 +46,7 @@ EventQueue = $014A
 ;; The random number generator's seed for the system: a long.
 RndSeed = $0156
 
-;; Zero makes SystemEvent answer false: a byte.
+;; Zero keeps the desk accessories from taking events: a byte.
 SEvtEnb = $015C
 
 ;; The header of the queue of vertical retrace tasks, 10 bytes.
@@ -293,7 +293,7 @@ ScrapSize = $0960
 ;; A handle to the desk scrap, when it is in memory.
 ScrapHandle = $0964
 
-;; Changes each time ZeroScrap empties the scrap: a word.
+;; Changes each time the scrap is emptied: a word.
 ScrapCount = $0968
 
 ;; Whether the scrap is in memory or on disk: a word.
@@ -363,10 +363,10 @@ MenuFlash = $0A24
 ;; The menu whose title is highlighted: a word.
 TheMenu = $0A26
 
-;; A routine MenuSelect calls before it draws a menu.
+;; A routine that the Menu Manager calls before it draws a menu.
 MBarHook = $0A2C
 
-;; A routine MenuSelect calls over and over while the button is down.
+;; A routine that the Menu Manager calls over and over while the button is down.
 MenuHook = $0A30
 
 ;; The pattern a dragged outline is drawn in, 8 bytes.
@@ -389,10 +389,10 @@ SysMap = $0A58
 ;; The current resource file's reference number: a word.
 CurMap = $0A5A
 
-;; Whether to read resources into memory, as SetResLoad set it: a word.
+;; Whether to read resources into memory: a word.
 ResLoad = $0A5E
 
-;; The Resource Manager's last result, which ResError gives: a word.
+;; The Resource Manager's last result: a word.
 ResErr = $0A60
 
 ;; Nonzero stops fonts from being scaled: a byte.
@@ -433,7 +433,7 @@ ACount = $0A9A
 ;; The routine that sounds an alert.
 DABeeper = $0A9C
 
-;; Handles to ParamText's four strings, 16 bytes.
+;; Handles to the four strings that a program has set for its alerts, 16 bytes.
 DAStrings = $0AA0
 
 ;; TextEdit's scrap's size: a word, in a long's space.

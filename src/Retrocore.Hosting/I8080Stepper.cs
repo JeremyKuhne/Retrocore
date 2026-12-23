@@ -40,6 +40,16 @@ internal struct I8080Stepper<TCore> : IStepper where TCore : struct, II8080Core
     }
 
     /// <summary>
+    ///  Gets the registers as the instruction in progress, or the last, started.
+    /// </summary>
+    internal readonly I8080Registers Before => _before;
+
+    /// <summary>
+    ///  Gets whether the instruction in progress, or the last, was a device's in an INTR's acknowledge.
+    /// </summary>
+    internal readonly bool Acknowledged => _acknowledged;
+
+    /// <summary>
     ///  Gets the calls in progress.
     /// </summary>
     internal I8080CallStack Calls { get; }
@@ -79,15 +89,41 @@ internal struct I8080Stepper<TCore> : IStepper where TCore : struct, II8080Core
             return false;
         }
 
-        if (_core.IsInstructionBoundary && !_instruction)
-        {
-            _before = _core.Registers;
-            _instruction = true;
-            _fetched = false;
-            _acknowledged = false;
-        }
-
+        Begin();
         _core.StepCycle();
+        return End();
+    }
+
+    /// <summary>
+    ///  Notes the registers before a cycle that starts an instruction. For a CPU that its machine steps, whoever follows
+    ///  it calls this and then <see cref="End"/> around each cycle in place of <see cref="Step"/>.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void Begin()
+    {
+        if (!_core.IsInstructionBoundary || _instruction) { return; }
+        _before = _core.Registers;
+        _instruction = true;
+        _fetched = false;
+        _acknowledged = false;
+    }
+
+    /// <summary>
+    ///  Notes the registers again at a boundary where they were set after <see cref="Begin"/>.
+    /// </summary>
+    internal void BeginAgain()
+    {
+        _instruction = false;
+        Begin();
+    }
+
+    /// <summary>
+    ///  Follows the cycle just run, and at an instruction's end what it did to the calls.
+    /// </summary>
+    /// <returns>Whether the cycle fetched an opcode.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool End()
+    {
         bool fetched = _core.FetchedOpcode;
 
         // The first opcode fetched is what runs: the instruction's, or the device's in an INTR's acknowledge.

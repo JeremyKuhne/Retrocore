@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- What machines on the S-100 bus share: the front panel of the Altair 8800 and the IMSAI 8080. -->
+  <!-- What machines on the S-100 bus share: the front panel of the Altair 8800 and the IMSAI 8080, and their cassette
+       recorder. -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
@@ -10,6 +11,7 @@
     <InternalsVisibleTo Include="Retrocore.Tests" />
     <ProjectReference Include="..\Retrocore.Core\Retrocore.Core.csproj" />
     <ProjectReference Include="..\Retrocore.Cpu.I8080\Retrocore.Cpu.I8080.csproj" />
+    <ProjectReference Include="..\Retrocore.Media\Retrocore.Media.csproj" />
   </ItemGroup>
 
 </Project>

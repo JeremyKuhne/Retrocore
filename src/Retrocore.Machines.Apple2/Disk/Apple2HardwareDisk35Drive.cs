@@ -24,7 +24,8 @@ public sealed class Apple2HardwareDisk35Drive : Apple2Disk35Drive
     /// </summary>
     /// <param name="card">The controller.</param>
     /// <param name="drive">One or two.</param>
-    internal Apple2HardwareDisk35Drive(Apple2SuperDriveCard card, int drive) : base(drive) => _card = card;
+    /// <param name="slot">The slot to name the drive by too, or null for none.</param>
+    internal Apple2HardwareDisk35Drive(Apple2SuperDriveCard card, int drive, int? slot) : base(drive, slot) => _card = card;
 
     /// <inheritdoc/>
     private protected override int Slot => _card.Slot;

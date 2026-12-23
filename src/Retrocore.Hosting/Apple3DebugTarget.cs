@@ -35,7 +35,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     private static readonly DebugRegisters s_registers = new(M6502Isa.Description);
 
     private readonly Apple3Machine _machine;
-    private PascalRuntime? _pascal;
+    private ApplePascalRuntime? _pascal;
     private ILanguageRuntime[]? _runtimes;
     private readonly DebugCallStack _calls;
     private readonly byte[] _pixels;
@@ -116,7 +116,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     ///   <c>SOS.INTERP</c> loads below the SOS kernel, in the bank switched in at <c>$2000-$9FFF</c> and above.
     ///  </para>
     /// </remarks>
-    internal PascalRuntime Pascal => _pascal ??= new PascalRuntime(
+    internal ApplePascalRuntime Pascal => _pascal ??= new ApplePascalRuntime(
         this,
         "Apple III Pascal",
         new Apple3PascalMemory(_machine.Bus),

@@ -134,6 +134,61 @@ public class Ti99KeyboardTests
     }
 
     /// <summary>
+    ///  The TI-99/4's 40 keys read on the places its console ROM looks for them, in columns 0-4, with the joysticks on
+    ///  lines 5 and 6; keys it lacks, and Alpha Lock, do nothing.
+    /// </summary>
+    [TestMethod]
+    public void TheOriginalKeyboardHasFortyKeys()
+    {
+        // A column a string, its keys on rows INT3-INT10; # is ENTER, ^ SHIFT and _ the space bar.
+        string[] matrix = ["#LP0^_Q1", ".KO9ZAW2", "MJI8XSE3", "NHU7CDR4", "BGY6VFT5"];
+        Ti99Keyboard keyboard = new(original: true) { AlphaLock = true };
+        Ti99Bus bus = Bus(keyboard);
+        HashSet<Ti99Key> seen = [];
+        for (int column = 0; column < matrix.Length; column++)
+        {
+            for (int row = 0; row < Ti99Keyboard.Rows; row++)
+            {
+                char label = matrix[column][row];
+                Ti99Key key = label switch
+                {
+                    '#' => Ti99Key.Enter,
+                    '^' => Ti99Key.Shift,
+                    '_' => Ti99Key.Space,
+                    '.' => Ti99Key.Period,
+                    _ => KeyFor(label.ToString())
+                };
+
+                seen.Add(key).Should().BeTrue();
+                keyboard.SetKey(key, down: true);
+                keyboard.IsDown(key).Should().BeTrue();
+                for (int line = 0; line < 8; line++)
+                {
+                    Select(bus, line);
+                    LowRows(bus).Should().Be(line == column ? 1 << row : 0, $"{key} with line {line} selected");
+                }
+
+                keyboard.SetKey(key, down: false);
+            }
+        }
+
+        foreach (Ti99Key key in Enum.GetValues<Ti99Key>().Except(seen))
+        {
+            keyboard.SetKey(key, down: true);
+            keyboard.IsDown(key).Should().BeFalse();
+        }
+
+        keyboard.SetJoystick(1, Ti99Joystick.Fire | Ti99Joystick.Up);
+        keyboard.SetJoystick(2, Ti99Joystick.Left | Ti99Joystick.Down);
+        int[] expected = [0, 0, 0, 0, 0, 0b1_0001, 0b0_1010, 0];
+        for (int line = 0; line < 8; line++)
+        {
+            Select(bus, line);
+            LowRows(bus).Should().Be(expected[line], $"line {line}");
+        }
+    }
+
+    /// <summary>
     ///  Alpha Lock is in a column of its own on the INT7 row, driven by P5, CRU bit 21 [9] [3 A.5]: it reads while P5
     ///  is low, whatever P2-P4 select.
     /// </summary>

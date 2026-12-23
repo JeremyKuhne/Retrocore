@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Chips.Scsi;
 using Retrocore.Machines.Macintosh;
@@ -43,8 +44,9 @@ internal sealed partial class MacDebugTarget
     ///  <para>
     ///   The ROM is MAME's <c>mac128k</c>, <c>mac512k</c>, <c>mac512ke</c> or <c>macplus</c> set's two chips, or its
     ///   <c>macse</c> set's one file with the Apple Desktop Bus transceiver's firmware, in <c>romDirectory</c>,
-    ///   <c>RETROCORE_MAC_ROMS</c> or the cache's <c>mac-roms/extract</c> folder, each in the folder or its set's. The
-    ///   SDK can't build it yet, so <c>roms</c> can't be <c>sdk</c>.
+    ///   <c>RETROCORE_MAC_ROMS</c> or the cache's <c>mac-roms/extract</c> folder, each in the folder or its set's. For
+    ///   the Macintosh Plus and the 512K enhanced <c>roms</c> can also have it built from the SDK's <c>PlusRom.asm</c>, in
+    ///   <c>sdkRoms</c> or beside the host, as <see cref="LaunchRoms"/> chooses. The SDK can't build the others.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -60,7 +62,7 @@ internal sealed partial class MacDebugTarget
             throw new ArgumentException($"The {model.Name}'s ramKilobytes is {sizes}, not {memory}.");
         }
 
-        (byte[] rom, byte[] transceiver) = ChooseRom(args, model);
+        (byte[] rom, byte[] transceiver, AssemblyResult? built) = ChooseRom(args, model);
         MacintoshMachine machine = new(model, rom, memory * 1024, transceiver);
         MacDrives drives = machine.Bus.Drives;
 
@@ -98,7 +100,7 @@ internal sealed partial class MacDebugTarget
         string?[] hardDisks = args.ImagePaths("hardDisks", "Hard Disk.img");
         if (hardDisks.Length != 0) { InsertHardDisks(machine.Bus, hardDisks); }
 
-        MacDebugTarget target = new(machine);
+        MacDebugTarget target = new(machine) { BuiltRom = built };
         if (args.FullPath("parameterMemory") is { } parameters) { target.KeepParameterMemory(parameters); }
         DateTime time = args.String("time") is { } text ? ParseTime(text) : DateTime.Now;
         machine.Bus.RealTimeClock.Seconds = unchecked((uint)(long)(time - s_epoch).TotalSeconds);
@@ -161,17 +163,30 @@ internal sealed partial class MacDebugTarget
         _ => (model.Id, "342-0220-a.u6d", "342-0221-a.u8d")
     };
 
-    private static (byte[] Rom, byte[] Transceiver) ChooseRom(JsonObject args, MacModel model)
+    private static (byte[] Rom, byte[] Transceiver, AssemblyResult? Built) ChooseRom(JsonObject args, MacModel model)
     {
         string needed = $"MAME's {RomChips(model).Set} set unzipped, in its folder or alone";
         return LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
-            directory => LaunchRoms.Load(() => LoadRom(directory, model), needed),
-            () => throw new MissingRomsException(
-                $"The {model.Name} needs its ROM, which the SDK can't build yet: set romDirectory or {RomVariable} to "
-                    + $"{needed}.")).Roms;
+            directory =>
+            {
+                (byte[] rom, byte[] transceiver) = LaunchRoms.Load(() => LoadRom(directory, model), needed);
+                return (rom, transceiver, default(AssemblyResult));
+            },
+            () =>
+            {
+                if (model.RomSize != MacModel.MacPlus.RomSize)
+                {
+                    throw new MissingRomsException(
+                        $"The {model.Name} needs its ROM, which the SDK can't build yet: set romDirectory or "
+                            + $"{RomVariable} to {needed}.");
+                }
+
+                AssemblyResult built = BuildPlusRom(args.FullPath("sdkRoms"));
+                return (PlusRomBytes(built).ToArray(), [], built);
+            }).Roms;
     }
 
     /// <summary>

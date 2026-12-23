@@ -15,10 +15,11 @@ namespace Retrocore.Media.Floppy;
 /// <remarks>
 ///  <para>
 ///   An image is known by its size: 143,360 bytes for a SoftCard's (the Apple II's or the Apple III's), in DOS's sector
-///   order; 204,800 for a Kaypro II's and 409,600 for a Kaypro 4's, or up to a track more; and <see cref="AltairDisk.ImageBytes"/>, with or without a trailer, for an
-///   Altair's 8-inch disk. Any other is read as a TRS-80's, for the Model 4's CP/M, which is changed in a JV3 or DMK
-///   image. The directory must then be CP/M's (<see cref="CpmDisk.IsDirectory"/>), as a DOS 3.3 disk's, of the same
-///   size, is not.
+///   order; 204,800 for a Kaypro II's and 409,600 for a Kaypro 4's, or up to a track more;
+///   <see cref="AltairDisk.ImageBytes"/>, with or without a trailer, for an Altair's 8-inch disk; and
+///   <see cref="Ibm3740Format.Length"/> for a standard 8-inch disk. Any other is read as a TRS-80's, for the Model 4's
+///   CP/M, which is changed in a JV3 or DMK image. The directory must then be CP/M's
+///   (<see cref="CpmDisk.IsDirectory"/>), as a DOS 3.3 disk's, of the same size, is not.
 ///  </para>
 ///  <para>
 ///   A path is a file's name, or its user number, a colon and its name, as <see cref="CpmDisk.List"/> gives them. It is
@@ -85,6 +86,15 @@ public sealed class CpmVolume
                 return copy;
             });
         }
+        else if (raw && Ibm3740Format.IsImage(bytes.Length))
+        {
+            volume = new("8-inch", CpmSectorOrder.Ibm3740(bytes), CpmGeometry.Ibm3740, records =>
+            {
+                byte[] copy = [.. bytes];
+                CpmSectorOrder.Ibm3740(copy, records);
+                return copy;
+            });
+        }
         else if (raw && KayproFormat.IsImage(bytes.Length))
         {
             volume = bytes.Length < KayproFormat.DoubleSidedLength
@@ -98,7 +108,7 @@ public sealed class CpmVolume
 
         return CpmDisk.IsDirectory(volume._records, volume._geometry)
             ? volume
-            : throw new InvalidDataException($"The image could be the {volume.Machine}'s CP/M disk, but its directory is not CP/M's.");
+            : throw new InvalidDataException($"The image could be {(volume.Machine == "8-inch" ? "an 8-inch" : $"the {volume.Machine}'s")} CP/M disk, but its directory is not CP/M's.");
     }
 
     /// <summary>
@@ -182,7 +192,7 @@ public sealed class CpmVolume
         catch (Exception exception) when (exception is InvalidDataException or ArgumentException)
         {
             throw new InvalidDataException(
-                $"The image is not a SoftCard, Altair or Kaypro CP/M disk, by its size of {image.Length:N0} bytes, nor a Model 4's: {exception.Message}",
+                $"The image is not a SoftCard, Altair, 8-inch or Kaypro CP/M disk, by its size of {image.Length:N0} bytes, nor a Model 4's: {exception.Message}",
                 exception);
         }
     }

@@ -2,23 +2,27 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
 using Retrocore.Isa;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Imsai;
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  An IMSAI 8080 under the debugger: the 8080, RAM, the terminal on the SIO 2, and the FIF floppy system.
+///  An IMSAI 8080 under the debugger: the 8080, RAM, the terminal on the SIO 2 or the MIO, and the FIF floppy system.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The IMSAI has no ROM, so a launch with no <c>source</c> or <c>program</c> starts at address 0 in empty RAM. Its
 ///   options are <c>ramKilobytes</c> (1-64, default 64), <c>switches</c> (the front panel's 16 switches, whose high 8
-///   a program reads), <c>baudRate</c> (the SIO 2's, default 9600) and <c>upperCase</c>.
+///   a program reads), <c>baudRate</c> (default 9600) and <c>upperCase</c>, and its boards': <c>memoryProtection</c>,
+///   <c>priorityInterrupts</c> with <c>interruptLevels</c> and <c>clockIntervals</c>, <c>mio</c> with <c>cassette</c>,
+///   <c>cassetteBitRate</c> and <c>fastCassette</c>, and <c>linePrinter</c>.
 ///  </para>
 ///  <para>
 ///   The FIF, with four drives, is fitted when a launch gives <c>disks</c> or <c>floppyFirmware</c>, or sets <c>diskController</c>. Its firmware is
@@ -41,6 +45,9 @@ internal sealed partial class ImsaiDebugTarget
     private readonly byte[] _pixels;
     private readonly S100MachinePanel _panel;
 
+    // Whether drive 0 had a disk when the machine last started.
+    private bool _foundDisk;
+
     // The terminal is white on black; a monitor of another phosphor shows it in that color.
     private string _screen = DebugScreens.White;
 
@@ -62,6 +69,9 @@ internal sealed partial class ImsaiDebugTarget
             ResetByPanel,
             machine.ExternalClear);
 
+        FloppyProcessor = machine.Bus.Floppy is { } floppy ? new(this, floppy) : null;
+        Processors = FloppyProcessor is null ? [this] : [this, FloppyProcessor];
+        Banks = FloppyProcessor is null ? [] : [FloppyProcessor.Bank];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = _ => VideoFrame(),
@@ -95,6 +105,19 @@ internal sealed partial class ImsaiDebugTarget
                 Switches = checked((ushort)(args.Int("switches") ?? 0)),
                 BaudRate = args.Int("baudRate") ?? 9600,
                 UpperCase = args.Bool("upperCase") ?? false,
+                MemoryProtection = args.Bool("memoryProtection") ?? false,
+                PriorityInterrupts = args.Bool("priorityInterrupts") ?? false,
+                InterruptLevels = Levels(args["interruptLevels"]),
+                ClockIntervals = ClockIntervals(args["clockIntervals"]),
+                Mio = (args.String("mio") ?? "none") switch
+                {
+                    "none" => ImsaiMioPlacement.None,
+                    "second" => ImsaiMioPlacement.Second,
+                    "terminal" => ImsaiMioPlacement.Terminal,
+                    _ => throw new ArgumentException("mio must be none, second or terminal.")
+                },
+                CassetteBitRate = args.Int("cassetteBitRate") ?? 1500,
+                LinePrinter = args.Bool("linePrinter") ?? false,
                 FloppyDrives = DiskDrives,
                 FloppyFirmware = controller ? Firmware(firmware, args.FullPath("sdkRoms")) : default
             });
@@ -104,7 +127,61 @@ internal sealed partial class ImsaiDebugTarget
             if (disks[drive] is { } path) { FloppyMedia.Insert(DrivesOf(machine)[drive], path); }
         }
 
-        return new(machine) { SdkFirmware = firmware is null };
+        if (args.String("cassette") is { } tape) { S100CassetteMedia.Insert(CassetteOf(machine), tape); }
+        return new(machine) { SdkFirmware = firmware is null, FastCassette = args.Bool("fastCassette") ?? true };
+    }
+
+    private static ImsaiInterruptLevels Levels(JsonNode? args)
+    {
+        if (args is not (null or JsonObject)) { throw new ArgumentException("interruptLevels must be an object."); }
+        ImsaiInterruptLevels levels = new();
+        return args is null
+            ? levels
+            : new(
+                args.Int("memoryProtection") ?? levels.MemoryProtection,
+                args.Int("interval") ?? levels.Interval,
+                args.Int("serialA") ?? levels.SerialA,
+                args.Int("serialB") ?? levels.SerialB);
+    }
+
+    private static IReadOnlyList<int> ClockIntervals(JsonNode? args) => args switch
+    {
+        null => new ImsaiConfiguration().ClockIntervals,
+        JsonArray given => [.. given.Select(Tenths)],
+        _ => throw new ArgumentException("clockIntervals must be an array of three intervals in milliseconds.")
+    };
+
+    // The launch gives milliseconds, and the board counts tenths. Anything else becomes 0, which the
+    // configuration refuses.
+    private static int Tenths(JsonNode? interval)
+    {
+        if (!double.TryParse(interval?.ToString(), CultureInfo.InvariantCulture, out double milliseconds)) { return 0; }
+        double tenths = Math.Round(milliseconds * 10);
+        return Math.Abs((milliseconds * 10) - tenths) < 0.001 ? (int)tenths : 0;
+    }
+
+    /// <summary>
+    ///  Runs the machine until CP/M shows its prompt, and types a command at it (<see cref="CpmPrompt"/>).
+    /// </summary>
+    /// <param name="command">The command, such as a program's name.</param>
+    /// <param name="seconds">The most of the machine's seconds to wait for the prompt.</param>
+    /// <param name="pace">
+    ///  Called after each fiftieth of a second of machine time with the cycles run so far, to pace the boot, or null.
+    /// </param>
+    /// <exception cref="TimeoutException">CP/M did not show its prompt in time.</exception>
+    internal void TypeAtPrompt(string command, double seconds, Action<long>? pace = null)
+    {
+        // The CP/M 2.2 disk of the SDK's catalog starts by running the commands in PROFILE.SUB.
+        CpmPrompt.Type(
+            _machine.Terminal,
+            command,
+            seconds,
+            pace,
+            ClockHertz,
+            busy: () => Drives.Any(drive => drive.Activity != DeviceActivity.Idle),
+            cycles => _machine.Run((ulong)cycles));
+
+        while (!_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
     }
 
     /// <summary>
@@ -126,6 +203,17 @@ internal sealed partial class ImsaiDebugTarget
     ///  Gets the machine.
     /// </summary>
     internal ImsaiMachine Machine => _machine;
+
+    /// <summary>
+    ///  Gets the FIF's own 8080, or null without the FIF.
+    /// </summary>
+    internal ImsaiFloppyDebugProcessor? FloppyProcessor { get; }
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<IDebugProcessor> Processors { get; }
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<DebugMemoryBank> Banks { get; }
 
     /// <inheritdoc/>
     public override string ThreadName => "IMSAI 8080";
@@ -172,7 +260,12 @@ internal sealed partial class ImsaiDebugTarget
     public override bool IsHeld => _machine.Processor.IsHolding || _machine.Processor.IsHeld;
 
     /// <inheritdoc/>
-    public override bool Accelerated => false;
+    public override bool Accelerated => FastCassette && _machine.Bus.Mio is { Cassette.Moving: true };
+
+    /// <summary>
+    ///  Gets or sets whether the machine runs as fast as it can while a program reads or records the cassette.
+    /// </summary>
+    internal bool FastCassette { get; set; } = true;
 
     /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x0100;
@@ -234,16 +327,7 @@ internal sealed partial class ImsaiDebugTarget
         register.Name != "PSW" ? base.PointsTo(register, value) : null;
 
     /// <inheritdoc/>
-    public override (uint Target, int Length)? CallAt(uint address)
-    {
-        byte opcode = Peek(address);
-        return I8080CallStack.CallLength(opcode, is8085: false) switch
-        {
-            3 => ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3),
-            1 => ((ushort)(opcode & 0x38), 1),
-            _ => null
-        };
-    }
+    public override (uint Target, int Length)? CallAt(uint address) => I8080CallStack.CallAt(this, address);
 
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
@@ -261,14 +345,25 @@ internal sealed partial class ImsaiDebugTarget
 
         for (int index = 0; index < bytes.Length; index++)
         {
-            _machine.Bus.Write((ushort)(address + index), bytes[index]);
+            _machine.Bus.Poke((ushort)(address + index), bytes[index]);
         }
     }
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        // The IMSAI has no ROM.
+        // The computer has no ROM; the FIF's firmware is its own 8080's, mapped when its source assembles to its bytes.
+        if (FloppyProcessor is not { } floppy) { return; }
+        string source = Path.Join(directory ?? ImsaiSdkModules.RomDirectory, ImsaiSdkModules.FirmwareSource);
+        if (!File.Exists(source)) { return; }
+        AssemblyResult firmware = ImsaiSdkModules.AssembleFirmware(source);
+        ReadOnlySpan<byte> bytes = firmware.Sections[0].Bytes.Span;
+        for (int address = 0; address < bytes.Length; address++)
+        {
+            if (floppy.Peek((uint)address) != bytes[address]) { return; }
+        }
+
+        debug.Add(new SourceMapModule(firmware, ImsaiFloppyArea.Controller));
     }
 
     /// <inheritdoc/>
@@ -343,13 +438,39 @@ internal sealed partial class ImsaiDebugTarget
                 "IMSAI 8080",
                 "8080 at 2 MHz",
                 "IMS Associates' S-100 computer, with the MPU-A; it has no ROM, so it starts at $0000 in RAM."),
-            new("memory", "Memory", $"{configuration.RamKilobytes} KB at $0000", "The launch's ramKilobytes option: 1 to 64."),
+            new(
+                "memory",
+                "Memory",
+                $"{configuration.RamKilobytes} KB at $0000"
+                    + (configuration.MemoryProtection ? " on RAM 4A boards, protected through port $FE" : ""),
+                "The launch's ramKilobytes option: 1 to 64. Its memoryProtection option has programs protect 1 KB blocks."),
             new(
                 "serial",
                 "SIO 2",
-                $"Two 8251 USARTs at ports $02 and $04, {configuration.BaudRate} baud",
-                "The terminal is on channel A, at ports $02 and $03; channel B has nothing connected. The launch's baudRate "
-                    + "option sets both."),
+                _machine.Bus.Sio is null ? "none" : $"Two 8251 USARTs at ports $02 and $04, {configuration.BaudRate} baud",
+                "Channel A, at ports $02 and $03, has the terminal, and channel B nothing. The launch's baudRate option sets "
+                    + "both. The mio option can put the MIO in its place."),
+            new(
+                "mio",
+                "MIO",
+                _machine.Bus.Mio is not { } mio
+                    ? "none"
+                    : $"Cassette at port ${mio.BasePort:X2}, {configuration.CassetteBitRate} bits a second, and a serial port"
+                        + (_machine.Bus.Sio is null ? " with the terminal" : ""),
+                "The launch's mio option: second puts it beside the SIO 2, terminal in its place, as 9K BASIC needs; "
+                    + "cassette loads a tape.",
+                _machine.Bus.Mio is { } board ? [board.Cassette.Id] : null),
+            new(
+                "printer",
+                "LIF",
+                _machine.Bus.Printer is null ? "none" : "Line printer at port $F6",
+                "The launch's linePrinter option. What it prints is held until Record names a file.",
+                _machine.Bus.Printer is { } printer ? [printer.Device.Id] : null),
+            new(
+                "interrupts",
+                "PIC-8",
+                configuration.PriorityInterrupts ? "Priority interrupts and a clock at port $F7" : "none",
+                "The launch's priorityInterrupts option; interruptLevels and clockIntervals set its jumpers."),
             new(
                 "disk",
                 "FIF",
@@ -385,10 +506,22 @@ internal sealed partial class ImsaiDebugTarget
             case (ImsaiFloppyDrive drive, "writeProtect"):
                 drive.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
                 break;
+            case (ImsaiCassette cassette, "insert"):
+                S100CassetteMedia.Insert(cassette, args.String("path") ?? throw new ArgumentException("path is required."));
+                break;
+            case (ImsaiCassette cassette, "record"):
+                S100CassetteMedia.Record(cassette, args);
+                break;
+            case (ImsaiCassette cassette, "eject"):
+                cassette.Eject();
+                break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
         }
     }
+
+    private static ImsaiCassette CassetteOf(ImsaiMachine machine) =>
+        machine.Bus.Mio?.Cassette ?? throw new ArgumentException("A cassette needs the MIO (mio).");
 
     // The FIF's firmware: the file a launch names, or the build of the SDK's source.
     private static byte[] Firmware(string? path, string? sdkRoms)
@@ -400,13 +533,40 @@ internal sealed partial class ImsaiDebugTarget
 
     private static IReadOnlyList<ImsaiFloppyDrive> DrivesOf(ImsaiMachine machine) => machine.Bus.Floppy?.Interface.Drives ?? [];
 
+    /// <summary>
+    ///  Boots the disk in drive 0 when it went in after the machine started, as a saved machine's or the journal's does:
+    ///  the machine started without a disk, so the FIF's loader is not in memory.
+    /// </summary>
+    internal void BootInserted()
+    {
+        if (_foundDisk || Drives is not [{ Disk: not null }, ..]) { return; }
+
+        // The reset is the launch's, not one to stop for.
+        Reset();
+        _ = TakeResetStop();
+    }
+
+    /// <summary>
+    ///  Has the FIF's firmware look for a disk before one goes in, as it does only when it starts: a program is about to
+    ///  be loaded, and the firmware would write its loader over it. The machine is at its reset again, running.
+    /// </summary>
+    internal void PassDiskCheck()
+    {
+        if (_foundDisk || _machine.Bus.Floppy is null) { return; }
+        _machine.Reset();
+        _machine.Run(LoaderWait);
+        _machine.Processor.Reset();
+        _machine.FrontPanel.Run();
+    }
+
     // Presses RUN on a machine just reset. With a disk in drive 0, it first presses EXAMINE until the FIF's firmware has
     // written its loader and pointed the jump at 0 to it: the FIF gets at most a byte in for each cycle that the panel
     // gives the stopped CPU. An operator can press it once, and then RUN, which lets in the rest, but the loader would
     // then be running before the launch has put its own program in.
     private void Start()
     {
-        if (Drives is [{ Disk: not null }, ..])
+        _foundDisk = Drives is [{ Disk: not null }, ..];
+        if (_foundDisk)
         {
             // The RAM may still have the last loader's jump, which would end the presses before the first.
             _machine.Bus.Write(1, 0);
@@ -436,14 +596,17 @@ internal sealed partial class ImsaiDebugTarget
     private const ulong LoaderPress = 20_000;
     private const int LoaderPresses = 64;
 
-    // retro/media: the FIF's disks, by device disk0-disk3 or by device disk with drive 0-3.
+    // retro/media: the MIO's cassette (device cassette), and the FIF's disks, by device disk0-disk3 or by device disk
+    // with drive 0-3.
     private JsonObject Media(JsonObject args)
     {
         string action = args.String("action") ?? throw new ArgumentException("action is required.");
-        string id = args.String("device") ?? "disk";
+        string id = args.String("device") ?? (_machine.Bus.Mio is null || _machine.Bus.Floppy is not null ? "disk" : "cassette");
         if (id == "disk") { id = $"disk{args.Int("drive") ?? 0}"; }
-        IDevice device = Drives.FirstOrDefault(drive => drive.Id == id)
-            ?? throw new ArgumentException("device must be a drive of the FIF, such as disk0.");
+        IDevice device = id == "cassette"
+            ? CassetteOf(_machine)
+            : Drives.FirstOrDefault(drive => drive.Id == id)
+                ?? throw new ArgumentException("device must be cassette, or a drive of the FIF, such as disk0.");
 
         // As retro/device does: the host saves and reverts, and keeps a changed disk that leaves for Undo.
         JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => DeviceAction(device, what, with));
@@ -461,6 +624,7 @@ internal sealed partial class ImsaiDebugTarget
 
     private JsonObject MediaState() => new()
     {
+        ["cassette"] = S100CassetteMedia.State(_machine.Bus.Mio?.Cassette),
         ["disks"] = Drives.Select(drive => (JsonNode)new JsonObject
         {
             ["drive"] = drive.Number,

@@ -24,6 +24,7 @@ internal sealed class MacRomContractChecker
     private readonly Dictionary<uint, DebugContract> _contracts;
     private readonly HashSet<string> _returned = [];
     private readonly List<(string Routine, uint Return, uint Stack, uint[] Before)> _running = [];
+    private readonly PriorityQueue<Action, ulong> _later = new();
 
     /// <summary>
     ///  Creates a checker.
@@ -57,6 +58,11 @@ internal sealed class MacRomContractChecker
     public int Running => _running.Count;
 
     /// <summary>
+    ///  The routines that have not returned, the last one called at the end.
+    /// </summary>
+    public IEnumerable<string> Unfinished => _running.Select(call => call.Routine);
+
+    /// <summary>
     ///  Runs to the next instruction at a name of the source's.
     /// </summary>
     /// <param name="name">The name.</param>
@@ -79,12 +85,42 @@ internal sealed class MacRomContractChecker
     }
 
     /// <summary>
+    ///  Forgets the routines that have not returned, as another program starts and they never will.
+    /// </summary>
+    public void Forget() => _running.Clear();
+
+    /// <summary>
+    ///  Runs for a time.
+    /// </summary>
+    /// <param name="clocks">The processor's clocks.</param>
+    public void RunFor(ulong clocks)
+    {
+        ulong end = _machine.Clock + clocks;
+        while (_machine.Clock < end) { Step(); }
+    }
+
+    /// <summary>
+    ///  Has something happen while the machine runs, such as the mouse's button being released.
+    /// </summary>
+    /// <param name="ticks">After how many 60ths of a second.</param>
+    /// <param name="action">What happens.</param>
+    public void After(int ticks, Action action) =>
+        _later.Enqueue(action, _machine.Clock + (ulong)ticks * MacintoshMachine.ClocksPerSecond / 60);
+
+    /// <summary>
     ///  Runs an instruction.
     /// </summary>
     public void Step()
     {
         do { _machine.Step(); } while (!_machine.Processor.IsInstructionBoundary);
-        uint address = _machine.Processor.Registers.ProgramCounter;
+        while (_later.TryPeek(out Action? action, out ulong clock) && _machine.Clock >= clock)
+        {
+            _later.Dequeue();
+            action();
+        }
+
+        // The processor has 24 lines for an address, and a handle's flags can be in the high byte.
+        uint address = _machine.Processor.Registers.ProgramCounter & 0xFF_FFFF;
         uint[] registers = Registers(_machine);
 
         // One routine can go on into the next, and then both return.
@@ -110,7 +146,7 @@ internal sealed class MacRomContractChecker
             target = BinaryPrimitives.ReadUInt32BigEndian(_machine.Bus.Ram[(int)through..]);
         }
 
-        _running.Add((routine, target, registers[15], registers));
+        _running.Add((routine, target & 0xFF_FFFF, registers[15], registers));
     }
 
     // D0 to D7 and A0 to A7.

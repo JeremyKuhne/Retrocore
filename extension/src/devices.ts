@@ -19,6 +19,7 @@ import { listMachines, samePath, sessionConfiguration, type MachineFiles } from 
 import { folder as firstWorkspaceFolder, folderOf, type OffMachine, type OffTarget } from "./offMachine";
 import type { SavedMachines } from "./savedMachine";
 import { bankDetail, type MemoryBank } from "./memory";
+import { sizeText } from "./memoryModel";
 import { languageRequest } from "./languageClient";
 import { MediaHistorySettings, minimumHistorySize, type HistorySettings } from "./historySettings";
 import { libraryPicks, openFilePick, type LibraryImage, type LibraryPick } from "./libraryImages";
@@ -475,12 +476,12 @@ function switchItem(setting: HardwareSetting, row: HardwareRow): vscode.TreeItem
 
 /**
  * The Memory row: with banks, they are listed under it, each opened with a click; without, a click on it opens the
- * CPU's memory, 64K or, for the Lisa's 68000, 16M.
+ * CPU's memory, 64K or, for a CPU with wider addresses, more, such as the Lisa's 68000's 16M.
  */
 function memoryItem(banks: MemoryBank[]): vscode.TreeItem {
     const single = banks.length === 1;
     const cpu = banks.find(bank => bank.name === null) ?? banks[0];
-    const space = (cpu.addressDigits ?? 4) > 4 ? "CPU 16 MB" : "CPU 64 KB";
+    const space = `CPU ${sizeText(cpu.size)}`;
     const item = new vscode.TreeItem("Memory", single ? vscode.TreeItemCollapsibleState.None : vscode.TreeItemCollapsibleState.Collapsed);
     item.id = "memory";
     item.iconPath = new vscode.ThemeIcon("file-binary");

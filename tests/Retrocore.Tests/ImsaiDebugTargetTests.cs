@@ -44,8 +44,39 @@ public sealed class ImsaiDebugTargetTests
 
         ImsaiConfiguration set = target.Machine.Configuration;
         (set.RamKilobytes, set.BaudRate, set.Switches, set.UpperCase).Should().Be((4, 75, 0x5A00, true));
-        target.Hardware().Select(row => row.Id).Should().Equal("model", "memory", "serial", "disk", "terminal", "panel");
+        target.Hardware().Select(row => row.Id).Should()
+            .Equal("model", "memory", "serial", "mio", "printer", "interrupts", "disk", "terminal", "panel");
 
+        (defaults.Mio, defaults.CassetteBitRate, defaults.LinePrinter).Should().Be((ImsaiMioPlacement.None, 1500, false));
+        (defaults.MemoryProtection, defaults.PriorityInterrupts).Should().Be((false, false));
+        defaults.InterruptLevels.Should().Be(new ImsaiInterruptLevels(7, 6, 5, 4));
+        defaults.ClockIntervals.Should().Equal(10, 100, 1000);
+
+        using ImsaiDebugTarget boards = ImsaiDebugTarget.Launch(new JsonObject
+        {
+            ["mio"] = "second",
+            ["cassetteBitRate"] = 2400,
+            ["linePrinter"] = true,
+            ["memoryProtection"] = true,
+            ["priorityInterrupts"] = true,
+            ["interruptLevels"] = new JsonObject { ["interval"] = 1 },
+            ["clockIntervals"] = new JsonArray(0.1, 0.2, 1000)
+        });
+
+        set = boards.Machine.Configuration;
+        (set.Mio, set.CassetteBitRate, set.LinePrinter).Should().Be((ImsaiMioPlacement.Second, 2400, true));
+        (set.MemoryProtection, set.PriorityInterrupts).Should().Be((true, true));
+        set.InterruptLevels.Should().Be(new ImsaiInterruptLevels(7, 1, 5, 4));
+        set.ClockIntervals.Should().Equal(1, 2, 10000);
+        boards.InstalledDevices.Select(device => device.Id).Should().Equal("cassette", "printer");
+
+        Action noBoard = () => ImsaiDebugTarget.Launch(new JsonObject { ["cassette"] = "program.tap" });
+        noBoard.Should().Throw<ArgumentException>().WithMessage("A cassette needs the MIO (mio).");
+        JsonArray intervals = [1, 1.04, 10];
+        Action between = () => ImsaiDebugTarget.Launch(new JsonObject { ["clockIntervals"] = intervals });
+        between.Should().Throw<ArgumentException>().WithMessage("The PIC-8's clock has three intervals*");
+        Action noLevels = () => ImsaiDebugTarget.Launch(new JsonObject { ["interruptLevels"] = 6 });
+        noLevels.Should().Throw<ArgumentException>().WithMessage("interruptLevels must be an object.");
         Action tooMuch = () => ImsaiDebugTarget.Launch(new JsonObject { ["ramKilobytes"] = 65 });
         tooMuch.Should().Throw<ArgumentException>().WithMessage("RAM must be 1 to 64 KB.");
     }
@@ -336,6 +367,116 @@ public sealed class ImsaiDebugTargetTests
         using ImsaiDebugTarget empty = ImsaiDebugTarget.Launch(new JsonObject { ["diskController"] = true });
         empty.Drives.Should().HaveCount(4);
         empty.Peek(0).Should().Be(0, "without a disk the firmware leaves the memory alone");
+    }
+
+    /// <summary>
+    ///  A disk that goes in drive 0 as the saved machine is restored boots as the launch's own does, and one that was
+    ///  there when the machine started is not booted again.
+    /// </summary>
+    [TestMethod]
+    public void ASavedMachinesDiskBoots()
+    {
+        string path = Path.Join(_folder, "saved.dsk");
+        File.WriteAllBytes(path, BootImage());
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject
+        {
+            ["machine"] = "imsai",
+            ["diskController"] = true,
+            ["stopOnEntry"] = true,
+            ["speed"] = "max",
+            ["machineState"] = new JsonObject
+            {
+                ["media"] = new JsonObject { ["disk0"] = new JsonObject { ["path"] = path } }
+            }
+        });
+
+        client.Request("setInstructionBreakpoints", new JsonObject
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0005" })
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+        client.Request("readMemory", new JsonObject { ["memoryReference"] = "0x4000", ["count"] = 1 })
+            .String("data").Should().Be(Convert.ToBase64String([0xA5]));
+
+        using ImsaiDebugTarget booted = Launch(path);
+        booted.RunCycles(1_000);
+        ulong ran = booted.CycleCount;
+        booted.BootInserted();
+        booted.CycleCount.Should().Be(ran);
+    }
+
+    /// <summary>
+    ///  A program launched beside a saved machine's disk runs as it was loaded: the disk does not boot, and the FIF puts
+    ///  no loader over it.
+    /// </summary>
+    /// <param name="project">Whether a bare project's target is launched, and not a program file.</param>
+    [TestMethod]
+    [DataRow(data: false, DisplayName = "program")]
+    [DataRow(data: true, DisplayName = "bare project")]
+    public void ASavedMachinesDiskLeavesTheProgram(bool project)
+    {
+        string disk = Path.Join(_folder, "saved.dsk");
+        File.WriteAllBytes(disk, BootImage());
+
+        // LXI H,0; DCX H; MOV A,H; ORA L; JNZ the DCX; INR A; and a JMP to itself: a delay in which the FIF could write, then a stop.
+        // A program file is at 0, where the loader would go, and the project's is at $0100.
+        byte page = (byte)(project ? 1 : 0);
+        byte[] image = new byte[0x100];
+        ((byte[])[0x21, 0, 0, 0x2B, 0x7C, 0xB5, 0xC2, 3, page, 0x3C, 0xC3, 0x0A, page]).CopyTo(image, 0);
+        JsonObject args = new()
+        {
+            ["machine"] = "imsai",
+            ["diskController"] = true,
+            ["stopOnEntry"] = true,
+            ["speed"] = "max",
+            ["machineState"] = new JsonObject
+            {
+                ["media"] = new JsonObject { ["disk0"] = new JsonObject { ["path"] = disk } }
+            }
+        };
+
+        if (project)
+        {
+            args.Remove("machine");
+            args["project"] = _folder;
+            args["target"] = "imsai";
+            File.WriteAllText(Path.Join(_folder, "retrocore.json"), """
+                { "sdk": "1", "name": "delay", "cpu": "8080", "sources": ["main.asm"],
+                  "targets": { "imsai": { "machine": "imsai", "environment": "bare" } } }
+                """);
+
+            string bytes = string.Join(',', image.Select(value => $"${value:X2}"));
+            File.WriteAllText(Path.Join(_folder, "main.asm"), $".byte {bytes}\n");
+        }
+        else
+        {
+            string program = Path.Join(_folder, "program.bin");
+            File.WriteAllBytes(program, image);
+            args["program"] = program;
+            args["loadAddress"] = 0;
+        }
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", args);
+        client.Request("setInstructionBreakpoints", new JsonObject
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = $"0x{page:X2}0A" })
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        Address(client).Should().Be($"0x{page:X2}00");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+        client.Request("readMemory", new JsonObject { ["memoryReference"] = "0x0000", ["count"] = 0x100 })
+            .String("data").Should().Be(Convert.ToBase64String(project ? new byte[0x100] : image));
     }
 
     private static ImsaiDebugTarget Launch(params string?[] disks)

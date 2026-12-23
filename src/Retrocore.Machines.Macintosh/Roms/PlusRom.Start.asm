@@ -141,22 +141,6 @@ KEY_UP_EVENTS = $10
 
 ; Drawing.
 
-;; QuickDraw's globals that the startup uses, as offsets from its variable for the current port, the last of them.
-.enum QuickDrawGlobals
-    ;; The gray pattern.
-    ;; Also: gray (INSIDEMAC3)
-    GRAY = -$18
-    ;; The arrow, a cursor.
-    ;; Also: arrow (INSIDEMAC3)
-    ARROW = -$6C
-    ;; The screen's rectangle.
-    SCREEN_BOUNDS = -$74
-.endenum
-
-;; Of a drawing port, its image's address, bytes to a line and rectangle.
-;; Also: portBits (INSIDEMAC3)
-PORT_BITS = 2
-
 ;; The line of the screen that the startup's icons start on.
 ICON_LINE = 145
 
@@ -199,7 +183,13 @@ ROOT_DIRECTORY = 2
 ;; version, and entries that code outside the ROM can use.
 RomHeader:
     ; The sum of the words after this long, which <TestRomAndMemory> checks.
+    .if REVISION = 1
+    Long $4D1EEEE1
+    .elseif REVISION = 2
+    Long $4D1EEAE1
+    .else
     Long $4D1F8172
+    .endif
     Long RomStart + ResetEntry - RomHeader
 
     ; The version: ROM type 0, version $75.
@@ -213,9 +203,10 @@ RomHeader:
     bra.w RepeatSelfTest
 
     ; Where the ROM's resources are, from its start.
-    Long $0176F8
+    Long RomResourceList - RomStart
 
-    ; An entry of the File Manager's.
+;; The entry of <EjectDrive> for the Toolbox.
+EjectEntry:
     jmp [EjectDrive,pc]
     .res 8
 
@@ -706,7 +697,7 @@ HexDigits:
     clr.l [MouseButtonTicks].w
     clr.l [SysFontFam].w
     clr.l [WidthTabHandle].w
-    clr.w [Variable0BAC].w
+    clr.w [MenuTextSide].w
     clr.b [LineBreakStart].w
 
     ; The mouse's button as it is.
@@ -958,7 +949,7 @@ HexDigits:
     Trap SetCursor
 
     ; Draws the desktop: black corners, then gray with round ones.
-    pea [QuickDrawGlobals::SCREEN_BOUNDS,a2]
+    pea [QuickDrawGlobals::SCREEN + BitMap::BOUNDS,a2]
     move.l [a7],-[a7]
     Trap PaintRect
     move.l #16 << 16 | 16,-[a7]
@@ -1209,8 +1200,13 @@ SoundDriverName:
     move.l a1,[IoParam::NAME,a0]
     Trap Open
     adda.w #IO_PARAM_BYTES,a7
+    .if REVISION < 3
+    clr.w [StartedDisks].w
+    jsr [StartScsiDisks,pc]
+    .else
     jsr [InitScsi]
     nop
+    .endif
     subq.w #4,a7
     move.l #'S' << 24 | 'E' << 16 | 'R' << 8 | 'D',-[a7]
     clr.w -[a7]
@@ -1364,7 +1360,7 @@ HeapSettings:
     clr.l -[a7]
     move.w [ScreenRow].w,-[a7]
     pea [STARTUP_FILE_BUFFER,a6]
-    lea [STARTUP_PORT + PORT_BITS,a6],a2
+    lea [STARTUP_PORT + DrawingPort::BITS,a6],a2
     move.l a7,-[a7]
     pea [a2]
     pea [14,a7]

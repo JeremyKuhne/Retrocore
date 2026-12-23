@@ -58,9 +58,9 @@ public sealed class Ti99ExpansionBox : ITi99IoPort
     public IReadOnlyList<Ti99PeripheralCard> Cards => _cards;
 
     /// <summary>
-    ///  Gets the memory expansion card, or null when the box has none.
+    ///  Gets the memory expansion card, TI's or another, or null when the box has none.
     /// </summary>
-    public Ti99MemoryExpansion? MemoryExpansion => _cards.OfType<Ti99MemoryExpansion>().FirstOrDefault();
+    public Ti99MemoryCard? MemoryExpansion => _cards.OfType<Ti99MemoryCard>().FirstOrDefault();
 
     /// <inheritdoc/>
     public byte? ReadMemory(ushort address)

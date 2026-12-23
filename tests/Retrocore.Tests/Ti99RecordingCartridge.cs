@@ -34,4 +34,7 @@ internal sealed class Ti99RecordingCartridge : ITi99CartridgeRom
 
     /// <inheritdoc/>
     public void Write(ushort address, byte value) => Cycles.Add($"W {address:X4} {value:X2}");
+
+    /// <inheritdoc/>
+    public void WriteCru(ushort bitAddress, bool value) => Cycles.Add($"C {bitAddress:X3} {(value ? 1 : 0)}");
 }

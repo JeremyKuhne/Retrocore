@@ -14,10 +14,10 @@ using System.Security.Cryptography;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the SDK's native sources of the Apple IIgs's Monitor and 80-column firmware, for each ROM, and of the
-///  functions the Monitor calls, the serial firmware, the 3.5-inch disk firmware, SmartPort's, the self-test,
-///  the Apple Desktop Bus tools, the Memory Manager with the RAM disk, AppleTalk, the sound tools and slots 4 to 7's
-///  pages, for ROM 01.
+///  Verifies the SDK's native sources of the Apple IIgs's Monitor and 80-column firmware, for each ROM, of the serial
+///  firmware, SmartPort's, the self-test, the Apple Desktop Bus tools, the Memory Manager with the RAM disk, the sound
+///  tools and slots 4 to 7's pages, for ROMs 01 and 03, and of the functions the Monitor calls, the 3.5-inch disk
+///  firmware, AppleTalk and the rest of the Toolbox in bank $FE, for ROM 01.
 ///  <see cref="AppleSoftTests"/> has its AppleSoft.
 /// </summary>
 [TestClass]
@@ -34,8 +34,12 @@ public sealed class Apple2gsSourceTests
     private const string Memory = "Apple2gsMemory";
     private const string AppleTalk = "Apple2gsAppleTalk";
     private const string Sound = "Apple2gsSound";
+    private const string Toolbox = "Apple2gsToolbox";
     private const string Adb = "Apple2gsAdb";
     private const string Slots = "Apple2gsSlots";
+
+    // The address after the ROM's last byte.
+    private const int RomEnd = 0x100_0000;
 
     // The entries whose callers have pushed a byte: a character, a status or X.
     private static readonly string[] s_pushedEntries =
@@ -53,9 +57,10 @@ public sealed class Apple2gsSourceTests
     /// <param name="module">The source.</param>
     /// <param name="version">The ROM.</param>
     /// <param name="expectedHash">
-    ///  The SHA-256 of the source's part of the ROM's bank $FF: $F800-$FFFF, $C300-$C3FF and
+    ///  The SHA-256 of the source's part of the ROM. In bank $FF of ROM 01: $F800-$FFFF, $C300-$C3FF and
     ///  $C800-$CFFF, $86BB-$C0FF, $4800-$55FF and $C100-$C2FF, $5600-$653F, $6540-$713F, $7140-$7FFF,
-    ///  $0000-$1BFF, $1C00-$3DFF, $3E00-$47FF, $8000-$86BA, or $C400-$C7FF.
+    ///  $0000-$1BFF, $1C00-$3DFF, $3E00-$47FF, all of bank $FE, $8000-$86BA, or $C400-$C7FF.
+    ///  <see cref="Parts"/> has ROM 03's.
     /// </param>
     [TestMethod]
     [DataRow(Monitor, Apple2gsRomVersion.Rom00, "E31E71CCDF8172EDBFA0FF9E9C76AB1501E2B8D07F99D748EC124C654A36373D")]
@@ -66,21 +71,29 @@ public sealed class Apple2gsSourceTests
     [DataRow(Firmware, Apple2gsRomVersion.Rom03, "A0E22832007D34FF0EB8945545BCE5FEEC049720D0B3E37DCD88522BFE2769DF")]
     [DataRow(Functions, Apple2gsRomVersion.Rom01, "EDF39D5755831E043C00265219996601D05E924060D960758E67893CED12BDDE")]
     [DataRow(Serial, Apple2gsRomVersion.Rom01, "CF8E7465C3E360DE9B92021B3B7B8E40A55EF1E680F1425F7B63254C7F2F286E")]
+    [DataRow(Serial, Apple2gsRomVersion.Rom03, "09CABFF5E64633D94924EFC086E2E60984288BCCA94D5F99BC0096536F4FBC62")]
     [DataRow(Disk35, Apple2gsRomVersion.Rom01, "ED1F3F6DED4A1EE8B4CC8041B76DE72971798BBC6874F57A1A79C07F25298680")]
     [DataRow(SmartPort, Apple2gsRomVersion.Rom01, "687A664D68BE635E92588756D974A8A829B9BDA96BB3D937A1AA768255B81549")]
+    [DataRow(SmartPort, Apple2gsRomVersion.Rom03, "8DB0BD32520C84A65B4F492B0BFFB5FC71E2F1FB1DBD5618470E48F59316B623")]
     [DataRow(SelfTest, Apple2gsRomVersion.Rom01, "FF9766DECB8D8FBDB4CD323695236F2715EF7058EF4D83F5C7E5B6BBABD30BC6")]
+    [DataRow(SelfTest, Apple2gsRomVersion.Rom03, "57E4C30DC1CFB6E93EE0E743B5520508E8E0D344964DF26D245AEBBF9A7DE936")]
     [DataRow(Memory, Apple2gsRomVersion.Rom01, "19BC48F7E143EB0524F3A43A5AA9CF0D117B0F0D5B18BF1923D8178D23040E30")]
+    [DataRow(Memory, Apple2gsRomVersion.Rom03, "30EAB654A75A6CEE51811BDB19DD7B727A5D75F9DC2F19BFD67E761B5330CE8B")]
     [DataRow(AppleTalk, Apple2gsRomVersion.Rom01, "82D9709C229A906F7FA30FDFBB69574BD69E0607D3E98D2F155C7DA0A1142AC8")]
     [DataRow(Sound, Apple2gsRomVersion.Rom01, "C7F00A6A0A942FD5AF4B76A718A8FD920FC049446EE4844F07353F361EAAA0EA")]
+    [DataRow(Sound, Apple2gsRomVersion.Rom03, "9E02BB5C48621EC7F07A1E5404B8A5B00A7BF041D56FA68F7160D9C9901817BE")]
+    [DataRow(Toolbox, Apple2gsRomVersion.Rom01, "F0D79536988345C74190E0C178DF1FEF18CEA0C2605C1AC78A0122CB4CF7C9E1")]
     [DataRow(Adb, Apple2gsRomVersion.Rom01, "31E58837C06D040C2228F735E840D40FFBD53D2EAACFC3FE78B6ED57ACEE78F7")]
+    [DataRow(Adb, Apple2gsRomVersion.Rom03, "01F137CAE08CA2660BF78D7C5F92892AD89A8F8AD8A87EF6C1D9EA7611982239")]
     [DataRow(Slots, Apple2gsRomVersion.Rom01, "35A1BFB6DF5C46B05C1DF38D6C15AF1867DE6589A779FD19E8A42BDCC1C7A111")]
+    [DataRow(Slots, Apple2gsRomVersion.Rom03, "86649DD8E50D052FFB808D817A9BF31C4C049ADEC70CE6FEBA720C85C08B0BFD")]
     public void SourceMatchesTheRom(string module, Apple2gsRomVersion version, string expectedHash)
     {
         AssemblyResult result = Assemble(module, version);
 
         result.Diagnostics.Should().BeEmpty();
         using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        foreach ((_, ReadOnlyMemory<byte> bytes) in Parts(module, result)) { hash.AppendData(bytes.Span); }
+        foreach ((_, ReadOnlyMemory<byte> bytes) in Parts(module, version, result)) { hash.AppendData(bytes.Span); }
         Convert.ToHexString(hash.GetHashAndReset()).Should().Be(expectedHash);
     }
 
@@ -98,21 +111,29 @@ public sealed class Apple2gsSourceTests
     [DataRow(Firmware, Apple2gsRomVersion.Rom03)]
     [DataRow(Functions, Apple2gsRomVersion.Rom01)]
     [DataRow(Serial, Apple2gsRomVersion.Rom01)]
+    [DataRow(Serial, Apple2gsRomVersion.Rom03)]
     [DataRow(Disk35, Apple2gsRomVersion.Rom01)]
     [DataRow(SmartPort, Apple2gsRomVersion.Rom01)]
+    [DataRow(SmartPort, Apple2gsRomVersion.Rom03)]
     [DataRow(SelfTest, Apple2gsRomVersion.Rom01)]
+    [DataRow(SelfTest, Apple2gsRomVersion.Rom03)]
     [DataRow(Memory, Apple2gsRomVersion.Rom01)]
+    [DataRow(Memory, Apple2gsRomVersion.Rom03)]
     [DataRow(AppleTalk, Apple2gsRomVersion.Rom01)]
     [DataRow(Sound, Apple2gsRomVersion.Rom01)]
+    [DataRow(Sound, Apple2gsRomVersion.Rom03)]
+    [DataRow(Toolbox, Apple2gsRomVersion.Rom01)]
     [DataRow(Adb, Apple2gsRomVersion.Rom01)]
+    [DataRow(Adb, Apple2gsRomVersion.Rom03)]
     [DataRow(Slots, Apple2gsRomVersion.Rom01)]
+    [DataRow(Slots, Apple2gsRomVersion.Rom03)]
     public void SourceMatchesTheDumps(string module, Apple2gsRomVersion version)
     {
-        ReadOnlySpan<byte> bank = Apple2gsRoms.LoadOrSkip(version).AsSpan()[^Apple2gsBus.BankSize..];
-        foreach ((int origin, ReadOnlyMemory<byte> bytes) in Parts(module, Assemble(module, version)))
+        byte[] rom = Apple2gsRoms.LoadOrSkip(version);
+        foreach ((int address, ReadOnlyMemory<byte> bytes) in Parts(module, version, Assemble(module, version)))
         {
-            int first = bytes.Span.CommonPrefixLength(bank[origin..]);
-            first.Should().Be(bytes.Length, $"the first difference is at ${origin + first:X4}");
+            int first = bytes.Span.CommonPrefixLength(rom.AsSpan()[^(RomEnd - address)..]);
+            first.Should().Be(bytes.Length, $"the first difference is at ${address + first:X6}");
         }
     }
 
@@ -129,23 +150,18 @@ public sealed class Apple2gsSourceTests
     [DataRow(Functions, 0)]
     [DataRow(Functions, 3)]
     [DataRow(Serial, 0)]
-    [DataRow(Serial, 3)]
     [DataRow(Disk35, 0)]
     [DataRow(Disk35, 3)]
     [DataRow(SmartPort, 0)]
-    [DataRow(SmartPort, 3)]
     [DataRow(SelfTest, 0)]
-    [DataRow(SelfTest, 3)]
     [DataRow(Memory, 0)]
     [DataRow(AppleTalk, 0)]
     [DataRow(Sound, 0)]
+    [DataRow(Toolbox, 0)]
     [DataRow(Adb, 0)]
-    [DataRow(Memory, 3)]
     [DataRow(AppleTalk, 3)]
-    [DataRow(Sound, 3)]
-    [DataRow(Adb, 3)]
+    [DataRow(Toolbox, 3)]
     [DataRow(Slots, 0)]
-    [DataRow(Slots, 3)]
     public void UncheckedBuildIsRefused(string module, int version)
     {
         string path = SourcePath(module);
@@ -159,6 +175,7 @@ public sealed class Apple2gsSourceTests
             Memory => 0x0000,
             AppleTalk => 0x1C00,
             Sound => 0x3E00,
+            Toolbox => 0x0000,
             Adb => 0x8000,
             Slots => 0xC400,
             _ => 0xC300
@@ -173,6 +190,7 @@ public sealed class Apple2gsSourceTests
             Memory => 0x1C00,
             AppleTalk => 0x2200,
             Sound => 0xA00,
+            Toolbox => 0x10000,
             Adb => 0x6BB,
             Slots => 0x400,
             _ => 0x3D00
@@ -186,7 +204,13 @@ public sealed class Apple2gsSourceTests
 
         AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
 
-        string message = module is Functions or Serial or Disk35 or SmartPort or SelfTest or Memory or AppleTalk or Sound or Adb or Slots ? "ROM_VERSION is 1." : "ROM_VERSION is 0, 1 or 3.";
+        string message = module switch
+        {
+            Monitor or Firmware => "ROM_VERSION is 0, 1 or 3.",
+            Functions or Disk35 or AppleTalk or Toolbox => "ROM_VERSION is 1.",
+            _ => "ROM_VERSION is 1 or 3."
+        };
+
         result.Success.Should().BeFalse();
         result.Diagnostics.Should().Contain(diagnostic =>
             diagnostic.Message.Contains(message, StringComparison.Ordinal));
@@ -206,14 +230,22 @@ public sealed class Apple2gsSourceTests
     [DataRow(Firmware, Apple2gsRomVersion.Rom03)]
     [DataRow(Functions, Apple2gsRomVersion.Rom01)]
     [DataRow(Serial, Apple2gsRomVersion.Rom01)]
+    [DataRow(Serial, Apple2gsRomVersion.Rom03)]
     [DataRow(Disk35, Apple2gsRomVersion.Rom01)]
     [DataRow(SmartPort, Apple2gsRomVersion.Rom01)]
+    [DataRow(SmartPort, Apple2gsRomVersion.Rom03)]
     [DataRow(SelfTest, Apple2gsRomVersion.Rom01)]
+    [DataRow(SelfTest, Apple2gsRomVersion.Rom03)]
     [DataRow(Memory, Apple2gsRomVersion.Rom01)]
+    [DataRow(Memory, Apple2gsRomVersion.Rom03)]
     [DataRow(AppleTalk, Apple2gsRomVersion.Rom01)]
     [DataRow(Sound, Apple2gsRomVersion.Rom01)]
+    [DataRow(Sound, Apple2gsRomVersion.Rom03)]
+    [DataRow(Toolbox, Apple2gsRomVersion.Rom01)]
     [DataRow(Adb, Apple2gsRomVersion.Rom01)]
+    [DataRow(Adb, Apple2gsRomVersion.Rom03)]
     [DataRow(Slots, Apple2gsRomVersion.Rom01)]
+    [DataRow(Slots, Apple2gsRomVersion.Rom03)]
     public void LinksOnlyWhatItsBuildAssembles(string module, Apple2gsRomVersion version)
     {
         AssemblyResult result = Assemble(module, version);
@@ -230,6 +262,13 @@ public sealed class Apple2gsSourceTests
     [DataRow(Monitor, Apple2gsRomVersion.Rom00)]
     [DataRow(Monitor, Apple2gsRomVersion.Rom03)]
     [DataRow(Firmware, Apple2gsRomVersion.Rom00)]
+    [DataRow(Serial, Apple2gsRomVersion.Rom03)]
+    [DataRow(SmartPort, Apple2gsRomVersion.Rom03)]
+    [DataRow(SelfTest, Apple2gsRomVersion.Rom03)]
+    [DataRow(Memory, Apple2gsRomVersion.Rom03)]
+    [DataRow(Sound, Apple2gsRomVersion.Rom03)]
+    [DataRow(Adb, Apple2gsRomVersion.Rom03)]
+    [DataRow(Slots, Apple2gsRomVersion.Rom03)]
     [DataRow(Firmware, Apple2gsRomVersion.Rom03)]
     public void DocumentationIsClean(string module, Apple2gsRomVersion version)
     {
@@ -250,9 +289,11 @@ public sealed class Apple2gsSourceTests
 
     /// <summary>
     ///  The sources debug in bank $00 and, where the firmware runs them, in bank $FF, only while the bank shows the
-    ///  ROM; their names are bank $00's addresses. ROM 01's functions, serial firmware, 3.5-inch disk firmware,
-    ///  SmartPort's, self-test, Memory Manager, AppleTalk, sound tools and Apple Desktop Bus tools debug in bank $FF,
-    ///  and the slots' pages in both. The ROM here is the SDK's own, so no dump is needed.
+    ///  ROM; their names are bank $00's addresses. The slots' pages of ROMs 01 and 03 debug in both, and the rest of
+    ///  the serial firmware, SmartPort's and the self-test in bank $FF. ROM 01's functions, 3.5-inch disk firmware,
+    ///  Memory Manager, AppleTalk, sound tools and Apple Desktop Bus tools debug in bank $FF and the rest of its Toolbox
+    ///  in bank $FE; ROM 03's Memory Manager, sound tools and Apple Desktop Bus tools debug in bank $FC. The ROM here is
+    ///  the SDK's own, so no dump is needed.
     /// </summary>
     /// <param name="version">The ROM.</param>
     [TestMethod]
@@ -264,11 +305,19 @@ public sealed class Apple2gsSourceTests
         byte[] rom = new byte[(version == Apple2gsRomVersion.Rom03 ? 4 : 2) * Apple2gsBus.BankSize];
         rom.AsSpan().Fill(0xEA);
         bool hasFunctions = version == Apple2gsRomVersion.Rom01;
-        foreach (string module in (ReadOnlySpan<string>)(hasFunctions ? [Monitor, Firmware, Serial, Disk35, SmartPort, SelfTest, Memory, AppleTalk, Sound, Adb, Slots, Functions] : [Monitor, Firmware]))
+        bool hasSlots = version != Apple2gsRomVersion.Rom00;
+        ReadOnlySpan<string> modules = version switch
         {
-            foreach ((int origin, ReadOnlyMemory<byte> bytes) in Parts(module, Assemble(module, version)))
+            Apple2gsRomVersion.Rom00 => [Monitor, Firmware],
+            Apple2gsRomVersion.Rom03 => [Monitor, Firmware, Serial, SmartPort, SelfTest, Memory, Sound, Adb, Slots],
+            _ => [Monitor, Firmware, Serial, Disk35, SmartPort, SelfTest, Memory, AppleTalk, Sound, Toolbox, Adb, Slots, Functions]
+        };
+
+        foreach (string module in modules)
+        {
+            foreach ((int address, ReadOnlyMemory<byte> bytes) in Parts(module, version, Assemble(module, version)))
             {
-                bytes.Span.CopyTo(rom.AsSpan()[^Apple2gsBus.BankSize..][origin..]);
+                bytes.Span.CopyTo(rom.AsSpan()[^(RomEnd - address)..]);
             }
         }
 
@@ -305,8 +354,8 @@ public sealed class Apple2gsSourceTests
         }
 
         // Slots 1 and 2's pages are in both banks, and the rest of the serial firmware in bank $FF.
-        debug.Label(target, 0x00_C107).Should().Be(hasFunctions ? "PrinterSlot::OutputEntry" : null);
-        debug.Label(target, 0xFF_C207).Should().Be(hasFunctions ? "ModemSlot::OutputEntry" : null);
+        debug.Label(target, 0x00_C107).Should().Be(hasSlots ? "PrinterSlot::OutputEntry" : null);
+        debug.Label(target, 0xFF_C207).Should().Be(hasSlots ? "ModemSlot::OutputEntry" : null);
         debug.Label(target, 0xFF_50C6).Should().Be(hasFunctions ? "PortInterrupt" : null);
         debug.Label(target, 0x00_50C6).Should().BeNull();
         if (hasFunctions)
@@ -315,22 +364,48 @@ public sealed class Apple2gsSourceTests
             debug.Resolve("ModemSlot::OutputEntry", target).Should().Be(0xC207);
         }
 
-        // The 3.5-inch disk firmware, SmartPort's, the self-test, the Memory Manager, AppleTalk, the sound tools and
-        // the Apple Desktop Bus tools are in bank $FF.
-        debug.Label(target, 0xFF_5600).Should().Be(hasFunctions ? "CallDrives" : null);
-        debug.Label(target, 0x00_5600).Should().BeNull();
-        debug.Label(target, 0xFF_6AB5).Should().Be(hasFunctions ? "SmartPortCall" : null);
-        debug.Label(target, 0xFF_74AC).Should().Be(hasFunctions ? "MemoryTest" : null);
-        debug.Label(target, 0xFF_84FC).Should().Be(hasFunctions ? "ResetAdb" : null);
-        debug.Label(target, 0xFF_0507).Should().Be(hasFunctions ? "MakeBlock" : null);
-        debug.Label(target, 0xFF_343C).Should().Be(hasFunctions ? "SendDatagram" : null);
-        debug.Label(target, 0xFF_43F2).Should().Be(hasFunctions ? "StartGenerator" : null);
-        debug.Label(target, 0x00_0507).Should().BeNull();
+        // ROM 01's 3.5-inch disk firmware, SmartPort's, self-test, Memory Manager, AppleTalk, sound tools and Apple
+        // Desktop Bus tools are in bank $FF. ROM 03 has some of the same code elsewhere.
+        if (version == Apple2gsRomVersion.Rom03)
+        {
+            foreach ((uint address, string name) in (ReadOnlySpan<(uint, string)>)
+            [
+                (0xFF_08C8, "PortInterrupt"),
+                (0xFF_5BAD, "SmartPortCall"),
+                (0xFF_6782, "MemoryTest"),
+                (0xFC_0523, "MakeBlock"),
+                (0xFC_1250, "AskRoomRoutines"),
+                (0xFC_D169, "StartGenerator"),
+                (0xFC_D7AC, "PollDevice")
+            ])
+            {
+                debug.Label(target, address).Should().Be(name);
+                debug.Resolve(name, target).Should().Be(address);
+                debug.Label(target, address & 0xFFFF).Should().BeNull();
+            }
+        }
+        else
+        {
+            debug.Label(target, 0xFF_5600).Should().Be(hasFunctions ? "CallDrives" : null);
+            debug.Label(target, 0x00_5600).Should().BeNull();
+            debug.Label(target, 0xFF_6AB5).Should().Be(hasFunctions ? "SmartPortCall" : null);
+            debug.Label(target, 0xFF_74AC).Should().Be(hasFunctions ? "MemoryTest" : null);
+            debug.Label(target, 0xFF_84FC).Should().Be(hasFunctions ? "ResetAdb" : null);
+            debug.Label(target, 0xFF_0507).Should().Be(hasFunctions ? "MakeBlock" : null);
+            debug.Label(target, 0xFF_343C).Should().Be(hasFunctions ? "SendDatagram" : null);
+            debug.Label(target, 0xFF_43F2).Should().Be(hasFunctions ? "StartGenerator" : null);
+            debug.Label(target, 0x00_0507).Should().BeNull();
+        }
+
+        // The rest of the Toolbox is all of bank $FE.
+        debug.Label(target, 0xFE_01F3).Should().Be(hasFunctions ? "TLBootInit" : null);
+        debug.Label(target, 0xFE_4483).Should().Be(hasFunctions ? "RectRgn" : null);
+        debug.Label(target, 0xFF_4483).Should().NotBe("RectRgn");
 
         // The pages of slots 4 to 7 are in both.
-        debug.Label(target, 0x00_C50D).Should().Be(hasFunctions ? "SmartPortSlot::SmartPortEntry" : null);
-        debug.Label(target, 0xFF_C459).Should().Be(hasFunctions ? "MouseSlot::SetMouse" : null);
-        (debug.Position(target, 0xFF_C65C) is not null).Should().Be(hasFunctions);
+        debug.Label(target, 0x00_C50D).Should().Be(hasSlots ? "SmartPortSlot::SmartPortEntry" : null);
+        debug.Label(target, version == Apple2gsRomVersion.Rom03 ? 0xFF_C460u : 0xFF_C459u).Should().Be(hasSlots ? "MouseSlot::SetMouse" : null);
+        (debug.Position(target, 0xFF_C65C) is not null).Should().Be(hasSlots);
 
         // No source has bank $00's $C800 while nothing has selected the ROM there.
         debug.Position(target, 0x00_CDAD).Should().BeNull();
@@ -464,6 +539,7 @@ public sealed class Apple2gsSourceTests
         Memory => SdkModules.Apple2gsMemoryPath(s_inputs),
         AppleTalk => SdkModules.Apple2gsAppleTalkPath(s_inputs),
         Sound => SdkModules.Apple2gsSoundPath(s_inputs),
+        Toolbox => SdkModules.Apple2gsToolboxPath(s_inputs),
         Adb => SdkModules.Apple2gsAdbPath(s_inputs),
         _ => SdkModules.Apple2gsSlotsPath(s_inputs)
     });
@@ -480,29 +556,33 @@ public sealed class Apple2gsSourceTests
         Memory => SdkModules.AssembleApple2gsMemory(SourcePath(module), version),
         AppleTalk => SdkModules.AssembleApple2gsAppleTalk(SourcePath(module), version),
         Sound => SdkModules.AssembleApple2gsSound(SourcePath(module), version),
+        Toolbox => SdkModules.AssembleApple2gsToolbox(SourcePath(module), version),
         Adb => SdkModules.AssembleApple2gsAdb(SourcePath(module), version),
         _ => SdkModules.AssembleApple2gsSlots(SourcePath(module), version)
     };
 
-    // The source's parts of bank $FF: the 80-column firmware's one section has zeros from $C400 to $C7FF, and
-    // the serial firmware's from $5600 to $C0FF.
-    private static (int Origin, ReadOnlyMemory<byte> Bytes)[] Parts(string module, AssemblyResult result)
+    // The source's parts of the ROM, by address. The 80-column firmware's one section has zeros from $C400 to $C7FF, and
+    // the serial firmware's up to $C0FF.
+    private static (int Address, ReadOnlyMemory<byte> Bytes)[] Parts(string module, Apple2gsRomVersion version, AssemblyResult result)
     {
         ReadOnlyMemory<byte> bytes = result.Sections[0].Bytes;
+        bool isRom03 = version == Apple2gsRomVersion.Rom03;
         return module switch
         {
-            Monitor => [(SdkModules.MonitorOrigin, bytes)],
-            Firmware => [(0xC300, bytes[..0x100]), (0xC800, bytes[0x500..])],
-            Functions => [(0x86BB, bytes)],
-            Serial => [(0x4800, bytes[..0xE00]), (0xC100, bytes[0x7900..])],
-            Disk35 => [(0x5600, bytes)],
-            SmartPort => [(0x6540, bytes)],
-            SelfTest => [(0x7140, bytes)],
-            Memory => [(0x0000, bytes)],
-            AppleTalk => [(0x1C00, bytes)],
-            Sound => [(0x3E00, bytes)],
-            Adb => [(0x8000, bytes)],
-            _ => [(0xC400, bytes)]
+            Monitor => [(0xFF_0000 + SdkModules.MonitorOrigin, bytes)],
+            Firmware => [(0xFF_C300, bytes[..0x100]), (0xFF_C800, bytes[0x500..])],
+            Functions => [(0xFF_86BB, bytes)],
+            Serial when isRom03 => [(0xFF_0000, bytes[..0xF13]), (0xFF_C100, bytes[0xC100..])],
+            Serial => [(0xFF_4800, bytes[..0xE00]), (0xFF_C100, bytes[0x7900..])],
+            Disk35 => [(0xFF_5600, bytes)],
+            SmartPort => [(isRom03 ? 0xFF_5600 : 0xFF_6540, bytes)],
+            SelfTest => [(isRom03 ? 0xFF_6400 : 0xFF_7140, bytes)],
+            Memory => [(isRom03 ? 0xFC_0000 : 0xFF_0000, bytes)],
+            AppleTalk => [(0xFF_1C00, bytes)],
+            Sound => [(isRom03 ? 0xFC_CB53 : 0xFF_3E00, bytes)],
+            Toolbox => [(0xFE_0000, bytes)],
+            Adb => [(isRom03 ? 0xFC_D6B2 : 0xFF_8000, bytes)],
+            _ => [(0xFF_C400, bytes)]
         };
     }
 }

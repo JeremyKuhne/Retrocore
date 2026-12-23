@@ -281,9 +281,9 @@ internal sealed partial class DebugSession
         return address;
     }
 
-    // The processor's own disassembly, for the CPU's memory of a processor that writes its instructions itself.
+    // The processor's own disassembly, for the memory of a processor that writes its instructions itself.
     private IDebugDisassembly? OwnDisassembly(IDebugMemory memory) =>
-        memory is BankMemory ? null : Target.Processor as IDebugDisassembly;
+        memory is BankMemory view ? view.Bank.Disassembly : Target.Processor as IDebugDisassembly;
 
     // The instruction set of the code in a memory: a coprocessor bank's own, else the machine CPU's.
     private InstructionSet SetOf(IDebugMemory memory) =>
@@ -304,7 +304,11 @@ internal sealed partial class DebugSession
         for (int index = 0; index < available; index++) { bytes[index] = memory.Peek((uint)(address + index)); }
         if (Disassembler.TryDecode(bytes[..available], (uint)address, set, out DisassembledInstruction instruction))
         {
-            return (instruction.Size, instruction.ToString());
+            string? named = memory is BankMemory
+                ? null
+                : Target.Processor.SystemCallAt((uint)address, memory.Peek);
+
+            return (instruction.Size, named is null ? instruction.ToString() : $"{instruction} ; {named}");
         }
 
         if (AlignmentOf(set) != 2 || available < 2) { return (1, $".byte ${bytes[0]:X2}"); }

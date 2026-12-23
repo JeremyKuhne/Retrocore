@@ -103,6 +103,7 @@ internal static class KeyShortcuts
         [
             new("Esc", "ESC"),
             new("Delete", "DEL"),
+            new("Home, Left, Up, Right, Down", "Keyset, from the left"),
             new("Left mouse button", "Red"),
             new("Middle mouse button", "Yellow"),
             new("Right mouse button", "Blue"),
@@ -123,6 +124,20 @@ internal static class KeyShortcuts
             new("Page Down", "Delete"),
             new("Caps Lock", "Lock"),
             new("Ctrl+F12", "Reset")
+        ],
+        "ti99-4a" when model == "TI-99/4" =>
+        [
+            new("Esc", "CLEAR"),
+            new("Delete", "DEL"),
+            new("Insert", "INS"),
+            new("Tab", "AID"),
+            new("Home", "BEGIN"),
+            new("F3", "ERASE"),
+            new("F6", "PROC'D"),
+            new("F8", "REDO"),
+            new("F9", "BACK"),
+            .. s_joystick,
+            new("Ctrl+F12", "Power cycle")
         ],
         "ti99-4a" =>
         [

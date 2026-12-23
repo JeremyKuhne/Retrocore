@@ -20,7 +20,7 @@
 ;; as <PATCHTAB>, <HSCREEN> and <SELTASK1>, and the GIME's registers' names. The comments are our own.
 ;;
 ;; Maintained by hand. CocoRomSourceTests check that it assembles byte-identically to the ROM, with the patched
-;; Color and Extended BASIC below it.
+;; Color and Extended BASIC below it. CLONE (CloneEquates.asm) builds the Micro-SEP Model 3's instead.
 
 .cpu M6809
 .include <ascii.inc>
@@ -30,6 +30,7 @@
 .include "ExtendedBasicEquates.asm"
 .include "ExtendedBasicEntries.asm"
 .include "Coco3Equates.asm"
+.include "CloneEquates.asm"
 
 ;; Starts a patch in <PATCHTAB>: where it goes and how many bytes it has, then its code, assembled for where it
 ;; runs. <ENDPATCH> ends it.
@@ -458,12 +459,12 @@ NODIRECT_RUNNING_PATCH:
     BNE HEXPATCH_RTS
     ENDPATCH
 
-    PATCH XBINIT_SIGNON, 3          ; Extended BASIC's sign-on: Super Extended BASIC's, with Microware's copyright
+    PATCH XBINIT_SIGNON, 3          ; Extended BASIC's sign-on: Super Extended BASIC's, with <MWAREMS> after it
 XBINIT_SIGNON_PATCH:
     JMP XSIGNON20
     ENDPATCH
 
-    PATCH XSIGNON_LAST, 1           ; one blank line fewer after it
+    PATCH XSIGNON_LAST, 1           ; ends it a byte sooner: a blank line, or the Micro-SEP's last block
 XSIGNON_LAST_PATCH:
     .byte 0
     ENDPATCH
@@ -553,9 +554,8 @@ AUTHCODED:
     .byte $D1, $BA, $9E, $8D, $93, $9A
     .byte $8C, $F2, $FF
 
-;; Patches the copy of Disk BASIC in RAM: its sign-on goes to <DISK20MS> or <DISK21MS>, which show Disk BASIC 2.0 or
-;; 2.1 with Microware's copyright, and 1.1's quick keyboard check before each statement goes, as Color BASIC's
-;; <ColorBasic:KEYCHK> went.
+;; Patches the copy of Disk BASIC in RAM: its sign-on goes to <DISK20MS> or <DISK21MS>, and 1.1's quick
+;; keyboard check before each statement goes, as Color BASIC's <ColorBasic:KEYCHK> went.
 DSKPATCH:
     LDA DCNVEC                      ; DSKCON's high byte tells the versions apart
     CMPA #$D6                       ; 1.0's DSKCON is at $D6xx
@@ -1502,7 +1502,8 @@ FUNDIS20:
     .dbyt ERNO
     .dbyt ERLIN
 
-;; Extended BASIC's sign-on: the patch at <XBINIT_SIGNON> comes here, so Microware's copyright follows Tandy's.
+;; Extended BASIC's sign-on: the patch at <XBINIT_SIGNON> comes here, so <MWAREMS> follows Tandy's or the
+;; Micro-SEP's own.
 XSIGNON20:
     LDX #XSIGNON-1
     JSR STROUT1
@@ -1520,7 +1521,7 @@ DISK21SIGNON:
     LDX #MWAREMS+27+2
     JMP DSKSIGNON11+3
 
-;; Disk BASIC 2.0's sign-on, which ends with Microware's copyright, <MWAREMS>.
+;; Disk BASIC 2.0's sign-on, which ends with <MWAREMS>.
 DISK20MS:
     .byte "DISK EXTENDED COLOR BASIC 2.0"
     .byte $0D
@@ -1529,13 +1530,23 @@ DISK20MS:
     .byte "UNDER LICENSE FROM MICROSOFT"
     .byte $0D
 
-;; Microware's copyright, which Extended and Disk BASIC's sign-ons end with.
+;; What Extended and Disk BASIC's sign-ons end with: Microware's copyright, or the Micro-SEP Model 3's blocks and year.
 MWAREMS:
+.if CLONE = CLONE_MICROSEP3
+    .byte $DF, $CF, $BF, $AF, $9F, $8F, " [1988]                ", 0
+.else
     .byte "AND MICROWARE SYSTEMS CORP."
     .byte $0D, $0D, $00
+.endif
 
 ;; Disk BASIC 2.1's sign-on.
 DISK21MS:
+.if CLONE = CLONE_MICROSEP3
+    .byte "* PROGRAMA MICROSEP       SEIT *"
+    .byte $80, $80, $80, $80, $80, $80, "microsoft", $80, "microware", $80, $80, $80, $80, $80, $80, $80
+    .byte "RSDOS 2.1", $8F, $9F, $AF, $BF, $CF, $DF, $EF, $FF, $EF, $DF, $CF, $BF, $AF, $9F, $8F
+    .byte " [1988]", Ascii::CR, "                  ", 0
+.else
     .byte "DISK EXTENDED COLOR BASIC 2.1"
     .byte $0D
     .byte "COPR. 1982, 1986 BY TANDY"
@@ -1544,6 +1555,7 @@ DISK21MS:
     .byte $0D
     .byte "AND MICROWARE SYSTEMS CORP."
     .byte $0D, $0D, $00
+.endif
 
 ;; The end of Extended BASIC's GRINIT: the patch at <GRINIT_END> comes here, so a cold start or NEW also resets
 ;; Super Extended BASIC: no hi-res screens, ON ERR and ON BRK off, HCOLOR's colors 1 on 0, and no HGET and HPUT

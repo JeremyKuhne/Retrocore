@@ -323,7 +323,7 @@ internal sealed partial class CocoDebugTarget
         bool coco3 = Coco3;
         if (coco3 && (CloneSet is not null || CocoSdkModules.IsCoco3Rom(_machine.Bus.Coco3Rom)) && File.Exists(Path.Join(sdk, "Coco3.asm")))
         {
-            Coco3Assembly rom = CocoSdkModules.AssembleCoco3(sdk);
+            Coco3Assembly rom = CocoSdkModules.AssembleCoco3(sdk, _machine.Model);
             debug.Add(new SourceMapModule(rom.Coco3, area: null));
             debug.Add(new SourceMapModule(rom.ExtendedBasic, area: null));
             debug.Add(new SourceMapModule(rom.ColorBasic, area: null));
@@ -346,7 +346,7 @@ internal sealed partial class CocoDebugTarget
         string source = Path.Join(sdk, "ColorBasic.asm");
         if (!coco3 && ColorVersion is { } version && File.Exists(source))
         {
-            Assembler.AssemblyResult colorBasic = CocoSdkModules.AssembleColorBasic(source, version);
+            Assembler.AssemblyResult colorBasic = CocoSdkModules.AssembleColorBasic(source, version, _machine.Model);
             debug.Add(new SourceMapModule(colorBasic, CocoMemoryArea.ColorBasic));
             _basicRom = ColorBasicRom(colorBasic.Symbols);
         }
@@ -354,9 +354,15 @@ internal sealed partial class CocoDebugTarget
         source = Path.Join(sdk, "ExtendedBasic.asm");
         if (!coco3 && ExtendedVersion is { } extended && File.Exists(source))
         {
-            Assembler.AssemblyResult extendedBasic = CocoSdkModules.AssembleExtendedBasic(source, extended);
+            Assembler.AssemblyResult extendedBasic = CocoSdkModules.AssembleExtendedBasic(source, extended, _machine.Model);
             debug.Add(new SourceMapModule(extendedBasic, CocoMemoryArea.ExtendedBasic));
             SetCassetteStarts(extendedBasic.Symbols);
+        }
+
+        source = Path.Join(sdk, "SpanishBasic.asm");
+        if (_machine.Configuration.Board.HighRom && File.Exists(source))
+        {
+            debug.Add(new SourceMapModule(CocoSdkModules.AssembleSpanishBasic(source), CocoMemoryArea.HighRom));
         }
 
         // The disk controller's and the RS-232 Pak's ROMs, whichever CTS selects, then or later in a Multi-Pak: a
@@ -489,7 +495,8 @@ internal sealed partial class CocoDebugTarget
                 "ROM",
                 RomText(),
                 board.CloneSet is { } set
-                    ? $"MAME's {set} set, from romDirectory, RETROCORE_COCO_CLONE_ROMS or the cache's coco-clone-roms/extract."
+                    ? $"The launch's roms option: MAME's {set} set from romDirectory, RETROCORE_COCO_CLONE_ROMS or the cache's coco-clone-roms/extract"
+                        + ", else built from the SDK's sources."
                     : "The launch's roms option: MAME's dumps from romDirectory, RETROCORE_COCO_ROMS or the cache's coco-roms/extract, else built from the SDK's sources."),
             new(
                 "memory",
@@ -596,9 +603,11 @@ internal sealed partial class CocoDebugTarget
         if (CloneSet is not null)
         {
             CocoBoard board = _machine.Configuration.Board;
-            return board.HasGime
-                ? $"{ModelName} BASIC, from Super Extended Color BASIC 2.0"
-                : $"{ModelName} BASIC, from Color BASIC 1.{board.ColorBasicVersion - 10} and Extended Color BASIC 1.{board.ExtendedBasicVersion - 10}";
+            string origin = board.HasGime
+                ? "Super Extended Color BASIC 2.0"
+                : $"Color BASIC 1.{board.ColorBasicVersion - 10} and Extended Color BASIC 1.{board.ExtendedBasicVersion - 10}";
+
+            return $"{ModelName} BASIC, made from {origin}" + (SdkRoms ? ", built from the SDK's sources" : "");
         }
 
         if (_machine.Model == CocoModel.Coco3)

@@ -22,15 +22,16 @@ internal sealed partial class CocoDebugTarget
     /// <remarks>
     ///  <para>
     ///   They are MAME's dumps, in <c>romDirectory</c>, <c>RETROCORE_COCO_CLONE_ROMS</c> or the cache's
-    ///   <c>coco-clone-roms/extract</c>, or the folder named as the model's set in one of them. The SDK has no source
-    ///   for them yet, so there is no build to fall back to.
+    ///   <c>coco-clone-roms/extract</c>, or the folder named as the model's set in one of them, else built from the
+    ///   SDK's sources.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
     /// <param name="model">The model.</param>
-    /// <returns>The ROMs and the folder they came from.</returns>
+    /// <param name="sdk">The directory of the SDK's sources.</param>
+    /// <returns>The ROMs and the folder they came from, or null for the SDK's build.</returns>
     /// <exception cref="ArgumentException">An argument is wrong, or a dump is missing or cannot be read.</exception>
-    private static (CocoRoms Roms, string? Directory) CloneRoms(JsonObject args, CocoModel model)
+    private static (CocoRoms Roms, string? Directory) CloneRoms(JsonObject args, CocoModel model, string sdk)
     {
         CocoBoard board = CocoBoard.For(model);
         string set = $"MAME's {board.CloneSet} set";
@@ -39,39 +40,20 @@ internal sealed partial class CocoDebugTarget
             CloneRomVariable,
             CloneRomFolder,
             dumps => LaunchRoms.Load(() => CocoRoms.Load(model, dumps), set),
-            () => throw new MissingRomsException(
-                $"The {board.Name}'s BASIC has no SDK build yet: set romDirectory or {CloneRomVariable} to the folder of {set}, "
-                    + $"or put it in the cache's {CloneRomFolder}."));
+            () => CocoSdkModules.BuildClone(sdk, model));
     }
 
-    // The Disk BASIC of the clone maker's own controller, or null for Tandy's when there is none or no dump of it.
-    private static byte[]? CloneDiskBasic(CocoModel model, string? directory)
+    // The Disk BASIC of the clone maker's own controller, or null for Tandy's when there is none or no dump of it. As a
+    // cartridge's, it is looked for whichever ROMs the machine runs.
+    private static byte[]? CloneDiskBasic(JsonObject args, CocoModel model)
     {
-        if (directory is null) { return null; }
-        byte[]? rom = LaunchRoms.Load(() => CocoRoms.LoadCloneDiskBasic(model, directory), "the disk controller's dump");
-        return rom is null || rom.Length == DiskBasicSize
-            ? rom
-            : throw new ArgumentException($"The disk controller's dump is {rom.Length} bytes, not {DiskBasicSize}.");
-    }
-
-    /// <summary>
-    ///  Says why a clone's launch would find no ROM. Another fault, such as one of the wrong size, is still an exception.
-    /// </summary>
-    /// <param name="args">The launch's arguments.</param>
-    /// <returns>The reason, without its full stop, or null when the ROMs are there or the model is Tandy's.</returns>
-    /// <exception cref="ArgumentException">An argument is wrong or the dump cannot be read.</exception>
-    internal static string? MissingCloneRoms(JsonObject args)
-    {
-        CocoModel model = Model(args);
-        if (CocoBoard.For(model).CloneSet is null) { return null; }
-        try
-        {
-            CloneRoms(args, model);
-            return null;
-        }
-        catch (MissingRomsException exception)
-        {
-            return exception.Message.TrimEnd('.');
-        }
+        string? folder = LaunchRoms.Folder(args, CloneRomVariable, CloneRomFolder);
+        bool named = Named(args, CloneRomVariable);
+        return CartridgeDump(
+            folder,
+            named,
+            dumps => CocoRoms.LoadCloneDiskBasic(model, dumps),
+            DiskBasicSize,
+            "The disk controller's dump");
     }
 }

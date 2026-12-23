@@ -34,7 +34,7 @@ internal sealed partial class CocoDebugTarget
     ///   <c>roms</c> says, and otherwise built from <c>DiskBasic.asm</c> and <c>Rs232Pak.asm</c>.
     ///  </para>
     ///  <para>
-    ///   A clone's own ROMs are dumps alone (<see cref="CloneRoms"/>).
+    ///   <see cref="CloneRoms"/> finds a clone's own ROMs.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -94,7 +94,7 @@ internal sealed partial class CocoDebugTarget
 
         string? sdkRoms = args.FullPath("sdkRoms");
         string sdk = CocoSdkModules.SdkDirectory(sdkRoms);
-        (CocoRoms roms, string? directory) = clone ? CloneRoms(args, model) : LaunchRoms.Choose(
+        (CocoRoms roms, string? directory) = clone ? CloneRoms(args, model, sdk) : LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
@@ -116,9 +116,8 @@ internal sealed partial class CocoDebugTarget
         // that is the wrong size or cannot be read refuses the launch from a folder it names, and is passed over for
         // the build in the cache's folder, as the machine's own are under auto.
         string? cartridges = !clone && directory is not null ? directory : LaunchRoms.Folder(args, RomVariable, RomFolder);
-        string? variable = Environment.GetEnvironmentVariable(RomVariable);
-        bool named = !string.IsNullOrWhiteSpace(args.String("romDirectory")) || !string.IsNullOrWhiteSpace(variable);
-        if (fitsDisk && clone && !args.ContainsKey("diskBasic") && CloneDiskBasic(model, directory) is { } own)
+        bool named = Named(args, RomVariable);
+        if (fitsDisk && clone && !args.ContainsKey("diskBasic") && CloneDiskBasic(args, model) is { } own)
         {
             disk = new(own);
         }
@@ -194,6 +193,10 @@ internal sealed partial class CocoDebugTarget
             return null;
         }
     }
+
+    // Whether the launch or the variable names the dumps' folder, rather than it being the cache's.
+    private static bool Named(JsonObject args, string variable) => !string.IsNullOrWhiteSpace(args.String("romDirectory"))
+        || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(variable));
 
     // A cartridge's dump in a folder, or null for its build when there is no folder or no dump in it. A dump that is
     // the wrong size or cannot be read refuses the launch when the launch names the folder, and is passed over for the

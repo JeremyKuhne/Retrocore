@@ -18,7 +18,7 @@
 ;; Assembles byte-identically to Color BASIC 1.0, 1.1, 1.2 or 1.3: VERSION selects the version (12, the
 ;; default, or 10, 11 or 13). 1.0 starts up through U rather than Y and starts the program at $0601; 1.0 and 1.1
 ;; scan the keyboard with their own routines and have no busy check before printing; 1.3 sets the SAM for 16K or
-;; 64K chips only.
+;; 64K chips only. CLONE (CloneEquates.asm) builds a clone's Color BASIC instead, from the version it came from.
 ;;
 ;; Labels follow the names Microsoft's BASIC and Spectral Associates' Color BASIC Unravelled use where they have
 ;; them, such as <TXTTAB>, <FRMEVL> and <NEWSTT>, and the ROM calls' names Radio Shack documents. The comments are
@@ -34,6 +34,10 @@ VERSION = 12
 COCO3 = 0
 .endif
 .assert (COCO3 = 0) | (VERSION = 12), "The CoCo 3's Color BASIC is 1.2, patched."
+.include "CloneEquates.asm"
+.assert (CLONE != CLONE_CP400) & (CLONE != CLONE_COLOR64) & (CLONE != CLONE_CD6809) | (VERSION = 11), "This clone's Color BASIC is 1.1."
+.assert (CLONE != CLONE_MX1600) & (CLONE != CLONE_MICROSEP1600) | (VERSION = 12), "This clone's Color BASIC is 1.2."
+.assert (CLONE != CLONE_MICROSEP3) | COCO3, "The Micro-SEP Model 3 is a CoCo 3."
 
 .cpu M6809
 .include <ascii.inc>
@@ -43,6 +47,10 @@ COCO3 = 0
 .include "Coco3Equates.asm"
 .include "ExtendedBasicEntries.asm"
 .include "Coco3Entries.asm"
+.endif
+.if CLONE = CLONE_MICROSEP1600
+.include "ExtendedBasicEntries.asm"
+.include "SpanishBasicEntries.asm"
 .endif
 
 .org $A000
@@ -463,6 +471,33 @@ PG1IMG:
 
 ;; The sign-on message, ended by a zero.
 SIGNON:
+.if CLONE = CLONE_CP400
+    .byte "COLOR BASIC 1.0", Ascii::CR, "PROLOGICA 1984", 0
+.elseif CLONE = CLONE_COLOR64
+    .byte "COLOR BASIC 1.1", Ascii::CR, "C O L O R  6 4", 0
+.elseif CLONE = CLONE_CD6809
+    .byte "CD-6809", Ascii::CR, "CODIMEX * 1983 ", Ascii::CR, 0
+    .res 6, ' '
+.elseif CLONE = CLONE_MX1600
+    .byte 0                         ; none: Extended BASIC's stands alone
+;; The MX-1600's MEM, from <MEM>: the free memory plus 32512, for the upper RAM BASIC cannot use, as a number up to
+;; 65535, where Tandy's would show more than 32767 as negative.
+MEM64:
+    SUBD ARYEND
+    ADCA #$7F                       ; 32512 more; the subtraction above leaves carry clear
+    CLR VALTYP
+    STD FPA0
+    LDB #$90                        ; the binary point after 16 bits
+    LDA FPA0
+    SUBA #$80
+    STB FP0EXP
+    LDD ZERO
+    STD FPA0+2
+    STA FPSBYT
+    STA FP0SGN
+    JMP NORMAL
+    .byte 0, 0, 0
+.else
     .byte "COLOR BASIC "
 .if VERSION = 10
     .byte "1.0"
@@ -475,12 +510,25 @@ SIGNON:
 .endif
 .if VERSION < 12
     .byte Ascii::CR, "(C) 1980 TANDY", 0
+.elseif CLONE = CLONE_MICROSEP1600
+    .byte Ascii::CR, "COPR. 1982    ", 0
 .else
     .byte Ascii::CR, "(C) 1982 TANDY", 0
 .endif
-;; Microsoft's name, ended by a zero.
+.endif
+;; Microsoft's name, or a clone's maker's or blanks in its place, ended by a zero.
 MSFT:
+.if CLONE = CLONE_CP400
+    .byte "PROLOGICA", Ascii::CR, 0
+.elseif CLONE = CLONE_MX1600
+    .byte "DYNACOM", 0, 0, Ascii::CR, 0
+.elseif CLONE = CLONE_COLOR64
+    .byte "NOVOTEMPO", Ascii::CR, 0
+.elseif CLONE = CLONE_CD6809
+    .byte "         ", Ascii::CR, 0
+.else
     .byte "MICROSOFT", Ascii::CR, 0
+.endif
 ;; Reads a character from the console, as <CONIN> does, without bit 7.
 ;;
 ;; Out:  A = the character
@@ -1041,8 +1089,14 @@ PRINTR_BIT:
     PULS CC,A
     CMPA #Ascii::CR
     BEQ PRINTR_CR
+.if CLONE = CLONE_MICROSEP1600
+    JMP PRINTR_BACK                 ; a backspace goes back a column
+    NOP
+.else
     INC LPTPOS
     LDB LPTPOS
+.endif
+PRINTR_COLUMN:
     CMPB LPTWID
     BLO PRINTR_READY
 PRINTR_CR:
@@ -2606,18 +2660,40 @@ ERRTAB:
     .byte "NF", "SN", "RG", "OD", "FC", "OV", "OM", "UL", "BS", "DD", "/0", "ID", "TM", "OS", "LS", "ST"
     .byte "CN", "FD", "AO", "DN", "IO", "FM", "NO", "IE", "DS"
 
-;; " ERROR", after an error's name.
+;; " ERROR", after an error's name, or the CP 400's " ERRO ".
 MSGERR:
+.if CLONE = CLONE_CP400
+    .byte " ERRO ", 0
+.else
     .byte " ERROR", 0
-;; " IN ", before the line an error happened in.
+.endif
+;; " IN ", before the line an error happened in, or a clone's " NA " or " EN ".
 MSGIN:
+.if CLONE = CLONE_CP400
+    .byte " NA ", 0
+.elseif (CLONE = CLONE_MICROSEP3) | (CLONE = CLONE_MICROSEP1600)
+    .byte " EN ", 0
+.else
     .byte " IN ", 0
-;; The prompt: OK on a line of its own.
+.endif
+;; The prompt on a line of its own: OK, or the Micro-SEPs' >>.
 MSGOK:
+.if (CLONE = CLONE_MICROSEP3) | (CLONE = CLONE_MICROSEP1600)
+    .byte Ascii::CR, ">>", Ascii::CR, 0
+.else
     .byte Ascii::CR, "OK", Ascii::CR, 0
-;; BREAK, on a line of its own.
+.endif
+;; BREAK, on a line of its own, or a clone's name for the key.
 MSGBRK:
+.if CLONE = CLONE_CD6809
+    .byte Ascii::CR, "ESC", 0, " ", 0
+.elseif CLONE = CLONE_MICROSEP3
+    .byte Ascii::CR, "ALTO ", 0
+.elseif CLONE = CLONE_MICROSEP1600
+    .byte Ascii::CR, "PARO", 0, 0
+.else
     .byte Ascii::CR, "BREAK", 0
+.endif
 ;; Searches the stack for the FOR of a loop: the one whose variable is in <VARDES>, or with <VARDES> zero the
 ;; innermost, whose variable it then sets.
 ;;
@@ -2719,7 +2795,7 @@ REPORT:
     INCA
     BEQ OKPRMT                      ; direct mode
     JSR INPRT                      ; IN and the line
-;; Prompts with OK, then runs the direct-mode loop, <MAINLP>.
+;; Prompts with <MSGOK>, then runs the direct-mode loop, <MAINLP>.
 OKPRMT:
     JSR NEWLIN
     LDX #MSGOK
@@ -2985,12 +3061,12 @@ ISCNTC_PAUSE:
     BEQ ISCNTC_PAUSE
     BRA ISCNTC_KEY
 
-;; Runs END: closes the files and ends the program with OK.
+;; Runs END: closes the files and ends the program with <MSGOK>.
 END:
     JSR CLSALL
     JSR GETCCH
     BRA STOP_CHECK                  ; the carry clear: END
-;; Runs STOP, as BREAK does: stops the program with BREAK and the line, where CONT can continue it.
+;; Runs STOP, as BREAK does: stops the program with <MSGBRK> and the line, where CONT can continue it.
 STOP:
     ORCC #$01                       ; the carry set: STOP
 STOP_CHECK:
@@ -3003,7 +3079,8 @@ STOP_CHECK:
 STOPIT:
     ROR ENDFLG
     LEAS 2,S                        ; not back to the interpreter
-;; Ends the program: keeps where it stopped, for CONT, then prompts with OK after END or shows BREAK after STOP.
+;; Ends the program: keeps where it stopped, for CONT, then prompts with <MSGOK> after END or shows <MSGBRK> after
+;; STOP.
 ENDPRG:
     LDX CURLIN
     CMPX #$FFFF
@@ -3315,12 +3392,16 @@ LETSTR_STORE:
 LINGET_DONE:
     RTS
 
-;; ?REDO, asking for INPUT's line again.
+;; ?REDO, asking for INPUT's line again, or the CP 400's ?ERRO.
 MSGRDO:
+.if CLONE = CLONE_CP400
+    .byte "?ERRO", Ascii::CR, 0
+.else
     .byte "?REDO", Ascii::CR, 0
+.endif
 
 ;; Handles an item INPUT or READ could not use: ?FD ERROR from a file, ?SN ERROR in the DATA's line for READ,
-;; and for INPUT ?REDO and the INPUT statement again.
+;; and for INPUT <MSGRDO> and the INPUT statement again.
 BADINP:
     LDB #ERR_FD
     TST DEVNUM
@@ -3334,7 +3415,11 @@ BADINP_READ:
     STX CURLIN
     JMP SNERR
 BADINP_REDO:
+.if CLONE = CLONE_MICROSEP1600
+    LDX #SPREDO-1
+.else
     LDX #MSGRDO-1
+.endif
     JSR STROUT1
     LDX TINPTR
     STX CHARAD
@@ -3486,9 +3571,13 @@ INPRD_END:
 INPRD_EXIT:
     RTS
 
-;; ?EXTRA IGNORED, after an INPUT line with values left over.
+;; ?EXTRA IGNORED, after an INPUT line with values left over, or the CP 400's EXTRA IGNORADO.
 MSGXTR:
+.if CLONE = CLONE_CP400
+    .byte "EXTRA IGNORADO", Ascii::CR, 0
+.else
     .byte "?EXTRA IGNORED", Ascii::CR, 0
+.endif
 ;; Runs NEXT, or NEXT v1,v2: steps the loop's variable and goes back to the loop's body, or ends the loop when the
 ;; variable has passed the end.
 ;;
@@ -4238,11 +4327,15 @@ ARYMUL_NEXT:
 ARYMUL_BS:
     JMP BSERR
 
-;; Runs the MEM function: the free memory between the arrays and the stack.
+;; Runs the MEM function: the free memory between the arrays and the stack, and on the MX-1600 32512 more.
 MEM:
     TFR S,D
+.if CLONE = CLONE_MX1600
+    JMP MEM64
+.else
     SUBD ARYEND
     .byte $21                       ; BRN: skips the CLRA below
+.endif
 ;; Returns B, 0-255, as a function's result.
 ;;
 ;; In:   B = the result
@@ -5916,7 +6009,7 @@ FMAX10:
 ;; 1E9 in packed floating point.
 FBILN:
     .byte $9E, $6E, $6B, $28, $00
-;; Prints " IN " and the line being run, after an error's or BREAK's message.
+;; Prints <MSGIN> and the line being run, after an error's or BREAK's message.
 INPRT:
     LDX #MSGIN-1
     BSR LINPRT_OUT

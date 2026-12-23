@@ -40,6 +40,11 @@ internal static class CocoSdkModules
     internal const int Coco3Origin = 0xC000;
 
     /// <summary>
+    ///  The Micro-SEP 1600's Spanish BASIC's base address.
+    /// </summary>
+    internal const int SpanishBasicOrigin = 0xF000;
+
+    /// <summary>
     ///  Gets the address the RS-232 Pak's ROM starts at.
     /// </summary>
     internal const int Rs232PakOrigin = 0xC000;
@@ -99,20 +104,22 @@ internal static class CocoSdkModules
     /// </summary>
     /// <param name="path">The <c>ColorBasic.asm</c> source.</param>
     /// <param name="version">10, 11, 12 or 13, given to the source as <c>VERSION</c>.</param>
+    /// <param name="model">A clone, for its maker's ROM, or any other model for Tandy's.</param>
     /// <returns>The assembly, byte-identical to that version's ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult AssembleColorBasic(string path, int version) =>
-        Assemble(path, ColorBasicOrigin, version);
+    internal static AssemblyResult AssembleColorBasic(string path, int version, CocoModel model = CocoModel.Coco2) =>
+        Assemble(path, ColorBasicOrigin, RomSize, version, Clone(model));
 
     /// <summary>
     ///  Assembles Extended Color BASIC for a version.
     /// </summary>
     /// <param name="path">The <c>ExtendedBasic.asm</c> source.</param>
     /// <param name="version">10 or 11, given to the source as <c>VERSION</c>.</param>
+    /// <param name="model">A clone, for its maker's ROM, or any other model for Tandy's.</param>
     /// <returns>The assembly, byte-identical to that version's ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult AssembleExtendedBasic(string path, int version) =>
-        Assemble(path, ExtendedBasicOrigin, version);
+    internal static AssemblyResult AssembleExtendedBasic(string path, int version, CocoModel model = CocoModel.Coco2) =>
+        Assemble(path, ExtendedBasicOrigin, RomSize, version, Clone(model));
 
     /// <summary>
     ///  Assembles Disk Extended Color BASIC for a version.
@@ -139,17 +146,56 @@ internal static class CocoSdkModules
     /// <param name="directory">
     ///  The directory that holds <c>ExtendedBasic.asm</c>, <c>ColorBasic.asm</c> and <c>Coco3.asm</c>.
     /// </param>
+    /// <param name="model">The Micro-SEP Model 3, for its ROM, or any other model for Tandy's.</param>
     /// <returns>The three assemblies and the image, byte-identical to the CoCo 3's ROM.</returns>
     /// <exception cref="InvalidDataException">A source has errors.</exception>
-    internal static Coco3Assembly AssembleCoco3(string directory)
+    internal static Coco3Assembly AssembleCoco3(string directory, CocoModel model = CocoModel.Coco3)
     {
-        Dictionary<string, long> coco3 = new() { ["COCO3"] = 1 };
+        Dictionary<string, long> coco3 = Clone(model);
+        coco3["COCO3"] = 1;
         AssemblyResult extended = Assemble(Path.Join(directory, "ExtendedBasic.asm"), ExtendedBasicOrigin, RomSize, 11, coco3);
         AssemblyResult color = Assemble(Path.Join(directory, "ColorBasic.asm"), ColorBasicOrigin, RomSize, 12, coco3);
-        AssemblyResult top = Assemble(Path.Join(directory, "Coco3.asm"), Coco3Origin, 2 * RomSize, version: null, []);
+        AssemblyResult top = Assemble(Path.Join(directory, "Coco3.asm"), Coco3Origin, 2 * RomSize, version: null, Clone(model));
         byte[] image = [.. extended.Sections[0].Bytes.Span, .. color.Sections[0].Bytes.Span, .. top.Sections[0].Bytes.Span];
         return new(extended, color, top, image);
     }
+
+    /// <summary>
+    ///  Builds a clone's ROMs.
+    /// </summary>
+    /// <param name="directory">The directory that holds the sources.</param>
+    /// <param name="model">The clone.</param>
+    /// <returns>The ROMs, byte-identical to the maker's.</returns>
+    /// <exception cref="InvalidDataException">A source has errors.</exception>
+    internal static CocoRoms BuildClone(string directory, CocoModel model)
+    {
+        if (model == CocoModel.Microsep3) { return CocoRoms.ForCoco3(AssembleCoco3(directory, model).Image); }
+        CocoBoard board = CocoBoard.For(model);
+        AssemblyResult color = AssembleColorBasic(Path.Join(directory, "ColorBasic.asm"), board.ColorBasicVersion, model);
+        AssemblyResult extended = AssembleExtendedBasic(Path.Join(directory, "ExtendedBasic.asm"), board.ExtendedBasicVersion, model);
+        if (model != CocoModel.Microsep1600)
+        {
+            return CocoRoms.ForCoco12(color.Sections[0].Bytes.Span, extended.Sections[0].Bytes.Span);
+        }
+
+        // One 32 KB ROM, with $FF where it is empty.
+        AssemblyResult spanish = AssembleSpanishBasic(Path.Join(directory, "SpanishBasic.asm"));
+        byte[] image = new byte[4 * RomSize];
+        image.AsSpan().Fill(0xFF);
+        extended.Sections[0].Bytes.Span.CopyTo(image);
+        color.Sections[0].Bytes.Span.CopyTo(image.AsSpan(RomSize));
+        spanish.Sections[0].Bytes.Span.CopyTo(image.AsSpan(SpanishBasicOrigin - ExtendedBasicOrigin));
+        return CocoRoms.ForMicrosep1600(image);
+    }
+
+    /// <summary>
+    ///  Assembles the Micro-SEP 1600's Spanish BASIC, <c>SpanishBasic.asm</c>, its ROM at <c>$F000-$FEFF</c>.
+    /// </summary>
+    /// <param name="path">The source's path.</param>
+    /// <returns>The assembly, byte-identical to that part of the machine's ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleSpanishBasic(string path) =>
+        Assemble(path, SpanishBasicOrigin, CocoRoms.HighRomSize, version: null, []);
 
     /// <summary>
     ///  Assembles the Deluxe RS-232 Program Pak's 4 KB terminal ROM, <c>Rs232Pak.asm</c>.
@@ -159,6 +205,18 @@ internal static class CocoSdkModules
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleRs232Pak(string path) =>
         Assemble(path, Rs232PakOrigin, CocoRs232Pak.RomSize, version: null, []);
+
+    // The CLONE symbol that builds a clone's ROMs, as CloneEquates.asm numbers them, or nothing for Tandy's.
+    private static Dictionary<string, long> Clone(CocoModel model) => model switch
+    {
+        CocoModel.Cp400 => new() { ["CLONE"] = 1 },
+        CocoModel.Mx1600 => new() { ["CLONE"] = 2 },
+        CocoModel.Color64 => new() { ["CLONE"] = 3 },
+        CocoModel.Cd6809 => new() { ["CLONE"] = 4 },
+        CocoModel.Microsep3 => new() { ["CLONE"] = 5 },
+        CocoModel.Microsep1600 => new() { ["CLONE"] = 6 },
+        _ => []
+    };
 
     // The version digit after a sign-on's text, as 10 plus it.
     private static int? Version(ReadOnlySpan<byte> rom, int offset, ReadOnlySpan<byte> text, int highest)

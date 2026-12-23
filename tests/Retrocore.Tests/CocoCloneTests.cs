@@ -6,6 +6,7 @@ using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Machines.Coco;
 using Retrocore.Media.Trs80;
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -64,6 +65,7 @@ public sealed class CocoCloneTests
     [DataRow("microsep3", false, "PROGRAMA MICROSEP", "Micro-SEP Model 3", "1986 GIME, composite monitor")]
     public void LaunchesByItsModel(string model, bool disk, string signOn, string name, string video)
     {
+        if (disk) { _ = CocoTestRoms.CloneDiskBasic(Model(model)); }
         using CocoDebugTarget target = Launch(model, ("diskController", disk));
         target.Boot(4);
         string.Join('\n', Rows(target)).Should().Contain(signOn);
@@ -92,8 +94,11 @@ public sealed class CocoCloneTests
     [TestMethod]
     public void DiskBasicPicksTandys()
     {
+        _ = CocoTestRoms.CloneDiskBasic(CocoModel.Cp400);
         using CocoDebugTarget own = Launch("cp400", ("diskController", true));
         own.Hardware().Single(row => row.Id == "disk").Value.Should().Be("WD1793, the CP 450's Disk BASIC");
+        using CocoDebugTarget built = Launch("cp400", ("diskController", true), ("roms", "sdk"));
+        built.Hardware().Single(row => row.Id == "disk").Value.Should().Be("WD1793, the CP 450's Disk BASIC");
         using CocoDebugTarget tandy = Launch("cp400", ("diskController", true), ("diskBasic", "1.1"));
         tandy.Hardware().Single(row => row.Id == "disk").Value.Should().Be("WD1793, Disk Extended Color BASIC 1.1");
         tandy.Basic.Should().BeSameAs(BasicDialect.ColorBasicWith(extended: true, disk: 11));
@@ -115,7 +120,6 @@ public sealed class CocoCloneTests
     [DataRow("microsep3", "ramKilobytes", "64", "A Micro-SEP Model 3 has 128 or 512 KB of RAM.")]
     [DataRow("cd6809", "lowercase", "true", "A CD-6809 has the MC6847, without lowercase.")]
     [DataRow("color64", "gime", "\"1987\"", "gime is a CoCo 3 option.")]
-    [DataRow("color64", "roms", "\"sdk\"", "The Color 64's BASIC has no SDK build yet*lzcolor64 set*")]
     public void RefusesWhatACloneLacks(string model, string name, string value, string message)
     {
         string folder = RomFolder();
@@ -140,19 +144,6 @@ public sealed class CocoCloneTests
         {
             Directory.Delete(folder, recursive: true);
         }
-    }
-
-    /// <summary>
-    ///  A project's test is told when a clone's ROMs are not there, and nothing for Tandy's machines, whose ROMs the
-    ///  SDK builds.
-    /// </summary>
-    [TestMethod]
-    [TestCategory("Unit")]
-    public void SaysWhenItsRomIsMissing()
-    {
-        JsonObject clone = new() { ["roms"] = "sdk", ["model"] = "cd6809" };
-        CocoDebugTarget.MissingCloneRoms(clone).Should().Contain("cd6809 set");
-        CocoDebugTarget.MissingCloneRoms(new() { ["roms"] = "sdk" }).Should().BeNull();
     }
 
     /// <summary>
@@ -181,6 +172,24 @@ public sealed class CocoCloneTests
     }
 
     /// <summary>
+    ///  The MX-1600's MEM shows 32,512 more than a Color Computer's, never as a negative number.
+    /// </summary>
+    [TestMethod]
+    public void Mx1600sMemCountsTheUpperRam()
+    {
+        CocoMachine coco = CocoMachineTests.Create(CocoModel.Coco2, 12, 11, 64);
+        coco.Run(3 * (ulong)CocoTiming.ClockHertz);
+        (CocoMachine machine, _) = Boot(CocoModel.Mx1600);
+        Free(machine).Should().Be(Free(coco) + 0x7F00);
+
+        static int Free(CocoMachine machine)
+        {
+            CocoMachineTests.Type(machine, "CLS:PRINT MEM\r");
+            return int.Parse(CocoMachineTests.Screen(machine).Split('\n')[0].Trim(), CultureInfo.InvariantCulture);
+        }
+    }
+
+    /// <summary>
     ///  A line typed to the Micro-SEP 1600 is stored as its dialect stores it, with Color BASIC's tokens, and is listed
     ///  the same.
     /// </summary>
@@ -204,6 +213,36 @@ public sealed class CocoCloneTests
         CocoMachineTests.Type(machine, "BPANT:LISTAR\r");
         machine.Run((ulong)CocoTiming.ClockHertz);
         CocoMachineTests.Screen(machine).ReplaceLineEndings("").Should().Contain(line);
+    }
+
+    /// <summary>
+    ///  With a disk controller the Micro-SEP 1600 starts in English, and <c>EXEC &amp;HF000</c> puts it into Spanish.
+    /// </summary>
+    [TestMethod]
+    public void ExecBringsSpanishBackWithADisk()
+    {
+        (CocoMachine machine, _) = Boot(CocoModel.Microsep1600, disk: true);
+        CocoMachineTests.Type(machine, "PRINT 1+2:EXEC&HF000\r");
+        CocoMachineTests.Screen(machine).Should().StartWith("BASICO CINVESTAV-IPN 1.0");
+        CocoMachineTests.Type(machine, "IMPRIM 3+4\r");
+        CocoMachineTests.Screen(machine).ReplaceLineEndings("\n").Split('\n').Should().Contain(row => row.TrimEnd() == " 7");
+        CocoMachineTests.Type(machine, "IMPRIM 1/0\r");
+        CocoMachineTests.Screen(machine).Should().Contain("?DIVISION ENTRE CERO");
+    }
+
+    /// <summary>
+    ///  After an ESC the Micro-SEP 1600 draws the text it prints on the graphics page, up to the line's end.
+    /// </summary>
+    [TestMethod]
+    public void EscDrawsTextOnTheGraphicsPage()
+    {
+        (CocoMachine machine, _) = Boot(CocoModel.Microsep1600);
+        CocoMachineTests.Type(machine, "10 MODO 4,1:PANTALLA 1:PBPANT:IMPRIM CAR$(27);\"A\"\r20 IR AL 20\r");
+        CocoMachineTests.Type(machine, "CORRER\r");
+        int page = machine.Bus.Peek(0xBA) << 8;
+        int at = Enumerable.Range(page, 0x1800).First(address => machine.Bus.Peek((ushort)address) != 0);
+        byte[] rows = [.. Enumerable.Range(0, 7).Select(row => machine.Bus.Peek((ushort)(at + (row * 32))))];
+        Convert.ToHexString(rows).Should().Be("182442427E4242", "it is the ROM's A");
     }
 
     /// <summary>
@@ -483,19 +522,26 @@ public sealed class CocoCloneTests
         client.Request("configurationDone", []);
     }
 
-    private static JsonObject Arguments(string model) => new()
+    private static JsonObject Arguments(string model)
     {
-        ["machine"] = "coco",
-        ["model"] = model,
-        ["romDirectory"] = CocoTestRoms.CloneDirectory(model switch
+        string? directory = CocoTestRoms.CloneDirectory(Model(model));
+        return new()
         {
-            "cp400" => CocoModel.Cp400,
-            "mx1600" => CocoModel.Mx1600,
-            "color64" => CocoModel.Color64,
-            "cd6809" => CocoModel.Cd6809,
-            "microsep1600" => CocoModel.Microsep1600,
-            _ => CocoModel.Microsep3
-        })
+            ["machine"] = "coco",
+            ["model"] = model,
+            ["romDirectory"] = directory,
+            ["roms"] = directory is null ? "sdk" : "auto"
+        };
+    }
+
+    private static CocoModel Model(string model) => model switch
+    {
+        "cp400" => CocoModel.Cp400,
+        "mx1600" => CocoModel.Mx1600,
+        "color64" => CocoModel.Color64,
+        "cd6809" => CocoModel.Cd6809,
+        "microsep1600" => CocoModel.Microsep1600,
+        _ => CocoModel.Microsep3
     };
 
     private static CocoDebugTarget Launch(string model, params (string Name, JsonNode Value)[] options)

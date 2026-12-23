@@ -157,15 +157,14 @@ internal sealed record CatalogMachine(
 
     /// <summary>
     ///  Gets whether the machine runs only on dumps of its ROMs, which the SDK can't build yet: the Macintosh, the Apple
-    ///  IIgs, the Dragon and the clones of the Color Computer.
+    ///  IIgs and the Dragon.
     /// </summary>
     internal bool NeedsDumps => Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K
         or DebugMachines.MacPlus
         or DebugMachines.MacSE
         or DebugMachines.Apple2gs
-        or DebugMachines.Dragon
-            || Model is "cp400" or "mx1600" or "color64" or "cd6809" or "microsep1600" or "microsep3";
+        or DebugMachines.Dragon;
 
     /// <summary>
     ///  Gets every machine a project can target: the catalog's, but the ones without a project CPU.

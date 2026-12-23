@@ -195,7 +195,7 @@ internal interface IDebugProcessor : IDebugMemory
 
     /// <summary>
     ///  Describes the operating system call an instruction makes with its main parameters, for a log message's
-    ///  <c>{sos}</c>, <c>{tool}</c>, <c>{gsos}</c> or <c>{trap}</c>.
+    ///  <c>{sos}</c>, <c>{tool}</c>, <c>{gsos}</c>, <c>{trap}</c>, or a part of TOS, such as <c>{gemdos}</c>.
     /// </summary>
     /// <param name="address">The instruction's address.</param>
     /// <returns>The description, or null when it makes none.</returns>

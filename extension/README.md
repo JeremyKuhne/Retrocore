@@ -1353,13 +1353,16 @@ and out and a disk CP/M has changed is saved back to its image.
 - `mio`: the MIO, `second` beside the SIO 2 or `terminal` in its place, with a `cassette` (`.tap`), `cassetteBitRate` and
   `fastCassette`;
 - `linePrinter`: the LIF and a printer;
+- `vio`: the VIO-C video board, whose screen takes the terminal's place, with the terminal as its keyboard on the SIO 2's
+  channel that `terminalPort` names (`a`, or `b` for CP/M 2.2); `vioFirmware` and `vioCharacters` are files to use in place of the
+  SDK's builds;
 - `floppyFirmware`: a 2 KB file to run as the FIF's firmware, in place of the SDK's build from source (`sdkRoms` names
   another folder of sources).
 
 A launch with a disk in drive 0 and no program boots it, such as CP/M or IMDOS. The drives, the cassette and
 the printer are in Retro Devices.
 
-The IMSAI has no ROM. A program (`source` or `program`, loaded at `$0100` by default) starts there; one that uses the
+The IMSAI has no ROM but the VIO-C's. A program (`source` or `program`, loaded at `$0100` by default) starts there; one that uses the
 terminal sets up the SIO 2's first 8251 (`$4E`, then `$27`, to port `$03`) and talks to the terminal through ports `$02` and `$03`. The
 real machine waits stopped for RUN at power-on and after RESET, and the debugger presses it, except after the front
 panel's own RESET. The terminal and its keys work as the Altair's do, and [the front panel](../docs/Imsai8080.md#the-front-panel)

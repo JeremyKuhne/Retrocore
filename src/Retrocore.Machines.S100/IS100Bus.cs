@@ -24,4 +24,12 @@ public interface IS100Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <param name="port">The port.</param>
     /// <returns>The value an <c>IN</c> would read.</returns>
     byte PeekPort(byte port);
+
+    /// <summary>
+    ///  Writes memory by the bus's MWRITE line without the CPU, as the front panel's DEPOSIT does. A board that watches
+    ///  the CPU's own write strobe does not see it.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <param name="value">The byte.</param>
+    void Deposit(ushort address, byte value) => Write(address, value);
 }

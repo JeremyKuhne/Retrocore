@@ -1091,6 +1091,13 @@ test("sharp scales are whole physical pixels per dot, in the screen's shape, as 
         video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
     } });
     assert.deepEqual(size("vic20", 1400, 1200, 1), { width: 1344, height: 1184, scale: 2 }, "PAL's 224x296 frame");
+    // The IMSAI's VIO-C has a narrower frame than its terminal.
+    assert.deepEqual(size("imsai", 1300, 1000, 1), { width: 1280, height: 960, scale: 2 }, "the terminal's 640x480");
+    window.dispatch("message", { data: {
+        machine: "imsai", rows: [""], cycles: 1, running: false,
+        video: { width: 560, height: 240, pixelFormat: "rgba", pixels: Buffer.alloc(560 * 240 * 4).toString("base64") }
+    } });
+    assert.deepEqual(size("imsai", 1300, 1000, 1), { width: 1120, height: 960, scale: 2 }, "the VIO-C's lines twice each");
     assert.equal(size("trs80-model1", 700, 900, 1), null, "too small for 1x");
 });
 

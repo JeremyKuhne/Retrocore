@@ -566,7 +566,8 @@ window.addEventListener('message',event=>{
     off.hidden=true;
     // A VIC-20 that changes standard changes its frame's size too, and a 64 whose VIC-II changes its frame's lines.
     const changed=lastFrame?.machine!==event.data?.machine||lastFrame?.model!==event.data?.model||lastFrame?.standard!==event.data?.standard
-        ||((event.data?.machine==='c64'||event.data?.machine==='c128')&&c64Lines(lastFrame)!==c64Lines(event.data));
+        ||((event.data?.machine==='c64'||event.data?.machine==='c128')&&c64Lines(lastFrame)!==c64Lines(event.data))
+        ||(event.data?.machine==='imsai'&&lastFrame?.video?.width!==event.data.video?.width);
     lastFrame=event.data;draw(lastFrame);
     // A frame without it, as the Apple III's or the Color Computer's, is a machine with no Mockingboard.
     mockingboard=lastFrame?.mockingboard===true;
@@ -898,12 +899,14 @@ const ctrl=document.getElementById('ctrl');
 // 600x496 on NTSC and 672x592 on PAL, a little narrower than its 4:3 TV. The 64's dots double, square (and the 128's VIC-IIe's): 768x470 on
 // NTSC's 6567R8, 768x468 on its 6567R56A and 768x544 on PAL, twice the frame's lines. The Lisa's dots are 2 wide by
 // 3 tall, 1440x1092; the Macintosh's are square; the ColecoVision's 280x216 frame doubles to 560x432, a little
-// narrower than 4:3; the Apple IIgs's 704x240, with its border, shows each line twice. A panel smaller than the
+// narrower than 4:3; the Apple IIgs's 704x240, with its border, shows each line twice, as the 560x240 of the IMSAI's
+// VIO-C does. A panel smaller than the
 // machine's size fits the picture instead. Sizes are in CSS pixels for the display's scaling, ratio physical pixels
 // to each.
-const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'dragon':[640,480],'altair':[640,480],'imsai':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432]};
+const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'dragon':[640,480],'altair':[640,480],'imsai':[640,480],'imsaivio':[560,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432]};
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
+        :machine==='imsai'&&lastFrame?.video?.width===560?'imsaivio'
         :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;
     // The 128's VDC picture, 640 dots by 200 lines, shows each line twice.
     const [w,h]=machine==='atarist'?[lastFrame?.video?.width??832,lastFrame?.video?.height??552]
@@ -951,6 +954,8 @@ function showKeys(){
     stickHeld.clear();
     if(!(machine() in heldKeys))forgetHeld();
     for(const group of document.querySelectorAll('[data-machine]'))group.hidden=!group.dataset.machine.split(' ').includes(machine());
+    // The terminal clears itself. The IMSAI's VIO-C is memory, which only a program clears.
+    document.getElementById('imsai-clear').hidden=machine()==='imsai'&&lastFrame?.video?.width===560;
     // Only the XL and XE have a HELP key, and only the 1200XL F1 to F4.
     const xl=machine()==='atari800'&&/X[LE]$/.test(lastFrame?.model??'');
     document.getElementById('atari-help').hidden=!xl;

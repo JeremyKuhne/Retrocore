@@ -14,7 +14,7 @@ namespace Retrocore.Machines.Imsai;
 /// <remarks>
 ///  <para>
 ///   Addresses past the RAM, and ports no board answers, read $FF, as the MPU-A's pull-ups leave the bus. The SIO 2 is
-///   at port 0, where IMSAI's software expects it, with the terminal on channel A, unless the MIO takes both. <c>IN
+///   at port 0, where IMSAI's software expects it, with the terminal on one of its channels, unless the MIO takes both. <c>IN
 ///   $FF</c> reads the panel's high 8 switches, and <c>OUT $FF</c> sets its 8 PROGRAMMED OUTPUT lights. The PIC-8 has
 ///   no reset line in its manual, so RESET leaves it as it is.
 ///  </para>
@@ -42,7 +42,16 @@ public sealed class ImsaiBus : IS100Bus
     internal ImsaiBus(ImsaiConfiguration configuration)
     {
         _ramSize = configuration.RamKilobytes * 1024;
+        if (configuration.Vio) { _ramSize = Math.Min(_ramSize, ImsaiVio.BaseAddress); }
         Array.Fill(_memory, (byte)0xFF, _ramSize, _memory.Length - _ramSize);
+        if (configuration.Vio)
+        {
+            Memory<byte> screen = _memory.AsMemory(ImsaiVio.BaseAddress, ImsaiVio.ScreenSize);
+            screen.Span.Clear();
+            Vio = new(screen, configuration.VioCharacters);
+            configuration.VioFirmware.CopyTo(_memory.AsMemory(ImsaiVio.BaseAddress + ImsaiVio.ScreenSize));
+        }
+
         _levels = configuration.InterruptLevels;
         if (configuration.MemoryProtection) { Protection = new(configuration.RamKilobytes); }
         if (configuration.PriorityInterrupts) { Interrupts = new(_levels, configuration.ClockIntervals); }
@@ -53,7 +62,8 @@ public sealed class ImsaiBus : IS100Bus
         }
 
         if (configuration.LinePrinter) { Printer = new(); }
-        ISerialLine line = Sio?.ChannelA ?? (ISerialLine?)Mio ?? throw new InvalidOperationException("No board has the terminal.");
+        Usart8251? channel = configuration.TerminalOnChannelB ? Sio?.ChannelB : Sio?.ChannelA;
+        ISerialLine line = channel ?? (ISerialLine?)Mio ?? throw new InvalidOperationException("No board has the terminal.");
         Terminal = new(line, ImsaiTiming.CyclesPerFrame) { UpperCase = configuration.UpperCase };
         FrontPanel.Switches = configuration.Switches;
         if (!configuration.FloppyFirmware.IsEmpty)
@@ -78,7 +88,12 @@ public sealed class ImsaiBus : IS100Bus
     public ImsaiLinePrinter? Printer { get; }
 
     /// <summary>
-    ///  Gets the terminal, on the SIO 2's channel A or the MIO's serial port.
+    ///  Gets the VIO-C video board, or null without one.
+    /// </summary>
+    public ImsaiVio? Vio { get; }
+
+    /// <summary>
+    ///  Gets the terminal, on one of the SIO 2's channels or the MIO's serial port.
     /// </summary>
     public SerialTerminal Terminal { get; }
 
@@ -113,17 +128,42 @@ public sealed class ImsaiBus : IS100Bus
     /// <inheritdoc/>
     public void Write(ushort address, byte value)
     {
+        if (address < _ramSize)
+        {
+            Deposit(address, value);
+        }
+        else if (Area(address) == ImsaiMemoryArea.VioScreen)
+        {
+            Vio?.Write(address - ImsaiVio.BaseAddress, value);
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The FIF writes the computer's memory this way too, so neither it nor the panel reaches the VIO-C.
+    ///  </para>
+    /// </remarks>
+    public void Deposit(ushort address, byte value)
+    {
         if (address < _ramSize && Protection?.Allows(address) != false) { _memory[address] = value; }
     }
 
     /// <summary>
-    ///  Writes RAM for a debugger, past the write protection.
+    ///  Writes RAM, past the write protection, or the VIO-C's screen for a debugger.
     /// </summary>
     /// <param name="address">The address.</param>
     /// <param name="value">The byte.</param>
     public void Poke(ushort address, byte value)
     {
-        if (address < _ramSize) { _memory[address] = value; }
+        if (address < _ramSize)
+        {
+            _memory[address] = value;
+        }
+        else
+        {
+            Write(address, value);
+        }
     }
 
     /// <inheritdoc/>
@@ -134,7 +174,14 @@ public sealed class ImsaiBus : IS100Bus
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The area.</returns>
-    public ImsaiMemoryArea Area(ushort address) => address < _ramSize ? ImsaiMemoryArea.Ram : ImsaiMemoryArea.None;
+    public ImsaiMemoryArea Area(ushort address)
+    {
+        if (address < _ramSize) { return ImsaiMemoryArea.Ram; }
+        if (Vio is null || address < ImsaiVio.BaseAddress) { return ImsaiMemoryArea.None; }
+        return address < ImsaiVio.BaseAddress + ImsaiVio.ScreenSize
+            ? ImsaiMemoryArea.VioScreen
+            : ImsaiMemoryArea.VioFirmware;
+    }
 
     /// <inheritdoc/>
     public byte In(ushort port)
@@ -202,6 +249,7 @@ public sealed class ImsaiBus : IS100Bus
     {
         Sio?.Tick();
         Mio?.Tick();
+        Vio?.Tick();
         Terminal.Tick();
     }
 
@@ -237,6 +285,7 @@ public sealed class ImsaiBus : IS100Bus
     internal void Reset()
     {
         ExternalClear();
+        Vio?.Reset();
         ProgrammedOutput = 0;
         FrontPanel.Reset(stops: true);
     }

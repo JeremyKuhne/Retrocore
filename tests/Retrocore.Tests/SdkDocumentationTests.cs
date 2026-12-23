@@ -505,14 +505,14 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The IMSAI's floppy firmware, with its modules, passes the lint as the editor runs it.
+    ///  The IMSAI's floppy firmware and its VIO-C's ROMs, with their modules, pass the lint as the editor runs it.
     /// </summary>
     [TestMethod]
     public void ImsaiDocumentationIsCleanInTheEditor()
     {
         string folder = Path.Join(s_inputs, "Imsai");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().Equal("Fifware.asm");
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo("Fifware.asm", "VioCharacters.asm", "Viorom.asm");
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
     }

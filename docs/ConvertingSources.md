@@ -66,8 +66,9 @@ Emulators' sources are not documents to cite; when one may be read at all, and h
   its `LICENSE` stays beside the modules derived from it and ships in the SDK, and its notice stays in
   [ThirdPartyNotices.txt](../extension/ThirdPartyNotices.txt). Native sources derived from Apple's and Commodore's
   ROMs may be carried as the ROM sources already are. So may the source of SOLOS, the Sol-20's ROM, which is copyright
-  1977 by Software Technology Corporation (the owner's decision, 2026-12-22), and that of the IMSAI's floppy firmware,
-  whose listing IMSAI published in its copyrighted manual (decision 7 of [its plan](backlog/Imsai8080.md)).
+  1977 by Software Technology Corporation (the owner's decision, 2026-12-22), and those of the firmware of the IMSAI's
+  floppy system, whose listing IMSAI published in its copyrighted manual, and of its video board (decision 7 of
+  [its plan](backlog/Imsai8080.md)).
 
 ### 3. The rename table
 

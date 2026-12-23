@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
 using Retrocore.Isa;
+using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Imsai;
@@ -25,6 +26,13 @@ namespace Retrocore.Hosting;
 ///   <c>cassetteBitRate</c> and <c>fastCassette</c>, and <c>linePrinter</c>.
 ///  </para>
 ///  <para>
+///   <c>vio</c> fits the VIO-C, whose screen then takes the terminal's place, with the terminal as its keyboard. Its
+///   firmware and characters are the SDK's builds of <c>Viorom.asm</c> and <c>VioCharacters.asm</c>, or the files
+///   <c>vioFirmware</c>, of 2 KB, and <c>vioCharacters</c>, of 3 KB, name. <c>terminalPort</c>, <c>a</c> or <c>b</c>,
+///   is the SIO 2's channel that the terminal is on: A, the default, where the VIO-C's monitor and IMDOS read the
+///   keyboard, or B, where the CP/M 2.2 for the IMSAI does with the VIO-C.
+///  </para>
+///  <para>
 ///   The FIF, with four drives, is fitted when a launch gives <c>disks</c> or <c>floppyFirmware</c>, or sets <c>diskController</c>. Its firmware is
 ///   the SDK's build of <c>Fifware.asm</c>, from <c>sdkRoms</c> or the SDK's folder, or the 2 KB file
 ///   <c>floppyFirmware</c> names. With a disk in drive 0, the launch and each reset press EXAMINE until the firmware has
@@ -42,6 +50,9 @@ internal sealed partial class ImsaiDebugTarget
     private static readonly DebugRegisters s_registers = new(I8080Isa.Description);
 
     private readonly ImsaiMachine _machine;
+
+    // The VIO-C's screen, or the terminal's.
+    private readonly IVideoSource _video;
     private readonly byte[] _pixels;
     private readonly S100MachinePanel _panel;
 
@@ -60,7 +71,8 @@ internal sealed partial class ImsaiDebugTarget
     {
         _machine = machine;
         Stepper = new(new Core(machine), this, is8085: false);
-        _pixels = new byte[machine.Terminal.Width * machine.Terminal.Height * 4];
+        _video = (IVideoSource?)machine.Bus.Vio ?? machine.Terminal;
+        _pixels = new byte[_video.Width * _video.Height * 4];
         _panel = new(
             S100PanelLayouts.Imsai,
             machine.FrontPanel,
@@ -72,16 +84,23 @@ internal sealed partial class ImsaiDebugTarget
         FloppyProcessor = machine.Bus.Floppy is { } floppy ? new(this, floppy) : null;
         Processors = FloppyProcessor is null ? [this] : [this, FloppyProcessor];
         Banks = FloppyProcessor is null ? [] : [FloppyProcessor.Bank];
-        Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
+        Dictionary<string, Func<JsonObject, JsonObject>> requests = new()
         {
             ["retro/video"] = _ => VideoFrame(),
-            ["retro/media"] = Media,
-            ["imsai/clearScreen"] = _ =>
+            ["retro/media"] = Media
+        };
+
+        // With the VIO-C, the terminal's own screen isn't shown.
+        if (machine.Bus.Vio is null)
+        {
+            requests.Add("imsai/clearScreen", _ =>
             {
                 _machine.Terminal.ClearScreen();
                 return [];
-            }
-        };
+            });
+        }
+
+        Requests = requests;
 
         Start();
     }
@@ -98,6 +117,15 @@ internal sealed partial class ImsaiDebugTarget
         bool controller = args.Bool("diskController") ?? (disks.Length > 0 || firmware is not null);
         if (!controller && disks.Length > 0) { throw new ArgumentException("Disks need the FIF (diskController)."); }
         if (disks.Length > DiskDrives) { throw new ArgumentException($"The FIF has {DiskDrives} drives."); }
+        string? sdkRoms = args.FullPath("sdkRoms");
+        bool vio = args.Bool("vio") ?? false;
+        bool channelB = args.String("terminalPort") switch
+        {
+            null or "a" => false,
+            "b" => true,
+            _ => throw new ArgumentException("terminalPort must be a or b.")
+        };
+
         ImsaiMachine machine = new(
             new ImsaiConfiguration
             {
@@ -119,7 +147,15 @@ internal sealed partial class ImsaiDebugTarget
                 CassetteBitRate = args.Int("cassetteBitRate") ?? 1500,
                 LinePrinter = args.Bool("linePrinter") ?? false,
                 FloppyDrives = DiskDrives,
-                FloppyFirmware = controller ? Firmware(firmware, args.FullPath("sdkRoms")) : default
+                FloppyFirmware = controller ? Firmware(firmware, sdkRoms) : default,
+                TerminalOnChannelB = channelB,
+                Vio = vio,
+                VioFirmware = vio
+                    ? VioRom(args.FullPath("vioFirmware"), sdkRoms, ImsaiSdkModules.AssembleVioFirmware)
+                    : default,
+                VioCharacters = vio
+                    ? VioRom(args.FullPath("vioCharacters"), sdkRoms, ImsaiSdkModules.AssembleVioCharacters)
+                    : default
             });
 
         for (int drive = 0; drive < disks.Length; drive++)
@@ -174,6 +210,7 @@ internal sealed partial class ImsaiDebugTarget
         // The CP/M 2.2 disk of the SDK's catalog starts by running the commands in PROFILE.SUB.
         CpmPrompt.Type(
             _machine.Terminal,
+            ScreenLines,
             command,
             seconds,
             pace,
@@ -352,9 +389,16 @@ internal sealed partial class ImsaiDebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        // The computer has no ROM; the FIF's firmware is its own 8080's, mapped when its source assembles to its bytes.
+        directory ??= ImsaiSdkModules.RomDirectory;
+        if (_machine.Bus.Vio is not null && File.Exists(Path.Join(directory, ImsaiSdkModules.VioFirmwareSource)))
+        {
+            // A statement applies only where memory holds its bytes, so another firmware shows no source.
+            debug.Add(new SourceMapModule(ImsaiSdkModules.AssembleVioFirmware(directory), ImsaiMemoryArea.VioFirmware));
+        }
+
+        // The FIF's firmware is its own 8080's, mapped when its source assembles to its bytes.
         if (FloppyProcessor is not { } floppy) { return; }
-        string source = Path.Join(directory ?? ImsaiSdkModules.RomDirectory, ImsaiSdkModules.FirmwareSource);
+        string source = Path.Join(directory, ImsaiSdkModules.FirmwareSource);
         if (!File.Exists(source)) { return; }
         AssemblyResult firmware = ImsaiSdkModules.AssembleFirmware(source);
         ReadOnlySpan<byte> bytes = firmware.Sections[0].Bytes.Span;
@@ -397,18 +441,29 @@ internal sealed partial class ImsaiDebugTarget
     public override JsonObject ScreenState()
     {
         SerialTerminal terminal = _machine.Terminal;
-        string[] rows = new string[SerialTerminal.Rows];
-        for (int row = 0; row < rows.Length; row++) { rows[row] = terminal.Line(row); }
-        return new JsonObject
+        ImsaiVio? vio = _machine.Bus.Vio;
+        JsonObject state = new()
         {
-            ["columns"] = SerialTerminal.Columns,
-            ["rows"] = rows.ToJsonArray(),
-            ["cursor"] = new JsonObject { ["row"] = terminal.CursorRow, ["column"] = terminal.CursorColumn },
+            ["columns"] = vio?.Columns ?? SerialTerminal.Columns,
+            ["rows"] = ScreenLines().ToJsonArray(),
             ["video"] = VideoObject(),
             ["screen"] = _screen,
             ["screens"] = Screens.ToJsonArray()
         };
+
+        // The VIO-C has no cursor of its own: its firmware shows the character there reversed.
+        if (vio is null)
+        {
+            state["cursor"] = new JsonObject { ["row"] = terminal.CursorRow, ["column"] = terminal.CursorColumn };
+        }
+
+        return state;
     }
+
+    // The lines of text on the VIO-C's screen, or the terminal's.
+    private string[] ScreenLines() => _machine.Bus.Vio is { } vio
+        ? [.. Enumerable.Range(0, vio.Rows).Select(vio.Line)]
+        : CpmPrompt.Lines(_machine.Terminal);
 
     /// <inheritdoc cref="IDeviceService.State"/>
     public override JsonObject DeviceState() => new()
@@ -419,13 +474,16 @@ internal sealed partial class ImsaiDebugTarget
     /// <inheritdoc cref="IDisplay.Render"/>
     public override ReadOnlySpan<byte> RenderVideo()
     {
-        _machine.Terminal.Render(_pixels, scanned: true);
+        _video.Render(_pixels, scanned: true);
         DebugScreens.Show(_pixels, _screen);
         return _pixels;
     }
 
     /// <inheritdoc cref="IDisplay.Size"/>
-    public override (int Width, int Height) VideoSize => (_machine.Terminal.Width, _machine.Terminal.Height);
+    public override (int Width, int Height) VideoSize => (_video.Width, _video.Height);
+
+    /// <inheritdoc/>
+    public override ICharacterSet? CharacterSet => _machine.Bus.Vio;
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware()
@@ -437,19 +495,22 @@ internal sealed partial class ImsaiDebugTarget
                 "model",
                 "IMSAI 8080",
                 "8080 at 2 MHz",
-                "IMS Associates' S-100 computer, with the MPU-A; it has no ROM, so it starts at $0000 in RAM."),
+                "IMS Associates' S-100 computer, with the MPU-A; it has no ROM of its own, so it starts at $0000 in RAM."),
             new(
                 "memory",
                 "Memory",
-                $"{configuration.RamKilobytes} KB at $0000"
+                $"{Math.Min(configuration.RamKilobytes, configuration.Vio ? ImsaiVio.BaseAddress / 1024 : 64)} KB at $0000"
                     + (configuration.MemoryProtection ? " on RAM 4A boards, protected through port $FE" : ""),
                 "The launch's ramKilobytes option: 1 to 64. Its memoryProtection option has programs protect 1 KB blocks."),
             new(
                 "serial",
                 "SIO 2",
                 _machine.Bus.Sio is null ? "none" : $"Two 8251 USARTs at ports $02 and $04, {configuration.BaudRate} baud",
-                "Channel A, at ports $02 and $03, has the terminal, and channel B nothing. The launch's baudRate option sets "
-                    + "both. The mio option can put the MIO in its place."),
+                (configuration.TerminalOnChannelB
+                    ? "Channel B, at ports $04 and $05, has the terminal, and channel A, at $02 and $03, nothing. "
+                    : "Channel A, at ports $02 and $03, has the terminal, and channel B, at $04 and $05, nothing. ")
+                    + "The launch's terminalPort option chooses, and baudRate sets both. The mio option can put the MIO in "
+                    + "its place."),
             new(
                 "mio",
                 "MIO",
@@ -479,6 +540,15 @@ internal sealed partial class ImsaiDebugTarget
                     : $"Floppy system at port $FD, {Drives.Count} 8-inch drives"
                         + (SdkFirmware ? ", firmware from the SDK's source" : ""),
                 "The launch's diskController option, or disks: IMSAI's floppy controller, with an 8080 of its own."),
+            new(
+                "video",
+                "VIO-C",
+                _machine.Bus.Vio is not { } vio
+                    ? "none"
+                    : $"{vio.Columns}x{vio.Rows} at $F000"
+                        + (configuration.VioFirmware.IsEmpty ? "" : ", firmware at $F800"),
+                "The launch's vio option: IMSAI's video board. Its screen takes the terminal's place, and the terminal is its "
+                    + "keyboard."),
             new(
                 "terminal",
                 "Terminal",
@@ -530,6 +600,10 @@ internal sealed partial class ImsaiDebugTarget
         string? source = sdkRoms is null ? null : Path.Join(sdkRoms, ImsaiSdkModules.FirmwareSource);
         return ImsaiSdkModules.AssembleFirmware(source).Sections[0].Bytes.ToArray();
     }
+
+    // One of the VIO-C's ROMs: the file a launch names, or the build of the SDK's source.
+    private static byte[] VioRom(string? path, string? sdkRoms, Func<string?, AssemblyResult> build) =>
+        path is not null ? File.ReadAllBytes(path) : build(sdkRoms).Sections[0].Bytes.ToArray();
 
     private static IReadOnlyList<ImsaiFloppyDrive> DrivesOf(ImsaiMachine machine) => machine.Bus.Floppy?.Interface.Drives ?? [];
 
@@ -638,8 +712,8 @@ internal sealed partial class ImsaiDebugTarget
 
     private JsonObject VideoObject() => new JsonObject
     {
-        ["width"] = _machine.Terminal.Width,
-        ["height"] = _machine.Terminal.Height,
+        ["width"] = _video.Width,
+        ["height"] = _video.Height,
         ["pixelFormat"] = "rgba",
         ["cycles"] = CycleCount
     };
@@ -649,8 +723,8 @@ internal sealed partial class ImsaiDebugTarget
         RenderVideo();
         return new JsonObject
         {
-            ["width"] = _machine.Terminal.Width,
-            ["height"] = _machine.Terminal.Height,
+            ["width"] = _video.Width,
+            ["height"] = _video.Height,
             ["pixelFormat"] = "rgba",
             ["pixels"] = Convert.ToBase64String(_pixels),
             ["cycles"] = CycleCount

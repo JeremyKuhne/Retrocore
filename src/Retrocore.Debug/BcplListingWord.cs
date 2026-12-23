@@ -10,20 +10,24 @@ namespace Retrocore.Debug;
 ///  A word of code in a BCPL compiler's listing (<see cref="BcplListing"/>).
 /// </summary>
 /// <param name="Place">Its place in the file's code, from 1.</param>
-/// <param name="Label">Its label, or null.</param>
-/// <param name="JumpsTo">The label it jumps to, or null.</param>
+/// <param name="Labeled">Whether it has a label, which is its place in octal.</param>
+/// <param name="JumpsTo">The place of the label it jumps to, or null.</param>
 /// <param name="JumpsThrough">For one that jumps, the place it jumps to: the label's, or that of a far jump.</param>
 /// <param name="FarJump">Whether a far jump begins here, which others go through.</param>
 /// <param name="Enters">Whether a procedure begins here.</param>
 /// <param name="Returns">Whether it returns from a procedure.</param>
+/// <param name="Results">Whether it jumps to the end of a <c>valof</c>, with the value.</param>
+/// <param name="Chooses">Whether it chooses a case of a switch.</param>
 internal sealed partial record BcplListingWord(
     int Place,
-    string? Label,
-    string? JumpsTo,
+    bool Labeled,
+    int? JumpsTo,
     int? JumpsThrough,
     bool FarJump,
     bool Enters,
-    bool Returns)
+    bool Returns,
+    bool Results,
+    bool Chooses)
 {
     /// <summary>
     ///  Reads a line of the listing.
@@ -33,9 +37,8 @@ internal sealed partial record BcplListingWord(
     internal static BcplListingWord? Read(string line)
     {
         if (Code().Match(line) is not { Success: true } code) { return null; }
-        string octal = code.Groups["place"].Value;
         string rest = code.Groups["rest"].Value;
-        int place = Convert.ToInt32(octal, fromBase: 8);
+        int place = Convert.ToInt32(code.Groups["place"].Value, fromBase: 8);
         Match jump = Jump().Match(rest);
         int? through = null;
         if (jump.Success)
@@ -46,12 +49,14 @@ internal sealed partial record BcplListingWord(
 
         return new(
             place,
-            code.Groups["label"].Success ? octal : null,
-            jump.Success ? jump.Groups["label"].Value : null,
+            code.Groups["label"].Success,
+            jump.Success ? Convert.ToInt32(jump.Groups["label"].Value, fromBase: 8) : null,
             through,
             rest.Contains("= LONGJUMP to ", StringComparison.Ordinal),
             rest.Contains("(TEMP1) of last frame", StringComparison.Ordinal),
-            rest.Contains("(RETURN)", StringComparison.Ordinal));
+            rest.Contains("(RETURN)", StringComparison.Ordinal),
+            rest.EndsWith("(RESULT IN AC0)", StringComparison.Ordinal),
+            Choice().IsMatch(rest));
     }
 
     [GeneratedRegex(@"^ *[0-7]{1,6}\t(?<label>LAB)? +(?<place>[0-7]{1,6})\t(?<rest>.*)$", RegexOptions.CultureInvariant)]
@@ -59,4 +64,7 @@ internal sealed partial record BcplListingWord(
 
     [GeneratedRegex(@"^jmp\s+\.(?:\+|(?<back>-))(?<distance>[0-7]+)\s.*\(LAB(?<label>[0-7]+)\)", RegexOptions.CultureInvariant)]
     private static partial Regex Jump();
+
+    [GeneratedRegex(@"\((BRANCH|LOOKUP)\)", RegexOptions.CultureInvariant)]
+    private static partial Regex Choice();
 }

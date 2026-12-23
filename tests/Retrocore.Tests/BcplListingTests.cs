@@ -383,6 +383,264 @@ public class BcplListingTests
             (0x71, 44, true),
             (0x75, 45, true));
 
+        const string Nested = """
+            BCPL.RUN 2.2 -- c.BT , c.BR = c.bcpl
+             INT|     1|Main||LAB1
+             INT|     2|Two||LAB134
+             INT|     3|Three||LAB171
+             EXT|     3|Ws
+            let Main(a, b) be
+            // frame size is 12 words (12+0)
+             55001|LAB     1|sta X   1,P|   (TEMP1) of last frame is the return address
+            [
+              if a eq 0 return
+             21004|        5|lda 0   4,P|   (a)
+               402|        7|jmp     .+2 |   (LAB11)
+              6366|       10|jsr    @366,Z|   (RETURN)
+              Ws("a")
+              4402|LAB    11|jsr     .+2 |// load X with string pointer
+              for i = 1 to 3 do
+            176520|       16|subzl X X    |   (1)
+               420|       20|jmp     .+20 |   (LAB40)
+              [
+                [
+                  if a loop
+             35004|LAB    21|lda X   4,P|   (a)
+               402|       23|jmp     .+2 |   (LAB25)
+               406|       24|jmp     .+6 |   (LAB32)
+                  Ws("b")
+              4402|LAB    25|jsr     .+2 |// load X with string pointer
+             35005|LAB    32|lda X   5,P|   (b)
+               765|       34|jmp     .-13 |   (LAB21)
+             21006|LAB    40|lda 0   6,P|   (i)
+               756|       43|jmp     .-22 |   (LAB21)
+              while a do
+               431|       44|jmp     .+31 |   (LAB75)
+              [
+                let x = valof
+                [
+                  let y = valof [ if b resultis 1
+             35005|LAB    45|lda X   5,P|   (b)
+               403|       47|jmp     .+3 |   (LAB52)
+               403|       51|jmp     .+3 |   (LAB54)(RESULT IN AC0)
+                    resultis 2 ]
+             20516|LAB    52|lda 0   .+116 |   (#2)
+               401|       53|jmp     .+1 |   (LAB54)(RESULT IN AC0)
+             41006|LAB    54|sta 0   6,P|   (y)
+                  if y resultis 3
+             35006|       55|lda X   6,P|   (y)
+               403|       57|jmp     .+3 |   (LAB62)
+               403|       61|jmp     .+3 |   (LAB64)(RESULT IN AC0)
+                  resultis 4
+             20514|LAB    62|lda 0   .+114 |   (#4)
+               401|       63|jmp     .+1 |   (LAB64)(RESULT IN AC0)
+             41006|LAB    64|sta 0   6,P|   (x)
+                a = valof
+                [
+                  if b resultis 5
+             35005|       65|lda X   5,P|   (b)
+               403|       67|jmp     .+3 |   (LAB72)
+               403|       71|jmp     .+3 |   (LAB74)(RESULT IN AC0)
+                  resultis 6
+             20523|LAB    72|lda 0   .+123 |   (#6)
+               401|       73|jmp     .+1 |   (LAB74)(RESULT IN AC0)
+             41004|LAB    74|sta 0   4,P|   (a)
+             35004|LAB    75|lda X   4,P|   (a)
+               746|       77|jmp     .-32 |   (LAB45)
+              [
+                if b then for j = 1 to 3 do
+             35005|LAB   100|lda X   5,P|   (b)
+               425|      102|jmp     .+25 |   (LAB127)
+               416|      105|jmp     .+16 |   (LAB123)
+                  Ws("wait for it")
+              4407|LAB   106|jsr     .+7 |// load X with string pointer
+             21006|LAB   123|lda 0   6,P|   (j)
+               760|      126|jmp     .-20 |   (LAB106)
+             35004|LAB   127|lda X   4,P|   (a)
+               747|      131|jmp     .-31 |   (LAB100)
+              6366|      132|jsr    @366,Z|   (RETURN)
+            |// literals //
+                 0|      133|       0| = Ws
+            and Two(a) be
+            // frame size is 12 words (12+0)
+             55001|      134|sta X   1,P|   (TEMP1) of last frame is the return address
+            [1
+              for i = 1 to a do
+            176520|      140|subzl X X    |   (1)
+               417|      144|jmp     .+17 |   (LAB163)
+              [2
+                [
+                  if i break
+             35005|LAB   145|lda X   5,P|   (i)
+               403|      147|jmp     .+3 |   (LAB152)
+               410|      150|jmp     .+10 |   (LAB160)
+            |// literals //
+                 3|      151|       3| = #3
+                  Ws("c")
+              4402|LAB   152|jsr     .+2 |// load X with string pointer
+               766|      157|jmp     .-12 |   (LAB145)
+             21005|LAB   160|lda 0   5,P|   (i)
+             21005|LAB   163|lda 0   5,P|   (i)
+               757|      166|jmp     .-21 |   (LAB145)
+              6366|      167|jsr    @366,Z|   (RETURN)
+            |// literals //
+                 2|      170|       2| = #2
+            and Three(a) = valof
+            // frame size is 11 words (11+0)
+             55001|      171|sta X   1,P|   (TEMP1) of last frame is the return address
+            [
+              while a do
+               413|      175|jmp     .+13 |   (LAB210)
+            |// literals //
+                 4|      176|       4| = #4
+                if a eq 3 then
+             21004|LAB   177|lda 0   4,P|   (a)
+               406|      202|jmp     .+6 |   (LAB210)
+                  Ws("d")
+              4402|      203|jsr     .+2 |// load X with string pointer
+             35004|LAB   210|lda X   4,P|   (a)
+               765|      212|jmp     .-13 |   (LAB177)
+              switchon a into
+               434|      213|jmp     .+34 |   (LAB247)
+            |// literals //
+                 5|      214|       5| = #5
+                case 1: for i = 1 to 3 do
+            176520|LAB   216|subzl X X    |   (1)
+               411|      220|jmp     .+11 |   (LAB231)
+                  Ws("e")
+              4402|LAB   221|jsr     .+2 |// load X with string pointer
+             21005|LAB   231|lda 0   5,P|   (i)
+               765|      234|jmp     .-13 |   (LAB221)
+                  endcase
+               425|      235|jmp     .+25 |   (LAB262)
+                case 2:
+                  if a then
+             35004|LAB   236|lda X   4,P|   (a)
+               406|      240|jmp     .+6 |   (LAB246)
+                    Ws("f")
+              4402|      241|jsr     .+2 |// load X with string pointer
+               414|LAB   246|jmp     .+14 |   (LAB262)
+             21004|LAB   247|lda 0   4,P|   (a)
+               403|      250|jmp     .+3
+            |// literals //
+              6355|      251|jsr    @355,Z| = LONGJUMP to LAB262
+              6351|      253|jsr    @351,Z|   (LOOKUP)2 cases
+               401|      261|jmp     .+1 |   (LAB262)// default
+              resultis 1
+            102520|LAB   262|subzl 0 0    |   (1)
+               401|      263|jmp     .+1 |   (LAB264)(RESULT IN AC0)
+              6366|LAB   264|jsr    @366,Z|   (RETURN)
+            c.BR --    265 (181) WORDS
+            """;
+
+        const string NestedSource = """
+            external [ Ws; Main; Two; Three ]
+            let Main(a, b) be
+            [
+              if a eq 0 return
+              Ws("a")
+              for i = 1 to 3 do
+              [
+                [
+                  if a loop
+                  Ws("b")
+                ] repeatwhile b
+              ]
+              while a do
+              [
+                let x = valof
+                [
+                  let y = valof [ if b resultis 1
+                    resultis 2 ]
+                  if y resultis 3
+                  resultis 4
+                ]
+                a = valof
+                [
+                  if b resultis 5
+                  resultis 6
+                ]
+              ]
+              [
+                if b then for j = 1 to 3 do
+                  Ws("wait for it")
+              ] repeatwhile a
+            ]
+            and Two(a) be
+            [1
+              for i = 1 to a do
+              [2
+                [
+                  if i break
+                  Ws("c")
+                ] repeat
+              ]1
+            and Three(a) = valof
+            [
+              while a do
+                if a eq 3 then
+                  Ws("d")
+              switchon a into
+              [
+                case 1: for i = 1 to 3 do
+                  Ws("e")
+                  endcase
+                case 2:
+                  if a then
+                    Ws("f")
+              ]
+              resultis 1
+            ]
+            """;
+
+        // The repeat on line 11 ends the loop of line 6, and the break on 38 goes to the step of 35's.
+        Places(Nested, NestedSource).Should().Equal(
+            (0x01, 2, true),
+            (0x05, 4, true),
+            (0x09, 5, true),
+            (0x0E, 6, true),
+            (0x11, 9, true),
+            (0x15, 10, true),
+            (0x1A, 11, false),
+            (0x20, 6, false),
+            (0x24, 13, true),
+            (0x25, 17, true),
+            (0x2A, 18, true),
+            (0x2C, 17, false),
+            (0x2D, 19, true),
+            (0x32, 20, true),
+            (0x34, 15, false),
+            (0x35, 24, true),
+            (0x3A, 25, true),
+            (0x3C, 22, false),
+            (0x3D, 13, false),
+            (0x40, 29, true),
+            (0x46, 30, true),
+            (0x53, 29, false),
+            (0x57, 31, false),
+            (0x5A, 32, true),
+            (0x5C, 33, true),
+            (0x60, 35, true),
+            (0x65, 38, true),
+            (0x6A, 39, true),
+            (0x70, 35, false),
+            (0x77, 41, true),
+            (0x79, 42, true),
+            (0x7D, 44, true),
+            (0x7F, 45, true),
+            (0x83, 46, true),
+            (0x88, 44, false),
+            (0x8B, 47, true),
+            (0x8E, 49, true),
+            (0x91, 50, true),
+            (0x99, 49, false),
+            (0x9D, 51, true),
+            (0x9E, 53, true),
+            (0xA1, 54, true),
+            (0xA6, 47, false),
+            (0xB2, 56, true),
+            (0xB4, 57, true));
+
         // The jump at the end of a case goes through the far jump among the switch's words.
         const string Switch = """
              INT|     1|Pick||LAB107
@@ -436,6 +694,49 @@ public class BcplListingTests
             (0x66, 4, false),
             (0x68, 2, false),
             (0x74, 10, true));
+
+        // The loop's jump back is far, and of its last two lines the one after the branch that wasn't compiled is it.
+        const string Far = """
+            let Main() be
+            // frame size is 10 words (10+0)
+             55001|LAB     1|sta X   1,P|   (TEMP1) of last frame is the return address
+              for i = 1 to 3 do
+               570|        7|jmp     .+4 |   (LAB13)
+              Ws("a")
+              4414|LAB    10|jsr     .+14 |// load X with string pointer
+              Ws("b")
+              4414|       11|jsr     .+14 |// load X with string pointer
+             21004|       12|lda 0   4,P|   (i)
+             21004|LAB    13|lda 0   4,P|   (i)
+               520|       14|jmp     .+3 |   (LAB10)
+              6366|       15|jsr    @366,Z|   (RETURN)
+            |// literals //
+              6355|       17|jsr    @355,Z| = LONGJUMP to LAB10
+            """;
+
+        const string FarSource = """
+            let Main() be
+            [
+              for i = 1 to 3 do
+              [
+              compiletest alto ifso [
+              Ws("a")
+              ] ifnot [
+              Ws("b")
+              ]
+              Ws("b")
+              ]
+            ]
+            """;
+
+        Places(Far, FarSource).Should().Equal(
+            (1, 1, true),
+            (7, 3, true),
+            (8, 6, true),
+            (9, 10, true),
+            (11, 3, false),
+            (13, 12, true),
+            (15, 3, false));
 
         static IEnumerable<(int, int?, bool)> Places(string listing, string source)
         {

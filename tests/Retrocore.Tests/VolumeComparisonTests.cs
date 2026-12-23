@@ -86,9 +86,25 @@ public sealed class VolumeComparisonTests
         made = Open(((IDirectoryVolume)made).MakeDirectory("SUB"), ".po");
         IEditableVolume more = Open(made.Write("SUB/ONE", Contents(600, seed: 1)), ".po");
         VolumeComparison comparison = VolumeComparison.Compare(made, more);
-        comparison.Files.Should().ContainSingle().Which.Path.Should().Be("SUB/ONE");
+        FileDifference difference = comparison.Files.Should().ContainSingle().Subject;
+        difference.Path.Should().Be("SUB/ONE");
         comparison.Rest.Should().ContainSingle().Which.Should().Contain("of the directory");
         comparison.NotCompared.Should().BeEmpty();
+
+        // The files of a directory that does not read say nothing on the other disk, and nor do its blocks.
+        byte[] damaged = more.Write("TWO", Contents(600, seed: 2));
+        IEditableVolume whole = Open(damaged, ".po");
+        ISectorVolume sectors = (ISectorVolume)whole;
+        int key = sectors.Map().Sectors.Index().First(use => use.Item.Files.Contains("SUB")).Index;
+        byte[] header = sectors.ReadSector(key);
+        header[0x23] = 0;
+        IEditableVolume closed = Open(sectors.WriteSector(key, header), ".po");
+        comparison = VolumeComparison.Compare(closed, whole);
+        difference = comparison.Files.Should().ContainSingle().Subject;
+        (difference.Path, difference.Kind).Should().Be(("SUB", FileDifferenceKind.Changed));
+        difference.Text.Should().StartWith("What is in it does not read on the first.");
+        comparison.NotCompared.Should().ContainSingle().Which.Should().StartWith("What is in SUB is not compared");
+        VolumeComparison.Compare(closed, closed).IsSame.Should().BeTrue();
     }
 
     /// <summary>
@@ -114,6 +130,9 @@ public sealed class VolumeComparisonTests
         comparison = VolumeComparison.Compare(damaged, damaged);
         (comparison.IsSame, comparison.Same).Should().Be((true, 1));
         comparison.NotCompared.Should().Contain("OLD reads on neither.");
+        MediaExplorerFixtures.D64Sector(image, 17, 0)[1] = 5;
+        IMediaVolume other = MediaRecognizer.Read(image, ".d64")[0].Volumes[0];
+        VolumeComparison.Compare(damaged, other).IsSame.Should().BeTrue();
         comparison.Summary.Should().StartWith("1 file is the same. OLD reads on neither.");
     }
 
@@ -132,7 +151,7 @@ public sealed class VolumeComparisonTests
         {
             comparison.Files.Select(file => file.Path).Should().Equal("BOOT/SYS");
             comparison.Same.Should().Be(1);
-            comparison.NotCompared.Should().ContainSingle().Which.Should().Contain("laid out differently");
+            comparison.NotCompared.Should().ContainSingle().Which.Should().Contain("only their files are compared");
         }
     }
 

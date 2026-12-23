@@ -58,8 +58,19 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
             rest.Add($"The volumes' names are {Quoted(first.Name)} and {Quoted(second.Name)}.");
         }
 
-        IReadOnlyList<MediaFile> ours = All(first, "first", notCompared);
-        IReadOnlyList<MediaFile> theirs = All(second, "second", notCompared);
+        HashSet<string> closed = [];
+        HashSet<string> othersClosed = [];
+        IReadOnlyList<MediaFile> ours = All(first, "first", closed, notCompared);
+        IReadOnlyList<MediaFile> theirs = All(second, "second", othersClosed, notCompared);
+        if (closed.Contains("") != othersClosed.Contains(""))
+        {
+            rest.Add($"The directory does not read on the {(closed.Contains("") ? "first" : "second")}.");
+        }
+
+        // The files of a directory that does not read on one volume say nothing on the other.
+        string[] hidden = [.. closed.Union(othersClosed)];
+        ours = [.. ours.Where(IsOpen)];
+        theirs = [.. theirs.Where(IsOpen)];
         Dictionary<string, MediaFile> pairs = Pairs(first, ours, second, theirs);
         HashSet<string> paired = [.. pairs.Values.Select(file => file.Path)];
         MediaFile[] added = [.. theirs.Where(file => !paired.Contains(file.Path))];
@@ -77,7 +88,12 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
             {
                 files.Add(new(FileDifferenceKind.OnlyFirst, file, Second: null, Described(file)));
             }
-            else if (Changes(first, file, second, other, unread) is { Length: > 0 } text)
+            else if (Changes(first, file, second, other, unread) is var text && file.IsDirectory && closed.Contains(file.Path) != othersClosed.Contains(other.Path))
+            {
+                string which = closed.Contains(file.Path) ? "first" : "second";
+                files.Add(new(FileDifferenceKind.Changed, file, other, $"What is in it does not read on the {which}. {text}".TrimEnd()));
+            }
+            else if (text.Length != 0)
             {
                 files.Add(new(FileDifferenceKind.Changed, file, other, text));
             }
@@ -88,16 +104,20 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
         }
 
         notCompared.AddRange(unread.Select(path => $"{path} reads on neither."));
+        string[] othersUnread = [.. unread.Select(path => pairs.TryGetValue(path, out MediaFile? other) ? other.Path : path)];
         HashSet<string> moved = [.. renamed.Values.Select(file => file.Path)];
         files.AddRange(added.Where(file => !moved.Contains(file.Path)).Select(file => new FileDifference(FileDifferenceKind.OnlySecond, First: null, file, Described(file))));
         HashSet<string> directories = [.. ours.Where(file => file.IsDirectory).Select(file => file.Path)];
         HashSet<string> others = [.. theirs.Where(file => file.IsDirectory).Select(file => file.Path)];
-        if (Sectors(first, directories, second, others, files, rest) is { } limit)
+        if (Sectors(first, directories, unread, second, others, othersUnread, files, rest) is { } limit)
         {
             notCompared.Add(limit);
         }
 
         return new(files, rest, same, notCompared);
+
+        bool IsOpen(MediaFile file) =>
+            !hidden.Any(directory => directory.Length == 0 || file.Path.StartsWith($"{directory}/", StringComparison.OrdinalIgnoreCase));
     }
 
     private static string Quoted(string name) => name.Length == 0 ? "none" : $"\"{name}\"";
@@ -109,8 +129,8 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
         return file.Length is { } length ? $"{type}{length:N0} bytes." : $"{type}{file.Sectors ?? 0:N0} sectors.";
     }
 
-    // A volume's files and directories, each directory before what is in it.
-    private static List<MediaFile> All(IMediaVolume volume, string which, List<string> notCompared)
+    // A volume's files and directories, each directory before what is in it, and the directories that do not read.
+    private static List<MediaFile> All(IMediaVolume volume, string which, HashSet<string> closed, List<string> notCompared)
     {
         List<MediaFile> files = [];
         Add("");
@@ -125,7 +145,7 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
             }
             catch (Exception exception) when (exception is InvalidDataException or IOException)
             {
-                notCompared.Add($"{(directory.Length == 0 ? "The directory" : directory)} does not read on the {which}. {exception.Message}");
+                Close(directory, exception.Message);
                 return;
             }
 
@@ -140,9 +160,16 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
                 }
                 else
                 {
-                    notCompared.Add($"What is in {file.Path} on the {which} is not compared. {file.Problem}");
+                    Close(file.Path, file.Problem);
                 }
             }
+        }
+
+        void Close(string directory, string why)
+        {
+            closed.Add(directory);
+            string what = directory.Length == 0 ? "the directory" : directory;
+            notCompared.Add($"What is in {what} is not compared, as it does not read on the {which}. {why}");
         }
     }
 
@@ -314,8 +341,10 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
     private static string? Sectors(
         IMediaVolume first,
         HashSet<string> directories,
+        IReadOnlyCollection<string> unread,
         IMediaVolume second,
         HashSet<string> othersDirectories,
+        IReadOnlyCollection<string> othersUnread,
         IReadOnlyList<FileDifference> files,
         List<string> rest)
     {
@@ -337,11 +366,11 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
 
         if (first.FileSystem != second.FileSystem || (map.Unit, map.Size, map.PerTrack, map.Sectors.Count) != (other.Unit, other.Size, other.PerTrack, other.Sectors.Count))
         {
-            return "The volumes are laid out differently, so only their files are compared.";
+            return "The volumes are of two systems or are laid out differently, so only their files are compared.";
         }
 
-        HashSet<string> changed = [.. files.Select(file => file.First?.Path).OfType<string>()];
-        HashSet<string> othersChanged = [.. files.Select(file => file.Second?.Path).OfType<string>()];
+        HashSet<string> changed = [.. files.Select(file => file.First?.Path).OfType<string>(), .. unread];
+        HashSet<string> othersChanged = [.. files.Select(file => file.Second?.Path).OfType<string>(), .. othersUnread];
         IEnumerable<IGrouping<string, int>> differing = Enumerable.Range(0, map.Sectors.Count)
             .Where(index => !map.Sectors[index].Files.Any(changed.Contains) && !other.Sectors[index].Files.Any(othersChanged.Contains))
             .Where(index => !Sector(ours, index).AsSpan().SequenceEqual(Sector(theirs, index)))

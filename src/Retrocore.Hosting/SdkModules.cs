@@ -680,7 +680,29 @@ internal static class SdkModules
     /// <param name="version">The ROM, given to the source as <c>ROM_VERSION</c>.</param>
     /// <returns>The assembly, at the Monitor's addresses in bank $00.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult AssembleApple2gsMonitor(string path, Apple2gsRomVersion version)
+    internal static AssemblyResult AssembleApple2gsMonitor(string path, Apple2gsRomVersion version) =>
+        AssembleApple2gsRom(path, version, MonitorOrigin, MonitorSize);
+
+    /// <summary>
+    ///  Gets the root of the Apple IIgs 80-column firmware's source.
+    /// </summary>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>The path of <c>Apple2gsFirmware.asm</c>.</returns>
+    internal static string Apple2gsFirmwarePath(string? directory = null) =>
+        Path.Join(directory ?? RomDirectory, "System", "Apple2gsFirmware.asm");
+
+    /// <summary>
+    ///  Assembles the Apple IIgs's 80-column firmware, byte-identical to $C300-$C3FF and $C800-$CFFF of the ROM's bank
+    ///  $FF, which bank $00 shows too, with zeros in the pages between them.
+    /// </summary>
+    /// <param name="path">The <c>Apple2gsFirmware.asm</c> source.</param>
+    /// <param name="version">The ROM, given to the source as <c>ROM_VERSION</c>.</param>
+    /// <returns>The assembly, at the firmware's addresses in bank $00.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleApple2gsFirmware(string path, Apple2gsRomVersion version) =>
+        AssembleApple2gsRom(path, version, origin: 0xC300, size: 0x0D00);
+
+    private static AssemblyResult AssembleApple2gsRom(string path, Apple2gsRomVersion version, ushort origin, int size)
     {
         int number = version switch
         {
@@ -691,7 +713,7 @@ internal static class SdkModules
         };
 
         string full = Path.GetFullPath(path);
-        AssemblyOptions options = new(ProcessorVariant.Mos6502, MonitorOrigin, MonitorSize)
+        AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
         {
             SourceResolver = new FileAssemblySourceResolver(),
             PredefinedSymbols = new Dictionary<string, long> { ["ROM_VERSION"] = number }

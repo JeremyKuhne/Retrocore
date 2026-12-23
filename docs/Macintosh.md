@@ -124,8 +124,9 @@ such as `SysFontFam` at `$0BA6`, and the SE a few more, such as `TimeDBRA` at `$
 
 The Plus's and the 512K enhanced's ROM, revision 3, is being written as a native source,
 [`PlusRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/PlusRom.asm), from its start on. The debugger shows the source
-where it has reached, with its names, lines and breakpoints: the reset, the self-test and the startup up to the first
-program so far ([its log](conversions/MacPlusRom.md)).
+where it has reached, with its names, lines and breakpoints: the reset, the self-test, the startup up to the first
+program, system errors, the ROM's own debuggers, interrupts, the cursor and the trap dispatcher so far
+([its log](conversions/MacPlusRom.md)).
 
 ## What is not modeled
 

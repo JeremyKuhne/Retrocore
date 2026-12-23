@@ -3,9 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
-using Retrocore.Cpu.M68000;
-using Retrocore.Debug;
-using Retrocore.Documentation;
 using Retrocore.Hosting;
 using Retrocore.Machines.Macintosh;
 using System.Buffers.Binary;
@@ -28,8 +25,8 @@ namespace Retrocore.Tests;
 public sealed class MacPlusRomSourceTests
 {
     // The length and SHA-256 of the part of revision 3, 342-0341-C and 342-0342-B interleaved, that the source has.
-    private const int SourceLength = 0x1082;
-    private const string SourceHash = "CA50F3F88DE6460BAE711F97A8BD443A598FD7A39CDCB03AAE5B9F516423F138";
+    private const int SourceLength = 0x2030;
+    private const string SourceHash = "A09732B6E2724EDD79E1EC1CA61E97A740F95F73012C2330FFC828379CEF770B";
 
     private const uint RomOrigin = 0x40_0000;
 
@@ -167,7 +164,15 @@ public sealed class MacPlusRomSourceTests
             MacRoms.LoadMachineOrSkip(MacModel.MacPlus).Bus.Rom.CopyTo(rom);
             routines.Add("TestPattern", 5);
             routines.Add("SetErrorVectors", 6);
-            routines.Add("SetVectors", 7);
+            string[] called =
+            [
+                "SetVectors", "ClearQueue", "Enqueue", "ShowCursor", "HideCursor", "MoveCursor"
+            ];
+
+            foreach (string routine in called)
+            {
+                routines.Add(routine, 7);
+            }
         }
         else
         {
@@ -176,67 +181,92 @@ public sealed class MacPlusRomSourceTests
             routines.Add("DrawFace", 6);
         }
 
-        SourceMapModule module = new(assembled, MacMemoryArea.Rom);
-        Dictionary<uint, DebugContract> contracts = DebugContracts.Build(
-            new DocumentationResolver(module.Documentation),
-            "",
-            new DebugRegisters(M68000Isa.Description),
-            name => module.TryResolve(name, out long value) ? value : null,
-            0xFF_FFFF);
-
-        Dictionary<uint, string> entries = routines.Keys.ToDictionary(name => (uint)assembled.Symbols[name]);
-        uint end = (uint)assembled.Symbols[isApples ? "FindStartupDisk" : "ShowFailure::Count"];
         MacintoshMachine machine = new(MacModel.MacPlus, rom);
-        HashSet<string> returned = [];
-        List<(string Routine, uint Return, uint[] Before)> running = [];
-        while (true)
-        {
-            machine.Step();
-            if (!machine.Processor.IsInstructionBoundary) { continue; }
-            uint address = machine.Processor.Registers.ProgramCounter;
-            if (running.Count > 0 && running[^1].Return == address)
-            {
-                (string name, _, uint[] before) = running[^1];
-                running.RemoveAt(running.Count - 1);
-                returned.Add(name);
-                uint[] after = Registers(machine);
-                foreach (string register in contracts[(uint)assembled.Symbols[name]].Registers)
-                {
-                    // The stack pointer is past the return address again.
-                    int index = (register[0] == 'A' ? 8 : 0) + register[1] - '0';
-                    uint expected = before[index] + (index == 15 && routines[name] == 7 ? 4u : 0);
-                    after[index].Should().Be(expected, $"{name} keeps {register}");
-                }
-            }
-
-            if (address == end) { break; }
-            machine.Clock.Should().BeLessThan(30 * MacintoshMachine.ClocksPerSecond, "the startup gets there");
-            if (!entries.TryGetValue(address, out string? routine)) { continue; }
-            uint[] registers = Registers(machine);
-            uint through = registers[8 + routines[routine]];
-            uint target = through;
-            if (routines[routine] == 7)
-            {
-                target = BinaryPrimitives.ReadUInt32BigEndian(machine.Bus.Ram[(int)through..]);
-            }
-
-            running.Add((routine, target, registers));
-        }
-
-        returned.Should().BeEquivalentTo(routines.Keys);
-        running.Should().BeEmpty();
+        MacRomContractChecker checker = new(machine, assembled, routines);
+        checker.RunTo(isApples ? "FindStartupDisk" : "ShowFailure::Count");
+        checker.Returned.Should().BeEquivalentTo(routines.Keys);
+        checker.Running.Should().Be(0);
     }
 
-    // D0 to D7 and A0 to A7.
-    private static uint[] Registers(MacintoshMachine machine)
+    /// <summary>
+    ///  The debugger that the programmer's switch brings up does what <em>Macintosh Technical Note</em> 38 and the source
+    ///  say, and its routines keep what the source says. It needs the alerts' table, which is in the System file, so the
+    ///  Finder is there first; without it the switch shows the sad Macintosh.
+    /// </summary>
+    [TestMethod]
+    public void ScreenDebuggerObeysItsCommands()
     {
-        M68000Registers registers = machine.Processor.Registers;
-        return
+        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
+        string[] names =
         [
-            registers.D0, registers.D1, registers.D2, registers.D3, registers.D4, registers.D5, registers.D6, registers.D7,
-            registers.A0, registers.A1, registers.A2, registers.A3, registers.A4, registers.A5, registers.A6,
-            registers.SupervisorStackPointer
+            "FindDebugger", "MakeAlertRegions", "OpenAlertClip", "ClipToAlert", "DrawDoubleFrame", "EraseRectangle",
+            "DisplayMemory", "PrintLong", "PrintWord", "PrintByte", "PrintDigit", "SetMemory", "DisplayAll",
+            "DataRegister", "AddressRegister", "ProgramCounter", "StatusRegister", "ShowOrSetRegister", "DigitValue",
+            "ParseAddress", "ParseNumber", "SendByte", "GetDebuggerPort", "ReceiveByte", "Dequeue", "MoveCursor"
         ];
+
+        Dictionary<string, int> routines = names.ToDictionary(name => name, _ => 7);
+        MacRomContractChecker checker = new(machine, Assemble(), routines);
+        machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip("system-1.1.img"));
+        machine.Run(30 * MacintoshMachine.ClocksPerSecond);
+        machine.Bus.InterruptSwitch = true;
+        checker.RunTo("Exceptions", offset: 24);
+        machine.Bus.InterruptSwitch = false;
+        checker.RunTo("ScreenDebugger::NextKey");
+
+        uint counter = Saved(0x40);
+        counter.Should().BeInRange(RomOrigin, RomOrigin + 0x1_FFFF);
+
+        Type("sm 60000 4849 2054 6 12345678");
+        Convert.ToHexString(machine.Bus.Ram.Slice(0x6_0000, 9)).Should().Be("484920540612345678");
+        Saved(0x78).Should().Be(0x6_0000);
+        Saved(0x7C).Should().Be(0x6_0060, "96 bytes are shown");
+        Type("");
+        Saved(0x7C).Should().Be(0x6_00C0, "Return shows the next");
+        Type("dm .+@60000-48492054+$20");
+        Saved(0x78).Should().Be(0x6_0080, "a sum of the last address, the long at $60000 and two numbers");
+        Type("td");
+        Saved(0x7C).Should().Be(0x3F_FCE0);
+
+        Type("d3 12345678");
+        Saved(3 * 4).Should().Be(0x1234_5678);
+        Type("a2 rd3+1");
+        Saved(10 * 4).Should().Be(0x1234_5679);
+        Type("d4 ra2x\b");
+        Saved(4 * 4).Should().Be(0x1234_5679, "a backspace takes the last character off");
+        Type("sr 2104");
+        (Saved(0x44) >> 16).Should().Be(0x2104);
+        Type("pc 60200");
+        Saved(0x40).Should().Be(0x6_0200);
+        Type("d3");
+        Type("a2");
+        Type("sr");
+        Type("pc");
+
+        // The program goes on at the address, with the registers as they were set: a loop.
+        machine.Bus.Ram[0x6_0200] = 0x60;
+        machine.Bus.Ram[0x6_0201] = 0xFE;
+        Type("g", untilPrompt: false);
+        checker.RunTo(0x6_0200);
+        machine.Processor.Registers.D3.Should().Be(0x1234_5678);
+        machine.Processor.Registers.A2.Should().Be(0x1234_5679);
+        machine.Processor.Registers.StatusRegister.Should().Be(0x2104);
+        checker.Returned.Should().BeEquivalentTo(routines.Keys);
+
+        // A long of the memory that TD shows, $3FFC80 on.
+        uint Saved(int offset) => BinaryPrimitives.ReadUInt32BigEndian(machine.Bus.Ram[(0xF_FC80 + offset)..]);
+
+        // Types a command, and runs until the debugger takes another.
+        void Type(string command, bool untilPrompt = true)
+        {
+            foreach (char character in command + "\r")
+            {
+                machine.Bus.Keyboard.Type(character).Should().BeTrue();
+                checker.RunTo(character == '\r' ? "ScreenDebugger::Enter" : "ScreenDebugger::Capital");
+            }
+
+            if (untilPrompt) { checker.RunTo("ScreenDebugger::NextKey"); }
+        }
     }
 
     private static AssemblyResult Assemble() =>

@@ -9,6 +9,11 @@ to its `SourceEnd` (`MacPlusRomSourceTests`). `PlusRom.cfg` places it at `$40000
 | --- | --- | --- |
 | `PlusRom.Start.asm` | The ROM's header, the reset, the clock chip, the startup bell, setting up the system and starting from a disk | `$400000` to `$400D75` |
 | `PlusRom.SelfTest.asm` | The tests of the ROM and memory, the startup's icons and the exceptions' vectors | `$400D76` to `$401081` |
+| `PlusRom.Errors.asm` | The exceptions, system errors and their alerts, and `SysBeep` | `$401082` to `$401451` |
+| `PlusRom.Debugger.asm` | The debugger on the screen, and the one at the end of a serial cable | `$401452` to `$4019C9` |
+| `PlusRom.Interrupts.asm` | Queues, the interrupts of the VIA and the serial chip, and the vertical blanking | `$4019CA` to `$401C89` |
+| `PlusRom.Cursor.asm` | The cursor's routines | `$401C8A` to `$401F49` |
+| `PlusRom.Dispatcher.asm` | The trap dispatcher, and reading and changing its tables | `$401F4A` to `$40202F` |
 | `PlusRom.Hardware.asm` | The chips' registers and the memory's top, as equates | |
 | `PlusRom.Variables.asm` | The low memory that *Inside Macintosh* doesn't list | |
 | `PlusRom.Parameters.asm` | Parameter blocks and codes that programs share | |
@@ -22,7 +27,8 @@ to its `SourceEnd` (`MacPlusRomSourceTests`). `PlusRom.cfg` places it at `$40000
 - **INSIDEMAC3**, **INSIDEMAC4**: *Inside Macintosh*, Volumes III and IV: the traps' names and what their routines take
   and return, low memory's names (appendices D and C), the chips' registers and their names (Volume III, chapter 2), the
   parameter blocks and the system startup information.
-- **MACTN86**, **MACTN87**: the *Macintosh Technical Notes*, for a few low-memory names that the volumes don't list.
+- **MACTN86**, **MACTN87**: the *Macintosh Technical Notes*, for a few low-memory names that the volumes don't list, and
+  note 38 for the commands of the debugger on the screen.
 - **GMFH**: the *Guide to the Macintosh Family Hardware*, for `HWCfgFlags`.
 
 No listing of the ROM is at hand. The names of traps, of low memory and of the chips' registers are historical, and
@@ -36,9 +42,10 @@ every other name is this source's own.
    About 90 KB of the 128 is code, 8 of them in the ROM's resources, which start at `$4176F8`; the rest is data.
 2. **Writing a module.** A script writes the module from the disassembly and a file of annotations by address: names,
    comments, and the instructions whose numbers have a meaning. From there the source is maintained by hand.
-3. **Checking.** The bytes, against the digest and the dump; the names in `Also:` sections, against the documents'
-   text; what routines keep, by running them: from the reset to the search for a disk with
-   Apple's ROM, and to the sad Macintosh with the source's own build (`RoutinesKeepWhatTheirSourceSays`).
+3. **Checking.** The bytes, against the digest and the dump; the names in `Also:` sections, against the documents' text;
+   what routines keep, by running them: from the reset to the search for a disk with Apple's ROM, and to the sad
+   Macintosh with the source's own build (`RoutinesKeepWhatTheirSourceSays`); and by typing commands into the ROM's
+   debugger, whose memory and registers then change as its source says (`ScreenDebuggerObeysItsCommands`).
 
 ## Decisions
 
@@ -63,5 +70,19 @@ The drafter's, recorded for the owner's review.
 - The self-test's check of the address lines takes the bits that were wrong from memory's first word even when it was
   the other word that was wrong, so that a line that doesn't hold its ones counts as passed.
 - The 68020 and the 68010 are looked for at startup, and the 68020's instruction cache is turned on.
-- Low memory that belongs to one program, for a switcher of programs, is listed in a table that the startup makes and
-  nothing in the ROM reads (`ProgramMemoryTable`).
+- Low memory that belongs to one program, for a switcher of programs, is listed in a table that the startup makes, the
+  file system's startup fills in, and nothing else in the ROM uses (`ProgramMemoryTable`).
+- The ROM has two debuggers. The programmer's switch first asks for one at the end of a serial cable, at about 9,600
+  bits a second, with a protocol that no document at hand describes: the other end can read and write memory, call a
+  routine and stop at traps. When nothing answers, the debugger of note 38 comes up on the screen. It needs the alerts'
+  table of the System file; before that is read, the switch shows the sad Macintosh.
+- The serial debugger has mistakes. A command's byte keeps the high byte of what D0 had, so an error above 255 leaves
+  the next command wrong, and stopping at a trap adds `$10` to the high word of an address, which gives `$501128`, not
+  one in the ROM.
+- A routine to send a message to the debugger (`TellDebugger`) has a branch that is always taken, so that no message
+  gets there. Nothing calls it.
+- The VIA's interrupt handler has a check of the SCSI chip's interrupt at `$580000` that a branch skips.
+- The clock's alarm is looked at each second only while the top bit of `SPVolCtl` is set.
+- `GetTrapAddress` and `SetTrapAddress` take a number without the new traps' bits as the 64K ROM's did: `$00` to `$4F`,
+  `$54` and `$57` are the Operating System's, and the others the Toolbox's.
+- Trap `$A833`, which gives the address and the size of the screen, is in no document at hand.

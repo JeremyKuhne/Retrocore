@@ -28,6 +28,11 @@
 
 .include "PlusRom.Start.asm"
 .include "PlusRom.SelfTest.asm"
+.include "PlusRom.Errors.asm"
+.include "PlusRom.Debugger.asm"
+.include "PlusRom.Interrupts.asm"
+.include "PlusRom.Cursor.asm"
+.include "PlusRom.Dispatcher.asm"
 
 ;; Where this source ends so far.
 SourceEnd:

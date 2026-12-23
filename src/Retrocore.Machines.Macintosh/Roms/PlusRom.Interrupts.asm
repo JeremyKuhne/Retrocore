@@ -100,17 +100,12 @@ MOUSE_DOWN = 1
 ;; Also: mouseUp (INSIDEMAC3)
 MOUSE_UP = 2
 
-;; The Macintosh Plus's SCSI chip, which <ViaInterrupt> has code for and never reads.
+;; The Macintosh Plus's SCSI chip, where it is read (<ScsiRead>). <ViaInterrupt> has code for its interrupt, which never
+;; runs.
 ScsiBase = $580000
-
-;; The SCSI chip's bus and status register, as an offset from <ScsiBase>.
-SCSI_STATUS = $50
 
 ;; Of the SCSI chip's status, that it asks for an interrupt.
 SCSI_INTERRUPT_BIT = 4
-
-;; The SCSI chip's register whose read takes its interrupt back, as an offset from <ScsiBase>.
-SCSI_RESET_INTERRUPT = $70
 
 ;; Puts an entry at the end of a queue: the Enqueue trap.
 ;; In: a0 = the entry, a1 = the queue's header
@@ -201,9 +196,9 @@ SCSI_RESET_INTERRUPT = $70
     tst.b [HardwareFlags].w
     bra NoScsi
     movea.l #ScsiBase,a0
-    btst #SCSI_INTERRUPT_BIT,[SCSI_STATUS,a0]
+    btst #SCSI_INTERRUPT_BIT,[ScsiRead::STATE,a0]
     beq NoScsi
-    tst.b [SCSI_RESET_INTERRUPT,a0]
+    tst.b [ScsiRead::RESET_INTERRUPT,a0]
     bra Done
     NoScsi:
     lea [Lvl1DT - 4].w,a0

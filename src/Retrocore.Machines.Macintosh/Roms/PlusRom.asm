@@ -6,8 +6,9 @@
 ;; trap words (<Trap>), which the 68000 has no instructions for, and the ROM's dispatcher finds each routine in the
 ;; tables that <StartSystem> makes in low memory.
 ;;
-;; This source is being written from the start of the ROM on. What is here assembles byte-identically to the ROM's first
-;; bytes, up to <SourceEnd>; the routines that it uses of the rest are equates in `PlusRom.Later.asm`.
+;; The modules are in the ROM's order: starting and the debugger, the Operating System's managers, the packed trap
+;; table, the Toolbox's managers, the managers of SCSI and of the time, and from <RomResourceList> on the resources that
+;; the ROM has: drivers, definition procedures, packages, cursors and the system's font. The start of SCSI is last.
 ;;
 ;; *Inside Macintosh* gives the names of the traps and of most of low memory, and what they do. No listing of the ROM is
 ;; at hand, so the other names are this source's own.
@@ -24,7 +25,6 @@
 .include "PlusRom.DrawingTypes.asm"
 .include "PlusRom.ToolboxTypes.asm"
 .include "PlusRom.Traps.asm"
-.include "PlusRom.Later.asm"
 
 .org RomStart
 
@@ -84,6 +84,26 @@
 .include "PlusRom.Desk.asm"
 .include "PlusRom.TextEdit.asm"
 .include "PlusRom.Packages.asm"
-
-;; Where this source ends so far.
-SourceEnd:
+.include "PlusRom.Scsi.asm"
+.include "PlusRom.TimeManager.asm"
+.include "PlusRom.RomMap.asm"
+.include "PlusRom.Printer.asm"
+.include "PlusRom.Sound.asm"
+.include "PlusRom.SonyDriver.asm"
+.include "PlusRom.SonyDrives.asm"
+.include "PlusRom.SonySectors.asm"
+.include "PlusRom.HardDisk20.asm"
+.include "PlusRom.Atp.asm"
+.include "PlusRom.Mpp.asm"
+.include "PlusRom.AppleTalkLink.asm"
+.include "PlusRom.MppOpen.asm"
+.include "PlusRom.Names.asm"
+.include "PlusRom.Serial.asm"
+.include "PlusRom.SerialCalls.asm"
+.include "PlusRom.MenuDefinition.asm"
+.include "PlusRom.WindowDefinition.asm"
+.include "PlusRom.DecimalPackage.asm"
+.include "PlusRom.ElementaryPackage.asm"
+.include "PlusRom.FloatingPointPackage.asm"
+.include "PlusRom.FontAndCursors.asm"
+.include "PlusRom.InitScsi.asm"

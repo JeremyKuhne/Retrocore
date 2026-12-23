@@ -532,7 +532,7 @@ Elems68K:
 Pack6:
     bsr CallPackage
 
-;; Calls package 7, the Binary-Decimal Conversion Package: the Pack7 trap.
+;; Calls package 7, numbers as text: the Pack7 trap.
 Pack7:
     bsr CallPackage
 

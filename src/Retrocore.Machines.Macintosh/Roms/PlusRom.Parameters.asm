@@ -701,6 +701,160 @@ ERROR_NO_DRIVE = -64
 ;; Also: offLinErr (INSIDEMAC3)
 ERROR_NO_DISK = -65
 
+;; The result of a disk call when the disk gives no bytes at all, as one that isn't formatted.
+;; Also: noNybErr (INSIDEMAC3)
+ERROR_BLANK_DISK = -66
+
+;; The result of a disk call when no sector's address is found.
+;; Also: noAdrMkErr (INSIDEMAC3)
+ERROR_NO_ADDRESS = -67
+
+;; The result of a disk call when the disk's bytes aren't those that they are compared with.
+;; Also: dataVerErr (INSIDEMAC3)
+ERROR_COMPARE = -68
+
+;; The result of a disk call when the checksum of a sector's address is wrong.
+;; Also: badCksmErr (INSIDEMAC3)
+ERROR_ADDRESS_SUM = -69
+
+;; The result of a disk call when a sector's address doesn't end as it should.
+;; Also: badBtSlpErr (INSIDEMAC3)
+ERROR_ADDRESS_END = -70
+
+;; The result of a disk call when a sector's data isn't found after its address.
+;; Also: noDtaMkErr (INSIDEMAC3)
+ERROR_NO_DATA = -71
+
+;; The result of a disk call when the checksum of a sector's data is wrong.
+;; Also: badDCksum (INSIDEMAC3)
+ERROR_DATA_SUM = -72
+
+;; The result of a disk call when a sector's data doesn't end as it should.
+;; Also: badDBtSlp (INSIDEMAC3)
+ERROR_DATA_END = -73
+
+;; The result of a disk call when the IWM ran out of bytes while it wrote.
+;; Also: wrUnderrun (INSIDEMAC3)
+ERROR_LATE_WRITE = -74
+
+;; The result of a disk call when the drive's heads don't step.
+;; Also: cantStepErr (INSIDEMAC3)
+ERROR_STEP = -75
+
+;; The result of a disk call when the drive's heads don't get to track 0.
+;; Also: tk0BadErr (INSIDEMAC3)
+ERROR_NO_TRACK_0 = -76
+
+;; The result of a disk call when the IWM doesn't take its mode, though <FindTrack0> never gets to return it.
+;; Also: initIWMErr (INSIDEMAC3)
+ERROR_IWM = -77
+
+;; The result of a disk call when a disk has two sides, but its drive one head.
+;; Also: twoSideErr (INSIDEMAC3)
+ERROR_ONE_HEAD = -78
+
+;; The result of a disk call when the drive's speed can't be set right.
+;; Also: spdAdjErr (INSIDEMAC3)
+ERROR_SPEED = -79
+
+;; The result of a disk call when the heads are over another track than they should.
+;; Also: seekErr (INSIDEMAC3)
+ERROR_WRONG_TRACK = -80
+
+;; The result of a disk call when the sector isn't found on its track.
+;; Also: sectNFErr (INSIDEMAC3)
+ERROR_NO_SECTOR = -81
+
+;; The result of a disk call when sector 0 doesn't come first after a track is formatted.
+ERROR_FORMAT_START = -82
+
+;; The result of a disk call when a track's sectors don't fit on it with gaps that are long enough.
+ERROR_FORMAT_GAPS = -83
+
+;; The result of a disk call when a formatted track can't be read.
+;; Also: firstDskErr (INSIDEMAC3)
+ERROR_VERIFY = -84
+
+;; The result of an AppleTalk call for a socket number that is in use, or can't be one, or isn't in use.
+;; Also: ddpSktErr (INSIDEMAC3)
+ERROR_SOCKET = -91
+
+;; The result of an AppleTalk call whose data is too long.
+;; Also: ddpLenErr (INSIDEMAC3)
+ERROR_LONG_DATAGRAM = -92
+
+;; The result of an AppleTalk call for another network, when there is no bridge.
+;; Also: noBridgeErr (INSIDEMAC3)
+ERROR_NO_BRIDGE = -93
+
+;; The result of an AppleTalk call for a protocol type that is taken, can't be one, or isn't there.
+;; Also: lapProtErr (INSIDEMAC3)
+ERROR_PROTOCOL = -94
+
+;; The result of an AppleTalk call when the line is always in use, or the other node doesn't answer.
+;; Also: excessCollsns (INSIDEMAC3)
+ERROR_LINE_BUSY = -95
+
+;; The result of a check of an AppleTalk name when no one answers.
+;; Also: nbpNoConfirm (INSIDEMAC3)
+ERROR_NAME_NOT_CONFIRMED = -1025
+
+;; The result of a check of an AppleTalk name when it is at another socket now.
+;; Also: nbpConfDiff (INSIDEMAC3)
+ERROR_NAME_MOVED = -1026
+
+;; The result when an AppleTalk name exists already.
+;; Also: nbpDuplicate (INSIDEMAC3)
+ERROR_NAME_TAKEN = -1027
+
+;; The result when an AppleTalk name isn't in the table.
+;; Also: nbpNotFound (INSIDEMAC3)
+ERROR_NAME_NOT_FOUND = -1028
+
+;; The result when the socket for AppleTalk's names can't be opened.
+;; Also: nbpNISErr (INSIDEMAC3)
+ERROR_NAME_SOCKET = -1029
+
+;; The result of an ATP request that got no answer in all of its tries.
+;; Also: reqFailed (INSIDEMAC3)
+ERROR_REQUEST_FAILED = -1096
+
+;; The result of an ATP request when there are too many already.
+;; Also: tooManyReqs (INSIDEMAC3)
+ERROR_MANY_REQUESTS = -1097
+
+;; The result of an ATP call when there are too many sockets for answers already.
+;; Also: tooManySkts (INSIDEMAC3)
+ERROR_MANY_SOCKETS = -1098
+
+;; The result of an ATP call for a socket that isn't open for answers.
+;; Also: badATPSkt (INSIDEMAC3)
+ERROR_ANSWER_SOCKET = -1099
+
+;; The result of an ATP call with a number of answers, or of one of them, that can't be.
+;; Also: badBuffNum (INSIDEMAC3)
+ERROR_SEQUENCE_NUMBER = -1100
+
+;; The result of an ATP answer whose receiver doesn't say that it has it.
+;; Also: noRelErr (INSIDEMAC3)
+ERROR_NO_RELEASE = -1101
+
+;; The result of an ATP call for a transaction that there isn't.
+;; Also: cbNotFound (INSIDEMAC3)
+ERROR_NO_TRANSACTION = -1102
+
+;; The result of an ATP call that adds an answer before the first ones are sent.
+;; Also: noSendResp (INSIDEMAC3)
+ERROR_NO_ANSWER_YET = -1103
+
+;; The result of an ATP call when all buffers for packets are in use.
+;; Also: noDataArea (INSIDEMAC3)
+ERROR_ATP_BUSY = -1104
+
+;; The result of an ATP request that was ended.
+;; Also: reqAborted (INSIDEMAC3)
+ERROR_REQUEST_ENDED = -1105
+
 ;; The system startup information, a startup disk's first two blocks, as offsets.
 .enum Startup
     ;; The mark of a startup disk, <STARTUP_MARK>.

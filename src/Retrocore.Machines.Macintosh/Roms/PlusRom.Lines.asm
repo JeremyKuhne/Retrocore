@@ -84,7 +84,9 @@ FIRST_LINE = $8001
 MORE_EDGE_ROOM = $0200
 
 ;; An entry of a table that says where to go on from, relative to itself.
-;; Parameters: table = the table entry = where to go
+;; Parameters:
+;;   table = the table
+;;   entry = where to go
 .macro WayFrom table, entry
     .byte > (entry - table), < (entry - table)
 .endmacro

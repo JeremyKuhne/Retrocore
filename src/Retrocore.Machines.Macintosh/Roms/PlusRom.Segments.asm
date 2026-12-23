@@ -34,8 +34,7 @@ READ_ONLY = 1
 CONTROL_GOODBYE = -1
 
 ;; Of <DeviceEntry::FLAGS>, set for a driver that wants <CONTROL_GOODBYE>.
-;; Also: dNeedGoodBye (INSIDEMAC3)
-WANTS_GOODBYE_BIT = 4
+WANTS_GOODBYE_BIT = Takes::GOODBYE_BIT
 
 ;; How far under the end of RAM the second sound buffer starts.
 SECOND_SOUND_BUFFER = $5F00

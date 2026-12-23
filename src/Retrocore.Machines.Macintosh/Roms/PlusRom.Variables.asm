@@ -15,17 +15,34 @@ StackLow = $0110
 ;; high byte, which has flags (<DebuggerFlag>).
 Debugger = $0120
 
+;; Where the disk's driver goes on, when it has waited or its work with the drive is done.
+DiskResume = $0124
+
+;; While <GiveModemCharacters> runs, where it returns to: its own characters are on the stack.
+ModemReturn = $0128
+
 ;; Nonzero while the disk driver reads to compare with memory: a byte. The startup clears the long here.
 ComparingRead = $012C
 
 ;; Not 0 to have <LoadSeg> call the debugger before the segment's routine runs: a byte.
 BreakOnLoad = $012D
 
+;; The address of the disk driver's variables, a <DiskVariable>.
+DiskVariables = $0134
+
 ;; The last speed the disk driver set for a 400K drive, or -1 for none: a word.
 LastDriveSpeed = $0138
 
+;; What the stack pointer is when the bytes that the disk's driver took from serial port A meanwhile are off the stack.
+PolledBytesEnd = $013A
+
 ;; A routine the disk driver calls, or 0 for none.
 DiskHook = $013E
+
+;; The disk driver's last error: a word. <GoToTrackNow> and the like wait here until a routine is done, and formatting a
+;; disk keeps its results here.
+;; Also: DskErr (INSIDEMAC2)
+DriverError = $0142
 
 ;; The memory that the event queue's entries are in.
 EventBuffer = $0146
@@ -39,6 +56,10 @@ SystemVersion = $015A
 ;; Bit 7 is clear while the windows that a system error's alert was over have yet to be drawn again, which the event
 ;; manager does: a byte.
 AlertUncovered = $015D
+
+;; Bit 7 of this byte is clear if the disk's driver is to let interrupts through more often between sectors. The driver
+;; sets it whenever it has looked at it.
+DiskPauses = $015F
 
 ;; The tick the mouse's button last went up or down at.
 MouseButtonTicks = $016E
@@ -82,8 +103,74 @@ KeyboardTask = $021A
 ;; cleared each second to have <FlashAlarm> look, and bits 1 and 0 are clear when the alarm has gone off.
 AlarmState = $021F
 
+;; The routine that measures the speed of a drive, <MeasureSpeed>.
+;; Also: JFigTrkSpeed (INSIDEMAC2)
+MeasureSpeedVector = $0222
+
+;; The routine that reads and writes disks, <TransferDisk>.
+;; Also: JDiskPrime (INSIDEMAC2)
+TransferVector = $0226
+
+;; The routine that reads a sector's address, <FindAddress>.
+;; Also: JRdAddr (INSIDEMAC2)
+FindAddressVector = $022A
+
+;; The routine that reads a sector's data, <ReadSectorData>.
+;; Also: JRdData (INSIDEMAC2)
+ReadSectorVector = $022E
+
+;; The routine that writes a sector's data, <WriteSectorData>.
+;; Also: JWrData (INSIDEMAC2)
+WriteSectorVector = $0232
+
+;; The routine that moves the heads to a track, <MoveHeads>.
+;; Also: JSeek (INSIDEMAC2)
+SeekVector = $0236
+
+;; The routine that gets ready to take the serial port's bytes, <PreparePolling>.
+;; Also: JSetUpPoll (INSIDEMAC2)
+PreparePollingVector = $023A
+
+;; The routine that moves the heads to track 0, <FindTrack0>.
+;; Also: JRecal (INSIDEMAC2)
+FindTrack0Vector = $023E
+
+;; The routine for the disk driver's control calls, <ControlDisk>.
+;; Also: JControl (INSIDEMAC2)
+DiskControlVector = $0242
+
+;; The routine that has the disk's driver wait, <WaitWithTimer>.
+;; Also: JWakeUp (INSIDEMAC2)
+DiskWaitVector = $0246
+
+;; The routine that reads or writes a track's sectors, <TransferTrack>.
+;; Also: JReSeek (INSIDEMAC2)
+TransferTrackVector = $024A
+
+;; The routine that finds a drive's speeds, <FindSpeeds>.
+;; Also: JMakeSpdTbl (INSIDEMAC2)
+FindSpeedsVector = $024E
+
+;; The routine that sets a drive's lines, <SetDriveLine>.
+;; Also: JAdrDisk (INSIDEMAC2)
+DriveLineVector = $0252
+
+;; The routine that sets a drive's speed for a track, <SetTrackSpeed>.
+;; Also: JSetSpeed (INSIDEMAC2)
+TrackSpeedVector = $0256
+
+;; The address of <NibbleTable>.
+;; Also: NiblTbl (INSIDEMAC2)
+NibbleTableAddress = $025A
+
 ;; The events that <FlushEvents> may remove: a word.
 RemovableEvents = $025E
+
+;; The sound driver's task for the vertical blanking, a <Task>: 14 bytes.
+SoundTask = $026A
+
+;; The sound driver's <DeviceEntry>.
+SoundDevice = $027A
 
 ;; Nonzero while the sound driver plays: a byte.
 SoundPlaying = $027E
@@ -104,15 +191,31 @@ Key1Trans = $029E
 ;; The routine that turns a key of the keypad into a character, or 0.
 Key2Trans = $02A2
 
+;; The routine of <ExtStsDT> for channel B's lines that are the mouse's: down and up.
+MouseLinesRoutine = $02C2
+
 ;; The lines of the SCC's channel A at its last external or status interrupt: a byte.
 SccLinesA = $02CE
 
 ;; The lines of the SCC's channel B at its last external or status interrupt: a byte.
 SccLinesB = $02CF
 
+;; The serial drivers' <SerialVariable> for the modem port, or 0. For the printer port, <ABusVars> has it.
+PortAVariables = $02D0
+
+;; The <DeviceEntry> of the serial driver .AIn.
+PortAInput = $02D4
+
+;; The <DeviceEntry> of what has the printer port: AppleTalk's driver .MPP, or the serial driver .BIn. For the serial
+;; drivers, <ABusVars> is the address of their <SerialVariable>.
+PortBInput = $02DC
+
 ;; What the keyboard driver posts as the character of a key that has none, or, below 0, to have it post nothing: a
 ;; byte. It is $FF from the start, and the driver sets it to that again when it posts such a key.
 NoCharacter = $02F9
+
+;; The number of the sector that the disk's driver works on: a word.
+DiskSector = $02FA
 
 ;; The address of the first of the drive speed's bytes, which are among the sound's words at the end of memory.
 SpeedBytes = $0312
@@ -416,14 +519,27 @@ SpeedBytesInUse = $0B0A
 ;; The drives that can be started from, a bit each by number, which the ones that failed lose: a word.
 StartupDrives = $0B0E
 
+;; A routine that is called before each control call of the driver .MPP, or 0 or a negative number for none.
+AppleTalkCallHook = $0B14
+
+;; A routine that is called before AppleTalk sends each packet, with the node that it goes to in D2, or 0 or a negative
+;; number for none.
+AppleTalkSendHook = $0B18
+
 ;; What the computer has: a byte. Bit 7 is set for a SCSI controller.
 ;; Also: HWCfgFlags (GMFH)
 HardwareFlags = $0B22
 
+;; The number of the item at the top of the open menu, when a long one has been scrolled: a word.
+MenuTopItem = $0B26
+
+;; Whether the open menu's last item is drawn: a word whose high byte isn't 0 if so.
+MenuAtEnd = $0B28
+
 ;; The SCSI disks whose drivers have been started, a bit each by number: a byte.
 StartedDisks = $0B2E
 
-;; The variables for the tasks that a program has run after a while: 8 bytes and the tasks' queue.
+;; The address of the variables for the tasks that a program has run after a while, <TimerVariables>: a long.
 TimeManager = $0B30
 
 ;; The driver of the drive being started from: a word.
@@ -431,6 +547,19 @@ StartupDriver = $0B34
 
 ;; A5 and A6 while an 'INIT' resource runs: 8 bytes.
 StartupRegisters = $0B36
+
+;; Whether the VIA's timer 1, which makes the square wave, is stopped: a byte. 0 while it runs, $FF when the sound
+;; driver has stopped it, and else, with the top bit clear, the driver leaves it to the program that has set this.
+SoundTimerStopped = $0B3F
+
+;; The routine that selects a drive, <ChooseDrive>.
+SelectDriveVector = $0B40
+
+;; The routine that sends a command to a Hard Disk 20, <SendCommandToDisk>.
+SendToDiskVector = $0B44
+
+;; The routine that resets a Hard Disk 20, <ResetHardDisk>.
+ResetDiskVector = $0B48
 
 ;; The width added to each space when the fonts' widths were last looked up, or -1 to have them looked up again.
 LastExtraSpace = $0B4C
@@ -456,8 +585,9 @@ ResourcePermission = $0BA4
 ;; line's start.
 LineBreakStart = $0BA5
 
-;; A word the startup clears, and nothing else in the ROM uses.
-Variable0BAC = $0BAC
+;; At which side the text of a menu's items starts: 0 for the left, or negative for the right. <MenuDefinition> uses the
+;; word's low byte.
+MenuTextSide = $0BAC
 
 ;; The highest address that a heap zone under the stack ends at, or <ApplLimit> if that was set later: a long.
 HeapCeiling = $0BAE
@@ -544,7 +674,7 @@ WriteBlocksVector = $0718
 ;; Where <SystemTable> has <ReadBlocks>.
 ReadBlocksVector = $071C
 
-;; Where <SystemTable> has <TransferBlocks>.
+;; Where <SystemTable> has <TransferBlocks::Routine>.
 TransferBlocksVector = $0720
 
 ;; Where <SystemTable> has <ReadDiskBlocks>.

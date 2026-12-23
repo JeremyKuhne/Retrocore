@@ -29,8 +29,8 @@ internal sealed partial class AltoDebugTarget
     ///   No other task runs between <c>EmuStart</c> and that test, as neither microinstruction has TASK.
     ///  </para>
     ///  <para>
-    ///   The emulator's calls (JSR and its kin) put the return address in AC3 and leave no frames on a stack, so the
-    ///   stepper follows none.
+    ///   The emulator's calls (JSR and its kin) put the return address in AC3 and leave no frames on a stack.
+    ///   <see cref="AltoCallStack"/> follows them from each instruction's start and the next one's.
     ///  </para>
     ///  <para>
     ///   While the emulator task runs Mesa, in ROM1, it doesn't come to <c>EmuStart</c>, so all of that is within the
@@ -45,22 +45,26 @@ internal sealed partial class AltoDebugTarget
         private readonly AltoMachine _machine;
         private readonly int _start;
         private readonly MesaDebugProcessor? _mesa;
+        private readonly AltoCallStack _calls;
         private bool _responding;
+        private bool _left;
 
         /// <summary>
         ///  Creates the stepper.
         /// </summary>
         /// <param name="machine">The machine.</param>
+        /// <param name="calls">The calls to follow.</param>
         /// <param name="mesa">The view of Mesa to tell of each cycle, or null on an Alto without ROM1.</param>
-        public EmulatorStepper(AltoMachine machine, MesaDebugProcessor? mesa)
+        public EmulatorStepper(AltoMachine machine, AltoCallStack calls, MesaDebugProcessor? mesa)
         {
             _mesa = mesa;
+            _calls = calls;
             _machine = machine;
             _start = machine.EmulatorStart;
         }
 
         /// <inheritdoc/>
-        public readonly IDebugCallStack CallStack => NoCallStack.Instance;
+        public readonly IDebugCallStack CallStack => _calls;
 
         /// <inheritdoc/>
         public readonly bool InInstruction => !_responding && !IsInstructionBoundary;
@@ -112,10 +116,17 @@ internal sealed partial class AltoDebugTarget
             {
                 _machine.Step();
                 _mesa?.Follow();
+                if (_left && IsInstructionBoundary)
+                {
+                    _left = false;
+                    _calls.Arrives();
+                }
+
                 return false;
             }
 
             bool interrupting = (short)engine.R[NwwRegister] > 0;
+            _calls.Starts(interrupting);
             _machine.Step();
             if (engine.Suspended)
             {
@@ -123,6 +134,7 @@ internal sealed partial class AltoDebugTarget
                 return false;
             }
 
+            _left = true;
             _responding = interrupting;
             return !interrupting;
         }

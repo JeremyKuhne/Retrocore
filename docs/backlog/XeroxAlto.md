@@ -358,7 +358,8 @@ there.
 - The audio DAC, with Smalltalk-72's music system, which runs only on the Alto I (built, 7b). Its organ keyboard can't
   be played, and its other pieces aren't checked.
 - Mesa's byte codes as a debug level (built, 8, for Mesa in ROM1). Left are Mesa in the control RAM, whose microcode
-  isn't ROM1's, the names of modules and procedures, and BCPL's frames and Smalltalk's contexts as call stacks.
+  isn't ROM1's, the names of modules and procedures, and Smalltalk's contexts as a call stack.
+- The calls of the emulated instructions as a call stack, for BCPL's programs above all (built, 9).
 - Building Alto programs: BCPL and Mesa run on the Alto, so the SDK path is a pack built on the host with the
   program's sources and a command file, the way the Apple III's Pascal tools are run on the emulated machine.
 - RS-232, the other communications boards and raw host Ethernet.
@@ -681,7 +682,7 @@ there.
   while the disk reads the boot record over it. The debugger decodes through a new `IDebugDisassembly`, which a
   processor implements to write its own instructions: the Alto's are words, written in ASM notation in octal, and an
   odd address is a byte. `AltoEmulatorIsa`'s address width is now 17 bits, the 64K words as bytes. The emulator's
-  calls leave nothing on a stack, so none are followed. `AltoDebugTargetTests` checks stepping, the registers,
+  calls leave nothing on a stack, so none are followed (until phase 9). `AltoDebugTargetTests` checks stepping, the registers,
   disassembly and the reset stop. Next, 3f-3: Start Machine (launching `DebugMachines.Alto`, "alto"), the Desktop and
   the extension.
 - **Phase 3f-3a, the debugger and the display panel** (2026-12-18): a launch names the machine `alto`, with up to two
@@ -893,3 +894,13 @@ there.
   `MesaDebugProcessorTests` steps small programs and needs no pack. `MesaSoftwareTests` follows the first 400,000 byte
   codes of Laurel and of the Mesa Chess: each goes on where the decoder says, and each return lands where the caller's
   frame says.
+- **Phase 9, the emulated instructions' call stack** (2026-12-23): `AltoCallStack` follows `JSR`, `JSRII`, `JSRIS` and
+  the interrupts, which leave nothing on a stack, so the main thread shows a BCPL procedure's callers with their
+  registers and steps over and out of it. A frame ends when a jump lands at its return address or up to four words past
+  it, since BCPL returns past the count of the call's arguments (*Alto Operating System Reference Manual*, section 4.8);
+  AC2, the BCPL stack frame, tells one call from another. Its remarks say what in BCPL's code is no call, a `JSR` over
+  a string and the runtime's vectors in page 0, and which programs in assembly it gets wrong. A program that starts another without returning leaves its frames below
+  the new one's, as the Executive does for Bravo.
+  `AltoCallStackTests` has small programs and the debugger's steps. `AltoCallStackSoftwareTests` checks each
+  procedure return against the BCPL frames in memory, from the Executive's prompt through the first screens of Bravo and
+  Pinball. The operating system makes its own first frame before that, without a call.

@@ -46,6 +46,7 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     private static readonly DebugRegisters s_registers = new(AltoEmulatorIsa.Description);
 
     private readonly AltoMachine _machine;
+    private readonly AltoCallStack _calls;
     private readonly byte[] _pixels;
     private readonly IReadOnlyList<IDebugProcessor>? _processors;
     private readonly IReadOnlyList<DebugMemoryBank>? _banks;
@@ -67,7 +68,8 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
             _banks = [Mesa.Bank];
         }
 
-        Stepper = new(machine, Mesa);
+        _calls = new(machine);
+        Stepper = new(machine, _calls, Mesa);
         _pixels = new byte[AltoDisplay.Width * AltoDisplay.Height * 4];
         Dictionary<string, Func<JsonObject, JsonObject>> requests = new()
         {
@@ -138,22 +140,7 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     ///   frame's program counter is its byte address. The emulator keeps no stack, so the stack pointer is 0.
     ///  </para>
     /// </remarks>
-    public override DebugFrame Frame
-    {
-        get
-        {
-            AltoEngine<AltoMachine> engine = _machine.Engine;
-            DebugFrame frame = new() { ProgramCounter = ProgramCounter, StackPointer = 0 };
-            frame[0] = NextWord;
-            for (int accumulator = 0; accumulator < 4; accumulator++)
-            {
-                frame[1 + accumulator] = engine.R[3 - accumulator];
-            }
-
-            frame[5] = engine.Carry ? 1u : 0u;
-            return frame;
-        }
-    }
+    public override DebugFrame Frame => FrameOf(_machine);
 
     /// <inheritdoc/>
     public override int StackPointer => 0;
@@ -238,7 +225,8 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Calls are JSR, JSRII and JSRIS, which put the return address in AC3; the debugger follows none of them.
+    ///   Calls are JSR, JSRII and JSRIS, which put the return address in AC3. <see cref="AltoCallStack"/> follows
+    ///   them as they run; this has none, so their cycles aren't counted.
     ///  </para>
     /// </remarks>
     public override (uint Target, int Length)? CallAt(uint address) => null;
@@ -435,7 +423,8 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     {
         base.Reset();
         Mesa?.Forget();
-        Stepper = new(_machine, Mesa);
+        _calls.Reset();
+        Stepper = new(_machine, _calls, Mesa);
         _resetPending = true;
     }
 
@@ -496,8 +485,35 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
         return [];
     }
 
-    // The word the emulator fetches next: R6, plus 1 when SKIP is set.
-    private ushort NextWord => (ushort)(_machine.Engine.R[PcRegister] + (_machine.Engine.Skip ? 1 : 0));
+    /// <summary>
+    ///  Gets the emulated instruction set's registers, as <see cref="Frame"/>.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>The registers.</returns>
+    internal static DebugFrame FrameOf(AltoMachine machine)
+    {
+        AltoEngine<AltoMachine> engine = machine.Engine;
+        ushort word = NextWordOf(machine);
+        DebugFrame frame = new() { ProgramCounter = (uint)word * 2, StackPointer = 0 };
+        frame[0] = word;
+        for (int accumulator = 0; accumulator < 4; accumulator++)
+        {
+            frame[1 + accumulator] = engine.R[3 - accumulator];
+        }
+
+        frame[5] = engine.Carry ? 1u : 0u;
+        return frame;
+    }
+
+    /// <summary>
+    ///  Gets the word the emulator fetches next: R6, plus 1 when SKIP is set.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>The word's address.</returns>
+    internal static ushort NextWordOf(AltoMachine machine) =>
+        (ushort)(machine.Engine.R[PcRegister] + (machine.Engine.Skip ? 1 : 0));
+
+    private ushort NextWord => NextWordOf(_machine);
 
     private JsonObject VideoObject() => new()
     {

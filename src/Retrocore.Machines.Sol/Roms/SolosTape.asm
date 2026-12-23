@@ -10,7 +10,7 @@
 
 ;; Reads a block for a file: <ReadBlock>, from the recorder <TapeUnit> names, at <TapeSpeed>.
 ;; In: HL = the address of a <TapeHeader> with the name, DE = where to put the data
-;; Out: DE = the block's size, carry = set on an error or when MODE was pressed
+;; Out: DE = the block's size, or as it was when no block was found, carry = set on an error or when MODE was pressed
 ;; Also: RFBLK (SOLSM78)
 .proc ReadFileBlock
     call FileSettings
@@ -21,7 +21,7 @@
 ;; <FileHeader>, and the recorders stopped.
 ;; In: A = the recorder's motor and the speed, for <TapeControl>, HL = the address of a <TapeHeader> with the name, DE =
 ;;   where to put the data, or 0 for the address in the tape's header
-;; Out: DE = the block's size, carry = set on an error or when MODE was pressed
+;; Out: DE = the block's size, or as it was when no block was found, carry = set on an error or when MODE was pressed
 ;; Also: RTAPE (SOLSM78)
 .proc ReadBlock
     push d
@@ -123,7 +123,8 @@
     ret
 .endproc
 
-;; Reads the next header from the tape into <FileHeader>. It comes after at least ten zeros and a 1.
+;; Reads the next header from the tape into <FileHeader>. It comes after at least ten zeros and a 1. As in
+;; <ReadChecked>, carry says nothing about the checksum's own byte.
 ;; Out: carry = set on an error or when MODE was pressed, zero = set when the checksum is right or ignored
 ;; Also: RHEAD (SOLSM78)
 .proc ReadHeader
@@ -155,6 +156,9 @@
 .endproc
 
 ;; Reads bytes from the tape, and their checksum.
+;;
+;; An error in the checksum's own byte is lost, and so is MODE pressed while waiting for it, which counts as a checksum
+;; of 0: comparing the checksums clears carry.
 ;; In: HL = where to put them, B = how many, 0 for 256
 ;; Out: HL = the address after them, carry = set on an error or when MODE was pressed, zero = set when the checksum is
 ;;   right or ignored
@@ -175,7 +179,7 @@
     jnz NextByte
 
     call ReadByte
-    xra c                           ; clears carry, even after an error in the checksum's byte
+    xra c                           ; clears carry, whatever ReadByte said
     rz
     lda IgnoreChecksums
     inr a                           ; 0 for $FF
@@ -399,14 +403,15 @@
     ; Falls into Delay.
 .endproc
 
-;; Waits about 0.77 seconds, at the Sol's standard 2.045 MHz, for each count in B.
+;; Waits for about a second for each count in B: 0.96 seconds at the Sol's standard 2.045 MHz, with the wait state the
+;; Sol adds to each access to this ROM.
 ;; In: B = the count
 ;; Keeps: C, H, L
 ;; Also: DELAY (SOLSM78)
 .proc Delay
     lxi d,0
 
-    ;; Counts DE down through all its values, 24 cycles for each.
+    ;; Counts DE down through all its values, 24 cycles for each and 6 wait states.
     ;; Also: DLOP1 (SOLSM78)
     Count:
     dcx d

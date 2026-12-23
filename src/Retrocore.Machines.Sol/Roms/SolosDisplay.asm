@@ -17,7 +17,8 @@
 ;; | 5, 6, 7 | character | puts the character on the screen as it is, even a control character |
 ;; | 8 | speed | sets <DisplaySpeed> |
 ;;
-;; A code of 10 or more takes a value and does nothing, and 0 ends the sequence.
+;; A code from 10 to 254 takes a value and does nothing, 0 ends the sequence, and after 255 the next character is a code
+;; again.
 
 .scope Display
 
@@ -57,8 +58,8 @@
     ori CURSOR
     mov m,a
 
-    ; Waits as long as DisplaySpeed says: about 256 passes of 19 cycles for each step. H is the speed and L the top row
-    ; plus 1, so that the wait ends at once when the speed is 0.
+    ; Waits as long as DisplaySpeed says: about 256 passes of 19 cycles, and 5 wait states, for each step. H is the
+    ; speed and L the top row plus 1, so that the wait ends at once when the speed is 0.
     .assert DisplaySpeed = TopRow + 1, "One load takes both."
     lhld TopRow
     inr l

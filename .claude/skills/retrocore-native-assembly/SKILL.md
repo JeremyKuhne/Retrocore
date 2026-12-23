@@ -138,7 +138,7 @@ maintained by hand: change names, comments and structure only in ways that keep 
   ```
 
   With the dumps present (`RETROCORE_IIE_ROMS`, `RETROCORE_TRS80_ROMS`, `RETROCORE_TRS80M100_ROMS`,
-  `RETROCORE_PET_ROMS`), the same tests name the first byte that differs.
+  `RETROCORE_PET_ROMS`, `RETROCORE_SOL_ROMS`), the same tests name the first byte that differs.
 
 Byte identity proves the assembled program has not changed; it does not prove that a new comment or contract is
 semantically correct. For `In:`, `Out:`, `Uses:` and `Keeps:`, trace every relevant exit path, including errors,

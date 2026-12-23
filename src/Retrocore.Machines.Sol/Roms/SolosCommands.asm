@@ -426,7 +426,7 @@ Settings:
 
 ;; Reads a command's next parameter, a hexadecimal number that must be there: without it the command ends with an error.
 ;; In: DE = the parameter before it
-;; Out: HL = the number, DE = the character after it
+;; Out: HL = the number, DE = the character that ended it, A = that character
 ;; Also: SCONV (SOLSM78)
 .proc RequiredNumber
     call NextWord

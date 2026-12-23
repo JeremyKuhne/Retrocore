@@ -40,7 +40,8 @@ that it gives none. The owner decided on 2026-12-22 that the source may be carri
   - a custom command's removal takes those after it, as the manual says, and nothing stops a seventh, or ends the table
     after a sixth (`CustomCommands`);
   - the characters from `;` to `@` count as hexadecimal digits (`Commands::ParseNumber`);
-  - MODE while a header or a dump prints leaves the recorder running (`Commands::PrintByte`);
+  - MODE while CATALOG prints a header leaves the recorder running (`Commands::PrintByte`);
+  - an error in a checksum's own byte, or MODE pressed while waiting for it, is lost (`Tape::ReadChecked`);
   - a tape block over 256 bytes, read as a file, runs past the buffer (`Files::ReadByte`);
   - closing a file that was opened but not used writes an end of file block (`Files::Close`).
 - D8. The last byte, `$FA` at `$C7FF`, comes after the listing's end, and nothing uses it.

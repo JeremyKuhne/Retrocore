@@ -123,8 +123,8 @@
 ;; CUST name (addr): adds a command to <CustomCommands>, or removes it when it is there already. Without an address the
 ;; command does nothing but return to SOLOS's commands.
 ;;
-;; Removing one ends the table at its entry, so those after it go too. Nothing stops a seventh command, which would
-;; overwrite the variables after the table.
+;; Removing one ends the table at its entry, so those after it go too, until another command takes that entry. Nothing
+;; stops a seventh command, which would overwrite the variables after the table.
 ;; Also: CUSET (SOLSM78)
 .proc Custom
     call ReadFileName

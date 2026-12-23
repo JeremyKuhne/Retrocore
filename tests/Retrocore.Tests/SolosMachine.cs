@@ -9,7 +9,8 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  SOLOS on the 8080 core with flat memory and the ports it uses: a keyboard with scripted keys, serial and parallel
-///  ports that are always ready to send, and a tape. It is not a Sol: it has none of the machine's timing or display.
+///  ports that are always ready to send, and a tape. It is not a Sol: it has no wait states, and the display is only
+///  its memory and top row.
 /// </summary>
 internal sealed class SolosMachine
 {

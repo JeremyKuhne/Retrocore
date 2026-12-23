@@ -97,7 +97,7 @@
 ;; Finds a block on a tape by the name in a header, and reads it into memory.
 ;; In: A = the recorder's motor and the speed (<TAPE_1> or <TAPE_2>, plus <SLOW_TAPE> for 300 baud), HL = the address of
 ;;   a <TapeHeader> with the name, DE = where to put the data, or 0 for the address in the tape's header
-;; Out: DE = the block's size, carry = set on an error or when MODE was pressed
+;; Out: DE = the block's size, or as it was when no block was found, carry = set on an error or when MODE was pressed
 ;; Also: RDBLK (SOLSM78, SOLOSUM77)
 .proc ReadTapeBlock
     .assert * = $C013, "ReadTapeBlock is a documented entry."
@@ -149,8 +149,8 @@
 
 ;; Takes a character from a pseudo port, if one is waiting: a program that wants to wait calls until zero is clear.
 ;;
-;; A null that arrives reads as nothing on the keyboard's port only if the hardware says no key is down: the drivers go
-;; by the port's status, not by the character.
+;; A null that is waiting comes back as A = 0 with zero clear: the drivers go by the port's status, not by the
+;; character.
 ;; In: A = the pseudo port, 0 to 3
 ;; Out: A = the character, zero = set when there is none
 ;; Keeps: B, C, D, E, H, L

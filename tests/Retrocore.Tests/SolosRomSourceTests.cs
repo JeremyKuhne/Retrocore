@@ -363,7 +363,7 @@ public sealed class SolosRomSourceTests
         ushort table = sol.Address("CustomCommands");
         sol.Memory.AsSpan(table, 9).ToArray().Should().Equal((byte)'B', (byte)'A', 0x00, 0x10, (byte)'A', (byte)'L', 0x60, 0xE0, 0);
 
-        // SHLD $2000, then SHLD's A: STA $2002, RET. HL is the start of the ROM, and A its low byte.
+        // SHLD $2000, STA $2002, RET. HL is the start of the ROM, and A its low byte.
         ((byte[])[0x22, 0x00, 0x20, 0x32, 0x02, 0x20, 0xC9]).CopyTo(sol.Memory, 0x1000);
         sol.Memory[0x2002] = 0xFF;
         sol.Type("BA\r");
@@ -377,7 +377,8 @@ public sealed class SolosRomSourceTests
     }
 
     /// <summary>
-    ///  A hexadecimal digit gives its value with carry set, and the six characters before the letters count as 3 to 9.
+    ///  <c>DigitValue</c> gives a hexadecimal digit's value with carry set, and takes the seven characters before the
+    ///  letters as 3 to 9. Its caller stops at the first of them, the colon.
     /// </summary>
     [TestMethod]
     public void DigitsGiveTheirValues()
@@ -421,7 +422,8 @@ public sealed class SolosRomSourceTests
     }
 
     /// <summary>
-    ///  A pause waits about 0.77 seconds for each count, at 2.045 MHz.
+    ///  A count of the tape's delay takes 65536 passes of 24 cycles: 0.77 seconds at 2.045 MHz, without the wait states
+    ///  that a Sol adds.
     /// </summary>
     [TestMethod]
     public void DelayTakesTheTimeItSays()

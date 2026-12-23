@@ -199,7 +199,8 @@ ErrorText:
 ;; The length of <ErrorText>.
 ERROR_TEXT_LENGTH = * - ErrorText
 
-;; CATALOG (/unit): prints the header of each block on a tape, until MODE is pressed.
+;; CATALOG (/unit): prints the header of each block on a tape, until MODE is pressed or a byte
+;; can't be read.
 ;; Also: TLIST (SOLSM78)
 .proc Catalog
     call ReadFileName
@@ -212,7 +213,7 @@ ERROR_TEXT_LENGTH = * - ErrorText
     mvi b,1
     call Tape::StartMotor
 
-    ;; Prints the next header with a good checksum.
+    ;; Prints the next header whose checksum is right or ignored.
     ;; Also: LIST1 (SOLSM78)
     NextHeader:
     call Tape::ReadHeader

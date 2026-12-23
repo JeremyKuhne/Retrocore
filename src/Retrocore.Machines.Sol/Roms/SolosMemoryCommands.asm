@@ -34,7 +34,7 @@ LETTER_OFFSET = 'A' - '9' - 1
     Send:
     call CharacterOut
 
-    ;; Takes a character that has arrived, if there is one. A null is ignored.
+    ;; Takes a character that has arrived, if there is one. Nulls are dropped.
     ;; Also: TIN (SOLSM78)
     Receive:
     call CharacterIn
@@ -118,10 +118,10 @@ LETTER_OFFSET = 'A' - '9' - 1
     ; Falls into PrintByte.
 .endproc
 
-;; Prints a byte as two hexadecimal digits and a blank, first letting the user stop or pause.
+;; Prints a byte as two hexadecimal digits and a blank, letting the user stop or pause before the blank.
 ;;
 ;; MODE returns to <NextCommand>, without the stop of the recorders that <Reset> makes, and a space waits for another
-;; key.
+;; key, which may be any, MODE included.
 ;; In: A = the byte
 ;; Keeps: D, E, H, L
 ;; Also: HBOUT (SOLSM78)

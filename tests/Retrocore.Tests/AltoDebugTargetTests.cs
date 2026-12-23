@@ -226,6 +226,31 @@ public class AltoDebugTargetTests
     }
 
     /// <summary>
+    ///  The launch holds the keys it names at its boot and at each reset.
+    /// </summary>
+    [TestMethod]
+    public void LaunchHoldsTheBootKeys()
+    {
+        using AltoDebugTarget target = AltoDebugTarget.Launch(new() { ["bootKeys"] = "bs '" });
+        target.Machine.BootKeys.Should().Equal(AltoKey.Backspace, AltoKey.Quote);
+        target.Machine.Keyboard.IsDown(AltoKey.Quote).Should().BeTrue();
+        target.Machine.Keyboard.Clear();
+        target.Reset();
+        target.Machine.Keyboard.IsDown(AltoKey.Backspace).Should().BeTrue();
+
+        using AltoDebugTarget others = AltoDebugTarget.Launch(new() { ["bootKeys"] = "LF top Middle D" });
+        others.Machine.BootKeys.Should().Equal(AltoKey.LineFeed, AltoKey.BlankTop, AltoKey.BlankMiddle, AltoKey.D);
+
+        using AltoDebugTarget none = AltoDebugTarget.Launch(new() { ["bootKeys"] = "" });
+        none.Machine.BootKeys.Should().BeEmpty();
+        foreach (string wrong in (string[])["ESC", "+", "~"])
+        {
+            Action launch = () => AltoDebugTarget.Launch(new() { ["bootKeys"] = wrong });
+            launch.Should().Throw<ArgumentException>().WithMessage($"*{wrong}*");
+        }
+    }
+
+    /// <summary>
     ///  The launch fits the Ethernet board only when it asks for it, with the address it gives or a random one.
     /// </summary>
     [TestMethod]

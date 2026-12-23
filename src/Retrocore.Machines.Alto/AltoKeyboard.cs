@@ -41,6 +41,11 @@ public sealed class AltoKeyboard
     private bool _shifting;
     private int _typingCycles;
 
+    // The keys held at the boot, the word whose reading ends that, and the cycles left once it is read.
+    private AltoKey[] _bootKeys = [];
+    private int _lastBootWord;
+    private int _bootKeyCycles;
+
     /// <summary>
     ///  Gets how many typed characters are still to be pressed or let go.
     /// </summary>
@@ -78,6 +83,62 @@ public sealed class AltoKeyboard
     public ushort Read(int word) => _words[word];
 
     /// <summary>
+    ///  Holds keys down as the boot button is pressed, until the program has read them.
+    /// </summary>
+    /// <param name="keys">The keys.</param>
+    /// <remarks>
+    ///  <para>
+    ///   The microcode reads the first keyboard word at once (the <i>Alto Hardware Manual</i>, section 3.3): without BS
+    ///   the keys of that word are the address of the sector to boot from. With BS it waits for a boot server's loader
+    ///   on the Ethernet, which reads the second word for the number of the file to boot (<i>Alto Boot Protocol</i>,
+    ///   "Mayday"), so the keys stay down until then.
+    ///  </para>
+    /// </remarks>
+    public void HoldForBoot(IReadOnlyCollection<AltoKey> keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        LetGoOfBootKeys();
+        _bootKeys = [.. keys];
+        _lastBootWord = keys.Contains(AltoKey.Backspace) ? 1 : 0;
+        _bootKeyCycles = 0;
+        foreach (AltoKey key in _bootKeys)
+        {
+            Press(key);
+        }
+    }
+
+    /// <summary>
+    ///  Notes that the processor reads a keyboard word, after which the keys held for the boot can go up.
+    /// </summary>
+    /// <param name="word">The word, 0-3.</param>
+    internal void NoteRead(int word)
+    {
+        if (_bootKeys.Length != 0 && word == _lastBootWord && _bootKeyCycles == 0)
+        {
+            _bootKeyCycles = TypingCycles;
+        }
+    }
+
+    private void LetGoOfBootKeys()
+    {
+        foreach (AltoKey key in _bootKeys)
+        {
+            Release(key);
+        }
+
+        _bootKeys = [];
+    }
+
+    /// <summary>
+    ///  Finds the key that types a character without SHIFT.
+    /// </summary>
+    /// <param name="character">The character: a letter of either case, or one that <see cref="Type"/> takes.</param>
+    /// <param name="key">The key.</param>
+    /// <returns><see langword="false"/> if none does.</returns>
+    public static bool TryGetKey(char character, out AltoKey key) =>
+        TryMap(char.ToLowerInvariant(character), out key, out bool shift) && !shift;
+
+    /// <summary>
     ///  Queues an ASCII character to be typed: its key (with SHIFT for the shifted characters) is pressed for
     ///  <see cref="TypingCycles"/> and then let go for as long, one character after another, as <see cref="Tick"/>
     ///  runs. SHIFT goes down that long before its key.
@@ -106,10 +167,15 @@ public sealed class AltoKeyboard
     }
 
     /// <summary>
-    ///  Runs typing for one processor cycle.
+    ///  Runs typing, and the keys held at the boot, for one processor cycle.
     /// </summary>
     public void Tick()
     {
+        if (_bootKeyCycles > 0 && --_bootKeyCycles == 0)
+        {
+            LetGoOfBootKeys();
+        }
+
         if (_typingCycles > 0)
         {
             _typingCycles--;
@@ -162,6 +228,8 @@ public sealed class AltoKeyboard
         _typing = null;
         _shifting = false;
         _typingCycles = 0;
+        _bootKeys = [];
+        _bootKeyCycles = 0;
         ReleaseAll();
     }
 

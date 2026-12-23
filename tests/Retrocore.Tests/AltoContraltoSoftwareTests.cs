@@ -48,7 +48,19 @@ public class AltoContraltoSoftwareTests
     [DataRow("smalltalk76")]
     [DataRow("spacewar")]
     [DataRow("ti55")]
-    public void RunsAsOnContralto(string session)
+    public void RunsAsOnContralto(string session) => Run(session, controlStore: null);
+
+    /// <summary>
+    ///  Laurel looks the same with 3K of control RAM, where its Mesa microcode is in the second bank and not in a ROM.
+    /// </summary>
+    [TestMethod]
+    public void LaurelRunsWithThreeKRam()
+    {
+        AltoMachine alto = Run("laurel", AltoControlStoreConfiguration.ThreeKRam);
+        alto.Engine.Ram(1).ContainsAnyExcept(0u).Should().BeTrue("RunMesa loads what ROM1 would have");
+    }
+
+    private static AltoMachine Run(string session, AltoControlStoreConfiguration? controlStore)
     {
         string results = AltoContraltoOracleTests.OracleFile($"alto-run-{session}.json");
         using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(results));
@@ -65,7 +77,11 @@ public class AltoContraltoSoftwareTests
 
         // The oracle's machine: some programs run only with one ROM.
         bool oneRom = oracle.GetProperty("roms").GetInt32() == 1;
-        AltoMachine alto = oneRom ? new(controlStore: AltoControlStoreConfiguration.OneKRam) : new();
+        AltoControlStoreConfiguration roms = oneRom
+            ? AltoControlStoreConfiguration.OneKRam
+            : AltoControlStoreConfiguration.TwoKRom;
+
+        AltoMachine alto = new(controlStore: controlStore ?? roms);
         byte[] image = File.ReadAllBytes(AltoDiskTests.MediaFile(pack));
         alto.Disk.Drives[0].Insert(DiabloPack.FromImage(image), pack, DiabloPackCodec.Name);
         alto.Boot();
@@ -112,6 +128,7 @@ public class AltoContraltoSoftwareTests
         }
 
         screens.Should().BeEmpty();
+        return alto;
     }
 
     private static int Number(string word) => int.Parse(word, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);

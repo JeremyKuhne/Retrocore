@@ -132,6 +132,14 @@ internal static class MachineCatalog
         new("Local network", "network", "Reaches the network's Altos set to this, and ContrAlto's"),
     ], "none");
 
+    // The keys held as the Alto boots, which pick what from.
+    private static readonly MachineChoice s_altoBoot = new("bootKeys", "Boot from",
+    [
+        new("The disk pack", "", "Drive 0's"),
+        new("The network", "BS", "A boot server's first file, as with BS held; wants the Ethernet"),
+        new("The network's Executive", "BS '", "The Executive that starts a boot server's programs, as with BS and ' held; wants the Ethernet"),
+    ], "");
+
     // The Alto's Trident controller and drives.
     private static readonly MachineChoice s_altoTridents = new("tridentDrives", "Trident disks",
     [
@@ -774,7 +782,7 @@ internal static class MachineCatalog
             Options(("machine", "adam")), [s_adamExpander, s_adamSound]),
         new("alto", "Xerox Alto II",
             "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and Diablo disk drives",
-            Options(("machine", "alto")), [s_altoDrives, s_altoTridents, s_altoControlStore, s_altoEthernet, s_altoPrinter]),
+            Options(("machine", "alto")), [s_altoDrives, s_altoTridents, s_altoControlStore, s_altoEthernet, s_altoBoot, s_altoPrinter]),
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
             Options(("machine", "ti99-4a")),

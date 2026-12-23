@@ -2099,7 +2099,7 @@
                   "The Atari ST, Mega ST, STacy, STE or Mega STE: a 68000 at 8 MHz, or on the Mega STE at 16 too, 512 KB to 4 MB (the Mega ST 2 or 4 MB, the STacy and Mega STE 1 MB or more), the 320x200, 640x200 and 640x400 screens, the YM2149, the keyboard, mouse and joysticks, two 3.5-inch floppy drives and MIDI, serial and printer ports, with TOS and GEM in ROM, on MAME's st set, or its ste set for the STE or megaste set for the Mega STE, from romDirectory, RETROCORE_ATARIST_ROMS or the cache's atarist-roms/extract (the SDK can't build TOS).",
                   "The ColecoVision: a Z80, OS7, 1 KB, the TMS9928A (TMS9929A for PAL), the SN76489A and two controllers, on MAME's coleco (colecop for PAL) set or the SDK's build of OS7 (see romDirectory); typed digits, * and # press the first controller's keypad.",
                   "The Coleco Adam: a Z80, SmartWriter and EOS (revision 57), 64 KB, the TMS9928A, the SN76489A, ADAMnet's master and keyboard 6801s, the printer, the Digital Data Pack drive and two disk drives where their sets are there, and two controllers, on MAME's adam and adam_kb sets (and adam_prn, adam_ddp and adam_fdc) or the SDK's build of every chip, with the printer and all its drives (see romDirectory); it starts SmartWriter, or a cartridge's game, and types on its keyboard.",
-                  "The Xerox Alto II: its microcoded processor running the SDK's ROM microcode, Mesa's emulator included (controlStore picks the ROMs and control RAM), 256K words (the XM, four banks of 64K), the 606x808 bitmap display, the keyboard, a three-button mouse, the five-key keyset (Home and the arrows) and two Diablo Model 31 drives or one Model 44 (diabloModel), the Ethernet when ethernet asks for it and Trident drives when tridentDrives or hardDisks does; it boots the pack in disks[0], as the boot button does.",
+                  "The Xerox Alto II: its microcoded processor running the SDK's ROM microcode, Mesa's emulator included (controlStore picks the ROMs and control RAM), 256K words (the XM, four banks of 64K), the 606x808 bitmap display, the keyboard, a three-button mouse, the five-key keyset (Home and the arrows) and two Diablo Model 31 drives or one Model 44 (diabloModel), the Ethernet when ethernet asks for it and Trident drives when tridentDrives or hardDisks does; it boots the pack in disks[0], or what bootKeys picks, as the boot button does.",
                   "The TI-99/4A: a TMS 9900, the console ROM and GROMs, 256 bytes of scratchpad, the TMS9918A, the SN76489 and the keyboard, on MAME's ti99_4a set from romDirectory, RETROCORE_TI99_ROMS or the cache's ti99-roms/extract, else the SDK's build of it; typed characters press its keys.",
                   "The Apple IIgs: a 65C816 at 2.8 MHz, Super Hi-Res, the Ensoniq 5503, the Apple Desktop Bus keyboard and mouse, two 3.5-inch and two 5.25-inch drives and the IIe's slots, on MAME's apple2gsr1, apple2gs or apple2gsr0 set (see romDirectory; the SDK can't build it yet); model says which ROM (rom01 by default).",
                   "The older name for apple2, from when only the IIe was emulated."
@@ -2768,6 +2768,11 @@
                 "type": "integer",
                 "enum": [0, 1, 2, 3, 4, 5, 6, 7, 8],
                 "description": "Xerox Alto II: the Trident disk drives, each for a T-80 or T-300 pack; 0 is a machine without the Trident controller. As many as hardDisks has without it. TFU, Xerox's utility for the packs, wants the Ethernet board (ethernet) too."
+              },
+              "bootKeys": {
+                "type": "string",
+                "default": "",
+                "description": "Xerox Alto II: the keys held each time it boots, with spaces between them: BS, LF, TOP (the blank key right of BS), MIDDLE (the one right of RETURN) or the character a key but the space bar types without SHIFT. None boots the disk pack in drive 0; BS boots from a server on the ethernet, with ' too (BS ') its Executive; the keys that MoveToKeys gives a file boot that file."
               },
               "doverPrinter": {
                 "type": "boolean",

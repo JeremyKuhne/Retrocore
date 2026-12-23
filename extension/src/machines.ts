@@ -449,6 +449,17 @@ const altoPrinter: MachineChoice = {
     default: false
 };
 
+const altoBoot: MachineChoice = {
+    option: "bootKeys",
+    label: "Boot from",
+    values: [
+        { label: "The disk pack", detail: "Drive 0's", value: "" },
+        { label: "The network", detail: "A boot server's first file, as with BS held; wants the Ethernet", value: "BS" },
+        { label: "The network's Executive", detail: "The Executive that starts a boot server's programs, as with BS and ' held; wants the Ethernet", value: "BS '" }
+    ],
+    default: ""
+};
+
 const altoEthernet: MachineChoice = {
     option: "ethernet",
     label: "Ethernet",
@@ -2120,7 +2131,7 @@ export const machines: readonly Machine[] = [
         choices: [adamExpander, adamSound]
     },
     // The Alto II XM runs its microcode from the SDK's ROM sources and boots the Diablo pack in drive 0, as its boot
-    // button does; with no pack it waits for one.
+    // button does, unless keys held then (altoBoot) pick another place; with no pack it waits for one.
     {
         id: "alto",
         label: "Xerox Alto II",
@@ -2131,7 +2142,7 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         programs: false,
-        choices: [altoDrives, altoTridents, altoControlStore, altoEthernet, altoPrinter]
+        choices: [altoDrives, altoTridents, altoControlStore, altoEthernet, altoBoot, altoPrinter]
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
     // cache's ti99-roms/extract), else the SDK's build of them. A cartridge, a standard, paged or Mini Memory .rpk or a

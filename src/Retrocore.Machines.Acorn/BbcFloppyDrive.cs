@@ -31,7 +31,9 @@ public sealed class BbcFloppyDrive : IDiskDrive, IMediumSlot
         Info = new()
         {
             Name = $"Drive {drive} ({drive + 2} on side 1)",
+            ShortName = $":{drive}",
             Description = "5¼-inch floppy drive, 40 or 80 tracks, single density",
+            FloppySize = FloppySize.Inch525,
             Controller = "Intel 8271 on the Acorn disk interface",
             Formats = ["ssd", "dsd"],
             SaveFormats = ["ssd", "dsd"],

@@ -2,20 +2,6 @@
 ;; The Apple IIgs's own soft switches, the memory in bank $E1 its Monitor keeps its state in, and the entries the
 ;; Monitor calls in the rest of the firmware, the Toolbox and `BASIC`.
 
-; Page zero not in IIeEquates.asm, because DOS has names of its own spelled the same.
-
-;; The high byte of the pointer at <SlotPointer>: <Startup::PowerUp> counts it down from the page of the first slot it
-;; tries to $C1.
-;; See: <SlotPointer>, <ExpansionRomSlot>
-LOC1 = $01
-
-;; The cursor's line on the screen, 0-23.
-;;
-;; It counts from the top of the screen, not of the window. <VerticalTabTo>, <CursorUp> and <LineFeed> change it, and
-;; <VerticalTab> sets <TextBase>/<TextBaseHigh> for it.
-;; See: <CursorColumn>, <TextBase>, <WindowTop>, <WindowBottom>, <VerticalTab>
-CV = $25
-
 ; The Apple IIgs's soft switches.
 
 ;; The keyboard's interrupt and mode register (KMSTATUS): bit 4 lets the ADB microcontroller's data interrupt.
@@ -108,10 +94,11 @@ BasicColdStart = $E000
 ;; Also: BASIC2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
 BasicWarmStart = $E003
 
-;; AppleSoft's GETBYT: evaluates an expression into X, a byte. <ReadHorizontalLine> calls it.
+;; AppleSoft's GETBYT: evaluates an expression into X, a byte. <Apple2gsMonitor:ReadHorizontalLine> calls it.
 BasicReadByte = $E6F8
 
-;; AppleSoft's CHKCOM: takes a comma from the program, or stops with a syntax error. <ReadHorizontalLine> calls it.
+;; AppleSoft's CHKCOM: takes a comma from the program, or stops with a syntax error.
+;; <Apple2gsMonitor:ReadHorizontalLine> calls it.
 BasicTakeComma = $DEBE
 
 ;; The first endpoint of a lo-res line, in AppleSoft's page zero.
@@ -141,8 +128,17 @@ CursorCharacter = FIRMWARE_STATE
 ;; What the output routine does with the next character.
 ;;
 ;; Bit 7 makes it the cursor (<TAKE_CURSOR>), and bit 6 turns 80 columns on instead of printing it (<TURN_ON_80>).
-;; It is 1 once a character has become the cursor, until <CheckCursorTaken> clears it.
+;; It is 1 once a character has become the cursor, until <Apple2gsMonitor:CheckCursorTaken> clears it.
 OutputState = FIRMWARE_STATE + 2
+
+;; <OutputState>: the next character becomes the cursor.
+TAKE_CURSOR = $81
+
+;; <OutputState>: the next character printed turns 80 columns on instead.
+TURN_ON_80 = $40
+
+;; <OutputState>: a character has just become the cursor.
+CURSOR_TAKEN = $01
 
 ;; The speed the firmware goes back to when it returns to a program: <SPEED_FAST> or 0.
 ProgramSpeed = FIRMWARE_STATE + 3
@@ -190,7 +186,8 @@ TOOL_SET_HEARTBEAT = $1203
 ;; The Toolbox's DelHeartBeat, in the Miscellaneous Tool Set: removes a heartbeat task.
 TOOL_DELETE_HEARTBEAT = $1303
 
-;; The heartbeat task that copies text page two, for <ToggleTextPage2Copy>. The firmware builds it in memory at reset.
+;; The heartbeat task that copies text page two, for <Apple2gsMonitor:ToggleTextPage2Copy>. The firmware builds it in
+;; memory at reset.
 TextPage2Task = $E10170
 
 ;; <TextPage2Task>'s bank, the high word of the address the Toolbox takes.
@@ -200,7 +197,7 @@ TEXT_PAGE_2_TASK_BANK = .bankbyte(TextPage2Task)
 TEXT_PAGE_2_TASK_OFFSET = .loword(TextPage2Task)
 
 ;; The vector of the Monitor's Control-Y command, a JML that a program may change; at first it goes back to
-;; <Commands::UserFromVector>.
+;; <Apple2gsMonitor:Commands::UserFromVector>.
 ;; Also: CTRLYVECTOR (IIGSFR87)
 UserCommandVector = $E100A0
 .if ROM_VERSION = 0
@@ -242,32 +239,32 @@ ResetToolbox = $FF1C03
 ; Entries lower in this bank, called near by code that runs in it.
 .if ROM_VERSION = 0
 
-;; Calls <CharacterOut> in bank $00 for firmware that runs in this bank.
+;; Calls <Apple2gsMonitor:CharacterOut> in bank $00 for firmware that runs in this bank.
 CallCharacterOut = $A8D1
 
 ;; Calls <ScreenOut> in bank $00 for firmware that runs in this bank.
 CallScreenOut = $A8D6
 
-;; Calls <ResetScreenAndHooks> in bank $00 for firmware that runs in this bank.
+;; Calls <Apple2gsMonitor:ResetScreenAndHooks> in bank $00 for firmware that runs in this bank.
 CallResetScreen = $A8F3
 .elseif ROM_VERSION = 1
 
-;; Calls <CharacterOut> in bank $00 for firmware that runs in this bank.
+;; Calls <Apple2gsMonitor:CharacterOut> in bank $00 for firmware that runs in this bank.
 CallCharacterOut = $A959
 
 ;; Calls <ScreenOut> in bank $00 for firmware that runs in this bank.
 CallScreenOut = $A95E
 
-;; Calls <ResetScreenAndHooks> in bank $00 for firmware that runs in this bank.
+;; Calls <Apple2gsMonitor:ResetScreenAndHooks> in bank $00 for firmware that runs in this bank.
 CallResetScreen = $A97B
 .else
 
-;; Calls <CharacterOut> in bank $00 for firmware that runs in this bank.
+;; Calls <Apple2gsMonitor:CharacterOut> in bank $00 for firmware that runs in this bank.
 CallCharacterOut = $A9D1
 
 ;; Calls <ScreenOut> in bank $00 for firmware that runs in this bank.
 CallScreenOut = $A9D6
 
-;; Calls <ResetScreenAndHooks> in bank $00 for firmware that runs in this bank.
+;; Calls <Apple2gsMonitor:ResetScreenAndHooks> in bank $00 for firmware that runs in this bank.
 CallResetScreen = $A9F3
 .endif

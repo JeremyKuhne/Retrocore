@@ -39,7 +39,9 @@ public sealed class Apple2gsDisk35Drive : IDiskDrive, IEjectingSlot
         Info = new()
         {
             Name = $"3.5 drive {drive}",
+            ShortName = $"S5,D{drive}",
             Description = "Apple 3.5 Drive: 400K and 800K disks",
+            FloppySize = FloppySize.Inch35,
             Controller = "Disk port, slot 5",
             Formats = [.. Disk35Disk.Extensions],
             SaveFormats = ["po", "2mg", "hdv", "img"],

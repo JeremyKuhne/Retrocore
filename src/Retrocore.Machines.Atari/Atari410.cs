@@ -67,6 +67,7 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
         Info = new()
         {
             Name = "Program Recorder",
+            ShortName = "C:",
             Description = "410 cassette recorder",
             Controller = "Serial bus, motor on PIA CA2",
             // A binary load file (.xex) goes in on a tape that boots it.

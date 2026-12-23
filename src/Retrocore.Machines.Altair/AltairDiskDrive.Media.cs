@@ -25,7 +25,9 @@ public sealed partial class AltairDiskDrive : IDiskDrive, IMediumSlot
     public DeviceInfo Info => new()
     {
         Name = $"Drive {Number}",
+        ShortName = $"{Number}",
         Description = "Pertec FD-400 8-inch drive",
+        FloppySize = FloppySize.Inch8,
         Controller = "the 88-DCDD, ports $08-$0A",
         Formats = ["dsk"],
         SaveFormats = ["dsk"],

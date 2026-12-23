@@ -61,9 +61,11 @@ public sealed class Trs80Model2Machine
     private static DeviceInfo DriveInfo(int drive, Trs80Model2Variant variant) => new()
     {
         Name = $"Drive {drive}",
+        ShortName = $":{drive}",
         Description = variant == Trs80Model2Variant.Model2 && drive == 0
             ? "8-inch floppy drive, built in"
             : "8-inch floppy drive",
+        FloppySize = FloppySize.Inch8,
         Controller = "FD1791 with the Z80 DMA, selected at port $EF",
         Formats = ["imd", "dmk", "jv3", "dsk", "td0", "a2r"],
         SaveFormats = ["imd", "dmk", "jv3"],

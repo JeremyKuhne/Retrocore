@@ -224,6 +224,21 @@ public class DragonDiskTests
     }
 
     /// <summary>
+    ///  Tandy's cartridge names its drives as the machine's DOS does: from 0 in a Color Computer, and from 1 in a Dragon.
+    /// </summary>
+    /// <param name="model">The machine.</param>
+    /// <param name="first">The first drive's number.</param>
+    [TestMethod]
+    [DataRow(CocoModel.Coco2, 0)]
+    [DataRow(CocoModel.Tano64, 1)]
+    public void TandysCartridgeNumbersItsDrivesAsTheDosDoes(CocoModel model, int first)
+    {
+        CocoDiskController pak = new(new byte[CocoRoms.BasicSize], model);
+        pak.Drives.Select(drive => drive.Info.ShortName).Should().Equal([.. Enumerable.Range(first, 4).Select(drive => $"{drive}")]);
+        pak.Drives[0].Info.Name.Should().Be($"Drive {first}");
+    }
+
+    /// <summary>
     ///  DragonDOS on Dragon Data's controller, and SuperDOS on the Color Computer's, format a disk, save a program, list the
     ///  directory and load the program back, through BASIC.
     /// </summary>

@@ -38,6 +38,7 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
         : this(
             $"disk{unit}-{drive}",
             $"Drive {drive} of unit {unit}",
+            $"{unit}:{drive}",
             $"Commodore {model} dual drive, 5¼-inch single-sided, 35 tracks",
             $"The {model}'s 6504 and its GCR read/write logic, on the IEEE-488 bus as device {unit}",
             model == "2040" ? ["g64", "d67"] : ["g64", "d64"],
@@ -51,6 +52,7 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     /// </summary>
     /// <param name="id">The device's id, such as <c>disk8</c>.</param>
     /// <param name="name">Its name.</param>
+    /// <param name="shortName">Its device number, and its drive's in a dual drive.</param>
     /// <param name="description">What it is.</param>
     /// <param name="controller">What drives it.</param>
     /// <param name="saveFormats">The formats its disks save as, the lossless one first.</param>
@@ -60,6 +62,7 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     internal CommodoreFloppyDrive(
         string id,
         string name,
+        string shortName,
         string description,
         string controller,
         string[] saveFormats,
@@ -72,7 +75,9 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
         Info = new()
         {
             Name = name,
+            ShortName = shortName,
             Description = description,
+            FloppySize = FloppySize.Inch525,
             Controller = controller,
             Formats = formats ?? ["d64", "g64"],
             SaveFormats = saveFormats,

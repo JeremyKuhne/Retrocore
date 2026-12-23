@@ -140,8 +140,8 @@ targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROC
 from their sources. The debugger shows the console ROM's source and the GROMs', and steps through them by name. Start Machine starts it
 bare, with a source file or binary program, with a cartridge (a standard, paged or Mini Memory board's `.rpk` or a ROM
 image of up to 8 KB) or with a `.wav` tape
-in CS1, with or without the expansion box's 32K memory card, its disk controller and its RS232 card, and with or
-without the Speech Synthesizer on the console's I/O port, or with a disk in DSK1, which brings the disk controller. A
+in CS1, with or without the expansion box's 32K memory card, its disk controller, its RS232 card and its P-Code card,
+and with or without the Speech Synthesizer on the console's I/O port, or with a disk in DSK1, which brings the disk controller. A
 program the debugger loads goes into the 256-byte scratchpad, or with the 32K card (a launch's `memoryExpansion`) at
 `>A000`-`>FFFF`. A [project](#projects) with `tms9900` as its CPU targets it as `ti99-4a`, in the `bare` environment.
 Mini Memory's 4 KB at `>7000` is RAM the memory view can change. A launch's `disks` (TI sector dumps, `.dsk`, or DMK)

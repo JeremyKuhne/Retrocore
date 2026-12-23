@@ -457,7 +457,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "Memory",
             MemoryText(),
             "The scratchpad repeats through >8000->83FF; Mini Memory's RAM is at >7000->7FFF; the 32K memory "
-                + "expansion, from the launch's memoryExpansion option, at >2000->3FFF and >A000->FFFF."),
+                + "expansion, from the launch's memoryExpansion or pcodeCard option, at >2000->3FFF and >A000->FFFF."),
         new("video", "Video", "TMS9918A", "Its interrupt reaches the processor through the TMS 9901."),
         new(
             "sound",

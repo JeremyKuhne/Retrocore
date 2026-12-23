@@ -375,7 +375,9 @@ internal sealed partial class Ti99DebugTarget
         const string Needed = $"MAME's {PcodeSet} set";
         if (directory is null)
         {
-            throw new ArgumentException($"The P-Code card needs {Needed}: set romDirectory to its folder.");
+            throw new ArgumentException(
+                $"The P-Code card needs {Needed}: set romDirectory to its folder, and roms to sdk if the console's set "
+                    + "isn't there too.");
         }
 
         string[] folders = [directory, Path.Join(directory, PcodeSet), Path.Join(directory, "ti99_4a")];

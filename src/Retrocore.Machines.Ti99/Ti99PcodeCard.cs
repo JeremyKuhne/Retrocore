@@ -29,10 +29,10 @@ namespace Retrocore.Machines.Ti99;
 ///  </para>
 ///  <para>
 ///   The CRU bits (§6.10.1) are the eight of a latch (U12), addressed by A08, A13 and A14 with A09 low: the first at
-///   <c>&gt;1F00</c> pages the card in and the fifth, at <c>&gt;1F80</c>, picks the 8 KB ROM's upper half. A10-A12 go
-///   to neither the latch nor the PAL, so the bits repeat every four from <c>&gt;1F00</c> to <c>&gt;1F3E</c> and from
-///   <c>&gt;1F80</c> to <c>&gt;1FBE</c>. There is no CRU input. RESET clears the latch. The LED shows the page bit, as
-///   TI sets its jumper (W2).
+///   <c>&gt;1F00</c> pages the card in and the fifth, at <c>&gt;1F80</c>, picks the 8 KB ROM's upper half. Neither
+///   the latch's address nor the PAL's term for its strobe (CRUWT) has A10-A12, so the bits repeat every four from
+///   <c>&gt;1F00</c> to <c>&gt;1F3E</c> and from <c>&gt;1F80</c> to <c>&gt;1FBE</c>. There is no CRU input. RESET
+///   clears the latch. The LED shows the page bit, as TI sets its jumper (W2).
 ///  </para>
 /// </remarks>
 public sealed class Ti99PcodeCard : Ti99PeripheralCard

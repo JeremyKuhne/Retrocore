@@ -448,7 +448,7 @@ export class OffMachine {
      * Why the machine shown cannot take a setting, if it cannot: it has no such setting; its disks need their
      * controller, and the Model I's controller its Expansion Interface; a 128 with a .d71 or .g71, at its start or
      * in its drives, keeps its 1571; a cartridge holds BASIC's slot or a
-     * Dragon's one port; Level I
+     * Dragon's one port; a TI-99/4A's P-Code card keeps its memory expansion; Level I
      * cannot read the disk a Start Machine setup starts from; or the BASIC file it runs names its dialect, which
      * keeps the ROM whose BASIC that is.
      */

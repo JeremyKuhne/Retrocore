@@ -83,8 +83,8 @@ public class Ti99PcodeCardTests
     }
 
     /// <summary>
-    ///  A10-A12 are decoded nowhere on the card, so its bits repeat every four while A09 is low, and not while it is
-    ///  high (drawing 1039317; the PAL's CRUWT).
+    ///  A CRU write doesn't decode A10-A12, so the card's bits repeat every four while A09 is low, and none answers
+    ///  while it is high (drawing 1039317; the PAL's CRUWT).
     /// </summary>
     [TestMethod]
     public void TheCruBitsRepeatEveryFour()

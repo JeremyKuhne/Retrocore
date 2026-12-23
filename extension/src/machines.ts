@@ -749,8 +749,8 @@ const colecoSound: MachineChoice = {
     default: "speaker"
 };
 
-// The TI-99/4A's choices: the expansion box with its 32K memory expansion, its disk controller and its RS232
-// card, the Speech Synthesizer, and its sound.
+// The TI-99/4A's choices: the expansion box with its 32K memory expansion, its disk controller, its RS232 card and
+// its P-Code card, the Speech Synthesizer, and its sound.
 const ti99Expansion: MachineChoice = {
     option: "memoryExpansion",
     label: "Memory expansion",
@@ -2174,7 +2174,7 @@ function hasExpansion(configuration: Record<string, unknown>): boolean {
 
 /**
  * What a choice is when the configuration leaves it out, as the debug host decides: the choice's default, except that
- * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
+ * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, a TI-99/4A's P-Code card brings its memory expansion, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
  * and its memory is 48 KB with the interface, else 16 KB, or 4 KB for Level I.
  */
 export function impliedValue(choice: MachineChoice, configuration: Record<string, unknown>): string | number | boolean {
@@ -2215,7 +2215,7 @@ function dropImplied(configuration: Record<string, unknown>, choice: MachineChoi
  * interface comes out gets 16 KB; with no size given, its memory is what the host gives without the interface. A
  * change of ROM keeps the tape; Level I takes out the disks and their controller, as it has none, and the memory
  * follows the new ROM's unless the launch gives its own. A Macintosh's external or upper drive takes its disk
- * with it.
+ * with it. A TI-99/4A given the P-Code card gets the memory expansion it needs.
  */
 export function withSetting(configuration: Record<string, unknown>, choice: MachineChoice, value: string | number | boolean): Record<string, unknown> {
     // A Multi-Pak's disk controller is one of its slots, as the launch gives it no diskController.
@@ -2234,6 +2234,10 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
         }
     } else {
         changed[choice.option] = value;
+        // The P-Code card needs the memory expansion, which it brings when the launch doesn't rule it out.
+        if (choice.option === "pcodeCard" && value === true && changed.memoryExpansion === false) {
+            delete changed.memoryExpansion;
+        }
         // A Macintosh's external or upper drive takes its disk with it; the upper one's stays third without the external's.
         if (value === false && Array.isArray(changed.disks)) {
             const disks: unknown[] = changed.disks;

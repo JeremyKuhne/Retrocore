@@ -436,4 +436,8 @@ test("the TI-99/4A's P-Code card brings its memory expansion and keeps it", () =
     assert.equal(refusal(ti, bare, "memoryExpansion", false), undefined);
     assert.equal(refusal(ti, pcode, "memoryExpansion", false), "TI-99/4A has the P-Code card, so it keeps its memory expansion.");
     assert.equal(refusal(ti, pcode, "pcodeCard", false), undefined);
+
+    // A launch that rules the memory expansion out takes the card with it.
+    const card = ti.choices.find(choice => choice.option === "pcodeCard")!;
+    assert.deepEqual(withSetting({ machine: "ti99-4a", memoryExpansion: false }, card, true), { machine: "ti99-4a", pcodeCard: true });
 });

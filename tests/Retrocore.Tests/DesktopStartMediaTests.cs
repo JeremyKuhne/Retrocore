@@ -134,6 +134,12 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.Refusal("TI-99/4A", pcode, expansion, value: false)
             .Should().Be("TI-99/4A has the P-Code card, so it keeps its memory expansion.");
 
+        // A launch that rules the memory expansion out takes the card with it.
+        JsonObject bare = MachineCatalog.Configuration(Machine("ti99-4a"));
+        bare["memoryExpansion"] = false;
+        MachineChoice pcodeCard = Machine("ti99-4a").Choices.Single(choice => choice.Option == "pcodeCard");
+        MachineCatalog.WithSetting(bare, pcodeCard, value: true).ContainsKey("memoryExpansion").Should().BeFalse();
+
         Choice("alto", StartKind.Disk).Detail.Should().Be("Boots it from the first drive");
         JsonObject alto = MachineCatalog.Configuration(Machine("alto"), StartKind.Disk, "diags.dsk");
         alto["disks"]?.ToJsonString().Should().Be("""["diags.dsk"]""");

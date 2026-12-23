@@ -1224,6 +1224,7 @@ internal static class MachineCatalog
 
     /// <summary>
     ///  Gets a launch configuration with a setting changed, leaving the option out when it is what it would be without it.
+    ///  A TI-99/4A given the P-Code card gets the memory expansion it needs.
     /// </summary>
     /// <param name="configuration">The configuration.</param>
     /// <param name="choice">The setting.</param>
@@ -1239,6 +1240,16 @@ internal static class MachineCatalog
             if (choice.Option == "externalDrive" && disks.Count == 2) { disks.RemoveAt(1); }
             else if (choice.Option == "externalDrive" && disks.Count == 3) { disks[1] = null; }
             else if (choice.Option == "upperDrive" && disks.Count == 3) { disks.RemoveAt(2); }
+        }
+
+        // A TI-99/4A's P-Code card needs the memory expansion, which it brings when the launch doesn't rule it out.
+        if (choice.Option == "pcodeCard"
+            && value is true
+            && changed["memoryExpansion"] is JsonValue expansion
+            && expansion.TryGetValue(out bool has)
+            && !has)
+        {
+            changed.Remove("memoryExpansion");
         }
 
         if (Equals(value, Implied(choice, changed)))

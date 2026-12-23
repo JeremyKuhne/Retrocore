@@ -14,8 +14,8 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The TI-99/4A on its own ROMs: MAME's <c>ti99_4a</c>, <c>ti99_fdc</c>, <c>ti99_rs232</c> and
-///  <c>ti99_speech</c> sets, unzipped, each in its folder, and the cartridges in <c>cartridges</c>, in
+///  The TI-99/4A on its own ROMs: MAME's <c>ti99_4a</c>, <c>ti99_fdc</c>, <c>ti99_rs232</c>, <c>ti99_speech</c> and
+///  <c>ti99_pcode</c> sets, unzipped, each in its folder, and the cartridges in <c>cartridges</c>, in
 ///  <c>RETROCORE_TI99_ROMS</c> (the plans repository's <c>RetroCore/assets/ti99-roms/extract</c>), or else the SDK's
 ///  build of the console's and the cards' ROMs. A test that needs others, which are missing, is inconclusive.
 /// </summary>

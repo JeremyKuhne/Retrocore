@@ -135,8 +135,8 @@ The drafter's, recorded for the owner's review.
   the length that the other one has now, but the one on the disk.
 - `GetFCBInfo` reads its index as a word, where *Inside Macintosh* has a long.
 - `GetFCBInfo` for a reference number (index 0) takes A2 as the volume, where `HFSDispatch` has left the routine's
-  address, so that it goes to another file system's code (from reading the code). System 4.1 has its own `HFSDispatch`,
-  and gets the right volume.
+  address, so that the call gives a wrong volume and `extFSErr`, as if it were for another file system (from reading the
+  code). System 4.1 has its own `HFSDispatch`, and a test run with it got the right volume.
 - When a changed resource fork on a hierarchical volume is closed or written out, its first block gets a copy of the
   file's name and most of its record in the catalog, in bytes that a resource file leaves for the system. Nothing in the
   ROM reads them.

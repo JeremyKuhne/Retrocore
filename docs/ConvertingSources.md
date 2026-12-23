@@ -65,7 +65,8 @@ Emulators' sources are not documents to cite; when one may be read at all, and h
 - **What vendor-derived code the sources may carry** (the owner's decision D8, 2026-11-23). Microsoft's BASIC is MIT:
   its `LICENSE` stays beside the modules derived from it and ships in the SDK, and its notice stays in
   [ThirdPartyNotices.txt](../extension/ThirdPartyNotices.txt). Native sources derived from Apple's and Commodore's
-  ROMs may be carried as the ROM sources already are.
+  ROMs may be carried as the ROM sources already are. So may the source of SOLOS, the Sol-20's ROM, which is copyright
+  1977 by Software Technology Corporation (the owner's decision, 2026-12-22).
 
 ### 3. The rename table
 

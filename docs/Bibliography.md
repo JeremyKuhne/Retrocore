@@ -38,6 +38,9 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | INSIDEMAC3 | Inside Macintosh, Volume III | 1985 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_III_1985.pdf> |
 | INSIDEMAC4 | Inside Macintosh, Volume IV | 1986 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_IV_1986.pdf> |
 | INSIDEMAC5 | Inside Macintosh, Volume V | 1986 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_V_1986.pdf> |
+| MACTN86 | Macintosh Technical Notes, 1986 collection | 1986 | Apple Computer | <https://archive.org/details/macintosh-technical-notes-1987> |
+| MACTN87 | Macintosh Technical Notes, 1987 collection | 1987 | Apple Computer | <https://archive.org/details/macintosh-technical-notes-1987> |
+| GMFH | Guide to the Macintosh Family Hardware, second edition | 1990 | Addison-Wesley | <https://archive.org/details/apple-guide-macintosh-family-hardware> |
 | RS232PAK83 | Deluxe RS-232 Program Pak Operation Manual (26-2226) | 1983 | Tandy Corporation | <https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Deluxe%20RS-232%20Operation%20Manual%20%28Tandy%29.pdf> |
 | OSIPM | PROM monitor instructions for the 65V and 65A, with checkout with the 65A (manual pages B-11 to B-16) | | Ohio Scientific | <https://osi.marks-lab.com/reference/files/OSI_PROM_Monitor.pdf> |
 | OSI68A | OSI 68A 8K PROM Monitor, with the 68A2 note and the PROM's listing | 1976 | Ohio Scientific Instruments | <https://osi.marks-lab.com/reference/files/OSI%2068A%208K%20PROM%20Monitor.pdf> |
@@ -91,6 +94,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | WK11 | Apple ][ Pascal 1.1 P-Code Interpreter 6502 Disassembly, by Willi Kusche (1990s) | | | <https://archive.org/details/Apple_2_Pascal_11_PCodeIntDism> |
 | UCSD20 | UCSD Pascal II.0 system source listings (scanned May 2006) | 1979 | University of California, San Diego | <https://archive.org/details/UCSD_PASCAL_II.0_Listing> |
 | UCSD20IO | UCSD Pascal II.0 I/O System | 1978 | University of California, San Diego | <https://archive.org/details/UCSD_PASCAL_II.0_IO_System_Dec78> |
+| SOLSM78 | Sol Systems Manual, 730000, fourth printing: the listing of SOLOS 1.3 in section IX | 1978 | Processor Technology | <https://archive.org/details/bitsavers_processorTystemsManualJan1978_29975518> |
+| SOLOSUM77 | SOLOS/CUTER User's Manual | 1977 | Software Technology | <https://archive.org/details/bitsavers_processorTCUTERUsersManual1977_2487434> |
 | UNKN | Unclear where this originated: a name no listed document gives | | | |
 
 ## How the Apple Pascal documents were checked

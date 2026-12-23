@@ -119,8 +119,8 @@ internal sealed partial class Apple2gsDebugTarget
             RomFolder,
             directory => LaunchRoms.Load(() => Build(version, directory, expansion), needed),
             () => throw new MissingRomsException(
-                $"The SDK has no source of the Apple IIgs's ROMs yet: set romDirectory or {RomVariable} to a folder with "
-                    + $"{needed}."));
+                $"The SDK has the source of the Apple IIgs's AppleSoft only: set romDirectory or {RomVariable} to a folder "
+                    + $"with {needed}."));
     }
 
     private static Apple2gsRomVersion Model(string? model) => model switch
@@ -295,17 +295,21 @@ internal sealed partial class Apple2gsDebugTarget
         ulong end = Clock.Ticks + (ulong)(seconds * Clock.TicksPerSecond.Hertz);
         while (Clock.Ticks < end || !_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
         Stepper.Forget();
+        _appleSoft.Forget();
         if (!forProgram) { return; }
-        _machine.Processor.Registers = new(
-            Accumulator: 0,
-            X: 0,
-            Y: 0,
-            StackPointer: 0x01FF,
-            DirectPage: 0,
-            DataBank: 0,
-            ProgramBank: 0,
-            _machine.Processor.Registers.ProgramCounter,
-            Status: 0x30,
-            Emulation: true);
+        SetEmulationRegisters(_machine.Processor.Registers.ProgramCounter, stackPointer: 0x01FF);
     }
+
+    // The registers a 6502 program starts with: emulation mode, interrupts on, and every bank and the direct page 0.
+    private void SetEmulationRegisters(ushort programCounter, ushort stackPointer) => _machine.Processor.Registers = new(
+        Accumulator: 0,
+        X: 0,
+        Y: 0,
+        StackPointer: stackPointer,
+        DirectPage: 0,
+        DataBank: 0,
+        ProgramBank: 0,
+        programCounter,
+        Status: 0x30,
+        Emulation: true);
 }

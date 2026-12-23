@@ -9,6 +9,8 @@ namespace Retrocore.Basic;
 /// </summary>
 public static class BasicKeywordHelp
 {
+    private const string ExtendedPrefix = "Extended BASIC: ";
+
     private static readonly Lazy<List<(string Word, string Dialects, string Syntax, string Summary)>> s_entries = new(Load);
 
     /// <summary>
@@ -27,6 +29,7 @@ public static class BasicKeywordHelp
             "integer" or "apple1" => 'i',
             "business" => 'b',
             "colorbasic" => 'c',
+            "dragonbasic" => 'd',
             "mbasic" => 'm',
             "bbcbasic" => 'o',
             "cbmbasic" => 'p',
@@ -42,7 +45,12 @@ public static class BasicKeywordHelp
 
         foreach ((string word, string dialects, string syntax, string summary) in s_entries.Value)
         {
-            if (word == keyword && dialects.Contains(code, StringComparison.Ordinal)) { return (syntax, summary); }
+            if (word != keyword || !dialects.Contains(code, StringComparison.Ordinal)) { continue; }
+
+            // The Dragon has the Color Computer's Extended BASIC in its one ROM, so its words are not an extension there.
+            return (syntax, code == 'd' && summary.StartsWith(ExtendedPrefix, StringComparison.Ordinal)
+                ? string.Concat(summary[ExtendedPrefix.Length..][..1].ToUpperInvariant(), summary.AsSpan(ExtendedPrefix.Length + 1))
+                : summary);
         }
 
         return null;

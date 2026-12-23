@@ -1660,6 +1660,7 @@ internal sealed partial class DebugSession
 
             // Apple-1 BASIC is loaded with the machine: E000R starts it.
             if (Target is Apple1DebugTarget apple1) { apple1.StartBasic(); }
+            if (Target is Apple2gsDebugTarget apple2gs) { apple2gs.StartBasic(); }
 
             LaunchBasic(basicFile, args.Bool("run") ?? true);
         }
@@ -2850,8 +2851,8 @@ internal sealed partial class DebugSession
         bool machineCpu = IsMachineCpu(cpu);
         if (machineCpu)
         {
-            // BASIC and the p-machine run only on 16-bit CPUs.
-            ObserveBasic((ushort)pc);
+            // BASIC runs in the first 64 KB, and the p-machine only on 16-bit CPUs.
+            if (pc <= ushort.MaxValue) { ObserveBasic((ushort)pc); }
             ObservePascal((ushort)pc);
         }
 
@@ -3109,7 +3110,7 @@ internal sealed partial class DebugSession
             if (_basicToken != here)
             {
                 _basicToken = here;
-                if (BasicStops((ushort)pc)) { return true; }
+                if (BasicStops(pc)) { return true; }
             }
 
             if (_pascalToken != here)

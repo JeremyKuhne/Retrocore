@@ -2,8 +2,8 @@
 ; APPLESOFT II ($D000-$F7FF)
 ;
 ; Apple's floating-point BASIC, derived from Microsoft 6502 BASIC 1.1. This hand-maintained native listing assembles
-; the II Plus, original IIe and enhanced IIe ROMs byte for byte. The original Microsoft source and its license are in
-; Microsoft6502Basic; the selectable MACRO-10 overlay applesoft.mac remains here.
+; the II Plus, original IIe, enhanced IIe and Apple IIgs ROMs byte for byte. The original Microsoft source and its
+; license are in Microsoft6502Basic; the selectable MACRO-10 overlay applesoft.mac remains here.
 ;
 ; Memory. ProgramStart points to the first program line, and VariablesStart to the simple variables after the
 ; program. A line has a two-byte link to the next line, a two-byte line number, tokenized text and a zero terminator;
@@ -24,7 +24,9 @@
 ; $F800, the Monitor's ROM, outside the $D000-$F7FF AppleSoft ROM.
 ;
 ; ENHNCD selects the enhanced IIe changes when 1 (the default); APLPLS selects the II Plus final ROM byte when 1
-; (default 0). Set APLPLS only with ENHNCD = 0.
+; (default 0). Set APLPLS only with ENHNCD = 0. APPLE2GS selects the Apple IIgs's changes to the enhanced IIe's when 1
+; (default 0): double low-resolution graphics, and no cassette. Set it only with ENHNCD = 1. ROMs 00, 01 and 03 of the
+; Apple IIgs have the same AppleSoft, at $FF/D000.
 
 .cpu Mos6502
 
@@ -46,6 +48,15 @@ ENHNCD = 1
 .ifndef APLPLS
 ;; 1 for the II Plus ROM, with ENHNCD = 0; 0, the default, for the IIe.
 APLPLS = 0
+.endif
+.ifndef APPLE2GS
+;; 1 for the Apple IIgs ROM, with ENHNCD = 1; 0, the default, for the others.
+APPLE2GS = 0
+.endif
+.assert APPLE2GS = 0 || ENHNCD = 1, "The Apple IIgs's AppleSoft is the enhanced IIe's: APPLE2GS needs ENHNCD = 1."
+.if APPLE2GS
+; The Apple IIgs's 65C816 runs it in emulation mode; it uses only what the 65C02 has.
+.cpu Wdc65C02
 .endif
 
 .include "AppleSoft.Equates.asm"

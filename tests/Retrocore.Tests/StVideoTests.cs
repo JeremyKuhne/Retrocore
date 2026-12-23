@@ -1,0 +1,315 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Runtime.InteropServices;
+using Retrocore.Machines.AtariST;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Atari ST's video: the GLUE's lines and frames, the borders that mode changes open, the interrupts, and the
+///  Shifter's pixels.
+/// </summary>
+[TestClass]
+public class StVideoTests
+{
+    private const uint SyncMode = 0xFF_820A;
+    private const uint Resolution = 0xFF_8260;
+    private const uint Palette = 0xFF_8240;
+    private const uint Screen = 0x1_0000;
+    private const int FiftyHertz = 2;
+    private const int ColorWidth = 832;
+
+    // The picture's line and column of the display's first pixel.
+    private const int TopLine = 76;
+    private const int LeftColumn = 96;
+
+    /// <summary>
+    ///  Each mode's line and frame, and the memory the display reads in a frame: 32,000 bytes.
+    /// </summary>
+    /// <param name="sync">The sync mode.</param>
+    /// <param name="resolution">The resolution.</param>
+    /// <param name="line">The clocks in a line.</param>
+    /// <param name="lines">The lines in a frame.</param>
+    /// <param name="first">The display's first line.</param>
+    [TestMethod]
+    [DataRow(0, 0, 508, 263, 34)]
+    [DataRow(0, 1, 508, 263, 34)]
+    [DataRow(FiftyHertz, 0, 512, 313, 63)]
+    [DataRow(0, 2, 224, 501, 34)]
+    [DataRow(FiftyHertz, 2, 224, 501, 34)]
+    public void FramesAreTimed(int sync, int resolution, int line, int lines, int first)
+    {
+        StBus bus = InMode(sync, resolution);
+        ulong start = bus.Glue.LineStart;
+        bus.RunToBeam(1);
+        bus.Glue.LineStart.Should().Be(start + (ulong)line);
+        bus.RunToBeam(first);
+        bus.MemoryController.VideoAddress.Should().Be(Screen);
+        bus.RunToBeam(first + 1);
+        int bytes = resolution == 2 ? 80 : 160;
+        bus.MemoryController.VideoAddress.Should().Be(Screen + (uint)bytes);
+        bus.RunToBeam(lines - 1);
+        bus.MemoryController.VideoAddress.Should().Be(Screen + 32_000);
+        bus.RunToBeam(0);
+        bus.Glue.LineStart.Should().Be(start + (ulong)(line * lines));
+        bus.Shifter.CyclesPerFrame.Should().Be(line * lines);
+    }
+
+    /// <summary>
+    ///  Changing a mode around the clock where the GLUE looks at it opens a border or moves its edge by a word, and the
+    ///  line reads as many bytes as the ST's programmers count.
+    /// </summary>
+    /// <param name="register">The register changed.</param>
+    /// <param name="value">What it is changed to.</param>
+    /// <param name="from">The clock in the line it changes at.</param>
+    /// <param name="to">The clock it changes back at.</param>
+    /// <param name="bytes">The bytes the line reads.</param>
+    [TestMethod]
+    [DataRow(Resolution, 2, 4, 12, 186)]
+    [DataRow(SyncMode, 0, 376, 384, 204)]
+    [DataRow(SyncMode, 0, 52, 56, 162)]
+    [DataRow(SyncMode, 0, 372, 376, 158)]
+    public void ModeChangesMoveTheBorders(uint register, int value, int from, int to, int bytes)
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        bus.RunToBeam(100);
+        uint start = bus.MemoryController.VideoAddress;
+        ulong lineStart = bus.Glue.LineStart;
+        bus.RunToBeam(100, from);
+        bus.WriteByte(register, value);
+        bus.RunToBeam(100, to);
+        bus.WriteByte(register, register == SyncMode ? FiftyHertz : 0);
+        bus.RunToBeam(101);
+        bus.MemoryController.VideoAddress.Should().Be(start + (uint)bytes);
+        bus.Glue.LineStart.Should().Be(lineStart + 512);
+    }
+
+    /// <summary>
+    ///  Switching to 60 Hz as line 34 starts opens the top border, 29 lines, and as line 263 starts the bottom one, 47.
+    /// </summary>
+    [TestMethod]
+    public void ModeChangesOpenTheTopAndBottom()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        SwitchAt(34);
+        bus.RunToBeam(263);
+        bus.MemoryController.VideoAddress.Should().Be(Screen + (229 * 160));
+
+        bus = InMode(FiftyHertz, 0);
+        SwitchAt(263);
+        bus.RunToBeam(312);
+        bus.MemoryController.VideoAddress.Should().Be(Screen + (247 * 160));
+
+        void SwitchAt(int line)
+        {
+            bus.RunToBeam(line - 1, 508);
+            bus.WriteByte(SyncMode, 0);
+            bus.RunToBeam(line, 8);
+            bus.WriteByte(SyncMode, FiftyHertz);
+        }
+    }
+
+    /// <summary>
+    ///  A line asks for level 2 and a frame for level 4, from the clock the line starts at, until each is acknowledged.
+    /// </summary>
+    [TestMethod]
+    public void BlankingInterrupts()
+    {
+        StBus bus = InMode(0, 0);
+        bus.RunTo(bus.Glue.NextSlot);
+        bus.Glue.Acknowledge(4);
+        bus.Glue.Acknowledge(2);
+        bus.InterruptLevel.Should().Be(0);
+        bus.RunToBeam(1, 4);
+        bus.InterruptLevel.Should().Be(2);
+        bus.InterruptClock.Should().Be(bus.Glue.LineStart);
+        bus.Glue.Acknowledge(2);
+        bus.InterruptLevel.Should().Be(0);
+        bus.RunToBeam(0, 4);
+        bus.InterruptLevel.Should().Be(4);
+        bus.Glue.Acknowledge(4);
+        bus.InterruptLevel.Should().Be(2);
+    }
+
+    /// <summary>
+    ///  A line cut to a monochrome one's length ends with the display on, and timer B still counts it.
+    /// </summary>
+    [TestMethod]
+    public void TimerBCountsALineCutShort()
+    {
+        const uint TimerBData = 0xFF_FA21;
+        StBus bus = InMode(0, 0);
+        bus.RunToBeam(100, 56);
+        bus.WriteByte(TimerBData, 5);
+        bus.WriteByte(0xFF_FA1B, 8);
+        ulong start = bus.Glue.LineStart;
+        bus.WriteByte(Resolution, 2);
+        bus.RunToBeam(100, 60);
+        bus.WriteByte(Resolution, 0);
+        bus.Mfp.TimerBInput.Should().BeTrue();
+        bus.RunToBeam(101);
+        bus.Glue.LineStart.Should().Be(start + 224);
+        bus.Mfp.TimerBInput.Should().BeFalse();
+        bus.ReadByte(TimerBData).Should().Be(4);
+    }
+
+    /// <summary>
+    ///  Low resolution's four planes and medium's two choose the palette's colors, inside a border of color 0.
+    /// </summary>
+    [TestMethod]
+    public void ColorPlanes()
+    {
+        // In low resolution, four planes: color 5 on the left and 8 on the right. In medium, two planes twice: 1 on the
+        // left of each, and 2 on the right of the second.
+        StBus bus = InMode(0, 0);
+        WriteLine(bus, 0x8000, 0x0000, 0x8000, 0x0001);
+        SetColors(bus);
+        uint[] low = Scan(bus);
+        At(low, LeftColumn, 0).Should().Be(Rgba(5));
+        At(low, LeftColumn + 1, 1).Should().Be(Rgba(5), "a pixel is two wide and two high");
+        At(low, LeftColumn + 2, 0).Should().Be(Rgba(0));
+        At(low, LeftColumn + 30, 0).Should().Be(Rgba(8));
+        At(low, LeftColumn - 1, 0).Should().Be(Rgba(0));
+        At(low, 0, 0).Should().Be(Rgba(0));
+
+        // At 60 Hz the picture's first lines are blank.
+        low[0].Should().Be(0xFF00_0000);
+
+        bus.WriteByte(Resolution, 1);
+        uint[] medium = Scan(bus);
+        At(medium, LeftColumn, 0).Should().Be(Rgba(1));
+        At(medium, LeftColumn + 1, 0).Should().Be(Rgba(0));
+        At(medium, LeftColumn + 16, 0).Should().Be(Rgba(1));
+        At(medium, LeftColumn + 31, 0).Should().Be(Rgba(2));
+
+        // The picture memory has now is the same.
+        uint[] now = Picture(bus, scanned: false);
+        now.AsSpan(TopLine * ColorWidth, 200 * ColorWidth).SequenceEqual(
+            medium.AsSpan(TopLine * ColorWidth, 200 * ColorWidth)).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  The lines of a 50 Hz picture that a 60 Hz one hasn't are black after a change to 60 Hz.
+    /// </summary>
+    [TestMethod]
+    public void NothingIsLeftOfTheLastMode()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        SetColors(bus);
+        uint[] picture = Scan(bus);
+        (picture[0], picture[^1]).Should().Be((Rgba(0), Rgba(0)));
+        bus.WriteByte(SyncMode, 0);
+
+        // The frame the change came in is still a 50 Hz one.
+        Scan(bus);
+        picture = Scan(bus);
+        (picture[0], picture[^1]).Should().Be((0xFF00_0000, 0xFF00_0000));
+        At(picture, LeftColumn, 0).Should().Be(Rgba(0));
+    }
+
+    /// <summary>
+    ///  A color changed in the middle of a line changes the rest of the line.
+    /// </summary>
+    [TestMethod]
+    public void PaletteChangesWithinALine()
+    {
+        StBus bus = InMode(0, 0);
+        SetColors(bus);
+        bus.RunToBeam(0);
+        bus.RunToBeam(34, 52 + 16 + 160);
+        bus.WriteWord(Palette, 0x007);
+        bus.RunToBeam(35);
+        bus.WriteWord(Palette, Color(0));
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+        At(picture, LeftColumn + 319, 0).Should().Be(Rgba(0));
+        At(picture, LeftColumn + 320, 0).Should().Be(0xFFFF_0000);
+        At(picture, LeftColumn + 320, 2).Should().Be(Rgba(0));
+    }
+
+    /// <summary>
+    ///  Monochrome shows a 1 as black while the palette's first bit is set, and as white while it is clear.
+    /// </summary>
+    [TestMethod]
+    public void MonochromeInverts()
+    {
+        const uint White = 0xFFFF_FFFF;
+        const uint Black = 0xFF00_0000;
+        StBus bus = InMode(0, 2, StMonitor.Monochrome);
+        bus.WriteWord(Screen, 0x8001);
+        bus.WriteWord(Palette, 0x777);
+        uint[] picture = Scan(bus);
+        (picture[0], picture[1], picture[15], picture[16]).Should().Be((Black, White, Black, White));
+        picture.AsSpan().SequenceEqual(Picture(bus, scanned: false)).Should().BeTrue();
+        bus.WriteWord(Palette, 0);
+        picture = Scan(bus);
+        (picture[0], picture[1], picture[15], picture[16]).Should().Be((White, Black, White, Black));
+    }
+
+    /// <summary>
+    ///  A palette register keeps 9 bits, and a byte written to one sets both its halves, as the Shifter has no data
+    ///  strobes.
+    /// </summary>
+    [TestMethod]
+    public void PaletteRegisters()
+    {
+        StBus bus = StBoard.Create();
+        bus.WriteWord(Palette + 30, 0xFFFF);
+        bus.ReadWord(Palette + 30).Should().Be(0x777);
+        bus.WriteByte(Palette, 0x12);
+        bus.ReadWord(Palette).Should().Be(0x212);
+    }
+
+    // The board in a mode, at the start of a frame, its screen at $10000.
+    private static StBus InMode(int sync, int resolution, StMonitor monitor = StMonitor.Color)
+    {
+        StBus bus = StBoard.Create(monitor);
+        bus.WriteByte(0xFF_8001, 0x05);
+        bus.WriteByte(0xFF_8201, (int)(Screen >> 16));
+        bus.WriteByte(SyncMode, sync);
+        bus.WriteByte(Resolution, resolution);
+        bus.RunToBeam(0);
+        bus.RunToBeam(0);
+        return bus;
+    }
+
+    private static void WriteLine(StBus bus, params ReadOnlySpan<int> words)
+    {
+        for (int i = 0; i < words.Length; i++) { bus.WriteWord(Screen + (uint)(2 * i), words[i]); }
+    }
+
+    private static int Color(int index) => 0x700 - (index << 4);
+
+    private static void SetColors(StBus bus)
+    {
+        for (int i = 0; i < 8; i++) { bus.WriteWord(Palette + (uint)(2 * i), (7 - i) << 4); }
+        for (int i = 8; i < 16; i++) { bus.WriteWord(Palette + (uint)(2 * i), (i - 8) << 8 | 1); }
+        bus.WriteWord(Palette, Color(0));
+    }
+
+    private static uint Rgba(int index)
+    {
+        (int red, int green, int blue) = index == 0 ? (7, 0, 0) : index < 8 ? (0, 7 - index, 0) : (index - 8, 0, 1);
+        return (uint)((red * 255 / 7) | ((green * 255 / 7) << 8) | ((blue * 255 / 7) << 16)) | 0xFF00_0000;
+    }
+
+    // Has the beam draw a whole frame.
+    private static uint[] Scan(StBus bus)
+    {
+        bus.RunToBeam(0);
+        bus.RunToBeam(0, 4);
+        return Picture(bus, scanned: true);
+    }
+
+    private static uint[] Picture(StBus bus, bool scanned)
+    {
+        StShifter video = bus.Shifter;
+        uint[] pixels = new uint[video.Width * video.Height];
+        video.Render(MemoryMarshal.AsBytes(pixels.AsSpan()), scanned);
+        return pixels;
+    }
+
+    private static uint At(uint[] picture, int column, int line) => picture[((TopLine + line) * ColorWidth) + column];
+}

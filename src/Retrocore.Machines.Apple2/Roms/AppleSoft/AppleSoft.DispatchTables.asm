@@ -40,7 +40,11 @@ StatementTable:
     .word Home - 1                          ; $97 HOME
     .word Statements::Rot - 1               ; $98 ROT=
     .word Statements::Scale - 1             ; $99 SCALE=
+.if APPLE2GS
+    .word AmpersandJump - 1                 ; $9A SHLOAD, which goes to the ampersand vector
+.else
     .word Statements::ShLoad - 1            ; $9A SHLOAD
+.endif
     .word Statements::Trace - 1             ; $9B TRACE
     .word Statements::NoTrace - 1           ; $9C NOTRACE
     .word Statements::Normal - 1            ; $9D NORMAL
@@ -53,8 +57,14 @@ StatementTable:
     .word Statements::LoMem - 1             ; $A4 LOMEM:
     .word Statements::OnErr - 1             ; $A5 ONERR
     .word Statements::Resume - 1            ; $A6 RESUME
+.if APPLE2GS
+    ; No cassette port: these go to the ampersand vector, for a program to take.
+    .word AmpersandJump - 1                 ; $A7 RECALL
+    .word AmpersandJump - 1                 ; $A8 STORE
+.else
     .word Statements::Recall - 1            ; $A7 RECALL
     .word Statements::Store - 1             ; $A8 STORE
+.endif
     .word Statements::Speed - 1             ; $A9 SPEED=
     .word Statements::Let - 1               ; $AA LET
     .word Statements::GoTo - 1              ; $AB GOTO
@@ -68,8 +78,13 @@ StatementTable:
     .word Statements::Stop - 1              ; $B3 STOP
     .word Statements::On - 1                ; $B4 ON
     .word Statements::Wait - 1              ; $B5 WAIT
+.if APPLE2GS
+    .word AmpersandJump - 1                 ; $B6 LOAD
+    .word AmpersandJump - 1                 ; $B7 SAVE
+.else
     .word Statements::Load - 1              ; $B6 LOAD
     .word Statements::Save - 1              ; $B7 SAVE
+.endif
     .word Statements::Def - 1               ; $B8 DEF
     .word Statements::Poke - 1              ; $B9 POKE
     .word Statements::Print - 1             ; $BA PRINT

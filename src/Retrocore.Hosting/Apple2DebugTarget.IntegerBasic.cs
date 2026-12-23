@@ -100,7 +100,7 @@ internal sealed partial class Apple2DebugTarget
     public override (int Line, int Address)? BasicStatementStart(ushort pc)
     {
         if (BasicRom is not { } rom) { return null; }
-        if (!IntegerActive) { return AppleSoftStatementStart(rom, pc); }
+        if (!IntegerActive) { return _appleSoft.StatementStart(pc); }
 
         int token = IntegerWord(IntegerBasicDialect.Px);
         if (pc == rom.Gone)

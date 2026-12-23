@@ -773,11 +773,12 @@ switch with `IFNDEF NAME,<NAME==1>` that a build overrides.
 The SDK's default AppleSoft II (`src/Retrocore.Machines.Apple2/Roms/AppleSoft`) is a
 fully documented, modular listing in Retrocore's native assembly. It assembles
 byte-identically to the IIe ROM at $D000-$F7FF for both models: `ENHNCD` is 1 for the
-Enhanced IIe (the default) and 0 for the original. Set `basicSource` to `macro10`
+Enhanced IIe (the default) and 0 for the original, and `APPLE2GS` as 1 too gives the
+[Apple IIgs](../docs/AppleIIgs.md#applesoft)'s. Set `basicSource` to `macro10`
 in an Apple II launch to assemble and debug Microsoft's `m6502.asm` (MIT, with its
 `LICENSE` in `Microsoft6502Basic`) plus `applesoft.mac`, Apple's changes as an overlay. `AppleSoftTests` pin
-the II Plus and both IIe ROMs by digest, and compare against your dumps when
-`RETROCORE_IIE_ROMS` is set.
+the II Plus, both IIe and the Apple IIgs ROMs by digest, and compare against your dumps when
+`RETROCORE_IIE_ROMS` or `RETROCORE_IIGS_ROMS` is set.
 
 The shared sources live in `src/Retrocore.Basic/Roms/Microsoft6502Basic` in the
 repository and `Sdk/Roms/Microsoft6502Basic` when shipped. The debug host resolves
@@ -1377,7 +1378,7 @@ except on the Tano, a PAL display, in the same way. `model` is `dragon64`, the d
 NTSC) or `dragon200`. It takes `cpu`, `cartridge` (a ROM image or a `.dgn` file), `autostart`, `cassette`,
 `fastCassette`, `sound`, on the Dragon 32 `ramKilobytes` (32 or 64), and on the Tano `artifacts`. `disks` (`.vdk`, `.dsk`,
 `.jvc` or `.dmk`) puts a disk controller in the cartridge port, whose DOS `dragonDos` or `dosRom` picks. It needs MAME's
-set for the model, and for the controller, and its BASIC does not debug yet. See the [Dragon guide](../docs/Dragon.md).
+set for the model, and for the controller. `basic` runs a `.dragonbasic.bas` file on the [BASIC thread](#the-basic-thread). See the [Dragon guide](../docs/Dragon.md).
 
 ## Debugging on the ColecoVision
 
@@ -1832,9 +1833,10 @@ protocol.
 ## BASIC programs
 
 **Retrocore: Open BASIC Program** opens the BASIC program in the running machine as
-text: AppleSoft on the Apple II Plus and IIe, Integer BASIC on the II, Level II on the
+text: AppleSoft on the Apple II Plus, IIe and IIgs, Integer BASIC on the II, Level II on the
 Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BASIC on the Color Computer 1, 2 and 3, with
 Extended and Disk Extended Color BASIC's words when their ROMs are fitted and Super Extended Color BASIC's on the CoCo 3,
+the Dragon's BASIC on the Dragons, with DragonDOS's words when a disk controller is fitted,
 BBC BASIC II on the BBC Micro, Atari BASIC on the Atari, and SmartBASIC on the Adam once it is loaded. It is in three places besides the Command Palette:
 
 - the **BASIC program** button on the machine panel's key bar;
@@ -1870,7 +1872,7 @@ character, `{$84}` for any byte, and `{{` for a brace.
 
 ### The BASIC thread
 
-A session running AppleSoft, Integer BASIC, Level II, Level I, Color BASIC, BBC BASIC, Atari BASIC or SmartBASIC has a
+A session running AppleSoft, Integer BASIC, Level II, Level I, Color BASIC, the Dragon's BASIC, BBC BASIC, Atari BASIC or SmartBASIC has a
 **BASIC** thread beside the CPU's.
 Its call stack is the statement running, then each GOSUB in progress at the
 statement that called it; it shows **BASIC: ready** at the prompt.
@@ -1896,7 +1898,7 @@ statement that called it; it shows **BASIC: ready** at the prompt.
   END, the end of the program and Ctrl-C or BREAK. Integer BASIC and the CoCo 1 and 2's
   Color BASIC have no error handler, so their errors, such as `*** BAD BRANCH ERR` or
   `?UL ERROR`, always stop; the CoCo 3's ON ERR GOTO takes errors in a running program,
-  which then count as handled. Level I has no error handler either: its HOW?, WHAT? and
+  which then count as handled, and so does DragonDOS's ERROR GOTO on the Dragons. Level I has no error handler either: its HOW?, WHAT? and
   SORRY stop as BASIC errors, except a mistyped answer to INPUT, which INPUT asks for
   again, so it counts as handled. An
   error in a DATA item READ takes stops in the READ's line, though Level I reports it with no line.
@@ -1920,6 +1922,8 @@ statement that called it; it shows **BASIC: ready** at the prompt.
   Super Extended BASIC runs from the copy of its ROM in RAM, and its words (WIDTH, HSCREEN, LOCATE,
   ON ERR, ERNO and the rest) take the same tokens with or without Disk BASIC; a program's
   output shows on the 32, 40 or 80-column screen WIDTH chose.
+- **The Dragon's BASIC** is Color and Extended Color BASIC with other tokens, and works as they do. On a Dragon 64 it is
+  followed into the 64K mode, which runs it from RAM.
 - **BBC BASIC** also finds reserved words only in capitals, and keeps names whole, with
   small letters and `_`. A line keeps the spaces typed after its number, so it lists as
   typed. Its call stack shows each PROC and FN beside the GOSUBs, and Step Over and Step
@@ -1938,14 +1942,14 @@ statement that called it; it shows **BASIC: ready** at the prompt.
 
 ### BASIC files
 
-`.applesoft.bas`, `.integer.bas`, `.apple1.bas`, `.business.bas`, `.level2.bas`, `.level1.bas`, `.colorbasic.bas`,
+`.applesoft.bas`, `.integer.bas`, `.apple1.bas`, `.business.bas`, `.level2.bas`, `.level1.bas`, `.colorbasic.bas`, `.dragonbasic.bas`,
 `.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas`, `.atari.bas` and `.smartbasic.bas` files are AppleSoft,
-Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, MBASIC (BASIC-80 5.21, the
+Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
 Kaypros' CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC and SmartBASIC (the Coleco Adam's,
 which a launch loads from the Data Pack in `dataPack1`). Business BASIC, MBASIC and SmartBASIC take a reserved word only
 between separators, so their highlighting leaves `PRINTER` a name, and Business BASIC's and MBASIC's names count in
 full, dots included (MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended
-Color BASIC; a machine without those ROMs stores the words they add as letters. A plain `.bas` file takes its dialect from a first line such as
+Color BASIC; a machine without those ROMs stores the words they add as letters, as a Dragon does DragonDOS's without a disk controller. A plain `.bas` file takes its dialect from a first line such as
 `REM retrocore applesoft` or `' retrocore level2`, else the `retrocore.basic.dialect` setting, else the BASIC of the
 machine being debugged.
 

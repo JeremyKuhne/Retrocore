@@ -325,11 +325,14 @@ What is missing:
 - **Cards from the launch and Add Card** (phase 8): a card's slot is set to it in the battery RAM, whose standard
   settings, before the firmware has written any, come from a second machine with the same ROMs that runs until it has
   written them ([AppleIIgs.md](../AppleIIgs.md#cards)).
+- **AppleSoft** (phase 8, and the first of phase 9's sources): the SDK's source builds bank `$FF`'s `$D000`-`$F7FF`,
+  which is the same in ROM 00, 01 and 03, with `APPLE2GS` (`AppleSoftTests`), and the debugger steps programs with it
+  (`Apple2gsBasicTests`). It is the enhanced IIe's but for double low resolution, written from the ROM's bytes, and the
+  cassette's statements, which go to the ampersand vector ([AppleIIgs.md](../AppleIIgs.md#applesoft)).
 
 Phases 2 to 7 are complete but for the mouse firmware's calls from a program, which wait for software that makes them.
-Of phase 8, names for the firmware's memory in banks `$E0` and `$E1`, line-by-line debugging of its Applesoft, and
-**Add Card** for the 3.5 controller with Apple's firmware, whose drives need ids that differ from the disk port's, are to
-come.
+Of phase 8, names for the firmware's memory in banks `$E0` and `$E1`, and **Add Card** for the 3.5 controller with
+Apple's firmware, whose drives need ids that differ from the disk port's, are to come.
 
 What the documents and MAME said to phase 0's questions about memory:
 
@@ -494,7 +497,7 @@ Then, from the documents (and the dumps where they hold the answer):
 - The clock chip: that the IIgs's is the Mac's 256-byte part [2], so one model serves both.
 - The VGC's interrupts' exact moments, and Super Hi-Res's line timing against the Mega II's [1 ch. 4] [4 IIgs #39].
 - The Control Panel's battery RAM layout [2 App. G].
-- How much of ROM 01's bank `$FF` matches the SDK's IIe firmware, Applesoft and Monitor sources.
+- How much of ROM 01's bank `$FF` matches the SDK's IIe firmware and Monitor sources.
 - Whether MAME's `apple2gsr1` and `apple2gs` reach the Finder of System 6.0.1 and pass the self-test (their status is
   the oracle's limit).
 

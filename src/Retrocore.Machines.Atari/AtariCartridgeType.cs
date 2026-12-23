@@ -183,14 +183,14 @@ public enum AtariCartridgeType
 
     /// <summary>
     ///  Atarimax 128 KB: sixteen banks at <c>$A000</c> chosen by an access to <c>$D500-$D50F</c>; <c>$D510-$D51F</c>
-    ///  turns the cartridge off.
+    ///  turns the cartridge off. Programs can write its flash memory.
     /// </summary>
     Atarimax128 = 41,
 
     /// <summary>
-    ///  Atarimax 1 MB: 128 banks, <c>$D500-$D57F</c>; <c>$D580-$D5FF</c> turns it off.
+    ///  The first Atarimax 1 MB: as <see cref="Atarimax1024"/>, but it powers on in the last bank.
     /// </summary>
-    Atarimax1024 = 42,
+    OldAtarimax1024 = 42,
 
     /// <summary>
     ///  SpartaDOS X 128 KB: as <see cref="SpartaDos64"/>, but <c>$D5E0-$D5EF</c> chooses among the upper eight banks,
@@ -228,12 +228,12 @@ public enum AtariCartridgeType
 
     /// <summary>
     ///  SIC! 128 KB: a write to <c>$D500-$D51F</c> chooses a 16 KB bank by its low bits, maps it at <c>$8000-$9FFF</c>
-    ///  with bit 5, and unmaps it from <c>$A000-$BFFF</c> with bit 6. Its flash memory isn't written.
+    ///  with bit 5, and unmaps it from <c>$A000-$BFFF</c> with bit 6. Bit 7 lets programs write its flash memory.
     /// </summary>
     Sic128 = 54,
 
     /// <summary>
-    ///  SIC! 256 KB.
+    ///  SIC! 256 KB. Its flash memory isn't written, as which chip it has isn't known.
     /// </summary>
     Sic256 = 55,
 
@@ -247,6 +247,12 @@ public enum AtariCartridgeType
     ///  last.
     /// </summary>
     ADawliah32 = 69,
+
+    /// <summary>
+    ///  Atarimax 1 MB: 128 banks, <c>$D500-$D57F</c>; <c>$D580-$D5FF</c> turns it off. Programs can write its flash
+    ///  memory, two chips.
+    /// </summary>
+    Atarimax1024 = 75,
 
     /// <summary>
     ///  Telelink II: 8 KB at <c>$A000</c>, and at <c>$9000-$9FFF</c>, over and over, the 256 four-bit words of an X2212, RAM

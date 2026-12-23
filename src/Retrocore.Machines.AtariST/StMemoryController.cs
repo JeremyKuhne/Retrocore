@@ -1,0 +1,282 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Buffers.Binary;
+
+namespace Retrocore.Machines.AtariST;
+
+/// <summary>
+///  The Atari ST's memory controller (the MMU): one or two banks of memory, the configuration that says how large they
+///  are, and the addresses the video and the disk DMA read and write at.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The configuration at <c>$FF8001</c> gives bank 0 in bits 3-2 and bank 1 in bits 1-0: 0 is 128 KB, 1 is 512 KB and
+///   2 is 2 MB [1, section 9]. Bank 1 starts where bank 0 is set to end. A bank's chips take a word's address in two
+///   halves, on 8 lines for 64K chips, 9 for 256K ones and 10 for 1M ones.
+///  </para>
+///  <para>
+///   A bank set to another size than its chips' still gets the halves for the size it is set to, so chips with fewer
+///   lines miss the top of both, and a pattern written repeats. That the low half is the address's low bits follows
+///   from how the specification has the ROM find a bank's size: set to 2 MB, a bank of 128 KB repeats <c>$200</c> bytes
+///   on, and one of 512 KB <c>$400</c> [1, section 2.2]. Chips with more lines than the size it is set to have the rest
+///   low here, which no document says.
+///  </para>
+///  <para>
+///   Memory's 4 MB always answers [2, the GLUE's and the memory controller's decodes]; without chips a read is taken as
+///   an undriven bus's 1s.
+///  </para>
+///  <para>
+///   The registers' unused bits read as 0: TOS 1.00 takes the DMA address's three bytes as a whole address to find when
+///   a transfer has ended.
+///  </para>
+///  <para>
+///   The video's address is loaded from its base, a multiple of 256, as the vertical sync ends, and steps a word at a
+///   time [1, section 3.1].
+///  </para>
+///  <para>
+///   References: [1] <em>Engineering Hardware Specification of the Atari ST Computer System</em> (Atari, 7 January
+///   1986); [2] <em>520ST and 1040ST Service Manual</em> (Atari), "Main Memory", and schematic C070112 (Atari, 1985),
+///   sheet 2.
+///  </para>
+/// </remarks>
+public sealed class StMemoryController
+{
+    /// <summary>
+    ///  The space main memory has, in bytes.
+    /// </summary>
+    public const int AddressSpace = 0x40_0000;
+
+    private const int Kilobytes512 = 0x8_0000;
+    private const int Megabytes2 = 0x20_0000;
+
+    // The word address lines a bank of 128 KB has in each half; each size up has another.
+    private const int FewestLines = 8;
+    private const ushort Undriven = 0xFFFF;
+    private const uint AddressMask = 0x3F_FFFE;
+
+    private readonly byte[] _ram;
+
+    // The size code of each bank's chips, or -1 for a bank without any, and what the configuration sets them to.
+    private readonly int _chips0;
+    private readonly int _chips1;
+    private byte _configuration;
+
+    // Below this address the configuration agrees with the chips, so an address is its own place in memory.
+    private uint _direct;
+
+    /// <summary>
+    ///  Creates the controller, its memory 0.
+    /// </summary>
+    /// <param name="ramSize">The size of memory: 512 KB, 1 MB, 2 MB or 4 MB.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ramSize"/> is another size.</exception>
+    internal StMemoryController(int ramSize)
+    {
+        (_chips0, _chips1) = ramSize switch
+        {
+            Kilobytes512 => (1, -1),
+            2 * Kilobytes512 => (1, 1),
+            Megabytes2 => (2, -1),
+            2 * Megabytes2 => (2, 2),
+            _ => throw new ArgumentOutOfRangeException(nameof(ramSize))
+        };
+
+        _ram = new byte[ramSize];
+        Configuration = 0;
+    }
+
+    /// <summary>
+    ///  Gets main memory: bank 0's chips, then bank 1's.
+    /// </summary>
+    public Span<byte> Ram => _ram;
+
+    /// <summary>
+    ///  Gets the configuration register, <c>$FF8001</c>.
+    /// </summary>
+    public byte Configuration
+    {
+        get => _configuration;
+        internal set
+        {
+            _configuration = (byte)(value & 0x0F);
+            _direct = Code(0) == _chips0 ? (uint)Size(_chips0) : 0;
+            if (_direct != 0 && Code(1) == _chips1) { _direct = (uint)_ram.Length; }
+        }
+    }
+
+    /// <summary>
+    ///  Gets the address the video starts a frame at, <c>$FF8201</c> and <c>$FF8203</c>.
+    /// </summary>
+    public uint VideoBase { get; private set; }
+
+    /// <summary>
+    ///  Gets the address the video reads next, <c>$FF8205</c> to <c>$FF8209</c>.
+    /// </summary>
+    public uint VideoAddress { get; private set; }
+
+    /// <summary>
+    ///  Gets the address the disk DMA reads or writes next, <c>$FF8609</c> to <c>$FF860D</c>.
+    /// </summary>
+    public uint DmaAddress { get; private set; }
+
+    /// <summary>
+    ///  Clears the address registers, as the reset line does. Memory keeps its contents, and its configuration stays.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The specification, section 2.2, has a reset clear the configuration too. Atari's TOS shows that it doesn't:
+    ///   after its <c>RESET</c> instruction, and before it writes the configuration, it looks in memory at <c>$420</c>
+    ///   for the number that says memory is valid, and takes the configuration from <c>$424</c>. As banks are mapped
+    ///   here, those of 512 KB set to 128 KB have other bytes there, and a warm start would never find it.
+    ///  </para>
+    /// </remarks>
+    internal void Reset()
+    {
+        VideoBase = 0;
+        VideoAddress = 0;
+        DmaAddress = 0;
+    }
+
+    /// <summary>
+    ///  Reads a word of memory.
+    /// </summary>
+    /// <param name="address">The address, in memory's 4 MB; bit 0 is not used.</param>
+    /// <returns>The word, or <c>$FFFF</c> where there are no chips.</returns>
+    public ushort Read(uint address)
+    {
+        int index = Index(address);
+        return index < 0 ? Undriven : BinaryPrimitives.ReadUInt16BigEndian(_ram.AsSpan(index));
+    }
+
+    /// <summary>
+    ///  Gets where in <see cref="Ram"/> the word at an address is.
+    /// </summary>
+    /// <param name="address">The address, in memory's 4 MB; bit 0 is not used.</param>
+    /// <returns>The index of its high byte, or -1 where there are no chips.</returns>
+    internal int Index(uint address)
+    {
+        address &= AddressMask;
+        return address < _direct ? (int)address : IndexAsConfigured(address);
+    }
+
+    /// <summary>
+    ///  Writes a word of memory.
+    /// </summary>
+    /// <param name="address">The address, in memory's 4 MB; bit 0 is not used.</param>
+    /// <param name="value">The word.</param>
+    internal void Write(uint address, ushort value)
+    {
+        int index = Index(address);
+        if (index >= 0) { BinaryPrimitives.WriteUInt16BigEndian(_ram.AsSpan(index), value); }
+    }
+
+    /// <summary>
+    ///  Loads the video's address from its base.
+    /// </summary>
+    internal void StartFrame() => VideoAddress = VideoBase;
+
+    /// <summary>
+    ///  Reads the video's next word.
+    /// </summary>
+    /// <returns>The word.</returns>
+    internal ushort FetchVideo()
+    {
+        ushort value = Read(VideoAddress);
+        VideoAddress = (VideoAddress + 2) & AddressMask;
+        return value;
+    }
+
+    /// <summary>
+    ///  Reads the disk DMA's next word.
+    /// </summary>
+    /// <returns>The word.</returns>
+    internal ushort FetchDma()
+    {
+        ushort value = Read(DmaAddress);
+        DmaAddress = (DmaAddress + 2) & AddressMask;
+        return value;
+    }
+
+    /// <summary>
+    ///  Writes the disk DMA's next word.
+    /// </summary>
+    /// <param name="value">The word.</param>
+    internal void StoreDma(ushort value)
+    {
+        Write(DmaAddress, value);
+        DmaAddress = (DmaAddress + 2) & AddressMask;
+    }
+
+    /// <summary>
+    ///  Reads one of the registers.
+    /// </summary>
+    /// <param name="offset">Its address, less <c>$FF8000</c>.</param>
+    /// <returns>The value; a register's unused bits read as 0, and a register that isn't there as 1s.</returns>
+    internal byte ReadRegister(int offset) => offset switch
+    {
+        0x001 => _configuration,
+        0x201 => (byte)(VideoBase >> 16),
+        0x203 => (byte)(VideoBase >> 8),
+        0x205 => (byte)(VideoAddress >> 16),
+        0x207 => (byte)(VideoAddress >> 8),
+        0x209 => (byte)VideoAddress,
+        0x609 => (byte)(DmaAddress >> 16),
+        0x60B => (byte)(DmaAddress >> 8),
+        0x60D => (byte)DmaAddress,
+        _ => 0xFF
+    };
+
+    /// <summary>
+    ///  Writes one of the registers.
+    /// </summary>
+    /// <param name="offset">Its address, less <c>$FF8000</c>.</param>
+    /// <param name="value">The value.</param>
+    internal void WriteRegister(int offset, byte value)
+    {
+        switch (offset)
+        {
+            case 0x001:
+                Configuration = value;
+                break;
+            case 0x201:
+                VideoBase = (VideoBase & 0xFF00) | ((value & 0x3Fu) << 16);
+                break;
+            case 0x203:
+                VideoBase = (VideoBase & 0x3F_0000) | ((uint)value << 8);
+                break;
+            case 0x609:
+                DmaAddress = (DmaAddress & 0xFFFF) | ((value & 0x3Fu) << 16);
+                break;
+            case 0x60B:
+                DmaAddress = (DmaAddress & 0x3F_00FF) | ((uint)value << 8);
+                break;
+            case 0x60D:
+                DmaAddress = (DmaAddress & 0x3F_FF00) | (value & 0xFEu);
+                break;
+        }
+    }
+
+    private int IndexAsConfigured(uint address)
+    {
+        uint first = (uint)Size(Code(0));
+        int bank = address < first ? 0 : 1;
+        int chips = bank == 0 ? _chips0 : _chips1;
+        uint within = bank == 0 ? address : address - first;
+        if (chips < 0 || within >= Size(Code(bank))) { return -1; }
+
+        // The halves the bank's size gives, of which its chips have only their own lines.
+        int lines = FewestLines + Code(bank);
+        int chipLines = FewestLines + chips;
+        uint word = within >> 1;
+        uint mask = (1u << chipLines) - 1;
+        uint low = word & ((1u << lines) - 1) & mask;
+        uint high = (word >> lines) & mask;
+        return (bank == 0 ? 0 : Size(_chips0)) + (int)(((high << chipLines) | low) << 1);
+    }
+
+    // A bank's size code as configured. The specification reserves 3, which is taken as 2 MB.
+    private int Code(int bank) => Math.Min(2, bank == 0 ? _configuration >> 2 : _configuration & 3);
+
+    private static int Size(int code) => 0x2_0000 << (2 * code);
+}

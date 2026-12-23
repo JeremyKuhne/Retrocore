@@ -45,7 +45,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(runChoices(machine("coco2")).find(choice => choice.kind === "cartridge")?.detail,
         "Plugs it into the cartridge port at launch; a ROM pack can start itself");
     for (const id of ["dragon32", "dragon64", "tano64", "dragon200"]) {
-        assert.deepEqual(kinds(id), ["machine", "source", "program", "cartridge", "disk", "tape"], `${id} has no BASIC dialect yet`);
+        assert.deepEqual(kinds(id), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"], id);
     }
     assert.deepEqual(kinds("altair"), ["machine", "source", "program", "disk"], "an Altair disk boots through DBL; a tape needs a bootstrap keyed in first");
     assert.deepEqual(kinds("osi400-6800"), ["machine", "source", "program"], "the Model 400 has only its serial terminal");

@@ -68,6 +68,17 @@ internal static class CocoTestRoms
     internal static byte[] DragonDos(bool superDos = false) =>
         DragonDump(directory => CocoRoms.LoadDragonDos(directory, superDos));
 
+    /// <summary>
+    ///  Gets the folder of the Dragons' ROM dumps, or ends the test as inconclusive, as <see cref="Dragon"/> does.
+    /// </summary>
+    /// <returns>The folder.</returns>
+    internal static string DragonDirectory() => DragonDump(directory =>
+    {
+        _ = CocoRoms.LoadDragonDos(directory, superDos: false);
+        _ = CocoRoms.Load(CocoModel.Dragon64, directory);
+        return directory;
+    });
+
     private static TRom DragonDump<TRom>(Func<string, TRom> load)
     {
         string directory = Environment.GetEnvironmentVariable("RETROCORE_DRAGON_ROMS")

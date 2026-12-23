@@ -16,10 +16,6 @@
 ;; Also: portRec (INSIDEMAC3)
 PORT_BYTES = 108
 
-;; Of a drawing port, the handle of the region of it that can be seen. The handle of the clip region follows.
-;; Also: visRgn (INSIDEMAC3)
-PORT_VISIBLE_REGION = 24
-
 ;; Of a drawing port, the top left of its bits' bounds.
 ;; Also: portBounds (INSIDEMAC3)
 PORT_BOUNDS = 8
@@ -205,7 +201,7 @@ UnexpectedInterrupt:
 ;; In: a6 = the port, with room for the two pointers after it
 ;; Keeps: d1-d7, a2-a7
 .proc MakeAlertRegions
-    lea [PORT_VISIBLE_REGION,a6],a1
+    lea [DrawingPort::VISIBLE,a6],a1
     lea [PORT_BYTES,a6],a0
     move.l a0,[a1]+
     addq.w #4,a0

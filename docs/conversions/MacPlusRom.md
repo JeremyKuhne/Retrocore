@@ -28,6 +28,27 @@ to its `SourceEnd` (`MacPlusRomSourceTests`). `PlusRom.cfg` places it at `$40000
 | `PlusRom.Trees.asm` | The B*-trees of the extents' and the catalog's files | `$4066DC` to `$407699` |
 | `PlusRom.Caches.asm` | The caches, and reading and writing the disk | `$40769A` to `$407D3F` |
 | `PlusRom.ScsiStart.asm` | Loading and starting the SCSI disks' drivers | `$407D40` to `$407E57` |
+| `PlusRom.PackedTraps.asm` | The table that the trap dispatcher's tables are made from, a byte or three for each trap | `$407E58` to `$4082C5` |
+| `PlusRom.Quickdraw.asm` | QuickDraw's small routines: bits, colors, patterns, the loops that draw a line through a mask, ports and points | `$4082C6` to `$408AB5` |
+| `PlusRom.Text.asm` | Drawing and measuring text | `$408AB6` to `$409667` |
+| `PlusRom.Lines.asm` | Lines and the pen | `$409668` to `$409E7D` |
+| `PlusRom.Rectangles.asm` | Drawing and calculating with rectangles | `$409E7E` to `$40A283` |
+| `PlusRom.Images.asm` | Copying images, straight and through a mask | `$40A284` to `$40AC6F` |
+| `PlusRom.Curves.asm` | Rounded rectangles, ovals and arcs | `$40AC70` to `$40B78F` |
+| `PlusRom.Angles.asm` | Angles and slopes | `$40B790` to `$40B981` |
+| `PlusRom.Polygons.asm` | Polygons | `$40B982` to `$40BBF5` |
+| `PlusRom.Regions.asm` | Drawing and calculating with regions | `$40BBF6` to `$40C2C5` |
+| `PlusRom.RegionEdges.asm` | What regions are made of: combining, sorting and packing their points | `$40C2C6` to `$40C8CB` |
+| `PlusRom.ImageCalls.asm` | The traps for images: `CopyBits`, `CopyMask`, `SeedFill`, `CalcMask`, `ScrollRect`, packing | `$40C8CC` to `$40D061` |
+| `PlusRom.Stretch.asm` | Copying an image to another size | `$40D062` to `$40D8CF` |
+| `PlusRom.Pictures.asm` | Making and drawing pictures | `$40D8D0` to `$40DC17` |
+| `PlusRom.Playback.asm` | Doing what a picture has kept, a call at a time | `$40DC18` to `$40E277` |
+| `PlusRom.Keeping.asm` | Putting a call in a picture | `$40E278` to `$40E511` |
+| `PlusRom.Scaling.asm` | Mapping points and rectangles from one rectangle to another | `$40E512` to `$40E5E3` |
+| `PlusRom.Fonts.asm` | The Font Manager's startup and `FMSwapFont` | `$40E5E4` to `$40ECB5` |
+| `PlusRom.FontSearch.asm` | Finding a font for a request, and the widths of its characters | `$40ECB6` to `$40F0BF` |
+| `PlusRom.FontCalls.asm` | The Font Manager's other traps | `$40F0C0` to `$40F455` |
+| `PlusRom.DrawingTypes.asm` | QuickDraw's and the Font Manager's records and codes | |
 | `PlusRom.Hardware.asm` | The chips' registers and the memory's top, as equates | |
 | `PlusRom.Variables.asm` | The low memory that *Inside Macintosh* doesn't list | |
 | `PlusRom.Parameters.asm` | Parameter blocks and codes that programs share | |
@@ -41,8 +62,11 @@ to its `SourceEnd` (`MacPlusRomSourceTests`). `PlusRom.cfg` places it at `$40000
 - **INSIDEMAC2**: *Inside Macintosh*, Volume II: the entries of a flat volume's directory.
 - **INSIDEMAC3**, **INSIDEMAC4**: *Inside Macintosh*, Volumes III and IV: the traps' names and what their routines take
   and return, low memory's names (appendices D and C), the chips' registers and their names (Volume III, chapter 2), the
-  parameter blocks, the system startup information, and the volumes' control blocks, what is on the disks, and the SCSI
-  Manager.
+  parameter blocks, the system startup information, and the volumes' control blocks, what is on the disks, the SCSI
+  Manager, and the 128K ROM's QuickDraw and Font Manager.
+- **INSIDEMAC5**: Volume V, for the codes in a picture and for low memory.
+- *Inside Macintosh*, Volume I, for what QuickDraw's and the Font Manager's traps do and the fields of their records. No
+  name is cited from it. Apple's own source of QuickDraw, which the Computer History Museum has, was not looked at.
 - **MACTN86**, **MACTN87**: the *Macintosh Technical Notes*, for a few low-memory names that the volumes don't list, and
   note 38 for the commands of the debugger on the screen.
 - **GMFH**: the *Guide to the Macintosh Family Hardware*, for `HWCfgFlags`.
@@ -66,7 +90,11 @@ every other name is this source's own.
    (`VolumesKeepWhatTheirSourceSays`). Its files are checked the same way, with files that are made, written, compared,
    moved and deleted, in many pieces and many at once, and the disk is then read by this project's own reader
    (`FilesKeepWhatTheirSourceSays`): every routine of these modules that says what it keeps runs in one of the two
-   tests, but for `GetVolumeBlock`. `GetBlock`'s registers aren't checked, as it goes back into its caller before it
+   tests, but for `GetVolumeBlock`. QuickDraw and the Font Manager draw every kind of shape, text, region and image in
+   an image of the test's own, then keep the same drawing in a picture and draw it from there, which gives the same
+   image (`DrawingKeepsWhatItsSourceSays`): every routine of theirs that says what it keeps runs, but for `MaskAt`, which
+   nothing calls. `PushVerbPattern` and `StartRegionMask`, which leave something on the stack for their caller, run
+   unchecked. `GetBlock`'s registers aren't checked, as it goes back into its caller before it
    returns.
 
 ## Decisions
@@ -174,3 +202,24 @@ The drafter's, recorded for the owner's review.
 - A SCSI disk's driver gets the start of the disk's second block, where the partitions' map is, and a long of the first
   block in D7, which *Inside Macintosh* calls unused. Only 256 bytes of each of the two blocks are read.
 - `FlushEvents` also has the widths of a font's characters looked up again (`LastExtraSpace`).
+- The packed table gives most traps' routines by their distance from the one before, in a byte or two, so that 1,134
+  bytes make the 3,072 of the trap dispatcher's tables.
+- A routine that nothing calls draws an icon at the top left of the screen that says "Stolen from Apple Computer", and
+  never returns (`ShowStolen`). It is between two parts of the routine that draws pictures.
+- `FontMetrics` divides a font's measures by the scale where `GetFontInfo` multiplies by it: for Geneva at 7 points,
+  which the ROM makes from the font for 14, it gives an ascent of 28, and `GetFontInfo` 7. System 4.1 has its own
+  `FontMetrics`, which gives 7 (a test run with each).
+- System 4.1 also has its own `DrawPicture`, `StdGetPic`, `SectRect`, `MeasureText`, `FMSwapFont`, `InitFonts`,
+  `GetFontName`, `RealFont`, `SetFontLock` and `SetFScaleDisable`. The test puts the ROM's back.
+- The rest of this list is from reading the code. A character that a font doesn't have is drawn as the font's missing
+  symbol by a loop of its own in `DrawTextRun`, which doesn't count the character.
+- `OpenPicture` leaves the pen hidden when there is no memory for the picture.
+- `StretchBits` passes the address of a pattern that was never set. The modes it draws with don't use one.
+- When `SwapFont` has no memory for a family's widths, it takes the 0 of an empty entry in its list as a table's handle.
+- `SearchFamily` leaves A1 as the last trap left it when a family has the size, but no font of it with any of the
+  asked style.
+- With scaling on, the factor by which a table's widths are larger than the font's is stored wrong, but nothing in the
+  ROM uses it. The size that a table says it was made from (`WidthTable::SIZE_FOUND`) has the font's number in it when
+  the font has no family.
+- The table for the screen gives an italic letter no more room, where *Inside Macintosh* says 1 point.
+- There are 78 bytes that nothing uses in the middle of the Font Manager, at `$40F072`.

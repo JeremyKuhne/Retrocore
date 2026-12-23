@@ -19,13 +19,14 @@
     "workspaceContains:**/retrocore.json",
     "onDebugDynamicConfigurations:retrocore",
     "onFileSystem:retrocore-basic",
-    "onFileSystem:retrocore-basic-file"
+    "onFileSystem:retrocore-basic-file",
+    "onFileSystem:retrocore-media"
   ],
   "scripts": {
     "generate:grammar": "node scripts/generate-grammar.mjs && node scripts/generate-basic-grammar.mjs",
     "compile": "npm run generate:grammar && node scripts/copy-schema.mjs && tsc -p .",
     "check:grammar": "node scripts/generate-grammar.mjs --check && node scripts/generate-basic-grammar.mjs --check",
-    "test:grammar": "npm run check:grammar && node --test out/test/grammar.test.js out/test/basicGrammar.test.js out/test/pascalGrammar.test.js out/test/display.test.js out/test/pictures.test.js out/test/hardware.test.js out/test/machines.test.js out/test/startFlow.test.js out/test/launchVariables.test.js out/test/machineEntry.test.js out/test/memory.test.js out/test/drives.test.js out/test/serialText.test.js out/test/history.test.js out/test/cycles.test.js out/test/project.test.js out/test/pinnedTool.test.js out/test/labelLine.test.js out/test/heldKeys.test.js out/test/displayFollow.test.js out/test/adapterError.test.js out/test/machineMedia.test.js out/test/libraryImages.test.js out/test/basicDisk.test.js",
+    "test:grammar": "npm run check:grammar && node --test out/test/grammar.test.js out/test/basicGrammar.test.js out/test/pascalGrammar.test.js out/test/display.test.js out/test/pictures.test.js out/test/hardware.test.js out/test/machines.test.js out/test/startFlow.test.js out/test/launchVariables.test.js out/test/machineEntry.test.js out/test/memory.test.js out/test/drives.test.js out/test/serialText.test.js out/test/history.test.js out/test/cycles.test.js out/test/project.test.js out/test/pinnedTool.test.js out/test/labelLine.test.js out/test/heldKeys.test.js out/test/displayFollow.test.js out/test/adapterError.test.js out/test/machineMedia.test.js out/test/libraryImages.test.js out/test/basicDisk.test.js out/test/mediaImages.test.js",
     "test:language": "node out/test/runTest.js --language-only",
     "test:memory-integration": "node out/test/runTest.js --memory-only",
     "test:cartridge": "node out/test/runTest.js --cartridge-only",
@@ -658,6 +659,11 @@
         {
           "id": "retrocore.machines",
           "name": "Machines"
+        },
+        {
+          "id": "retrocore.images",
+          "name": "Disk Images",
+          "visibility": "collapsed"
         }
       ]
     },
@@ -673,6 +679,10 @@
       {
         "view": "retrocore.machines",
         "contents": "No saved or recent machines.\n[New Machine](command:retrocore.machines.new)\n[Save Current Machine](command:retrocore.machines.saveAs)"
+      },
+      {
+        "view": "retrocore.images",
+        "contents": "The files on disk and tape images appear here, to open and copy out.\n[Open Disk Image](command:retrocore.images.open)"
       },
       {
         "view": "debug",
@@ -798,6 +808,21 @@
           "command": "retrocore.memory.open",
           "when": "view == workbench.debug.watchExpressionsView && debugType == retrocore",
           "group": "navigation@-1"
+        },
+        {
+          "command": "retrocore.images.open",
+          "when": "view == retrocore.images",
+          "group": "navigation@1"
+        },
+        {
+          "command": "retrocore.images.refresh",
+          "when": "view == retrocore.images",
+          "group": "navigation@2"
+        },
+        {
+          "command": "retrocore.images.newImage",
+          "when": "view == retrocore.images",
+          "group": "1_new@1"
         }
       ],
       "view/item/context": [
@@ -1155,6 +1180,121 @@
           "command": "retrocore.machines.unstar",
           "when": "view == retrocore.machine && viewItem =~ /\\bmachine\\b/ && viewItem =~ /\\bstar-on\\b/",
           "group": "inline@0"
+        },
+        {
+          "command": "retrocore.images.copyTo",
+          "when": "view == retrocore.images && viewItem =~ /\\bfiles\\b/",
+          "group": "inline@0"
+        },
+        {
+          "command": "retrocore.images.close",
+          "when": "view == retrocore.images && viewItem =~ /\\bimage\\b/",
+          "group": "inline@1"
+        },
+        {
+          "command": "retrocore.images.openFile",
+          "when": "view == retrocore.images && viewItem =~ /\\bfile\\b/",
+          "group": "1_open@1"
+        },
+        {
+          "command": "retrocore.images.openBytes",
+          "when": "view == retrocore.images && viewItem =~ /\\bfile\\b/",
+          "group": "1_open@2"
+        },
+        {
+          "command": "retrocore.images.openCode",
+          "when": "view == retrocore.images && viewItem =~ /\\bfile\\b/",
+          "group": "1_open@3"
+        },
+        {
+          "command": "retrocore.images.copyTo",
+          "when": "view == retrocore.images && viewItem =~ /\\bfiles\\b/",
+          "group": "2_copy@1"
+        },
+        {
+          "command": "retrocore.images.copyText",
+          "when": "view == retrocore.images && viewItem =~ /\\bfiles\\b/",
+          "group": "2_copy@2"
+        },
+        {
+          "command": "retrocore.images.close",
+          "when": "view == retrocore.images && viewItem =~ /\\bimage\\b/",
+          "group": "5_remove@1"
+        },
+        {
+          "command": "retrocore.images.save",
+          "when": "view == retrocore.images && viewItem =~ /\\bunsaved\\b/",
+          "group": "inline@-1"
+        },
+        {
+          "command": "retrocore.images.editBytes",
+          "when": "view == retrocore.images && viewItem =~ /\\beditable\\b/ && viewItem =~ /\\bfile\\b/",
+          "group": "1_open@4"
+        },
+        {
+          "command": "retrocore.images.add",
+          "when": "view == retrocore.images && viewItem =~ /\\btakes\\b/",
+          "group": "1_new@1"
+        },
+        {
+          "command": "retrocore.images.newDirectory",
+          "when": "view == retrocore.images && viewItem =~ /\\bmakes\\b/",
+          "group": "1_new@2"
+        },
+        {
+          "command": "retrocore.images.save",
+          "when": "view == retrocore.images && viewItem =~ /\\bunsaved\\b/",
+          "group": "0_save@1"
+        },
+        {
+          "command": "retrocore.images.undo",
+          "when": "view == retrocore.images && viewItem =~ /\\bundo\\b/",
+          "group": "0_save@2"
+        },
+        {
+          "command": "retrocore.images.redo",
+          "when": "view == retrocore.images && viewItem =~ /\\bredo\\b/",
+          "group": "0_save@3"
+        },
+        {
+          "command": "retrocore.images.discard",
+          "when": "view == retrocore.images && viewItem =~ /\\bunsaved\\b/",
+          "group": "0_save@4"
+        },
+        {
+          "command": "retrocore.images.cut",
+          "when": "view == retrocore.images && viewItem =~ /\\beditable\\b/",
+          "group": "3_clipboard@1"
+        },
+        {
+          "command": "retrocore.images.copy",
+          "when": "view == retrocore.images && viewItem =~ /\\bfiles\\b/",
+          "group": "3_clipboard@2"
+        },
+        {
+          "command": "retrocore.images.paste",
+          "when": "view == retrocore.images && retrocore.images.canPaste && viewItem =~ /\\b(takes|editable)\\b/",
+          "group": "3_clipboard@3"
+        },
+        {
+          "command": "retrocore.images.lock",
+          "when": "view == retrocore.images && viewItem =~ /\\bunlocked\\b/",
+          "group": "4_change@1"
+        },
+        {
+          "command": "retrocore.images.unlock",
+          "when": "view == retrocore.images && viewItem =~ /\\blocked\\b/",
+          "group": "4_change@2"
+        },
+        {
+          "command": "retrocore.images.rename",
+          "when": "view == retrocore.images && viewItem =~ /\\beditable\\b/",
+          "group": "4_change@3"
+        },
+        {
+          "command": "retrocore.images.delete",
+          "when": "view == retrocore.images && viewItem =~ /\\beditable\\b/",
+          "group": "4_change@4"
         }
       ],
       "webview/context": [
@@ -1484,6 +1624,94 @@
         {
           "command": "retrocore.machines.unstar",
           "when": "false"
+        },
+        {
+          "command": "retrocore.images.refresh",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.close",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.openFile",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.openBytes",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.openCode",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.copyTo",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.copyText",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.rows",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.save",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.undo",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.redo",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.discard",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.add",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.newDirectory",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.editBytes",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.cut",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.copy",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.paste",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.lock",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.unlock",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.rename",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.delete",
+          "when": "false"
         }
       ],
       "editor/title": [
@@ -1503,6 +1731,11 @@
           "command": "retrocore.basic.openListing",
           "when": "resourceExtname =~ /^\\.(cas|ba)$/i || resourceFilename =~ /#f[ac]/i || resourceExtname == .bin",
           "group": "navigation@9"
+        },
+        {
+          "command": "retrocore.images.open",
+          "when": "resourceScheme == file && resourceExtname =~ /^\\.(2mg|a2r|adf|atr|atx|cas|d13|d64|d67|d71|d81|dc42|ddp|dmk|do|dsd|dsk|dsk44|g64|g71|hda|hdv|image|imd|img|jv1|jv3|jvc|msa|nib|pdd1|pdd2|po|ssd|st|stx|t64|tap|td0|uef|vdk|wav|woz|xfd)$/i",
+          "group": "navigation@10"
         }
       ],
       "debug/toolBar": [
@@ -1989,6 +2222,109 @@
       {
         "command": "retrocore.machines.mark",
         "title": "Retrocore: Machine Star"
+      },
+      {
+        "command": "retrocore.images.open",
+        "title": "Open Disk Images...",
+        "category": "Retrocore",
+        "icon": "$(add)"
+      },
+      {
+        "command": "retrocore.images.refresh",
+        "title": "Refresh",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "retrocore.images.close",
+        "title": "Close Image",
+        "icon": "$(close)"
+      },
+      {
+        "command": "retrocore.images.openFile",
+        "title": "Open"
+      },
+      {
+        "command": "retrocore.images.openBytes",
+        "title": "Open Bytes"
+      },
+      {
+        "command": "retrocore.images.openCode",
+        "title": "Open as Instructions"
+      },
+      {
+        "command": "retrocore.images.copyTo",
+        "title": "Copy to Folder...",
+        "icon": "$(desktop-download)"
+      },
+      {
+        "command": "retrocore.images.copyText",
+        "title": "Copy as Text to Folder..."
+      },
+      {
+        "command": "retrocore.images.rows",
+        "title": "Retrocore: Disk Image Rows"
+      },
+      {
+        "command": "retrocore.images.newImage",
+        "title": "New Disk Image...",
+        "category": "Retrocore"
+      },
+      {
+        "command": "retrocore.images.save",
+        "title": "Save Image",
+        "icon": "$(save)"
+      },
+      {
+        "command": "retrocore.images.undo",
+        "title": "Undo Last Change"
+      },
+      {
+        "command": "retrocore.images.redo",
+        "title": "Redo Change"
+      },
+      {
+        "command": "retrocore.images.discard",
+        "title": "Discard Changes..."
+      },
+      {
+        "command": "retrocore.images.add",
+        "title": "Add Files..."
+      },
+      {
+        "command": "retrocore.images.newDirectory",
+        "title": "New Directory..."
+      },
+      {
+        "command": "retrocore.images.editBytes",
+        "title": "Edit Bytes"
+      },
+      {
+        "command": "retrocore.images.cut",
+        "title": "Cut"
+      },
+      {
+        "command": "retrocore.images.copy",
+        "title": "Copy"
+      },
+      {
+        "command": "retrocore.images.paste",
+        "title": "Paste"
+      },
+      {
+        "command": "retrocore.images.lock",
+        "title": "Lock"
+      },
+      {
+        "command": "retrocore.images.unlock",
+        "title": "Unlock"
+      },
+      {
+        "command": "retrocore.images.rename",
+        "title": "Rename..."
+      },
+      {
+        "command": "retrocore.images.delete",
+        "title": "Delete"
       }
     ],
     "debuggers": [
@@ -3929,6 +4265,50 @@
             }
           }
         ]
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "retrocore.images.rename",
+        "key": "f2",
+        "mac": "enter",
+        "when": "focusedView == retrocore.images && !inputFocus"
+      },
+      {
+        "command": "retrocore.images.delete",
+        "key": "delete",
+        "mac": "cmd+backspace",
+        "when": "focusedView == retrocore.images && !inputFocus"
+      },
+      {
+        "command": "retrocore.images.cut",
+        "key": "ctrl+x",
+        "mac": "cmd+x",
+        "when": "focusedView == retrocore.images && !inputFocus"
+      },
+      {
+        "command": "retrocore.images.copy",
+        "key": "ctrl+c",
+        "mac": "cmd+c",
+        "when": "focusedView == retrocore.images && !inputFocus"
+      },
+      {
+        "command": "retrocore.images.paste",
+        "key": "ctrl+v",
+        "mac": "cmd+v",
+        "when": "focusedView == retrocore.images && !inputFocus"
+      },
+      {
+        "command": "retrocore.images.undo",
+        "key": "ctrl+z",
+        "mac": "cmd+z",
+        "when": "focusedView == retrocore.images && !inputFocus"
+      },
+      {
+        "command": "retrocore.images.redo",
+        "key": "ctrl+y",
+        "mac": "shift+cmd+z",
+        "when": "focusedView == retrocore.images && !inputFocus"
       }
     ]
   }

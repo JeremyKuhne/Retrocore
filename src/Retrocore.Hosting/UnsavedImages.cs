@@ -22,6 +22,16 @@ namespace Retrocore.Hosting;
 /// </remarks>
 internal sealed class UnsavedImages : DisposableBase
 {
+    /// <summary>
+    ///  The folder of the desktop's windows.
+    /// </summary>
+    internal const string Windows = "Unsaved Images";
+
+    /// <summary>
+    ///  The folder of the editors' language servers.
+    /// </summary>
+    internal const string Editors = "Unsaved Images in Editors";
+
     private const string ListFile = "images.json";
     private const string LockFile = "window.lock";
 
@@ -37,7 +47,11 @@ internal sealed class UnsavedImages : DisposableBase
     /// <summary>
     ///  Creates a place for one window's images, with nothing written until there is one.
     /// </summary>
-    internal UnsavedImages() : this(Path.Join(Root, Guid.NewGuid().ToString("N")), held: null) { }
+    /// <param name="folder">The folder in local data that all such places are in.</param>
+    internal UnsavedImages(string folder = Windows)
+        : this(Path.Join(Root(folder), Guid.NewGuid().ToString("N")), held: null)
+    {
+    }
 
     private UnsavedImages(string folder, FileStream? held)
     {
@@ -50,24 +64,31 @@ internal sealed class UnsavedImages : DisposableBase
     /// </summary>
     internal IReadOnlyCollection<UnsavedImage> Images => _files.Keys;
 
-    private static string Root => Path.Join(LocalData.Root, "Unsaved Images");
+    private static string Root(string folder) => Path.Join(LocalData.Root, folder);
 
     /// <summary>
     ///  Finds what windows left behind that did not close as they should, and holds it, so that no other window finds it
     ///  too. An image that is as its file is now has nothing to bring back.
     /// </summary>
+    /// <param name="folder">The folder in local data that all such places are in.</param>
+    /// <param name="path">
+    ///  An image to find only the places of, or null for all. The others are not held, not even for a moment, so that who
+    ///  looks for theirs finds them; those with an empty list are deleted.
+    /// </param>
     /// <returns>Each window's images, to be disposed, which lets go of them.</returns>
-    internal static IReadOnlyList<UnsavedImages> Left()
+    internal static IReadOnlyList<UnsavedImages> Left(string folder = Windows, string? path = null)
     {
         List<UnsavedImages> left = [];
-        if (!Directory.Exists(Root)) { return left; }
-        foreach (string folder in Directory.EnumerateDirectories(Root))
+        string root = Root(folder);
+        if (!Directory.Exists(root)) { return left; }
+        foreach (string place in Directory.EnumerateDirectories(root))
         {
             FileStream? held = null;
             try
             {
-                held = Take(folder);
-                UnsavedImages images = new(folder, held);
+                if (path is not null && !Concerns(place, path)) { continue; }
+                held = Take(place);
+                UnsavedImages images = new(place, held);
                 images.Read();
                 if (images._files.Count == 0)
                 {
@@ -121,7 +142,8 @@ internal sealed class UnsavedImages : DisposableBase
                     {
                         ["path"] = image.Path,
                         ["revision"] = image.Revision.ToJson(),
-                        ["file"] = file
+                        ["file"] = file,
+                        ["group"] = image.Group
                     });
                 }
 
@@ -187,6 +209,16 @@ internal sealed class UnsavedImages : DisposableBase
         exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException
             || exception is InvalidOperationException or FormatException or ArgumentException;
 
+    // Whether a place's list has an image, or none at all. Its window can be there, and write the list again meanwhile.
+    private static bool Concerns(string place, string path)
+    {
+        string list = Path.Join(place, ListFile);
+        if (!File.Exists(list)) { return false; }
+        using FileStream stream = new(list, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        JsonArray images = JsonNode.Parse(stream)?["images"] as JsonArray ?? [];
+        return images.Count == 0 || images.Any(image => string.Equals(image.String("path"), path, LaunchMedia.PathComparison));
+    }
+
     private void Read()
     {
         string path = Path.Join(_folder, ListFile);
@@ -208,7 +240,10 @@ internal sealed class UnsavedImages : DisposableBase
             }
 
             byte[] bytes = File.ReadAllBytes(Path.Join(_folder, kept));
-            if (!IsSaved(file, bytes)) { _files.Add(new(file, FileRevision.FromJson(revision), bytes), kept); }
+            if (!IsSaved(file, bytes))
+            {
+                _files.Add(new(file, FileRevision.FromJson(revision), bytes, image.Int("group") ?? 0), kept);
+            }
         }
 
         static bool IsSaved(string path, byte[] bytes)

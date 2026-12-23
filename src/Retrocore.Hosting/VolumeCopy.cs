@@ -43,7 +43,13 @@ public sealed partial class VolumeCopy(IMediaVolume volume, Func<string, NameTak
     public bool Readable { get; init; }
 
     /// <summary>
-    ///  Gets the paths of the copies made, in order.
+    ///  Gets whether the copy only says what it would do: each name that is taken is asked about, and no file or folder
+    ///  is made.
+    /// </summary>
+    public bool OnlyTries { get; init; }
+
+    /// <summary>
+    ///  Gets the paths of the copies made, or that would be (<see cref="OnlyTries"/>), in order.
     /// </summary>
     public List<string> Copies { get; } = [];
 
@@ -69,7 +75,8 @@ public sealed partial class VolumeCopy(IMediaVolume volume, Func<string, NameTak
     public void Directory(string directory, string folder)
     {
         IReadOnlyList<MediaFile> files = volume.List(directory);
-        System.IO.Directory.CreateDirectory(folder);
+        if (!OnlyTries) { System.IO.Directory.CreateDirectory(folder); }
+
         Files(files, folder);
     }
 
@@ -96,7 +103,7 @@ public sealed partial class VolumeCopy(IMediaVolume volume, Func<string, NameTak
 
                 HostFile copy = Readable ? TextConversion.Readable(volume, file) : volume.Export(file.Path);
                 if (Place(file, folder, copy.Name, copy) is not { } path) { continue; }
-                Write(copy, path);
+                if (!OnlyTries) { Write(copy, path); }
                 Copies.Add(path);
                 if (copy.Problem is not null) { _problems.Add(new(file.Path, copy.Problem, Copied: true)); }
             }

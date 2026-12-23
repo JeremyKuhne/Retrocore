@@ -1026,7 +1026,13 @@ internal static class MediaCommand
     // A name with nothing in it that would move the terminal's cursor: a control character shows as a period.
     private static string Printable(string name) => string.Concat(name.Select(character => char.IsControl(character) ? '.' : character));
 
-    private static JsonObject Json(IMediaVolume volume, int number)
+    /// <summary>
+    ///  Gives a volume as JSON, for the command and the editor.
+    /// </summary>
+    /// <param name="volume">The volume.</param>
+    /// <param name="number">Its number in the image, from 1.</param>
+    /// <returns>Its number, file system, name, problems and room.</returns>
+    internal static JsonObject Json(IMediaVolume volume, int number)
     {
         JsonObject entry = new()
         {
@@ -1047,7 +1053,12 @@ internal static class MediaCommand
         return entry;
     }
 
-    private static JsonObject Json(MediaFile file)
+    /// <summary>
+    ///  Gives a file as JSON, for the command and the editor.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <returns>Its name, path, type and flags, and what else its file system keeps of it.</returns>
+    internal static JsonObject Json(MediaFile file)
     {
         JsonObject entry = new()
         {
@@ -1074,5 +1085,10 @@ internal static class MediaCommand
         return entry;
     }
 
-    private static JsonArray Strings(IReadOnlyList<string> values) => [.. values.Select(value => (JsonNode)JsonValue.Create(value))];
+    /// <summary>
+    ///  Gives strings as a JSON array.
+    /// </summary>
+    /// <param name="values">The strings.</param>
+    /// <returns>The array.</returns>
+    internal static JsonArray Strings(IReadOnlyList<string> values) => [.. values.Select(value => (JsonNode)JsonValue.Create(value))];
 }

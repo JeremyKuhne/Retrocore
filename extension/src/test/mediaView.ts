@@ -1,0 +1,143 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+import * as assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import * as vscode from "vscode";
+import type { CopyResult } from "../mediaImages";
+
+interface Row { node: unknown; label: string; description?: string; contextValue: string }
+
+const rows = (node?: unknown): Thenable<Row[]> => vscode.commands.executeCommand<Row[]>("retrocore.images.rows", node);
+const run = <T>(name: string, ...parameters: unknown[]): Thenable<T> => vscode.commands.executeCommand<T>(`retrocore.images.${name}`, ...parameters);
+
+/** Waits for what a probe gives, as the language server may still be starting. */
+async function until<T>(what: string, probe: () => Promise<T | undefined>): Promise<T> {
+    for (const end = Date.now() + 20000; ;) {
+        const value = await probe();
+        if (value !== undefined) return value;
+        if (Date.now() > end) throw new Error(`Timed out waiting for ${what}.`);
+        await new Promise(resolve => setTimeout(resolve, 100));
+    }
+}
+
+/** A 35-track Color Computer disk with one text file, NOTES.TXT, which holds the text given. */
+function colorDisk(text: string): Buffer {
+    const disk = Buffer.alloc(35 * 18 * 256, 0xFF);
+    const sector = (track: number, number: number): number => (track * 18 + number - 1) * 256;
+    // The first granule is the file's, of one sector.
+    disk[sector(17, 2)] = 0xC1;
+    const entry = sector(17, 3);
+    disk.write("NOTES   TXT", entry, "latin1");
+    disk[entry + 11] = 1;
+    disk[entry + 12] = 0xFF;
+    disk[entry + 13] = 0;
+    disk.writeUInt16BE(text.length, entry + 14);
+    disk.fill(0, entry + 16, entry + 32);
+    disk.write(text, 0, "latin1");
+    return disk;
+}
+
+/** The Disk Images view: an image opened, a file of it shown as text and bytes, copied out, the image written over, and changes. */
+export async function testMediaView(): Promise<void> {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "retrocore-images-"));
+    try {
+        const disk = path.join(folder, "work.dsk");
+        fs.writeFileSync(disk, colorDisk("HELLO\r"));
+        await run("open", disk);
+        const image = await until("the image", async () =>
+            (await rows()).find(row => row.label === "work.dsk" && row.contextValue === "image files takes"));
+        assert.match(image.description ?? "", /67 of 68 granules free/);
+        const [notes, ...others] = await rows(image.node);
+        assert.deepEqual([notes.label, notes.contextValue, others.length], ["NOTES.TXT", "file files editable unlocked", 0]);
+
+        await run("openFile", notes.node);
+        const text = vscode.window.activeTextEditor?.document;
+        assert.equal(text?.uri.scheme, "retrocore-media");
+        assert.equal(text?.getText(), "HELLO\n");
+        // Kept open, as the next file would take a preview's place.
+        await vscode.commands.executeCommand("workbench.action.keepEditor");
+        await run("openBytes", notes.node);
+        assert.match(vscode.window.activeTextEditor?.document.getText() ?? "", /^0000 {2}48 45 4C 4C 4F 0D/);
+
+        const out = path.join(folder, "out");
+        const copied = await run<CopyResult>("copyText", image.node, undefined, out);
+        assert.equal(copied.copies?.length, 1);
+        assert.match(fs.readFileSync(copied.copies?.[0] ?? "", "utf8"), /^HELLO\r?\n$/);
+
+        // Copies of two images are one copy, whose files of one name are kept apart.
+        const other = path.join(folder, "other.dsk");
+        fs.writeFileSync(other, colorDisk("OTHER\r"));
+        await run("open", other);
+        const both = (await rows()).map(row => row.node);
+        assert.equal(both.length, 2);
+        const together = path.join(folder, "both");
+        const two = await run<CopyResult>("copyText", both[0], both, together);
+        assert.deepEqual(two.copies?.map(file => path.basename(file)), ["NOTES.TXT", "NOTES (2).TXT"]);
+        await run("close", both[1]);
+
+        // Written by something else: the list and the open documents follow.
+        fs.writeFileSync(disk, colorDisk("GOODBYE\r"));
+        await run("refresh");
+        await until("the text again", async () => text?.getText() === "GOODBYE\n" ? true : undefined);
+
+        await testChanges(folder);
+        for (const row of await rows()) await run("close", row.node);
+        assert.equal((await rows()).length, 0);
+    } finally {
+        await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+        fs.rmSync(folder, { recursive: true, force: true });
+    }
+}
+
+/** Edits a file as a document, adds, renames, moves and deletes files, undoes, and saves the image. */
+async function testChanges(folder: string): Promise<void> {
+    const disk = path.join(folder, "change.dsk");
+    const image = async (name = "change.dsk"): Promise<Row> => {
+        const row = (await rows()).find(each => each.label === name);
+        assert.ok(row, name);
+        return row;
+    };
+    const names = async (name?: string): Promise<string[]> => (await rows((await image(name)).node)).map(row => row.label);
+    const file = async (label: string): Promise<unknown> => (await rows((await image()).node)).find(row => row.label === label)?.node;
+    const before = colorDisk("HELLO\r");
+    fs.writeFileSync(disk, before);
+    await run("open", disk);
+
+    // Saving the document changes the image, whose own file is as it was until the image is saved.
+    await run("openFile", await file("NOTES.TXT"));
+    const editor = vscode.window.activeTextEditor;
+    assert.ok(editor);
+    assert.ok(await editor.edit(edit => edit.insert(new vscode.Position(1, 0), "WORLD\n")));
+    assert.ok(await editor.document.save());
+    assert.ok(!editor.document.isDirty);
+    assert.match((await image()).description ?? "", /^not saved/);
+    assert.match((await image()).contextValue, /\bunsaved\b.*\bundo\b/);
+    assert.ok(fs.readFileSync(disk).equals(before), "the file waits for Save Image");
+    await run("save", (await image()).node);
+    assert.ok(!fs.readFileSync(disk).equals(before));
+    assert.doesNotMatch((await image()).contextValue, /\bunsaved\b/);
+    await run("undo", (await image()).node);
+    await until("the text as it was", async () => editor.document.getText() === "HELLO\n" ? true : undefined);
+
+    // Files go in from a folder and from another image, and are renamed and deleted.
+    const local = path.join(folder, "GAME.BIN");
+    fs.writeFileSync(local, Buffer.from([1, 2, 3]));
+    await run("add", (await image()).node, undefined, [local]);
+    assert.deepEqual(await names(), ["NOTES.TXT", "GAME.BIN"]);
+    await run("rename", await file("GAME.BIN"), undefined, "PLAY.BIN");
+    assert.deepEqual(await names(), ["NOTES.TXT", "PLAY.BIN"]);
+    const second = path.join(folder, "second.dsk");
+    fs.writeFileSync(second, Buffer.alloc(35 * 18 * 256, 0xFF));
+    await run("open", second);
+    await run("cut", await file("PLAY.BIN"));
+    await run("paste", (await image("second.dsk")).node);
+    assert.deepEqual([await names(), await names("second.dsk")], [["NOTES.TXT"], ["PLAY.BIN"]]);
+    await run("delete", await file("NOTES.TXT"));
+    assert.deepEqual(await names(), [""], "only the note that there are none");
+    await run("close", (await image("second.dsk")).node, undefined, "Don't Save");
+    await run("close", (await image()).node, undefined, "Don't Save");
+}

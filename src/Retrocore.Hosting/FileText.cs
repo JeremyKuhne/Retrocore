@@ -190,6 +190,11 @@ internal sealed class FileText
     internal string? Dialect => _dialect?.DisplayName;
 
     /// <summary>
+    ///  Gets that BASIC's name as <see cref="BasicDialect.FromName"/> takes it, or null for text.
+    /// </summary>
+    internal string? DialectName => _dialect?.Name;
+
+    /// <summary>
     ///  Gets what a change loses, or null for nothing.
     /// </summary>
     internal string? Warning { get; }

@@ -29,6 +29,21 @@ internal static partial class LanguageHost
         server.OnRequest("retrocore/libraries/list", parameters => MediaLibraries.List(parameters ?? []));
         server.OnRequest("retrocore/libraries/images", parameters => MediaLibraries.Images(parameters ?? []));
 
+        // The Disk Images view: images' contents, files copied out of them, and changes, which stay here until saved.
+        MediaImages images = new();
+        server.OnRequest("retrocore/media/open", parameters => images.Open(parameters ?? []));
+        server.OnRequest("retrocore/media/list", parameters => images.List(parameters ?? []));
+        server.OnRequest("retrocore/media/view", parameters => images.View(parameters ?? []));
+        server.OnRequest("retrocore/media/copy", parameters => images.Copy(parameters ?? []));
+        server.OnRequest("retrocore/media/close", parameters => images.Close(parameters ?? []));
+        server.OnRequest("retrocore/media/add", parameters => images.Add(parameters ?? []));
+        server.OnRequest("retrocore/media/write", parameters => images.Write(parameters ?? []));
+        server.OnRequest("retrocore/media/change", parameters => images.Change(parameters ?? []));
+        server.OnRequest("retrocore/media/step", parameters => images.Step(parameters ?? []));
+        server.OnRequest("retrocore/media/save", parameters => images.Save(parameters ?? []));
+        server.OnRequest("retrocore/media/kinds", (JsonObject? _) => (JsonNode?)MediaImages.Kinds());
+        server.OnRequest("retrocore/media/create", parameters => images.Create(parameters ?? []));
+
         // The roaming settings, which own the media history's settings; the extension's Drives view writes them here.
         string settings = RetrocorePlaces.Current.Settings;
         server.OnRequest("retrocore/settings/get", (JsonObject? _) => (JsonNode?)SharedSettings.Describe(settings));

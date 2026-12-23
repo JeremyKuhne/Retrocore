@@ -29,6 +29,24 @@ internal static class ImageWriter
     private const int MaximumLinks = 40;
 
     /// <summary>
+    ///  Tries whether a file can be written over, or one be made in its folder, leaving both as they were.
+    /// </summary>
+    /// <param name="path">The file's path, which can be a link.</param>
+    /// <exception cref="IOException">It cannot, or another program has it.</exception>
+    /// <exception cref="UnauthorizedAccessException">It or its folder is read-only.</exception>
+    internal static void Try(string path)
+    {
+        string target = Resolve(path);
+        if (File.Exists(target))
+        {
+            Retry(() => new FileStream(target, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete).Dispose());
+        }
+
+        string temporary = Path.Join(Path.GetDirectoryName(target), $".{Path.GetFileName(target)}.{Guid.NewGuid():N}.saving");
+        using FileStream made = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+    }
+
+    /// <summary>
     ///  Writes an image.
     /// </summary>
     /// <param name="path">

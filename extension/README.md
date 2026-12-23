@@ -2150,8 +2150,8 @@ images, and Color BASIC's tapes.
 
 ## Machine and Drives
 
-Retrocore has its own icon in the activity bar, a small computer, with three views:
-**Machine**, **Drives** and **Machines**.
+Retrocore has its own icon in the activity bar, a small computer, with four views:
+**Machine**, **Drives**, **Machines** and [**Disk Images**](#disk-images).
 
 With no session running, the first two show a machine that is off: the last one started, or the
 one **Switch Machine** (the ⇄ button) or the Machines view picks from your machines, your launch configurations and
@@ -2288,6 +2288,45 @@ PET tape, a `.tap` or `.wav`).
 
 [Devices.md](../docs/Devices.md) describes the device model and the
 `retro/devices` and `retro/device` requests behind the views.
+
+## Disk Images
+
+The **Disk Images** view, under the Machines view, shows what is on disk and tape images, whatever computer they are of,
+with no machine running. **Open Disk Images...** (the + button, or the Command Palette) opens some; so does the menu of an
+image in the Explorer. An image's row says its file system and the room left, and one with several volumes, such as a
+hard disk's partitions, has a row for each. The images stay in the view, for the workspace, until you close them, and
+one that something else writes, such as a machine as it saves its disk, is read again.
+
+Clicking a file opens it: a BASIC program as a listing in its dialect's colors, text as text, and anything else as its
+bytes. Its menu's **Open Bytes** and **Open as Instructions** show it those ways instead, only to read. **Edit Bytes**
+opens the file's own bytes in Microsoft's [Hex Editor](https://marketplace.visualstudio.com/items?itemName=ms-vscode.hexeditor)
+extension, which it needs.
+
+Images can be changed, unless Retrocore only reads their format or file system:
+
+- **Text and BASIC programs** are edited as documents. Saving the document (Ctrl+S) stores the text as the file's system
+  has it; a program is made from its lines, and one with a mistake is not stored, with the line it is on. A locked file
+  opens only to read.
+- **Files** are added with **Add Files...**, or by dragging them onto an image, volume or directory from the Explorer.
+  Between images, drag them to copy them, or use Cut, Copy and Paste (Ctrl+X, Ctrl+C and Ctrl+V), where cut files are
+  moved. It asks once when names are taken, and when text or programs would have to be converted for the other system.
+- **Rename...** (F2), **Delete** (Del), **Lock** and **Unlock**, and **New Directory...** where the system has them, are in
+  the files' menus.
+- **New Disk Image...**, in the view's `...` menu, makes an empty, formatted one.
+
+On macOS these keys are Command's, with Return to rename, Command+Backspace to delete and Shift+Command+Z to redo.
+
+No change reaches the image's file until you **Save Image**, the button on its row, which says *not saved* until then.
+**Undo Last Change** (Ctrl+Z in the view) takes changes back one at a time, also after a save, and **Redo Change** (Ctrl+Y)
+makes them again; a move between two images is undone, saved and discarded on both. When something else wrote the file meanwhile, Save asks
+before it replaces it. **Close Image** asks about changes that are not saved, and **Discard Changes...** goes back to the
+file. Changes that are not saved when VS Code closes are there again when the image is next listed.
+
+**Copy to Folder...**, on files, directories and whole volumes, several at once if you select them, makes exact copies,
+whose names keep each file's type and address. **Copy as Text to Folder...** makes text and BASIC programs readable here.
+When files of those names are there already, it asks once whether to replace them, keep both or skip them. [Disk
+images](../docs/DiskImages.md) says what reads and what can be changed, and how the copies are named. Retrocore Desktop's
+media window also has the disk map, sector editing, checks and repairs, and the disks of running machines.
 
 ## Themes and optional colors
 

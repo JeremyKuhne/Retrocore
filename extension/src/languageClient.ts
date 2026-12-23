@@ -45,6 +45,11 @@ function queued<T>(work: () => Promise<T>): Promise<T> {
     return next;
 }
 
+/** Waits for the starts asked for so far, the first among them, whether a language server runs after them or not. */
+export async function languageClientStarts(): Promise<void> {
+    await restarts;
+}
+
 /**
  * Restarts the language server on the host chosen now, as after the pinned tool is restored: the first start's
  * watchers, listeners and commands are kept, and only the server is replaced; it starts it if the extension never

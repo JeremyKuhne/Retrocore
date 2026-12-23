@@ -32,6 +32,11 @@ namespace Retrocore.Hosting;
 public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dialect = null)
 {
     /// <summary>
+    ///  Gets the name of the BASIC a listing is in, as <see cref="BasicDialect.FromName"/> takes it, or null.
+    /// </summary>
+    public string? DialectName { get; init; }
+
+    /// <summary>
     ///  The pound sign, which an Acorn has where ASCII has the grave accent.
     /// </summary>
     internal const char Pound = '\u00A3';
@@ -56,7 +61,10 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         ArgumentNullException.ThrowIfNull(file);
         if (Program(fileSystem, file, contents) is { } program)
         {
-            return new(FilePreviewKind.Listing, Listing(fileSystem, program), program.Dialect.DisplayName);
+            return new(FilePreviewKind.Listing, Listing(fileSystem, program), program.Dialect.DisplayName)
+            {
+                DialectName = program.Dialect.Name
+            };
         }
 
         return IsPlainText(fileSystem, file, contents)

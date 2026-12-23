@@ -128,6 +128,25 @@ public static class Trs80DiskImage
         return dmk ? (DmkFormat.Read(image), "DMK") : (Ti99DiskFormat.Read(image), Ti99DiskFormat.Name);
     }
 
+    /// <summary>
+    ///  Reads an Atari ST disk image: MSA by its extension, or by its signature at a length no sector
+    ///  image has, IMD or DMK by its extension, and the disk's sectors (<see cref="StDiskFormat"/>) otherwise, as
+    ///  an <c>.st</c> file is.
+    /// </summary>
+    /// <param name="image">The file's bytes.</param>
+    /// <param name="extension">The file's extension, such as <c>.st</c>.</param>
+    /// <returns>The disk and its format's name, <c>ST</c>, <c>MSA</c>, <c>IMD</c> or <c>DMK</c>.</returns>
+    /// <exception cref="InvalidDataException">The image is not in the format it appears to be.</exception>
+    public static (FloppyDisk Disk, string Format) ReadAtariSt(ReadOnlySpan<byte> image, string? extension) =>
+        (extension ?? "").ToLowerInvariant() switch
+        {
+            ".imd" => (ImdFormat.Read(image), "IMD"),
+            ".dmk" => (DmkFormat.Read(image), "DMK"),
+            ".msa" => (MsaFormat.Read(image), MsaFormat.Name),
+            _ when MsaFormat.IsMsa(image) && !StDiskFormat.IsImage(image) => (MsaFormat.Read(image), MsaFormat.Name),
+            _ => (StDiskFormat.Read(image), StDiskFormat.Name)
+        };
+
     // IMD and A2R have signatures, Teledisk one with a CRC, JV3 a table whose sectors fit the file, and DMK a header whose
     // tracks are the whole file. JV1 is any whole number of 256-byte sectors, a last track cut short included. A DMK
     // image with more after its tracks comes last, as JV1's sector data can pass for its loose header.

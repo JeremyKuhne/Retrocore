@@ -8,8 +8,6 @@ namespace Retrocore.Machines.Chips;
 
 public sealed partial class WesternDigitalFloppyDiskController
 {
-    private const int MaximumCylinder = 79;
-
     // Step rates in milliseconds, by the command's low two bits: the FD1771's at 2 MHz (FD1771 manual, Table 1),
     // doubled for one at 1 MHz.
     private static readonly int[] s_stepRates1771 = [6, 6, 10, 20];
@@ -184,7 +182,7 @@ public sealed partial class WesternDigitalFloppyDiskController
                 {
                     if (_selected >= 0 && _sensorsWired)
                     {
-                        _cylinders[_selected] = Math.Clamp(_cylinders[_selected] + _direction, 0, MaximumCylinder);
+                        _cylinders[_selected] = Math.Clamp(_cylinders[_selected] + _direction, 0, LastCylinder);
                     }
 
                     if (--_steps > 0)

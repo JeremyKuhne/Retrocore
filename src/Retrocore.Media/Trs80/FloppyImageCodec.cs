@@ -7,9 +7,9 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Media.Trs80;
 
 /// <summary>
-///  Writes a TRS-80, Color Computer, Dragon, Kaypro, Coleco Adam or TI-99/4A floppy disk as an image: JV1, JV3, JVC,
-///  VDK, DMK, IMD, a raw Kaypro image (IMG), a raw Adam image (ADAM, a <c>.dsk</c> file) or a TI sector dump (TI99, a <c>.dsk</c>
-///  file).
+///  Writes a TRS-80, Color Computer, Dragon, Kaypro, Coleco Adam, TI-99/4A or Atari ST floppy disk as an image: JV1,
+///  JV3, JVC, VDK, DMK, IMD, a raw Kaypro image (IMG), a raw Adam image (ADAM, a <c>.dsk</c> file), a TI sector dump
+///  (TI99, a <c>.dsk</c> file), or an Atari ST's sectors (ST) or packed tracks (MSA).
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -86,6 +86,7 @@ public sealed class FloppyImageCodec : IImageCodec
         }
 
         bool written = format is "JV1" or "JV3" or "JVC" or "DMK" or "IMD" or "IMG" or VdkFormat.Name;
+        written |= format is StDiskFormat.Name or MsaFormat.Name;
         return written || format is AdamDiskFormat.Name or Ti99DiskFormat.Name ? new(format, jvcHeader: null) : null;
     }
 
@@ -100,7 +101,9 @@ public sealed class FloppyImageCodec : IImageCodec
     /// <exception cref="InvalidDataException">A DMK, IMD or VDK image is not in its format.</exception>
     public static FloppyImageCodec? ForImage(string format, ReadOnlySpan<byte> image) => format switch
     {
-        "JV1" or "JV3" or "IMG" or AdamDiskFormat.Name or Ti99DiskFormat.Name => new(format, jvcHeader: null),
+        "JV1" or "JV3" or "IMG" or AdamDiskFormat.Name or Ti99DiskFormat.Name or StDiskFormat.Name or MsaFormat.Name =>
+            new(format, jvcHeader: null),
+
         "JVC" => new(format, JvcFormat.Header(image).ToArray()),
         "DMK" => new(format, jvcHeader: null, DmkFormat.Layout(image)),
         "IMD" => new(format, jvcHeader: null, ImdFormat.Layout(image)),
@@ -150,6 +153,8 @@ public sealed class FloppyImageCodec : IImageCodec
             "IMG" => KayproFormat.Encode(disk),
             AdamDiskFormat.Name => AdamDiskFormat.Encode(disk),
             Ti99DiskFormat.Name => Ti99DiskFormat.Encode(disk),
+            StDiskFormat.Name => StDiskFormat.Encode(disk),
+            MsaFormat.Name => MsaFormat.Encode(disk),
             _ when _jvcHeader is not null => JvcFormat.Encode(disk, _jvcHeader),
             _ => JvcFormat.Encode(disk),
         };

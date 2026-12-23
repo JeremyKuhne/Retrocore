@@ -37,8 +37,8 @@ namespace Retrocore.Machines.AtariST;
 ///   The interrupts are the GLUE's two, levels 2 and 4, which have the 68000's autovectors, and the 68901's, level 6,
 ///   which gives a vector of its own [1, section 10]. The 68901's lines are, from bit 7: the monochrome monitor's
 ///   detect, low with one; RI; the floppy controller's interrupt, low; the two 6850s', low; the blitter's, which
-///   isn't there; CTS; DCD; and the printer's BUSY. Its timer B counts the display's lines [1, section 5.2]. Nothing is
-///   on the serial and printer ports yet, so their lines are high.
+///   isn't there; CTS; DCD; and the printer's BUSY. Its timer B counts the display's lines [1, section 5.2]. The last
+///   three are the ports' (<see cref="StPorts"/>).
 ///  </para>
 ///  <para>
 ///   References: [1] <em>Engineering Hardware Specification of the Atari ST Computer System</em> (Atari, 7 January
@@ -71,6 +71,9 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const int DmaBurstClocks = StDma.BurstSize / 2 * StGlue.SlotClocks;
     private const ushort Undriven = 0xFFFF;
 
+    // The drives have 80 cylinders, and step to a few more, which programs format.
+    private const int LastCylinder = 85;
+
     // The rates of the 68901's timers and of the 6850s.
     private const ulong TimerClock = 2_457_600;
     private const int ClocksPerAciaClock = 16;
@@ -79,6 +82,9 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     // The 68901's lines, all high but those pulled low.
     private const byte AciaLine = 0x10;
     private const byte DiskLine = 0x20;
+
+    // CTS, DCD and BUSY, held low by the devices on the ports.
+    private const byte PortLines = 0x07;
     private const byte MonochromeLine = 0x80;
 
     // The sound chip's port A.
@@ -133,6 +139,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Dma = new(MemoryController, FloppyController);
         Audio = new(SoundChip);
         Keyboard = new(keyboardRom, KeyboardAcia);
+        Ports = new(Mfp, MidiAcia);
 
         // The board ties the controller's DDEN low.
         FloppyController.SetDensity(doubleDensity: true);
@@ -186,6 +193,11 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public Ay38910 SoundChip { get; } = new(Ay38910Model.Ym2149);
 
     /// <summary>
+    ///  Gets the printer, serial and MIDI ports.
+    /// </summary>
+    public StPorts Ports { get; }
+
+    /// <summary>
     ///  Gets the sound output.
     /// </summary>
     public StAudio Audio { get; }
@@ -194,7 +206,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     ///  Gets the floppy disk controller.
     /// </summary>
     public WesternDigitalFloppyDiskController FloppyController { get; } =
-        new((int)StMachine.ClocksPerSecond, wd1772: true);
+        new((int)StMachine.ClocksPerSecond, wd1772: true) { LastCylinder = LastCylinder };
 
     /// <summary>
     ///  Gets the disk DMA chip.
@@ -304,7 +316,9 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         _timerRemainder += elapsed * TimerClock;
         if (_timerRemainder >= StMachine.ClocksPerSecond)
         {
-            Mfp.Advance((long)(_timerRemainder / StMachine.ClocksPerSecond));
+            int clocks = (int)(_timerRemainder / StMachine.ClocksPerSecond);
+            Mfp.Advance(clocks);
+            Ports.SerialSender.Advance(clocks);
             _timerRemainder %= StMachine.ClocksPerSecond;
         }
 
@@ -347,6 +361,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             KeyboardAcia.ClockReceive(Keyboard.Sends);
             KeyboardAcia.ClockTransmit();
             MidiAcia.Tick();
+            Ports.MidiSender.Advance(1);
         }
 
         _keyboardRemainder += elapsed * StKeyboard.CyclesPerSecond;
@@ -360,7 +375,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     // Gives the 68901 its lines.
     private void InputsChanged()
     {
-        int lines = 0xFF;
+        int lines = 0xFF & ~PortLines;
         if (KeyboardAcia.Interrupt || MidiAcia.Interrupt) { lines &= ~AciaLine; }
         if (FloppyController.InterruptRequest) { lines &= ~DiskLine; }
         if (_isMonochrome) { lines &= ~MonochromeLine; }
@@ -372,6 +387,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         byte port = SoundChip.PortA;
         int drive = (port & DriveAOff) == 0 ? 0 : (port & DriveBOff) == 0 ? 1 : -1;
         FloppyController.SelectDrive(drive, (port & SideZero) != 0 ? 0 : 1);
+        Ports.PortsChanged(SoundChip);
     }
 
     /// <inheritdoc/>

@@ -182,13 +182,13 @@ public class StBusTests
     }
 
     /// <summary>
-    ///  The 68901's lines: the monochrome monitor's pulls bit 7 low, and nothing else is low.
+    ///  The 68901's lines: the monochrome monitor's pulls bit 7 low, and what is on the ports BUSY, DCD and CTS.
     /// </summary>
     [TestMethod]
     public void MonitorIsDetected()
     {
-        StBoard.Create().ReadByte(Mfp + 1).Should().Be(0xFF);
-        StBoard.Create(StMonitor.Monochrome).ReadByte(Mfp + 1).Should().Be(0x7F);
+        StBoard.Create().ReadByte(Mfp + 1).Should().Be(0xF8);
+        StBoard.Create(StMonitor.Monochrome).ReadByte(Mfp + 1).Should().Be(0x78);
     }
 
     /// <summary>
@@ -208,6 +208,72 @@ public class StBusTests
         (bus.FloppyController.SelectedDrive, bus.FloppyController.Side).Should().Be((1, 1));
         bus.WriteByte(0xFF_8802, 0b111);
         bus.FloppyController.SelectedDrive.Should().Be(-1);
+    }
+
+    /// <summary>
+    ///  The printer takes port B's byte as port A's strobe falls, and only then.
+    /// </summary>
+    [TestMethod]
+    public void PrinterTakesABytePerStrobe()
+    {
+        StBus bus = StBoard.Create();
+
+        // As TOS starts: port A becomes an output while its register is still 0.
+        SetSoundRegister(bus, 7, 0xC0);
+        SetSoundRegister(bus, 14, 0x27);
+        foreach (byte value in "ST"u8)
+        {
+            SetSoundRegister(bus, 15, value);
+            SetSoundRegister(bus, 14, 0x07);
+            SetSoundRegister(bus, 14, 0x07);
+            SetSoundRegister(bus, 14, 0x27);
+        }
+
+        bus.Ports.Printer.Held.SequenceEqual("ST"u8).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  The serial port sends and receives at timer D's rate: at 9,600 baud a character takes 10 bits, 8,344 clocks.
+    /// </summary>
+    [TestMethod]
+    public void SerialPortSendsAndReceives()
+    {
+        StBus bus = StBoard.Create();
+        bus.WriteByte(Mfp + 0x25, 2);
+        bus.WriteByte(Mfp + 0x1D, 1);
+        bus.WriteByte(Mfp + 0x29, 0x88);
+        bus.WriteByte(Mfp + 0x2B, 1);
+        bus.WriteByte(Mfp + 0x2D, 1);
+        bus.WriteByte(Mfp + 0x2F, 0x41);
+        ulong start = bus.Glue.NextSlot;
+        while (bus.Ports.Serial.Held.IsEmpty && bus.Glue.NextSlot < start + 100_000) { bus.RunTo(bus.Glue.NextSlot); }
+        (bus.Glue.NextSlot - start).Should().BeInRange(8344, 9200);
+        bus.Ports.Serial.Held.SequenceEqual("A"u8).Should().BeTrue();
+
+        bus.Ports.SerialSender.Send("Hi"u8);
+        ReadSoon(Mfp + 0x2B, Mfp + 0x2F, 0x80).Should().Be('H');
+        start = bus.Glue.NextSlot;
+        ReadSoon(Mfp + 0x2B, Mfp + 0x2F, 0x80).Should().Be('i');
+        (bus.Glue.NextSlot - start).Should().BeInRange(8200, 8500);
+
+        // MIDI's 6850, at 31,250 baud: 2,560 clocks a byte.
+        bus.WriteByte(0xFF_FC04, 3);
+        bus.WriteByte(0xFF_FC04, 0x15);
+        bus.WriteByte(0xFF_FC06, 0x90);
+        start = bus.Glue.NextSlot;
+        while (bus.Ports.Midi.Held.IsEmpty && bus.Glue.NextSlot < start + 100_000) { bus.RunTo(bus.Glue.NextSlot); }
+        (bus.Glue.NextSlot - start).Should().BeInRange(2500, 5200);
+        bus.Ports.Midi.Held.SequenceEqual<byte>([0x90]).Should().BeTrue();
+        bus.Ports.MidiSender.Send([0xFE, 0xF8]);
+        ReadSoon(0xFF_FC04, 0xFF_FC06, 1).Should().Be(0xFE);
+        ReadSoon(0xFF_FC04, 0xFF_FC06, 1).Should().Be(0xF8);
+
+        int ReadSoon(uint status, uint data, int full)
+        {
+            ulong end = bus.Glue.NextSlot + 100_000;
+            while ((bus.ReadByte(status) & full) == 0 && bus.Glue.NextSlot < end) { bus.RunTo(bus.Glue.NextSlot); }
+            return bus.ReadByte(data);
+        }
     }
 
     /// <summary>
@@ -247,6 +313,30 @@ public class StBusTests
     }
 
     /// <summary>
+    ///  The heads reach the cylinders past 80 that programs format.
+    /// </summary>
+    [TestMethod]
+    public void DrivesReachPastCylinder80()
+    {
+        byte[] image = new byte[82 * 2 * 10 * 512];
+        image[81 * 2 * 10 * 512] = 0x81;
+        StBus bus = StBoard.Create();
+        bus.WriteByte(0xFF_8001, 0x05);
+        bus.FloppyController.Insert(0, StDiskFormat.Read(image));
+        SelectDriveA(bus);
+        bus.WriteWord(DmaMode, 0x086);
+        bus.WriteWord(DmaData, 81);
+        bus.WriteWord(DmaMode, 0x080);
+        bus.WriteWord(DmaData, 0x13);
+        RunUntilInterrupt(bus);
+        StartDma(bus, write: false);
+        bus.WriteWord(DmaMode, 0x080);
+        bus.WriteWord(DmaData, 0x80);
+        RunUntilInterrupt(bus);
+        bus.MemoryController.Ram[(int)Buffer].Should().Be(0x81);
+    }
+
+    /// <summary>
     ///  Changing the direction of the DMA clears its count, and bit 6 of the mode turns it off.
     /// </summary>
     [TestMethod]
@@ -271,10 +361,14 @@ public class StBusTests
 
     private static void SelectDriveA(StBus bus)
     {
-        bus.WriteByte(0xFF_8800, 7);
-        bus.WriteByte(0xFF_8802, 0xC0);
-        bus.WriteByte(0xFF_8800, 14);
-        bus.WriteByte(0xFF_8802, 0b101);
+        SetSoundRegister(bus, 7, 0xC0);
+        SetSoundRegister(bus, 14, 0b101);
+    }
+
+    private static void SetSoundRegister(StBus bus, int register, int value)
+    {
+        bus.WriteByte(0xFF_8800, register);
+        bus.WriteByte(0xFF_8802, value);
     }
 
     // Sets the DMA up for the first sector of the track: its address, a toggle of the direction, and a count of 1.

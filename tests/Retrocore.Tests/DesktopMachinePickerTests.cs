@@ -53,7 +53,11 @@ public sealed class DesktopMachinePickerTests
     [DataRow("trs80 level 1", "trs80-model1-level1")]
     [DataRow("model 3 level i", "trs80-model3-level1")]
     [DataRow("model 4", "trs80-model4")]
+    [DataRow("coco", "coco1")]
     [DataRow("coco 3", "coco3")]
+    [DataRow("apple 2", "apple2-ii")]
+    [DataRow("apple ii+", "apple2-iiplus")]
+    [DataRow("2+", "apple2-iiplus")]
     [DataRow("prológica", "cp400")]
     [DataRow("apple 2e", "apple2-iie-enhanced")]
     [DataRow("//e", "apple2-iie-enhanced")]
@@ -74,6 +78,19 @@ public sealed class DesktopMachinePickerTests
         IReadOnlyList<(PickerMachine Machine, int Variant)> found = MachineDirectory.Search(query);
         found.Should().NotBeEmpty(query);
         found[0].Machine.Variants[found[0].Variant].Machine.Id.Should().Be(id, query);
+    }
+
+    /// <summary>
+    ///  Every machine is found by its catalog name, which the picker shows at the bottom.
+    /// </summary>
+    [TestMethod]
+    public void SearchFindsEveryCatalogLabel()
+    {
+        foreach (CatalogMachine machine in MachineCatalog.Machines)
+        {
+            MachineDirectory.Search(machine.Label).SelectMany(row => row.Machine.Variants).Select(variant => variant.Machine)
+                .Should().Contain(machine);
+        }
     }
 
     /// <summary>

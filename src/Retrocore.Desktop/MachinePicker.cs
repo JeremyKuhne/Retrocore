@@ -22,6 +22,10 @@ internal sealed class MachinePicker
     private const string Lately = "Recent";
     private const double Width = 700;
     private const double MakerWidth = 200;
+
+    // A window this narrow, or zoomed this far, has a narrower column of makers, and versions under their machine.
+    private const double NarrowWidth = 560;
+    private const double NarrowMakerWidth = 128;
     private const double BodyHeight = 396;
 
     // What the title, the search box and the description take, for a window too low for the whole list.
@@ -31,6 +35,7 @@ internal sealed class MachinePicker
     private readonly Panel _layer;
     private readonly Grid _host;
     private readonly IInputElement? _before;
+    private readonly bool _narrow;
     private readonly CatalogMachine? _current;
     private readonly IReadOnlyList<(PickerMachine Machine, int Variant)> _recent;
     private readonly TextBox _filter;
@@ -50,7 +55,7 @@ internal sealed class MachinePicker
         _recent = MachineDirectory.Recent(recent);
         _before = TopLevel.GetTopLevel(layer)?.FocusManager?.GetFocusedElement();
 
-        // One machine used lately is the one shown, so there is more to choose from among its maker's.
+        // With only one machine used lately, there is more to choose from among a maker's: the shown one's, if it has one.
         _maker = MachineDirectory.Makers[0];
         if (_recent.Count > 1)
         {
@@ -61,6 +66,8 @@ internal sealed class MachinePicker
             _maker = MachineDirectory.Find(current).Machine.Maker;
         }
 
+        double width = Math.Clamp(layer.Bounds.Width - 32, 200, Width);
+        _narrow = width < NarrowWidth;
         _filter = new()
         {
             PlaceholderText = "Search machines, such as c64, mac plus or z80",
@@ -95,7 +102,7 @@ internal sealed class MachinePicker
 
         Grid body = new()
         {
-            ColumnDefinitions = [new ColumnDefinition(new GridLength(MakerWidth)), new ColumnDefinition(GridLength.Star)],
+            ColumnDefinitions = [new ColumnDefinition(new GridLength(_narrow ? NarrowMakerWidth : MakerWidth)), new ColumnDefinition(GridLength.Star)],
             Height = Math.Clamp(layer.Bounds.Height - AroundBody, 3 * MachinePickerRow.Height, BodyHeight),
             Children = { side, _scroller },
         };
@@ -112,8 +119,7 @@ internal sealed class MachinePicker
 
         Border frame = new Border
         {
-            Width = Width,
-            MaxWidth = Math.Max(200, layer.Bounds.Width - 32),
+            Width = width,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 8, 0, 0),
@@ -278,7 +284,7 @@ internal sealed class MachinePicker
         _scroller.Offset = default;
         foreach ((PickerMachine machine, int variant) in rows)
         {
-            MachinePickerRow row = new(machine, variant, _current, showMaker: searching || _maker == Lately, Close, Describe);
+            MachinePickerRow row = new(machine, variant, _current, showMaker: searching || _maker == Lately, _narrow, Close, Describe);
             _shown.Add(row);
             _list.Children.Add(row.View);
         }
@@ -287,7 +293,7 @@ internal sealed class MachinePicker
         PaintMakers();
         if (_shown.Count == 0)
         {
-            _detail.Text = "No machine matches.";
+            Describe(machine: null);
             return;
         }
 
@@ -305,6 +311,8 @@ internal sealed class MachinePicker
         _focused = index;
         for (int at = 0; at < _shown.Count; at++) { _shown[at].Selected = at == index; }
         Describe(_shown[index].Chosen);
+        // A row just listed has no place to scroll to before it is laid out.
+        _host.UpdateLayout();
         _shown[index].View.BringIntoView();
     }
 
@@ -312,7 +320,7 @@ internal sealed class MachinePicker
     private void Describe(CatalogMachine? machine) =>
         _detail.Text = (machine ?? (_focused >= 0 ? _shown[_focused].Chosen : null)) is { } described
             ? $"{described.Label}: {described.Detail}"
-            : "";
+            : "No machine matches.";
 
     private void PaintMakers()
     {
@@ -340,7 +348,7 @@ internal sealed class MachinePicker
         && _shown[_focused].Step(step);
 
     // Up and Down go through the machines, on into the next maker's; Tab and the page keys go from maker to maker; Left
-    // and Right choose a version, when the caret has nowhere to go or the search is empty.
+    // and Right choose a version while the caret is at the end of what was typed, and move the caret otherwise.
     private void OnKey(object? sender, KeyEventArgs e)
     {
         bool searching = Query.Length != 0;

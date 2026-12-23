@@ -17,7 +17,7 @@ namespace Retrocore.Desktop;
 internal sealed class MachinePickerRow
 {
     /// <summary>
-    ///  A row's height.
+    ///  A row's height, but for one with its versions under it.
     /// </summary>
     internal const double Height = 44;
 
@@ -37,6 +37,7 @@ internal sealed class MachinePickerRow
     /// <param name="variant">The version chosen to start with.</param>
     /// <param name="current">The machine shown now, whose row has a check, or null.</param>
     /// <param name="showMaker">Whether to say the maker, where several makers' machines are listed together.</param>
+    /// <param name="narrow">Whether the versions go under the machine, as there is no room beside it.</param>
     /// <param name="pick">Picks a machine.</param>
     /// <param name="describe">Describes the machine under the pointer, or, given null, the selected one.</param>
     internal MachinePickerRow(
@@ -44,6 +45,7 @@ internal sealed class MachinePickerRow
         int variant,
         CatalogMachine? current,
         bool showMaker,
+        bool narrow,
         Action<CatalogMachine?> pick,
         Action<CatalogMachine?> describe)
     {
@@ -72,24 +74,26 @@ internal sealed class MachinePickerRow
             line.Children.Add(maker);
         }
 
-        StackPanel versions = new()
+        bool several = machine.Variants.Count > 1;
+        WrapPanel versions = new()
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 4,
+            ItemSpacing = 4,
+            LineSpacing = 4,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(8, 0, 0, 0),
+            Margin = narrow ? new Thickness(0, 4, 0, 0) : new Thickness(8, 0, 0, 0),
+            IsVisible = several,
         };
 
-        if (machine.Variants.Count > 1)
+        if (several)
         {
             for (int index = 0; index < machine.Variants.Count; index++) { versions.Children.Add(Version(index)); }
         }
 
-        DockPanel.SetDock(versions, Dock.Right);
+        DockPanel.SetDock(versions, narrow ? Dock.Bottom : Dock.Right);
         View = new()
         {
-            Height = Height,
-            Padding = new Thickness(8, 0),
+            Height = narrow && several ? double.NaN : Height,
+            Padding = new Thickness(8, narrow && several ? 5 : 0),
             Margin = new Thickness(6, 0, 10, 0),
             CornerRadius = new CornerRadius(3),
             Background = Brushes.Transparent,
@@ -108,11 +112,11 @@ internal sealed class MachinePickerRow
         };
 
         AutomationProperties.SetName(View, machine.Label);
-        View.PointerEntered += (_, _) =>
-        {
-            Paint();
-            _describe(Chosen);
-        };
+        View.PointerEntered += (_, _) => Paint();
+
+        // Only a pointer that moves describes what is under it: a list that changes under a still one leaves the
+        // description to the selected row, which Enter picks.
+        View.PointerMoved += (_, _) => _describe(Chosen);
 
         View.PointerExited += (_, _) =>
         {
@@ -215,16 +219,18 @@ internal sealed class MachinePickerRow
         };
 
         AutomationProperties.SetName(button, $"{_machine.Label}, {variant.Label}");
-        button.PointerEntered += (_, _) =>
+        button.PointerEntered += (_, _) => Paint();
+        button.PointerMoved += (_, e) =>
         {
-            Paint();
+            // Not the row's too, which would describe its chosen version.
+            e.Handled = true;
             _describe(variant.Machine);
         };
 
         button.PointerExited += (_, _) =>
         {
             Paint();
-            _describe(View.IsPointerOver ? Chosen : null);
+            _describe(obj: null);
         };
 
         button.PointerPressed += (_, e) =>

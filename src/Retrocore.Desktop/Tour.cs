@@ -62,6 +62,10 @@ internal static class Tour
                 search.Text = "";
                 for (int press = 0; press < 14; press++) { Press(search, Key.Down); }
                 Expect(ShowsText(window, "TRS-80 Model III"), "the machine picker goes from maker to maker");
+
+                // Up goes back to the Apples' last, which is below what the list shows at first.
+                for (int press = 0; press < 2; press++) { Press(search, Key.Up); }
+                Expect(InView(window, "Apple-1"), "the machine picker scrolls to the selected machine");
             }),
             ("04b-search", () =>
             {
@@ -242,7 +246,17 @@ internal static class Tour
                 window.ZoomTo(0);
             }),
             ("13-fit-zoom-in", () => window.ZoomTo(DesktopSettings.MaximumZoom)),
-            ("14-fit-zoom-out", () => window.ZoomTo(DesktopSettings.MinimumZoom)),
+            ("13a-narrow-picker", () =>
+            {
+                string[] recent = ["pet4032-business", "apple2-iie"];
+                _ = window.PickMachine("Switch Machine", session.CatalogMachine, [.. recent.Select(MachineCatalog.ById).OfType<CatalogMachine>()]);
+                Expect(InView(window, "Commodore PET 4032"), "a machine's name has room at maximum zoom");
+            }),
+            ("14-fit-zoom-out", () =>
+            {
+                window.CloseOverlays();
+                window.ZoomTo(DesktopSettings.MinimumZoom);
+            }),
             ("15-fit-apple2", () =>
             {
                 session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines[0]));
@@ -372,6 +386,17 @@ internal static class Tour
 
     private static bool ShowsText(MainWindow window, string text) =>
         window.GetLogicalDescendants().OfType<TextBlock>().Any(block => block.Text == text);
+
+    // Whether a text is wholly inside the list it scrolls in.
+    private static bool InView(MainWindow window, string text)
+    {
+        window.UpdateLayout();
+        return window.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(block => block.Text == text) is { } found
+            && found.FindAncestorOfType<ScrollViewer>() is { } scroller
+            && found.Bounds.Width > 0
+            && found.TranslatePoint(point: default, scroller) is { Y: >= 0 } top
+            && top.Y + found.Bounds.Height <= scroller.Bounds.Height;
+    }
 
     private static void Press(Control control, Key key) =>
         control.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, Source = control });

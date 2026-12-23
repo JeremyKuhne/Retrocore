@@ -26,7 +26,7 @@ internal sealed class SearchableText
             List<char> squashed = [];
             HashSet<int> starts = [];
             char before = ' ';
-            foreach (char letter in line.Normalize(NormalizationForm.FormD))
+            foreach (char letter in Spelled(line))
             {
                 // An accent is part of the letter before it.
                 if (CharUnicodeInfo.GetUnicodeCategory(letter) == UnicodeCategory.NonSpacingMark) { continue; }
@@ -46,12 +46,16 @@ internal sealed class SearchableText
     }
 
     /// <summary>
-    ///  Gets a word's letters and digits, in lower case and without accents.
+    ///  Gets a word's letters and digits, in lower case and without accents, a + being the word plus, as in II+.
     /// </summary>
     /// <param name="word">The word.</param>
     /// <returns>Them, or an empty string for a word that is all punctuation.</returns>
     internal static string Squash(string word) =>
-        string.Concat(word.Normalize(NormalizationForm.FormD).Where(char.IsLetterOrDigit)).ToLowerInvariant();
+        string.Concat(Spelled(word).Where(char.IsLetterOrDigit)).ToLowerInvariant();
+
+    // Accents apart from their letters, and a + as the word.
+    private static string Spelled(string text) =>
+        text.Replace("+", "plus", StringComparison.Ordinal).Normalize(NormalizationForm.FormD);
 
     /// <summary>
     ///  Gets whether a line is just this, once squashed.

@@ -20,7 +20,7 @@ internal static class MachineDirectory
     [
         .. Maker("Apple",
             Several("Apple IIe", "65C02 or 6502, 128 KB", "apple 2e\n//e", ("Enhanced", "apple2-iie-enhanced", ""), ("Original", "apple2-iie", "unenhanced")),
-            One("apple2-iiplus", "Apple II Plus", "6502, 48 KB", "apple 2 plus\napple 2+\nii+\n]["),
+            One("apple2-iiplus", "Apple II Plus", "6502, 48 KB", "apple 2 plus\n]["),
             One("apple2-ii", "Apple II", "6502, 48 KB", "apple 2\n]["),
             Several("Apple IIgs", "65C816, 4.25 or 5.125 MB", "apple 2gs\ngs", ("ROM 01", "apple2gs", "rom 1"), ("ROM 03", "apple2gs-rom03", "rom 3")),
             One("mac128k", "Macintosh 128K", "68000, 128 KB", "mac"),
@@ -42,9 +42,9 @@ internal static class MachineDirectory
             One("trs80-model16", "TRS-80 Model 16 (Z80 side)", "Z80, 64 KB and 8-inch disks", "16b\ntandy 6000"),
             One("trs80-model100", "TRS-80 Model 100", "80C85, 32 KB", "m100\nlaptop\nportable"),
             One("tandy102", "Tandy 102", "80C85, 32 KB", "t102\nmodel 102\nlaptop\nportable"),
-            One("coco1", "TRS-80 Color Computer", "6809, 16 KB", "coco 1"),
-            One("coco2", "TRS-80 Color Computer 2", "6809, 64 KB", "coco 2"),
-            One("coco3", "TRS-80 Color Computer 3", "6809, 128 KB", "coco 3")),
+            One("coco1", "TRS-80 Color Computer", "6809, 16 KB", "coco\ncoco 1"),
+            One("coco2", "TRS-80 Color Computer 2", "6809, 64 KB", "coco\ncoco 2"),
+            One("coco3", "TRS-80 Color Computer 3", "6809, 128 KB", "coco\ncoco 3")),
         .. Maker("Dragon and CoCo clones",
             One("dragon32", "Dragon 32", "6809, 32 KB", "dragon data"),
             One("dragon64", "Dragon 64", "6809, 64 KB", "dragon data"),
@@ -76,7 +76,7 @@ internal static class MachineDirectory
             One("bbcb", "BBC Micro Model B", "6502, 32 KB", "acorn\nbeeb"),
             One("bbca", "BBC Micro Model A", "6502, 16 KB", "acorn\nbeeb"),
             One("colecovision", "ColecoVision", "Z80, 1 KB", "coleco vision"),
-            One("adam", "Coleco Adam", "Z80, 64 KB", "colecovision adam"),
+            One("adam", "Coleco Adam", "Z80, 64 or 128 KB", "colecovision adam"),
             One("ti99-4a", "TI-99/4A", "TMS 9900, 256 bytes", "texas instruments"),
             One("kaypro2", "Kaypro II", "Z80, 64 KB, running CP/M", "kaypro 2"),
             One("kaypro4", "Kaypro 4", "Z80, 64 KB, running CP/M", "kaypro iv"),
@@ -97,7 +97,7 @@ internal static class MachineDirectory
         .ToDictionary(
             pair => pair.variant.Machine,
             pair => (
-                new SearchableText($"{pair.machine.Label}\n{pair.machine.Names}\n{pair.variant.Label}\n{pair.variant.Names}"),
+                new SearchableText($"{pair.machine.Label}\n{pair.machine.Names}\n{pair.variant.Label}\n{pair.variant.Names}\n{pair.variant.Machine.Label}"),
                 new SearchableText($"{pair.machine.Maker}\n{pair.machine.Summary}\n{pair.variant.Machine.Detail}")));
 
     /// <summary>

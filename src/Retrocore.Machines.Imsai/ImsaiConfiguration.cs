@@ -46,7 +46,8 @@ public sealed class ImsaiConfiguration
     public bool MemoryProtection { get; set; }
 
     /// <summary>
-    ///  Gets or sets whether the PIC-8 priority interrupt and clock board is there. Without it nothing interrupts the CPU.
+    ///  Gets or sets whether the PIC-8 priority interrupt and clock board is there. Without it nothing
+    ///  interrupts the CPU, as no board is wired to the CPU itself.
     /// </summary>
     public bool PriorityInterrupts { get; set; }
 

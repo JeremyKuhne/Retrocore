@@ -15,14 +15,15 @@ namespace Retrocore.Machines.Imsai;
 ///   Designed from the <i>IMSAI MIO User Manual</i> (1977), with its jumpers as the test programs have them (figure 9,
 ///   page 2-73): the cassette at the board's first port, then the parallel ports, the serial port and the control port.
 ///   The control port reads whether the serial port can send (bit 0) and has received (bit 1), whether the cassette is
-///   ready (bit 2), and the serial errors (bit 3), of which bits 6 and 7 written choose one or, both 0, all. Bits 5 to 7
-///   are RS-232 inputs, read as 1 with nothing on them. Written, bit 7 chooses the parallel port, and bits 4 to 6
-///   control the cassette (<see cref="ImsaiCassette"/>).
+///   ready (bit 2), the serial errors (bit 3), and the parallel ports' status (bit 4). Bits 6 and 7 written choose one
+///   error or, both 0, all. Bits 5 to 7 are RS-232 inputs, read as 1 with nothing on them. Written, bit 7 chooses the
+///   parallel port, and bits 4 to 6 control the cassette (<see cref="ImsaiCassette"/>).
 ///  </para>
 ///  <para>
 ///   The serial port's UART, a TMS6011, needs no setting up: jumpers give its rate and format, 8 data bits and 2 stop
-///   bits. Nothing is connected to the parallel ports, so their outputs are kept, their inputs read $FF, and the
-///   status that they give in bit 4 stays 0.
+///   bits. Nothing is connected to the parallel ports, so their outputs are kept and their inputs read $FF. Status bit 4
+///   shows that the chosen port's output was written or, with control bit 6, that its input was read; only a device
+///   would clear either (pages 2-25 and 2-26), so here they stay set until a reset.
 ///  </para>
 /// </remarks>
 public sealed class ImsaiMio : ISerialLine
@@ -37,6 +38,8 @@ public sealed class ImsaiMio : ISerialLine
     private readonly Uart6402 _uart = new();
     private readonly int _cyclesPerClock;
     private readonly byte[] _parallel = new byte[2];
+    private readonly bool[] _written = new bool[2];
+    private readonly bool[] _taken = new bool[2];
 
     private byte _control;
     private int _cycles;
@@ -108,6 +111,7 @@ public sealed class ImsaiMio : ISerialLine
     internal byte Read(byte port) => (port & 3) switch
     {
         0 => Cassette.Read(),
+        1 => ReadParallel(),
         2 => _uart.ReadData(),
         _ => Peek(port)
     };
@@ -139,6 +143,7 @@ public sealed class ImsaiMio : ISerialLine
                 break;
             case 1:
                 _parallel[_control >> 7] = value;
+                _written[_control >> 7] = true;
                 break;
             case 2:
                 _uart.WriteData(value);
@@ -167,8 +172,16 @@ public sealed class ImsaiMio : ISerialLine
     internal void Reset()
     {
         _control = 0;
+        Array.Clear(_written);
+        Array.Clear(_taken);
         _uart.Reset();
         Cassette.Reset();
+    }
+
+    private byte ReadParallel()
+    {
+        _taken[_control >> 7] = true;
+        return 0xFF;
     }
 
     private byte Status
@@ -189,6 +202,7 @@ public sealed class ImsaiMio : ISerialLine
             if ((uart & Uart6402.DataReady) != 0) { value |= 0x02; }
             if (Cassette.Ready) { value |= 0x04; }
             if ((uart & errors) != 0) { value |= 0x08; }
+            if (((_control & 0x40) == 0 ? _written : _taken)[_control >> 7]) { value |= 0x10; }
             return (byte)value;
         }
     }

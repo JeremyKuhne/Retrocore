@@ -24,8 +24,8 @@ Every other port that chooses no part of the SIO 2 reads `$FF` and ignores write
 
 **CPU.** The 8080 of the MPU-A runs at 2 MHz, with each machine cycle's bus access on the state the chip makes it
 ([`Retrocore.Cpu.I8080`](../src/Retrocore.Cpu.I8080)). The IMSAI has no ROM: a program arrives through the front panel,
-the serial port or a disk. Nothing interrupts the CPU without a [PIC-8](#the-other-boards), as the boards' interrupts go
-to the bus's vectored lines.
+the serial port or a disk. Nothing here interrupts the CPU without a [PIC-8](#the-other-boards), as the
+boards' interrupts go to the bus's vectored lines; a RAM 4A wired to the CPU itself is not emulated.
 
 **SIO 2.** Each channel is an Intel 8251 ([`Usart8251`](../src/Retrocore.Machines.Chips/Usart8251.cs)), which needs a
 mode and then a command written to its status port before it works: `$4E` (16 clocks a bit, 8 bits, 1 stop bit) and
@@ -75,9 +75,9 @@ bit 3 the opposite sense. The data sheet of its Intel 8214 and IMSAI's own BOOT 
 | Port | |
 | --- | --- |
 | First | The cassette's data. |
-| Second | The parallel port that control bit 7 chooses, 0 for the first. Nothing is connected: inputs read `$FF`. |
+| Second | The parallel port that control bit 7 chooses, 0 for the first. Nothing is connected, so inputs read `$FF`. |
 | Third | The serial port's data: 8 bits and 2 stop bits at `baudRate`, with nothing to set up. |
-| Fourth, read | Bit 0 is set when the serial port can send, bit 1 when it has received, bit 2 when the cassette is ready, and bit 3 for a serial error. |
+| Fourth, read | Bit 0 is set when the serial port can send, bit 1 when it has received, bit 2 when the cassette is ready, bit 3 for a serial error, and bit 4 when the chosen parallel port has been written, or with control bit 6, read. |
 | Fourth, written | Bit 4 turns on the cassette's write circuit and bit 5 its read circuit; with bit 6 the cassette is ready after each bit, to find a sync byte. |
 
 A tape is a `.tap` file of the bytes on it, as the Altair's are, and `cassette` puts one in to play. The recorder has no

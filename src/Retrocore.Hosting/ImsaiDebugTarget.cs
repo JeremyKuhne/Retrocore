@@ -14,7 +14,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  An IMSAI 8080 under the debugger: the 8080, RAM, the terminal on the SIO 2, and the FIF floppy system.
+///  An IMSAI 8080 under the debugger: the 8080, RAM, the terminal on the SIO 2 or the MIO, and the FIF floppy system.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -262,7 +262,7 @@ internal sealed partial class ImsaiDebugTarget
     /// <summary>
     ///  Gets or sets whether the machine runs as fast as it can while a program reads or records the cassette.
     /// </summary>
-    internal bool FastCassette { get; init; } = true;
+    internal bool FastCassette { get; set; } = true;
 
     /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x0100;
@@ -445,8 +445,8 @@ internal sealed partial class ImsaiDebugTarget
                 "serial",
                 "SIO 2",
                 _machine.Bus.Sio is null ? "none" : $"Two 8251 USARTs at ports $02 and $04, {configuration.BaudRate} baud",
-                "The terminal is on channel A, at ports $02 and $03; channel B has nothing connected. The launch's baudRate "
-                    + "option sets both. The mio option can put the MIO in its place."),
+                "Channel A, at ports $02 and $03, has the terminal, and channel B nothing. The launch's baudRate option sets "
+                    + "both. The mio option can put the MIO in its place."),
             new(
                 "mio",
                 "MIO",

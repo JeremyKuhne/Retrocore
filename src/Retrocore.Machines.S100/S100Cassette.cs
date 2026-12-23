@@ -69,7 +69,7 @@ public abstract class S100Cassette : ITapeDrive, IMediumSlot
         : new(_label, "TAP", WriteProtected: _mode == TapeMode.Playing, Changed: tape.IsDirty);
 
     /// <inheritdoc/>
-    public DeviceActivity Activity => _mode switch
+    public DeviceActivity Activity => !Turns ? DeviceActivity.Idle : _mode switch
     {
         TapeMode.Recording => DeviceActivity.Writing,
         TapeMode.Playing when !AtEnd => DeviceActivity.Reading,
@@ -77,7 +77,7 @@ public abstract class S100Cassette : ITapeDrive, IMediumSlot
     };
 
     /// <inheritdoc/>
-    public TapeTransport Transport => new(_mode != TapeMode.Stopped, _mode, _position, _tape?.Bytes.Count ?? 0);
+    public TapeTransport Transport => new(_mode != TapeMode.Stopped && Turns, _mode, _position, _tape?.Bytes.Count ?? 0);
 
     /// <inheritdoc/>
     IMedium? IMediumSlot.Medium => _tape;
@@ -154,11 +154,21 @@ public abstract class S100Cassette : ITapeDrive, IMediumSlot
     public IMedium? Unmount() => Eject();
 
     /// <summary>
+    ///  Gets whether a tape that is in moves, as it always does without a reason to stop.
+    /// </summary>
+    protected virtual bool Turns => true;
+
+    /// <summary>
     ///  Called as a tape goes in or comes out.
     /// </summary>
     protected virtual void Loaded()
     {
     }
+
+    /// <summary>
+    ///  Gets whether a tape records.
+    /// </summary>
+    protected bool Records => _mode == TapeMode.Recording;
 
     /// <summary>
     ///  Gets whether a tape plays and has bytes left.

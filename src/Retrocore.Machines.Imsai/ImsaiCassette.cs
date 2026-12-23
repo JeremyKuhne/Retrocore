@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Machines.Devices;
 using Retrocore.Machines.S100;
 
 namespace Retrocore.Machines.Imsai;
@@ -19,8 +18,7 @@ namespace Retrocore.Machines.Imsai;
 ///   between one byte and a late next one are not kept.
 ///  </para>
 ///  <para>
-///   While the read or the write circuit is on, the ready signal comes after 8 bits, or in reading by bits after each
-///   one, and the last 8 bits read are in the data port. Using the data port ends the signal and starts the count
+///   While the read or the write circuit is on, the ready signal comes after 8 bits, or by bits after each one, and the last 8 bits read are in the data port. Using the data port ends the signal and starts the count
 ///   again, so a program finds the sync byte by bits and then reads bytes from there.
 ///  </para>
 ///  <para>
@@ -34,6 +32,10 @@ public sealed class ImsaiCassette : S100Cassette
     private const byte WriteEnable = 0x10;
     private const byte ReadEnable = 0x20;
     private const byte ReadyByBit = 0x40;
+
+    // The bit rate divides a clock that is a sixteenth of the CPU's, as the presets of the manual's table 11 have it.
+    private const int BitClock = ImsaiTiming.ClockHertz / 16;
+
     private const int PausesAfter = ImsaiTiming.ClockHertz / 10;
 
     private readonly int _cyclesPerBit;
@@ -51,7 +53,7 @@ public sealed class ImsaiCassette : S100Cassette
     /// <param name="bitRate">The bits a second its jumpers give.</param>
     /// <param name="basePort">The board's first port.</param>
     internal ImsaiCassette(int bitRate, byte basePort)
-        : base($"the MIO, ports ${basePort:X2} and ${basePort + 3:X2}") => _cyclesPerBit = ImsaiTiming.ClockHertz / bitRate;
+        : base($"the MIO, ports ${basePort:X2} and ${basePort + 3:X2}") => _cyclesPerBit = (BitClock + (bitRate / 2)) / bitRate * 16;
 
     /// <summary>
     ///  Gets whether a byte, or a bit, is ready to read or can be written.
@@ -61,12 +63,15 @@ public sealed class ImsaiCassette : S100Cassette
     /// <summary>
     ///  Gets whether a program is reading or recording the tape.
     /// </summary>
-    public bool Moving => _untaken < PausesAfter && (Writes ? Transport.Mode == TapeMode.Recording : Reads && HasMore);
+    public bool Moving => _untaken < PausesAfter && (Writes ? Records : Reads && HasMore);
 
     /// <summary>
     ///  Gets the data port's value: the last 8 bits read.
     /// </summary>
     public byte Data => _shift;
+
+    /// <inheritdoc/>
+    protected override bool Turns => Moving;
 
     /// <summary>
     ///  Takes the control port's value, whose bits 4 to 6 are the interface's.
@@ -113,7 +118,7 @@ public sealed class ImsaiCassette : S100Cassette
         if (++_cycles < _cyclesPerBit) { return; }
         _cycles = 0;
         if (Reads) { ShiftIn(); }
-        if (++_bits < 8 && !(Reads && (_control & ReadyByBit) != 0)) { return; }
+        if (++_bits < 8 && (_control & ReadyByBit) == 0) { return; }
         _bits = 0;
         Ready = true;
     }

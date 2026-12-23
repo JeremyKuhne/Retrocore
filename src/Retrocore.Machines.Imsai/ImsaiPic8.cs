@@ -53,6 +53,7 @@ public sealed class ImsaiPic8
     private byte _control;
     private bool _disabled = true;
     private bool _requests;
+    private bool _acknowledges;
     private int _level;
     private int _clock;
     private bool _clocked;
@@ -105,8 +106,12 @@ public sealed class ImsaiPic8
         if (IntervalRequests) { lines |= 1 << _intervalLevel; }
         if (lines != 0 && !_disabled) { Compare(int.Log2(lines)); }
 
-        // The acknowledge reads the restart, and ends the request with its strobe.
-        if (processor.IsAddressOut && (processor.CycleStatus & InterruptAcknowledge) != 0)
+        // The acknowledge reads the restart, and ends the request with its strobe. The panel can hold it by READY, and
+        // the restart then stays.
+        bool acknowledges = processor.IsAddressOut && (processor.CycleStatus & InterruptAcknowledge) != 0;
+        bool begins = acknowledges && !_acknowledges;
+        _acknowledges = acknowledges;
+        if (begins)
         {
             processor.InterruptData = _requests ? (byte)(StopReset | (_level << 3)) : (byte)0xFF;
             _requests = false;

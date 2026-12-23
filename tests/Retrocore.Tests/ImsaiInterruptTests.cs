@@ -162,6 +162,42 @@ public class ImsaiInterruptTests
     }
 
     /// <summary>
+    ///  Two rates at once interact as the manual's example has it: the faster interrupts for half of the slower's period.
+    /// </summary>
+    [TestMethod]
+    public void TwoRatesInterruptHalfTheTime()
+    {
+        ImsaiMachine machine = Clock(0x50, writes: true);
+        machine.Run(200 * CyclesPerMillisecond);
+        ((int)machine.Bus.Peek(0x2000)).Should().BeInRange(98, 103);
+    }
+
+    /// <summary>
+    ///  An acknowledge that the front panel holds keeps its restart on the bus, and the CPU takes it.
+    /// </summary>
+    [TestMethod]
+    public void ASingleStepGoesThroughAnInterrupt()
+    {
+        ImsaiMachine machine = Clock(0x10, writes: true);
+        machine.Run(100);
+        machine.FrontPanel.Stop();
+        machine.Run(100);
+        int steps = 0;
+        while ((machine.Processor.CycleStatus & 1) == 0 && steps++ < 1000)
+        {
+            machine.FrontPanel.SingleStep();
+            machine.Run(CyclesPerMillisecond / 4);
+        }
+
+        machine.Processor.IsHeld.Should().BeTrue();
+        machine.Lights.Data.Should().Be(0xF7, "level 6 is RST 6");
+        int before = machine.Bus.Peek(0x2000);
+        machine.FrontPanel.Run();
+        machine.Run(200);
+        ((int)machine.Bus.Peek(0x2000)).Should().Be(before + 1);
+    }
+
+    /// <summary>
     ///  The SIO 2's interrupts reach the CPU at their jumpers' levels.
     /// </summary>
     [TestMethod]

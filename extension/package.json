@@ -2303,7 +2303,7 @@
               "priorityInterrupts": {
                 "type": "boolean",
                 "default": false,
-                "description": "IMSAI 8080: the PIC-8 at port $F7, which takes the boards' interrupts to the CPU by priority and has an interval clock. Without it nothing interrupts the CPU."
+                "description": "IMSAI 8080: the PIC-8 at port $F7, which takes the boards' interrupts to the CPU by priority and has an interval clock. Without it nothing here interrupts the CPU."
               },
               "interruptLevels": {
                 "type": "object",

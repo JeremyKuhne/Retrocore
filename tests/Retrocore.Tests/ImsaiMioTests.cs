@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Imsai;
 using Retrocore.Media.Altair;
 using System.Text.Json.Nodes;
@@ -10,7 +11,8 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The IMSAI's MIO board, checked against its manual: figure 9's status bits, and the write and read procedures of its
+///  The IMSAI's MIO board, checked against its manual: the control port's bits (its table 3 and 4, and figure
+///  9's jumpers), and the write and read procedures of its
 ///  test programs, with the board at port $40 as they have it. And the LIF printer's port.
 /// </summary>
 [TestClass]
@@ -21,7 +23,9 @@ public class ImsaiMioTests
     private const byte Serial = 0x42;
     private const byte Control = 0x43;
     private const byte CassetteReady = 0x04;
-    private const int Bit = ImsaiTiming.ClockHertz / 1500;
+
+    // 1500 bits a second by the preset of the manual's table 11, $AD: 256 less 83, of 16 CPU cycles each.
+    private const int Bit = 83 * 16;
 
     /// <summary>
     ///  The serial port is ready to send at once, sends a character in the time of its 11 bits, and shows a character
@@ -71,7 +75,15 @@ public class ImsaiMioTests
         machine.Bus.Out(Control, 0x80);
         machine.Bus.Out(Parallel, 0x34);
         (Mio(machine).ParallelOutput(0), Mio(machine).ParallelOutput(1)).Should().Be((0x12, 0x34));
+
+        // Bit 4 shows an output written and, with bit 6, an input read.
+        Status(machine).Should().Be(0xF1);
+        machine.Bus.Out(Control, 0xC0);
+        Status(machine).Should().Be(0xE1);
         machine.Bus.In(Parallel).Should().Be(0xFF);
+        Status(machine).Should().Be(0xF1);
+        machine.Bus.Out(Control, 0x40);
+        Status(machine).Should().Be(0xE1, "the first port's input was not read");
     }
 
     /// <summary>
@@ -243,11 +255,16 @@ public class ImsaiMioTests
 
             ImsaiCassette cassette = Mio(target.Machine).Cassette;
             cassette.Tape?.Bytes.Should().Equal(1, 2, 3);
-            target.Accelerated.Should().BeFalse("nothing reads the tape");
+            MediaSpeedPolicy policy = new(target);
+            policy.Apply((null, null));
+            policy.Accelerated.Should().BeFalse("nothing reads the tape");
+            cassette.Activity.Should().Be(DeviceActivity.Idle);
             target.Requests["retro/media"](new JsonObject { ["action"] = "record", ["path"] = recorded });
             target.Machine.Bus.Out(Control, 0x10);
             target.Machine.Bus.Out(Data, 0xE6);
-            target.Accelerated.Should().BeTrue();
+            policy.Accelerated.Should().BeTrue();
+            policy.Set(tape: true, MediaSpeed.Normal);
+            policy.Accelerated.Should().BeFalse();
             target.Requests["retro/media"](new JsonObject { ["action"] = "save" });
             File.ReadAllBytes(recorded).Should().Equal(0xE6);
         }

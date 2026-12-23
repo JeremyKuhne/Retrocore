@@ -121,6 +121,44 @@ public static class LdosDisk
     /// </exception>
     internal static byte[] Contents(LdosLayout layout, LdosFile file) => Contents(layout, file.Position, file.FullName);
 
+    /// <summary>
+    ///  Gets a file's granules, as far as its extents can be followed, those past its end included.
+    /// </summary>
+    /// <param name="layout">The disk.</param>
+    /// <param name="file">The file.</param>
+    /// <returns>Each granule's cylinder and number on it, in the file's order.</returns>
+    internal static IReadOnlyList<(int Cylinder, int Granule)> Granules(LdosLayout layout, LdosFile file)
+    {
+        List<(int Cylinder, int Granule)> granules = [];
+        int position = file.Position;
+        byte[] entry = layout.Entry(position);
+        for (int pair = 0; pair <= Extents; pair++)
+        {
+            byte cylinder = entry[22 + (pair * 2)];
+            byte place = entry[23 + (pair * 2)];
+            if (cylinder == 0xFE)
+            {
+                if ((place & 0x1F) >= layout.DirectorySectors) { break; }
+                entry = layout.Entry(place);
+                if (!IsExtension(entry, position)) { break; }
+                position = place;
+                pair = -1;
+                continue;
+            }
+
+            // A granule that the cylinder has not is none on the next.
+            if (cylinder == 0xFF || place >> 5 >= layout.GranulesPerCylinder) { break; }
+            (int Cylinder, int Granule) at = (cylinder, place >> 5);
+            for (int run = 0; run <= (place & 0x1F); run++)
+            {
+                granules.Add(at);
+                at = layout.Next(at.Cylinder, at.Granule);
+            }
+        }
+
+        return granules;
+    }
+
     private static byte[] Contents(LdosLayout layout, int position, string shown)
     {
         byte[] entry = layout.Entry(position);

@@ -18,8 +18,12 @@ namespace Retrocore.Media.Volumes;
 /// <param name="disk">The disk, in either sector order.</param>
 /// <param name="proDosOrder">Whether it is in ProDOS's order.</param>
 /// <param name="image">Makes the image of a changed disk, in the same order.</param>
-internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrder, Func<byte[], byte[]> image) : FlatFiles(files), ISystemVolume
+internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrder, Func<byte[], byte[]> image) : SectorFiles(files), ISystemVolume
 {
+    // The boot is before the directory, which ends where the first file can start.
+    private const int DirectoryBlock = 2;
+    private const int FirstFileBlock = 6;
+
     private static readonly NameRule s_names = NameRule.Whole(15, IsNameCharacter, fromLetter: false);
 
     /// <inheritdoc/>
@@ -95,6 +99,48 @@ internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrde
         byte[] changed = [.. disk];
         for (int block = 0; block < 2; block++) { DiskBlocks.Write(changed, proDosOrder, block, other.Block(block)); }
         return image(changed);
+    }
+
+    /// <inheritdoc/>
+    protected override (int Count, int Size) Shape => (disk.Length / DiskBlocks.BlockSize, DiskBlocks.BlockSize);
+
+    /// <inheritdoc/>
+    protected override byte[] Sector(int index) => Block(index);
+
+    /// <inheritdoc/>
+    protected override byte[] WithSector(int index, byte[] contents)
+    {
+        byte[] changed = [.. disk];
+        DiskBlocks.Write(changed, proDosOrder, index, contents);
+        return image(changed);
+    }
+
+    /// <inheritdoc/>
+    public override SectorMap Map()
+    {
+        SectorMapBuilder map = new(Shape.Count);
+        PascalVolume volume = PascalVolume.Read(disk, proDosOrder);
+        IReadOnlyList<IReadOnlyList<string>> paths = Paths();
+        for (int file = 0; file < volume.Files.Count; file++)
+        {
+            int end = Math.Min(volume.Files[file].NextBlock, Shape.Count);
+            for (int block = volume.Files[file].FirstBlock; block < end; block++)
+            {
+                map.Claim(block, paths[file]);
+            }
+        }
+
+        for (int block = 0; block < FirstFileBlock; block++)
+        {
+            map.Mark(block, block < DirectoryBlock ? SectorKind.System : SectorKind.Directory);
+        }
+
+        for (int block = volume.Blocks; block < Shape.Count; block++)
+        {
+            map.Mark(block, SectorKind.Outside);
+        }
+
+        return new("block", HasTracks: false, PerTrack: 8, First: 0, DiskBlocks.BlockSize, map.Build());
     }
 
     private byte[] Block(int block) => DiskBlocks.Read(disk, proDosOrder, block).ToArray();

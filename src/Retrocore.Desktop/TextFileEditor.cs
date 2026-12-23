@@ -54,7 +54,7 @@ internal sealed class TextFileEditor : FileEditor
     /// <param name="warning">What storing a change does besides, or null.</param>
     /// <param name="font">The font, whose characters are of one width.</param>
     internal TextFileEditor(ImageLocation on, MediaFile file, FileText text, byte[] contents, string? warning, FontFamily font)
-        : base(on, file, contents)
+        : base(new FileTarget(on, file), contents)
     {
         _warning = $"{text.Warning} {warning}".Trim();
         Source = text;

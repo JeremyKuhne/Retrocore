@@ -19,8 +19,13 @@ namespace Retrocore.Media.Volumes;
 /// </remarks>
 /// <param name="files">The files, which are in the order of <paramref name="entries"/>.</param>
 /// <param name="entries">The files as the directory has them.</param>
+/// <param name="disk">The disk they are on.</param>
 /// <param name="image">Makes the image of the disk with a change.</param>
-internal sealed class LdosFiles(FlatVolume files, IReadOnlyList<LdosFile> entries, Func<Action<FloppyDisk>, byte[]> image) : FlatFiles(files)
+internal sealed class LdosFiles(
+    FlatVolume files,
+    IReadOnlyList<LdosFile> entries,
+    LdosLayout disk,
+    Func<Action<FloppyDisk>, byte[]> image) : SectorFiles(files)
 {
     private static readonly NameRule s_names = NameRule.EightAndThree('/', char.IsAsciiLetterOrDigit, inPlace: null, fromLetter: true);
 
@@ -82,6 +87,53 @@ internal sealed class LdosFiles(FlatVolume files, IReadOnlyList<LdosFile> entrie
         {
             if (!locked) { LdosChanges.Unlock(layout, file); }
         });
+    }
+
+    /// <inheritdoc/>
+    protected override (int Count, int Size) Shape => (disk.Cylinders * disk.SectorsPerTrack, LdosDisk.SectorSize);
+
+    /// <inheritdoc/>
+    protected override byte[] Sector(int index) => disk.Read(index / disk.SectorsPerTrack, index % disk.SectorsPerTrack);
+
+    /// <inheritdoc/>
+    protected override byte[] WithSector(int index, byte[] contents)
+    {
+        _ = Sector(index);
+        return image(changed => LdosLayout.Of(changed).Write(index / disk.SectorsPerTrack, index % disk.SectorsPerTrack, contents));
+    }
+
+    /// <inheritdoc/>
+    public override SectorMap Map()
+    {
+        SectorMapBuilder map = new(Shape.Count);
+        byte[] table = disk.Read(disk.Directory, 0);
+        for (int index = 0; index < Shape.Count; index++)
+        {
+            int granule = index % disk.SectorsPerTrack / disk.SectorsPerGranule;
+            map.Mark(index, (table[index / disk.SectorsPerTrack] & (1 << granule)) == 0 ? SectorKind.Free : SectorKind.Used);
+        }
+
+        IReadOnlyList<IReadOnlyList<string>> paths = Paths();
+        for (int file = 0; file < entries.Count; file++)
+        {
+            foreach ((int cylinder, int granule) in LdosDisk.Granules(disk, entries[file]))
+            {
+                int first = (cylinder * disk.SectorsPerTrack) + (granule * disk.SectorsPerGranule);
+                for (int sector = 0; sector < disk.SectorsPerGranule; sector++)
+                {
+                    map.Claim(first + sector, paths[file]);
+                }
+            }
+        }
+
+        // The boot sector's and the directory's are in files too, BOOT/SYS and DIR/SYS, unless the disk has lost them.
+        map.MarkUnclaimed(0, SectorKind.System);
+        for (int sector = 0; sector < disk.SectorsPerTrack; sector++)
+        {
+            map.MarkUnclaimed((disk.Directory * disk.SectorsPerTrack) + sector, SectorKind.Directory);
+        }
+
+        return new("sector", HasTracks: true, disk.SectorsPerTrack, First: 0, LdosDisk.SectorSize, map.Build());
     }
 
     private static NotSupportedException NoPassword() =>

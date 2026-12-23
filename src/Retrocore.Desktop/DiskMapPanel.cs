@@ -1,0 +1,160 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Retrocore.Hosting;
+using Retrocore.Media;
+using Retrocore.Media.Volumes;
+
+namespace Retrocore.Desktop;
+
+/// <summary>
+///  A volume's map, in the preview's place, with the selected sector's name, use and bytes.
+/// </summary>
+internal sealed class DiskMapPanel : DockPanel
+{
+    private readonly ScrollBar _scroll = new() { Orientation = Orientation.Horizontal, SmallChange = 1 };
+    private readonly TextBlock _said = new()
+    {
+        FontSize = 12, Margin = new Thickness(12, 4), TextTrimming = TextTrimming.CharacterEllipsis
+    };
+
+    private readonly TextBox _bytes;
+    private ISectorVolume? _volume;
+    private SectorMap? _map;
+    private (string Image, int? Volume, string File)? _file;
+
+    /// <summary>
+    ///  Makes the panel, with no map yet.
+    /// </summary>
+    /// <param name="font">The font of the bytes, whose characters are of one width.</param>
+    internal DiskMapPanel(FontFamily font)
+    {
+        _bytes = new TextBox
+        {
+            IsReadOnly = true,
+            AcceptsReturn = true,
+            FontFamily = font,
+            FontSize = 13,
+            BorderThickness = new Thickness(0),
+            Background = Brushes.Transparent,
+            Padding = new Thickness(12, 0, 24, 0),
+            TextWrapping = TextWrapping.NoWrap
+        };
+
+        AutomationProperties.SetName(_bytes, "The selected sector's bytes");
+        AutomationProperties.SetName(View, "Disk map");
+        Palette.Alias(
+            _bytes,
+            ("TextControlBackground", Palette.Editor),
+            ("TextControlBackgroundPointerOver", Palette.Editor),
+            ("TextControlBackgroundFocused", Palette.Editor));
+
+        View.Themed(DiskMapView.FileProperty, Palette.Dim);
+        View.Themed(DiskMapView.OtherFileProperty, Palette.Disabled);
+        View.Themed(DiskMapView.SelectedFileProperty, Palette.Focus);
+        View.Themed(DiskMapView.SystemProperty, Palette.Seeking);
+        View.Themed(DiskMapView.FreeProperty, Palette.Border);
+        View.Themed(DiskMapView.ProblemProperty, Palette.Error);
+        View.Themed(DiskMapView.TextProperty, Palette.Text);
+        View.Margin = new Thickness(12, 0, 0, 0);
+        View.Moved += (_, _) => Follow();
+        _scroll.Scroll += (_, e) => View.ScrollTo((int)Math.Round(e.NewValue));
+        _said.Themed(TextBlock.ForegroundProperty, Palette.Dim);
+        SetDock(_said, Dock.Bottom);
+        SetDock(_scroll, Dock.Bottom);
+        SetDock(_bytes, Dock.Right);
+        Children.AddRange([_said, _bytes, _scroll, View]);
+    }
+
+    /// <summary>
+    ///  Gets the map, for its events and for the tour.
+    /// </summary>
+    internal DiskMapView View { get; } = new();
+
+    /// <summary>
+    ///  Gets the selected sector's place in the map, and its name.
+    /// </summary>
+    internal (int Index, string Name) Selected => (View.Selected, _map?.NameOf(View.Selected) ?? "");
+
+    /// <summary>
+    ///  Gets what is said of the selected sector, for the tour.
+    /// </summary>
+    internal string Said => _said.Text ?? "";
+
+    /// <summary>
+    ///  Gets where the volume is, once there is a map.
+    /// </summary>
+    internal ImageLocation? On { get; private set; }
+
+    /// <summary>
+    ///  Shows a volume's map.
+    /// </summary>
+    /// <param name="on">Where the volume is.</param>
+    /// <param name="volume">The volume.</param>
+    /// <param name="map">Its map.</param>
+    /// <param name="file">
+    ///  The path of the file to select the first sector of, or null. The same one as the last time leaves the selection.
+    /// </param>
+    internal void Show(ImageLocation on, ISectorVolume volume, SectorMap map, string? file)
+    {
+        On = on;
+        _volume = volume;
+        _map = map;
+        int selected = View.Selected;
+        (string Image, int? Volume, string File)? shown = file is null
+            ? null
+            : (on.Image.Path ?? on.Image.Name, on.Number, file);
+
+        if (file is not null && shown != _file)
+        {
+            for (int index = 0; index < map.Sectors.Count; index++)
+            {
+                if (!map.Sectors[index].Files.Contains(file)) { continue; }
+                selected = index;
+                break;
+            }
+        }
+
+        _file = shown;
+        View.Show(map, selected);
+    }
+
+    // Shows the selected sector's bytes, and what has it.
+    private void Follow()
+    {
+        if (_volume is null || _map is null) { return; }
+        _scroll.Maximum = Math.Max(0, View.Columns - View.ColumnsShown);
+        _scroll.ViewportSize = View.ColumnsShown;
+        _scroll.LargeChange = View.ColumnsShown;
+        _scroll.Value = View.Left;
+        _scroll.IsVisible = View.Columns > View.ColumnsShown;
+        SectorUse use = _map.Sectors[View.Selected];
+        string has = use.Files.Count != 0 ? string.Join(", ", use.Files) : use.Kind switch
+        {
+            SectorKind.Free => "free",
+            SectorKind.Used => "in use, by no file",
+            SectorKind.Directory => "the directory's",
+            SectorKind.System => "the system's",
+            _ => "outside the volume"
+        };
+
+        string name = _map.NameOf(View.Selected);
+        string problem = use.Problem is null ? "" : $"  ·  {use.Problem}";
+        _said.Text = $"{char.ToUpperInvariant(name[0])}{name[1..]}  ·  {has}{problem}  ·  Enter edits it";
+        try
+        {
+            _bytes.Text = FilePreview.Bytes("", new MediaFile("", "", ""), _volume.ReadSector(View.Selected)).Text;
+        }
+        catch (InvalidDataException exception)
+        {
+            _bytes.Text = exception.Message;
+        }
+    }
+}

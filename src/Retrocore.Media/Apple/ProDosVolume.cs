@@ -20,7 +20,7 @@ namespace Retrocore.Media;
 ///   only when every file reads. That goes for a file with a resource fork too, which is not read yet.
 ///  </para>
 /// </remarks>
-public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume
+public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, ISectorVolume
 {
     private const int BlockSize = 512;
     private const int Root = 2;
@@ -135,6 +135,113 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume
     }
 
     private int Bitmap { get; }
+
+    /// <inheritdoc/>
+    public SectorMap Map()
+    {
+        SectorMapBuilder map = new(Blocks);
+        if (Space is not null)
+        {
+            ReadOnlySpan<byte> bits = _image.AsSpan(Bitmap * BlockSize);
+            for (int block = 0; block < Blocks; block++)
+            {
+                map.Mark(block, (bits[block / 8] & (0x80 >> (block % 8))) != 0 ? SectorKind.Free : SectorKind.Used);
+            }
+        }
+
+        for (int block = 0; block < Blocks; block++)
+        {
+            if (block < Root) { map.Mark(block, SectorKind.System); }
+            if (IsBitmap(block)) { map.Mark(block, SectorKind.Directory); }
+        }
+
+        foreach (int block in Followed(Root)) { map.Mark(block, SectorKind.Directory); }
+        HashSet<int> seen = [Root];
+        Queue<(int Key, string Path)> directories = new([(Root, "")]);
+        while (directories.TryDequeue(out (int Key, string Path) directory))
+        {
+            foreach ((ProDosEntry entry, string part) in PartsRead(directory.Key))
+            {
+                string path = directory.Path.Length == 0 ? part : $"{directory.Path}/{part}";
+                IReadOnlyList<string> file = [path];
+                foreach (int block in entry.Storage == 13 ? Followed(entry.Key) : Pointed(entry))
+                {
+                    map.Claim(block, file);
+                }
+
+                if (entry.Storage == 13 && seen.Add(entry.Key))
+                {
+                    directories.Enqueue((entry.Key, path));
+                }
+            }
+        }
+
+        return new("block", HasTracks: false, PerTrack: 16, First: 0, BlockSize, map.Build());
+    }
+
+    /// <inheritdoc/>
+    public byte[] ReadSector(int index)
+    {
+        SectorFiles.CheckSector(index, Blocks);
+        return Block(index);
+    }
+
+    /// <inheritdoc/>
+    public byte[] WriteSector(int index, ReadOnlySpan<byte> contents)
+    {
+        SectorFiles.CheckSector(index, Blocks);
+        SectorFiles.CheckSize(contents.Length, BlockSize);
+        byte[] changed = [.. _image];
+        contents.CopyTo(changed.AsSpan(index * BlockSize));
+        return _container(changed);
+    }
+
+    // A directory's entries, or none when it does not read.
+    private IReadOnlyList<(ProDosEntry Entry, string Part)> PartsRead(int key)
+    {
+        try
+        {
+            return [.. Parts(key)];
+        }
+        catch (InvalidDataException)
+        {
+            return [];
+        }
+    }
+
+    // A directory's blocks, as far as they can be followed.
+    private List<int> Followed(int key)
+    {
+        List<int> chain = [];
+        for (int block = key; block != 0 && block < Blocks && !chain.Contains(block); block = Word(Block(block), 2))
+        {
+            chain.Add(block);
+        }
+
+        return chain;
+    }
+
+    // A file's blocks: its key block, and those that it and its index blocks name, past the file's end or not. An extended
+    // file's forks are not followed.
+    private List<int> Pointed(ProDosEntry entry)
+    {
+        List<int> blocks = entry.Key == 0 ? [] : [entry.Key];
+        for (int level = entry.Storage, from = 0; level is 2 or 3; level--)
+        {
+            int to = blocks.Count;
+            for (; from < to; from++)
+            {
+                if (blocks[from] >= Blocks) { continue; }
+                byte[] index = Block(blocks[from]);
+                for (int at = 0; at < IndexSize; at++)
+                {
+                    if (Point(index, at) is > 0 and int block) { blocks.Add(block); }
+                }
+            }
+        }
+
+        return blocks;
+    }
 
     /// <summary>
     ///  Gets the files that start SOS, and those that start ProDOS with its first system program, or with

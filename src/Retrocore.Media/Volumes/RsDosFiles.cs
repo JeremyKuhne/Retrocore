@@ -18,7 +18,7 @@ internal sealed class RsDosFiles(
     FlatVolume files,
     IReadOnlyList<RsDosEntry> entries,
     byte[] sectors,
-    Func<Action<FloppyDisk>, byte[]> image) : FlatFiles(files)
+    Func<Action<FloppyDisk>, byte[]> image) : SectorFiles(files)
 {
     private const byte Text = 3;
     private const string AsciiSuffix = " ASCII";
@@ -102,6 +102,52 @@ internal sealed class RsDosFiles(
         {
             return path;
         }
+    }
+
+    /// <inheritdoc/>
+    protected override (int Count, int Size) Shape => (sectors.Length / RsDosDisk.SectorSize, RsDosDisk.SectorSize);
+
+    /// <inheritdoc/>
+    protected override byte[] Sector(int index) => sectors.AsSpan(index * RsDosDisk.SectorSize, RsDosDisk.SectorSize).ToArray();
+
+    /// <inheritdoc/>
+    protected override byte[] WithSector(int index, byte[] contents) => image(disk =>
+    {
+        FloppySector sector = Sector(disk, index);
+        disk.Write(sector, contents, sector.DataAddressMark);
+    });
+
+    /// <inheritdoc/>
+    public override SectorMap Map()
+    {
+        SectorMapBuilder map = new(Shape.Count);
+        ReadOnlySpan<byte> table = RsDosDisk.Table(sectors);
+        for (int granule = 0; granule < table.Length; granule++)
+        {
+            foreach (int sector in RsDosDisk.SectorsOf(granule))
+            {
+                map.Mark(sector, table[granule] == 0xFF ? SectorKind.Free : SectorKind.Used);
+            }
+        }
+
+        for (int sector = 0; sector < RsDosDisk.SectorsPerTrack; sector++)
+        {
+            map.Mark((RsDosDisk.DirectoryTrack * RsDosDisk.SectorsPerTrack) + sector, SectorKind.Directory);
+        }
+
+        IReadOnlyList<IReadOnlyList<string>> paths = Paths();
+        for (int file = 0; file < entries.Count; file++)
+        {
+            foreach (int granule in RsDosDisk.GranulesOf(sectors, entries[file]))
+            {
+                foreach (int sector in RsDosDisk.SectorsOf(granule))
+                {
+                    map.Claim(sector, paths[file]);
+                }
+            }
+        }
+
+        return new("sector", HasTracks: true, RsDosDisk.SectorsPerTrack, First: 1, RsDosDisk.SectorSize, map.Build());
     }
 
     private static NotSupportedException NoLocks() => new("RS-DOS has no locked files.");

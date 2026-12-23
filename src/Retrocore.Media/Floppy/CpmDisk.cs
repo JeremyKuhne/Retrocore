@@ -323,8 +323,7 @@ public static class CpmDisk
         for (int index = 0; index < geometry.DirectoryEntries; index++)
         {
             ReadOnlySpan<byte> entry = Entry(image, geometry, index);
-            if (entry[0] > LastUser) { continue; }
-            (int User, string Name, string Type) key = (entry[0], Text(entry[1..9]), Text(entry[9..12]));
+            if (KeyOf(entry) is not { } key) { continue; }
             if (!found.TryGetValue(key, out (int Length, int Blocks, bool Locked, bool Hidden) file))
             {
                 order.Add(key);
@@ -346,6 +345,14 @@ public static class CpmDisk
             return new MediaFile(name, key.User == 0 ? name : $"{key.User}:{name}", key.Type, length, Locked: locked, Sectors: blocks, Hidden: hidden);
         })];
     }
+
+    /// <summary>
+    ///  Gets whose a directory entry is.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns>The file's user, name and type, or null for an entry that no file has.</returns>
+    internal static (int User, string Name, string Type)? KeyOf(ReadOnlySpan<byte> entry) =>
+        entry[0] > LastUser ? null : (entry[0], Text(entry[1..9]), Text(entry[9..12]));
 
     /// <summary>
     ///  Gets the bytes in the blocks no file has.

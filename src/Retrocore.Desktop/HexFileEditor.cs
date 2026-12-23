@@ -44,17 +44,42 @@ internal sealed class HexFileEditor : FileEditor
     /// <param name="warning">What storing a change does besides, or null.</param>
     /// <param name="font">The font, whose characters are of one width.</param>
     internal HexFileEditor(ImageLocation on, MediaFile file, string fileSystem, byte[] contents, string? warning, FontFamily font)
-        : base(on, file, contents)
+        : this(new FileTarget(on, file), fileSystem, FilePreview.FirstAddress(fileSystem, file), isFixed: false, contents, warning, font)
     {
-        _document = new ByteDocument(contents);
+    }
+
+    /// <summary>
+    ///  Opens a sector, or a whole image, whose length stays.
+    /// </summary>
+    /// <param name="target">What is edited.</param>
+    /// <param name="fileSystem">The file system's name, or an empty string for none.</param>
+    /// <param name="contents">Its bytes.</param>
+    /// <param name="warning">What to know before changing it, or null.</param>
+    /// <param name="font">The font, whose characters are of one width.</param>
+    internal HexFileEditor(EditTarget target, string fileSystem, byte[] contents, string? warning, FontFamily font)
+        : this(target, fileSystem, first: 0, isFixed: true, contents, warning, font)
+    {
+    }
+
+    private HexFileEditor(
+        EditTarget target,
+        string fileSystem,
+        long first,
+        bool isFixed,
+        byte[] contents,
+        string? warning,
+        FontFamily font)
+        : base(target, contents)
+    {
+        _document = new ByteDocument(contents, isFixed);
         _isBigEndian = fileSystem is "RS-DOS" or "Alto";
-        View = new HexView(_document, FilePreview.FirstAddress(fileSystem, file), FilePreview.IsApple(fileSystem), font);
+        View = new HexView(_document, first, FilePreview.IsApple(fileSystem), font);
         View.Themed(HexView.ForegroundProperty, Palette.Text);
         View.Themed(HexView.BackgroundProperty, Palette.Editor);
         View.Themed(HexView.DimProperty, Palette.Dim);
         View.Themed(HexView.SelectionProperty, Palette.ListInactiveSelection);
         View.Themed(HexView.CaretProperty, Palette.Focus);
-        AutomationProperties.SetName(View, $"{file.Name}, being edited in hex");
+        AutomationProperties.SetName(View, $"{target.Title}, being edited in hex");
         View.Moved += (_, _) => Show();
         View.Loaded += (_, _) => Dispatcher.UIThread.Post(FocusContents, DispatcherPriority.Input);
         _scroll.Scroll += (_, e) => View.ScrollTo((int)Math.Round(e.NewValue));

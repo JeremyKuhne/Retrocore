@@ -28,6 +28,7 @@ Copied MAZE, 300 bytes, to files/MAZE#062000.
 | `media get <image> <name> [output]` | Copies a file to a folder, the current one by default, or to a new file's path |
 | `media get <image> --all <folder>` | Copies every file, with directories as folders |
 | `media view <image> <name>` | Shows a file: text, a BASIC program's listing, or bytes in hex |
+| `media map <image> [name]` | Shows which of a volume's sectors are files', free, or the system's, and which are the named file's |
 | `media find <text> <image or folder>...` | Finds files by name, in images and in folders of them |
 
 A Macintosh's disk is a DiskCopy 4.2 image, its raw sectors, or a SCSI hard disk's blocks with their partitions. Its
@@ -298,6 +299,26 @@ Ctrl+F finds bytes, as `A9 00`, or text in quotes, whatever its top bits.
 On DOS 3.3 and 3.2 disks a warning says what a change does besides. A file of records can have parts that were never
 written, at which DOS ends a read: a change fills them with zeros. A program can have more sectors than its length says,
 left from a longer version or read by the program itself: a change leaves them out.
+
+### The disk map
+
+**Map** over the preview shows every sector of the active pane's volume, in the file system's own order: a column is a
+track, or 8 blocks of a Pascal disk and 16 of a ProDOS one. The selected file's sectors have a colour of their own,
+the other files' are gray in two shades, the directory's and the system's have another, and free ones are outlined. A
+subdirectory's blocks are shown as a file's. A sector that something is wrong with has a red line around it: more than
+one file has it, or a file has one that the disk says is free. Under the map is the name of the selected sector and
+what has it, and beside it are its bytes.
+
+Enter or F4 in the map edits the sector in hex, whose length stays. It is stored as you leave the editor, as one
+change to undo, exactly as typed: nothing checks that the disk still makes sense. A sector that the disk cannot do
+without can leave the image with no file system that reads, which Undo takes back, or the whole image's bytes can
+mend.
+
+**Edit Image Bytes** in a row's menu opens the whole image file in hex, also of an image with no file system that
+reads.
+
+The map and its sectors are there on the systems that Retrocore writes, other than the Alto's, in the kinds of image it
+changes. On CP/M a sector is a record of 128 bytes, as its files count them, whatever the disk's own sectors are.
 
 ## What reads
 

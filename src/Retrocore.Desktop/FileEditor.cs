@@ -3,25 +3,22 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia.Controls;
-using Retrocore.Media;
 
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The editor of a file of an image, in the preview's place.
+///  The editor of a file of an image, or of its sectors, in the preview's place.
 /// </summary>
 internal abstract class FileEditor : DockPanel
 {
     /// <summary>
-    ///  Opens a file.
+    ///  Opens a file, or another part of an image.
     /// </summary>
-    /// <param name="on">Where it is.</param>
-    /// <param name="file">The file, as its volume lists it.</param>
+    /// <param name="target">What is edited.</param>
     /// <param name="contents">Its contents.</param>
-    private protected FileEditor(ImageLocation on, MediaFile file, byte[] contents)
+    private protected FileEditor(EditTarget target, byte[] contents)
     {
-        On = on;
-        File = file;
+        Target = target;
         Contents = contents;
     }
 
@@ -31,19 +28,9 @@ internal abstract class FileEditor : DockPanel
     internal event EventHandler? Changed;
 
     /// <summary>
-    ///  Gets where the file is.
+    ///  Gets what is edited.
     /// </summary>
-    internal ImageLocation On { get; }
-
-    /// <summary>
-    ///  Gets the image's path.
-    /// </summary>
-    internal string ImagePath => On.Image.Path ?? throw new InvalidOperationException("The image is no file.");
-
-    /// <summary>
-    ///  Gets the file, as its volume listed it.
-    /// </summary>
-    internal MediaFile File { get; }
+    internal EditTarget Target { get; }
 
     /// <summary>
     ///  Gets the contents the file had when it was read or last stored.
@@ -74,15 +61,6 @@ internal abstract class FileEditor : DockPanel
     ///  Gets what is said to be wrong with what was typed, or null.
     /// </summary>
     internal virtual string? Problem => null;
-
-    /// <summary>
-    ///  Gets whether a file is the one being edited.
-    /// </summary>
-    /// <param name="on">Where it is.</param>
-    /// <param name="file">The file.</param>
-    /// <returns>Whether it is.</returns>
-    internal bool IsOf(ImageLocation on, MediaFile file) =>
-        file.Path == File.Path && on.Number == On.Number && on.Image.Path is { } path && ImageEdits.IsSame(path, ImagePath);
 
     /// <summary>
     ///  Gives the file's contents with the changes, and says what is wrong with them.

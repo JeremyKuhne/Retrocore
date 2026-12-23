@@ -120,9 +120,9 @@ character ROM, the Atari 400, 800, XL and XE their OS, floating point package, A
 810's and 1050's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
 ([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K, 512K, 512K enhanced, Plus and SE need MAME's `mac128k`,
-`mac512k`, `mac512ke`, `macplus` and `macse` dumps ([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st`, or `ste` for the STE ([its guide](../docs/AtariST.md)), and the Dragons
-MAME's `dragon32`, `dragon64`, `tanodr64` and `dragon200`, with `dragon_fdc` or `sdtandy_fdc` for disks ([their
-guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
+`mac512k`, `mac512ke`, `macplus` and `macse` dumps ([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st`, or `ste` for the STE ([its guide](../docs/AtariST.md)). The Dragons run
+their BASIC and DragonDOS from their sources when no folder of MAME's dumps is named and the cache has none; only
+SuperDOS, the Tano's DOS, needs MAME's `sdtandy_fdc` ([their guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
 from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is named and the cache has none. The
 Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
@@ -131,7 +131,9 @@ the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs needs MAME's
 the SDK's source, ROM1's Mesa emulator included. `controlStore` picks `2kRom` (the default), `1kRom`, which a few programs such as Othello need, or `3kRam`. It has two Diablo Model 31 drives, or one Model 44 (`diabloModel`, which follows the packs), and boots the pack in the
 first (Save writes a pack back to its image); New makes blank packs, for CopyDisk or Install to write. It steps its
 emulated instructions, shown in octal, and takes the display's mouse, whose left, middle and right buttons are its
-red, yellow and blue. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's
+red, yellow and blue. `ethernet` fits its Ethernet board, on a cable with the Altos on this computer (`computer`) or on the
+local network (`network`, UDP port 42424, which ContrAlto also uses) that are set the same, at the address in
+`hostAddress` or a random one. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's
 instructions and microcode, which a project doesn't build, so Start Machine offers no source or binary and no project
 targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`, and without a folder or a whole set in the cache (or with `roms: sdk`) builds the ROM and the GROMs
@@ -1433,8 +1435,8 @@ from the SDK's sources without a dump. It takes the options above but `colorBasi
 except on the Tano, a PAL display, in the same way. `model` is `dragon64`, the default, `dragon32`, `tano64` (the 64 for
 NTSC) or `dragon200`. It takes `cpu`, `cartridge` (a ROM image or a `.dgn` file), `autostart`, `cassette`,
 `fastCassette`, `sound`, on the Dragon 32 `ramKilobytes` (32 or 64), and on the Tano `artifacts`. `disks` (`.vdk`, `.dsk`,
-`.jvc` or `.dmk`) puts a disk controller in the cartridge port, whose DOS `dragonDos` or `dosRom` picks. It needs MAME's
-set for the model, and for the controller. `basic` runs a `.dragonbasic.bas` file on the [BASIC thread](#the-basic-thread). See the [Dragon guide](../docs/Dragon.md).
+`.jvc` or `.dmk`) puts a disk controller in the cartridge port, whose DOS `dragonDos` or `dosRom` picks. Its
+ROMs are the SDK's sources `DragonBasic.asm` and `DragonDos.asm`, or MAME's dumps (`roms`); SuperDOS needs its dump. `basic` runs a `.dragonbasic.bas` file on the [BASIC thread](#the-basic-thread). See the [Dragon guide](../docs/Dragon.md).
 
 ## Debugging on the ColecoVision
 

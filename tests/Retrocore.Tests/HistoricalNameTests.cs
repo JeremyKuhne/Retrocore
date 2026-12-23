@@ -581,6 +581,47 @@ public sealed partial class HistoricalNameTests
     }
 
     /// <summary>
+    ///  A name that related machines' sources both define means the definition in the nearest folder: the source's own,
+    ///  then those above it. For a source beside neither, it is the one in the folder that holds the other's.
+    /// </summary>
+    /// <param name="path">The source that names it.</param>
+    /// <param name="expected">The folder of the definition it means.</param>
+    [TestMethod]
+    [DataRow("Coco/Roms/Dragon/Disk.asm", "Coco/Roms/Dragon")]
+    [DataRow("Coco/Roms/Disk.asm", "Coco/Roms")]
+    [DataRow("Coco/Roms/Tano/Disk.asm", "Coco/Roms")]
+    [DataRow("Program/Main.asm", "Coco/Roms")]
+    public void NamesOfSeveralFoldersMeanTheNearest(string path, string expected)
+    {
+        DocumentationSet Module(string text, string file)
+        {
+            string full = Path.GetFullPath(file);
+            return DocumentationSet.Create([DocumentationParser.Parse(text, full)], Assemble(text), Path.GetFileNameWithoutExtension(file));
+        }
+
+        const string Basic = """
+            ;; Warm starts BASIC.
+            WARMST:
+                rts
+            """;
+
+        DocumentationSet program = Module("""
+            ;; Goes to <WARMST>.
+            Exit:
+                rts
+            """, path);
+
+        DocumentationSet[] others = [Module(Basic, "Coco/Roms/Dragon/DragonBasic.asm"), Module(Basic, "Coco/Roms/ColorBasic.asm")];
+        DocumentationTarget target = new DocumentationResolver(program, others).Resolve(Required(program.Find("Exit")), "WARMST");
+        Path.GetDirectoryName(Required(target.Topic).Path).Should().Be(Path.GetFullPath(expected));
+
+        // Neither of two folders beside each other is nearer to a source elsewhere.
+        others = [Module(Basic, "Dragon/DragonBasic.asm"), Module(Basic, "Color/ColorBasic.asm")];
+        new DocumentationResolver(program, others).Resolve(Required(program.Find("Exit")), "WARMST").Kind
+            .Should().Be(DocumentationTargetKind.Ambiguous);
+    }
+
+    /// <summary>
     ///  Only labels and equates can be left out of a build: a macro that gives an old name a label gives too still
     ///  counts, so the name is ambiguous rather than the label's.
     /// </summary>

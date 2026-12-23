@@ -141,6 +141,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(setupConfiguration({ machineId: "alto", kind: "disk", path: "diags.dsk", options: {} }).disks, ["diags.dsk"]);
     assert.equal(setupConfiguration({ machineId: "alto", kind: "machine", options: { diabloModel: "44" } }).diabloModel, "44");
     assert.equal(setupConfiguration({ machineId: "alto", kind: "machine", options: { controlStore: "1kRom" } }).controlStore, "1kRom");
+    assert.equal(setupConfiguration({ machineId: "alto", kind: "machine", options: { ethernet: "network" } }).ethernet, "network");
     assert.equal(runChoices(machine("alto")).find(choice => choice.kind === "disk")?.detail, "Boots it from the first drive");
     for (const id of ["atari800", "atari400", "atari1200xl", "atari600xl", "atari800xl", "atari65xe", "atari130xe"]) {
         assert.deepEqual(kinds(id), ["machine", "source", "program", "basic", "executable", "cartridge", "disk", "tape"]);

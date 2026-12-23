@@ -125,15 +125,39 @@ EjectHook = $0338
 ;; Also: IAZNotify (MACTN87)
 HeapNotify = $033C
 
+;; The block of a flat volume's directory that was got last: a word.
+ListBlock = $0340
+
 ;; The File Manager's variables, which <InitFileSystem> clears: 81 words from here.
 FileVariables = $0340
 
 ;; Nonzero while the call that the File Manager runs is asynchronous: a byte.
 FileCallAsynchronous = $0342
 
+;; The block after a flat volume's directory: a word.
+ListEnd = $0344
+
+;; Nonzero for a call that writes out what a file or a volume has changed and keeps it open, and 0 for one that closes
+;; it: a byte.
+KeepsOpen = $0346
+
+;; Of the call that opens a file, $FF for its data fork and 0 for its resource fork: a byte.
+OpensDataFork = $0347
+
+;; Of the call that locks or unlocks a file, $FF to lock it and 0 to unlock it: a byte.
+LocksFile = $0348
+
 ;; Of the File Manager's variables, nonzero to have asynchronous calls wait for their end too: a byte. Nothing in the
 ;; ROM sets it.
 FileCallsWait = $0349
+
+;; Nonzero while the volume that is being mounted has a new control block, which goes again when that fails: a byte. It
+;; is 0 once the disk turned out to be of a volume that was mounted already.
+NewVolume = $034A
+
+;; For the calls that eject a disk or put a volume offline, a byte: 0 to eject the disk, $FF to leave the drive alone,
+;; and 1 to have the volume offline and tell the driver.
+OnlyOffline = $034B
 
 ;; Of the File Manager's variables, what it sets to 2 at the start: a word.
 FileVariable034C = $034C
@@ -141,10 +165,15 @@ FileVariable034C = $034C
 ;; The top of the File Manager's own stack.
 FileStack = $036A
 
+;; The File Manager's own stack while the disk's driver works for a call.
+DiskCallStack = $036E
+
 ;; The working directories' control blocks, after a word with their size.
 WorkingDirectories = $0372
 
 ;; The File Manager's flags: a byte. Bit 6 is set to have no call search <SearchPath>, and bit 5 for the call that runs.
+;; Bit 7 is for <TransferBlocks>, bit 1 is set while a call is about a directory and not a file, and bit 0 for
+;; <GetCatInfo>, which tells about directories too.
 FileFlags = $0376
 
 ;; Nonzero to have the catalogs' cache write its changed buffers without first looking whether enough others are free: a
@@ -154,19 +183,37 @@ CacheChecksOff = $0377
 ;; The cache for the volumes' bitmaps.
 BitmapCache = $0378
 
-;; The cache for the volumes' other blocks.
+;; The cache for the volumes' other blocks: their information and their files'.
 VolumeCache = $037C
 
-;; The cache for the catalogs and extents.
+;; The cache for the catalogs and extents, and for the directories of flat volumes.
 CatalogCache = $0380
+
+;; The default volume's reference number, or that of the working directory which a program made the default: a word.
+DefaultNumber = $0384
 
 ;; The address of a table of the directories that the File Manager also looks for a file in: how many bytes are for it,
 ;; and then for each directory its volume, a word, and its number, a long. The word before it is how far a search is.
 SearchPath = $0386
 
+;; The type of the file that a block is of, for the tags that the disk's driver writes with it.
+TagFileType = $038A
+
+;; The number of the directory of the file that a block is of, for the tags.
+TagDirectory = $038E
+
 ;; The File Manager's last error that the caller didn't get as it was: one of its own, above 0, for which the caller got
 ;; <ERROR_INTERNAL>, or what kept it from mounting a volume. A word.
 InternalFileError = $0392
+
+;; The File Manager's own parameter block for calls of the disk's driver: <IO_PARAM_BYTES>.
+DiskParameters = $03A4
+
+;; While a file is renamed, the new name's length and its address, two longs. While one is moved, its own name's.
+NewName = $03D6
+
+;; The driver's last error for which a call got <ERROR_IO>: a word.
+DiskError = $03DE
 
 ;; A routine that the File Manager calls at the start of each call, or not above 0 for none.
 FileCallHook = $03E2
@@ -272,6 +319,9 @@ StartupDrives = $0B0E
 ;; Also: HWCfgFlags (GMFH)
 HardwareFlags = $0B22
 
+;; The SCSI disks whose drivers have been started, a bit each by number: a byte.
+StartedDisks = $0B2E
+
 ;; The variables for the tasks that a program has run after a while: 8 bytes and the tasks' queue.
 TimeManager = $0B30
 
@@ -289,3 +339,120 @@ LineBreakStart = $0BA5
 
 ;; A word the startup clears, and nothing else in the ROM uses.
 Variable0BAC = $0BAC
+
+; The entries of <SystemTable> through which the File Manager calls its own routines, so that a patch can put another in
+; the place of one: the traps $A0BF to $A0E5, which no document names.
+
+;; Where <SystemTable> has the routine of the BlockMove trap.
+BlockMoveVector = $04B8
+
+;; Where <SystemTable> has <FindBlocks>.
+FindBlocksVector = $06FC
+
+;; Where <SystemTable> has <FlushCache>.
+FlushCacheVector = $0700
+
+;; Where <SystemTable> has <GetCacheBlock>.
+GetCacheBlockVector = $0704
+
+;; Where <SystemTable> has <MarkCacheBlockChanged>.
+MarkCacheBlockChangedVector = $0708
+
+;; Where <SystemTable> has <ReleaseCacheBlock>.
+ReleaseCacheBlockVector = $070C
+
+;; Where <SystemTable> has <ForgetBlocks>.
+ForgetBlocksVector = $0710
+
+;; Where <SystemTable> has <ForgetCache>.
+ForgetCacheVector = $0714
+
+;; Where <SystemTable> has <WriteBlocks>.
+WriteBlocksVector = $0718
+
+;; Where <SystemTable> has <ReadBlocks>.
+ReadBlocksVector = $071C
+
+;; Where <SystemTable> has <TransferBlocks>.
+TransferBlocksVector = $0720
+
+;; Where <SystemTable> has <ReadDiskBlocks>.
+ReadDiskBlocksVector = $0724
+
+;; Where <SystemTable> has <WriteDiskBlocks>.
+WriteDiskBlocksVector = $0728
+
+;; Where <SystemTable> has <SetTags>.
+SetTagsVector = $072C
+
+;; Where <SystemTable> has <CloseTree>.
+CloseTreeVector = $0730
+
+;; Where <SystemTable> has <RemoveTreeRecord>.
+RemoveTreeRecordVector = $0734
+
+;; Where <SystemTable> has <FlushTree>.
+FlushTreeVector = $0738
+
+;; Where <SystemTable> has <GetTreeRecord>.
+GetTreeRecordVector = $073C
+
+;; Where <SystemTable> has <AddTreeRecord>.
+AddTreeRecordVector = $0740
+
+;; Where <SystemTable> has <OpenTree>.
+OpenTreeVector = $0744
+
+;; Where <SystemTable> has <FindTreeRecord>.
+FindTreeRecordVector = $0748
+
+;; Where <SystemTable> has <UpdateTreeRecord>.
+UpdateTreeRecordVector = $074C
+
+;; Where <SystemTable> has <GetTreeNode>.
+GetTreeNodeVector = $0750
+
+;; Where <SystemTable> has <ReleaseTreeNode>.
+ReleaseTreeNodeVector = $0754
+
+;; Where <SystemTable> has <AllocateTreeNode>.
+AllocateTreeNodeVector = $0758
+
+;; Where <SystemTable> has <FreeTreeNode>.
+FreeTreeNodeVector = $075C
+
+;; Where <SystemTable> has <ExtendTree>.
+ExtendTreeVector = $0760
+
+;; Where <SystemTable> has <FreeFileExtents>.
+FreeFileExtentsVector = $0764
+
+;; Where <SystemTable> has <AddExtents>.
+AddExtentsVector = $0768
+
+;; Where <SystemTable> has <SetFileSpace>.
+SetFileSpaceVector = $076C
+
+;; Where <SystemTable> has <TakeCatalogWork>.
+TakeCatalogWorkVector = $0770
+
+;; Where <SystemTable> has <AllocateBits>.
+AllocateBitsVector = $077C
+
+;; Where <SystemTable> has <FreeBits>.
+FreeBitsVector = $0780
+
+;; Where <SystemTable> has <OpenFile>.
+OpenFileVector = $0784
+
+;; Where <SystemTable> has <CheckOpenPermission>.
+CheckOpenPermissionVector = $0788
+
+;; Where <SystemTable> has <FindFile>.
+FindFileVector = $078C
+
+;; Where <SystemTable> has <FindCallFile>.
+FindCallFileVector = $0790
+
+;; Where <SystemTable> has <ShareFileState>.
+ShareFileStateVector = $0794

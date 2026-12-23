@@ -35,6 +35,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | MC6801RM | MC6801 8-Bit Single-Chip Microcomputer Reference Manual, MC6801RM(AD2) | May 1984 | Motorola | <https://bitsavers.trailing-edge.com/components/motorola/6801/MC6801RM_AD2_MC6801_Reference_Manual_May84.pdf> |
 | LBRM84 | Lisa Boot ROM Manual, version 1.3, for the boot ROM 341-0175-H | February 1984 | Apple Computer | <https://archive.org/details/bitsavers_applelisaL3Feb84_1653564> |
 | LHRM83 | Lisa Hardware Reference Manual | May 1983 | Apple Computer | <https://archive.org/details/Lisa_Hardware_Reference_Manual_1983-05-31_Apple> |
+| INSIDEMAC2 | Inside Macintosh, Volume II | 1984 | Apple Computer | <https://bitsavers.trailing-edge.com/pdf/apple/mac/> |
 | INSIDEMAC3 | Inside Macintosh, Volume III | 1985 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_III_1985.pdf> |
 | INSIDEMAC4 | Inside Macintosh, Volume IV | 1986 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_IV_1986.pdf> |
 | INSIDEMAC5 | Inside Macintosh, Volume V | 1986 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_V_1986.pdf> |

@@ -7,6 +7,7 @@ using Retrocore.Cpu.I8080;
 using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
+using Retrocore.Media.Trs80;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;

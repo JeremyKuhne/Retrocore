@@ -23,6 +23,18 @@ IN_SYSTEM = $0400
 ;; For a memory call that makes a block, clears the block.
 CLEAR = $0200
 
+;; For a File Manager's or a driver's call, doesn't wait until it is done.
+;; Also: ASYNC (INSIDEMAC2)
+ASYNCHRONOUS = $0400
+
+;; For <Traps::CmpString>, takes letters with marks, such as accents, as those without.
+;; Also: MARKS (INSIDEMAC3)
+IGNORE_MARKS = $0200
+
+;; For <Traps::CmpString>, takes small letters as other ones than the capitals.
+;; Also: CASE (INSIDEMAC3)
+MATCH_CASE = $0400
+
 ;; The trap words. One from $A800 calls the Toolbox, which takes its parameters on the stack. One below calls the
 ;; Operating System, which takes them in registers; the dispatcher keeps A0 for the caller unless the word has $0100.
 .scope Traps
@@ -66,6 +78,12 @@ Eject = $A017
 ;; Makes a heap zone.
 InitZone = $A019
 
+;; Gives a block back that isn't to move.
+DisposPtr = $A01F
+
+;; Changes the size of a block that isn't to move.
+SetPtrSize = $A020
+
 ;; Frees a relocatable block, by its handle.
 DisposHandle = $A023
 
@@ -80,6 +98,9 @@ PostEvent = $A02F
 
 ;; Takes an event from the event queue.
 GetOSEvent = $A031
+
+;; Puts a volume offline: its files stay open, but the disk is no longer in a drive to the File Manager.
+Offline = $A035
 
 ;; Waits a number of ticks.
 Delay = $A03B
@@ -101,6 +122,9 @@ PurgeMem = $A04D
 
 ;; Goes over the drivers in RAM again, after a heap has been made afresh.
 RDrvrInstall = $A04F
+
+;; Compares two strings for their order.
+RelString = $A050
 
 ;; Sets where the application's heap starts, after the system's.
 SetAppBase = $A057
@@ -125,6 +149,9 @@ HGetVInfo = $A207
 
 ;; Makes a directory a working directory: <HFSDispatch> with 1 in D0.
 OpenWD = $A260
+
+;; Calls the SCSI Manager's routines, by a number on the stack: a <ScsiCall>.
+SCSIDispatch = $A815
 
 ;; Sets the cursor's image.
 SetCursor = $A851

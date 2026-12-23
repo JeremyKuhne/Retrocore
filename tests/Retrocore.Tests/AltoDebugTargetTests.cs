@@ -225,6 +225,47 @@ public class AltoDebugTargetTests
     }
 
     /// <summary>
+    ///  The launch fits the Ethernet board only when it asks for it, with the address it gives or a random one.
+    /// </summary>
+    [TestMethod]
+    public void LaunchFitsTheEthernet()
+    {
+        using (AltoDebugTarget without = AltoDebugTarget.Launch([]))
+        {
+            without.Machine.Ethernet.Should().BeNull();
+            without.Hardware().Single(row => row.Id == "ethernet").Value.Should().Be("None");
+        }
+
+        using (AltoDebugTarget target =
+            AltoDebugTarget.Launch(new() { ["ethernet"] = "computer", ["hostAddress"] = 42 }))
+        {
+            AltoEthernet board = AltoTestEther.Board(target.Machine);
+            board.HostAddress.Should().Be(42);
+            board.Ether.Should().NotBeNull();
+            target.Hardware().Single(row => row.Id == "ethernet").Value.Should().Be("Host 42 (52B)");
+        }
+
+        using (AltoDebugTarget target = AltoDebugTarget.Launch(new() { ["ethernet"] = "computer" }))
+        {
+            AltoTestEther.Board(target.Machine).HostAddress.Should().BeInRange(1, 254);
+        }
+
+        // A machine that is off has the board, and doesn't open the network.
+        JsonObject off = new() { ["machine"] = "alto", ["ethernet"] = "computer" };
+        using (AltoDebugTarget target = (AltoDebugTarget)OffMachine.Build(off))
+        {
+            AltoTestEther.Board(target.Machine).Ether.Should().BeNull();
+            OffMachine.Off(target.Hardware(), off).Single(row => row.Id == "ethernet").Value
+                .Should().Contain("random");
+        }
+
+        Action unknown = () => AltoDebugTarget.Launch(new() { ["ethernet"] = "token ring" });
+        unknown.Should().Throw<ArgumentException>().WithMessage("*token ring*");
+        Action address = () => AltoDebugTarget.Launch(new() { ["ethernet"] = "computer", ["hostAddress"] = 255 });
+        address.Should().Throw<ArgumentException>().WithMessage("*255*");
+    }
+
+    /// <summary>
     ///  The launch's drives are the model it names, or the one its packs are for; the other model's pack is refused.
     /// </summary>
     [TestMethod]

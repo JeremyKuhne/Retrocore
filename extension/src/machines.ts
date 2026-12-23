@@ -423,6 +423,17 @@ const altoControlStore: MachineChoice = {
     default: "2kRom"
 };
 
+const altoEthernet: MachineChoice = {
+    option: "ethernet",
+    label: "Ethernet",
+    values: [
+        { label: "None", detail: "No Ethernet board", value: "none" },
+        { label: "This computer", detail: "Reaches the other Altos running on this computer", value: "computer" },
+        { label: "Local network", detail: "Reaches the network's Altos set to this, and ContrAlto's", value: "network" }
+    ],
+    default: "none"
+};
+
 const macPlusRam: MachineChoice = {
     option: "ramKilobytes",
     label: "Memory",
@@ -1990,7 +2001,7 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         programs: false,
-        choices: [altoDrives, altoControlStore]
+        choices: [altoDrives, altoControlStore, altoEthernet]
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
     // cache's ti99-roms/extract), else the SDK's build of them. A cartridge, a standard, paged or Mini Memory .rpk or a

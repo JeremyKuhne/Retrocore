@@ -368,11 +368,15 @@ internal sealed partial class CocoDebugTarget
         // The disk controller's and the RS-232 Pak's ROMs, whichever CTS selects, then or later in a Multi-Pak: a
         // statement applies only while memory holds its bytes. A CoCo 3 runs a copy of Disk BASIC in RAM.
         source = Path.Join(sdk, "DiskBasic.asm");
-        if (_machine.Bus.DiskController is { } controller
-            && CocoSdkModules.DiskVersionOf(controller.Rom.Bytes) is { } disk
-            && File.Exists(source))
+        if (_machine.Bus.DiskController is { } controller && File.Exists(source))
         {
-            debug.Add(new SourceMapModule(CocoSdkModules.AssembleDiskBasic(source, disk), coco3 ? null : CocoMemoryArea.Cartridge));
+            int? disk = CocoSdkModules.DiskVersionOf(controller.Rom.Bytes);
+            CocoModel maker = disk is null ? _machine.Model : CocoModel.Coco2;
+            if (disk is not null || maker == CocoModel.Cp400)
+            {
+                Assembler.AssemblyResult diskBasic = CocoSdkModules.AssembleDiskBasic(source, disk ?? 11, maker);
+                debug.Add(new SourceMapModule(diskBasic, coco3 ? null : CocoMemoryArea.Cartridge));
+            }
         }
 
         // The pak's ROM maps to its source when it is the ROM the source builds.

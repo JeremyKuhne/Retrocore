@@ -109,20 +109,19 @@ internal static class CocoTestRoms
         ?? Path.Join(ExternalTestData.Root, "coco-clone-roms", "extract");
 
     /// <summary>
-    ///  Gets the Disk BASIC a clone runs: its maker's own dump, or Tandy's 1.1 where it has none. Ends the test as
-    ///  inconclusive when the CP 400's or CD-6809's is not there.
+    ///  Gets the Disk BASIC a clone runs: its maker's own, or Tandy's 1.1 where it has none. Without its dump, the CP
+    ///  450's is built from its source, and the CD-6809's, which has none, ends the test as inconclusive.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The 8 KB ROM.</returns>
     internal static byte[] CloneDiskBasic(CocoModel model)
     {
         if (CocoRoms.LoadCloneDiskBasic(model, CloneDumps) is { } rom) { return rom; }
-        if (model is CocoModel.Cp400 or CocoModel.Cd6809)
-        {
-            Assert.Inconclusive($"The {model}'s Disk BASIC has no source yet.");
-        }
-
-        return DiskBasic();
+        if (model == CocoModel.Cd6809) { Assert.Inconclusive("The CD-6809's Disk BASIC has no source."); }
+        string path = Path.Join(SourceDirectory, "DiskBasic.asm");
+        return model == CocoModel.Cp400
+            ? CocoSdkModules.AssembleDiskBasic(path, 11, model).Sections[0].Bytes.ToArray()
+            : DiskBasic();
     }
 
     private static TRom DragonDump<TRom>(Func<string, TRom> load) => Dump("RETROCORE_DRAGON_ROMS", "dragon-roms", load);

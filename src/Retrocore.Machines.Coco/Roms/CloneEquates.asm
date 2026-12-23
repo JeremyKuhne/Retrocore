@@ -1,14 +1,15 @@
 ;; TRS-80 COLOR COMPUTER CLONE EQUATES: WHOSE ROM A BUILD MAKES
 ;;
 ;; The Brazilian and Mexican makers of Color Computers of their own took Tandy's ROMs, changed the messages, and
-;; mended or added a few instructions. ColorBasic.asm, ExtendedBasic.asm and Coco3.asm include this file and build
-;; each maker's ROM where CLONE names it, from the version it was made from.
+;; mended or added a few instructions. ColorBasic.asm, ExtendedBasic.asm, DiskBasic.asm and Coco3.asm include
+;; this file and build each maker's ROM where CLONE names it, from the version it was made from.
 ;;
 ;; Maintained by hand. CocoRomSourceTests check that each clone's ROMs assemble byte-identically.
 
 ;; Tandy's own ROMs, the default.
 CLONE_NONE = 0
-;; Prológica's CP 400, from Brazil: Color BASIC 1.1 and Extended BASIC 1.1.
+;; Prológica's CP 400, from Brazil: Color BASIC 1.1 and Extended BASIC 1.1, and its CP 450 controller's Disk BASIC,
+;; from 1.1, with Cp450.asm.
 CLONE_CP400 = 1
 ;; Dynacom's MX-1600, from Brazil: Color BASIC 1.2 and Extended BASIC 1.1.
 CLONE_MX1600 = 2

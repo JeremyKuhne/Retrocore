@@ -43,17 +43,19 @@ internal sealed partial class CocoDebugTarget
             () => CocoSdkModules.BuildClone(sdk, model));
     }
 
-    // The Disk BASIC of the clone maker's own controller, or null for Tandy's when there is none or no dump of it. As a
-    // cartridge's, it is looked for whichever ROMs the machine runs.
-    private static byte[]? CloneDiskBasic(JsonObject args, CocoModel model)
+    // The Disk BASIC of the clone maker's own controller, or null for Tandy's when there is none, or for Codimex's no
+    // dump of it: the CP 450's is built without one. As a cartridge's, a dump is looked for whichever ROMs the machine
+    // runs.
+    private static byte[]? CloneDiskBasic(JsonObject args, CocoModel model, string sdk)
     {
         string? folder = LaunchRoms.Folder(args, CloneRomVariable, CloneRomFolder);
         bool named = Named(args, CloneRomVariable);
-        return CartridgeDump(
+        byte[]? dump = CartridgeDump(
             folder,
             named,
             dumps => CocoRoms.LoadCloneDiskBasic(model, dumps),
             DiskBasicSize,
             "The disk controller's dump");
+        return dump is null && model == CocoModel.Cp400 ? DiskBasicRom(sdk, 11, model) : dump;
     }
 }

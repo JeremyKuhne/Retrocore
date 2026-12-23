@@ -3,8 +3,8 @@
 ;;
 ;; <FindFont> looks for a <FontFamily> first, which names a font for each size and style, and without one for a 'FONT'
 ;; resource by the font's number and the size. If the size isn't there, QuickDraw scales another one: twice as large,
-;; half as large, or the nearest. With <FScaleDisable>, it is scaled only by a power of 2 or three quarters of one, and
-;; the widths and the heights make up for the rest.
+;; half as large, or the nearest. With <FScaleDisable>, it is scaled only by a power of 2, or three quarters of such a
+;; power, and the widths and the heights make up for the rest.
 
 ;; Finds the font that fits a request best, loads it, and works out how to scale it.
 ;; In: a3 = the <FontRequest>, FontDeviceTable = what the device needs, LastFontAnswer = the style that was asked for,

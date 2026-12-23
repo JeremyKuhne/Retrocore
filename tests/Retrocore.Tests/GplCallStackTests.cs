@@ -124,6 +124,9 @@ public sealed class GplCallStackTests
         Store(Empty + 2, 0x6010);
         _calls.Complete(At(0x2000, Empty), At(0x2003, Empty + 2), Branch);
         _calls.Depth().Should().Be(0);
+        Store(Empty + 4, 0x2005);
+        _calls.Complete(At(0x2003, Empty + 2), At(0x2004, Empty + 4), Store8);
+        _calls.Depth().Should().Be(0, "GPL only raised the stack pointer to an old word");
         Store(Empty + 4, 0x2006);
         _calls.Complete(At(0x2003, Empty + 2), At(0x3000, Empty + 4), Call);
         _calls.Depth().Should().Be(1);

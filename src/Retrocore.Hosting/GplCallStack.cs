@@ -14,7 +14,7 @@ namespace Retrocore.Hosting;
 ///   (GPL Programmer's Guide §4.2). <c>FETCH</c> steps the address past the byte it reads, so the return address is
 ///   read from the stack when it is asked for. <c>PARSE</c> has the console ROM evaluate an expression, whose parts
 ///   may be GPL's to evaluate; it stores its operand's address with the first bit set, and the console ROM goes back
-///   to the instruction after it once the expression ends, at a <c>CONT</c>.
+///   to the instruction after it once the expression ends, at a <c>CONT</c> or <c>RTNB</c>.
 ///  </para>
 ///  <para>
 ///   The stack is looked at where the interpreter fetches an instruction, so what the console ROM puts there and takes
@@ -102,7 +102,7 @@ internal sealed class GplCallStack : IDebugCallStack
         }
 
         int slot = before.StackPointer + 2;
-        if (after.StackPointer < slot) { return; }
+        if (after.StackPointer < slot || opcode >= FirstWithOperands) { return; }
         ushort stored = Word(slot);
         bool parse = opcode == ParseOpcode && stored == (ushort)(before.ProgramCounter + 1 + ParseMark);
         if (!parse && stored - (int)before.ProgramCounter is < 1 or > LongestInstruction) { return; }

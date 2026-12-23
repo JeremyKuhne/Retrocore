@@ -154,7 +154,7 @@ public abstract class S100Cassette : ITapeDrive, IMediumSlot
     public IMedium? Unmount() => Eject();
 
     /// <summary>
-    ///  Gets whether a tape that is in moves, as it always does without a reason to stop.
+    ///  Gets whether the tape in the recorder moves, which it does unless the interface stops it.
     /// </summary>
     protected virtual bool Turns => true;
 

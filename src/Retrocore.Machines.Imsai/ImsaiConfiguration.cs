@@ -47,7 +47,7 @@ public sealed class ImsaiConfiguration
 
     /// <summary>
     ///  Gets or sets whether the PIC-8 priority interrupt and clock board is there. Without it nothing
-    ///  interrupts the CPU, as no board is wired to the CPU itself.
+    ///  interrupts the CPU: a RAM 4A jumpered to the bus's PINT line, pin 73, is not emulated.
     /// </summary>
     public bool PriorityInterrupts { get; set; }
 

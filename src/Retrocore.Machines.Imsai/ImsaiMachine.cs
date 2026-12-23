@@ -19,8 +19,8 @@ namespace Retrocore.Machines.Imsai;
 ///   It has no ROM: programs arrive through the front panel, the serial port or a disk. At power-on and after RESET it
 ///   is stopped at address 0 until RUN, as machines with IMSAI's Rev. 4 front panel modification (March 1977) are;
 ///   <see cref="FrontPanel"/>'s <see cref="S100FrontPanel.Run"/> starts it. The SIO 2's interrupts go to the bus's
-///   vectored lines, as the memory boards' do, and only the PIC-8 takes those to the CPU: a RAM 4A
-///   can be wired to the CPU itself in a machine without one, which this does not have.
+///   vectored lines, as the memory boards' do, and only the PIC-8 takes those to the CPU. A RAM 4A's
+///   jumper to the CPU's own line, PINT, for a machine without a PIC-8, is not emulated.
 ///  </para>
 /// </remarks>
 public sealed class ImsaiMachine

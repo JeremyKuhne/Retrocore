@@ -18,8 +18,9 @@ namespace Retrocore.Machines.Imsai;
 ///   between one byte and a late next one are not kept.
 ///  </para>
 ///  <para>
-///   While the read or the write circuit is on, the ready signal comes after 8 bits, or by bits after each one, and the last 8 bits read are in the data port. Using the data port ends the signal and starts the count
-///   again, so a program finds the sync byte by bits and then reads bytes from there.
+///   While the read or the write circuit is on, the ready signal comes after 8 bits, or by bits after each one,
+///   and the last 8 bits read are in the data port. Using the data port ends the signal and starts the count again, so a
+///   program finds the sync byte by bits and then reads bytes from there.
 ///  </para>
 ///  <para>
 ///   The board has no motor control. The recorder's operator is taken to press PLAY as a program turns the read circuit

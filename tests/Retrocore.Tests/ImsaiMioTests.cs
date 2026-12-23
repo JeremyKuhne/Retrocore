@@ -11,9 +11,9 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The IMSAI's MIO board, checked against its manual: the control port's bits (its table 3 and 4, and figure
-///  9's jumpers), and the write and read procedures of its
-///  test programs, with the board at port $40 as they have it. And the LIF printer's port.
+///  The IMSAI's MIO board, checked against its manual: the control port's bits (its tables 3 and 4, and
+///  figure 9's jumpers), and the write and read procedures of its test programs, with the board at port $40 as they have
+///  it. And the LIF printer's port.
 /// </summary>
 [TestClass]
 public class ImsaiMioTests

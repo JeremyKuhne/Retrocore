@@ -24,8 +24,9 @@ Every other port that chooses no part of the SIO 2 reads `$FF` and ignores write
 
 **CPU.** The 8080 of the MPU-A runs at 2 MHz, with each machine cycle's bus access on the state the chip makes it
 ([`Retrocore.Cpu.I8080`](../src/Retrocore.Cpu.I8080)). The IMSAI has no ROM: a program arrives through the front panel,
-the serial port or a disk. Nothing here interrupts the CPU without a [PIC-8](#the-other-boards), as the
-boards' interrupts go to the bus's vectored lines; a RAM 4A wired to the CPU itself is not emulated.
+the serial port or a disk. Nothing here interrupts the CPU without a [PIC-8](#the-other-boards), as the boards'
+interrupts go to the bus's vectored lines. A RAM 4A's jumper to the CPU's own interrupt line, PINT (pin 73), is not
+emulated.
 
 **SIO 2.** Each channel is an Intel 8251 ([`Usart8251`](../src/Retrocore.Machines.Chips/Usart8251.cs)), which needs a
 mode and then a command written to its status port before it works: `$4E` (16 clocks a bit, 8 bits, 1 stop bit) and

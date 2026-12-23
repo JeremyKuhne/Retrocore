@@ -112,7 +112,7 @@ public class ImsaiFloppyTests
     }
 
     /// <summary>
-    ///  FORMAT TRACK writes 26 sectors of zeros in one turn, on a track that had them or that had nothing.
+    ///  FORMAT TRACK writes 26 sectors of zeros, on a track that had them or that had nothing.
     /// </summary>
     /// <param name="blank">Whether the track has nothing.</param>
     [TestMethod]
@@ -316,7 +316,7 @@ public class ImsaiFloppyTests
 
     /// <summary>
     ///  With a disk in drive 0, a reset puts a jump and a loader in the computer's memory. A stopped computer takes at
-    ///  most a byte each time the front panel gives it a cycle, and the 35 bytes take 34 presses of EXAMINE. RUN then
+    ///  most a byte each time the front panel gives it a cycle, and the loader takes 34 presses of EXAMINE. RUN then
     ///  loads track 0, sector 1 and starts it.
     /// </summary>
     [TestMethod]
@@ -348,8 +348,7 @@ public class ImsaiFloppyTests
     }
 
     /// <summary>
-    ///  A boot sector that can't be read shows its error in the PROGRAMMED OUTPUT lights, a light for each 0 bit, and is
-    ///  tried again.
+    ///  A boot sector that can't be read shows its error in the PROGRAMMED OUTPUT lights, a light for each 0 bit.
     /// </summary>
     [TestMethod]
     public void ABadBootSectorShowsItsError()

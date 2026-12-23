@@ -10,7 +10,7 @@ using Retrocore.Media.Trs80;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Puts TRS-80, Color Computer, Kaypro, Coleco Adam, TI-99/4A and Atari ST disk images in their drives, recording where
+///  Puts TRS-80, Color Computer, Kaypro, Coleco Adam, TI-99/4A, Atari ST and IMSAI disk images in their drives, recording where
 ///  each came from so it saves back.
 /// </summary>
 internal static class FloppyMedia

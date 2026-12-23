@@ -7,8 +7,8 @@
 ;; another track's number has the head find track 0 and come back. The interrupt is left on, so a drive that stops being
 ;; ready ends the command, unless a field with another track's number came first, as <Interrupt> says.
 ;;
-;; A try after an ID field that didn't check can't succeed: the CRC it is compared with is gone, as the call of
-;; <CountTry> put its return address there.
+;; A try after an ID field that didn't check fails too: the CRC it is compared with is gone, as the call of <CountTry>
+;; put its return address there.
 ;; Also: SYNC (FDS77)
 .proc FindSector
     call IdCrc
@@ -251,7 +251,7 @@
     dcr b
     jnz WaitWriteStart
 
-    ; Synchronizes for 45 us on the zeros before the mark.
+    ; Synchronizes for 44.5 us on the zeros before the mark.
     mvi a,SYNCHRONIZE
     sta DiskControl
     sub a

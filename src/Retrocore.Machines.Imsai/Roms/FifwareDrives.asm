@@ -43,8 +43,9 @@
 ;; Selects the drive <Next> took and sees if it is ready. One that is, and is marked <TRACK_UNKNOWN>, has its head moved
 ;; to track 0 first. One that isn't is marked, as its disk may be changed.
 ;; In: HL = the drive's byte
-;; Out: zero = set when the drive is ready, and <CurrentDrive> has its select bit
-;; Keeps: B, H, L
+;; Out: zero = set when the drive is ready, but clear when its head doesn't leave track 0; <CurrentDrive> has the select
+;;   bit of a drive that is ready, with either
+;; Keeps: B, C, E, H, L
 ;; Also: DRDY (FDS77)
 .proc Test
     mvi a,1
@@ -204,7 +205,7 @@
     ret
 .endproc
 
-;; Waits 1 ms, 2,000 states of the 2 MHz clock.
+;; Waits about 1 ms, 1,999 states of the 2 MHz clock with the call.
 ;; Keeps: B, C, D, E, H, L
 ;; Also: MLDL (FDS77)
 .proc Delay1Ms

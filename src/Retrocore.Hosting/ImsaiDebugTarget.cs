@@ -21,7 +21,7 @@ namespace Retrocore.Hosting;
 ///   a program reads), <c>baudRate</c> (the SIO 2's, default 9600) and <c>upperCase</c>.
 ///  </para>
 ///  <para>
-///   The FIF, with four drives, is fitted when a launch gives <c>disks</c> or sets <c>diskController</c>. Its firmware is
+///   The FIF, with four drives, is fitted when a launch gives <c>disks</c> or <c>floppyFirmware</c>, or sets <c>diskController</c>. Its firmware is
 ///   the SDK's build of <c>Fifware.asm</c>, from <c>sdkRoms</c> or the SDK's folder, or the 2 KB file
 ///   <c>floppyFirmware</c> names. With a disk in drive 0, the launch and each reset press EXAMINE until the firmware has
 ///   put its loader in memory, and the machine then starts at 0, whose jump goes to the loader.
@@ -367,6 +367,8 @@ internal sealed partial class ImsaiDebugTarget
     {
         if (Drives is [{ Disk: not null }, ..])
         {
+            // The RAM may still have the last loader's jump, which would end the presses before the first.
+            _machine.Bus.Write(1, 0);
             _machine.Run(LoaderWait);
             ushort switches = _machine.FrontPanel.Switches;
             _machine.FrontPanel.Switches = 0;

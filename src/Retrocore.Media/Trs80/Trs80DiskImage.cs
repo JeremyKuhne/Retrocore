@@ -148,8 +148,8 @@ public static class Trs80DiskImage
         };
 
     /// <summary>
-    ///  Reads an IMSAI's 8-inch disk image: IMD by its signature or extension, Teledisk by its signature, DMK by its
-    ///  extension, and the disk's sectors (<see cref="Ibm3740Format"/>) otherwise, as a <c>.dsk</c> file is.
+    ///  Reads an IMSAI's 8-inch disk image: IMD and DMK by their extensions, a file of the length of a disk's sectors
+    ///  (<see cref="Ibm3740Format"/>) as those, and then IMD and Teledisk by their signatures.
     /// </summary>
     /// <param name="image">The file's bytes.</param>
     /// <param name="extension">The file's extension, such as <c>.dsk</c>.</param>

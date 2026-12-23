@@ -86,10 +86,23 @@ public sealed class ImsaiFloppyDrive : IDiskDrive, IMediumSlot
     };
 
     /// <inheritdoc/>
-    public MediaState? Media => _disk is null ? null : new(_label, _format, _disk.IsWriteProtected, _disk.IsDirty);
+    public MediaState? Media => _disk is null ? null : new(_label, _format, _disk.IsWriteProtected, _disk.IsDirty || _written);
 
     /// <inheritdoc/>
-    public IMedium? Medium => _disk;
+    /// <remarks>
+    ///  <para>
+    ///   The disk has what the controller has written so far, also in the middle of a sector, so that a host that looks
+    ///   at it before taking it out sees that it changed.
+    ///  </para>
+    /// </remarks>
+    public IMedium? Medium
+    {
+        get
+        {
+            Flush();
+            return _disk;
+        }
+    }
 
     /// <inheritdoc/>
     public int MountGeneration { get; private set; } = MountGenerations.Next();
@@ -193,7 +206,8 @@ public sealed class ImsaiFloppyDrive : IDiskDrive, IMediumSlot
     }
 
     /// <summary>
-    ///  Puts what the controller wrote on the track into the disk's sectors, as the controller stops writing.
+    ///  Puts what the controller wrote on the track into the disk's sectors, as the controller stops writing or a
+    ///  host looks at the disk. A write that goes on after it goes on in the same cells.
     /// </summary>
     internal void Flush()
     {

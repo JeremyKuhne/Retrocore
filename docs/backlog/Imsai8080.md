@@ -195,7 +195,7 @@ RESET clears both latches. A selected drive that is not ready interrupts the IFM
   the state after T3 otherwise, and finishes T4 and T5 meanwhile. After HOLD it resumes with the next machine cycle [11
   p. 2-13]. A halted 8080 acknowledges too.
 - **A stopped computer** has READY low, so it acknowledges nothing, and each machine cycle the panel lets through frees
-  at most one DMA byte. On the emulator the 35 bytes take 34 presses of EXAMINE (`ImsaiFloppyTests.BootsADisk`), and
+  at most one DMA byte. On the emulator the loader takes 34 presses of EXAMINE (`ImsaiFloppyTests.BootsADisk`), and
   one before RUN is enough, too. After RUN the computer loops on that jump while the loader is written behind it, until
   the firmware changes the jump's low byte [2, listing `$0015`-`$0033`].
 

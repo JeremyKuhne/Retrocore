@@ -161,7 +161,8 @@ DefaultPointers:
 
 ;; Waits for a command, forever.
 ;;
-;; While the head is down, counts the index pulses and raises it at the second, so that a command that comes soon after
+;; While the head is down, counts the index pulses and raises it at the second, the first of which
+;; may have come during the last command, so that a command that comes soon after
 ;; another finds it down. While it is up, tests the drives in turn, so that a disk put in is ready when a command comes.
 ;; Also: SCLP (FDS77)
 .proc Scan

@@ -132,6 +132,27 @@ public class I8080CoreTests
     }
 
     /// <summary>
+    ///  HOLD that comes with the interrupt that ends a halt waits for the acknowledge's T2, as in any machine cycle.
+    /// </summary>
+    [TestMethod]
+    public void HoldWithTheInterruptThatEndsAHaltWaitsForTheAcknowledge()
+    {
+        // EI / HLT.
+        (I8080Processor<Z80TestBus> cpu, _) = Create(I8080Variant.I8080, [0xFB, 0x76]);
+        cpu.Registers = cpu.Registers with { SP = 0x8000 };
+        while (cpu.Status != ProcessorExecutionStatus.Waiting) { cpu.StepCycle(); }
+        cpu.Signals = I8080Signals.Hold | I8080Signals.InterruptRequest;
+        string actual = "";
+        for (int state = 0; state < 7; state++)
+        {
+            cpu.StepCycle();
+            actual += cpu.IsHolding ? 'H' : cpu.IsBusReleased ? 'b' : '.';
+        }
+
+        actual.Should().Be("..bbbHH");
+    }
+
+    /// <summary>
     ///  HOLD only puts states between machine cycles: whenever it comes, a program makes the same bus accesses and
     ///  ends with the same registers, and each instruction still ends where it does.
     /// </summary>

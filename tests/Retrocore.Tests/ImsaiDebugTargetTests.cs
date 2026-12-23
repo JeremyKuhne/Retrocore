@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Imsai;
 using Retrocore.Media.Floppy;
 using System.Text.Json.Nodes;
@@ -112,8 +113,8 @@ public sealed class ImsaiDebugTargetTests
     }
 
     /// <summary>
-    ///  A program launched with a disk in drive 0 runs in place of the loader, and a reset stops at 0 before the loader's
-    ///  jump.
+    ///  A program launched with a disk in drive 0 runs in place of the loader, and a reset stops at 0 and then boots the
+    ///  disk, though the program wrote over the loader.
     /// </summary>
     [TestMethod]
     public void AProgramRunsWithADiskInDrive0()
@@ -122,8 +123,8 @@ public sealed class ImsaiDebugTargetTests
         File.WriteAllBytes(path, BootImage());
         string program = Path.Join(_folder, "loop.bin");
 
-        // MVI A,$3C / STA $5000 / JMP to itself.
-        File.WriteAllBytes(program, [0x3E, 0x3C, 0x32, 0x00, 0x50, 0xC3, 0x05, 0x01]);
+        // MVI A,$76 / STA $0087, a HLT, / JMP to itself.
+        File.WriteAllBytes(program, [0x3E, 0x76, 0x32, 0x87, 0x00, 0xC3, 0x05, 0x01]);
         using DapTestClient client = new();
         client.Request("initialize", []);
         client.Request("launch", new JsonObject
@@ -146,8 +147,8 @@ public sealed class ImsaiDebugTargetTests
         Address(client).Should().Be("0x0100");
         client.Request("continue", new JsonObject { ["threadId"] = 1 });
         client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
-        client.Request("readMemory", new JsonObject { ["memoryReference"] = "0x5000", ["count"] = 1 })
-            .String("data").Should().Be(Convert.ToBase64String([0x3C]));
+        client.Request("readMemory", new JsonObject { ["memoryReference"] = "0x0087", ["count"] = 1 })
+            .String("data").Should().Be(Convert.ToBase64String([0x76]));
 
         client.Request("retro/reset", []);
         client.Request("continue", new JsonObject { ["threadId"] = 1 });
@@ -155,6 +156,48 @@ public sealed class ImsaiDebugTargetTests
         Address(client).Should().Be("0x0000");
         client.Request("readMemory", new JsonObject { ["memoryReference"] = "0x0000", ["count"] = 3 })
             .String("data").Should().Be(Convert.ToBase64String([0xC3, 0x87, 0x00]));
+
+        // The boot sector's second instruction.
+        client.Request("setInstructionBreakpoints", new JsonObject
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0002" })
+        });
+
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+        Address(client).Should().Be("0x0002");
+    }
+
+    /// <summary>
+    ///  A host that looks at a disk in the middle of a write sees that it changed, and the write goes on.
+    /// </summary>
+    [TestMethod]
+    public void ADiskInMidWriteHasChanged()
+    {
+        string path = Path.Join(_folder, "work.dsk");
+        File.WriteAllBytes(path, BootImage());
+        using ImsaiDebugTarget target = Launch(null, path);
+        ImsaiFloppyDrive drive = target.Drives[1];
+        target.Load(0x9000, [.. Enumerable.Repeat((byte)0x5C, 128)]);
+        target.Load(0x2000, [0x12, 0, 0, 1, 1, 0x00, 0x90]);
+
+        // OUT $FD with 2, then a loop.
+        target.Load(0x0100, [0x3E, 0x02, 0xD3, 0xFD, 0xC3, 0x04, 0x01]);
+        target.ProgramCounter = 0x0100;
+        for (int run = 0; run < 40_000 && drive.Activity != DeviceActivity.Writing; run++)
+        {
+            target.RunCycles(100);
+        }
+
+        target.RunCycles(4_000);
+        drive.Activity.Should().Be(DeviceActivity.Writing);
+        (drive.Media?.Changed).Should().Be(expected: true);
+        (drive.Medium?.IsDirty).Should().Be(expected: true);
+        target.RunCycles(100_000);
+        target.Peek(0x2001).Should().Be(1);
+        FloppySector sector = drive.Disk.Should().NotBeNull().And.Subject.As<FloppyDisk>().Track(1, side: 0)[0];
+        sector.Data.ToArray().Should().Equal(Enumerable.Repeat((byte)0x5C, 128));
+        sector.CrcError.Should().BeFalse();
     }
 
     /// <summary>

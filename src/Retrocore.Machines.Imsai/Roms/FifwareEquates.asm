@@ -158,7 +158,8 @@ OTHER_TRACK = $60
 ;; The command is done.
 SUCCESS = $01
 
-;; The drive became not ready during the command, or its head doesn't leave track 0.
+;; The drive became not ready during the command, or failed <Drives::Test> after an ID field with another track's
+;; number.
 DRIVE_FAILED = $91
 
 ;; The last try found an ID field with another track's number.
@@ -167,7 +168,7 @@ WRONG_TRACK = $92
 ;; The last try counted three index pulses without finding the sector. The first may have come before the try.
 NO_SECTOR = $93
 
-;; The sector's ID field has a bad CRC.
+;; The sector's ID field has a bad CRC, or one before it on the same command failed its check, as <FindSector> says.
 ID_CRC = $94
 
 ;; The sector's ID field doesn't have its zeros where it should.
@@ -179,7 +180,8 @@ DATA_CRC = $96
 ;; The sector is deleted.
 DELETED = $97
 
-;; The drive isn't ready. One more is a disk that the drive protects, and two more one that <PROTECTED> does.
+;; The drive isn't ready, or its head doesn't leave track 0 as it is restored. One more is a disk that the drive
+;; protects, and two more one that <PROTECTED> does.
 NOT_READY = $A1
 
 ;; The string's status isn't 0. Those after it are a string without a drive, with more than one, with a bad command,
@@ -235,7 +237,8 @@ Tries = TestingDrive + 1
 ;; Also: STPT (FDS77)
 StatusAddress = Tries + 1
 
-;; Whether the head is down: 0 for up, <HEAD_DOWN>, or that plus the index pulses since.
+;; Whether the head is down: 0 for up, <HEAD_DOWN>, or that plus the index pulses since. The
+;; first may be one that the command saw and left, as <FORMAT_TRACK> and <READ_RAW> do.
 ;; Also: HDFL (FDS77)
 HeadState = StatusAddress + 2
 
@@ -271,7 +274,7 @@ PROTECTED = $80
 ;; Also: TDRV (FDS77)
 NextDrive = Drive3Track + 1
 
-;; The select bit of the drive that is ready and selected.
+;; The select bit of the drive last found ready.
 ;; Also: SDRV (FDS77)
 CurrentDrive = NextDrive + 1
 

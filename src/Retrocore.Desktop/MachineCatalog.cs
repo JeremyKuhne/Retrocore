@@ -735,6 +735,14 @@ internal static class MachineCatalog
         new("imsai", "IMSAI 8080", "8080, a terminal on the SIO 2, the front panel, FIF 8-inch disks and 64 KB",
             Options(("machine", "imsai")),
             [
+                new("software", "Software",
+                [
+                    new("None", "none", "Empty RAM, or the disk in drive 0"),
+                    new("SCS-1", "scs1", "IMSAI's monitor, editor and assembler"),
+                    new("4K BASIC", "basic4k", "Type NEW first"),
+                    new("8K BASIC", "basic8k", "Type NEW first"),
+                    new("9K BASIC", "basic9k", "With a line editor and a cassette; type NEW first"),
+                ], "none"),
                 new("ramKilobytes", "Memory",
                 [
                     new("64 KB", 64),
@@ -1414,8 +1422,8 @@ internal static class MachineCatalog
     /// <returns>
     ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, a
     ///  TI-99/4A's P-Code card its memory expansion, a Macintosh's second disk its external drive and its third the
-    ///  upper one, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place, and an executable leaves
-    ///  an XL's or XE's built-in BASIC off.
+    ///  upper one, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place, an executable leaves an
+    ///  XL's or XE's built-in BASIC off, and an IMSAI's software turns caps lock on.
     /// </returns>
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {
@@ -1423,6 +1431,7 @@ internal static class MachineCatalog
         if (choice.Option == "diskController" && NamesDragonDos(configuration)) { return true; }
         if (choice.Option == "memoryExpansion" && HasPcodeCard(configuration)) { return true; }
         if (choice.Option == "externalDrive" && NamesDisks(configuration, 2)) { return true; }
+        if (choice.Option == "upperCase" && Text(configuration["software"]) is not (null or "none")) { return true; }
         if (choice.Option == "upperDrive" && NamesDisks(configuration, 3)) { return true; }
         if (choice.Option == "tridentDrives" && configuration["hardDisks"] is JsonArray packs) { return packs.Count; }
 

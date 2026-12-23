@@ -526,7 +526,8 @@ public class SdkDocumentationTests
     {
         string folder = Path.Join(s_inputs, "Imsai");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo("Fifware.asm", "VioCharacters.asm", "Viorom.asm");
+        string[] roots = ["Basic4K.asm", "Basic8K.asm", "CpmBios.asm", "CpmBoot.asm", "Fifware.asm", "Scs1.asm", "VioCharacters.asm", "Viorom.asm"];
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(roots);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
     }

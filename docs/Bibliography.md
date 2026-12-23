@@ -100,6 +100,10 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | SOLSM78 | Sol Systems Manual, 730000, fourth printing: the listing of SOLOS 1.3 in section IX | 1978 | Processor Technology | <https://archive.org/details/bitsavers_processorTystemsManualJan1978_29975518> |
 | SOLOSUM77 | SOLOS/CUTER User's Manual | 1977 | Software Technology | <https://archive.org/details/bitsavers_processorTCUTERUsersManual1977_2487434> |
 | FDS77 | IMSAI Floppy Disk System manual: the FIF firmware's listing, Rev. 3 of October 26, 1976, after page 4-15 | 1977 | IMSAI | <https://archive.org/details/imsai-floppy-disk-system-manual> |
+| SCS76 | IMSAI Self-Contained System, revision 2: its manual and its listing of October 6, 1976, in the IMSAI 8080 user manual | 1976 | IMSAI | <https://archive.org/details/imsai-8080-user-manual> |
+| IMSB4K | IMSAI 4K BASIC's source, undated, as z80pack carries it, changed by Udo Munk in October 2008 for a terminal on the SIO 2 | 2008 | IMSAI | <https://github.com/udo-munk/z80pack/tree/91fd28eb> |
+| IMSB8K | IMSAI 8K and 9K BASIC's source, version 1.4 of May 19, 1977, from its manual, as z80pack carries it | 1977 | IMSAI | <https://github.com/udo-munk/z80pack/tree/91fd28eb> |
+| IMSCPM | BOOT.ASM and BIOS.ASM, IMSAI's source of CP/M 1.31's loader and BIOS, of December 1976, on its system disk and in its *CP/M System Alteration Guide* | 1976 | IMSAI | <https://github.com/udo-munk/z80pack/tree/91fd28eb> |
 | VIOFM77 | VIOFM1.ASM, IMSAI's source of the VIO-C's firmware, SMP/80.0 of June 1, 1977 | 1977 | IMSAI | <https://deramp.com/downloads/mfe_archive/010-S100%20Computers%20and%20Boards/00-Imsai/40-Imsai%20Software/VIO-C/D2/> |
 | VIOD77 | IMSAI VDP-80 manual, section III: the VIO-D, with the VIO Rev. 1's schematic of June 1977 and the character set in appendix 1 | 1977 | IMSAI | <https://deramp.com/downloads/mfe_archive/010-S100%20Computers%20and%20Boards/00-Imsai/10-Imsai%20S100%20Boards/Imsai%20VIO-D%20Video/> |
 | UNKN | Unclear where this originated: a name no listed document gives | | | |

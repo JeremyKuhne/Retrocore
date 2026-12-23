@@ -6,7 +6,7 @@ written in the maintained style from the start, from the published listing. The 
 Disk System* manual, which prints the listing after page 4-15.
 
 The manual is copyright 1976 and 1977 by IMSAI Manufacturing Corporation, and no license to copy the program was found.
-[The plan](../backlog/Imsai8080.md) that the owner had started has the firmware as an SDK source (its decision 7).
+The plan for the machine that the owner had started on 2026-12-22 has the firmware as an SDK source.
 
 ## Sources
 
@@ -28,6 +28,8 @@ The manual is copyright 1976 and 1977 by IMSAI Manufacturing Corporation, and no
   of their own, `FailAdding`, named for what they add to the error's code.
 - D4. Unreached bytes to the end of the EPROMs' 2 KB are `$FF`, as in the dump.
 - D5. Faults and oddities are documented, not fixed:
+  - the manual says both that the drives come up write enabled and that they come up protected: this firmware lets them be
+    written (`$0096`-`$00A1`);
   - the manual has command 11 delete a sector as 5 does, but the check of the string stops at 10 (`RunString`);
   - the manual says READ ALL gives each byte and then its clocks, but the clocks come first (`READ_RAW`);
   - the jump for stepping in lands a byte into a store, whose operand runs as two harmless instructions (`Seek`);

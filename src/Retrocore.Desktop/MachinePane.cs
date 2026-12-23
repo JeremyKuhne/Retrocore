@@ -36,8 +36,8 @@ internal sealed partial class MachinePane : ScrollViewer
     }.Themed(TextBlock.ForegroundProperty, Palette.Text);
 
     private readonly ViewTree _mediaTree = new() { Flat = true };
-    private readonly ViewTree _expansionTree = new();
-    private readonly ViewTree _builtInTree = new();
+    private readonly ViewTree _expansionTree = new() { Flat = true };
+    private readonly ViewTree _builtInTree = new() { Flat = true };
     private readonly ViewSection _mediaSection;
     private readonly ViewSection _expansions;
     private readonly ViewSection _builtIn;
@@ -66,7 +66,7 @@ internal sealed partial class MachinePane : ScrollViewer
             if (_builtIn.Open) { Refresh(); }
         };
 
-        _recent = new ViewSection("Recent", _recentTree, first: true);
+        _recent = new ViewSection("Recent", _recentTree);
         _starredSection = new ViewSection("Starred", _starredTree);
         _saved = new ViewSection("Saved", _savedTree);
         Library = LibraryView();

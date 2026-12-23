@@ -181,7 +181,7 @@ internal sealed partial class MachinePane
             Description = ExpansionCatalog.PlaceOf(row),
             Tooltip = HardwareTooltip(row),
             Icon = "circuit-board",
-            State = (row.Settings?.Length ?? 0) > 0 ? TreeState.Collapsed : TreeState.None,
+            State = (row.Settings?.Length ?? 0) > 0 ? TreeState.Expanded : TreeState.None,
             Inline = inline,
             Children = [.. (row.Settings ?? []).Select(setting => SwitchRow(row, setting))],
         };

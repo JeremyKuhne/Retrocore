@@ -41,8 +41,9 @@ internal sealed class ViewSection : StackPanel
     private readonly StackPanel _actions = new()
     {
         Orientation = Orientation.Horizontal,
-        Margin = new Thickness(0, 0, 8, 0)
+        Margin = new Thickness(0, 0, 5, 0),
     };
+
     private readonly TextBlock _message = new()
     {
         TextWrapping = TextWrapping.Wrap,
@@ -72,9 +73,8 @@ internal sealed class ViewSection : StackPanel
     /// </summary>
     /// <param name="title">Its title, such as <c>Machine</c>.</param>
     /// <param name="content">What it shows under its header.</param>
-    /// <param name="first">Whether it is the pane's first, which has no line above it.</param>
     /// <param name="open">Whether it starts open.</param>
-    internal ViewSection(string title, Control content, bool first = false, bool open = true)
+    internal ViewSection(string title, Control content, bool open = true)
     {
         _content = content;
         _badge.Child = _badgeText;
@@ -101,12 +101,7 @@ internal sealed class ViewSection : StackPanel
             Children = { caption, _hint, _badge },
         });
 
-        _header.Child = new Border
-        {
-            BorderThickness = new Thickness(0, first ? 0 : 1, 0, 0),
-            Child = row,
-        }.Themed(Border.BorderBrushProperty, Palette.Border);
-
+        _header.Child = row;
         AutomationProperties.SetName(_header, title);
         _header.PointerPressed += (_, e) =>
         {
@@ -152,6 +147,8 @@ internal sealed class ViewSection : StackPanel
         _header.PointerExited += (_, _) => PaintActions();
         _header.Themed(Border.BorderBrushProperty, Palette.Focus);
 
+        // Space, rather than a line, sets the sections apart.
+        Margin = new Thickness(0, 0, 0, 8);
         Children.Add(_header);
         Children.Add(_message);
         Children.Add(content);

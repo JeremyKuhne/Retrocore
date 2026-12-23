@@ -828,7 +828,7 @@ internal sealed class MainWindow : Window
             {
                 Children =
                 {
-                    new ViewSection("Appearance", appearance, first: true),
+                    new ViewSection("Appearance", appearance),
                     new ViewSection("Media", MediaSettings()) { IsVisible = _session.KeepsMachines },
                 }
             },

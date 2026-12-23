@@ -66,9 +66,9 @@ internal sealed class TreeRow : Border
         // The indent, then the chevron or the room for one.
         Panel twistie = new()
         {
-            Width = tree.Flat ? 4 : 16,
+            Width = tree.Flat ? 7 : 16,
             Height = 16,
-            Margin = new Thickness(ViewTree.Indent + (depth * (tree.Flat ? 28 : ViewTree.Indent)), 0, 4, 0)
+            Margin = new Thickness(ViewTree.Indent + (depth * (tree.Flat ? 30 : ViewTree.Indent)), 0, 4, 0)
         };
 
         if (node.State != TreeState.None && !tree.Flat)
@@ -90,7 +90,10 @@ internal sealed class TreeRow : Border
         Control? icon = node.IconControl?.Invoke() ?? (node.Icon is { } name ? Codicon.Create(name, node.IconColour, node.Detail is null ? 16 : 20) : null);
         if (icon is not null)
         {
-            icon.Margin = node.Detail is null ? Codicon.Gap : new Thickness(0, 0, 10, 0);
+            // A flat tree's icons share a column, 20 pixels wide, so its labels line up whatever the icon's size.
+            icon.Margin = tree.Flat ? new Thickness(2, 0, 12, 0) : Codicon.Gap;
+            if (node.Detail is not null) { icon.Margin = new Thickness(0, 0, 10, 0); }
+
             icon.VerticalAlignment = VerticalAlignment.Center;
             DockPanel.SetDock(icon, Dock.Left);
             content.Children.Add(icon);

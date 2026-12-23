@@ -52,6 +52,11 @@ internal sealed class MachineHeader : Border
     {
         _power = power;
         Padding = new Thickness(14, 9, 8, 10);
+        Margin = new Thickness(0, 0, 0, 6);
+
+        // The pane's one line, between the machine and what is in it.
+        BorderThickness = new Thickness(0, 0, 0, 1);
+        this.Themed(BorderBrushProperty, Palette.Border);
         _unsaved.Margin = new Thickness(6, 0, 0, 0);
         _unsaved.VerticalAlignment = VerticalAlignment.Center;
         DockPanel title = new();

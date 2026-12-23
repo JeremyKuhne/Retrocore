@@ -10,7 +10,8 @@ TI-99/4A and Portable Disk Drive disks, on the TRS-80 systems' and on ProDOS and
 still keep a volume from more than a rename or a lock, and two-sided LDOS disks do not read. New images of most of
 these are made, and the systems start from them or use them, images are converted between formats, and text and BASIC
 between systems as they are copied. Changes that are not saved outlive a window that stops. The disk or tape in a
-running machine's drive is changed beside it, and swapped for the changed one on Save. What reads, the commands and the
+running machine's drive is changed beside it, and swapped for the changed one on Save. VS Code's Disk Images view opens
+images, copies files in, out and between them, and edits text, BASIC and bytes as documents. What reads, the commands and the
 window are in [disk images](../DiskImages.md). The media manager is a two-pane file explorer for disk, hard disk and
 tape images. It moves files between images and the local file system, converts them on the way, and edits text, BASIC
 and binary files in place. It is built on the [media library](Media.md), whose explorers this plan replaces.
@@ -124,7 +125,7 @@ offered separately and is an unsaved change like any other. Recover lists delete
 ## Design
 
 ```text
-  Desktop window        retrocore media        VS Code view (later)
+  Desktop window        retrocore media        VS Code view
          \                     |                     /
                 Media workspace: changes, undo, copy, convert (no UI)
                                |
@@ -191,7 +192,7 @@ Each phase is one or more pull requests, with its command-line form.
 | 5. Machines | Live drive contents, and applying changes by swapping the disk | A file added while the machine runs appears in its next directory listing |
 | 6. Tapes | Tape view and editing for the TRS-80, Color Computer and Model 100 | A rebuilt tape loads on the machine at normal speed |
 | 7. Check and rescue | Volume checks, repairs, deleted file recovery, compare; TRSDOS 1.3 and 2.3, NEWDOS/80 | Damaged test images report each planted fault, and repairs pass the check |
-| 8. Everything else | Commodore, Acorn, Atari, Adam, TI-99 and Portable Disk Drive writing and tapes (Commodore's 1541 and 4040 disks, Acorn's DFS disks, Atari's DOS 2.0 and 2.5 disks, the Adam's EOS disks and Data Packs, and the TI-99/4A's and Portable Disk Drive's disks are built; Commodore's 1571, 1581 and DOS 1 disks, MyDOS's larger Atari disks, the Adam's 320K disks and the tapes of the first three are not); the VS Code view | As phases 1 to 6, for each system |
+| 8. Everything else | Commodore, Acorn, Atari, Adam, TI-99 and Portable Disk Drive writing and tapes (Commodore's 1541 and 4040 disks, Acorn's DFS disks, Atari's DOS 2.0 and 2.5 disks, the Adam's EOS disks and Data Packs, and the TI-99/4A's and Portable Disk Drive's disks are built; Commodore's 1571, 1581 and DOS 1 disks, MyDOS's larger Atari disks, the Adam's 320K disks and the tapes of the first three are not); the VS Code view (built) | As phases 1 to 6, for each system |
 
 The Macintosh's MFS and HFS volumes are read, and changing them is still to come. Lisa, Alto and Lilith volumes arrive
 with those machines' own plans, through the same interface.

@@ -94,6 +94,21 @@ internal sealed class ImageEdit
     }
 
     /// <summary>
+    ///  Brings back images that were changed as one, as a file moved between them is. They are one change to undo only when
+    ///  every one can be undone: a file could else be left on none.
+    /// </summary>
+    /// <param name="images">The images as they were kept.</param>
+    /// <returns>The images.</returns>
+    internal static IReadOnlyList<ImageEdit> Recovered(IReadOnlyList<UnsavedImage> images)
+    {
+        List<ImageEdit> together = [];
+        ImageEdit[] edits = [.. images.Select(image => Recovered(image, together))];
+        return together.Count == images.Count
+            ? edits
+            : [.. images.Select(image => new ImageEdit(image.Path, image.Bytes, image.Revision) { _savedAt = -1 })];
+    }
+
+    /// <summary>
     ///  Gets the image's full path, or its drive's key (<see cref="DriveDisk.Key"/>).
     /// </summary>
     internal string Path { get; }
@@ -252,6 +267,53 @@ internal sealed class ImageEdit
         ImageStep step = NextUndone ?? throw new InvalidOperationException("There is nothing to redo.");
         Bytes = Patched(Bytes, step.After, step.Differences.Select(difference => (difference.Offset, difference.After)));
         _at++;
+    }
+
+    /// <summary>
+    ///  Takes back an image's last change, or makes the one last taken back again, on every image that the change was
+    ///  made to, or on none: a file moved could else be left on neither.
+    /// </summary>
+    /// <param name="edit">The image.</param>
+    /// <param name="find">Finds an image being changed by its path.</param>
+    /// <param name="undo">Whether to take a change back.</param>
+    /// <returns>The images changed; none when there is nothing to undo or make again.</returns>
+    /// <exception cref="IOException">Another image of the change was changed since.</exception>
+    internal static IReadOnlyCollection<ImageEdit> Step(ImageEdit edit, Func<string, ImageEdit?> find, bool undo)
+    {
+        if (Next(edit) is not { } first) { return []; }
+        IReadOnlyCollection<ImageEdit> images = first.Images ?? [edit];
+        foreach (ImageEdit image in images)
+        {
+            if (image != edit && (find(image.Path) != image || Next(image)?.Images != images))
+            {
+                string verb = undo ? "Undo" : "Redo";
+                throw new IOException($"{verb} {first.Name} would change {image.Name} too, which was changed since.");
+            }
+        }
+
+        foreach (ImageEdit image in images)
+        {
+            if (undo) { image.Undo(); }
+            else { image.Redo(); }
+        }
+
+        return images;
+
+        ImageStep? Next(ImageEdit image) => undo ? image.LastDone : image.NextUndone;
+    }
+
+    /// <summary>
+    ///  Finds whether <see cref="Save"/> would replace another file than the one read, writing nothing.
+    /// </summary>
+    /// <param name="authorized">Another revision of the file that the user agreed to replace, or null.</param>
+    /// <returns>
+    ///  The hash of the file that is there, or an empty string when there is none; or null when the file can be written.
+    /// </returns>
+    /// <exception cref="IOException">The file does not read.</exception>
+    internal string? Conflict(Overwrite? authorized)
+    {
+        FileRevision? now = FileRevision.Read(ImageWriter.Resolve(Path));
+        return _revision.SameAs(now) || (authorized is not null && authorized.Sha256 == now?.Sha256) ? null : now?.Sha256 ?? "";
     }
 
     /// <summary>

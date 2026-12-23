@@ -2203,7 +2203,7 @@ internal sealed class MediaWindow : Window
         IReadOnlyList<UnsavedImages> left = [];
         try
         {
-            left = await Task.Run(UnsavedImages.Left);
+            left = await Task.Run(() => UnsavedImages.Left());
             foreach (UnsavedImages window in left)
             {
                 IReadOnlyCollection<UnsavedImage> still = await BringBack(window.Images);

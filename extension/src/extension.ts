@@ -11,6 +11,7 @@ import { registerLaunchBreakpoints } from "./launchBreakpoints";
 import { registerDevices } from "./devices";
 import { registerSerialTerminals } from "./serialTerminal";
 import { registerMachineFiles } from "./machineFiles";
+import { registerMediaView } from "./mediaView";
 import { OffMachine } from "./offMachine";
 import { registerSavedMachines } from "./savedMachine";
 import { registerMachineMenu } from "./machineMenu";
@@ -49,6 +50,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     const basic = registerBasic(context);
     const saved = registerSavedMachines(context, () => off.waitForChanges());
     const off = new OffMachine(context.workspaceState, saved);
+    registerMediaView(context);
     registerDevices(context, basic, saved, off, registerMachineFiles(context, off, saved));
     registerSerialTerminals(context);
     registerMachineMenu(context);

@@ -2,8 +2,8 @@
 
 `retrocore media` shows what a disk image holds, lists its files and copies them out, whatever computer the image is of.
 It also [changes the files](#changing-an-image) on some. Retrocore Desktop's [media window](#the-media-window) does the
-same, with images beside your folders. From a build of this repository, run the command as
-`Retrocore.Debug media`.
+same, with images beside your folders, and VS Code's [Disk Images view](../extension/README.md#disk-images) shows and
+changes images beside your code. From a build of this repository, run the command as `Retrocore.Debug media`.
 
 ```text
 > retrocore media info games.dsk

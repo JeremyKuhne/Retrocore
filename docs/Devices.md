@@ -563,6 +563,24 @@ names machines must name it), from every library or one (`library`), with each i
 library: each with its `library`, `path`, `file`, `title` (its file's name without its extension when nothing gives
 one), the metadata's keys, `sha256` once read, and `inCloud`.
 
+It also reads images for the extension's Disk Images view, any file by its full `path`, which needs no library
+([MediaImages.cs](../src/Retrocore.Debug/Language/MediaImages.cs)): `retrocore/media/open` gives an image's `readings`,
+each with its `format`, `notes` and `volumes`; `retrocore/media/list` a directory's `files`, both as `retrocore media
+--json` gives them; `retrocore/media/view` a file's `text`; and `retrocore/media/copy` copies files of one or more images'
+volumes to a local folder, or, with names that are `taken` there and no answer about them, gives the names and copies nothing. An image is read
+again when its file's length or time changed, unless it has changes that are not saved, and let go with
+`retrocore/media/close`, which drops those; with `discard` it stays open.
+
+These change an image ([MediaImages.Changes.cs](../src/Retrocore.Debug/Language/MediaImages.Changes.cs)), and give the
+paths of the images `changed`: `retrocore/media/write` stores a file's `text`, or its `data` in base 64;
+`retrocore/media/add` copies local `files` in, or files of the `sources` on images, which it can `move`, or tells a file it
+`converts`, and then the names `taken`, and changes nothing until it has answers about them; `retrocore/media/change` does an
+`action`: `delete`, `lock`, `unlock`, `rename` or `makeDirectory`; and `retrocore/media/step` undoes or redoes a change. An image's
+file is only written by `retrocore/media/save`, together with those of the images that files moved to or from, which `retrocore/media/open`
+gives as `together`. It gives a `conflict` when a file is another than was read, and writes none. Until
+then the changes are also kept in local data, and `retrocore/media/open` brings them back after the server stopped.
+`retrocore/media/kinds` lists the new images that `retrocore/media/create` makes.
+
 A library `locations.json` marks `readOnly` has nothing written into it: its images load locked, a save over one or a
 save as a new image in it answers `readOnly` with the reason `library`, a recording into it is refused, and its index is
 in local data. That holds for every file under its folder, even one in a writable library inside it, and even when the

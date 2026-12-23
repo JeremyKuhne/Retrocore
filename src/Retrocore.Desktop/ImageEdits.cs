@@ -76,7 +76,7 @@ internal static class ImageEdits
     /// <param name="edit">The image.</param>
     /// <returns>The images changed.</returns>
     /// <exception cref="IOException">One of the others was changed since.</exception>
-    internal static IReadOnlyCollection<ImageEdit> Undo(ImageEdit edit) => Step(edit, each => each.LastDone, each => each.Undo(), "Undo");
+    internal static IReadOnlyCollection<ImageEdit> Undo(ImageEdit edit) => ImageEdit.Step(edit, Find, undo: true);
 
     /// <summary>
     ///  Makes an image's change last taken back again, with those to other images that were made as one with it.
@@ -84,7 +84,7 @@ internal static class ImageEdits
     /// <param name="edit">The image.</param>
     /// <returns>The images changed.</returns>
     /// <exception cref="IOException">One of the others was changed since.</exception>
-    internal static IReadOnlyCollection<ImageEdit> Redo(ImageEdit edit) => Step(edit, each => each.NextUndone, each => each.Redo(), "Redo");
+    internal static IReadOnlyCollection<ImageEdit> Redo(ImageEdit edit) => ImageEdit.Step(edit, Find, undo: false);
 
     /// <summary>
     ///  Brings back the images that a window left with changes, as one change to undo: a file moved between two of them
@@ -126,23 +126,6 @@ internal static class ImageEdits
     ///  Forgets every image, and the changes to it that are not saved.
     /// </summary>
     internal static void Clear() => s_edits.Clear();
-
-    // Steps every image of a change, or none: a file moved could else be left on neither.
-    private static IReadOnlyCollection<ImageEdit> Step(ImageEdit edit, Func<ImageEdit, ImageStep?> next, Action<ImageEdit> step, string verb)
-    {
-        if (next(edit) is not { } first) { return []; }
-        IReadOnlyCollection<ImageEdit> images = first.Images ?? [edit];
-        foreach (ImageEdit image in images)
-        {
-            if (image != edit && (Find(image.Path) != image || next(image)?.Images != images))
-            {
-                throw new IOException($"{verb} {first.Name} would change {image.Name} too, which was changed since.");
-            }
-        }
-
-        foreach (ImageEdit image in images) { step(image); }
-        return images;
-    }
 
     private static string Key(string path) => DriveDisk.IsKey(path) ? path : ImageWriter.Resolve(path);
 }

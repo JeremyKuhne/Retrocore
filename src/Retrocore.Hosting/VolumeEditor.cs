@@ -14,8 +14,8 @@ namespace Retrocore.Hosting;
 internal sealed class VolumeEditor
 {
     private readonly ImageEdit _edit;
-    private readonly int _number;
     private readonly byte[] _from;
+    private int _number;
     private byte[] _image;
 
     /// <summary>
@@ -39,6 +39,18 @@ internal sealed class VolumeEditor
     ///  Gets the volume with the changes so far.
     /// </summary>
     internal IEditableVolume Volume { get; private set; }
+
+    /// <summary>
+    ///  Goes on with another volume of the image, whose changes are the same one.
+    /// </summary>
+    /// <param name="number">The volume's number, from 1.</param>
+    /// <exception cref="InvalidDataException">The image has no such volume.</exception>
+    /// <exception cref="NotSupportedException">Retrocore does not change the volume.</exception>
+    internal void Select(int number)
+    {
+        _number = number;
+        Volume = Read();
+    }
 
     /// <summary>
     ///  Puts a file's contents back unchanged, to find before it is edited that its volume takes them, and what that does

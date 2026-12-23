@@ -31,6 +31,11 @@ const dialects: Record<string, string> = {
     tixb: "retrocore-tiextendedbasic"
 };
 
+/** The language of a dialect's listings, by the name the language server gives the dialect. */
+export function basicLanguageOf(dialect: string): string | undefined {
+    return dialects[dialect];
+}
+
 interface Diagnostic { line: number; severity: "error" | "warning"; message: string; start: number; end: number; }
 
 const message = (error: unknown): string => error instanceof Error ? error.message : String(error);

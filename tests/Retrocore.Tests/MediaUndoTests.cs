@@ -88,6 +88,7 @@ public sealed class MediaUndoTests
         DriveImage read = MediaActions.ImageOf(drive)?.Invoke() ?? throw new InvalidOperationException("No image.");
         read.IsWhole.Should().BeTrue();
         read.Bytes.Should().Equal(before);
+        MediaActions.CanBrowse(drive).Should().BeTrue();
         byte[] changed = [.. before];
         changed[1000] ^= 0xFF;
         JsonObject answer = MediaActions.Rewrite(drive, changed, read.Extension, read.Stamp, image, Machine(drive));

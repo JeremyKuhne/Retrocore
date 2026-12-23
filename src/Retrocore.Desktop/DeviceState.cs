@@ -101,6 +101,7 @@ internal sealed record DeviceState(
             device is IMediumSlot slot ? slot.MountGeneration : cartridge?.MountGeneration,
             device is IOutputDevice output ? (output.Held.Length, output.Written) : null)
         {
+            CanBrowse = MediaActions.CanBrowse(device),
             LaunchOnly = cartridge?.Capabilities.HasFlag(CartridgeSlotCapabilities.LaunchOnly) == true,
             ResetRequired = cartridge?.ResetRequired == true,
             ResetOnChange = cartridge?.Capabilities.HasFlag(CartridgeSlotCapabilities.ResetRequired) == true,

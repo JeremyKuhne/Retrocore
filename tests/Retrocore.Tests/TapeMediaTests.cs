@@ -717,14 +717,14 @@ public sealed class TapeMediaTests
         File.WriteAllBytes(path, CocoTape.Write("ONE", 0x3000, [1, 2, 3], 0x3000));
         CocoDebugTarget target = CocoDebugTarget.Launch([]);
         CocoCassetteDrive drive = target.Devices.Installed.OfType<CocoCassetteDrive>().Single();
-        MediaActions.CanBrowse(drive).Should().BeFalse("the recorder is empty");
+        DeviceState.Of(drive).CanBrowse.Should().BeFalse("the recorder is empty");
         Act(target, drive, "insert", At(path));
         string wave = Path.ChangeExtension(path, ".wav");
         JsonObject sound = To(wave);
         sound["acceptLosses"] = true;
         (Act(target, drive, "save", sound)?.String("outcome")).Should().Be("saved");
 
-        MediaActions.CanBrowse(drive).Should().BeTrue();
+        DeviceState.Of(drive).CanBrowse.Should().BeTrue();
         DriveImage read = Image(drive);
         read.Extension.Should().Be("cas");
         byte[] changed = TapeOf(read).Rename("ONE", "TWO");
@@ -732,9 +732,11 @@ public sealed class TapeMediaTests
         CocoTape.ReadFiles(Image(drive).Bytes).Should().ContainSingle().Subject.Name.Should().Be("TWO");
         drive.Media.Should().Match<MediaState>(media => media.Label == wave && media.Changed);
 
-        Act(target, drive, "insert", At(wave));
+        JsonObject insert = At(wave);
+        insert["discard"] = true;
+        Act(target, drive, "insert", insert);
         drive.Recording.Should().NotBeNull();
-        MediaActions.CanBrowse(drive).Should().BeFalse("its files are not read from sound yet");
+        DeviceState.Of(drive).CanBrowse.Should().BeFalse("its files are not read from sound yet");
     }
 
     /// <summary>

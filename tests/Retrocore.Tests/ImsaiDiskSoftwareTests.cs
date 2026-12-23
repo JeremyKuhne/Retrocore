@@ -110,7 +110,12 @@ public class ImsaiDiskSoftwareTests
         Screen(machine).Should().Contain("SAVED    COM");
     }
 
-    private static ImsaiMachine Boot(FloppyDisk disk)
+    /// <summary>
+    ///  Boots a disk until CP/M's prompt has stayed for ten of the machine's seconds, or a minute has passed.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <returns>The machine.</returns>
+    internal static ImsaiMachine Boot(FloppyDisk disk)
     {
         ImsaiMachine machine = ImsaiFloppyTests.BootToRun(disk);
         machine.FrontPanel.Run();
@@ -124,7 +129,13 @@ public class ImsaiDiskSoftwareTests
         return machine;
     }
 
-    private static void Type(ImsaiMachine machine, string line, int seconds)
+    /// <summary>
+    ///  Types a line and Return at the terminal, and runs the machine.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="line">The line.</param>
+    /// <param name="seconds">How many of the machine's seconds it runs.</param>
+    internal static void Type(ImsaiMachine machine, string line, int seconds)
     {
         foreach (char key in line + "\r")
         {
@@ -135,6 +146,11 @@ public class ImsaiDiskSoftwareTests
         machine.Run((ulong)seconds * ImsaiTiming.ClockHertz);
     }
 
-    private static string Screen(ImsaiMachine machine) =>
+    /// <summary>
+    ///  Gets the terminal's lines.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>The lines, without the spaces they end in.</returns>
+    internal static string Screen(ImsaiMachine machine) =>
         string.Join('\n', Enumerable.Range(0, 24).Select(row => machine.Terminal.Line(row).TrimEnd()));
 }

@@ -25,10 +25,10 @@ with a source, a binary program or an AppleSoft program too. A launch configurat
 }
 ```
 
-The SDK has the source of the ROMs' AppleSoft, Monitor and 80-column firmware, and of part of ROM 01's other firmware,
-but not of the rest, so a launch needs MAME's sets, unzipped, in the folder `romDirectory` names, else
-`RETROCORE_IIGS_ROMS`, else the cache's `apple2gs-roms/extract` folder; each chip may be in that folder or in
-its set's folder there:
+The SDK has the source of the ROMs' AppleSoft, Monitor and 80-column firmware, of the rest of ROM 01, and of most of the
+tool sets and firmware of ROM 03, but not of the rest, so a launch needs MAME's sets, unzipped, in the folder
+`romDirectory` names, else `RETROCORE_IIGS_ROMS`, else the cache's `apple2gs-roms/extract` folder; each chip may be in
+that folder or in its set's folder there:
 
 | Chip | `rom01` (`apple2gsr1`) | `rom03` (`apple2gs`) | `rom00` (`apple2gsr0`) |
 | --- | --- | --- | --- |
@@ -156,12 +156,12 @@ ROM 01 have the same bytes; ROM 03's differ only in the addresses of the firmwar
 
 ## The serial firmware
 
-For ROM 01, the source of the serial ports' firmware is
+The source of the serial ports' firmware is
 [`Apple2gsSerial.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSerial.asm): the ROM pages of slots 1 and 2,
-`$C100`-`$C2FF`, which the debugger shows in banks `$00` and `$FF`, and what they call, `$4800`-`$55FF` of bank `$FF`.
-It has BASIC's output, input and terminal mode, the commands, Pascal's entries, the extended interface, and the buffers
-that the serial chip's interrupts fill and empty. [Its log](conversions/Apple2gsSerial.md) lists where it differs from
-the *Firmware Reference*.
+`$C100`-`$C2FF`, which the debugger shows in banks `$00` and `$FF`, and what they call in bank `$FF`, `$4800`-`$55FF` in
+ROM 01 and `$0000`-`$0F12` in ROM 03. It has BASIC's output, input and terminal mode, the commands, Pascal's entries,
+the extended interface, and the buffers that the serial chip's interrupts fill and empty. [Its
+log](conversions/Apple2gsSerial.md) lists where it differs from the *Firmware Reference*.
 
 ## The 3.5-inch disk firmware
 
@@ -172,25 +172,26 @@ commands, formatting, the hooks and marks that a program can change, and reading
 
 ## The SmartPort firmware
 
-ROM 01's code for the calls of SmartPort and ProDOS to slot 5 is
-[`Apple2gsSmartPort.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSmartPort.asm): `$6540`-`$713F` of bank
-`$FF`. It gives the devices their units, passes a call to the RAM disk, a ROM disk, the 3.5-inch drives or the bus,
-sends and receives the bus's packets, and starts from a disk. [Its log](conversions/Apple2gsSmartPort.md) lists where it
-differs from the *Firmware Reference*.
+The code for the calls of SmartPort and ProDOS to slot 5 is
+[`Apple2gsSmartPort.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSmartPort.asm): `$6540`-`$713F` of ROM
+01's bank `$FF`, and `$5600`-`$63FF` of ROM 03's. It gives the devices their units, passes a call to the RAM disk, a ROM
+disk, the 3.5-inch drives or the bus, sends and receives the bus's packets, and starts from a disk. [Its
+log](conversions/Apple2gsSmartPort.md) lists where it differs from the *Firmware Reference*.
 
 ## The self-test
 
-ROM 01's test of the machine, which Open Apple, Option and Control-Reset start, is
-[`Apple2gsSelfTest.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSelfTest.asm): `$7140`-`$7FFF` of bank
-`$FF`. It has the twelve tests of Apple II technical note IIgs #95, and the burn-in that the factory ran them in.
-[Its log](conversions/Apple2gsSelfTest.md) lists where it differs from the note.
+The test of the machine, which Open Apple, Option and Control-Reset start, is
+[`Apple2gsSelfTest.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSelfTest.asm): `$7140`-`$7FFF` of ROM 01's
+bank `$FF`, and `$6400`-`$75FF` of ROM 03's. It has the twelve tests of Apple II technical note IIgs #95, and the
+burn-in that the factory ran them in. [Its log](conversions/Apple2gsSelfTest.md) lists where it differs from the note.
 
 ## The Memory Manager
 
-ROM 01's tool set 2, which gives out the machine's memory, is
-[`Apple2gsMemory.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMemory.asm): `$0000`-`$1BFF` of bank `$FF`.
-The RAM disk that SmartPort uses and the Memory Peeker, a desk accessory that shows the lists of handles, are there too.
-[Its log](conversions/Apple2gsMemory.md) lists what the calls do that the documents do not say.
+Tool set 2, which gives out the machine's memory, is
+[`Apple2gsMemory.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMemory.asm): `$0000`-`$1BFF` of ROM 01's
+bank `$FF`, and `$0000`-`$1AE6` of ROM 03's bank `$FC`. The RAM disk that SmartPort uses and the Memory Peeker, a desk
+accessory that shows the lists of handles, are there too. [Its log](conversions/Apple2gsMemory.md) lists what the calls
+do that the documents do not say.
 
 ## AppleTalk
 
@@ -202,16 +203,18 @@ receive the network's packets.
 
 ## The sound tools
 
-ROM 01's tool set 8, which plays waves on the sound chip, is
-[`Apple2gsSound.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSound.asm): `$3E00`-`$47FF` of bank `$FF`.
-[Its log](conversions/Apple2gsSound.md) lists the calls that do not do what Apple's documents say.
+Tool set 8, which plays waves on the sound chip, is
+[`Apple2gsSound.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSound.asm): `$3E00`-`$47FF` of ROM 01's bank
+`$FF`, and `$CB53`-`$D6B1` of ROM 03's bank `$FC`. [Its log](conversions/Apple2gsSound.md) lists the calls that do not
+do what Apple's documents say.
 
 ## The Apple Desktop Bus tools
 
-ROM 01's tool set 9, for the keyboard, the mouse and other devices of the bus, is
-[`Apple2gsAdb.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAdb.asm): `$8000`-`$86BA` of bank `$FF`. It
-has the interrupt handlers for the devices' answers too, and the reset that gives the microcontroller the Control
-Panel's settings. [Its log](conversions/Apple2gsAdb.md) lists what the calls do that the documents do not say.
+Tool set 9, for the keyboard, the mouse and other devices of the bus, is
+[`Apple2gsAdb.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAdb.asm): `$8000`-`$86BA` of ROM 01's bank
+`$FF`, and `$D6B2`-`$DBDE` of ROM 03's bank `$FC`. It has the interrupt handlers for the devices' answers too, and ROM
+01's part the reset that gives the microcontroller the Control Panel's settings. [Its log](conversions/Apple2gsAdb.md)
+lists what the calls do that the documents do not say.
 
 ## The Toolbox in bank $FE
 
@@ -239,7 +242,7 @@ and Apple's bugs.
 
 ## The slots' pages
 
-ROM 01's pages of slots 4 to 7 have their source too,
+The pages of slots 4 to 7 have their source too,
 [`Apple2gsSlots.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSlots.asm): the mouse's calls, the entries of
 SmartPort and AppleTalk, and the start from a 5.25-inch disk. The debugger shows them in banks `$00` and `$FF`.
 [Their log](conversions/Apple2gsSlots.md) lists where they differ from the *Firmware Reference*.
@@ -268,6 +271,8 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 
 ## What is not there yet
 
-- The source of what is not AppleSoft, the Monitor or the 80-column firmware in ROMs 00 and 03. ROM 01's is complete.
+- The source of the rest of ROM 03: the 3.5-inch disk firmware, AppleTalk, the Monitor's functions, and the tool sets
+  that ROM 01 has in bank `$FE`. ROM 00 has only AppleSoft, the Monitor and the 80-column firmware. ROM 01's is
+  complete.
 - Other machines on an AppleTalk network.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.

@@ -17,6 +17,31 @@ SPEED_SLOT_6_MOTOR = %00000100
 
 ;; The bits of <SlotRomSelect> that show cards' ROMs in slots 5 and 6.
 SLOTS_5_6_ROMS = %01100000
+.if ROM_VERSION = 3
+
+;; The bit of <SlotRomSelect> that shows the ROM of slot 6's card.
+SLOT_6_ROM = %01000000
+
+;; The jump to the slots' arbiter, which says whether a slot has what a caller needs. The ROM's own only looks at the
+;; switches.
+;; In: A = the slot in bits 0-2, bit 3 set for its card and clear for what is built in; <ARBITER_PUT_BACK> puts back
+;; Out: X = the slots as they were, for the call that puts them back; carry = set when the slot is not as
+;;   asked
+SlotArbiterVector = $E10208
+
+;; What asks <SlotArbiterVector> for the disk port in slot 6.
+ARBITER_INTERNAL_SLOT_6 = 6
+
+;; What has <SlotArbiterVector> put the slots of X back.
+ARBITER_PUT_BACK = $0300
+
+;; Bit 15: whether the RAM disk has a directory.
+;; See: <Apple2gsMemory:RamDiskFormatted>
+RamDiskFormatted = $E1164A
+
+;; Inherit: <Apple2gsFunctions:PRODOS_ENTRY>
+PRODOS_ENTRY = $BF00
+.endif
 
 ;; The bit of <StateRegister> that reads auxiliary memory from $0200 to $BFFF.
 STATE_AUX_READ = %00100000
@@ -53,32 +78,72 @@ IWM_WRITING = %01000000
 
 ; The rest of the firmware.
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsDisk35:CallDrives>
+CallDrives = $3C00
+.else
 ;; Inherit: <Apple2gsDisk35:CallDrives>
 CallDrives = $5600
+.endif
 
 ;; Inherit: <Apple2gsFunctions:PrintMessage>
 PrintMessage = $C080
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsSlots:SmartPortSlot::ClearForMessage>
+ClearForMessage = $C585
+.else
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::ClearForMessage>
 ClearForMessage = $C587
+.endif
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsSlots:SmartPortSlot::CommandCounts>
+CommandCounts = $C59B
+.else
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::CommandCounts>
 CommandCounts = $C59D
+.endif
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit1>
+TopBit1 = $C5A8
+.else
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit1>
 TopBit1 = $C5A7
+.endif
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit2>
+TopBit2 = $C5B8
+.else
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit2>
 TopBit2 = $C5B7
+.endif
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit3>
+TopBit3 = $C5C8
+.else
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit3>
 TopBit3 = $C5C7
+.endif
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit4>
+TopBit4 = $C5D8
+.else
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit4>
 TopBit4 = $C5D7
+.endif
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsSlots:SmartPortSlot::PacketStart>
+PacketStart = $C5E8
+.else
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::PacketStart>
 PacketStart = $C5E7
+.endif
 
 ;; The bytes of <PacketStart>.
 PACKET_START_SIZE = 6
@@ -103,7 +168,11 @@ TOOL_RAM_DISK = $0A0D
 
 ;; A bit for each command, from bit 0 for `Status`: set when the RAM disk takes something from the buffer, and clear for
 ;; `Status`, `ReadBlock` and `Read`, which put something there.
+.if ROM_VERSION = 3
+RAM_DISK_TAKES = %0001111011111100
+.else
 RAM_DISK_TAKES = %0000001011111100
+.endif
 
 ;; What a ROM disk starts with: <RomDiskName>.
 RomDisk = $F00000
@@ -131,8 +200,13 @@ COMMAND_INIT = 5
 ;; The command `Read`. `Write` comes after it.
 COMMAND_READ = 8
 
+.if ROM_VERSION = 3
+;; The count of commands.
+COMMAND_COUNT = 13
+.else
 ;; The count of commands.
 COMMAND_COUNT = 10
+.endif
 
 ;; The bytes of a block.
 BLOCK_SIZE = 512
@@ -163,7 +237,7 @@ ERROR_BAD_PARAMETER_COUNT = $04
 ;; Also: BUSERR (IIGSFR87)
 ERROR_BUS = $06
 
-;; Unit 0 does not have the command.
+;; Unit 0 does not have the command. In ROM 03 also for a unit from $7F on, and for Init of another unit than 0.
 ;; Also: BADUNIT (IIGSFR87)
 ERROR_BAD_UNIT = $11
 
@@ -238,8 +312,13 @@ RECEIVE_TRIES = 5
 ;; The first byte of page zero that SmartPort uses.
 SavedPage = $40
 
+.if ROM_VERSION = 3
+;; The bytes of page zero that a call saves, from <SavedPage>.
+SAVED_PAGE_SIZE = 35
+.else
 ;; The bytes of page zero that a call saves, from <SavedPage>.
 SAVED_PAGE_SIZE = 47
+.endif
 
 ;; ProDOS's call: the command, the unit, the buffer and the block.
 ProDosCall = $42
@@ -318,6 +397,16 @@ PacketType = $61
 
 ; SmartPort's memory. The rest is in bank $E1.
 
+.if ROM_VERSION = 3
+;; What <FindDevices> gives Init: the devices may have changed since they got their units.
+INIT_AGAIN = $40
+
+;; What <FindDevices> gives Init after a packet that no device on the bus took.
+BUS_FAILED = $80
+
+;; What <FindDevices> gives Init. 0 is for the start of the machine.
+InitParameter = $E10FBB
+.else
 ;; Slot 5's screen hole, in bank $00: <BUS_READY>, or anything else to have the bus's devices found again.
 BusState = $06FD
 
@@ -326,6 +415,7 @@ BUS_READY = $A5
 
 ;; <BusState> after a packet that no device took.
 BUS_FAILED = $80
+.endif
 
 ;; What the call is: bit 7 is set for one with ProDOS's parameters in page zero, which a start makes too, and bit 6 for
 ;; a start. Slot 5's ROM page sets it.
@@ -382,20 +472,51 @@ UnitMap = $E10FC0
 ;; The units of <UnitMap>: the devices that are not on the bus are among them.
 MAPPED_UNITS = 4
 
+.if ROM_VERSION = 3
+;; The caller's <SlotRomSelect>.
+SavedSlotRoms = $E10FC6
+
+;; The slots as <SlotArbiterVector> says they were, a word.
+SavedArbiterSlots = $E10FC7
+
+;; Two bytes that the start of SmartPort clears, and that nothing else in the ROM uses.
+ClearedAtStart = $E10FCD
+.else
 ;; The caller's <SlotRomSelect>.
 SavedSlotRoms = $E10FC4
+.endif
 
+.if ROM_VERSION = 3
+;; The caller's processor status, for <ServeInterrupts>.
+CallerStatus = $E10FC9
+.else
 ;; The caller's processor status, for <ServeInterrupts>.
 CallerStatus = $E10FC5
+.endif
 
+.if ROM_VERSION = 3
+;; The <SettingStartup> that <UnitMap> was made for.
+StartupUsed = $E10FCA
+.else
 ;; The <SettingStartup> that <UnitMap> was made for.
 StartupUsed = $E10FC6
+.endif
 
+.if ROM_VERSION = 3
+;; The tries that are left for a call to a device on the bus. Slot 5's ROM page sets it.
+SmartPortTries = $E10FCB
+.else
 ;; The tries that are left for a call to a device on the bus. Slot 5's ROM page sets it.
 SmartPortTries = $E10FC7
+.endif
 
+.if ROM_VERSION = 3
+;; The caller's speed register.
+SmartPortSpeed = $E10FCC
+.else
 ;; The caller's speed register.
 SmartPortSpeed = $E10FC8
+.endif
 
 ;; The caller's page zero, from <SavedPage> on.
 SavedZeroPage = $E114E2

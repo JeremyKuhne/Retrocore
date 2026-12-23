@@ -58,11 +58,15 @@
 
     ;; The next key.
     NextKey:
+.if ROM_VERSION = 3
+    jsr ReadPeekKey
+.else
     pea 0
     pea 0
     ldx #TOOL_READ_CHARACTER
     jsl ToolDispatcher
     pla
+.endif
     and #$007F
     cmp #'a'
     bcc CheckKey
@@ -107,6 +111,219 @@
     bra ShowList
 .endproc
 
+.if ROM_VERSION = 3
+;; Shows the handles of a list, a line for each, and for the used list a line for each gap and the total of the free
+;; memory. A key stops it until the next key, and Escape ends the list. It goes back to <RunMemoryPeeker::ShowMenu>.
+;; In: X = the list, an offset from <UsedList>
+.proc ShowList
+    php
+    lda UsedList,x
+    sta PeekHandle
+    lda UsedList + 2,x
+    sta PeekHandle + 2
+    stz PeekCount
+    stz PeekTotal
+    stz PeekTotal + 2
+    pea .bankbyte(FIRMWARE_BANK)
+    pea PeekTitles
+    ldx #TOOL_WRITE_LINE
+    jsl ToolDispatcher
+    sep #%00110000
+
+    ;; The next handle.
+    NextHandle:
+    .a8
+    .i8
+    jsr CheckPeekKey
+    bcs Return
+    lda PeekHandle
+    ora PeekHandle + 1
+    ora PeekHandle + 2
+    bne CopyHandle
+
+    ; The total of the free memory. It leaves out byte 2 of the total here, so the line does not come for a whole number
+    ; of banks below 256, 0 too.
+    lda PeekTotal
+    ora PeekTotal + 1
+    ora PeekTotal + 3
+    beq Return
+    ldx #60
+
+    ;; The next character of the last line, from the last.
+    NextLetter:
+    lda FIRMWARE_BANK + PeekTotalLine,x
+    sta PeekLine,x
+    dex
+    bpl NextLetter
+    ldx #PeekTotal - PeekCount
+    jsr AddNumber::AddThreeBytes
+    jsr WritePeekLine
+
+    ;; The end of the list.
+    Return:
+    plp
+    jmp RunMemoryPeeker::ShowMenu
+
+    ;; The handle's lines.
+    CopyHandle:
+    stz PeekLine
+    ldy #HANDLE_BYTES - 1
+
+    ;; The next byte of the handle, from the last.
+    NextByte:
+    lda [PeekHandle],y
+    tyx
+    sta PeekRecord,x
+    dey
+    bpl NextByte
+    jsr ShowHandle
+    bra NextHandle
+.endproc
+.a16
+.i16
+
+;; The menu.
+PeekMenu:
+    .byte PeekTitles - PeekMenu - 1
+    .byte "U= Used list  P= Purge list  F= Free list  Q= Quit"
+
+;; The titles of the columns.
+PeekTitles:
+    .byte PeekTotalLine - PeekTitles - 1
+    .byte $8D, $8D
+    .byte "#    Handle  Addr  Attr  ID    Size    Prev   Next"
+
+;; The line for the total of the free memory. The count ends before the equals sign, so the number goes over it.
+PeekTotalLine:
+    .byte 53
+    .byte $8D
+    .byte "                                  Total Free Memory =        "
+
+;; Shows a handle's line, and one for the gap after its block when it has one: the gap's address and its size.
+;; In: PeekHandle = the handle, PeekRecord = its copy
+;; Out: PeekHandle = the next one
+;; Out: PeekTotal = with the gap's bytes
+.proc ShowHandle
+    .a8
+    .i8
+    ; The gap after the block. The purge and the free lists have none.
+    rep #%00100000
+    .a16
+    stz PeekGap
+    stz PeekGap + 2
+    lda PeekRecord + HandleNext
+    ora PeekRecord + HandleNext + 2
+    beq MakeLine
+    ldy #2
+    lda [PeekRecord + HandleNext]
+    ora [PeekRecord + HandleNext],y
+    beq MakeLine
+    lda [PeekRecord + HandleNext]
+    sec
+    sbc [PeekHandle]
+    sta PeekGap
+    lda [PeekRecord + HandleNext],y
+    sbc [PeekHandle],y
+    sta PeekGap + 2
+    lda PeekGap
+    sec
+    sbc PeekRecord + HandleSize
+    sta PeekGap
+    lda PeekGap + 2
+    sbc PeekRecord + HandleSize + 2
+    sta PeekGap + 2
+
+    ; Adds it to the total.
+    lda PeekGap
+    clc
+    adc PeekTotal
+    sta PeekTotal
+    lda PeekGap + 2
+    adc PeekTotal + 2
+    sta PeekTotal + 2
+
+    ;; The line: the count, the handle, the address, the attributes, the owner, the size, the one before it and the one
+    ;; after it.
+    MakeLine:
+    inc PeekCount
+    sep #%00110000
+    .a8
+    ldx #0
+    jsr AddNumber::AddTwoBytes
+    ldx #PeekHandle - PeekCount
+    jsr AddNumber::AddThreeBytes
+    ldx #PeekRecord - PeekCount
+    jsr AddNumber::AddThreeBytes
+    ldx #PeekRecord + HandleAttributes - PeekCount
+    jsr AddNumber::AddTwoBytes
+    ldx #PeekRecord + HandleOwner - PeekCount
+    jsr AddNumber::AddTwoBytes
+    ldx #PeekRecord + HandleSize - PeekCount
+    jsr AddNumber
+    ldx #PeekRecord + HandlePrevious - PeekCount
+    jsr AddNumber::AddThreeBytes
+    ldx #PeekRecord + HandleNext - PeekCount
+    jsr AddNumber::AddThreeBytes
+
+    jsr WritePeekLine
+
+    ; A gap of 0 bytes is not shown.
+    lda PeekGap
+    ora PeekGap + 1
+    ora PeekGap + 2
+    beq GetNext
+
+    ; The gap's address and its size take the place of the block's.
+    rep #%00110000
+    .a16
+    .i16
+    lda PeekRecord
+    clc
+    adc PeekRecord + HandleSize
+    sta PeekRecord
+    lda PeekRecord + 2
+    adc PeekRecord + HandleSize + 2
+    sta PeekRecord + 2
+
+    ; Nothing uses this.
+    lda PeekRecord
+    bne StoreGapSize
+    lda PeekRecord + 2
+
+    ;; The size.
+    StoreGapSize:
+    lda PeekGap
+    sta PeekRecord + HandleSize
+    lda PeekGap + 2
+    sta PeekRecord + HandleSize + 2
+    sep #%00110000
+    .a8
+    .i8
+
+    ; They go under the titles of the block's.
+    ldy #12
+    jsr AddSpaces
+    ldx #PeekRecord - PeekCount
+    jsr AddNumber::AddThreeBytes
+    ldy #10
+    jsr AddSpaces
+    ldx #PeekRecord + HandleSize - PeekCount
+    jsr AddNumber
+    jsr WritePeekLine
+
+    ;; Goes on with the next.
+    GetNext:
+    ldx #3
+
+    ;; The next byte of the next handle's address, from the last.
+    NextOfNext:
+    lda PeekRecord + HandleNext,x
+    sta PeekHandle,x
+    dex
+    bpl NextOfNext
+    rts
+.endproc
+.else
 ;; Shows the handles of a list, a line for each, and for the used list the free memory. Interrupts are off meanwhile. It
 ;; goes back to <RunMemoryPeeker::ShowMenu>.
 ;; In: X = the list, an offset from <UsedList>
@@ -253,6 +470,7 @@
     bpl NextOfNext
     jmp NextHandle
 .endproc
+.endif
 .a16
 .i16
 
@@ -324,6 +542,29 @@
 .a16
 .i16
 
+.if ROM_VERSION = 3
+;; Adds spaces to the line.
+;; In: Y = the count
+.proc AddSpaces
+    .a8
+    .i8
+    cpy #0
+    beq Return
+
+    ;; The next one.
+    NextSpace:
+    jsr AddSpace
+    dey
+    bne NextSpace
+
+    ;; The end.
+    Return:
+    rts
+.endproc
+.a16
+.i16
+.endif
+
 ;; Adds a space to the line.
 .proc AddSpace
     .a8
@@ -355,6 +596,124 @@
 .a16
 .i16
 
+.if ROM_VERSION = 3
+;; The accessory's handle, for the Desk Manager: the address of <PeekerAccessory>, and a word of 0 where a handle has
+;; its attributes.
+PeekerHeader:
+    .dword FIRMWARE_BANK + PeekerAccessory
+    .word 0
+
+;; The accessory: its name, and the addresses that start it and stop it.
+PeekerAccessory:
+    .byte 13, "Memory Peeker"
+    .dword FIRMWARE_BANK + RunMemoryPeeker
+    .dword FIRMWARE_BANK + RunMemoryPeeker::Stop
+
+;; Waits for a key: from the Event Manager, or from the keyboard when the Event Manager gives an error.
+;; Out: A = the key
+.proc ReadPeekKey
+    pha
+    pea $FFFF
+    pea 0
+    pea PeekEvent
+    ldx #TOOL_GET_NEXT_EVENT
+    jsl ToolDispatcher
+    bcs ReadKeyboard
+    pla
+    beq ReadPeekKey
+    lda PeekEvent
+    cmp #EVENT_KEY_DOWN
+    beq GetKey
+    cmp #EVENT_AUTO_KEY
+    bne ReadPeekKey
+
+    ;; The event has the key.
+    GetKey:
+    lda PeekEventMessage
+    rts
+
+    ;; There is no Event Manager.
+    ReadKeyboard:
+    pla
+    sep #%00110000
+    .a8
+    .i8
+
+    ;; Waits for the keyboard.
+    WaitKey:
+    lda SLOW_BANK + Keyboard
+    bpl WaitKey
+    sta SLOW_BANK + KeyboardStrobe
+    rep #%00110000
+    .a16
+    .i16
+    and #$007F
+    rts
+.endproc
+
+;; Looks for a key, and leaves it there.
+;; Out: carry = set when there is one
+.proc IsPeekKeyDown
+    pea 0
+    pea EVENT_MASK_KEYS
+    pea 0
+    pea PeekEvent
+    ldx #TOOL_EVENT_AVAILABLE
+    jsl ToolDispatcher
+    bcs LookAtKeyboard
+    pla
+    beq NoKey
+    bra HasKey
+
+    ;; There is no Event Manager.
+    LookAtKeyboard:
+    pla
+    sep #%00110000
+    .a8
+    lda SLOW_BANK + Keyboard
+    rep #%00110000
+    .a16
+    bpl NoKey
+
+    ;; There is a key.
+    HasKey:
+    sec
+    rts
+
+    ;; There is none.
+    NoKey:
+    clc
+    rts
+.endproc
+
+;; Waits for another key when there is one: a key stops the list, and the next one lets it go on. The registers stay as
+;; wide as they are.
+;; Out: carry = set when one of the two is Escape
+.proc CheckPeekKey
+    php
+    rep #%00110000
+    jsr IsPeekKeyDown
+    bcc GoOn
+    jsr ReadPeekKey
+    cmp #ESCAPE_KEY
+    beq Stop
+    jsr ReadPeekKey
+    cmp #ESCAPE_KEY
+    bne GoOn
+
+    ;; Escape.
+    Stop:
+    plp
+    sec
+    rts
+
+    ;; The list goes on.
+    GoOn:
+    plp
+    clc
+    rts
+.endproc
+.else
 ;; A string in characters with bit 7 set.
 ;; Parameters: text = the characters
 .macro HighText text
@@ -391,3 +750,4 @@ PeekerAccessory:
     .dword FIRMWARE_BANK + RunMemoryPeeker::Stop
 
     .res $1C00 - *, 0
+.endif

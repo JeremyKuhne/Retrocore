@@ -54,7 +54,8 @@
     ;;
     ;; At $Cn14.
     ;; In: A, X, Y = the address of the call's list, from its low byte to its bank
-    ;; Keeps: carry, so only the list's result tells of an error
+    ;; Keeps: carry in ROM 01, so only the list's result tells of an error
+    ;; Out: carry = set for an error in ROM 03
     ExtendedEntry:
     pha
     pha
@@ -65,8 +66,19 @@
     lda #PAGE
     sta ExpansionRomSlot
     xba
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ChooseExtended
+.else
     jsl FIRMWARE_BANK + SerialEntries::Extended
+.endif
+.if ROM_VERSION = 3
+    ; The call's carry stays, in bit 0 of A while the plp puts the interrupts back.
+    rol a
     plp
+    lsr a
+.else
+    plp
+.endif
     bra LeaveFirmware
 
     ;; Calls the firmware for BASIC.
@@ -76,7 +88,11 @@
     jsr EnterFirmware
     phx
     ldx #PAGE
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ChooseBasic
+.else
     jsl FIRMWARE_BANK + SerialEntries::Basic
+.endif
     plx
 
     ;; Puts the speed and the program's banks back, and returns in emulation mode with the firmware's flags.
@@ -133,7 +149,11 @@
     pha
     pha
     jsr EnterFirmware
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ChoosePascal
+.else
     jsl FIRMWARE_BANK + SerialEntries::Pascal
+.endif
     bra OutputEntry::LeaveFirmware
 .endproc
 

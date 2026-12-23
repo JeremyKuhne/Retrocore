@@ -2,17 +2,24 @@
 ;; The devices' units ($6E1A-$6F41).
 
 ;; Gives the devices their units: the RAM disk first, the ROM disk, the 3.5-inch drives, and those on the bus, each when
-;; it takes Init. When <BusState> says that the bus failed, only the devices on the bus get theirs again.
-;; In: A = 0, or <BUS_FAILED> after a failure: Init's parameter
+;; it takes Init. After a failure of the bus only the devices on the bus get theirs again.
+;; In: A = 0, <BUS_FAILED> after a failure, or in ROM 03 $40 when the devices may have changed: Init's parameter
 ;; Out: DeviceCount = the count of devices, SmartPortValid = <SMARTPORT_VALID>
 ;; Out: DBR = $E1
 .proc FindDevices
+.if ROM_VERSION = 3
+    sta InitParameter
+    jsr ResetBus
+
+    ; The call's own parameters, which come back at the end.
+.else
     pha
     jsr ResetBus
     pla
 
     ; The call's own parameters, which come back at the end.
     tax
+.endif
     lda Command
     pha
     lda ParameterCount
@@ -21,6 +28,17 @@
     pha
     lda Unit
     pha
+.if ROM_VERSION = 3
+    lda InitParameter
+    sta DeviceParameters
+    ldx #COMMAND_INIT
+    stx Command
+    stz Unit
+    ldx #2
+    stx ParameterCount
+    cmp #BUS_FAILED
+    bcc Restart
+.else
     stx DeviceParameters
     lda #COMMAND_INIT
     sta Command
@@ -30,6 +48,7 @@
     lda l:BusState
     cmp #BUS_READY
     beq Restart
+.endif
     lda FirstBusUnit
     sta Unit
     bra FindOnBus
@@ -73,6 +92,10 @@
 
     ;; The 3.5-inch drives.
     FindDrives:
+.if ROM_VERSION = 3
+    lda #$FF
+    sta SmartPortValid
+.endif
     lda Unit
     sta FirstDriveUnit
     bra TryDrive
@@ -85,7 +108,9 @@
     TryDrive:
     ldx Unit
     phx
+.if ROM_VERSION != 3
     lda #1
+.endif
     jsr CallDrives
     plx
     stx Unit
@@ -144,10 +169,15 @@
     sta a:SmartPortValid
     eor #$FF
     sta a:SmartPortValidCheck
+.if ROM_VERSION = 3
+    lda InitParameter
+    bmi MapUnits::Return
+.else
     lda #BUS_READY
     cmp l:BusState
     sta l:BusState
     bne MapUnits::Return
+.endif
 .endproc
 
 ;; Makes the device that the Control Panel starts from unit 1, and moves those before it up by one: the RAM disk or the
@@ -165,10 +195,17 @@
     GetStartup:
     lda a:SettingStartup
     sta StartupUsed
+.if ROM_VERSION = 3
+    cmp #STARTUP_RAM_DISK
+    beq StartMemoryDisk
+    cmp #STARTUP_ROM_DISK
+    beq StartMemoryDisk
+.else
     cmp #STARTUP_RAM_DISK
     beq StartRamDisk
     cmp #STARTUP_ROM_DISK
     beq StartRomDisk
+.endif
     lda #1
     cmp a:RamDiskUnit
     beq StartDrive
@@ -176,6 +213,13 @@
     beq StartDrive
     rts
 
+.if ROM_VERSION = 3
+    ;; The RAM disk or the ROM disk, whose units are one after the other.
+    StartMemoryDisk:
+    tax
+    lda a:RamDiskUnit - STARTUP_RAM_DISK,x
+    bra SetFirst
+.else
     ;; The RAM disk.
     StartRamDisk:
     lda a:RamDiskUnit
@@ -185,6 +229,7 @@
     StartRomDisk:
     lda a:RomDiskUnit
     bra SetFirst
+.endif
 
     ;; The first of the drives, or of the devices on the bus without one.
     StartDrive:

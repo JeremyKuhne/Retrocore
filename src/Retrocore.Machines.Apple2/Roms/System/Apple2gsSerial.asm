@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The Apple IIgs's serial firmware, ROM 01 ($4800-$55FF and $C100-$C2FF of bank $FF)
+;; The Apple IIgs's serial firmware ($4800-$55FF and $C100-$C2FF of ROM 01's bank $FF)
 ;;
 ;; The firmware of the printer port and the modem port, in slots 1 and 2, assembles byte-identically from these files,
 ;; in address order:
@@ -20,15 +20,18 @@
 ;; 8-bit registers but where a routine says otherwise, at the fast speed. The source assembles in bank $00, and
 ;; <FIRMWARE_BANK> is in the addresses that need the bank.
 ;;
-;; `ROM_VERSION` is 1: ROM 00 and ROM 03 have other versions of this code, which this source does not build.
+;; `ROM_VERSION` picks the ROM: 1 (the default) or 3. The address ranges here and at the top of the files are ROM 01's.
+;; ROM 03 has this at $0000-$0F12 and $C100-$C2FF of bank $FF. It has Apple2gsSerial/PortCalls.asm and SendQueue.asm
+;; from $0DFA, where ROM 01 has them in the slots' pages, and Apple2gsSerial/PortChoice.asm after them. ROM 00 has
+;; another version, which this source does not build.
 ;;
-;; Maintained by hand. Apple2gsSourceTests checks that it assembles byte-identically.
+;; Maintained by hand. Apple2gsSourceTests checks that both builds assemble byte-identically.
 
 .ifndef ROM_VERSION
 ROM_VERSION = 1
 .endif
-; Only the build the digest test checks.
-.assert ROM_VERSION = 1, "ROM_VERSION is 1."
+; Only the builds the digest test checks.
+.assert ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 1 or 3."
 .cpu W65C816
 
 ; The firmware runs in native mode with 8-bit registers.
@@ -48,8 +51,13 @@ ROM_VERSION = 1
 .include "Apple2gsMonitor/Equates.asm"
 .include "Apple2gsFunctions/Equates.asm"
 .include "Apple2gsSerial/Equates.asm"
+.include "Apple2gsSlots/NetworkEquates.asm"
 
+.if ROM_VERSION = 3
+.org $0000
+.else
 .org $4800
+.endif
 
 .include "Apple2gsSerial/BasicIo.asm"
 .include "Apple2gsSerial/PascalIo.asm"
@@ -61,6 +69,15 @@ ROM_VERSION = 1
 .include "Apple2gsSerial/PortInterrupts.asm"
 .include "Apple2gsSerial/Queues.asm"
 .include "Apple2gsSerial/PortSetup.asm"
+.if ROM_VERSION = 3
+.include "Apple2gsSerial/SendQueue.asm"
+.include "Apple2gsSerial/PortCalls.asm"
+
+    ; Unused.
+    .res $0ED5 - *, 0
+
+.include "Apple2gsSerial/PortChoice.asm"
+.endif
 
 .org $C100
 

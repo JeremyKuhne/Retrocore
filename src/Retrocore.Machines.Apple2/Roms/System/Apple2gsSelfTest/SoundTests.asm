@@ -96,6 +96,21 @@
 
     ;; The next byte of the RAM, from address 0 and then down from $FFFF.
     NextAddress:
+.if ROM_VERSION = 3
+    lda #%00000001
+    sta SoundBit
+    ldx #7
+
+    ;; The next bit.
+    NextBit:
+    lda SoundBit
+    sta SoundData
+    jsr ReadSoundData
+    cmp SoundBit
+    bne TestSoundAddresses::Bad
+    asl SoundBit
+    bne NextBit
+.else
     ldx #7
 
     ;; The next bit.
@@ -107,6 +122,7 @@
     bne TestSoundAddresses::Bad
     dex
     bpl NextBit
+.endif
     dey
     sty SoundAddress
     bne NextAddress
@@ -124,9 +140,11 @@
     rts
 .endproc
 
+.if ROM_VERSION != 3
 ;; A byte for each bit.
 BitValues:
     .byte $01, $02, $04, $08, $10, $20, $40, $80
+.endif
 
 ;; Writes one byte at each address that has one bit set, and looks for it in all of the sound RAM: it must not be at
 ;; another address. When it is nowhere, that is no error.
@@ -222,6 +240,27 @@ BitValues:
     stz SoundAddress
     stz SoundControl
     lda SoundData
+.if ROM_VERSION = 3
+    ldx #0
+
+    ;; The next register, with its row in X.
+    NextRegister:
+    lda #%00000001
+    sta SoundBit
+
+    ;; The next bit.
+    NextBit:
+    lda SoundBit
+    and l:FIRMWARE_BANK + SoundRegisterMasks,x
+    sta SoundExpected
+    sta SoundData
+    jsr ReadSoundData
+    and l:FIRMWARE_BANK + SoundRegisterMasks,x
+    cmp SoundExpected
+    bne Bad
+    asl SoundBit
+    bne NextBit
+.else
     ldy #0
 
     ;; The next register, with its row in Y.
@@ -243,6 +282,7 @@ BitValues:
     bne Bad
     dex
     bpl NextBit
+.endif
     inc SoundAddress
     lda SoundAddress
     cmp #SOUND_CHIP_INTERRUPT
@@ -252,7 +292,11 @@ BitValues:
     rol a
     rol a
     and #%00000111
+.if ROM_VERSION = 3
+    tax
+.else
     tay
+.endif
     bra NextRegister
 
     ;; No error.
@@ -567,9 +611,14 @@ SoundRegisterMasks:
     rti
 .endproc
 
+.if ROM_VERSION = 3
+    ; Unused.
+    .res $7600 - *, 0
+.else
     ; Not used.
     .byte 0, 0
 
 ;; The address of <SelfTestTable>, which nothing in the ROM uses.
 SelfTestPointer:
     .word SelfTestTable
+.endif

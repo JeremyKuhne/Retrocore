@@ -1,10 +1,10 @@
 # The Apple IIgs's self-test: conversion log
 
-`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSelfTest.asm` and its folder: the test of the machine in ROM 01's
-bank `$FF`, `$7140`-`$7FFF`. It is written by the SDK from the ROM's bytes; no Apple listing of it is known.
-`Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is there. `Apple2gsSelfTestTests` runs it in
-the ROMs: all of it (with `RETROCORE_IIGS_SELF_TEST` set), and a ROM with a wrong sum. No test runs the burn-in, which
-needs a bit of the Mega II's that Retrocore leaves clear.
+`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSelfTest.asm` and its folder: the test of the machine in bank `$FF`,
+`$7140`-`$7FFF` in ROM 01 and `$6400`-`$75FF` in ROM 03. It is written by the SDK from the ROM's bytes; no Apple listing
+of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is there.
+`Apple2gsSelfTestTests` runs it in the ROMs: all of it (with `RETROCORE_IIGS_SELF_TEST` set), and a ROM with a wrong
+sum. No test runs the burn-in, which needs a bit of the Mega II's that Retrocore leaves clear.
 
 Documents: Apple II technical note IIgs #95, "ROM Diagnostic Errors" (1990), for the tests' order and codes; IIGSFR87
 (the *Apple IIGS Firmware Reference*) for the battery RAM, the vectors, the Pascal 1.1 protocol and `DIAGTYPE`, the bit
@@ -12,11 +12,14 @@ of the burn-in; the *Apple IIGS Hardware Reference* for the switches, the clock 
 
 ## Decisions
 
-- N1. ROM 01 only, as `Apple2gsSmartPort.asm`. The root refuses the other ROMs, which have other revisions of the code.
+- N1. ROMs 01 and 03: `ROM_VERSION` picks one, and where they differ the source has `.if ROM_VERSION = 3`. The root
+  refuses ROM 00, which has another revision of the code.
 - N2. The tests share page zero and the pages from `$0800` on, so one place has a name for each test that uses it.
-- N3. The reset code that jumps here is `ResetAdb`, in `Apple2gsAdb.asm`.
+- N3. ROM 01's reset code that jumps here is `ResetAdb`, in `Apple2gsAdb.asm`.
 
 ## Found in the code
+
+These are ROM 01's, unless a line names another ROM. The last ones say what ROM 03 changed.
 
 - The burn-in is the factory's: bit 7 of `$C046` chooses it. It runs the tests again and again and keeps a record in
   the battery RAM's bytes `$A1`-`$B6`: a mark, "KRG", the passes to do, a mask of the tests, the passes done, good and
@@ -47,3 +50,8 @@ of the burn-in; the *Apple IIGS Hardware Reference* for the switches, the clock 
 - The shadowing test ends with RTS where the others have RTL. The stack is set again for the next test, so the byte that
   stays does no harm.
 - The last word of this code, `$7FFE`, has the address of the tests' table. Nothing in the ROM uses it.
+- ROM 03 tests the sum of all four of its banks, and on the 1 MB logic board the RAM of banks `$02`-`$0F`. It finds the
+  board by the version of the microcontroller. When that does not answer, the address test pulls a byte that it did not
+  push, and returns to a wrong place.
+- In ROM 03 the shadowing test has codes of its own, 1-4, the address test's codes are in bank 0, the test of the first
+  1 KB of a bank starts at 0 and gives a message for bad RAM, without the bits, and the shadowing test ends with RTL.

@@ -340,23 +340,28 @@ What is missing:
 - **The Monitor's functions** (phase 9): `Apple2gsFunctions.asm` builds bank `$FF`'s `$86BB`-`$C0FF` of ROM 01 ([its
   log](../conversions/Apple2gsFunctions.md)), with the Control Panel, the mouse firmware, the settings, the clock, the
   interrupt handler and the Scheduler tool set, and the debugger maps it in that bank.
-- **The serial firmware** (phase 9): `Apple2gsSerial.asm` builds bank `$FF`'s `$4800`-`$55FF` and `$C100`-`$C2FF` of ROM
-  01 ([its log](../conversions/Apple2gsSerial.md)); `Apple2gsSerialFirmwareTests` calls it on the three ROMs.
-- **The slots' pages** (phase 9): `Apple2gsSlots.asm` builds bank `$FF`'s `$C400`-`$C7FF` of ROM 01 ([its
+- **The serial firmware** (phase 9): `Apple2gsSerial.asm` builds ROM 01's bank `$FF`, `$4800`-`$55FF`, ROM 03's,
+  `$0000`-`$0F12`, and `$C100`-`$C2FF` of both ([its log](../conversions/Apple2gsSerial.md));
+  `Apple2gsSerialFirmwareTests` calls it on the three ROMs.
+- **The slots' pages** (phase 9): `Apple2gsSlots.asm` builds bank `$FF`'s `$C400`-`$C7FF` of ROMs 01 and 03 ([its
   log](../conversions/Apple2gsSlots.md)); `Apple2gsMouseFirmwareTests` and `Apple2gsSlotFirmwareTests` call them.
 - **The 3.5-inch disk firmware** (phase 9): `Apple2gsDisk35.asm` builds bank `$FF`'s `$5600`-`$653F` of ROM 01 ([its
   log](../conversions/Apple2gsDisk35.md)); `Apple2gsDisk35FirmwareTests` calls it on the three ROMs.
-- **SmartPort's firmware** (phase 9): `Apple2gsSmartPort.asm` builds bank `$FF`'s `$6540`-`$713F` of ROM 01 ([its
-  log](../conversions/Apple2gsSmartPort.md)); `Apple2gsSmartPortFirmwareTests` calls it on the three ROMs.
-- **The self-test's source** (phase 9): `Apple2gsSelfTest.asm` builds bank `$FF`'s `$7140`-`$7FFF` of ROM 01 ([its
-  log](../conversions/Apple2gsSelfTest.md)); `Apple2gsSelfTestTests` runs it on the three ROMs.
-- **The Apple Desktop Bus tools** (phase 9): `Apple2gsAdb.asm` builds bank `$FF`'s `$8000`-`$86BA` of ROM 01 ([its
-  log](../conversions/Apple2gsAdb.md)); `Apple2gsAdbToolTests` calls them on the three ROMs.
+- **SmartPort's firmware** (phase 9): `Apple2gsSmartPort.asm` builds bank `$FF`'s `$6540`-`$713F` of ROM 01 and
+  `$5600`-`$63FF` of ROM 03 ([its log](../conversions/Apple2gsSmartPort.md)); `Apple2gsSmartPortFirmwareTests` calls it
+  on the three ROMs.
+- **The self-test's source** (phase 9): `Apple2gsSelfTest.asm` builds bank `$FF`'s `$7140`-`$7FFF` of ROM 01 and
+  `$6400`-`$75FF` of ROM 03 ([its log](../conversions/Apple2gsSelfTest.md)); `Apple2gsSelfTestTests` runs it on the
+  three ROMs.
+- **The Apple Desktop Bus tools** (phase 9): `Apple2gsAdb.asm` builds bank `$FF`'s `$8000`-`$86BA` of ROM 01 and bank
+  `$FC`'s `$D6B2`-`$DBDE` of ROM 03 ([its log](../conversions/Apple2gsAdb.md)); `Apple2gsAdbToolTests` calls them on the
+  three ROMs.
 - **The Memory Manager's source** (phase 9), with the RAM disk and the Memory Peeker: `Apple2gsMemory.asm` builds bank
-  `$FF`'s `$0000`-`$1BFF` of ROM 01 ([its log](../conversions/Apple2gsMemory.md)); `Apple2gsMemoryToolTests` calls the
-  tools on the three ROMs.
-- **The sound tools' source** (phase 9): `Apple2gsSound.asm` builds bank `$FF`'s `$3E00`-`$47FF` of ROM 01 ([its
-  log](../conversions/Apple2gsSound.md)); `Apple2gsSoundToolTests` calls them on the three ROMs.
+  `$FF`'s `$0000`-`$1BFF` of ROM 01 and bank `$FC`'s `$0000`-`$1AE6` of ROM 03 ([its
+  log](../conversions/Apple2gsMemory.md)); `Apple2gsMemoryToolTests` calls the tools on the three ROMs.
+- **The sound tools' source** (phase 9): `Apple2gsSound.asm` builds bank `$FF`'s `$3E00`-`$47FF` of ROM 01 and bank
+  `$FC`'s `$CB53`-`$D6B1` of ROM 03 ([its log](../conversions/Apple2gsSound.md)); `Apple2gsSoundToolTests` calls them on
+  the three ROMs.
 - **AppleTalk's source** (phase 9): `Apple2gsAppleTalk.asm` builds bank `$FF`'s `$1C00`-`$3DFF` of ROM 01 ([its
   log](../conversions/Apple2gsAppleTalk.md)); `Apple2gsAppleTalkTests` makes most of the calls on the three ROMs. ROM
   01's bank `$FF` is complete with it.
@@ -366,8 +371,9 @@ What is missing:
 - **ROM 03's tool sets** (phase 9): `Apple2gsLineEdit.asm`, `Apple2gsDialogManager.asm`, `Apple2gsScrapManager.asm`,
   `Apple2gsFontManager.asm` and `Apple2gsListManager.asm` build their parts of ROM 03's bank `$FC`, and
   `Apple2gsWindowManager.asm`, `Apple2gsMenuManager.asm` and `Apple2gsControlManager.asm` theirs of bank `$FD` ([their
-  log](../conversions/Apple2gsToolSets.md)); `Apple2gsToolSetTests` starts and calls them on ROM 03. What is in the rest
-  of the two banks is to be looked at.
+  log](../conversions/Apple2gsToolSets.md)); `Apple2gsToolSetTests` starts and calls them on ROM 03. The rest of ROM 03
+  is ROM 01's code moved and changed: the 3.5-inch disk firmware, AppleTalk, the functions and the Toolbox of bank `$FE`
+  are to come.
 
 Phases 2 to 7 are complete; `Apple2gsMouseFirmwareTests` calls the mouse firmware from AppleSoft and from machine code.
 Phase 8 is complete: Retrocore Memory names the firmware's memory in banks `$E0` and `$E1` (`Apple2gsRegions`, and the

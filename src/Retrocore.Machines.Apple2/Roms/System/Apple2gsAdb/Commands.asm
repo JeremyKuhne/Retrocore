@@ -215,7 +215,11 @@
     sty a:CompletionJump + 1
     lda ArgumentPointer + 2
     sta a:CompletionJump + 3
+.if ROM_VERSION = 3
+    jsr StartCommand::SendCommand
+.else
     jsr StartCommand
+.endif
     bcs Fail
 
     ; The byte after the command.

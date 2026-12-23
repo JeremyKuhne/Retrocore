@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ;; The functions that start and stop generators, and most of those that tell about them ($425B-$4615).
 
-;; FFStopSound: stops generators and frees them, but one stays in use when it also has to stop another of the 8
+;; FFStopSound: stops generators and frees them. In ROM 01 one stays in use when it also has to stop another of the 8
 ;; generators below it. A generator that is not in <ActiveGenerators> is left alone.
 ;; The stack has a bit for each generator to stop.
 ;; In: A = the tools' page, or 0 when they are not started
@@ -13,14 +13,28 @@
     sei
 
     ; The page zero is the tools' page.
+.if ROM_VERSION = 3
+    tcd
+.else
     pha
     pld
+.endif
     sep #%00100000
     .a8
     lda #.bankbyte(SLOW_BANK)
     pha
     plb
 
+.if ROM_VERSION = 3
+    ; <SoundAddress> goes up after each byte from here on.
+    lda a:SoundControl
+    and #%11110000
+    ora SoundVolume
+    pha
+    and #%00001111
+    ora #SOUND_ADDRESS_STEP
+    sta a:SoundControl
+.else
     ; <SoundAddress> stays where it is after a byte from here on.
     lda l:SLOW_BANK + SoundControl
     and #%11110000
@@ -28,6 +42,7 @@
     pha
     and #%00001111
     sta l:SLOW_BANK + SoundControl
+.endif
     rep #%00100000
     .a16
 
@@ -56,6 +71,75 @@
     .a8
     lda l:FIRMWARE_BANK + GeneratorOscillators,x
 
+.if ROM_VERSION = 3
+    ; Both oscillators' pitches get 0.
+    pha
+    clc
+    adc #SOUND_CHIP_PITCHES
+    sta a:SoundAddress
+    stz a:SoundData
+    stz a:SoundData
+    lda 1,s
+    clc
+    adc #SOUND_CHIP_PITCHES_HIGH
+    sta a:SoundAddress
+    stz a:SoundData
+    stz a:SoundData
+    lda 1,s
+    clc
+    adc #SOUND_CHIP_CONTROLS
+
+    ;; Stops both oscillators, without an interrupt, until both say that they are. B has the address during a transfer.
+    StopBoth:
+    sta a:SoundAddress
+    xba
+    lda #OSCILLATOR_HALTED
+    xba
+    sta a:SoundAddress
+    xba
+    sta a:SoundData
+    sta a:SoundData
+
+    ; The first read only has the first register fetched.
+    xba
+    sta a:SoundAddress
+    xba
+    lda a:SoundData
+    lda a:SoundData
+    and #OSCILLATOR_HALTED
+    and a:SoundData
+    bne Stopped
+    lda #20
+
+    ;; Waits before the next try.
+    Wait:
+    dec a
+    bne Wait
+    xba
+    bra StopBoth
+
+    ;; Their volumes get 0.
+    Stopped:
+    pla
+    clc
+    adc #SOUND_CHIP_VOLUMES
+    sta a:SoundAddress
+    stz a:SoundData
+    stz a:SoundData
+
+    ; Frees the generator.
+    lda ToolsStarted
+    beq NextGenerator
+    phx
+    lda #0
+    xba
+    lda l:FIRMWARE_BANK + GeneratorBlocks,x
+    tax
+    stz GeneratorMode,x
+    stz GeneratorChannel,x
+    plx
+    brl NextGenerator
+.else
     ; The low byte of the first oscillator's pitch gets 0, twice.
     pha
     clc
@@ -116,12 +200,17 @@
     sta GeneratorChannel,x
     plx
     brl NextGenerator
+.endif
 
     ;; No generator is left.
     Leave:
     sep #%00100000
     pla
+.if ROM_VERSION = 3
+    sta a:SoundControl
+.else
     sta l:SLOW_BANK + SoundControl
+.endif
     plp
     .a16
     plb
@@ -263,13 +352,53 @@
 .endproc
 .a16
 
+.if ROM_VERSION = 3
+;; FFSetupSound: does all that <StartGenerator> does but start the first oscillator, for <StartSetGenerators>.
+;; The stack has the word for <GeneratorMode> and the block's address.
+;; In: A = the tools' page, or 0 when they are not started
+;; Out: A = 0 or the error, carry = set for an error
+.proc SetUpGenerator
+    phd
+    php
+    tcd
+    bne Started
+    lda #SOUND_ERROR_NOT_STARTED
+    jmp StartGenerator::LeaveWithError
+
+    ;; The tools are started.
+    Started:
+    sei
+    stz SoundFlags
+    bra StartGenerator::SetUp
+.endproc
+.endif
+
 ;; FFStartSound: has a generator play the wave of a parameter block, and those of the blocks that it leads to.
 ;; The stack has the word for <GeneratorMode> and the block's address.
+;; In: A = the tools' page, or 0 when they are not started (only ROM 03 looks at it)
 ;; Out: A = 0 or the error, carry = set for an error
+;; Entry:
+;;   LeaveWithError = gives the error in A
 .proc StartGenerator
     phd
     php
+.if ROM_VERSION = 3
+    tcd
+    bne Started
+    lda #SOUND_ERROR_NOT_STARTED
+    bra LeaveWithError
+
+    ;; The tools are started.
+    Started:
     sei
+    lda #SOUND_START
+    sta SoundFlags
+
+    ;; Goes on for <SetUpGenerator> too.
+    SetUp:
+.else
+    sei
+.endif
     jsr LoadParameters
     bcs LeaveWithError
     phx
@@ -295,8 +424,34 @@
     and #OSCILLATOR_CHANNEL
     ora #OSCILLATOR_INTERRUPT | OSCILLATOR_SWAP
     bit OneOscillator
+.if ROM_VERSION = 3
+    bpl CheckStart
+    and #ONE_OSCILLATOR_CONTROLS
+
+    ;; V is set to start now.
+    CheckStart:
+    bit OneOscillator
+    bvs StartOscillator
+
+    ; Both oscillators stay stopped, without their mode and interrupt: the second one gets that first.
+    phx
+    and #~(OSCILLATOR_INTERRUPT | OSCILLATOR_SWAP) & $FF
+    ora #OSCILLATOR_HALTED
+    tax
+    lda l:SLOW_BANK + SoundAddress
+    tay
+    inc a
+    sta l:SLOW_BANK + SoundAddress
+    txa
+    sta l:SLOW_BANK + SoundData
+    tya
+    sta l:SLOW_BANK + SoundAddress
+    txa
+    plx
+.else
     beq StartOscillator
     and #ONE_OSCILLATOR_CONTROLS
+.endif
 
     ;; Starts it.
     StartOscillator:
@@ -332,6 +487,253 @@
     ldy #6
     jmp LeaveSoundCall::LeaveWithError
 .endproc
+
+.if ROM_VERSION = 3
+;; FFStartPlaying: starts the generators that <SetUpGenerator> has set up. With no generator it never ends.
+;; The stack has a bit for each generator to start.
+;; In: A = the tools' page, or 0 when they are not started
+;; Out: A = 0 or the error, carry = set for an error
+.proc StartSetGenerators
+    phd
+    tcd
+    beq NotStarted
+    php
+    sei
+    ldx #16
+    lda 10,s
+
+    ;; Goes on with the generator below, for as long as there are bits.
+    NextGenerator:
+    dex
+    asl a
+    bcc NextGenerator
+    pha
+
+    ; The first oscillator's control register. The first read only has it fetched.
+    sep #%00100000
+    .a8
+    lda l:FIRMWARE_BANK + GeneratorOscillators,x
+    clc
+    adc #SOUND_CHIP_CONTROLS
+    sta l:SLOW_BANK + SoundAddress
+    lda SoundVolume
+    sta l:SLOW_BANK + SoundControl
+    lda l:SLOW_BANK + SoundData
+    lda l:SLOW_BANK + SoundData
+    tay
+    and #OSCILLATOR_INTERRUPT | OSCILLATOR_SWAP
+    bne HasMode
+
+    ; Without a mode both get the one that <StartGenerator> gives two oscillators, also for a wave that one of them is
+    ; to play alone. The second stays stopped until the first has played its half.
+    tya
+    ora #OSCILLATOR_INTERRUPT | OSCILLATOR_SWAP
+    tay
+    lda l:SLOW_BANK + SoundAddress
+    pha
+    inc a
+    sta l:SLOW_BANK + SoundAddress
+    tya
+    sta l:SLOW_BANK + SoundData
+    pla
+    sta l:SLOW_BANK + SoundAddress
+    tya
+    and #~OSCILLATOR_HALTED & $FF
+    bra StartOscillator
+
+    ;; It has a mode already.
+    HasMode:
+    tya
+    and #~OSCILLATOR_HALTED & $FF
+
+    ;; Starts it.
+    StartOscillator:
+    sta l:SLOW_BANK + SoundData
+    rep #%00100000
+    .a16
+    pla
+    bne NextGenerator
+    ldx #0
+    plp
+    ldy #2
+    jmp LeaveSoundCall
+
+    ;; The tools are not started.
+    NotStarted:
+    ldx #SOUND_ERROR_NOT_STARTED
+    ldy #2
+    jmp LeaveSoundCall::LeaveWithError
+.endproc
+
+;; ReadDOCReg: reads the registers of a generator's oscillators.
+;;
+;; Apple's documents have it give the generator's mode in bits 0-3 of the block's first word. It gets the mode and puts
+;; it nowhere.
+;; The stack has the address of a register block, <ChipBlockWord> and the bytes after it.
+;; In: A = the tools' page, or 0 when they are not started
+;; Out: A = 0 or the error, carry = set for an error
+.proc ReadChipRegisters
+    phd
+    tcd
+    bne Started
+    brl WriteChipRegisters::NotStarted
+
+    ;; The tools are started.
+    Started:
+    stz SoundFlags
+    bra WriteChipRegisters::Transfer
+.endproc
+
+;; SetDOCReg: writes the registers of a generator's oscillators, and the generator's mode.
+;; The stack has the address of a register block, <ChipBlockWord> and the bytes after it.
+;; In: A = the tools' page, or 0 when they are not started
+;; Out: A = 0 or the error, carry = set for an error
+;; Entry:
+;;   Transfer = reads or writes, as <SoundFlags> says
+;;   NotStarted = gives the error
+.proc WriteChipRegisters
+    phd
+    tcd
+    beq NotStarted
+    lda #CHIP_WRITE
+    sta SoundFlags
+
+    Transfer:
+    php
+    sei
+
+    ; <ParameterBlock> has the address during the call.
+    lda ParameterBlock
+    pha
+    lda ParameterBlock + 2
+    pha
+    lda 14,s
+    sta ParameterBlock
+    lda 15,s
+    sta ParameterBlock + 1
+
+    ; The generator's block is at 16 times its number.
+    lda [ParameterBlock]
+    and #CHIP_BLOCK_GENERATOR
+    xba
+    pha
+    asl a
+    asl a
+    asl a
+    asl a
+    tax
+    bit SoundFlags
+    bmi SetMode
+    lda GeneratorMode,x
+    and #GENERATOR_MODE
+    ora [ParameterBlock]
+    bra Oscillators
+
+    ;; The mode, and the generator's number in <GeneratorChannel>.
+    SetMode:
+    lda [ParameterBlock]
+    and #CHIP_BLOCK_GENERATOR | GENERATOR_MODE
+    sta GeneratorMode,x
+
+    ;; The first oscillator, when it is asked for.
+    Oscillators:
+    plx
+    lda l:FIRMWARE_BANK + GeneratorOscillators,x
+    and #$00FF
+    tax
+    lda [ParameterBlock]
+    pha
+    bpl CheckSecond
+    jsl FIRMWARE_BANK + TransferOscillator
+
+    ;; The second.
+    CheckSecond:
+    inx
+    pla
+    and #CHIP_BLOCK_SECOND
+    beq Done
+    lda ParameterBlock
+    clc
+    adc #CHIP_BLOCK_REGISTERS
+    sta ParameterBlock
+    lda ParameterBlock + 2
+    adc #0
+    sta ParameterBlock + 2
+    jsl FIRMWARE_BANK + TransferOscillator
+
+    ;; Puts <ParameterBlock> back.
+    Done:
+    pla
+    sta ParameterBlock + 2
+    pla
+    sta ParameterBlock
+    plp
+    ldy #4
+    jmp LeaveSoundCall
+
+    NotStarted:
+    ldx #SOUND_ERROR_NOT_STARTED
+    ldy #4
+    jmp LeaveSoundCall::LeaveWithError
+.endproc
+
+;; Reads or writes the six registers of an oscillator.
+;; In: X = the oscillator, SoundFlags = <CHIP_WRITE> to write
+;; In: ParameterBlock = the address of the word before the registers
+;; Keeps: X
+.proc TransferOscillator
+    php
+    sei
+    phx
+    jsl MidiPollVector
+    plx
+    sep #%00100000
+    .a8
+    lda SoundVolume
+    sta l:SLOW_BANK + SoundControl
+    txa
+    sta l:SLOW_BANK + SoundAddress
+    ldy #ChipBlockRegisters
+
+    ;; The next register. What was written is read back into the block too. The first read only has it fetched.
+    NextRegister:
+    bit SoundFlags + 1
+    bpl Read
+    lda [ParameterBlock],y
+    sta l:SLOW_BANK + SoundData
+
+    ;; Reads it.
+    Read:
+    lda l:SLOW_BANK + SoundData
+    lda l:SLOW_BANK + SoundData
+    sta [ParameterBlock],y
+    iny
+    cpy #ChipBlockRegisters + CHIP_BLOCK_REGISTERS
+    beq Done
+
+    ; The next row. The one after the volumes is left out: it only gives the byte that plays.
+    lda l:SLOW_BANK + SoundAddress
+    cpy #ChipBlockWave
+    beq SkipRow
+    clc
+    adc #OSCILLATORS
+    sta l:SLOW_BANK + SoundAddress
+    bra NextRegister
+
+    ;; Goes on two rows.
+    SkipRow:
+    clc
+    adc #2 * OSCILLATORS
+    sta l:SLOW_BANK + SoundAddress
+    bra NextRegister
+
+    ;; The six are done.
+    Done:
+    plp
+    .a16
+    rtl
+.endproc
+.endif
 
 ;; Sets up a generator's block for a wave.
 ;; The stack has the arguments of <StartGenerator>, with 9 bytes between them and the return address.
@@ -505,8 +907,8 @@ HalfSizes:
 ;; first wave ends in the second half and none comes after it, the second oscillator gets its control register alone: it
 ;; keeps its pitch, volume and address.
 ;; In: X = the generator's block
-;; Out: OneOscillator = $FF when the second oscillator does not play, 0 when it plays the same wave; it stays as it was
-;;   when the second oscillator plays the next wave
+;; Out: OneOscillator = bit 7 set when the second oscillator does not play, clear when it plays the same wave; it stays
+;;   as it was when the second oscillator plays the next wave
 .proc LoadWave
     rep #%00110000
 
@@ -543,10 +945,18 @@ HalfSizes:
     bne LoadSecondWave
     dec Oscillator
     jsr SetOscillator
+.if ROM_VERSION = 3
+    lda SoundFlags
+    ora #SOUND_ONE_OSCILLATOR
+    sta SoundFlags
+    sep #%00100000
+    .a8
+.else
     sep #%00100000
     .a8
     lda #$FF
     sta OneOscillator
+.endif
     bra Return
 
     ;; The next wave goes in the second half.
@@ -577,7 +987,17 @@ HalfSizes:
     ;; The wave goes on in the second half.
     FillSecondHalf:
     jsr FillBuffer
+.if ROM_VERSION = 3
+    rep #%00100000
+    .a16
+    lda SoundFlags
+    and #~SOUND_ONE_OSCILLATOR & $FFFF
+    sta SoundFlags
+    sep #%00100000
+    .a8
+.else
     stz OneOscillator
+.endif
 
     ;; Returns.
     Return:

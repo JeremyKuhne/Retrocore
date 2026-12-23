@@ -112,12 +112,31 @@ CallTable:
 
     ;; Y has the bits that were set.
     Decide:
+.if ROM_VERSION = 3
+    lda MouseStatus
+    sta MouseToolStatus
+.endif
     tya
     beq PascalEntry::Fail
     clc
     rts
 .endproc
 
+.if ROM_VERSION = 3
+;; SETMOUSE: turns the mouse on or off, and its interrupts, through the Miscellaneous Tools.
+;; In: A = the mode, <MOUSE_MODES>
+;; Out: carry = set for a wrong mode, with A as it was
+.proc SetMouse
+    cmp #MOUSE_MODES + 1
+    bcs PascalEntry::Fail
+    ldx #MOUSE_CALL_SET
+    jsr CallFirmware
+    lda MouseToolMode
+    sta MouseSlotMode
+    clc
+    rts
+.endproc
+.else
 ;; SETMOUSE: turns the mouse on or off, and its interrupts. It never turns the vertical blanking's interrupt off for the
 ;; whole machine: only the mouse's use of it ends.
 ;; In: A = the mode, <MOUSE_MODES>
@@ -157,6 +176,7 @@ CallTable:
     tsb MegaInterruptEnable
     bra DropMovement
 .endproc
+.endif
 
 ;; Pascal's entries, which the page does not have.
 ;; Out: X = <PASCAL_BAD_MODE>, carry = set
@@ -178,7 +198,7 @@ CallTable:
     ; Falls into ClearMouse.
 .endproc
 
-;; CLEARMOUSE: makes the position 0, and clears the status.
+;; CLEARMOUSE: makes the position 0, and clears the status. It falls into <DropMovement>.
 ;; Out: carry = clear
 .proc ClearMouse
     stz MouseXHigh
@@ -186,7 +206,17 @@ CallTable:
     stz MouseYHigh
     stz MouseY
     stz MouseStatus
-    ; Falls into DropMovement.
+.if ROM_VERSION = 3
+    ldx #3
+    lda #0
+
+    ;; Clears a byte of the Miscellaneous Tools' position.
+    NextByte:
+    sta MouseToolX,x
+    dex
+    bpl NextByte
+    sta MouseToolStatus
+.endif
 .endproc
 
 ;; Leaves out the movement that waits. For POSMOUSE that is all: the program has stored the position itself.
@@ -292,6 +322,11 @@ CallTable:
     rtl
 .endproc
 
+.if ROM_VERSION = 3
+    ; Unused.
+    .res $C4FB - *, 0
+
+.endif
 ;; The mouse's signature, which programs look for, and four bytes that nothing in the ROM reads.
 MouseCardSignature:
     .assert * = $C4FB, "MouseCardSignature must stay at $C4FB."

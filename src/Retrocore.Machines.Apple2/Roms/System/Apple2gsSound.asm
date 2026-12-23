@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The Apple IIgs's sound tools, ROM 01 ($3E00-$47FF of bank $FF)
+;; The Apple IIgs's sound tools ($3E00-$47FF of ROM 01's bank $FF)
 ;;
 ;; The Toolbox's set that plays waves on the sound chip assembles byte-identically from these files, in address order:
 ;;
@@ -18,15 +18,16 @@
 ;;
 ;; The source assembles in bank $00, and <FIRMWARE_BANK> is in the addresses that need the bank.
 ;;
-;; `ROM_VERSION` is 1: ROM 00 and ROM 03 have other versions of this code, which this source does not build.
+;; `ROM_VERSION` picks the ROM: 1 (the default) or 3. The address ranges here and at the top of the files are ROM 01's.
+;; ROM 03 has this at $CB53-$D6B1 of bank $FC. ROM 00 has another version, which this source does not build.
 ;;
-;; Maintained by hand. Apple2gsSourceTests checks that it assembles byte-identically.
+;; Maintained by hand. Apple2gsSourceTests checks that both builds assemble byte-identically.
 
 .ifndef ROM_VERSION
 ROM_VERSION = 1
 .endif
-; Only the build the digest test checks.
-.assert ROM_VERSION = 1, "ROM_VERSION is 1."
+; Only the builds the digest test checks.
+.assert ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 1 or 3."
 .cpu W65C816
 
 ; The Toolbox's functions run in native mode with 16-bit registers.
@@ -35,7 +36,11 @@ ROM_VERSION = 1
 
 .include "Apple2gsSound/Equates.asm"
 
+.if ROM_VERSION = 3
+.org $CB53
+.else
 .org $3E00
+.endif
 
 .include "Apple2gsSound/Tools.asm"
 .include "Apple2gsSound/Registers.asm"

@@ -733,7 +733,7 @@ internal static class SdkModules
 
     /// <summary>
     ///  Assembles the Apple IIgs's serial firmware, byte-identical to $4800-$55FF and $C100-$C2FF of bank $FF of ROM
-    ///  01, the only ROM the source builds, with zeros between them.
+    ///  01, or to $0000-$0F12 and $C100-$C2FF of ROM 03's, with zeros between the two.
     /// </summary>
     /// <param name="path">The <c>Apple2gsSerial.asm</c> source.</param>
     /// <param name="version">The ROM, given to the source as <c>ROM_VERSION</c>.</param>
@@ -741,9 +741,11 @@ internal static class SdkModules
     ///  The assembly, at the firmware's addresses in bank $00, which shows slots 1 and 2's ROM pages; the rest is in
     ///  bank $FF alone.
     /// </returns>
-    /// <exception cref="InvalidDataException">The source has errors, as it does for any other ROM.</exception>
+    /// <exception cref="InvalidDataException">The source has errors, as it does for ROM 00.</exception>
     internal static AssemblyResult AssembleApple2gsSerial(string path, Apple2gsRomVersion version) =>
-        AssembleApple2gsRom(path, version, origin: 0x4800, size: 0x7B00);
+        version == Apple2gsRomVersion.Rom03
+            ? AssembleApple2gsRom(path, version, origin: 0x0000, size: 0xC300)
+            : AssembleApple2gsRom(path, version, origin: 0x4800, size: 0x7B00);
 
     /// <summary>
     ///  Gets the root of the source of the Apple IIgs's 3.5-inch disk firmware.
@@ -773,15 +775,17 @@ internal static class SdkModules
         Path.Join(directory ?? RomDirectory, "System", "Apple2gsSmartPort.asm");
 
     /// <summary>
-    ///  Assembles the Apple IIgs's SmartPort firmware, byte-identical to $6540-$713F of bank $FF of ROM 01, the
-    ///  only ROM the source builds.
+    ///  Assembles the Apple IIgs's SmartPort firmware, byte-identical to $6540-$713F of bank $FF of ROM 01, or to
+    ///  $5600-$63FF of ROM 03's.
     /// </summary>
     /// <param name="path">The <c>Apple2gsSmartPort.asm</c> source.</param>
     /// <param name="version">The ROM, given to the source as <c>ROM_VERSION</c>.</param>
     /// <returns>The assembly, at the firmware's addresses in bank $00.</returns>
-    /// <exception cref="InvalidDataException">The source has errors, as it does for any other ROM.</exception>
+    /// <exception cref="InvalidDataException">The source has errors, as it does for ROM 00.</exception>
     internal static AssemblyResult AssembleApple2gsSmartPort(string path, Apple2gsRomVersion version) =>
-        AssembleApple2gsRom(path, version, origin: 0x6540, size: 0xC00);
+        version == Apple2gsRomVersion.Rom03
+            ? AssembleApple2gsRom(path, version, origin: 0x5600, size: 0xE00)
+            : AssembleApple2gsRom(path, version, origin: 0x6540, size: 0xC00);
 
     /// <summary>
     ///  Gets the root of the source of the Apple IIgs's self-test.
@@ -792,15 +796,17 @@ internal static class SdkModules
         Path.Join(directory ?? RomDirectory, "System", "Apple2gsSelfTest.asm");
 
     /// <summary>
-    ///  Assembles the Apple IIgs's self-test, byte-identical to $7140-$7FFF of bank $FF of ROM 01, the
-    ///  only ROM the source builds.
+    ///  Assembles the Apple IIgs's self-test, byte-identical to $7140-$7FFF of bank $FF of ROM 01, or to $6400-$75FF of
+    ///  ROM 03's.
     /// </summary>
     /// <param name="path">The <c>Apple2gsSelfTest.asm</c> source.</param>
     /// <param name="version">The ROM, given to the source as <c>ROM_VERSION</c>.</param>
     /// <returns>The assembly, at the self-test's addresses in bank $00.</returns>
-    /// <exception cref="InvalidDataException">The source has errors, as it does for any other ROM.</exception>
+    /// <exception cref="InvalidDataException">The source has errors, as it does for ROM 00.</exception>
     internal static AssemblyResult AssembleApple2gsSelfTest(string path, Apple2gsRomVersion version) =>
-        AssembleApple2gsRom(path, version, origin: 0x7140, size: 0xEC0);
+        version == Apple2gsRomVersion.Rom03
+            ? AssembleApple2gsRom(path, version, origin: 0x6400, size: 0x1200)
+            : AssembleApple2gsRom(path, version, origin: 0x7140, size: 0xEC0);
 
     /// <summary>
     ///  Gets the root of the source of the Apple IIgs's Memory Manager, RAM disk and Memory Peeker.
@@ -812,14 +818,16 @@ internal static class SdkModules
 
     /// <summary>
     ///  Assembles the Apple IIgs's Memory Manager, RAM disk and Memory Peeker, byte-identical to $0000-$1BFF of bank
-    ///  $FF of ROM 01, the only ROM the source builds.
+    ///  $FF of ROM 01, or to $0000-$1AE6 of bank $FC of ROM 03.
     /// </summary>
     /// <param name="path">The <c>Apple2gsMemory.asm</c> source.</param>
     /// <param name="version">The ROM, given to the source as <c>ROM_VERSION</c>.</param>
     /// <returns>The assembly, at the code's addresses in bank $00.</returns>
-    /// <exception cref="InvalidDataException">The source has errors, as it does for any other ROM.</exception>
+    /// <exception cref="InvalidDataException">The source has errors, as it does for ROM 00.</exception>
     internal static AssemblyResult AssembleApple2gsMemory(string path, Apple2gsRomVersion version) =>
-        AssembleApple2gsRom(path, version, origin: 0x0000, size: 0x1C00);
+        version == Apple2gsRomVersion.Rom03
+            ? AssembleApple2gsRom(path, version, origin: 0x0000, size: 0x1AE7)
+            : AssembleApple2gsRom(path, version, origin: 0x0000, size: 0x1C00);
 
     /// <summary>
     ///  Gets the root of the source of the Apple IIgs's AppleTalk code.
@@ -849,15 +857,17 @@ internal static class SdkModules
         Path.Join(directory ?? RomDirectory, "System", "Apple2gsSound.asm");
 
     /// <summary>
-    ///  Assembles the Apple IIgs's sound tools, byte-identical to $3E00-$47FF of bank $FF of ROM 01, the only ROM the
-    ///  source builds.
+    ///  Assembles the Apple IIgs's sound tools, byte-identical to $3E00-$47FF of bank $FF of ROM 01, or to $CB53-$D6B1
+    ///  of bank $FC of ROM 03.
     /// </summary>
     /// <param name="path">The <c>Apple2gsSound.asm</c> source.</param>
     /// <param name="version">The ROM, given to the source as <c>ROM_VERSION</c>.</param>
     /// <returns>The assembly, at the code's addresses in bank $00.</returns>
-    /// <exception cref="InvalidDataException">The source has errors, as it does for any other ROM.</exception>
+    /// <exception cref="InvalidDataException">The source has errors, as it does for ROM 00.</exception>
     internal static AssemblyResult AssembleApple2gsSound(string path, Apple2gsRomVersion version) =>
-        AssembleApple2gsRom(path, version, origin: 0x3E00, size: 0xA00);
+        version == Apple2gsRomVersion.Rom03
+            ? AssembleApple2gsRom(path, version, origin: 0xCB53, size: 0xB5F)
+            : AssembleApple2gsRom(path, version, origin: 0x3E00, size: 0xA00);
 
     /// <summary>
     ///  Gets the root of the source of the Apple IIgs's Toolbox in bank $FE.
@@ -887,15 +897,17 @@ internal static class SdkModules
         Path.Join(directory ?? RomDirectory, "System", "Apple2gsAdb.asm");
 
     /// <summary>
-    ///  Assembles the Apple IIgs's Apple Desktop Bus tools, byte-identical to $8000-$86BA of bank $FF of ROM 01, the
-    ///  only ROM the source builds.
+    ///  Assembles the Apple IIgs's Apple Desktop Bus tools, byte-identical to $8000-$86BA of bank $FF of ROM 01, or to
+    ///  $D6B2-$DBDE of bank $FC of ROM 03.
     /// </summary>
     /// <param name="path">The <c>Apple2gsAdb.asm</c> source.</param>
     /// <param name="version">The ROM, given to the source as <c>ROM_VERSION</c>.</param>
     /// <returns>The assembly, at the tools' addresses in bank $00.</returns>
-    /// <exception cref="InvalidDataException">The source has errors, as it does for any other ROM.</exception>
+    /// <exception cref="InvalidDataException">The source has errors, as it does for ROM 00.</exception>
     internal static AssemblyResult AssembleApple2gsAdb(string path, Apple2gsRomVersion version) =>
-        AssembleApple2gsRom(path, version, origin: 0x8000, size: 0x6BB);
+        version == Apple2gsRomVersion.Rom03
+            ? AssembleApple2gsRom(path, version, origin: 0xD6B2, size: 0x52D)
+            : AssembleApple2gsRom(path, version, origin: 0x8000, size: 0x6BB);
 
     /// <summary>
     ///  Gets the root of the source of the Apple IIgs's ROM pages of slots 4 to 7.
@@ -906,13 +918,12 @@ internal static class SdkModules
         Path.Join(directory ?? RomDirectory, "System", "Apple2gsSlots.asm");
 
     /// <summary>
-    ///  Assembles the Apple IIgs's ROM pages of slots 4 to 7, byte-identical to $C400-$C7FF of bank $FF of ROM 01, the
-    ///  only ROM the source builds.
+    ///  Assembles the Apple IIgs's ROM pages of slots 4 to 7, byte-identical to $C400-$C7FF of bank $FF of ROM 01 or 03.
     /// </summary>
     /// <param name="path">The <c>Apple2gsSlots.asm</c> source.</param>
     /// <param name="version">The ROM, given to the source as <c>ROM_VERSION</c>.</param>
     /// <returns>The assembly, at the pages' addresses in bank $00.</returns>
-    /// <exception cref="InvalidDataException">The source has errors, as it does for any other ROM.</exception>
+    /// <exception cref="InvalidDataException">The source has errors, as it does for ROM 00.</exception>
     internal static AssemblyResult AssembleApple2gsSlots(string path, Apple2gsRomVersion version) =>
         AssembleApple2gsRom(path, version, origin: 0xC400, size: 0x400);
 

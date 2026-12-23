@@ -1,6 +1,74 @@
 ; retrocore: style=strict
 ;; The RAM's test ($74AC-$7641).
 
+.if ROM_VERSION = 3
+;; Test 2: the RAM of banks $00, $01, $E0 and $E1, and of banks $02 to $0F when the microcontroller's ROM says that it
+;; is the 1 MB logic board. The screen shows the high-resolution page of bank $E0.
+;; Out: TestCode = the bank, or $FF when the microcontroller does not answer; TestDetail = the bits that are
+;;   wrong, but 0 when they are in the first 1 KB of a bank
+.proc MemoryTest
+    sep #%00110000
+    bit TextOff
+    bit MixedOff
+    bit HiResOn
+    ldx #0
+    phx
+
+    ;; The next bank of <AddressTestBanks>.
+    NextBank:
+    plx
+    cpx #BANK_COUNT
+    beq AddedBanks
+    inc ClockControl
+    lda l:FIRMWARE_BANK + AddressTestBanks,x
+    inx
+    phx
+    jsr TestBank
+    bcs PullIndex
+    jsr TestLowMemoryOfBank
+    bcc NextBank
+
+    ;; Bad RAM: the carry stays set.
+    PullIndex:
+    plx
+    bra Done
+
+    ;; Banks $02 to $0F, on the 1 MB logic board.
+    AddedBanks:
+    jsr ReadMicroVersion
+    bcs NoAnswer
+    cmp #MICRO_VERSION_1_MB
+    bcc Good
+    lda #1
+    sta TestedBank
+
+    ;; The next bank.
+    NextAdded:
+    inc TestedBank
+    lda TestedBank
+    cmp #ADDED_BANKS_END
+    bcs Good
+    jsr TestWholeBank
+    bcc NextAdded
+    bra Done
+
+    ;; The RAM is good.
+    Good:
+    clc
+
+    ;; The carry is set for bad RAM.
+    Done:
+    sep #%00110000
+    rtl
+
+    ;; The microcontroller does not answer.
+    NoAnswer:
+    lda #$FF
+    sta TestCode
+    sec
+    rtl
+.endproc
+.else
 ;; Test 2: the RAM of banks $00, $01, $E0 and $E1, but not the added memory. The screen shows the high-resolution page
 ;; of banks $00 and $E0, and the Super Hi-Res one of $01 and $E1.
 ;; Out: TestCode = the bank, TestDetail = the bits that are wrong
@@ -65,11 +133,12 @@
     Return:
     rtl
 .endproc
+.endif
 
 ;; Tests a bank from $0400 to $BFFE, and both banks of its language card.
 ;; In: A = the bank
 ;; Out: carry = set for bad RAM, with TestDetail = the bits
-;; Out: A = 8 bits, X, Y = 16 bits wide
+;; Out: A = 8 bits wide; X, Y = 16 bits wide, but 8 in ROM 03
 .proc TestBank
     sta TestedBank
     rep #%00010000
@@ -97,15 +166,37 @@
 
     ;; The carry is set for bad RAM.
     Return:
+.if ROM_VERSION = 3
+    sep #%00010000
+.endif
     rts
 .endproc
 .i8
+.if ROM_VERSION = 3
+
+;; Tests a bank from $0000 to $FFFE: one of those on the 1 MB logic board that shadow nothing.
+;; In: TestedBank = the bank
+;; Out: carry = set for bad RAM, with TestCode = the bank, TestDetail = the bits
+;; Out: X, Y = 8 bits wide
+.proc TestWholeBank
+    rep #%00010000
+    .i16
+    inc ClockControl
+    ldx #0
+    txy
+    dey
+    jsr TestRange
+    sep #%00010000
+    rts
+.endproc
+.i8
+.endif
 
 ;; Tests a range of memory with 0 and $FF: all of it gets one value and every third byte the other, and then all of it
 ;; is read. That happens three times, once for each place of the third byte, and again with the values changed over, but
 ;; for the last time, which is not read.
 ;; In: X = the first byte, Y = the byte after the last, TestedBank = the bank, A = 8 bits, X, Y = 16 bits wide
-;; Out: carry = set for bad RAM, with TestDetail = the bits
+;; Out: carry = set for bad RAM, with TestDetail = the bits; ROM 03 also has TestCode = the bank then
 .proc TestRange
     .i16
     sty RangeEnd
@@ -186,16 +277,40 @@
     lda TestPattern
     eor #$FF
     bra SetPattern
+.if ROM_VERSION = 3
+
+    ;; Ends <TestLowMemoryOfBank> for bad RAM, with the byte's old value on the stack. The 0 that puts D back takes the
+    ;; place of the bits that are wrong, so <TestDetail> gets 0.
+    LowMemoryFailed:
+    pla
+    eor [CellPointer],y
+    sep #%00010000
+    lda #0
+    pha
+    pha
+    pld
+    bra SetDetail
+.endif
 
     ;; The bits that are wrong.
     Bad:
     eor [CellPointer],y
+.if ROM_VERSION = 3
+
+    ;; Gives the bits, and the bank.
+    SetDetail:
     sta TestDetail
+    lda TestedBank
+    sta TestCode
+.else
+    sta TestDetail
+.endif
     sec
     rts
 .endproc
 .i8
 
+.if ROM_VERSION != 3
 ;; Tests bank 0 from $0000 to $03FF, one byte at a time and with its contents kept: a 0 that moves through eight ones,
 ;; and a 1 that moves through zeros. The stack is in it.
 ;;
@@ -270,18 +385,32 @@
     sec
     rts
 .endproc
+.endif
 
-;; Tests the first 1 KB of another bank as <TestLowMemory> does.
-;; In: TestedBank = the bank, X = the first byte: <TestBank> leaves 1
-;; Out: carry = clear, or see <LowMemoryFailed>
+;; Tests the first 1 KB of a bank, one byte at a time and with its contents kept: a 0 that moves through eight ones, and
+;; a 1 that moves through zeros. In ROM 03 that can be bank 0, which has the stack and page zero there, so
+;; <CellPointer> is in page $10 meanwhile. ROM 01 has the first byte in X, and gets 1 from <TestBank>.
+;;
+;; Bad RAM does not come back to the caller in ROM 01: see `LowMemoryFailed`.
+;; In: TestedBank = the bank
+;; Out: carry = clear, or set for bad RAM in ROM 03 with TestCode = the bank and TestDetail = 0
 ;; Out: X, Y = 8 bits wide
 .proc TestLowMemoryOfBank
     rep #%00010000
     .i16
+.if ROM_VERSION = 3
+    lda TestedBank
+    pea TEST_DIRECT_PAGE
+    pld
+    sta CellPointer + 2
+    ldy #0
+    sty CellPointer
+.else
     ldy #0
     stx CellPointer
     lda TestedBank
     sta CellPointer + 2
+.endif
 
     ;; The next byte, whose value waits on the stack.
     NextByte:
@@ -294,7 +423,11 @@
     NextZero:
     sta [CellPointer],y
     cmp [CellPointer],y
+.if ROM_VERSION = 3
+    bne TestRange::LowMemoryFailed
+.else
     bne LowMemoryFailed
+.endif
     sec
     rol a
     inx
@@ -307,7 +440,11 @@
     NextOne:
     sta [CellPointer],y
     cmp [CellPointer],y
+.if ROM_VERSION = 3
+    bne TestRange::LowMemoryFailed
+.else
     bne LowMemoryFailed
+.endif
     lsr a
     dex
     bpl NextOne
@@ -318,6 +455,12 @@
     bne NextByte
     sep #%00010000
     .i8
+.if ROM_VERSION = 3
+    lda #0
+    pha
+    pha
+    pld
+.endif
     clc
     rts
 .endproc

@@ -1,10 +1,11 @@
 # The Apple IIgs's Memory Manager, RAM disk and Memory Peeker: conversion log
 
 `src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMemory.asm` and its folder: the Toolbox's tool set 2, the disk in RAM
-that SmartPort uses, and the Memory Peeker desk accessory in ROM 01's bank `$FF`, `$0000`-`$1BFF`. It is written by the
-SDK from the ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the
-dump when it is there. `Apple2gsMemoryToolTests` calls the tools in the ROMs, through the Toolbox's dispatcher, and
-`Apple2gsSmartPortFirmwareTests` reads the RAM disk's directories.
+that SmartPort uses, and the Memory Peeker desk accessory: ROM 01's bank `$FF`, `$0000`-`$1BFF`, and ROM 03's bank
+`$FC`, `$0000`-`$1AE6`. It is written by the SDK from the ROM's bytes; no Apple listing of it is known.
+`Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is there. `Apple2gsMemoryToolTests` calls the
+tools in the ROMs, through the Toolbox's dispatcher, and `Apple2gsSmartPortFirmwareTests` reads the RAM disk's
+directories.
 
 Documents: the *Apple IIGS Toolbox Quick Reference* (1989) and *Toolbox Reference*, volume 1 (1988), for the functions,
 their arguments, attributes and errors; volume 3 (draft of 1989) for what later versions add; IIGSFR87 (the *Apple IIGS
@@ -13,11 +14,14 @@ routines that run when memory is short.
 
 ## Decisions
 
-- N1. ROM 01 only, as `Apple2gsAdb.asm`. The root refuses the other ROMs, which have other revisions of the code.
+- N1. ROMs 01 and 03: `ROM_VERSION` picks one, and where they differ the source has `.if ROM_VERSION = 3`. The root
+  refuses ROM 00, which has another revision of the code.
 - N2. The functions have Retrocore's names. A comment starts with the Toolbox's.
 - N3. A function's page zero is on the stack, so its names in `Equates.asm` are offsets from the page.
 
 ## Found in the code
+
+These are ROM 01's, unless a line names another ROM. The last part has what ROM 03 changed.
 
 The Memory Manager:
 
@@ -53,3 +57,22 @@ The Memory Peeker:
 - The total that it prints for a list covers the `=` before it.
 - It does not show the total of the free memory when that is a whole number of banks, because its test for 0 leaves out
   the byte with the bank.
+
+ROM 03:
+
+- It has three functions more: `AddToOOMQueue`, `RemoveFromOOMQueue` and `RealFreeMem`. `NewHandle` asks the queue's
+  routines, to which `$E116B4` leads, before it purges anything and again when that and moving blocks were not enough.
+- When there is no room after all the steps, and a routine says at the last one that it freed enough, the search goes on
+  after the last step and `NewHandle` does not return. `Apple2gsMemoryToolTests` checks this.
+- The RAM disk is one block of its largest size setting from the start, and the setting of the smallest size does not
+  count. A wrong SmartPort command gives an error correctly. Without the disk every block gives the error `$2D`, so
+  the lost error of block 0 does not happen.
+- `SetHandleSize` reads the block's address again after it looked for room. ROM 01 can copy from the block's old place
+  when compaction moved it.
+- `PurgeAll` with owner 0 takes the blocks of all owners. The comparison of types is by bits: type `$3` also finds type
+  `$7`, and type 0 finds any type.
+- `DisposeAll` for the caller's own number does nothing.
+- It keeps the handle that the last search for a block that can move gave a place to, and starts the next such search
+  there. It keeps the same for blocks that cannot move, but no search uses it.
+- The Memory Peeker prints the gaps between blocks on lines of their own. A key stops the list and starts it again, and
+  Escape ends it.

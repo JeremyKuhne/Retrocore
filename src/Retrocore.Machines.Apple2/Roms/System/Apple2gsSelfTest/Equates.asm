@@ -52,8 +52,49 @@ ShadowRegister = $C035
 ;; The bit of <ShadowRegister> that stops the shadowing of text page 1.
 SHADOW_TEXT_PAGE_1_OFF = %00000001
 
+.if ROM_VERSION = 3
+;; The bit of <ShadowRegister> that stops the shadowing of Super Hi-Res.
+SHADOW_SUPER_HI_RES_OFF = %00001000
+
+;; The bit of <ShadowRegister> that stops the shadowing of text page 2. Only the 1 MB logic board has it.
+SHADOW_TEXT_PAGE_2_OFF = %00100000
+
+;; What stops all the shadowing in <ShadowRegister>, and the language card area and the switches of banks $00 and $01.
+SHADOW_ALL_OFF = %01111111
+
+;; The bit of <SpeedRegister> that the 1 MB logic board sets as the power comes on, and that programs can write.
+SPEED_POWER_ON = %01000000
+
+;; Inherit: <Apple2gsFunctions:AdbData>
+AdbData = $C026
+
+;; The bit of <KeyboardMouseStatus> that says <AdbData> has something from the microcontroller.
+ADB_DATA_FULL = %00100000
+
+;; The command that reads a byte of the microcontroller's memory. The address follows it, low byte first.
+ADB_COMMAND_READ_MEMORY = $09
+
+;; The command that reads the version of the microcontroller's ROM.
+ADB_COMMAND_READ_VERSION = $0D
+
+;; The first version of the microcontroller's ROM that is the 1 MB logic board's.
+MICRO_VERSION_1_MB = 6
+
+;; The looks at <KeyboardMouseStatus> for the microcontroller, but one.
+MICRO_LOOKS = 7500
+
+;; The bank after the last of the 1 MB logic board.
+ADDED_BANKS_END = $10
+
+;; The first byte of text page 2.
+TextPage2 = $0800
+
+;; The direct page of <TestLowMemoryOfBank>.
+TEST_DIRECT_PAGE = $1000
+.else
 ;; What stops all the shadowing in <ShadowRegister>, and the language card area and the switches of banks $00 and $01.
 SHADOW_ALL_OFF = %01011111
+.endif
 
 ;; The serial ports' chip: the command register of channel B, the modem port.
 SccCommandB = $C038
@@ -215,6 +256,7 @@ WriteTimeVector = FirmwareVectors + 8
 ;; Also: TOREADTIME (IIGSFR87)
 ReadTimeVector = FirmwareVectors + 12
 
+.if ROM_VERSION != 3
 ;; The table of the functions of the Toolbox's set for the keyboard and the mouse: 4 bytes for each, the address less
 ;; one.
 AdbFunctions = $FF8000
@@ -230,12 +272,18 @@ AdbState = $E10FD6
 
 ;; The count of devices that the Toolbox asks, and the word after it.
 AdbDevices = $E10FD8
+.endif
 
 ;; The sum of the ROM's words, which its makers set.
 ROM_SUM = $1234
 
 ;; Where the microcontroller has its ROM.
 MICRO_ROM = $1400
+
+.if ROM_VERSION = 3
+;; Where the 1 MB logic board's microcontroller has its ROM.
+MICRO_ROM_4_KB = $1000
+.endif
 
 ;; The byte after it.
 MICRO_ROM_END = $2000
@@ -260,8 +308,13 @@ ThirdPlace = $09
 ;; <TestRange>'s value for the other bytes.
 OtherPattern = $0B
 
-;; <ShadowTest>'s text page: 3 bytes, and one more that the bank's word writes.
+;; The text page of the shadowing's test: 3 bytes, and one more that the bank's word writes.
 TextPointer = $0A
+
+.if ROM_VERSION = 3
+;; What <TestShadowing> gives <ShadowRegister> to stop the shadowing.
+ShadowBits = $0E
+.endif
 
 ;; Where <ReadBattery> puts the bytes: 3 bytes.
 BatteryPointer = $10
@@ -304,6 +357,11 @@ SoundWait = $02
 ;; 0 when the next oscillator is to start, and otherwise $FF. First it counts the oscillators' pitches.
 SoundStarted = $06
 
+.if ROM_VERSION = 3
+;; The bit that is tested.
+SoundBit = $07
+.endif
+
 ;; The bits that a register should give.
 SoundExpected = $08
 
@@ -321,14 +379,25 @@ BurnInSettings = Settings + $A1
 ;; The last failure: the test's number and its three codes.
 BurnInFailure = $0300
 
+.if ROM_VERSION = 3
+;; The tests that have failed: a bit for each from test 1 in bit 0.
+BurnInFailed = $0304
+.endif
+
 ;; The passes that are done.
 BurnInPasses = $0306
 
 ;; The passes without a failure.
 BurnInGood = $0308
 
+.if ROM_VERSION = 3
+;; The number of passes before the first with a failure. 0 stands for none yet, so a failure in the first pass is not
+;; kept.
+BurnInFirstBad = $030A
+.else
 ;; The passes with one.
 BurnInBad = $030A
+.endif
 
 ;; The number of passes before the last with a failure.
 BurnInLastBad = $030C
@@ -382,6 +451,11 @@ PatternsLeft = $0327
 
 ;; $FF when a character goes to the printer too.
 PrintToo = $0329
+
+.if ROM_VERSION = 3
+;; The version of the microcontroller's ROM.
+MicroVersion = $032B
+.endif
 
 ;; The place for "RM", at the start of the third line.
 RomMessage = $0500

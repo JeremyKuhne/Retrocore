@@ -1,17 +1,46 @@
 ; retrocore: style=strict
 ;; The tests of the ROM, of the clock and of the shadowing ($79E7-$7B0A).
 
-;; Test 1: the sum of banks $FE and $FF, 16 bits at a time and with each carry added, is <ROM_SUM>. Tests the low memory
-;; first, since the test needs it.
+;; Test 1: the sum of banks $FE and $FF, and in ROM 03 also of $FC and $FD, 16 bits at a time and with each carry
+;; added, is <ROM_SUM>. Tests the low memory first, since the test needs it.
 ;; Out: carry = set for a wrong sum
 ;; Out: TestCode, TestDetail = the sum
 .proc RomTest
+.if ROM_VERSION = 3
+    stz TestedBank
+    jsr TestLowMemoryOfBank
+.else
     jsr TestLowMemory
+.endif
     rep #%00110000
     .a16
     .i16
     bcs BadRam
     stz SumPointer
+.if ROM_VERSION = 3
+    pea $FCFC
+    plb
+    plb
+    ldy #$FFFF
+    jsr SumWords
+
+    ; Y comes back as 0.
+    pea $FDFD
+    plb
+    plb
+    dey
+    jsr SumWords::Continue
+    pea $FEFE
+    plb
+    plb
+    dey
+    jsr SumWords::Continue
+    pea $FFFF
+    plb
+    plb
+    dey
+    jsr SumWords::Continue
+.else
     pea $FEFE
     plb
     plb
@@ -21,6 +50,7 @@
     plb
     ldy #$FFFF
     jsr SumWords::Continue
+.endif
     cmp #ROM_SUM
     bne BadRom
     clc
@@ -34,7 +64,7 @@
     sec
     rtl
 
-    ;; The low memory is bad. <TestLowMemory> never comes back with that.
+    ;; The low memory is bad. ROM 01's `TestLowMemory` never comes back with that.
     BadRam:
     lda #1
     sta TestDetail2
@@ -144,6 +174,95 @@
 .a8
 .i8
 
+.if ROM_VERSION = 3
+;; Test 10: writes to text page 1 in banks $00 and $01 go to banks $E0 and $E1 too, until <SHADOW_TEXT_PAGE_1_OFF> stops
+;; them. On the 1 MB logic board text page 2 does so too, and <SpeedRegister> must have <SPEED_POWER_ON> as it was
+;; written.
+;; Out: carry = set for an error, with TestCode = 1 for text page 1, 2 for text page 2, 3 when the microcontroller does
+;;   not answer, 4 for <SPEED_POWER_ON>
+.proc ShadowTest
+    sep #%00110000
+    stz ShadowRegister
+    lda #SHADOW_TEXT_PAGE_1_OFF | SHADOW_SUPER_HI_RES_OFF
+    sta ShadowBits
+    rep #%00110000
+    .a16
+    .i16
+    lda #TextPage1
+    jsr TestShadowing
+    bcs BadPage1
+    sep #%00110000
+    .a8
+    .i8
+    jsr ReadMicroVersion
+    bcs NoAnswer
+    cmp #MICRO_VERSION_1_MB
+    bcs TestPage2
+    bra Return
+
+    ;; Text page 2, on the 1 MB logic board.
+    TestPage2:
+    stz ShadowRegister
+    lda #SHADOW_TEXT_PAGE_2_OFF | SHADOW_SUPER_HI_RES_OFF
+    sta ShadowBits
+    rep #%00110000
+    .a16
+    .i16
+    lda #TextPage2
+    jsr TestShadowing
+    bcs BadPage2
+    .a8
+    .i8
+
+    ; The bit must take a 0 and a 1.
+    lda SpeedRegister
+    pha
+    and #<(~SPEED_POWER_ON)
+    sta SpeedRegister
+    lda SpeedRegister
+    and #SPEED_POWER_ON
+    bne BadSpeed
+    lda SpeedRegister
+    ora #SPEED_POWER_ON
+    sta SpeedRegister
+    lda SpeedRegister
+    and #SPEED_POWER_ON
+    beq BadSpeed
+    pla
+    sta SpeedRegister
+
+    ;; The carry is clear for a good end.
+    Return:
+    rtl
+
+    ;; Text page 1 failed.
+    BadPage1:
+    lda #1
+    bra SetError
+
+    ;; Text page 2 failed.
+    BadPage2:
+    lda #2
+    bra SetError
+
+    ;; The bit does not stay.
+    BadSpeed:
+    pla
+    sta SpeedRegister
+    lda #4
+    bra SetError
+
+    ;; The microcontroller did not answer.
+    NoAnswer:
+    lda #3
+
+    ;; Gives the code.
+    SetError:
+    sta TestCode
+    sec
+    rtl
+.endproc
+.else
 ;; Test 10: writes to text page 1 in banks $00 and $01 go to banks $E0 and $E1 too, until <SHADOW_TEXT_PAGE_1_OFF> stops
 ;; them.
 ;;
@@ -152,10 +271,21 @@
 ;; Out: carry = set for an error, without a code
 .proc ShadowTest
     stz ShadowRegister
+    ; Falls into TestShadowing.
+.endproc
+.endif
+
+;; Tests the shadowing of a text page: in ROM 01 of page 1, and in ROM 03 of the page that the caller gives in A, with
+;; the bits for <ShadowRegister> that stop it in `ShadowBits`.
+;; Out: carry = set for an error
+;; Out: A, X, Y = 8 bits wide
+.proc TestShadowing
     rep #%00110000
     .a16
     .i16
+.if ROM_VERSION != 3
     lda #TextPage1
+.endif
     sta TextPointer
     stz TextPointer + 2
 
@@ -166,7 +296,11 @@
     jsr FillTextPage
     sep #%00100000
     .a8
+.if ROM_VERSION = 3
+    lda ShadowBits
+.else
     lda #SHADOW_TEXT_PAGE_1_OFF
+.endif
     sta ShadowRegister
     rep #%00010000
 
@@ -200,7 +334,7 @@
     rts
 .endproc
 
-;; Fills text page 1 of a bank, or the even bytes of it when A is 8 bits wide.
+;; Fills a text page of a bank, or the even bytes of it when A is 8 bits wide.
 ;; In: A = the value, TextPointer = the page, X, Y = 16 bits wide
 .proc FillTextPage
     .i16
@@ -217,7 +351,7 @@
 .endproc
 .i8
 
-;; Compares the even bytes of text page 1 of a bank.
+;; Compares the even bytes of a text page of a bank.
 ;; In: ShadowValue = the value, TextPointer = the page, A = 8 bits, X, Y = 16 bits wide
 ;; Out: carry = set when one is another
 .proc CheckTextPage

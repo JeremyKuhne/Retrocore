@@ -432,6 +432,27 @@ public class MediaCommandTests
     }
 
     /// <summary>
+    ///  An Atari ST's disk takes text with its line ends, and folders, and converts between its two formats.
+    /// </summary>
+    [TestMethod]
+    public void ChangesAnAtariDisk()
+    {
+        string disk = Write("work.st", StFileDisk.Build([("GAME.PRG", new byte[2000])]));
+        Run(0, "info", disk).Should().Contain("ST").And.Contain("FAT12");
+        Run(0, "mkdir", disk, "auto").Should().Contain("Made the directory auto.");
+        Run(0, "put", disk, Write("notes.txt", "One\nTwo\n"u8.ToArray()), "AUTO/", "--text").Should().Contain("to AUTO/NOTES.TXT.");
+        Run(0, "view", disk, @"auto\notes.txt").Should().Be("One\nTwo\n");
+        Run(0, "put", disk, Write("more", [1]), @"AUTO\").Should().Contain("to AUTO/MORE.");
+        string msa = Path.Join(_folder, "work.msa");
+        Run(0, "convert", disk, msa).Should().Contain("an MSA image");
+        string copy = Path.Join(_folder, "copy.txt");
+        Run(0, "get", msa, "AUTO/NOTES.TXT", copy);
+        File.ReadAllBytes(copy).Should().Equal("One\r\nTwo\r\n"u8.ToArray());
+        Run(0, "map", msa, "GAME.PRG").Should().Contain("GAME.PRG");
+        Run(1, "rm", msa, "AUTO").Should().Contain("not empty");
+    }
+
+    /// <summary>
     ///  Arguments it does not take show the usage.
     /// </summary>
     /// <param name="args">The arguments.</param>

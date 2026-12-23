@@ -150,6 +150,17 @@ The drives read and save `.st` images, a disk's sectors alone, and `.msa` ones, 
 A changed disk saves to its image. The printer, serial and MIDI ports write what the machine sends to a file, and the
 serial ports and MIDI IN take what the host sends ([Devices](Devices.md)).
 
+Retrocore also lists, copies, changes and deletes the files on such disks and on hard disks' partitions, without the
+machine: in the desktop app's media window, and with `retrocore media` ([Disk and tape images](DiskImages.md)).
+
+```text
+> retrocore media mkdir work.st AUTO
+Made the directory AUTO.
+
+> retrocore media put work.st clock.prg AUTO/
+Copied clock.prg, 2140 bytes, to AUTO/CLOCK.PRG.
+```
+
 ## Hard disks
 
 A hard disk on the ST's hard disk port, the Atari Computer System Interface, is a raw image of its blocks. The host

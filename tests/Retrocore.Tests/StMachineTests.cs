@@ -2,10 +2,16 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
 using System.Security.Cryptography;
+using Retrocore.Assembler;
+using Retrocore.Cpu.M68000;
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.AtariST;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Volumes;
+using NativeAssembler = Retrocore.Assembler.Assembler;
 
 namespace Retrocore.Tests;
 
@@ -320,6 +326,13 @@ public class StMachineTests
 
         disk.IsDirty.Should().BeTrue();
 
+        // TOS writes the allocation tables a few seconds after the directory.
+        Run(6);
+        IMediaVolume volume = MediaRecognizer.Read(StDiskFormat.Encode(disk).Bytes, "st").Single().Volumes.Single();
+        volume.List().Single(file => file.Path == "STUFF").IsDirectory.Should().BeTrue();
+        volume.List("STUFF").Should().BeEmpty();
+        volume.Problems.Should().BeEmpty();
+
         // The folder is on the disk as saved, in both formats.
         byte[] sectors = StDiskFormat.Encode(disk).Bytes;
         sectors.AsSpan((7 * 512) + 32, 11).SequenceEqual("STUFF      "u8).Should().BeTrue();
@@ -333,6 +346,89 @@ public class StMachineTests
             Run(seconds);
             keyboard.SetMouseButtons(left: false, right: false);
         }
+    }
+
+    /// <summary>
+    ///  TOS runs a program that a volume wrote to the disk's <c>AUTO</c> folder, which copies a file in another folder,
+    ///  and the volume reads the copy.
+    /// </summary>
+    [TestMethod]
+    public void TosReadsAndWritesAVolumesFiles()
+    {
+        byte[] contents = [.. Enumerable.Range(0, 5000).Select(index => (byte)(index * 11))];
+        byte[] image = StBoard.FormattedImage();
+        Change(volume => volume.MakeDirectory("AUTO"));
+        Change(volume => volume.Write("AUTO/COPY.PRG", CopyProgram()));
+        Change(volume => volume.MakeDirectory("DATA"));
+        Change(volume => volume.MakeDirectory("DATA/DEEP"));
+        Change(volume => volume.Write("DATA/DEEP/IN.TXT", contents));
+
+        StMachine machine = StRoms.LoadMachineOrSkip("tos104.bin", StMonitor.Color);
+        machine.Drives[0].Insert(StDiskFormat.Read(image), "Test", "ST");
+        machine.RunTo(10 * StMachine.ClocksPerSecond);
+        FloppyDisk disk = machine.Drives[0].Disk ?? throw new AssertFailedException("The disk is out.");
+        image = StDiskFormat.Encode(disk).Bytes;
+        IDirectoryVolume volume = Open();
+        volume.Problems.Should().BeEmpty();
+        volume.List("DATA").Select(file => file.Path).Should().Equal("DATA/DEEP", "DATA/OUT.TXT");
+        volume.Read("DATA/OUT.TXT").Should().Equal(contents);
+
+        IDirectoryVolume Open() => (IDirectoryVolume)MediaRecognizer.Read(image, "st").Single().Volumes.Single();
+
+        void Change(Func<IDirectoryVolume, byte[]> change) => image = change(Open());
+    }
+
+    // Fopen, Fread, Fcreate, Fwrite, Fclose and Pterm0, with the buffer in the BSS after the text.
+    private static byte[] CopyProgram()
+    {
+        const int Buffer = 0x4000;
+        AssemblyResult assembly = new NativeAssembler().Assemble(
+            new AssemblySource("""
+                start:  CLR.W   -[A7]
+                        PEA     [input,PC]
+                        MOVE.W  #$3D,-[A7]
+                        TRAP    #1
+                        ADDQ.L  #8,A7
+                        MOVE.W  D0,D6
+                        PEA     [buffer,PC]
+                        MOVE.L  #$4000,-[A7]
+                        MOVE.W  D6,-[A7]
+                        MOVE.W  #$3F,-[A7]
+                        TRAP    #1
+                        ADDA.W  #12,A7
+                        MOVE.L  D0,D7
+                        CLR.W   -[A7]
+                        PEA     [output,PC]
+                        MOVE.W  #$3C,-[A7]
+                        TRAP    #1
+                        ADDQ.L  #8,A7
+                        MOVE.W  D0,D6
+                        PEA     [buffer,PC]
+                        MOVE.L  D7,-[A7]
+                        MOVE.W  D6,-[A7]
+                        MOVE.W  #$40,-[A7]
+                        TRAP    #1
+                        ADDA.W  #12,A7
+                        MOVE.W  D6,-[A7]
+                        MOVE.W  #$3E,-[A7]
+                        TRAP    #1
+                        ADDQ.L  #4,A7
+                        CLR.W   -[A7]
+                        TRAP    #1
+                input:  .byte   "\DATA\DEEP\IN.TXT", 0
+                output: .byte   "\DATA\OUT.TXT", 0
+                buffer:
+                """),
+            new AssemblyOptions(M68000Isa.Name, 0, Buffer));
+
+        assembly.Diagnostics.Should().BeEmpty();
+        ReadOnlySpan<byte> text = assembly.Sections[0].Bytes.Span;
+        byte[] program = new byte[StProgram.HeaderLength + text.Length + 4];
+        BinaryPrimitives.WriteUInt16BigEndian(program, StProgram.Signature);
+        BinaryPrimitives.WriteInt32BigEndian(program.AsSpan(2), text.Length);
+        BinaryPrimitives.WriteInt32BigEndian(program.AsSpan(10), Buffer);
+        text.CopyTo(program.AsSpan(StProgram.HeaderLength));
+        return program;
     }
 
     /// <summary>

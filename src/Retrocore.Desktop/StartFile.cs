@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Media;
 using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
 
@@ -28,7 +29,7 @@ internal static class StartFile
     // A 5.25-inch Apple disk of 35 tracks of 16 sectors.
     private const int AppleFloppy = 35 * 16 * 256;
 
-    private static readonly string[] s_archives = ["zip", "gz", "7z", "rar", "lha", "lzh", "tar"];
+    private static readonly string[] s_archives = ["gz", "7z", "rar", "lha", "lzh", "tar"];
 
     /// <summary>
     ///  Gets the machines that take a file by its extension, in the catalog's order.
@@ -94,7 +95,7 @@ internal static class StartFile
     /// <remarks>
     ///  <para>
     ///   An Atari starts a disk or a program without BASIC, as holding OPTION does, since a game that boots needs its
-    ///   memory; the machine's BASIC setting puts it back. A VIC-20 gets the memory its first program loads into.
+    ///   memory; the machine's BASIC setting puts it back. So does a tape it boots from. A VIC-20 gets the memory its first program loads into.
     ///  </para>
     /// </remarks>
     internal static JsonObject Configuration(StartFileChoice choice, string path)
@@ -104,6 +105,17 @@ internal static class StartFile
         {
             configuration["basicCartridge"] = "none";
         }
+
+        // A tape an Atari boots from does so with START held as the power comes on, and has the memory BASIC would take.
+        bool atariTape = choice.Kind == StartKind.Tape && choice.Machine.Configuration["machine"] == "atari800";
+        if (atariTape && LoadScript.AtariTapeKind(path) == true)
+        {
+            configuration["basicCartridge"] = "none";
+            configuration["boot"] = true;
+        }
+
+        // The disk interface takes memory that most tapes' programs need, and makes the disk the filing system.
+        if (choice is { Kind: StartKind.Tape, Machine.Id: "bbcb" }) { configuration["diskInterface"] = false; }
 
         // With 8 KB or more added, a VIC-20's BASIC starts at $1201 instead of $1001.
         if (choice.Machine.Id == "vic20"
@@ -118,23 +130,23 @@ internal static class StartFile
     }
 
     /// <summary>
-    ///  Gets the command that loads what a machine starts with, on a machine that waits at its prompt for one.
+    ///  Gets the files in an image, on its first volume that reads.
     /// </summary>
-    /// <param name="machine">The machine's launch name, such as <c>c64</c>.</param>
-    /// <param name="kind">What it starts with.</param>
-    /// <returns>The command, or null when the machine starts it by itself or its command depends on the file.</returns>
-    internal static string? LoadCommand(string machine, StartKind kind) => (machine, kind) switch
-    {
-        // The first program on the disk in device 8, at its own address; a PET's LOAD always uses the file's.
-        ("c64" or "c128" or "vic20", StartKind.Disk) => "LOAD\"*\",8,1",
-        ("pet", StartKind.Disk) => "LOAD\"*\",8",
-        ("c64" or "c128" or "vic20" or "pet", StartKind.Tape) => "LOAD",
-        _ => null,
-    };
+    /// <param name="path">The image.</param>
+    /// <returns>The files, none when it has no file system Retrocore reads.</returns>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static IReadOnlyList<MediaFile> Files(string path) =>
+        Volumes(Extension(path), Contents(path)).FirstOrDefault()?.List() ?? [];
 
     private static byte[] Contents(string path) => new FileInfo(path).Length <= Longest ? File.ReadAllBytes(path) : [];
 
-    private static string Extension(string path) => Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
+    /// <summary>
+    ///  Gets a file's extension, in lowercase and without its dot.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The extension, empty for none.</returns>
+    internal static string Extension(string path) => Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
 
     private static string? MachineFor(string extension, byte[] image)
     {

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Avalonia.Input;
+
 namespace Retrocore.Desktop;
 
 /// <summary>
@@ -10,7 +12,8 @@ namespace Retrocore.Desktop;
 /// <param name="Icon">The Codicon, or null in a menu.</param>
 /// <param name="Title">What the action is called, which its tooltip and menu item show.</param>
 /// <param name="Run">What it does.</param>
-internal sealed record TreeAction(string? Icon, string Title, Action Run)
+/// <param name="Keys">The keys that do the same, which a menu shows beside it, or null.</param>
+internal sealed record TreeAction(string? Icon, string Title, Action Run, KeyGesture? Keys = null)
 {
     /// <summary>
     ///  Gets why the action can't be done now, such as <c>Stop the Commodore 64 to change its cartridge</c>, or null

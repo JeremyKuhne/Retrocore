@@ -178,6 +178,7 @@ Launch with `"machine": "atari800"`. The options:
 | `disks` | `.atr`, `.xfd` and `.atx` images, or an `.xex`, for D1: to D4:. |
 | `executable` | An `.xex`, which boots from drive 1, with an XL's or XE's built-in BASIC off unless `basicCartridge` says. |
 | `cassette` | A `.cas` tape, a `.wav` recording of one, or an `.xex` on a tape that boots it. |
+| `boot` | Whether the machine boots the `cassette` when it is powered on, as holding START and then pressing RETURN does; off by default. |
 | `serialPorts` | Whether the 850's serial ports, `R1:` to `R4:`, are there; off by default, as their handler takes memory. |
 | `selfTestJumper` | On the 1200XL, whether the jumper J1 is on: the OS then goes to its self-test when its power-up test fails, which it always does (`OsXl/Reset.asm`). A program then loads over the self-test. |
 | `controllerType` | What the controller ports hold: `joystick` (the default), `paddles` or `lightPen`. |

@@ -7,6 +7,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Interactivity;
@@ -155,6 +156,10 @@ internal sealed class MainWindow : Window
     // Auto, to fit the pane's contents, until the splitter is dragged; a double-click on it fits them again.
     private GridLength _paneWidth = GridLength.Auto;
     private PaneView _view;
+    private WindowState _beforeFullScreen;
+
+    // What the notification about full screen is about, so it goes with it.
+    private const string FullScreenNote = "full screen";
     private string? _keysFor;
 
     /// <summary>
@@ -238,6 +243,19 @@ internal sealed class MainWindow : Window
         DockPanel.SetDock(status, Dock.Bottom);
         DockPanel.SetDock(activity, Dock.Left);
         _root.Children.AddRange([status, activity, _body]);
+
+        // The bars go with full screen, however it is left, as the system can end it too.
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property != WindowStateProperty) { return; }
+            status.IsVisible = activity.IsVisible = !IsFullScreen;
+            UpdateScreenArea();
+            if (!IsFullScreen)
+            {
+                _notifications.Children.RemoveAll([.. _notifications.Children.Where(note => FullScreenNote.Equals(note.Tag))]);
+            }
+        };
+
         _overlayZoom.Child = new Panel { Children = { _overlay, _notifications } };
         Content = new Panel { Children = { _root, _overlayZoom } };
 
@@ -266,9 +284,10 @@ internal sealed class MainWindow : Window
             },
             RoutingStrategies.Tunnel);
 
-        // The screen's context menu pastes, as the panel's does. A menu is zoomed as what it is placed by is, and the
+        // The screen's context menu pastes, as the panel's does, copies, and fills the screen. A menu is zoomed as what it is placed by is, and the
         // screen isn't, so it is placed by the overlay; it opens at the pointer all the same.
-        _screen.ContextMenu = ViewTree.Menu([[new TreeAction(Icon: null, "Paste", Paste)]]);
+        _screen.ContextMenu = ViewTree.Menu(ScreenMenu());
+        _screen.ContextMenu.Opening += (_, _) => ViewTree.Fill(_screen.ContextMenu, ScreenMenu());
         _screen.ContextMenu.PlacementTarget = _overlay;
         _screen.PasteRequested += (_, _) => Paste();
 
@@ -367,6 +386,62 @@ internal sealed class MainWindow : Window
     }
 
     /// <summary>
+    ///  Gets whether the machine's picture has the whole screen.
+    /// </summary>
+    internal bool IsFullScreen => WindowState == WindowState.FullScreen;
+
+    /// <summary>
+    ///  Gives the machine's picture the whole screen, or puts the window back as it was.
+    /// </summary>
+    internal void ToggleFullScreen()
+    {
+        if (IsFullScreen)
+        {
+            WindowState = _beforeFullScreen;
+            return;
+        }
+
+        _beforeFullScreen = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
+        _controls.ClosePanels();
+        _keysPanel.IsOpen = false;
+        ShowScreen();
+        WindowState = WindowState.FullScreen;
+        Notify("Alt+Enter leaves full screen.", "info", brief: true, about: FullScreenNote);
+    }
+
+    /// <summary>
+    ///  Copies the text on the machine's screen to the clipboard, each line without the spaces that end it.
+    /// </summary>
+    /// <returns>A task that completes once it is copied.</returns>
+    internal async Task CopyText()
+    {
+        string text = string.Join(Environment.NewLine, _session.Host.ScreenText().Split('\n').Select(line => line.TrimEnd())).TrimEnd();
+        if (text.Length == 0)
+        {
+            Notify("There is no text on the screen to copy. Copy Picture copies it as it looks.", "info");
+        }
+        else if (Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(text);
+        }
+    }
+
+    private async Task CopyPicture()
+    {
+        if (_screen.Picture() is { } picture && Clipboard is { } clipboard) { await clipboard.SetBitmapAsync(picture); }
+    }
+
+    private IReadOnlyList<IReadOnlyList<TreeAction>> ScreenMenu() =>
+    [
+        [
+            new(Icon: null, "Paste", Paste, new(Key.Insert, KeyModifiers.Shift)),
+            new(Icon: null, "Copy Screen Text", () => _ = CopyText()),
+            new(Icon: null, "Copy Picture", () => _ = CopyPicture()),
+        ],
+        [new(Icon: null, IsFullScreen ? "Leave Full Screen" : "Full Screen", ToggleFullScreen, new(Key.Enter, KeyModifiers.Alt))],
+    ];
+
+    /// <summary>
     ///  Gets how wide the side pane is now.
     /// </summary>
     internal double PaneWidth => _pane.Bounds.Width;
@@ -433,7 +508,7 @@ internal sealed class MainWindow : Window
     /// <param name="recent">The machines used lately, the latest first.</param>
     /// <returns>The machine picked, or null when dismissed.</returns>
     internal Task<CatalogMachine?> PickMachine(string title, CatalogMachine? current, IReadOnlyList<CatalogMachine> recent) =>
-        MachinePicker.Show(_overlay, title, current, recent);
+        MachinePicker.Show(_overlay, title, current, recent, _session.NeedsRoms);
 
     /// <summary>
     ///  Asks a question in a modal dialog.
@@ -628,9 +703,9 @@ internal sealed class MainWindow : Window
     // its whole-pixel size unchanged. Fit mode instead uses the actual viewport after layout.
     private void UpdateScreenArea()
     {
-        _screen.SizingArea = new Size(
-            Math.Max(0, ClientSize.Width - ActivityWidth),
-            Math.Max(0, ClientSize.Height - StatusHeight));
+        _screen.SizingArea = IsFullScreen
+            ? ClientSize
+            : new Size(Math.Max(0, ClientSize.Width - ActivityWidth), Math.Max(0, ClientSize.Height - StatusHeight));
 
         _screen.InvalidateVisual();
     }
@@ -684,6 +759,13 @@ internal sealed class MainWindow : Window
                 _screen.Focus();
             }
 
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Alt)
+        {
+            ToggleFullScreen();
             e.Handled = true;
             return;
         }
@@ -1212,9 +1294,9 @@ internal sealed class MainWindow : Window
         string hostName = host.Name;
         _offText.Text = $"{hostName} is off.";
 
-        string state = !running ? "off" : host.Stopped is null ? "running" : "crashed: press Ctrl+F12";
+        string state = !running ? "off" : host.Stopped is not null ? "crashed: press Ctrl+F12" : host.Paused ? "paused" : "running";
         List<string> parts = [hostName, state];
-        if (running)
+        if (running && !host.Paused)
         {
             parts.Add($"{host.MeasuredHertz / 1_000_000:0.00} MHz");
             if (snapshot.TapeSpeedFellBack) { parts.Add("tape: Fast (Skip not supported)"); }

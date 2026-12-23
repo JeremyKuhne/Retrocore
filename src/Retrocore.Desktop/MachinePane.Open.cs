@@ -13,11 +13,14 @@ namespace Retrocore.Desktop;
 // command that loads it typed; or, when a machine that may be meant to take it is there, goes in one of its drives.
 internal sealed partial class MachinePane
 {
+    // The most machines a file can be for that are listed without groups.
+    private const int MostUngrouped = 8;
+
     // The load command being typed into a machine, until it is done, the person types or the machine is replaced.
     private (MachineHost Host, LoadTyping Typing)? _loading;
 
     // The file last opened, and the id of the machine it opened in, or null for one kept in no file, so a restart can load it again.
-    private (string? Machine, string Path, string? Command)? _opened;
+    private (string? Machine, string Path, LoadScript? Command)? _opened;
 
     /// <summary>
     ///  Asks for a disk, tape, cartridge or program, and opens it.
@@ -30,7 +33,7 @@ internal sealed partial class MachinePane
         {
             Title = "Open a Disk or Game",
             AllowMultiple = false,
-            FileTypeFilter = [.. Filters("Disks, tapes, cartridges and programs", formats), FilePickerFileTypes.All],
+            FileTypeFilter = [.. Filters("Disks, tapes, cartridges and programs", [.. formats, "zip"]), FilePickerFileTypes.All],
         });
 
         if (files.Count == 0) { return; }
@@ -73,6 +76,12 @@ internal sealed partial class MachinePane
             return;
         }
 
+        if (StartFile.Extension(path) == "zip")
+        {
+            if (await Unzipped(path) is not { } copy) { return; }
+            path = copy;
+        }
+
         string? refusal = StartFile.Refusal(path);
         StartFileChoice? choice = null;
         try
@@ -113,7 +122,44 @@ internal sealed partial class MachinePane
 
         bool chosen = items.Count > 0 || choice is null;
         choice ??= await PickMachine(path);
-        if (choice is not null) { await OpenIn(choice, path, chosen); }
+
+        // Choosing to start a machine in a running one's place has said so; choosing only the file has not.
+        if (choice is null || (items.Count == 0 && !await LeavesProgram(choice.Machine.Label))) { return; }
+        await OpenIn(choice, path, chosen);
+    }
+
+    // A copy of the image in a .zip file, asking which when it has several, or null when there is none to open.
+    private async Task<string?> Unzipped(string path)
+    {
+        string archive = Path.GetFileName(path);
+        try
+        {
+            IReadOnlyList<string> images = ZipImages.List(path);
+            if (images.Count == 0)
+            {
+                _window.Notify($"{archive} has no disk, tape, cartridge or program in it that a machine here takes.");
+                return null;
+            }
+
+            string? image = images.Count == 1
+                ? images[0]
+                : (await _window.Pick(
+                    [.. images.Select(name => new QuickPickItem<string>
+                    {
+                        Label = ZipImages.FileName(name),
+                        Description = name[..^ZipImages.FileName(name).Length].TrimEnd('/'),
+                        Value = name,
+                    })],
+                    $"Open {archive}",
+                    "Which file in it?"))?.Value;
+
+            return image is null ? null : ZipImages.Extract(path, image, _session.UnzippedFolder);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
+        {
+            _window.Notify($"Cannot open {archive}: {exception.Message}");
+            return null;
+        }
     }
 
     /// <summary>
@@ -171,25 +217,62 @@ internal sealed partial class MachinePane
     // Asks which of the machines that take a file it is for.
     private async Task<StartFileChoice?> PickMachine(string path)
     {
-        IReadOnlyList<StartFileChoice> choices = StartFile.Choices(path);
         QuickPickItem<StartFileChoice>? picked = await _window.Pick(
-            [.. choices.Select(choice => new QuickPickItem<StartFileChoice>
-            {
-                Label = choice.Machine.Label,
-                Description = choice.Kind switch
-                {
-                    StartKind.Disk => "as a disk",
-                    StartKind.Tape => "as a tape",
-                    StartKind.Cartridge => "as a cartridge",
-                    _ => "as a program",
-                },
-                Detail = choice.Machine.Detail,
-                Value = choice,
-            })],
+            MachineItems(StartFile.Choices(path), RecentMachines(), StartFile.Extension(path), _session.NeedsRoms),
             $"Open {Path.GetFileName(path)}",
-            "Select the machine it is for");
+            "Which machine is it for?");
 
         return picked?.Value;
+    }
+
+    /// <summary>
+    ///  Gets the machines a file can be for as the list that asks shows them: those used lately, then the others, a
+    ///  family with several in one group when there are many.
+    /// </summary>
+    /// <param name="choices">The machines, and what the file is to each.</param>
+    /// <param name="recent">The machines used lately, the latest first.</param>
+    /// <param name="extension">The file's extension, such as <c>rom</c>.</param>
+    /// <param name="needsRoms">Whether a machine needs ROM files that aren't there.</param>
+    /// <returns>The items.</returns>
+    internal static IReadOnlyList<QuickPickItem<StartFileChoice>> MachineItems(
+        IReadOnlyList<StartFileChoice> choices,
+        IReadOnlyList<CatalogMachine> recent,
+        string extension,
+        Func<CatalogMachine, bool> needsRoms)
+    {
+        StartFileChoice[] lately = [.. recent.Distinct().SelectMany(machine => choices.Where(choice => choice.Machine == machine))];
+        StartFileChoice[] others = [.. choices.Except(lately)];
+        List<QuickPickItem<StartFileChoice>> items = [];
+        if (lately.Length != 0)
+        {
+            items.Add(new() { Label = "used lately", Separator = true });
+            items.AddRange(lately.Select(choice => Item(choice, group: null)));
+            if (others.Length != 0) { items.Add(new() { Label = $"others that take .{extension}", Separator = true }); }
+        }
+
+        // A few are quicker to read than to open groups of.
+        bool grouped = others.Length > MostUngrouped;
+        foreach (IGrouping<string, StartFileChoice> family in others.GroupBy(choice => MachineDirectory.Family(choice.Machine)))
+        {
+            items.AddRange(family.Select(choice => Item(choice, grouped && family.Count() > 1 ? family.Key : null)));
+        }
+
+        return items;
+
+        QuickPickItem<StartFileChoice> Item(StartFileChoice choice, string? group) => new()
+        {
+            Label = choice.Machine.Label,
+            Description = choice.Kind switch
+            {
+                StartKind.Disk => "as a disk",
+                StartKind.Tape => "as a tape",
+                StartKind.Cartridge => "as a cartridge",
+                _ => "as a program",
+            } + (needsRoms(choice.Machine) ? ", needs ROMs" : ""),
+            Detail = choice.Machine.Detail,
+            Group = group,
+            Value = choice,
+        };
     }
 
     // Starts a machine with a file. One the person did not choose is named, with a way to choose another.
@@ -198,7 +281,7 @@ internal sealed partial class MachinePane
         if (!await SavedForMachine(path)) { return; }
         JsonObject? configuration = null;
         Try(() => configuration = StartFile.Configuration(choice, path));
-        if (configuration is null) { return; }
+        if (configuration is null || !await RomsFor(configuration)) { return; }
         bool started = false;
         await Release("starting another machine", () =>
         {
@@ -209,14 +292,19 @@ internal sealed partial class MachinePane
 
         if (!started) { return; }
         MachineHost host = _session.Host;
-        string? command = StartFile.LoadCommand(choice.Machine.Configuration["machine"], choice.Kind);
+        LoadScript? command = null;
+        Try(() => command = LoadScript.For(choice.Machine, choice.Kind, path));
         _opened = (_session.Id, path, command);
         if (command is not null) { _loading = (host, new LoadTyping(command)); }
         int port = _window.UseJoystick();
         _window.ShowScreen();
 
         List<string> said = chosen ? [] : [$"Opened {Path.GetFileName(path)} in {choice.Machine.Label}."];
-        if (command is not null && !chosen) { said.Add($"Typing {command} for you; typing yourself stops it."); }
+        if (command is not null && !chosen)
+        {
+            said.Add($"Typing {command.Command} for you; typing yourself stops it.");
+        }
+
         if (port != 0)
         {
             said.Add($"The arrow keys and Ctrl are the joystick in port {port}; Joystick in the status bar changes that.");
@@ -315,7 +403,7 @@ internal sealed partial class MachinePane
     }
 
     // Puts the file a machine was opened with back in the drive that has another of its disks, and loads it.
-    private async Task PutBack(MachineHost host, string path, string command)
+    private async Task PutBack(MachineHost host, string path, LoadScript command)
     {
         string format = Path.GetExtension(path).TrimStart('.');
         if (!ReferenceEquals(host, _session.Host)

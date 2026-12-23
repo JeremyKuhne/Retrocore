@@ -955,6 +955,16 @@ internal sealed partial class MachinePane : ScrollViewer
         if (ReferenceEquals(_session.Host, held)) { held.Resume(); }
     }
 
+    /// <summary>
+    ///  Pauses the machine, or lets it run on.
+    /// </summary>
+    internal void TogglePause()
+    {
+        if (!_session.Running) { return; }
+        _session.Host.TogglePause();
+        _window.Screen.Focus();
+    }
+
     // Stops the machine, keeping its changed disks and tapes in its recovery journal, and says which it kept, with Save
     // All, Review and Discard, as the extension's stop notice does.
     private async Task Stop()
@@ -1062,6 +1072,7 @@ internal sealed partial class MachinePane : ScrollViewer
         }
 
         // A machine put back whose last run did not end cleanly is offered; one left in place was offered already.
+        if (!await LeavesProgram(to: null)) { return; }
         MachineHost before = _session.Host;
         await Release("switching machines", () => _session.ShowSetAside(id), keeping: true);
         if (!ReferenceEquals(_session.Host, before))
@@ -1542,7 +1553,7 @@ internal sealed partial class MachinePane : ScrollViewer
     private async Task StartMachine()
     {
         CatalogMachine? picked = await _window.PickMachine("Start Machine", _session.CatalogMachine, RecentMachines());
-        if (picked is not { } chosen) { return; }
+        if (picked is not { } chosen || !await RomsFor(MachineCatalog.Configuration(chosen))) { return; }
 
         // What it starts with: itself, or a file of the kind it takes, as the extension's second quick pick asks.
         IReadOnlyList<StartChoice> choices = MachineCatalog.StartChoices(chosen);
@@ -1593,7 +1604,7 @@ internal sealed partial class MachinePane : ScrollViewer
         if (path is not null && !await SavedForMachine(path)) { return; }
         JsonObject? configuration = null;
         Try(() => configuration = MachineCatalog.Configuration(chosen, with.Kind, path));
-        if (configuration is null) { return; }
+        if (configuration is null || !await LeavesProgram(chosen.Label)) { return; }
         await Release("starting another machine", () =>
         {
             _session.Switch(configuration);

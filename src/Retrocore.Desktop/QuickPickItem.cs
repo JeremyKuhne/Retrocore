@@ -47,6 +47,12 @@ internal sealed class QuickPickItem<T>
     internal bool Separator { get; init; }
 
     /// <summary>
+    ///  Gets the group the item is in, or null. A group is one row, with how many it has, until it is picked or
+    ///  something is typed, which looks through every group.
+    /// </summary>
+    internal string? Group { get; init; }
+
+    /// <summary>
     ///  Gets whether the item starts out selected, as VS Code's picked items do.
     /// </summary>
     internal bool Picked { get; init; }

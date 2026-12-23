@@ -132,7 +132,8 @@ internal sealed partial class C128DebugTarget
                     id,
                     name,
                     "empty",
-                    $"Free: the launch's disks and diskUnits connect a 1571 or a 1541 as device {address}.");
+                    $"Free: Add Card connects a 1571 or a 1541 as device {address}, as the launch's disks and diskUnits do.",
+                    Actions: ["addCard"]);
             }
         }
     }

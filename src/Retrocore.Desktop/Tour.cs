@@ -319,6 +319,17 @@ internal static class Tour
 
                 session.Start();
             }),
+            ("11f2-paused", () =>
+            {
+                window.Pane.TogglePause();
+                Expect(session.Host.Paused, "the machine pauses");
+                session.Host.Pause();
+                session.Host.Resume();
+                ulong at = session.Host.CycleCount;
+                Thread.Sleep(100);
+                Expect(session.Host.CycleCount == at, "it stays paused after the app's own pauses");
+                window.Pane.TogglePause();
+            }),
             // A disk opened on its own starts a 64, which loads and runs its program; that crashes, as a game made for
             // the other video standard may, and the machine restarted as PAL loads it again.
             ("11g-open", () =>
@@ -331,6 +342,12 @@ internal static class Tour
                 Expect(window.Asking && session.Running && session.Host.KeyMapName != "c64", "a running machine is asked about before another takes its place");
                 window.CloseOverlays();
                 _ = window.Pane.OpenFile(game, ask: false);
+            }),
+            ("11g3-switch", () =>
+            {
+                Expect(window.Asking && session.Running, "ending the program running is asked about once");
+                window.GetVisualDescendants().OfType<FlatButton>()
+                    .First(button => button.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Switch")).Press();
             }),
             ("11h-opened", () =>
             {

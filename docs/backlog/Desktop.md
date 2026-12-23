@@ -346,8 +346,8 @@ cartridge or program without asking for a machine first; dropping the file on th
 line, does the same, and a machine file dropped is shown. `StartFile` picks the machine: by a disk's file system, by where
 a Commodore disk's first program loads, and by the extension; it asks when several makers' machines take the extension
 and the contents do not say, as for a `.rom`. The notification says which machine it chose, with **Use Another
-Machine...**. On a 64, 128, VIC-20 or PET it types the load command at `READY.` and then `RUN` when `READY.` comes back
-(`LoadTyping`), and stops when the person types or the program starts itself. On the 64, Atari and TI the arrow keys and
+Machine...**. On a machine that waits at its prompt it types what loads and starts the program, and stops when the person
+types or the program starts itself (**Load commands**, below). On the 64, Atari and TI the arrow keys and
 Ctrl become the joystick, as the status bar's **Joystick** makes them. An Atari's disk or program starts without BASIC.
 While a machine runs, and for a file dropped on one that is off with the library not showing, it asks first: **Insert
 in** each drive of that machine that takes the file, or start a machine with it in that one's place. A disk or tape
@@ -365,6 +365,28 @@ relative to its folder, in its drives, its `run` and its options, so the folder 
 that is not where the file says is named in a notification with **Locate...**, also on its drive's row; the others that
 were beside it are found with it. A machine that is running is asked about first, with **Stop and Save**, as its folder
 moves only while it is off.
+
+**Load commands, 2026-12-23.** `LoadScript` has what to type for each machine, a prompt and an answer at a time, and
+`LoadTyping` types each when the screen's last line is its prompt: `LOAD` and `RUN` on the Commodores; `CLOAD` and
+`RUN`, or `CLOADM` and `EXEC`, on the Color Computers and Dragons, by the type of the tape's first file; `RUN` or
+`LOADM` with the name of the only program on an RS-DOS disk; the TRS-80s' `Cass?` and `Memory Size?`, then `CLOAD` or
+`SYSTEM`; BASIC from the Model 100's menu, then `CLOAD`; `CHAIN""` on a BBC Micro, which starts a tape without the
+disk interface; and `CLOAD` on an Atari. An Atari's boot tape starts with the launch's `boot`, which holds START and
+presses RETURN. Nothing is typed for a tape whose contents don't tell what it needs, a disk with several programs, a
+Model 100 `.co` or `.do` file, a DragonDOS disk, a TI-99/4A or Apple-1 tape, or an Atari `.wav`.
+
+**Choosing a machine for a file, 2026-12-23.** The list starts with the machines used lately, and has the others in a group
+for each family when there are many. A machine whose ROM files aren't found says **needs ROMs** in every list, and asks for
+their folder when it is picked, which local data remembers. Starting another machine while one runs asks first, once.
+A `.zip` file opens as the image in it, asking which when it has several; the copy is kept in local data's `Unzipped`,
+with what is saved to it.
+
+**Drives, 2026-12-23.** Disk drives are an expansion on the Atari 8-bits and the Model III, a 1571 or 1541 is on the C128, and
+the Model 4 and 4P come with theirs; a Model 4 started with a tape has none, as its ROM would wait for a disk.
+
+**Pause, full screen and copy, 2026-12-23.** The status bar pauses the machine, which stays paused until the person resumes
+it, and gives the picture the whole screen, as Alt+Enter does. The screen's menu has **Copy Screen Text**, **Copy
+Picture** and **Full Screen** beside Paste.
 
 **Switching machines, 2026-12-23.** Another machine starts on its own monitor and display, not the last one's, and the
 notifications about the last one go as it takes its place; those about disks other machines still keep stay.

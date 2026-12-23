@@ -90,7 +90,7 @@ internal sealed partial class MachinePane
         HardwareRow? model = hardware.FirstOrDefault(row => row.Id == "model");
         string name = _session.Name;
         bool unsaved = ShownIsUnsaved();
-        string state = !running ? "off" : host.Stopped is not null ? "crashed" : "running";
+        string state = !running ? "off" : host.Stopped is not null ? "crashed" : host.Paused ? "paused" : "running";
         string tooltip = (model is null ? "" : $"**{Tip.Escape(model.Name)}**: {Tip.Escape(model.Value)}\n\n{Tip.Escape(model.Description)}\n\n")
             + (!running
                 ? $"*{Tip.Escape(name)}* · Off"

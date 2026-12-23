@@ -107,7 +107,7 @@ internal sealed class MachineHeader : Border
             _icon.Child = new Viewbox { Width = 30, Height = 30, Child = MachineIcon.Create(machine, lit) };
         }
 
-        _power.Show(running);
+        _power.Show(running, paused: false);
         _unsaved.IsVisible = unsaved;
         string spoken = $"{name}, {detail}{(unsaved ? ", unsaved" : "")}";
         if (AutomationProperties.GetName(_text) == spoken && _tooltip == tooltip) { return; }

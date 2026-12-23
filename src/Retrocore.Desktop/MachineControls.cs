@@ -15,8 +15,8 @@ using System.Runtime.CompilerServices;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The status bar's controls: start, stop and restart, then the speed, the sound and the display, each a button with
-///  a panel of its options.
+///  The status bar's controls: start, pause, stop and restart, then the speed, the sound and the display, each a button
+///  with a panel of its options, and full screen.
 /// </summary>
 internal sealed class MachineControls : StackPanel
 {
@@ -35,6 +35,7 @@ internal sealed class MachineControls : StackPanel
     private readonly FlatButton _speed;
     private readonly FlatButton _sound;
     private readonly FlatButton _display;
+    private readonly FlatButton _fullScreen;
     private readonly StatusPanel _speedPanel;
     private readonly StatusPanel _soundPanel;
     private readonly StatusPanel _displayPanel;
@@ -80,6 +81,8 @@ internal sealed class MachineControls : StackPanel
 
         _sound = Item(new Border(), "Sound");
         _display = Item(Codicon.Create("device-desktop", Palette.StatusText), "Display");
+        _fullScreen = Item(Codicon.Create("screen-full", Palette.StatusText), "Full Screen (Alt+Enter)");
+        _fullScreen.Click += (_, _) => window.ToggleFullScreen();
         _speedPanel = new(_speed, width: 330, "Speed");
         _soundPanel = new(_sound, width: 330, "Sound");
         _displayPanel = new(_display, width: 330, "Display");
@@ -91,7 +94,7 @@ internal sealed class MachineControls : StackPanel
 
         _mute.Focusable = true;
         _mute.Click += (_, _) => ToggleMute();
-        Children.AddRange([_power, Divider(), _speed, _speedPanel, _sound, _soundPanel, _display, _displayPanel]);
+        Children.AddRange([_power, Divider(), _speed, _speedPanel, _sound, _soundPanel, _display, _displayPanel, _fullScreen]);
     }
 
     /// <summary>
@@ -119,7 +122,7 @@ internal sealed class MachineControls : StackPanel
     internal void Refresh()
     {
         MachineHost host = _session.Host;
-        _power.Show(host.Running);
+        _power.Show(host.Running, host.Paused);
 
         // Built again for another machine, or when a card changes what this one offers, as adding a Mockingboard does.
         string builtFor = $"{RuntimeHelpers.GetHashCode(host)}|{string.Join(',', host.SoundModes)}|{string.Join(',', host.Screens)}";

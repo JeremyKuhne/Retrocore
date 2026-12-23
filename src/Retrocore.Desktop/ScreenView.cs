@@ -259,6 +259,26 @@ internal sealed class ScreenView : Control
         return new Rect(new Point((Bounds.Width - size.Width) / 2, (Bounds.Height - size.Height) / 2), size);
     }
 
+    /// <summary>
+    ///  Gets the machine's picture as it shows, at the size it shows.
+    /// </summary>
+    /// <returns>A picture of its own, or null before there is one.</returns>
+    internal Bitmap? Picture()
+    {
+        if (_bitmap is not { } bitmap) { return null; }
+        double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        Size shown = PictureRect(bitmap).Size * scale;
+        PixelSize size = new(Math.Max(1, (int)Math.Round(shown.Width)), Math.Max(1, (int)Math.Round(shown.Height)));
+        RenderTargetBitmap picture = new(size);
+        using DrawingContext context = picture.CreateDrawingContext();
+        using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+        {
+            context.DrawImage(bitmap, new Rect(0, 0, size.Width, size.Height));
+        }
+
+        return picture;
+    }
+
     private Size FitSize(PixelSize pixels)
     {
         double width = pixels.Width;

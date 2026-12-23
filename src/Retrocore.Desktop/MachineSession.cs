@@ -59,6 +59,9 @@ internal sealed class MachineSession : DisposableBase
     // The recovery journal's id, the machine file's own; null for a configuration kept nowhere, which keeps none.
     private string? _recoveryId;
 
+    // The ROM folders of an app that keeps no machines.
+    private readonly List<string> _romFolders = [];
+
     /// <summary>
     ///  Sets up a launch configuration, off, kept nowhere and with no recovery journal, as a smoke run and a tour show
     ///  one.
@@ -1437,10 +1440,53 @@ internal sealed class MachineSession : DisposableBase
     // The places the machines are in: the user's, or a test's.
     private RetrocorePlaces Places => _machines?.Places ?? RetrocorePlaces.Current;
 
+    /// <summary>
+    ///  Gets the ROM files a machine still needs, which the SDK can't build and no folder has.
+    /// </summary>
+    /// <param name="configuration">The machine's launch configuration.</param>
+    /// <returns>The files, for a sentence, or null when it has them all.</returns>
+    internal string? MissingRoms(JsonObject configuration) =>
+        MachineRoms.Missing(configuration) is not null && RomFolder(configuration) is null && MachineCatalog.Find(configuration) is { } machine
+            ? MachineRoms.Needed(machine)
+            : null;
+
+    /// <summary>
+    ///  Gets whether a machine of the catalog still needs ROM files.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>True when it does.</returns>
+    internal bool NeedsRoms(CatalogMachine machine) => MissingRoms(MachineCatalog.Configuration(machine)) is not null;
+
+    /// <summary>
+    ///  Keeps a folder for the ROM files the SDK can't build, once it has a machine's.
+    /// </summary>
+    /// <param name="configuration">The machine's launch configuration.</param>
+    /// <param name="folder">The folder.</param>
+    /// <returns>Why it doesn't have them, or null once it is kept.</returns>
+    internal string? AddRomFolder(JsonObject configuration, string folder)
+    {
+        if (MachineRoms.Missing(configuration, folder) is { } missing) { return missing; }
+        List<string> folders = _machines?.RomFolders ?? _romFolders;
+        folders.RemoveAll(path => DesktopMachines.PathComparer.Equals(path, folder));
+        folders.Insert(0, folder);
+        SaveMachines();
+        return null;
+    }
+
+    // The folder kept that has a machine's ROMs, or null when it finds its own or none has them.
+    private string? RomFolder(JsonObject configuration) => MachineRoms.Missing(configuration) is null
+        ? null
+        : (_machines?.RomFolders ?? _romFolders).Find(folder => MachineRoms.Missing(configuration, folder) is null);
+
+    /// <summary>
+    ///  Gets the folder the images opened from .zip files are copied to, in local data.
+    /// </summary>
+    internal string UnzippedFolder => Path.Join(Places.LocalData, "Unzipped");
+
     // Builds a configuration kept nowhere, with no journal.
     private MachineHost BuildConfiguration(JsonObject configuration, JsonObject? saved)
     {
-        MachineHost host = new(configuration, saved, recoveryId: null, NameOf(configuration));
+        MachineHost host = new(configuration, saved, recoveryId: null, NameOf(configuration), romFolder: RomFolder(configuration));
         Finish(host, saved, []);
         _missing = [];
         return host;
@@ -1464,7 +1510,7 @@ internal sealed class MachineSession : DisposableBase
 
         string id = start.File.Id;
         JsonObject? crashed = id == _recoveryId ? Crashed : RecoveryJournal.Crashed(id);
-        MachineHost host = new(configuration, saved, id, NameOf(configuration), start.Path);
+        MachineHost host = new(configuration, saved, id, NameOf(configuration), start.Path, RomFolder(configuration));
         List<string> problems = [.. start.Problems];
         if (start.NotWritten() is { } notWritten) { problems.Add(notWritten); }
         Finish(host, saved, problems);

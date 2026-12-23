@@ -72,6 +72,10 @@ internal sealed partial class AtariDebugTarget
     private ulong _releaseAt;
     private int _held;
 
+    // What is held between RETURN presses for a boot tape, which is nothing, and the presses left.
+    private const int BootPress = -1;
+    private int _bootPresses;
+
     /// <summary>
     ///  Creates the target for a launched Atari.
     /// </summary>
@@ -142,6 +146,11 @@ internal sealed partial class AtariDebugTarget
     ///  Gets whether an XL's or XE's built-in BASIC is left off, by holding OPTION as the power comes on.
     /// </summary>
     internal bool BasicOff { get; init; }
+
+    /// <summary>
+    ///  Gets whether the machine boots the tape in the recorder when it is powered on, as holding START does.
+    /// </summary>
+    internal bool BootsTape { get; init; }
 
     /// <inheritdoc/>
     public void ReadControllers() => _input.Read();
@@ -486,13 +495,23 @@ internal sealed partial class AtariDebugTarget
     {
         Release();
         base.Reset();
-        HoldOption();
+        HoldAtPowerOn();
     }
 
     // Holds OPTION as the power comes on, when BASIC is to be left off, as one would by hand: the XL's OS reads it
-    // after waiting a tenth of a second for the hardware, long before anything could boot.
-    private void HoldOption()
+    // after waiting a tenth of a second for the hardware, long before anything could boot. A tape boots with START held
+    // likewise; the OS then beeps for PLAY to be pressed and waits for RETURN, which is pressed until the tape moves.
+    private void HoldAtPowerOn()
     {
+        _bootPresses = 0;
+        if (BootsTape && _machine.Cassette.Tape is not null)
+        {
+            HoldFor(StartKey, 2.5);
+            if (BasicOff) { Hold(OptionKey, held: true); }
+            _bootPresses = 10;
+            return;
+        }
+
         if (BasicOff) { HoldFor(OptionKey, 0.5); }
     }
 
@@ -696,14 +715,38 @@ internal sealed partial class AtariDebugTarget
     /// </summary>
     internal void ReleaseWhenDue()
     {
-        if (_held != 0 && MachineTicks >= _releaseAt) { Release(); }
+        if (_held != 0 && MachineTicks >= _releaseAt) { ReleaseDue(); }
+    }
+
+    private void ReleaseDue()
+    {
+        Release();
+
+        // RETURN once a second for a boot tape, until the recorder's motor runs.
+        if (_bootPresses == 0) { return; }
+        if (_machine.Cassette.Motor)
+        {
+            _bootPresses = 0;
+            return;
+        }
+
+        _bootPresses--;
+        _machine.Keyboard.Type((byte)'\r');
+        _held = BootPress;
+        _releaseAt = MachineTicks + (ulong)ClockHertz;
     }
 
     // Lets go of the key held, if any.
     private void Release()
     {
-        if (_held == 0) { return; }
+        if (_held is 0 or BootPress)
+        {
+            _held = 0;
+            return;
+        }
+
         Hold(_held, held: false);
+        if (_held == StartKey && BootsTape && BasicOff) { Hold(OptionKey, held: false); }
         _held = 0;
     }
 

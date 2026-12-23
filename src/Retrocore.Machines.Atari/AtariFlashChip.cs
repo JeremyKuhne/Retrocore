@@ -56,7 +56,7 @@ internal sealed class AtariFlashChip
     private AtariFlashState _state;
     private bool _identifying;
 
-    // The unlocking writes seen, 0 to 2, and whether the erase command's first three writes came before them.
+    // The unlocking writes seen, 0 to 2, and whether the erase command's own three writes were seen before them.
     private int _unlocked;
     private bool _erasePending;
 
@@ -88,7 +88,7 @@ internal sealed class AtariFlashChip
     }
 
     /// <summary>
-    ///  Returns the chip to reading its contents, as power-on does.
+    ///  Returns the chip to reading its contents, as power-on does. An erase it had begun counts as done.
     /// </summary>
     public void Reset()
     {

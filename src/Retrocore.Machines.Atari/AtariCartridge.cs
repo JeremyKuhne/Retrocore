@@ -15,11 +15,11 @@ namespace Retrocore.Machines.Atari;
 ///  <para>
 ///   A cartridge drives <c>RD4</c> to map itself at <c>$8000-$9FFF</c> and <c>RD5</c> at <c>$A000-$BFFF</c>, either
 ///   unmapping the RAM there; some turn <c>RD5</c> off from the control page to give the RAM back. The banking
-///   follows MAME's <c>a800</c> cartridge devices. Writes to a cartridge's ROM do nothing but
-///   switch Bounty Bob's banks, as reads do.
+///   follows MAME's <c>a800</c> cartridge devices. A write to ROM does nothing but switch Bounty
+///   Bob's banks, as a read does.
 ///  </para>
 ///  <para>
-///   Atarimax's cartridges and SIC!'s of 128 KB and 512 KB are flash memory, which a program erases and writes
+///   Atarimax's cartridges and SIC!'s of 128 KB and 512 KB aren't ROM but flash memory, which a program erases and writes
 ///   (<see cref="AtariFlashChip"/>). What it wrote stays until the cartridge is loaded again; the image isn't changed.
 ///  </para>
 ///  <para>

@@ -130,7 +130,7 @@ public class AtariFlashTests
     }
 
     /// <summary>
-    ///  A sector erase is done without polling, as a power-on after it shows.
+    ///  A sector erase needs no reads of the chip to take effect: the contents after a power-on show it.
     /// </summary>
     [TestMethod]
     public void AnEraseNeedsNoPolling()
@@ -223,7 +223,7 @@ public class AtariFlashTests
         cartridge.Rom[^1].Should().Be(0x12);
         cartridge.Rom[0x7FFFF].Should().Be(0xFF);
 
-        // The first's are in banks 2 and 1.
+        // The first chip's $5555 is in bank 2, and its $2AAA in bank 1.
         Write(2, 0xB555, 0xAA);
         Write(1, 0xAAAA, 0x55);
         Write(2, 0xB555, 0xA0);

@@ -39,6 +39,16 @@ public sealed partial class BasicProgram
         ("UNBREAK", true, false)
     ];
 
+    // Extended BASIC has more: ON ERROR, PRINT USING, RUN, and the RETURN of an error's routine.
+    private static readonly (string Word, bool List, bool Required)[] s_tiExtendedJumps =
+    [
+        .. s_tiJumps,
+        ("ERROR", false, false),
+        ("USING", false, false),
+        ("RUN", false, false),
+        ("RETURN", false, false)
+    ];
+
     // BBC BASIC's words that take a line: the others', with DELETE's and LIST's range a comma between two (DELETE 10,
     // last), and TRACE, whose limit is a line number, kept as one. RUN takes none in BASIC II.
     private static readonly (string Word, bool List, bool Required)[] s_bbcJumps =
@@ -85,7 +95,7 @@ public sealed partial class BasicProgram
 
         if (dialect is TiBasicDialect)
         {
-            TiReferences(text, labels, references);
+            TiReferences(text, dialect is TiExtendedBasicDialect, labels, references);
             return references;
         }
 
@@ -182,15 +192,18 @@ public sealed partial class BasicProgram
     // it can be right after a number, as in IF A=1THEN.
     private static void TiReferences(
         string text,
+        bool extended,
         IReadOnlyDictionary<string, BasicLabel> labels,
         List<(int, int, string, bool, string)> references)
     {
+        (string Word, bool List, bool Required)[] jumps = extended ? s_tiExtendedJumps : s_tiJumps;
         bool go = false;
         for (int index = 0; index < text.Length;)
         {
             char character = text[index];
             int start = index++;
             if (character == ' ') { continue; }
+            if (extended && character == '!') { return; }
             if (character == '"')
             {
                 while (index < text.Length && text[index] != '"') { index++; }
@@ -211,10 +224,13 @@ public sealed partial class BasicProgram
                     word = "";
                 }
 
-                if (word is "REM" or "DATA") { return; }
-                if (go && word is "TO" or "SUB") { word = word == "SUB" ? "GOSUB" : "GOTO"; }
-                int jump = Array.FindIndex(s_tiJumps, candidate => candidate.Word == word);
-                if (jump >= 0) { index = Targets(text, index, s_tiJumps[jump], labels, references); }
+                if (word is "REM" or "DATA" || (extended && word == "IMAGE")) { return; }
+
+                // Extended BASIC's SUB without GO starts a subprogram.
+                if (go && word == "TO") { word = "GOTO"; }
+                else if (word == "SUB" && (go || !extended)) { word = "GOSUB"; }
+                int jump = Array.FindIndex(jumps, candidate => candidate.Word == word);
+                if (jump >= 0) { index = Targets(text, index, jumps[jump], labels, references); }
                 go = word == "GO";
                 continue;
             }

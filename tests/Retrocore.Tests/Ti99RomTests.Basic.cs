@@ -217,7 +217,8 @@ public partial class Ti99RomTests
         (address, value) =>
         {
             if (address < 0x4000) { machine.Console.Bus.Video.Memory[address] = value; }
-            else { machine.Console.Bus.Ram[address & 0xFF] = value; }
+            else if ((address & 0xFC00) == 0x8000) { machine.Console.Bus.Ram[address & 0xFF] = value; }
+            else { machine.ExpansionBox?.MemoryExpansion?.WriteMemory((ushort)address, value); }
         },
         bigEndian: true);
 }

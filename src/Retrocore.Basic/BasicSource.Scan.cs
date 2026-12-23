@@ -162,6 +162,8 @@ public sealed partial class BasicSource
                 SmartBasicDialect => SmartBasicDialect.StatementOffsets(stored),
                 Level1Dialect => Level1Dialect.StatementOffsets(stored),
 
+                TiExtendedBasicDialect => TiExtendedBasicDialect.StatementOffsets(stored),
+
                 // A line has one statement.
                 TiBasicDialect => [0],
                 _ => IntegerBasicDialect.StatementOffsets(stored)

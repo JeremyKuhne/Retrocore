@@ -18,14 +18,15 @@ internal sealed partial class StDebugTarget
     // The bit of the status register that is set in supervisor mode.
     private const int Supervisor = 0x2000;
 
-    // How long TOS has to start a program: it takes 7 seconds from power-on with a short one, and a disk's 720 KB take
-    // 40 more to read.
+    // How long TOS has to start a program: it takes 7 seconds from power-on with a short one, 16 on the STE, and a
+    // disk's 720 KB take 40 more to read.
     private const int SecondsToStart = 90;
 
     private const string DesktopFile = "DESKTOP.INF";
 
-    // What the desktop of TOS 1.04 saves (Options, Save Desktop) with a program installed to start by itself (Options,
-    // Install Application, Auto): the #Z line, whose 01 is a GEM program's and 00 a TOS one's. No window is open.
+    // What the desktop of TOS 1.04, and the STE's, saves (Options, Save Desktop) with a program installed to start by
+    // itself (Options, Install Application, Auto): the #Z line, whose 01 is a GEM program's and 00 a TOS one's. No
+    // window is open.
     private const string DesktopSettings = """
         #a000000
         #b000000
@@ -68,10 +69,10 @@ internal sealed partial class StDebugTarget
         if (args.String("executable") is not { Length: > 0 } path) { return null; }
         string[] files = args.FilePaths("programFiles");
         string commandLine = args.String("commandLine") ?? "";
-        if (tos != DefaultTos)
+        if (tos != DefaultTos && !s_steVersions.ContainsKey(tos))
         {
             throw new ArgumentException(
-                $"TOS {tos} can't start a program by itself: executable needs tos {DefaultTos}.");
+                $"TOS {tos} can't start a program by itself: executable needs tos {DefaultTos}, or an STE's.");
         }
 
         if ((disks.Length != 0 && disks[0] is not null) || hardDisks.Any(disk => disk is not null))

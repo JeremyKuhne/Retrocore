@@ -25,22 +25,34 @@ namespace Retrocore.Machines.AtariST;
 ///   from the next is the model's step.
 ///  </para>
 ///  <para>
+///   The STE's has a fourth bit for each color, which counts the least but is above its other three in the register, so
+///   that the ST's colors keep their places [3]. Its register at <c>$FF8265</c> starts each line that many pixels into
+///   its first words, for which a line reads one more word of each plane. Two things here are readings: a
+///   line that read none shows from its first pixel, though the register is set before it shows; and a byte written to
+///   <c>$FF8264</c> sets the register too, as it is on both halves of the bus.
+///  </para>
+///  <para>
 ///   A color monitor's picture here is 416 by 276 low-resolution pixels, of which a 60 Hz frame fills only the lines
 ///   the monitor's chart [2] leaves unblanked, drawn twice as wide and high so that medium resolution fits; a
 ///   monochrome monitor's is the display, 640 by 400.
 ///  </para>
 ///  <para>
 ///   References: [1] <em>Engineering Hardware Specification of the Atari ST Computer System</em> (Atari, 7 January
-///   1986); [2] <em>Monitor Summary Specifications</em> (Atari, 14 May 1986), the SC1224's and SM124's timing charts.
+///   1986); [2] <em>Monitor Summary Specifications</em> (Atari, 14 May 1986), the SC1224's and SM124's timing charts;
+///   [3] <em>STE Developer Addendum</em> (Atari, 25 May 1989), "Video Modifications" and "How to Implement Fine
+///   Scrolling on the STE".
 ///  </para>
 /// </remarks>
 public sealed class StShifter : IVideoSource
 {
-    // The addresses, less $FF8000, of the palette's first register and of the resolution.
+    // The addresses, less $FF8000, of the palette's first register, of the resolution and of the STE's scroll.
     private const int Palette = 0x240;
     private const int Mode = 0x260;
+    private const int ScrollOffset = 0x264;
 
     private const int ColorBits = 0x777;
+    private const int EnhancedColorBits = 0xFFF;
+    private const int WordPixels = 16;
     private const int Planes = 4;
     private const int DisplayLines = 200;
     private const int SideBorder = 48;
@@ -58,24 +70,34 @@ public sealed class StShifter : IVideoSource
     private const int BlankAtStart = 16;
     private const int BlankAtEnd = 6;
 
+    // More words than a line has slots.
+    private const int LineWords = 160;
+
     private static readonly uint s_black = Rgba(0, 0, 0);
-    private static readonly uint s_white = Rgba(7, 7, 7);
+    private static readonly uint s_white = Rgba(0xFF, 0xFF, 0xFF);
 
     private readonly StMemoryController _memory;
     private readonly StGlue _glue;
     private readonly bool _isMonochrome;
+    private readonly bool _isEnhanced;
     private readonly int _columns;
     private readonly int _lines;
     private readonly ushort[] _palette = new ushort[16];
     private readonly uint[] _colors = new uint[16];
-    private readonly ushort[] _loading = new ushort[Planes];
+    private readonly ushort[] _line = new ushort[LineWords];
     private readonly ushort[] _showing = new ushort[Planes];
     private uint[] _drawing;
     private uint[] _scanned;
-    private int _loaded;
 
-    // Which of the four slots of the words that show is next, or 4 when none do.
-    private int _shown = Planes;
+    // The words of the line that are read, those among them that were read ahead for scrolling, and whether the last
+    // slot read one.
+    private int _loaded;
+    private int _lead;
+    private bool _isLoading;
+
+    // Which of the line's slots of pixels is next, below 0 before the first, and whether its four words are there.
+    private int _next = -1;
+    private bool _isShowing;
 
     /// <summary>
     ///  Creates the Shifter for a monitor.
@@ -83,8 +105,10 @@ public sealed class StShifter : IVideoSource
     /// <param name="memory">The memory controller, which gives it the display's words.</param>
     /// <param name="glue">The video's timing.</param>
     /// <param name="monitor">The monitor.</param>
-    internal StShifter(StMemoryController memory, StGlue glue, StMonitor monitor)
+    /// <param name="isEnhanced">Whether it is the STE's.</param>
+    internal StShifter(StMemoryController memory, StGlue glue, StMonitor monitor, bool isEnhanced = false)
     {
+        _isEnhanced = isEnhanced;
         _memory = memory;
         _glue = glue;
         _isMonochrome = monitor == StMonitor.Monochrome;
@@ -110,16 +134,26 @@ public sealed class StShifter : IVideoSource
     public byte Resolution { get; private set; }
 
     /// <summary>
-    ///  Gets a palette register, 3 bits each of red, green and blue at bits 8, 4 and 0.
+    ///  Gets the pixels of its first words that the STE leaves out at the left of each line, <c>$FF8265</c>.
+    /// </summary>
+    public byte Scroll { get; private set; }
+
+    /// <summary>
+    ///  Gets a palette register, 3 bits each of red, green and blue at bits 8, 4 and 0. On the STE each has a fourth
+    ///  bit above them, which is its lowest.
     /// </summary>
     /// <param name="index">The register, 0 to 15.</param>
     /// <returns>The color.</returns>
     public ushort Color(int index) => _palette[index];
 
     /// <summary>
-    ///  Sets the resolution to low, as the reset line does. The palette keeps its colors.
+    ///  Sets the resolution to low and ends scrolling, as the reset line does. The palette keeps its colors.
     /// </summary>
-    internal void Reset() => Resolution = 0;
+    internal void Reset()
+    {
+        Resolution = 0;
+        Scroll = 0;
+    }
 
     /// <summary>
     ///  Reads a register's word.
@@ -129,7 +163,8 @@ public sealed class StShifter : IVideoSource
     internal ushort Read(int offset)
     {
         if (offset < Mode) { return _palette[(offset - Palette) >> 1]; }
-        return offset < Mode + 2 ? (ushort)(Resolution << 8) : (ushort)0xFFFF;
+        if (offset < Mode + 2) { return (ushort)(Resolution << 8); }
+        return _isEnhanced && offset == ScrollOffset ? Scroll : (ushort)0xFFFF;
     }
 
     /// <summary>
@@ -142,6 +177,7 @@ public sealed class StShifter : IVideoSource
     {
         if (offset < Mode) { SetColor((offset - Palette) >> 1, value); }
         else if (offset < Mode + 2) { Resolution = (byte)((value >> 8) & 3); }
+        else if (_isEnhanced && offset == ScrollOffset) { Scroll = (byte)(value & 0xF); }
     }
 
     /// <summary>
@@ -158,18 +194,20 @@ public sealed class StShifter : IVideoSource
     /// </summary>
     internal void Slot()
     {
-        DrawSlot();
-        if (!_glue.DisplayEnabled)
+        bool enabled = _glue.DisplayEnabled;
+
+        // A mode change can keep a line's display on to its end, and the next's can start in its first slot.
+        if (enabled && (!_isLoading || _glue.Position == 0))
         {
             _loaded = 0;
-            return;
+            _lead = _glue.LeadSlots;
+            _next = -Planes - _lead;
+            _isShowing = false;
         }
 
-        _loading[_loaded++] = _memory.FetchVideo();
-        if (_loaded < Planes) { return; }
-        _loaded = 0;
-        _shown = 0;
-        _loading.CopyTo(_showing, 0);
+        _isLoading = enabled;
+        DrawSlot();
+        if (enabled) { _line[_loaded++] = _memory.FetchVideo(); }
     }
 
     /// <inheritdoc/>
@@ -207,14 +245,14 @@ public sealed class StShifter : IVideoSource
 
     private void SetColor(int index, ushort value)
     {
-        _palette[index] = (ushort)(value & ColorBits);
-        _colors[index] = Rgba((value >> 8) & 7, (value >> 4) & 7, value & 7);
+        value &= _isEnhanced ? (ushort)EnhancedColorBits : (ushort)ColorBits;
+        _palette[index] = value;
+        _colors[index] = Rgba(Brightness(value >> 8), Brightness(value >> 4), Brightness(value));
     }
 
     private void DrawSlot()
     {
-        int part = _shown;
-        if (part < Planes) { _shown++; }
+        int part = NextPart();
         int row = Row();
         if ((uint)row >= (uint)_lines) { return; }
         int column = Column();
@@ -233,6 +271,50 @@ public sealed class StShifter : IVideoSource
         if (part >= Planes || IsBlank) { output[..8].Fill(IsBlank ? s_black : _colors[0]); }
         else { DrawColor(_showing, part, output); }
     }
+
+    // Moves on to the next of a line's slots of pixels: the quarter of the four words in _showing that it shows, or 4
+    // when it shows none.
+    private int NextPart()
+    {
+        if (_next < 0)
+        {
+            _next++;
+            return Planes;
+        }
+
+        int part = _next & 3;
+        if (part == 0)
+        {
+            _isShowing = _next + Planes <= _loaded - _lead;
+            if (_isShowing) { Take(_line.AsSpan(0, _loaded), _next, _lead == 0 ? 0 : Scroll, _showing); }
+        }
+
+        if (!_isShowing) { return Planes; }
+        _next++;
+        return part;
+    }
+
+    // Takes four of a line's words as they show, with the pixels that scrolling leaves out taken from the next of each
+    // plane, or as 0 past the line's end.
+    private void Take(ReadOnlySpan<ushort> line, int first, int scroll, Span<ushort> words)
+    {
+        line.Slice(first, Planes).CopyTo(words);
+        if (scroll == 0) { return; }
+        int planes = PlanesNow;
+        for (int i = 0; i < Planes; i++)
+        {
+            int next = first + i + planes;
+            int following = next < line.Length ? line[next] : 0;
+            words[i] = (ushort)((words[i] << scroll) | (following >> (WordPixels - scroll)));
+        }
+    }
+
+    private int PlanesNow => Resolution switch
+    {
+        0 => 4,
+        1 => 2,
+        _ => 1
+    };
 
     private bool IsBlank
     {
@@ -296,38 +378,40 @@ public sealed class StShifter : IVideoSource
         if (!_isMonochrome) { Array.Fill(picture, _colors[0]); }
         uint address = _memory.VideoBase;
         int lines = _isMonochrome ? MonochromeHeight : DisplayLines;
+        int lead = Scroll == 0 ? 0 : PlanesNow;
+        Span<ushort> read = stackalloc ushort[((_isMonochrome ? 80 : 160) / 2) + lead];
         Span<ushort> words = stackalloc ushort[Planes];
         for (int line = 0; line < lines; line++)
         {
             Span<uint> row = picture.AsSpan((line + (_isMonochrome ? 0 : TopBorder)) * _columns, _columns);
             if (!_isMonochrome) { row = row[(2 * SideBorder)..]; }
-            for (int column = 0; column < MonochromeWidth;)
+            foreach (ref ushort word in read)
             {
-                if (_isMonochrome)
-                {
-                    DrawMonochrome(_memory.Read(address), row[column..]);
-                    address += 2;
-                    column += 16;
-                    continue;
-                }
+                word = _memory.Read(address);
+                address += 2;
+            }
 
-                for (int i = 0; i < Planes; i++)
-                {
-                    words[i] = _memory.Read(address);
-                    address += 2;
-                }
-
+            address += 2u * _memory.LineOffset;
+            int column = 0;
+            for (int first = 0; first < read.Length - lead; first += Planes)
+            {
+                Take(read, first, Scroll, words);
                 for (int part = 0; part < Planes; part++)
                 {
-                    DrawColor(words, part, row[column..]);
-                    column += 8;
+                    if (_isMonochrome) { DrawMonochrome(words[part], row[column..]); }
+                    else { DrawColor(words, part, row[column..]); }
+                    column += _isMonochrome ? 16 : 8;
                 }
             }
         }
     }
 
-    private static uint Rgba(int red, int green, int blue) =>
-        Level(red) | (Level(green) << 8) | (Level(blue) << 16) | 0xFF00_0000;
+    private static uint Rgba(uint red, uint green, uint blue) => red | (green << 8) | (blue << 16) | 0xFF00_0000;
 
-    private static uint Level(int bits) => (uint)(bits * 255 / 7);
+    // The brightness, 0 to 255, of a color's low four bits.
+    private uint Brightness(int bits)
+    {
+        uint high = (uint)bits & 7;
+        return _isEnhanced ? ((high << 1) | (((uint)bits >> 3) & 1)) * 255 / 15 : high * 255 / 7;
+    }
 }

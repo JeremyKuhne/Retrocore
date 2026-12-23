@@ -47,6 +47,12 @@ namespace Retrocore.Machines.AtariST;
 ///   with pull-ups for the four above. A PAL that sees VMA selects it [4], so its cycles are the 6850s'.
 ///  </para>
 ///  <para>
+///   The STE has its ROM at <c>$E00000</c>, sampled sound (<see cref="StSampledSound"/>) with a volume control on a
+///   serial line (<see cref="StMicrowire"/>), and two controller ports (<see cref="StControllerPorts"/>). While sound
+///   plays, the monochrome monitor's line is inverted at the 68901, and its timer A has the sound for its input [6].
+///   Its 68000 has another clock than its sound, 8.021 or 8.054 MHz against 8.011 [6]; both have the ST's 8.011 here.
+///  </para>
+///  <para>
 ///   The interrupts are the GLUE's two, levels 2 and 4, which have the 68000's autovectors, and the 68901's, level 6,
 ///   which gives a vector of its own [1, section 10]. The 68901's lines are, from bit 7: the monochrome monitor's
 ///   detect, low with one; RI; the floppy controller's interrupt, low; the two 6850s', low; the blitter's, high while
@@ -58,7 +64,8 @@ namespace Retrocore.Machines.AtariST;
 ///   1986); [2] <em>520ST and 1040ST Service Manual</em> (Atari), with schematic C070112 (1985); [3] <em>M68000
 ///   Microprocessors User's Manual</em>, revision 8 (Motorola, 1993), appendix B; [4] schematic C100166 of the Mega ST
 ///   (Atari, 19 February 1987); [5] <em>User Manual for the Atari ST Bit-Block Transfer Processor (BLiTTER)</em>
-///   (Atari, 17 June 1987), section 4.6.
+///   (Atari, 17 June 1987), section 4.6; [6] schematic C300780-001 of the STE (Atari, 3 October 1989), sheets 1 to 5,
+///   and <em>STE Developer Addendum</em> (Atari, 25 May 1989).
 ///  </para>
 /// </remarks>
 public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
@@ -70,13 +77,17 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     private const uint AddressMask = 0xFF_FFFF;
     private const uint CartridgeStart = 0xFA_0000;
-    private const uint RomStart = 0xFC_0000;
-    private const uint EndOfRom = 0xFF_0000;
+    private const uint EndOfCartridge = 0xFC_0000;
     private const uint Registers = 0xFF_8000;
     private const int BlitterMask = 0x3E;
     private const int SyncModeOffset = 0x20A;
     private const uint SystemMemory = 0x800;
     private const uint ResetVectors = 8;
+    private const int MicrowireData = 0x922;
+    private const int MicrowireMask = 0x924;
+    private const int SampledSoundOffset = 0x900;
+    private const int ControllersOffset = 0x1200;
+    private const int DirectionsOffset = 0x1202;
     private const uint RomMask = 0x3_FFFE;
     private const int RomSelectSize = 0x1_0000;
 
@@ -124,6 +135,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     private readonly List<ScsiHardDiskSlot> _hardDisks = [];
     private readonly byte[] _rom;
+    private readonly uint _romStart;
+    private readonly uint _romEnd;
     private readonly bool _isMonochrome;
     private byte[] _cartridge = [];
     private ulong _clock;
@@ -138,13 +151,17 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     // Where the blitter next takes the bus, the cycles left of its turn, and where the 68000's last cycle ends.
     private ulong _blitterClock;
     private int _blitterTurn;
+    private bool _soundPlays;
     private ulong _processorClock;
 
     /// <summary>
     ///  Creates the board at power-up, its memory 0.
     /// </summary>
     /// <param name="model">The model.</param>
-    /// <param name="rom">Its ROM, high byte first, copied: 192 KB of TOS, or the 16 KB boot ROM.</param>
+    /// <param name="rom">
+    ///  Its ROM, high byte first, copied: TOS, of the model's <see cref="StModel.TosSize"/>, or the 16 KB boot ROM,
+    ///  which the STE doesn't take.
+    /// </param>
     /// <param name="keyboardRom">The keyboard's firmware, 4 KB, copied.</param>
     /// <param name="monitor">The monitor.</param>
     /// <param name="ramSize">The size of main memory, in bytes, or null for the model's own.</param>
@@ -158,9 +175,10 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         int? ramSize = null)
     {
         ArgumentNullException.ThrowIfNull(model);
-        if (rom.Length is not (StModel.RomSize or StModel.BootRomSize))
+        if (rom.Length != model.TosSize && (model.IsEnhanced || rom.Length != StModel.BootRomSize))
         {
-            throw new ArgumentException("The ST's ROM is 192K, or 16K for the boot ROM.", nameof(rom));
+            string size = model.IsEnhanced ? "256K" : "192K, or 16K for the boot ROM";
+            throw new ArgumentException($"The {model.Name}'s ROM is {size}.", nameof(rom));
         }
 
         int memory = ramSize ?? model.RamSize;
@@ -171,11 +189,20 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
 
         _rom = rom.ToArray();
+        _romStart = model.TosAddress;
+        _romEnd = _romStart + (uint)model.TosSize;
         _isMonochrome = monitor == StMonitor.Monochrome;
-        MemoryController = new(memory);
-        Shifter = new(MemoryController, Glue, monitor);
+        MemoryController = new(memory, model.IsEnhanced);
+        Shifter = new(MemoryController, Glue, monitor, model.IsEnhanced);
         Dma = new(MemoryController, FloppyController);
-        Audio = new(SoundChip);
+        if (model.IsEnhanced)
+        {
+            SampledSound = new(MemoryController);
+            Microwire = new();
+            Controllers = new();
+        }
+
+        Audio = new(SoundChip, SampledSound, Microwire?.Volume);
         Keyboard = new(keyboardRom, KeyboardAcia);
         Ports = new(Mfp, MidiAcia);
         Blitter = model.HasBlitter ? new(this) : null;
@@ -264,6 +291,21 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     ///  Gets the clock, or null for a model without one.
     /// </summary>
     public Rp5c15? Clock { get; }
+
+    /// <summary>
+    ///  Gets the STE's sampled sound, or null for a model without it.
+    /// </summary>
+    public StSampledSound? SampledSound { get; }
+
+    /// <summary>
+    ///  Gets the STE's port to its volume control, or null for a model without it.
+    /// </summary>
+    public StMicrowire? Microwire { get; }
+
+    /// <summary>
+    ///  Gets the STE's controller ports, or null for a model without them.
+    /// </summary>
+    public StControllerPorts? Controllers { get; }
 
     /// <summary>
     ///  Gets the interrupt level the board requests: 6 for the 68901, 4 for vertical and 2 for horizontal blanking.
@@ -384,8 +426,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     /// <summary>
     ///  Resets what the reset line reaches, as the reset switch and the <c>RESET</c> instruction do: every chip but the
-    ///  6850s and the clock, which have no reset pin. Memory and its configuration stay (<see
-    ///  cref="StMemoryController"/>).
+    ///  6850s and the clock, which have no reset pin, and the STE's LMC1992, which is taken to have none. Memory and
+    ///  its configuration stay (<see cref="StMemoryController"/>).
     /// </summary>
     public void Reset()
     {
@@ -397,6 +439,11 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         FloppyController.Reset();
         Dma.Reset();
         Blitter?.Reset();
+        SampledSound?.Reset();
+        Microwire?.Reset();
+        Controllers?.Reset();
+        SoundPlays(isActive: false, timerInput: false);
+        Glue.FetchesAhead = false;
         Keyboard.Reset();
         PortAChanged();
         InputsChanged();
@@ -424,6 +471,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
 
         RunClock(elapsed);
+        Microwire?.Advance((long)elapsed);
         FloppyController.Advance((long)elapsed);
         if (Dma.Transfer()) { HoldForDma(clock); }
         RunPort(clock);
@@ -516,6 +564,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         or StMemoryArea.Shifter
         or StMemoryArea.Dma
         or StMemoryArea.Sound
+        or StMemoryArea.SampledSound
+        or StMemoryArea.Controllers
         or StMemoryArea.Mfp;
 
     private void RunClock(ulong elapsed)
@@ -542,13 +592,37 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             }
 
             if (starts) { _changeClock = Glue.LineStart; }
-            if (Glue.DisplayEnabled != enabled) { Mfp.TimerBInput = Glue.DisplayEnabled; }
+            if (Glue.DisplayEnabled != enabled) { SetDisplay(Glue.DisplayEnabled); }
             Shifter.Slot();
+            if (SampledSound is { } sound)
+            {
+                sound.Slot(Glue.IsPastDisplay);
+                SoundPlays(sound.IsActive, sound.TimerInput);
+            }
+
             Glue.EndSlot();
 
             // A line that a mode change cut short can end with the display enabled.
-            if (Glue.Position == 0) { Mfp.TimerBInput = false; }
+            if (Glue.Position == 0 && Mfp.TimerBInput) { SetDisplay(isEnabled: false); }
         }
+    }
+
+    private void SetDisplay(bool isEnabled)
+    {
+        Mfp.TimerBInput = isEnabled;
+        if (!isEnabled) { MemoryController.EndLine(); }
+    }
+
+    // Tells the 68901 whether the sampled sound plays.
+    private void SoundPlays(bool isActive, bool timerInput)
+    {
+        if (_soundPlays != isActive)
+        {
+            _soundPlays = isActive;
+            InputsChanged();
+        }
+
+        if (Mfp.TimerAInput != timerInput) { Mfp.TimerAInput = timerInput; }
     }
 
     private void RunKeyboard(ulong elapsed)
@@ -577,7 +651,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         if (KeyboardAcia.Interrupt || MidiAcia.Interrupt) { lines &= ~AciaLine; }
         if (FloppyController.InterruptRequest || Dma.PortInterruptRequest) { lines &= ~DiskLine; }
         if (Blitter is { IsBusy: false }) { lines &= ~BlitterLine; }
-        if (_isMonochrome) { lines &= ~MonochromeLine; }
+        if (_isMonochrome != _soundPlays) { lines &= ~MonochromeLine; }
         if (Mfp.Inputs != (byte)lines) { Mfp.Inputs = (byte)lines; }
     }
 
@@ -680,9 +754,9 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         return address switch
         {
             < StMemoryController.AddressSpace => StMemoryArea.Ram,
+            _ when address >= _romStart && address < _romEnd => StMemoryArea.Rom,
             < CartridgeStart => StMemoryArea.None,
-            < RomStart => StMemoryArea.Cartridge,
-            < EndOfRom => StMemoryArea.Rom,
+            < EndOfCartridge => StMemoryArea.Cartridge,
             < Registers => StMemoryArea.None,
             _ => (address - Registers) switch
             {
@@ -692,6 +766,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 >= 0x604 and < 0x608 => StMemoryArea.Dma,
                 >= 0x608 and < 0x610 => StMemoryArea.MemoryController,
                 >= 0x800 and < 0x900 => StMemoryArea.Sound,
+                >= SampledSoundOffset and < 0x926 when SampledSound is not null => StMemoryArea.SampledSound,
+                >= ControllersOffset and < 0x1224 when Controllers is not null => StMemoryArea.Controllers,
                 >= 0xA00 and < 0xA40 when Blitter is not null => StMemoryArea.Blitter,
                 >= 0x7A00 and < 0x7A40 => StMemoryArea.Mfp,
                 >= 0x7C20 and < 0x7C40 when Clock is not null => StMemoryArea.Clock,
@@ -725,8 +801,12 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             StMemoryArea.Mfp => (ushort)(0xFF00 | Mfp.Peek(offset >> 1)),
             StMemoryArea.Acia => (ushort)((Acia(offset).Peek(offset >> 1) << 8) | 0xFF),
             StMemoryArea.Dma => (offset & 2) == 0 ? (ushort)(0xFF00 | Dma.PeekData()) : (ushort)(0xFF00 | Dma.Status),
-            StMemoryArea.MemoryController or StMemoryArea.Shifter or StMemoryArea.Blitter or StMemoryArea.Clock =>
-                ReadRegister(address, area, M68000DataStrobes.Word),
+            StMemoryArea.Controllers => Controllers?.Read((offset & ~1) - ControllersOffset) ?? Undriven,
+            StMemoryArea.MemoryController
+                or StMemoryArea.Shifter
+                or StMemoryArea.Blitter
+                or StMemoryArea.Clock
+                or StMemoryArea.SampledSound => ReadRegister(address, area, M68000DataStrobes.Word),
 
             _ => Undriven
         };
@@ -830,11 +910,29 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 return (ushort)(0xFF00 | (lower ? Mfp.Read(offset >> 1) : 0xFF));
             case StMemoryArea.Blitter:
                 return Blitter?.Read(offset & BlitterMask) ?? Undriven;
+            case StMemoryArea.SampledSound:
+                return ReadSound(offset);
+            case StMemoryArea.Controllers:
+                ushort lines = Controllers?.Read(offset - ControllersOffset) ?? Undriven;
+                if (offset == DirectionsOffset && lower) { Controllers?.Release(); }
+                return lines;
             case StMemoryArea.Clock:
                 return (ushort)(0xFFF0 | (Clock?.Read(offset >> 1) ?? 0xF));
             default:
                 return (ushort)(((upper ? Acia(offset).Read(offset >> 1) : 0xFF) << 8) | 0xFF);
         }
+    }
+
+    private ushort ReadSound(int offset)
+    {
+        int register = offset - SampledSoundOffset;
+        return offset switch
+        {
+            MicrowireData => Microwire?.Data ?? Undriven,
+            MicrowireMask => Microwire?.Mask ?? Undriven,
+            _ when SampledSound is { } sound => (ushort)((sound.Read(register) << 8) | sound.Read(register + 1)),
+            _ => Undriven
+        };
     }
 
     private void WriteRegister(uint address, StMemoryArea area, M68000DataStrobes strobes, byte high, byte low)
@@ -853,6 +951,20 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case StMemoryArea.Shifter:
                 Shifter.Write(offset, (ushort)((high << 8) | low));
                 Glue.Resolution = Shifter.Resolution;
+                Glue.FetchesAhead = Shifter.Scroll != 0;
+                break;
+            case StMemoryArea.SampledSound when offset == MicrowireData:
+                Microwire?.WriteData((ushort)((high << 8) | low));
+                break;
+            case StMemoryArea.SampledSound when offset == MicrowireMask:
+                Microwire?.WriteMask((ushort)((high << 8) | low));
+                break;
+            case StMemoryArea.SampledSound when lower && SampledSound is { } sound:
+                sound.Write((offset | 1) - SampledSoundOffset, low);
+                SoundPlays(sound.IsActive, sound.TimerInput);
+                break;
+            case StMemoryArea.Controllers when lower && offset == DirectionsOffset:
+                Controllers?.Drive(low);
                 break;
             case StMemoryArea.Dma when (offset & 2) == 0:
                 Dma.WriteData(low);

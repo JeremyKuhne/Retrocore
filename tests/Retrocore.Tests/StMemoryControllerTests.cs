@@ -33,6 +33,24 @@ public class StMemoryControllerTests
     }
 
     /// <summary>
+    ///  On the STE a bank of 512 KB configured as 2 MB repeats every 512 KB, as TOS 1.06 looks for it.
+    /// </summary>
+    [TestMethod]
+    public void SmallerSteBankRepeats()
+    {
+        StBus bus = StBoard.CreateSte();
+        bus.WriteByte(Configuration, 0x0A);
+        bus.WriteWord(0x1008, 0x1234);
+        bus.ReadWord(0x8_1008).Should().Be(0x1234);
+        bus.ReadWord(0x1408).Should().Be(0);
+        bus.WriteWord(Megabytes2 + 0x1008, 0x5678);
+        bus.ReadWord(Megabytes2 + 0x18_1008).Should().Be(0x5678);
+        bus.ReadWord(0x1008).Should().Be(0x1234, "the banks are apart");
+        bus.WriteByte(Configuration, 0x05);
+        bus.ReadWord(0x8_1008).Should().Be(0x5678);
+    }
+
+    /// <summary>
     ///  Configured as they are, two banks of 512 KB are 1 MB of memory from 0, and above it nothing drives the bus,
     ///  though no bus error comes.
     /// </summary>

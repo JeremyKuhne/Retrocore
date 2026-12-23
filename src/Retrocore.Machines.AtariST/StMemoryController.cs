@@ -24,6 +24,10 @@ namespace Retrocore.Machines.AtariST;
 ///   low here, which no document says.
 ///  </para>
 ///  <para>
+///   The STE's splits an address otherwise, so that a bank set too large repeats after its own size: TOS 1.06 finds the
+///   sizes by what is 256 KB and 512 KB on, and no document describes it.
+///  </para>
+///  <para>
 ///   Memory's 4 MB always answers [2, the GLUE's and the memory controller's decodes]; without chips a read is taken as
 ///   an undriven bus's 1s.
 ///  </para>
@@ -36,9 +40,14 @@ namespace Retrocore.Machines.AtariST;
 ///   time [1, section 3.1].
 ///  </para>
 ///  <para>
+///   The STE's lets a program write the video's address while it runs, gives its base a low byte at <c>$FF820D</c>, and
+///   at <c>$FF820F</c> has the words to skip from the end of a line to the next [3]. A write to the base's other bytes
+///   clears the low one, which the document doesn't say: programs for the ST, which don't know of it, need that.
+///  </para>
+///  <para>
 ///   References: [1] <em>Engineering Hardware Specification of the Atari ST Computer System</em> (Atari, 7 January
 ///   1986); [2] <em>520ST and 1040ST Service Manual</em> (Atari), "Main Memory", and schematic C070112 (Atari, 1985),
-///   sheet 2.
+///   sheet 2; [3] <em>STE Developer Addendum</em> (Atari, 25 May 1989), "Video Modifications".
 ///  </para>
 /// </remarks>
 public sealed class StMemoryController
@@ -57,6 +66,7 @@ public sealed class StMemoryController
     private const uint AddressMask = 0x3F_FFFE;
 
     private readonly byte[] _ram;
+    private readonly bool _isEnhanced;
 
     // The size code of each bank's chips, or -1 for a bank without any, and what the configuration sets them to.
     private readonly int _chips0;
@@ -70,9 +80,11 @@ public sealed class StMemoryController
     ///  Creates the controller, its memory 0.
     /// </summary>
     /// <param name="ramSize">The size of memory: 512 KB, 1 MB, 2 MB or 4 MB.</param>
+    /// <param name="isEnhanced">Whether it is the STE's.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="ramSize"/> is another size.</exception>
-    internal StMemoryController(int ramSize)
+    internal StMemoryController(int ramSize, bool isEnhanced = false)
     {
+        _isEnhanced = isEnhanced;
         (_chips0, _chips1) = ramSize switch
         {
             Kilobytes512 => (1, -1),
@@ -106,9 +118,20 @@ public sealed class StMemoryController
     }
 
     /// <summary>
-    ///  Gets the address the video starts a frame at, <c>$FF8201</c> and <c>$FF8203</c>.
+    ///  Gets the address the video starts a frame at, <c>$FF8201</c> and <c>$FF8203</c>, and on the STE <c>$FF820D</c>.
     /// </summary>
     public uint VideoBase { get; private set; }
+
+    /// <summary>
+    ///  Gets the words the STE's video skips after each line, <c>$FF820F</c>.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Atari's addendum calls it the number of words less one in its list of registers. Its section on scrolling has
+    ///   it as here: with 0, a line follows the last, as on the ST.
+    ///  </para>
+    /// </remarks>
+    public byte LineOffset { get; private set; }
 
     /// <summary>
     ///  Gets the address the video reads next, <c>$FF8205</c> to <c>$FF8209</c>.
@@ -134,6 +157,7 @@ public sealed class StMemoryController
     internal void Reset()
     {
         VideoBase = 0;
+        LineOffset = 0;
         VideoAddress = 0;
         DmaAddress = 0;
     }
@@ -175,6 +199,11 @@ public sealed class StMemoryController
     ///  Loads the video's address from its base.
     /// </summary>
     internal void StartFrame() => VideoAddress = VideoBase;
+
+    /// <summary>
+    ///  Moves the video's address on from the end of a line to the next.
+    /// </summary>
+    internal void EndLine() => VideoAddress = (VideoAddress + (2u * LineOffset)) & AddressMask;
 
     /// <summary>
     ///  Reads the video's next word.
@@ -221,6 +250,8 @@ public sealed class StMemoryController
         0x205 => (byte)(VideoAddress >> 16),
         0x207 => (byte)(VideoAddress >> 8),
         0x209 => (byte)VideoAddress,
+        0x20D when _isEnhanced => (byte)VideoBase,
+        0x20F when _isEnhanced => LineOffset,
         0x609 => (byte)(DmaAddress >> 16),
         0x60B => (byte)(DmaAddress >> 8),
         0x60D => (byte)DmaAddress,
@@ -245,6 +276,21 @@ public sealed class StMemoryController
             case 0x203:
                 VideoBase = (VideoBase & 0x3F_0000) | ((uint)value << 8);
                 break;
+            case 0x205 when _isEnhanced:
+                VideoAddress = (VideoAddress & 0xFFFF) | ((value & 0x3Fu) << 16);
+                break;
+            case 0x207 when _isEnhanced:
+                VideoAddress = (VideoAddress & 0x3F_00FF) | ((uint)value << 8);
+                break;
+            case 0x209 when _isEnhanced:
+                VideoAddress = (VideoAddress & 0x3F_FF00) | (value & 0xFEu);
+                break;
+            case 0x20D when _isEnhanced:
+                VideoBase = (VideoBase & 0x3F_FF00) | (value & 0xFEu);
+                break;
+            case 0x20F when _isEnhanced:
+                LineOffset = value;
+                break;
             case 0x609:
                 DmaAddress = (DmaAddress & 0xFFFF) | ((value & 0x3Fu) << 16);
                 break;
@@ -265,6 +311,9 @@ public sealed class StMemoryController
         uint within = bank == 0 ? address : address - first;
         if (chips < 0 || within >= Size(Code(bank))) { return -1; }
 
+        int start = bank == 0 ? 0 : Size(_chips0);
+        if (_isEnhanced) { return start + ((int)within & (Size(chips) - 2)); }
+
         // The halves the bank's size gives, of which its chips have only their own lines.
         int lines = FewestLines + Code(bank);
         int chipLines = FewestLines + chips;
@@ -272,7 +321,7 @@ public sealed class StMemoryController
         uint mask = (1u << chipLines) - 1;
         uint low = word & ((1u << lines) - 1) & mask;
         uint high = (word >> lines) & mask;
-        return (bank == 0 ? 0 : Size(_chips0)) + (int)(((high << chipLines) | low) << 1);
+        return start + (int)(((high << chipLines) | low) << 1);
     }
 
     // A bank's size code as configured. The specification reserves 3, which is taken as 2 MB.

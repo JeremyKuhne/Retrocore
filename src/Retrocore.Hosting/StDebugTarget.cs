@@ -11,7 +11,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs an Atari ST or Mega ST: its 68000 and memory, the screen, the keyboard, the mouse and joysticks, the
+///  Debugs an Atari ST, Mega ST or STE: its 68000 and memory, the screen, the keyboard, the mouse and joysticks, the
 ///  floppy and hard disks, and the printer, serial and MIDI ports.
 /// </summary>
 /// <remarks>
@@ -296,20 +296,22 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
                 "model",
                 "Model",
                 _machine.Model.Name,
-                "The launch's model option: st, Atari's 520ST or 1040ST, or megast, the Mega ST. A 68000 at 8 MHz, "
-                    + "with the GLUE, the memory controller, the Shifter and the DMA chip, and the Mega ST's blitter."),
+                "The launch's model option: st, Atari's 520ST or 1040ST, megast, the Mega ST, or ste, the 520STE or "
+                    + "1040STE. A 68000 at 8 MHz, with the GLUE, the memory controller, the Shifter and the DMA chip, "
+                    + "and the Mega ST's and STE's blitter."),
             new(
                 "rom",
                 "ROM",
                 $"TOS {_tos}",
-                $"The launch's tos option: {string.Join(", ", s_versions.Keys)}, from MAME's st set in romDirectory, "
+                $"The launch's tos option: {string.Join(", ", VersionsOf(_machine.Model).Keys)}, from MAME's "
+                    + $"{SetOf(_machine.Model)} set in romDirectory, "
                     + "RETROCORE_ATARIST_ROMS or the cache's atarist-roms/extract folder."),
             new(
                 "memory",
                 "Memory",
                 $"{_machine.Bus.MemoryController.Ram.Length / 1024} KB",
-                "RAM, which the screen is read from too. The launch's ramKilobytes option: 512 (the 520ST), 1024 (the "
-                    + "1040ST), 2048 or 4096, and on the Mega ST the last two."),
+                "RAM, which the screen is read from too. The launch's ramKilobytes option: 512 (the 520ST or 520STE), "
+                    + "1024 (the 1040ST or 1040STE), 2048 or 4096, and on the Mega ST the last two."),
             new(
                 "monitor",
                 "Monitor",
@@ -327,7 +329,10 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
                 "sound",
                 "Sound",
                 SoundMode == "off" ? "off" : "speaker",
-                "The launch's sound option: the YM2149's three channels, through the monitor's speaker."),
+                _machine.Model.IsEnhanced
+                    ? "The launch's sound option: the YM2149's three channels and the sampled sound, in stereo, at the "
+                        + "LMC1992's volumes."
+                    : "The launch's sound option: the YM2149's three channels, through the monitor's speaker."),
             new(
                 "disk",
                 "Floppy drives",
@@ -429,11 +434,18 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     }
 
     // retro/joystick: a joystick's switches as the display's keys hold them. Ports 1 and 2 are the ones the display has
-    // names for: 1 is the ST's port 1, which games read, and 2 its port 0, which the mouse is in.
+    // names for: 1 is the ST's port 1, which games read, and 2 its port 0, which the mouse is in. 3 to 6 are the STE's
+    // joysticks 0 to 3, on its controller ports.
     private JsonObject Joystick(JsonObject args)
     {
         int port = args.Int("port") ?? throw new ArgumentException("port is required.");
-        if (port is not (1 or 2)) { throw new ArgumentException("port must be 1 or 2."); }
+        StControllerPorts? controllers = _machine.Bus.Controllers;
+        int ports = controllers is null ? 2 : 2 + StControllerPorts.Joysticks;
+        if (port < 1 || port > ports)
+        {
+            throw new ArgumentException(controllers is null ? "port must be 1 or 2." : $"port must be 1 to {ports}.");
+        }
+
         StJoystick held = StJoystick.None;
         foreach (StJoystick part in Enum.GetValues<StJoystick>())
         {
@@ -441,13 +453,27 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
         }
 
         StKeyboard keyboard = _machine.Bus.Keyboard;
-        if (port == 1) { keyboard.Joystick1 = held; }
-        else { keyboard.Joystick0 = held; }
-        return new JsonObject
+        switch (port)
+        {
+            case 1:
+                keyboard.Joystick1 = held;
+                break;
+            case 2:
+                keyboard.Joystick0 = held;
+                break;
+            default:
+                controllers?.SetJoystick(port - 3, held);
+                break;
+        }
+
+        JsonObject state = new()
         {
             ["port1"] = Switches(keyboard.Joystick1),
             ["port2"] = Switches(keyboard.Joystick0)
         };
+
+        for (int i = 3; i <= ports; i++) { state[$"port{i}"] = Switches(controllers?.Joystick(i - 3) ?? held); }
+        return state;
     }
 
     private static string Switches(StJoystick stick) =>

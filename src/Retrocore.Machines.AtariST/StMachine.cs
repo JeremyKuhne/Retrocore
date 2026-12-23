@@ -10,8 +10,8 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.AtariST;
 
 /// <summary>
-///  An Atari ST or Mega ST: the 68000 on the <see cref="StBus"/>, with its memory, video, sound, keyboard and floppy
-///  disk drives.
+///  An Atari ST, Mega ST or STE: the 68000 on the <see cref="StBus"/>, with its memory, video, sound, keyboard and
+///  floppy disk drives.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -52,7 +52,10 @@ public sealed class StMachine
     ///  Creates the machine at power-up, its 68000 about to take its reset.
     /// </summary>
     /// <param name="model">The model.</param>
-    /// <param name="rom">Its ROM, high byte first, copied: 192 KB of TOS, or the 16 KB boot ROM.</param>
+    /// <param name="rom">
+    ///  Its ROM, high byte first, copied: TOS, of the model's <see cref="StModel.TosSize"/>, or the 16 KB boot ROM,
+    ///  which the STE doesn't take.
+    /// </param>
     /// <param name="keyboardRom">The keyboard's firmware, 4 KB, copied.</param>
     /// <param name="monitor">The monitor.</param>
     /// <param name="ramSize">The size of its memory, in bytes, or null for the model's own.</param>
@@ -288,7 +291,7 @@ public sealed class StMachine
     bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Processor, (int)Bus.ResetProgramCounter);
 
     /// <inheritdoc/>
-    int IAudioSource.Channels => 1;
+    int IAudioSource.Channels => Bus.Audio.Channels;
 
     /// <inheritdoc/>
     int IAudioSource.SampleRate => Bus.Audio.SampleRate;

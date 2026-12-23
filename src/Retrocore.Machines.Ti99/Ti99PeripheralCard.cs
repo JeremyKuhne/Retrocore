@@ -124,6 +124,15 @@ public abstract class Ti99PeripheralCard
     }
 
     /// <summary>
+    ///  Gets what is at an address of <c>&gt;4000</c>-<c>&gt;5FFF</c> on the card; the DSR ROM while it is selected, by
+    ///  default.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The kind, or <see cref="MemoryKind.None"/> when the card has nothing there.</returns>
+    public virtual MemoryKind KindAt(ushort address) =>
+        PeekMemory(address) is null ? MemoryKind.None : MemoryKind.Rom;
+
+    /// <summary>
     ///  Writes one byte cycle; a DSR ROM ignores it.
     /// </summary>
     /// <param name="address">The byte's address.</param>

@@ -125,6 +125,12 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.Refusal("TI-99/4A", tiDisk, tiController, value: false)
             .Should().Be("TI-99/4A starts with disks in its drives, so it keeps its disk controller.");
 
+        // Another maker's card takes the disk too.
+        MachineCatalog.Refusal("TI-99/4A", tiDisk, tiController, "myarc").Should().BeNull();
+        JsonObject myarc = MachineCatalog.WithSetting(tiDisk, tiController, "myarc");
+        myarc["diskController"]?.GetValue<string>().Should().Be("myarc");
+        MachineCatalog.Value(tiController, myarc).Should().Be("myarc");
+
         JsonObject pcode = MachineCatalog.Configuration(Machine("ti99-4a"));
         MachineChoice expansion = Machine("ti99-4a").Choices.Single(choice => choice.Option == "memoryExpansion");
         MachineCatalog.Value(expansion, pcode).Should().Be(expected: false);

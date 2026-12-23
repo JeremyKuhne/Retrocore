@@ -39,6 +39,19 @@ internal sealed partial class Ti99DebugTarget
     private static readonly string[] s_diskDsr = ["fdc_dsr.u26", "fdc_dsr.u27"];
     private const string DiskSet = "ti99_fdc";
 
+    // diskController's names for the cards other than TI's, and their DSR ROMs' chips by MAME's names in its sets (mame
+    // -listroms ti99_ccdcc, ti99_ccfdc and ti99_ddcc1), the one with the DSR's header first. CorComp's two sets are
+    // versions of one card's ROM.
+    private const string CorCompController = "corcomp";
+    private const string MyarcController = "myarc";
+    private static readonly (string Set, string[] Chips)[] s_corCompDsr =
+    [
+        ("ti99_ccdcc", ["ccdcc_v89.u3", "ccdcc_v89.u4"]),
+        ("ti99_ccfdc", ["ccfdc_v89mg.u1", "ccfdc_v89mg.u2"])
+    ];
+
+    private static readonly (string Set, string[] Chips)[] s_myarcDsr = [("ti99_ddcc1", ["ddcc1.u3"])];
+
     // The RS232 card's 4K DSR ROM, by MAME's name in its ti99_rs232 set (mame -listroms ti99_rs232).
     private const string Rs232Dsr = "rs232pio_dsr.u1";
     private const string Rs232Set = "ti99_rs232";
@@ -82,12 +95,13 @@ internal sealed partial class Ti99DebugTarget
     ///  Builds a TI-99/4A from a launch's arguments: <c>model</c> <c>99-4a</c> (the default), <c>99-4qi</c> or
     ///  <c>99-4</c>, <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, the console ROM and GROMs, a cartridge from
     ///  <c>cartridge</c> and <c>cartridgeGroms</c>, a cartridge's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
-    ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion
-    ///  when <c>memoryExpansion</c> is true (or names another memory card, or <c>16-bit</c> for the 32K in the console) and its disk controller
-    ///  when <c>diskController</c> is true, as it is by default when <c>disks</c> names disks for DSK1-DSK3, its RS232
-    ///  card when <c>rs232Card</c> is true, its P-Code card, with the memory expansion it needs, when <c>pcodeCard</c>
-    ///  is true, the Speech Synthesizer when <c>speech</c> is true, and <c>sound</c> <c>speaker</c> (the default) or
-    ///  <c>off</c>. Game controllers move the joysticks unless <c>controllers</c> is false.
+    ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion when
+    ///  <c>memoryExpansion</c> is true (or names another memory card, or <c>16-bit</c> for the 32K in the console) and
+    ///  its disk controller when <c>diskController</c> is true (or names another maker's), as it is by default when
+    ///  <c>disks</c> names disks for DSK1-DSK3, its RS232 card when <c>rs232Card</c> is true, its P-Code card, with the
+    ///  memory expansion it needs, when <c>pcodeCard</c> is true, the Speech Synthesizer when <c>speech</c> is true, and
+    ///  <c>sound</c> <c>speaker</c> (the default) or <c>off</c>. Game controllers move the joysticks unless
+    ///  <c>controllers</c> is false.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -127,6 +141,12 @@ internal sealed partial class Ti99DebugTarget
     ///   the console's ROM folder or its <c>ti99_fdc</c> or <c>ti99_4a</c> folder, else the SDK's build of it,
     ///   which <c>roms</c> <c>dumps</c> refuses. A disk is a sector dump (<c>.dsk</c>,
     ///   <see cref="Ti99DiskFormat"/>) or DMK.
+    ///  </para>
+    ///  <para>
+    ///   <c>diskController</c> <c>corcomp</c> and <c>myarc</c> are double-density cards with four drives, DSK1-DSK4:
+    ///   CorComp's (<see cref="Ti99CorCompController"/>), whose DSR ROM is MAME's <c>ti99_ccdcc</c> set, or its
+    ///   <c>ti99_ccfdc</c>, and Myarc's (<see cref="Ti99MyarcController"/>), with its <c>ti99_ddcc1</c>; the sets go in
+    ///   the console's ROM folder, its <c>ti99_4a</c> folder or folders of their names in it.
     ///  </para>
     ///  <para>
     ///   The RS232 card's DSR ROM is MAME's <c>ti99_rs232</c> set's <c>rs232pio_dsr.u1</c>, in the console's ROM
@@ -199,11 +219,6 @@ internal sealed partial class Ti99DebugTarget
         }
 
         string?[] disks = args.ImagePaths("disks", "disk.dsk");
-        if (disks.Length > Ti99DiskController.MaximumDrives)
-        {
-            throw new ArgumentException($"The disk controller has {Ti99DiskController.MaximumDrives} drives.");
-        }
-
         List<Ti99PeripheralCard> cards = [];
 
         // The cards' and the synthesizer's dumps sit beside the console's, whichever ROMs the console runs.
@@ -232,7 +247,7 @@ internal sealed partial class Ti99DebugTarget
         }
 
         bool hasDisks = disks.Any(disk => disk is not null);
-        bool diskController = args.Bool("diskController") ?? hasDisks;
+        bool diskController = DiskController(args, out string? controllerName) ?? hasDisks;
         if (hasDisks && !diskController)
         {
             throw new ArgumentException("disks go in the disk controller's drives: leave diskController out or true.");
@@ -240,7 +255,21 @@ internal sealed partial class Ti99DebugTarget
 
         if (diskController)
         {
-            cards.Add(new Ti99DiskController(LoadDiskDsr(deviceRoms, buildCards, args.FullPath("sdkRoms"))));
+            Ti99FloppyCard card = controllerName switch
+            {
+                CorCompController => new Ti99CorCompController(
+                    LoadControllerDsr(deviceRoms, "CorComp's", s_corCompDsr, Ti99CorCompController.RomSize)),
+                MyarcController => new Ti99MyarcController(
+                    LoadControllerDsr(deviceRoms, "Myarc's", s_myarcDsr, Ti99MyarcController.RomSize)),
+                _ => new Ti99DiskController(LoadDiskDsr(deviceRoms, buildCards, args.FullPath("sdkRoms")))
+            };
+
+            if (disks.Length > card.Drives.Count)
+            {
+                throw new ArgumentException($"The disk controller has {card.Drives.Count} drives.");
+            }
+
+            cards.Add(card);
         }
 
         if (args.Bool("rs232Card") == true)
@@ -313,6 +342,29 @@ internal sealed partial class Ti99DebugTarget
         {
             string names = string.Join(", ", s_memoryCards.Keys);
             throw new ArgumentException($"{Option} must be true, false, {ConsoleMemory} or one of {names}.");
+        }
+    }
+
+    /// <summary>
+    ///  Reads the <c>diskController</c> option: a boolean, for TI's card, or the name of another maker's.
+    /// </summary>
+    /// <param name="options">A launch's arguments, or a project target's options.</param>
+    /// <param name="name">The other card's name, <c>corcomp</c> or <c>myarc</c>, or null for TI's or none.</param>
+    /// <returns>Whether there is a disk controller, or null when the option is missing or null.</returns>
+    /// <exception cref="ArgumentException">The value is something else.</exception>
+    internal static bool? DiskController(JsonObject options, out string? name)
+    {
+        const string Option = "diskController";
+        name = options[Option] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
+        if (name is CorCompController or MyarcController) { return true; }
+        name = null;
+        try
+        {
+            return options.Bool(Option);
+        }
+        catch (ArgumentException)
+        {
+            throw new ArgumentException($"{Option} must be true, false, {CorCompController} or {MyarcController}.");
         }
     }
 
@@ -401,6 +453,44 @@ internal sealed partial class Ti99DebugTarget
 
         bool swapped = chips[0][0] != DsrHeader && chips[1][0] == DsrHeader;
         return swapped ? [.. chips[1], .. chips[0]] : [.. chips[0], .. chips[1]];
+    }
+
+    /// <summary>
+    ///  Loads another maker's disk controller's DSR ROM from the console's ROM folder, or from its set's folder or the
+    ///  <c>ti99_4a</c> folder the console's dumps may be in.
+    /// </summary>
+    /// <param name="directory">The folder, or null when there is none.</param>
+    /// <param name="maker">The maker, as <c>CorComp's</c>.</param>
+    /// <param name="sets">The MAME sets the ROM is in, any of which will do, with their chips in address order.</param>
+    /// <param name="size">The ROM's size, all chips.</param>
+    /// <returns>The ROM.</returns>
+    /// <exception cref="ArgumentException">No set is whole, or one is the wrong size.</exception>
+    internal static byte[] LoadControllerDsr(
+        string? directory,
+        string maker,
+        (string Set, string[] Chips)[] sets,
+        int size)
+    {
+        string needed = string.Join(" or ", sets.Select(set => $"{set.Set} set ({string.Join(" and ", set.Chips)})"));
+        if (directory is not null)
+        {
+            foreach ((string set, string[] chips) in sets)
+            {
+                string[] folders = [directory, Path.Join(directory, set), Path.Join(directory, "ti99_4a")];
+                string? folder = folders.FirstOrDefault(
+                    candidate => chips.All(chip => File.Exists(Path.Join(candidate, chip))));
+
+                if (folder is null) { continue; }
+                byte[] rom = [.. chips.SelectMany(chip => File.ReadAllBytes(Path.Join(folder, chip)))];
+                return rom.Length == size
+                    ? rom
+                    : throw new ArgumentException($"{folder}'s {set} chips have {rom.Length} bytes, not {size}.");
+            }
+        }
+
+        throw new ArgumentException(
+            $"{maker} disk controller needs its DSR ROM, MAME's {needed}: set romDirectory to its folder, and roms to "
+                + "sdk if the console's set isn't there too.");
     }
 
     /// <summary>

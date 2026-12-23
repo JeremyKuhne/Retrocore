@@ -920,6 +920,16 @@ const ti99DiskController: MachineChoice = {
             label: "Disk controller",
             detail: "The expansion box's card with drives DSK1-DSK3",
             value: true
+        },
+        {
+            label: "CorComp disk controller",
+            detail: "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ccdcc or ti99_ccfdc set",
+            value: "corcomp"
+        },
+        {
+            label: "Myarc disk controller",
+            detail: "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ddcc1 set",
+            value: "myarc"
         }
     ],
     default: false

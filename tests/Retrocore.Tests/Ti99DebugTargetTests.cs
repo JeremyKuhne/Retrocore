@@ -560,6 +560,79 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
+    ///  A launch's <c>diskController</c> names CorComp's or Myarc's card, with four drives and its DSR ROM from one of
+    ///  MAME's sets for it; without the ROM, with one of the wrong size, with a disk too many or with another name, it
+    ///  is refused.
+    /// </summary>
+    /// <param name="name">The option's value.</param>
+    /// <param name="set">The MAME set.</param>
+    /// <param name="chips">The set's chips.</param>
+    /// <param name="chipSize">Each chip's size.</param>
+    [TestMethod]
+    [DataRow("corcomp", "ti99_ccdcc", "ccdcc_v89.u3 ccdcc_v89.u4", 0x2000)]
+    [DataRow("corcomp", "ti99_ccfdc", "ccfdc_v89mg.u1 ccfdc_v89mg.u2", 0x2000)]
+    [DataRow("myarc", "ti99_ddcc1", "ddcc1.u3", 0x2000)]
+    public void OtherMakersDiskControllersHaveFourDrives(string name, string set, string chips, int chipSize)
+    {
+        string folder = RomFolder(subfolder: "ti99_4a");
+        try
+        {
+            string disk = Path.Join(folder, "volume.dsk");
+            File.WriteAllBytes(disk, new byte[2 * 40 * 18 * 256]);
+            JsonObject Options(int disks = 4)
+            {
+                JsonArray drives = [.. Enumerable.Range(1, disks).Select(at => (JsonNode?)(at == disks ? disk : null))];
+                return new()
+                {
+                    ["romDirectory"] = folder,
+                    ["sound"] = "off",
+                    ["controllers"] = false,
+                    ["diskController"] = name,
+                    ["disks"] = drives
+                };
+            }
+
+            Action launch = () => Ti99DebugTarget.Launch(Options());
+            launch.Should().Throw<ArgumentException>().WithMessage($"*needs its DSR ROM*{set}*");
+
+            string setFolder = Directory.CreateDirectory(Path.Join(folder, set)).FullName;
+            string[] files = [.. chips.Split(' ').Select(chip => Path.Join(setFolder, chip))];
+            foreach (string file in files) { File.WriteAllBytes(file, new byte[chipSize]); }
+            File.WriteAllBytes(files[0], [0xAA, .. new byte[chipSize - 1]]);
+
+            using (Ti99DebugTarget target = Ti99DebugTarget.Launch(Options()))
+            {
+                Ti99FloppyCard card = target.Machine.DiskController
+                    ?? throw new AssertFailedException("There's no disk controller.");
+
+                card.Should().BeOfType(name == "myarc" ? typeof(Ti99MyarcController) : typeof(Ti99CorCompController));
+                card.DsrRom.Span[0].Should().Be(0xAA);
+                target.InstalledDevices.Select(device => device.Id)
+                    .Should().Equal("cs1", "cs2", "dsk1", "dsk2", "dsk3", "dsk4");
+
+                FloppyDisk inserted = card.Drives[3].Disk ?? throw new AssertFailedException("DSK4 is empty.");
+                inserted.Track(0, 0).Should().HaveCount(18);
+            }
+
+            Action five = () => Ti99DebugTarget.Launch(Options(disks: 5));
+            five.Should().Throw<ArgumentException>().WithMessage("*has 4 drives*");
+
+            File.WriteAllBytes(files[0], new byte[chipSize / 2]);
+            launch.Should().Throw<ArgumentException>().WithMessage($"*{set}*not {files.Length * chipSize}*");
+
+            JsonObject unknown = Options();
+            unknown["diskController"] = "atronic";
+            Action refused = () => Ti99DebugTarget.Launch(unknown);
+            refused.Should().Throw<ArgumentException>()
+                .WithMessage("diskController must be true, false, corcomp or myarc.");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A launch's <c>pcodeCard</c> puts the P-Code card in the expansion box, with the memory expansion, which it needs,
     ///  and its chips from MAME's <c>ti99_pcode</c> set; without a chip, or with one of the wrong size, it is refused.
     /// </summary>

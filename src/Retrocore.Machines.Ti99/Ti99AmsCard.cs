@@ -108,6 +108,9 @@ public sealed class Ti99AmsCard : Ti99MemoryCard
         IsRegister(address) ? _pages[Register(address)] : base.PeekMemory(address);
 
     /// <inheritdoc/>
+    public override MemoryKind KindAt(ushort address) => IsRegister(address) ? MemoryKind.Io : base.KindAt(address);
+
+    /// <inheritdoc/>
     public override void WriteMemory(ushort address, byte value)
     {
         if (IsRegister(address))

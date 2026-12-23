@@ -111,7 +111,7 @@ public sealed class Ti99Machine
     {
         ExpansionBox = box;
         ConnectPort();
-        DiskController = box?.Cards.OfType<Ti99DiskController>().FirstOrDefault();
+        DiskController = box?.Cards.OfType<Ti99FloppyCard>().FirstOrDefault();
         Rs232Cards = box?.Cards.OfType<Ti99Rs232Card>().ToArray() ?? [];
         Devices =
         [
@@ -160,7 +160,7 @@ public sealed class Ti99Machine
     /// <summary>
     ///  Gets the expansion box's disk controller card, or null for none.
     /// </summary>
-    public Ti99DiskController? DiskController { get; private set; }
+    public Ti99FloppyCard? DiskController { get; private set; }
 
     /// <summary>
     ///  Gets the expansion box's RS232 cards in slot order, or none.
@@ -330,15 +330,15 @@ public sealed class Ti99Machine
     /// <remarks>
     ///  <para>
     ///   The cartridge's space is ROM only as far as its ROM's image reaches, and RAM where the board has RAM; the
-    ///   DSR space is ROM only as far as the selected card's DSR ROM reaches, and I/O where the Super AMS card's
-    ///   registers are; the memory expansion's space is RAM only where the card has some.
+    ///   DSR space is ROM only as far as the selected card's DSR ROM reaches, and what the card has there elsewhere:
+    ///   registers or RAM; the memory expansion's space is RAM only where the card has some.
     ///  </para>
     /// </remarks>
     MemoryKind IMemoryInspection.KindAt(uint address)
     {
         if (Ti99Bus.AreaAt((ushort)address) is Ti99MemoryArea.Dsr)
         {
-            return ExpansionBox?.PeekMemory((ushort)address) is null ? MemoryKind.None : Kind(Ti99MemoryArea.Dsr);
+            return KindOnCard(address);
         }
 
         if (Ti99Bus.AreaAt((ushort)address) is Ti99MemoryArea.LowExpansion or Ti99MemoryArea.HighExpansion)
@@ -369,7 +369,8 @@ public sealed class Ti99Machine
     bool IMemoryInspection.CanPoke(uint address) =>
         Ti99Bus.AreaAt((ushort)address) == Ti99MemoryArea.Scratchpad
             || IsCartridgeRam(address)
-            || IsExpansionRam(address);
+            || IsExpansionRam(address)
+            || IsCardRam(address);
 
     /// <inheritdoc/>
     void IMemoryInspection.Poke(uint address, byte value)
@@ -377,7 +378,7 @@ public sealed class Ti99Machine
         if (!((IMemoryInspection)this).CanPoke(address))
         {
             throw new ArgumentException(
-                $">{address:X4} is not the scratchpad, cartridge RAM or the memory expansion.",
+                $">{address:X4} is not the scratchpad, cartridge RAM, a card's RAM or the memory expansion.",
                 nameof(address));
         }
 
@@ -402,6 +403,12 @@ public sealed class Ti99Machine
             return;
         }
 
+        if (IsCardRam(address))
+        {
+            ExpansionBox?.WriteMemory((ushort)address, value);
+            return;
+        }
+
         Console.Bus.Ram[(int)address & (Ti99Bus.RamSize - 1)] = value;
     }
 
@@ -412,6 +419,17 @@ public sealed class Ti99Machine
             && Ti99MemoryExpansion.OffsetOf((ushort)address) >= 0
             && (!Console.Bus.ExpansionRam.IsEmpty
                 || ExpansionBox?.MemoryExpansion?.Locate((ushort)address) >= 0);
+
+    // What the selected card has at an address of the DSR space.
+    private MemoryKind KindOnCard(uint address) => ExpansionBox?.Cards
+        .Select(card => card.KindAt((ushort)address))
+        .FirstOrDefault(kind => kind != MemoryKind.None) ?? MemoryKind.None;
+
+    // Whether an address is in the RAM a selected card has in the DSR space, as some disk controllers do.
+    private bool IsCardRam(uint address) =>
+        address <= 0xFFFF
+            && Ti99Bus.AreaAt((ushort)address) is Ti99MemoryArea.Dsr
+            && KindOnCard(address) == MemoryKind.Ram;
 
     // Whether an address is in the cartridge's RAM, on the boards with any.
     private bool IsCartridgeRam(uint address) => Cartridge?.IsRam(address) == true;

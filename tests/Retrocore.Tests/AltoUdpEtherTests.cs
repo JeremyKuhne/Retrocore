@@ -4,6 +4,7 @@
 
 using System.Diagnostics;
 using System.Net;
+using System.Net.Sockets;
 using Retrocore.Hosting;
 
 namespace Retrocore.Tests;
@@ -54,6 +55,33 @@ public class AltoUdpEtherTests
         Hears(second, mark, TimeSpan.FromSeconds(10)).Should().BeTrue();
         Hears(third, mark, TimeSpan.FromSeconds(10)).Should().BeTrue();
         Hears(first, mark, TimeSpan.FromMilliseconds(200)).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A datagram comes from the port that it goes to, as the IFS server needs.
+    /// </summary>
+    [TestMethod]
+    public void SendsFromThePortItListensOn()
+    {
+        using UdpClient listener = new(AddressFamily.InterNetwork);
+        listener.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, optionValue: true);
+        listener.Client.Bind(new IPEndPoint(IPAddress.Any, AltoUdpEther.ComputerPort));
+        listener.JoinMulticastGroup(IPAddress.Parse("239.255.42.24"), IPAddress.Loopback);
+        listener.Client.ReceiveTimeout = 10_000;
+        using AltoUdpEther ether = new(network: false);
+        ushort[] packet = [0x0001, 0x1357, (ushort)Random.Shared.Next(0x10000)];
+        ether.Send(packet);
+
+        // Other runs of the tests can be on the cable too.
+        IPEndPoint from = new(IPAddress.Any, 0);
+        byte[] datagram;
+        do
+        {
+            datagram = listener.Receive(ref from);
+        }
+        while (!datagram.AsSpan().SequenceEqual(AltoUdpEther.Encode(packet)));
+
+        from.Port.Should().Be(AltoUdpEther.ComputerPort);
     }
 
     /// <summary>

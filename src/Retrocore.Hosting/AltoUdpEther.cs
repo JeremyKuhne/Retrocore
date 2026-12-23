@@ -31,7 +31,8 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   A datagram is sent from the port that it goes to, as ContrAlto 2's are: LCM+L's IFS server, run beside this, takes
 ///   no others. So several machines on one computer have the same address and port, and each knows its own datagrams,
-///   when they come back, by what is in them, as a packet has its sender's host address.
+///   when they come back, by what is in them: a packet has its sender's host address, which no other Alto on the cable
+///   may have.
 ///  </para>
 ///  <para>
 ///   A computer on several networks broadcasts a packet on each, so a station that hears more than one of them gets
@@ -61,12 +62,11 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
 
     private static readonly IPAddress s_computerGroup = IPAddress.Parse("239.255.42.24");
 
-    // The most of its own datagrams that a cable waits to see come back.
-    private const int MostSent = 64;
+    // How many of the last datagrams sent are kept, to know them when they come back.
+    private const int MostSent = 256;
 
     private readonly Socket _socket;
     private readonly IPEndPoint[] _destinations;
-    private readonly HashSet<IPAddress> _ownAddresses = [];
 
     // The last datagrams sent, which the machine adds to and the listener looks in.
     private readonly Queue<byte[]> _sent = [];
@@ -93,12 +93,10 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
         {
             _socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, optionValue: true);
             _socket.Bind(new IPEndPoint(IPAddress.Any, port));
-            _ownAddresses.Add(IPAddress.Loopback);
             if (network)
             {
                 _socket.EnableBroadcast = true;
-                HashSet<IPAddress> broadcasts = Broadcasts(_ownAddresses);
-                _destinations = [.. broadcasts.Select(address => new IPEndPoint(address, port))];
+                _destinations = [.. Broadcasts().Select(address => new IPEndPoint(address, port))];
             }
             else
             {
@@ -236,8 +234,8 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
         return false;
     }
 
-    // The broadcast address of each network the computer is on, whose own addresses go in the set.
-    private static HashSet<IPAddress> Broadcasts(HashSet<IPAddress> own)
+    // The broadcast address of each network the computer is on.
+    private static HashSet<IPAddress> Broadcasts()
     {
         HashSet<IPAddress> broadcasts = [];
         foreach (NetworkInterface adapter in NetworkInterface.GetAllNetworkInterfaces())
@@ -252,7 +250,6 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
             {
                 if (address.Address.AddressFamily == AddressFamily.InterNetwork)
                 {
-                    own.Add(address.Address);
                     uint mask = BinaryPrimitives.ReadUInt32BigEndian(address.IPv4Mask.GetAddressBytes());
                     uint host = BinaryPrimitives.ReadUInt32BigEndian(address.Address.GetAddressBytes());
                     byte[] broadcast = new byte[4];
@@ -266,13 +263,8 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
     }
 
     // Whether a datagram is this cable's own, come back.
-    private bool IsOwn(IPEndPoint from, ReadOnlySpan<byte> datagram)
+    private bool IsOwn(ReadOnlySpan<byte> datagram)
     {
-        if (!_ownAddresses.Contains(from.Address))
-        {
-            return false;
-        }
-
         lock (_sentLock)
         {
             foreach (byte[] sent in _sent)
@@ -299,7 +291,7 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
                 ValueTask<SocketReceiveFromResult> next = _socket.ReceiveFromAsync(datagram, any, closing);
                 SocketReceiveFromResult result = await next.ConfigureAwait(continueOnCapturedContext: false);
                 if (result.RemoteEndPoint is IPEndPoint from
-                    && !IsOwn(from, datagram.AsSpan(0, result.ReceivedBytes))
+                    && !IsOwn(datagram.AsSpan(0, result.ReceivedBytes))
                     && Decode(datagram.AsSpan(0, result.ReceivedBytes)) is { } packet
                     && !IsCopy(from, datagram.AsSpan(0, result.ReceivedBytes))
                     && _waiting.Count < MostWaiting)

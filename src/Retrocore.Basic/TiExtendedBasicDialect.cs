@@ -14,9 +14,9 @@ namespace Retrocore.Basic;
 ///   a remark after a <c>!</c>.
 ///  </para>
 ///  <para>
-///   With the 32K memory expansion the program is in its upper 24K, from $FFE7 down, and the variables' values
-///   and the strings stay where they are without it. BREAK's mark is on a line's number, not on its text's address,
-///   whose high bit is set in that memory anyway. SAVE writes a program that fits in VDP RAM as TI BASIC does, with the
+///   With the 32K memory expansion the program is in its upper 24K, from $FFE7 down, and the numeric variables' values
+///   are below it; the strings stay in VDP RAM. BREAK's mark is on a line's number, not on its text's address, whose
+///   high bit is set in that memory anyway. SAVE writes a program that fits in VDP RAM as TI BASIC does, with the
 ///   addresses it would have there.
 ///  </para>
 /// </remarks>
@@ -53,15 +53,16 @@ internal sealed class TiExtendedBasicDialect : TiBasicDialect
     internal const int ExpansionTop = 0x8384;
 
     /// <summary>
-    ///  The address below the program in the 32K memory expansion (2 bytes).
+    ///  The address below the program, and below the variables' values once it runs, in the 32K memory expansion
+    ///  (2 bytes).
     /// </summary>
     internal const int ExpansionFreeEnd = 0x8386;
 
     // Where CONTINUE goes on from, or 0, in VDP RAM.
     private const int ExtendedContinuePlace = 0x0386;
 
-    // The value stack's start, $0958, with 64 bytes above it, and the expansion's first address with as many. The
-    // check doesn't count a new text's length byte.
+    // The value stack's start, $0958, with 320 bytes above it, and the expansion's first address with 64. The check
+    // doesn't count a new text's length byte.
     private const int LowestInVideoMemory = 0x0958 + 0x0140 - 1;
     private const int LowestInExpansion = 0xA040 - 1;
 
@@ -103,6 +104,15 @@ internal sealed class TiExtendedBasicDialect : TiBasicDialect
     ///  Gets TI Extended BASIC.
     /// </summary>
     internal static new TiExtendedBasicDialect Instance { get; } = new();
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Only the first byte says whether a program runs: the next has TRACE's, NUM's, ON BREAK's and the protection's
+    ///   flags.
+    ///  </para>
+    /// </remarks>
+    public override bool InDirectMode(IBasicMemory memory) => memory.Read(ProgramRuns) == 0;
 
     /// <summary>
     ///  Gets Extended BASIC's words and their tokens, the commands' too, by their length, as the cartridge has them.

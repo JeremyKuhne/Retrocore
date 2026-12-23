@@ -168,7 +168,11 @@ public partial class Ti99RomTests
         Type(machine, "10 I=5 :: CALL OLD\r20 STOP\r30 SUB OLD\r40 SUBEND\rBREAK 20\rRUN\r");
         machine.Run(Second);
         program.Write(memory);
-        Type(machine, "CON\r");
+        // TRACE's flag is beside the one that says a program runs.
+        Type(machine, "TRACE\r");
+        machine.Run(Second);
+        BasicDialect.TiExtendedBasic.InDirectMode(memory).Should().BeTrue();
+        Type(machine, "UNTRACE\rCON\r");
         machine.Run(Second);
         Message(machine).Should().Be("CAN'T CONTINUE");
         Type(machine, "RUN\r35 PRINT \"MORE\"\rRUN 35\r");
@@ -190,6 +194,10 @@ public partial class Ti99RomTests
         byte[] saved = Ti99DiskFormat.Encode(disk).Bytes;
         saved.AsSpan().IndexOf(image).Should().BeGreaterThan(0, "the file is on the disk");
         BasicProgram.FromImage(BasicDialect.TiExtendedBasic, image).ToText().Should().Be(read.ToText());
+
+        Type(machine, "5 GOTO 5\rRUN\r");
+        machine.Run(Second);
+        BasicDialect.TiExtendedBasic.InDirectMode(memory).Should().BeFalse();
     }
 
     private static Ti99Machine StartExtendedBasic(JsonObject args) =>

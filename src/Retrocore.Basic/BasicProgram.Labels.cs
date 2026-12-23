@@ -226,9 +226,7 @@ public sealed partial class BasicProgram
 
                 if (word is "REM" or "DATA" || (extended && word == "IMAGE")) { return; }
 
-                // Extended BASIC's SUB without GO starts a subprogram.
-                if (go && word == "TO") { word = "GOTO"; }
-                else if (word == "SUB" && (go || !extended)) { word = "GOSUB"; }
+                if (go && word is "TO" or "SUB") { word = word == "SUB" ? "GOSUB" : "GOTO"; }
                 int jump = Array.FindIndex(jumps, candidate => candidate.Word == word);
                 if (jump >= 0) { index = Targets(text, index, jumps[jump], labels, references); }
                 go = word == "GO";

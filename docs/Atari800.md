@@ -35,14 +35,24 @@ With no cartridge, disk or tape the 1200XL's OS shows its rainbow logo, where th
 starts from the logo.
 
 **CPU.** The NMOS 6502 runs at 1.79 MHz (NTSC) or 1.77 MHz (PAL). ANTIC takes whole cycles for its display and memory
-refresh DMA, and holds the CPU's RDY line from a write to `WSYNC` until cycle 105, of that line or, for a write on cycle
-104 or later, the next. The host paces machine time, including DMA, and uses it for timed input. The debugger's
-`retro/cycles` total, source-line and call counts and display, video and automation timestamps use CPU cycles,
-including held reads. During `WSYNC` the CPU repeats its held read, with the addressed device's read effects.
+refresh DMA, and holds the CPU's RDY line from a write to `WSYNC` until cycle 105, of that line or, for a write on
+cycle 104 or later, the next. A read-modify-write instruction writes `WSYNC` twice, and its first write starts the
+wait. The host paces machine time, including DMA, and uses it for timed input. The debugger's `retro/cycles` total,
+source-line and call counts and display, video and automation timestamps use CPU cycles, including held reads. During
+`WSYNC` the CPU repeats its held read, with the addressed device's read effects.
 
 **Video.** ANTIC runs its display list line by line, with every character and map mode, fine scrolling and display
 list interrupts; GTIA (or the earlier CTIA) draws the playfield, players and missiles as the beam reaches them. The
-frame is 376 by 240, the picture and its overscan.
+frame is 376 by 240, the picture and its overscan. That shows a little more than a television did: players in the left
+border beside a wide playfield (Dropzone's title has them), and at the right edge of a wide playfield the bytes ANTIC
+picks up from the CPU's bus once its fetches run too late to take it.
+
+ANTIC's playfield fetches come from its DMA clock, as the Altirra Hardware Reference Manual describes it (sections 4.7,
+4.11 and 4.12). A write to `DMACTL` or `HSCROL` in the middle of a line moves the playfield's ends, and one that moves
+the stop off the clock's rhythm leaves the fetches running into the next line, over the display list's and the players'
+own. A mode 8 or 9 line after a scrolled line with a high `HSCROL` is corrupted the same way. Two effects are left out:
+mode 8's double-speed pixels during such abnormal fetches, and the lost vertical sync of a high-resolution line on scan
+line 247, which here only lets players and missiles go on colliding in vertical blank.
 
 **Keyboard.** The 400's and 800's keys, with SHIFT, CONTROL and the inverse and Atari keys, START, SELECT and OPTION,
 BREAK, and SYSTEM RESET, which is an NMI the OS takes as a warm start. The XL and XE add HELP, and the 1200XL F1 to F4,

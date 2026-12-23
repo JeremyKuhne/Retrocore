@@ -98,6 +98,12 @@ public sealed class Gtia
     internal bool Hires { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether ANTIC sends playfield codes in vertical blank, as it does by mistake for a high-resolution
+    ///  instruction left in its register. The real picture loses its vertical sync too, which isn't shown.
+    /// </summary>
+    internal bool BlankingOpen { get; set; }
+
+    /// <summary>
     ///  Gets or sets the console keys held, as <c>CONSOL</c> bits: 0 START, 1 SELECT, 2 OPTION.
     /// </summary>
     public byte ConsoleKeys { get; set; }
@@ -274,6 +280,7 @@ public sealed class Gtia
         _line = line;
         Array.Clear(_playfield);
         Hires = false;
+        BlankingOpen = false;
     }
 
     /// <summary>
@@ -381,6 +388,9 @@ public sealed class Gtia
         bool visibleClock = clock >= AtariTiming.FirstVisibleClock && clock < AtariTiming.EndVisibleClock;
         if (!visibleLine || !visibleClock)
         {
+            // Nothing shows, but where ANTIC leaves the blanking open the objects still collide: with each other, and
+            // with PF2, as its blanking code turns into lit high-resolution pixels.
+            if (BlankingOpen && objects != 0) { ResolveClock(clock, objects, HiresFlag | 3, mode: 0, hires: true); }
             return;
         }
 

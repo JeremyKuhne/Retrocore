@@ -397,6 +397,7 @@ used.
   its data sheet only says not to do.
 - Readings without a document: a protected track is taken as double density whatever its sectors' lengths; and a
   write to a sector changes its data in the track's image, where that has it whole, but not the CRC there.
+  Not kept: that a track a Mega STE formats on a protected disk is high density, unless its sectors are in order.
 - **Done:** the keyboard's ROM ([log](../conversions/IntelligentKeyboard.md)) and the first 520STs' boot ROM
   ([log](../conversions/AtariStBootRom.md)) as SDK sources, which an ST starts with when there are no dumps.
 - Ask about TOS.

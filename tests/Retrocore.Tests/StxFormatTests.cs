@@ -340,6 +340,44 @@ public class StxFormatTests
     }
 
     /// <summary>
+    ///  Files are read from the sectors with data: an ID field alone doesn't hide a sector of its number, or count as
+    ///  one.
+    /// </summary>
+    [TestMethod]
+    public void FilesPassOverIdFieldsAlone()
+    {
+        FloppyDisk formatted = StBoard.Disk(StBoard.FormattedImage());
+        FloppyDisk disk = new();
+        foreach ((int cylinder, int side, IReadOnlyList<FloppySector> sectors) in formatted.Tracks())
+        {
+            for (int index = 0; index < sectors.Count; index++)
+            {
+                FloppySector sector = sectors[index];
+                bool isLost = (cylinder, side, index) == (79, 0, 8);
+                byte number = sector.Sector;
+                if ((cylinder, side, index) == (0, 0, 0) || isLost)
+                {
+                    disk.Add(cylinder, side, new((byte)cylinder, (byte)side, number, new byte[SectorSize], doubleDensity: true)
+                    {
+                        Angle = isLost ? 0.95 : 0.01,
+                        HasData = false
+                    });
+                }
+
+                if (isLost) { continue; }
+                disk.Add(cylinder, side, new((byte)cylinder, (byte)side, number, sector.Data, doubleDensity: true)
+                {
+                    Angle = 0.02 + (index * 0.1)
+                });
+            }
+        }
+
+        MediaReading reading = MediaRecognizer.Read(StxFormat.Encode(disk).Bytes, ".stx").Should().ContainSingle().Subject;
+        IMediaVolume volume = reading.Volumes.Should().ContainSingle().Subject;
+        string.Join('\n', volume.Problems).Should().Contain("lacks");
+    }
+
+    /// <summary>
     ///  Real images of protected disks, in the disks' folder's own <c>stx</c>, write and read back the same.
     /// </summary>
     [TestMethod]

@@ -2,7 +2,8 @@
 ;; Low memory that the Macintosh Plus's ROM keeps and *Inside Macintosh*'s Volumes III and IV don't list
 ;;
 ;; The names are this source's own, for how the ROM uses each. The documented ones are in `LowMemory.asm` and
-;; `LowMemory128KRom.asm`. Where no size is given, a variable is a long.
+;; `LowMemory128KRom.asm`. Where no size is given, a variable is a long. The 64K ROM's source uses this file too, and
+;; keeps what only that ROM has in `Rom64K.Variables.asm`.
 
 ;; The bytes in a line of the screen: a word.
 ;; Also: screenRow (MACTN87)
@@ -243,7 +244,8 @@ EjectHook = $0338
 ;; Also: IAZNotify (MACTN87)
 HeapNotify = $033C
 
-;; The block of a flat volume's directory that was got last: a word.
+;; The block of a flat volume's directory that was got last, or for the 64K ROM, that was in the volume's buffer when
+;; the search started, or 0: a word.
 ListBlock = $0340
 
 ;; The File Manager's variables, which <InitFileSystem> clears: 81 words from here.
@@ -339,10 +341,12 @@ FileCallHook = $03E2
 ;; A routine that the File Manager calls at the end of each call, or not above 0 for none.
 FileDoneHook = $03E6
 
-;; The routine the File Manager calls when a volume's disk isn't in a drive, <AskForDisk>.
+;; The routine the File Manager calls when a volume's disk isn't in a drive: the 128 KB ROM's own is <AskForDisk>,
+;; and the 64 KB ROM has none.
 DiskSwitchHook = $03EA
 
-;; The volume control block of the volume that the File Manager's last call used, for <AskForDisk>.
+;; The volume control block of the volume that the File Manager's last call used, for the routine at
+;; <DiskSwitchHook>.
 CallVolume = $03EE
 
 ;; Where <SystemTable> has <ClockCommand>.
@@ -604,13 +608,16 @@ Variable0BB3 = $0BB3
 ;; Not 0 once <FindFont> has tried its first choice of a font's family: a byte.
 SecondFamily = $015E
 
-;; Not 0 once the Font Manager has asked for a font: a byte that it sets and never looks at.
+;; Not 0 once the Font Manager has asked for a font: a byte. The 128 KB ROM sets it and never looks at it. The 64 KB ROM
+;; clears it for a font that it has only the widths of, and keeps it in <LastFontRequest>.
 FontAsked = $0986
 
 ;; The size of text whose port has none, unless it is in the system's font and <SysFontSize> has one: a byte, 12.
+;; The 64 KB ROM takes it for every font.
 DefaultFontSize = $0987
 
 ;; The last <FontRequest>. Its family is -1 if the tables of widths no longer hold, and -2 while a font is looked up.
+;; The 64 KB ROM only has the -1, from <InitFonts> until the first request.
 LastFontRequest = $0988
 
 ;; What <FMSwapFont> gave for it, a <FontAnswer>.

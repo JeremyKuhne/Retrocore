@@ -9,13 +9,13 @@ namespace Retrocore.Media.Trs80;
 /// <summary>
 ///  Writes a TRS-80, Color Computer, Dragon, Kaypro, Coleco Adam, TI-99/4A, Atari ST or IMSAI floppy disk as an image: JV1,
 ///  JV3, JVC, VDK, DMK, IMD, a raw Kaypro image (IMG), a raw Adam image (ADAM, a <c>.dsk</c> file), a TI sector dump
-///  (TI99, a <c>.dsk</c> file), an Atari ST's sectors (ST) or packed tracks (MSA), or an 8-inch single-density disk's
-///  sectors (3740, a <c>.dsk</c> file).
+///  (TI99, a <c>.dsk</c> file), an Atari ST's sectors (ST), packed tracks (MSA)
+///  or protected disk (STX), or an 8-inch single-density disk's sectors (3740, a <c>.dsk</c> file).
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A disk's snapshot is a DMK image, which holds all of it, so a new DMK image is the snapshot itself. The others
-///   read the snapshot back and list what their format cannot hold. A codec for an image that was read keeps what
+///   A disk's snapshot is a DMK image, which holds all of it, or a protected Atari ST disk's an STX one, so a new image
+///   of that format is the snapshot itself. The other formats read the snapshot back and list what their format cannot hold. A codec for an image that was read keeps what
 ///   that image says beyond its sectors: a JVC image's header, and so its geometry, and a DMK, IMD or VDK image's
 ///   layout (<see cref="DmkFormat.Layout"/>, <see cref="ImdFormat.Layout"/>, <see cref="VdkFormat.Header"/>), so the disk saves back to the same tracks,
 ///   gaps, ID offsets, modes and compression.
@@ -87,7 +87,7 @@ public sealed class FloppyImageCodec : IImageCodec
         }
 
         bool written = format is "JV1" or "JV3" or "JVC" or "DMK" or "IMD" or "IMG" or VdkFormat.Name;
-        written |= format is StDiskFormat.Name or MsaFormat.Name;
+        written |= format is StDiskFormat.Name or MsaFormat.Name or StxFormat.Name;
         return written || format is AdamDiskFormat.Name or Ti99DiskFormat.Name or Ibm3740Format.Name ? new(format, jvcHeader: null) : null;
     }
 
@@ -105,7 +105,7 @@ public sealed class FloppyImageCodec : IImageCodec
         "JV1" or "JV3" or "IMG" or AdamDiskFormat.Name or Ti99DiskFormat.Name or StDiskFormat.Name or MsaFormat.Name =>
             new(format, jvcHeader: null),
 
-        Ibm3740Format.Name => new(format, jvcHeader: null),
+        Ibm3740Format.Name or StxFormat.Name => new(format, jvcHeader: null),
 
         "JVC" => new(format, JvcFormat.Header(image).ToArray()),
         "DMK" => new(format, jvcHeader: null, DmkFormat.Layout(image)),
@@ -139,12 +139,21 @@ public sealed class FloppyImageCodec : IImageCodec
     public EncodedImage Encode(MediumSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        if (snapshot.Kind != DmkFormat.SnapshotKind)
-        {
-            throw new ArgumentException($"A floppy image holds a floppy disk, not a {snapshot.Kind} snapshot.", nameof(snapshot));
-        }
+        FloppyDisk disk = FloppyDisk.FromSnapshot(snapshot) ?? throw new ArgumentException(
+            $"A floppy image holds a floppy disk, not a {snapshot.Kind} snapshot.",
+            nameof(snapshot));
 
-        FloppyDisk disk = DmkFormat.ReadSnapshot(snapshot.Image.Span);
+        if (Format == StxFormat.Name) { return StxFormat.Encode(disk); }
+        if (snapshot.Kind != StxFormat.SnapshotKind) { return Encode(disk); }
+
+        // The other formats hold the sectors alone of a protected disk.
+        (FloppyDisk plain, IReadOnlyList<string> losses) = StxFormat.Plain(disk);
+        EncodedImage encoded = Encode(plain);
+        return new(encoded.Bytes, [.. losses, .. encoded.Losses]);
+    }
+
+    private EncodedImage Encode(FloppyDisk disk)
+    {
         return Format switch
         {
             "DMK" when _layout is not null => DmkFormat.Encode(disk, _layout),

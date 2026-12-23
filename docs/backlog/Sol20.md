@@ -107,7 +107,7 @@ blocks pass a CRC of polynomial `$1021` preset to `$FFFF`. Two things to know be
    module with a good dump. CONSOL becomes its default if [question 2](#questions-for-phase-0) finds the dump sound.
 4. **S-100 cards are shared, not the Sol's.** `AltairBus` holds the Altair's boards directly, and is not a slot model.
    The Sol-20 makes a small card interface (memory and ports claimed, wait states, reset, PHANTOM) in the shared S-100
-   parts that the [IMSAI's plan](Imsai8080.md) also calls for, and North Star's controller is a card on it, so the IMSAI
+   parts that the [IMSAI](../Imsai8080.md) uses too, and North Star's controller is a card on it, so the IMSAI
    and Altair can take the card. The Altair moves onto it only if that costs its speed nothing.
 5. **North Star MDS-A first, then MDS-A-D, then Helios II.**
 6. **ROMs are the user's**, from the plans repository in development, as for the other machines.

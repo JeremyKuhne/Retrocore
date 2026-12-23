@@ -11,6 +11,9 @@ namespace Retrocore.Media.Volumes;
 internal abstract class FlatFiles(FlatVolume files) : IEditableVolume
 {
     /// <inheritdoc/>
+    public bool IsOwnDirectory(string path) => files.IsOwnDirectory(path);
+
+    /// <inheritdoc/>
     public string FileSystem => files.FileSystem;
 
     /// <inheritdoc/>

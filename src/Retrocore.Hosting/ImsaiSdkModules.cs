@@ -9,7 +9,8 @@ using Retrocore.Machines.Imsai;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The IMSAI's firmware as SDK sources: the FIF floppy controller's and the VIO-C video board's.
+///  The IMSAI's firmware as SDK sources: the FIF floppy controller's and the VIO-C video board's. And its
+///  programs: SCS-1 and its BASICs.
 /// </summary>
 internal static class ImsaiSdkModules
 {
@@ -63,12 +64,57 @@ internal static class ImsaiSdkModules
     internal static AssemblyResult AssembleVioCharacters(string? folder = null) =>
         Assemble(Path.Join(folder ?? RomDirectory, VioCharactersSource), origin: 0, ImsaiVio.CharacterGeneratorSize);
 
-    private static AssemblyResult Assemble(string path, int origin, int size)
+    /// <summary>
+    ///  Assembles one of the programs that load at address 0.
+    /// </summary>
+    /// <param name="program">The program.</param>
+    /// <param name="folder">The folder of the source, or null for the SDK's.</param>
+    /// <returns>The assembly.</returns>
+    /// <exception cref="InvalidDataException">The source has an error.</exception>
+    internal static AssemblyResult AssembleProgram(ImsaiProgram program, string? folder = null)
+    {
+        (string source, int size) = program switch
+        {
+            ImsaiProgram.SelfContained => ("Scs1.asm", 0xDAC),
+            ImsaiProgram.Basic4K => ("Basic4K.asm", 0xFFF),
+            ImsaiProgram.Basic8K => ("Basic8K.asm", 0x1FE3),
+            ImsaiProgram.Basic9K => ("Basic8K.asm", 0x221A),
+            _ => throw new ArgumentOutOfRangeException(nameof(program), program, "Unknown program.")
+        };
+
+        Dictionary<string, long>? predefined = program == ImsaiProgram.Basic9K ? new() { ["LARGE"] = 1 } : null;
+        return Assemble(Path.Join(folder ?? RomDirectory, source), origin: 0, size, predefined);
+    }
+
+    /// <summary>
+    ///  Assembles CP/M 1.31's BOOT, of a disk's first two sectors.
+    /// </summary>
+    /// <param name="folder">The folder of the source, or null for the SDK's.</param>
+    /// <returns>The assembly.</returns>
+    /// <exception cref="InvalidDataException">The source has an error.</exception>
+    internal static AssemblyResult AssembleCpmBoot(string? folder = null) =>
+        Assemble(Path.Join(folder ?? RomDirectory, "CpmBoot.asm"), origin: 0, size: 0xF5);
+
+    /// <summary>
+    ///  Assembles CP/M 1.31's BIOS, for 16 KB of memory.
+    /// </summary>
+    /// <param name="folder">The folder of the source, or null for the SDK's.</param>
+    /// <returns>The assembly.</returns>
+    /// <exception cref="InvalidDataException">The source has an error.</exception>
+    internal static AssemblyResult AssembleCpmBios(string? folder = null) =>
+        Assemble(Path.Join(folder ?? RomDirectory, "CpmBios.asm"), origin: 0x3D00, size: 0x300);
+
+    private static AssemblyResult Assemble(
+        string path,
+        int origin,
+        int size,
+        IReadOnlyDictionary<string, long>? predefined = null)
     {
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(I8080Isa.Name, origin, size)
         {
-            SourceResolver = new FileAssemblySourceResolver()
+            SourceResolver = new FileAssemblySourceResolver(),
+            PredefinedSymbols = predefined ?? new Dictionary<string, long>()
         };
 
         AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options);

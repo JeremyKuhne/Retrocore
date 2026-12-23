@@ -77,16 +77,35 @@ internal sealed partial class MacManagerCalls
         checker.After(2, Release);
         Call("TEClick", Point(16, 120), True, text);
         Selection(text).End.Should().BeGreaterThan(9);
-        Call("TEAutoView", True, text);
+        if (_hasLargeRom) { Call("TEAutoView", True, text); }
         Press(76, 105);
         checker.After(8, () => MoveTo(200, 105));
         checker.After(30, () => MoveTo(40, 105));
         checker.After(60, Release);
         Call("TEClick", Point(16, 45), False, text);
         Call("TESetSelect", 90u, 90u, text);
-        Call("TESelView", text);
-        Call("TEAutoView", False, text);
+        if (_hasLargeRom)
+        {
+            Call("TESelView", text);
+            Call("TEAutoView", False, text);
+        }
 
+        if (_hasLargeRom)
+        {
+            UsePinnedScroll(text);
+        }
+        else
+        {
+            Call("TEScroll", -5, -12, text);
+            Call("TEScroll", 5, 12, text);
+        }
+
+        Call("TEDispose", text);
+        Call("DisposWindow", window);
+    }
+
+    private void UsePinnedScroll(uint text)
+    {
         // Up, by more than there is: the ROM adds what is too much and doesn't take it off.
         uint record = _calls.LongAt(text) & 0xFF_FFFF;
         Call("TEScroll", 0, 10 - _calls.At(record), text);
@@ -100,8 +119,6 @@ internal sealed partial class MacManagerCalls
         Call("TEPinScroll", 0, 30_000, text);
         Call("TEPinScroll", 20, 5, text);
         Call("TEPinScroll", -20, 5, text);
-        Call("TEDispose", text);
-        Call("DisposWindow", window);
     }
 
     /// <summary>
@@ -133,17 +150,7 @@ internal sealed partial class MacManagerCalls
         _calls.BytesAt(text, 9).Should().Equal(Name("New text"));
         Call("SelIText", dialog, 5, 0, 3);
         Call("SelIText", dialog, 6, 0, 99);
-        Call("HideDItem", dialog, 5);
-        Call("ShowDItem", dialog, 5);
-        Call("HideDItem", dialog, 6);
-        Call("ShowDItem", dialog, 6);
-        Call("HideDItem", dialog, 1);
-        Call("ShowDItem", dialog, 1);
-        Word("FindDItem", dialog, Point(20, 20)).Should().Be(0);
-        Word("FindDItem", dialog, Point(1, 1)).Should().Be(-1);
-        uint region = Long("NewRgn");
-        Call("RectRgn", region, _calls.Words(0, 0, 100, 240));
-        Call("UpdtDialog", dialog, region);
+        if (_hasLargeRom) { UseHiddenItems(dialog); }
 
         // Keys, and the mouse in a text and on the button.
         uint item = _calls.Words(0), which = _calls.Words(0, 0), happened = _calls.Bytes(new byte[16]);
@@ -185,6 +192,21 @@ internal sealed partial class MacManagerCalls
         Call("FreeDialog", 128);
         Call("FreeAlert", 128);
         UseAlerts();
+    }
+
+    private void UseHiddenItems(uint dialog)
+    {
+        Call("HideDItem", dialog, 5);
+        Call("ShowDItem", dialog, 5);
+        Call("HideDItem", dialog, 6);
+        Call("ShowDItem", dialog, 6);
+        Call("HideDItem", dialog, 1);
+        Call("ShowDItem", dialog, 1);
+        Word("FindDItem", dialog, Point(20, 20)).Should().Be(0);
+        Word("FindDItem", dialog, Point(1, 1)).Should().Be(-1);
+        uint region = Long("NewRgn");
+        Call("RectRgn", region, _calls.Words(0, 0, 100, 240));
+        Call("UpdtDialog", dialog, region);
         Call("DisposRgn", region);
     }
 

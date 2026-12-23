@@ -57,6 +57,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The Atari ST's keyboard's program (`src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard*.asm`) | Written in the style | [IntelligentKeyboard.md](IntelligentKeyboard.md) |
 | The first Atari STs' boot ROM (`src/Retrocore.Machines.AtariST/Roms/BootRom.asm`) | Written in the style | [AtariStBootRom.md](AtariStBootRom.md) |
 | The Macintosh Plus's ROM, revision 3, and 1 and 2 by a switch (`src/Retrocore.Machines.Macintosh/Roms/PlusRom*.asm`) | Written in the style: the whole ROM, with its drivers, definition procedures and packages | [MacPlusRom.md](MacPlusRom.md) |
+| The Macintosh 128K's and 512K's ROM, one source with a switch (`src/Retrocore.Machines.Macintosh/Roms/Rom64K*.asm`) | Written in the style: the whole ROM | [Mac64KRom.md](Mac64KRom.md) |
 | The TI-99/4A's console ROM (`src/Retrocore.Machines.Ti99/Roms/Ti99Console.asm`) | Written in the style | [Ti99Console.md](Ti99Console.md) |
 | The TI-99/4A's console GROM 0 (`src/Retrocore.Machines.Ti99/Roms/Ti99Monitor.asm`), in GPL | Written in the style | [Ti99Monitor.md](Ti99Monitor.md) |
 | The TI-99/4A's console GROMs 1 and 2, TI BASIC (`src/Retrocore.Machines.Ti99/Roms/Ti99Basic.asm`), in GPL | Written in the style | [Ti99Basic.md](Ti99Basic.md) |
@@ -64,6 +65,9 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The TI-99/4A's RS232 card's ROM (`src/Retrocore.Machines.Ti99/Roms/Ti99Rs232.asm`) | Written in the style | [Ti99Rs232.md](Ti99Rs232.md) |
 | The firmware of the IMSAI's FIF floppy system (`src/Retrocore.Machines.Imsai/Roms/Fifware*.asm`) | Written in the style | [Fifware.md](Fifware.md) |
 | The firmware and character generator of the IMSAI's VIO-C video board (`src/Retrocore.Machines.Imsai/Roms/Vio*.asm`) | Written in the style | [Viorom.md](Viorom.md) |
+| IMSAI's Self-Contained System, SCS-1 (`src/Retrocore.Machines.Imsai/Roms/Scs1*.asm`) | Written in the style | [Scs1.md](Scs1.md) |
+| IMSAI's 4K BASIC, and its 8K BASIC with the switch for 9K (`src/Retrocore.Machines.Imsai/Roms/Basic4K*.asm`, `Basic8K*.asm`) | Written in the style | [ImsaiBasic.md](ImsaiBasic.md) |
+| BOOT and the BIOS of IMSAI's CP/M 1.31 (`src/Retrocore.Machines.Imsai/Roms/Cpm*.asm`) | Written in the style | [ImsaiCpm.md](ImsaiCpm.md) |
 | The Sol-20's SOLOS 1.3 ROM (`src/Retrocore.Machines.Sol/Roms/Solos.asm`) | Written in the style | [Solos.md](Solos.md) |
 | OS7, the ColecoVision's and the Adam's ROM (`src/Retrocore.Machines.Coleco/Roms/Os7.asm`), with Coleco's names | Named, not converted | [Os7.md](Os7.md) |
 | EOS 6, the Adam's operating system (`src/Retrocore.Machines.Coleco/Roms/Eos.asm`), with Coleco's names | Named, not converted | [Eos.md](Eos.md) |

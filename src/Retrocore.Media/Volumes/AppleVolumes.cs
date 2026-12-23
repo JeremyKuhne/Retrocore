@@ -170,9 +170,13 @@ internal static class AppleVolumes
         };
     }
 
-    // A type's letter in the CATALOG, but in lower case for the second types that DOS shows as A and B, and the ProDOS
-    // type of a copy, as CiderPress II gives one.
-    private static (string Letter, int ProDosType) Type(DosFileType type) => type switch
+    /// <summary>
+    ///  Gets a type's letter in the <c>CATALOG</c>, but in lower case for the second types that DOS shows as A and B, and
+    ///  the ProDOS type of a copy, as CiderPress II gives one.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns>The letter and the ProDOS type.</returns>
+    internal static (string Letter, int ProDosType) Type(DosFileType type) => type switch
     {
         DosFileType.Text => ("T", 0x04),
         DosFileType.IntegerBasic => ("I", 0xFA),

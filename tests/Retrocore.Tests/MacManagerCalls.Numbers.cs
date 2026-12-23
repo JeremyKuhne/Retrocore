@@ -30,17 +30,19 @@ internal sealed partial class MacManagerCalls
                 Call("LongMul", first, second, product);
                 long expected = (long)(int)first * (int)second;
                 (((long)_calls.LongAt(product) << 32) | _calls.LongAt(product + 4)).Should().Be(expected);
-                Long("FracMul", first, second);
                 Long("FixMul", first, second);
+                Long("FixRatio", (int)(first >> 16), (int)(second >> 16));
+                if (!_hasLargeRom) { continue; }
+                Long("FracMul", first, second);
                 Long("FracDiv", first, second);
                 Long("FixDiv", first, second);
                 Long("FixAtan2", first, second);
-                Long("FixRatio", (int)(first >> 16), (int)(second >> 16));
             }
 
             Word("LoWord", first).Should().Be((short)first);
             Word("HiWord", first).Should().Be((short)(first >> 16));
             Word("FixRound", first);
+            if (!_hasLargeRom) { continue; }
             Long("FracSqrt", first);
             Long("FracSin", first);
             Long("FracCos", first);
@@ -59,19 +61,20 @@ internal sealed partial class MacManagerCalls
         }
 
         Long("FixMul", 3 * One / 2, 5 * One).Should().Be(15 * One / 2);
+        Long("FixRatio", 1, 3).Should().Be(0x5555);
+        Word("FixRound", 0xFFFF_0000).Should().Be(-2, "where the ROM's answer isn't what one expects");
+        Word("FixRound", 3 * One / 2).Should().Be(2);
+        if (!_hasLargeRom) { return; }
         Long("FixDiv", One, 4 * One).Should().Be(One / 4);
         Long("FixDiv", One, 0u).Should().Be(0x7FFF_FFFF);
         Long("FixDiv", 0xFFFF_0000, 0u).Should().Be(0x8000_0000);
-        Long("FixRatio", 1, 3).Should().Be(0x5555);
         Long("FracSqrt", OneFraction / 4).Should().Be(OneFraction / 2);
         Long("FracCos", 0u).Should().Be(OneFraction);
         Long("FracSin", 0x1_921Fu).Should().BeCloseTo(OneFraction, 0x1000);
         Long("FixAtan2", One, One).Should().BeCloseTo(0xC90F, 1);
 
-        // Where the ROM's answers aren't what one expects.
+        // Others of its answers that aren't what one expects.
         Long("FracMul", 0x8000_0000u, 0x8000_0000u).Should().Be(0, "-2 by -2 isn't found to be too large");
-        Word("FixRound", 0xFFFF_0000).Should().Be(-2);
-        Word("FixRound", 3 * One / 2).Should().Be(2);
         Long("Frac2Fix", 0x3FFF_FFFFu).Should().Be(0, "the rounding is lost");
     }
 }

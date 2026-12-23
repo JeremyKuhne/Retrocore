@@ -215,6 +215,12 @@ public static class MediaRecognizer
             return Floppy(image, msa, MsaFormat.Name);
         }
 
+        if (StxFormat.IsStx(image) && Attempt(() => StxFormat.Read(image)) is { } stx)
+        {
+            // Its files are read from the sectors that a program would find: an ID field alone isn't one.
+            return Floppy(image, StxFormat.Plain(stx).Disk, StxFormat.Name);
+        }
+
         if (VdkFormat.IsVdk(image)) { return Floppy(image, VdkFormat.Read(image), VdkFormat.Name); }
         if (G64Format.IsG64(image))
         {
@@ -289,7 +295,7 @@ public static class MediaRecognizer
             ? change => FloppyChanges.Make(image, format, change)
             : null;
 
-        IMediaVolume?[] volumes = [Trs80Volumes.Ldos(disk, make), Trs80Volumes.RsDos(disk, make)];
+        IMediaVolume?[] volumes = [Trs80Volumes.Ldos(disk, make), Trs80Volumes.Trsdos13(disk, make), Trs80Volumes.RsDos(disk, make)];
         List<IMediaVolume> found = [.. volumes.OfType<IMediaVolume>()];
         if (found.Count == 0 && FatVolumes.Floppy(disk, make) is { } fat) { found.Add(fat); }
 

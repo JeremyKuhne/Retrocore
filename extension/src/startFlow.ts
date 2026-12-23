@@ -376,8 +376,10 @@ function chosenOptions(machine: Machine, configuration: Record<string, unknown>)
         const value = configuration[option];
         if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") continue;
         // A setup's default is the choice's, except the Model I's memory and Expansion Interface, which follow its ROM,
-        // and an Atari's BASIC, which an XL's or XE's executable leaves off.
+        // an Atari's BASIC, which an XL's or XE's executable leaves off, and an IMSAI's caps lock, which its software
+        // turns on.
         const follows = machine.configuration.machine === "trs80-model1"
+            || choice.option === "upperCase"
             || (choice.option === "basicCartridge" && typeof configuration.executable === "string");
         const standard = follows ? impliedValue(choice, configuration) : choice.default;
         if (choice.option === "rom" || value !== standard) options[option] = value;

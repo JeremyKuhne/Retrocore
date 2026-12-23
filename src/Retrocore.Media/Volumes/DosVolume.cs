@@ -11,7 +11,7 @@ namespace Retrocore.Media.Volumes;
 /// <param name="disk">The disk's sectors, in DOS's order.</param>
 /// <param name="sectorsPerTrack">16 or 13.</param>
 /// <param name="image">Makes the image of changed sectors, in DOS's order.</param>
-internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTrack, Func<byte[], byte[]> image) : SectorFiles(files), ISystemVolume
+internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTrack, Func<byte[], byte[]> image) : SectorFiles(files), ISystemVolume, IRecoverableVolume
 {
     private static readonly NameRule s_names = NameRule.Whole(DosFile.MaximumNameLength, character => character is >= ' ' and < '\x7F' and not ',', fromLetter: true);
 
@@ -163,6 +163,61 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
         }
 
         return new("sector", HasTracks: true, sectorsPerTrack, First: 0, DosDisk.SectorSize, map.Build());
+    }
+
+    /// <inheritdoc/>
+    public override bool CanMark(bool free) => true;
+
+    /// <inheritdoc/>
+    public override byte[] Mark(IReadOnlyList<int> sectors, bool free)
+    {
+        DosDiskEditor editor = Editor();
+        foreach (int sector in sectors) { editor.Mark(sector, free); }
+        return image(editor.Disk);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A sector of the catalog's track that is in use for nothing can be one that the catalog no longer leads to.
+    ///  </para>
+    /// </remarks>
+    public override bool KnowsEveryFile(bool exactly)
+    {
+        const int Catalog = DosDisk.CatalogTrack;
+        return Editor().FollowsEveryFile(exactly)
+            && !VolumeCheck.Lost(Map()).Any(sector => sector / sectorsPerTrack == Catalog);
+    }
+
+    /// <inheritdoc/>
+    public override bool CanSeparate(string path) => KnowsEveryFile(exactly: false) && Editor().SharesSectors(Files.Require(path));
+
+    /// <inheritdoc/>
+    public override byte[] Separate(string path)
+    {
+        CheckEveryFile();
+        DosDiskEditor editor = Editor();
+        editor.Separate(Files.Require(path));
+        return image(editor.Disk);
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<DeletedFile> Deleted() => Problems.Count != 0
+        ? []
+        : DeletedFiles.Whole(Map(), Editor().Deleted().Select(found => (found.IsWhole ? File(found.Entry) : null, found.Sectors)));
+
+    private DeletedFile File(DosCatalogEntry entry) =>
+        new(entry.Name, FreeName(entry.Name), AppleVolumes.Type(entry.Type).Letter, Length: null, entry.Sectors, entry.Place);
+
+    /// <inheritdoc/>
+    public byte[] Recover(DeletedFile file, string? name = null)
+    {
+        DosDiskEditor editor = Editor();
+        DeletedFiles.Require(this, file);
+        string next = name?.TrimEnd(' ') ?? file.Name;
+        if (name is not null) { CheckNew(next); }
+        editor.Recover(file.Place, next == file.Path ? null : next);
+        return image(editor.Disk);
     }
 
     // A sector's place, or -1 when the disk has none there.

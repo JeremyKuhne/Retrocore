@@ -81,7 +81,7 @@ public sealed class MacPlusRomSourceNumberTests
         string[] names =
         [
             .. ((string[])["DecimalPackage", "ElementaryPackage", "FloatingPointPackage"])
-                .SelectMany(MacPlusRomSourceTests.EntriesWithKeeps)
+                .SelectMany(module => MacPlusRomSourceTests.EntriesWithKeeps("PlusRom", module))
         ];
 
         _machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);

@@ -259,7 +259,7 @@ public sealed partial class WesternDigitalFloppyDiskController : IFloppyControll
     /// <remarks>
     ///  <para>
     ///   A track is taken as written at the higher rate if its sectors have a quarter more data than a double-density
-    ///   track has room for.
+    ///   track has room for. One whose image gives the sectors' places is always taken as double-density.
     ///  </para>
     /// </remarks>
     public bool IsHighDensity { get; set; }
@@ -484,6 +484,13 @@ public sealed partial class WesternDigitalFloppyDiskController : IFloppyControll
     /// <summary>
     ///  Writes a register.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The data sheets say only that the track and sector registers should not be loaded while a command runs. On the
+    ///   WD1772 they take the value all the same: FTL's <i>Oids</i> starts a Seek of its own and leaves it running, and
+    ///   TOS, which doesn't look, then reads the sector it asks for.
+    ///  </para>
+    /// </remarks>
     /// <param name="register">0 command, 1 track, 2 sector, 3 data.</param>
     /// <param name="value">The value.</param>
     public void Write(int register, byte value)
@@ -495,10 +502,10 @@ public sealed partial class WesternDigitalFloppyDiskController : IFloppyControll
                 Command(value);
                 break;
             case 1:
-                if (!IsBusy) { Track = value; }
+                if (_wd1772 || !IsBusy) { Track = value; }
                 break;
             case 2:
-                if (!IsBusy) { Sector = value; }
+                if (_wd1772 || !IsBusy) { Sector = value; }
                 break;
             default:
                 Data = value;

@@ -142,7 +142,7 @@ test("the ROM descriptions list the Lisa and Coleco SDK builds", () => {
     const descriptions = options.machine.enumDescriptions ?? [];
     assert.match(descriptions.find(description => description.startsWith("The Apple Lisa 2")) ?? "", /SDK's build/);
     assert.match(descriptions.find(description => description.startsWith("The ColecoVision")) ?? "", /or the SDK's build of OS7/);
-    assert.match(options.roms.description ?? "", /the Lisa, the Coleco Adam, the TI-99\/4A \(but for the 99\/4\), the Macintosh Plus and 512K enhanced, the Atari ST \(its boot ROM/);
+    assert.match(options.roms.description ?? "", /the Lisa, the Coleco Adam, the TI-99\/4A \(but for the 99\/4\), the Macintosh \(but for the SE\), the Atari ST \(its boot ROM/);
     assert.match(options.sdkRoms.description ?? "", /Os7\.asm, Eos\.asm and SmartWriter\.asm/);
 });
 
@@ -287,7 +287,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(withSetting(three, upper, false), { machine: "macse", disks: ["a.img", "b.img"] }, "and leaves with it");
     assert.deepEqual(withSetting(three, external, false), { machine: "macse", disks: ["a.img", null, "c.img"], externalDrive: false });
     const st = machineById("atarist");
-    assert.deepEqual(st?.diskFormats, ["st", "msa", "dmk", "imd"]);
+    assert.deepEqual(st?.diskFormats, ["st", "msa", "stx", "dmk", "imd"]);
     assert.deepEqual(st?.choices.map(choice => [choice.option, choice.default]),
         [["tos", "1.04"], ["ramKilobytes", 1024], ["monitor", "color"], ["sound", "speaker"]], "as the launch defaults them");
     const mega = machineById("megast");
@@ -419,6 +419,17 @@ test("an Atari given a cartridge shows BASIC out of the left slot", () => {
     assert.equal(settingValue(basic, launchConfiguration(atari)), "c", "rev. C without a cartridge");
     assert.equal(settingValue(basic, withCartridge), "none", "the cartridge takes BASIC's place");
     assert.equal("basicCartridge" in withSetting(withCartridge, basic, "none"), false, "left out, as the cartridge implies it");
+});
+
+test("an IMSAI's software turns caps lock on, and off is kept", () => {
+    const { machine, choice } = choiceOf("imsai", "upperCase");
+    const bare = launchConfiguration(machine);
+    const basic = { ...bare, software: "basic8k" };
+    assert.equal(settingValue(choice, bare), false);
+    assert.equal(settingValue(choice, { ...bare, software: "none" }), false);
+    assert.equal(settingValue(choice, basic), true);
+    assert.equal("upperCase" in withSetting(basic, choice, true), false, "left out, as the software implies it");
+    assert.equal(withSetting(basic, choice, false).upperCase, false, "off reaches the debug host");
 });
 
 // A catalog machine and one of its choices, as the tests need them.

@@ -51,6 +51,7 @@ internal static class Tour
         List<(string Name, Action Act)> steps =
         [
             ("01-running", () => Expect(window.Icon is not null, "the title bar has the app's icon")),
+            ("01a-keys", () => CheckKeys(window, Path.Join(folder, "01a-keys-panel.png"), "Ctrl-Reset")),
             ("02-selected", () => window.Pane.MachineTree.SelectRow("hardware/slot6")),
             ("03-off", session.Stop),
             ("04-switch", () => window.Pane.MachineTree.Click("switch")),
@@ -246,6 +247,8 @@ internal static class Tour
                 window.ZoomTo(0);
             }),
             ("13-fit-zoom-in", () => window.ZoomTo(DesktopSettings.MaximumZoom)),
+            ("13-popups", () => CheckPopups(window)),
+            ("13-popups-keys", () => CheckKeys(window, Path.Join(folder, "13-popups-keys-panel.png"), "C= Shift")),
             ("13a-narrow-picker", () =>
             {
                 string[] recent = ["pet4032-business", "apple2-iie"];
@@ -379,6 +382,66 @@ internal static class Tour
         }
     }
 
+    // The menus, tooltips and drop-down lists, each a window of its own, are as large as what opens them.
+    private static void CheckPopups(MainWindow window)
+    {
+        double scale = window.ChromeScale;
+        Control[] controls = [.. window.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible)];
+
+        Control row = controls.FirstOrDefault(control => control is not ScreenView && control.ContextMenu is not null)
+            ?? throw new TourCheckException("Expected a row with a menu.");
+
+        foreach ((Control owner, string what) in new[] { (row, "a row's menu"), (window.Screen, "the screen's menu") })
+        {
+            ContextMenu menu = owner.ContextMenu ?? throw new TourCheckException($"Expected {what}.");
+            menu.Open(owner);
+            ExpectScale(menu, scale, what);
+            menu.Close();
+        }
+
+        ComboBox choice = controls.OfType<ComboBox>().FirstOrDefault() ?? throw new TourCheckException("Expected a drop-down list.");
+        choice.IsDropDownOpen = true;
+        ExpectScale(choice.ContainerFromIndex(0), scale, "a drop-down list");
+        choice.IsDropDownOpen = false;
+
+        Control tipped = controls.FirstOrDefault(control => ToolTip.GetTip(control) is Control)
+            ?? throw new TourCheckException("Expected a tooltip.");
+
+        ToolTip.SetIsOpen(tipped, value: true);
+        ExpectScale(ToolTip.GetTip(tipped) as Control, scale, "a tooltip");
+        ToolTip? tip = (ToolTip.GetTip(tipped) as Control)?.FindAncestorOfType<ToolTip>();
+        Expect(tip?.CornerRadius == PopupFrame.Radius && tip.BorderThickness == PopupFrame.Edge, "a tooltip has the corners and edge its window can show");
+        ToolTip.SetIsOpen(tipped, value: false);
+    }
+
+    // The machine's keys: the panel's picture goes to a file of its own, as it is a window of its own.
+    private static void CheckKeys(MainWindow window, string path, string key)
+    {
+        window.ShowKeys();
+        Control panel = window.Keys.Child ?? throw new TourCheckException("Expected the keys panel.");
+        ExpectScale(panel, window.ChromeScale, "the keys panel");
+        Expect(panel.Bounds.Height * window.ChromeScale < window.Bounds.Height, "the keys panel fits the window's height");
+        if (TopLevel.GetTopLevel(panel) is { } root) { SavePicture(root, path); }
+        Press(panel, Key.Escape);
+        Expect(!window.Keys.IsOpen, "Esc closes the keys panel");
+
+        window.ShowKeys();
+        FlatButton button = panel.GetVisualDescendants().OfType<FlatButton>()
+            .FirstOrDefault(button => button.Child is TextBlock text && text.Text == key)
+            ?? throw new TourCheckException($"Expected the keys panel's {key} button.");
+
+        button.Press();
+        Expect(!window.Keys.IsOpen && window.Screen.IsFocused, $"{key} closes the keys panel and gives the screen the keyboard");
+    }
+
+    private static void ExpectScale(Control? shown, double scale, string what)
+    {
+        TopLevel? root = TopLevel.GetTopLevel(shown);
+        root?.UpdateLayout();
+        double actual = root is null ? 0 : shown?.TransformToVisual(root)?.M11 ?? 0;
+        Expect(Math.Abs(actual - scale) < 0.01, $"{what} is zoomed with the window, by {scale:0.##}: it is by {actual:0.##}");
+    }
+
     // The machine picker's search box.
     private static TextBox MachineSearch(MainWindow window) =>
         window.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => AutomationProperties.GetName(box) == "Switch Machine")
@@ -441,12 +504,17 @@ internal static class Tour
             Console.Out.WriteLine($"fit picture: {picture}; viewport: {screen.Bounds.Size}");
         }
 
+        SavePicture(window, path);
+        return true;
+    }
+
+    private static void SavePicture(TopLevel window, string path)
+    {
         double scale = window.RenderScaling;
         PixelSize size = new((int)(window.ClientSize.Width * scale), (int)(window.ClientSize.Height * scale));
         using RenderTargetBitmap bitmap = new(size, new Vector(96 * scale, 96 * scale));
         bitmap.Render(window);
         bitmap.Save(path, PngBitmapEncoderOptions.Default);
         Console.Out.WriteLine(path);
-        return true;
     }
 }

@@ -82,6 +82,7 @@ public sealed class DesktopOpenFileTests
     [DataRow("game.rom", 8192, null)]
     [DataRow("game.st", 737_280, "atarist")]
     [DataRow("game.msa", 1024, "atarist")]
+    [DataRow("game.stx", 1024, "atarist")]
     public void AFileGoesToItsMachine(string name, int length, string? machine)
     {
         string path = Write(name, new byte[length]);
@@ -275,6 +276,7 @@ public sealed class DesktopOpenFileTests
     [DataRow("atari800xl", "joysticks")]
     [DataRow("ti99-4a", "joysticks")]
     [DataRow("colecovision", "joysticks")]
+    [DataRow("atarist", "joysticks")]
     public void AStartedMachineReadsControllers(string id, string row)
     {
         CatalogMachine machine = MachineCatalog.ById(id) ?? throw new AssertFailedException(id);

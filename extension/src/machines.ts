@@ -1835,7 +1835,7 @@ export const machines: readonly Machine[] = [
         label: "Atari ST",
         detail: "68000 at 8 MHz, 512 KB to 4 MB, GEM on TOS in ROM, a mouse and 3.5-inch floppy drives",
         configuration: { machine: "atarist" },
-        diskFormats: ["st", "msa", "dmk", "imd"],
+        diskFormats: ["st", "msa", "stx", "dmk", "imd"],
         tapeFormats: [],
         basicDialects: [],
         dos: false,
@@ -1848,7 +1848,7 @@ export const machines: readonly Machine[] = [
         label: "Atari Mega ST",
         detail: "The ST of 1987 with the blitter, a clock and 2 or 4 MB",
         configuration: { machine: "atarist", model: "megast" },
-        diskFormats: ["st", "msa", "dmk", "imd"],
+        diskFormats: ["st", "msa", "stx", "dmk", "imd"],
         tapeFormats: [],
         basicDialects: [],
         dos: false,
@@ -1861,7 +1861,7 @@ export const machines: readonly Machine[] = [
         label: "Atari STacy",
         detail: "The portable ST of 1989 with an LCD panel, a trackball, a clock and 1, 2 or 4 MB",
         configuration: { machine: "atarist", model: "stacy" },
-        diskFormats: ["st", "msa", "dmk", "imd"],
+        diskFormats: ["st", "msa", "stx", "dmk", "imd"],
         tapeFormats: [],
         basicDialects: [],
         dos: false,
@@ -1874,7 +1874,7 @@ export const machines: readonly Machine[] = [
         label: "Atari STE",
         detail: "The ST of 1989 with 4096 colors, scrolling, sampled sound in stereo and the blitter",
         configuration: { machine: "atarist", model: "ste" },
-        diskFormats: ["st", "msa", "dmk", "imd"],
+        diskFormats: ["st", "msa", "stx", "dmk", "imd"],
         tapeFormats: [],
         basicDialects: [],
         dos: false,
@@ -1887,7 +1887,7 @@ export const machines: readonly Machine[] = [
         label: "Atari Mega STE",
         detail: "The STE of 1991 at 8 or 16 MHz with a cache, a clock, more serial ports and high-density drives",
         configuration: { machine: "atarist", model: "megaste" },
-        diskFormats: ["st", "msa", "dmk", "imd"],
+        diskFormats: ["st", "msa", "stx", "dmk", "imd"],
         tapeFormats: [],
         basicDialects: [],
         dos: false,
@@ -1950,7 +1950,7 @@ export const machines: readonly Machine[] = [
             }
         ]
     },
-    // The IMSAI has no ROM either: it runs empty RAM, a launched source or program on its terminal, or a disk.
+    // The IMSAI has no ROM either: it runs empty RAM, IMSAI's software, a launched source or program, or a disk.
     {
         id: "imsai",
         label: "IMSAI 8080",
@@ -1962,6 +1962,18 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         choices: [
+            {
+                option: "software",
+                label: "Software",
+                values: [
+                    { label: "None", detail: "Empty RAM, or the disk in drive 0", value: "none" },
+                    { label: "SCS-1", detail: "IMSAI's monitor, editor and assembler", value: "scs1" },
+                    { label: "4K BASIC", detail: "Type NEW first", value: "basic4k" },
+                    { label: "8K BASIC", detail: "Type NEW first", value: "basic8k" },
+                    { label: "9K BASIC", detail: "With a line editor and a cassette; type NEW first", value: "basic9k" }
+                ],
+                default: "none"
+            },
             {
                 option: "ramKilobytes",
                 label: "Memory",
@@ -2136,7 +2148,7 @@ export const machines: readonly Machine[] = [
         choices: [lisaSound, lisaProFile]
     },
     // The Macintosh 128K, 512K, 512K enhanced, Plus and SE run MAME's dumps of their ROMs, from romDirectory (or RETROCORE_MAC_ROMS, or
-    // the cache's mac-roms/extract); the SDK builds only the Plus's and the 512K enhanced's. A disk is a DiskCopy 4.2 or raw image, in the
+    // the cache's mac-roms/extract); the SDK builds every one's but the SE's. A disk is a DiskCopy 4.2 or raw image, in the
     // internal drive, of a 400K disk or, on the 512K enhanced and later, an 800K one too.
     {
         id: "mac128k",
@@ -2459,9 +2471,14 @@ function hasExpansion(configuration: Record<string, unknown>): boolean {
     return typeof configuration.expansionInterface === "boolean" ? configuration.expansionInterface : !isLevel1(configuration);
 }
 
+// Whether an IMSAI's launch starts a program from the SDK's sources.
+function runsSoftware(configuration: Record<string, unknown>): boolean {
+    return typeof configuration.software === "string" && configuration.software !== "none";
+}
+
 /**
  * What a choice is when the configuration leaves it out, as the debug host decides: the choice's default, except that
- * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, a TI-99/4A's P-Code card brings its memory expansion and its hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
+ * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, a TI-99/4A's P-Code card brings its memory expansion and its hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, an IMSAI's software turns caps lock on, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
  * and its memory is 48 KB with the interface, else 16 KB, or 4 KB for Level I.
  */
 export function impliedValue(choice: MachineChoice, configuration: Record<string, unknown>): string | number | boolean {
@@ -2477,6 +2494,8 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     if (choice.option === "upperDrive") return Array.isArray(configuration.disks) && configuration.disks.length >= 3;
     // The Alto has a Trident drive for each pack given.
     if (choice.option === "tridentDrives" && Array.isArray(configuration.hardDisks)) return configuration.hardDisks.length;
+    // An IMSAI's SCS-1 and BASICs know only capitals.
+    if (choice.option === "upperCase" && runsSoftware(configuration)) return true;
     if (choice.option === "basicCartridge") return atariBasicDefault(configuration);
     if (choice.option === "rom" && isRomMachine(configuration)) return "level2";
     if (configuration.machine === "trs80-model1") {

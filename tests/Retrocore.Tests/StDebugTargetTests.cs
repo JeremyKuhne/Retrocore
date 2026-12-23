@@ -50,7 +50,7 @@ public sealed class StDebugTargetTests
         string folder = RomFolder();
         try
         {
-            StDebugTarget target = StDebugTarget.Launch(new() { ["romDirectory"] = folder });
+            StDebugTarget target = StDebugTarget.Launch(new() { ["romDirectory"] = folder, ["controllers"] = false });
             target.IsInstructionBoundary.Should().BeTrue();
             target.ProgramCounter.Should().Be(Entry);
             target.Frame.StackPointer.Should().Be(0x8000);
@@ -58,7 +58,7 @@ public sealed class StDebugTargetTests
             target.ContractModel.Should().Be("Atari ST");
             target.Machine.Bus.MemoryController.Ram.Length.Should().Be(0x10_0000);
             target.Hardware().Select(row => row.Id)
-                .Should().Equal("model", "rom", "memory", "monitor", "chips", "sound", "disk", "hardDisk", "cartridge", "ports");
+                .Should().Equal("model", "rom", "memory", "monitor", "chips", "sound", "disk", "hardDisk", "cartridge", "ports", "joysticks");
 
             target.Hardware()[1].Value.Should().Be("TOS 1.04");
             target.Devices.Installed.Should().HaveCount(7, "two drives, a hard disk, a cartridge port and three ports");
@@ -92,6 +92,7 @@ public sealed class StDebugTargetTests
             JsonObject args = new()
             {
                 ["romDirectory"] = folder,
+                ["controllers"] = false,
                 ["tos"] = "1.02",
                 ["ramKilobytes"] = 512,
                 ["monitor"] = "monochrome"
@@ -113,7 +114,7 @@ public sealed class StDebugTargetTests
 
             void Refuses(string option, JsonNode value, string message)
             {
-                JsonObject wrong = new() { ["romDirectory"] = folder, [option] = value };
+                JsonObject wrong = new() { ["romDirectory"] = folder, ["controllers"] = false, [option] = value };
                 Action launch = () => StDebugTarget.Launch(wrong);
                 launch.Should().Throw<ArgumentException>().WithMessage(message);
             }
@@ -140,6 +141,7 @@ public sealed class StDebugTargetTests
             {
                 ["machine"] = "atarist",
                 ["romDirectory"] = folder,
+                ["controllers"] = false,
                 ["hardDisks"] = new JsonArray(null, image)
             };
 
@@ -206,7 +208,7 @@ public sealed class StDebugTargetTests
         }
 
         JsonObject Arguments(string option, JsonNode value) =>
-            new() { ["romDirectory"] = folder, ["model"] = "megast", [option] = value };
+            new() { ["romDirectory"] = folder, ["controllers"] = false, ["model"] = "megast", [option] = value };
     }
 
     /// <summary>
@@ -223,7 +225,14 @@ public sealed class StDebugTargetTests
             string second = Path.Join(folder, "second.img");
             File.WriteAllBytes(first, [0x12, 0x34]);
             File.WriteAllBytes(second, [0x56, 0x78]);
-            JsonObject args = new() { ["romDirectory"] = folder, ["machine"] = "atarist", ["cartridge"] = first };
+            JsonObject args = new()
+            {
+                ["romDirectory"] = folder,
+                ["controllers"] = false,
+                ["machine"] = "atarist",
+                ["cartridge"] = first
+            };
+
             StDebugTarget target = StDebugTarget.Launch(args);
             CartridgeSlot<StCartridge> port = target.Machine.Bus.CartridgePort;
             target.Peek(0xFA_0001).Should().Be(0x34);
@@ -253,6 +262,42 @@ public sealed class StDebugTargetTests
     }
 
     /// <summary>
+    ///  The display's keys and game controllers move the joysticks together: the first controller the one in port 1,
+    ///  the second the one in port 0, and a target that ends lets go of what they held.
+    /// </summary>
+    [TestMethod]
+    public void JoysticksTakeKeysAndControllers()
+    {
+        string folder = RomFolder();
+        try
+        {
+            StDebugTarget target = StDebugTarget.Launch(new() { ["romDirectory"] = folder, ["controllers"] = false });
+            StKeyboard keyboard = target.Machine.Bus.Keyboard;
+            Joysticks().Should().Be("controllers off; port 1 centred, port 0 centred");
+            target.Requests["retro/joystick"](new() { ["port"] = 1, ["up"] = true });
+            ControllerState pushed = new("First", 32767, 0, ControllerButtons.South);
+            target.ApplyControllers([pushed, new("Second", 0, -32768, ControllerButtons.Left)]);
+            keyboard.Joystick1.Should().Be(StJoystick.Up | StJoystick.Right | StJoystick.Fire);
+            keyboard.Joystick0.Should().Be(StJoystick.Up | StJoystick.Left);
+            Joysticks().Should().Be("controllers off; port 1 up, right, fire, port 0 up, left");
+
+            target.ApplyControllers([new("First", 16384, -16384, ControllerButtons.Start)]);
+            keyboard.Joystick1.Should().Be(StJoystick.Up, "half way is not past it, and Start is no switch");
+            keyboard.Joystick0.Should().Be(StJoystick.None, "the second is gone");
+
+            target.ApplyControllers([pushed]);
+            target.Dispose();
+            keyboard.Joystick1.Should().Be(StJoystick.Up, "the key is still held");
+
+            string Joysticks() => target.Hardware().Single(row => row.Id == "joysticks").Value;
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  The STE's launch takes its own versions of TOS from its own set, and its joysticks are ports 3 to 6.
     /// </summary>
     [TestMethod]
@@ -273,6 +318,11 @@ public sealed class StDebugTargetTests
             target.Machine.Bus.Controllers?.Joystick(1).Should().Be(StJoystick.Up | StJoystick.Fire);
             ((Action)(() => Hold(7))).Should().Throw<ArgumentException>().WithMessage("port must be 1 to 6.");
 
+            ControllerState[] pads = [.. Enumerable.Repeat(new ControllerState("Pad", 0, 0, ControllerButtons.None), 7)];
+            pads[3] = new("Pad", 0, 32767, ControllerButtons.North);
+            target.ApplyControllers(pads);
+            target.Machine.Bus.Controllers?.Joystick(1).Should().Be(StJoystick.Up | StJoystick.Down | StJoystick.Fire);
+
             Refuses("tos", "1.04", "The Atari STE's tos must be one of 1.06, 1.62, not 1.04.");
             Refuses("tos", "1.00", "TOS 1.00 is older than the Atari STE: tos must be 1.06 or 1.62.");
             Refuses("tos", "1.06", "tos106.bin is missing; romDirectory needs MAME's ste set*");
@@ -292,7 +342,7 @@ public sealed class StDebugTargetTests
         }
 
         JsonObject Arguments(string option, JsonNode value) =>
-            new() { ["romDirectory"] = folder, ["model"] = "ste", [option] = value };
+            new() { ["romDirectory"] = folder, ["controllers"] = false, ["model"] = "ste", [option] = value };
     }
 
     /// <summary>
@@ -347,7 +397,7 @@ public sealed class StDebugTargetTests
         }
 
         JsonObject Arguments(string option, JsonNode value) =>
-            new() { ["romDirectory"] = folder, ["model"] = "megaste", [option] = value };
+            new() { ["romDirectory"] = folder, ["controllers"] = false, ["model"] = "megaste", [option] = value };
     }
 
     /// <summary>
@@ -389,7 +439,7 @@ public sealed class StDebugTargetTests
         }
 
         JsonObject Arguments(string option, JsonNode value) =>
-            new() { ["romDirectory"] = folder, ["model"] = "stacy", [option] = value };
+            new() { ["romDirectory"] = folder, ["controllers"] = false, ["model"] = "stacy", [option] = value };
     }
 
     /// <summary>
@@ -401,7 +451,7 @@ public sealed class StDebugTargetTests
         string folder = RomFolder();
         try
         {
-            JsonObject args = new() { ["romDirectory"] = folder };
+            JsonObject args = new() { ["romDirectory"] = folder, ["controllers"] = false };
             StDebugTarget.MissingRoms(args).Should().BeNull();
             args["tos"] = "1.00";
             StDebugTarget.MissingRoms(args).Should().Contain("tos100.bin is missing").And.NotEndWith(".");
@@ -441,7 +491,13 @@ public sealed class StDebugTargetTests
         {
             File.WriteAllBytes(first, StBoard.FormattedImage());
             File.WriteAllBytes(second, MsaFormat.Encode(StBoard.Disk(StBoard.FormattedImage())).Bytes);
-            JsonObject args = new() { ["romDirectory"] = folder, ["disks"] = new JsonArray(null, second) };
+            JsonObject args = new()
+            {
+                ["romDirectory"] = folder,
+                ["controllers"] = false,
+                ["disks"] = new JsonArray(null, second)
+            };
+
             StDebugTarget target = StDebugTarget.Launch(args);
             Mounted().Should().Equal(false, true);
 
@@ -453,6 +509,19 @@ public sealed class StDebugTargetTests
             Request("save", drive: 0);
             File.ReadAllBytes(first)[(8 * StBoard.SectorSize)..(9 * StBoard.SectorSize)]
                 .Should().OnlyContain(value => value == 0x5A);
+
+            // A protected disk saves as what it was.
+            FloppyDisk copied = StBoard.Disk(StBoard.FormattedImage());
+            copied.SetTrackImage(79, 0, new byte[6300]);
+            string third = Path.Join(folder, "third.stx");
+            File.WriteAllBytes(third, StxFormat.Encode(copied).Bytes);
+            Request("insert", drive: 0, ("path", third));
+            disk = target.Machine.Drives[0].Disk ?? throw new AssertFailedException("The disk is out.");
+            disk.Write(disk.Track(0, 0)[8], data, dataAddressMark: 0xFB);
+            Request("save", drive: 0);
+            FloppyDisk saved = StxFormat.Read(File.ReadAllBytes(third));
+            saved.Track(0, 0)[8].Data.ToArray().Should().Equal(data);
+            saved.TrackImage(79, 0).Length.Should().Be(6300);
 
             Request("writeProtect", drive: 1, ("writeProtected", true));
             target.Machine.Drives[1].Disk?.IsWriteProtected.Should().BeTrue();
@@ -493,6 +562,7 @@ public sealed class StDebugTargetTests
             {
                 ["machine"] = "atarist",
                 ["romDirectory"] = folder,
+                ["controllers"] = false,
                 ["stopOnEntry"] = true
             });
 
@@ -551,7 +621,12 @@ public sealed class StDebugTargetTests
         string folder = RomFolder();
         try
         {
-            StDebugTarget target = StDebugTarget.Launch(new() { ["romDirectory"] = folder, ["ramKilobytes"] = 512 });
+            StDebugTarget target = StDebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["controllers"] = false,
+                ["ramKilobytes"] = 512
+            });
 
             // The ROM's first instruction makes the banks whole.
             target.Boot(0.001, forProgram: true);
@@ -598,6 +673,7 @@ public sealed class StDebugTargetTests
             {
                 ["machine"] = "atarist",
                 ["romDirectory"] = StRoms.Directory,
+                ["controllers"] = false,
                 ["tos"] = tos,
                 ["ramKilobytes"] = kilobytes,
                 ["disks"] = new JsonArray(disk),
@@ -679,6 +755,7 @@ public sealed class StDebugTargetTests
             {
                 ["machine"] = "atarist",
                 ["romDirectory"] = StRoms.Directory,
+                ["controllers"] = false,
                 ["disks"] = new JsonArray(disk),
                 ["source"] = source,
                 ["stopOnEntry"] = true

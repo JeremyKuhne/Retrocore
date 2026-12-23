@@ -2,7 +2,8 @@
 ;; QuickDraw's and the Font Manager's records in the Macintosh Plus's ROM
 ;;
 ;; The layouts are those of *Inside Macintosh*, Volume III (INSIDEMAC3) and, for fonts' families and widths, Volume IV
-;; (INSIDEMAC4). A point and a rectangle have what is down before what is across.
+;; (INSIDEMAC4). A point and a rectangle have what is down before what is across. The 64K ROM's source uses this file
+;; too.
 
 ;; A point: two words.
 .enum Point
@@ -586,7 +587,7 @@ FONT_DEVICE_BYTES = 28
     POLYGON_ROOM = -164
     ;; What is added to a point to find its place in a pattern.
     PATTERN_ORIGIN = -168
-    ;; The width of the last measured text, a fixed-point number.
+    ;; The width of the last measured text, or for the 64 KB ROM the extra width of a space: a fixed-point number.
     TEXT_WIDTH = -172
     ;; The address of the last <FontAnswer>.
     FONT_ANSWER = -176

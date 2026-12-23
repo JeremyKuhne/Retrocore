@@ -53,7 +53,6 @@ internal static class Codicon
         ["game"] = '\uEC17',
         ["history"] = '\uEA82',
         ["info"] = '\uEA74',
-        ["keyboard"] = '\uEA65',
         ["library"] = '\uEB9C',
         ["lock"] = '\uEA75',
         ["output"] = '\uEB9D',
@@ -99,6 +98,10 @@ internal static class Codicon
         ["cassette"] = "M1.5,3.5 H14.5 A1,1 0 0 1 15.5,4.5 V11.5 A1,1 0 0 1 14.5,12.5 H1.5 A1,1 0 0 1 0.5,11.5 V4.5 A1,1 0 0 1 1.5,3.5 Z "
             + "M3,7.25 A1.75,1.75 0 1 0 6.5,7.25 A1.75,1.75 0 1 0 3,7.25 Z M9.5,7.25 A1.75,1.75 0 1 0 13,7.25 A1.75,1.75 0 1 0 9.5,7.25 Z "
             + "M4.75,9 H11.25 M3,12.5 L4,10.75 H12 L13,12.5",
+
+        // A keyboard with fewer and larger keys than the Codicon's, which blur in the status bar.
+        ["keyboard"] = "M3,3.5 H13 A1.5,1.5 0 0 1 14.5,5 V11 A1.5,1.5 0 0 1 13,12.5 H3 A1.5,1.5 0 0 1 1.5,11 V5 A1.5,1.5 0 0 1 3,3.5 Z "
+            + "M4,6.5 H5.5 M7.25,6.5 H8.75 M10.5,6.5 H12 M4.5,9.5 H11.5",
     };
 
     /// <summary>

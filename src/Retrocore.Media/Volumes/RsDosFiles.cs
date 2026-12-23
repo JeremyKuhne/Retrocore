@@ -111,11 +111,8 @@ internal sealed class RsDosFiles(
     protected override byte[] Sector(int index) => sectors.AsSpan(index * RsDosDisk.SectorSize, RsDosDisk.SectorSize).ToArray();
 
     /// <inheritdoc/>
-    protected override byte[] WithSector(int index, byte[] contents) => image(disk =>
-    {
-        FloppySector sector = Sector(disk, index);
-        disk.Write(sector, contents, sector.DataAddressMark);
-    });
+    protected override byte[] WithSector(int index, byte[] contents) =>
+        image(disk => NumberedSectors.Write(disk, index, RsDosDisk.SectorsPerTrack, contents));
 
     /// <inheritdoc/>
     public override SectorMap Map()
@@ -150,6 +147,22 @@ internal sealed class RsDosFiles(
         return new("sector", HasTracks: true, RsDosDisk.SectorsPerTrack, First: 1, RsDosDisk.SectorSize, map.Build());
     }
 
+    /// <inheritdoc/>
+    public override bool KnowsEveryFile(bool exactly) => RsDosDisk.HasEveryEntry(sectors);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The table has each file's next granule too, so one cannot be said to be in use without its place in a file.
+    ///  </para>
+    /// </remarks>
+    public override bool CanMark(bool free) => free;
+
+    /// <inheritdoc/>
+    public override byte[] Mark(IReadOnlyList<int> sectors, bool free) => free
+        ? Changed((disk, _) => RsDosDisk.MarkFree(disk, sectors))
+        : base.Mark(sectors, free);
+
     private static NotSupportedException NoLocks() => new("RS-DOS has no locked files.");
 
     // Changes the 35 tracks' sectors, and writes those that differ.
@@ -158,33 +171,12 @@ internal sealed class RsDosFiles(
         CheckWhole();
         try
         {
-            return image(disk =>
-            {
-                FloppySector[] all = [.. Enumerable.Range(0, sectors.Length / RsDosDisk.SectorSize).Select(index => Sector(disk, index))];
-                byte[] changed = [.. sectors];
-                change(changed, index => all[index].CrcError);
-                for (int index = 0; index < all.Length; index++)
-                {
-                    ReadOnlySpan<byte> data = changed.AsSpan(index * RsDosDisk.SectorSize, RsDosDisk.SectorSize);
-                    if (!all[index].Data.SequenceEqual(data))
-                    {
-                        disk.Write(all[index], data, all[index].DataAddressMark);
-                    }
-                }
-            });
+            return image(disk => NumberedSectors.Change(disk, sectors, RsDosDisk.SectorsPerTrack, RsDosDisk.SectorSize, change));
         }
         catch (InvalidOperationException exception)
         {
             throw new IOException(exception.Message, exception);
         }
-    }
-
-    private static FloppySector Sector(FloppyDisk disk, int index)
-    {
-        int track = index / RsDosDisk.SectorsPerTrack;
-        int number = (index % RsDosDisk.SectorsPerTrack) + 1;
-        return disk.Track(track, 0).FirstOrDefault(found => found.Sector == number && found.Data.Length == RsDosDisk.SectorSize)
-            ?? throw new InvalidDataException($"The disk has no sector {number} on track {track}.");
     }
 
     // A new name in capitals, as Disk BASIC's commands are typed. GETFNAM takes a slash for the dot, and a colon before a

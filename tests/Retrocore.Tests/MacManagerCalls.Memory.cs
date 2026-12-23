@@ -24,24 +24,39 @@ internal sealed partial class MacManagerCalls
         System("HandleZone", handle).A0.Should().Be(zone);
         System("HLock", handle);
         System("SetHandleSize", handle, 20_000);
-        System("MoveHHi", handle).D0.Should().Be(Error(-117), "a locked block isn't moved");
+        if (_hasLargeRom)
+        {
+            System("MoveHHi", handle).D0.Should().Be(Error(-117), "a locked block isn't moved");
+        }
+
         System("HUnlock", handle);
-        System("MoveHHi", handle).D0.Should().Be(0);
-        (_calls.LongAt(handle) & 0xFF_FFFF).Should().BeGreaterThan(address);
+        if (_hasLargeRom)
+        {
+            System("MoveHHi", handle).D0.Should().Be(0);
+            (_calls.LongAt(handle) & 0xFF_FFFF).Should().BeGreaterThan(address);
+        }
+
         System("HPurge", handle);
         System("HNoPurge", handle);
         System("EmptyHandle", handle).D0.Should().Be(0);
         _calls.LongAt(handle).Should().Be(0);
         System("ReallocHandle", handle, 200).D0.Should().Be(0);
         System("GetHandleSize", handle).D0.Should().Be(200);
-        System("HGetState", handle);
-        System("HSetState", handle, 0x40);
+        if (_hasLargeRom)
+        {
+            System("HGetState", handle);
+            System("HSetState", handle, 0x40);
+        }
+
         System("DisposHandle", handle).D0.Should().Be(0);
         System("DisposHandle", after).D0.Should().Be(0);
         System("GetHandleSize", handle).D0.Should().Be(Error(-111), "the block is free");
-        uint empty = System("NewEmptyHandle").A0;
-        _calls.LongAt(empty).Should().Be(0);
-        System("DisposHandle", empty);
+        if (_hasLargeRom)
+        {
+            uint empty = System("NewEmptyHandle").A0;
+            _calls.LongAt(empty).Should().Be(0);
+            System("DisposHandle", empty);
+        }
 
         uint pointer = System("NewPtr", d0: 1000).A0;
         System("GetPtrSize", pointer).D0.Should().Be(1000);
@@ -56,18 +71,26 @@ internal sealed partial class MacManagerCalls
         for (int index = 1; index < handles.Length; index += 3) { System("HPurge", handles[index]); }
         System("FreeMem").D0.Should().BeGreaterThan(1000);
         System("MaxBlock").D0.Should().BeGreaterThan(1000);
-        System("PurgeSpace").D0.Should().BeGreaterThan(1000);
-        System("StackSpace").D0.Should().BeGreaterThan(1000);
+        if (_hasLargeRom)
+        {
+            System("PurgeSpace").D0.Should().BeGreaterThan(1000);
+            System("StackSpace").D0.Should().BeGreaterThan(1000);
+        }
+
         System("NewPtr", d0: 700).D0.Should().Be(0);
         System("ResrvMem", d0: 4000).D0.Should().Be(0);
-        System("MoveHHi", handles[2]).D0.Should().Be(0);
-        System("MoveHHi", handles[5]).D0.Should().Be(0);
+        if (_hasLargeRom)
+        {
+            System("MoveHHi", handles[2]).D0.Should().Be(0);
+            System("MoveHHi", handles[5]).D0.Should().Be(0);
+        }
+
         System("CompactMem", d0: 0x7FFF_FFFF).D0.Should().BeGreaterThan(1000);
         System("PurgeMem", d0: 60_000);
         _calls.LongAt(handles[1]).Should().Be(0, "it was purged");
         System("SetHandleSize", handles[2], 30_000);
         System("MaxMem").D0.Should().BeGreaterThan(1000);
-        System("MaxApplZone");
+        if (_hasLargeRom) { System("MaxApplZone"); }
 
         // A program's grow zone function that finds nothing: it is asked for more than there is.
         System("SetGrowZone", _calls.Words(0x205F, 0x588F, 0x4297, 0x4ED0)).D0.Should().Be(0);

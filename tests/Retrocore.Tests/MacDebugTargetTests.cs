@@ -176,18 +176,20 @@ public sealed class MacDebugTargetTests
     ///  A launch without the dumps, or that asks for the SDK's ROMs, says what it needs where the
     ///  SDK can't build the ROM.
     /// </summary>
+    /// <param name="machine">The launch's machine.</param>
     /// <param name="roms">The launch's <c>roms</c>.</param>
     [TestMethod]
-    [DataRow("dumps")]
-    [DataRow("sdk")]
-    public void LaunchNeedsTheDumps(string roms)
+    [DataRow("mac128k", "dumps")]
+    [DataRow("macse", "dumps")]
+    [DataRow("macse", "sdk")]
+    public void LaunchNeedsTheDumps(string machine, string roms)
     {
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         try
         {
-            JsonObject args = new() { ["machine"] = "mac128k", ["roms"] = roms, ["romDirectory"] = folder };
+            JsonObject args = new() { ["machine"] = machine, ["roms"] = roms, ["romDirectory"] = folder };
             Action launch = () => MacDebugTarget.Launch(args);
-            launch.Should().Throw<ArgumentException>().WithMessage("*mac128k*");
+            launch.Should().Throw<ArgumentException>().WithMessage($"*{machine}*");
         }
         finally
         {
@@ -196,15 +198,18 @@ public sealed class MacDebugTargetTests
     }
 
     /// <summary>
-    ///  The Macintosh Plus's and the 512K enhanced's ROM can be the SDK's own build, which the debugger shows. A folder
-    ///  of sources without it is a fault.
+    ///  Every ROM but the SE's can be the SDK's own build, which the debugger shows. A folder of sources without it is a
+    ///  fault.
     /// </summary>
     /// <param name="machine">The launch's machine.</param>
     /// <param name="model">The launch's model, or null.</param>
+    /// <param name="source">The ROM's source.</param>
     [TestMethod]
-    [DataRow("macplus", null)]
-    [DataRow("mac512k", "512ke")]
-    public void LaunchBuildsThePlusRom(string machine, string? model)
+    [DataRow("macplus", null, "PlusRom.asm")]
+    [DataRow("mac512k", "512ke", "PlusRom.asm")]
+    [DataRow("mac512k", null, "Rom64K.asm")]
+    [DataRow("mac128k", null, "Rom64K.asm")]
+    public void LaunchBuildsTheRom(string machine, string? model, string source)
     {
         JsonObject args = new() { ["machine"] = machine, ["model"] = model, ["roms"] = "sdk" };
         MacDebugTarget.MissingRoms(machine, args).Should().BeNull();
@@ -219,7 +224,7 @@ public sealed class MacDebugTargetTests
         {
             args["sdkRoms"] = folder;
             Action launch = () => MacDebugTarget.Launch(args);
-            launch.Should().Throw<ArgumentException>().WithMessage("*PlusRom.asm is missing*");
+            launch.Should().Throw<ArgumentException>().WithMessage($"*{source} is missing*");
         }
         finally
         {
@@ -249,7 +254,8 @@ public sealed class MacDebugTargetTests
             File.Delete(Path.Join(folder, "342s0440-b.bin"));
             MacDebugTarget.MissingRoms("macse", args).Should().Contain("342s0440-b.bin is missing");
             args["roms"] = "sdk";
-            MacDebugTarget.MissingRoms("mac128k", args).Should().StartWith("The Macintosh 128K needs its ROM");
+            MacDebugTarget.MissingRoms("mac128k", args).Should().BeNull();
+            MacDebugTarget.MissingRoms("macse", args).Should().StartWith("The Macintosh SE needs its ROM");
 
             args["roms"] = "auto";
             File.WriteAllBytes(Path.Join(folder, "342-0221-a.u8d"), [0]);

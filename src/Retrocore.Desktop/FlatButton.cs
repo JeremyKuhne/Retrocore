@@ -59,7 +59,7 @@ internal sealed class FlatButton : Border
     internal event EventHandler? Click;
 
     /// <summary>
-    ///  Gets or sets whether it shows as down, as a latched key does.
+    ///  Gets or sets whether it shows as down, as the chosen one of several does.
     /// </summary>
     internal bool Down
     {
@@ -70,11 +70,6 @@ internal sealed class FlatButton : Border
             Paint();
         }
     }
-
-    /// <summary>
-    ///  Gets or sets the colour shown while <see cref="Down"/>, or null to show its hover colour.
-    /// </summary>
-    internal string? DownColour { get; set; }
 
     /// <summary>
     ///  Makes a 22 pixel icon button, as a tree row's or a section's actions are.
@@ -178,7 +173,7 @@ internal sealed class FlatButton : Border
 
     private void Paint()
     {
-        string? background = Down ? DownColour ?? _hover : IsPointerOver ? _hover : _rest;
+        string? background = Down || IsPointerOver ? _hover : _rest;
         if (background is null)
         {
             Background = Brushes.Transparent;

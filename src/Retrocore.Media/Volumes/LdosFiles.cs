@@ -25,21 +25,21 @@ internal sealed class LdosFiles(
     FlatVolume files,
     IReadOnlyList<LdosFile> entries,
     LdosLayout disk,
-    Func<Action<FloppyDisk>, byte[]> image) : SectorFiles(files)
+    Func<Action<FloppyDisk>, byte[]> image) : SectorFiles(files), IRecoverableVolume
 {
-    private static readonly NameRule s_names = NameRule.EightAndThree('/', char.IsAsciiLetterOrDigit, inPlace: null, fromLetter: true);
+    // Where the GAT says which granules are locked out, and the cylinders it says that of.
+    private const int LockedOut = 0x60;
+
+    /// <summary>
+    ///  The names that a TRS-80's systems take.
+    /// </summary>
+    internal static readonly NameRule TrsNames = NameRule.EightAndThree('/', char.IsAsciiLetterOrDigit, inPlace: null, fromLetter: true);
 
     /// <inheritdoc/>
     public override byte[] Write(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
     {
         ArgumentNullException.ThrowIfNull(path);
-        options ??= new();
-        if (options.Type is not null || options.Address is not null || options.ExecutionAddress is not null)
-        {
-            throw new ArgumentException("A TRS-80 file has no type but its extension, and no address outside its contents.", nameof(options));
-        }
-
-        if (options.Locked) { throw NoPassword(); }
+        CheckOptions(options);
         int index = Files.Find(path);
         MediaFileRules.Exists(index < 0 ? null : Files.List()[index], overwrite);
         byte[] data = contents.ToArray();
@@ -53,8 +53,23 @@ internal sealed class LdosFiles(
         return Changed(layout => LdosChanges.Add(layout, name, extension, data));
     }
 
+    /// <summary>
+    ///  Refuses options that a TRS-80 file has no place for.
+    /// </summary>
+    /// <param name="options">The options, or null for none.</param>
+    internal static void CheckOptions(MediaFileOptions? options)
+    {
+        if (options is null) { return; }
+        if (options.Type is not null || options.Address is not null || options.ExecutionAddress is not null)
+        {
+            throw new ArgumentException("A TRS-80 file has no type but its extension, and no address outside its contents.", nameof(options));
+        }
+
+        if (options.Locked) { throw NoPassword(); }
+    }
+
     /// <inheritdoc/>
-    protected override NameRule Names => s_names;
+    protected override NameRule Names => TrsNames;
 
     /// <inheritdoc/>
     protected override void CheckName(string name) => _ = Parse(name);
@@ -90,7 +105,7 @@ internal sealed class LdosFiles(
     }
 
     /// <inheritdoc/>
-    protected override (int Count, int Size) Shape => (disk.Cylinders * disk.SectorsPerTrack, LdosDisk.SectorSize);
+    protected override (int Count, int Size) Shape => (disk.Sectors, LdosDisk.SectorSize);
 
     /// <inheritdoc/>
     protected override byte[] Sector(int index) => disk.Read(index / disk.SectorsPerTrack, index % disk.SectorsPerTrack);
@@ -99,7 +114,7 @@ internal sealed class LdosFiles(
     protected override byte[] WithSector(int index, byte[] contents)
     {
         _ = Sector(index);
-        return image(changed => LdosLayout.Of(changed).Write(index / disk.SectorsPerTrack, index % disk.SectorsPerTrack, contents));
+        return image(changed => disk.On(changed).Write(index / disk.SectorsPerTrack, index % disk.SectorsPerTrack, contents));
     }
 
     /// <inheritdoc/>
@@ -126,17 +141,102 @@ internal sealed class LdosFiles(
             }
         }
 
-        // The boot sector's and the directory's are in files too, BOOT/SYS and DIR/SYS, unless the disk has lost them.
-        map.MarkUnclaimed(0, SectorKind.System);
-        for (int sector = 0; sector < disk.SectorsPerTrack; sector++)
+        // Granules that the disk was made without, as their places were bad, are in use too.
+        for (int index = 0; index < Shape.Count; index++)
+        {
+            (int cylinder, int granule) = (index / disk.SectorsPerTrack, index % disk.SectorsPerTrack / disk.SectorsPerGranule);
+            bool isOut = disk.HasLockout && cylinder < LockedOut && (table[LockedOut + cylinder] & (1 << granule)) != 0;
+            if (isOut && map.KindOf(index) == SectorKind.Used)
+            {
+                map.MarkUnclaimed(index, SectorKind.Outside);
+            }
+        }
+
+        // The boot sector's granule and the directory's are in files too, BOOT/SYS and DIR/SYS, unless the disk has lost them.
+        for (int sector = 0; sector < disk.SectorsPerGranule; sector++)
+        {
+            map.MarkUnclaimed(sector, SectorKind.System);
+        }
+
+        for (int sector = 0; sector < disk.DirectoryLength; sector++)
         {
             map.MarkUnclaimed((disk.Directory * disk.SectorsPerTrack) + sector, SectorKind.Directory);
         }
 
-        return new("sector", HasTracks: true, disk.SectorsPerTrack, First: 0, LdosDisk.SectorSize, map.Build());
+        return new("sector", HasTracks: true, disk.TrackSectors, First: 0, LdosDisk.SectorSize, map.Build());
     }
 
-    private static NotSupportedException NoPassword() =>
+    /// <inheritdoc/>
+    public override bool CanMark(bool free) => true;
+
+    /// <inheritdoc/>
+    public override bool KnowsEveryFile(bool exactly) => LdosChanges.FollowsEveryEntry(disk);
+
+    /// <inheritdoc/>
+    public override bool CanSeparate(string path) =>
+        !LdosChanges.IsSystem(entries[Files.Require(path)]) && base.CanSeparate(path) && KnowsEveryFile(exactly: false);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The file keeps its date, as its contents stay the same.
+    ///  </para>
+    /// </remarks>
+    public override byte[] Separate(string path)
+    {
+        CheckEveryFile();
+        LdosFile file = Unlocked(path);
+        byte[] contents = Read(path);
+        return Changed(layout => LdosChanges.Replace(layout, file, contents, isCopy: true));
+    }
+
+    /// <inheritdoc/>
+    public override byte[] Mark(IReadOnlyList<int> sectors, bool free) => Changed(layout =>
+    {
+        byte[] table = layout.Read(layout.Directory, 0);
+        foreach (int sector in sectors)
+        {
+            byte granule = (byte)(1 << (sector % layout.SectorsPerTrack / layout.SectorsPerGranule));
+            ref byte cylinder = ref table[sector / layout.SectorsPerTrack];
+            cylinder = (byte)(free ? cylinder & ~granule : cylinder | granule);
+        }
+
+        layout.Write(layout.Directory, 0, table);
+    });
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Deleting a file leaves its entry but for the bit that says it is in use. A file in more pieces than an entry has
+    ///   room for is not found, as deleting it clears the entries it goes on in.
+    ///  </para>
+    /// </remarks>
+    public IReadOnlyList<DeletedFile> Deleted() => Problems.Count != 0
+        ? []
+        : DeletedFiles.Whole(Map(), LdosChanges.Deleted(disk).Select(found => (
+            found.IsWhole ? File(found.File) : null,
+            (IReadOnlyCollection<int>)[.. found.Granules.SelectMany(at => Enumerable.Range(
+                (at.Cylinder * disk.SectorsPerTrack) + (at.Granule * disk.SectorsPerGranule),
+                disk.SectorsPerGranule))])));
+
+    private DeletedFile File(LdosFile file) =>
+        new(file.FullName, FreeName(file.FullName), file.Extension, file.Length, file.Sectors, file.Position);
+
+    /// <inheritdoc/>
+    public byte[] Recover(DeletedFile file, string? name = null)
+    {
+        CheckWhole();
+        DeletedFiles.Require(this, file);
+        if (name is not null) { CheckNew(name); }
+        (string next, string extension) = Parse(name ?? file.Name);
+        return Changed(layout => LdosChanges.Recover(layout, file.Place, next, extension));
+    }
+
+    /// <summary>
+    ///  Gets the refusal to lock a file.
+    /// </summary>
+    /// <returns>The exception.</returns>
+    internal static NotSupportedException NoPassword() =>
         new("A TRS-80 file is locked by a password, which Retrocore does not set; the systems' ATTRIB does.");
 
     /// <summary>
@@ -157,9 +257,18 @@ internal sealed class LdosFiles(
         }
     }
 
-    private LdosFile Own(int index) => LdosChanges.IsSystem(entries[index])
-        ? throw new IOException($"'{Files.List()[index].Path}' is one of the system's files, so it is not changed.")
-        : entries[index];
+    private LdosFile Own(int index) => Own(Files.List()[index], entries[index]);
+
+    /// <summary>
+    ///  Refuses to change one of the system's files.
+    /// </summary>
+    /// <param name="listed">The file as it is listed.</param>
+    /// <param name="file">The file as the directory has it.</param>
+    /// <returns>The file.</returns>
+    /// <exception cref="IOException">The file is the system's.</exception>
+    internal static LdosFile Own(MediaFile listed, LdosFile file) => LdosChanges.IsSystem(file)
+        ? throw new IOException($"'{listed.Path}' is one of the system's files, so it is not changed.")
+        : file;
 
     private LdosFile Unlocked(string path)
     {
@@ -173,7 +282,7 @@ internal sealed class LdosFiles(
         CheckWhole();
         try
         {
-            return image(disk => change(LdosLayout.Of(disk)));
+            return image(changed => change(disk.On(changed)));
         }
         catch (InvalidOperationException exception)
         {
@@ -181,7 +290,13 @@ internal sealed class LdosFiles(
         }
     }
 
-    private static (string Name, string Extension) Parse(string path)
+    /// <summary>
+    ///  Gets a TRS-80 file's name and extension from a path.
+    /// </summary>
+    /// <param name="path">The path, in any case, with a slash or a dot before the extension.</param>
+    /// <returns>The name, and the extension or an empty string.</returns>
+    /// <exception cref="ArgumentException">The path is not one.</exception>
+    internal static (string Name, string Extension) Parse(string path)
     {
         string full = path.ToUpperInvariant();
         int mark = full.AsSpan().IndexOfAny('/', '.');

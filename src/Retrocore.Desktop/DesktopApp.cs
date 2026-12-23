@@ -4,6 +4,7 @@
 
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Primitives;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 
@@ -43,6 +44,13 @@ internal sealed class DesktopApp(
     {
         Styles.Add(new FluentTheme());
         Styles.Add(new EditorStyles());
+
+        // Menus and tooltips are windows of their own, outside the controls that zoom the chrome, so each takes the
+        // zoom of what it opens from. The theme does the same for drop-down lists.
+        Style popups = new(x => x.OfType<Popup>());
+        popups.Setters.Add(new Setter(Popup.InheritsTransformProperty, value: true));
+        Styles.Add(popups);
+        PopupFrame.Install(this);
         Palette.Install(this);
 
         // Follow System is the default variant, which follows the system's light or dark mode as it changes.

@@ -22,6 +22,11 @@ namespace Retrocore.Media.Floppy;
 ///   The tracks of an <see cref="Atari.AtariDisk"/> that has them can hold more, as an ATX image's sectors have places
 ///   of their own and may overlap. A DMK can't hold those, nor weak data, so that disk makes its own snapshot.
 ///  </para>
+///  <para>
+///   An Atari ST's STX image has such tracks too, and sectors with random bits, sectors that read faster or slower, and
+///   tracks as a read track command gives them (<see cref="TrackImage"/>). A disk with any of these has an STX image as
+///   its snapshot.
+///  </para>
 /// </remarks>
 public sealed class FloppyDisk : IImageLock
 {
@@ -33,7 +38,11 @@ public sealed class FloppyDisk : IImageLock
     // The most sectors with places of their own on a track, which is what an ATX's sector index counts.
     private const int MaximumPlacedSectors = 256;
 
+    // About the bytes from a sector's place to its data: its ID field, gap 2, the sync and the data mark.
+    private const int IdToData = 45;
+
     private readonly Dictionary<(int Cylinder, int Side), List<FloppySector>> _tracks = [];
+    private readonly Dictionary<(int Cylinder, int Side), byte[]> _trackImages = [];
     private readonly List<(int Cylinder, int Side, byte Sector)> _withoutData = [];
     private bool _writeProtected;
 
@@ -121,6 +130,29 @@ public sealed class FloppyDisk : IImageLock
     }
 
     /// <summary>
+    ///  Gets a physical track as a read track command gives it, from the index pulse on, or an empty span when the disk's
+    ///  image doesn't have it, as most don't: a controller then makes it from the sectors.
+    /// </summary>
+    /// <param name="cylinder">The cylinder the head is on.</param>
+    /// <param name="side">The side, 0 or 1.</param>
+    /// <returns>The track's bytes.</returns>
+    public ReadOnlySpan<byte> TrackImage(int cylinder, int side) => _trackImages.GetValueOrDefault((cylinder, side));
+
+    /// <summary>
+    ///  Sets what a read track command gives of a physical track, as an image is read; the disk is not changed by it.
+    /// </summary>
+    /// <param name="cylinder">The cylinder, 0-254.</param>
+    /// <param name="side">The side, 0 or 1.</param>
+    /// <param name="bytes">The track's bytes, which the disk copies.</param>
+    internal void SetTrackImage(int cylinder, int side, ReadOnlySpan<byte> bytes) =>
+        _trackImages[(cylinder, side)] = bytes.ToArray();
+
+    /// <summary>
+    ///  Gets the tracks that have a <see cref="TrackImage"/>.
+    /// </summary>
+    internal IEnumerable<(int Cylinder, int Side)> TrackImages => _trackImages.Keys;
+
+    /// <summary>
     ///  Writes a sector's data field, as the write sector command does: its data and mark, with a good CRC unless the
     ///  write was cut short.
     /// </summary>
@@ -140,6 +172,7 @@ public sealed class FloppyDisk : IImageLock
     public void Write(FloppySector sector, ReadOnlySpan<byte> data, byte dataAddressMark, bool crcError = false)
     {
         ArgumentNullException.ThrowIfNull(sector);
+        if (_trackImages.Count != 0) { WriteInTrackImage(sector, data, dataAddressMark); }
         sector.Overwrite(data, dataAddressMark, crcError);
         Changed();
     }
@@ -169,6 +202,7 @@ public sealed class FloppyDisk : IImageLock
         }
 
         _tracks[(cylinder, side)] = track;
+        _trackImages.Remove((cylinder, side));
         Measure();
         Changed();
     }
@@ -209,10 +243,31 @@ public sealed class FloppyDisk : IImageLock
     /// <remarks>
     ///  <para>
     ///   The snapshot is a DMK image (<see cref="DmkFormat.SnapshotKind"/>), which holds all of the disk; read it with
-    ///   <see cref="DmkFormat.ReadSnapshot"/>, which takes its size codes as they are.
+    ///   <see cref="DmkFormat.ReadSnapshot"/>, which takes its size codes as they are. A disk with something only an
+    ///   Atari ST's STX image holds has that as its snapshot (<see cref="StxFormat.SnapshotKind"/>), which has a track
+    ///   that a Mega STE formatted since in high density as one only if its sectors are in order, and has a data mark other
+    ///   than <c>$FB</c> as <c>$F8</c>.
     ///  </para>
     /// </remarks>
-    public MediumSnapshot Snapshot() => new(DmkFormat.SnapshotKind, Version, _writeProtected, DmkFormat.Write(this));
+    public MediumSnapshot Snapshot() => StxFormat.IsNeeded(this)
+        ? new(StxFormat.SnapshotKind, Version, _writeProtected, StxFormat.Write(this))
+        : new(DmkFormat.SnapshotKind, Version, _writeProtected, DmkFormat.Write(this));
+
+    /// <summary>
+    ///  Reads a snapshot back.
+    /// </summary>
+    /// <param name="snapshot">The snapshot.</param>
+    /// <returns>The disk, or null when the snapshot is another medium's.</returns>
+    public static FloppyDisk? FromSnapshot(MediumSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return snapshot.Kind switch
+        {
+            DmkFormat.SnapshotKind => DmkFormat.ReadSnapshot(snapshot.Image.Span),
+            StxFormat.SnapshotKind => StxFormat.Read(snapshot.Image.Span, snapshot.WriteProtected),
+            _ => null,
+        };
+    }
 
     /// <summary>
     ///  Records that the disk was saved to an image that holds all of it.
@@ -228,6 +283,31 @@ public sealed class FloppyDisk : IImageLock
     private static bool Fits(List<FloppySector> track, FloppySector sector) => sector.Angle is null
         ? DmkFormat.Fits([.. track, sector])
         : track.Count < MaximumPlacedSectors;
+
+    // Has a sector's new data in its track's image too, where its old data follows a data mark. Sectors can have the same
+    // data, so of those places it takes the one nearest to where the sector is on the track. A track that a controller
+    // read out of step with its bytes has none, and stays as it is.
+    private void WriteInTrackImage(FloppySector sector, ReadOnlySpan<byte> data, byte dataAddressMark)
+    {
+        foreach (((int, int) place, List<FloppySector> sectors) in _tracks)
+        {
+            if (!sectors.Contains(sector)) { continue; }
+            if (!_trackImages.TryGetValue(place, out byte[]? image)) { return; }
+            if (data.Length != sector.Data.Length) { return; }
+            double expected = ((sector.Angle ?? 0) * image.Length) + IdToData;
+            int nearest = -1;
+            for (int start = 1; start <= image.Length - data.Length; start++)
+            {
+                if (image[start - 1] is < 0xF8 or > 0xFB || !image.AsSpan(start).StartsWith(sector.Data)) { continue; }
+                if (nearest < 0 || Math.Abs(start - expected) < Math.Abs(nearest - expected)) { nearest = start; }
+            }
+
+            if (nearest < 0) { return; }
+            image[nearest - 1] = dataAddressMark;
+            data.CopyTo(image.AsSpan(nearest));
+            return;
+        }
+    }
 
     // The geometry again, after formatting, which can leave a track with no sectors.
     private void Measure()

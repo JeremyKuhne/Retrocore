@@ -27,7 +27,7 @@ namespace Retrocore.Debug.Project;
 ///   says whether a real 4P boots it). Without one the build fails naming it, as a launch does, or with
 ///   <c>--allow-missing-media</c> writes the program alone. A launch fits the disk controller, puts the disk in drive
 ///   0, gives the DOS its date and time, and at its prompt types the program's name. The Model I needs a DOS disk of
-///   its own, which the SDK does not list yet, and TRSDOS 1.3's file system, on the Model III, is not written yet.
+///   its own, which the SDK does not list yet, and on the Model III it does not use TRSDOS 1.3's yet.
 ///  </para>
 /// </remarks>
 internal sealed class TrsdosEnvironment : TargetEnvironment

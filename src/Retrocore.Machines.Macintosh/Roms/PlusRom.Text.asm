@@ -843,8 +843,8 @@ Done:
     jsr [IntersectRectangles,pc]
     beq.w Done
 
-    ; Text that only blackens can go on the screen at once: plain, not enlarged, black on white, and with no region that
-    ; isn't a rectangle.
+    ; Text that only blackens can go on the screen at once: plain, not enlarged, black on white, with a clipping region
+    ; that is a rectangle, and where what is seen of the visible region is one.
     lea [FontRecord::IMAGE,a2],a0
     move.l a0,[TextFrame::FONT_IMAGE,a6]
     move.w [FontRecord::ROW_WORDS,a2],d1

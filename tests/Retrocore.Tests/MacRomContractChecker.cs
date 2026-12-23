@@ -79,7 +79,10 @@ internal sealed class MacRomContractChecker
         do
         {
             Step();
-            _machine.Clock.Should().BeLessThan(limit, $"the ROM gets to ${address:X6}");
+            if (_machine.Clock < limit) { continue; }
+            Assert.Fail(
+                $"The ROM is at ${_machine.Processor.Registers.ProgramCounter:X6} and not at ${address:X6}, in "
+                    + $"{string.Join(", ", Unfinished)}.");
         }
         while (_machine.Processor.Registers.ProgramCounter != address);
     }

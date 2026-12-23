@@ -214,8 +214,8 @@ EjectEntry:
 ResetEntry:
     bra.w Reset
 
-;; Runs the self-test over and over, for a tester's ROM: as many times as A7 says, or until it fails, and then starts
-;; up as after reset. Memory's patterns are tested the first time only, as D6 is 0 after them.
+;; Runs the self-test over and over, for a tester's ROM: as many times as A7 says, and then goes on into <Reset>. A
+;; failure doesn't come back. Memory's patterns are tested the first time only, as D6 is 0 after them.
 ;; In: d0 = a byte to store at (A0) first, a0 = where, a7 = how many times, a3 = the start of memory, d6 = as
 ;; <TestRomAndMemory> takes it
 .proc RepeatSelfTest

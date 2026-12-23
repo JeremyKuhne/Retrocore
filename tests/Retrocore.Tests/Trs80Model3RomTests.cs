@@ -602,6 +602,78 @@ public class Trs80Model3RomTests
         screen.Should().Contain("INSERT DISKETTE", $"version {version} boots from the floppy");
     }
 
+    /// <summary>
+    ///  TRSDOS 1.3 lists, runs and deletes files that Retrocore wrote on its disk, and Retrocore reads those it made.
+    /// </summary>
+    [TestMethod]
+    public void Trsdos13UsesWhatIsWritten()
+    {
+        string path = Path.Join(ExternalTestData.Root, "trs80-disks", "TRSDOS13.dmk");
+        if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
+        IEditableVolume volume = Open(File.ReadAllBytes(path));
+        volume.List().Select(file => (file.Path, file.Length, file.Hidden)).Should().Equal(
+            ("BASIC/CMD", 5120, true),
+            ("CONVERT/CMD", 2560, true),
+            ("XFERSYS/CMD", 1024, true),
+            ("LPC/CMD", 256, false),
+            ("MEMTEST/CMD", 2048, false),
+            ("HERZ50/BLD", 40, false));
+
+        volume.Space?.Free.Should().Be(166);
+        VolumeCheck.Check(volume).Should().BeEmpty();
+
+        // A program that shows a line, and data that takes more than one extent.
+        byte[] program =
+        [
+            0x01, 0x18, 0x00, 0x70,                             // At $7000:
+            0x21, 0x07, 0x70, 0xCD, 0x1B, 0x02, 0xC9,           // ld hl,text; call the ROM's $VDLINE; ret
+            .. "WRITTEN HERE.."u8, 0x0D,
+            0x02, 0x02, 0x00, 0x70                              // It starts at $7000.
+        ];
+
+        byte[] big = [.. Enumerable.Range(0, 30_000).Select(index => (byte)(index * 7 / 5))];
+        volume = Open(volume.Write("SHOW/CMD", program));
+        volume = Open(volume.Write("BIG/DAT", big));
+        FloppyDisk disk = DmkFormat.Read(volume.Write("SMALL/DAT", new byte[300]));
+        volume = Open(DmkFormat.Write(disk));
+
+        Trs80Model3Machine machine = Model3(Trs80Model3Variant.Model3, diskController: true);
+        machine.Drives[0].Insert(disk, "TRSDOS13.dmk", "DMK");
+        Boot(machine, "TRSDOS Ready");
+        Type(machine, "DIR\r");
+        ShowsWithin(machine, "Free Granules", seconds: 10);
+        Text(machine).Should().MatchRegex(@"SHOW/CMD +N\*X0 +256 +1 +1 +1 +30 ")
+            .And.MatchRegex(@"BIG/DAT +N\*X0 +256 +118 +40 +2 +48 ")
+            .And.MatchRegex(@"SMALL/DAT +N\*X0 +256 +2 +1 +1 +44 ")
+            .And.Contain($"{volume.Space?.Free} Free Granules");
+
+        Type(machine, "SHOW\r");
+        ShowsWithin(machine, "WRITTEN HERE", seconds: 10);
+        machine.Run(Trs80Model3Timing.ClockHertz * 4UL);
+        Type(machine, "KILL BIG/DAT\r");
+        ShowsWithin(machine, "Killing BIG/DAT", seconds: 10);
+        machine.Run(Trs80Model3Timing.ClockHertz * 4UL);
+        Type(machine, "CREATE MADE/DAT (REC=100,LRL=0)\r");
+        machine.Run(Trs80Model3Timing.ClockHertz * 12UL);
+        Type(machine, "DUMP ROM/CMD (START=7000,END=8234,TRA=7000)\r");
+        machine.Run(Trs80Model3Timing.ClockHertz * 30UL);
+
+        volume = Open(DmkFormat.Write(disk));
+        VolumeCheck.Check(volume).Should().BeEmpty();
+        volume.List().Select(file => file.Path).Should().NotContain("BIG/DAT");
+        volume.List().Single(file => file.Path == "MADE/DAT").Length.Should().Be(25_600);
+        volume.Read("SHOW/CMD").Should().Equal(program);
+        byte[] dump = volume.Read("ROM/CMD");
+
+        // The date, then 4,661 bytes in blocks of 254, and where they start, in two extents about SMALL/DAT. DUMP has the
+        // directory count more than it writes, which DIR shows too.
+        dump[..5].Should().Equal(0x05, 0x10, (byte)'R', (byte)'O', (byte)'M');
+        dump.AsSpan().LastIndexOf((ReadOnlySpan<byte>)[0x02, 0x02, 0x00, 0x70]).Should().Be(18 + (18 * 258) + 4 + 89);
+        volume.Read("SMALL/DAT").Should().Equal(new byte[300]);
+
+        static IEditableVolume Open(byte[] image) => (IEditableVolume)MediaRecognizer.Read(image, ".dmk")[0].Volumes[0];
+    }
+
     private static Trs80Model3Machine Model3(Trs80Model3Variant variant, bool? diskController = null)
     {
         string roms = Path.Join(AppContext.BaseDirectory, "Inputs", "Trs80");

@@ -2,7 +2,7 @@
 ;; Records and codes that the Macintosh Plus's ROM shares with programs
 ;;
 ;; The File and Device Managers' parameter blocks, as offsets, and the codes the ROM uses, from *Inside Macintosh*,
-;; Volumes III (INSIDEMAC3) and IV (INSIDEMAC4).
+;; Volumes III (INSIDEMAC3) and IV (INSIDEMAC4). The 64K ROM's source uses this file too.
 
 ;; Writes a long, high word first.
 ;; Parameters:
@@ -189,7 +189,8 @@ FILE_OPEN_BIT = 7
     ;; As <MountedVolume::CHANGED>.
     ;; Also: ioVLsMod (INSIDEMAC4)
     CHANGED = 34
-    ;; As <MountedVolume::ATTRIBUTES>, with bit 5 set for the default volume, and <FILES_OPEN_BIT>.
+    ;; As <MountedVolume::ATTRIBUTES>, with <FILES_OPEN_BIT>, and from the 128 KB ROM with bit 5 set for the
+    ;; default volume.
     ;; Also: ioVAtrb (INSIDEMAC4)
     ATTRIBUTES = 38
     ;; As <MountedVolume::ROOT_FILES>, or the entries of the working directory that the call named.
@@ -435,8 +436,8 @@ LEFT_WELL_BIT = 8
 ;; Of <MountedVolume::ATTRIBUTES>, set for a disk that is protected from writing.
 LOCKED_DISK_BIT = 7
 
-;; Of <VolumeParam::ATTRIBUTES>, set when files of the volume are open. Only <OldGetVolumeInformation> has it in
-;; <MountedVolume::ATTRIBUTES>.
+;; Of <VolumeParam::ATTRIBUTES>, set when files of the volume are open. <MountedVolume::ATTRIBUTES> has it only from a
+;; call that tells about the volume without directories: <OldGetVolumeInformation>, and the 64 KB ROM's own.
 FILES_OPEN_BIT = 6
 
 ;; A volume's information on its disk, in block <INFORMATION_BLOCK>, as offsets. The first 64 bytes have what is in

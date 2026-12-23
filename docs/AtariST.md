@@ -14,7 +14,7 @@ the machine was worked out from Atari's documents, and the models that come next
 
 **Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list the **Atari ST**, the **Atari Mega
 ST**, the **Atari STacy**, the **Atari STE** and the **Atari Mega STE**, which start as they are or with a disk image in
-drive A. The desktop app's **Open a Disk or Game** starts an Atari ST with an `.st` or `.msa` disk. A launch
+drive A. The desktop app's **Open a Disk or Game** starts an Atari ST with an `.st`, `.msa` or `.stx` disk. A launch
 configuration has `"machine": "atarist"`, with `"model": "megast"` for the Mega ST, `"stacy"` for the STacy, `"ste"` for
 the STE or `"megaste"` for the Mega STE, and a project's target is `atarist`, `megast`, `stacy`, `atariste` or
 `megaste`, with `68000` as its CPU.
@@ -43,12 +43,13 @@ floppies only, and has nothing that could start an `executable`.
 | `ramKilobytes` | The memory: 512, as in the 520ST, 1024, as in the 1040ST and 1040STE (the default), 2048 or 4096; on the Mega ST, 2048 (the default) or 4096; on the STacy, 1024 (the default), 2048 or 4096; on the Mega STE, 1024, 2048 (the default) or 4096. |
 | `time` | The Mega ST's, STacy's and Mega STE's clock's time to start at, as an ISO 8601 date and time; the host's by default. |
 | `monitor` | `color` (the default), for the low and medium resolutions, or `monochrome`, for the high one. The STacy's own panel is `monochrome`, its default, and `color` puts a color monitor on its port. TOS reads which it is as it starts, so a change restarts the machine. |
-| `disks` | Images for drives A and B: `.st`, `.msa`, `.dmk` or `.imd`. A `null` leaves its drive empty. |
+| `disks` | Images for drives A and B: `.st`, `.msa`, `.stx`, `.dmk` or `.imd`. A `null` leaves its drive empty. |
 | `hardDisks` | Hard disks on the hard disk port, up to eight raw images of their 512-byte blocks (`.img` or `.hda`), by their controllers' numbers from 0. A `null` leaves its number's place empty. Without the option there is one empty place, number 0. |
 | `cartridge` | An image of a cartridge's ROM, up to 128 KB, high byte first. TOS looks for one at `$FA0000` as it starts, so a change asks for a reset. |
 | `executable` | A GEMDOS program (`.prg`, `.app`, `.tos` or `.ttp`), which TOS starts. See [Programs](#programs). |
 | `programFiles` | Files to put on the disk beside the `executable`. |
 | `commandLine` | The `executable`'s command line, up to 125 characters. The debugger sets it as the program starts, so the desktop app doesn't. |
+| `controllers` | Whether game controllers are joysticks; on by default. |
 | `sound` | `speaker` (the default) or `off`. |
 | `bootSeconds` | How long to run before stopping, from the reset entry. Only 0 with an `executable`. When the launch loads a program it is about 5 by default with a disk in drive A, and 60 without, about 15 and 43 on the STE, and 12 and 29 on the Mega STE, or 130 without a disk on TOS 2.05; else 0. |
 | `screen` | With the color monitor, `color` (the default) or a monochrome screen's `white`, `green` or `amber`, which are also the monochrome monitor's. |
@@ -98,7 +99,7 @@ States keyboard's, whatever the host's.
 | Numeric keypad | The keypad, or a joystick. In the desktop app the arrow keys and Ctrl are the joystick too while it is on. |
 | Ctrl+F12, Ctrl+Break | The reset switch |
 
-Help and Undo are on the key bar too. Shift+Insert pastes the clipboard's text, typed on the ST's keyboard.
+In the editor, Help and Undo are on the key bar too. Shift+Insert pastes the clipboard's text, typed on the ST's keyboard.
 
 In the editor, a click on the screen captures the mouse, and Esc lets it go. In the desktop app the pointer over the
 picture moves the ST's. The host's left and right buttons are the mouse's. A step of the mouse is a dot of the ST's
@@ -109,6 +110,10 @@ The key bar's **Joystick** makes the host's keypad a joystick, in port 1, which 
 mouse's, then off. 8, 2, 4 and 6 push it, 7, 9, 1 and 3 diagonally, and 0, 5 or Enter fires. In the desktop app the
 arrow keys push it and Ctrl fires as well, and opening a disk with **Open a Disk or Game** turns it on, so turn it off
 for a program that needs the arrows or Control.
+
+Game controllers are joysticks too, unless `controllers` is false: the first in port 1, the second in port 0, and on the
+STE four more as the joysticks 0 to 3 of its controller ports. The left stick or the d-pad pushes the joystick, and A, B,
+X or Y fires.
 
 ## The blitter
 
@@ -160,8 +165,15 @@ The drives read and save `.st` images, a disk's sectors alone, and `.msa` ones, 
 A changed disk saves to its image. The printer, serial and MIDI ports write what the machine sends to a file, and the
 serial ports and MIDI IN take what the host sends ([Devices](Devices.md)).
 
-Retrocore also lists, copies, changes and deletes the files on such disks and on hard disks' partitions, without the
-machine: in the desktop app's media window, and with `retrocore media` ([Disk and tape images](DiskImages.md)).
+An `.stx` image, which the Pasti tools make of a copy-protected disk, has what the protection looks at: where each
+sector is on its track, ID fields with no data, bits that read at random, sectors that take longer or shorter to read,
+and whole tracks as Read Track gives them. The controller plays all of it, so the disk's own check runs as it is. Such
+a disk saves as `.stx`; saved as another format, it lists what that leaves out. A game can still depend on its TOS,
+model or country: a European one may stop at a black screen where the American TOS sets 60 Hz, and one of 1988 may need
+TOS 1.00.
+
+Retrocore also lists, copies, changes and deletes the files on these disks (an `.stx`'s are only listed and copied) and
+on hard disks' partitions, without the machine: in the desktop app's media window, and with `retrocore media` ([Disk and tape images](DiskImages.md)).
 
 ```text
 > retrocore media mkdir work.st AUTO
@@ -210,7 +222,3 @@ source of Atari's program there,
 [`IntelligentKeyboard.asm`](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), which says how it works,
 what it keeps where in its RAM, and where it differs from Atari's description of its commands. With the boot ROM it
 shows the source of that too, [`BootRom.asm`](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm).
-
-## What is not modeled
-
-- Game controllers as the joysticks.

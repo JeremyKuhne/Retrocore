@@ -27,6 +27,11 @@ internal sealed class QuickPickItem<T>
     internal string? Detail { get; init; }
 
     /// <summary>
+    ///  Gets whether a long <see cref="Detail"/> takes more lines, rather than being cut off.
+    /// </summary>
+    internal bool Wraps { get; init; }
+
+    /// <summary>
     ///  Gets a Codicon shown before the label, or null.
     /// </summary>
     internal string? Icon { get; init; }

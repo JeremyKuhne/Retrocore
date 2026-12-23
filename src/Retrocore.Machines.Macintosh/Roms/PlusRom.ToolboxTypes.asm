@@ -2,7 +2,7 @@
 ;; The Toolbox managers' records in the Macintosh Plus's ROM
 ;;
 ;; The layouts are those of *Inside Macintosh*, Volume III (INSIDEMAC3), and Volume IV (INSIDEMAC4) for what the 128K
-;; ROM added.
+;; ROM added. The 64K ROM's source uses this file too.
 
 ;; A type of resource, 'WDEF': a window's definition procedure, a Pascal function that is called with one of
 ;; <WindowMessage>.
@@ -229,7 +229,7 @@ INACTIVE_CONTROL = 255
     ;; A handle to the characters.
     ;; Also: teTextH (INSIDEMAC3)
     TEXT = 62
-    ;; A word, of which this ROM uses only <SCROLLS_BIT> in the high byte.
+    ;; A word, of which the 128 KB ROM uses only <SCROLLS_BIT> in the high byte, and the 64 KB ROM nothing.
     ;; Also: recalBack (INSIDEMAC3)
     RECALCULATE = 66
     ;; Not used: a word.

@@ -72,7 +72,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Apple IIgs | Serial ports | `serial1`, `serial2` | What the printer port and the modem port send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**. See [AppleIIgs.md](AppleIIgs.md). |
 | Lisa | Floppy and ProFile | `floppy`, `profile` | The Sony drive takes DiskCopy 4.2 `.image` or `.dc42` disks; the ProFile takes raw `.image` blocks or DiskCopy `.dc42` images. Both save to their images ([Lisa.md](Lisa.md)). |
 | Lisa | Serial ports | `serialA`, `serialB` | What the Z8530's channels send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**, at the rate its transmitter is set to, while its receiver is on; see [Lisa.md](Lisa.md). |
-| Atari ST | Floppy drives | `disk0`, `disk1` | Drives A and B: `.st` and `.msa` images, on the Mega STE high-density ones too, and DMK and IMD, saved to their images ([AtariST.md](AtariST.md)). |
+| Atari ST | Floppy drives | `disk0`, `disk1` | Drives A and B: `.st` and `.msa` images, on the Mega STE high-density ones too, `.stx` images of protected disks, and DMK and IMD, saved to their images ([AtariST.md](AtariST.md)). |
 | Atari ST, Mega ST, STacy, STE, Mega STE | Cartridge port | `cartridge` | A `.bin`, `.img` or `.rom` image of up to 128 KB; a change asks for a reset ([CartridgeSlots.md](CartridgeSlots.md)). |
 | Atari ST | Printer, serial and MIDI ports | `printer`, `serial`, `midi` | What each port sends, to a file; the serial port and MIDI IN take what the host **sends**. |
 | Atari Mega STE | Two more serial ports | `modem2`, `serial2` | What the Z8530's channels send, as the `serial` port's; each takes what the host **sends**. |
@@ -470,8 +470,8 @@ DMK and JV3, and for an image changed since the disk matched it, whose changes c
 
 A launch's `recoveryId` (letters, digits, `-` and `_`) names the machine's recovery journal, in local data under
 `Recovery\<recoveryId>\`: every 30 seconds, and as the machine stops or another launch replaces it, each changed disk
-that came from an image, in a drive or ejected by the machine, is kept there as a lossless snapshot (WOZ2, 2MG or
-DMK; a tape as CAS, TAP or its half cycles), with its image and the revision of the image it was read from. The next launch with the same `recoveryId` puts
+that came from an image, in a drive or ejected by the machine, is kept there as a lossless snapshot (WOZ2, 2MG,
+DMK or STX; a tape as CAS, TAP or its half cycles), with its image and the revision of the image it was read from. The next launch with the same `recoveryId` puts
 each one back where it was, after the launch and its `machineState` have set the machine up, still changed against
 its image (and stale or a conflict as the image is now), so a stop or relaunch loses no changes. A disk saved or let
 go leaves the journal; one that cannot go back, as when its drive is gone, stays in it, and the Debug Console says so.
@@ -632,7 +632,7 @@ to follow the setting) and the history's id. `retro/mediaHistory` (and the langu
 - `{ id }`: the drive's disk's versions, newest first, as `{ history, enabled, own, versions, unreadable, size, total }`,
   each version `{ id, when, why, machine, drive, disk, writeProtected, length, pinned, label, image, differences,
   missing }`, where `differences` is what changed since the version before (`{ unit, count, summary }`, by `track` for
-  WOZ and DMK, `block` for 2MG, `byte` for anything else), `size` the bytes this disk's history takes and `total`
+  WOZ, DMK and STX, `block` for 2MG, `byte` for anything else), `size` the bytes this disk's history takes and `total`
   `{ bytes, target, over }` for the whole history;
 - `{ id, compare: { version, with } }`, `with` being `disk`, `previous` or another version's id: `{ title, text,
   differences }`, the text a document listing each track or block that differs;
@@ -753,7 +753,7 @@ opens in its place when no library has an image) or record to a new tape in an e
 toggle, which shows the lock as it is ("Write-Protected (Click to Allow Writes)"), **Save** for a changed disk, and
 eject. Its menu has **Save**, **Save As...**, **Insert...**, **Eject**, and **Lock** or **Unlock**. Save writes the
 disk's own image at once and says so in the status bar for five seconds, and asks only when something is off: a format
-that cannot hold all of the disk lists what it would lose and offers **Save as WOZ...** (DMK, 2MG) or **Save Anyway**;
+that cannot hold all of the disk lists what it would lose and offers **Save as WOZ...** (DMK, 2MG, STX) or **Save Anyway**;
 an image changed on disk since the disk was read says when, and offers **Save As...**, the default, or **Overwrite**,
 keeping the file's changes as a backup (the row's button says it will ask); a read-only file offers **Save As...** or
 **Make Writable and Save**; an image in the cache or a read-only library, an image that can only be read, or a disk a

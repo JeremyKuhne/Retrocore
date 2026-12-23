@@ -70,7 +70,7 @@ public class MediaCommandTests
         lines[2].Should().Be($"  1  {new string('.', 21)}");
         lines[2 + 17].Should().Be($" 18  {new string('D', 19)}");
         lines[^1].Should().Be($" 35  {new string('.', 17)}");
-        Run(1, "map", Write("work.pdd", MediaExplorerFixtures.Portable())).Should().Contain("no map");
+        Run(1, "map", Write("work.img", MacVolumeTests.Mfs())).Should().Contain("no map");
     }
 
     /// <summary>
@@ -92,7 +92,7 @@ public class MediaCommandTests
         File.ReadAllBytes(disk).Should().Equal(damaged);
         Run(0, "repair", disk, "1").Should().Contain("Repaired: Mark What No File Has as Free.").And.Contain("each sector has one use");
         File.ReadAllBytes(disk).Should().Equal(before);
-        Run(0, "check", Write("work.pdd", MediaExplorerFixtures.Portable())).Should().Contain("not checked");
+        Run(0, "check", Write("work.img", MacVolumeTests.Mfs())).Should().Contain("not checked");
         Run(1, "repair", Write("other.dsk", MediaVolumeTests.Dos()), "1").Should().Contain("none of the 0");
         Run(2, "check", disk, "--all");
     }
@@ -365,7 +365,7 @@ public class MediaCommandTests
         Run(1, "rm", disk, "MAZE").Should().Contain("read-only");
         File.SetAttributes(disk, FileAttributes.Normal);
 
-        string other = Write("other.pdd", MediaExplorerFixtures.Portable());
+        string other = Write("other.img", MacVolumeTests.Mfs());
         Run(1, "rm", other, "ANY").Should().Contain("does not change");
         Run(1, "mkdir", disk, "GAMES").Should().Contain("DOS 3.3 volume has no directories");
     }

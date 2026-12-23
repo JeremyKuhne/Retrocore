@@ -5,6 +5,7 @@
 using System.Text;
 using Retrocore.Machines.Trs80Model100;
 using Retrocore.Media.Tpdd;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -114,6 +115,51 @@ public sealed class Trs80Model100TpddTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    /// <summary>
+    ///  TS-DOS lists a disk whose files Retrocore wrote and loads one, on both drives, and its own save beside them is one
+    ///  that Retrocore reads.
+    /// </summary>
+    /// <param name="kind">The kind of disk.</param>
+    /// <param name="extension">Its image's extension.</param>
+    [TestMethod]
+    [DataRow("tpdd", ".pdd1")]
+    [DataRow("tpdd2", ".pdd2")]
+    public void TsDosUsesADiskMadeHere(string kind, string extension)
+    {
+        Trs80Model100Machine machine = InstallTsDos();
+        MakeTextFile(machine);
+        string text = string.Concat(Enumerable.Range(0, 60).Select(line => $"LINE {line} OF THE FILE FROM HERE\r\n"));
+        byte[] image = NewImage.Create(NewImage.Kinds.Single(each => each.Id == kind), extension);
+        image = Volume(image).Write("OLD.DO", new byte[3000]);
+        image = Volume(image).Write("HERE.DO", Encoding.ASCII.GetBytes(text));
+        image = Volume(image).Delete("OLD.DO");
+        TpddDisk disk = TpddDisk.Load(image);
+        machine.Bus.Serial.DiskDrive.Insert(disk, "work");
+        RunTsDos(machine);
+        string listed = Press(machine, F4);
+        listed.Should().Contain("HERE  .DO", listed);
+        Press(machine, F1);
+        string loaded = Press(machine, '\r');
+        machine.RunSeconds(10);
+        string ram = Press(machine, F4);
+        ram.Should().Contain("HERE  .DO", loaded + ram).And.Contain("TEST  .DO", ram);
+        byte[] memory = [.. Enumerable.Range(0x8000, 0x8000).Select(address => machine.Bus.Peek((ushort)address))];
+        memory.AsSpan().IndexOf(Encoding.ASCII.GetBytes(text)).Should().BePositive("the whole file is in memory");
+
+        // The first of the files in memory, which its cursor is on, is the machine's own.
+        disk.IsDirty.Should().BeFalse();
+        Press(machine, F1);
+        string screen = Press(machine, '\r');
+        machine.RunSeconds(10);
+        IEditableVolume saved = Volume(disk.ToImage());
+        saved.List().Select(file => file.Path).Should().Equal(["HERE  .DO", "TEST  .DO"], screen);
+        VolumeCheck.Check(saved).Should().BeEmpty();
+        saved.Read("HERE.DO").Should().Equal(Encoding.ASCII.GetBytes(text));
+        saved.Read("TEST.DO").Should().Equal("HELLO, DISK\r\n"u8.ToArray());
+    }
+
+    private static IEditableVolume Volume(byte[] image) => (IEditableVolume)MediaRecognizer.Read(image)[0].Volumes[0];
 
     private static string Screen(Trs80Model100Machine machine) => string.Join('\n', machine.ScreenText());
 

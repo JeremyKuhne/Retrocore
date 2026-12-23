@@ -10,6 +10,7 @@ using Retrocore.Media.Commodore;
 using Retrocore.Media.Fat;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Ti99;
+using Retrocore.Media.Tpdd;
 using Retrocore.Media.Trs80;
 
 namespace Retrocore.Media.Volumes;
@@ -62,6 +63,8 @@ public static class NewImage
         new("adam", "Adam EOS", [".dsk", ".ddp"], LongestName: 11, Boots: false),
         new("ti99", "TI-99/4A", [".dsk"], LongestName: Ti99File.NameLength, Boots: false),
         new("ti99-double", "TI-99/4A (double-sided)", [".dsk"], LongestName: Ti99File.NameLength, Boots: false),
+        new("tpdd", "Portable Disk Drive", [".pdd1"], Boots: false),
+        new("tpdd2", "Portable Disk Drive 2", [".pdd2"], Boots: false),
         new("alto", "Alto", [".dsk", ".dsk44"], Boots: false),
         new("atarist", "Atari ST (720K)", s_atariSt, Boots: false),
         new("atarist-360", "Atari ST (360K)", s_atariSt, Boots: false),
@@ -110,6 +113,7 @@ public static class NewImage
                     "acorn" => "The BBC Micro has its DFS in ROM, so its disks need no system.",
                     "adam" => "The Adam has EOS in ROM, so its disks and data packs need no system.",
                     "ti99" or "ti99-double" => "The TI-99/4A has the disk's software in the controller card's ROM, so its disks need no system.",
+                    "tpdd" or "tpdd2" => "The Model 100 has its system in ROM, so its disks need none.",
                     "alto" => "The Alto's system is installed for the pack it is on, so a startable pack is a copy of one, less its files.",
                     "atarist-hd" => "A hard disk starts an Atari ST once Atari's HINSTALL.PRG has put its driver on it.",
                     _ when kind.Id.StartsWith("atarist", StringComparison.Ordinal) =>
@@ -143,6 +147,8 @@ public static class NewImage
             "adam" => EosVolumes.Create(label, isPack: extension == ".ddp"),
             "ti99" => Ti99Volumes.Create(label, sides: 1),
             "ti99-double" => Ti99Volumes.Create(label, sides: 2),
+            "tpdd" => TpddVolumes.Create(TpddModel.Tpdd1),
+            "tpdd2" => TpddVolumes.Create(TpddModel.Tpdd2),
             "alto" => AltoFileSystem.Format(extension == ".dsk44" ? AltoPages.Model44Cylinders : AltoPages.Model31Cylinders),
             "atarist" => AtariSt(sides: 2, sectorsPerTrack: 9, extension),
             "atarist-360" => AtariSt(sides: 1, sectorsPerTrack: 9, extension),

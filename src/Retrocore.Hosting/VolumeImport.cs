@@ -329,7 +329,7 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             _problems.Add(new(from, less, Copied: true));
         }
 
-        Placed(before ?? name, editor.Volume is ITapeVolume ? path : place.Name, path);
+        Placed(before ?? name, editor.Volume is ITapeVolume ? path : place.Name, path, directory);
         Copies++;
         return true;
     }
@@ -345,13 +345,13 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         if (Place(from, name, directory, isDirectory: true) is not { } place) { return null; }
         string path = Joined(directory, place.Name);
         if (!place.Replaces) { editor.Change(volume => ((IDirectoryVolume)volume).MakeDirectory(path)); }
-        Placed(name, place.Name, path);
+        Placed(name, place.Name, path, directory);
         return path;
     }
 
-    private void Placed(string name, string given, string path)
+    private void Placed(string name, string given, string path, string directory)
     {
-        _written.Add(path);
+        _written.Add(At(path, directory)?.Path ?? path);
         if (!string.Equals(name, given, StringComparison.OrdinalIgnoreCase)) { _renamed.Add((name, path)); }
     }
 
@@ -432,10 +432,9 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         {
             string fitted = editor.Volume.FitName(name, number);
             string path = Joined(directory, fitted);
-            string listed = editor.Volume.Listed(path);
-            MediaFile? there = editor.Volume.List(directory).FirstOrDefault(file => IsAt(file, listed) || IsAt(file, path));
+            MediaFile? there = At(path, directory);
             if (there is null) { return (fitted, false); }
-            if (_written.Contains(path)) { continue; }
+            if (_written.Contains(there.Path)) { continue; }
             if (isDirectory && there.IsDirectory) { return (fitted, true); }
 
             // Asked once for a file: a number that is taken too means the next.
@@ -453,6 +452,17 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
                     return null;
             }
         }
+    }
+
+    // What a path finds, as the volume does: the file listed by it, in the same case first, or else
+    // by the form that the system gives it.
+    private MediaFile? At(string path, string directory)
+    {
+        IReadOnlyList<MediaFile> files = editor.Volume.List(directory);
+        string listed = editor.Volume.Listed(path);
+        return files.FirstOrDefault(file => file.Path == path)
+            ?? files.FirstOrDefault(file => IsAt(file, path))
+            ?? files.FirstOrDefault(file => IsAt(file, listed));
     }
 
     private static bool IsAt(MediaFile file, string path) => string.Equals(file.Path, path, StringComparison.OrdinalIgnoreCase);

@@ -27,14 +27,29 @@ internal static class TpddVolumes
     /// <returns>The volumes: one, or two for the Portable Disk Drive 2, whose banks share the disk's sectors.</returns>
     internal static IReadOnlyList<IMediaVolume> Read(ReadOnlySpan<byte> image)
     {
-        TpddDirectory directory = new(TpddDisk.Load(image));
+        byte[] disk = image.ToArray();
+        TpddDirectory directory = new(TpddDisk.Load(disk));
         List<IMediaVolume> volumes = [];
         for (int bank = 0; bank < directory.Banks; bank++)
         {
             FlatVolume volume = new(
                 "Portable Disk Drive",
                 directory.Banks == 1 ? "" : $"Bank {bank}",
-                new(directory.FreeSectors(bank), directory.Disk.SectorCount - directory.Banks, TpddDisk.SectorSize, "sectors"));
+                directory.IsFormatted
+                    ? new(directory.Room(), directory.Disk.SectorCount - directory.Banks, TpddDisk.SectorSize, "sectors")
+                    : null)
+            {
+                Listing = TpddFiles.Padded
+            };
+
+            volumes.Add(new TpddFiles(volume, disk, bank));
+
+            // What is in the directory's place on a disk written by sector, as some programs' own are, is no list of files.
+            if (!directory.IsFormatted)
+            {
+                volume.Report("The disk has no directory. It was not formatted for files, or was written by sector.");
+                continue;
+            }
 
             foreach ((TpddEntry entry, byte[] contents) in directory.Files(bank))
             {
@@ -52,12 +67,17 @@ internal static class TpddVolumes
                     // The Model 100 pads a name to six characters before its extension.
                     Unpadded(entry.Text));
             }
-
-            volumes.Add(volume);
         }
 
         return volumes;
     }
+
+    /// <summary>
+    ///  Makes a new disk.
+    /// </summary>
+    /// <param name="model">The drive it is for.</param>
+    /// <returns>The image.</returns>
+    internal static byte[] Create(TpddModel model) => TpddDisk.Create(model).ToImage();
 
     private static string Unpadded(string name)
     {

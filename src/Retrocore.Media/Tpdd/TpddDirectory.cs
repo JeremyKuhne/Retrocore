@@ -40,7 +40,7 @@ namespace Retrocore.Media.Tpdd;
 ///   than written through.
 ///  </para>
 /// </remarks>
-public sealed class TpddDirectory : TpddVolume
+public sealed partial class TpddDirectory : TpddVolume
 {
     /// <summary>
     ///  The offset of the space management table in a directory's sector.
@@ -460,7 +460,11 @@ public sealed class TpddDirectory : TpddVolume
     {
         // Append counts the free sectors before it takes any.
         int sector = DirectorySectors;
-        while (sector < _disk.SectorCount && IsUsed(sector)) { sector++; }
+        while (sector < _disk.SectorCount && (IsUsed(sector) || _kept.Contains(sector)))
+        {
+            sector++;
+        }
+
         if (sector >= _disk.SectorCount) { throw new InvalidOperationException("The disk has no free sector."); }
         SetUsed(sector, used: true);
         SetNext(sector, EndOfChain);

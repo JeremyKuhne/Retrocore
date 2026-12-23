@@ -99,6 +99,7 @@ They change the files of these systems, and take `--volume` as `ls` does:
 | Atari DOS 2.0 and 2.5 | ATR, XFD |
 | Adam EOS, on 160K disks and Data Packs | DSK, DDP |
 | TI-99/4A | DSK, DMK, IMD, JV3 |
+| Portable Disk Drive and Portable Disk Drive 2, each bank a volume | PDD1, PDD2 |
 | Altair (8-inch) CP/M | Raw sectors |
 | Kaypro II and 4 CP/M | Raw sectors, DMK, IMD |
 | 8-inch CP/M in IBM's 3740 format, such as the IMSAI's | Raw sectors, DMK, IMD |
@@ -180,6 +181,12 @@ to a new file.
   before each one of a `VAR` file; `--text` makes them of [text](#text-and-basic). A `.tfi` file, as the
   [copies](#copies) are, says its type and lock itself, and its name unless the file was renamed. The address that `ls`
   shows for a program in machine code is in its contents, so `--address` is refused.
+- On a Portable Disk Drive's disk a name is up to 24 characters. The Model 100's own have up to 6, a period and an
+  extension of 2, and its DOSes put spaces before the period: `NOTE.DO` is written as `NOTE  .DO`, in capitals, and
+  either form finds it. A bank has up to 40 files of up to 65,534 bytes. The extension is the file's type and a program
+  has its addresses in its contents, so `--type` and `--address` are refused, and there are no locks. The two banks of
+  a Portable Disk Drive 2's disk share its room. A disk without a directory, as one that a program wrote by sector can
+  be, is not changed. While a file's sectors cannot all be found, no other is written.
 - On an Alto pack a name is up to 38 letters, digits and `+ - . ! $`, without the period that ends every name on the
   pack, and there are no types, addresses or locks. A replaced file keeps its place, as programs keep the addresses of
   files as hints, and the pack's boot sector changes with the file it starts, which is not deleted. A new or replaced
@@ -295,6 +302,7 @@ format. `media new` alone lists the kinds:
 | `atari-double` | Atari DOS 2.0D, 180K | ATR | | Yes |
 | `adam` | Adam EOS, a 160K disk or a 256K Data Pack | DSK, DDP | 11 characters | |
 | `ti99`, `ti99-double` | TI-99/4A, 90K on one side or 180K on two | DSK | 10 characters | |
+| `tpdd`, `tpdd2` | Portable Disk Drive, 100K, or Portable Disk Drive 2, 200K | PDD1, or PDD2 | | |
 | `alto` | Xerox Alto, Diablo 31 or 44 | DSK, DSK44 | | |
 | `atarist`, `atarist-360`, `atarist-1440` | Atari ST, 720K, or 360K on one side, or the Mega STE's 1440K | ST, MSA, DMK, IMD | | |
 | `atarist-hd` | Atari ST hard disk, 1024K to 262,144K, with partitions | IMG | | |
@@ -502,14 +510,14 @@ change to undo and is not saved until you save it. There are three:
 
 - **Give a file its own copy** of the sectors that it shares. Both files then read as they did, but the shared part can
   belong to only one of them, so look at both. An Apple Pascal disk whose files overlap is not repaired.
-- **Mark what files have as in use**, on DOS, ProDOS, SOS, Commodore and Atari disks and the TRS-80's systems, so that
-  no new file is written over them.
+- **Mark what files have as in use**, on DOS, ProDOS, SOS, Commodore, Atari, TI-99/4A and Portable Disk Drive disks and
+  the TRS-80's systems, so that no new file is written over them.
 - **Mark what no file has as free**, on those and RS-DOS. It is not offered while anything else is wrong, or while a
-  DOS, ProDOS, SOS, Commodore or Atari file's sectors are not just as many as the directory counts for it, as what a
-  file lost can be there. For the same reason, look at the files that another repair was for before you mark anything
-  free. Some programs keep data on a disk without a file, so a disk that never lost anything can show this too: leave
-  such a disk as it is. A place that an LDOS disk was formatted without is not counted, nor is anything on a TRSDOS 1.3
-  disk that starts the machine, whose system is in no file.
+  DOS, ProDOS, SOS, Commodore, Atari or Portable Disk Drive file's sectors are not just as many as the directory counts
+  for it, as what a file lost can be there. For the same reason, look at the files that another repair was for before
+  you mark anything free. Some programs keep data on a disk without a file, so a disk that never lost anything can show
+  this too: leave such a disk as it is. A place that an LDOS disk was formatted without is not counted, nor is anything
+  on a TRSDOS 1.3 disk that starts the machine, whose system is in no file.
 
 ```text
 > retrocore media check work.dsk
@@ -541,12 +549,12 @@ What deleting leaves differs, so this works on:
   only those of one directory entry are listed, unless what is left makes up just one file.
 
 Other systems' disks are not searched, and some have nothing left to go by: Disk BASIC on a Color Computer clears the
-list of a deleted file's granules, TRSDOS 1.3 clears its whole entry, and Apple Pascal and Acorn's DFS close up their
-directories. An empty file is not listed. A file can also have a doubt, which is shown with it: another deleted file had
-some of the same sectors, so one was written over the other; a CP/M file may have gone on past what is left, or its
-entries may be from two files with its name; or a file's list of blocks on a large ProDOS volume can be read in two
-ways, as ProDOS exchanges the halves of a deleted file's list and SOS does not. Look at such a file before you rely on
-it.
+list of a deleted file's granules, TRSDOS 1.3 clears its whole entry, and Apple Pascal, Acorn's DFS and the Portable
+Disk Drive close up their directories. An empty file is not listed. A file can also have a doubt, which is shown with
+it: another deleted file had some of the same sectors, so one was written over the other; a CP/M file may have gone on
+past what is left, or its entries may be from two files with its name; or a file's list of blocks on a large ProDOS
+volume can be read in two ways, as ProDOS exchanges the halves of a deleted file's list and SOS does not. Look at such
+a file before you rely on it.
 
 ```text
 > retrocore media deleted silentype.dsk
@@ -602,7 +610,7 @@ only first   NOTES  T, 600 bytes.
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG |
 | CP/M of the Altair's and the standard (IBM 3740) 8-inch disks, the Kaypro II and 4 and the TRS-80 Model 4 | The 8-inch disks' and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk and A2R |
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, SCSI disks' blocks |
-| Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |
+| Portable Disk Drive, each bank a volume | PDD1, PDD2: images of the 100K and 200K drives' sectors, with their ID sections |
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
 | Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, STX, DMK, IMD, a hard disk's blocks |
 | [Tapes](#tapes) of the TRS-80 Model I, III and 4 | CAS; WAV, which is only read |
@@ -705,7 +713,7 @@ systems:
 | TI-99/4A | ASCII, a record of a `DIS/VAR 80` or `DIS/VAR 254` file for each line | TI BASIC, or TI Extended BASIC |
 | Xerox Alto | ASCII | Text |
 | Atari ST | ASCII, with a carriage return and a line feed after each line | Text |
-| Model 100 tape | ASCII, with a carriage return and a line feed after each line, in a `.DO` file | Model 100 BASIC, in a `.BA` file |
+| Model 100 tape, Portable Disk Drive | ASCII, with a carriage return and a line feed after each line, in a `.DO` file | Model 100 BASIC, in a `.BA` file |
 
 - A listing is in the first BASIC in the table, unless its first line or name, as in `sums.integer.bas`, says another. A
   program for DOS, ProDOS, SOS, a Commodore, an Acorn, an Adam or a TI-99/4A loses the `.bas` from its name, and the

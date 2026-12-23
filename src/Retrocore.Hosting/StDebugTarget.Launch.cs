@@ -131,6 +131,10 @@ internal sealed partial class StDebugTarget
     ///   starts with the boot ROM when <c>roms</c> is <c>sdk</c> or there are no dumps, unless it has an
     ///   <c>executable</c> to run.
     ///  </para>
+    ///  <para>
+    ///   Game controllers are the joysticks unless <c>controllers</c> is false: the first in port 1, the second in port
+    ///   0, and on the STE four more on its controller ports.
+    ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
     /// <returns>The target, stopped where the 68000's reset exception enters the ROM.</returns>
@@ -192,6 +196,9 @@ internal sealed partial class StDebugTarget
         machine.Bus.CartridgePort.AcknowledgeReset();
         machine.Step();
         target.ToBoundary();
+
+        // After every step that can refuse the launch, as nothing disposes a target whose launch throws.
+        if (args.Bool("controllers") ?? true) { target.ReadControllers(); }
         return target;
     }
 

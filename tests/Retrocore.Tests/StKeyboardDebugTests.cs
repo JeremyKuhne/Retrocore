@@ -39,6 +39,7 @@ public sealed class StKeyboardDebugTests
             {
                 ["machine"] = "atarist",
                 ["romDirectory"] = folder,
+                ["controllers"] = false,
                 ["sound"] = "off",
                 ["stopOnEntry"] = true
             });
@@ -109,6 +110,7 @@ public sealed class StKeyboardDebugTests
             {
                 ["machine"] = "atarist",
                 ["romDirectory"] = folder,
+                ["controllers"] = false,
                 ["sdkRoms"] = roms,
                 ["sound"] = "off",
                 ["stopOnEntry"] = true
@@ -215,7 +217,13 @@ public sealed class StKeyboardDebugTests
     private static StDebugTarget Dividing(string folder)
     {
         const uint Program = 0x1_0000;
-        StDebugTarget target = StDebugTarget.Launch(new() { ["romDirectory"] = folder, ["sound"] = "off" });
+        StDebugTarget target = StDebugTarget.Launch(new()
+        {
+            ["romDirectory"] = folder,
+            ["controllers"] = false,
+            ["sound"] = "off"
+        });
+
         target.Load((int)Program, [0x20, 0x3C, 0xFF, 0xFE, 0x00, 0x00, 0x80, 0xC1, 0x60, 0xF6]);
         M68000Registers registers = target.Machine.Processor.Registers;
         registers.D1 = 0xFFFF;

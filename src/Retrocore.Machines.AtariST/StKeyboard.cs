@@ -91,6 +91,10 @@ public sealed class StKeyboard
     private int _mouseY;
     private int _mouseCycles;
 
+    // The mouse and the joysticks share pins, and are moved by the machine's thread, the display's and the one that reads
+    // game controllers. Each change is made under the lock; reads take the values as they stand.
+    private readonly Lock _switches = new();
+
     // Where each wheel of the mouse is, in quarters of a turn.
     private int _wheelX;
     private int _wheelY;
@@ -137,8 +141,11 @@ public sealed class StKeyboard
         get => _joystick0;
         set
         {
-            _joystick0 = value;
-            MovePins();
+            lock (_switches)
+            {
+                _joystick0 = value;
+                MovePins();
+            }
         }
     }
 
@@ -150,8 +157,11 @@ public sealed class StKeyboard
         get => _joystick1;
         set
         {
-            _joystick1 = value;
-            MovePins();
+            lock (_switches)
+            {
+                _joystick1 = value;
+                MovePins();
+            }
         }
     }
 
@@ -238,8 +248,11 @@ public sealed class StKeyboard
     /// <param name="y">The steps down, or up if negative.</param>
     public void MoveMouse(int x, int y)
     {
-        _mouseX += x;
-        _mouseY += y;
+        lock (_switches)
+        {
+            _mouseX += x;
+            _mouseY += y;
+        }
     }
 
     /// <summary>
@@ -264,9 +277,12 @@ public sealed class StKeyboard
     /// <param name="right">Whether the right one is.</param>
     public void SetMouseButtons(bool left, bool right)
     {
-        _leftButton = left;
-        _rightButton = right;
-        MovePins();
+        lock (_switches)
+        {
+            _leftButton = left;
+            _rightButton = right;
+            MovePins();
+        }
     }
 
     /// <summary>
@@ -287,13 +303,16 @@ public sealed class StKeyboard
     private void StepMouse()
     {
         _mouseCycles = 0;
-        int x = Math.Sign(_mouseX);
-        int y = Math.Sign(_mouseY);
-        _mouseX -= x;
-        _mouseY -= y;
-        _wheelX = (_wheelX + x) & 3;
-        _wheelY = (_wheelY + y) & 3;
-        MovePins();
+        lock (_switches)
+        {
+            int x = Math.Sign(_mouseX);
+            int y = Math.Sign(_mouseY);
+            _mouseX -= x;
+            _mouseY -= y;
+            _wheelX = (_wheelX + x) & 3;
+            _wheelY = (_wheelY + y) & 3;
+            MovePins();
+        }
     }
 
     private void StepTyping()
@@ -318,6 +337,7 @@ public sealed class StKeyboard
         _typingCycles = HoldCycles;
     }
 
+    // Sets the pins from the switches, inside _switches' lock but for the constructor's call.
     private void MovePins()
     {
         _pins.MousePort = _joystick0

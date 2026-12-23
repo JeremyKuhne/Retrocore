@@ -140,5 +140,10 @@ public sealed class StBootRomSourceTests
         }
     }
 
-    private static JsonObject Arguments() => new() { ["roms"] = "sdk", ["sound"] = "off" };
+    private static JsonObject Arguments() => new()
+    {
+        ["roms"] = "sdk",
+        ["sound"] = "off",
+        ["controllers"] = false
+    };
 }

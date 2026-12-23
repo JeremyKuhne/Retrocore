@@ -208,7 +208,19 @@ internal sealed class MainWindow : Window
         Grid.SetColumnSpan(_crashZoom, 3);
         Grid.SetColumn(_pane, 0);
         Grid.SetColumn(_splitter, 1);
-        _offZoom.Child = _off;
+
+        // On a card of the theme's own, as the last picture behind it is dark in either theme.
+        Border off = new()
+        {
+            Margin = new Thickness(16),
+            Padding = new Thickness(20, 16),
+            CornerRadius = new CornerRadius(6),
+            BorderThickness = new Thickness(1),
+            Child = _off,
+        };
+
+        _offZoom.Child = off.Themed(Border.BackgroundProperty, Palette.Widget).Themed(Border.BorderBrushProperty, Palette.WidgetBorder);
+
         _body.Children.AddRange([_screen, _offZoom, _crashZoom, _pane, _splitter]);
         BuildOff();
         BuildCrash();
@@ -303,7 +315,12 @@ internal sealed class MainWindow : Window
             RoutingStrategies.Tunnel,
             handledEventsToo: true);
 
-        session.Switched += (_, _) => Notification.ClearForSwitch(_notifications, session.Id);
+        session.Switched += (_, _) =>
+        {
+            Notification.ClearForSwitch(_notifications, session.Id);
+            _screen.ForgetPicture();
+        };
+
         session.Changed += (_, _) =>
         {
             UpdateTitle();
@@ -463,7 +480,9 @@ internal sealed class MainWindow : Window
     internal int UseJoystick()
     {
         MachineHost host = _session.Host;
-        if (!host.HasKeyJoystick) { return 0; }
+
+        // Most programs for a Color Computer, a Dragon or a BBC Micro read the arrows as keys.
+        if (!host.HasKeyJoystick || host.KeyMapName is "bbc" or "coco" or "dragon") { return 0; }
         _screen.JoystickPort = FirstPort(host);
         _joystickFor = _session.Id;
         _keysFor = null;
@@ -471,8 +490,8 @@ internal sealed class MainWindow : Window
         return _screen.JoystickPort;
     }
 
-    // The port most games read: the 64's second, which the keyboard does not share lines with, and the others' first.
-    private static int FirstPort(MachineHost host) => host.KeyMapName == "c64" ? 2 : 1;
+    // The port most games read: the 64's and 128's second, which the keyboard does not share lines with, and the others' first.
+    private static int FirstPort(MachineHost host) => host.KeyMapName is "c64" or "c128" ? 2 : 1;
 
     /// <summary>
     ///  Gets the drives in the activity bar, for the tour.
@@ -659,7 +678,7 @@ internal sealed class MainWindow : Window
         _settings.Save();
     }
 
-    private void UpdateTitle() => Title = $"Retrocore Desktop · {_session.Host.Name}";
+    private void UpdateTitle() => Title = $"Retrocore Desktop · {_session.Name}";
 
     private void SetPaneOpen(bool open)
     {
@@ -920,11 +939,144 @@ internal sealed class MainWindow : Window
                 Children =
                 {
                     new ViewSection("Appearance", appearance),
+                    new ViewSection("Sound and Controllers", InputSettings()),
                     new ViewSection("Media", MediaSettings()) { IsVisible = _session.KeepsMachines },
+                    new ViewSection("Folders", FolderSettings()) { IsVisible = _session.KeepsMachines },
                 }
             },
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
         };
+    }
+
+    // How loud every machine is, which the status bar's volume is too, and whether they read game controllers.
+    private StackPanel InputSettings()
+    {
+        StackPanel input = new() { Margin = new Thickness(0, 2, 0, 8) };
+        TextBlock percent = new TextBlock
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            FontSize = 13,
+            MinWidth = 40,
+            Margin = new Thickness(6, 0, 0, 0),
+        }.Themed(TextBlock.ForegroundProperty, Palette.Text);
+
+        Slider volume = new()
+        {
+            Maximum = 100,
+            Value = _settings.Volume,
+            TickFrequency = 1,
+            IsSnapToTickEnabled = true,
+            Width = Options.Width,
+            MinHeight = 0,
+        };
+
+        AutomationProperties.SetName(volume, "Volume");
+        percent.Text = $"{_settings.Volume}%";
+        volume.ValueChanged += (_, _) =>
+        {
+            percent.Text = $"{(int)volume.Value}%";
+            if ((int)volume.Value != _settings.Volume) { _controls.SetVolume((int)volume.Value); }
+        };
+
+        // The status bar's changes it too.
+        _settings.VolumeChanged += (_, _) => volume.Value = _settings.Volume;
+        input.Children.Add(Options.Row(
+            "Volume",
+            new StackPanel { Orientation = Orientation.Horizontal, Children = { volume, percent } },
+            "How loud every machine is"));
+
+        ComboBox controllers = Options.Choice(["On", "Off"], _settings.Controllers ? 0 : 1);
+        controllers.SelectionChanged += (_, _) =>
+        {
+            _settings.Controllers = controllers.SelectedIndex == 0;
+            _settings.Save();
+        };
+
+        input.Children.Add(Options.Row(
+            "Controllers",
+            controllers,
+            "Game controllers are the machine's joysticks. A change applies the next time a machine starts."));
+
+        return input;
+    }
+
+    // Where the machines are kept, and the folders the ROM files the SDK can't build come from.
+    private StackPanel FolderSettings()
+    {
+        StackPanel folders = new() { Margin = new Thickness(0, 2, 0, 8) };
+        Show();
+
+        // Again each time the settings are shown, as New Machine can add a folder too.
+        folders.AttachedToVisualTree += (_, _) => Show();
+        return folders;
+
+        void Show()
+        {
+            folders.Children.Clear();
+            FlatButton open = FlatButton.Text("Open", primary: false, $"Open {_session.DataFolder}");
+            open.MinWidth = 0;
+            open.Focusable = true;
+            open.Click += (_, _) => _ = OpenFolder(_session.DataFolder);
+            folders.Children.Add(Options.Row("Machines", open));
+            folders.Children.Add(Folder(_session.DataFolder));
+
+            FlatButton add = FlatButton.Text("Add Folder...", primary: false, "Add a folder of ROM files, for the machines that need them");
+            add.MinWidth = 0;
+            add.Focusable = true;
+            add.Click += async (_, _) =>
+            {
+                if (await _machinePane.AddRomFolder()) { Show(); }
+            };
+
+            folders.Children.Add(Options.Row("ROM files", add));
+            foreach (string folder in _session.RomFolders)
+            {
+                FlatButton remove = FlatButton.Icon("close", $"Stop using {folder}");
+                remove.Click += (_, _) =>
+                {
+                    _session.RemoveRomFolder(folder);
+                    Show();
+                };
+
+                DockPanel row = new();
+                DockPanel.SetDock(remove, Dock.Right);
+                row.Children.AddRange([remove, Folder(folder)]);
+                folders.Children.Add(row);
+            }
+        }
+
+        static TextBlock Folder(string path)
+        {
+            TextBlock text = new TextBlock
+            {
+                Text = path,
+                FontSize = 12,
+                Opacity = 0.7,
+                TextTrimming = TextTrimming.PathSegmentEllipsis,
+                HorizontalAlignment = HorizontalAlignment.Left,
+
+                // The pane is as wide as its contents ask for, which a long path would make too wide.
+                MaxWidth = 300,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(20, 0, 12, 4),
+            }.Themed(TextBlock.ForegroundProperty, Palette.Text);
+
+            ToolTip.SetTip(text, path);
+            return text;
+        }
+    }
+
+    private async Task OpenFolder(string folder)
+    {
+        try
+        {
+            DirectoryInfo info = Directory.CreateDirectory(folder);
+            if (!await Launcher.LaunchDirectoryInfoAsync(info)) { Notify($"Could not open {folder}."); }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Notify($"Could not open {folder}: {exception.Message}");
+        }
     }
 
     // The media history's settings, which the hosts share in the roaming settings.json, which owns them: whether disks
@@ -984,6 +1136,7 @@ internal sealed class MainWindow : Window
 
         other.Click += (_, _) => Reveal(PaneView.Library);
 
+        _offText.MaxWidth = 380;
         _off.Children.Add(_offText);
         _off.Children.Add(new WrapPanel
         {
@@ -1042,7 +1195,7 @@ internal sealed class MainWindow : Window
         bool crashed = host.Running && host.Stopped is not null;
         if (crashed && !_crashZoom.IsVisible)
         {
-            _crashTitle.Text = $"{host.Name} has crashed";
+            _crashTitle.Text = $"{_session.Name} has crashed";
             _crashText.Text = "The program ran an instruction that locks up the processor, so the picture is frozen. The real machine would stop here too. Reset starts it again.";
             (MachineChoice Choice, ChoiceValue Now, ChoiceValue Other)? video = _machinePane.OtherVideo();
             _crashVideo.IsVisible = video is not null;
@@ -1140,10 +1293,17 @@ internal sealed class MainWindow : Window
     // The Joystick button's label: the port the arrow keys and numeric keypad drive, or off.
     private string JoystickLabel() => _screen.JoystickPort == 0
         ? "Joystick: off"
-        : $"Joystick: port {PortName(_screen.JoystickPort)}";
+        : $"Joystick: {PortName(_screen.JoystickPort)}";
 
-    // The number a machine gives a joystick port: the Atari ST's second is its port 0, which the mouse is in.
-    private int PortName(int port) => port == 2 && _session.Host.KeyMapName == "atarist" ? 0 : port;
+    // What a machine calls a joystick port: the Atari ST's second is its port 0, which the mouse is in, and a Color
+    // Computer's and a Dragon's are the right and the left.
+    private string PortName(int port) => _session.Host.KeyMapName switch
+    {
+        "coco" or "dragon" => port == 1 ? "right" : "left",
+        "atarist" when port == 2 => "port 0",
+        "vic20" => "on",
+        _ => $"port {port}"
+    };
 
     // The machine's keys: those a PC's keyboard lacks are the keys panel's buttons, and the status bar has only what
     // shows a setting, or opens a window.
@@ -1246,18 +1406,19 @@ internal sealed class MainWindow : Window
         _keysPanel.Show(host.Name, KeyShortcuts.For(machine, host.Model), keys);
     }
 
-    // The 64's, the Ataris' and the TI's joystick on the keys: off, the port most games read, then the other.
+    // The joystick on the keys: off, the port most games read, then the other.
     private FlatButton JoystickItem(int first)
     {
         TextBlock joystick = new() { Text = JoystickLabel() };
-        string tip = $"Cycle keyboard joystick: Off, Port {PortName(first)}, Port {PortName(3 - first)}. "
+        bool one = _session.Host.JoystickPorts == 1;
+        string tip = $"Cycle keyboard joystick: off, {PortName(first)}{(one ? "" : $", {PortName(3 - first)}")}. "
             + "The arrow keys or numpad move; Ctrl or numpad 0, 5, or Enter fires. "
             + "Game controllers work without this.";
 
         return StatusItem(joystick, tip, () =>
         {
             int port = _screen.JoystickPort;
-            _screen.JoystickPort = port == 0 ? first : port == first ? 3 - first : 0;
+            _screen.JoystickPort = port == 0 ? first : port == first && !one ? 3 - first : 0;
             joystick.Text = JoystickLabel();
         });
     }
@@ -1291,7 +1452,7 @@ internal sealed class MainWindow : Window
         _machinePane.TypeLoad();
         _keys.IsVisible = running;
         _keysPanel.CanPress = running;
-        string hostName = host.Name;
+        string hostName = _session.Name;
         _offText.Text = $"{hostName} is off.";
 
         string state = !running ? "off" : host.Stopped is not null ? "crashed: press Ctrl+F12" : host.Paused ? "paused" : "running";

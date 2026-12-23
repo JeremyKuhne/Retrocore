@@ -348,6 +348,11 @@ internal sealed class MachineHost : DisposableBase
     internal bool SoundOn { get; set; } = true;
 
     /// <summary>
+    ///  Gets or sets whether game controllers are read, asked as the machine starts.
+    /// </summary>
+    internal Func<bool> ReadsControllers { get; set; } = () => true;
+
+    /// <summary>
     ///  Gets or sets the sound's volume, 0 to 1.
     /// </summary>
     internal float Volume
@@ -461,7 +466,7 @@ internal sealed class MachineHost : DisposableBase
 
         // The machine was built off, which reads no game controllers. SDL sets them up here, before the run thread first
         // opens the sound.
-        if (_target is IControllerTarget ports && (Configuration.Bool("controllers") ?? true))
+        if (_target is IControllerTarget ports && ReadsControllers() && (Configuration.Bool("controllers") ?? true))
         {
             ports.ReadControllers();
         }
@@ -645,7 +650,18 @@ internal sealed class MachineHost : DisposableBase
     /// <summary>
     ///  Gets whether the arrow keys and numeric keypad can be a joystick: on the 64, the Ataris and the TI-99/4A.
     /// </summary>
-    internal bool HasKeyJoystick => KeyMapName is "c64" or "atari800" or "atarist" or "ti99-4a";
+    internal bool HasKeyJoystick => JoystickPorts != 0;
+
+    /// <summary>
+    ///  Gets how many ports the keys can be a joystick in: a VIC-20 has one, and a BBC Micro Model A none.
+    /// </summary>
+    internal int JoystickPorts => KeyMapName switch
+    {
+        "c64" or "c128" or "atari800" or "atarist" or "ti99-4a" or "coco" or "dragon" => 2,
+        "vic20" => 1,
+        "bbc" when _target is BbcDebugTarget { Machine.Bus.Analogue: not null } => 2,
+        _ => 0
+    };
 
     /// <summary>
     ///  Gets whether the machine has a light pen, which the pointer over the picture is.
@@ -672,8 +688,8 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Sets a port's joystick on the 64, an Atari or the TI-99/4A, whose two joysticks count as ports, as the arrow
-    ///  keys and numeric keypad hold it; nothing on another machine.
+    ///  Sets a port's joystick as the arrow keys and numeric keypad hold it; nothing on a machine without
+    ///  <c>retro/joystick</c>. The TI-99/4A's two joysticks count as ports, and a Color Computer's right and left ones.
     /// </summary>
     /// <param name="port">The port, 1 or 2.</param>
     /// <param name="stick">The switches held.</param>

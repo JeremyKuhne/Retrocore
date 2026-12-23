@@ -138,6 +138,16 @@ internal sealed class ScreenView : Control
     internal FrameStats Stats { get; } = new();
 
     /// <summary>
+    ///  Lets go of the last machine's picture, as another machine's screen starts dark.
+    /// </summary>
+    internal void ForgetPicture()
+    {
+        _bitmap?.Dispose();
+        _bitmap = null;
+        InvalidateVisual();
+    }
+
+    /// <summary>
     ///  Gets whether there is a picture, as there is once a machine has drawn one.
     /// </summary>
     internal bool HasPicture => _bitmap is not null;
@@ -586,7 +596,7 @@ internal sealed class ScreenView : Control
     }
 
     /// <summary>
-    ///  Gets or sets the 64's, an Atari's or the TI's port the arrow keys and numeric keypad drive as a joystick, 1 or 2,
+    ///  Gets or sets the port the arrow keys and numeric keypad drive as a joystick, 1 or 2,
     ///  or 0 for none, which leaves the arrows to the cursor. Changing it lets go of the old port's switches.
     /// </summary>
     internal int JoystickPort

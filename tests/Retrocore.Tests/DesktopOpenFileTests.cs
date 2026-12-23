@@ -350,6 +350,45 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
+    ///  A ProDOS disk that starts GS/OS opens in an Apple IIgs, and a hard disk in a Macintosh Plus when it is one's.
+    /// </summary>
+    [TestMethod]
+    public void HardDisksOpenInTheirMachines()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-open-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            byte[] image = MediaExplorerFixtures.ProDos(1600);
+            string path = Path.Join(folder, "disk.hdv");
+            File.WriteAllBytes(path, image);
+            StartFile.Best(path)?.Machine.Id.Should().Be("apple2-iie-enhanced");
+            image = Volume(image).MakeDirectory("SYSTEM");
+            image = Volume(image).Write("SYSTEM/START.GS.OS", [1, 2, 3]);
+            File.WriteAllBytes(path, image);
+            StartFile.Best(path)?.Machine.Id.Should().Be("apple2gs");
+
+            path = Path.Join(folder, "disk.hda");
+            image = new byte[2048];
+            File.WriteAllBytes(path, image);
+            StartFile.Refusal(path).Should().BeNull();
+            StartFile.Best(path).Should().BeNull("it could be an Atari ST's");
+            "ER"u8.CopyTo(image);
+            File.WriteAllBytes(path, image);
+            StartFile.Best(path).Should().Be(new StartFileChoice(Machine("macplus"), StartKind.HardDisk));
+            JsonObject configuration = StartFile.Configuration(new(Machine("macplus"), StartKind.HardDisk), path);
+            configuration["hardDisks"]?[0]?.GetValue<string>().Should().Be(path);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        static IDirectoryVolume Volume(byte[] image) =>
+            (IDirectoryVolume)MediaRecognizer.Read(image, "hdv").SelectMany(reading => reading.Volumes).First();
+    }
+
+    /// <summary>
     ///  An Atari's drives are added to it, and those its disks are in stay; a Model 4 has its own but for a tape.
     /// </summary>
     [TestMethod]
@@ -499,10 +538,10 @@ public sealed class DesktopOpenFileTests
         items.Where(item => item.Value?.Drive is not null).Should().BeEmpty();
         items[0].Label.Should().StartWith("Start Commodore 64");
 
-        // A Macintosh's hard disk takes a format no machine starts with.
+        // A hard disk goes on a Macintosh's port, or starts a machine picked for it.
         CatalogMachine mac = MachineCatalog.ById("macplus") ?? throw new AssertFailedException("No Macintosh.");
         string hard = Write("hard.hda", new byte[512]);
-        StartFile.Refusal(hard).Should().NotBeNull();
+        StartFile.Refusal(hard).Should().BeNull();
         MachinePane.OpenItems(host, best: null, hard).Should().BeEmpty();
         JsonObject withDisk = MachineCatalog.Configuration(mac);
         string roms = MacDebugTargetTests.RomFolder();
@@ -512,7 +551,7 @@ public sealed class DesktopOpenFileTests
             withDisk["hardDisks"] = new JsonArray(hard);
             using MachineHost macHost = new(withDisk, saved: null);
             MachinePane.OpenItems(macHost, best: null, hard).Should().NotBeEmpty()
-                .And.OnlyContain(item => item.Label.StartsWith("Insert in"));
+                .And.OnlyContain(item => item.Label.StartsWith("Insert in") || item.Label == "Start a Machine with It...");
         }
         finally
         {

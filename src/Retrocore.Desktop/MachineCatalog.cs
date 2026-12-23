@@ -955,6 +955,8 @@ internal static class MachineCatalog
         ["ti99-4"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
     };
 
+    private static readonly string[] s_hardDisks = ["hda"];
+
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.
     private static readonly Dictionary<string, Dictionary<string, string>> s_models = new()
     {
@@ -1100,6 +1102,13 @@ internal static class MachineCatalog
             choices.Add(new(StartKind.Disk, "A disk image", detail, media.Disks));
         }
 
+        // Their hard disk ports (docs/Macintosh.md and docs/AtariST.md). An .img is a floppy's more often, and goes in the
+        // hard disk's row.
+        if (kind is "macplus" or "macse" or "atarist")
+        {
+            choices.Add(new(StartKind.HardDisk, "A hard disk image", "Boots it from its hard disk port", s_hardDisks));
+        }
+
         if (media.Tapes.Count != 0)
         {
             if (kind == "adam")
@@ -1169,6 +1178,9 @@ internal static class MachineCatalog
                 string option = Media(machine).DiskOption;
                 configuration[option] = option == "disks" ? new JsonArray(path) : path;
                 if (family == "bbc") { configuration["boot"] = true; }
+                break;
+            case StartKind.HardDisk:
+                configuration["hardDisks"] = new JsonArray(path);
                 break;
             case StartKind.Tape:
                 configuration[Media(machine).TapeOption] = path;
@@ -1330,6 +1342,7 @@ internal static class MachineCatalog
     private static string Article(StartKind kind) => kind switch
     {
         StartKind.Disk => "a disk image",
+        StartKind.HardDisk => "a hard disk image",
         StartKind.Tape => "a tape",
         StartKind.Cartridge => "a cartridge",
         StartKind.Executable => "an executable",

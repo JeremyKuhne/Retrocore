@@ -388,6 +388,22 @@ the Model 4 and 4P come with theirs; a Model 4 started with a tape has none, as 
 it, and gives the picture the whole screen, as Alt+Enter does. The screen's menu has **Copy Screen Text**, **Copy
 Picture** and **Full Screen** beside Paste.
 
+**Joysticks, 2026-12-23.** The arrow keys and numeric keypad, and game controllers, are also the joysticks of the VIC-20,
+C128, Color Computers, Dragons and BBC Micro B (`JoystickPorts`). A file opened turns the keys on where most games read
+switches, and leaves them the arrows on a Color Computer, a Dragon and a BBC Micro. Only the Desktop reads game
+controllers on these five; a debug session's `controllers` doesn't.
+
+**Hard disks and GS/OS, 2026-12-23.** An `.hda` opens on the hard disk port of a Macintosh Plus, or of the machine picked
+when it isn't a Macintosh's. A ProDOS disk with `SYSTEM/START.GS.OS` opens in an Apple IIgs, any other in a IIe. The Insert
+dialogs can show every file. An Apple II without a drive offers **Add Disk Drives**, a Disk II in slot 6, rather than
+starting with one, whose ROM would wait for a disk.
+
+**Notices, names and settings, 2026-12-23.** The title, the status bar and the screen of a machine that is off have the
+saved machine's name, and that screen no longer keeps another machine's picture. The same notice said again takes the
+last one's place, and one that says what went wrong closes after 30 seconds with the window in front, unless it asks
+something or the pointer is over it. **Settings** has the volume, which is kept between runs, whether controllers are
+read, the machines' folder and the folders of ROM files.
+
 **Switching machines, 2026-12-23.** Another machine starts on its own monitor and display, not the last one's, and the
 notifications about the last one go as it takes its place; those about disks other machines still keep stay.
 

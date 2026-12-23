@@ -330,6 +330,12 @@ internal static class Tour
                 Expect(session.Host.CycleCount == at, "it stays paused after the app's own pauses");
                 window.Pane.TogglePause();
             }),
+            ("11f3-settings", () =>
+            {
+                window.ShowView(PaneView.Settings);
+                Expect(ShowsText(window, "Controllers") && ShowsText(window, "ROM files"), "the settings have the controllers and folders");
+                Expect(window.Title?.EndsWith(session.Name, StringComparison.Ordinal) == true, "the title has the machine's name");
+            }),
             // A disk opened on its own starts a 64, which loads and runs its program; that crashes, as a game made for
             // the other video standard may, and the machine restarted as PAL loads it again.
             ("11g-open", () =>

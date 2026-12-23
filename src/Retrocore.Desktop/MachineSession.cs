@@ -1473,6 +1473,53 @@ internal sealed class MachineSession : DisposableBase
         return null;
     }
 
+    /// <summary>
+    ///  Gets the folders kept for the ROM files the SDK can't build, the latest first.
+    /// </summary>
+    internal IReadOnlyList<string> RomFolders => _machines?.RomFolders ?? _romFolders;
+
+    /// <summary>
+    ///  Gets the folder new machines are kept in, by its <c>Machines</c>.
+    /// </summary>
+    internal string DataFolder
+    {
+        get
+        {
+            try
+            {
+                return Path.GetFullPath(Places.DefaultDataFolder(Locations.Load(Places.LocationsFile)));
+            }
+            catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                return Path.GetFullPath(Places.DataFolder);
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Keeps a folder for the ROM files the SDK can't build, once it has those of a machine that needs them.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <returns>The machines whose ROMs it has; it is kept unless there are none.</returns>
+    internal IReadOnlyList<CatalogMachine> AddRomFolder(string folder)
+    {
+        CatalogMachine[] found = [.. MachineCatalog.Machines.Where(machine => MachineRoms.IsUnbuilt(machine)
+            && MachineRoms.Missing(MachineCatalog.Configuration(machine), folder) is null)];
+
+        if (found.Length != 0) { AddRomFolder(MachineCatalog.Configuration(found[0]), folder); }
+        return found;
+    }
+
+    /// <summary>
+    ///  Lets go of a folder kept for ROM files. A machine set up with them keeps them until it is set up again.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    internal void RemoveRomFolder(string folder)
+    {
+        (_machines?.RomFolders ?? _romFolders).Remove(folder);
+        SaveMachines();
+    }
+
     // The folder kept that has a machine's ROMs, or null when it finds its own or none has them.
     private string? RomFolder(JsonObject configuration) => MachineRoms.Missing(configuration) is null
         ? null
@@ -1528,6 +1575,8 @@ internal sealed class MachineSession : DisposableBase
         if (saved is not null) { problems.AddRange(host.Restore(saved)); }
         problems.AddRange(host.Recover());
         host.BootInserted();
+        host.Volume = _settings.Volume / 100f;
+        host.ReadsControllers = () => _settings.Controllers;
         Problems = problems;
         MediaSpeed tape = MediaSpeedPolicy.LaunchMode(host.Configuration, tape: true) ?? _settings.TapeSpeed;
         MediaSpeed disk = MediaSpeedPolicy.LaunchMode(host.Configuration, tape: false) ?? _settings.DiskSpeed;

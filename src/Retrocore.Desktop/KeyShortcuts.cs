@@ -62,7 +62,14 @@ internal static class KeyShortcuts
             .. s_joystick,
             new("Ctrl+F12", "Power off and on")
         ],
-        "trs80-model1" or "trs80-model3" or "coco" or "dragon" => [new("Esc", "Break"), new("Home", "Clear"), new("Ctrl+F12", "Reset")],
+        "trs80-model1" or "trs80-model3" => [new("Esc", "Break"), new("Home", "Clear"), new("Ctrl+F12", "Reset")],
+        "coco" or "dragon" =>
+        [
+            new("Esc", "Break"),
+            new("Home", "Clear"),
+            .. s_joystick,
+            new("Ctrl+F12", "Reset")
+        ],
         "trs80-model2" => [new("Esc", "Break"), new("Ctrl+Letter", "Control character"), new("Ctrl+F12", "Reset")],
         "pet" =>
         [
@@ -176,6 +183,7 @@ internal static class KeyShortcuts
             new("Backspace", "Del"),
             new("Insert", "Inst"),
             new("F1 to F8", "f1 to f8"),
+            .. s_joystick,
             new("Ctrl+F12", "Reset")
         ],
         "c64" =>
@@ -196,6 +204,7 @@ internal static class KeyShortcuts
             new("Backspace", "Del"),
             new("Insert", "Inst"),
             new("F1 to F8", "f1 to f8"),
+            .. s_joystick,
             new("Ctrl+F12", "Reset")
         ],
         "bbc" =>
@@ -205,6 +214,7 @@ internal static class KeyShortcuts
             new("Backspace", "Delete"),
             new("Scroll Lock", "Shift Lock"),
             new("F1 to F9, F10", "f1 to f9, f0"),
+            .. model?.Contains("Model A", StringComparison.Ordinal) == true ? [] : s_joystick,
             new("Ctrl+F12", "Break"),
             new("Shift+Ctrl+F12", "Boot the disk")
         ],

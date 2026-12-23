@@ -16,6 +16,13 @@ internal static class MachineRoms
     private static readonly string[] s_unbuilt = ["macse", "megast", "stacy", "atariste", "megaste", "ti99-4"];
 
     /// <summary>
+    ///  Gets whether a machine's ROMs are ones the SDK can't build.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>True when they are.</returns>
+    internal static bool IsUnbuilt(CatalogMachine machine) => s_unbuilt.Contains(machine.Id);
+
+    /// <summary>
     ///  Gets why a machine would find no ROMs, or can't use those it finds.
     /// </summary>
     /// <param name="configuration">The machine's launch configuration.</param>

@@ -38,7 +38,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class C128DebugTarget
-    : MachineDebugTarget<Mos6502Stepper<C128DebugTarget.Core>>
+    : MachineDebugTarget<Mos6502Stepper<C128DebugTarget.Core>>, IControllerTarget
 {
     /// <inheritdoc cref="C128Machine.RestoreKey"/>
     internal const int RestoreKey = C128Machine.RestoreKey;
@@ -64,6 +64,7 @@ internal sealed partial class C128DebugTarget
     private static readonly DebugRegisters s_registers = new(M6502Isa.Description);
 
     private readonly C128Machine _machine;
+    private readonly JoystickPorts _joysticks;
     private readonly byte[] _pixels;
     private string _screen = DebugScreens.Color;
     private IDisplay[]? _displays;
@@ -86,10 +87,12 @@ internal sealed partial class C128DebugTarget
         Banks = [.. CreateBanks(), Z80.Bank];
         Processors = [this, Z80];
         Chips = CreateChips();
+        _joysticks = new(count: 2, first: 2, SetJoystick);
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
             ["retro/media"] = Media,
+            ["retro/joystick"] = args => _joysticks.Request(args),
             ["retro/sound"] = args =>
             {
                 SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
@@ -102,6 +105,28 @@ internal sealed partial class C128DebugTarget
     ///  Gets the machine.
     /// </summary>
     internal C128Machine Machine => _machine;
+
+    private void SetJoystick(int port, JoystickPosition stick)
+    {
+        if (port == 1)
+        {
+            _machine.Bus.Joystick1 = stick.Switches;
+        }
+        else
+        {
+            _machine.Bus.Joystick2 = stick.Switches;
+        }
+    }
+
+    /// <inheritdoc/>
+    public void ReadControllers() => _joysticks.ReadControllers();
+
+    /// <inheritdoc/>
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { _joysticks.Dispose(); }
+        base.Dispose(disposing);
+    }
 
     /// <summary>
     ///  Gets the Z80's view of the machine, its own thread.

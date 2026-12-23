@@ -20,6 +20,11 @@ internal enum StartKind
     Disk,
 
     /// <summary>
+    ///  A hard disk image on its hard disk port, which the extension's kinds don't have.
+    /// </summary>
+    HardDisk,
+
+    /// <summary>
     ///  A tape in its cassette player or Datasette (<c>tape</c>).
     /// </summary>
     Tape,

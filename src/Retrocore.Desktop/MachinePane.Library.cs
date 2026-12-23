@@ -312,6 +312,30 @@ internal sealed partial class MachinePane
         return true;
     }
 
+    /// <summary>
+    ///  Asks for a folder of ROM files, and keeps it when a machine that needs them has its own there.
+    /// </summary>
+    /// <returns>Whether it was kept.</returns>
+    internal async Task<bool> AddRomFolder()
+    {
+        IReadOnlyList<IStorageFolder> folders = await _window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Add a Folder of ROM Files",
+            AllowMultiple = false,
+        });
+
+        if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } folder) { return false; }
+        IReadOnlyList<CatalogMachine> found = _session.AddRomFolder(folder);
+        if (found.Count == 0)
+        {
+            _window.Notify($"{folder} has no ROM files that a machine here needs.", "warning");
+            return false;
+        }
+
+        _window.Notify($"Found the ROM files for {string.Join(", ", found.Select(machine => machine.Label))}.", "info");
+        return true;
+    }
+
     // Open Machine File...: a machine file chosen from the system's file picker, shown.
     private async Task OpenMachineFile()
     {

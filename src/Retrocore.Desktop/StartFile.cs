@@ -172,9 +172,10 @@ internal static class StartFile
                 // The INFO chunk's disk type, its second byte: 1 for 5.25 inches, 2 for 3.5 (the WOZ specification).
                 return "apple2gs";
             case "2mg" or "hdv":
-                // ProDOS's larger disks start an Apple IIe from slot 7. Their type doesn't tell GS/OS's, which need an Apple
-                // IIgs, so that is left to Use Another Machine.
-                return "apple2-iie-enhanced";
+                // ProDOS's larger disks start an Apple IIe from slot 7.
+                return StartsGsOs(extension, image) ? "apple2gs" : "apple2-iie-enhanced";
+            case "hda":
+                return IsMacDisk(image) ? "macplus" : null;
             case "jv1":
                 return "trs80-model1-level2";
             case "atr" or "xfd" or "atx" or "xex" or "car":
@@ -207,6 +208,7 @@ internal static class StartFile
         string system = Volumes(extension, image).FirstOrDefault()?.FileSystem ?? "";
         return system switch
         {
+            "ProDOS" when StartsGsOs(extension, image) => "apple2gs",
             "SOS" => "apple3",
             "DOS 3.3" or "DOS 3.2" or "ProDOS" or "Apple Pascal" or "CP/M (SoftCard)" => "apple2-iie-enhanced",
             "MFS" or "HFS" => "macplus",
@@ -231,6 +233,29 @@ internal static class StartFile
             },
         };
     }
+
+    // Whether a disk starts GS/OS, which needs an Apple IIgs: its boot program loads START.GS.OS from the SYSTEM
+    // directory (Apple II Technical Note GS/OS #1, which lists a system disk's files).
+    private static bool StartsGsOs(string extension, byte[] image)
+    {
+        try
+        {
+            return Volumes(extension, image).Any(volume => volume.List()
+                .Where(file => file.IsDirectory && file.Name.Equals("SYSTEM", StringComparison.OrdinalIgnoreCase))
+                .SelectMany(system => volume.List(system.Path))
+                .Any(file => file.Name.Equals("START.GS.OS", StringComparison.OrdinalIgnoreCase)));
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    // Whether a hard disk is a Macintosh's: block 0 begins with the driver descriptor's signature, ER (Inside Macintosh:
+    // Devices, "The Driver Descriptor Record"), or it is one HFS volume, whose master directory block, block 2, begins
+    // with BD (Inside Macintosh: Files, "Master Directory Blocks").
+    private static bool IsMacDisk(ReadOnlySpan<byte> image) =>
+        image.StartsWith("ER"u8) || (image.Length > 1026 && image[1024..].StartsWith("BD"u8));
 
     // Where the first program loads: BASIC's start on each Commodore, else a 64's, which has most of the software.
     private static string Commodore(string extension, byte[] image)

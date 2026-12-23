@@ -43,6 +43,9 @@ internal sealed partial class MachinePane : ScrollViewer
     private readonly ViewSection _builtIn;
     private readonly FlatButton _add;
     private readonly StackPanel _addHolder = new();
+
+    // Adds the drives most of a machine's software came on, while it has no drive at all.
+    private readonly FlatButton _addDrives;
     private string? _machineActionsFor = "";
 
     /// <summary>
@@ -57,7 +60,14 @@ internal sealed partial class MachinePane : ScrollViewer
         _session = session;
         _settings = settings;
         _header = new(new PowerButtons(this, compact: false));
-        _mediaSection = new ViewSection("Disks, Tapes and Cartridges", _mediaTree);
+        _addDrives = FlatButton.Text("Add Disk Drives", primary: false);
+        _addDrives.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+        _addDrives.Margin = new Thickness(20, 4, 12, 4);
+        _addDrives.Focusable = true;
+        _addDrives.IsVisible = false;
+        _addDrives.Click += (_, _) => AddDrives();
+        StackPanel drives = new() { Children = { _mediaTree, _addDrives } };
+        _mediaSection = new ViewSection("Disks, Tapes and Cartridges", drives);
         _expansions = new ViewSection("Expansions", new StackPanel { Children = { _expansionTree, _addHolder } });
         _add = _expansions.AddButton("add", "Add an Expansion", () => ShowAddExpansion());
         _builtIn = new ViewSection("Built In", _builtInTree, open: false);
@@ -173,9 +183,13 @@ internal sealed partial class MachinePane : ScrollViewer
         _problems.IsVisible = problems.Count != 0;
         _mediaTree.Show(MediaRows(hardware, rows, loose, snapshot));
         ShowAdd(hardware);
-        _mediaSection.SetMessage(_mediaTree.Shown.Any()
+        bool none = !_mediaTree.Shown.Any();
+        Expansion? drives = none ? UsualDrives(hardware) : null;
+        _addDrives.IsVisible = drives is not null;
+        _addDrives.Blocked = drives is { OffOnly: true } ? OffTo("add its drives") : null;
+        _mediaSection.SetMessage(!none
             ? null
-            : _add.IsVisible ? "No drives. An expansion can add one." : "No drives.");
+            : drives is not null || !_add.IsVisible ? "No drives." : "No drives. An expansion can add one.");
 
         _expansionTree.Show(ExpansionRows(hardware, rows, devices));
         _expansions.SetMessage(_expansionTree.Shown.Any() ? null : "Nothing added.");
@@ -1585,6 +1599,7 @@ internal sealed partial class MachinePane : ScrollViewer
                 FileTypeFilter = Filters(with.Kind switch
                 {
                     StartKind.Disk => "Disk images",
+                    StartKind.HardDisk => "Hard disk images",
                     StartKind.Tape => "Tape images",
                     StartKind.Cartridge => "Cartridge images",
                     _ => "Executables",
@@ -1719,7 +1734,7 @@ internal sealed partial class MachinePane : ScrollViewer
         {
             Title = $"Insert in {device.Info.Name}",
             AllowMultiple = false,
-            FileTypeFilter = Filters($"{device.Info.Name} images", InsertFormats(device)),
+            FileTypeFilter = [.. Filters($"{device.Info.Name} images", InsertFormats(device)), FilePickerFileTypes.All],
         });
 
         if (files.Count != 0 && files[0].TryGetLocalPath() is { } path) { await InsertFile(host, device, path); }

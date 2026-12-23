@@ -94,7 +94,7 @@ internal sealed partial class MachinePane
             return;
         }
 
-        // A drive can take a file that no machine starts with, such as a Macintosh's .hda.
+        // A drive can take a file that no machine starts with.
         IReadOnlyList<QuickPickItem<OpenChoice>> items = ask ? OpenItems(_session.Host, choice, path) : [];
         if (refusal is not null && items.Count == 0)
         {
@@ -105,7 +105,7 @@ internal sealed partial class MachinePane
         if (items.Count > 0)
         {
             MachineHost host = _session.Host;
-            string now = _session.Running ? $"{host.Name} is running" : $"{host.Name} is here, off";
+            string now = _session.Running ? $"{_session.Name} is running" : $"{_session.Name} is here, off";
             if ((await _window.Pick(items, $"Open {Path.GetFileName(path)}", $"{now}. Select what to do with the file"))?.Value is not { } what)
             {
                 return;
@@ -265,6 +265,7 @@ internal sealed partial class MachinePane
             Description = choice.Kind switch
             {
                 StartKind.Disk => "as a disk",
+                StartKind.HardDisk => "as a hard disk",
                 StartKind.Tape => "as a tape",
                 StartKind.Cartridge => "as a cartridge",
                 _ => "as a program",
@@ -307,7 +308,7 @@ internal sealed partial class MachinePane
 
         if (port != 0)
         {
-            said.Add($"The arrow keys and Ctrl are the joystick in port {port}; Joystick in the status bar changes that.");
+            said.Add($"The arrow keys and Ctrl are the joystick{(host.JoystickPorts > 1 ? $" in port {port}" : "")}; Joystick in the status bar changes that.");
         }
 
         List<(string, Action)> actions = [];

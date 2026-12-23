@@ -114,6 +114,12 @@ internal static class Notification
             buttons.Children.Add(button);
         }
 
+        // The same thing said again takes the place of the last time.
+        foreach (Control said in layer.Children.Where(said => dismissed is null && !s_dismissed.TryGetValue(said, out _) && AutomationProperties.GetName(said) == message).ToArray())
+        {
+            layer.Children.Remove(said);
+        }
+
         layer.Children.Add(toast);
         if (dismissed is not null) { RegisterDismissal(toast, dismissed); }
 
@@ -123,8 +129,34 @@ internal static class Notification
         if (icon == "info" && (buttonless || brief))
         {
             if (buttonless) { s_closing.Add(toast, toast); }
-            DispatcherTimer.RunOnce(() => layer.Children.Remove(toast), TimeSpan.FromSeconds(buttonless ? 10 : 20));
+            CloseAfter(layer, toast, buttonless ? 10 : 20, away: true);
         }
+        else if (buttonless && dismissed is null)
+        {
+            CloseAfter(layer, toast, 30, away: false);
+        }
+    }
+
+    // Closes a notification once it has shown for so many seconds without the pointer over it. One that says what went
+    // wrong counts only those while the window is in front, so the person who was away still sees it.
+    private static void CloseAfter(StackPanel layer, Control toast, int seconds, bool away)
+    {
+        DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) =>
+        {
+            if (!layer.Children.Contains(toast))
+            {
+                timer.Stop();
+                return;
+            }
+
+            bool front = TopLevel.GetTopLevel(layer) is Window { IsActive: true };
+            if (toast.IsPointerOver || (!away && !front) || --seconds > 0) { return; }
+            timer.Stop();
+            layer.Children.Remove(toast);
+        };
+
+        timer.Start();
     }
 
     /// <summary>

@@ -98,6 +98,29 @@ internal sealed class MachineControls : StackPanel
     }
 
     /// <summary>
+    ///  Sets how loud the machine is, and every one after it.
+    /// </summary>
+    /// <param name="percent">The volume, in percent.</param>
+    internal void SetVolume(int percent)
+    {
+        MachineHost host = _session.Host;
+        host.Volume = percent / 100f;
+        if (percent >= 10) { _volume = host.Volume; }
+
+        // Turning the volume up is asking to hear it.
+        if (percent > 0 && host.SoundMode == "off") { SetSound(Heard(host)); }
+        KeepVolume();
+        _builtFor = null;
+        Refresh();
+    }
+
+    private void KeepVolume()
+    {
+        _settings.Volume = (int)Math.Round(_session.Host.Volume * 100);
+        _settings.Save();
+    }
+
+    /// <summary>
     ///  Closes whichever panel is open.
     /// </summary>
     internal void ClosePanels()
@@ -293,6 +316,7 @@ internal sealed class MachineControls : StackPanel
             // Turning the volume up is asking to hear it.
             if (volume.Value > 0 && now.SoundMode == "off") { SetSound(Heard(now)); }
 
+            KeepVolume();
             ShowSound();
         };
 

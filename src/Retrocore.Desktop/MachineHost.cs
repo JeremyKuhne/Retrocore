@@ -323,6 +323,11 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
+    ///  Gets whether the machine takes a <c>sound</c> launch option, as those that change what they make do.
+    /// </summary>
+    internal bool HasSoundOption => SoundRequest() is not null;
+
+    /// <summary>
     ///  Gets or sets whether the machine's sound plays.
     /// </summary>
     internal bool SoundOn { get; set; } = true;
@@ -438,6 +443,14 @@ internal sealed class MachineHost : DisposableBase
     {
         if (!_thread.ThreadState.HasFlag(System.Threading.ThreadState.Unstarted)) { return; }
         if (_target is LisaDebugTarget lisa) { lisa.CreateMissingProfileImage(); }
+
+        // The machine was built off, which reads no game controllers. SDL sets them up here, before the run thread first
+        // opens the sound.
+        if (_target is IControllerTarget ports && (Configuration.Bool("controllers") ?? true))
+        {
+            ports.ReadControllers();
+        }
+
         if (_journal is { } journal)
         {
             try
@@ -595,9 +608,9 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Gets whether the numeric keypad can be a joystick: on the 64, the Atari and the TI-99/4A.
+    ///  Gets whether the arrow keys and numeric keypad can be a joystick: on the 64, the Atari and the TI-99/4A.
     /// </summary>
-    internal bool HasKeypadJoystick => KeyMapName is "c64" or "atari800" or "ti99-4a";
+    internal bool HasKeyJoystick => KeyMapName is "c64" or "atari800" or "ti99-4a";
 
     /// <summary>
     ///  Gets whether the machine has a light pen, which the pointer over the picture is.
@@ -624,8 +637,8 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Sets a port's joystick on the 64, the Atari or the TI-99/4A, whose two joysticks count as ports, as the numeric
-    ///  keypad holds it; nothing on another machine.
+    ///  Sets a port's joystick on the 64, the Atari or the TI-99/4A, whose two joysticks count as ports, as the arrow
+    ///  keys and numeric keypad hold it; nothing on another machine.
     /// </summary>
     /// <param name="port">The port, 1 or 2.</param>
     /// <param name="stick">The switches held.</param>
@@ -1350,7 +1363,7 @@ internal sealed class MachineHost : DisposableBase
         using (Gate())
         {
             IReadOnlyList<IDevice> installed = _target.Devices.Installed;
-            IReadOnlyList<HardwareRow> hardware = _target.Devices.Hardware();
+            IReadOnlyList<HardwareRow> hardware = HardwareNow();
             List<DeviceState> devices = [];
             HashSet<string> fromImageIds = [];
             List<(DeviceState Drive, string Ejected, string Label)> unsavedEjected = [];
@@ -1497,8 +1510,12 @@ internal sealed class MachineHost : DisposableBase
     /// <returns>The rows.</returns>
     internal IReadOnlyList<HardwareRow> Hardware()
     {
-        using (Gate()) { return _target.Devices.Hardware(); }
+        using (Gate()) { return HardwareNow(); }
     }
+
+    private IReadOnlyList<HardwareRow> HardwareNow() => _started
+        ? _target.Devices.Hardware()
+        : [.. OffMachine.Off(_target.Devices.Hardware(), Configuration)];
 
     /// <summary>
     ///  Gets the text on the machine's screen, as the display panel's text rows give it.

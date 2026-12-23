@@ -431,6 +431,13 @@ public sealed partial class DesktopStartMediaTests
             HashSet<string> disks = Taken(devices, DeviceKind.FloppyDrive, DeviceKind.BlockStorage);
             HashSet<string> tapes = Taken(devices, DeviceKind.TapeDrive);
 
+            // An Apple II's larger images go in slot 7's block drive, which such an image brings.
+            if (family == "apple2")
+            {
+                configuration["diskController"] = "blockController";
+                disks.UnionWith(Taken(Devices(configuration), DeviceKind.BlockStorage));
+            }
+
             media.Disks.Except(disks).Should().BeEmpty($"{machine.Id}'s drives take {string.Join(", ", disks)}");
             media.Tapes.Except(tapes).Should().BeEmpty($"{machine.Id}'s decks take {string.Join(", ", tapes)}");
         }

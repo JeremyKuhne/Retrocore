@@ -238,6 +238,8 @@ folder, an image or a drive in tabs, with the selected file's preview below.
 - **A machine's drive** shows the disk as it was when read, with what the machine had written to it. **Read Again** in
   the menu, or Ctrl+R, reads it again.
 
+A pane too narrow for every column, as when zoomed in, leaves out the address or date, then the type, then the size.
+
 | Key | Does |
 | --- | --- |
 | Enter, Backspace | Opens a folder, an image or a file's preview; goes up |
@@ -255,6 +257,7 @@ folder, an image or a drive in tabs, with the selected file's preview below.
 | Ctrl+S | Saves the image |
 | Ctrl+N, Ctrl+O | Makes an image; opens one |
 | Ctrl+R | Reads the place again |
+| Ctrl+=, Ctrl+-, Ctrl+0 | Zooms in and out, and back to 100%, as does Ctrl with the mouse wheel; the main window has the same zoom |
 | Ctrl+F, Ctrl+Shift+F | Filters the pane by name; searches |
 
 ### Editing a file

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 using Touki;
 
@@ -459,6 +460,331 @@ internal sealed class MachineSession : DisposableBase
     }
 
     /// <summary>
+    ///  Gets the image files the machine uses that are outside its own folder: in its drives, and those it starts with.
+    ///  None while it runs, or when its file is not written.
+    /// </summary>
+    /// <returns>Their full paths.</returns>
+    internal IReadOnlyList<string> OutsideMedia()
+    {
+        if (Host.Running || _start is not { Writes: true } start || Path.GetDirectoryName(start.Path) is not { } folder)
+        {
+            return [];
+        }
+
+        List<string> files = [.. Host.DeviceStates().Select(device => device.Media?.Label).OfType<string>()];
+        LaunchMedia.ChangePaths((JsonObject)Configuration.DeepClone(), Add);
+        return
+        [
+            .. files.Where(path => Path.IsPathFullyQualified(path) && File.Exists(path) && MediaLibrary.Inside(folder, path) is null)
+                .Select(Path.GetFullPath)
+                .Distinct(DesktopMachines.PathComparer)
+        ];
+
+        string? Add(string path)
+        {
+            files.Add(path);
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///  Copies the images the machine uses into its own folder and uses the copies from then on, so the folder holds
+    ///  all of the machine and can be moved or copied. The images themselves are left as they are: a disk with changes
+    ///  that are not saved is saved to its copy.
+    /// </summary>
+    /// <returns>The images left where they are, as their changes could not be saved whole to a copy.</returns>
+    /// <exception cref="InvalidOperationException">
+    ///  The machine runs, is a quick start or keeps no file it writes, or another process has its recovery journal; or
+    ///  its file cannot be written.
+    /// </exception>
+    /// <exception cref="IOException">
+    ///  An image cannot be copied. The machine uses its images where they were, but for a changed disk already saved to
+    ///  its copy.
+    /// </exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal IReadOnlyList<string> BringMedia()
+    {
+        if (Host.Running) { throw new InvalidOperationException($"Stop {Name} before copying its disks."); }
+        if (_start is not { Writes: true } start || Path.GetDirectoryName(start.Path) is not { } folder)
+        {
+            throw new InvalidOperationException($"{Name} has no machine file to keep copies with.");
+        }
+
+        // A quick start's folder goes when newer ones take its place, and the only copy of a disk's changes with it.
+        if (IsQuickStart(start.Path))
+        {
+            throw new InvalidOperationException($"Save {Name} as a machine before copying its disks.");
+        }
+
+        if (!Host.HasJournal)
+        {
+            throw new InvalidOperationException($"Another Retrocore session is using {Name}.");
+        }
+
+        List<string> left = [];
+        Dictionary<string, string> copies = [with(DesktopMachines.PathComparer)];
+        List<string> plain = [];
+
+        // The changed disks go last, as a save cannot be taken back when another image then fails.
+        foreach (string path in OutsideMedia().OrderBy(path => Holding(path).Any(HasChanges)))
+        {
+            DeviceState[] drives = Holding(path);
+            DeviceState? drive = drives.FirstOrDefault();
+            bool changed = drives.Any(HasChanges);
+
+            // One copy cannot hold what two drives have made of the same image, and a drive reads some formats that it
+            // does not write.
+            if (changed && (drives.Length > 1 || drive?.Info.SaveFormats.Contains(Path.GetExtension(path).TrimStart('.'), StringComparer.OrdinalIgnoreCase) != true))
+            {
+                left.Add(path);
+                continue;
+            }
+
+            try
+            {
+                string copy = FreePath(Path.Join(folder, OwnMediaFolder(drive, path)), Path.GetFileName(path));
+                if (changed && drive is not null)
+                {
+                    JsonObject save = new() { ["path"] = copy };
+                    if (drive.Generation is { } generation) { save["generation"] = generation; }
+                    if (Host.DeviceAction(drive.Id, "save", save)?["outcome"]?.GetValue<string>() != "saved")
+                    {
+                        left.Add(path);
+                        continue;
+                    }
+                }
+                else
+                {
+                    // Before it is made, so a copy that fails part way goes too.
+                    plain.Add(path);
+                    copies[path] = copy;
+                    File.Copy(path, copy);
+                }
+
+                copies[path] = copy;
+            }
+            catch (Exception exception) when (Expected(exception))
+            {
+                // The copies made are not used, so they go; a disk saved to its copy is in the drive from there now.
+                foreach (string unused in plain)
+                {
+                    if (copies.Remove(unused, out string? copy)) { TryDelete(copy); }
+                }
+
+                if (copies.Count != 0)
+                {
+                    Keep();
+                    Refer(start, copies);
+                }
+
+                throw;
+            }
+        }
+
+        if (copies.Count == 0) { return left; }
+        Keep();
+        Refer(start, copies);
+
+        // Set up again from its file, which has the copies in its drives now.
+        Replace(start.Path, configuration: null, saved: null);
+        return left;
+
+        DeviceState[] Holding(string path) => [.. Host.DeviceStates().Where(device => SameFile(device.Media?.Label, path))];
+        static bool HasChanges(DeviceState device) => device is { Kind: not DeviceKind.Cartridge, Media.Changed: true };
+    }
+
+    // Deletes a copy just made that nothing uses; one that cannot be deleted is only a spare file.
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    // Whether a drive's label, or a file's path with its variables put in, is a full path to a file.
+    private static bool SameFile(string? given, string path) => given is not null
+        && Path.IsPathFullyQualified(given)
+        && DesktopMachines.PathComparer.Equals(Path.GetFullPath(given), path);
+
+    // Writes where a machine's images are now into its file, wherever it names them: in its drives, its run and its
+    // settings.
+    private void Refer(MachineFileStart start, Dictionary<string, string> moved)
+    {
+        MediaReferences references = start.References;
+        PlaceFolders folders = Places.Folders;
+        JsonObject? state = null;
+        ChangeFile(start.Path, file =>
+        {
+            foreach ((string _, JsonNode? node) in file.State?["media"] as JsonObject ?? [])
+            {
+                if (node is not JsonObject entry
+                    || references.Resolve((JsonObject)Hosting.MachineFile.WithVariables(entry, folders, start.WorkspaceFolder), search: false).Path is not { } path
+                    || Now(path) is not { } now)
+                {
+                    continue;
+                }
+
+                foreach (string key in (string[])["path", "library", "sha256"]) { entry.Remove(key); }
+                foreach ((string key, JsonNode? value) in references.Refer(now)) { entry[key] = value?.DeepClone(); }
+            }
+
+            if (file.Run is { } run)
+            {
+                file.Run = run with
+                {
+                    Path = Named(run.Path) ?? run.Path,
+                    BasicDisk = Named(run.BasicDisk) ?? run.BasicDisk,
+                    BasicTape = Named(run.BasicTape) ?? run.BasicTape,
+                };
+            }
+
+            if (file.Options is { } options) { LaunchMedia.ChangePaths(options, Named); }
+            state = (JsonObject?)file.State?.DeepClone();
+        });
+
+        start.Expect(state);
+
+        string? Now(string path) => Path.IsPathFullyQualified(path) ? moved.GetValueOrDefault(Path.GetFullPath(path)) : null;
+
+        // A run and a setting name a file by its path alone: relative in the machine's folder, else in full.
+        string? Named(string? given)
+        {
+            if (string.IsNullOrEmpty(given)) { return null; }
+            string path = Hosting.MachineFile.WithVariables(JsonValue.Create(given), folders, start.WorkspaceFolder).GetValue<string>();
+            if (MediaReferences.IsRelative(path))
+            {
+                path = Path.Join(references.MachineFolder, MediaReferences.Separated(path));
+            }
+
+            return Now(path) is { } now ? MediaLibrary.Inside(references.MachineFolder, now) ?? now : null;
+        }
+    }
+
+    // The folder in a machine's own that an image goes in, by what holds it.
+    private string OwnMediaFolder(DeviceState? drive, string path) => drive?.Kind switch
+    {
+        DeviceKind.TapeDrive => "Tapes",
+        DeviceKind.Cartridge => "Cartridges",
+        null when Configuration["cartridge"] is JsonValue cartridge && cartridge.TryGetValue(out string? given) && DesktopMachines.PathComparer.Equals(given, path) => "Cartridges",
+        _ => "Disks",
+    };
+
+    // A file's path in a folder, which is made, with a number when its name is taken.
+    private static string FreePath(string folder, string name)
+    {
+        Directory.CreateDirectory(folder);
+        string path = Path.Join(folder, name);
+        for (int number = 2; File.Exists(path) || Directory.Exists(path); number++)
+        {
+            path = Path.Join(folder, $"{Path.GetFileNameWithoutExtension(name)} {number}{Path.GetExtension(name)}");
+        }
+
+        return path;
+    }
+
+    // What the machine file had in drives that was not there as it was set up, until its drive has had another disk.
+    private List<MissingMedium> _missing = [];
+
+    /// <summary>
+    ///  Gets the images the machine's file has in drives that are not where it says, until something is put in the drive.
+    /// </summary>
+    /// <param name="devices">The drives as they are now, when the caller has them.</param>
+    /// <returns>The images.</returns>
+    internal IReadOnlyList<MissingMedium> Missing(IReadOnlyList<DeviceState>? devices = null)
+    {
+        if (_missing.Count == 0) { return []; }
+        devices ??= Host.DeviceStates();
+        _missing.RemoveAll(medium => devices.Any(device => device.Id == medium.Device && device.Media is not null));
+        return [.. _missing.Where(medium => devices.Any(device => device.Id == medium.Device))];
+    }
+
+    /// <summary>
+    ///  Puts a missing image back in its drive from where it is now, and any others missing from the same folder that are
+    ///  beside it.
+    /// </summary>
+    /// <param name="medium">The missing image.</param>
+    /// <param name="path">Where it is.</param>
+    /// <returns>The images put back.</returns>
+    /// <exception cref="ArgumentException">The drive does not take the image.</exception>
+    /// <exception cref="InvalidOperationException">
+    ///  Another disk is in the drive by now, or the machine file cannot be written.
+    /// </exception>
+    /// <exception cref="IOException">The image cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    /// <exception cref="InvalidDataException">The file is not such an image.</exception>
+    internal IReadOnlyList<MissingMedium> Locate(MissingMedium medium, string path)
+    {
+        if (!Missing().Contains(medium))
+        {
+            throw new InvalidOperationException($"{medium.Name} is not missing {Path.GetFileName(medium.Path)} now, so nothing was put in it.");
+        }
+
+        string full = Path.GetFullPath(path);
+        List<(MissingMedium Medium, string Path)> found = [];
+        Host.DeviceAction(medium.Device, "insert", new JsonObject { ["path"] = full });
+        found.Add((medium, full));
+        foreach (MissingMedium other in Missing().Where(other => other != medium
+            && DesktopMachines.PathComparer.Equals(Path.GetDirectoryName(other.Path), Path.GetDirectoryName(medium.Path))))
+        {
+            string beside = DesktopMachines.PathComparer.Equals(other.Path, medium.Path)
+                ? full
+                : Path.Join(Path.GetDirectoryName(full), Path.GetFileName(other.Path));
+
+            if (!File.Exists(beside)) { continue; }
+            try
+            {
+                Host.DeviceAction(other.Device, "insert", new JsonObject { ["path"] = beside });
+                found.Add((other, beside));
+            }
+            catch (Exception exception) when (Expected(exception) || exception is NotSupportedException)
+            {
+                // Another image of the same name; its own Locate says what is wrong with it.
+            }
+        }
+
+        _missing.RemoveAll(each => found.Any(put => put.Medium == each));
+        Keep();
+        Problems = [.. Problems.Where(problem => !found.Any(each => problem.Contains(each.Medium.Path, LaunchMedia.PathComparison)))];
+        if (_start is { Writes: true } start)
+        {
+            Dictionary<string, string> moved = [with(DesktopMachines.PathComparer)];
+            foreach ((MissingMedium each, string now) in found) { moved[Path.GetFullPath(each.Path)] = now; }
+            Refer(start, moved);
+        }
+
+        OnChanged();
+        return [.. found.Select(each => each.Medium)];
+    }
+
+    // The images a machine file has in drives that are not there, by the drives the machine has.
+    private List<MissingMedium> MissingFrom(MachineFileStart start, MachineHost host)
+    {
+        List<MissingMedium> missing = [];
+        IReadOnlyList<DeviceState> devices = host.DeviceStates();
+        foreach ((string drive, JsonNode? node) in start.File.State?["media"] as JsonObject ?? [])
+        {
+            if (node is not JsonObject entry
+                || entry["path"] is not JsonValue value
+                || !value.TryGetValue(out string? named)
+                || devices.FirstOrDefault(device => device.Id == drive) is not { Media: null } device
+                || !device.Can(MediaOperations.Insert))
+            {
+                continue;
+            }
+
+            JsonObject placed = (JsonObject)Hosting.MachineFile.WithVariables(entry, Places.Folders, start.WorkspaceFolder);
+            string path = start.References.Resolve(placed, search: false).Path ?? named;
+            if (!File.Exists(path) && !Directory.Exists(path)) { missing.Add(new(drive, device.Info.Name, path)); }
+        }
+
+        return missing;
+    }
+
+    /// <summary>
     ///  Gets whether the machine keeps its changed disks and tapes past stopping and closing, in its recovery journal.
     /// </summary>
     internal bool KeepsChanges => Host.KeepsChanges;
@@ -781,7 +1107,7 @@ internal sealed class MachineSession : DisposableBase
             ChangeFile(path, file =>
             {
                 options = file.Options?.DeepClone() as JsonObject;
-                file.Options = DesktopSetup.OptionsOf(file, next, Places.Folders);
+                file.Options = DesktopSetup.OptionsOf(file, next, Places.Folders, Path.GetDirectoryName(path) ?? path);
             });
         }
 
@@ -809,21 +1135,45 @@ internal sealed class MachineSession : DisposableBase
     ///  its machine file's settings as well as the machine running now.
     /// </summary>
     /// <param name="option">The option.</param>
-    /// <param name="value">Its value.</param>
+    /// <param name="value">Its value, or null to leave the option out, for the machine's own default.</param>
     /// <exception cref="InvalidOperationException">The machine file cannot be read or written.</exception>
-    internal void KeepOption(string option, JsonNode value)
+    internal void KeepOption(string option, JsonNode? value)
     {
-        Configuration[option] = value.DeepClone();
+        Change(Configuration);
         if (_start is { } start)
         {
             ChangeFile(start.Path, file =>
             {
                 JsonObject options = file.Options ?? [];
-                options[option] = value.DeepClone();
-                file.Options = options;
+                Change(options);
+                file.Options = options.Count == 0 ? null : options;
             });
         }
+
+        void Change(JsonObject options)
+        {
+            if (value is null) { options.Remove(option); }
+            else { options[option] = value.DeepClone(); }
+        }
     }
+
+    /// <summary>
+    ///  Changes the sound mode, running or off, and keeps it in the machine's <c>sound</c> setting, so Settings and
+    ///  Display show one sound and the machine starts with it next time, wherever it is opened.
+    /// </summary>
+    /// <param name="mode">One of the machine's <see cref="MachineHost.SoundModes"/>.</param>
+    /// <exception cref="InvalidOperationException">
+    ///  The machine file cannot be read or written; the sound still changed for now.
+    /// </exception>
+    internal void SetSound(string mode)
+    {
+        Host.SoundMode = mode;
+        if (Host.HasSoundOption) { KeepOption("sound", mode == "speaker" ? null : mode); }
+        else { _soundOn = mode != "off"; }
+    }
+
+    // Whether the machines without a sound setting are heard, while the app is open.
+    private bool _soundOn = true;
 
     // Reads the machine file, changes it and writes it, saying why it cannot as the window says a refusal.
     private static void ChangeFile(string path, Action<Hosting.MachineFile> change)
@@ -841,7 +1191,8 @@ internal sealed class MachineSession : DisposableBase
     }
 
     /// <summary>
-    ///  Changes the installed hardware, running or off.
+    ///  Changes the installed hardware, running or off. A Mockingboard put in is heard, unless the sound is off, and one
+    ///  taken out leaves the speaker.
     /// </summary>
     /// <param name="id">The hardware row's id.</param>
     /// <param name="args">The arguments, with the action.</param>
@@ -850,8 +1201,24 @@ internal sealed class MachineSession : DisposableBase
     /// </returns>
     internal JsonObject? Hardware(string id, JsonObject args)
     {
+        string sound = Host.SoundMode;
+        bool offered = Host.SoundModes.Contains("mockingboard");
         JsonObject? answer = Host.HardwareAction(id, args["action"]?.GetValue<string>() ?? throw new ArgumentException("action is required."), args);
         Keep();
+        bool offers = Host.SoundModes.Contains("mockingboard");
+        if (offers != offered && sound != "off")
+        {
+            try
+            {
+                SetSound(offers ? "mockingboard" : "speaker");
+            }
+            catch (InvalidOperationException exception)
+            {
+                // The card is in or out; only the setting could not be kept.
+                _outputNotes.Add(exception.Message);
+            }
+        }
+
         try
         {
             Host.SaveSlotSettings();
@@ -953,6 +1320,7 @@ internal sealed class MachineSession : DisposableBase
     {
         MachineHost host = new(configuration, saved, recoveryId: null, NameOf(configuration));
         Finish(host, saved, []);
+        _missing = [];
         return host;
     }
 
@@ -978,6 +1346,7 @@ internal sealed class MachineSession : DisposableBase
         List<string> problems = [.. start.Problems];
         if (start.NotWritten() is { } notWritten) { problems.Add(notWritten); }
         Finish(host, saved, problems);
+        _missing = MissingFrom(start, host);
         _start = start;
         _recoveryId = id;
         Crashed = crashed;
@@ -1060,9 +1429,8 @@ internal sealed class MachineSession : DisposableBase
         }
     }
 
-    // Builds the machine again. It keeps the old one's display and sound, as the panel keeps them across sessions:
-    // its monitor and sound mode where it offers them, and which of its displays it shows, unless the setting just
-    // changed is that one.
+    // Builds the machine again. It keeps the old one's display, as the panel keeps it across sessions: its monitor
+    // where it offers it, and which of its displays it shows, unless the setting just changed is that one.
     //
     // The old machine lets go of the recovery journal first, keeping its changed disks and tapes in it, for the new one
     // to open: emptied, when forget says the old machine's changes are to go, or as between leaves it, which decides for
@@ -1147,23 +1515,19 @@ internal sealed class MachineSession : DisposableBase
     // What the window says when the machine left in place has let go of its journal.
     private const string LetGo = "Recovery journal was released; you will be prompted before discarding unsaved media.";
 
-    // Puts the new machine in the old one's place, with its display and sound.
+    // Puts the new machine in the old one's place, with its display, speed and volume. Its sound mode is its own
+    // setting's (SetSound), so one machine's is not carried to another; machines without the setting share one.
     private void Swap(MachineHost before, MachineHost after, string? changed)
     {
         after.Speed = before.Speed;
         after.Volume = before.Volume;
+        if (!after.HasSoundOption) { after.SoundOn = _soundOn; }
         if (changed != "monitor" && after.Screens.Contains(before.Screen)) { after.Screen = before.Screen; }
 
         // The display shown stays, unless the change was the one the machine starts on.
         if (changed != "display" && after.Displays.SequenceEqual(before.Displays))
         {
             after.ShownDisplay = before.ShownDisplay;
-        }
-
-        if (changed != "sound")
-        {
-            string mode = before.SoundMode;
-            after.SoundMode = after.SoundModes.Contains(mode) ? mode : "speaker";
         }
 
         Host = after;

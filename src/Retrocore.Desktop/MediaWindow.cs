@@ -54,6 +54,7 @@ internal sealed class MediaWindow : Window
     private readonly MediaPane _right = new("Right pane");
     private readonly ViewTree _places = new();
     private readonly LayoutTransformControl _zoom = new();
+    private readonly LayoutTransformControl _overlayZoom = new();
     private readonly Grid _panes = new();
     private readonly GridSplitter _between = new()
     {
@@ -172,8 +173,31 @@ internal sealed class MediaWindow : Window
         ];
 
         _zoom.Child = Layout();
+        _overlayZoom.Child = new Panel { Children = { _overlay, _notifications } };
         ApplyZoom();
-        Content = new Panel { Children = { _zoom, _overlay, _notifications } };
+        Content = new Panel { Children = { _zoom, _overlayZoom } };
+
+        // The zoom is the main window's too, so it is asked to change both, over a dialog as well.
+        AddHandler(
+            KeyDownEvent,
+            (_, e) =>
+            {
+                if (_settings.ZoomFor(e.Key, e.KeyModifiers) is not { } level) { return; }
+                ZoomAsked?.Invoke(this, level);
+                e.Handled = true;
+            },
+            RoutingStrategies.Tunnel);
+
+        AddHandler(
+            PointerWheelChangedEvent,
+            (_, e) =>
+            {
+                if ((e.KeyModifiers & KeyModifiers.Control) == 0 || e.Delta.Y == 0) { return; }
+                ZoomAsked?.Invoke(this, _settings.Zoom + Math.Sign(e.Delta.Y));
+                e.Handled = true;
+            },
+            RoutingStrategies.Tunnel);
+
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
 
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -202,6 +226,17 @@ internal sealed class MediaWindow : Window
             _kept.Discard();
         };
     }
+
+    /// <summary>
+    ///  Raised with an image's path once this window has written its file, as a machine's drive may hold the disk as it
+    ///  was before.
+    /// </summary>
+    internal event EventHandler<string>? ImageWritten;
+
+    /// <summary>
+    ///  Raised with a zoom level asked for here, by Ctrl with =, -, 0 or the mouse wheel, for both windows.
+    /// </summary>
+    internal event EventHandler<int>? ZoomAsked;
 
     /// <summary>
     ///  Gets the left pane, for the tour.
@@ -244,7 +279,17 @@ internal sealed class MediaWindow : Window
     /// <summary>
     ///  Takes the zoom from the settings.
     /// </summary>
-    internal void ApplyZoom() => _zoom.LayoutTransform = new ScaleTransform(_settings.Scale, _settings.Scale);
+    internal void ApplyZoom()
+    {
+        ScaleTransform transform = new(_settings.Scale, _settings.Scale);
+        _zoom.LayoutTransform = transform;
+        _overlayZoom.LayoutTransform = transform;
+    }
+
+    /// <summary>
+    ///  Gets the scale its dialogs are shown at, for the tour.
+    /// </summary>
+    internal double DialogScale => (_overlayZoom.LayoutTransform as ScaleTransform)?.ScaleX ?? 1;
 
     private bool TwoPanes => _left.IsVisible && _right.IsVisible;
 
@@ -819,7 +864,14 @@ internal sealed class MediaWindow : Window
         ShowPreview();
     }
 
-    private void Notify(string message, string icon = "error") => Notification.Show(_notifications, message, icon);
+    /// <summary>
+    ///  Shows a notification at the bottom right.
+    /// </summary>
+    /// <param name="message">The message.</param>
+    /// <param name="icon"><c>error</c>, <c>warning</c> or <c>info</c>.</param>
+    /// <param name="actions">The notification's buttons, first the primary one; or none.</param>
+    internal void Notify(string message, string icon = "error", IReadOnlyList<(string Label, Action Act)>? actions = null) =>
+        Notification.Show(_notifications, message, icon, actions);
 
     // Opens a place in the pane given, or the one active as it is asked for, though another may be by the time it is
     // read. Of several asked for in turn, the last shows, and the others are tabs behind it.
@@ -1088,6 +1140,7 @@ internal sealed class MediaWindow : Window
         byte[] image = await Task.Run(write);
         ImageEdits.Replace(path, image);
         await Changed(path);
+        ImageWritten?.Invoke(this, path);
         if (Path.GetDirectoryName(Path.GetFullPath(path)) is { } folder)
         {
             await _left.FolderChanged(folder);
@@ -1673,8 +1726,12 @@ internal sealed class MediaWindow : Window
 
     private static string Count(int files) => $"{files:N0} {(files == 1 ? "file" : "files")}";
 
-    // Writes an image, asking first when its file is another than was read. Gives whether it was written.
-    private async Task<bool> Save(ImageEdit edit)
+    /// <summary>
+    ///  Writes an image, asking first when its file is another than was read.
+    /// </summary>
+    /// <param name="edit">The image.</param>
+    /// <returns>Whether it was written.</returns>
+    internal async Task<bool> Save(ImageEdit edit)
     {
         bool saved = false;
         await Work(async () =>
@@ -1682,6 +1739,8 @@ internal sealed class MediaWindow : Window
             (ImageWrite write, string? note) = await Task.Run(() => edit.Save());
             if (write.Outcome == "conflict")
             {
+                // The question is in this window, though the main window may have asked for the save.
+                Activate();
                 string? answer = await Dialog.Ask(
                     _overlay,
                     write.Revision is null
@@ -1701,6 +1760,7 @@ internal sealed class MediaWindow : Window
 
             if (note is not null) { Notify(note, saved ? "info" : "error"); }
             await Changed(edit.Path);
+            if (saved) { ImageWritten?.Invoke(this, edit.Path); }
         });
 
         return saved;

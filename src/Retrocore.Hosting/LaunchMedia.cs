@@ -32,6 +32,69 @@ internal static class LaunchMedia
         : StringComparison.Ordinal;
 
     /// <summary>
+    ///  Gets the launch options that each name one image a machine starts with.
+    /// </summary>
+    internal static IReadOnlyList<string> StartOptions { get; } =
+        ["diskImage", "cassette", "cassette1", "cassette2", "tpdd", "dataPack1", "dataPack2", "cartridge", "executable", "profile"];
+
+    /// <summary>
+    ///  Gets the launch options that each list images.
+    /// </summary>
+    internal static IReadOnlyList<string> StartLists { get; } = ["disks", "hardDisks"];
+
+    /// <summary>
+    ///  Changes the paths of the images a machine starts with, wherever a set of options names them.
+    /// </summary>
+    /// <param name="options">The options, changed in place.</param>
+    /// <param name="change">Gives a path's new one, or null to leave it.</param>
+    internal static void ChangePaths(JsonObject options, Func<string, string?> change)
+    {
+        foreach (string option in StartOptions)
+        {
+            if (Text(options, option) is { } path && change(path) is { } changed) { options[option] = changed; }
+        }
+
+        foreach (string option in StartLists)
+        {
+            if (options[option] is not JsonArray list) { continue; }
+            for (int index = 0; index < list.Count; index++)
+            {
+                if (list[index] is JsonValue value && value.TryGetValue(out string? path) && change(path) is { } changed)
+                {
+                    list[index] = changed;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Gives the images a machine file's launch names by paths relative to the machine's folder their full paths, as its
+    ///  drives' references have them, so a machine that has its images in its folder starts wherever the folder is.
+    /// </summary>
+    /// <param name="launch">The launch options, changed in place.</param>
+    /// <param name="folder">The machine file's folder.</param>
+    /// <param name="workspace">
+    ///  The folder a launch's relative paths are otherwise to, or null for the current one: an image that is there and not
+    ///  in the machine's folder is left to it.
+    /// </param>
+    internal static void Place(JsonObject launch, string folder, string? workspace) => ChangePaths(launch, path =>
+    {
+        if (path.Length == 0 || !MediaReferences.IsRelative(path)) { return null; }
+        try
+        {
+            string own = Path.GetFullPath(Path.Join(folder, MediaReferences.Separated(path)));
+            if (File.Exists(own) || Directory.Exists(own)) { return own; }
+            string other = Path.GetFullPath(path, Path.GetFullPath(workspace ?? Environment.CurrentDirectory));
+            return File.Exists(other) || Directory.Exists(other) ? null : own;
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            // Not a path an image can have; the machine refuses it by name.
+            return null;
+        }
+    });
+
+    /// <summary>
     ///  Gets a launch configuration with the media a saved machine gives in place of its own.
     /// </summary>
     /// <param name="configuration">The launch configuration.</param>

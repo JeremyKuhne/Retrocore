@@ -115,6 +115,11 @@ internal static class DebugMachines
     internal const string Atari = "atari800";
 
     /// <summary>
+    ///  The Atari 520ST or 1040ST, with TOS in its ROM; the launch's <c>ramKilobytes</c> says how much memory it has.
+    /// </summary>
+    internal const string AtariSt = "atarist";
+
+    /// <summary>
     ///  The Apple Lisa 2, with its 400K floppy drive (or Sun Remarketing's 800K one) and a ProFile.
     /// </summary>
     internal const string Lisa = "lisa";
@@ -192,6 +197,7 @@ internal static class DebugMachines
         Trs80Model100 => Trs80Model100,
         Bbc => Bbc,
         Atari => Atari,
+        AtariSt => AtariSt,
         Lisa => Lisa,
         Mac128K => Mac128K,
         Mac512K => Mac512K,
@@ -206,6 +212,7 @@ internal static class DebugMachines
             $"Unknown machine \"{machine}\"; the known machines are \"{Apple2}\", \"{Apple2gs}\", \"{Apple1}\", \"{Apple3}\", \"{Trs80Model1}\", "
                 + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", \"{Dragon}\", "
                 + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{C128}\", \"{Altair}\", \"{Imsai}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", "
-                + $"\"{Atari}\", \"{Lisa}\", \"{Mac128K}\", \"{Mac512K}\", \"{MacPlus}\", \"{MacSE}\", \"{ColecoVision}\", \"{Adam}\", \"{Alto}\" and \"{Ti99}\".")
+                + $"\"{Atari}\", \"{AtariSt}\", \"{Lisa}\", \"{Mac128K}\", \"{Mac512K}\", \"{MacPlus}\", \"{MacSE}\", \"{ColecoVision}\", "
+                + $"\"{Adam}\", \"{Alto}\" and \"{Ti99}\".")
     };
 }

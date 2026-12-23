@@ -71,14 +71,16 @@ internal static class DesktopSetup
     /// <param name="file">The machine file.</param>
     /// <param name="configuration">The configuration, as its launch with the setting changed.</param>
     /// <param name="folders">The user's folders and variables, for the file's variables.</param>
+    /// <param name="folder">The machine file's folder, which its own images' paths are relative to.</param>
     /// <returns>Its settings, or null for none.</returns>
     /// <exception cref="InvalidDataException">The file's machine or run is not one this version can launch.</exception>
-    internal static JsonObject? OptionsOf(MachineFile file, JsonObject configuration, PlaceFolders folders)
+    internal static JsonObject? OptionsOf(MachineFile file, JsonObject configuration, PlaceFolders folders, string folder)
     {
         MachineFile bare = MachineFile.Parse(file.ToText());
         bare.Options = null;
         bare.State = null;
         JsonObject plain = bare.Launch(folders, workspaceFolder: null);
+        LaunchMedia.Place(plain, folder, workspace: null);
         JsonObject options = [];
         foreach ((string key, JsonNode? value) in configuration)
         {
@@ -87,6 +89,8 @@ internal static class DesktopSetup
             options[key] = value?.DeepClone();
         }
 
+        // An image in the machine's own folder stays relative to it, so the folder can move.
+        LaunchMedia.ChangePaths(options, path => MediaLibrary.Inside(folder, path));
         return options.Count == 0 ? null : options;
     }
 

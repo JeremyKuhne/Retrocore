@@ -71,6 +71,8 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Apple IIgs | Serial ports | `serial1`, `serial2` | What the printer port and the modem port send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**. See [AppleIIgs.md](AppleIIgs.md). |
 | Lisa | Floppy and ProFile | `floppy`, `profile` | The Sony drive takes DiskCopy 4.2 `.image` or `.dc42` disks; the ProFile takes raw `.image` blocks or DiskCopy `.dc42` images. Both save to their images ([Lisa.md](Lisa.md)). |
 | Lisa | Serial ports | `serialA`, `serialB` | What the Z8530's channels send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**, at the rate its transmitter is set to, while its receiver is on; see [Lisa.md](Lisa.md). |
+| Atari ST | Floppy drives | `disk0`, `disk1` | Drives A and B: `.st` and `.msa` images, and DMK and IMD, saved to their images. |
+| Atari ST | Printer, serial and MIDI ports | `printer`, `serial`, `midi` | What each port sends, to a file; the serial port and MIDI IN take what the host **sends**. |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE | Floppy drives | `disk1`-`disk3` | The internal drive, 400K on the 128K and 512K and 800K on the others, and, when they are there, the external one, `disk2`, and the SE's second internal one, `disk3`, take DiskCopy 4.2 `.dc42` or `.image` disks or raw `.img` or `.dsk` ones, and save to their images ([Macintosh.md](Macintosh.md)). |
 | Macintosh Plus, SE | SCSI hard disks | `scsi0`-`scsi6` | One place, or as many as the launch's `hardDisks` has: raw `.img` or `.hda` images of 512-byte blocks, saved to their images ([Macintosh.md](Macintosh.md)). |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE | Serial ports | `serialA`, `serialB` | The modem and printer ports, on the Z8530's channels A and B, as the Lisa's are; what a port sends goes out while the program has RTS on ([Macintosh.md](Macintosh.md)). |
@@ -275,7 +277,7 @@ exists is reported in the Debug Console and skipped.
 ```
 
 The older `retro/media` request still accepts the machine's legacy device names: `disk`, with the drive's number
-as `drive`, on the Kaypro and the Macintosh, `hardDisk`, with the SCSI ID as `drive`, on the Macintosh Plus and SE, `disk` and `profile` on the Lisa, and `cassette` (the default) or `tpdd` (`disk` also works) on the Model 100 and
+as `drive`, on the Kaypro, the Atari ST and the Macintosh, `hardDisk`, with the SCSI ID as `drive`, on the Macintosh Plus and SE, `disk` and `profile` on the Lisa, and `cassette` (the default) or `tpdd` (`disk` also works) on the Model 100 and
 Tandy 102. It uses the same save, revert and discard/Undo outcomes; a discard also returns the legacy media state.
 
 An action the device does not support is an error.
@@ -799,17 +801,18 @@ workspace, only once it is started again.
 Retrocore Desktop ([MachineSession.cs](../src/Retrocore.Desktop/MachineSession.cs)) shows one machine file at a time:
 the one it is given (`retrocore-desktop <file>`, the command its file association runs on Windows for a `.retrocore`
 file, as Windows reads a machine file's extension from its last dot; one that is not a machine file, as a library's
-`library.retrocore`, is said and not opened), else the one it showed last, else a new quick start of the Apple IIe;
+`library.retrocore`, is said and not opened; a disk, tape, cartridge or program starts in the machine it is for), else the one it showed last, else a new quick start of the Apple IIe;
 local data's `desktop.json` names it and the machines set aside. **Start Machine**, **Switch Machine** and `--machine`
 make a new recent quick start; the one left is set aside while its journal keeps anything, offered as the app starts
 with **Show It** and **Discard**. Nothing starts by itself: a plain launch opens the **Machine Library** view with the
 last machine set up, off; a file or `--machine` opens the Machine view with it off; `--start` starts it. Off, a setting
 is written into the file's options and the cards and media into its state, as the extension's off machine writes
-them. The **Machine Library** view has **New Machine** and **Open Machine File** at its top, then **Recent** (the quick
+them. The **Machine Library** view has **Open a Disk or Game**, **New Machine** and **Open Machine File** at its top, then **Recent** (the quick
 starts), **Starred** and **Saved** (the data folder's `Machines`, grouped by folder when there is more than one), each
 with its star; clicking one shows it and switches to the Machine view, and its menu has **Open Machine** and, for
 a quick start, **Save as Machine...**, which moves it into the default data folder under the name given (`keep`); the
-one shown is moved only while off. A machine not saved yet, a quick start, has a dot after its name and a save action,
+one shown is moved only while off, and the app then offers to copy the images it uses from elsewhere into its folder. A
+machine not saved yet, a quick start, has a dot after its name and a save action,
 here and on the Machine view's row. A machine left for another, running or not, is kept in its file as it is first.
 Save As and a tape's Record start in a machine file's `Disks` or `Tapes` folder, other than a quick start's, as the
 extension's do. Saved has **Refresh**, and the Machine section's **...** menu has Open Machine File... and Save as

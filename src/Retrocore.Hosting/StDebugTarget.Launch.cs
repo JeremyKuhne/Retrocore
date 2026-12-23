@@ -187,6 +187,7 @@ internal sealed partial class StDebugTarget
     /// <param name="args">The launch's arguments.</param>
     /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
     /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
+    /// <exception cref="InvalidDataException">The SDK's source of the keyboard's ROM has errors.</exception>
     internal static string? MissingRoms(JsonObject args)
     {
         try

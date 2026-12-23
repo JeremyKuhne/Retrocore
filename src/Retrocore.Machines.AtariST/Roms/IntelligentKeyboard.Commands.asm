@@ -516,7 +516,8 @@ CommandRoutines:
 ;;
 ;; It returns without <CommandDone>, so <CommandLength> isn't cleared: it is 1 after the last byte, and the byte that
 ;; comes next is taken as the second one of a command whose first is that last byte. With a count of 0 the command stays
-;; in <CommandBytes> and runs again at each byte, until there is no room for more: then only a break or power-on helps.
+;; in <CommandBytes> and runs again at each byte, until there is no room for more. Then only a
+;; break that resets the program or power-on helps.
 .proc LoadMemory
     ;; How often the wait for a byte looks for it.
     LOOKS = 100

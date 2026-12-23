@@ -43,11 +43,12 @@ it, so the names are the SDK's own.
   - joystick 1's button gives no key when joystick 0 gives arrow keys (`ArrowsFromJoystick`);
   - a load of memory leaves out bytes of 0, where IKBD85 has it take any, and the byte after it is taken as the
     parameter of the last byte loaded (`LoadMemory`);
-  - after a load of no bytes the program takes no more commands until a break or power-on (`LoadMemory`);
+  - after a load of no bytes the program takes no more commands until power-on or a break that
+    resets it (`LoadMemory`);
   - after a refused reset a command that takes parameters runs with old ones (`ResetCommand`);
   - keys are still reported while the fire button is watched, as the timer's interrupt tests that with `BITB` and then
     branches on the carry, which `BITB` leaves alone (`TimerInterrupt`);
-  - the same test loses about one tick in 65 while there are two joysticks;
+  - the same test loses about one tick in 65, and all those of a break, while there are two joysticks;
   - the tenths of a second that time the arrows' repeats take 101 of the ticks that are left, and the hundredths that
     time the reports of monitored joysticks 11 (`TENTH_TICKS`, `HUNDREDTH_TICKS`).
 - IKB-5. The bytes between the sum's byte and the vectors are what the ROM has there (`Unused`). The program doesn't

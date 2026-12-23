@@ -223,4 +223,3 @@ MOST_KEYS = 2
 
 ;; The columns 1 to 4, before this one, have one each of Control, the Shifts and Alternate, and 2 to 4 a key in row 0.
 FIRST_FULL_COLUMN = 5
-

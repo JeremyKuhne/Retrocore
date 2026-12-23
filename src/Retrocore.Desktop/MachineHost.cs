@@ -573,7 +573,7 @@ internal sealed class MachineHost : DisposableBase
     internal int MouseSlot => _hardwareCache.MouseSlot;
 
     /// <summary>
-    ///  Gets whether the machine has the Apple keys or game-port buttons the display panel latches.
+    ///  Gets whether the machine has the Apple keys or game-port buttons the Alt keys hold.
     /// </summary>
     internal bool HasButtons => ButtonRequest() is not null;
 

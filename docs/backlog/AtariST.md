@@ -238,7 +238,7 @@ What is missing in shared code, beyond the chips:
   core has what the machine needs: `BusHeldUntil` for the blitter's and the DMA chip's turns, `DevicesReset` for the
   `RESET` instruction, and `SetInterruptLevel` for an interrupt from a given clock, which decides a raster effect's
   position.
-- **FAT volumes.**
+- **FAT volumes,** which phase 7 has.
 
 ## Evidence
 
@@ -385,7 +385,10 @@ used.
 
 ### 7. Media and ROM sources
 
-- FAT12 and FAT16 volumes, Atari's partitions, blank floppies and hard disks, and `.STX` if decision 8 allows it.
+- **Done:** the files of FAT12 and FAT16 volumes, on floppies and in Atari's partitions, list, copy and change
+  (`Retrocore.Media/Fat`), and `.ST` and `.MSA` convert to each other. TOS reads the second of a volume's two allocation
+  tables, and writes it seconds before the first, so that one is read here too.
+- Blank formatted floppies and hard disks, and `.STX` if decision 8 allows it.
 - The keyboard's ROM and the boot ROM as SDK sources. Then ask about TOS.
 
 ### 8. Later

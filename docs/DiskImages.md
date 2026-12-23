@@ -55,7 +55,8 @@ image with several volumes; the first is the default. `get` replaces a file only
 a byte that is no character as `\x` and its code. `--code` shows the instructions of the machine's processor, where the
 file loads: the address that `ls` shows for a program, the blocks of an RS-DOS machine-language file or an LDOS or
 TRSDOS 6 program, the address in a Model 100's `.CO` file, the address that a SOS interpreter starts with, `$2000` for a
-ProDOS system program, `$0100` for a CP/M `.COM` file, or else 0. It reads one instruction after another, so data shows
+ProDOS system program, `$0100` for a CP/M `.COM` file, or else 0, as for an Atari ST program's code, whose place in
+memory TOS chooses. It reads one instruction after another, so data shows
 as instructions too. Apple Pascal's files, which are mostly p-code, have no such form. `find` looks for the text
 anywhere in a name, or matches the whole name when the text has `*` or `?`, and ignores case. With `--contents` it also
 looks in the files, as text and as listings, and shows the line. It exits with 1 when it finds nothing.
@@ -77,7 +78,7 @@ Copied maze.bin, 300 bytes, to MAZE.
 | `media mv <image> <name> <new name>` | Renames a file |
 | `media order <tape> <name> <place>` | Moves a file to a place on a [tape](#tapes), the first being 1 |
 | `media lock <image> <name>`, `media unlock` | Locks or unlocks a file |
-| `media mkdir <image> <directory>` | Makes a directory on a ProDOS or SOS volume |
+| `media mkdir <image> <directory>` | Makes a directory on a ProDOS, SOS or Atari ST volume |
 
 They change the files of these systems, and take `--volume` as `ls` does:
 
@@ -92,6 +93,7 @@ They change the files of these systems, and take `--volume` as `ls` does:
 | 8-inch CP/M in IBM's 3740 format, such as the IMSAI's | Raw sectors, DMK, IMD |
 | TRS-80 Model 4 CP/M | DMK, JV3, IMD |
 | Xerox Alto | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
+| Atari ST | ST, MSA, DMK, IMD; a hard disk's blocks |
 
 The image is written only once the whole change is made, and the one it replaces is kept as its
 [backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,
@@ -106,9 +108,9 @@ as it is. On a TRS-80 or RS-DOS disk a sector with a bad checksum is not given t
   copied as they are; `--text` [converts them](#text-and-basic).
 - `put` replaces a file only with `--overwrite`, which keeps the name it has, and the type and address unless they are
   given. A locked file is not replaced, renamed or deleted.
-- On ProDOS and SOS a name after the file can be a directory, or end in `/`, to copy into it. A new file or directory
-  has the computer's date and time. A volume with a file of GS/OS's extended kind, with a resource fork, takes renames
-  and locks, but no other change yet.
+- On ProDOS, SOS and an Atari ST's disk a name after the file can be a directory, or end in `/`, to copy into it. A new
+  file or directory has the computer's date and time. A ProDOS volume with a file of GS/OS's extended kind, with a
+  resource fork, takes renames and locks, but no other change yet.
 - On an Apple Pascal disk a file needs a run of free blocks in one piece, as for the Filer, whose K(runch joins them. A
   new file is `Text` or `Code` when its name ends in `.TEXT` or `.CODE`, and else `Data`, unless `--type` or the copy's
   name says another kind. There are no locks.
@@ -128,6 +130,10 @@ as it is. On a TRS-80 or RS-DOS disk a sector with a bad checksum is not given t
   pack, and there are no types, addresses or locks. A replaced file keeps its place, as programs keep the addresses of
   files as hints, and the pack's boot sector changes with the file it starts, which is not deleted. A new or replaced
   file has the computer's date and time, in Greenwich's.
+- On an Atari ST's disk a name is up to 8 characters and 3 more after a period, its letters in capitals. There are no types or
+  addresses, and a locked file is a read-only one. `\` divides directories as `/` does. The root directory has a fixed
+  number of entries, 112 on a floppy disk. A volume whose two file allocation tables differ, or that
+  has sectors the disk lacks, is not changed.
 - A disk whose catalog is damaged is not changed. A change that would write over a sector with a bad checksum on an
   LDOS, TRSDOS 6, LS-DOS or RS-DOS disk is refused too. On ProDOS and SOS a damaged file or subdirectory stops every
   change, since what is free is then not known, but renaming and locking the others. Except on CP/M, whose directory
@@ -260,7 +266,8 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | TRS-80, Color Computer, Dragon, Kaypro and 8-inch CP/M | DMK, IMD, JV3, JVC (which is what `.dsk` means), VDK, JV1, a Kaypro's or single-density 8-inch CP/M disk's IMG; from Teledisk and A2R |
 | Acorn | SSD, DSD, DMK, IMD, JV3, JVC, JV1 |
 | Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides |
-| Atari | ATR, XFD; from ATX |
+| Atari 8-bit | ATR, XFD; from ATX |
+| Atari ST, floppy | ST, MSA, DMK, IMD |
 
 - What is lost is, for example, a copy-protected track in a DSK, a deleted data mark in a JVC, a Macintosh disk's tags
   in a PO, and the recording itself in anything made from an A2R.
@@ -410,6 +417,7 @@ changes. On CP/M a sector is a record of 128 bytes, as its files count them, wha
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, SCSI disks' blocks |
 | Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
+| Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, DMK, IMD, a hard disk's blocks |
 | [Tapes](#tapes) of the TRS-80 Model I, III and 4 and the Color Computer | CAS |
 | [Tapes](#tapes) of the Model 100 and 102 | WAV |
 
@@ -484,14 +492,15 @@ systems:
 | TRSDOS 6, LS-DOS 6 | ASCII | Text, which its BASIC loads |
 | CP/M | ASCII, `$1A` after its end | MBASIC |
 | Xerox Alto | ASCII | Text |
+| Atari ST | ASCII, with a carriage return and a line feed after each line | Text |
 | Model 100 tape | ASCII, with a carriage return and a line feed after each line, in a `.DO` file | Model 100 BASIC, in a `.BA` file |
 
 - A listing is in the first BASIC in the table, unless its first line or name, as in `sums.integer.bas`, says another. A
   program for DOS, ProDOS or SOS loses the `.bas` from its name.
 - A listing with an error, or in a BASIC the system does not have, is copied as text with a warning; the latter as
   `LIST` would show it, without the line that names the dialect. So is one that has lines without numbers and names no
-  dialect, for TRSDOS 6, LS-DOS, the Alto and for CP/M, where CBASIC's source files are such.
-- TRSDOS 6, LS-DOS, Pascal and the Alto have no BASIC that Retrocore checks other listings against.
+  dialect, for TRSDOS 6, LS-DOS, the Alto, the Atari ST and for CP/M, where CBASIC's source files are such.
+- TRSDOS 6, LS-DOS, Pascal, the Alto and the Atari ST have no BASIC that Retrocore checks other listings against.
 - A character that the system does not have becomes `?`, with a warning.
 - A file that is not UTF-8, or that has zeros or a `$1A` in it, as a CP/M text file's exact copy has, is copied as it is
   by the window, and refused by `put --text`.

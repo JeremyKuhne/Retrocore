@@ -85,7 +85,7 @@ internal sealed class FileText
         // An empty file is text where its type says so, or where files have no types.
         bool isText = contents.Length != 0
             ? FilePreview.IsPlainText(fileSystem, file, contents)
-            : FilePreview.IsText(fileSystem, file) ?? _family is TextFamily.Cpm or TextFamily.Ldos or TextFamily.Trsdos6 or TextFamily.Alto;
+            : FilePreview.IsText(fileSystem, file) ?? _family is TextFamily.Cpm or TextFamily.Ldos or TextFamily.Trsdos6 or TextFamily.Alto or TextFamily.Gemdos;
 
         if (!isText)
         {

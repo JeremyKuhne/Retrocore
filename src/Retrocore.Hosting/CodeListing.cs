@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 using System.Buffers.Binary;
+using System.Globalization;
 using Retrocore.Assembler;
 using Retrocore.Isa;
 using Retrocore.Media;
@@ -27,12 +28,16 @@ internal static class CodeListing
     // The one that a ProDOS system program loads at, whatever its auxiliary type.
     private const int SystemProgram = 0x2000;
 
+    private const string Motorola = "68000";
+
     // ProDOS's own type and SOS's, an interpreter among them. One disk can start both, and hold both's files.
     private const int ProDosSystemFile = 0xFF;
     private const int SosSystemFile = 0x0C;
 
-    // How many of an instruction's bytes are shown in their column, which the longest of these processors' fit in.
+    // How many of an instruction's bytes are shown in their column, which the longest of the processors' fit in, and the
+    // 68000's.
     private const int BytesShown = 5;
+    private const int WideBytesShown = 10;
 
     /// <summary>
     ///  Shows a file's instructions.
@@ -46,6 +51,12 @@ internal static class CodeListing
     {
         (InstructionSet set, string name) = Processor(fileSystem, file);
         (List<(int Address, ReadOnlyMemory<byte> Bytes)> blocks, int? entry) = Blocks(fileSystem, file, contents);
+
+        // The 68000 has a longer address, and its instructions are words.
+        bool isWide = name == Motorola;
+        int last = isWide ? 0xFF_FFFF : 0xFFFF;
+        string digits = isWide ? "X6" : "X4";
+        int shown = isWide ? WideBytesShown : BytesShown;
         using ValueStringBuilder text = new(stackalloc char[256]);
         Span<char> written = stackalloc char[Disassembler.InstructionTextBufferSize];
         foreach ((int address, ReadOnlyMemory<byte> block) in Joined(blocks))
@@ -54,16 +65,18 @@ internal static class CodeListing
             ReadOnlySpan<byte> bytes = block.Span;
             for (int at = 0; at < bytes.Length;)
             {
-                int here = (address + at) & 0xFFFF;
+                int here = (address + at) & last;
                 bool decodes = Disassembler.TryDecode(bytes[at..], (uint)here, set, out DisassembledInstruction instruction)
                     && !instruction.IsUndocumented;
 
                 // The one that the program starts at is not in the middle of another.
                 decodes = decodes && !(here < entry && here + instruction.Size > entry);
-                int size = decodes ? instruction.Size : 1;
+                int unit = isWide && at + 2 <= bytes.Length ? 2 : 1;
+                int size = decodes ? instruction.Size : unit;
                 if (here == entry) { text.Append("; Starts here\n"); }
-                text.Append($"{here:X4} ");
-                for (int index = 0; index < BytesShown; index++)
+                text.Append(here.ToString(digits, CultureInfo.InvariantCulture));
+                text.Append(' ');
+                for (int index = 0; index < shown; index++)
                 {
                     text.Append(index < size ? $" {bytes[at + index]:X2}" : "   ");
                 }
@@ -72,6 +85,10 @@ internal static class CodeListing
                 if (decodes && instruction.TryFormat(written, out int length))
                 {
                     text.Append(written[..length]);
+                }
+                else if (size == 2)
+                {
+                    text.Append($".word ${BinaryPrimitives.ReadUInt16BigEndian(bytes[at..]):X4}");
                 }
                 else
                 {
@@ -96,6 +113,7 @@ internal static class CodeListing
             "ProDOS" or "DOS 3.2" or "DOS 3.3" or "SOS" or "Acorn DFS" => ("Mos6502", "6502"),
             _ when FilePreview.IsRsDos(fileSystem) => ("M6809", "6809"),
             "TRS-80 Level I tape" => ("Z80", "Z80"),
+            "FAT12" or "FAT16" => ("M68000", Motorola),
             "CP/M (Altair)" or "CP/M (8-inch)" => ("I8080", "8080"),
             _ when FilePreview.IsModel100(fileSystem) => ("I8085", "8085"),
             _ when FilePreview.IsCommodore(fileSystem) => ("Mos6502", "6502"),
@@ -132,6 +150,20 @@ internal static class CodeListing
             catch (InvalidDataException)
             {
                 // Not a program: its bytes from 0.
+            }
+        }
+
+        if (TextConversion.FamilyOf(fileSystem) == TextFamily.Gemdos && StProgram.IsProgram(contents))
+        {
+            try
+            {
+                // Its code, before GEMDOS adds where it is to its addresses.
+                int code = (int)new StProgram(contents).TextLength;
+                return ([(0, contents.AsMemory(StProgram.HeaderLength, code))], 0);
+            }
+            catch (InvalidDataException)
+            {
+                // Cut short, or data that starts as a program does: its bytes from 0.
             }
         }
 

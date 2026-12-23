@@ -355,7 +355,10 @@ internal static class MediaCommand
         }
 
         NewImageFile.Save(converted, () => made.Image.Bytes, overwrite);
-        output.WriteLine($"Wrote {converted}, a {made.Format} image.");
+
+        // The formats' names are said letter by letter: an MSA image, a DMK image.
+        string article = "AEFHILMNORSX".Contains(made.Format[0]) ? "an" : "a";
+        output.WriteLine($"Wrote {converted}, {article} {made.Format} image.");
         return 0;
     }
 
@@ -403,6 +406,7 @@ internal static class MediaCommand
             // Into a directory that was named, under the file's own name. A file replaced keeps its name, whatever the case given.
             if (given && volume is IDirectoryVolume)
             {
+                name = volume.Listed(name);
                 if (name.TrimEnd('/').Equals($"/{volume.Name}", StringComparison.OrdinalIgnoreCase))
                 {
                     name = own;

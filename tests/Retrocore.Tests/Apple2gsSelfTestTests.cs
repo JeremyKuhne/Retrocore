@@ -63,7 +63,7 @@ public class Apple2gsSelfTestTests
         int address = rom.AsSpan().IndexOf([.. "I/O error!".Select(letter => (byte)(letter | 0x80))]) & ~1;
         address.Should().BePositive();
         rom[address]++;
-        Apple2gsMachine machine = new(version, rom, adbFirmware: Apple2gsRoms.LoadAdbFirmwareOrSkip(version));
+        Apple2gsMachine machine = new(version, rom, adbFirmware: Apple2gsRoms.LoadAdbFirmware(version));
         Start(machine);
         machine.RunUntil("System Bad: ", seconds: 30);
         machine.Run(seconds: 1);

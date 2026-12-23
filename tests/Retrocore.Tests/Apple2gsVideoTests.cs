@@ -7,7 +7,7 @@ using Retrocore.Machines.Apple2gs;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Apple IIgs's video as the documents numbered in <c>docs/backlog/AppleIIgs.md</c> give it: the IIe's modes in
+///  The Apple IIgs's video as the documents numbered in <c>docs/AppleIIgsHardware.md</c> give it: the IIe's modes in
 ///  the Video Graphics Controller's colors, the border around them, and Super Hi-Res.
 /// </summary>
 [TestClass]

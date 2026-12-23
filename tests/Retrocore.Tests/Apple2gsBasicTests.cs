@@ -304,20 +304,19 @@ public sealed class Apple2gsBasicTests
         bool stopOnEntry = true,
         Action<JsonObject>? change = null)
     {
-        _ = Apple2gsRoms.LoadOrSkip(model switch
+        JsonObject options = new()
+        {
+            ["machine"] = DebugMachines.Apple2gs,
+            ["model"] = model,
+            ["sdkRoms"] = BasicNames.Inputs
+        };
+
+        Apple2gsRoms.GiveOrSkip(options, model switch
         {
             "rom00" => Apple2gsRomVersion.Rom00,
             "rom01" => Apple2gsRomVersion.Rom01,
             _ => Apple2gsRomVersion.Rom03
         });
-
-        JsonObject options = new()
-        {
-            ["machine"] = DebugMachines.Apple2gs,
-            ["model"] = model,
-            ["romDirectory"] = Apple2gsRoms.Directory,
-            ["sdkRoms"] = BasicNames.Inputs
-        };
 
         change?.Invoke(options);
         return Launch(options, text, stopOnEntry);

@@ -9,7 +9,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The Apple IIgs's memory map, shadowing, registers and cycle times as the documents give them, numbered as in
-///  <c>docs/backlog/AppleIIgs.md</c>: [1] the <i>Hardware Reference</i>, [2] the <i>Firmware Reference</i> and [4] the
+///  <c>docs/AppleIIgsHardware.md</c>: [1] the <i>Hardware Reference</i>, [2] the <i>Firmware Reference</i> and [4] the
 ///  technical notes, with what they leave open taken as <see cref="Apple2gsBus"/>'s remarks read it.
 /// </summary>
 [TestClass]

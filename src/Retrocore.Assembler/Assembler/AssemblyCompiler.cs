@@ -1502,15 +1502,23 @@ internal static partial class AssemblyCompiler
                     : throw new AssemblyError(line, "Branch target is outside the signed 8-bit range.");
 
                 return offset + 1;
+            case OperandFieldKind.SpecialPage:
+                // An address in the instruction's own 8 KB, whose last page the instruction reaches with one byte.
+                long page = InstructionEncoding.SpecialPage((uint)fields.Address);
+                image[offset] = value >= page && value - page <= byte.MaxValue
+                    ? (byte)(value - page)
+                    : throw new AssemblyError(line, $"The special page is ${page:X4}-${page + byte.MaxValue:X4}.");
+
+                return offset + 1;
             case OperandFieldKind.Displacement8:
                 image[offset] = value is >= sbyte.MinValue and <= sbyte.MaxValue
                     ? unchecked((byte)value)
                     : throw new AssemblyError(line, "Displacement is outside the signed 8-bit range.");
 
                 return offset + 1;
-            case OperandFieldKind.BitNumber:
+            case OperandFieldKind.BitNumber or OperandFieldKind.HighBitNumber:
                 image[fields.OpcodeByte] |= value is >= 0 and < InstructionEncoding.BitsPerByte
-                    ? (byte)(value << OpcodeFieldShift)
+                    ? (byte)(value << (field == OperandFieldKind.BitNumber ? OpcodeFieldShift : HighOpcodeFieldShift))
                     : throw new AssemblyError(line, "Bit number must be 0-7.");
 
                 return offset;
@@ -1609,6 +1617,8 @@ internal static partial class AssemblyCompiler
                 or OperandFieldKind.DoubleWord
                 or OperandFieldKind.Displacement8
                 or OperandFieldKind.BitNumber
+                or OperandFieldKind.HighBitNumber
+                or OperandFieldKind.SpecialPage
                 or OperandFieldKind.Restart
                 or OperandFieldKind.RestartNumber))
             {
@@ -1634,6 +1644,9 @@ internal static partial class AssemblyCompiler
 
     // A bit number, restart address or restart number sits in bits 3-5 of the last opcode byte.
     private const int OpcodeFieldShift = 3;
+
+    // The MELPS 740's bit number sits in bits 5-7.
+    private const int HighOpcodeFieldShift = 5;
     private const int RestartMask = 0x38;
 
     /// <summary>

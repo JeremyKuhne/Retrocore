@@ -6,13 +6,14 @@ using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
 using Retrocore.Cpu.M6800;
 using Retrocore.Cpu.M6809;
+using Retrocore.Cpu.M740;
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
 
 namespace Retrocore.Debug.Language;
 
 /// <summary>
-///  What each 6502, 65C02, Z80, MC6800, MC6809, 8080 and 8085 instruction does, and its encodings for a CPU.
+///  What each 6502, 65C02, MELPS 740, Z80, MC6800, MC6809, 8080 and 8085 instruction does, and its encodings for a CPU.
 /// </summary>
 internal static partial class InstructionDocs
 {
@@ -105,7 +106,8 @@ internal static partial class InstructionDocs
             .Union(s_i8080.Keys, StringComparer.OrdinalIgnoreCase)
             .Union(MnemonicsFor(M6800Isa.InstructionSet), StringComparer.OrdinalIgnoreCase)
             .Union(MnemonicsFor(M6800Isa.M6801InstructionSet), StringComparer.OrdinalIgnoreCase)
-            .Union(MnemonicsFor(M6800Isa.HD6301InstructionSet), StringComparer.OrdinalIgnoreCase);
+            .Union(MnemonicsFor(M6800Isa.HD6301InstructionSet), StringComparer.OrdinalIgnoreCase)
+            .Union(MnemonicsFor(M740Isa.InstructionSet), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     ///  Gets whether a name is a mnemonic of some CPU, including numbered bit instructions such as BBR3.
@@ -120,6 +122,7 @@ internal static partial class InstructionDocs
             || M6800Isa.InstructionSet.GetMnemonic(name) != InstructionSet.UnknownMnemonic
             || M6800Isa.M6801InstructionSet.GetMnemonic(name) != InstructionSet.UnknownMnemonic
             || M6800Isa.HD6301InstructionSet.GetMnemonic(name) != InstructionSet.UnknownMnemonic
+            || M740Isa.InstructionSet.GetMnemonic(name) != InstructionSet.UnknownMnemonic
             || s_w65c816.GetMnemonic(name) != InstructionSet.UnknownMnemonic;
 
     /// <summary>
@@ -145,6 +148,7 @@ internal static partial class InstructionDocs
         _ when IsM6809(set) => DescribeM6809(mnemonic, set),
         _ when ReferenceEquals(set.Description, I8080Isa.Description) => DescribeI8080(mnemonic, set),
         _ when ReferenceEquals(set.Description, M6800Isa.Description) => DescribeM6800(mnemonic, set),
+        _ when ReferenceEquals(set.Description, M740Isa.Description) => DescribeM740(mnemonic, set),
         _ when ReferenceEquals(set.Description, M6502Isa.Description) => DescribeM6502(mnemonic, M6502Isa.VariantOf(set)),
         _ => null
     };
@@ -170,6 +174,10 @@ internal static partial class InstructionDocs
         else if (IsM6809(set))
         {
             return M6809Summary(mnemonic, set) is { } m6809Summary ? (m6809Summary, MnemonicFlags(mnemonic, set)) : null;
+        }
+        else if (ReferenceEquals(set.Description, M740Isa.Description))
+        {
+            return M740Summary(mnemonic, set) is { } m740Summary ? (m740Summary, MnemonicFlags(mnemonic, set)) : null;
         }
         else if (ReferenceEquals(set.Description, I8080Isa.Description)) { docs = s_i8080; }
         else if (ReferenceEquals(set.Description, s_w65c816.Description))

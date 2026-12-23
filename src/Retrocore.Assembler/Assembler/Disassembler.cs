@@ -349,7 +349,7 @@ public static partial class Disassembler
                 buffer[length++] = signed < 0 ? '-' : '+';
                 AppendHex(buffer, ref length, (uint)Math.Abs(signed), 2);
                 break;
-            case OperandFieldKind.BitNumber:
+            case OperandFieldKind.BitNumber or OperandFieldKind.HighBitNumber:
                 buffer[length++] = (char)('0' + value);
                 break;
             case OperandFieldKind.RestartNumber:

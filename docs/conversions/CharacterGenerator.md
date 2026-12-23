@@ -1,8 +1,8 @@
 # The Apple II character generators: conversion log
 
-`src/Retrocore.Machines.Apple2/Roms/System/CharacterGenerator.asm`: the IIe's 4 KiB video ROM (342-0133 in the
-original IIe, 342-0265 in the Enhanced IIe) and the II and II Plus's 2 KiB character generator (7341-0036). Documents
-cited: none. Glyph data, not code.
+`src/Retrocore.Machines.Apple2/Roms/System/CharacterGenerator.asm`: the IIe's 4 KiB video ROM (342-0133 in the original
+IIe, 342-0265 in the Enhanced IIe), the II and II Plus's 2 KiB character generator (7341-0036) and the Apple IIgs's 16
+KiB one (344S0047), a font for each of eight languages. Documents cited: none. Glyph data, not code.
 
 ## Builds and switches
 
@@ -11,6 +11,7 @@ cited: none. Glyph data, not code.
 | II and II Plus (7341-0036, 2 KiB) | 1 | (asserted, unused) | `Apple2SourceTests` |
 | Original IIe (342-0133, 4 KiB) | 0 | 0 | `SystemSourceTests` |
 | Enhanced IIe (342-0265, 4 KiB) | 0 | 1 (default) | `SystemSourceTests` |
+| Apple IIgs (344S0047, 16 KiB), with `IIGS` 1 | 0 | 1 | `Apple2gsRomSetTests` |
 
 - `IIBOARD` selects the II's chip; for the IIe, `ENHANCED` puts MouseText at $40-$5F instead of a second inverse
   uppercase set. The source asserts each is 0 or 1.

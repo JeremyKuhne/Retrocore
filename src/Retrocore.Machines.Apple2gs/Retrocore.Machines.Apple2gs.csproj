@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The Apple IIgs: a 65C816 between the FPI's fast memory and the Mega II's IIe (docs/backlog/AppleIIgs.md). -->
+  <!-- The Apple IIgs: a 65C816 between the FPI's fast memory and the Mega II's IIe (docs/AppleIIgsHardware.md). -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>

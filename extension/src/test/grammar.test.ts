@@ -516,6 +516,26 @@ test("after .cpu HD6309, its own mnemonics and registers are highlighted, and th
     assert.ok(!scopeAt(lines[7], result[7], "E").includes(scope.register));
 });
 
+test("after .cpu M50740, its own mnemonics are highlighted, and the 65C02's are not", () => {
+    const lines = [
+        ".cpu M50740",
+        "Entry:  LDM #$12,Flags",
+        "        SEB 5,A",
+        "        BBC 7,Flags,Entry",
+        "        STZ Flags",
+        ".cpu Mos6502",
+        "        LDM Flags"
+    ];
+    const result = lineTokens(lines);
+    assert.ok(scopeAt(lines[0], result[0], "M50740").includes("constant.language.processor.retrocore"));
+    assert.ok(scopeAt(lines[1], result[1], "LDM").includes(scope.opcode));
+    assert.ok(scopeAt(lines[2], result[2], "SEB").includes(scope.opcode));
+    assert.ok(scopeAt(lines[2], result[2], "A").includes(scope.register));
+    assert.ok(scopeAt(lines[3], result[3], "BBC").includes(scope.flow));
+    assert.ok(!scopeAt(lines[4], result[4], "STZ").includes(scope.opcode));
+    assert.ok(!scopeAt(lines[6], result[6], "LDM").includes(scope.opcode));
+});
+
 test("after .cpu M6801, the 6800's and the 6801's mnemonics are highlighted", () => {
     const lines = [
         ".cpu M6801",

@@ -1,0 +1,307 @@
+# Copyright (c) 2025 Jeremy W Kuhne
+# SPDX-License-Identifier: MIT
+# See LICENSE file in the project root for full license information
+#
+# Mitsubishi's MELPS 740 instruction-set description, for the M50740 and M50741: what the assembler and disassembler
+# know about them. Reference: MELPS 740 Series Software Manual (Mitsubishi, 1989), its instructions and Appendix 2
+# (each instruction's cycles and flags). It is a 6502 with the R65C02's BRA, its accumulator INC and DEC with
+# each other's opcodes, and with instructions of its own on bits, a rotate by four, and a T flag that has
+# memory stand in for the accumulator.
+#
+# [isa] and [forms] describe the CPU (read by Retrocore.Isa.IsaParser). Each opcode line lists the opcode, the
+# instruction and its operand form, and 't=' with its cycles with T clear (taken/not taken for a branch on a condition).
+# M740ProcessorTests checks the cycles of the core. The STP, SLW and FST instructions are those of the M50740.
+#
+# The native syntax is the manual's: BBS 5,A,label and BBS 5,FLAGS,label for a branch on a bit, SEB 5,A and
+# SEB 5,FLAGS to set one, LDM #$12,FLAGS to store a value, and JSR \label for a call into the special page.
+
+[isa]
+endian little
+address-bits 16
+registers A:8 X:8 Y:8 S:8 PS:8 PC:16
+flags PS N=7 V=6 T=5 D=3 I=2 Z=1 C=0
+flag N negative "Set when a result's bit 7 is 1, a negative number in two's complement. BIT copies the tested byte's bit 7 into it."
+flag V overflow "Set when a signed add or subtract overflows past -128 or 127. BIT copies the tested byte's bit 6 into it; CLV clears it."
+flag T memory-mode "Set, by SET, to have the zero-page byte that X points at stand in for the accumulator in ADC, SBC, AND, ORA, EOR, CMP and LDA. CLT clears it."
+flag D decimal "Set for binary-coded decimal arithmetic in ADC and SBC, by SED; CLD clears it."
+flag I interrupt "Set to mask the interrupts, by SEI and as one starts; BRK still runs. CLI clears it."
+flag Z zero "Set when a result is zero, or when a compare finds the values equal."
+flag C carry "Set when an add carries out of bit 7, or a subtract or compare does not borrow (the register is at least the value). Shifts and rotates move bits through it."
+indirect-page-wrap M50740           # JMP ($xxFF) reads its high byte from $xx00
+
+# Control flow, for disassembly and analysis. Mnemonic:Form entries override the mnemonic's own class.
+flow branch BBC BBS BCC BCS BEQ BMI BNE BPL BVC BVS
+flow jump BRA JMP
+flow indirect-jump JMP:AbsoluteIndirect JMP:ZeroPageIndirect
+flow call JSR
+flow return RTS RTI
+flow break BRK
+flow stop STP
+
+# How an instruction accesses a memory operand; the rest read it.
+access write STA STX STY LDM
+access read-write ASL LSR ROL ROR INC DEC COM RRF SEB CLB
+# The accumulator forms touch no memory.
+access read ASL:Accumulator DEC:Accumulator INC:Accumulator LSR:Accumulator ROL:Accumulator ROR:Accumulator
+access read SEB:AccumulatorBit CLB:AccumulatorBit
+
+# Register and flag effects, for analysis, in the 6502 description's form (see OpcodeTables.txt). With T set, the
+# instructions that have memory stand in for the accumulator write that byte, through X, and leave A alone; so A is one
+# they may write, and X one they read.
+stack S
+effects ADC SBC                 reads A X carry decimal memory-mode   writes negative overflow zero carry may-write A
+effects AND EOR ORA             reads A X memory-mode                 writes negative zero                may-write A
+effects LDA                     reads X memory-mode                   writes negative zero                may-write A
+effects CMP                     reads A X memory-mode                 writes negative zero carry
+effects ASL                                             writes negative zero carry
+effects LSR                                             writes negative=0 zero carry
+effects ROL ROR                 reads carry             writes negative zero carry
+effects INC DEC COM TST                                 writes negative zero
+effects BIT                     reads A                 writes negative=bit7 overflow=bit6 zero
+effects CPX                     reads X                 writes negative zero carry
+effects CPY                     reads Y                 writes negative zero carry
+effects LDX                                             writes X negative zero
+effects LDY                                             writes Y negative zero
+effects STA                     reads A
+effects STX                     reads X
+effects STY                     reads Y
+effects INX DEX                 reads X                 writes X negative zero
+effects INY DEY                 reads Y                 writes Y negative zero
+effects TAX                     reads A                 writes X negative zero copies X=A
+effects TAY                     reads A                 writes Y negative zero copies Y=A
+effects TXA                     reads X                 writes A negative zero copies A=X
+effects TYA                     reads Y                 writes A negative zero copies A=Y
+effects TSX                     reads S                 writes X negative zero copies X=S
+effects TXS                     reads X                 writes S copies S=X
+effects PHA                     reads A S               writes S                        push 1
+effects PHP                     reads PS S              writes S                        push 1
+effects PLA                     reads S                 writes A S negative zero        pull 1
+effects PLP                     reads S                 writes PS S                     pull 1
+effects JSR                     reads S                 writes S                        push 2
+effects RTS                     reads S                 writes S                        pull 2
+effects RTI                     reads S                 writes PS S                     pull 3
+effects BRK                     reads PS S              writes S interrupt=1            push 3
+effects BCC                     reads carry             taken carry=0
+effects BCS                     reads carry             taken carry=1
+effects BEQ                     reads zero              taken zero=1
+effects BNE                     reads zero              taken zero=0
+effects BMI                     reads negative          taken negative=1
+effects BPL                     reads negative          taken negative=0
+effects BVC                     reads overflow          taken overflow=0
+effects BVS                     reads overflow          taken overflow=1
+effects CLC                                             writes carry=0
+effects SEC                                             writes carry=1
+effects CLD                                             writes decimal=0
+effects SED                                             writes decimal=1
+effects CLI                                             writes interrupt=0
+effects SEI                                             writes interrupt=1
+effects CLT                                             writes memory-mode=0
+effects SET                                             writes memory-mode=1
+effects CLV                                             writes overflow=0
+effects BRA JMP NOP LDM RRF SEB CLB BBS BBC STP SLW FST none
+effects :Accumulator            reads A                 writes A
+effects :AccumulatorBit         reads A                 writes A
+effects :AccumulatorBitRelative reads A
+effects :AbsoluteIndexedX :ZeroPageIndexedX :ZeroPageIndexedIndirect reads X
+effects :AbsoluteIndexedY :ZeroPageIndexedY :ZeroPageIndirectIndexedY reads Y
+
+[forms]
+# Operand forms, in the order operands are matched, as in OpcodeTables.txt. A high-bit field is a bit number in bits 5-7
+# of the opcode, and a special-page one the low byte of an address in the last page of the instruction's 8 KB.
+Implied                         ""
+Stack                           ""
+Accumulator                     "A" ""
+AccumulatorBitRelative          "{},A,{}"   fields=high-bit,rel8        exclusive
+ZeroPageBitRelative             "{},{},{}"  fields=high-bit,byte,rel8   exclusive memory
+AccumulatorBit                  "{},A"      fields=high-bit             exclusive
+ZeroPageBit                     "{},{}"     fields=high-bit,byte        exclusive memory
+ZeroPageImmediate               "#{},{}"    fields=byte,byte            exclusive memory
+Immediate                       "#{}"       fields=byte
+ProgramCounterRelative          "{}"        fields=rel8                 exclusive
+SpecialPage                     "\{}"       fields=special-page         exclusive
+ZeroPageIndirectIndexedY        "({}),Y"    fields=byte                 narrow pointer
+ZeroPageIndexedIndirect         "({},X)"    fields=byte                 narrow pointer indexed
+AbsoluteIndirect                "({})"      fields=word                 pointer
+ZeroPageIndirect                "({})"      fields=byte                 narrow-of=AbsoluteIndirect pointer
+AbsoluteIndexedX                "{},X"      fields=word                 memory
+ZeroPageIndexedX                "{},X"      fields=byte                 narrow-of=AbsoluteIndexedX memory
+AbsoluteIndexedY                "{},Y"      fields=word                 memory
+ZeroPageIndexedY                "{},Y"      fields=byte                 narrow-of=AbsoluteIndexedY memory
+Absolute                        "{}"        fields=word                 memory
+ZeroPage                        "{}"        fields=byte                 narrow-of=Absolute memory
+
+[M50740]
+00 BRK Stack                     t=7
+01 ORA ZeroPageIndexedIndirect   t=6
+02 JSR ZeroPageIndirect          t=7
+03 BBS AccumulatorBitRelative    t=6/4
+05 ORA ZeroPage                  t=3
+06 ASL ZeroPage                  t=5
+07 BBS ZeroPageBitRelative       t=7/5
+08 PHP Stack                     t=3
+09 ORA Immediate                 t=2
+0A ASL Accumulator               t=2
+0B SEB AccumulatorBit            t=2
+0D ORA Absolute                  t=4
+0E ASL Absolute                  t=6
+0F SEB ZeroPageBit               t=5
+10 BPL ProgramCounterRelative    t=4/2
+11 ORA ZeroPageIndirectIndexedY  t=6
+12 CLT Implied                   t=2
+13 BBC AccumulatorBitRelative    t=6/4
+15 ORA ZeroPageIndexedX          t=4
+16 ASL ZeroPageIndexedX          t=6
+17 BBC ZeroPageBitRelative       t=7/5
+18 CLC Implied                   t=2
+19 ORA AbsoluteIndexedY          t=5
+1A DEC Accumulator               t=2
+1B CLB AccumulatorBit            t=2
+1D ORA AbsoluteIndexedX          t=5
+1E ASL AbsoluteIndexedX          t=7
+1F CLB ZeroPageBit               t=5
+20 JSR Absolute                  t=6
+21 AND ZeroPageIndexedIndirect   t=6
+22 JSR SpecialPage               t=5
+24 BIT ZeroPage                  t=3
+25 AND ZeroPage                  t=3
+26 ROL ZeroPage                  t=5
+28 PLP Stack                     t=4
+29 AND Immediate                 t=2
+2A ROL Accumulator               t=2
+2C BIT Absolute                  t=4
+2D AND Absolute                  t=4
+2E ROL Absolute                  t=6
+30 BMI ProgramCounterRelative    t=4/2
+31 AND ZeroPageIndirectIndexedY  t=6
+32 SET Implied                   t=2
+35 AND ZeroPageIndexedX          t=4
+36 ROL ZeroPageIndexedX          t=6
+38 SEC Implied                   t=2
+39 AND AbsoluteIndexedY          t=5
+3A INC Accumulator               t=2
+3C LDM ZeroPageImmediate         t=4
+3D AND AbsoluteIndexedX          t=5
+3E ROL AbsoluteIndexedX          t=7
+40 RTI Stack                     t=6
+41 EOR ZeroPageIndexedIndirect   t=6
+42 STP Implied                   t=2
+44 COM ZeroPage                  t=5
+45 EOR ZeroPage                  t=3
+46 LSR ZeroPage                  t=5
+48 PHA Stack                     t=3
+49 EOR Immediate                 t=2
+4A LSR Accumulator               t=2
+4C JMP Absolute                  t=3
+4D EOR Absolute                  t=4
+4E LSR Absolute                  t=6
+50 BVC ProgramCounterRelative    t=4/2
+51 EOR ZeroPageIndirectIndexedY  t=6
+55 EOR ZeroPageIndexedX          t=4
+56 LSR ZeroPageIndexedX          t=6
+58 CLI Implied                   t=2
+59 EOR AbsoluteIndexedY          t=5
+5D EOR AbsoluteIndexedX          t=5
+5E LSR AbsoluteIndexedX          t=7
+60 RTS Stack                     t=6
+61 ADC ZeroPageIndexedIndirect   t=6
+64 TST ZeroPage                  t=3
+65 ADC ZeroPage                  t=3
+66 ROR ZeroPage                  t=5
+68 PLA Stack                     t=4
+69 ADC Immediate                 t=2
+6A ROR Accumulator               t=2
+6C JMP AbsoluteIndirect          t=5
+6D ADC Absolute                  t=4
+6E ROR Absolute                  t=6
+70 BVS ProgramCounterRelative    t=4/2
+71 ADC ZeroPageIndirectIndexedY  t=6
+75 ADC ZeroPageIndexedX          t=4
+76 ROR ZeroPageIndexedX          t=6
+78 SEI Implied                   t=2
+79 ADC AbsoluteIndexedY          t=5
+7D ADC AbsoluteIndexedX          t=5
+7E ROR AbsoluteIndexedX          t=7
+80 BRA ProgramCounterRelative    t=4
+81 STA ZeroPageIndexedIndirect   t=7
+82 RRF ZeroPage                  t=8
+84 STY ZeroPage                  t=4
+85 STA ZeroPage                  t=4
+86 STX ZeroPage                  t=4
+88 DEY Implied                   t=2
+8A TXA Implied                   t=2
+8C STY Absolute                  t=5
+8D STA Absolute                  t=5
+8E STX Absolute                  t=5
+90 BCC ProgramCounterRelative    t=4/2
+91 STA ZeroPageIndirectIndexedY  t=7
+94 STY ZeroPageIndexedX          t=5
+95 STA ZeroPageIndexedX          t=5
+96 STX ZeroPageIndexedY          t=5
+98 TYA Implied                   t=2
+99 STA AbsoluteIndexedY          t=6
+9A TXS Implied                   t=2
+9D STA AbsoluteIndexedX          t=6
+A0 LDY Immediate                 t=2
+A1 LDA ZeroPageIndexedIndirect   t=6
+A2 LDX Immediate                 t=2
+A4 LDY ZeroPage                  t=3
+A5 LDA ZeroPage                  t=3
+A6 LDX ZeroPage                  t=3
+A8 TAY Implied                   t=2
+A9 LDA Immediate                 t=2
+AA TAX Implied                   t=2
+AC LDY Absolute                  t=4
+AD LDA Absolute                  t=4
+AE LDX Absolute                  t=4
+B0 BCS ProgramCounterRelative    t=4/2
+B1 LDA ZeroPageIndirectIndexedY  t=6
+B2 JMP ZeroPageIndirect          t=4
+B4 LDY ZeroPageIndexedX          t=4
+B5 LDA ZeroPageIndexedX          t=4
+B6 LDX ZeroPageIndexedY          t=4
+B8 CLV Implied                   t=2
+B9 LDA AbsoluteIndexedY          t=5
+BA TSX Implied                   t=2
+BC LDY AbsoluteIndexedX          t=5
+BD LDA AbsoluteIndexedX          t=5
+BE LDX AbsoluteIndexedY          t=5
+C0 CPY Immediate                 t=2
+C1 CMP ZeroPageIndexedIndirect   t=6
+C2 SLW Implied                   t=2
+C4 CPY ZeroPage                  t=3
+C5 CMP ZeroPage                  t=3
+C6 DEC ZeroPage                  t=5
+C8 INY Implied                   t=2
+C9 CMP Immediate                 t=2
+CA DEX Implied                   t=2
+CC CPY Absolute                  t=4
+CD CMP Absolute                  t=4
+CE DEC Absolute                  t=6
+D0 BNE ProgramCounterRelative    t=4/2
+D1 CMP ZeroPageIndirectIndexedY  t=6
+D5 CMP ZeroPageIndexedX          t=4
+D6 DEC ZeroPageIndexedX          t=6
+D8 CLD Implied                   t=2
+D9 CMP AbsoluteIndexedY          t=5
+DD CMP AbsoluteIndexedX          t=5
+DE DEC AbsoluteIndexedX          t=7
+E0 CPX Immediate                 t=2
+E1 SBC ZeroPageIndexedIndirect   t=6
+E2 FST Implied                   t=2
+E4 CPX ZeroPage                  t=3
+E5 SBC ZeroPage                  t=3
+E6 INC ZeroPage                  t=5
+E8 INX Implied                   t=2
+E9 SBC Immediate                 t=2
+EA NOP Implied                   t=2
+EC CPX Absolute                  t=4
+ED SBC Absolute                  t=4
+EE INC Absolute                  t=6
+F0 BEQ ProgramCounterRelative    t=4/2
+F1 SBC ZeroPageIndirectIndexedY  t=6
+F5 SBC ZeroPageIndexedX          t=4
+F6 INC ZeroPageIndexedX          t=6
+F8 SED Implied                   t=2
+F9 SBC AbsoluteIndexedY          t=5
+FD SBC AbsoluteIndexedX          t=5
+FE INC AbsoluteIndexedX          t=7

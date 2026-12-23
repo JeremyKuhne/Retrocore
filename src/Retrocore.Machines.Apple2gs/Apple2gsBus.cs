@@ -14,7 +14,7 @@ namespace Retrocore.Machines.Apple2gs;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Designed from the documents of <c>docs/backlog/AppleIIgs.md</c>, by their numbers there: the memory map, shadowing
+///   Designed from the documents of <c>docs/AppleIIgsHardware.md</c>, by their numbers there: the memory map, shadowing
 ///   and the Shadow and Speed registers from [1 ch. 2, Tables 2-1 and 2-2] and [1 ch. 3], the registers' bits also from
 ///   [2 App. E], and what runs slow from [1 ch. 2, "I/O space addresses"] and the technical notes' account of the Mega
 ///   II select signal [4].

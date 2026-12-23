@@ -10,7 +10,7 @@ namespace Retrocore.Machines.Apple2gs;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Designed from [1 ch. 6, "The ADB GLU"] and [2 App. E], by the numbers of <c>docs/backlog/AppleIIgs.md</c>. Each
+///   Designed from [1 ch. 6, "The ADB GLU"] and [2 App. E], by the numbers of <c>docs/AppleIIgsHardware.md</c>. Each
 ///   data register has a flag that is set when it is written and cleared when it is read, and an interrupt that is
 ///   requested while the flag and its enable are both set [1 ch. 6, Table 6-7].
 ///  </para>

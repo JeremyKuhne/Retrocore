@@ -3,9 +3,10 @@
 Retrocore's Apple IIgs is [`Apple2gsMachine`](../src/Retrocore.Machines.Apple2gs/Apple2gsMachine.cs): a 65C816 at 2.8
 MHz with up to 5.125 MB of memory, the Apple IIe's text and graphics in color, Super Hi-Res, the Ensoniq 5503 and the
 speaker, the Apple Desktop Bus keyboard and mouse, a disk port with two 3.5-inch and two 5.25-inch drives, two serial
-ports and the clock with its battery RAM. It runs Apple's own ROMs, from dumps you supply, and starts ProDOS 8 and
-Apple's system disks, up to System 6.0.1's Finder. This guide covers launching and debugging it. [The
-backlog](backlog/AppleIIgs.md) has what comes next, what the documents left open, and how each part is checked.
+ports and the clock with its battery RAM. It runs Apple's own ROMs, from the SDK's source or from dumps you supply, and
+starts ProDOS 8 and Apple's system disks, up to System 6.0.1's Finder. This guide covers launching and debugging it.
+[Its hardware](AppleIIgsHardware.md) has the documents it was designed from, what they leave open, and what was compared
+with MAME.
 
 ## Launching
 
@@ -25,10 +26,12 @@ with a source, a binary program or an AppleSoft program too. A launch configurat
 }
 ```
 
-The SDK has the source of all of ROMs 01 and 03, and of ROM 00's AppleSoft, Monitor and 80-column firmware. A launch
-still takes the ROMs from dumps, so it needs MAME's sets, unzipped, in the folder
-`romDirectory` names, else `RETROCORE_IIGS_ROMS`, else the cache's `apple2gs-roms/extract` folder; each chip may be in
-that folder or in its set's folder there:
+ROMs 01 and 03 need no dumps: the SDK has the source of all of both, of the keyboard microcontroller's firmware and of
+the character generator. `roms` `auto`, the default, takes the SDK's build when neither `romDirectory` nor
+`RETROCORE_IIGS_ROMS` is set and the cache has no dumps, `sdk` always takes it, and `dumps` never does. The dumps are
+MAME's sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_IIGS_ROMS`, else the cache's
+`apple2gs-roms/extract` folder; each chip may be in that folder or in its set's folder there. ROM 00, of which the SDK
+has only AppleSoft, the Monitor and the 80-column firmware, needs its set:
 
 | Chip | `rom01` (`apple2gsr1`) | `rom03` (`apple2gs`) | `rom00` (`apple2gsr0`) |
 | --- | --- | --- | --- |
@@ -262,6 +265,14 @@ The pages of slots 4 to 7 have their source too,
 SmartPort and AppleTalk, and the start from a 5.25-inch disk. The debugger shows them in banks `$00` and `$FF`.
 [Their log](conversions/Apple2gsSlots.md) lists where they differ from the *Firmware Reference*.
 
+## The keyboard microcontroller
+
+The keyboard and mouse are run by a microcontroller with a firmware of its own, whose source is
+[`Apple2gsMicrocontroller.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMicrocontroller.asm), for the chip
+of ROMs 00 and 01 and for ROM 03's. The assembler and the disassembler have its instructions as `.cpu M50740`
+([NativeAssembly.md](NativeAssembly.md#melps-740-operands)). It runs beside the 65C816 and is no thread of the debugger's.
+[Its log](conversions/Apple2gsMicrocontroller.md) lists the commands that no document has.
+
 ## Projects
 
 A [Retrocore project](../sdk/1/README.md) targets it as `apple2gs` (ROM 01) or `apple2gs-rom03`, in the `bare`
@@ -289,3 +300,5 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 - The source of ROM 00, but for AppleSoft, the Monitor and the 80-column firmware.
 - Other machines on an AppleTalk network.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
+- Accelerators (the TransWarp GS and the ZipGS), more memory on the expansion card than 4 MB, UniDisk 3.5s on the disk
+  port, copy-protected 3.5-inch disks as WOZ images, MIDI on the serial ports and the ImageWriter II.

@@ -86,7 +86,7 @@ public sealed class Apple2gsToolSetSourceTests
     public void SourceMatchesTheDump(string module)
     {
         Apple2gsToolSetSource source = Source(module);
-        ReadOnlySpan<byte> rom = Apple2gsRoms.LoadOrSkip(Apple2gsRomVersion.Rom03);
+        ReadOnlySpan<byte> rom = Apple2gsRoms.LoadDumpOrSkip(Apple2gsRomVersion.Rom03);
         ReadOnlySpan<byte> bytes = Assemble(source).Sections[0].Bytes.Span;
 
         int first = bytes.CommonPrefixLength(rom[(source.Bank - FirstBank + source.Origin)..]);

@@ -13,7 +13,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Apple II cards in the Apple IIgs's slots: when each answers, by the Slot register and the IIe's switches ([1 ch. 8]
-///  of <c>docs/backlog/AppleIIgs.md</c>), and ProDOS 8 from the disks on them.
+///  of <c>docs/AppleIIgsHardware.md</c>), and ProDOS 8 from the disks on them.
 /// </summary>
 [TestClass]
 public class Apple2gsSlotTests

@@ -49,6 +49,15 @@ internal static class InstructionEncoding
             $"The {set.Name} has {set.AddressBits}-bit addresses; the assembler supports {MaximumAddressBits}.");
 
     /// <summary>
+    ///  Gets the start of the page that an <see cref="OperandFieldKind.SpecialPage"/> field reaches: the last of the 8 KB
+    ///  that the instruction is in. An M50740 or M50741 has 13 address lines, so that is its whole address space;
+    ///  Mitsubishi's manual gives other parts of the family <c>$FF00</c>.
+    /// </summary>
+    /// <param name="address">The instruction's address.</param>
+    /// <returns>The page's first address.</returns>
+    internal static uint SpecialPage(uint address) => (address & ~0x1FFFu) | 0x1F00;
+
+    /// <summary>
     ///  The number of opcode encodings in a complete CPU map.
     /// </summary>
     internal const int OpcodeCount = byte.MaxValue + 1;

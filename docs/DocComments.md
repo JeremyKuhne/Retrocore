@@ -205,7 +205,7 @@ checked line by line:
 - **Registers** are the CPU's own letters: `A X Y S P PC` on the 6502; `A F B C D E H L I R`, the pairs
   `AF BC DE HL IX IY SP PC` and the alternates `AF' BC' DE' HL'` on the Z80, where alternates may run
   together, as in `C'H'L'`; `A B D X Y U S DP CC PC` on the 6809, with
-  `E F W Q V MD` on the 6309; and `A F B C D E H L BC DE HL PSW SP PC` on
+  `E F W Q V MD` on the 6309; `A X Y S PS PC` on the MELPS 740; and `A F B C D E H L BC DE HL PSW SP PC` on
   the 8080 and 8085.
 - **Flags** are always words, the same on every CPU, so a flag never reads as a register: the Z80's `C` is
   the register and its carry is `carry`. An entry says what the flag means when set, or says set and clear:
@@ -223,11 +223,12 @@ checked line by line:
 | `decimal` | D | | | | Binary-coded decimal arithmetic |
 | `interrupt` | I | | I | | IRQ masked |
 | `fast-interrupt` | | | F | | FIRQ masked |
+| `memory-mode` | T, on the MELPS 740 | | | | A zero-page byte stands in for A |
 | `entire` | | | E | | Complete register state stacked for RTI |
 
 A flag's letter is reported with its word (`name the C flag by its word, 'carry'`), as are branch conditions
 such as `NZ`, which say the same as `zero` with its meaning turned around. The words come from the CPU's
-instruction-set description (the `flag` lines of `OpcodeTables.txt`, `Z80Isa.txt`, `M6809Isa.txt`, `HD6309Isa.txt` and
+instruction-set description (the `flag` lines of `OpcodeTables.txt`, `Z80Isa.txt`, `M6809Isa.txt`, `HD6309Isa.txt`, `M740Isa.txt` and
 `I8080Isa.txt`), with what each flag means. Comment hovers are shown only for explicit links, not for bare symbol or flag names. Hovering anywhere
 inside a link shows its target's documentation, including on its display text or module qualifier. A
 new CPU names its flags with the same words, adding one only for a flag no CPU has had. Instruction-link

@@ -533,7 +533,7 @@ public sealed partial class M740Processor<TBus>
                 _sequence = M740Sequence.Stopped;
                 break;
             default:
-                // NOP; and FST and SLW, which connect a resistor to the clock's RC circuit and take it away.
+                // NOP; and FST and SLW, which connect the clock oscillator's output to a pin and cut it off.
                 break;
         }
     }

@@ -137,7 +137,7 @@ public sealed class Apple2gsSourceTests
     [DataRow(Slots, Apple2gsRomVersion.Rom03)]
     public void SourceMatchesTheDumps(string module, Apple2gsRomVersion version)
     {
-        byte[] rom = Apple2gsRoms.LoadOrSkip(version);
+        byte[] rom = Apple2gsRoms.LoadDumpOrSkip(version);
         foreach ((int address, ReadOnlyMemory<byte> bytes) in Parts(module, version, Assemble(module, version)))
         {
             int first = bytes.Span.CommonPrefixLength(rom.AsSpan()[^(RomEnd - address)..]);

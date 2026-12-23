@@ -64,7 +64,7 @@ public static partial class IsaParser
 
         if (form.OpcodeField >= 0)
         {
-            throw Error(number, $"Form '{formName}' holds a field in bits 3-5 of an opcode byte, which a bit pattern has no use for.");
+            throw Error(number, $"Form '{formName}' holds a field in three bits of an opcode byte, which a bit pattern has no use for.");
         }
 
         // The pattern's fixed bits, and the bit positions of each letter, highest first.

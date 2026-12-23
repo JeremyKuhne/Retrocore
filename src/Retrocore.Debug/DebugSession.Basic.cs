@@ -324,7 +324,10 @@ internal sealed partial class DebugSession
         {
             if (Target.Processor.IsInstructionBoundary)
             {
-                if (Target.Processor.ProgramCounter == rom.StatementStart && Interpreter.PagedIn && !Target.Processor.CallStack.InInterrupt())
+                if (Target.Processor.ProgramCounter <= ushort.MaxValue
+                    && Interpreter.Place((ushort)Target.Processor.ProgramCounter) == rom.StatementStart
+                    && Interpreter.PagedIn
+                    && !Target.Processor.CallStack.InInterrupt())
                 {
                     return true;
                 }

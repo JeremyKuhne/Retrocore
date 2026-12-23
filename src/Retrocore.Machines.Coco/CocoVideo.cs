@@ -28,6 +28,12 @@ namespace Retrocore.Machines.Coco;
 ///   needs. A frame mixes modes line by line as the hardware does, though a change within a line takes effect at
 ///   the next.
 ///  </para>
+///  <para>
+///   The Dragon 200-E takes its characters from a 4 KB ROM in place of the VDG's own. Address bits 0-6 are the
+///   character's code, with the inverse bit; bit 7 is the INT/EXT line, GM0, which picks one of two sets; and bits 8-11
+///   count the character's 12 rows. Each byte is a row's eight dots, bit 7 leftmost, dark where 1. The board turns the
+///   ROM off for semigraphics, which stay the VDG's four elements a character with either set.
+///  </para>
 /// </remarks>
 public sealed class CocoVideo : IVideoSource, ICharacterSet
 {
@@ -80,6 +86,9 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
 
     private readonly CocoBus _bus;
     private readonly bool _t1;
+
+    // The Dragon 200-E's character ROM, or empty.
+    private readonly byte[] _characterRom;
     private readonly CocoArtifactColors _artifacts;
     private readonly byte[] _lineBytes = new byte[ActiveLines * 32];
     private readonly byte[] _lineMode = new byte[ActiveLines];
@@ -99,8 +108,15 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
     /// <param name="lowercase">Whether the VDG is the MC6847T1.</param>
     /// <param name="artifacts">The artifact colors of 256-dot two-color graphics.</param>
     /// <param name="heldLines">The lines the board stops the VDG's clock for, twice a field.</param>
-    internal CocoVideo(CocoBus bus, bool lowercase, CocoArtifactColors artifacts, int heldLines)
+    /// <param name="characterRom">The ROM its characters come from, or empty for the VDG's own.</param>
+    internal CocoVideo(
+        CocoBus bus,
+        bool lowercase,
+        CocoArtifactColors artifacts,
+        int heldLines,
+        ReadOnlyMemory<byte> characterRom)
     {
+        _characterRom = characterRom.ToArray();
         _heldLines = heldLines;
         _bus = bus;
         _t1 = lowercase;
@@ -185,7 +201,8 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
 
     /// <summary>
     ///  Reads the 32 x 16 text screen at the SAM's display offset as characters, for the debugger: alphanumerics as
-    ///  ASCII, inverse ones lowercase, and semigraphics as spaces.
+    ///  ASCII, inverse ones lowercase, and semigraphics as spaces. With the Dragon 200-E's own set they are its
+    ///  characters.
     /// </summary>
     /// <returns>Sixteen rows of 32 characters.</returns>
     public string[] TextRows()
@@ -198,7 +215,7 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
             for (int column = 0; column < 32; column++)
             {
                 byte value = _bus.VideoRead(start + (row * 32) + column);
-                line[column] = Character(value);
+                line[column] = value < 0x80 && ShowsSpanish ? SpanishCharacter(value) : Character(value);
             }
 
             rows[row] = line.ToString();
@@ -238,7 +255,7 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
         byte mode = _bus.VideoMode;
         if ((code & 0x80) != 0)
         {
-            bool four = _t1 || (mode & GraphicsMode0Bit) == 0;
+            bool four = IsSemigraphics4(mode);
             int element = four ? (line < 6 ? 3 : 1) : (line < 4 ? 5 : line < 8 ? 3 : 1);
             if (pixel >= 4) { element--; }
             return (code & (1 << element)) != 0;
@@ -254,13 +271,15 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
     /// <remarks>
     ///  <para>
     ///   The character as the screen draws it now: uppercase in either style, except that the MC6847T1 with GM0 set
-    ///   draws codes 0 to 31 without the inverse bit as its lowercase, as <see cref="RenderCharacter"/> does.
+    ///   draws codes 0 to 31 without the inverse bit as its lowercase, as <see cref="RenderCharacter"/> does, and the
+    ///   Dragon 200-E with GM0 clear has a set of its own.
     ///   Semigraphics have none.
     ///  </para>
     /// </remarks>
     char ICharacterSet.Character(byte code)
     {
         if ((code & 0x80) != 0) { return '\0'; }
+        if (ShowsSpanish) { return SpanishCharacter(code); }
         int character = code & 0x3F;
         char ascii = (char)(character < 32 ? character + 64 : character);
         bool lowercase = _t1
@@ -283,6 +302,22 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
         < 27 => (char)('a' + code - 1),
         _ => "{|}~_"[code - 27]
     };
+
+    // Whether the characters are the first set of the Dragon 200-E's ROM. The second has the VDG's characters.
+    private bool ShowsSpanish => _characterRom.Length != 0 && (_bus.VideoMode & GraphicsMode0Bit) == 0;
+
+    /// <summary>
+    ///  Gets the character the Dragon 200-E's first set draws for a code.
+    /// </summary>
+    /// <param name="code">The code, 0 to 127.</param>
+    /// <returns>The character; a diamond for the two ornaments at <c>$2C</c> and <c>$2D</c>.</returns>
+    internal static char SpanishCharacter(int code) => code < 0x40
+        ? "`abcdefghijklmnopqrstuvwxyzüñç~Ü[]ßπαäëö©ïã\\◊◊âêîôû§°µáéíóúàèìòù"[code]
+        : "@ABCDEFGHIJKLMNOPQRSTUVWXYZ¡Ñ¿^_ !\"#$%&'()*+,-./0123456789:;<=>?"[code - 0x40];
+
+    // Whether semigraphics have four elements a character. The MC6847 takes six from GM0, its INT/EXT line; the
+    // Dragon 200-E's board has that line choose its ROM's set, and the VDG sees it low.
+    private bool IsSemigraphics4(byte mode) => _t1 || _characterRom.Length != 0 || (mode & GraphicsMode0Bit) == 0;
 
     /// <inheritdoc/>
     public void Render(Span<byte> pixels, bool scanned)
@@ -396,13 +431,13 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
             return;
         }
 
-        bool intExt = (mode & GraphicsMode0Bit) != 0;
+        bool four = IsSemigraphics4(mode);
         int cellRow = line % 12;
         for (int column = 0; column < 32; column++)
         {
             byte value = bytes[column];
             Span<uint> cell = row.Slice(column * 8, 8);
-            if ((value & 0x80) != 0 && (_t1 || !intExt))
+            if ((value & 0x80) != 0 && four)
             {
                 // Semigraphics 4: four elements in bits 3-0, the color in bits 6-4.
                 int element = cellRow < 6 ? 3 : 1;
@@ -427,6 +462,15 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
 
     private void RenderCharacter(Span<uint> cell, byte value, byte mode, bool css, int cellRow)
     {
+        uint background = s_palette[css ? 10 : 9];
+        uint foreground = css ? s_palette[11] : s_palette[0];
+        if (_characterRom.Length != 0)
+        {
+            int set = (mode & GraphicsMode0Bit) != 0 ? 0x80 : 0;
+            RenderDots(cell, (byte)~_characterRom[(cellRow << 8) | set | (value & 0x7F)], foreground, background);
+            return;
+        }
+
         int code = value & 0x3F;
         bool inverse = (value & 0x40) != 0;
         ReadOnlySpan<byte> font = _t1 ? CocoCharacterSet.Mc6847T1 : CocoCharacterSet.Mc6847;
@@ -443,9 +487,11 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
 
         if (_t1 && (mode & GraphicsMode1Bit) != 0) { inverse = !inverse; }
         if (inverse) { pattern = (byte)~pattern; }
+        RenderDots(cell, pattern, foreground, background);
+    }
 
-        uint background = s_palette[css ? 10 : 9];
-        uint foreground = css ? s_palette[11] : s_palette[0];
+    private static void RenderDots(Span<uint> cell, byte pattern, uint foreground, uint background)
+    {
         for (int dot = 0; dot < 8; dot++)
         {
             cell[dot] = (pattern & (0x80 >> dot)) != 0 ? foreground : background;

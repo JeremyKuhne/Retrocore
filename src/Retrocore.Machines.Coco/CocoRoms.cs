@@ -27,6 +27,11 @@ public sealed class CocoRoms
     public const int DragonBasicSize = 2 * BasicSize;
 
     /// <summary>
+    ///  The size of the Dragon 200-E's character ROM.
+    /// </summary>
+    public const int CharacterRomSize = 0x1000;
+
+    /// <summary>
     ///  The size of the Micro-SEP 1600's ROM at <c>$F000-$FEFF</c>.
     /// </summary>
     public const int HighRomSize = 0xF00;
@@ -69,6 +74,11 @@ public sealed class CocoRoms
     ///  Gets a Dragon 64's second ROM, whose BASIC its 64K mode runs from RAM, 16 KB; empty for another machine.
     /// </summary>
     public ReadOnlyMemory<byte> Basic64 { get; private init; }
+
+    /// <summary>
+    ///  Gets the Dragon 200-E's character ROM, <see cref="CharacterRomSize"/>; empty for another machine.
+    /// </summary>
+    public ReadOnlyMemory<byte> CharacterRom { get; private init; }
 
     /// <summary>
     ///  Gets the Micro-SEP 1600's own ROM at <c>$F000-$FEFF</c>, <see cref="HighRomSize"/>; empty for another machine.
@@ -143,9 +153,13 @@ public sealed class CocoRoms
     /// </summary>
     /// <param name="basic">The BASIC it starts in, 16 KB, at <c>$8000-$BFFF</c>.</param>
     /// <param name="basic64">The 64K mode's, 16 KB, at the same addresses while PIA 1's PB2 is low.</param>
+    /// <param name="characters">The Dragon 200-E's character ROM, 4 KB, or empty for another machine.</param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="ArgumentException">A ROM is the wrong size.</exception>
-    public static CocoRoms ForDragon64(ReadOnlySpan<byte> basic, ReadOnlySpan<byte> basic64)
+    public static CocoRoms ForDragon64(
+        ReadOnlySpan<byte> basic,
+        ReadOnlySpan<byte> basic64,
+        ReadOnlySpan<byte> characters = default)
     {
         if (basic.Length != DragonBasicSize)
         {
@@ -157,18 +171,24 @@ public sealed class CocoRoms
             throw new ArgumentException("The Dragon 64's second BASIC is a 16 KB ROM.", nameof(basic64));
         }
 
+        if (!characters.IsEmpty && characters.Length != CharacterRomSize)
+        {
+            throw new ArgumentException("The Dragon 200-E's character ROM is 4 KB.", nameof(characters));
+        }
+
         return new(basic[BasicSize..].ToArray(), basic[..BasicSize].ToArray(), coco3: default)
         {
             IsDragon = true,
-            Basic64 = basic64.ToArray()
+            Basic64 = basic64.ToArray(),
+            CharacterRom = characters.ToArray()
         };
     }
 
     /// <summary>
     ///  Loads dumps by MAME's file names, such as <c>bas12.rom</c>, <c>extbas11.rom</c>, <c>coco3.rom</c> and
     ///  <c>d32.rom</c>, from a directory or its <c>coco</c>, <c>coco2b</c> and <c>coco3</c> subdirectories, or a
-    ///  Dragon's or a clone's set, named as MAME's driver: <c>dragon32</c>, <c>dragon64</c>, <c>tanodr64</c> or
-    ///  <c>dragon200</c>, or a clone's <see cref="CocoBoard.CloneSet"/>.
+    ///  Dragon's or a clone's set, named as MAME's driver: <c>dragon32</c>, <c>dragon64</c>, <c>tanodr64</c>,
+    ///  <c>dragon200</c> or <c>dragon200e</c>, or a clone's <see cref="CocoBoard.CloneSet"/>.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -204,6 +224,8 @@ public sealed class CocoRoms
                 return LoadDragon64(directory, "tanodr64", ("tano_1.ic18", "tano_2.ic17"), ("d64_1.rom", "d64_2.rom"));
             case CocoModel.Dragon200:
                 return LoadDragon64(directory, "dragon200", ("ic18.rom", "ic17.rom"));
+            case CocoModel.Dragon200E:
+                return LoadDragon200E(directory);
             case CocoModel.Cp400:
                 // One file of both, in address order.
                 byte[] both = LoadClone(directory, model, "cp400bas.rom")[0];
@@ -279,7 +301,7 @@ public sealed class CocoRoms
         ArgumentNullException.ThrowIfNull(directory);
         (string name, string[] folders) = superDos
             ? ("sdtandy.rom", (string[])["", "sdtandy_fdc", "tanodr64"])
-            : ("ddos10.rom", ["", "dragon_fdc", "dragon64", "dragon32", "dragon200"]);
+            : ("ddos10.rom", ["", "dragon_fdc", "dragon64", "dragon32", "dragon200", "dragon200e"]);
 
         return TryFind(directory, name, folders) is { } path
             ? File.ReadAllBytes(path)
@@ -346,6 +368,24 @@ public sealed class CocoRoms
 
         (string missing, string other) = names[0];
         throw new FileNotFoundException($"'{missing}' and '{other}' were not found in '{directory}'.", missing);
+    }
+
+    // The Dragon 200-E's BASICs and its character ROM, all beside each other in the directory or in its own folder.
+    private static CocoRoms LoadDragon200E(string directory)
+    {
+        string[] names = ["ic18_v1.4e.ic34", "ic17_v1.4e.ic37", "rom26.ic1"];
+        foreach (string folder in (string[])[directory, Path.Join(directory, "dragon200e")])
+        {
+            if (names.All(name => File.Exists(Path.Join(folder, name))))
+            {
+                byte[][] roms = [.. names.Select(name => File.ReadAllBytes(Path.Join(folder, name)))];
+                return roms[2].Length == CharacterRomSize
+                    ? ForDragon64(roms[0], roms[1], roms[2])
+                    : throw new ArgumentException("The Dragon 200-E's character ROM is 4 KB.", nameof(directory));
+            }
+        }
+
+        throw new FileNotFoundException($"'{string.Join("', '", names)}' were not found in '{directory}'.", names[0]);
     }
 
     private static string Find(string directory, string name) =>

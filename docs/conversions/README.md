@@ -15,6 +15,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The Apple IIgs SmartPort firmware (`Roms/System/Apple2gsSmartPort.asm` and `Apple2gsSmartPort/`) | Written in the style | [Apple2gsSmartPort.md](Apple2gsSmartPort.md) |
 | The Apple IIgs self-test (`Roms/System/Apple2gsSelfTest.asm` and `Apple2gsSelfTest/`) | Written in the style | [Apple2gsSelfTest.md](Apple2gsSelfTest.md) |
 | The Apple IIgs Memory Manager, RAM disk and Memory Peeker (`Roms/System/Apple2gsMemory.asm` and `Apple2gsMemory/`) | Written in the style | [Apple2gsMemory.md](Apple2gsMemory.md) |
+| The Apple IIgs AppleTalk code (`Roms/System/Apple2gsAppleTalk.asm` and `Apple2gsAppleTalk/`) | Written in the style | [Apple2gsAppleTalk.md](Apple2gsAppleTalk.md) |
 | The Apple IIgs sound tools (`Roms/System/Apple2gsSound.asm` and `Apple2gsSound/`) | Written in the style | [Apple2gsSound.md](Apple2gsSound.md) |
 | The Apple IIgs Apple Desktop Bus tools (`Roms/System/Apple2gsAdb.asm` and `Apple2gsAdb/`) | Written in the style | [Apple2gsAdb.md](Apple2gsAdb.md) |
 | The Apple IIgs slot pages (`Roms/System/Apple2gsSlots.asm` and `Apple2gsSlots/`) | Written in the style | [Apple2gsSlots.md](Apple2gsSlots.md) |

@@ -250,6 +250,38 @@ public sealed class TiExtendedBasicDialectTests
         Dialect.Detokenize(program.Lines[6].Tokens.Span).Should().Be("RETURN 20 !");
     }
 
+    /// <summary>
+    ///  Expressions have the values the cartridge gives them, as <c>Ti99RomTests</c> compares, or are refused.
+    /// </summary>
+    /// <param name="expression">The expression.</param>
+    /// <param name="value">Its value, or null when Extended BASIC refuses it.</param>
+    [TestMethod]
+    [DataRow("1 OR 6 AND 3", "3")]
+    [DataRow("5 XOR 3 AND 1", "0")]
+    [DataRow("NOT 0", "-1")]
+    [DataRow("NOT 3 AND 6", "4")]
+    [DataRow("MAX(3,-5)-MIN(3,-5)", "8")]
+    [DataRow("PI", "3.141592654")]
+    [DataRow("RPT$(\"AB\",3)", "\"ABABAB\"")]
+    [DataRow("1 ! A REMARK", "1")]
+    [DataRow("\"A\" AND 1", null)]
+    [DataRow("40000 OR 1", null)]
+    [DataRow("RPT$(\"A\",-1)", null)]
+    [DataRow("REC(1)", null)]
+    public void ExpressionsHaveTheCartridgesValues(string expression, string? value)
+    {
+        byte[] memory = new byte[0x10000];
+        DelegateBasicMemory bytes = new(address => memory[address], (address, set) => memory[address] = set);
+        BasicEvaluator evaluator = new(Dialect, bytes);
+        if (value is null)
+        {
+            evaluator.Invoking(of => of.Evaluate(expression)).Should().Throw<FormatException>();
+            return;
+        }
+
+        evaluator.Format(evaluator.Evaluate(expression)).Should().Be(value);
+    }
+
     private static string Refusal(string line) =>
         ((Func<byte[]>)(() => Dialect.Tokenize(line))).Should().Throw<BasicSyntaxException>()
             .Which.Message["TI Extended BASIC says ".Length..].TrimEnd('.');

@@ -6,7 +6,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Where a machine's BASIC ROM runs statements, stops and reports errors, from the SDK's source of the ROM that is
-///  running.
+///  running, or for a cartridge without one, from the cartridge. Each is a place as
+///  <see cref="IBasicRuntime.Place"/> gives it.
 /// </summary>
 /// <param name="StatementStart">
 ///  The statement fetcher, <c>NEWSTT</c>, where BASIC is between statements and saves its stack.

@@ -96,9 +96,11 @@ internal interface IBasicRuntime : ILanguageRuntime
 
     /// <summary>
     ///  Gets the character a basic launch types where <see cref="PressesReturnForPrompt"/> says it types one: RETURN,
-    ///  or the 1 that picks TI BASIC from the TI-99/4A's menu.
+    ///  or the number of a BASIC in the TI-99/4A's menu.
     /// </summary>
-    char PromptKey { get; }
+    /// <param name="dialect">The BASIC the launched file names; null when it names none.</param>
+    /// <returns>The character.</returns>
+    char PromptKey(BasicDialect? dialect);
 
     /// <summary>
     ///  Gets where in BASIC's code an instruction is, as <see cref="Rom"/> gives its addresses.
@@ -140,6 +142,12 @@ internal interface IBasicRuntime : ILanguageRuntime
     ///  <see cref="Gosubs"/>, each a GOSUB.
     /// </summary>
     IReadOnlyList<(int Line, int TextPointer, string Kind)>? Calls { get; }
+
+    /// <summary>
+    ///  Gets the variables of the running statement and of each caller that has others, most recent first, so that the
+    ///  main program's are last; null for a BASIC whose variables are every frame's.
+    /// </summary>
+    IReadOnlyList<BasicScope>? Scopes { get; }
 
     /// <summary>
     ///  Gets the text pointer at the start of a statement, at <see cref="BasicRom.Gone"/>: the colon or line

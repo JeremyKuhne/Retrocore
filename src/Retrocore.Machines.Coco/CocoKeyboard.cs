@@ -13,6 +13,12 @@ namespace Retrocore.Machines.Coco;
 ///   same columns, with the two rows of digits first, on PA0 and PA1, and the four of letters after them (<i>Inside the
 ///   Dragon</i>, page 202).
 ///  </para>
+///  <para>
+///   The Dragon 200-E's BASIC, by <c>CONTAB</c> and <c>ACCENTED</c> in <c>DragonBasic.asm</c>, gives some of the
+///   Dragon's keys other characters: the one at <c>;</c> is ñ, the one at <c>@</c> is <c>;</c> and <c>+</c>, and
+///   <c>@</c> is SHIFT with CLEAR. The apostrophe is an accent for the vowel after it, and an apostrophe itself when
+///   typed twice. SHIFT types a capital, whether or not the keyboard is set to capitals.
+///  </para>
 /// </remarks>
 public sealed class CocoKeyboard
 {
@@ -24,8 +30,21 @@ public sealed class CocoKeyboard
     // buffer, so a key pressed meanwhile is lost; typing waits longer after ENTER, as a person would.
     private const int ReleaseAfterEnterCycles = 400 * CocoTiming.CyclesPerMillisecond;
 
+    /// <summary>
+    ///  The characters beyond ASCII that the Dragon 200-E's keyboard types.
+    /// </summary>
+    public const string SpanishLetters = "ñÑçüáéíóú¡¿";
+
+    // The Dragon 200-E's BASIC keeps a pressed accent in a byte that the cursor's next blink also uses when the cursor
+    // has moved, so an accent pressed soon after a character can be lost. Waiting for a blink, one about every 410 ms,
+    // avoids it.
+    private const int BeforeAccentCycles = 450 * CocoTiming.CyclesPerMillisecond;
+
     private readonly byte[] _rows = new byte[7];
-    private readonly Queue<(CocoKey Key, bool Shift)> _typed = new();
+    // On the Dragon 200-E, whether BASIC has the keyboard in capitals; null on the others.
+    private readonly Func<bool>? _spanishCapitals;
+    // What is left to type. Without a key it is a pause before an accent, whose Shift says that a vowel follows.
+    private readonly Queue<(CocoKey? Key, bool Shift)> _typed = new();
     private (CocoKey Key, bool Shift)? _current;
     private int _remaining;
 
@@ -36,7 +55,14 @@ public sealed class CocoKeyboard
     ///  Creates a keyboard with no key down.
     /// </summary>
     /// <param name="digitRowsFirst">Whether the digits' rows come before the letters', as on a Dragon.</param>
-    public CocoKeyboard(bool digitRowsFirst = false) => _rowOffset = digitRowsFirst ? 2 : 0;
+    /// <param name="spanishCapitals">
+    ///  For the Dragon 200-E's keys, gets whether its BASIC has the keyboard in capitals; null for the others' keys.
+    /// </param>
+    public CocoKeyboard(bool digitRowsFirst = false, Func<bool>? spanishCapitals = null)
+    {
+        _rowOffset = digitRowsFirst ? 2 : 0;
+        _spanishCapitals = spanishCapitals;
+    }
 
     /// <summary>
     ///  Gets a counter that changes whenever a key goes up or down, so the bus knows to rescan the matrix.
@@ -70,13 +96,22 @@ public sealed class CocoKeyboard
     public bool AnyPressed => _rows.AsSpan().ContainsAnyExcept((byte)0);
 
     /// <summary>
-    ///  Queues a typed character: ASCII, with 13 ENTER, 8 left, 9 right, 10 down, 11 up, 12 or 31 CLEAR, and 1 or 27
-    ///  BREAK. Letters of either case type unshifted, so they read as Color BASIC's uppercase.
+    ///  Queues a typed character: ASCII, with 13 ENTER, 8 left, 9 right, 10 down, 11 up, 12 or 31 CLEAR, 1 or 27
+    ///  BREAK, and 18 what changes between capitals and lowercase, SHIFT with 0. Letters of either case type unshifted,
+    ///  so they read as Color BASIC's uppercase.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   On the Dragon 200-E a capital types shifted, 18 is SHIFT with ENTER, and Latin-1 codes type its Spanish
+    ///   letters: ñ, Ñ, ç, ü, ¡, ¿, and the accented vowels. Only ñ has a capital. While the keyboard is in capitals an
+    ///   accented vowel types without its accent, since BASIC then loses every key after an accent.
+    ///  </para>
+    /// </remarks>
     /// <param name="code">The character.</param>
     /// <returns>Whether the keyboard has a key for it.</returns>
     public bool Type(byte code)
     {
+        if (_spanishCapitals is not null) { return TypeSpanish(code); }
         if (Map(code) is not { } key) { return false; }
         _typed.Enqueue(key);
         return true;
@@ -142,11 +177,24 @@ public sealed class CocoKeyboard
             return;
         }
 
-        if (_typed.TryDequeue(out (CocoKey Key, bool Shift) next))
+        if (_typed.TryDequeue(out (CocoKey? Key, bool Shift) next))
         {
+            if (next.Key is not { } key)
+            {
+                if (next.Shift && _spanishCapitals?.Invoke() == true)
+                {
+                    // Not the accent, only its vowel.
+                    _typed.Dequeue();
+                    return;
+                }
+
+                _remaining = BeforeAccentCycles;
+                return;
+            }
+
             if (next.Shift) { Set(CocoKey.Shift, pressed: true); }
-            Set(next.Key, pressed: true);
-            _current = next;
+            Set(key, pressed: true);
+            _current = (key, next.Shift);
             _remaining = HoldCycles;
         }
     }
@@ -157,6 +205,40 @@ public sealed class CocoKeyboard
         int row = (int)key >> 3;
         return row < 6 ? (row + _rowOffset) % 6 : row;
     }
+
+    private bool TypeSpanish(byte code)
+    {
+        // The accent key, then the vowel it goes on, or itself again.
+        int accented = "áéíóú'".IndexOf((char)code, StringComparison.Ordinal);
+        if (accented >= 0)
+        {
+            _typed.Enqueue((null, code != '\''));
+            _typed.Enqueue((CocoKey.D7, true));
+        }
+
+        if (MapSpanish(accented >= 0 ? (byte)"aeiou'"[accented] : code) is not { } key) { return false; }
+        _typed.Enqueue(key);
+        return true;
+    }
+
+    // The keys that BASIC 1.4 reads as other characters than the Dragon's, by its table.
+    private static (CocoKey Key, bool Shift)? MapSpanish(byte code) => (char)code switch
+    {
+        >= 'A' and <= 'Z' => ((CocoKey)(code - 'A' + (int)CocoKey.A), true),
+        'ñ' => (CocoKey.Semicolon, false),
+        'Ñ' => (CocoKey.Semicolon, true),
+        ';' => (CocoKey.At, false),
+        '+' => (CocoKey.At, true),
+        '@' => (CocoKey.Clear, true),
+        '^' => (CocoKey.Up, false),
+        '_' => (CocoKey.Up, true),
+        '¡' => (CocoKey.Down, true),
+        '¿' => (CocoKey.Right, true),
+        'ç' => (CocoKey.D0, true),
+        'ü' => (CocoKey.Break, true),
+        (char)18 => (CocoKey.Enter, true),
+        _ => Map(code)
+    };
 
     private static (CocoKey Key, bool Shift)? Map(byte code) => code switch
     {
@@ -193,6 +275,7 @@ public sealed class CocoKeyboard
         11 => (CocoKey.Up, false),
         12 or 31 => (CocoKey.Clear, false),
         1 or 27 => (CocoKey.Break, false),
+        18 => (CocoKey.D0, true),
         _ => null
     };
 }

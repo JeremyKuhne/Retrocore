@@ -28,6 +28,9 @@ export interface MachineChoice {
     default: string | number | boolean;
 }
 
+/** A cartridge a machine's BASIC is in: what the open dialog asks for, and the extensions it offers. */
+export interface BasicModule { title: string; formats: string[]; }
+
 /** A machine Retrocore can start. */
 export interface Machine {
     /** A stable key for remembering what was started, such as apple2-iiplus. */
@@ -53,6 +56,8 @@ export interface Machine {
     basicDisk?: string;
     /** The tape a basic launch loads its BASIC from, in its tapeOption, as the open dialog asks for it; none by default. */
     basicTape?: string;
+    /** The cartridge each of its BASICs that comes on one is in, by dialect, and its images' extensions; none by default. */
+    basicModules?: Record<string, BasicModule>;
     /** The executables it boots from a disk built for them (executable), such as the Atari's .xex; none by default. */
     executableFormats?: string[];
     /** The cartridge images it plugs in at launch (cartridge); none by default and no save-back is implied. */
@@ -1425,6 +1430,18 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [cocoCpu, dragonDisk, cocoSound]
     },
+    {
+        id: "dragon200e",
+        label: "Dragon 200-E",
+        detail: "A Dragon 200 with a Spanish keyboard, lowercase and accented letters",
+        configuration: { machine: "dragon", model: "dragon200e" },
+        diskFormats: ["vdk", "dsk", "jvc", "dmk"],
+        tapeFormats: ["cas", "wav"],
+        basicDialects: ["dragonbasic"],
+        cartridgeFormats: ["dgn", "rom"],
+        dos: false,
+        choices: [cocoCpu, dragonDisk, cocoSound]
+    },
     // Without dumps, the PETs build BASIC, the screen editor and the kernal from the SDK's sources. A tape starts in
     // the built-in Datasette, cassette #1, with PLAY down; a .prg goes in as the tape SAVE writes.
     {
@@ -2031,7 +2048,9 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["wav"],
         tapeOption: "cassette1",
         cartridgeFormats: ["rpk", "bin"],
-        basicDialects: ["tibasic"],
+        basicDialects: ["tibasic", "tiextendedbasic"],
+        // Its BASIC is in GROMs as well as ROM, and of the files the dialog can pick only a package has both.
+        basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
         dos: false,
         choices: [ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
     }

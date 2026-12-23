@@ -38,13 +38,23 @@ public sealed class DragonDebugTargetTests
             "tanodr64/tano_2.ic17",
             "dragon200/ic18.rom",
             "dragon200/ic17.rom",
+            "dragon200e/ic18_v1.4e.ic34",
+            "dragon200e/ic17_v1.4e.ic37",
+            "dragon200e/rom26.ic1",
             "dragon_fdc/ddos10.rom",
             "sdtandy_fdc/sdtandy.rom"
         ])
         {
             string path = Path.Join(folder, file);
             Directory.CreateDirectory(Path.GetDirectoryName(path) ?? folder);
-            File.WriteAllBytes(path, new byte[file.Contains("_fdc", StringComparison.Ordinal) ? CocoDiskPak.RomSize : CocoRoms.DragonBasicSize]);
+            int size = Path.GetFileName(file) switch
+            {
+                "ddos10.rom" or "sdtandy.rom" => CocoDiskPak.RomSize,
+                "rom26.ic1" => CocoRoms.CharacterRomSize,
+                _ => CocoRoms.DragonBasicSize
+            };
+
+            File.WriteAllBytes(path, new byte[size]);
         }
 
         return folder;
@@ -116,6 +126,7 @@ public sealed class DragonDebugTargetTests
     [DataRow("dragon64", "Dragon 64", "0.889 MHz", "PAL")]
     [DataRow("tano64", "Tano Dragon 64", "0.895 MHz", "NTSC")]
     [DataRow("dragon200", "Dragon 200", "0.889 MHz", "PAL")]
+    [DataRow("dragon200e", "Dragon 200-E", "0.889 MHz", "PAL")]
     public void LaunchesTheDragon64AndItsKin(string? model, string name, string clock, string video)
     {
         using CocoDebugTarget target = Launch(("model", model));
@@ -126,7 +137,7 @@ public sealed class DragonDebugTargetTests
             ("cpu", $"6809E at {clock}"),
             ("rom", $"{name} BASIC and its 64K mode's"),
             ("memory", "64 KB"),
-            ("video", $"MC6847 VDG, {video}"),
+            ("video", $"MC6847 VDG{(model == "dragon200e" ? " with a character ROM" : "")}, {video}"),
             ("cassette", "Cassette recorder"),
             ("cartridge", "none"),
             ("disk", "none"),

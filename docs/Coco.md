@@ -5,7 +5,7 @@ Retrocore's Color Computer is [`CocoMachine`](../src/Retrocore.Machines.Coco/Coc
 optionally the disk controller cartridge. The three Color Computers and their clones are variants of one machine, chosen by
 [`CocoConfiguration`](../src/Retrocore.Machines.Coco/CocoConfiguration.cs)'s `Model`. This guide covers what it
 emulates, its ROMs, and how to debug on it. The machine class runs the
-[Dragon](Dragon.md) too, and [the clones](#the-clones) are Brazilian and Mexican; the Dragon 200-E is [planned](backlog/CocoCompatibles.md).
+[Dragon](Dragon.md) too, and [the clones](#the-clones) are Brazilian and Mexican.
 
 ## The machine
 
@@ -505,7 +505,8 @@ The options are:
   possible.
 
 The panel's key bar has **Break** (Esc), **Clear** (Home) and **Reset** (Ctrl+F12 or Ctrl+Break), which restarts
-the CPU through its reset vector; Color BASIC starts again with the program kept. **Machine reset** stops at the
+the CPU through its reset vector; Color BASIC starts again with the program kept. **Ctrl+R** is SHIFT with `0`, which
+changes between capitals and lowercase. **Machine reset** stops at the
 first instruction after it. The Drives view shows the cassette and the drives, and inserts, records and
 ejects media, as on the Model I; `retro/media` takes the same requests.
 

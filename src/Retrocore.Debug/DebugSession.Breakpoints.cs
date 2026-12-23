@@ -847,7 +847,7 @@ internal sealed partial class DebugSession
         if (basic && HasBasicThread)
         {
             string description = $"'{name}' is not a BASIC variable or array element.";
-            return BasicDataBreakpointInfo(reference, name) ?? new JsonObject
+            return BasicDataBreakpointInfo(reference, name, args.Int("frameId")) ?? new JsonObject
             {
                 ["dataId"] = (string?)null,
                 ["description"] = description

@@ -929,3 +929,8 @@ there.
   whose first word stops it), so an assembly source, whose second word can be anything, isn't taken as the first file.
   The load map calls assembly's names labels, and the debugger takes those of a file with no procedure as it does
   procedures.
+- **Phase 14, BCPL's source lines in the debugger** (2026-12-23): a launch's build has the compiler list its code
+  (`BCPL/F/A`), after each source line the words made for it. The lines have no numbers, so `BcplListing` finds each in
+  the source as the compiler reads it, with the files it gets in their places, and `BcplMapModule` puts them at the load
+  map's addresses. The listing also names each variable's place in the frame, which would give the local variables, and
+  `ASM/L` lists an assembly source's lines with their places. Neither is used yet.

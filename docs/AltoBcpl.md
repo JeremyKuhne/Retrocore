@@ -112,6 +112,11 @@ The debugger knows the names in the program's load map, `<program>.BS`, a text f
 and static in octal. To debug a pack that `retrocore bcpl` made, copy the map out with
 `retrocore media get hello.dsk hello.BS --text`, and boot the pack with a launch whose `debugFile` is the map.
 
+In a program that the launch builds, breakpoints go on the lines of the BCPL sources, and the steps are by line, in the
+files that a source gets too. The compiler tells where each line's code is, so a breakpoint needs a line that has some:
+the one a statement begins on. The lines of a source in assembly have none yet. The first line of the first procedure
+in a file that a source gets counts as the line with the `get`.
+
 A function breakpoint takes the name of a procedure or a label of the program's, the [call stack](Breakpoints.md)
 shows the procedures by name, and the disassembly and the memory view name the procedures and the static variables while
 the program is in memory.
@@ -125,8 +130,7 @@ the program is in memory.
   breakpoint on it never stops.
 - The breakpoint is an address: another program that runs there before yours stops at it too.
 
-The program's `<program>.SYMS` is for Swat, the Alto's own debugger. The BCPL sources themselves can't be stepped
-through yet.
+The program's `<program>.SYMS` is for Swat, the Alto's own debugger.
 
 Xerox's *BCPL Reference Manual* (September 1979) describes the language, the compiler and the loader, and the *Alto
 Operating System Reference Manual* the procedures a program can call. The assembler is in *Alto Subsystems* (October

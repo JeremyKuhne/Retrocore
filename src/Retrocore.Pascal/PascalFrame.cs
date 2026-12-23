@@ -53,7 +53,8 @@ public sealed record PascalFrame(
     public bool InMemory { get; init; } = true;
 
     /// <summary>
-    ///  Gets the size in words of its local variables, which in the p-System's version IV.0 its parameters follow.
+    ///  Gets the size in words of its local variables, which in the p-System's version IV.0 its parameters follow,
+    ///  or 0 for Apple Pascal's, whose <see cref="Words"/> have both.
     /// </summary>
     public int Locals { get; init; }
 

@@ -167,7 +167,7 @@ public sealed partial class PascalListing
                 if (word is { } next && parts.Count == 0) { shown.Words.At(next); }
             }
 
-            // A line has the offset of its code's start unless a block ends on it, but a block all on it starts at 0.
+            // A line that ends in a block has the offset of its code's start. On another line, a block all on it starts at 0.
             if (text.InBlock)
             {
                 AddStatement(line);

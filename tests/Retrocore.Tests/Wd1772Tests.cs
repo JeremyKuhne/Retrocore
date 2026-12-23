@@ -279,6 +279,162 @@ public class Wd1772Tests
         copy.MotorOn.Should().BeFalse();
     }
 
+    /// <summary>
+    ///  The track and sector registers take a value while a command runs, though the data sheet says not to write them
+    ///  then: FTL's <i>Oids</i> depends on it.
+    /// </summary>
+    [TestMethod]
+    public void RegistersLoadWhileACommandRuns()
+    {
+        WesternDigitalFloppyDiskController chip = Create();
+        chip.Write(3, 0);
+        chip.Write(0, 0x10);
+        chip.IsBusy.Should().BeTrue();
+        chip.Write(2, 9);
+        chip.Sector.Should().Be(9);
+        chip.Write(1, 4);
+        chip.Track.Should().Be(4);
+    }
+
+    /// <summary>
+    ///  A protected disk's random bits differ from one read to the next, and the others don't.
+    /// </summary>
+    [TestMethod]
+    public void RandomBitsDiffer()
+    {
+        byte[] mask = new byte[512];
+        mask.AsSpan(10, 20).Fill(0x0F);
+        WesternDigitalFloppyDiskController chip = CreateProtected(
+            new FloppySector(0, 0, 1, new byte[512], doubleDensity: true)
+            {
+                Angle = 0.1,
+                RandomBits = mask,
+                CrcError = true
+            });
+
+        byte[] first = ReadSector(chip, 1, out _);
+        byte[] second = ReadSector(chip, 1, out _);
+        (chip.Peek(0) & 0x08).Should().Be(0x08, "its CRC is always wrong");
+        first.AsSpan(10, 20).SequenceEqual(second.AsSpan(10, 20)).Should().BeFalse();
+        first.Concat(second).Should().OnlyContain(value => (value & 0xF0) == 0);
+        first[..10].Concat(first[30..]).Concat(second[..10]).Concat(second[30..]).Should().OnlyContain(value => value == 0);
+    }
+
+    /// <summary>
+    ///  A sector takes as long to read as its image says: a usual one 32 µs a byte, one with a time that, and one with
+    ///  a time for each 16 bytes those.
+    /// </summary>
+    [TestMethod]
+    public void SectorsTakeTheirTime()
+    {
+        ushort[] times = [.. Enumerable.Repeat((ushort)127, 16), .. Enumerable.Repeat((ushort)132, 16)];
+        WesternDigitalFloppyDiskController chip = CreateProtected(
+            new(0, 0, 1, new byte[512], doubleDensity: true) { Angle = 0.1 },
+            new(0, 0, 2, new byte[512], doubleDensity: true) { Angle = 0.3, ReadTime = 17100 },
+            new(0, 0, 3, new byte[512], doubleDensity: true) { Angle = 0.5, BlockTimes = times, ReadTime = 100 });
+
+        ReadSector(chip, 1, out int usual);
+        ReadSector(chip, 2, out int slow);
+        ReadSector(chip, 3, out int varied);
+
+        // From the first byte to the last, 511 bytes.
+        usual.Should().BeCloseTo(511 * 32, 64);
+        slow.Should().BeCloseTo(17100 * 511 / 512, 64);
+        varied.Should().BeCloseTo(((256 * 32) + (16 * 133 * 4)) * 511 / 512, 64);
+    }
+
+    /// <summary>
+    ///  An ID field with no data gives record not found, as one whose CRC is wrong does, and Read Address finds the
+    ///  first.
+    /// </summary>
+    [TestMethod]
+    public void IdFieldsAloneAreNotFound()
+    {
+        WesternDigitalFloppyDiskController chip = CreateProtected(
+            new(0, 0, 1, new byte[512], doubleDensity: true) { Angle = 0.1, HasData = false },
+            new(0, 0, 2, new byte[512], doubleDensity: true) { Angle = 0.5, HasData = false, IdCrcError = true });
+
+        foreach (byte sector in (byte[])[1, 2])
+        {
+            chip.Write(2, sector);
+            chip.Write(0, 0x88);
+            chip.Advance(8 * Revolution);
+            chip.IsBusy.Should().BeFalse();
+            (chip.Peek(0) & NotFound).Should().Be(NotFound);
+        }
+
+        // The ID field: the track, the side, the sector, the size and two bytes of CRC.
+        List<byte> id = [];
+        chip.Write(0, 0xC8);
+        for (int tick = 0; tick < 2 * Revolution && chip.IsBusy; tick++)
+        {
+            chip.Tick();
+            if ((chip.Peek(0) & 0x02) != 0) { id.Add(chip.Read(3)); }
+        }
+
+        id.Take(4).Should().Equal((byte)0, (byte)0, (byte)1, (byte)2);
+    }
+
+    /// <summary>
+    ///  Read Track gives the track's bytes as its image has them, in one turn whatever their number.
+    /// </summary>
+    [TestMethod]
+    public void ReadTrackGivesTheImage()
+    {
+        byte[] image = [.. Enumerable.Range(0, 6350).Select(value => (byte)(value * 11))];
+        FloppyDisk disk = new();
+        disk.Add(0, 0, new(0, 0, 1, new byte[512], doubleDensity: true) { Angle = 0.1 });
+        disk.SetTrackImage(0, 0, image);
+        WesternDigitalFloppyDiskController chip = Create();
+        chip.Insert(0, disk);
+        chip.Write(0, 0xE8);
+        List<byte> read = [];
+        int start = 0;
+        int end = 0;
+        for (int tick = 0; tick < 3 * Revolution && chip.IsBusy; tick++)
+        {
+            chip.Tick();
+            if ((chip.Peek(0) & 0x02) == 0) { continue; }
+            if (read.Count == 0) { start = tick; }
+            end = tick;
+            read.Add(chip.Read(3));
+        }
+
+        read.Should().Equal(image);
+        (end - start).Should().BeCloseTo(Revolution, 64);
+    }
+
+    private static WesternDigitalFloppyDiskController CreateProtected(params FloppySector[] sectors)
+    {
+        FloppyDisk disk = new();
+        foreach (FloppySector sector in sectors) { disk.Add(0, 0, sector); }
+        WesternDigitalFloppyDiskController chip = Create();
+        chip.Insert(0, disk);
+        return chip;
+    }
+
+    // Reads a sector, and the microseconds from its first byte to its last.
+    private static byte[] ReadSector(WesternDigitalFloppyDiskController chip, byte sector, out int time)
+    {
+        List<byte> data = [];
+        chip.Write(2, sector);
+        chip.Write(0, 0x88);
+        int start = 0;
+        int end = 0;
+        for (int tick = 0; tick < 3 * Revolution && chip.IsBusy; tick++)
+        {
+            chip.Tick();
+            if ((chip.Peek(0) & 0x02) == 0) { continue; }
+            if (data.Count == 0) { start = tick; }
+            end = tick;
+            data.Add(chip.Read(3));
+        }
+
+        time = end - start;
+        data.Count.Should().Be(512);
+        return [.. data];
+    }
+
     // Drive 0 selected with a disk whose cylinder 0 has nine sectors, each filled with its number; the other cylinders
     // are blank.
     private static WesternDigitalFloppyDiskController Create()

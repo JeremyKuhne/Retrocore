@@ -215,6 +215,12 @@ public static class MediaRecognizer
             return Floppy(image, msa, MsaFormat.Name);
         }
 
+        if (StxFormat.IsStx(image) && Attempt(() => StxFormat.Read(image)) is { } stx)
+        {
+            // Its files are read from the sectors that a program would find: an ID field alone isn't one.
+            return Floppy(image, StxFormat.Plain(stx).Disk, StxFormat.Name);
+        }
+
         if (VdkFormat.IsVdk(image)) { return Floppy(image, VdkFormat.Read(image), VdkFormat.Name); }
         if (G64Format.IsG64(image))
         {

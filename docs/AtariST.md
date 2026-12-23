@@ -14,7 +14,7 @@ the machine was worked out from Atari's documents, and the models that come next
 
 **Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list the **Atari ST**, the **Atari Mega
 ST**, the **Atari STacy**, the **Atari STE** and the **Atari Mega STE**, which start as they are or with a disk image in
-drive A. The desktop app's **Open a Disk or Game** starts an Atari ST with an `.st` or `.msa` disk. A launch
+drive A. The desktop app's **Open a Disk or Game** starts an Atari ST with an `.st`, `.msa` or `.stx` disk. A launch
 configuration has `"machine": "atarist"`, with `"model": "megast"` for the Mega ST, `"stacy"` for the STacy, `"ste"` for
 the STE or `"megaste"` for the Mega STE, and a project's target is `atarist`, `megast`, `stacy`, `atariste` or
 `megaste`, with `68000` as its CPU.
@@ -43,7 +43,7 @@ floppies only, and has nothing that could start an `executable`.
 | `ramKilobytes` | The memory: 512, as in the 520ST, 1024, as in the 1040ST and 1040STE (the default), 2048 or 4096; on the Mega ST, 2048 (the default) or 4096; on the STacy, 1024 (the default), 2048 or 4096; on the Mega STE, 1024, 2048 (the default) or 4096. |
 | `time` | The Mega ST's, STacy's and Mega STE's clock's time to start at, as an ISO 8601 date and time; the host's by default. |
 | `monitor` | `color` (the default), for the low and medium resolutions, or `monochrome`, for the high one. The STacy's own panel is `monochrome`, its default, and `color` puts a color monitor on its port. TOS reads which it is as it starts, so a change restarts the machine. |
-| `disks` | Images for drives A and B: `.st`, `.msa`, `.dmk` or `.imd`. A `null` leaves its drive empty. |
+| `disks` | Images for drives A and B: `.st`, `.msa`, `.stx`, `.dmk` or `.imd`. A `null` leaves its drive empty. |
 | `hardDisks` | Hard disks on the hard disk port, up to eight raw images of their 512-byte blocks (`.img` or `.hda`), by their controllers' numbers from 0. A `null` leaves its number's place empty. Without the option there is one empty place, number 0. |
 | `cartridge` | An image of a cartridge's ROM, up to 128 KB, high byte first. TOS looks for one at `$FA0000` as it starts, so a change asks for a reset. |
 | `executable` | A GEMDOS program (`.prg`, `.app`, `.tos` or `.ttp`), which TOS starts. See [Programs](#programs). |
@@ -165,8 +165,15 @@ The drives read and save `.st` images, a disk's sectors alone, and `.msa` ones, 
 A changed disk saves to its image. The printer, serial and MIDI ports write what the machine sends to a file, and the
 serial ports and MIDI IN take what the host sends ([Devices](Devices.md)).
 
-Retrocore also lists, copies, changes and deletes the files on such disks and on hard disks' partitions, without the
-machine: in the desktop app's media window, and with `retrocore media` ([Disk and tape images](DiskImages.md)).
+An `.stx` image, which the Pasti tools make of a copy-protected disk, has what the protection looks at: where each
+sector is on its track, ID fields with no data, bits that read at random, sectors that take longer or shorter to read,
+and whole tracks as Read Track gives them. The controller plays all of it, so the disk's own check runs as it is. Such
+a disk saves as `.stx`; saved as another format, it lists what that leaves out. A game can still depend on its TOS,
+model or country: a European one may stop at a black screen where the American TOS sets 60 Hz, and one of 1988 may need
+TOS 1.00.
+
+Retrocore also lists, copies, changes and deletes the files on these disks (an `.stx`'s are only listed and copied) and
+on hard disks' partitions, without the machine: in the desktop app's media window, and with `retrocore media` ([Disk and tape images](DiskImages.md)).
 
 ```text
 > retrocore media mkdir work.st AUTO

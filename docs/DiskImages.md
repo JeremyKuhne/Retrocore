@@ -288,7 +288,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Acorn | SSD, DSD, DMK, IMD, JV3, JVC, JV1 |
 | Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides |
 | Atari 8-bit | ATR, XFD; from ATX |
-| Atari ST, floppy | ST, MSA, DMK, IMD |
+| Atari ST, floppy | ST, MSA, DMK, IMD; from STX |
 | Tapes of the TRS-80 Model I, III and 4 and of the Color Computer | CAS, WAV |
 
 - What is lost is, for example, a copy-protected track in a DSK, a deleted data mark in a JVC, a Macintosh disk's tags
@@ -539,7 +539,7 @@ only first   NOTES  T, 600 bytes.
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, SCSI disks' blocks |
 | Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
-| Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, DMK, IMD, a hard disk's blocks |
+| Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, STX, DMK, IMD, a hard disk's blocks |
 | [Tapes](#tapes) of the TRS-80 Model I, III and 4 | CAS; WAV, which is only read |
 | [Tapes](#tapes) of the Color Computer | CAS, WAV |
 | [Tapes](#tapes) of the Model 100 and 102 | WAV |

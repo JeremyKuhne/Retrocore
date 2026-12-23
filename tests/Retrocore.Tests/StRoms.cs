@@ -24,6 +24,12 @@ internal static class StRoms
         ?? Path.Join(ExternalTestData.Root, "atarist-roms", "extract");
 
     /// <summary>
+    ///  Gets the folder of the disks: <c>RETROCORE_ATARIST_DISKS</c> or the test cache's <c>atarist-disks</c>.
+    /// </summary>
+    public static string Disks => Environment.GetEnvironmentVariable("RETROCORE_ATARIST_DISKS")
+        ?? Path.Join(ExternalTestData.Root, "atarist-disks");
+
+    /// <summary>
     ///  Gets the keyboard's ROM, as the SDK's source builds it: byte for byte the dump
     ///  (<see cref="StKeyboardRomSourceTests"/>).
     /// </summary>
@@ -76,10 +82,7 @@ internal static class StRoms
     /// <returns>Its bytes.</returns>
     public static byte[] LoadDiskOrSkip(string name)
     {
-        string folder = Environment.GetEnvironmentVariable("RETROCORE_ATARIST_DISKS")
-            ?? Path.Join(ExternalTestData.Root, "atarist-disks");
-
-        string path = Path.Join(folder, name);
+        string path = Path.Join(Disks, name);
         if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_ATARIST_DISKS to a folder with {name}."); }
         return File.ReadAllBytes(path);
     }

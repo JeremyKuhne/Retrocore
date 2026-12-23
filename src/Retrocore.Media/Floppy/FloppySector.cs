@@ -15,10 +15,19 @@ namespace Retrocore.Media.Floppy;
 /// </remarks>
 public sealed class FloppySector
 {
+    /// <summary>
+    ///  The bytes that each of <see cref="BlockTimes"/> is for.
+    /// </summary>
+    public const int BlockLength = 16;
+
     private readonly byte[] _data;
+    private readonly byte? _sizeCode;
     private bool _crcError;
     private bool _hasData = true;
     private int? _weakOffset;
+    private ReadOnlyMemory<byte> _randomBits;
+    private ReadOnlyMemory<ushort> _blockTimes;
+    private int? _readTime;
 
     /// <summary>
     ///  Creates a sector.
@@ -70,9 +79,13 @@ public sealed class FloppySector
 
     /// <summary>
     ///  Gets the ID field's size code: 0 for 128 bytes, 1 for 256, 2 for 512, 3 for 1024, and on to 7 for 16384, as
-    ///  the 8271 writes them.
+    ///  the 8271 writes them. Set it for an ID field that says another, whose high bits a controller passes over.
     /// </summary>
-    public byte SizeCode => (byte)(System.Numerics.BitOperations.Log2((uint)_data.Length) - 7);
+    public byte SizeCode
+    {
+        get => _sizeCode ?? (byte)(System.Numerics.BitOperations.Log2((uint)_data.Length) - 7);
+        init => _sizeCode = value;
+    }
 
     /// <summary>
     ///  Gets whether the sector is recorded in double density.
@@ -129,6 +142,43 @@ public sealed class FloppySector
     }
 
     /// <summary>
+    ///  Gets the bits of the data that read as 0 or 1 at random, set in a mask as long as the data, or an empty one when
+    ///  all of it reads the same each time.
+    /// </summary>
+    /// <exception cref="ArgumentException">The mask is not the data's length.</exception>
+    public ReadOnlyMemory<byte> RandomBits
+    {
+        get => _randomBits;
+        init => _randomBits = value.IsEmpty || value.Length == _data.Length
+            ? value
+            : throw new ArgumentException("The mask has a byte for each of the data's.", nameof(value));
+    }
+
+    /// <summary>
+    ///  Gets the time the data takes to read, in microseconds, or null when it is the density's: a drive that ran slower
+    ///  as the sector was recorded leaves one that takes less.
+    /// </summary>
+    public int? ReadTime
+    {
+        get => _readTime;
+        init => _readTime = value;
+    }
+
+    /// <summary>
+    ///  Gets the time each 16 bytes of the data take to read, for a sector recorded at a speed that varies, or an empty
+    ///  list: one less than its units of 4 microseconds, so that 127 is the usual 512. It goes before
+    ///  <see cref="ReadTime"/>.
+    /// </summary>
+    /// <exception cref="ArgumentException">There isn't a time for each 16 bytes.</exception>
+    public ReadOnlyMemory<ushort> BlockTimes
+    {
+        get => _blockTimes;
+        init => _blockTimes = value.IsEmpty || value.Length == _data.Length / BlockLength
+            ? value
+            : throw new ArgumentException($"There is a time for each {BlockLength} bytes.", nameof(value));
+    }
+
+    /// <summary>
     ///  Writes the data field: new data and mark, recorded with a good CRC unless the write was cut short.
     /// </summary>
     /// <param name="data">The data, the sector's size.</param>
@@ -147,6 +197,9 @@ public sealed class FloppySector
         _crcError = crcError;
         _hasData = true;
         _weakOffset = null;
+        _randomBits = default;
+        _blockTimes = default;
+        _readTime = null;
     }
 
     private static void CheckMark(byte dataAddressMark)

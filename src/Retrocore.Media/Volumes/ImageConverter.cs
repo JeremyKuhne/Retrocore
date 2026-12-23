@@ -123,6 +123,7 @@ public static class ImageConverter
             "JV1" or "JV3" or "JVC" or MsaFormat.Name => Floppy(Whole(image, reading.Format), []),
             VdkFormat.Name => Floppy(Whole(image, reading.Format), [], VdkFormat.HasName(image) ? NameNote : null),
             "DMK" => Floppy(Whole(image, reading.Format), [], RestNote(image, DmkFormat.ImageLength(image))),
+            StxFormat.Name => Floppy(StxFormat.Read(image), []),
             "IMD" => Floppy(ImdFormat.Read(image), [], HasImdComment(image) ? CommentNote : null),
             "TD0" => Floppy(TelediskFormat.Read(image), [], TelediskFormat.HasComment(image) ? CommentNote : null),
             "A2R" => Flux(image),

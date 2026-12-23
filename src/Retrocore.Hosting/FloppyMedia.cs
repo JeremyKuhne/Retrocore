@@ -24,7 +24,7 @@ internal static class FloppyMedia
     /// <param name="family">
     ///  Whose drive it is: a TRS-80's reads JV1, JV3, DMK, IMD, Teledisk and A2R, a Color Computer's or a Dragon's JVC,
     ///  VDK and DMK, a Kaypro's and an Adam's raw images, IMD and DMK, a TI-99/4A's sector dumps and DMK, and an Atari
-    ///  ST's ST, MSA, IMD and DMK.
+    ///  ST's ST, MSA, STX, IMD and DMK.
     /// </param>
     internal static void Insert(FloppyDrive drive, string path, FloppyFamily family)
     {

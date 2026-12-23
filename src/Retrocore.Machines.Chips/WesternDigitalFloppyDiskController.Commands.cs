@@ -285,7 +285,10 @@ public sealed partial class WesternDigitalFloppyDiskController
     private IReadOnlyList<FloppySector> SectorsUnderHead(FloppyDisk disk)
     {
         IReadOnlyList<FloppySector> sectors = disk.Track(_cylinders[_selected], Side);
+
+        // Sectors with places of their own can share them, so their lengths don't tell the density. It is always double.
         if (!_wd1772 || sectors.Count == 0) { return sectors; }
+        if (sectors[0].Angle is not null) { return IsHighDensity ? [] : sectors; }
         int length = 0;
         foreach (FloppySector sector in sectors) { length += sector.Data.Length; }
         return length > MostDoubleDensityData == IsHighDensity ? sectors : [];
@@ -406,20 +409,57 @@ public sealed partial class WesternDigitalFloppyDiskController
         return offset < 0 || offset % spacing != 0 || offset / spacing >= sectors.Count ? null : sectors[(int)(offset / spacing)];
     }
 
-    // A sector's data as it reads this time: any weakly recorded part of it is noise.
+    // A sector's data as it reads this time: any weakly recorded part of it, and its random bits, are noise.
     private byte[] ReadData(FloppySector sector)
     {
         byte[] data = sector.Data.ToArray();
-        for (int index = sector.WeakOffset ?? data.Length; index < data.Length; index++)
+        for (int index = sector.WeakOffset ?? data.Length; index < data.Length; index++) { data[index] = NextNoise(); }
+        ReadOnlySpan<byte> random = sector.RandomBits.Span;
+        for (int index = 0; index < random.Length; index++)
         {
-            _noise ^= _noise << 13;
-            _noise ^= _noise >> 17;
-            _noise ^= _noise << 5;
-            data[index] = (byte)(_noise >> 24);
+            byte bits = random[index];
+            if (bits != 0) { data[index] = (byte)((data[index] & ~bits) | (NextNoise() & bits)); }
         }
 
         return data;
     }
+
+    private byte NextNoise()
+    {
+        _noise ^= _noise << 13;
+        _noise ^= _noise >> 17;
+        _noise ^= _noise << 5;
+        return (byte)(_noise >> 24);
+    }
+
+    // The cycles until the byte after one of those read: as long as the image says that the sector's data took, or its
+    // track's bytes spread over the turn, and otherwise the density's.
+    private int ByteCyclesAt(int index)
+    {
+        if (_sector is null)
+        {
+            // A track read from its image has as many bytes as were read of it, more or fewer than a usual track's.
+            return (_command & 0xF0) == 0xE0 && !TrackImage.IsEmpty
+                ? Share(_rotationCycles, _buffer.Length, index)
+                : ByteCycles;
+        }
+
+        if ((_command & 0xF0) == 0xC0) { return ByteCycles; }
+        if (_sector.BlockTimes is { IsEmpty: false } times && index / FloppySector.BlockLength < times.Length)
+        {
+            // A count of 127 is the usual 512 µs, 128 units of 4 µs.
+            int units = times.Span[index / FloppySector.BlockLength] + 1;
+            return Share(units * 4L * _cyclesPerMillisecond / 1000, FloppySector.BlockLength, index % FloppySector.BlockLength);
+        }
+
+        return _sector.ReadTime is { } time && index < _sector.Data.Length
+            ? Share((long)time * _cyclesPerMillisecond / 1000, _sector.Data.Length, index)
+            : ByteCycles;
+    }
+
+    // One of some equal parts of a time, in whole cycles that add up to it.
+    private static int Share(long cycles, int parts, int index) =>
+        (int)Math.Max(1, (cycles * (index + 1) / parts) - (cycles * index / parts));
 
     // The bytes a sector command moves: the sector's, or on a WD2795 or WD2797 what its L flag makes of the ID field's
     // length code.
@@ -434,7 +474,7 @@ public sealed partial class WesternDigitalFloppyDiskController
             if (_request) { _status |= TrackZeroOrLost; }
             Data = _buffer[_position++];
             _request = true;
-            _wait = ByteCycles;
+            _wait = ByteCyclesAt(_position - 1);
             return;
         }
 

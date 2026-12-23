@@ -7,7 +7,8 @@ listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against 
 
 Documents: IIGSFR87 (the *Apple IIGS Firmware Reference*), chapter 9, for the microcontroller's commands and status
 bytes; the *Apple IIGS Toolbox Quick Reference* (1989) for the functions, their arguments and errors; the *Apple IIGS
-Toolbox Reference*, volume 3 (draft of 1989), and Apple II technical note IIgs #106 for corrections to volume 1.
+Toolbox Reference*, volume 3 (draft of 1989), and Apple II technical note IIgs #106 for what volume 1 has wrong or
+leaves out.
 
 ## Decisions
 

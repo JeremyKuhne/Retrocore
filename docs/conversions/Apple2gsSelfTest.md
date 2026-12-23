@@ -14,7 +14,7 @@ of the burn-in; the *Apple IIGS Hardware Reference* for the switches, the clock 
 
 - N1. ROM 01 only, as `Apple2gsSmartPort.asm`. The root refuses the other ROMs, which have other revisions of the code.
 - N2. The tests share page zero and the pages from `$0800` on, so one place has a name for each test that uses it.
-- N3. The reset code that jumps here, at `$FF854E`, has no source yet.
+- N3. The reset code that jumps here is `ResetAdb`, in `Apple2gsAdb.asm`.
 
 ## Found in the code
 

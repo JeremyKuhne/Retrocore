@@ -184,7 +184,7 @@ MicroMarkRead = $E10168
 ;; The Monitor's commands use the byte for a number's high word later.
 OpenAppleAtReset = $E10140
 
-; The settings, in the order of the modes' bits, and then of the configuration.
+; The settings: the modes', in the order of their bits, and then the others.
 
 ;; Whether Shift gives lowercase letters while Caps Lock is down.
 SettingShiftLowercase = $E102F0

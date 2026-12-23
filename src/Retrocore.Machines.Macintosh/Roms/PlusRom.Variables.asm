@@ -131,9 +131,21 @@ FileVariables = $0340
 ;; Nonzero while the call that the File Manager runs is asynchronous: a byte.
 FileCallAsynchronous = $0342
 
+;; Nonzero for a call that writes out what a file or a volume has changed and keeps it open, and 0 for one that closes
+;; it: a byte.
+KeepsOpen = $0346
+
 ;; Of the File Manager's variables, nonzero to have asynchronous calls wait for their end too: a byte. Nothing in the
 ;; ROM sets it.
 FileCallsWait = $0349
+
+;; Nonzero while the volume that is being mounted has a new control block, which goes again when that fails: a byte. It
+;; is 0 once the disk turned out to be of a volume that was mounted already.
+NewVolume = $034A
+
+;; For the calls that eject a disk or put a volume offline, a byte: 0 to eject the disk, $FF to leave the drive alone,
+;; and 1 to have the volume offline and tell the driver.
+OnlyOffline = $034B
 
 ;; Of the File Manager's variables, what it sets to 2 at the start: a word.
 FileVariable034C = $034C
@@ -160,6 +172,9 @@ VolumeCache = $037C
 ;; The cache for the catalogs and extents.
 CatalogCache = $0380
 
+;; The default volume's reference number, or that of the working directory which a program made the default: a word.
+DefaultNumber = $0384
+
 ;; The address of a table of the directories that the File Manager also looks for a file in: how many bytes are for it,
 ;; and then for each directory its volume, a word, and its number, a long. The word before it is how far a search is.
 SearchPath = $0386
@@ -167,6 +182,9 @@ SearchPath = $0386
 ;; The File Manager's last error that the caller didn't get as it was: one of its own, above 0, for which the caller got
 ;; <ERROR_INTERNAL>, or what kept it from mounting a volume. A word.
 InternalFileError = $0392
+
+;; The File Manager's own parameter block for calls of the disk's driver: <IO_PARAM_BYTES>.
+DiskParameters = $03A4
 
 ;; A routine that the File Manager calls at the start of each call, or not above 0 for none.
 FileCallHook = $03E2

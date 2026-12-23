@@ -23,6 +23,14 @@ IN_SYSTEM = $0400
 ;; For a memory call that makes a block, clears the block.
 CLEAR = $0200
 
+;; For <Traps::CmpString>, takes letters with marks, such as accents, as those without.
+;; Also: MARKS (INSIDEMAC3)
+IGNORE_MARKS = $0200
+
+;; For <Traps::CmpString>, takes small letters as other ones than the capitals.
+;; Also: CASE (INSIDEMAC3)
+MATCH_CASE = $0400
+
 ;; The trap words. One from $A800 calls the Toolbox, which takes its parameters on the stack. One below calls the
 ;; Operating System, which takes them in registers; the dispatcher keeps A0 for the caller unless the word has $0100.
 .scope Traps
@@ -66,6 +74,12 @@ Eject = $A017
 ;; Makes a heap zone.
 InitZone = $A019
 
+;; Gives a block back that isn't to move.
+DisposPtr = $A01F
+
+;; Changes the size of a block that isn't to move.
+SetPtrSize = $A020
+
 ;; Frees a relocatable block, by its handle.
 DisposHandle = $A023
 
@@ -80,6 +94,9 @@ PostEvent = $A02F
 
 ;; Takes an event from the event queue.
 GetOSEvent = $A031
+
+;; Puts a volume offline: its files stay open, but the disk is no longer in a drive to the File Manager.
+Offline = $A035
 
 ;; Waits a number of ticks.
 Delay = $A03B

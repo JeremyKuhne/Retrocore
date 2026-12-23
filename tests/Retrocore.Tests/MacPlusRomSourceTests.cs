@@ -5,8 +5,10 @@
 using Retrocore.Assembler;
 using Retrocore.Hosting;
 using Retrocore.Machines.Macintosh;
+using Retrocore.Media;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -25,8 +27,8 @@ namespace Retrocore.Tests;
 public sealed class MacPlusRomSourceTests
 {
     // The length and SHA-256 of the part of revision 3, 342-0341-C and 342-0342-B interleaved, that the source has.
-    private const int SourceLength = 0x2C50;
-    private const string SourceHash = "58A7149B609985F531465E533746FBE7A9BD1153B9C44167C18F20B6839B75D6";
+    private const int SourceLength = 0x3FF2;
+    private const string SourceHash = "E385382691B0F92D450E1B0A12BD7FDD5FA03FF0935C8D9EA30C47FE5AFD1CA1";
 
     private const uint RomOrigin = 0x40_0000;
 
@@ -296,6 +298,190 @@ public sealed class MacPlusRomSourceTests
         machine.Processor.Registers.D0.Should().Be(0x0778, "the key's code and its character");
         checker.RunTo("GetOSEvent::Done");
         checker.Returned.Should().BeEquivalentTo(names);
+    }
+
+    /// <summary>
+    ///  The File Manager's volumes do what the source says, on a flat and on a hierarchical disk: mounting puts right what
+    ///  is wrong on a disk that wasn't unmounted, a disk that comes back keeps its volume, and the calls about volumes and
+    ///  working directories tell what they should. The routines keep what the source says all the while.
+    /// </summary>
+    /// <param name="disk">The disk that the machine starts from.</param>
+    /// <param name="name">The volume's name.</param>
+    /// <param name="files">The files that the volume's information counts: in its root for a flat one.</param>
+    [TestMethod]
+    [DataRow("system-1.1.img", "System Disk", 10)]
+    [DataRow("system-6.0.8-system-tools.img", "System Tools", 11)]
+    public void VolumesKeepWhatTheirSourceSays(string disk, string name, int files)
+    {
+        const uint Program = 0x6_0000;
+        const uint Block = 0x6_0100;
+        const uint Name = 0x6_0200;
+        const int HierarchicalCall = 0x0200;
+        string[] names =
+        [
+            "FindInQueue", "FindVolume", "FindVolumeInDrive", "MarkVolumeChanged", "DateVolume",
+            "MarkInformationChanged", "ForgetCacheBlocks", "FindDrive", "FlushCaches", "FlushVolume",
+            "FlushVolumeFiles", "CheckOwnVolume", "FindCallVolume", "FindVolumeByNumber", "SetUpSearch",
+            "AddSearchDirectory", "SplitVolumeName", "SetVolumeName", "CheckVolumeWritable",
+            "CopyVolumeName", "SetDefaultDirectory", "SetWorkingDirectory"
+        ];
+
+        string[] flatNames = ["DisposeMap", "CheckFlatFork", "FlushFlatVolume", "RemoveVolume"];
+        string[] hierarchicalNames =
+        [
+            "DivideUp", "FindVolumeOfDirectory", "WriteVolumeInformation", "CheckExtents", "TakeFileEntry",
+            "OpenVolumeTree", "MakeWorkingDirectory", "FindWorkingDirectory", "ReportOwner",
+            "ReportDirectory", "CheckDirectoryNumber"
+        ];
+
+        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
+        DiskCopyImage image = MacRoms.LoadDiskOrSkip(disk);
+        byte[] data = image.Data.ToArray();
+        Span<byte> information = data.AsSpan(1024, 162);
+        bool isFlat = information[0] == 0xD2;
+        int count = isFlat ? 12 : 86;
+        BinaryPrimitives.ReadUInt16BigEndian(information[count..]).Should().Be((ushort)files);
+        uint next = BinaryPrimitives.ReadUInt32BigEndian(information[30..]);
+
+        // As a disk that was left mounted, with a wrong count and a next number that is taken.
+        information[10] = 0;
+        information[count + 1]++;
+        BinaryPrimitives.WriteUInt32BigEndian(information[30..], 5);
+        machine.Bus.Drives.Internal.Insert(DiskCopyImage.Create("", data, [], image.FormatByte));
+
+        names = [.. names, .. isFlat ? flatNames : hierarchicalNames];
+        MacRomContractChecker checker = new(machine, Assemble(), names.ToDictionary(name => name, _ => 7));
+        while (machine.Clock < 45 * MacintoshMachine.ClocksPerSecond)
+        {
+            checker.Step();
+        }
+
+        checker.RunTo("GetOSEvent::Done");
+        uint volume = Long(0x358);
+        int kind = isFlat ? 0xD2D7 : 0x4244;
+        Word(volume + 8).Should().Be((ushort)kind);
+        Word(volume + 18).Should().Be(3, "the next number and a count were put right");
+        (isFlat ? Word(volume + 20) : Long(volume + 114)).Should().Be((uint)files);
+        Long(volume + 38).Should().Be(next);
+
+        // What the calls tell about the volume: by its place in the queue, and as the default one.
+        Bytes(Block + 28, 0, 1);
+        Call(HierarchicalCall | 0xA007).Should().Be(0);
+        Text(Name).Should().Be(name);
+        Word(Block + 22).Should().Be(0xFFFF);
+        Word(Block + 64).Should().Be((ushort)kind);
+        Word(Block + 66).Should().Be(1);
+        Long(Block + 82).Should().Be((uint)files);
+        Bytes(Block + 22, 0, 1);
+        Call(0xA015).Should().Be(0);
+        Call(0xA014).Should().Be(0);
+        Word(Block + 22).Should().Be(0xFFFF);
+
+        if (!isFlat)
+        {
+            // A working directory with an owner, by its number and as the owner's first, and as the default directory.
+            SetName("System Folder");
+            Bytes(Block + 28, 1, 2, 3, 4);
+            Bytes(Block + 48, 0, 0, 0, 0);
+            Call(0xA260, selector: 1).Should().Be(0);
+            ushort number = Word(Block + 22);
+            number.Should().BeInRange(0x8021, 0x9000);
+            Bytes(Block + 26, 0, 0, 0, 0, 0, 0);
+            Call(0xA260, selector: 7).Should().Be(0);
+            Text(Name).Should().Be(name);
+            Long(Block + 28).Should().Be(0x0102_0304);
+            Word(Block + 32).Should().Be(0xFFFF);
+            uint directory = Long(Block + 48);
+            directory.Should().BeInRange(16, next);
+            Bytes(Block + 22, 0, 0, 0, 0, 0, 1);
+            Bytes(Block + 48, 0, 0, 0, 0);
+            Call(0xA260, selector: 7).Should().Be(0);
+            Word(Block + 22).Should().Be(number);
+            Long(Block + 48).Should().Be(directory);
+
+            SetName("");
+            Call(0xA015).Should().Be(0);
+            Call(HierarchicalCall | 0xA014).Should().Be(0);
+            Word(Block + 22).Should().Be(number);
+            Long(Block + 48).Should().Be(directory);
+            Call(0xA260, selector: 2).Should().Be(0);
+            Bytes(Block + 26, 0, 0);
+            Call(0xA260, selector: 7).Should().Be(-35, "the working directory is gone");
+        }
+
+        SetName(name + ":");
+        Call(0xA015).Should().Be(0);
+        Bytes(Block + 28, 0, 0);
+        Bytes(Block + 22, 0, 1);
+        Call(HierarchicalCall | 0xA007).Should().Be(0);
+        SetName("Renamed:x");
+        Call(0xA260, selector: 11).Should().Be(0);
+        Text(volume + 44).Should().Be("Renamed");
+        SetName("");
+        Call(0xA013).Should().Be(0);
+
+        // Offline, and back as the same volume. The volume's drive is 0 and the driver's number tells which it was.
+        Bytes(Block + 22, 0, 1);
+        Call(0xA00F).Should().Be(-55);
+        Call(0xA035).Should().Be(0);
+        Long(volume + 72).Should().Be(0x0000_FFFF);
+        machine.Bus.Drives.Internal.Disk.Should().NotBeNull();
+        Call(0xA00F).Should().Be(0);
+        Long(0x358).Should().Be(volume);
+        Long(volume + 72).Should().Be(0x0001_FFFB);
+
+        // The same with the disk out, which has the name by then.
+        Bytes(Block + 22, 0, 1);
+        Call(0xA017).Should().Be(0);
+        Long(volume + 72).Should().Be(1);
+        machine.Bus.Drives.Internal.Disk.Should().BeNull();
+        DiskCopyImage ejected = (DiskCopyImage)machine.Bus.Drives.Internal.TakeEjected().Single().Medium;
+        Encoding.ASCII.GetString(ejected.Data.Slice(1024 + 37, 7)).Should().Be("Renamed");
+        ejected.Data[1024 + 10].Should().Be(isFlat ? (byte)0 : (byte)1, "it was left well");
+        machine.Bus.Drives.Internal.Insert(ejected);
+        Call(0xA00F).Should().Be(0);
+        Long(0x358).Should().Be(volume);
+        Long(volume + 72).Should().Be(0x0001_FFFB);
+        Word(volume + 18).Should().Be(0, "nothing had to be put right");
+
+        // System 6.0.8 doesn't unmount the disk with its own file.
+        Bytes(Block + 22, 0, 1);
+        Call(0xA00E).Should().Be(isFlat ? 0 : -47);
+        Long(0x358).Should().Be(isFlat ? 0 : volume);
+        checker.Returned.Should().BeEquivalentTo(names);
+
+        void Bytes(uint address, params ReadOnlySpan<byte> bytes) => bytes.CopyTo(machine.Bus.Ram[(int)address..]);
+
+        void SetName(string text)
+        {
+            machine.Bus.Ram[(int)Name] = (byte)text.Length;
+            Encoding.ASCII.GetBytes(text, machine.Bus.Ram[((int)Name + 1)..]);
+        }
+
+        uint Long(uint address) => BinaryPrimitives.ReadUInt32BigEndian(machine.Bus.Ram[(int)address..]);
+
+        ushort Word(uint address) => BinaryPrimitives.ReadUInt16BigEndian(machine.Bus.Ram[(int)address..]);
+
+        string Text(uint address) =>
+            Encoding.ASCII.GetString(machine.Bus.Ram.Slice((int)address + 1, machine.Bus.Ram[(int)address]));
+
+        // Makes a File Manager call with the parameter block, and gives its result.
+        int Call(int trap, uint selector = 0)
+        {
+            Span<byte> program = machine.Bus.Ram.Slice((int)Program, 6);
+            BinaryPrimitives.WriteUInt16BigEndian(program, (ushort)trap);
+            BinaryPrimitives.WriteUInt16BigEndian(program[2..], 0x60FE);
+            BinaryPrimitives.WriteUInt32BigEndian(machine.Bus.Ram[(int)(Block + 18)..], Name);
+            machine.Processor.Registers = machine.Processor.Registers with
+            {
+                D0 = selector,
+                A0 = Block,
+                ProgramCounter = Program
+            };
+
+            checker.RunTo(Program + 2);
+            return (short)machine.Processor.Registers.D0;
+        }
     }
 
     private static AssemblyResult Assemble() =>

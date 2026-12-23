@@ -37,6 +37,9 @@
 .include "PlusRom.Keyboard.asm"
 .include "PlusRom.Events.asm"
 .include "PlusRom.FileQueue.asm"
+.include "PlusRom.Volumes.asm"
+.include "PlusRom.Directories.asm"
+.include "PlusRom.FlatVolumes.asm"
 
 ;; Where this source ends so far.
 SourceEnd:

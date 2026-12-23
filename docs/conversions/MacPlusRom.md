@@ -18,6 +18,9 @@ to its `SourceEnd` (`MacPlusRomSourceTests`). `PlusRom.cfg` places it at `$40000
 | `PlusRom.Keyboard.asm` | The keyboard's driver | `$402568` to `$4026EB` |
 | `PlusRom.Events.asm` | The Operating System's event queue | `$4026EC` to `$402851` |
 | `PlusRom.FileQueue.asm` | The File Manager's queue, `HFSDispatch`, and asking for a disk | `$402852` to `$402C4F` |
+| `PlusRom.Volumes.asm` | The File Manager's volumes: mounting, checking, writing out, ejecting | `$402C50` to `$4035FB` |
+| `PlusRom.Directories.asm` | Finding the volume of a call, information about volumes, and working directories | `$4035FC` to `$403DA9` |
+| `PlusRom.FlatVolumes.asm` | The volumes of the first Macintoshes' file system | `$403DAA` to `$403FF1` |
 | `PlusRom.Hardware.asm` | The chips' registers and the memory's top, as equates | |
 | `PlusRom.Variables.asm` | The low memory that *Inside Macintosh* doesn't list | |
 | `PlusRom.Parameters.asm` | Parameter blocks and codes that programs share | |
@@ -28,9 +31,10 @@ to its `SourceEnd` (`MacPlusRomSourceTests`). `PlusRom.cfg` places it at `$40000
 
 ## Sources and citations
 
+- **INSIDEMAC2**: *Inside Macintosh*, Volume II: the entries of a flat volume's directory.
 - **INSIDEMAC3**, **INSIDEMAC4**: *Inside Macintosh*, Volumes III and IV: the traps' names and what their routines take
   and return, low memory's names (appendices D and C), the chips' registers and their names (Volume III, chapter 2), the
-  parameter blocks and the system startup information.
+  parameter blocks, the system startup information, and the volumes' control blocks and what is on the disks.
 - **MACTN86**, **MACTN87**: the *Macintosh Technical Notes*, for a few low-memory names that the volumes don't list, and
   note 38 for the commands of the debugger on the screen.
 - **GMFH**: the *Guide to the Macintosh Family Hardware*, for `HWCfgFlags`.
@@ -49,7 +53,9 @@ every other name is this source's own.
 3. **Checking.** The bytes, against the digest and the dump; the names in `Also:` sections, against the documents' text;
    what routines keep, by running them: from the reset to the search for a disk with Apple's ROM, and to the sad
    Macintosh with the source's own build (`RoutinesKeepWhatTheirSourceSays`); and by typing commands into the ROM's
-   debugger, whose memory and registers then change as its source says (`ScreenDebuggerObeysItsCommands`).
+   debugger, whose memory and registers then change as its source says (`ScreenDebuggerObeysItsCommands`). The File
+   Manager's volumes are checked by its calls, on a flat and on a hierarchical disk that start out with something wrong
+   (`VolumesKeepWhatTheirSourceSays`).
 
 ## Decisions
 
@@ -97,4 +103,20 @@ The drafter's, recorded for the owner's review.
   word and an `RTS`, at `$0B00`.
 - The keyboard's driver posts nothing for a key that has no character unless a program asks for it, one key at a time,
   with a byte that no document at hand describes (`NoCharacter`).
+- `MountVol` makes room when memory or the table of open files is full: it puts the first of the ROM's volumes that is in
+  a drive offline and tries again, as long as there is one.
+- A hierarchical volume that wasn't unmounted is checked when it is mounted, and so slower to mount: the root
+  directory's name, the counts, the next number and the allocation blocks of every file. Three bits of the volume's
+  attributes tell what was put right. A flat volume is checked each time.
+- A disk that comes back keeps its volume only if each of its open files is there with the same length. Otherwise it is
+  mounted as another volume.
+- Writing a volume out for the last time clears the catalog's file in its control block twice. The second time is
+  surely meant for the extents' file, whose number stays there.
+- The search for a file goes through a list of directories that a program's routine can change, before each search
+  (`SetSearchPath`). It isn't made for a call that gives a directory's number.
+- `SetVolInfo` takes the date of a volume's last change and then sets it to now.
+- A call that isn't of the hierarchical file system gets at most `$7C00` as a volume's blocks.
+- `CloseWD` doesn't check that the working directory is in use: for a free one it reads low memory, at `$4C`, as the
+  volume's file system.
+- An earlier `GetVolInfo`, from before the hierarchical file system, is still there, and nothing calls it.
 - `FlushEvents` also has the widths of a font's characters looked up again (`LastExtraSpace`).

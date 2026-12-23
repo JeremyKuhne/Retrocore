@@ -96,6 +96,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | UCSD20IO | UCSD Pascal II.0 I/O System | 1978 | University of California, San Diego | <https://archive.org/details/UCSD_PASCAL_II.0_IO_System_Dec78> |
 | SOLSM78 | Sol Systems Manual, 730000, fourth printing: the listing of SOLOS 1.3 in section IX | 1978 | Processor Technology | <https://archive.org/details/bitsavers_processorTystemsManualJan1978_29975518> |
 | SOLOSUM77 | SOLOS/CUTER User's Manual | 1977 | Software Technology | <https://archive.org/details/bitsavers_processorTCUTERUsersManual1977_2487434> |
+| FDS77 | IMSAI Floppy Disk System manual: the FIF firmware's listing, Rev. 3 of October 26, 1976, after page 4-15 | 1977 | IMSAI | <https://archive.org/details/imsai-floppy-disk-system-manual> |
 | UNKN | Unclear where this originated: a name no listed document gives | | | |
 
 ## How the Apple Pascal documents were checked

@@ -38,6 +38,10 @@ public sealed class ImsaiBus : IS100Bus
         Sio = new(basePort: 0, configuration.BaudRate);
         Terminal = new(Sio.ChannelA, ImsaiTiming.CyclesPerFrame) { UpperCase = configuration.UpperCase };
         FrontPanel.Switches = configuration.Switches;
+        if (!configuration.FloppyFirmware.IsEmpty)
+        {
+            Floppy = new(this, configuration.FloppyFirmware.Span, configuration.FloppyDrives);
+        }
     }
 
     /// <summary>
@@ -54,6 +58,11 @@ public sealed class ImsaiBus : IS100Bus
     ///  Gets the front panel. The machine powers up stopped, as one with the Rev. 4 modification does.
     /// </summary>
     public S100FrontPanel FrontPanel { get; } = new(running: false);
+
+    /// <summary>
+    ///  Gets the FIF floppy system, or null without one.
+    /// </summary>
+    public ImsaiFloppyController? Floppy { get; }
 
     /// <summary>
     ///  Gets the byte last written to the panel's port, or 0 since a reset. A 0 bit lights its PROGRAMMED OUTPUT light.
@@ -110,6 +119,10 @@ public sealed class ImsaiBus : IS100Bus
         {
             ProgrammedOutput = value;
         }
+        else if (number == ImsaiFloppyController.Port)
+        {
+            Floppy?.Send(value);
+        }
     }
 
     /// <summary>
@@ -128,6 +141,7 @@ public sealed class ImsaiBus : IS100Bus
     {
         Sio.Reset();
         Terminal.Reset();
+        Floppy?.Reset();
     }
 
     /// <summary>

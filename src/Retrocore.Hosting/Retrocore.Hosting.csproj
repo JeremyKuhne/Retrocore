@@ -67,6 +67,7 @@
     <None Include="..\Retrocore.Machines.Ti99\Roms\*.asm" Link="Sdk\Roms\Ti99\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Coleco\Roms\*.asm" Link="Sdk\Roms\Coleco\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Altair\Roms\*.asm" Link="Sdk\Roms\Altair\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Imsai\Roms\*.asm" Link="Sdk\Roms\Imsai\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Osi\Roms\*.asm" Link="Sdk\Roms\Osi\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Kaypro\Roms\Mbasic\*.asm" Link="Sdk\Roms\Kaypro\Mbasic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Kaypro\Roms\Cpm\*.asm" Link="Sdk\Roms\Kaypro\Cpm\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

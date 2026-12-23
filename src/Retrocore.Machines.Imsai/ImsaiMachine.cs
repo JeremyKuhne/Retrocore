@@ -66,7 +66,7 @@ public sealed class ImsaiMachine
     public S100FrontPanel FrontPanel => Bus.FrontPanel;
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices { get; } = [];
+    public IReadOnlyList<IDevice> Devices => Bus.Floppy?.Interface.Drives ?? [];
 
     /// <inheritdoc/>
     public ProcessorCycle LastCycle => Processor.LastCycle;
@@ -102,6 +102,7 @@ public sealed class ImsaiMachine
     {
         Bus.Tick();
         if (FrontPanel.IsActive) { FrontPanel.Tick(Processor); }
+        Bus.Floppy?.Tick(Processor);
     }
 
     /// <summary>
@@ -120,7 +121,7 @@ public sealed class ImsaiMachine
         ulong start = Processor.CycleCount;
         // Only the 8080's first state after a boundary tells a response from an RST, whose internal cycle looks the
         // same.
-        bool fromBoundary = Processor.IsInstructionBoundary;
+        bool first = Processor.IsInstructionBoundary;
         bool tookInterrupt = false;
         for (int index = 0; index < maximumCycles; index++)
         {
@@ -138,7 +139,14 @@ public sealed class ImsaiMachine
                 StepCycle();
             }
 
-            if (fromBoundary && index == 0) { tookInterrupt = Processor.IsTakingInterrupt; }
+            // A state the FIF's HOLD takes doesn't move the processor, so it reaches no boundary.
+            if (Processor.IsHolding) { continue; }
+            if (first)
+            {
+                tookInterrupt = Processor.IsTakingInterrupt;
+                first = false;
+            }
+
             if (Processor.IsInstructionBoundary)
             {
                 return new()

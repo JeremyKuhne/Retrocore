@@ -28,6 +28,7 @@ public class DebugTargetVideoSizeTests
     [DataRow("bbc")]
     [DataRow("c64")]
     [DataRow("coco")]
+    [DataRow("imsai")]
     [DataRow("coco3")]
     [DataRow("kaypro")]
     [DataRow("osi400")]
@@ -63,6 +64,7 @@ public class DebugTargetVideoSizeTests
     private static IDebugTarget Launch(string machine) => machine switch
     {
         "altair" => AltairDebugTarget.Launch([]),
+        "imsai" => ImsaiDebugTarget.Launch([]),
         "apple1" => Apple1DebugTarget.Launch([]),
         "apple2" => Apple2DebugTarget.Launch(new() { ["sound"] = "off" }),
         "apple3" => Apple3DebugTarget.Launch(new() { ["sound"] = "off" }),

@@ -1486,6 +1486,40 @@ export const machines: readonly Machine[] = [
     },
     // The Model 400 is a bare board with a serial terminal: reset starts OSI's monitor, its PROM a dump from
     // romDirectory (or RETROCORE_OSI_ROMS) or the SDK's build, and a launched source or program runs from its 1 KB.
+    // The IMSAI has no ROM either.
+    {
+        id: "imsai",
+        label: "IMSAI 8080",
+        detail: "8080, a terminal on the SIO 2, the front panel and 64 KB",
+        configuration: { machine: "imsai" },
+        diskFormats: [],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [
+            {
+                option: "ramKilobytes",
+                label: "Memory",
+                values: [
+                    { label: "64 KB", value: 64 },
+                    { label: "48 KB", value: 48 },
+                    { label: "32 KB", value: 32 },
+                    { label: "16 KB", value: 16 },
+                    { label: "4 KB", detail: "One RAM 4A board", value: 4 }
+                ],
+                default: 64
+            },
+            {
+                option: "upperCase",
+                label: "Caps lock",
+                values: [
+                    { label: "Off", value: false },
+                    { label: "On", detail: "Letters type as capitals, as IMSAI's BASICs need", value: true }
+                ],
+                default: false
+            }
+        ]
+    },
     {
         id: "osi400-6502",
         label: "OSI Model 400 (6502)",

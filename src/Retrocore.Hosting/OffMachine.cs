@@ -722,6 +722,7 @@ internal static class OffMachine
             DebugMachines.C64 => C64DebugTarget.Launch(args),
             DebugMachines.C128 => C128DebugTarget.Launch(args),
             DebugMachines.Altair => AltairDebugTarget.Launch(args),
+            DebugMachines.Imsai => ImsaiDebugTarget.Launch(args),
             DebugMachines.Osi400 => Osi400Launch.Launch(args),
             DebugMachines.Bbc => BbcDebugTarget.Launch(args),
             DebugMachines.Atari => AtariDebugTarget.Launch(args),

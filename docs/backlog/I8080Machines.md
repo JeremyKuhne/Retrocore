@@ -5,9 +5,9 @@ the 8080 and 8085 (and their clones) that Retrocore does not run yet, ranked by 
 them in that order. Jeremy asked for the list and its order on 2026-12-18; the proposed decisions below go ahead as
 written unless he changes them.
 
-Retrocore runs two 8080-family machines today: the [Altair 8800](Altair8800.md) (8080) and the [TRS-80 Model
-100](Trs80Model100.md) with the Tandy 102 (80C85). The [IMSAI 8080](Imsai8080.md) runs in the tests, and cannot be
-launched yet. The [CPU core](../I8080.md) runs both chips.
+Retrocore runs three 8080-family machines today: the [Altair 8800](Altair8800.md) and the [IMSAI 8080](../Imsai8080.md)
+(8080), and the [TRS-80 Model 100](Trs80Model100.md) with the Tandy 102 (80C85). The [CPU core](../I8080.md) runs both
+chips.
 
 ## What counts
 

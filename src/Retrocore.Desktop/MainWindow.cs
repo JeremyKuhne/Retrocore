@@ -39,6 +39,7 @@ internal sealed class MainWindow : Window
     private readonly MachinePane _machinePane;
     private readonly DockPanel _root = new();
     private MediaWindow? _media;
+    private FrontPanelWindow? _frontPanel;
 
     // The machine file the joystick on the keys was turned on for.
     private string? _joystickFor;
@@ -219,7 +220,12 @@ internal sealed class MainWindow : Window
         _libraryButton.Click += (_, _) => ShowView(PaneView.Library);
         _machineButton.Click += (_, _) => ShowView(PaneView.Machine);
         _mediaButton.Click += (_, _) => ShowMedia();
-        Closed += (_, _) => _media?.Close();
+        Closed += (_, _) =>
+        {
+            _media?.Close();
+            _frontPanel?.Close();
+        };
+
         _settingsButton.Click += (_, _) => ShowView(PaneView.Settings);
         _zoomStatus = StatusItem(_zoomStatusText, "Reset Zoom (Ctrl+0)", () => ZoomTo(0));
         _keyboardStatus = StatusItem(Codicon.Create("keyboard", Palette.StatusText, 14), "Keyboard", () => _screen.Focus());
@@ -278,6 +284,7 @@ internal sealed class MainWindow : Window
         {
             UpdateTitle();
             Refresh();
+            FollowFrontPanel();
         };
 
         ApplyZoom();
@@ -404,6 +411,16 @@ internal sealed class MainWindow : Window
         QuickPick.Show(_overlay, items, title, placeholder);
 
     /// <summary>
+    ///  Shows the machine picker and waits for a choice.
+    /// </summary>
+    /// <param name="title">The title.</param>
+    /// <param name="current">The machine shown, which has a check, or null.</param>
+    /// <param name="recent">The machines used lately, the latest first.</param>
+    /// <returns>The machine picked, or null when dismissed.</returns>
+    internal Task<CatalogMachine?> PickMachine(string title, CatalogMachine? current, IReadOnlyList<CatalogMachine> recent) =>
+        MachinePicker.Show(_overlay, title, current, recent);
+
+    /// <summary>
     ///  Asks a question in a modal dialog.
     /// </summary>
     /// <param name="message">The question.</param>
@@ -463,6 +480,34 @@ internal sealed class MainWindow : Window
         media.ZoomAsked += (_, level) => ZoomTo(level);
         media.Show();
         return media;
+    }
+
+    /// <summary>
+    ///  Opens the window of the machine's front panel, or brings it to the front.
+    /// </summary>
+    /// <returns>The window, or null for a machine without a front panel.</returns>
+    internal FrontPanelWindow? ShowFrontPanel()
+    {
+        if (_frontPanel is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized) { open.WindowState = WindowState.Normal; }
+            open.Activate();
+            return open;
+        }
+
+        if (_session.Host.FrontPanel is not { } layout) { return null; }
+        FrontPanelWindow window = _frontPanel = new(_session.Host, layout);
+        window.Closed += (_, _) => _frontPanel = null;
+        window.Show();
+        return window;
+    }
+
+    // The front panel's window shows the session's machine, or closes when that has no front panel.
+    private void FollowFrontPanel()
+    {
+        if (_frontPanel is not { } window || window.Host == _session.Host) { return; }
+        if (_session.Host.FrontPanel is { } layout) { window.Show(_session.Host, layout); }
+        else { window.Close(); }
     }
 
     /// <summary>
@@ -1118,6 +1163,7 @@ internal sealed class MainWindow : Window
                 Code("Esc", 27, "Escape (Esc)");
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 Clear();
+                _keys.Children.Add(KeyItem("Front Panel", "Open the front panel's window", () => ShowFrontPanel()));
                 break;
             case "osi400":
                 Code("Esc", 27, "Escape (Esc)");

@@ -1444,6 +1444,10 @@ internal sealed class MachineSession : DisposableBase
         MachineHost before = Host;
         KeptAll = true;
 
+        // The same machine, set up again with what it has now or another setting; not another, or one put back as its
+        // configuration gives it.
+        bool carriesSwitches = configuration is not null && (saved is not null || changed is not null);
+
         // A journal another process has had all along is left to it: nothing here empties it or decides for it. One this
         // host let go of, as when it could not take it for the machine's session or a machine that replaced it could
         // not be built, is emptied as asked.
@@ -1493,11 +1497,11 @@ internal sealed class MachineSession : DisposableBase
                 throw;
             }
 
-            Swap(before, after, changed);
+            Swap(before, after, changed, carriesSwitches);
             return;
         }
 
-        Swap(before, BuildNext(file, configuration, saved), changed);
+        Swap(before, BuildNext(file, configuration, saved), changed, carriesSwitches);
     }
 
     // The next machine: a machine file's, or a configuration kept nowhere.
@@ -1517,7 +1521,7 @@ internal sealed class MachineSession : DisposableBase
 
     // Puts the new machine in the old one's place, with its display, speed and volume. Its sound mode is its own
     // setting's (SetSound), so one machine's is not carried to another; machines without the setting share one.
-    private void Swap(MachineHost before, MachineHost after, string? changed)
+    private void Swap(MachineHost before, MachineHost after, string? changed, bool carriesSwitches)
     {
         after.Speed = before.Speed;
         after.Volume = before.Volume;
@@ -1528,6 +1532,12 @@ internal sealed class MachineSession : DisposableBase
         if (changed != "display" && after.Displays.SequenceEqual(before.Displays))
         {
             after.ShownDisplay = before.ShownDisplay;
+        }
+
+        // The front panel's switches stay as they were put, unless the launch's own were changed.
+        if (carriesSwitches && JsonNode.DeepEquals(before.Configuration["switches"], after.Configuration["switches"]))
+        {
+            after.TakePanelSwitches(before);
         }
 
         Host = after;

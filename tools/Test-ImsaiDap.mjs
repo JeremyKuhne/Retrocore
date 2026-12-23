@@ -220,6 +220,23 @@ try {
         await type("DIR STAT.COM\r");
         await screen(screen => /A: STAT +COM/.test(screen), "CP/M's directory");
         assert.equal((await request("retro/devices")).devices.filter(device => /^disk\d$/.test(device.id)).length, 4);
+
+        // It boots again by the front panel's switches alone, as an operator did it: RESET, which leaves the CPU stopped,
+        // EXAMINE, through which the FIF writes its loader, and RUN.
+        const push = (id, up) => request("retro/panel", { switch: id, up });
+        await request("imsai/clearScreen");
+        await push("reset", true);
+        await screen(screen => screen.trim() === "", "the cleared screen");
+        await new Promise(resolve => setTimeout(resolve, 300));
+        const { layout } = await request("retro/panel");
+        const lit = async name =>
+            (await request("retro/panel")).panel.lights[layout.lights.findIndex(light => light.name === name)] > 0;
+        assert.equal(await lit("RUN"), false);
+        assert.equal(await lit("WAIT"), true);
+        await push("examine", true);
+        await push("run", true);
+        await screen(screen => screen.includes("CP/M VERS 1.31") && screen.includes("A>"), "CP/M's prompt, booted by the switches");
+        assert.equal(await lit("RUN"), true);
     } else {
         console.log(`CP/M (${cpm}) is missing, so it was not booted.`);
     }

@@ -323,10 +323,17 @@ internal sealed class BasicLineScanner
             bool atPercent = value == '@' && index + 1 < _bytes.Length && _bytes[index + 1] == '%';
             if (IsLetter(value) || (Bbc && (bbcLetter || atPercent)))
             {
-                // TI BASIC's CALL has a subprogram's name after it, which is no variable.
-                if (Ti && previous == "CALL" && name is null && _bytes[index - 1] == TiBasicDialect.Call)
+                // TI BASIC's CALL has a subprogram's name after it, which is no variable, and Extended BASIC's SUB.
+                if (Ti
+                    && name is null
+                    && (previous == "CALL" || (previous == "SUB" && _dialect is TiExtendedBasicDialect))
+                    && _bytes[index - 1] is TiBasicDialect.Call or TiBasicDialect.Sub)
                 {
-                    while (index + 1 < _bytes.Length && _bytes[index + 1] is < 0x80 and not (byte)'(') { index++; }
+                    while (index + 1 < _bytes.Length && _bytes[index + 1] is < 0x80 and not ((byte)'(' or (byte)':'))
+                    {
+                        index++;
+                    }
+
                     jump = BasicJump.None;
                     continue;
                 }
@@ -429,6 +436,7 @@ internal sealed class BasicLineScanner
         "RESTORE" when dialect == BasicDialect.Model100 || dialect == BasicDialect.Basic7 || dialect is TiBasicDialect =>
             BasicJump.Single,
         "BREAK" or "UNBREAK" when dialect is TiBasicDialect => BasicJump.List,
+        "ERROR" or "USING" or "RETURN" when dialect is TiExtendedBasicDialect => BasicJump.Single,
         "LIST" or "LLIST" or "DEL" or "DELETE" => BasicJump.Range,
         _ => BasicJump.None
     };

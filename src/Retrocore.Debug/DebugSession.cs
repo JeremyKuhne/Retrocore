@@ -596,6 +596,8 @@ internal sealed partial class DebugSession
             return new JsonObject { ["screen"] = Target.MainDisplay.Monitor };
         }));
 
+        transport.On("retro/panel", args => Reply(() => FrontPanel(args)));
+
         // retro/reset: presses the machine's reset. A cartridge action names its slot and generation.
         transport.On("retro/reset", args => Reply(() =>
         {
@@ -628,46 +630,8 @@ internal sealed partial class DebugSession
                 }
             }
 
-            bool scripted = _interaction is { Policy: "scripted" };
-            if (scripted) { RetireWorker(); }
-            CompleteInteraction("reset");
-            CancelPhysicalInput();
-            // A reset abandons every call in progress, even where it keeps the stack pointer and RAM, as the 8080's does.
             // The BBC Micro's shifted BREAK boots its disk or tape.
-            if (args.Bool("shift") == true && Target is BbcDebugTarget bbc) { bbc.ShiftReset(); }
-            else { Target.Reset(); }
-            NotifyDevices();
-
-            // A reset that abandons the instruction in flight, as the 6502's does, abandons the watchpoints and the
-            // memory guard's stop it hit; an NMI that a reset is, as the Model I's, waits for the instruction to finish.
-            if (!Target.Processor.InInstruction)
-            {
-                _dataHits.Clear();
-                _memoryGuardHit = null;
-            }
-
-            // The program runs again from a reset, so the memory guard reports each area again.
-            _memoryGuard?.Reset();
-            Target.Processor.CallStack.Reset();
-            Pascal?.Reset();
-            _pascalFrames = null;
-            Invalidate();
-            if (!IsRunning)
-            {
-                // A reset switches banks back, as the language card's ROM does.
-                if (!scripted) { NotifyMemory(); }
-                Notify("invalidated", new JsonObject { ["areas"] = new JsonArray("all") });
-                if (scripted)
-                {
-                    Stopped("pause", description: "The machine reset during an automation run.");
-                    _unchecked = Cpu.IsInstructionBoundary;
-                }
-                else
-                {
-                    NotifyFrame(running: false);
-                }
-            }
-
+            ResetMachine(args.Bool("shift") == true && Target is BbcDebugTarget bbc ? bbc.ShiftReset : Target.Reset);
             return id is null ? [] : new JsonObject
             {
                 ["outcome"] = "reset", ["stale"] = false, ["id"] = id,
@@ -675,6 +639,85 @@ internal sealed partial class DebugSession
                 ["requestedGeneration"] = generation, ["resetRequired"] = slot?.ResetRequired
             };
         }));
+    }
+
+    // Presses the machine's reset, and puts down what the session followed.
+    private void ResetMachine(Action reset)
+    {
+        bool scripted = _interaction is { Policy: "scripted" };
+        if (scripted) { RetireWorker(); }
+        CompleteInteraction("reset");
+        CancelPhysicalInput();
+        // A reset abandons every call in progress, even where it keeps the stack pointer and RAM, as the 8080's does.
+        reset();
+        NotifyDevices();
+
+        // A reset that abandons the instruction in flight, as the 6502's does, abandons the watchpoints and the
+        // memory guard's stop it hit; an NMI that a reset is, as the Model I's, waits for the instruction to finish.
+        if (!Target.Processor.InInstruction)
+        {
+            _dataHits.Clear();
+            _memoryGuardHit = null;
+        }
+
+        // The program runs again from a reset, so the memory guard reports each area again.
+        _memoryGuard?.Reset();
+        Target.Processor.CallStack.Reset();
+        Pascal?.Reset();
+        _pascalFrames = null;
+        Invalidate();
+        if (!IsRunning)
+        {
+            // A reset switches banks back, as the language card's ROM does.
+            if (!scripted) { NotifyMemory(); }
+            Notify("invalidated", new JsonObject { ["areas"] = new JsonArray("all") });
+            if (scripted)
+            {
+                Stopped("pause", description: "The machine reset during an automation run.");
+                _unchecked = Cpu.IsInstructionBoundary;
+            }
+            else
+            {
+                NotifyFrame(running: false);
+            }
+        }
+    }
+
+    // retro/panel: the front panel's layout, or with a switch and which way it goes, up or down, that press; either way
+    // its state too. The spring-return switches act on a CPU that runs or that the panel stopped, not on one that the
+    // debugger did.
+    private JsonObject FrontPanel(JsonObject args)
+    {
+        MachinePanel panel = Target.Devices.Panel
+            ?? throw new InvalidOperationException("retro/panel is not supported on this machine.");
+
+        bool running = _run is { IsCancellationRequested: false };
+        if (args.String("switch") is not { } id)
+        {
+            return new JsonObject
+            {
+                ["layout"] = panel.Layout.ToJson(),
+                ["panel"] = panel.State(running)
+            };
+        }
+
+        bool up = args.Bool("up") ?? throw new ArgumentException("up is required.");
+        PanelSwitch item = panel.Find(id);
+        if (item.Bit is null && !running)
+        {
+            throw new InvalidOperationException("The debugger has stopped the machine; continue it to use the panel's switches.");
+        }
+
+        Action press = () => panel.Press(item, up);
+        if (item.Action(up) == PanelSwitchAction.Reset) { ResetMachine(press); }
+        else
+        {
+            press();
+            NotifyDevices();
+        }
+
+        if (!running) { NotifyFrame(running: false); }
+        return new JsonObject { ["panel"] = panel.State(running) };
     }
 
     // The display as the panel draws it, while running or stopped.

@@ -41,6 +41,9 @@ internal sealed class MachineHost : DisposableBase
     private readonly Thread _thread;
     private readonly SdlAudio _audio = new();
     private readonly string _keyMapName;
+    // The front panel's lights as of the newest frame, under the frame's lock, and its switches.
+    private readonly byte[] _panelLevels;
+    private volatile int _panelSwitches;
     private volatile bool _started;
     private volatile bool _stopping;
 
@@ -176,6 +179,8 @@ internal sealed class MachineHost : DisposableBase
         _keyMapName = MachineCatalog.Kind(configuration["machine"]?.GetValue<string>() ?? "apple2");
         _shown = Math.Max(0, _target.Displays.ToList().IndexOf(_target.StartDisplay));
 
+        _panelLevels = new byte[FrontPanel?.Lights.Count ?? 0];
+        _panelSwitches = _target.Devices.Panel?.Switches ?? 0;
         _mediaSpeed = new(_target);
         _measureCycles = _target.CycleCount;
         RefreshHardwareCache();
@@ -791,6 +796,45 @@ internal sealed class MachineHost : DisposableBase
         }
 
         _frameWanted = true;
+    }
+
+    /// <summary>
+    ///  Gets where the lights and switches of the machine's front panel are, or null for a machine without one.
+    /// </summary>
+    internal PanelLayout? FrontPanel => _target.Devices.Panel?.Layout;
+
+    /// <summary>
+    ///  Puts a front panel switch up or down, or pushes a spring-return one that way. One of those does nothing on a
+    ///  machine that is off.
+    /// </summary>
+    /// <param name="item">The switch.</param>
+    /// <param name="up">Whether it goes up.</param>
+    internal void PressPanel(PanelSwitch item, bool up)
+    {
+        using (Gate())
+        {
+            if (_target.Devices.Panel is not { } panel || (item.Bit is null && !_started)) { return; }
+            panel.Press(item, up);
+            _panelSwitches = panel.Switches;
+            if (item.Action(up) == PanelSwitchAction.Reset) { WasReset(); }
+        }
+    }
+
+    /// <summary>
+    ///  Copies how bright the front panel's lights are, as of the newest frame, and asks for another.
+    /// </summary>
+    /// <param name="levels">Each light's level, from 0 to 255, in the layout's order.</param>
+    /// <returns>The switches that stay where they are put; a set bit is one up.</returns>
+    internal int TakePanel(Span<byte> levels)
+    {
+        _frameWanted = true;
+        lock (_frameLock)
+        {
+            if (_started) { _panelLevels.CopyTo(levels); }
+            else { levels.Clear(); }
+        }
+
+        return _panelSwitches;
     }
 
     /// <summary>
@@ -1604,6 +1648,11 @@ internal sealed class MachineHost : DisposableBase
         // The BBC Micro's SHIFT-BREAK boots its disk or tape.
         if (shift && _target is BbcDebugTarget bbc) { bbc.ShiftReset(); }
         else { _target.Reset(); }
+        WasReset();
+    }
+
+    private void WasReset()
+    {
         _typing.Clear();
         _stopped = null;
         _paceAgain = true;
@@ -1875,6 +1924,12 @@ internal sealed class MachineHost : DisposableBase
     // Renders the video into the frame the window takes.
     private void Publish()
     {
+        if (_target.Devices.Panel is { } panel)
+        {
+            lock (_frameLock) { panel.Levels(running: _stopped is null).CopyTo(_panelLevels); }
+            _panelSwitches = panel.Switches;
+        }
+
         IDisplay display = _target.Displays[_shown];
         ReadOnlySpan<byte> pixels = display.Render();
         (int width, int height) = display.Size;

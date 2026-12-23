@@ -265,10 +265,18 @@ public sealed class AltairBus : IS100Bus
     }
 
     /// <summary>
-    ///  Resets the boards, as the front panel's RESET switch does: the ACIAs master reset, and the 88-SIO's and
-    ///  88-ACR's interrupts are disabled. A tape keeps moving.
+    ///  RESET: resets the boards and the front panel.
     /// </summary>
     internal void Reset()
+    {
+        ExternalClear();
+        FrontPanel.Reset(stops: false);
+    }
+
+    /// <summary>
+    ///  EXTERNAL CLEAR, the bus's line for the interface boards alone.
+    /// </summary>
+    internal void ExternalClear()
     {
         SerialA.Reset();
         SerialB.Reset();
@@ -276,7 +284,6 @@ public sealed class AltairBus : IS100Bus
         Acr?.Reset();
         Terminal.Reset();
         Disk?.Reset();
-        FrontPanel.Reset(stops: false);
     }
 
     // The 88-SIO or 88-ACR that answers a port, if either does.

@@ -5,6 +5,7 @@
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
 import { Script, createContext } from "node:vm";
+import { panelSwitch } from "../panel";
 import { panelJoystick, panelKeyCode, panelMatrixKey, panelPen, webviewHtml } from "../display";
 
 function panelScript(focusOnLoad = true): string {
@@ -76,11 +77,12 @@ class Element {
     offsetHeight = 0;
     constructor(readonly dataset: Record<string, string> = {}) {}
     addEventListener(type: string, listener: Listener): void { this.listeners.set(type, [...this.listeners.get(type) ?? [], listener]); }
-    setAttribute(name: string, value: string): void { this.attributes.set(name, value); }
+    setAttribute(name: string, value: unknown): void { this.attributes.set(name, String(value)); }
     getAttribute(name: string): string | null { return this.attributes.get(name) ?? null; }
     focused = 0;
     focus(): void { this.focused++; }
     replaceChildren(...children: unknown[]): void { this.children = children; }
+    appendChild(child: unknown): void { this.children.push(child); }
     readonly context = new Context2d();
     getContext(): Context2d { return this.context; }
     dispatch(type: string, event: Record<string, unknown> = {}): void {
@@ -99,9 +101,10 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "iigs-reset", "iigs-panel", "ti99-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "ti99-joystick", "atarist-joystick", "atarist-reset", "altair-reset", "altair-clear", "imsai-reset", "imsai-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "iigs-reset", "iigs-panel", "ti99-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "ti99-joystick", "atarist-joystick", "atarist-reset", "altair-reset", "altair-clear", "imsai-reset", "imsai-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState", "frontPanel", "frontPanelButton"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
+    (byId.get("frontPanel") as Element).hidden = true;
     const buttons = [new Element({ button: "0" }), new Element({ button: "1" })];
     const codes = [new Element({ code: "3" }), new Element({ code: "27" })];
     const taps = [new Element({ tap: "98" }), new Element({ tap: "68" })];
@@ -125,6 +128,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
         },
         addEventListener: (type: string, listener: Listener) => events.addEventListener(type, listener),
         getElementById: (id: string) => byId.get(id),
+        createElementNS: () => new Element(),
         activeElement: undefined as Element | undefined,
         querySelector: (selector: string) => buttons.find(button => selector === `[data-button="${button.dataset.button}"]`),
         querySelectorAll: (selector: string) =>
@@ -1517,4 +1521,71 @@ test("the 128's panel shows one of its two screens, as its monitor's switch pick
     // A machine with one display has no switch.
     window.dispatch("message", { data: { machine: "c64", rows: [""], cycles: 1, running: true, video: { width: 1, height: 1, pixelFormat: "rgba", pixels: pixel(3) } } });
     assert.equal(button.hidden, true);
+});
+
+test("a front panel is drawn once from its layout, its lights follow each frame, and its switches go to the host", () => {
+    const { byId, posted, window, saved } = loadPanel();
+    const front = byId.get("frontPanel") as Element;
+    const button = byId.get("frontPanelButton") as Element;
+    const frame = (panel: unknown, running = true): Record<string, unknown> =>
+        ({ machine: "imsai", running, panel, rows: [], video: { width: 1, height: 1, pixels: "AAAAAA==", pixelFormat: "rgba" } });
+    const show = (data: unknown): void => window.dispatch("message", { data });
+    const layout = {
+        name: "IMSAI 8080", width: 200, height: 100, background: "#241014", style: "paddle",
+        lights: [{ name: "A0", x: 10, y: 10 }, { name: "D0", x: 30, y: 10 }],
+        switches: [
+            { id: "a1", x: 40, y: 50, up: "A1", down: "", color: "blue", bit: 1, rest: null },
+            { id: "run", x: 90, y: 50, up: "RUN", down: "STOP", color: "red", bit: null, rest: null },
+            { id: "power", x: 150, y: 50, up: "", down: "OFF", color: "red", bit: null, rest: null }
+        ],
+        texts: [{ text: "RUN", x: 90, y: 20, size: 12, centered: true, bold: false, dark: false }], bars: [], bands: []
+    };
+    const children = (element: unknown): Element[] => (element as Element).children as Element[];
+    const label = (element: Element): string | null => element.getAttribute("aria-label");
+
+    show({ ...frame(undefined), machine: "apple2" });
+    assert.equal(front.hidden, true, "a machine without a panel shows none");
+    assert.equal(button.hidden, true);
+
+    show(frame({ lights: [255, 0], switches: 2 }));
+    show(frame({ lights: [255, 0], switches: 2 }));
+    const sent = (): unknown[] => posted.filter(message => !Object.hasOwn(message as object, "error"));
+    assert.deepEqual(sent(), [{ command: "panelLayout" }], "the layout is asked for once");
+    show({ panelLayout: layout, machine: "altair" });
+    assert.equal(front.children.length, 0, "a layout that comes after the screen moved to another machine is not drawn");
+    show({ panelLayout: layout, machine: "imsai" });
+    const svg = children(front)[0];
+    const groups = children(svg);
+    const glow = (light: number): string | null => children(groups.filter(group => children(group).length === 3 && children(group)[0].textContent !== "")[light])[2].getAttribute("opacity");
+    assert.equal(glow(0), "1");
+    assert.equal(glow(1), "0");
+    show(frame({ lights: [0, 64], switches: 0 }));
+    assert.equal(glow(0), "0");
+    assert.ok(Number(glow(1)) > 0.5 && Number(glow(1)) < 0.6, "a light on a quarter of the time looks about half as bright");
+
+    const pushes = groups.flatMap(group => children(group)).filter(element => label(element) !== null);
+    assert.deepEqual(pushes.map(label), ["Switch A1", "RUN", "STOP", "OFF"]);
+    assert.equal(pushes[0].getAttribute("aria-checked"), "false");
+    posted.length = 0;
+    pushes[0].dispatch("click");
+    show(frame({ lights: [0, 64], switches: 2 }));
+    assert.equal(pushes[0].getAttribute("aria-checked"), "true", "the switch goes up once the host says so");
+    pushes[0].dispatch("click");
+    pushes[1].dispatch("click");
+    pushes[2].dispatch("keydown", { key: "Enter" });
+    pushes[2].dispatch("keydown", { key: "Tab" });
+    assert.deepEqual(sent(), [["a1", true], ["a1", false], ["run", true], ["run", false]].map(([id, up]) => ({ panelSwitch: { id, up } })));
+
+    show({ ended: { name: "IMSAI" } });
+    assert.equal(glow(1), "0", "the lights go out with the machine");
+    button.dispatch("click");
+    assert.equal(front.hidden, true);
+    assert.deepEqual(saved(), { frontPanelHidden: true });
+});
+
+test("only a switch's id and which way it goes pass from the page to retro/panel", () => {
+    assert.deepEqual(panelSwitch({ panelSwitch: { id: "a15", up: true, more: 1 } }), { switch: "a15", up: true });
+    for (const input of [undefined, {}, { panelSwitch: null }, { panelSwitch: { id: "a15" } }, { panelSwitch: { id: "A 15", up: true } }, { panelSwitch: { id: 3, up: true } }]) {
+        assert.equal(panelSwitch(input), undefined);
+    }
 });

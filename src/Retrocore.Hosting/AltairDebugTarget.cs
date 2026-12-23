@@ -33,6 +33,7 @@ internal sealed partial class AltairDebugTarget
 
     private readonly AltairMachine _machine;
     private readonly byte[] _pixels;
+    private readonly S100MachinePanel _panel;
 
     // The ADM-3A's phosphor was white; a monitor of another phosphor shows it in that color.
     private string _screen = DebugScreens.White;
@@ -47,6 +48,15 @@ internal sealed partial class AltairDebugTarget
         _machine = machine;
         Stepper = new(new Core(machine), this, is8085: false);
         _pixels = new byte[machine.Terminal.Width * machine.Terminal.Height * 4];
+        _panel = new(
+            S100PanelLayouts.Altair,
+            machine.FrontPanel,
+            () => machine.Lights,
+            () => machine.Processor is { IsInstructionBoundary: true, IsWaiting: false },
+            static () => 0,
+            Reset,
+            machine.ExternalClear);
+
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = _ => VideoFrame(),
@@ -229,6 +239,14 @@ internal sealed partial class AltairDebugTarget
     public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The front panel's STOP holds the CPU by its READY line, inside a machine cycle.
+    ///  </para>
+    /// </remarks>
+    public override bool IsHeld => _machine.Processor.IsHeld;
+
+    /// <inheritdoc/>
     public override bool Accelerated =>
         FastCassette && _machine.Bus.Cassette?.Activity is DeviceActivity.Reading or DeviceActivity.Writing;
 
@@ -257,6 +275,29 @@ internal sealed partial class AltairDebugTarget
 
     /// <inheritdoc cref="IDeviceService.Installed"/>
     public override IReadOnlyList<IDevice> InstalledDevices => _machine.Devices;
+
+    /// <inheritdoc cref="IDeviceService.Panel"/>
+    public override MachinePanel Panel => _panel;
+
+    /// <inheritdoc/>
+    public override bool StepCycle()
+    {
+        bool fetched = base.StepCycle();
+        _panel.Ran(1);
+        return fetched;
+    }
+
+    /// <inheritdoc/>
+    public override void RunCycles(int cycles)
+    {
+        while (cycles > 0)
+        {
+            int batch = _panel.Batch(cycles);
+            base.RunCycles(batch);
+            _panel.Ran(batch);
+            cycles -= batch;
+        }
+    }
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
     public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;

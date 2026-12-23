@@ -28,7 +28,8 @@ namespace Retrocore.Hosting;
 ///  </para>
 ///  <para>
 ///   The machine stops at power-on and after RESET until RUN is pressed. The debugger is what stops it here, so the
-///   target presses RUN each time.
+///   target presses RUN each time, but not after the RESET of <see cref="Panel"/>, which leaves the rest to its other
+///   switches as the machine does.
 ///  </para>
 /// </remarks>
 internal sealed partial class ImsaiDebugTarget
@@ -38,6 +39,7 @@ internal sealed partial class ImsaiDebugTarget
 
     private readonly ImsaiMachine _machine;
     private readonly byte[] _pixels;
+    private readonly S100MachinePanel _panel;
 
     // The terminal is white on black; a monitor of another phosphor shows it in that color.
     private string _screen = DebugScreens.White;
@@ -52,6 +54,15 @@ internal sealed partial class ImsaiDebugTarget
         _machine = machine;
         Stepper = new(new Core(machine), this, is8085: false);
         _pixels = new byte[machine.Terminal.Width * machine.Terminal.Height * 4];
+        _panel = new(
+            S100PanelLayouts.Imsai,
+            machine.FrontPanel,
+            () => machine.Lights,
+            () => machine.Processor is { IsInstructionBoundary: true, IsWaiting: false },
+            () => (machine.FrontPanel.Running ? 1UL : 0) | (ulong)(byte)~machine.Bus.ProgrammedOutput << 1,
+            ResetByPanel,
+            machine.ExternalClear);
+
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = _ => VideoFrame(),
@@ -155,10 +166,11 @@ internal sealed partial class ImsaiDebugTarget
     /// <remarks>
     ///  <para>
     ///   The FIF takes the bus with HOLD: for a byte at a time, and from an <c>OUT $FD</c> until it reads the byte, which
-    ///   is at a command's end if it is busy.
+    ///   is at a command's end if it is busy. The front panel's STOP holds the CPU too, by its READY line, inside a
+    ///   machine cycle.
     ///  </para>
     /// </remarks>
-    public override bool IsHeld => _machine.Processor.IsHolding;
+    public override bool IsHeld => _machine.Processor.IsHolding || _machine.Processor.IsHeld;
 
     /// <inheritdoc/>
     public override bool Accelerated => false;
@@ -183,6 +195,29 @@ internal sealed partial class ImsaiDebugTarget
 
     /// <inheritdoc cref="IDeviceService.Installed"/>
     public override IReadOnlyList<IDevice> InstalledDevices => _machine.Devices;
+
+    /// <inheritdoc cref="IDeviceService.Panel"/>
+    public override MachinePanel Panel => _panel;
+
+    /// <inheritdoc/>
+    public override bool StepCycle()
+    {
+        bool fetched = base.StepCycle();
+        _panel.Ran(1);
+        return fetched;
+    }
+
+    /// <inheritdoc/>
+    public override void RunCycles(int cycles)
+    {
+        while (cycles > 0)
+        {
+            int batch = _panel.Batch(cycles);
+            base.RunCycles(batch);
+            _panel.Ran(batch);
+            cycles -= batch;
+        }
+    }
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
     public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
@@ -239,9 +274,15 @@ internal sealed partial class ImsaiDebugTarget
     /// <inheritdoc/>
     public override void Reset()
     {
+        ResetByPanel();
+        Start();
+    }
+
+    // The panel's RESET leaves the machine stopped at address 0, for its other switches to start.
+    private void ResetByPanel()
+    {
         base.Reset();
         Stepper.Forget();
-        Start();
     }
 
     /// <inheritdoc/>

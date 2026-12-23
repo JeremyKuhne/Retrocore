@@ -5,6 +5,8 @@
 // The machine's display panel. Its script is a template string: a backslash escape meant for the script must be
 // written doubled, or it becomes the character itself; display.test.ts checks that the script parses.
 
+import { frontPanelScript, frontPanelStyle } from "./panel";
+
 /**
  * The key code in a message from the display panel, or undefined for another message: a whole number from 0 to 285,
  * since the BBC Micro's COPY, cursor and function keys and the Atari's START, SELECT, OPTION, BREAK and SYSTEM RESET
@@ -113,13 +115,14 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 .bezel.captured{border-color:var(--vscode-focusBorder);box-shadow:0 0 0 1px var(--vscode-focusBorder)}
 .mouse{margin-top:6px;padding:3px 8px;border-radius:2px;font-size:12px;border:1px solid var(--vscode-panel-border);color:var(--vscode-descriptionForeground)}
 .mouse.captured{background:var(--vscode-button-background);color:var(--vscode-button-foreground);border-color:var(--vscode-focusBorder)}
-</style></head>
+${frontPanelStyle}</style></head>
 <body><div class="bezel" id="bezel"><div class="display" id="display"><canvas id="screen" tabindex="0" aria-label="Machine display" data-vscode-context='{"webviewSection":"screen","preventDefaultContextMenuItems":true}'></canvas></div>
 <div class="off" id="off" hidden role="status"><div class="title">Machine off</div><div class="name" id="offName"></div>
 <div class="keys"><button id="restart" title="Restart the debug session">Restart</button>
 <button id="startMachine" title="Start another machine">Start Machine…</button>
 <button id="close" title="Close display panel">Close</button></div></div></div>
 <div class="mouse" id="mouseState" role="status" hidden></div>
+<div id="frontPanel" hidden></div>
 <div class="keys" id="keybar">
 <span class="keys" data-machine="apple2 apple3">
 <button id="ctrl" aria-pressed="false" title="Latch Control for the next key (or hold Ctrl)">Ctrl</button>
@@ -312,6 +315,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-code="136" title="f7">f7</button><button data-code="140" title="f8 (Shift+f7)">f8</button>
 <button id="c128-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
+<button id="frontPanelButton" hidden aria-pressed="true" title="Show or hide the machine's front panel">Front Panel</button>
 <span class="keys end">
 <button id="shownDisplay" hidden title="Switch the monitor between the machine's screens">Display</button>
 <button id="basic" hidden title="Open BASIC program in editor (saving writes back to memory)">BASIC program</button>
@@ -554,6 +558,7 @@ window.addEventListener('message',event=>{
     if(event.data&&event.data.matrixReleased){letGoHeld();return;}
     if(event.data&&typeof event.data.basic==='boolean'){document.getElementById('basic').hidden=!event.data.basic;return;}
     if(event.data&&event.data.ended){showOff(event.data.ended);return;}
+    if(event.data&&event.data.panelLayout){showPanel(event.data);return;}
     // A new session's first frame: the keys held and latched come up. A key sent down after the session started, before
     // this frame came, went down on it, so each is let go: the extension passes on only those it has down.
     if(!off.hidden)letGoHeld();
@@ -568,6 +573,7 @@ window.addEventListener('message',event=>{
     syncScreen(lastFrame);
     showMouse();
     if(changed)showKeys();
+    drawPanel(lastFrame);
 });
 // The monitor: the panel's choice, kept with its state, wins over the launch's, and is sent again to each new session
 // whose machine has that monitor. The menu offers the machine's own monitors, so no color on a monochrome machine.
@@ -904,14 +910,16 @@ function sharpSize(machine,width,height,ratio){
 }
 // Sharp is the default and kept with the panel's state. Too small a panel for even 1x falls back to filling it.
 let scaleMode=saved?.scale==='fit'?'fit':'sharp';
-function layout(){
+${frontPanelScript}function layout(){
     const display=document.getElementById('display');
     const bezel=document.getElementById('bezel');
     const others=document.body.offsetHeight-display.offsetHeight;
     const size=scaleMode==='sharp'
         ?sharpSize(machine(),bezel.clientWidth-20,window.innerHeight-others,window.devicePixelRatio||1)
         :null;
-    display.style.width=size?size.width+'px':'';
+    // A front panel leaves less room, so with it the picture that fills the width shrinks to show both, down to 320 pixels.
+    const room=size||frontPanel.hidden?0:Math.max(320,window.innerHeight-others);
+    display.style.width=size?size.width+'px':room?Math.min(bezel.clientWidth-20,Math.floor(room*4/3))+'px':'';
     display.style.height=size?size.height+'px':'';
     const button=document.getElementById('scale');
     button.textContent=scaleMode==='sharp'?'Scale: sharp'+(size?' ('+size.scale+'x)':' (too small, fits)'):'Scale: fit';
@@ -1128,6 +1136,7 @@ function showOff(ended){
     showMouse();
     // The machine is gone: its keys and the latched buttons come up, with nothing to send them to.
     forgetHeld();
+    darkenPanel();
 }
 for(const id of ['restart','startMachine','close']){
     document.getElementById(id).addEventListener('click',()=>api.postMessage({command:id}));

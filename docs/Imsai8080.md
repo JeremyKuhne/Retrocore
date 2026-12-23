@@ -3,7 +3,7 @@
 Retrocore's IMSAI 8080 is [`ImsaiMachine`](../src/Retrocore.Machines.Imsai/ImsaiMachine.cs): a state-exact 8080, RAM,
 the SIO 2 serial board with a terminal, the CP-A front panel, and the FIF floppy system. It boots CP/M and IMDOS from
 disks, and runs IMSAI's Self-Contained System and its 4K and 8K BASICs, all from images you supply. This guide covers
-what it emulates and how to debug on it. [The backlog](backlog/Imsai8080.md) has what comes next, the front panel's view
+what it emulates and how to debug on it. [The backlog](backlog/Imsai8080.md) has what comes next, debugging with disks
 first.
 
 ## The machine
@@ -34,8 +34,8 @@ than its data.
 [`S100FrontPanel`](../src/Retrocore.Machines.S100/S100FrontPanel.cs), which the Altair 8800 uses too. It stops the CPU
 by holding READY low, so its lights show the machine cycle the CPU waits in. At power-on and after RESET the machine is
 stopped at `$0000` until RUN, as machines with IMSAI's Rev. 4 modification of March 1977 are. The debugger presses RUN
-for you each time, as it has its own ways to stop. The panel has no view yet; the launch's `switches` sets the
-switches, and Retro Devices shows them and the PROGRAMMED OUTPUT byte.
+for you each time, as it has its own ways to stop. Its lights and switches are [on the screen](#the-front-panel), and
+the launch's `switches` sets how the 16 switches start.
 
 **FIF.** The [floppy system](#the-floppy-system) takes the bus from the CPU with HOLD to reach the computer's memory.
 
@@ -143,6 +143,27 @@ The panel shows the terminal. **Ctrl** with a letter types its control character
 ^L, and **Ctrl+F12** or **Ctrl+Break** is RESET; the key bar has **Esc**, **Reset** and **Clear Screen** (the debug
 host's `imsai/clearScreen` request).
 
+### The front panel
+
+The panel is under the terminal in VS Code, where the key bar's **Front Panel** hides and shows it, and in a window of its
+own in Retrocore Desktop, which **Front Panel** at the bottom of the window opens. Click the upper or lower half of a
+switch to push it that way, or anywhere on one of the 16 on the left to flip it.
+
+While a program runs, each light is as bright as the part of the time that it is on, from a sample every 499 CPU cycles,
+which costs about 2% of the machine's top speed. With the machine stopped, the lights show the machine cycle it stopped in.
+The layout is that of the photograph in IMSAI's sales brochure of May 1976, with the colors of the one of 1974.
+
+- **RESET** leaves the machine stopped, as on the real one, unlike the key bar's **Reset**, which also presses RUN. To boot
+  the disk in drive 0 by hand, push RESET, then EXAMINE with the 16 switches down, then RUN.
+- **While the debugger has the machine stopped**, only the 16 switches move. While the panel's STOP has it stopped, the
+  debugger still shows it as running, and its Pause works. A step then waits five of the machine's seconds and pauses
+  again, as the CPU is held.
+- **PWR** does nothing.
+
+The debug adapter's `retro/panel` request, with no arguments, returns the `layout` and the `panel`'s state: `lights`, a
+level from 0 to 255 for each light in the layout's order, and `switches`, the value of the 16. Each `retro/frame` has
+the same `panel`. With a `switch`'s id and `up`, true or false, the request pushes that switch.
+
 Retro Devices has the drives, to insert, eject, save and protect disks. The debugger stops only in the computer's
 program; the FIF's 8080 is not a thread yet.
 
@@ -187,6 +208,9 @@ HEX file has to be converted first. Each loads and starts at `$0000`:
   through the switches, compare the lights with the manual's at each step of the first and the PROGRAMMED OUTPUT lights
   with the switches as the second runs, and check the other switches, the SIO 2's ports, interrupts and baud rates, and
   RESET and EXTERNAL CLEAR.
+- [`MachinePanelTests`](../tests/Retrocore.Tests/MachinePanelTests.cs) check both machines' panels as they are shown:
+  the lights and switches against the manuals' counts, the lights' levels as a program runs, a program put in and run
+  with the switches, and `retro/panel`. `tools/Test-ImsaiDap.mjs` boots CP/M with the switches, given its disk.
 - [`ImsaiSoftwareTests`](../tests/Retrocore.Tests/ImsaiSoftwareTests.cs) run SCS-1 and both BASICs from their
   terminals, with `scs1.hex`, `basic4k.hex` and `basic8k.hex` in `RETROCORE_IMSAI_ROMS` or the cache's `imsai-roms`
   folder.

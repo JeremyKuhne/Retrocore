@@ -25,6 +25,7 @@ import { registerInactiveRanges } from "./inactiveRanges";
 import { newProject, type NewProjectAnswers } from "./newProject";
 import { registerToolStatus } from "./toolStatus";
 import { panelJoystick, panelKeyCode, panelMatrixKey, panelPen, webviewHtml } from "./display";
+import { panelSwitch } from "./panel";
 import { movesToActive, showsFrame } from "./displayFollow";
 import { HeldMatrixKeys, heldKeyRequest, routeMatrixKey } from "./heldKeys";
 import { PictureCache } from "./pictures";
@@ -380,6 +381,11 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     if (displaySession !== undefined) {
                         void displaySession.customRequest("retro/joystick", panelJoystick(input)).then(undefined, showError);
                     }
+                } else if (panelSwitch(input) !== undefined) {
+                    // A switch of the Altair's or the IMSAI's front panel.
+                    if (displaySession !== undefined) {
+                        void displaySession.customRequest("retro/panel", panelSwitch(input)).then(undefined, showError);
+                    }
                 } else if (panelPen(input) !== undefined) {
                     if (displaySession !== undefined && displayMachine === "atari800") {
                         void displaySession.customRequest("atari/pen", panelPen(input)).then(undefined, showError);
@@ -423,6 +429,16 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                         // Shift with BREAK is the BBC Micro's SHIFT-BREAK, which boots its disk.
                         const shift = "shift" in input && input.shift === true;
                         void displaySession.customRequest("retro/reset", shift ? { shift } : undefined).then(undefined, showError);
+                    }
+                } else if (typeof input === "object" && input !== null && "command" in input && input.command === "panelLayout") {
+                    // Where the lights and switches of the machine shown are, for the page to draw its front panel.
+                    const session = displaySession;
+                    const machine = displayMachine;
+                    if (session !== undefined) {
+                        void session.customRequest("retro/panel").then((reply: unknown) => {
+                            if (typeof reply !== "object" || reply === null || !("layout" in reply)) return undefined;
+                            return panel?.webview.postMessage({ panelLayout: reply.layout, machine });
+                        }).then(undefined, showError);
                     }
                 } else if (typeof input === "object" && input !== null && "command" in input && input.command === "clearScreen") {
                     if (displaySession !== undefined) {

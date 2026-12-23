@@ -25,7 +25,9 @@ public partial class Ti99RomTests
         ".1+.2=.3", "INT((.1+.7)*10)", "1E100*1E100/1E100",
         "1E10", "123456789012", "1.5E-7", "-.05", "0.1", "1E-5/3", "A^3", "2^.5", "B/7", "ABS(B)", "ATN(1)*4",
         "COS(1)", "EXP(1)", "INT(-1.5)", "INT(2.9)", "LOG(10)", "SGN(B)", "SGN(0)", "SIN(1)", "SQR(2)", "TAN(1)",
-        "LEN(C$)", "LEN(\"\")", "ASC(C$)", "VAL(\" 12.5 \")", "VAL(\"-1E3\")", "VAL(STR$(A))",
+        "LEN(C$)", "LEN(\"\")", "ASC(C$)", "VAL(\" 12.5 \")", "VAL(\"-1E3\")", "VAL(STR$(A))", "VAL(\"+\")",
+        "VAL(\"-\")", "VAL(\"E5\")",
+        "X=.123456789012345", "(-Z)^-1",
         "POS(\"HELLO\",\"L\",1)", "POS(\"HELLO\",\"L\",4)", "POS(\"HELLO\",\"L\",5)", "POS(\"HELLO\",\"\",2)",
         "POS(\"HELLO\",\"O\",9)", "POS(\"HI\",\"\",9)", "C$=\"HI\"", "C$<\"HJ\"", "C$>\"H\"", "\"\"<C$",
         "CHR$(200)<\"A\"", "(\"A\"&\"B\")=\"AB\"", "(C$&\"X\")>C$"
@@ -43,6 +45,7 @@ public partial class Ti99RomTests
         20 B=-7
         30 C$="HI"
         40 DIM D(3),E$(2,2)
+        45 X=.123456789012345
         50 D(2)=9
         60 E$(1,2)="X"
         70 DEF FNX(X)=X*X+A
@@ -403,11 +406,15 @@ public partial class Ti99RomTests
         string.Join('\n', differences).Should().BeEmpty();
 
         // Names the program doesn't have, and what is refused.
+        Math.Abs(evaluator.Evaluate("SIN(1.5E10)").Value.Number).Should().BeLessThan(1, "it still has a quadrant");
         evaluator.Evaluate("NEWNAME").Value.Number.Should().Be(0);
         evaluator.Evaluate("NEWARRAY(3)").Value.Number.Should().Be(0);
         evaluator.Format(evaluator.Evaluate("\"A\"\"\"&C$")).Should().Be("\"A\"\"HI\"");
+        evaluator.Invoking(of => BasicEvaluator.IsTrue(of.Evaluate("C$"), TiBasicDialect.Instance))
+            .Should().Throw<FormatException>("IF takes no string");
+
         foreach (string wrong in (string[])["", "1+", "A$+1", "RND", "EOF(1)", "D(4)", "D", "A(1)", "{$C7}",
-            "{$C7}{$FF}", "(-8)^.5", "(1", "1 2",
+            "{$C7}{$FF}", "(-8)^.5", "SIN(2E10)", "TAN(-2E10)", "VAL(\".\")", "VAL(\"1E\")", "(1", "1 2",
             "SQR(-1)", "FNX", "C$*2", "\"A", "PRINT", "ASC(\"\")", "CHR$(-1)", "NEWARRAY(11)", "C$&\"X\">C$"])
         {
             evaluator.Invoking(of => of.Evaluate(wrong)).Should().Throw<FormatException>(wrong);

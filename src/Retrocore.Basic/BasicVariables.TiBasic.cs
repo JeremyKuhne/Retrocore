@@ -90,6 +90,13 @@ public sealed partial class BasicVariables
 
             BasicVariableKind kind = TiKind(flags);
             int elements = symbol + TiSymbolValue + (count * 2);
+
+            // An array that doesn't fit in VDP RAM is damaged.
+            double size = dimensions.Aggregate(
+                (double)ValueSize(kind),
+                (total, dimension) => total * Math.Max(dimension, 0));
+
+            if (elements + size > TiVideoMemory) { continue; }
             arrays.Add(new(name, kind, symbol, dimensions, elements, ValueSize(kind), lowest, LastFastest: true));
         }
 
@@ -199,7 +206,8 @@ public sealed partial class BasicVariables
         int bottom = Word(TiValueStackBase);
         while (item > bottom && item < TiVideoMemory && loops.Count < MaximumEntries)
         {
-            if (_memory.Read(item + 2) != TiLoopMark)
+            // An error in a FOR's limit or step leaves three of the variable's items, which are no loop yet.
+            if (_memory.Read(item + 2) != TiLoopMark || _memory.Read(item - TiStackItem + 2) == TiLoopMark)
             {
                 item -= TiStackItem;
                 continue;

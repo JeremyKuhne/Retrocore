@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -26,6 +25,7 @@ internal sealed partial class TiBasicExpression
     private const int MaximumDepth = 32;
     private const int AutomaticSubscript = 10;
     private const int LongestString = 255;
+    private const double MostQuadrants = 1E10;
 
     // The tokens of the operators, which are their precedences too, but for those that share one.
     private const byte Concatenate = 0xB8;
@@ -146,7 +146,9 @@ internal sealed partial class TiBasicExpression
                 return inner;
             case TiBasicDialect.Minus:
                 _at++;
-                return new(-Number(Parse(TiBasicDialect.Minus)));
+
+                // 0 has no sign.
+                return new(0 - Number(Parse(TiBasicDialect.Minus)));
             case TiBasicDialect.Plus:
                 _at++;
                 return new(Number(Parse(TiBasicDialect.Plus)));
@@ -197,8 +199,9 @@ internal sealed partial class TiBasicExpression
         return name.EndsWith('$') ? BasicValue.Of([]) : new(0);
     }
 
-    // A function of DEF, whose parameter has the argument while its expression is evaluated, and no other function's
-    // parameter has a value.
+    // A function of DEF, whose parameter has the argument while its expression is evaluated, and the parameter of one
+    // that evaluates it has none. Stopped inside a function, a name that isn't the parameter's is still found as TI
+    // BASIC would there, so it may be the running function's.
     private BasicValue Defined(string name, List<BasicValue>? arguments)
     {
         if (_functions?.Invoke(name) is not { } function)
@@ -244,14 +247,14 @@ internal sealed partial class TiBasicExpression
         {
             "ABS" => new(Math.Abs(Number(first))),
             "ATN" => Result(Math.Atan(Number(first))),
-            "COS" => Result(Math.Cos(Number(first))),
+            "COS" => Result(Math.Cos(Angle(first, Math.PI / 2))),
             "EXP" => Result(Math.Exp(Number(first))),
             "INT" => new(Math.Floor(Number(first))),
             "LOG" => Number(first) > 0 ? Result(Math.Log(Number(first))) : throw BadArgument(),
             "SGN" => new(Math.Sign(Number(first))),
-            "SIN" => Result(Math.Sin(Number(first))),
+            "SIN" => Result(Math.Sin(Angle(first, 0))),
             "SQR" => Number(first) >= 0 ? Result(Math.Sqrt(Number(first))) : throw BadArgument(),
-            "TAN" => Result(Math.Tan(Number(first))),
+            "TAN" => Result(Math.Tan(Angle(first, Math.PI / 2))),
             "LEN" => new(Characters(first).Length),
             "ASC" => Characters(first) is [byte character, ..] ? new(character) : throw BadArgument(),
             "CHR$" => BasicValue.Of([(byte)Limited(first, 0)]),
@@ -348,11 +351,23 @@ internal sealed partial class TiBasicExpression
     // A number as TI BASIC has it, so that .1+.2 is .3.
     private static BasicValue Result(double value) => new(TiBasicNumbers.Rounded(value));
 
-    private static BasicValue ValueOf(byte[] text) =>
-        Converted(Encoding.ASCII.GetString(text).Trim(' ')) is { } number ? new(number) : throw BadArgument();
+    // VAL, for which a sign or an exponent alone is 0.
+    private static BasicValue ValueOf(byte[] text)
+    {
+        string digits = Encoding.ASCII.GetString(text).Trim(' ');
+        if (digits.Length > 0 && NoDigits().IsMatch(digits)) { return new(0); }
+        return Converted(digits) is { } number ? new(number) : throw BadArgument();
+    }
+
+    // An angle, refused where its quadrant has more than ten digits; COS and TAN take the quadrant of a sum.
+    private static double Angle(BasicValue value, double added)
+    {
+        double angle = Number(value);
+        return Math.Abs((angle + added) * 2 / Math.PI) < MostQuadrants ? angle : throw BadArgument();
+    }
 
     private static double? Converted(string text) => NumberText().IsMatch(text)
-        ? TiBasicNumbers.Rounded(double.Parse(text, CultureInfo.InvariantCulture))
+        ? TiBasicNumbers.Parse(text)
         : null;
 
     private static BasicValue Part(byte[] text, int start, int length) =>
@@ -400,4 +415,7 @@ internal sealed partial class TiBasicExpression
 
     [GeneratedRegex(@"^[-+]?(\d+\.?\d*|\.\d+)(E[-+]?\d+)?$", RegexOptions.CultureInvariant)]
     private static partial Regex NumberText();
+
+    [GeneratedRegex(@"^[-+]?(E[-+]?\d+)?$", RegexOptions.CultureInvariant)]
+    private static partial Regex NoDigits();
 }

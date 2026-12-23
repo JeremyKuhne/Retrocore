@@ -116,6 +116,32 @@ internal static class TiBasicNumbers
     }
 
     /// <summary>
+    ///  Reads a number as TI BASIC does: its digits are rounded, a half up, to the 13 or 14 it keeps.
+    /// </summary>
+    /// <param name="text">The number: a sign, digits with a point, and an exponent after E, as they are there.</param>
+    /// <returns>The value; the biggest number for one too big.</returns>
+    internal static double Parse(string text)
+    {
+        int exponent = text.IndexOf('E', StringComparison.Ordinal);
+        string mantissa = (exponent < 0 ? text : text[..exponent]).TrimStart('-', '+');
+        int point = mantissa.IndexOf('.', StringComparison.Ordinal);
+        string digits = mantissa.Replace(".", "", StringComparison.Ordinal);
+        string significant = digits.TrimStart('0');
+        if (significant.Length == 0) { return 0; }
+
+        // The first digit's power of ten; an exponent too long for an int is as good as one of a million.
+        double given = exponent < 0 ? 0 : double.Parse(text.AsSpan(exponent + 1), CultureInfo.InvariantCulture);
+        int whole = (point < 0 ? digits.Length : point) - (digits.Length - significant.Length);
+        int power = whole - 1 + (int)Math.Clamp(given, -1000000, 1000000);
+        (significant, power) = Round(significant, power, (power & 1) == 0 ? Digits - 1 : Digits);
+        double value = double.Parse(
+            string.Create(CultureInfo.InvariantCulture, $"{significant[..1]}.{significant[1..]}E{power}"),
+            CultureInfo.InvariantCulture);
+
+        return Rounded(text[0] == '-' ? -value : value);
+    }
+
+    /// <summary>
     ///  Writes a value as STR$ does.
     /// </summary>
     /// <remarks>

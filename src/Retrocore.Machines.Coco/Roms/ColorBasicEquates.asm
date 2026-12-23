@@ -579,6 +579,7 @@ CCKSUM = $80
 ;; See: <GETBLK>, <RDBLK>
 CSRERR = $81
 
+.ifndef DRAGON
 ;; The width of the cassette pulse just timed; a counter for <RDBYTE> and <CASON>.
 ;;
 ;; <RDBYTE> counts the bits of a byte here, and <CASON> the pattern of a leader found so far.
@@ -590,6 +591,7 @@ CPULWD = $82
 ;; <CASIN> counts each sample here, and <RDBIT> and <PERCMP> compare it with the limits.
 ;; See: <CASIN>, <RDBIT>, <CMPMID>
 CPERTM = $83
+.endif
 
 ;; The transition the cassette's cycles are timed from: 0 high to low, $A0 low to high.
 ;;
@@ -635,6 +637,7 @@ SNDTON = $8C
 ;; See: <SOUND>, <BIRQSV>
 SNDDUR = $8D
 
+.ifndef DRAGON
 ;; The cassette cycle length between 1200 and 2400 Hz: shorter is a 1.
 ;;
 ;; <COLDST> copies 18 here from <DPIMAG>.
@@ -671,6 +674,7 @@ LPTBTD = $95
 ;;
 ;; See: <CRDLY>, <PRINTR>
 LPTLND = $97
+.endif
 
 ;; The printer's print zone width.
 ;;
@@ -778,6 +782,7 @@ USRJMP = $0112
 ;; See: <RND01>, <RNDNEW>
 RVSEED = $0115
 
+.ifndef DRAGON
 ;; The keyboard's case: $FF upper, 0 lower; SHIFT-0 toggles it.
 ;;
 ;; See: <KEYIN>
@@ -793,6 +798,7 @@ DEBVAL = $011B
 ;; <OPTAB>'s ^ entry goes here.
 ;; See: <OPTAB>, <PG1IMG>
 EXPJMP = $011D
+.endif
 
 ;; The command tables: ten bytes each for Color, Extended and Disk BASIC.
 ;;
@@ -802,10 +808,12 @@ EXPJMP = $011D
 ;; See: <COMWRD>, <COMDSP>, <FUNWRD>, <FUNDSP>, <GONE2>, <CRUNCH>
 COMVEC = $0120
 
+.ifndef DRAGON
 ;; Extended BASIC's USR0-USR9 addresses: ?FC ERROR, or ?SN ERROR on 1.0, until set.
 ;;
 ;; See: <COLDST>
 USR0 = $013E
+.endif
 
 ;; The keyboard's columns as the last scan saw them, eight bytes.
 ;;
@@ -975,6 +983,7 @@ VIDRAM = $0400
 ; Tokens and error codes
 ; ----------------------------------------------------------------------------------------------------------------
 
+.ifndef DRAGON
 ; Tokens: a reserved word in a program line is stored as one byte, $80 plus its place in <COMWRD>.
 TK_FOR = $80                        ;; FOR
 TK_GO = $81                         ;; GO, as in GOTO and GOSUB
@@ -1051,6 +1060,7 @@ TK_MID = $90                        ;; MID$
 TK_POINT = $91                      ;; POINT
 TK_INKEY = $92                      ;; INKEY$
 TK_MEM = $93                        ;; MEM
+.endif
 
 ; Error codes: the code in B when a routine jumps to the error handler, twice the error's place in <ERRTAB>.
 ERR_NF = 0                          ;; NF: NEXT without FOR
@@ -1070,6 +1080,7 @@ ERR_OS = 26                         ;; OS: out of string space
 ERR_LS = 28                         ;; LS: string too long
 ERR_ST = 30                         ;; ST: string formula too complex
 ERR_CN = 32                         ;; CN: can't continue
+.ifndef DRAGON
 ERR_FD = 34                         ;; FD: bad file data
 ERR_AO = 36                         ;; AO: file already open
 ERR_DN = 38                         ;; DN: device number error
@@ -1078,6 +1089,7 @@ ERR_FM = 42                         ;; FM: bad file mode
 ERR_NO = 44                         ;; NO: file not open
 ERR_IE = 46                         ;; IE: input past the end of a file
 ERR_DS = 48                         ;; DS: direct statement in a file
+.endif
 
 ;; A reserved word: its last letter with bit 7 set marks where it ends.
 .macro KEYWORD word

@@ -1349,8 +1349,8 @@ BACKSPACE_CHARACTER = 8
 
 ;; Breaks a text into lines after a change.
 ;; In: d7 = how many characters fewer there are, a word, or <ALL_LINES>, a3 = the <TextRecord>, a4 = its handle, with
-;;   <TextRecord::START> where the text changed and <TextRecord::END> where the part that was replaced ended, or the
-;;   same place if characters were only taken out or put in
+;;   <TextRecord::START> where the text changed and <TextRecord::END> where the part that was replaced ended, the same
+;;   place if characters were only taken out, or the selection's end if they were put in before it
 ;; Out: a3 = the <TextRecord>, which can have moved, d2 = the place from which on it has to be drawn, d4 = the place up
 ;;   to which it has, words
 ;; Keeps: d3, d5-d7, a2, a4-a7

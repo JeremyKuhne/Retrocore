@@ -1246,8 +1246,8 @@ internal sealed class MachineSession : DisposableBase
     }
 
     /// <summary>
-    ///  Changes the sound mode, running or off, and keeps it in the machine's <c>sound</c> setting, so Settings and
-    ///  Display show one sound and the machine starts with it next time, wherever it is opened.
+    ///  Changes the sound mode, running or off, and keeps it in the machine's <c>sound</c> setting, so the machine
+    ///  starts with it next time, wherever it is opened.
     /// </summary>
     /// <param name="mode">One of the machine's <see cref="MachineHost.SoundModes"/>.</param>
     /// <exception cref="InvalidOperationException">

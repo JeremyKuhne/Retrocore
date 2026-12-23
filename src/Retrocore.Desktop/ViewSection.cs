@@ -71,7 +71,7 @@ internal sealed class ViewSection : StackPanel
     /// <summary>
     ///  Creates a section.
     /// </summary>
-    /// <param name="title">Its title, such as <c>Machine</c>.</param>
+    /// <param name="title">Its title, such as <c>Expansions</c>.</param>
     /// <param name="content">What it shows under its header.</param>
     /// <param name="open">Whether it starts open.</param>
     internal ViewSection(string title, Control content, bool open = true)

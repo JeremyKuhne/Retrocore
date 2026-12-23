@@ -183,7 +183,7 @@ with its slot empty, for a disk to go in later, as `diskII` does the Disk II. It
 firmware (`BlockController.rom.asm`) is a ProDOS block device ($20, $00, $03 and $3C at $C701-$C707, its driver's offset at $C7FF) that reads and writes
 whole blocks through three ports: reading $C0F0 performs the command in ProDOS's mailbox at $42-$47 and returns its
 error, and $C0F1-$C0F2 give the disk's size in blocks, at most 65535. Its disk goes in and comes out while the machine
-runs, from the Drives view, Retrocore Desktop, a saved machine, the recovery journal or the history, as a ProFile's
+runs, from the Drives view (Retrocore Desktop asks to stop the machine first), a saved machine, the recovery journal or the history, as a ProFile's
 does: each command finds the slot as it is then. With no disk, every command for drive 1 answers $2F, device off-line
 (ProDOS Technical Note #21's error for a drive with no disk in it), and the block count is 0; drive 2 is never there
 ($28). A boot with no disk goes on with the Monitor's startup scan from slot 6, as a ProFile's does, rather than run what

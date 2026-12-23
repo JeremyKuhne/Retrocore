@@ -39,6 +39,7 @@ internal sealed class MachineHeader : Border
     private readonly StackPanel _text;
     private readonly PowerButtons _power;
     private readonly Border _star = new();
+    private string? _tooltip;
     private readonly FlatButton _more = FlatButton.Icon("ellipsis", "More Actions...");
     private ContextMenu? _menu;
     private (string Machine, bool Lit)? _iconFor;
@@ -109,7 +110,8 @@ internal sealed class MachineHeader : Border
         _power.Show(running);
         _unsaved.IsVisible = unsaved;
         string spoken = $"{name}, {detail}{(unsaved ? ", unsaved" : "")}";
-        if (_name.Text == name && _detail.Text == detail && AutomationProperties.GetName(_text) == spoken) { return; }
+        if (AutomationProperties.GetName(_text) == spoken && _tooltip == tooltip) { return; }
+        _tooltip = tooltip;
         _name.Text = name;
         _detail.Text = detail;
         AutomationProperties.SetName(_text, spoken);

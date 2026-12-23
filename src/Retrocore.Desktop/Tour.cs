@@ -14,6 +14,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Retrocore.Machines.Devices;
 using Retrocore.Media.Commodore;
 using System.Text.Json.Nodes;
 
@@ -141,6 +142,38 @@ internal static class Tour
                 Expect(window.Drives.Buttons[0].Drive.Media?.Label == blank, "and the disk goes in again");
                 session.Device(window.Drives.Buttons[0].Drive.Id, "eject", []);
             }),
+            ("06k-changed", () =>
+            {
+                MachineChoice sound = session.CatalogMachine?.Choices.First(choice => choice.Option == "sound")
+                    ?? throw new InvalidOperationException("The machine has no sound setting.");
+
+                session.SetSetting(sound, "speaker");
+            }),
+            ("06l-row", () =>
+            {
+                // The row's own menu, which is drawn again only when what it shows changed.
+                TreeRow? row = window.Pane.MediaTree.GetVisualDescendants().OfType<TreeRow>()
+                    .FirstOrDefault(each => each.Node.Id == window.Drives.Buttons[0].Drive.Id);
+
+                row?.Node.AllActions.SelectMany(group => group).FirstOrDefault(action => action.Title == "Insert blank.po Again")?.Run();
+            }),
+            ("06m-in", () =>
+            {
+                Expect(window.Drives.Buttons[0].Drive.Media?.Label == blank, "a row acts on the machine as set up again");
+                session.Device(window.Drives.Buttons[0].Drive.Id, "eject", []);
+                session.Hardware("slot7", new JsonObject { ["action"] = "addProFile" });
+                session.Start();
+                DeviceState disk = session.Host.DeviceStates().First(state => state.Kind == DeviceKind.BlockStorage);
+                _ = window.Pane.DropOnDrive(session.Host, disk.Id, blank);
+            }),
+            ("06n-refused", () =>
+            {
+                DeviceState disk = session.Host.DeviceStates().First(state => state.Kind == DeviceKind.BlockStorage);
+                Expect(disk.Media is null && ShowsText(window, "Retrocore: Stop the Apple IIe to change its hard disk."), "a hard disk dropped on a running machine is refused");
+                window.CloseOverlays();
+                session.Stop();
+                session.Hardware("slot7", new JsonObject { ["action"] = "removeCard" });
+            }),
             ("07-dialog", () => _ = window.Ask("Remove the Disk II controller from Slot 6? Its disks are ejected.", ["Remove Card"])),
             ("08-notification", () =>
             {
@@ -157,6 +190,34 @@ internal static class Tour
                 string[] recent = ["c64", "apple2-iie", "trs80-model1-level1", "atarist"];
                 _ = window.PickMachine("New Machine", session.CatalogMachine, [.. recent.Select(MachineCatalog.ById).OfType<CatalogMachine>()]);
                 Expect(ShowsText(window, "Atari ST") && !ShowsText(window, "Apple II Plus"), "the machine picker opens on the machines used lately");
+            }),
+            ("10m-interlace", () =>
+            {
+                window.CloseOverlays();
+                session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "apple3-plus")));
+                window.Pane.Refresh();
+                Expect(window.Pane.BuiltInTree.Shown.Any(row => row.Label == "Interlace"), "Built In has the Apple III Plus's interlace switch");
+            }),
+            ("10n-dragon", () =>
+            {
+                JsonObject dragon = MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "dragon32"));
+                dragon["diskController"] = true;
+                session.Switch(dragon);
+                window.Pane.Refresh();
+                Expect(
+                    !CartridgeActions(window).Any(title => title.StartsWith("Insert", StringComparison.Ordinal)),
+                    "a Dragon's cartridge port with the disk controller in it takes no cartridge");
+            }),
+            ("10o-cartridge-files", () =>
+            {
+                string[] files = [Path.Join(folder, "game.60"), Path.Join(folder, "game.a0")];
+                foreach (string file in files) { File.WriteAllBytes(file, new byte[8192]); }
+                JsonObject vic = MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "vic20"));
+                vic["cartridge"] = new JsonArray([.. files.Select(file => (JsonNode)file)]);
+                session.Switch(vic);
+                window.Pane.Refresh();
+                Expect(window.Pane.MediaTree.Shown.Any(row => row.Label == "game.60, game.a0"), "a cartridge of two files is named by both");
+                Expect(CartridgeActions(window).Contains("Eject"), "and can be ejected");
             }),
             ("11-trs80", () =>
             {
@@ -503,6 +564,16 @@ internal static class Tour
     private static TextBox MachineSearch(MainWindow window) =>
         window.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => AutomationProperties.GetName(box) == "New Machine")
             ?? throw new TourCheckException("Expected the machine picker's search box.");
+
+    // What the cartridge port's row offers.
+    private static string[] CartridgeActions(MainWindow window) =>
+    [
+        .. window.Pane.MediaTree.GetVisualDescendants().OfType<TreeRow>()
+            .Where(row => row.Node.Id == "cartridge")
+            .SelectMany(row => row.Node.AllActions)
+            .SelectMany(group => group)
+            .Select(action => action.Title)
+    ];
 
     private static bool ShowsText(MainWindow window, string text) =>
         window.GetLogicalDescendants().OfType<TextBlock>().Any(block => block.Text == text);

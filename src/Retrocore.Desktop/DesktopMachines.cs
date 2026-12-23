@@ -15,7 +15,7 @@ namespace Retrocore.Desktop;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Every machine the app shows is a machine file: one opened, or a recent quick start that Start Machine, Switch
+///   Every machine the app shows is a machine file: one opened, or a recent quick start that Start Machine, New
 ///   Machine or a <c>--machine</c> start made (<see cref="MachineLibrary"/>). A machine put aside for another keeps its
 ///   journal, which nothing empties unasked, so what it keeps is offered as the app starts until the person shows it
 ///   again or discards it. The file is written atomically; a file that cannot be read is read as none, so the app

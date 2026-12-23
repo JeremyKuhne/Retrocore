@@ -58,23 +58,20 @@ closing or dragging it never moves or resizes the machine's picture.
 
 ```text
 ┌───┬───────────────────────────────┬───────────────────────────────────────────────────────┐
-│ 🖥 │ MACHINE                     ⇄ │                                                       │
-│   │ ▾ 🖥 Apple IIe   Enhanced · run│                                                       │
-│ ⚙ │   ▸ Settings                  │                                                       │
-│   │   ▸ Slot 6  Disk II · 2 drives│                    machine's screen                   │
-│   │ DRIVES                        │                                                       │
-│   │ ▾ Slot 6 · Disk II            │                                                       │
-│   │     ▣🔒 Drive 1  dos33.dsk     │                                                       │
-│   │     ▫  Drive 2  empty          │                                                       │
-│   │ DISPLAY AND SOUND             │                                                       │
-│   │   Speed        1×           ▾ │                                                       │
-│   │   Sound        Speaker      ▾ │                                                       │
-│   │   Volume       ───●──         │                                                       │
-│   │   Scale        Sharp        ▾ │                                                       │
-│   │   Screen       Color        ▾ │                                                       │
-│   │   Fast disk    ☑              │                                                       │
+│ 🖥 │Apple IIe      (stop) (restart)│                                                       │
+│   │Enhanced · running      ☆  ... │                                                       │
+│ ⚙ │───────────────────────────────│                                                       │
+│   │DISKS, TAPES AND CARTRIDGES    │                                                       │
+│   │▣ dos33.dsk          eject ... │                    machine's screen                   │
+│   │   Drive 1 · slot 6            │                                                       │
+│   │▫ Empty                      + │                                                       │
+│   │   Drive 2 · slot 6            │                                                       │
+│   │EXPANSIONS                   + │                                                       │
+│   │  Disk II  slot 6         trash│                                                       │
+│   │  Mockingboard  slot 4    trash│                                                       │
+│   │BUILT IN  processor, memory    │                                                       │
 ├───┴───────────────────────────────┴───────────────────────────────────────────────────────┤
-│ ● Apple IIe · running · 1.02 MHz · 60 fps   Drive 1: track 17 reading      [Ctrl] [Reset] │
+│ ● Apple IIe · running · 1.02 MHz · 60 fps   Drive 1: reading       stop  1×  sound  keys │
 └───────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -84,7 +81,7 @@ closing or dragging it never moves or resizes the machine's picture.
   [media window](../DiskImages.md#the-media-window), and a gear at the bottom opens the settings.
 - **The machine's drives** are in the activity bar too, under the files icon and a thin divider: a 5¼-inch floppy (for
   8-inch drives as well), a 3½-inch floppy or a cassette, each over the few characters the machine's commands name the
-  drive by, such as `S6,D1`, or its number, unless it is the only one and has none. A click inserts, as **Insert Media...** does; an image dropped on one goes in
+  drive by, such as `S6,D1`, or its number, unless it is the only one and has none. A click inserts, as **Insert a Disk...** does; an image dropped on one goes in
   that drive, without the question a drop elsewhere on the window asks, and one the drive doesn't take can't be dropped
   there; a right-click has everything the drive's row in the pane has. An empty drive is fainter than the other icons, and
   one that reads, writes or seeks has its row's colour. Four show at most, and the rest are in the pane, as hard disks are.
@@ -96,7 +93,8 @@ closing or dragging it never moves or resizes the machine's picture.
   - **Saved**: the machines in the data folder, or, when there is more than one data folder, one group per folder.
 
   A machine that isn't saved (a quick start) has a dot after its name, as an unsaved editor tab does, and a save
-  action for **Save as Machine...**; the Machine view's row shows the same. Choosing a machine in the library shows it,
+  action for **Save as Machine...**; the Machine view has the dot beside the name, and the action in
+  the **...** menu. Choosing a machine in the library shows it,
   off, and switches the pane to the Machine view.
 - **Starting.** Nothing starts by itself. A plain launch opens the library, with the last machine set up behind it,
   off; a machine file or `--machine` opens the Machine view with that machine off. `--start` starts it as well. A
@@ -260,9 +258,9 @@ VS Code's default where the theme leaves one out), with VS Code's Codicon font (
 - **The icons**: the program, its title bar and its taskbar button have an old monitor with lines of text
   (`Assets/app.ico`, which `tools/New-DesktopIcon.ps1` draws on whole pixels at each size, so that it is sharp). The
   media window's title bar has the files icon of the button that opens it, in the theme's color (`TitleIcon`).
-- **The sections**: headers in capitals with their actions on hover, an ellipsis menu, a count badge (the Drives
+- **The sections**: headers in capitals with their actions on hover, an ellipsis menu, a count badge (the disks'
   section counts disks changed and not saved, as the extension's badge does) and a message line (what of the saved
-  cards and media could not be put back). The pane has VS Code's 35 pixel title, RETROCORE or SETTINGS.
+  cards and media could not be put back). The library and the settings have VS Code's 35 pixel title.
 - **The machine picker** (`MachinePicker`), which New Machine and Start Machine share in place of the
   extension's quick pick, as the catalog outgrew one list: the makers on the left, with **Recent** (the machine shown
   and the recent quick starts') first, and the chosen maker's machines on the right, each with its processor and
@@ -273,7 +271,7 @@ VS Code's default where the theme leaves one out), with VS Code's Codicon font (
   one maker to the next, and Tab and Page Up and Page Down go by maker; in what a search found, the arrows and page
   keys go by rows. Left and Right choose a version. `MachineDirectory` has the makers, summaries and nicknames, and a
   test checks that it has every machine of the catalog.
-- **VS Code's own widgets**: the quick pick (a setting's values, Add Card), the modal dialog (Save over
+- **VS Code's own widgets**: the quick pick (a setting's values, and cards, until 2026-12-23), the modal dialog (Save over
   an image, Remove Card with disks in it, Reset Saved Machine), and error and information notifications at the bottom
   right.
 

@@ -107,7 +107,8 @@ user, so `dotnet tool restore` finds it in a repository that pins a version the 
 ### Retrocore Desktop
 
 [`Retrocore.Desktop`](src/Retrocore.Desktop) runs the full machine catalog in a standalone Avalonia and SDL3 window
-outside VS Code, with the same collapsible Machine, Drives, and Display & Sound views over the emulated screen. Its
+outside VS Code, with a collapsible pane over the emulated screen for its disks, tapes and cartridges, its expansions and
+its built-in parts, and with its speed, sound and display in the status bar. Its
 **Open a Disk or Game** starts a disk, tape, cartridge or program in the machine it is for, as does dropping the file on
 the window; with a machine running, it asks whether to insert the file in one of that machine's drives instead.
 The machine's floppy drives, or its tape drives if it has none, are icons in the activity bar: click one to insert an

@@ -7,6 +7,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -75,7 +76,13 @@ internal sealed partial class MachinePane
     ///  Restarts the machine.
     /// </summary>
     /// <returns>A task that completes once it runs again or the restart is canceled.</returns>
-    internal Task Restart() => Release("restarting", _session.Restart, keeping: true);
+    internal async Task Restart()
+    {
+        await Release("restarting", _session.Restart, keeping: true);
+
+        // Left on the button, Space or Return typed to the machine would restart it again.
+        BackToScreen();
+    }
 
     private void ShowHeader(MachineHost host, IReadOnlyList<HardwareRow> hardware)
     {
@@ -102,7 +109,8 @@ internal sealed partial class MachinePane
             unsaved);
     }
 
-    // What the machine is, after its name: the machine when the name is the person's own, then its processor.
+    // What the machine is, after its name: the machine when the name is the person's own, then its
+    // model, or its processor when the machine's name says the model.
     private IEnumerable<string> Details(string name, HardwareRow? model, IReadOnlyList<HardwareRow> hardware)
     {
         string label = _session.CatalogMachine?.Label ?? model?.Name ?? name;
@@ -315,6 +323,10 @@ internal sealed partial class MachinePane
                 Label = row.Id == "builtIn" ? "On the board" : row.Name,
                 Description = row.Value,
                 Tooltip = HardwareTooltip(row),
+
+                // Such as an Apple III Plus's Interlace.
+                State = (row.Settings?.Length ?? 0) > 0 ? TreeState.Expanded : TreeState.None,
+                Children = [.. (row.Settings ?? []).Select(setting => SwitchRow(row, setting))],
             });
         }
 
@@ -355,7 +367,7 @@ internal sealed partial class MachinePane
             Label = choice.Label,
             Description = pick ? null : label,
             Tooltip = tooltip,
-            Revision = pick ? $"{label}|{_settingRevision}" : null,
+            Revision = pick ? $"{RuntimeHelpers.GetHashCode(_session.Host)}|{label}|{_settingRevision}" : null,
             Editor = pick ? () => SettingList(choice, chosen) : null,
         };
     }
@@ -391,20 +403,25 @@ internal sealed partial class MachinePane
         choice is { Option: "basicCartridge", Label: "Cartridge" };
 
     // Whether the machine's cartridge is one its configuration gives, as a 64's is, rather than a device's.
-    private bool HasConfiguredCartridge(IReadOnlyList<DeviceState> devices) =>
+    // A Dragon's disk controller takes the only slot.
+    private bool HasConfiguredCartridge(IReadOnlyList<HardwareRow> hardware, IReadOnlyList<DeviceState> devices) =>
         _session.CatalogMachine is { } catalog
             && MachineCatalog.Media(catalog).Cartridges.Count != 0
             && _session.Configuration["multiPak"] is null
+            && !(_session.Host.KeyMapName == "dragon" && hardware.Any(row => row.Id == "disk" && row.Value != "none"))
             && devices.Where(device => device.Kind == DeviceKind.Cartridge).All(device => device.LaunchOnly);
 
     // The cartridge the configuration gives, or none, with the buttons that change it while the machine is off.
     private TreeNode ConfiguredCartridgeRow(IReadOnlyList<HardwareRow> hardware)
     {
-        string? path = Text(_session.Configuration["cartridge"]);
+        // One made of several files is listed with all of them.
+        JsonNode? given = _session.Configuration["cartridge"];
+        string[] files = [.. (given is JsonArray list ? list.Select(Text) : [Text(given)]).OfType<string>()];
+        string? path = files.Length == 0 ? null : string.Join(", ", files);
         MachineChoice? basic = _session.CatalogMachine?.Choices.FirstOrDefault(IsCartridgeChoice);
         ChoiceValue? inSlot = basic?.Values.FirstOrDefault(value => Equals(value.Value, MachineCatalog.Value(basic, _session.Configuration)));
         string? blocked = OffTo("change its cartridge");
-        string? name = path is not null ? Path.GetFileName(path) : inSlot is not null && !ExpansionCatalog.IsNone(inSlot.Value) ? inSlot.Label : null;
+        string? name = path is not null ? string.Join(", ", files.Select(Path.GetFileName)) : inSlot is not null && !ExpansionCatalog.IsNone(inSlot.Value) ? inSlot.Label : null;
         TreeAction insert = new("add", name is null ? "Insert a Cartridge..." : "Insert Another Cartridge...", () => _ = InsertConfiguredCartridge())
         {
             Blocked = blocked,
@@ -449,7 +466,8 @@ internal sealed partial class MachinePane
             Dim = name is null,
             Icon = "cartridge",
             IconColour = name is null ? Palette.Disabled : Palette.Icon,
-            Tooltip = path is not null ? $"**{Tip.Escape(Path.GetFileName(path))}**\n\n{Tip.Escape(path)}" : row is null ? null : HardwareTooltip(row),
+            Tooltip = path is not null ? $"**{Tip.Escape(name ?? "")}**\n\n{Tip.Escape(path)}" : row is null ? null : HardwareTooltip(row),
+            Revision = $"{RuntimeHelpers.GetHashCode(host)}",
             ShowsActions = true,
             Inline = [name is null ? insert : eject],
             Menu = name is null ? [[insert, .. again, .. basics]] : [[eject, insert, .. basics]],
@@ -538,7 +556,7 @@ internal sealed partial class MachinePane
     private async Task RemoveOption(MachineChoice choice, string name, List<DeviceState> devices)
     {
         MachineHost host = _session.Host;
-        if (devices.Any(device => device.Media is not null)
+        if (HoldAnything(host, devices)
             && await _window.Ask($"Remove the {name}? What is in its drives is ejected.", ["Remove"]) != "Remove")
         {
             return;
@@ -555,6 +573,10 @@ internal sealed partial class MachinePane
             Try(() => _session.SetSetting(choice, none.Value));
         }
     }
+
+    // Whether there is anything in the drives now, which may be since their row was drawn.
+    private static bool HoldAnything(MachineHost host, List<DeviceState> devices) =>
+        host.DeviceStates().Any(now => now.Media is not null && devices.Any(device => device.Id == now.Id));
 
     // A hardware row's description, without what it says of the extension's commands.
     private static string HardwareTooltip(HardwareRow row) =>

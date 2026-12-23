@@ -151,8 +151,11 @@ internal sealed class MachineControls : StackPanel
             SetSound("off");
         }
 
+        // Building the panel again takes the button out of it, and the keyboard's focus with it.
+        bool focused = _mute.IsFocused;
         _builtFor = null;
         Refresh();
+        if (focused) { _mute.Focus(); }
     }
 
     private static string SpeedName(double speed) => speed == 0 ? "Max" : string.Create(CultureInfo.CurrentCulture, $"{speed:0.##}×");
@@ -269,7 +272,8 @@ internal sealed class MachineControls : StackPanel
             now.Volume = (float)(volume.Value / 100);
             if (volume.Value > 0)
             {
-                _volume = now.Volume;
+                // Not the last of a drag down to nothing, which unmuting would go back to.
+                if (volume.Value >= 10) { _volume = now.Volume; }
 
                 // Turning the volume up is asking to hear it.
                 if (now.SoundMode == "off") { SetSound(Heard(now)); }
@@ -292,7 +296,7 @@ internal sealed class MachineControls : StackPanel
         {
             ComboBox sound = Options.Choice(
                 [.. modes.Select(mode => mode == "mockingboard" ? "Speaker + Mockingboard" : "Speaker")],
-                Math.Max(0, Array.IndexOf(modes, Heard(host))));
+                Math.Max(0, Array.IndexOf(modes, host.SoundMode == "off" ? Heard(host) : host.SoundMode)));
 
             sound.SelectionChanged += (_, _) =>
             {

@@ -274,7 +274,7 @@ internal sealed partial class MachinePane : ScrollViewer
         List<DeviceState> loose,
         MachineHostSnapshot snapshot)
     {
-        bool configured = HasConfiguredCartridge(snapshot.Devices);
+        bool configured = HasConfiguredCartridge(hardware, snapshot.Devices);
         IEnumerable<DeviceState> drives = rows.SelectMany(entry => entry.Devices).Concat(loose)
             .Where(device => !IsOutput(device) && !(configured && device.Kind == DeviceKind.Cartridge))
             .OrderBy(device => device.Kind switch
@@ -352,10 +352,7 @@ internal sealed partial class MachinePane : ScrollViewer
         bool cartridge = device.Kind == DeviceKind.Cartridge;
         string tooltip = DeviceTooltip(device);
 
-        // A cartridge or a hard disk goes in and comes out only with the power off.
-        string? blocked = null;
-        if (cartridge) { blocked = OffTo("change its cartridge"); }
-        if (device.Kind == DeviceKind.BlockStorage) { blocked = OffTo("change its hard disk"); }
+        string? blocked = WhyNotNow(device);
 
         // A tape blank made by starting RECORD is only possible while the machine runs; inserted blanks can be made
         // while it is off too. The only changed media to save while off are those the recovery journal kept.
@@ -503,7 +500,7 @@ internal sealed partial class MachinePane : ScrollViewer
             },
             IconColour = Palette.OfDrive(device, Palette.Icon, Palette.Disabled),
             Tooltip = tooltip,
-            Revision = cartridge ? $"{RuntimeHelpers.GetHashCode(host)}:{device.Generation}" : null,
+            Revision = $"{RuntimeHelpers.GetHashCode(host)}:{device.Generation}",
             ShowsActions = true,
             Inline = inline,
             Menu = [media, keys, image, other],
@@ -522,6 +519,15 @@ internal sealed partial class MachinePane : ScrollViewer
             ],
         };
     }
+
+    // Why a drive's medium can't be changed now, or null when it can. A cartridge or a hard disk goes in and comes out
+    // with the power off, as the real ones did, though some of the machines here would take the change while they run.
+    private string? WhyNotNow(DeviceState device) => device.Kind switch
+    {
+        DeviceKind.Cartridge => OffTo("change its cartridge"),
+        DeviceKind.BlockStorage => OffTo("change its hard disk"),
+        _ => null,
+    };
 
     private static string AgainTitle(string path) => $"Insert {Path.GetFileName(Path.TrimEndingDirectorySeparator(path))} Again";
 
@@ -1600,7 +1606,7 @@ internal sealed partial class MachinePane : ScrollViewer
     private async Task RemoveCard(HardwareRow row, List<DeviceState> devices)
     {
         MachineHost host = _session.Host;
-        if (devices.Any(device => device.Media is not null))
+        if (HoldAnything(host, devices))
         {
             string? answer = await _window.Ask($"Remove {row.Value} from {row.Name}? Mounted media will be ejected.", ["Remove"]);
             if (answer != "Remove") { return; }
@@ -1715,6 +1721,12 @@ internal sealed partial class MachinePane : ScrollViewer
         }
 
         if (!await SavedForMachine(path) || !Still()) { return; }
+        if (WhyNotNow(device) is { } reason)
+        {
+            _window.Notify($"Retrocore: {reason}.", "warning");
+            return;
+        }
+
         JsonObject args = new() { ["path"] = path };
         if (device.Kind == DeviceKind.Cartridge)
         {

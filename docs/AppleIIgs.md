@@ -58,7 +58,7 @@ System 6.0.1 takes about 80 seconds of the machine's time to reach the Finder.
 
 ## Cards
 
-**Add Card** on an empty slot in the Retro Devices view, or in the desktop app's machine pane, puts in a 16- or
+**Add Card** on an empty slot in the Retro Devices view, or **Add an Expansion** in the desktop app's machine pane, puts in a 16- or
 13-sector Disk II controller, a Mockingboard, a ProFile card or a [3.5 controller with Apple's
 firmware](Apple2.md#apples-card-in-full), whose two SuperDrives take 720K and 1440K disks too, and **Remove Card**
 takes it out; the cards are kept with the saved machine. Each slot has built-in firmware too, such as the mouse's in

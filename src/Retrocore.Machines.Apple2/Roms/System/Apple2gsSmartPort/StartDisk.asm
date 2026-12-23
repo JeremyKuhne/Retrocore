@@ -6,6 +6,39 @@
 ;; Out: carry = clear, with X = <PRODOS_UNIT>, the unit for the boot block; set when nothing starts, with A = <ERROR_IO>
 ;; Out: DBR = $E1, or 0 after a message
 .proc StartFromDisk
+.if ROM_VERSION = 3
+    lda SettingStartup
+    cmp StartupUsed
+    beq MakeCall
+
+    ; Has the devices found again: the check byte does not go with this.
+    lda #$EE
+    sta SmartPortValid
+
+    ;; Reads the block as ProDOS does.
+    MakeCall:
+    ldx #START_CALL_SIZE - 1
+
+    ;; The next byte of the call.
+    NextParameter:
+    lda l:FIRMWARE_BANK + StartCall,x
+    sta l:ProDosCall,x
+    dex
+    bpl NextParameter
+
+    ; With a 2 at the entry of ProDOS 8, a RAM disk without a directory gets ProDOS's when it starts the machine.
+    lda RamDiskUnit
+    beq Read
+    cmp UnitMap
+    bne Read
+    lda RamDiskFormatted
+    bmi Read
+    lda #2
+    sta l:PRODOS_ENTRY
+
+    ;; Reads block 0.
+    Read:
+.else
     lda #BUS_READY
     sta l:BusState
     lda SmartPortValid
@@ -36,6 +69,7 @@
     plb
     dey
     bpl NextParameter
+.endif
     jsl FIRMWARE_BANK + RunCall
     bcs ShowStartError
     lda l:BootSector
@@ -140,11 +174,32 @@ START_CALL_SIZE = * - StartCall
     ora #SPEED_FAST
     sta SpeedRegister
     phb
+.if ROM_VERSION = 3
+    lda #0
+    sta ClearedAtStart
+    sta ClearedAtStart + 1
+
+    ; Init's parameter says whether the devices were known.
+    lda SmartPortValid
+    eor #$FF
+    cmp SmartPortValidCheck
+    bne First
+    lda #INIT_AGAIN
+    bra Find
+
+    ;; The power has come on.
+    First:
+    lda #0
+
+    ;; Finds the devices.
+    Find:
+.else
     lda #$FF
     sta SmartPortValid
     lda #BUS_READY
     sta l:BusState
     lda #0
+.endif
     jsr FindDevices
     jsr ReleaseIwm
     plb

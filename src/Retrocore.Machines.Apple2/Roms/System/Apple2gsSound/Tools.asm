@@ -25,6 +25,12 @@ SoundFunctions:
     .dword FIRMWARE_BANK + SetMasterHandler - 1
     .dword FIRMWARE_BANK + SetUserHandler - 1
     .dword FIRMWARE_BANK + GetDoneStatus - 1
+.if ROM_VERSION = 3
+    .dword FIRMWARE_BANK + SetUpGenerator - 1
+    .dword FIRMWARE_BANK + StartSetGenerators - 1
+    .dword FIRMWARE_BANK + WriteChipRegisters - 1
+    .dword FIRMWARE_BANK + ReadChipRegisters - 1
+.endif
 
 ;; The byte after <SoundFunctions>.
 SoundFunctionsEnd:
@@ -102,6 +108,14 @@ SoundFunctionsEnd:
 .proc BootSoundTools
     php
     sei
+.if ROM_VERSION = 3
+
+    ; The MIDI tools' poll does nothing until they are started. The same opcode goes over the address of the printer
+    ; port's input queue.
+    lda #RTL_OPCODE
+    sta MidiPollVector
+    sta QueueBuffer
+.endif
     jsr FillSoundMemory
 
     ;; Clears the memory.

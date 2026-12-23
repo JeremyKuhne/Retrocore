@@ -27,6 +27,9 @@ public class Apple2gsMemoryToolTests
     private const byte SetPurge = 0x24, SetPurgeAll = 0x25, PtrToHand = 0x28, HandToPtr = 0x29, HandToHand = 0x2A;
     private const byte BlockMove = 0x2B;
 
+    // The functions that ROM 03 added.
+    private const byte AddToOutOfMemoryQueue = 0x0C, RemoveFromOutOfMemoryQueue = 0x0D, RealFreeMem = 0x2F;
+
     // The attributes of a block.
     private const ushort Locked = 0x8000, Fixed = 0x4000, Purge1 = 0x0100, Purge3 = 0x0300, NoCross = 0x0010;
     private const ushort NoSpecial = 0x0008, Page = 0x0004, FixedAddress = 0x0002, FixedBank = 0x0001;
@@ -34,6 +37,7 @@ public class Apple2gsMemoryToolTests
     // The errors.
     private const ushort NoRoom = 0x0201, Empty = 0x0202, NotEmpty = 0x0203, LockError = 0x0204, PurgeError = 0x0205;
     private const ushort BadHandle = 0x0206, BadOwner = 0x0207, BadAttributes = 0x0208;
+    private const ushort NotInQueue = 0x0380, BadHeader = 0x0381;
 
     // An owner of a program's type, and the same with an auxiliary number.
     private const ushort Owner = 0x1077, OwnerPart = 0x1277;
@@ -310,6 +314,82 @@ public class Apple2gsMemoryToolTests
         Address(machine, locked).Should().Be(stays);
     }
 
+    /// <summary>
+    ///  ROM 03 counts the blocks that can be purged as free memory too, but not one that is locked, and purges the blocks
+    ///  of all owners for owner 0.
+    /// </summary>
+    [TestMethod]
+    public void PurgeableBlocksCountAsFree()
+    {
+        Apple2gsMachine machine = MachineWithMemory(Apple2gsRomVersion.Rom03);
+        uint free = Get(machine, RealFreeMem);
+        free.Should().Be(Get(machine, FreeMem));
+
+        uint handle = Make(machine, 0x3000, Owner, Purge1);
+        uint keeps = Make(machine, 0x0500, Owner, attributes: 0);
+        Get(machine, FreeMem).Should().Be(free - 0x3500);
+        Get(machine, RealFreeMem).Should().Be(free - 0x0500);
+
+        Call(machine, HLock, Long(handle)).Should().Be(0);
+        Get(machine, RealFreeMem).Should().Be(free - 0x3500);
+        Call(machine, HUnlock, Long(handle)).Should().Be(0);
+
+        // The error is about the firmware's own blocks, which are locked.
+        Call(machine, PurgeAll, 0).Should().Be(LockError);
+        Address(machine, handle).Should().Be(0);
+        Address(machine, keeps).Should().NotBe(0);
+        Get(machine, FreeMem).Should().Be(free - 0x0500);
+    }
+
+    /// <summary>
+    ///  ROM 03 asks the routines of the out-of-memory queue before it purges anything and again after it, when there is no
+    ///  room for a block. When a routine says the second time that it freed enough, and there is still no room, the call
+    ///  does not return.
+    /// </summary>
+    [TestMethod]
+    public void RoutinesAreAskedForMemory()
+    {
+        const ushort Header = 0x2200, Code = Header + 8, Freed = Code + 0x14, Stages = 0x2400, Count = 0x2410;
+
+        Apple2gsMachine machine = MachineWithMemory(Apple2gsRomVersion.Rom03);
+        Poke(machine, Header, [0, 0, 0, 0, 0, 0, 0x5A, 0xA5]);
+        Poke(machine, Code,
+        [
+            0xAF, Count & 0xFF, Count >> 8, 0x00,       // lda l:Count
+            0x0A, 0xAA,                                 // asl a, tax
+            0xA3, 0x04,                                 // lda 4,s: the stage
+            0x9F, Stages & 0xFF, Stages >> 8, 0x00,     // sta l:Stages,x
+            0x8A, 0x4A, 0x1A,                           // txa, lsr a, inc a
+            0x8F, Count & 0xFF, Count >> 8, 0x00,       // sta l:Count
+            0xA9, 0x00, 0x00,                           // lda #0: the high word of the bytes that are free now
+            0x83, 0x0C,                                 // sta 12,s
+            0xA9, 0x00, 0x00, 0x83, 0x0A,               // lda #0, sta 10,s
+            0xA3, 0x02, 0x83, 0x08,                     // the return address goes over the arguments
+            0xA3, 0x01, 0x83, 0x07,
+            0x68, 0x68, 0x68, 0x6B                      // pla, pla, pla, rtl
+        ]);
+
+        Call(machine, AddToOutOfMemoryQueue, Long(Buffer)).Should().Be(BadHeader);
+        Call(machine, RemoveFromOutOfMemoryQueue, Long(Header)).Should().Be(NotInQueue);
+        Call(machine, AddToOutOfMemoryQueue, Long(Header)).Should().Be(0);
+        uint handle = Make(machine, 0x1000, Owner, Purge1);
+
+        uint size = Get(machine, TotalMem);
+        TryMake(machine, size, Owner, attributes: 0, address: 0).Error.Should().Be(NoRoom);
+        Bytes(machine, Count, 1).Should().Equal(2);
+        Bytes(machine, Stages, 4).Should().Equal(0, 0, 1, 0);
+        Address(machine, handle).Should().Be(0);
+
+        // Now the routine says that it freed $FF0000 bytes.
+        Poke(machine, Freed, [0xFF]);
+        ReadOnlySpan<ushort> arguments = [.. Long(size), Owner, 0, .. Long(0)];
+        TryRun(machine, Program(NewHandle, hasResult: true, arguments), instructions: 2_000_000).Should().BeFalse();
+
+        // Without it the call ends.
+        machine = MachineWithMemory(Apple2gsRomVersion.Rom03);
+        TryRun(machine, Program(NewHandle, hasResult: true, arguments), instructions: 2_000_000).Should().BeTrue();
+    }
+
     // A machine at the prompt with 1 MB on its memory card.
     private static Apple2gsMachine MachineWithMemory(Apple2gsRomVersion version)
     {
@@ -346,12 +426,20 @@ public class Apple2gsMemoryToolTests
     private static ushort Call(Apple2gsMachine machine, byte function, params ReadOnlySpan<ushort> arguments) =>
         Call(machine, function, hasResult: false, arguments).Error;
 
-    // Calls a function through the Toolbox's dispatcher, in native mode with 16-bit registers. A result has 4 bytes.
+    // Calls a function. A result has 4 bytes.
     private static (ushort Error, uint Result) Call(
         Apple2gsMachine machine,
         byte function,
         bool hasResult,
         ReadOnlySpan<ushort> arguments)
+    {
+        Run(machine, Program(function, hasResult, arguments));
+        byte[] results = Bytes(machine, Error, 6);
+        return (BinaryPrimitives.ReadUInt16LittleEndian(results), BinaryPrimitives.ReadUInt32LittleEndian(results.AsSpan(2)));
+    }
+
+    // The code that calls a function through the Toolbox's dispatcher, in native mode with 16-bit registers.
+    private static byte[] Program(byte function, bool hasResult, ReadOnlySpan<ushort> arguments)
     {
         List<byte> program = [0x18, 0xFB, 0xC2, 0x30];
         if (hasResult) { program.AddRange([0xF4, 0x00, 0x00, 0xF4, 0x00, 0x00]); }
@@ -363,9 +451,7 @@ public class Apple2gsMemoryToolTests
         }
 
         program.AddRange([0x38, 0xFB]);
-        Run(machine, [.. program]);
-        byte[] results = Bytes(machine, Error, 6);
-        return (BinaryPrimitives.ReadUInt16LittleEndian(results), BinaryPrimitives.ReadUInt32LittleEndian(results.AsSpan(2)));
+        return [.. program];
     }
 
     private static byte[] Bytes(Apple2gsMachine machine, uint address, int count)

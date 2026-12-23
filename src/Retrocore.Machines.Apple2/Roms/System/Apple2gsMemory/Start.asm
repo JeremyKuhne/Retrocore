@@ -9,6 +9,13 @@
     lda MemoryReady
     bpl ComeOn
     jsl EnterVector
+.if ROM_VERSION = 3
+    jsr ForgetPlaces
+
+    ; No routine frees memory any more.
+    stz a:RoomRoutines
+    stz a:RoomRoutines + 2
+.endif
 
     ; Only the system's blocks stay, when the lists are good.
     jsl KeepSystemBlocksVector
@@ -443,11 +450,97 @@ FirstLists:
     rtl
 .endproc
 
+.if ROM_VERSION = 3
+;; What the second one goes to: <ForgetPlaces>, for others than the Memory Manager.
+.proc ForgetPlacesFar
+    jsr ForgetPlaces
+    rtl
+.endproc
+.else
 ;; What the second one goes to: nothing.
 .proc IgnoreVector2
     rtl
 .endproc
+.endif
 
+.if ROM_VERSION = 3
+;; MMStartUp: puts the owner of the block that the caller's code is in in the caller's result.
+;; Out: A = 0 or the error, carry = set for an error
+.proc StartMemoryManager
+    jsl EnterVector
+    jsr FindCallersOwner
+    bcc BadOwner
+    sta CallArguments
+
+    ;; The end.
+    Return:
+    jml LeaveVector
+
+    ;; The caller is not in a block of a program. The result stays as it was.
+    BadOwner:
+    lda #MEMORY_ERROR_OWNER
+    sta CallError
+    bra Return
+.endproc
+
+;; Gets the owner of the block that has the code of the program that called the function.
+;; Out: carry = set when there is one, with A = the owner
+;; Out: carry = clear when the code is not in a block, or when the owner's type is 0, with A = 0
+;; Uses: BlockAddress, LowerHandle, UpperHandle, GapStart, GapEnd
+.proc FindCallersOwner
+    ; The byte that the last return address gives.
+    lda ReturnAddresses + 3
+    clc
+    adc #1
+    sta BlockAddress
+    lda ReturnAddresses + 5
+    adc #0
+    and #$00FF
+    sta BlockAddress + 2
+    jsr StartUpward
+
+    ;; The next gap.
+    NextGap:
+    jsr GoUp
+    beq Found
+    lda BlockAddress
+    cmp GapStart
+    lda BlockAddress + 2
+    sbc GapStart + 2
+    bcc Found
+    lda BlockAddress
+    cmp GapEnd
+    lda BlockAddress + 2
+    sbc GapEnd + 2
+    bcs NextGap
+
+    ;; The address is not in a block, or the owner is the system.
+    NoOwner:
+    lda #0
+    clc
+    rts
+
+    ;; The address is in the block below the gap.
+    Found:
+    ldy #HandleOwner
+    lda [LowerHandle],y
+    bit #OWNER_TYPE
+    beq NoOwner
+    sec
+    rts
+.endproc
+
+;; MMShutDown: puts <AskRoomRoutines> back in <NoRoomVector>. The routines stay in the queue.
+;; Out: A = 0, carry = clear
+.proc StopMemoryManager
+    jsl EnterVector
+    lda #AskRoomRoutines
+    sta a:NoRoomVector + 1
+    lda #(FIRMWARE_BANK + AskRoomRoutines) >> 8
+    sta a:NoRoomVector + 2
+    jml LeaveVector
+.endproc
+.else
 ;; MMStartUp: puts the owner of the block that the caller's code is in in the caller's result.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc StartMemoryManager
@@ -511,6 +604,7 @@ FirstLists:
     sta a:NoRoomVector + 2
     jml LeaveVector
 .endproc
+.endif
 
 ;; MMVersion: puts the version in the caller's result.
 ;; Out: A = 0, carry = clear
@@ -524,6 +618,11 @@ FirstLists:
 ;; Out: A = 0 or the error, carry = set for an error
 .proc ResetMemoryManager
     jsl EnterVector
+.if ROM_VERSION = 3
+    jsr ForgetPlaces
+    stz a:RoomRoutines
+    stz a:RoomRoutines + 2
+.endif
     jsr CheckLists
     beq Return
     lda #MEMORY_ERROR_NO_ROOM

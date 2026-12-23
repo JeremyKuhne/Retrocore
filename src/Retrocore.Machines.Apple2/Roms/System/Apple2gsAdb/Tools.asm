@@ -6,17 +6,21 @@
 AdbFunctions:
     .dword (AdbFunctionsEnd - AdbFunctions) / 4
     .dword FIRMWARE_BANK + BootAdbTools - 1
-    .dword FIRMWARE_BANK + AcceptCall - 1
-    .dword FIRMWARE_BANK + AcceptCall - 1
+    .dword FIRMWARE_BANK + ACCEPT_CALL - 1
+    .dword FIRMWARE_BANK + ACCEPT_CALL - 1
     .dword FIRMWARE_BANK + GetAdbVersion - 1
-    .dword FIRMWARE_BANK + AcceptCall - 1
+    .dword FIRMWARE_BANK + ACCEPT_CALL - 1
     .dword FIRMWARE_BANK + GetAdbStatus - 1
-    .dword FIRMWARE_BANK + AcceptCall - 1
-    .dword FIRMWARE_BANK + AcceptCall - 1
+    .dword FIRMWARE_BANK + ACCEPT_CALL - 1
+    .dword FIRMWARE_BANK + ACCEPT_CALL - 1
     .dword FIRMWARE_BANK + SendMicroCommand - 1
     .dword FIRMWARE_BANK + ReadMicroData - 1
     .dword FIRMWARE_BANK + ReadMicroMemory - 1
+.if ROM_VERSION = 3
+    .dword FIRMWARE_BANK + ACCEPT_CALL - 1
+.else
     .dword FIRMWARE_BANK + ResetAdb - 1
+.endif
     .dword FIRMWARE_BANK + StartReceive - 1
     .dword FIRMWARE_BANK + Receive - 1
     .dword FIRMWARE_BANK + LetAbsoluteDevice - 1
@@ -30,6 +34,13 @@ AdbFunctions:
 
 ;; The byte after <AdbFunctions>.
 AdbFunctionsEnd:
+
+;; The function that does nothing, for ADBStartUp, ADBShutDown, ADBReset and the numbers that have none.
+.if ROM_VERSION = 3
+ACCEPT_CALL = GetAbsoluteState::Succeed
+.else
+ACCEPT_CALL = AcceptCall
+.endif
 
 ;; ADBBootInit: the state starts with absolute devices let and with no scale, no command waits, and the list of
 ;; <PollDevice> is not touched but its count. The vectors of the response and of a request for service jump to
@@ -79,6 +90,7 @@ AdbFunctionsEnd:
 .a8
 .i8
 
+.if ROM_VERSION != 3
 ;; ADBStartUp, ADBShutDown, ADBReset and the numbers that have no function: does nothing.
 ;; In: A, X, Y = 16 bits wide
 ;; Out: A = 0, carry = clear
@@ -89,6 +101,7 @@ AdbFunctionsEnd:
 .endproc
 .a8
 .i8
+.endif
 
 ;; ADBVersion: puts the version in the caller's result.
 ;; In: A, X, Y = 16 bits wide

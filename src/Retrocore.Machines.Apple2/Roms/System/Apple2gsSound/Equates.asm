@@ -3,8 +3,13 @@
 
 ; The machine.
 
+.if ROM_VERSION = 3
+;; The bank that the code runs in, for the addresses that need it: the source assembles in bank $00.
+FIRMWARE_BANK = $FC0000
+.else
 ;; The bank that the code runs in, for the addresses that need it: the source assembles in bank $00.
 FIRMWARE_BANK = $FF0000
+.endif
 
 ;; The bank whose switches and memory the tools use.
 SLOW_BANK = $E10000
@@ -164,16 +169,58 @@ GeneratorBlock = $F7
 ;; The pages of the half of the buffer that are left, a word.
 PagesLeft = $F8
 
+.if ROM_VERSION = 3
+;; What a call does, a word: <SOUND_ONE_OSCILLATOR> and <SOUND_START> for a wave, or <CHIP_WRITE>.
+SoundFlags = $FA
+
+;; The bit of <SoundFlags> for a wave that one oscillator plays alone. When another wave follows in the second half,
+;; <LoadWave> leaves it clear.
+SOUND_ONE_OSCILLATOR = $8000
+
+;; The bit of <SoundFlags> to start the wave at once, not to wait for <StartSetGenerators>.
+SOUND_START = $4000
+
+;; The bit of <SoundFlags> to write the sound chip's registers, not to read them.
+CHIP_WRITE = $8000
+
+;; The high byte of <SoundFlags>.
+OneOscillator = $FB
+.else
 ;; $FF for a wave that one oscillator plays alone, and 0 for one that both play. When another wave follows in the second
 ;; half, <LoadWave> leaves the value that it had, which a wave of another generator may have set.
 OneOscillator = $FA
+.endif
 
 ;; The bits of the control register that stay for a wave with one oscillator: the swap mode turns into the one that
 ;; plays once.
 ONE_OSCILLATOR_CONTROLS = %11111010
 
 ;; The last byte of the page that <StartSoundTools> clears.
-GENERATOR_PAGE_END = OneOscillator
+GENERATOR_PAGE_END = $FA
+.if ROM_VERSION = 3
+
+; The block of <ReadChipRegisters> and <WriteChipRegisters>, which a program makes.
+
+;; A block's offset of the word with the oscillators and the generator: bit 15 for the first oscillator,
+;; <CHIP_BLOCK_SECOND>, <CHIP_BLOCK_GENERATOR> and <GENERATOR_MODE>.
+ChipBlockWord = 0
+
+;; The bit of the word for the second oscillator.
+CHIP_BLOCK_SECOND = $4000
+
+;; The bits of the word with the generator.
+CHIP_BLOCK_GENERATOR = $0F00
+
+;; The offset of the first oscillator's registers: the pitch's two bytes, the volume, the wave's address, the control
+;; and the size. The second one's come after them.
+ChipBlockRegisters = 2
+
+;; The offset of the wave's address.
+ChipBlockWave = 5
+
+;; The bytes of an oscillator's registers.
+CHIP_BLOCK_REGISTERS = 6
+.endif
 
 ; The page zero of the functions that copy blocks, which is the stack.
 
@@ -229,6 +276,18 @@ NoSoundChip = FirmwareFlagD6
 
 ;; A jump to the handler of the interrupts of the last two oscillators.
 UnclaimedVector = $E10148
+
+.if ROM_VERSION = 3
+;; A jump to what takes the bytes that have come from the MIDI port. The MIDI tools set it, and until then it returns.
+;; Also: MidiInputPoll (IIGSTB3)
+MidiPollVector = $E101B2
+
+;; Inherit: <Apple2gsSerial:QueueBuffer>
+QueueBuffer = $E11DD8
+
+;; Inherit: <Apple2gsSerial:RTL_OPCODE>
+RTL_OPCODE = $6B
+.endif
 
 ;; Inherit: <Apple2gsMonitor:ToolDispatcher>
 ToolDispatcher = $E10000
@@ -292,8 +351,13 @@ SOUND_ERROR_UNCLAIMED = $FF
 
 ; Numbers.
 
+.if ROM_VERSION = 3
+;; The version of the tool set.
+SOUND_VERSION = $0300
+.else
 ;; The version of the tool set.
 SOUND_VERSION = $0200
+.endif
 
 ;; The opcode of JML.
 JMP_LONG_OPCODE = $5C

@@ -197,16 +197,16 @@ NetworkPacketVector = $E11036
 ;; Inherit: <Apple2gsSlots:NetworkRoutine>
 NetworkRoutine = $84
 
-;; Inherit: <Apple2gsSlots:NetworkSlot::CallRoutine>
+;; Inherit: <Apple2gsSlots:CallNetworkRoutine>
 NetworkCallRoutine = $C7A0
 
-;; Goes to the routine at <NetworkRoutine> in native mode: <Apple2gsSlots:NetworkSlot::CallRoutine>'s second entry.
+;; Goes to the routine at <NetworkRoutine> in native mode: <Apple2gsSlots:CallNetworkRoutine>'s second entry.
 NetworkCallNative = $C7A1
 
-;; Inherit: <Apple2gsSlots:NetworkSlot::EmptyRoutine>
+;; Inherit: <Apple2gsSlots:EmptyNetworkRoutine>
 NetworkEmptyRoutine = $C7A8
 
-;; Inherit: <Apple2gsSlots:NetworkSlot::NoPascal>
+;; Inherit: <Apple2gsSlots:NoNetworkPascal>
 NetworkNoPascal = $C7AB
 
 ;; Inherit: <Apple2gsSlots:StartNextSlot>

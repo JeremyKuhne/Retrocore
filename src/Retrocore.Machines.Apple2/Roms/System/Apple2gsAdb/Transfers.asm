@@ -10,6 +10,11 @@
     .i16
     jsr TakeWaitingResponse
     bcs Return
+.if ROM_VERSION = 3
+
+    ;; Sends the command without looking for an answer.
+    SendCommand:
+.endif
     lda Command
 
     ;; Sends a command, and keeps a status byte that is there.
@@ -54,9 +59,39 @@
 .i8
 
 ;; Sends the bytes of <SendMicroCommand>.
+;;
+;; The 1 MB logic board's microcontroller counts the keyboard's repeat speeds the other way. ROM 03 has it get 9 less
+;; the caller's speed, and changes that in the caller's own bytes.
 ;; In: ArgumentPointer = the bytes, ArgumentCount = their count, A = 8 bits, X, Y = 16 bits wide
 ;; Out: carry = set when the microcontroller did not take one
 .proc SendArguments
+.if ROM_VERSION = 3
+    sep #%00110000
+    lda Command
+    cmp #ADB_COMMAND_CONFIGURE
+    bne Send
+    lda a:MicroVersion
+    cmp #MICRO_VERSION_1_MB
+    bcc Send
+
+    ; The third byte has the delay in bits 4-7 and the speed in bits 0-3.
+    ldy #2
+    lda [ArgumentPointer],y
+    pha
+    and #%00001111
+    tax
+    pla
+    and #%11110000
+    pha
+    lda l:FIRMWARE_BANK + RepeatSpeeds,x
+    ora 1,s
+    sta [ArgumentPointer],y
+    pla
+
+    ;; Sends the bytes.
+    Send:
+    rep #%00010000
+.endif
     .i16
     ldy #0
 
@@ -79,6 +114,12 @@
     rts
 .endproc
 .i8
+
+.if ROM_VERSION = 3
+;; The microcontroller's repeat speeds, for the callers' from 0 to 9.
+RepeatSpeeds:
+    .byte 9, 8, 7, 6, 5, 4, 3, 2, 1, 0
+.endif
 
 ;; Sends a byte to the microcontroller, and waits until it takes it.
 ;; In: A = the byte, X, Y = 16 bits wide
@@ -404,3 +445,15 @@
 .endproc
 .a8
 .i8
+.if ROM_VERSION = 3
+
+;; Makes bank $E1 the data bank.
+;; Out: DBR = $E1
+;; Keeps: A, X, Y
+.proc SetFirmwareDataBank
+    pea $E1E1
+    plb
+    plb
+    rts
+.endproc
+.endif

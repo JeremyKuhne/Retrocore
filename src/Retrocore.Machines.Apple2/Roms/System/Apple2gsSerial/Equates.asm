@@ -404,7 +404,8 @@ TransmitControl = $E11592 - CHIP_B
 BaudRate = $E11594 - CHIP_B
 
 ;; Bit 7 set when the port's characters go through the network's vectors, not through the serial chip. The slots' own
-;; entries clear it; slot 7's firmware calls the entries at $4800 and $4803 without them.
+;; entries clear it, and ROM 03 sets it again for a port that is AppleTalk's. Slot 7's firmware calls <SerialEntries>
+;; without them.
 NetworkFlag = $E11596 - PORT_BASE
 
 ;; The character that <FLOW_KEPT> says there is.
@@ -436,6 +437,27 @@ BufferOwners = $E115C9 - PORT_BASE
 
 ;; Not 0 while the firmware has buffers for a port.
 BuffersMade = PortBuffersMade - PORT_BASE
+
+; ROM 03's jumps to the serial firmware, which it writes at power-up.
+
+;; ROM 03's jump to <SerialEntries::Basic>.
+SerialBasicVector = $E1020C
+
+;; ROM 03's jump to <SerialEntries::Pascal>.
+SerialPascalVector = $E10210
+
+;; ROM 03's jump to <SerialEntries::Extended>.
+SerialExtendedVector = $E10214
+
+;; The Control Panel's setting for the printer port's device in ROM 03: 0 is a printer, 1 a modem, and
+;; <SETTING_APPLETALK>.
+SettingPrinterDevice = $E102C0
+
+;; The modem port's, as <SettingPrinterDevice>.
+SettingModemDevice = $E102CC
+
+;; AppleTalk, in <SettingPrinterDevice> and <SettingModemDevice>.
+SETTING_APPLETALK = 2
 
 ; The network's vectors, for a port with <NetworkFlag> set.
 
@@ -476,7 +498,7 @@ BUFFER_ATTRIBUTES = %0100000000001000
 
 ; The settings of a port, from the first of the printer's or the modem's among the Control Panel's settings.
 
-;; 1 for a modem, 0 for a printer.
+;; 1 for a modem, 0 for a printer, and in ROM 03 2 for AppleTalk.
 PORT_SETTING_KIND = 0
 
 ;; The line's length, a number for <LineLengths>.
@@ -517,8 +539,13 @@ FarCharacterOut = $F894
 ;; Inherit: <Apple2gsMonitor:FarScreenOut>
 FarScreenOut = $F897
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsMonitor:FarResetScreen>
+FarResetScreen = $FB2B
+.else
 ;; Inherit: <Apple2gsMonitor:FarResetScreen>
 FarResetScreen = $FB2C
+.endif
 
 ; Opcodes that hide the instruction after them.
 

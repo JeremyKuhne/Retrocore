@@ -3,11 +3,20 @@
 
 ;; Test 4: the RAM's address lines. Every word of the four banks from $0400 to $BFFC and from $D000 to $FFFC gets its
 ;; own address plus the word at <TestedBank> before the first is read. Shadowing is off, and the language card shows its
-;; first bank.
-;; Out: carry = set for bad RAM. The codes go to bank $E1, where <ShowTestNumber> does not look.
+;; first bank. On the 1 MB logic board ROM 03 tests banks $02 to $0F too, from $0000 to $FFFC.
+;;
+;; When the microcontroller does not answer, ROM 03 pulls <ShadowRegister>'s value without having pushed it: a byte of
+;; the return address, so that RTL goes elsewhere.
+;; Out: carry = set for bad RAM. In ROM 01 the codes go to bank $E1, where <ShowTestNumber> does not look.
 .proc AddressTest
+.if ROM_VERSION = 3
+    sep #%00110000
+    jsr ReadMicroVersion
+    bcs NoAnswer
+.else
     pea $00E1
     plb
+.endif
     lda ShadowRegister
     pha
     lda #SHADOW_ALL_OFF
@@ -42,6 +51,45 @@
     plx
     dex
     bpl FillNext
+.if ROM_VERSION = 3
+
+    ; The 1 MB logic board's other banks.
+    lda MicroVersion
+    cmp #MICRO_VERSION_1_MB
+    bcc CheckBanks
+    lda #1
+    sta TestedBank
+
+    ;; The next of them.
+    FillAdded:
+    inc TestedBank
+    lda TestedBank
+    cmp #ADDED_BANKS_END
+    bcs CheckBanks
+    sta CellPointer + 2
+    rep #%00110000
+    .a16
+    .i16
+    stz CellPointer
+    ldy #0
+    ldx #$FFFE
+    jsr FillAddresses
+    sep #%00100000
+    .a8
+    .i8
+    bra FillAdded
+
+    ;; The microcontroller did not answer.
+    NoAnswer:
+    lda #$FF
+    sta TestCode
+    sec
+    bra Finish
+
+    ;; Checks the four banks.
+    CheckBanks:
+    sep #%00010000
+.endif
     ldx #BANK_COUNT - 1
 
     ;; The next bank again.
@@ -77,6 +125,42 @@
     bcs Finish
     dex
     bpl CheckNext
+.if ROM_VERSION = 3
+
+    ; The 1 MB logic board's other banks again.
+    lda MicroVersion
+    cmp #MICRO_VERSION_1_MB
+    bcc Finish
+    lda #1
+    sta TestedBank
+
+    ;; The next of them.
+    CheckAdded:
+    sep #%00110000
+    inc TestedBank
+    lda #ADDED_BANKS_END - 1
+    cmp TestedBank
+    bcc Finish
+    lda TestedBank
+    sta CellPointer + 2
+    rep #%00110000
+    .a16
+    .i16
+    stz CellPointer
+    ldy #0
+    ldx #$FFFE
+    jsr CheckAddresses
+    bcc CheckAdded
+    sep #%00110000
+    .a8
+    .i8
+
+    ;; Puts the switches back.
+    Finish:
+    pla
+    sta $E00000 + ShadowRegister
+    bit LanguageCardRomWriteBank2
+.else
 
     ;; Puts the switches back.
     Finish:
@@ -84,6 +168,7 @@
     pla
     sta ShadowRegister
     plb
+.endif
     rtl
 .endproc
 

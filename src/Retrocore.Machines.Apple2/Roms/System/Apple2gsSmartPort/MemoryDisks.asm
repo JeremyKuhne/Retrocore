@@ -14,8 +14,31 @@
 
     ; <BufferPointer> needs its true bank when auxiliary memory is on for what the command does with the buffer.
     lda Command
+.if ROM_VERSION = 3
+    and #%00111111
+    tax
+
+    ; The count of parameters must be right. FindDevices gives Init one more than its list has.
+    lda l:CommandCounts,x
+    and #<(~COMMAND_SENDS)
+    cpx #COMMAND_INIT
+    bne CheckCount
+    inc a
+
+    ;; A has the count.
+    CheckCount:
+    cmp ParameterCount
+    beq CountRight
+    lda #ERROR_BAD_PARAMETER_COUNT
+    sta PacketStatus
+    bra PutBack
+
+    ;; Looks the command up.
+    CountRight:
+.else
     and #%00001111
     tay
+.endif
     rep #%00110000
     .a16
     .i16
@@ -24,7 +47,11 @@
     ;; A bit of <RAM_DISK_TAKES> for each command, from Status's.
     NextCommand:
     ror a
+.if ROM_VERSION = 3
+    dex
+.else
     dey
+.endif
     bpl NextCommand
     sep #%00110000
     .a8
@@ -54,14 +81,23 @@
     sep #%00110000
     .a8
     .i8
+.if ROM_VERSION = 3
+
+    ;; Puts the switches back.
+    PutBack:
+    pla
+    sta StateRegister
+    plb
+.else
     pla
     sta StateRegister
     plb
     bcc Done
     lda #ERROR_IO
     sta PacketStatus
+.endif
 
-    ;; A carry gave <ERROR_IO>. Without one, the error that the function left counts.
+    ;; The error that the function left counts, and in ROM 01 <ERROR_IO> for a carry.
     Done:
     clc
     lda PacketStatus
@@ -106,7 +142,11 @@
     lda Command
     and #%00111111
     cmp #COMMAND_INIT
+.if ROM_VERSION = 3
+    bne CheckUnit
+.else
     bne Call
+.endif
 
     ; Init looks for the disk.
     ldx #ROM_DISK_NAME_SIZE - 1
@@ -118,6 +158,14 @@
     bne None
     dex
     bpl NextLetter
+.if ROM_VERSION = 3
+    bra Call
+
+    ;; Other calls need the ROM disk to have a unit.
+    CheckUnit:
+    lda RomDiskUnit
+    beq None
+.endif
 
     ;; The ROM disk gets the command in page zero.
     Call:
@@ -134,7 +182,11 @@
     ;; There is no ROM disk.
     None:
     sec
+.if ROM_VERSION = 3
+    lda #ERROR_NO_DRIVE
+.else
     lda #ERROR_IO
+.endif
     sta PacketStatus
     rts
 .endproc
@@ -142,3 +194,8 @@
 ;; What a ROM disk starts with, in characters with bit 7 set.
 RomDiskName:
     .byte 'R' | $80, 'O' | $80, 'M' | $80, 'D' | $80, 'I' | $80, 'S' | $80
+.if ROM_VERSION = 3
+
+    ; Unused.
+    .res $6400 - *, 0
+.endif

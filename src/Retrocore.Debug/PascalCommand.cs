@@ -30,8 +30,8 @@ namespace Retrocore.Debug;
 ///   <c>--pascal catalog disk [--json]</c> lists the files. <c>--pascal extract disk NAME output [--raw]</c> writes
 ///   one, a text file as plain text unless <c>--raw</c>. <c>--pascal segments code</c> lists a code file's segments
 ///   and procedures, and <c>--pascal disassemble code [SEGMENT[.PROCEDURE]]</c> disassembles them: p-code as p-code,
-///   and assembled procedures as 6502 code from offset 0, or in a IV.0 code file the TMS 9900's. A code file is a file's path, or a disk and the file's
-///   name.
+///   and assembled procedures as 6502 code from offset 0, or in a IV.0 code file as the TMS 9900's. A
+///   code file is a file's path, or a disk and the file's name.
 ///  </para>
 ///  <para>
 ///   <c>--pascal sos output NAME [--boot disk] --from disk FILE... [--from disk FILE...]</c> builds a SOS volume

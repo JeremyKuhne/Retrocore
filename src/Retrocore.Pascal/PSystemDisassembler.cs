@@ -80,7 +80,8 @@ public sealed class PSystemDisassembler(PSystemCodeFile file)
             {
                 // The next instruction is at the next word.
                 int length = Math.Min(2, end - at);
-                lines.Add(new(at, length == 1 ? $".byte ${code[at]:X2}" : $".byte ${code[at]:X2}, ${code[at + 1]:X2}", ""));
+                string second = length == 1 ? "" : $", ${code[at + 1]:X2}";
+                lines.Add(new(at, $".byte ${code[at]:X2}{second}", ""));
                 at += length;
                 continue;
             }
@@ -108,9 +109,9 @@ public sealed class PSystemDisassembler(PSystemCodeFile file)
         string Call(int number, int procedure) => file.NameOf(segment, number) is { } name ? $"{name}.{procedure}" : "";
     }
 
-    // The constant at an offset in words, when it is characters. It is a packed array when the next p-code takes one: of
-    // the words MOV moves or the bytes EQBYT, LEBYT or GEBYT compares. Otherwise it is taken for a string, which has its
-    // length first.
+    // The constant at an offset in words, when it is characters. It is a packed array when the next p-code takes one:
+    // of the words MOV moves or the bytes EQBYT, LEBYT or GEBYT compares. Otherwise it is taken for a string, which
+    // has its length first.
     private static string Characters(PSystemSegment segment, int offset, PSystemInstruction? next)
     {
         int at = segment.Constants + (offset * 2);

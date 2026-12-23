@@ -187,7 +187,8 @@ public class PSystemFileTests
     {
         // In place of HELPER: MOV @>1234,R1 and B *R11, then the list from $20 to its last word, $28.
         byte[] data = CodeFile(mostFirst: true);
-        Slot(data, 1, "HELPER", block: 2, words: 0x17, PSystemSegmentKind.Separate, information: 0x8800, mostFirst: true);
+        const PSystemSegmentKind Separate = PSystemSegmentKind.Separate;
+        Slot(data, 1, "HELPER", block: 2, words: 0x17, Separate, information: 0x8803, mostFirst: true);
         data.AsSpan(296, 8).Fill((byte)' ');
         Span<byte> helper = data.AsSpan(2 * Block);
         Header(helper, "HELPER", dictionary: 0x2C, relocations: 0, constants: 0, mostFirst: true);

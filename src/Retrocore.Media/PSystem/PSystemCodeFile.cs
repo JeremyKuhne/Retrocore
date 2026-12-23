@@ -26,8 +26,8 @@ namespace Retrocore.Media;
 ///   negative when that is native code.
 ///  </para>
 ///  <para>
-///   In an assembled segment that isn't linked yet each native procedure has a relocation list of its own, after its
-///   code, and its Exit_IC is the offset, in words, of the list's end.
+///   In an assembled segment that isn't linked yet a native procedure can have a relocation list of its own, after its
+///   code, and its Exit_IC is then the offset, in words, of the list's last word, from which it is read down.
 ///  </para>
 /// </remarks>
 public sealed class PSystemCodeFile
@@ -100,7 +100,7 @@ public sealed class PSystemCodeFile
             if (Order(dictionary[ByteSex..]) is not { } mostFirst)
             {
                 throw new InvalidDataException(
-                    $"The segment dictionary at block {block} does not end with the word 1, as the p-System's version IV.0 writes it.");
+                    $"The segment dictionary at block {block} does not end with the word 1, as a IV.0 one does.");
             }
 
             for (int slot = 0; slot < Slots; slot++)
@@ -174,11 +174,14 @@ public sealed class PSystemCodeFile
         HashSet<int> relocations = [];
         if (length != 0)
         {
-            order = length >= SegmentHeader && start != 0 ? Order(code[12..]) ?? throw Damaged(name) : throw Damaged(name);
+            if (length < SegmentHeader || start == 0) { throw Damaged(name); }
+
+            order = Order(code[12..]) ?? throw Damaged(name);
             constants = PSystemSegment.Word(code[14..], order) * 2;
             int list = PSystemSegment.Word(code[2..], order) * 2;
             if (list != 0) { Relocate(code, list, order, relocations, name); }
-            procedures = Procedures(code, order, constants, kind == PSystemSegmentKind.Separate ? relocations : null, name);
+            bool linked = kind != PSystemSegmentKind.Separate;
+            procedures = Procedures(code, order, constants, linked ? null : relocations, name);
             if (outer)
             {
                 int end = Math.Min(data.Length, start + length + (Word(family, 2) * 2));
@@ -220,7 +223,8 @@ public sealed class PSystemCodeFile
         int lowest = dictionary - (count * 2);
         if (count > MaximumProcedures || lowest < SegmentHeader) { throw Damaged(name); }
 
-        // A procedure's space ends where the next one's Exit_IC is, or the constants, or the dictionary's last word.
+        // A procedure's space ends where the next one's Exit_IC is, or the constants, or the dictionary's last word, or
+        // before that at its own relocation list.
         List<int> starts = [lowest];
         if (constants != 0) { starts.Add(constants); }
         for (int number = 1; number <= count; number++)
@@ -258,7 +262,8 @@ public sealed class PSystemCodeFile
     }
 
     // Adds a relocation list's offsets, and gets where the list starts. It goes down from its last word: for each
-    // sublist its type, in the high byte, the number of its offsets, and those. One of type 0, with none, ends it.
+    // sublist its type, in the high byte as TI's files have it, the number of its offsets, and those. One of type 0,
+    // with none, ends it.
     private static int Relocate(ReadOnlySpan<byte> code, int at, bool mostFirst, HashSet<int> offsets, string name)
     {
         while (Next(code) is int type && type >> 8 != 0)

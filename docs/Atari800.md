@@ -226,11 +226,11 @@ Enter fire. The debug host's requests for these are `retro/joystick` (a `port` f
 ## Testing
 
 `AtariMachineTests`, `AtariControllerTests`, `PokeyTests`, `AtariTimingTests`, `AtariDiskTests`, `Atari810Tests`,
-`Atari1050Tests`, `AtariTapeTests` and `AtariCartridgeTests` cover the 400 and 800, on
-MAME's `a800` set and Atari BASIC's cartridges when they are there and otherwise on the SDK's builds of the OS, the
-floating point package, the drives' firmware and BASIC. `AtariXlTests` covers the XL and XE, on their dumps or else the
-SDK's builds. `AtariFlashTests` checks the flash memory chips by their data sheets.
-`AtariOsSourceTests`, `AtariXlOsSourceTests`, `AtariFloatingPointSourceTests`, `AtariBasicSourceTests`,
+`Atari1050Tests`, `AtariTapeTests` and `AtariCartridgeTests` cover the 400 and 800, on MAME's `a800` set and Atari
+BASIC's cartridges when they are there and otherwise on the SDK's builds of the OS, the floating point package, the
+drives' firmware and BASIC. `AtariXlTests` covers the XL and XE, on their dumps or else the SDK's builds.
+`AtariFlashTests` checks the flash memory chips by their data sheets. `AtariOsSourceTests`, `AtariXlOsSourceTests`,
+`AtariFloatingPointSourceTests`, `AtariBasicSourceTests`,
 `Atari810SourceTests` and `Atari1050SourceTests` pin each source's builds by digest, compare them with dumps when they
 are there, and lint them; all but `AtariXlOsSourceTests` and `Atari1050SourceTests` run the machine on their builds (the
 OS's with the floating point dump).

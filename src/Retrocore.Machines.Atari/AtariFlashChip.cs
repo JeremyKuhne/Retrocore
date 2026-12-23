@@ -19,7 +19,8 @@ namespace Retrocore.Machines.Atari;
 ///   an erase no longer takes more sectors. The Am29F040B's bit 2 toggles too, at reads of a sector it is erasing.
 ///  </para>
 ///  <para>
-///   Times are the data sheets' typical ones. The command to suspend an erase is ignored, and no sector is protected.
+///   Times are the data sheets' typical ones, but a write fails after the longest. The command to suspend an erase is
+///   ignored, and no sector is protected.
 ///  </para>
 /// </remarks>
 internal sealed class AtariFlashChip

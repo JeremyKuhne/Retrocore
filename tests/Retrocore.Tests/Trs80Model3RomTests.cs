@@ -175,6 +175,31 @@ public class Trs80Model3RomTests
     }
 
     /// <summary>
+    ///  What CSAVE sends to the recorder reads as the bytes that it saved, at each speed.
+    /// </summary>
+    /// <param name="speed">The answer to Cass?.</param>
+    [TestMethod]
+    [DataRow("H")]
+    [DataRow("L")]
+    public void ItsSoundReads(string speed)
+    {
+        Trs80Model3Machine machine = Model3(Trs80Model3Variant.Model3);
+        machine.Run(Trs80Model3Timing.ClockHertz);
+        Type(machine, speed + "\r");
+        Type(machine, "\r");
+        machine.Run(Trs80Model3Timing.ClockHertz * 2UL);
+        Type(machine, "10 PRINT \"HI\";6*7\r");
+        CassetteImage tape = new();
+        machine.Bus.Cassette.Record(tape);
+        foreach (char character in "CSAVE \"A\"\r") { machine.Bus.Keyboard.Type((byte)character); }
+        while (!machine.Bus.Cassette.MotorOn) { machine.Run(8); }
+        byte[] wave = Trs80WaveVolumeTests.Written(machine.Bus.Cassette, machine.Run, Trs80Model3Timing.ClockHertz);
+
+        machine.Bus.Cassette.Stop();
+        Trs80WaveVolumeTests.Check(wave, tape.Bytes);
+    }
+
+    /// <summary>
     ///  A 1500 baud CAS image written by hand in the usual layout loads: 256 leader bytes, the sync byte, then the file,
     ///  10 PRINT "HI";6*7 named A.
     /// </summary>

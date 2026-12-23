@@ -225,6 +225,27 @@ internal static class CocoSound
     }
 
     /// <summary>
+    ///  Makes a tape into the sound that the machine records: a 16-bit mono WAV file of 44,100 samples a second.
+    /// </summary>
+    /// <param name="bytes">The bytes, as a <c>.cas</c> image has them.</param>
+    /// <returns>The file.</returns>
+    /// <exception cref="InvalidDataException">The tape is too long.</exception>
+    internal static byte[] ToWave(ReadOnlySpan<byte> bytes)
+    {
+        const int Rate = 44100;
+        const short High = 20_000;
+        if (bytes.Length > Trs80Sound.LongestTape) { throw Trs80Sound.TooLong(); }
+        List<sbyte> samples = Write(bytes, Rate, isInverted: false, hasSilence: true);
+        byte[] wave = WaveFile.Create(samples.Count, Rate);
+        for (int sample = 0; sample < samples.Count; sample++)
+        {
+            WaveFile.Put(wave, sample, (short)(samples[sample] * High));
+        }
+
+        return wave;
+    }
+
+    /// <summary>
     ///  Makes bytes into the sound that the machine records.
     /// </summary>
     /// <param name="bytes">The bytes, as a <c>.cas</c> image has them.</param>

@@ -160,6 +160,9 @@ A Model 100's tape is a WAV recording, and a Color Computer's can be one. A reco
 sound of every file that is not changed stays as it was recorded, with the recording's other chunks, and a new file's is
 made as the machine makes it, in the recording's own sample rate and format.
 
+A WAV recording of a TRS-80's tape lists its files and copies them out, but is only read. [Convert](#another-format) it
+to CAS to change it, or to play it in a machine, and convert a CAS image to WAV for a real machine to load.
+
 A file's contents have the form that a disk of the same machine gives them, so it copies between the two as it is. A
 file copied from a tape gets the extension that a disk needs:
 
@@ -195,7 +198,9 @@ file copied from a tape gets the extension that a disk needs:
   more than 256K.
 - Nothing on a tape without files would say which machine it is for, so the last one is not deleted.
 - A copy of a Level I file has its address in its name, as in `LEVEL1#064200`, and goes back to a Level I tape so.
-- WAV recordings of the TRS-80's tapes, and any tapes of machines that are not named here, list no files yet.
+- A TRS-80 recording can run up to a tenth fast or slow, have noise, or have its waves upside down, and hold files of
+  more than one speed. Only what follows a leader is read from it.
+- Tapes of machines that are not named here list no files yet.
 
 In the [media window](#the-media-window) **Map** shows the tape's files along its length, and a click on one selects
 it. **Move Earlier on the Tape** and **Move Later on the Tape** in a file's menu, or Alt+Shift+Up and Alt+Shift+Down,
@@ -275,9 +280,10 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides |
 | Atari 8-bit | ATR, XFD; from ATX |
 | Atari ST, floppy | ST, MSA, DMK, IMD |
+| Tapes of the TRS-80 Model I, III and 4 and of the Color Computer | CAS, WAV |
 
 - What is lost is, for example, a copy-protected track in a DSK, a deleted data mark in a JVC, a Macintosh disk's tags
-  in a PO, and the recording itself in anything made from an A2R.
+  in a PO, and the recording itself in anything made from an A2R or in a CAS made from a WAV.
 - The lock is kept in WOZ, 2MG, DMK, JV3 and ATR. A sector that the image has
   only the ID of is lost in every format.
 - A disk whose files Retrocore does not read, such as a game's, is converted by its size and extension: a DO or PO of
@@ -288,7 +294,10 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 - A disk's lock, a comment in an IMD, Teledisk or 2MG image, DiskCopy's or a VDK's name for a disk, and a WOZ's own
   title and the like are beside the data, as are bytes after the disk's own in a DMK, ATR or Kaypro image. A note says
   which of them a format does not keep.
-- Tapes, the Altair's, Alto's and Portable Disk Drive's disks, and an Atari ST's hard disks have no other format here.
+- A tape's WAV is what the machine would record, of 44,100 samples a second, with a second of silence between a TRS-80's
+  recordings. A tape of more than 256K, over an hour of sound, is not written as one.
+- A Model 100's tape, the Altair's, Alto's and Portable Disk Drive's disks, and an Atari ST's hard disks have no other
+  format here.
 
 ## The media window
 
@@ -432,7 +441,7 @@ changes. On CP/M a sector is a record of 128 bytes, as its files count them, wha
 | Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
 | Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, DMK, IMD, a hard disk's blocks |
-| [Tapes](#tapes) of the TRS-80 Model I, III and 4 | CAS |
+| [Tapes](#tapes) of the TRS-80 Model I, III and 4 | CAS; WAV, which is only read |
 | [Tapes](#tapes) of the Color Computer | CAS, WAV |
 | [Tapes](#tapes) of the Model 100 and 102 | WAV |
 

@@ -17,7 +17,8 @@ namespace Retrocore.Media.Volumes;
 /// <remarks>
 ///  <para>
 ///   The disk is read as a drive would read it and written as a drive would save it, so a format's codec decides what is
-///   lost. The image itself is never changed. Tapes are not converted here.
+///   lost. A TRS-80's or Color Computer's tape is written as the sound that the machine records, or as the bytes in it.
+///   The image itself is never changed.
 ///  </para>
 /// </remarks>
 public static class ImageConverter
@@ -88,14 +89,14 @@ public static class ImageConverter
         }
         catch (Exception exception) when (IsRefusal(exception))
         {
-            throw new InvalidDataException($"{target.Format} cannot hold this disk. {exception.Message}", exception);
+            throw new InvalidDataException($"{target.Format} cannot hold this image. {exception.Message}", exception);
         }
 
         string Refusal()
         {
             if (name == reading.Format) { return $"The image is a {name} already."; }
             return targets.Count == 0
-                ? "No other format holds this disk."
+                ? "No other format holds this image."
                 : $"A {reading.Format} image is not written as {name}. It is written as {string.Join(", ", targets.Select(target => target.Format))}.";
         }
     }
@@ -132,12 +133,50 @@ public static class ImageConverter
             "D64" or "G64" or "G71" => Commodore(image),
             "ATR" or "ATX" or "XFD" => Atari(image),
             "DC42" or "IMAGE" => DiskCopy(DiskCopyImage.Load(image)),
+            "CAS" when reading.Volumes.Count != 0 => [new("WAV", "wav", () => Sound(image, reading))],
+            "WAV" => Recording(image, reading),
             "Altair 8-inch" or "Diablo 31" or "Diablo 44" or "PDD1" or "PDD2" or FatVolumes.HardDisk => [],
             _ => Unread(image, Normalize(extension), reading.Format)
         };
 
         return [.. targets.Where(target => target.Format != reading.Format)];
     }
+
+    // A tape as the machine records it.
+    private static EncodedImage Sound(byte[] image, MediaReading reading)
+    {
+        bool isCoco = reading.Volumes[0] is CocoTapeFiles;
+        byte[] wave = isCoco ? CocoSound.ToWave(image) : Trs80Sound.Write(image);
+        byte[] heard = Tape(wave, isCoco);
+        if (heard.AsSpan().SequenceEqual(image)) { return new(wave, []); }
+
+        // A tape's files are whole in its sound but for what is damaged in the image too.
+        IEnumerable<string> lost = Files(image)
+            .Zip([.. Files(heard), .. Enumerable.Repeat<TapeRecording?>(element: null, Files(image).Count)])
+            .Where(pair => pair.Second?.Contents is not { } contents || !contents.AsSpan().SequenceEqual(pair.First.Contents))
+            .Select(pair => $"'{pair.First.File.Path}' does not read from the sound as it does from the image.");
+
+        return With(new(wave, [.. lost]), "What the image has beside its files can be other bytes when the sound is read.");
+
+        IReadOnlyList<TapeRecording> Files(byte[] tape) => isCoco ? CocoTapeReader.Read(tape) : Trs80TapeReader.Read(tape);
+    }
+
+    private static List<ConversionTarget> Recording(byte[] image, MediaReading reading) => reading.Volumes switch
+    {
+        [] => throw new InvalidDataException("Retrocore finds no tape in this recording, so it is not converted."),
+        [CocoTapeFiles or Trs80TapeFiles] =>
+        [
+            new(
+                "CAS",
+                "cas",
+                () => new(
+                    Tape(image, reading.Volumes[0] is CocoTapeFiles),
+                    ["The recording itself: only the bytes that read from it are kept."]))
+        ],
+        _ => []
+    };
+
+    private static byte[] Tape(byte[] wave, bool isCoco) => isCoco ? CocoSound.Read(new(wave)).Bytes : Trs80Sound.Read(new(wave)).Bytes;
 
     // An image in which no file system reads, such as a game's own disk, by its size and extension.
     private static IReadOnlyList<ConversionTarget> Unread(byte[] image, string kind, string format)

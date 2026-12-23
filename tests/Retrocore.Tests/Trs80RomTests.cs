@@ -100,6 +100,39 @@ public class Trs80RomTests
     }
 
     /// <summary>
+    ///  What CSAVE sends to the recorder reads as the bytes that it saved, at Level II's 500 baud and Level I's 250.
+    /// </summary>
+    /// <param name="isLevel1">Whether the ROM is Level I's.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void ItsSoundReads(bool isLevel1)
+    {
+        byte[] rom = isLevel1 ? Chip("level1.rom") : [.. Chip("rom-a.z1"), .. Chip("rom-b.z2"), .. Chip("rom-c.z3")];
+        Trs80Configuration configuration = isLevel1
+            ? new() { Rom = Trs80Rom.Level1, RamKilobytes = 16, ExpansionInterface = false }
+            : new() { DiskController = false };
+
+        Trs80Machine machine = new(configuration, new(rom, Chip("mcm6670p.z29")));
+        Run(machine, seconds: 1);
+        Type(machine, "\r");
+        Run(machine, seconds: 3);
+        Type(machine, "10 PRINT \"SAVED\";7*6\r");
+        Run(machine, seconds: 1);
+        Media.Trs80.CassetteImage tape = new();
+        machine.Bus.Cassette.Record(tape);
+        foreach (char character in isLevel1 ? "CSAVE\r" : "CSAVE \"A\"\r")
+        {
+            machine.Bus.Keyboard.Type((byte)character);
+        }
+
+        while (!machine.Bus.Cassette.MotorOn) { machine.Run(8); }
+        byte[] wave = Trs80WaveVolumeTests.Written(machine.Bus.Cassette, machine.Run, Trs80Timing.ClockHertz);
+        machine.Bus.Cassette.Stop();
+        Trs80WaveVolumeTests.Check(wave, tape.Bytes);
+    }
+
+    /// <summary>
     ///  Level I reaches its READY prompt in 4K.
     /// </summary>
     [TestMethod]

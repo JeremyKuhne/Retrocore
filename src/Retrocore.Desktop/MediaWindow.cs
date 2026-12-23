@@ -1324,7 +1324,7 @@ internal sealed class MediaWindow : Window
             string more = losses.Count > Most ? $"\nAnd {losses.Count - Most} more." : "";
             string? answer = await Dialog.Ask(
                 _overlay,
-                $"{converted.Format} does not hold all of this disk. {Path.GetFileName(path)} would be without:\n\n{string.Join('\n', losses.Take(Most))}{more}",
+                $"{converted.Format} does not hold all of this image. {Path.GetFileName(path)} would be without:\n\n{string.Join('\n', losses.Take(Most))}{more}",
                 ["Convert Anyway"]);
 
             if (answer is null) { return; }

@@ -9,7 +9,7 @@ SOS volumes; GS/OS's extended files still keep a volume from more than a rename 
 not read. New images of all of these are made, and the systems start from them or use them, images are converted between
 formats, and text and BASIC between systems as they are copied. Changes that are not saved outlive a window that stops.
 The disk or tape in a running machine's drive is changed beside it, and swapped for the changed one on Save. Of phase
-6, WAV recordings of the TRS-80's tapes, and showing or exporting a tape's sound are still to do.
+6, showing the sound of a recording is still to do.
 What reads, the commands and the window are in [disk images](../DiskImages.md). The media
 manager is a two-pane file explorer for disk, hard disk and tape images. It moves files between images and the local
 file system, converts them on the way, and edits text, BASIC and binary files in place. It is built on the [media

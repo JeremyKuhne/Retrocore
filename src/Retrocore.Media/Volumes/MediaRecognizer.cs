@@ -236,6 +236,7 @@ public static class MediaRecognizer
         {
             TapeFiles? recording = Attempt(() => Model100TapeFiles.Open(image));
             recording ??= Attempt(() => CocoWaveFiles.OpenWave(image));
+            recording ??= Attempt(() => Trs80WaveFiles.OpenWave(image));
             return Or("WAV", recording is not null ? [new("WAV", [recording], [])] : []);
         }
 

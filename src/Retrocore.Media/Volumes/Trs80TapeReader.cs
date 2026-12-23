@@ -98,6 +98,26 @@ internal static class Trs80TapeReader
         return [.. found.Select(recording => recording.File.Type == Data ? Whole(tape, recording) : recording)];
     }
 
+    /// <summary>
+    ///  Finds the recordings, each with its own leader, of which a file of data can have many.
+    /// </summary>
+    /// <param name="tape">The image.</param>
+    /// <returns>Where each starts, has its sync byte and ends, and whether it is a Level I block.</returns>
+    internal static List<(int Start, int Sync, int End, bool IsLevel1)> Leaders(byte[] tape)
+    {
+        List<(int Start, int Sync, int End, bool IsLevel1)> found = [];
+        (int Start, int Sync)? next = Leader(tape, 0, least: 1);
+        while (next is { } leader)
+        {
+            TapeRecording recording = Recording(tape, leader.Start, leader.Sync + 1, isFast: tape[leader.Sync] == FastSync);
+            next = Leader(tape, recording.End, LaterLeader);
+            bool isLevel1 = recording is { File.Name: "LEVEL1", NameAt: null };
+            found.Add((leader.Start, leader.Sync, next?.Start ?? tape.Length, isLevel1));
+        }
+
+        return found;
+    }
+
     private static TapeRecording Whole(byte[] tape, TapeRecording data)
     {
         byte[] contents = tape[data.Start..data.End];

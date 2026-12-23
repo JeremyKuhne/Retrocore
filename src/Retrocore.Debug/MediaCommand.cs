@@ -292,7 +292,7 @@ internal static class MediaCommand
         string extension = Path.GetExtension(image);
         MediaReading reading = Reading(image, MediaRecognizer.Read(bytes, extension), number, error);
         IReadOnlyList<ConvertedImage> images = ImageConverter.All(bytes, extension, reading);
-        if (images.Count == 0) { output.WriteLine("No other format holds this disk."); }
+        if (images.Count == 0) { output.WriteLine("No other format holds this image."); }
         foreach (ConvertedImage converted in images)
         {
             output.WriteLine($"{converted.Format,-5}.{converted.Extension,-5}{(converted.Image.IsLossless ? "keeps all the data" : "loses:")}");

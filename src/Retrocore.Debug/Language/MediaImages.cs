@@ -125,7 +125,9 @@ internal sealed partial class MediaImages : DisposableBase
     /// <param name="parameters">The request's params.</param>
     /// <returns>
     ///  Its <c>text</c>, or <c>data</c> in base 64 for its raw contents; the <c>dialect</c> of a BASIC program's listing;
-    ///  whether it is <c>editable</c> as shown, with <see cref="Write"/>; and the file's <c>problem</c>.
+    ///  whether it is <c>editable</c> as shown, with <see cref="Write"/>; and the file's <c>problem</c>. With its raw
+    ///  contents come the <c>address</c> that their first byte loads at, or 0, and whether its processor is
+    ///  <c>bigEndian</c>.
     /// </returns>
     /// <exception cref="InvalidDataException">The file does not read.</exception>
     /// <exception cref="ArgumentException">The image has no such volume.</exception>
@@ -146,6 +148,8 @@ internal sealed partial class MediaImages : DisposableBase
         {
             view["data"] = Convert.ToBase64String(contents);
             view["editable"] = canChange;
+            view["address"] = FilePreview.FirstAddress(volume.FileSystem, file);
+            view["bigEndian"] = CodeListing.IsBigEndian(volume.FileSystem, file);
         }
         else if (canChange && show is not ("bytes" or "code") && AsText(volume.FileSystem, file, contents) is { } text)
         {

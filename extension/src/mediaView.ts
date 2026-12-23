@@ -12,6 +12,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { basicLanguageOf } from "./basicLanguage";
+import { mediaBytesViewType, registerMediaBytes, type RawFile, type RawFiles } from "./mediaBytes";
 import { languageClientStarts, languageRequest, onDidStartLanguageClient } from "./languageClient";
 import {
     addedMessage, copiedMessage, describeFile, describeImage, describeVolume, fileDetails, fileUri, fromQuery, imageExtensions, imageProblems, plain, volumesOf,
@@ -157,7 +158,7 @@ class ImagesTree implements vscode.TreeDataProvider<Node> {
 }
 
 /** The files in the images as documents. Saving one changes its image, which is then saved by itself. */
-class MediaFileSystem implements vscode.FileSystemProvider {
+class MediaFileSystem implements vscode.FileSystemProvider, RawFiles {
     private readonly changes = new vscode.EventEmitter<vscode.FileChangeEvent[]>();
     readonly onDidChangeFile = this.changes.event;
     /** The language of each document that is a BASIC program's listing, by its address, as last read. */
@@ -177,7 +178,7 @@ class MediaFileSystem implements vscode.FileSystemProvider {
         return this.state.get<Record<string, string>>(startedKey)?.[uri.toString()];
     }
 
-    private async start(uri: vscode.Uri, bytes: Buffer): Promise<void> {
+    async start(uri: vscode.Uri, bytes: Buffer): Promise<void> {
         const hash = hashOf(bytes);
         if (this.started(uri) === hash) return;
         // Those of documents that are no longer open are dropped.
@@ -193,7 +194,7 @@ class MediaFileSystem implements vscode.FileSystemProvider {
 
     /** Has the open documents of an image's files read again, or of every image's. */
     changedImage(image?: string): void {
-        // A hex editor's document is no text document, and is found by its tab.
+        // The bytes' editor's document is no text document, and is found by its tab.
         const open = [...vscode.workspace.textDocuments.map(document => document.uri), ...tabsOf(image).map(([, uri]) => uri)];
         const uris = [...new Map(open.filter(uri => isOf(uri, image)).map(uri => [uri.toString(), uri])).values()];
         if (uris.length !== 0) this.changes.fire(uris.map(uri => ({ type: vscode.FileChangeType.Changed, uri })));
@@ -206,9 +207,9 @@ class MediaFileSystem implements vscode.FileSystemProvider {
         return { path: address.image, volume: address.volume, directory: address.directory, file: address.file, show };
     }
 
-    private async view(uri: vscode.Uri): Promise<{ bytes: Buffer; since: number; editable: boolean }> {
+    private async view(uri: vscode.Uri): Promise<RawFile & { since: number }> {
         const named = MediaFileSystem.named(uri);
-        let view: { text?: string; data?: string; dialect?: string; editable: boolean };
+        let view: { text?: string; data?: string; dialect?: string; editable: boolean; address?: number; bigEndian?: boolean };
         try {
             view = await request("retrocore/media/view", named);
         } catch (error) {
@@ -222,7 +223,15 @@ class MediaFileSystem implements vscode.FileSystemProvider {
         const before = this.times.get(key);
         const since = before === undefined ? Date.now() : before.bytes.equals(bytes) ? before.since : Math.max(Date.now(), before.since + 1);
         this.times.set(key, { bytes, since });
-        return { bytes, since, editable: view.editable };
+        return { bytes, since, editable: view.editable, address: view.address ?? 0, bigEndian: view.bigEndian ?? false };
+    }
+
+    raw(uri: vscode.Uri): Promise<RawFile> {
+        return this.view(uri);
+    }
+
+    ask<T>(method: string, uri: vscode.Uri, parameters: Record<string, unknown>): Promise<T> {
+        return request<T>(method, { ...MediaFileSystem.named(uri), ...parameters });
     }
 
     async stat(uri: vscode.Uri): Promise<vscode.FileStat> {
@@ -242,7 +251,7 @@ class MediaFileSystem implements vscode.FileSystemProvider {
         const started = this.started(uri);
         const { bytes: now } = await this.view(uri);
         // For a text document VS Code itself asks when the contents have another length now, so this asks when they have the
-        // same, and always for a hex editor, for which VS Code does not.
+        // same, and always for the bytes' editor, for which VS Code does not.
         if (started !== undefined && started !== hashOf(now) && (named.show === "raw" || started.startsWith(`${now.length}:`))) {
             const answer = await vscode.window.showWarningMessage(
                 plain(`${path.posix.basename(uri.path)} changed in its image since it was opened here. Replace it with yours?`), { modal: true }, "Replace");
@@ -344,6 +353,7 @@ export function registerMediaView(context: vscode.ExtensionContext): void {
         files.changedImage();
     }));
     context.subscriptions.push(vscode.workspace.registerFileSystemProvider(mediaScheme, files, { isCaseSensitive: true }));
+    registerMediaBytes(context, files);
 
     // A listing gets its dialect's colors, also in an editor that VS Code brings back.
     const color = async (document: vscode.TextDocument): Promise<void> => {
@@ -638,18 +648,11 @@ export function registerMediaView(context: vscode.ExtensionContext): void {
         await openImages([file.fsPath]);
     });
 
-    // The file's own bytes in Microsoft's Hex Editor, which saves them as any document's.
+    // The file's own bytes in the memory editor's page, which are saved as any document's.
     register("editBytes", async (node?: Node, selected?: Node[]) => {
-        const hexEditor = "ms-vscode.hexeditor";
-        if (vscode.extensions.getExtension(hexEditor) === undefined) {
-            const find = "Show Extension";
-            const answer = await vscode.window.showInformationMessage("Retrocore: Editing bytes needs Microsoft's Hex Editor extension.", find);
-            if (answer === find) await vscode.commands.executeCommand("workbench.extensions.search", `@id:${hexEditor}`);
-            return;
-        }
         for (const each of chosen(node, selected)) {
             if (each.kind !== "file" || each.file.directory) continue;
-            await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.from({ scheme: mediaScheme, ...fileUri(each.address, each.file.name, "raw") }), "hexEditor.hexedit");
+            await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.from({ scheme: mediaScheme, ...fileUri(each.address, each.file.name, "raw") }), mediaBytesViewType);
         }
     });
 

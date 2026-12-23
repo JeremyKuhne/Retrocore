@@ -48,6 +48,36 @@ public sealed class CodeListingTests
     }
 
     /// <summary>
+    ///  Checks that every byte of a file is listed where it is in the file, those of headers and records too, with its
+    ///  instructions at the addresses they load at.
+    /// </summary>
+    /// <param name="system">The file system.</param>
+    /// <param name="type">The file's type.</param>
+    /// <param name="address">Its address, or -1.</param>
+    /// <param name="contents">Its contents, in hex.</param>
+    /// <param name="start">Where the caller says that an instruction starts, or -1.</param>
+    /// <param name="expected">Each line's place, size and text.</param>
+    [TestMethod]
+    [DataRow("DOS 3.3", "B", 0x2000, "A900 4C0220", -1, "0+2 LDA #$00|2+3 JMP $2002")]
+    [DataRow("DOS 3.3", "B", 0x2000, "A900 4C0220", 1, "0+1 .byte $A9|1+1 BRK|2+3 JMP $2002")]
+    [DataRow("Commodore DOS 2", "PRG", 0xC000, "00C0 60", -1, "0+1 .byte $00|1+1 .byte $C0|2+1 RTS")]
+    [DataRow("LDOS 5.1", "CMD", -1, "01030052CD 01040152 3412 02020052", -1, "0+1 .byte $01|1+1 .byte $03|2+1 .byte $00|3+1 .byte $52|4+1 CALL $1234|5+1 .byte $01|6+1 .byte $04|7+1 .byte $01|8+1 .byte $52|9+2 .byte $34,$12|11+1 .byte $02|12+1 .byte $02|13+1 .byte $00|14+1 .byte $52")]
+    [DataRow("SOS", "SOS", -1, "534F53204E545250 0100AA 0030 0100 60", -1, "0+1 .byte $53|1+1 .byte $4F|2+1 .byte $53|3+1 .byte $20|4+1 .byte $4E|5+1 .byte $54|6+1 .byte $52|7+1 .byte $50|8+1 .byte $01|9+1 .byte $00|10+1 .byte $AA|11+1 .byte $00|12+1 .byte $30|13+1 .byte $01|14+1 .byte $00|15+1 RTS")]
+    [DataRow("FAT16", "", -1, "4E71 FFFF 60", -1, "0+2 NOP|2+2 .word $FFFF|4+1 .byte $60")]
+    public void EveryByteIsListed(string system, string type, int address, string contents, int start, string expected)
+    {
+        int code = type == "SOS" ? 0x0C : 0;
+        MediaFile file = new("A", "A", type, Address: address < 0 ? null : address, TypeCode: code);
+        HashSet<int> starts = start < 0 ? [] : [start];
+        byte[] bytes = Convert.FromHexString(contents.Replace(" ", ""));
+        (IEnumerable<CodeLine> lines, Func<int, int?> offsetOf) = CodeListing.Lines(system, file, bytes, starts);
+        IEnumerable<string> shown = lines.Select(line => $"{line.Offset}+{line.Size} {line.Text}");
+        string.Join('|', shown).Should().Be(expected);
+        offsetOf(0xFFFF).Should().BeNull();
+        if (system == "LDOS 5.1") { offsetOf(0x5202).Should().Be(10); }
+    }
+
+    /// <summary>
     ///  Checks that a system that says nothing of its processor is refused.
     /// </summary>
     [TestMethod]

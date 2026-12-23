@@ -7,11 +7,15 @@
 // bank, go to, following an expression, back and forward, bookmarks, find, copy, editing with undo, an inspector, RAM search of bytes or words, watching in VS Code's Watch
 // view and frozen bytes. The page asks the extension for bytes, labels,
 // characters, writes, freezes and watches; the extension asks the debugger, or VS Code for watches.
+//
+// The same page edits the bytes of a file on a disk image, where mediaBytes.ts answers it: without what needs a machine,
+// such as labels, breakpoints, freezing and comparing, with bytes that can be added and removed, and with VS Code's own undo.
 
 import { copyFormats, pageFunctions } from "./memoryModel";
 
-/** The memory editor's page, with its script allowed by the nonce. */
-export function memoryEditorHtml(nonce: string, assets?: { cspSource: string; codicons: string }): string {
+/** The memory editor's page, with its script allowed by the nonce, over a machine's memory or a file's bytes. */
+export function memoryEditorHtml(nonce: string, assets?: { cspSource: string; codicons: string }, over: "memory" | "file" = "memory"): string {
+    const file = over === "file";
     // The icons are VS Code's codicons, which the extension ships, as a webview cannot reach the workbench's.
     const source = assets === undefined ? "" : " " + assets.cspSource;
     return `<!doctype html><html><head>
@@ -201,30 +205,31 @@ body.narrow .item .k{width:auto}
 #status.error{color:var(--vscode-errorForeground)}
 .tip{position:fixed;z-index:20;max-width:420px;padding:4px 8px;border-radius:3px;font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);line-height:1.4;white-space:pre-line;pointer-events:none;color:var(--vscode-editorHoverWidget-foreground,var(--vscode-foreground));background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-background));border:1px solid var(--vscode-editorHoverWidget-border,var(--vscode-panel-border));box-shadow:0 2px 8px var(--vscode-widget-shadow,rgba(0,0,0,.36))}
 .ended{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--vscode-editor-background) 80%,transparent);font-size:14px}
+body.file .live{display:none!important}
 </style></head>
-<body>
-<div class="bar" role="toolbar" aria-label="Memory">
+<body${file ? ' class="file"' : ""}>
+<div class="bar" role="toolbar" aria-label="${file ? "File" : "Memory"}">
 <button id="back" class="action codicon codicon-arrow-left" disabled aria-label="Back" title="Back (Alt+Left)"></button>
 <button id="forward" class="action codicon codicon-arrow-right" disabled aria-label="Forward" title="Forward (Alt+Right)"></button>
-<div class="box" title="Go to address, label, or expression, e.g. $0400 or HL+2 (Ctrl+G)"><input id="goto" aria-label="Go to address" placeholder="Go to address or expression">
-<button id="follow" class="action codicon codicon-eye" aria-pressed="false" aria-label="Follow" title="Follow expression on each stop (e.g. PC or S+$100)"></button></div>
+<div class="box" title="${file ? "Go to address, e.g. $0400 (Ctrl+G)" : "Go to address, label, or expression, e.g. $0400 or HL+2 (Ctrl+G)"}"><input id="goto" aria-label="Go to address" placeholder="${file ? "Go to address" : "Go to address or expression"}">
+<button id="follow" class="live action codicon codicon-eye" aria-pressed="false" aria-label="Follow" title="Follow expression on each stop (e.g. PC or S+$100)"></button></div>
 <div class="box" title="Find hex bytes (A9 ?? 20), &quot;text&quot;, =number, or instructions (STA $C0??) (Ctrl+F)"><input id="find" aria-label="Find" placeholder="Find bytes, &quot;text&quot;, =number or instruction">
 <button id="findPrevious" class="action codicon codicon-arrow-up" aria-label="Find previous" title="Previous match (Shift+Enter, Shift+F3)"></button>
 <button id="findNext" class="action codicon codicon-arrow-down" aria-label="Find next" title="Next match (Enter, F3)"></button></div>
 <span class="spacer"></span>
-<select id="space" aria-label="Memory space" title="Select memory space or bank" hidden></select>
-<div class="box compare"><select id="compareWith" aria-label="Compare with" title="Compare memory against"><option value="">Changed since the last stop</option></select>
+<select id="space" aria-label="${file ? "Part of the file" : "Memory space"}" title="${file ? "Select the part of the file to show" : "Select memory space or bank"}" hidden></select>
+<div class="live box compare"><select id="compareWith" aria-label="Compare with" title="Compare memory against"><option value="">Changed since the last stop</option></select>
 <button id="highlight" class="action codicon codicon-diff" aria-pressed="true" aria-label="Highlight differences" title="Toggle difference highlighting"></button></div>
-<button id="snapshot" class="action codicon codicon-device-camera" aria-label="Snapshot" title="Take snapshot for comparison"></button>
-<button id="bookmarks" class="action codicon codicon-bookmark" aria-label="Bookmarks" title="Bookmarks"></button>
+<button id="snapshot" class="live action codicon codicon-device-camera" aria-label="Snapshot" title="Take snapshot for comparison"></button>
+<button id="bookmarks" class="live action codicon codicon-bookmark" aria-label="Bookmarks" title="Bookmarks"></button>
 </div>
 <div id="map" hidden aria-hidden="true"></div>
-<div class="main"><div id="bytes"><div id="head"></div><div id="grid" tabindex="0" role="grid" aria-label="Memory bytes"><div id="spacer"></div><div id="rows"></div></div><div id="strips"></div></div>
+<div class="main"><div id="bytes"><div id="head"></div><div id="grid" tabindex="0" role="grid" aria-label="${file ? "The file's bytes" : "Memory bytes"}"><div id="spacer"></div><div id="rows"></div></div><div id="strips"></div></div>
 <div id="listingPane"><div id="listingHead"><button class="heading" data-fold="listing" aria-label="Collapse the Disassembly column" title="Disassembly view. Click to collapse.">Disassembly</button></div>
 <div id="listing" role="list" aria-label="Disassembly"></div>
 <button class="strip cw" data-fold="listing" title="Expand the Disassembly column" hidden><span class="codicon codicon-triangle-down"></span>Disassembly<span class="codicon codicon-triangle-down"></span></button></div>
 <div id="sash" role="separator" aria-label="Resize the inspector" tabindex="0"></div>
-<div id="side"><div class="tabs"><div class="tablist" role="tablist"><button role="tab" data-tab="inspector" class="on">Inspector</button><button role="tab" data-tab="search">RAM search</button><button role="tab" data-tab="frozen" id="frozenTab">Frozen</button></div><span class="docks" id="docks"></span></div>
+<div id="side"><div class="tabs"><div class="tablist" role="tablist"><button role="tab" data-tab="inspector" class="on">Inspector</button><button role="tab" class="live" data-tab="search">RAM search</button><button role="tab" class="live" data-tab="frozen" id="frozenTab">Frozen</button></div><span class="docks" id="docks"></span></div>
 <div id="inspector" class="panel" aria-live="polite"></div><div id="actionMenu" class="menu" role="menu" hidden></div><div id="search" class="panel" hidden></div><div id="frozen" class="panel" hidden></div></div></div>
 <div id="status" role="status"></div>
 <div class="tip" id="tip" role="tooltip" hidden></div>
@@ -233,6 +238,8 @@ body.narrow .item .k{width:auto}
 ${pageFunctions.map(fn => fn.toString()).join("\n")}
 const copyFormats = ${JSON.stringify(copyFormats)};
 const vscode = acquireVsCodeApi();
+// Whether the bytes are a file's, which has a first and an end within the window and VS Code's undo, and no machine.
+const FILE = ${file};
 const SIZE = 0x10000, ROW = 16, ROWS = SIZE / ROW, LINE = 20, PAGE = 256;
 const bytes = new Uint8Array(SIZE);
 // 0 not read yet, 1 readable, 2 unreadable.
@@ -321,7 +328,12 @@ function layoutRows() {
     const top = Math.floor(grid.scrollTop / LINE), within = grid.scrollTop - top * LINE, shownAt = rowOf(cursor) - top, topAddress = rowStart(Math.min(top, rowCount() - 1));
     const showing = shownAt >= 0 && shownAt < visibleRows();
     rowStarts = null;
-    if (aligned && labels.length > 0) {
+    if (FILE) {
+        // Only the rows the file has, with the one its end is in.
+        const starts = [];
+        for (let start = info.first - info.first % ROW; start <= Math.min(SIZE - 1, info.end); start += ROW) starts.push(start);
+        rowStarts = Int32Array.from(starts);
+    } else if (aligned && labels.length > 0) {
         const starts = [];
         let next = 0;
         for (let block = 0; block < SIZE; block += ROW) {
@@ -349,7 +361,7 @@ function rowStart(row) {
 
 // A row's last address.
 function rowEnd(row) {
-    return row + 1 >= rowCount() ? SIZE - 1 : rowStart(row + 1) - 1;
+    return row + 1 >= rowCount() ? (FILE ? rowStart(row) + ROW : SIZE) - 1 : rowStart(row + 1) - 1;
 }
 
 // The row an address is in.
@@ -398,7 +410,9 @@ const compareSelect = document.getElementById("compareWith");
 let tab = "inspector";
 // origin is the first address of the 64K window the page shows, whose offsets every other address is; digits are
 // the hex digits an address has, 6 for the Lisa's 68000.
-let info = { bank: null, label: "", readOnly: false, bigEndian: false, origin: 0, digits: 4 };
+// For a file, first and end are the offsets in the window of its first byte there and of the place after its last,
+// start is the address of its first byte of all, and length how many it has.
+let info = { bank: null, label: "", readOnly: false, bigEndian: false, origin: 0, digits: 4, first: 0, end: 0, start: 0, length: 0 };
 let cursor = 0, anchor = 0, pane = visiblePane("hex"), nibble = null, ended = false, dragging = false, generation = 0;
 
 // The column the cursor edits: the one asked for, unless it is collapsed and the other shows.
@@ -520,6 +534,7 @@ function compare(offset, count) {
 
 // Asks for the labels and the character set, which can change at each stop as banks switch.
 async function loadExtras() {
+    if (FILE) return;
     void loadMap();
     try {
         const result = await request({ type: "labels" });
@@ -764,6 +779,8 @@ function rowHtml(row) {
                 character = escape(textOf(bytes[offset]));
                 if (bytes[offset] > 0x7F) textClasses += " hi";
             }
+        } else if (FILE && (offset !== info.end || info.readOnly)) {
+            // Past the file's ends there is nothing, but where a byte can be added there is a place for it.
         } else if (readable[offset] === 2) {
             shown = "··";
             character = "·";
@@ -975,7 +992,7 @@ function showListingLines() {
             : '<a class="src" role="link" tabindex="-1" data-src="' + escapeText(line.path) + '" data-line="' + line.line + '" title="Open ' + escapeText(line.path) + ", line " + line.line + '">'
                 + escapeText(fileName(line.path)) + ":" + line.line + "</a>";
         const label = line.label === null || line.label === undefined ? "" : line.label;
-        html += '<div class="' + classes + '" role="listitem" aria-keyshortcuts="F9 F2"' + (line.guess ? ' title="A guess: no source describes these bytes, and analysis takes them for ' + line.kind + '"' : "") + ' tabindex="' + (index === stop ? 0 : -1) + '" data-a="' + line.address + '" data-s="' + line.size + '">' + breakpointHtml(line) + '<span class="a">' + addressText(line.address) + "</span>"
+        html += '<div class="' + classes + '" role="listitem"' + (FILE ? "" : ' aria-keyshortcuts="F9 F2"') + (line.guess ? ' title="A guess: no source describes these bytes, and analysis takes them for ' + line.kind + '"' : "") + ' tabindex="' + (index === stop ? 0 : -1) + '" data-a="' + line.address + '" data-s="' + line.size + '">' + breakpointHtml(line) + '<span class="a">' + addressText(line.address) + "</span>"
             + '<span class="l"' + (label === "" ? "" : ' title="' + escapeText(label) + '"') + ">" + escapeText(label) + '</span><span class="t">' + text + "</span>"
             + (line.comment ? '<span class="cm">; ' + escapeText(line.comment) + "</span>" : "") + source + "</div>";
     }
@@ -1013,6 +1030,7 @@ function focusedListing() {
 
 // The gutter's breakpoint dot, filled where one stops at the line's address; clicking it, or F9, sets or takes it away.
 function breakpointHtml(line) {
+    if (FILE) return "";
     const on = Array.isArray(line.breakpoints) && line.breakpoints.length > 0;
     // The dot is hidden from screen readers, which hear "Breakpoint" at the line's start instead, and F9 as its shortcut.
     return '<span class="bp' + (on ? " on" : "") + '" data-bp="1" aria-hidden="true" title="'
@@ -1192,7 +1210,7 @@ function activateListing(target) {
     }
     const go = target.closest("[data-go]");
     if (go !== null) {
-        jump(Number(go.dataset.go));
+        void visit(Number(go.dataset.go), 1);
         grid.focus();
         return true;
     }
@@ -1218,7 +1236,7 @@ listingPanel.addEventListener("click", event => {
 listingPanel.addEventListener("dblclick", event => {
     const target = event.target;
     if (target && target.closest && (target.closest("[data-go]") || target.closest("[data-src]") || target.closest("[data-bp]"))) return;
-    void assembleAtCursor();
+    if (!FILE) void assembleAtCursor();
 });
 // Up and Down move between lines, Left and Right between a line and its links, Home and End to the first and last
 // line, Enter or Space does what a click does, and Escape goes back to the bytes.
@@ -1231,10 +1249,10 @@ listingPanel.addEventListener("keydown", event => {
     let next = null;
     if (event.key === "Enter" || event.key === " ") {
         if (!activateListing(target)) return;
-    } else if (event.key === "F2") {
+    } else if (!FILE && event.key === "F2") {
         const listed = listingLines.find(item => item.address === Number(line.dataset.a));
         if (listed !== undefined) void assembleLine(listed);
-    } else if (event.key === "F9") {
+    } else if (!FILE && event.key === "F9") {
         if (!listingCurrent()) { status("The listing is being read; press F9 again.", true); event.preventDefault(); return; }
         const listed = listingLines.find(item => item.address === Number(line.dataset.a));
         if (listed !== undefined) void toggleBreakpoint(listed);
@@ -1278,6 +1296,11 @@ function compareOptions() {
     compareSelect.value = comparison;
 }
 
+// The space shown, as the list of them names it: a bank, or the part of a file that starts at an address.
+function shownSpace() {
+    return FILE ? String(info.origin) : info.bank;
+}
+
 // Asks for the other banks, which a card going in or out changes; a bank compared with that has gone is no longer.
 async function loadBanks() {
     let spaces = [];
@@ -1289,7 +1312,7 @@ async function loadBanks() {
         otherBanks = [];
     }
     // The spaces this editor can show instead, where the machine has more than one.
-    spaceSelect.innerHTML = spaces.map(space => '<option value="' + escapeText(space.name ?? "") + '"' + ((space.name ?? null) === info.bank ? " selected" : "") + ">"
+    spaceSelect.innerHTML = spaces.map(space => '<option value="' + escapeText(space.name ?? "") + '"' + ((space.name ?? null) === shownSpace() ? " selected" : "") + ">"
         + escapeText(space.label) + "</option>").join("");
     spaceSelect.hidden = spaces.length < 2;
     if (comparison !== "" && comparison !== "snapshot" && !otherBanks.some(bank => bank.memoryReference === comparison)) {
@@ -1350,6 +1373,7 @@ function actions() {
     const low = Math.min(cursor, anchor), high = Math.max(cursor, anchor);
     const allFrozen = range(low, high).every(offset => frozen.has(offset));
     const count = high > low ? " " + (high - low + 1) + " bytes" : "";
+    if (FILE) return fileActions(count);
     const watchTitle = "Add to VS Code's Watch view as " + watchExpressions(low, high).join(", ");
     const main = [
         { act: "watch", label: high === low + 1 ? "Watch word" : "Watch" + count, title: watchTitle },
@@ -1376,6 +1400,27 @@ function actions() {
         ] }
     };
     return { main, menus };
+}
+
+// Those on a file's bytes.
+function fileActions(count) {
+    const changes = [
+        { act: "fill", label: "Fill" + count, title: "Fill the selection with a byte, bytes or text, repeated" },
+        { act: "insert", label: "Insert", title: "Put bytes or text before the cursor, which makes the file longer (Insert)" },
+        { act: "remove", label: "Remove" + count, title: "Take the selection out of the file, which makes it shorter (Delete)" }
+    ];
+    const decode = { act: "decode", label: "Decode from here", title: "Start an instruction at the cursor in the listing, where it decodes from the wrong byte (Ctrl+D)" };
+    const edit = [
+        ...(info.readOnly ? [] : [{ act: "load", label: "Load", title: "Write a local file's bytes at the cursor, or Intel HEX at its addresses" }]),
+        ...(showListing ? [decode] : [])
+    ];
+    const menus = {
+        export: { label: "Export", items: [
+            { act: "copyAs", label: "Copy as", title: "Copy the selection as Monitor lines, .byte lines, BASIC DATA, a C array or base64" },
+            { act: "save", label: "Save" + count, title: "Save the selection to a local file, as bytes or Intel HEX" }
+        ] }
+    };
+    return { main: info.readOnly ? [] : changes, menus: edit.length === 0 ? menus : { edit: { label: "Edit", items: edit }, ...menus } };
 }
 
 function actionButton(entry, menu) {
@@ -1434,6 +1479,7 @@ function whereHtml(low, high) {
     if (kind !== "") html += ' <span class="meta">' + escapeText(kind) + "</span>";
     if (high > low) html += ' <span class="meta">· selected ' + (high - low + 1) + " bytes, " + where(low) + "-$" + addressText(high) + "</span>";
     html += "</div>";
+    if (FILE) html += line('<span class="meta">Offset ' + (info.origin + cursor - info.start) + " in " + info.length + " bytes</span>");
     if (known === null) return html;
     if (known.label && known.offset > 0) html += line('<span class="meta">Inside</span> ' + escapeText(known.label + "+" + known.offset));
     if (known.region) html += line('<span class="meta">In</span> ' + escapeText(known.region + (known.detail ? ", " + known.detail : "")));
@@ -1454,7 +1500,7 @@ function valueHtml() {
     const byRow = new Map(rows.map(row => [row.label, row.value]));
     let html;
     if (readable[cursor] !== 1) {
-        html = line("Unreadable here");
+        html = line(!FILE ? "Unreadable here" : info.readOnly ? "The file ends here" : "The file ends here: type to add bytes");
     } else {
         html = '<div class="line values">' + byteRows.map(label => valueButton(label, byRow.get(label))).join("");
         const text = byRow.get("Text");
@@ -1529,7 +1575,8 @@ function numberHtml() {
 // bytes' right-click menu, at the mouse, with every action on the selection, a group at a time.
 function openMenu(which, x, y) {
     const { main, menus } = actions();
-    const all = [...main.slice(0, 2), null, ...main.slice(2), ...menus.mark.items, null, ...menus.edit.items, null, ...menus.export.items];
+    const all = FILE ? [...main, ...(menus.edit === undefined ? [] : [null, ...menus.edit.items]), null, ...menus.export.items]
+        : [...main.slice(0, 2), null, ...main.slice(2), ...menus.mark.items, null, ...menus.edit.items, null, ...menus.export.items];
     actionMenu.innerHTML = menuHtml(which === "all" ? all : menus[which].items);
     actionMenu.hidden = false;
     const width = actionMenu.offsetWidth || 0, height = actionMenu.offsetHeight || 0;
@@ -1550,7 +1597,7 @@ function closeMenu() {
 let inspected = null, inspectKey = "", inspectBusy = false;
 
 function wantInspection() {
-    if (ended) return;
+    if (ended || FILE) return;
     const key = cursor + ":" + generation + ":" + writes + ":" + marks + ":" + Array.from(forcedStarts).join(",");
     if (key === inspectKey) return;
     inspectKey = key;
@@ -1626,12 +1673,19 @@ function reveal(offset, center) {
     }
 }
 
+// The nearest offset the cursor can be at: a file's first byte to the place after its last, which is not selected.
+function within(offset, selecting) {
+    if (!FILE) return Math.min(SIZE - 1, Math.max(0, offset));
+    return Math.max(info.first, Math.min(SIZE - 1, selecting ? info.end - 1 : info.end, offset));
+}
+
 // Moves the cursor. A move the queue makes itself, as typing a byte steps on, is not a move of the user's, which
 // keys typed before it must know.
 function moveTo(offset, extend, center, queued = false) {
     if (!queued) moves++;
-    cursor = Math.min(SIZE - 1, Math.max(0, offset));
-    if (!extend) anchor = cursor;
+    cursor = within(offset, extend);
+    // The place after a file's last byte, where the selection may have started, is not selected.
+    anchor = extend ? (FILE ? within(anchor, true) : anchor) : cursor;
     nibble = null;
     reveal(cursor, center);
     render();
@@ -1641,6 +1695,12 @@ function moveTo(offset, extend, center, queued = false) {
 function writeProblem(offset, count) {
     if (ended) return "The debug session ended.";
     if (info.readOnly) return info.label + " is read-only.";
+    if (FILE) {
+        // The bytes go on after the end when they start in the file, or at it.
+        if (offset < info.first || offset > info.end) return "There is no byte to write at " + where(offset) + ".";
+        // Those past this part go on in the next, which a file at its addresses has not.
+        return info.start !== 0 && offset + count > SIZE ? "There is no room to write past " + where(SIZE - 1) + "." : null;
+    }
     for (let index = 0; index < count; index++) {
         if (readable[offset + index] !== 1) return "There is no byte to write at " + where(offset + index) + ".";
         if (readOnly[offset + index]) return where(offset + index) + " is not RAM now, so it cannot be written.";
@@ -1651,13 +1711,14 @@ function writeProblem(offset, count) {
 // still, when given, says whether what the write was decided from holds after reading the bytes, which waits.
 async function write(offset, values, record, still) {
     // Undo puts back the bytes from before, so they must be what memory held.
-    if (!await loaded(offset, values.length)) return false;
+    if (!await loaded(offset, FILE ? Math.min(values.length, SIZE - offset) : values.length)) return false;
     if (still && !still()) return false;
     const problem = writeProblem(offset, values.length);
     if (problem !== null) {
         status(problem, true);
         return false;
     }
+    if (FILE) return splice([{ offset, remove: values.length, data: values }]);
     const before = values.map((_, index) => bytes[offset + index]);
     values.forEach((value, index) => { bytes[offset + index] = value; });
     render();
@@ -1683,6 +1744,18 @@ async function write(offset, values, record, still) {
     // modification, and the debugger tells no view of the writer's reference: the pages written are read again.
     void readBack(offset, values.length);
     return true;
+}
+
+// Changes a file as one edit, which VS Code undoes: at each offset some bytes go, where there are any, and others come.
+async function splice(edits) {
+    try {
+        await request({ type: "splice", edits });
+        status("");
+        return true;
+    } catch (error) {
+        status(String(error.message || error), true);
+        return false;
+    }
 }
 
 // Reads again the pages that hold a range, so they show what memory holds.
@@ -1745,7 +1818,7 @@ async function typeKey(key, pressed) {
         if (!await loaded(at, 1)) return;
         const value = charset === null ? typedText(key, bytes[at]) : typedText(key, bytes[at], charset.text, charset.looksSame);
         if (value === undefined) return;
-        if (await write(at, [value], true) && moves === started) moveTo(at + 1, false, false, true);
+        if (await write(at, [value], true) && moves === started) await stepOn(at + 1);
         return;
     }
     const digit = parseInt(key, 16);
@@ -1765,8 +1838,14 @@ async function typeKey(key, pressed) {
     }
     const value = nibble * 16 + digit, at = cursor;
     nibble = null;
-    if (await write(at, [value], true) && moves === started) moveTo(at + 1, false, false, true);
+    if (await write(at, [value], true) && moves === started) await stepOn(at + 1);
     else render();
+}
+
+// Moves on after a byte typed: past the end of a part of a file, to the next one.
+async function stepOn(offset) {
+    if (FILE && offset === SIZE && info.start === 0) await request({ type: "window", address: info.origin + offset });
+    else moveTo(offset, false, false, true);
 }
 
 // Keys and undo run one at a time, in the order pressed, as each may wait for bytes to be read.
@@ -1989,6 +2068,8 @@ side.addEventListener("click", event => {
             case "bookmark": void addBookmark(); break;
             // The grid has the focus while the box is up and after, so keys and undo reach it.
             case "fill": grid.focus(); void fill(); break;
+            case "insert": grid.focus(); void insertBytes(); break;
+            case "remove": grid.focus(); queue(removeBytes); break;
             case "copyAs": grid.focus(); void copySelectionAs(); break;
             case "save": grid.focus(); void saveSelection(); break;
             case "load": grid.focus(); void loadIntoMemory(); break;
@@ -2038,7 +2119,7 @@ document.getElementById("snapshot").addEventListener("click", () => void takeSna
 const spaceSelect = document.getElementById("space");
 spaceSelect.addEventListener("change", () => {
     const bank = spaceSelect.value === "" ? null : spaceSelect.value;
-    if (bank === info.bank) return;
+    if (bank === shownSpace()) return;
     void request({ type: "switch", bank, address: cursor }).catch(error => status(String(error.message || error), true));
 });
 if (document.body) document.body.classList.toggle("nomarks", !labelMarks);
@@ -2060,7 +2141,7 @@ async function goTo(text) {
     try {
         const result = await request({ type: "goto", text });
         if (result.elsewhere !== undefined) {
-            // An address in another window of the CPU's space opens that window in this editor's place.
+            // An address in another window of the CPU's space opens that window in this editor's place, or a file's part.
             await request({ type: "window", address: result.elsewhere });
             return;
         }
@@ -2074,9 +2155,22 @@ async function goTo(text) {
     }
 }
 
+// Goes to bytes, which in a file can be in another part, whose offsets are outside this one's.
+async function visit(offset, size) {
+    if (FILE && (offset < 0 || offset >= SIZE)) {
+        await request({ type: "window", address: info.origin + offset, size });
+        return;
+    }
+    jump(offset);
+    if (size > 1) {
+        anchor = within(offset + size - 1, true);
+        render();
+    }
+}
+
 // Goes to an address, remembering where the cursor was for Back.
 function jump(offset) {
-    const to = Math.min(SIZE - 1, Math.max(0, offset));
+    const to = within(offset, false);
     if (to !== cursor) {
         backStack.push(cursor);
         if (backStack.length > HISTORY) backStack.shift();
@@ -2193,6 +2287,11 @@ async function findValue(text, backward) {
         return;
     }
     if (forms.length === 0) { status(read.decimal + " does not fit a byte, a word or the BASIC's numbers.", true); return; }
+    if (FILE) {
+        await findInFile(forms.map(form => form.bytes.map(value => ({ value, mask: 0xFF }))), backward, index => " " + read.decimal + " as " + forms[index].label,
+            read.decimal + " is not in the file as " + forms.map(form => form.label).join(", or ") + ".");
+        return;
+    }
     // Matches only in memory as it is now: a read that fails says why, and finds nothing.
     if (!await loaded(0, SIZE)) return;
     const from = backward ? cursor - 1 : cursor + 1;
@@ -2204,7 +2303,7 @@ async function findValue(text, backward) {
         if (distance < bestDistance) { best = at; bestForm = form; bestDistance = distance; }
     }
     if (best < 0) { status(read.decimal + " is not in memory as " + forms.map(form => form.label).join(", or ") + ".", true); return; }
-    found(best, bestForm.bytes.length, "Found " + read.decimal + " as " + bestForm.label + " at " + where(best) + ".");
+    await found(best, bestForm.bytes.length, "Found " + read.decimal + " as " + bestForm.label + " at " + where(best) + ".");
 }
 
 async function find(backward) {
@@ -2218,11 +2317,19 @@ async function find(backward) {
         await findInstruction(text, backward);
         return;
     }
+    if (FILE) { await findInFile([pattern], backward, () => "", "Not found."); return; }
     // Matches only in memory as it is now: a read that fails says why, and finds nothing.
     if (!await loaded(0, SIZE)) return;
     const at = findPattern(bytes, readable, pattern, backward ? cursor - 1 : cursor + 1, backward);
     if (at < 0) { status("Not found.", true); return; }
-    found(at, pattern.length, "Found at " + where(at) + ".");
+    await found(at, pattern.length, "Found at " + where(at) + ".");
+}
+
+// Finds the nearest of some patterns in all of a file, of which the page has a part.
+async function findInFile(patterns, backward, name, none) {
+    const result = await request({ type: "search", patterns, from: backward ? cursor - 1 : cursor + 1, backward });
+    if (result.index < 0) { status(none, true); return; }
+    await found(result.address, patterns[result.index].length, "Found" + name(result.index) + " at " + where(result.address) + ".");
 }
 
 // Finds an instruction such as STA $C0?? from the cursor, as the listing would show it.
@@ -2230,18 +2337,16 @@ async function findInstruction(text, backward) {
     try {
         const result = await request({ type: "find", pattern: text, from: backward ? cursor - 1 : cursor + 1, backward });
         if (result.address === null || result.address === undefined) { status("No instruction matches " + text.trim() + ".", true); return; }
-        found(result.address, result.size, "Found " + result.text + " at " + where(result.address) + ".");
+        await found(result.address, result.size, "Found " + result.text + " at " + where(result.address) + ".");
     } catch (error) {
         status(String(error.message || error), true);
     }
 }
 
 // Selects a match, the cursor on its first byte.
-function found(at, size, message) {
+async function found(at, size, message) {
     // A match is a go-to, which Back returns from, and a move of the cursor, as an edit waiting on the debugger must know.
-    jump(at);
-    anchor = at + size - 1;
-    render();
+    await visit(at, size);
     status(message);
 }
 
@@ -2284,7 +2389,7 @@ async function editValue(label) {
         .find(item => item.label === label);
     if (row === undefined) return;
     const shown = row.value.split("  ")[0];
-    const answer = await request({ type: "input", title: label + " at " + where(at), prompt: "A new value, written to memory.", value: shown });
+    const answer = await request({ type: "input", title: label + " at " + where(at), prompt: FILE ? "A new value for the file." : "A new value, written to memory.", value: shown });
     if (!answer || answer.cancelled) return;
     // The value as shown, accepted as it was, writes nothing: a float shows rounded, so written again it may not be
     // the bytes it came from.
@@ -2354,6 +2459,39 @@ async function fill() {
     });
 }
 
+// Puts bytes or text before the cursor in a file, where what is after them moves on.
+async function insertBytes() {
+    // In its turn from the start, as the keys before it move the cursor.
+    await inTurn(async () => {
+        const at = cursor;
+        if (info.readOnly) { status(info.label + " is read-only.", true); return; }
+        const answer = await request({ type: "input", title: "Insert at " + where(at), prompt: 'Bytes or text in quotes to put before this byte, such as 01 02 or "HI".' });
+        if (!answer || answer.cancelled) return;
+        const data = parseData(answer.text);
+        if (typeof data === "string") { status(data, true); return; }
+        let values = data;
+        if (!Array.isArray(data)) {
+            // Text is like the byte it goes before, as for one with its top bit set.
+            if (!await loaded(at, 1)) return;
+            values = Array.from(data.text).map(character => typedText(character, readable[at] === 1 ? bytes[at] : 0));
+            if (values.includes(undefined)) { status("Only ASCII text can be inserted.", true); return; }
+        }
+        nibble = null;
+        if (await splice([{ offset: at, remove: 0, data: values }])) status("Inserted " + bytesCount(values.length) + " at " + where(at) + ".");
+    });
+}
+
+// Takes the selection out of a file, where what is after it moves back.
+async function removeBytes() {
+    const low = Math.min(cursor, anchor), high = Math.max(cursor, anchor), count = Math.min(high + 1, info.end) - low;
+    if (info.readOnly) { status(info.label + " is read-only.", true); return; }
+    if (count <= 0) return;
+    nibble = null;
+    if (!await splice([{ offset: low, remove: count, data: [] }])) return;
+    moveTo(low, false, false, true);
+    status("Removed " + bytesCount(count) + " at " + where(low) + ".");
+}
+
 // Pastes the clipboard at the cursor: in the text pane as the machine's characters, else as hex bytes, which may
 // be the Monitor's lines with their addresses. It takes its turn when Ctrl+V is pressed, so an undo or a key pressed
 // while the clipboard is read comes after it.
@@ -2374,8 +2512,9 @@ async function paste() {
         const data = column === "text" ? { text: clipboard.split(String.fromCharCode(13)).join("").split(String.fromCharCode(10)).join("") } : parseData(clipboard);
         if (typeof data === "string") { status("The clipboard does not hold hex bytes: " + data, true); return; }
         const length = Array.isArray(data) ? data.length : Array.from(data.text).length;
-        const count = Math.min(length, SIZE - at);
-        if (!await loaded(at, count)) return;
+        // Past the end of a part of a file, the next goes on.
+        const count = FILE && info.start === 0 ? length : Math.min(length, SIZE - at);
+        if (!await loaded(at, Math.min(count, SIZE - at))) return;
         const values = Array.isArray(data) ? data.slice(0, count) : dataAt(data, at, count);
         if (values === null) return;
         const cut = length > count ? "; " + (length - count) + " more ran past " + where(SIZE - 1) : "";
@@ -2386,6 +2525,7 @@ async function paste() {
 // Copies the selection as memory holds it now, reading the bytes out of view first.
 async function copy() {
     const low = Math.min(cursor, anchor), high = Math.max(cursor, anchor);
+    if (FILE && low >= info.end) return;
     if (!await loaded(low, high - low + 1)) return;
     await request({ type: "copy", text: copyText(bytes, readable, low, high, pane === "text", charset === null ? undefined : charset.text) });
 }
@@ -2448,7 +2588,7 @@ async function loadIntoMemory() {
         let runs = file.runs, cut = "";
         if (runs === undefined) {
             if (file.data.length === 0) { status(file.name + " is empty.", true); return; }
-            const count = Math.min(file.data.length, SIZE - at);
+            const count = FILE && info.start === 0 ? file.data.length : Math.min(file.data.length, SIZE - at);
             if (count < file.data.length) cut = "; " + (file.data.length - count) + " more ran past " + where(SIZE - 1);
             runs = [{ address: at, data: file.data.slice(0, count) }];
         }
@@ -2456,6 +2596,11 @@ async function loadIntoMemory() {
         render();
         const before = undoStack.length;
         let written = 0;
+        if (FILE) {
+            if (!await splice(runs.map(run => ({ offset: run.address, remove: run.data.length, data: run.data })))) return;
+            written = runs.reduce((total, run) => total + run.data.length, 0);
+            runs = runs.slice();
+        } else
         for (const run of runs) {
             if (!await write(run.address, run.data, true)) break;
             written += run.data.length;
@@ -2547,7 +2692,11 @@ grid.addEventListener("keydown", event => {
     const control = event.ctrlKey || event.metaKey;
     const key = event.key;
     let handled = true;
-    if (control && (key === "z" || key === "Z")) {
+    if (FILE && control && ["z", "y"].includes(key.toLowerCase())) {
+        // VS Code undoes and redoes a file's edits, once the keys before are done.
+        const what = key.toLowerCase() === "y" || event.shiftKey ? "redo" : "undo";
+        queue(() => request({ type: what }).catch(error => status(String(error.message || error), true)));
+    } else if (control && (key === "z" || key === "Z")) {
         queue(event.shiftKey ? redo : undo);
     } else if (control && (key === "y" || key === "Y")) {
         queue(redo);
@@ -2565,9 +2714,13 @@ grid.addEventListener("keydown", event => {
         findBox.select();
     } else if (key === "F3") {
         void find(event.shiftKey);
-    } else if (key === "F9") {
+    } else if (FILE && key === "Insert" && !control && !event.shiftKey) {
+        void insertBytes();
+    } else if (FILE && key === "Delete" && !control && !event.shiftKey) {
+        queue(removeBytes);
+    } else if (!FILE && key === "F9") {
         void toggleAtCursor();
-    } else if (key === "F2") {
+    } else if (!FILE && key === "F2") {
         void assembleAtCursor();
     } else if (key === "ContextMenu" || (key === "F10" && event.shiftKey)) {
         // The right-click menu, at the cursor's byte.
@@ -2825,8 +2978,8 @@ async function test(actions) {
         if (action.pane !== undefined) { pane = action.pane; render(); }
         if (action.type !== undefined) { for (const key of action.type) await typeKey(key, moves); }
         if (action.find !== undefined) { findBox.value = action.find; await find(false); }
-        if (action.undo) await undo();
-        if (action.redo) await redo();
+        if (action.undo) await (FILE ? request({ type: "undo" }) : undo());
+        if (action.redo) await (FILE ? request({ type: "redo" }) : redo());
         if (action.extras) await loadExtras();
         if (action.snapshot) await takeSnapshot();
         if (action.compare !== undefined) await compareWith(action.compare === true ? "snapshot" : action.compare === false ? "" : action.compare);
@@ -2843,6 +2996,9 @@ async function test(actions) {
         if (action.assemble) await assembleAtCursor();
         if (action.edit !== undefined) await editValue(action.edit);
         if (action.fill) await fill();
+        if (action.insert) await insertBytes();
+        if (action.remove) await inTurn(removeBytes);
+        if (action.select !== undefined) { moveTo(action.select[0], false, false); moveTo(action.select[1], true, false); }
         if (action.paste) await paste();
         if (action.copyAs) await copySelectionAs();
         if (action.save) await saveSelection();
@@ -2883,6 +3039,23 @@ async function test(actions) {
     };
 }
 
+// The address column fits the digits, as six do on the Lisa's 68000.
+function fitDigits() {
+    document.documentElement?.style.setProperty("--digits", String(info.digits));
+}
+
+// Shows a file's bytes as they are now, or another part of it.
+function showPart(now) {
+    // Bytes that moved are no longer where Decode from here was asked.
+    if (now.length !== info.length || now.origin !== info.origin) forcedStarts.clear();
+    info = now;
+    fitDigits();
+    generation++;
+    writes++;
+    pages.fill(0);
+    layoutRows();
+}
+
 window.addEventListener("message", event => {
     const message = event.data;
     if (message.type === "reply") {
@@ -2893,9 +3066,17 @@ window.addEventListener("message", event => {
         else waiting.resolve(message.result);
     } else if (message.type === "init") {
         info = { origin: 0, digits: 4, ...message.info };
-        // The address column fits the digits, as six do on the Lisa's 68000.
-        document.documentElement?.style.setProperty("--digits", String(info.digits));
+        fitDigits();
         cursor = anchor = message.address;
+        if (FILE) {
+            // The page may have shown another part.
+            forcedStarts.clear();
+            nibble = null;
+            showPart(message.info);
+            if (message.size > 1) anchor = within(cursor + message.size - 1, true);
+            backStack.length = forwardStack.length = 0;
+            showHistory();
+        }
         useBookmarks(message.bookmarks);
         if (following !== "") gotoBox.value = following;
         setFollowing(following);
@@ -2905,6 +3086,15 @@ window.addEventListener("message", event => {
         void loadExtras();
         void loadBanks();
         void follow();
+    } else if (message.type === "file") {
+        // The file was changed, here or elsewhere.
+        const resized = message.info.length !== info.length;
+        showPart({ ...info, ...message.info });
+        if (anchor !== cursor && within(anchor, true) !== anchor) anchor = cursor;
+        if (typeof message.address === "number") moveTo(message.address, false, false, true);
+        else if (within(cursor, false) !== cursor) moveTo(cursor, false, false, true);
+        else render();
+        if (resized) void loadBanks();
     } else if (message.type === "changed") {
         generation++;
         pages.fill(0);

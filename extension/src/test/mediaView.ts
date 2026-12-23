@@ -123,6 +123,35 @@ async function testChanges(folder: string): Promise<void> {
     await run("undo", (await image()).node);
     await until("the text as it was", async () => editor.document.getText() === "HELLO\n" ? true : undefined);
 
+    // The file's own bytes, at their offsets: typed over, added and taken out, undone as any document's, and saved in the image.
+    await run("editBytes", await file("NOTES.TXT"));
+    const tab = await until("the bytes' editor", async () => {
+        const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+        return input instanceof vscode.TabInputCustom ? input : undefined;
+    });
+    assert.equal(tab.viewType, "retrocore.imageBytes");
+    const page = (...actions: unknown[]): Thenable<{ hex: string[]; cursor: number; status: string }> => run("testBytes", tab.uri.toString(), actions);
+    const shown = async (text: string): Promise<void> => {
+        await until(text, async () => (await page()).hex.join("").trim() === text ? true : undefined);
+    };
+    const dirty = (): boolean | undefined => vscode.window.tabGroups.activeTabGroup.activeTab?.isDirty;
+    await shown("48454C4C4F0D··");
+    await page({ type: "4A" }, { goto: 6 }, { type: "21" }, { select: [2, 3] }, { remove: true });
+    await shown("4A454F0D21··");
+    assert.equal(dirty(), true);
+    await page({ undo: true });
+    await shown("4A454C4C4F0D21··");
+    await page({ redo: true });
+    await shown("4A454F0D21··");
+    await page({ undo: true });
+    await shown("4A454C4C4F0D21··");
+    await vscode.commands.executeCommand("workbench.action.files.save");
+    await until("the save", async () => dirty() === false ? true : undefined);
+    await until("the text of the bytes", async () => editor.document.getText() === "JELLO\n!" ? true : undefined);
+    await run("undo", (await image()).node);
+    await shown("48454C4C4F0D··");
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+
     // Files go in from a folder and from another image, and are renamed and deleted.
     const local = path.join(folder, "GAME.BIN");
     fs.writeFileSync(local, Buffer.from([1, 2, 3]));

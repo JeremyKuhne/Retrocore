@@ -2300,14 +2300,15 @@ one that something else writes, such as a machine as it saves its disk, is read 
 
 Clicking a file opens it: a BASIC program as a listing in its dialect's colors, text as text, and anything else as its
 bytes. Its menu's **Open Bytes** and **Open as Instructions** show it those ways instead, only to read. **Edit Bytes**
-opens the file's own bytes in Microsoft's [Hex Editor](https://marketplace.visualstudio.com/items?itemName=ms-vscode.hexeditor)
-extension, which it needs.
+opens the file's own bytes in the [memory editor](../docs/Memory.md#a-files-bytes), with its instructions beside them.
 
 Images can be changed, unless Retrocore only reads their format or file system:
 
 - **Text and BASIC programs** are edited as documents. Saving the document (Ctrl+S) stores the text as the file's system
   has it; a program is made from its lines, and one with a mistake is not stored, with the line it is on. A locked file
   opens only to read.
+- **A file's bytes**, with **Edit Bytes**, are typed over in hex or as text, added after the last one, inserted (Insert)
+  and removed (Delete), with VS Code's own undo, and saved as a document's.
 - **Files** are added with **Add Files...**, or by dragging them onto an image, volume or directory from the Explorer.
   Between images, drag them to copy them, or use Cut, Copy and Paste (Ctrl+X, Ctrl+C and Ctrl+V), where cut files are
   moved. It asks once when names are taken, and when text or programs would have to be converted for the other system.

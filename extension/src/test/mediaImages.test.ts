@@ -48,6 +48,7 @@ test("A document's address finds its file again", () => {
     const { path: shown, query } = fileUri(address, "A/B", "bytes");
     assert.equal(shown, "/games.dsk/2/A\u2215B (bytes)");
     assert.deepEqual(fromQuery(query), { address, show: "bytes" });
+    assert.match(fileUri(address, "A/B", "raw").path, /\/raw\/A\u2215B$/, "which the bytes' editor is offered for");
     assert.deepEqual(fromQuery(fileUri(address, "A/B", "file").query), { address, show: "file" });
     assert.equal(fromQuery(""), undefined);
     assert.equal(fromQuery("[1,2,3,4,5]"), undefined);

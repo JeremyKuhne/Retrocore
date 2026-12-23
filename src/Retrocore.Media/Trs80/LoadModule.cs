@@ -143,7 +143,27 @@ public static class LoadModule
     /// </exception>
     public static (List<(int Address, byte[] Bytes)> Blocks, int Entry) Read(ReadOnlySpan<byte> module)
     {
+        (List<(int Address, int Offset, int Length)> records, int entry) = Records(module);
         List<(int Address, byte[] Bytes)> blocks = [];
+        foreach ((int address, int offset, int length) in records)
+        {
+            blocks.Add((address, module.Slice(offset, length).ToArray()));
+        }
+
+        return (blocks, entry);
+    }
+
+    /// <summary>
+    ///  Finds the bytes that a load module loads, as <see cref="Read"/> does.
+    /// </summary>
+    /// <param name="module">The file's bytes; anything after the transfer record is ignored.</param>
+    /// <returns>Each block's address, and where it is in the file, in order, and the module's start address.</returns>
+    /// <exception cref="InvalidDataException">
+    ///  A record runs past the file's end, or the file has no transfer record.
+    /// </exception>
+    public static (List<(int Address, int Offset, int Length)> Blocks, int Entry) Records(ReadOnlySpan<byte> module)
+    {
+        List<(int Address, int Offset, int Length)> blocks = [];
         int offset = 0;
         while (offset + 2 <= module.Length)
         {
@@ -159,7 +179,7 @@ public static class LoadModule
             switch (type)
             {
                 case LoadRecord:
-                    blocks.Add((body[0] | (body[1] << 8), body[2..].ToArray()));
+                    blocks.Add((body[0] | (body[1] << 8), offset + 4, length - 2));
                     break;
                 case TransferRecord when length >= 2:
                     return (blocks, body[0] | (body[1] << 8));

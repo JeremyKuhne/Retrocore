@@ -6,6 +6,7 @@ import * as assert from "node:assert/strict";
 import { test } from "node:test";
 import { Script, createContext } from "node:vm";
 import { addressAt, copyAs, inSpace, sizeText, intelHex, parseIntelHex, parseData, breakpointAt, breakpointName, copyText, cpuWatches, findPattern, hex, inspect, labelOf, narrowSearch, parseByte, parsePattern, parseValue, parseReference, referenceIn, resolveIn, searchStart, textOf, typedText, valueAt, valueForms, withBookmark, bookmarkStore, type PatternByte } from "../memoryModel";
+import { applySplices, fileWindow, invertSplices, partOf, partsOf } from "../bytesModel";
 import { memoryEditorHtml } from "../memoryView";
 
 test("memory references split into a bank and an address; expressions do not", () => {
@@ -226,8 +227,8 @@ function window(page: ReturnType<typeof runPage>): Element {
     return page.window;
 }
 
-function runPage() {
-    const html = memoryEditorHtml("NONCE");
+function runPage(over: "memory" | "file" = "memory") {
+    const html = memoryEditorHtml("NONCE", undefined, over);
     const open = '<script nonce="NONCE">';
     const script = html.slice(html.indexOf(open) + open.length, html.lastIndexOf("</script>"));
     const elements = new Map<string, Element>();
@@ -1854,4 +1855,152 @@ test("bookmarks mark their bytes and the list goes to one", async () => {
     page.send({ type: "bookmarks", bookmarks: [] });
     state = await drive(page, [], () => 0, lists);
     assert.deepEqual(state.bookmarks, []);
+});
+
+/** A page on a file's bytes, which answers it as the extension does. */
+async function filePage(bytes: Buffer, start: number, origin = 0) {
+    const page = runPage("file");
+    const asked: Record<string, unknown>[] = [];
+    let now = bytes;
+    const info = () => ({ bank: null, label: "GAME", readOnly: false, bigEndian: false, origin, ...fileWindow(start, now.length, origin) });
+    const init = (address: number, size = 1) => page.send({ type: "init", address, size, info: info(), bookmarks: [] });
+    const reply = (id: unknown, result: unknown) => page.send({ type: "reply", id, result });
+    // Answers what the page asks until it is done with its actions, or asks no more.
+    const serve = async (actions?: unknown[]): Promise<Record<string, unknown>> => {
+        if (actions !== undefined) page.send({ type: "test", id: 1, actions });
+        for (let round = 0; round < 50; round++) {
+            await page.settle();
+            const sent = page.posted.splice(0);
+            if (sent.length === 0 && actions === undefined) return {};
+            for (const each of sent) {
+                if (each.type === "testDone") {
+                    assert.equal(each.error, undefined);
+                    return each.state as Record<string, unknown>;
+                }
+                if (each.type === "ready") continue;
+                if (each.type === "read") {
+                    const data = Buffer.alloc(Number(each.count));
+                    const { first, end } = fileWindow(start, now.length, origin);
+                    const from = Number(each.offset), to = from + data.length;
+                    const low = Math.min(to, Math.max(from, first)), high = Math.max(low, Math.min(to, end));
+                    now.copy(data, low - from, low + origin - start, high + origin - start);
+                    reply(each.id, { data: data.toString("base64"), unreadable: [{ offset: 0, count: low - from }, { offset: high - from, count: to - high }] });
+                } else if (each.type === "listing") {
+                    reply(each.id, { lines: [] });
+                } else if (each.type === "banks") {
+                    reply(each.id, { banks: [], spaces: partsOf(start, now.length) });
+                } else if (each.type === "splice") {
+                    const edits = (each.edits as { offset: number; remove: number; data: number[] }[])
+                        .map(edit => ({ offset: edit.offset + origin - start, remove: edit.remove, data: Buffer.from(edit.data) }));
+                    now = applySplices(now, edits).bytes;
+                    page.send({ type: "file", info: info() });
+                    reply(each.id, null);
+                } else {
+                    asked.push(each);
+                    if (each.type === "input") reply(each.id, { text: "01 02" });
+                    else if (each.type === "search") reply(each.id, { index: 0, address: 0x10005 });
+                    else reply(each.id, null);
+                }
+            }
+        }
+        throw new Error("The page did not finish.");
+    };
+    init(start - origin);
+    await serve();
+    return { page, serve, asked, init, bytes: () => now };
+}
+
+test("a file's bytes are shown at their addresses, and only its rows", async () => {
+    const { page, serve } = await filePage(Buffer.from([0xA9, 0x00, 0x60]), 0x2005);
+    const state = await serve([]);
+    assert.equal(state.cursor, 0x2005);
+    assert.deepEqual(state.row, { start: 0x2000, end: 0x200F, count: 1 });
+    const html = page.elements.get("rows")!.innerHTML;
+    assert.match(html, /data-o="8197">A9</);
+    assert.match(html, /class="mid gap" data-o="8200">··</, "a place to add a byte after the last");
+    assert.doesNotMatch(html, /data-o="8201">··</);
+    assert.match(page.elements.get("inspector")!.innerHTML, /Offset 0 in 3 bytes/);
+    assert.match(page.elements.get("inspector")!.innerHTML, /data-act="fill".*data-act="insert".*data-act="remove"/);
+    assert.doesNotMatch(page.elements.get("inspector")!.innerHTML, /data-act="(watch|freeze|name|comment)"/);
+    // Nothing is asked of a debugger.
+    assert.deepEqual((await serve([{ goto: 0 }])).cursor, 0x2005, "not before the first byte");
+    assert.deepEqual((await serve([{ goto: 0xFFFF }])).cursor, 0x2008, "nor past the end");
+});
+
+test("a file's bytes are typed over, added at the end, inserted and removed", async () => {
+    const { page, serve, bytes, asked } = await filePage(Buffer.from([1, 2, 3]), 0);
+    let state = await serve([{ type: "FF" }]);
+    assert.deepEqual([...bytes()], [0xFF, 2, 3]);
+    assert.equal(state.cursor, 1);
+    state = await serve([{ goto: 3 }, { type: "0405" }]);
+    assert.deepEqual([...bytes()], [0xFF, 2, 3, 4, 5]);
+    assert.equal(state.cursor, 5);
+    state = await serve([{ goto: 1 }, { insert: true }]);
+    assert.deepEqual([...bytes()], [0xFF, 1, 2, 2, 3, 4, 5]);
+    assert.equal(state.status, "Inserted 2 bytes at $0001.");
+    state = await serve([{ select: [2, 4] }, { remove: true }]);
+    assert.deepEqual([...bytes()], [0xFF, 1, 4, 5]);
+    assert.equal(state.cursor, 2);
+    // Delete is a key too; VS Code's undo gets its own keys.
+    page.key("Delete");
+    await serve();
+    assert.deepEqual([...bytes()], [0xFF, 1, 5]);
+    // Undo is VS Code's, and comes after the keys before it.
+    page.key("7");
+    page.key("7");
+    page.key("z", { ctrlKey: true });
+    await serve();
+    assert.deepEqual([...bytes()], [0xFF, 1, 0x77]);
+    assert.deepEqual(asked.map(each => each.type), ["input", "undo"]);
+    // The place after the end is not selected, so filling makes the file no longer.
+    page.key("End", { ctrlKey: true });
+    page.key("ArrowLeft", { shiftKey: true });
+    await serve();
+    state = await serve([]);
+    assert.deepEqual([state.cursor, state.anchor], [2, 2]);
+});
+
+test("find in a file looks in all of it, and goes to the part that has the match", async () => {
+    const { serve, asked } = await filePage(Buffer.alloc(0x20000), 0);
+    const state = await serve([{ find: "01 02" }]);
+    assert.equal(state.status, "Found at $010005.");
+    assert.deepEqual(asked.map(each => [each.type, each.address, each.size]), [["search", undefined, undefined], ["window", 0x10005, 2]]);
+});
+
+test("typing goes on in a file's next part", async () => {
+    const { serve, asked, bytes } = await filePage(Buffer.alloc(0x10002), 0);
+    await serve([{ goto: 0xFFFF }, { type: "11" }]);
+    assert.equal(bytes()[0xFFFF], 0x11);
+    assert.deepEqual(asked.map(each => [each.type, each.address]), [["window", 0x10000]]);
+});
+
+test("a digit waiting for its second does not go along to another part", async () => {
+    const { page, serve, init, bytes } = await filePage(Buffer.from([1, 2, 3]), 0);
+    page.key("4");
+    await serve();
+    init(1);
+    page.key("A");
+    await serve();
+    assert.deepEqual([...bytes()], [1, 2, 3]);
+});
+
+test("edits of a file's bytes are undone and redone, as they were done", () => {
+    const { bytes, done } = applySplices(Buffer.from([1, 2, 3]), [
+        { offset: 1, remove: 1, data: Buffer.from([7, 8]) }, { offset: 4, remove: 5, data: Buffer.from([9]) }
+    ]);
+    assert.deepEqual([...bytes], [1, 7, 8, 3, 9]);
+    const back = invertSplices(done);
+    assert.deepEqual([...applySplices(bytes, back).bytes], [1, 2, 3]);
+    assert.deepEqual([...applySplices(Buffer.from([1, 2, 3]), done).bytes], [1, 7, 8, 3, 9]);
+    assert.throws(() => applySplices(Buffer.from([1]), [{ offset: 2, remove: 0, data: Buffer.from([1]) }]), /no byte/);
+});
+
+test("a long file is shown in parts of 64K, and its end can be in one with nothing else", () => {
+    assert.deepEqual(partsOf(0, 0x10001).map(part => part.label), ["$000000-$00FFFF", "$010000-$01FFFF"]);
+    assert.equal(partsOf(0, 0x10000).length, 2);
+    assert.equal(partsOf(0x2000, 0xE000).length, 1, "one that ends with the address space has one");
+    assert.equal(partOf(0x54321, 0, 0x60000), 0x50000);
+    assert.equal(partOf(0x54321, 0, 0x20), 0);
+    assert.deepEqual(fileWindow(0, 0x10010, 0x10000), { first: 0, end: 0x10, start: 0, length: 0x10010, digits: 6 });
+    assert.deepEqual(fileWindow(0x2000, 0x10, 0), { first: 0x2000, end: 0x2010, start: 0x2000, length: 0x10, digits: 4 });
 });

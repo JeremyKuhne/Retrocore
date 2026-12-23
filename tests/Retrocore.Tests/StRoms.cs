@@ -1,0 +1,43 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.AtariST;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Atari ST's ROM dumps for the tests: MAME's sets unzipped, each in its folder (the plans repository's
+///  <c>RetroCore/assets/atarist-roms/extract</c>), in <c>RETROCORE_ATARIST_ROMS</c> or the test cache's
+///  <c>atarist-roms\extract</c>.
+/// </summary>
+internal static class StRoms
+{
+    /// <summary>
+    ///  Gets the folder of the sets.
+    /// </summary>
+    public static string Directory => Environment.GetEnvironmentVariable("RETROCORE_ATARIST_ROMS")
+        ?? Path.Join(ExternalTestData.Root, "atarist-roms", "extract");
+
+    /// <summary>
+    ///  Makes an ST with one of Atari's ROMs and the keyboard's, or ends the test inconclusive without them.
+    /// </summary>
+    /// <param name="tos">The ROM: <c>tos100.bin</c>, <c>tos102.bin</c>, <c>tos104.bin</c> or the boot ROM's.</param>
+    /// <param name="monitor">The monitor.</param>
+    /// <param name="ramSize">The size of its memory, or null for the model's own.</param>
+    /// <returns>The machine at power-up.</returns>
+    public static StMachine LoadMachineOrSkip(string tos, StMonitor monitor, int? ramSize = null) =>
+        new(StModel.St, LoadOrSkip($"st/{tos}"), LoadOrSkip("st/keyboard.u1"), monitor, ramSize);
+
+    /// <summary>
+    ///  Loads one of the dumps, or ends the test inconclusive without it.
+    /// </summary>
+    /// <param name="name">The file's name, with its set's folder.</param>
+    /// <returns>Its bytes.</returns>
+    public static byte[] LoadOrSkip(string name)
+    {
+        string path = Path.Join(Directory, name);
+        if (!File.Exists(path)) { Assert.Inconclusive("Set RETROCORE_ATARIST_ROMS to a folder with MAME's st set."); }
+        return File.ReadAllBytes(path);
+    }
+}

@@ -125,6 +125,14 @@ public sealed class ImageConverterTests
         byte[] commented = [.. imd.AsSpan(0, end), .. "\r\nMy disk"u8, .. imd.AsSpan(end)];
         Convert(commented, ".imd", "dmk").Image.Notes.Should().Equal("The image's comment is not kept.");
 
+        // A VDK's header may name the disk: four letters here, its length in the last fixed byte's bits 3-7.
+        byte[] vdk = Convert(NewImage.Create(Kind("rsdos"), ".dsk", name: null), ".dsk", "vdk").Image.Bytes;
+        Convert(vdk, ".vdk", "dsk").Image.Notes.Should().BeEmpty();
+        byte[] named = [.. vdk.AsSpan(0, 12), .. "GAME"u8, .. vdk.AsSpan(12)];
+        named[2] = 16;
+        named[11] = 4 << 3;
+        Convert(named, ".vdk", "dsk").Image.Notes.Should().Equal("The VDK's name for the disk is not kept.");
+
         byte[] woz = NewImage.Create(Kind("dos33"), ".woz", name: null);
         Convert(woz, ".woz", "dsk").Image.Notes.Should().BeEmpty();
         byte[] titled = [.. woz, .. "META"u8, 8, 0, 0, 0, .. "title\tX\n"u8];

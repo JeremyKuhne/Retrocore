@@ -194,6 +194,7 @@ public static class MediaRecognizer
             return Floppy(image, teledisk, "TD0");
         }
 
+        if (VdkFormat.IsVdk(image)) { return Floppy(image, VdkFormat.Read(image), VdkFormat.Name); }
         if (G64Format.IsG64(image))
         {
             (byte[] Image, IReadOnlyList<string> Unreadable)? sectors = Attempt<(byte[], IReadOnlyList<string>)?>(() => D64Format.Write(G64Format.Read(image)));
@@ -264,7 +265,7 @@ public static class MediaRecognizer
         List<IMediaVolume> found = [.. volumes.OfType<IMediaVolume>()];
 
         // The formats that are bare sectors are read as Acorn's own already.
-        if (found.Count == 0 && format is not ("JV1" or "JVC") && disk.Track(0, 0).Any(sector => !sector.DoubleDensity))
+        if (found.Count == 0 && format is not ("JV1" or "JVC" or VdkFormat.Name) && disk.Track(0, 0).Any(sector => !sector.DoubleDensity))
         {
             bool doubleSided = disk.Sides > 1;
             found.AddRange(AcornVolumes.Sides(AcornDiskImage.Encode(disk, doubleSided).Bytes, doubleSided)

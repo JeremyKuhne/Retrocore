@@ -1,0 +1,307 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu.M68000;
+using Retrocore.Machines.AtariST;
+using Retrocore.Media.Floppy;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Atari ST's board: its decoding, bus errors, waits and interrupts, and the disk DMA.
+/// </summary>
+[TestClass]
+public class StBusTests
+{
+    private const uint Mfp = 0xFF_FA00;
+    private const uint DmaData = 0xFF_8604;
+    private const uint DmaMode = 0xFF_8606;
+    private const uint Buffer = 0x2000;
+
+    private static readonly M68000BusAccess s_supervisor =
+        new(M68000FunctionCode.SupervisorData, M68000DataStrobes.Word);
+
+    private static readonly M68000BusAccess s_user = new(M68000FunctionCode.UserData, M68000DataStrobes.Word);
+
+    /// <summary>
+    ///  Each block, at its ends.
+    /// </summary>
+    /// <param name="first">The first address.</param>
+    /// <param name="last">The last address.</param>
+    /// <param name="area">What answers both.</param>
+    [TestMethod]
+    [DataRow(0x00_0000u, 0x3F_FFFFu, StMemoryArea.Ram)]
+    [DataRow(0x40_0000u, 0xF9_FFFFu, StMemoryArea.None)]
+    [DataRow(0xFA_0000u, 0xFB_FFFFu, StMemoryArea.Cartridge)]
+    [DataRow(0xFC_0000u, 0xFE_FFFFu, StMemoryArea.Rom)]
+    [DataRow(0xFF_0000u, 0xFF_7FFFu, StMemoryArea.None)]
+    [DataRow(0xFF_8000u, 0xFF_800Fu, StMemoryArea.MemoryController)]
+    [DataRow(0xFF_8200u, 0xFF_820Fu, StMemoryArea.MemoryController)]
+    [DataRow(0xFF_8240u, 0xFF_827Fu, StMemoryArea.Shifter)]
+    [DataRow(0xFF_8604u, 0xFF_8607u, StMemoryArea.Dma)]
+    [DataRow(0xFF_8608u, 0xFF_860Fu, StMemoryArea.MemoryController)]
+    [DataRow(0xFF_8800u, 0xFF_88FFu, StMemoryArea.Sound)]
+    [DataRow(0xFF_8A00u, 0xFF_8AFFu, StMemoryArea.None)]
+    [DataRow(0xFF_FA00u, 0xFF_FA3Fu, StMemoryArea.Mfp)]
+    [DataRow(0xFF_FC00u, 0xFF_FDFFu, StMemoryArea.Acia)]
+    [DataRow(0xFF_FE00u, 0xFF_FFFFu, StMemoryArea.None)]
+    public void Decoding(uint first, uint last, StMemoryArea area)
+    {
+        StBus.Area(first).Should().Be(area);
+        StBus.Area(last).Should().Be(area);
+        StBus.Area(last | 0xFF00_0000).Should().Be(area, "the 68000 has 24 address lines");
+    }
+
+    /// <summary>
+    ///  The first 8 bytes read as the ROM's, and memory's ninth byte is its own.
+    /// </summary>
+    [TestMethod]
+    public void ResetVectorsAreTheRoms()
+    {
+        StBus bus = StBoard.Create();
+        bus.WriteByte(0xFF_8001, 0x05);
+        bus.ReadWord(6).Should().Be(3);
+        bus.ReadWord(0xFC_0006).Should().Be(3);
+        bus.ReadWord(0xFE_FFFE).Should().Be(0x7FFF);
+        bus.WriteWord(8, 0xABCD);
+        bus.ReadWord(8).Should().Be(0xABCD);
+        bus.ResetProgramCounter.Should().Be(0x0002_0003);
+        bus.Peek(7).Should().Be(3);
+        bus.TryPoke(7, 1).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  The boot ROM's 16 KB repeat through its select line's 64 KB, and the rest of the ROM's space is empty.
+    /// </summary>
+    [TestMethod]
+    public void BootRomRepeats()
+    {
+        StBus bus = new(StModel.St, StBoard.Rom().AsSpan(0, StModel.BootRomSize), new byte[StKeyboard.RomSize]);
+        bus.ReadWord(0xFC_0010).Should().Be(8);
+        bus.ReadWord(0xFC_C010).Should().Be(8);
+        bus.ReadWord(0xFD_0010).Should().Be(0xFFFF);
+    }
+
+    /// <summary>
+    ///  A cartridge is at <c>$FA0000</c>, and the empty port reads as 1s.
+    /// </summary>
+    [TestMethod]
+    public void CartridgePort()
+    {
+        StBus bus = StBoard.Create();
+        bus.ReadWord(0xFA_0000).Should().Be(0xFFFF);
+        bus.SetCartridge([0xAB, 0xCD, 0xEF, 0x42]);
+        bus.ReadWord(0xFA_0002).Should().Be(0xEF42);
+        bus.ReadWord(0xFA_0004).Should().Be(0xFFFF);
+        Action tooLarge = () => bus.SetCartridge(new byte[StBus.CartridgeSize + 2]);
+        tooLarge.Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
+    ///  The GLUE's bus errors: what only a supervisor may use, writes to a ROM, bytes of the DMA's words, and, after 64
+    ///  clocks, an address nothing answers.
+    /// </summary>
+    [TestMethod]
+    public void BusErrors()
+    {
+        StBus bus = StBoard.Create();
+        bus.Read(0x7FE, s_user, out _).Ending.Should().Be(BusEnding.BusError);
+        bus.Write(0x7FE, s_user, 0).Ending.Should().Be(BusEnding.BusError);
+        bus.Read(0x800, s_user, out _).Ending.Should().Be(BusEnding.Acknowledged);
+        bus.Read(0xFC_0000, s_user, out _).Ending.Should().Be(BusEnding.Acknowledged);
+        bus.Read(0xFF_8240, s_user, out _).Ending.Should().Be(BusEnding.BusError);
+        bus.Read(0xFF_8240, s_supervisor, out _).Ending.Should().Be(BusEnding.Acknowledged);
+
+        bus.Write(0xFC_0000, s_supervisor, 0).Ending.Should().Be(BusEnding.BusError);
+        bus.Write(0xFA_0000, s_supervisor, 0).Ending.Should().Be(BusEnding.BusError);
+        bus.Write(0, s_supervisor, 0).Ending.Should().Be(BusEnding.BusError);
+        bus.Write(8, s_supervisor, 0).Ending.Should().Be(BusEnding.Acknowledged);
+
+        M68000BusAccess odd = new(M68000FunctionCode.SupervisorData, M68000DataStrobes.Lower);
+        bus.Read(DmaMode, odd, out _).Ending.Should().Be(BusEnding.BusError);
+        bus.Write(DmaData, odd, 0).Ending.Should().Be(BusEnding.BusError);
+
+        bus.ReadWord(0xFC_0010).Should().Be(8);
+        bus.Read(0x40_0000, s_supervisor, out _).Should().Be(BusResponse.BusError.Delayed(60));
+        bus.LastValue.Should().Be(0xFFFF);
+        bus.Write(0xFF_8A00, s_supervisor, 0).Should().Be(BusResponse.BusError.Delayed(60));
+    }
+
+    /// <summary>
+    ///  Memory answers in the next slot of four clocks, the ROM at once, and the 6850s in time with E.
+    /// </summary>
+    /// <param name="clock">The clock the cycle starts at.</param>
+    /// <param name="memory">Memory's wait.</param>
+    /// <param name="acia">The 6850s'.</param>
+    [TestMethod]
+    [DataRow(40, 0, 6)]
+    [DataRow(41, 3, 15)]
+    [DataRow(42, 2, 14)]
+    [DataRow(47, 1, 9)]
+    [DataRow(48, 0, 8)]
+    public void Waits(int clock, int memory, int acia)
+    {
+        StBus bus = StBoard.Create();
+        bus.RunTo((ulong)clock);
+        bus.Read(0x1000, s_supervisor, out _).Should().Be(BusResponse.AcknowledgedAfter(memory));
+        bus.Read(0xFF_8240, s_supervisor, out _).Should().Be(BusResponse.AcknowledgedAfter(memory));
+        bus.Read(0xFC_0000, s_supervisor, out _).Should().Be(BusResponse.Acknowledged);
+        bus.Read(0xFF_FC00, s_supervisor, out _).Should().Be(BusResponse.Peripheral.Delayed(acia));
+    }
+
+    /// <summary>
+    ///  Timer B counts the display's lines, and its interrupt comes at level 6 with the 68901's vector; level 4 takes
+    ///  the autovector.
+    /// </summary>
+    [TestMethod]
+    public void TimerBCountsLines()
+    {
+        StBus bus = StBoard.Create();
+        bus.RunToBeam(0);
+        bus.RunToBeam(0);
+        bus.WriteByte(Mfp + 0x17, 0x40);
+        bus.WriteByte(Mfp + 0x07, 0x01);
+        bus.WriteByte(Mfp + 0x13, 0x01);
+        bus.WriteByte(Mfp + 0x21, 5);
+        bus.WriteByte(Mfp + 0x1B, 8);
+        bus.RunToBeam(34 + 4, 372);
+        bus.InterruptLevel.Should().BeLessThan(6);
+        bus.RunToBeam(34 + 4, 376);
+        bus.RunTo(bus.Glue.NextSlot);
+        bus.InterruptLevel.Should().Be(6);
+
+        M68000BusAccess acknowledge = new(M68000FunctionCode.CpuSpace, M68000DataStrobes.Lower);
+        bus.Read(0xFF_FFFD, acknowledge, out ushort vector).Ending.Should().Be(BusEnding.Acknowledged);
+        (vector & 0xFF).Should().Be(0x48);
+        bus.InterruptLevel.Should().BeLessThan(6);
+        bus.Read(0xFF_FFFD, acknowledge, out _).Ending.Should().Be(BusEnding.BusError, "it is spurious now");
+        bus.Glue.VerticalInterrupt.Should().BeTrue();
+        bus.Read(0xFF_FFF9, acknowledge, out _).Ending.Should().Be(BusEnding.Peripheral);
+        bus.Glue.VerticalInterrupt.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  The 68901's lines: the monochrome monitor's pulls bit 7 low, and nothing else is low.
+    /// </summary>
+    [TestMethod]
+    public void MonitorIsDetected()
+    {
+        StBoard.Create().ReadByte(Mfp + 1).Should().Be(0xFF);
+        StBoard.Create(StMonitor.Monochrome).ReadByte(Mfp + 1).Should().Be(0x7F);
+    }
+
+    /// <summary>
+    ///  The sound chip's registers read and write through its two addresses, and its port A selects the drive and side.
+    /// </summary>
+    [TestMethod]
+    public void SoundChipSelectsTheDrive()
+    {
+        StBus bus = StBoard.Create();
+        bus.WriteByte(0xFF_8800, 7);
+        bus.WriteByte(0xFF_8802, 0xC0);
+        bus.ReadByte(0xFF_8800).Should().Be(0xC0);
+        bus.WriteByte(0xFF_8800, 14);
+        bus.WriteByte(0xFF_8802, 0b101);
+        (bus.FloppyController.SelectedDrive, bus.FloppyController.Side).Should().Be((0, 0));
+        bus.WriteByte(0xFF_8802, 0b010);
+        (bus.FloppyController.SelectedDrive, bus.FloppyController.Side).Should().Be((1, 1));
+        bus.WriteByte(0xFF_8802, 0b111);
+        bus.FloppyController.SelectedDrive.Should().Be(-1);
+    }
+
+    /// <summary>
+    ///  The DMA reads a sector to memory and writes one from it, 16 bytes at a time, as the specification's sequence
+    ///  has a program do it, and the controller's interrupt is on the 68901's bit 5.
+    /// </summary>
+    [TestMethod]
+    public void DmaMovesSectors()
+    {
+        byte[] image = StBoard.FormattedImage();
+        StBus bus = StBoard.Create();
+        bus.WriteByte(0xFF_8001, 0x05);
+        FloppyDisk disk = StBoard.Disk(image);
+        bus.FloppyController.Insert(0, disk);
+        SelectDriveA(bus);
+
+        StartDma(bus, write: false);
+        bus.WriteWord(DmaMode, 0x080);
+        bus.WriteWord(DmaData, 0x80);
+        RunUntilInterrupt(bus);
+        bus.MemoryController.Ram.Slice((int)Buffer, 512).SequenceEqual(image.AsSpan(0, 512)).Should().BeTrue();
+        bus.MemoryController.DmaAddress.Should().Be(Buffer + 512);
+        bus.ReadWord(DmaMode).Should().Be(0xFF01, "no sectors are left, and there is no error");
+        bus.BusHeldUntil.Should().BeGreaterThan(0);
+
+        // The status has the motor on and no error, and reading it ends the interrupt.
+        bus.ReadWord(DmaData).Should().Be(0xFF80);
+        (bus.ReadByte(Mfp + 1) & 0x20).Should().Be(0x20);
+
+        for (int i = 0; i < 512; i++) { bus.MemoryController.Ram[(int)Buffer + i] = (byte)(i * 3); }
+        StartDma(bus, write: true);
+        bus.WriteWord(DmaMode, 0x180);
+        bus.WriteWord(DmaData, 0xA0);
+        RunUntilInterrupt(bus);
+        disk.Track(0, 0)[0].Data.SequenceEqual(
+            bus.MemoryController.Ram.Slice((int)Buffer, 512)).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Changing the direction of the DMA clears its count, and bit 6 of the mode turns it off.
+    /// </summary>
+    [TestMethod]
+    public void DmaModeControls()
+    {
+        StBus bus = StBoard.Create();
+        bus.WriteWord(DmaMode, 0x090);
+        bus.WriteWord(DmaData, 4);
+        bus.ReadWord(DmaMode).Should().Be(0xFF03);
+        bus.WriteWord(DmaMode, 0x190);
+        bus.ReadWord(DmaMode).Should().Be(0xFF01);
+
+        bus.FloppyController.Insert(0, StBoard.Disk(StBoard.FormattedImage()));
+        SelectDriveA(bus);
+        StartDma(bus, write: false);
+        bus.WriteWord(DmaMode, 0x0C0);
+        bus.WriteWord(DmaData, 0x80);
+        RunUntilInterrupt(bus);
+        bus.Dma.SectorCount.Should().Be(1, "the DMA was off");
+        (bus.ReadWord(DmaData) & 4).Should().Be(4, "so the controller lost its data");
+    }
+
+    private static void SelectDriveA(StBus bus)
+    {
+        bus.WriteByte(0xFF_8800, 7);
+        bus.WriteByte(0xFF_8802, 0xC0);
+        bus.WriteByte(0xFF_8800, 14);
+        bus.WriteByte(0xFF_8802, 0b101);
+    }
+
+    // Sets the DMA up for the first sector of the track: its address, a toggle of the direction, and a count of 1.
+    private static void StartDma(StBus bus, bool write)
+    {
+        bus.WriteByte(0xFF_860D, (int)(Buffer & 0xFF));
+        bus.WriteByte(0xFF_860B, (int)(Buffer >> 8));
+        bus.WriteByte(0xFF_8609, 0);
+        int direction = write ? 0x100 : 0;
+        bus.WriteWord(DmaMode, 0x090 | (direction ^ 0x100));
+        bus.WriteWord(DmaMode, 0x090 | direction);
+        bus.WriteWord(DmaData, 1);
+        bus.WriteWord(DmaMode, 0x084 | direction);
+        bus.WriteWord(DmaData, 1);
+    }
+
+    private static void RunUntilInterrupt(StBus bus)
+    {
+        ulong clock = bus.Glue.NextSlot;
+        ulong end = clock + (3 * StMachine.ClocksPerSecond);
+        do
+        {
+            clock += 32;
+            bus.RunTo(clock);
+        }
+        while ((bus.Mfp.Inputs & 0x20) != 0 && clock < end);
+
+        clock.Should().BeLessThan(end);
+    }
+}

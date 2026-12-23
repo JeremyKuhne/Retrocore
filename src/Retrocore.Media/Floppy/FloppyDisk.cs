@@ -9,7 +9,7 @@ namespace Retrocore.Media.Floppy;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The JV1, JV3, JVC, DMK, IMD, Teledisk and A2R formats load into this model, so a controller sees one
+///   The JV1, JV3, JVC, VDK, DMK, IMD, Teledisk and A2R formats load into this model, so a controller sees one
 ///   representation. It is a medium: a controller changes it only through <see cref="Write"/> and
 ///   <see cref="Format"/>, which count the change, and its snapshot is a DMK image, which holds every ID, mark,
 ///   density, CRC error and order it has.

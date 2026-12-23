@@ -8,7 +8,7 @@ namespace Retrocore.Media.Trs80;
 
 /// <summary>
 ///  Reads a TRS-80 disk image in whichever format it is: JV1, JV3, DMK, IMD, Teledisk (TD0) or an Applesauce A2R flux
-///  image; or a Color Computer's, JVC or DMK.
+///  image; or a Color Computer's or a Dragon's, JVC, VDK or DMK.
 /// </summary>
 public static class Trs80DiskImage
 {
@@ -46,15 +46,20 @@ public static class Trs80DiskImage
     }
 
     /// <summary>
-    ///  Reads a Color Computer disk image: DMK by its extension or a header whose tracks are the whole file, and JVC
-    ///  otherwise, as a <c>.dsk</c> file may be either.
+    ///  Reads a Color Computer or Dragon disk image: VDK by its extension or its header, DMK by its extension or a
+    ///  header whose tracks are the whole file, and JVC otherwise, as a <c>.dsk</c> file may be any.
     /// </summary>
     /// <param name="image">The file's bytes.</param>
     /// <param name="extension">The file's extension, such as <c>.dsk</c>.</param>
-    /// <returns>The disk and its format's name, <c>JVC</c> or <c>DMK</c>.</returns>
+    /// <returns>The disk and its format's name, <c>JVC</c>, <c>VDK</c> or <c>DMK</c>.</returns>
     /// <exception cref="InvalidDataException">The image is not in the format it appears to be.</exception>
     public static (FloppyDisk Disk, string Format) ReadCoco(ReadOnlySpan<byte> image, string? extension)
     {
+        if (string.Equals(extension, ".vdk", StringComparison.OrdinalIgnoreCase) || VdkFormat.IsVdk(image))
+        {
+            return (VdkFormat.Read(image), VdkFormat.Name);
+        }
+
         bool dmk = string.Equals(extension, ".dmk", StringComparison.OrdinalIgnoreCase)
             || (DmkFormat.IsDmk(image) && DmkFormat.ImageLength(image) == image.Length);
 

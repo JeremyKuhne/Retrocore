@@ -1,0 +1,223 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Security.Cryptography;
+using Retrocore.Machines;
+using Retrocore.Machines.AtariST;
+using Retrocore.Media.Floppy;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Atari ST as a machine: how front ends drive it, with a synthetic ROM, and Atari's TOS on it, from reset to the
+///  desktop, with its keyboard, mouse and disks.
+/// </summary>
+[TestClass]
+public class StMachineTests
+{
+    private const uint Screen = 0xF_8000;
+    private const int ScreenSize = 32_000;
+
+    /// <summary>
+    ///  A step's bus cycle names the bytes it moved, the clock counts the 68000's clocks, and a reset returns to the
+    ///  ROM's entry with nothing pressed.
+    /// </summary>
+    [TestMethod]
+    public void MachineRunsAndResets()
+    {
+        StMachine machine = Create();
+        IMachine generic = machine;
+        generic.Id.Should().Be("atarist");
+        generic.Devices.Select(device => device.Id).Should().Equal("disk0", "disk1");
+        machine.StepInstruction().Stop.Should().Be(StepStop.ResetCompleted);
+        ((IMachineLifecycle)machine).AtResetEntry.Should().BeTrue();
+        ulong start = machine.Clock;
+        machine.Run(1000);
+        ((IMachineClock)machine).Ticks.Should().Be(machine.Clock);
+        machine.Clock.Should().BeInRange(start + 1000, start + 1020);
+
+        machine.Bus.WriteByte(0x1001, 0x34);
+        ProcessorCycle odd = generic.LastCycle;
+        (odd.Address, odd.Value, odd.IsWord, odd.Operation).Should().Be(
+            (0x1001u, (ushort)0x34, false, BusOperation.Write));
+
+        generic.QueueKey((byte)'a');
+        ((IKeyboard)machine).Pending.Should().Be(1);
+        machine.Bus.Keyboard.SetKey(StKey.Return, down: true);
+        ((IMachineLifecycle)machine).Reset(ResetKind.Warm);
+        ((IKeyboard)machine).Pending.Should().Be(0);
+        machine.Bus.Keyboard.IsDown(StKey.Return).Should().BeFalse();
+        machine.StepInstruction().Stop.Should().Be(StepStop.ResetCompleted);
+        ((IMachineLifecycle)machine).AtResetEntry.Should().BeTrue();
+        machine.Clock.Should().BeGreaterThan(start + 1000, "the clock goes on");
+    }
+
+    /// <summary>
+    ///  The machine's memory for a debugger: its areas' kinds, and writes to memory alone.
+    /// </summary>
+    [TestMethod]
+    public void MemoryIsInspected()
+    {
+        IMemoryInspection memory = Create();
+        memory.KindAt(0x1000).Should().Be(MemoryKind.Ram);
+        memory.KindAt(0xFC_0000).Should().Be(MemoryKind.Rom);
+        memory.KindAt(0xFF_8240).Should().Be(MemoryKind.Io);
+        memory.KindAt(0x40_0000).Should().Be(MemoryKind.None);
+        memory.CanPoke(0x1000).Should().BeTrue();
+        memory.CanPoke(4).Should().BeFalse();
+        memory.Poke(0x1000, 0x12);
+        ((IMachine)memory).Peek(0x1000).Should().Be(0x12);
+        Action poke = () => memory.Poke(0xFC_0000, 1);
+        poke.Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
+    ///  The <c>RESET</c> instruction resets the chips and not memory, and a horizontal blanking interrupt ends a
+    ///  <c>STOP</c> through its autovector.
+    /// </summary>
+    [TestMethod]
+    public void InstructionsReachTheBoard()
+    {
+        // RESET, then STOP #$2100; the interrupt's handler is an endless loop.
+        byte[] rom = new byte[StModel.RomSize];
+        byte[] vectors = [0x00, 0x00, 0x80, 0x00, 0x00, 0xFC, 0x00, 0x10];
+        byte[] start = [0x4E, 0x70, 0x4E, 0x72, 0x21, 0x00];
+        vectors.CopyTo(rom, 0);
+        start.CopyTo(rom, 0x10);
+        rom[0x40] = 0x60;
+        rom[0x41] = 0xFE;
+        StMachine machine = new(StModel.St, rom, new byte[StKeyboard.RomSize]);
+        StBus bus = machine.Bus;
+        bus.WriteByte(0xFF_8001, 0x05);
+        bus.WriteWord(0x68, 0x00FC);
+        bus.WriteWord(0x6A, 0x0040);
+        bus.WriteByte(0xFF_8260, 1);
+        bus.WriteByte(0xFF_820A, 2);
+        machine.StepInstruction().Stop.Should().Be(StepStop.ResetCompleted);
+        machine.StepInstruction();
+        bus.Shifter.Resolution.Should().Be(0);
+        bus.Glue.SyncMode.Should().Be(0);
+        bus.ReadWord(0x6A).Should().Be(0x40);
+        machine.StepInstruction().Stop.Should().Be(StepStop.Waiting);
+        machine.Run(1200);
+
+        // Within the branch the counter can be a word before its target.
+        machine.Processor.Registers.ProgramCounter.Should().BeInRange(0xFC_003E, 0xFC_0044);
+    }
+
+    /// <summary>
+    ///  Each TOS runs from reset to the desktop, whose screen in memory is byte for byte the one that
+    ///  MAME 0.289's <c>st</c> has with the same ROM and disk.
+    /// </summary>
+    /// <param name="tos">The ROM.</param>
+    /// <param name="hash">The SHA-256 of MAME's screen, 32,000 bytes at <c>$F8000</c>, at frame 1,080.</param>
+    [TestMethod]
+    [DataRow("tos100.bin", "9d277fc39d451723e3223c40aae2a3743d252446073fea6f2c7372bf61b7e480")]
+    [DataRow("tos102.bin", "9d277fc39d451723e3223c40aae2a3743d252446073fea6f2c7372bf61b7e480")]
+    [DataRow("tos104.bin", "70ee15ffe76d43c48ad6545e8cf64aa864b58dff11392bf198069f10a186740b")]
+    public void TosReachesTheDesktop(string tos, string hash)
+    {
+        StMachine machine = StartTos(tos, StMonitor.Color);
+        machine.Bus.MemoryController.VideoBase.Should().Be(Screen);
+        machine.Bus.MemoryController.Configuration.Should().Be(0x05, "TOS found two banks of 512 KB");
+        Convert.ToHexStringLower(SHA256.HashData(machine.Bus.MemoryController.Ram.Slice((int)Screen, ScreenSize)))
+            .Should().Be(hash);
+    }
+
+    /// <summary>
+    ///  TOS finds the monochrome monitor and other sizes of memory.
+    /// </summary>
+    /// <param name="ramSize">The size of memory.</param>
+    /// <param name="configuration">The configuration TOS gives it.</param>
+    [TestMethod]
+    [DataRow(0x8_0000, 0x04)]
+    [DataRow(0x40_0000, 0x0A)]
+    public void TosSizesMemory(int ramSize, int configuration)
+    {
+        StMachine machine = StRoms.LoadMachineOrSkip("tos104.bin", StMonitor.Monochrome, ramSize);
+        machine.RunTo(StMachine.ClocksPerSecond * 3);
+        machine.Bus.MemoryController.Configuration.Should().Be((byte)configuration);
+        machine.Bus.MemoryController.VideoBase.Should().Be((uint)ramSize - 0x8000);
+        machine.Bus.Shifter.Resolution.Should().Be(2);
+    }
+
+    /// <summary>
+    ///  From TOS 1.04's desktop, the mouse opens drive A's window, and New Folder with a typed name writes a folder to
+    ///  the disk.
+    /// </summary>
+    [TestMethod]
+    public void DesktopMakesAFolder()
+    {
+        StMachine machine = StartTos("tos104.bin", StMonitor.Color);
+        StKeyboard keyboard = machine.Bus.Keyboard;
+
+        // From the middle of the screen to drive A's icon, for a double click.
+        keyboard.MoveMouse(-120, -80);
+        Run(0.5);
+        Click(0.05);
+        Run(0.1);
+        Click(0.05);
+        Run(4);
+
+        // The File menu drops as the pointer comes to it.
+        keyboard.MoveMouse(47, -16);
+        Run(0.5);
+        keyboard.MoveMouse(5, 35);
+        Run(0.5);
+        Click(0.1);
+        Run(1);
+        foreach (char letter in "Stuff\r") { keyboard.Type(letter).Should().BeTrue(); }
+        Run(4);
+
+        // The root directory is sectors 7 to 13, the first of them the track's eighth.
+        FloppyDisk disk = machine.Drives[0].Disk ?? throw new AssertFailedException("The disk is out.");
+        ReadOnlySpan<byte> root = disk.Track(0, 0)[7].Data;
+        root[32..43].SequenceEqual("STUFF      "u8).Should().BeTrue();
+        root[43].Should().Be(0x10, "a folder's attribute");
+        disk.IsDirty.Should().BeTrue();
+
+        void Run(double seconds) => machine.Run((ulong)(seconds * StMachine.ClocksPerSecond));
+
+        void Click(double seconds)
+        {
+            keyboard.SetMouseButtons(left: true, right: false);
+            Run(seconds);
+            keyboard.SetMouseButtons(left: false, right: false);
+        }
+    }
+
+    /// <summary>
+    ///  The first 520STs' boot ROM, with no TOS on the disk, asks for the system disk: its screen is up.
+    /// </summary>
+    [TestMethod]
+    public void BootRomAsksForADisk()
+    {
+        StMachine machine = StRoms.LoadMachineOrSkip("tos099.bin", StMonitor.Color);
+        InsertDisk(machine);
+        machine.RunTo(4 * StMachine.ClocksPerSecond);
+        machine.Bus.MemoryController.VideoBase.Should().Be(0x1_8000);
+        machine.Bus.FloppyController.LastCommand.Should().NotBe(0);
+        machine.Processor.IsHalted.Should().BeFalse();
+    }
+
+    private static StMachine StartTos(string tos, StMonitor monitor)
+    {
+        StMachine machine = StRoms.LoadMachineOrSkip(tos, monitor);
+        InsertDisk(machine);
+        machine.RunTo(6 * StMachine.ClocksPerSecond);
+        return machine;
+    }
+
+    private static void InsertDisk(StMachine machine) =>
+        machine.Drives[0].Insert(StBoard.Disk(StBoard.FormattedImage()), "Test", "ST");
+
+    // A machine whose ROM starts at $FC0010 with an endless loop.
+    private static StMachine Create()
+    {
+        byte[] rom = new byte[StModel.RomSize];
+        byte[] start = [0x00, 0x00, 0x80, 0x00, 0x00, 0xFC, 0x00, 0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0x4E, 0x71, 0x60, 0xFC];
+        start.CopyTo(rom, 0);
+        return new(StModel.St, rom, new byte[StKeyboard.RomSize]);
+    }
+}

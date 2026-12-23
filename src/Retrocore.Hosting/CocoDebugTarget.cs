@@ -417,7 +417,7 @@ internal sealed partial class CocoDebugTarget
     }
 
     // What has the cartridge slot's ROM space: the ROM CTS selects.
-    private string CartridgeText(CocoDiskController? disk) => _machine.Bus.CartridgeRom switch
+    private string CartridgeText(CocoDiskPak? disk) => _machine.Bus.CartridgeRom switch
     {
         null => "none",
         { } rom when ReferenceEquals(rom, disk?.Rom) => "disk controller",
@@ -452,7 +452,7 @@ internal sealed partial class CocoDebugTarget
             ? configuration.RgbMonitor ? $"{gime}, RGB monitor" : $"{gime}, composite monitor"
             : configuration.LowercaseVdg ? "MC6847T1 VDG, with lowercase" : "MC6847 VDG";
 
-        CocoDiskController? disk = _machine.Bus.DiskController;
+        CocoDiskPak? disk = _machine.Bus.DiskController;
         CocoMultiPak? multiPak = _machine.Bus.MultiPak;
         string[] serial = _machine.Bus.Rs232Pak is { } rs232 && multiPak is null
             ? [_machine.Bus.SerialPort.Device.Id, rs232.Device.Id]
@@ -532,7 +532,7 @@ internal sealed partial class CocoDebugTarget
             (string value, string[]? devices) = pak switch
             {
                 null => ("empty", null),
-                CocoDiskController controller => (
+                CocoDiskPak controller => (
                     $"Disk controller, {DiskText(controller)}",
                     [.. controller.Drives.Select(drive => drive.Id)]),
                 CocoRs232Pak rs232 => (rs232.Rom is null ? "RS-232 Pak" : "RS-232 Pak with its ROM", [rs232.Device.Id]),
@@ -590,7 +590,7 @@ internal sealed partial class CocoDebugTarget
     }
 
     // The disk controller's row: its chip and its ROM's version.
-    private static string DiskText(CocoDiskController disk) =>
+    private static string DiskText(CocoDiskPak disk) =>
         CocoSdkModules.DiskVersionOf(disk.Rom.Bytes) is { } version
             ? $"WD1793, Disk Extended Color BASIC 1.{version - 10}"
             : "WD1793, Disk Extended Color BASIC";

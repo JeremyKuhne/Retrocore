@@ -1,0 +1,239 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Machines.AtariST;
+
+/// <summary>
+///  The part of the Atari ST's GLUE that counts the video's lines and frames: when the display is enabled, the sync
+///  mode, and the horizontal and vertical blanking interrupts.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Everything is in clocks of the 68000, about 125 ns. Atari's timing charts [1] give a line of the 60 Hz color
+///   monitor 508 clocks: 84 blank, a border of 48, the display's 320 and a border of 56, with the sync pulse 8 clocks
+///   into the blanking; and a frame of 263 lines, with 3 blank, 3 of sync, 16 more blank, a border of about 19, the
+///   display's 200 and one of about 22. A monochrome line is 224 clocks, of which 160 display, 12 follow, 24 are the
+///   sync and 28 more come before the display, and a frame is 501 lines: 1 of sync, 34, the display's 400 and 66.
+///  </para>
+///  <para>
+///   No document of Atari's gives the 50 Hz timing, or where in a line the GLUE looks at the sync mode and the
+///   resolution. The ST's programmers measured them, and those are common knowledge among them: a 50 Hz line is 512
+///   clocks and its frame 313 lines, of which the display is from line 63, and it is from line 34 at 60 Hz and in
+///   monochrome, which agree with the charts when line 0 is the first after the sync. In a line, counted here from its
+///   interrupt, the display starts at clock 52 if the mode is 60 Hz then, at 56 if it is 50 Hz, or at 4 if it is
+///   monochrome, and ends at 372 for 60 Hz, 376 for 50 Hz and 164 for monochrome. So a program that changes the mode
+///   for a moment around one of those opens a border: 26 bytes more on the left, 44 on the right, whose display runs
+///   to clock 464; 29 lines more at the top, and 47 at the bottom, to the vertical sync.
+///  </para>
+///  <para>
+///   The interrupts are requested as a line starts, the vertical one on the first line after the sync, and each stays
+///   until the 68000 acknowledges it. Where exactly in the sync pulses they come isn't documented.
+///  </para>
+///  <para>
+///   Reference: [1] <em>Monitor Summary Specifications</em> (Atari, 14 May 1986), the SC1224's and the SM124's timing
+///   charts; <em>Engineering Hardware Specification of the Atari ST Computer System</em> (Atari, 7 January 1986),
+///   sections 5.2, 9 and 10, for the registers and the interrupts.
+///  </para>
+/// </remarks>
+public sealed class StGlue
+{
+    /// <summary>
+    ///  The clocks in one of memory's slots, in which the video has half and the 68000 half.
+    /// </summary>
+    public const int SlotClocks = 4;
+
+    /// <summary>
+    ///  The resolution's code for monochrome, in <c>$FF8260</c>.
+    /// </summary>
+    internal const int MonochromeMode = 2;
+
+    // The sync mode's bit for 50 Hz, in $FF820A.
+    private const int FiftyHertz = 2;
+
+    // Where in a line the GLUE decides its length.
+    private const int LengthDecision = 56;
+    private const int OpenedDisplayEnd = 464;
+
+    // The lines of vertical sync a color frame ends with, and those of a monochrome one.
+    private const int SyncLines = 3;
+    private const int MonochromeSyncLines = 1;
+
+    private bool _isDisplayLine;
+    private bool _endsFrame;
+
+    /// <summary>
+    ///  Gets the sync mode, <c>$FF820A</c>: bit 0 for external sync, which nothing gives here, and bit 1 for 50 Hz.
+    /// </summary>
+    public byte SyncMode { get; internal set; }
+
+    /// <summary>
+    ///  Gets the resolution, <c>$FF8260</c>, which the GLUE sees the Shifter written: 0 low, 1 medium, 2 monochrome.
+    /// </summary>
+    public byte Resolution { get; internal set; }
+
+    /// <summary>
+    ///  Gets the clock the current line started at.
+    /// </summary>
+    public ulong LineStart { get; private set; }
+
+    /// <summary>
+    ///  Gets the line of the frame, 0 the first after the vertical sync.
+    /// </summary>
+    public int Line { get; private set; }
+
+    /// <summary>
+    ///  Gets the clock in the line that the next slot starts at.
+    /// </summary>
+    public int Position { get; private set; }
+
+    /// <summary>
+    ///  Gets the clock the next slot starts at.
+    /// </summary>
+    internal ulong NextSlot => LineStart + (ulong)Position;
+
+    /// <summary>
+    ///  Gets the clocks the current line has, as decided so far.
+    /// </summary>
+    public int LineClocks { get; private set; } = 508;
+
+    /// <summary>
+    ///  Gets the frames begun since power-up, the first not counted.
+    /// </summary>
+    public ulong Frames { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the display is enabled (DE): the video reads memory.
+    /// </summary>
+    public bool DisplayEnabled { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the frame the beam is in started at 50 Hz.
+    /// </summary>
+    internal bool FrameIs50Hertz { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the line the beam is in started at 50 Hz.
+    /// </summary>
+    internal bool LineIs50Hertz { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the horizontal blanking interrupt, level 2, waits for an acknowledge.
+    /// </summary>
+    public bool HorizontalInterrupt { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the vertical blanking interrupt, level 4, waits for an acknowledge.
+    /// </summary>
+    public bool VerticalInterrupt { get; private set; }
+
+    /// <summary>
+    ///  Gets the clocks of a whole frame in the modes as they are now.
+    /// </summary>
+    public int FrameClocks => LengthNow * LinesNow;
+
+    private bool IsMonochrome => Resolution == MonochromeMode;
+
+    private bool Is50Hertz => (SyncMode & FiftyHertz) != 0;
+
+    private int LengthNow => IsMonochrome ? 224 : Is50Hertz ? 512 : 508;
+
+    private int LinesNow => IsMonochrome ? 501 : Is50Hertz ? 313 : 263;
+
+    private int FirstLine => IsMonochrome ? 34 : Is50Hertz ? 63 : 34;
+
+    private int DisplayLines => IsMonochrome ? 400 : 200;
+
+    /// <summary>
+    ///  Clears the sync mode, as the reset line does. The counters run on.
+    /// </summary>
+    internal void Reset()
+    {
+        SyncMode = 0;
+        Resolution = 0;
+        HorizontalInterrupt = false;
+        VerticalInterrupt = false;
+    }
+
+    /// <summary>
+    ///  Runs the slot at <see cref="Position"/>: what the GLUE decides as it starts.
+    /// </summary>
+    /// <returns>Whether a frame started.</returns>
+    internal bool StartSlot()
+    {
+        bool startsFrame = false;
+        switch (Position)
+        {
+            case 0:
+                HorizontalInterrupt = true;
+                startsFrame = Line == 0;
+                if (startsFrame)
+                {
+                    VerticalInterrupt = true;
+                    FrameIs50Hertz = Is50Hertz;
+                }
+
+                LineIs50Hertz = Is50Hertz;
+                DecideLine();
+                break;
+            case 4 when IsMonochrome:
+            case 52 when !Is50Hertz && !IsMonochrome:
+            case 56 when Is50Hertz && !IsMonochrome:
+                DisplayEnabled = _isDisplayLine;
+                break;
+            case 164 when IsMonochrome:
+            case 372 when !Is50Hertz:
+            case 376 when Is50Hertz:
+            case OpenedDisplayEnd:
+                DisplayEnabled = false;
+                break;
+        }
+
+        if (Position == LengthDecision)
+        {
+            LineClocks = LengthNow;
+            _endsFrame = Line + 1 >= LinesNow;
+        }
+
+        return startsFrame;
+    }
+
+    /// <summary>
+    ///  Ends the slot, and with it the line and the frame if it is their last.
+    /// </summary>
+    internal void EndSlot()
+    {
+        Position += SlotClocks;
+        if (Position <= LengthDecision || Position < LineClocks) { return; }
+        LineStart += (ulong)Position;
+        Position = 0;
+        DisplayEnabled = false;
+        Line++;
+        if (_endsFrame)
+        {
+            Line = 0;
+            Frames++;
+        }
+    }
+
+    /// <summary>
+    ///  Acknowledges an interrupt: it no longer waits.
+    /// </summary>
+    /// <param name="level">Its level, 2 or 4.</param>
+    internal void Acknowledge(int level)
+    {
+        if (level == 4) { VerticalInterrupt = false; }
+        else { HorizontalInterrupt = false; }
+    }
+
+    // Whether the line displays. The mode is as the last line ended.
+    private void DecideLine()
+    {
+        int syncLines = IsMonochrome ? MonochromeSyncLines : SyncLines;
+        if (Line == FirstLine) { _isDisplayLine = true; }
+        else if (Line == FirstLine + DisplayLines || Line == LinesNow - syncLines || Line == 0)
+        {
+            _isDisplayLine = false;
+        }
+    }
+}

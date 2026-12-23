@@ -208,6 +208,12 @@ public sealed class AltoDisplay : IVideoSource
     }
 
     /// <summary>
+    ///  Gets whether the last cycle woke the memory refresh task: the SWAKMRT pulse, which the wakeup itself outlasts
+    ///  until the task blocks.
+    /// </summary>
+    public bool RefreshPulse { get; private set; }
+
+    /// <summary>
     ///  Gets the words in the 16-word buffer.
     /// </summary>
     public int BufferedWords => (_write - _read) & (BufferWords - 1);
@@ -246,6 +252,7 @@ public sealed class AltoDisplay : IVideoSource
     /// </summary>
     public void EndCycle()
     {
+        RefreshPulse = false;
         if (_lineY >= 0 && !_horizontalBlank && !_verticalBlank)
         {
             if (_bitUnits <= 0)
@@ -378,6 +385,7 @@ public sealed class AltoDisplay : IVideoSource
         if (_horizontalSync && !wasSync)
         {
             _refreshWake = true;
+            RefreshPulse = true;
         }
 
         if (wasHorizontalBlank && !_horizontalBlank && !_verticalBlank)

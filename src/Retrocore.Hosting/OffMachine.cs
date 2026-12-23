@@ -736,7 +736,7 @@ internal static class OffMachine
                 or DebugMachines.MacSE => MacDebugTarget.Launch(args),
             DebugMachines.ColecoVision => ColecoDebugTarget.Launch(args),
             DebugMachines.Adam => AdamDebugTarget.Launch(args),
-            DebugMachines.Alto => AltoDebugTarget.Launch(args),
+            DebugMachines.Alto => AltoDebugTarget.Launch(args, connects: false),
             DebugMachines.Ti99 => Ti99DebugTarget.Launch(args),
             _ => throw new ArgumentException($"A machine that is off cannot yet be a {machine}.")
         };
@@ -745,13 +745,18 @@ internal static class OffMachine
     /// <summary>
     ///  Gets an off machine's hardware rows as the machine will have them when it runs: the game port, or the Apple
     ///  III's, the 64's, the ColecoVision's or the TI-99/4A's joysticks, read controllers then, unless the launch turns
-    ///  them off.
+    ///  them off, and an Alto's Ethernet without a <c>hostAddress</c> takes a random one each time.
     /// </summary>
     /// <param name="rows">The rows of the machine built off.</param>
     /// <param name="configuration">The launch arguments.</param>
     /// <returns>The rows.</returns>
     internal static IEnumerable<HardwareRow> Off(IEnumerable<HardwareRow> rows, JsonObject configuration) =>
-        rows.Select(row => row.Id is "gamePort" or "joysticks" && (configuration.Bool("controllers") ?? true)
-            ? row with { Value = AtariControllerInput.OffText(row.Value) ?? "Controllers, read while it runs" }
-            : row);
+        rows.Select(row => row.Id switch
+        {
+            "gamePort" or "joysticks" when configuration.Bool("controllers") ?? true =>
+                row with { Value = AtariControllerInput.OffText(row.Value) ?? "Controllers, read while it runs" },
+            "ethernet" when row.Value != "None" && configuration.Int("hostAddress") is null =>
+                row with { Value = "A random host address, picked as it starts" },
+            _ => row
+        });
 }

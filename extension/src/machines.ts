@@ -528,6 +528,34 @@ const steRam: MachineChoice = {
     default: 1024
 };
 
+const stacyTos: MachineChoice = {
+    option: "tos",
+    label: "TOS",
+    values: [{ label: "1.04", detail: "April 1989", value: "1.04" }],
+    default: "1.04"
+};
+
+const stacyRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "1 MB", value: 1024 },
+        { label: "2 MB", value: 2048 },
+        { label: "4 MB", value: 4096 }
+    ],
+    default: 1024
+};
+
+const stacyMonitor: MachineChoice = {
+    option: "monitor",
+    label: "Monitor",
+    values: [
+        { label: "Its own panel", detail: "640 by 400", value: "monochrome" },
+        { label: "Color, on its port", detail: "320 by 200 and 640 by 200", value: "color" }
+    ],
+    default: "monochrome"
+};
+
 const megaSteTos: MachineChoice = {
     option: "tos",
     label: "TOS",
@@ -1690,9 +1718,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: atariXeChoices
     },
-    // The Atari ST, Mega ST, STE and Mega STE run MAME's dumps of TOS and the keyboard's firmware, from romDirectory
-    // (or RETROCORE_ATARIST_ROMS, or
-    // the cache's atarist-roms/extract); the SDK can't build them yet.
+    // The Atari ST, Mega ST, STacy, STE and Mega STE run MAME's dumps of TOS and the keyboard's firmware, from
+    // romDirectory (or RETROCORE_ATARIST_ROMS, or the cache's atarist-roms/extract); the SDK can't build them yet.
     {
         id: "atarist",
         label: "Atari ST",
@@ -1718,6 +1745,19 @@ export const machines: readonly Machine[] = [
         executableFormats: ["prg", "app", "tos", "ttp"],
         cartridgeFormats: ["bin", "img", "rom"],
         choices: [megaStTos, megaStRam, stMonitor, stSound]
+    },
+    {
+        id: "stacy",
+        label: "Atari STacy",
+        detail: "The portable ST of 1989 with an LCD panel, a trackball, a clock and 1, 2 or 4 MB",
+        configuration: { machine: "atarist", model: "stacy" },
+        diskFormats: ["st", "msa", "dmk", "imd"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        executableFormats: ["prg", "app", "tos", "ttp"],
+        cartridgeFormats: ["bin", "img", "rom"],
+        choices: [stacyTos, stacyRam, stacyMonitor, stSound]
     },
     {
         id: "atariste",

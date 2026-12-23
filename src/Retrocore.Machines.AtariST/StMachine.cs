@@ -43,7 +43,7 @@ public sealed class StMachine
     private static readonly string[] s_memoryAreas = Enum.GetNames<StMemoryArea>();
 
     private readonly FloppyDrive[] _drives;
-    private readonly IDevice[] _devices;
+    private readonly IDevice[] _otherDevices;
     private ulong _clock;
     private ulong _steps;
     private ulong _start;
@@ -70,7 +70,7 @@ public sealed class StMachine
         Processor = new M68000Processor<StBus>(Bus) { DevicesReset = Bus.Reset };
         Processor.Reset();
         _drives = [Drive(0, "A"), Drive(1, "B")];
-        _devices = [.. _drives, Bus.Ports.Printer, Bus.Ports.Serial, Bus.Ports.Midi];
+        _otherDevices = [Bus.Ports.Printer, Bus.Ports.Serial, Bus.Ports.Midi];
     }
 
     /// <summary>
@@ -247,7 +247,7 @@ public sealed class StMachine
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    IReadOnlyList<IDevice> IMachine.Devices => _devices;
+    IReadOnlyList<IDevice> IMachine.Devices => [.. _drives, .. Bus.HardDisks, .. _otherDevices];
 
     /// <inheritdoc/>
     void IMachine.StepCycle() => Step();

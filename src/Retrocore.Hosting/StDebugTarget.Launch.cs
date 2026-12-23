@@ -5,6 +5,7 @@
 using System.Globalization;
 using Retrocore.Machines.AtariST;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Chips.Scsi;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
@@ -47,8 +48,9 @@ internal sealed partial class StDebugTarget
     ///  <c>megast</c>, the version of TOS in <c>tos</c>, <c>1.00</c> (not on the Mega ST), <c>1.02</c> or <c>1.04</c>
     ///  (the default), the memory in <c>ramKilobytes</c>, <c>512</c>, <c>1024</c> (the ST's default), <c>2048</c> (the
     ///  Mega ST's default and least) or <c>4096</c>, the <c>monitor</c>, <c>color</c> (the default) or
-    ///  <c>monochrome</c>, the floppy disks in <c>disks</c>, for drives A and B, the Mega ST's clock's <c>time</c>, the
-    ///  host's by default, and the <c>sound</c>, <c>speaker</c> (the default) or <c>off</c>.
+    ///  <c>monochrome</c>, the floppy disks in <c>disks</c>, for drives A and B, the hard disks in <c>hardDisks</c>, by
+    ///  their controllers' numbers, the Mega ST's clock's <c>time</c>, the host's by default, and the <c>sound</c>,
+    ///  <c>speaker</c> (the default) or <c>off</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -80,12 +82,24 @@ internal sealed partial class StDebugTarget
         string?[] disks = args.ImagePaths("disks", "Disk.st");
         if (disks.Length > 2) { throw new ArgumentException($"The {model.Name} has two floppy drives."); }
 
+        string?[] hardDisks = args.ImagePaths("hardDisks", "Hard Disk.img");
+        if (hardDisks.Length > StBus.MostHardDisks)
+        {
+            throw new ArgumentException($"The hard disk port takes {StBus.MostHardDisks} hard disks.");
+        }
+
         string tos = VersionOf(args, model);
         (byte[] rom, byte[] keyboard) = ChooseRoms(args, model, tos);
         StMachine machine = new(model, rom, keyboard, monitor, memory * 1024);
         for (int i = 0; i < disks.Length; i++)
         {
             if (disks[i] is { } disk) { FloppyMedia.Insert(machine.Drives[i], disk, FloppyFamily.AtariSt); }
+        }
+
+        if (hardDisks.Length != 0) { machine.Bus.SetHardDiskCount(hardDisks.Length); }
+        for (int i = 0; i < hardDisks.Length; i++)
+        {
+            if (hardDisks[i] is { } disk) { HardDiskMedia.Insert(machine.Bus.HardDisks[i], disk); }
         }
 
         if (machine.Bus.Clock is { } clock)
@@ -221,29 +235,34 @@ internal sealed partial class StDebugTarget
                     args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
 
                 break;
+            case (ScsiHardDiskSlot disk, _) when HardDiskMedia.Act(disk, action, args):
+                break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
         }
     }
 
-    // retro/media: inserts, ejects, saves, reverts and undoes the disk in drive 0, A, or 1, B.
+    // retro/media: inserts, ejects, saves, reverts and undoes the disk in drive 0, A, or 1, B, or the hard disk
+    // whose controller's number drive gives.
     private JsonObject Media(JsonObject args)
     {
         string action = args.String("action") ?? throw new ArgumentException("action is required.");
-        if (args.String("device") != "disk")
+        IReadOnlyList<IDevice> devices = args.String("device") switch
         {
-            throw new ArgumentException(
-                "device must be disk; actions include insert, eject, writeProtect, save, revert and undo.");
-        }
+            "disk" => _machine.Drives,
+            "hardDisk" => _machine.Bus.HardDisks,
+            _ => throw new ArgumentException(
+                "device must be disk or hardDisk; actions include insert, eject, writeProtect, save, revert and undo.")
+        };
 
         int number = args.Int("drive") ?? 0;
-        if (number < 0 || number >= _machine.Drives.Count)
+        if (number < 0 || number >= devices.Count)
         {
             throw new ArgumentException($"There is no drive {number}.");
         }
 
         // The host keeps a changed disk for Undo only after the machine has acted.
-        IDevice device = _machine.Drives[number];
+        IDevice device = devices[number];
         void Act(string what, JsonObject with) => DeviceAction(device, what, with);
         JsonObject? answer = MediaActions.Device(device, action, args, Act);
         if (answer is null) { DeviceAction(device, action, args); }
@@ -261,6 +280,7 @@ internal sealed partial class StDebugTarget
             ["mounted"] = drive.Disk is not null,
             ["cylinder"] = drive.Head.Track,
             ["selected"] = drive.Head.Selected
-        }).ToJsonArray()
+        }).ToJsonArray(),
+        ["hardDisks"] = HardDiskMedia.State(_machine.Bus.HardDisks)
     };
 }

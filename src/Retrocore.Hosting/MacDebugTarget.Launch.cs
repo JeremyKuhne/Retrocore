@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Chips.Scsi;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media;
 using System.Globalization;
@@ -263,28 +264,8 @@ internal sealed partial class MacDebugTarget
         bus.SetHardDiskCount(paths.Length);
         for (int i = 0; i < paths.Length; i++)
         {
-            if (paths[i] is { } path) { InsertHardDisk(bus.HardDisks[i], path); }
+            if (paths[i] is { } path) { HardDiskMedia.Insert(bus.HardDisks[i], path); }
         }
-    }
-
-    // Connects a hard disk, an image of its 512-byte blocks alone, which saves back to its file.
-    private static void InsertHardDisk(MacHardDisk place, string path)
-    {
-        string full = Path.GetFullPath(path);
-        byte[] bytes = File.ReadAllBytes(full);
-        if (bytes.Length == 0 || bytes.Length % 512 != 0)
-        {
-            throw new InvalidDataException(
-                $"{Path.GetFileName(full)} is not a hard disk's image, whole 512-byte blocks.");
-        }
-
-        MemoryBlockDevice disk = new(bytes, isReadOnly: false);
-        BlockImageCodec? codec = BlockImageCodec.For(Path.GetExtension(full)) is { IsTwoImg: false } named
-            ? named
-            : BlockImageCodec.For("img");
-
-        place.Insert(disk, full, codec?.Format ?? "IMG");
-        MediaActions.Register(disk, full, codec, bytes);
     }
 
     // Puts a DiskCopy or raw image in a drive, which saves back to its file. The image is read before the disk in it
@@ -315,14 +296,7 @@ internal sealed partial class MacDebugTarget
             case (MacFloppyDrive drive, "writeProtect"):
                 drive.SetWriteProtected(WriteProtected(args));
                 break;
-            case (MacHardDisk disk, "insert"):
-                InsertHardDisk(disk, args.String("path") ?? throw new ArgumentException("path is required."));
-                break;
-            case (MacHardDisk disk, "eject"):
-                disk.Eject();
-                break;
-            case (MacHardDisk disk, "writeProtect"):
-                disk.SetWriteProtected(WriteProtected(args));
+            case (ScsiHardDiskSlot disk, _) when HardDiskMedia.Act(disk, action, args):
                 break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
@@ -385,11 +359,6 @@ internal sealed partial class MacDebugTarget
             ["cylinder"] = place.Item?.Head.Track,
             ["selected"] = place.Item?.Head.Selected
         }).ToJsonArray(),
-        ["hardDisks"] = _machine.Bus.HardDisks.Select((disk, id) => new JsonObject
-        {
-            ["drive"] = id,
-            ["path"] = disk.Media?.Label,
-            ["mounted"] = disk.Disk is not null
-        }).ToJsonArray()
+        ["hardDisks"] = HardDiskMedia.State(_machine.Bus.HardDisks)
     };
 }

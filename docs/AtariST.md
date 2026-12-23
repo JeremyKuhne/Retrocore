@@ -27,6 +27,7 @@ the keyboard's. They come from the folder `romDirectory` names, else `RETROCORE_
 | `time` | The Mega ST's clock's time to start at, as an ISO 8601 date and time; the host's by default. |
 | `monitor` | `color` (the default), for the low and medium resolutions, or `monochrome`, for the high one. TOS reads which it is as it starts, so a change restarts the machine. |
 | `disks` | Images for drives A and B: `.st`, `.msa`, `.dmk` or `.imd`. A `null` leaves its drive empty. |
+| `hardDisks` | Hard disks on the hard disk port, up to eight raw images of their 512-byte blocks (`.img` or `.hda`), by their controllers' numbers from 0. A `null` leaves its number's place empty. Without the option there is one empty place, number 0. |
 | `sound` | `speaker` (the default) or `off`. |
 | `bootSeconds` | How long to run before stopping, from the reset entry. When the launch loads a program it is about 5 by default with a disk in drive A, and 60 without; else 0. |
 | `screen` | With the color monitor, `color` (the default) or a monochrome screen's `white`, `green` or `amber`, which are also the monochrome monitor's. |
@@ -78,6 +79,20 @@ The drives read and save `.st` images, a disk's sectors alone, and `.msa` ones, 
 A changed disk saves to its image. The printer, serial and MIDI ports write what the machine sends to a file, and the
 serial port and MIDI IN take what the host sends ([Devices](Devices.md)).
 
+## Hard disks
+
+A hard disk on the ST's hard disk port, the Atari Computer System Interface, is a raw image of its blocks. The host makes
+blank ones, of 20 MB, the size of Atari's SH204, or of any size to 256 MB. TOS has no hard disk driver of its own, so a
+new disk needs Atari's:
+
+1. Start with a floppy of Atari's Hard Disk Utilities in drive A, whose `AUTO` folder starts the driver, `AHDI.PRG`.
+2. Partition the disk with `HDX.PRG`. Its **Format** also checks every block, which takes the ST a quarter of an hour for
+   20 MB; a blank disk needs only **Partition**.
+3. Install the driver on the disk with `HINSTALL.PRG`. TOS then starts from the disk without the floppy.
+
+The disk is a SCSI one behind an adapter, as Atari's drives were, and answers SCSI's six-byte commands. It takes no time
+to seek, and moves its bytes at the port's 1 MB a second.
+
 ## Debugging
 
 Breakpoints, stepping and the call stack work in the ROM and in RAM, over the 68000's 24-bit addresses, as on the
@@ -92,6 +107,6 @@ names in expressions, from the SDK's
 
 ## What is not modeled
 
-- A cartridge in a launch, and hard disks on the DMA port.
+- A cartridge in a launch.
 - The boot ROM of the first 520STs in a launch, which loads TOS from a disk.
 - Game controllers as the joysticks.

@@ -1,7 +1,7 @@
 # Backlog: the 68000 Atari computers (ST, Mega ST, STacy, STE, Mega STE and ST Book)
 
 Status: **planned and started 2026-12-22.** Phase 1's chips are built, and phase 2's ST runs TOS to the desktop in the
-debugger, the extension and the Desktop ([guide](../AtariST.md)), as phase 3's Mega ST does without its hard disk. The
+debugger, the extension and the Desktop ([guide](../AtariST.md)), as phase 3's Mega ST does, with hard disks. The
 proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Atari 520ST (1985) is an 8 MHz 68000 with 512 KB of memory, a 192 KB ROM holding TOS (the GEM desktop on a GEMDOS,
@@ -213,7 +213,7 @@ and [30]'s parts list the STE's 1.62; the other pairings are MAME's.
 ## Shape in the code base
 
 A new machine project, `Retrocore.Machines.AtariST`, with `StMachine`, `StModel`, `StBus`, `StGlue`,
-`StMemoryController`, `StShifter`, `StDma`, `StBlitter`, `StKeyboard`, `StAudio` and `AcsiHardDisk`, then `SteDmaSound`
+`StMemoryController`, `StShifter`, `StDma`, `StBlitter`, `StKeyboard`, `StAudio` and `AcsiHostAdapter`, then `SteDmaSound`
 and `SteControllers`, `MegaSteCache` and `MegaSteControlUnit`, and `StBookIde`; `StDebugTarget` and `StTraps` in
 `Retrocore.Hosting`; the chips of decision 4; and the image formats and FAT volumes in `Retrocore.Media`.
 
@@ -328,7 +328,9 @@ used.
 - The blitter, in shared and HOG modes, the clock, 2 and 4 MB, and the launch's `model`: done. TOS 1.02 and 1.04 draw
   the same screens with the blitter as without it. TOS 1.04 settles what the manual leaves open: where the Y increment
   goes with NFSR, and that the source's X increment has a sign to set even for one word.
-- The hard disk port, with an ACSI disk that starts the machine through Atari's driver [5] [14].
+- The hard disk port: done. A SCSI disk answers behind an adapter, as Atari's drives had an Adaptec controller behind one
+  [5]. Atari's HDX 3.5 formatted and partitioned a blank disk there and HINSTALL put the driver on it, and TOS 1.00,
+  1.02 and 1.04 start from it.
 
 ### 4. The rest of the debugger
 

@@ -12,7 +12,7 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Debugs an Atari ST or Mega ST: its 68000 and memory, the screen, the keyboard, the mouse and joysticks, the
-///  floppy drives, and the printer, serial and MIDI ports.
+///  floppy and hard disks, and the printer, serial and MIDI ports.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -289,6 +289,7 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     public override IReadOnlyList<HardwareRow> Hardware()
     {
         StPorts ports = _machine.Bus.Ports;
+        int disks = _machine.Bus.HardDisks.Count(disk => disk.Disk is not null);
         return
         [
             new(
@@ -333,6 +334,13 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
                 "Two, double-sided",
                 "Each takes an .st, .msa, .dmk or .imd image of a 3½-inch disk, with the disks option.",
                 [.. _machine.Drives.Select(drive => drive.Id)]),
+            new(
+                "hardDisk",
+                "Hard disks",
+                disks == 0 ? "none" : $"{disks}",
+                "The launch's hardDisks option: images of the disks' 512-byte blocks alone, by their controllers' "
+                    + "numbers on the hard disk port, from 0. TOS starts one whose first block starts Atari's driver.",
+                [.. _machine.Bus.HardDisks.Select(disk => disk.Id)]),
             new(
                 "ports",
                 "Printer, serial and MIDI ports",

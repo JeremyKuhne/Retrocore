@@ -223,10 +223,10 @@ internal sealed partial class BcplListingReader
         for (int at = line; at < _lines.Length; at++)
         {
             if (at != line) { text = _code[at]; }
-            if (Brackets(open, at, text) is true)
+            if (Brackets(open, at, text, out int end) is true)
             {
                 if (at == line) { return null; }
-                return EndsInBracket().IsMatch(text) ? at + 1 : at;
+                return NoCode().IsMatch(text[end..]) ? at + 1 : at;
             }
 
             // The bracket that opens is on the line or begins the next.
@@ -302,12 +302,13 @@ internal sealed partial class BcplListingReader
         {
             if (at > last && open.Count == 0 && !NoCode().IsMatch(_code[at]))
             {
-                // Its body can still begin here, when its line ends before that.
-                if (last != procedure || !Opens().IsMatch(_code[procedure])) { return null; }
+                // A procedure without statements has its brackets here.
+                bool begins = _code[at].TrimStart().StartsWith('[') && Opens().IsMatch(_code[procedure]);
+                if (last != procedure || !begins) { return null; }
             }
 
             string text = at == procedure ? Header().Replace(_code[at], "") : _code[at];
-            bool? closed = Brackets(open, at, text);
+            bool? closed = Brackets(open, at, text, out _);
             if (closed is null) { return null; }
             if (closed is true) { return at > last ? at : null; }
         }
@@ -319,9 +320,9 @@ internal sealed partial class BcplListingReader
     private int? Valof(int procedure, int resultis)
     {
         Stack<(int Line, string Before, string Tag)> open = [];
-        for (int at = procedure; at < resultis; at++) { Brackets(open, at, _code[at]); }
+        for (int at = procedure; at < resultis; at++) { Brackets(open, at, _code[at], out _); }
         Match word = Resultis().Match(_code[resultis]);
-        Brackets(open, resultis, word.Success ? _code[resultis][..word.Index] : _code[resultis]);
+        Brackets(open, resultis, word.Success ? _code[resultis][..word.Index] : _code[resultis], out _);
         foreach ((int line, string before, _) in open)
         {
             if (EndsInValof().IsMatch(before)) { return line; }
@@ -337,9 +338,14 @@ internal sealed partial class BcplListingReader
 
     // Opens and closes a line's section brackets, and gives whether that closes the last one open, or null when it
     // closes one that isn't. Each has its line and the text before it. A bracket that closes with a tag, as ]a, closes
-    // all up to the one that opens with it.
-    private static bool? Brackets(Stack<(int Line, string Before, string Tag)> open, int line, string text)
+    // all up to the one that opens with it. The end is the place after the one that closes the last.
+    private static bool? Brackets(
+        Stack<(int Line, string Before, string Tag)> open,
+        int line,
+        string text,
+        out int end)
     {
+        end = 0;
         foreach (Match bracket in Bracket().Matches(text))
         {
             string tag = bracket.Groups["tag"].Value;
@@ -352,14 +358,18 @@ internal sealed partial class BcplListingReader
             if (open.Count == 0) { return null; }
             bool tagged = tag.Length != 0 && open.Any(entry => entry.Tag == tag);
             while (open.TryPop(out (int Line, string Before, string Tag) entry) && tagged && entry.Tag != tag) { }
-            if (open.Count == 0) { return true; }
+            if (open.Count == 0)
+            {
+                end = bracket.Index + bracket.Length;
+                return true;
+            }
         }
 
         return false;
     }
 
     // What the compiler doesn't list, or not always: an empty line, brackets, and conditional compilation's own words.
-    // A test's ifso, ifnot and or are the same words, but mostly with code after them.
+    // A test's ifso, ifnot and or are the same words, but mostly with code after them that isn't in brackets.
     [GeneratedRegex(
         @"\bcompile(if|test)\b|^\s*([\[\]][A-Za-z0-9]*\s*|(ifso|ifnot|or)\b\s*(\[.*\]\s*$)?)*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -371,10 +381,6 @@ internal sealed partial class BcplListingReader
     // A procedure's line whose body is on others.
     [GeneratedRegex(@"\b(be|valof|into|do|then)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Opens();
-
-    // A line that has nothing after the bracket that closes, and no other bracket that opens.
-    [GeneratedRegex(@"^[^\[\]]*(\][A-Za-z0-9]*\s*)+$", RegexOptions.CultureInvariant)]
-    private static partial Regex EndsInBracket();
 
     [GeneratedRegex(@"\bcompile(if|test)\b|\b(ifso|ifnot|or)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Conditional();

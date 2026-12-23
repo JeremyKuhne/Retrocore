@@ -840,7 +840,6 @@ public class BcplListingTests
               Init()
               ] or [ Setup() ]
               compiletest dorado then [
-              Setup()
               Init()
               ] or [
               Run()
@@ -851,7 +850,47 @@ public class BcplListingTests
             ]
             """;
 
-        Places(Either, OneLine).Should().Equal((1, 1, true), (5, 4, true), (7, 10, true), (9, 15, true));
+        Places(Either, OneLine).Should().Equal((1, 1, true), (5, 4, true), (7, 9, true), (9, 14, true));
+
+        const string OrOnLine = """
+            let Main() be
+            [
+              compiletest alto then [
+              Setup()
+              ] or [
+              Init()
+              ]
+              compiletest alto then [
+              Init()
+              Setup()
+              ] or [ Run() ]
+            ]
+            """;
+
+        Places(Either.Replace("  Run()\n", "  ] or [ Run() ]\n"), OrOnLine).Should().Equal(
+            (1, 1, true),
+            (5, 6, true),
+            (7, 11, true),
+            (9, 12, true));
+
+        const string TwoClose = """
+            let Main() be
+            [
+              compiletest alto
+              ifso [
+              Setup()
+              if n then [ Init() ] ]
+              ifnot [
+              if n then [ Init() ] ]
+              Run()
+            ]
+            """;
+
+        Places(Either.Replace("  Init()\n", "  if n then [ Init() ] ]\n"), TwoClose).Should().Equal(
+            (1, 1, true),
+            (5, 8, true),
+            (7, 9, true),
+            (9, 10, true));
 
         // The brackets after a procedure without any are a block of the next statement's.
         const string Block = """

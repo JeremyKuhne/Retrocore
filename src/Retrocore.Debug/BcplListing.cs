@@ -21,8 +21,9 @@ namespace Retrocore.Debug;
 ///  </para>
 ///  <para>
 ///   What the compiler makes at the end of a loop or a switch comes after the last line in it, with no line of its own:
-///   a loop's step and test, and a switch's choice of a case. The label it begins at tells whose it is, the line that
-///   jumps there. A procedure's return is the closing bracket's, where that has a line.
+///   a loop's step and test, and a switch's choice of a case. The label the test or the choice begins at tells whose it
+///   is, the line that jumps there. A step, or the test of a repeat, that nothing jumps to stays the last line's. A
+///   procedure's return is the closing bracket's, where that has a line.
 ///  </para>
 /// </remarks>
 internal static partial class BcplListing
@@ -97,7 +98,7 @@ internal static partial class BcplListing
                 BcplListingWord word = words[index];
                 if (index != 0 && word.Label is { } label && From(label) is { } from)
                 {
-                    current = Owner(words, index, from);
+                    current = Owner(words, index, from) ?? current;
                 }
 
                 if (word.Enters) { procedures.Push(own); }
@@ -123,9 +124,10 @@ internal static partial class BcplListing
             int? From(string label) =>
                 jumps.TryGetValue(label, out int from) && from < block ? blocks[from].Line : null;
 
-            // Whose the code at a label inside a line's is: the loop's or switch's that jumps there, or for the end of
-            // an if, that of the next loop or switch that ends here too.
-            int Owner(List<BcplListingWord> words, int index, int from)
+            // Whose the code at a label inside a line's is. What jumps there is a loop or a switch, or something that
+            // ends here in one, whose own label is further on. A repeat's test has none, but its line is still to come.
+            // The use of a valof's value has the resultis before it. With none of these the code stays the line's.
+            int? Owner(List<BcplListingWord> words, int index, int from)
             {
                 foreach (BcplListingWord word in words[index..])
                 {
@@ -135,7 +137,14 @@ internal static partial class BcplListing
                     }
                 }
 
-                return from;
+                int next = block + 1 < blocks.Count ? blocks[block + 1].Line : lines.Length;
+                int repeat = Array.FindIndex(lines, own, next - own, line => Repeat().IsMatch(line.Text));
+                if (repeat >= 0) { return repeat; }
+                int valof = Resultis().IsMatch(lines[from].Text)
+                    ? Array.FindLastIndex(lines, from, line => Valof().IsMatch(line.Text))
+                    : -1;
+
+                return valof < 0 ? null : valof;
             }
         }
 
@@ -232,15 +241,14 @@ internal static partial class BcplListing
         }
     }
 
-    // The line of the bracket that closes a procedure, where only such brackets are between it and the last line with
-    // code.
+    // The line of the bracket that closes a procedure, where it is after the last line with code.
     private static int? Closing((string Text, SourceLine? Line)[] lines, int procedure, int last)
     {
         int depth = 0;
         for (int at = procedure; at < lines.Length; at++)
         {
             string text = lines[at].Text;
-            if (at > last && !NoCode().IsMatch(text)) { return null; }
+            if (at > last && depth <= 0 && !NoCode().IsMatch(text)) { return null; }
             foreach (char bracket in Quoted().Replace(text, ""))
             {
                 depth += bracket switch { '[' => 1, ']' => -1, _ => 0 };
@@ -269,4 +277,13 @@ internal static partial class BcplListing
     // What a line has that isn't code: strings, characters after a $, and a comment.
     [GeneratedRegex(@"""(?:\*.|[^""*])*""|\$.|//.*", RegexOptions.CultureInvariant)]
     private static partial Regex Quoted();
+
+    [GeneratedRegex(@"^(?:(?!//).)*\brepeat(while|until)?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Repeat();
+
+    [GeneratedRegex(@"^(?:(?!//).)*\bresultis\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Resultis();
+
+    [GeneratedRegex(@"^(?:(?!//).)*\bvalof\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Valof();
 }

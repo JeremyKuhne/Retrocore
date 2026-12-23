@@ -116,8 +116,11 @@ In a program that the launch builds, breakpoints go on the lines of the BCPL sou
 files that a source gets too.
 
 - A breakpoint needs a line that has code: the one a statement begins on, or a procedure's closing bracket.
-- A loop's test and step are shown on the line with its `for`, `while` or `until`, and a switch's choice of a case on
-  the line with the `switchon`. A breakpoint there stops once, as the loop begins.
+- The test of a `for`, a `while` or an `until` at the end of the loop is shown on the line with that word, and a switch's
+  choice of a case on the line with the `switchon`. A breakpoint there stops once, as the loop or the switch begins.
+- The test of a `repeatwhile` or a `repeatuntil` is mostly shown on the last line in the loop, as the compiler doesn't
+  say where it begins.
+- A file that is only on the pack has no lines, though the program can get it.
 - VS Code takes breakpoints in the files it knows as BCPL, by their type `.bcpl`. For another, such as a `.d`, choose
   BCPL as its language.
 - A source in assembly has no lines yet, nor has a source whose listing, which the compiler makes for this, is more than

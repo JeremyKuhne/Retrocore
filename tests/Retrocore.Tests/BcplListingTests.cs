@@ -207,6 +207,182 @@ public class BcplListingTests
             (0x44, 37, false),
             (0x48, 42, true));
 
+        const string Repeats = """
+            BCPL.RUN 2.2 -- c.BT , c.BR = c.bcpl
+             INT|     1|Main||LAB1
+             INT|     2|Odd||LAB116
+             EXT|     2|Ws
+            let Main() be
+            // frame size is 11 words (11+0)
+             55001|LAB     1|sta X   1,P|   (TEMP1) of last frame is the return address
+            [
+              let n = 0
+            176400|        5|sub X X    |   (0)
+              [
+                n = n + 1
+             21004|LAB     7|lda 0   4,P|   (n)
+                Ws("a")
+              4402|       12|jsr     .+2 |// load X with string pointer
+               765|       22|jmp     .-13 |   (LAB7)
+              [
+                n = n - 1
+             21004|LAB    23|lda 0   4,P|   (n)
+                if n eq 2 loop
+             21004|       27|lda 0   4,P|   (n)
+               402|       32|jmp     .+2 |   (LAB34)
+               406|       33|jmp     .+6 |   (LAB41)
+                Ws("b")
+              4402|LAB    34|jsr     .+2 |// load X with string pointer
+             21004|LAB    41|lda 0   4,P|   (n)
+               760|       43|jmp     .-20 |   (LAB23)
+              [
+                n = n + 1
+             21004|LAB    44|lda 0   4,P|   (n)
+                if n gr 3 break
+             21004|       47|lda 0   4,P|   (n)
+               402|       52|jmp     .+2 |   (LAB54)
+               407|       53|jmp     .+7 |   (LAB62)
+                Ws("c")
+              4402|LAB    54|jsr     .+2 |// load X with string pointer
+               763|       61|jmp     .-15 |   (LAB44)
+              [
+                if n eq 3 then
+             21004|LAB    62|lda 0   4,P|   (n)
+               411|       65|jmp     .+11 |   (LAB76)
+                [
+                  n = n + 1
+             21004|       66|lda 0   4,P|   (n)
+                  Ws("d")
+              4402|       71|jsr     .+2 |// load X with string pointer
+             21004|LAB    76|lda 0   4,P|   (n)
+               761|      101|jmp     .-17 |   (LAB62)
+              if n eq 6 then
+             21004|      102|lda 0   4,P|   (n)
+               410|      105|jmp     .+10 |   (LAB115)
+              [
+                let m = n
+             35004|      106|lda X   4,P|   (n)
+                Ws("e")
+              4402|      110|jsr     .+2 |// load X with string pointer
+              manifest [ last = 1 ]
+              6366|LAB   115|jsr    @366,Z|   (RETURN)
+            and Odd(n) = valof
+            // frame size is 12 words (12+0)
+             55001|      116|sta X   1,P|   (TEMP1) of last frame is the return address
+            [
+              let x = valof
+              [
+                if n gr 3 then
+             21004|      122|lda 0   4,P|   (n)
+               405|      125|jmp     .+5 |   (LAB132)
+                  resultis 4
+             20442|      126|lda 0   .+42 |   (#4)
+               405|      127|jmp     .+5 |   (LAB134)(RESULT IN AC0)
+            |// literals //
+                 0|      130|       0| = Ws
+                resultis 5
+             20434|LAB   132|lda 0   .+34 |   (#5)
+               401|      133|jmp     .+1 |   (LAB134)(RESULT IN AC0)
+             41005|LAB   134|sta 0   5,P|   (x)
+              for i = 1 to 3 do [ Ws("f")
+            176520|      135|subzl X X    |   (1)
+               416|      137|jmp     .+16 |   (LAB155)
+              4402|LAB   140|jsr     .+2 |// load X with string pointer
+                Ws("g") ]
+              4402|      145|jsr     .+2 |// load X with string pointer
+             21006|LAB   155|lda 0   6,P|   (i)
+               760|      160|jmp     .-20 |   (LAB140)
+              resultis x + 1
+             21005|      161|lda 0   5,P|   (x)
+               402|      163|jmp     .+2 |   (LAB165)(RESULT IN AC0)
+            |// literals //
+                 2|      164|       2| = #2
+              6366|LAB   165|jsr    @366,Z|   (RETURN)
+            |// literals //
+                 5|      166|       5| = #5
+            c.BR --    171 (121) WORDS
+            """;
+
+        const string RepeatsSource = """
+            external [ Ws; Main; Odd ]
+            let Main() be
+            [
+              let n = 0
+              [
+                n = n + 1
+                Ws("a")
+              ] repeatuntil n gr 3
+              [
+                n = n - 1
+                if n eq 2 loop
+                Ws("b")
+              ]
+              repeatwhile n gr 0
+              [
+                n = n + 1
+                if n gr 3 break
+                Ws("c")
+              ] repeat
+              [
+                if n eq 3 then
+                [
+                  n = n + 1
+                  Ws("d")
+                ]
+              ] repeatuntil n gr 5
+              if n eq 6 then
+              [
+                let m = n
+                Ws("e")
+              ]
+              manifest [ last = 1 ]
+            ]
+            and Odd(n) = valof
+            [
+              let x = valof
+              [
+                if n gr 3 then
+                  resultis 4
+                resultis 5
+              ]
+              for i = 1 to 3 do [ Ws("f")
+                Ws("g") ]
+              resultis x + 1
+            ]
+            """;
+
+        // The loop statement and the if jump to the tests of the repeats on lines 14 and 26, and nothing to that on 8.
+        Places(Repeats, RepeatsSource).Should().Equal(
+            (0x01, 2, true),
+            (0x05, 4, true),
+            (0x07, 6, true),
+            (0x0A, 7, true),
+            (0x13, 10, true),
+            (0x17, 11, true),
+            (0x1C, 12, true),
+            (0x21, 14, false),
+            (0x24, 16, true),
+            (0x27, 17, true),
+            (0x2C, 18, true),
+            (0x32, 21, true),
+            (0x36, 23, true),
+            (0x39, 24, true),
+            (0x3E, 26, false),
+            (0x42, 27, true),
+            (0x46, 29, true),
+            (0x48, 30, true),
+            (0x4D, 33, true),
+            (0x4E, 34, true),
+            (0x52, 38, true),
+            (0x56, 39, true),
+            (0x5A, 40, true),
+            (0x5C, 36, false),
+            (0x5D, 42, true),
+            (0x65, 43, true),
+            (0x6D, 42, false),
+            (0x71, 44, true),
+            (0x75, 45, true));
+
         // The jump at the end of a case goes through the far jump among the switch's words.
         const string Switch = """
              INT|     1|Pick||LAB107

@@ -598,7 +598,7 @@ public sealed class DesktopRecoveryTests
         return session;
     }
 
-    // The Apple II Plus, as Switch Machine sets it up.
+    // The Apple II Plus, as New Machine sets it up.
     private static JsonObject IIPlus() => MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "apple2-iiplus"));
 
     // The recovery id of the machine the app shows, its machine file's id.

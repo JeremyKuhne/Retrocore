@@ -2,7 +2,7 @@
 
 [`ColecoVisionMachine`](../src/Retrocore.Machines.Coleco/ColecoVisionMachine.cs) runs the Z80, OS7, video, sound and
 two controllers. Its cartridge is at `$8000-$FFFF`. Standard ROMs up to 32 KB, MegaCart banked ROMs and X-in-1
-multicarts are ROM-only: they can be inserted, replaced or ejected in Desktop's Machine pane and VS Code's Drives view.
+multicarts are ROM-only: they can be inserted, replaced or ejected in VS Code's Drives view, and in Desktop's Machine pane while the machine is off.
 A change says **reset to start**; it does not reset silently or write the image back.
 
 A launch's `cartridge` can be one `.col`, `.rom` or `.bin` file, or an ordered list of files put together as MAME's

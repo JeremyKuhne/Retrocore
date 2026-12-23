@@ -10,7 +10,7 @@ using System.Globalization;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  A device as the Drives section shows it, read from the machine at one moment: what <c>retro/devices</c> gives
+///  A device as the machine's tab shows it, read from the machine at one moment: what <c>retro/devices</c> gives
 ///  the extension's Drives view.
 /// </summary>
 /// <param name="Id">The device's id.</param>
@@ -281,8 +281,12 @@ internal sealed record DeviceState(
         ? time.ToShortTimeString() + " today"
         : time.ToShortDateString() + " " + time.ToShortTimeString();
 
-    // The media's file name, or its format when it has none, as a tape recorded in memory has.
-    private static string FileName(MediaState media)
+    /// <summary>
+    ///  Gets a medium's file name, or its format when it has none, as a tape recorded in memory has.
+    /// </summary>
+    /// <param name="media">The medium.</param>
+    /// <returns>The name.</returns>
+    internal static string FileName(MediaState media)
     {
         string name = Path.GetFileName(media.Label);
         return name.Length != 0 ? name : media.Format;

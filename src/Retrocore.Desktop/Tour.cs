@@ -5,13 +5,16 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Retrocore.Machines.Devices;
 using Retrocore.Media.Commodore;
 using System.Text.Json.Nodes;
 
@@ -52,9 +55,13 @@ internal static class Tour
         [
             ("01-running", () => Expect(window.Icon is not null, "the title bar has the app's icon")),
             ("01a-keys", () => CheckKeys(window, Path.Join(folder, "01a-keys-panel.png"), "Ctrl-Reset")),
-            ("02-selected", () => window.Pane.MachineTree.SelectRow("hardware/slot6")),
+            ("02-selected", () => window.Pane.BuiltIn.Open = true),
             ("03-off", session.Stop),
-            ("04-switch", () => window.Pane.MachineTree.Click("switch")),
+            ("04-new", () =>
+            {
+                window.Reveal(PaneView.Library);
+                _ = window.PickMachine("New Machine", session.CatalogMachine, []);
+            }),
             ("04a-maker", () =>
             {
                 // Down past the Apples' last goes on to the next maker's first.
@@ -76,13 +83,21 @@ internal static class Tour
             ("05-setting", () =>
             {
                 window.CloseOverlays();
-                window.Pane.MachineTree.Click("setting/sound");
+                window.Reveal(PaneView.Machine);
+                AddExpansionPanel adding = window.Pane.ShowAddExpansion();
+                ExpectScale(adding.Child, window.ChromeScale, "the list of expansions");
+                Expect(!adding.ShowsAlert, "an off machine's list of expansions has no alert");
+                SavePopup(adding, Path.Join(folder, "05-add-panel.png"));
+                adding.Pick("Disk II controller");
+                SavePopup(adding, Path.Join(folder, "05-add-where-panel.png"));
+                Press(adding.Child, Key.Escape);
+                Expect(!adding.IsOpen, "Esc closes the list of expansions");
             }),
             ("06-card", () =>
             {
                 window.CloseOverlays();
                 session.Hardware("slot6", new JsonObject { ["action"] = "addDiskII", ["sectors"] = 16 });
-                window.Pane.DriveTree.SelectRow(Drive());
+                window.Pane.MediaTree.SelectRow(Drive());
             }),
             ("06e-setting", () =>
             {
@@ -114,7 +129,52 @@ internal static class Tour
                 Expect(menu.Contains("Eject") && menu.Distinct().Count() == menu.Length, "the icon's menu ejects the disk, and repeats nothing");
             }),
             ("06h-ejected", () => session.Device(window.Drives.Buttons[0].Drive.Id, "eject", [])),
-            ("07-dialog", () => _ = window.Ask("Remove the Disk II controller from Slot 6? Its disks are ejected.", ["Remove Card"])),
+            ("06i-again", () =>
+            {
+                MenuItem? again = window.Pane.DriveMenu(session.Host, window.Drives.Buttons[0].Drive.Id)?.Items
+                    .OfType<MenuItem>().FirstOrDefault(item => item.Header as string == "Insert blank.po Again");
+
+                Expect(again is not null, "an empty drive offers the disk it held last");
+                again?.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            }),
+            ("06j-inserted", () =>
+            {
+                Expect(window.Drives.Buttons[0].Drive.Media?.Label == blank, "and the disk goes in again");
+                session.Device(window.Drives.Buttons[0].Drive.Id, "eject", []);
+            }),
+            ("06k-changed", () =>
+            {
+                MachineChoice sound = session.CatalogMachine?.Choices.First(choice => choice.Option == "sound")
+                    ?? throw new InvalidOperationException("The machine has no sound setting.");
+
+                session.SetSetting(sound, "speaker");
+            }),
+            ("06l-row", () =>
+            {
+                // The row's own menu, which is drawn again only when what it shows changed.
+                TreeRow? row = window.Pane.MediaTree.GetVisualDescendants().OfType<TreeRow>()
+                    .FirstOrDefault(each => each.Node.Id == window.Drives.Buttons[0].Drive.Id);
+
+                row?.Node.AllActions.SelectMany(group => group).FirstOrDefault(action => action.Title == "Insert blank.po Again")?.Run();
+            }),
+            ("06m-in", () =>
+            {
+                Expect(window.Drives.Buttons[0].Drive.Media?.Label == blank, "a row acts on the machine as set up again");
+                session.Device(window.Drives.Buttons[0].Drive.Id, "eject", []);
+                session.Hardware("slot7", new JsonObject { ["action"] = "addProFile" });
+                session.Start();
+                DeviceState disk = session.Host.DeviceStates().First(state => state.Kind == DeviceKind.BlockStorage);
+                _ = window.Pane.DropOnDrive(session.Host, disk.Id, blank);
+            }),
+            ("06n-refused", () =>
+            {
+                DeviceState disk = session.Host.DeviceStates().First(state => state.Kind == DeviceKind.BlockStorage);
+                Expect(disk.Media is null && ShowsText(window, "Retrocore: Stop the Apple IIe to change its hard disk."), "a hard disk dropped on a running machine is refused");
+                window.CloseOverlays();
+                session.Stop();
+                session.Hardware("slot7", new JsonObject { ["action"] = "removeCard" });
+            }),
+            ("07-dialog", () => _ = window.Ask("Remove the Disk II controller from Slot 6? Its disks are ejected.", ["Remove"])),
             ("08-notification", () =>
             {
                 window.CloseOverlays();
@@ -128,8 +188,51 @@ internal static class Tour
             ("10a-recent", () =>
             {
                 string[] recent = ["c64", "apple2-iie", "trs80-model1-level1", "atarist"];
-                _ = window.PickMachine("Switch Machine", session.CatalogMachine, [.. recent.Select(MachineCatalog.ById).OfType<CatalogMachine>()]);
+                _ = window.PickMachine("New Machine", session.CatalogMachine, [.. recent.Select(MachineCatalog.ById).OfType<CatalogMachine>()]);
                 Expect(ShowsText(window, "Atari ST") && !ShowsText(window, "Apple II Plus"), "the machine picker opens on the machines used lately");
+            }),
+            ("10m-interlace", () =>
+            {
+                window.CloseOverlays();
+                session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "apple3-plus")));
+                window.Pane.Refresh();
+                Expect(window.Pane.BuiltInTree.Shown.Any(row => row.Label == "Interlace"), "Built In has the Apple III Plus's interlace switch");
+            }),
+            ("10n-dragon", () =>
+            {
+                JsonObject dragon = MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "dragon32"));
+                dragon["diskController"] = true;
+                session.Switch(dragon);
+                window.Pane.Refresh();
+                Expect(
+                    !CartridgeActions(window).Any(title => title.StartsWith("Insert", StringComparison.Ordinal)),
+                    "a Dragon's cartridge port with the disk controller in it takes no cartridge");
+            }),
+            ("10o-cartridge-files", () =>
+            {
+                string[] files = [Path.Join(folder, "game.60"), Path.Join(folder, "game.a0")];
+                foreach (string file in files) { File.WriteAllBytes(file, new byte[8192]); }
+                JsonObject vic = MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "vic20"));
+                vic["cartridge"] = new JsonArray([.. files.Select(file => (JsonNode)file)]);
+                session.Switch(vic);
+                window.Pane.Refresh();
+                Expect(window.Pane.MediaTree.Shown.Any(row => row.Label == "game.60, game.a0"), "a cartridge of two files is named by both");
+                Expect(CartridgeActions(window).Contains("Eject"), "and can be ejected");
+            }),
+            ("10p-list", () =>
+            {
+                window.ShowView(PaneView.Machine);
+                window.Pane.BuiltIn.Open = true;
+                window.UpdateLayout();
+                ComboBox? list = window.Pane.BuiltInTree.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault();
+                Expect(list?.Focus() == true, "a built-in setting's list takes the keyboard");
+                list?.SelectedIndex = list.SelectedIndex == 0 ? 1 : 0;
+            }),
+            ("10q-focus", () =>
+            {
+                ComboBox? list = window.Pane.BuiltInTree.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault();
+                Expect(list?.IsFocused == true, "and keeps it once its change has set the machine up again");
+                list?.SelectedIndex = list.SelectedIndex == 0 ? 1 : 0;
             }),
             ("11-trs80", () =>
             {
@@ -152,7 +255,7 @@ internal static class Tour
             {
                 session.Device("printer", "record", new JsonObject { ["path"] = printed });
                 Type(session, "LPRINT 111*111");
-                window.Pane.DriveTree.SelectRow("printer");
+                window.Pane.ExpansionTree.SelectRow("printer");
             }),
             ("11b2-printer-typed", () => { }),
             ("11c-printer-written", () =>
@@ -172,7 +275,6 @@ internal static class Tour
             {
                 if (!OperatingSystem.IsWindows()) { return; }
                 Expect(PrinterRow(window).Contains("could not be written", StringComparison.Ordinal), "the printer's row says its file could not be written");
-                window.Pane.DriveTree.Expand("printer");
             }),
             ("11d2-printer-recovered", () =>
             {
@@ -252,7 +354,7 @@ internal static class Tour
             ("13a-narrow-picker", () =>
             {
                 string[] recent = ["pet4032-business", "apple2-iie"];
-                _ = window.PickMachine("Switch Machine", session.CatalogMachine, [.. recent.Select(MachineCatalog.ById).OfType<CatalogMachine>()]);
+                _ = window.PickMachine("New Machine", session.CatalogMachine, [.. recent.Select(MachineCatalog.ById).OfType<CatalogMachine>()]);
                 Expect(InView(window, "Commodore PET 4032"), "a machine's name has room at maximum zoom");
             }),
             ("14-fit-zoom-out", () =>
@@ -293,8 +395,8 @@ internal static class Tour
                 ("06c-booting", () =>
                 {
                     session.Start();
-                    window.Pane.DriveTree.SelectRow(Drive());
-                    window.Pane.DriveTree.Expand(Drive());
+                    window.Pane.MediaTree.SelectRow(Drive());
+                    window.Pane.MediaTree.Expand(Drive());
                 }),
                 ("06c2-scrolled", () =>
                 {
@@ -370,7 +472,11 @@ internal static class Tour
     {
         FlatButton[] buttons = [.. window.OffControls.GetVisualDescendants().OfType<FlatButton>()];
         Rect viewport = new Rect(window.Screen.Bounds.Size).Inflate(1);
-        Expect(buttons.Length == 2, "both off-screen buttons are shown");
+        Expect(buttons.Length == 2, "the off screen has both its buttons");
+
+        // The tour keeps no machines, so it has no library, and that button is shown to be measured.
+        foreach (FlatButton button in buttons) { button.IsVisible = true; }
+        window.UpdateLayout();
         foreach (FlatButton button in buttons)
         {
             Point topLeft = button.TranslatePoint(point: default, window.Screen) ?? throw new TourCheckException("The off-screen button has no position.");
@@ -399,10 +505,37 @@ internal static class Tour
             menu.Close();
         }
 
-        ComboBox choice = controls.OfType<ComboBox>().FirstOrDefault() ?? throw new TourCheckException("Expected a drop-down list.");
-        choice.IsDropDownOpen = true;
-        ExpectScale(choice.ContainerFromIndex(0), scale, "a drop-down list");
-        choice.IsDropDownOpen = false;
+        // Each ellipsis on the pane, on the rows and beside the machine's name.
+        FlatButton[] ellipses = [.. controls.OfType<FlatButton>().Where(button => AutomationProperties.GetName(button) == "More Actions...")];
+        int opened = 0;
+        foreach (FlatButton ellipsis in ellipses)
+        {
+            ellipsis.Press();
+            if (ellipsis.FindAncestorOfType<TreeRow>()?.MoreMenu is not { } menu) { continue; }
+            ExpectScale(menu, scale, "a row's ellipsis menu");
+            int lines = menu.Items.OfType<Separator>().Count();
+            Expect(lines <= 3 && menu.Items.OfType<MenuItem>().Count() > lines, "a row's ellipsis menu groups its items");
+            menu.Close();
+            opened++;
+        }
+
+        Expect(opened > 0 && ellipses.Length > opened, "the ellipses on the rows and beside the machine's name open menus");
+        foreach ((FlatButton button, StatusPanel panel) in window.Controls.Panels)
+        {
+            string name = AutomationProperties.GetName(button) ?? "";
+            button.Press();
+            ExpectScale(panel.Child, scale, $"the {name} panel");
+            Expect(panel.Child?.Bounds.Height * scale < window.Bounds.Height, $"the {name} panel fits the window's height");
+            if (panel.Child?.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault() is { } choice)
+            {
+                choice.IsDropDownOpen = true;
+                ExpectScale(choice.ContainerFromIndex(0), scale, $"the {name} panel's drop-down list");
+                choice.IsDropDownOpen = false;
+            }
+
+            Press(panel.Child, Key.Escape);
+            Expect(!panel.IsOpen, $"Esc closes the {name} panel");
+        }
 
         Control tipped = controls.FirstOrDefault(control => ToolTip.GetTip(control) is Control)
             ?? throw new TourCheckException("Expected a tooltip.");
@@ -444,8 +577,18 @@ internal static class Tour
 
     // The machine picker's search box.
     private static TextBox MachineSearch(MainWindow window) =>
-        window.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => AutomationProperties.GetName(box) == "Switch Machine")
+        window.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => AutomationProperties.GetName(box) == "New Machine")
             ?? throw new TourCheckException("Expected the machine picker's search box.");
+
+    // What the cartridge port's row offers.
+    private static string[] CartridgeActions(MainWindow window) =>
+    [
+        .. window.Pane.MediaTree.GetVisualDescendants().OfType<TreeRow>()
+            .Where(row => row.Node.Id == "cartridge")
+            .SelectMany(row => row.Node.AllActions)
+            .SelectMany(group => group)
+            .Select(action => action.Title)
+    ];
 
     private static bool ShowsText(MainWindow window, string text) =>
         window.GetLogicalDescendants().OfType<TextBlock>().Any(block => block.Text == text);
@@ -463,8 +606,16 @@ internal static class Tour
             && top.Y + found.Bounds.Height <= scroller.Bounds.Height;
     }
 
-    private static void Press(Control control, Key key) =>
-        control.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, Source = control });
+    // A popup's picture, in a file of its own, as it is a window of its own.
+    private static void SavePopup(Popup popup, string path)
+    {
+        if (TopLevel.GetTopLevel(popup.Child) is not { } root) { return; }
+        root.UpdateLayout();
+        SavePicture(root, path);
+    }
+
+    private static void Press(Control? control, Key key) =>
+        control?.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, Source = control });
 
     // A check the tour makes; one that fails ends it with exit code 1.
     private static void Expect(bool passed, string what)
@@ -476,9 +627,9 @@ internal static class Tour
     // A line typed at the machine and entered, at the pace a paste goes in so the keyboard takes every key.
     private static void Type(MachineSession session, string line) => session.Host.Type(line + "\n");
 
-    // The printer row's summary in the Drives view.
+    // The printer row's summary in the Expansions section.
     private static string PrinterRow(MainWindow window) =>
-        window.Pane.DriveTree.Shown.FirstOrDefault(row => row.Label == "Printer").Description ?? "";
+        window.Pane.ExpansionTree.Shown.FirstOrDefault(row => row.Label == "Printer").Description ?? "";
 
     // A file another program could read while the printer still writes it.
     private static string ReadWhileOpen(string path)

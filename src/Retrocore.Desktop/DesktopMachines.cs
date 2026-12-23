@@ -10,12 +10,12 @@ namespace Retrocore.Desktop;
 
 /// <summary>
 ///  The machines the app keeps track of on this PC: the machine file it shows, and the machines it set aside for
-///  another while their recovery journals keep anything, and the disk images opened last, kept in local data's
-///  <c>desktop.json</c>, as paths are one PC's and roaming settings hold none.
+///  another while their recovery journals keep anything, the disk images opened last, and what each drive held last,
+///  kept in local data's <c>desktop.json</c>, as paths are one PC's and roaming settings hold none.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Every machine the app shows is a machine file: one opened, or a recent quick start that Start Machine, Switch
+///   Every machine the app shows is a machine file: one opened, or a recent quick start that Start Machine, New
 ///   Machine or a <c>--machine</c> start made (<see cref="MachineLibrary"/>). A machine put aside for another keeps its
 ///   journal, which nothing empties unasked, so what it keeps is offered as the app starts until the person shows it
 ///   again or discards it. The file is written atomically; a file that cannot be read is read as none, so the app
@@ -59,6 +59,11 @@ internal sealed class DesktopMachines
     ///  Gets the disk images the media window opened last, the latest first, by full path.
     /// </summary>
     internal List<string> RecentImages { get; } = [];
+
+    /// <summary>
+    ///  Gets what each machine's drives held last.
+    /// </summary>
+    internal LastMedia LastMedia { get; } = new();
 
     /// <summary>
     ///  Gets the file the machines are kept in: <c>desktop.json</c> in local data.
@@ -110,6 +115,7 @@ internal sealed class DesktopMachines
             .Where(Path.IsPathFullyQualified)
             .Take(MaximumRecentImages));
 
+        machines.LastMedia.Read(root?["lastMedia"]);
         return machines;
     }
 
@@ -145,6 +151,7 @@ internal sealed class DesktopMachines
             ["machineFile"] = MachineFile,
             ["setAside"] = new JsonArray([.. SetAside.Select(path => (JsonNode)path)]),
             ["recentImages"] = new JsonArray([.. RecentImages.Select(path => (JsonNode)path)]),
+            ["lastMedia"] = LastMedia.ToJson(),
         };
 
         try

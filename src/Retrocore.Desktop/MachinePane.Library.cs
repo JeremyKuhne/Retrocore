@@ -193,19 +193,13 @@ internal sealed partial class MachinePane
         ? new("star-full", "Unstar", () => Star(id, starred: false))
         : new("star-empty", "Star", () => Star(id, starred: true));
 
-    // The shown machine's star, on its row, as the extension's Machine view has it.
-    private IEnumerable<TreeAction> ShownStar() => _session.Id is { } id ? [StarAction(id, _starred.Contains(id))] : [];
+    // The shown machine's star, at the top of its tab.
+    private TreeAction? ShownStar() => _session.Id is { } id ? StarAction(id, _starred.Contains(id)) : null;
 
     // Whether the machine shown is a recent quick start, which is not saved until Save as Machine... keeps it.
     private bool ShownIsUnsaved() => _session.MachineFile is { } file && _session.IsQuickStart(file);
 
-    // Save as Machine... on the shown machine's row, while it is a quick start; the row shows it only while off, as the
-    // file moves.
-    private IEnumerable<TreeAction> ShownSave() => ShownIsUnsaved() && _session.MachineFile is { } file
-        ? [new("save", "Save as Machine...", () => _ = SaveAsMachine(file, _session.Name))]
-        : [];
-
-    // The machine section's menu items for machine files: Open Machine File..., and Save as Machine... for a quick start,
+    // The machine's menu items for machine files: Open Machine File..., and Save as Machine... for a quick start,
     // which offers to copy its disks, or Copy Disks into Its Folder... for any other.
     private IEnumerable<IReadOnlyList<TreeAction>> MachineFileMenu()
     {
@@ -233,8 +227,12 @@ internal sealed partial class MachinePane
     // view.
     private async Task NewMachine()
     {
+        CatalogMachine? picked = await _window.PickMachine("New Machine", _session.CatalogMachine, RecentMachines());
+        if (picked is not { } chosen) { return; }
+
+        // The machine shown keeps its changed disks and tapes in its journal, set aside, unless it is kept nowhere.
         MachineHost before = _session.Host;
-        await SwitchMachine("New Machine");
+        await Release("switching machines", () => _session.Switch(MachineCatalog.Configuration(chosen)), keeping: _session.KeepsMachines);
         if (!ReferenceEquals(_session.Host, before)) { _window.Reveal(PaneView.Machine); }
     }
 
@@ -249,7 +247,7 @@ internal sealed partial class MachinePane
     }
 
     // Shows a machine file in place of the machine shown, which keeps its changed disks and tapes in its journal, as
-    // Switch Machine does.
+    // New Machine does.
     private async Task ShowMachine(string path)
     {
         if (_session.MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, path)) { return; }

@@ -20,6 +20,8 @@ internal sealed class TreeRow : Border
     private readonly ViewTree _tree;
     private readonly TextBlock _label;
     private readonly TextBlock? _description;
+    private readonly TextBlock? _detail;
+    private readonly List<FlatButton> _quiet = [];
     private readonly Control? _unsaved;
     private readonly Control? _chevron;
     private readonly StackPanel _actions = new()
@@ -29,6 +31,11 @@ internal sealed class TreeRow : Border
     };
     private bool _selected;
     private bool _focused;
+
+    /// <summary>
+    ///  Gets the menu the row's ellipsis opened last, or null, for the tour.
+    /// </summary>
+    internal ContextMenu? MoreMenu { get; private set; }
 
     /// <summary>
     ///  Creates a row.
@@ -43,7 +50,7 @@ internal sealed class TreeRow : Border
         Node = node;
         Depth = depth;
         ParentRow = parent;
-        Height = ViewTree.RowHeight;
+        Height = node.Detail is not null ? ViewTree.TallRowHeight : node.Editor is not null ? 30 : ViewTree.RowHeight;
         Background = Brushes.Transparent;
 
         // The selected row has the keyboard while its tree does, so a screen reader follows the selection; Tab goes
@@ -59,12 +66,12 @@ internal sealed class TreeRow : Border
         // The indent, then the chevron or the room for one.
         Panel twistie = new()
         {
-            Width = 16,
+            Width = tree.Flat ? 7 : 16,
             Height = 16,
-            Margin = new Thickness(ViewTree.Indent + (depth * ViewTree.Indent), 0, 4, 0)
+            Margin = new Thickness(ViewTree.Indent + (depth * (tree.Flat ? 30 : ViewTree.Indent)), 0, 4, 0)
         };
 
-        if (node.State != TreeState.None)
+        if (node.State != TreeState.None && !tree.Flat)
         {
             _chevron = Codicon.Create(tree.IsOpen(node) ? "chevron-down" : "chevron-right");
             twistie.Children.Add(_chevron);
@@ -80,10 +87,13 @@ internal sealed class TreeRow : Border
             content.Children.Add(box);
         }
 
-        Control? icon = node.IconControl?.Invoke() ?? (node.Icon is { } name ? Codicon.Create(name, node.IconColour) : null);
+        Control? icon = node.IconControl?.Invoke() ?? (node.Icon is { } name ? Codicon.Create(name, node.IconColour, node.Detail is null ? 16 : 20) : null);
         if (icon is not null)
         {
-            icon.Margin = Codicon.Gap;
+            // A flat tree's icons share a column, 20 pixels wide, so its labels line up whatever the icon's size.
+            icon.Margin = tree.Flat ? new Thickness(2, 0, 12, 0) : Codicon.Gap;
+            if (node.Detail is not null) { icon.Margin = new Thickness(0, 0, 10, 0); }
+
             icon.VerticalAlignment = VerticalAlignment.Center;
             DockPanel.SetDock(icon, Dock.Left);
             content.Children.Add(icon);
@@ -91,7 +101,21 @@ internal sealed class TreeRow : Border
 
         DockPanel.SetDock(_actions, Dock.Right);
         content.Children.Add(_actions);
-        foreach (TreeAction action in node.Inline) { _actions.Children.Add(ActionButton(action)); }
+        foreach (TreeAction action in node.Inline)
+        {
+            FlatButton button = ActionButton(action);
+            if (action.Quiet) { _quiet.Add(button); }
+            _actions.Children.Add(button);
+        }
+
+        if (node.Editor?.Invoke() is { } editor)
+        {
+            // A press on it is its own, not the row's.
+            editor.VerticalAlignment = VerticalAlignment.Center;
+            editor.PointerPressed += (_, e) => e.Handled = true;
+            DockPanel.SetDock(editor, Dock.Right);
+            content.Children.Add(editor);
+        }
 
         _label = new TextBlock
         {
@@ -126,18 +150,62 @@ internal sealed class TreeRow : Border
             text.Children.Add(_description);
         }
 
-        content.Children.Add(text);
+        if (node.Detail is { } line)
+        {
+            _detail = new TextBlock
+            {
+                Text = line,
+                FontSize = 12,
+                Opacity = 0.7,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+
+            content.Children.Add(new StackPanel
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                Children = { text, _detail },
+            });
+        }
+        else
+        {
+            content.Children.Add(text);
+        }
+
         Child = content;
-        string spoken = string.IsNullOrEmpty(node.Description) ? node.Label : $"{node.Label}, {node.Description}";
+        string?[] parts = [node.Label, node.Description, node.Detail];
+        string spoken = string.Join(", ", parts.Where(part => !string.IsNullOrEmpty(part)));
         AutomationProperties.SetName(this, node.Unsaved ? $"{spoken}, unsaved" : spoken);
         Tip.Set(this, node.Tooltip);
 
-        // The context menu has the row's inline actions first, so the keyboard reaches every one through it with
+        // The context menu has the row's inline actions too, so the keyboard reaches every one through it with
         // Shift+F10 or the menu key, as the pointer reaches them on the row.
-        List<TreeAction> inline = [.. node.Inline.Where(action => !node.Menu.Any(group => group.Any(item => item.Title == action.Title)))];
-        if (inline.Count != 0 || node.Menu.Count != 0)
+        IReadOnlyList<IReadOnlyList<TreeAction>> actions = node.AllActions;
+        if (actions.Any(group => group.Count != 0)) { ContextMenu = ViewTree.Menu(actions); }
+
+        // The ellipsis is for what no button of the row's does.
+        bool hasMore = actions.Any(group => group.Any(action => !node.Inline.Any(button => button.Title == action.Title)));
+        if (node.ShowsActions && hasMore)
         {
-            ContextMenu = ViewTree.Menu([inline, .. node.Menu]);
+            FlatButton more = FlatButton.Icon("ellipsis", "More Actions...");
+            more.Click += (_, _) =>
+            {
+                _tree.Select(this);
+
+                // The row's own menu opens only on the row, so the button has one like it.
+                MoreMenu ??= ViewTree.Menu(actions);
+                MoreMenu.Open(more);
+            };
+
+            // An empty drive's stays out of the way, before its Insert.
+            if (node.Dim)
+            {
+                _quiet.Add(more);
+                _actions.Children.Insert(0, more);
+            }
+            else
+            {
+                _actions.Children.Add(more);
+            }
         }
 
         PointerEntered += (_, _) => PaintHover();
@@ -186,6 +254,8 @@ internal sealed class TreeRow : Border
         _focused = focused;
         string text = selected && focused ? Palette.ListSelectionText : Palette.Text;
         _label.Themed(TextBlock.ForegroundProperty, text);
+        _label.Opacity = Node.Dim ? 0.7 : 1;
+        _detail?.Themed(TextBlock.ForegroundProperty, text);
         _description?.Themed(TextBlock.ForegroundProperty, text);
         if (_chevron is not null)
         {
@@ -227,9 +297,15 @@ internal sealed class TreeRow : Border
 
         // The row's actions show while it is under the pointer or selected, keeping their room either way so
         // the row does not move under the pointer.
-        bool show = hover || _selected;
+        bool lit = hover || _selected;
+        bool show = lit || Node.ShowsActions;
         _actions.Opacity = show ? 1 : 0;
         _actions.IsHitTestVisible = show;
+        foreach (FlatButton button in _quiet)
+        {
+            button.Opacity = lit ? 1 : 0;
+            button.IsHitTestVisible = lit;
+        }
     }
 
     /// <inheritdoc/>
@@ -288,6 +364,7 @@ internal sealed class TreeRow : Border
     private FlatButton ActionButton(TreeAction action)
     {
         FlatButton button = FlatButton.Icon(action.Icon ?? "ellipsis", action.Title);
+        button.Blocked = action.Blocked;
         button.Click += (_, _) =>
         {
             _tree.Select(this);

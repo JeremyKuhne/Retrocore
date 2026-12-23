@@ -1,0 +1,383 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Retrocore.Hosting;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+
+namespace Retrocore.Desktop;
+
+/// <summary>
+///  The status bar's controls: start, stop and restart, then the speed, the sound and the display, each a button with
+///  a panel of its options.
+/// </summary>
+internal sealed class MachineControls : StackPanel
+{
+    private const double RowMargin = 14;
+
+    private readonly MainWindow _window;
+    private readonly MachineSession _session;
+    private readonly DesktopSettings _settings;
+    private readonly PowerButtons _power;
+    private readonly TextBlock _speedText = new TextBlock
+    {
+        FontSize = 12,
+        VerticalAlignment = VerticalAlignment.Center,
+    }.Themed(TextBlock.ForegroundProperty, Palette.StatusText);
+
+    private readonly FlatButton _speed;
+    private readonly FlatButton _sound;
+    private readonly FlatButton _display;
+    private readonly StatusPanel _speedPanel;
+    private readonly StatusPanel _soundPanel;
+    private readonly StatusPanel _displayPanel;
+    private readonly TextBlock _volumeText = new TextBlock
+    {
+        Width = 40,
+        FontSize = 13,
+        TextAlignment = TextAlignment.Right,
+        VerticalAlignment = VerticalAlignment.Center,
+    }.Themed(TextBlock.ForegroundProperty, Palette.Text);
+
+    private readonly FlatButton _mute = FlatButton.Icon("unmute", "Mute");
+
+    // What the panels were built for: the machine, with the sound modes and screens it offers.
+    private string? _builtFor;
+    private bool? _showsMuted;
+
+    // How the machine was heard before it was muted, to go back to.
+    private string? _heard;
+    private float _volume = 1;
+
+    /// <summary>
+    ///  Creates the controls.
+    /// </summary>
+    /// <param name="window">The window, for its screen and notifications.</param>
+    /// <param name="session">The machine.</param>
+    /// <param name="settings">The settings the tape and disk speeds are kept in.</param>
+    /// <param name="pane">The machine's pane, which starts and stops it.</param>
+    internal MachineControls(MainWindow window, MachineSession session, DesktopSettings settings, MachinePane pane)
+    {
+        _window = window;
+        _session = session;
+        _settings = settings;
+        Orientation = Orientation.Horizontal;
+        _power = new(pane, compact: true);
+        _speed = Item(
+            new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Children = { _speedText, Codicon.Create("chevron-down", Palette.StatusText, 12) }
+            },
+            "Speed");
+
+        _sound = Item(new Border(), "Sound");
+        _display = Item(Codicon.Create("device-desktop", Palette.StatusText), "Display");
+        _speedPanel = new(_speed, width: 330, "Speed");
+        _soundPanel = new(_sound, width: 330, "Sound");
+        _displayPanel = new(_display, width: 330, "Display");
+        foreach ((FlatButton button, StatusPanel panel) in Panels)
+        {
+            button.Click += (_, _) => panel.Toggle(window.PanelRoom);
+            panel.Closed += (_, _) => window.Screen.Focus();
+        }
+
+        _mute.Focusable = true;
+        _mute.Click += (_, _) => ToggleMute();
+        Children.AddRange([_power, Divider(), _speed, _speedPanel, _sound, _soundPanel, _display, _displayPanel]);
+    }
+
+    /// <summary>
+    ///  Closes whichever panel is open.
+    /// </summary>
+    internal void ClosePanels()
+    {
+        foreach ((_, StatusPanel panel) in Panels) { panel.IsOpen = false; }
+    }
+
+    /// <summary>
+    ///  Gets the panels with the buttons that open them, for the tour.
+    /// </summary>
+    internal IReadOnlyList<(FlatButton Button, StatusPanel Panel)> Panels =>
+        [(_speed, _speedPanel), (_sound, _soundPanel), (_display, _displayPanel)];
+
+    /// <summary>
+    ///  Gets whether the machine is not heard: its sound is off, or its volume is down.
+    /// </summary>
+    internal bool Muted => _session.Host.SoundMode == "off" || _session.Host.Volume == 0;
+
+    /// <summary>
+    ///  Shows the machine as it is now.
+    /// </summary>
+    internal void Refresh()
+    {
+        MachineHost host = _session.Host;
+        _power.Show(host.Running);
+
+        // Built again for another machine, or when a card changes what this one offers, as adding a Mockingboard does.
+        string builtFor = $"{RuntimeHelpers.GetHashCode(host)}|{string.Join(',', host.SoundModes)}|{string.Join(',', host.Screens)}";
+        if (_builtFor != builtFor)
+        {
+            _builtFor = builtFor;
+            BuildSpeed(host);
+            BuildSound(host);
+            BuildDisplay(host);
+        }
+
+        _speedText.Text = SpeedName(host.Speed);
+        ShowSound();
+    }
+
+    /// <summary>
+    ///  Mutes the machine, or lets it be heard as it was.
+    /// </summary>
+    internal void ToggleMute()
+    {
+        MachineHost host = _session.Host;
+        if (Muted)
+        {
+            if (host.Volume == 0) { host.Volume = _volume; }
+            if (host.SoundMode == "off") { SetSound(Heard(host)); }
+        }
+        else
+        {
+            _heard = host.SoundMode;
+            SetSound("off");
+        }
+
+        // Building the panel again takes the button out of it, and the keyboard's focus with it.
+        bool focused = _mute.IsFocused;
+        _builtFor = null;
+        Refresh();
+        if (focused) { _mute.Focus(); }
+    }
+
+    private static string SpeedName(double speed) => speed == 0 ? "Max" : string.Create(CultureInfo.CurrentCulture, $"{speed:0.##}×");
+
+    // The mode an unmuted machine plays in: the one it was in, or everything it has.
+    private string Heard(MachineHost host)
+    {
+        string[] modes = [.. host.SoundModes.Where(mode => mode != "off")];
+        return _heard is { } heard && modes.Contains(heard) ? heard : modes.Contains("mockingboard") ? "mockingboard" : modes.FirstOrDefault() ?? "speaker";
+    }
+
+    private void SetSound(string mode)
+    {
+        try
+        {
+            _session.SetSound(mode);
+        }
+        catch (InvalidOperationException exception)
+        {
+            _window.Notify($"Retrocore: {exception.Message}");
+        }
+    }
+
+    private void ShowSound()
+    {
+        _volumeText.Text = Muted ? "Muted" : $"{Math.Round(_session.Host.Volume * 100).ToString(CultureInfo.CurrentCulture)}%";
+        bool muted = Muted;
+        if (_showsMuted == muted) { return; }
+        _showsMuted = muted;
+        string icon = muted ? "mute" : "unmute";
+        _sound.Child = Codicon.Create(icon, Palette.StatusText);
+        ToolTip.SetTip(_sound, muted ? "Sound (muted)" : "Sound");
+        _mute.Child = Codicon.Create(icon);
+        string name = muted ? "Unmute" : "Mute";
+        AutomationProperties.SetName(_mute, name);
+        ToolTip.SetTip(_mute, name);
+    }
+
+    private void BuildSpeed(MachineHost host)
+    {
+        StackPanel panel = Panel("Speed");
+        double[] speeds = [1, 2, 4, 8, 0];
+        ComboBox speed = Options.Choice([.. speeds.Select(SpeedName)], Math.Max(0, Array.IndexOf(speeds, host.Speed)));
+        speed.SelectionChanged += (_, _) =>
+        {
+            _session.Host.Speed = speeds[Math.Max(0, speed.SelectedIndex)];
+            _speedText.Text = SpeedName(_session.Host.Speed);
+        };
+
+        panel.Children.Add(Row("Machine", speed, "Emulation speed. Audio plays only at 1×."));
+        foreach (bool tape in new[] { true, false })
+        {
+            if (host.HasMedia(tape)) { panel.Children.Add(MediaSpeedRow(host, tape)); }
+        }
+
+        if (host.HasMedia(tape: true) || host.HasMedia(tape: false))
+        {
+            panel.Children.Add(new HyperlinkButton
+            {
+                Content = "Media speed support",
+                NavigateUri = new("https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Devices.md#media-speed"),
+                Padding = new Thickness(0, 4),
+            });
+        }
+
+        _speedPanel.SetContent(panel);
+    }
+
+    private Grid MediaSpeedRow(MachineHost host, bool tape)
+    {
+        ComboBox media = Options.Choice(["Normal", "Fast", "Skip"], (int)host.GetMediaSpeed(tape));
+        media.SelectionChanged += (_, _) =>
+        {
+            if (media.SelectedIndex < 0) { return; }
+            MediaSpeed mode = (MediaSpeed)media.SelectedIndex;
+            if (tape) { _settings.TapeSpeed = mode; }
+            else { _settings.DiskSpeed = mode; }
+            _session.Host.SetMediaSpeed(tape, mode);
+            if (MediaSpeedPolicy.LaunchMode(_session.Configuration, tape) is not null)
+            {
+                try
+                {
+                    _session.KeepOption(tape ? "tapeSpeed" : "diskSpeed", MediaSpeedPolicy.Name(mode));
+                }
+                catch (InvalidOperationException exception)
+                {
+                    _window.Notify($"Retrocore: {exception.Message}");
+                }
+            }
+
+            _settings.Save();
+        };
+
+        return Row(tape ? "Tapes" : "Disks", media, "Accelerate or skip supported drive operations.");
+    }
+
+    private void BuildSound(MachineHost host)
+    {
+        StackPanel panel = Panel("Sound");
+        Slider volume = new()
+        {
+            Minimum = 0,
+            Maximum = 100,
+            Value = host.Volume * 100,
+            MinHeight = 0,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8, 0),
+        };
+
+        AutomationProperties.SetName(volume, "Volume");
+
+        // Unmuting after a drag down to nothing goes back to where the drag began, and after the arrow keys, to the last
+        // level worth hearing.
+        bool dragging = false;
+        void Drag(bool on)
+        {
+            dragging = on;
+            if (_session.Host.Volume > 0) { _volume = _session.Host.Volume; }
+        }
+
+        volume.AddHandler(PointerPressedEvent, (_, _) => Drag(on: true), RoutingStrategies.Tunnel);
+        volume.AddHandler(PointerReleasedEvent, (_, _) => Drag(on: false), RoutingStrategies.Tunnel);
+        volume.PointerCaptureLost += (_, _) => dragging = false;
+
+        volume.ValueChanged += (_, _) =>
+        {
+            MachineHost now = _session.Host;
+            now.Volume = (float)(volume.Value / 100);
+            if (!dragging && volume.Value >= 10) { _volume = now.Volume; }
+
+            // Turning the volume up is asking to hear it.
+            if (volume.Value > 0 && now.SoundMode == "off") { SetSound(Heard(now)); }
+
+            ShowSound();
+        };
+
+        if (_mute.Parent is Panel old) { old.Children.Remove(_mute); }
+        if (_volumeText.Parent is Panel before) { before.Children.Remove(_volumeText); }
+        DockPanel line = new() { Height = 44 };
+        DockPanel.SetDock(_mute, Dock.Left);
+        DockPanel.SetDock(_volumeText, Dock.Right);
+        line.Children.AddRange([_mute, _volumeText, volume]);
+        panel.Children.Add(line);
+
+        // Off is the mute button's; a machine with only one way to be heard has nothing to pick.
+        string[] modes = [.. host.SoundModes.Where(mode => mode != "off")];
+        if (modes.Length > 1)
+        {
+            ComboBox sound = Options.Choice(
+                [.. modes.Select(mode => mode == "mockingboard" ? "Speaker + Mockingboard" : "Speaker")],
+                Math.Max(0, Array.IndexOf(modes, host.SoundMode == "off" ? Heard(host) : host.SoundMode)));
+
+            sound.SelectionChanged += (_, _) =>
+            {
+                _heard = modes[Math.Max(0, sound.SelectedIndex)];
+                SetSound(_heard);
+                ShowSound();
+            };
+
+            panel.Children.Add(Row("Plays through", sound, "What the machine's sound comes from"));
+        }
+
+        _soundPanel.SetContent(panel);
+    }
+
+    private void BuildDisplay(MachineHost host)
+    {
+        StackPanel panel = Panel("Display");
+        ComboBox scale = Options.Choice(["Sharp", "Fit"], _window.Screen.Sharp ? 0 : 1);
+        scale.SelectionChanged += (_, _) =>
+        {
+            _window.Screen.Sharp = scale.SelectedIndex == 0;
+            _window.Screen.InvalidateVisual();
+        };
+
+        panel.Children.Add(Row("Scale", scale, "Sharp uses integer pixel scaling. Fit scales to the window."));
+        IReadOnlyList<string> screens = host.Screens;
+        if (screens.Count > 1)
+        {
+            ComboBox screen = Options.Choice([.. screens.Select(ScreenName)], Math.Max(0, screens.ToList().IndexOf(host.Screen)));
+            screen.SelectionChanged += (_, _) => _session.Host.Screen = screens[Math.Max(0, screen.SelectedIndex)];
+            panel.Children.Add(Row("Screen", screen, "Monitor display mode"));
+        }
+
+        _displayPanel.SetContent(panel);
+    }
+
+    private static string ScreenName(string screen) => screen switch
+    {
+        "color" => "Color",
+        "rgb" => "Color RGB",
+        "white" => "Black and white",
+        "green" => "Green",
+        "amber" => "Amber",
+        _ => screen,
+    };
+
+    private static StackPanel Panel(string title) => new()
+    {
+        Margin = new Thickness(RowMargin, 10, RowMargin, 12),
+        Children = { StatusPanel.Title(title) },
+    };
+
+    private static Grid Row(string name, Control control, string tooltip)
+    {
+        Grid row = Options.Row(name, control, tooltip);
+        row.Margin = new Thickness(0, 3);
+        return row;
+    }
+
+    private static FlatButton Item(Control content, string tip) => new(content, tip, rest: null, Palette.StatusHover)
+    {
+        Height = 22,
+        Padding = new Thickness(5, 0),
+    };
+
+    private static Border Divider() => new Border
+    {
+        Width = 1,
+        Height = 12,
+        Margin = new Thickness(6, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+    }.Themed(Border.BackgroundProperty, Palette.Border);
+}

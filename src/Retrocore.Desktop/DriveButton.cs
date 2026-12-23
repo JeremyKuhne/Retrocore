@@ -13,7 +13,7 @@ namespace Retrocore.Desktop;
 
 /// <summary>
 ///  A drive's icon in the activity bar, over its short name: faint while empty, and coloured as it reads, writes and
-///  seeks, as its row in Drives is.
+///  seeks, as its row in the pane is.
 /// </summary>
 internal sealed class DriveButton : Button
 {

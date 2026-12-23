@@ -15,7 +15,7 @@ namespace Retrocore.Desktop;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The app's Start Machine and Switch Machine make a launch configuration from the catalog
+///   The app's Start Machine and New Machine make a launch configuration from the catalog
 ///   (<see cref="MachineCatalog.Configuration(CatalogMachine, StartKind, string?)"/>), which is what the extension's
 ///   <c>setupConfiguration</c> makes of a setup; a machine file holds the setup, and <see cref="MachineRun.Apply"/>
 ///   makes the same configuration of it again. So the file chosen to start with is its run, and every other option its

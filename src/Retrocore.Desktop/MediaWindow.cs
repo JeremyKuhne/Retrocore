@@ -2369,12 +2369,12 @@ internal sealed class MediaWindow : Window
 
             if (saved && edit.Drive is { IsTape: true })
             {
-                note = $"The changed tape is in {edit.Name}, at its start. Save the tape in the Drives section to keep it in its image.";
+                note = $"The changed tape is in {edit.Name}, at its start. Save it from the drive's row in the main window to keep it in its image.";
             }
             else if (saved && edit.Drive is not null && !_warned)
             {
                 _warned = true;
-                note = $"The changed disk is in {edit.Name}. A program that has files open, or a system that keeps the directory in memory, can still write old data over it. Save the disk in the Drives section to keep it in its image.";
+                note = $"The changed disk is in {edit.Name}. A program that has files open, or a system that keeps the directory in memory, can still write old data over it. Save it from the drive's row in the main window to keep it in its image.";
             }
 
             if (note is not null) { Notify(note, saved ? "info" : "error"); }

@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using System.Text;
 
@@ -21,6 +23,11 @@ internal sealed class ViewTree : Border
     ///  A row's height, as VS Code's trees have it.
     /// </summary>
     internal const double RowHeight = 22;
+
+    /// <summary>
+    ///  A two-line row's height.
+    /// </summary>
+    internal const double TallRowHeight = 42;
 
     /// <summary>
     ///  Each level's indent, as VS Code's trees have it.
@@ -49,10 +56,16 @@ internal sealed class ViewTree : Border
     }
 
     /// <summary>
-    ///  Gets the rows shown, for the tests and the smoke run: each row's depth, label and description.
+    ///  Gets whether the rows leave no room for a chevron, as none opens with one.
+    /// </summary>
+    internal bool Flat { get; init; }
+
+    /// <summary>
+    ///  Gets the rows shown, for the tests and the smoke run: each row's depth, label and description, or its second
+    ///  line.
     /// </summary>
     internal IEnumerable<(int Depth, string Label, string? Description)> Shown =>
-        _visible.Select(row => (row.Depth, row.Node.Label, row.Node.Description));
+        _visible.Select(row => (row.Depth, row.Node.Label, row.Node.Detail ?? row.Node.Description));
 
     /// <summary>
     ///  Shows rows, keeping which are open and which is selected. Drawing the same rows again draws nothing.
@@ -127,10 +140,11 @@ internal sealed class ViewTree : Border
             {
                 builder.Append(node.Id).Append('\u001F').Append(node.Label).Append('\u001F').Append(node.Description)
                     .Append('\u001F').Append(node.RefreshKey).Append('\u001F').Append(node.Icon).Append('\u001F').Append(node.IconColour).Append('\u001F')
+                    .Append(node.Detail).Append('\u001F').Append(node.Dim).Append('\u001F').Append(node.Editor is null ? "" : "editor").Append('\u001F')
                     .Append(node.Tooltip).Append('\u001F').Append(node.Checked).Append('\u001F').Append(node.State)
                     .Append('\u001F').Append(node.IconControl is null ? "" : "control").Append('\u001F').Append(node.Unsaved)
-                    .Append('\u001F').Append(string.Join(',', node.Inline.Select(action => action.Title)))
-                    .Append('\u001F').Append(string.Join(',', node.Menu.SelectMany(group => group).Select(action => action.Title)));
+                    .Append('\u001F').Append(string.Join(',', node.Inline.Select(action => action.Title + action.Blocked)))
+                    .Append('\u001F').Append(string.Join(',', node.Menu.SelectMany(group => group).Select(action => action.Title + action.Blocked)));
 
                 if (node.Revision is { } revision) { builder.Append('\u001F').Append(revision); }
                 builder.Append('\u001E');
@@ -164,6 +178,7 @@ internal sealed class ViewTree : Border
     {
         // Rows built again take the keyboard back where the old ones had it.
         bool focused = IsKeyboardFocusWithin;
+        string? edited = _visible.FirstOrDefault(row => row.Node.Editor is not null && row.IsKeyboardFocusWithin && !row.IsFocused)?.Node.Id;
         _rows.Children.Clear();
         _visible.Clear();
         void Add(IReadOnlyList<TreeNode> level, int depth, TreeRow? parent)
@@ -179,7 +194,12 @@ internal sealed class ViewTree : Border
 
         Add(_roots, 0, parent: null);
         if (_selected is not null && _visible.All(row => row.Node.Id != _selected)) { _selected = null; }
-        if (focused)
+        if (edited is not null
+            && _visible.FirstOrDefault(row => row.Node.Id == edited)?.GetLogicalDescendants().OfType<ComboBox>().FirstOrDefault() is { } list)
+        {
+            list.Focus();
+        }
+        else if (focused)
         {
             (_visible.FirstOrDefault(row => row.Node.Id == _selected) ?? _visible.FirstOrDefault())?.Focus();
         }
@@ -328,7 +348,14 @@ internal sealed class ViewTree : Border
             if (items.Count != 0) { items.Add(new Separator()); }
             foreach (TreeAction action in group)
             {
-                MenuItem item = new() { Header = action.Title };
+                MenuItem item = new() { Header = action.Title, IsEnabled = action.Blocked is null };
+                if (action.Blocked is { } reason)
+                {
+                    ToolTip.SetTip(item, reason);
+                    ToolTip.SetShowOnDisabled(item, value: true);
+                    AutomationProperties.SetHelpText(item, reason);
+                }
+
                 item.Click += (_, _) => action.Run();
                 items.Add(item);
             }

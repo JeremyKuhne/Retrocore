@@ -7,7 +7,7 @@ using Retrocore.Machines.Devices;
 
 namespace Retrocore.Desktop;
 
-// What the activity bar's drive icons do, as the Drives section's rows do it.
+// What the activity bar's drive icons do, as the machine tab's rows do it.
 internal sealed partial class MachinePane
 {
     // The machine as the panes last showed it, for a drive's menu.
@@ -66,9 +66,7 @@ internal sealed partial class MachinePane
     internal ContextMenu? DriveMenu(MachineHost host, string id)
     {
         if (_snapshot is not { } snapshot || Drive(host, id) is not { } drive) { return null; }
-        TreeNode row = DriveRow(drive, snapshot);
-        HashSet<string> shown = [.. row.Inline.Select(action => action.Title)];
-        return ViewTree.Menu([row.Inline, .. row.Menu.Select(group => group.Where(action => !shown.Contains(action.Title)).ToArray())]);
+        return ViewTree.Menu(DriveRow(drive, snapshot).AllActions);
     }
 
     // The keyboard goes back to a running machine: left on the icon, Space or Return typed to it would click the icon again.

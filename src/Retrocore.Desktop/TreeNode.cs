@@ -28,6 +28,26 @@ internal sealed class TreeNode
     internal string? Description { get; init; }
 
     /// <summary>
+    ///  Gets the dimmer line under the label, which makes the row two lines tall, or null.
+    /// </summary>
+    internal string? Detail { get; init; }
+
+    /// <summary>
+    ///  Gets whether the label is dimmed, as an empty drive's is.
+    /// </summary>
+    internal bool Dim { get; init; }
+
+    /// <summary>
+    ///  Gets a control at the end of the row, such as a setting's drop-down list, or null.
+    /// </summary>
+    internal Func<Control>? Editor { get; init; }
+
+    /// <summary>
+    ///  Gets whether the row's actions always show, with a button for its menu after them.
+    /// </summary>
+    internal bool ShowsActions { get; init; }
+
+    /// <summary>
     ///  Gets whether the row marks what it shows as not saved, with a dot after its text, as VS Code marks an unsaved
     ///  editor's tab.
     /// </summary>
@@ -95,9 +115,17 @@ internal sealed class TreeNode
     internal Action<bool>? Check { get; init; }
 
     /// <summary>
-    ///  Gets the icon buttons shown beside the row while it is under the pointer or selected.
+    ///  Gets the icon buttons shown beside the row while it is under the pointer or selected, or always
+    ///  (<see cref="ShowsActions"/>).
     /// </summary>
     internal IReadOnlyList<TreeAction> Inline { get; init; } = [];
+
+    /// <summary>
+    ///  Gets the groups of the row's whole menu: the actions of its icon buttons first, unless <see cref="Menu"/> has
+    ///  them in a group of its own.
+    /// </summary>
+    internal IReadOnlyList<IReadOnlyList<TreeAction>> AllActions =>
+        [[.. Inline.Where(action => !Menu.Any(group => group.Any(item => item.Title == action.Title)))], .. Menu];
 
     /// <summary>
     ///  Gets the row's context menu, in groups separated by lines.

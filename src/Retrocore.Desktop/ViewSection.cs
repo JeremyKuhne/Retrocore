@@ -41,8 +41,9 @@ internal sealed class ViewSection : StackPanel
     private readonly StackPanel _actions = new()
     {
         Orientation = Orientation.Horizontal,
-        Margin = new Thickness(0, 0, 8, 0)
+        Margin = new Thickness(0, 0, 5, 0),
     };
+
     private readonly TextBlock _message = new()
     {
         TextWrapping = TextWrapping.Wrap,
@@ -51,16 +52,29 @@ internal sealed class ViewSection : StackPanel
         IsVisible = false,
     };
 
+    private readonly TextBlock _hint = new TextBlock
+    {
+        FontSize = 12,
+        Opacity = 0.7,
+        Margin = new Thickness(8, 0, 0, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+        IsVisible = false,
+    }.Themed(TextBlock.ForegroundProperty, Palette.Text);
+
+    // The button beside the title that always shows, as the one that adds an expansion does.
+    private FlatButton? _add;
+
     private readonly Control _content;
     private bool _open;
+    private bool _outlined;
 
     /// <summary>
     ///  Creates a section.
     /// </summary>
-    /// <param name="title">Its title, such as <c>Machine</c>.</param>
+    /// <param name="title">Its title, such as <c>Expansions</c>.</param>
     /// <param name="content">What it shows under its header.</param>
-    /// <param name="first">Whether it is the pane's first, which has no line above it.</param>
-    internal ViewSection(string title, Control content, bool first = false)
+    /// <param name="open">Whether it starts open.</param>
+    internal ViewSection(string title, Control content, bool open = true)
     {
         _content = content;
         _badge.Child = _badgeText;
@@ -81,14 +95,13 @@ internal sealed class ViewSection : StackPanel
         DockPanel.SetDock(_actions, Dock.Right);
         row.Children.Add(_chevronHolder);
         row.Children.Add(_actions);
-        row.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { caption, _badge } });
-
-        _header.Child = new Border
+        row.Children.Add(new StackPanel
         {
-            BorderThickness = new Thickness(0, first ? 0 : 1, 0, 0),
-            Child = row,
-        }.Themed(Border.BorderBrushProperty, Palette.Border);
+            Orientation = Orientation.Horizontal,
+            Children = { caption, _hint, _badge },
+        });
 
+        _header.Child = row;
         AutomationProperties.SetName(_header, title);
         _header.PointerPressed += (_, e) =>
         {
@@ -116,16 +129,30 @@ internal sealed class ViewSection : StackPanel
             }
         };
 
-        _header.GotFocus += (_, _) => PaintActions();
-        _header.LostFocus += (_, _) => PaintActions();
+        _header.GotFocus += (_, e) =>
+        {
+            // Only the Tab and arrow keys outline the header, so the keyboard shows where it is; a click doesn't.
+            bool byKey = e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional;
+            _outlined = byKey && e.Source == _header;
+            PaintActions();
+        };
+
+        _header.LostFocus += (_, _) =>
+        {
+            _outlined = false;
+            PaintActions();
+        };
+
         _header.PointerEntered += (_, _) => PaintActions();
         _header.PointerExited += (_, _) => PaintActions();
         _header.Themed(Border.BorderBrushProperty, Palette.Focus);
 
+        // Space, rather than a line, sets the sections apart.
+        Margin = new Thickness(0, 0, 0, 8);
         Children.Add(_header);
         Children.Add(_message);
         Children.Add(content);
-        Open = true;
+        Open = open;
         PaintActions();
     }
 
@@ -145,6 +172,7 @@ internal sealed class ViewSection : StackPanel
             bool changed = _open != value;
             _open = value;
             _content.IsVisible = value;
+            _hint.IsVisible = !value && !string.IsNullOrEmpty(_hint.Text);
             _message.IsVisible = value && !string.IsNullOrEmpty(_message.Text);
             _chevronHolder.Children.Clear();
             _chevronHolder.Children.Add(Codicon.Create(value ? "chevron-down" : "chevron-right"));
@@ -164,6 +192,31 @@ internal sealed class ViewSection : StackPanel
         _badge.IsVisible = count != 0;
         _badgeText.Text = count.ToString(System.Globalization.CultureInfo.CurrentCulture);
         ToolTip.SetTip(_badge, tooltip);
+    }
+
+    /// <summary>
+    ///  Sets what the title says of the contents while the section is closed.
+    /// </summary>
+    /// <param name="hint">The text, or null for none.</param>
+    internal void SetHint(string? hint)
+    {
+        _hint.Text = hint;
+        _hint.IsVisible = !_open && !string.IsNullOrEmpty(hint);
+    }
+
+    /// <summary>
+    ///  Adds a button that always shows at the header's end.
+    /// </summary>
+    /// <param name="icon">Its Codicon.</param>
+    /// <param name="title">What it does.</param>
+    /// <param name="press">What a press does.</param>
+    /// <returns>The button.</returns>
+    internal FlatButton AddButton(string icon, string title, Action press)
+    {
+        _add = HeaderButton(icon, title, _ => press());
+        _actions.Children.Add(_add);
+        PaintActions();
+        return _add;
     }
 
     /// <summary>
@@ -202,10 +255,10 @@ internal sealed class ViewSection : StackPanel
     // as VS Code shows a view's.
     private void PaintActions()
     {
-        bool show = _open && (_header.IsPointerOver || _header.IsKeyboardFocusWithin);
+        bool show = _add is not null || (_open && (_header.IsPointerOver || _header.IsKeyboardFocusWithin));
         _actions.Opacity = show ? 1 : 0;
         _actions.IsHitTestVisible = show;
-        _header.BorderThickness = _header.IsKeyboardFocusWithin ? new Thickness(1) : new Thickness(0);
+        _header.BorderThickness = _outlined ? new Thickness(1) : new Thickness(0);
     }
 
     private static FlatButton HeaderButton(string icon, string title, Action<FlatButton> press)

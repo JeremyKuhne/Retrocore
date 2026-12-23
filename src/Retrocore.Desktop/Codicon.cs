@@ -26,7 +26,6 @@ internal static class Codicon
         ["arrow-left"] = '\uEA9B',
         ["arrow-right"] = '\uEA9C',
         ["arrow-up"] = '\uEAA1',
-        ["arrow-swap"] = '\uEBCB',
         ["check"] = '\uEAB2',
         ["chevron-down"] = '\uEAB4',
         ["chevron-right"] = '\uEAB6',
@@ -46,6 +45,7 @@ internal static class Codicon
         ["file-binary"] = '\uEAE8',
         ["file"] = '\uEA7B',
         ["file-code"] = '\uEAE9',
+        ["mute"] = '\uEB24',
         ["new-file"] = '\uEA7F',
         ["folder"] = '\uEA83',
         ["files"] = '\uEAF0',
@@ -73,6 +73,7 @@ internal static class Codicon
         ["trash"] = '\uEA81',
         ["zoom-in"] = '\uEB81',
         ["zoom-out"] = '\uEB82',
+        ["unmute"] = '\uEB75',
         ["unlock"] = '\uEB74',
         ["vm"] = '\uEA7A',
         ["warning"] = '\uEA6C',
@@ -98,6 +99,9 @@ internal static class Codicon
         ["cassette"] = "M1.5,3.5 H14.5 A1,1 0 0 1 15.5,4.5 V11.5 A1,1 0 0 1 14.5,12.5 H1.5 A1,1 0 0 1 0.5,11.5 V4.5 A1,1 0 0 1 1.5,3.5 Z "
             + "M3,7.25 A1.75,1.75 0 1 0 6.5,7.25 A1.75,1.75 0 1 0 3,7.25 Z M9.5,7.25 A1.75,1.75 0 1 0 13,7.25 A1.75,1.75 0 1 0 9.5,7.25 Z "
             + "M4.75,9 H11.25 M3,12.5 L4,10.75 H12 L13,12.5",
+
+        // The shell with its label, and the edge connector's contacts.
+        ["cartridge"] = "M2.5,1.5 H13.5 V11.5 H11.5 V14.5 H4.5 V11.5 H2.5 Z M4.5,4.5 H11.5 V8.5 H4.5 Z M6.5,12.5 V14.5 M9.5,12.5 V14.5",
 
         // A keyboard with fewer and larger keys than the Codicon's, which blur in the status bar.
         ["keyboard"] = "M3,3.5 H13 A1.5,1.5 0 0 1 14.5,5 V11 A1.5,1.5 0 0 1 13,12.5 H3 A1.5,1.5 0 0 1 1.5,11 V5 A1.5,1.5 0 0 1 3,3.5 Z "

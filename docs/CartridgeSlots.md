@@ -28,7 +28,8 @@ or compute hashes. `IDevice.Media` reports the mount's label and format with `Wr
 `Changed: false`.
 
 The CoCo, Dragon, ColecoVision and Atari ST wire this contract through the hosts, DAP, Desktop's Machine pane and VS
-Code's Drives view. `retro/devices` gives `mountGeneration` even for an empty slot; a mounted cartridge
+Code's Drives view. Desktop's pane offers the change only while the machine is off, as the real cartridges were changed.
+`retro/devices` gives `mountGeneration` even for an empty slot; a mounted cartridge
 also gives `media.generation`.
 `retro/device` accepts `generation` (or `mountGeneration`) for insert and eject and refuses a stale mount before the
 machine acts. It returns `resetRequired` when a completed change still needs reset, and `resetOnChange` says whether a

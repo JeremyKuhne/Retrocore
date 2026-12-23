@@ -58,23 +58,20 @@ closing or dragging it never moves or resizes the machine's picture.
 
 ```text
 ┌───┬───────────────────────────────┬───────────────────────────────────────────────────────┐
-│ 🖥 │ MACHINE                     ⇄ │                                                       │
-│   │ ▾ 🖥 Apple IIe   Enhanced · run│                                                       │
-│ ⚙ │   ▸ Settings                  │                                                       │
-│   │   ▸ Slot 6  Disk II · 2 drives│                    machine's screen                   │
-│   │ DRIVES                        │                                                       │
-│   │ ▾ Slot 6 · Disk II            │                                                       │
-│   │     ▣🔒 Drive 1  dos33.dsk     │                                                       │
-│   │     ▫  Drive 2  empty          │                                                       │
-│   │ DISPLAY AND SOUND             │                                                       │
-│   │   Speed        1×           ▾ │                                                       │
-│   │   Sound        Speaker      ▾ │                                                       │
-│   │   Volume       ───●──         │                                                       │
-│   │   Scale        Sharp        ▾ │                                                       │
-│   │   Screen       Color        ▾ │                                                       │
-│   │   Fast disk    ☑              │                                                       │
+│ 🖥 │Apple IIe      (stop) (restart)│                                                       │
+│   │Enhanced · running      ☆  ... │                                                       │
+│ ⚙ │───────────────────────────────│                                                       │
+│   │DISKS, TAPES AND CARTRIDGES    │                                                       │
+│   │▣ dos33.dsk          eject ... │                    machine's screen                   │
+│   │   Drive 1 · slot 6            │                                                       │
+│   │▫ Empty                      + │                                                       │
+│   │   Drive 2 · slot 6            │                                                       │
+│   │EXPANSIONS                   + │                                                       │
+│   │  Disk II  slot 6         trash│                                                       │
+│   │  Mockingboard  slot 4    trash│                                                       │
+│   │BUILT IN  processor, memory    │                                                       │
 ├───┴───────────────────────────────┴───────────────────────────────────────────────────────┤
-│ ● Apple IIe · running · 1.02 MHz · 60 fps   Drive 1: track 17 reading      [Ctrl] [Reset] │
+│ ● Apple IIe · running · 1.02 MHz · 60 fps   Drive 1: reading       stop  1×  sound  keys │
 └───────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -84,10 +81,10 @@ closing or dragging it never moves or resizes the machine's picture.
   [media window](../DiskImages.md#the-media-window), and a gear at the bottom opens the settings.
 - **The machine's drives** are in the activity bar too, under the files icon and a thin divider: a 5¼-inch floppy (for
   8-inch drives as well), a 3½-inch floppy or a cassette, each over the few characters the machine's commands name the
-  drive by, such as `S6,D1`, or its number, unless it is the only one and has none. A click inserts, as **Insert Media...** does; an image dropped on one goes in
+  drive by, such as `S6,D1`, or its number, unless it is the only one and has none. A click inserts, as **Insert a Disk...** does; an image dropped on one goes in
   that drive, without the question a drop elsewhere on the window asks, and one the drive doesn't take can't be dropped
-  there; a right-click has everything the drive's row in Drives has. An empty drive is fainter than the other icons, and
-  one that reads, writes or seeks has its row's colour. Four show at most, and the rest are in Drives, as hard disks are.
+  there; a right-click has everything the drive's row in the pane has. An empty drive is fainter than the other icons, and
+  one that reads, writes or seeks has its row's colour. Four show at most, and the rest are in the pane, as hard disks are.
   A tape drive shows when the machine has no floppy drive, or while a tape is in it.
 - **The Machine Library** is the view the app opens with. **Open a Disk or Game**, **New Machine** (the machine
   picker, for a new quick start) and **Open Machine File** are at its top, above three sections:
@@ -96,27 +93,30 @@ closing or dragging it never moves or resizes the machine's picture.
   - **Saved**: the machines in the data folder, or, when there is more than one data folder, one group per folder.
 
   A machine that isn't saved (a quick start) has a dot after its name, as an unsaved editor tab does, and a save
-  action for **Save as Machine...**; the Machine view's row shows the same. Choosing a machine in the library shows it,
+  action for **Save as Machine...**; the Machine view has the dot beside the name, and the action in
+  the **...** menu. Choosing a machine in the library shows it,
   off, and switches the pane to the Machine view.
 - **Starting.** Nothing starts by itself. A plain launch opens the library, with the last machine set up behind it,
   off; a machine file or `--machine` opens the Machine view with that machine off. `--start` starts it as well. A
   smoke run or tour starts its machine, as before.
-- **The side pane**'s Machine view has sections that each collapse, as VS Code's views do:
-  - **Machine**: the machine's row with its state, **Switch Machine...**, its settings, and its hardware slot by slot,
-    with cards added and removed as in the extension's Machine view;
-  - **Drives**: each card with drives, and its drives with their media, lock, head and activity, as the extension's
-    Drives view shows them, with the same insert, eject, lock and save actions;
-  - **Display and Sound**: what the display panel offers: speed, sound, volume, scale, screen, fast disk and the beam
-    overlay. **Fast disk** (Fast tape on the machines that load from tape: the Apple-1, the Altair, the CoCo and
-    the TRS-80 Models I and III) runs the machine as fast as it can while a drive's motor turns or the tape plays, then goes
-    back to the chosen speed with its sound, as the panel's does. It is on unless turned off, and kept as
-    `fastDrives` in `settings.json`; the status bar shows "fast disk" while it is running fast.
+- **The side pane**'s Machine view starts with the machine: its icon, name and state, Start or Stop, Restart, the star,
+  and a **...** menu. Below are sections by what they are for, each of which collapses, as VS Code's views do:
+  - **Disks, Tapes and Cartridges**: the drives, recorders and cartridge ports with what is in them, and the same
+    insert, eject, lock and save actions as the extension's Drives view. An empty drive's menu offers what it held last
+    (**Insert game.dsk Again**), remembered by machine and drive in local data's `desktop.json`;
+  - **Expansions**: what was added to the machine: cards, cartridges that add hardware, and devices on its ports. Its
+    **+** asks which device, then where it goes when there is more than one place;
+  - **Built In**: what the machine came with, its settings and its ROMs, closed until it is opened.
+
+  What can change only while the machine is off, such as a cartridge, has the same buttons dimmed while it runs, with a
+  tooltip that says to stop it.
 
   The pane opens over the screen, partly transparent (95% opaque unless changed, so the machine shows faintly
   through it), with a shadow along its edge. It is as wide as its contents need, within the window, so nothing is cut off; dragging its edge
   sets a width of the user's own, and double-clicking the edge fits it to its contents again.
 - **The status bar** runs the whole width: the machine and its state, its speed and frame rate, the busy drive, and
-  on the right only what shows a setting or opens a window: the zoom, the keyboard joystick, the 128's display and
+  on the right buttons to start, stop and restart it, its speed, sound (with mute) and display, each opening a small panel,
+  and what shows a setting or opens a window: the zoom, the keyboard joystick, the 128's display and
   locking keys, and an Altair's or IMSAI's front panel. The keyboard icon opens the machine's keys over the bar: what
   the person's keyboard does in it, a key to a line, and buttons for the keys a PC's keyboard lacks, such as the 64's
   Restore, and for reset. A click elsewhere or Esc closes it.
@@ -258,10 +258,10 @@ VS Code's default where the theme leaves one out), with VS Code's Codicon font (
 - **The icons**: the program, its title bar and its taskbar button have an old monitor with lines of text
   (`Assets/app.ico`, which `tools/New-DesktopIcon.ps1` draws on whole pixels at each size, so that it is sharp). The
   media window's title bar has the files icon of the button that opens it, in the theme's color (`TitleIcon`).
-- **The sections**: headers in capitals with their actions on hover, an ellipsis menu, a count badge (the Drives
+- **The sections**: headers in capitals with their actions on hover, an ellipsis menu, a count badge (the disks'
   section counts disks changed and not saved, as the extension's badge does) and a message line (what of the saved
-  cards and media could not be put back). The pane has VS Code's 35 pixel title, RETROCORE or SETTINGS.
-- **The machine picker** (`MachinePicker`), which New Machine, Switch Machine and Start Machine share in place of the
+  cards and media could not be put back). The library and the settings have VS Code's 35 pixel title.
+- **The machine picker** (`MachinePicker`), which New Machine and Start Machine share in place of the
   extension's quick pick, as the catalog outgrew one list: the makers on the left, with **Recent** (the machine shown
   and the recent quick starts') first, and the chosen maker's machines on the right, each with its processor and
   memory. It opens on Recent once that has two machines, and until then on the shown machine's maker. The versions of
@@ -271,26 +271,26 @@ VS Code's default where the theme leaves one out), with VS Code's Codicon font (
   one maker to the next, and Tab and Page Up and Page Down go by maker; in what a search found, the arrows and page
   keys go by rows. Left and Right choose a version. `MachineDirectory` has the makers, summaries and nicknames, and a
   test checks that it has every machine of the catalog.
-- **VS Code's own widgets**: the quick pick (a setting's values, Add Card), the modal dialog (Save over
-  an image, Remove Card with disks in it, Reset Saved Machine), and error and information notifications at the bottom
+- **VS Code's own widgets**: the quick pick (a setting's values, and cards, until 2026-12-23), the modal dialog (Save over
+  an image, Remove with disks in the drives, Reset Saved Machine), and error and information notifications at the bottom
   right.
 
 What the extension's views and panel do, the desktop app does, with the extension's words, icons and tooltips:
 
 | Extension | Retrocore Desktop |
 | --- | --- |
-| The Machine view: the machine with its model and state, its settings, its hardware slot by slot, the BASIC program's summary, and Switch to Another Machine while off | The same rows, from the same `HardwareRow`s and catalog; the machine's icon is the extension's, lit while it runs |
-| Switch Machine, the off machine's settings (changed while off, keeping the cards and media added, as `changesFrom` does), Start This Machine, Start Machine, Reset Saved Machine | The same, with the catalog ported from `machines.ts`; the machine starts and stops in the window, Restart and Stop being the machine row's actions while it runs (the debug toolbar's in VS Code); Start Machine starts it with a disk, a tape, a cartridge or an executable ([phase 3](#phase-3-machine-files-and-media)) |
-| Add Card and Remove Card, a card's switches as check boxes | The same, through `HardwareAction`, with the cards `hardware.ts` offers |
+| The Machine view: the machine with its model and state, its settings, its hardware slot by slot, the BASIC program's summary, and Switch to Another Machine while off | The same rows but the last, from the same `HardwareRow`s and catalog; the machine's icon is the extension's, lit while it runs |
+| Switch Machine, the off machine's settings (changed while off, keeping the cards and media added, as `changesFrom` does), Start This Machine, Start Machine, Reset Saved Machine | The same, but for Switch Machine, whose place the Machine Library takes, with the catalog ported from `machines.ts`; the machine starts, stops and restarts from the buttons beside its name and in the status bar (the debug toolbar's in VS Code); Start Machine starts it with a disk, a tape, a cartridge or an executable ([phase 3](#phase-3-machine-files-and-media)) |
+| Add Card and Remove Card, a card's switches as check boxes | **Add an Expansion** and Remove, through `HardwareAction`, with the cards `hardware.ts` offers and the machine's settings that add hardware |
 | The Drives view: controllers, drives with their summary, details and activity colours, Insert Media, Record to, Eject, Write Protect, Allow Writes, Save to Its Image, Save Disk As, Revert to Image, the **Ejected** rows (Save, Save Disk As, Insert Again, Discard), and Undo after a discard, a revert or Insert Again; while the machine is off, a revert of a changed disk or an ejected disk's discard asks first, as nothing keeps a history version then | The same, through `DeviceAction`, with the system's file pickers; the extension's save questions (Replace where the extension says Overwrite for an image changed after its disk was read), Save As... first for an image changed on disk; Save As titles say a file replaced is kept as a backup |
 | The saved machine, restored when it starts again | Kept in its machine file's `state`, as the debug host keeps it, the app's own machines being recent quick starts ([phase 3](#phase-3-machine-files-and-media)); a recording is a changed tape, which switching and resetting the saved machine ask about as they do a changed disk; the Model 100's RAM image is written when it stops or the app closes, and at the journal's checkpoints once it has changed, as a debug session's is |
 | The recovery journal: checkpoints, the stop notice, a crash offered as the app starts, and the off machine's kept disks | The same journal, named by the machine file's id: changed disks and tapes are kept as the machine runs, stops and the app closes, and are back in their drives, changed, the next time; Stop, Restart and closing ask only about a disk the journal cannot keep; a run that did not end cleanly is offered as the app starts, the machine waiting off, with **Recover**, **Review** and **Discard**; a drive's row says `kept from the last run` and how its disk is kept, and is marked `⚠ recovery behind` when its journal cannot keep up; showing another machine sets the one kept aside with its journal (local data's `desktop.json`), offered as the app starts with **Show It** and **Discard** until the person decides ([the media plan](MediaPersistence.md#phases)) |
 | The panel's keys: Ctrl (latched), Ctrl-C, Ctrl-Reset, Esc, Open and Closed (or Solid) Apple, the II's game-port buttons, Break, Clear, Hold, F1, F2, Reset, Clear Screen | The person's own keys, by machine, listed in the panel the status bar's keyboard icon opens; those a PC's keyboard lacks, and reset, are buttons there. Ctrl and the Apple keys are held rather than latched |
 | Ctrl+F12 or Ctrl+Break to reset, the Alt keys for the Apple keys, Shift+Insert and right-click to paste (at the machine's typing pace) | The same on the screen, but the right button over a running Alto's or Atari ST's picture is its mouse's |
 | The mouse card: a click captures the pointer, Esc lets it go | The pointer over the picture is the mouse, mapped onto the bounds the program set: no capture, no Esc, and no platform calls |
-| A session that ended: its last picture dimmed, with Restart and Start Machine | An off machine's last picture dimmed over black, with Start This Machine and Switch Machine |
+| A session that ended: its last picture dimmed, with Restart and Start Machine | An off machine's last picture dimmed over black, with Start This Machine and Machine Library |
 
-`--tour folder` walks the window through these (running, a row selected, off, Switch Machine with a search, a setting, a card
+`--tour folder` walks the window through these (running, a row selected, off, New Machine with a search, a setting, a card
 added, a dialog, a notification, the light theme, the settings, a TRS-80 and a crashed 64) and saves a picture of the window at
 each, so the look can be checked without a person at the keyboard; `--tour-disk image` adds a disk inserted, booted
 from and stopped. On the TRS-80 it checks the printer's file lifecycle as Send to File... drives it: Level II's
@@ -300,7 +300,7 @@ says the bytes held for no file in a notification. It opens a `.d64` it makes as
 that a 64 loads and runs its program, that the program's crash is explained, and that Restart as PAL loads it again. A
 failed check ends the tour with exit code 1. `--media-tour folder`
 walks the [media window](../DiskImages.md#the-media-window) the same way. The smoke run also
-lists the Machine and Drives sections' rows.
+lists the rows of the Machine view's sections.
 
 Not yet here, each needing more than these views:
 
@@ -326,7 +326,7 @@ settings' machines are not carried over ([decided 2026-12-14](MachineFiles.md#de
 
 **Machine files, built 2026-12-15.** The app opens and writes machine files as machine files'
 [sixth phase](MachineFiles.md#phases) describes it: the file it is given (the file association's open command), else
-the one it showed last, set up through `MachineFileStart` with its recovery journal; Start Machine, Switch Machine and
+the one it showed last, set up through `MachineFileStart` with its recovery journal; Start Machine, New Machine and
 `--machine` make recent quick starts; machines left with kept media are set aside (local data's `desktop.json`); the
 pane's **Machines** section, with stars, **Show This
 Machine**, **Open Machine File...** and **Save as Machine...**, the star also on the machine's row; the media history's
@@ -372,6 +372,11 @@ It Again**.
 **Sound, 2026-12-22.** Display and Sound's **Sound** and the machine's Sound setting are one, kept in the machine's file;
 a machine without that setting, such as the Altair, keeps its sound while the app is open.
 A Mockingboard added while the sound is on is heard at once.
+
+**The machine tab by use, 2026-12-23.** The Machine, Drives and Display and Sound sections became the machine's header
+and **Disks, Tapes and Cartridges**, **Expansions** and **Built In**, and what Display and Sound held went to the status
+bar, with buttons to start, stop and restart the machine and to mute it. Switch Machine is gone, as the Machine Library
+picks another machine.
 
 **Starting a machine with media, built 2026-12-05.** Start Machine asks, after the machine, what to start it with, as
 the extension's second quick pick does: **Just the machine**, then **An executable**, **A cartridge**, **A disk image**

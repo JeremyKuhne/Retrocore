@@ -135,7 +135,12 @@ internal sealed partial class MachinePane
                 {
                     Label = $"Insert in {drive.Info.Name}",
                     Description = drive.Media is { } medium ? $"replaces {Path.GetFileName(medium.Label)}" : "empty",
-                    Detail = drive.Kind == DeviceKind.Cartridge ? null : $"Stays in {host.Name}; nothing is started or reset",
+                    Detail = drive.Kind switch
+                    {
+                        DeviceKind.Cartridge or DeviceKind.BlockStorage when host.Running => $"Stop the {host.Name} first",
+                        DeviceKind.Cartridge => null,
+                        _ => $"Stays in {host.Name}; nothing is started or reset",
+                    },
                     Value = new(drive, Start: null),
                 })
         ];

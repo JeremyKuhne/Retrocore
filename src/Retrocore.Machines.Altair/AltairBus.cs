@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Cpu;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.S100;
 
 namespace Retrocore.Machines.Altair;
 
@@ -21,7 +21,7 @@ namespace Retrocore.Machines.Altair;
 ///   front panel's high 8 switches.
 ///  </para>
 /// </remarks>
-public sealed class AltairBus : IBus<ushort, byte>, IPortBus<ushort, byte>
+public sealed class AltairBus : IS100Bus
 {
     /// <summary>
     ///  The 88-2SIO's first port, as its address jumpers come.
@@ -98,7 +98,7 @@ public sealed class AltairBus : IBus<ushort, byte>, IPortBus<ushort, byte>
             Cassette = new(Acr);
         }
 
-        FrontPanel = new(this) { Switches = configuration.Switches };
+        FrontPanel.Switches = configuration.Switches;
     }
 
     /// <summary>
@@ -142,9 +142,9 @@ public sealed class AltairBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public AltairTerminal Terminal { get; }
 
     /// <summary>
-    ///  Gets the front panel.
+    ///  Gets the front panel. The CPU runs at power-on, though a real panel's RUN/STOP flip-flop comes up either way.
     /// </summary>
-    public AltairFrontPanel FrontPanel { get; }
+    public S100FrontPanel FrontPanel { get; } = new(running: true);
 
     /// <summary>
     ///  Gets whether a serial board requests an interrupt on the bus's INT line.
@@ -152,7 +152,16 @@ public sealed class AltairBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public bool Interrupt => SerialA.Interrupt || SerialB.Interrupt || Sio?.Interrupt == true || Acr?.Interrupt == true;
 
     /// <inheritdoc/>
-    public byte Read(ushort address)
+    public byte Read(ushort address) => FrontPanel.DrivesData ? FrontPanel.DataOut : Peek(address);
+
+    /// <inheritdoc/>
+    public void Write(ushort address, byte value)
+    {
+        if (Area(address) == AltairMemoryArea.Ram) { _memory[address] = value; }
+    }
+
+    /// <inheritdoc/>
+    public byte Peek(ushort address)
     {
         if (_dbl is not null && address >= DblAddress) { return _dbl[address - DblAddress]; }
         if (_mbl is not null && address is >= MblAddress and < MblAddress + AltairRoms.PromSize)
@@ -162,19 +171,6 @@ public sealed class AltairBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
         return address < _ramSize ? _memory[address] : (byte)0xFF;
     }
-
-    /// <inheritdoc/>
-    public void Write(ushort address, byte value)
-    {
-        if (Area(address) == AltairMemoryArea.Ram) { _memory[address] = value; }
-    }
-
-    /// <summary>
-    ///  Reads memory without side effects.
-    /// </summary>
-    /// <param name="address">The address.</param>
-    /// <returns>The value.</returns>
-    public byte Peek(ushort address) => Read(address);
 
     /// <summary>
     ///  Gets what backs an address.
@@ -196,6 +192,8 @@ public sealed class AltairBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <inheritdoc/>
     public byte In(ushort port)
     {
+        if (FrontPanel.DrivesData) { return FrontPanel.DataOut; }
+
         // The 8080 puts the port on both halves of the address bus; the boards decode the low half.
         byte number = (byte)port;
         if (Board(number) is { } board) { return board.Read(number & 1); }
@@ -204,7 +202,7 @@ public sealed class AltairBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         {
             SerialPort or SerialPort + 1 => SerialA.Read(number & 1),
             SerialPort + 2 or SerialPort + 3 => SerialB.Read(number & 1),
-            SenseSwitchPort => FrontPanel.SenseSwitches,
+            SenseSwitchPort => FrontPanel.HighSwitches,
             _ => 0xFF
         };
     }
@@ -238,11 +236,7 @@ public sealed class AltairBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         }
     }
 
-    /// <summary>
-    ///  Reads a port without side effects, as the debugger shows it.
-    /// </summary>
-    /// <param name="port">The port.</param>
-    /// <returns>The value an <c>IN</c> would read.</returns>
+    /// <inheritdoc/>
     public byte PeekPort(byte port)
     {
         if (Board(port) is { } board) { return board.Peek(port & 1); }
@@ -251,7 +245,7 @@ public sealed class AltairBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         {
             SerialPort or SerialPort + 1 => SerialA.Peek(port & 1),
             SerialPort + 2 or SerialPort + 3 => SerialB.Peek(port & 1),
-            SenseSwitchPort => FrontPanel.SenseSwitches,
+            SenseSwitchPort => FrontPanel.HighSwitches,
             _ => 0xFF
         };
     }
@@ -282,6 +276,7 @@ public sealed class AltairBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Acr?.Reset();
         Terminal.Reset();
         Disk?.Reset();
+        FrontPanel.Reset(stops: false);
     }
 
     // The 88-SIO or 88-ACR that answers a port, if either does.

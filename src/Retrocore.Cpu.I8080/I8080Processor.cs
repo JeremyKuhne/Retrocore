@@ -195,6 +195,51 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
     public bool IsHeld => _state.Activity == StalledActivity;
 
     /// <summary>
+    ///  Gets whether a bus cycle has put its address out and next samples READY.
+    /// </summary>
+    public bool IsAddressOut =>
+        _state.T == 1 && _state.Cycle is not (I8080MachineCycle.None or I8080MachineCycle.Internal);
+
+    /// <summary>
+    ///  Gets the address the last state had on the bus.
+    /// </summary>
+    public ushort AddressBus => _state.Bus;
+
+    /// <summary>
+    ///  Gets the value the CPU is writing in a write or output cycle, or the last one it moved.
+    /// </summary>
+    public byte DataLatch => _state.Value;
+
+    /// <summary>
+    ///  Gets the status byte the 8080 puts on its data bus at the start of the machine cycle in progress: bit 0
+    ///  interrupt acknowledge, 1 not writing (WO), 2 stack, 3 halt acknowledge, 4 output, 5 opcode fetch (M1), 6
+    ///  input, 7 memory read. Halted, it is $8A. Otherwise it is 0 between machine cycles and in internal ones.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   From the status chart of Intel's <i>8080 Microcomputer Systems User's Manual</i> (98-153B, p. 2-6).
+    ///  </para>
+    /// </remarks>
+    public byte CycleStatus => _state.Cycle switch
+    {
+        _ when _state.Halted => 0x8A,
+        I8080MachineCycle.Fetch => 0xA2,
+        I8080MachineCycle.Acknowledge => (byte)(_state.EndedHalt ? 0x2B : 0x23),
+        I8080MachineCycle.Read => (byte)(ReadsStack ? 0x86 : 0x82),
+        I8080MachineCycle.Write => (byte)(WritesStack ? 0x04 : 0x00),
+        I8080MachineCycle.InputRead => 0x42,
+        I8080MachineCycle.OutputWrite => 0x10,
+        _ => 0
+    };
+
+    private bool ReadsStack =>
+        _state.Operation is I8080Operation.Return or I8080Operation.Pop or I8080Operation.ExchangeStack;
+
+    private bool WritesStack =>
+        _state.Operation is
+            I8080Operation.Call or I8080Operation.Restart or I8080Operation.Push or I8080Operation.ExchangeStack;
+
+    /// <summary>
     ///  Gets INTE (the 8085's IE): whether maskable interrupts are taken, without copying <see cref="Registers"/>.
     /// </summary>
     public bool InterruptEnable => _state.Registers.InterruptEnable;
@@ -421,6 +466,7 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
     private void AcceptInterrupt()
     {
         ref I8080Registers r = ref _state.Registers;
+        _state.EndedHalt = _state.Halted;
         _state.Halted = false;
         _state.Status = ProcessorExecutionStatus.Running;
         _state.T = 0;

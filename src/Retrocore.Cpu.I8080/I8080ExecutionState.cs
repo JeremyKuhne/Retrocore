@@ -65,6 +65,11 @@ internal struct I8080ExecutionState
     internal bool Halted;
 
     /// <summary>
+    ///  Whether the last interrupt taken ended a halt, which its acknowledge's status shows.
+    /// </summary>
+    internal bool EndedHalt;
+
+    /// <summary>
     ///  The execution status.
     /// </summary>
     internal ProcessorExecutionStatus Status;

@@ -140,6 +140,13 @@ internal static class MachineCatalog
         new("Two drives", 2, "Each for a T-80 or T-300 pack"),
     ], 0);
 
+    // The Alto's laser printer, with the Orbit that drives it.
+    private static readonly MachineChoice s_altoPrinter = new("doverPrinter", "Printer",
+    [
+        new("None", Value: false, "No Orbit and no printer"),
+        new("Dover", Value: true, "The Orbit and a Dover laser printer, whose pages go into a PDF file"),
+    ], Default: false);
+
     // The ColecoVision's video standard, which picks the video chip and OS7, and its sound.
     private static readonly MachineChoice s_colecoVideo = new("video", "Video",
     [
@@ -767,7 +774,7 @@ internal static class MachineCatalog
             Options(("machine", "adam")), [s_adamExpander, s_adamSound]),
         new("alto", "Xerox Alto II",
             "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and Diablo disk drives",
-            Options(("machine", "alto")), [s_altoDrives, s_altoTridents, s_altoControlStore, s_altoEthernet]),
+            Options(("machine", "alto")), [s_altoDrives, s_altoTridents, s_altoControlStore, s_altoEthernet, s_altoPrinter]),
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
             Options(("machine", "ti99-4a")),

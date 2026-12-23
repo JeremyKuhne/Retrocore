@@ -23,8 +23,9 @@ internal sealed partial class AltoDebugTarget
     ///  RAM, or <c>3kRam</c>, ROM0 and 3K of RAM; <c>ethernet</c>, the Ethernet board and what its cable reaches:
     ///  <c>none</c>, no board, which is the default, <c>computer</c>, the Altos on this computer that
     ///  say the same, or <c>network</c>, those on the local network that do; <c>hostAddress</c>, the board's address, 1 to 254, or a
-    ///  random one without it; <c>hardDisks</c>, Trident pack images (<c>.dsk80</c> or <c>.dsk300</c>) by drive number; and
-    ///  <c>tridentDrives</c>, the Trident drives, 0 to 8, or as many as <c>hardDisks</c> has without it.
+    ///  random one without it; <c>hardDisks</c>, Trident pack images (<c>.dsk80</c> or <c>.dsk300</c>) by drive number;
+    ///  <c>tridentDrives</c>, the Trident drives, 0 to 8, or as many as <c>hardDisks</c> has without it; and
+    ///  <c>doverPrinter</c>, whether the machine has the Orbit with a Dover laser printer, which it doesn't without it.
     /// </param>
     /// <param name="connects">
     ///  Whether the Ethernet's cable is connected; a machine that is off doesn't open the network.
@@ -51,7 +52,8 @@ internal sealed partial class AltoDebugTarget
             diskModel: DiskModel(args),
             controlStore: ControlStore(args),
             hostAddress: network is null ? null : HostAddress(args),
-            tridentDrives: tridentDrives);
+            tridentDrives: tridentDrives,
+            doverPrinter: args.Bool("doverPrinter") ?? false);
 
         if (disks.Length > machine.Disk.Drives.Length)
         {

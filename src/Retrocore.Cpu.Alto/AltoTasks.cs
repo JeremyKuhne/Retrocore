@@ -21,6 +21,12 @@ public static class AltoTasks
     public const int Emulator = 0;
 
     /// <summary>
+    ///  The Orbit, the image generator for laser printers (Sproull, <i>Programmer's Guide to Orbit, the ROS Adapter, and
+    ///  the Dover Printer</i>, section 1.9).
+    /// </summary>
+    public const int Orbit = 1;
+
+    /// <summary>
     ///  The Trident controller's output task (Bates, <i>Trident disk for the Alto</i>, section 7).
     /// </summary>
     public const int TridentOutput = 3;

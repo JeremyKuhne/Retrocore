@@ -439,6 +439,16 @@ const altoControlStore: MachineChoice = {
     default: "2kRom"
 };
 
+const altoPrinter: MachineChoice = {
+    option: "doverPrinter",
+    label: "Printer",
+    values: [
+        { label: "None", detail: "No Orbit and no printer", value: false },
+        { label: "Dover", detail: "The Orbit and a Dover laser printer, whose pages go into a PDF file", value: true }
+    ],
+    default: false
+};
+
 const altoEthernet: MachineChoice = {
     option: "ethernet",
     label: "Ethernet",
@@ -2121,7 +2131,7 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         programs: false,
-        choices: [altoDrives, altoTridents, altoControlStore, altoEthernet]
+        choices: [altoDrives, altoTridents, altoControlStore, altoEthernet, altoPrinter]
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
     // cache's ti99-roms/extract), else the SDK's build of them. A cartridge, a standard, paged or Mini Memory .rpk or a

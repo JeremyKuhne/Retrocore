@@ -29,8 +29,10 @@ namespace Retrocore.Cpu.Alto;
 ///   flip-flop that each toggles and that MAR's low bit is XORed with (the memory address board's <c>AIM.SIL-7</c>,
 ///   217173G, a2b). So section 2.3's double-word store/fetch stores at the address and fetches from the address XOR 1.
 ///   True memory is read when MAR is loaded, so a double-word exchange returns
-///   the old contents; the I/O page is read at the fetch. A store before cycle 3, which the manual forbids, is
-///   suspended here.
+///   the old contents; the I/O page is read at the fetch. The manual forbids two stores more: one before cycle 3, which
+///   is suspended here, and one after cycle 4, which is too late for the pulse that writes the memory (WRITE, on the
+///   same sheet, comes in cycle 5) and changes nothing there. Xerox's print server, Spruce, has microcode that stores
+///   in cycle 8 of a fetch. That the I/O page's registers still take a late store is a choice made here.
 ///  </para>
 ///  <para>
 ///   Not modelled yet: the clock stop of <c>RDRAM</c> and <c>WRTRAM</c> (8.8), parity, and the Alto I's timing.
@@ -56,6 +58,7 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
 
     private const int NextMask = BankSize - 1;
     private const int MemoryIdle = 0xFF;
+    private const int LastStoreCycle = 4;
     private const int RefreshRSelect = 0x1F;
 
     private readonly AltoControlStoreConfiguration _configuration;
@@ -641,7 +644,7 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
         {
             StartMemoryReference(task, alu, f2 == AltoFunction2.StoreMemoryData, rSelect == RefreshRSelect);
         }
-        else if (storesMd)
+        else if (storesMd && (_memoryCycle <= LastStoreCycle || _mar >= IoPage))
         {
             _host.WriteMemory(_memoryTask, (ushort)(_mar ^ (_otherWord ? 1 : 0)), _memoryExtended, bus);
         }

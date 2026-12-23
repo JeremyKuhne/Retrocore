@@ -152,7 +152,7 @@ public class TextConversionTests
         TextConversion.FromLocal("ProDOS", "a.txt", [0x41, 0xFF]).Should().BeNull();
         TextConversion.FromLocal("ProDOS", "a.bas", [0x41, 0]).Should().BeNull();
         TextConversion.FromLocal("CP/M (SoftCard)", "a.txt", [0x41, 0x1A]).Should().BeNull();
-        TextConversion.FromLocal("Acorn DFS", "a.txt", [0x41]).Should().BeNull();
+        TextConversion.FromLocal("Macintosh HFS", "a.txt", [0x41]).Should().BeNull();
     }
 
     /// <summary>

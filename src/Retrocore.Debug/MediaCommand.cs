@@ -420,6 +420,13 @@ internal static class MediaCommand
                 options = options with { Type = options.Type ?? kind };
             }
 
+            if (!text && FilePreview.IsAcorn(volume.FileSystem) && VolumeImport.Description(file) is { } description)
+            {
+                (own, MediaFileOptions described) = HostFile.ParseInf(description);
+                if (!given) { name = own; }
+                options = new(options.Type, options.Address ?? described.Address, described.ExecutionAddress, described.Locked);
+            }
+
             if (text)
             {
                 ConvertedFile converted = TextConversion.FromLocal(volume.FileSystem, own, contents)

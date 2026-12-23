@@ -128,7 +128,7 @@ public class FileTextTests
         // Records, and what is neither text nor a program.
         Refuses("ProDOS", "TXT", 4, [0x41, 0, 0, 0x41]);
         Refuses("DOS 3.3", "B", code: null, [1, 2, 3, 0]);
-        Refuses("Acorn DFS", "", code: null, "A"u8.ToArray());
+        Refuses("Macintosh HFS", "", code: null, "A"u8.ToArray());
 
         // A file with nothing in it is text only where its type can be text's.
         Refuses("DOS 3.3", "I", code: null, []);

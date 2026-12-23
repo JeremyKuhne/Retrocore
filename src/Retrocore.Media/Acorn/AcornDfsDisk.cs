@@ -30,7 +30,7 @@ namespace Retrocore.Media.Acorn;
 ///   and written back unchanged comes back byte for byte.
 ///  </para>
 /// </remarks>
-public sealed class AcornDfsDisk
+public sealed partial class AcornDfsDisk
 {
     /// <summary>
     ///  The most files a catalogue holds.
@@ -250,8 +250,22 @@ public sealed class AcornDfsDisk
     {
         ArgumentNullException.ThrowIfNull(file);
         file.Validate();
+        return Store(file, IndexOf(file.Directory, file.Name));
+    }
 
-        int existing = IndexOf(file.Directory, file.Name);
+    /// <summary>
+    ///  Adds a file as <see cref="Add"/> does, in place of an entry.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <param name="existing">The place in <see cref="Entries"/> of the one that it replaces, or -1 for none.</param>
+    /// <returns>The new entry.</returns>
+    /// <exception cref="ArgumentException">The file is not one a DFS keeps.</exception>
+    /// <exception cref="InvalidOperationException">The file it replaces is locked, or the disk has no room.</exception>
+    internal AcornDfsEntry Store(AcornDfsFile file, int existing)
+    {
+        // A name that is there already can be one that is not taken from here, as with a space in it.
+        bool named = existing >= 0 && _entries[existing].File.FullName == file.FullName;
+        (named ? file with { Directory = '$', Name = "A" } : file).Validate();
         if (existing >= 0 && _entries[existing].File.Locked)
         {
             throw new InvalidOperationException($"{_entries[existing].File.FullName} is locked.");
@@ -271,10 +285,16 @@ public sealed class AcornDfsDisk
         {
             int start = slot == others.Count
                 ? FirstFileSector
-                : others[slot].StartSector + SectorsFor(others[slot].File.Data.Length);
+                : EndOf(others[slot]);
 
             int limit = slot == 0 ? Sectors : others[slot - 1].StartSector;
             if (limit - start < needed) { continue; }
+
+            // A damaged catalogue can have files out of order, or over one another.
+            if (others.Exists(other => other.StartSector < start + needed && start < EndOf(other)))
+            {
+                continue;
+            }
 
             AcornDfsEntry entry = new(file with { Data = [.. file.Data] }, start);
             if (existing >= 0) { DeleteEntry(existing); }
@@ -398,6 +418,9 @@ public sealed class AcornDfsDisk
     // Rounds a size in bytes up to whole tracks: a disk of 400 sectors is 40 tracks.
     private static int RoundToTrack(int bytes) => (bytes + TrackSize - 1) / TrackSize * TrackSize;
 
+    // The sector after an entry's last.
+    private static int EndOf(AcornDfsEntry entry) => entry.StartSector + SectorsFor(entry.File.Data.Length);
+
     private static int SectorsFor(int length) => (length + SectorSize - 1) / SectorSize;
 
     // The title's first eight characters begin sector 0, the last four sector 1.
@@ -443,14 +466,8 @@ public sealed class AcornDfsDisk
         _entries.Insert(index, entry);
 
         AcornDfsFile file = entry.File;
-        int names = 8 + from;
-        int info = SectorSize + names;
-        for (int at = 0; at < AcornDfsFile.MaximumNameLength; at++)
-        {
-            _image[names + at] = at < file.Name.Length ? (byte)file.Name[at] : (byte)' ';
-        }
-
-        _image[names + 7] = (byte)(file.Directory | (file.Locked ? 0x80 : 0));
+        int info = SectorSize + Names + from;
+        WriteName(index, file);
         int length = file.Data.Length;
         _image[info] = (byte)file.LoadAddress;
         _image[info + 1] = (byte)(file.LoadAddress >> 8);

@@ -62,7 +62,7 @@ internal sealed class FileText
         if (FilePreview.Program(fileSystem, file, contents) is { } program)
         {
             _dialect = program.Dialect;
-            Text = program.ToText();
+            Text = FilePreview.Listing(fileSystem, program);
             int previous = -1;
             foreach ((string listed, BasicLine line) in Text.Split('\n').Zip(program.Lines))
             {
@@ -86,7 +86,7 @@ internal sealed class FileText
         // An empty file is text where its type says so, or where files have no types.
         bool isText = contents.Length != 0
             ? FilePreview.IsPlainText(fileSystem, file, contents)
-            : FilePreview.IsText(fileSystem, file) ?? _family is TextFamily.Cpm or TextFamily.Ldos or TextFamily.Trsdos6 or TextFamily.Alto or TextFamily.Gemdos;
+            : FilePreview.IsText(fileSystem, file) ?? _family is TextFamily.Cpm or TextFamily.Ldos or TextFamily.Trsdos6 or TextFamily.Alto or TextFamily.Acorn or TextFamily.Gemdos;
 
         if (!isText)
         {
@@ -230,6 +230,10 @@ internal sealed class FileText
                 {
                     bytes.Add(petscii);
                 }
+                else if (_family == TextFamily.Acorn && character == FilePreview.Pound)
+                {
+                    bytes.Add((byte)'`');
+                }
                 else if (!commodore && character is '\t' or (>= ' ' and < '\x7F'))
                 {
                     bytes.Add(Stored(character));
@@ -279,7 +283,9 @@ internal sealed class FileText
             typed[index] = same.Number <= dialect.MaximumLineNumber ? $"{same.Number} REM" : "";
         }
 
-        BasicParseResult result = BasicProgram.Parse(string.Join('\n', typed), dialect);
+        text = string.Join('\n', typed);
+        if (_family == TextFamily.Acorn) { text = text.Replace(FilePreview.Pound, '`'); }
+        BasicParseResult result = BasicProgram.Parse(text, dialect);
         problems = result.Diagnostics;
         if (result.Program is not { } parsed) { return null; }
         if (parsed.Dialect.Name != dialect.Name)
@@ -376,7 +382,7 @@ internal sealed class FileText
             bool isPlain = _family != TextFamily.Commodore && character is '\t' or (>= ' ' and < 0x7F);
             if (isPlain && !(character == '\\' && IsEscape(bytes[index..])))
             {
-                text.Append((char)character);
+                text.Append(character == '`' && _family == TextFamily.Acorn ? FilePreview.Pound : (char)character);
             }
             else
             {

@@ -95,6 +95,7 @@ They change the files of these systems, and take `--volume` as `ls` does:
 | TRSDOS 1.3 of the Model III | DMK, JV3, IMD |
 | Color Computer Disk BASIC (RS-DOS) | JVC (`.dsk`), VDK, DMK, IMD |
 | Commodore DOS 2 (1541, 4040) | D64, G64 |
+| Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3 |
 | Altair (8-inch) CP/M | Raw sectors |
 | Kaypro II and 4 CP/M | Raw sectors, DMK, IMD |
 | 8-inch CP/M in IBM's 3740 format, such as the IMSAI's | Raw sectors, DMK, IMD |
@@ -143,6 +144,16 @@ file.
   first two bytes of its contents. A file has at least a byte. A relative (`REL`) file is renamed, locked and deleted,
   but not replaced, and one that GEOS gave an icon is only renamed and locked. The parts of GEOS's larger files are not
   followed, so the map shows them in use by no file.
+- On an Acorn disk a name is up to 7 characters, but none of `. : " # *` and no space, with its directory and a period
+  before it, as in `B.NOTES`; without them it is in `$`. In the window, a name that does not fit loses its extension
+  first. There are no types. The address and the execution address, which is the same unless something says otherwise,
+  are up to `$2FFFF`, or `$FF0000` to `$FFFFFF` for the BBC Micro's own memory beside a second processor's. A file with
+  an `.inf` file beside it, as [copies](#copies) have, takes its name, addresses and lock from that. In the window, an
+  `.inf` file picked with its file is not copied itself. A file goes in the first gap that holds it, as `SAVE` puts one,
+  so a disk can have more room than any one file can take; the machine's own `*COMPACT` makes the gaps one. An image
+  that leaves off the empty sectors at its end still does. One that cuts a file short is not made longer until that file
+  is replaced or deleted. A disk with the second catalogue of Watford's DFS, which gives 62 files, is not changed, nor
+  are that catalogue's files listed.
 - On an Alto pack a name is up to 38 letters, digits and `+ - . ! $`, without the period that ends every name on the
   pack, and there are no types, addresses or locks. A replaced file keeps its place, as programs keep the addresses of
   files as hints, and the pack's boot sector changes with the file it starts, which is not deleted. A new or replaced
@@ -151,10 +162,10 @@ file.
   addresses, and a locked file is a read-only one. `\` divides directories as `/` does. The root directory has a fixed
   number of entries, 112 on a floppy disk. A volume whose two file allocation tables differ, or that
   has sectors the disk lacks, is not changed.
-- A disk whose catalog is damaged is not changed. A change that would write over a sector with a bad checksum on an
-  TRS-80 or RS-DOS disk is refused too. On ProDOS and SOS a damaged file or subdirectory stops every
-  change, since what is free is then not known, but renaming and locking the others. Except on CP/M, whose directory
-  alone says what is free, a sector that a file uses is never given to another, though the disk says that it is free.
+- A disk whose catalog is damaged is not changed. A change that would write over a sector with a bad checksum on a
+  TRS-80, RS-DOS or Acorn disk is refused too. On ProDOS and SOS a damaged file or subdirectory stops every change,
+  since what is free is then not known, but renaming and locking the others. Except on CP/M, whose directory alone says
+  what is free, a sector that a file uses is never given to another, though the disk says that it is free.
 
 ### Tapes
 
@@ -252,6 +263,7 @@ format. `media new` alone lists the kinds:
 | `ldos`, `trsdos6`, `lsdos` | LDOS 5.1, TRSDOS 6.2, LS-DOS 6.3: 40 tracks, one side | DMK, JV3, IMD | 8 characters | |
 | `rsdos` | Color Computer Disk BASIC | DSK, DMK, IMD | | |
 | `commodore` | Commodore 1541 or 4040 | D64, G64 | 16 characters | |
+| `acorn` | Acorn DFS, 80 tracks | SSD, DSD | 12 characters | |
 | `alto` | Xerox Alto, Diablo 31 or 44 | DSK, DSK44 | | |
 | `atarist`, `atarist-360`, `atarist-1440` | Atari ST, 720K, or 360K on one side, or the Mega STE's 1440K | ST, MSA, DMK, IMD | | |
 | `atarist-hd` | Atari ST hard disk, 1024K to 262,144K, with partitions | IMG | | |
@@ -265,10 +277,10 @@ format. `media new` alone lists the kinds:
 - `--system` copies the system from another disk of the same kind, so that the new one starts its machine: the boot
   tracks; on Apple Pascal the `SYSTEM.` files; for ProDOS `PRODOS` and `BASIC.SYSTEM`, or the first other `.SYSTEM` file
   of type `SYS`; and for SOS its kernel, interpreter and driver files. Retrocore has no system of its own to give. LDOS,
-  TRSDOS 6 and LS-DOS disks that start their machine are made with the system's own `BACKUP`, Disk BASIC is in the
-  Color Computer's ROM and TOS in the Atari ST's, a Commodore drive has its own, and an Alto's operating system is
-  installed for its own pack, so another that starts is a copy of the pack. A disk with a damaged sector, or in a format
-  that is only read, such as Teledisk or A2R, is refused.
+  TRSDOS 6 and LS-DOS disks that start their machine are made with the system's own `BACKUP`, Disk BASIC is in the Color
+  Computer's ROM and TOS in the Atari ST's, a Commodore drive and a BBC Micro have their own, and an Alto's operating
+  system is installed for its own pack, so another that starts is a copy of the pack. A disk with a damaged sector, or
+  in a format that is only read, such as Teledisk or A2R, is refused.
 - A new Commodore disk has two letters or digits at random for its ID, by which the drive tells that a disk was
   changed for another.
 - `new` replaces a file only with `--overwrite`, and keeps it as the [backup](Devices.md#saving).
@@ -495,11 +507,12 @@ What deleting leaves differs, so this works on:
   only those of one directory entry are listed, unless what is left makes up just one file.
 
 Other systems' disks are not searched, and some have nothing left to go by: Disk BASIC on a Color Computer clears the
-list of a deleted file's granules, TRSDOS 1.3 clears its whole entry, and Apple Pascal closes up its directory. An empty
-file is not listed. A file can also have a doubt, which is shown with it: another deleted file had some of the same
-sectors, so one was written over the other; a CP/M file may have gone on past what is left, or its entries may be from
-two files with its name; or a file's list of blocks on a large ProDOS volume can be read in two ways, as ProDOS
-exchanges the halves of a deleted file's list and SOS does not. Look at such a file before you rely on it.
+list of a deleted file's granules, TRSDOS 1.3 clears its whole entry, and Apple Pascal and Acorn's DFS close up their
+directories. An empty file is not listed. A file can also have a doubt, which is shown with it: another deleted file had
+some of the same sectors, so one was written over the other; a CP/M file may have gone on past what is left, or its
+entries may be from two files with its name; or a file's list of blocks on a large ProDOS volume can be read in two
+ways, as ProDOS exchanges the halves of a deleted file's list and SOS does not. Look at such a file before you rely on
+it.
 
 ```text
 > retrocore media deleted silentype.dsk
@@ -633,12 +646,13 @@ systems:
 | TRSDOS 6, LS-DOS 6 | ASCII | Text, which its BASIC loads |
 | CP/M | ASCII, `$1A` after its end | MBASIC |
 | Commodore DOS 2 | PETSCII, in a `SEQ` file | Commodore BASIC, or BASIC 7.0 |
+| Acorn DFS | ASCII, with `£` for the grave accent | BBC BASIC |
 | Xerox Alto | ASCII | Text |
 | Atari ST | ASCII, with a carriage return and a line feed after each line | Text |
 | Model 100 tape | ASCII, with a carriage return and a line feed after each line, in a `.DO` file | Model 100 BASIC, in a `.BA` file |
 
 - A listing is in the first BASIC in the table, unless its first line or name, as in `sums.integer.bas`, says another. A
-  program for DOS, ProDOS, SOS or a Commodore loses the `.bas` from its name.
+  program for DOS, ProDOS, SOS, a Commodore or an Acorn loses the `.bas` from its name.
 - A Commodore program is for the 64's address, `$0801`, or the 128's when its dialect is `basic7`. A 64, 128 or VIC-20
   loads it to its own place without the `,1`; a PET does not. Edited in place, a program keeps the address it has.
 - Text for a Commodore has the letters of the character set with small letters when it has any, and otherwise those of

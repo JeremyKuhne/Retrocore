@@ -31,6 +31,11 @@ namespace Retrocore.Hosting;
 public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dialect = null)
 {
     /// <summary>
+    ///  The pound sign, which an Acorn has where ASCII has the grave accent.
+    /// </summary>
+    internal const char Pound = '\u00A3';
+
+    /// <summary>
     ///  Where the characters start that stand for bytes with no character, in Unicode's private use area.
     /// </summary>
     internal const char Odd = '\uE000';
@@ -50,7 +55,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         ArgumentNullException.ThrowIfNull(file);
         if (Program(fileSystem, file, contents) is { } program)
         {
-            return new(FilePreviewKind.Listing, program.ToText(), program.Dialect.DisplayName);
+            return new(FilePreviewKind.Listing, Listing(fileSystem, program), program.Dialect.DisplayName);
         }
 
         return IsPlainText(fileSystem, file, contents)
@@ -105,6 +110,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             }
 
             char? character = commodore ? PetsciiText.Shown(value, cased) : value is >= 0x20 and < 0x7F or (byte)'\t' ? (char)value : null;
+            if (value == '`' && IsAcorn(fileSystem)) { character = Pound; }
             if (controls) { character ??= value < 0x80 && !commodore ? (char)value : (char)(Odd + value); }
             if (character is { } shown)
             {
@@ -196,6 +202,26 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
     /// <returns>Whether it is.</returns>
     internal static bool IsCommodore(string fileSystem) => fileSystem.StartsWith("Commodore", StringComparison.Ordinal);
+
+    /// <summary>
+    ///  Lists a program, with a pound sign where an Acorn shows one.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <param name="program">The program.</param>
+    /// <param name="pragma">Whether the first line names the dialect.</param>
+    /// <returns>The listing.</returns>
+    internal static string Listing(string fileSystem, BasicProgram program, bool pragma = false)
+    {
+        string text = program.ToText(pragma);
+        return IsAcorn(fileSystem) ? text.Replace('`', Pound) : text;
+    }
+
+    /// <summary>
+    ///  Tells whether a file system is Acorn's DFS.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsAcorn(string fileSystem) => fileSystem == "Acorn DFS";
 
     /// <summary>
     ///  Tells whether a file system is one of CP/M's.
@@ -332,7 +358,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
 
             // Disk BASIC's file starts with $FF and the program's length.
             _ when IsRsDos(fileSystem) && file.Type == "BASIC" && contents is [0xFF, _, _, ..] => (BasicDialect.ColorBasic, 3),
-            "Acorn DFS" when contents is [0x0D, .., 0x0D, 0xFF] => (BasicDialect.BbcBasic, 0),
+            _ when IsAcorn(fileSystem) && contents is [0x0D, .., 0x0D, 0xFF] => (BasicDialect.BbcBasic, 0),
             _ when IsModel100(fileSystem) && file.Name.EndsWith(".BA", StringComparison.OrdinalIgnoreCase) => (BasicDialect.Model100, 0),
 
             // Microsoft's Disk BASICs start a file with $FF, and Commodore's with its address.

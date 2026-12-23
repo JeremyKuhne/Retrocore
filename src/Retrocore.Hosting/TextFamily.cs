@@ -72,5 +72,10 @@ internal enum TextFamily
     /// <summary>
     ///  Commodore's: PETSCII, and a carriage return.
     /// </summary>
-    Commodore
+    Commodore,
+
+    /// <summary>
+    ///  Acorn's: ASCII with a pound sign for the grave accent, and a carriage return.
+    /// </summary>
+    Acorn
 }

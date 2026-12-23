@@ -48,7 +48,7 @@ public static class TextConversion
 
         if (FilePreview.Program(volume.FileSystem, file, copy.Contents) is { } program)
         {
-            return Copy(EndsWith(name, ".bas") ? name : $"{name}.bas", program.ToText(pragma: true), AfterEnd(volume.FileSystem, program, copy.Contents));
+            return Copy(EndsWith(name, ".bas") ? name : $"{name}.bas", FilePreview.Listing(volume.FileSystem, program, pragma: true), AfterEnd(volume.FileSystem, program, copy.Contents));
         }
 
         if (Plain(volume.FileSystem, file, copy.Contents) is not { } text) { return copy; }
@@ -108,13 +108,15 @@ public static class TextConversion
         if (to == TextFamily.None || Utf8(contents) is not { } text) { return null; }
         if (!EndsWith(name, ".bas")) { return AsText(fileSystem, to, name, text); }
 
+        if (to == TextFamily.Acorn) { text = text.Replace(FilePreview.Pound, '`'); }
+
         // The dialect that the name has before its extension is the program's, not a part of its name.
         string stem = name[..^".bas".Length];
         BasicDialect? named = BasicDialect.FromName(BasicText.DialectOfPath(name));
         if (named is not null) { stem = Path.GetFileNameWithoutExtension(stem); }
         name = to switch
         {
-            TextFamily.Dos or TextFamily.ProDos or TextFamily.Commodore => stem,
+            TextFamily.Dos or TextFamily.ProDos or TextFamily.Commodore or TextFamily.Acorn => stem,
             TextFamily.Alto => $"{stem}.bas",
             TextFamily.Model100 => $"{stem}.BA",
             _ => $"{stem}.BAS"
@@ -199,7 +201,12 @@ public static class TextConversion
         {
             return Array.Exists(Dialects(to), dialect => dialect.Name == program.Dialect.Name)
                 ? null
-                : AsText(to, family, name, Listing(program), AfterEnd(from, program, contents));
+                : AsText(
+                    to,
+                    family,
+                    name,
+                    FilePreview.IsAcorn(from) ? Listing(program).Replace('`', FilePreview.Pound) : Listing(program),
+                    AfterEnd(from, program, contents));
         }
 
         // ProDOS keeps Pascal's text files as Pascal does.
@@ -240,6 +247,7 @@ public static class TextConversion
         _ when FilePreview.IsModel100(fileSystem) => TextFamily.Model100,
         _ when FilePreview.IsRsDos(fileSystem) => TextFamily.RsDos,
         _ when FilePreview.IsCommodore(fileSystem) => TextFamily.Commodore,
+        _ when FilePreview.IsAcorn(fileSystem) => TextFamily.Acorn,
         _ when FilePreview.IsLevel2(fileSystem) => TextFamily.Ldos,
         "TRS-80 Level I tape" => TextFamily.Level1,
         _ when fileSystem.StartsWith("TRSDOS 6", StringComparison.Ordinal) || fileSystem.StartsWith("LS-DOS", StringComparison.Ordinal) => TextFamily.Trsdos6,
@@ -259,6 +267,7 @@ public static class TextConversion
         TextFamily.Level1 => [BasicDialect.Level1],
         TextFamily.Cpm => [BasicDialect.Mbasic],
         TextFamily.Model100 => [BasicDialect.Model100],
+        TextFamily.Acorn => [BasicDialect.BbcBasic],
         TextFamily.Commodore =>
         [
             BasicDialect.C64Basic,
@@ -306,6 +315,9 @@ public static class TextConversion
             return ([(byte)start, (byte)(start >> 8), .. image], "PRG", null);
         }
 
+        // Where the disk interface leaves a program, whatever its file says, as BASIC loads it there.
+        if (family == TextFamily.Acorn) { return (image, null, 0xFF1900); }
+
         // Its files leave out the zero link that ends the lines in memory.
         if (family == TextFamily.Model100) { return (image[..^2], null, null); }
         return family is TextFamily.Ldos or TextFamily.Cpm
@@ -349,6 +361,7 @@ public static class TextConversion
         // The mark that ends a text there is not one of its characters.
         bool hasEnd = family is TextFamily.Cpm or TextFamily.Model100;
         text = Lines(text);
+        if (family == TextFamily.Acorn) { text = text.Replace(FilePreview.Pound, '`'); }
         bool commodore = family == TextFamily.Commodore;
         bool cased = commodore && text.AsSpan().ContainsAnyInRange('a', 'z');
         int lost = 0;

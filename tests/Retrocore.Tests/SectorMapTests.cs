@@ -28,7 +28,7 @@ public sealed class SectorMapTests
             string extension = kind.Extensions[0];
             IEditableVolume volume = Open(NewImage.Create(kind, extension, kind.LongestName == 0 ? null : "WORK"), extension);
             string other = volume.FitName("OTHER");
-            string name = volume.FitName("HELLO");
+            string name = volume.FitName(kind.Id == "acorn" ? "$.HELLO" : "HELLO");
             volume = Open(volume.Write(other, contents.AsSpan(0, 5000)), extension);
             volume = Open(volume.Write(name, contents), extension);
             volume = Open(volume.Delete(other), extension);

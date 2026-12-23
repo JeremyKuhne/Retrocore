@@ -63,6 +63,19 @@ public sealed record HostFile(string Name, byte[] Contents, string? Inf = null, 
             : (NameRule.Capitals(name), null);
     }
 
+    /// <summary>
+    ///  Reads the <c>.inf</c> file beside an Acorn file's copy, as <see cref="Inf"/> has one.
+    /// </summary>
+    /// <param name="inf">The text.</param>
+    /// <returns>The file's own name, with its directory if it has one, and its addresses and lock.</returns>
+    /// <exception cref="InvalidDataException">The text is not an <c>.inf</c> description.</exception>
+    public static (string Name, MediaFileOptions Options) ParseInf(string inf)
+    {
+        ArgumentNullException.ThrowIfNull(inf);
+        (string name, uint load, uint execute, bool locked) = Acorn.AcornTapeFile.ParseInf(inf);
+        return (name, new(Address: load, ExecutionAddress: execute, Locked: locked));
+    }
+
     // Undoes SafeName.
     private static string OriginalName(string name)
     {

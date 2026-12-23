@@ -90,7 +90,12 @@ public static class MediaRecognizer
         bool named = doubleSided || kind == "SSD";
         List<IMediaVolume> sides =
         [
-            .. AcornVolumes.Sides(image, doubleSided).Select(side => AcornVolumes.Read(side, named)).OfType<IMediaVolume>()
+            .. AcornVolumes.Sides(image, doubleSided)
+                .Select((sectors, side) => AcornVolumes.Read(
+                    sectors,
+                    named,
+                    (changed, needed) => AcornVolumes.With(image, doubleSided, side, changed, needed)))
+                .OfType<IMediaVolume>()
         ];
 
         if (sides.Count != 0) { readings.Add(new(doubleSided ? "DSD" : "SSD", sides, [])); }
@@ -285,16 +290,22 @@ public static class MediaRecognizer
     private static List<MediaReading> Floppy(byte[] image, FloppyDisk disk, string format, params IReadOnlyList<string> lost)
     {
         List<string> notes = [.. lost, .. disk.SectorsWithoutData(unread: true), .. BadChecksums(disk)];
-        return Or(format, [.. FloppyVolumes(image, disk, format).Select(volume => new MediaReading(format, [volume], [.. notes, .. AcornGaps(volume, disk)]))], notes);
+        return Or(format, FloppyReadings(image, disk, format, notes), notes);
     }
 
     private static void AddFloppy(List<MediaReading> readings, byte[] image, FloppyDisk disk, string format)
     {
         List<string> notes = [.. disk.SectorsWithoutData(unread: true), .. BadChecksums(disk)];
-        foreach (IMediaVolume volume in FloppyVolumes(image, disk, format))
-        {
-            readings.Add(new(format, [volume], [.. notes, .. AcornGaps(volume, disk)]));
-        }
+        readings.AddRange(FloppyReadings(image, disk, format, notes));
+    }
+
+    // Each volume is another way to read the disk, but for the two that an Acorn disk has on its sides.
+    private static List<MediaReading> FloppyReadings(byte[] image, FloppyDisk disk, string format, List<string> notes)
+    {
+        List<IMediaVolume> volumes = FloppyVolumes(image, disk, format);
+        return volumes.Count > 1 && volumes.TrueForAll(volume => volume.FileSystem == "Acorn DFS")
+            ? [new(format, volumes, [.. notes, .. volumes.SelectMany(volume => AcornGaps(volume, disk)).Distinct()])]
+            : volumes.ConvertAll(volume => new MediaReading(format, [volume], [.. notes, .. AcornGaps(volume, disk)]));
     }
 
     // The tracks an Acorn volume has, by its catalogue, without all ten of DFS's sectors, which files read as zeros. The other systems' volumes
@@ -307,6 +318,33 @@ public static class MediaRecognizer
           select $"Track {cylinder}, side {side} is missing sectors, which read as zeros.";
 
     private static bool IsAcorn(FloppySector sector) => sector.Sector < 10 && !sector.DoubleDensity && sector.Data.Length == 256;
+
+    // Writes the sectors of a DFS disk's side that differ.
+    private static void WriteAcorn(FloppyDisk disk, int side, byte[] before, byte[] changed)
+    {
+        for (int offset = 0; offset < changed.Length; offset += AcornDiskImage.SectorSize)
+        {
+            // The catalogue can count more sectors than the image has.
+            ReadOnlySpan<byte> data = changed.AsSpan(offset, AcornDiskImage.SectorSize);
+            bool same = offset < before.Length
+                ? data.SequenceEqual(before.AsSpan(offset, AcornDiskImage.SectorSize))
+                : !data.ContainsAnyExcept((byte)0);
+
+            if (same) { continue; }
+            int index = offset / AcornDiskImage.SectorSize;
+            FloppySector sector = AcornSector(disk, side, index)
+                ?? throw new InvalidDataException($"The change needs sector {index % AcornDiskImage.SectorsPerTrack} of track {index / AcornDiskImage.SectorsPerTrack}, which the image lacks, so it is not made.");
+
+            disk.Write(sector, data, sector.DataAddressMark);
+        }
+    }
+
+    // The sector of a DFS disk's side by its place, or null when the disk lacks it.
+    private static FloppySector? AcornSector(FloppyDisk disk, int side, int index)
+    {
+        (int track, int number) = Math.DivRem(index, AcornDiskImage.SectorsPerTrack);
+        return disk.Track(track, side).FirstOrDefault(sector => sector.Sector == number && IsAcorn(sector));
+    }
 
     private static List<IMediaVolume> FloppyVolumes(byte[] image, FloppyDisk disk, string format)
     {
@@ -323,7 +361,11 @@ public static class MediaRecognizer
         {
             bool doubleSided = disk.Sides > 1;
             found.AddRange(AcornVolumes.Sides(AcornDiskImage.Encode(disk, doubleSided).Bytes, doubleSided)
-                .Select(side => AcornVolumes.Read(side, named: false))
+                .Select((sectors, side) => AcornVolumes.Read(
+                    sectors,
+                    named: false,
+                    make is null ? null : (changed, _) => make(written => WriteAcorn(written, side, sectors, changed)),
+                    index => AcornSector(disk, side, index) is null or { CrcError: true }))
                 .OfType<IMediaVolume>());
         }
 

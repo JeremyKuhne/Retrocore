@@ -32,6 +32,8 @@ namespace Retrocore.Hosting;
 /// </param>
 internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> taken, Func<string, bool>? convert = null)
 {
+    private static readonly string[] s_descriptions = [".inf", ".INF", ".Inf"];
+
     private readonly HashSet<string> _written = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly List<VolumeCopyProblem> _problems = [];
     private readonly List<MediaFile> _copied = [];
@@ -93,6 +95,16 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         }
     }
 
+    /// <summary>
+    ///  Reads the <c>.inf</c> file beside the copy of an Acorn file.
+    /// </summary>
+    /// <param name="path">The copy.</param>
+    /// <returns>The text, or null when there is none.</returns>
+    internal static string? Description(string path) =>
+        s_descriptions.Select(end => path + end).FirstOrDefault(System.IO.File.Exists) is { } description
+            ? System.IO.File.ReadAllText(description)
+            : null;
+
     // Whether a file, or a directory and all in it, was copied whole.
     private bool Try(string path, Func<bool> copy)
     {
@@ -128,6 +140,18 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         if (editor.Volume.Space is { } space && new FileInfo(path).Length > (long)space.Total * space.UnitBytes)
         {
             throw new IOException("It is larger than the volume.");
+        }
+
+        // An Acorn file's description goes with it, not onto the disk.
+        if (FilePreview.IsAcorn(editor.Volume.FileSystem))
+        {
+            bool describes = s_descriptions.Any(end => name.EndsWith(end, StringComparison.Ordinal) && System.IO.File.Exists(path[..^end.Length]));
+            if (describes) { return true; }
+            if (Description(path) is { } description)
+            {
+                (string original, MediaFileOptions options) = HostFile.ParseInf(description);
+                return File(path, original, System.IO.File.ReadAllBytes(path), options, directory);
+            }
         }
 
         (string own, string? type, int? address) = HostFile.ParseName(name);
@@ -175,6 +199,15 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
 
         // CP/M's user number is in a file's path, not its name, and only CP/M has them.
         string name = file.Name;
+
+        // The directory that an Acorn starts with says nothing elsewhere.
+        const string Root = "$.";
+        if (FilePreview.IsAcorn(from.FileSystem)
+            && !FilePreview.IsAcorn(editor.Volume.FileSystem)
+            && name.StartsWith(Root, StringComparison.Ordinal))
+        {
+            name = name[Root.Length..];
+        }
 
         // A tape's names have no extensions, which a disk's need.
         if (from is ITapeVolume && editor.Volume is not ITapeVolume)
@@ -233,8 +266,13 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             (address, untyped) = ((int?)file.Address, false);
         }
 
+        // Only an Acorn's have two.
+        MediaFileOptions options = FilePreview.IsAcorn(from.FileSystem) && FilePreview.IsAcorn(editor.Volume.FileSystem)
+            ? new(Address: file.Address, ExecutionAddress: file.ExecutionAddress, Locked: file.Locked)
+            : new(type, address, Locked: file.Locked);
+
         if (copy.Problem is not null) { _problems.Add(new(file.Path, copy.Problem, Copied: true)); }
-        if (!File(file.Path, name, copy.Contents, new(type, address, Locked: file.Locked), directory)) { return false; }
+        if (!File(file.Path, name, copy.Contents, options, directory)) { return false; }
         if (untyped) { Untyped++; }
 
         // A move then leaves the original, which has more than its copy.

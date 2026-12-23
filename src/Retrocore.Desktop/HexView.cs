@@ -54,7 +54,11 @@ internal sealed class HexView : Control
     /// </summary>
     internal static readonly StyledProperty<IBrush?> CaretProperty = AvaloniaProperty.Register<HexView, IBrush?>(nameof(CaretBrush));
 
-    private const double TextSize = 13;
+    /// <summary>
+    ///  The text's size.
+    /// </summary>
+    internal const double TextSize = 13;
+
     private const double Edge = 12;
 
     private readonly ByteDocument _document;
@@ -176,6 +180,11 @@ internal sealed class HexView : Control
     /// </summary>
     internal int RowsShown => Math.Max(1, (int)(Bounds.Height / _cell.Height));
 
+    /// <summary>
+    ///  Gets the width that a row takes.
+    /// </summary>
+    internal double RowWidth => CharacterAt(RowLength) + Edge;
+
     // An address has eight digits once the bytes go past the first 64K.
     private int Digits => _first >= 0 && _first + _document.Length > 0x10000 ? 8 : 4;
 
@@ -213,6 +222,39 @@ internal sealed class HexView : Control
         _anchor = Math.Clamp(offset + length, Caret, _document.Length);
         _isSecondDigit = false;
         ShowCaret();
+    }
+
+    /// <summary>
+    ///  Gives the offset of the byte that is shown with an address.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>Its offset, or null when there is none.</returns>
+    internal int? OffsetOf(long address)
+    {
+        if (Digits == 4 && address > 0xFFFF) { return null; }
+        long offset = (address - _first) & (Digits == 4 ? 0xFFFF : 0xFFFFFFFF);
+        return offset < _document.Length ? (int)offset : null;
+    }
+
+    /// <summary>
+    ///  Puts bytes over all the selected ones, over and over.
+    /// </summary>
+    /// <param name="bytes">The bytes.</param>
+    /// <param name="isText">
+    ///  Whether they are characters, whose top bits can be as those of the bytes they replace.
+    /// </param>
+    internal void Fill(byte[] bytes, bool isText)
+    {
+        if (IsReadOnly || bytes.Length == 0 || SelectionLength == 0) { return; }
+        (int start, int length) = (SelectionStart, SelectionLength);
+        byte[] filled = _document.Bytes.Slice(start, length).ToArray();
+        for (int index = 0; index < length; index++)
+        {
+            int kept = isText && _isApple ? filled[index] & 0x80 : 0;
+            filled[index] = (byte)(bytes[index % bytes.Length] | kept);
+        }
+
+        if (_document.Replace(start, length, filled)) { Select(start, length); }
     }
 
     /// <summary>

@@ -474,6 +474,20 @@ the byte it replaces has, or the one before it. Ctrl+Z and Ctrl+Y undo and redo 
 take bytes as hex digits, or as characters in that column, where other programs get a period for a byte that is none.
 Ctrl+F finds bytes, as `A9 00`, or text in quotes, whatever its top bits.
 
+Of a file whose file system says what processor it is for, the instructions are beside the bytes, or under them where
+there is no room, and follow what is typed. A click on an instruction selects its bytes. Enter in the bytes goes where
+the operand of the instruction at the caret does, when that is in the file, and so does a click on the operand. Files of
+over 512K are not listed.
+
+| Key | |
+|---|---|
+| Ctrl+F | Finds bytes, text, or an instruction such as `JSR $FD??`, where `?` is any character and `*` any run of them. One that is hex digits alone, such as `DECB`, needs a `*` after it. |
+| Ctrl+G | Goes to an address such as `2000`, or an offset such as `+100`, both in hex. |
+| Alt+Left | Goes back to where the caret was before. |
+| Ctrl+L | Fills the selected bytes with others, over and over. |
+| Ctrl+D | Starts an instruction at the caret, whatever is before it, for one after data; once more takes that back. |
+| Ctrl+I | Shows or hides the instructions. |
+
 On DOS 3.3 and 3.2 disks a warning says what a change does besides. A file of records can have parts that were never
 written, at which DOS ends a read: a change fills them with zeros. A program can have more sectors than its length says,
 left from a longer version or read by the program itself: a change leaves them out.

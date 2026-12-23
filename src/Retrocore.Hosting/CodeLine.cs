@@ -13,4 +13,5 @@ namespace Retrocore.Hosting;
 /// <param name="Size">How many bytes of the file it shows.</param>
 /// <param name="Text">The instruction, or the bytes as data.</param>
 /// <param name="Instruction">The instruction, or <see langword="null"/> for bytes that are none.</param>
-internal readonly record struct CodeLine(int Offset, int Size, string Text, DisassembledInstruction? Instruction);
+/// <param name="Address">Where the line's first byte loads, or <see langword="null"/> for one that does not.</param>
+internal readonly record struct CodeLine(int Offset, int Size, string Text, DisassembledInstruction? Instruction, int? Address);

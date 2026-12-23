@@ -78,6 +78,31 @@ public sealed class CodeListingTests
     }
 
     /// <summary>
+    ///  Checks that an instruction is found from a place on, before it, and around the ends, and the line of a byte.
+    /// </summary>
+    [TestMethod]
+    public void AnInstructionIsFound()
+    {
+        // LDA #$00, JSR $FDED, NOP, JSR $FDF0
+        byte[] bytes = Convert.FromHexString("A90020EDFDEA20F0FD");
+        (IEnumerable<CodeLine> all, _) = CodeListing.Lines("DOS 3.3", new("A", "A", "B", Address: 0x2000), bytes, new HashSet<int>());
+        List<CodeLine> lines = [.. all];
+        FoundAt("JSR $FD??", from: 0).Should().Be(2);
+        FoundAt("jsr $fd??", from: 3).Should().Be(6);
+        FoundAt("JSR *", from: 7).Should().Be(2);
+        FoundAt("JSR *", from: 1, backward: true).Should().Be(6);
+        FoundAt("RTS", from: 0).Should().BeNull();
+        lines.Select(line => line.Address).Should().Equal(0x2000, 0x2002, 0x2005, 0x2006);
+        CodeListing.LineAt(lines, 0).Should().Be(0);
+        CodeListing.LineAt(lines, 4).Should().Be(1);
+        CodeListing.LineAt(lines, 9).Should().Be(3);
+        CodeListing.LineAt([], 0).Should().Be(-1);
+
+        int? FoundAt(string pattern, int from, bool backward = false) =>
+            CodeListing.Find(lines, bytes.Length, new InstructionPattern(pattern), from, backward)?.Offset;
+    }
+
+    /// <summary>
     ///  Checks that a system that says nothing of its processor is refused.
     /// </summary>
     [TestMethod]
@@ -85,5 +110,7 @@ public sealed class CodeListingTests
     {
         Action show = () => CodeListing.Of("HFS", new("A", "A", ""), [0]);
         show.Should().Throw<NotSupportedException>();
+        CodeListing.Knows("HFS", new("A", "A", "")).Should().BeFalse();
+        CodeListing.Knows("DOS 3.3", new("A", "A", "B")).Should().BeTrue();
     }
 }

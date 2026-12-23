@@ -315,6 +315,7 @@ internal static class MediaTour
         await shot("m11c-edit-hex");
         for (int step = 0; step < 3; step++) { Press(window, Key.Z, KeyModifiers.Control); }
         Expect(!editor.IsChanged && editor.Read().SequenceEqual(maze), "each is undone in the editor");
+        await EditCode(window, editor, shot);
         Press(window, Key.End, KeyModifiers.Control);
         editor.View.Type("!");
         Press(window, Key.S, KeyModifiers.Control);
@@ -329,6 +330,54 @@ internal static class MediaTour
         Press(window, Key.S, KeyModifiers.Control);
         await Settle(window);
         Expect(window.Editor is null && File.ReadAllBytes(disk).SequenceEqual(before), "the edit is undone as one change");
+    }
+
+    // Types a program over the first bytes and looks at its instructions, which follow the bytes, and undoes it.
+    private static async Task EditCode(MediaWindow window, HexFileEditor editor, Func<string, Task> shot)
+    {
+        Press(window, Key.Tab);
+        Press(window, Key.Home, KeyModifiers.Control);
+        editor.View.Type("A900 200820 EA 20EDFD 4C0220");
+        await Settle(window);
+        Expect(!editor.IsListing && IsListed(at: 2, "JSR $2008", first: 2), "the instructions are those of the bytes typed");
+        Press(window, Key.Home, KeyModifiers.Control);
+        editor.View.Select(2, length: 0);
+        Press(window, Key.Enter);
+        Expect(editor.View.Caret == 8, "Enter goes where the instruction at the caret does");
+        Press(window, Key.D, KeyModifiers.Control);
+        await Settle(window);
+        Expect(IsListed(at: 7, ".byte $ED", first: 7) && editor.Code.Lines.Any(line => line.Offset == 8), "Ctrl+D starts an instruction at the caret");
+        Press(window, Key.D, KeyModifiers.Control);
+        await Settle(window);
+        Expect(IsListed(at: 8, "JSR $FDED", first: 6), "and once more takes that back");
+        Press(window, Key.Left, KeyModifiers.Alt);
+        Expect(editor.View.Caret == 2, "Alt+Left comes back");
+        bool isFound = await editor.Find(new InstructionPattern("jsr $fd??"));
+        Expect(isFound && editor.View.SelectionStart == 6, "an instruction is found by a pattern");
+        Expect(editor.Place("2008").Offset == 8 && editor.Place("+$10").Offset == 16, "a place is found by address and by offset");
+        Expect(editor.Place("9000").Offset is null, "and an address outside the file is none");
+        await shot("m11d-edit-code");
+        double width = window.Width;
+        window.Width = 800;
+        await shot("m11e-edit-code-narrow");
+        Expect(editor.Code.Bounds.Width >= editor.View.Bounds.Width, "they are under the bytes where there is no room beside them");
+        window.Width = width;
+        await Settle(window);
+        Press(window, Key.G, KeyModifiers.Control);
+        await shot("m11f-go-to");
+        Press(window, Key.Escape);
+        await Settle(window);
+        editor.View.Fill([0xEA], isText: false);
+        await Settle(window);
+        Expect(IsListed(at: 7, "NOP", first: 7), "the selected bytes are filled");
+        while (editor.IsChanged) { Press(window, Key.Z, KeyModifiers.Control); }
+        Press(window, Key.Tab);
+
+        bool IsListed(int at, string text, int first)
+        {
+            CodeLine line = editor.Code.Lines[CodeListing.LineAt(editor.Code.Lines, at)];
+            return line.Text == text && line.Offset == first && line.Address == 0x2000 + first;
+        }
     }
 
     // Shows the disk's map, edits a sector of a file and one that the disk cannot do without, and undoes both.

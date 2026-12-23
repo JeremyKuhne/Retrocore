@@ -14,6 +14,32 @@ namespace Retrocore.Tests;
 public sealed class ByteDocumentTests
 {
     /// <summary>
+    ///  Checks that marked places move with their bytes, and go with them.
+    /// </summary>
+    [TestMethod]
+    public void MarksMoveWithTheBytes()
+    {
+        ByteDocument document = new([1, 2, 3, 4, 5, 6]);
+        document.ToggleMark(1);
+        document.ToggleMark(3);
+        document.ToggleMark(5);
+        document.ToggleMark(5);
+        document.ToggleMark(4);
+        document.Replace(3, 1, [9]);
+        document.Marks.Should().BeEquivalentTo([1, 3, 4]);
+        document.Replace(1, 0, [7, 7]);
+        document.Marks.Should().BeEquivalentTo([3, 5, 6]);
+        document.Undo();
+        document.Marks.Should().BeEquivalentTo([1, 3, 4]);
+        document.Replace(2, 2, []);
+        document.Marks.Should().BeEquivalentTo([1, 2]);
+        int version = document.Version;
+        document.Stored([8, 8]);
+        document.Marks.Should().BeEquivalentTo([1]);
+        document.Version.Should().NotBe(version);
+    }
+
+    /// <summary>
     ///  Checks that bytes go over, between and out of others, and that random changes undone and made again leave the
     ///  bytes there were then.
     /// </summary>

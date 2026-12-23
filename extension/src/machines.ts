@@ -439,6 +439,37 @@ const altoControlStore: MachineChoice = {
     default: "2kRom"
 };
 
+const altoPrinter: MachineChoice = {
+    option: "doverPrinter",
+    label: "Printer",
+    values: [
+        { label: "None", detail: "No Orbit and no printer", value: false },
+        { label: "Dover", detail: "The Orbit and a Dover laser printer, whose pages go into a PDF file", value: true }
+    ],
+    default: false
+};
+
+const altoMusic: MachineChoice = {
+    option: "musicHardware",
+    label: "Music hardware",
+    values: [
+        { label: "None", detail: "No sound", value: false },
+        { label: "Converter and organ keyboard", detail: "For the Smalltalk-72 music system, which wants the Ethernet too", value: true }
+    ],
+    default: false
+};
+
+const altoBoot: MachineChoice = {
+    option: "bootKeys",
+    label: "Boot from",
+    values: [
+        { label: "The disk pack", detail: "Drive 0's", value: "" },
+        { label: "The network", detail: "A boot server's first file, as with BS held; wants the Ethernet", value: "BS" },
+        { label: "The network's Executive", detail: "The Executive that starts a boot server's programs, as with BS and ' held; wants the Ethernet", value: "BS '" }
+    ],
+    default: ""
+};
+
 const altoEthernet: MachineChoice = {
     option: "ethernet",
     label: "Ethernet",
@@ -814,8 +845,18 @@ const colecoSound: MachineChoice = {
     default: "speaker"
 };
 
-// The TI-99/4A's choices: the expansion box with its 32K memory expansion, its disk controller, its RS232 card and
-// its P-Code card, the Speech Synthesizer, and its sound.
+// The TI-99/4A's and 99/4QI's video standard, and theirs and the 99/4's choices: the expansion box with its 32K memory
+// expansion, its disk controller, its RS232 card and its P-Code card, the Speech Synthesizer, and sound.
+const ti99Video: MachineChoice = {
+    option: "video",
+    label: "Video",
+    values: [
+        { label: "NTSC", detail: "The TMS9918A at 60 Hz", value: "ntsc" },
+        { label: "PAL", detail: "The TMS9929A at 50 Hz", value: "pal" }
+    ],
+    default: "ntsc"
+};
+
 const ti99Expansion: MachineChoice = {
     option: "memoryExpansion",
     label: "Memory expansion",
@@ -825,6 +866,46 @@ const ti99Expansion: MachineChoice = {
             label: "32K memory expansion",
             detail: "The expansion box's card, at >2000->3FFF and >A000->FFFF",
             value: true
+        },
+        {
+            label: "32K on the 16-bit bus",
+            detail: "The console modified to hold the 32K itself, without wait states",
+            value: "16-bit"
+        },
+        {
+            label: "Super AMS card, 128K",
+            detail: "128K in 4K pages, which a program maps at >2000->3FFF and >A000->FFFF",
+            value: "ams-128k"
+        },
+        {
+            label: "Super AMS card, 256K",
+            detail: "256K in 4K pages",
+            value: "ams-256k"
+        },
+        {
+            label: "Super AMS card, 512K",
+            detail: "512K in 4K pages",
+            value: "ams-512k"
+        },
+        {
+            label: "Super AMS card, 1 MB",
+            detail: "1 MB in 4K pages",
+            value: "ams-1m"
+        },
+        {
+            label: "Foundation 128K card",
+            detail: "Four 32K banks, switched at CRU >1E00, without its RAM disk",
+            value: "foundation-128k"
+        },
+        {
+            label: "Myarc 128K card",
+            detail: "Four 32K banks, switched at CRU >1000, without its RAM disk",
+            value: "myarc-128k"
+        },
+        {
+            label: "Myarc 512K card",
+            detail: "Sixteen 32K banks, switched at CRU >1000, without its RAM disk",
+            value: "myarc-512k"
         }
     ],
     default: false
@@ -839,6 +920,16 @@ const ti99DiskController: MachineChoice = {
             label: "Disk controller",
             detail: "The expansion box's card with drives DSK1-DSK3",
             value: true
+        },
+        {
+            label: "CorComp disk controller",
+            detail: "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ccdcc or ti99_ccfdc set",
+            value: "corcomp"
+        },
+        {
+            label: "Myarc disk controller",
+            detail: "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ddcc1 set",
+            value: "myarc"
         }
     ],
     default: false
@@ -2037,7 +2128,7 @@ export const machines: readonly Machine[] = [
         choices: [lisaSound, lisaProFile]
     },
     // The Macintosh 128K, 512K, 512K enhanced, Plus and SE run MAME's dumps of their ROMs, from romDirectory (or RETROCORE_MAC_ROMS, or
-    // the cache's mac-roms/extract); the SDK can't build them yet. A disk is a DiskCopy 4.2 or raw image, in the
+    // the cache's mac-roms/extract); the SDK builds only the Plus's and the 512K enhanced's. A disk is a DiskCopy 4.2 or raw image, in the
     // internal drive, of a 400K disk or, on the 512K enhanced and later, an 800K one too.
     {
         id: "mac128k",
@@ -2128,7 +2219,7 @@ export const machines: readonly Machine[] = [
         choices: [adamExpander, adamSound]
     },
     // The Alto II XM runs its microcode from the SDK's ROM sources and boots the Diablo pack in drive 0, as its boot
-    // button does; with no pack it waits for one.
+    // button does, unless keys held then (altoBoot) pick another place; with no pack it waits for one.
     {
         id: "alto",
         label: "Xerox Alto II",
@@ -2139,13 +2230,26 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         programs: false,
-        choices: [altoDrives, altoTridents, altoControlStore, altoEthernet]
+        choices: [altoDrives, altoTridents, altoControlStore, altoEthernet, altoBoot, altoPrinter]
+    },
+    // The Alto I has its own ROM0, from the SDK's source, and no other control store.
+    {
+        id: "alto1",
+        label: "Xerox Alto I",
+        detail: "The Alto of 1973: microcoded, a 170 ns cycle, 64K words, the Alto II's screen, mouse, keyboard and disk drives",
+        configuration: { machine: "alto", model: "alto1" },
+        diskFormats: ["dsk", "dsk44"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        programs: false,
+        choices: [altoDrives, altoTridents, altoEthernet, altoBoot, altoPrinter, altoMusic]
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
-    // cache's ti99-roms/extract), else the SDK's build of them. A cartridge, a standard, paged or Mini Memory .rpk or a
-    // ROM image from >6000 (8 KB), goes in the cartridge port, a .wav tape in CS1, a sector dump or DMK disk in DSK1 of
-    // the disk controller card, and the expansion box's 32K card if chosen. A program loads in the scratchpad at >8300,
-    // or with the 32K card at >A000.
+    // cache's ti99-roms/extract), else the SDK's build of them. A cartridge, a .rpk or a ROM image from >6000 (8 KB a
+    // bank), goes in the cartridge port, a .wav tape in CS1, a sector dump or DMK disk in DSK1 of
+    // the disk controller card, and the expansion box's memory card or the console's own 32K if chosen. A program loads
+    // in the scratchpad at >8300, or with either at >A000.
     {
         id: "ti99-4a",
         label: "TI-99/4A",
@@ -2159,6 +2263,36 @@ export const machines: readonly Machine[] = [
         // Its BASIC is in GROMs as well as ROM, and of the files the dialog can pick only a package has both.
         basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
         dos: false,
+        choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
+    },
+    {
+        id: "ti99-4qi",
+        label: "TI-99/4QI",
+        detail: "The TI-99/4A of 1983, whose menu leaves out cartridges of ROM alone",
+        configuration: { machine: "ti99-4a", model: "99-4qi" },
+        diskFormats: ["dsk", "dmk"],
+        tapeFormats: ["wav"],
+        tapeOption: "cassette1",
+        cartridgeFormats: ["rpk", "bin"],
+        basicDialects: ["tibasic", "tiextendedbasic"],
+        basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
+        dos: false,
+        choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
+    },
+    // The 99/4 needs MAME's ti99_4 set, as the SDK has no source for its ROMs. The debugger can't run a BASIC file in its
+    // TI BASIC, and no project targets it.
+    {
+        id: "ti99-4",
+        label: "TI-99/4",
+        detail: "The first of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator, from MAME's ti99_4 set",
+        configuration: { machine: "ti99-4a", model: "99-4" },
+        diskFormats: ["dsk", "dmk"],
+        tapeFormats: ["wav"],
+        tapeOption: "cassette1",
+        cartridgeFormats: ["rpk", "bin"],
+        basicDialects: [],
+        dos: false,
+        programs: false,
         choices: [ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
     }
 ];
@@ -2188,8 +2322,10 @@ const models: Record<string, Record<string, string>> = {
     atari800: { "": "atari800" },
     osi400: { "": "6502" },
     mac512k: { "512k": "" },
+    "ti99-4a": { "99-4a": "" },
     atarist: { st: "" },
     kaypro2: { "2": "", kaypro2: "", kaypro4: "4" },
+    alto: { alto2: "" },
     "trs80-model3": { "": "3", III: "3", model3: "3", model4: "4", "4P": "4p", model4p: "4p" },
     "trs80-model2": { "": "2", II: "2", model2: "2", model12: "12", "16b": "16", "6000": "16", model16: "16" },
     "trs80-model100": { "": "100", m100: "100", model100: "100", t102: "102", tandy102: "102" }

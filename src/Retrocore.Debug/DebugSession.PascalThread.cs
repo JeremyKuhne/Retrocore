@@ -144,9 +144,23 @@ internal sealed partial class DebugSession
         (PascalListing Listing, PascalListingLine Line, string? Path)? place =
             instruction || step is PascalStep.Pause or PascalStep.Out || PascalFrames() is not [PascalFrame top, ..] ? null : PascalPlace(top);
 
-        string? segment = place?.Listing.SegmentName(place.Value.Line.Segment) is { } named ? PascalListing.CodeName(named) : null;
-        int start = place is { } at && Pascal is { } pascal ? FirstPcode(pascal, segment, at.Line) : 0;
-        _pascalGoal = new PascalGoal(step, mark, Target.CycleCount + 2_000_000, place?.Listing, place?.Line, start);
+        int start = 0;
+        if (place is { } at && Pascal is { } pascal)
+        {
+            start = at.Listing.SegmentName(at.Line.Segment) is { } named
+                ? pascal.FirstPcode(PascalListing.CodeName(named), at.Line)
+                : at.Line.Offset;
+        }
+
+        _pascalGoal = new PascalGoal(
+            step,
+            mark,
+            Target.CycleCount + 2_000_000,
+            place?.Listing,
+            place?.Line,
+            start,
+            place is null ? (ushort)0 : PascalFrames()[0].Environment);
+
         if (step == PascalStep.Pause) { return; }
         Continue();
     }
@@ -205,7 +219,7 @@ internal sealed partial class DebugSession
                     + (frame.InMemory ? $"+${frame.Offset:X4}" : " (its segment is not in memory)");
 
                 (PascalListing Listing, PascalListingLine Line, string? Path)? place = PascalPlace(frame);
-                if (place?.Listing.ProcedureName(frame.SegmentNumber, frame.Procedure) is { } procedure)
+                if (place?.Listing.ProcedureName(place.Value.Line.Segment, frame.Procedure) is { } procedure)
                 {
                     name = $"{procedure} ({name})";
                 }
@@ -288,11 +302,10 @@ internal sealed partial class DebugSession
             else if ((scope == PascalLocalsScope ? stack[index] : Globals(stack[index])) is { } frame)
             {
                 // The listing names what it declares; the words it does not cover keep their numbers.
-                IReadOnlyList<PascalVariable> named = PascalPlace(frame) is { } place
-                    ? place.Listing.Variables(frame.SegmentNumber, frame.Procedure)
-                    : [];
+                List<PascalVariable> named =
+                    [.. PascalNames(frame, scope == PascalGlobalsScope ? stack[index] : null)];
 
-                foreach (PascalVariable variable in named.Where(variable => variable.Word <= frame.Words))
+                foreach (PascalVariable variable in named)
                 {
                     PascalPointer at = PascalVariableAt(pascal, frame, variable);
                     variables.Add(new JsonObject
@@ -307,7 +320,8 @@ internal sealed partial class DebugSession
 
                 for (int number = 1; number <= Math.Min(frame.Words, 512); number++)
                 {
-                    if (named.Any(variable => number >= variable.Word && number < variable.Word + Math.Max(variable.Words, 1)))
+                    if (named.Any(variable => number >= frame.NumberOf(variable)
+                        && number < frame.NumberOf(variable) + Math.Max(variable.Words, 1)))
                     {
                         continue;
                     }
@@ -346,7 +360,7 @@ internal sealed partial class DebugSession
     {
         string type = variable.Type.ToUpperInvariant().Replace(" ", "", StringComparison.Ordinal);
         ushort word = pascal.Word(at);
-        int size = variable.Reference ? PascalListing.WordsOf(variable.Type) : variable.Words;
+        int size = variable.ValueWords;
         if (PascalListing.IsOrdinal(variable.Type))
         {
             return ((short)word).ToString(CultureInfo.InvariantCulture);
@@ -380,7 +394,7 @@ internal sealed partial class DebugSession
     // banks on the Apple III.
     private static PascalPointer PascalVariableAt(PascalRuntime? pascal, PascalFrame frame, PascalVariable variable)
     {
-        PascalPointer slot = frame.Local(variable.Word);
+        PascalPointer slot = frame.Local(frame.NumberOf(variable));
         return variable.Reference && pascal is not null ? new PascalPointer(pascal.Word(slot), slot.Bank) : slot;
     }
 
@@ -391,11 +405,12 @@ internal sealed partial class DebugSession
         int index = frameId - PascalFrameBase;
         if ((uint)index >= (uint)stack.Count) { return null; }
 
-        foreach (PascalFrame? frame in (PascalFrame?[])[stack[index], Globals(stack[index])])
+        PascalFrame user = stack[index];
+        foreach ((PascalFrame? frame, PascalFrame? of) in ((PascalFrame?, PascalFrame?)[])[(user, null), (Globals(user), user)])
         {
             if (frame is not null
-                && PascalPlace(frame)?.Listing.Variables(frame.SegmentNumber, frame.Procedure)
-                    .FirstOrDefault(variable => string.Equals(variable.Name, name, StringComparison.OrdinalIgnoreCase)) is { } variable)
+                && PascalNames(frame, of).FirstOrDefault(variable =>
+                    string.Equals(variable.Name, name, StringComparison.OrdinalIgnoreCase)) is { } variable)
             {
                 return (variable, PascalVariableAt(Pascal, frame, variable));
             }

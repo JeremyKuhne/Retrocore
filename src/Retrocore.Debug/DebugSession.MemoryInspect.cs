@@ -469,9 +469,8 @@ internal sealed partial class DebugSession
             return read.Equals(write) ? $"Reads and writes {AreaName(read)}" : $"Reads {AreaName(read)}, writes {AreaName(write)}";
         }
 
-        ushort inBank = (ushort)address;
-        if (bank.AreaOf(inBank) is null) { return $"{bank.Label} has no byte here"; }
-        bool reads = bank.ReadBy(Target.Processor, inBank), writes = bank.WrittenBy(Target.Processor, inBank);
+        if (bank.AreaOf(address) is null) { return $"{bank.Label} has no byte here"; }
+        bool reads = bank.ReadBy(Target.Processor, address), writes = bank.WrittenBy(Target.Processor, address);
         // A read-only or protected bank's writes go nowhere, though a target that names no write area of its own
         // gives the bank's own area, so that is no write destination to name.
         bool elsewhere = !bank.Areas.Contains(write);
@@ -517,7 +516,7 @@ internal sealed partial class DebugSession
         {
             // Only bytes the space has: a bank's gaps read as $FF, which are no number.
             if (address + length > (long)AddressMask(bank) + 1
-                || (bank is not null && Enumerable.Range(address, length).Any(at => bank.AreaOf((ushort)at) is null)))
+                || (bank is not null && Enumerable.Range(address, length).Any(at => bank.AreaOf((uint)at) is null)))
             {
                 continue;
             }

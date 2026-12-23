@@ -183,7 +183,7 @@ internal sealed partial class ExpressionEvaluator
 
     private byte Peek(DebugMemoryBank? bank, bool cpu, uint address) => bank is null
         ? (cpu ? _machine.Processor : _processor).Peek(address)
-        : bank.Peek((ushort)address) ?? throw new FormatException($"{bank.Label} has no byte at ${address:X4}.");
+        : bank.PeekByte(address) ?? throw new FormatException($"{bank.Label} has no byte at ${address:X4}.");
 
     private long Parse(int minimum)
     {
@@ -229,9 +229,9 @@ internal sealed partial class ExpressionEvaluator
             DebugMemoryBank? bank = BankPrefix(out bool cpu);
             string outer = _space;
             _space = Space(bank, cpu, outer);
-            // A bank's addresses are 16-bit; memory as a CPU maps it has as many as that CPU's.
+            // A bank has its own addresses, 16-bit in most; memory as a CPU maps it has as many as that CPU's.
             InstructionSet isa = bank?.InstructionSet ?? (cpu ? _machine.Processor : _processor).InstructionSet;
-            uint mask = bank is null ? isa.AddressMask : 0xFFFF;
+            uint mask = bank is null ? isa.AddressMask : bank.AddressMask;
             long at = Parse(minimum: 0);
             if (at < 0 || at > mask)
             {

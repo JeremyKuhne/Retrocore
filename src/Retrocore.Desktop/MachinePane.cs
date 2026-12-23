@@ -2222,6 +2222,7 @@ internal sealed partial class MachinePane : ScrollViewer
             "colecovision" or "adam" => "Audio output (SN76489A sound)",
             "ti99-4a" => "Audio output (SN76489 sound)",
             "atarist" => "Audio output (YM2149 and STE sampled sound)",
+            "alto" when host.HasSoundOption => "Audio output (digital-to-analog converter)",
             _ => "Audio output",
         }));
 

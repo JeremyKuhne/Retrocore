@@ -180,11 +180,13 @@ public sealed class MemoryMapTests
     [TestMethod]
     [DataRow("true")]
     [DataRow("\"true\"")]
+    [DataRow("\"16-bit\"")]
+    [DataRow("\"ams-1m\"")]
     public void TheMemoryExpansionChoosesTheTi99sMap(string option)
     {
         const string Source = ".section CODE\n    idle\n.section BSS\n    .res 200\n";
         Error(() => Build("ti99-4a", 32, Source, cpu: "tms9900")).Should()
-            .Contain("ti99-4a.map.json:", "the launch does not read ramKilobytes")
+            .Contain("ti99.map.json:", "the launch does not read ramKilobytes")
             .And.Contain("overlaps the GPL status block")
             .And.EndWith("the free RAM there ends at $836F, 112 bytes, so it is 90 bytes over.");
 

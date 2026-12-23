@@ -9,8 +9,8 @@
 
 ;; The self-test's tests, in their order: twice the count of those after the first, and their addresses.
 ;;
-;; <SelfTestPointer>, at the end of this code, has the table's address. Nothing in the ROM uses it, nor the last word,
-;; which is an address in <StartSelfTest>.
+;; In ROM 01 `SelfTestPointer`, at the end of this code, has the table's address. Nothing in the ROM uses it, nor the
+;; last word, which is an address in <StartSelfTest>.
 SelfTestTable:
     .byte 2 * (TEST_COUNT - 1)
     .word RomTest, MemoryTest, SwitchTest, AddressTest, SpeedTest, SerialTest
@@ -165,7 +165,12 @@ TEST_COUNT = (* - SelfTestTable - 1) / 2
 
     ; A test may leave another data bank.
     jsr SetBank0
+.if ROM_VERSION = 3
+    bcs Failed
+    brl TestPassed
+.else
     bcc TestPassed
+.endif
 
     ;; The test failed, or the system did.
     Failed:
@@ -178,16 +183,44 @@ TEST_COUNT = (* - SelfTestTable - 1) / 2
     ; Shadowing is on.
     lda #0
     sta $E00000 + ShadowRegister
+.if ROM_VERSION = 3
+    dec a
+.else
     lda #$FF
+.endif
     sta PassFailed
     jsr ClearTextPage
 
     ; The burn-in's record keeps the last failure: the number and its codes, a word at a time.
+.if ROM_VERSION = 3
+    ldx TestDetail
+    stx BurnInFailure + 2
+    ldx TestNumber
+    stx BurnInFailure
+.else
     ldx TestNumber
     stx BurnInFailure
     ldx TestDetail
     stx BurnInFailure + 2
+.endif
     sep #%00010000
+.if ROM_VERSION = 3
+
+    ; It also has a bit for each test that has failed. X has the test's number.
+    rep #%00100000
+    .a16
+    lda #0
+    sec
+
+    ;; Moves the bit to its place, test 1's to bit 0.
+    NextBit:
+    rol a
+    dex
+    bne NextBit
+    tsb BurnInFailed
+    sep #%00110000
+    .a8
+.endif
     jsr ShowTestNumber
 
     ; The first signal: the pass is bad.
@@ -292,14 +325,33 @@ FailureMessage:
     ;; A pass with a failure, whose number the record keeps.
     CountFailure:
     rep #%00110000
+.if ROM_VERSION = 3
+    lda BurnInPasses
+    sta BurnInLastBad
+    ldx BurnInFirstBad
+    bne ToCountPass
+    sta BurnInFirstBad
+
+    ;; Goes on to the next pass.
+    ToCountPass:
+.else
     inc BurnInBad
     lda BurnInPasses
     sta BurnInLastBad
+.endif
     bra CountPass
 .endproc
 .a8
 .i8
 
+.if ROM_VERSION = 3
+;; Goes back for a test that is not to run, with the carry clear.
+.proc SkipTest
+    .a16
+    .i16
+    rtl
+.endproc
+.else
 ;; Goes back for a test that is not to run, with the carry clear. The caller used a JSL, and its bank stays on the
 ;; stack, which <NextTest> empties.
 .proc SkipTest
@@ -307,13 +359,14 @@ FailureMessage:
     .i16
     rts
 .endproc
+.endif
 .a8
 .i8
 
 ;; Shows a test's number and runs it, when its bit of <TestMask> is set. The border's color changes.
 ;;
-;; A test starts with 8-bit registers. It ends with RTL (<ShadowTest> with RTS), in native mode, with the carry set when
-;; it fails.
+;; A test starts with 8-bit registers. It ends with RTL (ROM 01's <ShadowTest> with RTS), in native mode, with the carry
+;; set when it fails.
 ;; In: TestAddress = the test, A, X, Y = 16 bits wide
 ;; Out: carry = set when the test failed
 ;; Out: TestCode, TestDetail, TestDetail2 = the failure's codes

@@ -1,16 +1,43 @@
 ; retrocore: style=strict
 ;; The search for a place for a block ($0A38-$0C2D).
 
+.if ROM_VERSION = 3
+; The walks of <FindRoom>.
+
+;; The walk up.
+StepUp = GoUpToGap
+
+;; The walk down.
+StepDown = GoDownToGap
+.else
+; The walks of <FindRoom>.
+
+;; The walk up.
+StepUp = GoUp
+
+;; The walk down.
+StepDown = GoDown
+.endif
+
 ;; Finds a place for a block, and makes room by <MakeRoomVector> when there is none.
 ;;
 ;; A block that cannot move goes as low as it can, and one that can move as high as it can. Both go to bank 1 and up
 ;; first, then to banks $E0 and $E1, and last to bank 0, unless the attributes give the bank. A table of handles goes to
-;; banks $E0 and $E1 first.
+;; banks $E0 and $E1 first. In ROM 03 the search for one that can move first goes on below `LastMovablePlace`, and
+;; leaves out the gaps above that.
 ;; In: BlockAddress, BlockAttributes, BlockSize = what the block needs
 ;; Out: carry = set when there is a place, with its address in <GapStart>, and the handles before and after it in
 ;;   <LowerHandle> and <UpperHandle>
 ;; Out: BlockAttributes = with <ATTRIBUTE_FIXED> and <ATTRIBUTE_BANK> for a fixed address
 .proc FindRoom
+.if ROM_VERSION = 3
+    inc a:SearchCount
+    bne CheckAddress
+    inc a:SearchCount + 2
+
+    ;; Whether the block has a fixed address.
+    CheckAddress:
+.endif
     lda BlockAttributes
     bit #ATTRIBUTE_ADDRESS
     beq CheckFixed
@@ -22,7 +49,15 @@
     ;; Whether the block can move.
     CheckFixed:
     bit #ATTRIBUTE_FIXED
+.if ROM_VERSION = 3
+    bne Unmovable
+    jmp GoOnFromLast
+
+    ;; It cannot.
+    Unmovable:
+.else
     beq Movable
+.endif
     bit #ATTRIBUTE_TABLE
     beq ChooseStart
     ldx #TopMarker - UsedList
@@ -30,7 +65,7 @@
 
     ;; The next gap of banks $E0 and $E1.
     NextSlowGap:
-    jsr GoUp
+    jsr StepUp
     beq NotInSlow
     jsl FitInGapVector
     bcc NextSlowGap
@@ -61,10 +96,26 @@
 
     ;; The next gap up.
     NextGapUp:
-    jsr GoUp
+    jsr StepUp
     beq TryBank0
     jsl FitInGapVector
     bcc NextGapUp
+.if ROM_VERSION = 3
+
+    ; The place counts as the last one, unless the block had to be there.
+    lda BlockAttributes
+    bit #ATTRIBUTE_BANK
+    bne ReturnPlace
+    bit #ATTRIBUTE_ADDRESS
+    bne ReturnPlace
+    lda WorkHandle
+    sta a:LastFixedPlace
+    lda WorkHandle + 2
+    sta a:LastFixedPlace + 2
+
+    ;; There is a place.
+    ReturnPlace:
+.endif
     rtl
 
     ;; Bank 0, from its start.
@@ -73,7 +124,7 @@
 
     ;; The next gap of bank 0.
     NextGapInBank0:
-    jsr GoUp
+    jsr StepUp
     lda GapStart + 2
     bne MakeRoomBelow
     jsl FitInGapVector
@@ -106,11 +157,27 @@
 
     ;; The next gap down.
     NextFastGap:
-    jsr GoDown
+    jsr StepDown
     lda GapStart + 2
     beq TrySlowBanks
     jsl FitInGapVector
     bcc NextFastGap
+.if ROM_VERSION = 3
+
+    ; The next search can go on from here.
+    lda BlockAttributes
+    bit #ATTRIBUTE_BANK
+    bne ReturnPlaceAbove
+    bit #ATTRIBUTE_ADDRESS
+    bne ReturnPlaceAbove
+    lda WorkHandle
+    sta a:LastMovablePlace
+    lda WorkHandle + 2
+    sta a:LastMovablePlace + 2
+
+    ;; There is a place.
+    ReturnPlaceAbove:
+.endif
     rtl
 
     ;; Banks $E1 and $E0.
@@ -120,7 +187,7 @@
 
     ;; The next gap down.
     NextSlowGapDown:
-    jsr GoDown
+    jsr StepDown
     lda GapStart + 2
     cmp #$E0
     bcc TryLowBank
@@ -135,7 +202,7 @@
 
     ;; The next gap down.
     NextLowGap:
-    jsr GoDown
+    jsr StepDown
     beq MakeRoomAbove
     jsl FitInGapVector
     bcc NextLowGap
@@ -150,6 +217,48 @@
     ;; There is no room.
     ReturnNoneAbove:
     rtl
+.if ROM_VERSION = 3
+
+    ;; A block that can move: the gaps below the last one that got a place come first, down to bank 1.
+    GoOnFromLast:
+    bit #ATTRIBUTE_BANK
+    bne SearchAll
+    lda a:LastMovablePlace + 2
+    beq SearchAll
+    sta LowerHandle + 2
+    lda a:LastMovablePlace
+    sta LowerHandle
+
+    ;; The next gap down.
+    NextGapBelowLast:
+    jsr StepDown
+    lda GapStart + 2
+    beq SearchAll
+    jsl FitInGapVector
+    bcc NextGapBelowLast
+    lda BlockAttributes
+    bit #ATTRIBUTE_ADDRESS
+    bne CountQuickSearch
+    lda WorkHandle
+    sta a:LastMovablePlace
+    lda WorkHandle + 2
+    sta a:LastMovablePlace + 2
+
+    ;; Counts it.
+    CountQuickSearch:
+    inc a:QuickSearchCount
+    bne ReturnQuickly
+    inc a:QuickSearchCount + 2
+
+    ;; There is a place.
+    ReturnQuickly:
+    rtl
+
+    ;; There is none there: looks at all the gaps.
+    SearchAll:
+    lda BlockAttributes
+    jmp Movable
+.endif
 .endproc
 
 ;; Starts a walk up the used list, for <GoUp>.
@@ -168,7 +277,7 @@
     rts
 .endproc
 
-;; Starts a walk down the used list, for <GoDown>.
+;; Starts a walk down the used list, for <StepDown> or a walk of the caller's own.
 ;; In: X = the offset of the last handle, from <UsedList>
 ;; Out: LowerHandle = the handle
 .proc StartDownward
@@ -210,6 +319,19 @@
 ;; Out: carry = set when it does, with GapStart = the place: at the gap's start for a block that cannot move, and
 ;;   otherwise at its end
 .proc FitInGap
+.if ROM_VERSION = 3
+    ; Most blocks have no limits: one that can move, and one that cannot. The lock and the purge level do not count.
+    lda BlockAttributes
+    and #(~(ATTRIBUTE_LOCKED | ATTRIBUTE_PURGE_LEVEL)) & $FFFF
+    bne CheckOnlyFixed
+    brl TakeEnd
+
+    ;; Whether it only cannot move.
+    CheckOnlyFixed:
+    cmp #ATTRIBUTE_FIXED
+    bne CheckBank
+    brl CheckLength
+.else
     ; There is no gap when the two blocks touch.
     lda GapStart
     cmp GapEnd
@@ -222,6 +344,7 @@
     NoFit:
     clc
     rtl
+.endif
 
     ;; A fixed bank: the gap must have a part of it. The place is not below the bank's start.
     CheckBank:
@@ -347,6 +470,13 @@
     pla
     pla
     rtl
+.if ROM_VERSION = 3
+
+    ;; It does not fit.
+    NoFit:
+    clc
+    rtl
+.endif
 
     ;; Whether the gap is as long as the block.
     CheckLength:

@@ -351,5 +351,7 @@
     ldy #2
     jmp LeaveSoundCall::LeaveWithErrorOnly
 .endproc
+.if ROM_VERSION != 3
 
     .res $4800 - *, 0
+.endif

@@ -29,6 +29,9 @@ public sealed class Ti99RomSourceTests
     // Of MAME's 994a_grom0.u500.
     private const string MonitorHash = "55A65EBBB33F7F3B41D14C97C807F8706A2BB21470D28CC9C6E00EE2531872B5";
 
+    // Of MAME's 994qi_grom0.u29.
+    private const string QiMonitorHash = "CC101FF5C8F1F6D7DF597493215B04C80CAA5308934A554567FDD0D8EE4B1686";
+
     // Of MAME's 994a_grom1.u501.
     private const string BasicHash = "727FAEBB577CA3FFF4C907965B9DF9676F5AA15327C66ABF3DD37502D94B2F97";
 
@@ -163,15 +166,24 @@ public sealed class Ti99RomSourceTests
     }
 
     /// <summary>
-    ///  The first GROM's source, in GPL, assembles to its 6K.
+    ///  The first GROM's source, in GPL, assembles to its 6K, the 99/4A's and the 99/4QI's, and the debugger shows it
+    ///  for either.
     /// </summary>
+    /// <param name="qi">True for the 99/4QI's.</param>
+    /// <param name="hash">The GROM's SHA-256.</param>
     [TestMethod]
-    public void MonitorSourceMatchesTheGrom()
+    [DataRow(false, MonitorHash)]
+    [DataRow(true, QiMonitorHash)]
+    public void MonitorSourceMatchesTheGrom(bool qi, string hash)
     {
-        AssemblyResult monitor = Ti99SdkModules.AssembleMonitor(Path.Join(Inputs, Ti99SdkModules.MonitorSource));
+        string source = Path.Join(Inputs, Ti99SdkModules.MonitorSource);
+        AssemblyResult monitor = Ti99SdkModules.AssembleMonitor(source, qi);
         ReadOnlySpan<byte> grom = monitor.Sections[0].Bytes.Span;
         grom.Length.Should().Be(Ti99SdkModules.GromSize);
-        Convert.ToHexString(SHA256.HashData(grom)).Should().Be(MonitorHash);
+        Convert.ToHexString(SHA256.HashData(grom)).Should().Be(hash);
+        DebugInfo debug = new();
+        Ti99SdkModules.AddMonitor(debug, Inputs, grom);
+        debug.Modules.Should().ContainSingle();
     }
 
     /// <summary>

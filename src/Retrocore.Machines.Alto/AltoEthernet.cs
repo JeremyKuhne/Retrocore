@@ -7,7 +7,7 @@ using Retrocore.Cpu.Alto;
 namespace Retrocore.Machines.Alto;
 
 /// <summary>
-///  The Alto II's Ethernet board: the hardware under the Ethernet task, a 16-word buffer, the transmitter and the
+///  The Alto's Ethernet board: the hardware under the Ethernet task, a 16-word buffer, the transmitter and the
 ///  receiver of the 2.94 Mb/s Ethernet.
 /// </summary>
 /// <remarks>

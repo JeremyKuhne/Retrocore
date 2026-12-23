@@ -237,10 +237,31 @@ PATTERN_COUNT = * - BatteryPatterns
 ;; Test 9: the ROM of the microcontroller that runs the keyboard and the mouse, which has one of two sums.
 ;; Out: TestCode, TestDetail = the sum, or 1 with TestDetail2 = 1 when it does not answer
 .proc AdbTest
+.if ROM_VERSION = 3
+    sep #%00110000
+    jsr ReadMicroVersion
+    bcs NoAnswer
+    rep #%00110000
+    .a16
+    .i16
+    and #$00FF
+    cmp #MICRO_VERSION_1_MB
+    bcs LargeRom
+    lda #MICRO_ROM
+    bra SetAddress
+
+    ;; The 1 MB logic board's microcontroller has 4 KB.
+    LargeRom:
+    lda #MICRO_ROM_4_KB
+
+    ;; Starts there.
+    SetAddress:
+.else
     rep #%00110000
     .a16
     .i16
     lda #MICRO_ROM
+.endif
     sta MicroAddress
     lda #MicroRom
     sta MicroPointer
@@ -250,7 +271,11 @@ PATTERN_COUNT = * - BatteryPatterns
     sep #%00110000
     .a8
     .i8
+.if ROM_VERSION = 3
+    jsr ReadMicroByte::Read
+.else
     jsr ReadMicroByte
+.endif
     bcs NoAnswer
     sta (MicroPointer)
     rep #%00110000
@@ -263,7 +288,23 @@ PATTERN_COUNT = * - BatteryPatterns
     bmi NextByte
     lda #MicroRom
     sta SumPointer
+.if ROM_VERSION = 3
+    lda MicroVersion
+    and #$00FF
+    cmp #MICRO_VERSION_1_MB
+    bcs SumLarge
     ldy #MICRO_ROM_END - MICRO_ROM - 1
+    bra Sum
+
+    ;; The 4 KB.
+    SumLarge:
+    ldy #MICRO_ROM_END - MICRO_ROM_4_KB - 1
+
+    ;; Adds them up.
+    Sum:
+.else
+    ldy #MICRO_ROM_END - MICRO_ROM - 1
+.endif
     jsr SumWords
     cmp #MICRO_ROM_SUM
     beq Good
@@ -291,6 +332,112 @@ PATTERN_COUNT = * - BatteryPatterns
     rtl
 .endproc
 
+.if ROM_VERSION = 3
+;; Reads a byte of the microcontroller's memory, without the Toolbox.
+;; In: MicroAddress = the byte's address
+;; Out: A = the byte, carry = set when the microcontroller does not answer
+;; Entry:
+;;   Read = with registers of 8 bits. The caller comes here.
+.proc ReadMicroByte
+    sep #%00110000
+
+    Read:
+    lda #ADB_COMMAND_READ_MEMORY
+    jsr SendMicroByte
+    bcs MicroFailed
+    lda MicroAddress
+    jsr SendMicroByte
+    bcs MicroFailed
+    lda MicroAddress + 1
+    jsr SendMicroByte
+    bcs MicroFailed
+    jsr GetMicroByte
+    bcs MicroFailed
+    rts
+.endproc
+
+;; Sends a byte to the microcontroller, and waits until it has taken it.
+;; In: A = the byte
+;; Out: carry = set when it does not take it, or has not taken the byte before
+;; Out: X, Y = 8 bits wide
+;; Entry:
+;;   Failed = ends <GetMicroByte> too, with the status on the stack
+.proc SendMicroByte
+    rep #%00010000
+    .i16
+    php
+    sei
+    tax
+    lda KeyboardMouseStatus
+    ror a
+    txa
+    bcs Failed
+    sta AdbData
+    ldx #MICRO_LOOKS
+
+    ;; Waits for the bit that was moved to the carry, the full command register.
+    Wait:
+    dex
+    beq Failed
+    lda KeyboardMouseStatus
+    ror a
+    bcs Wait
+    plp
+    sep #%00010000
+    clc
+    rts
+
+    Failed:
+    plp
+    sep #%00010000
+    ; Falls into MicroFailed.
+.endproc
+.i8
+
+;; The end of a transfer that failed.
+;; Out: carry = set
+.proc MicroFailed
+    sec
+    rts
+.endproc
+
+;; Waits for a byte from the microcontroller.
+;; Out: A = the byte, carry = set when none comes
+;; Out: X, Y = 8 bits wide
+.proc GetMicroByte
+    rep #%00010000
+    .i16
+    php
+    sei
+    ldx #MICRO_LOOKS
+
+    ;; Waits for the byte.
+    Wait:
+    dex
+    beq SendMicroByte::Failed
+    lda KeyboardMouseStatus
+    and #ADB_DATA_FULL
+    beq Wait
+    lda AdbData
+    plp
+    sep #%00010000
+    clc
+    rts
+.endproc
+.i8
+
+;; Reads the version of the microcontroller's ROM, which says which logic board the machine has.
+;; Out: A, MicroVersion = the version, carry = set when the microcontroller does not answer
+.proc ReadMicroVersion
+    lda #ADB_COMMAND_READ_VERSION
+    jsr SendMicroByte
+    bcs MicroFailed
+    jsr GetMicroByte
+    bcs MicroFailed
+    sta MicroVersion
+    rts
+.endproc
+.else
 ;; Reads a byte of the microcontroller's memory with the Toolbox's `ReadKeyMicroMem`, called without its dispatcher: the
 ;; stack gets three bytes for the program's return address, and the return address here for the dispatcher's.
 ;; In: MicroAddress = the byte's address
@@ -341,3 +488,4 @@ PATTERN_COUNT = * - BatteryPatterns
     lda MicroByte
     rts
 .endproc
+.endif

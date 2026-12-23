@@ -53,6 +53,23 @@ public sealed record PascalFrame(
     public bool InMemory { get; init; } = true;
 
     /// <summary>
+    ///  Gets the size in words of its local variables, which in the p-System's version IV.0 its parameters follow,
+    ///  or 0 for Apple Pascal's, whose <see cref="Words"/> have both.
+    /// </summary>
+    public int Locals { get; init; }
+
+    /// <summary>
+    ///  Gets the number of a variable's first word, as <c>LDL</c> numbers it from 1.
+    /// </summary>
+    /// <param name="variable">The variable.</param>
+    /// <returns>The number.</returns>
+    public int NumberOf(PascalVariable variable)
+    {
+        ArgumentNullException.ThrowIfNull(variable);
+        return variable.IsArgument ? Locals + variable.Word : variable.Word;
+    }
+
+    /// <summary>
     ///  Gets where a local or parameter is, as <c>LDL</c> numbers it from 1.
     /// </summary>
     /// <param name="number">The number.</param>

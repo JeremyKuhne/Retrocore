@@ -33,12 +33,14 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | TIRS232D | TI-99/4 Home Computer EIA RS232C Peripheral Detailed Software Functional Specification, version 2.0 | 1983 | Texas Instruments | <https://archive.org/details/rs-232-detailed-specs> |
 | WD279X | WD279X-02 Floppy Disk Formatter/Controller Family data sheet, in the Storage Management Products Handbook (pages 111-136) | 1984 | Western Digital | <https://bitsavers.trailing-edge.com/components/westernDigital/_dataBooks/wd1984storageProducts_01.pdf> |
 | MC6801RM | MC6801 8-Bit Single-Chip Microcomputer Reference Manual, MC6801RM(AD2) | May 1984 | Motorola | <https://bitsavers.trailing-edge.com/components/motorola/6801/MC6801RM_AD2_MC6801_Reference_Manual_May84.pdf> |
+| IKBD85 | Intelligent Keyboard (ikbd) Protocol | February 1985 | Atari | <https://archive.org/details/rearc_atari-st-e-tt-toolkit-b1-52-intelligent-keyboard-ikbd-protocol-1985-02-26> |
 | LBRM84 | Lisa Boot ROM Manual, version 1.3, for the boot ROM 341-0175-H | February 1984 | Apple Computer | <https://archive.org/details/bitsavers_applelisaL3Feb84_1653564> |
 | LHRM83 | Lisa Hardware Reference Manual | May 1983 | Apple Computer | <https://archive.org/details/Lisa_Hardware_Reference_Manual_1983-05-31_Apple> |
 | INSIDEMAC2 | Inside Macintosh, Volume II | 1984 | Apple Computer | <https://bitsavers.trailing-edge.com/pdf/apple/mac/> |
 | INSIDEMAC3 | Inside Macintosh, Volume III | 1985 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_III_1985.pdf> |
 | INSIDEMAC4 | Inside Macintosh, Volume IV | 1986 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_IV_1986.pdf> |
 | INSIDEMAC5 | Inside Macintosh, Volume V | 1986 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_V_1986.pdf> |
+| MACDCD | Rigid Disk Interface Spec (the Hard Disk 20's, version 1.2a) | 1985 | Apple Computer | <https://bitsavers.trailing-edge.com/pdf/apple/disk/hd20/> |
 | MACTN86 | Macintosh Technical Notes, 1986 collection | 1986 | Apple Computer | <https://archive.org/details/macintosh-technical-notes-1987> |
 | MACTN87 | Macintosh Technical Notes, 1987 collection | 1987 | Apple Computer | <https://archive.org/details/macintosh-technical-notes-1987> |
 | GMFH | Guide to the Macintosh Family Hardware, second edition | 1990 | Addison-Wesley | <https://archive.org/details/apple-guide-macintosh-family-hardware> |

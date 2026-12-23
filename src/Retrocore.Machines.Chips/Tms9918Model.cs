@@ -10,6 +10,11 @@ namespace Retrocore.Machines.Chips;
 public enum Tms9918Model
 {
     /// <summary>
+    ///  The TMS9918: a 9918A without Graphics II, whose mode bit M3 does nothing. The TI-99/4's.
+    /// </summary>
+    Tms9918,
+
+    /// <summary>
     ///  The TMS9918A: 60 Hz, 262 lines, composite video out. The TI-99/4A's and the MSX's.
     /// </summary>
     Tms9918A,
@@ -20,7 +25,7 @@ public enum Tms9918Model
     Tms9928A,
 
     /// <summary>
-    ///  The TMS9929A: the 9928A's outputs at 50 Hz, 313 lines. PAL ColecoVisions'.
+    ///  The TMS9929A: the 9928A's outputs at 50 Hz, 313 lines. PAL ColecoVisions' and TI-99/4As'.
     /// </summary>
     Tms9929A
 }

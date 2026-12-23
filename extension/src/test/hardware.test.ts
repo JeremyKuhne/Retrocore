@@ -39,10 +39,11 @@ test("the Mockingboard is offered only for slot 4, and Disk II, mouse, ProFile, 
         "slot 0 takes the language and firmware cards");
 });
 
-test("the Apple IIgs's slots are offered Disk II, Mockingboard and ProFile cards", () => {
+test("the Apple IIgs's slots are offered Disk II, Mockingboard, ProFile and 3.5 controller cards", () => {
     for (const slot of ["slot1", "slot4", "slot7"]) {
         assert.deepEqual(cardsFor(slot, "apple2gs").map(card => card.label), [
-            "Disk II controller", "Disk II controller, 13-sector", "Mockingboard", "ProFile interface card"
+            "Disk II controller", "Disk II controller, 13-sector", "Mockingboard", "ProFile interface card",
+            "3.5 disk controller, Apple's firmware"
         ]);
     }
 });

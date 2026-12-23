@@ -49,9 +49,12 @@ internal sealed class Ti99PSystemMemory(Ti99Machine machine, Ti99PcodeCard card)
     private static byte Grom(IReadOnlyList<Tmc0430> groms, ushort address)
     {
         int offset = address % Tmc0430.Space;
-        for (int index = 0; index < groms.Count && offset < Tmc0430.Size; index++)
+        for (int index = 0; index < groms.Count; index++)
         {
-            if (groms[index].Number == address / Tmc0430.Space) { return groms[index].Contents[offset]; }
+            if (groms[index].Number == address / Tmc0430.Space && offset < groms[index].Contents.Length)
+            {
+                return groms[index].Contents[offset];
+            }
         }
 
         return 0;

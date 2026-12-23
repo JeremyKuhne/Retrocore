@@ -32,12 +32,24 @@
     ;; Where a read or a write starts.
     ;; Also: dCtlPosition (INSIDEMAC3)
     POSITION = 16
+    ;; A handle to memory of the driver's own, or 0.
+    ;; Also: dCtlStorage (INSIDEMAC3)
+    STORAGE = 20
     ;; The driver's number.
     ;; Also: dCtlRefNum (INSIDEMAC3)
     REFERENCE = 24
-    ;; How often a driver that asks for time gets it, in ticks: a word. The desk accessory's events are in the next.
+    ;; The <Ticks> when a driver with a <DeviceEntry::DELAY> last got its time: a long.
+    ;; Also: dCtlCurTicks (INSIDEMAC3)
+    TICKS = 26
+    ;; The desk accessory's window, or 0.
+    ;; Also: dCtlWindow (INSIDEMAC3)
+    WINDOW = 30
+    ;; How often a driver that asks for time gets it, in ticks: a word.
     ;; Also: dCtlDelay (INSIDEMAC3)
     DELAY = 34
+    ;; The events that a desk accessory takes, a bit each by <EventRecord::KIND>: a word.
+    ;; Also: dCtlEMask (INSIDEMAC3)
+    EVENTS = 36
     ;; The number of the driver's menu: a word.
     ;; Also: dCtlMenu (INSIDEMAC3)
     MENU = 38
@@ -79,6 +91,9 @@ LOCKED_BIT = 7
     ;; Status calls.
     ;; Also: dStatEnable (INSIDEMAC3)
     STATUS_BIT = 3
+    ;; A control call before a program's heap is made anew.
+    ;; Also: dNeedGoodBye (INSIDEMAC2, INSIDEMAC3)
+    GOODBYE_BIT = 4
 .endenum
 
 ;; The start of a driver, as offsets. The routines are words, offsets from the driver's start.
@@ -172,7 +187,8 @@ ERROR_NO_RESOURCE = -192
 LOOK_IN_ROM = $FFFF
 
 ;; Entries in <DriverVectors>.
-;; Parameters: name = the routine
+;; Parameters:
+;;   name = the routine
 .macro DriverVector name
     .dbyt name - DriverVectors
 .endmacro

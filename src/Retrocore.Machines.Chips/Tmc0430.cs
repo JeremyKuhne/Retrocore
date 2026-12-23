@@ -77,7 +77,7 @@ public sealed class Tmc0430
 
     private const int CounterMask = Space - 1;
 
-    private readonly byte[] _contents = new byte[Size];
+    private readonly byte[] _contents;
     private readonly int _number;
     private ushort _address;
     private byte _lastWritten;
@@ -89,17 +89,24 @@ public sealed class Tmc0430
     /// </summary>
     /// <param name="number">The GROM's number, 0 to 7, which picks the 8 KB of the address space it answers.</param>
     /// <param name="contents">
-    ///  Its contents, at most <see cref="Size"/> bytes from the start of its space; any bytes not given read as 0.
+    ///  Its contents, at most <paramref name="size"/> bytes from the start of its space; any bytes not given read as 0.
+    /// </param>
+    /// <param name="size">
+    ///  The bytes it holds: <see cref="Size"/>, or up to <see cref="Space"/> for a circuit that emulates a GROM and
+    ///  fills its space.
     /// </param>
     /// <exception cref="ArgumentOutOfRangeException">
-    ///  <paramref name="number"/> is not 0 to 7, or <paramref name="contents"/> is longer than <see cref="Size"/>.
+    ///  <paramref name="number"/> is not 0 to 7, <paramref name="size"/> is over <see cref="Space"/>, or
+    ///  <paramref name="contents"/> is longer than <paramref name="size"/>.
     /// </exception>
-    public Tmc0430(int number, ReadOnlySpan<byte> contents)
+    public Tmc0430(int number, ReadOnlySpan<byte> contents, int size = Size)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(number);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(number, 7);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(contents.Length, Size, nameof(contents));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(size, Space);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(contents.Length, size, nameof(contents));
         _number = number;
+        _contents = new byte[size];
         contents.CopyTo(_contents);
     }
 
@@ -109,7 +116,7 @@ public sealed class Tmc0430
     public int Number => _number;
 
     /// <summary>
-    ///  Gets the GROM's contents, <see cref="Size"/> bytes, for a debugger; reading them moves nothing.
+    ///  Gets the GROM's contents, all the bytes it holds, for a debugger; reading them moves nothing.
     /// </summary>
     public ReadOnlySpan<byte> Contents => _contents;
 
@@ -149,7 +156,7 @@ public sealed class Tmc0430
     /// </summary>
     /// <returns>
     ///  The byte, or <see langword="null"/> when this GROM does not drive it: the byte's address is another GROM's or
-    ///  above this one's 6 KB.
+    ///  above the bytes this one holds.
     /// </returns>
     public byte? ReadData()
     {
@@ -171,7 +178,7 @@ public sealed class Tmc0430
     private void Fetch()
     {
         int offset = _address & CounterMask;
-        _prefetchedHere = _address >> 13 == _number && offset < Size;
+        _prefetchedHere = _address >> 13 == _number && offset < _contents.Length;
         _prefetched = _prefetchedHere ? _contents[offset] : (byte)0;
         _address = (ushort)((_address & ~CounterMask) | ((_address + 1) & CounterMask));
     }

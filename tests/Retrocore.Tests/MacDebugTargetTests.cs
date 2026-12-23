@@ -173,7 +173,8 @@ public sealed class MacDebugTargetTests
     }
 
     /// <summary>
-    ///  A launch without the dumps, or that asks for the SDK's ROMs, says what it needs.
+    ///  A launch without the dumps, or that asks for the SDK's ROMs, says what it needs where the
+    ///  SDK can't build the ROM.
     /// </summary>
     /// <param name="roms">The launch's <c>roms</c>.</param>
     [TestMethod]
@@ -187,6 +188,38 @@ public sealed class MacDebugTargetTests
             JsonObject args = new() { ["machine"] = "mac128k", ["roms"] = roms, ["romDirectory"] = folder };
             Action launch = () => MacDebugTarget.Launch(args);
             launch.Should().Throw<ArgumentException>().WithMessage("*mac128k*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The Macintosh Plus's and the 512K enhanced's ROM can be the SDK's own build, which the debugger shows. A folder
+    ///  of sources without it is a fault.
+    /// </summary>
+    /// <param name="machine">The launch's machine.</param>
+    /// <param name="model">The launch's model, or null.</param>
+    [TestMethod]
+    [DataRow("macplus", null)]
+    [DataRow("mac512k", "512ke")]
+    public void LaunchBuildsThePlusRom(string machine, string? model)
+    {
+        JsonObject args = new() { ["machine"] = machine, ["model"] = model, ["roms"] = "sdk" };
+        MacDebugTarget.MissingRoms(machine, args).Should().BeNull();
+        MacDebugTarget target = MacDebugTarget.Launch(args);
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, directory: null);
+        target.Hardware()[1].Description.Should().Contain("SDK's build");
+        debug.Resolve("FindStartupDisk").Should().BeInRange(0x40_0000, 0x41_FFFF);
+
+        string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
+        try
+        {
+            args["sdkRoms"] = folder;
+            Action launch = () => MacDebugTarget.Launch(args);
+            launch.Should().Throw<ArgumentException>().WithMessage("*PlusRom.asm is missing*");
         }
         finally
         {
@@ -656,7 +689,7 @@ public sealed class MacDebugTargetTests
     public void ProgramRunsOnceTheRomIsReady(string id, int? kilobytes = null, string? variant = null)
     {
         MacModel model = variant is null ? Model(id) : MacModel.Mac512KEnhanced;
-        MacRoms.LoadMachineOrSkip(model);
+        string roms = MacRoms.LaunchRomsOrSkip(model);
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         try
         {
@@ -672,6 +705,7 @@ public sealed class MacDebugTargetTests
             JsonObject launch = new()
             {
                 ["machine"] = id,
+                ["roms"] = roms,
                 ["romDirectory"] = MacRoms.Directory,
                 ["source"] = source,
                 ["stopOnEntry"] = true
@@ -728,8 +762,8 @@ public sealed class MacDebugTargetTests
     [DataRow("macse")]
     public void TrapsAreCallsByName(string id)
     {
-        MacRoms.LoadMachineOrSkip(Model(id));
         bool isLarge = id is "macplus" or "macse";
+        string roms = MacRoms.LaunchRomsOrSkip(Model(id));
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         try
         {
@@ -756,6 +790,7 @@ public sealed class MacDebugTargetTests
             client.Request("launch", new()
             {
                 ["machine"] = id,
+                ["roms"] = roms,
                 ["romDirectory"] = MacRoms.Directory,
                 ["source"] = source,
                 ["stopOnEntry"] = true
@@ -832,7 +867,7 @@ public sealed class MacDebugTargetTests
     [TestMethod]
     public void BreakpointsNameTraps()
     {
-        MacRoms.LoadMachineOrSkip(Model("macplus"));
+        string roms = MacRoms.LaunchRomsOrSkip(Model("macplus"));
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         try
         {
@@ -852,6 +887,7 @@ public sealed class MacDebugTargetTests
             client.Request("launch", new()
             {
                 ["machine"] = "macplus",
+                ["roms"] = roms,
                 ["romDirectory"] = MacRoms.Directory,
                 ["source"] = source,
                 ["stopOnEntry"] = true

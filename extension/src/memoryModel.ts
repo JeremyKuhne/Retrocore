@@ -53,8 +53,8 @@ export function addressAt(line: string, character: number): string | undefined {
 
 /**
  * Splits a memory reference the debugger handed out, such as "0x0400", "aux:0x0400" or "0400", into its bank and
- * address; undefined when it is an expression the debugger must evaluate. A bank's addresses are 16-bit; the CPU's
- * memory reaches 24 bits, such as the Lisa's 68000's 0xFE0000, and the debugger refuses one past its own CPU's.
+ * address; undefined when it is an expression the debugger must evaluate. Addresses reach
+ * 24 bits, such as the Lisa's 68000's 0xFE0000, and the debugger refuses one past its CPU's, or its bank's.
  */
 export function parseReference(reference: string): ParsedReference | undefined {
     const match = /^\s*(?:([A-Za-z][A-Za-z0-9]*):)?\s*(?:0[xX]([0-9A-Fa-f]+)|([0-9][0-9A-Fa-f]*))\s*$/.exec(reference);
@@ -63,12 +63,17 @@ export function parseReference(reference: string): ParsedReference | undefined {
     // cpu: names memory as the machine's own CPU maps it, as no bank does.
     const bank = match[1]?.toLowerCase();
     const named = bank === undefined || bank === "cpu" ? null : bank;
-    return address > (named === null ? 0xFFFFFF : 0xFFFF) ? undefined : { bank: named, address };
+    return address > 0xFFFFFF ? undefined : { bank: named, address };
 }
 
-/** Whether an address is one a space with addresses of so many hex digits has: below $10000 for 4, $1000000 for 6. */
-export function inSpace(address: number, digits: number): boolean {
-    return address >= 0 && address < 16 ** digits;
+/** Whether a space of so many addresses has an address: 64K unless the debugger gives its size, 16M for the Lisa's 68000's. */
+export function inSpace(address: number, size = 0x10000): boolean {
+    return address >= 0 && address < size;
+}
+
+/** A space's size as its rows show it, such as "64 KB" or "16 MB". */
+export function sizeText(size = 0x10000): string {
+    return size >= 0x100000 ? `${size / 0x100000} MB` : `${size / 0x400} KB`;
 }
 
 /**

@@ -183,7 +183,13 @@ ROOT_DIRECTORY = 2
 ;; version, and entries that code outside the ROM can use.
 RomHeader:
     ; The sum of the words after this long, which <TestRomAndMemory> checks.
+    .if REVISION = 1
+    Long $4D1EEEE1
+    .elseif REVISION = 2
+    Long $4D1EEAE1
+    .else
     Long $4D1F8172
+    .endif
     Long RomStart + ResetEntry - RomHeader
 
     ; The version: ROM type 0, version $75.
@@ -197,9 +203,10 @@ RomHeader:
     bra.w RepeatSelfTest
 
     ; Where the ROM's resources are, from its start.
-    Long $0176F8
+    Long RomResourceList - RomStart
 
-    ; An entry of the File Manager's.
+;; The entry of <EjectDrive> for the Toolbox.
+EjectEntry:
     jmp [EjectDrive,pc]
     .res 8
 
@@ -690,7 +697,7 @@ HexDigits:
     clr.l [MouseButtonTicks].w
     clr.l [SysFontFam].w
     clr.l [WidthTabHandle].w
-    clr.w [Variable0BAC].w
+    clr.w [MenuTextSide].w
     clr.b [LineBreakStart].w
 
     ; The mouse's button as it is.
@@ -1193,8 +1200,13 @@ SoundDriverName:
     move.l a1,[IoParam::NAME,a0]
     Trap Open
     adda.w #IO_PARAM_BYTES,a7
+    .if REVISION < 3
+    clr.w [StartedDisks].w
+    jsr [StartScsiDisks,pc]
+    .else
     jsr [InitScsi]
     nop
+    .endif
     subq.w #4,a7
     move.l #'S' << 24 | 'E' << 16 | 'R' << 8 | 'D',-[a7]
     clr.w -[a7]

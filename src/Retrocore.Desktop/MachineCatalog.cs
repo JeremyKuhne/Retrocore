@@ -132,6 +132,14 @@ internal static class MachineCatalog
         new("Local network", "network", "Reaches the network's Altos set to this, and ContrAlto's"),
     ], "none");
 
+    // The keys held as the Alto boots, which pick what from.
+    private static readonly MachineChoice s_altoBoot = new("bootKeys", "Boot from",
+    [
+        new("The disk pack", "", "Drive 0's"),
+        new("The network", "BS", "A boot server's first file, as with BS held; wants the Ethernet"),
+        new("The network's Executive", "BS '", "The Executive that starts a boot server's programs, as with BS and ' held; wants the Ethernet"),
+    ], "");
+
     // The Alto's Trident controller and drives.
     private static readonly MachineChoice s_altoTridents = new("tridentDrives", "Trident disks",
     [
@@ -139,6 +147,20 @@ internal static class MachineCatalog
         new("One drive", 1, "For a T-80 or T-300 pack, 76 or 289 MB"),
         new("Two drives", 2, "Each for a T-80 or T-300 pack"),
     ], 0);
+
+    // The Alto's laser printer, with the Orbit that drives it.
+    private static readonly MachineChoice s_altoPrinter = new("doverPrinter", "Printer",
+    [
+        new("None", Value: false, "No Orbit and no printer"),
+        new("Dover", Value: true, "The Orbit and a Dover laser printer, whose pages go into a PDF file"),
+    ], Default: false);
+
+    // The Alto I's digital-to-analog converter and organ keyboard.
+    private static readonly MachineChoice s_altoMusic = new("musicHardware", "Music hardware",
+    [
+        new("None", Value: false, "No sound"),
+        new("Converter and organ keyboard", Value: true, "For the Smalltalk-72 music system, which wants the Ethernet too"),
+    ], Default: false);
 
     // The ColecoVision's video standard, which picks the video chip and OS7, and its sound.
     private static readonly MachineChoice s_colecoVideo = new("video", "Video",
@@ -166,12 +188,23 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_adamSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
-    // The TI-99/4A's expansion box with its 32K memory expansion, its disk controller, its RS232 card and its
-    // P-Code card, the Speech Synthesizer, and its sound.
+    // The TI-99/4A's and 99/4QI's video standard, and theirs and the 99/4's expansion box with its 32K memory expansion,
+    // its disk controller, its RS232 card and its P-Code card, the Speech Synthesizer, and sound.
+    private static readonly MachineChoice s_ti99Video = new("video", "Video",
+        [new("NTSC", "ntsc", "The TMS9918A at 60 Hz"), new("PAL", "pal", "The TMS9929A at 50 Hz")], "ntsc");
+
     private static readonly MachineChoice s_ti99Expansion = new("memoryExpansion", "Memory expansion",
     [
         new("None", Value: false, "The console's own 256-byte scratchpad"),
         new("32K memory expansion", Value: true, "The expansion box's card, at >2000->3FFF and >A000->FFFF"),
+        new("32K on the 16-bit bus", "16-bit", "The console modified to hold the 32K itself, without wait states"),
+        new("Super AMS card, 128K", "ams-128k", "128K in 4K pages, which a program maps at >2000->3FFF and >A000->FFFF"),
+        new("Super AMS card, 256K", "ams-256k", "256K in 4K pages"),
+        new("Super AMS card, 512K", "ams-512k", "512K in 4K pages"),
+        new("Super AMS card, 1 MB", "ams-1m", "1 MB in 4K pages"),
+        new("Foundation 128K card", "foundation-128k", "Four 32K banks, switched at CRU >1E00, without its RAM disk"),
+        new("Myarc 128K card", "myarc-128k", "Four 32K banks, switched at CRU >1000, without its RAM disk"),
+        new("Myarc 512K card", "myarc-512k", "Sixteen 32K banks, switched at CRU >1000, without its RAM disk"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99DiskController = new("diskController", "Disk controller",
@@ -181,6 +214,8 @@ internal static class MachineCatalog
             "Disk controller",
             Value: true,
             "The expansion box's card with drives DSK1-DSK3"),
+        new("CorComp disk controller", "corcomp", "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ccdcc or ti99_ccfdc set"),
+        new("Myarc disk controller", "myarc", "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ddcc1 set"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Rs232 = new("rs232Card", "RS232 card",
@@ -777,10 +812,22 @@ internal static class MachineCatalog
             Options(("machine", "adam")), [s_adamExpander, s_adamSound]),
         new("alto", "Xerox Alto II",
             "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and Diablo disk drives",
-            Options(("machine", "alto")), [s_altoDrives, s_altoTridents, s_altoControlStore, s_altoEthernet]),
+            Options(("machine", "alto")), [s_altoDrives, s_altoTridents, s_altoControlStore, s_altoEthernet, s_altoBoot, s_altoPrinter]),
+        new("alto1", "Xerox Alto I",
+            "The Alto of 1973: microcoded, a 170 ns cycle, 64K words, the Alto II's screen, mouse, keyboard and disk drives",
+            Options(("machine", "alto"), ("model", "alto1")),
+            [s_altoDrives, s_altoTridents, s_altoEthernet, s_altoBoot, s_altoPrinter, s_altoMusic]),
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
             Options(("machine", "ti99-4a")),
+            [s_ti99Video, s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
+        new("ti99-4qi", "TI-99/4QI",
+            "The TI-99/4A of 1983, whose menu leaves out cartridges of ROM alone",
+            Options(("machine", "ti99-4a"), ("model", "99-4qi")),
+            [s_ti99Video, s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
+        new("ti99-4", "TI-99/4",
+            "The first of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator, from MAME's ti99_4 set",
+            Options(("machine", "ti99-4a"), ("model", "99-4")),
             [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
     ];
 
@@ -874,7 +921,10 @@ internal static class MachineCatalog
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
         ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
         ["alto"] = new(["dsk", "dsk44"], [], [], []),
+        ["alto1"] = new(["dsk", "dsk44"], [], [], []),
         ["ti99-4a"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
+        ["ti99-4qi"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
+        ["ti99-4"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
     };
 
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.
@@ -890,8 +940,10 @@ internal static class MachineCatalog
         ["atari800"] = new() { [""] = "atari800" },
         ["osi400"] = new() { [""] = "6502" },
         ["mac512k"] = new() { ["512k"] = "" },
+        ["ti99-4a"] = new() { ["99-4a"] = "" },
         ["atarist"] = new() { ["st"] = "" },
         ["kaypro2"] = new() { ["2"] = "", ["kaypro2"] = "", ["kaypro4"] = "4" },
+        ["alto"] = new() { ["alto2"] = "" },
         ["trs80-model3"] = new()
         {
             [""] = "3",
@@ -992,7 +1044,7 @@ internal static class MachineCatalog
                 "atari800" when machine.HasBuiltInAtariBasic => "Plugs it into the cartridge slot, over the built-in BASIC",
                 "atari800" => "Plugs it into the left slot in place of BASIC",
                 "atarist" => "Plugs it into the cartridge port, where TOS looks for one as it starts",
-                "ti99-4a" => "Plugs it in the cartridge port: a standard, paged or Mini Memory .rpk, or a ROM image of up to 8 KB at >6000",
+                "ti99-4a" => "Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB",
                 _ => "Plugs it into the cartridge slot",
             };
 

@@ -115,7 +115,7 @@ public sealed partial class DesktopStartMediaTests
         string? tape = MachineCatalog.Configuration(Machine("ti99-4a"), StartKind.Tape, "prog.wav")["cassette1"]?.GetValue<string>();
         tape.Should().Be("prog.wav");
         Choice("ti99-4a", StartKind.Tape).Detail.Should().Be("Puts it in CS1, played once the console reads it with the motor on");
-        Choice("ti99-4a", StartKind.Cartridge).Detail.Should().Be("Plugs it in the cartridge port: a standard, paged or Mini Memory .rpk, or a ROM image of up to 8 KB at >6000");
+        Choice("ti99-4a", StartKind.Cartridge).Detail.Should().Be("Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB");
         Choice("ti99-4a", StartKind.Disk).Detail.Should().Be("Puts it in DSK1 of the disk controller in the expansion box");
         Choice("ti99-4a", StartKind.Disk).Formats.Should().Equal("dsk", "dmk");
         JsonObject tiDisk = MachineCatalog.Configuration(Machine("ti99-4a"), StartKind.Disk, "volume.dsk");
@@ -125,6 +125,12 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.Refusal("TI-99/4A", tiDisk, tiController, value: false)
             .Should().Be("TI-99/4A starts with disks in its drives, so it keeps its disk controller.");
 
+        // Another maker's card takes the disk too.
+        MachineCatalog.Refusal("TI-99/4A", tiDisk, tiController, "myarc").Should().BeNull();
+        JsonObject myarc = MachineCatalog.WithSetting(tiDisk, tiController, "myarc");
+        myarc["diskController"]?.GetValue<string>().Should().Be("myarc");
+        MachineCatalog.Value(tiController, myarc).Should().Be("myarc");
+
         JsonObject pcode = MachineCatalog.Configuration(Machine("ti99-4a"));
         MachineChoice expansion = Machine("ti99-4a").Choices.Single(choice => choice.Option == "memoryExpansion");
         MachineCatalog.Value(expansion, pcode).Should().Be(expected: false);
@@ -133,6 +139,16 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.Value(expansion, pcode).Should().Be(expected: true, "the P-Code card brings it");
         MachineCatalog.Refusal("TI-99/4A", pcode, expansion, value: false)
             .Should().Be("TI-99/4A has the P-Code card, so it keeps its memory expansion.");
+
+        // The console's own 32K serves the card too.
+        MachineCatalog.Refusal("TI-99/4A", pcode, expansion, "16-bit").Should().BeNull();
+        JsonObject modified = MachineCatalog.WithSetting(pcode, expansion, "16-bit");
+        modified["memoryExpansion"]?.GetValue<string>().Should().Be("16-bit");
+        MachineCatalog.Value(expansion, modified).Should().Be("16-bit");
+        JsonObject modifiedAlone = new() { ["machine"] = "ti99-4a", ["memoryExpansion"] = "16-bit" };
+        MachineChoice added = Machine("ti99-4a").Choices.Single(choice => choice.Option == "pcodeCard");
+        MachineCatalog.WithSetting(modifiedAlone, added, value: true)["memoryExpansion"]?.GetValue<string>()
+            .Should().Be("16-bit");
 
         // A launch that rules the memory expansion out takes the card with it.
         JsonObject bare = MachineCatalog.Configuration(Machine("ti99-4a"));
@@ -414,7 +430,7 @@ public sealed partial class DesktopStartMediaTests
             }
 
             // The debugger tests' synthetic chips stand in for these machines' ROMs: the Apple IIgs's, the Macintosh's
-            // and the Atari ST's, as CI has no dumps and the SDK can't build them, and the others' to keep
+            // and the Atari ST's, as CI has no dumps and the SDK can't build most of them, and the others' to keep
             // their launches quick.
             string? romFolder = family switch
             {
@@ -432,8 +448,14 @@ public sealed partial class DesktopStartMediaTests
 
             if (romFolder is not null) { configuration["romDirectory"] = romFolder; }
 
-            // Stand-ins for the TI-99/4A's disk controller's DSR ROM, so that it isn't built.
-            if (family == "ti99-4a" && romFolder is not null) { Ti99DebugTargetTests.WriteDiskDsr(romFolder); }
+            // Stand-ins for the TI-99/4A's disk controller's DSR ROM, so that it isn't built, the 99/4QI's GROM 0 and the
+            // 99/4's ROMs.
+            if (family == "ti99-4a" && romFolder is not null)
+            {
+                Ti99DebugTargetTests.WriteDiskDsr(romFolder);
+                File.WriteAllBytes(Path.Join(romFolder, "994qi_grom0.u29"), new byte[0x1800]);
+                Ti99DebugTargetTests.WriteOriginalRoms(romFolder);
+            }
 
             IReadOnlyList<DeviceState> devices;
             try

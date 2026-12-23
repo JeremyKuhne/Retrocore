@@ -65,6 +65,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Model 100/Tandy 102 | Portable Disk Drive | `tpdd` | A TPDD with a `.pdd1` disk or a TPDD-2 with a `.pdd2`, on the RS-232 connector while it holds one, or a folder on the host served as a TPDD's disk with **Insert Folder**. A disk saves in its own model's format, is journalled and can be undone; a folder takes the machine's writes as they come. See [Trs80Model100.md](Trs80Model100.md#the-disk-drive). |
 | Model 100/Tandy 102 | RS-232 port | `serial` | What the IM6402 UART sends on the RS-232 connector at the rate and format the ROM set, to a file as the printer's are (`.txt` or `.bin`); it takes what the host **sends**, at that rate, through RST 6.5; see [Trs80Model100.md](Trs80Model100.md#the-serial-port-and-printer). |
 | Apple IIgs | 3.5-inch drives | `disk35d1`, `disk35d2` | The disk port's Apple 3.5 Drives, slot 5: 400K and 800K disks as `.po`, `.2mg`, `.hdv`, `.img` and `.dsk` images, with write protection, and saving as on the Apple II. A disk that the machine ejects is kept to be saved. |
+| Apple IIgs | 3.5 controller's drives | `slotNdisk35d1`, `slotNdisk35d2` | Present for each 3.5 controller with Apple's firmware, which **Add Card** puts in a slot. SuperDrives, as on the Apple II. |
 | Apple IIgs | 5.25-inch drives | `disk525d1`, `disk525d2` | The disk port's Apple 5.25 Drives, slot 6, taking the Apple II's `.dsk`, `.do`, `.po` and `.woz` disks. |
 | Apple IIgs | Disk II cards' drives | `disk1`, `disk2` (slot 6); `slotNdisk1`, `slotNdisk2` (other slots) | As on the Apple II, for each Disk II card that **Add Card** puts in a slot, besides the disk port's drives. |
 | Apple IIgs | Retrocore Block Controller | `blockController` | As on the Apple II, in slot 7, for a `diskImage` larger than a floppy disk, or for one of any size or none with `diskController: "blockController"`. |
@@ -79,8 +80,9 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE | Floppy drives | `disk1`-`disk3` | The internal drive, 400K on the 128K and 512K and 800K on the others, and, when they are there, the external one, `disk2`, and the SE's second internal one, `disk3`, take DiskCopy 4.2 `.dc42` or `.image` disks or raw `.img` or `.dsk` ones, and save to their images ([Macintosh.md](Macintosh.md)). |
 | Macintosh Plus, SE | SCSI hard disks | `scsi0`-`scsi6` | One place, or as many as the launch's `hardDisks` has: raw `.img` or `.hda` images of 512-byte blocks, saved to their images ([Macintosh.md](Macintosh.md)). |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE | Serial ports | `serialA`, `serialB` | The modem and printer ports, on the Z8530's channels A and B, as the Lisa's are; what a port sends goes out while the program has RTS on ([Macintosh.md](Macintosh.md)). |
-| Xerox Alto II | Diablo drives | `disk0`, `disk1` | Packs of the Model 31 (`.dsk`) or 44 (`.dsk44`), both drives the same model, saved to their images. |
-| Xerox Alto II | Trident drives | `trident0`-`trident7` | With the launch's `tridentDrives` or `hardDisks`: packs of the T-80 (`.dsk80`, 76 MB) or T-300 (`.dsk300`, 289 MB), saved to their images. A blank one has no format until the Alto's `TRIEX` or `TFU` writes it. |
+| Xerox Alto | Diablo drives | `disk0`, `disk1` | Packs of the Model 31 (`.dsk`) or 44 (`.dsk44`), both drives the same model, saved to their images. |
+| Xerox Alto | Trident drives | `trident0`-`trident7` | With the launch's `tridentDrives` or `hardDisks`: packs of the T-80 (`.dsk80`, 76 MB) or T-300 (`.dsk300`, 289 MB), saved to their images. A blank one has no format until the Alto's `TRIEX` or `TFU` writes it. |
+| Xerox Alto | Dover printer | `printer` | With the launch's `doverPrinter`: the Orbit, Xerox's image generator, and a Dover laser printer on it. **Record** names a `.pdf` file, which has every sheet so far after each one comes out. Xerox's `Orbit` prints text files, and `Spruce` Press files, with the fonts on a Trident pack. |
 | CoCo | Serial I/O, RS-232 Pak | `serial`; `rs232` (with `rs232Pak`, or in a `multiPak` slot) | What the serial I/O port sends bit by bit on PIA 1's PA1, read at the launch's `serialBaud` (600 by default, as `PRINT #-2` starts), and what the RS-232 Pak's 6551 sends at its programmed rate, to a file as the printer's are (`.txt` or `.bin`). Both take what the host **sends**: text or a file, into PB0 on a line's cable (`serialCable` `line`) at `serialBaud`, or into the 6551 at its rate; see [Coco.md](Coco.md#serial-ports). |
 | Dragon | Parallel printer | `printer` | What the Centronics port gets, to a file as the printers' are ([Dragon.md](Dragon.md)). |
 | Dragon 64, Tano Dragon 64, Dragon 200, Dragon 200-E | Serial port | `serial` | What the 6551 sends at its programmed rate, to a file as the printer's are (`.txt` or `.bin`). It takes what the host **sends**, text or a file, while the program has DTR on ([Dragon.md](Dragon.md)). |
@@ -89,8 +91,8 @@ Cartridges are ROM inputs, whose image is never written back. The CoCo's and Dra
 ColecoVision's slot and the Atari ST's port take a change of ROM while the machine runs, which mostly asks for a reset
 ([CartridgeSlots.md](CartridgeSlots.md) has the rules). The VIC-20's and C64's expansion ports, the 8-bit Atari's
 slots, and the Adam's and the TI-99/4A's are filled at launch only. Where a format names unsupported cartridge hardware
-it is refused, and cartridges with volatile RAM or other runtime state remain launch-only. That state, except the
-TI-99/4A Mini Memory's RAM (`cartridgeRam`), is not written back, journalled or offered Undo; flash is not saved either.
+it is refused, and cartridges with volatile RAM or other runtime state remain launch-only. That state, except a
+TI-99/4A cartridge's battery-backed RAM (`cartridgeRam`), is not written back, journalled or offered Undo; flash is not saved either.
 CoCo disk-controller and RS-232 paks are hardware, not ROM-only cartridges.
 
 ## Media speed
@@ -192,7 +194,7 @@ option, empty ones included. Each row names the devices on it, by id:
 | --- | --- |
 | IIe | `model`, `memory`, `builtIn`, `gamePort` (the game controllers driving it), `auxiliary` (the extended 80-column card, always installed), `slot1` to `slot7` (4 the Mockingboard, 6 the Disk II and 7 the Retrocore Block Controller when the launch or Add Card installs them, and any of them the mouse card, a ProFile card, the 3.5 disk controller or the Z80 SoftCard) |
 | II, II Plus | `model`, `memory`, `builtIn`, `gamePort`, `d0Socket` (the II only: Programmer's Aid #1 or empty, as the launch's `programmersAid` says), `slot0` (the language card, a firmware card with the other BASIC, or empty, as the launch's `slot0` says), `slot1` to `slot7` (as the IIe's, and slot 3 takes a card too) |
-| Apple IIgs | `model`, `rom`, `memory`, `sound`, `disk` (the disk port with its four drives), `serial` (the two serial ports), `gamePort`, `slot1` to `slot7` (a Disk II, a Mockingboard, a ProFile card, the Retrocore Block Controller in 7, or empty), `batteryRam` (its file) |
+| Apple IIgs | `model`, `rom`, `memory`, `sound`, `disk` (the disk port with its four drives), `serial` (the two serial ports), `gamePort`, `slot1` to `slot7` (a Disk II, a Mockingboard, a ProFile card, a 3.5 controller, the Retrocore Block Controller in 7, or empty), `batteryRam` (its file) |
 | Apple III | `model`, `video` (the Plus only, with its interlace switch), `memory`, `rom`, `disk` (the built-in controller with its four drives), `environment`, `joysticks` (the game controllers driving the joystick ports), `slot1` to `slot4` (a ProFile card, the SoftCard ///, or empty) |
 | Model I | `model`, `rom`, `memory`, `cassette`, `expansion` (with the printer port when installed), `disk` (the controller and its doubler, with its drives), `lowercase` |
 | Color Computer | `model`, `cpu`, `rom`, `memory`, `video`, `cassette`, `cartridge` (the ROM CTS selects), `disk` (the disk controller, with its drives unless it is in a Multi-Pak), `serial` (the serial I/O port, and the RS-232 Pak's output unless it is in a Multi-Pak); with a Multi-Pak, `multiPak` (its switch and the slots SCS and CTS go to, as they are now) and `multiPakSlot1` to `multiPakSlot4`, each with its pak's devices (the disk controller's drives, or the RS-232 Pak's `rs232`) |
@@ -203,7 +205,8 @@ say what `retro/hardware` can do to it: `addCard` on a free IIe slot (1, 2, 4 an
 without the Retrocore Block Controller) or II and II Plus slot (those, 3, and an empty 0) or Apple IIgs slot (1 to 7, without the Retrocore Block Controller) or Apple III slot (1 to 4), `removeCard` on a Disk II card, the
 Mockingboard, the mouse card, a ProFile card, the 3.5 disk controller, the Z80 SoftCard, the SoftCard ///, or the language or firmware card in slot 0. A
 ProFile card goes in any of them; the Apple III's slots also take the SoftCard ///, one at a time (`addSoftCard3`), and no
-other card yet, and the Apple IIgs's take the Disk II, the ProFile card and the Mockingboard, in any slot.
+other card yet, and the Apple IIgs's take the Disk II, the ProFile card, the Mockingboard and the 3.5 controller with
+Apple's firmware, in any slot.
 
 ```json
 { "id": "slot5", "action": "addDiskII", "sectors": 16 }
@@ -228,13 +231,15 @@ SoftCard /// has none. The Apple III Plus's `video` row has one, `interlace`, it
 `retro/hardware` changes the machine at once, running or stopped, and returns the new `retro/devices` body. A Disk II
 added to a slot answers at $C080 plus 16 times the slot and at its ROM page, $Cn00, with firmware built from the SDK's
 sources (16- or 13-sector), so `PR#5` boots it, and the startup scan finds it after a reset. Its drives are
-`slot5disk1` and `slot5disk2`; slot 6's keep `disk1` and `disk2`. The 3.5 disk controller, one per machine, answers the
-same way with the SDK's own firmware (`Disk35.rom.asm`), or, added with `addSuperDrive`, with Apple's on its own
-processor; its drives are `disk35d1` and `disk35d2` in whichever slot it is. Removing a card ejects its disks. On the
-Apple IIgs a card answers so only once the firmware gives it its slot, as the power next comes on
-([AppleIIgs.md](AppleIIgs.md#cards)). The changes last for the session, but for that slot's setting in an Apple IIgs's
-`batteryRam` file; the launch configuration is unchanged. The session sends the same body as a `retro/devices` event
-whenever any device's state changes: on each stop, and with the running frames while the machine runs.
+`slot5disk1` and `slot5disk2`; slot 6's keep `disk1` and `disk2`. The 3.5 disk controller, one per machine, answers
+the same way with the SDK's own firmware (`Disk35.rom.asm`), or, added with `addSuperDrive`, with Apple's on its own
+processor; its drives are `disk35d1` and `disk35d2` in whichever slot it is. An Apple IIgs, whose disk port has drives
+of those names, takes one in any slot, or in several, with drives such as `slot5disk35d1` and `slot5disk35d2`. Removing a card
+ejects its disks. On the Apple IIgs a card answers so only once the firmware gives it its slot, as the power next
+comes on ([AppleIIgs.md](AppleIIgs.md#cards)). The changes last for the session, but for that slot's setting in an
+Apple IIgs's `batteryRam` file; the launch configuration is unchanged. The session sends the same body as a
+`retro/devices` event whenever any device's state changes: on each stop, and with the running frames while the machine
+runs.
 
 The body's `configuration` is what a later launch can restore: each slot's card (`languageCard` or `firmwareCard` in
 slot 0 of a II or II Plus, `mockingboard`, `softCard`, `softCard3` (the Apple III's), `mouse`, `proFile`, `disk35` or `superDrive` (the 3.5 disk controller; a later launch keeps the kind it gives itself), `diskII16` or `diskII13`; `diskII` for one with the launch's ROM dumps, `blockController` (the Retrocore Block Controller), or

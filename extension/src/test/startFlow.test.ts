@@ -104,7 +104,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
         "the TI-99/4A takes programs, BASIC files, cartridges, disks and tapes");
     const ti99 = runChoices(machine("ti99-4a"));
     assert.deepEqual(ti99.find(choice => choice.kind === "cartridge")?.extensions, ["rpk", "bin"]);
-    assert.equal(ti99.find(choice => choice.kind === "cartridge")?.detail, "Plugs it in the cartridge port: a standard, paged or Mini Memory .rpk, or a ROM image of up to 8 KB at >6000");
+    assert.equal(ti99.find(choice => choice.kind === "cartridge")?.detail, "Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB");
     assert.equal(setupConfiguration({ machineId: "ti99-4a", kind: "cartridge", path: "game.rpk", options: {} }).cartridge, "game.rpk");
     assert.deepEqual(ti99.find(choice => choice.kind === "tape")?.extensions, ["wav"]);
     assert.equal(ti99.find(choice => choice.kind === "tape")?.detail, "Puts it in CS1, played once the console reads it with the motor on");
@@ -116,6 +116,9 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(optionValue(machine("ti99-4a"), tiDisk, "diskController"), true, "a disk brings the disk controller");
     assert.match(refusal(machine("ti99-4a"), tiDisk, "diskController", false) ?? "", /keeps its disk controller/);
     assert.equal(setupFromConfiguration({ machine: "ti99-4a", disks: ["volume.dsk"] })?.options.diskController, true);
+    const corComp = setupConfiguration({ ...tiDisk, options: { diskController: "corcomp" } });
+    assert.equal(corComp.diskController, "corcomp", "another maker's card takes the disk");
+    assert.equal(setupFromConfiguration(corComp)?.options.diskController, "corcomp");
     assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42", "b.dc42"] }),
         { machineId: "mac128k", kind: "disk", path: "a.dc42", options: { externalDrive: true } }, "a second disk's drive stays");
     assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42"] })?.options, {});
@@ -296,7 +299,7 @@ test("a kept setup is used only while it still names a machine and something it 
     assert.ok(!isUsable({ machineId: "apple4", kind: "machine", options: {} }), "an unknown machine");
     assert.ok(!isUsable({ machineId: "trs80-model1-level1", kind: "disk", path: "x.dsk", options: {} }), "Level I has no disks");
     assert.ok(!isUsable({ machineId: "apple2-iie", kind: "source", options: {} }), "a source needs its file");
-    assert.equal(machines.length, 71);
+    assert.equal(machines.length, 74);
 });
 
 test("a BBC Micro's disk boots from drive 0 with SHIFT held as it starts, as SHIFT-BREAK does", () => {
@@ -462,6 +465,11 @@ test("the TI-99/4A's P-Code card brings its memory expansion and keeps it", () =
     assert.equal(refusal(ti, bare, "memoryExpansion", false), undefined);
     assert.equal(refusal(ti, pcode, "memoryExpansion", false), "TI-99/4A has the P-Code card, so it keeps its memory expansion.");
     assert.equal(refusal(ti, pcode, "pcodeCard", false), undefined);
+
+    // The console's own 32K serves the card too.
+    assert.equal(refusal(ti, pcode, "memoryExpansion", "16-bit"), undefined);
+    const modified = withOption(ti, withOption(ti, bare, "memoryExpansion", "16-bit"), "pcodeCard", true);
+    assert.equal(setupConfiguration(modified).memoryExpansion, "16-bit");
 
     // A launch that rules the memory expansion out takes the card with it.
     const card = ti.choices.find(choice => choice.option === "pcodeCard")!;

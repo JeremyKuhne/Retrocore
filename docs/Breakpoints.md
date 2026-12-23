@@ -269,7 +269,7 @@ A device that holds the CPU for a while, as a disk controller's HALT or the VIC-
 its own time, and a step waits for the hold to end; a breakpoint where the hold ends is checked first. A step that
 starts while the CPU is held then runs the held instruction; one that meets a hold on the way is judged where the
 hold ends, as at any instruction. A hold that lasts five seconds of the machine's time pauses the step; stepping or
-continuing goes on.
+continuing goes on. An Alto's emulated instructions wait for Mesa's byte codes the same way.
 
 On a machine with a SoftCard, the Apple's 6502 and the Z80 share the bus, and only one has it at a time. A step of the
 CPU without the bus waits for the other to give it back, as for a device's hold: the other CPU runs, its breakpoints

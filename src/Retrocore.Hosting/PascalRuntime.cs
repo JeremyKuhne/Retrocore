@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Media;
 using Retrocore.Pascal;
 using System.Globalization;
 
@@ -64,9 +63,25 @@ internal abstract class PascalRuntime(IDebugProcessor host, string name, IPascal
     internal virtual bool NumbersSegments => true;
 
     /// <summary>
-    ///  Gets whether a compiler listing places its p-code.
+    ///  Finds a segment's number in a listing.
     /// </summary>
-    internal virtual bool ReadsListings => true;
+    /// <param name="listing">The listing.</param>
+    /// <param name="frame">A frame whose procedure is in the segment.</param>
+    /// <param name="name">The segment's name.</param>
+    /// <returns>The number, or null when the listing doesn't compile it.</returns>
+    internal int? SegmentIn(PascalListing listing, PascalFrame frame, string name)
+    {
+        if (!ReadsListing(listing)) { return null; }
+        if (!NumbersSegments) { return listing.NumberOf(name); }
+        return listing.Compiles(frame.SegmentNumber, name) ? frame.SegmentNumber : null;
+    }
+
+    /// <summary>
+    ///  Says whether a listing is of this p-machine's code: version IV.0 of the p-System has its own Compiler.
+    /// </summary>
+    /// <param name="listing">The listing.</param>
+    /// <returns>Whether it is.</returns>
+    internal bool ReadsListing(PascalListing listing) => listing.IsPSystem != NumbersSegments;
 
     /// <summary>
     ///  Looks for the interpreter, if it has not been found where it still is, and lets it go once it is gone.
@@ -154,12 +169,15 @@ internal abstract class PascalRuntime(IDebugProcessor host, string name, IPascal
     internal virtual string Format(PascalPointer pointer) => pointer.ToString();
 
     /// <summary>
-    ///  Finds a segment of the code files on the disks in the drives by its name and number.
+    ///  Finds where a statement's code starts: the first p-code from where the compiler was when it read the line,
+    ///  which can be inside a p-code it had not finished.
     /// </summary>
-    /// <param name="name">The segment's name.</param>
-    /// <param name="number">Its number.</param>
-    /// <returns>The segment, or null.</returns>
-    internal virtual PascalSegment? CodeSegment(string name, int number) => null;
+    /// <param name="name">The name of the statement's segment.</param>
+    /// <param name="statement">The statement's line in the listing.</param>
+    /// <returns>
+    ///  The offset from the procedure's entry; the listing's, when the code file is not on a disk in a drive.
+    /// </returns>
+    internal abstract int FirstPcode(string name, PascalListingLine statement);
 
     /// <summary>
     ///  Gets a count of the times the disks have been read, which changes when their code files and listings may have.

@@ -192,6 +192,74 @@
     rtl
 .endproc
 
+.if ROM_VERSION = 3
+;; Makes room, a step at a time: asks the routines that can free memory, compacts, purges from level 3 down to 1 until
+;; there is enough, asks the routines again, and purges all that can go.
+;; In: PurgePass = 0 the first time
+;; In: BlockAttributes, BlockAddress, BlockSize = as for <FindRoom>
+;; Out: carry = set when it is worth another look, clear when there is no more to do. It is always set after the last
+;;   step, so <FindRoom> does not end when the routines gave enough at step 6 and there is still no place
+.proc MakeRoom
+    clc
+
+    ; While <InterruptDepth> is not 0, nothing moves and nothing goes.
+    lda a:InterruptDepth
+    and #$00FF
+    bne Return
+    inc PurgePass
+    lda PurgePass
+
+    ; This leaves the carry set.
+    cmp #(StepsEnd - Steps) / 2
+    bcs Return
+    asl a
+    tax
+    jmp (Steps, x)
+
+    ;; The routine of each step.
+    Steps:
+    .word 0, AskFirst, Compact, PurgeLevel, PurgeLevel, PurgeLevel, AskAgain
+
+    ;; The end of <Steps>.
+    StepsEnd:
+
+    ;; Step 1: asks the routines first.
+    AskFirst:
+    jsr ForgetPlaces
+    jsl NoRoomVector
+    bcc CompactNext
+    rtl
+
+    ;; They have not enough: goes on with step 2.
+    CompactNext:
+    inc PurgePass
+    lda PurgePass
+
+    ;; Step 2: compacts, and there is reason to look again.
+    Compact:
+    jsl CompactRegionVector
+    sec
+    rtl
+
+    ;; Steps 3-5: purges.
+    PurgeLevel:
+    jsl PurgeRegionVector
+    bcs Compact
+
+    ;; Step 6: asks the routines again. When they have enough, all blocks that can be purged go too.
+    AskAgain:
+    jsl NoRoomVector
+    bcc Return
+    pea 0
+    ldx #TOOL_PURGE_ALL
+    jsl ToolDispatcher
+    bra Compact
+
+    ;; The end.
+    Return:
+    rtl
+.endproc
+.else
 ;; Makes room, a step at a time: first compacts, and then purges, from level 3 down to 1 until there is enough, and
 ;; compacts.
 ;; In: PurgePass = 0 the first time
@@ -229,6 +297,7 @@
     Return:
     rtl
 .endproc
+.endif
 
 ;; Moves the blocks below a marker up, each as far as the one above it lets it. A locked or a fixed one stays.
 ;; In: BlockAttributes, BlockAddress = as for <ChooseRegion>
@@ -323,22 +392,181 @@
     rtl
 .endproc
 
+.if ROM_VERSION = 3
+;; What <NoRoomVector> goes to: asks each routine of the queue <RoomRoutines> to free memory.
+;; In: PurgePass = the pass: 1 the first time, and otherwise the memory was purged
+;; In: BlockSize = the bytes
+;; Out: carry = set when the routines say that they freed as much, clear otherwise
+;; Keeps: D
+.proc AskRoomRoutines
+    lda a:RoomRoutines + 2
+    tax
+    ora a:RoomRoutines
+    bne MakePage
+    clc
+    rtl
+
+    ;; Makes a page zero on the stack, with what <RoomStage> and the names after it have.
+    MakePage:
+    pha
+    pha
+    phx
+    lda a:RoomRoutines
+    pha
+    pei (BlockSize + 2)
+    pei (BlockSize)
+    pei (PurgePass)
+    phd
+    tsc
+    tcd
+    stz RoomFreed
+    stz RoomFreed + 2
+
+    ; The stage for the routines: 0 for pass 1, and 1 otherwise.
+    ldx #0
+    lda RoomStage
+    cmp #1
+    beq StoreStage
+    ldx #1
+
+    ;; The stage is in X.
+    StoreStage:
+    stx RoomStage
+
+    ;; The next routine. It takes the arguments from the stack, and leaves the bytes that it freed.
+    NextRoutine:
+    pha
+    pha
+    pei (RoomNeeded + 2)
+    pei (RoomNeeded)
+    pei (RoomStage)
+    jsl FIRMWARE_BANK + CallRoomRoutine
+    pla
+    clc
+    adc RoomFreed
+    sta RoomFreed
+    pla
+    adc RoomFreed + 2
+    sta RoomFreed + 2
+    lda [RoomHeader]
+    tax
+    ldy #2
+    lda [RoomHeader],y
+    sta RoomHeader + 2
+    stx RoomHeader
+    ora RoomHeader
+    bne NextRoutine
+
+    ; Whether it is enough.
+    lda RoomNeeded + 2
+    cmp RoomFreed + 2
+    bcc Enough
+    bne TooLittle
+    lda RoomFreed
+    cmp RoomNeeded
+    bcs Enough
+
+    ;; It is not.
+    TooLittle:
+    clc
+    bra DropPage
+
+    ;; It is.
+    Enough:
+    sec
+
+    ;; Takes the page from the stack.
+    DropPage:
+    pld
+    pla
+    pla
+    pla
+    pla
+    pla
+    pla
+    pla
+    rtl
+.endproc
+
+;; Goes to a routine of the queue, by an RTL to the first byte after its header. A header without its signature stops
+;; the machine.
+;; In: RoomHeader = the header
+.proc CallRoomRoutine
+    ldy #RoomHeaderSignature
+    lda [RoomHeader],y
+    cmp #ROOM_SIGNATURE
+    bne Broken
+    lda RoomHeader
+    clc
+    adc #ROOM_HEADER_BYTES
+
+    ; The address less one: the bank first, and then its low word over the two bytes below it.
+    pei (RoomHeader + 1)
+    phb
+    dec a
+    sta 1,s
+    rtl
+
+    ;; The queue is damaged.
+    Broken:
+    pea MEMORY_ERROR_QUEUE
+    pea 0
+    pea 0
+    ldx #TOOL_SYSTEM_FAILURE
+    jsl ToolDispatcher
+.endproc
+
+;; AddToOOMQueue: puts a routine that can free memory at the start of the queue.
+;; The stack has the address of its header.
+;; Out: A = 0 or the Miscellaneous Tools' error, carry = set for an error
+.proc AddRoomRoutine
+    jsl EnterVector
+    pei (CallArguments + 2)
+    pei (CallArguments)
+    pea .bankbyte(RoomRoutines)
+    pea RoomRoutines & $FFFF
+    ldx #TOOL_ADD_TO_QUEUE
+    jsl ToolDispatcher
+    sta CallError
+    jml LeaveVector
+.endproc
+
+;; RemoveFromOOMQueue: takes a routine out of the queue.
+;; The stack has the address of its header.
+;; Out: A = 0 or the Miscellaneous Tools' error, carry = set for an error
+.proc RemoveRoomRoutine
+    jsl EnterVector
+    pei (CallArguments + 2)
+    pei (CallArguments)
+    pea .bankbyte(RoomRoutines)
+    pea RoomRoutines & $FFFF
+    ldx #TOOL_DELETE_FROM_QUEUE
+    jsl ToolDispatcher
+    sta CallError
+    jml LeaveVector
+.endproc
+.else
 ;; What <NoRoomVector> goes to: frees nothing.
 ;; Out: carry = clear
 .proc GiveUp
     clc
     rtl
 .endproc
+.endif
 
 ;; Purges the blocks below a marker, from the top, until those have more bytes than the new block, with one more counted
 ;; for each. A block with purge level 3 goes with all the others of that level that its owner has.
-;; In: A, PurgePass = the pass: 2 for level 3, 3 for level 2 and 4 for level 1
+;; In: PurgePass = the pass, from <FIRST_PURGE_PASS> for level 3 to two more for level 1
+;; In: A = the pass too, which only ROM 01 looks at
 ;; In: BlockSize = the bytes
 ;; In: BlockAttributes, BlockAddress = as for <ChooseRegion>
-;; Out: carry = set when that was enough or there was no more to purge, clear for pass 5 and more
-;; Out: PurgePass = the pass of the next step, less one. That is the pass that it stopped in when there was enough, and
-;;   <PURGE_PASSES> when there is no more to purge
+;; Out: carry = set when that was enough or there was no more to purge, clear for <PURGE_PASSES> and more
+;; Out: PurgePass = one less than the pass of the next step. The next step is the pass that this stopped in when there
+;;   was enough, and <PURGE_PASSES> when there is no more to purge
 .proc PurgeRegion
+.if ROM_VERSION = 3
+    lda PurgePass
+.endif
     cmp #PURGE_PASSES
     bcc Start
     clc
@@ -379,7 +607,7 @@
 
     ; Level 3.
     lda PurgePass
-    cmp #2
+    cmp #FIRST_PURGE_PASS
     beq PurgeOwner
 
     ; Goes on from the handle above it.
@@ -448,7 +676,7 @@
     .i8
     ; The pass's purge level, in the place of the attributes'.
     ldx PurgePass
-    lda FIRMWARE_BANK + PurgeLevels - 3,x
+    lda FIRMWARE_BANK + PurgeLevels - FIRST_PURGE_PASS - 1,x
     and #$FF00
     pha
 
@@ -500,7 +728,7 @@
 .endproc
 .i16
 
-;; The purge levels of <PurgeRegion>'s passes, from pass 2.
+;; The purge levels of <PurgeRegion>'s passes, from <FIRST_PURGE_PASS>.
 PurgeLevels:
     .byte 3, 2, 1
 
@@ -576,3 +804,54 @@ PurgeLevels:
     rts
 .endproc
 .i16
+
+.if ROM_VERSION = 3
+;; Moves the places of the last searches when they are at a handle that leaves the used list: <LastFixedPlace> to the
+;; handle before it, and <LastMovablePlace>, where the next search from above starts, to the handle after it.
+;; In: WorkHandle = the handle
+.proc LeavePlaces
+    lda WorkHandle + 2
+    beq Return
+    cmp a:LastFixedPlace + 2
+    bne CheckMovable
+    lda WorkHandle
+    cmp a:LastFixedPlace
+    bne CheckMovable
+    ldy #HandlePrevious
+    lda [WorkHandle],y
+    sta a:LastFixedPlace
+    ldy #HandlePrevious + 2
+    lda [WorkHandle],y
+    sta a:LastFixedPlace + 2
+    bra Return
+
+    ;; The other place.
+    CheckMovable:
+    lda WorkHandle
+    cmp a:LastMovablePlace
+    bne Return
+    lda WorkHandle + 2
+    cmp a:LastMovablePlace + 2
+    bne Return
+    ldy #HandleNext
+    lda [WorkHandle],y
+    sta a:LastMovablePlace
+    ldy #HandleNext + 2
+    lda [WorkHandle],y
+    sta a:LastMovablePlace + 2
+
+    ;; The end.
+    Return:
+    rts
+.endproc
+
+;; Forgets those places: the next search from above looks at all the gaps.
+.proc ForgetPlaces
+    lda #0
+    sta l:LastFixedPlace
+    sta l:LastFixedPlace + 2
+    sta l:LastMovablePlace
+    sta l:LastMovablePlace + 2
+    rts
+.endproc
+.endif

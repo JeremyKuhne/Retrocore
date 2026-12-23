@@ -1,23 +1,28 @@
 # The Apple IIgs's slot pages: conversion log
 
-`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSlots.asm` and its folder: the ROM pages of slots 4 to 7 in ROM 01's
-bank `$FF`, `$C400`-`$C7FF`: the mouse's, SmartPort's, the 5.25-inch drives' and AppleTalk's. It is written by the SDK
-from the ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump
-when it is there. `Apple2gsMouseFirmwareTests` and `Apple2gsSlotFirmwareTests` call the pages in the ROMs.
+`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSlots.asm` and its folder: the ROM pages of slots 4 to 7 in bank
+`$FF` of ROMs 01 and 03, `$C400`-`$C7FF`: the mouse's, SmartPort's, the 5.25-inch drives' and AppleTalk's. It is written
+by the SDK from the ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and
+against the dump when it is there. `Apple2gsMouseFirmwareTests` and `Apple2gsSlotFirmwareTests` call the pages in the
+ROMs.
 
 Documents: IIGSFR87 (the *Apple IIGS Firmware Reference*), chapter 7 for SmartPort and chapter 10 for the mouse; the
 *Apple IIGS Hardware Reference* for the registers. The Disk II's names are those of the SDK's `Boot16.asm`.
 
 ## Decisions
 
-- N1. ROM 01 only, as `Apple2gsSerial.asm`. The root refuses the other ROMs.
+- N1. ROMs 01 and 03: `ROM_VERSION` picks one, and where they differ the source has `.if ROM_VERSION = 3`. The root
+  refuses ROM 00, which has another revision of the code.
 - N2. Each page is a scope, `MouseSlot`, `SmartPortSlot`, `DiskSlot` and `NetworkSlot`, since the pages have entries of
   the same kinds.
-- N3. What the pages call lower in bank `$FF` is an equate in `Equates.asm`: SmartPort's code, the 5.25-inch drive's
-  start and AppleTalk's jumps in bank `$E1`. The functions' equates of slot 4's routines moved to
+- N3. What the pages call lower in bank `$FF` is an equate in `Equates.asm`: SmartPort's code and the 5.25-inch drive's
+  start. AppleTalk's jumps in bank `$E1` and the serial firmware's two entries are in `NetworkEquates.asm`, which the
+  serial firmware includes too. The functions' equates of slot 4's routines moved to
   `Apple2gsFunctions/SlotEntries.asm`, which this source leaves out.
 
 ## Found in the code
+
+These are ROM 01's, unless a line names another ROM. The last ones say what ROM 03 changed.
 
 - `ClampMouse` goes on to `ReadMouse`. IIGSFR87 says that CLAMPMOUSE moves the mouse to its low limits, as HOMEMOUSE
   does. ROMs 00 and 01 read the mouse there instead, and ROM 03 leaves the position as it is, as
@@ -38,3 +43,7 @@ Documents: IIGSFR87 (the *Apple IIGS Firmware Reference*), chapter 7 for SmartPo
   loaded, BASIC's return at once, and Pascal's return `$FF` in X.
 - `$C7D8` and `$C7DC` go to the serial firmware's entries for BASIC and Pascal. Nothing in the ROM calls them.
 - Slot 4's page has the letters `FAB` twice, and slot 7's the names of three people.
+- In ROM 03 slot 7's page has only AppleTalk's entries, and no names. Slot 1's and slot 2's pages have the entries too,
+  as either serial port can have the network.
+- ROM 03's RAM disk compares the count of parameters too.
+- Until the network's code is loaded, Pascal's entries of AppleTalk return at once in ROM 03, with X as it was.

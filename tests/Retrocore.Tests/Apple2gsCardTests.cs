@@ -21,7 +21,7 @@ public sealed class Apple2gsCardTests
     private const string Added = "addCard";
     private const string Removed = "removeCard";
 
-    private static readonly string[] s_actions = ["addDiskII", "addMockingboard", "addProFile"];
+    private static readonly string[] s_actions = ["addDiskII", "addMockingboard", "addProFile", "addSuperDrive"];
 
     // The offset of slot 0's setting in the battery RAM.
     private const int SlotSettings = 0x20;
@@ -74,6 +74,43 @@ public sealed class Apple2gsCardTests
         IReadOnlyList<string> Actions(int slot) => Row(slot).Actions ?? [];
         IEnumerable<string?> Cards() => (target.Cards() ?? []).Select(card => card.Value?.GetValue<string>());
         byte Setting(int slot) => target.Machine.Bus.MegaII.Vgc.RealTimeClock.Ram[SlotSettings + slot];
+    });
+
+    /// <summary>
+    ///  Two 3.5 controllers with Apple's firmware go in, whose drives have names that differ from each other's and from
+    ///  the disk port's, and take a disk that the disk port's drives don't.
+    /// </summary>
+    [TestMethod]
+    public void SuperDriveCardsNameTheirSlots() => WithSettings(args =>
+    {
+        using Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args);
+        target.HardwareAction("slot5", "addSuperDrive", []);
+        target.HardwareAction("slot7", "addSuperDrive", []);
+        string[] ids = ["disk35d1", "disk35d2", "slot5disk35d1", "slot5disk35d2", "slot7disk35d1", "slot7disk35d2"];
+        IDevice[] drives = [.. target.InstalledDevices.Where(device => device.Id.Contains("disk35", StringComparison.Ordinal))];
+        drives.Select(drive => drive.Id).Should().Equal(ids);
+        drives.Select(drive => drive.Info.Name).Should().OnlyHaveUniqueItems();
+        drives.Select(drive => drive.Info.ShortName).Should().Equal("S5,D1", "S5,D2", "S5,D1", "S5,D2", "S7,D1", "S7,D2");
+        target.Hardware().Single(row => row.Id == "slot7").Devices.Should().Equal(ids[4..]);
+        target.Cards()?.ToJsonString().Should().Be(
+            """{"1":"empty","2":"empty","3":"empty","4":"empty","5":"superDrive","6":"empty","7":"superDrive"}""");
+
+        // A 1440K disk, for a SuperDrive only.
+        string image = Path.Join(args["romDirectory"]?.GetValue<string>(), "disk.po");
+        File.WriteAllBytes(image, new byte[1440 * 1024]);
+        JsonObject insert = new() { ["path"] = image };
+        ((Action)(() => target.DeviceAction(drives[0], "insert", insert))).Should().Throw<ArgumentException>();
+        target.DeviceAction(drives[4], "insert", insert);
+        drives[4].Media?.Label.Should().Be(image);
+        target.DeviceAction(drives[4], "writeProtect", new JsonObject { ["writeProtected"] = true });
+        drives[4].Media?.WriteProtected.Should().BeTrue();
+        target.DeviceAction(drives[4], "eject", []);
+        drives[4].Media.Should().BeNull();
+
+        JsonObject saved = target.Cards() ?? [];
+        using Apple2gsDebugTarget next = Apple2gsDebugTarget.Launch(args);
+        next.RestoreCards(saved).Should().BeEmpty();
+        next.InstalledDevices.Should().Contain(device => device.Id == "slot7disk35d2");
     });
 
     /// <summary>

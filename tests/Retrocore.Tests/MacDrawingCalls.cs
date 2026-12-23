@@ -8,8 +8,8 @@ using System.Buffers.Binary;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Calls the Macintosh's Toolbox from a program of one trap, which puts the parameters on the stack, and draws in an
-///  image of its own.
+///  Calls the Macintosh's Toolbox and Operating System from a program of one trap, which puts the parameters on the
+///  stack, and draws in an image of its own.
 /// </summary>
 /// <param name="machine">The machine.</param>
 /// <param name="checker">What runs it.</param>
@@ -65,6 +65,46 @@ internal sealed class MacDrawingCalls(MacintoshMachine machine, MacRomContractCh
     /// <param name="arguments">The parameters.</param>
     /// <returns>The long.</returns>
     public uint Long(int trap, params ReadOnlySpan<object> arguments) => Run(trap, 4, arguments);
+
+    /// <summary>
+    ///  Makes a call that takes its parameters in registers.
+    /// </summary>
+    /// <param name="trap">The trap word.</param>
+    /// <param name="a0">What A0 has.</param>
+    /// <param name="d0">What D0 has.</param>
+    /// <param name="a1">What A1 has.</param>
+    /// <param name="arguments">Parameters on the stack, for the few that take both.</param>
+    /// <returns>A0 and D0 after the call.</returns>
+    public (uint A0, uint D0) Registers(
+        int trap,
+        uint a0 = 0,
+        uint d0 = 0,
+        uint a1 = 0,
+        params ReadOnlySpan<object> arguments)
+    {
+        machine.Processor.Registers = machine.Processor.Registers with { A0 = a0, D0 = d0, A1 = a1 };
+        Run(trap, 0, arguments);
+        return (machine.Processor.Registers.A0, machine.Processor.Registers.D0);
+    }
+
+    /// <summary>
+    ///  Runs a program's instructions, which leave the stack as it was.
+    /// </summary>
+    /// <param name="words">The instructions.</param>
+    public void Code(params ReadOnlySpan<int> words)
+    {
+        for (int index = 0; index < words.Length; index++)
+        {
+            BinaryPrimitives.WriteUInt16BigEndian(machine.Bus.Ram[((int)Program + index * 2)..], (ushort)words[index]);
+        }
+
+        uint end = Program + 2 * (uint)words.Length;
+        BinaryPrimitives.WriteUInt16BigEndian(machine.Bus.Ram[(int)end..], 0x60FE);
+        uint stack = machine.Processor.Registers.SupervisorStackPointer;
+        machine.Processor.Registers = machine.Processor.Registers with { ProgramCounter = Program };
+        checker.RunTo(end);
+        machine.Processor.Registers.SupervisorStackPointer.Should().Be(stack);
+    }
 
     /// <summary>
     ///  Puts words in memory for a parameter.

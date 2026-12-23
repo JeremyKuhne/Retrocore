@@ -50,7 +50,7 @@ internal static partial class MacTraps
         $A040: ResrvMem SetFilLock RstFilLock SetFilType SetFPos FlushFile GetTrapAddress SetTrapAddress
         $A048: PtrZone HPurge HNoPurge SetGrowZone CompactMem PurgeMem AddDrive RDrvrInstall
         $A050: RelString - - - UprString StripAddress - SetAppBase
-        $A058: - - - - - SwapMMUMode - -
+        $A058: InsTime RmvTime PrimeTime - - SwapMMUMode - -
         $A060: HFSDispatch MaxBlock PurgeSpace MaxApplZone MoveHHi StackSpace NewEmptyHandle HSetRBit
         $A068: HClrRBit HGetState HSetState - - - SlotManager SlotVInstall
         $A070: SlotVRemove AttachVBL DoVBLTask - - SIntInstall SIntRemove CountADBs

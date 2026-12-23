@@ -200,13 +200,13 @@ ${frontPanelStyle}</style></head>
 <button id="atarist-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="ti99-4a">
-<button data-code="130" title="CLEAR, FCTN 4 (Esc)">Clear</button>
-<button data-code="135" title="ERASE, FCTN 3">Erase</button>
-<button data-code="129" title="AID, FCTN 7 (Tab)">Aid</button>
-<button data-code="134" title="REDO, FCTN 8">Redo</button>
-<button data-code="142" title="BEGIN, FCTN 5 (Home)">Begin</button>
-<button data-code="140" title="PROC'D, FCTN 6">Proc'd</button>
-<button data-code="143" title="BACK, FCTN 9">Back</button>
+<button data-code="130" title="CLEAR, FCTN 4, or SHIFT C on the 99/4 (Esc)">Clear</button>
+<button data-code="135" title="ERASE, FCTN 3, or SHIFT T on the 99/4">Erase</button>
+<button data-code="129" title="AID, FCTN 7, or SHIFT A on the 99/4 (Tab)">Aid</button>
+<button data-code="134" title="REDO, FCTN 8, or SHIFT R on the 99/4">Redo</button>
+<button data-code="142" title="BEGIN, FCTN 5, or SHIFT W on the 99/4 (Home)">Begin</button>
+<button data-code="140" title="PROC'D, FCTN 6, or SHIFT V on the 99/4">Proc'd</button>
+<button data-code="143" title="BACK, FCTN 9, or SHIFT Z on the 99/4">Back</button>
 <button id="ti99-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 2. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
 <button id="ti99-reset" title="Power cycle (Ctrl+F12 or Ctrl+Break)">Power Cycle</button>
 </span>
@@ -324,7 +324,7 @@ ${frontPanelStyle}</style></head>
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
 </select></label>
 </span>
-<span class="keys" data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a apple2gs">
+<span class="keys" data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a apple2gs alto-music">
 <button id="sound" title="Audio output">Sound: speaker</button>
 <label class="volume" title="Audio volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
 </span>
@@ -566,6 +566,7 @@ window.addEventListener('message',event=>{
     off.hidden=true;
     // A VIC-20 that changes standard changes its frame's size too, and a 64 whose VIC-II changes its frame's lines.
     const changed=lastFrame?.machine!==event.data?.machine||lastFrame?.model!==event.data?.model||lastFrame?.standard!==event.data?.standard
+        ||typeof lastFrame?.sound!==typeof event.data?.sound
         ||((event.data?.machine==='c64'||event.data?.machine==='c128')&&c64Lines(lastFrame)!==c64Lines(event.data))
         ||(event.data?.machine==='imsai'&&lastFrame?.video?.width!==event.data.video?.width);
     lastFrame=event.data;draw(lastFrame);
@@ -888,6 +889,8 @@ const hints={
 // The II and II Plus have no Apple keys: the same buttons are the game port's push buttons 0 and 1, and the keyboard
 // types only capitals.
 const boardHint='Ctrl+Letter: control char · Left/Right Alt: buttons 0/1 · Ctrl+F12: Reset · Uppercase only';
+// The TI-99/4 has no CTRL key, and types only capitals.
+const ti994Hint='Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Numpad: joystick · Ctrl+F12: Power cycle · Uppercase only';
 const machine=()=>lastFrame?.machine??'apple2';
 const board=()=>machine()==='apple2'&&typeof lastFrame?.model==='string'&&!lastFrame.model.includes('IIe');
 const ctrl=document.getElementById('ctrl');
@@ -953,14 +956,19 @@ function showKeys(){
     // moved (matrixReleased) or the session's first frame came, and any held since went down on this one.
     stickHeld.clear();
     if(!(machine() in heldKeys))forgetHeld();
-    for(const group of document.querySelectorAll('[data-machine]'))group.hidden=!group.dataset.machine.split(' ').includes(machine());
+    // An Alto has the sound controls only with the music hardware.
+    const music=machine()==='alto'&&typeof lastFrame?.sound==='string';
+    for(const group of document.querySelectorAll('[data-machine]')){
+        const machines=group.dataset.machine.split(' ');
+        group.hidden=!machines.includes(machine())&&!(music&&machines.includes('alto-music'));
+    }
     // The terminal clears itself. The IMSAI's VIO-C is memory, which only a program clears.
     document.getElementById('imsai-clear').hidden=machine()==='imsai'&&lastFrame?.video?.width===560;
     // Only the XL and XE have a HELP key, and only the 1200XL F1 to F4.
     const xl=machine()==='atari800'&&/X[LE]$/.test(lastFrame?.model??'');
     document.getElementById('atari-help').hidden=!xl;
     document.getElementById('atari-functions').hidden=!(xl&&lastFrame.model==='Atari 1200XL');
-    const hint=board()?boardHint:(hints[machine()]??'');
+    const hint=board()?boardHint:machine()==='ti99-4a'&&lastFrame?.model==='TI-99/4'?ti994Hint:(hints[machine()]??'');
     document.getElementById('hint').textContent=hint+' · Right-click or Shift+Insert: Paste · F1–F11 and Ctrl+Shift+P stay with VS Code';
     // The Apple keys' buttons name what they are on this model: the Apple III's second is Solid Apple, and its
     // CONTROL-RESET has no Open Apple variant, nor its sound a Mockingboard.
@@ -975,6 +983,7 @@ function showKeys(){
         :machine()==='apple2gs'?'Audio output (speaker and Ensoniq 5503)'
         :machine()==='kaypro2'?'Audio output (keyboard speaker)'
         :machine()==='lisa'||isMac(machine())?'Audio output (speaker)'
+        :machine()==='alto'?'Audio output (digital-to-analog converter)'
         :machine()==='vic20'?'Audio output (VIC sound)'
         :machine()==='colecovision'||machine()==='adam'?'Audio output (SN76489A sound)'
         :machine()==='ti99-4a'?'Audio output (SN76489 sound)'

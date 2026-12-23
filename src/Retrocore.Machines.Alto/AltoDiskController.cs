@@ -8,7 +8,7 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Alto;
 
 /// <summary>
-///  The Alto II's disk controller: the hardware under the disk sector task (KSEC) and disk word task (KWD), for up
+///  The Alto's disk controller: the hardware under the disk sector task (KSEC) and disk word task (KWD), for up
 ///  to two Diablo Model 31 drives or one Model 44.
 /// </summary>
 /// <remarks>

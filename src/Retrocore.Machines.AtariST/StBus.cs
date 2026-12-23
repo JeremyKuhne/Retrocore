@@ -709,10 +709,15 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         if (Mfp.TimerAInput != timerInput) { Mfp.TimerAInput = timerInput; }
     }
 
+    // Runs the ACIAs and the keyboard's processor side by side, so that each sees the other's line change in time
+    // however far the clock moved.
     private void RunKeyboard(ulong elapsed)
     {
+        ulong reached = _clock - elapsed;
         while (_nextAciaClock <= _clock)
         {
+            RunKeyboardProcessor(_nextAciaClock - reached);
+            reached = _nextAciaClock;
             _nextAciaClock += ClocksPerAciaClock;
             KeyboardAcia.ClockReceive(Keyboard.Sends);
             KeyboardAcia.ClockTransmit();
@@ -720,7 +725,12 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             Ports.MidiSender.Advance(1);
         }
 
-        _keyboardRemainder += elapsed * StKeyboard.CyclesPerSecond;
+        RunKeyboardProcessor(_clock - reached);
+    }
+
+    private void RunKeyboardProcessor(ulong clocks)
+    {
+        _keyboardRemainder += clocks * StKeyboard.CyclesPerSecond;
         while (_keyboardRemainder >= StMachine.ClocksPerSecond)
         {
             _keyboardRemainder -= StMachine.ClocksPerSecond;

@@ -1011,7 +1011,7 @@ internal static class MachineCatalog
                 "atari800" when machine.HasBuiltInAtariBasic => "Plugs it into the cartridge slot, over the built-in BASIC",
                 "atari800" => "Plugs it into the left slot in place of BASIC",
                 "atarist" => "Plugs it into the cartridge port, where TOS looks for one as it starts",
-                "ti99-4a" => "Plugs it in the cartridge port: a standard, paged or Mini Memory .rpk, or a ROM image of up to 8 KB at >6000",
+                "ti99-4a" => "Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB",
                 _ => "Plugs it into the cartridge slot",
             };
 

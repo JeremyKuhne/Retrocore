@@ -396,6 +396,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
             Psi.Select(select);
         }
 
+        Cartridge?.WriteCru(bitAddress, value);
         IoPort?.WriteCru(bitAddress, value);
     }
 

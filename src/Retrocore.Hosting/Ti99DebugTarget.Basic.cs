@@ -303,7 +303,7 @@ internal sealed partial class Ti99DebugTarget
     public override bool InRom(uint address) =>
         address < ConsoleRomEnd
             || (address is >= Ti99PeripheralCard.DsrStart and < 0x8000
-                && !(address >= CartridgeRamStart && _machine.Cartridge is { Ram.IsEmpty: false }));
+                && _machine.Cartridge?.IsRam(address) != true);
 
     // Adds TI BASIC's hooks and its GROMs' source, when the console's ROM and GROMs are the ones the SDK's sources
     // assemble to.

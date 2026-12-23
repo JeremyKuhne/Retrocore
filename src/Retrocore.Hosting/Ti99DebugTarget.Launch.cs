@@ -68,7 +68,7 @@ internal sealed partial class Ti99DebugTarget
     /// <summary>
     ///  Builds a TI-99/4A from a launch's arguments: <c>model</c> <c>99-4a</c> (the default), <c>99-4qi</c> or
     ///  <c>99-4</c>, <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, the console ROM and GROMs, a cartridge from
-    ///  <c>cartridge</c> and <c>cartridgeGroms</c>, Mini Memory's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
+    ///  <c>cartridge</c> and <c>cartridgeGroms</c>, a cartridge's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
     ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion
     ///  when <c>memoryExpansion</c> is true and its disk controller when <c>diskController</c> is true, as it is by
     ///  default when <c>disks</c> names disks for DSK1-DSK3, its RS232 card when <c>rs232Card</c> is true, its
@@ -98,12 +98,14 @@ internal sealed partial class Ti99DebugTarget
     ///   A cartridge's images are its chips' contents as the address space holds them (<see cref="Ti99Cartridge"/>):
     ///   <c>cartridge</c> the ROM's from <c>&gt;6000</c>, and <c>cartridgeGroms</c> the GROMs' from
     ///   G<c>&gt;6000</c>, 8 KB of space per GROM. Either may be left out. <c>cartridge</c> may instead be a
-    ///   <c>.rpk</c> package (<see cref="Ti99CartridgePackage"/>), which holds the ROM and the GROMs it has.
+    ///   <c>.rpk</c> package (<see cref="Ti99CartridgePackage"/>), which names its board and holds the ROM and the
+    ///   GROMs it has. A ROM image over 8 KB is a latched board's, by its name
+    ///   (<see cref="Ti99CartridgePackage.FromImage"/>).
     ///  </para>
     ///  <para>
-    ///   <c>cartridgeRam</c> names a file that keeps Mini Memory's 4 KB of RAM between sessions, as its battery does:
-    ///   it loads at the launch when it exists, and is written as the session ends and at the recovery journal's
-    ///   checkpoints: the first one when the file didn't exist, else once the RAM has changed
+    ///   <c>cartridgeRam</c> names a file that keeps the cartridge's RAM between sessions, as its battery does (Mini
+    ///   Memory's 4 KB, SUPER SPACE II's 32 KB or an MBX cartridge's 1 KB): it loads at the launch when it exists, and
+    ///   is written as the session ends and at the recovery journal's checkpoints: the first one when the file didn't exist, else once the RAM has changed
     ///   (<see cref="IRecordingTarget"/>). It is refused for a launch with no cartridge with RAM, and a file of
     ///   another size is refused.
     ///  </para>
@@ -467,14 +469,14 @@ internal sealed partial class Ti99DebugTarget
     // The first byte of a DSR ROM's standard header.
     private const byte DsrHeader = 0xAA;
 
-    // Loads Mini Memory's RAM, which its battery keeps, from the launch's file when it exists, and keeps the file to
+    // Loads the cartridge's RAM, which its battery keeps, from the launch's file when it exists, and keeps the file to
     // save it to.
     private void KeepCartridgeRam(string path)
     {
         if (_machine.Cartridge is not { Ram.IsEmpty: false } cartridge)
         {
             throw new ArgumentException(
-                "cartridgeRam keeps Mini Memory's RAM, and the launch has no cartridge with RAM: leave it out.");
+                "cartridgeRam keeps a cartridge's RAM, and the launch has no cartridge with RAM: leave it out.");
         }
 
         _cartridgeRamPath = path;
@@ -484,7 +486,7 @@ internal sealed partial class Ti99DebugTarget
         if (saved.Length != cartridge.Ram.Length)
         {
             throw new ArgumentException(
-                $"The cartridge RAM {path} has {saved.Length} bytes; Mini Memory's RAM has {cartridge.Ram.Length}.");
+                $"The cartridge RAM {path} has {saved.Length} bytes; the cartridge's RAM has {cartridge.Ram.Length}.");
         }
 
         saved.CopyTo(cartridge.Ram);
@@ -508,7 +510,7 @@ internal sealed partial class Ti99DebugTarget
 
         try
         {
-            return package ? Ti99CartridgePackage.Read(bytes) : Ti99CartridgePackage.FromImages(bytes, gromBytes);
+            return package ? Ti99CartridgePackage.Read(bytes) : Ti99CartridgePackage.FromImage(path, bytes, gromBytes);
         }
         catch (InvalidDataException exception)
         {

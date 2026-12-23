@@ -148,8 +148,8 @@ menu leaves out cartridges of ROM alone, with GROM 0 from MAME's `ti99_4qi` set 
 TMS9918 (no bitmap mode) and Equation Calculator in its menu. It needs MAME's `ti99_4` set, has no source to show and
 no TI BASIC debugging, and no project targets it. SHIFT types its symbols and editing keys, so its keyboard has no
 lower-case letters, brackets, braces, backslash or CTRL characters. Start Machine starts each
-bare, with a source file or binary program (which it doesn't offer for the 99/4), with a cartridge (a standard, paged
-or Mini Memory board's `.rpk` or a ROM image of up to 8 KB) or with a `.wav` tape
+bare, with a source file or binary program (which it doesn't offer for the 99/4), with a cartridge (a `.rpk`
+package or a ROM image, banked when over 8 KB) or with a `.wav` tape
 in CS1, with or without the expansion box's 32K memory card, its disk controller, its RS232 card and its P-Code card,
 and with or without the Speech Synthesizer on the console's I/O port, or with a disk in DSK1, which brings the disk controller. A
 program the debugger loads goes into the 256-byte scratchpad, or with the 32K card (a launch's `memoryExpansion`) at
@@ -167,9 +167,15 @@ given MAME's `ti99_pcode` set in `romDirectory` or its `ti99_pcode` or `ti99_4a`
 UCSD p-System at power-up in place of its title screen. The debugger's Pascal thread steps its p-code
 ([Pascal.md](../docs/Pascal.md#the-ti-994as-p-system)).
 A launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from `>6000`) and GROMs (from
-`G>6000`, 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the standard board, of the paged one,
-whose two banks of up to 8 KB a write to `>6000` or `>6002` selects, as Extended BASIC's, or of Mini Memory's, whose
-RAM a `cartridgeRam` file keeps between sessions; other boards come later. `cassette1` and `cassette2` put `.wav`
+`G>6000`, 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package, whose layout names its board: the
+standard one; the paged one, whose two banks of up to 8 KB a write to `>6000` or `>6002` selects, as Extended BASIC's;
+Mini Memory's; DataBioTics' SUPER SPACE II (`super`), 32 KB of RAM in four banks selected on the CRU at `>0800`; the
+MBX cartridges' (`mbx`), with banks selected at `>6FFE` and 1 KB of RAM; homebrew boards of up to 128 KB (`paged379i`),
+512 KB (`paged378`) or 2 MB (`paged377`), banked by a write to `>6000`, `>6002`, `>6004` and so on; DataBioTics' ROMs of
+up to 64 KB banked on the CRU (`pagedcru`); and emulated GROMs that fill their 8 KB (`gromemu`), as RXB's. A
+`cartridgeRam` file keeps a cartridge's RAM between sessions. A bare ROM image over 8 KB is a homebrew board's: the
+`paged379i` one, whose banks are in the opposite order, when its name ends in `9.bin` or `3.bin`, else the `paged378`
+one, or `paged377` past 512 KB. `cassette1` and `cassette2` put `.wav`
 recordings on CS1 and CS2, which wait with PLAY up until the console first reads the tape input with their motors
 running, then play while the motors run; Retro Devices inserts, records, saves and ejects their tapes. Typed characters
 press its keys, and Ctrl with a letter its CTRL, but for Ctrl+M, which is ENTER, and on the 99/4, which has none. The arrow keys, Delete, Insert, Esc
@@ -223,8 +229,8 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
      for it, or a cartridge (`.rom` or `.car`), in BASIC's slot or over an XL's or XE's built-in BASIC; on
      the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its
-     cartridge port, and on the Dragon a `.dgn` or `.rom` one; on the ColecoVision and Adam, a cartridge in its slot; on the TI-99/4A, a standard, paged or
-     Mini Memory board's `.rpk` or a ROM image of up to 8 KB in its cartridge port;
+     cartridge port, and on the Dragon a `.dgn` or `.rom` one; on the ColecoVision and Adam, a cartridge in its slot; on the TI-99/4A, a `.rpk`
+     package or a ROM image, banked when over 8 KB, in its cartridge port;
    - on the Atari ST, Mega ST, STacy, STE and Mega STE, a GEMDOS program (`.prg`, `.app`, `.tos` or `.ttp`), which TOS starts from a
      disk built for it, or a cartridge (`.bin`, `.img` or `.rom`) in its port;
    - on the Apple II family, a source file on a fresh DOS 3.3 disk, which boots and
@@ -232,8 +238,8 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
 
    The open editor's file is offered first when the machine can run it. Cartridges are launch inputs here;
    the [cartridge guide](../docs/CartridgeSlots.md) names the machines that also take one while they run.
-   Unsupported hardware and volatile cartridge state remain launch-only, except the TI-99/4A Mini
-   Memory's RAM, which `cartridgeRam` keeps.
+   Unsupported hardware and volatile cartridge state remain launch-only, except a TI-99/4A cartridge's
+   RAM, which `cartridgeRam` keeps.
 3. **Start, Options… or Save as Launch Configuration.**
    - **Start** boots it with the machine's defaults, as a machine of its own: a quick start, which keeps the cards
      and disks you change, as [Machine and Drives](#machine-and-drives) describes. The **Machines** view lists the

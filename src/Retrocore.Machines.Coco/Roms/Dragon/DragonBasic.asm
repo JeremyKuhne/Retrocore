@@ -756,6 +756,8 @@ GONE_NEWSTT:
     BRA NEWSTT
 
 ;; Runs the statement at the character in A.
+;;
+;; Calls: RVEC9
 GONE2:
     BEQ RESTORE_DONE                ; an empty statement
     JSR RVEC9
@@ -794,15 +796,15 @@ RESTORE_SET:
 RESTORE_DONE:
     RTS
 
-;; Checks the keyboard while a program runs: BREAK stops it, SHIFT-@ pauses it until another key is pressed, and
-;; any other key is kept for INKEY$.
+;; Checks the keyboard while a program runs: BREAK stops it, SHIFT-@ (SHIFT-space on the 200-E) pauses it until
+;; another key is pressed, and any other key is kept for INKEY$.
 ISCNTC:
     JSR KEYIN_ENTRY
     BEQ ISCNTC_DONE
 ISCNTC_KEY:
     CMPA #$03                       ; BREAK
     BEQ STOP
-    CMPA #$13                       ; SHIFT-@
+    CMPA #$13                       ; SHIFT-@, or SHIFT-space on the 200-E
     BEQ ISCNTC_PAUSE
     STA IKEYIM
 ISCNTC_DONE:
@@ -1842,7 +1844,7 @@ PTRGET_SEARCH:
 ;; Tests for a letter.
 ;;
 ;; In:   A = the character
-;; Out:  carry = clear for 'A'-'Z'
+;; Out:  carry = clear for 'A'-'Z', or on the 200-E 'A'-$7E
 ISLETC:
     CMPA #'A'
     BLO ISLETC_DONE
@@ -2879,8 +2881,6 @@ PRINT_COMMA:
     BEQ PRNTCR
     JSR SYNCOM
 ;; Prints the list of items that follows.
-;;
-;; Calls: RVEC9
 PRINTL:
     CMPA #TK_USING
     LBEQ USING
@@ -3716,7 +3716,6 @@ INT_DONE:
 ;;
 ;; In:   A = the first character, carry = set when it is a digit
 ;; Out:  FPA0 = the number
-;; Calls: RVEC19
 FIN:
     LDX ZERO
     STX FP0SGN                      ; and COEFCT: the number's sign
@@ -4332,7 +4331,7 @@ XVEC18:
 .else
     LDD #$B844                      ; bit 1, the printer's strobe, stays low
 .endif
-    STD VOLHI                       ; the volume's middle, high and low DAC levels
+    STD VOLHI                       ; the default volume's high and low DAC levels
     LDA #2
     STA TEMPO
     STA OCTAVE
@@ -4669,7 +4668,7 @@ EDTKEY_DONE:
 .endif
 .endif
 
-;; Runs TRON: shows each line's number in brackets as it runs.
+;; Runs TRON: shows each line's number in brackets, or parentheses on the 200-E, as it runs.
 TRON:
     .byte $86                       ; LDA #: skips the CLRA below, so A is not zero
 
@@ -5632,7 +5631,7 @@ HEXDOL_NEXT:
 ;; Runs DLOAD and DLOADM: DLOAD["name"][,baud] loads a BASIC program in text from a host computer through the
 ;; serial port, as if its lines were typed; DLOADM["name"][,baud][,offset] loads a machine language file, as
 ;; CLOADM does. The baud is <SERSET>'s number for it, 0 to 6, and stays set. The Dragon 32 has no serial port, and
-;; refuses any.
+;; refuses any. On the others it always ends in ?IO ERROR: see <DLRECV>.
 ;;
 ;; The program arrives through console in, as device -3, a block at a time from <DLOPEN>.
 ;;
@@ -5857,7 +5856,10 @@ DLCHECK:
 
 ;; Reads a byte, adding it to the checksum.
 ;;
-;; Out:  A = the byte, zero = clear when it timed out
+;; The code takes a clear zero flag as a timeout, but <SERIN> has none, and leaves the flags as they were on entry. So
+;; <DLREAD>, which comes here with the flag clear, always finds one.
+;;
+;; Out:  A = the byte, zero = as it was on entry
 DLRECV:
     JSR SERIN_ENTRY
     PSHS CC,A
@@ -8924,7 +8926,7 @@ CIRCARG_SPLIT:
 WARMCK:
     LDS #LINBUF+LBUFMX+1            ; the stack starts at the top of the line input buffer
     LDA #$37
-    STA PIA1+3                      ; CB1 on its rising edge, sound on: let the cartridge's interrupt in
+    STA PIA1+3                      ; CB1 on its rising edge, sound off: let the cartridge's interrupt in
     LDA RSTFLG
     CMPA #$55                       ; a warm start set up?
     BNE COLDST
@@ -8939,7 +8941,7 @@ RESVEC:
     LEAY WARMCK,PCR
     JMP HWINIT_ENTRY
 
-;; Cold starts BASIC: clears RAM from the text screen's first bytes down and the screen, finds the top of RAM,
+;; Cold starts BASIC: clears RAM below the text screen, and the screen, finds the top of RAM,
 ;; copies the direct page's and page 1's starting values, points the RAM hooks at RTS, starts DragonDOS or another
 ;; cartridge that begins with DK when it is there, and signs on.
 COLDST:
@@ -9020,7 +9022,8 @@ COLDST_RSTFLG:
     STA RSTFLG
     BRA BAWMST_OK
 
-;; The warm start <RSTVEC> holds: BASIC keeps its program, closes files, clears the screen and prompts.
+;; The warm start <RSTVEC> holds: BASIC keeps its program, sends its output to the screen, clears it and
+;; prompts.
 ;;
 ;; It must start with NOP, which <WARMCK> checks for.
 BAWMST:
@@ -9070,8 +9073,8 @@ COLDST64:
     STA FLAG64                      ; the 64K mode has started
     BRA BAWMST_START
 
-;; The 64K mode's warm start, which <GO64K_COPY> goes to after RESET: BASIC keeps its program, closes files, clears
-;; the screen and prompts.
+;; The 64K mode's warm start, which <GO64K_COPY> goes to after RESET: BASIC keeps its program, sends its output to the
+;; screen, clears it and prompts.
 BAWMST:
     JSR CLRSCN
 BAWMST_START:
@@ -9092,8 +9095,8 @@ FIRQSV:
     BMI CARTST
     RTI
 
-;; Starts the ROM pack in the cartridge port: waits a moment, then sets up the hardware and jumps to $C000 with
-;; <RSTFLG> cleared, so RESET cold starts.
+;; Starts the ROM pack in the cartridge port: waits a moment, sets up the hardware (but for the 64K mode), then jumps to
+;; $C000 with <RSTFLG> cleared, so RESET cold starts.
 CARTST:
     JSR DELAY
 .if RAM64K = 0
@@ -9113,8 +9116,8 @@ DELAY:
     BNE @wait
     RTS
 
-;; The direct page's starting values from <EXECJP>, and the <GETNCH> routine after it: 14 bytes that <COLDST> copies
-;; to $009D.
+;; The direct page's starting values from <EXECJP>, and the <GETNCH> routine after it: 14 bytes that the cold
+;; start copies to $009D.
 DPIMAG:
 .if (DRAGON = 32) | RAM64K
     .dbyt FCERR                     ; EXECJP: ?FC ERROR until a program sets it
@@ -9132,13 +9135,13 @@ DPIMAG:
     JMP BROMHK                      ; sets the flags for a digit, a colon or the end
     .logicalorg
 
-;; Page 1's starting values from <IRQVEC> to the end of <COMVEC>'s first table: 30 bytes that <COLDST>
-;; copies to $010C.
+;; Page 1's starting values, which the cold start copies: 30 bytes from <IRQVEC> to the end of <COMVEC>'s first table.
+;; The 64K mode has 25, without the five from <FLAG64> to <RPTCNT>, which it leaves as they were.
 PG1IMG:
 .if RAM64K
-    JMP IRQ64                       ; IRQVEC: the 50 Hz interrupt, repeating keys, and the serial port
+    JMP IRQ64                       ; IRQVEC: the field sync interrupt, repeating keys, and the serial port
 .else
-    JMP XIRQSV                      ; IRQVEC: the 50 Hz interrupt
+    JMP XIRQSV                      ; IRQVEC: the field sync interrupt
 .endif
     JMP FIRQSV                      ; FRQVEC: the cartridge
     .byte 0, 0, 0                   ; TIMVAL: TIMER starts at 0
@@ -9390,7 +9393,7 @@ SETPRM_TAPE:
 ;; Clears the screen, then reads a line as <LINEIN> does.
 LINEIN_CLEAR:
     JSR CLRSCN
-;; Reads a line of up to <LBUFMX> characters from the console into <LINBUF>, echoing it.
+;; Reads a line of up to 249 characters, <LBUFMX>-1, from the console into <LINBUF>, echoing it.
 ;;
 ;; The left arrow erases a character, SHIFT-left arrow the whole line, and CLEAR the screen and the line. BREAK
 ;; ends the line with the carry set; ENTER, or the end of a cassette file, ends it with the carry clear. A zero
@@ -9536,7 +9539,7 @@ CLSONE:
     CMPA #2
     BNE CLSONE_SHUT                 ; not open for output
     LDA CINCTR
-    BEQ CLSONE_EOF                  ; empty: no end of file block
+    BEQ CLSONE_EOF                  ; nothing left in the buffer
     JSR WDATBK
 CLSONE_EOF:
     LDB #$FF
@@ -10156,7 +10159,7 @@ SNDBYT:
 ;; Runs SET(x,y,c): lights a graphics block on the text screen, in color c (1-8), or with c = 0 in the color the
 ;; character cell already has.
 ;;
-;; Errors: ?FC ERROR for a color past 8
+;; Errors: ?FC ERROR for a color past 8 (?SN ERROR on the 200-E: see <GETB1>)
 .if SPANISH & RAM64K
 SET:
     BSR GRPAREN
@@ -10223,7 +10226,7 @@ GRPAREN:
 ;; Reads x,y and finds the graphics block on the text screen: 64 by 32 blocks, four to a character cell.
 ;;
 ;; Out:  X = the cell, GRBLOK = the block's bit in it: 8 top left, 4 top right, 2 bottom left, 1 bottom right
-;; Errors: ?FC ERROR for x past 63 or y past 31
+;; Errors: ?FC ERROR for x past 63 or y past 31 (?SN ERROR on the 200-E: see <GETB1>)
 GRCELL:
     JSR GETBYT
     CMPB #63
@@ -10276,7 +10279,8 @@ POINT_RESULT:
 CKRPAR:
     JMP SYNRPR
 
-;; Runs CLS: clears the screen to spaces, or to graphics blocks of color 0-8. A color past 8 shows a message.
+;; Runs CLS: clears the screen to spaces, or to graphics blocks of color 0-8. A color past 8 shows a message, or on the
+;; 200-E changes the character set.
 ;;
 ;; Calls: RVEC22
 CLS:
@@ -10332,7 +10336,8 @@ COMB1:
     JSR SYNCOM
 ;; Reads a byte.
 ;;
-;; <GRCELL> still branches here for ?FC ERROR, which is gone, so a block off the screen reads another number instead.
+;; <GRCELL> still branches here for ?FC ERROR, which is gone, so a block off the screen reads another number instead,
+;; and the comma or parenthesis there gives ?SN ERROR.
 ;;
 ;; Out:  B = the byte
 GETB1:
@@ -10390,7 +10395,7 @@ SOUND_DURATION:
     NOP
     CLRB
 .endif
-    BSR SELMUX                      ; B = 0: the DAC to the sound output
+    BSR SELMUX                      ; B's low two bits are 0: the DAC to the sound output
     BSR SNDON
 SOUND_CYCLE:
     BSR SNDHI
@@ -10522,8 +10527,8 @@ VOWELS:
 
 ;; Sets up the PIAs and the SAM as at power on, and the Dragon 64's serial port, then goes on at Y.
 ;;
-;; The Dragon 32 also gives the SAM the RAM's size: 16K chips when bit 2 of PIA 1's port B reads low, and otherwise
-;; 64K chips, or a second bank of 32K.
+;; The Dragon 32 also gives the SAM the RAM's size: 64K chips when bit 2 of PIA 1's port B reads low, and otherwise
+;; 16K chips, in one or two banks.
 ;;
 ;; In:   Y = where to go next
 ;; Out:  DP = 0
@@ -10561,14 +10566,14 @@ HWINIT:
     STA ,X++
     DECB
     BNE @sam
-    STB SAMREG+9                    ; set display offset bit 0: the text screen at $0400
+    STB SAMREG+9                    ; set display offset bit 1: the text screen at $0400
 .if DRAGON = 32
     BITA #$04
     BEQ @small
-    STB SAMREG+27                   ; 64K chips: set M0
+    STB SAMREG+27                   ; 16K chips: set M0
     BRA HWINIT_DP
 @small:
-    STB SAMREG+29                   ; set M1
+    STB SAMREG+29                   ; 64K chips: set M1
 HWINIT_DP:
 .else
     STB SAMREG+29                   ; 64K chips: set M1
@@ -10634,8 +10639,8 @@ HWIMAG:
 
 .endif
 
-;; Blinks the cursor: every fiftieth call inverts it, or in the 64K mode changes a block's color, then waits a
-;; moment.
+;; Blinks the cursor: every fiftieth call inverts it, or in the 64K mode changes a block's color, or on the 200-E shows
+;; a block and the character in turn. Then it waits a moment.
 ;;
 ;; Uses: A, X
 BLINK:
@@ -10708,7 +10713,8 @@ SHIFTQ:
 ;; Every column is strobed at once first, so a scan with nothing changed ends there. Then each column is strobed in
 ;; turn and its rows compared with what <KEYBUF> held, so only a key that has just gone down counts. The key's
 ;; number, eight for each row plus the column, gives a digit or a letter directly, and the other keys through
-;; <CONTAB>. SHIFT-0 toggles <CASFLG> instead of returning a key. The key must still be down after <KEYDLY>'s delay.
+;; <CONTAB>. SHIFT-0, or SHIFT-ENTER on the 200-E, toggles <CASFLG> instead of returning a key. The key must still be
+;; down after <KEYDLY>'s delay.
 ;;
 ;; Out:  A = the key, or zero, zero = set when none
 KEYIN:
@@ -10775,7 +10781,7 @@ KEYIN_ROW:
     BLO KEYIN_DIGIT                 ; 1 to 9, : and ;
 .endif
     CMPA #17
-    BLO KEYIN_PUNCTUATION           ; , - . / and @
+    BLO KEYIN_PUNCTUATION           ; , - . / and @, or ; on the 200-E
     CMPA #42
     BHI KEYIN_LAST                  ; the arrows, the space bar, ENTER, CLEAR and BREAK
     ADDA #$30                       ; A to Z, keys 17 to 42
@@ -10796,7 +10802,7 @@ KEYIN_DIGIT:
     BNE KEYIN_CASE
     SUBA #$10                       ; shifted: ! to +
 KEYIN_CASE:
-    CMPA #$12                       ; SHIFT-0?
+    CMPA #$12                       ; SHIFT-0, or SHIFT-ENTER on the 200-E?
     BNE KEYIN_EXIT
     COM CASFLG
 KEYIN_NONE:
@@ -10873,8 +10879,9 @@ BLANKLN:
 ;; Writes a character to the screen at the cursor and scrolls when the cursor passes the bottom.
 ;;
 ;; Backspace erases the character before the cursor, a carriage return blanks the rest of the line, and other
-;; control characters are ignored. Text is stored as the VDG shows it: $40-$5F upper case, $60-$7F punctuation
-;; and digits, and lower case as inverse upper case. Graphics characters, with bit 7 set, are stored as they are.
+;; control characters are ignored, or on the 200-E shown, as its accented vowels. Text is
+;; stored as the VDG shows it: $40-$5F upper case, $60-$7F punctuation and digits, and lower case as inverse upper case.
+;; Graphics characters, with bit 7 set, are stored as they are.
 ;;
 ;; In:   A = the character
 SCRCHR:
@@ -10984,8 +10991,8 @@ LPTNL_BYTE:
 LPTNL_DONE:
     RTS
 
-;; Prints a character, counting its column: a carriage return, or on a printer that goes to a new line by itself
-;; (<LPTAUTO>) a full line, ends the line.
+;; Prints a character, counting its column: a carriage return or a full line (<LPTWID>) ends the line. After a full line
+;; nothing is sent when the printer goes to a new line by itself (<LPTAUTO>).
 ;;
 ;; In:   A = the character
 PRINTR:
@@ -11032,7 +11039,7 @@ HWMUX_STORE:
     RTS
 
 ;; Reads the four joystick axes into <POTVAL>: for each, a six-bit search with the DAC against the
-;; comparator, repeated until two readings agree, up to ten times.
+;; comparator, repeated up to ten times until it gives what the last call did.
 GETJOY:
     LEAS -3,S                       ; 0,S the search's step, 1,S the tries left, 2,S the axis
     LDX #POTVAL+4
@@ -11058,7 +11065,7 @@ GETJOY_HALVE:
     BNE GETJOY_BIT
     LSRB                            ; the six bits, down from the DAC's 2-7
     LSRB
-    CMPB -1,X                       ; the same as the last try?
+    CMPB -1,X                       ; the same as the last call's?
     BEQ GETJOY_SAVE
     DEC 1,S
     BNE GETJOY_TRY
@@ -11182,7 +11189,7 @@ CASON_FALL:
 CASON_RISE_SHORT:
     BSR PERHI
     BLO CASON_FALL_SHORT            ; two 2400 Hz half cycles together
-    INC CPULWD                      ; one more found on the rising edges
+    INC CPULWD                      ; one more cycle found that starts on a falling edge
     LDA CPULWD
     CMPA #96
     BRA CASON_COUNT
@@ -11192,12 +11199,12 @@ CASON_FALL_LONG:
 CASON_FALL_SHORT:
     BSR PERLO
     BLO CASON_RISE_SHORT
-    DEC CPULWD                      ; one more found on the falling edges
+    DEC CPULWD                      ; one more cycle found that starts on a rising edge
     LDA CPULWD
     ADDA #96
 CASON_COUNT:
     BNE CASON_RISE
-    STA CBTPHA                      ; 0 for the falling edge, 96 for the rising
+    STA CBTPHA                      ; 0 for the rising edge, 96 for the falling
     RTS
 
 ;; Writes a byte to the cassette, low bit first: a 0 as one cycle of 1200 Hz, a 1 as one of 2400 Hz, each cycle

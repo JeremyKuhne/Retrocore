@@ -51,7 +51,7 @@ CPULWD = $83
 ;; See: <BLINK>
 BLKCNT = $8F
 
-;; The length of a cassette leader in $55 bytes: 128, or 256 on a Dragon 64.
+;; The length of a cassette leader in $55 bytes: 128 on a Dragon 32, and 256 on the others.
 ;;
 ;; See: <WRLDR>
 SYNCLN = $90
@@ -88,12 +88,16 @@ KEYDLY = $97
 CHRSET = $77
 
 .if RAM64K
-;; Holds $67 after an accent on the Spanish Dragon 200-E's keyboard, until <ACCENTED> stores what followed it.
+;; Holds $67 once an accent is typed on the Spanish Dragon 200-E's keyboard.
 ;;
-;; See: <KEYIN>, <ACCENTED>
+;; `ACCENTED` stores what follows in <CURCHR> instead, a mistake, so this stays set in the 64K mode.
+;; See: <KEYIN>, `ACCENTED`
 ACCKEY = $F8
 .else
-;; Inherit:
+;; Holds $67 after an accent on the Spanish Dragon 200-E's keyboard, until `ACCENTED` stores what followed it.
+;;
+;; It is also <CURCHR>, which `CURSWAP` changes when the cursor moves.
+;; See: <KEYIN>, `ACCENTED`
 ACCKEY = $FA
 .endif
 
@@ -158,7 +162,7 @@ LPTAUTO = $0148
 
 ;; The keyboard's case: nonzero for upper case, zero for lower case without SHIFT.
 ;;
-;; <KEYIN> complements it for SHIFT-0.
+;; <KEYIN> complements it for SHIFT-0, or SHIFT-ENTER on the 200-E.
 ;; See: <KEYIN>
 CASFLG = $0149
 

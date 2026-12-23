@@ -4,7 +4,7 @@ Status: **phases 1 to 7 built, 2026-12-23.** Jeremy asked for a plan for "CoCo b
 2026-12-22 to build it; the decisions below go ahead as written unless he changes them. The board is
 [`CocoBoard`](../../src/Retrocore.Machines.Coco/CocoBoard.cs), and the [Dragon 32, 64 and 200 and the Tano](../Dragon.md)
 launch, load tapes, cartridges and disks, print, and debug BASIC programs, and so do [the clones](../Coco.md#the-clones).
-All their BASICs, and DragonDOS, build from the SDK's sources. The Dragon 200-E is left.
+All their BASICs, and DragonDOS, build from the SDK's sources. The Dragon 200-E's character ROM and keyboard are left.
 
 Motorola published a reference design for the MC6809E, MC6883 SAM, MC6847 VDG and two MC6821 PIAs. Tandy's Color
 Computer follows it, and so do the Welsh Dragon 32 and 64 and a group of Brazilian and Mexican machines. Retrocore's

@@ -87,7 +87,7 @@ WRTLDR:
 WARMCK:
     LDS #LINBUF+LBUFMX+1            ; the stack starts at the top of the line input buffer
     LDA #$37
-    STA PIA1+3                      ; CB1 on its rising edge, sound on: let the cartridge's interrupt in
+    STA PIA1+3                      ; CB1 on its rising edge, sound off: let the cartridge's interrupt in
     LDA RSTFLG
     CMPA #$55                       ; a warm start set up?
     BNE COLDST
@@ -137,7 +137,7 @@ INITHW:
     STA ,X++
     DECB
     BNE @sam
-    STA SAMREG+9                    ; set display offset bit 0: the text screen at $0400
+    STA SAMREG+9                    ; set display offset bit 1: the text screen at $0400
     ANDA #$04
     BEQ @done                       ; 4K chips
     STA -5,X                        ; 16K chips: set M0
@@ -266,7 +266,7 @@ INITHW_SAM:
     STA ,U++
     DECB
     BNE INITHW_SAM
-    STA SAMREG+9                    ; set display offset bit 0: the text screen at $0400
+    STA SAMREG+9                    ; set display offset bit 1: the text screen at $0400
     TFR B,DP
     LDB #$04                        ; the RAM size jumper reads on port B bit 2
 .if VERSION = 13
@@ -381,7 +381,8 @@ COLDST_RSTFLG:
     STA RSTFLG
     BRA BAWMST_OK
 
-;; The warm start <RSTVEC> holds: BASIC keeps its program, closes files, clears the screen and prompts.
+;; The warm start <RSTVEC> holds: BASIC keeps its program, sends its output to the screen, clears it and
+;; prompts.
 ;;
 ;; It must start with NOP, which <WARMCK> checks for.
 BAWMST:
@@ -1223,7 +1224,7 @@ SETPRM_TAPE:
 ;; Clears the screen, then reads a line as <LINEIN> does.
 LINEIN_CLEAR:
     JSR CLRSCN
-;; Reads a line of up to <LBUFMX> characters from the console into <LINBUF>, echoing it.
+;; Reads a line of up to 249 characters, <LBUFMX>-1, from the console into <LINBUF>, echoing it.
 ;;
 ;; The left arrow erases a character, SHIFT-left arrow the whole line, and CLEAR the screen and the line. BREAK
 ;; ends the line with the carry set; ENTER, or the end of a cassette file, ends it with the carry clear. A zero
@@ -1991,12 +1992,12 @@ CASON_FALL:
 CASON_RISE_SHORT:
     BSR PERHI
     BLO CASON_FALL_SHORT            ; two 2400 Hz half cycles together
-    DEC CPULWD                      ; one more found on the rising edges
+    DEC CPULWD                      ; one more cycle found that starts on a falling edge
     LDA CPULWD
     CMPA #$A0                       ; -96
 CASON_COUNT:
     BNE CASON_RISE
-    STA CBTPHA                      ; 0 for the falling edge, $A0 for the rising
+    STA CBTPHA                      ; 0 for the rising edge, $A0 for the falling
     RTS
 CASON_FALL_LONG:
     BSR PERHI
@@ -2004,7 +2005,7 @@ CASON_FALL_LONG:
 CASON_FALL_SHORT:
     BSR PERLO
     BLO CASON_RISE_SHORT
-    INC CPULWD                      ; one more found on the falling edges
+    INC CPULWD                      ; one more cycle found that starts on a rising edge
     LDA CPULWD
     SUBA #96
     BRA CASON_COUNT
@@ -2443,7 +2444,7 @@ JOYSTK_READ:
     JMP GIVB
 
 ;; Reads the four joystick axes into <POTVAL>: for each, a six-bit search with the DAC against the
-;; comparator, repeated until two readings agree, up to ten times.
+;; comparator, repeated up to ten times until it gives what the last call did.
 GETJOY:
     BSR SNDOFF
     LDX #POTVAL+4
@@ -2471,7 +2472,7 @@ GETJOY_HIGH:
     BNE GETJOY_BIT
     LSRB                            ; the six bits, down from the DAC's 2-7
     LSRB
-    CMPB -1,X                       ; the same as the last try?
+    CMPB -1,X                       ; the same as the last call's?
     BEQ GETJOY_SAVE
     DEC ,S
     BNE GETJOY_TRY

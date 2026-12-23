@@ -593,7 +593,7 @@ CPULWD = $82
 CPERTM = $83
 .endif
 
-;; The transition the cassette's cycles are timed from: 0 high to low, $A0 low to high.
+;; The transition the cassette's cycles are timed from: 0 low to high; $A0, or a Dragon's $60, high to low.
 ;;
 ;; <CASON> sets it when it finds the leader, and <RDCYC> follows it.
 ;; See: <CASON>, <RDCYC>
@@ -632,7 +632,7 @@ ZERO = $8A
 ;; See: <SOUND>, <SNDOUT>
 SNDTON = $8C
 
-;; SOUND's duration, in 60ths of a second, which the 60 Hz interrupt counts down.
+;; SOUND's duration in the video's fields, 60 a second or on most Dragons 50, which their interrupt counts down.
 ;;
 ;; See: <SOUND>, <BIRQSV>
 SNDDUR = $8D
@@ -686,7 +686,7 @@ LPTCFW = $99
 ;; See: <SETPRM>, <LPTCFW>
 LPTLCF = $9A
 
-;; The printer's line width: a line that reaches it ends with the carriage return delay.
+;; The printer's line width: a line that reaches it ends.
 ;;
 ;; See: <PRINTR>, <SETPRM>
 LPTWID = $9B
@@ -696,7 +696,7 @@ LPTWID = $9B
 ;; See: <PRINTR>, <SETPRM>
 LPTPOS = $9C
 
-;; The address EXEC runs without an argument: CLOADM's start, or ?FC ERROR at first.
+;; The address EXEC runs without an argument: CLOADM's start, or at first ?FC ERROR or a Dragon 64's 64K mode.
 ;;
 ;; See: <EXEC>, <CLOADM>
 EXECJP = $9D
@@ -867,7 +867,7 @@ RVEC7 = $0173
 RVEC8 = $0176
 
 ;; Inherit: <RVEC0>
-;; Called by <PRINTL>, for PRINT.
+;; Called by <PRINTL>, for PRINT, or in a Dragon's BASIC by <GONE2>, before each statement.
 RVEC9 = $0179
 
 ;; Inherit: <RVEC0>
@@ -907,7 +907,7 @@ RVEC17 = $0191
 RVEC18 = $0194
 
 ;; Inherit: <RVEC0>
-;; Called by <FIN>, as it reads a number.
+;; Called by <FIN>, as it reads a number, or in a Dragon's BASIC by <CLRVAR> and `STRLT3`.
 RVEC19 = $0197
 
 ;; Inherit: <RVEC0>
@@ -915,7 +915,7 @@ RVEC19 = $0197
 RVEC20 = $019A
 
 ;; Inherit: <RVEC0>
-;; Called by <GRCELL>, for SET, RESET and POINT.
+;; Called by <GRCELL>, for SET, RESET and POINT, or in a Dragon's BASIC by `LETSTR`.
 RVEC21 = $019D
 
 ;; Inherit: <RVEC0>

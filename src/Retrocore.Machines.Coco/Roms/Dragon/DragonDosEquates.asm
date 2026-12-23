@@ -296,7 +296,8 @@ AUTNUM = $060D
 ;; AUTO's increment.
 AUTINC = $060F
 
-;; Nonzero when LOAD goes on to run what it loads; also FREAD's count of bytes read into <LINBUF>.
+;; Nonzero when LOAD goes on to run what it loads; also where in <LINBUF> FREAD's item starts, as a count of the bytes
+;; from there.
 ;; See: <LOADFL>, <REDITM>
 RUNFLG = $0611
 
@@ -477,8 +478,7 @@ DOS_CMDS = 26                       ;; DragonDOS's commands
 DOS_FSTFUN = $A2                    ;; the first of DragonDOS's functions, LOF
 DOS_FUNS = 7                        ;; DragonDOS's functions
 
-; DragonDOS's error codes: <DERRTAB> has their names. BASIC's two-letter names in it that differ from these have
-; codes of their own.
+; DragonDOS's error codes: <DERRTAB> has their names. Some, such as FD, are BASIC's names too, with other codes.
 DERR_NR = 128                       ;; not ready
 DERR_SK = 130                       ;; the head did not reach the track
 DERR_WP = 132                       ;; the disk is write protected

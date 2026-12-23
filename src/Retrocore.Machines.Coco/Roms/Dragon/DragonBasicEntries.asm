@@ -1,9 +1,9 @@
 ;; DRAGON BASIC ENTRY POINTS, FOR THE SOURCES THAT CALL DRAGON BASIC
 ;;
 ;; The Dragon BASIC routines and tables that DragonDOS uses, as equates at their addresses, which are the same in every
-;; Dragon's first ROM. DragonBasic.asm defines and documents each of them as a label, so it does not include this file;
-;; each definition here inherits its documentation. The places within a routine that DragonDOS enters have a line of
-;; their own instead.
+;; Dragon's first ROM, but for the 200-E's sign-on at $9FF5. DragonBasic.asm defines and documents each of them as a
+;; label, so it does not include this file; each definition here inherits its documentation. The places within a routine
+;; that DragonDOS enters have a line of their own instead.
 
 ;; Inherit: <DragonBasic:ERRTAB>
 ERRTAB = $82A9

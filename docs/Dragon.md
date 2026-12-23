@@ -151,7 +151,8 @@ The Dragons' ROMs are SDK sources, maintained by hand and byte-identical to the 
   200's, which the Tano has too, `RAM64K` the second ROM that the 64K mode runs at `$C000`, and `SPANISH` the
   200-E's version 1.4 of both.
 - [`DragonDos.asm`](../src/Retrocore.Machines.Coco/Roms/Dragon/DragonDos.asm) is DragonDOS 1.0. It calls BASIC at the addresses in
-  [`DragonBasicEntries.asm`](../src/Retrocore.Machines.Coco/Roms/Dragon/DragonBasicEntries.asm), which every Dragon's ROM shares.
+  [`DragonBasicEntries.asm`](../src/Retrocore.Machines.Coco/Roms/Dragon/DragonBasicEntries.asm), which every Dragon's ROM
+  shares, but for the sign-on message's in the 200-E.
 
 The debugger shows them, the 64K mode's in the RAM it runs from. BASIC shares its RAM and hardware names with the Color
 Computer's sources, and its labels follow the *Unravelled* books where the code is the Color Computer's. No listing or
@@ -164,7 +165,8 @@ list of names of DragonDOS was found, so most of its labels are our own.
 - `DRIVE` skips the character after its number, so in a program it takes a colon more: `DRIVE 2:` at the end of a line,
   or `DRIVE 2::` before another statement.
 - `CREATE`, `SAVE` and `COPY` delete the old `BAK` file even when there is no file of the name to become a new one.
-- A name's ninth character ends it: the rest, and an extension after it, are ignored.
+- A name's ninth character ends it, unless it starts an extension: the rest, and an extension after it, are ignored.
+- `KILL` frees nothing past track 39 of an 80-track disk with two sides: it marks the sector before the map instead.
 - `ERL` of a line past 32767 is negative.
 
 ## Sources and checks

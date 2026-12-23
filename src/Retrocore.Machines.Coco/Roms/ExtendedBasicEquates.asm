@@ -215,7 +215,7 @@ TMPSTK = $DC
 ;; See: <PLAYCMD>, <PLAYTONE>
 OCTAVE = $DE
 
-;; PLAY's wave's high DAC level: $7E plus four times the volume.
+;; PLAY's wave's high DAC level: $7E plus four times the volume, or $7C on a Dragon but the 32.
 ;;
 ;; <XVEC18> sets the middle volume, and PLAY's V command a new one, with <VOLLOW> after it.
 ;; See: <VOLLOW>, <PLAYCMD>
@@ -271,7 +271,7 @@ SCALE = $E9
 ; Page 1
 ; ----------------------------------------------------------------------------------------------------------------
 
-;; TIMER's count of sixtieths of a second, where Color BASIC keeps <USRJMP>.
+;; TIMER's count of the video's fields, 60 a second or on most Dragons 50, where Color BASIC keeps <USRJMP>.
 ;;
 ;; <XIRQSV> counts it up, <TIMEQ> sets it and <TIMER> reads it.
 ;; See: <XIRQSV>, <TIMER>

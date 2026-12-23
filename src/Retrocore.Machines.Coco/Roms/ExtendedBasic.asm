@@ -392,7 +392,7 @@ XVEC8:
 ;; DRAW's angle, scale and starting point in the middle of the screen, to their defaults.
 XVEC18:
     LDD #$BA42
-    STD VOLHI                       ; the volume's middle, high and low DAC levels
+    STD VOLHI                       ; the default volume's high and low DAC levels
     LDA #2
     STA TEMPO
     STA OCTAVE

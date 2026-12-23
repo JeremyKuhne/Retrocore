@@ -10,7 +10,7 @@
 ;; <DKINIT> copies its command tables into <COMVEC>, after BASIC's, and points the RAM hooks <RVEC0> to <RVEC18> at its
 ;; own routines. BASIC's PRINT and INPUT then write and read its files, with 1 in <DEVNUM>. Its RAM, from $0600, and
 ;; its disks' layout are in DragonDosEquates.asm, and the BASIC routines it calls are in DragonBasicEntries.asm, at
-;; addresses every Dragon's ROM shares.
+;; addresses every Dragon's ROM shares, but for the 200-E's sign-on.
 ;;
 ;; A file is a run of bytes, found by its position with 24 bits. Its directory entry has the extents of sectors it is
 ;; in. Everything but a whole sector moves through four buffers, the one used longest ago giving way (<NEWBUF>), and
@@ -803,7 +803,8 @@ DSKINI_SECTOR:
     BNE DSKINI_SECTOR
     JMP DOSRST
 
-;; Makes a free sector map in <SECBUF> and the buffer after it: every sector free but the directory's tracks'.
+;; Makes a free sector map in <SECBUF> and the buffer after it: every sector free but the first
+;; 18 of tracks 20 and 16, which on a disk with two sides leaves their second side free.
 MAKMAP:
     STA DCTRK
     LDA #SIDSEC
@@ -1333,7 +1334,8 @@ DIRSYN_WRITE_NEXT:
 DIRSYN_RETURN:
     RTS
 
-;; FIRQ: ends the request of a controller's DRQ that no operation waited for, by reading PIA 1's controls.
+;; FIRQ, when no operation waits for a controller's DRQ: reads PIA 1's controls, which leaves the request's flag
+;; set, and returns.
 DOSFRQ:
     TST PIA1+1
     TST PIA1+3
@@ -1621,7 +1623,7 @@ RDWFIL_CHECK:
 ;; buffer, which is written once its last byte is, or later.
 ;;
 ;; In:   CURFCB = the file, IOMODE = what to do, U and B = the position, the sector and the byte in it, Y = the
-;;       count of bytes, X = where to
+;;       count of bytes, X = the memory
 ;; Out:  B = 0 and zero set, or an error's code
 RDWFIL:
     STY IOCNT
@@ -1709,7 +1711,7 @@ RDWFIL_PART:
     ABX
     TFR X,D
     DECB
-    BCC RDWFIL_PUT                  ; always, as ABX leaves the carry clear and DECB does not change it
+    BCC RDWFIL_PUT                  ; always, as nothing since <GETSEC> cleared the carry changes it
 RDWFIL_PUT:
     LDB 1,S
 RDWFIL_PUT_BYTE:
@@ -2137,7 +2139,7 @@ EXTFIL_CLEAR:
 ;; Its nine bytes on the stack are the last free sector found, the map's buffer, the map sectors it has read, the best
 ;; sector and its run so far, and the run being counted.
 ;;
-;; In:   7,S = the sector asked for on entry, or $FFFF for none
+;; In:   8,S = the sector asked for on entry, or $FFFF for none
 ;; Out:  U = the first sector, A = how many, B = 0 and zero set, or an error's code
 ;; Errors: gives ?DF ERROR's code when none is free
 ALCSEC:
@@ -2622,7 +2624,7 @@ FRESEC:
     LDD 2,S
     SUBD #MAPSEC
     BCS FRESEC_COUNT
-    LEAY -1,Y                       ; the map's second sector, once 1 is added below
+    LEAY -1,Y                       ; a mistake for 1,Y: the bits go to the sector before the map
     STD 2,S
     ADDD ,S
     SUBD #MAPSEC
@@ -3024,7 +3026,9 @@ GETSEC_READ:
 
 ;; Takes the buffer used longest ago, writing it to its disk first if it has changed.
 ;;
-;; Out:  X = its descriptor and zero set, or B = an error's code
+;; When the write fails it drops only four of the six bytes it saved, a mistake, so it returns to the address in U.
+;;
+;; Out:  X = its descriptor and zero set
 NEWBUF:
     PSHS A,B,Y,U
 NEWBUF_FIND:
@@ -3655,7 +3659,8 @@ KEPSTR_DONE:
     STU CHARAD
     RTS
 
-;; Copies one string to the string space, unless it is there or empty.
+;; Copies one string to the string space, unless it is empty. Its check for one that is there already compares the
+;; descriptor's address instead of the text's, a mistake, so a variable's string is copied again.
 ;;
 ;; In:   X = its descriptor
 KEPONE:
@@ -3694,7 +3699,7 @@ OPNEXP:
 ;; Finds the file that the string in <FPA0> names, and lets go of the string.
 ;;
 ;; In:   Y = the extension for a name without one
-;; Out:  A = the file control block's number, X = its <FCBPOS>, B = 0 and zero set, or an error's code
+;; Out:  A = the file control block's number, X = the string's text, B = 0 and zero set, or an error's code
 OPNSTR:
     LDX FPA0+2
     PSHS X
@@ -4261,7 +4266,7 @@ DIR_NOT_PROTECTED:
 DIR_NEXT:
     INC ,S
     LDB ,S
-    CMPB #16*DIRPER+20              ; the directory has 160 entries
+    CMPB #16*DIRPER+20              ; 180, past the directory's 160 entries
     BCS DIR_ENTRY
 DIR_END:
     PULS A

@@ -749,7 +749,7 @@ internal sealed class ScreenView : Control
             else if (character is >= '¡' and <= 'ÿ' && _host.KeyMapName == "dragon")
             {
                 // The Dragon 200-E's Spanish letters, by their Latin-1 codes. The other Dragons have no key for them.
-                Type(character);
+                _host.Key(character);
             }
         }
 

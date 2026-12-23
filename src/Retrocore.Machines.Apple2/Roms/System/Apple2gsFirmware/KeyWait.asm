@@ -4,13 +4,13 @@
 
 ; The Toolbox's Event Manager.
 
-;; The Toolbox's EMStatus: whether the Event Manager is running.
+;; The Toolbox's <EMStatus>: whether the Event Manager is running.
 TOOL_EM_STATUS = $0606
 
-;; The Toolbox's GetNextEvent, in the Event Manager: takes the next event of the kinds asked for.
+;; The Toolbox's <GetNextEvent>, in the Event Manager: takes the next event of the kinds asked for.
 TOOL_GET_NEXT_EVENT = $0A06
 
-;; The Toolbox's EventAvail, in the Event Manager: looks at the next event of the kinds asked for, without taking it.
+;; The Toolbox's <EventAvail>, in the Event Manager: looks at the next event of the kinds asked for, without taking it.
 TOOL_EVENT_AVAILABLE = $0B06
 
 ;; The events <EventKeys::GetKeyEvent> asks for: key down, auto-key and desk accessory.

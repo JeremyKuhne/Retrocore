@@ -20,6 +20,9 @@ internal sealed partial class Apple2gsDebugTarget
 
     // The ROM bank that bank $00 shows at $C100-$CFFF, but for cards' ROMs, and $D000-$FFFF.
     private const int FirmwareBank = 0xFF_0000;
+
+    // The ROM bank with the rest of the Toolbox.
+    private const int ToolboxBank = 0xFE_0000;
     private const string NoStartupDevice = "startup device";
 
     private readonly AppleSoftInterpreter _appleSoft;
@@ -31,9 +34,9 @@ internal sealed partial class Apple2gsDebugTarget
     ///   and 03, of its AppleSoft, which is the same in all three, and of ROM 01's serial firmware, slots 4 to
     ///   7's pages, and, lower in its bank <c>$FF</c>, the Memory Manager with the RAM disk, AppleTalk, the sound
     ///   tools, the 3.5-inch disk firmware, SmartPort's, the self-test, the Apple Desktop Bus tools and the functions
-    ///   that the Monitor calls, and not of the rest. The Monitor's, the 80-column firmware's and the slots' code runs
-    ///   in bank <c>$00</c> for programs and in bank <c>$FF</c> for the rest of the firmware, so each is a module in
-    ///   both; its symbols name bank <c>$00</c>'s first.
+    ///   that the Monitor calls, and the rest of the Toolbox, its bank <c>$FE</c>. The Monitor's, the 80-column
+    ///   firmware's and the slots' code runs in bank <c>$00</c> for programs and in bank <c>$FF</c> for the rest of the
+    ///   firmware, so each is a module in both; its symbols name bank <c>$00</c>'s first.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -51,6 +54,7 @@ internal sealed partial class Apple2gsDebugTarget
             AddInFirmwareBank(SdkModules.Apple2gsMemoryPath(directory), SdkModules.AssembleApple2gsMemory);
             AddInFirmwareBank(SdkModules.Apple2gsAppleTalkPath(directory), SdkModules.AssembleApple2gsAppleTalk);
             AddInFirmwareBank(SdkModules.Apple2gsSoundPath(directory), SdkModules.AssembleApple2gsSound);
+            AddInFirmwareBank(SdkModules.Apple2gsToolboxPath(directory), SdkModules.AssembleApple2gsToolbox, ToolboxBank);
             AddInFirmwareBank(SdkModules.Apple2gsAdbPath(directory), SdkModules.AssembleApple2gsAdb);
             AddInFirmwareBank(SdkModules.Apple2gsFunctionsPath(directory), SdkModules.AssembleApple2gsFunctions);
         }
@@ -69,10 +73,10 @@ internal sealed partial class Apple2gsDebugTarget
             debug.Add(new SourceMapModule(result, Apple2gsMemoryArea.Rom, relocation: FirmwareBank));
         }
 
-        void AddInFirmwareBank(string source, Func<string, Apple2gsRomVersion, AssemblyResult> assemble)
+        void AddInFirmwareBank(string source, Func<string, Apple2gsRomVersion, AssemblyResult> assemble, int bank = FirmwareBank)
         {
             if (!File.Exists(source)) { return; }
-            debug.Add(new SourceMapModule(assemble(source, _version), Apple2gsMemoryArea.Rom, relocation: FirmwareBank));
+            debug.Add(new SourceMapModule(assemble(source, _version), Apple2gsMemoryArea.Rom, relocation: bank));
         }
     }
 

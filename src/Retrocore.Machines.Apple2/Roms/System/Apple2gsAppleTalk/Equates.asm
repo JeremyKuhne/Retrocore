@@ -226,16 +226,16 @@ VECTOR_NETWORK = $0008
 ;; The number of <Apple2gsFunctions:QuarterSecondVector>.
 VECTOR_QUARTER_SECOND = $000E
 
-;; IntSource, of the Miscellaneous Tools: turns a source of interrupts on or off.
+;; <IntSource>, of the Miscellaneous Tools: turns a source of interrupts on or off.
 TOOL_SET_INTERRUPT_SOURCE = $2303
 
 ;; Its number that turns the quarter-second timer's on.
 INTERRUPT_QUARTER_SECOND_ON = $0004
 
-;; ReadBParam, of the Miscellaneous Tools: reads a byte of the battery RAM.
+;; <ReadBParam>, of the Miscellaneous Tools: reads a byte of the battery RAM.
 TOOL_READ_SETTING = $0C03
 
-;; WriteBParam: writes one.
+;; <WriteBParam>: writes one.
 TOOL_WRITE_SETTING = $0B03
 
 ;; The number of the battery RAM's byte with the node's number.

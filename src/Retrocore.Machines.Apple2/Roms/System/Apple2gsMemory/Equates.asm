@@ -382,25 +382,25 @@ PeekLine = $A1
 
 ; The Toolbox's functions that it calls.
 
-;; SetOutGlobals, in the Text Tool Set: sets the bits that the characters keep, and those that they get.
+;; <SetOutGlobals>, in the Text Tool Set: sets the bits that the characters keep, and those that they get.
 TOOL_SET_OUTPUT_MASKS = $0A0C
 
-;; GetOutGlobals: gets them.
+;; <GetOutGlobals>: gets them.
 TOOL_GET_OUTPUT_MASKS = $0D0C
 
-;; SetOutputDevice: sets the type of the output device and its slot.
+;; <SetOutputDevice>: sets the type of the output device and its slot.
 TOOL_SET_OUTPUT_DEVICE = $100C
 
-;; GetOutputDevice: gets them.
+;; <GetOutputDevice>: gets them.
 TOOL_GET_OUTPUT_DEVICE = $130C
 
-;; InitTextDev: starts the input device for 0, and the output device for 1.
+;; <InitTextDev>: starts the input device for 0, and the output device for 1.
 TOOL_START_TEXT_DEVICE = $150C
 
-;; WriteLine: writes a string with its count of characters first, and a carriage return.
+;; <WriteLine>: writes a string with its count of characters first, and a carriage return.
 TOOL_WRITE_LINE = $1A0C
 
-;; ReadChar: waits for a character, and shows it for 1.
+;; <ReadChar>: waits for a character, and shows it for 1.
 TOOL_READ_CHARACTER = $220C
 
 ;; Inherit: <Apple2gsFunctions:TOOL_INSTALL_CDA>

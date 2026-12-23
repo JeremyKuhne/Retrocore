@@ -16,8 +16,8 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  Verifies the SDK's native sources of the Apple IIgs's Monitor and 80-column firmware, for each ROM, and of the
 ///  functions the Monitor calls, the serial firmware, the 3.5-inch disk firmware, SmartPort's, the self-test,
-///  the Apple Desktop Bus tools, the Memory Manager with the RAM disk, AppleTalk, the sound tools and slots 4 to 7's
-///  pages, for ROM 01.
+///  the Apple Desktop Bus tools, the Memory Manager with the RAM disk, AppleTalk, the sound tools, the rest of the
+///  Toolbox in bank $FE, and slots 4 to 7's pages, for ROM 01.
 ///  <see cref="AppleSoftTests"/> has its AppleSoft.
 /// </summary>
 [TestClass]
@@ -34,6 +34,7 @@ public sealed class Apple2gsSourceTests
     private const string Memory = "Apple2gsMemory";
     private const string AppleTalk = "Apple2gsAppleTalk";
     private const string Sound = "Apple2gsSound";
+    private const string Toolbox = "Apple2gsToolbox";
     private const string Adb = "Apple2gsAdb";
     private const string Slots = "Apple2gsSlots";
 
@@ -55,7 +56,7 @@ public sealed class Apple2gsSourceTests
     /// <param name="expectedHash">
     ///  The SHA-256 of the source's part of the ROM's bank $FF: $F800-$FFFF, $C300-$C3FF and
     ///  $C800-$CFFF, $86BB-$C0FF, $4800-$55FF and $C100-$C2FF, $5600-$653F, $6540-$713F, $7140-$7FFF,
-    ///  $0000-$1BFF, $1C00-$3DFF, $3E00-$47FF, $8000-$86BA, or $C400-$C7FF.
+    ///  $0000-$1BFF, $1C00-$3DFF, $3E00-$47FF, all of bank $FE, $8000-$86BA, or $C400-$C7FF.
     /// </param>
     [TestMethod]
     [DataRow(Monitor, Apple2gsRomVersion.Rom00, "E31E71CCDF8172EDBFA0FF9E9C76AB1501E2B8D07F99D748EC124C654A36373D")]
@@ -72,6 +73,7 @@ public sealed class Apple2gsSourceTests
     [DataRow(Memory, Apple2gsRomVersion.Rom01, "19BC48F7E143EB0524F3A43A5AA9CF0D117B0F0D5B18BF1923D8178D23040E30")]
     [DataRow(AppleTalk, Apple2gsRomVersion.Rom01, "82D9709C229A906F7FA30FDFBB69574BD69E0607D3E98D2F155C7DA0A1142AC8")]
     [DataRow(Sound, Apple2gsRomVersion.Rom01, "C7F00A6A0A942FD5AF4B76A718A8FD920FC049446EE4844F07353F361EAAA0EA")]
+    [DataRow(Toolbox, Apple2gsRomVersion.Rom01, "F0D79536988345C74190E0C178DF1FEF18CEA0C2605C1AC78A0122CB4CF7C9E1")]
     [DataRow(Adb, Apple2gsRomVersion.Rom01, "31E58837C06D040C2228F735E840D40FFBD53D2EAACFC3FE78B6ED57ACEE78F7")]
     [DataRow(Slots, Apple2gsRomVersion.Rom01, "35A1BFB6DF5C46B05C1DF38D6C15AF1867DE6589A779FD19E8A42BDCC1C7A111")]
     public void SourceMatchesTheRom(string module, Apple2gsRomVersion version, string expectedHash)
@@ -104,15 +106,16 @@ public sealed class Apple2gsSourceTests
     [DataRow(Memory, Apple2gsRomVersion.Rom01)]
     [DataRow(AppleTalk, Apple2gsRomVersion.Rom01)]
     [DataRow(Sound, Apple2gsRomVersion.Rom01)]
+    [DataRow(Toolbox, Apple2gsRomVersion.Rom01)]
     [DataRow(Adb, Apple2gsRomVersion.Rom01)]
     [DataRow(Slots, Apple2gsRomVersion.Rom01)]
     public void SourceMatchesTheDumps(string module, Apple2gsRomVersion version)
     {
-        ReadOnlySpan<byte> bank = Apple2gsRoms.LoadOrSkip(version).AsSpan()[^Apple2gsBus.BankSize..];
+        ReadOnlySpan<byte> banks = Apple2gsRoms.LoadOrSkip(version).AsSpan()[^(2 * Apple2gsBus.BankSize)..];
         foreach ((int origin, ReadOnlyMemory<byte> bytes) in Parts(module, Assemble(module, version)))
         {
-            int first = bytes.Span.CommonPrefixLength(bank[origin..]);
-            first.Should().Be(bytes.Length, $"the first difference is at ${origin + first:X4}");
+            int first = bytes.Span.CommonPrefixLength(banks[origin..]);
+            first.Should().Be(bytes.Length, $"the first difference is at ${0xFE_0000 + origin + first:X6}");
         }
     }
 
@@ -139,10 +142,12 @@ public sealed class Apple2gsSourceTests
     [DataRow(Memory, 0)]
     [DataRow(AppleTalk, 0)]
     [DataRow(Sound, 0)]
+    [DataRow(Toolbox, 0)]
     [DataRow(Adb, 0)]
     [DataRow(Memory, 3)]
     [DataRow(AppleTalk, 3)]
     [DataRow(Sound, 3)]
+    [DataRow(Toolbox, 3)]
     [DataRow(Adb, 3)]
     [DataRow(Slots, 0)]
     [DataRow(Slots, 3)]
@@ -159,6 +164,7 @@ public sealed class Apple2gsSourceTests
             Memory => 0x0000,
             AppleTalk => 0x1C00,
             Sound => 0x3E00,
+            Toolbox => 0x0000,
             Adb => 0x8000,
             Slots => 0xC400,
             _ => 0xC300
@@ -173,6 +179,7 @@ public sealed class Apple2gsSourceTests
             Memory => 0x1C00,
             AppleTalk => 0x2200,
             Sound => 0xA00,
+            Toolbox => 0x10000,
             Adb => 0x6BB,
             Slots => 0x400,
             _ => 0x3D00
@@ -186,7 +193,7 @@ public sealed class Apple2gsSourceTests
 
         AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
 
-        string message = module is Functions or Serial or Disk35 or SmartPort or SelfTest or Memory or AppleTalk or Sound or Adb or Slots ? "ROM_VERSION is 1." : "ROM_VERSION is 0, 1 or 3.";
+        string message = module is Functions or Serial or Disk35 or SmartPort or SelfTest or Memory or AppleTalk or Sound or Toolbox or Adb or Slots ? "ROM_VERSION is 1." : "ROM_VERSION is 0, 1 or 3.";
         result.Success.Should().BeFalse();
         result.Diagnostics.Should().Contain(diagnostic =>
             diagnostic.Message.Contains(message, StringComparison.Ordinal));
@@ -212,6 +219,7 @@ public sealed class Apple2gsSourceTests
     [DataRow(Memory, Apple2gsRomVersion.Rom01)]
     [DataRow(AppleTalk, Apple2gsRomVersion.Rom01)]
     [DataRow(Sound, Apple2gsRomVersion.Rom01)]
+    [DataRow(Toolbox, Apple2gsRomVersion.Rom01)]
     [DataRow(Adb, Apple2gsRomVersion.Rom01)]
     [DataRow(Slots, Apple2gsRomVersion.Rom01)]
     public void LinksOnlyWhatItsBuildAssembles(string module, Apple2gsRomVersion version)
@@ -252,7 +260,7 @@ public sealed class Apple2gsSourceTests
     ///  The sources debug in bank $00 and, where the firmware runs them, in bank $FF, only while the bank shows the
     ///  ROM; their names are bank $00's addresses. ROM 01's functions, serial firmware, 3.5-inch disk firmware,
     ///  SmartPort's, self-test, Memory Manager, AppleTalk, sound tools and Apple Desktop Bus tools debug in bank $FF,
-    ///  and the slots' pages in both. The ROM here is the SDK's own, so no dump is needed.
+    ///  the rest of the Toolbox in bank $FE, and the slots' pages in both. The ROM here is the SDK's own, so no dump is needed.
     /// </summary>
     /// <param name="version">The ROM.</param>
     [TestMethod]
@@ -264,11 +272,11 @@ public sealed class Apple2gsSourceTests
         byte[] rom = new byte[(version == Apple2gsRomVersion.Rom03 ? 4 : 2) * Apple2gsBus.BankSize];
         rom.AsSpan().Fill(0xEA);
         bool hasFunctions = version == Apple2gsRomVersion.Rom01;
-        foreach (string module in (ReadOnlySpan<string>)(hasFunctions ? [Monitor, Firmware, Serial, Disk35, SmartPort, SelfTest, Memory, AppleTalk, Sound, Adb, Slots, Functions] : [Monitor, Firmware]))
+        foreach (string module in (ReadOnlySpan<string>)(hasFunctions ? [Monitor, Firmware, Serial, Disk35, SmartPort, SelfTest, Memory, AppleTalk, Sound, Toolbox, Adb, Slots, Functions] : [Monitor, Firmware]))
         {
             foreach ((int origin, ReadOnlyMemory<byte> bytes) in Parts(module, Assemble(module, version)))
             {
-                bytes.Span.CopyTo(rom.AsSpan()[^Apple2gsBus.BankSize..][origin..]);
+                bytes.Span.CopyTo(rom.AsSpan()[^(2 * Apple2gsBus.BankSize)..][origin..]);
             }
         }
 
@@ -326,6 +334,11 @@ public sealed class Apple2gsSourceTests
         debug.Label(target, 0xFF_343C).Should().Be(hasFunctions ? "SendDatagram" : null);
         debug.Label(target, 0xFF_43F2).Should().Be(hasFunctions ? "StartGenerator" : null);
         debug.Label(target, 0x00_0507).Should().BeNull();
+
+        // The rest of the Toolbox is all of bank $FE.
+        debug.Label(target, 0xFE_01F3).Should().Be(hasFunctions ? "TLBootInit" : null);
+        debug.Label(target, 0xFE_4483).Should().Be(hasFunctions ? "RectRgn" : null);
+        debug.Label(target, 0xFF_4483).Should().NotBe("RectRgn");
 
         // The pages of slots 4 to 7 are in both.
         debug.Label(target, 0x00_C50D).Should().Be(hasFunctions ? "SmartPortSlot::SmartPortEntry" : null);
@@ -464,6 +477,7 @@ public sealed class Apple2gsSourceTests
         Memory => SdkModules.Apple2gsMemoryPath(s_inputs),
         AppleTalk => SdkModules.Apple2gsAppleTalkPath(s_inputs),
         Sound => SdkModules.Apple2gsSoundPath(s_inputs),
+        Toolbox => SdkModules.Apple2gsToolboxPath(s_inputs),
         Adb => SdkModules.Apple2gsAdbPath(s_inputs),
         _ => SdkModules.Apple2gsSlotsPath(s_inputs)
     });
@@ -480,16 +494,17 @@ public sealed class Apple2gsSourceTests
         Memory => SdkModules.AssembleApple2gsMemory(SourcePath(module), version),
         AppleTalk => SdkModules.AssembleApple2gsAppleTalk(SourcePath(module), version),
         Sound => SdkModules.AssembleApple2gsSound(SourcePath(module), version),
+        Toolbox => SdkModules.AssembleApple2gsToolbox(SourcePath(module), version),
         Adb => SdkModules.AssembleApple2gsAdb(SourcePath(module), version),
         _ => SdkModules.AssembleApple2gsSlots(SourcePath(module), version)
     };
 
-    // The source's parts of bank $FF: the 80-column firmware's one section has zeros from $C400 to $C7FF, and
+    // The source's parts of banks $FE, all of which is the Toolbox, and $FF: the 80-column firmware's one section has zeros from $C400 to $C7FF, and
     // the serial firmware's from $5600 to $C0FF.
     private static (int Origin, ReadOnlyMemory<byte> Bytes)[] Parts(string module, AssemblyResult result)
     {
         ReadOnlyMemory<byte> bytes = result.Sections[0].Bytes;
-        return module switch
+        (int Origin, ReadOnlyMemory<byte> Bytes)[] parts = module switch
         {
             Monitor => [(SdkModules.MonitorOrigin, bytes)],
             Firmware => [(0xC300, bytes[..0x100]), (0xC800, bytes[0x500..])],
@@ -501,8 +516,12 @@ public sealed class Apple2gsSourceTests
             Memory => [(0x0000, bytes)],
             AppleTalk => [(0x1C00, bytes)],
             Sound => [(0x3E00, bytes)],
+            Toolbox => [(0x0000, bytes)],
             Adb => [(0x8000, bytes)],
             _ => [(0xC400, bytes)]
         };
+
+        int bank = module == Toolbox ? 0 : Apple2gsBus.BankSize;
+        return [.. parts.Select(part => (bank + part.Origin, part.Bytes))];
     }
 }

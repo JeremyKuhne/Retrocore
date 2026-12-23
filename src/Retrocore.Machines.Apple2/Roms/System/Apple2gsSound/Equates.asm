@@ -235,20 +235,20 @@ ToolDispatcher = $E10000
 
 ; The functions of other tool sets.
 
-;; SetWAP, of the Tool Locator: gives a tool set the address that it gets in A and Y with every call. The stack has 0
+;; <SetWAP>, of the Tool Locator: gives a tool set the address that it gets in A and Y with every call. The stack has 0
 ;; for the system's tools, the number of the set and the address.
 TOOL_SET_PAGE = $0D01
 
 ;; The number of this tool set.
 SOUND_TOOLS = 8
 
-;; SetVector, of the Miscellaneous Tools: sets a vector. The stack has its number and the address.
+;; <SetVector>, of the Miscellaneous Tools: sets a vector. The stack has its number and the address.
 TOOL_SET_VECTOR = $1003
 
 ;; The number of the vector of the sound chip's interrupt.
 VECTOR_SOUND = $000B
 
-;; SysFailMgr, of the Miscellaneous Tools: stops the machine with a message. The stack has the error and the message's
+;; <SysFailMgr>, of the Miscellaneous Tools: stops the machine with a message. The stack has the error and the message's
 ;; address.
 TOOL_SYSTEM_FAILURE = $1503
 

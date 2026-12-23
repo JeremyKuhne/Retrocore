@@ -23,21 +23,21 @@ internal static class MachineDirectory
             One("apple2-iiplus", "Apple II Plus", "6502, 48 KB", "apple 2 plus\n]["),
             One("apple2-ii", "Apple II", "6502, 48 KB", "apple 2\n]["),
             Several("Apple IIgs", "65C816, 4.25 or 5.125 MB", "apple 2gs\ngs", ("ROM 01", "apple2gs", "rom 1"), ("ROM 03", "apple2gs-rom03", "rom 3")),
-            One("mac128k", "Macintosh 128K", "68000, 128 KB", "mac"),
-            One("mac512k", "Macintosh 512K", "68000, 512 KB", "mac\nfat mac"),
-            One("mac512ke", "Macintosh 512K enhanced", "68000, 512 KB and an 800K drive", "mac\n512ke"),
-            One("macplus", "Macintosh Plus", "68000, 1 to 4 MB", "mac"),
-            One("macse", "Macintosh SE", "68000, 1 to 4 MB", "mac"),
+            One("mac128k", "Macintosh 128K", "68000, 128 KB", "mac\nmac 128k"),
+            One("mac512k", "Macintosh 512K", "68000, 512 KB", "mac\nmac 512k\nfat mac"),
+            One("mac512ke", "Macintosh 512K enhanced", "68000, 512 KB and an 800K drive", "mac\nmac 512ke"),
+            One("macplus", "Macintosh Plus", "68000, 1 to 4 MB", "mac\nmac plus"),
+            One("macse", "Macintosh SE", "68000, 1 to 4 MB", "mac\nmac se"),
             One("lisa", "Apple Lisa 2", "68000, 1 MB", "macintosh xl"),
             One("apple3", "Apple III", "6502A, 256 KB", "apple 3\n///"),
             One("apple3-plus", "Apple III Plus", "6502A, 256 KB", "apple 3 plus\n///"),
             One("apple1", "Apple-1", "6502, 8 KB", "apple i")),
         .. Maker("TRS-80 and Tandy",
-            Several("TRS-80 Model I", "Z80, 48 KB or 4 KB", "model 1", ("Level II", "trs80-model1-level2", "level 2"), ("Level I", "trs80-model1-level1", "level 1")),
-            Several("TRS-80 Model III", "Z80, 48 KB", "model 3", ("Model III BASIC", "trs80-model3", ""), ("Level I", "trs80-model3-level1", "level 1")),
+            Several("TRS-80 Model I", "Z80, 48 KB or 4 KB", "trs-80 model 1", ("Level II", "trs80-model1-level2", "level 2"), ("Level I", "trs80-model1-level1", "level 1")),
+            Several("TRS-80 Model III", "Z80, 48 KB", "trs-80 model 3", ("Model III BASIC", "trs80-model3", ""), ("Level I", "trs80-model3-level1", "level 1")),
             One("trs80-model4", "TRS-80 Model 4", "Z80, 128 KB", "model iv"),
             One("trs80-model4p", "TRS-80 Model 4P", "Z80, 128 KB", "portable"),
-            One("trs80-model2", "TRS-80 Model II", "Z80, 64 KB and 8-inch disks", "model 2"),
+            One("trs80-model2", "TRS-80 Model II", "Z80, 64 KB and 8-inch disks", "trs-80 model 2"),
             One("trs80-model12", "TRS-80 Model 12", "Z80, 64 KB and 8-inch disks", ""),
             One("trs80-model16", "TRS-80 Model 16 (Z80 side)", "Z80, 64 KB and 8-inch disks", "16b\ntandy 6000"),
             One("trs80-model100", "TRS-80 Model 100", "80C85, 32 KB", "m100\nlaptop\nportable"),
@@ -73,8 +73,8 @@ internal static class MachineDirectory
             One("atarist", "Atari ST", "68000, 512 KB to 4 MB", "520st\n1040st"),
             One("megast", "Atari Mega ST", "68000, 2 or 4 MB", "mega st 2\nmega st 4")),
         .. Maker("Other makers",
-            One("bbcb", "BBC Micro Model B", "6502, 32 KB", "acorn\nbeeb"),
-            One("bbca", "BBC Micro Model A", "6502, 16 KB", "acorn\nbeeb"),
+            One("bbcb", "BBC Micro Model B", "6502, 32 KB", "acorn\nbeeb\nbbc b\nbbc model b"),
+            One("bbca", "BBC Micro Model A", "6502, 16 KB", "acorn\nbeeb\nbbc a\nbbc model a"),
             One("colecovision", "ColecoVision", "Z80, 1 KB", "coleco vision"),
             One("adam", "Coleco Adam", "Z80, 64 or 128 KB", "colecovision adam"),
             One("ti99-4a", "TI-99/4A", "TMS 9900, 256 bytes", "texas instruments"),
@@ -91,14 +91,15 @@ internal static class MachineDirectory
     /// </summary>
     internal static IReadOnlyList<string> Makers { get; } = [.. Machines.Select(machine => machine.Maker).Distinct()];
 
-    // Each version's searchable text, by the catalog machine it starts.
+    // Each version's searchable text, by the catalog machine it starts. The summary of a machine with several versions
+    // is all of theirs, so each is described by its own detail alone.
     private static readonly Dictionary<CatalogMachine, (SearchableText Names, SearchableText Description)> s_text = Machines
         .SelectMany(machine => machine.Variants.Select(variant => (machine, variant)))
         .ToDictionary(
             pair => pair.variant.Machine,
             pair => (
                 new SearchableText($"{pair.machine.Label}\n{pair.machine.Names}\n{pair.variant.Label}\n{pair.variant.Names}\n{pair.variant.Machine.Label}"),
-                new SearchableText($"{pair.machine.Maker}\n{pair.machine.Summary}\n{pair.variant.Machine.Detail}")));
+                new SearchableText($"{pair.machine.Maker}\n{(pair.machine.Variants.Count == 1 ? pair.machine.Summary : "")}\n{pair.variant.Machine.Detail}")));
 
     /// <summary>
     ///  Finds the row and the version of a catalog machine.

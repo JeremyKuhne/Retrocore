@@ -23,8 +23,9 @@ internal sealed class MachinePicker
     private const double Width = 700;
     private const double MakerWidth = 200;
 
-    // A window this narrow, or zoomed this far, has a narrower column of makers, and versions under their machine.
-    private const double NarrowWidth = 560;
+    // Below this width, in a narrow or zoomed window, the column of makers is narrower and versions go under their
+    // machine: the PET 4032's name and its two keyboards no longer fit on one line.
+    private const double NarrowWidth = 640;
     private const double NarrowMakerWidth = 128;
     private const double BodyHeight = 396;
 
@@ -348,8 +349,9 @@ internal sealed class MachinePicker
         && _filter.CaretIndex == (_filter.Text?.Length ?? 0)
         && _shown[_focused].Step(step);
 
-    // Up and Down go through the machines, on into the next maker's; Tab and the page keys go from maker to maker; Left
-    // and Right choose a version while the caret is at the end of what was typed, and move the caret otherwise.
+    // Up and Down go through the machines, on into the next maker's; Tab and the page keys go from maker to maker,
+    // though in what a search found the page keys go by rows and Tab does nothing. Left and Right
+    // choose a version while the caret is at the end of what was typed, and move the caret otherwise.
     private void OnKey(object? sender, KeyEventArgs e)
     {
         bool searching = Query.Length != 0;

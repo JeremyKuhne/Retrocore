@@ -387,13 +387,15 @@ internal static class Tour
     private static bool ShowsText(MainWindow window, string text) =>
         window.GetLogicalDescendants().OfType<TextBlock>().Any(block => block.Text == text);
 
-    // Whether a text is wholly inside the list it scrolls in.
+    // Whether a text is wholly inside the list it scrolls in, and has the room beside what shares its row that it needs.
     private static bool InView(MainWindow window, string text)
     {
         window.UpdateLayout();
         return window.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(block => block.Text == text) is { } found
             && found.FindAncestorOfType<ScrollViewer>() is { } scroller
             && found.Bounds.Width > 0
+            && found.GetVisualParent() is { } line
+            && found.Bounds.Right <= line.Bounds.Width
             && found.TranslatePoint(point: default, scroller) is { Y: >= 0 } top
             && top.Y + found.Bounds.Height <= scroller.Bounds.Height;
     }

@@ -216,8 +216,8 @@ live (since 2026-12-18): its CPU, its default RAM and its text screen (`RC_RAM_K
 target may pair it with besides `bare`, and whether it has a `machine.inc`. Adding a machine to the SDK is one entry
 there, then its files: `ProjectCatalogTests` holds the extension's catalog (`machines.ts`, the launch options), the
 schema's machine list and the SDK's headers to the entries, and `SdkCompatibilityTests` records what the new machine's
-targets define. Two copies stay apart: the Desktop's own catalog (`MachineCatalog`), and the template families, which
-name machines and their `LOWERCASE` define.
+targets define. Two copies stay apart: the Desktop's own catalog (`MachineCatalog`, with the picker's rows in
+`MachineDirectory`), and the template families, which name machines and their `LOWERCASE` define.
 
 **Sources for each target.** Besides `sources`, every target gets its family's folder `src/platform/<family>/`,
 then its model's folder `src/platform/<model>/`, then its environment's folder `src/platform/<environment>/`. A later

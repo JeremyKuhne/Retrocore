@@ -47,6 +47,14 @@ public sealed class DesktopMachinePickerTests
     [DataRow("64 commodore", "c64")]
     [DataRow("mac plus", "macplus")]
     [DataRow("Plus Mac", "macplus")]
+    [DataRow("macplus", "macplus")]
+    [DataRow("macse", "macse")]
+    [DataRow("mac512k", "mac512k")]
+    [DataRow("trs80model1", "trs80-model1-level2")]
+    [DataRow("trs80model3", "trs80-model3")]
+    [DataRow("bbcb", "bbcb")]
+    [DataRow("iie 6502", "apple2-iie")]
+    [DataRow("iigs 5.125", "apple2gs-rom03")]
     [DataRow("trs80", "trs80-model1-level2")]
     [DataRow("trs-80 model 1", "trs80-model1-level2")]
     [DataRow("level 1", "trs80-model1-level1")]
@@ -81,7 +89,8 @@ public sealed class DesktopMachinePickerTests
     }
 
     /// <summary>
-    ///  Every machine is found by its catalog name, which the picker shows at the bottom.
+    ///  Every machine's row is found by its catalog name, which the picker shows at the bottom. The version chosen may
+    ///  be another: "Apple IIe" is the catalog's name for the original one and the row's for both.
     /// </summary>
     [TestMethod]
     public void SearchFindsEveryCatalogLabel()

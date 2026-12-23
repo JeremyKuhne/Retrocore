@@ -11,7 +11,8 @@ drive (3d) boot the Executive from a Bitsavers pack, where three of Xerox's diag
 debugger, Start Machine and the Desktop, with its packs as drives (3f), and its boots match ContrAlto 2's (3g), which
 completes the phase. Phase 4 has the Diablo 44 and blank packs (4a), the Alto file system (4b), Xerox's software
 compared with ContrAlto 2's screens (4c), and ROM1's Mesa emulator from source, with the 2K ROM the default (4d), which
-completes the phase; phase 5, the Ethernet, is next. The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
+completes the phase. Phase 5 has the Ethernet board and its cable over UDP (5a); the software that needs it is next.
+The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](../ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
 
@@ -154,9 +155,9 @@ code.
    task priority, the ALU (generated from section 2.1's table) and the bank switch, SW1K and SW2K), and from phase 3 the
    machine runs only what those build, with the logic PROMs below modelled in code from their schematics; the dumps
    check them. The machine ran the 1K ROM configuration (ROM0 and the RAM) until phase 4 gave ROM1 its source, and the
-   2K ROM is its default since. The Ethernet PROMs are modelled in code until phase 5 gives them sources, and
-   the memory and 3K RAM PROMs until phase 6 (the display's and the mouse's are built from their schematics in phases
-   3b and 3c), so no phase needs a dump to run.
+   2K ROM is its default since. The memory and 3K RAM PROMs are modelled in code until phase 6 (the display's, the
+   mouse's and the Ethernet's are built from their schematics in phases 3b, 3c and 5a), so no phase needs a dump to
+   run.
    - **The microassembler.** Section 9 and the manual's examples use the notation of Mu, Xerox's microassembler: a
      statement is the microinstruction's operations (`L<- MD`, `MAR<- L<- DASTART+1`), its functions (`TASK`,
      `BUS=0`) and its successor (`:label`), with predefinitions that place dispatch targets at aligned addresses and
@@ -188,8 +189,8 @@ code.
    files, so programs built on the host can be put on a pack. Packs are never committed; a blank, formatted pack can
    be made.
 8. **The Ethernet on the host.** The 3 Mb/s Ethernet's frames are carried over UDP so a Retrocore Alto can be on one
-   network with ContrAlto 2 and IFS, both run as programs; the encapsulation is pinned by watching what ContrAlto 2
-   sends. IFS gives net boot, file service and time, by the Pup, boot and CopyDisk specifications. Raw host Ethernet
+   network with ContrAlto 2 and IFS, both run as programs; the encapsulation is ContrAlto 2's, which only its source describes
+   (`AltoUdpEther`). IFS gives net boot, file service and time, by the Pup, boot and CopyDisk specifications. Raw host Ethernet
    is later.
 9. **Fixtures outside the repository.** Tests that need Xerox's PROMs read them from `RETROCORE_ALTO_ROMS`, and those
    that need packs from `RETROCORE_ALTO_MEDIA` (from phase 3), the ContrAlto 2 oracle's tests read its results from
@@ -272,8 +273,8 @@ In Jeremy's private `plans` repository under `RetroCore/assets`, as the Coleco a
   engine's code, which comes after the engine's own design.
 
 Then: the pack image format, whether MAME's `alto2` boots the Executive from a pack (its status is that oracle's
-limit), which Mesa version each ROM1 set is (settled in phase 4d), whether the ALU and
-Ethernet PROMs were ever dumped, and how the Alto I PROMs marked 23 differ from the manual's version 24.
+limit), which Mesa version each ROM1 set is (settled in phase 4d), whether the ALU PROMs were ever dumped (images of
+the Ethernet's are kept with Salto), and how the Alto I PROMs marked 23 differ from the manual's version 24.
 
 ### 1. The engine
 
@@ -326,10 +327,11 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
 ### 5. The Ethernet
 
 - The controller's FIFO and state machine under the Ethernet task, from section 7 and the Ethernet board's
-  schematic, the host address, and the UDP link.
-- Booting from the net with IFS run as a server, IFS's file service from the Executive's `FTP`, and two Retrocore
-  Altos playing Maze War.
-- The Ethernet PROMs' sources.
+  schematic, the host address, and the UDP link (built, 5a).
+- The Ethernet PROMs' sources (built, 5a).
+- Two Retrocore Altos playing Maze War (built, 5a), and the keyset in the clients, which the game is played with.
+- The other programs that need the Ethernet: BravoX, Chat, `FTP`, BattleShip, Invaders and the Mesa Chess.
+- Booting from the net with IFS run as a server, and IFS's file service from the Executive's `FTP`.
 
 ### 6. The rest of the PROMs and options
 
@@ -738,10 +740,11 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   packs. Another 40 or so programs were run beside ContrAlto once and looked at; the games that move or pick at random
   can't be compared point for point. One difference is ContrAlto's: a field's first line has the last field's polarity
   there, and the first display control block's here, since DHT runs at the start of vertical retrace (section 4.2).
-  BravoX, Chat, FTP, Maze and BattleShip stop in Swat for want of a network interface, on both. Invaders runs on ContrAlto but waits here for the
-  Ethernet to post a packet it sends, so it needs phase 5; the Mesa Chess on `allgames.dsk` waits too,
-  probably for the same, as it has set up a packet's buffer that is never posted. One fault came out: a typed capital had SHIFT and its key go down together, and Bravo took the letter
-  small, so `AltoKeyboard.Type` now puts SHIFT down first.
+  BravoX, Chat, FTP, Maze and BattleShip stopped in Swat for want of a network interface, on both. Invaders ran on
+  ContrAlto but waited here, where no Ethernet was fitted, for a packet it sends to post; the Mesa Chess on
+  `allgames.dsk` waited too, probably for the same, as it has set up a packet's buffer that is never posted. One fault
+  came out: a typed capital had SHIFT and its key go down together, and Bravo took the letter small, so
+  `AltoKeyboard.Type` now puts SHIFT down first.
 - **Phase 4d, ROM1** (2026-12-23): `Roms/AltoIIRom1.mu` is ROM1, the Mesa emulator, in Mu's language, and assembles to
   the dump's `XM51` PROMs bit for bit (`AltoRom1SourceTests`). Its statements are in routine order rather than address
   order, with the predefinitions that put each where the PROMs have it, and `AltoII.Constants.mu` holds the constant
@@ -757,3 +760,17 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   packs, Laurel, which is written in Mesa, runs 955 of ROM1's 1,022 words on the way to its first screen, and the
   sessions of phase 4c match ContrAlto 2 with the 2K ROM. Othello is the exception, on both: it jumps to 1775B in its
   own RAM microcode, which the 2K ROM's board takes to ROM1 (8.4), so it needs the 1K ROM, and its session has it.
+- **Phase 5a, the Ethernet board** (2026-12-23): `AltoEthernet` is the board of drawing 216323 at its 170 ns clock:
+  the 16-word buffer and its write latch, the phase encoder run from its PROMs, the receiver's carrier, sync bit and
+  silence rules, the 9401's CRC-16, the countdown and the wakeups. `AltoEthernetProms` builds the board's three PROMs
+  (41, 42 and 49) bit for bit as the images kept with Salto. The scan of sheet 21 in `216323G_ENET.pdf` is faded;
+  `AltoIIMaintSchem_1978.pdf` has a clean one on PDF page 205. ROM0's Ethernet task sends, receives, filters
+  addresses, retries after collisions, listens under the transmitter and boots a Breath-of-Life packet on it
+  (`AltoEthernetTests`). The cable carries whole packets, so stations can't collide on it, and a packet always arrives
+  whole. `AltoUdpEther` is the cable over UDP, by multicast on the loopback interface (the launch's `ethernet` is
+  `computer`) or broadcast on the local network (`network`), in ContrAlto 2's datagrams; without the option the board
+  isn't fitted. Two machines running `MazeWar` from `allgames.dsk` find each other and play one game
+  (`AltoMazeWarTests`). Not yet tried: a ContrAlto on the same network, and Windows' and macOS's loopback multicast.
+  One fault came out in the engine: a fetch after a store in the same reference read the word stored, not the other
+  word of the pair (section 2.3's double-word store/fetch), so EBLOC's interrupts were lost. The memory address
+  board's flip-flop a2b (`AIM.SIL-7`) toggles at each store or fetch of a reference, and the engine now does.

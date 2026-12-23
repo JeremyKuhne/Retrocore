@@ -312,14 +312,18 @@ internal sealed partial class CocoDebugTarget
     ///   <c>Rs232Pak.asm</c>. A CoCo 3's ROM debugs against the CoCo 3's build of <c>ExtendedBasic.asm</c> and
     ///   <c>ColorBasic.asm</c> and against <c>Coco3.asm</c>. The CoCo 3 copies its ROM, and Disk BASIC's, into RAM
     ///   and runs it there, patched, so its modules apply wherever the memory map puts those bytes, and the patched
-    ///   places show the patches' source, in <c>Coco3.asm</c>. The Dragon's BASIC has no source yet.
+    ///   places show the patches' source, in <c>Coco3.asm</c>. <see cref="AddDragonModules"/> has the Dragons'.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        if (Dragon) { return; }
-
         string sdk = CocoSdkModules.SdkDirectory(directory);
+        if (Dragon)
+        {
+            AddDragonModules(debug, sdk);
+            return;
+        }
+
         bool coco3 = Coco3;
         if (coco3 && (CloneSet is not null || CocoSdkModules.IsCoco3Rom(_machine.Bus.Coco3Rom)) && File.Exists(Path.Join(sdk, "Coco3.asm")))
         {

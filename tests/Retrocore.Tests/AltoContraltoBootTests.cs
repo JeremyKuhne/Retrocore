@@ -113,7 +113,7 @@ public class AltoContraltoBootTests
         common.Should().HaveCountGreaterThan(1750);
         common.Where(run => !runs[run].SetEquals(recorder.Runs[run])).Should().BeEmpty("their cycles are the same");
 
-        // The machine has no Ethernet board yet, so its task never runs.
+        // This machine has no Ethernet board, so its task never runs.
         HashSet<(int Task, int From, int To)> branches = [.. Triples(oracle, "branches")];
         branches.SymmetricExceptWith(recorder.Branches);
         branches.Where(branch => branch.Task != AltoTasks.Ethernet).Except(s_explained).Should().BeEmpty();

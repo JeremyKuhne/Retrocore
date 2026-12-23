@@ -21,8 +21,7 @@ SCREEN_HEIGHT = 342
 SCREEN_WIDTH = 512
 
 ;; Entries in <CursorVectors>.
-;; Parameters:
-;;   name = the routine
+;; Parameters: name = the routine
 .macro CursorVector name
     .dbyt name - CursorVectors
 .endmacro

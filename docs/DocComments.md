@@ -428,7 +428,11 @@ A plain `NAME` is looked up in this order. The first match wins.
 At each step, a name that is no definition's but is a historical name in an `Also:` section (section 2.4)
 reaches that definition.
 
-If a step finds the name in more than one place, the link is **ambiguous**. Examples are a name defined in
+When modules of several folders define a name in step 4, the link means the one in the source's own folder, or in the
+nearest folder above it that has one. Where none has, it means the one in the folder that holds all the others'. So a
+Dragon's source reaches the Dragon's BASIC, and a Color Computer's its own.
+
+If a step still finds the name in more than one place, the link is **ambiguous**. Examples are a name defined in
 both firmware sources, or in both branches of an `.if` with different meanings. The lint reports it, the
 link renders to the first match, and the author qualifies it (`Monitor:`, `@Enhanced`).
 

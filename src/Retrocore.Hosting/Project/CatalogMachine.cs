@@ -160,8 +160,8 @@ internal sealed record CatalogMachine(
     ];
 
     /// <summary>
-    ///  Gets whether the machine runs only on dumps of its ROMs, which the SDK can't build yet: the Macintosh, the Apple
-    ///  IIgs, the Dragon and the Atari ST.
+    ///  Gets whether the machine may need dumps of its ROMs, which the SDK can't build: the Macintosh, the Apple IIgs and
+    ///  the Atari ST always do, and the Dragon does for SuperDOS.
     /// </summary>
     internal bool NeedsDumps => Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K

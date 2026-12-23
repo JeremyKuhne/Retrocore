@@ -129,8 +129,7 @@ DISK_IN_DRIVE = 1
 DISK_USED = 2
 
 ;; Entries in <HfsRoutines>.
-;; Parameters:
-;;   name = the routine
+;; Parameters: name = the routine
 .macro HfsRoutine name
     .dbyt name - HfsRoutines
 .endmacro

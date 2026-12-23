@@ -18,13 +18,21 @@ internal sealed partial class AltoDebugTarget
     ///  The launch: <c>disks</c>, up to two Diablo pack images (Alto <c>.dsk</c> files, as ContrAlto and Salto
     ///  write them), the first in drive 0, which the boot reads; <c>diabloModel</c>, the Diablo drives' model:
     ///  <c>31</c>, two drives, or <c>44</c>, one drive whose removable pack is drive 0 and fixed pack drive 1. Without
-    ///  it, or with <c>auto</c>, the drives are the model their packs are for, and 31 before any pack goes in; and <c>controlStore</c>: <c>2kRom</c>, ROM0, ROM1 and 1K of RAM, which is the
-    ///  default, <c>1kRom</c>, ROM0 and 1K of RAM, or <c>3kRam</c>, ROM0 and 3K of RAM.
+    ///  it, or with <c>auto</c>, the drives are the model their packs are for, and 31 before any pack goes in;
+    ///  <c>controlStore</c>: <c>2kRom</c>, ROM0, ROM1 and 1K of RAM, which is the default, <c>1kRom</c>, ROM0 and 1K of
+    ///  RAM, or <c>3kRam</c>, ROM0 and 3K of RAM; <c>ethernet</c>, the Ethernet board and what its cable reaches:
+    ///  <c>none</c>, no board, which is the default, <c>computer</c>, the Altos on this computer that
+    ///  say the same, or <c>network</c>, those on the local network that do; and <c>hostAddress</c>, the board's address, 1 to 254, or a
+    ///  random one without it.
+    /// </param>
+    /// <param name="connects">
+    ///  Whether the Ethernet's cable is connected; a machine that is off doesn't open the network.
     /// </param>
     /// <returns>The target.</returns>
     /// <exception cref="ArgumentException">
-    ///  There are more than two images, one is not a pack image or is the other model's, or <c>diabloModel</c> or
-    ///  <c>controlStore</c> has none of its values.
+    ///  There are more than two images, one is not a pack image or is the other model's, or <c>diabloModel</c>,
+    ///  <c>controlStore</c>, <c>ethernet</c> or <c>hostAddress</c> has none of its values, or the network can't be
+    ///  opened.
     /// </exception>
     /// <remarks>
     ///  <para>
@@ -32,10 +40,15 @@ internal sealed partial class AltoDebugTarget
     ///   file.
     ///  </para>
     /// </remarks>
-    internal static AltoDebugTarget Launch(JsonObject args)
+    internal static AltoDebugTarget Launch(JsonObject args, bool connects = true)
     {
         string?[] disks = args.ImagePaths("disks", "diags.dsk");
-        AltoMachine machine = new(diskModel: DiskModel(args), controlStore: ControlStore(args));
+        bool? network = Network(args);
+        AltoMachine machine = new(
+            diskModel: DiskModel(args),
+            controlStore: ControlStore(args),
+            hostAddress: network is null ? null : HostAddress(args));
+
         if (disks.Length > machine.Disk.Drives.Length)
         {
             throw new ArgumentException("The Alto holds two disk packs: disks takes at most two images.");
@@ -57,9 +70,31 @@ internal sealed partial class AltoDebugTarget
             }
         }
 
+        if (connects && network is { } reachesNetwork)
+        {
+            target.Connect(reachesNetwork);
+        }
+
         machine.Boot();
         return target;
     }
+
+    // Whether the Ethernet reaches the local network, or null for no board.
+    private static bool? Network(JsonObject args) => args.String("ethernet") switch
+    {
+        null or "none" => null,
+        "computer" => false,
+        "network" => true,
+        { } other =>
+            throw new ArgumentException($"ethernet is \"none\", \"computer\" or \"network\", not \"{other}\".")
+    };
+
+    private static int HostAddress(JsonObject args) => args.Int("hostAddress") switch
+    {
+        null => Random.Shared.Next(1, AltoEthernet.BootHost),
+        >= 1 and < AltoEthernet.BootHost and { } address => address,
+        { } other => throw new ArgumentException($"hostAddress is 1 to 254, not {other}.")
+    };
 
     // The drives' model, or null for the packs'.
     private static DiabloModel? DiskModel(JsonObject args) => args.String("diabloModel") switch

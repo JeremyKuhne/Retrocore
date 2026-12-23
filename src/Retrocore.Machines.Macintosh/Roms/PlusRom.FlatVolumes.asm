@@ -10,9 +10,15 @@
 
 ;; A file in a flat volume's directory, as offsets.
 .enum FlatEntry
-    ;; A byte: bit 7 is set for a file, and 0 in all bits ends the block's entries.
+    ;; A byte: bit 7 is set for a file, and <LOCKED_FILE_BIT>. 0 in all bits ends the block's entries.
     ;; Also: flFlags (INSIDEMAC2)
     FLAGS = 0
+    ;; The file's version, a byte.
+    ;; Also: flTyp (INSIDEMAC2)
+    VERSION = 1
+    ;; The Finder's 16 bytes.
+    ;; Also: flUsrWds (INSIDEMAC2)
+    FINDER = 2
     ;; The file's number.
     ;; Also: flFlNum (INSIDEMAC2)
     FILE = 18
@@ -23,6 +29,15 @@
     ;; The resource fork's, as <FlatEntry::FIRST_BLOCK>.
     ;; Also: flRStBlk (INSIDEMAC2)
     RESOURCE_FIRST_BLOCK = 32
+    ;; When the file was made.
+    ;; Also: flCrDat (INSIDEMAC2)
+    CREATED = 42
+    ;; When the file was last changed.
+    ;; Also: flMdDat (INSIDEMAC2)
+    CHANGED = 46
+    ;; The file's name.
+    ;; Also: flName (INSIDEMAC2)
+    NAME = 50
 .endenum
 
 ;; The first allocation block's number.

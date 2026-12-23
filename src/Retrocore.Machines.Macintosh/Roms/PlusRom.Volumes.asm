@@ -616,10 +616,10 @@ DRIVE_LOCKED = IoParam::CONTROL_PARAMETERS + 2
     bne Mounted
     cmpi.b #FILE_RECORD,[a3]
     bne Mounted
-    move.l [CatalogRecord::END,a3],d0
+    move.l [FileRecord::END,a3],d0
     btst #RESOURCE_FORK_BIT,[OpenFileEntry::FLAGS,a1,d1.w]
     beq CompareEnd
-    move.l [CatalogRecord::RESOURCE_END,a3],d0
+    move.l [FileRecord::RESOURCE_END,a3],d0
     CompareEnd:
     cmp.l [OpenFileEntry::END,a1,d1.w],d0
     bne Mounted
@@ -775,9 +775,9 @@ DRIVE_LOCKED = IoParam::CONTROL_PARAMETERS + 2
     addq.w #1,d7
     swap d7
     CompareDirectory:
-    cmp.l [CatalogRecord::DIRECTORY,a1],d4
+    cmp.l [DirectoryRecord::DIRECTORY,a1],d4
     bcc NextRecord
-    move.l [CatalogRecord::DIRECTORY,a1],d4
+    move.l [DirectoryRecord::DIRECTORY,a1],d4
     bra NextRecord
     NotDirectory:
     cmpi.b #FILE_RECORD,[a1]
@@ -787,13 +787,13 @@ DRIVE_LOCKED = IoParam::CONTROL_PARAMETERS + 2
     bne CompareFile
     addq.w #1,d7
     CompareFile:
-    cmp.l [CatalogRecord::FILE,a1],d4
+    cmp.l [FileRecord::FILE,a1],d4
     bcc CheckForks
-    move.l [CatalogRecord::FILE,a1],d4
+    move.l [FileRecord::FILE,a1],d4
     CheckForks:
-    lea [CatalogRecord::EXTENTS,a1],a0
+    lea [FileRecord::EXTENTS,a1],a0
     bsr.w CheckExtents
-    lea [CatalogRecord::RESOURCE_EXTENTS,a1],a0
+    lea [FileRecord::RESOURCE_EXTENTS,a1],a0
     bsr.w CheckExtents
     bra NextRecord
     RecordsDone:

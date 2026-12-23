@@ -90,6 +90,94 @@
     PROGRAM_DIRECTORY = 94
 .endenum
 
+;; What a call about a file or a directory has from <IoParam::REFERENCE> on, as offsets: what follows
+;; <FileParam::ATTRIBUTES> is laid out as the file's record in the catalog, a <FileRecord> from <FileRecord::FLAGS> on.
+.enum FileParam
+    ;; Which file or directory of a directory to tell about, or 0 to go by the name: a word.
+    ;; Also: ioFDirIndex (INSIDEMAC4)
+    INDEX = 28
+    ;; A byte of bits: <LOCKED_FILE_BIT>, <RESOURCE_FORK_OPEN_BIT>, <DATA_FORK_OPEN_BIT>, <IS_DIRECTORY_BIT> and
+    ;; <FILE_OPEN_BIT>.
+    ;; Also: ioFlAttrib (INSIDEMAC4)
+    ATTRIBUTES = 30
+    ;; The Finder's 16 bytes.
+    ;; Also: ioFlFndrInfo (INSIDEMAC4)
+    FINDER = 32
+    ;; The number of the directory to look in, and then the number of the file or the directory.
+    ;; Also: ioDirID (INSIDEMAC4), ioFlNum (INSIDEMAC4), ioDrDirID (INSIDEMAC4)
+    NUMBER = 48
+    ;; A file's first allocation block, a word, before how many bytes its data fork has and how many are set aside, and
+    ;; then the same three for its resource fork.
+    ;; Also: ioFlStBlk (INSIDEMAC4)
+    FORKS = 52
+    ;; When it was made.
+    ;; Also: ioFlCrDat (INSIDEMAC4), ioDrCrDat (INSIDEMAC4)
+    CREATED = 72
+    ;; When it was last changed.
+    ;; Also: ioFlMdDat (INSIDEMAC4), ioDrMdDat (INSIDEMAC4)
+    CHANGED = 76
+    ;; When it was last backed up.
+    ;; Also: ioFlBkDat (INSIDEMAC4), ioDrBkDat (INSIDEMAC4)
+    BACKED_UP = 80
+    ;; The Finder's other 16 bytes.
+    ;; Also: ioFlXFndrInfo (INSIDEMAC4), ioDrFndrInfo (INSIDEMAC4)
+    MORE_FINDER = 84
+    ;; The number of the directory that it is in.
+    ;; Also: ioFlParID (INSIDEMAC4), ioDrParID (INSIDEMAC4)
+    PARENT = 100
+    ;; The bytes by which a file grows.
+    ;; Also: ioFlClpSiz (INSIDEMAC4)
+    CLUMP_BYTES = 104
+.endenum
+
+;; What a call about a directory has instead, as offsets.
+.enum DirectoryParam
+    ;; How many files and directories it has: a word.
+    ;; Also: ioDrNmFls (INSIDEMAC4)
+    ENTRIES = 52
+.endenum
+
+;; Of <FileParam::ATTRIBUTES>, set when the file's resource fork is open.
+RESOURCE_FORK_OPEN_BIT = 2
+
+;; Of <FileParam::ATTRIBUTES>, set when the file's data fork is open.
+DATA_FORK_OPEN_BIT = 3
+
+;; Of <FileParam::ATTRIBUTES>, set for a directory.
+IS_DIRECTORY_BIT = 4
+
+;; Of <FileParam::ATTRIBUTES>, set when the file is open.
+FILE_OPEN_BIT = 7
+
+;; What the call that moves a file or a directory has, as offsets.
+.enum MoveParam
+    ;; The name of the directory to move it to, or 0.
+    ;; Also: ioNewName (INSIDEMAC4)
+    NEW_NAME = 28
+    ;; The number of the directory to move it to, or in which to look for <MoveParam::NEW_NAME>.
+    ;; Also: ioNewDirID (INSIDEMAC4)
+    NEW_DIRECTORY = 36
+.endenum
+
+;; What the call about an open file has, as offsets.
+.enum OpenFileParam
+    ;; Which open file to tell about, or 0 to go by <IoParam::REFERENCE>: a word here, though INSIDEMAC4 has a long.
+    ;; Also: ioFCBIndx (INSIDEMAC4)
+    INDEX = 28
+    ;; An <OpenFileEntry> from its start to <OpenFileEntry::POSITION>.
+    ;; Also: ioFCBFlNm (INSIDEMAC4)
+    ENTRY = 32
+    ;; The volume's reference number: a word.
+    ;; Also: ioFCBVRefNum (INSIDEMAC4)
+    VOLUME = 52
+    ;; The bytes by which the file grows.
+    ;; Also: ioFCBClpSiz (INSIDEMAC4)
+    CLUMP_BYTES = 54
+    ;; The number of the file's directory.
+    ;; Also: ioFCBParID (INSIDEMAC4)
+    DIRECTORY = 58
+.endenum
+
 ;; What the calls about a volume's information have in their parameter blocks after <IoParam::VOLUME_INDEX>, as offsets.
 ;; All but the ones with a line of their own are as <MountedVolume>'s, in the same order up to
 ;; <VolumeParam::FREE_BLOCKS>.
@@ -260,6 +348,12 @@ CONTROL_TRACK_CACHE = 9
     ;; The bytes of a flat volume's allocation block map: a word.
     ;; Also: vcbMLen (INSIDEMAC4)
     BLOCK_MAP_BYTES = 88
+    ;; Which of the files <GetCatInfo> and <GetFileInformation> told about last by its place, a word, or 0.
+    ;; Also: vcbDirIndex (INSIDEMAC4)
+    LISTED_INDEX = 90
+    ;; For a flat volume, the block of the directory that has that file: a word.
+    ;; Also: vcbDirBlk (INSIDEMAC4)
+    LISTED_BLOCK = 92
     ;; When the disk was last backed up.
     ;; Also: vcbVolBkUp (INSIDEMAC4)
     BACKED_UP = 94
@@ -302,6 +396,12 @@ CONTROL_TRACK_CACHE = 9
     ;; The cache for the two files.
     ;; Also: vcbCtlBuf (INSIDEMAC4)
     CATALOG_CACHE = 168
+    ;; The directory that <GetCatalogEntry> looked in last, or 0.
+    ;; Also: vcbDirIDM (INSIDEMAC4)
+    LISTED_DIRECTORY = 172
+    ;; Which of that directory's records it got last, a word.
+    ;; Also: vcbOffsM (INSIDEMAC4)
+    LISTED_RECORD = 176
 .endenum
 
 ;; The bytes of a volume control block.
@@ -375,7 +475,8 @@ EXTENTS_BYTES = 12
     ;; The file's number, or 0 when the entry is free.
     ;; Also: fcbFlNum (INSIDEMAC4)
     FILE = 0
-    ;; A byte of bits: <RESOURCE_FORK_BIT>, and 7 when the file has changed since it was last written out.
+    ;; A byte of bits: <WRITABLE_BIT>, <RESOURCE_FORK_BIT>, <SHARED_BIT>, <FILE_LOCKED_BIT>, <OWN_CLUMP_BIT> and
+    ;; <FILE_CHANGED_BIT>. The byte after it is a flat volume's file's version.
     ;; Also: fcbMdRByt (INSIDEMAC4)
     FLAGS = 4
     ;; A flat volume's file's first allocation block: a word.
@@ -393,6 +494,9 @@ EXTENTS_BYTES = 12
     ;; The file's volume, a <MountedVolume>.
     ;; Also: fcbVPtr (INSIDEMAC4)
     VOLUME = 20
+    ;; What the program gave for the file's buffer, after its first 10 bytes, or 0. The ROM doesn't use it.
+    ;; Also: fcbBfAdr (INSIDEMAC4)
+    BUFFER = 24
     ;; The block of a flat volume's directory that has the file: a word.
     ;; Also: fcbFlPos (INSIDEMAC4)
     DIRECTORY_BLOCK = 28
@@ -405,6 +509,12 @@ EXTENTS_BYTES = 12
     ;; The file's first three extents.
     ;; Also: fcbExtRec (INSIDEMAC4)
     EXTENTS = 38
+    ;; The file's type, for the Finder.
+    ;; Also: fcbFType (INSIDEMAC4)
+    FINDER_TYPE = 50
+    ;; Where in the catalog the file was found.
+    ;; Also: fcbCatPos (INSIDEMAC4)
+    HINT = 54
     ;; The number of the file's directory.
     ;; Also: fcbDirID (INSIDEMAC4)
     DIRECTORY = 58
@@ -413,8 +523,23 @@ EXTENTS_BYTES = 12
     NAME = 62
 .endenum
 
+;; Of <OpenFileEntry::FLAGS>, set when the file can be written.
+WRITABLE_BIT = 0
+
 ;; Of <OpenFileEntry::FLAGS>, set for a file's resource fork.
 RESOURCE_FORK_BIT = 1
+
+;; Of <OpenFileEntry::FLAGS>, set when others may write the file too.
+SHARED_BIT = 4
+
+;; Of <OpenFileEntry::FLAGS>, set when the file is locked.
+FILE_LOCKED_BIT = 5
+
+;; Of <OpenFileEntry::FLAGS>, set when <OpenFileEntry::CLUMP_BYTES> is the file's own and not the volume's.
+OWN_CLUMP_BIT = 6
+
+;; Of <OpenFileEntry::FLAGS>, set when the file has changed since it was last written out.
+FILE_CHANGED_BIT = 7
 
 ;; The first number that a file of a program's can have. Those below are the file system's own.
 FIRST_FILE_NUMBER = 16
@@ -447,39 +572,106 @@ DEFAULT_DIRECTORY = 2
 ;; The highest reference number of a working directory, as a word. The volumes' are above, up to -1.
 LAST_WORKING_DIRECTORY = $F000
 
-;; What the catalog has about a file or a directory, as offsets.
+;; What the start of every record in the catalog is, as offsets. The rest is a <DirectoryRecord>, a <FileRecord> or a
+;; <ThreadRecord>.
 .enum CatalogRecord
-    ;; What it is, a byte: <DIRECTORY_RECORD> or <FILE_RECORD>.
+    ;; What it is, a byte: <DIRECTORY_RECORD>, <FILE_RECORD> or <THREAD_RECORD>.
     ;; Also: cdrType (INSIDEMAC4)
     KIND = 0
-    ;; For a directory, how many files and directories it has: a word.
+.endenum
+
+;; What the catalog has about a directory, as offsets.
+.enum DirectoryRecord
+    ;; A word of flags.
+    ;; Also: dirFlags (INSIDEMAC4)
+    FLAGS = 2
+    ;; How many files and directories it has: a word.
     ;; Also: dirVal (INSIDEMAC4)
     ENTRIES = 4
-    ;; For a directory, its number.
+    ;; Its number.
     ;; Also: dirDirID (INSIDEMAC4)
     DIRECTORY = 6
-    ;; For a file, its number.
+    ;; When it was made.
+    ;; Also: dirCrDat (INSIDEMAC4)
+    CREATED = 10
+    ;; When it was last changed.
+    ;; Also: dirMdDat (INSIDEMAC4)
+    CHANGED = 14
+    ;; The Finder's 16 bytes. 16 more follow.
+    ;; Also: dirUsrInfo (INSIDEMAC4)
+    FINDER = 22
+    ;; The Finder's other 16 bytes.
+    ;; Also: dirFndrInfo (INSIDEMAC4)
+    MORE_FINDER = 38
+.endenum
+
+;; What the catalog has about a file, as offsets.
+.enum FileRecord
+    ;; A byte: bit 7 is set for a file, and <LOCKED_FILE_BIT>.
+    ;; Also: filFlags (INSIDEMAC4)
+    FLAGS = 2
+    ;; Its version: a byte.
+    ;; Also: filTyp (INSIDEMAC4)
+    VERSION = 3
+    ;; The Finder's 16 bytes. The first long is the file's type.
+    ;; Also: filUsrWds (INSIDEMAC4)
+    FINDER = 4
+    ;; Its number.
     ;; Also: filFlNum (INSIDEMAC4)
     FILE = 20
-    ;; For a file, how many bytes its data fork has.
+    ;; The data fork's first allocation block on a flat volume, a word, which is 0 here.
+    ;; Also: filStBlk (INSIDEMAC4)
+    FIRST_BLOCK = 24
+    ;; How many bytes its data fork has.
     ;; Also: filLgLen (INSIDEMAC4)
     END = 26
-    ;; For a file, how many bytes its resource fork has.
+    ;; How many bytes its resource fork has.
     ;; Also: filRLgLen (INSIDEMAC4)
     RESOURCE_END = 36
-    ;; For a file, its data fork's first three extents.
+    ;; When it was made.
+    ;; Also: filCrDat (INSIDEMAC4)
+    CREATED = 44
+    ;; When it was last changed.
+    ;; Also: filMdDat (INSIDEMAC4)
+    CHANGED = 48
+    ;; When it was last backed up.
+    ;; Also: filBkDat (INSIDEMAC4)
+    BACKED_UP = 52
+    ;; The Finder's other 16 bytes.
+    ;; Also: filFndrInfo (INSIDEMAC4)
+    MORE_FINDER = 56
+    ;; The allocation blocks by which the file grows, a word, or 0 for the volume's <MountedVolume::CLUMP_BYTES>.
+    ;; Also: filClpSize (INSIDEMAC4)
+    CLUMP_BLOCKS = 72
+    ;; Its data fork's first three extents.
     ;; Also: filExtRec (INSIDEMAC4)
     EXTENTS = 74
-    ;; For a file, its resource fork's first three extents.
+    ;; Its resource fork's first three extents.
     ;; Also: filRExtRec (INSIDEMAC4)
     RESOURCE_EXTENTS = 86
 .endenum
+
+;; What the catalog has under a directory's number and an empty name, so that the directory's own record can be found.
+.enum ThreadRecord
+    ;; The number of the directory that the directory is in.
+    ;; Also: thdParID (INSIDEMAC4)
+    DIRECTORY = 10
+    ;; The directory's name.
+    ;; Also: thdCName (INSIDEMAC4)
+    NAME = 14
+.endenum
+
+;; Of <FileRecord::FLAGS> and <FlatEntry::FLAGS>, set when the file is locked.
+LOCKED_FILE_BIT = 0
 
 ;; Of <CatalogRecord::KIND>, a directory.
 DIRECTORY_RECORD = 1
 
 ;; Of <CatalogRecord::KIND>, a file.
 FILE_RECORD = 2
+
+;; Of <CatalogRecord::KIND>, a <ThreadRecord>.
+THREAD_RECORD = 3
 
 ;; Of a record's key in the catalog, where the number of the directory is that it is in.
 ;; Also: ckrParID (INSIDEMAC4)
@@ -491,6 +683,9 @@ KEY_NAME = 6
 
 ;; The result of the trees' routines when there isn't such a record, or no next one: above 0, so the File Manager's own.
 ERROR_NO_RECORD = 32
+
+;; The result of the trees' routines when there is a record with the key already.
+ERROR_SAME_RECORD = 33
 
 ;; The result of a disk call when the drive isn't there.
 ;; Also: noDriveErr (INSIDEMAC3)

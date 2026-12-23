@@ -465,7 +465,7 @@ FINDER_BYTES = 32
     suba.l a0,a0
     jsr [FindInCatalog,pc]
     bne KeepCount
-    move.w [CatalogRecord::ENTRIES,a1],d0
+    move.w [DirectoryRecord::ENTRIES,a1],d0
     movem.l [a6]+,a0-a1
     move.w d0,[VolumeParam::ROOT_FILES,a0]
     bra SetNumber
@@ -714,7 +714,7 @@ FINDER_BYTES = 32
     moveq #ERROR_NO_DIRECTORY,d0
     cmpi.b #DIRECTORY_RECORD,[a5]
     bne Finish
-    move.l [CatalogRecord::DIRECTORY,a5],d6
+    move.l [DirectoryRecord::DIRECTORY,a5],d6
     Set:
     move.w [MountedVolume::NUMBER,a2],[DefaultNumber].w
     moveq #0,d7
@@ -757,7 +757,7 @@ FINDER_BYTES = 32
     moveq #ERROR_NO_DIRECTORY,d0
     cmpi.b #DIRECTORY_RECORD,[a5]
     bne Finish
-    move.l [CatalogRecord::DIRECTORY,a5],d6
+    move.l [DirectoryRecord::DIRECTORY,a5],d6
     cmpi.l #ROOT_DIRECTORY,d6
     beq Root
     moveq #0,d7

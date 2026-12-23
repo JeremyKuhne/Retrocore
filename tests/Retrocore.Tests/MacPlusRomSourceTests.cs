@@ -27,8 +27,8 @@ namespace Retrocore.Tests;
 public sealed class MacPlusRomSourceTests
 {
     // The length and SHA-256 of the part of revision 3, 342-0341-C and 342-0342-B interleaved, that the source has.
-    private const int SourceLength = 0x3FF2;
-    private const string SourceHash = "E385382691B0F92D450E1B0A12BD7FDD5FA03FF0935C8D9EA30C47FE5AFD1CA1";
+    private const int SourceLength = 0x7E58;
+    private const string SourceHash = "238E21CCF8F57D96257F72737A20E11E0C32F8C47FA3E2C515E6F9A584BC8101";
 
     private const uint RomOrigin = 0x40_0000;
 

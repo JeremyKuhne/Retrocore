@@ -154,8 +154,8 @@ While a program runs, each light is as bright as the part of the time that it is
 which costs about 4% of the machine's top speed. With the machine stopped, the lights show the machine cycle it stopped in.
 The layout is that of the photograph in IMSAI's sales brochure of May 1976, with the colors of the one of 1974.
 
-- **RESET** leaves the machine stopped, as on one with the Rev. 4 modification, unlike the key bar's **Reset**, which also presses RUN. To boot
-  the disk in drive 0 by hand, push RESET, then EXAMINE with the 16 switches down, then RUN.
+- **RESET** leaves the machine stopped, as on one with the Rev. 4 modification, unlike the key bar's **Reset**, which
+  also presses RUN. To boot the disk in drive 0 by hand, push RESET, then EXAMINE with the 16 switches down, then RUN.
 - **While the debugger has the machine stopped**, only the 16 switches move. While the panel's STOP has it stopped, the
   debugger still shows it as running, and its Pause works. A step then waits five of the machine's seconds and pauses
   again, as the CPU is held.

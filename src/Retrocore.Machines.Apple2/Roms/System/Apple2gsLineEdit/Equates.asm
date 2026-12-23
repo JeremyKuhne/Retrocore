@@ -757,22 +757,22 @@ TOOL_GET_CARET_TIME = $1206
 ;; The number of the Toolbox's call <FixRatio>.
 TOOL_FIX_RATIO = $0E0B
 
-;; The number of the Toolbox's call InvalRect.
+;; The number of the Toolbox's call <InvalRect>.
 TOOL_INVAL_RECT = $3A0E
 
-;; The number of the Toolbox's call MakeNextCtlTarget.
+;; The number of the Toolbox's call <MakeNextCtlTarget>.
 TOOL_MAKE_NEXT_CTL_TARGET = $2710
 
-;; The number of the Toolbox's call MakeThisCtlTarget.
+;; The number of the Toolbox's call <MakeThisCtlTarget>.
 TOOL_MAKE_THIS_CTL_TARGET = $2810
 
-;; The number of the Toolbox's call CallCtlDefProc.
+;; The number of the Toolbox's call <CallCtlDefProc>.
 TOOL_CALL_CTL_DEF_PROC = $2C10
 
-;; The number of the Toolbox's call CMLoadResource.
+;; The number of the Toolbox's call <CMLoadResource>.
 TOOL_CM_LOAD_RESOURCE = $3210
 
-;; The number of the Toolbox's call CMReleaseResource.
+;; The number of the Toolbox's call <CMReleaseResource>.
 TOOL_CM_RELEASE_RESOURCE = $3310
 
 ;; The number of the Toolbox's call SpecialRect.

@@ -364,9 +364,10 @@ What is missing:
   log](../conversions/Apple2gsToolbox.md)); `Apple2gsToolboxTests` calls functions of each tool set on the three ROMs.
   ROM 01's source is complete with it.
 - **ROM 03's tool sets** (phase 9): `Apple2gsLineEdit.asm`, `Apple2gsDialogManager.asm`, `Apple2gsScrapManager.asm`,
-  `Apple2gsFontManager.asm` and `Apple2gsListManager.asm` build their parts of ROM 03's bank `$FC` ([their
-  log](../conversions/Apple2gsToolSets.md)); `Apple2gsToolSetTests` starts and calls them on ROM 03. The Control, Menu
-  and Window Managers in bank `$FD` are next.
+  `Apple2gsFontManager.asm` and `Apple2gsListManager.asm` build their parts of ROM 03's bank `$FC`, and
+  `Apple2gsWindowManager.asm`, `Apple2gsMenuManager.asm` and `Apple2gsControlManager.asm` theirs of bank `$FD` ([their
+  log](../conversions/Apple2gsToolSets.md)); `Apple2gsToolSetTests` starts and calls them on ROM 03. What is in the rest
+  of the two banks is to be looked at.
 
 Phases 2 to 7 are complete; `Apple2gsMouseFirmwareTests` calls the mouse firmware from AppleSoft and from machine code.
 Of phase 8, names for the firmware's memory in banks `$E0` and `$E1`, and **Add Card** for the 3.5 controller with

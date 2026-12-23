@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The definition procedure of LineEdit controls, which NewControl2 makes.
+;; The definition procedure of LineEdit controls, which <NewControl2> makes.
 
 ;; Handles a message of the Control Manager to a LineEdit control. The caller pushes a long result, the message, its
 ;; parameter and the control's handle, and the procedure takes the last three away.

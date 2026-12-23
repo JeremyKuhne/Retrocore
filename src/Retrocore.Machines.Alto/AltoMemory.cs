@@ -28,8 +28,8 @@ namespace Retrocore.Machines.Alto;
 ///   error has occurred (<see cref="StartReference"/>). MESR (177025B) is low true, so with no error it reads 177777B;
 ///   that its bank bits, 14-15, read ones too with the extended memory option is an assumption, as the manual gives
 ///   them only for an error, or -1 without the option. A store into MESR, which resets the error logic, changes
-///   nothing. MECR (177026B) is only for stores, which change nothing either: the memory board's decode puts nothing on
-///   the bus for a fetch from it (<see cref="AltoIoDecodeProms"/>), so it reads 177777B.
+///   nothing. MECR (177026B) is only for stores, which change nothing either: the memory board has no way to put it on
+///   the bus (<see cref="AltoIoDecodeProms"/>), so it reads 177777B here, as an address that no device answers.
 ///  </para>
 /// </remarks>
 public sealed class AltoMemory
@@ -135,8 +135,8 @@ public sealed class AltoMemory
     }
 
     /// <summary>
-    ///  Does what booting does to memory: clears the bank registers. It also sets MECR to all ones, which disables
-    ///  the error interrupts that this memory never has.
+    ///  Does what booting does to memory: clears the bank registers. The hardware also sets MECR to all ones,
+    ///  which disables the error interrupts that this memory never has.
     /// </summary>
     public void Boot()
     {

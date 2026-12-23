@@ -50,7 +50,8 @@ public class AltoAddressBoardPromsTests
         AltoEncodedKeyboardProms.Keys.ToArray().Should().OnlyHaveUniqueItems().And.HaveCount(64);
 
     /// <summary>
-    ///  In 177000B-177037B the machine's addresses read and take stores only where the PROMs have them do so.
+    ///  In 177000B-177037B the machine reads a device only where A65 selects one, and loads UTILOUT only where
+    ///  A64 strobes it.
     /// </summary>
     [TestMethod]
     public void TheMachineFollowsTheDecode()

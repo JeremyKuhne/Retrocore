@@ -586,8 +586,7 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   `AltoMemory` (section 2.3 and appendix B: four 64K banks with the extended memory option, the bank registers at
   177740B, normal references from bits 12-13 and extended ones from bits 14-15, cleared by booting; the I/O page
   answered in every bank by the devices' registers; section 5.5's MEAR as a shadow of MAR, MESR reading no error, low
-  true, and MECR set to all ones by booting) and `AltoMachine`, the processor's host, running the SDK's ROM0 in the 1K
-  ROM configuration. Choices the manual leaves open: an I/O address no device answers reads 177777B, a bank register's
+  true, and MECR) and `AltoMachine`, the processor's host, running the SDK's ROM0 in the 1K ROM configuration. Choices the manual leaves open: an I/O address no device answers reads 177777B, a bank register's
   undefined bits read 0, MESR's bank bits read ones with no error, and MEAR follows references to true memory, not to
   the I/O page or refreshes. `AltoMemoryTests` checks the bank rules; `AltoEmulatorProgramTests` runs programs from
   `AltoEmulatorAssembler` on ROM0 and checks them against section 3.1: addressing, JSR, ISZ and DSZ, JSRII and JSRIS,
@@ -793,5 +792,5 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   to 15, and the 3K RAM board's control (`AltoControlProms.BuildRamControl`: `3KCRAM.A37`), from drawing 217812E's
   sheet 8, each bit for bit its dump. The keyboard's codes are in no document; read from the dumps through the
   sheets, they follow the keyboard's columns. The machine keeps its own I/O map, which a test checks against the
-  decode. That found one difference: nothing puts MECR (177026B) on the bus, so it now reads 177777B, not what was
-  stored.
+  decode. That found one difference: nothing puts MECR (177026B) on the bus, so a stored value can't be read back;
+  it now reads 177777B, this machine's value for an address that no device answers.

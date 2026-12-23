@@ -16,8 +16,8 @@ namespace Retrocore.Machines.Alto;
 ///   a strobe and the key's status. The board keeps a bit for each of 64 keys in eight 9334 addressable latches: A91's
 ///   O1 to O3, O1 the low bit, choose the latch, and A90's O1 to O3, O1 the high bit, the bit in it. Sheets 14 and 15
 ///   take KBDAD's four words from them. Latch n holds bits 2n and 2n + 1 of the words: its bits 0 to 3 are bit 2n of
-///   words 3 to 0, and its bits 4 to 7 are bit 2n + 1 of words 1, 2, 3 and 0. O4 goes nowhere and is always 1, as are all
-///   the outputs for codes above 77B.
+///   words 3 to 0, and its bits 4 to 7 are bit 2n + 1 of words 1, 2, 3 and 0. O4 goes nowhere and is always 1, as are
+///   all the outputs for codes above 77B.
 ///  </para>
 ///  <para>
 ///   No document gives the codes; they are read from the dumps, through the sheets. They follow the keyboard's columns,
@@ -39,16 +39,16 @@ public static class AltoEncodedKeyboardProms
     /// </summary>
     public const string BitFile = "MADR.A90.BIN";
 
-    // The function keys that only the ADL keyboard has: FR5, FL4 and FR4 in figure 6.
-    private const AltoKey FunctionRight5 = (AltoKey)0x2F;
+    // The function keys that only the ADL keyboard has: FL3, FL4 and FR5 in figure 6.
+    private const AltoKey FunctionLeft3 = (AltoKey)0x2F;
     private const AltoKey FunctionLeft4 = (AltoKey)0x3E;
-    private const AltoKey FunctionRight4 = (AltoKey)0x3F;
+    private const AltoKey FunctionRight5 = (AltoKey)0x3F;
 
     // The keys by their codes, four to a column of the keyboard.
     private static readonly AltoKey[] s_keys =
     [
         AltoKey.Four, AltoKey.R, AltoKey.F, AltoKey.C,
-        AltoKey.Delete, AltoKey.LineFeed, FunctionRight5, FunctionLeft4,
+        AltoKey.Delete, AltoKey.LineFeed, FunctionLeft3, FunctionLeft4,
         AltoKey.Five, AltoKey.T, AltoKey.G, AltoKey.V,
         AltoKey.Escape, AltoKey.Tab, AltoKey.Control, AltoKey.Lock,
         AltoKey.Six, AltoKey.Y, AltoKey.H, AltoKey.B,
@@ -57,7 +57,7 @@ public static class AltoEncodedKeyboardProms
         AltoKey.Three, AltoKey.E, AltoKey.D, AltoKey.X,
         AltoKey.Plus, AltoKey.BlankTop, AltoKey.Return, AltoKey.RightShift,
         AltoKey.Seven, AltoKey.U, AltoKey.J, AltoKey.N,
-        AltoKey.LeftBracket, AltoKey.RightBracket, FunctionRight4, AltoKey.Space,
+        AltoKey.LeftBracket, AltoKey.RightBracket, FunctionRight5, AltoKey.Space,
         AltoKey.Eight, AltoKey.I, AltoKey.K, AltoKey.M,
         AltoKey.BlankBottom, AltoKey.Backslash, AltoKey.LeftArrow, AltoKey.BlankMiddle,
         AltoKey.Zero, AltoKey.P, AltoKey.Semicolon, AltoKey.Period,

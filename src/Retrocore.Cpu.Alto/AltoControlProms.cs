@@ -6,8 +6,8 @@ namespace Retrocore.Cpu.Alto;
 
 /// <summary>
 ///  The Alto II control board's logic PROMs, built from the manual's tables: the emulator's dispatch (U3), the task
-///  counter (U38) and the bank switch (U51), and the 3K RAM board's control (A37). Each is byte-identical to its dump;
-///  the engine takes its dispatch and bank switch from these.
+///  counter (U38) and the bank switch (U51); and the 3K RAM board's control (A37), built from its schematic. Each is
+///  byte-identical to its dump; the engine takes its dispatch and bank switch from these.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -50,10 +50,11 @@ namespace Retrocore.Cpu.Alto;
 ///  <para>
 ///   <b>The 3K RAM's control, A37</b> (<c>3KCRAM.A37</c>, drawing 217812E, <c>217812E_CRAM3K.pdf</c>, sheet 8). A
 ///   256 x 4 PROM that starts the RAM functions. A0 is F1[0] and A1 to A3 are F1[1] to F1[3] complemented; A4 is
-///   GoodTask, high in a RAM-related task; A5 is LRPCO, which has the running bank's PC0; A6 is ExCont, from the
-///   backplane; and A7 is NxtClkInh, high in the cycle after a <c>WRTRAM</c> or <c>RDRAM</c>. O1 is LRPCO, inverted by
-///   <c>SWMODE</c> (10B); O2, which goes nowhere, is high for <c>RMR&lt;-</c> (13B); O3 is low for <c>RDRAM</c> (12B)
-///   and O4 for <c>WRTRAM</c> (11B), each only when NxtClkInh is low, so that the held instruction doesn't start its
+///   GoodTask, high in a RAM-related task; A5 is LRPCO, high while a RAM bank runs (PC0 or PC1) and not ROM0; A6 is
+///   ExCont, from the backplane; and A7 is NxtClkInh, high in the cycle after a <c>WRTRAM</c> or <c>RDRAM</c>. O1 is
+///   LRPCO, O2, which goes nowhere, is low, and O3 and O4 are high, unless a RAM-related task has one of four
+///   functions: <c>SWMODE</c> (10B) inverts O1, <c>RMR&lt;-</c> (13B) raises O2, <c>RDRAM</c> (12B) lowers O3 and
+///   <c>WRTRAM</c> (11B) lowers O4, these two only when NxtClkInh is low, so that the held instruction doesn't start its
 ///   function again. With ExCont low every output is low.
 ///  </para>
 /// </remarks>
@@ -133,15 +134,15 @@ public static class AltoControlProms
 
             int function1 = ReverseNibble((address & 0xF) ^ 0xE);
             bool goodTask = (address & 0x10) != 0;
-            int bank = (address >> 5) & 1;
+            int ramRuns = (address >> 5) & 1;
             bool held = (address & 0x80) != 0;
             prom[address] = (byte)((goodTask, function1) switch
             {
-                (true, SwitchModeFunction) => 0xC | (bank ^ 1),
-                (true, 0x9) when !held => 0x4 | bank,
-                (true, 0xA) when !held => 0x8 | bank,
-                (true, 0xB) => 0xE | bank,
-                _ => 0xC | bank,
+                (true, SwitchModeFunction) => 0xC | (ramRuns ^ 1),
+                (true, 0x9) when !held => 0x4 | ramRuns,
+                (true, 0xA) when !held => 0x8 | ramRuns,
+                (true, 0xB) => 0xE | ramRuns,
+                _ => 0xC | ramRuns,
             });
         }
 

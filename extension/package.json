@@ -3858,6 +3858,13 @@
                 },
                 "description": "Atari ST: files to put on the disk beside the executable, such as the data it reads. Each has a name of up to 8 characters, a dot and 3."
               },
+              "bcpl": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Xerox Alto: a BCPL program's sources (.bcpl) and compiled files (.br), the one it starts in first. The launch builds it with the compiler and loader on the first pack in disks, such as Bitsavers' tdisk4.dsk, and boots a copy of that pack that starts it, up to its first procedure. The copy is never written to a file."
+              },
               "commandLine": {
                 "type": "string",
                 "maxLength": 125,
@@ -4261,6 +4268,23 @@
               "name": "Atari ST: program",
               "machine": "atarist",
               "executable": "^\"\\${workspaceFolder}/program.prg\"",
+              "stopOnEntry": true
+            }
+          },
+          {
+            "label": "Retrocore: Xerox Alto: debug a BCPL program",
+            "description": "Build a BCPL program with the Alto's own compiler and loader, on a disk pack that has them, start it from a copy of the pack, and stop at its first procedure.",
+            "body": {
+              "type": "retrocore",
+              "request": "launch",
+              "name": "Xerox Alto: BCPL program",
+              "machine": "alto",
+              "disks": [
+                "^\"\\${workspaceFolder}/tdisk4.dsk\""
+              ],
+              "bcpl": [
+                "^\"\\${workspaceFolder}/program.bcpl\""
+              ],
               "stopOnEntry": true
             }
           }

@@ -61,12 +61,13 @@ internal static class EmulatedAltoExecutive
     /// </summary>
     /// <param name="image">The pack's image.</param>
     /// <param name="commands">The commands, as they would be typed.</param>
+    /// <param name="poll">Runs now and then on the way, and throws to stop.</param>
     /// <returns>The pack's image after the commands.</returns>
     /// <exception cref="InvalidDataException">
     ///  The pack has no files of the Alto's, lacks <c>Sys.Bk</c>, never starts, or runs nothing.
     /// </exception>
     /// <exception cref="TimeoutException">A command never finished.</exception>
-    internal static byte[] Run(byte[] image, IReadOnlyList<string> commands)
+    internal static byte[] Run(byte[] image, IReadOnlyList<string> commands, Action? poll = null)
     {
         int buffer = StaticPlace(Encoding.Latin1.GetString(Volume(image).Read(StaticsFile)), "OsBuffer");
         // Emptied, so that a command from the pack's last use isn't taken for one of these.
@@ -81,6 +82,7 @@ internal static class EmulatedAltoExecutive
         int idle = 0;
         for (int look = 0; look < MostLooks; look++)
         {
+            poll?.Invoke();
             bool ready = TryBuffer(alto, buffer, out bool empty);
             started |= ready;
             bool typed = ready && empty;

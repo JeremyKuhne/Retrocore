@@ -1320,6 +1320,9 @@ internal sealed partial class DebugSession
             args = _machineFile.Arguments;
         }
 
+        // Built while the machine before is still there, for a program with errors to leave it.
+        BcplLaunch? bcpl = BcplLaunch.Build(args, Say, () => _transport?.ThrowIfLaunchCancelled());
+
         bool textOnly = args.Bool("textOnly") ?? false;
         bool fastIo = args.String("ioMode") switch
         {
@@ -1479,6 +1482,12 @@ internal sealed partial class DebugSession
 
         IDebugModule? startedProgram = null;
         if (Target is StDebugTarget { LaunchProgram: not null } starting) { startedProgram = StartProgram(starting); }
+        if (bcpl is not null && Target is AltoDebugTarget alto)
+        {
+            OpenJournal(args);
+            StartProgram(alto, bcpl);
+            startedProgram = bcpl.Names;
+        }
 
         _basicVersion = null;
         _basicStatement = null;
@@ -1623,7 +1632,7 @@ internal sealed partial class DebugSession
         }
 
         // The disks the last run kept go back in their drives, over what the launch and saved machine put there.
-        if (Target is not (LisaDebugTarget or MacDebugTarget or StDebugTarget)) { OpenJournal(args); }
+        if (Target is not (LisaDebugTarget or MacDebugTarget or StDebugTarget) && bcpl is null) { OpenJournal(args); }
 
         // An IMSAI boots the disk the saved machine or the journal put in drive 0, as it does the launch's own.
         if (Target is ImsaiDebugTarget restored && !loads && !booted) { restored.BootInserted(); }
@@ -1832,6 +1841,34 @@ internal sealed partial class DebugSession
             }
 
             return module;
+        }
+        catch
+        {
+            CloseJournal();
+            ReleaseTarget();
+            _target = null;
+            _mediaSpeed = null;
+            throw;
+        }
+    }
+
+    // Runs an Alto until it starts the launch's BCPL program, from the pack built for it, even if the journal had another
+    // for drive 0.
+    private void StartProgram(AltoDebugTarget target, BcplLaunch program)
+    {
+        try
+        {
+            _builtFrom = program.Source;
+            IMedium pack = target.StartProgram(
+                program.Image,
+                $"{Path.GetFileName(program.Source)}, on a pack built for it",
+                program.Names.Start,
+                () => program.Names.InMemory(target),
+                () => _transport?.ThrowIfLaunchCancelled());
+
+            ForgetBoundaries();
+            _checkpoints?.History.LaunchBuilt(pack);
+            _checkpoints?.History.Look(target.Devices.Installed);
         }
         catch
         {

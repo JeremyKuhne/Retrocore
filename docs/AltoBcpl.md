@@ -58,12 +58,8 @@ compiler has left the disk alone for a minute of the Alto's time, and says so.
 
 ## Debugging
 
-The pack also gets the program's load map, `<program>.BS`, a text file with the address of each procedure and static in
-octal. Copy it out, and give it to the debugger with the pack:
-
-```console
-> retrocore media get hello.dsk hello.BS --text
-```
+A launch configuration can build the program itself. `bcpl` has its files, and the first pack in `disks` is the one with
+the tools:
 
 ```json
 {
@@ -71,12 +67,20 @@ octal. Copy it out, and give it to the debugger with the pack:
   "request": "launch",
   "name": "hello",
   "machine": "alto",
-  "disks": ["${workspaceFolder}/hello.dsk"],
-  "debugFile": "${workspaceFolder}/hello.BS"
+  "disks": ["${workspaceFolder}/tdisk4.dsk"],
+  "bcpl": ["${workspaceFolder}/hello.bcpl", "${workspaceFolder}/shout.bcpl"]
 }
 ```
 
-A function breakpoint then takes the name of a procedure or a label of the program's, the [call stack](Breakpoints.md) shows the procedures
+F5 then compiles and loads the program, boots a copy of the pack that starts it, and stops at its first procedure. An
+error in a source fails the launch, with its line. Building takes half a minute or more. The copy goes in drive 0 and
+is in no file, so save it from the Drives view to keep what the program writes.
+
+The debugger knows the names in the program's load map, `<program>.BS`, a text file with the address of each procedure
+and static in octal. To debug a pack that `retrocore bcpl` made, copy the map out with
+`retrocore media get hello.dsk hello.BS --text`, and give it to a launch that boots the pack as `debugFile`.
+
+A function breakpoint takes the name of a procedure or a label of the program's, the [call stack](Breakpoints.md) shows the procedures
 by name, and the disassembly and the memory view name the procedures and the static variables while the program is in
 memory.
 

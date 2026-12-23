@@ -361,8 +361,8 @@ there.
   isn't ROM1's, the names of modules and procedures, and Smalltalk's contexts as a call stack.
 - The calls of the emulated instructions as a call stack, for BCPL's programs above all (built, 9).
 - Building Alto programs, with the Alto's own tools run on the emulated machine: BCPL's (built, 10), with the load
-  map's names in the debugger (built, 11). Left are a `retrocore.json` environment for it, sources in assembly
-  (`ASM.RUN`), and Mesa.
+  map's names in the debugger (built, 11), and from a launch (built, 12). Left are a `retrocore.json` environment for
+  it, sources in assembly (`ASM.RUN`), and Mesa.
 - RS-232, the other communications boards and raw host Ethernet.
 
 ## Progress
@@ -919,3 +919,6 @@ there.
   (`BcplMapModule`). Other programs use the same memory, so a name applies while its static has the place the loader
   gave it. The operating system's `BITBLT` as `tdisk4.dsk` boots takes 1.8 million cycles, past the most the debugger
   gave an instruction, so a launch with that pack stopped with an error; it now has 16 million.
+- **Phase 12, BCPL from a launch** (2026-12-23): a launch's `bcpl` lists a program's files, which it builds with the
+  tools on the first pack in `disks` (`BcplLaunch`). It then boots a copy of the pack, in no file, until the program's
+  first procedure, as a launch of an Atari ST `executable` does.

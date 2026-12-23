@@ -146,7 +146,7 @@ with: turn around, turn left, forward, turn right and back. `doverPrinter` fits 
 whose pages go into the PDF file that Record names. `musicHardware` fits the converter and organ keyboard that the
 Smalltalk-72 music system, an Alto I program, plays with; it wants the Ethernet board too.
 With it, `sound` is `speaker` (the default) or `off`. `retrocore bcpl` builds BCPL programs for it, with the Alto's own
-compiler ([the guide](../docs/AltoBcpl.md)).
+compiler, and a launch's `bcpl` builds and debugs one ([the guide](../docs/AltoBcpl.md)).
 `bootKeys` has the keys held each time it boots, such as `BS` to boot from a server on the Ethernet, `BS '` for that
 server's Executive, or the ones Xerox's MoveToKeys gives a file on the pack. Start Machine and Run and Debug start it,
 bare or with a pack; `retrocore bcpl` isn't part of a [project](#projects) yet, so

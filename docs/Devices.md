@@ -91,8 +91,8 @@ Cartridges are ROM inputs, whose image is never written back. The CoCo's and Dra
 ColecoVision's slot and the Atari ST's port take a change of ROM while the machine runs, which mostly asks for a reset
 ([CartridgeSlots.md](CartridgeSlots.md) has the rules). The VIC-20's and C64's expansion ports, the 8-bit Atari's
 slots, and the Adam's and the TI-99/4A's are filled at launch only. Where a format names unsupported cartridge hardware
-it is refused, and cartridges with volatile RAM or other runtime state remain launch-only. That state, except the
-TI-99/4A Mini Memory's RAM (`cartridgeRam`), is not written back, journalled or offered Undo; flash is not saved either.
+it is refused, and cartridges with volatile RAM or other runtime state remain launch-only. That state, except a
+TI-99/4A cartridge's battery-backed RAM (`cartridgeRam`), is not written back, journalled or offered Undo; flash is not saved either.
 CoCo disk-controller and RS-232 paks are hardware, not ROM-only cartridges.
 
 ## Media speed

@@ -872,7 +872,7 @@ public class Ti99DebugTargetTests
 
             File.WriteAllBytes(path, new byte[16]);
             Action wrong = () => Ti99DebugTarget.Launch(Args());
-            wrong.Should().Throw<ArgumentException>().WithMessage("*has 16 bytes; Mini Memory's RAM has 4096.");
+            wrong.Should().Throw<ArgumentException>().WithMessage("*has 16 bytes; the cartridge's RAM has 4096.");
             Action none = () => Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["cartridgeRam"] = path });
             none.Should().Throw<ArgumentException>().WithMessage("*no cartridge with RAM*");
         }
@@ -883,12 +883,96 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
-    ///  A launch's <c>cartridge</c> may be a <c>.rpk</c> package, of the standard, paged or Mini Memory board, which
-    ///  holds its own GROMs, so <c>cartridgeGroms</c> is refused beside it, as is a package given as
-    ///  <c>cartridgeGroms</c>; a package the launch can't read is refused with its path, as is an image too large for
-    ///  its space. A paged
-    ///  board's bank shows in the hardware view and follows the program's writes; Mini Memory's RAM is a region the
-    ///  memory view can change.
+    ///  SUPER SPACE II's manual's own routine switches its banks: <c>LI R12,&gt;0800</c>, <c>LI R1,2</c>,
+    ///  <c>SLA R0,1</c>, <c>SLA R1,0</c> and <c>LDCR R1,0</c>, with the bank in R0. The hardware view follows it, and
+    ///  the <c>cartridgeRam</c> file holds all four banks.
+    /// </summary>
+    [TestMethod]
+    public void SuperSpacesOwnRoutineSwitchesItsBanks()
+    {
+        string folder = RomFolder(subfolder: null);
+        try
+        {
+            string package = Path.Join(folder, "super.rpk");
+            string path = Path.Join(folder, "super.nv");
+            File.WriteAllBytes(package, Ti99CartridgePackageTests.Package(
+                Ti99CartridgePackageTests.Layout("super", ("g", "g.bin", "grom_socket")),
+                ("g.bin", new byte[0x1800])));
+
+            using Ti99DebugTarget target = Ti99DebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["controllers"] = false,
+                ["cartridge"] = package,
+                ["cartridgeRam"] = path
+            });
+
+            target.Hardware()[2].Value.Should().Be("RAM (32K, bank 1 of 4), GROM 3");
+            target.Regions.Single(region => region.Name == "Cartridge RAM").Length.Should().Be(0x2000);
+            byte[] routine =
+            [
+                0x02, 0xE0, 0x83, 0x40, // LWPI >8340
+                0x02, 0x00, 0x00, 0x02, // LI   R0,2
+                0x02, 0x0C, 0x08, 0x00, // LI   R12,>0800
+                0x02, 0x01, 0x00, 0x02, // LI   R1,2
+                0x0A, 0x10,             // SLA  R0,1
+                0x0A, 0x01,             // SLA  R1,0
+                0x30, 0x01              // LDCR R1,0
+            ];
+
+            target.Load(0x8300, routine);
+
+            target.ProgramCounter = 0x8300;
+            for (int step = 0; step < 7; step++) { target.StepCycle(); }
+            target.ProgramCounter.Should().Be(0x8316);
+            target.Hardware()[2].Value.Should().Be("RAM (32K, bank 3 of 4), GROM 3");
+            target.Poke(0x6001, 0x5A);
+            target.SaveRecordings();
+            File.ReadAllBytes(path).Should().HaveCount(0x8000).And.Subject.ElementAt(0x4001).Should().Be(0x5A);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A ROM image over 8 KB is a banked cartridge's, and shows its banks in the hardware view.
+    /// </summary>
+    [TestMethod]
+    public void LaunchesABankedImage()
+    {
+        string folder = RomFolder(subfolder: null);
+        try
+        {
+            string image = Path.Join(folder, "game9.bin");
+            byte[] rom = new byte[0x8000];
+            rom[0x6000] = 0xAA;
+            File.WriteAllBytes(image, rom);
+            using Ti99DebugTarget target = Ti99DebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["controllers"] = false,
+                ["cartridge"] = image
+            });
+
+            target.Hardware()[2].Value.Should().Be("ROM (32K, bank 4 of 4)");
+            target.Peek(0x6000).Should().Be(0xAA, "the inverted latch comes up at the last bank");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A launch's <c>cartridge</c> may be a <c>.rpk</c> package, which holds its own GROMs, so <c>cartridgeGroms</c>
+    ///  is refused beside it, as is a package given as <c>cartridgeGroms</c>; a package the launch can't read is
+    ///  refused with its path, as is an image too large for its space. A paged board's bank shows in the hardware view
+    ///  and follows the program's writes; Mini Memory's RAM is a region the memory view can change, and an MBX
+    ///  cartridge's RAM one between its ROM's two.
     /// </summary>
     [TestMethod]
     public void LaunchesACartridgePackage()
@@ -974,10 +1058,33 @@ public class Ti99DebugTargetTests
             string mbx = Path.Join(folder, "mbx.rpk");
             File.WriteAllBytes(mbx, Ti99CartridgePackageTests.Package(
                 Ti99CartridgePackageTests.Layout("mbx", ("r", "c.bin", "rom_socket")),
+                ("c.bin", new byte[0x4000])));
+
+            using (Ti99DebugTarget target = Ti99DebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["controllers"] = false,
+                ["cartridge"] = mbx
+            }))
+            {
+                target.Hardware()[2].Value.Should().Be("ROM (16K, bank 1 of 4), RAM (1K)");
+                (int, int)[] regions = [.. target.Regions
+                    .Where(region => region.Name.StartsWith("Cartridge", StringComparison.Ordinal))
+                    .Select(region => ((int)region.Start, region.Length))];
+
+                regions.Should().Equal((0x6000, 0xC00), (0x7000, 0x1000), (0x6C00, 0x400));
+                target.InRom(0x6BFF).Should().BeTrue();
+                target.InRom(0x6C00).Should().BeFalse();
+            }
+
+            string unknown = Path.Join(folder, "odd.rpk");
+            File.WriteAllBytes(unknown, Ti99CartridgePackageTests.Package(
+                Ti99CartridgePackageTests.Layout("odd", ("r", "c.bin", "rom_socket")),
                 ("c.bin", [0])));
 
-            Action unread = () => Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["cartridge"] = mbx });
-            unread.Should().Throw<ArgumentException>().WithMessage("*mbx.rpk cannot be loaded*\"mbx\"*");
+            Action unread = () => Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["cartridge"] = unknown });
+            unread.Should().Throw<ArgumentException>().WithMessage("*odd.rpk cannot be loaded*\"odd\"*");
 
             string rom = Path.Join(folder, "game.bin");
             File.WriteAllBytes(rom, [0x04, 0x5B]);

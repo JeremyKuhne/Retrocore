@@ -62,7 +62,7 @@ internal sealed class GplDebugProcessor : DebugProcessorBase, IAreaScopedMemory,
                 .. host.Machine.Console.Bus.Groms.Select(grom => new DebugRegion(
                     $"GROM {grom.Number}",
                     (ushort)(grom.Number * Tmc0430.Space),
-                    Tmc0430.Size,
+                    grom.Contents.Length,
                     "rom"))
             ]
         };
@@ -210,16 +210,19 @@ internal sealed class GplDebugProcessor : DebugProcessorBase, IAreaScopedMemory,
     /// <inheritdoc/>
     public override IAddressSpace Memory => Bank;
 
-    // A GROM drives 6 KB of its 8.
+    // A GROM drives 6 KB of its 8, and an emulated one all 8.
     private byte? PeekByte(ushort address)
     {
         int offset = address % Tmc0430.Space;
-        if (offset >= Tmc0430.Size) { return null; }
         // By index, as each fetch comes here and enumerating the list would allocate.
         IReadOnlyList<Tmc0430> groms = _host.Machine.Console.Bus.Groms;
         for (int index = 0; index < groms.Count; index++)
         {
-            if (groms[index].Number == address / Tmc0430.Space) { return groms[index].Contents[offset]; }
+            if (groms[index].Number == address / Tmc0430.Space)
+            {
+                ReadOnlySpan<byte> contents = groms[index].Contents;
+                return offset < contents.Length ? contents[offset] : null;
+            }
         }
 
         return null;

@@ -109,7 +109,7 @@ export function runChoices(machine: Machine): RunChoice[] {
                 detail = "Plugs it into the cartridge port, where TOS looks for one as it starts";
                 break;
             case "ti99-4a":
-                detail = "Plugs it in the cartridge port: a standard, paged or Mini Memory .rpk, or a ROM image of up to 8 KB at >6000";
+                detail = "Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB";
                 break;
         }
         choices.push({ kind: "cartridge", label: "A cartridge", detail, extensions: machine.cartridgeFormats });

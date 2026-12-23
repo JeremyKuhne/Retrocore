@@ -104,7 +104,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
         "the TI-99/4A takes programs, BASIC files, cartridges, disks and tapes");
     const ti99 = runChoices(machine("ti99-4a"));
     assert.deepEqual(ti99.find(choice => choice.kind === "cartridge")?.extensions, ["rpk", "bin"]);
-    assert.equal(ti99.find(choice => choice.kind === "cartridge")?.detail, "Plugs it in the cartridge port: a standard, paged or Mini Memory .rpk, or a ROM image of up to 8 KB at >6000");
+    assert.equal(ti99.find(choice => choice.kind === "cartridge")?.detail, "Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB");
     assert.equal(setupConfiguration({ machineId: "ti99-4a", kind: "cartridge", path: "game.rpk", options: {} }).cartridge, "game.rpk");
     assert.deepEqual(ti99.find(choice => choice.kind === "tape")?.extensions, ["wav"]);
     assert.equal(ti99.find(choice => choice.kind === "tape")?.detail, "Puts it in CS1, played once the console reads it with the motor on");

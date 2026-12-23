@@ -75,7 +75,7 @@ public sealed class Ti99Machine
     public Ti99Cartridge? Cartridge { get; private set; }
 
     /// <summary>
-    ///  Plugs a cartridge into the cartridge port, or takes it out: its ROM (and Mini Memory's RAM) answers
+    ///  Plugs a cartridge into the cartridge port, or takes it out: its ROM (and its RAM) answers
     ///  <c>&gt;6000</c>-<c>&gt;7FFF</c> and its GROMs join the console's on the GROM lines. A cartridge is changed
     ///  with the power off, so the caller follows this with <see cref="PowerOn"/>, which makes the next step a RESET;
     ///  the monitor's search for the cartridge is the ROM code that runs after it. A machine not yet run needs none:
@@ -217,14 +217,14 @@ public sealed class Ti99Machine
 
     /// <summary>
     ///  Switches the console off and on, as far as this model goes: RESET reaches the processor, the TMS 9901 and the
-    ///  video display processor, the scratchpad is cleared, the sound chip silenced, a paged cartridge back in its
-    ///  first bank, the expansion box's cards take it (<see cref="Ti99ExpansionBox.PowerOn"/>) and the Speech
-    ///  Synthesizer its power-up clear. The console has no reset button. The video display processor's memory, the
-    ///  GROMs' addresses, the tone periods and a pending LOAD are left as they were.
+    ///  video display processor, the scratchpad is cleared, the sound chip silenced, a cartridge with banks back in
+    ///  the one it comes up in, the expansion box's cards take it (<see cref="Ti99ExpansionBox.PowerOn"/>) and the
+    ///  Speech Synthesizer its power-up clear. The console has no reset button. The video display processor's memory,
+    ///  the GROMs' addresses, the tone periods and a pending LOAD are left as they were.
     /// </summary>
     public void PowerOn()
     {
-        Cartridge?.Bank = 0;
+        Cartridge?.PowerOn();
         ExpansionBox?.PowerOn();
         Speech?.Synthesizer.PowerOn();
         Console.Typing.Clear();
@@ -320,7 +320,7 @@ public sealed class Ti99Machine
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The cartridge's space is ROM only as far as its ROM's image reaches, and RAM where Mini Memory's RAM is; the
+    ///   The cartridge's space is ROM only as far as its ROM's image reaches, and RAM where the board has RAM; the
     ///   DSR space is ROM only as far as the selected card's DSR ROM reaches.
     ///  </para>
     /// </remarks>
@@ -374,7 +374,7 @@ public sealed class Ti99Machine
 
         if (IsCartridgeRam(address))
         {
-            Cartridge?.Write((ushort)address, value);
+            Cartridge?.Poke((ushort)address, value);
             return;
         }
 
@@ -387,9 +387,8 @@ public sealed class Ti99Machine
             && ExpansionBox?.MemoryExpansion is not null
             && Ti99MemoryExpansion.OffsetOf((ushort)address) >= 0;
 
-    // Whether an address is in Mini Memory's RAM, >7000-7FFF on its board.
-    private bool IsCartridgeRam(uint address) =>
-        address is >= 0x7000 and <= 0x7FFF && Cartridge is { Ram.IsEmpty: false };
+    // Whether an address is in the cartridge's RAM, on the boards with any.
+    private bool IsCartridgeRam(uint address) => Cartridge?.IsRam(address) == true;
 
     // The selected card's own area in the DSR space, which stays Dsr with no card selected.
     private Ti99MemoryArea OfSelectedCard(Ti99MemoryArea area) => area is Ti99MemoryArea.Dsr
@@ -399,11 +398,11 @@ public sealed class Ti99Machine
     // The memory expansion's space is RAM when the box has the card. The DSR space is ROM while a card's DSR is
     // selected, for the whole area (KindAt narrows it to the ROM's image). The speech areas are a device with the
     // Speech Synthesizer on the port, and nothing without it. The cartridge's is ROM when a cartridge with ROM is in,
-    // in either bank of the paged board, whose peek reads it, and none otherwise; Mini Memory's RAM in it is KindAt's.
+    // in any of its banks, whose peek reads the selected one, and none otherwise; a cartridge's RAM in it is KindAt's.
     // The sound chip, the video display processor and the GROMs are the console's devices.
     private MemoryKind Kind(Ti99MemoryArea area) => area switch
     {
-        Ti99MemoryArea.Cartridge => Cartridge is { } cartridge && (!cartridge.Rom.IsEmpty || !cartridge.Rom2.IsEmpty)
+        Ti99MemoryArea.Cartridge => Cartridge?.RomBanks.Any(bank => !bank.IsEmpty) == true
             ? MemoryKind.Rom
             : MemoryKind.None,
         Ti99MemoryArea.Scratchpad => MemoryKind.Ram,

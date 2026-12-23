@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Desktop;
 using Retrocore.Hosting;
 using System.Text.Json.Nodes;
 
@@ -233,6 +234,46 @@ public sealed class MachinePanelTests
 
         bool Waiting() => Elements(client.Request("retro/panel", [])["panel"]?["lights"])[lights.IndexOf("WAIT")]
             ?.GetValue<int>() == 255;
+    }
+
+    /// <summary>
+    ///  In the Desktop, a machine that is off has dark lights and moves only the switches that stay put; one that is on
+    ///  shows its lights and stops and starts by its switches.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    [TestMethod]
+    [DataRow("altair")]
+    [DataRow("imsai")]
+    public void TheDesktopsPanelStopsAndRunsTheMachine(string machine)
+    {
+        CatalogMachine row = MachineCatalog.ById(machine) ?? throw new AssertFailedException("The machine is not in the catalog.");
+        using MachineHost host = new(MachineCatalog.Configuration(row));
+        PanelLayout layout = host.FrontPanel ?? throw new AssertFailedException("The machine has no front panel.");
+        PanelSwitch run = layout.Switches.Single(item => item.Id == "run");
+        bool runUp = machine == "imsai";
+        int wait = layout.Lights.ToList().FindIndex(light => light.Name == "WAIT");
+        byte[] levels = new byte[layout.Lights.Count];
+
+        host.PressPanel(layout.Switches.Single(item => item.Id == "a3"), up: true);
+        host.PressPanel(run, !runUp);
+        host.TakePanel(levels).Should().Be(8);
+        levels.Should().OnlyContain(level => level == 0);
+
+        // The STOP pressed while it was off did nothing.
+        host.Start();
+        WaitIs(lit: false);
+        host.PressPanel(run, !runUp);
+        WaitIs(lit: true);
+        host.PressPanel(run, runUp);
+        WaitIs(lit: false);
+
+        void WaitIs(bool lit) => SpinWait.SpinUntil(
+            () =>
+            {
+                host.TakePanel(levels);
+                return levels.Any(level => level != 0) && levels[wait] == (lit ? 255 : 0);
+            },
+            TimeSpan.FromSeconds(30)).Should().BeTrue($"WAIT is {(lit ? "lit" : "dark")}");
     }
 
     private static JsonArray Elements(JsonNode? node) => node?.AsArray() ?? [];

@@ -275,6 +275,64 @@ public class Hdc9234Tests
             Run(card, ReadLogical).Should().Be(Good);
             (Get(chip, 8) & 0x3C).Should().Be(status);
         }
+
+        // With the termination register's flag for it, a deleted sector is the last one read.
+        Set(chip, 0, 0, 0, 0, 4, 0, 2, 1);
+        Run(card, WriteDeleted).Should().Be(Good);
+        Set(chip, 9, 0x30);
+        Set(chip, 0, 0, 0, 0, 3, 0, 2, 5);
+        Run(card, ReadLogical).Should().Be(Good);
+        Get(chip, 3).Should().Be(4);
+        Get(chip, 1).Should().Be(2, "two sectors");
+    }
+
+    /// <summary>
+    ///  A physical read tries a sector whose data field has a CRC error again as often as the retry count says, and
+    ///  ends at that sector, the ones before it in memory.
+    /// </summary>
+    [TestMethod]
+    public void PhysicalReadsRetryTheSectorThatFailed()
+    {
+        Ti99HfdcController card = Card();
+        FloppyDisk disk = new();
+        disk.Format(0, 0, Enumerable.Range(0, 3).Select(number => new FloppySector(
+            0,
+            0,
+            (byte)number,
+            Enumerable.Repeat((byte)(0x10 + number), 256).ToArray(),
+            doubleDensity: true)
+        {
+            CrcError = number == 1
+        }));
+
+        card.Insert(0, disk);
+        Hdc9234 chip = Select(card, SelectFloppy);
+        Set(chip, 0, 0, 0, 0, 0, 0, 0, 3, 0xD1);
+        Run(card, ReadPhysical).Should().Be(DataError);
+        (Get(chip, 8) & 0xBC).Should().Be(0xA0, "a retry and a CRC error");
+        Get(chip, 3).Should().Be(1);
+        card.ReadDma(0x0000).Should().Be(0x10);
+        card.ReadDma(0x0100).Should().Be(0x11);
+        card.ReadDma(0x0200).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A format told to write data fields that are no sector size leaves an empty track.
+    /// </summary>
+    /// <param name="blocks">The register's complemented count of 128-byte blocks.</param>
+    [TestMethod]
+    [DataRow(data: 0x00)]
+    [DataRow(data: 0xFC)]
+    [DataRow(data: 0xFF)]
+    public void FormatsNothingReadableInOddSizes(int blocks)
+    {
+        Ti99HfdcController card = Card();
+        Hdc9234 chip = Select(card, SelectFloppy);
+        Set(chip, 4, 0, 0, 0xFC, (byte)blocks);
+        Run(card, FormatTrack).Should().Be(Good);
+        FloppyDisk disk = card.Drives[0].Disk ?? throw new AssertFailedException("The drive is empty.");
+        disk.Track(0, 0).Should().BeEmpty();
+        disk.Track(1, 0).Should().HaveCount(18);
     }
 
     /// <summary>

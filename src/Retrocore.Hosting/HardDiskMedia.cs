@@ -14,7 +14,8 @@ namespace Retrocore.Hosting;
 internal static class HardDiskMedia
 {
     /// <summary>
-    ///  Connects a hard disk, an image of its 512-byte blocks alone, which saves back to its file.
+    ///  Connects a hard disk, an image of its 512-byte blocks alone, or of an even number of 256-byte sectors, which
+    ///  saves back to its file.
     /// </summary>
     /// <param name="place">The place for the disk.</param>
     /// <param name="path">The image's path.</param>
@@ -26,7 +27,7 @@ internal static class HardDiskMedia
         if (bytes.Length == 0 || bytes.Length % 512 != 0)
         {
             throw new InvalidDataException(
-                $"{Path.GetFileName(full)} is not a hard disk's image, whole 512-byte blocks.");
+                $"{Path.GetFileName(full)} is not a hard disk's image, whole blocks of 512 bytes.");
         }
 
         MemoryBlockDevice disk = new(bytes, isReadOnly: false);

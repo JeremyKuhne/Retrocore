@@ -26,8 +26,10 @@ namespace Retrocore.Machines.Chips;
 ///   The model's reading where the data sheet is silent: only a restore looks at the drive's READY, so a read without a
 ///   disk ends when no ID field has passed in the time the chip allows; a write to a protected disk that the
 ///   termination register doesn't stop writes nothing; the user outputs change with a drive select, as a format has its
-///   sector size where they were; and the ready change status and the tape backup commands are not modeled, the latter
-///   ending at once with a data transfer error.
+///   sector size where they were; and the ready change status, Write Long and the tape backup commands are not modeled,
+///   the last ending at once with a data transfer error. Nor is the IBM PC/AT's hard disk format, in which the head
+///   byte has the sector's size where the others have the cylinder's high bits: a drive selected with it is sought and
+///   read as one with the other format.
 ///  </para>
 ///  <para>
 ///   The data sheet disagrees with itself on bit 4 of the commands that write: 1 is the normal data mark in its format
@@ -67,6 +69,7 @@ public sealed partial class Hdc9234
 
     // Termination register bits.
     private const byte InterruptOnDone = 0x20;
+    private const byte StopOnDeletedData = 0x10;
     private const byte StopOnWriteProtect = 0x04;
 
     private readonly IHdc9234Board _board;

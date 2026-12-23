@@ -86,7 +86,7 @@ public sealed partial class Hdc9234FloppyDrives
         public void Write(int head, Hdc9234Sector sector, ReadOnlySpan<byte> data, bool deleted)
         {
             IReadOnlyList<FloppySector> track = Track(head);
-            if (sector.Index < track.Count)
+            if (sector.Index < track.Count && track[sector.Index].Data.Length == data.Length)
             {
                 Disk?.Write(track[sector.Index], data, deleted ? DeletedMark : DataMark);
             }
@@ -100,10 +100,11 @@ public sealed partial class Hdc9234FloppyDrives
                 return;
             }
 
+            // A data field that is no sector size, which the controller can be told to write, leaves nothing readable.
             Disk?.Format(
                 Cylinder,
                 head,
-                sectors.Select(sector => new FloppySector(
+                sectors.Where(sector => sector.Length is >= 128 and <= 16384 && int.IsPow2(sector.Length)).Select(sector => new FloppySector(
                     sector.Cylinder,
                     sector.Head,
                     sector.Sector,

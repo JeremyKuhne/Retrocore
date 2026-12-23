@@ -118,7 +118,7 @@ public class Ti99HfdcControllerTests
         Set(card, 2, value: false);
         card.Advance(4 * 3_000_000);
         card.MotorOn.Should().BeTrue();
-        card.Advance(3_000_000);
+        card.Advance(2 * 3_000_000);
         card.MotorOn.Should().BeFalse();
 
         card.WriteMemory(0x4FD6, 0x49);

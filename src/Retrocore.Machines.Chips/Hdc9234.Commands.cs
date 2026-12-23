@@ -479,8 +479,11 @@ public sealed partial class Hdc9234
             return;
         }
 
-        After((long)(DataGapBytes + _found.Length) * ByteTicks, IsWrite ? Phase.Writing : Phase.Transferring);
+        After((long)(DataGapBytes + DataLength) * ByteTicks, IsWrite ? Phase.Writing : Phase.Transferring);
     }
+
+    // The found sector's data field; one that has none is written with the size its ID field gives.
+    private int DataLength => _found.Length != 0 ? _found.Length : 128 << (_found.SizeCode & 7);
 
     private bool StopsOnWriteProtect(IHdc9234Drive? drive) =>
         drive?.IsWriteProtected == true && (_registers[TerminationRegister] & StopOnWriteProtect) != 0;
@@ -495,7 +498,7 @@ public sealed partial class Hdc9234
 
         if (IsWrite)
         {
-            byte[] data = new byte[_found.Length];
+            byte[] data = new byte[DataLength];
             for (int index = 0; index < data.Length; index++)
             {
                 data[index] = _board.ReadDma(DmaAddress + index);
@@ -529,27 +532,35 @@ public sealed partial class Hdc9234
 
                 _retries--;
                 _chipStatus |= RetryAttempted;
+                if (IsPhysical)
+                {
+                    // Not the desired sector but this one, whose data field ends again a revolution on.
+                    _wait = RotationTicks(drive);
+                    return;
+                }
+
                 _phase = Phase.FindingSector;
                 return;
             }
         }
 
-        DmaAddress += _found.Length;
+        DmaAddress += DataLength;
         _registers[CountRegister]--;
-        if (_registers[CountRegister] == 0)
+        bool stops = !IsWrite && _found.IsDeleted && (_registers[TerminationRegister] & StopOnDeletedData) != 0;
+        if (_registers[CountRegister] == 0 || stops)
         {
             Finish(Success);
             return;
         }
 
+        _retries = (~_registers[RetryRegister] >> 4) & 0x0F;
+        _registers[DesiredSectorRegister]++;
         if (IsPhysical)
         {
             NextPhysicalSector(drive);
             return;
         }
 
-        _retries = (~_registers[RetryRegister] >> 4) & 0x0F;
-        _registers[DesiredSectorRegister]++;
         _phase = Phase.FindingSector;
     }
 

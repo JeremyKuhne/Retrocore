@@ -119,6 +119,8 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     const corComp = setupConfiguration({ ...tiDisk, options: { diskController: "corcomp" } });
     assert.equal(corComp.diskController, "corcomp", "another maker's card takes the disk");
     assert.equal(setupFromConfiguration(corComp)?.options.diskController, "corcomp");
+    const hard = { machine: "ti99-4a", hardDisks: ["a.img"], disks: ["b.dsk"] };
+    assert.equal(setupFromConfiguration(hard)?.options.diskController, "myarc-hfdc", "hard disks bring their controller");
     assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42", "b.dc42"] }),
         { machineId: "mac128k", kind: "disk", path: "a.dc42", options: { externalDrive: true } }, "a second disk's drive stays");
     assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42"] })?.options, {});

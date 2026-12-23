@@ -7,7 +7,7 @@
 // quick picks.
 
 import { readFileSync } from "node:fs";
-import { catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, impliedValue, isLevel1, launchConfiguration, machineById, namesDragonDos, settingValue, withSetting, type BasicModule, type Machine } from "./machines";
+import { bringsHardDiskController, catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, impliedValue, isLevel1, launchConfiguration, machineById, namesDragonDos, settingValue, withSetting, type BasicModule, type Machine } from "./machines";
 
 /** The launch property Start Machine marks its launches with, so where a session came from is known; the debug host ignores it. */
 export const startOrigin = "retrocoreOrigin";
@@ -472,6 +472,7 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     const trs80 = ["trs80-model1", "trs80-model3"].includes(machine.configuration.machine);
     const implied = controller !== undefined ? controller.default === false : trs80;
     if (implied && (disks.length !== 0 || namesDragonDos(configuration)) && configuration.diskController === undefined) options.diskController = true;
+    if (controller !== undefined && bringsHardDiskController(controller, configuration)) options.diskController = impliedValue(controller, configuration);
 
     // A Macintosh's second disk brings its external drive likewise, and the SE's third its upper one; the setup's run is
     // the first disk alone.

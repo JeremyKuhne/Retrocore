@@ -12,7 +12,8 @@ public sealed partial class Hdc9234
     private enum DriveType
     {
         /// <summary>
-        ///  A hard disk with the IBM PC/AT's format: 512-byte sectors, with no size byte in their ID fields.
+        ///  A hard disk with the IBM PC/AT's format: 512-byte sectors, with no size byte in their ID fields. Only its
+        ///  format is modeled.
         /// </summary>
         HardDiskAt,
 

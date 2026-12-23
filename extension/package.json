@@ -2810,7 +2810,7 @@
                   ]
                 },
                 "maxItems": 8,
-                "description": "Macintosh Plus and SE, and Atari ST: images of hard disks, by their numbers from 0, their 512-byte blocks alone (.img or .hda). The numbers are SCSI IDs on the Macintosh, up to seven, and controllers' numbers on the ST's hard disk port, up to eight. Xerox Alto: Trident packs, T-80 (.dsk80) or T-300 (.dsk300), by drive number, up to eight. TI-99/4A: up to three, WDS1-WDS3, on Myarc's hard and floppy disk controller, their 256-byte sectors alone (.img). A null entry leaves its place empty. Without it there is one empty place, number 0, or on the Alto what tridentDrives says, or on the TI-99/4A all three when that controller is in. Save writes each back to its image."
+                "description": "Macintosh Plus and SE, and Atari ST: images of hard disks, by their numbers from 0, their 512-byte blocks alone (.img or .hda). The numbers are SCSI IDs on the Macintosh, up to seven, and controllers' numbers on the ST's hard disk port, up to eight. Xerox Alto: Trident packs, T-80 (.dsk80) or T-300 (.dsk300), by drive number, up to eight. TI-99/4A: up to three, WDS1-WDS3, on Myarc's hard and floppy disk controller, their 256-byte sectors alone, an even number of them (.img). A null entry leaves its place empty. Without it there is one empty place, number 0, or on the Alto what tridentDrives says, or on the TI-99/4A all three when that controller is in. Save writes each back to its image."
               },
               "serialLines": {
                 "enum": [

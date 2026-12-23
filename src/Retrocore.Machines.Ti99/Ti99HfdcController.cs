@@ -58,7 +58,7 @@ namespace Retrocore.Machines.Ti99;
 ///   FM at 125 with them at 1 and 0.
 ///  </para>
 ///  <para>
-///   The model's reading where these are silent: the motors run on for 4.23 seconds after output 2 goes off, as on TI's
+///   The model's reading where these are silent: the motors run on for 5 seconds after output 2 goes off, as on TI's
 ///   card, since the ROM turns it off to read single density; the disks are ready at once, so input 3 doesn't ask for a
 ///   wait; the tape's inputs read 0 and its addresses nothing. The high-density format the manual keeps for "possible
 ///   future expansion" isn't modeled.
@@ -121,8 +121,7 @@ public sealed class Ti99HfdcController : Ti99DiskCard, IHdc9234Board
     private const int ControllerTicks = 10;
     private const int ProcessorTicks = 3;
 
-    // 4.23 seconds.
-    private const long MotorClocks = ProcessorHz * 423L / 100;
+    private const long MotorClocks = 5L * ProcessorHz;
 
     private readonly ReadOnlyMemory<byte> _rom;
     private readonly byte[] _ram = new byte[RamSize];
@@ -283,14 +282,11 @@ public sealed class Ti99HfdcController : Ti99DiskCard, IHdc9234Board
     /// <inheritdoc/>
     public override void Advance(long clocks)
     {
-        foreach (Ti99HardDrive drive in _hardDrives)
-        {
-            drive.Drive.Advance(clocks * ControllerTicks / ProcessorTicks);
-        }
-
         long ticks = (clocks * ControllerTicks) + _remainder;
         _remainder = (int)(ticks % ProcessorTicks);
-        Controller.Advance(ticks / ProcessorTicks);
+        ticks /= ProcessorTicks;
+        foreach (Ti99HardDrive drive in _hardDrives) { drive.Drive.Advance(ticks); }
+        Controller.Advance(ticks);
         if (_motorClocks > 0 && !Output(MotorBit))
         {
             _motorClocks = Math.Max(0, _motorClocks - clocks);

@@ -8,9 +8,9 @@ Save, in the window on DOS 3.3, DOS 3.2, Apple Pascal, LDOS, TRSDOS 6, LS-DOS, R
 SOS volumes; GS/OS's extended files still keep a volume from more than a rename or a lock, and two-sided LDOS disks do
 not read. New images of all of these are made, and the systems start from them or use them, images are converted between
 formats, and text and BASIC between systems as they are copied. Changes that are not saved outlive a window that stops.
-The disk in a running machine's drive is changed beside it, and swapped for the changed one on Save. Of phase 6, WAV
-recordings of the TRS-80's and Color Computer's tapes, a tape in a running machine's drive, and showing or exporting a
-tape's sound are still to do. What reads, the commands and the window are in [disk images](../DiskImages.md). The media
+The disk or tape in a running machine's drive is changed beside it, and swapped for the changed one on Save. Of phase
+6, WAV recordings of the TRS-80's and Color Computer's tapes, and showing or exporting a tape's sound are still to do.
+What reads, the commands and the window are in [disk images](../DiskImages.md). The media
 manager is a two-pane file explorer for disk, hard disk and tape images. It moves files between images and the local
 file system, converts them on the way, and edits text, BASIC and binary files in place. It is built on the [media
 library](Media.md), whose explorers this plan replaces.

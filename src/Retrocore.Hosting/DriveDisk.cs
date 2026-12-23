@@ -5,8 +5,8 @@
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The disk in a drive of the machine that is on, as an image that can be changed beside it: the changes go in the drive
-///  when they are saved.
+///  The disk or tape in a drive of the machine that is on, as an image that can be changed beside it: the changes go in
+///  the drive when they are saved.
 /// </summary>
 /// <param name="machine">The machine's name.</param>
 /// <param name="id">The drive's id.</param>
@@ -41,6 +41,16 @@ internal sealed class DriveDisk(
     ///  not taken for changes to the next disk in the drive.
     /// </summary>
     internal string Key { get; } = $"{Start}{machine}/{id}/{label}";
+
+    /// <summary>
+    ///  Gets whether it is a tape, which starts from its beginning again once it is changed.
+    /// </summary>
+    internal bool IsTape { get; init; }
+
+    /// <summary>
+    ///  Gets what a sentence calls it.
+    /// </summary>
+    internal string Medium => IsTape ? "tape" : "disk";
 
     /// <summary>
     ///  Gets the machine's name.

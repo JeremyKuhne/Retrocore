@@ -14,6 +14,7 @@ using Retrocore.Machines.Trs80Model100;
 using Retrocore.Media;
 using Retrocore.Media.Altair;
 using Retrocore.Media.Trs80;
+using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -633,6 +634,112 @@ public sealed class TapeMediaTests
     }
 
     /// <summary>
+    ///  The tape in a Model 100's recorder opens as its recording, though it came from a .BA file, and one changed beside
+    ///  the machine goes in its place, at its start, still the tape of its own file.
+    /// </summary>
+    [TestMethod]
+    public void AModel100TapeIsChangedInItsRecorder()
+    {
+        string folder = Path.Join(s_root, $"model100-rewrite-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        string path = Path.Join(folder, "prog.ba");
+        File.WriteAllBytes(path, [0x05, 0x80, 0x0A, 0x00, 0x8E, 0x00, 0x00, 0x00]);
+        Trs80Model100DebugTarget target = Model100(Path.Join(folder, "m100.ram"));
+        Trs80Model100CassetteDrive drive = target.Machine.Bus.CassetteDrive;
+        Act(target, drive, "insert", At(path));
+        DriveImage read = Image(drive);
+        read.Extension.Should().Be("wav");
+        read.IsWhole.Should().BeTrue();
+        ITapeVolume volume = TapeOf(read);
+        volume.List().Should().ContainSingle().Subject.Name.Should().Be("PROG.BA");
+        byte[] changed = volume.Rename("PROG.BA", "GAME.BA");
+
+        Rewrite(target, drive, changed, read, path).String("outcome").Should().Be("rewritten");
+        drive.Media.Should().Match<MediaState>(media => media.Label == path && media.Changed);
+        drive.Transport.Position.Should().Be(0);
+        Trs80Model100TapeFiles.FromTape(In(drive.Tape)).Should().ContainSingle().Subject.Name.Should().Be("GAME");
+
+        // One that is being recorded is the machine's to write.
+        drive.Eject();
+        drive.Record(Trs80Model100TapeFiles.ToTape([new("NOTE", "DO", [.. "HI\r\n"u8, 0x1A])]), path);
+        DriveImage recording = Image(drive);
+        Action record = () => Rewrite(target, drive, recording.Bytes, recording, path);
+        record.Should().Throw<IOException>().WithMessage("*is being recorded*");
+    }
+
+    /// <summary>
+    ///  The tape in a TRS-80's recorder is changed beside the machine, but not while the machine plays it, and the machine
+    ///  loads the changed one.
+    /// </summary>
+    [TestMethod]
+    public void ATrs80TapeIsChangedInItsRecorder()
+    {
+        string path = Path.Join(s_root, $"rewrite-{Guid.NewGuid():N}.cas");
+        using Trs80DebugTarget target = Trs80();
+        Trs80Machine machine = target.Machine;
+        Trs80CassetteDrive drive = machine.Cassette;
+        Act(target, drive, "record", At(path));
+        Type(machine, "10 PRINT 6*7\rCSAVE\"A\"\r");
+        RunUntil(machine, () => drive.Transport is { Motor: false, Length: > 0 }, 30);
+        MediaSaved(target, drive).Should().Be("saved");
+        Act(target, drive, "insert", At(path));
+
+        DriveImage read = Image(drive);
+        read.Bytes.Should().Equal(File.ReadAllBytes(path));
+        ITapeVolume volume = TapeOf(read);
+        byte[] changed = volume.Rename(volume.List().Should().ContainSingle().Subject.Name, "B");
+
+        Type(machine, "NEW\r");
+        Run(machine, 1);
+        Type(machine, "CLOAD\"B\"\r");
+        RunUntil(machine, () => drive.Transport is { Motor: true, Position: > 0 }, 10);
+        Action playing = () => Rewrite(target, drive, changed, read, path);
+        playing.Should().Throw<IOException>().WithMessage("*is playing the tape*");
+        RunUntil(machine, () => drive.Transport.Position == drive.Transport.Length, 60);
+
+        // Still looking for B, at the end of the tape with A: it is on the one that takes its place.
+        Rewrite(target, drive, changed, read, path).String("outcome").Should().Be("rewritten");
+        RunUntil(machine, () => !drive.Transport.Motor, 60);
+        Type(machine, "RUN\r");
+        Run(machine, 1);
+        Screen(machine).Should().Contain(" 42 ");
+        File.ReadAllBytes(path).Should().Equal(read.Bytes, "nothing is saved yet");
+    }
+
+    /// <summary>
+    ///  A Color Computer's tape opens as its bytes, though it is saved as sound, and one read from sound has no files to
+    ///  open, nor has another machine's.
+    /// </summary>
+    [TestMethod]
+    public void AColorComputerTapeIsChangedInItsRecorder()
+    {
+        string path = Path.Join(s_root, $"rewrite-{Guid.NewGuid():N}.cas");
+        File.WriteAllBytes(path, CocoTape.Write("ONE", 0x3000, [1, 2, 3], 0x3000));
+        CocoDebugTarget target = CocoDebugTarget.Launch([]);
+        CocoCassetteDrive drive = target.Devices.Installed.OfType<CocoCassetteDrive>().Single();
+        DeviceState.Of(drive).CanBrowse.Should().BeFalse("the recorder is empty");
+        Act(target, drive, "insert", At(path));
+        string wave = Path.ChangeExtension(path, ".wav");
+        JsonObject sound = To(wave);
+        sound["acceptLosses"] = true;
+        (Act(target, drive, "save", sound)?.String("outcome")).Should().Be("saved");
+
+        DeviceState.Of(drive).CanBrowse.Should().BeTrue();
+        DriveImage read = Image(drive);
+        read.Extension.Should().Be("cas");
+        byte[] changed = TapeOf(read).Rename("ONE", "TWO");
+        Rewrite(target, drive, changed, read, wave).String("outcome").Should().Be("rewritten");
+        CocoTape.ReadFiles(Image(drive).Bytes).Should().ContainSingle().Subject.Name.Should().Be("TWO");
+        drive.Media.Should().Match<MediaState>(media => media.Label == wave && media.Changed);
+
+        JsonObject insert = At(wave);
+        insert["discard"] = true;
+        Act(target, drive, "insert", insert);
+        drive.Recording.Should().NotBeNull();
+        DeviceState.Of(drive).CanBrowse.Should().BeFalse("its files are not read from sound yet");
+    }
+
+    /// <summary>
     ///  A Model 100 recording saved as a .BA file, which keeps only its program, stays changed and is kept by the
     ///  recovery journal with that file's format and codec, so the next launch's save asks again.
     /// </summary>
@@ -833,6 +940,16 @@ public sealed class TapeMediaTests
         if (answer is null) { target.Devices.DeviceAction(device, action, args); }
         return answer;
     }
+
+    private static DriveImage Image(IDevice drive) =>
+        MediaActions.ImageOf(drive)?.Invoke() ?? throw new InvalidOperationException("No image.");
+
+    private static ITapeVolume TapeOf(DriveImage image) =>
+        MediaRecognizer.Read(image.Bytes, image.Extension).SelectMany(reading => reading.Volumes).OfType<ITapeVolume>().First();
+
+    private static JsonObject Rewrite(IDebugTarget target, IDevice drive, byte[] changed, DriveImage from, string label) =>
+        MediaActions.Rewrite(drive, changed, from.Extension, from.Stamp, label,
+            (what, with) => target.Devices.DeviceAction(drive, what, with));
 
     private static string? MediaSaved(IDebugTarget target, IDevice device) => Act(target, device, "save", [])?.String("outcome");
 

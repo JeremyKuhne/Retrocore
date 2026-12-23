@@ -13,6 +13,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Retrocore.Basic;
 using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Retrocore.Media.Trs80;
 using Retrocore.Media.Volumes;
@@ -220,6 +221,7 @@ internal static class MediaTour
         Expect(window.Left.Location?.IsUnsaved == false && File.ReadAllBytes(disk).SequenceEqual(saved), "they can be undone");
         Application.Current?.RequestedThemeVariant = ThemeVariant.Dark;
         await Shot("m10-dark");
+        await ChangeRecorder(window, session, Path.Join(copies, "list.wav"), Shot);
     }
 
     // Edits a program and a text file, undoes that, and saves; the image is then as it was again.
@@ -497,6 +499,45 @@ internal static class MediaTour
         File.Delete(text);
         File.Delete(tape);
         await OpenRecording(window, Path.ChangeExtension(tape, ".wav"), shot);
+    }
+
+    // Changes the tape in a Model 100's recorder beside it, and puts it back in the recorder.
+    private static async Task ChangeRecorder(MediaWindow window, MachineSession session, string file, Func<string, Task> shot)
+    {
+        File.WriteAllBytes(file, Trs80Model100TapeFiles.ToTape(
+            [new("LIST", "DO", "Milk\r\n"u8.ToArray()), new("NOTE", "DO", "Call\r\n"u8.ToArray())]).ToWave());
+
+        session.Switch(new JsonObject { ["machine"] = "trs80-model100" });
+        await Settle(window);
+        string drive = session.Host.DeviceStates().First(device => device.Kind == DeviceKind.TapeDrive).Id;
+        session.Device(drive, "insert", new JsonObject { ["path"] = file });
+        await Settle(window);
+        window.OpenDrive(drive);
+        await Settle(window);
+        window.Left.FocusList();
+        window.Left.SelectRow("LIST.DO");
+        window.ShowMap();
+        await shot("m14-recorder");
+        Expect(window.Tape is not null && window.Left.Rows.Count() == 2, "the tape in a machine's recorder opens");
+        Press(window, Key.Delete);
+        await Settle(window);
+        Press(window, Key.S, KeyModifiers.Control);
+        await Settle(window);
+        await shot("m14a-recorder-saved");
+        Expect(window.Left.Location?.IsUnsaved == false && window.Left.Rows.Single().Name == "NOTE.DO", "Save puts the changed tape in the recorder");
+        Expect(window.Notifications.Any(note => note?.Contains("at its start", StringComparison.Ordinal) == true), "and says that it is at its start");
+        DeviceState state = session.Host.DeviceStates().First(each => each.Id == drive);
+        Expect(state.Media is { Changed: true } media && media.Label == file, "still its file's, changed");
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+        Press(window, Key.S, KeyModifiers.Control);
+        await Settle(window);
+        Expect(window.Left.Rows.Count() == 2 && window.Left.Location?.IsUnsaved == false, "Undo and Save put it back");
+        window.ShowAs(kind: null);
+        Press(window, Key.W, KeyModifiers.Control);
+        await Settle(window);
+        session.Device(drive, "eject", new JsonObject { ["discard"] = true });
+        File.Delete(file);
     }
 
     // A Model 100's tape is a recording of its sound.

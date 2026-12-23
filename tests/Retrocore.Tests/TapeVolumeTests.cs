@@ -118,6 +118,132 @@ public class TapeVolumeTests
     }
 
     /// <summary>
+    ///  A change is refused after which the files could not be told apart, or the image would be no tape, and a file
+    ///  cut short does not hide those after it.
+    /// </summary>
+    [TestMethod]
+    public void AChangeThatWouldNotReadIsRefused()
+    {
+        byte[] basic = Trs80(isFast: false, [0xD3, 0xD3, 0xD3, (byte)'A', .. Basic(BasicDialect.Level2, "10 PRINT 1\n")]);
+        byte[] code = Trs80(isFast: false, SystemTape.Write("CODE", 0x7000, s_code, 0x7000));
+        byte[] program = [0xFF, .. Basic(BasicDialect.Level2, "10 GOTO 10\n")];
+
+        // The tape ends in a file, which can be deleted or replaced, but not followed.
+        ITapeVolume cut = Open([.. basic, .. code[..^2]]);
+        cut.List()[1].Problem.Should().Contain("tape ends");
+        FluentActions.Invoking(() => cut.Write("LOOP", program)).Should().Throw<IOException>();
+        FluentActions.Invoking(() => cut.Move("CODE", 0)).Should().Throw<IOException>();
+        cut.Delete("CODE").Should().Equal(basic);
+
+        // One that is cut in the middle of a tape ends where the next starts.
+        ITapeVolume middle = Open([.. code[..^3], .. basic]);
+        Names(middle).Should().Equal("CODE", "A");
+        middle.List()[0].Problem.Should().Contain("next file");
+        middle.Delete("CODE").Should().Equal(basic);
+
+        // A short leader is enough only at the start.
+        ITapeVolume brief = Open([.. basic[245..], .. code]);
+        Names(brief).Should().Equal("A", "CODE");
+        FluentActions.Invoking(() => brief.Move("A", 1)).Should().Throw<IOException>();
+        brief.Delete("A").Should().Equal(code);
+
+        ITapeVolume data = Open([.. basic, .. Trs80(isFast: false, [1, 2])]);
+        FluentActions.Invoking(() => data.Delete("A")).Should().Throw<IOException>().WithMessage("*last program*");
+        FluentActions.Invoking(() => data.Write("CODE", LoadModule.Write(0x7000, s_code, 0x7000), new("SYSTEM"))).Should().Throw<ArgumentException>();
+
+        // The same name with an extension is the same file, and a replaced one keeps a name that a new one cannot have.
+        code["CODE"u8.Length] = 0;
+        int name = code.AsSpan().IndexOf("CODE"u8);
+        code[name + 1] = (byte)' ';
+        ITapeVolume spaced = Open(code);
+        spaced.List().Single().Name.Should().Be("C_DE");
+        spaced.Write("C_DE.CMD", spaced.Read("C_DE"), overwrite: true).Should().Equal(code);
+        FluentActions.Invoking(() => spaced.Write("C_DE.CMD", spaced.Read("C_DE"))).Should().Throw<IOException>();
+    }
+
+    /// <summary>
+    ///  Damaged tapes list without an exception, and each change of one either is refused or leaves the other files'
+    ///  contents as they were.
+    /// </summary>
+    [TestMethod]
+    public void DamagedTapesKeepTheirOtherFiles()
+    {
+        byte[] basic = Basic(BasicDialect.Level2, "10 PRINT 1\n");
+        byte[][] tapes =
+        [
+            [.. Trs80(isFast: false, [0xD3, 0xD3, 0xD3, (byte)'A', .. basic]), .. Trs80(isFast: false, SystemTape.Write("CODE", 0x7000, s_code, 0x7000)), .. Trs80(isFast: false, [1, 2])],
+            [.. Trs80(isFast: true, SystemTape.Write("CODE", 0x5555, s_code, 0x5555)), .. Trs80(isFast: true, [0xD3, 0xD3, 0xD3, (byte)'A', .. basic])],
+            [.. CocoTape.Write("ONE", 0x3000, [.. Enumerable.Repeat((byte)0x55, 300)], 0x3000), .. CocoTape.WriteBasic("TWO", basic), .. CocoTape.Write("THREE", 0x3000, s_code, 0x3000)]
+        ];
+
+        Random random = new(1);
+        for (int round = 0; round < 3000; round++)
+        {
+            List<byte> bytes = [.. tapes[round % tapes.Length]];
+            int at = random.Next(bytes.Count);
+            switch (random.Next(3))
+            {
+                case 0:
+                    bytes[at] ^= (byte)(1 << random.Next(8));
+                    break;
+                case 1:
+                    bytes.RemoveRange(at, random.Next(1, Math.Min(300, bytes.Count - at + 1)));
+                    break;
+                default:
+                    bytes.InsertRange(at, new byte[random.Next(1, 40)]);
+                    break;
+            }
+
+            foreach (ITapeVolume volume in Tapes([.. bytes]))
+            {
+                string[] paths = [.. volume.List().Select(file => file.Path)];
+                int index = random.Next(paths.Length);
+                int place = random.Next(paths.Length);
+                string[] kept = [.. paths.Where(path => path != paths[index]).Select(path => Contents(volume, path))];
+                List<string> moved = [.. kept];
+                moved.Insert(place, Contents(volume, paths[index]));
+                Changed(() => volume.Delete(paths[index]), kept);
+                Changed(() => volume.Move(paths[index], place), [.. moved]);
+            }
+        }
+
+        static void Changed(Func<byte[]> change, string[] contents)
+        {
+            byte[] tape;
+            try
+            {
+                tape = change();
+            }
+            catch (IOException)
+            {
+                return;
+            }
+
+            ITapeVolume volume = Open(tape);
+            volume.List().Select(file => Contents(volume, file.Path)).Should().Equal(contents);
+        }
+
+        // Data has the leaders after it too, whose lengths can go to another.
+        static string Contents(ITapeVolume volume, string path)
+        {
+            MediaFile file = volume.List().Single(file => file.Path == path);
+            return file.Type == "data" && volume.FileSystem == "TRS-80 tape" ? "data" : file.Length is null ? "none" : Convert.ToHexString(volume.Read(path));
+        }
+    }
+
+    /// <summary>
+    ///  A tape with many records of data reads in time that grows with its length.
+    /// </summary>
+    [TestMethod]
+    [Timeout(20_000, CooperativeCancellation = false)]
+    public void ManyRecordsOfData()
+    {
+        byte[] record = [.. new byte[32], 0xA5];
+        byte[] tape = [.. Enumerable.Repeat(record, 100_000).SelectMany(bytes => bytes), .. Trs80(isFast: false, SystemTape.Write("CODE", 0x7000, s_code, 0x7000))];
+        Names(Open(tape)).Should().Equal("DATA", "CODE");
+    }
+
+    /// <summary>
     ///  A Level I tape's program and memory, neither of which has a name.
     /// </summary>
     [TestMethod]
@@ -194,6 +320,18 @@ public class TapeVolumeTests
         ITapeVolume volume = Open([.. bad, .. second]);
         volume.List()[0].Problem.Should().Contain("checksum");
         volume.Read("TWO").Should().Equal(whole.Read("TWO"));
+
+        // A bad byte in a name block is its own file's problem.
+        byte[] misnamed = [.. second];
+        misnamed[misnamed.AsSpan().IndexOf("TWO"u8)] ^= 2;
+        volume = Open([.. first, .. misnamed, .. first]);
+        volume.List().Select(file => file.Problem is null).Should().Equal(true, false, true);
+        volume.List()[1].Problem.Should().Contain("name block");
+        volume.Delete("ONE").Should().Equal([.. misnamed, .. first]);
+
+        // Data can be larger than memory.
+        byte[] large = [.. Enumerable.Range(0, 70_000).Select(index => (byte)(index * 7))];
+        Open(whole.Write("LARGE", large)).Read("LARGE").Should().Equal(large);
 
         // The tape is cut in the first file's end block.
         volume = Open([.. first[..^4], .. second]);

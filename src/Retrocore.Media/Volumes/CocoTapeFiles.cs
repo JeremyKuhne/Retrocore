@@ -36,6 +36,17 @@ internal sealed class CocoTapeFiles : TapeFiles
     protected override double BytesPerSecond => 1500 / 8.0;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The machine writes a leader's byte after each block, which an image can lack after its last.
+    ///  </para>
+    /// </remarks>
+    protected override int ShortBy => 1;
+
+    /// <inheritdoc/>
+    protected override IReadOnlyList<TapeRecording> Reads(byte[] tape) => CocoTapeReader.Read(tape);
+
+    /// <inheritdoc/>
     public override string FitName(string name, int number = 1)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -152,6 +163,11 @@ internal sealed class CocoTapeFiles : TapeFiles
 
             first ??= address;
             bytes.AddRange(contents.Slice(at + Header, length));
+            if (first + bytes.Count > 0x10000)
+            {
+                throw new ArgumentException("The program is larger than memory.", nameof(contents));
+            }
+
             at += Header + length;
         }
 

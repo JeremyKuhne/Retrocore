@@ -49,6 +49,9 @@ internal sealed class Trs80TapeFiles : TapeFiles
     protected override double BytesPerSecond => _isLevel1 ? 250 / 8.0 : _isFast ? 1500 / 9.0 : 500 / 8.0;
 
     /// <inheritdoc/>
+    protected override IReadOnlyList<TapeRecording> Reads(byte[] tape) => Trs80TapeReader.Read(tape);
+
+    /// <inheritdoc/>
     public override string FitName(string name, int number = 1)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -63,6 +66,11 @@ internal sealed class Trs80TapeFiles : TapeFiles
             throw new IOException("What a program recorded as data is not changed.");
         }
 
+        if (options.Type is not null)
+        {
+            throw new ArgumentException("A TRS-80 tape's files have no types but what their contents say.", nameof(options));
+        }
+
         if (_isLevel1)
         {
             return (options.Address ?? there?.File.Address) is { } address
@@ -75,7 +83,7 @@ internal sealed class Trs80TapeFiles : TapeFiles
             throw new ArgumentException("A TRS-80 program has its addresses in its contents.", nameof(options));
         }
 
-        name = there?.File.Name ?? Stem(name);
+        name = Stem(name);
         if (contents is [0xFF, .. var program])
         {
             if (Trs80TapeReader.ProgramEnd(program, 0) is not { } end || program[end..].IndexOfAnyExcept((byte)0) >= 0)
@@ -99,13 +107,15 @@ internal sealed class Trs80TapeFiles : TapeFiles
             throw new ArgumentException("A TRS-80 tape takes a BASIC program, or a machine-language one as a /CMD file has it.", nameof(contents), exception);
         }
 
-        if (there is null)
+        // A file that is replaced keeps its name's bytes, which can be others than a new name has.
+        if (there is null) { CheckName(name); }
+        byte[] recorded = SystemTape.Write(there?.NameAt is null ? name.ToUpperInvariant() : "", blocks, entry);
+        if (there?.NameAt is { } nameAt)
         {
-            CheckName(name);
-            name = name.ToUpperInvariant();
+            Image.Slice(nameAt, SystemTape.NameLength).CopyTo(recorded.AsSpan(1));
         }
 
-        return [.. Leader(), .. SystemTape.Write(name, blocks, entry)];
+        return [.. Leader(), .. recorded];
     }
 
     // The leader and sync byte that the tape's other recordings have.

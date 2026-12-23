@@ -220,6 +220,13 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     /// <returns>Whether it does.</returns>
     internal static bool IsRsDos(string fileSystem) => fileSystem is "RS-DOS" or "Color Computer tape";
 
+    /// <summary>
+    ///  Tells whether a volume is a tape of the TRS-80's Level I BASIC, whose files have an address beside their contents.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsLevel1Tape(string fileSystem) => fileSystem == "TRS-80 Level I tape";
+
     // Whether a volume is a tape whose programs are in the form that they have on a disk.
     private static bool IsTape(string fileSystem) => fileSystem is "TRS-80 tape" or "Color Computer tape";
 
@@ -335,7 +342,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             "Portable Disk Drive" when file.Name.EndsWith(".BA", StringComparison.OrdinalIgnoreCase) => (BasicDialect.Model100, 0),
 
             // Microsoft's Disk BASICs start a file with $FF, and Commodore's with its address.
-            "TRS-80 Level I tape" when file.Type == "BASIC" => (BasicDialect.Level1, 0),
+            _ when IsLevel1Tape(fileSystem) && file.Type == "BASIC" => (BasicDialect.Level1, 0),
             _ when IsLevel2(fileSystem) && contents is [0xFF, ..] => (BasicDialect.Level2, 1),
             _ when IsCpm(fileSystem) && file.Type == "BAS" && contents is [0xFF, ..] => (BasicDialect.Mbasic, 1),
             _ when IsCommodore(fileSystem) && IsPrg(file) => (file.Address switch

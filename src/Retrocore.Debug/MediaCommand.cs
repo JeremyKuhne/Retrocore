@@ -419,6 +419,11 @@ internal static class MediaCommand
 
             MediaFile? there = Seek(volume, name);
             if (volume.HasAppleTypes) { options = new(options.Type ?? type, options.Address ?? address); }
+            if (FilePreview.IsLevel1Tape(volume.FileSystem))
+            {
+                options = options with { Address = options.Address ?? address };
+            }
+
             byte[] changed = volume.Write(name, contents, options, overwrite);
             name = there?.Path ?? (volume is ITapeVolume ? Last(changed) : volume.Listed(name));
             return changed;

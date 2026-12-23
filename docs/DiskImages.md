@@ -163,10 +163,14 @@ file copied from a tape gets the extension that a disk needs:
 
 - A new file goes at the end of the tape. A BASIC program's name on a Level II tape is one character, the first of the
   name given; Level I's files have none.
-- A TRS-80 file is recorded at the speed of the tape's first one, 500 or 1500 baud. The times are those of the bytes
-  at the machine's own speed, without the seconds that its motor takes to start.
-- A file with a bad checksum, or that the tape ends in, is listed with what is wrong.
-- Nothing on a tape without files would say which machine it is for, so the last file is not deleted.
+- A TRS-80 file is recorded at the speed of the tape's first one, 500 or 1500 baud, and Level I's at its 250. The times
+  are those of the bytes at that speed, without the seconds that its motor takes to start.
+- A file with a bad checksum, or that the tape ends in, is listed with what is wrong. A damaged Level I file cannot be
+  told from data, and shows as that.
+- A change after which the machine could not tell the files apart is refused, such as a file put after one that the tape
+  ends in.
+- Nothing on a tape without programs would say which machine it is for, so the last one is not deleted.
+- A copy of a Level I file has its address in its name, as in `LEVEL1#064200`, and goes back to a Level I tape so.
 - WAV recordings, and the tapes of other machines, have no files here yet.
 
 In the [media window](#the-media-window) **Map** shows the tape's files along its length, and a click on one selects

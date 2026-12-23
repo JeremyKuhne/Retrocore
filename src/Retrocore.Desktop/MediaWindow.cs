@@ -499,7 +499,16 @@ internal sealed class MediaWindow : Window
         int place = tape.Parts.ToList().FindIndex(part => part.Path == file.Path) + (later ? 1 : -1);
         if (place < 0 || place >= tape.Parts.Count) { return; }
         await Change(on, $"Move {file.Name} {(later ? "Later" : "Earlier")}", editor => editor.Change(
-            volume => volume is ITapeVolume now ? now.Move(file.Path, place) : throw new NotSupportedException("It is no tape now.")));
+            volume => volume is ITapeVolume each ? each.Move(file.Path, place) : throw new NotSupportedException("It is no tape now.")));
+
+        // Of files with one name, the paths go by their order.
+        if (_active.Location is ImageLocation now
+            && now.Path == on.Path
+            && now.Volume is ITapeVolume moved
+            && place < moved.Parts.Count)
+        {
+            _active.SelectFile(moved.Parts[place].Path);
+        }
     }
 
     /// <summary>

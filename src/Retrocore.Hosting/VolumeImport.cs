@@ -150,7 +150,7 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             path,
             own == name ? Cased(name) : apple ? own : name,
             contents,
-            apple ? new(type, address) : new(),
+            apple ? new(type, address) : FilePreview.IsLevel1Tape(editor.Volume.FileSystem) ? new(Address: address) : new(),
             directory);
     }
 
@@ -173,7 +173,7 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         // A tape's names have no extensions, which a disk's need.
         if (from is ITapeVolume && editor.Volume is not ITapeVolume)
         {
-            name = from.Export(file.Path).Name;
+            name = HostFile.ParseName(from.Export(file.Path).Name).Name;
         }
 
         if (!editor.Volume.HasAppleTypes && file.Path.EndsWith($":{name}", StringComparison.Ordinal))
@@ -216,9 +216,9 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         }
 
         // Only a Level I tape has a file's address beside its contents and no types.
-        if (from.FileSystem == editor.Volume.FileSystem && from.FileSystem == "TRS-80 Level I tape")
+        if (FilePreview.IsLevel1Tape(from.FileSystem) && FilePreview.IsLevel1Tape(editor.Volume.FileSystem))
         {
-            address = (int?)file.Address;
+            (address, untyped) = ((int?)file.Address, false);
         }
 
         if (copy.Problem is not null) { _problems.Add(new(file.Path, copy.Problem, Copied: true)); }

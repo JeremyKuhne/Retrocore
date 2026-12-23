@@ -23,7 +23,7 @@ internal abstract class TapeFiles : ITapeVolume
     {
         _tape = tape;
         Recordings = recordings;
-        _files = new(fileSystem, "", space: null);
+        _files = new(fileSystem, "", space: null) { Listing = path => Stem(path).ToUpperInvariant() };
         foreach (TapeRecording recording in recordings)
         {
             _files.Add(recording.File, recording.Contents, recording.HostName);
@@ -86,7 +86,7 @@ internal abstract class TapeFiles : ITapeVolume
     public HostFile Export(string path) => _files.Export(path);
 
     /// <inheritdoc/>
-    public string Listed(string path) => _files.Find(path) < 0 ? Stem(path).ToUpperInvariant() : path;
+    public string Listed(string path) => _files.Listed(path);
 
     /// <inheritdoc/>
     public abstract string FitName(string name, int number = 1);
@@ -103,8 +103,57 @@ internal abstract class TapeFiles : ITapeVolume
         byte[] recording = Record(path, contents, options, there);
 
         // A new file goes after the last one, with whatever follows that.
-        return there is null ? [.. _tape, .. recording] : [.. _tape[..there.Start], .. recording, .. _tape[there.End..]];
+        List<byte[]> parts = Pieces();
+        if (there is null) { parts.Add(recording); }
+        else { parts[index] = recording; }
+        return Joined(parts);
     }
+
+    // Each file's part of the tape. The first one's has what is before it.
+    private List<byte[]> Pieces() => [.. Recordings.Select(recording => _tape[recording.Start..recording.End])];
+
+    // The tape with its parts in another order, or some in others' places, once it reads back as just those: a file that
+    // the tape ends in would take what follows it as its own, and so would one before a file with a short leader.
+    private byte[] Joined(List<byte[]> parts)
+    {
+        byte[] tape = [.. parts.SelectMany(part => part)];
+        return AreApart(tape, parts)
+            ? tape
+            : throw new IOException(
+                "The machine could not tell the tape's files apart then. One is cut short or has too short a leader to follow another, or "
+                    + "two files of data would run together.");
+    }
+
+    private bool AreApart(byte[] tape, List<byte[]> parts)
+    {
+        IReadOnlyList<TapeRecording> found = Reads(tape);
+        if (found.Count != parts.Count) { return false; }
+        int at = 0;
+        for (int index = 0; index < found.Count; at += parts[index++].Length)
+        {
+            // What a file has after it can be more of the next one's leader.
+            int start = found[index].Start;
+            bool isApart = start <= at
+                ? !tape.AsSpan(start, at - start).ContainsAnyExcept(tape[at])
+                : start - at <= ShortBy;
+
+            if (!isApart) { return false; }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///  Gets how many bytes of the leader after it a whole file can take for its own.
+    /// </summary>
+    protected virtual int ShortBy => 0;
+
+    /// <summary>
+    ///  Finds the files on a tape.
+    /// </summary>
+    /// <param name="tape">The image.</param>
+    /// <returns>The files, or an empty list for an image that is no such tape.</returns>
+    protected abstract IReadOnlyList<TapeRecording> Reads(byte[] tape);
 
     /// <summary>
     ///  Makes a file's part of the tape.
@@ -121,10 +170,12 @@ internal abstract class TapeFiles : ITapeVolume
     /// <inheritdoc/>
     public byte[] Delete(string path)
     {
-        TapeRecording recording = Recordings[_files.Require(path)];
-        return Recordings.Count == 1
-            ? throw new IOException("A tape image with no files does not say which machine it is for, so the last file is not deleted.")
-            : [.. _tape[..recording.Start], .. _tape[recording.End..]];
+        int index = _files.Require(path);
+        List<byte[]> parts = Pieces();
+        parts.RemoveAt(index);
+        return Reads([.. parts.SelectMany(part => part)]).Count == 0
+            ? throw new IOException("Nothing left on the tape would say which machine it is for, so its last program is not deleted.")
+            : Joined(parts);
     }
 
     /// <inheritdoc/>
@@ -158,14 +209,11 @@ internal abstract class TapeFiles : ITapeVolume
         int index = _files.Require(path);
         ArgumentOutOfRangeException.ThrowIfNegative(place);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(place, Recordings.Count);
-        List<TapeRecording> order = [.. Recordings];
-        order.RemoveAt(index);
-        order.Insert(place, Recordings[index]);
-        return
-        [
-            .. _tape[..Recordings[0].Start],
-            .. order.SelectMany(recording => _tape[recording.Start..recording.End])
-        ];
+        List<byte[]> parts = Pieces();
+        byte[] moved = parts[index];
+        parts.RemoveAt(index);
+        parts.Insert(place, moved);
+        return Joined(parts);
     }
 
     /// <inheritdoc/>

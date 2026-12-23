@@ -78,22 +78,28 @@ internal static class Trs80TapeReader
             recording = recording with { End = next?.Start ?? tape.Length };
 
             // Data is recorded a line at a time, each with a leader, which is one file.
-            if (recording.File.Type == Data)
+            if (recording.File.Type == Data && found.Count != 0 && found[^1].File.Type == Data)
             {
-                int start = found.Count != 0 && found[^1].File.Type == Data ? found[^1].Start : recording.Start;
-                if (start != recording.Start) { found.RemoveAt(found.Count - 1); }
-                byte[] data = tape[start..recording.End];
-                MediaFile file = recording.File with { Length = data.Length };
-                recording = recording with { Start = start, Contents = data, File = file };
+                found[^1] = found[^1] with { End = recording.End };
+            }
+            else
+            {
+                found.Add(recording);
             }
 
-            found.Add(recording);
             if (next is null) { break; }
             leader = next.Value;
         }
 
         // Zeros and an $A5 can be anything, unless a program follows them somewhere.
-        return found.TrueForAll(recording => recording.File.Type == Data) ? [] : found;
+        if (found.TrueForAll(recording => recording.File.Type == Data)) { return []; }
+        return [.. found.Select(recording => recording.File.Type == Data ? Whole(tape, recording) : recording)];
+    }
+
+    private static TapeRecording Whole(byte[] tape, TapeRecording data)
+    {
+        byte[] contents = tape[data.Start..data.End];
+        return data with { Contents = contents, File = data.File with { Length = contents.Length } };
     }
 
     // The next leader and its sync byte, from a place on.
@@ -129,9 +135,12 @@ internal static class Trs80TapeReader
         if (!isFast && Level1(rest) is { } block)
         {
             byte[] contents = tape[(at + 4)..(at + 4 + block.Length)];
+
+            // The copy's name keeps the address, as an Apple's binary file's does.
+            string copy = $"LEVEL1#06{block.Address:X4}";
             bool isBasic = block.Address == Level1Program;
             MediaFile file = new("LEVEL1", "LEVEL1", isBasic ? Basic : Memory, contents.Length, Address: block.Address);
-            return new(start, at + 4 + block.Length + 1, NameAt: null, file, contents, "LEVEL1");
+            return new(start, at + 4 + block.Length + 1, NameAt: null, file, contents, copy);
         }
 
         return new(start, at, NameAt: null, new("DATA", "DATA", Data), Contents: null, "DATA");
@@ -193,10 +202,12 @@ internal static class Trs80TapeReader
         List<(int Address, byte[] Bytes)> blocks = [];
         string? problem = null;
         int? entry = null;
-        while (entry is null)
+        bool isCut = false;
+        while (entry is null && !isCut)
         {
             if (at + 3 > tape.Length)
             {
+                isCut = true;
                 problem = "The tape ends before the program does.";
                 break;
             }
@@ -212,6 +223,7 @@ internal static class Trs80TapeReader
                 int count = tape[at] == 0 ? SystemTape.BlockSize : tape[at];
                 if (at + 3 + count + 1 > tape.Length)
                 {
+                    isCut = true;
                     problem = "The tape ends before the program does.";
                     break;
                 }
@@ -227,6 +239,18 @@ internal static class Trs80TapeReader
 
                 blocks.Add((address, bytes));
             }
+            else if (kind is 0 or FastLeader)
+            {
+                // The rest of a run, unless it is the next file's leader.
+                int run = at - 1;
+                while (at < tape.Length && tape[at] == kind) { at++; }
+                if (at < tape.Length && at - run >= LaterLeader && (kind, tape[at]) is (0, Sync) or (FastLeader, FastSync))
+                {
+                    at = run;
+                    problem ??= "The next file starts before the program ends.";
+                    break;
+                }
+            }
         }
 
         byte[]? contents = entry is { } begins && blocks.Count != 0 ? LoadModule.Write(blocks, begins) : null;
@@ -239,7 +263,7 @@ internal static class Trs80TapeReader
             ExecutionAddress: entry,
             Problem: problem ?? (contents is null ? "It loads nothing." : null));
 
-        return new(start, entry is null ? tape.Length : at, nameAt, file, contents, $"{name}.CMD");
+        return new(start, isCut ? tape.Length : at, nameAt, file, contents, $"{name}.CMD");
     }
 
     // A Level I block in RAM, whose bytes and the one after them sum to zero, or null.

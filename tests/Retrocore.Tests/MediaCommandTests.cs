@@ -87,15 +87,25 @@ public class MediaCommandTests
         Run(1, "order", Write("order.dsk", MediaVolumeTests.Dos()), "maze", "1").Should().Contain("no order");
         Run(0, "rm", tape, "one");
         File.ReadAllBytes(tape).Should().Equal(two);
-        Run(1, "rm", tape, "two").Should().Contain("last file");
+        Run(1, "rm", tape, "two").Should().Contain("last program");
 
         // A name is without its extension, and a Level II program's is one character.
         string list = Write("list.bas", "10 PRINT 1\n"u8.ToArray());
         Run(0, "put", tape, list, "--text").Should().Contain("to LIST.");
+        Run(1, "put", tape, list, "--text").Should().Contain("--overwrite");
+        Run(0, "put", tape, list, "--text", "--overwrite").Should().Contain("to LIST.");
+        Run(0, "ls", tape).Split("LIST").Should().HaveCount(2);
         Run(0, "ls", tape).Should().MatchRegex("BASIC .* LIST\n");
         tape = Write("system.cas", SystemTape.Write("GAME", 0x7000, [1, 2, 3], 0x7000));
         Run(0, "put", tape, list, "--text").Should().Contain("to L.");
         Run(0, "view", tape, "L").Should().Be("10 PRINT 1\n");
+
+        // A Level I file goes out and back with its address in its name.
+        byte[] level1 = [.. new byte[128], 0xA5, 0x50, 0x00, 0x50, 0x02, 1, 2, 0xFD];
+        tape = Write("level1.cas", level1);
+        Run(0, "get", tape, "LEVEL1", Folder("out")).Should().Contain("LEVEL1#065000");
+        Run(0, "put", tape, Path.Join(Folder("out"), "LEVEL1#065000"), "SECOND");
+        File.ReadAllBytes(tape).Should().Equal([.. level1, .. level1]);
     }
 
     /// <summary>

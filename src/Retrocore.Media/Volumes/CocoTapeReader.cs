@@ -58,12 +58,13 @@ internal static class CocoTapeReader
         return found;
     }
 
-    // The next name block that is whole.
+    // The next name block, whole or, after enough of a leader, with a byte that is wrong.
     private static CocoBlock? NextName(byte[] tape, int at)
     {
         while (Next(tape, at) is { } block)
         {
-            if (block is { Type: CocoTape.NameBlock, IsGood: true, Data.Length: HeaderLength })
+            if (block is { Type: CocoTape.NameBlock, Data.Length: HeaderLength }
+                && (block.IsGood || HasLeader(tape, block.Start)))
             {
                 return block;
             }
@@ -72,6 +73,12 @@ internal static class CocoTapeReader
         }
 
         return null;
+    }
+
+    private static bool HasLeader(byte[] tape, int at)
+    {
+        const int Least = 16;
+        return at >= Least && !tape.AsSpan(at - Least, Least).ContainsAnyExcept(CocoTape.Leader);
     }
 
     // The next block, from the $55 and sync byte before it on, or null when no whole one follows.
@@ -97,7 +104,7 @@ internal static class CocoTapeReader
     private static TapeRecording File(byte[] tape, int start, CocoBlock name)
     {
         List<byte> bytes = [];
-        string? problem = null;
+        string? problem = name.IsGood ? null : "Its name block has a bad checksum.";
         int at = name.End;
         while (true)
         {
@@ -125,7 +132,7 @@ internal static class CocoTapeReader
         byte[]? contents = (type, ascii) switch
         {
             (_, true) => [.. bytes],
-            _ when bytes.Count > 0xFFFF => null,
+            (CocoTape.MachineLanguage or CocoTape.Basic, _) when bytes.Count > 0xFFFF => null,
             (CocoTape.MachineLanguage, _) => Module(address, [.. bytes], entry),
             (CocoTape.Basic, _) => [0xFF, (byte)(bytes.Count >> 8), (byte)bytes.Count, .. bytes],
             _ => [.. bytes]

@@ -19,6 +19,7 @@ public abstract class Apple2Disk35Drive : IDiskDrive, IEjectingSlot
     private string _format = "";
     private int _generation = MountGenerations.Next();
     private bool _isEjectedByProgram;
+    private DeviceInfo _info;
 
     /// <summary>
     ///  Creates the drive.
@@ -28,10 +29,11 @@ public abstract class Apple2Disk35Drive : IDiskDrive, IEjectingSlot
     {
         Drive = drive;
         Id = $"disk35d{drive}";
-        Info = new()
+        _info = new()
         {
             Name = $"3.5 drive {drive}",
             Description = "Apple SuperDrive: 400K and 800K Apple disks, 720K and 1440K MFM disks",
+            FloppySize = FloppySize.Inch35,
             Controller = "Apple II 3.5 Disk Controller Card",
             Formats = [.. Disk35Disk.Extensions],
             SaveFormats = ["po", "2mg", "hdv", "img"],
@@ -53,7 +55,25 @@ public abstract class Apple2Disk35Drive : IDiskDrive, IEjectingSlot
     public DeviceKind Kind => DeviceKind.FloppyDrive;
 
     /// <inheritdoc/>
-    public DeviceInfo Info { get; }
+    /// <remarks>
+    ///  <para>
+    ///   Its short name has the slot its card is in now, as the card can be moved.
+    ///  </para>
+    /// </remarks>
+    public DeviceInfo Info
+    {
+        get
+        {
+            string shortName = $"S{Slot},D{Drive}";
+            if (_info.ShortName != shortName) { _info = _info with { ShortName = shortName }; }
+            return _info;
+        }
+    }
+
+    /// <summary>
+    ///  Gets the slot the drive's card is in, or 0 when it is out.
+    /// </summary>
+    private protected abstract int Slot { get; }
 
     /// <summary>
     ///  Gets the disk in the drive, or null when it is empty.

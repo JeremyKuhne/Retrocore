@@ -133,7 +133,9 @@ public sealed class CocoDiskController : CocoDiskPak
     private static DeviceInfo Info(int drive) => new()
     {
         Name = $"Drive {drive}",
+        ShortName = $"{drive}",
         Description = "5¼-inch floppy drive",
+        FloppySize = FloppySize.Inch525,
         Controller = "WD1793 in the disk controller cartridge",
         Formats = ["dsk", "jvc", "vdk", "dmk"],
         SaveFormats = ["dsk", "jvc", "vdk", "dmk"],

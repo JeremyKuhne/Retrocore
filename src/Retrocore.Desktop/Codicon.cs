@@ -59,7 +59,6 @@ internal static class Codicon
         ["play"] = '\uEB2C',
         ["plug"] = '\uEB2D',
         ["record"] = '\uEBA7',
-        ["record-keys"] = '\uEA65',
         ["redo"] = '\uEBB0',
         ["refresh"] = '\uEB37',
         ["screen-full"] = '\uEB4C',
@@ -83,12 +82,30 @@ internal static class Codicon
     // the extension's eject-light.svg and eject-dark.svg have the same path.
     private const string EjectPath = "M8,2.5 L13.5,9 H2.5 Z M2.5,11 H13.5 V13 H2.5 Z";
 
+    // Nor has it a floppy disk, but for Save, or a cassette, so these are drawn as its outlines are, one pixel wide on
+    // the same grid: each disk with its label up and the end that goes in the drive down.
+    private static readonly Dictionary<string, string> s_outlines = new()
+    {
+        // The jacket with its write-enable notch, the hub, and the head slot.
+        ["floppy-525"] = "M2.5,1.5 H13.5 A1,1 0 0 1 14.5,2.5 V4.5 H13.5 V6.5 H14.5 V13.5 A1,1 0 0 1 13.5,14.5 H2.5 "
+            + "A1,1 0 0 1 1.5,13.5 V2.5 A1,1 0 0 1 2.5,1.5 Z M6,7.5 A2,2 0 1 0 10,7.5 A2,2 0 1 0 6,7.5 Z M8,11.3 V12.8",
+
+        // The shell with its cut corner, the label, and the shutter with its window.
+        ["floppy-35"] = "M2.5,1.5 H13.5 A1,1 0 0 1 14.5,2.5 V13.5 A1,1 0 0 1 13.5,14.5 H3.5 L1.5,12.5 V2.5 A1,1 0 0 1 2.5,1.5 Z "
+            + "M3.5,1.5 V7.5 H12.5 V1.5 M4.5,14.5 V10.5 H11.5 V14.5 M6.5,12 V13",
+
+        // The shell, the two hubs, and the raised part over the heads.
+        ["cassette"] = "M2.5,3.5 H13.5 A1,1 0 0 1 14.5,4.5 V11.5 A1,1 0 0 1 13.5,12.5 H2.5 A1,1 0 0 1 1.5,11.5 V4.5 A1,1 0 0 1 2.5,3.5 Z "
+            + "M4,7 A1.25,1.25 0 1 0 6.5,7 A1.25,1.25 0 1 0 4,7 Z M9.5,7 A1.25,1.25 0 1 0 12,7 A1.25,1.25 0 1 0 9.5,7 Z "
+            + "M4.5,12.5 L5.5,10.5 H10.5 L11.5,12.5",
+    };
+
     /// <summary>
     ///  Gets whether there is an icon of a name.
     /// </summary>
     /// <param name="name">The icon's name, such as <c>save</c>.</param>
     /// <returns>True when <see cref="Create"/> draws it.</returns>
-    internal static bool Has(string name) => name == "eject" || s_glyphs.ContainsKey(name);
+    internal static bool Has(string name) => name == "eject" || s_outlines.ContainsKey(name) || s_glyphs.ContainsKey(name);
 
     /// <summary>
     ///  Creates an icon, coloured from the theme or with a colour of its own.
@@ -115,6 +132,28 @@ internal static class Codicon
             return eject.Themed(Shape.FillProperty, colour);
         }
 
+        if (s_outlines.TryGetValue(name, out string? outline))
+        {
+            Path drawn = new()
+            {
+                Data = StreamGeometry.Parse(outline),
+                StrokeThickness = 1,
+                StrokeJoin = PenLineJoin.Round,
+                StrokeLineCap = PenLineCap.Round,
+                Width = size,
+                Height = size,
+                Stretch = Stretch.None,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                RenderTransformOrigin = RelativePoint.TopLeft,
+                RenderTransform = size == 16 ? null : new ScaleTransform(size / 16, size / 16),
+                IsHitTestVisible = false,
+                Tag = name,
+            };
+
+            return drawn.Themed(Shape.StrokeProperty, colour);
+        }
+
         return new TextBlock
         {
             Text = s_glyphs.TryGetValue(name, out char glyph) ? glyph.ToString() : "",
@@ -139,7 +178,8 @@ internal static class Codicon
     {
         if (icon is Path path)
         {
-            path.Themed(Shape.FillProperty, colour);
+            // Only the outlines are tagged.
+            path.Themed(path.Tag is null ? Shape.FillProperty : Shape.StrokeProperty, colour);
         }
         else
         {

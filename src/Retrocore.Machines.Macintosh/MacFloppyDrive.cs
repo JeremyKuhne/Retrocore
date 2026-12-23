@@ -44,8 +44,9 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
     /// <param name="drive">Its mechanism.</param>
     /// <param name="id">Its identifier.</param>
     /// <param name="name">Its name.</param>
+    /// <param name="shortName">Its number.</param>
     /// <param name="description">What it is.</param>
-    internal MacFloppyDrive(MacDrives drives, SonyDrive drive, string id, string name, string description)
+    internal MacFloppyDrive(MacDrives drives, SonyDrive drive, string id, string name, string shortName, string description)
     {
         _drives = drives;
         Drive = drive;
@@ -53,7 +54,9 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
         Info = new()
         {
             Name = name,
+            ShortName = shortName,
             Description = description,
+            FloppySize = FloppySize.Inch35,
             Controller = "IWM on the logic board",
             Formats = s_formats,
             SaveFormats = s_formats,

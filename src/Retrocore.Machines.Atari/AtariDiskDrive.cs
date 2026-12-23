@@ -36,7 +36,9 @@ public abstract class AtariDiskDrive : IDiskDrive, IMediumSlot
         Info = new()
         {
             Name = $"D{number}:",
+            ShortName = $"D{number}:",
             Description = "5¼-inch single-sided floppy drive",
+            FloppySize = FloppySize.Inch525,
             Controller = controller,
             // A binary load file (.xex) goes in on a disk that boots it.
             Formats = ["atr", "xfd", "xex"],

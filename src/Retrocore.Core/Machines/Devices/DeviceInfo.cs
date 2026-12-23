@@ -15,6 +15,12 @@ public sealed record DeviceInfo
     public required string Name { get; init; }
 
     /// <summary>
+    ///  Gets the few characters the machine's commands name the device by, such as <c>S6,D1</c>, <c>D1:</c> or
+    ///  <c>8</c>, or its number where they don't; <see langword="null"/> when it is the only one of its kind and has none.
+    /// </summary>
+    public string? ShortName { get; init; }
+
+    /// <summary>
     ///  Gets what the device is, such as <c>5¼-inch single-sided floppy drive</c>.
     /// </summary>
     public required string Description { get; init; }
@@ -23,6 +29,11 @@ public sealed record DeviceInfo
     ///  Gets what drives the device, such as <c>FD1771 in the Expansion Interface</c>.
     /// </summary>
     public required string Controller { get; init; }
+
+    /// <summary>
+    ///  Gets the size of floppy disk the device takes, or <see cref="FloppySize.None"/> when it takes none.
+    /// </summary>
+    public FloppySize FloppySize { get; init; }
 
     /// <summary>
     ///  Gets the image file extensions the host can insert, without dots, such as <c>jv1</c> and <c>jv3</c>.

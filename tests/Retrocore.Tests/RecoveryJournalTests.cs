@@ -1537,7 +1537,7 @@ public sealed class RecoveryJournalTests
     {
         DiskIIController controller = card ?? new();
         controller.SetFirmware(new DiskIIFirmware(new byte[256], new byte[256]));
-        Apple2FloppyDrive floppy = new(controller, drive: 1, "disk1", "Drive 1", "drive", "controller");
+        Apple2FloppyDrive floppy = new(controller, drive: 1, "disk1", "Drive 1", "D1", "drive", "controller");
         byte[] bytes = File.ReadAllBytes(path);
         LoadedDisk loaded = DiskIIImage.Load(bytes, ".dsk", writable: true);
         MediaActions.Register(loaded.Disk, path, loaded.Codec, bytes);

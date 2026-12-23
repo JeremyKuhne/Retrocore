@@ -110,6 +110,7 @@ user, so `dotnet tool restore` finds it in a repository that pins a version the 
 outside VS Code, with the same collapsible Machine, Drives, and Display & Sound views over the emulated screen. Its
 **Open a Disk or Game** starts a disk, tape, cartridge or program in the machine it is for, as does dropping the file on
 the window; with a machine running, it asks whether to insert the file in one of that machine's drives instead.
+The machine's floppy and tape drives are icons in the activity bar: click one to insert an image, or drop an image on it.
 **Start Machine** starts a machine as it is or with a file of the machine's formats. To run it:
 
 ```powershell

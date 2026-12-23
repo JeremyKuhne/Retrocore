@@ -199,7 +199,7 @@ public class MediaLocationTests
     {
         DiskIIController controller = new();
         controller.SetFirmware(new(new byte[256], new byte[256]));
-        Apple2FloppyDrive drive = new(controller, drive: 1, "disk1", "Drive 1", "drive", "controller");
+        Apple2FloppyDrive drive = new(controller, drive: 1, "disk1", "Drive 1", "D1", "drive", "controller");
         MediaActions.ImageOf(drive).Should().BeNull("the drive is empty");
 
         drive.Insert(SectorDiskConverter.Convert(MediaVolumeTests.Dos(), proDosOrder: false), "games.dsk", "DSK");

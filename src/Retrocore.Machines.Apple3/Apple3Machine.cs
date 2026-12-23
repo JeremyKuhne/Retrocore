@@ -129,10 +129,10 @@ public sealed class Apple3Machine
         Video = new(Bus, plus);
         Drives =
         [
-            new(Bus.Disk, 1, "disk1", "Built-in drive (.D1)", "Built-in 5¼-inch floppy drive", Controller),
-            new(Bus.Disk, 2, "disk2", "External drive 1 (.D2)", "Disk III 5¼-inch floppy drive", Controller),
-            new(Bus.Disk, 3, "disk3", "External drive 2 (.D3)", "Disk III 5¼-inch floppy drive", Controller),
-            new(Bus.Disk, 4, "disk4", "External drive 3 (.D4)", "Disk III 5¼-inch floppy drive", Controller)
+            new(Bus.Disk, 1, "disk1", "Built-in drive (.D1)", ".D1", "Built-in 5¼-inch floppy drive", Controller),
+            new(Bus.Disk, 2, "disk2", "External drive 1 (.D2)", ".D2", "Disk III 5¼-inch floppy drive", Controller),
+            new(Bus.Disk, 3, "disk3", "External drive 2 (.D3)", ".D3", "Disk III 5¼-inch floppy drive", Controller),
+            new(Bus.Disk, 4, "disk4", "External drive 3 (.D4)", ".D4", "Disk III 5¼-inch floppy drive", Controller)
         ];
 
         Processor = new(Bus, ProcessorVariant.Mos6502);

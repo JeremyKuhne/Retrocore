@@ -239,9 +239,9 @@ format. `media new` alone lists the kinds:
   tracks; on Apple Pascal the `SYSTEM.` files; for ProDOS `PRODOS` and `BASIC.SYSTEM`, or the first other `.SYSTEM` file
   of type `SYS`; and for SOS its kernel, interpreter and driver files. Retrocore has no system of its own to give. LDOS,
   TRSDOS 6 and LS-DOS disks that start their machine are made with the system's own `BACKUP`, Disk BASIC is in the
-  Color Computer's ROM and TOS in the Atari ST's, and an Alto's operating system is installed for its own pack, so another that starts is a copy
-  of the pack. A disk with a damaged sector, or in a format that is only read, such as Teledisk or A2R, is
-  refused.
+  Color Computer's ROM and TOS in the Atari ST's, and an Alto's operating system is installed for its own pack, so
+  another that starts is a copy of the pack. A disk with a damaged sector, or in a format that is only read, such as
+  Teledisk or A2R, is refused.
 - `new` replaces a file only with `--overwrite`, and keeps it as the [backup](Devices.md#saving).
 
 ## Another format

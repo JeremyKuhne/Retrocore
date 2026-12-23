@@ -24,9 +24,13 @@ internal static class FatVolumes
     /// <returns>The reading, or null when it holds no such volume.</returns>
     internal static MediaReading? Sectors(byte[] image)
     {
-        if (StGeometry.Find(image) is { } geometry)
+        StGeometry? found = StGeometry.Find(image);
+        if (found is { } geometry)
         {
-            return Floppy(geometry.Read(image), Make) is { } floppy ? new(StDiskFormat.Name, [floppy], []) : null;
+            if (Floppy(geometry.Read(image), Make) is { } floppy)
+            {
+                return new(StDiskFormat.Name, [floppy], []);
+            }
 
             byte[] Make(Action<FloppyDisk> change)
             {
@@ -36,9 +40,15 @@ internal static class FatVolumes
             }
         }
 
+        // A small hard disk can have a floppy's length.
         List<string> notes = [];
         if (AhdiPartitions.Read(image, notes) is not { } partitions)
         {
+            if (found is not null)
+            {
+                return null;
+            }
+
             return FatVolume.Read(image, FatMedium.Other) is { } whole ? new("Sectors", [whole], []) : null;
         }
 

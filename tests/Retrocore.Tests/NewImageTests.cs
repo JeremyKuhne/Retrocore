@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
 using Retrocore.Machines.Altair;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple3;
@@ -77,16 +78,25 @@ public sealed class NewImageTests
     /// <param name="cluster">The bytes in a cluster, two sectors.</param>
     [TestMethod]
     [DataRow(1024, 1, 1024)]
+    [DataRow(1440, 1, 1024)]
+    [DataRow(1548, 1, 1024)]
     [DataRow(16 * 1024, 1, 1024)]
     [DataRow(20 * 1024, 2, 1024)]
     [DataRow(64 * 1024, 4, 1024)]
     [DataRow((64 * 1024) + 1, 4, 2048)]
+    [DataRow(102398, 4, 2048)]
     [DataRow(200 * 1024, 4, 4096)]
     [DataRow(256 * 1024, 4, 4096)]
     public void AtariHardDisksHavePartitions(int kilobytes, int partitions, int cluster)
     {
         byte[] image = NewImage.Create(Kind("atarist-hd"), ".img", kilobytes: kilobytes);
         image.Length.Should().Be(kilobytes * 1024);
+
+        // TOS would run a root sector whose words add up to $1234, as 102,398K's would without its serial number.
+        int sum = 0;
+        for (int at = 0; at < 512; at += 2) { sum += BinaryPrimitives.ReadUInt16BigEndian(image.AsSpan(at)); }
+        (sum & 0xFFFF).Should().NotBe(0x1234);
+
         MediaReading reading = MediaRecognizer.Read(image, ".img").Single();
         reading.Notes.Should().BeEmpty();
         reading.Volumes.Should().HaveCount(partitions);

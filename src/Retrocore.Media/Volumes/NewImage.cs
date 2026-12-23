@@ -54,7 +54,7 @@ public static class NewImage
         new("atarist", "Atari ST (720K)", s_atariSt, Boots: false),
         new("atarist-360", "Atari ST (360K)", s_atariSt, Boots: false),
         new("atarist-1440", "Atari Mega STE (1440K)", s_atariSt, Boots: false),
-        new("atarist-hd", "Atari ST hard disk", [".img"], Kilobytes: (1024, 256 * 1024, HardDiskKilobytes), Boots: false)
+        new("atarist-hd", "Atari ST (hard)", [".img"], Kilobytes: (1024, 256 * 1024, HardDiskKilobytes), Boots: false)
     ];
 
     /// <summary>

@@ -110,6 +110,7 @@ internal static class FatFormatter
             Seal(volume);
         }
 
+        Seal(image);
         return image;
     }
 
@@ -141,7 +142,7 @@ internal static class FatFormatter
         }
     }
 
-    // Gives a boot sector a serial number that doesn't make TOS run it.
+    // Gives a boot sector a serial number that doesn't make TOS run it. A root sector uses none of these bytes.
     private static void Seal(Span<byte> sector)
     {
         do

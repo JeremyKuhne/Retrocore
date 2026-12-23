@@ -539,8 +539,9 @@ internal sealed class ScreenView : Control
     // The mice of the Lisa, the Macintosh, the Alto, the Apple IIgs and the Atari ST move by steps, not to a place: the
     // pointer's movement over the picture, or anywhere while the button is down, becomes steps, each about one and a
     // half of the Lisa's dots across and one down, as the Office System moves its pointer (see LisaMouse), and a dot of
-    // the picture each way on the others. The ST's target counts its mouse's steps from those dots itself. The machine draws its own pointer, so the window's is hidden over the picture; the two can drift
-    // apart where the machine's stops at the screen's edge.
+    // the picture each way on the others. The ST's target counts its mouse's steps from those dots itself. The machine
+    // draws its own pointer, so the window's is hidden over the picture; the two can drift apart where the machine's
+    // stops at the screen's edge.
     private bool StepMouse(PointerEventArgs e, WriteableBitmap bitmap, bool? pressed, int button)
     {
         double dotsPerStepAcross = _host.KeyMapName == "lisa" ? LisaDotsPerStepAcross : 1;

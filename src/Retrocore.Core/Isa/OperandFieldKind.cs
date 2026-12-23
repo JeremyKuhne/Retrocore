@@ -159,5 +159,17 @@ public enum OperandFieldKind : byte
     ///  The same operand as <see cref="BitLoad"/> with the postbyte's two bit numbers exchanged, for
     ///  <c>STBT</c>, which changes memory.
     /// </summary>
-    BitStore
+    BitStore,
+
+    /// <summary>
+    ///  A bit number, 0-7, held in bits 5-7 of the last opcode byte, as the MELPS 740's <c>SEB</c> and <c>BBS</c>
+    ///  hold it; it takes no operand byte.
+    /// </summary>
+    HighBitNumber,
+
+    /// <summary>
+    ///  The low byte of an address in the last page of the instruction's 8 KB, as in the MELPS 740's
+    ///  <c>JSR \label</c>.
+    /// </summary>
+    SpecialPage
 }

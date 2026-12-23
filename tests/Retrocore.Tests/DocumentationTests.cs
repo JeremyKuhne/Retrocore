@@ -727,6 +727,7 @@ public class DocumentationTests
                 (Retrocore.Cpu.Z80.Z80Isa.Description, ["X", "Y"]),
                 (Retrocore.Cpu.M6809.M6809Isa.Description, []),
                 (Retrocore.Cpu.M6809.HD6309Isa.Description, []),
+                (Retrocore.Cpu.M740.M740Isa.Description, []),
                 (Retrocore.Cpu.I8080.I8080Isa.Description, ["K", "V"])])
         {
             foreach (Retrocore.Isa.IsaFlag flag in description.Flags.Where(flag => !undocumented.Contains(flag.Name)))

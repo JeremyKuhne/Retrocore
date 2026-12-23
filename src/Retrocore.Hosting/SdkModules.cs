@@ -615,6 +615,20 @@ internal static class SdkModules
         AssembleSystem(path, origin: 0, model.IsIIe() ? CharacterGeneratorSize : BoardCharacterGeneratorSize, model);
 
     /// <summary>
+    ///  Assembles the Apple IIgs's character generator, byte-identical to its 344S0047.
+    /// </summary>
+    /// <param name="path">The <c>CharacterGenerator.asm</c> source.</param>
+    /// <returns>The assembly: 16 KiB, 2 KiB for each language.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleApple2gsCharacterGenerator(string path) =>
+        AssembleSystem(
+            path,
+            origin: 0,
+            Apple2gsVideo.CharacterRomSize,
+            Apple2Model.IIeEnhanced,
+            symbols: new Dictionary<string, long> { ["IIGS"] = 1 });
+
+    /// <summary>
     ///  Gets the internal firmware source for a model; the Enhanced IIe rewrote nearly all of it.
     /// </summary>
     /// <param name="model">The model.</param>
@@ -913,6 +927,27 @@ internal static class SdkModules
         version == Apple2gsRomVersion.Rom03
             ? AssembleApple2gsRom(path, version, origin: 0xD6B2, size: 0x52D)
             : AssembleApple2gsRom(path, version, origin: 0x8000, size: 0x6BB);
+
+    /// <summary>
+    ///  Gets the root of the source of the Apple IIgs's keyboard microcontroller.
+    /// </summary>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>The path of <c>Apple2gsMicrocontroller.asm</c>.</returns>
+    internal static string Apple2gsMicrocontrollerPath(string? directory = null) =>
+        Path.Join(directory ?? RomDirectory, "System", "Apple2gsMicrocontroller.asm");
+
+    /// <summary>
+    ///  Assembles the firmware of the Apple IIgs's keyboard microcontroller, byte-identical to the 3 KB of the 341S0345
+    ///  or the 4 KB of ROM 03's 341S0632-2.
+    /// </summary>
+    /// <param name="path">The <c>Apple2gsMicrocontroller.asm</c> source.</param>
+    /// <param name="version">The machine's ROM, given to the source as <c>ROM_VERSION</c>.</param>
+    /// <returns>The assembly, at the microcontroller's own addresses.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, as it does for ROM 00.</exception>
+    internal static AssemblyResult AssembleApple2gsMicrocontroller(string path, Apple2gsRomVersion version) =>
+        version == Apple2gsRomVersion.Rom03
+            ? AssembleApple2gsRom(path, version, origin: 0xF000, size: 0x1000)
+            : AssembleApple2gsRom(path, version, origin: 0x1400, size: 0xC00);
 
     /// <summary>
     ///  Gets the root of the source of the Apple IIgs's ROM pages of slots 4 to 7.

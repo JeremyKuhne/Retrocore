@@ -75,7 +75,7 @@ public class Apple2gsAdbTests
         ReadOnlySpan<byte> program = [0x4C, 0x00, 0xFF];
         program.CopyTo(rom.AsSpan(rom.Length - 0x100));
         rom[^3] = 0xFF;
-        Apple2gsMachine machine = new(version, rom, adbFirmware: Apple2gsRoms.LoadAdbFirmwareOrSkip(version));
+        Apple2gsMachine machine = new(version, rom, adbFirmware: Apple2gsRoms.LoadAdbFirmware(version));
         machine.Run(seconds: 3);
         for (int code = 0; code < 0x80; code++) { ((IKeyboard)machine).Type(code).Should().BeTrue(); }
 

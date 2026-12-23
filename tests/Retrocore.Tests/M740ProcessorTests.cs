@@ -37,6 +37,13 @@ public class M740ProcessorTests
         26.4.46525.2.575
         """.ReplaceLineEndings("");
 
+    /// <summary>
+    ///  Gets an opcode's cycles in Appendix 2, with T clear and a branch not taken, or null for no instruction.
+    /// </summary>
+    /// <param name="opcode">The opcode.</param>
+    /// <returns>The cycles.</returns>
+    internal static int? CyclesOf(int opcode) => s_cycles[opcode] == '.' ? null : s_cycles[opcode] - '0';
+
     private static M740Processor<M740TestBus> Create(string code, byte status = 0)
     {
         M740TestBus bus = new();

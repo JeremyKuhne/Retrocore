@@ -128,7 +128,9 @@ from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is na
 Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
 `roms: sdk`) builds every chip from its source, with the printer and all its drives;
-the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs needs MAME's sets ([its guide](../docs/AppleIIgs.md)); a [project](#projects) targets it as `apple2gs` or `apple2gs-rom03`, in the `bare` environment. The Xerox Alto II needs no dumps: its microcode is built from
+the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs runs ROM 01 or 03 from
+the SDK's source too, with its keyboard microcontroller and character generator, when neither `romDirectory` nor
+`RETROCORE_IIGS_ROMS` is set and the cache has no dumps; ROM 00 needs its set ([its guide](../docs/AppleIIgs.md)). A [project](#projects) targets it as `apple2gs` or `apple2gs-rom03`, in the `bare` environment. The Xerox Alto II needs no dumps: its microcode is built from
 the SDK's source, ROM1's Mesa emulator included, and so is the Alto I's (`model: alto1`), which has its own ROM, 64K words
 of memory and only the 1K ROM. `controlStore` picks the Alto II's, `2kRom` (the default), `1kRom`, which a few programs such as Othello need, or `3kRam`. It has two Diablo Model 31 drives, or one Model 44 (`diabloModel`, which follows the packs), and boots the pack in the
 first (Save writes a pack back to its image); New makes blank packs, for CopyDisk or Install to write. It steps its
@@ -357,8 +359,8 @@ warning.
 - From a `.cpu Z80` line to the next `.cpu` of another CPU, the Z80's mnemonics
   (including `SLL`), its registers anywhere in an operand (`AF'` included) and
   the condition after a jump, call or return.
-- From a `.cpu M6800`, `.cpu M6801`, `.cpu HD6301`, `.cpu M6809` or `.cpu HD6309` line to the next
-  `.cpu`, the selected CPU's mnemonics and registers.
+- From a `.cpu M6800`, `.cpu M6801`, `.cpu HD6301`, `.cpu M6809`, `.cpu HD6309` or `.cpu M50740` line
+  to the next `.cpu`, the selected CPU's mnemonics and registers.
 - From a `.cpu I8080` or `.cpu I8085` line to the next `.cpu` of another CPU,
   Intel's mnemonics and registers, `M` and `PSW` included.
 - Instructions only at the start of a statement or after its label. A label
@@ -512,7 +514,7 @@ The native dialect, Retrocore's own, is specified in
 - Labels end with a colon, constants are `Name = value`, and data is `.byte`, `.word`, `.res` and the like.
 - Expressions use `$hex`, `%binary` and `'c'` with C's operator precedence, and `*` is the current address.
 - `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `M6800`, `M6801`, `HD6301`, `M6809`,
-  `HD6309`, `M68000`, `TMS9900`, `GPL`, `I8080`, `I8085` or `W65C816`; one source may switch between families. W65C816 has
+  `HD6309`, `M50740`, `M68000`, `TMS9900`, `GPL`, `I8080`, `I8085` or `W65C816`; one source may switch between families. W65C816 has
   [assembly with explicit immediate widths and disassembly](../docs/NativeAssembly.md#w65c816-tooling) and mnemonic
   completions; an Apple IIgs launch runs it, and a project targets it as `w65c816`. For standalone editor analysis of code above `$FFFF`, give it a section at
   the desired address.

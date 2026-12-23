@@ -18,17 +18,6 @@ internal sealed partial class Apple2gsDebugTarget
     private const double StartupSeconds = 30;
     private const double StartupLookSeconds = 0.1;
 
-    // The ROM bank that bank $00 shows at $C100-$CFFF, but for cards' ROMs, and $D000-$FFFF.
-    private const int FirmwareBank = 0xFF_0000;
-
-    // The ROM bank with the rest of the Toolbox.
-    private const int ToolboxBank = 0xFE_0000;
-
-    // The bank that has ROM 03's tool sets of ROM 01's bank $FF.
-    private const int Rom03ToolBank = 0xFC_0000;
-
-    // The bank that has ROM 03's AppleTalk code.
-    private const int Rom03AppleTalkBank = 0xFD_0000;
     private const string NoStartupDevice = "startup device";
 
     private readonly AppleSoftInterpreter _appleSoft;
@@ -48,56 +37,19 @@ internal sealed partial class Apple2gsDebugTarget
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        AddInBothBanks(SdkModules.Apple2gsMonitorPath(directory), SdkModules.AssembleApple2gsMonitor);
-        AddInBothBanks(SdkModules.Apple2gsFirmwarePath(directory), SdkModules.AssembleApple2gsFirmware);
-
-        if (_version is Apple2gsRomVersion.Rom01 or Apple2gsRomVersion.Rom03)
+        foreach (Apple2gsRomSource source in Apple2gsRomSource.For(_version, directory))
         {
-            int toolBank = _version == Apple2gsRomVersion.Rom03 ? Rom03ToolBank : FirmwareBank;
-            AddInBothBanks(SdkModules.Apple2gsSerialPath(directory), SdkModules.AssembleApple2gsSerial);
-            AddInBothBanks(SdkModules.Apple2gsSlotsPath(directory), SdkModules.AssembleApple2gsSlots);
-            AddInFirmwareBank(SdkModules.Apple2gsDisk35Path(directory), SdkModules.AssembleApple2gsDisk35);
-            AddInFirmwareBank(SdkModules.Apple2gsSmartPortPath(directory), SdkModules.AssembleApple2gsSmartPort);
-            AddInFirmwareBank(SdkModules.Apple2gsSelfTestPath(directory), SdkModules.AssembleApple2gsSelfTest);
-            AddInFirmwareBank(SdkModules.Apple2gsMemoryPath(directory), SdkModules.AssembleApple2gsMemory, toolBank);
-            AddInFirmwareBank(
-                SdkModules.Apple2gsAppleTalkPath(directory),
-                SdkModules.AssembleApple2gsAppleTalk,
-                _version == Apple2gsRomVersion.Rom03 ? Rom03AppleTalkBank : FirmwareBank);
-
-            AddInFirmwareBank(SdkModules.Apple2gsSoundPath(directory), SdkModules.AssembleApple2gsSound, toolBank);
-            AddInFirmwareBank(SdkModules.Apple2gsAdbPath(directory), SdkModules.AssembleApple2gsAdb, toolBank);
-            AddInFirmwareBank(SdkModules.Apple2gsFunctionsPath(directory), SdkModules.AssembleApple2gsFunctions);
-            AddInFirmwareBank(SdkModules.Apple2gsToolboxPath(directory), SdkModules.AssembleApple2gsToolbox, ToolboxBank);
-        }
-
-        if (_version == Apple2gsRomVersion.Rom03)
-        {
-            foreach (Apple2gsToolSetSource toolSet in Apple2gsToolSetSource.All)
-            {
-                AddInFirmwareBank(toolSet.SourcePath(directory), toolSet.Assemble, toolSet.Bank);
-            }
+            if (!File.Exists(source.Path)) { continue; }
+            AssemblyResult result = _roms?.Assembly(source.Path) ?? source.Assemble(source.Path, _version);
+            if (source.RunsInBank0) { debug.Add(new SourceMapModule(result, Apple2gsMemoryArea.Rom)); }
+            debug.Add(new SourceMapModule(result, Apple2gsMemoryArea.Rom, relocation: source.Bank));
         }
 
         string path = SdkModules.AppleSoftPath(directory);
         if (!File.Exists(path)) { return; }
-        AssemblyResult basic = SdkModules.AssembleApple2gsAppleSoft(path);
+        AssemblyResult basic = _roms?.Assembly(path) ?? SdkModules.AssembleApple2gsAppleSoft(path);
         debug.Add(new SourceMapModule(basic, Apple2gsMemoryArea.Rom, collapseSingleStatementMacros: true));
         _appleSoft.SetSource(basic.SymbolsWithHistoricalNames);
-
-        void AddInBothBanks(string source, Func<string, Apple2gsRomVersion, AssemblyResult> assemble)
-        {
-            if (!File.Exists(source)) { return; }
-            AssemblyResult result = assemble(source, _version);
-            debug.Add(new SourceMapModule(result, Apple2gsMemoryArea.Rom));
-            debug.Add(new SourceMapModule(result, Apple2gsMemoryArea.Rom, relocation: FirmwareBank));
-        }
-
-        void AddInFirmwareBank(string source, Func<string, Apple2gsRomVersion, AssemblyResult> assemble, int bank = FirmwareBank)
-        {
-            if (!File.Exists(source)) { return; }
-            debug.Add(new SourceMapModule(assemble(source, _version), Apple2gsMemoryArea.Rom, relocation: bank));
-        }
     }
 
     /// <inheritdoc/>

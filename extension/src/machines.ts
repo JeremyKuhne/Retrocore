@@ -2108,8 +2108,8 @@ export const machines: readonly Machine[] = [
         choices: [kayproSound]
     },
     // The Apple IIgs runs MAME's dumps of its ROMs and its keyboard microcontroller's firmware, from romDirectory (or
-    // RETROCORE_IIGS_ROMS, or the cache's apple2gs-roms/extract); the SDK builds only their AppleSoft. A disk goes in the disk
-    // port's first drive of its size, and a larger ProDOS volume in the Retrocore Block Controller in slot 7.
+    // RETROCORE_IIGS_ROMS, or the cache's apple2gs-roms/extract), or the SDK's build of them. A disk goes in the disk port's
+    // first drive of its size, and a larger ProDOS volume in the Retrocore Block Controller in slot 7.
     {
         id: "apple2gs",
         label: "Apple IIgs (ROM 01)",

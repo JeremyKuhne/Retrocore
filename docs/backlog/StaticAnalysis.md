@@ -19,7 +19,7 @@ operand is told apart from an instruction boundary. A caller can pin ranges as c
 jump, branch, vector, indirect jump, read, write and read-write.
 
 What it knows of each CPU comes from the instruction-set descriptions (`OpcodeTables.txt`, `Z80Isa.txt`,
-`M6809Isa.txt`, `HD6309Isa.txt`, `I8080Isa.txt`): the `flow` lines (`InstructionFlow`), the `access` lines
+`M6809Isa.txt`, `HD6309Isa.txt`, `M740Isa.txt`, `I8080Isa.txt`): the `flow` lines (`InstructionFlow`), the `access` lines
 (`MemoryAccess`), the vectors, the flags by word, and quirks such as `indirect-page-wrap Mos6502`. Every description also says which
 registers and flags each instruction reads and writes (the [effects lines](#register-and-flag-effects)).
 
@@ -227,7 +227,8 @@ The groundwork for items 4 and 5: each instruction's register and flag effects, 
 description, checked against execution. Done for the 6502 family (`OpcodeTables.txt`: the NMOS 6502 with its
 undocumented opcodes, the WDC and Rockwell 65C02s, and the 65SC02 subset), the Z80 (`Z80Isa.txt`), the MC6809
 (`M6809Isa.txt`), and the 8080 and 8085 (`I8080Isa.txt`), their undocumented opcodes included; and, since 2026-12-21,
-the HD6309 (`HD6309Isa.txt`), except for a division by zero, which traps.
+the HD6309 (`HD6309Isa.txt`), except for a division by zero, which traps; and, since 2026-12-23, the MELPS 740
+(`M740Isa.txt`, `M740AssemblerTests`).
 
 ### The format
 

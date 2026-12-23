@@ -249,14 +249,8 @@ public sealed class Apple2gsCardTests
     [DataRow("rom03", Apple2gsRomVersion.Rom03)]
     public void TheFirmwareGivesACardItsSlot(string model, Apple2gsRomVersion version)
     {
-        _ = Apple2gsRoms.LoadOrSkip(version);
-        JsonObject args = new()
-        {
-            ["romDirectory"] = Apple2gsRoms.Directory,
-            ["controllers"] = false,
-            ["model"] = model,
-            ["mockingboard"] = true
-        };
+        JsonObject args = new() { ["controllers"] = false, ["model"] = model, ["mockingboard"] = true };
+        Apple2gsRoms.GiveOrSkip(args, version);
 
         using Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args);
         MegaII megaII = target.Machine.Bus.MegaII;
@@ -295,7 +289,6 @@ public sealed class Apple2gsCardTests
     [TestMethod]
     public void SavedCardsAreInBeforeAProgramStarts()
     {
-        _ = Apple2gsRoms.LoadOrSkip(Apple2gsRomVersion.Rom01);
         string folder = Directory.CreateTempSubdirectory("retrocore-iigs-").FullName;
         try
         {
@@ -308,15 +301,17 @@ public sealed class Apple2gsCardTests
 
             using DapTestClient client = new();
             client.Request("initialize", []);
-            client.Request("launch", new JsonObject
+            JsonObject launch = new()
             {
                 ["machine"] = "apple2gs",
-                ["romDirectory"] = Apple2gsRoms.Directory,
                 ["controllers"] = false,
                 ["source"] = source,
                 ["stopOnEntry"] = true,
                 ["machineState"] = new JsonObject { ["cards"] = new JsonObject { ["5"] = "mockingboard" } }
-            });
+            };
+
+            Apple2gsRoms.GiveOrSkip(launch, Apple2gsRomVersion.Rom01);
+            client.Request("launch", launch);
 
             Apple2gsDebugTarget target = (Apple2gsDebugTarget)(typeof(DebugSession)
                 .GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)

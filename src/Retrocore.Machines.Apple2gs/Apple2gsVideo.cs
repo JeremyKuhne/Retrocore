@@ -12,7 +12,7 @@ namespace Retrocore.Machines.Apple2gs;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Designed from [1 ch. 4], by the numbers of <c>docs/backlog/AppleIIgs.md</c>. Each byte is fetched at the start of
+///   Designed from [1 ch. 4], by the numbers of <c>docs/AppleIIgsHardware.md</c>. Each byte is fetched at the start of
 ///   its Mega II cycle, before the processor's access in the same cycle, from the address the IIe's video fetches. The
 ///   16 colors are those of [4 IIgs #63, Table 1]. A lit hi-res dot between dark ones is colored and lit neighbors are
 ///   white [1 ch. 4, Table 4-15]. The book has every dark dot black, on an NTSC monitor, and says nothing of the RGB

@@ -713,9 +713,13 @@ internal sealed class AnalysisRoutineEngine
         return width;
     }
 
-    // The pattern without a leading immediate, as the HD6309's OIM #{},{} has.
-    private static string AddressPattern(OperandForm form) =>
-        form.AddressField == 0 ? form.Patterns[0] : form.Patterns[0]["#{},".Length..];
+    // The pattern without what is before the address: an immediate, as in the HD6309's OIM #{},{}, or a bit's number,
+    // as in the 740's SEB {},{}.
+    private static string AddressPattern(OperandForm form)
+    {
+        string pattern = form.Patterns[0];
+        return form.AddressField == 0 ? pattern : pattern[(pattern.IndexOf(',', StringComparison.Ordinal) + 1)..];
+    }
 
     /// <summary>
     ///  Gets the fixed address an instruction names in the flat routine model, or -1 if addressing requires

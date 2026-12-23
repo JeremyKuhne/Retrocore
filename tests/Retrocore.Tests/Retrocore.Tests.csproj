@@ -96,6 +96,7 @@
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\Apple2gsFontManager\*.asm" Link="Inputs\System\Apple2gsFontManager\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\Apple2gsListManager\*.asm" Link="Inputs\System\Apple2gsListManager\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\Apple2gsAdb\*.asm" Link="Inputs\System\Apple2gsAdb\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\Apple2gsMicrocontroller\*.asm" Link="Inputs\System\Apple2gsMicrocontroller\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\Apple2gsFirmware\*.asm" Link="Inputs\System\Apple2gsFirmware\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\Apple2gsFunctions\*.asm" Link="Inputs\System\Apple2gsFunctions\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\Apple2gsSerial\*.asm" Link="Inputs\System\Apple2gsSerial\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

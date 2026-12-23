@@ -129,7 +129,7 @@ public sealed class OperandForm
 
     /// <summary>
     ///  Gets the index of the field that holds the operand's address or postbyte: the first, except after a leading
-    ///  immediate, as in the HD6309's <c>OIM #{},{}</c>.
+    ///  immediate, as in the HD6309's <c>OIM #{},{}</c>, or a leading bit number, as in the MELPS 740's <c>SEB {},{}</c>.
     /// </summary>
     public int AddressField { get; }
 
@@ -140,13 +140,17 @@ public sealed class OperandForm
             if (IsPostbyte(fields[index])) { return index; }
         }
 
+        bool bitFirst = fields.Length >= 2
+            && fields[0] == OperandFieldKind.HighBitNumber
+            && fields[1] == OperandFieldKind.Byte;
+
         bool immediateFirst = fields.Length == 2
             && fields[0] == OperandFieldKind.Byte
             && fields[1] is OperandFieldKind.Byte or OperandFieldKind.Word
             && patterns.Count != 0
             && patterns[0].StartsWith("#{},{}", StringComparison.Ordinal);
 
-        return immediateFirst ? 1 : 0;
+        return bitFirst || immediateFirst ? 1 : 0;
     }
 
     /// <summary>
@@ -157,7 +161,8 @@ public sealed class OperandForm
             or OperandFieldKind.Word
             or OperandFieldKind.Long
             or OperandFieldKind.Relative8
-            or OperandFieldKind.Relative16;
+            or OperandFieldKind.Relative16
+            or OperandFieldKind.SpecialPage;
 
     /// <summary>
     ///  Gets the index of the first relative field, or -1 when there is none.
@@ -330,7 +335,10 @@ public sealed class OperandForm
         OperandFieldKind.DoubleWord => 4,
         OperandFieldKind.ImmediateM or OperandFieldKind.ImmediateX =>
             throw new InvalidOperationException("The field size depends on CPU mode."),
-        OperandFieldKind.BitNumber or OperandFieldKind.Restart or OperandFieldKind.RestartNumber => 0,
+        OperandFieldKind.BitNumber
+            or OperandFieldKind.HighBitNumber
+            or OperandFieldKind.Restart
+            or OperandFieldKind.RestartNumber => 0,
         OperandFieldKind.OpcodeBits
             or OperandFieldKind.SignedOpcodeBits
             or OperandFieldKind.QuickOpcodeBits
@@ -349,18 +357,26 @@ public sealed class OperandForm
         or OperandFieldKind.Extended;
 
     /// <summary>
-    ///  Gets whether a field is held in bits 3-5 of the last opcode byte rather than in operand bytes; a field in a
+    ///  Gets whether a field is held in three bits of the last opcode byte rather than in operand bytes; a field in a
     ///  bit pattern's letters is a pattern field instead (see <see cref="IsPatternField"/>).
     /// </summary>
     /// <param name="field">The field.</param>
     /// <returns>Whether it is.</returns>
-    public static bool IsOpcodeField(OperandFieldKind field) =>
-        field is OperandFieldKind.BitNumber or OperandFieldKind.Restart or OperandFieldKind.RestartNumber;
+    public static bool IsOpcodeField(OperandFieldKind field) => field is OperandFieldKind.BitNumber
+        or OperandFieldKind.HighBitNumber
+        or OperandFieldKind.Restart
+        or OperandFieldKind.RestartNumber;
 
     /// <summary>
-    ///  Gets the index of the field held in bits 3-5 of the last opcode byte, or -1 when there is none.
+    ///  Gets the index of the field held in three bits of the last opcode byte, or -1 when there is none.
     /// </summary>
     public int OpcodeField { get; private init; } = -1;
+
+    /// <summary>
+    ///  Gets the lowest of the three opcode bits that hold <see cref="OpcodeField"/>: 5 for a
+    ///  <see cref="OperandFieldKind.HighBitNumber"/>, else 3.
+    /// </summary>
+    internal int OpcodeFieldShift => OpcodeField >= 0 && _fields[OpcodeField] == OperandFieldKind.HighBitNumber ? 5 : 3;
 
     /// <summary>
     ///  Counts the expression holes in a pattern.

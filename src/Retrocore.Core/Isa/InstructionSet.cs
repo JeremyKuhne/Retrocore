@@ -786,18 +786,19 @@ public sealed partial class InstructionSet
             return;
         }
 
-        // A field held in bits 3-5 of the last opcode byte makes eight opcodes decode to this one encoding.
+        // A field held in three bits of the last opcode byte makes eight opcodes decode to this one encoding.
         int shift = (entry.Length - 1) * 8;
         int variants = form.OpcodeField >= 0 ? 8 : 1;
-        if (variants > 1 && ((entry.Opcode >> shift) & 0x38) != 0)
+        int fieldShift = form.OpcodeFieldShift;
+        if (variants > 1 && ((entry.Opcode >> shift) & (7u << fieldShift)) != 0)
         {
             throw new FormatException(
-                $"Instruction set '{Name}': {entry.Instruction} {form.Name} needs bits 3-5 of its last opcode byte clear.");
+                $"Instruction set '{Name}': {entry.Instruction} {form.Name} needs bits {fieldShift}-{fieldShift + 2} of its last opcode byte clear.");
         }
 
         for (int variant = 0; variant < variants; variant++)
         {
-            uint opcode = entry.Opcode | ((uint)(variant << 3) << shift);
+            uint opcode = entry.Opcode | ((uint)(variant << fieldShift) << shift);
             if (entry.Length == 1)
             {
                 if (_decode[opcode] >= 0) { throw Duplicate(opcode, entry.Length); }
@@ -814,11 +815,11 @@ public sealed partial class InstructionSet
         }
     }
 
-    // Every bit of a hex opcode's bytes, except bits 3-5 of the last when the form holds a field there.
+    // Every bit of a hex opcode's bytes, except the three of the last that hold the form's field.
     private static uint HexOpcodeMask(IsaEntry entry, OperandForm form)
     {
         uint mask = entry.Length >= 4 ? uint.MaxValue : (1u << (entry.Length * 8)) - 1;
-        return form.OpcodeField >= 0 ? mask & ~(0x38u << ((entry.Length - 1) * 8)) : mask;
+        return form.OpcodeField >= 0 ? mask & ~((7u << form.OpcodeFieldShift) << ((entry.Length - 1) * 8)) : mask;
     }
 
     // An opcode word as bytes, first byte lowest.

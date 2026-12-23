@@ -116,7 +116,6 @@ public sealed class Apple2gsDebugTargetTests
     [DataRow("model", "\"rom02\"", "model must be rom01, rom03 or rom00.")]
     [DataRow("ramKilobytes", "300", "ramKilobytes is the logic board's 256 and a card's 64 KB banks, up to 4352, not 300.")]
     [DataRow("time", "\"noon-ish\"", "time must be a date and time")]
-    [DataRow("roms", "\"sdk\"", "The SDK has the source of only part of the Apple IIgs's ROMs")]
     [DataRow("diskController", "\"diskII\"", "An Apple IIgs's diskController is blockController")]
     [DataRow("model", "\"rom00\"", "342-0077-a is missing; romDirectory needs MAME's apple2gsr0 set unzipped.")]
     public void WrongOptionsAreRefused(string option, string value, string message) => WithRoms((args, _) =>
@@ -146,9 +145,34 @@ public sealed class Apple2gsDebugTargetTests
         Action wrong = () => Apple2gsDebugTarget.MissingRoms(args);
         wrong.Should().Throw<ArgumentException>().WithMessage("*341-0728*");
 
+        // The SDK has the whole of ROMs 01 and 03.
         args["roms"] = "sdk";
-        Apple2gsDebugTarget.MissingRoms(args).Should().StartWith("The SDK has the source of only part of the Apple IIgs's ROMs");
+        Apple2gsDebugTarget.MissingRoms(args).Should().BeNull();
+        args["model"] = "rom00";
+        Apple2gsDebugTarget.MissingRoms(args).Should().StartWith("The SDK has the source of only part of ROM 00");
+        Action launch = () => Apple2gsDebugTarget.Launch(args);
+        launch.Should().Throw<ArgumentException>().WithMessage("The SDK has the source of only part of ROM 00*");
     });
+
+    /// <summary>
+    ///  Without dumps, the SDK builds everything a machine needs: it starts, and its keyboard types with the firmware of
+    ///  its microcontroller.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    [TestMethod]
+    [DataRow("rom01")]
+    [DataRow("rom03")]
+    public void TheSdksRomsStart(string model)
+    {
+        JsonObject args = new() { ["roms"] = "sdk", ["model"] = model, ["controllers"] = false };
+        using Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args);
+        target.Hardware().Single(row => row.Id == "rom").Description.Should().StartWith("The SDK's build");
+        target.Machine.RunUntil("Check startup device", seconds: 30);
+        target.Reset();
+        target.Machine.RunUntil("]", seconds: 10);
+        target.Machine.Type("PRINT 6*7\r");
+        target.Machine.RunUntil("42", seconds: 5);
+    }
 
     /// <summary>
     ///  <c>diskController</c> puts the block controller in for a small image too, and a hard disk whose image is gone
@@ -467,7 +491,6 @@ public sealed class Apple2gsDebugTargetTests
     [TestMethod]
     public void ProDos8RunsUnderTheDebugger()
     {
-        _ = Apple2gsRoms.LoadOrSkip(Apple2gsRoms.Rom01);
         byte[] disk = Apple2gsSystemDiskTests.BuildProDos8OrSkip(blocks: 1600);
         WithRoms((_, folder) => RunProDos8(Path.Join(folder, "work.po"), disk));
     }
@@ -475,12 +498,9 @@ public sealed class Apple2gsDebugTargetTests
     private static void RunProDos8(string image, byte[] disk)
     {
         File.WriteAllBytes(image, disk);
-        using Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(new JsonObject
-        {
-            ["romDirectory"] = Apple2gsRoms.Directory,
-            ["diskImage"] = image,
-            ["controllers"] = false
-        });
+        JsonObject args = new() { ["diskImage"] = image, ["controllers"] = false };
+        Apple2gsRoms.GiveOrSkip(args, Apple2gsRomVersion.Rom01);
+        using Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args);
 
         IMediumSlot drive = (IMediumSlot)target.Devices.Installed[0];
         int mount = drive.MountGeneration;
@@ -522,17 +542,18 @@ public sealed class Apple2gsDebugTargetTests
     [TestMethod]
     public void SessionsRunThroughAHeldReset()
     {
-        _ = Apple2gsRoms.LoadOrSkip(Apple2gsRoms.Rom01);
         using DapTestClient client = new();
         client.Request("initialize", []);
-        client.Request("launch", new JsonObject
+        JsonObject launch = new()
         {
             ["machine"] = "apple2gs",
-            ["romDirectory"] = Apple2gsRoms.Directory,
             ["speed"] = "max",
             ["stopOnEntry"] = false,
             ["controllers"] = false
-        });
+        };
+
+        Apple2gsRoms.GiveOrSkip(launch, Apple2gsRomVersion.Rom01);
+        client.Request("launch", launch);
 
         client.Request("configurationDone", []);
         RunFor(seconds: 4);

@@ -13,7 +13,7 @@ namespace Retrocore.Machines.Apple2gs;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Designed from the documents of <c>docs/backlog/AppleIIgs.md</c>, by their numbers there: the switches from [1 ch.
+///   Designed from the documents of <c>docs/AppleIIgsHardware.md</c>, by their numbers there: the switches from [1 ch.
 ///   3, Tables 3-1 and 3-3] [2 App. E], the State register from [1 ch. 3, Table 3-2] with bits 7 and 2 as [4 IIgs #30]
 ///   corrects them, the Slot register from [2 App. E] and the video counters from [4 IIgs #39]. The FPI holds copies of
 ///   the switches that map memory, for banks <c>$00</c> and <c>$01</c>; here both read this one set.

@@ -11,7 +11,7 @@ namespace Retrocore.Machines.Apple2gs;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The commands and their lengths are from [2 ch. 9], by the numbers of <c>docs/backlog/AppleIIgs.md</c>, but for two
+///   The commands and their lengths are from [2 ch. 9], by the numbers of <c>docs/AppleIIgsHardware.md</c>, but for two
 ///   the book calls one byte long. ROM 01 follows Sync with the modes byte and the three configuration bytes
 ///   (<c>$FF850D</c>), as the book's description of what Sync sets suggests; and Transmit Two Bytes,
 ///   <c>$80</c>-<c>$BF</c>, is taken to be followed by the two bytes it sends.

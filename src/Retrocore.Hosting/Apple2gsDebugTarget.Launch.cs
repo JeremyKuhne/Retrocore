@@ -13,6 +13,9 @@ namespace Retrocore.Hosting;
 
 internal sealed partial class Apple2gsDebugTarget
 {
+    // The launch's ROMs, whose assemblies the debugger takes when the SDK built them.
+    private Apple2gsRomSet? _roms;
+
     // The machine's variable and its folder in the cache, as its tests use them.
     private const string RomVariable = "RETROCORE_IIGS_ROMS";
     private const string RomFolder = "apple2gs-roms/extract";
@@ -37,9 +40,10 @@ internal sealed partial class Apple2gsDebugTarget
     /// <remarks>
     ///  <para>
     ///   <c>model</c> is <c>rom01</c> (the default), <c>rom03</c> or <c>rom00</c>, which choose the logic board too.
-    ///   The ROMs are Apple's, in MAME's <c>apple2gsr1</c>, <c>apple2gs</c> and <c>apple2gsr0</c> sets, each chip in
-    ///   its set's folder or together: in <c>romDirectory</c>, <c>RETROCORE_IIGS_ROMS</c> or the cache's
-    ///   <c>apple2gs-roms/extract</c> folder. <c>ramKilobytes</c> counts the logic board's RAM and a memory expansion
+    ///   The ROMs are the SDK's build or the dumps, as <c>roms</c> says; ROM 00 has only dumps. Those are MAME's
+    ///   <c>apple2gsr1</c>, <c>apple2gs</c> and <c>apple2gsr0</c> sets, each chip in its set's folder or together: in
+    ///   <c>romDirectory</c>, <c>RETROCORE_IIGS_ROMS</c> or the cache's <c>apple2gs-roms/extract</c> folder.
+    ///   <c>ramKilobytes</c> counts the logic board's RAM and a memory expansion
     ///   card's, which has 4 MB by default.
     ///  </para>
     ///  <para>
@@ -68,10 +72,14 @@ internal sealed partial class Apple2gsDebugTarget
                     + $"not {kilobytes}.");
         }
 
-        (Apple2gsMachine machine, string? romDirectory) = ChooseRoms(args, version, expansion * 1024);
+        Apple2gsRomSet roms = ChooseRoms(args, version, build: () => Apple2gsRomSet.Build(version, args.FullPath("sdkRoms")));
+        Apple2gsMachine machine = Machine(expansion * 1024);
+        Apple2gsDebugTarget target = new(machine, version)
+        {
+            _roms = roms,
+            _another = () => Machine(expansion: 0)
+        };
 
-        Apple2gsDebugTarget target = new(machine, version);
-        if (romDirectory is not null) { target._another = () => Build(version, romDirectory, expansion: 0); }
         target.InsertLaunchDisks(args);
         if (args.FullPath("batteryRam") is { } battery) { target.KeepBatteryRam(battery); }
         target.InstallLaunchCards(args);
@@ -83,6 +91,8 @@ internal sealed partial class Apple2gsDebugTarget
         target.Stepper.Forget();
         target.StartControllers(args);
         return target;
+
+        Apple2gsMachine Machine(int expansion) => new(version, roms.Rom, expansion, roms.Characters, roms.AdbFirmware);
     }
 
     /// <summary>
@@ -96,7 +106,7 @@ internal sealed partial class Apple2gsDebugTarget
     {
         try
         {
-            ChooseRoms(args, Model(args.String("model")), expansion: 0);
+            ChooseRoms(args, Model(args.String("model")), build: () => new Apple2gsRomSet([], [], []));
             return null;
         }
         catch (MissingRomsException exception)
@@ -105,22 +115,20 @@ internal sealed partial class Apple2gsDebugTarget
         }
     }
 
-    // Builds the machine with the dumps that the launch's arguments, the environment or the cache name, and says where
-    // they are.
-    private static (Apple2gsMachine Machine, string? Directory) ChooseRoms(
-        JsonObject args,
-        Apple2gsRomVersion version,
-        int expansion)
+    // Loads the dumps that the launch's arguments, the environment or the cache name, or has the SDK build the ROMs.
+    private static Apple2gsRomSet ChooseRoms(JsonObject args, Apple2gsRomVersion version, Func<Apple2gsRomSet> build)
     {
         string needed = $"MAME's {SetName(version)} set unzipped";
         return LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
-            directory => LaunchRoms.Load(() => Build(version, directory, expansion), needed),
-            () => throw new MissingRomsException(
-                $"The SDK has the source of only part of the Apple IIgs's ROMs: set romDirectory or {RomVariable} to a "
-                    + $"folder with {needed}."));
+            directory => LaunchRoms.Load(() => LoadDumps(version, directory), needed),
+            () => Apple2gsRomSet.Has(version)
+                ? build()
+                : throw new MissingRomsException(
+                    $"The SDK has the source of only part of ROM 00: set romDirectory or {RomVariable} to a folder with "
+                        + $"{needed}.")).Roms;
     }
 
     private static Apple2gsRomVersion Model(string? model) => model switch
@@ -138,33 +146,39 @@ internal sealed partial class Apple2gsDebugTarget
         _ => "apple2gsr0"
     };
 
-    private static Apple2gsMachine Build(Apple2gsRomVersion version, string directory, int expansion)
+    private static Apple2gsRomSet LoadDumps(Apple2gsRomVersion version, string directory)
     {
+        const int ChipSize = 2 * Apple2gsBus.BankSize;
         string[] folders = [SetName(version)];
         byte[] rom;
         if (version == Apple2gsRomVersion.Rom03)
         {
             // The second chip's dump has its two banks the other way about: the vectors are at the end of its first half.
-            byte[] low = Chip("341-0728");
-            byte[] high = Chip("341-0748");
-            if (low.Length != 2 * Apple2gsBus.BankSize || high.Length != 2 * Apple2gsBus.BankSize)
-            {
-                throw new ArgumentException($"341-0728 and 341-0748 are {2 * Apple2gsBus.BankSize} bytes each.", nameof(directory));
-            }
-
+            byte[] low = Chip("341-0728", ChipSize);
+            byte[] high = Chip("341-0748", ChipSize);
             rom = [.. low, .. high.AsSpan(Apple2gsBus.BankSize), .. high.AsSpan(0, Apple2gsBus.BankSize)];
         }
         else
         {
-            rom = Chip(version == Apple2gsRomVersion.Rom01 ? "342-0077-b" : "342-0077-a");
+            rom = Chip(version == Apple2gsRomVersion.Rom01 ? "342-0077-b" : "342-0077-a", ChipSize);
         }
 
-        byte[] firmware = Chip(version == Apple2gsRomVersion.Rom03 ? "341s0632-2.bin" : "341s0345.bin");
-        return new(version, rom, expansion, Chip(CharacterRom), firmware);
+        byte[] firmware = version == Apple2gsRomVersion.Rom03
+            ? Chip("341s0632-2.bin", 0x1000)
+            : Chip("341s0345.bin", 0xC00);
 
-        byte[] Chip(string name) => File.ReadAllBytes(
-            Trs80Model3DebugTarget.Find(directory, folders, name)
-                ?? throw new FileNotFoundException($"{name} is missing.", Path.Join(directory, name)));
+        return new(rom, Chip(CharacterRom, Apple2gsVideo.CharacterRomSize), firmware);
+
+        byte[] Chip(string name, int size)
+        {
+            byte[] chip = File.ReadAllBytes(
+                Trs80Model3DebugTarget.Find(directory, folders, name)
+                    ?? throw new FileNotFoundException($"{name} is missing.", Path.Join(directory, name)));
+
+            return chip.Length == size
+                ? chip
+                : throw new InvalidDataException($"{name} is {size} bytes, not {chip.Length}.");
+        }
     }
 
     private void InsertLaunchDisks(JsonObject args)

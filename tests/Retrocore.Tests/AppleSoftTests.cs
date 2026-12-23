@@ -67,7 +67,7 @@ public sealed class AppleSoftTests
     [DataRow(Apple2gsRomVersion.Rom03)]
     public void AppleSoftMatchesTheAppleIIgsDumps(Apple2gsRomVersion version)
     {
-        ReadOnlySpan<byte> bank = Apple2gsRoms.LoadOrSkip(version).AsSpan()[^0x1_0000..];
+        ReadOnlySpan<byte> bank = Apple2gsRoms.LoadDumpOrSkip(version).AsSpan()[^0x1_0000..];
         ReadOnlySpan<byte> expected = bank.Slice(SdkModules.AppleSoftOrigin, SdkModules.AppleSoftSize);
         ReadOnlySpan<byte> actual = SdkModules.AppleSoftImage(SdkModules.AssembleApple2gsAppleSoft(NativePath)).Span;
         int first = actual.CommonPrefixLength(expected);

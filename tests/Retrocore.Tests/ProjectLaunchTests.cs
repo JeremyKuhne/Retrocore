@@ -1633,7 +1633,6 @@ public sealed class ProjectLaunchTests
     [TestMethod]
     public void AppleIIgsCardsHaveTheirSlots()
     {
-        _ = Apple2gsRoms.LoadOrSkip(Apple2gsRomVersion.Rom01);
         Write("retrocore.json", """
             { "sdk": "1", "cpu": "w65c816", "sources": ["main.s"], "targets": { "t": {
                 "machine": "apple2gs", "environment": "bare", "cards": { "4": "diskII16", "5": "mockingboard", "6": "proFile" } } } }
@@ -1650,13 +1649,13 @@ public sealed class ProjectLaunchTests
         using DapTestClient client = new();
         client.Request("initialize", []);
         JsonObject launch = Launch("t");
-        launch["romDirectory"] = Apple2gsRoms.Directory;
+        Apple2gsRoms.GiveOrSkip(launch, Apple2gsRomVersion.Rom01);
         client.Request("launch", launch);
         Cards().Should().Be("""{"1":"empty","2":"empty","3":"empty","4":"diskII16","5":"mockingboard","6":"proFile","7":"empty"}""");
         Evaluate("[$C02D]").Should().StartWith("$F0");
 
         launch = Launch("t");
-        launch["romDirectory"] = Apple2gsRoms.Directory;
+        Apple2gsRoms.GiveOrSkip(launch, Apple2gsRomVersion.Rom01);
         launch["machineState"] = new JsonObject { ["cards"] = new JsonObject { ["5"] = "diskII13", ["6"] = "empty" } };
         client.Request("launch", launch);
         Cards().Should().Be("""{"1":"empty","2":"empty","3":"empty","4":"diskII16","5":"diskII13","6":"empty","7":"empty"}""");
@@ -1753,7 +1752,6 @@ public sealed class ProjectLaunchTests
     [DataRow("apple2gs-rom03", Apple2gsRomVersion.Rom03)]
     public void AppleIIgsHeaderNamesTheRomsRoutines(string machine, Apple2gsRomVersion version)
     {
-        _ = Apple2gsRoms.LoadOrSkip(version);
         Write("retrocore.json", $$"""
             { "sdk": "1", "name": "gs", "cpu": "w65c816", "sources": ["main.s"], "entry": "Start",
               "targets": { "t": { "machine": "{{machine}}", "environment": "bare" } } }
@@ -1866,7 +1864,7 @@ public sealed class ProjectLaunchTests
         using DapTestClient client = new();
         client.Request("initialize", []);
         JsonObject launch = Launch("t");
-        launch["romDirectory"] = Apple2gsRoms.Directory;
+        Apple2gsRoms.GiveOrSkip(launch, version);
         client.Request("launch", launch);
         client.Request("setBreakpoints", new JsonObject
         {

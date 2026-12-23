@@ -160,8 +160,8 @@ internal static class StartFile
                 // The INFO chunk's disk type, its second byte: 1 for 5.25 inches, 2 for 3.5 (the WOZ specification).
                 return "apple2gs";
             case "2mg" or "hdv":
-                // ProDOS's larger disks start an Apple IIe from slot 7. An Apple IIgs, which GS/OS needs, has no ROMs but dumps
-                // (docs/AppleIIgs.md), so that is left to Use Another Machine.
+                // ProDOS's larger disks start an Apple IIe from slot 7. Their type doesn't tell GS/OS's, which need an Apple
+                // IIgs, so that is left to Use Another Machine.
                 return "apple2-iie-enhanced";
             case "jv1":
                 return "trs80-model1-level2";

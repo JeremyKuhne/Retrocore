@@ -13,7 +13,7 @@ namespace Retrocore.Machines.Apple2gs;
 /// <remarks>
 ///  <para>
 ///   Designed from [1 ch. 4, "VGC interrupts"], [1 ch. 7, "Built-in real-time clock"] and [2 App. E], by the numbers of
-///   <c>docs/backlog/AppleIIgs.md</c>. A one-second or scan-line interrupt sets its status bit whether or not it is
+///   <c>docs/AppleIIgsHardware.md</c>. A one-second or scan-line interrupt sets its status bit whether or not it is
 ///   enabled, and the interrupt is requested while both its bits are set.
 ///  </para>
 ///  <para>

@@ -15,7 +15,7 @@ namespace Retrocore.Machines.Apple2gs;
 /// <remarks>
 ///  <para>
 ///   Bit 6 of the Disk Interface register gives the port to the 3.5-inch drives, and bit 7 is their SEL line [1 ch.
-///   7], by the numbers of <c>docs/backlog/AppleIIgs.md</c>. A 5.25-inch drive's stepper is on the four phases, and its
+///   7], by the numbers of <c>docs/AppleIIgsHardware.md</c>. A 5.25-inch drive's stepper is on the four phases, and its
 ///   write protection on SENSE, which phase 1 also sets, as on the Disk II's card. It reads and writes only while it is
 ///   enabled, but its disk is taken to stand still in between.
 ///  </para>

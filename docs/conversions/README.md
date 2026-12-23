@@ -20,6 +20,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The Apple IIgs AppleTalk code (`Roms/System/Apple2gsAppleTalk.asm` and `Apple2gsAppleTalk/`) | Written in the style | [Apple2gsAppleTalk.md](Apple2gsAppleTalk.md) |
 | The Apple IIgs sound tools (`Roms/System/Apple2gsSound.asm` and `Apple2gsSound/`) | Written in the style | [Apple2gsSound.md](Apple2gsSound.md) |
 | The Apple IIgs Apple Desktop Bus tools (`Roms/System/Apple2gsAdb.asm` and `Apple2gsAdb/`) | Written in the style | [Apple2gsAdb.md](Apple2gsAdb.md) |
+| The Apple IIgs keyboard microcontroller's firmware (`Roms/System/Apple2gsMicrocontroller.asm` and `Apple2gsMicrocontroller/`) | Written in the style | [Apple2gsMicrocontroller.md](Apple2gsMicrocontroller.md) |
 | The Apple IIgs slot pages (`Roms/System/Apple2gsSlots.asm` and `Apple2gsSlots/`) | Written in the style | [Apple2gsSlots.md](Apple2gsSlots.md) |
 | The IIe's shared equates (`Roms/System/IIeEquates.asm`) | Converted | [IIeEquates.md](IIeEquates.md) |
 | The IIe internal firmware (`Roms/System/Firmware.*`) | Converted | [Firmware.md](Firmware.md) |

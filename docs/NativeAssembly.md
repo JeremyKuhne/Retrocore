@@ -461,6 +461,7 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `M6800` | The documented Motorola MC6800 instruction set. Indexed operands use an unsigned byte offset from X, not a 6809 postbyte. |
 | `M6801` | The Motorola MC6801 (and MC6803): the MC6800's instructions with `ABX`, `ADDD`, `ASLD`, `LSRD`, `BRN`, `LDD`, `STD`, `MUL`, `PSHX`, `PULX`, `SUBD` and a direct-page `JSR`, and its own cycle counts. |
 | `HD6301` | The Hitachi HD6301V1 (and HD6303R): the MC6801's instructions with `AIM`, `OIM`, `EIM`, `TIM`, `XGDX` and `SLP`, and its own cycle counts. |
+| `M50740` | Mitsubishi's MELPS 740, as in the M50740 and M50741: the 6502 with `BRA`, and [bit instructions and others of its own](#melps-740-operands). |
 | `I8080` | The Intel 8080. Its undocumented opcodes disassemble as the `NOP`, `JMP`, `RET` and `CALL` they act as. |
 | `I8085` | The Intel 8085: the 8080's instructions with `RIM` and `SIM`, and the undocumented `DSUB`, `ARHL`, `RDEL`, `LDHI`, `LDSI`, `RSTV`, `SHLX`, `LHLX`, `JNK` and `JK`. |
 | `M68000` | The Motorola 68000, with 24-bit addresses. |
@@ -744,6 +745,31 @@ Copy:   ldw #$0100
         ldbt a,7,Flags,2
         ldq [,w]
         addr e,b
+        rts
+```
+
+## MELPS 740 operands
+
+`.cpu M50740` takes the 6502's operands and these, in the syntax of Mitsubishi's software manual:
+
+| Operand | Addressing |
+| --- | --- |
+| `bit,A` `bit,zp` | `SEB` and `CLB`: a bit of A or of a zero-page byte (`SEB 5,Flags`). A bit is a number, 0 to 7. |
+| `bit,A,label` `bit,zp,label` | `BBS` and `BBC`: the same, then where to branch to. |
+| `#e,zp` | `LDM`: a value and the zero-page byte to store it in. |
+| `\address` | `JSR` into the special page, the last 256 bytes of the chip's 8 KB, in two bytes. |
+| `(zp)` | `JMP` and `JSR` through a zero-page word. |
+
+```asm
+.cpu M50740
+Flags = $20
+        .org $1F00
+Wait:   bbc 7,Flags,Wait
+        clb 7,Flags
+        ldm #$05,Flags+1
+        jsr \Send
+        rts
+Send:   seb 0,a
         rts
 ```
 

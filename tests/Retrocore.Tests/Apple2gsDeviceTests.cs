@@ -9,7 +9,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The Apple IIgs's registers for the keyboard, the interrupts and the clock, and the interrupts through the
-///  processor, as the documents numbered in <c>docs/backlog/AppleIIgs.md</c> give them.
+///  processor, as the documents numbered in <c>docs/AppleIIgsHardware.md</c> give them.
 /// </summary>
 [TestClass]
 public class Apple2gsDeviceTests

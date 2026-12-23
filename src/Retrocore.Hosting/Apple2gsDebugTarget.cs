@@ -320,8 +320,10 @@ internal sealed partial class Apple2gsDebugTarget
                 "rom",
                 "ROMs",
                 _version == Apple2gsRomVersion.Rom03 ? "256 KB" : "128 KB",
-                "MAME's apple2gsr1, apple2gs or apple2gsr0 set, from romDirectory, RETROCORE_IIGS_ROMS or the cache's "
-                    + "apple2gs-roms/extract folder, with the keyboard microcontroller's firmware."),
+                _roms is { IsBuilt: true }
+                    ? "The SDK's build of the ROM, the character generator and the keyboard microcontroller's firmware."
+                    : "MAME's apple2gsr1, apple2gs or apple2gsr0 set, from romDirectory, RETROCORE_IIGS_ROMS or the cache's "
+                        + "apple2gs-roms/extract folder, with the keyboard microcontroller's firmware."),
             new(
                 "memory",
                 "Memory",

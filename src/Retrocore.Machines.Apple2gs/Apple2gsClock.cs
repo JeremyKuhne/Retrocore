@@ -9,7 +9,7 @@ namespace Retrocore.Machines.Apple2gs;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Designed from the documents of <c>docs/backlog/AppleIIgs.md</c>, by their numbers there. The Mega II runs the
+///   Designed from the documents of <c>docs/AppleIIgsHardware.md</c>, by their numbers there. The Mega II runs the
 ///   IIe's cycle: 14 periods (1.02 MHz), with every 65th 140 ns, two periods, longer to keep the color subcarrier in
 ///   phase [1 ch. 2, Figure 2-2]. 65 cycles are a scan line and 262 lines an NTSC frame [4 IIgs #39]. A fast cycle is
 ///   5 periods, 2.86 MHz, the documents' "2.8 MHz" [1 ch. 2].

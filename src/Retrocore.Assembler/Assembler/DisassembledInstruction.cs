@@ -248,7 +248,8 @@ public readonly struct DisassembledInstruction
         int offset = encoding.OpcodeBytesBeforeOperands + form.FieldOffset(index);
         return form.Field(index) switch
         {
-            OperandFieldKind.BitNumber => (uint)((LastOpcodeByte(encoding, form) >> 3) & 7),
+            OperandFieldKind.BitNumber or OperandFieldKind.HighBitNumber =>
+                (uint)((LastOpcodeByte(encoding, form) >> form.OpcodeFieldShift) & 7),
             OperandFieldKind.Restart or OperandFieldKind.RestartNumber => (uint)(LastOpcodeByte(encoding, form) & 0x38),
             var kind when OperandForm.IsPostbyte(kind) => PostbyteField(kind),
             var kind => ReadFieldBytes(set, kind, offset)
@@ -342,6 +343,7 @@ public readonly struct DisassembledInstruction
             : ((uint)Word(set, offset + 2) << 16) | Word(set, offset),
         OperandFieldKind.Relative8 => RelativeAddress(set, (sbyte)GetByte(offset)),
         OperandFieldKind.Relative16 => RelativeAddress(set, (short)Word(set, offset)),
+        OperandFieldKind.SpecialPage => InstructionEncoding.SpecialPage(Address) | GetByte(offset),
         OperandFieldKind.Displacement8 => unchecked((ushort)(sbyte)GetByte(offset)),
         _ => Word(set, offset)
     };
@@ -446,7 +448,7 @@ public readonly struct DisassembledInstruction
         return (ushort)Postbytes.Decode(kind, PostbyteBytes(buffer), (Address + (uint)Size) & InstructionSet.AddressMask);
     }
 
-    // A field held in the opcode is in bits 3-5 of its last byte, which a split opcode puts after the operands.
+    // A field held in the opcode is in bits 3-5 or 5-7 of its last byte, which a split opcode puts after the operands.
     private byte LastOpcodeByte(IsaEncoding encoding, OperandForm form) =>
         GetByte(encoding.OpcodeBytePosition(encoding.OpcodeLength - 1, form.Size));
 
@@ -547,7 +549,8 @@ public readonly struct DisassembledInstruction
             IsaBankSource.Zero => Operand & ProgramCounterMask(InstructionSet),
             IsaBankSource.Encoded when OperandForm.FieldSize(field) * InstructionEncoding.BitsPerByte >= InstructionSet.AddressBits =>
                 Operand,
-            IsaBankSource.None when field == OperandFieldKind.Word && form.Role == OperandRole.Memory => Operand,
+            IsaBankSource.None when field == OperandFieldKind.SpecialPage
+                || (field == OperandFieldKind.Word && form.Role == OperandRole.Memory) => Operand,
             _ => null
         };
 

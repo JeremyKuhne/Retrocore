@@ -14,7 +14,7 @@ namespace Retrocore.Machines.Apple2gs;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Built in the phases of <c>docs/backlog/AppleIIgs.md</c>. A step is one processor clock, whose length in
+///   Designed from the documents of <c>docs/AppleIIgsHardware.md</c>. A step is one processor clock, whose length in
 ///   <see cref="Apple2gsClock"/> periods the bus gives.
 ///  </para>
 ///  <para>

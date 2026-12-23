@@ -709,6 +709,8 @@ public static partial class IsaParser
                         "rel16" => OperandFieldKind.Relative16,
                         "disp8" => OperandFieldKind.Displacement8,
                         "bit" => OperandFieldKind.BitNumber,
+                        "high-bit" => OperandFieldKind.HighBitNumber,
+                        "special-page" => OperandFieldKind.SpecialPage,
                         "rst" => OperandFieldKind.Restart,
                         "rstn" => OperandFieldKind.RestartNumber,
                         "indexed" => OperandFieldKind.IndexedPostbyte,
@@ -787,7 +789,7 @@ public static partial class IsaParser
             if (OperandForm.IsOpcodeField(field)) { opcodeFields++; }
         }
 
-        // Bits 3-5 of an opcode byte hold one field; a bit pattern's letters hold as many as it binds.
+        // Three bits of an opcode byte hold one field; a bit pattern's letters hold as many as it binds.
         if (opcodeFields > 1) { throw Error(number, $"Form '{tokens[0]}' can hold only one field in the opcode."); }
 
         // An extension order names every field once and moves only extension words, so no field has operand bytes:

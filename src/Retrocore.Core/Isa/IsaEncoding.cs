@@ -51,8 +51,8 @@ public readonly record struct IsaEncoding(
 
     /// <summary>
     ///  Gets the bits of <see cref="Opcode"/> that the encoding fixes, laid out as it is: every bit of the opcode
-    ///  bytes, except bits 3-5 of the last byte when the form holds a field there, as the Z80's <c>BIT</c> does,
-    ///  and the bits a bit pattern holds operand fields in, as the 68000's do.
+    ///  bytes, except bits 3-5 or 5-7 of the last byte when the form holds a field there, as the Z80's <c>BIT</c> and
+    ///  the MELPS 740's <c>SEB</c> do, and the bits a bit pattern holds operand fields in, as the 68000's do.
     /// </summary>
     public uint OpcodeMask { get; init; }
 

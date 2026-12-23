@@ -102,7 +102,7 @@ internal sealed class LdosFiles(
     protected override byte[] WithSector(int index, byte[] contents)
     {
         _ = Sector(index);
-        return image(changed => LdosLayout.Of(changed).Write(index / disk.SectorsPerTrack, index % disk.SectorsPerTrack, contents));
+        return image(changed => disk.On(changed).Write(index / disk.SectorsPerTrack, index % disk.SectorsPerTrack, contents));
     }
 
     /// <inheritdoc/>
@@ -133,7 +133,7 @@ internal sealed class LdosFiles(
         for (int index = 0; index < Shape.Count; index++)
         {
             (int cylinder, int granule) = (index / disk.SectorsPerTrack, index % disk.SectorsPerTrack / disk.SectorsPerGranule);
-            bool isOut = cylinder < LockedOut && (table[LockedOut + cylinder] & (1 << granule)) != 0;
+            bool isOut = disk.HasLockout && cylinder < LockedOut && (table[LockedOut + cylinder] & (1 << granule)) != 0;
             if (isOut && map.KindOf(index) == SectorKind.Used)
             {
                 map.MarkUnclaimed(index, SectorKind.Outside);
@@ -146,12 +146,12 @@ internal sealed class LdosFiles(
             map.MarkUnclaimed(sector, SectorKind.System);
         }
 
-        for (int sector = 0; sector < disk.SectorsPerTrack; sector++)
+        for (int sector = 0; sector < disk.DirectoryLength; sector++)
         {
             map.MarkUnclaimed((disk.Directory * disk.SectorsPerTrack) + sector, SectorKind.Directory);
         }
 
-        return new("sector", HasTracks: true, disk.SectorsPerTrack, First: 0, LdosDisk.SectorSize, map.Build());
+        return new("sector", HasTracks: true, disk.TrackSectors, First: 0, LdosDisk.SectorSize, map.Build());
     }
 
     /// <inheritdoc/>
@@ -257,7 +257,7 @@ internal sealed class LdosFiles(
         CheckWhole();
         try
         {
-            return image(disk => change(LdosLayout.Of(disk)));
+            return image(changed => change(disk.On(changed)));
         }
         catch (InvalidOperationException exception)
         {

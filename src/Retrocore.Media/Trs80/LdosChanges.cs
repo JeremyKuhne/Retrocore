@@ -26,6 +26,12 @@ internal static class LdosChanges
     private const byte Changed = 0x40;
     private const byte MadeByCreate = 0x80;
 
+    // The same bits where an entry has no date (NEWDOS/80 Version 2.0, section 5.7): the file does not grow, keeps the
+    // room past its end, and was written to since it was last copied.
+    private const byte OlderKeepsRoom = 0x40;
+    private const byte OlderFlags = 0x80 | OlderKeepsRoom;
+    private const byte OlderChanged = 0x20;
+
     /// <summary>
     ///  Adds a file that the disk does not have, in the lowest free granules, with no passwords.
     /// </summary>
@@ -39,7 +45,7 @@ internal static class LdosChanges
     {
         byte[] entry = new byte[EntrySize];
         entry[0] = LdosDisk.InUse;
-        entry[1] = Changed;
+        entry[1] = ChangedFlag(layout);
         LdosDisk.Key(name, extension).CopyTo(entry, 5);
         entry[16] = LdosDisk.BlankPassword & 0xFF;
         entry[17] = LdosDisk.BlankPassword >> 8;
@@ -60,15 +66,15 @@ internal static class LdosChanges
     {
         byte[] entry = layout.Entry(file.Position);
 
-        // A file made by CREATE keeps the room it has.
-        int least = (entry[1] & MadeByCreate) == 0
+        // A file made by CREATE keeps the room it has, as an older system's can be told to.
+        int least = (entry[1] & KeepsRoom(layout)) == 0
             ? 0
             : Chain(layout, file.Position, file.FullName).Sum(position => Granules(layout, layout.Entry(position), file.FullName).Count());
 
         Delete(layout, file);
         if (!isCopy)
         {
-            entry[1] = (byte)((entry[1] & MadeByCreate) | Changed);
+            entry[1] = (byte)((entry[1] & (layout.IsOlder ? OlderFlags : MadeByCreate)) | ChangedFlag(layout));
             entry[2] = 0;
             if (layout.HasTimes) { ClearUser(layout, entry); }
         }
@@ -257,6 +263,10 @@ internal static class LdosChanges
     /// <param name="file">The file.</param>
     /// <returns>Whether it is.</returns>
     internal static bool IsSystem(LdosFile file) => (file.Attributes & System) != 0;
+
+    private static byte ChangedFlag(LdosLayout layout) => layout.IsOlder ? OlderChanged : Changed;
+
+    private static byte KeepsRoom(LdosLayout layout) => layout.IsOlder ? OlderKeepsRoom : MadeByCreate;
 
     // The user's password, blank, or the time of a disk that has that there, not set.
     private static void ClearUser(LdosLayout layout, byte[] entry)

@@ -242,6 +242,9 @@ public static class LdosDisk
         return files;
     }
 
+    // What old Model I disks have for DIR/SYS, though it is not its hash (NEWDOS/80 Version 2.0, section 5.6.2).
+    private const byte OldDirectoryHash = 0x2C;
+
     /// <summary>
     ///  Reads what an entry says of its file.
     /// </summary>
@@ -257,7 +260,7 @@ public static class LdosDisk
         Length(entry),
         entry[20] | (entry[21] << 8),
         position,
-        Hash(entry.AsSpan(5, 11)) == hash,
+        Hash(entry.AsSpan(5, 11)) == hash || (layout.IsOlder && position == 1 && hash == OldDirectoryHash),
         IsLocked(layout, entry));
 
     // Whether nobody deletes the file without its owner's password: it has one, and the level that the user's password

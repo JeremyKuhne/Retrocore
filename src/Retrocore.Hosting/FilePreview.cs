@@ -391,7 +391,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
     /// <returns>Whether it is.</returns>
-    internal static bool IsLevel2(string fileSystem) => fileSystem is "TRS-80 DOS" or "TRS-80 tape" || fileSystem.StartsWith("LDOS", StringComparison.Ordinal);
+    internal static bool IsLevel2(string fileSystem) => fileSystem is "TRS-80 DOS" or "TRSDOS 2 or NEWDOS/80" or "TRS-80 tape" || fileSystem.StartsWith("LDOS", StringComparison.Ordinal);
 
     // Whether the lines' links are the next lines' addresses, from one start, and their numbers rise. Machine code that
     // loads where a BASIC's programs do, or that starts with the byte they start with, breaks off or fails this.

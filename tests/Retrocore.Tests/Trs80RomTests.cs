@@ -4,8 +4,10 @@
 
 using Retrocore.Hosting;
 using Retrocore.Machines.Trs80;
+using Retrocore.Media.Volumes;
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Text;
 
 namespace Retrocore.Tests;
 
@@ -177,6 +179,55 @@ public class Trs80RomTests
         Type(machine, "DIR 0\r");
         RunUntilListed(machine, "SUPERZAP/CMD", seconds: 5);
         Screen(machine).Should().Contain("80 TRKS").And.Contain("SUPERZAP/CMD");
+    }
+
+    /// <summary>
+    ///  NEWDOS/80 uses the files that Retrocore writes on its disk, and Retrocore reads those that it writes.
+    /// </summary>
+    [TestMethod]
+    public void NewDosUsesWhatIsWritten()
+    {
+        string image = Path.Join(ExternalTestData.Root, "trs80-disks", "NEWDOS_80sssd_jv1.DSK");
+        if (!File.Exists(image)) { Assert.Inconclusive("The NEWDOS/80 image is missing."); }
+        IEditableVolume volume = Open(File.ReadAllBytes(image));
+        byte[] text = Encoding.ASCII.GetBytes(string.Concat(Enumerable.Range(1, 60).Select(line => $"LINE {line}\r")));
+        byte[] big = new byte[30_000];
+        new Random(1).NextBytes(big);
+        volume = Open(volume.Write("LETTER/TXT", text));
+        volume = Open(volume.Write("BIG/DAT", big));
+        byte[] level2 = [.. Chip("rom-a.z1"), .. Chip("rom-b.z2"), .. Chip("rom-c.z3")];
+        Trs80Machine machine = new(new() { Doubler = Trs80Doubler.Percom }, new(level2, Chip("mcm6670p.z29")));
+        Media.Floppy.FloppyDisk disk = Media.Trs80.Jv1Format.Read(volume.Rename("LETTER/TXT", "NOTE/TXT"));
+        machine.Bus.Disks.Insert(0, disk);
+        RunUntilPrompt(machine, "NEWDOS/80 READY", seconds: 8);
+        Type(machine, "DIR 0\r");
+        RunUntilListed(machine, "SUPERZAP/CMD", seconds: 5);
+        Screen(machine).Should().Contain("NOTE/TXT").And.Contain("BIG/DAT").And.Contain($"{volume.Space?.Free} GRANS");
+        Type(machine, "LIST NOTE/TXT:0\r");
+        RunUntilListed(machine, "LINE 60", seconds: 10);
+        Type(machine, "COPY NOTE/TXT:0 TWO/TXT:0\r");
+        RunUntilListed(machine, "TWO/TXT:0", seconds: 40);
+        Type(machine, "KILL BIG/DAT:0\r");
+        RunUntilListed(machine, "KILL BIG/DAT:0", seconds: 10);
+
+        // Its own check of the directory finds nothing wrong.
+        Type(machine, "DIRCHECK\r");
+        RunUntilPrompt(machine, "OUTPUT TO PRINTER?", seconds: 10);
+        Type(machine, "N\r");
+        RunUntilPrompt(machine, "TARGET DISKETTE?", seconds: 10);
+        Type(machine, "0\r");
+        RunUntilPrompt(machine, "FUNCTION COMPLETED", seconds: 30);
+        volume = Open(Media.Trs80.Jv1Format.Write(disk));
+        Screen(machine).Should().Contain($"{volume.Space?.Free} FREE GRANULES.     0 LOCKED-OUT GRANULES.");
+        VolumeCheck.Check(volume).Should().BeEmpty();
+        volume.Read("NOTE/TXT").Should().Equal(text);
+        volume.Read("TWO/TXT").Should().Equal(text);
+        IRecoverableVolume recoverable = (IRecoverableVolume)volume;
+        DeletedFile deleted = recoverable.Deleted().Should().ContainSingle().Subject;
+        deleted.Path.Should().Be("BIG/DAT");
+        Open(recoverable.Recover(deleted)).Read("BIG/DAT").Should().Equal(big);
+
+        static IEditableVolume Open(byte[] image) => (IEditableVolume)MediaRecognizer.Read(image, ".jv1")[0].Volumes[0];
     }
 
     /// <summary>

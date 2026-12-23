@@ -16,7 +16,12 @@ internal static class Trs80Volumes
     private const string OtherSystem = "TRS-80 DOS";
 
     /// <summary>
-    ///  Reads an LDOS, TRSDOS 6 or LS-DOS disk.
+    ///  The Model I's TRSDOS 2 and NEWDOS/80, which nothing on a disk of files tells apart.
+    /// </summary>
+    internal const string OlderSystem = "TRSDOS 2 or NEWDOS/80";
+
+    /// <summary>
+    ///  Reads an LDOS, TRSDOS 6 or LS-DOS disk, or one of the Model I's TRSDOS 2 or NEWDOS/80.
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <param name="image">Makes the image of the disk with a change, or null when the image is only read.</param>
@@ -28,7 +33,7 @@ internal static class Trs80Volumes
         IReadOnlyList<LdosFile> files;
         try
         {
-            layout = LdosLayout.Of(disk);
+            layout = Layout(disk);
             table = layout.Read(layout.Directory, 0);
             files = LdosDisk.Entries(layout);
         }
@@ -43,7 +48,7 @@ internal static class Trs80Volumes
 
         // The cylinders that LDOS's table counts, as its DIR does, though the image may leave off the last ones; the
         // table has room for 203. Another system's table counts them its own way, so its room is not known.
-        int cylinders = Math.Min(table[0xCC] + 35, 203);
+        int cylinders = layout.IsOlder ? layout.Cylinders : Math.Min(table[0xCC] + 35, 203);
         int free = 0;
         for (int cylinder = 0; cylinder < cylinders; cylinder++)
         {
@@ -59,7 +64,7 @@ internal static class Trs80Volumes
             layout.SectorsPerGranule * LdosDisk.SectorSize,
             "granules");
 
-        string system = SystemName(table[0xCB]);
+        string system = layout.IsOlder ? OlderSystem : SystemName(table[0xCB]);
         FlatVolume volume = new(
             system,
             Encoding.ASCII.GetString(table, 0xD0, 8).TrimEnd(' ', '\0', '\r'),
@@ -196,6 +201,24 @@ internal static class Trs80Volumes
 
     // The system that formatted a disk, by the version its allocation table gives, a digit in each half. Another
     // system's, such as NEWDOS/80's, whose directory has the same form, is not told apart.
+    // An older disk can read as LDOS's too, of no version that is, as its table has no version.
+    private static LdosLayout Layout(FloppyDisk disk)
+    {
+        LdosLayout? newer = null;
+        ArgumentException? problem = null;
+        try
+        {
+            newer = LdosLayout.Of(disk);
+            if (SystemName(newer.Read(newer.Directory, 0)[0xCB]) != OtherSystem) { return newer; }
+        }
+        catch (ArgumentException exception)
+        {
+            problem = exception;
+        }
+
+        return LdosLayout.OfOlder(disk) ?? newer ?? throw problem ?? new ArgumentException("The disk has no LDOS directory.");
+    }
+
     private static string SystemName(byte version) => (version >> 4, version & 0x0F) switch
     {
         (5, int minor) => $"LDOS 5.{minor}",

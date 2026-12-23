@@ -7,7 +7,6 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -501,7 +500,7 @@ internal static class MediaTour
         await shot("m06e-drive-replaced");
         Expect(Files() == 0 && window.Left.Location?.IsUnsaved == false, "Replace puts the changed disk in the drive");
         FlatButton back = window.GetVisualDescendants().OfType<FlatButton>().First(button => AutomationProperties.GetName(button) == "Put the Machine's Back");
-        back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        back.Press();
         await Settle(window);
         Expect(Read().Bytes.SequenceEqual(machines), "and the machine's can be put back");
         for (int wait = 0; !window.Left.Rows.Any() && wait < 20; wait++) { await Settle(window); }

@@ -21,9 +21,12 @@ internal sealed partial class AltoDebugTarget
     ///  it, or with <c>auto</c>, the drives are the model their packs are for, and 31 before any pack goes in;
     ///  <c>controlStore</c>: <c>2kRom</c>, ROM0, ROM1 and 1K of RAM, which is the default, <c>1kRom</c>, ROM0 and 1K of
     ///  RAM, or <c>3kRam</c>, ROM0 and 3K of RAM; <c>ethernet</c>, the Ethernet board and what its cable reaches:
-    ///  <c>none</c>, no board, which is the default, <c>computer</c>, the other Altos on this computer, or
-    ///  <c>network</c>, those on the local network too; and <c>hostAddress</c>, the board's address, 1 to 254, or a
+    ///  <c>none</c>, no board, which is the default, <c>computer</c>, the Altos on this computer that
+    ///  say the same, or <c>network</c>, those on the local network that do; and <c>hostAddress</c>, the board's address, 1 to 254, or a
     ///  random one without it.
+    /// </param>
+    /// <param name="connects">
+    ///  Whether the Ethernet's cable is connected; a machine that is off doesn't open the network.
     /// </param>
     /// <returns>The target.</returns>
     /// <exception cref="ArgumentException">
@@ -37,7 +40,7 @@ internal sealed partial class AltoDebugTarget
     ///   file.
     ///  </para>
     /// </remarks>
-    internal static AltoDebugTarget Launch(JsonObject args)
+    internal static AltoDebugTarget Launch(JsonObject args, bool connects = true)
     {
         string?[] disks = args.ImagePaths("disks", "diags.dsk");
         bool? network = Network(args);
@@ -67,7 +70,7 @@ internal sealed partial class AltoDebugTarget
             }
         }
 
-        if (network is { } reachesNetwork)
+        if (connects && network is { } reachesNetwork)
         {
             target.Connect(reachesNetwork);
         }

@@ -189,7 +189,31 @@ public class AltoEthernetTests
     }
 
     /// <summary>
-    ///  A packet whose words come faster than the Ethernet task can take them posts data late, S[10] = 0.
+    ///  A second packet that comes before the task has posted the first changes neither its words nor its status.
+    /// </summary>
+    [TestMethod]
+    public void KeepsAPacketUntilItsPost()
+    {
+        AltoTestEther ether = new();
+        AltoMachine alto = Start(host: 0x22, ether);
+        AltoEthernet board = AltoTestEther.Board(alto);
+        board.Execute(new(AltoTasks.Ethernet, 0, 0, 0xE), 0xFFFF);
+        ushort[] first = Packet(6, destination: 0x22, source: 0x11);
+        ether.Send(first);
+        ether.Send(Packet(5, destination: 0x22, source: 0x12));
+        RunBoard(board, 2_000);
+        List<ushort> words = ReadWords(board, first.Length);
+        words.Should().Equal(first);
+        RunBoard(board, 10);
+
+        // Only the checksum word is left, and the packet is done and good: no data late, checksum or incomplete bit.
+        (board.Status & 0xFF).Should().Be(InputDone & 0xFF);
+        board.NextModifier(new(AltoTasks.Ethernet, 0, 0, 0xC)).Should().Be(4, "NEXT[7]: a post");
+    }
+
+    /// <summary>
+    ///  A packet whose words come faster than the Ethernet task can take them posts data late, S[10] = 0. The buffer's
+    ///  15 words and the write latch's are the packet's first; the words that came after are lost.
     /// </summary>
     [TestMethod]
     public void PostsDataLate()
@@ -199,16 +223,12 @@ public class AltoEthernetTests
         AltoEthernet board = AltoTestEther.Board(alto);
         AltoTaskFunctions start = new(AltoTasks.Ethernet, 0, 0, 0xE);
         board.Execute(start, 0xFFFF);
-        ether.Send(Packet(40, destination: 0x22, source: 0x11));
-        for (int i = 0; i < 2_000; i++)
-        {
-            // The task never runs.
-            board.BeginCycle(AltoTasks.Emulator);
-            board.EndCycle(refreshWakeup: false);
-        }
-
+        ushort[] packet = Packet(40, destination: 0x22, source: 0x11);
+        ether.Send(packet);
+        RunBoard(board, 2_000);
         (board.Status & 0x20).Should().Be(0);
         board.NextModifier(new(AltoTasks.Ethernet, 0, 0, 0xC)).Should().Be(4, "NEXT[7]: a post");
+        ReadWords(board, 16).Should().Equal(packet[..16]);
     }
 
     /// <summary>
@@ -302,7 +322,7 @@ public class AltoEthernetTests
         else
         {
             memory[PostLocation].Should().Be(OutputDone);
-            memory[LoadLocation].Should().Be((ushort)((1 << (collisions + 1)) - 1), "7.1's 2^(n+1) - 1");
+            memory[LoadLocation].Should().Be((ushort)((1 << (collisions + 1)) - 1), "it starts at 1 (7.3) and each collision shifts in a one");
             ether.Sent.Should().ContainSingle().Which.Should().Equal(packet);
         }
     }
@@ -401,6 +421,34 @@ public class AltoEthernetTests
         ether.Send(breath);
         AltoDisplayTests.RunFor(alto, PacketCycles);
         alto.Memory.Bank(0)[0x3000].Should().Be(0x1357);
+    }
+
+    // Runs the board while its task doesn't run.
+    private static void RunBoard(AltoEthernet board, int cycles)
+    {
+        for (int i = 0; i < cycles; i++)
+        {
+            board.BeginCycle(AltoTasks.Emulator);
+            board.EndCycle(refreshWakeup: false);
+        }
+    }
+
+    // Takes words from the buffer as the task does, with EIDFCT.
+    private static List<ushort> ReadWords(AltoEthernet board, int count)
+    {
+        AltoTaskFunctions read = new(AltoTasks.Ethernet, AltoBusSource.TaskSpecific4, 0, 0);
+        List<ushort> words = [];
+        for (int i = 0; i < count; i++)
+        {
+            board.BeginCycle(AltoTasks.Ethernet);
+            ushort word = board.ReadBus(read);
+            words.Add(word);
+            board.Execute(read, word);
+            board.EndCycle(refreshWakeup: false);
+            RunBoard(board, 3);
+        }
+
+        return words;
     }
 
     private static AltoMachine Start(int host, AltoTestEther? ether)

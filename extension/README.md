@@ -131,9 +131,9 @@ the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs needs MAME's
 the SDK's source, ROM1's Mesa emulator included. `controlStore` picks `2kRom` (the default), `1kRom`, which a few programs such as Othello need, or `3kRam`. It has two Diablo Model 31 drives, or one Model 44 (`diabloModel`, which follows the packs), and boots the pack in the
 first (Save writes a pack back to its image); New makes blank packs, for CopyDisk or Install to write. It steps its
 emulated instructions, shown in octal, and takes the display's mouse, whose left, middle and right buttons are its
-red, yellow and blue. `ethernet` fits its Ethernet board, on a cable with the other Altos on this computer (`computer`) or
-on the local network too (`network`, UDP port 42424, which ContrAlto also uses), at the address in `hostAddress` or a
-random one: two of them can play Maze War. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's
+red, yellow and blue. `ethernet` fits its Ethernet board, on a cable with the Altos on this computer (`computer`) or on the
+local network (`network`, UDP port 42424, which ContrAlto also uses) that are set the same, at the address in
+`hostAddress` or a random one. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's
 instructions and microcode, which a project doesn't build, so Start Machine offers no source or binary and no project
 targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`, and without a folder or a whole set in the cache (or with `roms: sdk`) builds the ROM and the GROMs

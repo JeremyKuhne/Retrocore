@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Diagnostics;
+using System.Net;
 using Retrocore.Hosting;
 
 namespace Retrocore.Tests;
@@ -53,6 +54,22 @@ public class AltoUdpEtherTests
         Hears(second, mark, TimeSpan.FromSeconds(10)).Should().BeTrue();
         Hears(third, mark, TimeSpan.FromSeconds(10)).Should().BeTrue();
         Hears(first, mark, TimeSpan.FromMilliseconds(200)).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A packet broadcast on two networks is taken once, and again when its sender repeats it.
+    /// </summary>
+    [TestMethod]
+    public void AnotherNetworksCopyIsDropped()
+    {
+        using AltoUdpEther ether = new(network: false);
+        IPEndPoint wired = new(IPAddress.Parse("192.0.2.1"), 5000);
+        IPEndPoint wireless = new(IPAddress.Parse("198.51.100.1"), 5000);
+        ether.IsCopy(wired, [0, 1, 0x22, 0x11]).Should().BeFalse();
+        ether.IsCopy(wireless, [0, 1, 0x22, 0x11]).Should().BeTrue();
+        ether.IsCopy(wired, [0, 1, 0x22, 0x11]).Should().BeFalse();
+        ether.IsCopy(wireless, [0, 1, 0x22, 0x11]).Should().BeTrue();
+        ether.IsCopy(wired, [0, 1, 0x22, 0x12]).Should().BeFalse();
     }
 
     private static bool Hears(AltoUdpEther ether, ushort mark, TimeSpan wait)

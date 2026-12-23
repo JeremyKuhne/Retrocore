@@ -239,14 +239,24 @@ public class AltoDebugTargetTests
         using (AltoDebugTarget target =
             AltoDebugTarget.Launch(new() { ["ethernet"] = "computer", ["hostAddress"] = 42 }))
         {
-            target.Machine.Ethernet?.HostAddress.Should().Be(42);
-            target.Machine.Ethernet?.Ether.Should().NotBeNull();
+            AltoEthernet board = AltoTestEther.Board(target.Machine);
+            board.HostAddress.Should().Be(42);
+            board.Ether.Should().NotBeNull();
             target.Hardware().Single(row => row.Id == "ethernet").Value.Should().Be("Host 42 (52B)");
         }
 
         using (AltoDebugTarget target = AltoDebugTarget.Launch(new() { ["ethernet"] = "computer" }))
         {
-            target.Machine.Ethernet?.HostAddress.Should().BeInRange(1, 254);
+            AltoTestEther.Board(target.Machine).HostAddress.Should().BeInRange(1, 254);
+        }
+
+        // A machine that is off has the board, and doesn't open the network.
+        JsonObject off = new() { ["machine"] = "alto", ["ethernet"] = "computer" };
+        using (AltoDebugTarget target = (AltoDebugTarget)OffMachine.Build(off))
+        {
+            AltoTestEther.Board(target.Machine).Ether.Should().BeNull();
+            OffMachine.Off(target.Hardware(), off).Single(row => row.Id == "ethernet").Value
+                .Should().Contain("random");
         }
 
         Action unknown = () => AltoDebugTarget.Launch(new() { ["ethernet"] = "token ring" });

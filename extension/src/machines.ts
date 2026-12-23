@@ -429,7 +429,7 @@ const altoEthernet: MachineChoice = {
     values: [
         { label: "None", detail: "No Ethernet board", value: "none" },
         { label: "This computer", detail: "Reaches the other Altos running on this computer", value: "computer" },
-        { label: "Local network", detail: "Reaches the network's Altos too, ContrAlto's included", value: "network" }
+        { label: "Local network", detail: "Reaches the network's Altos set to this, and ContrAlto's", value: "network" }
     ],
     default: "none"
 };

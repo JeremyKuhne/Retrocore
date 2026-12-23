@@ -65,7 +65,7 @@ public sealed class AltoEthernet
 
     private const int CyclesPerBit = 2;
 
-    // The carrier's one-shot, 425 ns: 2.5 cycles.
+    // The carrier's one-shot, 425 ns: 2.5 cycles, rounded up.
     private const int CarrierCycles = 3;
 
     // How often the cable is asked for a packet, and the least silence before one: 64 cycles, 10.9 us.
@@ -263,7 +263,9 @@ public sealed class AltoEthernet
     /// <summary>
     ///  Runs the board for the rest of a processor cycle, after its instruction.
     /// </summary>
-    /// <param name="refreshWakeup">Whether the memory refresh task's wakeup, SWAKMRT, is on.</param>
+    /// <param name="refreshWakeup">
+    ///  Whether the memory refresh task's wakeup pulse, SWAKMRT, comes in this cycle.
+    /// </param>
     public void EndCycle(bool refreshWakeup)
     {
         ClockCable();
@@ -446,7 +448,9 @@ public sealed class AltoEthernet
         int data = _passingBit - 1;
         int bit = data < 0 ? 1 : (packet[data >> 4] >> (15 - (data & 15))) & 1;
         _carrier = CarrierCycles;
-        if (_inOn)
+
+        // Sheet 9: losing the carrier holds the receiver's clock off until the receiver is ready for another packet.
+        if (_inOn && !_lostCarrier)
         {
             ReceiveBit(bit);
         }
@@ -457,7 +461,7 @@ public sealed class AltoEthernet
         }
     }
 
-    // Sheet 18: 51's two flip-flops.
+    // Sheet 19: 51's two flip-flops.
     private void ClockCountdown(bool refreshWakeup)
     {
         bool tick = _countdownArmed && refreshWakeup;
@@ -490,9 +494,16 @@ public sealed class AltoEthernet
         if (InShiftFull)
         {
             _messageInProgress = true;
-            _dataLate |= _latchFull;
-            _latch = (ushort)_inShift;
-            _latchFull = true;
+            if (_latchFull)
+            {
+                // The latch keeps the word it has (sheets 10 and 23), and this one is lost.
+                _dataLate = true;
+            }
+            else
+            {
+                _latch = (ushort)_inShift;
+                _latchFull = true;
+            }
         }
     }
 
@@ -517,7 +528,7 @@ public sealed class AltoEthernet
         }
     }
 
-    // Sheets 17, 18 and 21, a transmit clock.
+    // Sheets 17 to 19 and 21, a transmit clock.
     private void ClockTransmitter()
     {
         _collision |= _other;

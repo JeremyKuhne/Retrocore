@@ -13,13 +13,14 @@ using Touki;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  An Alto's Ethernet cable over UDP: each packet is a datagram that every other Alto on the cable receives.
+///  An Alto's Ethernet cable over UDP: each packet goes to every other Alto on the cable.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   A cable is one of two kinds. On the local network, datagrams are broadcast to port 42424 on every network the
 ///   computer is on, so the Altos of other computers hear them, ContrAlto's included. On this computer alone, they go to
-///   a multicast group over the loopback interface, which nothing outside the computer hears.
+///   a multicast group over the loopback interface, which nothing outside the computer hears. The two are separate:
+///   Altos on one computer hear each other when they are on the same kind.
 ///  </para>
 ///  <para>
 ///   A datagram is the packet's length in words, without a checksum, and its words, all high byte first. That format and
@@ -29,6 +30,10 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   Several machines on one computer listen on the same port, so each sends from a port of its own, by which it knows
 ///   its own datagrams when they come back.
+///  </para>
+///  <para>
+///   A computer on several networks broadcasts a packet on each, so a station that hears more than one of them gets
+///   copies, each from the sender's address on its network. The first is taken and the others dropped.
 ///  </para>
 /// </remarks>
 internal sealed class AltoUdpEther : DisposableBase, IAltoEther
@@ -46,6 +51,11 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
     // The most packets kept for a machine that isn't taking them, such as one the debugger has stopped.
     private const int MostWaiting = 64;
 
+    private const int RetryMilliseconds = 100;
+
+    // The most senders remembered, which only something other than Altos would reach.
+    private const int MostSenders = 256;
+
     private static readonly IPAddress s_computerGroup = IPAddress.Parse("239.255.42.24");
 
     private readonly Socket _receiver;
@@ -53,6 +63,9 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
     private readonly IPEndPoint[] _destinations;
     private readonly HashSet<IPAddress> _ownAddresses = [];
     private readonly int _ownPort;
+
+    // Each sending port's last datagram taken, and the address it came from.
+    private readonly Dictionary<int, (IPAddress Address, byte[] Datagram)> _lastTaken = [];
     private readonly ConcurrentQueue<ushort[]> _waiting = [];
     private readonly CancellationTokenSource _closing = new();
 
@@ -63,6 +76,7 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
     ///  <see langword="true"/> for the local network's cable, <see langword="false"/> for this computer's.
     /// </param>
     /// <exception cref="SocketException">The port can't be opened.</exception>
+    /// <exception cref="NetworkInformationException">The computer's networks can't be listed.</exception>
     internal AltoUdpEther(bool network)
     {
         int port = network ? NetworkPort : ComputerPort;
@@ -119,7 +133,7 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
             {
                 _sender.SendTo(datagram, destination);
             }
-            catch (SocketException)
+            catch (Exception e) when (e is SocketException or ObjectDisposedException)
             {
             }
         }
@@ -180,6 +194,35 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
         return packet;
     }
 
+    /// <summary>
+    ///  Notes a datagram, and gets whether it is another network's copy of its sender's last one.
+    /// </summary>
+    /// <param name="from">Where it is from.</param>
+    /// <param name="datagram">The datagram.</param>
+    /// <returns><see langword="true"/> if it is a copy.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   A sender that repeats a packet sends it from the same address again, so its first copy is taken.
+    ///  </para>
+    /// </remarks>
+    internal bool IsCopy(IPEndPoint from, ReadOnlySpan<byte> datagram)
+    {
+        if (_lastTaken.TryGetValue(from.Port, out (IPAddress Address, byte[] Datagram) last)
+            && !last.Address.Equals(from.Address)
+            && datagram.SequenceEqual(last.Datagram))
+        {
+            return true;
+        }
+
+        if (_lastTaken.Count >= MostSenders)
+        {
+            _lastTaken.Clear();
+        }
+
+        _lastTaken[from.Port] = (from.Address, datagram.ToArray());
+        return false;
+    }
+
     // The broadcast address of each network the computer is on, whose own addresses go in the set.
     private static HashSet<IPAddress> Broadcasts(HashSet<IPAddress> own)
     {
@@ -210,8 +253,7 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
     }
 
     // Whether a datagram is this cable's own, come back.
-    private bool IsOwn(EndPoint from) =>
-        from is IPEndPoint point && point.Port == _ownPort && _ownAddresses.Contains(point.Address);
+    private bool IsOwn(IPEndPoint from) => from.Port == _ownPort && _ownAddresses.Contains(from.Address);
 
     private async Task ListenAsync()
     {
@@ -224,23 +266,28 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
             {
                 ValueTask<SocketReceiveFromResult> next = _receiver.ReceiveFromAsync(datagram, any, closing);
                 SocketReceiveFromResult result = await next.ConfigureAwait(continueOnCapturedContext: false);
-                ushort[]? packet = IsOwn(result.RemoteEndPoint)
-                    ? null
-                    : Decode(datagram.AsSpan(0, result.ReceivedBytes));
-
-                if (packet is not null && _waiting.Count < MostWaiting)
+                if (result.RemoteEndPoint is IPEndPoint from
+                    && !IsOwn(from)
+                    && Decode(datagram.AsSpan(0, result.ReceivedBytes)) is { } packet
+                    && !IsCopy(from, datagram.AsSpan(0, result.ReceivedBytes))
+                    && _waiting.Count < MostWaiting)
                 {
                     _waiting.Enqueue(packet);
                 }
+
+                continue;
             }
             catch (SocketException)
             {
-                // Windows reports an earlier datagram's failure here; the next one can still come.
+                // That datagram is lost; the next can still come.
             }
             catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException)
             {
                 return;
             }
+
+            // After a failure, wait, in case it lasts.
+            await Task.Delay(RetryMilliseconds, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
         }
     }
 }

@@ -2649,7 +2649,7 @@
                 "enumDescriptions": [
                   "No Ethernet board.",
                   "The board, on a cable with the other Altos running on this computer.",
-                  "The board, on a cable that also reaches the local network's Altos, ContrAlto's included: packets are broadcast on UDP port 42424."
+                  "The board, on a cable that reaches the local network's Altos that say the same, and ContrAlto's: packets are broadcast on UDP port 42424."
                 ],
                 "description": "Xerox Alto II: the Ethernet board and what its cable reaches. none by default."
               },

@@ -273,8 +273,8 @@ In Jeremy's private `plans` repository under `RetroCore/assets`, as the Coleco a
   engine's code, which comes after the engine's own design.
 
 Then: the pack image format, whether MAME's `alto2` boots the Executive from a pack (its status is that oracle's
-limit), which Mesa version each ROM1 set is (settled in phase 4d), whether the ALU and
-Ethernet PROMs were ever dumped, and how the Alto I PROMs marked 23 differ from the manual's version 24.
+limit), which Mesa version each ROM1 set is (settled in phase 4d), whether the ALU
+PROMs were ever dumped (the Ethernet's were), and how the Alto I PROMs marked 23 differ from the manual's version 24.
 
 ### 1. The engine
 
@@ -740,10 +740,11 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   packs. Another 40 or so programs were run beside ContrAlto once and looked at; the games that move or pick at random
   can't be compared point for point. One difference is ContrAlto's: a field's first line has the last field's polarity
   there, and the first display control block's here, since DHT runs at the start of vertical retrace (section 4.2).
-  BravoX, Chat, FTP, Maze and BattleShip stop in Swat for want of a network interface, on both, without phase 5's. Invaders runs on ContrAlto but waits here for the
-  Ethernet to post a packet it sends, so it needs phase 5; the Mesa Chess on `allgames.dsk` waits too,
-  probably for the same, as it has set up a packet's buffer that is never posted. One fault came out: a typed capital had SHIFT and its key go down together, and Bravo took the letter
-  small, so `AltoKeyboard.Type` now puts SHIFT down first.
+  BravoX, Chat, FTP, Maze and BattleShip stopped in Swat for want of a network interface, on both. Invaders ran on
+  ContrAlto but waited here, where no Ethernet was fitted, for a packet it sends to post; the Mesa Chess on
+  `allgames.dsk` waited too, probably for the same, as it has set up a packet's buffer that is never posted. One fault
+  came out: a typed capital had SHIFT and its key go down together, and Bravo took the letter small, so
+  `AltoKeyboard.Type` now puts SHIFT down first.
 - **Phase 4d, ROM1** (2026-12-23): `Roms/AltoIIRom1.mu` is ROM1, the Mesa emulator, in Mu's language, and assembles to
   the dump's `XM51` PROMs bit for bit (`AltoRom1SourceTests`). Its statements are in routine order rather than address
   order, with the predefinitions that put each where the PROMs have it, and `AltoII.Constants.mu` holds the constant

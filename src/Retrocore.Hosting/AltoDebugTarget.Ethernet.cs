@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Net.Sockets;
+using System.ComponentModel;
 
 namespace Retrocore.Hosting;
 
@@ -19,11 +19,12 @@ internal sealed partial class AltoDebugTarget
             return;
         }
 
+        // A socket's and the network list's errors are both this.
         try
         {
             _ether = new AltoUdpEther(network);
         }
-        catch (SocketException e)
+        catch (Win32Exception e)
         {
             int port = network ? AltoUdpEther.NetworkPort : AltoUdpEther.ComputerPort;
             throw new ArgumentException($"The Ethernet can't open UDP port {port}: {e.Message}", e);

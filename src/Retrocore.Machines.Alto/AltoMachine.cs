@@ -142,7 +142,7 @@ public sealed partial class AltoMachine : IAltoEngineHost
             ethernet.BeginCycle(task);
             Engine.Step();
             Display.EndCycle();
-            ethernet.EndCycle((Display.Wakeups & (1 << AltoTasks.MemoryRefresh)) != 0);
+            ethernet.EndCycle(Display.RefreshPulse);
         }
         else
         {

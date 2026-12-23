@@ -940,7 +940,7 @@ in this repository.
 
 -------------------------------------------------------------------------------
 
-29. ContrAlto 2 — UDPEncapsulation.cs, the Alto's Ethernet over UDP
+29. ContrAlto 2 — UDPEncapsulation.cs, the Alto's Ethernet over UDP (https://github.com/jdersch/Contralto2)
 
    src/Retrocore.Hosting/AltoUdpEther.cs sends the Xerox Alto's Ethernet packets in the UDP format of ContrAlto 2's
    ContraltoLib/IO/UDPEncapsulation.cs, so that the two can share a network: the port, the length word and the byte

@@ -14,7 +14,7 @@ internal sealed class AltoTestEther
     private readonly List<AltoTestStation> _stations = [];
 
     /// <summary>
-    ///  Gets every packet sent, in order.
+    ///  Gets every packet that has been on the cable, a test's own included, in order.
     /// </summary>
     public List<ushort[]> Sent { get; } = [];
 

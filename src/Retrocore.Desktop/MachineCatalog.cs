@@ -129,7 +129,7 @@ internal static class MachineCatalog
     [
         new("None", "none", "No Ethernet board"),
         new("This computer", "computer", "Reaches the other Altos running on this computer"),
-        new("Local network", "network", "Reaches the network's Altos too, ContrAlto's included"),
+        new("Local network", "network", "Reaches the network's Altos set to this, and ContrAlto's"),
     ], "none");
 
     // The ColecoVision's video standard, which picks the video chip and OS7, and its sound.

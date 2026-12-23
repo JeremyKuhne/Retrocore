@@ -29,8 +29,8 @@ namespace Retrocore.Desktop;
 ///   which TOS turns over.
 ///  </para>
 ///  <para>
-///   The Alto's keyboard is typed, and its keyset's five keys are the host's keys that it lacks, as the display panel's
-///   <c>altoKeys</c> have them: Home and the left, up, right and down arrows, from the left. In Maze War they turn
+///   The Alto's keyboard is typed, and its keyset's five keys are host keys that type nothing on it, as the display
+///   panel's <c>altoKeys</c> have them: Home and the left, up, right and down arrows, from the left. In Maze War they turn
 ///   around, turn left, go forward, turn right and back up.
 ///  </para>
 /// </remarks>

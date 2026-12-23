@@ -368,8 +368,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                         void displaySession.customRequest("retro/key", { code: panelKeyCode(input) }).then(undefined, showError);
                     }
                 } else if (panelMatrixKey(input) !== undefined) {
-                    // The Model II's, the Apple IIgs's and the Macintosh's keys, held on their keyboards while the
-                    // screen's are down. A key let go goes only to the session it went down on.
+                    // The Model II's, the Apple IIgs's, the Macintosh's, the Atari ST's and the Alto's keyset's keys, held
+                    // while the screen's are down. A key let go goes only to the session it went down on.
                     const key = panelMatrixKey(input);
                     const to = key === undefined ? undefined : routeMatrixKey(heldMatrix, displaySession, displayMachine, key);
                     const request = heldKeyRequest(displayMachine, key);

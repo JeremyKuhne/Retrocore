@@ -746,8 +746,8 @@ const stKeys={Escape:'1',Minus:'12',Equal:'13',Backspace:'14',Tab:'15',BracketLe
 ['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].forEach((row,i)=>{[...row].forEach((letter,j)=>{stKeys['Key'+letter]=String([16,30,44][i]+j);});});
 [11,2,3,4,5,6,7,8,9,10].forEach((code,i)=>{stKeys['Digit'+i]=String(code);});
 [112,109,110,111,106,107,108,103,104,105].forEach((code,i)=>{stKeys['Numpad'+i]=String(code);});
-// The Alto's keyset, five keys under the left hand, by place from the left, on keys that its keyboard lacks: Home and the
-// arrows, which in Maze War turn around, turn left, go forward, turn right and back up. The keyboard's own are typed.
+// The Alto's keyset, five keys under the left hand, by place from the left, on keys that type nothing on the Alto: Home and
+// the arrows, which in Maze War turn around, turn left, go forward, turn right and back up. The keyboard's own are typed.
 const altoKeys={Home:'0',ArrowLeft:'1',ArrowUp:'2',ArrowRight:'3',ArrowDown:'4'};
 // The machines with keys that are held while they are down, rather than typed.
 const heldKeys={'trs80-model2':model2Keys,'apple2gs':iigsKeys,'mac128k':macKeys,'mac512k':macKeys,'macplus':macPlusKeys,

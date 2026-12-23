@@ -11,7 +11,8 @@ drive (3d) boot the Executive from a Bitsavers pack, where three of Xerox's diag
 debugger, Start Machine and the Desktop, with its packs as drives (3f), and its boots match ContrAlto 2's (3g), which
 completes the phase. Phase 4 has the Diablo 44 and blank packs (4a), the Alto file system (4b), Xerox's software
 compared with ContrAlto 2's screens (4c), and ROM1's Mesa emulator from source, with the 2K ROM the default (4d), which
-completes the phase. Phase 5 has the Ethernet board and its cable over UDP (5a); the software that needs it is next.
+completes the phase. Phase 5 has the Ethernet board and its cable over UDP (5a), and the keyset and the software that needs them (5b);
+booting from the net is next.
 The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](../ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
@@ -331,8 +332,9 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
 - The Ethernet PROMs' sources (built, 5a).
 - Two Retrocore Altos playing Maze War (built, 5a), and the keyset in the clients, which the game is played with
   (built).
-- The other programs that need the Ethernet: BravoX, Chat, `FTP`, BattleShip, Invaders and the Mesa Chess.
-- Booting from the net with IFS run as a server, and IFS's file service from the Executive's `FTP`.
+- The other programs that need the Ethernet: BravoX, `FTP`, BattleShip, Invaders and the Mesa Chess (built, 5b).
+- Booting from the net with IFS run as a server, Chat, which the Executive fetches from a boot server, and IFS's file
+  service from `FTP`.
 
 ### 6. The rest of the PROMs and options
 
@@ -775,5 +777,9 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   One fault came out in the engine: a fetch after a store in the same reference read the word stored, not the other
   word of the pair (section 2.3's double-word store/fetch), so EBLOC's interrupts were lost. The memory address
   board's flip-flop a2b (`AIM.SIL-7`) toggles at each store or fetch of a reference, and the engine now does.
-  The keyset is on Home and the arrow keys in VS Code and the Desktop (`alto/keyset`), which the Alto's keyboard lacks;
-  Maze War's five keys turn around, turn left, go forward, turn right and back up.
+- **Phase 5b, the keyset and the software** (2026-12-23): the keyset is on Home and the arrow keys in VS Code and the
+  Desktop (`alto/keyset`), which type nothing on it; Maze War's five keys turn around, turn left, go forward, turn
+  right and back up. With the board fitted, two Altos copy a file with `FTP` (`AltoFtpTests`; the other Alto is
+  `0#2#`, net 0 and host 2), Invaders plays, BravoX opens (it needs a 2K ROM), the Mesa Chess opens after about 10
+  name lookups that no server answers, and BattleShip opens and waits for an opponent. BattleShip and Chess haven't
+  been played between two machines.

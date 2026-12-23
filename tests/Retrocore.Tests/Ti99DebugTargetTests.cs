@@ -968,10 +968,11 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
-    ///  A launch's <c>cartridge</c> may be a <c>.rpk</c> package, which holds its own GROMs, so
-    ///  <c>cartridgeGroms</c> is refused beside it, as is a package given as <c>cartridgeGroms</c>; a package the launch
-    ///  can't read is refused with its path, as is an image too large for its space. A paged board's bank shows in the hardware view and follows the program's writes; Mini Memory's RAM is
-    ///  a region the memory view can change, and an MBX cartridge's RAM one between its ROM's two.
+    ///  A launch's <c>cartridge</c> may be a <c>.rpk</c> package, which holds its own GROMs, so <c>cartridgeGroms</c>
+    ///  is refused beside it, as is a package given as <c>cartridgeGroms</c>; a package the launch can't read is
+    ///  refused with its path, as is an image too large for its space. A paged board's bank shows in the hardware view
+    ///  and follows the program's writes; Mini Memory's RAM is a region the memory view can change, and an MBX
+    ///  cartridge's RAM one between its ROM's two.
     /// </summary>
     [TestMethod]
     public void LaunchesACartridgePackage()

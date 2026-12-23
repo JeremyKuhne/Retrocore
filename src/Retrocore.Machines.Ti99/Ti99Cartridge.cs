@@ -40,9 +40,9 @@ namespace Retrocore.Machines.Ti99;
 ///   bits alone, and a one written to one selects its bank; a zero does nothing. The manual's routine for programs
 ///   writes 16 bits, the same values but for bank 0, where its <c>SLA R1,0</c>, with 0 in R0, shifts 16 places and it
 ///   writes zeros: here that leaves the bank as it was, since the manual doesn't say what the board does. DataBioTics'
-///   ROM cartridges bank the same way (Desk Top Publisher's own code writes <c>&gt;0008</c> and <c>&gt;0080</c> there),
-///   and the manual gives its bank logic up to 64 KB of ROM: eight banks, whose bits by the same rule are the 16 the
-///   routine writes.
+///   ROM cartridges bank the same way (WHTech's dump of Desk Top Publisher has code that writes <c>&gt;0008</c> and
+///   <c>&gt;0080</c> there), and the manual gives its bank logic up to 64 KB of ROM: eight banks, whose bits by the
+///   same rule are the 16 the routine writes.
 ///  </para>
 ///  <para>
 ///   An MBX cartridge keeps the first 4 KB of its ROM at <c>&gt;6000</c> and selects one of up to four 4 KB banks for

@@ -40,7 +40,6 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     private const ushort HighExpansionStart = 0xA000;
     private const int HighExpansionSize = 0x6000;
 
-
     private static readonly DebugRegisters s_registers = new(Tms9900Isa.Description);
 
     private readonly Ti99Machine _machine;

@@ -56,7 +56,7 @@ public static class Ti99CartridgePackage
     /// <returns>The cartridge.</returns>
     /// <exception cref="InvalidDataException">
     ///  The package is not a ZIP with a layout, the layout is malformed or names a missing dump, a dump is larger
-    ///  than its space, or its board isn't one read yet.
+    ///  than its space, a ROM in the 74LS379's order isn't a power of two banks, or its board isn't one read here.
     /// </exception>
     public static Ti99Cartridge Read(byte[] bytes)
     {

@@ -105,9 +105,9 @@ internal sealed partial class Ti99DebugTarget
     ///  <para>
     ///   <c>cartridgeRam</c> names a file that keeps the cartridge's RAM between sessions, as its battery does (Mini
     ///   Memory's 4 KB, SUPER SPACE II's 32 KB or an MBX cartridge's 1 KB): it loads at the launch when it exists, and
-    ///   is written as the session ends and at the recovery journal's checkpoints: the first one when the file didn't exist, else once the RAM has changed
-    ///   (<see cref="IRecordingTarget"/>). It is refused for a launch with no cartridge with RAM, and a file of
-    ///   another size is refused.
+    ///   is written as the session ends and at the recovery journal's checkpoints: the first one when the file didn't
+    ///   exist, else once the RAM has changed (<see cref="IRecordingTarget"/>). It is refused for a launch with no
+    ///   cartridge with RAM, and a file of another size is refused.
     ///  </para>
     ///  <para>
     ///   The disk controller's DSR ROM is MAME's <c>ti99_fdc</c> set, <c>fdc_dsr.u26</c> and <c>fdc_dsr.u27</c>, in

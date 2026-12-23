@@ -1772,7 +1772,7 @@ internal sealed class MachineHost : DisposableBase
 
     private static readonly string[] s_keyRequests = [IigsKeyRequest, MacKeyRequest, StKeyRequest, AltoKeysetRequest];
 
-    // The machine's request that holds a key down, or null for one whose keys are typed.
+    // The machine's request that holds a key down, or null for one without any.
     private string? KeyRequest() => s_keyRequests.FirstOrDefault(_target.Devices.Requests.ContainsKey);
 
     // The machine's own request that changes its sound, such as apple2/sound, or null.

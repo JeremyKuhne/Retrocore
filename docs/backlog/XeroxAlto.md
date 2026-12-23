@@ -11,8 +11,8 @@ drive (3d) boot the Executive from a Bitsavers pack, where three of Xerox's diag
 debugger, Start Machine and the Desktop, with its packs as drives (3f), and its boots match ContrAlto 2's (3g), which
 completes the phase. Phase 4 has the Diablo 44 and blank packs (4a), the Alto file system (4b), Xerox's software
 compared with ContrAlto 2's screens (4c), and ROM1's Mesa emulator from source, with the 2K ROM the default (4d), which
-completes the phase. Phase 5 has the Ethernet board and its cable over UDP (5a), and the keyset and the software that needs them (5b);
-booting from the net is next.
+completes the phase. Phase 5 has the Ethernet board and its cable over UDP (5a), and the keyset and the
+software that needs them (5b); booting from the net is next.
 The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](../ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
@@ -333,8 +333,8 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
 - Two Retrocore Altos playing Maze War (built, 5a), and the keyset in the clients, which the game is played with
   (built).
 - The other programs that need the Ethernet: BravoX, `FTP`, BattleShip, Invaders and the Mesa Chess (built, 5b).
-- Booting from the net with IFS run as a server, Chat, which the Executive fetches from a boot server, and IFS's file
-  service from `FTP`.
+- Booting from the net with IFS run as a server, IFS's file service from `FTP`, and Chat, which needs a server to talk
+  to (and which the Executive fetches from a boot server on a pack without it, such as `allgames.dsk`).
 
 ### 6. The rest of the PROMs and options
 

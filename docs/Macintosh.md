@@ -62,8 +62,8 @@ main keys' digits and symbols.
 In the editor, a click on the screen captures the mouse, and Esc lets it go, without typing Escape on the SE. In the
 desktop app the pointer over the picture moves the Macintosh's. Each dot the pointer moves is a step of the mouse. With
 the Control Panel's mouse tracking on, the ROM moves its own pointer further when the mouse goes fast, so in the desktop
-app the two can drift apart; pushing against the screen's edge brings them together. The key bar's Reset presses the
-reset switch.
+app the two can drift apart; pushing against the screen's edge brings them together.
+Reset, on the editor's key bar or in the panel the desktop app's keyboard icon opens, presses the reset switch.
 
 ## Disks
 

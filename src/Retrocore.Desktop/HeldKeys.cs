@@ -10,7 +10,7 @@ namespace Retrocore.Desktop;
 
 /// <summary>
 ///  The Apple IIgs's, the Macintosh's or the Atari ST's keys the screen holds down: by a key of the host's while it is
-///  down, or by a button that latches one, such as Open Apple.
+///  down, or, for Caps Lock, from one press to the next.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -291,11 +291,8 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
         return true;
     }
 
-    /// <summary>
-    ///  Latches a key down, or lets go of its latch.
-    /// </summary>
-    /// <param name="code">The key's code.</param>
-    internal void ToggleLatch(byte code)
+    // Latches a key down, or lets go of its latch.
+    private void ToggleLatch(byte code)
     {
         bool was = IsDown(code);
         if (!_latched.Remove(code)) { _latched.Add(code); }

@@ -35,7 +35,7 @@ internal static class KeyShortcuts
     {
         "apple2" when IsBoard(model) =>
         [
-            new("Ctrl+Letter", "Control character"),
+            new("Ctrl+Letter, @ [ \\ ] ^ _", "Control character"),
             new("Left Alt", "Button 0"),
             new("Right Alt", "Button 1"),
             new("Esc", "Esc"),
@@ -43,7 +43,7 @@ internal static class KeyShortcuts
         ],
         "apple2" or "apple3" =>
         [
-            new("Ctrl+Letter", "Control character"),
+            new("Ctrl+Letter, @ [ \\ ] ^ _", "Control character"),
             new("Left Alt", "Open Apple"),
             new("Right Alt", machine == "apple3" ? "Solid Apple" : "Closed Apple"),
             new("Esc", "Esc"),
@@ -186,6 +186,8 @@ internal static class KeyShortcuts
         [
             new("Esc", "Escape"),
             new("End", "Copy"),
+            new("Backspace", "Delete"),
+            new("Scroll Lock", "Shift Lock"),
             new("F1 to F9, F10", "f1 to f9, f0"),
             new("Ctrl+F12", "Break"),
             new("Shift+Ctrl+F12", "Boot the disk")

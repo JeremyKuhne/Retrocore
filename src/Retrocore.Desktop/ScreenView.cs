@@ -144,7 +144,7 @@ internal sealed class ScreenView : Control
 
     /// <summary>
     ///  Presses keys together, long enough for the keyboard to be read, such as the Apple IIgs's Open Apple-Control-Esc,
-    ///  which the host's own shortcuts can take first, or the Atari ST's Help.
+    ///  which the host's own shortcuts can take first.
     /// </summary>
     /// <param name="chord">The keys' codes, in the order they go down.</param>
     internal void TapHeldKeys(params byte[] chord)

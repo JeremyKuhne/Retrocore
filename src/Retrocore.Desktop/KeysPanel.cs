@@ -28,6 +28,7 @@ internal sealed class KeysPanel : Popup
 
     private readonly StackPanel _rows = new();
     private readonly WrapPanel _buttons = new() { Orientation = Orientation.Horizontal };
+    private readonly StackPanel _press = new();
     private readonly Border _frame;
 
     /// <summary>
@@ -46,10 +47,11 @@ internal sealed class KeysPanel : Popup
 
         StackPanel common = new();
         foreach (KeyShortcut shortcut in KeyShortcuts.Common) { common.Children.Add(Row(shortcut)); }
+        _press.Children.AddRange([Heading("Click to press"), _buttons]);
         StackPanel content = new()
         {
             Margin = new Thickness(14, 10, 14, 12),
-            Children = { _title, _rows, Heading("Click to press"), _buttons, Heading("With every machine"), common },
+            Children = { _title, _rows, _press, Heading("With every machine"), common },
         };
 
         _frame = new Border
@@ -70,6 +72,15 @@ internal sealed class KeysPanel : Popup
 
         Child = _frame;
         Opened += (_, _) => _frame.Focus();
+    }
+
+    /// <summary>
+    ///  Gets or sets whether the keys to press with a click are shown, as they are while the machine runs.
+    /// </summary>
+    internal bool CanPress
+    {
+        get => _press.IsVisible;
+        set => _press.IsVisible = value;
     }
 
     /// <summary>

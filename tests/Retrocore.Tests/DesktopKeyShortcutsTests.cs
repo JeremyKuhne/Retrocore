@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Avalonia.Input;
 using Retrocore.Desktop;
 
 namespace Retrocore.Tests;
@@ -24,6 +25,28 @@ public sealed class DesktopKeyShortcutsTests
             IReadOnlyList<KeyShortcut> keys = KeyShortcuts.For(kind, machine.Label);
             keys.Select(key => key.Keys).Should().OnlyHaveUniqueItems(machine.Id).And.Contain("Ctrl+F12", machine.Id);
         }
+    }
+
+    /// <summary>
+    ///  Ctrl types the Apple II's control characters that aren't letters, and AltGr, which is Ctrl with Alt, doesn't.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <param name="shift">Whether Shift is held too.</param>
+    /// <param name="code">The control character.</param>
+    [TestMethod]
+    [DataRow(Key.D2, true, 0)]
+    [DataRow(Key.OemOpenBrackets, false, 27)]
+    [DataRow(Key.OemPipe, false, 28)]
+    [DataRow(Key.OemCloseBrackets, false, 29)]
+    [DataRow(Key.D6, true, 30)]
+    [DataRow(Key.OemMinus, true, 31)]
+    public void ControlTypesTheAppleIIsOtherControlCharacters(Key key, bool shift, int code)
+    {
+        KeyModifiers held = KeyModifiers.Control | (shift ? KeyModifiers.Shift : KeyModifiers.None);
+        KeyMap.Code("apple2", key, held).Should().Be(code);
+        KeyMap.Code("apple3", key, held).Should().Be(code);
+        KeyMap.Code("apple2", key, held | KeyModifiers.Alt).Should().BeNull();
+        KeyMap.Code("apple2", key, held & ~KeyModifiers.Control).Should().BeNull();
     }
 
     /// <summary>

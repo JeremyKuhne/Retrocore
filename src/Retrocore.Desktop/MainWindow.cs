@@ -638,6 +638,9 @@ internal sealed class MainWindow : Window
     {
         double scale = _settings.Scale;
         ScaleTransform transform = new(scale, scale);
+
+        // The room the keys panel opened with was for the zoom before.
+        _keysPanel.IsOpen = false;
         _paneZoom.LayoutTransform = transform;
         _activityZoom.LayoutTransform = transform;
         _statusZoom.LayoutTransform = transform;
@@ -662,6 +665,7 @@ internal sealed class MainWindow : Window
             }
             else
             {
+                _keysPanel.IsOpen = false;
                 _screen.Focus();
             }
 
@@ -1178,6 +1182,7 @@ internal sealed class MainWindow : Window
         ShowCrash(host);
         _machinePane.TypeLoad();
         _keys.IsVisible = running;
+        _keysPanel.CanPress = running;
         string hostName = host.Name;
         _offText.Text = $"{hostName} is off.";
 

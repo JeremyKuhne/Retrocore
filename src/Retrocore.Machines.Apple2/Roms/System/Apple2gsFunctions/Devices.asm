@@ -30,11 +30,41 @@
     ; <ResetAdb> takes the vectors for the flush of the keyboard and for the microcontroller's abort, so they are kept.
     phb
     jsr SetFirmwareDataBank
+.if ROM_VERSION = 3
+
+    ; The slot of the network: 2 or 1, or 0 without one.
+    stz a:NetworkSlots
+    stz a:NetworkSlots + 1
+    stz a:NetworkSlots + 2
+    lda a:SettingSlots + 2
+    cmp #SLOT_APPLETALK
+    beq SetNetworkSlot
+    lda a:SettingSlot1
+    cmp #SLOT_APPLETALK
+    bne KeepVectors
+    .assert SLOT_APPLETALK - 1 = 1, "Slot 1 is the setting less 1, and slot 2 the setting."
+    dec a
+
+    ;; Stores it.
+    SetNetworkSlot:
+    sta a:NetworkSlots
+    sta a:NetworkSlots + 1
+    sta a:NetworkSlots + 2
+
+    ;; Keeps the vectors.
+    KeepVectors:
+    ldx #KEPT_VECTOR_BYTES - 1
+
+    ;; Pushes a byte of them.
+    KeepVector:
+    lda a:FlushVector,x
+.else
     ldx #KEPT_VECTOR_BYTES - 1
 
     ;; Pushes a byte of them.
     KeepVector:
     lda l:FlushVector,x
+.endif
     pha
     dex
     bpl KeepVector
@@ -45,11 +75,42 @@
     ;; Pulls a byte of them.
     RestoreVector:
     pla
+.if ROM_VERSION = 3
+    sta a:FlushVector,x
+.else
     sta l:FlushVector,x
+.endif
     inx
     cpx #KEPT_VECTOR_BYTES
     bne RestoreVector
     plb
+.if ROM_VERSION = 3
+
+    ; Once after the power comes on, clears the slots' bytes in the screen's holes.
+    lda SlotHolesCleared
+    bne HolesClear
+    lda #$FF
+    sta SlotHolesCleared
+    lda #0
+    ldx #8
+
+    ;; Clears a slot's eight bytes, from slot 7's down to slot 1's.
+    ClearHoles:
+    dex
+    beq HolesClear
+    sta SlotHoles,x
+    sta SlotHoles + $80,x
+    sta SlotHoles + $100,x
+    sta SlotHoles + $180,x
+    sta SlotHoles + $200,x
+    sta SlotHoles + $280,x
+    sta SlotHoles + $300,x
+    sta SlotHoles + $380,x
+    bra ClearHoles
+
+    ;; They are clear.
+    HolesClear:
+.endif
     jsr CheckSoftEntry
     bne ColdStart
     lda SlotRomSettings
@@ -135,7 +196,33 @@
     bne NextSlot
 
     ; Bits 0 and 3 stay 0: slot 3 has soft switches of its own.
+.if ROM_VERSION = 3
+    and #%11110000
+
+    ; Slots 1 and 2 have more values, and only one of them is a card's.
+    tax
+    lda SettingSlots + 2
+    cmp #SLOT_CARD
+    bne CheckSlot1
+    txa
+    ora #%00000100
+    tax
+
+    ;; Slot 1.
+    CheckSlot1:
+    lda SettingSlot1
+    cmp #SLOT_CARD
+    bne HaveSlots
+    txa
+    ora #%00000010
+    tax
+
+    ;; X has a bit for each card.
+    HaveSlots:
+    txa
+.else
     and #%11110110
+.endif
     sta SlotRomSelect
     sta SlotRomSettings
 
@@ -177,7 +264,11 @@
     asl a
     sta a:ToolVolume
     jsr StartBlink
+.if ROM_VERSION = 3
+    jsr ResetAdb::SendAll
+.else
     jsr SendAdbSettings
+.endif
     plb
     rts
 .endproc

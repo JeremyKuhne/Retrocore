@@ -24,7 +24,11 @@ GcrHighBits3:
 .endrepeat
 
     ; Not used.
+.if ROM_VERSION = 3
+    .res 3, $FF
+.else
     .res 67, $FF
+.endif
 
 ;; Reads the next address field, through its hook: normally <ReadAddressDefault>.
 .proc ReadAddressField
@@ -33,11 +37,16 @@ GcrHighBits3:
 
 ;; Reads the next address field on <Side>. It looks at about 1,950 nibbles for its mark.
 ;; Out: FieldTrack, FieldSector, FieldSide, FieldFormat, FieldChecksum = the field
-;; Out: DriveSides = bit 7 set for the drive when the field says that the disk has two sides
-;; Out: SearchPages = negative when there was no mark
+;; Out: DriveSides = bit 7 set for the drive when the field says that the disk has two sides, in ROM 01
+;; Out: SidesRead = the same bit, in ROM 03
+;; Out: SearchPages = negative when there was no mark: $FF, or $80 in ROM 03 when the disk does not turn
+;; Out: ErrorCode = <ERROR_OFFLINE> for a disk that does not turn, in ROM 03
 ;; Out: carry = set for an error, with <DISK_ERROR_BAD_ADDRESS> in <DiskErrors>
 .proc ReadAddressDefault
     jsr WaitReady
+.if ROM_VERSION = 3
+    bcs NotReady
+.endif
     jsr SelectHead
     lda #7
     sta SearchPages
@@ -95,8 +104,13 @@ GcrHighBits3:
     lda a:FieldFormat
     asl a
     asl a
+.if ROM_VERSION = 3
+    and #TWO_SIDES
+    sta a:SidesRead
+.else
     asl a
     ror a:DriveSides,x
+.endif
     clc
     rts
 
@@ -106,6 +120,16 @@ GcrHighBits3:
     tsb a:DiskErrors
     sec
     rts
+.if ROM_VERSION = 3
+
+    ;; The disk does not turn.
+    NotReady:
+    lda #ERROR_OFFLINE
+    sta a:ErrorCode
+    lda #$80
+    sta SearchPages
+    bra Bad
+.endif
 .endproc
 
 ;; Selects <Side>'s head, and has the IWM read.
@@ -119,7 +143,11 @@ GcrHighBits3:
     ;; Reads the line, which selects the head.
     Read:
     jsr SenseLine
+.if ROM_VERSION = 3
+    lda Iwm::ReadMode
+.else
     lda Iwm::DataLatch
+.endif
     lda Iwm::DataLatch
     rts
 .endproc
@@ -130,7 +158,7 @@ GcrHighBits3:
 .endproc
 
 ;; Reads a data field into the nibble lanes, whose bytes are not yet in the order of the block: each group of four
-;; nibbles is three bytes' high bits and the low six of each.
+;; nibbles is three bytes' high bits and the low six of each. In ROM 03, `DirectRead` sends this to `ReadDataDirect`.
 ;; In: FieldSector = the sector of the address field
 ;; Out: carry = set for an error: no mark or another sector, without a bit in <DiskErrors>; or <DISK_ERROR_BAD_CHECKSUM>
 ;;   or <DISK_ERROR_BAD_EPILOGUE>
@@ -138,6 +166,14 @@ GcrHighBits3:
     stz Checksum2
     stz Checksum1
     stz Checksum0
+.if ROM_VERSION = 3
+    bit a:DirectRead
+    bpl StartSearch
+    jmp ReadDataDirect
+
+    ;; Looks for the mark.
+    StartSearch:
+.endif
     ldy #DATA_MARK_TRIES + 1
 
     ;; Starts the mark again.
@@ -280,6 +316,13 @@ GcrHighBits3:
     sec
     rts
 .endproc
+
+.if ROM_VERSION = 3
+    ; Not used.
+    .res 87, $FF
+
+.include "DirectReads.asm"
+.endif
 
 ;; Takes a block from the buffer into the nibble lanes, each byte exclusive-ORed with a checksum that the bytes before
 ;; it make. It also works out the first group's high bits.
@@ -521,6 +564,82 @@ GcrHighBits3:
     rts
 .endproc
 
+.if ROM_VERSION = 3
+;; Puts the block in the nibble lanes into the buffer, last byte first, without its tags when <TaggedBlocks> is 0.
+;; Out: X, Y = the count of its bytes less 1, low byte first
+.proc StoreBlock
+    php
+    xce
+    php
+    clc
+    xce
+    rep #%00010000
+    .i16
+    sep #%00100000
+
+    ; Group 1 is the last, and has two bytes.
+    ldx #1
+    ldy #BLOCK_SIZE - 1
+    phy
+    lda a:TaggedBlocks
+    beq LastOfBlock
+    ply
+    ldy #TAGGED_BLOCK_SIZE - 1
+    phy
+    bra LastOfTagged
+
+    ;; The next group's three bytes, for a block with its tags.
+    NextOfTagged:
+    lda a:NibbleLane3,x
+    sta [BufferPointer],y
+    dey
+    bmi Done
+
+    ;; The last group starts here.
+    LastOfTagged:
+    lda a:NibbleLane2,x
+    sta [BufferPointer],y
+    dey
+    bmi Done
+    lda a:NibbleLane1,x
+    sta [BufferPointer],y
+    inx
+    dey
+    bpl NextOfTagged
+    bra Done
+
+    ;; The next group's three bytes, for a block without them.
+    NextOfBlock:
+    lda a:NibbleLane3,x
+    sta [BufferPointer],y
+    dey
+
+    ;; The last group starts here.
+    LastOfBlock:
+    lda a:NibbleLane2,x
+    sta [BufferPointer],y
+    dey
+    lda a:NibbleLane1,x
+    sta [BufferPointer],y
+    inx
+    dey
+    bpl NextOfBlock
+
+    ;; Gives the count less 1, which is on the stack, and goes back to the mode it was in.
+    Done:
+    pla
+    xba
+    pla
+    plp
+    .i8
+    xce
+    plp
+    tay
+    xba
+    tax
+    rts
+.endproc
+.else
 ;; Puts the block in the nibble lanes into the buffer, without its tags when <TaggedBlocks> is 0.
 ;; Out: X, Y = the count of its bytes, low byte first
 .proc StoreBlock
@@ -592,3 +711,4 @@ GcrHighBits3:
     rts
 .endproc
 .i8
+.endif

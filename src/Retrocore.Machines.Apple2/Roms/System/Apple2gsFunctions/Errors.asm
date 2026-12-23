@@ -20,6 +20,13 @@ STARTUP_MESSAGE_LINE = 5
 ;; The line the apple slides along.
 APPLE_LINE = 11
 
+;; The window's first line under the message.
+.if ROM_VERSION = 3
+MESSAGE_WINDOW_TOP = STARTUP_MESSAGE_LINE + 1
+.else
+MESSAGE_WINDOW_TOP = APPLE_LINE
+.endif
+
 ;; Where line <APPLE_LINE> of the text screen starts.
 AppleLineBase = $05A8
 
@@ -38,8 +45,19 @@ MOUSETEXT_OVERLINE = $4C
 ;; The passes of <Delay> while the credits show.
 CREDITS_DELAYS = 16
 
+.if ROM_VERSION = 3
+;; The line that the firmware's credits start on.
+FIRST_CREDITS_LINE = 6
+
+;; The line that the hardware's credits start on.
+SECOND_CREDITS_LINE = 15
+
+;; The column that the hardware's credits start at.
+SECOND_CREDITS_COLUMN = 2
+.else
 ;; The line the credits start on.
 CREDITS_LINE = 12
+.endif
 
 ;; Control-N, which shows the credits with both Apple keys down.
 KEY_CONTROL_N = Ascii::SO | $80
@@ -55,6 +73,9 @@ KEY_CONTROL_N = Ascii::SO | $80
     .i16
     sei
     lda #0
+.if ROM_VERSION = 3
+    sta BusyWord
+.endif
     tcd
     pha
     plb
@@ -76,7 +97,11 @@ KEY_CONTROL_N = Ascii::SO | $80
     sta a:InternalCxRomOn
     lda #STATE_LANGUAGE_CARD_ROM
     tsb StateRegister
+.if ROM_VERSION = 3
+    jsr ShowTextScreen
+.else
     jsr ToggleText
+.endif
     jsr QuitWithoutCheck
     jsr CallHome
     plp
@@ -143,7 +168,7 @@ KEY_CONTROL_N = Ascii::SO | $80
     Ring:
     sta a:AlternateCharactersOn
     jsr RingBell
-    lda #APPLE_LINE
+    lda #MESSAGE_WINDOW_TOP
     sta WindowTop
 
     ldy #0
@@ -208,11 +233,34 @@ KEY_CONTROL_N = Ascii::SO | $80
 ;; Keeps: Y
 .proc ShowCredits
     phy
+.if ROM_VERSION = 3
+    jsr CallHome
+    lda #FIRST_CREDITS_LINE
+.else
     lda #CREDITS_LINE
+.endif
     sta CV
     stz CursorColumn
     jsr CallVerticalTab
+.if ROM_VERSION = 3
+    jsl PlayCreditsSound
     lda #MESSAGE_CREDITS
+    jsr ShowPage
+    lda #SECOND_CREDITS_LINE
+    sta CV
+    lda #SECOND_CREDITS_COLUMN
+    sta CursorColumn
+    jsr CallVerticalTab
+    lda #MESSAGE_HARDWARE_CREDITS
+    jsr ShowPage
+    ply
+    rts
+
+    ;; Shows message A for some time, then clears the window.
+    ShowPage:
+.else
+    lda #MESSAGE_CREDITS
+.endif
     jsl PrintMessageVector
     lda #SPEED_FAST
     trb SpeedRegister
@@ -227,6 +275,8 @@ KEY_CONTROL_N = Ascii::SO | $80
     lda #SPEED_FAST
     tsb SpeedRegister
     jsr CallHome
+.if ROM_VERSION != 3
     ply
+.endif
     rts
 .endproc

@@ -10,7 +10,7 @@ using System.Security.Cryptography;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the SDK's native sources of the tool sets that the Apple IIgs's ROM 03 added.
+///  Verifies the SDK's native sources of the tool sets that the Apple IIgs's ROM 03 added, and of its credits' sound.
 ///  <see cref="Apple2gsSourceTests"/> has the rest of the ROMs.
 /// </summary>
 [TestClass]
@@ -24,6 +24,7 @@ public sealed class Apple2gsToolSetSourceTests
     private const string ControlManager = "Apple2gsControlManager";
     private const string WindowManager = "Apple2gsWindowManager";
     private const string MenuManager = "Apple2gsMenuManager";
+    private const string Samples = "Apple2gsSamples";
 
     // The first of ROM 03's four banks.
     private const int FirstBank = 0xFC_0000;
@@ -33,7 +34,7 @@ public sealed class Apple2gsToolSetSourceTests
     ///  Each source builds byte-identically to its part of ROM 03, pinned by digest so no ROM is needed.
     /// </summary>
     /// <param name="module">The source.</param>
-    /// <param name="expectedHash">The SHA-256 of the tool set's part of the ROM.</param>
+    /// <param name="expectedHash">The SHA-256 of the source's part of the ROM.</param>
     [TestMethod]
     [DataRow(LineEdit, "5E83373C85FB0B9BF3C6EACDE68C99506A8BB0CA886920CB8BD55860772BEF61")]
     [DataRow(DialogManager, "4ABF9D1371AA0FE0711EE3F40E415AF7F18B494264A2013305DC49E15645A2F5")]
@@ -43,6 +44,7 @@ public sealed class Apple2gsToolSetSourceTests
     [DataRow(ControlManager, "179FEED2101DFCB02C32BB00A2FC88590182610BF1F254C990FDB8360B2A125B")]
     [DataRow(WindowManager, "53BE4F52A5D35F7F2078099405340DB7D4E534FF96139E4AC2EDDBFD12D0445C")]
     [DataRow(MenuManager, "9700F7439D5F090FF215CA63EE6C5C5007BF7DD4A2323E1D8DB49C1FC69C8056")]
+    [DataRow(Samples, "1896B05F5DA643B4A8665D7C1ACCC3D4EE534C2497F3407E521C67B48D187DDB")]
     public void SourceMatchesTheRom(string module, string expectedHash)
     {
         Apple2gsToolSetSource source = Source(module);
@@ -67,6 +69,7 @@ public sealed class Apple2gsToolSetSourceTests
     [DataRow(ControlManager)]
     [DataRow(WindowManager)]
     [DataRow(MenuManager)]
+    [DataRow(Samples)]
     public void SourceMatchesTheDump(string module)
     {
         Apple2gsToolSetSource source = Source(module);
@@ -90,6 +93,7 @@ public sealed class Apple2gsToolSetSourceTests
     [DataRow(ControlManager)]
     [DataRow(WindowManager)]
     [DataRow(MenuManager)]
+    [DataRow(Samples)]
     public void UncheckedBuildIsRefused(string module)
     {
         Apple2gsToolSetSource source = Source(module);
@@ -113,6 +117,7 @@ public sealed class Apple2gsToolSetSourceTests
     [DataRow(ControlManager)]
     [DataRow(WindowManager)]
     [DataRow(MenuManager)]
+    [DataRow(Samples)]
     public void LinksOnlyWhatItsBuildAssembles(string module) =>
         BuildLinkTests.AssertLinksAssembled(Assemble(Source(module)), module, sdkBuild: true);
 
@@ -134,7 +139,8 @@ public sealed class Apple2gsToolSetSourceTests
         [
             (0xFC_6742, "DialogBootInit"),
             (0xFC_90D8, "ScrollItem"),
-            (0xFC_8C95, "LongTextDefinition")
+            (0xFC_8C95, "LongTextDefinition"),
+            (0xFF_1C06, "PrepareNetworkEntry")
         ];
 
         using (Apple2gsDebugTarget target = new(new Apple2gsMachine(Apple2gsRomVersion.Rom03, rom), Apple2gsRomVersion.Rom03))

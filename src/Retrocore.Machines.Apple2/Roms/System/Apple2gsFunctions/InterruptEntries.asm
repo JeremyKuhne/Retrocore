@@ -7,7 +7,11 @@
 .i8
 
     ; Unused.
+.if ROM_VERSION = 3
+    .res $C06E - *, $00
+.else
     .res 4, $00
+.endif
 
 ;; Goes to <ReinstallAccessories>, for the Desk Manager in bank $FE, which calls it far.
 .proc ReinstallAccessoriesEntry

@@ -1,84 +1,5 @@
 ; retrocore: style=strict
-;; The Control Panel's keys, the tables of the screen it shows, and the time that it shows each second, $9A4F-$9C50.
-
-;; What <GetPanelKey> returns after an up or down arrow.
-KEY_NONE = 0
-
-;; Waits for a key of the Control Panel's, and moves the inverse row for the up and down arrows, around the ends and
-;; past the rows without a setting.
-;; Out: A = the key, or <KEY_NONE> for an arrow up or down; Panel::Row = the row
-.proc GetPanelKey
-    cli
-    jsr WaitForPanelKey
-    cmp #KEY_UP_ARROW
-    beq Up
-    cmp #KEY_DOWN_ARROW
-    beq Down
-    rts
-
-    ;; Goes to the row above.
-    Up:
-    lda Panel::Row
-    bne RowAbove
-    lda Panel::RowCount
-    sta Panel::Row
-
-    ;; Goes up a row.
-    RowAbove:
-    dec Panel::Row
-    ldx Panel::Row
-    lda Panel::RowNumbers,x
-    bmi Up
-    bra Moved
-
-    ;; Goes to the row below.
-    Down:
-    lda Panel::Row
-    inc a
-    cmp Panel::RowCount
-    bcc RowBelow
-    lda #$FF
-    sta Panel::Row
-
-    ;; Goes down a row.
-    RowBelow:
-    inc Panel::Row
-    ldx Panel::Row
-    lda Panel::RowNumbers,x
-    bmi Down
-
-    ;; Says that the row changed.
-    Moved:
-    lda #KEY_NONE
-    rts
-.endproc
-
-;; Waits for an arrow, Escape or Return, and rings the bell for the other keys.
-;; Out: A = the key, carry = set for the left and right arrows, clear for the others
-.proc WaitForPanelKey
-    jsr TakeKey
-    bpl WaitForPanelKey
-    cmp #KEY_UP_ARROW
-    beq ClearCarry
-    cmp #KEY_DOWN_ARROW
-    beq ClearCarry
-    cmp #KEY_LEFT_ARROW
-    beq Done
-    cmp #KEY_RIGHT_ARROW
-    beq Done
-    cmp #KEY_ESCAPE
-    beq ClearCarry
-    cmp #KEY_RETURN
-    beq ClearCarry
-    jsr RingBell
-    bra WaitForPanelKey
-
-    ;; Returns with the carry clear.
-    ClearCarry:
-    clc
-    Done:
-    rts
-.endproc
+;; The tables of the Control Panel's screen, and what the time and the text need.
 
 ;; Clears the screen from a line down.
 ;; In: Y = the line
@@ -102,12 +23,97 @@ KEY_NONE = 0
     sta Panel::Flags
     and #SCREEN_ROWS
     sta Panel::RowCount
+.if ROM_VERSION = 3
+    ; A port with AppleTalk has the first five rows alone. The mouse has all its rows with the microcontroller of a
+    ; machine with 1 MB alone, and the first two with another.
+    jsr IsPrinterNetwork
+    beq NetworkRows
+    jsr IsModemNetwork
+    bne CheckMouse
+
+    ;; Leaves out the others.
+    NetworkRows:
+    sec
+    lda Panel::RowCount
+    sbc #PORT_ROWS - NETWORK_PORT_ROWS
+    sta Panel::RowCount
+    sec
+    php
+    bra GetRows
+
+    ;; Looks at the microcontroller. The carry on the stack is set for the one of a machine with 1 MB.
+    CheckMouse:
+    lda MicroVersion
+    cmp #MICRO_VERSION_1_MB
+    php
+    bcs GetRows
+    cpx #Screens::Mouse
+    bne GetRows
+    sec
+    lda Panel::RowCount
+    sbc #KEYBOARD_MOUSE_ROWS
+    sta Panel::RowCount
+
+    ;; Gets the rows without a setting.
+    GetRows:
+.endif
     txa
     asl a
     tax
     lda l:FIRMWARE_BANK + RowsWithoutSettings + 1,x
     xba
     lda l:FIRMWARE_BANK + RowsWithoutSettings,x
+.if ROM_VERSION = 3
+    plp
+    bcs CheckNetwork
+
+    ; This was to leave out the keyboard's two fast settings with an older microcontroller. Their rows are 9 and 10,
+    ; and it takes 11 and 12, which the screen does not have.
+    cpx #Screens::Options * 2
+    bne CheckMouseRows
+    xba
+    ora #%00011000
+    xba
+
+    ;; The keyboard mouse's rows have no setting with an older microcontroller.
+    CheckMouseRows:
+    cpx #Screens::Mouse * 2
+    bne CheckNetwork
+    ora #%01110000
+
+    ;; A port with AppleTalk has settings in its first rows alone.
+    CheckNetwork:
+    cpx #Screens::Printer * 2
+    bne CheckModem
+    pha
+    lda SettingPrinterDevice
+    bra CheckDevice
+
+    ;; Does the same for the modem port.
+    CheckModem:
+    cpx #Screens::Modem * 2
+    bne SetRows
+    pha
+    lda SettingModemDevice
+
+    ;; Looks whether the port has AppleTalk.
+    CheckDevice:
+    cmp #DEVICE_APPLETALK
+    beq NetworkSettings
+    pla
+    bra SetRows
+
+    ;; Leaves out the settings from the sixth row on.
+    NetworkSettings:
+    pla
+    ora #%11100000
+    xba
+    ora #%11111111
+    xba
+
+    ;; Sets the rows.
+    SetRows:
+.endif
     ldx #0
 
     ;; Rows 0-7.
@@ -367,115 +373,50 @@ RAM_DISK_LIMIT_BANKS = $80
     lda #MOUSETEXT_OFF
     bra SetNormalText::Print
 .endproc
+.if ROM_VERSION = 3
 
-;; What <SetInverse> puts in <InverseMask>: with bit 7 clear, the 80-column firmware prints inverse.
-INVERSE_MASK = %01111111
-
-;; Prints the time on the screens that show it: <SecondVector> comes here for the clock's interrupt while the Control
-;; Panel runs.
-;; Out: carry = clear, as the interrupt is dealt with
-.proc ShowTimeEachSecond
-    jsr SaveScreenHoles
-    pei (TextBase)
-    pei (CursorColumn)
-    ldx Panel::Screen
-    lda l:FIRMWARE_BANK + ScreenFlags,x
-    asl a
-    asl a
-    bpl RestoreCursor
-    stz EightyColumns::LastCursorColumn
-    lda InverseMask
-    pha
-    jsr SetNormalText
-    jsr PrintTimeAndFrame
-    pla
-    bmi RestoreCursor
-    jsr SetInverse
-
-    ;; Puts the cursor and the screen holes back.
-    RestoreCursor:
-    rep #%00110000
-    .a16
-    .i16
-    pla
-    sta CursorColumn
-    pla
-    sta TextBase
-    sep #%00110000
-    .a8
-    .i8
-    jsr RestoreScreenHoles
-    stz VgcInterruptsOff
-    clc
-    rtl
+;; Finds whether the screen is the printer port's and it has AppleTalk.
+;; Out: zero = set when it does
+.proc IsPrinterNetwork
+    lda Panel::Screen
+    cmp #Screens::Printer
+    bne IsModemNetwork::Done
+    lda SettingPrinterDevice
+    bra IsModemNetwork::Compare
 .endproc
 
-;; Saves sixteen of text page one's screen holes in page zero, slot 0's and slot 3's: $0478, $04F8 and the same in the
-;; pages up to $07F8, and the four pairs that start at $047B.
-;;
-;; The branch before <RestoreScreenHoles> is never taken, and takes its clv as an operand.
-.proc SaveScreenHoles
-    sep #%01000000
-    .byte BVC_OPCODE
-    ; Falls into RestoreScreenHoles.
-.endproc
+;; Finds whether the screen is the modem port's and it has AppleTalk.
+;; Out: zero = set when it does
+.proc IsModemNetwork
+    lda Panel::Screen
+    cmp #Screens::Modem
+    bne Done
+    lda SettingModemDevice
 
-;; Puts back the screen holes that <SaveScreenHoles> saved.
-;; Entry:
-;;   Copy = saves them with the overflow flag set, and puts them back with it clear
-.proc RestoreScreenHoles
-    clv
+    ;; Compares the device in A.
+    Compare:
+    cmp #DEVICE_APPLETALK
 
-    ;; Saves them with the overflow flag set, and puts them back with it clear.
-    Copy:
-    ldx #0
-    ldy #<HOLES_SLOT_0
-
-    ;; Copies the holes of a slot.
-    NextSlot:
-    lda #>HOLES_SLOT_0
-    sty Panel::HolePointer
-
-    ;; Copies the two of a page.
-    NextPage:
-    sta Panel::HolePointer + 1
-    ldy #0
-    bvc PutBackFirst
-    lda (Panel::HolePointer),y
-    sta Panel::SavedHoles,x
-    bra Second
-
-    ;; Puts the first one back.
-    PutBackFirst:
-    lda Panel::SavedHoles,x
-    sta (Panel::HolePointer),y
-
-    ;; Goes on to the second.
-    Second:
-    inx
-    ldy #$80
-    bvc PutBackSecond
-    lda (Panel::HolePointer),y
-    sta Panel::SavedHoles,x
-    bra Next
-
-    ;; Puts the second one back.
-    PutBackSecond:
-    lda Panel::SavedHoles,x
-    sta (Panel::HolePointer),y
-
-    ;; Goes on to the next page.
-    Next:
-    inx
-    lda Panel::HolePointer + 1
-    inc a
-    cmp #$08
-    bcc NextPage
-    ldy #<EightyColumns::LastCursorColumn
-    cpy Panel::HolePointer
-    bne NextSlot
+    ;; Returns.
+    Done:
     rts
 .endproc
 
-;; The first screen hole, slot 0's in page four.
-HOLES_SLOT_0 = $0478
+;; Finds whether the row is the first of a port's screen, which shows the port's device.
+;; Out: zero = set when it is
+.proc IsDeviceRow
+    lda Panel::Row
+    bne Done
+    lda Panel::Screen
+    cmp #Screens::Printer
+    beq Done
+    cmp #Screens::Modem
+
+    ;; Returns.
+    Done:
+    rts
+.endproc
+.endif
+
+;; What <SetInverse> puts in <InverseMask>: with bit 7 clear, the 80-column firmware prints inverse.
+INVERSE_MASK = %01111111

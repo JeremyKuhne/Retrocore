@@ -60,6 +60,42 @@ BELL_FADE_WAIT = 5
     lda a:SoundVolume
     sta a:BellVolume
     pha
+.if ROM_VERSION = 3
+    and #SOUND_VOLUME_BITS
+    bne Ring
+
+    ; Without a volume the border flashes white twice, and gets its color back.
+    lda ClockControl
+    and #BORDER_COLOR_BITS
+    pha
+    cli
+    jsr WaitFrame
+    lda #BORDER_COLOR_BITS
+    tsb ClockControl
+    jsr FlashDelay
+    jsr WaitFrame
+    lda #BORDER_COLOR_BITS
+    trb ClockControl
+    jsr FlashDelay
+    jsr WaitFrame
+    lda #BORDER_COLOR_BITS
+    tsb ClockControl
+    jsr FlashDelay
+    jsr WaitFrame
+    lda #BORDER_COLOR_BITS
+    trb ClockControl
+    jsr FlashDelay
+    plx
+    sei
+    lda #BORDER_COLOR_BITS
+    trb ClockControl
+    txa
+    tsb ClockControl
+    bra Done
+
+    ;; Rings it.
+    Ring:
+.endif
     clc
     rep #%00110000
     .a16
@@ -127,6 +163,32 @@ BELL_FADE_WAIT = 5
     rts
 .endproc
 
+.if ROM_VERSION = 3
+;; Waits as long as the border has a color, for <BellTone>.
+.proc FlashDelay
+    lda #$FF
+    jmp Delay
+.endproc
+
+;; Waits for the start of a vertical blanking, for <BellTone>.
+;; Out: X, Y = 8 bits wide, with their low bytes as they were
+.proc WaitFrame
+    rep #%00010000
+
+    ;; Waits for the end of one.
+    InBlanking:
+    lda DrawingState
+    bmi InBlanking
+
+    ;; Waits for the start.
+    Drawing:
+    lda DrawingState
+    bpl Drawing
+    sep #%00010000
+    rts
+.endproc
+.endif
+
 ;; Gives the Monitor's saved registers their standard values (function $96), for the Control-R command and
 ;; <Apple2gsMonitor:CommandLine>.
 .proc ResetRegisters
@@ -143,6 +205,12 @@ BELL_FADE_WAIT = 5
     lda #.bankbyte(CursorCharacter)
     pha
     plb
+.if ROM_VERSION = 3
+    lda #SCREEN_STATE_TEXT
+    sta a:ProgramScreen
+    lda #RTL_OPCODE
+    sta a:MidiPollVector
+.endif
     stz a:OutputState
     stz a:VerticalBlankForUser
     stz a:InterruptDepth
@@ -163,9 +231,24 @@ BELL_FADE_WAIT = 5
     sta a:TextPage2Task + 10
     lda #<CopyTextPage2Task << 8 | JML_OPCODE
     sta a:TextPage2Task + 8
+.if ROM_VERSION = 3
+
+    ; The two hooks do nothing.
+    lda #.hiword(FIRMWARE_BANK) << 8 | >NoHook
+    sta a:OtherHook + 2
+    lda #<NoHook << 8 | JML_OPCODE
+    sta a:OtherHook
+    lda #.hiword(FIRMWARE_BANK) << 8 | >NoHook
+    sta a:InterruptEndHook + 2
+    lda #<NoHook << 8 | JML_OPCODE
+    sta a:InterruptEndHook
+.endif
     sep #%00110000
     .a8
     stz a:TextPage2TaskFlag
+.if ROM_VERSION = 3
+    sep #%00110000
+.endif
     plb
     ; Falls into StandardRegisters.
 .endproc
@@ -200,7 +283,13 @@ STACKED_SPEED_REGISTERS = STACKED_SPEED + 4
     pla
     sta a:SavedDataBank
     sta a:SavedProgramBank
+.if ROM_VERSION = 3
+    sta a:KeepListWidths
+.endif
     sta a:TypedBank
+.if ROM_VERSION = 3
+    sta a:EndBank
+.endif
     rep #%00110000
     .a16
     .i16
@@ -297,6 +386,11 @@ STACKED_SPEED_REGISTERS = STACKED_SPEED + 4
 
 ;; The bytes of each vector table that <InitVectors> copies.
 VECTOR_TABLE_SIZE = $28
+.if ROM_VERSION = 3
+
+;; The bytes of <VectorTable3>, which <InitVectors> copies to <MoveInfoVector>.
+SYSTEM_TABLE_SIZE = $20
+.endif
 
 ;; Sets the vectors in bank $E1 and page three of bank $00, then the slots (<SelectSlots>).
 ;;
@@ -314,6 +408,15 @@ VECTOR_TABLE_SIZE = $28
     sta a:FirmwareVectors,x
     lda l:FIRMWARE_BANK + VectorTable1,x
     sta a:InterruptVectors,x
+.if ROM_VERSION = 3
+    cpx #SYSTEM_TABLE_SIZE
+    bcs NextByte
+    lda l:FIRMWARE_BANK + VectorTable3,x
+    sta a:MoveInfoVector,x
+
+    ;; The next byte of the tables.
+    NextByte:
+.endif
     dex
     bpl CopyTables
     ldx #.loword(MessagePointer) - .loword(FreeVectors) - 1
@@ -437,10 +540,27 @@ VECTOR_TABLE_SIZE = $28
 
     ;; The Toolbox runs.
     Started:
+.if ROM_VERSION = 3
+
+    ; The Toolbox has made the RAM disk again, when the setting asked for it: that is for one reset alone.
+    lda SettingResizeRamDisk
+    beq HaveRamDisk
+    lda #0
+    sta SettingResizeRamDisk
+    jsl FIRMWARE_BANK + WriteSettings
+
+    ;; Goes on.
+    HaveRamDisk:
+.endif
     lda #0
     sta PortBuffersMade
     sta PortBuffersMade + 1
     jsl FIRMWARE_BANK + PrepareClock
     jsr StartDiskPort
-    jmp PrepareToolMemory
+.if ROM_VERSION = 3
+    jsl PrepareNetwork
+    rts
+.else
+    jmp PrepareNetwork
+.endif
 .endproc

@@ -347,7 +347,30 @@ MOVED_CHARACTERS = 32
     pla
     jsr ReadMemory::Write
     stz OperandLength
+.if ROM_VERSION = 3
+
+    ; In the bank's last page: with the next address in page 0, it is the next bank's.
+    lda ProgramCounterHigh
+    eor #$FF
+    bne Advance
+    lda ProgramCounter
+    pha
     jsr AdvancePc
+    pla
+    cmp ProgramCounter
+    bcc Advanced
+    jsr NextTypedBank
+    bra Advanced
+
+    ;; Goes to the next address.
+    Advance:
+.endif
+    jsr AdvancePc
+.if ROM_VERSION = 3
+
+    ;; Goes on.
+    Advanced:
+.endif
     ply
     bra StoreCharacters
 
@@ -373,8 +396,13 @@ MOVED_CHARACTERS = 32
     cmp #'"'
     beq StoreLineText
     cmp #':'
+.if ROM_VERSION = 3
+    bne ParseInstruction
+    jmp StoreNumbers
+.else
     beq StoreNumbers
     ; Falls into ParseInstruction.
+.endif
 .endproc
 
 ;; Reads a mnemonic and an operand, and goes to <TryOpcode> for the opcode.

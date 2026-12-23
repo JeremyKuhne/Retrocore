@@ -449,13 +449,6 @@ SerialPascalVector = $E10210
 ;; ROM 03's jump to <SerialEntries::Extended>.
 SerialExtendedVector = $E10214
 
-;; The Control Panel's setting for the printer port's device in ROM 03: 0 is a printer, 1 a modem, and
-;; <SETTING_APPLETALK>.
-SettingPrinterDevice = $E102C0
-
-;; The modem port's, as <SettingPrinterDevice>.
-SettingModemDevice = $E102CC
-
 ;; AppleTalk, in <SettingPrinterDevice> and <SettingModemDevice>.
 SETTING_APPLETALK = 2
 

@@ -27,13 +27,14 @@ public class Apple2gsAppleTalkTests
     private const byte OpenSocket = 0x0B, CloseSocket = 0x0C, SendDatagram = 0x0D, RegisterName = 0x0E;
     private const byte RemoveName = 0x0F, LookupName = 0x10, ConfirmName = 0x11, SendATPReq = 0x12;
     private const byte CancelATPReq = 0x13, OpenATPSocket = 0x14, CloseATPSocket = 0x15, GetATPReq = 0x16;
-    private const byte SendATPResp = 0x17, RelATPCB = 0x19;
+    private const byte SendATPResp = 0x17, RelATPCB = 0x19, LAPWrite = 0x07, CancelTimer = 0x45, NBPKill = 0x46;
 
     // The results.
     private const ushort Good = 0, UnknownCall = 0x0101, NoTimer = 0x0103, NoPacket = 0x0201;
     private const ushort NoAnswer = 0x0204, RequestTooLong = 0x0501;
     private const ushort NotOpen = 0x0302, InUse = 0x0303, BadSocket = 0x0304, TooLong = 0x0305;
-    private const ushort NameExists = 0x0402, NoName = 0x0403, BadZone = 0x0406;
+    private const ushort NameExists = 0x0402, NoName = 0x0403, BadName = 0x0406;
+    private const ushort TimerCancelled = 0x0106, BadKind = 0x0205, LookupCancelled = 0x0409, NoLookup = 0x040A;
     private const ushort NoTransaction = 0x0503, NoResponse = 0x0508, SocketClosed = 0x0509, Busy = 0x05FF;
 
     // The node of this machine, the one that stands for all, and the link's kinds of packets.
@@ -226,7 +227,7 @@ public class Apple2gsAppleTalkTests
         Register("TESTER", "RETROcore", "*", at: 0x3080)
             .Should().Be(version == Apple2gsRomVersion.Rom00 ? Good : NameExists);
 
-        Register("Tester", "Retrocore", "Zone", at: 0x3180).Should().Be(BadZone);
+        Register("Tester", "Retrocore", "Zone", at: 0x3180).Should().Be(BadName);
 
         Poke(machine, 0x3100, name);
         byte[] list = [0, 0, 0, 0, 0, 0x31, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0x40, 0, 0, 5, 0xEE];
@@ -448,6 +449,57 @@ public class Apple2gsAppleTalkTests
         Poke(machine, List, [0, GetGlobal, 0, 0, Received & 0xFF, Received >> 8, 0, 0, 0, 0]);
         TryRun(machine, CallProgram((ushort)List), instructions: 200_000).Should().Be(isLast);
         if (isLast) { ResultOf(machine, List).Should().Be(NoPacket); }
+    }
+
+    /// <summary>
+    ///  ROM 03 has two more calls. <c>CancelTimer</c> stops a timer as <c>RemoveTimer</c> does, but gives its list an
+    ///  error and runs its routine. <c>NBPKill</c> ends a lookup of names that is on its way.
+    /// </summary>
+    [TestMethod]
+    public void LastRomCancelsCalls()
+    {
+        Apple2gsMachine machine = MachineOnNetwork(Apple2gsRomVersion.Rom03, out _);
+        SetRoutine(machine);
+        CallAlone(machine, OtherList, InstallTimer, [Routine & 0xFF, Routine >> 8, 0, 0, 0, 0, 200, 0, 0, 0, 0, 0]);
+        Poke(machine, OtherList, [0, CancelTimer]);
+        Go(machine, OtherList).Should().Be(TimerCancelled);
+        machine.Bus.Peek(Count).Should().Be(1);
+
+        Poke(machine, 0x3100, Text("Tester", "Retrocore", "*"));
+        CallAlone(machine, OtherList, LookupName, [0, 0, 0, 0, 0, 0x31, 0, 0, 20, 20, 0, 0, 0, 1, 0, 0x40, 0, 0, 5, 0xEE]);
+        ResultOf(machine, OtherList).Should().Be(0x04FF);
+        byte[] kill = [OtherList & 0xFF, OtherList >> 8, 0, 0];
+        Call(machine, NBPKill, kill).Result.Should().Be(Good);
+        ResultOf(machine, OtherList).Should().Be(LookupCancelled);
+        Call(machine, NBPKill, kill).Result.Should().Be(NoLookup);
+    }
+
+    /// <summary>
+    ///  ROM 03 checks more of a call's list: a request with more than $0578 bytes, a datagram without a kind, a name with
+    ///  an empty string, and a kind of packet that a program cannot have. After the last the network's work stays held,
+    ///  so no timer ends.
+    /// </summary>
+    [TestMethod]
+    public void LastRomChecksItsLists()
+    {
+        Apple2gsMachine machine = MachineOnNetwork(Apple2gsRomVersion.Rom03, out _);
+        Call(machine, SendATPReq, RequestList(length: 0x0578)).Result.Should().Be(NoResponse);
+        Call(machine, SendATPReq, RequestList(length: 0x0579)).Result.Should().Be(RequestTooLong);
+
+        byte socket = Call(machine, OpenSocket, 0, 0, 0x20, 0, 0).List[0];
+        SetBuffer(machine, length: 2);
+        byte[] datagram = [0, 0, 0, Everyone, 0x44, socket, 0, Buffers & 0xFF, Buffers >> 8, 0, 0];
+        Call(machine, SendDatagram, datagram).Result.Should().Be(BadSocket);
+        datagram[6] = 5;
+        Call(machine, SendDatagram, datagram).Result.Should().Be(Good);
+
+        Poke(machine, Name, [.. new byte[9], .. Text("", "Retrocore", "*")]);
+        Call(machine, RegisterName, 0, 0, 0, 0, Name & 0xFF, Name >> 8, 0, 0, 1, 2, 0, 0, socket, 0).Result.Should().Be(BadName);
+
+        Call(machine, LAPWrite, Everyone, 0, Buffers & 0xFF, Buffers >> 8, 0, 0).Result.Should().Be(BadKind);
+        CallAlone(machine, OtherList, InstallTimer, [0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0]);
+        machine.Run(seconds: 1.5);
+        machine.Bus.Peek(OtherList + 2).Should().Be(0xFF);
     }
 
     // Opens a socket for requests, and waits for one with the list at OtherList.

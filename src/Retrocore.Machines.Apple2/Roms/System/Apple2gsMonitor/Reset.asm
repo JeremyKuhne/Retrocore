@@ -45,14 +45,14 @@ PASCAL_SIGNATURE_2 = $18
 ; Startup: the slots and the speed.
 .scope Startup continued
 
-;; Tells the Toolbox of a reset, then restores the slots and the speed.
+;; Tells the AppleTalk network of a reset, then restores the slots and the speed.
 ;;
 ;; <Startup::WarmStart> calls it before it goes on with a program, and <Startup::FixSoftEntry> before `BASIC`.
 .proc RestoreMachine
     clc
     xce
     php
-    jsl ResetToolbox
+    jsl ResetNetwork
     plp
     xce
     ; Falls into RestoreSlotsAndSpeed.

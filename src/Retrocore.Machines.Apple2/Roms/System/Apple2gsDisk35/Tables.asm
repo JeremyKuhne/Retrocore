@@ -3,7 +3,20 @@
 
 ;; Half the milliseconds that a format gives the disk to its speed when it starts a zone of 16 tracks, for <WaitTwice>.
 SpeedChangeTimes:
+.if ROM_VERSION = 3
+    .byte $19, $19, $19, $19, $96
+
+;; The count of blocks of each kind of disk that <STATE_KIND> has, by its number, which is twice its place here: 0 for
+;; none, <KIND_ONE_SIDE>, <KIND_TWO_SIDES>, and four that this source never finds in a drive.
+KindBlocks:
+    .word 0, BLOCKS_ONE_SIDE, BLOCKS_TWO_SIDES, 1440, 1440, 2880, 1600
+.assert * - KindBlocks = DISK_KINDS * 2, "There are 7 kinds."
+
+    ; Not used.
+    .res 15
+.else
     .byte $96, $19, $19, $19, $19
+.endif
 
 ;; The six bits of each nibble from $96 to $FF, read as `GcrDecode - FIRST_DISK_BYTE,x` with the nibble in X. A byte
 ;; that is not a nibble gives itself.
@@ -25,6 +38,14 @@ GcrEncode:
     .byte $D6, $D7, $D9, $DA, $DB, $DC, $DD, $DE, $DF, $E5, $E6, $E7, $E9, $EA, $EB, $EC
     .byte $ED, $EE, $EF, $F2, $F3, $F4, $F5, $F6, $F7, $F9, $FA, $FB, $FC, $FD, $FE, $FF
 .endrepeat
+
+.if ROM_VERSION = 3
+;; Takes back a data bank from the stack, and returns to another bank. Nothing in the ROM calls this.
+.proc UnusedReturn
+    plb
+    rtl
+.endproc
+.endif
 
 ;; What <ResetHooks> puts in <HookTable>: its count of bytes, then two jumps for each hook, to the drive's own routine.
 ;; <SetHook> makes a call of the first.

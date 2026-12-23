@@ -23,7 +23,11 @@ CODE_RETURN = $C6
     ldy CommandPosition
     lda InputBuffer,y
     cmp #'='
+.if ROM_VERSION = 3
+    bne ShowProgramScreen::Done
+.else
     bne PrepareRun::Done
+.endif
     inc CommandPosition
 
     ; The input line's first character counts the numbers.

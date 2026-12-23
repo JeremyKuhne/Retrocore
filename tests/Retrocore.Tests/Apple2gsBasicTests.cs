@@ -239,12 +239,11 @@ public sealed class Apple2gsBasicTests
             return (at.String("region"), at.String("detail"), at.String("label"));
         }
 
-        // The 80-column firmware uses BlinkCount. ROM 01's other firmware reaches SettingBorder through the data bank
-        // and BellVector by a JSL; that code has no source yet for ROM 03.
+        // The 80-column firmware uses BlinkCount. The functions reach SettingBorder through the data bank and
+        // BellVector by a JSL.
         Inspect(0xE1, 0x0145).Should().Be(("Monitor's and tools' variables", null, "BlinkCount"));
-        bool complete = rom == "rom01";
-        Inspect(0xE1, 0x02DC).Should().Be(("Battery RAM's copy", null, complete ? "SettingBorder" : null));
-        Inspect(0xE1, 0x006C).Should().Be(("Firmware vectors", null, complete ? "BellVector" : null));
+        Inspect(0xE1, 0x02DC).Should().Be(("Battery RAM's copy", null, "SettingBorder"));
+        Inspect(0xE1, 0x006C).Should().Be(("Firmware vectors", null, "BellVector"));
         Inspect(0xE1, 0x0FD8).Item1.Should().Be("Desktop Bus variables");
         Inspect(0xE0, 0x0480).Should().Be(("Text page 1", "row 1, column 0", null));
         Inspect(0xE1, 0x20A1).Item2.Should().Be("line 1, byte 1");

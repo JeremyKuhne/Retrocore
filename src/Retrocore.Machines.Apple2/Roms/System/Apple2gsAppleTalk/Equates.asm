@@ -3,11 +3,16 @@
 
 ; The machine.
 
+.if ROM_VERSION = 3
+;; The bank that the code runs in, for the addresses that need it: the source assembles in bank $00.
+FIRMWARE_BANK = $FD0000
+.else
 ;; The bank that the code runs in, for the addresses that need it: the source assembles in bank $00.
 FIRMWARE_BANK = $FF0000
+.endif
 
-;; The bank of the network's memory: the language card's bank 2 from $D000, the packets from $E000, and less than a page
-;; at $1000.
+;; The bank of the network's memory: the language card's bank 2 from $D000, the packets from $E000, and less than two
+;; pages at $1000.
 NETWORK_BANK = $E10000
 
 ;; Inherit: <Apple2gsMonitor:SpeedRegister>
@@ -31,6 +36,38 @@ MegaInterruptsOff = $C047
 
 ;; Inherit: <Apple2gsMonitor:StateRegister>
 StateRegister = $C068
+
+.if ROM_VERSION = 3
+;; The bit of <StateRegister> that writes auxiliary memory from $0200 to $BFFF.
+WRITE_AUXILIARY = %00010000
+
+;; The bit that reads it.
+READ_AUXILIARY = %00100000
+
+;; Bit 7: the stack and page zero are in auxiliary memory.
+AuxZeroPageState = $C016
+
+;; Bit 7: page two of the screen stands for auxiliary memory.
+Store80State = $C018
+
+;; The bit of <StateRegister> that has the ROM from $D000 on.
+STATE_READ_ROM = %00001000
+
+;; The bit that shows page two of the screen, or with <Store80State> stands for auxiliary memory.
+STATE_PAGE_TWO = %01000000
+
+;; Turns the slots' expansion ROMs at $C800 off.
+ExpansionRomOff = $CFFF
+
+;; The first slot's ROM.
+FIRST_SLOT_ROM = $C100
+
+;; The page of the slot whose expansion ROM is at $C800.
+SlotInUse = $07F8
+
+;; The low byte of the auxiliary stack, which an interrupt keeps in auxiliary memory.
+AuxiliaryStack = $010101
+.endif
 
 ;; Reads the ROM from $D000, and writes the language card's RAM after two reads.
 RomReadRamWrite = $C081
@@ -56,8 +93,10 @@ LINE_WIDTH = 40
 ;; The second line of text page one.
 TextLine = $0480
 
+.if ROM_VERSION != 3
 ;; The high byte of slot 7's ROM page.
 NETWORK_SLOT_PAGE = $C7
+.endif
 
 ; The serial chip.
 
@@ -154,6 +193,27 @@ MegaInterruptsSeen = $E100C3
 ;; Inherit: <Apple2gsFunctions:InterruptDepth>
 InterruptDepth = $E100CB
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsMonitor:NetworkPort>
+NetworkPort = $E101C1
+
+;; The port that the network's line is on: 1 for the printer port, 2 for the modem port, and another number for none.
+;; <Apple2gsFunctions:ResetDevices> sets it and <NetworkPort> from the settings of slots 1 and 2.
+LinkPort = $E101C0
+
+;; Inherit: <Apple2gsFunctions:IncrementBusyVector>
+IncrementBusyVector = $E10064
+
+;; Inherit: <Apple2gsFunctions:DecrementBusyVector>
+DecrementBusyVector = $E10068
+
+;; Inherit: <Apple2gsToolbox:ReadTimeVector>
+ReadTimeVector = $E1008C
+
+;; Inherit: <Apple2gsFunctions:ClockTime>
+ClockTime = $E103E1
+.endif
+
 ;; Inherit: <Apple2gsFunctions:NetworkInterrupts>
 NetworkInterrupts = $E10103
 
@@ -177,6 +237,11 @@ BREAK_BYTES = 19
 ;; Inherit: <Apple2gsSlots:NetworkControlVector>
 NetworkControlVector = $E11000
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsSlots:NetworkPascalVector>
+NetworkPascalVector = $E11008
+.endif
+
 ;; Inherit: <Apple2gsSlots:NetworkCallVector>
 NetworkCallVector = $E11014
 
@@ -189,14 +254,42 @@ NetworkLeaveVector = $E1101C
 ;; The jump for Control-Reset.
 NetworkResetVector = $E11010
 
-;; The jump to <GivePackets>, for the packets that have come.
+;; The jump to <GivePackets>, for the packets that have come. ROM 03's goes to `GivePacketsFar`.
 NetworkPacketVector = $E11036
+.if ROM_VERSION = 3
+
+;; What the network's part of the quarter-second interrupt calls last. It returns at once until a program changes it.
+QuarterSecondHook = $E1104A
+.endif
 
 ; The slot page's routines.
 
 ;; Inherit: <Apple2gsSlots:NetworkRoutine>
 NetworkRoutine = $84
 
+.if ROM_VERSION = 3
+;; The jump to the slot page's <Apple2gsSlots:CallNetworkRoutine>, for a routine in <NetworkRoutine>. <PrepareNetwork>
+;; makes it, for slot 1 or 2.
+NetworkCallRoutine = $E11042
+
+;; The same for its second entry, which goes to the routine in native mode.
+NetworkCallNative = $E11046
+
+;; The low byte of <Apple2gsSlots:CallNetworkRoutine>'s address in the page.
+SLOT_CALL_ROUTINE = $A0
+
+;; That of its second entry.
+SLOT_CALL_NATIVE = $A1
+
+;; That of <Apple2gsSlots:EmptyNetworkRoutine>.
+SLOT_EMPTY_ROUTINE = $A8
+
+;; That of <Apple2gsSlots:NoNetworkPascal>.
+SLOT_NO_PASCAL = $AB
+
+;; The pages of the slots' ROMs, with the slot's number to add.
+SLOT_PAGES = $00C0
+.else
 ;; Inherit: <Apple2gsSlots:CallNetworkRoutine>
 NetworkCallRoutine = $C7A0
 
@@ -208,6 +301,7 @@ NetworkEmptyRoutine = $C7A8
 
 ;; Inherit: <Apple2gsSlots:NoNetworkPascal>
 NetworkNoPascal = $C7AB
+.endif
 
 ;; Inherit: <Apple2gsSlots:StartNextSlot>
 StartNextSlot = $FABA
@@ -234,6 +328,11 @@ INTERRUPT_QUARTER_SECOND_ON = $0004
 
 ;; <ReadBParam>, of the Miscellaneous Tools: reads a byte of the battery RAM.
 TOOL_READ_SETTING = $0C03
+
+.if ROM_VERSION = 3
+;; <ReadTimeHex>, of the Miscellaneous Tools: reads the clock.
+TOOL_READ_TIME = $0D03
+.endif
 
 ;; <WriteBParam>: writes one.
 TOOL_WRITE_SETTING = $0B03
@@ -306,6 +405,14 @@ PortData = $8A
 ;; An address for the packet, 3 bytes: the end of the buffer that receives one, or the list of buffers to send.
 PacketPointer = $8C
 
+.if ROM_VERSION = 3
+;; The address of a buffer that goes past the end of its bank, 3 bytes.
+CopyPointer = $84
+
+;; The address of <GetPacketHeaders>'s buffer, 3 bytes.
+HeadersPointer = $84
+.endif
+
 ;; <ReadPacketBuffer>'s mvn and rtl.
 CopyCode = $84
 
@@ -373,6 +480,11 @@ CALL_TABLE_SIZE = 104
 
 ;; The bytes of <NetworkVectors>.
 NETWORK_VECTORS_SIZE = 32
+.if ROM_VERSION = 3
+
+;; The bytes of <CancelCalls>.
+CANCEL_CALLS_SIZE = 8
+.endif
 
 ;; The bytes of page zero from <CallList> on that a socket's or a timer's routine keeps.
 KEPT_ZERO_BYTES = 40
@@ -406,6 +518,10 @@ CALL_LOOK_UP_NAME = $10
 
 ;; ConfirmName's, <LookUpName::ConfirmName>.
 CALL_CONFIRM_NAME = $11
+.if ROM_VERSION = 3
+;; CancelTimer's, <StopTimer>, which gives the timer a result.
+CALL_CANCEL_TIMER = $45
+.endif
 
 ;; The bit of a list's first byte for a call that returns before its end.
 GOES_ON_ALONE = %10000000
@@ -443,6 +559,10 @@ ERROR_NO_MEMORY = $0102
 
 ;; The timer does not run.
 ERROR_NO_TIMER = $0103
+.if ROM_VERSION = 3
+;; The timer was stopped by <CALL_CANCEL_TIMER>.
+ERROR_TIMER_CANCELLED = $0106
+.endif
 
 ;; The high byte of the link's errors.
 LINK_ERRORS = $0200
@@ -474,7 +594,7 @@ LINK_NO_KIND = $08
 ;; For a packet that was dropped before its end.
 LINK_DATA_LOST = $09
 
-;; For a machine whose slot 7 has a card.
+;; For a machine without the network: slot 7 has a card, or in ROM 03 no port has it.
 LINK_NO_NODE = $0A
 
 ;; A read past the packet's end.
@@ -492,7 +612,7 @@ ERROR_SOCKET_NOT_OPEN = $0302
 ;; The socket is open already.
 ERROR_SOCKET_IN_USE = $0303
 
-;; The number is not a socket's that a program can choose.
+;; The number is not a socket's that a program can choose, or a socket's at all.
 ERROR_BAD_SOCKET = $0304
 
 ;; The datagram is too long.
@@ -501,6 +621,10 @@ ERROR_DATAGRAM_LENGTH = $0305
 ;; No bridge is known for another network.
 ERROR_NO_BRIDGE = $0306
 
+.if ROM_VERSION = 3
+;; The socket has a name with every number.
+ERROR_TOO_MANY_NAMES = $0401
+.endif
 ;; The name is taken.
 ERROR_NAME_EXISTS = $0402
 
@@ -510,14 +634,21 @@ ERROR_NO_NAME = $0403
 ;; The buffer is too small for the names.
 ERROR_NAMES_BUFFER_FULL = $0404
 
-;; The name's zone is not "*".
+;; The name's zone is not "*". In ROM 03 also: its object or its type has no letter or more than 32.
 ERROR_BAD_NAME = $0406
 
-;; Another socket has the name.
+;; Another socket has the name. ROM 03's <RegisterName> gives it for a socket that is not open, and for a
+;; number that no socket has.
 ERROR_OTHER_SOCKET = $0407
 
 ;; Another lookup is on its way.
 ERROR_TOO_MANY_LOOKUPS = $0408
+.if ROM_VERSION = 3
+;; The lookup was stopped by <CancelLookup>.
+ERROR_LOOKUP_CANCELLED = $0409
+;; The lookup to stop is not on its way.
+ERROR_NOT_LOOKING = $040A
+.endif
 
 ;; The data is too long.
 ERROR_TRANSACTION_LENGTH = $0501
@@ -560,11 +691,16 @@ StartNode = 9
 ; The list of GetInfo.
 
 ;; The offset of the address that a routine ends at, 4 bytes. After it come the network's number, the bridge's node, the
-;; machine's kind and the firmware's version.
+;; machine's kind and the firmware's version, and in ROM 03 this node's number.
 InfoReturn = 4
 
+.if ROM_VERSION = 3
+;; The version, a word.
+FIRMWARE_VERSION = $1020
+.else
 ;; The version.
 FIRMWARE_VERSION = $10
+.endif
 
 ; The list of a timer.
 
@@ -700,6 +836,11 @@ ConfirmSocket = 20
 ;; <RemoveName>: the offset of the name's address, 4 bytes.
 RemoveAddress = 4
 
+.if ROM_VERSION = 3
+;; <CancelLookup>: the offset of the address of the lookup's list, 4 bytes.
+LookupToCancel = 4
+.endif
+
 ; The lists of the transactions. A request, a listener for one and a response have the socket, the other end's address
 ; and the transaction's number at the same offsets, and so has a transaction.
 
@@ -750,6 +891,11 @@ RequestRetriesLeft = 40
 
 ;; The tries of a request that does not give up.
 FOREVER = $FF
+
+.if ROM_VERSION = 3
+;; The most bytes of a request that <SendRequest> takes. The protocol has 578, and the number here is $0578.
+TRANSACTION_MOST = $0578
+.endif
 
 ;; The most responses.
 RESPONSES = 8
@@ -881,6 +1027,11 @@ EVERY_ZONE = $2A01
 ;; A string with "=", which matches any, as a word.
 ANY_STRING = $3D01
 
+.if ROM_VERSION = 3
+;; The most letters of a string.
+LETTERS_MOST = 32
+.endif
+
 ;; The mask that makes a capital of a small letter.
 CAPITAL_LETTER = %11011111
 
@@ -1001,8 +1152,15 @@ DATAGRAM_SHORT = 1
 ;; The kind for the long header.
 DATAGRAM_LONG = 2
 
+.if ROM_VERSION = 3
+;; The most bytes of a datagram with the short header: 586 of data.
+DATAGRAM_MOST_SHORT = 591
+;; The most with the long header.
+DATAGRAM_MOST_LONG = 599
+.else
 ;; The most bytes of a datagram, with its header.
 DATAGRAM_MOST = 586
+.endif
 
 ;; The bits of <HeaderLength> with the length.
 DATAGRAM_LENGTH_BITS = %0000001111111111
@@ -1025,8 +1183,13 @@ LAST_ANY_SOCKET = $FE
 ;; The bit of a socket's entry in <SocketRoutines> for an open one.
 SOCKET_IS_OPEN = $8000
 
+.if ROM_VERSION = 3
+;; The quarter-seconds after which a bridge is forgotten: 180 seconds.
+BRIDGE_TICKS = 720
+.else
 ;; The quarter-seconds after which a bridge is forgotten: 90 seconds and one more.
 BRIDGE_TICKS = 361
+.endif
 
 ; The start from the network.
 
@@ -1151,6 +1314,53 @@ BufferRoom = $10AF
 
 ;; The address of its end less $10000, 3 bytes: the offset from it goes up from <BufferRoom> to 0.
 BufferEnd = $10B1
+.if ROM_VERSION = 3
+
+;; What <EnterNetworkStack> keeps of the program's stack.
+KeptStack = $10B4
+
+;; How often <EnterNetworkStack> was called without <LeaveNetworkStack>.
+StackDepth = $1155
+
+;; The return address of the two.
+StackReturn = $1157
+
+;; The bytes in <KeptStack>, less 1.
+KeptStackSize = $1159
+
+;; The program's stack pointer, or 0 when it had room enough.
+ProgramStack = $115B
+
+;; The registers of the caller of <EnterNetworkStack>: A.
+StackAccumulator = $115D
+
+;; X.
+StackX = $115F
+
+;; Y.
+StackY = $1161
+
+;; The data bank, twice.
+StackDataBank = $1163
+
+;; The flags, twice.
+StackFlags = $1165
+
+;; The stack pointer that <GiveInterruptPackets> found.
+InterruptedStack = $1169
+
+;; The <StateRegister> that it found.
+InterruptedState = $116B
+
+;; The bytes from <StackDepth> on that <EmptyPacketQueue> clears.
+STACK_MEMORY_SIZE = 24
+
+;; Where the network's stack starts for a program whose own is below it.
+LOW_STACK = $01A0
+
+;; The least bytes of the stack to keep, less 1.
+LEAST_KEPT = $00A0
+.endif
 
 ; The datagrams' memory, in bank $E1's language card.
 
@@ -1175,47 +1385,56 @@ HeaderToSend = $D016
 ;; The list for <WriteLink>.
 LinkList = $D023
 
+.if ROM_VERSION = 3
+;; The first count of bytes that is too much for a datagram with its header.
+DatagramMost = $D02D
+;; The bytes of <DatagramMost>, which move what follows it.
+MOST_SIZE = 2
+.else
+;; ROM 03 has a word here, which moves what follows it.
+MOST_SIZE = 0
+.endif
 ;; What a bridge tells: the network's number, 8 for the bits of a node, and the bridge's node.
-RoutingData = $D02D
+RoutingData = $D02D + MOST_SIZE
 
 ;; The offset of the socket that <OpenSocket> chose last.
-LastSocket = $D031
+LastSocket = $D031 + MOST_SIZE
 
 ;; The routine of each socket: its address, its bank, and <SOCKET_IS_OPEN>.
-SocketRoutines = $D033
+SocketRoutines = $D033 + MOST_SIZE
 
 ;; The timer that forgets the bridge.
-BridgeTimer = $D433
+BridgeTimer = $D433 + MOST_SIZE
 
 ;; The list for a datagram with names.
-NameDatagram = $D43F
+NameDatagram = $D43F + MOST_SIZE
 
 ;; The start of a lookup: the kind and count, a number, and where the replies go.
-LookupPacket = $D44E
+LookupPacket = $D44E + MOST_SIZE
 
 ;; The address of the lookup's list, or 0.
-LookupList = $D455
+LookupList = $D455 + MOST_SIZE
 
 ;; The buffers of a lookup.
-LookupBuffers = $D459
+LookupBuffers = $D459 + MOST_SIZE
 
 ;; The names that are left in a packet.
-ReplyNames = $D46D
+ReplyNames = $D46D + MOST_SIZE
 
 ;; The timer of a lookup.
-LookupTimer = $D46E
+LookupTimer = $D46E + MOST_SIZE
 
 ;; The first name of this node, 4 bytes, or 0.
-OwnNames = $D47E
+OwnNames = $D47E + MOST_SIZE
 
 ;; The start of a reply: the kind and count, and the lookup's number.
-ReplyPacket = $D482
+ReplyPacket = $D482 + MOST_SIZE
 
 ;; The buffers of a reply.
-ReplyBuffers = $D484
+ReplyBuffers = $D484 + MOST_SIZE
 
 ;; The bytes that <StartDatagrams> clears.
-DATAGRAM_MEMORY_SIZE = $04AA
+DATAGRAM_MEMORY_SIZE = $04AA + MOST_SIZE
 
 ; The memory of the calls and the transactions there.
 
@@ -1316,14 +1535,34 @@ Listeners = $DE56
 ;; The first timer, 4 bytes, or 0.
 Timers = $DE5A
 
+.if ROM_VERSION = 3
+;; The bytes from <Requests> that <StartNetwork> clears.
+TRANSACTION_LISTS_SIZE = 36
+.else
 ;; The bytes from <Requests> that <StartNetwork> clears.
 TRANSACTION_LISTS_SIZE = 32
+.endif
 
 ;; The number of the last request.
 LastRequest = $DE62
 
+.if ROM_VERSION = 3
+;; Not 0 after the start of the protocols. <CountTicks> does nothing before it.
+ProtocolsStarted = $DE68
+
+;; The low byte of the clock's seconds when <CountTicks> last compared the two. <StartNetwork> sets the second of
+;; the minute, but then clears it with the lists before it.
+LastSecond = $DE6A
+
+;; The quarter-seconds that interrupts have counted since then.
+ClockTicks = $DE6C
+
+;; The seconds after which <CountTicks> compares the two.
+CLOCK_SECONDS = 10
+.else
 ;; 1 after the start of the protocols, which nothing reads.
 ProtocolsStarted = $DE68
+.endif
 
 ; Tables.
 

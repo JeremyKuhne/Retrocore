@@ -51,6 +51,10 @@
     lda ReceivedHeader + 2
     cmp #LINK_REQUEST
     bne CheckEnquiry
+.if ROM_VERSION = 3
+    ldy BufferRoom
+    beq Ignore
+.endif
     ldx BufferEnd
     stx PacketPointer
     ldx BufferEnd + 2
@@ -68,12 +72,18 @@
     AnswerSender:
     ldx a:NetworkData + 1
     lda #LINK_CLEAR
+.if ROM_VERSION = 3
+    jsr SendAnswerPacket
+.else
     jsr SendControlPacket
+.endif
 
     ;; Reads the packet, if there is room.
     ReadData:
     ldy BufferRoom
+.if ROM_VERSION != 3
     beq GiveIt
+.endif
     jsr ReceivePacket
     stz ReceivingData
     lda PacketStored
@@ -84,6 +94,9 @@
     GiveIt:
     lda HeldWork
     bne Finish
+.if ROM_VERSION = 3
+    jsr GiveInterruptPackets
+.else
     inc HeldWork
     jsr KeepInterruptState
     cli
@@ -91,6 +104,7 @@
     sei
     jsr RestoreInterruptState
     dec HeldWork
+.endif
 
     ;; A node that starts asks whether this number is taken.
     CheckEnquiry:
@@ -98,7 +112,11 @@
     bne StartAgain
     ldx a:NetworkData + 1
     lda #LINK_ACKNOWLEDGE
+.if ROM_VERSION = 3
+    jsr SendAnswerPacket
+.else
     jsr SendControlPacket
+.endif
     bra Finish
 
     ;; Waits for the next packet.
@@ -124,6 +142,99 @@
 .a16
 .i16
 
+.if ROM_VERSION = 3
+;; Gives the packets to the protocols in an interrupt, with the main memory's stack and page zero, and
+;; bank 2 of the language card's RAM.
+;; Out: A = 8 bits wide, X = 16 bits wide
+.proc GiveInterruptPackets
+    .a8
+    inc HeldWork
+    jsr KeepInterruptState
+    tsx
+    stx InterruptedStack
+
+    ; Overflow set says that the stack is not the auxiliary one.
+    sep #%01010000
+    .i8
+    tsc
+    xba
+    eor #>STACK_PAGE
+    bne SetSwitches
+    ldx a:AuxZeroPageState
+    bpl SetSwitches
+
+    ; Keeps the auxiliary stack where the interrupt handler would, and takes the main one.
+    xba
+    sta l:AuxiliaryStack
+    lda #>STACK_PAGE
+    xba
+    lda l:EmulationStack
+    tcs
+    clv
+
+    ;; Sets the switches, and keeps page two of the screen unless it stands for auxiliary memory.
+    SetSwitches:
+    lda a:StateRegister
+    sta InterruptedState
+    ldx a:Store80State
+    bpl KeepPage
+    and #~STATE_PAGE_TWO & $FF
+
+    ;; Keeps only the page.
+    KeepPage:
+    and #STATE_PAGE_TWO
+    ora #STATE_READ_ROM
+    sta a:StateRegister
+    lda a:RamBank2
+    lda a:RamBank2
+    rep #%00010000
+    .i16
+    php
+    bvs PageIsKept
+
+    ; This is another page zero than the one that the handler kept.
+    jsr KeepLinkPage
+
+    ;; Gives the packets, with interrupts.
+    PageIsKept:
+    php
+    rep #%00110000
+    jsl IncrementBusyVector
+    plp
+    cli
+    jsl NetworkPacketVector
+    sei
+    lda #.bankbyte(NETWORK_BANK)
+    pha
+    plb
+    dec HeldWork
+    rep #%00110000
+    .a16
+    lda InterruptedState
+    pha
+    lda InterruptedStack
+    pha
+    jsl DecrementBusyVector
+    plx
+    pla
+    plp
+    .a8
+    bvs PutBack
+    pha
+    jsr RestoreLinkPage
+    pla
+
+    ;; Puts the switches and the stack back.
+    PutBack:
+    sta a:StateRegister
+    txs
+    jsr RestoreInterruptState
+    rts
+.endproc
+.a16
+.i16
+
+.endif
 ;; Takes the interrupt of the quarter-second timer: counts the time and gives the packets that wait to their protocols,
 ;; unless a program forbids it. Far: a jsl calls it.
 ;; Out: carry = clear
@@ -150,13 +261,30 @@
     inc HeldWork
     rep #%00100000
     .a16
+.if ROM_VERSION = 3
+    jsl IncrementBusyVector
     cli
+    jsr EnterNetworkStack
+.else
+    cli
+.endif
     jsr CountTicks
     sep #%00100000
     .a8
     jsl NetworkPacketVector
+.if ROM_VERSION = 3
+    jsr LeaveNetworkStack
+    dec HeldWork
+    php
+    rep #%00110000
+    jsl DecrementBusyVector
+    jsl QuarterSecondHook
+    plp
+    sei
+.else
     sei
     dec HeldWork
+.endif
     jsr RestoreLinkPage
     jsr RestoreInterruptState
     jsr LeaveLinkMemory
@@ -229,12 +357,28 @@
     .a8
     pha
     php
+.if ROM_VERSION = 3
+    phb
+    sep #%00100000
+    lda l:StateRegister
+    pha
+    and #~(READ_AUXILIARY | WRITE_AUXILIARY) & $FF
+    sta l:StateRegister
+    rep #%00110000
+    jsl IncrementBusyVector
+    sep #%00100000
+.else
     sep #%00100000
     phb
+.endif
     lda #.bankbyte(NETWORK_BANK)
     pha
     plb
     inc HeldWork
+.if ROM_VERSION = 3
+    pla
+    sta l:StateRegister
+.endif
     plb
     plp
     pla
@@ -242,13 +386,28 @@
 .endproc
 .a16
 
-;; Ends one <HoldNetworkWork>. After the last it does the work that waits: the packets first, and then the time.
+;; Ends one <HoldNetworkWork>. After the last it does the work that waits: the packets first, and then the
+;; time. In ROM 03 the time that waits goes before the packets.
 ;; Keeps: A, X
 .proc ReleaseNetworkWork
     pha
     phx
+.if ROM_VERSION = 3
+    phy
+    phd
+    pea 0
+    pld
     php
     sep #%00100000
+    .a8
+    lda l:StateRegister
+    pha
+    and #~(READ_AUXILIARY | WRITE_AUXILIARY) & $FF
+    sta l:StateRegister
+.else
+    php
+    sep #%00100000
+.endif
     .a8
     rep #%00010000
     phb
@@ -292,8 +451,20 @@
     plp
     .a8
     jsr LeaveLinkMemory
+.if ROM_VERSION = 3
+    rep #%00110000
+    jsl DecrementBusyVector
+    plb
+    sep #%00100000
+    pla
+    sta l:StateRegister
+    plp
+    pld
+    ply
+.else
     plb
     plp
+.endif
     .a16
     plx
     pla

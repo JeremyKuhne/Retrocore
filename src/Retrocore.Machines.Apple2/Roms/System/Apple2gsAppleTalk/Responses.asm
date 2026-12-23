@@ -549,6 +549,14 @@
     iny
     iny
     sta [OtherEntry],y
+.if ROM_VERSION = 3
+    ldy #TransactionTicks
+    lda #RELEASE_TICKS
+    php
+    sep #%00100000
+    sta [OtherEntry],y
+    plp
+.endif
     pea Transactions - TransactionLink
     pei (OtherEntry + 2)
     pei (OtherEntry)
@@ -557,7 +565,11 @@
     jsr CopyRequestFields
     ldy #TransactionLink
     jsr LinkEntry
+.if ROM_VERSION = 3
+    brl EndReceived
+.else
     bra EndReceived
+.endif
 
     ;; There is no memory for one more transaction.
     NoMemory:

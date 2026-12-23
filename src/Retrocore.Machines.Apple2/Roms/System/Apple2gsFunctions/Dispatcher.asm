@@ -21,7 +21,9 @@ MODE_NOT_BASIC = MODE_PASCAL | $40 | MODE_CURSOR_OFF | MODE_INVERSE | MODE_PASCA
 ;; none of <MODE_NOT_BASIC> is set, with its cursor brought up to date first; else they run the 40-column one.
 ;; In: Y = the function's number, the stack = the caller's A, the speed and the far return address
 .proc DispatchFunction
+.if ROM_VERSION != 3
     .assert * = $9F88, "DispatchFunction must stay at $9F88, where the Monitor calls it."
+.endif
     lda InternalCxRomState
     pha
     sta InternalCxRomOn
@@ -117,7 +119,11 @@ TextFunctions80:
 
 ;; The Monitor's commands and the rest, functions $80 and up.
 CommandFunctions:
+.if ROM_VERSION = 3
+    .word StartExamine - 1, StartFind - 1, MoveMemory - 1, StartVerify - 1
+.else
     .word ExamineMemory - 1, FindPattern - 1, MoveMemory - 1, VerifyMemory - 1
+.endif
     .word AssembleLine - 1, StoreNumber - 1, Trace - 1, Step - 1
     .word Resume - 1, SetValue - 1, ListInstructions - 1, StartPattern - 1
     .word FillMemory - 1, StoreText - 1, Go - 1, Execute - 1
@@ -127,7 +133,15 @@ CommandFunctions:
     .word CursorToLineEnd - 1, PowerUp - 1, RingBell - 1, GetLength6502 - 1
     .word BellTone - 1, Calculate - 1, TurnOn80 - 1, ResetDevices - 1
     .word ShowCopyright - 1, ShowRegisters - 1
+.if ROM_VERSION = 3
+    .word ToggleAlternateMode - 1, ShadowTextPage2 - 1, ShowName - 1, ShowTextScreen - 1
+    .word ToggleScreen - 1
+.endif
 
 ; The tables end at the Monitor's last function numbers. The 10 bytes of ReturnFromFunction are between the first two.
+.if ROM_VERSION = 3
+.assert (* - CommandFunctions) / 2 = FIRMWARE_TOGGLE_TEXT + 1 - FIRMWARE_EXAMINE, "Each command has an entry."
+.else
 .assert (* - CommandFunctions) / 2 = FIRMWARE_SHOW_REGISTERS + 1 - FIRMWARE_EXAMINE, "Each command has an entry."
+.endif
 .assert (TextFunctions80 - TextFunctions - 10) / 2 = FIRMWARE_SET_HOOK + 1, "Each text function has an entry."

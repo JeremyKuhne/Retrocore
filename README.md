@@ -108,8 +108,9 @@ user, so `dotnet tool restore` finds it in a repository that pins a version the 
 
 [`Retrocore.Desktop`](src/Retrocore.Desktop) runs the full machine catalog in a standalone Avalonia and SDL3 window
 outside VS Code, with the same collapsible Machine, Drives, and Display & Sound views over the emulated screen. Its
-**Start Machine** starts a machine as it is or with a disk, tape, cartridge or executable of the machine's formats. To
-run it:
+**Open a Disk or Game** starts a disk, tape, cartridge or program in the machine it is for, as does dropping the file on
+the window; with a machine running, it asks whether to insert the file in one of that machine's drives instead.
+**Start Machine** starts a machine as it is or with a file of the machine's formats. To run it:
 
 ```powershell
 dotnet run --project src\Retrocore.Desktop -c Release

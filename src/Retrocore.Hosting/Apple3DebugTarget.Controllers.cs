@@ -9,7 +9,7 @@ namespace Retrocore.Hosting;
 
 // Game controllers on the joystick ports: SDL reads them on a thread of its own, whatever window has focus, and each
 // change moves the joysticks.
-internal sealed partial class Apple3DebugTarget
+internal sealed partial class Apple3DebugTarget : IControllerTarget
 {
     private ControllerMonitor? _controllers;
 
@@ -19,9 +19,11 @@ internal sealed partial class Apple3DebugTarget
     /// <param name="args">The launch's arguments.</param>
     private void StartControllers(JsonObject args)
     {
-        if (!(args.Bool("controllers") ?? true)) { return; }
-        _controllers = new(_machine.Bus.Joysticks.Apply);
+        if (args.Bool("controllers") ?? true) { ReadControllers(); }
     }
+
+    /// <inheritdoc/>
+    public void ReadControllers() => _controllers ??= new(_machine.Bus.Joysticks.Apply);
 
     // The Machine view's joystick row: the controllers driving the ports, or why none can.
     private HardwareRow JoystickRow()

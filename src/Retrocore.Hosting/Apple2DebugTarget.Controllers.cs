@@ -9,7 +9,7 @@ namespace Retrocore.Hosting;
 
 // Game controllers on the game port: SDL reads them on a thread of its own, whatever window has focus, and each
 // change sets the paddles and buttons.
-internal sealed partial class Apple2DebugTarget
+internal sealed partial class Apple2DebugTarget : IControllerTarget
 {
     private ControllerMonitor? _controllers;
 
@@ -19,9 +19,11 @@ internal sealed partial class Apple2DebugTarget
     /// <param name="args">The launch's arguments.</param>
     private void StartControllers(JsonObject args)
     {
-        if (!(args.Bool("controllers") ?? true)) { return; }
-        _controllers = new(states => _machine.Bus.GamePort.Apply(states));
+        if (args.Bool("controllers") ?? true) { ReadControllers(); }
     }
+
+    /// <inheritdoc/>
+    public void ReadControllers() => _controllers ??= new(states => _machine.Bus.GamePort.Apply(states));
 
     private HardwareRow GamePortRow() => GamePortRow(_controllers);
 

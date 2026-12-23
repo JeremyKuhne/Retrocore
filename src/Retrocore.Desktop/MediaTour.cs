@@ -413,6 +413,13 @@ internal static class MediaTour
         EncodedImage less = new(woz.Image.Bytes, losses);
         Task lossy = window.SaveConverted(Path.Join(disks, "lossy.woz"), new("WOZ", "woz", less), window.Right);
         await shot("m04d-losses");
+        Press(window, Key.D0, KeyModifiers.Control);
+        Press(window, Key.OemPlus, KeyModifiers.Control);
+        Press(window, Key.OemPlus, KeyModifiers.Control);
+        await shot("m04d2-losses-zoomed");
+        Expect(Math.Abs(window.DialogScale - 1.44) < 0.001, "Ctrl+= zooms the media window with its dialog");
+        Press(window, Key.D0, KeyModifiers.Control);
+        Expect(window.DialogScale == 1, "Ctrl+0 puts it back to 100%");
         Press(window, Key.Escape);
         await lossy;
         Expect(!File.Exists(Path.Join(disks, "lossy.woz")), "a conversion that loses something asks first");

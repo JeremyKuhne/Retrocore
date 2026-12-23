@@ -17,7 +17,7 @@ BASIC, Altair DOS and CP/M 2.2 from images you supply. This guide covers what it
 | 88-DCDD | Ports `$08`-`$0A` | The floppy controller and its Pertec FD-400 8-inch drives (`DiskDrives`, 0 to 16; none by default). |
 | DBL PROM | `$FF00`-`$FFFF` | MITS's disk boot loader 4.1, from its dump or its SDK source, when fitted (`AltairRoms`). |
 | MBL PROM | `$FE00`-`$FEFF` | MITS's multi-boot loader, which loads tapes, from its dump or its SDK source, when fitted. |
-| Sense switches | Port `$FF` | The front panel's high 8 switches (`Switches`). |
+| Sense switches | Port `$FF` | The front panel's high 8 switches (`HighSwitches`). |
 
 Every other port reads `$FF` and ignores writes.
 
@@ -109,9 +109,14 @@ the last scrolls the screen. Bit 7 is ignored, and other controls, ^I among them
 receive register, so typing ahead or pasting never overruns the serial port. With caps lock (`UpperCase`), typed
 letters go out as capitals.
 
-**Front panel.** [`AltairFrontPanel`](../src/Retrocore.Machines.Altair/AltairFrontPanel.cs) models the 16
-switches and EXAMINE, EXAMINE NEXT, DEPOSIT and DEPOSIT NEXT, as an operator keyed programs in. The debugger's
-RUN, stop, step and RESET stand in for the panel's own switches; the panel has no view in the extension yet.
+**Front panel.** [`S100FrontPanel`](../src/Retrocore.Machines.S100/S100FrontPanel.cs), which the IMSAI 8080 shares,
+works as MITS's *Altair 8800 Theory of Operation* describes the Display/Control Board. It stops the CPU by holding READY
+low, so STOP acts at the next opcode fetch and a stopped CPU waits inside a machine cycle, with its address and the byte
+being read in the lights (`AltairMachine.Lights`). SINGLE STEP lets one machine cycle through. EXAMINE puts a `JMP` to
+the 16 switches on the bus, so it moves the program counter, and EXAMINE NEXT a `NOP`. DEPOSIT writes the low 8 switches
+at the address shown. All but RUN and STOP need a stopped CPU, and a halted one answers only an interrupt or RESET. The
+debugger's run, stop, step and RESET stand apart from the panel, which has no view in the extension yet; PROTECT is not
+modeled, and the CPU runs at power-on, though a real panel's flip-flop comes up either way.
 
 ## Altair BASIC
 

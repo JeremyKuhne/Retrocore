@@ -210,17 +210,87 @@ public class AltoDiagnosticsTests
     }
 
     /// <summary>
+    ///  Xerox's CopyDisk copies the diagnostics pack onto a blank one in drive 1, every sector's header, label and data
+    ///  alike. On a Model 44, where it finds 406 cylinders, the pack is the diagnostics one with formatted, empty
+    ///  sectors after it.
+    /// </summary>
+    /// <param name="modelName">The drive's model.</param>
+    /// <param name="answers">
+    ///  The answers to CopyDisk's questions: on a Model 44, not to pretend it is a Model 31; to overwrite DP1; and to do
+    ///  it still.
+    /// </param>
+    [TestMethod]
+    [DataRow("Model 31", "yy")]
+    [DataRow("Model 44", "nyy")]
+    public void CopyDiskWritesABlankPack(string modelName, string answers)
+    {
+        DiabloModel model = modelName == DiabloModel.Model44.Name ? DiabloModel.Model44 : DiabloModel.Model31;
+        DiabloPack source = DiabloPack.FromImage(File.ReadAllBytes(AltoDiskTests.MediaFile("diags.dsk")));
+        if (model == DiabloModel.Model44)
+        {
+            source = OnModel44(source);
+        }
+
+        AltoMachine alto = Boot(source);
+        DiabloPack copy = new(model);
+        alto.Disk.Drives[1].Insert(copy, "copy", DiabloPackCodec.Name);
+        Type(alto, "copydisk from dp0 to dp1~");
+        AltoDisplayTests.RunFor(alto, 80_000_000);
+
+        // CopyDisk finds no Ethernet and calls Swat, where <ctrl>P goes on without it.
+        alto.Keyboard.Press(AltoKey.Control);
+        Type(alto, "p");
+        alto.Keyboard.Release(AltoKey.Control);
+        AltoDisplayTests.RunFor(alto, 40_000_000);
+        foreach (char answer in answers)
+        {
+            Type(alto, answer.ToString());
+            AltoDisplayTests.RunFor(alto, 60_000_000);
+        }
+
+        // The last sector's header and label aren't a blank's.
+        int last = model.SectorCount - 1;
+        for (int i = 0; i < 60 && !copy.Words(last).SequenceEqual(source.Words(last)); i++)
+        {
+            AltoDisplayTests.RunFor(alto, 10_000_000);
+        }
+
+        copy.ToImage().AsSpan().SequenceEqual(source.ToImage()).Should().BeTrue("every sector is copied");
+    }
+
+    /// <summary>
     ///  Boots the diagnostics pack to the Executive's prompt.
     /// </summary>
     /// <returns>The machine.</returns>
     internal static AltoMachine BootDiagnostics()
     {
-        DiabloPack pack = DiabloPack.FromImage(File.ReadAllBytes(AltoDiskTests.MediaFile("diags.dsk")));
-        AltoMachine alto = new();
+        return Boot(DiabloPack.FromImage(File.ReadAllBytes(AltoDiskTests.MediaFile("diags.dsk"))));
+    }
+
+    private static AltoMachine Boot(DiabloPack pack)
+    {
+        AltoMachine alto = new(diskModel: pack.Model);
         alto.Disk.Drives[0].Insert(pack, "diags.dsk", DiabloPackCodec.Name);
         alto.Boot();
         AltoDisplayTests.RunFor(alto, 60_000_000);
         return alto;
+    }
+
+    // A Model 44 pack that starts with a Model 31 pack's sectors; each of the rest has its disk address in its header, as
+    // a formatted pack's sectors do, and a free page's label of all ones.
+    private static DiabloPack OnModel44(DiabloPack small)
+    {
+        DiabloPack large = new(DiabloModel.Model44);
+        ushort[] words = new ushort[DiabloPack.ImageSectorWords - 1];
+        words.AsSpan(DiabloPack.HeaderWords, DiabloPack.LabelWords).Fill(0xFFFF);
+        for (int index = 0; index < large.Model.SectorCount; index++)
+        {
+            int track = Math.DivRem(index, DiabloPack.Sectors, out int sector);
+            words[1] = (ushort)((sector << 12) | (track << 2));
+            large.SetWords(index, index < small.Model.SectorCount ? small.Words(index) : words);
+        }
+
+        return large;
     }
 
     /// <summary>

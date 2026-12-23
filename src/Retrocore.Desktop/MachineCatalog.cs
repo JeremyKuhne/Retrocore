@@ -108,6 +108,14 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_macPlusRam = new("ramKilobytes", "Memory",
         [new("1 MB", 1024), new("2 MB", 2048), new("2.5 MB", 2560), new("4 MB", 4096)], 1024);
 
+    // The Alto's disk drives.
+    private static readonly MachineChoice s_altoDrives = new("diabloModel", "Disk drives",
+    [
+        new("As the packs", "auto", "A Model 44 for a Model 44 pack, otherwise two Model 31s"),
+        new("Two Model 31", "31", "A removable pack each, 2.5 MB"),
+        new("One Model 44", "44", "A removable and a fixed pack, 5 MB each"),
+    ], "auto");
+
     // The ColecoVision's video standard, which picks the video chip and OS7, and its sound.
     private static readonly MachineChoice s_colecoVideo = new("video", "Video",
     [
@@ -283,10 +291,10 @@ internal static class MachineCatalog
         new("SIO", "sio", "Commands answered at once, at the bus's speed"),
     ], "atari810");
 
-    // Paddles need a game controller's sticks, which the desktop app does not read.
+    // Paddles are not offered, as only a game controller's sticks turn them.
     private static readonly MachineChoice s_atariControllers = new("controllerType", "Controllers",
     [
-        new("Joysticks", "joystick", "The numeric keypad is a joystick, in port 1 or 2"),
+        new("Joysticks", "joystick", "Game controllers, or the arrow keys or numeric keypad in port 1 or 2"),
         new("Light pen", "lightPen", "The pointer over the picture is the pen, in port 1"),
     ], "joystick");
 
@@ -606,14 +614,14 @@ internal static class MachineCatalog
             "Z80 at 3.58 MHz, 64 KB, the TMS9928A's 256x192 screen, the SN76489A, a keyboard and SmartWriter",
             Options(("machine", "adam")), [s_adamExpander, s_adamSound]),
         new("alto", "Xerox Alto II",
-            "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and two Diablo drives",
-            Options(("machine", "alto")), []),
+            "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and Diablo disk drives",
+            Options(("machine", "alto")), [s_altoDrives]),
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
             Options(("machine", "ti99-4a")), [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Speech, s_ti99Sound]),
     ];
 
-    private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13"];
+    private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13", "2mg", "hdv"];
     private static readonly string[] s_iigsDisks = ["2mg", "po", "hdv", "img", "dsk", "do", "woz"];
     private static readonly string[] s_trs80Disks = ["dsk", "jv1", "jv3", "dmk", "imd", "td0", "a2r"];
     private static readonly string[] s_model2Disks = ["imd", "dmk", "jv3", "dsk", "td0", "a2r"];
@@ -685,7 +693,7 @@ internal static class MachineCatalog
         ["macse"] = new(s_macDisks, [], [], []),
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
         ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
-        ["alto"] = new(["dsk"], [], [], []),
+        ["alto"] = new(["dsk", "dsk44"], [], [], []),
         ["ti99-4a"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
     };
 
@@ -991,7 +999,7 @@ internal static class MachineCatalog
         JsonObject without = OffMachine.WithoutGoneImages(configuration, gone, []);
 
         // What that keeps, an executable, or a disk image for a card the launch names itself, goes too.
-        foreach (string option in s_startOptions.Where(option => GonePath(without[option], option == "tpdd") is not null))
+        foreach (string option in s_goneOptions.Where(option => GonePath(without[option], option == "tpdd") is not null))
         {
             if (ReferenceEquals(without, configuration)) { without = (JsonObject)configuration.DeepClone(); }
             without.Remove(option);
@@ -1003,19 +1011,19 @@ internal static class MachineCatalog
         return without;
     }
 
-    // The launch options that name one start file each.
-    private static readonly string[] s_startOptions = ["diskImage", "cassette", "cassette1", "cassette2", "tpdd", "dataPack1", "dataPack2", "cartridge", "executable"];
+    // A Lisa's ProFile is not one of them: a launch makes one that is not there (docs/Lisa.md), or refuses it.
+    private static readonly string[] s_goneOptions = [.. LaunchMedia.StartOptions.Where(option => option != "profile")];
 
     // The full paths of the start files a configuration names that are not there.
     private static List<string> GoneMedia(JsonObject configuration)
     {
         List<string> gone = [];
-        foreach (string option in s_startOptions)
+        foreach (string option in s_goneOptions)
         {
             if (GonePath(configuration[option], option == "tpdd") is { } path) { gone.Add(path); }
         }
 
-        foreach (string option in (string[])["disks", "hardDisks"])
+        foreach (string option in LaunchMedia.StartLists)
         {
             if (configuration[option] is not JsonArray disks) { continue; }
             foreach (JsonNode? disk in disks)

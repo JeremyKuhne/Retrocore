@@ -29,6 +29,7 @@ test("Export offers a new file and the unlocked programs, where the disk takes t
 test("A disk image is told from a program by its extension", () => {
     assert.ok(isDiskImage("/disks/WORK.DSK"));
     assert.ok(isDiskImage("C:\\disks\\work.woz"));
+    assert.ok(isDiskImage("/packs/work.dsk44"), "an Alto Model 44 pack");
     assert.ok(!isDiskImage("/work/PROGRAM#fc0801"));
     assert.ok(!isDiskImage("/work/program.bin"));
     assert.ok(!isDiskImage("/work/PROG.DO"), "a Model 100 text file");

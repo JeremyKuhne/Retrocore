@@ -210,6 +210,9 @@ internal sealed partial class DebugSession
             // The Apple IIgs's break instruction is not the debugger's to stop at yet, nor has it a beam position.
             DebugMachines.Apple2gs => [reset, .. checks, .. BasicFilters],
 
+            // The Atari ST has no BASIC in its ROM, and no beam position to stop at yet.
+            DebugMachines.AtariSt => [reset, .. checks],
+
             // The Macintosh has none of these either.
             DebugMachines.Mac128K
                 or DebugMachines.Mac512K

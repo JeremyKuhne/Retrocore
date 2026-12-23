@@ -7,8 +7,8 @@ using Retrocore.Media;
 namespace Retrocore.Machines.Alto;
 
 /// <summary>
-///  A Diablo Model 31 disk pack: 203 cylinders of 2 tracks of 12 sectors, each sector a 2-word header, an 8-word label
-///  and 256 data words.
+///  A Diablo disk pack: 203 cylinders (a Model 31's) or 406 (a Model 44's) of 2 tracks of 12 sectors, each sector a
+///  2-word header, an 8-word label and 256 data words.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -39,11 +39,6 @@ public sealed class DiabloPack : IMedium
     public const string SnapshotKind = "alto-dsk";
 
     /// <summary>
-    ///  The cylinders.
-    /// </summary>
-    public const int Cylinders = 203;
-
-    /// <summary>
     ///  The heads, one for each side.
     /// </summary>
     public const int Heads = 2;
@@ -52,11 +47,6 @@ public sealed class DiabloPack : IMedium
     ///  The sectors on a track.
     /// </summary>
     public const int Sectors = 12;
-
-    /// <summary>
-    ///  The sectors on the pack.
-    /// </summary>
-    public const int SectorCount = Cylinders * Heads * Sectors;
 
     /// <summary>
     ///  The words in a header.
@@ -79,46 +69,50 @@ public sealed class DiabloPack : IMedium
     public const int ImageSectorWords = 1 + HeaderWords + LabelWords + DataWords;
 
     /// <summary>
-    ///  The bytes in an image.
-    /// </summary>
-    public const int ImageBytes = SectorCount * ImageSectorWords * 2;
-
-    /// <summary>
     ///  The value a record's checksum starts from, 521B, as ROM0's word task seeds it (<c>KwdChecksumSeed</c>).
     /// </summary>
     public const ushort ChecksumSeed = 0x151;
 
     private readonly ushort[][] _sectors;
-    private readonly DiabloTrack?[] _tracks = new DiabloTrack?[SectorCount];
+    private readonly DiabloTrack?[] _tracks;
     private bool _writeProtected;
 
     /// <summary>
     ///  Creates a pack whose every word is 0.
     /// </summary>
-    public DiabloPack()
+    /// <param name="model">The drive model it is for, or <see langword="null"/> for a Model 31.</param>
+    public DiabloPack(DiabloModel? model = null)
     {
-        _sectors = new ushort[SectorCount][];
-        for (int i = 0; i < SectorCount; i++)
+        Model = model ?? DiabloModel.Model31;
+        _tracks = new DiabloTrack?[Model.SectorCount];
+        _sectors = new ushort[Model.SectorCount][];
+        for (int i = 0; i < _sectors.Length; i++)
         {
             _sectors[i] = new ushort[ImageSectorWords - 1];
         }
     }
 
     /// <summary>
-    ///  Loads a pack from a <c>.dsk</c> image.
+    ///  The drive model the pack is for.
+    /// </summary>
+    public DiabloModel Model { get; }
+
+    /// <summary>
+    ///  Loads a pack from a <c>.dsk</c> image, whose size gives its model.
     /// </summary>
     /// <param name="image">The image's bytes.</param>
     /// <returns>The pack.</returns>
-    /// <exception cref="ArgumentException">The image isn't a Diablo 31 pack's size.</exception>
+    /// <exception cref="ArgumentException">The image isn't a Diablo pack's size.</exception>
     public static DiabloPack FromImage(ReadOnlySpan<byte> image)
     {
-        if (image.Length != ImageBytes)
-        {
-            throw new ArgumentException($"A Diablo 31 image is {ImageBytes} bytes, not {image.Length}.", nameof(image));
-        }
+        DiabloModel model = DiabloModel.ForImage(image.Length)
+            ?? throw new ArgumentException(
+                $"A Diablo pack image is {DiabloModel.Model31.ImageBytes} bytes (Model 31) or "
+                    + $"{DiabloModel.Model44.ImageBytes} (Model 44), not {image.Length}.",
+                nameof(image));
 
-        DiabloPack pack = new();
-        for (int sector = 0; sector < SectorCount; sector++)
+        DiabloPack pack = new(model);
+        for (int sector = 0; sector < model.SectorCount; sector++)
         {
             ReadOnlySpan<byte> bytes = image.Slice(sector * ImageSectorWords * 2, ImageSectorWords * 2);
             ushort[] words = pack._sectors[sector];
@@ -143,9 +137,9 @@ public sealed class DiabloPack : IMedium
     /// </remarks>
     public byte[] ToImage()
     {
-        byte[] image = new byte[ImageBytes];
+        byte[] image = new byte[Model.ImageBytes];
         Span<ushort> words = stackalloc ushort[ImageSectorWords - 1];
-        for (int sector = 0; sector < SectorCount; sector++)
+        for (int sector = 0; sector < Model.SectorCount; sector++)
         {
             Span<byte> bytes = image.AsSpan(sector * ImageSectorWords * 2, ImageSectorWords * 2);
             BinaryPrimitives.WriteUInt16LittleEndian(bytes, (ushort)sector);
@@ -207,7 +201,7 @@ public sealed class DiabloPack : IMedium
     /// <param name="image">The <c>.dsk</c> image.</param>
     /// <param name="writeProtected">Whether the pack is write-protected.</param>
     /// <returns>The pack.</returns>
-    /// <exception cref="ArgumentException">The image isn't a Diablo 31 pack's size.</exception>
+    /// <exception cref="ArgumentException">The image isn't a Diablo pack's size.</exception>
     public static DiabloPack FromSnapshot(ReadOnlySpan<byte> image, bool writeProtected)
     {
         DiabloPack pack = FromImage(image);
@@ -242,14 +236,14 @@ public sealed class DiabloPack : IMedium
     /// <summary>
     ///  The image's index of a sector.
     /// </summary>
-    /// <param name="cylinder">The cylinder, 0-202.</param>
+    /// <param name="cylinder">The cylinder, 0-202 on a Model 31 pack, 0-405 (as this checks) on a Model 44's.</param>
     /// <param name="head">The head, 0-1.</param>
     /// <param name="sector">The sector, 0-11.</param>
-    /// <returns>The index, 0-4871.</returns>
+    /// <returns>The index, 0-4871, or 0-9743 on a Model 44 pack.</returns>
     public static int Index(int cylinder, int head, int sector)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(cylinder);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(cylinder, Cylinders);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(cylinder, DiabloModel.Model44.Cylinders);
         ArgumentOutOfRangeException.ThrowIfNegative(head);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(head, Heads);
         ArgumentOutOfRangeException.ThrowIfNegative(sector);
@@ -288,7 +282,7 @@ public sealed class DiabloPack : IMedium
     /// </summary>
     /// <param name="index">The sector's index (<see cref="Index"/>).</param>
     /// <returns>The sector's bits.</returns>
-    public DiabloTrack Track(int index) => _tracks[index] ??= DiabloTrack.Format(_sectors[index]);
+    public DiabloTrack Track(int index) => _tracks[index] ??= DiabloTrack.Format(Model, _sectors[index]);
 
     /// <summary>
     ///  Decodes a sector's bits into its words, if they have been written and decode whole.

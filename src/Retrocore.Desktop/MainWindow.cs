@@ -7,6 +7,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Platform.Storage;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -37,6 +38,9 @@ internal sealed class MainWindow : Window
     private readonly DockPanel _root = new();
     private MediaWindow? _media;
 
+    // The machine file the joystick on the keys was turned on for.
+    private string? _joystickFor;
+
     // Whether the window may close: set once its changed disks are saved or let go.
     private bool _mayClose;
 
@@ -61,6 +65,30 @@ internal sealed class MainWindow : Window
         HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center,
     };
+
+    // What a machine whose processor stopped shows over its picture: what happened, and what may help.
+    private readonly LayoutTransformControl _crashZoom = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+        IsVisible = false,
+    };
+
+    private readonly TextBlock _crashTitle = new TextBlock
+    {
+        FontSize = 16,
+        FontWeight = FontWeight.SemiBold,
+        TextWrapping = TextWrapping.Wrap,
+    }.Themed(TextBlock.ForegroundProperty, Palette.Text);
+
+    private readonly TextBlock _crashText = new TextBlock
+    {
+        FontSize = 13,
+        TextWrapping = TextWrapping.Wrap,
+    }.Themed(TextBlock.ForegroundProperty, Palette.Text);
+
+    private readonly TextBlock _crashVideo = new() { TextWrapping = TextWrapping.Wrap };
+    private FlatButton? _crashOther;
 
     // The quick pick and dialogs go over everything; notifications stack at the bottom right.
     private readonly Panel _overlay = new();
@@ -168,11 +196,13 @@ internal sealed class MainWindow : Window
         // pane never moves or resizes the picture. An off machine shows how to start it, over its dimmed picture.
         Grid.SetColumnSpan(_screen, 3);
         Grid.SetColumnSpan(_offZoom, 3);
+        Grid.SetColumnSpan(_crashZoom, 3);
         Grid.SetColumn(_pane, 0);
         Grid.SetColumn(_splitter, 1);
         _offZoom.Child = _off;
-        _body.Children.AddRange([_screen, _offZoom, _pane, _splitter]);
+        _body.Children.AddRange([_screen, _offZoom, _crashZoom, _pane, _splitter]);
         BuildOff();
+        BuildCrash();
 
         _libraryButton = new ActivityButton(Codicon.Create("library", Palette.ActivityInactive, 24), "Machine Library")
         {
@@ -203,9 +233,29 @@ internal sealed class MainWindow : Window
         AddHandler(KeyDownEvent, OnZoomKey, RoutingStrategies.Tunnel);
         AddHandler(PointerWheelChangedEvent, OnZoomWheel, RoutingStrategies.Tunnel);
 
+        // A disk, tape, cartridge, program or machine file dropped anywhere on the window opens. A machine running, or
+        // off with the library not showing over it, may be meant to take it in a drive, so that is asked.
+        DragDrop.SetAllowDrop(this, value: true);
+        AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = DroppedFile(e.DataTransfer) is null ? DragDropEffects.None : DragDropEffects.Copy);
+        AddHandler(DragDrop.DropEvent, (_, e) =>
+        {
+            if (DroppedFile(e.DataTransfer) is not { } dropped) { return; }
+            Activate();
+            _ = _machinePane.OpenFile(dropped, ask: _session.Running || !(_pane.IsVisible && _view == PaneView.Library));
+        });
+
+        // Typing to the machine takes over from a load command being typed; its joystick's keys do not.
+        _screen.AddHandler(
+            KeyDownEvent,
+            (_, e) =>
+            {
+                if (!_screen.IsStickKey(e.PhysicalKey)) { _machinePane.StopTyping(); }
+            },
+            RoutingStrategies.Tunnel);
+
         // The screen's context menu pastes, as the panel's does.
-        _screen.ContextMenu = ViewTree.Menu([[new TreeAction(Icon: null, "Paste", () => _ = _screen.PasteAsync())]]);
-        _screen.PasteRequested += (_, _) => _ = _screen.PasteAsync();
+        _screen.ContextMenu = ViewTree.Menu([[new TreeAction(Icon: null, "Paste", Paste)]]);
+        _screen.PasteRequested += (_, _) => Paste();
         _screen.KeysChanged += (_, _) => PaintKeys();
 
         // A click in the screen collapses the side pane, so the whole picture is the machine's.
@@ -253,6 +303,11 @@ internal sealed class MainWindow : Window
     internal Panel OffControls => _off;
 
     /// <summary>
+    ///  Gets the explanation shown over a machine whose processor stopped, for the tour, or null while there is none.
+    /// </summary>
+    internal string? CrashText => _crashZoom.IsVisible ? $"{_crashTitle.Text} {_crashText.Text} {(_crashVideo.IsVisible ? _crashVideo.Text : "")}" : null;
+
+    /// <summary>
     ///  Gets the machine's side pane.
     /// </summary>
     internal MachinePane Pane => _machinePane;
@@ -287,6 +342,40 @@ internal sealed class MainWindow : Window
     {
         if (!_pane.IsVisible || _view != view) { ShowView(view); }
     }
+
+    /// <summary>
+    ///  Closes the side pane, so the whole picture is the machine's, and gives the machine the keyboard.
+    /// </summary>
+    internal void ShowScreen()
+    {
+        SetPaneOpen(open: false);
+        UpdateActivity();
+        _screen.Focus();
+    }
+
+    /// <summary>
+    ///  Makes the arrow keys and the numeric keypad the joystick most of the machine's games read.
+    /// </summary>
+    /// <returns>The port, or 0 on a machine whose joystick is not one of these.</returns>
+    internal int UseJoystick()
+    {
+        MachineHost host = _session.Host;
+        if (!host.HasKeyJoystick) { return 0; }
+        _screen.JoystickPort = FirstPort(host);
+        _joystickFor = _session.Id;
+        _keysFor = null;
+        Refresh();
+        return _screen.JoystickPort;
+    }
+
+    // The port most games read: the 64's second, which the keyboard does not share lines with, and the others' first.
+    private static int FirstPort(MachineHost host) => host.KeyMapName == "c64" ? 2 : 1;
+
+    // The one local file or folder dragged over the window, or null.
+    private static string? DroppedFile(IDataTransfer data) => data.Contains(DataFormat.File)
+        && data.TryGetFiles() is [{ } only]
+            ? only.TryGetLocalPath()
+            : null;
 
     /// <summary>
     ///  Shows a quick pick at the top of the window and waits for a choice.
@@ -326,14 +415,18 @@ internal sealed class MainWindow : Window
     /// <param name="actions">The notification's buttons, first the primary one; or none.</param>
     /// <param name="dismissed">What to do when the user dismisses the notification, or it is evicted.</param>
     /// <param name="dismissLabel">The close button's accessible name, or the default notification label.</param>
+    /// <param name="brief">
+    ///  Whether it closes by itself after a while though it has buttons, as a note about what was just done.
+    /// </param>
     internal void Notify(
         string message,
         string icon = "error",
         IReadOnlyList<(string Label, Action Act)>? actions = null,
         Action? dismissed = null,
-        string? dismissLabel = null)
+        string? dismissLabel = null,
+        bool brief = false)
     {
-        Notification.Show(_notifications, message, icon, actions, dismissed, dismissLabel);
+        Notification.Show(_notifications, message, icon, actions, dismissed, dismissLabel, brief);
     }
 
     /// <summary>
@@ -351,9 +444,18 @@ internal sealed class MainWindow : Window
 
         MediaWindow media = _media = new MediaWindow(_session, _settings);
         media.Closed += (_, _) => _media = null;
+        media.ImageWritten += (_, path) => _machinePane.ImageWritten(path, media);
+        media.ZoomAsked += (_, level) => ZoomTo(level);
         media.Show();
         return media;
     }
+
+    /// <summary>
+    ///  Saves an image changed in the media window.
+    /// </summary>
+    /// <param name="edit">The image.</param>
+    /// <returns>Whether it was written.</returns>
+    internal async Task<bool> SaveMedia(ImageEdit edit) => _media is { } media && await media.Save(edit);
 
     /// <summary>
     ///  Shows the machine's view in the side pane, where its Drives section is, as Review does.
@@ -374,6 +476,11 @@ internal sealed class MainWindow : Window
     ///  Gets the messages of the notifications showing now, oldest first, as a screen reader names them.
     /// </summary>
     internal IEnumerable<string?> Notifications => _notifications.Children.Select(AutomationProperties.GetName);
+
+    /// <summary>
+    ///  Gets whether a quick pick or dialog is open, for the tour.
+    /// </summary>
+    internal bool Asking => _overlay.Children.Count != 0;
 
     /// <summary>
     ///  Closes the quick pick and dialogs, for the tour.
@@ -471,6 +578,7 @@ internal sealed class MainWindow : Window
         _statusZoom.LayoutTransform = transform;
         _overlayZoom.LayoutTransform = transform;
         _offZoom.LayoutTransform = transform;
+        _crashZoom.LayoutTransform = transform;
         string percent = $"{scale * 100:0}%";
         _zoomSetting.Text = percent;
         _zoomStatusText.Text = "Zoom " + percent;
@@ -496,22 +604,9 @@ internal sealed class MainWindow : Window
             return;
         }
 
-        if ((e.KeyModifiers & KeyModifiers.Control) == 0 || FocusManager?.GetFocusedElement() == _screen) { return; }
-        switch (e.Key)
-        {
-            case Key.OemPlus or Key.Add:
-                ZoomBy(1);
-                break;
-            case Key.OemMinus or Key.Subtract:
-                ZoomBy(-1);
-                break;
-            case Key.D0 or Key.NumPad0:
-                ZoomTo(0);
-                break;
-            default:
-                return;
-        }
-
+        if (FocusManager?.GetFocusedElement() == _screen) { return; }
+        if (_settings.ZoomFor(e.Key, e.KeyModifiers) is not { } level) { return; }
+        ZoomTo(level);
         e.Handled = true;
     }
 
@@ -733,6 +828,68 @@ internal sealed class MainWindow : Window
         });
     }
 
+    // A stopped machine's explanation, over its last picture: a program that crashes looks frozen otherwise.
+    private void BuildCrash()
+    {
+        FlatButton other = _crashOther = FlatButton.Text("Restart", primary: true, wrap: true);
+        FlatButton reset = FlatButton.Text("Reset", primary: false, wrap: true);
+        other.Focusable = reset.Focusable = true;
+        other.Click += (_, _) => _ = _machinePane.RestartWithOtherVideo();
+        reset.Click += (_, _) =>
+        {
+            _session.Host.Reset();
+            _screen.Focus();
+        };
+
+        _crashVideo.FontSize = 13;
+        _crashVideo.Themed(TextBlock.ForegroundProperty, Palette.Text);
+        _crashZoom.Child = new Border
+        {
+            MaxWidth = 420,
+            Margin = new Thickness(16),
+            Padding = new Thickness(20, 16),
+            CornerRadius = new CornerRadius(6),
+            BorderThickness = new Thickness(1),
+            Child = new StackPanel
+            {
+                Spacing = 12,
+                Children =
+                {
+                    _crashTitle,
+                    _crashText,
+                    _crashVideo,
+                    new WrapPanel
+                    {
+                        ItemSpacing = 8,
+                        LineSpacing = 8,
+                        Children = { other, reset },
+                    },
+                },
+            },
+        }.Themed(Border.BackgroundProperty, Palette.Widget).Themed(Border.BorderBrushProperty, Palette.WidgetBorder);
+    }
+
+    // Shows or hides the explanation, with the video standard a game may have been made for.
+    private void ShowCrash(MachineHost host)
+    {
+        bool crashed = host.Running && host.Stopped is not null;
+        if (crashed && !_crashZoom.IsVisible)
+        {
+            _crashTitle.Text = $"{host.Name} has crashed";
+            _crashText.Text = "The program ran an instruction that locks up the processor, so the picture is frozen. The real machine would stop here too. Reset starts it again.";
+            (MachineChoice Choice, ChoiceValue Now, ChoiceValue Other)? video = _machinePane.OtherVideo();
+            _crashVideo.IsVisible = video is not null;
+            if (_crashOther is { } other) { other.IsVisible = video is not null; }
+            if (video is { } standards)
+            {
+                _crashVideo.Text = $"This machine is {standards.Now.Label}. Games made for {standards.Other.Label} machines often crash on it, so if this is one, try it as {standards.Other.Label}.";
+                if (_crashOther?.Child is TextBlock label) { label.Text = $"Restart as {standards.Other.Label}"; }
+            }
+        }
+
+        _crashZoom.IsVisible = crashed;
+    }
+
     private Border StatusBar()
     {
         StackPanel right = new() { Orientation = Orientation.Horizontal };
@@ -775,12 +932,23 @@ internal sealed class MainWindow : Window
     private FlatButton KeyItem(string label, string tip, Action press) => StatusItem(new TextBlock
     {
         Text = label
-    }, tip, press);
+    }, tip, () =>
+    {
+        _machinePane.StopTyping();
+        press();
+    });
+
+    // Pasting takes over from a load command being typed, as typing does.
+    private void Paste()
+    {
+        _machinePane.StopTyping();
+        _ = _screen.PasteAsync();
+    }
 
     // The display a machine with more than one shows, as the 128's monitor switch picks it.
     private static string ShownLabel(MachineHost host) => $"Display: {host.Displays[host.ShownDisplay]}";
 
-    // The Joystick button's label: the port the numeric keypad drives, or off.
+    // The Joystick button's label: the port the arrow keys and numeric keypad drive, or off.
     private string JoystickLabel() => _screen.JoystickPort == 0 ? "Joystick: off" : $"Joystick: port {_screen.JoystickPort}";
 
     // The machine's own keys, as the display panel's key bar has them for each machine.
@@ -798,12 +966,12 @@ internal sealed class MainWindow : Window
             ? "Clear screen"
             : "Clear screen (^Z)", host.ClearScreen));
 
-        // The 64's, the Atari's and the TI's keypad joystick: off, the port most games read, then the other.
+        // The 64's, the Atari's and the TI's joystick on the keys: off, the port most games read, then the other.
         void Joystick(int first)
         {
             TextBlock joystick = new() { Text = JoystickLabel() };
-            string tip = $"Cycle keypad joystick: Off, Port {first}, Port {3 - first}. "
-                + "Numpad arrows and corners move; 0, 5, or Enter fires.";
+            string tip = $"Cycle keyboard joystick: Off, Port {first}, Port {3 - first}. "
+                + "The arrow keys or numpad move; Ctrl or numpad 0, 5, or Enter fires. Game controllers work without this.";
 
             _keys.Children.Add(StatusItem(joystick, tip, () =>
             {
@@ -900,7 +1068,7 @@ internal sealed class MainWindow : Window
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "ti99-4a":
-                Joystick(first: 1);
+                Joystick(FirstPort(host));
                 Reset("Power Cycle", "Power cycle (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "alto":
@@ -941,7 +1109,7 @@ internal sealed class MainWindow : Window
                 Code("Stop+Restore", 257, "Run/Stop + Restore (warm reset)");
                 Code("Clr", 147, "Clear screen");
                 Code("C= Shift", 258, "Switch character set (Shift+Commodore)");
-                Joystick(first: 2);
+                Joystick(FirstPort(host));
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "c128":
@@ -978,7 +1146,7 @@ internal sealed class MainWindow : Window
                     for (int key = 0; key < 4; key++) { Code($"F{key + 1}", 0xF6 + key, $"F{key + 1} (F{key + 5})"); }
                 }
 
-                Joystick(first: 1);
+                Joystick(FirstPort(host));
                 Reset("Power", "Cold power cycle (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "coco":
@@ -1010,17 +1178,17 @@ internal sealed class MainWindow : Window
                 "macse" => "Left Ctrl: Command · Right Ctrl: Control · Alt: Option · Esc: ESC · Ctrl+F12: Reset",
                 "alto" => "Mouse: left/middle/right = red/yellow/blue · Esc: ESC · Delete: DEL · Ctrl+F12: Boot",
                 "adam" => "F1–F6: Smart Keys · F7: Wild Card · F8: Undo · F9: Home · Insert: Move/Copy · Home: Store/Get · Page Up: Clear · Delete: Insert · End: Print · Page Down: Delete · Caps Lock: Lock · Ctrl+F12: Reset",
-                "ti99-4a" => "F1–F9: FCTN 1–9 · Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Numpad: joystick · Ctrl+F12: Power cycle",
+                "ti99-4a" => "F1–F9: FCTN 1–9 · Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Joystick on: arrows or numpad move, Ctrl fires · Ctrl+F12: Power cycle",
                 "colecovision" => "Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset",
                 "trs80-model100" => "F1–F8: function keys · Pause: Pause · Grph/Code/Num latch for next key · Ctrl+F12: Reset",
                 "apple3" => "Ctrl+Letter: control char · Left/Right Alt: Open/Solid Apple · Ctrl+F12: Control-Reset",
                 "apple1" => "Backspace: _ · Esc: Esc · Ctrl+F12: Reset · Uppercase only",
                 "altair" or "osi400" => "Ctrl+Letter: control char · Arrows: ^H/^J/^K/^L · Ctrl+F12: Reset",
                 "vic20" => "Esc: Run/Stop · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Ctrl+F12: Reset",
-                "c64" => "Esc: Run/Stop · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Numpad: joystick · Ctrl+F12: Reset",
+                "c64" => "Esc: Run/Stop · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Joystick on: arrows or numpad move, Ctrl fires · Ctrl+F12: Reset",
                 "c128" => "Esc: Run/Stop · Tab: Tab · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Ctrl+F12: Reset",
                 "bbc" => "Esc: Escape · End: Copy · F1–F9, F10: f1–f9, f0 · Ctrl+F12: Break",
-                "atari800" => $"Backspace: Back S · Home: Clear · {(HasHelp(host) ? "F1: Help · " : "")}F2–F4: Start/Select/Option · {(HasFunctionKeys(host) ? "F5–F8: F1–F4 · " : "")}Pause: Break · Numpad: joystick · Ctrl+F12: Power",
+                "atari800" => $"Backspace: Back S · Home: Clear · {(HasHelp(host) ? "F1: Help · " : "")}F2–F4: Start/Select/Option · {(HasFunctionKeys(host) ? "F5–F8: F1–F4 · " : "")}Pause: Break · Joystick on: arrows or numpad move, Ctrl fires · Ctrl+F12: Power",
                 _ => "",
             };
 
@@ -1064,6 +1232,14 @@ internal sealed class MainWindow : Window
         if (keysFor != _keysFor)
         {
             _keysFor = keysFor;
+
+            // The joystick is for the machine it was turned on for: in another the arrows are the cursor's again.
+            if (_joystickFor != _session.Id)
+            {
+                _joystickFor = _session.Id;
+                _screen.JoystickPort = 0;
+            }
+
             BuildKeys(host);
         }
 
@@ -1071,11 +1247,13 @@ internal sealed class MainWindow : Window
         _machinePane.Refresh(snapshot);
         bool running = host.Running;
         _offZoom.IsVisible = !running;
+        ShowCrash(host);
+        _machinePane.TypeLoad();
         _keys.IsVisible = running;
         string hostName = host.Name;
         _offText.Text = $"{hostName} is off.";
 
-        string state = !running ? "off" : host.Stopped is null ? "running" : "stopped: press Reset";
+        string state = !running ? "off" : host.Stopped is null ? "running" : "crashed: press Reset";
         List<string> parts = [hostName, state];
         if (running)
         {

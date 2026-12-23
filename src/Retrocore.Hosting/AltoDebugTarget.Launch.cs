@@ -15,10 +15,15 @@ internal sealed partial class AltoDebugTarget
     /// </summary>
     /// <param name="args">
     ///  The launch: <c>disks</c>, up to two Diablo pack images (Alto <c>.dsk</c> files, as ContrAlto and Salto
-    ///  write them), the first in drive 0, which the boot reads.
+    ///  write them), the first in drive 0, which the boot reads; and <c>diabloModel</c>, the Diablo drives' model:
+    ///  <c>31</c>, two drives, or <c>44</c>, one drive whose removable pack is drive 0 and fixed pack drive 1. Without
+    ///  it, or with <c>auto</c>, the drives are the model their packs are for, and 31 before any pack goes in.
     /// </param>
     /// <returns>The target.</returns>
-    /// <exception cref="ArgumentException">There are more than two images, or one is not a pack image.</exception>
+    /// <exception cref="ArgumentException">
+    ///  There are more than two images, one is not a pack image or is the other model's, or <c>diabloModel</c> names no
+    ///  model.
+    /// </exception>
     /// <remarks>
     ///  <para>
     ///   What the machine writes to a pack stays in memory until a save (the Drives view's Save) writes it back to its
@@ -28,10 +33,10 @@ internal sealed partial class AltoDebugTarget
     internal static AltoDebugTarget Launch(JsonObject args)
     {
         string?[] disks = args.ImagePaths("disks", "diags.dsk");
-        AltoMachine machine = new();
+        AltoMachine machine = new(diskModel: DiskModel(args));
         if (disks.Length > machine.Disk.Drives.Length)
         {
-            throw new ArgumentException("The Alto has two disk drives: disks takes at most two images.");
+            throw new ArgumentException("The Alto holds two disk packs: disks takes at most two images.");
         }
 
         AltoDebugTarget target = new(machine);
@@ -53,4 +58,13 @@ internal sealed partial class AltoDebugTarget
         machine.Boot();
         return target;
     }
+
+    // The drives' model, or null for the packs'.
+    private static DiabloModel? DiskModel(JsonObject args) => args.String("diabloModel") switch
+    {
+        "31" => DiabloModel.Model31,
+        "44" => DiabloModel.Model44,
+        null or "auto" => null,
+        { } other => throw new ArgumentException($"diabloModel is \"auto\", \"31\" or \"44\", not \"{other}\".")
+    };
 }

@@ -68,7 +68,8 @@ export interface Machine {
     choices: MachineChoice[];
 }
 
-const appleDisks = ["dsk", "do", "po", "woz", "d13"];
+// The .2mg and .hdv images, and a .po larger than a floppy, go in the Retrocore Block Controller.
+const appleDisks = ["dsk", "do", "po", "woz", "d13", "2mg", "hdv"];
 // The Apple IIgs's 3.5-inch disks and hard disks, and its 5.25-inch disks.
 const iigsDisks = ["2mg", "po", "hdv", "img", "dsk", "do", "woz"];
 
@@ -358,6 +359,17 @@ const macSEDrive: MachineChoice = {
         { label: "800K", detail: "Above the first, where a hard disk could be fitted", value: true }
     ],
     default: false
+};
+
+const altoDrives: MachineChoice = {
+    option: "diabloModel",
+    label: "Disk drives",
+    values: [
+        { label: "As the packs", detail: "A Model 44 for a Model 44 pack, otherwise two Model 31s", value: "auto" },
+        { label: "Two Model 31", detail: "A removable pack each, 2.5 MB", value: "31" },
+        { label: "One Model 44", detail: "A removable and a fixed pack, 5 MB each", value: "44" }
+    ],
+    default: "auto"
 };
 
 const macPlusRam: MachineChoice = {
@@ -1692,14 +1704,14 @@ export const machines: readonly Machine[] = [
     {
         id: "alto",
         label: "Xerox Alto II",
-        detail: "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and two Diablo drives",
+        detail: "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and Diablo disk drives",
         configuration: { machine: "alto" },
-        diskFormats: ["dsk"],
+        diskFormats: ["dsk", "dsk44"],
         tapeFormats: [],
         basicDialects: [],
         dos: false,
         programs: false,
-        choices: []
+        choices: [altoDrives]
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
     // cache's ti99-roms/extract), else the SDK's build of them. A cartridge, a standard, paged or Mini Memory .rpk or a

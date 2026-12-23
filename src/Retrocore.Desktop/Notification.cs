@@ -32,13 +32,17 @@ internal static class Notification
     /// </param>
     /// <param name="dismissed">What to do when the user dismisses the notification, or it is evicted.</param>
     /// <param name="dismissLabel">The close button's accessible name, or the default notification label.</param>
+    /// <param name="brief">
+    ///  Whether it closes by itself after a while though it has buttons, as a note about what was just done.
+    /// </param>
     internal static void Show(
         StackPanel layer,
         string message,
         string icon = "error",
         IReadOnlyList<(string Label, Action Act)>? actions = null,
         Action? dismissed = null,
-        string? dismissLabel = null)
+        string? dismissLabel = null,
+        bool brief = false)
     {
         Control glyph = Codicon.Create(icon, icon == "error" ? Palette.Error : icon == "warning" ? Palette.Seeking : Palette.Focus);
         glyph.VerticalAlignment = VerticalAlignment.Top;
@@ -109,9 +113,10 @@ internal static class Notification
 
         // At most three at once, the oldest going first, as VS Code stacks its own.
         Trim(layer);
-        if (icon == "info" && actions is not { Count: > 0 })
+        bool buttonless = actions is not { Count: > 0 };
+        if (icon == "info" && (buttonless || brief))
         {
-            DispatcherTimer.RunOnce(() => layer.Children.Remove(toast), TimeSpan.FromSeconds(10));
+            DispatcherTimer.RunOnce(() => layer.Children.Remove(toast), TimeSpan.FromSeconds(buttonless ? 10 : 20));
         }
     }
 

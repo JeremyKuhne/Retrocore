@@ -5,31 +5,31 @@
 namespace Retrocore.Machines.Alto;
 
 /// <summary>
-///  A Diablo Model 31 drive: the pack in it and the arm's cylinder.
+///  A Diablo drive's pack as the controller selects it: a Model 31 drive, or the removable (0) or the fixed (1) pack of a
+///  Model 44.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   From the Diablo <i>Series 30 Disk Drive Maintenance Manual</i> (81503-03, July 1978), section 3's interface
-///   lines, and the <i>Alto Hardware Manual</i>'s figure 7. A drive with a pack is File Ready. A seek to another
-///   cylinder, or a restore, takes Ready to Seek, Read or Write away until the heads have settled, for figure 7's
-///   15 + 8.6 √dt milliseconds, dt the cylinders crossed; a seek to the cylinder the arm is on keeps it. The drive
-///   takes an 8-bit track address, so the controller's ninth line (the 256 bit) is lost and cylinders 256-511 alias
-///   0-255; a seek to 203-255 is refused with Logical Address Interlock and the arm stays.
+///   lines, the <i>Series 40 Disk Drives Maintenance Manual</i> (81603, April 1975), section 4.2's, and the <i>Alto
+///   Hardware Manual</i>'s figure 7. A drive with a pack is File Ready. A seek to another cylinder, or a restore, takes
+///   Ready to Seek, Read or Write away until the heads have settled, for figure 7's time
+///   (<see cref="DiabloModel.SeekMilliseconds"/>); a seek to the cylinder the arm is on keeps it. The Model 31 takes
+///   an 8-bit track address, so the controller's ninth line (the 256 bit) is lost and cylinders 256-511 alias 0-255; a
+///   seek past the drive's last cylinder is refused with Logical Address Interlock and the arm stays.
 ///  </para>
 ///  <para>
-///   The pack's rotation, sector marks and bit cells are the controller's (<see cref="AltoDiskController"/>), as
-///   both drives of a pair turn at the same 1500 RPM; the drives' phases aren't modeled apart.
+///   A Model 44's packs share its arm, and neither is File Ready without the removable one loaded. The fixed pack is
+///   always in a real one; here it is an image like any other, and without one the drive isn't ready when it is selected.
+///  </para>
+///  <para>
+///   The pack's rotation, sector marks and bit cells are the controller's (<see cref="AltoDiskController"/>), as both
+///   drives of a pair turn at the same speed; the drives' phases aren't modeled apart.
 ///  </para>
 /// </remarks>
 public sealed partial class DiabloDrive
 {
-    /// <summary>
-    ///  The highest cylinder a seek may name (section 3, Logical Address Interlock).
-    /// </summary>
-    public const int LastCylinder = DiabloPack.Cylinders - 1;
-
     private readonly AltoDiskController _controller;
-    private long _settleCycles;
 
     /// <summary>
     ///  Creates a drive on a controller.
@@ -49,29 +49,41 @@ public sealed partial class DiabloDrive
     public int Number { get; }
 
     /// <summary>
+    ///  The drive's model.
+    /// </summary>
+    public DiabloModel Model => _controller.Model;
+
+    private DiabloArm Arm => _controller.ArmOf(Number);
+
+    /// <summary>
+    ///  Whether this is a Model 44's fixed pack.
+    /// </summary>
+    public bool IsFixed => Number == 1 && Model == DiabloModel.Model44;
+
+    /// <summary>
     ///  The pack in the drive, or <see langword="null"/> when it is empty.
     /// </summary>
     public DiabloPack? Pack { get; private set; }
 
     /// <summary>
-    ///  Whether the drive is File Ready: it has a pack.
+    ///  Whether the drive is File Ready: it has a pack, and for a Model 44's fixed pack, the removable one is in.
     /// </summary>
-    public bool Ready => Pack is not null;
+    public bool Ready => Pack is not null && (!IsFixed || _controller.Drives[0].Pack is not null);
 
     /// <summary>
     ///  Whether the drive is Ready to Seek, Read or Write: File Ready, and not seeking.
     /// </summary>
-    public bool ReadyToSeekReadWrite => Ready && _settleCycles == 0;
+    public bool ReadyToSeekReadWrite => Ready && !Arm.Seeking;
 
     /// <summary>
     ///  Whether a seek is under way.
     /// </summary>
-    public bool Seeking => Ready && _settleCycles != 0;
+    public bool Seeking => Ready && Arm.Seeking;
 
     /// <summary>
     ///  The cylinder the arm is on, or moving to.
     /// </summary>
-    public int Cylinder { get; private set; }
+    public int Cylinder => Arm.Cylinder;
 
     /// <summary>
     ///  Moves the arm: to <paramref name="cylinder"/>, or to cylinder 0 for a restore.
@@ -82,47 +94,10 @@ public sealed partial class DiabloDrive
     /// </param>
     /// <param name="restore">Whether this is a restore, KDATA[15].</param>
     /// <returns>
-    ///  <see langword="false"/> for Logical Address Interlock: an address past 202, not a restore. The manual's
-    ///  interface text says a restore with such an address interlocks too, but its circuit description (section 4.7)
-    ///  says a restore takes precedence over the track address; the circuit description is followed.
+    ///  <see langword="false"/> for Logical Address Interlock: an address past the drive's last cylinder, not a restore.
+    ///  The Series 30 manual's interface text says a restore with such an address interlocks too, but its circuit
+    ///  description (section 4.7) says a restore takes precedence over the track address; the circuit description is
+    ///  followed.
     /// </returns>
-    public bool Seek(int cylinder, bool restore)
-    {
-        if (!Ready)
-        {
-            return true;
-        }
-
-        cylinder &= 0xFF;
-        if (restore)
-        {
-            cylinder = 0;
-        }
-        else if (cylinder > LastCylinder)
-        {
-            return false;
-        }
-
-        int crossed = Math.Abs(cylinder - Cylinder);
-        if (crossed != 0 || restore)
-        {
-            // Figure 7: 15 + 8.6 √dt ms, in 170 ns cycles.
-            double milliseconds = 15 + (8.6 * Math.Sqrt(crossed));
-            _settleCycles = (long)(milliseconds * 1_000_000 / AltoDiskController.NanosecondsPerCycle);
-        }
-
-        Cylinder = cylinder;
-        return true;
-    }
-
-    /// <summary>
-    ///  Runs the drive for one processor cycle.
-    /// </summary>
-    public void Step()
-    {
-        if (_settleCycles > 0)
-        {
-            _settleCycles--;
-        }
-    }
+    public bool Seek(int cylinder, bool restore) => !Ready || Arm.Seek(cylinder, restore);
 }

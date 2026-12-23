@@ -7,7 +7,7 @@ using Retrocore.Media;
 namespace Retrocore.Machines.Alto;
 
 /// <summary>
-///  Reads and writes a Diablo 31 pack's <c>.dsk</c> image (<see cref="DiabloPack"/>), which keeps every word of
+///  Reads and writes a Diablo pack's <c>.dsk</c> image (<see cref="DiabloPack"/>), which keeps every word of
 ///  every sector; the snapshot it encodes already has each sector's words (a sector whose written bits don't decode
 ///  has its earlier words).
 /// </summary>
@@ -26,7 +26,7 @@ public sealed class DiabloPackCodec : IImageCodec
     /// </summary>
     /// <param name="image">The image's bytes.</param>
     /// <returns>The pack and the codec that writes it back.</returns>
-    /// <exception cref="ArgumentException">The image isn't a Diablo 31 pack's size.</exception>
+    /// <exception cref="ArgumentException">The image isn't a Diablo pack's size.</exception>
     public static (DiabloPack Pack, DiabloPackCodec Codec) Load(ReadOnlySpan<byte> image) => (DiabloPack.FromImage(image), new());
 
     /// <inheritdoc/>

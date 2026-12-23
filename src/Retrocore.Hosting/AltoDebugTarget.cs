@@ -268,10 +268,14 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
         new(
             "disk",
             "Disk",
-            "Two Diablo Model 31 drives",
-            "Removable 2.5 MB packs, .dsk images; the boot button boots drive 0's.",
+            HasModel44 ? "One Diablo Model 44 drive" : "Two Diablo Model 31 drives",
+            HasModel44
+                ? "A removable and a fixed 5 MB pack, .dsk images; the boot button boots the removable one's."
+                : "Removable 2.5 MB packs, .dsk images; the boot button boots drive 0's.",
             [.. _machine.Disk.Drives.Select(drive => drive.Id)])
     ];
+
+    private bool HasModel44 => _machine.Disk.Model == DiabloModel.Model44;
 
     /// <inheritdoc/>
     public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;

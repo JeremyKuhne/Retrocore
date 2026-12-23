@@ -403,6 +403,7 @@ public sealed class AtariMachine
             _nmi = false;
         }
 
+        if (antic.FetchesVirtually) { antic.EndVirtualFetch(dma ? antic.BusData : (byte)Processor.LastCycle.Value); }
         Bus.Tick();
         antic.EndCycle();
         if (antic.Cycle == 0 && antic.Line == AtariTiming.VerticalBlankLine)

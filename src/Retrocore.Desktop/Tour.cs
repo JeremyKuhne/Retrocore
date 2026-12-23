@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Retrocore.Media.Commodore;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Desktop;
@@ -15,8 +16,8 @@ namespace Retrocore.Desktop;
 /// <summary>
 ///  Walks the window through what the side pane does, a step a second, and saves a picture of the window at each:
 ///  running, a row selected, stopped and off with its settings, Switch Machine's quick pick, a card added with its
-///  drives, a dialog, a notification, the light theme, the settings, a TRS-80 printing to files, and fitted screens at
-///  zoom and resize extremes. Checks the printer's file lifecycle, fitted pictures and the off-screen controls'
+///  drives, a dialog, a notification, the light theme, the settings, a TRS-80 printing to files, a disk opened on its own whose program crashes a 64, and
+///  fitted screens at zoom and resize extremes. Checks the printer's file lifecycle, the disk opened, fitted pictures and the off-screen controls'
 ///  layout, and ends with exit code 1 when a check fails: <c>--tour folder</c>.
 /// </summary>
 internal static class Tour
@@ -37,6 +38,11 @@ internal static class Tour
         string unwritable = Path.Join(folder, "printer-locked.txt");
         string recovered = Path.Join(folder, "printer-next.txt");
         FileStream? locker = null;
+
+        // What the step after the one just done waits for, and until when.
+        (Func<bool> Met, string What, long Until)? wait = null;
+        void Until(Func<bool> met, string what) => wait = (met, what, Environment.TickCount64 + 60_000);
+        string game = Path.Join(folder, "crash.d64");
         List<(string Name, Action Act)> steps =
         [
             ("01-running", () => { }),
@@ -147,6 +153,39 @@ internal static class Tour
 
                 session.Start();
             }),
+            // A disk opened on its own starts a 64, which loads and runs its program; that crashes, as a game made for
+            // the other video standard may, and the machine restarted as PAL loads it again.
+            ("11g-open", () =>
+            {
+                File.WriteAllBytes(game, CrashDisk());
+                _ = window.Pane.OpenFile(game, ask: session.Running);
+            }),
+            ("11g2-asked", () =>
+            {
+                Expect(window.Asking && session.Running && session.Host.KeyMapName != "c64", "a running machine is asked about before another takes its place");
+                window.CloseOverlays();
+                _ = window.Pane.OpenFile(game, ask: false);
+            }),
+            ("11h-opened", () =>
+            {
+                Expect(session.Host.KeyMapName == "c64" && session.Running, "a .d64 opens in a Commodore 64, running");
+                Expect(window.Screen.JoystickPort == 2, "the arrow keys are its joystick");
+                session.Host.Speed = 0;
+                Until(() => window.CrashText is not null, "the disk's program loads, runs and crashes");
+            }),
+            ("11i-crashed", () =>
+            {
+                Expect(window.CrashText?.Contains("try it as PAL", StringComparison.Ordinal) == true, "the crash offers PAL");
+                window.CloseOverlays();
+            }),
+            ("11j-pal", () => _ = window.Pane.RestartWithOtherVideo()),
+            ("11k-pal-running", () =>
+            {
+                Expect(session.Running && session.Configuration["video"]?.GetValue<string>() == "pal", "the 64 restarted as PAL");
+                session.Host.Speed = 0;
+                Until(() => window.CrashText is not null, "the disk's program loads and runs again");
+            }),
+            ("11l-pal-crashed", () => Expect(window.CrashText?.Contains("try it as NTSC", StringComparison.Ordinal) == true, "the crash offers NTSC")),
             ("12-fit", () =>
             {
                 window.ShowView(PaneView.Machine);
@@ -205,6 +244,21 @@ internal static class Tour
         DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1.5) };
         timer.Tick += (_, _) =>
         {
+            if (wait is { } waiting)
+            {
+                if (!waiting.Met())
+                {
+                    if (Environment.TickCount64 < waiting.Until) { return; }
+                    Console.Error.WriteLine($"{steps[step - 1].Name}: Expected that {waiting.What}.");
+                    timer.Stop();
+                    desktop.Shutdown(1);
+                    return;
+                }
+
+                Console.Out.WriteLine($"checked: {waiting.What}");
+                wait = null;
+            }
+
             if (step > 0 && !Save(window, Path.Join(folder, steps[step - 1].Name + ".png")))
             {
                 timer.Stop();
@@ -236,6 +290,15 @@ internal static class Tour
         };
 
         timer.Start();
+    }
+
+    // A 64's disk whose BASIC program puts $02 in the cassette buffer and calls it, an opcode that locks up a 6510.
+    private static byte[] CrashDisk()
+    {
+        // 10 POKE828,2:SYS828
+        CbmDosDisk disk = CbmDosDisk.Format("CRASH", "CR");
+        disk.AddProgram("CRASH", [0x01, 0x08, 0x11, 0x08, 10, 0, 0x97, .. "828,2:"u8, 0x9E, .. "828"u8, 0, 0, 0]);
+        return disk.ToD64();
     }
 
     private static void CheckOffControls(MainWindow window)

@@ -95,12 +95,13 @@ internal sealed partial class Ti99DebugTarget
     ///  Builds a TI-99/4A from a launch's arguments: <c>model</c> <c>99-4a</c> (the default), <c>99-4qi</c> or
     ///  <c>99-4</c>, <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, the console ROM and GROMs, a cartridge from
     ///  <c>cartridge</c> and <c>cartridgeGroms</c>, a cartridge's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
-    ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion
-    ///  when <c>memoryExpansion</c> is true (or names another memory card, or <c>16-bit</c> for the 32K in the console) and its disk controller
-    ///  when <c>diskController</c> is true (or names another maker's), as it is by default when <c>disks</c> names disks
-    ///  for DSK1-DSK3, its RS232 card when <c>rs232Card</c> is true, its P-Code card, with the memory expansion it needs, when <c>pcodeCard</c>
-    ///  is true, the Speech Synthesizer when <c>speech</c> is true, and <c>sound</c> <c>speaker</c> (the default) or
-    ///  <c>off</c>. Game controllers move the joysticks unless <c>controllers</c> is false.
+    ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion when
+    ///  <c>memoryExpansion</c> is true (or names another memory card, or <c>16-bit</c> for the 32K in the console) and
+    ///  its disk controller when <c>diskController</c> is true (or names another maker's), as it is by default when
+    ///  <c>disks</c> names disks for DSK1-DSK3, its RS232 card when <c>rs232Card</c> is true, its P-Code card, with the
+    ///  memory expansion it needs, when <c>pcodeCard</c> is true, the Speech Synthesizer when <c>speech</c> is true, and
+    ///  <c>sound</c> <c>speaker</c> (the default) or <c>off</c>. Game controllers move the joysticks unless
+    ///  <c>controllers</c> is false.
     /// </summary>
     /// <remarks>
     ///  <para>

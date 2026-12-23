@@ -116,6 +116,9 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(optionValue(machine("ti99-4a"), tiDisk, "diskController"), true, "a disk brings the disk controller");
     assert.match(refusal(machine("ti99-4a"), tiDisk, "diskController", false) ?? "", /keeps its disk controller/);
     assert.equal(setupFromConfiguration({ machine: "ti99-4a", disks: ["volume.dsk"] })?.options.diskController, true);
+    const corComp = setupConfiguration({ ...tiDisk, options: { diskController: "corcomp" } });
+    assert.equal(corComp.diskController, "corcomp", "another maker's card takes the disk");
+    assert.equal(setupFromConfiguration(corComp)?.options.diskController, "corcomp");
     assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42", "b.dc42"] }),
         { machineId: "mac128k", kind: "disk", path: "a.dc42", options: { externalDrive: true } }, "a second disk's drive stays");
     assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42"] })?.options, {});

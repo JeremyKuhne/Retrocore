@@ -84,6 +84,73 @@ public class Ti99DiskFormatTests
     }
 
     /// <summary>
+    ///  Double-density disks and those of 80 tracks read, by the geometry a formatted disk's first sector gives where
+    ///  others have their length, and write back unchanged.
+    /// </summary>
+    /// <param name="sectorsPerTrack">The sectors a track.</param>
+    /// <param name="tracks">The tracks a side.</param>
+    /// <param name="sides">The sides.</param>
+    /// <param name="length">The image's length.</param>
+    [TestMethod]
+    [DataRow(9, 40, 2, 184_320)]
+    [DataRow(18, 40, 1, 184_320)]
+    [DataRow(9, 80, 1, 184_320)]
+    [DataRow(16, 40, 1, 163_840)]
+    [DataRow(16, 40, 2, 327_680)]
+    [DataRow(16, 80, 1, 327_680)]
+    [DataRow(18, 40, 2, 368_640)]
+    [DataRow(18, 80, 1, 368_640)]
+    [DataRow(9, 80, 2, 368_640)]
+    [DataRow(16, 80, 2, 655_360)]
+    [DataRow(18, 80, 2, 737_280)]
+    public void FormattedDisksTellTheirGeometry(int sectorsPerTrack, int tracks, int sides, int length)
+    {
+        int sectors = sectorsPerTrack * tracks * sides;
+        byte[] image = new byte[length];
+        for (int i = 0; i < image.Length; i++) { image[i] = (byte)((i / Ti99DiskFormat.SectorSize) + i); }
+        "VOLUME    "u8.CopyTo(image);
+        image[10] = (byte)(sectors >> 8);
+        image[11] = (byte)sectors;
+        image[12] = (byte)sectorsPerTrack;
+        "DSK "u8.CopyTo(image.AsSpan(13));
+        image[17] = (byte)tracks;
+        image[18] = (byte)sides;
+        image[19] = (byte)(sectorsPerTrack == 9 ? 1 : 2);
+
+        FloppyDisk disk = Ti99DiskFormat.Read(image);
+        disk.Cylinders.Should().Be(tracks);
+        disk.Sides.Should().Be(sides);
+        disk.Track(tracks - 1, sides - 1).Should().HaveCount(sectorsPerTrack)
+            .And.OnlyContain(sector => sector.DoubleDensity == (sectorsPerTrack != 9));
+
+        EncodedImage encoded = Ti99DiskFormat.Encode(disk);
+        encoded.Losses.Should().BeEmpty();
+        encoded.Bytes.Should().Equal(image);
+    }
+
+    /// <summary>
+    ///  Saving a disk whose first sector doesn't tell a geometry another disk of its length has warns of it, as it would
+    ///  read back as the other.
+    /// </summary>
+    [TestMethod]
+    public void AGeometryTheImageDoesNotTellIsLost()
+    {
+        FloppyDisk disk = new();
+        for (int cylinder = 0; cylinder < Ti99DiskFormat.Tracks; cylinder++)
+        {
+            for (int sector = 0; sector < Ti99DiskFormat.DoubleDensitySectorsPerTrack; sector++)
+            {
+                disk.Add(cylinder, 0, new((byte)cylinder, 0, (byte)sector, new byte[256], doubleDensity: true));
+            }
+        }
+
+        EncodedImage encoded = Ti99DiskFormat.Encode(disk);
+
+        encoded.Bytes.Length.Should().Be(184_320);
+        encoded.Losses.Should().ContainSingle().Which.Should().Contain("first sector");
+    }
+
+    /// <summary>
     ///  A TI drive reads a <c>.dsk</c> file as a sector dump and a DMK image by its extension or header, and saves a
     ///  <c>.dsk</c> as a sector dump (<see cref="FloppyImageCodec.For"/> with the drive's <c>TI99</c>), as the
     ///  recovery journal's format name does.

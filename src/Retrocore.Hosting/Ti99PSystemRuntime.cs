@@ -47,14 +47,15 @@ internal sealed class Ti99PSystemRuntime : PascalRuntime
     private const int SegmentInformation = 4;
 
     // A SIB: where the segment is in the processor's memory or the video processor's RAM, or 0, its name, its block and
-    // its volume's record, the size of its global data in words, and a word that is not 0 while it can't be used.
+    // its volume's record, the size of its global data in words, and its machine type, which is not 0 when it has native
+    // code, and so runs only from the processor's memory.
     private const int MemoryBase = 0x00;
     private const int VideoBase = 0x02;
     private const int SegmentNameAt = 0x0A;
     private const int SegmentBlock = 0x14;
     private const int VolumeRecord = 0x16;
     private const int DataSize = 0x18;
-    private const int Unusable = 0x20;
+    private const int MachineType = 0x20;
 
     // A volume's record starts with its unit. Units 13 to 30 are memory the interpreter runs code from in place: the
     // video processor's RAM, the card's GROMs, and GROMs in the console from >6000.
@@ -246,7 +247,7 @@ internal sealed class Ti99PSystemRuntime : PascalRuntime
     {
         ushort information = Word(At(environment + SegmentInformation));
         if (Word(At(information + MemoryBase)) is not 0 and ushort memory) { return At(memory); }
-        if (Word(At(information + Unusable)) != 0) { return null; }
+        if (Word(At(information + MachineType)) != 0) { return null; }
 
         int unit = Word(At(Word(At(information + VolumeRecord))));
         if (unit is >= VideoUnit and <= LastGromUnit)

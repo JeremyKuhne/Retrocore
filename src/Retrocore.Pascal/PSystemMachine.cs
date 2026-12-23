@@ -106,7 +106,7 @@ public sealed class PSystemMachine(IPascalMemory memory, Func<ushort, PascalPoin
         return frames;
     }
 
-    // The frame of a procedure at an IPC, or null for where its code returns, its Exit_IC.
+    // Reads the frame of a procedure at an IPC, or, given none, at its Exit_IC. Null when they do not make sense.
     private PascalFrame? Frame(
         PascalPointer segment,
         int procedure,

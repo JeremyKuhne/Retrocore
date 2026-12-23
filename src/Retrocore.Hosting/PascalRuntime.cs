@@ -143,7 +143,7 @@ internal abstract class PascalRuntime(IDebugProcessor host, string name, IPascal
     /// </summary>
     /// <param name="pointer">The pointer.</param>
     /// <param name="bank">The bank's name, or null for memory as the CPU maps it.</param>
-    /// <returns>Whether the debugger's memory view has it.</returns>
+    /// <returns>Whether the debugger's memory view can show it, given that bank.</returns>
     internal abstract bool TryGetBank(PascalPointer pointer, out string? bank);
 
     /// <summary>

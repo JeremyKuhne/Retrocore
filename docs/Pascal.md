@@ -141,8 +141,8 @@ processor's RAM. What differs from Apple Pascal:
   it doesn't for the units in the card's GROMs.
 - The registers are IPC, MP, SP, BASE, SEG (where the running segment starts) and EREC (its environment record). IPC and
   SEG name the memory code runs from, such as `P-Code card GROM $6308`.
-- A p-code's operands show as they are in the code. `LCO`, `LDC`, `LDCRL` and `XJP` have only an offset into the segment's
-  constants, in words.
+- A p-code's operands show as they are in the code, but a jump shows the offset it goes to. `LCO`, `LDC`, `LDCRL` and
+  `XJP` have only an offset into the segment's constants, in words.
 - The debugger doesn't read IV.0's compiler listings or code files, so there are no source breakpoints or names of
   variables.
 

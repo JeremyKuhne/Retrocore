@@ -57,11 +57,11 @@ public sealed class MacDrives : IIwmDrives
         SonyDriveKind kind = isDoubleSided ? SonyDriveKind.DoubleSided : SonyDriveKind.SingleSided;
         _drives =
         [
-            Create(kind, "disk1", "Internal drive", inside),
-            Create(kind, "disk2", "External drive", outside)
+            Create(kind, "disk1", "Internal drive", "1", inside),
+            Create(kind, "disk2", "External drive", "2", outside)
         ];
 
-        if (hasUpper) { _drives = [.. _drives, Create(kind, "disk3", "Upper internal drive", inside)]; }
+        if (hasUpper) { _drives = [.. _drives, Create(kind, "disk3", "Upper internal drive", "3", inside)]; }
 
         iwm.Drives = this;
     }
@@ -197,8 +197,8 @@ public sealed class MacDrives : IIwmDrives
     /// <returns>Whether it does.</returns>
     internal bool IsEnabled(MacFloppyDrive drive) => drive == Enabled;
 
-    private MacFloppyDrive Create(SonyDriveKind kind, string id, string name, string description) =>
-        new(this, new SonyDrive(_clock, kind), id, name, description);
+    private MacFloppyDrive Create(SonyDriveKind kind, string id, string name, string shortName, string description) =>
+        new(this, new SonyDrive(_clock, kind), id, name, shortName, description);
 
     private MacFloppyDrive? Enabled => _enabled switch
     {

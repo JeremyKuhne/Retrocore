@@ -52,7 +52,9 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
     private static DeviceInfo DriveInfo(int drive, bool doubleSided) => new()
     {
         Name = $"Drive {(char)('A' + drive)}",
+        ShortName = $"{(char)('A' + drive)}:",
         Description = $"5¼-inch {(doubleSided ? "double" : "single")}-sided double-density floppy drive, built in",
+        FloppySize = FloppySize.Inch525,
         Controller = "FD1793, selected by the system port's bits 0 and 1",
         Formats = ["img", "dsk", "imd", "dmk"],
         SaveFormats = ["img", "imd", "dmk"],

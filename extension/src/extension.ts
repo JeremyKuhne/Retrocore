@@ -309,6 +309,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     : machine === "c128" ? "Commodore 128"
                         : machine === "bbc" ? `BBC Micro ${model ?? "Model B"}`
                             : machine === "atari800" ? model ?? "Atari 800"
+                                : machine === "atarist" ? "Atari ST"
                                 : machine === "altair" ? "Altair 8800"
                                 : machine === "imsai" ? "IMSAI 8080"
                                 : machine === "lisa" ? "Apple Lisa 2"
@@ -325,6 +326,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
             : machine === "apple1" || machine === "coco" ? machine
                 : machine === "dragon" || machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64"
                     || machine === "c128" || machine === "colecovision" || machine === "adam" || machine === "ti99-4a" || machine === "apple2gs"
+                    || machine === "atarist"
                     ? "coco" : "apple2";
         // The screen glows in the machine's phosphor while it runs, and goes dark when it stops.
         const running = typeof body === "object" && body !== null && "running" in body && body.running === true;
@@ -390,8 +392,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     }
                 } else if (typeof input === "object" && input !== null && "mouse" in input
                     && typeof input.mouse === "object" && input.mouse !== null) {
-                    // The mouse card's movement and button, or the Lisa's, the Alto's, the Macintosh's or
-                    // the Apple IIgs's mouse's steps, from the display's locked pointer.
+                    // The mouse card's movement and button, or the Lisa's, the Alto's, the Macintosh's,
+                    // the Apple IIgs's or the Atari ST's mouse's steps, from the display's locked pointer.
                     const mouse = input.mouse as Record<string, unknown>;
                     const args: Record<string, unknown> = {};
                     for (const axis of ["dx", "dy"]) {
@@ -404,7 +406,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                         const request = displayMachine === "lisa" ? "lisa/mouse"
                             : displayMachine === "mac128k" || displayMachine === "mac512k" || displayMachine === "macplus" || displayMachine === "macse" ? "mac/mouse"
                             : displayMachine === "alto" ? "alto/mouse"
-                            : displayMachine === "apple2gs" ? "apple2gs/mouse" : "apple2/mouse";
+                            : displayMachine === "apple2gs" ? "apple2gs/mouse"
+                            : displayMachine === "atarist" ? "atarist/mouse" : "apple2/mouse";
                         void displaySession.customRequest(request, args).then(undefined, showError);
                     }
                 } else if (typeof input === "object" && input !== null && "command" in input && input.command === "screen"

@@ -34,6 +34,7 @@ public sealed class Ti99CassetteDrive : ITapeDrive, IMediumSlot
         Info = new()
         {
             Name = name,
+            ShortName = name,
             Description = "Cassette recorder",
             Controller = $"the TMS 9901: P{motor} runs the motor, P{Ti99Cassette.OutputPort} records and "
                 + $"P{Ti99Cassette.InputPort} plays",

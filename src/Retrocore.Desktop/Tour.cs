@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
@@ -43,6 +44,7 @@ internal static class Tour
         (Func<bool> Met, string What, long Until)? wait = null;
         void Until(Func<bool> met, string what) => wait = (met, what, Environment.TickCount64 + 60_000);
         string game = Path.Join(folder, "crash.d64");
+        string blank = Path.Join(folder, "blank.po");
         List<(string Name, Action Act)> steps =
         [
             ("01-running", () => { }),
@@ -68,6 +70,28 @@ internal static class Tour
 
                 session.SetSetting(sound, "mockingboard");
             }),
+            ("06f-drives", () =>
+            {
+                Expect(
+                    window.Drives.Buttons.Select(button => button.Drive.Info.ShortName).SequenceEqual(["S6,D1", "S6,D2"]),
+                    "the activity bar has the Disk II's two drives");
+
+                File.WriteAllBytes(blank, new byte[143_360]);
+                _ = window.Pane.DropOnDrive(session.Host, window.Drives.Buttons[0].Drive.Id, blank);
+            }),
+            ("06g-dropped", () =>
+            {
+                Expect(window.Drives.Buttons[0].Drive.Media?.Label == blank, "a disk dropped on a drive's icon goes in it");
+                Expect(window.Drives.Buttons[1].Drive.Media is null, "and not in the other drive");
+                string?[] menu =
+                [
+                    .. window.Pane.DriveMenu(session.Host, window.Drives.Buttons[0].Drive.Id)?.Items
+                        .OfType<MenuItem>().Select(item => item.Header as string) ?? []
+                ];
+
+                Expect(menu.Contains("Eject") && menu.Distinct().Count() == menu.Length, "the icon's menu ejects the disk, and repeats nothing");
+            }),
+            ("06h-ejected", () => session.Device(window.Drives.Buttons[0].Drive.Id, "eject", [])),
             ("07-dialog", () => _ = window.Ask("Remove the Disk II controller from Slot 6? Its disks are ejected.", ["Remove Card"])),
             ("08-notification", () =>
             {

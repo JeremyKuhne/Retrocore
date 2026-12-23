@@ -18,7 +18,7 @@ internal sealed partial class Apple2gsDebugTarget
     private const double StartupSeconds = 30;
     private const double StartupLookSeconds = 0.1;
 
-    // The ROM bank that bank $00 shows at $D000-$FFFF.
+    // The ROM bank that bank $00 shows at $C100-$CFFF, but for cards' ROMs, and $D000-$FFFF.
     private const int FirmwareBank = 0xFF_0000;
     private const string NoStartupDevice = "startup device";
 
@@ -27,27 +27,30 @@ internal sealed partial class Apple2gsDebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has the source of the ROM's Monitor, one build for each of ROMs 00, 01 and 03, and of its AppleSoft,
-    ///   which is the same in all three, and not of the rest. The Monitor's code runs in bank <c>$00</c> for programs
-    ///   and in bank <c>$FF</c> for the rest of the firmware, so it is a module in each; its symbols name bank
-    ///   <c>$00</c>'s first.
+    ///   The SDK has the source of the ROM's Monitor and 80-column firmware, one build of each for each of ROMs 00, 01
+    ///   and 03, and of its AppleSoft, which is the same in all three, and not of the rest. The Monitor's and the
+    ///   80-column firmware's code runs in bank <c>$00</c> for programs and in bank <c>$FF</c> for the rest of the
+    ///   firmware, so each is a module in both; its symbols name bank <c>$00</c>'s first.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        string monitorPath = SdkModules.Apple2gsMonitorPath(directory);
-        if (File.Exists(monitorPath))
-        {
-            AssemblyResult monitor = SdkModules.AssembleApple2gsMonitor(monitorPath, _version);
-            debug.Add(new SourceMapModule(monitor, Apple2gsMemoryArea.Rom));
-            debug.Add(new SourceMapModule(monitor, Apple2gsMemoryArea.Rom, relocation: FirmwareBank));
-        }
+        AddInBothBanks(SdkModules.Apple2gsMonitorPath(directory), SdkModules.AssembleApple2gsMonitor);
+        AddInBothBanks(SdkModules.Apple2gsFirmwarePath(directory), SdkModules.AssembleApple2gsFirmware);
 
         string path = SdkModules.AppleSoftPath(directory);
         if (!File.Exists(path)) { return; }
         AssemblyResult basic = SdkModules.AssembleApple2gsAppleSoft(path);
         debug.Add(new SourceMapModule(basic, Apple2gsMemoryArea.Rom, collapseSingleStatementMacros: true));
         _appleSoft.SetSource(basic.SymbolsWithHistoricalNames);
+
+        void AddInBothBanks(string source, Func<string, Apple2gsRomVersion, AssemblyResult> assemble)
+        {
+            if (!File.Exists(source)) { return; }
+            AssemblyResult result = assemble(source, _version);
+            debug.Add(new SourceMapModule(result, Apple2gsMemoryArea.Rom));
+            debug.Add(new SourceMapModule(result, Apple2gsMemoryArea.Rom, relocation: FirmwareBank));
+        }
     }
 
     /// <inheritdoc/>

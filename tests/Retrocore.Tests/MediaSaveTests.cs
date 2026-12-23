@@ -553,7 +553,7 @@ public sealed class MediaSaveTests
     {
         DiskIIController controller = new();
         controller.SetFirmware(new DiskIIFirmware(new byte[256], new byte[256]));
-        Apple2FloppyDrive drive = new(controller, drive: 1, id, "Drive 1", "drive", "controller");
+        Apple2FloppyDrive drive = new(controller, drive: 1, id, "Drive 1", "D1", "drive", "controller");
         if (path is null) { return drive; }
 
         // As the debug host's Apple2Loader.Insert does.

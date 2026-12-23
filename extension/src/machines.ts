@@ -434,6 +434,50 @@ const macSound: MachineChoice = {
     default: "speaker"
 };
 
+// The Atari ST's TOS, memory, monitor, which the machine can't change as it runs, and sound.
+const stTos: MachineChoice = {
+    option: "tos",
+    label: "TOS",
+    values: [
+        { label: "1.04", detail: "April 1989", value: "1.04" },
+        { label: "1.02", detail: "April 1987", value: "1.02" },
+        { label: "1.00", detail: "November 1985", value: "1.00" }
+    ],
+    default: "1.04"
+};
+
+const stRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "1 MB", detail: "The 1040ST", value: 1024 },
+        { label: "512 KB", detail: "The 520ST", value: 512 },
+        { label: "2 MB", value: 2048 },
+        { label: "4 MB", value: 4096 }
+    ],
+    default: 1024
+};
+
+const stMonitor: MachineChoice = {
+    option: "monitor",
+    label: "Monitor",
+    values: [
+        { label: "Color", detail: "The SC1224: 320x200 in 16 colors and 640x200 in 4", value: "color" },
+        { label: "Monochrome", detail: "The SM124: 640x400 in black and white", value: "monochrome" }
+    ],
+    default: "color"
+};
+
+const stSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "On", detail: "The YM2149 through the monitor's speaker", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 const petSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -1518,6 +1562,19 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: ["rom", "car"],
         dos: false,
         choices: atariXeChoices
+    },
+    // The Atari ST runs MAME's dumps of TOS and the keyboard's firmware, from romDirectory (or RETROCORE_ATARIST_ROMS, or
+    // the cache's atarist-roms/extract); the SDK can't build them yet.
+    {
+        id: "atarist",
+        label: "Atari ST",
+        detail: "68000 at 8 MHz, 512 KB to 4 MB, GEM on TOS in ROM, a mouse and 3.5-inch floppy drives",
+        configuration: { machine: "atarist" },
+        diskFormats: ["st", "msa", "dmk", "imd"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [stTos, stRam, stMonitor, stSound]
     },
     // The Altair has no ROM: it starts in empty RAM, and a launched source or program runs on its terminal.
     {

@@ -668,19 +668,10 @@ COMMAND_PAIR_STEP = $100 - 3
     bra CursorUp
 .endproc
 
-; The states that <OutputState> holds, for the character printed next.
+; Control-^.
 
 ;; Control-^, with its high bit set: the character after it becomes the cursor.
 KEY_CHANGE_CURSOR = Ascii::RS | $80
-
-;; <OutputState>: the next character becomes the cursor.
-TAKE_CURSOR = $81
-
-;; <OutputState>: the next character printed turns 80 columns on instead.
-TURN_ON_80 = $40
-
-;; <OutputState>: a character has just become the cursor.
-CURSOR_TAKEN = $01
 
 ;; Performs Control-^, which makes the next character printed the cursor; leaves other control characters to <RingBell>.
 ;; In: A = the character

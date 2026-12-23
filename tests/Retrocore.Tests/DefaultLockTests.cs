@@ -702,7 +702,7 @@ public sealed class DefaultLockTests
     {
         DiskIIController controller = new();
         controller.SetFirmware(new DiskIIFirmware(new byte[256], new byte[256]));
-        Apple2FloppyDrive drive = new(controller, drive: 1, "disk1", "Drive 1", "drive", "controller");
+        Apple2FloppyDrive drive = new(controller, drive: 1, "disk1", "Drive 1", "D1", "drive", "controller");
         Apple2Loader.Insert(drive, path);
         return drive;
     }

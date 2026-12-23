@@ -7,13 +7,14 @@ export interface HeldKeyRequest { command: string; args: Record<string, unknown>
 
 /**
  * The request a machine whose keys the screen holds takes for one of them, or for every key let go without one, or
- * undefined for a machine whose keys are typed: the Model II's keys go by name, and the Apple IIgs's and the
- * Macintosh's by code.
+ * undefined for a machine whose keys are typed: the Model II's keys go by name, and the Apple IIgs's, the
+ * Macintosh's and the Atari ST's by code.
  */
 export function heldKeyRequest(machine: unknown, key?: { key: string; pressed: boolean }): HeldKeyRequest | undefined {
     if (machine === "trs80-model2") return { command: "trs80m2/key", args: key === undefined ? { releaseAll: true } : { ...key } };
     const command = machine === "apple2gs" ? "apple2gs/key"
         : machine === "mac128k" || machine === "mac512k" || machine === "macplus" || machine === "macse" ? "mac/key"
+        : machine === "atarist" ? "atarist/key"
         : undefined;
     if (command === undefined || (key !== undefined && !/^\d+$/.test(key.key))) return undefined;
     return {

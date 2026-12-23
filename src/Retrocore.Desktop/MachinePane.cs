@@ -33,7 +33,7 @@ internal sealed partial class MachinePane : ScrollViewer
         ["builtIn"] = "plug",
         ["gamePort"] = "game",
         ["joysticks"] = "game",
-        ["cassette"] = "record-keys",
+        ["cassette"] = "cassette",
         ["auxiliary"] = "extensions",
     };
 
@@ -135,6 +135,7 @@ internal sealed partial class MachinePane : ScrollViewer
     internal void Refresh(MachineHostSnapshot snapshot)
     {
         MachineHost host = _session.Host;
+        _snapshot = snapshot;
         IReadOnlyList<HardwareRow> hardware = snapshot.Hardware;
         IReadOnlyList<DeviceState> devices = snapshot.Devices;
         List<(HardwareRow Row, List<DeviceState> Devices)> rows = Group(hardware, devices, out List<DeviceState> loose);
@@ -558,22 +559,15 @@ internal sealed partial class MachinePane : ScrollViewer
             Label = device.Info.Name,
             RefreshKey = device.Generation?.ToString(CultureInfo.InvariantCulture),
             Description = missing is null ? device.Summary : $"missing: {Path.GetFileName(missing.Path)}",
-            Icon = missing is not null ? "warning" : device.Kind switch
+            Icon = missing is not null ? "warning" : DriveBar.IconOf(device) ?? device.Kind switch
             {
-                DeviceKind.TapeDrive => "record-keys",
                 DeviceKind.BlockStorage => "database",
                 DeviceKind.Printer => "output",
                 DeviceKind.SerialPort => "plug",
                 DeviceKind.Cartridge => "package",
                 _ => "save"
             },
-            IconColour = device.Activity switch
-            {
-                DeviceActivity.Writing => Palette.Writing,
-                DeviceActivity.Reading => Palette.Reading,
-                DeviceActivity.Seeking => Palette.Seeking,
-                _ => device.Media is null ? Palette.Disabled : Palette.Icon,
-            },
+            IconColour = Palette.OfDrive(device, Palette.Icon, Palette.Disabled),
             Tooltip = tooltip,
             Revision = device.Kind == DeviceKind.Cartridge ? $"{RuntimeHelpers.GetHashCode(host)}:{device.Generation}" : null,
             State = TreeState.Collapsed,
@@ -2226,6 +2220,7 @@ internal sealed partial class MachinePane : ScrollViewer
             "lisa" or "mac128k" or "mac512k" or "macplus" or "macse" => "Audio output (speaker)",
             "colecovision" or "adam" => "Audio output (SN76489A sound)",
             "ti99-4a" => "Audio output (SN76489 sound)",
+            "atarist" => "Audio output (YM2149 sound)",
             _ => "Audio output",
         }));
 

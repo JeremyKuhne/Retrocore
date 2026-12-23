@@ -48,6 +48,20 @@ ROM_VERSION = 1
 ; The IIe's page zero, low memory, soft switches and keys.
 .include "IIeEquates.asm"
 
+; Page zero not in IIeEquates.asm, because DOS has names of its own spelled the same.
+
+;; The high byte of the pointer at <SlotPointer>: <Startup::PowerUp> counts it down from the page of the first slot it
+;; tries to $C1.
+;; See: <SlotPointer>, <ExpansionRomSlot>
+LOC1 = $01
+
+;; The cursor's line on the screen, 0-23.
+;;
+;; It counts from the top of the screen, not of the window. <VerticalTabTo>, <CursorUp> and <LineFeed> change it, and
+;; <VerticalTab> sets <TextBase>/<TextBaseHigh> for it.
+;; See: <CursorColumn>, <TextBase>, <WindowTop>, <WindowBottom>, <VerticalTab>
+CV = $25
+
 ; The Apple IIgs's soft switches, the firmware's memory in bank $E1 and the entries the Monitor calls.
 .include "Apple2gsMonitor/Equates.asm"
 

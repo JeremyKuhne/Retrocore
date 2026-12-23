@@ -4,12 +4,16 @@
 ;; SysFailMgr: stops the machine, with an error's number and a message, or the firmware's own message for the address
 ;; 0. It goes to <SystemDeathVector> and never returns.
 ;;
-;; A bug of Apple's: the test looks at the low word of the message's address twice, so a message at the start of a
-;; bank counts as none.
+;; A bug of Apple's in ROM 01: the test looks at the low word of the message's address twice, so a message at the start
+;; of a bank counts as none.
 .proc SysFailMgr
     clc
     lda 7,s
+.if ROM_VERSION = 3
+    ora 9,s
+.else
     ora 7,s
+.endif
     bne Go
     sec
 

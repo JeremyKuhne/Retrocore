@@ -1395,6 +1395,11 @@ PowersOfTen:
 
     ;; Clears the product.
     Multiply:
+.if ROM_VERSION = 3
+    ldx Format
+    ldy a:FormatRoom,x
+    sty LongestLast
+.endif
     ldx DestinationLast
     stx ResultLast
     stx LongestShift

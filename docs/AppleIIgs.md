@@ -25,8 +25,8 @@ with a source, a binary program or an AppleSoft program too. A launch configurat
 }
 ```
 
-The SDK has the source of the ROMs' AppleSoft, Monitor and 80-column firmware, of the rest of ROM 01, and of most of the
-tool sets and firmware of ROM 03, but not of the rest, so a launch needs MAME's sets, unzipped, in the folder
+The SDK has the source of all of ROMs 01 and 03, and of ROM 00's AppleSoft, Monitor and 80-column firmware. A launch
+still takes the ROMs from dumps, so it needs MAME's sets, unzipped, in the folder
 `romDirectory` names, else `RETROCORE_IIGS_ROMS`, else the cache's `apple2gs-roms/extract` folder; each chip may be in
 that folder or in its set's folder there:
 
@@ -226,17 +226,17 @@ lists what the calls do that the documents do not say.
 
 ## The Toolbox in bank $FE
 
-The rest of ROM 01's Toolbox is
-[`Apple2gsToolbox.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsToolbox.asm), all of bank `$FE`: the Tool
+The rest of the Toolbox is
+[`Apple2gsToolbox.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsToolbox.asm), all of bank `$FE` of ROMs 01 and 03: the Tool
 Locator, which every call goes through, QuickDraw II, the Desk Manager, the Event Manager, and the Miscellaneous,
-Integer Math, SANE and Text tool sets. The functions have the names of the *Toolbox Reference*, and the debugger shows
+Integer Math and Text tool sets, and in ROM 01 SANE. The functions have the names of the *Toolbox Reference*, and the debugger shows
 them in a program's call. [Its log](conversions/Apple2gsToolbox.md) lists what the calls do that the documents do not
-say, Apple's bugs, and which of them ROM 03 corrected.
+say, Apple's bugs, and which of them ROM 03 corrected. ROM 03's QuickDraw II has faster ways to draw lines, rectangles
+and text, which it uses where the port allows.
 
 ## ROM 03's tool sets
 
-ROM 03 has tool sets in banks `$FC` and `$FD` that the other ROMs load from a system disk. Eight of them have their
-source, in bank `$FC`
+ROM 03 has tool sets in banks `$FC` and `$FD` that the other ROMs load from a system disk. In bank `$FC` are
 [LineEdit](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsLineEdit.asm), the
 [Dialog Manager](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsDialogManager.asm), the
 [Scrap Manager](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsScrapManager.asm), the
@@ -247,6 +247,13 @@ source, in bank `$FC`
 [Control Manager](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsControlManager.asm). The debugger shows them on
 ROM 03. [Their log](conversions/Apple2gsToolSets.md) lists what the calls do that the documents do not say,
 and Apple's bugs.
+
+Between them is more of the Toolbox that ROM 01 has in banks `$FE` and `$FF`, or not at all:
+[SANE](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSane.asm), the
+[Scheduler with the system font](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsScheduler.asm), [QuickDraw II's
+function table](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsToolCalls.asm), and the
+[Tool Locator's newer calls](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsToolLocator.asm), with the resources
+in the ROM. The Toolbox's log has these.
 
 ## The slots' pages
 
@@ -279,7 +286,6 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 
 ## What is not there yet
 
-- The source of the rest of ROM 03: the tool sets that ROM 01 has in bank `$FE`, and small parts of banks `$FC` and
-  `$FD`. ROM 00 has only AppleSoft, the Monitor and the 80-column firmware. ROM 01's is complete.
+- The source of ROM 00, but for AppleSoft, the Monitor and the 80-column firmware.
 - Other machines on an AppleTalk network.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.

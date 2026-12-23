@@ -13,6 +13,9 @@
 
     jsr StartCall
     lda GivenCharacter,s
+.if ROM_VERSION = 3
+    and #$FF
+.endif
     sta Character
     lda #TEXT_CHARACTER
     jsl FIRMWARE_BANK + CallMeasure
@@ -136,6 +139,9 @@ MeasureRoutines:
 ;; Measures one character.
 ;; Out: MeasuredWidth = the width
 .proc MeasureCharacter
+.if ROM_VERSION = 3
+    lda #0
+.endif
     jsl ReadFontVector
     jsl FindCharacterVector
     and #$FF
@@ -149,6 +155,9 @@ MeasureRoutines:
     stz PenLeft
     jsl NextCharacterVector
     bcs HaveWidth
+.if ROM_VERSION = 3
+    lda #0
+.endif
     jsl ReadFontVector
     jsl SkipCharactersVector
 
@@ -274,6 +283,9 @@ TextRoutines:
 .proc DrawOneCharacter
     jsl CopyPortHeadVector
     jsl LockPortRegionsVector
+.if ROM_VERSION = 3
+    lda #$FFFF
+.endif
     jsl ReadFontVector
     ldy #PORT_PEN_PLACE + 2
     lda [Port],y
@@ -292,6 +304,27 @@ TextRoutines:
 
     ;; Makes the character in the text buffer, and moves the pen.
     Visible:
+.if ROM_VERSION = 3
+    php
+    bit FontFlags
+    bvs FontIsFast
+    plp
+    bra UseBuffer
+
+    ;; The font is fast. Can it draw here?
+    FontIsFast:
+    plp
+    bvc ReadWholeFont
+    brl DrawOneFast
+
+    ;; Takes the font as it is in the ROM or in the port.
+    ReadWholeFont:
+    lda #0
+    jsl ReadFontVector
+
+    ;; Draws with the text buffer.
+    UseBuffer:
+.endif
     jsl FindTextReachVector
     jsl StartTextBufferVector
     jsl AddCharacterVector
@@ -316,6 +349,10 @@ TextRoutines:
     rtl
 .endproc
 
+.if ROM_VERSION = 3
+.include "QuickDrawFastText.asm"
+.endif
+
 ;; Draws a text, through <DrawCharactersVector>. Characters left of the clip only move the pen, and the text buffer
 ;; has those up to the clip's right edge.
 .proc DrawCharacters
@@ -327,6 +364,9 @@ TextRoutines:
     HasText:
     jsl CopyPortHeadVector
     jsl LockPortRegionsVector
+.if ROM_VERSION = 3
+    lda #$FFFF
+.endif
     jsl ReadFontVector
     ldy #PORT_PEN_PLACE + 2
     lda [Port],y
@@ -338,6 +378,30 @@ TextRoutines:
 
     ;; The columns where a character can reach into the clip.
     Visible:
+.if ROM_VERSION = 3
+    php
+    bit FontFlags
+    bvs FontIsFast
+    plp
+    bra UseBuffer
+
+    ;; The font is fast. Can it draw here?
+    FontIsFast:
+    plp
+
+    ; Nothing uses this.
+    ldy #PORT_FONT + 2
+    bvc ReadWholeFont
+    brl DrawCharactersFast
+
+    ;; Takes the font as it is in the ROM or in the port.
+    ReadWholeFont:
+    lda #0
+    jsl ReadFontVector
+
+    ;; Draws with the text buffer.
+    UseBuffer:
+.endif
     jsl FindTextReachVector
     ldx #QUICKDRAW_PAGE_2
     lda <TextReach,x
@@ -422,6 +486,162 @@ TextRoutines:
     jsl UnlockClippingRegionsVector
     rtl
 .endproc
+
+.if ROM_VERSION = 3
+;; Draws a text with the fast font, as far as its characters are in the clip and in the image. <DrawCharacters> draws
+;; the rest with the text buffer.
+;; In: PenLeft = the pen's column, Character = the first character
+.proc DrawCharactersFast
+    ; <DrawOneFast> returns for the next one.
+    lda #$FFFF
+    sta MoreCharacters
+    ldy #PORT_PEN_PLACE
+    lda [Port],y
+    clc
+    adc FontDescent
+    cmp DrawBottom
+    beq HaveBottom
+    bpl NotFast
+
+    ;; The bottom shows. Do the top and the left edge?
+    HaveBottom:
+    sta DrawBottom
+    sec
+    sbc FontDescent
+    sbc FontAscent
+    sta FastLine
+    cmp DrawTop
+    bmi NotFast
+    sta DrawTop
+    lda PenLeft
+    sta FastColumn
+    cmp DrawLeft
+    bmi NotFast
+    sta DrawLeft
+    jsl FindCharacterVector
+    cmp #FAST_FONT_WIDEST + 1
+    bcc HaveWidth
+    lda #FAST_FONT_WIDEST
+
+    ;; Does the first character's right edge show?
+    HaveWidth:
+    clc
+    sta FastWidth
+    adc FastColumn
+    cmp DrawRight
+    bpl NotFast
+    bra FirstShows
+
+    ;; It doesn't show as a whole.
+    NotFast:
+    brl DrawCharacters::ReadWholeFont
+
+    ;; The next one doesn't show as a whole.
+    StopHere:
+    jsl UnshieldCursorVector
+    brl DrawCharacters::ReadWholeFont
+
+    ;; The line and the column in the image.
+    FirstShows:
+    lda FastLine
+    sec
+    sbc BoundsTop
+    bmi NotFast
+    sta FastLine
+    lda FastColumn
+    sec
+    sbc BoundsLeft
+    bmi NotFast
+    sta FastColumn
+    jsl ShieldCursorVector
+    lda PortRowBytes
+
+    ; For a line of the screen: 32 times the line's number, and 128 times.
+    cmp #160
+    bne Multiply
+    lda FastLine
+    cmp #400
+    bcs OtherLine
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    sta LineProduct
+    asl a
+    asl a
+    clc
+    adc LineProduct
+    ldx #0
+    bra HaveLine
+
+    ;; Any other line of the screen.
+    OtherLine:
+    lda PortRowBytes
+
+    ;; Multiplies the line's number by the size of a line.
+    Multiply:
+    sta LineFactor
+    lda FastLine
+    sta LineProduct
+    jsr MultiplyLine
+
+    ;; Keeps the address of the line.
+    HaveLine:
+    adc PortImage
+    sta LineProduct
+    txa
+    adc PortImage + 2
+    sta LineProduct + 2
+    bra DrawIt
+
+    ;; Does the next character's right edge show?
+    NextOne:
+    lda PenLeft
+    sta FastColumn
+    jsl FindCharacterVector
+    cmp #FAST_FONT_WIDEST + 1
+    bcc HaveNextWidth
+    lda #FAST_FONT_WIDEST
+
+    ;; Has its width.
+    HaveNextWidth:
+    sta FastWidth
+    adc FastColumn
+    cmp DrawRight
+    bpl StopHere
+    lda FastColumn
+    sec
+    sbc BoundsLeft
+    bmi StopHere
+    sta FastColumn
+
+    ;; Draws it.
+    DrawIt:
+    lda LineProduct + 2
+    sta FastTarget + 2
+    lda FastColumn
+    lsr a
+    lsr a
+    clc
+    adc LineProduct
+    sta FastTarget
+    bcc Place
+    inc FastTarget + 2
+
+    ;; The byte with the first pixel is in <FastTarget>.
+    Place:
+    jsr DrawOneFast::DrawCharacter
+    jsl NextCharacterVector
+    bcc GoOn
+    jsl UnshieldCursorVector
+    brl DrawCharacters::Done
+
+    ;; There is another one.
+    GoOn:
+    brl NextOne
+.endproc
+.endif
 
 ;; Finds how far a character may reach over the clip: the most that the font has, and the port's extra widths, through
 ;; <FindTextReachVector>.
@@ -600,6 +820,9 @@ BoundsRoutines:
 
 ;; Finds the bounds of one character: its image, and what the pen moves, through <OneCharacterBoundsVector>.
 .proc OneCharacterBounds
+.if ROM_VERSION = 3
+    lda #0
+.endif
     jsl ReadFontVector
     ldy #PORT_PEN_PLACE + 2
     lda [Port],y
@@ -686,6 +909,9 @@ BoundsRoutines:
 
     ;; There is a character.
     HasText:
+.if ROM_VERSION = 3
+    lda #0
+.endif
     jsl ReadFontVector
 
     ;; Looks at a character.
@@ -792,6 +1018,9 @@ BoundsRoutines:
 ;; Writes the four words of <GetFontInfo>, through <ReadFontInfoVector>.
 ;; In: Work2 = the address
 .proc ReadFontInfo
+.if ROM_VERSION = 3
+    lda #0
+.endif
     jsl ReadFontVector
     lda FontAscent
     sta [Work2]
@@ -824,7 +1053,11 @@ BoundsRoutines:
 ;; Gives the size of the record, through <FontGlobalsSizeVector>.
 ;; Out: A = the size
 .proc FontGlobalsSize
+.if ROM_VERSION = 3
+    lda #14
+.else
     lda #12
+.endif
     rtl
 .endproc
 
@@ -872,10 +1105,18 @@ BoundsRoutines:
     sta [Result],y
 
     ; The handle.
+.if ROM_VERSION = 3
+    lda #SystemFontPointer >> 16
+.else
     lda #FIRMWARE_BANK >> 16
+.endif
     ldy #8
     sta [Result],y
+.if ROM_VERSION = 3
+    lda #SystemFontPointer & $FFFF
+.else
     lda #SystemFontPointer
+.endif
     ldy #6
     sta [Result],y
 
@@ -897,6 +1138,49 @@ BoundsRoutines:
 ;; The name of the ROM's font, with its length.
 RomFontName:
     .byte 7, "Shaston"
+
+.if ROM_VERSION = 3
+;; Finds the font of the port. For a fast font it is the one that has the text it can't draw.
+;; Out: FontHead = the font's address
+.proc FindFontHead
+    ldy #PORT_FONT + 2
+    lda [Port],y
+    bpl NotFast
+    sta Work + 2
+    ldy #PORT_FONT
+    lda [Port],y
+    sta Work
+    lda [Work]
+    sta FontHead
+    ldy #2
+    lda [Work],y
+    sta FontHead + 2
+    ldy #FONT_IN_ROM
+    lda [FontHead],y
+    sta Work
+    ldy #FONT_IN_ROM + 2
+    lda [FontHead],y
+    sta Work + 2
+    bra HaveHandle
+
+    ;; The port has the font's own handle.
+    NotFast:
+    sta Work + 2
+    dey
+    dey
+    lda [Port],y
+    sta Work
+
+    ;; Reads it.
+    HaveHandle:
+    lda [Work]
+    sta FontHead
+    ldy #2
+    lda [Work],y
+    sta FontHead + 2
+    rtl
+.endproc
+.endif
 
 ;; GetFontLore: gives as much of the record of <GetFontGlobals> as the caller has room for.
 ;; Out: A = 0, carry = clear
@@ -920,14 +1204,22 @@ RomFontName:
     jsl FIRMWARE_BANK + ReadFontLore
     lda Work2
     sta WrittenSize,s
+.if ROM_VERSION = 3
+    jml FIRMWARE_BANK + ReturnBusy6::PullPage
+.else
     ldy #6
     jmp EndBusyCall
+.endif
 .endproc
 
-;; Writes the font's family, style, size, version, widest character and reach.
+;; Writes the font's family, style, size, version, widest character and reach, and in ROM 03 the high word of the
+;; offset to its widths.
 ;; In: Result = the address, Work2 = the bytes to write
 ;; Out: Work2 = the bytes that are written
 .proc ReadFontLore
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + FindFontHead
+.else
     ldy #PORT_FONT + 2
     lda [Port],y
     sta Work2 + 2
@@ -940,6 +1232,7 @@ RomFontName:
     ldy #2
     lda [Work],y
     sta FontHead + 2
+.endif
     lda [FontHead]
     asl a
     clc
@@ -948,7 +1241,15 @@ RomFontName:
 
     ; The first word is the offset to the second part, in words.
     lda FontHead + 2
+.if ROM_VERSION = 3
+    bcc HaveBank
+    inc a
+
+    ;; Has the bank.
+    HaveBank:
+.else
     adc #0
+.endif
     sta FontData + 2
     ldx Work2
     stz Work2
@@ -981,7 +1282,11 @@ RomFontName:
     dex
     dex
     bpl Size
+.if ROM_VERSION = 3
+    bra Done
+.else
     brl Done
+.endif
 
     ;; The size.
     Size:
@@ -994,7 +1299,11 @@ RomFontName:
     dex
     dex
     bpl Version
+.if ROM_VERSION = 3
+    bra Done
+.else
     brl Done
+.endif
 
     ;; The version.
     Version:
@@ -1007,7 +1316,11 @@ RomFontName:
     dex
     dex
     bpl Widest
+.if ROM_VERSION = 3
+    bra Done
+.else
     brl Done
+.endif
 
     ;; The width of the widest character.
     Widest:
@@ -1020,13 +1333,35 @@ RomFontName:
     dex
     dex
     bpl Reach
+.if ROM_VERSION = 3
+    bra Done
+.else
     brl Done
+.endif
 
     ;; The most that a character may reach.
     Reach:
     ldy #FONT_REACH
     lda [FontHead],y
     ldy #10
+.if ROM_VERSION = 3
+    sta [Result],y
+    inc Work2
+    inc Work2
+    dex
+    dex
+    bpl HighWord
+    bra Done
+
+    ;; The high word of the offset to the widths, if the font has it.
+    HighWord:
+    ldy #FONT_VERSION
+    lda [FontHead],y
+    cmp #FONT_VERSION_LARGE
+    bmi Done
+    ldy #FONT_WIDTHS_HIGH
+    lda [FontHead],y
+.endif
     sta [Result],y
     inc Work2
     inc Work2
@@ -1131,7 +1466,8 @@ RomFontName:
     rtl
 .endproc
 
-;; GetFontGlobals: gives the font's family, style, size, version, widest character and reach.
+;; GetFontGlobals: gives the font's family, style, size, version, widest character and reach, and in ROM
+;; 03 the high word of the offset to its widths.
 ;; Out: A = 0, carry = clear
 .proc GetFontGlobals
     ;; The address for the record.
@@ -1145,15 +1481,76 @@ RomFontName:
     jsl FontGlobalsSizeVector
     sta Work2
     jsl FIRMWARE_BANK + ReadFontLore
+.if ROM_VERSION = 3
+    jml FIRMWARE_BANK + ReturnBusy4::PullPage
+.else
     ldy #4
     jmp EndBusyCall
+.endif
 .endproc
 
 ;; Finds the character's offset and width, with the text's style and the port's extra widths, through
 ;; <FindCharacterVector>.
 ;; In: Character = the character
-;; Out: A = the offset in the high byte and the width in the low byte, Y = the character's offset in the tables
+;; Out: A = the offset in the high byte and the width in the low byte, Y = the character's offset in the tables. For a
+;;   fast font in ROM 03, A = the width, Y = the character
 .proc FindCharacter
+.if ROM_VERSION = 3
+    lda FastWidths + 2
+    bpl NotFast
+
+    ; <ReadFont> leaves neither of these flags for a fast font, so it is always the character's own width.
+    lda FontFlags
+    and #FONT_FLAG_FIXED_WIDTH | FONT_FLAG_DIGIT_WIDTH
+    beq OwnWidth
+    cmp #FONT_FLAG_DIGIT_WIDTH
+    bne WidestWidth
+    ldy #'0'
+    bra GetWidth
+
+    ;; The width of the widest character.
+    WidestWidth:
+    lda #FAST_FONT_WIDEST
+    bra HaveWidth
+
+    ;; The character's own.
+    OwnWidth:
+    ldy Character
+
+    ;; Reads it from the fast font.
+    GetWidth:
+    lda [FastWidths],y
+    and #$FF
+
+    ;; Adds the port's extra widths, if there are any.
+    HaveWidth:
+    bit FontFlags
+    bmi FastDone
+    tax
+    lda FastFraction
+    clc
+    adc CharacterExtra
+    sta FastFraction
+    txa
+    adc CharacterExtra + 2
+    ldx Character
+    cpx #' '
+    bne FastDone
+    tax
+    lda FastFraction
+    clc
+    adc SpaceExtra
+    sta FastFraction
+    txa
+    adc SpaceExtra + 2
+
+    ;; Returns.
+    FastDone:
+    rtl
+
+    ;; The font isn't fast.
+    NotFast:
+.endif
     lda Character
     jsl CharacterEntryVector
     bit #$FF
@@ -1322,7 +1719,8 @@ RomFontName:
 .endproc
 
 ;; Finds the part of the port that text may change, through <ClipTextVector>.
-;; Out: carry = set when there is none, or when the pen is hidden
+;; Out: carry = set when there is none, or when the pen is hidden, overflow = set in ROM 03 for text that a fast
+;;   font can draw: plain black text on white with 640 pixels a line, and a clip that is a rectangle
 .proc ClipText
     ldy #PORT_PEN_HIDDEN
     lda [Port],y
@@ -1335,6 +1733,45 @@ RomFontName:
     sta DrawRight
     jsl ClipDrawBoundsVector
     bcs Done
+.if ROM_VERSION = 3
+    lda [RegionAData]
+    ora [RegionBData]
+    cmp #REGION_RECTANGLE_SIZE
+    bne ByBuffer
+    ldy #PORT_TEXT_MODE
+    lda [Port],y
+    and #$FFFF - MODE_FORE_COPY
+    ldy #PORT_TEXT_COLOR
+    ora [Port],y
+    ldy #PORT_TEXT_FACE
+    ora [Port],y
+    bne ByBuffer
+
+    ; The text is black. Is the background white?
+    ldy #PORT_TEXT_BACK
+    lda [Port],y
+    cmp #$FFFF
+    beq CheckScreen
+    cmp #3
+    beq CheckScreen
+    cmp #15
+    bne ByBuffer
+
+    ;; Has the screen 640 pixels a line?
+    CheckScreen:
+    lda PortScb
+    and #CONTROL_640
+    beq ByBuffer
+    sep #%01000000
+    clc
+    rtl
+
+    ;; Needs the text buffer.
+    ByBuffer:
+    ; This is the ROM. A write there does nothing.
+    sta $FF3000
+    clv
+.endif
     clc
     rtl
 
@@ -1345,6 +1782,10 @@ RomFontName:
     ;; Returns.
     Done:
     rtl
+.if ROM_VERSION = 3
+    ; Nothing gets here.
+    bra ByBuffer
+.endif
 .endproc
 
 ;; Cuts the part to what the text buffer has, through <ClipTextBufferVector>.
@@ -1516,16 +1957,151 @@ RomFontName:
     rtl
 .endproc
 
-;; Gets all that text needs of the port's font, through <ReadFontVector>.
+;; Gets all that text needs of the port's font, through <ReadFontVector>. In ROM 03, A is $FFFF for a caller that can
+;; draw with a fast font, and 0 for one that needs the font itself.
 .proc ReadFont
+.if ROM_VERSION = 3
+    tax
+.endif
     phb
     ldy #PORT_FONT + 2
     lda [Port],y
+.if ROM_VERSION = 3
+    bmi FontIsFast
+    brl NotFast
+
+    ;; The port has a fast font.
+    FontIsFast:
+    cpx #$FFFF
+    bne ReadWhole
+    jsl FIRMWARE_BANK + ReadPortFastFont
+
+    ;; Has the fast font. Do the port's extra widths and flags allow it?
+    CheckExtras:
+    ldy #PORT_SPACE_EXTRA
+    lda [Port],y
+    sta SpaceExtra
+    iny
+    iny
+    lda [Port],y
+    sta SpaceExtra + 2
+    ldy #PORT_CHARACTER_EXTRA
+    lda [Port],y
+    sta CharacterExtra
+    iny
+    iny
+    lda [Port],y
+    sta CharacterExtra + 2
+    ldy #PORT_TEXT_MODE
+    lda [Port],y
+    sta FastMode
+    ldy #PORT_FONT_FLAGS
+    lda [Port],y
+    and #FONT_FLAG_FIXED_WIDTH | FONT_FLAG_DIGIT_WIDTH
+    sta FontFlags
+    ora CharacterExtra
+    ora CharacterExtra + 2
+    ora SpaceExtra
+    ora SpaceExtra + 2
+    bne HasExtras
+    lda #FONT_NOTHING_EXTRA | FONT_FAST
+    sta FontFlags
+    plb
+    rtl
+
+    ;; Fractions of a pixel for each character, and less than 4 pixels for a space, are all right.
+    HasExtras:
+    lda FontFlags
+    bne GiveUp
+    lda CharacterExtra + 2
+    bne GiveUp
+    lda SpaceExtra + 2
+    cmp #4
+    bcs GiveUp
+    lda #FONT_FAST
+    sta FontFlags
+    lda #$8000
+    sta FastFraction
+    plb
+    rtl
+
+    ;; Takes the font as it is in the ROM or in the port.
+    GiveUp:
+    ldy #PORT_FONT + 2
+    lda [Port],y
+    bmi ReadWhole
+    brl HaveHighWord
+
+    ;; The fast font has the handle of the font in the ROM.
+    ReadWhole:
+    sta Work + 2
+    ldy #PORT_FONT
+    lda [Port],y
+    sta Work
+    lda [Work]
+    sta FontHead
+    ldy #2
+    lda [Work],y
+    sta FontHead + 2
+    ldy #FONT_IN_ROM
+    lda [FontHead],y
+    sta Work
+    ldy #FONT_IN_ROM + 2
+    lda [FontHead],y
+    sta Work + 2
+    bra HaveHandle
+
+    ;; The port has the ROM's font. Is there a fast one?
+    TryFast:
+    ldx #QUICKDRAW_PAGE_2
+    lda <FastFontHandle,x
+    ora <FastFontHandle + 2,x
+    bne HasFast
+    ldy #PORT_FONT + 2
+    lda [Port],y
+    bra HaveHighWord
+
+    ;; There is.
+    HasFast:
+    lda <FastFontHandle,x
+    sta FastWidths
+    lda <FastFontHandle + 2,x
+    sta FastWidths + 2
+    jsl FIRMWARE_BANK + ReadFastFont
+    brl CheckExtras
+
+    ;; The port has another font, or the ROM's.
+    NotFast:
+    cpx #$FFFF
+    bne HaveHighWord
+    cmp #SystemFontPointer >> 16
+    bne HaveHighWord
     sta Work + 2
     dey
     dey
     lda [Port],y
+    cmp #SystemFontPointer & $FFFF
+    bne HaveLowWord
+    brl TryFast
+
+    ;; Has the high word of the handle.
+    HaveHighWord:
+.endif
+    sta Work + 2
+    dey
+    dey
+    lda [Port],y
+.if ROM_VERSION = 3
+
+    ;; Has the low word.
+    HaveLowWord:
+.endif
     sta Work
+.if ROM_VERSION = 3
+
+    ;; Reads the handle.
+    HaveHandle:
+.endif
     lda [Work]
     sta FontHead
     ldy #2
@@ -1537,7 +2113,15 @@ RomFontName:
     adc FontHead
     sta FontData
     lda FontHead + 2
+.if ROM_VERSION = 3
+    bcc HaveDataBank
+    inc a
+
+    ;; Has the bank of the second part.
+    HaveDataBank:
+.else
     adc #0
+.endif
     sta FontData + 2
     sta FontBits + 2
     sta FontWidths + 2
@@ -1584,6 +2168,25 @@ RomFontName:
     ;; Keeps it.
     HaveReach:
     sta CharacterReach
+.if ROM_VERSION = 3
+    ldy #FONT_VERSION
+    lda [FontHead],y
+    cmp #FONT_VERSION_LARGE
+    bpl HasHighWord
+    stz FontHasHighWord
+    bra GetSizes
+
+    ;; The offset to the widths has a high word.
+    HasHighWord:
+    lda #1
+    sta FontHasHighWord
+    ldy #FONT_WIDTHS_HIGH
+    lda [FontHead],y
+    sta FontWidths + 2
+
+    ;; Gets the sizes.
+    GetSizes:
+.endif
     lda a:FONT_BOX_HEIGHT,x
     sta FontHeight
     lda a:FONT_ASCENT,x
@@ -1594,6 +2197,22 @@ RomFontName:
     sta FontLeading
     lda a:FONT_WIDTHS,x
     asl a
+.if ROM_VERSION = 3
+    sta Work
+    lda FontHasHighWord
+    beq HaveOffset
+
+    ; Carry is the bit from the low word.
+    lda FontWidths + 2
+    rol a
+    clc
+    adc FontData + 2
+    sta FontWidths + 2
+
+    ;; Has the offset.
+    HaveOffset:
+    lda Work
+.endif
     clc
     adc #FONT_WIDTHS
     bcc SameBank

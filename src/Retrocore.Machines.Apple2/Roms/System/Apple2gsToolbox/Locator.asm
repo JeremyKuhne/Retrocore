@@ -37,8 +37,13 @@
 
     ;; The handle of the table is there.
     HaveTable:
+.if ROM_VERSION = 3
+    sta Table
+    stx Table + 2
+.else
     stx Table
     sty Table + 2
+.endif
     lda [Table]
     tax
     ldy #2
@@ -109,6 +114,15 @@
     cmp #1
     bcs Return
     jsl MemoryVectors + 4
+.if ROM_VERSION = 3
+    lda #0
+    sta DefaultTools
+    sta DefaultTools + 2
+
+    ; The default tool pointer table is a copy of the ROM's.
+    ldx #TOOL_SET_DEFAULT_TPT
+    jsl ToolDispatcher
+.endif
     clc
 
     ;; Returns with carry set for an error.
@@ -125,8 +139,13 @@
     lda #4
     jsr MakeTable
     bcs Return
+.if ROM_VERSION = 3
+    phx
+    pha
+.else
     phy
     phx
+.endif
     phd
     tsc
     tcd
@@ -152,7 +171,24 @@
     rts
 .endproc
 
-;; TLShutDown: ends the program's use of the Toolbox, which drops the user's tool sets. TLStartUp does the same.
+.if ROM_VERSION = 3
+;; TLShutDown: ends the program's use of the Toolbox, which drops its patches and the user's tool sets.
+;; Out: A = 0, carry = clear
+.proc TLShutDown
+    jsr ResetTools
+
+    ; Falls into <TLStartUp>.
+.endproc
+
+;; TLStartUp: forgets the user's tool sets: frees their tool pointer table, and cuts their work area pointer table to
+;; one entry.
+;; Out: A = 0, carry = clear
+.proc TLStartUp
+; Falls into <DropUserTools>.
+.endproc
+.else
+;; TLShutDown: ends the program's use of the Toolbox, which drops the user's tool sets. The function at the start of a
+;; program, `TLStartUp`, does the same.
 ;; Out: A = 0, carry = clear
 .proc TLShutDown
     jsr DropUserTools
@@ -230,14 +266,16 @@ ResetFailed:
     jmp Return0
 .endproc
 
-;; TLVersion: puts the version in the caller's result: 2.0.
+;; TLVersion: puts the version, <LOCATOR_VERSION>, in the caller's result.
 ;; Out: A = 0, carry = clear
 .proc TLVersion
     lda #LOCATOR_VERSION
     bra TLStatus::SetResult
 .endproc
+.endif
 
 ;; Forgets the user's tool sets: frees their tool pointer table, and cuts their work area pointer table to one entry.
+;; In ROM 03 it is the end of <TLShutDown>, and ends the call.
 ;; Out: A = 16 bits wide
 .proc DropUserTools
     ;; The handle of the table of work areas.
@@ -248,8 +286,12 @@ ResetFailed:
     bne FreeTables
     lda UserTools + 2
     cmp #FIRMWARE_BANK >> 16
+.if ROM_VERSION = 3
+    beq NoTools
+.else
     bne FreeTables
     rts
+.endif
 
     ;; There is a table to free.
     FreeTables:
@@ -307,8 +349,95 @@ ResetFailed:
     pld
     pla
     pla
+.if ROM_VERSION = 3
+    ;; Returns.
+    NoTools:
+    jmp Return0
+.else
     rts
+.endif
 .endproc
+
+.if ROM_VERSION = 3
+;; TLReset: resets the tool sets. When one has an error the Toolbox boots again, and the machine stops with
+;; <ResetFailed>.
+;; Out: A = 0, carry = clear
+.proc TLReset
+    ldx #TOOL_MM_RESET
+    jsl ToolDispatcher
+
+    ; The last error, and the number of the function.
+    pea 0
+    pea FUNCTION_RESET | MISCELLANEOUS_TOOLS
+
+    ;; Resets a tool set: function 5 of the next one.
+    ResetNext:
+    lda 1,s
+    tax
+    jsl ToolDispatcher
+    bcs NoReset
+
+    ;; Goes on with the next set.
+    NextSet:
+    lda 1,s
+    inc a
+    sta 1,s
+    bra ResetNext
+
+    ;; A set without the function is no error, and one past the table ends it.
+    NoReset:
+    cmp #ERROR_NO_TOOL_SET
+    beq Ended
+    cmp #ERROR_NO_FUNCTION
+    beq NextSet
+    sta 3,s
+    bra NextSet
+
+    ;; Takes the number and the error off the stack.
+    Ended:
+    pla
+    pla
+    bne Failed
+    ldx #TOOL_TL_SHUT_DOWN
+    jsl ToolDispatcher
+    jmp Return0
+
+    ;; There was an error.
+    Failed:
+    ; SysFailMgr does not return.
+    pha
+    pea FIRMWARE_BANK >> 16
+    pea ResetFailed
+    ldx #TOOL_TL_BOOT_INIT
+    jsl ToolDispatcher
+    ldx #TOOL_SYS_FAIL_MGR
+    jsl ToolDispatcher
+.endproc
+
+;; The text before the error's number when <TLReset> fails, with its length.
+ResetFailed:
+    .byte 14, "Cannot Reset $"
+
+;; TLStatus: puts "true" in the caller's result, as the Tool Locator is always active.
+;; Out: A = 0, carry = clear
+.proc TLStatus
+    lda #$FFFF
+    bra TLVersion::SetResult
+.endproc
+
+;; TLVersion: puts the version, <LOCATOR_VERSION>, in the caller's result.
+;; Out: A = 0, carry = clear
+;; Entry:
+;;   SetResult = puts A there
+.proc TLVersion
+    lda #LOCATOR_VERSION
+
+    ;; Puts A in the caller's result.
+    SetResult:
+    sta 7,s
+    jmp Return0
+.endproc
+.endif
 
 ;; GetTSPtr: puts the address of a tool set's function pointer table in the caller's result.
 ;; Out: A = 0, carry = clear
@@ -393,6 +522,27 @@ ResetFailed:
     tcs
     phd
     tcd
+.if ROM_VERSION = 3
+    lda SystemState
+    and #TOOL_PATCHES_ALLOWED
+    bne Allowed
+
+    ; Without that bit, a table for the Tool Locator or the Desk Manager is ignored.
+    lda ToolSet
+    cmp #LOCATOR_TOOLS
+    beq CheckKind
+    cmp #DESK_MANAGER_TOOLS
+    bne Allowed
+
+    ;; It is one of the two. Is it for the system's tool set?
+    CheckKind:
+    lda UserOrSystem
+    bne Allowed
+    brl Finish
+
+    ;; The table may be set.
+    Allowed:
+.endif
     bit UserOrSystem
     bmi UserTables
     lda SystemTools
@@ -422,6 +572,18 @@ ResetFailed:
     cmp #FIRMWARE_BANK >> 16
     beq CopyTable
     lda OldTools
+.if ROM_VERSION = 3
+    cmp #NoUserTools
+    bne InRam
+    lda OldTools + 2
+    cmp #FIRMWARE_BANK >> 16
+    bne InRam
+    bra CopyTable
+
+    ;; The table is in RAM already.
+    InRam:
+    lda OldTools
+.endif
     sta Tools
     lda OldTools + 2
     sta Tools + 2
@@ -433,8 +595,13 @@ ResetFailed:
     asl a
     asl a
     jsr MakeTable
+.if ROM_VERSION = 3
+    sta Handle
+    stx Handle + 2
+.else
     stx Handle
     sty Handle + 2
+.endif
     lda [Handle]
     sta Tools
     ldy #2
@@ -456,12 +623,16 @@ ResetFailed:
     ;; Looks whether the table has an entry for the set.
     CheckSet:
     lda ToolSet
+.if ROM_VERSION != 3
     and #$00FF
+.endif
     cmp [OldTools]
     bcc SetEntry
     jsr GrowTables
     lda ToolSet
+.if ROM_VERSION != 3
     and #$00FF
+.endif
 
     ;; Sets the entry.
     SetEntry:
@@ -518,7 +689,22 @@ ResetFailed:
     ;; Boots the set.
     BootSet:
     lda ToolSet
+.if ROM_VERSION = 3
+    cmp #MEMORY_MANAGER_TOOLS
+    bne CallBoot
+
+    ; The Memory Manager's boot function is called only when it is in RAM.
+    ldy #6
+    lda [NewFunctions],y
+    cmp #$00F0
+    bcs Finish
+    lda #MEMORY_MANAGER_TOOLS
+
+    ;; Calls the boot function.
+    CallBoot:
+.else
     and #$00FF
+.endif
     ora #FUNCTION_BOOT
     tax
     bit UserOrSystem
@@ -911,22 +1097,50 @@ ResetFailed:
 
 ;; Asks the Memory Manager for a locked block for a table.
 ;; In: A = its size
-;; Out: X = the handle's low word, Y = its high word, carry = set for an error, A = the error then
+;; Out: carry = set for an error, A = the error then. In ROM 01 X = the handle's low word and Y = its high word, and in
+;;   ROM 03 A = its low word and X = its high word
 .proc MakeTable
     ; Room for the handle.
+.if ROM_VERSION = 3
+    ldx #ATTRIBUTE_LOCKED | ATTRIBUTE_NO_SPECIAL
+
+    ;; Takes the attributes in X.
+    AnyAttributes:
+.endif
     pha
     pha
     pea 0
     pha
+.if ROM_VERSION = 3
+    pea LOCATOR_OWNER + 1
+.else
     pea LOCATOR_OWNER
+.endif
+.if ROM_VERSION = 3
+    phx
+.else
     pea ATTRIBUTE_LOCKED | ATTRIBUTE_NO_SPECIAL
+.endif
 
     ; The address counts only for a block with a fixed one.
     pha
     pha
     ldx #TOOL_NEW_HANDLE
     jsl ToolDispatcher
+.if ROM_VERSION = 3
+    bcs NoBlock
+    pla
+    plx
+    rts
+
+    ;; There is no memory: drops the result.
+    NoBlock:
+    plx
+    plx
+    rts
+.else
     plx
     ply
     rts
+.endif
 .endproc

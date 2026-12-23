@@ -27,7 +27,7 @@
     ;; Its right side.
     BoxRight = $0F
 
-    ;; What <GetFontInfo> stores: the lines above the base line.
+    ;; What <Apple2gsToolbox:GetFontInfo> stores: the lines above the base line.
     FontAscent = $11
 
     ;; The lines below it.

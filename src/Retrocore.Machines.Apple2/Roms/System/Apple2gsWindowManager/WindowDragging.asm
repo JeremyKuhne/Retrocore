@@ -521,7 +521,7 @@
     sta ResultLow,s
     lda #FIRMWARE_BANK >> 16
     sta ResultHigh,s
-    lda #WindowFunctions
+    lda #0
     clc
     rtl
 .endproc

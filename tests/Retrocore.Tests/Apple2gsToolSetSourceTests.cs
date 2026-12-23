@@ -10,12 +10,17 @@ using System.Security.Cryptography;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the SDK's native sources of the tool sets that the Apple IIgs's ROM 03 added, and of its credits' sound.
+///  Verifies the SDK's native sources of the parts of the Apple IIgs's ROM 03 that have a source of their own: tool
+///  sets, parts of them, and the credits' sound.
 ///  <see cref="Apple2gsSourceTests"/> has the rest of the ROMs.
 /// </summary>
 [TestClass]
 public sealed class Apple2gsToolSetSourceTests
 {
+    private const string Sane = "Apple2gsSane";
+    private const string Scheduler = "Apple2gsScheduler";
+    private const string ToolCalls = "Apple2gsToolCalls";
+    private const string ToolLocator = "Apple2gsToolLocator";
     private const string LineEdit = "Apple2gsLineEdit";
     private const string DialogManager = "Apple2gsDialogManager";
     private const string ScrapManager = "Apple2gsScrapManager";
@@ -36,6 +41,10 @@ public sealed class Apple2gsToolSetSourceTests
     /// <param name="module">The source.</param>
     /// <param name="expectedHash">The SHA-256 of the source's part of the ROM.</param>
     [TestMethod]
+    [DataRow(Sane, "D78241792551E8828AB67E7F83A2496B9DB8ADE91104AC2996DE403839E6D3A2")]
+    [DataRow(Scheduler, "7D5E76B3397511C1E2E6A6713A6E10443205138703C56B4E12BE7D1E977FB06A")]
+    [DataRow(ToolCalls, "3DA5D62FE080EFF1951C176BD3CE815E5F1E3D8643B9388EE9A050FBE951F320")]
+    [DataRow(ToolLocator, "0531637716A3DB9A38A04BF662EC70BD5AA2EA8241BE644EDFE9983DC9C9DA8F")]
     [DataRow(LineEdit, "5E83373C85FB0B9BF3C6EACDE68C99506A8BB0CA886920CB8BD55860772BEF61")]
     [DataRow(DialogManager, "4ABF9D1371AA0FE0711EE3F40E415AF7F18B494264A2013305DC49E15645A2F5")]
     [DataRow(ScrapManager, "737CD13D82C5EBBCA2E6FF88B242AB9B2B921156E3BCBD7A712CCD2FA7E6F926")]
@@ -61,6 +70,10 @@ public sealed class Apple2gsToolSetSourceTests
     /// </summary>
     /// <param name="module">The source.</param>
     [TestMethod]
+    [DataRow(Sane)]
+    [DataRow(Scheduler)]
+    [DataRow(ToolCalls)]
+    [DataRow(ToolLocator)]
     [DataRow(LineEdit)]
     [DataRow(DialogManager)]
     [DataRow(ScrapManager)]
@@ -85,6 +98,10 @@ public sealed class Apple2gsToolSetSourceTests
     /// </summary>
     /// <param name="module">The source.</param>
     [TestMethod]
+    [DataRow(Sane)]
+    [DataRow(Scheduler)]
+    [DataRow(ToolCalls)]
+    [DataRow(ToolLocator)]
     [DataRow(LineEdit)]
     [DataRow(DialogManager)]
     [DataRow(ScrapManager)]
@@ -109,6 +126,10 @@ public sealed class Apple2gsToolSetSourceTests
     /// </summary>
     /// <param name="module">The source.</param>
     [TestMethod]
+    [DataRow(Sane)]
+    [DataRow(Scheduler)]
+    [DataRow(ToolCalls)]
+    [DataRow(ToolLocator)]
     [DataRow(LineEdit)]
     [DataRow(DialogManager)]
     [DataRow(ScrapManager)]
@@ -137,6 +158,10 @@ public sealed class Apple2gsToolSetSourceTests
 
         (uint Address, string Name)[] expected =
         [
+            (0xFC_1AE7, "SaneFunctions"),
+            (0xFC_E5A1, "CheckPatches"),
+            (0xFC_FAEB, "QuickDrawFunctions"),
+            (0xFD_C8D6, "SaveTextState"),
             (0xFC_6742, "DialogBootInit"),
             (0xFC_90D8, "ScrollItem"),
             (0xFC_8C95, "LongTextDefinition"),

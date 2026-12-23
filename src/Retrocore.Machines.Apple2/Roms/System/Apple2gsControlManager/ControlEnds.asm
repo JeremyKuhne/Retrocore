@@ -549,7 +549,7 @@ NotStartedMessage:
     bra PushGlobalPlace
 .endproc
 
-;; Pushes the pointer to the room for what <GetFontInfo> stores, under the return address.
+;; Pushes the pointer to the room for what <Apple2gsToolbox:GetFontInfo> stores, under the return address.
 .proc PushFontInfo
     lda #GLOBALS_FONT_ASCENT
     bra PushGlobalPlace

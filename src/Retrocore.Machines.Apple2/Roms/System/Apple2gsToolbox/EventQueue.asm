@@ -37,17 +37,39 @@
     plp
     jmp Return6::PullPage
 
-    ;; A repeated key only goes into an empty queue.
+    ;; A repeated key only goes into an empty queue, or in ROM 03 into one with no more events than the limit.
     CheckRepeat:
     lda 14,s
     cmp #EVENT_AUTO_KEY
     bne FindEntry
     lda FirstEntry
+.if ROM_VERSION = 3
+    beq FindEntry
+    jsr LockQueue
+    ldx #0
+    ldy FirstEntry
+
+    ;; Counts the entries in the queue.
+    CountNext:
+    inx
+    lda [Queue],y
+    tay
+    bne CountNext
+    cpx AutoKeyLimit
+    bcs Refuse
+    bra HaveQueue
+.else
     bne Refuse
+.endif
 
     ;; Looks for a free entry.
     FindEntry:
     jsr LockQueue
+.if ROM_VERSION = 3
+
+    ;; The queue is locked.
+    HaveQueue:
+.endif
     ldy #ENTRY_KIND
     ldx QueueCount
 
@@ -211,6 +233,13 @@
 
     ;; Does the mask let it through?
     CheckEntry:
+.if ROM_VERSION = 3
+    ; Does nothing.
+    phy
+    pha
+    pla
+    ply
+.endif
     asl a
     tax
     lda FIRMWARE_BANK + EventBits,x
@@ -353,6 +382,22 @@
     sta MousePlaceY
     lda 13,s
     sta MousePlaceX
+.if ROM_VERSION = 3
+    sep #%00110000
+    .a8
+    .i8
+    lda MousePlaceX
+    sta ToolMouseX
+    lda MousePlaceX + 1
+    sta ToolMouseXHigh
+    lda MousePlaceY
+    sta ToolMouseY
+    lda MousePlaceY + 1
+    sta ToolMouseYHigh
+    rep #%00110000
+    .a16
+    .i16
+.else
     lda MousePolled
     bne SetPolled
     sep #%00110000
@@ -385,6 +430,7 @@
     pha
     ldx #TOOL_POS_MOUSE
     jsl ToolDispatcher
+.endif
 
     ;; Posts the events that the state asks for.
     PostIt:

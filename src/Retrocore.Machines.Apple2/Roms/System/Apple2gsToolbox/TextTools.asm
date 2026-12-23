@@ -79,7 +79,7 @@ TextFunctionsEnd:
     jmp Return0
 .endproc
 
-;; TextVersion: puts the version in the caller's result: 2.0.
+;; TextVersion: puts the version in the caller's result: 2.0 in ROM 01, and 3.0 in ROM 03.
 ;; Out: A = 0, carry = clear
 .proc TextVersion
     lda #TEXT_VERSION
@@ -227,6 +227,36 @@ TextFunctionsEnd:
     sta a:TextDevicePlaces,y
     lda Place + 2
     sta a:TextDevicePlaces + 2,y
+.if ROM_VERSION = 3
+    ; A slot with a card gets the bit for that, as <SlotArbiterVector> wants it.
+    lda Type
+    cmp #DEVICE_RAM
+    beq Finish
+    lda a:TextDevicePlaces,y
+    cmp #SLOT_CARD
+    bcs Finish
+    phy
+    pha
+    lda #SLOTS_NO_DEPENDENCE
+    jsl SlotArbiterVector
+    txa
+    plx
+    ply
+    lsr a
+
+    ;; Moves the slot's bit to the carry: it is set for a built-in port.
+    NextBit:
+    lsr a
+    dex
+    bne NextBit
+    bcs Finish
+    lda a:TextDevicePlaces,y
+    ora #SLOT_CARD
+    sta a:TextDevicePlaces,y
+
+    ;; Ends the call.
+    Finish:
+.endif
     plb
     jmp Return6::PullPage
 .endproc
@@ -281,6 +311,19 @@ TextFunctionsEnd:
     sta Place
     lda a:TextDevicePlaces + 2,y
     sta Place + 2
+.if ROM_VERSION = 3
+    lda Type
+    cmp #DEVICE_RAM
+    beq Finish
+
+    ; The card's bit is not for the caller.
+    lda Place
+    and #SLOT_CARD - 1
+    sta Place
+
+    ;; Ends the call.
+    Finish:
+.endif
     plb
     jmp Return0::PullPage
 .endproc
@@ -308,16 +351,26 @@ TextFunctionsEnd:
     ;; The device's number, 0 to 2.
     Device = $0C
 
+.if ROM_VERSION = 3
+    jsl CheckPatches
+.endif
     phd
     phb
     pea 0
     tsc
     tcd
+.if ROM_VERSION != 3
     sep #%00110000
     .a8
     .i8
+.endif
     lda Device
     cmp #TEXT_DEVICES
+.if ROM_VERSION = 3
+    bcc CheckType
+    ldx #ERROR_BAD_TEXT_DEVICE
+    pla
+.else
     bcc CheckType
     rep #%00110000
     .a16
@@ -325,16 +378,20 @@ TextFunctionsEnd:
 
     ; A bug of Apple's: <OutputHook> is still on the stack, so the return goes wrong.
     ldx #ERROR_BAD_TEXT_DEVICE
+.endif
     plb
     pld
 
-    ;; Ends with the error in X. After the device's call that is the driver's A, or the call's parameter without
-    ;; firmware.
+    ;; Ends with the error in X. After the device's call that is, in ROM 01, the driver's A, or the call's parameter
+    ;; without firmware. ROM 03 comes here only without such a device.
     Fail:
     jmp Return2::WithError
 
     ;; Looks at the device's type.
     CheckType:
+.if ROM_VERSION = 3
+    sep #%00110000
+.endif
     .a8
     .i8
     pea $E115
@@ -352,6 +409,9 @@ TextFunctionsEnd:
     rep #%00100000
     .a16
     lda a:TextDevicePlaces,x
+.if ROM_VERSION = 3
+    and #SLOT_CARD - 1
+.endif
     xba
     ora #SLOT_ROM_START
     cpy #TEXT_INPUT
@@ -389,7 +449,12 @@ TextFunctionsEnd:
     .i16
     pea 0
     jsr CallDriver
+.if ROM_VERSION = 3
+    tax
+    pla
+.else
     plx
+.endif
     pla
     php
     and #DRIVER_ERROR_OUTPUT | DRIVER_PASCAL
@@ -409,8 +474,12 @@ TextFunctionsEnd:
     pla
     plb
     pld
+.if ROM_VERSION != 3
     bcs Fail
     jmp Return2
+.else
+    jmp Return2::WithError
+.endif
 .endproc
 
 ;; CtlTextDev: gives a control code to a device. Those with BASIC entries have none.
@@ -433,20 +502,28 @@ TextFunctionsEnd:
     cmp #TEXT_DEVICES
     bcc CheckType
 
-    ;; There is no such device, or it has no control codes. A bug of Apple's: the index registers are 8 bits wide
-    ;; here, which <Return2> is not made for, so the processor runs into a brk.
+    ;; There is no such device, or it has no control codes. A bug of Apple's in ROM 01: the index registers are 8
+    ;; bits wide here, which <Return2> is not made for, so the processor runs into a brk.
     BadDevice:
+.if ROM_VERSION = 3
+    rep #%00110000
+    .a16
+    .i16
+    ldx #ERROR_BAD_TEXT_DEVICE
+.else
     ldx #1
+.endif
     plb
     pld
 
-    ;; Ends with the error in X. After the device's call that is the driver's A, or the call's parameter without
-    ;; firmware.
+    ;; Ends with the error in X. After the device's call that is the call's parameter without firmware, or in ROM 01
+    ;; the driver's A.
     Fail:
     jmp Return2::WithError
 
     ;; Looks at the device's type.
     CheckType:
+    .a8
     tay
     pea $E115
     plb
@@ -488,18 +565,26 @@ TextFunctionsEnd:
     cmp #TEXT_DEVICES
     bcc CallIt
 
-    ; There is no such device. The bug of <CtlTextDev::BadDevice> is here too.
+    ; There is no such device. ROM 01's bug of <CtlTextDev::BadDevice> is here too.
+.if ROM_VERSION = 3
+    rep #%00110000
+    .a16
+    .i16
+    ldx #ERROR_BAD_TEXT_DEVICE
+.else
     ldx #1
+.endif
     plb
     pld
 
-    ;; Ends with the error in X. After the device's call that is the driver's A, or the call's parameter without
-    ;; firmware.
+    ;; Ends with the error in X. After the device's call that is the call's parameter without firmware, or in ROM 01
+    ;; the driver's A.
     Fail:
     jmp Return4::WithError
 
     ;; Calls the device.
     CallIt:
+    .a8
     tay
     lda #COMMAND_STATUS
     jsr GetDriverFlags

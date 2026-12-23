@@ -2,6 +2,7 @@
 ;; QuickDraw II, tool set 4: its functions, its start and its end, and what a new port has ($06FD-$1134). A function
 ;; in progress has the set's work area as its direct page, and <StartCall> makes it so.
 
+.if ROM_VERSION != 3
 ;; The functions of QuickDraw II: the count of entries with this one, and each function's address less one. Those of
 ;; pictures are vectors, which tool set 18 sets, the auxiliary part of QuickDraw II.
 QuickDrawFunctions:
@@ -226,6 +227,7 @@ QuickDrawFunctions:
 
 ;; The byte after <QuickDrawFunctions>.
 QuickDrawFunctionsEnd:
+.endif
 
 ;; QDBootInit: sets the vector of the cursor's update, and copies <VectorImage> to <QuickDrawVectors>.
 ;; Out: A = 0, carry = clear
@@ -284,12 +286,16 @@ QuickDrawFunctionsEnd:
     tcd
     ldx #0
 
-    ;; Clears two of the pages. The third keeps what it has.
+    ;; Clears the pages. In ROM 01 the third one keeps what it has.
     NextWord:
     stz DrawTop,x
     inx
     inx
+.if ROM_VERSION = 3
+    cpx #QUICKDRAW_WORK_SIZE
+.else
     cpx #$0200
+.endif
     bcc NextWord
 
     ; The width, the mode and the ID are parameters. 0 is the screen's width.
@@ -330,6 +336,50 @@ QuickDrawFunctionsEnd:
     pla
     sta <ScreenHandle + 2,x
 
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda MasterScb
+    and #FAST_PORT_AWARE
+    beq SetKnown
+    lda #PORT_FAST
+
+    ;; Nothing of the port is known yet.
+    SetKnown:
+    sta <PortKnown,x
+    lda MasterScb
+    bpl TurnOn
+
+    ; Takes the memory that the hardware copies to the screen.
+    pha
+    pha
+    pea 0
+    pea SCREEN_SIZE
+    pei (QuickDrawOwner)
+    pea ATTRIBUTE_SCREEN
+    pea SHADOWED_BANK
+    pea Screen & $FFFF
+    jsl FIRMWARE_BANK + NewHandleFromRom
+    pla
+    plx
+    bcs NoShadowing
+    sep #%00100000
+    .a8
+    lda ShadowRegister
+    and #$FF - SHADOW_NO_SUPER_HI_RES
+    sta ShadowRegister
+    rep #%00100000
+    .a16
+    bra TurnOn
+
+    ;; The memory is in use, so the screen is drawn on itself.
+    NoShadowing:
+    lda MasterScb
+    and #$FFFF - USE_SHADOWING
+    sta MasterScb
+
+    ;; Turns the screen on.
+    TurnOn:
+.endif
     ; The screen's memory goes from line to line.
     sep #%00100000
     .a8
@@ -344,7 +394,13 @@ QuickDrawFunctionsEnd:
 
     ;; Sets the screen's lines and colors, and starts the cursor.
     SetScreen:
+.if ROM_VERSION = 3
+    lda MasterScb
+    and #$00FF
+    pha
+.else
     pei (MasterScb)
+.endif
     ldx #TOOL_SET_ALL_SCBS
     jsl ToolDispatcher
     pea ColorTables >> 16
@@ -362,13 +418,56 @@ QuickDrawFunctionsEnd:
     ldx #TOOL_CLEAR_SCREEN
     jsl ToolDispatcher
     ldx #QUICKDRAW_PAGE_1
+.if ROM_VERSION = 3
+    lda #SystemFontPointer & $FFFF
+    sta <SystemFont,x
+    lda #SystemFontPointer >> 16
+.else
     lda #SystemFontPointer
     sta <SystemFont,x
     lda #FIRMWARE_BANK >> 16
+.endif
     sta <SystemFont + 2,x
+.if ROM_VERSION = 3
+    lda #REGION_WORK_SIZE
+    ldx QuickDrawOwner
+    ldy #ATTRIBUTE_PURGE_FIRST
+    jsr MakeHandle
+    bcc KeepRegionWork
+    jmp Failed
+
+    ;; Keeps the memory for regions, and looks for the fast font.
+    KeepRegionWork:
+    txa
+    ldx #RegionWorkHandle
+    sta 0,x
+    sty 2,x
+    tdc
+    pha
+    pha
+    jsl FIRMWARE_BANK + LoadFastFont
+    pla
+    ply
+    bcs MakeDefaultPort
+
+    ; Bit 31 of the font's address says that it is a handle.
+    ldx #QUICKDRAW_PAGE_1
+    sta <SystemFont,x
+    sty <SystemFont + 2,x
+    ldx #QUICKDRAW_PAGE_2
+    sta <FastFontHandle,x
+    sty <FastFontHandle + 2,x
+
+    ;; Makes the port.
+    MakeDefaultPort:
+.endif
     lda #PORT_SIZE
     ldx QuickDrawOwner
+.if ROM_VERSION = 3
+    ldy #ATTRIBUTE_FIXED
+.else
     ldy #ATTRIBUTE_LOCKED
+.endif
     jsr MakeHandle
     bcc KeepPort
     jmp Failed
@@ -456,7 +555,8 @@ QuickDrawFunctionsEnd:
     rts
 .endproc
 
-;; QDShutDown: disposes of all that <QDStartUp> made, and turns the super high-resolution screen off.
+;; QDShutDown: disposes of all that <QDStartUp> made, and turns the super high-resolution screen off. In ROM
+;; 03 the fast font stays for the next start, but it may be purged.
 ;; Out: A = 0, carry = clear
 .proc QDShutDown
     cmp #0
@@ -466,6 +566,23 @@ QuickDrawFunctionsEnd:
     ;; Closes the first port.
     Stop:
     jsr StartCall
+.if ROM_VERSION = 3
+    pea 2
+    ldx #QUICKDRAW_PAGE_2
+    lda <FastFontHandle + 2,x
+    and #$00FF
+    pha
+    lda <FastFontHandle,x
+    pha
+    ldx #TOOL_SET_PURGE
+    jsl ToolDispatcher
+    ldx #RegionWorkHandle
+    lda 2,x
+    pha
+    lda 0,x
+    pha
+    jsl FIRMWARE_BANK + DisposeHandleFromRom
+.endif
     ldx #QUICKDRAW_PAGE_1
     lda <DefaultPortHandle + 2,x
     pha
@@ -492,6 +609,30 @@ QuickDrawFunctionsEnd:
     pei (MaskHandle + 2)
     pei (MaskHandle)
     jsl FIRMWARE_BANK + DisposeHandleFromRom
+.if ROM_VERSION = 3
+    sep #%00100000
+    .a8
+    lda ShadowRegister
+    and #SHADOW_NO_SUPER_HI_RES
+    bne FreeScreen
+    rep #%00100000
+    .a16
+
+    ; Frees the memory that the hardware copies to the screen.
+    pha
+    pha
+    pea SHADOWED_BANK
+    pea Screen & $FFFF
+    ldx #TOOL_FIND_HANDLE
+    jsl ToolDispatcher
+    ldx #TOOL_DISPOSE_HANDLE
+    jsl ToolDispatcher
+
+    ;; Frees the screen's memory.
+    FreeScreen:
+    rep #%00100000
+    .a16
+.endif
     ldx #QUICKDRAW_PAGE_1
     lda <ScreenHandle + 2,x
     pha
@@ -517,6 +658,15 @@ QuickDrawFunctionsEnd:
     rep #%00110000
     .a16
     .i16
+.if ROM_VERSION = 3
+    sep #%00100000
+    .a8
+    lda ShadowRegister
+    ora #SHADOW_NO_SUPER_HI_RES
+    sta ShadowRegister
+    rep #%00100000
+    .a16
+.endif
     jmp ReturnBusy0::PullPage
 .endproc
 
@@ -526,6 +676,9 @@ QuickDrawFunctionsEnd:
     ;; The version.
     Result = $07
 
+.if ROM_VERSION = 3
+    jsl CheckPatches
+.endif
     jsl ReadVersionVector
     sta Result,s
     jmp Return0
@@ -581,7 +734,11 @@ NewPort320:
     .res 32, 0
     .res 8, $FF
     .word 0
+.if ROM_VERSION = 3
+    .dword SystemFontPointer
+.else
     .dword FIRMWARE_BANK + SystemFontPointer
+.endif
     .res 20, 0
     .word 0, $FFFF
     .res 26, 0
@@ -616,7 +773,15 @@ StandardProcedures:
 ;; In: A = the address of the work area
 ;; Out: A = the address of the work area, D = the address of the work area
 .proc StartCall
+.if ROM_VERSION = 3
+    pha
+    lda BusyWord
+    inc a
+    sta BusyWord
+    pla
+.else
     jsl IncrementBusyVector
+.endif
     phd
     tcd
     lda 3,s
@@ -629,6 +794,35 @@ StandardProcedures:
     rts
 .endproc
 
+.if ROM_VERSION = 3
+;; Finds the program's own standard procedures. When there are none <PortKnown> says so.
+;; Out: carry = set when the port has some, Work = their address
+.proc FindProcedures
+    phx
+    ldy #PORT_PROCEDURES
+    lda [Port],y
+    tax
+    ldy #PORT_PROCEDURES + 2
+    ora [Port],y
+    beq None
+    stx Work
+    lda [Port],y
+    sta Work + 2
+    sec
+    plx
+    rts
+
+    ;; The port has none.
+    None:
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    ora #PORT_PLAIN_PROCEDURES
+    sta <PortKnown,x
+    plx
+    clc
+    rts
+.endproc
+.else
 ;; Finds the program's own standard procedures.
 ;; Out: carry = set when the port has some, Work = their address
 .proc FindProcedures
@@ -653,11 +847,20 @@ StandardProcedures:
     clc
     rts
 .endproc
+.endif
 
 ;; Lets the drawing of a shape go on. Tool set 18 replaces <ShapeHookVector> to put the shape in a picture.
 ;; In: A = the shape's kind
 ;; Out: A = 0, carry = clear to go on
 .proc ShapeHook
+.if ROM_VERSION = 3
+    phx
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    ora #PORT_NO_SHAPE_HOOK
+    sta <PortKnown,x
+    plx
+.endif
     clc
     lda #0
     rtl
@@ -917,7 +1120,11 @@ VectorImage:
     jml FIRMWARE_BANK + PreparePen
     jml FIRMWARE_BANK + FindEdges
     jml FIRMWARE_BANK + FillBox
+.if ROM_VERSION = 3
+    jml FIRMWARE_BANK + FillBox::Visible
+.else
     jml FIRMWARE_BANK + FillBox
+.endif
     jml FIRMWARE_BANK + FindPixelBytes
     jml FIRMWARE_BANK + ShiftWord
     jml FIRMWARE_BANK + ShiftWordBy
@@ -929,7 +1136,11 @@ VectorImage:
     jml FIRMWARE_BANK + UnshieldCursor
     jml FIRMWARE_BANK + LockPortRegions
     jml FIRMWARE_BANK + PlaceScans
+.if ROM_VERSION = 3
+    jml FIRMWARE_BANK + UnlockClippingRegions
+.else
     jml FIRMWARE_BANK + UnlockAllRegions::PortRegions
+.endif
     jml FIRMWARE_BANK + UnlockAllRegions::ClipRegion
     jml FIRMWARE_BANK + UnlockAllRegions::PortRegions
     jml FIRMWARE_BANK + UnlockAllRegions

@@ -49,13 +49,22 @@ MiscellaneousFunctions:
     .dword FIRMWARE_BANK + SetAbsClamp - 1
     .dword FIRMWARE_BANK + GetAbsClamp - 1
     .dword FIRMWARE_BANK + SysBeep - 1
+.if ROM_VERSION = 3
+    .dword FIRMWARE_BANK + SignMouseLimits - 1
+    .dword FIRMWARE_BANK + AddToQueue - 1
+    .dword FIRMWARE_BANK + DeleteFromQueue - 1
+    .dword SetInterruptState - 1, GetInterruptState - 1, GetIntStateRecSize - 1
+    .dword FIRMWARE_BANK + ReadMouse2 - 1
+    .dword GetCodeResConverter - 1, GetROMResource - 1, ReleaseROMResource - 1
+.endif
 
 ;; The byte after <MiscellaneousFunctions>.
 MiscellaneousFunctionsEnd:
 
-;; MTBootInit: starts with no heartbeat tasks, the tick counter at 0, no mouse and a table with one ID, the
-;; Miscellaneous Tools' own. Without the memory for the table the machine stops. A bug of Apple's: the parameters for
-;; <SysFailMgr> are the wrong way about, so the error is 0 and the message's address $000025.
+;; MTBootInit: starts with no heartbeat tasks, the tick counter at 0, no mouse and a table of IDs: with one, the
+;; Miscellaneous Tools' own, in ROM 01, and with none in ROM 03. Without the memory for the table the machine stops. A
+;; bug of Apple's: the parameters for <SysFailMgr> are the wrong way about, so the error is 0 and the message's address
+;; $000025.
 ;; Out: A = 0, carry = clear
 .proc MTBootInit
     phb
@@ -74,8 +83,13 @@ MiscellaneousFunctionsEnd:
     sta MouseSlot
     rep #%00100000
     .a16
+.if ROM_VERSION = 3
+    lda #0
+    ldx #MISCELLANEOUS_OWNER
+.else
     lda #ID_SIZE
     ldx #MISCELLANEOUS_OWNER
+.endif
     ldy #ATTRIBUTE_NO_SPECIAL
     jsr MakeHandle
     bcc HaveTable
@@ -87,15 +101,17 @@ MiscellaneousFunctionsEnd:
     ldx #TOOL_SYS_FAIL_MGR
     jsl ToolDispatcher
 
-    ;; Keeps the table's handle and puts the first ID in it.
+    ;; Keeps the table's handle. In ROM 01 it puts the first ID in the table.
     HaveTable:
     txa
     sta IdTableHandle
     tya
     sta IdTableHandle + 2
+.if ROM_VERSION != 3
     jsr FindIdTable
     lda #MISCELLANEOUS_OWNER
     sta a:0,x
+.endif
     plb
 .endproc
 
@@ -121,7 +137,7 @@ MiscellaneousFunctionsEnd:
     jmp Return0
 .endproc
 
-;; MTVersion: puts the version in the caller's result: 2.0.
+;; MTVersion: puts the version in the caller's result: 2.0 in ROM 01, and 3.0 in ROM 03.
 ;; Out: A = 0, carry = clear
 .proc MTVersion
     lda #MISCELLANEOUS_VERSION
@@ -157,6 +173,39 @@ MiscellaneousFunctionsEnd:
     plb
     rts
 .endproc
+
+.if ROM_VERSION = 3
+;; Gets the size of the table of IDs.
+;; Out: A = the size, X = its high word
+.proc GetIdTableSize
+    pha
+    pha
+    lda IdTableHandle + 2
+    pha
+    lda IdTableHandle
+    pha
+    ldx #TOOL_GET_HANDLE_SIZE
+    jsl ToolDispatcher
+    pla
+    plx
+    rts
+.endproc
+
+;; Sets the size of the table of IDs.
+;; In: A = the size, below 64K
+;; Out: carry = set for an error, A = the error
+.proc SetIdTableSize
+    pea 0
+    pha
+    lda IdTableHandle + 2
+    pha
+    lda IdTableHandle
+    pha
+    ldx #TOOL_SET_HANDLE_SIZE
+    jsl ToolDispatcher
+    rts
+.endproc
+.endif
 
 ;; WriteBRam: writes the whole of the battery-powered memory from 256 bytes of a program's.
 ;; Out: A = 0, carry = clear
@@ -197,7 +246,8 @@ MiscellaneousFunctionsEnd:
     jmp Return4::PullPageWithError
 .endproc
 
-;; ReadBRam: reads the whole of the battery-powered memory into 256 bytes of a program's.
+;; ReadBRam: reads the whole of the battery-powered memory into 256 bytes of a program's. In ROM 03 they come from the
+;; copy in memory, without an error.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc ReadBRam
     ;; Where the bytes go.
@@ -209,14 +259,18 @@ MiscellaneousFunctionsEnd:
     sep #%00110000
     .a8
     .i8
+.if ROM_VERSION != 3
     jsl ReadSettingsVector
+.endif
     ldx #0
     ldy #0
+.if ROM_VERSION != 3
     rep #%00110000
     .a16
     .i16
     bcs WriteBRam::Failed
     sep #%00110000
+.endif
 
     ;; Copies a byte.
     Copy:
@@ -244,6 +298,12 @@ MiscellaneousFunctionsEnd:
 
     ; The byte's number, and then its value.
     lda 7,s
+.if ROM_VERSION = 3
+    and #$FF
+    tax
+    lda FIRMWARE_BANK + ParameterPlaces,x
+    and #$FF
+.endif
     tax
     lda 9,s
     sta Settings,x
@@ -254,9 +314,22 @@ MiscellaneousFunctionsEnd:
     jmp Return4
 .endproc
 
-;; ReadBParam: reads a byte of the battery-powered memory.
+;; ReadBParam: reads a byte of the battery-powered memory. In ROM 03 it comes from the copy in memory, without
+;; an error.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc ReadBParam
+.if ROM_VERSION = 3
+    lda 7,s
+    and #$00FF
+    tax
+    lda FIRMWARE_BANK + ParameterPlaces,x
+    and #$00FF
+    tax
+    lda Settings,x
+    and #$00FF
+    sta 9,s
+    jmp Return2
+.else
     sep #%00110000
     .a8
     .i8
@@ -275,4 +348,27 @@ MiscellaneousFunctionsEnd:
     Failed:
     ldx #ERROR_BYTE_NOT_READ
     jmp Return2::WithError
+.endif
 .endproc
+
+.if ROM_VERSION = 3
+;; The place in the battery-powered memory of each number that a program gives. ROM 03's Control Panel has some of its
+;; settings elsewhere. The numbers $21 and $58 have the same place, and no number has the place $21.
+ParameterPlaces:
+    .byte $00, $01, $02, $03, $04, $05, $06, $07, $08, $09, $0A, $0B, $0C, $0D, $0E, $0F
+    .byte $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $1A, $1B, $1C, $1D, $1E, $1F
+    .byte $20, $58, $22, $23, $24, $25, $26, $27, $28, $29, $2A, $2B, $2C, $2D, $3A, $2E
+    .byte $2F, $30, $31, $39, $34, $35, $36, $37, $3E, $3F, $40, $41, $42, $43, $44, $45
+    .byte $46, $47, $48, $49, $4A, $4B, $4C, $4D, $4E, $4F, $50, $51, $52, $53, $54, $55
+    .byte $56, $57, $32, $33, $38, $3B, $3C, $3D, $58, $59, $5A, $5B, $5C, $5D, $5E, $5F
+    .byte $60, $61, $62, $63, $64, $65, $66, $67, $68, $69, $6A, $6B, $6C, $6D, $6E, $6F
+    .byte $70, $71, $72, $73, $74, $75, $76, $77, $78, $79, $7A, $7B, $7C, $7D, $7E, $7F
+    .byte $80, $81, $82, $83, $84, $85, $86, $87, $88, $89, $8A, $8B, $8C, $8D, $8E, $8F
+    .byte $90, $91, $92, $93, $94, $95, $96, $97, $98, $99, $9A, $9B, $9C, $9D, $9E, $9F
+    .byte $A0, $A1, $A2, $A3, $A4, $A5, $A6, $A7, $A8, $A9, $AA, $AB, $AC, $AD, $AE, $AF
+    .byte $B0, $B1, $B2, $B3, $B4, $B5, $B6, $B7, $B8, $B9, $BA, $BB, $BC, $BD, $BE, $BF
+    .byte $C0, $C1, $C2, $C3, $C4, $C5, $C6, $C7, $C8, $C9, $CA, $CB, $CC, $CD, $CE, $CF
+    .byte $D0, $D1, $D2, $D3, $D4, $D5, $D6, $D7, $D8, $D9, $DA, $DB, $DC, $DD, $DE, $DF
+    .byte $E0, $E1, $E2, $E3, $E4, $E5, $E6, $E7, $E8, $E9, $EA, $EB, $EC, $ED, $EE, $EF
+    .byte $F0, $F1, $F2, $F3, $F4, $F5, $F6, $F7, $F8, $F9, $FA, $FB, $FC, $FD, $FE, $FF
+.endif

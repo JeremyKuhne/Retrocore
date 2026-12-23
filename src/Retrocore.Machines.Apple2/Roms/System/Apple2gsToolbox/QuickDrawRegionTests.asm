@@ -10,7 +10,7 @@
     ;; The address of the point.
     Point = $0D
 
-    ;; 1 when the region has it, or 0.
+    ;; 1 when the region has it, or 0. ROM 03 gives $FFFF.
     IsInside = $11
 
     ;; The handle of the region.
@@ -26,6 +26,86 @@
     PointColumn = $D8
 
     jsr StartCall
+.if ROM_VERSION = 3
+    ; X counts the columns up to the point.
+    lda #0
+    tax
+    sta IsInside,s
+    lda Point,s
+    sta Work
+    lda Point + 2,s
+    sta Work + 2
+    ldy #2
+    lda [Work]
+    sta PointLine
+    lda [Work],y
+    sta PointColumn
+    lda Region + 2,s
+    sta Work + 2
+    lda Region,s
+    sta Work
+    lda [Work],y
+    sta TestedLines + 2
+    lda [Work]
+    sta TestedLines
+    lda PointLine
+    cmp [TestedLines],y
+    bmi Finish
+    ldy #REGION_BOTTOM
+    cmp [TestedLines],y
+    bpl Finish
+    lda PointColumn
+    ldy #REGION_LEFT
+    cmp [TestedLines],y
+    bmi Finish
+    ldy #REGION_RIGHT
+    cmp [TestedLines],y
+    bpl Finish
+    lda #REGION_RECTANGLE_SIZE
+    cmp [TestedLines]
+    beq Inside
+
+    ;; A line of the region: ends after the point's line.
+    NextLine:
+    iny
+    iny
+    lda PointLine
+    cmp [TestedLines],y
+    bmi HaveCount
+    lda PointColumn
+
+    ;; Counts each column up to the point's.
+    NextColumn:
+    iny
+    iny
+    cmp [TestedLines],y
+    bmi SkipLine
+    inx
+    bra NextColumn
+
+    ;; Skips the others of the line.
+    SkipLine:
+    lda [TestedLines],y
+    cmp #REGION_END
+    beq NextLine
+    iny
+    iny
+    bra SkipLine
+
+    ;; An odd count says that the point is inside.
+    HaveCount:
+    txa
+    lsr a
+    bcc Finish
+
+    ;; The region has the point.
+    Inside:
+    lda #$FFFF
+    sta IsInside,s
+
+    ;; Ends the call.
+    Finish:
+.else
     lda Point,s
     sta Work
     lda Point + 2,s
@@ -101,6 +181,7 @@
     sta IsInside,s
     ldx #TestedRegion
     jsr UnlockRegion
+.endif
     jmp ReturnBusy8::PullPage
 .endproc
 
@@ -326,8 +407,13 @@ ColumnBit:
     Finish:
     ldx #RegionA
     jsr UnlockRegion
+.if ROM_VERSION = 3
+    lda RectInRgn::BitsHandle
+    ora RectInRgn::BitsHandle + 2
+.else
     lda RectInRgn::ColumnBits
     ora RectInRgn::ColumnBits + 2
+.endif
     beq Done
     ldx #RectInRgn::BitsHandle
     jsr UnlockRegion
@@ -365,6 +451,15 @@ ColumnBit:
 
     ;; There is none.
     NoRegion:
+.if ROM_VERSION = 3
+    phx
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    ora #PORT_NO_REGION
+    sta <PortKnown,x
+    plx
+    lda #0
+.endif
     clc
     rts
 .endproc

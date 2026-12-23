@@ -5,8 +5,8 @@
 ;; Calls a device.
 ;; The stack has the parameter for the driver, a word, which gets the driver's A.
 ;; In: A = the command with its flags, from <GetDriverFlags>, Y = the device
-;; Out: X = the driver's error or 0 without firmware, Y = the command with its flags if there is firmware, A = 16 bits
-;;   wide, X = 16 bits wide, carry = set for an error
+;; Out: X = the driver's error or 0 without firmware, or in ROM 03 0 or <ERROR_BAD_TEXT_DEVICE> without firmware,
+;;   Y = the command with its flags if there is firmware, A = 16 bits wide, X = 16 bits wide, carry = set for an error
 .proc CallDriver
     ;; What <BasicOutput> had, while the error output has it.
     OutputHook = $01
@@ -20,6 +20,30 @@
     ;; The driver's parameter, and then its A.
     Parameter = $0A
 
+.if ROM_VERSION = 3
+    ; Makes room under the driver's parameter for the slots as they are, and selects the device's.
+    pha
+    tax
+    lda 3,s
+    sta 1,s
+    lda 5,s
+    sta 3,s
+    phx
+    phy
+    tya
+    and #3
+    asl a
+    asl a
+    tax
+    lda a:TextDevicePlaces & $FFFF,x
+    and #SLOT_CARD | SLOT_CARD - 1
+    jsl SlotArbiterVector
+    txa
+    ply
+    plx
+    sta 5,s
+    txa
+.endif
     phb
     phd
     sep #%00100000
@@ -92,9 +116,13 @@
     tay
     rep #%00100000
     .a16
+.if ROM_VERSION = 3
+    brl ReturnGood
+.else
     pld
     plb
     rts
+.endif
 
     ;; The device is a slot's firmware.
     CallFirmware:
@@ -148,6 +176,9 @@
     .a16
     beq WriteBasic
     lda a:TextDevicePlaces,y
+.if ROM_VERSION = 3
+    and #SLOT_CARD - 1
+.endif
     xba
     ora #SLOT_ROM_START
     sep #%00100000
@@ -195,7 +226,7 @@
     cmp #PASCAL_ID_1_VALUE << 8 | PASCAL_ID_2_VALUE
     beq Found
 
-    ;; The slot has no such firmware. The error in A is lost.
+    ;; The slot has no such firmware. ROM 01 loses the error in A.
     NoDevice:
     rep #%00110000
     pla
@@ -209,14 +240,20 @@
     pla
     sta l:StateRegister
     pla
+.if ROM_VERSION != 3
     pld
     plb
+.endif
     rep #%00110000
     .a16
     .i16
     lda #ERROR_BAD_TEXT_DEVICE
+.if ROM_VERSION = 3
+    brl ReturnWithError
+.else
     sec
     rts
+.endif
 
     ;; Looks whether a slot's page has firmware, but not for a command that goes by a hook.
     CheckBasic:
@@ -266,7 +303,7 @@
     FirmwareReturned:
     sta Parameter
 
-    ; Only the status of the Pascal entries has its carry kept.
+    ; Only the status of the Pascal entries has its carry kept. ROM 03 loses it later, at <ReturnGood>.
     php
     sep #%00100000
     .a8
@@ -303,8 +340,40 @@
     tay
     rep #%00110000
     .a16
+.if ROM_VERSION = 3
+    ;; There is no error.
+    ReturnGood:
+    lda #0
+
+    ;; A has the error. Puts the slots back, and moves the return address and the parameter back up.
+    ReturnWithError:
+    cmp #1
     pld
     plb
+    tax
+    lda 5,s
+    phx
+    php
+    tax
+    phy
+    lda #SLOTS_BACK
+    jsl SlotArbiterVector
+    ply
+    plp
+    plx
+    lda 3,s
+    sta 5,s
+    lda 1,s
+    sta 3,s
+    pla
+    txa
+
+    ; This does nothing: the address is in ROM.
+    sta $FF0010
+.else
+    pld
+    plb
+.endif
     rts
 .endproc
 

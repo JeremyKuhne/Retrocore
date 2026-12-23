@@ -368,11 +368,33 @@
 
     jsr StartCall
     jsl FIRMWARE_BANK + HideCursor
+.if ROM_VERSION = 3
+    phb
+
+    ; With the screen's copy in bank $01, it clears that.
+    lda ShadowRegister
+    and #SHADOW_NO_SUPER_HI_RES
+    bne NoShadow
+    pea (SHADOWED_BANK << 8) | SHADOWED_BANK
+    bra HaveBank
+
+    ;; Clears the screen's own memory.
+    NoShadow:
+.else
     lda NewWord,s
     phb
+.endif
     pea (SCREEN_BANK << 8) | SCREEN_BANK
+.if ROM_VERSION = 3
+
+    ;; Has the bank.
+    HaveBank:
+.endif
     plb
     plb
+.if ROM_VERSION = 3
+    lda NewWord + 1,s
+.endif
     ldx #SCREEN_IMAGE_SIZE - 2
 
     ;; Sets a word.

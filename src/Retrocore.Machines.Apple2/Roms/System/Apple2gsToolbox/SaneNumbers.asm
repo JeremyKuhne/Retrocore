@@ -105,6 +105,9 @@
     stz SourceSignificand + 2
     stz SourceSignificand + 4
     stz SourceSignificand + 6
+.if ROM_VERSION = 3
+    stz SourceSignificand + 8
+.endif
     lda [SourceAddress],y
     bpl PositiveInteger
     tyx
@@ -354,7 +357,15 @@
     cpx #FORMAT_LONG * 2
     bcc DoubleOrSingle
     cpx #(FORMAT_COMP + 1) * 2
+.if ROM_VERSION = 3
+    bcc IntegerFormat
+    brl PutExponent
+
+    ;; It is: negates the number when its sign is set.
+    IntegerFormat:
+.else
     bcs PutExponent
+.endif
     ldy a:FormatTops,x
     ldx ResultSign
     beq PutInteger
@@ -373,7 +384,12 @@
 
     ;; Puts the integer in its place.
     PutInteger:
+.if ROM_VERSION = 3
+    bne Special
+    brl PutWord
+.else
     beq PutWord
+.endif
 
     ;; The result is a zero, an infinity or a NaN.
     Special:
@@ -397,8 +413,24 @@
     cpx #(FORMAT_COMP + 1) * 2
     bcs PackNumber
 
-    ; An integer format has no infinity and no NaN: it gets the least integer.
+    ; An integer format has no infinity and no NaN: it gets the least integer, which is the NaN of a comp.
+.if ROM_VERSION = 3
+    cpx #FORMAT_COMP * 2
+    bne NoValue
+
+    ; A comp has a NaN: this is not invalid for one.
+    iny
+    bmi HaveNan
+
+    ;; The value does not fit.
+    NoValue:
+.endif
     jsr MakeSpecial::Invalid
+.if ROM_VERSION = 3
+
+    ;; Has the NaN of a comp.
+    HaveNan:
+.endif
     ldy a:FormatTops,x
     stz ResultLast
     ldx ResultLast

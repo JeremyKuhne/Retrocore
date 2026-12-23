@@ -324,6 +324,9 @@
     sty SourceIndex
     ldy LastTarget
     sty TargetIndex
+.if ROM_VERSION = 3
+    ldx PixelShift
+.endif
 
     ;; Looks at the mask of a word.
     NextWord:
@@ -335,7 +338,11 @@
     and (TargetLine),y
     sta KeptBits
     lda SourceBits
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ShiftWordBy
+.else
     jsl FIRMWARE_BANK + ShiftWord
+.endif
     sta CarriedBits
     ldy SourceIndex
     lda [SourceLine],y
@@ -343,7 +350,11 @@
     dey
     dey
     sty SourceIndex
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ShiftCarryBy
+.else
     jsl FIRMWARE_BANK + ShiftCarry
+.endif
     ora CarriedBits
     bvc HaveMasked
     eor #$FFFF
@@ -359,7 +370,11 @@
     ;; All the bits of the word may change.
     Whole:
     lda SourceBits
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ShiftWordBy
+.else
     jsl FIRMWARE_BANK + ShiftWord
+.endif
     sta CarriedBits
     ldy SourceIndex
     lda [SourceLine],y
@@ -367,7 +382,11 @@
     dey
     dey
     sty SourceIndex
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ShiftCarryBy
+.else
     jsl FIRMWARE_BANK + ShiftCarry
+.endif
     ora CarriedBits
     bvc HaveWhole
     eor #$FFFF
@@ -409,7 +428,11 @@
     beq Whole
     sta MaskBits
     lda SourceBits
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ShiftWordBy
+.else
     jsl FIRMWARE_BANK + ShiftWord
+.endif
     sta CarriedBits
     ldy SourceIndex
     lda [SourceLine],y
@@ -417,7 +440,11 @@
     dey
     dey
     sty SourceIndex
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ShiftCarryBy
+.else
     jsl FIRMWARE_BANK + ShiftCarry
+.endif
     ora CarriedBits
     bvc HaveMasked
     eor #$FFFF
@@ -433,7 +460,11 @@
     ;; All the bits of the word may change.
     Whole:
     lda SourceBits
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ShiftWordBy
+.else
     jsl FIRMWARE_BANK + ShiftWord
+.endif
     sta CarriedBits
     ldy SourceIndex
     lda [SourceLine],y
@@ -441,7 +472,11 @@
     dey
     dey
     sty SourceIndex
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ShiftCarryBy
+.else
     jsl FIRMWARE_BANK + ShiftCarry
+.endif
     ora CarriedBits
     bvc HaveWhole
     eor #$FFFF
@@ -484,7 +519,11 @@
     beq Whole
     sta MaskBits
     lda SourceBits
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ShiftWordBy
+.else
     jsl FIRMWARE_BANK + ShiftWord
+.endif
     sta CarriedBits
     ldy SourceIndex
     lda [SourceLine],y
@@ -492,7 +531,11 @@
     dey
     dey
     sty SourceIndex
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ShiftCarryBy
+.else
     jsl FIRMWARE_BANK + ShiftCarry
+.endif
     ora CarriedBits
     bvc HaveMasked
     eor #$FFFF
@@ -508,7 +551,11 @@
     ;; All the bits of the word may change.
     Whole:
     lda SourceBits
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ShiftWordBy
+.else
     jsl FIRMWARE_BANK + ShiftWord
+.endif
     sta CarriedBits
     ldy SourceIndex
     lda [SourceLine],y
@@ -516,7 +563,11 @@
     dey
     dey
     sty SourceIndex
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ShiftCarryBy
+.else
     jsl FIRMWARE_BANK + ShiftCarry
+.endif
     ora CarriedBits
     bvc HaveWhole
     eor #$FFFF
@@ -559,7 +610,11 @@
     beq Whole
     sta MaskBits
     lda SourceBits
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ShiftWordBy
+.else
     jsl FIRMWARE_BANK + ShiftWord
+.endif
     sta CarriedBits
     ldy SourceIndex
     lda [SourceLine],y
@@ -567,7 +622,11 @@
     dey
     dey
     sty SourceIndex
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ShiftCarryBy
+.else
     jsl FIRMWARE_BANK + ShiftCarry
+.endif
     ora CarriedBits
     bvc HaveMasked
     eor #$FFFF
@@ -584,7 +643,11 @@
     ;; All the bits of the word may change.
     Whole:
     lda SourceBits
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ShiftWordBy
+.else
     jsl FIRMWARE_BANK + ShiftWord
+.endif
     sta CarriedBits
     ldy SourceIndex
     lda [SourceLine],y
@@ -592,7 +655,11 @@
     dey
     dey
     sty SourceIndex
+.if ROM_VERSION = 3
+    jsl FIRMWARE_BANK + ShiftCarryBy
+.else
     jsl FIRMWARE_BANK + ShiftCarry
+.endif
     ora CarriedBits
     bvc HaveWhole
     eor #$FFFF

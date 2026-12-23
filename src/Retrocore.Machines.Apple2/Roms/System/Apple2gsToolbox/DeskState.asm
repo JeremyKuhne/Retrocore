@@ -8,6 +8,11 @@
 ;; always 0 here. The room for the second one is not all free.
 ;; Out: A = 0, carry = clear, B = 0, D = 0
 .proc SaveAll
+.if ROM_VERSION = 3
+    ; No mouse has been found yet, so <PutMouseBack> does nothing if the menu ends early.
+    lda #0
+    sta KeptMouseMode
+.endif
     sep #%00110000
     .a8
     .i8
@@ -236,7 +241,11 @@
     plb
     plb
     cli
+.if ROM_VERSION = 3
+    jml FIRMWARE_BANK + Return0
+.else
     jmp Return0
+.endif
 
     ;; <KeptCopy> cannot be negative.
     BadCopy:
@@ -649,8 +658,14 @@
     rep #%00110000
     .a16
     .i16
+.if ROM_VERSION = 3
+    jml FIRMWARE_BANK + Return0
+.else
     jmp Return0
+.endif
 .endproc
+
+.if ROM_VERSION != 3
 
 ;; SystemEvent: takes the event for the desk accessories from the Event Manager, and shows their menu, which reads its
 ;; keys as events then. The caller's result says whether the event was that.
@@ -734,3 +749,5 @@ ControlPanelName:
 ;; "Quit".
 QuitName:
     .byte $D1, $F5, $E9, $F4, 0
+
+.endif

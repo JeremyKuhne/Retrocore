@@ -1,17 +1,30 @@
 # The Apple IIgs's Toolbox in bank $FE: conversion log
 
-`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsToolbox.asm` and its folder: all of ROM 01's bank `$FE`. It has the
-Tool Locator, QuickDraw II, the Desk Manager, the Event Manager and the Miscellaneous, Integer Math, SANE and Text tool
-sets. The Memory Manager, the sound tools and the Apple Desktop Bus tools are in bank `$FF`. It is written by the SDK
-from the ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump
-when it is there. `Apple2gsToolboxTests` calls functions of each set on the three ROMs.
+`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsToolbox.asm` and its folder: all of bank `$FE` of ROMs 01 and 03. It
+has the Tool Locator, QuickDraw II, the Desk Manager, the Event Manager and the Miscellaneous, Integer Math and Text tool
+sets, and in ROM 01 SANE. ROM 03 has more of the Toolbox in other banks, each part with a source of its own. The
+Scheduler is in bank `$FF` in ROM 01, in `Apple2gsFunctions.asm`.
+
+| Source | What it has | Bank | Addresses |
+| --- | --- | --- | --- |
+| `Apple2gsSane.asm` | SANE | `$FC` | `$1AE7`-`$4764` |
+| `Apple2gsScheduler.asm` | The Scheduler, the system font and the patch for an old GS/OS | `$FC` | `$DBDF`-`$E700` |
+| `Apple2gsToolCalls.asm` | QuickDraw II's function table and calls of the Miscellaneous Tools | `$FC` | `$FAEB`-`$FF81` |
+| `Apple2gsToolLocator.asm` | The Tool Locator's newer calls and the ROM's resources | `$FD` | `$BFB5`-`$D8EF` |
+
+The Memory Manager, the sound tools and the Apple Desktop Bus tools have sources of their own, and so have the tool sets
+that only ROM 03 has ([Apple2gsToolSets.md](Apple2gsToolSets.md)). All are written by the SDK from the ROMs' bytes; no
+Apple listing of them is known. `Apple2gsSourceTests` and `Apple2gsToolSetSourceTests` check them by SHA-256, and against
+the dumps when they are there. `Apple2gsToolboxTests` calls functions of each set on the three ROMs.
 
 Documents: the *Apple IIgs Toolbox Reference*, volumes 1 to 3, called the guide here, for the functions, their
 parameters, errors and records; the *Apple Numerics Manual*, second edition (1988), for SANE.
 
 ## Decisions
 
-- N1. ROM 01 only, as `Apple2gsAdb.asm`. The root refuses the other ROMs, which have other revisions of the code.
+- N1. `ROM_VERSION` chooses between ROM 01, the default, and ROM 03. Where the two differ in a few instructions, a file
+  has both. A part that only ROM 03 has, or that it has written anew, is a file with `Rom03` in its name, or one for the
+  fast fonts. The root refuses ROM 00, which has another revision of the code.
 - N2. A function has the guide's name. Other routines have Retrocore's.
 - N3. A function's parameters are constants of its procedure, as their offsets on the stack or in the direct page that
   it makes of its stack frame. In QuickDraw II, which has a direct page of its own, an operand adds the bytes that the
@@ -22,7 +35,8 @@ parameters, errors and records; the *Apple Numerics Manual*, second edition (198
 ## Found in the code
 
 The ROMs in brackets are those seen to do it when the call was run, most of them in `Apple2gsToolboxTests`, and the
-others do what the documents say. The rest is from reading ROM 01's code.
+others do what the documents say. The rest is from reading ROM 01's code, and what ROM 03 does otherwise is under
+[ROM 03](#rom-03).
 
 The Tool Locator:
 
@@ -113,7 +127,7 @@ QuickDraw II:
   divide by the source's size without a check, and an empty source stretches by the size of the target (all).
 - The calls for pictures do nothing: their vectors wait for tool set 18, the auxiliary part of QuickDraw II.
 - Function `$93` moves the cursor. The guide does not have it.
-- The rotation that `SetArcRot` sets is not used.
+- The rotation that `SetArcRot` sets is not used. In ROM 03 its bit 15 is for patterns of 16 pixels a line.
 - An arc with a negative angle gets the angle's size less its start in place of the size.
 - `FrameRgn` with a region open adds the points of another region, one that an earlier call left.
 - `InsetRgn` with a negative distance gives the wrong end to two spans of a line that meet.
@@ -124,6 +138,45 @@ QuickDraw II:
   high word to test its sign and does not shift it back, and the test of the low word in its negation is the wrong way
   about.
 - The error paths `SizeRegionC`, and those at `$60DA` in `InsetRgn` and at `$6330` in `MapRgn`, are never reached.
+
+### ROM 03
+
+It corrects these of ROM 01's mistakes:
+
+- `OpenRgn` with a region open gives `$0430`. `RectInRgn` tests its handle. An error in the region of a polygon or of two
+  regions together comes back, and a polygon without points gives no error.
+- `InsetRgn` gives the right end to spans that meet, and an arc with a negative angle has the right size.
+- `Long2Dec` tests the whole quotient, and SANE's NaN codes are the manual's 20 and 21.
+- `SysFailMgr` tests both words of the message's address. `TickCount` no longer writes to the caller's direct page.
+- `WriteCString` takes an empty string without an error, and `InitTextDev` and `CtlTextDev` come back.
+
+It has mistakes of its own, and some that the text above does not have:
+
+- The table of IDs starts empty, but its count says where the last one is. So `GetNewID` puts the first ID in the word
+  past the table, and the second has the same number and takes its place (tested).
+- `LoadOneTool` and `LoadTools` compare the error, not the tool set's number, with 17, the System Loader's, before they
+  load a set. `ResetTools` compares a set's number with a word from another place than the table's count.
+- `StartUpTools` takes 1 from the word that starts a byte below the count of its pages, where the count is meant.
+- `FramePoly` has lost its return, so it goes on and paints the polygon too.
+- `PtInRgn` gives `$FFFF` for true, where ROM 01 gives 1.
+- `SetFont` lacks the branch to its code for a fast font. In the fast fonts, the tests for characters of one width never
+  apply, the ways to draw characters three words wide or more are never reached, `ClipText` writes to `$FF3000`, which
+  is ROM, and a character without a width at the start of a byte would crash.
+- `DeskBootInit` without memory stops the machine with the error `$0512`.
+- `RemoveNDA` does not go on to the next place as it moves the entries behind the one that it removes, so with two or
+  more of them the first comes twice and the last is lost. When the accessory is not in
+  the list, the list stays locked, as it does after `GetNumNDAs`, `AddToRunQ` and `RemoveFromRunQ`.
+- `SetMouse` puts its error `$1D01` in A, where its end takes X, so the program gets 3. `ServeMouse` loses the carry.
+- A plain line of 82 words or more, with the modes copy and exclusive OR, has a word too many for each 80 that it draws
+  in one go: first all of its last one, and in a line of 161 or more also words past the end.
+- The fast fonts draw to a wrong address past the first 64 KB of an image, as the technical notes say.
+- `TickCount` with a journal gives it an address for the count that is two bytes too low.
+- `HomeMouse` exchanges the bytes of each limit, so that a limit of 1 moves the mouse to 256.
+- `CallDriver` writes to `$FF0010`, which is ROM, and loses the driver's error.
+- `TLMountVolume` without memory for the image under it closes its port and frees its block twice.
+- `RestoreTextState` writes to `$C01E`, which can only be read. This only clears the keyboard's strobe.
+- The ROM has texts that nothing uses: `Z_` in the text screen of `TLTextMountVolume`, and `Other` and a second `Size:`
+  among its resources.
 
 ## Not checked
 

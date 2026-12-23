@@ -616,10 +616,10 @@ TableHandle = $34
 ;; The pointer to it: a word for each value from 0 on.
 TablePointer = $38
 
-;; The handle of the block for <GetFontLore>.
+;; The handle of the block for <Apple2gsToolbox:GetFontLore>.
 LoreHandle = $3C
 
-;; The pointer to what <GetFontLore> stored.
+;; The pointer to what <Apple2gsToolbox:GetFontLore> stored.
 FontLore = $40
 
 ;; A value for a short time.
@@ -813,8 +813,8 @@ CountTimes8 = $AE
 ;; Sixteen times that number.
 CountTimes16 = $B0
 
-;; What <GetROMFont> stores: the family, the style, the size, the handle, the pointer to the name and the most pixels
-;; that a character may reach.
+;; What <Apple2gsToolbox:GetROMFont> stores: the family, the style, the size, the handle, the pointer to the name and
+;; the most pixels that a character may reach.
 RomFont = $B2
 
 ;; The pointer to the name of the folder's entry, with its length.
@@ -1081,40 +1081,40 @@ TOOL_GET_ROM_RESOURCE = $3503
 ;; The number of the Toolbox's call ReleaseROMResource.
 TOOL_RELEASE_ROM_RESOURCE = $3603
 
-;; The number of the Toolbox's call <GetMasterSCB>.
+;; The number of the Toolbox's call <Apple2gsToolbox:GetMasterSCB>.
 TOOL_GET_MASTER_SCB = $1704
 
-;; The number of the Toolbox's call <SetPort>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetPort>.
 TOOL_SET_PORT = $1B04
 
-;; The number of the Toolbox's call <GetPort>.
+;; The number of the Toolbox's call <Apple2gsToolbox:GetPort>.
 TOOL_GET_PORT = $1C04
 
-;; The number of the Toolbox's call <EmptyRgn>.
+;; The number of the Toolbox's call <Apple2gsToolbox:EmptyRgn>.
 TOOL_EMPTY_RGN = $7804
 
-;; The number of the Toolbox's call <SetFont>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetFont>.
 TOOL_SET_FONT = $9404
 
-;; The number of the Toolbox's call <SetTextFace>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetTextFace>.
 TOOL_SET_TEXT_FACE = $9A04
 
-;; The number of the Toolbox's call <SetSysFont>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetSysFont>.
 TOOL_SET_SYS_FONT = $B204
 
-;; The number of the Toolbox's call <SetFontID>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetFontID>.
 TOOL_SET_FONT_ID = $D004
 
-;; The number of the Toolbox's call <SetTextSize>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetTextSize>.
 TOOL_SET_TEXT_SIZE = $D204
 
-;; The number of the Toolbox's call <InflateTextBuffer>.
+;; The number of the Toolbox's call <Apple2gsToolbox:InflateTextBuffer>.
 TOOL_INFLATE_TEXT_BUFFER = $D704
 
-;; The number of the Toolbox's call <GetROMFont>.
+;; The number of the Toolbox's call <Apple2gsToolbox:GetROMFont>.
 TOOL_GET_ROM_FONT = $D804
 
-;; The number of the Toolbox's call <GetFontLore>.
+;; The number of the Toolbox's call <Apple2gsToolbox:GetFontLore>.
 TOOL_GET_FONT_LORE = $D904
 
 ;; The number of the Toolbox's call <Multiply>.

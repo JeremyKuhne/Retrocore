@@ -231,7 +231,8 @@
     jml FIRMWARE_BANK + Return8::PullPageWithError
 .endproc
 
-;; WriteCString: writes a string that a 0 ends. With an empty one it has the bug of <WriteString>.
+;; WriteCString: writes a string that a 0 ends. In ROM 01, with an empty one it has the bug of
+;; <WriteString>.
 ;; Out: A = 0 or the error, carry = set for an error
 ;; Entry:
 ;;   ErrWriteCString = writes to the error output
@@ -251,6 +252,9 @@
     phd
     tsc
     tcd
+.if ROM_VERSION = 3
+    ldx #0
+.endif
     ldy #0
 
     ;; Writes the next character.
@@ -307,7 +311,7 @@
 ;;
 ;; A bug of Apple's: the shift of the driver's flags changes the carry, which is always clear then. So an error of the
 ;; driver is lost.
-;; Out: A = the character, X = the low byte of the driver's error, carry = clear
+;; Out: A = the character, X = the low byte of <CallDriver>'s error, carry = clear
 .proc GetCharacter
     ldy #TEXT_INPUT
     pea 0

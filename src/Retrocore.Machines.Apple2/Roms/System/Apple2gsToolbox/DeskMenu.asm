@@ -1,6 +1,14 @@
 ; retrocore: style=strict
 ;; The Desk Manager's menu of the classic desk accessories ($B4E4-$BAA5).
 
+.if ROM_VERSION = 3
+
+.include "DeskAccessoriesRom03.asm"
+.include "DeskMenuRom03.asm"
+.include "NewAccessoriesRom03.asm"
+
+.else
+
 ;; ChooseCDA: shows the menu, and runs the accessories that the user picks until Quit. Only the Desk Manager calls it.
 ;; The items are the Control Panel, the accessories of the list, and Quit.
 ;; Out: A = 0, carry = clear
@@ -897,3 +905,5 @@ AlternateDisplayRecord:
     sta 9,s
     jmp Return0
 .endproc
+
+.endif

@@ -2,62 +2,13 @@
 ;; The Event Manager, tool set 6: its tables, its start and its end ($BAA6-$BECF). The functions get the address of
 ;; the set's direct page in A, and 0 when it has not started.
 
-;; The bits of <MouseState> for buttons 0 and 1.
-ButtonBits:
-    .word MOUSE_BUTTON_0_DOWN, MOUSE_BUTTON_1_DOWN
-
-;; The bit of an event mask for each kind of event.
-EventBits:
-    .word $0001, $0002, $0004, $0008, $0010, $0020, $0040, $0080, $0100, $0200, $0400, $0800, $1000, $2000, $4000, $8000
-
-;; The modifier flags of an event for each bit of <KeyModifiers> from bit 0 up: Shift, Control, Caps Lock, a repeated
-;; key, the keypad, a change of these, Option and Apple. The repeat and the change have none.
-ModifierBits:
-    .word $0200, $1000, $0400, 0, $2000, 0, $0800, $0100
-
-;; The ticks between two clicks for each of the Control Panel's settings.
-DoubleClickTimes:
-    .dword 50, 40, 30, 20, 10
-
-;; The ticks between two blinks of the caret for each of the Control Panel's settings. The first does not blink.
-CaretTimes:
-    .dword 0, 60, 30, 15, 10
-
-;; The mode of the ADB microcontroller that <EMStartUp> sets, for a keyboard buffer.
-BufferingMode:
-    .byte $10
-
-;; The functions of the Event Manager: the count of entries with this one, and each function's address less one.
-EventFunctions:
-    .dword (EventFunctionsEnd - EventFunctions) / 4
-    .dword FIRMWARE_BANK + EMBootInit - 1
-    .dword FIRMWARE_BANK + EMStartUp - 1
-    .dword FIRMWARE_BANK + EMShutDown - 1
-    .dword FIRMWARE_BANK + EMVersion - 1
-    .dword FIRMWARE_BANK + EMReset - 1
-    .dword FIRMWARE_BANK + EMStatus - 1
-    .dword FIRMWARE_BANK + Return0 - 1
-    .dword FIRMWARE_BANK + Return0 - 1
-    .dword FIRMWARE_BANK + DoWindows - 1
-    .dword FIRMWARE_BANK + GetNextEvent - 1
-    .dword FIRMWARE_BANK + EventAvail - 1
-    .dword FIRMWARE_BANK + GetMouse - 1
-    .dword FIRMWARE_BANK + Button - 1
-    .dword FIRMWARE_BANK + StillDown - 1
-    .dword FIRMWARE_BANK + WaitMouseUp - 1
-    .dword FIRMWARE_BANK + TickCount - 1
-    .dword FIRMWARE_BANK + GetDblTime - 1
-    .dword FIRMWARE_BANK + GetCaretTime - 1
-    .dword FIRMWARE_BANK + SetSwitch - 1
-    .dword FIRMWARE_BANK + PostEvent - 1
-    .dword FIRMWARE_BANK + FlushEvents - 1
-    .dword FIRMWARE_BANK + GetOSEvent - 1
-    .dword FIRMWARE_BANK + OSEventAvail - 1
-    .dword FIRMWARE_BANK + SetEventMask - 1
-    .dword FIRMWARE_BANK + FakeMouse - 1
-
-;; The byte after <EventFunctions>.
-EventFunctionsEnd:
+.if ROM_VERSION = 3
+.include "EventFunctions.asm"
+.include "EventTables.asm"
+.else
+.include "EventTables.asm"
+.include "EventFunctions.asm"
+.endif
 
 ;; EMBootInit: does nothing.
 ;; Out: A = 0, carry = clear
@@ -66,7 +17,7 @@ EventFunctionsEnd:
 .endproc
 
 ;; EMStartUp: starts the Event Manager for a program, with its handlers for the interrupts of the mouse and the
-;; keyboard. A mouse that gives no interrupts has a heartbeat task.
+;; keyboard. In ROM 01 a mouse that gives no interrupts has a heartbeat task.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc EMStartUp
     cmp #0
@@ -258,11 +209,15 @@ EventFunctionsEnd:
     lda MouseSlot - 1
     bmi FindMouse
 
+.if ROM_VERSION = 3
+    lda ToolMouseMode
+.else
     ; The word's high byte is the slot.
     xba
     and #$FF
     tax
     lda l:MouseMode,x
+.endif
     and #MOUSE_MODES
     sta OldMouseMode
 
@@ -274,6 +229,7 @@ EventFunctionsEnd:
     bcs SetLimits
     inc HaveMouse
 
+.if ROM_VERSION != 3
     ; The built-in mouse in slot 4 has interrupts.
     lda MouseSlot
     and #$FF
@@ -288,11 +244,13 @@ EventFunctionsEnd:
     .i16
     and #SLOT_4_CARD
     bne PollMouse
+.endif
     pea MOUSE_ON_WITH_INTERRUPTS
     ldx #TOOL_SET_MOUSE
     jsl ToolDispatcher
     bra SetLimits
 
+.if ROM_VERSION != 3
     ;; The mouse is on a card, or in another slot: a heartbeat task reads it.
     PollMouse:
     pea MOUSE_ON
@@ -318,6 +276,7 @@ EventFunctionsEnd:
     pea MouseHeartBeat & $FFFF
     ldx #TOOL_SET_HEART_BEAT
     jsl ToolDispatcher
+.endif
 
     ;; Sets the limits of the mouse and of an absolute device.
     SetLimits:
@@ -358,7 +317,11 @@ EventFunctionsEnd:
     pha
     pha
     pha
+.if ROM_VERSION = 3
+    ldx #TOOL_READ_MOUSE2
+.else
     ldx #TOOL_READ_MOUSE
+.endif
     jsl ToolDispatcher
     pla
     sta MouseState
@@ -383,6 +346,9 @@ EventFunctionsEnd:
     pha
     ldx #TOOL_SET_WAP
     jsl ToolDispatcher
+.if ROM_VERSION = 3
+    jsr StartKeyTranslation
+.endif
     cli
     jmp Return14::PullPage
 .endproc
@@ -396,7 +362,7 @@ EventFunctionsEnd:
     ldx #ERROR_EVENTS_NOT_STARTED
     jmp Return0::PullPageWithError
 
-    ;; Takes <MouseTask> out of the heartbeat, if it is there.
+    ;; Takes <MouseTask> out of the heartbeat, if it is there. ROM 03 never puts it there.
     Stop:
     sei
     pea MouseHeartBeat >> 16
@@ -475,6 +441,27 @@ EventFunctionsEnd:
     pha
     ldx #TOOL_DISPOSE_HANDLE
     jsl ToolDispatcher
+.if ROM_VERSION = 3
+    ; Releases the keystroke translation table.
+    pha
+    lda #SETTING_KEY_TABLE
+    pha
+    ldx #TOOL_READ_B_PARAM
+    jsl ToolDispatcher
+    pla
+    beq DropWorkArea
+    and #$00FF
+    ora #KEY_TABLE_ID
+    tax
+    pea KEY_TABLE_TYPE
+    pea KEY_TABLE_ID_HIGH
+    phx
+    ldx #TOOL_RELEASE_ROM_RESOURCE
+    jsl ToolDispatcher
+
+    ;; The tool set has no work area any more.
+    DropWorkArea:
+.endif
     pea 0
     pea EVENT_MANAGER
     pea 0
@@ -488,7 +475,7 @@ EventFunctionsEnd:
     jmp Return0::PullPage
 .endproc
 
-;; EMVersion: puts the version in the caller's result: 2.0.
+;; EMVersion: puts the version in the caller's result: 2.0 in ROM 01, and 3.0 in ROM 03.
 ;; Out: A = 0, carry = clear
 .proc EMVersion
     lda #EVENT_VERSION

@@ -2,48 +2,76 @@
 ;; The Miscellaneous Tools' calls for the vectors and the heartbeat, a list of tasks that run at vertical blanking
 ;; ($967C-$98F9).
 
-;; SetVector: sets one of the vectors in bank $E1, a jump each.
+;; SetVector: sets one of the vectors in bank $E1, a jump each. ROM 03 does not look whether there is such a vector.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc SetVector
     lda 11,s
     and #$FF
+.if ROM_VERSION != 3
     cmp #VECTOR_COUNT
     bcs Failed
+.endif
     asl a
     asl a
     tax
+.if ROM_VERSION = 3
+    php
+    sei
+    lda 7,s
+.else
     lda 6,s
+.endif
     and #$FF00
     ora #JML_OPCODE
     sta ToolDispatcher,x
+.if ROM_VERSION = 3
+    lda 9,s
+    sta ToolDispatcher + 2,x
+    plp
+.else
     lda 8,s
     sta ToolDispatcher + 2,x
+.endif
     jmp Return6
 
-    ;; There is no such vector.
+    ;; There is no such vector. Nothing comes here in ROM 03.
     Failed:
     ldx #ERROR_BAD_PARAMETER
     jmp Return6::WithError
 .endproc
 
-;; GetVector: gives the address in one of the vectors in bank $E1.
+;; GetVector: gives the address in one of the vectors in bank $E1. ROM 03 does not look whether there is such a vector.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc GetVector
     lda 7,s
     and #$FF
+.if ROM_VERSION != 3
     cmp #VECTOR_COUNT
     bcs Failed
+.endif
     asl a
     asl a
     tax
+.if ROM_VERSION = 3
+    php
+    sei
+    lda ToolDispatcher + 1,x
+    sta 10,s
+.else
     lda ToolDispatcher + 1,x
     sta 9,s
+.endif
     lda ToolDispatcher + 3,x
     and #$FF
+.if ROM_VERSION = 3
+    sta 12,s
+    plp
+.else
     sta 11,s
+.endif
     jmp Return2
 
-    ;; There is no such vector.
+    ;; There is no such vector. Nothing comes here in ROM 03.
     Failed:
     ldx #ERROR_BAD_PARAMETER
     jmp Return2::WithError
@@ -315,6 +343,9 @@
 
     ;; Ends with no error.
     Finish:
+.if ROM_VERSION = 3
+    jsr StopBlanking
+.endif
     plb
     plp
     jmp Return4::PullPage
@@ -346,8 +377,48 @@
     lda #0
     sta HeartBeatTasks
     sta HeartBeatTasks + 2
+.if ROM_VERSION = 3
+    jsr StopBlanking
+.endif
     jmp Return0
 .endproc
+
+.if ROM_VERSION = 3
+;; Turns the interrupt of vertical blanking off, when the heartbeat's list is empty, <HeartBeatInterrupt> is still the
+;; interrupt's handler, and the mouse's mode doesn't ask for it.
+.proc StopBlanking
+    lda HeartBeatTasks
+    ora HeartBeatTasks + 2
+    bne Finish
+    lda VerticalBlankVector + 1
+    cmp #HeartBeatInterrupt & $FFFF
+    bne Finish
+    lda VerticalBlankVector + 2
+    cmp #(FIRMWARE_BANK + HeartBeatInterrupt) >> 8
+    bne Finish
+    pha
+    pha
+    pha
+    ldx #TOOL_READ_MOUSE
+    jsl ToolDispatcher
+    pla
+    plx
+    plx
+    bcs TurnOff
+    and #MOUSE_MODE_VERTICAL_BLANK
+    bne Finish
+
+    ;; Turns it off.
+    TurnOff:
+    pea SOURCE_VERTICAL_BLANK_OFF
+    ldx #TOOL_INT_SOURCE
+    jsl ToolDispatcher
+
+    ;; Returns.
+    Finish:
+    rts
+.endproc
+.endif
 
 ;; Handles vertical blanking for the heartbeat: counts a tick, and takes 1 off the count of each task whose count is
 ;; not 0 yet. A task whose count gets to 0 runs, and sets its count again if it wants to go on.
@@ -355,6 +426,10 @@
 .proc HeartBeatInterrupt
     .a8
     .i8
+.if ROM_VERSION = 3
+    ; Clears the interrupt first.
+    sta l:MegaInterruptsOff
+.endif
     rep #%00110000
     .a16
     .i16
@@ -384,6 +459,12 @@
     ;; X and B have a task of the list.
     NextTask:
     .a16
+.if ROM_VERSION = 3
+    ; A MIDI program polls while the tasks run.
+    phx
+    jsl MidiPollVector
+    plx
+.endif
     lda a:HEARTBEAT_SIGNATURE_PLACE,x
     cmp #HEARTBEAT_SIGNATURE
     beq CountDown
@@ -445,6 +526,16 @@
 
     ;; The list has ended.
     LeaveList:
+.if ROM_VERSION = 3
+    jsl MidiPollVector
+    plb
+
+    ;; Ends. The interrupt is cleared already.
+    Finish:
+    sep #%00110000
+    .a8
+    .i8
+.else
     plb
 
     ;; Clears the interrupt.
@@ -453,6 +544,7 @@
     .a8
     .i8
     sta l:MegaInterruptsOff
+.endif
     clc
     rtl
 .endproc

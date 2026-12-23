@@ -37,17 +37,42 @@
     ; The message has the key, and the modifiers in its high word.
     phy
     phx
+.if ROM_VERSION = 3
+    jsr TranslateKey
+    bcs DropKey
+.endif
     ldx #TOOL_POST_EVENT
     jsl ToolDispatcher
     pla
+.if ROM_VERSION = 3
+
+    ;; Ends.
+    Finish:
+.endif
     sep #%00110000
     .a8
     .i8
     clc
     rtl
+.if ROM_VERSION = 3
+
+    ;; A dead key gets no event yet.
+    DropKey:
+    .a16
+    .i16
+    pla
+    pla
+    pla
+    pla
+    bra Finish
+.endif
 .endproc
 .a16
 .i16
+
+.if ROM_VERSION = 3
+.include "KeyTranslationRom03.asm"
+.endif
 
 ;; Handles the mouse's interrupt: moves the cursor, and posts an event for a button that has changed.
 ;; Out: carry = clear
@@ -76,7 +101,11 @@
     pea 0
     pea 0
     pea 0
+.if ROM_VERSION = 3
+    ldx #TOOL_READ_MOUSE2
+.else
     ldx #TOOL_READ_MOUSE
+.endif
     jsl ToolDispatcher
 
     ;; Keeps the state.
@@ -260,7 +289,11 @@
     pea 0
     pea 0
     pea 0
+.if ROM_VERSION = 3
+    ldx #TOOL_READ_MOUSE2
+.else
     ldx #TOOL_READ_MOUSE
+.endif
     jsl ToolDispatcher
     ldy #0
     lda 1,s
@@ -332,3 +365,7 @@
 .endproc
 .a16
 .i16
+
+.if ROM_VERSION = 3
+.include "EventKeysRom03.asm"
+.endif

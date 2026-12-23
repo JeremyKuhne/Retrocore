@@ -368,14 +368,15 @@ What is missing:
 - **AppleTalk's source** (phase 9): `Apple2gsAppleTalk.asm` builds bank `$FF`'s `$1C00`-`$3DFF` of ROM 01 and bank
   `$FD`'s `$D8F0`-`$FFFF` of ROM 03 ([its log](../conversions/Apple2gsAppleTalk.md)); `Apple2gsAppleTalkTests` makes
   most of the calls on the three ROMs. ROM 01's bank `$FF` is complete with it.
-- **The Toolbox's source** (phase 9): `Apple2gsToolbox.asm` builds all of ROM 01's bank `$FE` ([its
-  log](../conversions/Apple2gsToolbox.md)); `Apple2gsToolboxTests` calls functions of each tool set on the three ROMs.
-  ROM 01's source is complete with it.
+- **The Toolbox's source** (phase 9): `Apple2gsToolbox.asm` builds all of bank `$FE` of ROMs 01 and 03 ([its
+  log](../conversions/Apple2gsToolbox.md)), and `Apple2gsSane.asm`, `Apple2gsScheduler.asm`, `Apple2gsToolCalls.asm`
+  and `Apple2gsToolLocator.asm` the parts of the Toolbox that ROM 03 has in banks
+  `$FC` and `$FD`; `Apple2gsToolboxTests` calls
+  functions of each tool set on the three ROMs. The source of ROMs 01 and 03 is complete with it.
 - **ROM 03's tool sets** (phase 9): `Apple2gsLineEdit.asm`, `Apple2gsDialogManager.asm`, `Apple2gsScrapManager.asm`,
   `Apple2gsFontManager.asm` and `Apple2gsListManager.asm` build their parts of ROM 03's bank `$FC`, and
   `Apple2gsWindowManager.asm`, `Apple2gsMenuManager.asm` and `Apple2gsControlManager.asm` theirs of bank `$FD` ([their
-  log](../conversions/Apple2gsToolSets.md)); `Apple2gsToolSetTests` starts and calls them on ROM 03. The rest of ROM 03
-  is ROM 01's code moved and changed: the Toolbox of bank `$FE` is to come.
+  log](../conversions/Apple2gsToolSets.md)); `Apple2gsToolSetTests` starts and calls them on ROM 03.
 
 Phases 2 to 7 are complete; `Apple2gsMouseFirmwareTests` calls the mouse firmware from AppleSoft and from machine code.
 Phase 8 is complete: Retrocore Memory names the firmware's memory in banks `$E0` and `$E1` (`Apple2gsRegions`, and the

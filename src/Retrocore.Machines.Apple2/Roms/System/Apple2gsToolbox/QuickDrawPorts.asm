@@ -62,6 +62,12 @@
 
     ;; Copies the fields after the regions.
     SetFields:
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #PORT_FAST
+    sta <PortKnown,x
+.endif
     ldy #PORT_SIZE - 2
 
     ;; Copies a word.
@@ -102,6 +108,18 @@
 
     ;; The clipping region is the largest, and the visible region is the image's rectangle, which is the port's too.
     SetRegions:
+.if ROM_VERSION = 3
+    ; With the screen's copy in bank $01, the image is there. The word is the upper two bytes of its address.
+    ldy #PORT_IMAGE + 1
+    lda ShadowRegister
+    and #SHADOW_NO_SUPER_HI_RES
+    bne NoShadow
+    lda #(SHADOWED_BANK << 8) | $20
+    sta [Port],y
+
+    ;; The image is where it was.
+    NoShadow:
+.endif
     pea FIRMWARE_BANK >> 16
     pea EverywhereRegion
     ldy #PORT_CLIP_REGION + 2
@@ -189,6 +207,12 @@
     NewPort = $09
 
     jsr StartCall
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #PORT_FAST
+    sta <PortKnown,x
+.endif
     lda NewPort,s
     sta Port
     lda NewPort + 1,s
@@ -218,6 +242,12 @@
     Record = $09
 
     jsr StartCall
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #PORT_FAST
+    sta <PortKnown,x
+.endif
     lda Record,s
     sta Work
     lda Record + 1,s
@@ -264,6 +294,12 @@
     Rectangle = $09
 
     jsr StartCall
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #PORT_FAST
+    sta <PortKnown,x
+.endif
     phb
     lda Rectangle + 1,s
     tax
@@ -327,6 +363,12 @@
     NewWidth = $0B
 
     jsr StartCall
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #PORT_FAST
+    sta <PortKnown,x
+.endif
     jsl CopyPortHeadVector
     lda NewHeight,s
     clc
@@ -350,6 +392,12 @@
     NewLeft = $0B
 
     jsr StartCall
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #PORT_FAST
+    sta <PortKnown,x
+.endif
     jsl CopyPortHeadVector
     lda PortBottom
     sec
@@ -382,6 +430,12 @@
     NewLeft = $0B
 
     jsr StartCall
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #PORT_FAST
+    sta <PortKnown,x
+.endif
     jsl CopyPortHeadVector
     lda NewTop,s
     sec
@@ -580,6 +634,16 @@
     lda [Port],y
     dec a
     sta [Port],y
+.if ROM_VERSION = 3
+    bpl StillShown
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #$FFFF - PORT_STATE_BITS
+    sta <PortKnown,x
+
+    ;; The pen draws still.
+    StillShown:
+.endif
     jmp ReturnBusy0::PullPage
 .endproc
 
@@ -653,6 +717,12 @@
     Record = $09
 
     jsr StartCall
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #PORT_FAST
+    sta <PortKnown,x
+.endif
     lda Record,s
     tax
     lda Record + 1,s
@@ -713,6 +783,12 @@
 ;; Out: A = 0, carry = clear
 .proc SetPenMask
     jsr StartCall
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #$FFFF - PORT_MASK_READY
+    sta <PortKnown,x
+.endif
     jsl FIRMWARE_BANK + ReadPenMask
     jsl FIRMWARE_BANK + StorePenMask
     jmp ReturnBusy4::PullPage
@@ -778,6 +854,16 @@
 ;; Fills <PatternWork> with a color.
 ;; In: X = the color, A = the mode of the image
 .proc FillPatternWork
+.if ROM_VERSION = 3
+    pha
+    phx
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #$FFFF - PORT_PATTERN_BITS
+    sta <PortKnown,x
+    plx
+    pla
+.endif
     jsr ColorToWord
     ldx #QUICKDRAW_PAGE_1
 
@@ -869,6 +955,12 @@ ColorWords320:
 ;; Out: A = 0, carry = clear
 .proc PenNormal
     jsr StartCall
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #PORT_FAST
+    sta <PortKnown,x
+.endif
     ldx #0
     ldy #PORT_PEN_SIZE
 
@@ -937,12 +1029,27 @@ ColorWords320:
 
     jsr StartCall
     lda NewFont,s
+.if ROM_VERSION = 3
+    cmp #SystemFontPointer & $FFFF
+    bne SetHandle
+    lda NewFont + 2,s
+    cmp #SystemFontPointer >> 16
+
+    ;; Sets the caller's font. A branch to <RomFont> is missing before this.
+    SetHandle:
+    lda NewFont,s
+.endif
     ldy #PORT_FONT
     sta [Port],y
     lda NewFont + 2,s
     iny
     iny
     sta [Port],y
+.if ROM_VERSION = 3
+
+    ;; Takes the font's ID away.
+    ClearId:
+.endif
     ldy #PORT_FONT_ID
     lda #0
     sta [Port],y
@@ -950,6 +1057,22 @@ ColorWords320:
     iny
     sta [Port],y
     jmp ReturnBusy4::PullPage
+.if ROM_VERSION = 3
+
+    ;; Takes the fast font for the ROM's, if there is one. Nothing comes here: it is a bug of Apple's.
+    RomFont:
+    ldx #QUICKDRAW_PAGE_2
+    lda <FastFontHandle,x
+    ora <FastFontHandle + 2,x
+    beq SetHandle
+    ldy #PORT_FONT
+    lda <FastFontHandle,x
+    sta [Port],y
+    ldy #PORT_FONT + 2
+    lda <FastFontHandle + 2,x
+    sta [Port],y
+    bra ClearId
+.endif
 .endproc
 
 ;; SetPenMode: sets the mode of the pen of the current port.
@@ -1001,7 +1124,7 @@ ColorWords320:
     bra SetArcRot::SetWord
 .endproc
 
-;; SetArcRot: sets the rotation of arcs, which this ROM does not use.
+;; SetArcRot: sets the rotation of arcs, which is not used. ROM 03 has the bit `WIDE_PATTERNS` in it.
 ;; Out: A = 0, carry = clear
 .proc SetArcRot
     ;; The value.
@@ -1055,8 +1178,18 @@ ColorWords320:
 ;; SetGrafProcs: sets the address of the program's own standard procedures.
 ;; Out: A = 0, carry = clear
 .proc SetGrafProcs
+.if ROM_VERSION = 3
+    jsr StartCall
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #$FFFF - PORT_STATE_BITS
+    sta <PortKnown,x
+    ldy #PORT_PROCEDURES
+    bra SetFontID::SetWithPort
+.else
     ldy #PORT_PROCEDURES
     bra SetFontID::SetLong
+.endif
 .endproc
 
 ;; SetUserField: sets the program's long.
@@ -1098,6 +1231,9 @@ ColorWords320:
     ;; Sets the long at Y of the port, and ends the call.
     SetLong:
     jsr StartCall
+
+    ;; Sets it when <StartCall> has been done.
+    SetWithPort:
     lda NewLong,s
     sta [Port],y
     lda NewLong + 2,s
@@ -1156,7 +1292,7 @@ ColorWords320:
     bra GetArcRot::GetWord
 .endproc
 
-;; GetArcRot: gives the rotation of arcs, which this ROM does not use.
+;; GetArcRot: gives the rotation of arcs, which is not used. ROM 03 has the bit `WIDE_PATTERNS` in it.
 ;; Out: A = 0, carry = clear
 .proc GetArcRot
     ;; The value.
@@ -1272,6 +1408,25 @@ ColorWords320:
 ;; Copies the port's image description and rectangle to the direct page, from <PortScb> to <PortRight>, through
 ;; <CopyPortHeadVector>.
 .proc CopyPortHead
+.if ROM_VERSION = 3
+    ; The port's bank is the data bank for it.
+    phb
+    pei (Port + 1)
+    plb
+    plb
+    ldy Port
+    .repeat PORT_HEAD_SIZE / 2, i
+    lda a:i * 2,y
+    sta PortScb + i * 2
+    .endrepeat
+    plb
+    phx
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    ora #PORT_HEAD_READY
+    sta <PortKnown,x
+    plx
+.else
     ldy #PORT_CLIP_REGION - 2
 
     ;; Copies a word.
@@ -1282,6 +1437,7 @@ ColorWords320:
     dey
     dey
     bpl NextWord
+.endif
     rtl
 .endproc
 
@@ -1306,6 +1462,12 @@ ColorWords320:
     ;; The address of the caller's pattern.
     Pattern = $0C
 
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #$FFFF - PORT_PATTERN_BITS
+    sta <PortKnown,x
+.endif
     lda Pattern,s
     sta Work
     lda Pattern + 1,s
@@ -1354,24 +1516,156 @@ ColorWords320:
 
 ;; Makes <PatternWork> the pen's pattern, shifted for the image's left edge, through <PreparePenPatternVector>.
 .proc PreparePenPattern
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    bpl Prepare
+    tay
+    and #PORT_PEN_READY
+    bne Ready
+    tya
+    ora #PORT_PEN_READY
+    and #$FFFF - PORT_BACK_READY - PORT_PATTERN_PLAIN - PORT_INVERSION_READY
+    sta <PortKnown,x
+
+    ;; Copies the pattern, and shifts it for the image's edge.
+    Prepare:
+    jsl CopyPenPatternVector
+
+    ; A line has 8 pixels, or 16.
+    ldy #PORT_ARC_ROTATION
+    lda [Port],y
+    and PortScb - 1
+    bpl Narrow
+    lda #15
+    bra Shift
+
+    ;; It has 8.
+    Narrow:
+    lda #7
+
+    ;; Shifts it.
+    Shift:
+    and BoundsLeft
+.else
     jsl CopyPenPatternVector
     lda BoundsLeft
     and #7
+.endif
     tay
     jsl ShiftPatternVector
+.if ROM_VERSION = 3
+
+    ;; It is ready.
+    Ready:
+.endif
     rtl
 .endproc
 
 ;; The same with the background's pattern, through <PrepareBackPatternVector>.
 .proc PrepareBackPattern
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    bpl Prepare
+    tay
+    and #PORT_BACK_READY
+    bne Ready
+    tya
+    ora #PORT_BACK_READY
+    and #$FFFF - PORT_PEN_READY - PORT_PATTERN_PLAIN - PORT_INVERSION_READY
+    sta <PortKnown,x
+
+    ;; Copies the pattern, and shifts it for the image's edge.
+    Prepare:
+    jsl CopyBackPatternVector
+
+    ; A line has 8 pixels, or 16.
+    ldy #PORT_ARC_ROTATION
+    lda [Port],y
+    and PortScb - 1
+    bpl Narrow
+    lda #15
+    bra Shift
+
+    ;; It has 8.
+    Narrow:
+    lda #7
+
+    ;; Shifts it.
+    Shift:
+    and BoundsLeft
+.else
     jsl CopyBackPatternVector
     lda BoundsLeft
     and #7
+.endif
     tay
     jsl ShiftPatternVector
+.if ROM_VERSION = 3
+
+    ;; It is ready.
+    Ready:
+.endif
     rtl
 .endproc
 
+.if ROM_VERSION = 3
+;; Copies the pen's pattern to <PatternWork>, through <CopyPenPatternVector>.
+;; <PORT_PATTERN_PLAIN> gets whether all its words are the same.
+.proc CopyPenPattern
+    ldx #QUICKDRAW_PAGE_1
+    ldy #PORT_PEN_PATTERN
+
+    ; The first word, to compare the others with.
+    lda [Port],y
+    pha
+    sta <PatternWork,x
+    bra GoOn
+
+    ;; Copies a word that should be the same.
+    NextSame:
+    lda [Port],y
+    cmp 1,s
+    bne Different
+    sta <PatternWork,x
+
+    ;; Goes on.
+    GoOn:
+    iny
+    iny
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 32
+    bcc NextSame
+    pla
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    ora #PORT_PATTERN_PLAIN
+    sta <PortKnown,x
+    rtl
+
+    ;; Copies a word.
+    NextWord:
+    lda [Port],y
+
+    ;; It is another word: the pattern isn't plain.
+    Different:
+    sta <PatternWork,x
+    iny
+    iny
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 32
+    bcc NextWord
+    pla
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #$FFFF - PORT_PATTERN_PLAIN
+    sta <PortKnown,x
+    rtl
+.endproc
+.else
 ;; Copies the pen's pattern to <PatternWork>, through <CopyPenPatternVector>.
 .proc CopyPenPattern
     ldx #QUICKDRAW_PAGE_1
@@ -1389,7 +1683,64 @@ ColorWords320:
     bcc NextWord
     rtl
 .endproc
+.endif
 
+.if ROM_VERSION = 3
+;; Copies the background's pattern to <PatternWork>, through <CopyBackPatternVector>.
+;; <PORT_PATTERN_PLAIN> gets whether all its words are the same.
+.proc CopyBackPattern
+    ldx #QUICKDRAW_PAGE_1
+    ldy #PORT_BACK_PATTERN
+
+    ; The first word, to compare the others with.
+    lda [Port],y
+    pha
+    sta <PatternWork,x
+    bra GoOn
+
+    ;; Copies a word that should be the same.
+    NextSame:
+    lda [Port],y
+    cmp 1,s
+    bne Different
+    sta <PatternWork,x
+
+    ;; Goes on.
+    GoOn:
+    iny
+    iny
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 32
+    bcc NextSame
+    pla
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    ora #PORT_PATTERN_PLAIN
+    sta <PortKnown,x
+    rtl
+
+    ;; Copies a word.
+    NextWord:
+    lda [Port],y
+
+    ;; It is another word: the pattern isn't plain.
+    Different:
+    sta <PatternWork,x
+    iny
+    iny
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 32
+    bcc NextWord
+    pla
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #$FFFF - PORT_PATTERN_PLAIN
+    sta <PortKnown,x
+    rtl
+.endproc
+.else
 ;; Copies the background's pattern to <PatternWork>, through <CopyBackPatternVector>.
 .proc CopyBackPattern
     ldx #QUICKDRAW_PAGE_1
@@ -1407,6 +1758,7 @@ ColorWords320:
     bcc NextWord
     rtl
 .endproc
+.endif
 
 ;; Copies <PatternWork> to the pen's pattern.
 .proc StorePenPattern
@@ -1444,6 +1796,92 @@ ColorWords320:
     rtl
 .endproc
 
+.if ROM_VERSION = 3
+;; Shifts each line of <PatternWork> to the left, around, through <ShiftPatternVector>. A pattern starts at the port's
+;; column 0, not at the image's edge.
+;; In: Y = the pixels
+;;
+;; With 640 pixels a line, a pattern whose lines have 8 pixels becomes one with 16 first.
+.proc ShiftPattern
+    phy
+    ldy #PORT_ARC_ROTATION
+    lda [Port],y
+    bmi HaveWork
+    bit PortScb - 1
+    bpl HaveWork
+
+    ; Doubles each word, from the last one down.
+    phd
+    tdc
+    clc
+    adc #QUICKDRAW_PAGE_1
+    tcd
+    lda <PatternWork + 14
+    sta <PatternWork + 28
+    sta <PatternWork + 30
+    lda <PatternWork + 12
+    sta <PatternWork + 24
+    sta <PatternWork + 26
+    lda <PatternWork + 10
+    sta <PatternWork + 20
+    sta <PatternWork + 22
+    lda <PatternWork + 8
+    sta <PatternWork + 16
+    sta <PatternWork + 18
+    lda <PatternWork + 6
+    sta <PatternWork + 12
+    sta <PatternWork + 14
+    lda <PatternWork + 4
+    sta <PatternWork + 8
+    sta <PatternWork + 10
+    lda <PatternWork + 2
+    sta <PatternWork + 4
+    sta <PatternWork + 6
+    lda <PatternWork
+    sta <PatternWork + 2
+    pld
+
+    ;; Shifts the lines, two words each.
+    HaveWork:
+    ply
+    tya
+    cmp #0
+    beq Done
+    asl a
+
+    ; A pixel has two bits with 640 pixels a line, and four with 320.
+    bit PortScb - 1
+    bmi HaveShift
+    asl a
+
+    ;; The count of bits is there.
+    HaveShift:
+    sta PixelShift
+    ldx #QUICKDRAW_PAGE_1
+
+    ;; Shifts a line.
+    NextLine:
+    lda <PatternWork + 2,x
+    tay
+    lda <PatternWork,x
+    phx
+    jsl RotateBitsVector
+    plx
+    sta <PatternWork,x
+    tya
+    sta <PatternWork + 2,x
+    inx
+    inx
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 32
+    bcc NextLine
+
+    ;; Returns.
+    Done:
+    rtl
+.endproc
+.else
 ;; Shifts each line of <PatternWork> to the left, around, through <ShiftPatternVector>. A pattern starts at the port's
 ;; column 0, not at the image's edge.
 ;; In: Y = the pixels
@@ -1500,15 +1938,35 @@ ColorWords320:
     bcc NextWide
     rtl
 .endproc
+.endif
 
 ;; Makes <MaskWork> the pen's mask with a pixel's bits for each bit, shifted for the image's left edge, through
 ;; <PreparePenMaskVector>.
 .proc PreparePenMask
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    bpl Prepare
+    tay
+    and #PORT_MASK_READY
+    bne Ready
+    tya
+    ora #PORT_MASK_READY
+    sta <PortKnown,x
+
+    ;; Copies the mask, and expands and shifts it.
+    Prepare:
+.endif
     jsl CopyPenMaskVector
     jsl ExpandPenMaskVector
     lda BoundsLeft
     and #7
     jsl ShiftPenMaskVector
+.if ROM_VERSION = 3
+
+    ;; It is ready.
+    Ready:
+.endif
     rtl
 .endproc
 
@@ -1686,6 +2144,89 @@ ColorWords320:
     rts
 .endproc
 
+.if ROM_VERSION = 3
+;; Shifts each line of <MaskWork> to the left, around, through <ShiftPenMaskVector>.
+;; In: A = the pixels
+;;
+;; With 640 pixels a line, the mask's lines of 8 pixels become 16 first, but not in a port with <WIDE_PATTERNS>.
+.proc ShiftPenMask
+    pha
+    ldy #PORT_ARC_ROTATION
+    lda [Port],y
+    bmi HaveWork
+    bit PortScb - 1
+    bpl HaveWork
+
+    ; Doubles each word, from the last one down.
+    phd
+    tdc
+    clc
+    adc #QUICKDRAW_PAGE_1
+    tcd
+    lda <MaskWork + 14
+    sta <MaskWork + 28
+    sta <MaskWork + 30
+    lda <MaskWork + 12
+    sta <MaskWork + 24
+    sta <MaskWork + 26
+    lda <MaskWork + 10
+    sta <MaskWork + 20
+    sta <MaskWork + 22
+    lda <MaskWork + 8
+    sta <MaskWork + 16
+    sta <MaskWork + 18
+    lda <MaskWork + 6
+    sta <MaskWork + 12
+    sta <MaskWork + 14
+    lda <MaskWork + 4
+    sta <MaskWork + 8
+    sta <MaskWork + 10
+    lda <MaskWork + 2
+    sta <MaskWork + 4
+    sta <MaskWork + 6
+    lda <MaskWork
+    sta <MaskWork + 2
+    pld
+
+    ;; Shifts the lines, two words each.
+    HaveWork:
+    pla
+    beq Done
+    asl a
+
+    ; A pixel has two bits with 640 pixels a line, and four with 320.
+    bit PortScb - 1
+    bmi HaveShift
+    asl a
+
+    ;; The count of bits is there.
+    HaveShift:
+    sta PixelShift
+    ldx #QUICKDRAW_PAGE_1
+
+    ;; Shifts a line.
+    NextLine:
+    lda <MaskWork + 2,x
+    tay
+    lda <MaskWork,x
+    phx
+    jsl RotateBitsVector
+    plx
+    sta <MaskWork,x
+    tya
+    sta <MaskWork + 2,x
+    inx
+    inx
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 32
+    bcc NextLine
+
+    ;; Returns.
+    Done:
+    rtl
+.endproc
+.else
 ;; Shifts each line of <MaskWork> to the left, around, through <ShiftPenMaskVector>.
 ;; In: A = the pixels
 .proc ShiftPenMask
@@ -1739,6 +2280,7 @@ ColorWords320:
     bcc NextWide
     rtl
 .endproc
+.endif
 
 ;; Turns the 32 bits of two words of an image to the left, around, through <RotateBitsVector>. The first byte of an
 ;; image's word is the left one, so the bytes change places before and after.

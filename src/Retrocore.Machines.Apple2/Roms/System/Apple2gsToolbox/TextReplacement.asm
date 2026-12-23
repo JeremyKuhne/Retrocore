@@ -472,6 +472,7 @@
     jmp Return0::PullPage
 .endproc
 
+.if ROM_VERSION != 3
 ;; SetAbsClamp: sets the limits for the position of an absolute device, such as a tablet.
 ;; Out: A = 0, carry = clear
 .proc SetAbsClamp
@@ -499,6 +500,7 @@
     sta 7,s
     jml FIRMWARE_BANK + Return0
 .endproc
+.endif
 
 ;; SysBeep: rings the bell, with <FWEntry> and the Monitor's routine for it.
 ;; Out: A = 0, carry = clear

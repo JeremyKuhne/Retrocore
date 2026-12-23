@@ -162,7 +162,7 @@ LineEditFunctions:
     ;; The pointer to a rectangle.
     Pointer = $04
 
-    ;; What <GetFontInfo> stores: the lines above and below the base line, the width and the leading.
+    ;; What <Apple2gsToolbox:GetFontInfo> stores: the lines above and below the base line, the width and the leading.
     FontLines = $04
 
     phd

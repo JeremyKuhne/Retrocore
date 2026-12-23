@@ -83,6 +83,9 @@
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\Apple2gsAppleTalk\*.asm" Link="Inputs\System\Apple2gsAppleTalk\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\Apple2gsSound\*.asm" Link="Inputs\System\Apple2gsSound\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\Apple2gsToolbox\*.asm" Link="Inputs\System\Apple2gsToolbox\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\Apple2gsToolLocator\*.asm" Link="Inputs\System\Apple2gsToolLocator\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\Apple2gsScheduler\*.asm" Link="Inputs\System\Apple2gsScheduler\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\Apple2gsToolCalls\*.asm" Link="Inputs\System\Apple2gsToolCalls\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\Apple2gsLineEdit\*.asm" Link="Inputs\System\Apple2gsLineEdit\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\Apple2gsDialogManager\*.asm" Link="Inputs\System\Apple2gsDialogManager\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\Apple2gsControlManager\*.asm" Link="Inputs\System\Apple2gsControlManager\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

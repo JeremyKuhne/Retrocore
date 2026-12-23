@@ -5,14 +5,27 @@
 ;; The functions of the SANE Tool Set: the count of entries with this one, and each function's address less one.
 SaneFunctions:
     .dword (SaneFunctionsEnd - SaneFunctions) / 4
+.if ROM_VERSION = 3
+    .dword Return0 - 1
+.else
     .dword FIRMWARE_BANK + Return0 - 1
+.endif
     .dword FIRMWARE_BANK + SANEStartUp - 1
     .dword FIRMWARE_BANK + SANEShutDown - 1
     .dword FIRMWARE_BANK + SANEVersion - 1
+.if ROM_VERSION = 3
+    .dword Return0 - 1
+.else
     .dword FIRMWARE_BANK + Return0 - 1
+.endif
     .dword FIRMWARE_BANK + SANEStatus - 1
+.if ROM_VERSION = 3
+    .dword Return0 - 1
+    .dword Return0 - 1
+.else
     .dword FIRMWARE_BANK + Return0 - 1
     .dword FIRMWARE_BANK + Return0 - 1
+.endif
     .dword FIRMWARE_BANK + SANEFP816 - 1
     .dword FIRMWARE_BANK + SANEDecStr816 - 1
     .dword FIRMWARE_BANK + SANEElems816 - 1
@@ -36,7 +49,11 @@ SaneFunctionsEnd:
     pha
     ldx #TOOL_SET_WAP
     jsl ToolDispatcher
+.if ROM_VERSION = 3
+    jml Return2
+.else
     jmp Return2
+.endif
 .endproc
 
 ;; SANEShutDown: forgets the direct page.
@@ -48,10 +65,14 @@ SaneFunctionsEnd:
     pea 0
     ldx #TOOL_SET_WAP
     jsl ToolDispatcher
+.if ROM_VERSION = 3
+    jml Return0
+.else
     jmp Return0
+.endif
 .endproc
 
-;; SANEVersion: puts the version in the caller's result: 2.0.
+;; SANEVersion: puts the version in the caller's result: 2.0 in ROM 01, and 3.0 in ROM 03.
 ;; Out: A = 0, carry = clear
 .proc SANEVersion
     lda #SANE_VERSION
@@ -59,7 +80,11 @@ SaneFunctionsEnd:
     ;; Puts A in the caller's result.
     PutResult:
     sta 7,s
+.if ROM_VERSION = 3
+    jml Return0
+.else
     jmp Return0
+.endif
 .endproc
 
 ;; SANEStatus: puts "true" in the caller's result when SANE has a direct page.

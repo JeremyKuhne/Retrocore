@@ -273,7 +273,7 @@
 .endproc
 
 ;; Draws characters, or as many of the password's character. The caller pushes their pointer and their number as for
-;; <DrawText>.
+;; <Apple2gsToolbox:DrawText>.
 .proc DrawCharacters
     ldy #EDIT_PASSWORD
     lda [Record],y
@@ -360,7 +360,7 @@
 .endproc
 
 ;; Measures characters, or as many of the password's character. The caller pushes a word for the width, their pointer
-;; and their number as for <TextWidth>.
+;; and their number as for <Apple2gsToolbox:TextWidth>.
 .proc MeasureCharacters
     ;; The width of the stand-ins, once they are measured.
     Width = $60

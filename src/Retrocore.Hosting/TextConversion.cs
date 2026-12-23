@@ -40,9 +40,9 @@ public static class TextConversion
         HostFile copy = volume.Export(file.Path);
         if (copy.Problem is not null) { return copy; }
         (string name, string? type, _) = HostFile.ParseName(copy.Name);
-        if (volume.FileSystem.StartsWith("Commodore", StringComparison.Ordinal))
+        if (FilePreview.IsCommodore(volume.FileSystem) || FilePreview.IsAdam(volume.FileSystem))
         {
-            // Its type, such as .prg.
+            // Its type, such as .prg or .A.
             name = Path.GetFileNameWithoutExtension(name);
         }
 
@@ -121,7 +121,7 @@ public static class TextConversion
         if (named is not null) { stem = Path.GetFileNameWithoutExtension(stem); }
         name = to switch
         {
-            TextFamily.Dos or TextFamily.ProDos or TextFamily.Commodore or TextFamily.Acorn => stem,
+            TextFamily.Dos or TextFamily.ProDos or TextFamily.Commodore or TextFamily.Acorn or TextFamily.Adam => stem,
             TextFamily.Alto => $"{stem}.bas",
             TextFamily.Model100 => $"{stem}.BA",
             _ => $"{stem}.BAS"
@@ -144,6 +144,12 @@ public static class TextConversion
         {
             BasicDiagnostic error = result.Diagnostics.First(diagnostic => diagnostic.Severity == BasicSeverity.Error);
             return AsText(fileSystem, to, name, text, $"Line {error.Line + 1}: {error.Message} It was copied as text.");
+        }
+
+        // SmartBASIC keeps its programs as text.
+        if (to == TextFamily.Adam && program.Dialect is SmartBasicDialect)
+        {
+            return AsText(fileSystem, to, name, Listing(program));
         }
 
         if (!Array.Exists(dialects, dialect => dialect.Name == program.Dialect.Name))
@@ -273,6 +279,7 @@ public static class TextConversion
         _ when FilePreview.IsAtari(fileSystem) => TextFamily.Atari,
         _ when FilePreview.IsLevel2(fileSystem) => TextFamily.Ldos,
         "TRS-80 Level I tape" => TextFamily.Level1,
+        _ when FilePreview.IsAdam(fileSystem) => TextFamily.Adam,
         _ when fileSystem.StartsWith("TRSDOS 6", StringComparison.Ordinal) || fileSystem.StartsWith("LS-DOS", StringComparison.Ordinal) => TextFamily.Trsdos6,
         _ when FilePreview.IsCpm(fileSystem) => TextFamily.Cpm,
         _ => TextFamily.None
@@ -429,6 +436,12 @@ public static class TextConversion
             {
                 throw new InvalidDataException("It has a line longer than the 1,022 characters that Pascal's text takes.", exception);
             }
+        }
+
+        // A name there has 10 characters, and its type is beside it.
+        if (family == TextFamily.Adam)
+        {
+            return new(EndsWith(name, ".txt") ? name[..^".txt".Length] : name, Encoding.ASCII.GetBytes(text.Replace('\n', '\r')), "A", Problem: problem);
         }
 
         bool apple = family is TextFamily.Dos or TextFamily.ProDos;

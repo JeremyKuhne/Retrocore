@@ -81,6 +81,11 @@ public static class MediaRecognizer
             readings.Add(new("D64", [commodore], DamagedSectors(image)));
         }
 
+        if (EosVolumes.Read(image) is { } adam)
+        {
+            readings.Add(new(image.Length == EosVolumes.PackLength ? "DDP" : "ADAM", [adam], []));
+        }
+
         // Atari's sectors alone, of a disk of 720 or 1,040.
         if (image.Length is 720 * 128 or 1040 * 128) { readings.AddRange(Atari(image, "XFD")); }
 

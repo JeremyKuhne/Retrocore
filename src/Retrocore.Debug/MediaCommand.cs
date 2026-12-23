@@ -281,7 +281,7 @@ internal static class MediaCommand
         {
             string sizes = kind.Kilobytes is { } range ? $", {range.Least}K to {range.Most}K" : "";
             string takes = $"{(kind.LongestName == 0 ? "" : ", a name")}{(kind.Boots ? ", --system" : "")}";
-            output.WriteLine($"{kind.Id,-13}{kind.System,-27}{string.Join(' ', kind.Extensions)}{sizes}{takes}");
+            output.WriteLine($"{kind.Id,-15}{kind.System,-31}{string.Join(' ', kind.Extensions)}{sizes}{takes}");
         }
     }
 
@@ -416,6 +416,13 @@ internal static class MediaCommand
             if (!text && FilePreview.IsCommodore(volume.FileSystem))
             {
                 (own, string? kind) = HostFile.ParseCommodoreName(Path.GetFileName(file));
+                if (!given) { name = own; }
+                options = options with { Type = options.Type ?? kind };
+            }
+
+            if (!text && FilePreview.IsAdam(volume.FileSystem))
+            {
+                (own, string? kind) = HostFile.ParseAdamName(Path.GetFileName(file));
                 if (!given) { name = own; }
                 options = options with { Type = options.Type ?? kind };
             }

@@ -97,6 +97,7 @@ They change the files of these systems, and take `--volume` as `ls` does:
 | Commodore DOS 2 (1541, 4040) | D64, G64 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3 |
 | Atari DOS 2.0 and 2.5 | ATR, XFD |
+| Adam EOS, on 160K disks and Data Packs | DSK, DDP |
 | Altair (8-inch) CP/M | Raw sectors |
 | Kaypro II and 4 CP/M | Raw sectors, DMK, IMD |
 | 8-inch CP/M in IBM's 3740 format, such as the IMSAI's | Raw sectors, DMK, IMD |
@@ -161,6 +162,16 @@ to a new file.
   boot sectors follow `DOS.SYS` when it is written, renamed or deleted, as when DOS does that, so the disk starts or no
   longer does. On a DOS 2.5 disk with 1,040 sectors a file with a sector past 719 is marked, as DOS 2.5 does, so that
   DOS 2.0 does not list it.
+- On an Adam disk or Data Pack a name is up to 10 letters, digits and ``! # $ % & ' + - . @ \ ^ ` { | } ~ _``, and keeps
+  its case. `--type` is `A`, for text and SmartBASIC's programs, `H`, for files that start with a header, as SmartWriter
+  and `BSAVE` write, another letter, or `$` and a code in hex, as in `'$02'`. Without it a new file has the type of its
+  extension, which is then not part of its name, as in the [copies](#copies) that `get` makes; and else it is `A` when
+  all of it is text, or `H`. The address that `ls` shows is in the header, so `--address` is refused. The file that a
+  new one replaced on the Adam, whose type is a small letter, lists as `NAME (backup)` beside it. A file has its blocks
+  in one piece. A new one goes after all others while there is room there, and then in a deleted file's place, and has
+  all of that one's blocks, so a file can have more blocks than it uses. Blocks that EOS itself lost, as it does when a
+  file is made shorter, are in no file and are not used again, and the [map](#the-disk-map) shows them as not the file
+  system's.
 - On an Alto pack a name is up to 38 letters, digits and `+ - . ! $`, without the period that ends every name on the
   pack, and there are no types, addresses or locks. A replaced file keeps its place, as programs keep the addresses of
   files as hints, and the pack's boot sector changes with the file it starts, which is not deleted. A new or replaced
@@ -274,6 +285,7 @@ format. `media new` alone lists the kinds:
 | `atari` | Atari DOS 2.0 or 2.5, the 810's 90K | ATR, XFD | | Yes |
 | `atari-enhanced` | Atari DOS 2.5, the 1050's 130K | ATR, XFD | | Yes |
 | `atari-double` | Atari DOS 2.0D, 180K | ATR | | Yes |
+| `adam` | Adam EOS, a 160K disk or a 256K Data Pack | DSK, DDP | 11 characters | |
 | `alto` | Xerox Alto, Diablo 31 or 44 | DSK, DSK44 | | |
 | `atarist`, `atarist-360`, `atarist-1440` | Atari ST, 720K, or 360K on one side, or the Mega STE's 1440K | ST, MSA, DMK, IMD | | |
 | `atarist-hd` | Atari ST hard disk, 1024K to 262,144K, with partitions | IMG | | |
@@ -289,8 +301,8 @@ format. `media new` alone lists the kinds:
   of type `SYS`; for SOS its kernel, interpreter and driver files; and for an 8-bit Atari the boot sectors, `DOS.SYS`
   and `DUP.SYS`. Retrocore has no system of its own to give. LDOS, TRSDOS 6 and LS-DOS disks that start their machine
   are made with the system's own `BACKUP`, Disk BASIC is in the Color Computer's ROM and TOS in the Atari ST's, a
-  Commodore drive and a BBC Micro have their own, and an Alto's operating system is installed for its own pack, so
-  another that starts is a copy of the pack. A disk with a damaged sector, or in a format that is only read, such as
+  Commodore drive, a BBC Micro and an Adam have their own, and an Alto's operating system is installed for its own pack,
+  so another that starts is a copy of the pack. A disk with a damaged sector, or in a format that is only read, such as
   Teledisk or A2R, is refused.
 - A new Commodore disk has two letters or digits at random for its ID, by which the drive tells that a disk was
   changed for another.
@@ -341,8 +353,8 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
   which of them a format does not keep.
 - A tape's WAV is what the machine would record, of 44,100 samples a second, with a second of silence between a TRS-80's
   recordings. A tape that plays for more than 45 minutes is not written as one.
-- A Model 100's tape, the Altair's, Alto's and Portable Disk Drive's disks, and an Atari ST's hard disks have no other
-  format here.
+- A Model 100's tape, the Altair's, Alto's, Adam's and Portable Disk Drive's disks, and an Atari ST's hard disks have no
+  other format here.
 
 ## The media window
 
@@ -452,11 +464,11 @@ left from a longer version or read by the program itself: a change leaves them o
 ### The disk map
 
 **Map** over the preview shows every sector of the active pane's volume, in the file system's own order: a column is a
-track, or 8 blocks of a Pascal disk and 16 of a ProDOS one. The selected file's sectors have a colour of their own,
-the other files' are gray in two shades, the directory's and the system's have another, and free ones are outlined. A
-subdirectory's blocks are shown as a file's. A sector that something is wrong with has a red line around it: more than
-one file has it, or a file has one that the disk says is free. Under the map is the name of the selected sector and
-what has it, and beside it are its bytes.
+track, or 8 blocks of a Pascal disk and 16 of a ProDOS or Adam one. The selected file's sectors have a colour of their
+own, the other files' are gray in two shades, the directory's and the system's have another, and free ones are
+outlined. A subdirectory's blocks are shown as a file's. A sector that something is wrong with has a red line around
+it: more than one file has it, or a file has one that the disk says is free. Under the map is the name of the selected
+sector and what has it, and beside it are its bytes.
 
 Enter or F4 in the map edits the sector in hex, whose length stays. It is stored as you leave the editor, as one
 change to undo, exactly as typed: nothing checks that the disk still makes sense. A sector that the disk cannot do
@@ -515,6 +527,7 @@ What deleting leaves differs, so this works on:
 - **Commodore disks.** The file's type is lost, so it comes back as `SEQ` when all of it is text and else as `PRG`,
   with a doubt that says so. A relative file comes back as one, with its side sectors.
 - **Atari disks**, but for DOS 1's.
+- **Adam disks and Data Packs.** A file comes back whole, with its type and lock.
 - **CP/M.** The file comes back as user 0's, as CP/M does not keep whose it was. Of deleted files with the same name,
   only those of one directory entry are listed, unless what is left makes up just one file.
 
@@ -575,6 +588,7 @@ only first   NOTES  T, 600 bytes.
 | Commodore DOS 2 (1541, 4040) | D64, G64 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, A2R |
 | Atari DOS 2.0 and 2.5, and DOS 1, which is only read | ATR, XFD; ATX, which is only read |
+| Adam EOS | 160K DSK, DDP |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG |
 | CP/M of the Altair's and the standard (IBM 3740) 8-inch disks, the Kaypro II and 4 and the TRS-80 Model 4 | The 8-inch disks' and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk and A2R |
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, SCSI disks' blocks |
@@ -593,6 +607,9 @@ track has another density than the rest do not read. A disk of another system wh
 An Atari disk of MyDOS's or another DOS that keeps to DOS 2's form reads as one, but for its subdirectories. Larger
 disks of MyDOS's, and those of DOS 3, DOS XE and SpartaDOS, do not read. Lines of text that a disk has among its files
 list as files with no bytes.
+
+An Adam's programs that start by themselves, such as Coleco's games, mostly have no directory, and list no files. Its
+CP/M disks and two-sided disks do not read.
 
 An image is recognized by its contents, and `info` shows every way it reads. The extension only orders those ways, but
 for Acorn images: `.dsd` says that one has two sides, and a damaged or odd-sized one reads only as `.ssd` or `.dsd`. An
@@ -622,6 +639,7 @@ start a DOS 3.3 binary file. Its name keeps the type and address:
   and its icon's place, and when it was made and changed. A `TEXT` file with no resource fork is copied as it is, under
   its own name.
 - A Commodore file ends in its type, such as `.prg`, and keeps its load address as its first two bytes.
+- An Adam file ends in its type: `.A` or `.H`, or `.x` and the code in hex for any other, such as `.x02`.
 - A TRS-80 or Color Computer file keeps its extension: `BASIC/CMD` is `BASIC.CMD`.
 - An Alto file has only its name. Its bytes are in the Alto's order, a word's high byte first.
 
@@ -665,12 +683,14 @@ systems:
 | Commodore DOS 2 | PETSCII, in a `SEQ` file | Commodore BASIC, or BASIC 7.0 |
 | Acorn DFS | ASCII, with `£` for the grave accent | BBC BASIC |
 | Atari DOS | ATASCII | Atari BASIC, in a `.BAS` file |
+| Adam EOS | ASCII | Text, as SmartBASIC keeps its programs |
 | Xerox Alto | ASCII | Text |
 | Atari ST | ASCII, with a carriage return and a line feed after each line | Text |
 | Model 100 tape | ASCII, with a carriage return and a line feed after each line, in a `.DO` file | Model 100 BASIC, in a `.BA` file |
 
 - A listing is in the first BASIC in the table, unless its first line or name, as in `sums.integer.bas`, says another. A
-  program for DOS, ProDOS, SOS, a Commodore or an Acorn loses the `.bas` from its name.
+  program for DOS, ProDOS, SOS, a Commodore, an Acorn or an Adam loses the `.bas` from its name, and an Adam's text the
+  `.txt`.
 - A Commodore program is for the 64's address, `$0801`, or the 128's when its dialect is `basic7`. A 64, 128 or VIC-20
   loads it to its own place without the `,1`; a PET does not. Edited in place, a program keeps the address it has.
 - Text for a Commodore has the letters of the character set with small letters when it has any, and otherwise those of

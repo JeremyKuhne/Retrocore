@@ -64,6 +64,43 @@ public sealed record HostFile(string Name, byte[] Contents, string? Inf = null, 
     }
 
     /// <summary>
+    ///  Takes the name of an Adam file's copy apart: the file's own name, and its type when that is the copy's extension.
+    /// </summary>
+    /// <param name="name">The copy's name, without its folder.</param>
+    /// <returns>
+    ///  The name, and the type: <c>A</c> or <c>H</c>, or <c>$</c> and a code in hex. A name with another extension, or none,
+    ///  is the file's own, whole.
+    /// </returns>
+    public static (string Name, string? Type) ParseAdamName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        string extension = Path.GetExtension(name).TrimStart('.').ToUpperInvariant();
+        string? type = extension switch
+        {
+            "A" or "H" => extension,
+            ['X', var high, var low] when char.IsAsciiHexDigit(high) && char.IsAsciiHexDigit(low) => $"${high}{low}",
+            _ => null
+        };
+
+        return type is not null && name.Length > extension.Length + 1
+            ? (OriginalName(name[..^(extension.Length + 1)]), type)
+            : (name, null);
+    }
+
+    /// <summary>
+    ///  Gives the extension that says an Adam file's type in the name of its copy, as <see cref="ParseAdamName"/> reads it.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns>The extension, without a period.</returns>
+    internal static string AdamExtension(string type) => type switch
+    {
+        "A" or "H" => type,
+        ['$', ..] => $"x{type[1..]}",
+        [var letter] => $"x{(int)letter:X2}",
+        _ => "x20"
+    };
+
+    /// <summary>
     ///  Reads the <c>.inf</c> file beside an Acorn file's copy, as <see cref="Inf"/> has one.
     /// </summary>
     /// <param name="inf">The text.</param>

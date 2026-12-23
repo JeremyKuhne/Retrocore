@@ -118,7 +118,7 @@ internal static class CodeListing
             _ when FilePreview.IsModel100(fileSystem) => ("I8085", "8085"),
             _ when FilePreview.IsCommodore(fileSystem) || FilePreview.IsAtari(fileSystem) => ("Mos6502", "6502"),
             _ when FilePreview.IsCpm(fileSystem) => ("Z80", "Z80"),
-            _ when TextConversion.FamilyOf(fileSystem) is TextFamily.Ldos or TextFamily.Trsdos6 => ("Z80", "Z80"),
+            _ when TextConversion.FamilyOf(fileSystem) is TextFamily.Ldos or TextFamily.Trsdos6 or TextFamily.Adam => ("Z80", "Z80"),
             "" => throw new NotSupportedException("Only the files on a disk image are shown as instructions."),
             _ => throw new NotSupportedException($"Retrocore does not show {fileSystem} files as instructions.")
         };
@@ -170,6 +170,12 @@ internal static class CodeListing
         if (FilePreview.IsAtari(fileSystem) && Segments(contents) is { } segments)
         {
             return segments;
+        }
+
+        // SmartBASIC's BSAVE puts a header with the address before the bytes.
+        if (FilePreview.IsAdam(fileSystem) && file.Address is { } loads && contents.Length > FilePreview.AdamHeader)
+        {
+            return ([((int)loads, contents.AsMemory(FilePreview.AdamHeader))], (int)loads);
         }
 
         // A .CO file has where its bytes load, how many they are and where they start before them.

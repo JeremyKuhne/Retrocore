@@ -199,8 +199,10 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             _ => file.Address is not null
         };
 
-        // A Commodore program's contents start with its address, so its bytes load two places before their offsets.
-        return loads ? (file.Address ?? 0) - (IsPrg(file) ? 2 : 0) : 0;
+        // A Commodore program's contents start with its address, so its bytes load two places before their offsets, and an
+        // Adam's with a header.
+        int before = IsAdam(fileSystem) ? AdamHeader : IsPrg(file) ? 2 : 0;
+        return loads ? (file.Address ?? 0) - before : 0;
     }
 
     /// <summary>
@@ -212,6 +214,18 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     /// <returns>Whether it is.</returns>
     internal static bool IsPlainText(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents) =>
         IsText(fileSystem, file) ?? LooksLikeText(fileSystem, contents);
+
+    /// <summary>
+    ///  How many bytes SmartBASIC's <c>BSAVE</c> puts before a file's own, its address among them.
+    /// </summary>
+    internal const int AdamHeader = 5;
+
+    /// <summary>
+    ///  Tells whether a file system is the Adam's.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsAdam(string fileSystem) => fileSystem == "Adam EOS";
 
     /// <summary>
     ///  Tells whether a file system is one of Commodore's.

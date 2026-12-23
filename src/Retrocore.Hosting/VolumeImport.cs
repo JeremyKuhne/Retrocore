@@ -172,6 +172,12 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             return File(path, stem, contents, new(type), directory);
         }
 
+        if (FilePreview.IsAdam(editor.Volume.FileSystem))
+        {
+            (string stem, type) = HostFile.ParseAdamName(name);
+            return File(path, stem, contents, new(type), directory);
+        }
+
         // Pascal's text files have a page of their own before the text, so there a name does not make one.
         if (apple && type is null && text && editor.Volume.FileSystem != "Apple Pascal") { type = "TXT"; }
 
@@ -254,8 +260,9 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             type = file.Type;
         }
 
-        // A Commodore's are not in its names but in its copies' alone.
-        if (FilePreview.IsCommodore(from.FileSystem) && FilePreview.IsCommodore(editor.Volume.FileSystem))
+        // A Commodore's and an Adam's are not in their names but in their copies' alone.
+        if ((FilePreview.IsCommodore(from.FileSystem) && FilePreview.IsCommodore(editor.Volume.FileSystem))
+            || (FilePreview.IsAdam(from.FileSystem) && FilePreview.IsAdam(editor.Volume.FileSystem)))
         {
             type = file.Type;
         }

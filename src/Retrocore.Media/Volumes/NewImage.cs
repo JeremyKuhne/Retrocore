@@ -58,6 +58,7 @@ public static class NewImage
         new("atari-enhanced", "Atari DOS 2.5 (1050)", [".atr", ".xfd"]),
         new("atari-double", "Atari DOS 2.0 (double density)", [".atr"]),
         new("acorn", "Acorn DFS", [".ssd", ".dsd"], LongestName: AcornDfsDisk.MaximumTitleLength, Boots: false),
+        new("adam", "Adam EOS", [".dsk", ".ddp"], LongestName: 11, Boots: false),
         new("alto", "Alto", [".dsk", ".dsk44"], Boots: false),
         new("atarist", "Atari ST (720K)", s_atariSt, Boots: false),
         new("atarist-360", "Atari ST (360K)", s_atariSt, Boots: false),
@@ -104,6 +105,7 @@ public static class NewImage
                     "rsdos" => "The Color Computer has Disk BASIC in ROM, so its disks need no system.",
                     "commodore" => "A Commodore drive has its DOS in ROM, so its disks need no system.",
                     "acorn" => "The BBC Micro has its DFS in ROM, so its disks need no system.",
+                    "adam" => "The Adam has EOS in ROM, so its disks and data packs need no system.",
                     "alto" => "The Alto's system is installed for the pack it is on, so a startable pack is a copy of one, less its files.",
                     "atarist-hd" => "A hard disk starts an Atari ST once Atari's HINSTALL.PRG has put its driver on it.",
                     _ when kind.Id.StartsWith("atarist", StringComparison.Ordinal) =>
@@ -134,6 +136,7 @@ public static class NewImage
             "atari-enhanced" => Atari(1040, 128, extension),
             "atari-double" => Atari(720, 256, extension),
             "acorn" => Acorn(label, extension),
+            "adam" => EosVolumes.Create(label, isPack: extension == ".ddp"),
             "alto" => AltoFileSystem.Format(extension == ".dsk44" ? AltoPages.Model44Cylinders : AltoPages.Model31Cylinders),
             "atarist" => AtariSt(sides: 2, sectorsPerTrack: 9, extension),
             "atarist-360" => AtariSt(sides: 1, sectorsPerTrack: 9, extension),

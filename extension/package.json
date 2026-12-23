@@ -2448,12 +2448,12 @@
               "pcodeCard": {
                 "type": "boolean",
                 "default": false,
-                "description": "TI-99/4A: TI's P-Code card in the Peripheral Expansion System, at CRU >1F00, with the 32K memory expansion it needs: the console starts the UCSD p-System in its ROMs and GROMs at power-up. Needs MAME's ti99_pcode set in romDirectory's folder or its ti99_pcode or ti99_4a folder, with roms as sdk if the console's set isn't there too."
+                "description": "TI-99/4A: TI's P-Code card in the Peripheral Expansion System, at CRU >1F00, with the 32K memory expansion it needs: the console starts the UCSD p-System in its ROMs and GROMs at power-up. Needs MAME's ti99_pcode set in romDirectory's folder or its ti99_pcode or ti99_4a folder, with roms as sdk if the 99/4A's set isn't there too."
               },
               "speech": {
                 "type": "boolean",
                 "default": false,
-                "description": "TI-99/4A: the Solid State Speech Synthesizer on the console's I/O port, a TMS 5220 reading its vocabulary from two TMS 6100 speech ROMs, with the expansion box, if any, behind it. Needs MAME's ti99_speech set (cd2325a.u2a and cd2326a.u2b) in romDirectory's folder or its ti99_speech or ti99_4a folder, with roms as sdk if the console's set isn't there too."
+                "description": "TI-99/4A: the Solid State Speech Synthesizer on the console's I/O port, a TMS 5220 reading its vocabulary from two TMS 6100 speech ROMs, with the expansion box, if any, behind it. Needs MAME's ti99_speech set (cd2325a.u2a and cd2326a.u2b) in romDirectory's folder or its ti99_speech or ti99_4a folder, with roms as sdk if the 99/4A's set isn't there too."
               },
               "memoryExpander": {
                 "type": "boolean",

@@ -182,7 +182,7 @@ public class MacintoshMachineTests
     [DataRow(true, 9)]
     public void RomAsksForADisk(bool is512K, int seconds)
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(is512K ? MacModel.Mac512K : MacModel.Mac128K);
+        MacintoshMachine machine = MacRoms.LoadMachine(is512K ? MacModel.Mac512K : MacModel.Mac128K);
         HashSet<string> screens = [];
         for (int quarter = 0; quarter < 8; quarter++)
         {

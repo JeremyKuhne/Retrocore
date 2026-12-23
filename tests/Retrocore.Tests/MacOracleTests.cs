@@ -43,7 +43,7 @@ public class MacOracleTests
     [TestCategory("Conformance")]
     public void StartUpMatchesMame()
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.Mac128K);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.Mac128K);
         if (!File.Exists(Mame)) { Assert.Inconclusive("MAME is missing (RETROCORE_MAME)."); }
 
         List<uint> expected = [.. Trace(seconds: 2).Where(Counts)];

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the Device Manager ($402030-$402567)
+;; Macintosh Plus and SE ROMs: the Device Manager ($402030-$402567 and $402DB4-$403305)
 ;;
 ;; Drivers, such as the disk's and the serial ports', and the requests that programs make of them. Each open driver has
 ;; a device control entry (<DeviceEntry>), whose handle is in the unit table, <UTableBase>, and a queue of requests,
@@ -55,8 +55,8 @@
     MENU = 38
 .endenum
 
-;; The bytes of a device control entry.
-DEVICE_ENTRY_BYTES = 40
+;; The bytes of a device control entry. The Macintosh SE has ten more, which its ROM clears and doesn't use.
+DEVICE_ENTRY_BYTES = 40 + SE_ROM * 10
 
 ;; Of <DeviceEntry::FLAGS>, set for a driver that stays locked in memory while it is open.
 ;; Also: dNeedLock (INSIDEMAC3)
@@ -258,6 +258,13 @@ DriverVectors:
 ;; A driver's end of its first request: gives the caller the result and goes on with the next request.
 ;; In: d0 = the result, a word, a1 = the device control entry
 .proc FinishRequest
+    .if SE_ROM
+    move.w d0,-[a7]
+    bsr Finish
+    move.w [a7]+,d0
+    rts
+    Finish:
+    .endif
     move.l [DeviceEntry::FIRST_REQUEST,a1],d1
     beq UnlockDriver
     move sr,-[a7]
@@ -401,7 +408,13 @@ DriverVectors:
     move.w [ResErr].w,d0
     bne LoadFailed
     Loaded:
+    .if SE_ROM
+    exg a0,a2
+    Trap HLock
+    exg a0,a2
+    .else
     bset #LOCKED_BIT,[a2]
+    .endif
     move.l [a2],-[a7]
     clr.b [a7]
     movea.l [a7]+,a2
@@ -421,7 +434,7 @@ DriverVectors:
 ;; Finds a driver's device control entry for a call. For a number that the unit table has no entry for, it returns
 ;; <ERROR_BAD_UNIT> to the call's caller.
 ;; In: d2 = the driver's number, d5 = the parameter block, (a7) = the return address and then the call's D3 to D5, A2
-;;   and A3
+;;   and A3, and in the Macintosh SE A4
 ;; Out: a1 = the entry, a2 = its handle
 ;; Keeps: d0, d1, d3-d7, a0, a3-a7
 .proc FindEntry
@@ -440,18 +453,26 @@ DriverVectors:
     rts
     BadUnit:
     movea.l d5,a0
+    .if SE_ROM
+    movem.l [a7]+,d0/d3-d5/a2-a4
+    .else
     movem.l [a7]+,d0/d3-d5/a2-a3
+    .endif
     moveq #ERROR_BAD_UNIT,d0
     move.w d0,[IoParam::RESULT,a0]
     rts
 .endproc
 
 ;; Goes on to open a file, as the name isn't a driver's, except for a desk accessory's, which gets an error.
-;; In: d5 = the parameter block, (a7) = the call's D3 to D5, A2 and A3
+;; In: d5 = the parameter block, (a7) = the call's D3 to D5, A2 and A3, and in the Macintosh SE A4
 .proc OpenOther
     movea.l d5,a0
     move.w [IoParam::TRAP,a0],d1
+    .if SE_ROM
+    movem.l [a7]+,d3-d5/a2-a4
+    .else
     movem.l [a7]+,d3-d5/a2-a3
+    .endif
     cmpi.b #OPEN_ACCESSORY,[IoParam::PERMISSION,a0]
     beq NoAccessory
     jmp [OpenFile,pc]
@@ -465,7 +486,11 @@ DriverVectors:
 ;; In: a0 = the parameter block, d1 = the trap word
 ;; Out: d0 = 0, or an error, which <IoParam::RESULT> has too for a call that waits
 .proc OpenFileOrDriver
+    .if SE_ROM
+    movem.l d3-d5/a2-a4,-[a7]
+    .else
     movem.l d3-d5/a2-a3,-[a7]
+    .endif
     move.l a0,d5
     move.w d1,[IoParam::TRAP,a0]
     move.w [IoParam::PERMISSION - 1,a0],d2
@@ -473,7 +498,11 @@ DriverVectors:
     moveq #0,d1
     move.b [a0]+,d1
     cmpi.b #OPEN_ACCESSORY,d2
+    .if SE_ROM
+    beq.w IsDriver
+    .else
     beq IsDriver
+    .endif
     cmpi.b #'.',[a0]
     bne OpenOther
 
@@ -561,7 +590,11 @@ DriverVectors:
     move.w d4,d2
     bsr.w FindEntry
     bset #OPENED_BIT,[DeviceEntry::STATE,a1]
+    .if SE_ROM
+    bne.w Found
+    .else
     bne Found
+    .endif
 
     ; Fills the entry in from the driver's start. A driver in the ROM has its address there, and not its handle.
     moveq #1 << IN_HEAP_BIT,d0
@@ -569,8 +602,15 @@ DriverVectors:
     movea.l d3,a0
     move.l [a0],d3
     and.l [Lo3Bytes].w,d3
+    .if SE_ROM
+    move.l [ROMBase].w,-[a7]
+    clr.b [a7]
+    cmp.l [a7]+,d3
+    bcs KindFound
+    .else
     cmp.l [ROMBase].w,d3
     blt KindFound
+    .endif
     move.l d3,[a1]
     moveq #0,d0
     KindFound:
@@ -588,9 +628,16 @@ DriverVectors:
     movea.l [a1],a0
     btst #IN_HEAP_BIT,[DeviceEntry::STATE,a1]
     beq DriverLocked
+    .if SE_ROM
+    Trap HLock
+    DriverLocked:
+    movea.l a2,a0
+    Trap HLock
+    .else
     bset #LOCKED_BIT,[a0]
     DriverLocked:
     bset #LOCKED_BIT,[a2]
+    .endif
     LockDone:
     movea.l d5,a0
     move.w d4,[IoParam::REFERENCE,a0]
@@ -602,7 +649,11 @@ DriverVectors:
     or.b [IoParam::PERMISSION,a0],d1
     eor.b d2,d1
     andi.b #1 << Takes::READ_BIT | 1 << Takes::WRITE_BIT,d1
+    .if SE_ROM
+    bne.w Return
+    .else
     bne Return
+    .endif
 
     ; A driver that is open already isn't called, but a desk accessory is.
     bset #OPENED_BIT,[DeviceEntry::STATE,a1]
@@ -612,11 +663,19 @@ DriverVectors:
     CallIt:
     moveq #DriverHeader::OPEN,d1
     bsr.w CallDriver
+    .if SE_ROM
+    bpl IsOpen
+    .else
     bpl UnlockUnlessKept
+    .endif
     movea.l d5,a0
     clr.w [IoParam::REFERENCE,a0]
     bclr #OPENED_BIT,[DeviceEntry::STATE,a1]
     bra Unlock
+    .if SE_ROM
+    IsOpen:
+    nop
+    .endif
     UnlockUnlessKept:
     btst #STAYS_LOCKED_BIT,[DeviceEntry::FLAGS,a1]
     bne Return
@@ -624,13 +683,30 @@ DriverVectors:
     movea.l [a1],a0
     btst #IN_HEAP_BIT,[DeviceEntry::STATE,a1]
     beq Return
+    .if SE_ROM
+    exg d0,d3
+    Trap HUnlock
+    exg d0,d3
+    .else
     bclr #LOCKED_BIT,[a0]
+    .endif
     btst #STAYS_LOCKED_BIT,[DeviceEntry::FLAGS,a1]
     bne Return
+    .if SE_ROM
+    movea.l a2,a0
+    exg d0,d3
+    Trap HUnlock
+    exg d0,d3
+    .else
     bclr #LOCKED_BIT,[a2]
+    .endif
     Return:
     movea.l d5,a0
+    .if SE_ROM
+    movem.l [a7]+,d3-d5/a2-a4
+    .else
     movem.l [a7]+,d3-d5/a2-a3
+    .endif
     SetResult:
     move.w d0,[IoParam::RESULT,a0]
     rts
@@ -647,7 +723,11 @@ DriverVectors:
     bmi IsDriver
     jmp [CloseFile,pc]
     IsDriver:
+    .if SE_ROM
+    movem.l d3-d5/a2-a4,-[a7]
+    .else
     movem.l d3-d5/a2-a3,-[a7]
+    .endif
     move.l a0,d5
     bsr.w FindEntry
     btst #OPENED_BIT,[DeviceEntry::STATE,a1]
@@ -671,7 +751,11 @@ DriverVectors:
     bmi IsDriver
     jmp [ReadFile,pc]
     IsDriver:
+    .if SE_ROM
+    movem.l d3-d5/a2-a4,-[a7]
+    .else
     movem.l d3-d5/a2-a3,-[a7]
+    .endif
     moveq #ERROR_READ,d0
     moveq #Takes::READ_BIT,d4
 
@@ -687,7 +771,11 @@ DriverVectors:
     move.w d1,[IoParam::TRAP,a0]
     move.w #DRIVER_REQUEST,[IoParam::TYPE,a0]
     btst d4,[DeviceEntry::FLAGS,a1]
+    .if SE_ROM
+    movem.l [a7]+,d3-d5/a2-a4
+    .else
     movem.l [a7]+,d3-d5/a2-a3
+    .endif
     beq SetResult
     moveq #ERROR_NOT_OPEN,d0
     btst #OPENED_BIT,[DeviceEntry::STATE,a1]
@@ -719,7 +807,11 @@ DriverVectors:
     bmi IsDriver
     jmp [WriteFile,pc]
     IsDriver:
+    .if SE_ROM
+    movem.l d3-d5/a2-a4,-[a7]
+    .else
     movem.l d3-d5/a2-a3,-[a7]
+    .endif
     moveq #ERROR_WRITE,d0
     moveq #Takes::WRITE_BIT,d4
     bra ReadFileOrDriver::Request
@@ -729,7 +821,11 @@ DriverVectors:
 ;; In: a0 = the parameter block, d1 = the trap word
 ;; Out: d0 = 0, or an error, which <IoParam::RESULT> has too for a call that waits
 .proc ControlDriver
+    .if SE_ROM
+    movem.l d3-d5/a2-a4,-[a7]
+    .else
     movem.l d3-d5/a2-a3,-[a7]
+    .endif
     move.w [IoParam::REFERENCE,a0],d2
     moveq #ERROR_CONTROL,d0
     moveq #Takes::CONTROL_BIT,d4
@@ -741,7 +837,11 @@ DriverVectors:
 ;; In: a0 = the parameter block, d1 = the trap word
 ;; Out: d0 = 0, or an error, which <IoParam::RESULT> has too for a call that waits
 .proc GetDriverStatus
+    .if SE_ROM
+    movem.l d3-d5/a2-a4,-[a7]
+    .else
     movem.l d3-d5/a2-a3,-[a7]
+    .endif
     move.w [IoParam::REFERENCE,a0],d2
     move.l a0,d5
     cmpi.w #STATUS_ENTRY,[IoParam::CONTROL_CODE,a0]
@@ -760,7 +860,11 @@ DriverVectors:
 ;; In: a0 = the parameter block
 ;; Out: d0 = 0, or an error, which <IoParam::RESULT> has too
 .proc KillRequests
+    .if SE_ROM
+    movem.l d3-d5/a2-a4,-[a7]
+    .else
     movem.l d3-d5/a2-a3,-[a7]
+    .endif
     move.w [IoParam::REFERENCE,a0],d2
     move.l a0,d5
     bsr.w FindEntry
@@ -799,7 +903,11 @@ DriverVectors:
 ;; Out: d0 = 0, or an error, a0 = the entry's handle
 ;; Keeps: d3-d7, a2-a7
 .proc DrvrInstall
+    .if SE_ROM
+    movem.l d3-d5/a2-a4,-[a7]
+    .else
     movem.l d3-d5/a2-a3,-[a7]
+    .endif
     movea.l a0,a3
     move.l d0,d3
     bsr FindUnit
@@ -826,7 +934,11 @@ DriverVectors:
     ReturnNoError:
     moveq #0,d0
     Return:
+    .if SE_ROM
+    movem.l [a7]+,d3-d5/a2-a4
+    .else
     movem.l [a7]+,d3-d5/a2-a3
+    .endif
     rts
 .endproc
 
@@ -858,7 +970,11 @@ DriverVectors:
 ;; Out: d0 = 0, or an error
 ;; Keeps: d3-d7, a2-a7
 .proc DrvrRemove
+    .if SE_ROM
+    movem.l d3-d5/a2-a4,-[a7]
+    .else
     movem.l d3-d5/a2-a3,-[a7]
+    .endif
     bsr FindUnit
     bmi DrvrInstall::Return
     beq DrvrInstall::ReturnNoError
@@ -873,7 +989,11 @@ DriverVectors:
     Trap ReleaseResource
     Released:
     movea.l a2,a0
+    .if SE_ROM
+    Trap DisposHandle, IN_SYSTEM
+    .else
     Trap DisposHandle
+    .endif
     clr.l [a3]
     bra DrvrInstall::ReturnNoError
     IsOpen:

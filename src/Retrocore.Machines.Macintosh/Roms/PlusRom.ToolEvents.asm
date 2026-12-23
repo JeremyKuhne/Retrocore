@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the Toolbox Event Manager and the list of windows ($410F30-$411237)
+;; Macintosh Plus and SE ROMs: the Toolbox Event Manager and the list of windows ($410F30-$411237 and $40B4FC-$40B87F)
 ;;
 ;; What the user does reaches a program by <GetNextEventRoutine>: first the changes of the active window, then the
 ;; events of the Operating System's queue (<GetOSEvent>), and last the windows that have to be drawn again. A journaling
@@ -330,11 +330,20 @@ LAST_EJECT_DIGIT = 2
     move.w [a7]+,[EventCall::RESULT,a6]
     Found:
     tst.w d3
+    .if SE_ROM
+    bmi ForProgram
+    .else
     bmi Finish
+    .endif
     tst.w [EventCall::RESULT,a6]
+    .if SE_ROM
+    beq ForProgram
+    .else
     beq Finish
+    .endif
 
-    ; A desk accessory may take the event.
+    ; A desk accessory may take the event, in the Macintosh SE after the digits.
+    .if SE_ROM = 0
     tst.b [SEvtEnb].w
     beq ForProgram
     subq.w #2,a7
@@ -342,14 +351,21 @@ LAST_EJECT_DIGIT = 2
     Trap SystemEvent
     tst.w [a7]+
     bne NotForProgram
+    .endif
 
-    ; Command, Shift and a digit, without Option: the character is the digit's value itself.
+    ; Command, Shift and a digit, without Option: the character is the digit's value itself, or in the Macintosh SE
+    ; the digit.
+    .if SE_ROM = 0
     ForProgram:
+    .endif
     moveq #MODIFIER_KEYS,d1
     and.b [EventRecord::MODIFIERS,a3],d1
     subq.b #COMMAND_SHIFT,d1
     bne Finish
     move.b [EventRecord::MESSAGE + 3,a3],d1
+    .if SE_ROM
+    subi.b #'0',d1
+    .endif
     cmpi.b #DIGITS,d1
     bcc Finish
     move.w [a3],d0
@@ -366,31 +382,79 @@ LAST_EJECT_DIGIT = 2
     move.l [a7]+,d0
     bne RunRoutine
 
-    ; There is none. The digits 1 and 2 eject a disk.
+    ; There is none. The digits 1 and 2 eject a disk, and in the Macintosh SE 0 the third drive's.
+    .if SE_ROM = 0
     tst.w d1
     beq Handled
+    .endif
     cmpi.w #LAST_EJECT_DIGIT,d1
     bgt Handled
+    .if SE_ROM
+    tst.w d1
+    bmi Handled
+    bne HasDrive
+    moveq #3,d1
+    HasDrive:
+    .endif
     moveq #EJECT_BY_KEYS,d2
+    .if SE_ROM
+    movea.l [EjectDriveVector].w,a0
+    jsr [a0]
+    .else
     jsr [EjectEntry]
+    .endif
     bra Handled
     RunRoutine:
     movea.l d0,a0
     move.l [a0],d0
     beq Handled
+    .if SE_ROM
+    Trap HLock
+    .else
     bset #LOCKED_BIT,[a0]
+    .endif
     move.l a0,-[a7]
     movea.l [a0],a0
     jsr [a0]
     movea.l [a7]+,a0
+    .if SE_ROM
+    Trap HUnlock
+    Handled:
+    clr.w [a3]
+    bra NotForProgram
+    Finish:
+    tst.b [SEvtEnb].w
+    beq ForProgram
+    subq.w #2,a7
+    move.l a3,-[a7]
+    Trap SystemEvent
+    tst.w [a7]+
+    beq ForProgram
+    .else
     bclr #LOCKED_BIT,[a0]
     Handled:
     clr.w [a3]
+    .endif
     NotForProgram:
     clr.w [EventCall::RESULT,a6]
+    .if SE_ROM
+    ForProgram:
+
+    ; Once, 20 seconds after the startup, looks whether the inner SCSI disk is there now.
+    btst #LOOK_FOR_DISK_BIT,[InnerDiskFlags].w
+    beq NoLook
+    cmpi.l #LOOK_FOR_DISK_TICKS,[Ticks].w
+    bcs NoLook
+    bclr #LOOK_FOR_DISK_BIT,[InnerDiskFlags].w
+    bsr.w LookForInnerDisk
+    .endif
 
     ; Without an event, the mouse's place still goes in the journal.
+    .if SE_ROM
+    NoLook:
+    .else
     Finish:
+    .endif
     tst.w [a3]
     bne Return
     pea [Scratch8].w
@@ -460,6 +524,66 @@ LAST_EJECT_DIGIT = 2
     clr.w d2
     bra MakeEvent
 .endproc
+
+.if SE_ROM
+
+;; When <GetNextEventRoutine> looks for the inner SCSI disk, in ticks after the startup.
+LOOK_FOR_DISK_TICKS = 1200
+
+;; How many ticks the disk has for its status.
+STATUS_TICKS = 60
+
+;; Asks the SCSI disk with the ID 0 whether it is ready, and has the next startup wait for it only if it is there.
+;; Keeps: d3-d7, a2-a7
+.proc LookForInnerDisk
+    clr.l -[a7]
+    clr.l -[a7] ; the command's bytes, all 0, which ask whether a device is ready
+    move.w #ScsiCall::TAKE,-[a7]
+    Trap SCSIDispatch
+    tst.w [a7]
+    bne Done
+    clr.w -[a7]
+    move.w #ScsiCall::SELECT,-[a7]
+    Trap SCSIDispatch
+    tst.w [a7]
+    beq Selected
+    movea.w #WaitCode::SET_SKIP,a0
+    Trap InternalWait
+    bra Done
+    Selected:
+    pea [2,a7]
+    move.w #SCSI_COMMAND_BYTES,-[a7]
+    move.w #ScsiCall::COMMAND,-[a7]
+    Trap SCSIDispatch
+
+    ; The status and the message, which don't matter.
+    pea [2,a7]
+    pea [8,a7]
+    moveq #STATUS_TICKS,d0
+    move.l d0,-[a7]
+    move.w #ScsiCall::COMPLETE,-[a7]
+    Trap SCSIDispatch
+    movea.w #WaitCode::CLEAR_SKIP,a0
+    Trap InternalWait
+    Done:
+    addq.l #8,a7
+    rts
+.endproc
+
+;; Gets a port's image. That of a port with colors, whose <BitMap::ROW_BYTES> are below 0, is behind a handle.
+;; In: a0 = the port (<DrawingPort>)
+;; Out: a0 = the image, a <BitMap>, or something that starts like one
+;; Keeps: d0-d7, a1-a7
+.proc GetPortImage
+    addq.w #DrawingPort::BITS,a0
+    tst.w [BitMap::ROW_BYTES,a0]
+    bpl Done
+    movea.l [a0],a0
+    movea.l [a0],a0
+    Done:
+    rts
+.endproc
+.endif
 
 ;; Makes a relocatable block with a copy of a string: the NewString trap.
 ;; In: 4(a7) = the string's address

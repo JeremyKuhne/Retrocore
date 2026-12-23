@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: finding, opening, making and changing files ($403FF2-$404ECD)
+;; Macintosh Plus and SE ROMs: finding, opening, making and changing files ($403FF2-$404ECD and $405A8C-$40696F)
 ;;
 ;; The calls about files and directories by name. <FindFile> finds what a call names, on a hierarchical volume in the
 ;; catalog and on a flat one in its list of files. An open file is an <OpenFileEntry>; one that is open more than once
@@ -358,6 +358,10 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
     NotFound:
     cmpi.w #ERROR_NO_FILE,d0
     bne Finish
+    .if SE_ROM
+    bsr.w CheckVolumeWritable
+    bne Finish
+    .endif
     bsr.w IsHierarchical
     beq CreateInCatalog
     btst #DIRECTORY_CALL_BIT,[FileFlags].w
@@ -492,8 +496,10 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
     Finish:
     bra.w FinishFileCall
     NameGood:
+    .if SE_ROM = 0
     bsr.w CheckVolumeWritable
     bne Finish
+    .endif
     bsr FindListRoom
     bne Finish
     move.w d5,d0
@@ -871,6 +877,9 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
     movea.l [FCBSPtr].w,a1
     bsr.w FindNextOpenFile
     beq NextOpen
+    .if SE_ROM
+    NotHierarchical:
+    .endif
     moveq #0,d0
     ToFail:
     bra.w Fail
@@ -888,12 +897,27 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
     bne ToFail
     bsr.w CheckVolumeWritable
     bne ToFail
+    .if SE_ROM
+    cmpi.w #HIERARCHICAL_VOLUME,[MountedVolume::KIND,a2]
+    beq Check
+    .endif
     tst.w [MountedVolume::DRIVE,a2]
     beq ToFail
+    .if SE_ROM
+    bra SetName
+    Check:
+    bsr.w CheckOnline
+    bne ToFail
+    SetName:
+    .endif
     movea.l [IoParam::MISCELLANEOUS,a0],a1
     bsr.w SetVolumeName
     bsr.w IsHierarchical
+    .if SE_ROM
+    bne NotHierarchical
+    .else
     bne.w Fail
+    .endif
 
     ; The root directory's record is found under its own number and no name.
     moveq #0,d2
@@ -995,7 +1019,11 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
     move.l d3,d2
     beq Good
     bsr.w FindOpenFile
+    .if SE_ROM
+    bne Good
+    .else
     bne.w Good
+    .endif
     NextOpen:
     move.l d7,[OpenFileEntry::HINT,a1,d1.w]
     move.l d6,[OpenFileEntry::DIRECTORY,a1,d1.w]
@@ -1508,8 +1536,10 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
     bsr.w IsHierarchical
     bne.w GetFlatFileInformation::Tell
     move.l d6,d1
+    .if SE_ROM = 0
     moveq #0,d0
     move.w d0,[MountedVolume::LISTED_INDEX,a2]
+    .endif
     bra.w Tell
     OnlyDirectory:
     moveq #0,d1
@@ -1565,7 +1595,11 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
     Trap BlockMove
     Good:
     moveq #0,d0
+    .if SE_ROM
+    bra Finish
+    .else
     bra.w Finish
+    .endif
     CatalogDirectory:
     moveq #ROOT_PARENT,d0
     cmp.l d0,d6
@@ -1623,6 +1657,9 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
     bra.w FinishFileCall
     AnyKind:
     movem.l a0-a1,-[a6]
+    .if SE_ROM
+    move.w #-1 & $FFFF,[MountedVolume::LISTED_INDEX,a2]
+    .endif
     move.l d6,d0
     move.l d7,d2
     suba.l a0,a0
@@ -1901,11 +1938,15 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
 
 ;; Does the call's trap word have <HIERARCHICAL_BIT>?
 ;; In: a0 = the parameter block
-;; Out: d0 = the trap word, a word, zero = set when it hasn't
+;; Out: d0 = the trap word, a word, or in the Macintosh SE as it was, zero = set when it hasn't
 ;; Keeps: d1-d7, a0-a7
 .proc HasLongForm
+    .if SE_ROM
+    btst #9,[IoParam::TRAP,a0]
+    .else
     move.w [IoParam::TRAP,a0],d0
     btst #HIERARCHICAL_BIT,d0
+    .endif
     rts
 .endproc
 

@@ -228,7 +228,7 @@ public class MacPlusTests
     [DataRow("system-6.0.8-system-tools.img", Finder41)]
     public void SystemDiskStartsTheFinder(string name, string screen)
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacPlus);
         machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip(name));
         ShowsWithinAMinute(machine, screen).Should().BeTrue();
     }
@@ -240,7 +240,7 @@ public class MacPlusTests
     [TestCategory("Conformance")]
     public void RomFindsTwoAndAHalfMegabytes()
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus, 0x28_0000);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacPlus, 0x28_0000);
         machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip("system-6.0.8-system-tools.img"));
         ShowsWithinAMinute(machine, Finder41).Should().BeTrue();
         BinaryPrimitives.ReadUInt32BigEndian(machine.Bus.Ram[MemTop..]).Should().Be(0x28_0000);
@@ -255,7 +255,7 @@ public class MacPlusTests
     [TestCategory("Conformance")]
     public void EnhancedStartsTheFinder()
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.Mac512KEnhanced);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.Mac512KEnhanced);
         machine.Bus.Scsi.Should().BeNull();
         machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip("system-6.0.8-system-tools.img"));
         ShowsWithinAMinute(machine, Finder41).Should().BeTrue();
@@ -272,7 +272,7 @@ public class MacPlusTests
     public void RomKeepsParameterMemory()
     {
         const int Copy = 0x1F8;
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacPlus);
         Seconds(machine, 15);
         byte[] memory = machine.Bus.RealTimeClock.Ram.ToArray();
         memory[0x10].Should().Be(0xA8, "the ROM writes its defaults and their mark");
@@ -280,7 +280,7 @@ public class MacPlusTests
         machine.Bus.Ram.Slice(Copy + 16, 4).ToArray().Should().Equal(memory[0x08..0x0C]);
 
         memory[0x08] ^= 0x07;
-        machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
+        machine = MacRoms.LoadMachine(MacModel.MacPlus);
         memory.CopyTo(machine.Bus.RealTimeClock.Ram);
         Seconds(machine, 15);
         machine.Bus.Ram[Copy + 16].Should().Be(memory[0x08]);
@@ -296,7 +296,7 @@ public class MacPlusTests
     [TestCategory("Conformance")]
     public void SetUpHardDiskStartsTheFinder()
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacPlus);
         MemoryBlockDevice blocks = new(new byte[4 * 1024 * 1024], isReadOnly: false);
         machine.Bus.HardDisks[0].Insert(blocks);
         machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip("system-6.0.8-utilities-1.img"));
@@ -340,12 +340,12 @@ public class MacPlusTests
         volume.List("System Folder").Should().Contain(file => file.Name == "Finder")
             .Which.Problem.Should().BeNull();
 
-        machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
+        machine = MacRoms.LoadMachine(MacModel.MacPlus);
         machine.Bus.HardDisks[0].Insert(blocks);
         ShowsWithinAMinute(machine, FinderFromHardDisk).Should().BeTrue();
 
         // The Macintosh SE's ROM reads the disk in transfers its gate array holds until each byte is there.
-        machine = MacRoms.LoadMachineOrSkip(MacModel.MacSE);
+        machine = MacRoms.LoadMachine(MacModel.MacSE);
         machine.Bus.HardDisks[0].Insert(blocks);
         ShowsWithinAMinute(machine, FinderFromHardDisk).Should().BeTrue();
     }

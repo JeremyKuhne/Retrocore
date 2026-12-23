@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: reading and writing files ($404ECE-$4055DF)
+;; Macintosh Plus and SE ROMs: reading and writing files ($404ECE-$4055DF and $406970-$40708B)
 ;;
 ;; The calls about open files. A read or a write starts at a byte of the file and may end in the middle of a block. The
 ;; part blocks at its two ends go through <MountedVolume::CACHE>, and the whole blocks between go straight between the
@@ -136,6 +136,9 @@ FORK_BYTES = 10
     move.w d1,d0
     moveq #0,d1
     movea.l [MountedVolume::CACHE,a2],a1
+    .if SE_ROM
+    st [CacheChecksOff].w
+    .endif
     jsr [FlushCache,pc]
     movem.l [a6]+,d1/a1
     CheckPart:
@@ -465,8 +468,9 @@ FORK_BYTES = 10
 
 ;; Writes out what an open file has changed, and closes it when <KeepsOpen> is 0. The file's length, its extents and the
 ;; time go to its record in the catalog or its entry in a flat volume's directory.
-;; In: d1 = the open file, a word, a0 = the parameter block, whose <IoParam::REFERENCE> is the same file when it closes
-;;   a changed one on a hierarchical volume, a1 = the open files' table, a2 = the volume, a6 = the second stack
+;; In: d1 = the open file, a word, a0 = the parameter block, whose <IoParam::REFERENCE> in the Macintosh Plus has to
+;;   be the same file when it closes a changed one on a hierarchical volume, a1 = the open files' table, a2 = the
+;;   volume, a6 = the second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none
 ;; Keeps: d1-d5, d7, a0-a7
 .proc FlushOpenFile
@@ -475,9 +479,14 @@ FORK_BYTES = 10
     bsr.w IsHierarchical
     bne.w Flat
 
-    ; A file of the volume's own has its tree first, whose routine can also close it.
+    ; A file of the volume's own has its tree first, whose routine can also close it. In the Macintosh SE that is only
+    ; for other files that have a tree.
     tst.l [OpenFileEntry::TREE,a1,d1.w]
     beq CheckDrive
+    .if SE_ROM
+    cmpi.l #FIRST_FILE_NUMBER,[OpenFileEntry::FILE,a1,d1.w]
+    bls CheckDrive
+    .endif
     move.w d1,d0
     tst.b [KeepsOpen].w
     bne FlushTreeFile
@@ -495,12 +504,19 @@ FORK_BYTES = 10
     bcs.w FreeEntry
     bclr #FILE_CHANGED_BIT,[OpenFileEntry::FLAGS,a1,d1.w]
     beq.w Good
+    .if SE_ROM = 0
     tst.b [KeepsOpen].w
     bne UpdateRecord
+    .endif
 
-    ; Closing a file that can be written frees the blocks after <OpenFileEntry::SPACE>, which it got in clumps or
+    ; Closing a file that can be written, and in the Macintosh SE writing it out too, frees the blocks after
+    ; <OpenFileEntry::SPACE>, which it got in clumps or
     ; <SetFileEnd> left. For a file with its own clumps, that is first rounded up to them.
+    .if SE_ROM
+    bsr.w FindCallFileToWrite::CheckWritable
+    .else
     bsr.w FindCallFileToWrite
+    .endif
     bne UpdateRecord
     move.l [OpenFileEntry::SPACE,a1,d1.w],d3
     btst #OWN_CLUMP_BIT,[OpenFileEntry::FLAGS,a1,d1.w]
@@ -514,8 +530,14 @@ FORK_BYTES = 10
     move.l d0,d3
     movem.l [a7]+,d0-d1
     Truncate:
+    .if SE_ROM
+    moveq #0,d2
+    .endif
     jsr [SetFileSpace,pc]
     bne.w FlushBlocks
+    .if SE_ROM
+    bclr #7,[OpenFileEntry::FLAGS,a1,d1.w]
+    .endif
     UpdateRecord:
     move.l a1,-[a6]
     move.l [OpenFileEntry::DIRECTORY,a1,d1.w],d0
@@ -719,8 +741,16 @@ FORK_BYTES = 10
 ;;   d2 = the file's number, a2 = its volume
 ;; Keeps: d3-d7, a0, a3-a7
 .proc FindCallFileToWrite
+    .if SE_ROM
+    move.l [FindCallFileToWriteVector].w,-[a7]
+    rts
+    Routine:
+    .endif
     bsr FindCallFile
     bne Done
+    .if SE_ROM
+    CheckWritable:
+    .endif
     moveq #ERROR_ONLY_READING,d0
     btst #WRITABLE_BIT,[OpenFileEntry::FLAGS,a1,d1.w]
     beq Done
@@ -731,8 +761,9 @@ FORK_BYTES = 10
 .endproc
 
 ;; Tells about an open file: the GetFCBInfo call, with an <OpenFileParam>.
-;; In: a0 = the parameter block, d1 = the trap word, a2 = the volume when the index is 0, by a mistake: <HfsDispatch>
-;;   leaves the routine's address there, and then the volume's number is wrong and the result <ERROR_EXTERNAL>
+;; In: a0 = the parameter block, d1 = the trap word, in the Macintosh Plus a2 = the volume when the index is 0, by a
+;;   mistake: <HfsDispatch> leaves the routine's address there, and then the volume's number is wrong and the result
+;;   <ERROR_EXTERNAL>
 ;; Out: d0 = 0, or an error, which <IoParam::RESULT> has too
 .proc GetFCBInfo
     bsr.w StartFileCall
@@ -772,7 +803,7 @@ FORK_BYTES = 10
 ;; <OpenFileParam::INDEX> is 0. A hierarchical volume's own files don't count.
 ;; In: a0 = the parameter block
 ;; Out: d0 = 0, or an error, zero = set when there is none, d1 = the open file, a word, a1 = the open files' table,
-;;   a2 = its volume, or as it was when the reference number told
+;;   a2 = its volume, or in the Macintosh Plus as it was when the reference number told
 ;; Keeps: d4-d7, a0, a4-a7
 .proc FindIndexedFile
     movea.l [FCBSPtr].w,a1
@@ -812,6 +843,9 @@ FORK_BYTES = 10
     bra Done
     Check:
     bsr.w CheckFileReference
+    .if SE_ROM
+    movea.l [OpenFileEntry::VOLUME,a1,d1.w],a2
+    .endif
     Done:
     tst.w d0
     rts
@@ -837,14 +871,28 @@ FORK_BYTES = 10
 ;; Out: d0 = 0, or an error, zero = set when there is none, d6 = as <AddExtents> or <GrowFlatFile> has it
 ;; Keeps: d1-d3, d5, d7, a0-a7
 .proc GrowFork
+    .if SE_ROM
+    moveq #0,d0
+    .endif
     bsr.w IsHierarchical
+    .if SE_ROM
+    bne.w GrowFlatFile::AtLeast
+    .else
     bne Flat
+    .endif
     bsr.w HasLongForm
+    .if SE_ROM
+    beq Grow
+    moveq #IN_ONE_PIECE,d0
+    Grow:
+    bra.w GrowFile::WithFlags
+    .else
     beq.w GrowFile
     bra.w GrowFileInOne
     Flat:
     moveq #0,d0
     bra.w GrowFlatFile::AtLeast
+    .endif
 .endproc
 
 ;; Sets aside more bytes for a file: the Allocate trap, and AllocContig, whose trap word has <HIERARCHICAL_BIT>.
@@ -865,7 +913,11 @@ FORK_BYTES = 10
     bne Finish
     Allocated:
     move.l d6,[IoParam::ACTUAL,a0]
+    .if SE_ROM
+    bsr ShareFileState
+    .else
     bsr.w ShareFileState
+    .endif
     moveq #ERROR_DISK_FULL,d0
     cmp.l [IoParam::COUNT,a0],d6
     bcs Finish
@@ -898,18 +950,31 @@ FORK_BYTES = 10
     bcc Share
     move.l d7,[OpenFileEntry::POSITION,a1,d1.w]
     Share:
+    .if SE_ROM
+    bsr ShareFileState
+    .else
     bsr.w ShareFileState
+    .endif
     moveq #0,d0
     Finish:
     bra.w FinishFileCall
 
-    ; With <KeepsOpen> set, <SetFileSpace> leaves the extent that has the new end whole until the file is closed.
+    ; With <KeepsOpen> set, or in the Macintosh SE 1 in D2, <SetFileSpace> leaves the extent that has the new end whole
+    ; until the file is closed, or in the Macintosh SE written out.
     Shorten:
     bsr.w IsFileHierarchical
+    .if SE_ROM
+    bne ShortenFlatFile
+    .else
     bne.w ShortenFlatFile
+    .endif
     move.l d7,d4
     move.l d4,d3
+    .if SE_ROM
+    moveq #1,d2
+    .else
     st [KeepsOpen].w
+    .endif
     jsr [SetFileSpace,pc]
     bne Finish
     ForgetRest:
@@ -1006,12 +1071,29 @@ FORK_BYTES = 10
 .proc GrowFile
     bsr.w IsFileHierarchical
     bne.w GrowFlatFile
+    .if SE_ROM
+    moveq #IF_ROOM_FOR_ALL,d0
+
+    ;; The same for a hierarchical volume's file.
+    ;; In: d0 = the flags of <AddExtents>, a byte
+    WithFlags:
+    .endif
     move.l [a7]+,-[a6]
     move.l d3,-[a6]
+    .if SE_ROM
+    move.w d0,d3
+    jsr [AddExtents,pc]
+    move.l [a6]+,d3
+    move.l [a6]+,-[a7]
+    tst.w d0
+    rts
+    .else
     moveq #0,d3
     bra GrowFileInOne::Grow
+    .endif
 .endproc
 
+.if SE_ROM = 0
 ;; Sets aside more bytes for a hierarchical volume's file, in one piece.
 ;; In: d1 = the open file, a word, d4 = how many bytes, a1 = the open files' table, a2 = the volume, a6 = the second
 ;;   stack
@@ -1028,3 +1110,4 @@ FORK_BYTES = 10
     tst.w d0
     rts
 .endproc
+.endif

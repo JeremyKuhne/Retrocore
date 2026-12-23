@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the trees of the extents' and the catalog's files ($4066DC-$407699)
+;; Macintosh Plus and SE ROMs: the trees of the extents' and the catalog's files ($4066DC-$407699 and $4081A6-$4091ED)
 ;;
 ;; The two files are B*-trees: records in the order of their keys. The file is in nodes of <Tree::NODE_BYTES>, which are
 ;; numbered from its start. The leaves, at level 1, have the records, and each node of the levels above has the first
@@ -93,6 +93,9 @@ NODE_ADDED_BIT = 5
 
 ;; Of <Tree::FLAGS>, set when a node was removed, so that the level above has a record too many.
 NODE_REMOVED_BIT = 4
+
+;; How many blocks a disk with one side has.
+ONE_SIDE_BLOCKS = 800
 
 ;; What a node starts with, as offsets.
 .enum TreeNode
@@ -228,7 +231,11 @@ TREE_FAILURE = 64
     movea.l a3,a0
     jsr [MarkCacheBlockChanged,pc]
     tst.w d5
+    .if SE_ROM
+    bne FirstKnown
+    .else
     bne.w FirstKnown
+    .endif
     bset #FIRST_KEY_BIT,[a4]
     FirstKnown:
     cmpi.b #LEAF_NODE,[TreeNode::KIND,a3]
@@ -236,7 +243,11 @@ TREE_FAILURE = 64
     subq.l #1,[Tree::RECORDS,a4]
     CheckEmpty:
     tst.w [TreeNode::RECORDS,a3]
+    .if SE_ROM
+    bgt GoUp
+    .else
     bgt.w GoUp
+    .endif
 
     ; The node is empty: takes it out of its level, clears it and frees it.
     movea.l a3,a0
@@ -285,7 +296,11 @@ TREE_FAILURE = 64
     ; Goes up as long as there is something to change.
     GoUp:
     subq.w #1,[Tree::LEVEL,a4]
+    .if SE_ROM
+    beq AtRoot
+    .else
     beq.w AtRoot
+    .endif
     btst #FIRST_KEY_BIT,[a4]
     bne GetParent
     btst #NODE_REMOVED_BIT,[a4]
@@ -297,6 +312,9 @@ TREE_FAILURE = 64
     move.l [a0],d2
     moveq #0,d1
     jsr [GetTreeNode,pc]
+    .if SE_ROM
+    bne.w Return
+    .endif
     movea.l a0,a2
     btst #FIRST_KEY_BIT,[a4]
     beq ToParent
@@ -337,9 +355,17 @@ TREE_FAILURE = 64
     bra Done
     CheckRoot:
     cmpi.w #1,[TreeNode::RECORDS,a3]
+    .if SE_ROM
+    bgt Done
+    .else
     bgt.w Done
+    .endif
     tst.b [TreeNode::KIND,a3]
+    .if SE_ROM
+    bne Done
+    .else
     bne.w Done
+    .endif
     subq.w #1,[Tree::DEPTH,a4]
     moveq #0,d1
     movea.l a3,a1
@@ -353,6 +379,15 @@ TREE_FAILURE = 64
     move.l d3,d1
     move.w [Tree::FILE,a4],d0
     jsr [FreeTreeNode,pc]
+    .if SE_ROM
+    move.l [Tree::ROOT,a4],d3
+    move.l d3,d2
+    moveq #0,d1
+    jsr [GetTreeNode,pc]
+    bne Return
+    movea.l a0,a3
+    bra CheckRoot
+    .endif
     Done:
     bset #HEADER_CHANGED_BIT,[a4]
     clr.w d0
@@ -408,7 +443,9 @@ TREE_FAILURE = 64
     moveq #0,d1
     movea.l [Tree::CACHE,a4],a1
     jsr [FlushCache,pc]
+    .if SE_ROM = 0
     nop
+    .endif
     Return:
     movem.l [a6]+,d1-d4/a0-a4
     move.l [a6]+,-[a7]
@@ -438,7 +475,11 @@ TREE_FAILURE = 64
     Start:
     add.w d5,d4
     GetNode:
+    .if SE_ROM
+    bsr ChangeNode
+    .else
     bsr.w ChangeNode
+    .endif
     bne Return
     CheckNode:
     tst.w d4
@@ -459,7 +500,11 @@ TREE_FAILURE = 64
     move.l [TreeNode::PREVIOUS,a3],d0
     beq AtStart
     move.l d0,d3
+    .if SE_ROM
+    bsr ChangeNode
+    .else
     bsr.w ChangeNode
+    .endif
     bne Return
     add.w [TreeNode::RECORDS,a3],d4
     bra CheckNode
@@ -469,7 +514,11 @@ TREE_FAILURE = 64
     move.l d3,[Tree::CURRENT_NODE,a4]
     move.w d4,[Tree::CURRENT_RECORD,a4]
     moveq #ERROR_NO_RECORD,d0
+    .if SE_ROM
+    bra Return
+    .else
     bra.w Return
+    .endif
     Found:
     move.w d4,d1
     movea.l a3,a1
@@ -479,7 +528,11 @@ TREE_FAILURE = 64
     clr.w d0
     Return:
     movem.l d0-d1/a0-a1,-[a6]
+    .if SE_ROM
+    bsr DropNode
+    .else
     bsr.w DropNode
+    .endif
     movem.l [a6]+,d0-d1/a0-a1
     move.l d3,d2
     bsr.w EndTreeWork
@@ -495,7 +548,11 @@ TREE_FAILURE = 64
 ;; Keeps: d4-d7, a2, a4-a7
 .proc ChangeNode
     move.l [a7]+,-[a6]
+    .if SE_ROM
+    bsr DropNode
+    .else
     bsr.w DropNode
+    .endif
     moveq #0,d1
     move.l d3,d2
     jsr [GetTreeNode,pc]
@@ -583,7 +640,11 @@ TREE_FAILURE = 64
     move.l d2,d3
     move.w d1,d5
     tst.w [Tree::LEVEL,a4]
+    .if SE_ROM
+    bgt Insert
+    .else
     bgt.w Insert
+    .endif
 
     ; The tree is empty: starts it with a leaf.
     move.w [Tree::FILE,a4],d0
@@ -591,6 +652,9 @@ TREE_FAILURE = 64
     bne.w Undo
     move.l d1,d3
     jsr [MakeNode,pc]
+    .if SE_ROM
+    bne.w Undo
+    .endif
     movea.l a0,a3
     move.b #LEAF_NODE,[TreeNode::KIND,a3]
     moveq #1,d0
@@ -727,13 +791,24 @@ TREE_FAILURE = 64
     ; The root was split: a new one gets the two nodes.
     AtRoot:
     btst #NODE_ADDED_BIT,[a4]
+    .if SE_ROM
+    beq Done
+    .else
     beq.w Done
+    .endif
     move.w [Tree::FILE,a4],d0
     jsr [AllocateTreeNode,pc]
+    .if SE_ROM
+    bne Undo
+    .else
     bne.w Undo
+    .endif
     move.l d1,d3
     move.l d3,d1
     jsr [MakeNode,pc]
+    .if SE_ROM
+    bne Undo
+    .endif
     move.l a0,d4
     clr.b [TreeNode::KIND,a0]
     moveq #1,d0
@@ -835,16 +910,32 @@ TREE_FAILURE = 64
     cmp.l [TreeHeader::NODES,a0],d2
     bne IsBad
     cmp.l [TreeHeader::FREE_NODES,a0],d2
+    .if SE_ROM
+    bcs IsBad
+    .else
     bcs.w IsBad
+    .endif
     subq.l #1,d2
     cmpi.b #TREE_LEVELS,[a0]
     bhi IsBad
     cmp.l [TreeHeader::ROOT,a0],d2
+    .if SE_ROM
+    bcs IsBad
+    .else
     bcs.w IsBad
+    .endif
     cmp.l [TreeHeader::FIRST_LEAF,a0],d2
+    .if SE_ROM
+    bcs IsBad
+    .else
     bcs.w IsBad
+    .endif
     cmp.l [TreeHeader::LAST_LEAF,a0],d2
+    .if SE_ROM
+    bcc IsGood
+    .else
     bcc.w IsGood
+    .endif
     IsBad:
     moveq #ERROR_BAD_TREE,d0
     bra Release
@@ -935,7 +1026,11 @@ TREE_FAILURE = 64
     movem.l [a6]+,d1-d2/a0-a1
     move.w [a6]+,d0
     Return:
+    .if SE_ROM
+    bsr EndTreeWork
+    .else
     bsr.w EndTreeWork
+    .endif
     movem.l [a6]+,d3-d7/a2-a4
     move.l [a6]+,-[a7]
     tst.w d0
@@ -1004,7 +1099,11 @@ TREE_FAILURE = 64
 ;; Keeps: d1-d7, a0-a7
 .proc GetTreeWorkBytes
     jsr [GetKeyBytes,pc]
+    .if SE_ROM
+    addi.w #WORK_KEY + 4,d0
+    .else
     addi.w #WORK_KEY,d0
+    .endif
     rts
 .endproc
 
@@ -1125,7 +1224,11 @@ TREE_FAILURE = 64
     sub.l d1,d5
     bge CheckLink
     subq.l #1,d4
+    .if SE_ROM
+    bra Count
+    .else
     bra.w Count
+    .endif
     CheckLink:
     tst.l [a2]
     bne NextMap
@@ -1148,6 +1251,9 @@ TREE_FAILURE = 64
     bne Return
     move.l d4,d1
     jsr [MakeNode,pc]
+    .if SE_ROM
+    bne Return
+    .endif
     movea.l a0,a2
     move.b #MAP_NODE,[TreeNode::KIND,a2]
     move.w #1,[TreeNode::RECORDS,a2]
@@ -1172,6 +1278,10 @@ TREE_FAILURE = 64
     bset #HEADER_CHANGED_BIT,[a4]
     clr.b d0
     bsr.w DropMap
+    .if SE_ROM
+    st [CacheChecksOff].w
+    bsr.w WriteTreeExtents
+    .endif
     Return:
     movem.l [a6]+,d2-d6/a2
     move.l [a6]+,-[a7]
@@ -1192,7 +1302,11 @@ TREE_FAILURE = 64
     move.l d1,d3
     suba.l a2,a2
     NextMap:
+    .if SE_ROM
+    bsr GetNextMap
+    .else
     bsr.w GetNextMap
+    .endif
     bne Return
     ext.l d1
     lsl.l #3,d1
@@ -1200,7 +1314,11 @@ TREE_FAILURE = 64
     bge NextMap
     add.l d1,d3
     divu #8,d3
+    .if SE_ROM
+    moveq #0,d0
+    .else
     clr.l d0
+    .endif
     move.w d3,d0
     clr.w d3
     swap d3
@@ -1212,7 +1330,11 @@ TREE_FAILURE = 64
     addq.l #1,[Tree::FREE_NODES,a4]
     bset #HEADER_CHANGED_BIT,[a4]
     clr.b d0
+    .if SE_ROM
+    bsr DropMap
+    .else
     bsr.w DropMap
+    .endif
     Return:
     movem.l [a6]+,d2-d3/a2
     move.l [a6]+,-[a7]
@@ -1231,7 +1353,11 @@ TREE_FAILURE = 64
     move.l a2,d0
     beq GetNode
     move.l [a2],d2
+    .if SE_ROM
+    bsr DropMap
+    .else
     bsr.w DropMap
+    .endif
     bne Return
     tst.l d2
     bne GetNode
@@ -1274,6 +1400,75 @@ TREE_FAILURE = 64
     jsr [ReleaseTreeNode,pc]
     suba.l a2,a2
     movem.l [a6]+,d1/a0-a1
+    .if SE_ROM
+    move.l [a6]+,-[a7]
+    tst.w d0
+    rts
+.endproc
+
+;; Writes where a tree's file is, after it has grown, into the spare copy of the volume's information, which is in the
+;; disk's last block but one.
+;; In: a4 = the tree, a6 = the second stack
+;; Out: zero = set if D0 is 0, a word
+;; Keeps: d0-d7, a0-a7
+.proc WriteTreeExtents
+    move.l [a7]+,-[a6]
+    movem.l d0-d2/a0-a3/a5,-[a6]
+    move.w [Tree::FILE,a4],d1
+    movea.l [FCBSPtr].w,a5
+    lea [0,a5,d1.w],a5
+    movea.l [OpenFileEntry::VOLUME,a5],a2
+    move.w [MountedVolume::DRIVE,a2],d2
+    jsr [FindDrive,pc]
+    bne Done
+
+    ; How many blocks the disk has. For the disk drives 1 and 2 it is by the disk's sides. In the Macintosh SE the third
+    ; one is by a mistake taken for a hard disk.
+    moveq #0,d2
+    move.w [Drive::BLOCKS,a3],d2
+    cmpi.w #2,[Drive::NUMBER,a3]
+    bgt GetSize
+    move.w #ONE_SIDE_BLOCKS,d2
+    tst.b [Drive::BLOCKS,a3]
+    beq GetSize
+    asl.l #1,d2
+    GetSize:
+    tst.w [Drive::KIND,a3]
+    beq SizeKnown
+    move.l [Drive::BLOCKS,a3],d2 ; the low word first
+    swap d2
+    SizeKnown:
+    subq.w #2,d2
+    move.w [MountedVolume::NUMBER,a2],d0
+    moveq #CACHE_AGAIN,d1
+    movea.l [Tree::CACHE,a4],a1
+    jsr [GetCacheBlock,pc]
+    bne Done
+    moveq #CACHE_FORGET,d1
+    cmpi.w #HIERARCHICAL_VOLUME,[a0]
+    bne Release
+    lea [VolumeInformation::CATALOG_BYTES,a0],a3
+    moveq #CATALOG_FILE_NUMBER,d0
+    cmp.l [a5],d0
+    beq Copy
+    moveq #EXTENTS_FILE_NUMBER,d0
+    cmp.l [a5],d0
+    bne Release
+    lea [VolumeInformation::EXTENTS_BYTES,a0],a3
+    Copy:
+    move.l [OpenFileEntry::SPACE,a5],[a3]+
+    moveq #EXTENTS_BYTES / 4 - 1,d0
+    lea [OpenFileEntry::EXTENTS,a5],a1
+    NextLong:
+    move.l [a1]+,[a3]+
+    dbf d0,NextLong
+    move.l [Time].w,[VolumeInformation::CHANGED,a0]
+    moveq #CACHE_WRITE,d1
+    Release:
+    jsr [ReleaseCacheBlock,pc]
+    Done:
+    movem.l [a6]+,d0-d2/a0-a3/a5
+    .endif
     move.l [a6]+,-[a7]
     tst.w d0
     rts
@@ -1439,6 +1634,9 @@ TREE_FAILURE = 64
     AddNode:
     move.l d3,d1
     jsr [MakeNode,pc]
+    .if SE_ROM
+    bne Return
+    .endif
     movea.l a0,a2
     move.b [TreeNode::KIND,a3],[TreeNode::KIND,a2]
     move.l [TreeNode::PREVIOUS,a3],[TreeNode::PREVIOUS,a2]
@@ -1477,6 +1675,11 @@ TREE_FAILURE = 64
 ;;   to be added, d2 = the leaf's number
 ;; Keeps: d3-d7, a2-a7
 .proc SearchTree
+    .if SE_ROM
+    move.l [SearchTreeVector].w,-[a7]
+    rts
+    Routine:
+    .endif
     move.l [a7]+,-[a6]
     movem.l d3-d7/a2-a3,-[a6]
     move.l a0,d7
@@ -1484,10 +1687,19 @@ TREE_FAILURE = 64
     bgt FromRoot
     moveq #ERROR_NO_RECORD,d0
     suba.l a1,a1
+    .if SE_ROM
+    moveq #0,d1
+    moveq #0,d2
+    .else
     clr.l d1
     clr.l d2
+    .endif
     clr.w [Tree::LEVEL,a4]
+    .if SE_ROM
+    bra Return
+    .else
     bra.w Return
+    .endif
     FromRoot:
     moveq #1,d6
     move.l [Tree::ROOT,a4],d3
@@ -1495,7 +1707,11 @@ TREE_FAILURE = 64
     moveq #0,d1
     move.l d3,d2
     jsr [GetTreeNode,pc]
+    .if SE_ROM
+    bne Return
+    .else
     bne.w Return
+    .endif
     movea.l a0,a1
     movea.l d7,a0
     jsr [SearchNode,pc]
@@ -1601,7 +1817,11 @@ TREE_FAILURE = 64
     cmp.l [a1],d1
     bls IsBad
     cmp.l [TreeNode::PREVIOUS,a1],d1
+    .if SE_ROM
+    bls IsBad
+    .else
     bls.w IsBad
+    .endif
     move.b [TreeNode::KIND,a1],d0
     addq.b #1,d0
     cmpi.b #MAP_NODE + 1,d0
@@ -1615,7 +1835,11 @@ TREE_FAILURE = 64
     add.l d1,d0
     divu #6,d0 ; no record of the ROM's trees takes less, with its offset
     cmp.w [TreeNode::RECORDS,a1],d0
+    .if SE_ROM
+    bcs IsBad
+    .else
     bcs.w IsBad
+    .endif
     move.w [TreeNode::RECORDS,a1],d1
     move.w d1,d0
     bsr.w GetRecordOffset
@@ -1627,9 +1851,17 @@ TREE_FAILURE = 64
     btst #0,d0
     bne IsBad
     cmpi.w #TreeNode::DATA,d0
+    .if SE_ROM
+    bcs IsBad
+    .else
     bcs.w IsBad
+    .endif
     cmp.w d2,d0
+    .if SE_ROM
+    bcc IsBad
+    .else
     bcc.w IsBad
+    .endif
     move.w d0,d2
     dbf d1,CheckOffset
     bra IsGood
@@ -1725,11 +1957,19 @@ TREE_FAILURE = 64
     move.l [a0],d2
     Chosen:
     bne GetNode
+    .if SE_ROM
+    moveq #0,d1
+    .else
     clr.l d1
+    .endif
     bra Good
     GetNode:
     moveq #0,d1
+    .if SE_ROM
+    bsr GetTreeNode
+    .else
     bsr.w GetTreeNode
+    .endif
     bne Return
     move.l d2,d1
     movea.l a0,a1
@@ -1804,7 +2044,11 @@ TREE_FAILURE = 64
 ;; Out: d0 = the offset, a word, a0 = where the node has it
 ;; Keeps: d1-d7, a1-a7
 .proc GetRecordOffset
+    .if SE_ROM
+    bsr GetOffsetPlace
+    .else
     bsr.w GetOffsetPlace
+    .endif
     move.w [a0],d0
     rts
 .endproc
@@ -1882,7 +2126,11 @@ TREE_FAILURE = 64
     movea.l a0,a3
     move.w d0,d3
     move.l a3,d1
+    .if SE_ROM
+    moveq #0,d0
+    .else
     clr.l d0
+    .endif
     move.w d3,d0
     add.l a1,d0
     sub.l d0,d1

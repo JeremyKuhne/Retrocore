@@ -1,5 +1,6 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: QuickDraw's calls for images, masks, scrolling and packed data ($40C8CC-$40D061)
+;; Macintosh Plus and SE ROMs: QuickDraw's calls for images, masks, scrolling and packed data ($40C8CC-$40D061 and
+;; $417048-$4177DD)
 ;;
 ;; A call to copy an image goes to the port's own routine, or to <StdBits>, if the image is copied to the port's.
 ;; *Inside Macintosh*, Volumes III (INSIDEMAC3) and IV (INSIDEMAC4), list the calls.
@@ -910,7 +911,11 @@ LEAST_PACKED_BYTES = 8
     addq.w #1,d2
     move.b d2,[a2]
     SetAddresses:
+    .if SE_ROM
+    moveq #0,d0
+    .else
     clr.l d0
+    .endif
     move.w [4 + PackCall::COUNT,a7],d0
     movea.l [4 + PackCall::FROM,a7],a0
     add.l d0,[a0]

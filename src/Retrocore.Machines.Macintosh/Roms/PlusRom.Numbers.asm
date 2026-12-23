@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: calculation with fixed point numbers ($4157B2-$415BDF)
+;; Macintosh Plus and SE ROMs: calculation with fixed point numbers ($4157B2-$415BDF and $40FDF4-$41021B)
 ;;
 ;; A *fixed point number* is a long with 16 bits after the point. A *fraction* is a long with 30 bits after the point,
 ;; so it goes from -2 to nearly 2. Most routines give the largest number for a result that is too large, and the
@@ -293,8 +293,16 @@ FLOAT_SIGN_BIT = 15
     bpl ShiftDividend
     tst.w d3
     ble FixMulRoutine::GiveResult
+    .if SE_ROM
+    cmpi.w #32,d3
+    blt TryBit
+    bgt GiveLargest
+    cmp.l d1,d2
+    bcs BitDone
+    .else
     cmpi.w #FRACTION_QUOTIENT_BITS,d3
     ble TryBit
+    .endif
     bra GiveLargest
     NextBit:
     add.l d0,d0
@@ -410,28 +418,51 @@ FLOAT_SIGN_BIT = 15
 .endproc
 
 ;; Rounds a fixed point number to a whole number: the FixRound trap. For a number less than 0 the result isn't the
-;; nearest one: it takes away a half and then rounds down, so that -1 gives -2.
+;; nearest one: it takes away a half and then rounds down, so that -1 gives -2. In the Macintosh SE it is the nearest
+;; one.
 ;; In: 4(a7) = the number
-;; Out: a7 = without the parameter, (a7) = the whole number, a word that the caller has made room for, d0-d1 = changed
-;; Keeps: d2-d7, a0-a6
+;; Out: a7 = without the parameter, (a7) = the whole number, a word that the caller has made room for, d0-d1 = changed,
+;;   and a0 in the SE
+;; Keeps: d2-d7, a1-a6
 .proc FixRound
+    .if SE_ROM
+    movea.l [a7]+,a0
+    .endif
     moveq #1,d1
     ror.w #1,d1
+    .if SE_ROM
+    move.l [a7]+,d0
+    .else
     move.l [4,a7],d0
+    .endif
     bpl AddHalf
+    .if SE_ROM
+    not.w d1
+    .else
     neg.l d1
+    .endif
     AddHalf:
     add.l d1,d0
     bvc Give
+    .if SE_ROM
+    moveq #-2,d0
+    ror.l #1,d0
+    .else
     bpl TooLarge
     subq.w #1,d1
     TooLarge:
     swap d1
     move.l d1,d0
+    .endif
     Give:
     swap d0
+    .if SE_ROM
+    move.w d0,[a7]
+    jmp [a0]
+    .else
     move.w d0,[8,a7]
     bra HiWord::DropLong
+    .endif
 .endproc
 
 ;; Finds a cosine: the FracCos trap.
@@ -485,7 +516,11 @@ FLOAT_SIGN_BIT = 15
     move.l a2,-[a7]
 
     ; Room for the results of the four calls.
+    .if SE_ROM
+    suba.w #4 * 4,a7
+    .else
     suba.l #4 * 4,a7
+    .endif
     move.l d3,-[a7]
     move.l d3,-[a7]
     bsr.w FracMul
@@ -566,7 +601,11 @@ CosineTerms:
     move.l a2,-[a7]
 
     ; Room for the results of the eight calls.
+    .if SE_ROM
+    suba.w #8 * 4,a7
+    .else
     suba.l #8 * 4,a7
+    .endif
 
     ; Divides the smaller one by the other. If it is 0, so is the angle.
     cmp.l d3,d0
@@ -579,7 +618,11 @@ CosineTerms:
     NoX:
     move.l d3,d0
     IsZero:
+    .if SE_ROM
+    adda.w #8 * 4 + 4,a7
+    .else
     adda.l #8 * 4 + 4,a7
+    .endif
     bra AngleKnown
     NotTurned:
     move.l d0,-[a7]
@@ -752,7 +795,11 @@ ArctangentTerms:
     moveq #1,d0
     bra Turn
     Largest:
+    .if SE_ROM
+    moveq #0,d0
+    .else
     clr.l d0
+    .endif
     subq.l #2,d0
     Turn:
     ror.l #1,d0
@@ -769,8 +816,8 @@ ArctangentTerms:
     bra Frac2Fix::Shift
 .endproc
 
-;; Rounds a fraction to a fixed point number: the Frac2Fix trap. Rounding only adds to the low word, so what is nearly 1
-;; gives 0.
+;; Rounds a fraction to a fixed point number: the Frac2Fix trap. In the Macintosh Plus rounding only adds to the low
+;; word, so what is nearly 1 gives 0.
 ;; In: 4(a7) = the fraction
 ;; Out: a7 = without the parameter, (a7) = the fixed point number, a long that the caller has made room for, d0-d1 =
 ;;   changed, a0 = changed
@@ -784,14 +831,22 @@ ArctangentTerms:
     neg.l d0
     lsr.l d1,d0
     bcc Negate
+    .if SE_ROM
+    addq.l #1,d0
+    .else
     addq.w #1,d0
+    .endif
     Negate:
     neg.l d0
     bra X2Frac::Give
     Positive:
     lsr.l d1,d0
     bcc X2Frac::Give
+    .if SE_ROM
+    addq.l #1,d0
+    .else
     addq.w #1,d0
+    .endif
     bra X2Frac::Give
 .endproc
 

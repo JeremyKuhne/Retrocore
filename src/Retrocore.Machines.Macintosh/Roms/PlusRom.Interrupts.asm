@@ -1,10 +1,10 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: queues and interrupts ($4019CA-$401C89)
+;; Macintosh Plus and SE ROMs: queues and interrupts ($4019CA-$401C89 and $402AB6-$402CB5)
 ;;
 ;; The Operating System's queues, whose routines every manager uses, and the handlers of the three interrupts: the
 ;; VIA's, the SCC's, and both at once. A handler finds its chip's reason, and calls the routine for it from <Lvl1DT>,
 ;; <Lvl2DT> or <ExtStsDT>. The vertical blanking's, 60 times a second, does the system's regular work: the ticks, the
-;; cursor, the mouse's button and the keyboard, and the tasks that programs add with <VInstall>.
+;; cursor, in the Macintosh Plus the mouse's button and the keyboard, and the tasks that programs add with <VInstall>.
 ;;
 ;; *Inside Macintosh* (INSIDEMAC3) has the queues' and the tasks' layouts.
 
@@ -86,7 +86,7 @@ SCC_STATUS_INTERRUPTS = 15
 ;; The SCC's command that lets a channel's lines interrupt again.
 SCC_RESET_STATUS = $10
 
-;; Of a channel's status, the DCD line, which has the mouse's movement.
+;; Of a channel's status, the DCD line, which has the mouse's movement in the Macintosh Plus.
 SCC_CARRIER_DETECT = $08
 
 ;; The ticks that the mouse's button must stay as it is before another change counts.
@@ -100,9 +100,13 @@ MOUSE_DOWN = 1
 ;; Also: mouseUp (INSIDEMAC3)
 MOUSE_UP = 2
 
-;; The Macintosh Plus's SCSI chip, where it is read (<ScsiRead>). <ViaInterrupt> has code for its interrupt, which only
-;; the first revision runs.
+;; The SCSI chip, where it is read (<ScsiRead>). In the Macintosh Plus's ROM, <ViaInterrupt> has code for its interrupt,
+;; which only the first revision runs.
+.if SE_ROM
+ScsiBase = $5FF000
+.else
 ScsiBase = $580000
+.endif
 
 ;; Of the SCSI chip's status, that it asks for an interrupt.
 SCSI_INTERRUPT_BIT = 4
@@ -188,10 +192,11 @@ SCSI_INTERRUPT_BIT = 4
 .endproc
 
 ;; The level 1 interrupt's handler: the VIA's. Calls the routine in <Lvl1DT> for the lowest of the VIA's flags that is
-;; set and enabled, or the last one, bit 7's, for none. In the first revision it returns at once when the SCSI chip
-;; asks for an interrupt.
+;; set and enabled, or the last one, bit 7's, for none. In the Macintosh Plus's first revision it returns at once when
+;; the SCSI chip asks for an interrupt.
 .proc ViaInterrupt
     movem.l d0-d3/a0-a3,-[a7]
+    .if SE_ROM = 0
 
     ; The first revision looks at the SCSI chip's interrupt here. In the others a branch that is always taken goes over
     ; it.
@@ -206,6 +211,7 @@ SCSI_INTERRUPT_BIT = 4
     beq NoScsi
     tst.b [ScsiRead::RESET_INTERRUPT,a0]
     bra Done
+    .endif
     NoScsi:
     lea [Lvl1DT - 4].w,a0
     movea.l [ViaAddress].w,a1
@@ -252,8 +258,8 @@ SCSI_INTERRUPT_BIT = 4
     rte
 .endproc
 
-;; The handler of channel B's external and status interrupts: for the mouse's movement down and up, or else the serial
-;; driver's.
+;; The handler of channel B's external and status interrupts: for the DCD line, the mouse's movement down and up in the
+;; Macintosh Plus, or else the serial driver's.
 ;; In: a0 = the channel's control register for reads, a1 = the same for writes
 .proc SccStatusB
     move.b [a0],d0 ; the lines as they were at the interrupt
@@ -262,16 +268,16 @@ SCSI_INTERRUPT_BIT = 4
     bra SccStatusA::ChannelFound
 .endproc
 
-;; The handler of channel A's external and status interrupts: for the mouse's movement across, or else the serial
-;; driver's.
+;; The handler of channel A's external and status interrupts: for the DCD line, the mouse's movement across in the
+;; Macintosh Plus, or else the serial driver's.
 ;; In: a0 = the channel's control register for reads, a1 = the same for writes
 .proc SccStatusA
     move.b [a0],d0 ; the lines as they were at the interrupt
     lea [SccLinesA].w,a3
     lea [ExtStsDT + 8].w,a2
 
-    ; Which lines have changed since the last time, of those that interrupt. When it is only the mouse's, its routine is
-    ; the second of the channel's two in <ExtStsDT>.
+    ; Which lines have changed since the last time, of those that interrupt. When it is only DCD, its routine is the
+    ; second of the channel's two in <ExtStsDT>.
     ChannelFound:
     move.b #SCC_STATUS_INTERRUPTS,[a1]
     move.b [a3],d1
@@ -322,15 +328,26 @@ SCSI_INTERRUPT_BIT = 4
     move.l [StackLow].w,d0
     beq StackChecked
     cmpa.l d0,a7
+    .if SE_ROM
+    bcc StackNoted
+    .else
     bcc.w StackNoted
+    .endif
     move.l a7,[StackLow].w
     StackNoted:
     movea.l [ApplZone].w,a1
     cmpa.l [a1],a7
+    .if SE_ROM
+    bcc StackChecked
+    .else
     bcc.w StackChecked
+    .endif
     moveq #SystemError::STACK_IN_HEAP,d0
     Trap SysError
     StackChecked:
+    .if SE_ROM
+    move.l [CursorTask].w,d0
+    .else
     movea.l [CursorTask].w,a0
     jsr [a0]
 
@@ -364,6 +381,7 @@ SCSI_INTERRUPT_BIT = 4
     andi.b #32 - 1,d0
     bne RunTasks
     move.l [KeyboardTask].w,d0
+    .endif
     beq RunTasks
     movea.l d0,a0
     jsr [a0]
@@ -392,6 +410,8 @@ SCSI_INTERRUPT_BIT = 4
     bclr #IN_VERTICAL_BLANKING_BIT,[VBLQueue].w
     rts
 .endproc
+
+.if SE_ROM = 0
 
 ;; The SCC's status handler for the mouse's movement across, on channel A: a line of the mouse's changed, and whether
 ;; its other line, on the VIA, is the same tells the direction.
@@ -431,10 +451,11 @@ SCSI_INTERRUPT_BIT = 4
     move.b [CursorFollows].w,[CursorMoved].w
     rts
 .endproc
+.endif
 
 ;; Adds a task to those that the vertical blanking's handler calls: the VInstall trap. A task is called in the ticks
 ;; whose remainder, when they are divided by its count, is its phase, so that tasks with the same count can be spread
-;; over different ticks.
+;; over different ticks. In the Macintosh SE one with the phase 0 just counts from now on.
 ;; In: a0 = the task (<Task>)
 ;; Out: d0 = 0, or <ERROR_WRONG_TYPE>
 .proc VInstall
@@ -445,6 +466,10 @@ SCSI_INTERRUPT_BIT = 4
     rts
     RightType:
     move.w [Task::COUNT,a0],d1
+    .if SE_ROM
+    beq Add
+    tst.w [Task::PHASE,a0]
+    .endif
     beq Add
     move sr,-[a7]
     ori #LEVEL_1_HELD,sr

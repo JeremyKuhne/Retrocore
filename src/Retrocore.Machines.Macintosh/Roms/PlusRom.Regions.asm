@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: QuickDraw's regions ($40BBF6-$40C2C5)
+;; Macintosh Plus and SE ROMs: QuickDraw's regions ($40BBF6-$40C2C5 and $416366-$416A35)
 ;;
 ;; A <Region> has a rectangle around it, and unless it is one, the columns where each line differs from the one before.
 ;; To make one from lines and shapes, those leave points, the ends of its edges, which are sorted and packed. Two
@@ -629,7 +629,11 @@ FillRgn:
     moveq #1,d0
     bra Return
     Different:
+    .if SE_ROM
+    moveq #0,d0
+    .else
     clr.l d0
+    .endif
     Return:
     move.b d0,[$000C,a7]
     movea.l [a7]+,a0

@@ -2,7 +2,8 @@
 ;; Macintosh 64K ROM: the Operating System's Event Manager ($40377C-$4038D3)
 ;;
 ;; The event queue: what the user and the system do, such as a key going down, until a program takes it out. Its entries
-;; are in <EventBuffer>, made by <InitEventQueue>. When all are in use, a new event takes the place of the oldest.
+;; are in <EventBuffer>, made by <Traps::InitEventQueue>. When all are in use, a new event takes the place of the
+;; oldest.
 ;;
 ;; *Inside Macintosh* (INSIDEMAC3) has the layouts of an event and of the queue's entries.
 

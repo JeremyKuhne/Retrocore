@@ -24,7 +24,8 @@ public static class CpuCatalog
 
     /// <summary>
     ///  Gets every instruction set by name, such as <c>Mos6502</c>, <c>65SC02</c>, <c>Z80</c>, <c>M6800</c>, <c>M6809</c>, <c>I8080</c>,
-    ///  <c>M68000</c>, <c>TMS9900</c>, <c>GPL</c>, <c>W65C816</c>, <c>M50740</c>, <c>Pcode</c> or <c>Cop421</c>; names ignore case.
+    ///  <c>M68000</c>, <c>TMS9900</c>, <c>GPL</c>, <c>W65C816</c>, <c>M50740</c>, <c>Pcode</c>, <c>Cop421</c> or <c>Pic1654</c>;
+    ///  names ignore case.
     /// </summary>
     public static IReadOnlyDictionary<string, InstructionSet> InstructionSets => s_sets;
 
@@ -57,6 +58,9 @@ public static class CpuCatalog
 
         // Nor has the COP421: the Lisa's Cop421.asm writes its instructions with macros, under .cpu Cop421.
         sets.Add(MacroCpus.Cop421, InstructionSet.MacroOnly(MacroCpus.Cop421, M6502Isa.Description));
+
+        // Nor has the PIC1654: the Macintosh SE's Pic1654.asm writes them under .cpu Pic1654.
+        sets.Add(MacroCpus.Pic1654, InstructionSet.MacroOnly(MacroCpus.Pic1654, M6502Isa.Description));
         return sets;
     }
 }

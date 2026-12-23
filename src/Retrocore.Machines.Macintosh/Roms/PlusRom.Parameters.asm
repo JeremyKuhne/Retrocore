@@ -267,6 +267,8 @@ CONTROL_TRACK_CACHE = 9
 
 ;; The drive queue's entries, as offsets.
 .enum Drive
+    ;; What <Drive::BLOCKS> is: a word, 0 if it is only a word. It is where other queues' entries have <Task::TYPE>.
+    KIND = 4
     ;; The drive's number.
     ;; Also: dQDrive (INSIDEMAC4)
     NUMBER = 6
@@ -276,6 +278,10 @@ CONTROL_TRACK_CACHE = 9
     ;; Whose the disk's file system is: a word, 0 for the ROM's File Manager.
     ;; Also: dQFSID (INSIDEMAC4)
     FILE_SYSTEM = 10
+    ;; How many blocks the drive has: a word, or, for a <Drive::KIND> other than 0, its low word and then its high one.
+    ;; A disk drive has nonzero in the first byte for a disk with two sides instead.
+    ;; Also: dQDrvSz (INSIDEMAC4)
+    BLOCKS = 12
 .endenum
 
 ;; A mounted volume, as offsets into its volume control block. One of the old, flat file system ends before
@@ -350,9 +356,10 @@ CONTROL_TRACK_CACHE = 9
     ;; The bytes of a flat volume's allocation block map: a word.
     ;; Also: vcbMLen (INSIDEMAC4)
     BLOCK_MAP_BYTES = 88
-    ;; The place of the file that <GetFileInformation> told about last, a word, or 0 when it went by a name on a
-    ;; hierarchical volume. On a flat volume it is that of the first file in the same block of the directory, a name
-    ;; leaves it as it is, and <GetCatInfo> sets it too.
+    ;; The place of the file that <GetFileInformation> told about last, a word, or in the Macintosh Plus 0 when it
+    ;; went by a name on a hierarchical volume. On a flat volume it is that of the first file in the same block of the
+    ;; directory, and a name leaves it as it is, in the Macintosh SE on any volume. <GetCatInfo> sets it too, in the
+    ;; Macintosh SE to -1 when it goes by an index on a hierarchical volume.
     ;; Also: vcbDirIndex (INSIDEMAC4)
     LISTED_INDEX = 90
     ;; For a flat volume, the block of the directory that has that file: a word.
@@ -446,6 +453,9 @@ FILES_OPEN_BIT = 6
     ;; As <MountedVolume::KIND>.
     ;; Also: drSigWord (INSIDEMAC4)
     KIND = 0
+    ;; As <MountedVolume::CHANGED>.
+    ;; Also: drLsMod (INSIDEMAC4)
+    CHANGED = 6
     ;; As <MountedVolume::BLOCK_BYTES>.
     ;; Also: drAlBlkSiz (INSIDEMAC4)
     BLOCK_BYTES = 20
@@ -888,6 +898,11 @@ ERROR_REQUEST_ENDED = -1105
     SMALL_HEAP = 126
     ;; The system heap's bytes with more memory.
     LARGE_HEAP = 134
+    ;; For a disk made for the Macintosh SE or later, how many bytes the system heap grows by, to which a
+    ;; part of memory is added.
+    HEAP_BASE = 140
+    ;; How much of the memory is added, a fraction in 1/2^30ths.
+    HEAP_PART = 144
 .endenum
 
 ;; What <Startup::MARK> holds, the letters LK.

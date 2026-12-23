@@ -131,14 +131,6 @@ SCC_CLOCK = 14
 ;; <SCC_RESET_STATUS>, which a later version of the drivers has here, would forget the lines' changes.
 SCC_RESET_CHECKSUM = $40
 
-;; Writes an SCC register's setting for <SetSerialPort>.
-;; Parameters:
-;;   register = the register's number
-;;   value = what to write to it
-.macro SccPair register, value
-    .byte value, register
-.endmacro
-
 ;; The driver .AIn, from its <DriverHeader> on.
 ModemInput:
     DriverStart ModemInput, INPUT_TAKES, OpenModemInput, ReadModem, ControlSerialA, SerialAStatus, CloseInput

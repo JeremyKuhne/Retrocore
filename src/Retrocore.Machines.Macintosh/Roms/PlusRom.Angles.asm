@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: QuickDraw's angles ($40B790-$40B981)
+;; Macintosh Plus and SE ROMs: QuickDraw's angles ($40B790-$40B981 and $415F00-$4160F1)
 ;;
 ;; An angle goes clockwise from straight up, in degrees. A slope is how far across a line goes for each point down, so
 ;; it is negative to the upper right: the tangent with the other sign. *Inside Macintosh*, Volume III (INSIDEMAC3),

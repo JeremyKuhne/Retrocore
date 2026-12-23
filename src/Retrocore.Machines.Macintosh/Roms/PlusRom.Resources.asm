@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the Resource Manager ($413354-$4148A7)
+;; Macintosh Plus and SE ROMs: the Resource Manager ($413354-$4148A7 and $40D958-$40EEC9)
 ;;
 ;; A resource file has a header, the resources' data, and a map (<ResourceMap>): a list of the types (<ResourceType>),
 ;; for each type a list of its resources (<ResourceEntry>), and the resources' names. The maps of the open files are in
@@ -78,6 +78,10 @@ MAP_READ_ONLY_BIT = 7
 
 ;; Both to write the map and to compact the file.
 COMPACT_AND_WRITE = 1 << MAP_COMPACT_BIT | 1 << MAP_CHANGED_BIT
+
+;; The bytes of the buffer on the stack with which the Macintosh SE compacts a file when the file or the largest
+;; free block is smaller than that.
+SMALL_BUFFER_BYTES = 1024
 
 ;; A type of resource in a map.
 .enum ResourceType
@@ -365,7 +369,11 @@ EmptyResourceFile:
     movea.l [ROMBase].w,a0
     adda.l [RESOURCES_OFFSET,a0],a0
     movea.l a0,a2
+    .if SE_ROM
+    moveq #ZONE_LONGS + 2,d0
+    .else
     moveq #ZONE_LONGS,d0
+    .endif
     add.w [a0]+,d0
     asl.l #2,d0
     add.w [a0]+,d0
@@ -394,7 +402,11 @@ EmptyResourceFile:
     moveq #0,d0
     move.w [a2]+,d0
     Trap NewHandle
+    .if SE_ROM
+    Trap HLock
+    .else
     bset #LOCKED_BIT,[a0]
+    .endif
     move.l a0,[RomMapHandle].w
     move.l [a7]+,[TheZone].w
     rts
@@ -565,7 +577,8 @@ EmptyResourceFile:
 ;; Reads the first part of a file's data into a new block.
 ;;
 ;; It tries three sizes, but it takes them from addresses 16, 12 and 8. Those are the 68000's vectors for errors, which
-;; lead to the ROM, so as sizes they are too large for any room, and nothing is read.
+;; lead to the ROM, so as sizes they are too large for any room, and nothing is read. The Macintosh SE has them from the
+;; same places after <LastResource>, where the file's header has put them.
 ;; In: a4 = the map's handle, LastResource = 0 not to, d6 = the file's number, a word, a6 = <ResourceCall>'s frame
 ;; Out: d0 = 0 or more, or -1 if it wasn't read, which the negative flag says too, d7 = the block's handle,
 ;;   LastResource = how many bytes it has
@@ -576,7 +589,11 @@ EmptyResourceFile:
     ; D7 is the room there can be: what the heap can still grow, or the largest block.
     moveq #0,d7
     move.l a7,d0
+    .if SE_ROM
+    Trap StripAddress
+    .else
     and.l [Lo3Bytes].w,d0
+    .endif
     sub.l [MinStack].w,d0
     cmp.l [ApplLimit].w,d0
     bcs LimitKnown
@@ -593,13 +610,25 @@ EmptyResourceFile:
     ble RoomKnown
     move.l d0,d7
     RoomKnown:
+    .if SE_ROM
+    move.l [LastResource + 16].w,d0
+    .else
     move.l [16].w,d0
+    .endif
     bsr TrySize
     bpl SizeKnown
+    .if SE_ROM
+    move.l [LastResource + 12].w,d0
+    .else
     move.l [12].w,d0
+    .endif
     bsr TrySize
     bpl SizeKnown
+    .if SE_ROM
+    move.l [LastResource + 8].w,d0
+    .else
     move.l [8].w,d0
+    .endif
     bsr TrySize
     bmi Failed
 
@@ -690,12 +719,20 @@ EmptyResourceFile:
 
     ; What follows the header, for the mark.
     movea.l a1,a0
+    .if SE_ROM
+    adda.w #MAP_HEADER_BYTES,a0
+    .else
     adda.l #MAP_HEADER_BYTES,a0
+    .endif
     lea [LastResource].w,a1
     moveq #FILE_START_BYTES - MAP_HEADER_BYTES,d0
     Trap BlockMove
     movea.l a0,a1
+    .if SE_ROM
+    suba.w #MAP_HEADER_BYTES,a1
+    .else
     suba.l #MAP_HEADER_BYTES,a1
+    .endif
     bsr CheckQuickMark
 
     ; The map, except for the first 12 bytes, which it shares with the header.
@@ -874,6 +911,9 @@ EmptyResourceFile:
 .proc OpenResFileRoutine
     bsr.w BeginCall
     Open:
+    .if SE_ROM
+    move.l [MinusOne].w,[LastExtraSpace].w
+    .endif
     movea.l [a0],a1
     bsr.w OpenResourceMap
     move.w d6,[ResourceCall::AFTER_LONG,a6]
@@ -1034,6 +1074,7 @@ EmptyResourceFile:
     rts
 .endproc
 
+.if SE_ROM = 0
 ;; Finds how large a buffer to use for a compaction: for the whole file, or what there is in one block, but at least
 ;; <LEAST_BUFFER_BYTES>.
 ;; In: a4 = the map's handle
@@ -1056,6 +1097,7 @@ EmptyResourceFile:
     Ordered:
     rts
 .endproc
+.endif
 
 ;; Writes a resource file's changes: the UpdateResFile trap. With <MAP_COMPACT_BIT>, the data that no resource has any
 ;; more is taken out.
@@ -1122,7 +1164,11 @@ EmptyResourceFile:
     add.l d0,d7
     and.l [Lo3Bytes].w,d7
     bsr.w FindInFileOrder::Next
+    .if SE_ROM
+    bmi.w DataWritten
+    .else
     bmi DataWritten
+    .endif
     NextPlace:
     move.l d7,d0
     sub.l [ResourceEntry::PLACE,a2],d0
@@ -1131,12 +1177,40 @@ EmptyResourceFile:
 
     ; From here on they are copied, through a buffer.
     suba.l [a4],a2
+    .if SE_ROM
+    bsr.w GetResourceFileEnd
+    move.l d0,d3
+    Trap MaxBlock
+    cmp.l d3,d0
+    bge Smaller
+    exg d3,d0
+    Smaller:
+
+    ; At least 1 KB. If the file or the largest block is smaller, the buffer is on the stack, and A3 points to its
+    ; address as a handle would.
+    moveq #SMALL_BUFFER_BYTES >> 4,d0
+    asl.w #4,d0
+    cmp.l d0,d3
+    bge GetBuffer
+    move.l d0,d3
+    link a3,#-SMALL_BUFFER_BYTES
+    move.l a7,[a3]
+    bra HasBuffer
+    GetBuffer:
+    .else
     bsr.w GetBufferSize
+    .endif
     move.l d3,d0
     Trap NewHandle
+    .if SE_ROM = 0
     adda.l [a4],a2
+    .endif
     Trap HLock
     movea.l a0,a3
+    .if SE_ROM
+    HasBuffer:
+    adda.l [a4],a2
+    .endif
     move.l [a3],d0
     and.l [Lo3Bytes].w,d0
     add.l d0,d3
@@ -1171,8 +1245,18 @@ EmptyResourceFile:
     add.l [a0],d2
     bsr.w WriteResourceFile::AtPlace
     add.l d0,d7
+    .if SE_ROM
+    cmpa.l a7,a3
+    bhi OnStack
+    .endif
     movea.l a3,a0
     Trap DisposHandle
+    .if SE_ROM
+    bra BufferFreed
+    OnStack:
+    unlk a3
+    BufferFreed:
+    .endif
     movea.l [a4],a3
     DataWritten:
     move.l d7,[ResourceMap::DATA_LENGTH,a3]
@@ -1294,7 +1378,8 @@ EmptyResourceFile:
 ;; Copies a resource to a compaction's buffer from the file, and gives it its new place.
 ;;
 ;; If it is longer than what the buffer has of it, and has moved, the rest is read from the wrong place: the ROM works
-;; that out from the entry after that has the new place. Takes the same as <UpdateResFileRoutine::CopyNext>.
+;; that out from the entry after that has the new place. The Macintosh SE works it out right. Takes the same as
+;; <UpdateResFileRoutine::CopyNext>.
 .proc CopyFromFile
     move.l [ResourceEntry::PLACE,a2],d0
     and.l [Lo3Bytes].w,d0
@@ -1326,17 +1411,28 @@ EmptyResourceFile:
     and.l [Lo3Bytes].w,d0
     movea.l a1,a0
     adda.l d0,a0
+    .if SE_ROM
+    bsr.w GetBufferedData::GetLong
+    addq.l #4,d0
+    subq.l #4,a0
+    .else
     moveq #4,d0
     bsr.w CopyFromMemory::AppendBytes
     bsr.w GetBufferedData::GetLong
+    .endif
     move.l d0,d2
     add.l a0,d2
     cmp.l d2,d4
     bge.w CopyFromMemory::AppendBytes
 
     ; The part that is there, and then the rest.
+    .if SE_ROM
+    add.l a0,d5
+    sub.l a1,d5
+    .else
     move.l [ResourceEntry::PLACE,a2],d5
     addq.l #4,d5
+    .endif
     and.l [Lo3Bytes].w,d5
     move.l d0,d2
     move.l d4,d0
@@ -1436,8 +1532,12 @@ EmptyResourceFile:
 ;; Out: a7 = without the parameter
 ;; Keeps: d1-d7, a1-a6
 .proc CloseResFileRoutine
+    .if SE_ROM
+    move.l [MinusOne].w,[LastExtraSpace].w
+    .else
     move.w #-1,[LastFamily].w
     clr.l [LastFOND].w
+    .endif
     move.w [LastResource + FoundResource::REFERENCE].w,d0
     cmp.w [4,a7],d0
     bne PlaceForgotten
@@ -2262,7 +2362,13 @@ EmptyResourceFile:
     Trap HandleZone
 
     ; A long before the data says where the master pointer is in the zone.
+    .if SE_ROM
+    move.l [-4,a1],d0
+    and.l [Lo3Bytes].w,d0
+    adda.l d0,a0
+    .else
     adda.l [-4,a1],a0
+    .endif
     move.l a0,[ResourceEntry::HANDLE,a2]
     tst.b [ResLoad].w
     beq Done
@@ -2359,8 +2465,8 @@ EmptyResourceFile:
 
 ;; Gives a master pointer the flags for a resource's attributes.
 ;; In: a0 = the handle, d1 = the attributes, a byte
-;; Out: d1 = changed
-;; Keeps: d0, d2-d7, a0-a7
+;; Out: d1 = changed, d0 = changed in the Macintosh SE
+;; Keeps: d2-d7, a0-a7
 .proc SetHandleFlags
     ; <ENTRY_PURGEABLE_BIT> goes to extend and <ENTRY_LOCKED_BIT> to the sign.
     lsl.b #3,d1
@@ -2373,8 +2479,15 @@ EmptyResourceFile:
     ; They come out as <PURGEABLE_BIT> and <LOCKED_BIT>, and the 1 that was bit 7 as <RESOURCE_BLOCK_BIT>.
     Turn:
     roxr.b #2,d1
+    .if SE_ROM
+    Trap HGetState
+    andi.b #(1 << RESOURCE_BLOCK_BIT) - 1,d0
+    or.b d1,d0
+    Trap HSetState
+    .else
     andi.b #(1 << RESOURCE_BLOCK_BIT) - 1,[a0]
     or.b d1,[a0]
+    .endif
     rts
 .endproc
 
@@ -2674,7 +2787,8 @@ EmptyResourceFile:
     bra.w WriteResourceFile::SetError
 .endproc
 
-;; Checks a map that was read: the file isn't longer than 16 MB, and the names follow the entries, or there are none.
+;; Checks a map that was read: the file isn't longer than 16 MB, and the names follow the entries, or there are none. In
+;; the Macintosh SE the types have to be at an even address too.
 ;; In: a4 = the map's handle
 ;; Out: negative = set if it isn't right, with <ERROR_BAD_MAP> in <ResErr>
 ;; Keeps: d0-d7, a0-a7
@@ -2684,6 +2798,10 @@ EmptyResourceFile:
     bsr.w GetResourceFileEnd
     cmp.l [Lo3Bytes].w,d0
     bge Bad
+    .if SE_ROM
+    btst #0,[ResourceMap::TYPES + 1,a0]
+    bne Bad
+    .endif
     movea.l a0,a1
     adda.w [ResourceMap::TYPES,a0],a1
 
@@ -2781,7 +2899,12 @@ EmptyResourceFile:
     bsr BeginForHandle
     btst #ENTRY_CHANGED_BIT,[ResourceEntry::ATTRIBUTES,a2]
     bne Changed
+    .if SE_ROM
+    movea.l a1,a0
+    Trap HClrRBit
+    .else
     bclr #RESOURCE_BLOCK_BIT,[a1]
+    .endif
     bra ReleaseResourceRoutine::ForgetHandle
     Changed:
     move.w #ERROR_ATTRIBUTES,[ResErr].w
@@ -2797,8 +2920,15 @@ EmptyResourceFile:
     bsr BeginForHandle
 
     ; It can't be purged meanwhile.
+    .if SE_ROM
+    movea.l a1,a0
+    Trap HGetState
+    move.b d0,d7
+    Trap HNoPurge
+    .else
     move.b [a1],d7
     bclr #PURGEABLE_BIT,[a1]
+    .endif
     btst #ENTRY_PROTECTED_BIT,[ResourceEntry::ATTRIBUTES,a2]
     bne Protected
     bsr.w CheckRoom
@@ -2811,7 +2941,13 @@ EmptyResourceFile:
     Protected:
     move.w #ERROR_ATTRIBUTES,[ResErr].w
     Done:
+    .if SE_ROM
+    movea.l a1,a0
+    move.b d7,d0
+    Trap HSetState
+    .else
     move.b d7,[a1]
+    .endif
     bra.w EndCall::DropLong
 .endproc
 
@@ -2877,7 +3013,12 @@ EmptyResourceFile:
 WriteBeforePurge:
     movea.l [a7]+,a1
     movea.l [a7]+,a0
+    .if SE_ROM
+    Trap HGetState
+    btst #5,d0
+    .else
     btst #RESOURCE_BLOCK_BIT,[a0]
+    .endif
     beq ReturnFromWarning
     move.l a0,-[a7]
     Trap WriteResource
@@ -3099,7 +3240,11 @@ ReturnFromWarning:
     move.w #-1,[a2]+
     move.l #NEW_ENTRY,[a2]+
     movea.l [AddCall::HANDLE,a6],a0
+    .if SE_ROM
+    Trap HSetRBit
+    .else
     bset #RESOURCE_BLOCK_BIT,[a0]
+    .endif
     move.l a0,[a2]
     subq.l #ResourceEntry::HANDLE,a2
     movea.l [AddCall::NAME,a6],a0
@@ -3192,7 +3337,12 @@ ReturnFromWarning:
     bne Done
     cmp.w [CurMap].w,d6
     bne Done
+    .if SE_ROM
+    movea.l a1,a0
+    Trap HClrRBit
+    .else
     bclr #RESOURCE_BLOCK_BIT,[a1]
+    .endif
     moveq #COMPACT_AND_WRITE,d0
     clr.l [LastResource + FoundResource::HANDLE].w
     movea.l [a4],a0

@@ -48,7 +48,7 @@ PLUS_DRIVER = 1
 PARTITION_BLOCK = 1
 
 ;; How much the ROM reads of each of the first two blocks.
-MAP_BYTES = 256
+MAP_BYTES = 256 + SE_ROM * $100
 
 ;; The highest number of a SCSI disk is 6, as the computer's own is 7.
 LAST_SCSI_DISK = 6

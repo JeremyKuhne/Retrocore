@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: QuickDraw's round rectangles, ovals and arcs ($40AC70-$40B78F)
+;; Macintosh Plus and SE ROMs: QuickDraw's round rectangles, ovals and arcs ($40AC70-$40B78F and $4153E0-$415EFF)
 ;;
 ;; A round rectangle is a rectangle with a quarter of an oval in each corner. An oval is one whose corners meet, and an
 ;; arc or a wedge is a part of an oval between two radii. So <DrawArc> draws them all, line by line, with an <OvalWalk>
@@ -1018,7 +1018,11 @@ FillArc:
     UsePattern:
     jsr [SelectMaskedRun,pc]
     move.l a4,[ArcFrame::RUN,a6]
+    .if SE_ROM
+    moveq #0,d7
+    .else
     clr.l d7
+    .endif
     move.w [ArcFrame::MODE,a6],d2
     bclr #2,d2 ; <Mode::NOT>
     beq HasInversion

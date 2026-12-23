@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the cursor ($401C8A-$401F49)
+;; Macintosh Plus and SE ROMs: the cursor ($401C8A-$401F49 and $418D70-$41914F)
 ;;
 ;; The cursor's drawing, which QuickDraw's traps go to through the routines at <CursorRoutines>, and its following the
 ;; mouse, which the vertical blanking's handler does with <MoveCursor>. The cursor is 16 pixels square and is put over
@@ -20,12 +20,61 @@ SCREEN_HEIGHT = 342
 ;; The screen's columns.
 SCREEN_WIDTH = 512
 
+.if SE_ROM
+;; The fastest movement that <MouseSpeeds::STEPS> are looked through for.
+MOST_MOVEMENT = 255
+.endif
+
 ;; Entries in <CursorVectors>.
 ;; Parameters:
 ;;   name = the routine
 .macro CursorVector name
     .dbyt name - CursorVectors
 .endmacro
+
+.if SE_ROM
+;; The parameters of <ScaleRatio>, from A6.
+.enum RatioCall
+    ;; The address of a rectangle.
+    RECTANGLE = 8
+    ;; The address of the denominators.
+    DENOMINATORS = 12
+    ;; The address of the numerators.
+    NUMERATORS = 16
+.endenum
+
+;; Makes a rectangle's size the denominators of a ratio, down and across, and scales the numerators to them.
+;; In: 4(a7) = the address of the rectangle, 8(a7) = the address of the denominators, 12(a7) = the address of the
+;;   numerators, both as points
+;; Out: a7 = without the parameters, a0 = changed
+;; Keeps: d0-d7, a1-a6
+.proc ScaleRatio
+    link a6,#0
+    movem.l d0-d1/a0-a2,-[a7]
+    movea.l [RatioCall::NUMERATORS,a6],a0
+    movea.l [RatioCall::DENOMINATORS,a6],a1
+    movea.l [RatioCall::RECTANGLE,a6],a2
+    move.w [Rectangle::RIGHT,a2],d0
+    sub.w [Rectangle::LEFT,a2],d0
+    move.w [Point::ACROSS,a0],d1
+    mulu d0,d1
+    divu [Point::ACROSS,a1],d1
+    move.w d1,[Point::ACROSS,a0]
+    move.w d0,[Point::ACROSS,a1]
+    move.w [Rectangle::BOTTOM,a2],d0
+    sub.w [a2],d0
+    move.w [a0],d1
+    mulu d0,d1
+    divu [a1],d1
+    move.w d1,[a0]
+    move.w d0,[a1]
+    movem.l [a7]+,d0-d1/a0-a2
+    unlk a6
+    movea.l [a7]+,a0
+    adda.w #4 + 4 + 4,a7
+    jmp [a0]
+.endproc
+.endif
 
 ;; Where <CursorRoutines> are, as <SetVectors> takes them.
 CursorVectors:
@@ -318,25 +367,145 @@ CursorVectors:
 .endproc
 
 ;; Moves the cursor to the mouse, for <CursorTask>. When the mouse has gone far since the last time, doubles that.
-;; Keeps: d3-d7, a1-a7
+;; The Macintosh SE's ROM multiplies it instead, by how fast the mouse has been lately and <MouseSpeeds::STEPS>.
+;; Out: d3 = changed in the Macintosh SE
+;; Keeps: d4-d7, a1-a7
 .proc MoveCursor
     tst.b [CursorMoved].w
+    .if SE_ROM
+    beq.w Rest
+    .else
     beq Done
+    .endif
     tst.b [CursorBusy].w
+    .if SE_ROM
+    bne.w Rest
+    .else
     bne Done
+    .endif
     tst.b [CursorFollows].w
+    .if SE_ROM
+    beq.w RestAndDraw
+
+    ; How far, across in D0 and down in D1.
+    move.w [MouseMoved + 2].w,d0
+    sub.w [MouseRaw + 2].w,d0
+    move.w [MouseMoved].w,d1
+    sub.w [MouseRaw].w,d1
+    .else
     beq Draw
 
     ; How far, down in D0 and across in D1, and both together in D2.
     move.w [MouseMoved].w,d0
     sub.w [MouseRaw].w,d0
+    .endif
     move.w d0,d2
-    bge DownFound
+    bge FirstFound
     neg.w d2
-    DownFound:
+    FirstFound:
+    .if SE_ROM
+    move.w d1,d3
+    .else
     move.w [MouseMoved + 2].w,d1
     sub.w [MouseRaw + 2].w,d1
+    .endif
     bge Right
+    .if SE_ROM
+    neg.w d3
+    Right:
+    cmp.w d2,d3
+    bls HasLonger
+    exg d2,d3
+    HasLonger:
+
+    ; About the length: the longer of the two and half the other.
+    asr.w #1,d3
+    add.w d2,d3
+    beq.w RestAndDraw
+
+    ; The mean of this movement and those before it, of which up to seven count. They move down by one.
+    movea.l [MouseSpeedTable].w,a0
+    movem.l d4-d5,-[a7]
+    move.w [a0],d4
+    cmp.w [MouseSpeeds::MOST,a0],d4
+    bge HasCount
+    addq.w #1,[a0]
+    HasCount:
+    move.w d3,d5
+    move.w d4,d2
+    subq.w #1,d2
+    asl.w #1,d2
+    jmp [Sums,pc,d2.w]
+
+    ; The ways to add up as many as count. The last falls into the others.
+    Sums:
+    bra AddNone
+    bra AddOne
+    bra AddTwo
+    bra AddThree
+    bra AddFour
+    bra AddFive
+    bra AddSix
+    add.w [MouseSpeeds::LAST,a0],d5
+    AddSix:
+    add.w [MouseSpeeds::LAST + 2,a0],d5
+    move.w [MouseSpeeds::LAST + 2,a0],[MouseSpeeds::LAST,a0]
+    AddFive:
+    add.w [MouseSpeeds::LAST + 4,a0],d5
+    move.w [MouseSpeeds::LAST + 4,a0],[MouseSpeeds::LAST + 2,a0]
+    AddFour:
+    add.w [MouseSpeeds::LAST + 6,a0],d5
+    move.w [MouseSpeeds::LAST + 6,a0],[MouseSpeeds::LAST + 4,a0]
+    AddThree:
+    add.w [MouseSpeeds::LAST + 8,a0],d5
+    move.w [MouseSpeeds::LAST + 8,a0],[MouseSpeeds::LAST + 6,a0]
+    AddTwo:
+    add.w [MouseSpeeds::LAST + 10,a0],d5
+    move.w [MouseSpeeds::LAST + 10,a0],[MouseSpeeds::LAST + 8,a0]
+    AddOne:
+    add.w [MouseSpeeds::LAST + 12,a0],d5
+    move.w [MouseSpeeds::LAST + 12,a0],[MouseSpeeds::LAST + 10,a0]
+    AddNone:
+    move.w d3,[MouseSpeeds::LAST + 12,a0]
+    move.w d4,d2
+    asr.w #1,d2
+    add.w d2,d5
+    ext.l d5
+    divu d4,d5
+
+    ; Half of what the movement has beyond the mean counts, with what was left over last time.
+    move.w d3,d4
+    sub.w d5,d3
+    add.w [MouseSpeeds::LEFT_OVER,a0],d3
+    cmpi.w #-1,d3
+    bne HasLeftOver
+    clr.w d3
+    HasLeftOver:
+    asr.w #1,d3
+    move.w d3,[MouseSpeeds::LEFT_OVER,a0]
+    add.w d5,d3
+
+    ; How many times the mouse's steps the cursor goes, by the mean.
+    cmpi.w #MOST_MOVEMENT,d5
+    bls HasMean
+    move.b #MOST_MOVEMENT,d5
+    HasMean:
+    movea.l [MouseSpeedTable].w,a0
+    adda.w #MouseSpeeds::STEPS,a0
+    clr.w d2
+    NextStep:
+    addq.b #1,d2
+    cmp.b [a0]+,d5
+    bhi NextStep
+    muls d2,d3
+    muls d3,d0
+    divs d4,d0
+    muls d3,d1
+    divs d4,d1
+    movem.l [a7]+,d4-d5
+    add.w d0,[MouseRaw + 2].w
+    add.w d1,[MouseRaw].w
+    .else
     sub.w d1,d2
     bra AcrossFound
     Right:
@@ -351,6 +520,7 @@ CursorVectors:
     Scaled:
     add.w d1,[MouseRaw + 2].w
     add.w d0,[MouseRaw].w
+    .endif
     lea [CursorLimits].w,a0
     move.l [MouseRaw].w,d0
     bsr PinPoint
@@ -370,13 +540,35 @@ CursorVectors:
     Draw:
     tst.b [CursorObscured].w
     bne IsHidden
+    .if SE_ROM
+    Trap HideCursor
+    .else
     bsr.w HideCursor
+    .endif
     IsHidden:
     clr.b [CursorMoved].w
     clr.b [CursorObscured].w
+    .if SE_ROM
+    Trap ShowCursor
+    .else
     bsr.w ShowCursor
+    .endif
     Done:
     rts
+    .if SE_ROM
+
+    ; The mouse rests, or the cursor can't follow it now, so what it did before doesn't count any more.
+    Rest:
+    movea.l [MouseSpeedTable].w,a0
+    move.w #1,[a0]
+    clr.w [MouseSpeeds::LEFT_OVER,a0]
+    rts
+    RestAndDraw:
+    movea.l [MouseSpeedTable].w,a0
+    move.w #1,[a0]
+    clr.w [MouseSpeeds::LEFT_OVER,a0]
+    bra Draw
+    .endif
 .endproc
 
 ;; Moves a point into a rectangle.

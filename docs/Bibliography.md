@@ -48,6 +48,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | MACTN86 | Macintosh Technical Notes, 1986 collection | 1986 | Apple Computer | <https://archive.org/details/macintosh-technical-notes-1987> |
 | MACTN87 | Macintosh Technical Notes, 1987 collection | 1987 | Apple Computer | <https://archive.org/details/macintosh-technical-notes-1987> |
 | GMFH | Guide to the Macintosh Family Hardware, second edition | 1990 | Addison-Wesley | <https://archive.org/details/apple-guide-macintosh-family-hardware> |
+| GIPIC83 | PIC Series Microcomputer Data Manual | 1983 | General Instrument | <https://bitsavers.trailing-edge.com/components/gi/PIC/> |
 | RS232PAK83 | Deluxe RS-232 Program Pak Operation Manual (26-2226) | 1983 | Tandy Corporation | <https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Deluxe%20RS-232%20Operation%20Manual%20%28Tandy%29.pdf> |
 | OSIPM | PROM monitor instructions for the 65V and 65A, with checkout with the 65A (manual pages B-11 to B-16) | | Ohio Scientific | <https://osi.marks-lab.com/reference/files/OSI_PROM_Monitor.pdf> |
 | OSI68A | OSI 68A 8K PROM Monitor, with the 68A2 note and the PROM's listing | 1976 | Ohio Scientific Instruments | <https://osi.marks-lab.com/reference/files/OSI%2068A%208K%20PROM%20Monitor.pdf> |

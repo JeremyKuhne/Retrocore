@@ -1,10 +1,13 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the serial drivers' calls and interrupts ($41BA06-$41BF37)
+;; Macintosh Plus and SE ROMs: the serial drivers' calls and interrupts ($41BA06-$41BF37 and $431F34-$4324A1)
 ;;
 ;; A character that comes goes to the read that waits, or into the port's buffer. The output sends a character with each
 ;; interrupt that says that the last one is gone. When the buffer gets full, the port stops the other computer, with the
 ;; character XOff or the line DTR, if the program wants that, and in the same way the other's XOff or its line at CTS
 ;; stops the output.
+
+;; Of <SerialVariable::SETTING>, the bits with the rate.
+RATE_MASK = $03FF
 
 ;; The codes of the drivers' control calls, from the first one on.
 .enum SerialControl
@@ -67,6 +70,14 @@ SERIAL_CLOCK = 114709
 ;; The bit of the SCC's register 5 for a break.
 SCC_BREAK_BIT = 4
 
+;; Of the SCC's register 5, set to turn the line DTR on.
+SCC_DTR_BIT = 7
+.if SE_ROM
+
+;; Of the SCC's register 5, set to let the channel send.
+SCC_SENDS_BIT = 3
+.endif
+
 ;; The SCC's command that ends the interrupt for a character that is sent.
 SCC_NOTHING_TO_SEND = $28
 
@@ -99,6 +110,12 @@ ERROR_BREAK = -90
 .proc SerialBStatus
     movea.l [ABusVars].w,a2
     Answer:
+    .if SE_ROM
+    pea [Go,pc]
+    move.l [BeforeSerialCallVector].w,-[a7]
+    rts
+    Go:
+    .endif
     move.w [IoParam::TRAP,a0],-[a7]
     move.l a1,-[a7]
     move sr,-[a7]
@@ -106,7 +123,11 @@ ERROR_BREAK = -90
     lea [IoParam::CONTROL_CODE,a0],a0
     moveq #ERROR_STATUS,d0
     move.l a2,d1
+    .if SE_ROM
+    ble.w ControlSerialB::End
+    .else
     ble ControlSerialB::End
+    .endif
     move.w [a0]+,d1
     subq.w #SERIAL_COUNT,d1
     bne NotCount
@@ -136,6 +157,12 @@ ERROR_BREAK = -90
 .proc ControlSerialB
     movea.l [ABusVars].w,a2
     Start:
+    .if SE_ROM
+    pea [Go,pc]
+    move.l [BeforeSerialCallVector].w,-[a7]
+    rts
+    Go:
+    .endif
     move.w [IoParam::TRAP,a0],-[a7]
     move.l a1,-[a7]
     move sr,-[a7]
@@ -164,7 +191,11 @@ ERROR_BREAK = -90
     bhi Failed
     add.w d1,d1
     move.w [0,a1,d1.w],d1
+    .if SE_ROM
+    move.b [SerialVariable::SENDER,a2],d0
+    .else
     move.b [SerialVariable::SENDER_DTR_ON,a2],d0
+    .endif
     jsr [0,a1,d1.w]
     NoError:
     moveq #0,d0
@@ -185,10 +216,14 @@ ERROR_BREAK = -90
 .endproc
 
 ;; The routines for <SerialControl>, as offsets from here. Each gets the call's parameters in A0, <SerialVariable> in
-;; A2, and <SerialVariable::SENDER_DTR_ON> in D0. There is none for 15.
+;; A2, and in D0 <SerialVariable::SENDER_DTR_ON>, or in the Macintosh SE <SerialVariable::SENDER>. There is none for 15.
 SerialRoutines:
     .dbyt ResetPort - SerialRoutines, SetBuffer - SerialRoutines, SetHandshake - SerialRoutines
+    .if SE_ROM
+    .dbyt TurnDtrOn::Set - SerialRoutines, StartBreak - SerialRoutines, SetRate - SerialRoutines
+    .else
     .dbyt WriteSender - SerialRoutines, StartBreak - SerialRoutines, SetRate - SerialRoutines
+    .endif
     .dbyt SetHandshakeWithDtr - SerialRoutines
     .dbyt (ControlSerialB::NoSuchCall - SerialRoutines) & $FFFF, SetKeepDtr - SerialRoutines
     .dbyt TurnDtrOn - SerialRoutines, TurnDtrOff - SerialRoutines, SetParityCharacter - SerialRoutines
@@ -270,17 +305,29 @@ SerialRoutines:
 
 ;; Turns DTR off: <SerialControl::DTR_OFF>.
 .proc TurnDtrOff
+    .if SE_ROM
+    bclr #SCC_DTR_BIT,[SerialVariable::SENDER,a2]
+    .else
     move.b [SerialVariable::SENDER_DTR_OFF,a2],d0
+    .endif
     bset #STOPPED_BY_DTR_BIT,[SerialVariable::STOPPED,a2]
     bra TurnDtrOn::Set
 .endproc
 
 ;; Turns DTR on: <SerialControl::DTR_ON>.
 .proc TurnDtrOn
+    .if SE_ROM
+    bset #7,[SerialVariable::SENDER,a2]
+    .else
     move.b [SerialVariable::SENDER_DTR_ON,a2],d0
+    .endif
     bclr #STOPPED_BY_DTR_BIT,[SerialVariable::STOPPED,a2]
     Set:
+    .if SE_ROM
+    move.b [SerialVariable::SENDER,a2],d0
+    .else
     move.b d0,[SerialVariable::SENDER,a2]
+    .endif
     bra WriteSender
 .endproc
 
@@ -289,10 +336,13 @@ SerialRoutines:
     move [4,a7],sr ; With the interrupts as the caller had them.
     bsr.w WaitUntilSent
     ori #INTERRUPTS_HELD,sr
+    .if SE_ROM
+    move.b [SerialVariable::SENDER,a2],d0
+    .endif
     bset #SCC_BREAK_BIT,d0
 .endproc
 
-;; Writes <SCC_SENDER>: also <SerialControl::END_BREAK>.
+;; Writes <SCC_SENDER>: also <SerialControl::END_BREAK> in the Macintosh Plus.
 ;; In: d0 = the value, a byte, a2 = <SerialVariable>
 ;; Out: d1, a3 = changed
 .proc WriteSender
@@ -304,7 +354,9 @@ SerialRoutines:
     Register:
     bsr.w WritePrinter::CanSend
     move.b d1,[a3]
+    .if SE_ROM = 0
     move.l [a7],[a7] ; Gives the SCC time.
+    .endif
     move.b d0,[a3]
     rts
 .endproc
@@ -323,13 +375,35 @@ SerialRoutines:
     divu d0,d2
     move.w d2,d1
     subq.w #2,d2
+    .if SE_ROM
+    divu d1,d3
+    move.w d3,[a0]
+    move.w #RATE_MASK,d0
+    cmp.w d0,d2
+    bls InSetting
+    clr.w [SerialVariable::SETTING,a2]
+    bra SetIt
+    InSetting:
+    and.w [SerialVariable::SETTING,a2],d0
+    cmp.w d0,d2
+    beq Done
+    andi.w #~RATE_MASK & $FFFF,[SerialVariable::SETTING,a2]
+    or.w d2,[SerialVariable::SETTING,a2]
+    SetIt:
+    .endif
     move.b d2,[SerialVariable::RATE_LOW,a2]
     lsr.w #8,d2
     move.b d2,[SerialVariable::RATE_HIGH,a2]
+    .if SE_ROM
+    bsr.w SetSerialPort
+    Done:
+    rts
+    .else
     divu d1,d3
     move.w d3,[a0]
     clr.w [SerialVariable::SETTING,a2]
     bra.w SetSerialPort
+    .endif
 .endproc
 
 ;; Stops the output: <SerialControl::STOP_OUTPUT>.
@@ -359,7 +433,11 @@ SerialRoutines:
 .proc ResetChannel
     move.b [SerialVariable::RESET,a2],d0
     moveq #SCC_ALL,d1
+    .if SE_ROM
+    bra.w WriteSender::Register
+    .else
     bra WriteSender::Register
+    .endif
 .endproc
 
 ;; Sets both characters: <SerialControl::PARITY_CHARACTERS>.
@@ -796,14 +874,14 @@ SerialRoutines:
     bra.w ControlSerialB::Finish
 .endproc
 
-;; Channel B's routine for its lines, but for the mouse's.
+;; Channel B's routine for its lines, but for DCD, the mouse's in the Macintosh Plus.
 ;; In: d0 = the lines, a byte, d1 = which have changed, a byte, a0-a1 = the SCC's channel
 .proc PrinterLinesChanged
     lea [ABusVars].w,a3
     bra ModemLinesChanged::Changed
 .endproc
 
-;; Channel A's routine for its lines, but for the mouse's.
+;; Channel A's routine for its lines, but for DCD, the mouse's in the Macintosh Plus.
 ;; In: d0 = the lines, a byte, d1 = which have changed, a byte, a0-a1 = the SCC's channel
 .proc ModemLinesChanged
     lea [PortAVariables].w,a3
@@ -828,7 +906,11 @@ SerialRoutines:
     smi [SerialVariable::CTS_OFF,a2]
     cmpi.w #MOST_CTS_CHANGES,[SerialVariable::CHANGES,a2]
     bcs NotClock
+    .if SE_ROM
+    moveq #SCC_ABORT - 256,d0
+    .else
     moveq #(SCC_ABORT | SCC_CARRIER_DETECT) - 256,d0
+    .endif
     moveq #SCC_STATUS_INTERRUPTS,d1
     bsr.w WriteSender::Register
     NotClock:

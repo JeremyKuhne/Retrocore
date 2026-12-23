@@ -149,7 +149,7 @@ public class MacDrivesTests
     [DataRow(data: true)]
     public void SystemDiskStartsTheFinder(bool is512K)
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(is512K ? MacModel.Mac512K : MacModel.Mac128K);
+        MacintoshMachine machine = MacRoms.LoadMachine(is512K ? MacModel.Mac512K : MacModel.Mac128K);
         machine.Bus.Drives.Internal.Insert(SystemDisk());
         RunUntil(machine, () => ScreenHash(machine) == FinderScreen, seconds: 60).Should().BeTrue();
     }
@@ -162,7 +162,7 @@ public class MacDrivesTests
     [TestCategory("Conformance")]
     public void FinderInitializesADisk()
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.Mac128K);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.Mac128K);
         machine.Bus.Drives.HasExternal = true;
         machine.Bus.Drives.Internal.Insert(SystemDisk());
         RunUntil(machine, () => ScreenHash(machine) == FinderScreen, seconds: 60).Should().BeTrue();

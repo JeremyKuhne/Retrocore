@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: QuickDraw's pen and lines ($409668-$409E7D)
+;; Macintosh Plus and SE ROMs: QuickDraw's pen and lines ($409668-$409E7D and $413DD8-$4145ED)
 ;;
 ;; The pen has a place, a size, a mode and a pattern, and hangs below and to the right of its place. A line goes from
 ;; there to a point, which the pen moves to. While a polygon or a region is open, lines go in that instead, as those
@@ -689,7 +689,11 @@ MORE_EDGE_ROOM = $0200
     UsePattern:
     move.w [LineFrame::MODE,a6],d2
     jsr [SelectMaskedRun,pc]
+    .if SE_ROM
+    moveq #0,d7
+    .else
     clr.l d7
+    .endif
     move.w [LineFrame::MODE,a6],d2
     bclr #2,d2 ; <Mode::NOT>
     beq HasInversion
@@ -801,7 +805,11 @@ MORE_EDGE_ROOM = $0200
     sub.w d1,d2
     beq LastWhite
     and.w d6,[a4]+
+    .if SE_ROM
+    moveq #0,d6
+    .else
     clr.l d6
+    .endif
     subq.w #1,d2
     beq LastWhite
     lsr.w #1,d2

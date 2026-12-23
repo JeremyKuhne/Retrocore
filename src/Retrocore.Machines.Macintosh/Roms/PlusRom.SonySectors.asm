@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the disk's driver, sectors and tracks ($418BDE-$4194D5)
+;; Macintosh Plus and SE ROMs: the disk's driver, sectors and tracks ($418BDE-$4194D5 and $435AC0-$4363B5)
 ;;
 ;; What the driver (PlusRom.SonyDriver.asm) does with the bytes on a disk: it finds sectors, reads and writes them, and
 ;; formats and verifies whole disks. A bit cell has 2 microseconds, so a byte comes or goes every 16, and the loops here
@@ -146,7 +146,12 @@ AddressMarks:
     moveq #BYTES_WANTED,d3
     moveq #BLANK_LOOKS - 1,d2
     moveq #0,d5
+    .if SE_ROM
+    movea.l [IwmAddress].w,a4
+    adda.w #Iwm::Q6_OFF,a4
+    .else
     movea.l #IwmBase + Iwm::Q6_OFF,a4
+    .endif
     move.l [a7]+,[DiskResume].w
     LookForByte:
     tst.b [a5]
@@ -563,13 +568,23 @@ DataStart:
     move.l #DISK_BLOCK_BYTES + 1 << 16 | TAG_BYTES - 3,d4
     moveq #0,d2
     moveq #0,d3
+    .if SE_ROM
+    movea.l [IwmAddress].w,a3
+    tst.b [Iwm::Q6_ON,a3]
+    .else
     movea.l #IwmBase + Iwm::Q6_ON,a3
 
     ; Q6 is on, and Q7 on starts to write.
     tst.b [a3]
+    .endif
     moveq #SYNC_BYTES,d0
     moveq #0,d5
+    .if SE_ROM
+    move.b [a2]+,[Iwm::Q7_ON,a3]
+    lea [Iwm::Q6_ON,a3],a3
+    .else
     move.b [a2]+,[IwmBase + Iwm::Q7_ON]
+    .endif
     moveq #0,d6
     moveq #0,d7
     NextStart:
@@ -716,7 +731,11 @@ DataStart:
     bne WriteDone
     moveq #ERROR_LATE_WRITE,d0
     WriteDone:
+    .if SE_ROM
+    tst.b [Iwm::Q7_OFF - Iwm::Q6_ON,a3]
+    .else
     tst.b [IwmBase + Iwm::Q7_OFF]
+    .endif
     bra.w WaitPulse::Resume
 .endproc
 
@@ -938,8 +957,13 @@ FormatSpeedLimits:
     bsr.w SetDriveLine
     moveq #4,d0
     bsr.w StartPolling
+    .if SE_ROM
+    movea.l [IwmAddress].w,a4
+    lea [Iwm::Q6_ON,a4],a3
+    .else
     movea.l #IwmBase + Iwm::Q6_ON,a3
     movea.l #IwmBase + Iwm::Q6_OFF,a4
+    .endif
     movea.l [DiskVariable::BUFFER,a1],a0
     move.w [DiskVariable::FIRST_SECTOR,a1],d0
     move.w [DiskVariable::SECTORS,a1],d1
@@ -947,7 +971,12 @@ FormatSpeedLimits:
     lea [SectorTemplate,pc],a1
     move.w #TRACK_START_GROUPS - 1,d3
     tst.b [a3]
+    .if SE_ROM
+    move.b d3,[Iwm::Q7_ON,a4]
+    lea [Iwm::Q6_OFF,a4],a4
+    .else
     move.b d3,[IwmBase + Iwm::Q7_ON]
+    .endif
     NextStart:
     movea.l a1,a2
     moveq #SYNC_BYTES / 2 - 1,d2
@@ -1022,7 +1051,11 @@ FormatSpeedLimits:
     InTime:
     moveq #0,d0
     WriteDone:
+    .if SE_ROM
+    tst.b [Iwm::Q7_OFF - Iwm::Q6_ON,a3]
+    .else
     tst.b [IwmBase + Iwm::Q7_OFF]
+    .endif
     move.l [DiskResume].w,-[a7]
     tst.w d0
     rts

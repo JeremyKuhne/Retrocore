@@ -1,14 +1,31 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: opening and closing AppleTalk ($41AE6E-$41B13F)
+;; Macintosh Plus and SE ROMs: opening and closing AppleTalk ($41AE6E-$41B13F and $433B34-$433F21)
 ;;
 ;; <OpenMpp> takes the printer port, and finds a number for this computer that no other in the network has: it takes one
-;; by chance, or the last one, and asks many times whether another has it.
+;; by chance, or the last one, and asks many times whether another has it. In the Macintosh SE's ROM a server can ask
+;; for a number from 128 on, and that ROM works out how long to wait for things from the processor's speed.
 
 ;; How often <WatchLink> runs, in ticks.
 LINK_TICKS = 20
 
 ;; How many times <OpenMpp> tries a node's number.
 NODE_TRIES = 20
+.if SE_ROM
+
+;; How many times it tries a server's.
+SERVER_NODE_TRIES = 120
+
+;; The bit of <SPATalkB>, and of the byte at <IoParam::MISCELLANEOUS>, for a server's number, 128 or more.
+SERVER_NODE_BIT = 7
+
+;; Of the trap word's high byte at <IoParam::TRAP>, set if the call to open the driver says at <IoParam::MISCELLANEOUS>
+;; which kind of number it wants.
+EXTENDED_OPEN_BIT = 1
+
+;; The low byte of the ROM's version, 9 bytes after <ROMBase>, from which on the ROM measures <TimeDBRA> and
+;; <TimeSCCDB>: this ROM's.
+TIMED_ROM_VERSION = $76
+.endif
 
 ;; The places of the drivers in <UTableBase>, as offsets: the printer port's serial drivers, and .ATP.
 SERIAL_INPUT_UNIT = 7 * 4
@@ -31,19 +48,30 @@ BRIDGE_REQUEST_TYPE = 5
 BRIDGE_REQUEST_BYTES = 9
 
 ;; Closes the driver: also .ATP, and gives the port back.
-;; Out: d0-d2, a0-a4 = changed
+;; Out: d0-d2, a0-a4 = changed, d3 = changed in the Macintosh SE
 .proc CloseMpp
     movea.l [UTableBase].w,a4
     adda.w #ATP_UNIT,a4
     movea.l [ABusVars].w,a2
     move.l a2,d0
+    .if SE_ROM
+    beq NotOpen
+    .else
     beq.w NotOpen
+    .endif
     st [MppVariable::ATP,a2]
     suba.w #IO_PARAM_BYTES,a7
     movea.l a7,a0
     move.w #ATP_REFERENCE,[IoParam::REFERENCE,a0]
     Trap Close
     adda.w #IO_PARAM_BYTES,a7
+    .if SE_ROM
+
+    ; Ends the calls about names, as when a program's heap is made anew.
+    moveq #0,d3
+    movea.l [MppVariable::MORE_CALLS,a2],a0
+    jsr [a0]
+    .endif
     move sr,-[a7]
     move #APPLETALK_HELD,sr
     lea [SccClosed,pc],a0
@@ -65,6 +93,19 @@ BRIDGE_REQUEST_BYTES = 9
     move.l d0,[SERIAL_INPUT_UNIT - ATP_UNIT + 4,a4]
     InputDone:
     move [a7]+,sr
+    .if SE_ROM
+    movea.l [MppVariable::ECHO,a2],a0
+    Trap DisposPtr
+    movea.l [MppVariable::NAMES,a2],a0
+    Trap DisposPtr
+    move.l [MppVariable::LOOKUP,a2],d0
+    beq NoLookup
+    moveq #NamesLookup::CODE,d1
+    sub.l d1,d0
+    movea.l d0,a0
+    Trap DisposPtr
+    NoLookup:
+    .endif
     movea.l a2,a0
     Trap DisposPtr
     NotOpen:
@@ -88,7 +129,8 @@ BRIDGE_REQUEST_BYTES = 9
     bra NextPair
 .endproc
 
-;; What the SCC's channel B gets when the driver is closed: it is reset, and interrupts only for the mouse.
+;; What the SCC's channel B gets when the driver is closed: it is reset, and interrupts only for DCD, the
+;; mouse's in the Macintosh Plus.
 SccClosed:
     SccPair 9, $4A
     SccPair 10, 0
@@ -98,10 +140,21 @@ SccClosed:
     .dbyt 0
 
 ;; Opens the driver, if the printer port is free.
-;; In: a1 = the driver's <DeviceEntry>
+;; In: a1 = the driver's <DeviceEntry>, a0 = the parameter block
 ;; Out: d0 = 0, <ERROR_PORT_IN_USE>, <ERROR_PORT_NOT_SET>, or an error of <NewPtrRoutine>'s, a word, d1-d4, a0-a3 =
 ;;   changed
 .proc OpenMpp
+    .if SE_ROM
+    btst #EXTENDED_OPEN_BIT + 8,[IoParam::TRAP,a0]
+    beq UsualNode
+    tst.b [IoParam::MISCELLANEOUS,a0]
+    bpl UsualNode
+    bset #SERVER_NODE_BIT,[SPATalkB].w
+    bra NodeKindKnown
+    UsualNode:
+    bclr #SERVER_NODE_BIT,[SPATalkB].w
+    NodeKindKnown:
+    .endif
     moveq #ERROR_PORT_IN_USE,d0
     tst.b [PortBUse].w
     bpl CloseMpp::Done
@@ -111,7 +164,7 @@ SccClosed:
     subq.b #1,d1
     bgt CloseMpp::Done
     clr.l [ABusVars].w
-    move.l #$000000FC,d0
+    move.l #MppVariable::SIZE,d0
     Trap NewPtr, IN_SYSTEM | CLEAR
     bne CloseMpp::Done
     move.b #USE_APPLETALK,[PortBUse].w
@@ -139,10 +192,56 @@ SccClosed:
     move.l d0,[MppVariable::SERIAL_INPUT,a2]
     clr.l [SERIAL_INPUT_UNIT,a0]
     InputDone:
+    .if SE_ROM
+    move.w #TYPE_PLACES << 8 | SOCKET_PLACES,[MppVariable::PLACES,a2]
+    .endif
     moveq #TYPE_PLACES - 1,d0
     NextType:
     st [MppVariable::TYPES,a2,d0.w]
     dbf d0,NextType
+    .if SE_ROM
+    lea [MppStart,pc],a0
+    movea.l [ViaAddress].w,a1
+    adda.w #Via::BUFFER_A,a1
+    move.l a1,[MppVariable::PORT_A,a2]
+    move.l [a0]+,[MppVariable::PACKET_END,a2]
+    move.w [a0]+,[MppVariable::PACKET_END + 4,a2]
+    move.w [a0]+,[MppVariable::STATUS_REGISTER,a2]
+
+    ; The eight times from <MppVariable::END_WAIT> on, in turns of a loop: from <WaitTimes>, or, if the ROM hasn't
+    ; measured the processor's speed, those that follow in <MppStart>. D0 counts the bytes.
+    lea [MppVariable::END_WAIT,a2],a1
+    moveq #WAIT_TIMES * 2,d0
+    movea.l [ROMBase].w,a3
+    cmpi.b #TIMED_ROM_VERSION,[9,a3]
+    blt NotMeasured
+    moveq #0,d1
+    move.w [TimeDBRA].w,d1
+    divu #100,d1
+    lea [WaitTimes,pc],a3
+    NextTime:
+    move.w [a3]+,d3
+    moveq #0,d2
+    move.b [a3]+,d2
+    divu d1,d2
+    sub.w d2,d3
+    tst.b [a3]+
+    bmi WithScc
+    mulu [TimeDBRA].w,d3
+    SetTime:
+    divu #1000,d3
+    subq.w #1,d3
+    move.w d3,[a1]+
+    subq.w #2,d0
+    bne NextTime
+    bra TimesSet
+    WithScc:
+    mulu [TimeSCCDB].w,d3
+    bra SetTime
+    NotMeasured:
+    Trap BlockMove
+    TimesSet:
+    .else
     lea [MppStart,pc],a1
     lea [ViaBase + Via::BUFFER_A],a0
     move.l a0,[MppVariable::PORT_A,a2]
@@ -150,6 +249,7 @@ SccClosed:
     move.w [a1]+,[MppVariable::PACKET_END + 4,a2]
     move.w [a1]+,[MppVariable::STATUS_REGISTER,a2]
     move.b [a1]+,[MppVariable::END_WAIT,a2]
+    .endif
     move sr,-[a7]
     move #APPLETALK_HELD,sr
 
@@ -177,13 +277,36 @@ SccClosed:
 
     ; The node's number: the last one that this computer had, or one by chance.
     move.b [SPATalkB].w,d0
+    .if SE_ROM
+    CheckNumber:
+    tst.b d0
+    .else
     bgt HasNumber
     TryAnother:
     bsr.w RandomByte
     HasNumber:
     andi.w #$007F,d0
+    .endif
     beq TryAnother
+    .if SE_ROM
+    cmpi.b #$FF,d0
+    bne HasNumber
+    TryAnother:
+    bsr.w RandomByte
+    bclr #SERVER_NODE_BIT,d0
+    tst.b [SPATalkB].w
+    bpl CheckNumber
+    bset #SERVER_NODE_BIT,d0
+    bra CheckNumber
+    HasNumber:
+    .endif
     moveq #NODE_TRIES - 1,d4
+    .if SE_ROM
+    tst.b d0
+    bpl TriesKnown
+    moveq #SERVER_NODE_TRIES - 1,d4
+    TriesKnown:
+    .endif
     move.b d0,[a2]
     clr.b [MppVariable::NODE_SETTLED,a2]
     movea.l [SCCWr].w,a1
@@ -223,6 +346,30 @@ SccClosed:
 
     ; Asks for a bridge, opens .ATP, and makes the variables for names.
     bsr.w AskForBridge
+    .if SE_ROM
+
+    ; What answers <ECHO_SOCKET>, with the parameters of its call to send a datagram.
+    move.l #EchoVariable::SIZE,d0
+    Trap NewPtr, IN_SYSTEM | CLEAR
+    bne NoEcho
+    move.l a0,[MppVariable::ECHO,a2]
+    movea.l [PortBInput].w,a1
+    move.w [DeviceEntry::REFERENCE,a1],[IoParam::REFERENCE,a0]
+    lea [MppParam::CODE,a0],a1
+    move.w #MppControl::WRITE_DATAGRAM,[a1]+
+    move.w #ECHO_SOCKET << 8,[a1]+
+    lea [EchoVariable::PARTS,a0],a3
+    move.l a3,[a1]+
+    lea [EchoVariable::HEADERS,a0],a1
+    move.l a1,[2,a3]
+    move.b #ECHO_TYPE,[DatagramHeader::TYPE,a1]
+    lea [EchoVariable::DATA,a0],a1
+    move.l a1,[6 + 2,a3]
+    lea [EchoListener,pc],a1
+    move.l a1,[MppVariable::LISTENERS + (SOCKET_PLACES - 2) * 4,a2]
+    move.b #ECHO_SOCKET,[MppVariable::SOCKETS + SOCKET_PLACES - 2,a2]
+    NoEcho:
+    .endif
     lea [DatagramRoutines,pc],a0
     move.l a0,[MppVariable::DATAGRAMS,a2]
     lea [NamesRoutines,pc],a3
@@ -325,13 +472,41 @@ SccClock:
     .dbyt 0
 
 ;; What <OpenMpp> puts into the driver's variables: <MppVariable::PACKET_END>, <MppVariable::STATUS_REGISTER> and
-;; <MppVariable::END_WAIT>.
+;; <MppVariable::END_WAIT>, in the Macintosh SE's ROM with the seven times after it, for a processor at 7.8 MHz.
 MppStart:
     SccWrite SCC_SENDER, SENDER_OFF
     SccWrite SCC_CLOCK, FORGET_CLOCK
     SccWrite SCC_RECEIVER, RECEIVER_ON
     .dbyt $2100
+    .if SE_ROM
+    .dbyt 70, 20, 30, 130, 125, 40, 20, 57
+
+;; How many times there are.
+WAIT_TIMES = 8
+
+;; The times from <MppVariable::END_WAIT> on: in microseconds, a word; what is taken off for the code around the loop,
+;; as microseconds times a hundredth of <TimeDBRA>, a byte; and 0 for a loop that only counts, or $FF for one that reads
+;; the SCC each time.
+WaitTimes:
+    .dbyt 98
+    .byte 58, 0
+    .dbyt 100
+    .byte 0, $FF
+    .dbyt 200
+    .byte 0, $FF
+    .dbyt 500
+    .byte 0, $FF
+    .dbyt 400
+    .byte 114, $FF
+    .dbyt 70
+    .byte 44, 0
+    .dbyt 30
+    .byte 0, 0
+    .dbyt 100
+    .byte 90, 0
+    .else
     .byte 70, 0
+    .endif
 
 ;; Nothing uses this text.
 MppCopyright:

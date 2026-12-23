@@ -1,12 +1,12 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the menus' definition procedure ($41BF38-$41C33D)
+;; Macintosh Plus and SE ROMs: the menus' definition procedure ($41BF38-$41C33D and $438DFA-$439209)
 ;;
 ;; The resource 'MDEF' 0, version 4, which draws a menu's items, says which one the mouse is at, and measures a menu.
 ;; The Menu Manager calls it with a <MenuMessage>. An item has a text, and can have an icon, a mark at the left, a key
 ;; for the keyboard and a style of its own.
 ;;
 ;; A menu that is too long for the screen scrolls while the mouse is above or below it: <MenuTopItem> is the first item
-;; that is seen.
+;; that is seen, or in the Macintosh SE the line of the screen where the first item starts.
 
 ;; The stack of the definition procedure, as offsets from A6: the font's measures as <GetFontInfo> gives them, then a
 ;; line's height in place of <FontInfo::LEADING>, and the parameters.
@@ -33,6 +33,9 @@ MENU_DEFINITION_PARAMETERS = 18
 ;; The menu bar's height, for a ROM without <MBarHeight>.
 MENU_BAR_LINES = 20
 
+;; The last item that has a bit of its own in <MenuRecord::ENABLED>.
+LAST_ENABLED_ITEM = 31
+
 ;; How many lines an item with an icon has, and how many points the icon takes at the item's side.
 ICON_ITEM_LINES = 36
 ICON_ITEM_WIDTH = 40
@@ -52,7 +55,11 @@ GRAY_ITEM = $8000
 ;; The first character of an item that is a line.
 LINE_ITEM = '-'
 
+    .if SE_ROM
+    RomBlock 16, MenuDefinition, RoundedWindowDefinition
+    .else
     RomBlock 6, MenuDefinition, WindowDefinition
+    .endif
 
 ;; Draws a menu, chooses an item, or measures a menu.
 ;; In: 4(a7) = the address of the item's number, 8(a7) = the mouse's point, 12(a7) = the address of the menu's
@@ -72,7 +79,8 @@ LINE_ITEM = '-'
     subq.w #MenuMessage::CHOOSE,d0
     bne.w MeasureMenu
 
-    ; Chooses an item. D3 is the one until now, and D4 the first one that is seen.
+    ; Chooses an item. D3 is the one until now, and D4 the first one that is seen, or in the Macintosh SE
+    ; the line where the first item starts.
     bsr.w GetFont
     movea.l [MenuDefinitionCall::ITEM,a6],a4
     move.w [a4],d3
@@ -80,7 +88,11 @@ LINE_ITEM = '-'
     movea.l [MenuDefinitionCall::RECTANGLE,a6],a2
     move.w [MenuTopItem].w,d4
     move.l [MenuDefinitionCall::POINT,a6],d5
+    .if SE_ROM
+    beq.w Chosen
+    .else
     beq Chosen
+    .endif
     clr.w -[a7]
     move.l d5,-[a7]
     move.l a2,-[a7]
@@ -93,36 +105,84 @@ LINE_ITEM = '-'
     swap d5
     cmp.w [a2],d5
     bge CheckBelow
+    .if SE_ROM
+    add.w d7,d4
+    cmp.w [a2],d4
+    bgt Chosen
+    .else
     subq.w #1,d4
     ble Chosen
+    .endif
     Scroll:
     move.w d3,d0
     bsr.w InvertItem
     move.w d4,[MenuTopItem].w
     clr.l -[a7]
     Trap NewRgn
+    .if SE_ROM
+    move.l [a7],d6
+    clr.l -[a7]
+    Trap NewRgn
+    .else
     move.l [a7],d0
+    .endif
     move.l a2,-[a7]
     clr.w -[a7]
     move.w d7,-[a7]
+    .if SE_ROM
+    move.l d6,-[a7]
+    .else
     move.l d0,-[a7]
+    .endif
     Trap ScrollRect
+    .if SE_ROM
+    move.l [a7],-[a7]
+    Trap GetClip
+    move.l d6,-[a7]
+    Trap SetClip
+    .else
     Trap DisposRgn
+    .endif
     bsr.w DrawMenu::DrawItems
+    .if SE_ROM
+    move.l [a7],-[a7]
+    Trap SetClip
+    Trap DisposRgn
+    Trap DisposRgn
+    .endif
     bra Done
     CheckBelow:
+    .if SE_ROM
+    move.w [Rectangle::BOTTOM,a2],d0
+    cmp.w d0,d5
+    .else
     cmp.w [Rectangle::BOTTOM,a2],d5
+    .endif
     blt Chosen
+    .if SE_ROM
+    cmp.w [MenuAtEnd].w,d0
+    bge Chosen
+    .else
     tst.w [MenuAtEnd].w
     bne Chosen
+    .endif
     neg.w d7
+    .if SE_ROM
+    add.w d7,d4
+    .else
     addq.w #1,d4
+    .endif
     bra Scroll
 
     ; D2 becomes the bottom of each item in turn.
     InMenu:
+    .if SE_ROM
+    move.w d4,d2
+    moveq #1,d4
+    .else
     bsr GetTop
     move.w d0,d2
+    .endif
     NextItem:
     movea.l [a3],a0
     move.w d4,d0
@@ -152,6 +212,7 @@ LINE_ITEM = '-'
     adda.w #MENU_DEFINITION_PARAMETERS,a7
     jmp [a0]
 
+    .if SE_ROM = 0
     ;; Gets how high the menu bar is, where the first item starts.
     ;; Out: d0 = the height, a word
     ;; Keeps: d1-d7, a0-a7
@@ -164,6 +225,7 @@ LINE_ITEM = '-'
     move.w #MENU_BAR_LINES,d0
     HasTop:
     rts
+    .endif
 
     ;; Gets the font's measures into <MenuDefinitionCall>.
     ;; In: a6 = <MenuDefinitionCall>
@@ -194,15 +256,25 @@ LINE_ITEM = '-'
     HeightKnown:
     rts
 
-    ;; Checks whether an item and its menu can be chosen.
-    ;; In: d4 = its number, a word, a3 = the menu's handle
+    ;; Checks whether an item and its menu can be chosen. For an item after <LAST_ENABLED_ITEM> the Macintosh
+    ;; Plus goes by the bit of the item 32 before. The SE is to go by the menu only, but by a mistake jumps over the
+    ;; load of the menu's bits too, and looks at what the caller has in D0.
+    ;; In: d4 = its number, a word, a3 = the menu's handle, d0 = in the Macintosh SE, bit 0 for an item after
+    ;;   <LAST_ENABLED_ITEM>
     ;; Out: zero = set if not, d0, a0 = changed
     ;; Keeps: d1-d7, a1-a7
     IsEnabled:
+    .if SE_ROM
+    cmpi.w #LAST_ENABLED_ITEM,d4
+    bgt CheckMenu
+    .endif
     movea.l [a3],a0
     move.l [MenuRecord::ENABLED,a0],d0
     btst d4,d0
     beq EnabledKnown
+    .if SE_ROM
+    CheckMenu:
+    .endif
     btst #0,d0
     EnabledKnown:
     rts
@@ -217,9 +289,14 @@ LINE_ITEM = '-'
     movem.l d3-d4,-[a7]
     move.w d0,d3
     beq Done
+    .if SE_ROM
+    move.w [MenuTopItem].w,d2
+    moveq #1,d4
+    .else
     bsr MenuDefinition::GetTop
     move.w d0,d2
     move.w [MenuTopItem].w,d4
+    .endif
     NextItem:
     move.w d4,d0
     movea.l [a3],a0
@@ -272,40 +349,68 @@ LINE_ITEM = '-'
 
 ;; Draws the menu, from its first item on.
 .proc DrawMenu
+    .if SE_ROM
+    movea.l [MenuDefinitionCall::RECTANGLE,a6],a0
+    move.w [a0],[MenuTopItem].w
+    .else
     move.w #1,[MenuTopItem].w
+    .endif
     bsr DrawItems
     bra.w MenuDefinition::Done
     AtEnd:
+    .if SE_ROM
+    sub.w [MenuDefinitionCall::ASCENT,a6],d3
+    move.w d3,[MenuAtEnd].w
+    movem.l [a7]+,d3-d6/a4
+    .else
     st [MenuAtEnd].w
     Done:
     movem.l [a7]+,d3-d4/a4
+    .endif
     rts
 
-    ;; Draws the items from <MenuTopItem> on, as many as there is room for.
+    ;; Draws the items from <MenuTopItem> on, as many as there is room for. In the Macintosh SE that is where the first
+    ;; item goes, and all are drawn.
     ;; In: a3 = the menu's handle, a6 = <MenuDefinitionCall>
     ;; Out: d0-d2, d5-d7, a0-a2 = changed
     ;; Keeps: d3-d4, a3-a7
     DrawItems:
+    .if SE_ROM
+    movem.l d3-d6/a4,-[a7]
+    .else
     movem.l d3-d4/a4,-[a7]
     clr.w [MenuAtEnd].w
+    .endif
     bsr.w MenuDefinition::GetFont
+    .if SE_ROM
+    moveq #1,d4
+    move.w [MenuTopItem].w,d3
+    .else
     move.w [MenuTopItem].w,d4
     bsr.w MenuDefinition::GetTop
     move.w d0,d3
+    .endif
     add.w [MenuDefinitionCall::ASCENT,a6],d3
 
-    ; D5 and D6 are the item's left and right ends, D2 the menu's bottom, D3 the text's line, and D4 the number.
+    ; D5 and D6 are the item's left and right ends, D2 in the Macintosh Plus the menu's bottom, D3 the text's line, and
+    ; D4 the number.
     NextItem:
     movea.l [MenuDefinitionCall::RECTANGLE,a6],a0
     move.l [a0]+,d5
+    .if SE_ROM
+    move.l [a0],d6
+    .else
     move.w [a0]+,d2
     move.w [a0],d6
+    .endif
     move.w d4,d0
     movea.l [a3],a0
     bsr.w FindMenuItem
     beq AtEnd
+    .if SE_ROM = 0
     cmp.w d2,d3
     bge Done
+    .endif
     movea.l a0,a2 ; Its text and its marks.
     movea.l a1,a4
     move.b [ItemMarks::STYLE,a4],d0
@@ -322,7 +427,11 @@ LINE_ITEM = '-'
     add.w d0,d3
     DrawMark:
     move.w [MenuDefinitionCall::WIDEST,a6],d0
+    .if SE_ROM
+    bsr TakeWidth
+    .else
     bsr.w TakeWidth
+    .endif
     tst.b [ItemMarks::MARK,a4]
     beq DrawIcon
     move.w d2,-[a7]
@@ -499,8 +608,18 @@ LINE_ITEM = '-'
     Trap SetPort
     movea.l [WMgrPort].w,a0
     move.w [DrawingPort::RECTANGLE + Rectangle::BOTTOM,a0],d5
+    .if SE_ROM
+    tst.w [ROM85].w
+    bmi OldSystem
+    sub.w [MBarHeight].w,d5
+    bne BarTaken
+    OldSystem:
+    subi.w #MENU_BAR_LINES,d5
+    BarTaken:
+    .else
     bsr.w MenuDefinition::GetTop
     sub.w d0,d5
+    .endif
     subq.w #MENU_FRAME,d5
     bsr.w MenuDefinition::GetFont
     moveq #0,d6 ; The height goes into its high word, and the width into the low one.

@@ -175,6 +175,9 @@ IwmBase = $DFE1FF
 ;; asynchronous handshake and data that stays latched. The IWM's status shows it in the same five bits.
 IWM_MODE = $1F
 
+;; The IWM's mode in the Macintosh SE: as <IWM_MODE>, for a clock of 16 MHz.
+SE_IWM_MODE = $17
+
 ;; The bit of the IWM's status that is set while a drive is on.
 IWM_DRIVE_ON_BIT = 5
 
@@ -191,6 +194,14 @@ SccWriteBase = $BFFFF9
 ;; How far channel A's control register is from channel B's.
 ;; Also: aCtl (INSIDEMAC3)
 SCC_CHANNEL_A = 2
+
+;; A setting for one of the SCC's registers, in the order that the tables of settings have.
+;; Parameters:
+;;   register = the register's number
+;;   value = what to write to it
+.macro SccPair register, value
+    .byte value, register
+.endmacro
 
 ; Memory.
 
@@ -260,13 +271,13 @@ ErrorAccess = $3FFCCC
 ;; The serial port that the serial debugger uses, <MODEM_PORT> or <PRINTER_PORT>: a word.
 DebuggerPort = $3FFCD4
 
-;; The trap handler that <StopAtTrap> took the place of.
+;; The trap handler that `StopAtTrap` took the place of.
 CaughtTrapHandler = $3FFCDA
 
-;; The first trap number that <StopAtTrap> takes: a word.
+;; The first trap number that `StopAtTrap` takes: a word.
 FirstCaughtTrap = $3FFCDE
 
-;; The last trap number that <StopAtTrap> takes: a word.
+;; The last trap number that `StopAtTrap` takes: a word.
 LastCaughtTrap = $3FFCE0
 
 ;; The end of the screen debugger's command, which grows from <LINE_CHARACTERS> below it: over the serial debugger's

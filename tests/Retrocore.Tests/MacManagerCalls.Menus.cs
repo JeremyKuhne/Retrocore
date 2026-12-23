@@ -57,6 +57,17 @@ internal sealed partial class MacManagerCalls
         Call("FlashMenuBar", 5);
         Call("FlashMenuBar", 0);
         Call("FlashMenuBar", 0);
+        if (machine.Model.IsSE)
+        {
+            // The System has a definition procedure of its own for this ROM.
+            uint definition = checker.AddressOf("MenuDefinition");
+            uint handle = _calls.Words((int)(definition >> 16), (int)(definition & 0xFFFF));
+            foreach (uint record in (uint[])[file, menu, third])
+            {
+                _calls.SetLong((_calls.LongAt(record) & 0xFF_FFFF) + 6, handle);
+                Call("CalcMenuSize", record);
+            }
+        }
 
         // The keys of items, and the mouse: from one title to another, and to an item.
         Long("MenuKey", (int)'O').Should().Be(Point(128, 1));

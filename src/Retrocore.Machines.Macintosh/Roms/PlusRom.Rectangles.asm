@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: QuickDraw's rectangles ($409E7E-$40A283)
+;; Macintosh Plus and SE ROMs: QuickDraw's rectangles ($409E7E-$40A283 and $4145EE-$4149F3)
 ;;
 ;; A program's call to draw a rectangle goes to the port's own routine, or to <StdRect>, with a <Verb>. The rest works
 ;; with the numbers alone. *Inside Macintosh*, Volume III (INSIDEMAC3), lists the calls.

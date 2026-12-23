@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the disk's driver, the Hard Disk 20 ($4194D6-$419D97)
+;; Macintosh Plus and SE ROMs: the disk's driver, the Hard Disk 20 ($4194D6-$419D97 and $4363B6-$436C87)
 ;;
 ;; What the driver (PlusRom.SonyDriver.asm) does for hard disks that are connected as the external disk drive is. They
 ;; take whole messages over the IWM, and find the sectors themselves.
@@ -177,7 +177,11 @@ RESTART_TIME = 20000
     bra.w GetDiskState
     StateKnown:
     bne.w End
+    .if SE_ROM
+    bsr.w PointToDrive::ByNumber
+    .else
     bsr.w PointToDrive
+    .endif
     move.b #DISK_FIXED,[DriveRecord::DISK,a1,d1.w]
     move.l [DiskVariable::MESSAGE + DiskMessage::KIND,a1],[DriveRecord::KIND,a1,d1.w]
     move.l [DiskVariable::MESSAGE + DiskMessage::ABILITIES,a1],d0
@@ -248,8 +252,8 @@ RESTART_TIME = 20000
     bsr.w ReceiveAnswer
     beq NextAnswer
 
-    ; D4 is how many blocks went well. After an error <ReceiveAnswer> leaves D3 one higher than what is left of them, so
-    ; the next try asks for a block too many.
+    ; D4 is how many blocks went well. In the Macintosh Plus, after an error <ReceiveAnswer> leaves D3 one higher
+    ; than what is left of them, so the next try asks for a block too many.
     add.l d4,d5
     tst.w d0
     beq CommandDone
@@ -339,11 +343,16 @@ RESTART_TIME = 20000
     move.w #10000,[DiskVariable::POLLS_LEFT,a1]
     move.l #DISK_BLOCK_BYTES,d6
     moveq #0,d7
+    .if SE_ROM
+    andi.b #COMMAND_MASK,[DiskVariable::MESSAGE + DiskMessage::COMMAND,a1]
+    .endif
     tst.b [DiskVariable::MESSAGE + DiskMessage::COMMAND,a1]
     bne Counted
     exg d6,d7
     Counted:
+    .if SE_ROM = 0
     andi.b #COMMAND_MASK,[DiskVariable::MESSAGE + DiskMessage::COMMAND,a1]
+    .endif
     rts
 .endproc
 
@@ -427,8 +436,9 @@ RESTART_TIME = 20000
 ;; In: a1 = <DiskVariables>, d3 = how many blocks are left, a byte, d4, d6-d7, a4-a5 = as <SendCommandToDisk> leaves
 ;;   them
 ;; Out: d0 = 0 at the end, 1 for an error, else changed, zero = set if there are more blocks to come, d3 = 1 more than
-;;   what is left at the end or after an error, a word, d4 = 1 more for a block that went well, a4-a5 = after its data
-;;   and tags, DiskVariable::HARD_DISK_ERROR = the error, DiskVariable::ERROR_KIND = its kind
+;;   what is left at the end or after an error, a word, or in the Macintosh SE what is left, d4 = 1 more for a block
+;;   that went well, a4-a5 = after its data and tags, DiskVariable::HARD_DISK_ERROR = the error,
+;;   DiskVariable::ERROR_KIND = its kind
 .proc ReceiveAnswer
     movea.l [IwmAddress].w,a0
     lea [Iwm::Q6_OFF,a0],a3
@@ -490,7 +500,9 @@ RESTART_TIME = 20000
 
     ; Not zero, whatever D3 is now: this is the last answer.
     End:
+    .if SE_ROM = 0
     addq.w #1,d3
+    .endif
     andi #~4 & $FFFF,sr
     rts
 
@@ -1091,11 +1103,14 @@ RESTART_TIME = 20000
 .endproc
 
 ;; Resets a hard disk, and waits until it is ready: up to 18 seconds.
-;; In: a1 = <DiskVariables>
+;; In: a1 = <DiskVariables>, in the Macintosh SE a0 = the IWM
 ;; Out: d0 = 0, or -1 if it doesn't get ready, zero = set for 0, a0 = the IWM, a1 = <DiskVariables>, d1-d2, a2-a3 =
 ;;   changed
 .proc ResetHardDisk
     movea.l [a7]+,a3
+    .if SE_ROM
+    bsr.w SetIwmMode
+    .endif
     bsr.w SelectDrive
 
     ; CA2 alone on, and then CA1 alone.
@@ -1165,6 +1180,10 @@ RESTART_TIME = 20000
 .proc FormatHardDisk
     moveq #DiskCommand::FORMAT,d3
     RunCommand:
+    .if SE_ROM
+    movea.l [IwmAddress].w,a0
+    tst.b [Iwm::MOTOR_OFF,a0]
+    .endif
     bsr.w SelectDrive
     tst.b [a0]
     tst.b [Iwm::CA2_OFF,a0]
@@ -1218,6 +1237,9 @@ RESTART_TIME = 20000
     GiveUp:
     moveq #ERROR_CONTROL,d0
     End:
+    .if SE_ROM
+    andi.b #COMMAND_MASK,[DiskVariable::MESSAGE + DiskMessage::COMMAND,a1]
+    .endif
     cmpi.b #DiskCommand::GET_STATE,[DiskVariable::MESSAGE + DiskMessage::COMMAND,a1]
     beq GoOn
     bra.w TransferHardDisk::End

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: doing a picture's calls again ($40DC18-$40E277)
+;; Macintosh Plus and SE ROMs: doing a picture's calls again ($40DC18-$40E277 and $418394-$418A03)
 ;;
 ;; <DrawPicture> has <PlayCall> do one call after another. Each goes to the port's own routine or to QuickDraw's, with
 ;; its points mapped from the picture's rectangle to the one that it is drawn in.
@@ -199,6 +199,14 @@
     move.l d0,[PictureWalk::NUMERATORS,a3]
     jsr [ReadLong,pc]
     move.l d0,[PictureWalk::DENOMINATORS,a3]
+
+    ; The Macintosh SE's ROM first makes the denominators the size of the picture, so that they stay exact.
+    .if SE_ROM
+    pea [PictureWalk::NUMERATORS,a3]
+    pea [PictureWalk::DENOMINATORS,a3]
+    pea [PictureWalk::FROM,a3]
+    jsr [ScaleRatio,pc]
+    .endif
     pea [PictureWalk::NUMERATORS,a3]
     pea [PictureWalk::FROM,a3]
     pea [PictureWalk::TO,a3]
@@ -618,7 +626,11 @@
     move.w d5,-[a7]
     jsr [GetPictureData,pc]
     movea.l [PlayFrame::BLOCK,a6],a0
+    .if SE_ROM
+    Trap HUnlock
+    .else
     Trap HLock
+    .endif
     rts
 
     ; Calls the port's routine. <CallBlock> then frees what was read.

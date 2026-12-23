@@ -56,7 +56,7 @@ public sealed class AdamDataPackDrive : ITapeDrive, IMediumSlot
         Info = new()
         {
             Name = $"Data Pack drive {number}",
-            ShortName = $"{number}",
+            ShortName = $"D{number}",
             Description = "Digital Data Pack drive, 256K on two tracks",
             Controller = "The Data Pack controller's 6801 on ADAMnet: port 1 runs the transport, port 2 writes, "
                 + "port 4 reads",

@@ -36,7 +36,7 @@ public sealed class DesktopDriveBarTests
 
     /// <summary>
     ///  Every floppy drive of the machines that start without files of their own says its disk's size, every one of
-    ///  several drives has a short name of its own that fits under the icon, and every icon is drawn.
+    ///  several drives of a kind has a short name no other drive has, that fits under the icon, and every icon is drawn.
     /// </summary>
     [TestMethod]
     public void EveryDriveHasAnIconAndAShortName()
@@ -57,6 +57,7 @@ public sealed class DesktopDriveBarTests
             using (host)
             {
                 DeviceState[] drives = [.. host.DeviceStates().Where(device => device.Kind is DeviceKind.FloppyDrive or DeviceKind.TapeDrive)];
+                drives.Select(drive => drive.Info.ShortName).Where(name => name is not null).Should().OnlyHaveUniqueItems(machine.Id);
                 foreach (IGrouping<DeviceKind, DeviceState> kind in drives.GroupBy(drive => drive.Kind))
                 {
                     // The Alto's packs are hard disks its controller handles as removable drives.

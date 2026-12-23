@@ -13,7 +13,8 @@ namespace Retrocore.Pascal;
 /// </summary>
 internal sealed partial class PSystemText
 {
-    // What END closes: a BEGIN, a CASE or a RECORD.
+    // What END closes: a BEGIN, a CASE or a RECORD. The outermost, which says what the others are in, is the last a stack
+    // enumerates.
     private readonly Stack<string> _open = [];
 
     // What ends the comment the last line left open.

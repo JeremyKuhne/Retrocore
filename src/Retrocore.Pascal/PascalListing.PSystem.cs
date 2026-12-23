@@ -16,7 +16,7 @@ namespace Retrocore.Pascal;
 // before that line, has no number in the listing, and neither has a FORWARD heading until the procedure's code.
 //
 // A unit inside a program is compiled as a program of its own: its segment has the number 2 as the program's does, and
-// its procedures start again from 1. Its segments get UnitSegments added for each unit before it, as the p-System knows
+// its procedures start again from 1. Its segments get UnitSegments added for each program and unit before it, as the p-System knows
 // segments only by name.
 //
 // A procedure's words are its locals, then its parameters, the last one first, then a function's result. A string
@@ -151,6 +151,7 @@ public sealed partial class PascalListing
                 AddStatement(line);
             }
 
+            lines[index] = line;
             _lines.TryAdd(line.Line, line);
         }
 

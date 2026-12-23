@@ -528,6 +528,7 @@ public sealed class PSystemListingTests
         Assert.AreEqual("BUMP", listing.ProcedureName(inner, 2));
         Assert.AreEqual("TWOS", listing.ProcedureName(2, 2));
         Assert.AreEqual(inner, listing.Statement(13)?.Segment);
+        Assert.AreEqual(inner, listing.Lines.Single(line => line.Line == 13).Segment);
         Assert.AreEqual(2, listing.Statement(45)?.Segment);
         AssertVariables(listing, inner, 1, "U1 2/1, U2 1/1");
         AssertVariables(listing, inner, 2, "N +1/1, K 1/1");

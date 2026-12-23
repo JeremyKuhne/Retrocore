@@ -28,6 +28,9 @@ export interface MachineChoice {
     default: string | number | boolean;
 }
 
+/** A cartridge a machine's BASIC is in: what the open dialog asks for, and the extensions it offers. */
+export interface BasicModule { title: string; formats: string[]; }
+
 /** A machine Retrocore can start. */
 export interface Machine {
     /** A stable key for remembering what was started, such as apple2-iiplus. */
@@ -53,8 +56,8 @@ export interface Machine {
     basicDisk?: string;
     /** The tape a basic launch loads its BASIC from, in its tapeOption, as the open dialog asks for it; none by default. */
     basicTape?: string;
-    /** The cartridge each of its BASICs that comes on one is in, by dialect, as the open dialog asks for it; none by default. */
-    basicModules?: Record<string, string>;
+    /** The cartridge each of its BASICs that comes on one is in, by dialect, and its images' extensions; none by default. */
+    basicModules?: Record<string, BasicModule>;
     /** The executables it boots from a disk built for them (executable), such as the Atari's .xex; none by default. */
     executableFormats?: string[];
     /** The cartridge images it plugs in at launch (cartridge); none by default and no save-back is implied. */
@@ -2009,7 +2012,8 @@ export const machines: readonly Machine[] = [
         tapeOption: "cassette1",
         cartridgeFormats: ["rpk", "bin"],
         basicDialects: ["tibasic", "tiextendedbasic"],
-        basicModules: { tiextendedbasic: "TI Extended BASIC's cartridge" },
+        // Its BASIC is in GROMs as well as ROM, which only a package holds together.
+        basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
         dos: false,
         choices: [ti99Expansion, ti99DiskController, ti99Rs232, ti99Speech, ti99Sound]
     }

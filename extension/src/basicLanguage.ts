@@ -70,7 +70,8 @@ function sessionDialect(): string | undefined {
     if (session.configuration.machine === "atari800") return "atari";
     if (session.configuration.machine === "adam") return "smartbasic";
     if (session.configuration.machine === "ti99-4a") {
-        // A launch's program runs in the cartridge's BASIC, unless it is TI BASIC's.
+        // With Extended BASIC's cartridge in, a launch's program runs in that, unless it is TI BASIC's. The host knows the
+        // cartridge by its contents; here any is taken for it, so a plain .bas with another's in should name its dialect.
         const { basic, cartridge } = session.configuration;
         return typeof basic === "string" && cartridge !== undefined && namedDialect(basic) !== "tibasic" ? "tiextendedbasic" : "tibasic";
     }

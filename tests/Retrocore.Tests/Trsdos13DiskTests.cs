@@ -157,7 +157,10 @@ public sealed class Trsdos13DiskTests
             // Nor is either written on when the table has lost them.
             after[0] = 0;
             wrong = Open(((ISectorVolume)wrong).WriteSector(Directory * 18, after), ".dmk");
-            Open(wrong.Write("NEW/DAT", [1]), ".dmk").Read("NEW/DAT").Should().Equal(1);
+            wrong.Space?.Free.Should().Be(240 - 7);
+            wrong = Open(wrong.Write("NEW/DAT", new byte[(240 - 7) * 768]), ".dmk");
+            wrong.Space?.Free.Should().Be(0);
+            VolumeCheck.Check(wrong).Should().BeEmpty();
         }
 
         // An extent that is off the disk, and a name that its hash does not find.

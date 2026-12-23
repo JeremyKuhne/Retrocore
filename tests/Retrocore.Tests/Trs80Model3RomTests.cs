@@ -667,8 +667,8 @@ public class Trs80Model3RomTests
 
         // The date, then 4,661 bytes in blocks of 254, and where they start, in two extents about SMALL/DAT. DUMP has the
         // directory count more than it writes, which DIR shows too.
-        dump[..5].Should().Equal([0x05, 0x10, .. "ROM"u8]);
-        dump.AsSpan().LastIndexOf([0x02, 0x02, 0x00, 0x70]).Should().Be(18 + (18 * 258) + 4 + 89);
+        dump[..5].Should().Equal(0x05, 0x10, (byte)'R', (byte)'O', (byte)'M');
+        dump.AsSpan().LastIndexOf((ReadOnlySpan<byte>)[0x02, 0x02, 0x00, 0x70]).Should().Be(18 + (18 * 258) + 4 + 89);
         volume.Read("SMALL/DAT").Should().Equal(new byte[300]);
 
         static IEditableVolume Open(byte[] image) => (IEditableVolume)MediaRecognizer.Read(image, ".dmk")[0].Volumes[0];

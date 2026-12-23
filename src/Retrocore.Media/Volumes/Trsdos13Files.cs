@@ -95,6 +95,7 @@ internal sealed class Trsdos13Files(
     {
         SectorMapBuilder map = new(Shape.Count);
         ReadOnlySpan<byte> table = Trsdos13Disk.Table(sectors);
+        IReadOnlySet<int> reserved = Trsdos13Disk.Reserved(sectors);
         bool hasSystem = Trsdos13Disk.HasSystem(sectors);
         for (int index = 0; index < Shape.Count; index++)
         {
@@ -113,14 +114,14 @@ internal sealed class Trsdos13Files(
             }
         }
 
-        // The directory's track, the boot sector's granule, and the tracks that FORMAT found flawed.
+        // The directory's track, the boot sector's and the system's granules, and the tracks that FORMAT found flawed.
         for (int index = 0; index < Shape.Count; index++)
         {
             if (index / Trsdos13Disk.SectorsPerTrack == sectors[1])
             {
                 map.Mark(index, SectorKind.Directory);
             }
-            else if (index < Trsdos13Disk.SectorsPerGranule)
+            else if (reserved.Contains(index / Trsdos13Disk.SectorsPerGranule))
             {
                 map.Mark(index, SectorKind.System);
             }

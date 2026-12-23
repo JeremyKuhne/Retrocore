@@ -127,8 +127,13 @@ internal static class Trsdos13Disk
     internal static bool IsFlawed(ReadOnlySpan<byte> table, int granule) =>
         table[FlawedTracks + (granule / GranulesPerTrack)] == 0xFF;
 
-    // The boot sector's granule, the directory's track, and what the system's own files have, none of which has an entry.
-    private static HashSet<int> Reserved(ReadOnlySpan<byte> image)
+    /// <summary>
+    ///  Gets the granules that are not for files, whatever the table says of them: the boot sector's, the directory's
+    ///  track, and what the system's own files have, none of which has an entry.
+    /// </summary>
+    /// <param name="image">The disk.</param>
+    /// <returns>The granules.</returns>
+    internal static IReadOnlySet<int> Reserved(ReadOnlySpan<byte> image)
     {
         HashSet<int> reserved = [0, .. Enumerable.Range(image[1] * GranulesPerTrack, GranulesPerTrack)];
         ReadOnlySpan<byte> extents = Hashes(image)[SystemExtents..];
@@ -405,7 +410,10 @@ internal static class Trsdos13Disk
         HashSet<int> others = [.. Used(image), .. Reserved(image)];
         foreach (int granule in granules)
         {
-            if (!others.Contains(granule)) { Mark(image, granule, free: true); }
+            if (!others.Contains(granule) && !IsFlawed(Table(image), granule))
+            {
+                Mark(image, granule, free: true);
+            }
         }
     }
 

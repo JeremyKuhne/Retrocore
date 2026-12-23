@@ -122,13 +122,12 @@ internal static class Trs80Volumes
 
         IReadOnlyList<LdosFile> files = Trsdos13Disk.Entries(image);
         ReadOnlySpan<byte> table = Trsdos13Disk.Table(image);
+        IReadOnlySet<int> reserved = Trsdos13Disk.Reserved(image);
         int free = 0;
         for (int granule = 0; granule < Trsdos13Disk.Granules; granule++)
         {
-            if (!Trsdos13Disk.IsUsed(table, granule) && !Trsdos13Disk.IsFlawed(table, granule))
-            {
-                free++;
-            }
+            bool isTaken = Trsdos13Disk.IsUsed(table, granule) || Trsdos13Disk.IsFlawed(table, granule) || reserved.Contains(granule);
+            if (!isTaken) { free++; }
         }
 
         FlatVolume volume = new(
@@ -257,7 +256,7 @@ internal static class Trs80Volumes
 
     private static bool IsPrintable(string name) => name.Length != 0 && name.All(character => character is >= ' ' and <= '~');
 
-    // An older disk can read as LDOS's too, of no version that is, as its table has no version.
+    // An older disk can read as LDOS's too, of no version that is, as its table has none of LDOS's versions.
     private static LdosLayout Layout(FloppyDisk disk)
     {
         LdosLayout? newer = null;

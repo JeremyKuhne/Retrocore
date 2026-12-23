@@ -98,13 +98,13 @@ internal sealed class LdosLayout
 
     /// <summary>
     ///  Gets the cylinders the disk has, as the GAT gives them, no more than its image has; on an older disk, whose GAT
-    ///  does not say, those that its image has. The last of those can have only some of its granules
+    ///  need not say, those that its image has. The last of those can have only some of its granules
     ///  (<see cref="Exists"/>).
     /// </summary>
     internal int Cylinders { get; }
 
     /// <summary>
-    ///  Gets the sectors on the disk's cylinders.
+    ///  Gets the disk's sectors, those of an older disk's last, partial cylinder included.
     /// </summary>
     internal int Sectors { get; }
 

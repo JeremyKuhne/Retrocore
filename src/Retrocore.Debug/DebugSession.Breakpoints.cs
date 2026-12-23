@@ -862,9 +862,9 @@ internal sealed partial class DebugSession
         string[] accessTypes = ["write", "read", "readWrite"];
         string? reason = null;
         (bool Port, DebugMemoryBank? Bank, int Start, int Length)? watch = null;
-        int frameId = args.Int("frameId") ?? 1;
         try
         {
+            int frameId = args.Int("frameId") ?? 1;
             watch = reference != 0
                 ? Variable(reference, name, out reason)
                 : args.Bool("asAddress") == true

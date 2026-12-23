@@ -8,6 +8,6 @@ namespace Retrocore.Debug;
 ///  A word of BCPL's code that uses a place in the procedure's stack frame.
 /// </summary>
 /// <param name="Word">The word's place in the file's code, from 1.</param>
-/// <param name="Name">The local variable there, or null for a value of the compiler's own.</param>
+/// <param name="Name">The local variable there, or null for one without a name, such as the compiler's own.</param>
 /// <param name="Offset">The place in the stack frame, in words.</param>
 internal readonly record struct BcplUse(int Word, string? Name, int Offset);

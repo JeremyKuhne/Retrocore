@@ -127,8 +127,8 @@ files that a source gets too.
   the pack has room for.
 
 The Variables view has the local variables of each call in the call stack, under Locals, and their names can be used in
-watches, hovers, conditions, log messages and data breakpoints. BCPL's values have no types: each is a word, shown in
-hexadecimal and as a signed number.
+watches, hovers, conditions and log messages. A data breakpoint can be set on one there or on a watch. BCPL's values
+have no types: each is a word, shown in hexadecimal and as a signed number.
 
 - In an expression the word has no sign, as a register hasn't, so -1 is `$FFFF`, and `n > $7FFF` is true for a negative
   `n`. An address in BCPL is a word's, and the debugger's are bytes': what `p` points to is `[p * 2].w`.

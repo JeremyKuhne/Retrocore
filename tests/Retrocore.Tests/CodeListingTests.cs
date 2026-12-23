@@ -51,7 +51,7 @@ public sealed class CodeListingTests
     [TestMethod]
     public void OtherSystemsAreRefused()
     {
-        Action show = () => CodeListing.Of("Portable Disk Drive", new("A", "A", ""), [0]);
+        Action show = () => CodeListing.Of("HFS", new("A", "A", ""), [0]);
         show.Should().Throw<NotSupportedException>();
     }
 }

@@ -664,7 +664,7 @@ BLINK_BITS = %1100
     beq Choose
     bsr.w GetMenu
 
-    ; A width or a height below 0 has to be found first.
+    ; Its size has to be found first if the width is below 0.
     tst.l [MenuRecord::WIDTH,a0]
     bpl SizeKnown
     move.l a0,-[a7]
@@ -1254,7 +1254,7 @@ BLINK_BITS = %1100
     bra SetItmMark
 .endproc
 
-;; Changes a letter to a capital.
+;; Changes a letter to a capital without a mark.
 ;; In: d0 = the character, a byte
 ;; Out: d0 = the capital, a byte
 ;; Keeps: d1-d7, a1-a7
@@ -1262,7 +1262,7 @@ BLINK_BITS = %1100
     move.b d0,-[a7]
     movea.l a7,a0
     moveq #1,d0
-    Trap UprString, CLEAR
+    Trap UprString, IGNORE_MARKS
     move.b [a7]+,d0
     rts
 .endproc
@@ -1452,8 +1452,8 @@ BLINK_BITS = %1100
 ;; Puts items in a menu: the InsMenuItem trap. The text has a semicolon or a return between two items, and characters
 ;; that aren't shown: a circumflex and a digit for an icon, a slash and the key for the Command key, an exclamation mark
 ;; and a mark, a less-than sign and a letter for the style (<StyleLetters>), and a left parenthesis for an item that
-;; can't be used. Each of several items goes where the first went, so they come out the other way round, except at the
-;; end.
+;; can't be used. Each of several items goes where the first went, so they come out the other way round, unless that
+;; place is far after the last item.
 ;; In: 4(a7) = the item that they go behind, a word, or 0 for the first place, 6(a7) = the items' text, a string, 10(a7)
 ;;   = the menu's handle
 ;; Out: a7 = without the parameters
@@ -1768,8 +1768,8 @@ StyleLetters:
 .endproc
 
 ;; Puts the names of all resources of a type in a menu, sorted: the InsertResMenu trap. Names that start with a period
-;; or a percent sign are left out, and a name that is there already. For fonts, the families' names come first and then
-;; those of the fonts without a family.
+;; or a percent sign are left out, and a name that is there already. For fonts, those of the families and those of the
+;; fonts are sorted together.
 ;; In: 4(a7) = the item that they go behind, a word, or 0 for the first place, 6(a7) = the type, 10(a7) = the menu's
 ;;   handle
 ;; Out: a7 = without the parameters

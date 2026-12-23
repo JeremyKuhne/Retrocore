@@ -76,7 +76,9 @@ ERROR_CLOCK_WRITE = -86
 ;; Also: prWrErr (INSIDEMAC3)
 ERROR_SETTINGS_WRITE = -87
 
-;; The result when the settings weren't good at the start, and are now what <DefaultSettings> has.
+;; The result when the settings weren't good at the start and are now what <DefaultSettings> has, or when the chip's
+;; other bytes weren't set up yet.
+;; Also: prInitErr (INSIDEMAC2)
 ERROR_SETTINGS_BAD = -88
 
 ;; The room that the application's heap zone gets at first, with its <Zone>.
@@ -85,9 +87,9 @@ APPLICATION_HEAP_BYTES = $1800
 ;; How many master pointers the application's heap zone gets at a time.
 APPLICATION_MASTER_POINTERS = 64
 
-;; Gives the drivers whose <DeviceEntry::DRIVER> is a handle new entries after the application's heap was emptied: the
-;; RDrvrInstall trap, which only the system uses. One in the application's heap has gone, so its entry is cleared, but
-;; for its number.
+;; Mends the entries of the drivers whose <DeviceEntry::DRIVER> is a handle after the application's heap was emptied:
+;; the RDrvrInstall trap, which only the system uses. A driver in that heap has gone, so its entry is cleared, but for
+;; its number and its storage. The others lose their window. Storage in that heap is taken from either.
 ;; Out: a7 = as it was
 ;; Keeps: d0-d7, a0-a6
 .proc RDrvrInstallRoutine
@@ -202,7 +204,7 @@ SetDateTime:
 
 ;; Waits: the Delay trap. Lets all interrupts through.
 ;; In: a0 = how long, in ticks, a long
-;; Out: d0 = <Ticks> that it waited for
+;; Out: d0 = what <Ticks> had to reach: its value at the start plus a0
 ;; Keeps: d1-d7, a0-a6
 .proc DelayRoutine
     move #INTERRUPTS_ON,sr
@@ -362,7 +364,8 @@ WithoutMarks:
     .byte $E0, $E1, $E2, $E3, $E4, $E5, $E6, $E7, $E8, $E9, $EA, $EB, $EC, $ED, $EE, $EF
     .byte $F0, $F1, $F2, $F3, $F4, $F5, $F6, $F7, $F8, $F9, $FA, $FB, $FC, $FD, $FE, $FF
 
-;; Each character's capital. Only those with a mark that the Macintosh's character set has a capital for change.
+;; Each character's capital. The plain letters have one, and those with a mark whose capital the Macintosh's character
+;; set has. Character $60, a grave accent, gives $61.
 UpperCase:
     .byte $00, $01, $02, $03, $04, $05, $06, $07, $08, $09, $0A, $0B, $0C, $0D, $0E, $0F
     .byte $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $1A, $1B, $1C, $1D, $1E, $1F
@@ -507,8 +510,9 @@ DefaultSettings:
     rts
 .endproc
 
-;; Reads the clock to <Time>. The chip has the time twice, as commands <ClockWrite::TIME> on and the next four, and the
-;; two must be the same, as it may change in between. If they differ twice, <Time> is set to the first all the same.
+;; Reads the clock to <Time>. The chip has the time twice, in the eight commands from <ClockWrite::TIME> on, four for
+;; each, and the two must be the same, as it may change in between. If they differ twice, <Time> is set to the first all
+;; the same.
 ;; Out: d0 = <ERROR_CLOCK_READ>, or 0, zero = set for 0
 ;; Keeps: d1-d7, a0-a6
 .proc ReadClock

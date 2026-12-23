@@ -488,7 +488,7 @@ BACKSPACE_CHARACTER = 8
     tst.b [EditCall::PARAMETERS,a6]
     beq NewSelection
 
-    ; To extend, the end that is farther from the click stays: the start, or for a click at it or before it the end.
+    ; To extend, the start stays if the click is after it, and otherwise the end.
     movem.w [TextRecord::START,a3],d0-d1
     cmp.w d6,d0
     bcc EndStays
@@ -738,7 +738,8 @@ BACKSPACE_CHARACTER = 8
 .endproc
 
 ;; Draws, inverts or finds something in a text.
-;; In: d7 = one of <TextAction>, a word, d3 = the first place, d4 = the last place, words, a3 = the <TextRecord>
+;; In: d7 = one of <TextAction>, a word, d3 = the first place, d4 = the last place, words, a3 = the <TextRecord>, d0 =
+;;   twice the line's number, a word, for <TextAction::FIND>
 ;; Out: a0 = the port in use, d0 = the place, for <TextAction::FIND>, d3-d4 = no further than what is seen, for
 ;;   <TextAction::DRAW> and <TextAction::INVERT>
 ;; Keeps: d2, d5-d7, a2-a7

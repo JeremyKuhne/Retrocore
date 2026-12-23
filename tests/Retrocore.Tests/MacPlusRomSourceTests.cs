@@ -1413,20 +1413,39 @@ public sealed class MacPlusRomSourceTests
     /// </summary>
     /// <param name="module">The module's name in <c>PlusRom.*.asm</c>.</param>
     /// <returns>Their names.</returns>
-    internal static IEnumerable<string> RoutinesWithKeeps(string module)
+    internal static IEnumerable<string> RoutinesWithKeeps(string module) =>
+        EntriesWithKeeps(module).Where(name => !name.Contains(':'));
+
+    /// <summary>
+    ///  Gets the routines of a module, and the entries inside of them, whose documentation has a <c>Keeps:</c> section.
+    /// </summary>
+    /// <param name="module">The module's name in <c>PlusRom.*.asm</c>.</param>
+    /// <returns>Their names, with the routine's before an entry's.</returns>
+    internal static IEnumerable<string> EntriesWithKeeps(string module)
     {
         bool keeps = false;
-        foreach (string line in File.ReadLines(Path.Join(SourceFolder, $"PlusRom.{module}.asm")))
+        string routine = "";
+        foreach (string text in File.ReadLines(Path.Join(SourceFolder, $"PlusRom.{module}.asm")))
         {
+            string line = text.Trim();
             if (line.StartsWith(";; Keeps:", StringComparison.Ordinal))
             {
                 keeps = true;
             }
-            else if (line.StartsWith(".proc ", StringComparison.Ordinal)
-                || (line.EndsWith(':') && line[0] is not (';' or ' ')))
+            else if (line == ".endproc")
+            {
+                routine = "";
+            }
+            else if (line.StartsWith(".proc ", StringComparison.Ordinal))
+            {
+                routine = line[6..];
+                if (keeps) { yield return routine; }
+                keeps = false;
+            }
+            else if (line.EndsWith(':') && line[0] != ';')
             {
                 // Some routines go on into the next one, and are only a label.
-                if (keeps) { yield return line.EndsWith(':') ? line[..^1] : line[6..]; }
+                if (keeps) { yield return routine.Length == 0 ? line[..^1] : $"{routine}::{line[..^1]}"; }
                 keeps = false;
             }
         }

@@ -294,7 +294,7 @@ NEAR_METHOD_BIT = 0
 
 ;; Copies bytes to a block that exists: the PtrToXHand trap.
 ;; In: a0 = the bytes, d0 = how many, a long, a1 = the block's handle
-;; Out: a0 = the block's handle, d0 = 0 or an error, d1 = how many, a1 = the bytes, d2 = changed
+;; Out: a0 = the block's handle, d0 = 0 or an error, d1 = how many, a1 = changed, d2 = changed
 ;; Keeps: d3-d7, a2-a6
 .proc PtrToXHandRoutine
     exg a0,a1
@@ -305,7 +305,7 @@ NEAR_METHOD_BIT = 0
 
 ;; Copies bytes to a new block: the PtrToHand trap.
 ;; In: a0 = the bytes, d0 = how many, a long
-;; Out: a0 = the new block's handle, d0 = 0 or an error, d1 = how many, a1 = the bytes, d2 = changed
+;; Out: a0 = the new block's handle, d0 = 0 or an error, d1 = how many, a1 = changed, d2 = changed
 ;; Keeps: d3-d7, a2-a6
 .proc PtrToHandRoutine
     movea.l a0,a1
@@ -335,7 +335,7 @@ NEAR_METHOD_BIT = 0
 ;; Adds a block's bytes to the end of another block: the HandAndHand trap.
 ;; In: a0 = the first block's handle, a1 = the other block's handle
 ;; Out: a0 = the other block's handle, d0 = 0 or an error, d1 = the first one's length, d2 = the other one's length
-;;   before, a1 = the first block's handle
+;;   before, a1 = changed
 ;; Keeps: d3-d7, a2-a6
 .proc HandAndHand
     move.b [a0],-[a7]
@@ -359,7 +359,7 @@ NEAR_METHOD_BIT = 0
 
 ;; Adds bytes to the end of a block: the PtrAndHand trap.
 ;; In: a0 = the bytes, d0 = how many, a long, a1 = the block's handle
-;; Out: a0 = the block's handle, d0 = 0 or an error, d1 = how many, d2 = the block's length before, a1 = the bytes
+;; Out: a0 = the block's handle, d0 = 0 or an error, d1 = how many, d2 = the block's length before, a1 = changed
 ;; Keeps: d3-d7, a2-a6
 .proc PtrAndHandRoutine
     move.l d0,d1

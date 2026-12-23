@@ -115,7 +115,7 @@ every other name is this source's own.
    it fills and moves the heap, makes a resource file and writes it anew, moves windows, chooses from menus, uses
    controls, text, dialogs and alerts with the mouse and the keys, and opens the Calculator
    (`ManagersKeepWhatTheirSourceSays`). Every routine of theirs that says what it keeps runs, but for `IsItemEnabled`,
-   which nothing calls, and `GetBufferedData`, for files that nothing makes. Some 15, whose list is in the test, run
+   which nothing calls, and `GetBufferedData`, for files that nothing makes. Sixteen, whose list is in the test, run
    unchecked, as they leave something on the stack or go on into a program or a package.
 
 ## Decisions
@@ -260,8 +260,9 @@ The drafter's, recorded for the owner's review.
   it carries, so that the fraction just below 1 gives 0.
 - `TEPinScroll` doesn't limit how far it scrolls up or to the left: it adds what is too much instead of taking it off.
 - Handles whose first byte isn't 0 come back without it from the traps for a block's size.
-- The rest of this list is from reading the code. `MoveHHi` tests the wrong way round if the stack has room for a
-  buffer, and `ReallocHandle` in a closed zone gives the same error whether or not the new block would fit.
+- The rest of this list is from reading the code. `MoveHHi` compares the wrong way round if what stays free
+  behind the block is large enough for a block, and `ReallocHandle` in a closed zone gives the same error whether or not
+  the new block would fit.
 - Changing the size of a nonrelocatable block uses 0 as its handle, and so reads and writes at address 0.
 - `Launch` takes the options that a technical note describes for later System files, but uses only one bit of them: to
   open the program's file for reading only.
@@ -284,6 +285,6 @@ The drafter's, recorded for the owner's review.
 - The text that `ParamText` puts in place of `^0` is itself searched for `^0`, so that a text with its own mark never
   ends.
 - `TEPaste` and `TEKey` take their caller's D7 into the check of the room for the new text.
-- The scrap's calls return with their registers shifted when the scrap can't be read from the disk, as the return
-  address stays on the stack. `UnlodeScrap` doesn't look at the error of opening its file, nor `PutScrap` at that of its
-  first bytes.
+- The scrap's calls return with their registers shifted when there is no scrap yet and no memory for a new one, as a
+  return address stays on the stack. `UnlodeScrap` doesn't look at the error of opening its file, nor `PutScrap` at
+  that of its first bytes.

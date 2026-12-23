@@ -264,7 +264,7 @@ TWO_MONTHS_DAYS = 59
     HaveBlock:
     move.l a0,[a4]+
 
-    ; The count, never less than 1, is the new state, for a scrap in memory.
+    ; The count is the new state, which says that the scrap is in memory.
     move.w [a4]+,[a4]
     bra UnlodeScrap::GiveResult
     InFile:

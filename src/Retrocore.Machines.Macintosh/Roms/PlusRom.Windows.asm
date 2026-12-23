@@ -146,7 +146,7 @@ DRAGGED_AWAY = $8000
     GOES_AWAY = 12
     ;; The window that it goes behind, 0 for the last place, or -1 for the first.
     BEHIND = 14
-    ;; The number of its definition procedure and 16 times that, and in the low four bits the variation: a word.
+    ;; 16 times the number of its definition procedure, and in the low four bits the variation: a word.
     DEFINITION = 18
     ;; Whether it is shown, a Boolean: a word, whose high byte says.
     VISIBLE = 20

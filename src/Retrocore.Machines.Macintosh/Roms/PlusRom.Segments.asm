@@ -454,7 +454,7 @@ SecondSoundBuffer:
     jsr [a3]
 .endproc
 
-;; Ends the program and starts the Finder: the ExitToShell trap. The stack isn't used, so it may be in any state.
+;; Ends the program and starts the Finder: the ExitToShell trap. What is on the stack doesn't matter.
 .proc ExitToShell
     ; The program's grow zone function isn't to be used any more, and the desk scrap goes along in memory.
     suba.l a0,a0

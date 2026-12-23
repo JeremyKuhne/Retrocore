@@ -20,7 +20,7 @@ COSINE_EIGHTHS = $66
 ;; The bits for the eighths of a turn in which a sine is less than 0: 4 to 7.
 NEGATIVE_EIGHTHS = $F0
 
-;; What starts to count the quotient's bits from.
+;; What <FracDiv> starts to count the quotient's bits from.
 FRACTION_QUOTIENT_BITS = 31
 
 ;; What <FixDiv> starts to count them from.

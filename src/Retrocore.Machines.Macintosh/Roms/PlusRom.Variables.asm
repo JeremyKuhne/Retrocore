@@ -386,7 +386,7 @@ ToolboxFlag = $0A44
 ;; The routine that <TrackControl> has <DragControl> call while a control's part is dragged, or 0.
 DragAction = $0A46
 
-;; The state of the floating point arithmetic: a word. A System's package 4 uses it.
+;; The state of the floating point arithmetic: a word. The ROM only sets it to 0 at the start (<InitAllPacksRoutine>).
 FloatingState = $0A4A
 
 ;; The routine that is called when floating point arithmetic is to stop at an error.

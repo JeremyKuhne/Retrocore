@@ -61,7 +61,7 @@ ERROR_BAD_MAP = -199
 ;; The bytes of a file's header.
 MAP_HEADER_BYTES = 16
 
-;; The first bytes of a file that <OpenResourceMap> reads: the header and a <FoundResource>'s worth after it.
+;; The first bytes of a file that <OpenResourceMap> reads: the header and 20 bytes more, which may have a mark.
 FILE_START_BYTES = 36
 
 ;; Of a map's attributes: the map is written when the file is brought up to date.
@@ -161,8 +161,8 @@ NEW_ENTRY = 1 << (24 + ENTRY_CHANGED_BIT)
 ;; places are offsets in the ROM, and before each one's data is a long: where its master pointer is in the ROM map's
 ;; zone.
 .enum RomResources
-    ;; How many of the resources there are, less 1, a word that also counts the master pointers to make room for.
-    LAST = 0
+    ;; How many of the resources there are, which is also how many master pointers to make room for: a word.
+    COUNT = 0
     ;; The bytes of the map: a word.
     MAP_LENGTH = 2
 .endenum
@@ -1668,7 +1668,7 @@ EmptyResourceFile:
 .endproc
 
 ;; Gets one of the types of the current file's resources: the Get1IxType trap.
-;; In: 4(a7) = the index, from 1, a word, 6(a7) = where to put the type, or 0 if there is none
+;; In: 4(a7) = the index, from 1, a word, 6(a7) = where to put the type, which is 0 if there is none
 ;; Out: a7 = without the parameters
 ;; Keeps: d1-d7, a1-a6
 .proc Get1IxType
@@ -1676,7 +1676,7 @@ EmptyResourceFile:
 .endproc
 
 ;; Gets one of the types of the open files' resources: the GetIndType trap.
-;; In: 4(a7) = the index, from 1, a word, 6(a7) = where to put the type, or 0 if there is none
+;; In: 4(a7) = the index, from 1, a word, 6(a7) = where to put the type, which is 0 if there is none
 ;; Out: a7 = without the parameters
 ;; Keeps: d1-d7, a1-a6
 .proc GetIndType

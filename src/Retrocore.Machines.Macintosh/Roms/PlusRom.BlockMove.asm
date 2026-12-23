@@ -5,7 +5,7 @@
 ;; in longer blocks. The bytes that are left at the end go through a jump into a row of instructions, which there is one
 ;; of for each number of longs, with a word, a byte or both after it.
 
-;; The bytes that a turn of the loop with <MANY_BYTES> copies, 12 registers' worth.
+;; The bytes that a turn of the loop for <MANY_BYTES> and more copies, 12 registers' worth.
 REGISTERS_BYTES = 48
 
 ;; The bytes that a turn of the loop with longs copies.

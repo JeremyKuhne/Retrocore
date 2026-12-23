@@ -109,7 +109,7 @@ LAST_STAGE = 3
     DATA = 14
 .endenum
 
-;; What is added to the length of an item's data for the length of the item, with 1 more for an odd one.
+;; What is added to the length of an item's data for the length of the item, before that is made even.
 DIALOG_ITEM_BYTES = 15
 
 ;; What an item is. A control has its kind added.
@@ -172,7 +172,7 @@ NO_TEXT_ITEM = -1
 ;; What <SelectItemText> takes for leaving the selection as it is.
 KEEP_SELECTION = -2
 
-;; What <TextRecord::SELECTION> is for all of a text: from character 0 to 32767.
+;; What <TextRecord::START> and <TextRecord::END> are for all of a text: from character 0 to 32767.
 SELECT_ALL = 32767
 
 ;; What <HideDItem> adds to an item's left and right, so that it is outside of the window.
@@ -443,7 +443,7 @@ EmptyTitle:
     subq.w #1,d3
     bsr.w GetDialogItem
 
-    ; An item that is a control is shown as pressed for a moment. If it is disabled, nothing happens.
+    ; A button is shown as pressed for a moment. If it is disabled, nothing happens.
     bsr.w GetHandleAndType
     andi.w #ItemType::CONTROL | CONTROL_KINDS,d0
     cmpi.w #ItemType::CONTROL,d0
@@ -1362,7 +1362,7 @@ EmptyTitle:
 
 ;; Pushes the rectangle that an item is drawn in with its frame, if it has one.
 ;; In: a2 = the item, d3 = its number less 1, a word, a4 = the dialog
-;; Out: (a7) = the rectangle, 8 bytes that the caller hasn't made room for, d1 = the item's type, a byte
+;; Out: (a7) = the rectangle, 8 bytes that the caller hasn't made room for, d1 = changed
 ;; Keeps: d3-d6, a2-a6
 .proc PushDrawnBox
     moveq #-INPUT_FRAME_DISTANCE,d7
@@ -1709,7 +1709,8 @@ PictureResource:
     rts
 .endproc
 
-;; Draws an item, unless it is a control or outside of the window.
+;; Draws an item, unless it is a control or outside of the window. The routine of an item of the program's own is called
+;; in any case.
 ;; In: a2 = the item, a4 = the dialog, d3 = the item's number less 1, a word, a6 = <DialogCall>'s frame
 .proc DrawItem
     bsr.w GetHandleAndType
@@ -2027,7 +2028,7 @@ PictureResource:
 
 ;; Ends the typing in an item, and begins it in another.
 ;; In: d3 = the new item's number less 1, a word, or -1 for none, a2 = the item, d2 = the selection
-;;   (<TextRecord::SELECTION>), a4 = the dialog, a6 = <DialogCall>'s frame
+;;   (<TextRecord::START>), a4 = the dialog, a6 = <DialogCall>'s frame
 ;; Keeps: d3-d7, a2-a7
 .proc SelectText
     tst.w [DialogRecord::TEXT_ITEM,a4]
@@ -2055,7 +2056,7 @@ PictureResource:
 .endproc
 
 ;; Makes an item the one that text is typed in, unless it is already.
-;; In: d3 = its number less 1, a word, a2 = the item, d2 = the selection (<TextRecord::SELECTION>), or <KEEP_SELECTION>,
+;; In: d3 = its number less 1, a word, a2 = the item, d2 = the selection (<TextRecord::START>), or <KEEP_SELECTION>,
 ;;   a4 = the dialog, a6 = <DialogCall>'s frame with the item's rectangle
 ;; Keeps: d2-d7, a2-a7
 .proc SelectItemText

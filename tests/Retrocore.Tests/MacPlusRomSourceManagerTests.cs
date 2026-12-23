@@ -32,7 +32,7 @@ public sealed class MacPlusRomSourceManagerTests
         // These leave something on the stack for their caller, or go on into a program or a package.
         string[] names =
         [
-            .. s_modules.SelectMany(MacPlusRomSourceTests.RoutinesWithKeeps).Except([
+            .. s_modules.SelectMany(MacPlusRomSourceTests.EntriesWithKeeps).Except([
                 "SetUpFolding", "EnterForPointer", "EnterForHandle", "EnterForZone", "ExitWithResult", "GetMasterPointer",
                 "PushRegion", "StopIfEmpty", "UseControlPort", "BeginCall", "PushDrawnBox", "BeginDialogCall", "EnterMath",
                 "LoadSeg", "CallPackage", "NoProcedure"

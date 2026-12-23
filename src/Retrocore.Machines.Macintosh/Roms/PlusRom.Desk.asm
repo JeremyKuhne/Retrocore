@@ -245,7 +245,7 @@ GiveToFront:
     move.w d0,[a0]+
     move.l a3,[a0]
     lea [AccessoryFrame::REQUEST,a6],a0
-    Trap Control, CLEAR
+    Trap Control, IMMEDIATE
     unlk a6
     rts
 .endproc

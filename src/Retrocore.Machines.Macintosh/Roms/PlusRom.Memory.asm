@@ -298,8 +298,8 @@ SetZone:
 
     ;; Moves blocks together until a free one is large enough: the CompactMem trap.
     ;; In: d0 = how many bytes, d1 = the trap word, with <IN_SYSTEM> for the system's zone
-    ;; Out: d0 = the bytes of the largest free block there is then, a0 = the free block, after its header, or 0 if none
-    ;;   is as large as asked for
+    ;; Out: d0 = the bytes of the free block that is large enough, or of the largest one if none is, a0 = the block,
+    ;;   after its header, or 0 if none is large enough
     ;; Keeps: d3-d7, a2-a6
     CompactMemRoutine:
     jsr [EnterForZone,pc]
@@ -937,7 +937,7 @@ SetZone:
     beq MakeHeader
 
     ; Copies the rest at once if it fits. The comparison is the wrong way round: up to 12 bytes that stay free are
-    ; taken, though they are too few for a block, and more aren't.
+    ; taken, though fewer than 12 are too few for a block, and more aren't.
     move.l a1,d0
     sub.l a2,d0
     beq KeepPart
@@ -994,7 +994,7 @@ SetZone:
 
 ;; Finds the last block before the one that a block can't be moved past.
 ;; In: a4 = the handle, a3 = the zone's last block, a5 = the <MoveFrame>, a6 = the zone
-;; Out: a2 = the block, which the block is to be moved to the end of if it is free, d1 = its size, a0 = what stops there
+;; Out: a2 = the block, which the block is to be moved to the end of if it is free, d1 = changed, a0 = what stops there
 ;; Keeps: d2-d7, a3-a6
 .proc FindMoveTarget
     move.l [a4],d0
@@ -1291,7 +1291,8 @@ EnterFailed:
 
 ;; Purges blocks to get a free one that is large enough, and moves blocks together.
 ;; In: d0 = how many bytes, with the header, a6 = the zone
-;; Out: d1 = the largest free block's bytes, a0 = a free block that is large enough, or 0
+;; Out: d1 = the bytes of a free block that is large enough, or of the largest one if none is, a0 = the block, or 0 if
+;;   none is
 ;; Keeps: d0, d2-d7, a1-a6
 .proc PurgeForRoom
     movem.l d2/a1-a4,-[a7]
@@ -1435,7 +1436,7 @@ MoveForRoom:
 ;; Gets a free block that is large enough, by all means: moves blocks together, has the application's zone grow, purges,
 ;; and asks the program.
 ;; In: d0 = how many bytes, with the header, d2 = 0 to only move and purge blocks, a6 = the zone
-;; Out: a0 = the free block, or 0, zero = set for 0, d1 = the largest free block's bytes
+;; Out: a0 = the free block, or 0, zero = set for 0, d1 = its bytes, or those of the largest one if none is large enough
 ;; Keeps: d0, d2-d7, a1-a6
 .proc MakeRoom
     movem.l d0/d2,-[a7]
@@ -1643,7 +1644,8 @@ MoveForRoom:
 ;; can't move become one. Unless <ZONE_MOVE_NOW_BIT> is set, it first only counts what that would give, and moves
 ;; nothing if it isn't enough.
 ;; In: d0 = how many bytes, with the header, a6 = the zone
-;; Out: d1 = the largest free block's bytes, or what they would be, a0 = the block that is large enough, or 0
+;; Out: d1 = the bytes of the first block that is large enough, or of the largest one if none is, or what they would be,
+;;   a0 = the block, or 0 if none is large enough
 ;; Keeps: d0, d2-d7, a1-a6
 .proc CompactZone
     movem.l d0/d2-d5/a1-a4,-[a7]
@@ -2157,7 +2159,7 @@ MoveForRoom:
     move.l a2,d2
     bne Check
 
-    ; That failed, and blocks may have changed. Goes on from the first block that ends after where it was.
+    ; That failed, and blocks may have changed. Goes on from the end of the first block that ends after where it was.
     lea [Zone::BLOCKS,a4],a2
     FindPlace:
     move.l [a2],d1

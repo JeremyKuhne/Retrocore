@@ -68,7 +68,7 @@ ICON_POINTS = 32
 .enum NewControlCall
     ;; The long for <ControlRecord::REFERENCE>.
     REFERENCE = 8
-    ;; The number of its definition procedure and 16 times that, and in the low four bits the variation: a word.
+    ;; 16 times the number of its definition procedure, and in the low four bits the variation: a word.
     DEFINITION = 12
     ;; The greatest setting: a word.
     HIGHEST = 14

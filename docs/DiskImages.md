@@ -29,6 +29,8 @@ Copied MAZE, 300 bytes, to files/MAZE#062000.
 | `media get <image> --all <folder>` | Copies every file, with directories as folders |
 | `media view <image> <name>` | Shows a file: text, a BASIC program's listing, or bytes in hex |
 | `media map <image> [name]` | Shows which of a volume's sectors are files', free, or the system's, and which are the named file's; for a tape, when each file plays |
+| `media check <image>` | Lists what is wrong with a volume, numbered; see [Checking and repairing](#checking-and-repairing) |
+| `media repair <image> <number>` | Repairs one of those, and checks again |
 | `media find <text> <image or folder>...` | Finds files by name, in images and in folders of them |
 
 A Macintosh's disk is a DiskCopy 4.2 image, its raw sectors, or a SCSI hard disk's blocks with their partitions. Its
@@ -425,6 +427,33 @@ reads.
 
 The map and its sectors are there on the systems that Retrocore writes, other than the Alto's, in the kinds of image it
 changes. On CP/M a sector is a record of 128 bytes, as its files count them, whatever the disk's own sectors are.
+
+### Checking and repairing
+
+`media check`, or **Check for Damage…** in a row's menu in the media window, lists what is wrong with a volume: a file
+or directory that does not read, a sector that more than one file has or that a file has and the directory needs, a
+file's sectors that the disk says are free, and sectors that the disk says are in use but no file has. Only the systems
+with a [map](#the-disk-map) have their sectors checked. `media check` ends with the exit code 1 when anything is wrong.
+
+A repair is made by itself, as `media repair` with the fault's number or by picking it in the window, where it is one
+change to undo and is not saved until you save it. There are three:
+
+- **Give a file its own copy** of the sectors that it shares. Both files then read as they did, but the shared part can
+  belong to only one of them, so look at both. An Apple Pascal disk whose files overlap is not repaired.
+- **Mark what files have as in use**, on DOS, ProDOS, SOS, LDOS, TRSDOS 6 and LS-DOS, so that no new file is written
+  over them.
+- **Mark what no file has as free**, on those and RS-DOS. It is not offered while a file or directory is damaged, or a
+  file has fewer sectors than the directory counts for it, as what it lost can be there. Some programs keep data on a disk without a file, so a disk that never lost anything can
+  show this too: leave such a disk as it is. A place that an LDOS disk was formatted without is not counted.
+
+```text
+> retrocore media check work.dsk
+DOS 3.3 volume 254, 459 of 560 sectors free
+1. LETTER and NOTES both have track 18, sector 13. What one wrote there can have replaced the other's.
+   Repair 1: Give NOTES Its Own Copy
+2. Track 19, sector 4 is in use, but no file has it.
+   Repair 2: Mark What No File Has as Free
+```
 
 ## What reads
 

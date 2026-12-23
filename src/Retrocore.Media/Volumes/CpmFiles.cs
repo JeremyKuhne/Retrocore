@@ -146,6 +146,9 @@ internal sealed class CpmFiles(
         : throw new IOException($"'{Files.List()[index].Path}' is the system's, a user's over {LastUser}, so it is not changed.");
 
     /// <inheritdoc/>
+    public override bool CanSeparate(string path) => names[Files.Require(path)].User <= LastUser && base.CanSeparate(path);
+
+    /// <inheritdoc/>
     protected override (int Count, int Size) Shape => (records.Length / CpmDisk.RecordSize, CpmDisk.RecordSize);
 
     /// <inheritdoc/>

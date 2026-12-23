@@ -66,6 +66,30 @@ public class MediaCommandTests
     }
 
     /// <summary>
+    ///  What is wrong with a disk is listed with its repairs, and one is made by its number.
+    /// </summary>
+    [TestMethod]
+    public void ChecksAndRepairs()
+    {
+        string disk = Write("games.dsk", MediaVolumeTests.Dos());
+        Run(0, "check", disk).Should().Contain("each sector has one use");
+        byte[] before = File.ReadAllBytes(disk);
+
+        // Track 34's sectors are in use.
+        byte[] damaged = [.. before];
+        damaged.AsSpan((17 * 16 * 256) + 0x38 + (34 * 4), 2).Clear();
+        File.WriteAllBytes(disk, damaged);
+        Run(1, "check", disk).Should().Contain("1. Track 34, sector 0 and 15 more sectors are in use").And.Contain("Repair 1: Mark What No File Has as Free");
+        Run(1, "repair", disk, "2").Should().Contain("none of the 1");
+        File.ReadAllBytes(disk).Should().Equal(damaged);
+        Run(0, "repair", disk, "1").Should().Contain("Repaired: Mark What No File Has as Free.").And.Contain("each sector has one use");
+        File.ReadAllBytes(disk).Should().Equal(before);
+        Run(0, "check", Write("work.ssd", MediaExplorerFixtures.Ssd())).Should().Contain("not checked");
+        Run(1, "repair", Write("other.dsk", MediaVolumeTests.Dos()), "1").Should().Contain("none of the 0");
+        Run(2, "check", disk, "--all");
+    }
+
+    /// <summary>
     ///  A tape's files are shown with their times, and put in another order.
     /// </summary>
     [TestMethod]

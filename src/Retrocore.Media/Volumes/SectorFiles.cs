@@ -8,7 +8,7 @@ namespace Retrocore.Media.Volumes;
 ///  A volume of <see cref="FlatFiles"/> whose sectors are mapped and changed too.
 /// </summary>
 /// <param name="files">The files.</param>
-internal abstract class SectorFiles(FlatVolume files) : FlatFiles(files), ISectorVolume
+internal abstract class SectorFiles(FlatVolume files) : FlatFiles(files), IRepairableVolume
 {
     /// <inheritdoc/>
     public abstract SectorMap Map();
@@ -47,6 +47,31 @@ internal abstract class SectorFiles(FlatVolume files) : FlatFiles(files), ISecto
     /// <param name="contents">Its new bytes, as many as it has.</param>
     /// <returns>The new image.</returns>
     protected abstract byte[] WithSector(int index, byte[] contents);
+
+    /// <inheritdoc/>
+    public virtual bool CanMark(bool free) => false;
+
+    /// <inheritdoc/>
+    public virtual byte[] Mark(IReadOnlyList<int> sectors, bool free) =>
+        throw new NotSupportedException($"A {FileSystem} disk has no table that says this.");
+
+    /// <inheritdoc/>
+    public virtual bool KnowsEveryFile() => true;
+
+    /// <inheritdoc/>
+    public virtual bool CanSeparate(string path)
+    {
+        MediaFile file = Files.List()[Files.Require(path)];
+        return !file.Locked && file.Problem is null;
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The file is written over itself, as a sector that another file has is never freed or taken.
+    ///  </para>
+    /// </remarks>
+    public virtual byte[] Separate(string path) => Write(path, Read(path), overwrite: true);
 
     /// <summary>
     ///  Checks that a volume has a sector.

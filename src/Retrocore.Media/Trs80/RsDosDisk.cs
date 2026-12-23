@@ -408,6 +408,22 @@ public static class RsDosDisk
     }
 
     /// <summary>
+    ///  Says in the table that the granules of sectors are free.
+    /// </summary>
+    /// <param name="image">The JVC image, with no header, which is changed.</param>
+    /// <param name="sectors">The sectors' places in it.</param>
+    internal static void MarkFree(byte[] image, IReadOnlyList<int> sectors)
+    {
+        for (int granule = 0; granule < Granules; granule++)
+        {
+            if (SectorsOf(granule).Any(sectors.Contains))
+            {
+                image[Offset(DirectoryTrack, AllocationSector) + granule] = Free;
+            }
+        }
+    }
+
+    /// <summary>
     ///  Gets a granule's sectors.
     /// </summary>
     /// <param name="granule">The granule.</param>

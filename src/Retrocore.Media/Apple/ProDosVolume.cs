@@ -20,7 +20,7 @@ namespace Retrocore.Media;
 ///   only when every file reads. That goes for a file with a resource fork too, which is not read yet.
 ///  </para>
 /// </remarks>
-public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, ISectorVolume
+public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRepairableVolume
 {
     private const int BlockSize = 512;
     private const int Root = 2;
@@ -194,6 +194,114 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, ISectorVolum
         byte[] changed = [.. _image];
         contents.CopyTo(changed.AsSpan(index * BlockSize));
         return _container(changed);
+    }
+
+    /// <inheritdoc/>
+    public bool CanMark(bool free) => Space is not null;
+
+    /// <inheritdoc/>
+    public byte[] Mark(IReadOnlyList<int> sectors, bool free)
+    {
+        ArgumentNullException.ThrowIfNull(sectors);
+        ProDosVolume work = Copy();
+        foreach (int block in sectors) { work.Mark(block, free); }
+        return _container(work._image);
+    }
+
+    /// <inheritdoc/>
+    public bool KnowsEveryFile()
+    {
+        HashSet<int> seen = [Root];
+        Queue<int> directories = new([Root]);
+        while (directories.TryDequeue(out int directory))
+        {
+            try
+            {
+                foreach (ProDosEntry entry in Entries(directory))
+                {
+                    if (entry.Storage is 4 or 5) { return false; }
+                    List<int> blocks = entry.Storage == 13 ? Followed(entry.Key) : Pointed(entry);
+                    if (blocks.Count < entry.Blocks || blocks.Any(block => block >= Blocks))
+                    {
+                        return false;
+                    }
+
+                    if (entry.Storage != 13) { continue; }
+                    if (!seen.Add(entry.Key)) { return false; }
+                    directories.Enqueue(entry.Key);
+                }
+            }
+            catch (InvalidDataException)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public bool CanSeparate(string path) => KnowsEveryFile() && Locate(PathOf(path)).Entry.Storage is 1 or 2 or 3;
+
+    /// <inheritdoc/>
+    public byte[] Separate(string path)
+    {
+        string clean = PathOf(path);
+        (ProDosEntry entry, string part) = Locate(clean);
+        if (entry.Storage is not (1 or 2 or 3))
+        {
+            throw new NotSupportedException($"Retrocore makes no copy of what '{part}' is.");
+        }
+
+        if (!KnowsEveryFile())
+        {
+            throw new InvalidDataException("Not every file can be followed, so what is free is not known.");
+        }
+
+        ProDosVolume work = Copy();
+        HashSet<int> own = [];
+        IReadOnlyList<SectorUse> uses = Map().Sectors;
+        for (int block = 0; block < Blocks; block++)
+        {
+            // Nothing that is in use for anything is taken, whatever the bitmap says.
+            if (uses[block].Files.Count != 0 || uses[block].Kind != SectorKind.Free)
+            {
+                work._claimed.Add(block);
+            }
+        }
+
+        int key = Own(entry.Key, entry.Storage - 1, first: 0);
+        Span<byte> changed = work.WriteBlock(entry.Block).Slice(entry.Offset, EntrySize);
+        Put(changed, 0x11, key);
+        Put(changed, 0x13, own.Count);
+        return _container(work._image);
+
+        // The file's own block for one of its blocks, whose data is the file's from a place, in blocks, and for those that it
+        // names when it is an index. One shared past the file's end holds nothing of its, so it goes.
+        int Own(int block, int level, int first)
+        {
+            if (block == 0) { return 0; }
+            if (block >= Blocks)
+            {
+                throw new InvalidDataException($"'{part}' names block {block}, which the volume does not have.");
+            }
+
+            int copy = block;
+            if (uses[block].Files.Count > 1)
+            {
+                if (first > 0 && first * BlockSize >= entry.Length) { return 0; }
+                copy = work.Allocate();
+                Block(block).CopyTo(work.WriteBlock(copy));
+            }
+
+            for (int at = 0; level > 0 && at < IndexSize; at++)
+            {
+                Point(work.WriteBlock(copy), at, Own(Point(Block(block), at), level - 1, first + (level == 2 ? at * IndexSize : at)));
+            }
+
+            _ = own.Add(copy);
+            return copy;
+        }
     }
 
     // A directory's entries, or none when it does not read.

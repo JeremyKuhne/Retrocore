@@ -1295,6 +1295,58 @@ internal sealed class MediaWindow : Window
         if (file?.TryGetLocalPath() is { } path) { await SaveConverted(path, chosen, pane); }
     }
 
+    /// <summary>
+    ///  Lists what is wrong with the active pane's volume, and makes the repair that is picked, until none is.
+    /// </summary>
+    /// <returns>When the list is closed, or nothing is wrong.</returns>
+    internal async Task CheckVolume()
+    {
+        if (_overlay.Children.Count != 0 || OnImage("Only a volume is checked,") is not { } on)
+        {
+            return;
+        }
+
+        for (string? repaired = null; ;)
+        {
+            IReadOnlyList<VolumeFault>? faults = null;
+            await Work(async () => faults = await Task.Run(() =>
+            {
+                on = (ImageLocation)on.Current();
+                return VolumeCheck.Check(on.Volume ?? throw new InvalidDataException($"{on.Title} no longer has the volume."));
+            }));
+
+            if (faults is null) { return; }
+            if (faults.Count == 0)
+            {
+                string found = on.Volume is ISectorVolume ? "Every file reads, and each sector has one use." : "Every file reads.";
+                Notify($"{(repaired is null ? "" : $"{repaired}: done. ")}{on.Title} has no damage. {found}", "info");
+                return;
+            }
+
+            IEnumerable<QuickPickItem<VolumeRepair>> items = faults.Select(fault => new QuickPickItem<VolumeRepair>
+            {
+                Label = fault.Repair?.Name ?? "No repair here",
+                Detail = fault.Text,
+                Wraps = true,
+                Value = fault.Repair
+            });
+
+            string title = $"{on.Title}: {faults.Count:N0} {(faults.Count == 1 ? "Fault" : "Faults")}";
+            QuickPickItem<VolumeRepair>? picked = await QuickPick.Show(_overlay, [.. items], title, "Select a repair, which is not saved until you save it");
+            if (picked is null) { return; }
+            if (picked.Value is not { } repair) { continue; }
+            bool done = false;
+            await Work(async () =>
+            {
+                await ChangeNow(on, repair.Name, editor => editor.Change(repair.Apply));
+                done = true;
+            });
+
+            if (!done) { return; }
+            repaired = repair.Name;
+        }
+    }
+
     private static string Losses(IReadOnlyList<string> losses) => losses switch
     {
         [] => "Keeps all the data.",
@@ -1706,6 +1758,11 @@ internal sealed class MediaWindow : Window
         {
             menu.Add([new(Icon: null, $"Convert {shown.Title}…", () => _ = PickConversion(() => shown.Image, shown.Number)),
                 new(Icon: null, "Edit Image Bytes", () => _ = EditImage(shown.Image.Again))]);
+        }
+
+        if (_active.Location is ImageLocation { Number: not null, Volume: not ITapeVolume })
+        {
+            menu.Add([new(Icon: null, "Check for Damage…", () => _ = CheckVolume())]);
         }
 
         bool files = selected.Count != 0 && selected.All(each => each.File is not null);

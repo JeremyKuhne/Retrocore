@@ -128,6 +128,71 @@ internal sealed class DosDiskEditor
     }
 
     /// <summary>
+    ///  Gets whether each file's lists lead to as many sectors as the catalog counts for it. A list that was cleared leads
+    ///  to fewer, and reads as a file that ends early.
+    /// </summary>
+    /// <returns>Whether they do.</returns>
+    internal bool HasEveryCountedSector() => _files.All(file => SectorsOf(file, out bool whole).Count >= file.Sectors && whole);
+
+    /// <summary>
+    ///  Gets whether a file's lists can be followed, and it has a sector that another has too.
+    /// </summary>
+    /// <param name="index">Its place in the catalog.</param>
+    /// <returns>Whether it does.</returns>
+    internal bool SharesSectors(int index) => SectorsOf(_files[index], out bool whole).Overlaps(Used(except: index)) && whole;
+
+    /// <summary>
+    ///  Gives a file its own copies of the sectors that others have too: its lists', or their data's.
+    /// </summary>
+    /// <param name="index">Its place in the catalog.</param>
+    /// <exception cref="InvalidDataException">The file's lists cannot be followed.</exception>
+    /// <exception cref="IOException">The disk has no room for the copies.</exception>
+    internal void Separate(int index)
+    {
+        DosCatalogEntry file = _files[index];
+        HashSet<int> others = Used(except: index);
+        HashSet<int> own = SectorsOf(file, out bool whole);
+        if (!whole)
+        {
+            throw new InvalidDataException("The file's lists of sectors are damaged, so it has no copy of its own.");
+        }
+
+        List<int> shared = [.. own.Where(others.Contains)];
+        List<int> free = [.. FreeSectors([.. others, .. own]).Take(shared.Count)];
+        if (free.Count < shared.Count)
+        {
+            throw new IOException($"The disk is full: the copy takes {shared.Count} sectors, and {free.Count} are free.");
+        }
+
+        Dictionary<int, int> copies = [];
+        for (int copy = 0; copy < shared.Count; copy++)
+        {
+            copies.Add(shared[copy], free[copy]);
+            Sector(shared[copy]).CopyTo(Sector(free[copy]));
+            Mark(free[copy], isFree: false);
+        }
+
+        // The entry names the first list, and each list the next one and its data's sectors.
+        Move(Disk.AsSpan(file.Place, 2));
+        (int track, int sector) = (Disk[file.Place], Disk[file.Place + 1]);
+        while (track != 0)
+        {
+            Span<byte> list = Sector((track * _sectorsPerTrack) + sector);
+            Move(list.Slice(1, 2));
+            for (int pair = FirstPair; pair < SectorSize; pair += 2) { Move(list.Slice(pair, 2)); }
+            (track, sector) = (list[1], list[2]);
+        }
+
+        void Move(Span<byte> place)
+        {
+            if (place[0] != 0 && copies.TryGetValue((place[0] * _sectorsPerTrack) + place[1], out int copy))
+            {
+                PutPlace(place, copy);
+            }
+        }
+    }
+
+    /// <summary>
     ///  Renames a file.
     /// </summary>
     /// <param name="index">Its place in the catalog.</param>
@@ -256,8 +321,13 @@ internal sealed class DosDiskEditor
         }
     }
 
-    // A track's map is four bytes, its highest sector in the first one's top bit.
-    private void Mark(int number, bool isFree)
+    /// <summary>
+    ///  Marks a sector free or in use in the VTOC, a track's map being four bytes with its highest sector in the first
+    ///  one's top bit.
+    /// </summary>
+    /// <param name="number">The sector, in DOS's order.</param>
+    /// <param name="isFree">Whether it is free.</param>
+    internal void Mark(int number, bool isFree)
     {
         (int track, int sector) = (number / _sectorsPerTrack, number % _sectorsPerTrack);
         int fromTop = _sectorsPerTrack - 1 - sector;

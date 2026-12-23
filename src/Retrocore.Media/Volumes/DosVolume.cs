@@ -165,6 +165,31 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
         return new("sector", HasTracks: true, sectorsPerTrack, First: 0, DosDisk.SectorSize, map.Build());
     }
 
+    /// <inheritdoc/>
+    public override bool CanMark(bool free) => true;
+
+    /// <inheritdoc/>
+    public override byte[] Mark(IReadOnlyList<int> sectors, bool free)
+    {
+        DosDiskEditor editor = Editor();
+        foreach (int sector in sectors) { editor.Mark(sector, free); }
+        return image(editor.Disk);
+    }
+
+    /// <inheritdoc/>
+    public override bool KnowsEveryFile() => Editor().HasEveryCountedSector();
+
+    /// <inheritdoc/>
+    public override bool CanSeparate(string path) => Editor().SharesSectors(Files.Require(path));
+
+    /// <inheritdoc/>
+    public override byte[] Separate(string path)
+    {
+        DosDiskEditor editor = Editor();
+        editor.Separate(Files.Require(path));
+        return image(editor.Disk);
+    }
+
     // A sector's place, or -1 when the disk has none there.
     private int At(int track, int sector) =>
         sector < sectorsPerTrack && ((track + 1) * sectorsPerTrack) <= Shape.Count ? (track * sectorsPerTrack) + sector : -1;

@@ -53,9 +53,10 @@ internal static class LdosChanges
     /// <param name="layout">The disk's layout.</param>
     /// <param name="file">The file.</param>
     /// <param name="contents">Its new bytes.</param>
+    /// <param name="isCopy">Whether they are the same bytes, so that the file keeps its date and flags.</param>
     /// <exception cref="InvalidDataException">The file's extents are damaged.</exception>
     /// <exception cref="InvalidOperationException">The new contents do not fit, and the file is gone.</exception>
-    internal static void Replace(LdosLayout layout, LdosFile file, ReadOnlySpan<byte> contents)
+    internal static void Replace(LdosLayout layout, LdosFile file, ReadOnlySpan<byte> contents, bool isCopy = false)
     {
         byte[] entry = layout.Entry(file.Position);
 
@@ -65,9 +66,13 @@ internal static class LdosChanges
             : Chain(layout, file.Position, file.FullName).Sum(position => Granules(layout, layout.Entry(position), file.FullName).Count());
 
         Delete(layout, file);
-        entry[1] = (byte)((entry[1] & MadeByCreate) | Changed);
-        entry[2] = 0;
-        if (layout.HasTimes) { ClearUser(layout, entry); }
+        if (!isCopy)
+        {
+            entry[1] = (byte)((entry[1] & MadeByCreate) | Changed);
+            entry[2] = 0;
+            if (layout.HasTimes) { ClearUser(layout, entry); }
+        }
+
         Store(layout, entry, file.FullName, contents, least, [file.Position, .. LdosDisk.Slots(layout)]);
     }
 
@@ -144,6 +149,34 @@ internal static class LdosChanges
         entry[17] = LdosDisk.BlankPassword >> 8;
         if (!layout.HasTimes) { ClearUser(layout, entry); }
         layout.WriteEntry(file.Position, entry);
+    }
+
+    /// <summary>
+    ///  Gets whether every entry in use is a file's that the directory lists, or goes on from one, and every file's extents
+    ///  can be followed to their end.
+    /// </summary>
+    /// <param name="layout">The disk's layout.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool FollowsEveryEntry(LdosLayout layout)
+    {
+        HashSet<int> followed = [];
+        try
+        {
+            foreach (LdosFile file in LdosDisk.Entries(layout))
+            {
+                foreach (int position in Chain(layout, file.Position, file.FullName))
+                {
+                    if (!followed.Add(position)) { return false; }
+                    _ = Granules(layout, layout.Entry(position), file.FullName).Count();
+                }
+            }
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+
+        return LdosDisk.AllSlots(layout).All(position => (layout.Entry(position)[0] & LdosDisk.InUse) == 0 || followed.Contains(position));
     }
 
     /// <summary>

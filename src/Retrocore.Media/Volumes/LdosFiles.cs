@@ -27,6 +27,9 @@ internal sealed class LdosFiles(
     LdosLayout disk,
     Func<Action<FloppyDisk>, byte[]> image) : SectorFiles(files)
 {
+    // Where the GAT says which granules are locked out, and the cylinders it says that of.
+    private const int LockedOut = 0x60;
+
     private static readonly NameRule s_names = NameRule.EightAndThree('/', char.IsAsciiLetterOrDigit, inPlace: null, fromLetter: true);
 
     /// <inheritdoc/>
@@ -126,8 +129,23 @@ internal sealed class LdosFiles(
             }
         }
 
-        // The boot sector's and the directory's are in files too, BOOT/SYS and DIR/SYS, unless the disk has lost them.
-        map.MarkUnclaimed(0, SectorKind.System);
+        // Granules that the disk was made without, as their places were bad, are in use too.
+        for (int index = 0; index < Shape.Count; index++)
+        {
+            (int cylinder, int granule) = (index / disk.SectorsPerTrack, index % disk.SectorsPerTrack / disk.SectorsPerGranule);
+            bool isOut = cylinder < LockedOut && (table[LockedOut + cylinder] & (1 << granule)) != 0;
+            if (isOut && map.KindOf(index) == SectorKind.Used)
+            {
+                map.MarkUnclaimed(index, SectorKind.Outside);
+            }
+        }
+
+        // The boot sector's granule and the directory's are in files too, BOOT/SYS and DIR/SYS, unless the disk has lost them.
+        for (int sector = 0; sector < disk.SectorsPerGranule; sector++)
+        {
+            map.MarkUnclaimed(sector, SectorKind.System);
+        }
+
         for (int sector = 0; sector < disk.SectorsPerTrack; sector++)
         {
             map.MarkUnclaimed((disk.Directory * disk.SectorsPerTrack) + sector, SectorKind.Directory);
@@ -135,6 +153,42 @@ internal sealed class LdosFiles(
 
         return new("sector", HasTracks: true, disk.SectorsPerTrack, First: 0, LdosDisk.SectorSize, map.Build());
     }
+
+    /// <inheritdoc/>
+    public override bool CanMark(bool free) => true;
+
+    /// <inheritdoc/>
+    public override bool KnowsEveryFile() => LdosChanges.FollowsEveryEntry(disk);
+
+    /// <inheritdoc/>
+    public override bool CanSeparate(string path) => !LdosChanges.IsSystem(entries[Files.Require(path)]) && base.CanSeparate(path);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The file keeps its date, as its contents stay the same.
+    ///  </para>
+    /// </remarks>
+    public override byte[] Separate(string path)
+    {
+        LdosFile file = Unlocked(path);
+        byte[] contents = Read(path);
+        return Changed(layout => LdosChanges.Replace(layout, file, contents, isCopy: true));
+    }
+
+    /// <inheritdoc/>
+    public override byte[] Mark(IReadOnlyList<int> sectors, bool free) => Changed(layout =>
+    {
+        byte[] table = layout.Read(layout.Directory, 0);
+        foreach (int sector in sectors)
+        {
+            byte granule = (byte)(1 << (sector % layout.SectorsPerTrack / layout.SectorsPerGranule));
+            ref byte cylinder = ref table[sector / layout.SectorsPerTrack];
+            cylinder = (byte)(free ? cylinder & ~granule : cylinder | granule);
+        }
+
+        layout.Write(layout.Directory, 0, table);
+    });
 
     private static NotSupportedException NoPassword() =>
         new("A TRS-80 file is locked by a password, which Retrocore does not set; the systems' ATTRIB does.");

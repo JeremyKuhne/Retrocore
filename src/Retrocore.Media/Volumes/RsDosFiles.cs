@@ -150,6 +150,19 @@ internal sealed class RsDosFiles(
         return new("sector", HasTracks: true, RsDosDisk.SectorsPerTrack, First: 1, RsDosDisk.SectorSize, map.Build());
     }
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The table has each file's next granule too, so one cannot be said to be in use without its place in a file.
+    ///  </para>
+    /// </remarks>
+    public override bool CanMark(bool free) => free;
+
+    /// <inheritdoc/>
+    public override byte[] Mark(IReadOnlyList<int> sectors, bool free) => free
+        ? Changed((disk, _) => RsDosDisk.MarkFree(disk, sectors))
+        : base.Mark(sectors, free);
+
     private static NotSupportedException NoLocks() => new("RS-DOS has no locked files.");
 
     // Changes the 35 tracks' sectors, and writes those that differ.

@@ -160,7 +160,8 @@ public partial class Ti99RomTests
         Until(target, () => Place(target) == rom.Prompt);
         Screen(machine).Should().Contain(message);
 
-        // FOR without NEXT is found before the program starts, and a subprogram takes no names from the main program.
+        // ON ERROR can't take a FOR without NEXT, found before the program starts, nor line 3 run in a subprogram,
+        // which has no C and T.
         if (code is 44 or 24) { return; }
         LoadExtended(machine, "1 ON ERROR 3\n2 GOTO 10\n3 CALL ERR(C,T) :: STOP\n" + program);
         Press(machine, "RUN\r");

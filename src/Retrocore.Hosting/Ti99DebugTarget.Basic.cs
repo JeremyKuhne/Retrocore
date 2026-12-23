@@ -97,8 +97,8 @@ internal sealed partial class Ti99DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   TI BASIC is always the menu's first item, and Extended BASIC's cartridge the second, which a file that names
-    ///   neither is taken for; the title screen takes any key.
+    ///   TI BASIC is always the menu's first item, and Extended BASIC's cartridge the second, and a file
+    ///   that names neither BASIC runs in the cartridge's; the title screen takes any key.
     ///  </para>
     /// </remarks>
     public override char BasicPromptKey(BasicDialect? dialect) =>

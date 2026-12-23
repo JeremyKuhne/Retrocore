@@ -174,8 +174,10 @@ internal sealed partial class Ti99DebugTarget
         if (pc == Stepper.GplFetch && Stepper.GromAddress is >= ConsoleRomEnd and ushort address)
         {
             // A warning is a place only when it stops a program.
-            bool stops = BasicPeek(TiBasicDialect.ProgramRuns) != 0 && (BasicPeek(ExtendedFlags) & WarningStops) != 0;
-            return address == ExtendedWarning && !stops ? Elsewhere : address;
+            bool goesOn = address == ExtendedWarning
+                && (BasicPeek(TiBasicDialect.ProgramRuns) == 0 || (BasicPeek(ExtendedFlags) & WarningStops) == 0);
+
+            return goesOn ? Elsewhere : address;
         }
 
         return pc is >= CartridgeRom and < CartridgeRom + CartridgeHalf ? (ushort)(pc - CartridgeRom) : Elsewhere;

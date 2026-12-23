@@ -330,7 +330,7 @@ internal sealed partial class DebugSession
         int depth = BasicDepth();
         if (step == BasicStep.Out && depth == 0)
         {
-            throw new InvalidOperationException("BASIC is not in a GOSUB, CALL, PROC or FN.");
+            throw new InvalidOperationException("BASIC is not in a GOSUB, a subprogram, a PROC or an FN.");
         }
 
         _basicGoal = new(step, depth, step == BasicStep.Into && CallsMachine(), ulong.MaxValue);

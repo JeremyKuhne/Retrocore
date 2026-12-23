@@ -318,7 +318,6 @@ internal sealed partial class DebugSession
                     return InScope(FrameScope(frameId), () => EvaluateBasic(expression));
                 }
 
-
                 frameId = 1;
             }
 

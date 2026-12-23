@@ -618,8 +618,8 @@ internal sealed partial class DebugSession
         string? expression = reference != 0 ? _basicNames.GetValueOrDefault((reference, name)) : name;
         if (expression is null || !Assignable.IsMatch(expression)) { return null; }
 
-        // Where subprograms have variables of their own, the main program's or the subprogram's whose table it is; the
-        // table of another program's subprogram may be elsewhere.
+        // Where subprograms have variables of their own, the main program's or the subprogram's whose table it is. Only
+        // the first is kept for another session, as an edit to the program moves the tables.
         string scope = "";
         if (BasicRuntime?.Scopes is [.., var main] scopes)
         {
@@ -655,7 +655,7 @@ internal sealed partial class DebugSession
         if (WatchValue(expression, scope) is { } value) { _basicWatchValues[state] = value; }
     }
 
-    // A watched variable's value; null for one of a subprogram that is not running, nor a caller of the one that is.
+    // A watched variable's value; null for one of a subprogram that neither runs nor called the one that does.
     private string? WatchValue(string expression, string? scope)
     {
         if (_target is null || BasicRuntime is not { Dialect: not null } basic) { return ""; }

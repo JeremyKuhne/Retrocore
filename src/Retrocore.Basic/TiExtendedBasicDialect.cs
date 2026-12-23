@@ -59,7 +59,7 @@ internal sealed class TiExtendedBasicDialect : TiBasicDialect
     internal const int ExpansionFreeEnd = 0x8386;
 
     /// <summary>
-    ///  The address of the first token of the statement that runs, one after THEN or ELSE too (2 bytes).
+    ///  The address of a statement's first token, set as each starts, one after THEN or ELSE too (2 bytes).
     /// </summary>
     internal const int StatementPointer = 0x831E;
 

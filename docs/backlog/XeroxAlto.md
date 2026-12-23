@@ -15,7 +15,7 @@ completes the phase. Phase 5 has the Ethernet board and its cable over UDP (5a),
 software that needs them, with a net boot and FTP from an IFS server (5b), which completes the phase but for the few
 things [it leaves](#5-the-ethernet). Phase 6, the rest, has the last of the PROMs (6a), the
 Trident disks (6b), the Orbit with a Dover printer (6c), and the 3K RAM checked and keys held at the boot (6d), which
-completes the phase. Phase 7 has the Alto I (7a); the audio DAC with Smalltalk-72's music system comes next.
+completes the phase. Phase 7 has the Alto I (7a) and the audio DAC with Smalltalk-72's music system (7b); the rest of it is [later work](#7-later).
 The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](../ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
@@ -211,7 +211,7 @@ the dispatches, which sit on the processor's boards and change its R addressing,
 page), `AltoDisplay` (with the cursor and the memory refresh task's wakeup, built in phase 3b), `AltoKeyboard`,
 `AltoMouse` (with the keyset), `AltoDiskController`, `DiabloDrive` (with `DiabloPack` and `DiabloTrack`, built in
 phase 3d), `AltoEthernet`, `TridentController` (with `TridentDrive`, `TridentPack` and `TridentTrack`, built in phase
-6b), `AltoOrbit`, `RosAdapter` and `DoverPrinter` (built in phase 6c), and later `AltoAudio`.
+6b), `AltoOrbit`, `RosAdapter` and `DoverPrinter` (built in phase 6c), and `AltoAudio` (built in phase 7b).
 
 What it reuses:
 
@@ -354,7 +354,8 @@ there.
 ### 7. Later
 
 - The Alto I, with its own microcode and memory timing (built, 7a).
-- The audio DAC, with Smalltalk-72's music system, which runs only on the Alto I.
+- The audio DAC, with Smalltalk-72's music system, which runs only on the Alto I (built, 7b). Its organ keyboard can't
+  be played, and its other pieces aren't checked.
 - Mesa's byte codes as a debug level, and BCPL's frames and Smalltalk's contexts as call stacks.
 - Building Alto programs: BCPL and Mesa run on the Alto, so the SDK path is a pack built on the host with the
   program's sources and a command file, the way the Apple III's Pascal tools are run on the emulated machine.
@@ -858,3 +859,18 @@ there.
   II's do, but for one thing: ContrAlto's takes the next `MAR<-` in cycle 7 of a reference, where the schematic makes
   it wait in cycles 3 and 4 only and section 2.3 has an example with it in cycle 6. Bravo, Pinball and Smalltalk-72
   show ContrAlto's screens, and `FTP` copies a file from an Alto I to an Alto II.
+- **Phase 7b, the music hardware** (2026-12-23): `AltoAudio` is a digital-to-analog converter at 177776B and an organ
+  keyboard at 177140B-177157B, which the launch's `musicHardware` fits. The hardware manual (its list of I/O addresses)
+  and *Reserved Alto Memory Locations* (January 1975) give only the addresses, and no schematic of either is known, so
+  the converter does what the Smalltalk-72 music system, the one program for it here, needs: it holds each 16-bit word
+  stored until the next, as a level around 100000B. The keyboard has no key held; which bits are keys, and that they
+  read 0 while held, is from ContrAlto 2's `OrganKeyboard.cs`. Nothing plays without the keyboard, as the system takes
+  the Alto I's 0 for keys held.
+  The system's microcode, `EIGHTFOLD.WAVE`, replaces the memory refresh task's in the control RAM and stores a word
+  every second scan line, 13,128 a second (a comment in it that ContrAlto's source quotes has 240 in 18 ms, 13,333).
+  To play `hh` from ContrAlto's `music.dsk` on an Alto I with the Ethernet board, whose `SIO` the microcode's loader
+  boots with: give the Executive a date, such as `12/22 1200`, then `@hh@`, and when the Executive is back
+  `resume hh.sv2` (the boot loses the command file's own), and to Smalltalk `hh p` and Line Feed. The first 2,712 words
+  are those that ContrAlto 2's converter gets, but for a leftover word among the first eight (`AltoAudioTests` checks
+  2,600); then a
+  loudness change, made 60 times a second, falls at another sample, as the two machines' speeds differ.

@@ -449,6 +449,16 @@ const altoPrinter: MachineChoice = {
     default: false
 };
 
+const altoMusic: MachineChoice = {
+    option: "musicHardware",
+    label: "Music hardware",
+    values: [
+        { label: "None", detail: "No sound", value: false },
+        { label: "Converter and organ keyboard", detail: "For the Smalltalk-72 music system, which wants the Ethernet too", value: true }
+    ],
+    default: false
+};
+
 const altoBoot: MachineChoice = {
     option: "bootKeys",
     label: "Boot from",
@@ -2165,7 +2175,7 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         programs: false,
-        choices: [altoDrives, altoTridents, altoEthernet, altoBoot, altoPrinter]
+        choices: [altoDrives, altoTridents, altoEthernet, altoBoot, altoPrinter, altoMusic]
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
     // cache's ti99-roms/extract), else the SDK's build of them. A cartridge, a .rpk or a ROM image from >6000 (8 KB a

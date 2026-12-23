@@ -58,13 +58,25 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
         _machine = machine;
         Stepper = new(machine);
         _pixels = new byte[AltoDisplay.Width * AltoDisplay.Height * 4];
-        Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
+        Dictionary<string, Func<JsonObject, JsonObject>> requests = new()
         {
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
             ["alto/mouse"] = Mouse,
             ["alto/keyset"] = Keyset,
             ["retro/media"] = Media
         };
+
+        // Only an Alto with the music hardware has a sound to turn off.
+        if (machine.Audio is not null)
+        {
+            requests["retro/sound"] = args =>
+            {
+                SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
+                return new JsonObject { ["mode"] = SoundMode };
+            };
+        }
+
+        Requests = requests;
     }
 
     /// <summary>
@@ -272,7 +284,8 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
             [.. _machine.Disk.Drives.Select(drive => drive.Id)]),
         TridentRow(),
         EthernetRow(),
-        PrinterRow()
+        PrinterRow(),
+        MusicRow()
     ];
 
     private bool IsAltoI => _machine.Engine.Model == AltoModel.AltoI;
@@ -337,6 +350,22 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
             "Printer",
             "None",
             "The launch's doverPrinter option fits the Orbit and a Dover laser printer.");
+
+    private HardwareRow MusicRow() => _machine.Audio is not null
+        ? new(
+            "music",
+            "Music hardware",
+            SoundMode == "off" ? "Fitted, sound off" : "Fitted",
+            "The digital-to-analog converter and organ keyboard of the Smalltalk-72 music system, which plays on an "
+                + "Alto I. No organ key is ever held.")
+        : new(
+            "music",
+            "Music hardware",
+            "None",
+            "The launch's musicHardware option fits the converter and organ keyboard of the Smalltalk-72 music system.");
+
+    /// <inheritdoc/>
+    public override JsonNode? SoundState => _machine.Audio is null ? null : SoundMode;
 
     private bool HasModel44 => _machine.Disk.Model == DiabloModel.Model44;
 

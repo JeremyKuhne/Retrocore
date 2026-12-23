@@ -3,7 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text;
+using System.Text.Json.Nodes;
 using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Alto;
 using Retrocore.Media.Alto;
 
@@ -73,6 +75,25 @@ public class BcplCommandTests
         alto.Boot();
         AltoDisplayTests.RunFor(alto, 90_000_000);
         alto.Memory.Bank(0)[address].Should().Be(55);
+
+        // In the debugger, with the map, the procedures have their names.
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new()
+        {
+            ["machine"] = "alto",
+            ["disks"] = new JsonArray(made),
+            ["debugFile"] = Write("hello.BS", map.Replace('\r', '\n')),
+            ["stopOnEntry"] = false,
+            ["speed"] = "max"
+        });
+
+        JsonObject add = new() { ["name"] = "Add" };
+        client.Request("setFunctionBreakpoints", new() { ["breakpoints"] = new JsonArray(add) });
+        client.Request("configurationDone", []);
+        client.Event("stopped", TimeSpan.FromMinutes(2)).String("reason").Should().Be("function breakpoint");
+        JsonArray frames = client.Request("stackTrace", new() { ["threadId"] = 1 })["stackFrames"] as JsonArray ?? [];
+        frames.Select(frame => frame?["name"]?.GetValue<string>()).Take(2).Should().Equal("Add", "Main");
     }
 
     /// <summary>

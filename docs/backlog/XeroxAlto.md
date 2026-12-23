@@ -360,8 +360,9 @@ there.
 - Mesa's byte codes as a debug level (built, 8, for Mesa in ROM1). Left are Mesa in the control RAM, whose microcode
   isn't ROM1's, the names of modules and procedures, and Smalltalk's contexts as a call stack.
 - The calls of the emulated instructions as a call stack, for BCPL's programs above all (built, 9).
-- Building Alto programs, with the Alto's own tools run on the emulated machine: BCPL's (built, 10). Left are a
-  `retrocore.json` environment for it, the load map's names in the debugger, sources in assembly (`ASM.RUN`), and Mesa.
+- Building Alto programs, with the Alto's own tools run on the emulated machine: BCPL's (built, 10), with the load
+  map's names in the debugger (built, 11). Left are a `retrocore.json` environment for it, sources in assembly
+  (`ASM.RUN`), and Mesa.
 - RS-232, the other communications boards and raw host Ethernet.
 
 ## Progress
@@ -913,3 +914,8 @@ there.
   2 does the same with it, so the fault is the compiler's.
   `BcplCommandTests` builds a program of two sources and runs it, and checks the errors' lines, with Bitsavers'
   `tdisk4.dsk`.
+- **Phase 11, the load map's names** (2026-12-23): a launch's `debugFile` can be a BCPL program's load map (`.BS`),
+  whose procedures, labels and variables the breakpoints, call stack, disassembly and memory view then name
+  (`BcplMapModule`). Other programs use the same memory, so a name applies while its static has the place the loader
+  gave it. The operating system's `BITBLT` as `tdisk4.dsk` boots takes 1.8 million cycles, past the most the debugger
+  gave an instruction, so a launch with that pack stopped with an error; it now has 16 million.

@@ -1610,9 +1610,16 @@ internal sealed partial class DebugSession
 
         if (sourceFile is null && args.String("debugFile") is { } debugFile)
         {
-            SymbolTable symbols = new();
-            symbols.Load(debugFile);
-            _debug.Add(new DebugFileModule(symbols, program is null ? null : Target.Program.ProgramArea));
+            if (Path.GetExtension(debugFile).Equals(".bs", StringComparison.OrdinalIgnoreCase))
+            {
+                _debug.Add(new BcplMapModule(File.ReadAllText(debugFile)));
+            }
+            else
+            {
+                SymbolTable symbols = new();
+                symbols.Load(debugFile);
+                _debug.Add(new DebugFileModule(symbols, program is null ? null : Target.Program.ProgramArea));
+            }
         }
 
         // The disks the last run kept go back in their drives, over what the launch and saved machine put there.

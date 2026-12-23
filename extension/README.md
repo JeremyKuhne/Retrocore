@@ -1000,6 +1000,7 @@ a CPU the machine has, including an installed SoftCard, but a `.cpu` naming an
 unsupported CPU fails the launch. A source starting with `.cpu Z80` or `.cpu I8080`
 uses the SoftCard's address map and starts on its Z80 thread. Macro-only sets such as `Pcode` remain allowed. `program` and
 `debugFile` instead load a prebuilt binary with a cc65 `.dbg` file or VICE labels.
+On the Xerox Alto, `debugFile` can also be a BCPL program's load map ([the guide](../docs/AltoBcpl.md#debugging)).
 
 SDK ROM sources shipped with the debugger are assembled at launch, each for the
 launched model. Today they are:

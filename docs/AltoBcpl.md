@@ -59,9 +59,30 @@ compiler has left the disk alone for a minute of the Alto's time, and says so.
 ## Debugging
 
 The pack also gets the program's load map, `<program>.BS`, a text file with the address of each procedure and static in
-octal: `retrocore media get hello.dsk hello.BS --text` copies it out. Break at a procedure's address, and the
-[call stack](Breakpoints.md) has the BCPL procedures that called it. The program's
-`<program>.SYMS` is for Swat, the Alto's own debugger. The BCPL sources themselves can't be stepped through yet.
+octal. Copy it out, and give it to the debugger with the pack:
+
+```console
+> retrocore media get hello.dsk hello.BS --text
+```
+
+```json
+{
+  "type": "retrocore",
+  "request": "launch",
+  "name": "hello",
+  "machine": "alto",
+  "disks": ["${workspaceFolder}/hello.dsk"],
+  "debugFile": "${workspaceFolder}/hello.BS"
+}
+```
+
+A function breakpoint then takes a procedure's or a label's name, the [call stack](Breakpoints.md) shows the procedures
+by name, and the disassembly and the memory view name the procedures and the static variables while the program is in
+memory. The code after an inner procedure, in the one around it, has the inner one's name, as the map doesn't say where
+a procedure ends.
+
+The program's `<program>.SYMS` is for Swat, the Alto's own debugger. The BCPL sources themselves can't be stepped
+through yet.
 
 Xerox's *BCPL Reference Manual* (September 1979) describes the language, the compiler and the loader, and the *Alto
 Operating System Reference Manual* the procedures a program can call.

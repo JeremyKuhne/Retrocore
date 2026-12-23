@@ -26,8 +26,8 @@ namespace Retrocore.Machines.Ti99;
 ///   </item>
 ///   <item>
 ///    <description>
-///     CRU outputs: 0 the card, 2 the side select, 3 both the density and the ROM bank, 1 for single density and the
-///     second bank, 4-7 the selects of drives 1-4.
+///     CRU outputs: 0 the card; 2 the side select; 3 both the density and the ROM bank, set for single density and the
+///     second bank; and 4-7 the selects of drives 1-4.
 ///    </description>
 ///   </item>
 ///   <item>
@@ -38,8 +38,8 @@ namespace Retrocore.Machines.Ti99;
 ///   </item>
 ///   <item>
 ///    <description>
-///     The switches choose a drive's step time: closed 20 ms, as shipped, and open 6 ms (Appendix D). Later ROMs read
-///     them as marking 80-track drives.
+///     The switches choose a drive's step time: closed 20 ms, as shipped, and open 6 ms (Appendix D). The DSR ROM reads
+///     them and gives the 1770 the rate; later ROMs read them as marking 80-track drives.
 ///    </description>
 ///   </item>
 ///   <item>
@@ -51,8 +51,8 @@ namespace Retrocore.Machines.Ti99;
 ///  </list>
 ///  <para>
 ///   The model's reading where these are silent: the 1770's motor output runs the drives' motors; CRU output 1, which
-///   nobody has explained, does nothing; CRU input 3 reads as 1; and with more than one drive select set, the lowest is
-///   the drive.
+///   the ROM sets and the notes only guess at, does nothing; input 2's jumper leaves the check on; CRU input 3 reads as
+///   1; and with more than one drive select set, the lowest is the drive.
 ///  </para>
 /// </remarks>
 public sealed class Ti99MyarcController : Ti99FloppyCard

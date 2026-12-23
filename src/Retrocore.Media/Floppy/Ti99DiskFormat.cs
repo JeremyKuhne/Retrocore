@@ -21,15 +21,16 @@ namespace Retrocore.Media.Floppy;
 ///  </para>
 ///  <para>
 ///   The later controllers write double density (MFM) too, of the same sectors numbered the same way: 18 a track
-///   (<i>9900 Disk Controller Card</i> manual; <i>Myarc Disk Controller Informations</i>) or, on Myarc's and TI's own
-///   double-density card, 16 (<i>Disk Memory System</i> manual; <i>Dual Density Disk Controller Product
-///   Specification</i>). Drives with 80 tracks a side take either density.
+///   (<i>9900 Disk Controller Card</i> manual; <i>Myarc Disk Controller CRU Informations</i>) or, on Myarc's and TI's
+///   own double-density card, 16 (Myarc's <i>Disk Memory System</i> manual, DDCC-1). Drives with 80 tracks a side take
+///   either density.
 ///  </para>
 ///  <para>
 ///   A length alone may be more than one disk's: 184,320 bytes are a double-sided disk or a double-density one. The
 ///   first sector tells them apart, as a formatted disk's has the disk's geometry: its sectors in bytes 10-11, its
 ///   sectors a track in 12, <c>DSK</c> in 13-15, and its tracks a side, sides and density in 17-19. Without one that
-///   fits the length, a disk is taken as the first of its length in the order above.
+///   fits the length, a disk is taken as single density with 40 tracks or 35, else as one of 40 tracks, else as double
+///   density of 80.
 ///  </para>
 ///  <para>
 ///   Each sector's ID names the cylinder, the side and its number from 0. The order the sectors pass the head in, which
@@ -78,6 +79,9 @@ public static class Ti99DiskFormat
     ///  The tracks on each side of a disk with 80.
     /// </summary>
     public const int LongTracks = 80;
+
+    // The tracks past the last that a 40-track drive may reach, which some disks have something on.
+    private const int SpareTracks = 3;
 
     // Every disk an image may be, those an image without a telling first sector is taken for first.
     private static readonly (int SectorsPerTrack, int Tracks, int Sides)[] s_geometries =
@@ -153,11 +157,11 @@ public static class Ti99DiskFormat
     {
         ArgumentNullException.ThrowIfNull(disk);
         int sectors = SectorsOn(disk);
-        int tracks = disk.Cylinders > Tracks ? LongTracks : Tracks;
+        int tracks = disk.Cylinders > Tracks + SpareTracks ? LongTracks : Tracks;
         if (sectors == SectorsPerTrack && disk.Cylinders <= ShortTracks) { tracks = ShortTracks; }
         (int, int, int) geometry = (sectors, tracks, disk.Sides);
         FloppyLosses losses = new();
-        if (disk.Cylinders > LongTracks) { losses.Add($"Tracks past {LongTracks - 1}", LongTracks); }
+        if (disk.Cylinders > tracks) { losses.Add($"Tracks past {tracks - 1}", tracks); }
         byte[] image = new byte[Length(geometry)];
         int trackLength = sectors * SectorSize;
         for (int side = 0; side < disk.Sides; side++)

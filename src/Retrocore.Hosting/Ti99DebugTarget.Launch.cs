@@ -146,7 +146,7 @@ internal sealed partial class Ti99DebugTarget
     ///   <c>diskController</c> <c>corcomp</c> and <c>myarc</c> are double-density cards with four drives, DSK1-DSK4:
     ///   CorComp's (<see cref="Ti99CorCompController"/>), whose DSR ROM is MAME's <c>ti99_ccdcc</c> set, or its
     ///   <c>ti99_ccfdc</c>, and Myarc's (<see cref="Ti99MyarcController"/>), with its <c>ti99_ddcc1</c>; the sets go in
-    ///   the console's ROM folder or folders of their names in it.
+    ///   the console's ROM folder, its <c>ti99_4a</c> folder or folders of their names in it.
     ///  </para>
     ///  <para>
     ///   The RS232 card's DSR ROM is MAME's <c>ti99_rs232</c> set's <c>rs232pio_dsr.u1</c>, in the console's ROM

@@ -188,6 +188,22 @@ public class Ti99DiskFormatTests
     }
 
     /// <summary>
+    ///  Something on a track past the last a 40-track disk has is lost, and the rest saves as a 40-track image.
+    /// </summary>
+    [TestMethod]
+    public void ASpareTrackIsLost()
+    {
+        byte[] image = Image(Ti99DiskFormat.Tracks, sides: 2);
+        FloppyDisk disk = Ti99DiskFormat.Read(image);
+        disk.Add(40, 0, new FloppySector(40, 0, 0, new byte[256], doubleDensity: false));
+
+        EncodedImage encoded = Ti99DiskFormat.Encode(disk);
+
+        encoded.Bytes.Should().Equal(image);
+        encoded.Losses.Should().ContainSingle().Which.Should().Contain("past 39");
+    }
+
+    /// <summary>
     ///  A track the image can't hold as it is (a double-density sector, a missing one) is listed as lost.
     /// </summary>
     [TestMethod]

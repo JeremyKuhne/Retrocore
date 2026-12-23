@@ -7,9 +7,9 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Ti99;
 
 /// <summary>
-///  CorComp's disk controller card for the Peripheral Expansion System: a Western Digital controller of the WD179x
-///  family for up to four 5¼-inch drives, double sided, in single or double density, with a 16 KB DSR ROM in two banks
-///  and a little RAM.
+///  CorComp's disk controller card for the Peripheral Expansion System: a floppy disk controller of Western Digital's
+///  WD179x family for up to four 5¼-inch drives, double sided, in single or double density, with a 16 KB DSR ROM in two
+///  banks and a little RAM.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -39,8 +39,8 @@ namespace Retrocore.Machines.Ti99;
 ///   </item>
 ///   <item>
 ///    <description>
-///     The second bank's first 128 bytes, which its ROM leaves blank, are RAM on D0-D3 only: the ROM keeps each byte in
-///     two, one of them shifted by four bits, and masks off the low half of what it reads back.
+///     The second bank's first 128 bytes, which its ROM leaves blank but for a last word, are RAM on D0-D3 only: the
+///     ROM keeps each byte in two, one of them shifted by four bits, and masks off the low half of what it reads back.
 ///    </description>
 ///   </item>
 ///   <item>
@@ -52,8 +52,9 @@ namespace Retrocore.Machines.Ti99;
 ///   </item>
 ///  </list>
 ///  <para>
-///   The model's reading where these are silent: the strobe holds the motors for the time TI's does; the RAM's D4-D7 read
-///   as 0; the RAM is there only with the second bank; and the other CRU inputs aren't driven.
+///   The model's reading where these are silent: the controller is a WD1793's kind; the strobe holds the motors for the
+///   time TI's does; the RAM's D4-D7 read as 0; the RAM is there only with the second bank; and the other CRU inputs
+///   aren't driven.
 ///  </para>
 /// </remarks>
 public sealed class Ti99CorCompController : Ti99StrobedFloppyCard

@@ -34,6 +34,8 @@ public abstract class Ti99FloppyCard : Ti99PeripheralCard
     /// </summary>
     public const int ControllerHz = 1_000_000;
 
+    private readonly int _maximumDrives;
+
     // The processor clocks not yet a whole controller clock.
     private int _remainder;
 
@@ -63,6 +65,7 @@ public abstract class Ti99FloppyCard : Ti99PeripheralCard
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(connectedDrives, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(connectedDrives, maximumDrives);
+        _maximumDrives = maximumDrives;
         Controller = controller;
         List<FloppyDrive> drives = [];
         for (int drive = 0; drive < connectedDrives; drive++)
@@ -101,7 +104,13 @@ public abstract class Ti99FloppyCard : Ti99PeripheralCard
     /// </summary>
     /// <param name="drive">The drive, from 0 for drive 1.</param>
     /// <param name="disk">The disk, or <see langword="null"/>.</param>
-    public void Insert(int drive, FloppyDisk? disk) => Controller.Insert(drive, disk);
+    /// <exception cref="ArgumentOutOfRangeException">The card controls no such drive.</exception>
+    public void Insert(int drive, FloppyDisk? disk)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(drive);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(drive, _maximumDrives);
+        Controller.Insert(drive, disk);
+    }
 
     /// <inheritdoc/>
     public override void Advance(long clocks)

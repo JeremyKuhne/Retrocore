@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Ti99;
 using Retrocore.Media.Floppy;
 
@@ -277,7 +278,31 @@ public class Ti99DoubleDensityControllerTests
         }
 
         data.Should().Equal(Disk(16).Track(0, 0)[15].Data.ToArray());
+        myarc.Advance(3_000);
+        myarc.ReadCru(Bit).Should().BeTrue("the sector is over");
         myarc.TakeReadyClocks().Should().Be(0);
+    }
+
+    /// <summary>
+    ///  The memory view changes a selected card's RAM, and not its ROM or registers.
+    /// </summary>
+    [TestMethod]
+    public void TheMemoryViewChangesTheRam()
+    {
+        Ti99MyarcController card = Myarc();
+        Ti99Machine machine = new(new Ti99Roms(new byte[Ti99Bus.RomSize], new byte[Ti99Roms.ConsoleGroms * Tmc0430.Size]));
+        machine.Attach(new Ti99ExpansionBox(card));
+        IMemoryInspection memory = machine;
+        card.WriteCru(Bit, value: true);
+
+        memory.CanPoke(0x5000).Should().BeTrue();
+        memory.Poke(0x5000, 0x5A);
+        card.ReadMemory(0x5000).Should().Be(0x5A);
+        memory.KindAt(0x5000).Should().Be(MemoryKind.Ram);
+        memory.CanPoke(0x4000).Should().BeFalse();
+        memory.CanPoke(0x5F05).Should().BeFalse();
+        card.WriteCru(Bit, value: false);
+        memory.CanPoke(0x5000).Should().BeFalse();
     }
 
     /// <summary>

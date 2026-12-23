@@ -202,8 +202,8 @@ public sealed partial class WesternDigitalFloppyDiskController
 
     /// <summary>
     ///  Gets the step rates in milliseconds, by a Type I command's two rate bits, where they aren't the ones the chip's
-    ///  kind has here. A WD1772 with a WD1770's rates of 6, 12, 20 and 30 is a WD1770 that runs the motors itself: the
-    ///  two differ in nothing else (WD177X-00 data sheet).
+    ///  kind has here. A WD1772 with rates of 6, 12, 20 and 30 is a WD1770 that runs the motors itself (WD177X-00
+    ///  data sheet).
     /// </summary>
     public IReadOnlyList<int>? StepRates { get; init; }
 

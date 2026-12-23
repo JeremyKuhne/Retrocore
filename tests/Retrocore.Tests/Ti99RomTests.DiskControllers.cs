@@ -71,7 +71,7 @@ public partial class Ti99RomTests
             machine.Run(6 * Second);
             int sectors = 80 * perTrack;
 
-            // The last number is a program's record length: TI's and CorComp's ROMs give 0, Myarc's its length in bytes.
+            // The last number, a program's record length, is left out: Myarc's ROM doesn't give the 0 CorComp's do.
             Screen(machine).Should().Contain($"TESTDISK 0  {sectors - 2}  {sectors - 4}").And.Contain("HELLO 5  2  ");
 
             var saved = Ti99DiskFormat.Encode(disk);

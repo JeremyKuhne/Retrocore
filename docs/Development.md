@@ -55,6 +55,7 @@ node tools/Test-BusinessBasicDap.mjs
 node tools/Test-CocoDap.mjs
 node tools/Test-BbcDap.mjs
 node tools/Test-AltairDap.mjs
+node tools/Test-ImsaiDap.mjs
 node tools/Test-Osi400Dap.mjs
 node tools/Test-Trs80Model100Dap.mjs
 node tools/Test-Trs80Model100BasicDap.mjs
@@ -183,13 +184,13 @@ to hot code (Windows, .NET 11, PowerShell 7.6 or later, Git, and `dotnet-trace` 
 The converter is built from pinned official runtime sources. Training generates fresh SDK DOS disks for the IIe's
 math/string, graphics, active stereo Mockingboard and active Disk II workloads, and assembles the 64's workload
 ([`tools\PgoWorkloads\C64\Training.asm`](../tools/PgoWorkloads/C64/Training.asm), a cartridge with a disk it loads),
-adds the other machines but the CoCo 3, TI-99/4A, Macintosh and Dragon idling at their prompts, runs the JIT application with
-instrumented PGO, and validates nonempty edge/block counts before replacing the profile. The 64 and the 1541 use the ROM
-dumps when they are present and the SDK's builds otherwise, as their launches do; the 64's disk step needs PowerShell
-7.6 or later. The adjacent JSON records provenance. `tools\Update-DesktopPgo.ps1` can also train one custom disk, or any
-launch configuration, independently. Recheck normal-speed behavior before accepting a refreshed profile; training
-throughput alone is not the acceptance test, and check that every machine starts and runs as fast as before: the
-machines share code, so training one can slow another.
+adds the other machines but the CoCo 3, TI-99/4A, IMSAI, Macintosh and Dragon idling at their prompts, runs the JIT
+application with instrumented PGO, and validates nonempty edge/block counts before replacing the profile. The 64 and the
+1541 use the ROM dumps when they are present and the SDK's builds otherwise, as their launches do; the 64's disk step
+needs PowerShell 7.6 or later. The adjacent JSON records provenance. `tools\Update-DesktopPgo.ps1` can also train one
+custom disk, or any launch configuration, independently. Recheck normal-speed behavior before accepting a refreshed
+profile; training throughput alone is not the acceptance test, and check that every machine starts and runs as fast as
+before: the machines share code, so training one can slow another.
 
 ## External files
 
@@ -336,10 +337,10 @@ C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference 
 
 ### ROMs: dumps or the SDK's build
 
-The machines whose launch takes `roms`, which are all but the [OSI 400](Osi400.md) and the Xerox Alto, choose between
-dumps and the SDK's build by one rule, [`LaunchRoms`](../src/Retrocore.Hosting/LaunchRoms.cs), so the debug host, the
-Desktop, the tests and the DAP scripts never decide for themselves. The launch's `roms` is `auto` (the default), `sdk`
-or `dumps`. The dumps come from:
+The machines whose launch takes `roms`, which are all but the [OSI 400](Osi400.md), the Xerox Alto and the [IMSAI
+8080](Imsai8080.md), which has no ROM, choose between dumps and the SDK's build by one rule,
+[`LaunchRoms`](../src/Retrocore.Hosting/LaunchRoms.cs), so the debug host, the Desktop, the tests and the DAP scripts
+never decide for themselves. The launch's `roms` is `auto` (the default), `sdk` or `dumps`. The dumps come from:
 
 1. `romDirectory`, else the machine's `RETROCORE_*_ROMS` variable, which must hold them;
 2. else the machine's folder in the cache, the one its tests use (such as `c64-roms/extract`), when they load from it;
@@ -406,7 +407,7 @@ The VICE C64 files are optional even though the checked-in C64 T64 test runs wit
 | [`Retrocore.Machines.Atari`](../src/Retrocore.Machines.Atari) | Atari 400, 800, XL and XE: ANTIC, GTIA/CTIA, POKEY, PIA, cartridges, SIO bus with 410 recorder and hardware-level 810 and 1050 drives, and SDK ROM sources. |
 | [`Retrocore.Machines.AtariST`](../src/Retrocore.Machines.AtariST) | Atari ST: the 68000's board with the GLUE, memory controller, Shifter and DMA chips, the 68901, the keyboard with its 6301's own firmware, mouse and joysticks, the sound chip and two floppy drives ([plan](backlog/AtariST.md)). The debugger launches it by `machine`, `atarist`; the clients' catalogs don't have it yet. |
 | [`Retrocore.Machines.Altair`](../src/Retrocore.Machines.Altair) | MITS Altair 8800: 88-2SIO/88-SIO serial cards, 88-ACR cassette, front panel, 88-DCDD 8-inch drives, and DBL/MBL boot PROM sources. |
-| [`Retrocore.Machines.Imsai`](../src/Retrocore.Machines.Imsai) | IMSAI 8080 ([plan](backlog/Imsai8080.md)), not yet launchable: the 8080, RAM, the SIO 2 serial board with its terminal, and the CP-A front panel. |
+| [`Retrocore.Machines.Imsai`](../src/Retrocore.Machines.Imsai) | IMSAI 8080: the 8080, RAM, the SIO 2 serial board with its terminal, and the CP-A front panel. |
 | [`Retrocore.Machines.S100`](../src/Retrocore.Machines.S100) | What S-100 machines share: the Altair's and IMSAI's front panel. |
 | [`Retrocore.Machines.Osi`](../src/Retrocore.Machines.Osi) | Ohio Scientific Model 400 Superboard with a 6502 or 6800: 1 KB RAM, 6850 ACIA and serial terminal, optional PIA, 1702A PROMs, and the 65A, 65V, 68A and H/D/M boot PROM sources. |
 | [`Retrocore.Machines.Coleco`](../src/Retrocore.Machines.Coleco) | ColecoVision, in the extension and Desktop catalogs: OS7 (an SDK source, NTSC or PAL, or a MAME dump), RAM, cartridges, hand controllers, the TMS9928A and SN76489A, and the board's wait states. The Coleco Adam, in the extension and Desktop catalogs and the debugger: its board and 64K memory expander, the ADAMnet master, the keyboard with typing, two Digital Data Pack drives, two disk drives and the printer, each device's 6801 running its firmware. The Adam launches from dumps or, without them, from the SDK's build of every chip in `Roms`: OS7's, EOS's and SmartWriter's sources (which the debugger shows) and the ADAMnet master's, keyboard's, printer's, Digital Data Pack's and disk drive's 6801 firmware ([ColecoVision](ColecoVision.md), [Adam](ColecoAdam.md)). |
@@ -430,7 +431,7 @@ are configured.
 | Platform | Sources | Covers |
 | --- | --- | --- |
 | Apple-1 | [`WozMonitor.asm`](../src/Retrocore.Machines.Apple1/Roms/WozMonitor.asm), [`Aci.asm`](../src/Retrocore.Machines.Apple1/Roms/Aci.asm), [`CharacterGenerator.asm`](../src/Retrocore.Machines.Apple1/Roms/CharacterGenerator.asm), [`Basic/Basic.asm`](../src/Retrocore.Machines.Apple1/Roms/Basic/Basic.asm) | Woz Monitor (`$FF00`–`$FFFF`), Apple Cassette Interface PROM (`$C100`–`$C1FF`), Signetics 2513 character generator, and Apple-1 BASIC (`$E000`–`$EFFF`). |
-| Apple II family | [`Monitor.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Monitor.asm), [`Firmware.Original.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Firmware.Original.asm), [`Firmware.Enhanced.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Firmware.Enhanced.asm), [`CharacterGenerator.asm`](../src/Retrocore.Machines.Apple2/Roms/System/CharacterGenerator.asm), [`IIeEquates.asm`](../src/Retrocore.Machines.Apple2/Roms/System/IIeEquates.asm), [`MonitorEntries.asm`](../src/Retrocore.Machines.Apple2/Roms/System/MonitorEntries.asm) | Original, Autostart, and IIe Monitors (`$F800`–`$FFFF`), IIe `$C100`–`$CFFF` firmware, character/video ROMs (including MouseText), and shared equates/entry headers. |
+| Apple II family | [`Monitor.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Monitor.asm), [`Firmware.Original.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Firmware.Original.asm), [`Firmware.Enhanced.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Firmware.Enhanced.asm), [`CharacterGenerator.asm`](../src/Retrocore.Machines.Apple2/Roms/System/CharacterGenerator.asm), [`IIeEquates.asm`](../src/Retrocore.Machines.Apple2/Roms/System/IIeEquates.asm), [`MonitorEntries.asm`](../src/Retrocore.Machines.Apple2/Roms/System/MonitorEntries.asm), [`Apple2gsMonitor.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMonitor.asm) | Original, Autostart, IIe, and IIgs (ROM 00, 01, and 03) Monitors (`$F800`–`$FFFF`), IIe `$C100`–`$CFFF` firmware, character/video ROMs (including MouseText), and shared equates/entry headers. |
 | Apple II BASICs & utilities | [`AppleSoft.asm`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/AppleSoft.asm) / [`applesoft.mac`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/applesoft.mac), [`IntegerBasic.asm`](../src/Retrocore.Machines.Apple2/Roms/IntegerBasic/IntegerBasic.asm), [`ProgrammersAid.asm`](../src/Retrocore.Machines.Apple2/Roms/ProgrammersAid/ProgrammersAid.asm) | AppleSoft II (native modules sharing [`Microsoft6502Basic/`](../src/Retrocore.Basic/Roms/Microsoft6502Basic), plus the MACRO-10 overlay over `m6502.asm`), Integer BASIC (with floating-point, Mini-Assembler, and SWEET16), and Programmer's Aid #1. |
 | Apple II storage & cards | [`Boot16.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Boot16.asm), [`Sequencer16.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Sequencer16.asm), [`Boot13.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Boot13.asm), [`Sequencer13.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Sequencer13.asm), [`Dos33.asm`](../src/Retrocore.Machines.Apple2/Roms/Dos/Dos33.asm), [`Dos32.asm`](../src/Retrocore.Machines.Apple2/Roms/Dos/Dos32.asm), [`SoftCard/`](../src/Retrocore.Machines.Apple2/Roms/SoftCard), [`BlockController.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/BlockController.rom.asm), [`Disk35.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Disk35.rom.asm), [`Disk35Controller.asm`](../src/Retrocore.Machines.Apple2/Roms/Disk35/Disk35Controller.asm), [`ProFile.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/ProFile.rom.asm), [`Mouse.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Mouse.rom.asm) | Disk II 16- and 13-sector boot ROMs and state sequencers ([DiskII.md](DiskII.md)), Apple DOS 3.3 and 3.2 ([Dos.md](Dos.md)), the boot sector and BIOS of Microsoft's SoftCard CP/M 2.20 and 2.20B ([SoftCard.md](conversions/SoftCard.md)), the Retrocore Block Controller's slot 7 ROM, Apple II 3.5 Disk Controller slot ROM and 341-0438-A EPROM, ProFile card ROM, and Mouse card ROM. |
 | Apple III | [`BootRom.asm`](../src/Retrocore.Machines.Apple3/Roms/BootRom.asm), [`SosKernel.asm`](../src/Retrocore.Machines.Apple3/Roms/Sos/SosKernel.asm), [`SosBoot.asm`](../src/Retrocore.Machines.Apple3/Roms/Sos/SosBoot.asm), [`Sos/Drivers/`](../src/Retrocore.Machines.Apple3/Roms/Sos/Drivers), [`BusinessBasic.asm`](../src/Retrocore.Machines.Apple3/Roms/BusinessBasic/BusinessBasic.asm), [`SoftCard3Prom.asm`](../src/Retrocore.Machines.Apple3/Roms/SoftCard3Prom.asm) | Apple III `$F000`–`$FFFF` boot ROM, SOS 1.3, 1.1 and 1.0 kernels, boot loader, and drivers ([Sos.md](Sos.md)), Business BASIC 1.0/1.1/1.2/1.23/1.3 ([BusinessBasic.md](BusinessBasic.md)), and SoftCard III PROM. |

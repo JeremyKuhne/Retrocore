@@ -24,6 +24,7 @@
     <ProjectReference Include="..\Retrocore.Machines.Acorn\Retrocore.Machines.Acorn.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Commodore\Retrocore.Machines.Commodore.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Altair\Retrocore.Machines.Altair.csproj" />
+    <ProjectReference Include="..\Retrocore.Machines.Imsai\Retrocore.Machines.Imsai.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Osi\Retrocore.Machines.Osi.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Trs80Model100\Retrocore.Machines.Trs80Model100.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Trs80\Retrocore.Machines.Trs80.csproj" />
@@ -52,6 +53,7 @@
     <None Include="..\Retrocore.Basic\Roms\Microsoft6502Basic\*" Link="Sdk\Roms\Microsoft6502Basic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\*.asm" Link="Sdk\Roms\System\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Monitor\*.asm" Link="Sdk\Roms\System\Monitor\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsMonitor\*.asm" Link="Sdk\Roms\System\Apple2gsMonitor\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Firmware.Original\*.asm" Link="Sdk\Roms\System\Firmware.Original\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Firmware.Enhanced\*.asm" Link="Sdk\Roms\System\Firmware.Enhanced\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\DiskII\*" Link="Sdk\Roms\DiskII\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

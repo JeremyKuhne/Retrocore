@@ -250,7 +250,19 @@ internal static class KeyMap
             [Key.Down] = 10
         },
 
-        // The Model 400's terminal is the Altair's ADM-3A.
+        // The IMSAI's and the Model 400's terminals are the Altair's ADM-3A.
+        ["imsai"] = new()
+        {
+            [Key.Enter] = 13,
+            [Key.Back] = 8,
+            [Key.Tab] = 9,
+            [Key.Escape] = 27,
+            [Key.Delete] = 127,
+            [Key.Left] = 8,
+            [Key.Right] = 12,
+            [Key.Up] = 11,
+            [Key.Down] = 10
+        },
         ["osi400"] = new()
         {
             [Key.Enter] = 13,

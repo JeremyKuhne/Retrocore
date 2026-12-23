@@ -223,8 +223,8 @@ internal static partial class BasicFeatures
 
         if (first is null) { return null; }
         BasicSite keyword = first.Value;
-        bool remark = keyword.Kind == BasicSiteKind.Keyword && dialect.Word(keyword.Token) is "REM" or "'";
-        if (!remark) { return null; }
+        if (keyword.Kind != BasicSiteKind.Keyword || dialect.Word(keyword.Token) is not { } word) { return null; }
+        if (dialect.EnglishWord(word) is not ("REM" or "'")) { return null; }
 
         string text = source.Lines[line.Line];
         int start = keyword.End;

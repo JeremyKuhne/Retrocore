@@ -43,7 +43,9 @@ internal static class CocoTestRoms
     /// <returns>The ROMs.</returns>
     internal static CocoRoms Load(CocoModel model, int color = 12, int extended = 11)
     {
-        if (new CocoConfiguration { Model = model }.Board.IsDragon) { return Dragon(model); }
+        CocoBoard board = CocoBoard.For(model);
+        if (board.IsDragon) { return Dragon(model); }
+        if (board.CloneSet is not null) { return CloneDump(directory => CocoRoms.Load(model, directory)); }
         if (Dumps is { } directory) { return CocoRoms.Load(model, directory, color, extended); }
         if (model == CocoModel.Coco3) { return CocoRoms.ForCoco3(s_coco3.Value); }
         byte[] colorBasic = Built("ColorBasic.asm", color);
@@ -79,10 +81,34 @@ internal static class CocoTestRoms
         return directory;
     });
 
-    private static TRom DragonDump<TRom>(Func<string, TRom> load)
+    /// <summary>
+    ///  Gets the folder of the clones' ROM dumps, <c>RETROCORE_COCO_CLONE_ROMS</c> or the cache's
+    ///  <c>coco-clone-roms/extract</c>, or ends the test as inconclusive when a model's are not there: they have no SDK
+    ///  source yet.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <returns>The folder.</returns>
+    internal static string CloneDirectory(CocoModel model) => CloneDump(directory =>
     {
-        string directory = Environment.GetEnvironmentVariable("RETROCORE_DRAGON_ROMS")
-            ?? Path.Join(ExternalTestData.Root, "dragon-roms", "extract");
+        _ = CocoRoms.Load(model, directory);
+        return directory;
+    });
+
+    /// <summary>
+    ///  Gets the Disk BASIC a clone runs: its maker's own dump, or Tandy's 1.1.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <returns>The 8 KB ROM.</returns>
+    internal static byte[] CloneDiskBasic(CocoModel model) =>
+        CloneDump(directory => CocoRoms.LoadCloneDiskBasic(model, directory)) ?? DiskBasic();
+
+    private static TRom DragonDump<TRom>(Func<string, TRom> load) => Dump("RETROCORE_DRAGON_ROMS", "dragon-roms", load);
+
+    private static TRom CloneDump<TRom>(Func<string, TRom> load) => Dump("RETROCORE_COCO_CLONE_ROMS", "coco-clone-roms", load);
+
+    private static TRom Dump<TRom>(string variable, string folder, Func<string, TRom> load)
+    {
+        string directory = Environment.GetEnvironmentVariable(variable) ?? Path.Join(ExternalTestData.Root, folder, "extract");
 
         try
         {

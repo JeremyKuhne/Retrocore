@@ -45,9 +45,10 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
         ArgumentNullException.ThrowIfNull(roms);
         configuration.Validate();
         CocoBoard board = configuration.Board;
-        if (roms.IsCoco3 != (configuration.Model == CocoModel.Coco3)
+        if (roms.IsCoco3 != board.HasGime
             || roms.IsDragon != board.IsDragon
-            || roms.Basic64.IsEmpty == board.IsDragon64)
+            || roms.Basic64.IsEmpty == board.IsDragon64
+            || roms.HighRom.IsEmpty == board.HighRom)
         {
             throw new ArgumentException("The ROMs are not this model's.", nameof(roms));
         }

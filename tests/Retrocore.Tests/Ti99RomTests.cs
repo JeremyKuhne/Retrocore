@@ -20,7 +20,7 @@ namespace Retrocore.Tests;
 ///  build of the console's and the cards' ROMs. A test that needs others, which are missing, is inconclusive.
 /// </summary>
 [TestClass]
-public class Ti99RomTests
+public partial class Ti99RomTests
 {
     private const uint Second = 3_000_000;
 

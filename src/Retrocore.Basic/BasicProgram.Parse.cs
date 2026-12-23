@@ -87,7 +87,7 @@ public sealed partial class BasicProgram
                 diagnostics.Add(new(
                     Math.Max(first, 0),
                     BasicSeverity.Error,
-                    $"'{named}' is not a BASIC dialect; use applesoft, integer, apple1, level2, level1, business, colorbasic, dragonbasic, mbasic, model100, cbmbasic, basic7, bbcbasic, atari or smartbasic."));
+                    $"'{named}' is not a BASIC dialect; use applesoft, integer, apple1, level2, level1, business, colorbasic, dragonbasic, mbasic, model100, cbmbasic, basic7, bbcbasic, atari, smartbasic or tibasic."));
 
                 return Failed(diagnostics);
             }
@@ -252,6 +252,14 @@ public sealed partial class BasicProgram
                     continue;
                 }
 
+                if (line.Number < dialect.MinimumLineNumber)
+                {
+                    string low = $"{dialect.DisplayName}'s first line number is {dialect.MinimumLineNumber}, not {line.Number}.";
+                    Error(diagnostics, line.Line, low);
+                    numbered.Add(line with { Number = -1 });
+                    continue;
+                }
+
                 if (labeled && line.Number <= last)
                 {
                     string order = $"Line {line.Number} must come after line {last}: numbered lines keep their order with labels.";
@@ -272,7 +280,7 @@ public sealed partial class BasicProgram
             int next = nextIndex < lines.Count ? lines[nextIndex].Number : dialect.MaximumLineNumber + 1;
 
             int candidate = last < 0 ? step : last + step;
-            if (candidate >= next) { candidate = last + 1; }
+            if (candidate >= next) { candidate = Math.Max(last + 1, dialect.MinimumLineNumber); }
             if (candidate >= next || candidate > dialect.MaximumLineNumber)
             {
                 Error(diagnostics, line.Line, $"There is no line number left for this line between {last} and {next}.");

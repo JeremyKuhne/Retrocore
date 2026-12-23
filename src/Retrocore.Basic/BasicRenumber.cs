@@ -36,7 +36,11 @@ public static class BasicRenumber
             return (null, [.. source.Diagnostics.Where(diagnostic => diagnostic.Severity == BasicSeverity.Error)]);
         }
 
-        if (start < 0 || step < 1) { return Failed("The start must be 0 or more, and the step 1 or more."); }
+        if (start < basic.MinimumLineNumber || step < 1)
+        {
+            return Failed($"The start must be {basic.MinimumLineNumber} or more, and the step 1 or more.");
+        }
+
         long last = start + ((long)program.Lines.Count - 1) * step;
         if (last > basic.MaximumLineNumber)
         {

@@ -40,7 +40,8 @@ public abstract partial class BasicDialect
         PetBasicDialect.C128,
         BbcBasicDialect.Instance,
         AtariBasicDialect.Instance,
-        SmartBasicDialect.Instance
+        SmartBasicDialect.Instance,
+        TiBasicDialect.Instance
     ];
 
     /// <summary>
@@ -109,6 +110,11 @@ public abstract partial class BasicDialect
     ///  Gets Atari BASIC, as rev. C tokenizes it.
     /// </summary>
     public static BasicDialect AtariBasic => AtariBasicDialect.Instance;
+
+    /// <summary>
+    ///  Gets TI BASIC, the TI-99/4A's.
+    /// </summary>
+    public static BasicDialect TiBasic => TiBasicDialect.Instance;
 
     /// <summary>
     ///  Gets the Color Computer's BASIC as the ROMs fitted know it, which crunch only their own words.
@@ -228,6 +234,11 @@ public abstract partial class BasicDialect
     ///  Gets the highest line number the interpreter accepts.
     /// </summary>
     public abstract int MaximumLineNumber { get; }
+
+    /// <summary>
+    ///  Gets the lowest line number the interpreter accepts.
+    /// </summary>
+    public virtual int MinimumLineNumber => 0;
 
     /// <summary>
     ///  Gets where the interpreter normally puts a program's first line.

@@ -318,8 +318,16 @@ internal sealed class BasicLineScanner
             // A BBC name starts with a letter, _ or £, or is the resident @%.
             bool bbcLetter = BbcBasicDialect.IsNameCharacter(value) && !char.IsAsciiDigit((char)value);
             bool atPercent = value == '@' && index + 1 < _bytes.Length && _bytes[index + 1] == '%';
-            if (char.IsAsciiLetter((char)value) || (Bbc && (bbcLetter || atPercent)))
+            if (IsLetter(value) || (Bbc && (bbcLetter || atPercent)))
             {
+                // TI BASIC's CALL has a subprogram's name after it, which is no variable.
+                if (Ti && previous == "CALL" && name is null && _bytes[index - 1] == TiBasicDialect.Call)
+                {
+                    while (index + 1 < _bytes.Length && _bytes[index + 1] is < 0x80 and not (byte)'(') { index++; }
+                    jump = BasicJump.None;
+                    continue;
+                }
+
                 index = Name(index, afterFunction, routine, sites, diagnostics, split, wasStart, out name);
                 split = null;
                 afterFunction = false;
@@ -409,12 +417,15 @@ internal sealed class BasicLineScanner
         return Column(at);
     }
 
-    // The Model 100's and BASIC 7.0's RESTORE take a line too, as Level II's and AppleSoft's do not.
+    // The Model 100's, BASIC 7.0's and TI BASIC's RESTORE take a line too, as Level II's and AppleSoft's do not. TI
+    // BASIC's BREAK and UNBREAK take a list of them.
     private static BasicJump JumpAfter(string word, BasicDialect dialect) => word switch
     {
         "GOTO" or "GOSUB" => BasicJump.List,
         "THEN" or "ELSE" or "RUN" or "RESUME" or "EDIT" or "TRAP" => BasicJump.Single,
-        "RESTORE" when dialect == BasicDialect.Model100 || dialect == BasicDialect.Basic7 => BasicJump.Single,
+        "RESTORE" when dialect == BasicDialect.Model100 || dialect == BasicDialect.Basic7 || dialect is TiBasicDialect =>
+            BasicJump.Single,
+        "BREAK" or "UNBREAK" when dialect is TiBasicDialect => BasicJump.List,
         "LIST" or "LLIST" or "DEL" or "DELETE" => BasicJump.Range,
         _ => BasicJump.None
     };
@@ -495,6 +506,19 @@ internal sealed class BasicLineScanner
         int at = index;
         while (at + 1 < _bytes.Length && (char.IsAsciiDigit((char)_bytes[at + 1]) || _bytes[at + 1] == '.')) { at++; }
 
+        // TI BASIC takes an E, a sign and the digits after it, whether they are there or not: 2E is a number.
+        if (Ti)
+        {
+            if (at + 1 < _bytes.Length && _bytes[at + 1] == 'E')
+            {
+                at++;
+                if (at + 1 < _bytes.Length && _bytes[at + 1] is (byte)'+' or (byte)'-') { at++; }
+                while (at + 1 < _bytes.Length && char.IsAsciiDigit((char)_bytes[at + 1])) { at++; }
+            }
+
+            return at;
+        }
+
         // BBC BASIC's READ_EXPONENT takes an E (never D, which starts a name such as D5) and a sign whatever follows,
         // then up to two digits: 2E and 3E+ are numbers, not the variable E, and a third digit is left over.
         if (Bbc)
@@ -540,7 +564,8 @@ internal sealed class BasicLineScanner
     {
         int last = index;
         while (last + 1 < _bytes.Length
-            && (char.IsAsciiLetterOrDigit((char)_bytes[last + 1])
+            && (char.IsAsciiDigit((char)_bytes[last + 1])
+                || IsLetter(_bytes[last + 1])
                 || ((Business || Mbasic) && _bytes[last + 1] == '.')
                 || (Bbc && BbcBasicDialect.IsNameCharacter(_bytes[last + 1]))
                 || (Bbc && function && _bytes[last + 1] == '@')))
@@ -579,8 +604,8 @@ internal sealed class BasicLineScanner
         while (!Bbc && next < _bytes.Length && _bytes[next] == ' ') { next++; }
         bool array = !function && next < _bytes.Length && _bytes[next] == '(';
         // The Microsoft BASICs keep a name's first two characters, MBASIC its first 40; Integer BASIC, Business BASIC,
-        // BBC BASIC and Atari BASIC keep all of it.
-        bool keepsAll = _dialect is IntegerBasicDialect or AtariBasicDialect || Business || Bbc;
+        // BBC BASIC, Atari BASIC and TI BASIC keep all of it.
+        bool keepsAll = _dialect is IntegerBasicDialect or AtariBasicDialect or TiBasicDialect || Business || Bbc;
         int kept = Mbasic ? MbasicSignificant : keepsAll ? letters.Length : 2;
         string significant = letters[..Math.Min(letters.Length, kept)];
         bool arrayKey = array && _dialect is not IntegerBasicDialect;
@@ -859,6 +884,12 @@ internal sealed class BasicLineScanner
 
     // CKSEP: anything but a letter, a digit or a period separates Business BASIC's words.
     private static bool Separates(char character) => !(char.IsAsciiLetterOrDigit(character) || character == '.');
+
+    // A character a name can start with; TI BASIC's can have @, [, \, ] and _ too.
+    private bool IsLetter(byte value) => char.IsAsciiLetter((char)value)
+        || (Ti && TiBasicCruncher.IsNameCharacter(value) && !char.IsAsciiDigit((char)value));
+
+    private bool Ti => _dialect is TiBasicDialect;
 
     private bool Bbc => _dialect is BbcBasicDialect;
 

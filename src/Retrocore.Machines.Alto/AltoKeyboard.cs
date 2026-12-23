@@ -38,6 +38,7 @@ public sealed class AltoKeyboard
     private readonly ushort[] _words = [0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF];
     private readonly Queue<(AltoKey Key, bool Shift)> _typed = new();
     private (AltoKey Key, bool Shift)? _typing;
+    private bool _shifting;
     private int _typingCycles;
 
     /// <summary>
@@ -79,7 +80,7 @@ public sealed class AltoKeyboard
     /// <summary>
     ///  Queues an ASCII character to be typed: its key (with SHIFT for the shifted characters) is pressed for
     ///  <see cref="TypingCycles"/> and then let go for as long, one character after another, as <see cref="Tick"/>
-    ///  runs.
+    ///  runs. SHIFT goes down that long before its key.
     /// </summary>
     /// <param name="code">
     ///  The character: printable ASCII but ~ and `, or Return (13), Line Feed (10), Backspace (8), Tab (9), Escape
@@ -133,17 +134,23 @@ public sealed class AltoKeyboard
             return;
         }
 
-        if (_typed.TryDequeue(out (AltoKey Key, bool Shift) next))
+        if (!_typed.TryPeek(out (AltoKey Key, bool Shift) next))
         {
-            if (next.Shift)
-            {
-                Press(AltoKey.LeftShift);
-            }
-
-            Press(next.Key);
-            _typing = next;
-            _typingCycles = TypingCycles;
+            return;
         }
+
+        _typingCycles = TypingCycles;
+        if (next.Shift && !_shifting)
+        {
+            // A program that sees both keys in one poll can take the character before the SHIFT, as Bravo does.
+            _shifting = true;
+            Press(AltoKey.LeftShift);
+            return;
+        }
+
+        _shifting = false;
+        Press(next.Key);
+        _typing = _typed.Dequeue();
     }
 
     /// <summary>
@@ -153,6 +160,7 @@ public sealed class AltoKeyboard
     {
         _typed.Clear();
         _typing = null;
+        _shifting = false;
         _typingCycles = 0;
         ReleaseAll();
     }

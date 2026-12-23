@@ -9,7 +9,8 @@ assembler. Phase 3, the machine, is built: its memory and core (3a) run the emul
 display (3b) shows ROM0's picture, the keyboard, mouse and keyset (3c) answer, and the disk controller and Diablo
 drive (3d) boot the Executive from a Bitsavers pack, where three of Xerox's diagnostics (3e) pass; it runs in the
 debugger, Start Machine and the Desktop, with its packs as drives (3f), and its boots match ContrAlto 2's (3g), which
-completes the phase. Phase 4 has the Diablo 44 and blank packs (4a). The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a
+completes the phase. Phase 4 has the Diablo 44 and blank packs (4a), the Alto
+file system (4b), and Xerox's software compared with ContrAlto 2's screens (4c); ROM1 is left. The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a
 review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](../ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
@@ -318,8 +319,8 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
 
 - Packs that save, a second drive, the Diablo 44 and blank packs (built, 4a), and the Alto file system in
   `Retrocore.Media` (built, 4b).
-- Bravo, Laurel, the games, BravoX (Mesa, so ROM1), Smalltalk-76 on the XM, and Smalltalk-72's animation system, each
-  to its first screen, then compared with ContrAlto 2's.
+- Bravo, Laurel, the games, Smalltalk-76 on the XM, and Smalltalk-72's animation system, compared with ContrAlto 2's
+  screens (built, 4c). BravoX and Invaders wait for the Ethernet of phase 5.
 - ROM1's Mesa microcode as SDK source, byte-identical, so the 2K ROM configuration runs from the SDK too.
 
 ### 5. The Ethernet
@@ -729,5 +730,16 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   Scavenger, run on this Alto: "You have a beautiful disk!" for new packs of both models and a changed `bcpl.dsk`
   (`AltoVolumeTests.TheScavengerFindsNothingWrong` keeps the Model 31's). Files copied to a new pack don't make one
   that starts whole: the operating system keeps the disk addresses it was installed with, so a startable pack is a copy
-  of one. Subdirectories aren't followed; none of the packs has one. Next, 4c: the software, Bravo, Laurel, the games,
-  BravoX and Smalltalk, with its screens beside ContrAlto 2's.
+  of one. Subdirectories aren't followed; none of the packs has one.
+- **Phase 4c, the software** (2026-12-23): ContrAlto 2's runner has a third mode, `run`, that types and points by a
+  script and keeps screens, and `AltoContraltoSoftwareTests` runs the same scripts here. All twelve sessions show
+  ContrAlto's screens point for point: Bravo with typed text and a selection by mouse, Draw, Laurel, Sil, Neptune,
+  Smalltalk-76, Smalltalk-72 (`3+4` gives 7), and the calculator, Othello, Pinball, SpaceWar and TI-55 of the games
+  packs. Another 40 or so programs were run beside ContrAlto once and looked at; the games that move or pick at random
+  can't be compared point for point. Two differences are the machines': the cursor is ORed with the picture here, as
+  the schematics have it, and a field's first line has the first display control block's polarity here, since DHT runs
+  at the start of vertical retrace (section 4.2), where ContrAlto keeps the last field's. BravoX, Chat, FTP, Maze and
+  BattleShip stop in Swat for want of a network interface, on both. Invaders runs on ContrAlto but waits here for the
+  Ethernet to post a packet it sends, so it needs phase 5; the Mesa Chess on `allgames.dsk` waits too,
+  probably for the same, as it has set up a packet's buffer that is never posted. One fault came out: a typed capital had SHIFT and its key go down together, and Bravo took the letter
+  small, so `AltoKeyboard.Type` now puts SHIFT down first. Next, 4d: ROM1's Mesa microcode as source.

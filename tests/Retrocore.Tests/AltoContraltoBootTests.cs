@@ -133,8 +133,12 @@ public class AltoContraltoBootTests
     private static IEnumerable<(int, int, int)> Triples(JsonElement oracle, string name) =>
         Lists(oracle, name).Select(list => (list[0], list[1], list[2]));
 
-    // The runner packs eight points a byte, the first in the high bit, 1 for black.
-    private static byte[] Points(byte[] packed)
+    /// <summary>
+    ///  Unpacks a screen the runner wrote: eight points a byte, the first in the high bit, 1 for black.
+    /// </summary>
+    /// <param name="packed">The bytes.</param>
+    /// <returns>A byte for each point, as <see cref="AltoDisplay.Frame"/> has them.</returns>
+    internal static byte[] Points(byte[] packed)
     {
         byte[] points = new byte[AltoDisplay.Width * AltoDisplay.Height];
         for (int i = 0; i < points.Length; i++)

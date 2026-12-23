@@ -36,7 +36,10 @@ internal static class LaunchMedia
     ///  Gets the launch options that each name one image a machine starts with.
     /// </summary>
     internal static IReadOnlyList<string> StartOptions { get; } =
-        ["diskImage", "cassette", "cassette1", "cassette2", "tpdd", "dataPack1", "dataPack2", "cartridge", "executable", "profile"];
+    [
+        "diskImage", "cassette", "cassette1", "cassette2", "tpdd", "dataPack1", "dataPack2", "cartridge", "cartridgeGroms",
+        "executable", "profile"
+    ];
 
     /// <summary>
     ///  Gets the launch options that each list images, or a program's files.

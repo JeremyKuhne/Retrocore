@@ -297,7 +297,7 @@ EthOutputDone: SINK_ R0, EBFCT, :EthOutputDispatch; EBFCT: done, a collision, or
 EthOutputDispatch: SINK_ R0, :EthOutputNothing;
 MrtTimerMode: L_ 2ANDT, :MrtTimerClock;            R37[14] tells mode 3 from mode 1.
 MrtFetchEia: MAR_ 177701, :MrtTimerMode;           Fetch EIALOC.
-MrtCheckCursorX: L_ CursorXComplement, :MrtRefreshMask; After MrtStoreClock in timer modes 0 and 2, or MrtCheckClock.
+MrtCheckCursorX: L_ CursorXComplement, :MrtRefreshMask; After MrtStoreClock (timer modes 0, 2), MrtCheckClock, MrtStoreRtc.
 MrtCheckClock: SINK_ CursorBits, BUS=0, :MrtCheckCursorX; Zero when the clock wrapped; BUS=0 picks MrtTickRtc.
 MrtTimerInterrupt: MAR_ 422, :MrtStopTimer;        Store ITQUAN; ITBITS is the 2nd word (2.3).
 MrtCursorRow: L_ T_ CursorRow, :MrtCheckBelow;     Negative above the cursor.

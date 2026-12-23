@@ -78,7 +78,7 @@ public class ImsaiMachineTests
         Check(machine, 3, 0xFF, MemoryRead);
 
         // Moving the switches no longer matters: the accumulator holds what was read. A deposit does nothing
-        // here, as the address is a port's.
+        // in an output cycle.
         Step(machine);
         machine.FrontPanel.Switches = 0xFF12;
         Do(machine, panel => panel.Deposit());
@@ -161,6 +161,13 @@ public class ImsaiMachineTests
         machine.Bus.Peek(0).Should().Be(0xC3);
         Do(machine, panel => panel.Stop());
         machine.Lights.Address.Should().Be(0);
+
+        // RUN and STOP together, from a cycle that is not a fetch, still reach the next one.
+        Step(machine);
+        machine.FrontPanel.Run();
+        Do(machine, panel => panel.Stop());
+        machine.Lights.Run.Should().BeFalse();
+        Check(machine, 0, 0xC3, Fetch);
     }
 
     /// <summary>

@@ -167,7 +167,13 @@ public sealed class S100FrontPanel
     {
         if (_stopping)
         {
-            if (!processor.IsAddressOut || (processor.CycleStatus & OpcodeFetch) == 0) { return; }
+            if (!processor.IsAddressOut || (processor.CycleStatus & OpcodeFetch) == 0)
+            {
+                // RUN may have come just before, with the CPU still held.
+                processor.Signals &= ~I8080Signals.Wait;
+                return;
+            }
+
             _stopping = false;
             Running = false;
         }

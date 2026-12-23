@@ -148,6 +148,28 @@ public class StMachineTests
     }
 
     /// <summary>
+    ///  A STacy reaches the desktop on its panel, as an ST does on a monochrome monitor.
+    /// </summary>
+    [TestMethod]
+    public void StacyReachesTheDesktop()
+    {
+        string stacy = Desktop(StModel.Stacy);
+        stacy.Should().Be(Desktop(StModel.St));
+
+        static string Desktop(StModel model)
+        {
+            StMachine machine = StRoms.LoadMachineOrSkip("tos104.bin", StMonitor.Monochrome, model: model);
+            InsertDisk(machine);
+            machine.RunTo(7 * StMachine.ClocksPerSecond);
+            machine.Bus.Shifter.Resolution.Should().Be(2);
+            byte[] pixels = new byte[machine.Bus.Shifter.Width * machine.Bus.Shifter.Height * 4];
+            machine.Bus.Shifter.Render(pixels, scanned: true);
+            pixels.Distinct().Should().HaveCount(2);
+            return Convert.ToHexStringLower(SHA256.HashData(pixels));
+        }
+    }
+
+    /// <summary>
     ///  An STE's TOS waits ten seconds for a hard disk and reaches the same desktop, with its volumes set, and finds
     ///  the monitor and the size of memory.
     /// </summary>

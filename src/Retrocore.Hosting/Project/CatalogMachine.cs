@@ -47,7 +47,8 @@ namespace Retrocore.Hosting.Project;
 ///  the Model II, 12 and 16 in 80 by 24, the Altair's, IMSAI's, Model 400's and Kaypro's terminals are 80 by 24, and the Model
 ///  100's LCD is 40 by 8. The Lisa has no text screen: by convention it is 90 columns of 8 dots by 30 rows of 12 of
 ///  its 720 by 364 bitmap's lines, and the Macintosh 64 of 8 by 28 of 12 of its 512 by 342. The Atari ST's is the 40 by
-///  25 of TOS's low resolution, its color monitor's. The ColecoVision's is the video chip's 32 by 24 pattern names.
+///  25 of TOS's low resolution, its color monitor's, and the STacy's the 80 by 25 of its panel. The ColecoVision's is
+///  the video chip's 32 by 24 pattern names.
 /// </param>
 /// <param name="Rows">The text screen's rows, as <paramref name="Columns"/> gives them.</param>
 /// <param name="Environments">
@@ -132,9 +133,11 @@ internal sealed record CatalogMachine(
         Of("atari800xl", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari800xl", ram: 64, screen: (40, 24)),
         Of("atari65xe", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari65xe", ram: 64, screen: (40, 24)),
         Of("atari130xe", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari130xe", ram: 128, screen: (40, 24)),
-        // The Atari ST's load address is its debug target's default; its screen is the 40x25 of TOS's low resolution.
+        // The Atari ST's load address is its debug target's default; its screen is the 40x25 of TOS's low
+        // resolution, or the 80x25 of the high one on the STacy's panel.
         Of("atarist", "atarist", "atarist", ProjectCpu.M68000, 0x1_0000, ram: 1024, screen: (40, 25)),
         Of("megast", "atarist", "atarist", ProjectCpu.M68000, 0x1_0000, model: "megast", ram: 2048, screen: (40, 25)),
+        Of("stacy", "atarist", "atarist", ProjectCpu.M68000, 0x1_0000, model: "stacy", ram: 1024, screen: (80, 25)),
         Of("atariste", "atarist", "atarist", ProjectCpu.M68000, 0x1_0000, model: "ste", ram: 1024, screen: (40, 25)),
         Of("megaste", "atarist", "atarist", ProjectCpu.M68000, 0x1_0000, model: "megaste", ram: 2048, screen: (40, 25)),
         Of("altair", "altair", "altair", ProjectCpu.I8080, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),

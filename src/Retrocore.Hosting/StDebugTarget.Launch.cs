@@ -42,6 +42,9 @@ internal sealed partial class StDebugTarget
         [DefaultTos] = "tos104.bin"
     };
 
+    // The STacy came with TOS 1.04 (CA200528, the parts list of its LST-4 board).
+    private static readonly OrderedDictionary<string, string> s_stacyVersions = new() { [DefaultTos] = "tos104.bin" };
+
     private static readonly OrderedDictionary<string, string> s_steVersions = new()
     {
         ["1.06"] = "tos106.bin",
@@ -94,17 +97,17 @@ internal sealed partial class StDebugTarget
     }
 
     /// <summary>
-    ///  Builds an Atari ST, Mega ST, STE or Mega STE from a launch's arguments: the <c>model</c>, <c>st</c> (the
-    ///  default), <c>megast</c>, <c>ste</c> or <c>megaste</c>, the version of TOS in <c>tos</c>, <c>1.00</c> (only on
-    ///  the ST), <c>1.02</c> or <c>1.04</c> (the default), and on the STE <c>1.06</c> or <c>1.62</c> (its default), on
-    ///  the Mega STE <c>2.05</c> or <c>2.06</c> (its default), the memory in <c>ramKilobytes</c>, <c>512</c>,
-    ///  <c>1024</c> (the ST's and STE's default and the Mega STE's least), <c>2048</c> (the Mega ST's default and
-    ///  least, and the Mega STE's default) or <c>4096</c>, the <c>monitor</c>, <c>color</c> (the default) or
-    ///  <c>monochrome</c>, the floppy disks in <c>disks</c>, for drives A and B, the hard disks in <c>hardDisks</c>, by
-    ///  their controllers' numbers, the Mega ST's and Mega STE's clock's <c>time</c>, the host's by default, and the
-    ///  <c>sound</c>, <c>speaker</c> (the default) or <c>off</c>. An <c>executable</c>, a GEMDOS program, starts from a
-    ///  disk built for it (<see cref="StartProgram"/>), with the <c>programFiles</c> beside it and the
-    ///  <c>commandLine</c>.
+    ///  Builds an Atari ST, Mega ST, STacy, STE or Mega STE from a launch's arguments: the <c>model</c>, <c>st</c> (the
+    ///  default), <c>megast</c>, <c>stacy</c>, <c>ste</c> or <c>megaste</c>, the version of TOS in <c>tos</c>,
+    ///  <c>1.00</c> (only on the ST), <c>1.02</c> (not on the STacy) or <c>1.04</c> (the default), and on the STE
+    ///  <c>1.06</c> or <c>1.62</c> (its default), on the Mega STE <c>2.05</c> or <c>2.06</c> (its default), the memory
+    ///  in <c>ramKilobytes</c>, <c>512</c>, <c>1024</c> (the ST's, STacy's and STE's default and the STacy's and Mega
+    ///  STE's least), <c>2048</c> (the Mega ST's default and least, and the Mega STE's default) or <c>4096</c>, the
+    ///  <c>monitor</c>, <c>color</c> (the default) or <c>monochrome</c> (the STacy's default, its panel), the floppy
+    ///  disks in <c>disks</c>, for drives A and B, the hard disks in <c>hardDisks</c>, by their controllers' numbers,
+    ///  the Mega ST's, STacy's and Mega STE's clock's <c>time</c>, the host's by default, and the <c>sound</c>,
+    ///  <c>speaker</c> (the default) or <c>off</c>. An <c>executable</c>, a GEMDOS program, starts from a disk built
+    ///  for it (<see cref="StartProgram"/>), with the <c>programFiles</c> beside it and the <c>commandLine</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -129,7 +132,8 @@ internal sealed partial class StDebugTarget
 
         StMonitor monitor = args.String("monitor") switch
         {
-            null or "" or "color" => StMonitor.Color,
+            null or "" => model.Monitor,
+            "color" => StMonitor.Color,
             "monochrome" => StMonitor.Monochrome,
             _ => throw new ArgumentException("monitor must be color or monochrome.")
         };
@@ -205,9 +209,10 @@ internal sealed partial class StDebugTarget
     {
         null or "" or "st" => StModel.St,
         "megast" => StModel.MegaSt,
+        "stacy" => StModel.Stacy,
         "ste" => StModel.Ste,
         "megaste" => StModel.MegaSte,
-        string other => throw new ArgumentException($"model must be st, megast, ste or megaste, not {other}.")
+        string other => throw new ArgumentException($"model must be st, megast, stacy, ste or megaste, not {other}.")
     };
 
     private static string VersionOf(JsonObject args, StModel model)
@@ -229,8 +234,13 @@ internal sealed partial class StDebugTarget
                 $"The {model.Name}'s tos must be one of {string.Join(", ", versions.Keys)}, not {tos}.");
     }
 
-    private static OrderedDictionary<string, string> VersionsOf(StModel model) =>
-        model.IsAccelerated ? s_megaSteVersions : model.IsEnhanced ? s_steVersions : s_versions;
+    private static OrderedDictionary<string, string> VersionsOf(StModel model) => model switch
+    {
+        { IsAccelerated: true } => s_megaSteVersions,
+        { IsEnhanced: true } => s_steVersions,
+        { HasLcd: true } => s_stacyVersions,
+        _ => s_versions
+    };
 
     // MAME's set for the model.
     private static string SetOf(StModel model) =>

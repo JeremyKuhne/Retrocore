@@ -72,7 +72,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Dragon 32", "Dragon 64", "Tano Dragon 64", "Dragon 200", "Dragon 200-E",
         "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
         "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "Commodore 128", "BBC Micro Model B", "BBC Micro Model A",
-        "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "Atari ST", "Atari Mega ST", "Atari STE", "Atari Mega STE", "MITS Altair 8800", "IMSAI 8080", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II",
+        "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "Atari ST", "Atari Mega ST", "Atari STacy", "Atari STE", "Atari Mega STE", "MITS Altair 8800", "IMSAI 8080", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II",
         "Kaypro 4", "Apple IIgs (ROM 01)", "Apple IIgs (ROM 03)", "Apple Lisa 2",
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "TI-99/4A"
@@ -293,6 +293,10 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(ste?.diskFormats, st?.diskFormats);
     assert.deepEqual(ste?.choices.map(choice => [choice.option, choice.default]),
         [["tos", "1.62"], ["ramKilobytes", 1024], ["monitor", "color"], ["sound", "speaker"]], "as the launch defaults them");
+    const stacy = machineById("stacy");
+    assert.deepEqual(stacy?.diskFormats, st?.diskFormats);
+    assert.deepEqual(stacy?.choices.map(choice => [choice.option, choice.default]),
+        [["tos", "1.04"], ["ramKilobytes", 1024], ["monitor", "monochrome"], ["sound", "speaker"]], "as the launch defaults them");
     const megaSte = machineById("megaste");
     assert.deepEqual(megaSte?.diskFormats, st?.diskFormats);
     assert.deepEqual(megaSte?.choices.map(choice => [choice.option, choice.default]),
@@ -350,6 +354,7 @@ test("a launch configuration finds its catalog machine as the host reads its mod
     assert.equal(catalogMachine({ machine: "atarist", model: "st" })?.id, "atarist");
     assert.equal(catalogMachine({ machine: "atarist", model: "megast" })?.id, "megast");
     assert.equal(catalogMachine({ machine: "atarist", model: "ste" })?.id, "atariste");
+    assert.equal(catalogMachine({ machine: "atarist", model: "stacy" })?.id, "stacy");
     assert.equal(catalogMachine({ machine: "atarist", model: "megaste" })?.id, "megaste");
     assert.equal(catalogMachine({ machine: "macplus", ramKilobytes: 4096 })?.id, "macplus");
     assert.equal(catalogMachine({ machine: "macse", upperDrive: true })?.id, "macse");

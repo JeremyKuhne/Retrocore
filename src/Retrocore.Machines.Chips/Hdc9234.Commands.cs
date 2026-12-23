@@ -152,6 +152,9 @@ public sealed partial class Hdc9234
 
     private bool IsWrite => _command >= 0x80;
 
+    // Bit 4 of a write or format writes normal data marks: the reading the class remarks give.
+    private bool IsDeletedWrite => (_command & 0x10) == 0;
+
     // The physical commands take the sectors as they pass once the first is found; the logical ones look for each.
     private bool IsPhysical => IsWrite ? (_command & 0x20) == 0 : _command < 0x5A;
 
@@ -500,7 +503,7 @@ public sealed partial class Hdc9234
 
             if (!drive.IsWriteProtected)
             {
-                drive.Write(Head, _found, data, deleted: (_command & 0x10) != 0);
+                drive.Write(Head, _found, data, deleted: IsDeletedWrite);
             }
         }
         else
@@ -631,7 +634,7 @@ public sealed partial class Hdc9234
             {
                 Ident = ident,
                 Index = index,
-                IsDeleted = (_command & 0x10) == 0
+                IsDeleted = IsDeletedWrite
             });
         }
 

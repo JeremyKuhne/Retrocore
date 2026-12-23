@@ -135,7 +135,7 @@ public sealed class Ti99HardDrive : IBlockStorage, IHardDiskSlot, IBlankMediumSo
             return null;
         }
 
-        Drive.Connect(blocks: null, default);
+        Drive.Connect(blocks: null, geometry: default);
         MountGeneration = MountGenerations.Next();
         _label = _format = "";
         return disk;

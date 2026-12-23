@@ -13,21 +13,26 @@ namespace Retrocore.Machines.Chips;
 /// <remarks>
 ///  <para>
 ///   From SMC's data sheet: the registers and their pointer, the status bits, the step rates, the ID field, verify and
-///   data transfer sequences that the read and write commands share, and the format's ID table. The chip runs on a
-///   10 MHz clock, which <see cref="Advance"/> counts.
+///   data transfer sequences that the read and write commands share, and the format's ID table. The chip runs on a 10
+///   MHz clock, which <see cref="Advance"/> counts.
 ///  </para>
 ///  <para>
 ///   The disks turn and a command waits for its sector, but a sector's bytes move by DMA all at once as its data field
-///   ends: the memory is the controller's own, so nothing sees them arrive one by one, and no overrun can happen.
-///   Error correction has nothing to correct in an image, so a data error is always a CRC error, tried again as often as
-///   the retry count says.
+///   ends: the memory is the controller's own, so nothing sees them arrive one by one, and no overrun can happen. Error
+///   correction has nothing to correct in an image, so a data error is always a CRC error, tried again as often as the
+///   retry count says.
 ///  </para>
 ///  <para>
 ///   The model's reading where the data sheet is silent: only a restore looks at the drive's READY, so a read without a
 ///   disk ends when no ID field has passed in the time the chip allows; a write to a protected disk that the
 ///   termination register doesn't stop writes nothing; the user outputs change with a drive select, as a format has its
-///   sector size where they were; and the ready change status and the tape backup commands are not
-///   modelled, the latter ending at once with a data transfer error.
+///   sector size where they were; and the ready change status and the tape backup commands are not modeled, the latter
+///   ending at once with a data transfer error.
+///  </para>
+///  <para>
+///   The data sheet disagrees with itself on bit 4 of the commands that write: 1 is the normal data mark in its format
+///   command's text, and the deleted one in its write commands' and its table of the commands. It is the normal one
+///   here for them all, since Myarc's disk controller sets it both to format a floppy disk and to write its sectors.
 ///  </para>
 /// </remarks>
 public sealed partial class Hdc9234

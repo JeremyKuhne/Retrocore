@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Diagnostics.CodeAnalysis;
 using Retrocore.Media;
 
 namespace Retrocore.Machines.Chips;
@@ -15,8 +14,8 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   The image has the sectors' data alone, so every track's ID fields are the ones its place calls for, with no bad
 ///   sectors, and a format can only fill the sectors of a track it gives those same numbers. The sectors pass the head
-///   three places apart from one number to the next, the interleave Myarc's manual calls right for most drives; an image
-///   holds none.
+///   three places apart from one number to the next, the interleave Myarc's manual calls right for most drives; an
+///   image holds none.
 ///  </para>
 ///  <para>
 ///   The disk turns at 3600 rpm. The heads take 3 ms to settle and 0.3 ms for each cylinder they cross, which makes the
@@ -66,7 +65,9 @@ public sealed class St506Drive : IHdc9234Drive
     /// </summary>
     /// <param name="blocks">The disk's image, or null.</param>
     /// <param name="geometry">Its cylinders, up to 2048, its heads, up to 16, and its sectors a track.</param>
-    /// <exception cref="ArgumentOutOfRangeException">The geometry is not one the controller's ID fields hold.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///  The geometry is not one the controller's ID fields hold.
+    /// </exception>
     public void Connect(MemoryBlockDevice? blocks, (int Cylinders, int Heads, int Sectors) geometry)
     {
         if (blocks is not null
@@ -89,7 +90,7 @@ public sealed class St506Drive : IHdc9234Drive
     public void Advance(long ticks) => _settling = Math.Max(0, _settling - ticks);
 
     /// <inheritdoc/>
-    [MemberNotNullWhen(true, nameof(_blocks))]
+    [MemberNotNullWhen(returnValue: true, nameof(_blocks))]
     public bool IsReady => _blocks is not null;
 
     /// <inheritdoc/>

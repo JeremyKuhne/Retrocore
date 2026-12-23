@@ -11,14 +11,14 @@ namespace Retrocore.Machines.Ti99;
 ///  <para>
 ///   Written from how the card's DSR ROM reads and sets it, as National's data sheet wasn't at hand. Register 0 is the
 ///   control register: the ROM reads it before and after the time and reads the time again if its bit 3 says that the
-///   time changed in between, and stops the clock with bit 2 to set it. Registers 1-13 are digits of the time, each pair
-///   the lower first: tenths of a second alone in 1, then seconds, minutes, hours, day, month and year. 14 is the day
-///   of the week, and 15 the leap year and 24-hour settings, which the ROM writes with bit 0 for 24 hours; the clock
-///   here keeps 24 hours and knows the leap years.
+///   time changed in between, and stops the clock with bit 2 to set it. Registers 1-13 are digits of the time, each
+///   pair the lower first: tenths of a second alone in 1, then seconds, minutes, hours, day, month and year. 14 is the
+///   day of the week, and 15 the leap year and 24-hour settings, which the ROM writes with bit 0 for 24 hours; the
+///   clock here keeps 24 hours and knows the leap years.
 ///  </para>
 ///  <para>
 ///   The clock keeps the host's local time (<see cref="Now"/>), and what a program sets is kept as the difference from
-///   it. The interrupt and test features aren't modelled.
+///   it. The interrupt and test features aren't modeled.
 ///  </para>
 /// </remarks>
 public sealed class Mm58274

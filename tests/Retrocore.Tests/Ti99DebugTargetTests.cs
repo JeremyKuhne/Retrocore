@@ -624,7 +624,72 @@ public class Ti99DebugTargetTests
             unknown["diskController"] = "atronic";
             Action refused = () => Ti99DebugTarget.Launch(unknown);
             refused.Should().Throw<ArgumentException>()
-                .WithMessage("diskController must be true, false, corcomp or myarc.");
+                .WithMessage("diskController must be true, false, corcomp, myarc or myarc-hfdc.");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A launch's <c>hardDisks</c> bring Myarc's Hard and Floppy Disk Controller, with its ROM from MAME's
+    ///  <c>ti99_hfdc</c> set, for WDS1-WDS3 and DSK1-DSK4. Another controller, a disk too many, one that isn't there or
+    ///  one that isn't whole sectors is refused.
+    /// </summary>
+    [TestMethod]
+    public void HardDisksBringMyarcsController()
+    {
+        string folder = RomFolder(subfolder: "ti99_4a");
+        try
+        {
+            string disk = Path.Join(folder, "work.img");
+            File.WriteAllBytes(disk, Ti99HardDisk.CreateBlank(cylinders: 153, "WORK"));
+            JsonObject Options(params string?[] disks) => new()
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["controllers"] = false,
+                ["hardDisks"] = new JsonArray([.. disks.Select(path => (JsonNode?)path)])
+            };
+
+            Action noRom = () => Ti99DebugTarget.Launch(Options(disk));
+            noRom.Should().Throw<ArgumentException>().WithMessage("*needs its DSR ROM*ti99_hfdc*");
+            string setFolder = Directory.CreateDirectory(Path.Join(folder, "ti99_hfdc")).FullName;
+            File.WriteAllBytes(Path.Join(setFolder, "hfdc_dsr.u34"), new byte[Ti99HfdcController.RomSize]);
+
+            using (Ti99DebugTarget target = Ti99DebugTarget.Launch(Options(null, disk)))
+            {
+                Ti99DiskCard card = target.Machine.DiskController
+                    ?? throw new AssertFailedException("There's no disk controller.");
+
+                card.Should().BeOfType<Ti99HfdcController>();
+                target.InstalledDevices.Select(device => device.Id).Should()
+                    .Equal("cs1", "cs2", "dsk1", "dsk2", "dsk3", "dsk4", "wds1", "wds2", "wds3");
+
+                card.HardDrives[0].Media.Should().BeNull();
+                card.HardDrives[1].Media?.Label.Should().Be(disk);
+                card.HardDrives[1].Drive.Geometry.Should().Be((153, 4, 32));
+
+                target.DeviceAction(card.HardDrives[1], "eject", []);
+                card.HardDrives[1].Media.Should().BeNull();
+                target.DeviceAction(card.HardDrives[0], "insert", new() { ["path"] = disk });
+                card.HardDrives[0].Media?.Label.Should().Be(disk);
+            }
+
+            JsonObject other = Options(disk);
+            other["diskController"] = "myarc";
+            Action otherCard = () => Ti99DebugTarget.Launch(other);
+            otherCard.Should().Throw<ArgumentException>().WithMessage("hardDisks go on Myarc's controller*");
+            other["diskController"] = false;
+            otherCard.Should().Throw<ArgumentException>().WithMessage("hardDisks go on Myarc's controller*");
+            Action four = () => Ti99DebugTarget.Launch(Options(null, null, null, disk));
+            four.Should().Throw<ArgumentException>().WithMessage("*takes 3 hard disks*");
+            Action missing = () => Ti99DebugTarget.Launch(Options(Path.Join(folder, "none.img")));
+            missing.Should().Throw<ArgumentException>().WithMessage("*none.img*");
+            File.WriteAllBytes(disk, new byte[300]);
+            Action partial = () => Ti99DebugTarget.Launch(Options(disk));
+            partial.Should().Throw<ArgumentException>().WithMessage("*work.img cannot be loaded*");
         }
         finally
         {

@@ -8,8 +8,8 @@ using System.Text;
 namespace Retrocore.Media;
 
 /// <summary>
-///  The layout of a TI-99/4A hard disk's image: its 256-byte sectors in the order of their cylinders, heads and numbers,
-///  with no header.
+///  The layout of a TI-99/4A hard disk's image: its 256-byte sectors in the order of their cylinders, heads and
+///  numbers, with no header.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -54,12 +54,14 @@ public static class Ti99HardDisk
     private const int NameLength = 10;
 
     /// <summary>
-    ///  Gets a disk's cylinders, heads and sectors a track: its volume information block's, or a common drive's 4 heads and
-    ///  32 sectors when it has none.
+    ///  Gets a disk's cylinders, heads and sectors a track: its volume information block's, or a common drive's 4 heads
+    ///  and 32 sectors when it has none.
     /// </summary>
     /// <param name="image">The disk's image.</param>
     /// <returns>The geometry, with a cylinder for each whole or part one the image has.</returns>
-    /// <exception cref="InvalidDataException">The image is not whole sectors, or too long for the controller.</exception>
+    /// <exception cref="InvalidDataException">
+    ///  The image is not whole sectors, or too long for the controller.
+    /// </exception>
     public static (int Cylinders, int Heads, int Sectors) Geometry(ReadOnlySpan<byte> image)
     {
         if (image.IsEmpty || image.Length % SectorSize != 0)
@@ -88,8 +90,8 @@ public static class Ti99HardDisk
     }
 
     /// <summary>
-    ///  Creates a formatted disk with an empty root directory, as Myarc's disk manager leaves one: 4 heads, 32 sectors a
-    ///  track, and the manager's own default step rate.
+    ///  Creates a formatted disk with an empty root directory, as Myarc's disk manager leaves one: 4 heads, 32 sectors
+    ///  a track, and the manager's own default step rate.
     /// </summary>
     /// <param name="cylinders">The cylinders, up to 1024.</param>
     /// <param name="name">The volume's name, up to 10 characters without a space or a period.</param>
@@ -102,7 +104,9 @@ public static class Ti99HardDisk
         ArgumentOutOfRangeException.ThrowIfGreaterThan(cylinders, 1024);
         if (name.Length is 0 or > NameLength || name.Any(letter => letter is <= ' ' or '.' or > '~'))
         {
-            throw new ArgumentException($"A volume's name is 1 to {NameLength} characters without a space or a period.", nameof(name));
+            throw new ArgumentException(
+                $"A volume's name is 1 to {NameLength} characters without a space or a period.",
+                nameof(name));
         }
 
         int sectors = cylinders * Heads * SectorsPerTrack;

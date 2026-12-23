@@ -46,7 +46,9 @@ public interface IHdc9234Drive
     /// </summary>
     /// <param name="head">The head.</param>
     /// <param name="singleDensity">Whether the controller reads FM rather than MFM.</param>
-    /// <returns>The sectors, spread evenly over the revolution; none on an unformatted track or without a disk.</returns>
+    /// <returns>
+    ///  The sectors, spread evenly over the revolution; none on an unformatted track or without a disk.
+    /// </returns>
     IReadOnlyList<Hdc9234Sector> Sectors(int head, bool singleDensity);
 
     /// <summary>

@@ -129,6 +129,34 @@ public partial class Ti99RomTests
         Screen(machine).Should().Contain("TESTDISK 0  ").And.Contain("HELLO 5  ");
     }
 
+    /// <summary>
+    ///  TI BASIC sets and reads the clock of Myarc's Hard and Floppy Disk Controller through its device, <c>TIME</c>.
+    /// </summary>
+    [TestMethod]
+    public void HfdcKeepsTheTime()
+    {
+        RequireDumps([.. s_console, HfdcRom]);
+        Ti99HfdcController card = new(File.ReadAllBytes(Path.Join(RomRoot, HfdcRom)));
+        DateTime now = new(1987, 12, 23, 17, 45, 6);
+        card.Clock.Now = () => now;
+        Ti99Machine machine = Launch([]).Machine;
+        machine.Attach(new Ti99ExpansionBox(card));
+        machine.PowerOn();
+        machine.Run(4 * Second);
+        Type(machine, " ");
+        machine.Run(Second);
+        Type(machine, "1");
+        machine.Run(4 * Second);
+        Type(machine, "10 OPEN #1:\"TIME\",INTERNAL,FIXED\r20 INPUT #1:A$,B$,C$,D$,E$,F$\r");
+        Type(machine, "30 PRINT A$;B$;C$;D$;E$;F$\r40 CLOSE #1\rRUN\r");
+        machine.Run(2 * Second);
+        Screen(machine).Should().Contain("064517231287");
+
+        Type(machine, "20 PRINT #1:\"01\",\"02\",\"03\",\"29\",\"02\",\"88\"\r30\rRUN\r");
+        machine.Run(2 * Second);
+        card.Clock.Time.Should().Be(new DateTime(1988, 2, 29, 3, 2, 1));
+    }
+
     // Formats the disk in drive 1, 40 tracks on two sides, by the selected card's subprogram >11 (Disk Peripheral
     // Software Specification 2.0): the scratchpad gives it the drive, the tracks, a buffer in the video RAM, the density
     // and the sides, and takes its error, the disk's sectors and the sectors a track. The program goes in the 32K.

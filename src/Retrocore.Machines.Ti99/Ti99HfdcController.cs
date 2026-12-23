@@ -10,8 +10,8 @@ namespace Retrocore.Machines.Ti99;
 
 /// <summary>
 ///  Myarc's Hard and Floppy Disk Controller (HFDC) card for the Peripheral Expansion System: an SMC HDC 9234 for up to
-///  four floppy drives in single or double density and three ST506 hard disks, with a 16 KB DSR ROM in four pages, 32 KB
-///  of RAM and a clock.
+///  four floppy drives in single or double density and three ST506 hard disks, with a 16 KB DSR ROM in four pages, 32
+///  KB of RAM and a clock.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -21,8 +21,8 @@ namespace Retrocore.Machines.Ti99;
 ///  <list type="bullet">
 ///   <item>
 ///    <description>
-///     Memory: a 4 KB page of the DSR ROM at <c>&gt;4000</c>-<c>&gt;4FBF</c>, the tape interface at <c>&gt;4FC0</c>, the
-///     disk controller at <c>&gt;4FD0</c>, the clock at <c>&gt;4FE0</c>-<c>&gt;4FFF</c>, the RAM's page 8 at
+///     Memory: a 4 KB page of the DSR ROM at <c>&gt;4000</c>-<c>&gt;4FBF</c>, the tape interface at <c>&gt;4FC0</c>,
+///     the disk controller at <c>&gt;4FD0</c>, the clock at <c>&gt;4FE0</c>-<c>&gt;4FFF</c>, the RAM's page 8 at
 ///     <c>&gt;5000</c>-<c>&gt;53FF</c>, and any of its 32 pages of 1 KB at <c>&gt;5400</c>, <c>&gt;5800</c> and
 ///     <c>&gt;5C00</c>.
 ///    </description>
@@ -51,16 +51,17 @@ namespace Retrocore.Machines.Ti99;
 ///  <para>
 ///   The rest is read from the card's own DSR ROM. The controller and the clock are on the even addresses, the
 ///   processor's high byte. The controller is read at <c>&gt;4FD0</c>, and its interrupt status at <c>&gt;4FD4</c>, and
-///   written two bytes on, at <c>&gt;4FD2</c> and <c>&gt;4FD6</c>, as the TMS 9900 reads an address before it writes it.
-///   The clock's 16 registers are each two addresses apart. A switch reads 1 when it is off. The controller's DMA addresses the RAM from 0. The floppy
-///   drives are all on its drive select 0, its user outputs 0-3 picking the drive, and the hard disks on 1-3. The data
-///   separator reads MFM at 250 kilobits a second with CD1 and CD0 at 0 and 1, and FM at 125 with them at 1 and 0.
+///   written two bytes on, at <c>&gt;4FD2</c> and <c>&gt;4FD6</c>, as the TMS 9900 reads an address before it writes
+///   it. The clock's 16 registers are each two addresses apart. A switch reads 1 when it is off. The controller's DMA
+///   addresses the RAM from 0. The floppy drives are all on its drive select 0, its user outputs 0-3 picking the drive,
+///   and the hard disks on 1-3. The data separator reads MFM at 250 kilobits a second with CD1 and CD0 at 0 and 1, and
+///   FM at 125 with them at 1 and 0.
 ///  </para>
 ///  <para>
 ///   The model's reading where these are silent: the motors run on for 4.23 seconds after output 2 goes off, as on TI's
-///   card, since the ROM turns it off to read single density; the disks are ready at once, so input 3 doesn't ask for a wait; the tape's inputs
-///   read 0 and its addresses nothing. The high-density format the manual keeps for "possible future expansion" isn't
-///   modelled.
+///   card, since the ROM turns it off to read single density; the disks are ready at once, so input 3 doesn't ask for a
+///   wait; the tape's inputs read 0 and its addresses nothing. The high-density format the manual keeps for "possible
+///   future expansion" isn't modeled.
 ///  </para>
 /// </remarks>
 public sealed class Ti99HfdcController : Ti99DiskCard, IHdc9234Board

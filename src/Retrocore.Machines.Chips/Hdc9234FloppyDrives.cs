@@ -46,9 +46,9 @@ public sealed partial class Hdc9234FloppyDrives : IFloppyController
     public bool MotorOn { get; set; }
 
     /// <summary>
-    ///  Gets or sets the board's data rate, which its data separator needs to read what the controller asks for: whether
-    ///  it is set for FM at 125 kilobits a second, for MFM at 250, or for neither (<see langword="null"/>), and reads
-    ///  nothing.
+    ///  Gets or sets the board's data rate, which its data separator needs to read what the controller asks for:
+    ///  whether it is set for FM at 125 kilobits a second, for MFM at 250, or for neither (<see langword="null"/>), and
+    ///  reads nothing.
     /// </summary>
     public bool? ReadsSingleDensity { get; set; }
 

@@ -10,9 +10,9 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The Xerox Alto II as a debug target: the emulated instruction set that the emulator task's standard microcode runs
-///  (Alto Hardware Manual, section 3.1), its registers, memory and instructions, with the machine's display and
-///  keyboard.
+///  The Xerox Alto, an Alto II or an Alto I, as a debug target: the emulated instruction set that the emulator task's
+///  standard microcode runs (Alto Hardware Manual, section 3.1), its registers, memory and instructions, with the
+///  machine's display and keyboard.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -151,7 +151,7 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     public override Enum ProgramArea => AltoMemoryArea.Ram;
 
     /// <inheritdoc/>
-    public override string ContractModel => "Alto II";
+    public override string ContractModel => IsAltoI ? "Alto I" : "Alto II";
 
     /// <inheritdoc/>
     public override IReadOnlyList<string> UsedRegisters { get; } = ["AC0", "AC1", "AC2", "AC3"];
@@ -253,8 +253,8 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
             "model",
             "Model",
             ContractModel,
-            "Xerox's Alto II (1976): the microcoded processor at 5.88 MHz, its emulator task running the Nova-like "
-                + "instruction set."),
+            (IsAltoI ? "Xerox's Alto of 1973" : "Xerox's Alto II (1976)")
+                + ": the microcoded processor at 5.88 MHz, its emulator task running the Nova-like instruction set."),
         MicrocodeRow(),
         new(
             "memory",
@@ -275,10 +275,15 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
         PrinterRow()
     ];
 
+    private bool IsAltoI => _machine.Engine.Model == AltoModel.AltoI;
+
     private HardwareRow MicrocodeRow()
     {
         (string value, string detail) = _machine.Engine.Configuration switch
         {
+            _ when IsAltoI => (
+                "1K ROM, from the SDK's source",
+                "The Alto I's ROM0 from AltoIRom0.mu, with 1K of control RAM."),
             AltoControlStoreConfiguration.TwoKRom => (
                 "2K ROM, from the SDK's source",
                 "ROM0 from AltoIIRom0.mu, and ROM1, the Mesa emulator, from AltoIIRom1.mu; with 1K of control RAM."),

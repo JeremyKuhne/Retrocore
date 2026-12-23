@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.Alto;
 using Retrocore.Machines.Alto;
 using Retrocore.Media.Alto;
 
@@ -19,10 +20,13 @@ public class AltoFtpTests
     /// <summary>
     ///  A file that one stores on the other's pack arrives whole, over Pup's byte streams.
     /// </summary>
+    /// <param name="model">The model of the one that stores it, on an Alto II.</param>
     [TestMethod]
-    public void StoresAFileOnTheOtherAlto()
+    [DataRow(AltoModel.AltoII)]
+    [DataRow(AltoModel.AltoI)]
+    public void StoresAFileOnTheOtherAlto(AltoModel model)
     {
-        AltoTestPair pair = new(File.ReadAllBytes(AltoDiskTests.MediaFile("allgames.dsk")));
+        AltoTestPair pair = new(File.ReadAllBytes(AltoDiskTests.MediaFile("allgames.dsk")), model);
         AltoMachine user = pair.First;
         AltoMachine server = pair.Second;
         pair.RunFor(60 * Million);

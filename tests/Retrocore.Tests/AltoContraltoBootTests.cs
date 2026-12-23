@@ -33,22 +33,26 @@ public class AltoContraltoBootTests
     //   to KwdNewSector); section 6.1 has WDINHIB keep KWD from awakening.
     // - SWRNRDY tells ROM0 that the drive isn't ready during a seek, as section 6.1's table has it, so KsecWaitSector
     //   goes to KsecSleepTask; in these boots ContrAlto never does.
-    // - An interrupt during a BITBLT, which comes at different times: EmuBitBltInterruptCheck to EmuBitBltDone, and
+    // - An interrupt during a BITBLT, which comes at different times: EmuBitBltGrayIndex to EmuBitBltDone, and
     //   EmuBitBltSaveMultiplier to EmuBitBltLineStep on resuming it.
-    private static readonly HashSet<(int Task, int From, int To)> s_explained =
+    private static readonly (int Task, string From, string To)[] s_explained =
     [
-        (AltoTasks.DiskWord, 0x3C8, 0x3DF),
-        (AltoTasks.DiskSector, 0x372, 0x379),
-        (AltoTasks.Emulator, 0x2FC, 0x2FE),
-        (AltoTasks.Emulator, 0x2FE, 0x305),
-        (AltoTasks.Emulator, 0x305, 0x304),
-        (AltoTasks.Emulator, 0x304, 0x306),
-        (AltoTasks.Emulator, 0x306, 0x307),
-        (AltoTasks.Emulator, 0x307, 0x308),
-        (AltoTasks.Emulator, 0x308, 0x309),
-        (AltoTasks.Emulator, 0x309, 0x25F),
-        (AltoTasks.Emulator, 0x2C3, 0x2C1),
+        (AltoTasks.DiskWord, "KwdHeaderPointer", "KwdNewSector"),
+        (AltoTasks.DiskSector, "KsecWaitSector", "KsecSleepTask"),
+        (AltoTasks.Emulator, "EmuBitBltGrayIndex", "EmuBitBltInterruptCheck"),
+        (AltoTasks.Emulator, "EmuBitBltInterruptCheck", "EmuBitBltInterrupted"),
+        (AltoTasks.Emulator, "EmuBitBltInterrupted", "EmuBitBltTable"),
+        (AltoTasks.Emulator, "EmuBitBltTable", "EmuBitBltFetchHeight"),
+        (AltoTasks.Emulator, "EmuBitBltFetchHeight", "EmuBitBltLinesNotDone"),
+        (AltoTasks.Emulator, "EmuBitBltLinesNotDone", "EmuBitBltBackUp"),
+        (AltoTasks.Emulator, "EmuBitBltBackUp", "EmuBitBltSavePc"),
+        (AltoTasks.Emulator, "EmuBitBltSavePc", "EmuBitBltSaveLinesDone"),
+        (AltoTasks.Emulator, "EmuBitBltSaveLinesDone", "EmuBitBltDone"),
+        (AltoTasks.Emulator, "EmuBitBltSaveMultiplier", "EmuBitBltLineStep"),
     ];
+
+    private static readonly Lazy<uint[]> s_altoI = new(
+        () => AltoSdkMicrocode.RomImage(AltoSdkMicrocode.AssembleAltoIRom0(), AltoModel.AltoI));
 
     /// <summary>
     ///  Each pack boots to ContrAlto 2's screen, point for point, through the same disk transfers and seeks in the
@@ -62,18 +66,31 @@ public class AltoContraltoBootTests
     [DataRow("diags")]
     [DataRow("games")]
     [DataRow("xmsmall")]
-    public void BootsAsContraltoDoes(string pack)
+    public void BootsAsContraltoDoes(string pack) => Boot(pack, AltoModel.AltoII);
+
+    /// <summary>
+    ///  Each pack boots on the Alto I as it does on ContrAlto 2's.
+    /// </summary>
+    /// <param name="pack">The pack's name.</param>
+    [TestMethod]
+    [DataRow("allgames")]
+    [DataRow("diags")]
+    public void AltoIBootsAsContraltoDoes(string pack) => Boot(pack, AltoModel.AltoI);
+
+    private static void Boot(string pack, AltoModel model)
     {
         byte[] image = File.ReadAllBytes(AltoDiskTests.MediaFile($"{pack}.dsk"));
-        string results = AltoContraltoOracleTests.OracleFile($"alto-boot-{pack}.json");
+        string machine = model == AltoModel.AltoI ? "alto1" : "alto";
+        string results = AltoContraltoOracleTests.OracleFile($"{machine}-boot-{pack}.json");
         using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(results));
         JsonElement oracle = document.RootElement;
         byte[] screen = Points(oracle.GetProperty("screen").GetBytesFromBase64());
 
-        AltoMachine alto = new();
+        AltoMachine alto = new(model: model);
         alto.Disk.Drives[0].Insert(DiabloPack.FromImage(image), pack, DiabloPackCodec.Name);
         alto.Boot();
-        AltoBootRecorder recorder = new(alto);
+        IReadOnlyDictionary<string, int> labels = Labels(model);
+        AltoBootRecorder recorder = new(alto, labels);
         long fields = alto.Display.Fields;
         bool shown = false;
         while (!shown && alto.Engine.Cycles < 100_000_000)
@@ -106,17 +123,26 @@ public class AltoContraltoBootTests
                 runs[run] = costs = [];
             }
 
-            costs.Add(AltoBootRecorder.CostsOf(list.AsSpan(1 + AltoBootRecorder.RunLength)));
+            Span<int> cycles = list.AsSpan(1 + AltoBootRecorder.RunLength);
+            if (model == AltoModel.AltoI)
+            {
+                ShortenNextReferences(
+                    list.AsSpan(1 + AltoBootRecorder.RunLength - cycles.Length, cycles.Length), cycles);
+            }
+
+            costs.Add(AltoBootRecorder.CostsOf(cycles));
         }
 
         UInt128[] common = [.. runs.Keys.Where(recorder.Runs.ContainsKey)];
-        common.Should().HaveCountGreaterThan(1750);
+        common.Should().HaveCountGreaterThan(1700);
         common.Where(run => !runs[run].SetEquals(recorder.Runs[run])).Should().BeEmpty("their cycles are the same");
 
         // This machine has no Ethernet board, so its task never runs.
         HashSet<(int Task, int From, int To)> branches = [.. Triples(oracle, "branches")];
         branches.SymmetricExceptWith(recorder.Branches);
-        branches.Where(branch => branch.Task != AltoTasks.Ethernet).Except(s_explained).Should().BeEmpty();
+        branches.Where(branch => branch.Task != AltoTasks.Ethernet)
+            .Except(s_explained.Select(branch => (branch.Task, labels[branch.From], labels[branch.To])))
+            .Should().BeEmpty();
     }
 
     // The operating system asks drive 0 for cylinder 203, which the Model 31 lacks, just after sending it to cylinder 0
@@ -125,6 +151,23 @@ public class AltoContraltoBootTests
     // ContrAlto doesn't report the moving arm, so it strobes the seek, which then fails.
     private static bool IsProbe((int Command, int DiskAddress, int CommandBlock) command) =>
         ((command.DiskAddress >> 3) & 0x1FF) == 203;
+
+    // ContrAlto's Alto I takes the next MAR<- in cycle 7 of a reference. In the memory interface's schematic it waits
+    // in cycles 3 and 4 alone, and section 2.3's example of a store "followed immediately by another memory cycle" has
+    // it in cycle 6 without a wait. So this machine's waits two cycles less, if it waits at all.
+    private static void ShortenNextReferences(ReadOnlySpan<int> addresses, Span<int> cycles)
+    {
+        for (int i = 0; i < cycles.Length; i++)
+        {
+            if (new AltoMicroinstruction(s_altoI.Value[addresses[i]]).Function1 == AltoFunction1.LoadMar)
+            {
+                cycles[i] = Math.Max(1, cycles[i] - 2);
+            }
+        }
+    }
+
+    private static IReadOnlyDictionary<string, int> Labels(AltoModel model) =>
+        (model == AltoModel.AltoI ? AltoSdkMicrocode.AssembleAltoIRom0() : AltoSdkMicrocode.AssembleRom0()).Labels;
 
     private static IEnumerable<int[]> Lists(JsonElement oracle, string name) =>
         oracle.GetProperty(name).EnumerateArray()

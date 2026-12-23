@@ -23,6 +23,10 @@ public class AltoControlPromsTests
     private const string Sw3kSha256 = "ea3974271ca4ba35618f19db12121f9f17620487299315b009fc2714bcbfd804";
     private const string RamControlSha256 = "7c7e38ae1934df67d3380d3ccb73d0035754f86535c7085d0c978ca6e8a8b4bb";
 
+    // The SHA-256s of the Alto I dump's files.
+    private const string AltoIDispatchSha256 = "647c3aa42fff411ac6defdfed78f8038920d8345b17615fe7ced6e0ab82208a8";
+    private const string AltoIRamControlSha256 = "7d5c976dc2e5b31712893a970a2d901fa5c61f2468d3a9722fd97b4d845f52b2";
+
     /// <summary>
     ///  The built PROMs are the dumps, bit for bit.
     /// </summary>
@@ -56,6 +60,24 @@ public class AltoControlPromsTests
         // Socket 76 keeps the SW1K chip on this 2K ROM board (section 8.4).
         string sw1k = AltoControlProms.BankSwitchFile(AltoControlStoreConfiguration.OneKRam);
         Read("2KCTL.U76.BIN").Should().Equal(Read(sw1k));
+
+        byte[] Read(string file) => File.ReadAllBytes(Path.Join(directory, file));
+    }
+
+    /// <summary>
+    ///  The Alto I's PROMs are its dump: the dispatch with section 3.4's three words that the Alto II lost, the same
+    ///  task counter, and the control RAM's control.
+    /// </summary>
+    [TestMethod]
+    public void AltoIBuildsMatchTheDump()
+    {
+        Sha256(AltoControlProms.BuildAltoIDispatch()).Should().Be(AltoIDispatchSha256);
+        Sha256(AltoControlProms.BuildAltoIRamControl()).Should().Be(AltoIRamControlSha256);
+
+        string directory = Path.Join(AltoPromsTests.RomDirectory(), "..", "Alto_I_Firmware");
+        AltoControlProms.BuildAltoIDispatch().Should().Equal(Read(AltoControlProms.AltoIDispatchFile));
+        AltoControlProms.BuildTaskCounter().Should().Equal(Read(AltoControlProms.AltoITaskCounterFile));
+        AltoControlProms.BuildAltoIRamControl().Should().Equal(Read(AltoControlProms.AltoIRamControlFile));
 
         byte[] Read(string file) => File.ReadAllBytes(Path.Join(directory, file));
     }

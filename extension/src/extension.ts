@@ -316,7 +316,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                                 : machine === "lisa" ? "Apple Lisa 2"
                                 : machine === "adam" ? "Coleco Adam"
                                 : machine === "apple2gs" ? "Apple IIgs"
-                                : machine === "alto" ? "Xerox Alto II"
+                                : machine === "alto" ? `Xerox ${model ?? "Alto II"}`
                                     : machine === "osi400" ? `OSI Model 400 (${model ?? "6502"})` : model ?? "Apple IIe";
         // The Model III and 4 have white phosphor like the Model I, as the Altair's and IMSAI's terminals and the
         // PET 2001's screen do; the Model II's and the Kaypro II's are green, like the IIe's. The Kaypro II's model is

@@ -126,10 +126,10 @@ internal sealed partial class StDebugTarget
     ///  <para>
     ///   The ROMs are TOS's and the keyboard's, from MAME's <c>st</c> set, <c>ste</c> for the STE or <c>megaste</c> for
     ///   the Mega STE, in <c>romDirectory</c>, <c>RETROCORE_ATARIST_ROMS</c> or the cache's <c>atarist-roms/extract</c>
-    ///   folder, in the folder or its set's. The SDK has no source for TOS. It builds the boot ROM and the keyboard's
-    ///   when the folder doesn't have them, unless <c>roms</c> is <c>dumps</c>, and an ST whose <c>tos</c> isn't given
-    ///   starts with the boot ROM when <c>roms</c> is <c>sdk</c> or there are no dumps, unless it has an
-    ///   <c>executable</c> to run.
+    ///   folder, in the folder or its set's. The SDK has only the first part of TOS's source. It builds the boot
+    ///   ROM and the keyboard's when the folder doesn't have them, unless <c>roms</c> is <c>dumps</c>, and an ST whose
+    ///   <c>tos</c> isn't given starts with the boot ROM when <c>roms</c> is <c>sdk</c> or there are no dumps, unless
+    ///   it has an <c>executable</c> to run.
     ///  </para>
     ///  <para>
     ///   Game controllers are the joysticks unless <c>controllers</c> is false: the first in port 1, the second in port

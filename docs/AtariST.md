@@ -25,7 +25,7 @@ the keyboard's. They come from the folder `romDirectory` names, else `RETROCORE_
 `tos162.bin` and `keyboard.u1`, there or in its `ste` folder, and the Mega STE's those of the `megaste` set,
 `tos206.bin` or the two chips of TOS 2.05 and `keyboard.u1`, there or in its `megaste` folder.
 
-The SDK can't build TOS, so a launch with TOS needs its ROM. It builds two others, byte for byte the same as the dumps:
+The SDK has only the first part of TOS's source, so a launch with TOS needs its ROM. It builds two others, byte for byte the same as the dumps:
 the keyboard's from [its source](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), when there is no
 `keyboard.u1`, and the boot ROM of the first 520STs, from [its](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm).
 With `roms` set to `dumps` the launch needs their dumps too, the boot ROM's only with `boot`.
@@ -221,4 +221,6 @@ a program that loads code of its own there. Both run at once. A breakpoint in th
 source of Atari's program there,
 [`IntelligentKeyboard.asm`](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), which says how it works,
 what it keeps where in its RAM, and where it differs from Atari's description of its commands. With the boot ROM it
-shows the source of that too, [`BootRom.asm`](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm).
+shows the source of that too, [`BootRom.asm`](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm). With TOS 1.04 it
+shows the source of its BIOS and GEMDOS, [`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm); the VDI, the AES
+and the Desktop are a disassembly.

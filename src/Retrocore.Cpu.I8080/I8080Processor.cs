@@ -18,13 +18,21 @@ namespace Retrocore.Cpu.I8080;
 ///  <para>
 ///   An interrupt acknowledge takes one opcode from <see cref="InterruptData"/>, normally <c>RST</c>; a device that
 ///   supplies a longer instruction, such as an 8259's <c>CALL</c>, is not modelled, so its operands would come from
-///   memory. HOLD is not modelled.
+///   memory.
+///  </para>
+///  <para>
+///   HOLD follows the 8080's timing in Intel's <i>8080 Microcomputer Systems User's Manual</i> (98-153B, pp. 2-12 and
+///   2-13); see <see cref="IsBusReleased"/>. The 8085's is not modelled.
 ///  </para>
 /// </remarks>
 public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     // The activity of a state that READY stretched; LastCycle reports it as no operation, stalled.
     private const BusOperation StalledActivity = (BusOperation)0xFF;
+
+    // No line: set in PreviousSignals while HOLD is asserted, latched or acknowledged, so the one comparison StepCycle
+    // makes for the edges also finds the states HOLD needs.
+    private const I8080Signals HoldPending = (I8080Signals)0x8000;
 
     private TBus _bus;
     private I8080ExecutionState _state;
@@ -144,7 +152,8 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
     }
 
     /// <summary>
-    ///  Gets or sets the input lines, sampled on the next state. The 8080 has only RESET, INT and READY.
+    ///  Gets or sets the input lines, sampled on the next state. The 8080 has only RESET, INT, READY and
+    ///  HOLD, and the 8085's HOLD is not modelled.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">A line the CPU lacks is set.</exception>
     public I8080Signals Signals
@@ -153,7 +162,7 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
         set
         {
             const I8080Signals Common = I8080Signals.Reset | I8080Signals.InterruptRequest | I8080Signals.Wait;
-            I8080Signals valid = Is8085 ? (I8080Signals)0xFF : Common;
+            I8080Signals valid = Is8085 ? (I8080Signals)0xFF : Common | I8080Signals.Hold;
             _state.Signals = (value & ~valid) == 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
         }
     }
@@ -193,6 +202,27 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
     ///  Gets whether READY, low (<see cref="I8080Signals.Wait"/>), held the last state's access.
     /// </summary>
     public bool IsHeld => _state.Activity == StalledActivity;
+
+    /// <summary>
+    ///  Gets whether the processor had given up the bus to HOLD in the last state (HLDA).
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The 8080 samples HOLD in T2, and in each wait state, but latches it only when READY is high. It gives up the
+    ///   bus from T3 of a read, input or interrupt acknowledge, whose byte still arrives, and from the state after T3
+    ///   of a write or output. It finishes the machine cycle and then stops, <see cref="IsHolding"/>. The state that
+    ///   finds HOLD clear is the last one without the bus. A halted processor also gives up the bus, and <c>DAD</c> does
+    ///   in either of its two cycles without a bus access.
+    ///  </para>
+    /// </remarks>
+    public bool IsBusReleased => _state.BusReleased;
+
+    /// <summary>
+    ///  Gets whether HOLD stopped the processor in the last state: the bus was given up and the machine cycle before
+    ///  was complete. The processor is where it was, so such a state after an instruction's last one leaves
+    ///  <see cref="IsInstructionBoundary"/> set.
+    /// </summary>
+    public bool IsHolding => _state.Holding;
 
     /// <summary>
     ///  Gets whether a bus cycle has put its address out and next samples READY.
@@ -288,6 +318,9 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
         _state.PendingTrap = false;
         _state.PendingRestart75 = false;
         _state.AfterTrap = false;
+        _state.HoldLatch = false;
+        _state.BusReleased = false;
+        _state.Holding = false;
         _state.Cycle = I8080MachineCycle.None;
         _state.Operation = I8080Operation.None;
         _state.Halted = false;
@@ -343,8 +376,13 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
     /// </summary>
     public void StepCycle()
     {
-        if (_state.Signals != _state.PreviousSignals) { SampleSignals(); }
         _state.CycleCount++;
+        if (_state.Signals != _state.PreviousSignals)
+        {
+            SampleSignals();
+            if ((_state.PreviousSignals & HoldPending) != 0 && Hold()) { return; }
+        }
+
         if (_state.Cycle == I8080MachineCycle.None) { Begin(); }
         Tick();
     }
@@ -365,7 +403,7 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong start = _state.CycleCount;
         // Only the first state after a boundary tells a response from an RST, whose internal cycle looks the same.
-        bool fromBoundary = IsInstructionBoundary;
+        bool first = IsInstructionBoundary;
         bool tookInterrupt = false;
         for (int index = 0; index < maximumCycles; index++)
         {
@@ -377,7 +415,14 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
             }
 
             StepCycle();
-            if (fromBoundary && index == 0) { tookInterrupt = IsTakingInterrupt; }
+            // A state HOLD takes doesn't move the processor, so it reaches no boundary.
+            if (_state.Holding) { continue; }
+            if (first)
+            {
+                tookInterrupt = IsTakingInterrupt;
+                first = false;
+            }
+
             if (IsInstructionBoundary)
             {
                 return new()
@@ -416,6 +461,43 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
         _state.PendingTrap |= (asserted & I8080Signals.Trap) != 0;
         _state.PendingRestart75 |= (asserted & I8080Signals.Restart75) != 0;
         if ((asserted & I8080Signals.Reset) != 0) { Reset(); }
+        if ((_state.Signals & I8080Signals.Hold) != 0 || _state.HoldLatch || _state.BusReleased)
+        {
+            _state.PreviousSignals |= HoldPending;
+        }
+    }
+
+    // One state's HOLD and HLDA. Returns whether HOLD takes the state, so that the processor does nothing in it.
+    private bool Hold()
+    {
+        // HLDA and the stop follow the latch as the last state left it. A write keeps the bus through T3.
+        int t = _state.T;
+        bool writes = _state.Cycle is I8080MachineCycle.Write or I8080MachineCycle.OutputWrite;
+        bool adds = _state is { Cycle: I8080MachineCycle.Internal, Operation: I8080Operation.Delay, Length: 6 };
+        _state.BusReleased = _state.HoldLatch && !(writes && t == 2);
+
+        // DAD's six internal states are two machine cycles; the others extend the one before.
+        bool begins = _state.Cycle switch
+        {
+            I8080MachineCycle.None => true,
+            I8080MachineCycle.Internal => adds && t is 0 or 3,
+            _ => t == 0
+        };
+
+        _state.Holding = _state.HoldLatch && begins;
+
+        // T2 and the wait states sample HOLD with READY, and so do the halt states, but not one that an interrupt ends.
+        // Once latched it holds until it clears.
+        bool samples = _state.Cycle switch
+        {
+            I8080MachineCycle.None => _state.Halted && !InterruptReady(),
+            I8080MachineCycle.Internal => adds && t is 1 or 4,
+            _ => t == 1 && (_state.Signals & I8080Signals.Wait) == 0
+        };
+
+        _state.HoldLatch = (_state.Signals & I8080Signals.Hold) != 0 && (_state.HoldLatch || samples);
+        if (_state.Holding) { _state.Activity = BusOperation.None; }
+        return _state.Holding;
     }
 
     // TRAP is taken at any boundary; the others need interrupts enabled, and not right after EI. The 8085's

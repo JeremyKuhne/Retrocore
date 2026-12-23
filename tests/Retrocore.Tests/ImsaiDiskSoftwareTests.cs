@@ -1,0 +1,88 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Imsai;
+using Retrocore.Media;
+using Retrocore.Media.Floppy;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  IMSAI's CP/M and IMDOS on the IMSAI 8080, booted from their disks through the FIF's firmware and used from the
+///  terminal.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The disks are z80pack's, from <c>RETROCORE_IMSAI_DISKS</c> or the external test data's <c>imsai-disks</c>, and the
+///   tests are inconclusive without them.
+///  </para>
+/// </remarks>
+[TestClass]
+public class ImsaiDiskSoftwareTests
+{
+    /// <summary>
+    ///  Each system boots and finds a file on its disk.
+    /// </summary>
+    /// <param name="name">The disk.</param>
+    /// <param name="signOn">Part of what it prints first.</param>
+    [TestMethod]
+    [DataRow("imsai-cpm13.dsk", "CP/M")]
+    [DataRow("imdos202.dsk", "IMDOS")]
+    [DataRow("imdos205r0-1.dsk", "IMDOS")]
+    [DataRow("um-cpm13.dsk", "CP/M")]
+    [DataRow("cpm22.dsk", "CP/M")]
+    public void BootsAndFindsAFile(string name, string signOn)
+    {
+        ImsaiMachine machine = Boot(Ibm3740Format.Read(ImsaiTestFiles.DiskOrSkip(name)));
+        Screen(machine).Should().Contain(signOn);
+        Type(machine, "DIR STAT.COM", seconds: 6);
+        Screen(machine).Should().Contain("A>DIR STAT.COM\nA: STAT     COM");
+    }
+
+    /// <summary>
+    ///  A file that CP/M saves is on the disk's image, which boots again and lists it.
+    /// </summary>
+    [TestMethod]
+    public void ASavedFileIsOnTheImage()
+    {
+        FloppyDisk disk = Ibm3740Format.Read(ImsaiTestFiles.DiskOrSkip("imsai-cpm13.dsk"));
+        ImsaiMachine machine = Boot(disk);
+        Type(machine, "SAVE 4 SAVED.COM", seconds: 10);
+        disk.IsDirty.Should().BeTrue();
+        EncodedImage image = Ibm3740Format.Encode(disk);
+        image.Losses.Should().BeEmpty();
+
+        machine = Boot(Ibm3740Format.Read(image.Bytes));
+        Type(machine, "DIR SAVED.COM", seconds: 10);
+        Screen(machine).Should().Contain("SAVED    COM");
+    }
+
+    private static ImsaiMachine Boot(FloppyDisk disk)
+    {
+        ImsaiMachine machine = ImsaiFloppyTests.BootToRun(disk);
+        machine.FrontPanel.Run();
+        // CP/M 2.2 runs a file of commands first, so the prompt counts once it has stayed.
+        for (int second = 0, stays = 0; second < 60 && stays < 10; second++)
+        {
+            machine.Run(ImsaiTiming.ClockHertz);
+            stays = Screen(machine).TrimEnd().EndsWith("\nA>", StringComparison.Ordinal) ? stays + 1 : 0;
+        }
+
+        return machine;
+    }
+
+    private static void Type(ImsaiMachine machine, string line, int seconds)
+    {
+        foreach (char key in line + "\r")
+        {
+            machine.Terminal.Type((byte)key);
+            machine.Run(ImsaiTiming.ClockHertz / 10);
+        }
+
+        machine.Run((ulong)seconds * ImsaiTiming.ClockHertz);
+    }
+
+    private static string Screen(ImsaiMachine machine) =>
+        string.Join('\n', Enumerable.Range(0, 24).Select(row => machine.Terminal.Line(row).TrimEnd()));
+}

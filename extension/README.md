@@ -1333,7 +1333,13 @@ and out and a disk CP/M has changed is saved back to its image.
 - `ramKilobytes`: 1 to 64 from `$0000` (64 by default);
 - `switches`: the front panel's 16 switches, whose high 8 `IN $FF` reads;
 - `baudRate`: the SIO 2's, 9600 by default;
-- `upperCase`: caps lock, so letters type as capitals, as IMSAI's BASICs need.
+- `upperCase`: caps lock, so letters type as capitals, as IMSAI's BASICs need;
+- `disks`: up to four images for the FIF floppy system, `.dsk`, `.img`, IMD, DMK or Teledisk;
+- `diskController`: fits the FIF without a disk;
+- `floppyFirmware`: a 2 KB file to run as the FIF's firmware, in place of the SDK's build from source (`sdkRoms` names
+  another folder of sources).
+
+A launch with a disk in drive 0 and no program boots it, such as CP/M or IMDOS. The drives are in Retro Devices.
 
 The IMSAI has no ROM. A program (`source` or `program`, loaded at `$0100` by default) starts there; one that uses the
 terminal sets up the SIO 2's first 8251 (`$4E`, then `$27`, to port `$03`) and talks to the terminal through ports `$02` and `$03`. The

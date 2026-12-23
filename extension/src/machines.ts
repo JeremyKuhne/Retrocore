@@ -1663,13 +1663,14 @@ export const machines: readonly Machine[] = [
             }
         ]
     },
-    // The IMSAI has no ROM either: it runs empty RAM, or a launched source or program on its terminal.
+    // The IMSAI has no ROM either: it runs empty RAM, a launched source or program on its terminal, or a disk.
     {
         id: "imsai",
         label: "IMSAI 8080",
-        detail: "8080, a terminal on the SIO 2, the front panel and 64 KB",
+        detail: "8080, a terminal on the SIO 2, the front panel, FIF 8-inch disks and 64 KB",
         configuration: { machine: "imsai" },
-        diskFormats: [],
+        // The FIF, which a launch with disks fits, puts a loader for drive 0 in the RAM.
+        diskFormats: ["dsk", "img", "imd", "dmk", "td0"],
         tapeFormats: [],
         basicDialects: [],
         dos: false,
@@ -1692,6 +1693,15 @@ export const machines: readonly Machine[] = [
                 values: [
                     { label: "Off", value: false },
                     { label: "On", detail: "Letters type as capitals, as IMSAI's BASICs need", value: true }
+                ],
+                default: false
+            },
+            {
+                option: "diskController",
+                label: "Disk controller",
+                values: [
+                    { label: "None", value: false },
+                    { label: "FIF", detail: "Four 8-inch drives; a disk in drive 0 boots", value: true }
                 ],
                 default: false
             }

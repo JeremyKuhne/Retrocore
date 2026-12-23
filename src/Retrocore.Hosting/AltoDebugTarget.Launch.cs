@@ -22,16 +22,17 @@ internal sealed partial class AltoDebugTarget
     ///  <c>controlStore</c>: <c>2kRom</c>, ROM0, ROM1 and 1K of RAM, which is the default, <c>1kRom</c>, ROM0 and 1K of
     ///  RAM, or <c>3kRam</c>, ROM0 and 3K of RAM; <c>ethernet</c>, the Ethernet board and what its cable reaches:
     ///  <c>none</c>, no board, which is the default, <c>computer</c>, the Altos on this computer that
-    ///  say the same, or <c>network</c>, those on the local network that do; and <c>hostAddress</c>, the board's address, 1 to 254, or a
-    ///  random one without it.
+    ///  say the same, or <c>network</c>, those on the local network that do; <c>hostAddress</c>, the board's address, 1 to 254, or a
+    ///  random one without it; <c>hardDisks</c>, Trident pack images (<c>.dsk80</c> or <c>.dsk300</c>) by drive number; and
+    ///  <c>tridentDrives</c>, the Trident drives, 0 to 8, or as many as <c>hardDisks</c> has without it.
     /// </param>
     /// <param name="connects">
     ///  Whether the Ethernet's cable is connected; a machine that is off doesn't open the network.
     /// </param>
     /// <returns>The target.</returns>
     /// <exception cref="ArgumentException">
-    ///  There are more than two images, one is not a pack image or is the other model's, or <c>diabloModel</c>,
-    ///  <c>controlStore</c>, <c>ethernet</c> or <c>hostAddress</c> has none of its values, or the network can't be
+    ///  There are more images than drives, one is not a pack image or is the other model's, or <c>diabloModel</c>,
+    ///  <c>controlStore</c>, <c>ethernet</c>, <c>hostAddress</c> or <c>tridentDrives</c> has none of its values, or the network can't be
     ///  opened.
     /// </exception>
     /// <remarks>
@@ -43,11 +44,14 @@ internal sealed partial class AltoDebugTarget
     internal static AltoDebugTarget Launch(JsonObject args, bool connects = true)
     {
         string?[] disks = args.ImagePaths("disks", "diags.dsk");
+        string?[] packs = args.ImagePaths("hardDisks", "work.dsk80");
+        int tridentDrives = TridentDrives(args, packs.Length);
         bool? network = Network(args);
         AltoMachine machine = new(
             diskModel: DiskModel(args),
             controlStore: ControlStore(args),
-            hostAddress: network is null ? null : HostAddress(args));
+            hostAddress: network is null ? null : HostAddress(args),
+            tridentDrives: tridentDrives);
 
         if (disks.Length > machine.Disk.Drives.Length)
         {
@@ -55,19 +59,10 @@ internal sealed partial class AltoDebugTarget
         }
 
         AltoDebugTarget target = new(machine);
-        for (int number = 0; number < disks.Length; number++)
+        Load("disks", disks, (number, path) => Insert(machine.Disk.Drives[number], path));
+        if (machine.Trident is { } trident)
         {
-            if (disks[number] is { } path)
-            {
-                try
-                {
-                    Insert(machine.Disk.Drives[number], path);
-                }
-                catch (ArgumentException e)
-                {
-                    throw new ArgumentException($"disks[{number}]: {e.Message}", e);
-                }
-            }
+            Load("hardDisks", packs, (number, path) => Insert(trident.Drives[number], path));
         }
 
         if (connects && network is { } reachesNetwork)
@@ -77,6 +72,37 @@ internal sealed partial class AltoDebugTarget
 
         machine.Boot();
         return target;
+    }
+
+    private static void Load(string option, string?[] paths, Action<int, string> insert)
+    {
+        for (int number = 0; number < paths.Length; number++)
+        {
+            if (paths[number] is { } path)
+            {
+                try
+                {
+                    insert(number, path);
+                }
+                catch (ArgumentException e)
+                {
+                    throw new ArgumentException($"{option}[{number}]: {e.Message}", e);
+                }
+            }
+        }
+    }
+
+    private static int TridentDrives(JsonObject args, int packs)
+    {
+        int drives = args.Int("tridentDrives") ?? packs;
+        if (drives is < 0 or > TridentController.MostDrives)
+        {
+            throw new ArgumentException($"tridentDrives is 0 to {TridentController.MostDrives}, not {drives}.");
+        }
+
+        return packs <= drives
+            ? drives
+            : throw new ArgumentException($"hardDisks has {packs} images, for {drives} Trident drives.");
     }
 
     // Whether the Ethernet reaches the local network, or null for no board.

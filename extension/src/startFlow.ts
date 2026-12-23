@@ -480,6 +480,12 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
         if (choice !== undefined && settingValue(choice, configuration) === true) options[drive] = true;
     }
 
+    // An Alto's Trident packs bring their drives, which stay without them.
+    const tridents = machine.choices.find(candidate => candidate.option === "tridentDrives");
+    if (tridents !== undefined && settingValue(tridents, configuration) !== tridents.default) {
+        options.tridentDrives = settingValue(tridents, configuration);
+    }
+
     const source = text("source");
     if (source !== undefined) {
         // A DOS 3.2 disk is kept as one, as the 13-sector controller its saved machine records needs it.

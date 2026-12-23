@@ -371,7 +371,8 @@ internal static partial class MediaActions
         }
 
         IMedium medium = ((IBlankMediumSource)device).CreateBlank(kind, args.Int("size"));
-        IImageCodec codec = CodecFor(device, medium, extension)
+        // The drive's own formats can be those of the disk in it, where the blank is of another kind.
+        IImageCodec codec = CodecFor(device, medium, extension, formats)
             ?? throw new ArgumentException($"{file} is not an image {name} saves.");
 
         EncodedImage encoded = codec.Encode(medium.Snapshot());
@@ -682,9 +683,13 @@ internal static partial class MediaActions
     // an Altair tape as TAP, an Apple-1 tape as WAV, a Model 100 tape as WAV or as the .BA, .DO or .CO file on it, a
     // tape that is a recording as the WAV file it is, a Lisa floppy as DiskCopy (.image or .dc42), and a Lisa ProFile
     // as raw blocks (.image) or DiskCopy (.dc42, keeping the name its image had).
-    private static IImageCodec? CodecFor(IDevice device, IMedium medium, string extension)
+    private static IImageCodec? CodecFor(
+        IDevice device,
+        IMedium medium,
+        string extension,
+        IReadOnlyList<string>? formats = null)
     {
-        bool saves = device.Info.SaveFormats.Contains(extension.TrimStart('.'), StringComparer.OrdinalIgnoreCase);
+        bool saves = (formats ?? device.Info.SaveFormats).Contains(extension.TrimStart('.'), StringComparer.OrdinalIgnoreCase);
         if (!saves) { return null; }
         return medium switch
         {
@@ -701,6 +706,7 @@ internal static partial class MediaActions
             CommodoreDisk => new CommodoreDiskCodec(extension.TrimStart('.').ToUpperInvariant()),
             AltairDisk => new AltairDiskCodec(),
             DiabloPack => new DiabloPackCodec(),
+            TridentPack => new TridentPackCodec(),
             AtariDisk => AtariDiskCodec.For(extension),
             TpddDisk tpdd when TpddDiskCodec.For(extension) is { } codec && codec.Format == Trs80Model100DiskDrive.Format(tpdd) => codec,
             TpddDisk => null,

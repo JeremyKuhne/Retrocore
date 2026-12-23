@@ -27,8 +27,8 @@ public sealed record PascalVariable(string Name, int Word, int Words, string Typ
     public bool IsArgument { get; init; }
 
     /// <summary>
-    ///  Gets how many words its value takes, which for a <c>VAR</c> parameter is not in its own words, or 0 when the
-    ///  listing does not say.
+    ///  Gets how many words its value takes, or 0 when the listing does not say. For a <c>VAR</c> parameter it is the
+    ///  value its word points to.
     /// </summary>
     public int ValueWords { get; init; } = Reference ? PascalListing.WordsOf(Type) : Words;
 }

@@ -22,7 +22,12 @@ internal sealed partial class PSystemText
     /// <summary>
     ///  Gets whether the next line starts inside a record's fields.
     /// </summary>
-    internal bool InRecord => _open.Contains("RECORD");
+    internal bool InRecord => _open.LastOrDefault() == "RECORD";
+
+    /// <summary>
+    ///  Gets whether the next line starts inside a procedure's, unit's or program's code.
+    /// </summary>
+    internal bool InBlock => _open.LastOrDefault() == "BEGIN";
 
     /// <summary>
     ///  Reads the next line.
@@ -32,6 +37,7 @@ internal sealed partial class PSystemText
     internal PSystemCode Read(string line)
     {
         string code = Strip(line).Trim();
+        string declarations = InBlock ? "" : code;
         bool starts = false;
         bool ends = false;
         bool endsUnit = false;
@@ -46,12 +52,17 @@ internal sealed partial class PSystemText
             else if (word != "CASE" || !_open.TryPeek(out string? outer) || outer != "RECORD")
             {
                 // A record's CASE ends with the record.
-                starts |= _open.Count == 0 && word == "BEGIN";
+                if (_open.Count == 0 && word == "BEGIN" && !starts)
+                {
+                    starts = true;
+                    if (declarations.Length != 0) { declarations = code[..match.Index].Trim(); }
+                }
+
                 _open.Push(word);
             }
         }
 
-        return new(code, starts, ends, endsUnit);
+        return new(code, declarations, starts, ends, endsUnit);
     }
 
     // A line without its comments, and with nothing in its strings.

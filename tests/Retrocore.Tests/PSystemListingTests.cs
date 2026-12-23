@@ -314,6 +314,77 @@ public sealed class PSystemListingTests
         End of Compilation.
         """;
 
+    // Lines with more than one part: headings with declarations or code, code that ends with its last statement or on
+    // its first line, and an external procedure.
+    private const string Lines = """
+        Pascal Compiler IV.0 C1a-4                                                            Page   1
+
+
+            1   0    0:d    1  (*$L WORK:FIV.LST.TEXT*)
+            2   2    1:d    1  PROGRAM FIV;
+            3   2    1:d    1
+            4   2    1:d    1  UNIT A;
+            5   2    1:d    1  INTERFACE
+            6   2    1:d    1    VAR RECORDS,
+            7   2    1:d    1        TOTAL: INTEGER;
+            8   2    1:d    3        N: INTEGER;
+            9   2    1:d    4    PROCEDURE X;
+           10   2    1:d    1  IMPLEMENTATION
+           11   2    1:d    4    PROCEDURE X;
+           12   2    2:d    1    VAR I: INTEGER;
+           13   2    1:0    0    BEGIN I := 1; TOTAL := I END;
+           14   2    1:d    1    PROCEDURE Y; EXTERNAL;
+           15   2    1:0    0  BEGIN
+           16   2    1:1    0    N := 1 END;
+           17   2    1:1    0
+           18   2    1:d    1  USES A;
+           19   2    1:d    1  VAR V: INTEGER;
+           20   2    1:d    2
+           21   2    1:d    2  SEGMENT PROCEDURE S(P: INTEGER);
+           22   4    1:d    1  VAR Q: INTEGER;
+           23   4    1:0    0  BEGIN
+           24   4    1:1    0    Q := P;
+           25   4    1:1    0    V := Q END;
+           26   4    1:1    0
+           27   2    1:d    1  PROCEDURE F(A1: INTEGER); FORWARD;
+           28   2    3:0    0  PROCEDURE G; BEGIN
+           29   2    3:1    0    V := 2
+           30   2    1:0    0  END;
+           31   2    4:d    1  PROCEDURE H(B: INTEGER); VAR J: INTEGER;
+           32   2    4:d    2      K: INTEGER;
+           33   2    4:0    0  BEGIN
+           34   2    4:1    0    J := B; K := J
+           35   2    1:0    0  END;
+           36   2    1:d    1  PROCEDURE OUTER;
+           37   2    6:0    0  PROCEDURE INNER; BEGIN
+           38   2    6:1    0    V := 3
+           39   2    5:0    0  END;
+           40   2    5:0    0  BEGIN INNER
+           41   2    1:0    0  END;
+           42   2    1:d    1  PROCEDURE F;
+           43   2    2:0    0  VAR L: INTEGER; BEGIN
+           44   2    2:1    0    L := A1
+           45   2    1:0    0  END;
+           46   2    1:d    1  PROCEDURE LONG;
+           47   2    7:0    0  BEGIN V := 1;
+           48   2    7:1    3    V := 2;
+           49   2    1:1    0    V := 3 END;
+           50   2    1:d    1  FUNCTION R: INTEGER;
+           51   2    1:0    0  BEGIN R := 1; END;
+           52   2    1:0    0
+           53   2    1:0    0  BEGIN
+           54   2    1:1    0    V := 1; X; G; H(1); OUTER;
+           55   2    1:1   12    F(2); LONG; V := R; S(1)
+           56   2     :0    0  END.
+
+
+
+        Pascal Compiler IV.0 C1a-4                                                            Page   2
+
+
+        End of Compilation.
+        """;
+
     /// <summary>
     ///  The Compiler's page heading, or its first line, tells its listings from Apple Pascal's.
     /// </summary>
@@ -353,7 +424,7 @@ public sealed class PSystemListingTests
     }
 
     /// <summary>
-    ///  Declarations, blank lines and a procedure's <c>END</c>, which has the outer one's number, have no code.
+    ///  Declarations, blank lines and a procedure's <c>END</c> have no code.
     /// </summary>
     /// <param name="line">The source line.</param>
     [TestMethod]
@@ -488,6 +559,48 @@ public sealed class PSystemListingTests
         Assert.AreSequenceEqual(listing.Variables(second, 1), listing.Globals(part));
         Assert.AreEqual(part, listing.Statement(26)?.Segment);
         Assert.AreEqual("S2", listing.SegmentName(5));
+    }
+
+    /// <summary>
+    ///  A line shows the numbers at its end, which are not always those of what it starts with.
+    /// </summary>
+    [TestMethod]
+    public void LinesWithMorePartsKeepTheirProcedures()
+    {
+        PascalListing listing = PascalListing.Parse(Lines);
+        string?[] names = [.. Enumerable.Range(1, 8).Select(number => listing.ProcedureName(2, number))];
+        Assert.AreSequenceEqual(["FIV", "F", "G", "H", "OUTER", "INNER", "LONG", null], names);
+
+        // The unit's one-line block is X's; its own has its code after an external procedure.
+        int unit = listing.NumberOf("A") ?? 0;
+        AssertVariables(listing, unit, 1, "RECORDS 2/1, TOTAL 1/1, N 3/1");
+        AssertVariables(listing, unit, 2, "I 1/1");
+        AssertStatement(13, unit, 2, 0);
+        AssertStatement(15, unit, 1, 0);
+
+        // A block's last line doesn't say where its statement starts.
+        Assert.IsNull(listing.Statement(16));
+        Assert.IsNull(listing.Statement(25));
+        Assert.IsNull(listing.Statement(49));
+        AssertStatement(48, 2, 7, 3);
+        AssertStatement(54, 2, 1, 0);
+
+        // R's number, 8, isn't shown.
+        Assert.IsNull(listing.Statement(51));
+        AssertVariables(listing, 2, 1, "V 1/1");
+        AssertVariables(listing, 4, 1, "P +1/1, Q 1/1");
+        AssertVariables(listing, 2, 2, "A1 +1/1, L 1/1");
+        AssertVariables(listing, 2, 3, "");
+        AssertVariables(listing, 2, 4, "B +1/1, J 1/1, K 2/1");
+        AssertStatement(28, 2, 3, 0);
+        AssertStatement(40, 2, 5, 0);
+        AssertStatement(43, 2, 2, 0);
+
+        void AssertStatement(int line, int segment, int procedure, int offset)
+        {
+            PascalListingLine? statement = listing.Statement(line);
+            Assert.AreEqual((segment, procedure, offset), (statement?.Segment, statement?.Procedure, statement?.Offset));
+        }
     }
 
     /// <summary>

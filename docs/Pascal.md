@@ -145,8 +145,9 @@ processor's RAM. What differs from Apple Pascal:
   `XJP` have only an offset into the segment's constants, in words.
 - A source debugs by line through IV.0's listing in the same way. TI's Compiler asks for no listing file, so name one at
   the top of the program, as in `(*$L WORK:HELLO.LST.TEXT*)`. The listing of a program with units in it covers them too.
-- A listing doesn't show the number of a procedure written whole on its heading's line, so that line takes no breakpoint;
-  nor the size of an array, a record or a type with a name of its own. A variable of one shows its first word, and a
+- A listing doesn't show where a statement starts on the line that ends its procedure, as in `X := 1 END;`, so that line
+  takes no breakpoint, and neither does a procedure written on one line, or with its whole code on the line after its
+  heading. Nor does it show the size of an array, a record or a type with a name of its own. A variable of one shows its first word, and a
   parameter of one can leave a heading's others without names.
 
 At a prompt the interpreter waits for a key in the card's ROM, and runs no p-code until one comes.

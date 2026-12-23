@@ -9,9 +9,11 @@ namespace Retrocore.Pascal;
 // The listings of the p-System's version IV.0, from TI's UCSD Pascal Compiler manual (section 7.1.1) and from what TI's
 // Compiler (release 99/4 IV.0 C1a) writes for its code files.
 //
-// A line has the numbers of where the Compiler was when it went on to the next one, so a heading has the outer
-// procedure's, and the line that ends a procedure's code has the outer one's too, with the offset 0. A heading's own
-// number is the first new one after it. A FORWARD heading's, or an INTERFACE's, isn't known until the procedure's code.
+// A line has the numbers of where the Compiler was at its end: the procedure, the depth of statements and, for a
+// statement, the offset where its code starts. So a heading's line has the outer procedure's number, until something
+// follows the heading on it, and so has a line on which a procedure's code ends, whose offset is then 0 and says nothing;
+// a segment procedure's last line keeps its own number. A procedure all on one line, or with no more than its heading
+// before that line, has no number in the listing, and neither has a FORWARD heading until the procedure's code.
 //
 // A unit inside a program is compiled as a program of its own: its segment has the number 2 as the program's does, and
 // its procedures start again from 1. Its segments get UnitSegments added for each unit before it, as the p-System knows
@@ -19,7 +21,7 @@ namespace Retrocore.Pascal;
 //
 // A procedure's words are its locals, then its parameters, the last one first, then a function's result. A string
 // passed by value is two words that say where it is, and the procedure starts by copying it into its last locals, the
-// last parameter's first. The word a VAR line has is its first variable's, but less the words of the parameters in an
+// first parameter's the last of them. The word a VAR line has is its first variable's, but less the words of the parameters in an
 // INTERFACE's headings before it.
 public sealed partial class PascalListing
 {
@@ -61,150 +63,153 @@ public sealed partial class PascalListing
     private void ReadPSystem(List<PascalListingLine> lines)
     {
         PSystemText text = new();
-        HashSet<(int, int)> seen = [];
-        Dictionary<(int, int), PSystemWords> words = [];
-        Dictionary<(int Unit, string Name), string> forward = [];
+        Stack<PSystemBlock> blocks = [];
         string? heading = null;
-        int units = 0;
-        int unit = 0;
-        bool inOuterBlock = false;
+        int units = -1;
         for (int index = 0; index < lines.Count; index++)
         {
+            bool inBlock = text.InBlock;
             bool inRecord = text.InRecord;
             PSystemCode code = text.Read(lines[index].Text);
-            Match match = Heading().Match(code.Text);
+            string declarations = code.Declarations;
+            Match match = Heading().Match(declarations);
             string kind = match.Groups["kind"].Value.ToUpperInvariant();
+            if (kind is "PROGRAM" or "UNIT") { blocks.Push(new(declarations, unit: ++units)); }
 
-            // A unit after a program's heading, or after another unit.
-            if (kind == "UNIT" && seen.Contains((OuterSegment, 1))) { unit = ++units; }
-
-            PascalListingLine line = lines[index] with { Segment = lines[index].Segment + (unit * UnitSegments) };
-            lines[index] = line;
-            _lines.TryAdd(line.Line, line);
-
-            (int, int) procedure = (line.Segment, line.Procedure);
-            bool started = seen.Add(procedure);
-            if (started && heading is not null) { Start(procedure, unit, heading, forward); }
-            if (started || code.StartsImplementation) { Forget(ref heading, unit, forward, keep: !started); }
-            if (!words.TryGetValue(procedure, out PSystemWords? declared)) { words[procedure] = declared = new(); }
-
-            if (match.Success)
+            // Before the first heading, and after the last block.
+            if (!blocks.TryPeek(out PSystemBlock? top))
             {
-                // One before it that has no code of its own is FORWARD, or in an INTERFACE.
-                Forget(ref heading, unit, forward, keep: true);
-                if (line.IsDeclaration) { declared.At(line.Offset); }
-                declared.InVariables = false;
-                declared.Known = false;
-                declared.Pending = "";
-                if (kind is "PROGRAM" or "UNIT")
-                {
-                    Start(procedure, unit, code.Text, forward);
-                }
-                else if (!code.StartsBlock)
-                {
-                    heading = code.Text;
-                }
-
-                // A procedure all on one line isn't numbered anywhere.
+                _lines.TryAdd(lines[index].Line, lines[index]);
                 continue;
             }
 
-            if (heading is not null)
+            PascalListingLine line = lines[index] with
             {
-                // The code of one whose number isn't shown.
-                if (code.StartsBlock)
+                Segment = lines[index].Segment + (top.Unit * UnitSegments)
+            };
+
+            if (kind is "PROGRAM" or "UNIT")
+            {
+                Start(top, (OuterSegment + (top.Unit * UnitSegments), 1));
+            }
+            else if (!inBlock && code.Text.Length != 0)
+            {
+                if (heading is not null || match.Success)
                 {
-                    heading = null;
-                    continue;
+                    heading = $"{heading} {declarations}".Trim();
+                    int end = EndOfHeading(heading);
+                    declarations = end < 0 ? "" : heading[end..].Trim();
+                    if (declarations.Length == 0 && !code.StartsBlock) { Start(top, line); }
+                    if (end >= 0)
+                    {
+                        if (top.InInterface)
+                        {
+                            top.Forward[HeadingName(heading)] = heading[..end];
+                            declarations = "";
+                        }
+                        else
+                        {
+                            blocks.Push(top = new(heading[..end], top.Unit, top.Forward));
+                        }
+
+                        heading = null;
+                    }
                 }
 
-                if (!IsWhole(heading))
+                if (declarations.Length != 0 && IsElsewhere(declarations) && !top.IsOuter)
                 {
-                    heading += $" {code.Text}";
-                    continue;
+                    // The code comes later, or from the Linker.
+                    PSystemBlock declared = blocks.Pop();
+                    top = blocks.Peek();
+                    top.Forward[HeadingName(declared.Heading)] = declared.Heading;
+                    declarations = "";
+                }
+
+                if (declarations.Length != 0)
+                {
+                    if (!code.EndsBlock) { Start(top, line); }
+                    if (!inRecord) { Declare(top, declarations, line); }
                 }
             }
 
-            if (code.StartsBlock && procedure == (OuterSegment + (unit * UnitSegments), 1)) { inOuterBlock = true; }
-            if (line.Depth > 0 || code.StartsBlock)
+            if (code.EndsBlock || code.EndsUnit)
             {
+                PSystemBlock ended = blocks.Pop();
+                if (blocks.TryPeek(out PSystemBlock? outer) && !ended.IsSegment) { Start(outer, line); }
+                if (ended.IsSegment) { Start(ended, line); }
+
+                // A block's last line has no offset of its own, unless it is its first too.
+                if (code.StartsBlock && ended.Number is { } number)
+                {
+                    line = line with { Segment = number.Segment, Procedure = number.Procedure, Offset = 0 };
+                    AddStatement(line);
+                }
+            }
+            else if (inBlock || code.StartsBlock)
+            {
+                Start(top, line);
                 AddStatement(line);
             }
-            else if (!inRecord)
-            {
-                Declare(procedure, declared, code.Text, line);
-            }
 
-            if (code.EndsUnit || (inOuterBlock && code.EndsBlock))
-            {
-                inOuterBlock = false;
-                unit = 0;
-            }
+            _lines.TryAdd(line.Line, line);
         }
 
         SortStatements();
     }
 
-    // Lets a heading go, keeping it for the procedure's code when that is still to come.
-    private static void Forget(
-        ref string? heading,
-        int unit,
-        Dictionary<(int Unit, string Name), string> forward,
-        bool keep)
+    // Where a heading ends, past the semicolon after its parameters and result, or -1 when it goes on.
+    private static int EndOfHeading(string heading)
     {
-        if (keep && heading is not null)
+        int depth = 0;
+        for (int index = 0; index < heading.Length; index++)
         {
-            forward.TryAdd((unit, Heading().Match(heading).Groups["name"].Value.ToUpperInvariant()), heading);
+            if (heading[index] == '(') { depth++; }
+            if (heading[index] == ')') { depth--; }
+            if (heading[index] == ';' && depth <= 0) { return index + 1; }
         }
 
-        heading = null;
+        return -1;
     }
 
-    // Whether a heading has ended, with the semicolon after its parameters and result.
-    private static bool IsWhole(string heading)
-    {
-        int close = heading.LastIndexOf(')');
-        return heading.Count(c => c == '(') <= heading.Count(c => c == ')')
-            && heading.IndexOf(';', Math.Max(close, 0)) >= 0;
-    }
+    /// <summary>
+    ///  Gets the name in a heading.
+    /// </summary>
+    /// <param name="heading">The heading.</param>
+    /// <returns>The name.</returns>
+    internal static string HeadingName(string heading) => Heading().Match(heading).Groups["name"].Value;
 
-    // Names a procedure, and places its parameters.
-    private void Start(
-        (int Segment, int Procedure) procedure,
-        int unit,
-        string heading,
-        Dictionary<(int Unit, string Name), string> forward)
+    private static bool IsElsewhere(string code) =>
+        code.StartsWith("FORWARD", StringComparison.OrdinalIgnoreCase)
+            || code.StartsWith("EXTERNAL", StringComparison.OrdinalIgnoreCase);
+
+    private void Start(PSystemBlock block, PascalListingLine line) => Start(block, (line.Segment, line.Procedure));
+
+    // Gives a block its number, once a line shows it, and with it its name and its parameters.
+    private void Start(PSystemBlock block, (int Segment, int Procedure) procedure)
     {
+        string heading = block.Heading;
         Match match = Heading().Match(heading);
         string name = match.Groups["name"].Value;
-        string kind = match.Groups["kind"].Value.ToUpperInvariant();
-        bool outer = kind is "PROGRAM" or "UNIT";
-        _procedures.TryAdd(procedure, name);
-        if (outer || procedure.Segment % UnitSegments != OuterSegment) { _segments.TryAdd(procedure.Segment, name); }
-        if (outer) { return; }
+        if (block.Number is not null || !_procedures.TryAdd(procedure, name)) { return; }
 
-        // The heading of a procedure declared before has no parameters or result.
+        block.Number = procedure;
+        if (block.IsOuter || block.IsSegment) { _segments.TryAdd(procedure.Segment, name); }
+        if (block.IsOuter) { return; }
+
         string parameters = heading[match.Length..];
-        if (!parameters.Contains(':', StringComparison.Ordinal)
-            && forward.TryGetValue((unit, name.ToUpperInvariant()), out string? first))
-        {
-            parameters = first[Heading().Match(first).Length..];
-        }
-
         int open = parameters.IndexOf('(', StringComparison.Ordinal);
         int close = parameters.LastIndexOf(')');
         List<(string Name, int Size, string Type, bool Reference)> declared =
             open >= 0 && close > open ? Parameters(parameters[(open + 1)..close]) : [];
 
         PlaceStrings(procedure, declared);
-        if (PlaceParameters(procedure, declared) is not { } words || kind != "FUNCTION") { return; }
-
         string result = parameters[(close + 1)..];
         int colon = result.IndexOf(':', StringComparison.Ordinal);
-        if (colon < 0) { return; }
-
-        string type = result[(colon + 1)..].Split(';')[0].Trim();
-        Add(procedure, new(name, words + 1, PSystemSize(type), type) { IsArgument = true });
+        if (PlaceParameters(procedure, declared) is { } words && colon >= 0)
+        {
+            string type = result[(colon + 1)..].Split(';')[0].Trim();
+            Add(procedure, new(name, words + 1, PSystemSize(type), type) { IsArgument = true });
+        }
     }
 
     // Places the parameters past the locals, from the last, and gets how many words they take, or null when one's size
@@ -255,11 +260,15 @@ public sealed partial class PascalListing
     }
 
     // A line of declarations: places a VAR section's variables. One's type can be on a later line than its name.
-    private void Declare((int, int) procedure, PSystemWords words, string code, PascalListingLine line)
+    private void Declare(PSystemBlock block, string code, PascalListingLine line)
     {
+        PSystemWords words = block.Words;
         if (Section().Match(code) is { Success: true } section)
         {
-            words.InVariables = section.Groups["keyword"].Value.Equals("VAR", StringComparison.OrdinalIgnoreCase);
+            string keyword = section.Groups["keyword"].Value.ToUpperInvariant();
+            if (keyword == "INTERFACE") { block.InInterface = true; }
+            if (keyword == "IMPLEMENTATION") { block.InInterface = false; }
+            words.InVariables = keyword == "VAR";
             words.Pending = "";
             code = code[section.Length..];
         }
@@ -269,16 +278,15 @@ public sealed partial class PascalListing
         if (!words.InVariables) { return; }
 
         string pending = $"{words.Pending} {code}".Trim();
-        bool isRecord = pending.Contains("RECORD", StringComparison.OrdinalIgnoreCase);
         if (pending.Length == 0) { return; }
-        if (!pending.EndsWith(';') && !isRecord)
+        if (!pending.EndsWith(';') && !Record().IsMatch(pending))
         {
             words.Pending = pending;
             return;
         }
 
         words.Pending = "";
-        if (words.Next is { } next)
+        if (words.Next is { } next && block.Number is { } procedure)
         {
             words.Next = Locals(
                 procedure,
@@ -302,6 +310,9 @@ public sealed partial class PascalListing
     // The words a type takes, as WordsOf has them but for TI's real numbers, which are eight bytes.
     private static int PSystemSize(string type) =>
         type.Equals("REAL", StringComparison.OrdinalIgnoreCase) ? 4 : WordsOf(type);
+
+    [GeneratedRegex(@"\bRECORD\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Record();
 
     [GeneratedRegex(@"^Pascal Compiler IV\.", RegexOptions.Multiline)]
     private static partial Regex PSystemPage();

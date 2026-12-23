@@ -311,8 +311,8 @@ public static class CpmDisk
     }
 
     /// <summary>
-    ///  Finds the deleted files whose entries are all still there: one for each part of the file, from its first. Of
-    ///  files with the same name, whose parts cannot be told apart, only those of one entry are found.
+    ///  Finds the deleted files whose entries are all still there: one for each part of the file, from its first. Where
+    ///  files with the same name left parts that do not make up one, only files of a single entry are found.
     /// </summary>
     /// <param name="image">The disk image.</param>
     /// <param name="geometry">The disk's geometry.</param>
@@ -326,14 +326,14 @@ public static class CpmDisk
 
         foreach (IGrouping<string, int> entries in named)
         {
+            // One file's parts follow each other, and each but the last is full.
             int[] ordered = [.. entries.OrderBy(Part)];
-            if (ordered.Select(Part).Distinct().Count() == ordered.Length)
-            {
-                // Each but the last is full, or something is missing between them.
-                bool isWhole = Part(ordered[^1]) == ordered.Length - 1
-                    && ordered.SkipLast(1).All(index => IsFull(Entry(image, geometry, index), geometry));
+            bool isOne = ordered.Index().All(part => Part(part.Item) == part.Index)
+                && ordered.SkipLast(1).All(index => IsFull(Entry(image, geometry, index), geometry));
 
-                if (isWhole) { files.Add(ordered); }
+            if (isOne)
+            {
+                files.Add(ordered);
             }
             else
             {
@@ -377,7 +377,7 @@ public static class CpmDisk
     private static bool IsDeleted(ReadOnlySpan<byte> entry)
     {
         string type = Text(entry[9..12]);
-        return entry[0] == Unused && IsFileName(Text(entry[1..9]), 8) && (type.Length == 0 || IsFileName(type, 3));
+        return entry[0] == Unused && entry[15] <= ExtentBytes / RecordSize && IsFileName(Text(entry[1..9]), 8) && (type.Length == 0 || IsFileName(type, 3));
     }
 
     /// <summary>

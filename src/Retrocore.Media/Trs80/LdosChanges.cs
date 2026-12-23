@@ -117,45 +117,50 @@ internal static class LdosChanges
     }
 
     /// <summary>
-    ///  Finds the deleted files whose entries still say where all of them was, whoever has that now.
+    ///  Finds the deleted files, whoever has their granules now.
     /// </summary>
     /// <param name="layout">The disk's layout.</param>
-    /// <returns>The files, and each one's granules.</returns>
-    internal static IReadOnlyList<(LdosFile File, IReadOnlyList<(int Cylinder, int Granule)> Granules)> Deleted(LdosLayout layout)
+    /// <returns>
+    ///  Each file, the granules of its entry as far as they can be followed, and whether those are all that it had.
+    /// </returns>
+    internal static IReadOnlyList<(LdosFile File, IReadOnlyList<(int Cylinder, int Granule)> Granules, bool IsWhole)> Deleted(LdosLayout layout)
     {
         byte[] hit = layout.Read(layout.Directory, 1);
-        List<(LdosFile File, IReadOnlyList<(int Cylinder, int Granule)> Granules)> files = [];
+        List<(LdosFile File, IReadOnlyList<(int Cylinder, int Granule)> Granules, bool IsWhole)> files = [];
         foreach (int position in LdosDisk.Slots(layout))
         {
             byte[] entry = layout.Entry(position);
             LdosFile file = LdosDisk.File(layout, entry, position, hit[position]);
             if (hit[position] != 0
                 || (entry[0] & (LdosDisk.InUse | Extension | System)) != 0
-                || !LdosDisk.IsName(file.Name, file.Extension)
-                || Link(entry) is not null)
+                || !LdosDisk.IsName(file.Name, file.Extension))
             {
                 continue;
             }
 
+            // The entries that a file goes on in were cleared, so one that did is not whole.
+            bool isWhole = Link(entry) is null;
+            HashSet<(int Cylinder, int Granule)> granules = [];
             try
             {
-                List<(int Cylinder, int Granule)> granules = [.. Granules(layout, entry, file.FullName)];
-                if (granules.Count * layout.SectorsPerGranule >= file.Sectors && granules.Distinct().Count() == granules.Count)
+                foreach ((int, int) granule in Granules(layout, entry, file.FullName))
                 {
-                    files.Add((file, granules));
+                    isWhole &= granules.Add(granule);
                 }
             }
             catch (InvalidDataException)
             {
-                // Its extents are not those of a file on this disk.
+                isWhole = false;
             }
+
+            files.Add((file, [.. granules], isWhole && granules.Count * layout.SectorsPerGranule >= file.Sectors));
         }
 
         return files;
     }
 
     /// <summary>
-    ///  Puts a deleted file back, one of <see cref="Deleted"/>'s.
+    ///  Puts a deleted file back, one that <see cref="Deleted"/> gives as whole.
     /// </summary>
     /// <param name="layout">The disk's layout.</param>
     /// <param name="position">The position of its entry.</param>

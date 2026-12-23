@@ -32,6 +32,7 @@ internal sealed class CpmFiles(
     private const int LastUser = 15;
     private const int SystemUser = 31;
     private const int EntryBytes = 32;
+    private const byte Unused = 0xE5;
 
     private static readonly NameRule s_names = NameRule.EightAndThree('.', character => CpmDisk.IsFileName($"{character}", 1), '-', fromLetter: false);
 
@@ -203,27 +204,46 @@ internal sealed class CpmFiles(
     ///   Deleting a file changes only the first byte of each of its entries, its user number.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<DeletedFile> Deleted() =>
-        Problems.Count != 0 ? [] : DeletedFiles.Whole(Map(), CpmDisk.Deleted(records, geometry).Select(entries =>
+    public IReadOnlyList<DeletedFile> Deleted()
+    {
+        if (Problems.Count != 0) { return []; }
+        IReadOnlyList<IReadOnlyList<int>> files = CpmDisk.Deleted(records, geometry);
+        HashSet<int> theirs = [.. files.SelectMany(entries => entries)];
+
+        // An entry that was never used is all the same byte, and names no block.
+        IEnumerable<(DeletedFile? File, IReadOnlyCollection<int> Sectors)> rest = Enumerable.Range(0, geometry.DirectoryEntries)
+            .Where(index => !theirs.Contains(index) && Entry(index) is [Unused, ..] entry && entry.AsSpan().ContainsAnyExcept(Unused))
+            .Select(index => ((DeletedFile?)null, SectorsOf(Blocks(index))));
+
+        return DeletedFiles.Whole(Map(), files.Select(entries => (File(entries), SectorsOf([.. entries.SelectMany(Blocks)]))).Concat(rest));
+    }
+
+    // A deleted file, unless its entries name blocks that the disk has not, or one twice, which are not those it had.
+    private DeletedFile? File(IReadOnlyList<int> entries)
+    {
+        int[] blocks = [.. entries.SelectMany(Blocks)];
+        if (!blocks.All(geometry.HasBlock) || blocks.Distinct().Count() != blocks.Length)
         {
-            byte[][] parts = [.. entries.Select(index => Entry(index))];
-            (int _, string name, string type) = CpmDisk.KeyOf([0, .. parts[0].AsSpan(1)]) ?? default;
-            int[] blocks = [.. parts.SelectMany(part => part[(EntryBytes / 2)..]).Where(block => block != 0).Select(block => (int)block)];
+            return null;
+        }
 
-            // Blocks the disk has not, or one that is there twice, are not those the file had.
-            bool isWhole = blocks.All(geometry.HasBlock) && blocks.Distinct().Count() == blocks.Length;
-            int[] sectors =
-            [
-                .. isWhole
-                    ? blocks.SelectMany(block => Enumerable.Range(geometry.BlockOffset(block) / CpmDisk.RecordSize, geometry.BlockSize / CpmDisk.RecordSize))
-                    : []
-            ];
+        byte[] first = Entry(entries[0]);
+        byte[] last = Entry(entries[^1]);
+        (_, string name, string type) = CpmDisk.KeyOf([0, .. first.AsSpan(1)]) ?? default;
+        string full = CpmDisk.Full(name, type);
+        string? doubt = CpmDisk.IsFull(last, geometry) ? "It may have been longer, as its last entry is full." : null;
+        return new(full, FreeName(full), type, CpmDisk.End(last), Sectors: 0, entries[0], doubt);
+    }
 
-            string? doubt = CpmDisk.IsFull(parts[^1], geometry) ? "It may have been longer, as its last entry is full." : null;
-            string full = CpmDisk.Full(name, type);
-            DeletedFile file = new(full, FreeName(full), type, CpmDisk.End(parts[^1]), sectors.Length, entries[0], doubt);
-            return (file, (IReadOnlyCollection<int>)sectors);
-        }));
+    private int[] Blocks(int entry) => [.. Entry(entry).Skip(EntryBytes / 2).Where(block => block != 0).Select(block => (int)block)];
+
+    // The records of those of some blocks that the disk has.
+    private IReadOnlyCollection<int> SectorsOf(int[] blocks) =>
+    [
+        .. blocks.Distinct().Where(geometry.HasBlock).SelectMany(block => Enumerable.Range(
+            geometry.BlockOffset(block) / CpmDisk.RecordSize,
+            geometry.BlockSize / CpmDisk.RecordSize))
+    ];
 
     /// <inheritdoc/>
     /// <remarks>
@@ -310,7 +330,7 @@ internal sealed class CpmFiles(
         for (int index = 0; index < geometry.DirectoryEntries; index++)
         {
             Span<byte> place = changed.AsSpan(DirectoryStart + (index * EntryBytes), EntryBytes);
-            if (place[0] != 0xE5) { continue; }
+            if (place[0] != Unused) { continue; }
             entry.CopyTo(place);
             return;
         }

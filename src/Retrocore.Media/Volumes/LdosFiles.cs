@@ -199,12 +199,16 @@ internal sealed class LdosFiles(
     ///   room for is not found, as deleting it clears the entries it goes on in.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<DeletedFile> Deleted() =>
-        Problems.Count != 0 ? [] : DeletedFiles.Whole(Map(), LdosChanges.Deleted(disk).Select(found => (
-            new DeletedFile(found.File.FullName, FreeName(found.File.FullName), found.File.Extension, found.File.Length, Sectors: 0, found.File.Position),
+    public IReadOnlyList<DeletedFile> Deleted() => Problems.Count != 0
+        ? []
+        : DeletedFiles.Whole(Map(), LdosChanges.Deleted(disk).Select(found => (
+            found.IsWhole ? File(found.File) : null,
             (IReadOnlyCollection<int>)[.. found.Granules.SelectMany(at => Enumerable.Range(
                 (at.Cylinder * disk.SectorsPerTrack) + (at.Granule * disk.SectorsPerGranule),
                 disk.SectorsPerGranule))])));
+
+    private DeletedFile File(LdosFile file) =>
+        new(file.FullName, FreeName(file.FullName), file.Extension, file.Length, file.Sectors, file.Position);
 
     /// <inheritdoc/>
     public byte[] Recover(DeletedFile file, string? name = null)

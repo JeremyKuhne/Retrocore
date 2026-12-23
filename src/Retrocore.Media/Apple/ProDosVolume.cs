@@ -318,20 +318,20 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
     /// <remarks>
     ///  <para>
     ///   Deleting a file clears the first byte of its entry, which had the kind of storage and the length of its name; its
-    ///   blocks and its length say the first, and the zeros after a name the second. A deleted directory was empty, so none
-    ///   is found.
+    ///   blocks and its length say the first, and the zeros after a name the second, unless ProDOS renamed the file: that
+    ///   leaves the end of a longer name after the new one. A deleted directory was empty, so none is found.
     ///  </para>
     /// </remarks>
     public IReadOnlyList<DeletedFile> Deleted() => Problems.Count != 0
         ? []
-        : DeletedFiles.Whole(Map(), Erased().Select(file => (file.File, (IReadOnlyCollection<int>)file.Blocks)));
+        : DeletedFiles.Whole(Map(), Erased().Select(found => (found.File, (IReadOnlyCollection<int>)found.Blocks)));
 
     /// <inheritdoc/>
     public byte[] Recover(DeletedFile file, string? name = null)
     {
         ProDosVolume work = Copy();
         DeletedFiles.Require(this, file);
-        ProDosDeletedFile erased = Erased().First(erased => erased.File.Place == file.Place);
+        ProDosDeletedFile erased = Erased().First(erased => erased.File?.Place == file.Place);
         string own = file.Path[(file.Path.LastIndexOf('/') + 1)..];
         string next = name ?? file.Name;
         ValidateName(next);
@@ -357,7 +357,7 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
 
     private bool IsTaken(int directory, string name) => Entries(directory, strict: false).Any(entry => MediaFileRules.Same(entry.Name, name));
 
-    // The deleted files whose entries and index blocks still name as many blocks as the entries count.
+    // The deleted files of the directories that read, whoever has their blocks now.
     private IEnumerable<ProDosDeletedFile> Erased()
     {
         HashSet<int> seen = [Root];
@@ -365,7 +365,17 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
         while (directories.TryDequeue(out (int Key, string Path) directory))
         {
             string parent = directory.Path.Length == 0 ? "" : $"{directory.Path}/";
-            foreach ((ProDosEntry entry, string part) in PartsRead(directory.Key))
+            List<(ProDosEntry Entry, string Part)> parts;
+            try
+            {
+                parts = [.. Parts(directory.Key)];
+            }
+            catch (InvalidDataException)
+            {
+                continue;
+            }
+
+            foreach ((ProDosEntry entry, string part) in parts)
             {
                 if (entry.Storage == 13 && seen.Add(entry.Key))
                 {
@@ -374,8 +384,8 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
             }
 
             byte[] header = Block(directory.Key);
-            if (!HasEntries(header)) { continue; }
-            foreach (int block in Followed(directory.Key))
+            if ((header[4] >> 4) != (directory.Key == Root ? 15 : 14)) { continue; }
+            foreach (int block in DirectoryChain(directory.Key))
             {
                 byte[] data = Block(block);
                 for (int index = block == directory.Key ? 1 : 0; index < PerBlock(header); index++)
@@ -403,40 +413,63 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
         int storage = count == 1 ? 1 : bytes <= IndexSize * BlockSize ? 2 : 3;
         List<int> blocks = [key];
         List<int> swapped = [];
+        bool isWhole = storage != 1 || bytes <= BlockSize;
+        bool isSure = true;
         for (int level = storage, from = 0; level > 1; level--)
         {
             int to = blocks.Count;
             for (; from < to; from++)
             {
-                if (Named(blocks[from], out bool isSwapped) is not { } named) { return null; }
+                if (Named(blocks[from], out bool isSwapped, ref isSure) is not { } named)
+                {
+                    isWhole = false;
+                    continue;
+                }
+
                 blocks.AddRange(named);
                 if (isSwapped) { swapped.Add(blocks[from]); }
             }
         }
 
-        return blocks.Count == count && blocks.Distinct().Count() == count
-            ? new(new(parent + name, DeletedFiles.FreeName(this, name, free => IsTaken(directory, free)), TypeName(type), bytes, count, place), directory, storage, blocks, swapped)
+        int[] own = [.. blocks.Distinct()];
+        isWhole &= blocks.Count == count && own.Length == count;
+        const string Unsure = "Its list of blocks can be read in two ways, so its contents may be another file's.";
+        DeletedFile? file = isWhole
+            ? new(parent + name, DeletedFiles.FreeName(this, name, free => IsTaken(directory, free)), TypeName(type), bytes, count, place, isSure ? null : Unsure)
             : null;
+
+        return new(file, directory, storage, own, swapped);
     }
 
     // The blocks an index block names, or null when it is none. ProDOS exchanges the halves of a deleted file's, and SOS and
-    // Retrocore leave them. Where both ways name blocks that are free, a file's mostly follow each other.
-    private List<int>? Named(int block, out bool isSwapped)
+    // Retrocore leave them. Where both ways name blocks of the volume, those that are free are the file's, and where both
+    // are, those that follow each other more closely, which is not sure when they do not nearly touch.
+    private List<int>? Named(int block, out bool isSwapped, ref bool isSure)
     {
+        const int Near = 16;
         byte[] index = Block(block);
-        List<int>? asIs = Free();
+        List<int>? asIs = OnVolume();
         Swap(index);
-        List<int>? exchanged = Free();
-        isSwapped = exchanged is not null && (asIs is null || Spread(exchanged) < Spread(asIs));
-        return isSwapped ? exchanged : asIs;
-
-        List<int>? Free()
+        List<int>? exchanged = OnVolume();
+        isSwapped = asIs is null;
+        if (asIs is null || exchanged is null || asIs.SequenceEqual(exchanged))
         {
-            int[] named = [.. Enumerable.Range(0, IndexSize).Select(at => Point(index, at)).Where(point => point != 0)];
-            return named.All(point => point >= 3 && point < Blocks && !IsBitmap(point) && Available(point)) ? [.. named] : null;
+            return asIs ?? exchanged;
         }
 
-        long Spread(List<int> named) => named.Prepend(block).Zip(named, (before, after) => Math.Abs((long)after - before)).Sum();
+        (bool isFree, bool isExchangedFree) = (asIs.All(Available), exchanged.All(Available));
+        isSwapped = isFree == isExchangedFree ? Steps(exchanged).Sum() < Steps(asIs).Sum() : isExchangedFree;
+        List<int> chosen = isSwapped ? exchanged : asIs;
+        isSure &= isFree != isExchangedFree || Steps(chosen).All(step => step <= Near);
+        return chosen;
+
+        List<int>? OnVolume()
+        {
+            int[] named = [.. Enumerable.Range(0, IndexSize).Select(at => Point(index, at)).Where(point => point != 0)];
+            return named.All(point => point >= 3 && point < Blocks && !IsBitmap(point)) ? [.. named] : null;
+        }
+
+        IEnumerable<long> Steps(List<int> named) => named.Prepend(block).Zip(named, (before, after) => Math.Abs((long)after - before));
     }
 
     private static void Swap(Span<byte> index)

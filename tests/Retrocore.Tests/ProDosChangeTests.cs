@@ -263,6 +263,7 @@ public sealed class ProDosChangeTests
             90 PRINT D$;"DELETE EMPTY"
             100 PRINT D$;"BLOAD SAVED,A$5000"
             110 PRINT D$;"LOCK SAVED"
+            114 PRINT D$;"RENAME LONGER.NAME,LAST"
             115 PRINT D$;"DELETE LAST"
             120 HOME
             130 PRINT D$;"CAT"
@@ -283,7 +284,7 @@ public sealed class ProDosChangeTests
         Next(volume.Write("WORK/DATA", data, new("BIN", 0x4000)));
         Next(volume.Write("WORK/OLD", "OLD\r"u8, new("TXT")));
         Next(volume.Write("WORK/UNWANTED", new byte[3000]));
-        Next(volume.Write("WORK/LAST", (byte[])[.. data, .. data]));
+        Next(volume.Write("WORK/LONGER.NAME", (byte[])[.. data, .. data]));
         byte[] image = volume.Write("WORK/PROGRAM", [0xA9, Value, 0x85, (byte)Marker, 0x60], new("BIN", 0x300));
 
         Apple2Machine machine = new(Apple2Model.IIeEnhanced, SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs));
@@ -317,10 +318,11 @@ public sealed class ProDosChangeTests
             screen.Should().MatchRegex($@"(?m)^{(file.Locked ? @"\*" : " ")}{file.Name} +{file.Type} +{file.Sectors} ");
         }
 
-        // What ProDOS deleted can be recovered, though it exchanges the halves of a deleted file's index block.
+        // What ProDOS deleted can be recovered, though it exchanges the halves of a deleted file's index block. Its RENAME
+        // leaves the end of a longer name after a shorter one, and nothing says any more where that ended.
         IRecoverableVolume recoverable = (IRecoverableVolume)volume;
-        DeletedFile last = recoverable.Deleted().Single(file => file.Path == "WORK/LAST");
-        IDirectoryVolume recovered = Open(recoverable.Recover(last), "ProDOS blocks");
+        DeletedFile last = recoverable.Deleted().Single(file => file.Path == "WORK/LASTER.NAME");
+        IDirectoryVolume recovered = Open(recoverable.Recover(last, "LAST"), "ProDOS blocks");
         recovered.Read("WORK/LAST").Should().Equal([.. data, .. data]);
         int index = left[last.Place + 0x11] | (left[last.Place + 0x12] << 8);
         byte[] exchanged = recoverable.ReadSector(index);

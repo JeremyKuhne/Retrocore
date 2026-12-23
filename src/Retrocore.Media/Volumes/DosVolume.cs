@@ -204,9 +204,10 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
     /// <inheritdoc/>
     public IReadOnlyList<DeletedFile> Deleted() => Problems.Count != 0
         ? []
-        : DeletedFiles.Whole(Map(), Editor().Deleted().Select(file => (
-            new DeletedFile(file.Entry.Name, FreeName(file.Entry.Name), AppleVolumes.Type(file.Entry.Type).Letter, Length: null, file.Sectors.Count, file.Entry.Place),
-            file.Sectors)));
+        : DeletedFiles.Whole(Map(), Editor().Deleted().Select(found => (found.IsWhole ? File(found.Entry) : null, found.Sectors)));
+
+    private DeletedFile File(DosCatalogEntry entry) =>
+        new(entry.Name, FreeName(entry.Name), AppleVolumes.Type(entry.Type).Letter, Length: null, entry.Sectors, entry.Place);
 
     /// <inheritdoc/>
     public byte[] Recover(DeletedFile file, string? name = null)

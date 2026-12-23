@@ -130,13 +130,15 @@ internal sealed class DosDiskEditor
     }
 
     /// <summary>
-    ///  Finds the deleted files whose lists still lead to as many sectors as the catalog counts for them, whoever has those
-    ///  now.
+    ///  Finds the deleted files, whoever has their sectors now.
     /// </summary>
-    /// <returns>Each file, with its first list where it was, and its sectors.</returns>
-    internal IReadOnlyList<(DosCatalogEntry Entry, IReadOnlyCollection<int> Sectors)> Deleted()
+    /// <returns>
+    ///  Each file, with its first list where it was, the sectors that its lists lead to, and whether those are as many as the
+    ///  catalog counts for it.
+    /// </returns>
+    internal IReadOnlyList<(DosCatalogEntry Entry, IReadOnlyCollection<int> Sectors, bool IsWhole)> Deleted()
     {
-        List<(DosCatalogEntry Entry, IReadOnlyCollection<int> Sectors)> files = [];
+        List<(DosCatalogEntry Entry, IReadOnlyCollection<int> Sectors, bool IsWhole)> files = [];
         foreach (int place in Places())
         {
             byte[] entry = Disk.AsSpan(place, DosDiskLayout.EntrySize).ToArray();
@@ -147,17 +149,14 @@ internal sealed class DosDiskEditor
             entry[LastOfName] = Space;
             DosCatalogEntry file = DosDisk.Entry(entry, place);
             HashSet<int> sectors = SectorsOf(file, out bool whole);
-            if (whole && file.Track != 0 && sectors.Count == file.Sectors)
-            {
-                files.Add((file, sectors));
-            }
+            files.Add((file, sectors, whole && file.Track != 0 && sectors.Count == file.Sectors));
         }
 
         return files;
     }
 
     /// <summary>
-    ///  Puts a deleted file back, one of <see cref="Deleted"/>'s.
+    ///  Puts a deleted file back, one that <see cref="Deleted"/> gives as whole.
     /// </summary>
     /// <param name="place">Where its entry is on the disk.</param>
     /// <param name="name">Another name for it, or null for its own.</param>

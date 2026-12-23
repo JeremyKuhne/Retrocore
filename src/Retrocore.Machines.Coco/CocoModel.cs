@@ -50,6 +50,12 @@ public enum CocoModel : byte
     Dragon200,
 
     /// <summary>
+    ///  Eurohard's Dragon 200-E of 1985: a Dragon 200 with a Spanish keyboard, a character ROM with lowercase and
+    ///  accented letters, and version 1.4 of its BASIC, which types and shows them.
+    /// </summary>
+    Dragon200E,
+
+    /// <summary>
     ///  Prológica's CP 400 of 1983, from Brazil: a CoCo 1's design with PAL-M video, 16 or 64 KB of RAM, and Color and
     ///  Extended Color BASIC with Portuguese messages.
     /// </summary>

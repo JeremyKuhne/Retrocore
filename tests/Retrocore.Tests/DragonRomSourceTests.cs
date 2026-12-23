@@ -76,6 +76,17 @@ public sealed class DragonRomSourceTests
     }
 
     /// <summary>
+    ///  The Dragon 200-E's character ROM builds byte-identically.
+    /// </summary>
+    [TestMethod]
+    public void CharactersMatchTheRom()
+    {
+        AssemblyResult result = CocoSdkModules.AssembleDragonCharacters(Source("CharacterGenerator.asm"));
+        result.Diagnostics.Should().BeEmpty();
+        Matches(result.Sections[0].Bytes.Span, origin: 0, "dragon200e/rom26.ic1", "AA3EA353B019F0CE4CA2AE1BAA1E0A9E8B2FE701079958D9D9B7622CD3455697");
+    }
+
+    /// <summary>
     ///  Each model's launch with <c>roms</c> as <c>sdk</c> has the ROMs its own set has.
     /// </summary>
     /// <param name="model">The model.</param>
@@ -86,6 +97,7 @@ public sealed class DragonRomSourceTests
     [DataRow("dragon64", "Dragon 64 BASIC and its 64K mode's", "706D3865234494332AFEBD83EC78E8736B072B5E9FA503F977D5A343218F4347")]
     [DataRow("tano64", "Tano Dragon 64 BASIC and its 64K mode's", "0486C51D3B6F7B6B4BCDDE661D54F076278FD6A4EE92CBF9D1BC791554E16BD7")]
     [DataRow("dragon200", "Dragon 200 BASIC and its 64K mode's", "0486C51D3B6F7B6B4BCDDE661D54F076278FD6A4EE92CBF9D1BC791554E16BD7")]
+    [DataRow("dragon200e", "Dragon 200-E BASIC and its 64K mode's", "790F79FC4347B146E39BEC48038B4EED082B1B04034536BD638F7FD222C14E82")]
     public void EachModelLaunchesOnItsBuild(string model, string name, string basic)
     {
         using CocoDebugTarget target = Launch(model);

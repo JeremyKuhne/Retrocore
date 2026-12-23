@@ -3,14 +3,13 @@
 Dragon Data's Dragon 32 of 1982 and Dragon 64 of 1983 follow the same Motorola reference design as Tandy's Color
 Computer, so Retrocore runs them as a [`CocoMachine`](../src/Retrocore.Machines.Coco/CocoMachine.cs) on boards of
 their own ([`CocoBoard`](../src/Retrocore.Machines.Coco/CocoBoard.cs)). So it does the Dragon 64 that Tano made for
-the United States, and Eurohard's Dragon 200 of 1985. This guide covers what differs from the [Color Computer 1 and
-2](Coco.md#the-coco-1-and-2): the rest, from the SAM and the VDG to the joysticks and sound, is theirs. The Dragon
-200-E is [planned](backlog/CocoCompatibles.md).
+the United States, and Eurohard's Dragon 200 and Spanish 200-E of 1985. This guide covers what differs from the [Color
+Computer 1 and 2](Coco.md#the-coco-1-and-2): the rest, from the SAM and the VDG to the joysticks and sound, is theirs.
 
 ## Starting one
 
-Start Machine and the Desktop list **Dragon 32**, **Dragon 64**, **Tano Dragon 64** and **Dragon 200**. In a launch
-each is `"machine": "dragon"`, with a `model`:
+Start Machine and the Desktop list **Dragon 32**, **Dragon 64**, **Tano Dragon 64**, **Dragon 200** and
+**Dragon 200-E**. In a launch each is `"machine": "dragon"`, with a `model`:
 
 | `model` | Machine | MAME's set |
 | --- | --- | --- |
@@ -18,6 +17,7 @@ each is `"machine": "dragon"`, with a `model`:
 | `dragon32` | Dragon 32 | `dragon32`: `d32.rom`, or `dragon_data_ltd_1-0.ic18` and `dragon_data_ltd_1-1.ic17` |
 | `tano64` | Tano Dragon 64 | `tanodr64`: `tano_1.ic18`, `tano_2.ic17`, or `d64_1.rom` and `d64_2.rom` in older sets |
 | `dragon200` | Dragon 200 | `dragon200`: `ic18.rom`, `ic17.rom` |
+| `dragon200e` | Dragon 200-E | `dragon200e`: `ic18_v1.4e.ic34`, `ic17_v1.4e.ic37`, and the character ROM `rom26.ic1` |
 
 The set comes from `romDirectory`, `RETROCORE_DRAGON_ROMS` or the cache's `dragon-roms/extract`: the files themselves,
 or the set's own folder. Without it the machine runs the [SDK's build](#the-rom-sources) of the same ROMs, and `roms`
@@ -43,7 +43,8 @@ default, once BASIC has started, and debugs as on the Color Computer, into the R
 `basic` runs a `.dragonbasic.bas` file, and the [BASIC thread](../extension/README.md#the-basic-thread) debugs it.
 
 The keys are the Color Computer's: **Escape** for BREAK, **Home** for CLEAR, and **Ctrl+F12** or **Ctrl+Break** for
-RESET.
+RESET. **Ctrl+R** types what BASIC changes between capitals and lowercase with, SHIFT and `0`, or SHIFT and ENTER on the
+200-E.
 
 ## What differs
 
@@ -64,7 +65,7 @@ two 16 KB ROMs at `$8000`: high, as from reset, the BASIC a Dragon 32 has, with 
 BASIC to run at `$C000`.
 
 **The 64K mode.** `EXEC 48000`, or `EXEC` alone after power on, copies the second ROM to RAM at `$C000-$FEFF` and runs
-it there in the SAM's all-RAM map, with a blue cursor, keys that repeat, and 41,241 bytes free. RESET stays in it. A
+it there in the SAM's all-RAM map, with a blue cursor (the 200-E keeps its own), keys that repeat, and 41,241 bytes free. RESET stays in it. A
 cartridge's ROM isn't there in this mode.
 
 **The serial port.** `POKE &H3FF,1` sends `LLIST` and `PRINT #-2` to it in place of the printer port, at 1200 baud,
@@ -79,6 +80,23 @@ interrupts; the board has Synertek's part, and
 the Dragon 200-E's too. The code is the Color Computer's, which takes a clear zero flag from the serial input routine
 as a timeout. The Dragon's routine, `SERIN`, returns the flags it was called with, and in a block's loop that flag is
 clear. With the flag set on the way in, by an instruction patched into empty ROM, the same machine loads a program.
+
+**The Dragon 200-E.** A 4 KB ROM on a small board under the VDG draws its characters, in two sets that PIA 1's PB4 (`GM0`,
+the VDG's INT/EXT line) picks. The first, which BASIC starts with, has lowercase, accented letters, `Ñ`, `¡` and `¿`; the
+second has the VDG's characters, normal and inverse. `CLS` with a number past 8 changes between them. Semigraphics are
+the VDG's, four blocks a character with either set.
+
+The keyboard's matrix is the Dragon's, and BASIC 1.4 reads some keys as others: `Ñ` where `;` was, `;` and `+` where `@`
+was, `@` with SHIFT and CLEAR, `¡` and `¿` with SHIFT and the down and right arrows, `ç` with SHIFT and `0`, and `ü` with
+SHIFT and BREAK. It starts in capitals. In lowercase, an apostrophe puts an accent on the vowel typed after it, and in
+either case two of them type one. An accent before any other key loses that key and those after it, until an apostrophe
+or, in lowercase, a vowel. The 64K mode keeps the accent in another byte, which nothing clears, so from the first
+apostrophe on every key is lost but the apostrophe and, in lowercase, the vowels. That is the ROM's fault, and MAME's
+machine has it too.
+
+Retrocore types them all from the letters themselves, `ñ` or `á`, by a key, a paste or the debug adapter's
+`retro/type`. It waits for a blink of the cursor before an accent, since the 32K mode keeps the accent in a byte that
+the first blink after the cursor moves overwrites. In capitals it types the vowel without the accent.
 
 **The printer.** PIA 0's port B, which strobes the keyboard's columns, carries the character, PIA 1's PA1 strobes it,
 inverted, PB0 is busy and CA1 the acknowledge. `LLIST` and `PRINT #-2` go to the `printer` device: name its file with
@@ -151,11 +169,13 @@ The Dragons' ROMs are SDK sources, maintained by hand and byte-identical to the 
 - [`DragonBasic.asm`](../src/Retrocore.Machines.Coco/Roms/Dragon/DragonBasic.asm) is BASIC. `DRAGON` picks the 32's, the 64's, or the
   200's, which the Tano has too, `RAM64K` the second ROM that the 64K mode runs at `$C000`, and `SPANISH` the
   200-E's version 1.4 of both.
+- [`CharacterGenerator.asm`](../src/Retrocore.Machines.Coco/Roms/Dragon/CharacterGenerator.asm) is the 200-E's
+  character ROM, drawn dot by dot.
 - [`DragonDos.asm`](../src/Retrocore.Machines.Coco/Roms/Dragon/DragonDos.asm) is DragonDOS 1.0. It calls BASIC at the addresses in
   [`DragonBasicEntries.asm`](../src/Retrocore.Machines.Coco/Roms/Dragon/DragonBasicEntries.asm), which every Dragon's ROM
   shares, but for the sign-on message's in the 200-E.
 
-The debugger shows them, the 64K mode's in the RAM it runs from. BASIC shares its RAM and hardware names with the Color
+The debugger shows BASIC's and DragonDOS's, the 64K mode's in the RAM it runs from. BASIC shares its RAM and hardware names with the Color
 Computer's sources, and its labels follow the *Unravelled* books where the code is the Color Computer's. No listing or
 list of names of DragonDOS was found, so most of its labels are our own.
 
@@ -180,16 +200,33 @@ list of names of DragonDOS was found, so most of its labels are our own.
 
 *Inside the Dragon* (Smeed and Sommerville, 1983), the *Dragon 64 Supplement* and Dragon Data's drawings SA2120 and CD
 41505 are the design's sources. No drawing of the Tano was found: its clock is MAME's, and the rest follows from NTSC.
-[the plan](backlog/CocoCompatibles.md#documents-and-dumps) lists them all.
+Nor was one of the 200-E: go4retro traced its character ROM's board from photographs, in [Expanding the MC6847:
+Deciphering the Interface, Part 2](https://www.go4retro.com/2024/11/) (2024), and its BASIC has the keys.
 [`DragonMachineTests`](../tests/Retrocore.Tests/DragonMachineTests.cs) checks the Dragon 32's board without a ROM, and
 BASIC, printing and tapes with one, and [`Dragon64MachineTests`](../tests/Retrocore.Tests/Dragon64MachineTests.cs)
 does the others', with the 64K mode and the serial port;
 [`CocoOracleTests`](../tests/Retrocore.Tests/CocoOracleTests.cs) compares its screens with MAME's; and
 [`DragonDebugTargetTests`](../tests/Retrocore.Tests/DragonDebugTargetTests.cs) covers the launch, and loads a tape and
 starts a cartridge from TOSEC's set.
+[`Dragon200ETests`](../tests/Retrocore.Tests/Dragon200ETests.cs) checks the 200-E's characters against its ROM and types
+its letters.
 [`DragonDiskTests`](../tests/Retrocore.Tests/DragonDiskTests.cs) covers the controllers and their DOSes; the disk that
 DragonDOS formats and saves to is byte for byte the one MAME's writes (`DragonDiskMatchesMame`). MAME 0.289's
 `sdtandy_fdc` ends every SuperDOS disk command in `?NR ERROR`, so SuperDOS is checked only by reading back what it
 writes. [`DragonBasicThreadTests`](../tests/Retrocore.Tests/DragonBasicThreadTests.cs) checks the words against the ROMs'
 tables, typed lines against the tokenizer, and the BASIC thread in the ROM, in the 64K mode and with both DOSes. The controller is from its circuit diagram and the WD279X-02 data sheet, and `.vdk` from the Dragon Archive. Chuckie Egg and Donkey King load from their tapes, and Chuckie Egg's title screen
 and Donkey King's first menu show (2026-12-22, by eye).
+
+## What is open
+
+- The crystal of a Dragon 32: its drawing says 14.32 MHz, and the machine here has the Dragon 64's 14.218 MHz.
+- What a PAL Dragon shows for 256-dot graphics, whose artifact colors depend on NTSC. It shows none here.
+- SuperDOS has no SDK source, and neither has the CD-6809's disk ROM.
+- Two other disk controllers are not built. Delta DOS has the chip's registers at `$FF40-$FF43` and its latch at `$FF44`;
+  Cumana's drawing is in hand, and its ROM has not been looked at.
+- OS-9 for the Dragon 64 has not been tried, and FLEX was not found. The Dragon Professional, a Dragon 64 with drives and
+  an AY-3-8912 that was never sold, the sound and speech cartridges, and an SDK header for Dragon programs are not built.
+- Machines left out: the Dragon 128 (Beta), a prototype with two 6809s and a 6845; the Dragon 64 Plus, Compusense's
+  80-column board for the 64, whose registers no document found describes; Tandy's unsold Deluxe Color Computer; and the
+  Varix VC-50, a Brazilian clone with no ROM dump. The MC-10 and the Alice are another machine: a 6803, with no SAM or
+  PIAs.

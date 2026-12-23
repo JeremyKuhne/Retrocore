@@ -256,9 +256,9 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
   of another kind is refused, and one of 160K, which an Adam's has too.
 - An image with several volumes that read in different formats is converted as the first, or as the one `--volume`
   gives.
-- A disk's lock, a comment in an IMD, Teledisk or 2MG image, DiskCopy's or a VDK's name for a disk, and a WOZ's own title and the
-  like are beside the data, as are bytes after the disk's own in a DMK, ATR or Kaypro image. A note
-  says which of them a format does not keep.
+- A disk's lock, a comment in an IMD, Teledisk or 2MG image, DiskCopy's or a VDK's name for a disk, and a WOZ's own
+  title and the like are beside the data, as are bytes after the disk's own in a DMK, ATR or Kaypro image. A note says
+  which of them a format does not keep.
 - Tapes, and the Altair's, Alto's and Portable Disk Drive's disks, have no other format here.
 
 ## The media window

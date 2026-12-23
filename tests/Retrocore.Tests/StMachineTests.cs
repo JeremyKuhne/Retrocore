@@ -29,7 +29,7 @@ public class StMachineTests
         StMachine machine = Create();
         IMachine generic = machine;
         generic.Id.Should().Be("atarist");
-        generic.Devices.Select(device => device.Id).Should().Equal("disk0", "disk1", "acsi0", "printer", "serial", "midi");
+        generic.Devices.Select(device => device.Id).Should().Equal("disk0", "disk1", "acsi0", "cartridge", "printer", "serial", "midi");
         machine.StepInstruction().Stop.Should().Be(StepStop.ResetCompleted);
         ((IMachineLifecycle)machine).AtResetEntry.Should().BeTrue();
         ulong start = machine.Clock;
@@ -345,5 +345,26 @@ public class StMachineTests
         byte[] start = [0x00, 0x00, 0x80, 0x00, 0x00, 0xFC, 0x00, 0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0x4E, 0x71, 0x60, 0xFC];
         start.CopyTo(rom, 0);
         return new(StModel.St, rom, new byte[StKeyboard.RomSize]);
+    }
+
+    /// <summary>
+    ///  TOS jumps to a diagnostic cartridge's code almost at once, with the address to return to in A6.
+    /// </summary>
+    /// <param name="tos">The ROM.</param>
+    [TestMethod]
+    [DataRow("tos100.bin")]
+    [DataRow("tos104.bin")]
+    [DataRow("tos162.bin")]
+    public void TosStartsADiagnosticCartridge(string tos)
+    {
+        StModel model = tos == "tos162.bin" ? StModel.Ste : StModel.St;
+        StMachine machine = StRoms.LoadMachineOrSkip(tos, StMonitor.Color, model: model);
+
+        // The number TOS looks for, and a branch to itself.
+        machine.Bus.CartridgePort.Insert(new([0xFA, 0x52, 0x23, 0x5F, 0x60, 0xFE]), "test", "ROM");
+        machine.Run(StMachine.ClocksPerSecond / 10);
+        machine.StepInstruction();
+        machine.Processor.Registers.ProgramCounter.Should().Be(0xFA_0004);
+        machine.Bus.Area(machine.Processor.Registers.A6).Should().Be(StMemoryArea.Rom);
     }
 }

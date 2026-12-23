@@ -354,6 +354,24 @@ test("the Atari ST's Help, Undo and function keys are buttons, held long enough 
     }
 });
 
+test("on the Alto, Home and the arrows hold the keyset's keys, and its keyboard's are typed", () => {
+    const { posted, screen, window } = loadPanel();
+    window.dispatch("message", { data: { machine: "alto", rows: [], cycles: 1, running: true } });
+    posted.splice(0);
+    const event = (code: string, key: string): Record<string, unknown> =>
+        ({ code, key, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, getModifierState: () => false, preventDefault() { }, stopPropagation() { } });
+    const keys = ["Home", "ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"];
+    for (const [place, code] of keys.entries()) {
+        screen.dispatch("keydown", event(code, code));
+        screen.dispatch("keydown", event(code, code));
+        assert.deepEqual(posted.splice(0), [{ matrix: { key: String(place), pressed: true } }], "once, for all its repeats");
+        screen.dispatch("keyup", event(code, code));
+        assert.deepEqual(posted.splice(0), [{ matrix: { key: String(place), pressed: false } }]);
+    }
+    screen.dispatch("keydown", event("KeyA", "a"));
+    assert.deepEqual(posted.splice(0), [{ code: 97 }]);
+});
+
 test("on the Alto, the mouse moves in its display's points and its three buttons are the left, middle and right", () => {
     const { posted, screen, window, document, frames, byId } = loadPanel();
     screen.clientWidth = 1212;

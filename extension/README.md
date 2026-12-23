@@ -133,7 +133,8 @@ first (Save writes a pack back to its image); New makes blank packs, for CopyDis
 emulated instructions, shown in octal, and takes the display's mouse, whose left, middle and right buttons are its
 red, yellow and blue. `ethernet` fits its Ethernet board, on a cable with the Altos on this computer (`computer`) or on the
 local network (`network`, UDP port 42424, which ContrAlto also uses) that are set the same, at the address in
-`hostAddress` or a random one. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's
+`hostAddress` or a random one. Home and the arrow keys are its five-key keyset, from the left, which Maze War is played
+with: turn around, turn left, forward, turn right and back. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's
 instructions and microcode, which a project doesn't build, so Start Machine offers no source or binary and no project
 targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`, and without a folder or a whole set in the cache (or with `roms: sdk`) builds the ROM and the GROMs
@@ -212,13 +213,14 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      cartridge port, and on the Dragon a `.dgn` or `.rom` one; on the ColecoVision and Adam, a cartridge in its slot; on the TI-99/4A, a standard, paged or
      Mini Memory board's `.rpk` or a ROM image of up to 8 KB in its cartridge port;
    - on the Atari ST, Mega ST and STE, a GEMDOS program (`.prg`, `.app`, `.tos` or `.ttp`), which TOS starts from a
-     disk built for it;
+     disk built for it, or a cartridge (`.bin`, `.img` or `.rom`) in its port;
    - on the Apple II family, a source file on a fresh DOS 3.3 disk, which boots and
      runs it.
 
    The open editor's file is offered first when the machine can run it. Cartridges are launch inputs here;
-   ROM-only hot-swap without save-back is separate work. Unsupported hardware and volatile cartridge state remain
-   launch-only, except the TI-99/4A Mini Memory's RAM, which `cartridgeRam` keeps.
+   the [cartridge guide](../docs/CartridgeSlots.md) names the machines that also take one while they run.
+   Unsupported hardware and volatile cartridge state remain launch-only, except the TI-99/4A Mini
+   Memory's RAM, which `cartridgeRam` keeps.
 3. **Start, Options… or Save as Launch Configuration.**
    - **Start** boots it with the machine's defaults, as a machine of its own: a quick start, which keeps the cards
      and disks you change, as [Machine and Drives](#machine-and-drives) describes. The **Machines** view lists the
@@ -1478,10 +1480,11 @@ for what is emulated.
 
 ## Debugging on the Atari ST
 
-`"machine": "atarist"` debugs an Atari ST at the 68000's level, on MAME's dumps of TOS and the keyboard's firmware.
-`model` picks the ST, the Mega ST or the STE, `tos` the version of TOS, `ramKilobytes` the memory, `monitor` the color or
-monochrome screen, and `disks` the images in drives A and B. `executable` starts a GEMDOS program from a disk built for
-it, stopping at its first instruction with its symbols' names, with `programFiles` beside it and a `commandLine`.
+`"machine": "atarist"` debugs an Atari ST's 68000, with its keyboard's HD6301 as a second thread, on MAME's
+dumps of TOS and the keyboard's firmware. `model` picks the ST, the Mega ST or the STE, `tos` the version of TOS,
+`ramKilobytes` the memory, `monitor` the color or monochrome screen, `disks` the images in drives A and B, and
+`cartridge` a ROM in the cartridge port. `executable` starts a GEMDOS program from a disk built for it, stopping
+at its first instruction with its symbols' names, with `programFiles` beside it and a `commandLine`.
 Function breakpoints such as `gemdos Fopen` stop at TOS's calls by name. The key bar has Help, Undo, F1 to F10 and
 **Joystick**, which makes the numeric keypad one. See the [Atari ST guide](../docs/AtariST.md).
 
@@ -2026,10 +2029,11 @@ the statement that called it; it shows **BASIC: ready** at the prompt.
 ### BASIC files
 
 `.applesoft.bas`, `.integer.bas`, `.apple1.bas`, `.business.bas`, `.level2.bas`, `.level1.bas`, `.colorbasic.bas`,
-`.dragonbasic.bas`, `.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas`, `.atari.bas`, `.smartbasic.bas` and
-`.tibasic.bas` files are AppleSoft, Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
+`.dragonbasic.bas`, `.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas`, `.atari.bas`, `.smartbasic.bas`,
+`.tibasic.bas` and `.tiextendedbasic.bas` (or `.tixb.bas`) files are AppleSoft, Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
 Kaypros' CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC, SmartBASIC (the Coleco Adam's,
-which a launch loads from the Data Pack in `dataPack1`) and TI BASIC. Business BASIC, MBASIC, SmartBASIC and TI BASIC take a reserved word only
+which a launch loads from the Data Pack in `dataPack1`), TI BASIC and TI Extended BASIC, for
+whose files **Start Machine** also asks for the cartridge's `.rpk`. Business BASIC, MBASIC, SmartBASIC and the TI BASICs take a reserved word only
 between separators, so their highlighting leaves `PRINTER` a name, and Business BASIC's and MBASIC's names count in
 full, dots included (MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended
 Color BASIC; a machine without those ROMs stores the words they add as letters, as a Dragon does DragonDOS's without a disk controller. A plain `.bas` file takes its dialect from a first line such as

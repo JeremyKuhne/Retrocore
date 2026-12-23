@@ -42,7 +42,7 @@
           "include": "#escape"
         },
         {
-          "begin": "(?i:(?<![A-Za-z@\\[\\]\\\\_])(?:(GO\\s+TO|GO\\s+SUB|GOTO|GOSUB|THEN|ELSE)|(RESTORE|BREAK|UNBREAK))(?![A-Za-z0-9@\\[\\]\\\\_$]))(?=\\s*[0-9@])",
+          "begin": "(?i:(?<![A-Za-z@\\[\\]\\\\_])(?:(GO\\s+TO|GO\\s+SUB|GOTO|GOSUB|THEN|ELSE)|(RESTORE|BREAK|UNBREAK))(?![A-Za-z0-9@\\[\\]\\\\_$])(?=\\s*[0-9@]))",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.retrocore-tibasic"

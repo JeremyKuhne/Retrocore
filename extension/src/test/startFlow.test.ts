@@ -9,7 +9,7 @@ import * as path from "node:path";
 import { test } from "node:test";
 import { machineById, machines, settingValue, withSetting } from "../machines";
 import {
-    atariBasicRefusal, basicRomRefusal, describeSetup, isUsable, optionDefault, optionValue, refusal, removesDrives, runChoices, setupConfiguration, setupFromConfiguration, withOption,
+    atariBasicRefusal, basicModule, basicRomRefusal, describeSetup, isUsable, optionDefault, optionValue, refusal, removesDrives, runChoices, setupConfiguration, setupFromConfiguration, withOption,
     type Setup
 } from "../startFlow";
 
@@ -49,7 +49,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     for (const id of ["dragon32", "dragon64", "tano64", "dragon200", "dragon200e"]) {
         assert.deepEqual(kinds(id), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"], id);
     }
-    assert.deepEqual(kinds("atarist"), ["machine", "source", "program", "executable", "disk"]);
+    assert.deepEqual(kinds("atarist"), ["machine", "source", "program", "executable", "cartridge", "disk"]);
     assert.deepEqual(kinds("altair"), ["machine", "source", "program", "disk"], "an Altair disk boots through DBL; a tape needs a bootstrap keyed in first");
     assert.deepEqual(kinds("osi400-6800"), ["machine", "source", "program"], "the Model 400 has only its serial terminal");
     assert.deepEqual(kinds("trs80-model100"), ["machine", "source", "program", "basic", "disk", "tape"], "the Model 100 runs its BASIC files, takes TPDD disks and plays WAV tapes and its .BA, .DO and .CO files as tapes");
@@ -196,6 +196,8 @@ test("each kind of setup becomes the launch options that run it, which package.j
         [{ machineId: "atari800", kind: "basic", path: "a.atari.bas", options: {} }, { machine: "atari800", basic: "a.atari.bas" }],
         [{ machineId: "adam", kind: "basic", path: "a.smartbasic.bas", basicTape: "smartbas.ddp", options: {} },
             { machine: "adam", basic: "a.smartbasic.bas", dataPack1: "smartbas.ddp", disks: undefined }],
+        [{ machineId: "ti99-4a", kind: "basic", path: "a.tixb.bas", basicModule: "xb.rpk", options: {} },
+            { machine: "ti99-4a", basic: "a.tixb.bas", cartridge: "xb.rpk", stopOnEntry: true }],
         [{ machineId: "atari800", kind: "executable", path: "game.xex", options: {} }, { machine: "atari800", executable: "game.xex", stopOnEntry: false }],
         [{ machineId: "atari800", kind: "cartridge", path: "star.rom", options: { basicCartridge: "b" } }, { cartridge: "star.rom", basicCartridge: "none" }],
         [{ machineId: "atari800xl", kind: "executable", path: "a.xex", options: {} },
@@ -232,6 +234,29 @@ test("the Adam's BASIC setup round trips with SmartBASIC's Data Pack", () => {
     const configuration = setupConfiguration(setup);
     assert.equal(configuration.dataPack1, "smartbas.ddp");
     assert.deepEqual(setupFromConfiguration(configuration), setup);
+});
+
+test("a program for TI Extended BASIC asks for its cartridge, and its setup round trips with it", () => {
+    const ti = machine("ti99-4a");
+    assert.equal(basicModule(ti, "a.tixb.bas")?.title, "TI Extended BASIC's cartridge");
+    assert.equal(basicModule(ti, "a.TIEXTENDEDBASIC.bas")?.title, "TI Extended BASIC's cartridge");
+    assert.equal(basicModule(ti, "a.tibasic.bas"), undefined, "TI BASIC is in the console");
+    assert.equal(basicModule(ti, "a.bas"), undefined);
+    assert.equal(basicModule(machine("adam"), "a.tixb.bas"), undefined);
+    assert.match(runChoices(ti).find(choice => choice.kind === "basic")?.detail ?? "", /TI BASIC or TI Extended BASIC/);
+
+    const setup: Setup = { machineId: "ti99-4a", kind: "basic", path: "a.tixb.bas", basicModule: "xb.rpk", options: {} };
+    assert.deepEqual(setupFromConfiguration(setupConfiguration(setup)), setup);
+    const bare: Setup = { machineId: "ti99-4a", kind: "basic", path: "a.tibasic.bas", options: {} };
+    assert.deepEqual(setupFromConfiguration(setupConfiguration(bare)), bare);
+
+    // Its ROM and GROMs in files of their own, as a launch can name them, stay together, a setting changed too.
+    const split = { machine: "ti99-4a", basic: "a.tixb.bas", cartridge: "xb.bin", cartridgeGroms: "xbg.bin" };
+    const kept = setupFromConfiguration(split);
+    assert.equal(kept && setupConfiguration(kept).cartridgeGroms, "xbg.bin");
+    assert.equal(setupFromConfiguration({ ...split, basic: undefined, source: "a.asm" })?.options.cartridgeGroms, undefined,
+        "a source's setup has no cartridge for them");
+    assert.equal(kept && setupConfiguration(withOption(ti, kept, "memoryExpansion", true)).cartridgeGroms, "xbg.bin");
 });
 
 test("the Model 100's disk setup round trips through its scalar TPDD option without becoming a tape", () => {

@@ -92,20 +92,17 @@ public class AltoMemoryTests
 
     /// <summary>
     ///  MEAR reports the most recent reference to true memory while no error has occurred, MESR reads no error, and
-    ///  MECR reads back, set to all ones by booting (section 5.5).
+    ///  MECR, which only takes stores (section 5.5), reads ones.
     /// </summary>
     [TestMethod]
     public void ErrorRegisters()
     {
         AltoMemory memory = new(extended: true);
-        memory.Read(0, AltoMemory.ErrorControl, extended: false).Should().Be(0xFFFF, "booting disables the interrupts");
         memory.StartReference(0x0321);
         memory.Read(0, AltoMemory.ErrorAddress, extended: false).Should().Be(0x0321);
         memory.Read(0, AltoMemory.ErrorStatus, extended: false).Should().Be(0xFFFF, "MESR is low true: no error");
         memory.Write(0, AltoMemory.ErrorControl, extended: false, 0x000E);
-        memory.Read(0, AltoMemory.ErrorControl, extended: false).Should().Be(0x000E);
-        memory.Boot();
-        memory.Read(0, AltoMemory.ErrorControl, extended: false).Should().Be(0xFFFF);
+        memory.Read(0, AltoMemory.ErrorControl, extended: false).Should().Be(0xFFFF, "it has no way to the bus");
     }
 
     /// <summary>

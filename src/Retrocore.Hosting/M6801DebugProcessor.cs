@@ -8,14 +8,14 @@ using Retrocore.Isa;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  One of the Adam's 6801s as a processor of its own beside the Z80: the ADAMnet master's, or the keyboard's, the
-///  printer's, the Data Pack drive's or a disk drive's.
+///  A 6801 or HD6301 that runs its own firmware beside a machine's CPU, as a processor of its own: one of the Adam's,
+///  such as its keyboard's, or the Atari ST's keyboard's.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Every 6801 runs while the machine runs, each clocked in E cycles as the Adam steps, so this view follows its
+///   Every 6801 runs while the machine runs, each clocked in E cycles as the machine steps, so this view follows its
 ///   instructions as they end, for its call stack, whichever processor's view is running. What belongs to the machine
-///   (its clock, displays, devices and input) is the Adam's.
+///   (its clock, displays, devices and input) is the target's.
 ///  </para>
 ///  <para>
 ///   Its memory is the 6801's own address space: the registers at <c>$00-$1F</c>, the internal RAM at
@@ -23,11 +23,11 @@ namespace Retrocore.Hosting;
 ///   writes only the internal RAM.
 ///  </para>
 /// </remarks>
-internal sealed class Adam6801DebugProcessor : DebugProcessorBase, IAreaScopedMemory, IBesideProcessor
+internal sealed class M6801DebugProcessor : DebugProcessorBase, IAreaScopedMemory, IBesideProcessor
 {
     private static readonly DebugRegisters s_registers = new(M6800Isa.Description);
 
-    private readonly AdamDebugTarget _host;
+    private readonly Action _stepMachine;
     private readonly IM6801View _chip;
     private readonly M6800CallStack _calls;
     private M6800Registers _before;
@@ -42,14 +42,22 @@ internal sealed class Adam6801DebugProcessor : DebugProcessorBase, IAreaScopedMe
     /// <summary>
     ///  Creates the view and starts following the 6801's instructions.
     /// </summary>
-    /// <param name="host">The Adam.</param>
+    /// <param name="stepMachine">Runs a cycle of the machine's CPU, and what of the 6801 is due with it.</param>
     /// <param name="chip">The 6801.</param>
     /// <param name="area">The area that names its memory, which its firmware's module names.</param>
     /// <param name="bank">The prefix that names its memory in memory references, such as <c>keyboard</c>.</param>
     /// <param name="threadName">The name its thread shows.</param>
-    internal Adam6801DebugProcessor(AdamDebugTarget host, IM6801View chip, Adam6801Area area, string bank, string threadName)
+    /// <param name="isHD6301">Whether it is an HD6301, whose instructions are more than the 6801's.</param>
+    internal M6801DebugProcessor(
+        Action stepMachine,
+        IM6801View chip,
+        Enum area,
+        string bank,
+        string threadName,
+        bool isHD6301 = false)
     {
-        _host = host;
+        _stepMachine = stepMachine;
+        InstructionSet = isHD6301 ? M6800Isa.HD6301InstructionSet : M6800Isa.M6801InstructionSet;
         _chip = chip;
         Area = area;
         ThreadName = threadName;
@@ -61,7 +69,7 @@ internal sealed class Adam6801DebugProcessor : DebugProcessorBase, IAreaScopedMe
             [(0x0000, 0x10000)],
             PeekByte,
             chip.PokeRam,
-            M6800Isa.M6801InstructionSet,
+            InstructionSet,
             InRam,
             ScopesAreas: true)
         {
@@ -84,10 +92,10 @@ internal sealed class Adam6801DebugProcessor : DebugProcessorBase, IAreaScopedMe
     /// <summary>
     ///  Gets the area that names the 6801's memory.
     /// </summary>
-    internal Adam6801Area Area { get; }
+    internal Enum Area { get; }
 
     /// <summary>
-    ///  Gets the 6801's memory as a bank of the Adam's, which memory references name.
+    ///  Gets the 6801's memory as a bank of the machine's, which memory references name.
     /// </summary>
     internal DebugMemoryBank Bank { get; }
 
@@ -99,8 +107,8 @@ internal sealed class Adam6801DebugProcessor : DebugProcessorBase, IAreaScopedMe
         _interrupted.Clear();
     }
 
-    // After each E cycle: what the instruction running fetched and whether it is an interrupt's sequence, and at its
-    // end what it did to the stack, as M6800Stepper follows a 6800 it steps itself.
+    // After each E cycle that tells something: what the instruction running fetched and whether it is an interrupt's
+    // sequence, and at its end what it did to the stack, as M6800Stepper follows a 6800 it steps itself.
     private void Observe()
     {
         // A reset leaves no calls; following starts again where the reset sequence ends.
@@ -153,10 +161,10 @@ internal sealed class Adam6801DebugProcessor : DebugProcessorBase, IAreaScopedMe
     public override string ThreadName { get; }
 
     /// <inheritdoc/>
-    public override string Cpu => M6800Isa.M6801Name;
+    public override string Cpu => InstructionSet.Name;
 
     /// <inheritdoc/>
-    public override InstructionSet InstructionSet => M6800Isa.M6801InstructionSet;
+    public override InstructionSet InstructionSet { get; }
 
     /// <inheritdoc/>
     public override DebugRegisters Registers => s_registers;
@@ -215,16 +223,16 @@ internal sealed class Adam6801DebugProcessor : DebugProcessorBase, IAreaScopedMe
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   One E cycle of this 6801: the Adam's Z80 cycles until the 6801 has run its next one.
+    ///   One E cycle of this 6801: the machine's CPU's cycles until the 6801 has run its next one.
     ///  </para>
     /// </remarks>
     public override bool StepCycle()
     {
         ulong before = _chip.CycleCount;
 
-        // The 6801s run an E cycle every few Z80 cycles, even in reset; the bound only guards against a machine that
+        // A 6801 runs an E cycle every few of the CPU's, even in reset; the bound only guards against a machine that
         // stops stepping its 6801s.
-        for (int count = 0; count < 64 && _chip.CycleCount == before; count++) { _host.Processor.StepCycle(); }
+        for (int count = 0; count < 64 && _chip.CycleCount == before; count++) { _stepMachine(); }
         return _chip.CycleCount != before && _chip.FetchedOpcode;
     }
 

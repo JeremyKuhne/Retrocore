@@ -92,11 +92,17 @@ public class StBusTests
     {
         StBus bus = StBoard.Create();
         bus.ReadWord(0xFA_0000).Should().Be(0xFFFF);
-        bus.SetCartridge([0xAB, 0xCD, 0xEF, 0x42]);
+        bus.CartridgePort.Insert(new([0xAB, 0xCD, 0xEF, 0x42]), "test", "ROM");
         bus.ReadWord(0xFA_0002).Should().Be(0xEF42);
         bus.ReadWord(0xFA_0004).Should().Be(0xFFFF);
-        Action tooLarge = () => bus.SetCartridge(new byte[StBus.CartridgeSize + 2]);
-        tooLarge.Should().Throw<ArgumentException>();
+        foreach (int size in (int[])[0, 3, StCartridge.MaximumSize + 2])
+        {
+            Action wrong = () => _ = new StCartridge(new byte[size]);
+            wrong.Should().Throw<ArgumentException>();
+        }
+
+        bus.CartridgePort.Eject().Should().BeTrue();
+        bus.ReadWord(0xFA_0002).Should().Be(0xFFFF);
     }
 
     /// <summary>

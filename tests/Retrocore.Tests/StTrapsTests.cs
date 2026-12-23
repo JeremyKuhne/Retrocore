@@ -128,6 +128,31 @@ public sealed class StTrapsTests
     }
 
     /// <summary>
+    ///  A listing names the call of a trap by the number that the instruction before it puts on the stack.
+    /// </summary>
+    /// <param name="code">The code, whose last word is the trap.</param>
+    /// <param name="name">The name, or null for none.</param>
+    [TestMethod]
+    [DataRow("3F3C003D4E41", "Fopen")]
+    [DataRow("2F3C00200000" + "4E41", "Super")]
+    [DataRow("4E7142674E41", "Pterm0")]
+    [DataRow("3F3C00034E4D", "Bconout")]
+    [DataRow("3F3C00054E4E", "Setscreen")]
+    [DataRow("3F3C7FFF4E41", null)]
+    [DataRow("4E714E714E41", null)]
+    [DataRow("303C00C84E42", null)]
+    [DataRow("3F3C003D4E43", null)]
+    public void ListingsNameTheirCalls(string code, string? name)
+    {
+        byte[] bytes = Convert.FromHexString(code);
+        byte[] memory = new byte[0x4000];
+        bytes.CopyTo(memory, 0x100);
+        StTraps.NameAt((uint)(0x100 + bytes.Length - 2), Peek(memory)).Should().Be(name);
+        memory.AsSpan(0, 2).Clear();
+        StTraps.NameAt(0, Peek(memory)).Should().BeNull();
+    }
+
+    /// <summary>
     ///  The calls that take their parameters from the stack are described with them.
     /// </summary>
     /// <param name="id">The set.</param>

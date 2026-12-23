@@ -27,13 +27,15 @@ public sealed class OlderTrs80DiskTests
     [DataRow(40, 18, 2, 17, 2)]
     [DataRow(80, 18, 2, 50, 4)]
     [DataRow(40, 18, 8, 9, 6)]
+    [DataRow(35, 18, 8, 9, 2)]
+    [DataRow(77, 17, 3, 17, 6)]
     public void ChangesReadBack(int cylinders, int sectors, int granules, int directory, int length)
     {
         IEditableVolume volume = Open(Make(cylinders, sectors, granules, directory, length));
         volume.FileSystem.Should().Be("TRSDOS 2 or NEWDOS/80");
         volume.Name.Should().Be("OLDER");
-        int lumps = cylinders * sectors / (granules * 5);
-        volume.Space.Should().Be(new VolumeSpace((lumps * granules) - length - 1, lumps * granules, 5 * 256, "granules"));
+        int total = cylinders * sectors / 5;
+        volume.Space.Should().Be(new VolumeSpace(total - length - 1, total, 5 * 256, "granules"));
         VolumeCheck.Check(volume).Should().BeEmpty();
         Dictionary<string, byte[]> files = [];
         Random random = new(5);
@@ -88,6 +90,15 @@ public sealed class OlderTrs80DiskTests
         layout.Entry(changed.Position)[1].Should().Be(0xE0);
         LdosDisk.Granules(layout, changed).Should().HaveCount(3);
 
+        // A disk with dates there is another system's, and is only read.
+        FloppyDisk dated = DmkFormat.Read(DmkFormat.Write(disk));
+        entry = layout.Entry(changed.Position);
+        (entry[1], entry[2]) = (0x01, 0x51);
+        LdosLayout.OfOlder(dated)?.WriteEntry(changed.Position, entry);
+        IMediaVolume other = MediaRecognizer.Read(DmkFormat.Write(dated), ".dmk")[0].Volumes[0];
+        other.FileSystem.Should().Be("TRS-80 DOS");
+        other.Should().NotBeAssignableTo<IEditableVolume>();
+
         byte[] hit = layout.Read(17, 1);
         hit[1] = 0x2C;
         layout.Write(17, 1, hit);
@@ -109,12 +120,14 @@ public sealed class OlderTrs80DiskTests
         boot[2] = (byte)directory;
         Put(0, boot);
         int start = directory * granules * 5;
-        int lumps = cylinders * sectors / (granules * 5);
+        int total = cylinders * sectors / 5;
+        int lumps = total / granules;
         byte none = (byte)(0xFF << granules);
         byte[] table = new byte[256];
         table.AsSpan(0, 0xC0).Fill(0xFF);
         table.AsSpan(0, lumps).Fill(none);
         if (lumps <= 0x60) { table.AsSpan(0x60, lumps).Fill(none); }
+        if (total % granules != 0) { table[lumps] = (byte)(0xFF << (total % granules)); }
         table[0] |= 1;
         for (int granule = 0; granule < length; granule++)
         {

@@ -445,7 +445,7 @@ internal static class LdosChanges
             (int Cylinder, int Granule) at = (entry[22 + (pair * 2)], place >> 5);
             for (int run = 0; run <= (place & 0x1F); run++)
             {
-                if (at.Cylinder >= layout.Cylinders || at.Granule >= layout.GranulesPerCylinder)
+                if (!layout.Exists(at.Cylinder, at.Granule))
                 {
                     throw new InvalidDataException($"{file}'s extents go past the disk's end.");
                 }

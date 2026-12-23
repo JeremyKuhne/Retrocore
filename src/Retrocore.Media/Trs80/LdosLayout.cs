@@ -32,6 +32,7 @@ internal sealed class LdosLayout
         GranulesPerCylinder = granulesPerCylinder;
         SectorsPerGranule = sectorsPerTrack / granulesPerCylinder;
         Cylinders = cylinders;
+        Sectors = cylinders * sectorsPerTrack;
         HasTimes = (configuration & 0x08) != 0;
         IsData = (configuration & 0x80) != 0;
         TrackSectors = sectorsPerTrack;
@@ -49,8 +50,9 @@ internal sealed class LdosLayout
         TrackSectors = trackSectors;
         IsOlder = true;
 
-        // The table has room for 192 lumps.
-        Cylinders = Math.Min(disk.Cylinders * trackSectors / SectorsPerTrack, 192);
+        // The table has room for 192 lumps, of which the last may have only some of its granules.
+        Sectors = Math.Min(disk.Cylinders * trackSectors / OlderGranule * OlderGranule, 192 * SectorsPerTrack);
+        Cylinders = (Sectors + SectorsPerTrack - 1) / SectorsPerTrack;
 
         // Past TRSDOS's eight, a NEWDOS/80 directory has as many more as the hash table's 32nd byte says.
         int more = Read(Directory, 1)[0x1F];
@@ -84,7 +86,8 @@ internal sealed class LdosLayout
     internal int TrackSectors { get; }
 
     /// <summary>
-    ///  Gets the granules on a cylinder, which the GAT's byte <c>$CD</c> gives.
+    ///  Gets the granules on a cylinder, which the GAT's byte <c>$CD</c> gives. On an older disk it is the number that
+    ///  puts the directory where the boot sector says.
     /// </summary>
     internal int GranulesPerCylinder { get; }
 
@@ -94,9 +97,16 @@ internal sealed class LdosLayout
     internal int SectorsPerGranule { get; }
 
     /// <summary>
-    ///  Gets the cylinders the disk has, as the GAT gives them, no more than its image has.
+    ///  Gets the cylinders the disk has, as the GAT gives them, no more than its image has; on an older disk, whose GAT
+    ///  does not say, those that its image has. The last of those can have only some of its granules
+    ///  (<see cref="Exists"/>).
     /// </summary>
     internal int Cylinders { get; }
+
+    /// <summary>
+    ///  Gets the sectors on the disk's cylinders.
+    /// </summary>
+    internal int Sectors { get; }
 
     /// <summary>
     ///  Gets whether an entry has the time and year of its file's date where others have the user's password, as the GAT's
@@ -106,7 +116,7 @@ internal sealed class LdosLayout
 
     /// <summary>
     ///  Gets whether the disk is a data disk, whose directory keeps places only for <c>BOOT/SYS</c> and <c>DIR/SYS</c>,
-    ///  as the GAT's byte <c>$CD</c> says.
+    ///  as the GAT's byte <c>$CD</c> says, or on an older disk an entry for <c>SYS0/SYS</c> that is not there.
     /// </summary>
     internal bool IsData { get; }
 
@@ -170,8 +180,9 @@ internal sealed class LdosLayout
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <returns>
-    ///  Its layout, or null when it is not one: it has two sides, tracks of several lengths, or no directory with
-    ///  <c>BOOT/SYS</c> and <c>DIR/SYS</c> where the boot sector says, in lumps of any size.
+    ///  Its layout, or null when it is not one: it has two sides, a first track of another length than the second, or no
+    ///  directory with <c>BOOT/SYS</c> and <c>DIR/SYS</c> where the boot sector says, in lumps of any size; or its
+    ///  entries have more in their second and third bytes than NEWDOS/80's three flags, such as LDOS's dates.
     /// </returns>
     internal static LdosLayout? OfOlder(FloppyDisk disk)
     {
@@ -185,7 +196,8 @@ internal sealed class LdosLayout
             return null;
         }
 
-        // NEWDOS/80 can also keep a first track of another density, which its files and lumps leave out.
+        // NEWDOS/80 can also keep a first track of another density, which its files and lumps leave out. Such a disk is
+        // not read.
         int sectors = disk.Track(0, 0).Count;
         if (sectors != disk.Track(1, 0).Count) { return null; }
         for (int granules = 2; granules <= 8; granules++)
@@ -198,7 +210,8 @@ internal sealed class LdosLayout
                 if (layout.Directory < layout.Cylinders
                     && files.Take(2).Select(file => file.FullName).SequenceEqual(["BOOT/SYS", "DIR/SYS"])
                     && files.Count(file => file.HashFits) * 2 >= files.Count
-                    && (table[layout.Directory] & 3) == 3)
+                    && (table[layout.Directory] & 3) == 3
+                    && files.All(file => layout.Entry(file.Position) is [_, byte flags, 0, ..] && (flags & 0x1F) == 0))
                 {
                     return layout;
                 }
@@ -230,18 +243,31 @@ internal sealed class LdosLayout
     {
         for (int cylinder = 0; cylinder < Cylinders; cylinder++)
         {
-            if ((cylinder == Directory && !IsOlder) || !Whole(cylinder)) { continue; }
+            if (!IsOlder && (cylinder == Directory || !Whole(cylinder, 0, SectorsPerTrack)))
+            {
+                continue;
+            }
+
             for (int granule = 0; granule < GranulesPerCylinder; granule++)
             {
                 // An older disk's directory can take a part of its cylinder, or more than one.
                 int past = ((cylinder - Directory) * SectorsPerTrack) + (granule * SectorsPerGranule);
-                if (!IsOlder || past < 0 || past >= DirectoryLength)
+                if (!IsOlder || ((past < 0 || past >= DirectoryLength) && Whole(cylinder, granule * SectorsPerGranule, SectorsPerGranule)))
                 {
                     yield return (cylinder, granule);
                 }
             }
         }
     }
+
+    /// <summary>
+    ///  Gets whether a granule is one of the disk's.
+    /// </summary>
+    /// <param name="cylinder">The granule's cylinder.</param>
+    /// <param name="granule">Its number on the cylinder.</param>
+    /// <returns>Whether it is.</returns>
+    internal bool Exists(int cylinder, int granule) =>
+        granule < GranulesPerCylinder && (cylinder * SectorsPerTrack) + (granule * SectorsPerGranule) < Sectors;
 
     /// <summary>
     ///  Gets whether a granule has a sector whose checksum is bad.
@@ -316,6 +342,7 @@ internal sealed class LdosLayout
             : _disk.Track(track, 0).FirstOrDefault(found => found.Sector == number && found.Data.Length == LdosDisk.SectorSize);
     }
 
-    // Whether the disk has all of a cylinder's sectors.
-    private bool Whole(int cylinder) => Enumerable.Range(0, SectorsPerTrack).All(sector => Found(cylinder, sector) is not null);
+    // Whether the disk has some of a cylinder's sectors that follow each other.
+    private bool Whole(int cylinder, int first, int count) =>
+        Enumerable.Range(first, count).All(sector => Found(cylinder, sector) is not null);
 }

@@ -91,7 +91,8 @@ They change the files of these systems, and take `--volume` as `ls` does:
 | --- | --- |
 | Apple DOS 3.3 and 3.2, Apple Pascal, SoftCard CP/M | DSK, DO, PO, 2MG, WOZ; D13 for DOS 3.2 |
 | ProDOS, SOS | DSK, DO, PO, 2MG, WOZ, HDV, DiskCopy 4.2 |
-| LDOS 5, TRSDOS 6 and LS-DOS 6, single-sided | DMK, JV1, JV3, IMD |
+| LDOS 5, TRSDOS 6 and LS-DOS 6, and the Model I's TRSDOS 2 and NEWDOS/80, single-sided | DMK, JV1, JV3, IMD |
+| TRSDOS 1.3 of the Model III | DMK, JV3, IMD |
 | Color Computer Disk BASIC (RS-DOS) | JVC (`.dsk`), VDK, DMK, IMD |
 | Altair (8-inch) CP/M | Raw sectors |
 | Kaypro II and 4 CP/M | Raw sectors, DMK, IMD |
@@ -124,9 +125,10 @@ as it is. On a TRS-80 or RS-DOS disk a sector with a bad checksum is not given t
   `$1A` after its end. A locked file is a read-only one. A user's file over 15, such as the SoftCard III's system, is
   not changed. A SoftCard disk with no more than eight directory entries reads in either sector order, so its extension
   must be right: `.po` for ProDOS's order, `.dsk` or `.do` for DOS's.
-- On an LDOS, TRSDOS 6 or LS-DOS disk a name is `NAME/EXT`, or `NAME.EXT` for it. A locked file is one that needs a
+- On a disk of the TRS-80's systems a name is `NAME/EXT`, or `NAME.EXT` for it. A locked file is one that needs a
   password to be deleted. `unlock` takes its passwords away; `lock` is left to the systems' own `ATTRIB`. The system's
-  own `SYS` files are not changed. A file that is written has no date, as the systems' dates end before today's.
+  own files are not changed. A new file has no date, as the systems' dates end before today's, and one that is replaced
+  keeps its date only on TRSDOS 1.3, which has the month that a file was made. TRSDOS 2 and NEWDOS/80 have no dates.
 - On an RS-DOS disk `--type` is `BASIC`, `data`, `machine` or `text`, with ` ASCII` after it for a file of text. Without
   it a new file has the type of its extension, `.BAS`, `.BIN`, `.TXT` or `.ASM`, or else is `data`, and is ASCII when
   all of it is text, except for `.BIN`. There are no locks, and no address but in a machine-language file's own
@@ -140,7 +142,7 @@ as it is. On a TRS-80 or RS-DOS disk a sector with a bad checksum is not given t
   number of entries, 112 on a floppy disk. A volume whose two file allocation tables differ, or that
   has sectors the disk lacks, is not changed.
 - A disk whose catalog is damaged is not changed. A change that would write over a sector with a bad checksum on an
-  LDOS, TRSDOS 6, LS-DOS or RS-DOS disk is refused too. On ProDOS and SOS a damaged file or subdirectory stops every
+  TRS-80 or RS-DOS disk is refused too. On ProDOS and SOS a damaged file or subdirectory stops every
   change, since what is free is then not known, but renaming and locking the others. Except on CP/M, whose directory
   alone says what is free, a sector that a file uses is never given to another, though the disk says that it is free.
 
@@ -443,13 +445,14 @@ change to undo and is not saved until you save it. There are three:
 
 - **Give a file its own copy** of the sectors that it shares. Both files then read as they did, but the shared part can
   belong to only one of them, so look at both. An Apple Pascal disk whose files overlap is not repaired.
-- **Mark what files have as in use**, on DOS, ProDOS, SOS, LDOS, TRSDOS 6 and LS-DOS, so that no new file is written
-  over them.
+- **Mark what files have as in use**, on DOS, ProDOS, SOS and the TRS-80's systems, so that no new file is written over
+  them.
 - **Mark what no file has as free**, on those and RS-DOS. It is not offered while anything else is wrong, or while a
   DOS, ProDOS or SOS file's sectors are not just as many as the directory counts for it, as what a file lost can be
   there. For the same reason, look at the files that another repair was for before you mark anything free. Some
   programs keep data on a disk without a file, so a disk that never lost anything can show this too: leave such a disk
-  as it is. A place that an LDOS disk was formatted without is not counted.
+  as it is. A place that an LDOS disk was formatted without is not counted, nor is anything on a TRSDOS 1.3 disk that
+  starts the machine, whose system is in no file.
 
 ```text
 > retrocore media check work.dsk
@@ -472,16 +475,16 @@ What deleting leaves differs, so this works on:
 - **DOS 3.3 and 3.2.** The last character of a 30-character name is lost, as DOS keeps the file's place there.
 - **ProDOS and SOS**, but for directories, which were empty when they were deleted. A file that ProDOS gave a shorter
   name before it was deleted can come back with the end of the longer one after it.
-- **LDOS, TRSDOS 6 and LS-DOS**, but for a file in more than four pieces.
+- **LDOS, TRSDOS 6, LS-DOS, TRSDOS 2 and NEWDOS/80**, but for a file in more than four pieces.
 - **CP/M.** The file comes back as user 0's, as CP/M does not keep whose it was. Of deleted files with the same name,
   only those of one directory entry are listed, unless what is left makes up just one file.
 
 Other systems' disks are not searched, and some have nothing left to go by: Disk BASIC on a Color Computer clears the
-list of a deleted file's granules, and Apple Pascal closes up its directory. An empty file is not listed. A file can
-also have a doubt, which is shown with it: another deleted file had some of the same sectors, so one was written over
-the other; a CP/M file may have gone on past what is left, or its entries may be from two files with its name; or a
-file's list of blocks on a large ProDOS volume can be read in two ways, as ProDOS exchanges the halves of a deleted
-file's list and SOS does not. Look at such a file before you rely on it.
+list of a deleted file's granules, TRSDOS 1.3 clears its whole entry, and Apple Pascal closes up its directory. An empty
+file is not listed. A file can also have a doubt, which is shown with it: another deleted file had some of the same
+sectors, so one was written over the other; a CP/M file may have gone on past what is left, or its entries may be from
+two files with its name; or a file's list of blocks on a large ProDOS volume can be read in two ways, as ProDOS
+exchanges the halves of a deleted file's list and SOS does not. Look at such a file before you rely on it.
 
 ```text
 > retrocore media deleted silentype.dsk
@@ -526,7 +529,8 @@ only first   NOTES  T, 600 bytes.
 | DOS 3.3 and 3.2 | DSK, DO, PO, WOZ, 2MG, D13 |
 | ProDOS and SOS, with directories | DSK, DO, PO, WOZ, 2MG, DiskCopy 4.2, HDV and other block images |
 | Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG |
-| LDOS 5, TRSDOS 6 and LS-DOS 6, single-sided | JV1, JV3, DMK, IMD, Teledisk, A2R |
+| LDOS 5, TRSDOS 6 and LS-DOS 6, and the Model I's TRSDOS 2 and NEWDOS/80, single-sided | JV1, JV3, DMK, IMD, Teledisk, A2R |
+| TRSDOS 1.3 of the Model III | JV3, DMK, IMD, Teledisk, A2R |
 | RS-DOS, 35 tracks | JVC (DSK), VDK, DMK, IMD, Teledisk, A2R |
 | Commodore DOS 2 (1541, 4040) | D64, G64 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, A2R |
@@ -540,8 +544,10 @@ only first   NOTES  T, 600 bytes.
 | [Tapes](#tapes) of the Color Computer | CAS, WAV |
 | [Tapes](#tapes) of the Model 100 and 102 | WAV |
 
-A disk of another system whose directory has LDOS's form, such as NEWDOS/80's, lists as `TRS-80 DOS`, without its free
-space.
+The Model I's TRSDOS 2 and NEWDOS/80 have one form of disk, so theirs list as `TRSDOS 2 or NEWDOS/80`, whatever tracks,
+sectors and granules NEWDOS/80's `PDRIVE` gave them. Those with two sides, with sectors numbered from 1, or whose first
+track has another density than the rest do not read. A disk of another system whose directory has LDOS's form lists as
+`TRS-80 DOS`, without its free space, and is only read.
 
 An image is recognized by its contents, and `info` shows every way it reads. The extension only orders those ways, but
 for Acorn images: `.dsd` says that one has two sides, and a damaged or odd-sized one reads only as `.ssd` or `.dsd`. An
@@ -607,7 +613,7 @@ systems:
 | SOS | ASCII | Business BASIC, AppleSoft or Integer BASIC |
 | Apple Pascal | The Editor's pages, in a `.TEXT` file | Text |
 | RS-DOS | ASCII | Color BASIC |
-| LDOS 5 | ASCII | Level II and Disk BASIC |
+| LDOS 5, TRSDOS 1.3 and 2, NEWDOS/80 | ASCII | Level II and Disk BASIC |
 | TRSDOS 6, LS-DOS 6 | ASCII | Text, which its BASIC loads |
 | CP/M | ASCII, `$1A` after its end | MBASIC |
 | Xerox Alto | ASCII | Text |

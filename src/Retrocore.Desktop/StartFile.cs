@@ -207,6 +207,7 @@ internal static class StartFile
             _ when system.StartsWith("CP/M (TRS-80 Model 4", StringComparison.Ordinal) => "trs80-model4",
             _ when system.StartsWith("TRSDOS 6", StringComparison.Ordinal) || system.StartsWith("LS-DOS", StringComparison.Ordinal) => "trs80-model4",
             _ when system.StartsWith("LDOS", StringComparison.Ordinal) => "trs80-model3",
+            "TRSDOS 1.3" => "trs80-model3",
             "TRSDOS 2 or NEWDOS/80" => "trs80-model1-level2",
             _ => (extension, image.Length) switch
             {

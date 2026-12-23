@@ -30,19 +30,16 @@ internal sealed class LdosFiles(
     // Where the GAT says which granules are locked out, and the cylinders it says that of.
     private const int LockedOut = 0x60;
 
-    private static readonly NameRule s_names = NameRule.EightAndThree('/', char.IsAsciiLetterOrDigit, inPlace: null, fromLetter: true);
+    /// <summary>
+    ///  The names that a TRS-80's systems take.
+    /// </summary>
+    internal static readonly NameRule TrsNames = NameRule.EightAndThree('/', char.IsAsciiLetterOrDigit, inPlace: null, fromLetter: true);
 
     /// <inheritdoc/>
     public override byte[] Write(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
     {
         ArgumentNullException.ThrowIfNull(path);
-        options ??= new();
-        if (options.Type is not null || options.Address is not null || options.ExecutionAddress is not null)
-        {
-            throw new ArgumentException("A TRS-80 file has no type but its extension, and no address outside its contents.", nameof(options));
-        }
-
-        if (options.Locked) { throw NoPassword(); }
+        CheckOptions(options);
         int index = Files.Find(path);
         MediaFileRules.Exists(index < 0 ? null : Files.List()[index], overwrite);
         byte[] data = contents.ToArray();
@@ -56,8 +53,23 @@ internal sealed class LdosFiles(
         return Changed(layout => LdosChanges.Add(layout, name, extension, data));
     }
 
+    /// <summary>
+    ///  Refuses options that a TRS-80 file has no place for.
+    /// </summary>
+    /// <param name="options">The options, or null for none.</param>
+    internal static void CheckOptions(MediaFileOptions? options)
+    {
+        if (options is null) { return; }
+        if (options.Type is not null || options.Address is not null || options.ExecutionAddress is not null)
+        {
+            throw new ArgumentException("A TRS-80 file has no type but its extension, and no address outside its contents.", nameof(options));
+        }
+
+        if (options.Locked) { throw NoPassword(); }
+    }
+
     /// <inheritdoc/>
-    protected override NameRule Names => s_names;
+    protected override NameRule Names => TrsNames;
 
     /// <inheritdoc/>
     protected override void CheckName(string name) => _ = Parse(name);
@@ -93,7 +105,7 @@ internal sealed class LdosFiles(
     }
 
     /// <inheritdoc/>
-    protected override (int Count, int Size) Shape => (disk.Cylinders * disk.SectorsPerTrack, LdosDisk.SectorSize);
+    protected override (int Count, int Size) Shape => (disk.Sectors, LdosDisk.SectorSize);
 
     /// <inheritdoc/>
     protected override byte[] Sector(int index) => disk.Read(index / disk.SectorsPerTrack, index % disk.SectorsPerTrack);
@@ -220,7 +232,11 @@ internal sealed class LdosFiles(
         return Changed(layout => LdosChanges.Recover(layout, file.Place, next, extension));
     }
 
-    private static NotSupportedException NoPassword() =>
+    /// <summary>
+    ///  Gets the refusal to lock a file.
+    /// </summary>
+    /// <returns>The exception.</returns>
+    internal static NotSupportedException NoPassword() =>
         new("A TRS-80 file is locked by a password, which Retrocore does not set; the systems' ATTRIB does.");
 
     /// <summary>
@@ -241,9 +257,18 @@ internal sealed class LdosFiles(
         }
     }
 
-    private LdosFile Own(int index) => LdosChanges.IsSystem(entries[index])
-        ? throw new IOException($"'{Files.List()[index].Path}' is one of the system's files, so it is not changed.")
-        : entries[index];
+    private LdosFile Own(int index) => Own(Files.List()[index], entries[index]);
+
+    /// <summary>
+    ///  Refuses to change one of the system's files.
+    /// </summary>
+    /// <param name="listed">The file as it is listed.</param>
+    /// <param name="file">The file as the directory has it.</param>
+    /// <returns>The file.</returns>
+    /// <exception cref="IOException">The file is the system's.</exception>
+    internal static LdosFile Own(MediaFile listed, LdosFile file) => LdosChanges.IsSystem(file)
+        ? throw new IOException($"'{listed.Path}' is one of the system's files, so it is not changed.")
+        : file;
 
     private LdosFile Unlocked(string path)
     {
@@ -265,7 +290,13 @@ internal sealed class LdosFiles(
         }
     }
 
-    private static (string Name, string Extension) Parse(string path)
+    /// <summary>
+    ///  Gets a TRS-80 file's name and extension from a path.
+    /// </summary>
+    /// <param name="path">The path, in any case, with a slash or a dot before the extension.</param>
+    /// <returns>The name, and the extension or an empty string.</returns>
+    /// <exception cref="ArgumentException">The path is not one.</exception>
+    internal static (string Name, string Extension) Parse(string path)
     {
         string full = path.ToUpperInvariant();
         int mark = full.AsSpan().IndexOfAny('/', '.');

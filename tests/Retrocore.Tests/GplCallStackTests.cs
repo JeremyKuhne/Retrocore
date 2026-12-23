@@ -21,6 +21,8 @@ public sealed class GplCallStackTests
     private const byte Continue = 0x10;
     private const byte BranchOnSet = 0x60;
     private const byte Store8 = 0xBC;
+    private const byte SwitchGrom = 0xF8;
+    private const byte ReturnGrom = 0x13;
     private const int Empty = 0x837E;
 
     private readonly byte[] _memory = new byte[0x10000];
@@ -112,6 +114,23 @@ public sealed class GplCallStackTests
         ulong identity = _calls.Innermost ?? 0;
         _calls.Watch(identity);
         _calls.Complete(At(0x4050, Empty + 2), At(0x2002, Empty), Continue);
+        _calls.Ending(identity).Should().Be(FrameEnding.Returned);
+    }
+
+    /// <summary>
+    ///  SWGR stores the address after it and the set of GROMs it leaves, which RTGR takes off together.
+    /// </summary>
+    [TestMethod]
+    public void SwitchingGromsIsACall()
+    {
+        Store(Empty + 2, 0x6004);
+        Store(Empty + 4, 0x9800);
+        _calls.Complete(At(0x6000, Empty), At(0x7000, Empty + 4), SwitchGrom);
+        _calls.Depth().Should().Be(1);
+        _calls.ReturnTarget().Should().Be((0x6004u, Empty));
+        ulong identity = _calls.Innermost ?? 0;
+        _calls.Watch(identity);
+        _calls.Complete(At(0x7000, Empty + 4), At(0x6004, Empty), ReturnGrom);
         _calls.Ending(identity).Should().Be(FrameEnding.Returned);
     }
 

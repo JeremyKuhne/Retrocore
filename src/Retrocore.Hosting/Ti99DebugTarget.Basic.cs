@@ -265,6 +265,7 @@ internal sealed partial class Ti99DebugTarget
         registers.ProgramCounter = _gplGoTo;
         _machine.Console.Processor.Registers = registers;
         Stepper.Calls.Reset();
+        Gpl?.Forget();
     }
 
     /// <inheritdoc/>

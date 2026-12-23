@@ -14,7 +14,8 @@ namespace Retrocore.Hosting;
 ///   (GPL Programmer's Guide §4.2). <c>FETCH</c> steps the address past the byte it reads, so the return address is
 ///   read from the stack when it is asked for. <c>PARSE</c> has the console ROM evaluate an expression, whose parts
 ///   may be GPL's to evaluate; it stores its operand's address with the first bit set, and the console ROM goes back
-///   to the instruction after it once the expression ends, at a <c>CONT</c> or <c>RTNB</c>.
+///   to the instruction after it once the expression ends, at a <c>CONT</c> or <c>RTNB</c>. <c>SWGR</c> is a call to
+///   another set of GROMs, whose <c>RTGR</c> takes the set off the stack and goes back.
 ///  </para>
 ///  <para>
 ///   The stack is looked at where the interpreter fetches an instruction, so what the console ROM puts there and takes
@@ -39,9 +40,11 @@ internal sealed class GplCallStack : IDebugCallStack
     private const byte ReturnWithConditionOpcode = 0x01;
     private const byte ParseOpcode = 0x0E;
 
-    // The first opcode with operands, which changes the stack pointer as a byte in memory; those below it change it as
-    // the console ROM does.
+    // The first opcode of formats 1 and 6 (§3.2), which change the stack pointer as any byte in memory. Those below are
+    // taken to change it as the console ROM does, though a MOVE can write it too; so does SWGR, one of format 1's.
     private const byte FirstWithOperands = 0x80;
+    private const byte SwitchGromOpcode = 0xF8;
+    private const byte SwitchGromMask = 0xFC;
 
     // What PARSE's address on the stack has added.
     private const ushort ParseMark = 0x8000;
@@ -102,7 +105,8 @@ internal sealed class GplCallStack : IDebugCallStack
         }
 
         int slot = before.StackPointer + 2;
-        if (after.StackPointer < slot || opcode >= FirstWithOperands) { return; }
+        bool pushes = opcode < FirstWithOperands || (opcode & SwitchGromMask) == SwitchGromOpcode;
+        if (after.StackPointer < slot || !pushes) { return; }
         ushort stored = Word(slot);
         bool parse = opcode == ParseOpcode && stored == (ushort)(before.ProgramCounter + 1 + ParseMark);
         if (!parse && stored - (int)before.ProgramCounter is < 1 or > LongestInstruction) { return; }

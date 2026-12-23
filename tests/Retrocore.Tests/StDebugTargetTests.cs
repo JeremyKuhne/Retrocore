@@ -107,6 +107,7 @@ public sealed class StDebugTargetTests
             Refuses("monitor", "rgb", "monitor must be color or monochrome.");
             Refuses("disks", new JsonArray("a.st", "b.st", "c.st"), "The Atari ST has two floppy drives.");
             Refuses("tos", "1.00", "tos100.bin is missing; romDirectory needs MAME's st set*");
+            Refuses("model", "falcon", "model must be st or megast, not falcon.");
             Refuses("roms", "sdk", "The Atari ST needs its ROMs, which the SDK can't build*");
 
             void Refuses(string option, JsonNode value, string message)
@@ -120,6 +121,43 @@ public sealed class StDebugTargetTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>
+    ///  The Mega ST's launch has its memory and its clock's time, and refuses what the Mega ST didn't have.
+    /// </summary>
+    [TestMethod]
+    public void LaunchesAMegaSt()
+    {
+        string folder = RomFolder();
+        try
+        {
+            StDebugTarget target = StDebugTarget.Launch(Arguments("time", "1987-09-01T10:20:30"));
+            target.MachineState().String("machine").Should().Be("atarist");
+            target.ContractModel.Should().Be("Atari Mega ST");
+            target.Machine.Bus.MemoryController.Ram.Length.Should().Be(0x20_0000);
+            target.Hardware().Single(row => row.Id == "chips").Value.Should().Contain("RP5C15");
+            target.Peek(0xFF_FC21).Should().Be(0xF0);
+            target.Peek(0xFF_FC23).Should().Be(0xF3);
+            target.Peek(0xFF_FC37).Should().Be(0xF7, "the years count from 1980");
+
+            Refuses("tos", "1.00", "TOS 1.00 is older than the Atari Mega ST: tos must be 1.02 or 1.04.");
+            Refuses("ramKilobytes", 1024, "The Atari Mega ST's ramKilobytes is 2048, 4096, not 1024.");
+            Refuses("time", "noon-ish", "time must be a date and time*");
+
+            void Refuses(string option, JsonNode value, string message)
+            {
+                Action launch = () => StDebugTarget.Launch(Arguments(option, value));
+                launch.Should().Throw<ArgumentException>().WithMessage(message);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        JsonObject Arguments(string option, JsonNode value) =>
+            new() { ["romDirectory"] = folder, ["model"] = "megast", [option] = value };
     }
 
     /// <summary>

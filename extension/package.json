@@ -2056,7 +2056,7 @@
                   "The older name for apple2, from when only the IIe was emulated."
                 ],
                 "default": "apple2",
-                "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3, or a Brazilian or Mexican clone), dragon a Dragon (model picks the 32, 64, Tano 64 or 200), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), c64 a Commodore 64 (video picks NTSC or PAL), c128 a Commodore 128 (romYear picks its ROMs, display the screen it starts on), altair a MITS Altair 8800, imsai an IMSAI 8080, osi400 an Ohio Scientific Model 400 (model picks the 6502 or 6800), kaypro2 a Kaypro II or 4 (model picks which), bbc a BBC Micro (model picks the Model B or A), atari800 an Atari 800, 400, 1200XL, 600XL, 800XL, 65XE or 130XE (model picks which), atarist an Atari ST (tos picks its ROM and monitor its screen), lisa an Apple Lisa 2, mac128k, mac512k, macplus and macse a Macintosh 128K, 512K (model picks the 512K or the 512K enhanced), Plus or SE, colecovision a ColecoVision (video picks NTSC or PAL), adam a Coleco Adam, alto a Xerox Alto II, ti99-4a a TI-99/4A, and apple2gs an Apple IIgs (model picks its ROM)."
+                "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3, or a Brazilian or Mexican clone), dragon a Dragon (model picks the 32, 64, Tano 64 or 200), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), c64 a Commodore 64 (video picks NTSC or PAL), c128 a Commodore 128 (romYear picks its ROMs, display the screen it starts on), altair a MITS Altair 8800, imsai an IMSAI 8080, osi400 an Ohio Scientific Model 400 (model picks the 6502 or 6800), kaypro2 a Kaypro II or 4 (model picks which), bbc a BBC Micro (model picks the Model B or A), atari800 an Atari 800, 400, 1200XL, 600XL, 800XL, 65XE or 130XE (model picks which), atarist an Atari ST or Mega ST (model picks which, tos its ROM and monitor its screen), lisa an Apple Lisa 2, mac128k, mac512k, macplus and macse a Macintosh 128K, 512K (model picks the 512K or the 512K enhanced), Plus or SE, colecovision a ColecoVision (video picks NTSC or PAL), adam a Coleco Adam, alto a Xerox Alto II, ti99-4a a TI-99/4A, and apple2gs an Apple IIgs (model picks its ROM)."
               },
               "roms": {
                 "type": "string",
@@ -2141,7 +2141,7 @@
               },
               "time": {
                 "type": "string",
-                "description": "Model 100 and Tandy 102: the clock's time to start at, as an ISO 8601 date and time; the host's by default. A cold start clears the date, as the ROM does. Lisa: the same, with the year moved by twelve years at a time into 1983-1994, which keeps leap years (but for a century year that isn't one). Apple IIgs: the clock's time to start at; the host's by default. Macintosh: the clock's, as an ISO 8601 date and time too; the host's by default."
+                "description": "Model 100 and Tandy 102: the clock's time to start at, as an ISO 8601 date and time; the host's by default. A cold start clears the date, as the ROM does. Lisa: the same, with the year moved by twelve years at a time into 1983-1994, which keeps leap years (but for a century year that isn't one). Apple IIgs: the clock's time to start at; the host's by default. Macintosh and Atari Mega ST: the clock's, as an ISO 8601 date and time too; the host's by default."
               },
               "revision": {
                 "enum": [
@@ -2158,7 +2158,7 @@
               },
               "ramKilobytes": {
                 "type": "number",
-                "description": "Model I: RAM in kilobytes, 4-48; defaults to 48 with the Expansion Interface, else 16 (4 for Level I). Apple II and II Plus: 16, 32 or 48 (the default) on the board. Apple III: 128, 256 (the default) or 512. Apple-1: 4 (the default), 8, 16 or 32 from $0000. Color Computer 1 and 2: 4, 16, 32 or 64 (16 on a CoCo 1, 64 on a CoCo 2); CoCo 3: 128 (the default) or 512; its clones: 64, or 16 on the CP 400 and CD-6809, and the Micro-SEP Model 3 as the CoCo 3. Dragon 32: 32 (the default) or 64; the other Dragons have 64. Model III: 16, 32 or 48 (the default). Model 4 and 4P: 64 or 128 (the default). Model II, 12 and 16: 32 to 512 in 32K banks, 64 by default. Altair 8800 and IMSAI 8080: 1 to 64 from $0000, 64 by default. Macintosh Plus and SE: 1024 (the default), 2048, 2560 or 4096. Atari ST: 512, 1024 (the default), 2048 or 4096. PET: 4, 8, 16 or 32; 8 by default, or 32 on a 4032 (16 is the 4016). Atari 800 and 400: 8 to 48 in steps of 8; 48 on the 800 and 16 on the 400 by default; the 600XL 16 (the default) or 64. Model 100 and Tandy 102: 8, 16, 24 or 32 (the default), filled down from $FFFF. Apple IIgs: the logic board's 256 (1152 with rom03), and a memory expansion card's 64 KB banks up to 4096 more, which is the default. The VIC-20's is ramExpansion."
+                "description": "Model I: RAM in kilobytes, 4-48; defaults to 48 with the Expansion Interface, else 16 (4 for Level I). Apple II and II Plus: 16, 32 or 48 (the default) on the board. Apple III: 128, 256 (the default) or 512. Apple-1: 4 (the default), 8, 16 or 32 from $0000. Color Computer 1 and 2: 4, 16, 32 or 64 (16 on a CoCo 1, 64 on a CoCo 2); CoCo 3: 128 (the default) or 512; its clones: 64, or 16 on the CP 400 and CD-6809, and the Micro-SEP Model 3 as the CoCo 3. Dragon 32: 32 (the default) or 64; the other Dragons have 64. Model III: 16, 32 or 48 (the default). Model 4 and 4P: 64 or 128 (the default). Model II, 12 and 16: 32 to 512 in 32K banks, 64 by default. Altair 8800 and IMSAI 8080: 1 to 64 from $0000, 64 by default. Macintosh Plus and SE: 1024 (the default), 2048, 2560 or 4096. Atari ST: 512, 1024 (the default), 2048 or 4096; Mega ST: 2048 (the default) or 4096. PET: 4, 8, 16 or 32; 8 by default, or 32 on a 4032 (16 is the 4016). Atari 800 and 400: 8 to 48 in steps of 8; 48 on the 800 and 16 on the 400 by default; the 600XL 16 (the default) or 64. Model 100 and Tandy 102: 8, 16, 24 or 32 (the default), filled down from $FFFF. Apple IIgs: the logic board's 256 (1152 with rom03), and a memory expansion card's 64 KB banks up to 4096 more, which is the default. The VIC-20's is ramExpansion."
               },
               "ramExpansion": {
                 "enum": [
@@ -2756,6 +2756,8 @@
                   "6800",
                   "512k",
                   "512ke",
+                  "st",
+                  "megast",
                   "rom01",
                   "rom03",
                   "rom00"
@@ -2807,6 +2809,8 @@
                   "Model 400: a 6800, OSI's 415A kit, with the 68A serial monitor.",
                   "The Macintosh 512K.",
                   "The Macintosh 512K enhanced: the Plus's 128K ROM and an 800K floppy drive, on MAME's mac512ke set.",
+                  "The Atari 520ST or 1040ST, by its memory.",
+                  "The Atari Mega ST: the ST with the blitter, a clock and 2 or 4 MB, on TOS 1.02 or 1.04.",
                   "Apple IIgs: ROM 01, 1987's, on the logic board with 256 KB.",
                   "Apple IIgs: ROM 03, 1989's, on the logic board with 1,152 KB.",
                   "Apple IIgs: ROM 00, 1986's first, on the logic board with 256 KB."
@@ -2873,7 +2877,7 @@
                   "1.04"
                 ],
                 "default": "1.04",
-                "description": "Atari ST: the version of TOS in ROM, the United States one."
+                "description": "Atari ST: the version of TOS in ROM, the United States one. The Mega ST takes 1.02 and 1.04."
               },
               "gime": {
                 "enum": [

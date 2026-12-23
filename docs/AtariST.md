@@ -1,18 +1,19 @@
 # The Atari ST
 
 Retrocore's Atari ST is [`StMachine`](../src/Retrocore.Machines.AtariST/StMachine.cs): Atari's 520ST and 1040ST of 1985
-and 1986, a 68000 at 8 MHz with 512 KB to 4 MB of memory, and TOS and its GEM desktop in ROM. It has the ST's screens,
-320 by 200 in 16 colors, 640 by 200 in 4 and 640 by 400 in black and white; its YM2149 sound chip; a keyboard whose own
-microcomputer runs Atari's firmware; a mouse and two joysticks; two 3½-inch floppy drives; and printer, serial and MIDI
-ports. This guide covers launching it, using it and what debugging it shows. [The plan](backlog/AtariST.md) has how the
-machine was worked out from Atari's documents, and the models that come next.
+and 1986 and Mega ST of 1987, a 68000 at 8 MHz with 512 KB to 4 MB of memory, and TOS and its GEM desktop in ROM. It has
+the ST's screens, 320 by 200 in 16 colors, 640 by 200 in 4 and 640 by 400 in black and white; its YM2149 sound chip; a
+keyboard whose own microcomputer runs Atari's firmware; a mouse and two joysticks; two 3½-inch floppy drives; and
+printer, serial and MIDI ports. The Mega ST adds the blitter, which moves blocks of the screen, and a clock. This guide
+covers launching it, using it and what debugging it shows. [The plan](backlog/AtariST.md) has how the machine was worked
+out from Atari's documents, and the models that come next.
 
 ## Launching
 
-**Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list the **Atari ST**, which starts as
-it is or with a disk image in drive A. The desktop app's **Open a Disk or Game** starts one with an `.st` or `.msa`
-disk. A launch configuration names it with `"machine": "atarist"`, and a project's target as `atarist`, with `68000` as
-its CPU.
+**Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list the **Atari ST** and the **Atari
+Mega ST**, which start as they are or with a disk image in drive A. The desktop app's **Open a Disk or Game** starts an
+Atari ST with an `.st` or `.msa` disk. A launch configuration has `"machine": "atarist"`, with `"model": "megast"` for
+the Mega ST, and a project's target is `atarist` or `megast`, with `68000` as its CPU.
 
 The ROMs are those of MAME's `st` set, unzipped: `tos100.bin`, `tos102.bin` or `tos104.bin`, TOS's, and `keyboard.u1`,
 the keyboard's. They come from the folder `romDirectory` names, else `RETROCORE_ATARIST_ROMS`, else the cache's
@@ -20,8 +21,10 @@ the keyboard's. They come from the folder `romDirectory` names, else `RETROCORE_
 
 | Option | What it does |
 | --- | --- |
-| `tos` | The version of TOS, the United States one: `1.00`, `1.02` or `1.04` (the default). |
-| `ramKilobytes` | The memory: 512, as in the 520ST, 1024, as in the 1040ST (the default), 2048 or 4096. |
+| `model` | `st` (the default) or `megast`. |
+| `tos` | The version of TOS, the United States one: `1.00`, `1.02` or `1.04` (the default). The Mega ST takes the last two. |
+| `ramKilobytes` | The memory: 512, as in the 520ST, 1024, as in the 1040ST (the default), 2048 or 4096; on the Mega ST, 2048 (the default) or 4096. |
+| `time` | The Mega ST's clock's time to start at, as an ISO 8601 date and time; the host's by default. |
 | `monitor` | `color` (the default), for the low and medium resolutions, or `monochrome`, for the high one. TOS reads which it is as it starts, so a change restarts the machine. |
 | `disks` | Images for drives A and B: `.st`, `.msa`, `.dmk` or `.imd`. A `null` leaves its drive empty. |
 | `sound` | `speaker` (the default) or `off`. |
@@ -62,6 +65,12 @@ The key bar's **Joystick** makes the host's keypad a joystick, in port 1, which 
 mouse's, then off. 8, 2, 4 and 6 push it, 7, 9, 1 and 3 diagonally, and 0, 5 or Enter fires. In the desktop app the
 arrow keys push it and Ctrl fires as well, and opening a disk with **Open a Disk or Game** turns it on, so turn it off
 for a program that needs the arrows or Control.
+
+## The blitter
+
+TOS 1.02 and later find the Mega ST's blitter and use it to draw, unless **Blitter** in the desktop's Options menu is
+turned off. The 68000 waits while the blitter has the bus, so an instruction that starts or meets a transfer can take
+much longer than usual, and in the blitter's HOG mode until the transfer is done.
 
 ## Disks and ports
 

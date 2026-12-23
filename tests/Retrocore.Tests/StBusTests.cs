@@ -48,9 +48,10 @@ public class StBusTests
     [DataRow(0xFF_FE00u, 0xFF_FFFFu, StMemoryArea.None)]
     public void Decoding(uint first, uint last, StMemoryArea area)
     {
-        StBus.Area(first).Should().Be(area);
-        StBus.Area(last).Should().Be(area);
-        StBus.Area(last | 0xFF00_0000).Should().Be(area, "the 68000 has 24 address lines");
+        StBus bus = StBoard.Create();
+        bus.Area(first).Should().Be(area);
+        bus.Area(last).Should().Be(area);
+        bus.Area(last | 0xFF00_0000).Should().Be(area, "the 68000 has 24 address lines");
     }
 
     /// <summary>

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
 using Retrocore.Machines.AtariST;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
@@ -19,12 +20,16 @@ internal sealed partial class StDebugTarget
     // The 68000's interrupt mask while TOS runs, which leaves out the horizontal blank's interrupts.
     private const int UsualMask = 3;
 
+    private const string FirstTos = "1.00";
     private const string DefaultTos = "1.04";
+
+    // TOS counts the clock's years from GEMDOS's first.
+    private const int ClockBaseYear = 1980;
 
     // The versions of TOS whose ROMs are 192 KB, and MAME's names of the United States ones.
     private static readonly OrderedDictionary<string, string> s_versions = new()
     {
-        ["1.00"] = "tos100.bin",
+        [FirstTos] = "tos100.bin",
         ["1.02"] = "tos102.bin",
         [DefaultTos] = "tos104.bin"
     };
@@ -38,11 +43,12 @@ internal sealed partial class StDebugTarget
         _machine.Drives[0].Disk is null ? 60 : 5 + (_machine.Bus.MemoryController.Ram.Length * 0.25 / 0x10_0000);
 
     /// <summary>
-    ///  Builds an Atari 520ST or 1040ST from a launch's arguments: the version of TOS in <c>tos</c>, <c>1.00</c>,
-    ///  <c>1.02</c> or <c>1.04</c> (the default), the memory in <c>ramKilobytes</c>, <c>512</c>, <c>1024</c> (the
-    ///  default), <c>2048</c> or <c>4096</c>, the <c>monitor</c>, <c>color</c> (the default) or <c>monochrome</c>, the
-    ///  floppy disks in <c>disks</c>, for drives A and B, and the <c>sound</c>, <c>speaker</c> (the default) or
-    ///  <c>off</c>.
+    ///  Builds an Atari ST or Mega ST from a launch's arguments: the <c>model</c>, <c>st</c> (the default) or
+    ///  <c>megast</c>, the version of TOS in <c>tos</c>, <c>1.00</c> (not on the Mega ST), <c>1.02</c> or <c>1.04</c>
+    ///  (the default), the memory in <c>ramKilobytes</c>, <c>512</c>, <c>1024</c> (the ST's default), <c>2048</c> (the
+    ///  Mega ST's default and least) or <c>4096</c>, the <c>monitor</c>, <c>color</c> (the default) or
+    ///  <c>monochrome</c>, the floppy disks in <c>disks</c>, for drives A and B, the Mega ST's clock's <c>time</c>, the
+    ///  host's by default, and the <c>sound</c>, <c>speaker</c> (the default) or <c>off</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -56,7 +62,7 @@ internal sealed partial class StDebugTarget
     /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
     internal static StDebugTarget Launch(JsonObject args)
     {
-        StModel model = StModel.St;
+        StModel model = ModelOf(args);
         int memory = args.Int("ramKilobytes") ?? model.RamSize / 1024;
         if (!model.RamSizes.Contains(memory * 1024))
         {
@@ -74,12 +80,17 @@ internal sealed partial class StDebugTarget
         string?[] disks = args.ImagePaths("disks", "Disk.st");
         if (disks.Length > 2) { throw new ArgumentException($"The {model.Name} has two floppy drives."); }
 
-        string tos = VersionOf(args);
-        (byte[] rom, byte[] keyboard) = ChooseRoms(args, tos);
+        string tos = VersionOf(args, model);
+        (byte[] rom, byte[] keyboard) = ChooseRoms(args, model, tos);
         StMachine machine = new(model, rom, keyboard, monitor, memory * 1024);
         for (int i = 0; i < disks.Length; i++)
         {
             if (disks[i] is { } disk) { FloppyMedia.Insert(machine.Drives[i], disk, FloppyFamily.AtariSt); }
+        }
+
+        if (machine.Bus.Clock is { } clock)
+        {
+            clock.SetTime(args.String("time") is { } text ? ParseTime(text) : DateTime.Now, ClockBaseYear);
         }
 
         StDebugTarget target = new(machine, tos, monitor);
@@ -101,7 +112,8 @@ internal sealed partial class StDebugTarget
     {
         try
         {
-            ChooseRoms(args, VersionOf(args));
+            StModel model = ModelOf(args);
+            ChooseRoms(args, model, VersionOf(args, model));
             return null;
         }
         catch (MissingRomsException exception)
@@ -110,15 +122,35 @@ internal sealed partial class StDebugTarget
         }
     }
 
-    private static string VersionOf(JsonObject args)
+    private static DateTime ParseTime(string time) =>
+        DateTime.TryParse(time, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out DateTime parsed)
+            ? parsed
+            : throw new ArgumentException("time must be a date and time, such as 1987-09-01T09:30:00.");
+
+    private static StModel ModelOf(JsonObject args) => args.String("model") switch
+    {
+        null or "" or "st" => StModel.St,
+        "megast" => StModel.MegaSt,
+        string other => throw new ArgumentException($"model must be st or megast, not {other}.")
+    };
+
+    private static string VersionOf(JsonObject args, StModel model)
     {
         string tos = args.String("tos") is { Length: > 0 } given ? given : DefaultTos;
+        if (model.HasBlitter && tos == FirstTos)
+        {
+            throw new ArgumentException($"TOS {tos} is older than the {model.Name}: tos must be 1.02 or 1.04.");
+        }
+
         return s_versions.ContainsKey(tos)
             ? tos
             : throw new ArgumentException($"tos must be one of {string.Join(", ", s_versions.Keys)}, not {tos}.");
     }
 
-    private static (byte[] Tos, byte[] Keyboard) ChooseRoms(JsonObject args, string tos) => LaunchRoms.Choose(
+    private static (byte[] Tos, byte[] Keyboard) ChooseRoms(
+        JsonObject args,
+        StModel model,
+        string tos) => LaunchRoms.Choose(
         args,
         RomVariable,
         RomFolder,
@@ -126,7 +158,7 @@ internal sealed partial class StDebugTarget
             () => (Chip(directory, s_versions[tos], StModel.RomSize), Chip(directory, KeyboardRom, StKeyboard.RomSize)),
             Needed),
         () => throw new MissingRomsException(
-            $"The {StModel.St.Name} needs its ROMs, which the SDK can't build: set romDirectory or {RomVariable} to "
+            $"The {model.Name} needs its ROMs, which the SDK can't build: set romDirectory or {RomVariable} to "
                 + $"{Needed}.")).Roms;
 
     private static byte[] Chip(string directory, string name, int size)

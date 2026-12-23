@@ -25,9 +25,18 @@ internal static class StRoms
     /// <param name="tos">The ROM: <c>tos100.bin</c>, <c>tos102.bin</c>, <c>tos104.bin</c> or the boot ROM's.</param>
     /// <param name="monitor">The monitor.</param>
     /// <param name="ramSize">The size of its memory, or null for the model's own.</param>
+    /// <param name="model">The model, or null for the ST.</param>
     /// <returns>The machine at power-up.</returns>
-    public static StMachine LoadMachineOrSkip(string tos, StMonitor monitor, int? ramSize = null) =>
-        new(StModel.St, LoadOrSkip($"st/{tos}"), LoadOrSkip("st/keyboard.u1"), monitor, ramSize);
+    public static StMachine LoadMachineOrSkip(
+        string tos,
+        StMonitor monitor,
+        int? ramSize = null,
+        StModel? model = null) => new(
+            model ?? StModel.St,
+            LoadOrSkip($"st/{tos}"),
+            LoadOrSkip("st/keyboard.u1"),
+            monitor,
+            ramSize);
 
     /// <summary>
     ///  Loads one of the dumps, or ends the test inconclusive without it.

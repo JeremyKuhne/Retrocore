@@ -172,6 +172,8 @@ internal static class StartFile
                 return "coco2";
             case "dgn" or "vdk":
                 return "dragon64";
+            case "st" or "msa":
+                return "atarist";
             case "col":
                 return "colecovision";
             case "ddp":

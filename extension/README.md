@@ -4,7 +4,7 @@ Native Retrocore assembly highlighting, language features and source debugging o
 the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer and its
 Brazilian and Mexican clones, the Dragon 32, 64 and 200, the Commodore PET 2001 and 4032, the Commodore VIC-20, the
 Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the Atari
-ST, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the IMSAI 8080, the Ohio Scientific Model 400, the
+ST and Mega ST, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the IMSAI 8080, the Ohio Scientific Model 400, the
 Kaypro II and 4, the Apple IIgs, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus and SE, the
 ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
 ROMs or debug session. Language features (errors as you type, go to definition,
@@ -173,7 +173,7 @@ Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, 
 Color Computer 2 and Color Computer 3, the CP 400, MX-1600, Color 64, CD-6809, Micro-SEP 1600 and Micro-SEP Model 3,
 the Dragon 32, Dragon 64, Tano Dragon 64 and Dragon 200, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET
 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model
-A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the Atari ST, the
+A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the Atari ST and Mega ST, the
 MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus and SE, the ColecoVision, the Coleco
 Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is; the Altair and the IMSAI,
@@ -1461,8 +1461,8 @@ for what is emulated.
 
 ## Debugging on the Atari ST
 
-`"machine": "atarist"` debugs an Atari ST at the 68000's level, on MAME's dumps of TOS and the keyboard's firmware. `tos`
-picks the version of TOS, `ramKilobytes` the memory, `monitor` the color or monochrome screen, and `disks` the images in
+`"machine": "atarist"` debugs an Atari ST at the 68000's level, on MAME's dumps of TOS and the keyboard's firmware. `model`
+picks the ST or the Mega ST, `tos` the version of TOS, `ramKilobytes` the memory, `monitor` the color or monochrome screen, and `disks` the images in
 drives A and B. Function breakpoints such as `gemdos Fopen` stop at TOS's calls by name. The key bar has Help, Undo, F1 to
 F10 and **Joystick**, which makes the numeric keypad one. See the [Atari ST guide](../docs/AtariST.md).
 

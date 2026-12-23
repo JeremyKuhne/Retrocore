@@ -98,12 +98,16 @@ public sealed class Ti99Console
     ///  The console ROM, at most <see cref="Ti99Bus.RomSize"/> bytes, each word's even byte first.
     /// </param>
     /// <param name="groms">The GROMs: the console's and a cartridge's.</param>
-    /// <param name="video">The video display processor: the 9918A (NTSC) or the 9929A (PAL).</param>
+    /// <param name="video">
+    ///  The video display processor: the 9918A (NTSC), the 9929A (PAL), or the 9918 for a TI-99/4, which has the 99/4's
+    ///  keyboard too.
+    /// </param>
     public Ti99Console(
         ReadOnlySpan<byte> rom,
         IReadOnlyList<Tmc0430> groms,
         Tms9918Model video = Tms9918Model.Tms9918A)
     {
+        Keyboard = new(original: video == Tms9918Model.Tms9918);
         Bus = new(rom, new Tms9918(video), new Sn76489(), new Tms9901(), groms)
         {
             Keyboard = Keyboard,
@@ -132,7 +136,7 @@ public sealed class Ti99Console
     /// <summary>
     ///  Gets the keyboard and joysticks.
     /// </summary>
-    public Ti99Keyboard Keyboard { get; } = new();
+    public Ti99Keyboard Keyboard { get; }
 
     /// <summary>
     ///  Gets the typing on <see cref="Keyboard"/>, which each step advances.

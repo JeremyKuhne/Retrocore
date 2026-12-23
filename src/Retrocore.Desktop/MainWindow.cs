@@ -1259,6 +1259,7 @@ internal sealed class MainWindow : Window
                 "atarist" => "Page Up: Help · Page Down: Undo · Home: Clr Home · Alt: Alternate · F1–F10 · Joystick on: arrows or numpad move, Ctrl fires · Ctrl+F12: Reset",
                 "alto" => "Mouse: left/middle/right = red/yellow/blue · Home/←/↑/→/↓: keyset · Esc: ESC · Delete: DEL · Ctrl+F12: Boot",
                 "adam" => "F1–F6: Smart Keys · F7: Wild Card · F8: Undo · F9: Home · Insert: Move/Copy · Home: Store/Get · Page Up: Clear · Delete: Insert · End: Print · Page Down: Delete · Caps Lock: Lock · Ctrl+F12: Reset",
+                "ti99-4a" when host.Model == "TI-99/4" => "Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · F3: ERASE · F6: PROC'D · F8: REDO · F9: BACK · Joystick on: arrows or numpad move, Ctrl fires · Ctrl+F12: Power cycle · Uppercase only",
                 "ti99-4a" => "F1–F9: FCTN 1–9 · Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Joystick on: arrows or numpad move, Ctrl fires · Ctrl+F12: Power cycle",
                 "colecovision" => "Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset",
                 "trs80-model100" => "F1–F8: function keys · Pause: Pause · Grph/Code/Num latch for next key · Ctrl+F12: Reset",

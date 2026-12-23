@@ -57,9 +57,11 @@ internal sealed partial class BcplListingReader
             int current = own;
             foreach ((int index, BcplListingWord word) in words.Index())
             {
-                bool begins = index == 0;
+
+                // A procedure inside another begins after a jump over it, which its line has too.
+                bool begins = index == 0 || word.Enters;
                 if (word.Enters) { procedures.Push(own); }
-                if (!begins && word.Labeled && _jumps.TryGetValue(word.Place, out var jump) && jump.Block < block)
+                if (index != 0 && word.Labeled && _jumps.TryGetValue(word.Place, out var jump) && jump.Block < block)
                 {
                     current = Owner(block, index, jump.Word, procedures) ?? current;
                 }
@@ -166,8 +168,9 @@ internal sealed partial class BcplListingReader
 
         return found;
 
-        // How many listed lines are the source's from a line on, but for those that make no code. The end of both is
-        // one more.
+        // How many listed lines are the source's from a line on, but for those that make no code, conditional
+        // compilation's among them. A source that ends where the listing does counts one more, to go before a line
+        // further up.
         int Same(int at)
         {
             int count = 0;
@@ -177,7 +180,7 @@ internal sealed partial class BcplListingReader
                 {
                     count++;
                 }
-                else if (!NoCode().IsMatch(_code[at]))
+                else if (!NoCode().IsMatch(_code[at]) && !Conditional().IsMatch(_code[at]))
                 {
                     return count;
                 }
@@ -253,7 +256,9 @@ internal sealed partial class BcplListingReader
         {
             if (at > last && open.Count == 0 && !NoCode().IsMatch(_code[at])) { return null; }
             string text = at == procedure ? Header().Replace(_code[at], "") : _code[at];
-            if (Brackets(open, at, text)) { return at > last ? at : null; }
+            bool? closed = Brackets(open, at, text);
+            if (closed is null) { return null; }
+            if (closed is true) { return at > last ? at : null; }
         }
 
         return null;
@@ -279,11 +284,11 @@ internal sealed partial class BcplListingReader
         return null;
     }
 
-    // Opens and closes a line's section brackets, and gives whether that closes the last one open. Each has its line
-    // and the text before it. A bracket that closes with a tag, as ]a, closes all up to the one that opens with it.
-    private static bool Brackets(Stack<(int Line, string Before, string Tag)> open, int line, string text)
+    // Opens and closes a line's section brackets, and gives whether that closes the last one open, or null when it
+    // closes one that isn't. Each has its line and the text before it. A bracket that closes with a tag, as ]a, closes
+    // all up to the one that opens with it.
+    private static bool? Brackets(Stack<(int Line, string Before, string Tag)> open, int line, string text)
     {
-        bool closed = false;
         foreach (Match bracket in Bracket().Matches(text))
         {
             string tag = bracket.Groups["tag"].Value;
@@ -293,16 +298,16 @@ internal sealed partial class BcplListingReader
                 continue;
             }
 
+            if (open.Count == 0) { return null; }
             bool tagged = tag.Length != 0 && open.Any(entry => entry.Tag == tag);
             while (open.TryPop(out (int Line, string Before, string Tag) entry) && tagged && entry.Tag != tag) { }
-            closed = open.Count == 0;
-            if (closed) { break; }
+            if (open.Count == 0) { return true; }
         }
 
-        return closed;
+        return false;
     }
 
-    [GeneratedRegex(@"\bcompile(if|test)\b|\bif(so|not)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\bcompile(if|test)\b|\b(ifso|ifnot|or)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Conditional();
 
     [GeneratedRegex(@"^(?:(?!//).)*\bget\s*""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

@@ -362,7 +362,8 @@ there.
 - The calls of the emulated instructions as a call stack, for BCPL's programs above all (built, 9).
 - Building Alto programs, with the Alto's own tools run on the emulated machine: BCPL's (built, 10), with the load
   map's names in the debugger (built, 11), and from a launch (built, 12). Left are a `retrocore.json` environment for
-  it, and Mesa. BCPL's programs can have sources in assembly (built, 13).
+  it, and Mesa. BCPL's programs can have sources in assembly (built, 13), and
+  the debugger shows the lines of the BCPL ones (built, 14).
 - RS-232, the other communications boards and raw host Ethernet.
 
 ## Progress

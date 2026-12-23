@@ -593,7 +593,7 @@ public class BcplListingTests
             ]
             """;
 
-        // The repeat on line 11 ends the loop of line 6, and the break on 38 goes to the step of 35's.
+        // The test on line 11 comes before the step of the loop on line 6, and the break on 38 goes to the step of 35's.
         Places(Nested, NestedSource).Should().Equal(
             (0x01, 2, true),
             (0x05, 4, true),
@@ -689,13 +689,15 @@ public class BcplListingTests
             (0x47, 2, true),
             (0x4C, 4, true),
             (0x51, 7, true),
+            (0x52, 7, true),
             (0x59, 8, true),
             (0x61, 2, false),
             (0x66, 4, false),
             (0x68, 2, false),
             (0x74, 10, true));
 
-        // The loop's jump back is far, and of its last two lines the one after the branch that wasn't compiled is it.
+        // The loop's far jump back is the loop's own, and the last Ws("b") is not the one that wasn't compiled. The
+        // procedure after it has no brackets, so the one that closes the branch it is in isn't its.
         const string Far = """
             let Main() be
             // frame size is 10 words (10+0)
@@ -712,6 +714,9 @@ public class BcplListingTests
               6366|       15|jsr    @366,Z|   (RETURN)
             |// literals //
               6355|       17|jsr    @355,Z| = LONGJUMP to LAB10
+            let Other() be Ws("c")
+             55001|       21|sta X   1,P|   (TEMP1) of last frame is the return address
+              6366|       25|jsr    @366,Z|   (RETURN)
             """;
 
         const string FarSource = """
@@ -719,13 +724,16 @@ public class BcplListingTests
             [
               for i = 1 to 3 do
               [
-              compiletest alto ifso [
+              compiletest alto then [
               Ws("a")
-              ] ifnot [
+              ] or [
               Ws("b")
               ]
               Ws("b")
               ]
+            ]
+            compileif alto then [
+            let Other() be Ws("c")
             ]
             """;
 
@@ -736,7 +744,8 @@ public class BcplListingTests
             (9, 10, true),
             (11, 3, false),
             (13, 12, true),
-            (15, 3, false));
+            (15, 3, false),
+            (17, 14, true));
 
         static IEnumerable<(int, int?, bool)> Places(string listing, string source)
         {

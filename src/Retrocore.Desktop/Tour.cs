@@ -174,7 +174,7 @@ internal static class Tour
                 session.Stop();
                 session.Hardware("slot7", new JsonObject { ["action"] = "removeCard" });
             }),
-            ("07-dialog", () => _ = window.Ask("Remove the Disk II controller from Slot 6? Its disks are ejected.", ["Remove Card"])),
+            ("07-dialog", () => _ = window.Ask("Remove the Disk II controller from Slot 6? Its disks are ejected.", ["Remove"])),
             ("08-notification", () =>
             {
                 window.CloseOverlays();
@@ -218,6 +218,21 @@ internal static class Tour
                 window.Pane.Refresh();
                 Expect(window.Pane.MediaTree.Shown.Any(row => row.Label == "game.60, game.a0"), "a cartridge of two files is named by both");
                 Expect(CartridgeActions(window).Contains("Eject"), "and can be ejected");
+            }),
+            ("10p-list", () =>
+            {
+                window.ShowView(PaneView.Machine);
+                window.Pane.BuiltIn.Open = true;
+                window.UpdateLayout();
+                ComboBox? list = window.Pane.BuiltInTree.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault();
+                Expect(list?.Focus() == true, "a built-in setting's list takes the keyboard");
+                list?.SelectedIndex = list.SelectedIndex == 0 ? 1 : 0;
+            }),
+            ("10q-focus", () =>
+            {
+                ComboBox? list = window.Pane.BuiltInTree.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault();
+                Expect(list?.IsFocused == true, "and keeps it once its change has set the machine up again");
+                list?.SelectedIndex = list.SelectedIndex == 0 ? 1 : 0;
             }),
             ("11-trs80", () =>
             {

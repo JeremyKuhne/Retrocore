@@ -6,6 +6,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using System.Text;
 
@@ -177,6 +178,7 @@ internal sealed class ViewTree : Border
     {
         // Rows built again take the keyboard back where the old ones had it.
         bool focused = IsKeyboardFocusWithin;
+        string? edited = _visible.FirstOrDefault(row => row.Node.Editor is not null && row.IsKeyboardFocusWithin && !row.IsFocused)?.Node.Id;
         _rows.Children.Clear();
         _visible.Clear();
         void Add(IReadOnlyList<TreeNode> level, int depth, TreeRow? parent)
@@ -192,7 +194,12 @@ internal sealed class ViewTree : Border
 
         Add(_roots, 0, parent: null);
         if (_selected is not null && _visible.All(row => row.Node.Id != _selected)) { _selected = null; }
-        if (focused)
+        if (edited is not null
+            && _visible.FirstOrDefault(row => row.Node.Id == edited)?.GetLogicalDescendants().OfType<ComboBox>().FirstOrDefault() is { } list)
+        {
+            list.Focus();
+        }
+        else if (focused)
         {
             (_visible.FirstOrDefault(row => row.Node.Id == _selected) ?? _visible.FirstOrDefault())?.Focus();
         }

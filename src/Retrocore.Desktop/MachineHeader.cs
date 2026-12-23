@@ -131,7 +131,9 @@ internal sealed class MachineHeader : Border
         FlatButton button = FlatButton.Icon(action.Icon ?? "star-empty", action.Title);
         button.Focusable = true;
         button.Click += (_, _) => action.Run();
+        bool focused = _star.IsKeyboardFocusWithin;
         _star.Child = button;
+        if (focused) { button.Focus(); }
     }
 
     /// <summary>

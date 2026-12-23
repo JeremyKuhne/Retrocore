@@ -67,8 +67,10 @@ internal sealed class PowerButtons : StackPanel
     /// <param name="running">Whether it is on.</param>
     internal void Show(bool running)
     {
+        bool stopped = !running && _stop.IsFocused;
         _start.IsVisible = !running;
         _stop.IsVisible = running;
+        if (stopped) { _start.Focus(); }
         _restart.IsVisible = running || !_compact;
         _restart.Blocked = running ? null : "Restart: the machine is off";
     }

@@ -552,26 +552,38 @@ internal sealed partial class MachinePane
         return _adding;
     }
 
-    // Taking out something with disks in it ejects them, so it asks first.
+    // Taking out something with disks in it ejects them, so it asks first. Each is ejected as its row's Eject does, which
+    // asks about its changes, before its drive goes.
     private async Task RemoveOption(MachineChoice choice, string name, List<DeviceState> devices)
     {
         MachineHost host = _session.Host;
-        if (HoldAnything(host, devices)
+        if (choice.Values.FirstOrDefault(value => ExpansionCatalog.IsNone(value.Value)) is not { } none) { return; }
+        bool Still()
+        {
+            if (ReferenceEquals(host, _session.Host) && !_session.Running) { return true; }
+            _window.Notify("The machine changed while confirming, so nothing was removed.", "info");
+            return false;
+        }
+
+        IReadOnlyList<DeviceState> lost = _session.DrivesLost(choice, none.Value);
+        if ((lost.Count != 0 || HoldAnything(host, devices))
             && await _window.Ask($"Remove the {name}? What is in its drives is ejected.", ["Remove"]) != "Remove")
         {
             return;
         }
 
-        if (!ReferenceEquals(host, _session.Host) || _session.Running)
+        foreach (DeviceState drive in lost.Where(drive => drive.Can(MediaOperations.Eject)))
         {
-            _window.Notify("The machine changed while confirming, so nothing was removed.", "info");
-            return;
+            JsonObject args = [];
+            if (drive.Generation is { } generation && drive.Kind == DeviceKind.Cartridge)
+            {
+                args["generation"] = generation;
+            }
+
+            if (!await Send(answer => _session.Device(drive.Id, "eject", answer), args, Still)) { return; }
         }
 
-        if (choice.Values.FirstOrDefault(value => ExpansionCatalog.IsNone(value.Value)) is { } none)
-        {
-            Try(() => _session.SetSetting(choice, none.Value));
-        }
+        if (Still()) { Try(() => _session.SetSetting(choice, none.Value)); }
     }
 
     // Whether there is anything in the drives now, which may be since their row was drawn.

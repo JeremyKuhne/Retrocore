@@ -268,19 +268,24 @@ internal sealed class MachineControls : StackPanel
 
         AutomationProperties.SetName(volume, "Volume");
 
-        // Unmuting after a drag down to nothing goes back to where the drag began.
-        volume.AddHandler(
-            PointerPressedEvent,
-            (_, _) =>
-            {
-                if (_session.Host.Volume > 0) { _volume = _session.Host.Volume; }
-            },
-            RoutingStrategies.Tunnel);
+        // Unmuting after a drag down to nothing goes back to where the drag began, and after the arrow keys, to the last
+        // level worth hearing.
+        bool dragging = false;
+        void Drag(bool on)
+        {
+            dragging = on;
+            if (_session.Host.Volume > 0) { _volume = _session.Host.Volume; }
+        }
+
+        volume.AddHandler(PointerPressedEvent, (_, _) => Drag(on: true), RoutingStrategies.Tunnel);
+        volume.AddHandler(PointerReleasedEvent, (_, _) => Drag(on: false), RoutingStrategies.Tunnel);
+        volume.PointerCaptureLost += (_, _) => dragging = false;
 
         volume.ValueChanged += (_, _) =>
         {
             MachineHost now = _session.Host;
             now.Volume = (float)(volume.Value / 100);
+            if (!dragging && volume.Value >= 10) { _volume = now.Volume; }
 
             // Turning the volume up is asking to hear it.
             if (volume.Value > 0 && now.SoundMode == "off") { SetSound(Heard(now)); }

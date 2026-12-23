@@ -272,7 +272,7 @@ VS Code's default where the theme leaves one out), with VS Code's Codicon font (
   keys go by rows. Left and Right choose a version. `MachineDirectory` has the makers, summaries and nicknames, and a
   test checks that it has every machine of the catalog.
 - **VS Code's own widgets**: the quick pick (a setting's values, and cards, until 2026-12-23), the modal dialog (Save over
-  an image, Remove Card with disks in it, Reset Saved Machine), and error and information notifications at the bottom
+  an image, Remove with disks in the drives, Reset Saved Machine), and error and information notifications at the bottom
   right.
 
 What the extension's views and panel do, the desktop app does, with the extension's words, icons and tooltips:

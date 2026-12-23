@@ -5,6 +5,7 @@
 using System.Text.Json.Nodes;
 using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Tests;
 
@@ -132,6 +133,32 @@ public sealed class DesktopExpansionTests
         session.Configuration.ContainsKey("cartridge").Should().BeFalse();
         ((string?)session.Configuration["basicCartridge"]).Should().Be(basic);
         (MachineFile.Read(file).Options?.ContainsKey("cartridge") ?? false).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  Taking out an expansion says which disks go with it: those in its own drives, though its hardware row names none.
+    /// </summary>
+    /// <param name="id">The machine's id in the catalog.</param>
+    /// <param name="option">The setting that adds the expansion.</param>
+    /// <param name="size">The bytes of a disk its drive takes.</param>
+    [TestMethod]
+    [DataRow("mac512ke", "externalDrive", 819_200)]
+    [DataRow("macplus", "externalDrive", 819_200)]
+    public void RemovingAnExpansionNamesTheDrivesItTakes(string id, string option, int size)
+    {
+        using MachineSession session = Session(id);
+        CatalogMachine catalog = session.CatalogMachine ?? throw new InvalidOperationException($"No {id}.");
+        MachineChoice choice = catalog.Choices.First(candidate => candidate.Option == option);
+        object none = choice.Values.First(value => ExpansionCatalog.IsNone(value.Value)).Value;
+        session.SetSetting(choice, none);
+        string[] before = [.. session.Host.DeviceStates().Select(device => device.Id)];
+        session.SetSetting(choice, choice.Values.First(value => !ExpansionCatalog.IsNone(value.Value)).Value);
+        DeviceState drive = session.Host.DeviceStates().First(device => device.Can(MediaOperations.Insert) && !before.Contains(device.Id));
+        session.DrivesLost(choice, none).Should().BeEmpty();
+        string disk = Path.Join(s_root, $"{id}.dsk");
+        File.WriteAllBytes(disk, new byte[size]);
+        session.Device(drive.Id, "insert", new JsonObject { ["path"] = disk });
+        session.DrivesLost(choice, none).Select(device => device.Id).Should().Equal(drive.Id);
     }
 
     /// <summary>

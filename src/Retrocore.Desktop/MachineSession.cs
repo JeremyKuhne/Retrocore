@@ -1136,6 +1136,31 @@ internal sealed class MachineSession : DisposableBase
     }
 
     /// <summary>
+    ///  Gets the drives with something in them that a changed setting would take away, as a Model I's go with its
+    ///  Expansion Interface.
+    /// </summary>
+    /// <param name="choice">The setting.</param>
+    /// <param name="value">Its new value.</param>
+    /// <returns>The drives; none when the machine can't be set up with the value, which setting it says.</returns>
+    internal IReadOnlyList<DeviceState> DrivesLost(MachineChoice choice, object value)
+    {
+        List<DeviceState> held = [.. Host.DeviceStates().Where(device => device.Media is not null)];
+        if (held.Count == 0) { return []; }
+        try
+        {
+            using MachineHost now = new(Configuration);
+            using MachineHost next = new(MachineCatalog.WithSetting(Configuration, choice, value));
+            HashSet<string> gone = [.. now.DeviceStates().Select(device => device.Id)];
+            gone.ExceptWith(next.DeviceStates().Select(device => device.Id));
+            return [.. held.Where(device => gone.Contains(device.Id))];
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
     ///  Changes the cartridge the machine starts with, while it is off, on a machine whose cartridge is part of its
     ///  configuration, as the 64's is.
     /// </summary>

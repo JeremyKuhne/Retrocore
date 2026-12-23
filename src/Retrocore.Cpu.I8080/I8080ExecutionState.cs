@@ -30,9 +30,25 @@ internal struct I8080ExecutionState
     internal I8080Signals Signals;
 
     /// <summary>
-    ///  The input lines at the previous state, for edges.
+    ///  The input lines at the previous state, for edges, and a mark that makes them differ from
+    ///  <see cref="Signals"/> while HOLD has work to do.
     /// </summary>
     internal I8080Signals PreviousSignals;
+
+    /// <summary>
+    ///  The internal hold latch: HOLD as the last state that samples it found it.
+    /// </summary>
+    internal bool HoldLatch;
+
+    /// <summary>
+    ///  HLDA: whether the bus was given up in the last state.
+    /// </summary>
+    internal bool BusReleased;
+
+    /// <summary>
+    ///  Whether HOLD stopped the processor in the last state.
+    /// </summary>
+    internal bool Holding;
 
     /// <summary>
     ///  The opcode a device puts on the data bus to acknowledge an interrupt.

@@ -82,6 +82,7 @@ internal sealed partial class BcplMapModule : IDebugModule
             else if (FileName().Match(line) is { Success: true } heading)
             {
                 file = heading.Groups["name"].Value;
+                if (Start == 0 && heading.Groups["code"] is { Success: true } code) { Start = Address(code.Value) + 2; }
             }
         }
 
@@ -95,10 +96,10 @@ internal sealed partial class BcplMapModule : IDebugModule
     }
 
     /// <summary>
-    ///  Gets where the program starts, at the first procedure of its first file: the lowest one, as <c>retrocore
-    ///  bcpl</c> loads the files.
+    ///  Gets where the program starts, the second word of its first file's code, which is the first procedure of a file
+    ///  from the compiler.
     /// </summary>
-    internal uint Start => _code.First(code => code.Value.Procedure).Key;
+    internal uint Start { get; }
 
     /// <inheritdoc/>
     public Enum? Area => null;
@@ -169,7 +170,8 @@ internal sealed partial class BcplMapModule : IDebugModule
         return unused;
     }
 
-    // The name of the code at an address: a label's own, or the closest procedure's before it in the same file.
+    // The name of the code at an address: a label's own, or the closest procedure's before it in the same file, or
+    // label's where the file has no procedure.
     private (string Name, uint Value, uint Static)? CodeAt(uint address)
     {
         uint word = address & ~1u;
@@ -200,6 +202,6 @@ internal sealed partial class BcplMapModule : IDebugModule
     private static partial Regex NotInNames();
 
     // A file's name, alone or with where its code begins.
-    [GeneratedRegex(@"^ *(?<name>[^\s.]+\.(BR|BK))(\s+[0-7]+)?\s*$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^ *(?<name>[^\s.]+\.(BR|BK))(\s+(?<code>[0-7]{1,6}))?\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex FileName();
 }

@@ -13,10 +13,10 @@ namespace Retrocore.Debug;
 /// <remarks>
 ///  <para>
 ///   <c>retrocore bcpl pack source...</c> writes a copy of the pack with the program, its load map and its symbols on
-///   it. The pack must have the operating system, <c>BCPL.RUN</c>, <c>BLDR.RUN</c> and <c>Sys.Bk</c>, and
-///   <c>ASM.RUN</c> for a source in assembly (<c>.asm</c>). The program has the first file's name, or <c>--name</c>'s,
-///   and so does the new pack, in the current folder, unless <c>--output</c> says another. With <c>--start</c> the new
-///   pack starts the program the first time it boots.
+///   it. The pack must have the operating system, <c>BLDR.RUN</c> and <c>Sys.Bk</c>, <c>BCPL.RUN</c> for a source in
+///   BCPL and <c>ASM.RUN</c> for one in assembly (<c>.asm</c>). The program has the first file's name, or
+///   <c>--name</c>'s, and so does the new pack, in the current folder, unless <c>--output</c> says another. With
+///   <c>--start</c> the new pack starts the program the first time it boots.
 ///  </para>
 /// </remarks>
 internal static class BcplCommand

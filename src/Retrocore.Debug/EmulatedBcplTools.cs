@@ -49,7 +49,7 @@ internal static partial class EmulatedBcplTools
     /// </exception>
     /// <exception cref="InvalidDataException">The pack doesn't have what it needs, or never starts.</exception>
     /// <exception cref="IOException">A file doesn't read, or the pack has no room.</exception>
-    /// <exception cref="TimeoutException">The compiler or the loader never finished.</exception>
+    /// <exception cref="TimeoutException">A tool never finished.</exception>
     internal static BcplProgram Build(byte[] pack, string name, IReadOnlyList<string> files, Action? poll = null)
     {
         IEditableVolume volume = EmulatedAltoExecutive.Volume(pack);
@@ -122,7 +122,7 @@ internal static partial class EmulatedBcplTools
         if (errors.Count != 0) { return Failed(errors); }
 
         string stemsInOrder = string.Join(' ', files.Select(Path.GetFileNameWithoutExtension));
-        volume = EmulatedAltoExecutive.Volume(RunImage(pack, "loader", [$"BLDR/L/V/F {name}/S {stemsInOrder}"], poll));
+        volume = EmulatedAltoExecutive.Volume(RunImage(pack, [$"BLDR/L/V/F {name}/S {stemsInOrder}"], poll));
         string map = Has(volume, $"{name}.BS") ? Text(volume.Read($"{name}.BS")) : "";
         errors.AddRange(LoaderErrors(map, translated.ToDictionary(source => Path.ChangeExtension(source, ".BR"), source => sources[source])));
 
@@ -293,7 +293,6 @@ internal static partial class EmulatedBcplTools
         string[] ordered = [.. translated.OrderBy(IsAssembly)];
         byte[] compiled = RunImage(
             pack,
-            "compiler",
             [.. ordered.Select(source => IsAssembly(source) ? $"ASM/E {source}" : $"BCPL/F {source}")],
             poll);
 
@@ -318,7 +317,7 @@ internal static partial class EmulatedBcplTools
 
             if (finished) { continue; }
             string why = IsAssembly(source)
-                ? "The assembler stopped without saying why. It does when .GET goes more than three files deep."
+                ? "The assembler stopped without saying why. It does with more than three levels of .GET."
                 : "The compiler stopped without saying why.";
 
             errors.Add(new(sources[source], Line: null, why));
@@ -389,7 +388,7 @@ internal static partial class EmulatedBcplTools
         return sources;
     }
 
-    private static byte[] RunImage(byte[] pack, string tool, IReadOnlyList<string> commands, Action? poll)
+    private static byte[] RunImage(byte[] pack, IReadOnlyList<string> commands, Action? poll)
     {
         try
         {
@@ -397,7 +396,7 @@ internal static partial class EmulatedBcplTools
         }
         catch (TimeoutException exception)
         {
-            string hint = tool == "compiler"
+            string hint = exception.Message.Contains("BCPL/F", StringComparison.Ordinal)
                 ? " The compiler goes round for good on a source with unused names that uses fewer than two. An external procedure counts as used."
                 : "";
 

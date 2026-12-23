@@ -15,11 +15,11 @@ first time the pack boots, as the Executive then empties the file the command is
 
 ## The pack with the tools
 
-It needs the operating system, the compiler (`BCPL.RUN`), the loader (`BLDR.RUN`) and `Sys.Bk`, which tells the loader
-where the operating system's procedures are. Retrocore has none of these. Bitsavers' `tdisk4.dsk`, from its
+It needs the operating system, the loader (`BLDR.RUN`) and `Sys.Bk`, which tells the loader where the operating system's
+procedures are, and for the sources the compiler (`BCPL.RUN`) or the assembler (`ASM.RUN`). Retrocore has none of these.
+Bitsavers' `tdisk4.dsk`, from its
 [disks for the Salto simulator](https://bitsavers.trailing-edge.com/bits/Xerox/Alto/simulator/salto/disks/), has them
-all and the assembler (`ASM.RUN`), with the compiler of March 10, 1980; unpack the `.Z` file first. Its `bcpl.dsk`
-lacks `Sys.Bk`.
+all, with the compiler of March 10, 1980; unpack the `.Z` file first. Its `bcpl.dsk` lacks `Sys.Bk`.
 
 ## The sources
 
@@ -63,7 +63,7 @@ arguments are in AC0 and AC1, the result goes in AC0, AC2 must be as it was, and
 one AC3 has. BCPL calls it once a source has `external [ AddUp ]`.
 
 - `.get "names.d"` and `.getnolist` take a file from beside the source, or from the pack, as `get` does. The assembler
-  stops without an error when they go more than three files deep.
+  stops without an error at the fourth level of them.
 - Upper and lower case are different, except in the assembler's own names, which are all in one or the other.
 - Two sources can't have the same name with different types, as both would make `<name>.BR`.
 

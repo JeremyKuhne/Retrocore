@@ -123,5 +123,12 @@ public class BcplMapModuleTests
         module.Label(0x322 * 2).Should().Be("Sub");
         module.Label(0x323 * 2).Should().BeNull();
         module.Start.Should().Be(0x301 * 2);
+
+        // The loader starts a program at the second word, where a file from the assembler can have any name or none.
+        module = new(
+            "   a.BR\t\t\t  1400\r\tAid\t\t  1000\t  1400\tL     X\r\tStart\t\t  1001\t  1401\tL     X\r"
+                + "\t\t\t\t  1401\t\t     2 (2)\r");
+
+        module.Start.Should().Be(0x301 * 2);
     }
 }

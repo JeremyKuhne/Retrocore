@@ -362,7 +362,7 @@ there.
 - The calls of the emulated instructions as a call stack, for BCPL's programs above all (built, 9).
 - Building Alto programs, with the Alto's own tools run on the emulated machine: BCPL's (built, 10), with the load
   map's names in the debugger (built, 11), and from a launch (built, 12). Left are a `retrocore.json` environment for
-  it, and Mesa. Its programs can have sources in assembly (built, 13).
+  it, and Mesa. BCPL's programs can have sources in assembly (built, 13).
 - RS-232, the other communications boards and raw host Ethernet.
 
 ## Progress
@@ -925,6 +925,6 @@ there.
   first procedure, as a launch of an Atari ST `executable` does.
 - **Phase 13, assembly in BCPL programs** (2026-12-23): `retrocore bcpl` and a launch's `bcpl` take `.asm` sources, which
   `ASM.RUN` assembles as *Alto Subsystems* (October 1979) describes it. Its errors have their file and line. The loader
-  gives a program's start as the second word of its first file's code, whether or not a label is there, so the first
-  file can't be assembly. The load map calls assembly's names labels, and the debugger takes those of a file with no
+  starts a program at the second word of its first file's code, whether or not a label is there (checked with a program
+  whose first word stops it), so the first file can't be assembly. The load map calls assembly's names labels, and the debugger takes those of a file with no
   procedure as it does procedures.

@@ -20,7 +20,7 @@ namespace Retrocore.Media;
 ///   only when every file reads. That goes for a file with a resource fork too, which is not read yet.
 ///  </para>
 /// </remarks>
-public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, ISectorVolume
+public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverableVolume
 {
     private const int BlockSize = 512;
     private const int Root = 2;
@@ -194,6 +194,286 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, ISectorVolum
         byte[] changed = [.. _image];
         contents.CopyTo(changed.AsSpan(index * BlockSize));
         return _container(changed);
+    }
+
+    /// <inheritdoc/>
+    public bool CanMark(bool free) => Space is not null;
+
+    /// <inheritdoc/>
+    public byte[] Mark(IReadOnlyList<int> sectors, bool free)
+    {
+        ArgumentNullException.ThrowIfNull(sectors);
+        ProDosVolume work = Copy();
+        foreach (int block in sectors) { work.Mark(block, free); }
+        return _container(work._image);
+    }
+
+    /// <inheritdoc/>
+    public bool KnowsEveryFile(bool exactly)
+    {
+        HashSet<int> seen = [Root];
+        Queue<int> directories = new([Root]);
+        while (directories.TryDequeue(out int directory))
+        {
+            try
+            {
+                // A directory that counts more files than it has lost some.
+                byte[] header = Block(directory);
+                ProDosEntry[] entries = [.. Entries(directory)];
+                if ((header[4] >> 4) != (directory == Root ? 15 : 14) || Word(header, 0x25) > entries.Length)
+                {
+                    return false;
+                }
+
+                foreach (ProDosEntry entry in entries)
+                {
+                    if (entry.Storage is 4 or 5) { return false; }
+                    HashSet<int> blocks = [.. entry.Storage == 13 ? Followed(entry.Key) : Pointed(entry)];
+                    if (blocks.Count < entry.Blocks || (exactly && blocks.Count > entry.Blocks) || blocks.Any(block => block >= Blocks))
+                    {
+                        return false;
+                    }
+
+                    if (entry.Storage != 13) { continue; }
+                    if (!seen.Add(entry.Key)) { return false; }
+                    directories.Enqueue(entry.Key);
+                }
+            }
+            catch (InvalidDataException)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public bool CanSeparate(string path) => KnowsEveryFile(exactly: false) && Locate(PathOf(path)).Entry.Storage is 1 or 2 or 3;
+
+    /// <inheritdoc/>
+    public byte[] Separate(string path)
+    {
+        string clean = PathOf(path);
+        (ProDosEntry entry, string part) = Locate(clean);
+        if (entry.Storage is not (1 or 2 or 3))
+        {
+            throw new NotSupportedException($"Retrocore makes no copy of what '{part}' is.");
+        }
+
+        if (!KnowsEveryFile(exactly: false))
+        {
+            throw new InvalidDataException("Not every file can be followed, so what is free is not known.");
+        }
+
+        ProDosVolume work = Copy();
+        HashSet<int> own = [];
+        IReadOnlyList<SectorUse> uses = Map().Sectors;
+        for (int block = 0; block < Blocks; block++)
+        {
+            // Nothing that is in use for anything is taken, whatever the bitmap says.
+            if (uses[block].Files.Count != 0 || uses[block].Kind != SectorKind.Free)
+            {
+                work._claimed.Add(block);
+            }
+        }
+
+        int key = Own(entry.Key, entry.Storage - 1, first: 0);
+        Span<byte> changed = work.WriteBlock(entry.Block).Slice(entry.Offset, EntrySize);
+        Put(changed, 0x11, key);
+
+        // A count that did not agree with the file's blocks still shows that something is wrong.
+        if (Pointed(entry).Distinct().Count() == entry.Blocks) { Put(changed, 0x13, own.Count); }
+        return _container(work._image);
+
+        // The file's own block for one of its blocks, whose data is the file's from a place, in blocks, and for those that it
+        // names when it is an index. One shared past the file's end holds nothing of its, so it goes.
+        int Own(int block, int level, int first)
+        {
+            if (block == 0) { return 0; }
+            if (block >= Blocks)
+            {
+                throw new InvalidDataException($"'{part}' names block {block}, which the volume does not have.");
+            }
+
+            int copy = block;
+            if (uses[block].Files.Count > 1)
+            {
+                if (first > 0 && first * BlockSize >= entry.Length) { return 0; }
+                copy = work.Allocate();
+                Block(block).CopyTo(work.WriteBlock(copy));
+            }
+
+            for (int at = 0; level > 0 && at < IndexSize; at++)
+            {
+                Point(work.WriteBlock(copy), at, Own(Point(Block(block), at), level - 1, first + (level == 2 ? at * IndexSize : at)));
+            }
+
+            _ = own.Add(copy);
+            return copy;
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Deleting a file clears the first byte of its entry, which had the kind of storage and the length of its name; its
+    ///   blocks and its length say the first, and the zeros after a name the second, unless ProDOS renamed the file: that
+    ///   leaves the end of a longer name after the new one. A deleted directory was empty, so none is found.
+    ///  </para>
+    /// </remarks>
+    public IReadOnlyList<DeletedFile> Deleted() => Problems.Count != 0
+        ? []
+        : DeletedFiles.Whole(Map(), Erased().Select(found => (found.File, (IReadOnlyCollection<int>)found.Blocks)));
+
+    /// <inheritdoc/>
+    public byte[] Recover(DeletedFile file, string? name = null)
+    {
+        ProDosVolume work = Copy();
+        DeletedFiles.Require(this, file);
+        ProDosDeletedFile erased = Erased().First(erased => erased.File?.Place == file.Place);
+        string own = file.Path[(file.Path.LastIndexOf('/') + 1)..];
+        string next = name ?? file.Name;
+        ValidateName(next);
+        if (IsTaken(erased.Directory, next))
+        {
+            throw new IOException($"The directory already has '{next.ToUpperInvariant()}'.");
+        }
+
+        RequireRoom(erased.Directory);
+        (int block, int offset) = Math.DivRem(file.Place, BlockSize);
+        Span<byte> entry = work.WriteBlock(block).Slice(offset, EntrySize);
+        entry[0] = (byte)((erased.Storage << 4) | own.Length);
+        if (next != own) { PutName(entry, next); }
+        foreach (int used in erased.Blocks) { work.Mark(used, free: false); }
+        foreach (int index in erased.Swapped) { Swap(work.WriteBlock(index)); }
+        Put(work.WriteBlock(erased.Directory), 0x25, Word(Block(erased.Directory), 0x25) + 1);
+        return _container(work._image);
+    }
+
+    private bool IsTaken(int directory, string name) => Entries(directory, strict: false).Any(entry => MediaFileRules.Same(entry.Name, name));
+
+    // The deleted files of the directories that read and have a directory's header, whoever has their blocks now.
+    private IEnumerable<ProDosDeletedFile> Erased()
+    {
+        HashSet<int> seen = [Root];
+        Queue<(int Key, string Path)> directories = new([(Root, "")]);
+        while (directories.TryDequeue(out (int Key, string Path) directory))
+        {
+            string parent = directory.Path.Length == 0 ? "" : $"{directory.Path}/";
+            List<(ProDosEntry Entry, string Part)> parts;
+            try
+            {
+                parts = [.. Parts(directory.Key)];
+            }
+            catch (InvalidDataException)
+            {
+                continue;
+            }
+
+            foreach ((ProDosEntry entry, string part) in parts)
+            {
+                if (entry.Storage == 13 && seen.Add(entry.Key))
+                {
+                    directories.Enqueue((entry.Key, parent + part));
+                }
+            }
+
+            byte[] header = Block(directory.Key);
+            if ((header[4] >> 4) != (directory.Key == Root ? 15 : 14)) { continue; }
+            foreach (int block in DirectoryChain(directory.Key))
+            {
+                byte[] data = Block(block);
+                for (int index = block == directory.Key ? 1 : 0; index < PerBlock(header); index++)
+                {
+                    int offset = 4 + (index * EntrySize);
+                    if (data[offset] == 0 && ErasedAt(data.AsSpan(offset, EntrySize), directory.Key, parent, (block * BlockSize) + offset) is { } file)
+                    {
+                        yield return file;
+                    }
+                }
+            }
+        }
+    }
+
+    private ProDosDeletedFile? ErasedAt(ReadOnlySpan<byte> entry, int directory, string parent, int place)
+    {
+        ReadOnlySpan<byte> text = entry.Slice(1, 15);
+        int length = text.IndexOf((byte)0);
+        string name = Encoding.ASCII.GetString(length < 0 ? text : text[..length]);
+        byte[] whole = entry.ToArray();
+        (int type, int key, int count) = (whole[0x10], Word(whole, 0x11), Word(whole, 0x13));
+        int bytes = whole[0x15] | (whole[0x16] << 8) | (whole[0x17] << 16);
+        if (!IsName(name) || type == 15 || key < 3 || key >= Blocks || count == 0) { return null; }
+
+        int storage = count == 1 ? 1 : bytes <= IndexSize * BlockSize ? 2 : 3;
+        List<int> blocks = [key];
+        List<int> swapped = [];
+        bool isWhole = storage != 1 || bytes <= BlockSize;
+        bool isSure = true;
+        for (int level = storage, from = 0; level > 1; level--)
+        {
+            int to = blocks.Count;
+            for (; from < to; from++)
+            {
+                if (Named(blocks[from], out bool isSwapped, ref isSure) is not { } named)
+                {
+                    isWhole = false;
+                    continue;
+                }
+
+                blocks.AddRange(named);
+                if (isSwapped) { swapped.Add(blocks[from]); }
+            }
+        }
+
+        int[] own = [.. blocks.Distinct()];
+        isWhole &= blocks.Count == count && own.Length == count;
+        const string Unsure = "Its list of blocks can be read in two ways, so its contents may be another file's.";
+        DeletedFile? file = isWhole
+            ? new(parent + name, DeletedFiles.FreeName(this, name, free => IsTaken(directory, free)), TypeName(type), bytes, count, place, isSure ? null : Unsure)
+            : null;
+
+        return new(file, directory, storage, own, swapped);
+    }
+
+    // The blocks an index block names, or null when it is none. ProDOS exchanges the halves of a deleted file's, and SOS and
+    // Retrocore leave them. Where both ways name blocks of the volume, those that are free are taken for the file's, and
+    // where both or neither are, those that follow each other more closely. Either is sure only when they nearly touch, as
+    // another file may have the file's own by now.
+    private List<int>? Named(int block, out bool isSwapped, ref bool isSure)
+    {
+        const int Near = 16;
+        byte[] index = Block(block);
+        List<int>? asIs = OnVolume();
+        Swap(index);
+        List<int>? exchanged = OnVolume();
+        isSwapped = asIs is null;
+        if (asIs is null || exchanged is null || asIs.SequenceEqual(exchanged))
+        {
+            return asIs ?? exchanged;
+        }
+
+        (bool isFree, bool isExchangedFree) = (asIs.All(Available), exchanged.All(Available));
+        isSwapped = isFree == isExchangedFree ? Steps(exchanged).Sum() < Steps(asIs).Sum() : isExchangedFree;
+        List<int> chosen = isSwapped ? exchanged : asIs;
+        isSure &= Steps(chosen).All(step => step <= Near);
+        return chosen;
+
+        List<int>? OnVolume()
+        {
+            int[] named = [.. Enumerable.Range(0, IndexSize).Select(at => Point(index, at)).Where(point => point != 0)];
+            return named.All(point => point >= 3 && point < Blocks && !IsBitmap(point)) ? [.. named] : null;
+        }
+
+        IEnumerable<long> Steps(List<int> named) => named.Prepend(block).Zip(named, (before, after) => Math.Abs((long)after - before));
+    }
+
+    private static void Swap(Span<byte> index)
+    {
+        byte[] low = index[..IndexSize].ToArray();
+        index[IndexSize..].CopyTo(index);
+        low.CopyTo(index[IndexSize..]);
     }
 
     // A directory's entries, or none when it does not read.

@@ -1295,6 +1295,234 @@ internal sealed class MediaWindow : Window
         if (file?.TryGetLocalPath() is { } path) { await SaveConverted(path, chosen, pane); }
     }
 
+    /// <summary>
+    ///  Lists what is wrong with the active pane's volume, and makes the repair that is picked, until none is.
+    /// </summary>
+    /// <returns>When the list is closed, or nothing is wrong.</returns>
+    internal async Task CheckVolume()
+    {
+        if (_overlay.Children.Count != 0 || OnImage("Volumes are checked") is not { } on)
+        {
+            return;
+        }
+
+        await CheckVolume(on);
+
+        // A repair makes the rows anew, so the one that had the keyboard before the list is gone.
+        _active.FocusList();
+    }
+
+    private async Task CheckVolume(ImageLocation on)
+    {
+        for (string? repaired = null; ;)
+        {
+            IReadOnlyList<VolumeFault>? faults = null;
+            await Work(async () => faults = await Task.Run(() =>
+            {
+                on = (ImageLocation)on.Current();
+                return VolumeCheck.Check(on.Volume ?? throw new InvalidDataException($"{on.Title} no longer has the volume."));
+            }));
+
+            if (faults is null) { return; }
+            if (faults.Count == 0)
+            {
+                string found = on.Volume is ISectorVolume ? "Every file reads, and each sector has one use." : "Every file reads.";
+                Notify($"{(repaired is null ? "" : $"{repaired}: done. ")}{on.Title} has no damage. {found}", "info");
+                return;
+            }
+
+            IEnumerable<QuickPickItem<VolumeRepair>> items = faults.Select(fault => new QuickPickItem<VolumeRepair>
+            {
+                Label = fault.Repair?.Name ?? "No repair here",
+                Detail = fault.Text,
+                Wraps = true,
+                Value = fault.Repair
+            });
+
+            string title = $"{on.Title}: {faults.Count:N0} {(faults.Count == 1 ? "Fault" : "Faults")}";
+            QuickPickItem<VolumeRepair>? picked = await QuickPick.Show(_overlay, [.. items], title, "Select a repair, which is not saved until you save it");
+            if (picked is null) { return; }
+            if (picked.Value is not { } repair) { continue; }
+            bool done = false;
+            await Work(async () =>
+            {
+                await ChangeNow(on, repair.Name, editor => editor.Change(repair.Apply));
+                done = true;
+            });
+
+            if (!done) { return; }
+            repaired = repair.Name;
+        }
+    }
+
+    /// <summary>
+    ///  Lists the deleted files of the active pane's volume that are still whole, and puts back the one that is picked,
+    ///  until none is.
+    /// </summary>
+    /// <returns>When the list is closed, or no such file is left.</returns>
+    internal async Task RecoverFiles()
+    {
+        if (_overlay.Children.Count != 0 || OnImage("Deleted files are found") is not { } on)
+        {
+            return;
+        }
+
+        await RecoverFiles(on);
+
+        // A file that came back makes the rows anew, so the one that had the keyboard before the list is gone.
+        _active.FocusList();
+    }
+
+    private async Task RecoverFiles(ImageLocation on)
+    {
+        for (string? recovered = null; ;)
+        {
+            IReadOnlyList<DeletedFile>? files = null;
+            await Work(async () => files = await Task.Run(() =>
+            {
+                on = (ImageLocation)on.Current();
+                return on.Volume is IRecoverableVolume volume
+                    ? volume.Deleted()
+                    : throw new NotSupportedException($"Retrocore does not find the deleted files of this {on.Volume?.FileSystem} volume.");
+            }));
+
+            if (files is null) { return; }
+            if (files.Count == 0)
+            {
+                string none = recovered is null ? "has no deleted file that is still whole." : "has no other deleted file that is still whole.";
+                Notify($"{(recovered is null ? "" : $"{recovered} is back. ")}{on.Title} {none}", "info");
+                return;
+            }
+
+            IEnumerable<QuickPickItem<DeletedFile>> items = files.Select(file => new QuickPickItem<DeletedFile>
+            {
+                Label = file.Path,
+                Detail = Described(file),
+                Wraps = true,
+                Value = file
+            });
+
+            string title = $"{on.Title}: {files.Count:N0} Deleted {(files.Count == 1 ? "File" : "Files")}";
+            QuickPickItem<DeletedFile>? picked = await QuickPick.Show(_overlay, [.. items], title, "Select a file to recover, which is not saved until you save it");
+            if (picked?.Value is not { } chosen) { return; }
+            bool done = false;
+            await Work(async () =>
+            {
+                await ChangeNow(on, $"Recover {chosen.Path}", editor => editor.Change(volume => ((IRecoverableVolume)volume).Recover(chosen)));
+                done = true;
+            });
+
+            if (!done) { return; }
+            recovered = chosen.Name;
+        }
+
+        static string Described(DeletedFile file)
+        {
+            string own = file.Path[(file.Path.LastIndexOf('/') + 1)..];
+            string size = file.Length is { } bytes ? $"{bytes:N0} bytes" : $"{file.Sectors:N0} sectors";
+            string name = file.Path == file.Name || own == file.Name ? "" : $" Another file has its name now, so it comes back as {file.Name}.";
+            return $"{(file.Type.Length == 0 ? "" : $"{file.Type}, ")}{size}.{name}{(file.Doubt is null ? "" : $" {file.Doubt}")}";
+        }
+    }
+
+    /// <summary>
+    ///  Lists what differs between the volumes in the two panes, and shows the file that is picked in both.
+    /// </summary>
+    /// <returns>When the list is closed, or the file shows.</returns>
+    internal async Task ComparePanes()
+    {
+        if (_overlay.Children.Count != 0 || IsWorking()) { return; }
+        if (OnVolume(_left) is not { } left || OnVolume(_right) is not { } right)
+        {
+            Notify("Volumes are compared between the two panes. Open one in each first.", "info");
+            return;
+        }
+
+        VolumeComparison? comparison = null;
+        await Work(async () => comparison = await Task.Run(() =>
+        {
+            (left, right) = ((ImageLocation)left.Current(), (ImageLocation)right.Current());
+            return left.Volume is { } first && right.Volume is { } second
+                ? VolumeComparison.Compare(first, second)
+                : throw new InvalidDataException("An image no longer has its volume.");
+        }));
+
+        if (comparison is null) { return; }
+        if (comparison.IsSame)
+        {
+            Notify($"Nothing differs between {left.Title} and {right.Title}. {comparison.Summary}", "info");
+            return;
+        }
+
+        List<QuickPickItem<FileDifference>> items =
+        [
+            .. comparison.Files.Select(file => new QuickPickItem<FileDifference>
+            {
+                Label = file.Path,
+                Detail = Described(file),
+                Wraps = true,
+                Value = file
+            }),
+            .. comparison.Rest.Select(text => new QuickPickItem<FileDifference>
+            {
+                Label = "Besides the files",
+                Detail = text,
+                Wraps = true
+            })
+        ];
+
+        string title = $"First {left.Title}, Second {right.Title}: {items.Count:N0} {(items.Count == 1 ? "Difference" : "Differences")}";
+        QuickPickItem<FileDifference>? picked = await QuickPick.Show(_overlay, items, title, $"Select a file to show it in both panes. {comparison.Summary}");
+        if (picked?.Value is { } chosen)
+        {
+            await Reveal(_left, left, chosen.First);
+            await Reveal(_right, right, chosen.Second);
+        }
+
+        _active.FocusList();
+
+        static string Described(FileDifference file) => file.Kind switch
+        {
+            FileDifferenceKind.OnlyFirst => $"Only on the first. {file.Text}",
+            FileDifferenceKind.OnlySecond => $"Only on the second. {file.Text}",
+            _ => file.Text
+        };
+    }
+
+    private static ImageLocation? OnVolume(MediaPane pane) => pane.Location is ImageLocation on && on.Number is not null ? on : null;
+
+    // Shows a file's directory in a pane, with the file selected.
+    private static async Task Reveal(MediaPane pane, ImageLocation on, MediaFile? file)
+    {
+        if (file is null) { return; }
+        string directory = await Task.Run(() => DirectoryOf(on.Volume, file.Path));
+        if ((pane.Location as ImageLocation)?.Directory == directory)
+        {
+            pane.SelectFile(file.Path);
+            if (pane.Selected.Any(item => item.File?.Path == file.Path)) { return; }
+        }
+
+        // The pane's filter can hide the file, and does not stay when it goes somewhere.
+        pane.Go(new ImageLocation(on.Image, on.Number, directory), file.Name);
+        await pane.Settled;
+        pane.SelectFile(file.Path);
+    }
+
+    // The directory that lists a file. A slash can be part of a name too, as in LDOS's.
+    private static string DirectoryOf(IMediaVolume? volume, string path)
+    {
+        int slash = path.LastIndexOf('/');
+        if (volume is null || slash <= 0) { return ""; }
+        try
+        {
+            return volume.List(path[..slash]).Any(file => file.Path == path) ? path[..slash] : "";
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException)
+        {
+            return "";
+        }
+    }
+
     private static string Losses(IReadOnlyList<string> losses) => losses switch
     {
         [] => "Keeps all the data.",
@@ -1706,6 +1934,22 @@ internal sealed class MediaWindow : Window
         {
             menu.Add([new(Icon: null, $"Convert {shown.Title}…", () => _ = PickConversion(() => shown.Image, shown.Number)),
                 new(Icon: null, "Edit Image Bytes", () => _ = EditImage(shown.Image.Again))]);
+        }
+
+        if (_active.Location is ImageLocation { Number: not null, Volume: { } whole and not ITapeVolume })
+        {
+            List<TreeAction> rescue = [new(Icon: null, "Check for Damage…", () => _ = CheckVolume())];
+            if (whole is IRecoverableVolume)
+            {
+                rescue.Add(new(Icon: null, "Recover Deleted Files…", () => _ = RecoverFiles()));
+            }
+
+            menu.Add(rescue);
+        }
+
+        if (OnVolume(_left) is not null && OnVolume(_right) is not null)
+        {
+            menu.Add([new(Icon: null, "Compare the Two Panes…", () => _ = ComparePanes())]);
         }
 
         bool files = selected.Count != 0 && selected.All(each => each.File is not null);

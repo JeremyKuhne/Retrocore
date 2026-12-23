@@ -35,6 +35,12 @@ namespace Retrocore.Debug;
 ///   it too (<see cref="MediaSearch"/>); the exit code is 1 when there are none.
 ///  </para>
 ///  <para>
+///   <c>check image</c> lists what is wrong with a volume (<see cref="VolumeCheck"/>), with an exit code of 1 when
+///   something is, and <c>repair image number</c> repairs one of those, where there is a repair, as another change.
+///   <c>deleted image</c> lists the deleted files that are still whole, and <c>recover image number [name]</c> puts one of
+///   them back.
+///  </para>
+///  <para>
 ///   <c>put image file [name]</c> copies a file onto the image, <c>rm</c> deletes one, <c>mv</c> renames one, and
 ///   <c>lock</c> and <c>unlock</c> do so, where the volume is an <see cref="IEditableVolume"/>. A file named as
 ///   <c>get</c> names an Apple II's copies gets back its name, type and address; <c>--type</c> and <c>--address</c> say
@@ -60,6 +66,11 @@ internal static class MediaCommand
                retrocore media get <image> --all <folder> [--text] [--volume <number>] [--overwrite]
                retrocore media view <image> <name> [--hex | --text | --code] [--volume <number>]
                retrocore media map <image> [name] [--volume <number>]
+               retrocore media check <image> [--volume <number>]
+               retrocore media repair <image> <number> [--volume <number>]
+               retrocore media deleted <image> [--volume <number>]
+               retrocore media recover <image> <number> [name] [--volume <number>]
+               retrocore media compare <image> <other image> [--volume <number>]
                retrocore media find <text> <image or folder>... [--contents] [--json]
                retrocore media put <image> <file> [name] [--text] [--type <type>] [--address <address>] [--volume <number>] [--overwrite]
                retrocore media rm <image> <name> [--volume <number>]
@@ -189,6 +200,18 @@ internal static class MediaCommand
                     return Map(Open(image, number), name: null, output);
                 case ["map", string image, string name] when !all && !overwrite && !json:
                     return Map(Open(image, number), name, output);
+                case ["check", string image] when !all && !overwrite && !json:
+                    return Check(Open(image, number), output);
+                case ["repair", string image, string fault] when !all && !overwrite && !json:
+                    return Repair(image, fault, number, output, error);
+                case ["deleted", string image] when !all && !overwrite && !json:
+                    return Deleted(Open(image, number), output);
+                case ["recover", string image, string file] when !all && !overwrite && !json:
+                    return Recover(image, file, name: null, number, output, error);
+                case ["recover", string image, string file, string name] when !all && !overwrite && !json:
+                    return Recover(image, file, name, number, output, error);
+                case ["compare", string image, string other] when !all && !overwrite && !json:
+                    return Compare(image, other, number, output);
                 case ["info", string image] when !all && !overwrite && number is null:
                     return Info(image, json, output);
                 case ["ls", string image] when !all && !overwrite:
@@ -681,6 +704,128 @@ internal static class MediaCommand
             ? tape.Move(path, to - 1)
             : throw new ArgumentException($"'{place}' is no place on the tape, which has files 1 to {most}.");
     }
+
+    // Lists what is wrong with a volume, numbered for the repair of each.
+    private static int Check((IMediaVolume Volume, MediaReading Reading) source, TextWriter output)
+    {
+        (IMediaVolume volume, MediaReading reading) = source;
+        output.WriteLine(Describe(volume));
+        IReadOnlyList<VolumeFault> faults = VolumeCheck.Check(volume);
+        for (int index = 0; index < faults.Count; index++)
+        {
+            output.WriteLine($"{index + 1}. {Printable(faults[index].Text)}");
+            if (faults[index].Repair is { } repair)
+            {
+                output.WriteLine($"   Repair {index + 1}: {Printable(repair.Name)}");
+            }
+        }
+
+        foreach (string note in reading.Notes) { output.WriteLine(note); }
+        if (faults.Count == 0)
+        {
+            output.WriteLine(volume is ISectorVolume
+                ? "Every file reads, and each sector has one use."
+                : $"Every file reads. Retrocore has no map of this {volume.FileSystem} volume, so its sectors are not checked.");
+        }
+
+        return faults.Count == 0 ? 0 : 1;
+    }
+
+    private static int Compare(string image, string other, int? number, TextWriter output)
+    {
+        (IMediaVolume first, _) = Open(image, number);
+        (IMediaVolume second, _) = Open(other, number);
+        (string from, string to) = (Path.GetFileName(image), Path.GetFileName(other));
+        if (from == to) { (from, to) = (image, other); }
+        output.WriteLine($"First:  {from}, {Describe(first)}");
+        output.WriteLine($"Second: {to}, {Describe(second)}");
+        VolumeComparison comparison = VolumeComparison.Compare(first, second);
+        foreach (FileDifference file in comparison.Files)
+        {
+            string kind = file.Kind switch
+            {
+                FileDifferenceKind.OnlyFirst => "only first",
+                FileDifferenceKind.OnlySecond => "only second",
+                FileDifferenceKind.Renamed => "renamed",
+                _ => "changed"
+            };
+
+            output.WriteLine($"{kind,-13}{Printable(file.Path)}  {Printable(file.Text)}");
+        }
+
+        foreach (string text in comparison.Rest) { output.WriteLine(Printable(text)); }
+        output.WriteLine(Printable(comparison.Summary));
+        return comparison.IsSame ? 0 : 1;
+    }
+
+    // Repairs what check numbered, and checks again, as what is left has other numbers.
+    private static int Repair(string image, string fault, int? number, TextWriter output, TextWriter error)
+    {
+        string name = "";
+        Change(image, number, error, volume =>
+        {
+            IReadOnlyList<VolumeFault> faults = VolumeCheck.Check(volume);
+            if (!int.TryParse(fault, NumberStyles.None, CultureInfo.InvariantCulture, out int which) || which < 1 || which > faults.Count)
+            {
+                throw new ArgumentException($"'{fault}' is none of the {faults.Count} faults that check lists.");
+            }
+
+            VolumeRepair repair = faults[which - 1].Repair ?? throw new NotSupportedException($"Retrocore has no repair for this. {faults[which - 1].Text}");
+            name = repair.Name;
+            return repair.Apply(volume);
+        });
+
+        output.WriteLine($"Repaired: {Printable(name)}.");
+        _ = Check(Open(image, number), output);
+        return 0;
+    }
+
+    // Lists the deleted files that can be recovered, numbered for that.
+    private static int Deleted((IMediaVolume Volume, MediaReading Reading) source, TextWriter output)
+    {
+        IReadOnlyList<DeletedFile> files = Recoverable(source.Volume).Deleted();
+        output.WriteLine(Describe(source.Volume));
+        for (int index = 0; index < files.Count; index++)
+        {
+            DeletedFile file = files[index];
+            string length = file.Length is { } bytes ? $", {bytes:N0} bytes" : "";
+            output.WriteLine($"{index + 1}. {Printable(file.Path)}  {(file.Type.Length == 0 ? "" : $"{Printable(file.Type)}, ")}{file.Sectors:N0} {((ISectorVolume)source.Volume).Map().Unit}{(file.Sectors == 1 ? "" : "s")}{length}");
+            if (file.Doubt is { } doubt) { output.WriteLine($"   {doubt}"); }
+        }
+
+        if (files.Count == 0) { output.WriteLine("No deleted file is still whole."); }
+        foreach (string note in source.Reading.Notes) { output.WriteLine(note); }
+        return 0;
+    }
+
+    // Puts back a file that deleted numbered.
+    private static int Recover(string image, string file, string? name, int? number, TextWriter output, TextWriter error)
+    {
+        string recovered = "";
+        string? doubt = null;
+        Change(image, number, error, volume =>
+        {
+            IRecoverableVolume recoverable = Recoverable(volume);
+            IReadOnlyList<DeletedFile> files = recoverable.Deleted();
+            if (!int.TryParse(file, NumberStyles.None, CultureInfo.InvariantCulture, out int which) || which < 1 || which > files.Count)
+            {
+                throw new ArgumentException($"'{file}' is none of the {files.Count} files that deleted lists.");
+            }
+
+            DeletedFile found = files[which - 1];
+            doubt = found.Doubt;
+            string directory = volume is IDirectoryVolume ? found.Path[..(found.Path.LastIndexOf('/') + 1)] : "";
+            recovered = $"{directory}{name ?? found.Name}";
+            return recoverable.Recover(found, name);
+        });
+
+        output.WriteLine($"Recovered: {Printable(recovered)}.");
+        if (doubt is not null) { output.WriteLine(doubt); }
+        return 0;
+    }
+
+    private static IRecoverableVolume Recoverable(IMediaVolume volume) => volume as IRecoverableVolume
+        ?? throw new NotSupportedException($"Retrocore does not find the deleted files of this {volume.FileSystem} volume.");
 
     // Shows a volume's sectors, a letter for each, and what is wrong with them; or, with a name, which are the file's.
     private static int Map((IMediaVolume Volume, MediaReading Reading) source, string? name, TextWriter output)

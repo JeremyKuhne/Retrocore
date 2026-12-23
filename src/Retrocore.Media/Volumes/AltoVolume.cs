@@ -40,7 +40,8 @@ internal sealed class AltoVolume : FlatFiles
         if (AltoFileSystem.Open(image, clock) is not { } files) { return null; }
         FlatVolume volume = new("Alto", "", new(files.FreePages, files.PageCount, AltoPages.PageBytes, "pages"))
         {
-            Listing = path => path.EndsWith('.') ? path[..^1] : path
+            Listing = path => path.EndsWith('.') ? path[..^1] : path,
+            Own = [AltoFileSystem.DirectoryName, AltoFileSystem.DescriptorName]
         };
 
         if (files.Problem is { } problem) { volume.Report(problem); }

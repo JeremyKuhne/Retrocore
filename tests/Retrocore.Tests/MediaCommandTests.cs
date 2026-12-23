@@ -7,6 +7,7 @@ using Retrocore.Debug;
 using Retrocore.Hosting;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Volumes;
 using Retrocore.Media.Trs80;
 
 namespace Retrocore.Tests;
@@ -63,6 +64,70 @@ public class MediaCommandTests
         string.Concat(lines.Skip(2)).Count(letter => letter == '#').Should().Be(4);
         Run(0, "map", Write("work.po", MediaExplorerFixtures.ProDos(280)), "dir/child").Should().Contain("#@#");
         Run(1, "map", Write("work.ssd", MediaExplorerFixtures.Ssd())).Should().Contain("no map");
+    }
+
+    /// <summary>
+    ///  What is wrong with a disk is listed with its repairs, and one is made by its number.
+    /// </summary>
+    [TestMethod]
+    public void ChecksAndRepairs()
+    {
+        string disk = Write("games.dsk", MediaVolumeTests.Dos());
+        Run(0, "check", disk).Should().Contain("each sector has one use");
+        byte[] before = File.ReadAllBytes(disk);
+
+        // Track 34's sectors are in use.
+        byte[] damaged = [.. before];
+        damaged.AsSpan((17 * 16 * 256) + 0x38 + (34 * 4), 2).Clear();
+        File.WriteAllBytes(disk, damaged);
+        Run(1, "check", disk).Should().Contain("1. Track 34, sector 0 and 15 more sectors are in use").And.Contain("Repair 1: Mark What No File Has as Free");
+        Run(1, "repair", disk, "2").Should().Contain("none of the 1");
+        File.ReadAllBytes(disk).Should().Equal(damaged);
+        Run(0, "repair", disk, "1").Should().Contain("Repaired: Mark What No File Has as Free.").And.Contain("each sector has one use");
+        File.ReadAllBytes(disk).Should().Equal(before);
+        Run(0, "check", Write("work.ssd", MediaExplorerFixtures.Ssd())).Should().Contain("not checked");
+        Run(1, "repair", Write("other.dsk", MediaVolumeTests.Dos()), "1").Should().Contain("none of the 0");
+        Run(2, "check", disk, "--all");
+    }
+
+    /// <summary>
+    ///  <c>deleted</c> lists the deleted files that are still whole, and <c>recover</c> puts one back.
+    /// </summary>
+    [TestMethod]
+    public void ListsAndRecoversDeletedFiles()
+    {
+        string disk = Write("games.dsk", MediaVolumeTests.Dos());
+        Run(0, "deleted", disk).Should().Contain("No deleted file is still whole.");
+        IEditableVolume before = Dos();
+        string name = before.List().First(file => !file.Locked).Path;
+        Run(0, "rm", disk, name);
+        Run(0, "deleted", disk).Should().Contain($"1. {name}  ");
+        Run(1, "recover", disk, "2").Should().Contain("none of the 1");
+        byte[] deleted = File.ReadAllBytes(disk);
+        Run(0, "recover", disk, "1").Should().Contain($"Recovered: {name}.");
+        File.ReadAllBytes(disk).Should().Equal(MediaVolumeTests.Dos());
+        File.WriteAllBytes(disk, deleted);
+        Run(0, "recover", disk, "1", "BACK AGAIN");
+        Dos().Read("BACK AGAIN").Should().Equal(before.Read(name));
+        Run(1, "deleted", Write("work.ssd", MediaExplorerFixtures.Ssd())).Should().Contain("does not find the deleted files");
+
+        IEditableVolume Dos() => (IEditableVolume)MediaRecognizer.Read(File.ReadAllBytes(disk), ".dsk")[0].Volumes[0];
+    }
+
+    /// <summary>
+    ///  <c>compare</c> lists what differs between two images, and ends with 1 when anything does.
+    /// </summary>
+    [TestMethod]
+    public void ComparesTwoImages()
+    {
+        string disk = Write("games.dsk", MediaVolumeTests.Dos());
+        string other = Write("other.dsk", MediaVolumeTests.Dos());
+        Run(0, "compare", disk, other).Should().StartWith("First:  games.dsk, DOS 3.3").And.Contain("Second: other.dsk").And.EndWith("the same.\n");
+        string name = ((IEditableVolume)MediaRecognizer.Read(MediaVolumeTests.Dos(), ".dsk")[0].Volumes[0]).List().First(file => !file.Locked).Path;
+        Run(0, "rm", other, name);
+        Run(1, "compare", disk, other).Should().Contain($"only first   {name}  ");
+        Run(1, "compare", other, disk).Should().Contain($"only second  {name}  ");
+        Run(1, "compare", disk, Write("work.ssd", MediaExplorerFixtures.Ssd())).Should().Contain("only their files are compared");
     }
 
     /// <summary>

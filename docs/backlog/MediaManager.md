@@ -1,18 +1,18 @@
 # Backlog: the media manager
 
-Status: **approved 2026-12-21; phases 1 to 6 built.** Phase
-1's listings are checked against the directory commands of the emulated DOS 3.3, ProDOS, SOS (Business BASIC), Apple
-Pascal, LDOS, TRSDOS 6, LS-DOS, Color Computer, Commodore 4040, Acorn DFS, and the SoftCard's, Altair's and Kaypro II's
-CP/M; the Portable Disk Drive's is still to check. Of phase 3, files change from the command line and, with undo and
-Save, in the window on DOS 3.3, DOS 3.2, Apple Pascal, LDOS, TRSDOS 6, LS-DOS, RS-DOS and CP/M disks and on ProDOS and
-SOS volumes; GS/OS's extended files still keep a volume from more than a rename or a lock, and two-sided LDOS disks do
-not read. New images of all of these are made, and the systems start from them or use them, images are converted between
-formats, and text and BASIC between systems as they are copied. Changes that are not saved outlive a window that stops.
-The disk or tape in a running machine's drive is changed beside it, and swapped for the changed one on Save.
-What reads, the commands and the window are in [disk images](../DiskImages.md). The media
-manager is a two-pane file explorer for disk, hard disk and tape images. It moves files between images and the local
-file system, converts them on the way, and edits text, BASIC and binary files in place. It is built on the [media
-library](Media.md), whose explorers this plan replaces.
+Status: **approved 2026-12-21; phases 1 to 7 built.**
+Phase 1's listings are checked against the directory commands of the emulated DOS 3.3, ProDOS, SOS (Business BASIC),
+Apple Pascal, LDOS, TRSDOS 1.3 and 6, LS-DOS, NEWDOS/80, Color Computer, Commodore 4040, Acorn DFS, and the SoftCard's,
+Altair's and Kaypro II's CP/M; the Portable Disk Drive's is still to check, and TRSDOS 2.3's, of which there was no disk
+to try. Of phase 3, files change from the command line and, with undo and Save, in the window on DOS 3.3, DOS 3.2, Apple
+Pascal, RS-DOS and CP/M disks, on the TRS-80 systems' and on ProDOS and SOS volumes; GS/OS's extended files still keep a
+volume from more than a rename or a lock, and two-sided LDOS disks do not read. New images of most of these are made, and
+the systems start from them or use them, images are converted between formats, and text and BASIC between systems as
+they are copied. Changes that are not saved outlive a window that stops. The disk or tape in a running machine's drive
+is changed beside it, and swapped for the changed one on Save. What reads, the commands and the window are in [disk
+images](../DiskImages.md). The media manager is a two-pane file explorer for disk, hard disk and tape images. It moves
+files between images and the local file system, converts them on the way, and edits text, BASIC and binary files in
+place. It is built on the [media library](Media.md), whose explorers this plan replaces.
 
 ## What it does
 
@@ -212,8 +212,6 @@ Jeremy, 2026-12-21:
 - Dragging copies and Shift moves. Files come out as exact copies by default. Pictures can be previewed and exported
   as PNG, not edited. Archives (ShrinkIt, `.zip`) and real floppy hardware are left out. Assembly is viewed as a
   disassembly, not edited in place.
-
-Still to settle: which documents cover TRSDOS 1.3 and NEWDOS/80 well enough to write to them.
 
 ## Other tools
 

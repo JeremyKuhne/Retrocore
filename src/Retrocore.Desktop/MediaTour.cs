@@ -656,6 +656,78 @@ internal static class MediaTour
         int Files() => Read().Volumes[0].List().Count;
     }
 
+    // Finds the damage planted on a disk, and repairs it.
+    private static async Task CheckDisk(MediaWindow window, string disks, Func<string, Task> shot)
+    {
+        NewImageKind kind = NewImage.Kinds.First(kind => kind.Id == "dos33");
+        IEditableVolume whole = Read(NewImage.Create(kind, ".dsk"));
+        byte[] image = Read(whole.Write("LETTER", new byte[600])).Write("NOTES", new byte[600]);
+        byte[] damaged = [.. image];
+        const int Table = (17 * 16 * 256) + 0x38;
+        damaged.AsSpan(Table + (18 * 4), 2).Fill(0xFF);
+        damaged[Table + (30 * 4)] = 0;
+        string disk = Path.Join(disks, "damaged.dsk");
+        File.WriteAllBytes(disk, damaged);
+        window.OpenPath(disk);
+        await Settle(window);
+        MediaPane pane = window.Right.Location?.Title == "damaged.dsk" ? window.Right : window.Left;
+        Task check = window.CheckVolume();
+        await shot("m04f-check");
+        Press(window, Key.Enter);
+        await shot("m04g-check-again");
+        Press(window, Key.Enter);
+        await check;
+        await shot("m04h-checked");
+        Expect(window.Notifications.Any(text => text?.Contains("has no damage", StringComparison.Ordinal) == true), "each repair is made, and then nothing is wrong");
+        Expect(ImageEdits.Find(disk)?.Bytes.SequenceEqual(image) == true, "the repaired disk is as it was");
+        Expect(File.ReadAllBytes(disk).SequenceEqual(damaged), "a repair is not saved until it is");
+        Expect(pane.IsKeyboardFocusWithin, "the keyboard goes back to the files after a check");
+        await window.Undo();
+        await window.Undo();
+        Press(window, Key.W, KeyModifiers.Control);
+        await Settle(window);
+
+        // Deletes a file of the whole disk, and recovers it.
+        string other = Path.Join(disks, "deleted.dsk");
+        File.WriteAllBytes(other, Read(image).Delete("NOTES"));
+        window.OpenPath(other);
+        await Settle(window);
+        pane = window.Right.Location?.Title == "deleted.dsk" ? window.Right : window.Left;
+        Expect(pane.Rows.All(item => item.Name != "NOTES"), "a deleted file does not show");
+        Task recover = window.RecoverFiles();
+        await shot("m04i-deleted");
+        Press(window, Key.Enter);
+        await recover;
+        await shot("m04j-recovered");
+        Expect(pane.Rows.Any(item => item.Name == "NOTES"), "a recovered file shows again");
+        Expect(ImageEdits.Find(other)?.Bytes.SequenceEqual(image) == true, "the disk is as it was before the file was deleted");
+        Expect(pane.IsKeyboardFocusWithin, "the keyboard goes back to the files after a recovery");
+        await window.Undo();
+
+        // Compares it with the disk before, in the other pane, and shows what differs.
+        MediaPane beside = pane == window.Left ? window.Right : window.Left;
+        MediaLocation before = beside.Location ?? throw new TourCheckException("Expected a place in the other pane.");
+        string old = Path.Join(disks, "before.dsk");
+        File.WriteAllBytes(old, Read(image).Write("LETTER", new byte[601], overwrite: true));
+        beside.Go(MediaLocation.Of(old));
+        await Settle(window);
+        Task compare = window.ComparePanes();
+        await shot("m04k-compare");
+        Press(window, Key.Enter);
+        await compare;
+        await shot("m04l-compared");
+        Expect(IsLetter(pane) && IsLetter(beside), "the file that differs is selected in both panes");
+        Expect(pane.IsKeyboardFocusWithin, "the keyboard goes back to the files after a comparison");
+        beside.Go(before);
+        await Settle(window);
+        Press(window, Key.W, KeyModifiers.Control);
+        await Settle(window);
+
+        static bool IsLetter(MediaPane pane) => pane.Selected.Count == 1 && pane.Selected[0].Name == "LETTER";
+
+        static IEditableVolume Read(byte[] image) => (IEditableVolume)MediaRecognizer.Read(image, ".dsk")[0].Volumes[0];
+    }
+
     // Copies a file into the image and moves one off it, undoes that, and saves; the image is then as it was again.
     private static async Task Change(MediaWindow window, string disk, string disks, Func<string, Task> shot)
     {
@@ -744,6 +816,7 @@ internal static class MediaTour
         await Settle(window);
         Expect(File.ReadAllBytes(disk).SequenceEqual(before), "undoing past a save and saving again gives the image back");
 
+        await CheckDisk(window, disks, shot);
         NewImageKind proDos = NewImage.Kinds.First(kind => kind.Id == "prodos");
         await window.MakeImage(Path.Join(disks, "new.po"), proDos, "FRESH", kilobytes: 800, system: null, window.Right);
         await shot("m04c-new");

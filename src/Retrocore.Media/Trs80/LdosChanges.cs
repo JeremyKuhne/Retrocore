@@ -26,6 +26,12 @@ internal static class LdosChanges
     private const byte Changed = 0x40;
     private const byte MadeByCreate = 0x80;
 
+    // The same bits where an entry has no date (NEWDOS/80 Version 2.0, section 5.7): the file does not grow, keeps the
+    // room past its end, and was written to since it was last copied.
+    private const byte OlderKeepsRoom = 0x40;
+    private const byte OlderFlags = 0x80 | OlderKeepsRoom;
+    private const byte OlderChanged = 0x20;
+
     /// <summary>
     ///  Adds a file that the disk does not have, in the lowest free granules, with no passwords.
     /// </summary>
@@ -39,7 +45,7 @@ internal static class LdosChanges
     {
         byte[] entry = new byte[EntrySize];
         entry[0] = LdosDisk.InUse;
-        entry[1] = Changed;
+        entry[1] = ChangedFlag(layout);
         LdosDisk.Key(name, extension).CopyTo(entry, 5);
         entry[16] = LdosDisk.BlankPassword & 0xFF;
         entry[17] = LdosDisk.BlankPassword >> 8;
@@ -53,21 +59,26 @@ internal static class LdosChanges
     /// <param name="layout">The disk's layout.</param>
     /// <param name="file">The file.</param>
     /// <param name="contents">Its new bytes.</param>
+    /// <param name="isCopy">Whether they are the same bytes, so that the file keeps its date and flags.</param>
     /// <exception cref="InvalidDataException">The file's extents are damaged.</exception>
     /// <exception cref="InvalidOperationException">The new contents do not fit, and the file is gone.</exception>
-    internal static void Replace(LdosLayout layout, LdosFile file, ReadOnlySpan<byte> contents)
+    internal static void Replace(LdosLayout layout, LdosFile file, ReadOnlySpan<byte> contents, bool isCopy = false)
     {
         byte[] entry = layout.Entry(file.Position);
 
-        // A file made by CREATE keeps the room it has.
-        int least = (entry[1] & MadeByCreate) == 0
+        // A file made by CREATE keeps the room it has, as an older system's can be told to.
+        int least = (entry[1] & KeepsRoom(layout)) == 0
             ? 0
             : Chain(layout, file.Position, file.FullName).Sum(position => Granules(layout, layout.Entry(position), file.FullName).Count());
 
         Delete(layout, file);
-        entry[1] = (byte)((entry[1] & MadeByCreate) | Changed);
-        entry[2] = 0;
-        if (layout.HasTimes) { ClearUser(layout, entry); }
+        if (!isCopy)
+        {
+            entry[1] = (byte)((entry[1] & (layout.IsOlder ? OlderFlags : MadeByCreate)) | ChangedFlag(layout));
+            entry[2] = 0;
+            if (layout.HasTimes) { ClearUser(layout, entry); }
+        }
+
         Store(layout, entry, file.FullName, contents, least, [file.Position, .. LdosDisk.Slots(layout)]);
     }
 
@@ -112,6 +123,76 @@ internal static class LdosChanges
     }
 
     /// <summary>
+    ///  Finds the deleted files, whoever has their granules now.
+    /// </summary>
+    /// <param name="layout">The disk's layout.</param>
+    /// <returns>
+    ///  Each file, the granules of its entry as far as they can be followed, and whether those are all that it had.
+    /// </returns>
+    internal static IReadOnlyList<(LdosFile File, IReadOnlyList<(int Cylinder, int Granule)> Granules, bool IsWhole)> Deleted(LdosLayout layout)
+    {
+        byte[] hit = layout.Read(layout.Directory, 1);
+        List<(LdosFile File, IReadOnlyList<(int Cylinder, int Granule)> Granules, bool IsWhole)> files = [];
+        foreach (int position in LdosDisk.Slots(layout))
+        {
+            byte[] entry = layout.Entry(position);
+            LdosFile file = LdosDisk.File(layout, entry, position, hit[position]);
+            if (hit[position] != 0
+                || (entry[0] & (LdosDisk.InUse | Extension | System)) != 0
+                || !LdosDisk.IsName(file.Name, file.Extension))
+            {
+                continue;
+            }
+
+            // The entries that a file goes on in were cleared, so one that did is not whole.
+            bool isWhole = Link(entry) is null;
+            HashSet<(int Cylinder, int Granule)> granules = [];
+            try
+            {
+                foreach ((int, int) granule in Granules(layout, entry, file.FullName))
+                {
+                    isWhole &= granules.Add(granule);
+                }
+            }
+            catch (InvalidDataException)
+            {
+                isWhole = false;
+            }
+
+            files.Add((file, [.. granules], isWhole && granules.Count * layout.SectorsPerGranule >= file.Sectors));
+        }
+
+        return files;
+    }
+
+    /// <summary>
+    ///  Puts a deleted file back, one that <see cref="Deleted"/> gives as whole.
+    /// </summary>
+    /// <param name="layout">The disk's layout.</param>
+    /// <param name="position">The position of its entry.</param>
+    /// <param name="name">Its name, which no other file on the disk has.</param>
+    /// <param name="extension">Its extension, or empty.</param>
+    /// <exception cref="ArgumentException">The name or extension is not one.</exception>
+    internal static void Recover(LdosLayout layout, int position, string name, string extension)
+    {
+        byte[] key = LdosDisk.Key(name, extension);
+        byte[] gat = layout.Read(layout.Directory, 0);
+        byte[] hit = layout.Read(layout.Directory, 1);
+        byte[] entry = layout.Entry(position);
+        entry[0] |= LdosDisk.InUse;
+        key.CopyTo(entry, 5);
+        foreach ((int cylinder, int granule) in Granules(layout, entry, name))
+        {
+            gat[cylinder] |= (byte)(1 << granule);
+        }
+
+        hit[position] = LdosDisk.Hash(key);
+        layout.WriteEntry(position, entry);
+        layout.Write(layout.Directory, 1, hit);
+        layout.Write(layout.Directory, 0, gat);
+    }
+
+    /// <summary>
     ///  Renames a file.
     /// </summary>
     /// <param name="layout">The disk's layout.</param>
@@ -147,11 +228,45 @@ internal static class LdosChanges
     }
 
     /// <summary>
+    ///  Gets whether every entry in use, or with a hash in the HIT, is a file's that the directory lists, or goes on from
+    ///  one, and every file's extents can be followed to their end.
+    /// </summary>
+    /// <param name="layout">The disk's layout.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool FollowsEveryEntry(LdosLayout layout)
+    {
+        HashSet<int> followed = [];
+        try
+        {
+            foreach (LdosFile file in LdosDisk.Entries(layout))
+            {
+                foreach (int position in Chain(layout, file.Position, file.FullName))
+                {
+                    if (!followed.Add(position)) { return false; }
+                    _ = Granules(layout, layout.Entry(position), file.FullName).Count();
+                }
+            }
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+
+        byte[] hit = layout.Read(layout.Directory, 1);
+        return LdosDisk.AllSlots(layout).All(position => followed.Contains(position)
+            || (hit[position] == 0 && (layout.Entry(position)[0] & LdosDisk.InUse) == 0));
+    }
+
+    /// <summary>
     ///  Gets whether a file is the system's, which it finds by the place of its entry.
     /// </summary>
     /// <param name="file">The file.</param>
     /// <returns>Whether it is.</returns>
     internal static bool IsSystem(LdosFile file) => (file.Attributes & System) != 0;
+
+    private static byte ChangedFlag(LdosLayout layout) => layout.IsOlder ? OlderChanged : Changed;
+
+    private static byte KeepsRoom(LdosLayout layout) => layout.IsOlder ? OlderKeepsRoom : MadeByCreate;
 
     // The user's password, blank, or the time of a disk that has that there, not set.
     private static void ClearUser(LdosLayout layout, byte[] entry)
@@ -330,7 +445,7 @@ internal static class LdosChanges
             (int Cylinder, int Granule) at = (entry[22 + (pair * 2)], place >> 5);
             for (int run = 0; run <= (place & 0x1F); run++)
             {
-                if (at.Cylinder >= layout.Cylinders || at.Granule >= layout.GranulesPerCylinder)
+                if (!layout.Exists(at.Cylinder, at.Granule))
                 {
                     throw new InvalidDataException($"{file}'s extents go past the disk's end.");
                 }

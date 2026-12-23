@@ -289,7 +289,7 @@ public static class MediaRecognizer
             ? change => FloppyChanges.Make(image, format, change)
             : null;
 
-        IMediaVolume?[] volumes = [Trs80Volumes.Ldos(disk, make), Trs80Volumes.RsDos(disk, make)];
+        IMediaVolume?[] volumes = [Trs80Volumes.Ldos(disk, make), Trs80Volumes.Trsdos13(disk, make), Trs80Volumes.RsDos(disk, make)];
         List<IMediaVolume> found = [.. volumes.OfType<IMediaVolume>()];
         if (found.Count == 0 && FatVolumes.Floppy(disk, make) is { } fat) { found.Add(fat); }
 

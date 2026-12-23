@@ -214,7 +214,6 @@ public static class DosDisk
     {
         List<DosCatalogEntry> files = [];
         HashSet<int> seen = [];
-        Span<char> name = stackalloc char[DosFile.MaximumNameLength];
         ReadOnlySpan<byte> vtoc = Sector(disk, sectorsPerTrack, CatalogTrack, 0);
         (int track, int sector) = (vtoc[1], vtoc[2]);
         while (track != 0)
@@ -239,15 +238,7 @@ public static class DosDisk
                 // A first track of 0 is an entry never used; $FF marks a deleted file.
                 if (file[0] is 0 or 0xFF) { continue; }
 
-                for (int index = 0; index < name.Length; index++) { name[index] = (char)(file[3 + index] & 0x7F); }
-                files.Add(new(
-                    (((track * sectorsPerTrack) + sector) * SectorSize) + CatalogEntryStart + (entry * CatalogEntrySize),
-                    name.TrimEnd(' ').ToString(),
-                    (DosFileType)(file[2] & 0x7F),
-                    Locked: (file[2] & 0x80) != 0,
-                    file[0],
-                    file[1],
-                    file[33] | (file[34] << 8)));
+                files.Add(Entry(file, (((track * sectorsPerTrack) + sector) * SectorSize) + CatalogEntryStart + (entry * CatalogEntrySize)));
             }
 
             (track, sector) = (catalog[1], catalog[2]);
@@ -255,6 +246,30 @@ public static class DosDisk
 
         problem = null;
         return files;
+    }
+
+    /// <summary>
+    ///  Reads a file's catalog entry.
+    /// </summary>
+    /// <param name="entry">The entry's bytes.</param>
+    /// <param name="place">Where it is on the disk.</param>
+    /// <returns>The entry.</returns>
+    internal static DosCatalogEntry Entry(ReadOnlySpan<byte> entry, int place)
+    {
+        Span<char> name = stackalloc char[DosFile.MaximumNameLength];
+        for (int index = 0; index < name.Length; index++)
+        {
+            name[index] = (char)(entry[3 + index] & 0x7F);
+        }
+
+        return new(
+            place,
+            name.TrimEnd(' ').ToString(),
+            (DosFileType)(entry[2] & 0x7F),
+            Locked: (entry[2] & 0x80) != 0,
+            entry[0],
+            entry[1],
+            entry[33] | (entry[34] << 8));
     }
 
     /// <summary>

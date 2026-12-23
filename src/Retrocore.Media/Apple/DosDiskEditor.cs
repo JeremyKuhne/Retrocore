@@ -29,8 +29,10 @@ internal sealed class DosDiskEditor
     private const int PairsPerList = DosDiskLayout.PairsPerList;
     private const int FirstPair = DosDiskLayout.FirstPair;
     private const int FreeMap = DosDiskLayout.FreeMap;
-    private const byte Deleted = 0xFF;
+    private const byte DeletedMark = 0xFF;
     private const int NameStart = 3;
+    private const int LastOfName = NameStart + DosFile.MaximumNameLength - 1;
+    private const byte Space = 0xA0;
 
     private readonly int _sectorsPerTrack;
     private readonly IReadOnlyList<DosCatalogEntry> _files;
@@ -123,8 +125,136 @@ internal sealed class DosDiskEditor
         DosCatalogEntry file = _files[index];
         Free(file, Used(except: index));
         Span<byte> entry = Disk.AsSpan(file.Place, DosDiskLayout.EntrySize);
-        entry[NameStart + DosFile.MaximumNameLength - 1] = entry[0];
-        entry[0] = Deleted;
+        entry[LastOfName] = entry[0];
+        entry[0] = DeletedMark;
+    }
+
+    /// <summary>
+    ///  Finds the deleted files, whoever has their sectors now.
+    /// </summary>
+    /// <returns>
+    ///  Each file, with its first list where it was, the sectors that its lists lead to, and whether those are as many as the
+    ///  catalog counts for it.
+    /// </returns>
+    internal IReadOnlyList<(DosCatalogEntry Entry, IReadOnlyCollection<int> Sectors, bool IsWhole)> Deleted()
+    {
+        List<(DosCatalogEntry Entry, IReadOnlyCollection<int> Sectors, bool IsWhole)> files = [];
+        foreach (int place in Places())
+        {
+            byte[] entry = Disk.AsSpan(place, DosDiskLayout.EntrySize).ToArray();
+            if (entry[0] != DeletedMark) { continue; }
+
+            // The track took the place of the name's last character, which was a space unless the name was the longest.
+            entry[0] = entry[LastOfName];
+            entry[LastOfName] = Space;
+            DosCatalogEntry file = DosDisk.Entry(entry, place);
+            HashSet<int> sectors = SectorsOf(file, out bool whole);
+            files.Add((file, sectors, whole && file.Track != 0 && sectors.Count == file.Sectors));
+        }
+
+        return files;
+    }
+
+    /// <summary>
+    ///  Puts a deleted file back, one that <see cref="Deleted"/> gives as whole.
+    /// </summary>
+    /// <param name="place">Where its entry is on the disk.</param>
+    /// <param name="name">Another name for it, or null for its own.</param>
+    /// <exception cref="ArgumentException">The name is too long, or a DOS command could not hold it.</exception>
+    internal void Recover(int place, string? name)
+    {
+        byte[]? encoded = name is null ? null : DosDiskLayout.EncodeName(name);
+        Span<byte> entry = Disk.AsSpan(place, DosDiskLayout.EntrySize);
+        entry[0] = entry[LastOfName];
+        entry[LastOfName] = Space;
+        encoded?.CopyTo(entry[NameStart..]);
+        foreach (int number in SectorsOf(DosDisk.Entry(entry, place), out _))
+        {
+            Mark(number, isFree: false);
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether each file's lists lead to as many sectors as the catalog counts for it, and no entry of the catalog's
+    ///  lost its file. A list that was cleared leads to fewer, and reads as a file that ends early.
+    /// </summary>
+    /// <param name="exactly">Whether they lead to no more either.</param>
+    /// <returns>Whether they do.</returns>
+    internal bool FollowsEveryFile(bool exactly)
+    {
+        foreach (DosCatalogEntry file in _files)
+        {
+            int count = SectorsOf(file, out bool whole).Count;
+            if (!whole || count < file.Sectors || (exactly && count > file.Sectors))
+            {
+                return false;
+            }
+        }
+
+        // An entry never used has nothing in it.
+        return CatalogSectors().All(number => Enumerable.Range(0, DosDiskLayout.EntriesPerSector).All(index =>
+        {
+            ReadOnlySpan<byte> entry = Sector(number).Slice(DosDiskLayout.FirstEntry + (index * DosDiskLayout.EntrySize), DosDiskLayout.EntrySize);
+            return entry[0] != 0 || entry.IndexOfAnyExcept((byte)0) < 0;
+        }));
+    }
+
+    /// <summary>
+    ///  Gets whether a file's lists can be followed, and it has a sector that another has too.
+    /// </summary>
+    /// <param name="index">Its place in the catalog.</param>
+    /// <returns>Whether it does.</returns>
+    internal bool SharesSectors(int index) => SectorsOf(_files[index], out bool whole).Overlaps(Used(except: index)) && whole;
+
+    /// <summary>
+    ///  Gives a file its own copies of the sectors that others have too: its lists', or their data's.
+    /// </summary>
+    /// <param name="index">Its place in the catalog.</param>
+    /// <exception cref="InvalidDataException">The file's lists cannot be followed.</exception>
+    /// <exception cref="IOException">The disk has no room for the copies.</exception>
+    internal void Separate(int index)
+    {
+        DosCatalogEntry file = _files[index];
+        HashSet<int> others = Used(except: index);
+        HashSet<int> own = SectorsOf(file, out bool whole);
+        if (!whole)
+        {
+            throw new InvalidDataException("The file's lists of sectors are damaged, so it has no copy of its own.");
+        }
+
+        List<int> shared = [.. own.Where(others.Contains)];
+        List<int> free = [.. FreeSectors([.. others, .. own]).Take(shared.Count)];
+        if (free.Count < shared.Count)
+        {
+            throw new IOException($"The disk is full: the copy takes {shared.Count} sectors, and {free.Count} are free.");
+        }
+
+        Dictionary<int, int> copies = [];
+        for (int copy = 0; copy < shared.Count; copy++)
+        {
+            copies.Add(shared[copy], free[copy]);
+            Sector(shared[copy]).CopyTo(Sector(free[copy]));
+            Mark(free[copy], isFree: false);
+        }
+
+        // The entry names the first list, and each list the next one and its data's sectors.
+        Move(Disk.AsSpan(file.Place, 2));
+        (int track, int sector) = (Disk[file.Place], Disk[file.Place + 1]);
+        while (track != 0)
+        {
+            Span<byte> list = Sector((track * _sectorsPerTrack) + sector);
+            Move(list.Slice(1, 2));
+            for (int pair = FirstPair; pair < SectorSize; pair += 2) { Move(list.Slice(pair, 2)); }
+            (track, sector) = (list[1], list[2]);
+        }
+
+        void Move(Span<byte> place)
+        {
+            if (place[0] != 0 && copies.TryGetValue((place[0] * _sectorsPerTrack) + place[1], out int copy))
+            {
+                PutPlace(place, copy);
+            }
+        }
     }
 
     /// <summary>
@@ -162,19 +292,12 @@ internal sealed class DosDiskEditor
     private Span<byte> Vtoc() => Sector(CatalogTrack * _sectorsPerTrack);
 
     // The first catalog entry with no file.
-    private int UnusedEntry()
-    {
-        foreach (int number in CatalogSectors())
-        {
-            for (int index = 0; index < DosDiskLayout.EntriesPerSector; index++)
-            {
-                int entry = (number * SectorSize) + DosDiskLayout.FirstEntry + (index * DosDiskLayout.EntrySize);
-                if (Disk[entry] is 0 or Deleted) { return entry; }
-            }
-        }
+    private int UnusedEntry() => Places().Where(place => Disk[place] is 0 or DeletedMark).Select(place => (int?)place).FirstOrDefault()
+        ?? throw new IOException("The disk's catalog is full.");
 
-        throw new IOException("The disk's catalog is full.");
-    }
+    // Where each of the catalog's entries is on the disk.
+    private IEnumerable<int> Places() => CatalogSectors().SelectMany(number => Enumerable.Range(0, DosDiskLayout.EntriesPerSector)
+        .Select(index => (number * SectorSize) + DosDiskLayout.FirstEntry + (index * DosDiskLayout.EntrySize)));
 
     // The catalog's sectors, whose links are known to be good.
     private List<int> CatalogSectors()
@@ -256,8 +379,13 @@ internal sealed class DosDiskEditor
         }
     }
 
-    // A track's map is four bytes, its highest sector in the first one's top bit.
-    private void Mark(int number, bool isFree)
+    /// <summary>
+    ///  Marks a sector free or in use in the VTOC, a track's map being four bytes with its highest sector in the first
+    ///  one's top bit.
+    /// </summary>
+    /// <param name="number">The sector, in DOS's order.</param>
+    /// <param name="isFree">Whether it is free.</param>
+    internal void Mark(int number, bool isFree)
     {
         (int track, int sector) = (number / _sectorsPerTrack, number % _sectorsPerTrack);
         int fromTop = _sectorsPerTrack - 1 - sector;

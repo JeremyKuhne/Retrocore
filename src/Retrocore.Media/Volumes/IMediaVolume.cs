@@ -81,4 +81,12 @@ public interface IMediaVolume
     /// <param name="path">The path, which the volume may not have.</param>
     /// <returns>The path as a file there would have it, or as it was given.</returns>
     string Listed(string path) => path;
+
+    /// <summary>
+    ///  Gets whether a file is the volume's own directory, or its table of what is free, listed as LDOS's <c>DIR/SYS</c>
+    ///  is. Any change to a file changes it.
+    /// </summary>
+    /// <param name="path">The file's path, as <see cref="List"/> gives it.</param>
+    /// <returns>Whether it is.</returns>
+    bool IsOwnDirectory(string path) => false;
 }

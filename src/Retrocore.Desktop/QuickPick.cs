@@ -307,13 +307,14 @@ internal static class QuickPick
                 FontSize = 12,
                 Opacity = 0.7,
                 TextTrimming = TextTrimming.CharacterEllipsis,
+                TextWrapping = item.Wraps ? TextWrapping.Wrap : TextWrapping.NoWrap,
             });
         }
 
         Border row = new()
         {
-            Height = string.IsNullOrEmpty(item.Detail) ? 22 : 44,
-            Padding = new Thickness(11, 0),
+            Height = item.Wraps ? double.NaN : string.IsNullOrEmpty(item.Detail) ? 22 : 44,
+            Padding = new Thickness(11, item.Wraps ? 4 : 0),
             Margin = new Thickness(6, 0),
             CornerRadius = new CornerRadius(3),
             Background = Brushes.Transparent,

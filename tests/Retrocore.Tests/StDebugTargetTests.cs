@@ -1,0 +1,370 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Debug;
+using Retrocore.Hosting;
+using Retrocore.Machines.AtariST;
+using Retrocore.Media.Floppy;
+using System.Reflection;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Atari ST under the debugger: the launch from a folder of ROMs, breakpoints and the call stack in the ROM, the
+///  keyboard, mouse, joysticks and disks, and a program in RAM. A synthetic ROM stands in for Atari's in most tests;
+///  Atari's runs from MAME's set (see <see cref="StRoms"/>).
+/// </summary>
+[TestClass]
+public sealed class StDebugTargetTests
+{
+    private const uint Entry = 0xFC_0008;
+    private const uint Call = 0xFC_0080;
+    private const uint Routine = 0xFC_0100;
+
+    private const string Rom = """
+                .cpu M68000
+                .org 0
+                .dbyt $0000, $8000          ; the stack
+                .dbyt $00FC, $0008          ; the entry, in the ROM's own addresses
+                MOVE.B #$05,[$FF8001].L     ; banks of 512 KB
+                JMP [$FC0080].L
+                .org $80
+                JSR [$FC0100].L
+        Done:   BRA Done
+                .org $100
+                MOVEQ #1,D0
+                RTS
+        """;
+
+    /// <summary>
+    ///  The launch stops at the ROM's reset entry with TOS 1.04, 1 MB, a color monitor and the speaker on, and lists
+    ///  its hardware and devices.
+    /// </summary>
+    [TestMethod]
+    public void LaunchStopsAtTheResetEntry()
+    {
+        string folder = RomFolder();
+        try
+        {
+            StDebugTarget target = StDebugTarget.Launch(new() { ["romDirectory"] = folder });
+            target.IsInstructionBoundary.Should().BeTrue();
+            target.ProgramCounter.Should().Be(Entry);
+            target.Frame.StackPointer.Should().Be(0x8000);
+            target.CallStack.Depth().Should().Be(0);
+            target.ContractModel.Should().Be("Atari ST");
+            target.Machine.Bus.MemoryController.Ram.Length.Should().Be(0x10_0000);
+            target.Hardware().Select(row => row.Id)
+                .Should().Equal("model", "rom", "memory", "monitor", "chips", "sound", "disk", "ports");
+
+            target.Hardware()[1].Value.Should().Be("TOS 1.04");
+            target.Devices.Installed.Should().HaveCount(5, "two drives and three ports");
+            target.Devices.Installed.Select(device => device.Id).Should().OnlyHaveUniqueItems();
+            target.MachineState().String("machine").Should().Be("atarist");
+            target.Screens[0].Should().Be("color");
+            ((string?)target.DisplayState(running: false)["sound"]).Should().Be("speaker");
+            target.Requests["retro/sound"](new() { ["mode"] = "off" }).String("mode").Should().Be("off");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Each version of TOS is its own ROM, in the folder or its set's; the memory and the monitor are the launch's,
+    ///  and what the ST doesn't have is refused.
+    /// </summary>
+    [TestMethod]
+    public void LaunchTakesItsOptions()
+    {
+        string folder = RomFolder();
+        try
+        {
+            string set = Path.Join(folder, "st");
+            Directory.CreateDirectory(set);
+            byte[] rom = File.ReadAllBytes(Path.Join(folder, "tos104.bin"));
+            rom[0x1000] = 0x5A;
+            File.WriteAllBytes(Path.Join(set, "tos102.bin"), rom);
+            JsonObject args = new()
+            {
+                ["romDirectory"] = folder,
+                ["tos"] = "1.02",
+                ["ramKilobytes"] = 512,
+                ["monitor"] = "monochrome"
+            };
+
+            StDebugTarget target = StDebugTarget.Launch(args);
+            target.Peek(0xFC_1000).Should().Be(0x5A);
+            target.Machine.Bus.MemoryController.Ram.Length.Should().Be(0x8_0000);
+            target.VideoSize.Should().Be((640, 400));
+            target.Screens.Should().NotContain("color");
+            target.Screen.Should().Be("white");
+
+            Refuses("tos", "1.62", "tos must be one of 1.00, 1.02, 1.04, not 1.62.");
+            Refuses("ramKilobytes", 256, "The Atari ST's ramKilobytes is 512, 1024, 2048, 4096, not 256.");
+            Refuses("monitor", "rgb", "monitor must be color or monochrome.");
+            Refuses("disks", new JsonArray("a.st", "b.st", "c.st"), "The Atari ST has two floppy drives.");
+            Refuses("tos", "1.00", "tos100.bin is missing; romDirectory needs MAME's st set*");
+            Refuses("roms", "sdk", "The Atari ST needs its ROMs, which the SDK can't build*");
+
+            void Refuses(string option, JsonNode value, string message)
+            {
+                JsonObject wrong = new() { ["romDirectory"] = folder, [option] = value };
+                Action launch = () => StDebugTarget.Launch(wrong);
+                launch.Should().Throw<ArgumentException>().WithMessage(message);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A ROM that is missing is a reason not to run; one of the wrong size is a fault.
+    /// </summary>
+    [TestMethod]
+    public void MissingRomsAreNamed()
+    {
+        string folder = RomFolder();
+        try
+        {
+            JsonObject args = new() { ["romDirectory"] = folder };
+            StDebugTarget.MissingRoms(args).Should().BeNull();
+            args["tos"] = "1.00";
+            StDebugTarget.MissingRoms(args).Should().Contain("tos100.bin is missing").And.NotEndWith(".");
+            args.Remove("tos");
+            string keyboard = Path.Join(folder, "keyboard.u1");
+            File.WriteAllBytes(keyboard, [0]);
+            Action wrong = () => StDebugTarget.MissingRoms(args);
+            wrong.Should().Throw<ArgumentException>().WithMessage("*keyboard.u1 has 1 bytes, not 4096*");
+            File.Delete(keyboard);
+            StDebugTarget.MissingRoms(args).Should().Contain("keyboard.u1 is missing");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  <c>disks</c> fills drives A and B, an empty entry leaving its drive empty; the media request saves, ejects,
+    ///  inserts and locks by drive number.
+    /// </summary>
+    [TestMethod]
+    public void DisksGoInTheDrives()
+    {
+        string folder = RomFolder();
+        string first = Path.Join(folder, "first.st"), second = Path.Join(folder, "second.msa");
+        try
+        {
+            File.WriteAllBytes(first, StBoard.FormattedImage());
+            File.WriteAllBytes(second, MsaFormat.Encode(StBoard.Disk(StBoard.FormattedImage())).Bytes);
+            JsonObject args = new() { ["romDirectory"] = folder, ["disks"] = new JsonArray(null, second) };
+            StDebugTarget target = StDebugTarget.Launch(args);
+            Mounted().Should().Equal(false, true);
+
+            Request("insert", drive: 0, ("path", first));
+            Mounted().Should().Equal(true, true);
+            FloppyDisk disk = target.Machine.Drives[0].Disk ?? throw new AssertFailedException("The disk is out.");
+            byte[] data = [.. Enumerable.Repeat((byte)0x5A, StBoard.SectorSize)];
+            disk.Write(disk.Track(0, 0)[8], data, dataAddressMark: 0xFB);
+            Request("save", drive: 0);
+            File.ReadAllBytes(first)[(8 * StBoard.SectorSize)..(9 * StBoard.SectorSize)]
+                .Should().OnlyContain(value => value == 0x5A);
+
+            Request("writeProtect", drive: 1, ("writeProtected", true));
+            target.Machine.Drives[1].Disk?.IsWriteProtected.Should().BeTrue();
+            Request("eject", drive: 1);
+            Mounted().Should().Equal(true, false);
+            Action absent = () => Request("eject", drive: 2);
+            absent.Should().Throw<ArgumentException>().WithMessage("There is no drive 2.");
+
+            bool?[] Mounted() =>
+                [.. (target.DeviceState()["media"].Array("disks") ?? []).Select(item => item.Bool("mounted"))];
+
+            void Request(string action, int drive, params (string Name, JsonNode Value)[] with)
+            {
+                JsonObject request = new() { ["device"] = "disk", ["drive"] = drive, ["action"] = action };
+                foreach ((string name, JsonNode value) in with) { request[name] = value; }
+                target.Requests["retro/media"](request);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Under the debug adapter, a breakpoint in the ROM stops inside a call the call stack follows back to its caller,
+    ///  the video request gives the whole screen, and the requests hold keys, the mouse's buttons and the joysticks.
+    /// </summary>
+    [TestMethod]
+    public void BreakpointCallStackVideoAndKeys()
+    {
+        string folder = RomFolder();
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "atarist",
+                ["romDirectory"] = folder,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = $"0x{Routine:X6}" })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+            StDebugTarget target = Target(client);
+            target.ProgramCounter.Should().Be(Routine);
+
+            JsonArray frames = client.Request("stackTrace", new() { ["threadId"] = 1 }).Array("stackFrames") ?? [];
+            frames.Should().HaveCount(2, "the routine, and its caller");
+            frames[1].String("instructionPointerReference").Should().Be($"0x{Call:X6}");
+
+            JsonObject video = client.Request("retro/video", []);
+            (int width, int height) = target.VideoSize;
+            video.Int("width").Should().Be(width);
+            Convert.FromBase64String(video.String("pixels") ?? "").Length.Should().Be(width * height * 4);
+
+            StKeyboard keyboard = target.Machine.Bus.Keyboard;
+            Press((int)StKey.Control, pressed: true);
+            Press((int)StKey.C, pressed: true);
+            Press((int)StKey.C, pressed: false);
+            Press(code: 0x7F, pressed: true);
+            (keyboard.IsDown(StKey.Control), keyboard.IsDown(StKey.C)).Should().Be((true, false));
+            client.Request("atarist/key", new() { ["releaseAll"] = true });
+            keyboard.IsDown(StKey.Control).Should().BeFalse();
+
+            client.Request("retro/joystick", new() { ["port"] = 1, ["up"] = true, ["fire"] = true });
+            keyboard.Joystick1.Should().Be(StJoystick.Up | StJoystick.Fire);
+            JsonObject sticks = client.Request("retro/joystick", new() { ["port"] = 2, ["left"] = true });
+            keyboard.Joystick0.Should().Be(StJoystick.Left);
+            (sticks.String("port1"), sticks.String("port2")).Should().Be(("up, fire", "left"));
+            client.Request("atarist/mouse", new() { ["dx"] = 3, ["dy"] = -2, ["left"] = true });
+
+            void Press(int code, bool pressed) =>
+                client.Request("atarist/key", new() { ["code"] = code, ["pressed"] = pressed });
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A program that doesn't fit in memory, or would write over the reset vectors, is refused.
+    /// </summary>
+    [TestMethod]
+    public void LoadChecksTheMemory()
+    {
+        string folder = RomFolder();
+        try
+        {
+            StDebugTarget target = StDebugTarget.Launch(new() { ["romDirectory"] = folder, ["ramKilobytes"] = 512 });
+
+            // The ROM's first instruction makes the banks whole.
+            target.Boot(0.001, forProgram: true);
+            target.Load(0x7_FFFE, [1, 2]);
+            target.Peek(0x7_FFFF).Should().Be(2);
+            Action past = () => target.Load(0x7_FFFF, [1, 2]);
+            past.Should().Throw<ArgumentException>().WithMessage("*512 KB of RAM*$07FFFF to $080000.");
+            Action low = () => target.Load(4, [1, 2]);
+            low.Should().Throw<ArgumentException>();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  With Atari's ROM, a launch's program loads into RAM once TOS has drawn the desktop, and runs in supervisor mode
+    ///  with the keyboard's and the timers' interrupts let through.
+    /// </summary>
+    /// <param name="tos">The version.</param>
+    /// <param name="kilobytes">The memory.</param>
+    [TestMethod]
+    [DataRow("1.00", 1024)]
+    [DataRow("1.04", 512)]
+    [DataRow("1.04", 4096)]
+    public void ProgramRunsOnceTosIsReady(string tos, int kilobytes)
+    {
+        StRoms.LoadOrSkip($"st/tos{tos.Replace(".", "", StringComparison.Ordinal)}.bin");
+        string folder = Directory.CreateTempSubdirectory("retrocore-st-").FullName;
+        try
+        {
+            string source = Path.Join(folder, "program.s"), disk = Path.Join(folder, "disk.st");
+            File.WriteAllBytes(disk, StBoard.FormattedImage());
+            File.WriteAllText(source, """
+                .cpu M68000
+                        MOVE.W #$1234,[$018000].L
+                        MOVEQ #1,D0
+                """);
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "atarist",
+                ["romDirectory"] = StRoms.Directory,
+                ["tos"] = tos,
+                ["ramKilobytes"] = kilobytes,
+                ["disks"] = new JsonArray(disk),
+                ["source"] = source,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            StDebugTarget target = Target(client);
+            target.ProgramCounter.Should().Be(0x01_0000);
+            (target.Machine.Processor.Registers.StatusRegister & 0x2700).Should().Be(0x2300);
+            StMemoryController memory = target.Machine.Bus.MemoryController;
+            memory.VideoBase.Should().Be((uint)(kilobytes * 1024) - 0x8000);
+
+            // The desktop's menu bar is white, and the desk below it isn't: a screen of zeros has no desktop yet.
+            ReadOnlySpan<byte> desk = memory.Ram.Slice((int)memory.VideoBase + (100 * 160), 160);
+            desk.ContainsAnyExcept((byte)0).Should().BeTrue();
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x010008" })
+            });
+
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+            memory.Ram[0x1_8000..0x1_8002].ToArray().Should().Equal(0x12, 0x34);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static StDebugTarget Target(DapTestClient client) => (StDebugTarget)(typeof(DebugSession)
+        .GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)
+        ?.GetValue(client.Session) ?? throw new AssertFailedException("No target field."));
+
+    // Writes the synthetic ROM as TOS 1.04, with a keyboard ROM of zeros, in a folder the caller deletes.
+    private static string RomFolder()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-st-").FullName;
+        byte[] rom = LisaBusTests.Rom(Rom);
+        Array.Resize(ref rom, StModel.RomSize);
+        File.WriteAllBytes(Path.Join(folder, "tos104.bin"), rom);
+        File.WriteAllBytes(Path.Join(folder, "keyboard.u1"), new byte[StKeyboard.RomSize]);
+        return folder;
+    }
+}

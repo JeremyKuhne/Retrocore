@@ -10,8 +10,8 @@ Memory opens in **Retrocore Memory**, the extension's memory editor:
 
 - **Memory** in the Retrocore sidebar's Machine view, while the machine runs. On a machine with banks it lists the
   CPU's 64K and each bank, with where the memory map reads and writes it now; a click opens one. On the Model I,
-  which has none, a click on **Memory** opens the 64K, and on the Lisa and the Macintosh, the first 64K
-  window of the CPU's 16M.
+  which has none, a click on **Memory** opens the 64K, and on the Lisa, the Macintosh and the Atari ST, the
+  first 64K window of the CPU's 16M.
 - **Open in Retrocore Memory** on an assembly editor's context menu while debugging opens the label or address
   under the cursor, such as `TEXT_PAGE` or `$0400`, or the expression selected.
 - **Retrocore: Open Memory...** is on the debug toolbar, in the Machine, Variables and Watch views' title bars and in the

@@ -71,6 +71,8 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Apple IIgs | Serial ports | `serial1`, `serial2` | What the printer port and the modem port send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**. See [AppleIIgs.md](AppleIIgs.md). |
 | Lisa | Floppy and ProFile | `floppy`, `profile` | The Sony drive takes DiskCopy 4.2 `.image` or `.dc42` disks; the ProFile takes raw `.image` blocks or DiskCopy `.dc42` images. Both save to their images ([Lisa.md](Lisa.md)). |
 | Lisa | Serial ports | `serialA`, `serialB` | What the Z8530's channels send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**, at the rate its transmitter is set to, while its receiver is on; see [Lisa.md](Lisa.md). |
+| Atari ST | Floppy drives | `disk0`, `disk1` | Drives A and B: `.st` and `.msa` images, and DMK and IMD, saved to their images. |
+| Atari ST | Printer, serial and MIDI ports | `printer`, `serial`, `midi` | What each port sends, to a file; the serial port and MIDI IN take what the host **sends**. |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE | Floppy drives | `disk1`-`disk3` | The internal drive, 400K on the 128K and 512K and 800K on the others, and, when they are there, the external one, `disk2`, and the SE's second internal one, `disk3`, take DiskCopy 4.2 `.dc42` or `.image` disks or raw `.img` or `.dsk` ones, and save to their images ([Macintosh.md](Macintosh.md)). |
 | Macintosh Plus, SE | SCSI hard disks | `scsi0`-`scsi6` | One place, or as many as the launch's `hardDisks` has: raw `.img` or `.hda` images of 512-byte blocks, saved to their images ([Macintosh.md](Macintosh.md)). |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE | Serial ports | `serialA`, `serialB` | The modem and printer ports, on the Z8530's channels A and B, as the Lisa's are; what a port sends goes out while the program has RTS on ([Macintosh.md](Macintosh.md)). |
@@ -275,7 +277,7 @@ exists is reported in the Debug Console and skipped.
 ```
 
 The older `retro/media` request still accepts the machine's legacy device names: `disk`, with the drive's number
-as `drive`, on the Kaypro and the Macintosh, `hardDisk`, with the SCSI ID as `drive`, on the Macintosh Plus and SE, `disk` and `profile` on the Lisa, and `cassette` (the default) or `tpdd` (`disk` also works) on the Model 100 and
+as `drive`, on the Kaypro, the Atari ST and the Macintosh, `hardDisk`, with the SCSI ID as `drive`, on the Macintosh Plus and SE, `disk` and `profile` on the Lisa, and `cassette` (the default) or `tpdd` (`disk` also works) on the Model 100 and
 Tandy 102. It uses the same save, revert and discard/Undo outcomes; a discard also returns the legacy media state.
 
 An action the device does not support is an error.

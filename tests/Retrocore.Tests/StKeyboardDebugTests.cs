@@ -88,6 +88,60 @@ public sealed class StKeyboardDebugTests
     }
 
     /// <summary>
+    ///  Without a dump of the keyboard's ROM the keyboard runs the SDK's build, and a breakpoint in one of its source
+    ///  files stops there, with the source on the call stack.
+    /// </summary>
+    [TestMethod]
+    [Timeout(120000)]
+    public void TheKeyboardsSourceTakesBreakpoints()
+    {
+        string folder = RomFolder();
+        try
+        {
+            File.Delete(Path.Join(folder, "keyboard.u1"));
+            string roms = Path.Join(AppContext.BaseDirectory, "Inputs", "AtariST");
+            string source = Path.Join(roms, "IntelligentKeyboard.Start.asm");
+            int line = File.ReadAllLines(source).IndexOf(".proc MainLoop") + 2;
+            line.Should().BeGreaterThan(1);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "atarist",
+                ["romDirectory"] = folder,
+                ["sdkRoms"] = roms,
+                ["sound"] = "off",
+                ["stopOnEntry"] = true
+            });
+
+            JsonObject set = client.Request("setBreakpoints", new()
+            {
+                ["source"] = new JsonObject { ["path"] = source },
+                ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = line })
+            });
+
+            (set["breakpoints"]?[0]?["verified"]?.GetValue<bool>() ?? false).Should().BeTrue();
+            client.Request("configurationDone", []);
+            client.Event("stopped");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            JsonObject stopped = client.Event("stopped");
+            stopped.String("reason").Should().Be("breakpoint");
+            JsonNode? frame = client.Request("stackTrace", new()
+            {
+                ["threadId"] = stopped.Int("threadId") ?? 0
+            })["stackFrames"]?[0];
+
+            frame?["source"].String("path").Should().Be(source);
+            frame.Int("line").Should().BeGreaterThanOrEqualTo(line);
+            frame.String("name").Should().Contain("MainLoop");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  While the 68000 divides, the keyboard's processor runs several instructions. Run a piece at a time it reaches no
     ///  more than one in each, and the machine is as it is when the 68000's steps run them all.
     /// </summary>

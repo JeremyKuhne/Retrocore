@@ -226,14 +226,13 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has no source for TOS, but names its system variables.
+    ///   The SDK has no source for TOS, but names its system variables. It has the keyboard's program.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        string root = directory ?? SdkModules.RomDirectory;
-        string direct = Path.Join(root, VariablesSource);
-        string source = File.Exists(direct) ? direct : Path.Join(root, "AtariST", VariablesSource);
+        StSdkModules.AddKeyboard(debug, directory, Keyboard);
+        string source = StSdkModules.SourcePath(directory, VariablesSource);
         if (!File.Exists(source)) { return; }
 
         AssemblyResult result = AssembleVariables(source);

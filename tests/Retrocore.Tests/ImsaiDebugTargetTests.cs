@@ -168,6 +168,65 @@ public sealed class ImsaiDebugTargetTests
     }
 
     /// <summary>
+    ///  The debugger steps and runs through a hold of any length: an <c>OUT $FD</c> sent while the FIF moves a sector
+    ///  holds the CPU until the command's end.
+    /// </summary>
+    [TestMethod]
+    public void TheDebuggerWaitsOutAHold()
+    {
+        string path = Path.Join(_folder, "work.dsk");
+        File.WriteAllBytes(path, BootImage());
+        string program = Path.Join(_folder, "hold.bin");
+
+        // MVI A,2 / OUT $FD, which reads the sector, MVI A,$20 / OUT $FD, NOP, and a JMP to itself.
+        byte[] code = [0x3E, 0x02, 0xD3, 0xFD, 0x3E, 0x20, 0xD3, 0xFD, 0x00, 0xC3, 0x09, 0x01];
+        File.WriteAllBytes(program, code);
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject
+        {
+            ["machine"] = "imsai",
+            ["program"] = program,
+            ["disks"] = new JsonArray(null, path),
+            ["speed"] = "max",
+            ["stopOnEntry"] = true
+        });
+
+        client.Request("writeMemory", new JsonObject
+        {
+            ["memoryReference"] = "0x2000",
+            ["data"] = Convert.ToBase64String([0x22, 0, 0, 30, 1, 0x00, 0x90])
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        foreach (string expected in (string[])["0x0102", "0x0104", "0x0106", "0x0108", "0x0109", "0x0109"])
+        {
+            client.Request("stepIn", new JsonObject { ["threadId"] = 1, ["granularity"] = "instruction" });
+            client.Event("stopped").String("reason").Should().Be("step");
+            Address(client).Should().Be(expected);
+        }
+
+        // The CPU samples HOLD in the NOP's fetch and stops after it, so the hold is part of the JMP's step.
+        client.Request("readMemory", new JsonObject { ["memoryReference"] = "0x2001", ["count"] = 1 })
+            .String("data").Should().Be(Convert.ToBase64String([1]));
+
+        client.Request("setInstructionBreakpoints", new JsonObject
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0109" })
+        });
+
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+        Address(client).Should().Be("0x0109");
+    }
+
+    private static string? Address(DapTestClient client) =>
+        client.Request("stackTrace", new JsonObject { ["threadId"] = 1 })["stackFrames"]?[0] is JsonObject frame
+            ? frame.String("instructionPointerReference")
+            : null;
+
+    /// <summary>
     ///  A launch refuses more disks than the FIF has drives, disks without the FIF, a file that is not a disk, and
     ///  firmware that is not 2 KB.
     /// </summary>

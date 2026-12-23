@@ -1,8 +1,8 @@
 # Backlog: the IMSAI 8080
 
-Status: **started 2026-12-22.** Phases 0 to 2 are done: the [questions are answered](#phase-0s-answers), and the machine
-runs and launches, as [its guide](../Imsai8080.md) describes. The IMSAI 8080 is the sixth step of [the 8080
-machines](I8080Machines.md). The decisions below go ahead as written unless Jeremy changes them.
+Status: **started 2026-12-22.** Phases 0 to 3 are done: the [questions are answered](#phase-0s-answers), and the machine
+runs, launches and boots its disks, as [its guide](../Imsai8080.md) describes. The IMSAI 8080 is the sixth step of [the
+8080 machines](I8080Machines.md). The decisions below go ahead as written unless Jeremy changes them.
 
 The IMSAI 8080 (IMS Associates, 1975) is an S-100 machine like the [Altair 8800](../Altair8800.md): an 8080A at 2 MHz on
 the same bus, with a front panel, RAM and whatever boards the owner fitted. What it adds is IMSAI's own boards:
@@ -52,7 +52,7 @@ Page numbers are the user manual's [1] unless another document is cited.
 
 Its circuit is the Altair's, by MITS's *Altair 8800 Theory of Operation* and the CP-A's schematic, with PROGRAMMED
 OUTPUT lights added and no PROTECT switch. `S100FrontPanel` models both, and the IMSAI's bus holds the PROGRAMMED OUTPUT
-byte. The HOLD light comes with HOLD, in phase 3.
+byte.
 
 - **Lights:** 16 address, 8 data, 8 status, INTERRUPTS ENABLED, RUN, WAIT and HOLD, and 8 PROGRAMMED OUTPUT, where a 0
   bit written to `$FF` lights the light.
@@ -83,7 +83,7 @@ controller reads it, moves the data and writes the status by DMA [2 pp. 1-43 to 
 - **It boots without a ROM in the computer.** At reset, with drive 0 ready, the firmware writes `JMP 0` at `$0000` and a
   short loader at `$0080` into the computer's memory, then points the jump at the loader. The operator presses RESET,
   EXAMINE at 0, and RUN; the loader reads track 0, sector 1 to `$0000` and jumps to it. A stopped CPU keeps the DMA
-  waiting, and each EXAMINE lets some through, so a later manual says to press it two or three times [3 p. DSK-45].
+  waiting, and each EXAMINE lets some through; a later manual says to press it two or three times [3 p. DSK-45].
   An error shows in the PROGRAMMED OUTPUT lights.
 
 The manual contradicts itself on write protection at power-up: its programming guide says the drives come up write
@@ -111,10 +111,8 @@ switches of two DIO controllers. The trial ignored those writes, and both versio
    built first makes the move.
 3. **The FIF runs its own firmware** on a second 8080, as the Commodore and Atari drives run theirs. That gives its
    timing, error codes, retries, formatting and boot without writing them again, and lets its firmware be debugged.
-   A controller that only follows the command strings, as the trial's did, is the fallback if the firmware's missing
-   half ([below](#the-firmware)) cannot be restored.
-4. **HOLD goes into the 8080 core**, as [I8080.md](I8080.md) leaves it until a machine needs it. The core is a hot path
-   that the Altair and Model 100 share, so their speed is measured before and after.
+4. **HOLD goes into the 8080 core.** The core is a hot path that the Altair and Model 100 share, so their speed was
+   measured before and after: it did not change.
 5. **The 8251 is a shared chip** in `Retrocore.Machines.Chips`, written from Intel's data sheet [10], as the PMD 85
    needs it too. The 8214 stays with the PIC-8 until another machine wants it.
 6. **The front panel is one view for both machines**, with the Altair's or the IMSAI's lights and switches. The machine
@@ -127,13 +125,9 @@ switches of two DIO controllers. The trial ignored those writes, and both versio
 
 ## The firmware
 
-The FIF's firmware is two 1 KB EPROMs. A dump of the second (`$0400`-`$07FF`) is in hand; none of the first was found.
-The manual lists all of the code [2, after p. 4-15], so the first half can be typed from the listing. A first check
-is encouraging: of 453 bytes of the second half that a script could read from the scan's OCR, 412 match the dump, and
-the rest look like OCR errors, though they were not checked against the scan.
-
-The source is written from the scan, the second half is proved by the dump, and the first by its own printed addresses
-and opcodes, and by running it. A dump of the first EPROM would settle it.
+The FIF's firmware is two 1 KB EPROMs. The SDK builds both from a source written from the manual's listing, checked
+against a dump of the second and a copy of IMSAI's own source; [its conversion log](../conversions/Fifware.md) has the
+details. A dump of the first EPROM was not found, and would settle it.
 
 ## Phases
 
@@ -144,9 +138,9 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | 0. Questions | **Done:** the [answers](#phase-0s-answers) from the scans | |
 | 1. The machine | **Done:** the 8251 and SIO 2, RAM, and the CP-A, in a front panel model (`Retrocore.Machines.S100`) that the Altair uses too. The user manual's Test Program 1, keyed in through the switches, shows the lights it gives for every step, Test Program 2 shows the switches in the output lights as it runs, and SCS-1 and both BASICs run. **Left:** comparing a session with an oracle's, as none has been run yet | |
 | 2. Launching it | **Done:** the `imsai` launch, debug target, extension, Start Machine and Desktop entries, and [the guide](../Imsai8080.md). A native program and SCS-1 launch and run through the debug adapter | |
-| 3. The floppy system | HOLD in the core; the firmware's source; the IFM and FIB; the drives, with 256,256-byte images and formats that keep a whole track | RESET, EXAMINE, RUN boots CP/M 1.31, IMDOS 2.02 and 2.05 and CP/M 2.2; changed disks save; a disk formatted here reads in an oracle; the second half of the firmware builds to its dump |
+| 3. The floppy system | **Done:** HOLD in the 8080 core, the firmware's source, the IFM and FIB, and the drives. CP/M 1.31 and 2.2 and IMDOS 2.02 and 2.05 boot, changed disks save, and the firmware's second half builds to its dump. **Left:** reading a disk formatted here in an oracle, as none has been run yet | |
 | 4. The panel's view | The view, for the IMSAI and the Altair | Its lights follow a running program without slowing it, and its switches boot CP/M |
-| 5. Debugging with disks | The FIF's 8080 as a second thread, CP/M programs by name, a `cpm` target for the SDK beside the Altair's | A `.COM` file launches under CP/M and steps, and a breakpoint in the firmware stops |
+| 5. Debugging with disks | The FIF's 8080 as a second thread, CP/M programs by name, a `cpm` target for the SDK beside the Altair's, and 256,256-byte images shown as CP/M disks | A `.COM` file launches under CP/M and steps, and a breakpoint in the firmware stops |
 | 6. More boards | PIC-8, RAM 4A protection, the LIF printer, and MIO cassettes | Each passes tests written from its manual, and IMSAI's software uses it: the BIOS its printer, and 9K BASIC the cassette (`CSAVE`, `CLOAD`) and memory protection. 9K BASIC is the 8K source with its `LARGE` switch on [12], which has to be assembled |
 | 7. Video | The VIO-C, its firmware, and the keyboard | CP/M runs on the screen, and a screen of text in each of the firmware's modes matches z80pack's |
 | 8. Sources | SCS-1, 4K and 8K BASIC, the VIO-C's firmware, and CP/M 1.31's BOOT and BIOS as SDK sources | Each builds to the bytes in hand, and launches and tests fall back to the build |
@@ -201,8 +195,8 @@ RESET clears both latches. A selected drive that is not ready interrupts the IFM
   the state after T3 otherwise, and finishes T4 and T5 meanwhile. After HOLD it resumes with the next machine cycle [11
   p. 2-13]. A halted 8080 acknowledges too.
 - **A stopped computer** has READY low, so it acknowledges nothing, and each machine cycle the panel lets through frees
-  at most one DMA byte. EXAMINE lets three through. The boot first writes `JMP 0`, three bytes, and whether one EXAMINE
-  is enough depends on how soon each is ready; phase 3 measures it. After RUN the computer loops on that jump while the
+  at most one DMA byte. Measured on the emulator, an EXAMINE lets one through, so the 34 bytes take 34 presses; one
+  before RUN is enough, too. After RUN the computer loops on that jump while the
   loader is written behind it, until the firmware changes the jump's low byte [2, listing `$0015`-`$0033`].
 
 ### The front panel's controls
@@ -255,11 +249,11 @@ The text beside a scan is OCR, to be checked against it. 1 to 11 are in `docs/im
 9. `product-descriptions-1979-01` and `8k-basic-1.3-listing-1976`.
 10. `intel-8251-data-sheet`.
 11. `intel-8080-systems-users-manual-1975-09`: HOLD's and READY's timing (chapter 2), and the 8214's data sheet.
-12. `imsai-roms`: the FIF firmware's second EPROM, the VIO-C's and MPU-B's ROMs, SCS-1, and 4K and 8K BASIC. All but the
-    first are z80pack's copies, some with small changes that their headers list.
+12. `imsai-roms`: the FIF firmware's second EPROM, the first as built, and IMSAI's source of both, the VIO-C's and
+    MPU-B's ROMs, SCS-1, and 4K and 8K BASIC. All but the FIF's are z80pack's copies, some with small changes that their
+    headers list.
 13. `imsai-disks`: the CP/M and IMDOS disks above, from z80pack, with a few files of its own added.
 
-IMSAI's programs, manuals and dumps are copyrighted and never shipped.
+IMSAI's programs, manuals and dumps are copyrighted and never shipped, but for the sources of decision 7.
 
-Still to find: the first FIF EPROM, the VIO-C, DIO and IMDOS manuals, and the IKB-1's own manual. The sites most likely
-to have them (deramp.com, imsai.net) are not reachable from the cloud environment this plan was written in.
+Still to find: a dump of the first FIF EPROM, and the VIO-C, DIO and IMDOS manuals.

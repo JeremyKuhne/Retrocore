@@ -24,7 +24,7 @@ namespace Retrocore.Hosting;
 ///   The FIF, with four drives, is fitted when a launch gives <c>disks</c> or sets <c>diskController</c>. Its firmware is
 ///   the SDK's build of <c>Fifware.asm</c>, from <c>sdkRoms</c> or the SDK's folder, or the 2 KB file
 ///   <c>floppyFirmware</c> names. With a disk in drive 0, the launch and each reset press EXAMINE until the firmware has
-///   put its loader in memory, as an operator does, and the machine starts at the loader.
+///   put its loader in memory, and the machine then starts at 0, whose jump goes to the loader.
 ///  </para>
 ///  <para>
 ///   The machine stops at power-on and after RESET until RUN is pressed. The debugger is what stops it here, so the
@@ -150,6 +150,15 @@ internal sealed partial class ImsaiDebugTarget
 
     /// <inheritdoc/>
     public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The FIF takes the bus with HOLD: for a byte at a time, and from an <c>OUT $FD</c> until it reads the byte, which
+    ///   is at a command's end if it is busy.
+    ///  </para>
+    /// </remarks>
+    public override bool IsHeld => _machine.Processor.IsHolding;
 
     /// <inheritdoc/>
     public override bool Accelerated => false;
@@ -352,7 +361,8 @@ internal sealed partial class ImsaiDebugTarget
 
     // Presses RUN on a machine just reset. With a disk in drive 0, it first presses EXAMINE until the FIF's firmware has
     // written its loader and pointed the jump at 0 to it: the FIF gets one byte in for each cycle that the panel gives
-    // the stopped CPU.
+    // the stopped CPU. An operator can press it once, and then RUN, which lets in the rest, but the loader would then be
+    // running before the launch has put its own program in.
     private void Start()
     {
         if (Drives is [{ Disk: not null }, ..])

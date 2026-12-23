@@ -316,17 +316,32 @@ public class ImsaiFloppyTests
 
     /// <summary>
     ///  With a disk in drive 0, a reset puts a jump and a loader in the computer's memory. A stopped computer takes a byte
-    ///  each time the front panel gives it a cycle, so EXAMINE is pressed until the FIF is done, as the manual says. RUN
-    ///  then loads track 0, sector 1 and starts it.
+    ///  each time the front panel gives it a cycle, so 34 bytes take as many presses of EXAMINE. RUN then loads track 0,
+    ///  sector 1 and starts it.
     /// </summary>
     [TestMethod]
     public void BootsADisk()
     {
         // MVI A,$A5; STA $4000; HLT.
-        ImsaiMachine machine = Boot([0x3E, 0xA5, 0x32, 0x00, 0x40, 0x76], out int presses);
-        presses.Should().BeInRange(2, 40);
+        ImsaiMachine machine = BootToRun(BootDisk([0x3E, 0xA5, 0x32, 0x00, 0x40, 0x76]), out int presses);
+        presses.Should().Be(34);
         machine.Bus.Peek(0).Should().Be(0xC3);
         machine.Bus.Peek(1).Should().Be(0x87);
+        machine.FrontPanel.Run();
+        machine.Run(2_000_000);
+        machine.Bus.Peek(0x4000).Should().Be(0xA5);
+    }
+
+    /// <summary>
+    ///  One EXAMINE is enough before RUN: the computer loops on the jump to 0 while the FIF writes the loader, and goes
+    ///  on to it once the FIF changes the jump.
+    /// </summary>
+    [TestMethod]
+    public void OneExamineAndRunBoot()
+    {
+        ImsaiMachine machine = Insert(BootDisk([0x3E, 0xA5, 0x32, 0x00, 0x40, 0x76]));
+        machine.FrontPanel.Examine();
+        machine.Run(20_000);
         machine.FrontPanel.Run();
         machine.Run(2_000_000);
         machine.Bus.Peek(0x4000).Should().Be(0xA5);
@@ -339,7 +354,9 @@ public class ImsaiFloppyTests
     [TestMethod]
     public void ABadBootSectorShowsItsError()
     {
-        ImsaiMachine machine = Boot([0x76], out _, disk => disk.Write(disk.Track(0, side: 0)[0], new byte[128], dataAddressMark: 0xFB, crcError: true));
+        FloppyDisk disk = ImsaiFloppyRig.NumberedDisk();
+        disk.Write(disk.Track(0, side: 0)[0], new byte[128], dataAddressMark: 0xFB, crcError: true);
+        ImsaiMachine machine = BootToRun(disk);
         machine.FrontPanel.Run();
         machine.Run(12_000_000);
         machine.Bus.ProgrammedOutput.Should().Be(0x96 ^ 0xFF);
@@ -352,21 +369,27 @@ public class ImsaiFloppyTests
     /// <returns>The machine, for RUN to boot.</returns>
     internal static ImsaiMachine BootToRun(FloppyDisk disk) => BootToRun(disk, out _);
 
-    private static ImsaiMachine Boot(byte[] sector, out int presses, Action<FloppyDisk>? change = null)
+    private static FloppyDisk BootDisk(byte[] sector)
     {
         FloppyDisk disk = ImsaiFloppyRig.NumberedDisk();
         disk.Write(disk.Track(0, side: 0)[0], [.. sector, .. new byte[128 - sector.Length]], dataAddressMark: 0xFB);
-        change?.Invoke(disk);
-        return BootToRun(disk, out presses);
+        return disk;
     }
 
-    private static ImsaiMachine BootToRun(FloppyDisk disk, out int presses)
+    // A machine just reset, with the disk in drive 0, once the FIF waits to write its first byte.
+    private static ImsaiMachine Insert(FloppyDisk disk)
     {
         ImsaiMachine machine = new(new ImsaiConfiguration { FloppyFirmware = ImsaiFloppyRig.Firmware });
         ImsaiFloppyController floppy = machine.Bus.Floppy ?? throw new InvalidOperationException("The machine has no FIF.");
         floppy.Interface.Drives[0].Insert(disk, "test", "3740");
         machine.Reset();
         machine.Run(200_000);
+        return machine;
+    }
+
+    private static ImsaiMachine BootToRun(FloppyDisk disk, out int presses)
+    {
+        ImsaiMachine machine = Insert(disk);
         for (presses = 0; presses < 40 && machine.Bus.Peek(1) != 0x87; presses++)
         {
             machine.FrontPanel.Examine();

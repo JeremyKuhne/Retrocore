@@ -1,13 +1,7 @@
 # Backlog: the MITS Altair 8800
 
-Status: **built, but for the front panel's view.** The machine, its debugger, BASIC, tapes and disks are done
-([Altair 8800](../Altair8800.md)). What is left is below.
-
-## Next
-
-**The front panel** as a view in the extension: its lights follow the address and data buses while the machine runs, and
-its switches examine and deposit memory. `S100FrontPanel` already models the switches and lights. The [IMSAI's
-plan](Imsai8080.md) shares the view.
+Status: **built.** The machine, its front panel, its debugger, BASIC, tapes and disks are done
+([Altair 8800](../Altair8800.md)). What could come next is below.
 
 ## Later
 

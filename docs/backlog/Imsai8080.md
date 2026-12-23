@@ -10,7 +10,7 @@ the front panel with its programmable lights, the SIO 2 serial board with its tw
 whose controller has an 8080 of its own.
 
 The goal is the Altair's level of support: the machine at its own speed, disks that save, BASIC, CP/M and IMDOS, the
-debugger, the extension, Start Machine and the Desktop. The front panel becomes a view, which the Altair still lacks and
+debugger, the extension, Start Machine and the Desktop. The front panel becomes a view, which the Altair
 shares.
 
 ## What was tried
@@ -139,7 +139,7 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | 1. The machine | **Done:** the 8251 and SIO 2, RAM, and the CP-A, in a front panel model (`Retrocore.Machines.S100`) that the Altair uses too. The user manual's Test Program 1, keyed in through the switches, shows the lights it gives for every step, Test Program 2 shows the switches in the output lights as it runs, and SCS-1 and both BASICs run. **Left:** comparing a session with an oracle's, as none has been run yet | |
 | 2. Launching it | **Done:** the `imsai` launch, debug target, extension, Start Machine and Desktop entries, and [the guide](../Imsai8080.md). A native program and SCS-1 launch and run through the debug adapter | |
 | 3. The floppy system | **Done:** HOLD in the 8080 core, the firmware's source, the IFM and FIB, and the drives. CP/M 1.31 and 2.2 and IMDOS 2.02 and 2.05 boot, changed disks save, and the firmware's second half builds to its dump. **Left:** reading a disk formatted here in an oracle, as none has been run yet | |
-| 4. The panel's view | The view, for the IMSAI and the Altair | Its lights follow a running program without slowing it, and its switches boot CP/M |
+| 4. The panel's view | **Done:** the lights and switches of the [IMSAI](../Imsai8080.md#the-front-panel) and the Altair, in the extension and the Desktop. Each light is as bright as the part of the time it is on, for about 4% of the machine's top speed, and the switches boot CP/M | |
 | 5. Debugging with disks | The FIF's 8080 as a second thread, CP/M programs by name, a `cpm` target for the SDK beside the Altair's, and 256,256-byte images shown as CP/M disks | A `.COM` file launches under CP/M and steps, and a breakpoint in the firmware stops |
 | 6. More boards | PIC-8, RAM 4A protection, the LIF printer, and MIO cassettes | Each passes tests written from its manual, and IMSAI's software uses it: the BIOS its printer, and 9K BASIC the cassette (`CSAVE`, `CLOAD`) and memory protection. 9K BASIC is the 8K source with its `LARGE` switch on [12], which has to be assembled |
 | 7. Video | The VIO-C, its firmware, and the keyboard | CP/M runs on the screen, and a screen of text in each of the firmware's modes matches z80pack's |

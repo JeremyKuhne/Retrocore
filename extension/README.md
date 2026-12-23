@@ -1316,6 +1316,7 @@ starts there; on the 88-2SIO it sets up the first ACIA (`$03`, then `$15`, to po
 80x24 terminal, which follows the ADM-3A's controls. **Ctrl** with a letter types its
 control character, the arrow keys send ^H, ^J, ^K and ^L, and **Ctrl+F12** or
 **Ctrl+Break** is RESET; the key bar has **Esc**, **Reset** and **Clear Screen**.
+The machine's front panel is under the terminal, with its lights and working switches; **Front Panel** hides and shows it.
 Tapes go in and out from the cassette's row in [Retro Devices](#retro-devices); a
 recording is a changed tape, which **Save** writes and an eject asks about when it is not saved.
 
@@ -1345,8 +1346,9 @@ A launch with a disk in drive 0 and no program boots it, such as CP/M or IMDOS. 
 
 The IMSAI has no ROM. A program (`source` or `program`, loaded at `$0100` by default) starts there; one that uses the
 terminal sets up the SIO 2's first 8251 (`$4E`, then `$27`, to port `$03`) and talks to the terminal through ports `$02` and `$03`. The
-real machine waits stopped for RUN at power-on and after RESET, and the debugger presses it. The panel and its keys are
-the Altair's. [The IMSAI guide](../docs/Imsai8080.md) has the hardware, an example, and the settings for IMSAI's
+real machine waits stopped for RUN at power-on and after RESET, and the debugger presses it, except after the front
+panel's own RESET. The terminal and its keys work as the Altair's do, and [the front panel](../docs/Imsai8080.md#the-front-panel)
+is under it. [The IMSAI guide](../docs/Imsai8080.md) has the hardware, an example, and the settings for IMSAI's
 Self-Contained System and BASICs.
 
 ## Debugging on the Ohio Scientific Model 400

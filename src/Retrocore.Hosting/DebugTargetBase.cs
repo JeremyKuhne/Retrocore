@@ -352,7 +352,8 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
     /// <remarks>
     ///  <para>
     ///   Puts together <see cref="MachineState"/>, the main display's <see cref="ScreenState"/>, the devices'
-    ///   <see cref="DeviceState"/> and <see cref="SoundState"/>, in that order, then <c>displays</c> (each of
+    ///   <see cref="DeviceState"/> and <see cref="SoundState"/>, in that order, then the front panel's
+    ///   <see cref="MachinePanel.State"/> as <c>panel</c>, on a machine with one, <c>displays</c> (each of
     ///   <see cref="Displays"/>: its <c>id</c>, <c>name</c> and <c>kind</c>, and for all but the main one its
     ///   <see cref="IDisplay.State"/>) and <c>running</c>.
     ///  </para>
@@ -367,6 +368,7 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
             state["sound"] = sound;
         }
 
+        if (Panel is { } panel) { state["panel"] = panel.State(running); }
         state["displays"] = DisplayEntries.Create(Displays);
         state["running"] = running;
         return state;
@@ -499,6 +501,9 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
 
     /// <inheritdoc/>
     public virtual bool TakeResetStop() => false;
+
+    /// <inheritdoc cref="IDeviceService.Panel"/>
+    public virtual MachinePanel? Panel => null;
 
     /// <inheritdoc cref="IDeviceService.Requests"/>
     public abstract IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }

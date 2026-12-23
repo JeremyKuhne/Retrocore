@@ -4,7 +4,7 @@ Retrocore's Altair 8800 is [`AltairMachine`](../src/Retrocore.Machines.Altair/Al
 RAM, the 88-2SIO serial board or the original 88-SIO with a terminal, the 88-ACR cassette interface, the 88-DCDD
 floppy controller with 8-inch drives, MITS's boot PROMs, and the front panel's switches. It runs Altair BASIC, Disk
 BASIC, Altair DOS and CP/M 2.2 from images you supply. This guide covers what it emulates and how to debug on it.
-[The backlog](backlog/Altair8800.md) has what comes next: CP/M's sources, and a front panel view.
+[The backlog](backlog/Altair8800.md) has what comes next, CP/M's sources first.
 
 ## The machine
 
@@ -115,8 +115,13 @@ low, so STOP acts at the next opcode fetch and a stopped CPU waits inside a mach
 being read in the lights (`AltairMachine.Lights`). SINGLE STEP lets one machine cycle through. EXAMINE puts a `JMP` to
 the 16 switches on the bus, so it moves the program counter, and EXAMINE NEXT a `NOP`. DEPOSIT writes the low 8 switches
 at the address shown. All but RUN and STOP need a stopped CPU, and a halted one answers only an interrupt or RESET. The
-debugger's run, stop, step and RESET stand apart from the panel, which has no view in the extension yet; PROTECT is not
-modeled, and the CPU runs at power-on, though a real panel's flip-flop comes up either way.
+debugger's run, stop, step and RESET stand apart from the panel's. PROTECT is not modeled, so its switch and light do
+nothing, and the CPU runs at power-on, though a real panel's flip-flop comes up either way. RESET leaves a stopped CPU
+stopped, and CLR resets the interface boards alone.
+
+The panel is shown as [the IMSAI's](Imsai8080.md#the-front-panel) is, in VS Code and in Retrocore Desktop, with the layout
+that the drawing on the *Altair 8800 Assembly Manual*'s cover and its Display/Control Board give. Its WO light is the
+status byte's bit, which is on in every cycle but a write or an output.
 
 ## Altair BASIC
 

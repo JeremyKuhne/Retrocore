@@ -74,6 +74,11 @@ internal interface IDeviceService
     IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <summary>
+    ///  Gets the machine's front panel, with its lights and switches, or null for a machine without one.
+    /// </summary>
+    MachinePanel? Panel { get; }
+
+    /// <summary>
     ///  Gets the chips whose registers the Variables view lists under Chips, such as the 64's VIC-II, SID and CIAs;
     ///  none on most machines.
     /// </summary>

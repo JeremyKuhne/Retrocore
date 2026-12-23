@@ -39,6 +39,7 @@ public class ImsaiMachineTests
         machine.Processor.CycleCount.Should().Be(before + Press, "the CPU keeps counting its wait states");
 
         machine.Reset();
+        machine.Processor.IsHeld.Should().BeFalse("the reset ends the wait state");
         machine.Run(Press);
         machine.Lights.Should().Be(new S100PanelLights(0, 0, Fetch, InterruptsEnabled: false, Run: false, Wait: true, Hold: false));
     }
@@ -191,7 +192,7 @@ public class ImsaiMachineTests
         }
 
         machine.Lights.Status.Should().Be(0x8A);
-        machine.Lights.Wait.Should().BeFalse();
+        machine.Lights.Wait.Should().BeTrue("the 8080 raises WAIT in a halt too");
 
         // An EXAMINE pressed here waits for fetches that never come, and RUN drops it.
         Do(machine, panel => panel.Examine());

@@ -16,18 +16,18 @@ internal sealed partial class StDebugTarget
     // The machine's variable and its folder in the cache, as its tests use them.
     private const string RomVariable = "RETROCORE_ATARIST_ROMS";
     private const string RomFolder = "atarist-roms/extract";
-    private const string Needed = "MAME's st set unzipped, in its folder or alone";
     private const string KeyboardRom = "keyboard.u1";
     // The 68000's interrupt mask while TOS runs, which leaves out the horizontal blank's interrupts.
     private const int UsualMask = 3;
 
     private const string FirstTos = "1.00";
     private const string DefaultTos = "1.04";
+    private const string DefaultSteTos = "1.62";
 
     // TOS counts the clock's years from GEMDOS's first.
     private const int ClockBaseYear = 1980;
 
-    // The versions of TOS whose ROMs are 192 KB, and MAME's names of the United States ones.
+    // The versions of TOS whose ROMs are 192 KB, and MAME's names of the United States ones, then the STE's.
     private static readonly OrderedDictionary<string, string> s_versions = new()
     {
         [FirstTos] = "tos100.bin",
@@ -35,29 +35,47 @@ internal sealed partial class StDebugTarget
         [DefaultTos] = "tos104.bin"
     };
 
+    private static readonly OrderedDictionary<string, string> s_steVersions = new()
+    {
+        ["1.06"] = "tos106.bin",
+        [DefaultSteTos] = "tos162.bin"
+    };
+
     /// <summary>
     ///  Gets how long to run TOS before a program loads. With a disk in drive A, it has cleared memory and drawn the
     ///  desktop by 3.6 seconds with 1 MB and 4.9 with 4 MB. With none, it tries the drive first and draws the desktop
-    ///  at 58 seconds (59 in MAME 0.289's <c>st</c>). The times here leave a little more.
+    ///  at 58 seconds (59 in MAME 0.289's <c>st</c>). The STE's first waits until ten seconds after power-up for a hard
+    ///  disk to answer, and draws the desktop at 13.5 seconds with 1 MB, 15.3 with 4 MB, and 40.5 without a disk. The
+    ///  times here leave a little more.
     /// </summary>
-    internal double StartupSeconds =>
-        _machine.Drives[0].Disk is null ? 60 : 5 + (_machine.Bus.MemoryController.Ram.Length * 0.25 / 0x10_0000);
+    internal double StartupSeconds
+    {
+        get
+        {
+            bool hasDisk = _machine.Drives[0].Disk is not null;
+            double megabytes = _machine.Bus.MemoryController.Ram.Length / (double)0x10_0000;
+            return _machine.Model.IsEnhanced
+                ? (hasDisk ? 14 : 42) + (megabytes * 0.6)
+                : hasDisk ? 5 + (megabytes * 0.25) : 60;
+        }
+    }
 
     /// <summary>
-    ///  Builds an Atari ST or Mega ST from a launch's arguments: the <c>model</c>, <c>st</c> (the default) or
-    ///  <c>megast</c>, the version of TOS in <c>tos</c>, <c>1.00</c> (not on the Mega ST), <c>1.02</c> or <c>1.04</c>
-    ///  (the default), the memory in <c>ramKilobytes</c>, <c>512</c>, <c>1024</c> (the ST's default), <c>2048</c> (the
-    ///  Mega ST's default and least) or <c>4096</c>, the <c>monitor</c>, <c>color</c> (the default) or
-    ///  <c>monochrome</c>, the floppy disks in <c>disks</c>, for drives A and B, the hard disks in <c>hardDisks</c>, by
-    ///  their controllers' numbers, the Mega ST's clock's <c>time</c>, the host's by default, and the <c>sound</c>,
-    ///  <c>speaker</c> (the default) or <c>off</c>. An <c>executable</c>, a GEMDOS program, starts from a disk built
-    ///  for it (<see cref="StartProgram"/>), with the <c>programFiles</c> beside it and the <c>commandLine</c>.
+    ///  Builds an Atari ST, Mega ST or STE from a launch's arguments: the <c>model</c>, <c>st</c> (the default),
+    ///  <c>megast</c> or <c>ste</c>, the version of TOS in <c>tos</c>, <c>1.00</c> (only on the ST), <c>1.02</c> or
+    ///  <c>1.04</c> (the default), and on the STE <c>1.06</c> or <c>1.62</c> (its default), the memory in
+    ///  <c>ramKilobytes</c>, <c>512</c>, <c>1024</c> (the ST's and STE's default), <c>2048</c> (the Mega ST's default
+    ///  and least) or <c>4096</c>, the <c>monitor</c>, <c>color</c> (the default) or <c>monochrome</c>, the floppy
+    ///  disks in <c>disks</c>, for drives A and B, the hard disks in <c>hardDisks</c>, by their controllers' numbers,
+    ///  the Mega ST's clock's <c>time</c>, the host's by default, and the <c>sound</c>, <c>speaker</c> (the default) or
+    ///  <c>off</c>. An <c>executable</c>, a GEMDOS program, starts from a disk built for it (<see
+    ///  cref="StartProgram"/>), with the <c>programFiles</c> beside it and the <c>commandLine</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are TOS's and the keyboard's, from MAME's <c>st</c> set, in <c>romDirectory</c>,
-    ///   <c>RETROCORE_ATARIST_ROMS</c> or the cache's <c>atarist-roms/extract</c> folder, in the folder or its set's.
-    ///   The SDK has no source for them, so <c>roms</c> can't be <c>sdk</c>.
+    ///   The ROMs are TOS's and the keyboard's, from MAME's <c>st</c> set, or <c>ste</c> for the STE, in
+    ///   <c>romDirectory</c>, <c>RETROCORE_ATARIST_ROMS</c> or the cache's <c>atarist-roms/extract</c> folder, in the
+    ///   folder or its set's. The SDK has no source for them, so <c>roms</c> can't be <c>sdk</c>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -149,21 +167,36 @@ internal sealed partial class StDebugTarget
     {
         null or "" or "st" => StModel.St,
         "megast" => StModel.MegaSt,
-        string other => throw new ArgumentException($"model must be st or megast, not {other}.")
+        "ste" => StModel.Ste,
+        string other => throw new ArgumentException($"model must be st, megast or ste, not {other}.")
     };
 
     private static string VersionOf(JsonObject args, StModel model)
     {
-        string tos = args.String("tos") is { Length: > 0 } given ? given : DefaultTos;
+        OrderedDictionary<string, string> versions = VersionsOf(model);
+        string tos = args.String("tos") is { Length: > 0 } given
+            ? given
+            : model.IsEnhanced ? DefaultSteTos : DefaultTos;
+
         if (model.HasBlitter && tos == FirstTos)
         {
-            throw new ArgumentException($"TOS {tos} is older than the {model.Name}: tos must be 1.02 or 1.04.");
+            string others = string.Join(" or ", versions.Keys.Where(version => version != FirstTos));
+            throw new ArgumentException($"TOS {tos} is older than the {model.Name}: tos must be {others}.");
         }
 
-        return s_versions.ContainsKey(tos)
+        return versions.ContainsKey(tos)
             ? tos
-            : throw new ArgumentException($"tos must be one of {string.Join(", ", s_versions.Keys)}, not {tos}.");
+            : throw new ArgumentException(
+                $"The {model.Name}'s tos must be one of {string.Join(", ", versions.Keys)}, not {tos}.");
     }
+
+    private static OrderedDictionary<string, string> VersionsOf(StModel model) =>
+        model.IsEnhanced ? s_steVersions : s_versions;
+
+    // MAME's set for the model.
+    private static string SetOf(StModel model) => model.IsEnhanced ? "ste" : "st";
+
+    private static string Needed(StModel model) => $"MAME's {SetOf(model)} set unzipped, in its folder or alone";
 
     private static (byte[] Tos, byte[] Keyboard) ChooseRoms(
         JsonObject args,
@@ -173,15 +206,17 @@ internal sealed partial class StDebugTarget
         RomVariable,
         RomFolder,
         directory => LaunchRoms.Load(
-            () => (Chip(directory, s_versions[tos], StModel.RomSize), Chip(directory, KeyboardRom, StKeyboard.RomSize)),
-            Needed),
+            () => (
+                Chip(directory, SetOf(model), VersionsOf(model)[tos], model.TosSize),
+                Chip(directory, SetOf(model), KeyboardRom, StKeyboard.RomSize)),
+            Needed(model)),
         () => throw new MissingRomsException(
             $"The {model.Name} needs its ROMs, which the SDK can't build: set romDirectory or {RomVariable} to "
-                + $"{Needed}.")).Roms;
+                + $"{Needed(model)}.")).Roms;
 
-    private static byte[] Chip(string directory, string name, int size)
+    private static byte[] Chip(string directory, string set, string name, int size)
     {
-        string path = Trs80Model3DebugTarget.Find(directory, ["st"], name)
+        string path = Trs80Model3DebugTarget.Find(directory, [set], name)
             ?? throw new FileNotFoundException($"{name} is missing.", Path.Join(directory, name));
 
         byte[] chip = File.ReadAllBytes(path);

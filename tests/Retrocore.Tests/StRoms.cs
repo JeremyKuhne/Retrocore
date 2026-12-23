@@ -23,7 +23,10 @@ internal static class StRoms
     /// <summary>
     ///  Makes an ST with one of Atari's ROMs and the keyboard's, or ends the test inconclusive without them.
     /// </summary>
-    /// <param name="tos">The ROM: <c>tos100.bin</c>, <c>tos102.bin</c>, <c>tos104.bin</c> or the boot ROM's.</param>
+    /// <param name="tos">
+    ///  The ROM: <c>tos100.bin</c>, <c>tos102.bin</c>, <c>tos104.bin</c> or the boot ROM's, or for the STE
+    ///  <c>tos106.bin</c> or <c>tos162.bin</c>.
+    /// </param>
     /// <param name="monitor">The monitor.</param>
     /// <param name="ramSize">The size of its memory, or null for the model's own.</param>
     /// <param name="model">The model, or null for the ST.</param>
@@ -34,7 +37,7 @@ internal static class StRoms
         int? ramSize = null,
         StModel? model = null) => new(
             model ?? StModel.St,
-            LoadOrSkip($"st/{tos}"),
+            LoadOrSkip($"{(model is { IsEnhanced: true } ? "ste" : "st")}/{tos}"),
             LoadOrSkip("st/keyboard.u1"),
             monitor,
             ramSize);

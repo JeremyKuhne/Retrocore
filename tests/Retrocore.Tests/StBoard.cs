@@ -44,12 +44,26 @@ internal static class StBoard
     }
 
     /// <summary>
-    ///  Makes the ROM: each word is its number.
+    ///  Makes an STE's board, with the same keyboard's ROM and one of its own size, and sets up its memory.
     /// </summary>
-    /// <returns>The ROM.</returns>
-    public static byte[] Rom()
+    /// <param name="monitor">The monitor.</param>
+    /// <returns>The board.</returns>
+    public static StBus CreateSte(StMonitor monitor = StMonitor.Color)
     {
-        byte[] rom = new byte[StModel.RomSize];
+        // Two banks of 512 KB.
+        StBus bus = new(StModel.Ste, Rom(StModel.SteRomSize), new byte[StKeyboard.RomSize], monitor);
+        bus.WriteByte(0xFF_8001, 0x5);
+        return bus;
+    }
+
+    /// <summary>
+    ///  Makes a ROM: each word is its number.
+    /// </summary>
+    /// <param name="size">Its size, in bytes.</param>
+    /// <returns>The ROM.</returns>
+    public static byte[] Rom(int size = StModel.RomSize)
+    {
+        byte[] rom = new byte[size];
         for (int i = 0; i < rom.Length; i += 2)
         {
             BinaryPrimitives.WriteUInt16BigEndian(rom.AsSpan(i), (ushort)(i / 2));

@@ -134,6 +134,7 @@ internal sealed record CatalogMachine(
         // The Atari ST's load address is its debug target's default; its screen is the 40x25 of TOS's low resolution.
         Of("atarist", "atarist", "atarist", ProjectCpu.M68000, 0x1_0000, ram: 1024, screen: (40, 25)),
         Of("megast", "atarist", "atarist", ProjectCpu.M68000, 0x1_0000, model: "megast", ram: 2048, screen: (40, 25)),
+        Of("atariste", "atarist", "atarist", ProjectCpu.M68000, 0x1_0000, model: "ste", ram: 1024, screen: (40, 25)),
         Of("altair", "altair", "altair", ProjectCpu.I8080, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),
         Of("imsai", "imsai", "imsai", ProjectCpu.I8080, 0x0100, ram: 64, screen: (80, 24)),
         Of("osi400-6502", "osi400", "osi", ProjectCpu.Mos6502, 0x0200, model: "6502", ram: 1, screen: (80, 24)),

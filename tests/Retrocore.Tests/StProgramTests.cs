@@ -249,9 +249,10 @@ public sealed class StProgramTests
     [TestMethod]
     [DataRow("hello.prg", "st", "color")]
     [DataRow("a long name.ttp", "megast", "monochrome")]
+    [DataRow("hello.prg", "ste", "color")]
     public void StartsAProgramWithItsSymbols(string name, string model, string monitor)
     {
-        StRoms.LoadOrSkip("st/tos104.bin");
+        StRoms.LoadOrSkip(model == "ste" ? "ste/tos162.bin" : "st/tos104.bin");
         string folder = Directory.CreateTempSubdirectory("retrocore-st-").FullName;
         try
         {

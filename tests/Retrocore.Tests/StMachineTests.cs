@@ -148,6 +148,34 @@ public class StMachineTests
     }
 
     /// <summary>
+    ///  An STE's TOS waits ten seconds for a hard disk and reaches the same desktop, with its volumes set, and finds
+    ///  the monitor and the size of memory.
+    /// </summary>
+    /// <param name="tos">The ROM.</param>
+    /// <param name="kilobytes">The size of memory.</param>
+    /// <param name="configuration">The configuration TOS gives it.</param>
+    [TestMethod]
+    [DataRow("tos106.bin", 1024, 0x05)]
+    [DataRow("tos162.bin", 1024, 0x05)]
+    [DataRow("tos162.bin", 512, 0x04)]
+    [DataRow("tos106.bin", 4096, 0x0A)]
+    public void SteReachesTheDesktop(string tos, int kilobytes, int configuration)
+    {
+        StMachine machine = StRoms.LoadMachineOrSkip(tos, StMonitor.Color, kilobytes * 1024, StModel.Ste);
+        InsertDisk(machine);
+        machine.RunTo(17 * StMachine.ClocksPerSecond);
+        StMemoryController memory = machine.Bus.MemoryController;
+        int screen = (kilobytes * 1024) - 0x8000;
+        memory.VideoBase.Should().Be((uint)screen);
+        memory.Configuration.Should().Be((byte)configuration);
+        Convert.ToHexStringLower(SHA256.HashData(memory.Ram.Slice(screen, ScreenSize)))
+            .Should().Be("70ee15ffe76d43c48ad6545e8cf64aa864b58dff11392bf198069f10a186740b", "it is TOS 1.04's");
+
+        machine.Bus.Microwire?.Volume.MasterVolume.Should().Be(0);
+        machine.Bus.Microwire?.Volume.Mix.Should().Be(1);
+    }
+
+    /// <summary>
     ///  TOS draws a window with the blitter as it does without it, once its Options menu turns that off.
     /// </summary>
     /// <param name="tos">The ROM.</param>

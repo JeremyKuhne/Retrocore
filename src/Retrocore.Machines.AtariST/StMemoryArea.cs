@@ -20,7 +20,7 @@ public enum StMemoryArea
     Ram,
 
     /// <summary>
-    ///  The ROM at <c>$FC0000</c>, whose first 8 bytes are also at 0.
+    ///  The ROM at <c>$FC0000</c>, or <c>$E00000</c> on the STE, whose first 8 bytes are also at 0.
     /// </summary>
     Rom,
 
@@ -67,5 +67,15 @@ public enum StMemoryArea
     /// <summary>
     ///  The clock at <c>$FFFC20</c>, on models with one.
     /// </summary>
-    Clock
+    Clock,
+
+    /// <summary>
+    ///  The STE's sampled sound and Microwire port at <c>$FF8900</c>.
+    /// </summary>
+    SampledSound,
+
+    /// <summary>
+    ///  The STE's controller ports at <c>$FF9200</c>.
+    /// </summary>
+    Controllers
 }

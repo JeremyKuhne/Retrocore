@@ -103,12 +103,12 @@ public sealed class StDebugTargetTests
             target.Screens.Should().NotContain("color");
             target.Screen.Should().Be("white");
 
-            Refuses("tos", "1.62", "tos must be one of 1.00, 1.02, 1.04, not 1.62.");
+            Refuses("tos", "1.62", "The Atari ST's tos must be one of 1.00, 1.02, 1.04, not 1.62.");
             Refuses("ramKilobytes", 256, "The Atari ST's ramKilobytes is 512, 1024, 2048, 4096, not 256.");
             Refuses("monitor", "rgb", "monitor must be color or monochrome.");
             Refuses("disks", new JsonArray("a.st", "b.st", "c.st"), "The Atari ST has two floppy drives.");
             Refuses("tos", "1.00", "tos100.bin is missing; romDirectory needs MAME's st set*");
-            Refuses("model", "falcon", "model must be st or megast, not falcon.");
+            Refuses("model", "falcon", "model must be st, megast or ste, not falcon.");
             Refuses("roms", "sdk", "The Atari ST needs its ROMs, which the SDK can't build*");
 
             void Refuses(string option, JsonNode value, string message)
@@ -207,6 +207,49 @@ public sealed class StDebugTargetTests
 
         JsonObject Arguments(string option, JsonNode value) =>
             new() { ["romDirectory"] = folder, ["model"] = "megast", [option] = value };
+    }
+
+    /// <summary>
+    ///  The STE's launch takes its own versions of TOS from its own set, and its joysticks are ports 3 to 6.
+    /// </summary>
+    [TestMethod]
+    public void LaunchesAnSte()
+    {
+        string folder = SteRomFolder();
+        try
+        {
+            StDebugTarget target = StDebugTarget.Launch(Arguments("sound", "off"));
+            target.ContractModel.Should().Be("Atari STE");
+            target.Machine.Bus.MemoryController.Ram.Length.Should().Be(0x10_0000);
+            target.Hardware().Single(row => row.Id == "rom").Value.Should().Be("TOS 1.62");
+            target.StartupSeconds.Should().BeInRange(40.5, 45, "it is longer without a disk");
+
+            JsonObject sticks = Hold(4);
+            sticks.String("port4").Should().Be("up, fire");
+            sticks.String("port1").Should().Be("centred");
+            target.Machine.Bus.Controllers?.Joystick(1).Should().Be(StJoystick.Up | StJoystick.Fire);
+            ((Action)(() => Hold(7))).Should().Throw<ArgumentException>().WithMessage("port must be 1 to 6.");
+
+            Refuses("tos", "1.04", "The Atari STE's tos must be one of 1.06, 1.62, not 1.04.");
+            Refuses("tos", "1.00", "TOS 1.00 is older than the Atari STE: tos must be 1.06 or 1.62.");
+            Refuses("tos", "1.06", "tos106.bin is missing; romDirectory needs MAME's ste set*");
+
+            JsonObject Hold(int port) => target.Requests["retro/joystick"](
+                new() { ["port"] = port, ["up"] = true, ["fire"] = true });
+
+            void Refuses(string option, JsonNode value, string message)
+            {
+                Action launch = () => StDebugTarget.Launch(Arguments(option, value));
+                launch.Should().Throw<ArgumentException>().WithMessage(message);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        JsonObject Arguments(string option, JsonNode value) =>
+            new() { ["romDirectory"] = folder, ["model"] = "ste", [option] = value };
     }
 
     /// <summary>
@@ -556,6 +599,21 @@ public sealed class StDebugTargetTests
         Array.Resize(ref rom, StModel.RomSize);
         File.WriteAllBytes(Path.Join(folder, "tos104.bin"), rom);
         File.WriteAllBytes(Path.Join(folder, "keyboard.u1"), new byte[StKeyboard.RomSize]);
+        return folder;
+    }
+
+    /// <summary>
+    ///  Writes a folder of ROMs whose <c>ste</c> folder has a synthetic TOS 1.62.
+    /// </summary>
+    /// <returns>The folder, which the caller deletes.</returns>
+    internal static string SteRomFolder()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-ste-").FullName;
+        string set = Directory.CreateDirectory(Path.Join(folder, "ste")).FullName;
+        byte[] rom = LisaBusTests.Rom(Rom);
+        Array.Resize(ref rom, StModel.SteRomSize);
+        File.WriteAllBytes(Path.Join(set, "tos162.bin"), rom);
+        File.WriteAllBytes(Path.Join(set, "keyboard.u1"), new byte[StKeyboard.RomSize]);
         return folder;
     }
 }

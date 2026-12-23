@@ -490,6 +490,38 @@ const megaStRam: MachineChoice = {
     default: 2048
 };
 
+const steTos: MachineChoice = {
+    option: "tos",
+    label: "TOS",
+    values: [
+        { label: "1.62", detail: "January 1990", value: "1.62" },
+        { label: "1.06", detail: "July 1989", value: "1.06" }
+    ],
+    default: "1.62"
+};
+
+const steRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "1 MB", detail: "The 1040STE", value: 1024 },
+        { label: "512 KB", detail: "The 520STE", value: 512 },
+        { label: "2 MB", value: 2048 },
+        { label: "4 MB", value: 4096 }
+    ],
+    default: 1024
+};
+
+const steSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "On", detail: "The YM2149 and the sampled sound, in stereo", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 const stMonitor: MachineChoice = {
     option: "monitor",
     label: "Monitor",
@@ -1595,7 +1627,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: atariXeChoices
     },
-    // The Atari ST and Mega ST run MAME's dumps of TOS and the keyboard's firmware, from romDirectory (or RETROCORE_ATARIST_ROMS, or
+    // The Atari ST, Mega ST and STE run MAME's dumps of TOS and the keyboard's firmware, from romDirectory (or RETROCORE_ATARIST_ROMS, or
     // the cache's atarist-roms/extract); the SDK can't build them yet.
     {
         id: "atarist",
@@ -1620,6 +1652,18 @@ export const machines: readonly Machine[] = [
         dos: false,
         executableFormats: ["prg", "app", "tos", "ttp"],
         choices: [megaStTos, megaStRam, stMonitor, stSound]
+    },
+    {
+        id: "atariste",
+        label: "Atari STE",
+        detail: "The ST of 1989 with 4096 colors, scrolling, sampled sound in stereo and the blitter",
+        configuration: { machine: "atarist", model: "ste" },
+        diskFormats: ["st", "msa", "dmk", "imd"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        executableFormats: ["prg", "app", "tos", "ttp"],
+        choices: [steTos, steRam, stMonitor, steSound]
     },
     // The Altair has no ROM: it starts in empty RAM, and a launched source or program runs on its terminal.
     {

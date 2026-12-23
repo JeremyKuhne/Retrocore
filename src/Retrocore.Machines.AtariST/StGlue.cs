@@ -31,6 +31,10 @@ namespace Retrocore.Machines.AtariST;
 ///   until the 68000 acknowledges it. Where exactly in the sync pulses they come isn't documented.
 ///  </para>
 ///  <para>
+///   The STE's fine scrolling has the display enabled for one more fetch of each plane's word (see <see
+///  cref="StShifter"/>). It is taken here to come before the others, so that the pixels start where they do without.
+///  </para>
+///  <para>
 ///   Reference: [1] <em>Monitor Summary Specifications</em> (Atari, 14 May 1986), the SC1224's and the SM124's timing
 ///   charts; <em>Engineering Hardware Specification of the Atari ST Computer System</em> (Atari, 7 January 1986),
 ///   sections 5.2, 9 and 10, for the registers and the interrupts.
@@ -108,6 +112,21 @@ public sealed class StGlue
     public bool DisplayEnabled { get; private set; }
 
     /// <summary>
+    ///  Gets or sets whether each line reads a word more of each plane, for the STE's fine scrolling.
+    /// </summary>
+    internal bool FetchesAhead { get; set; }
+
+    /// <summary>
+    ///  Gets the slots the current line's display was enabled early by.
+    /// </summary>
+    internal int LeadSlots { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the beam is past the place in a line where the display ends.
+    /// </summary>
+    internal bool IsPastDisplay => !DisplayEnabled && Position >= DisplayEnd;
+
+    /// <summary>
     ///  Gets whether the frame the beam is in started at 50 Hz.
     /// </summary>
     internal bool FrameIs50Hertz { get; private set; }
@@ -144,6 +163,13 @@ public sealed class StGlue
 
     private int DisplayLines => IsMonochrome ? 400 : 200;
 
+    private int DisplayStart => IsMonochrome ? 4 : Is50Hertz ? 56 : 52;
+
+    private int DisplayEnd => IsMonochrome ? 164 : Is50Hertz ? 376 : 372;
+
+    // The slots that read a word of each of the resolution's planes.
+    private int PlaneSlots => IsMonochrome ? 1 : Resolution == 1 ? 2 : 4;
+
     /// <summary>
     ///  Clears the sync mode, as the reset line does. The counters run on.
     /// </summary>
@@ -176,11 +202,6 @@ public sealed class StGlue
                 LineIs50Hertz = Is50Hertz;
                 DecideLine();
                 break;
-            case 4 when IsMonochrome:
-            case 52 when !Is50Hertz && !IsMonochrome:
-            case 56 when Is50Hertz && !IsMonochrome:
-                DisplayEnabled = _isDisplayLine;
-                break;
             case 164 when IsMonochrome:
             case 372 when !Is50Hertz:
             case 376 when Is50Hertz:
@@ -188,6 +209,10 @@ public sealed class StGlue
                 DisplayEnabled = false;
                 break;
         }
+
+        int lead = FetchesAhead ? PlaneSlots : 0;
+        if (Position == DisplayStart) { EnableDisplay(leadSlots: 0); }
+        else if (Position == DisplayStart - (lead * SlotClocks)) { EnableDisplay(lead); }
 
         if (Position == LengthDecision)
         {
@@ -224,6 +249,12 @@ public sealed class StGlue
     {
         if (level == 4) { VerticalInterrupt = false; }
         else { HorizontalInterrupt = false; }
+    }
+
+    private void EnableDisplay(int leadSlots)
+    {
+        if (!DisplayEnabled) { LeadSlots = leadSlots; }
+        DisplayEnabled = _isDisplayLine;
     }
 
     // Whether the line displays. The mode is as the last line ended.

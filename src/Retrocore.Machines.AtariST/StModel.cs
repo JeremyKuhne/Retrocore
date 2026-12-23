@@ -15,9 +15,14 @@ public sealed record StModel(string Id, string Name, int RamSize)
     private const int Megabyte = 0x10_0000;
 
     /// <summary>
-    ///  The size of the ROM that holds TOS, at <c>$FC0000</c>.
+    ///  The size of the ST's and Mega ST's ROM, which holds TOS at <c>$FC0000</c>.
     /// </summary>
     public const int RomSize = 0x3_0000;
+
+    /// <summary>
+    ///  The size of the STE's ROM, which holds TOS at <c>$E00000</c>.
+    /// </summary>
+    public const int SteRomSize = 0x4_0000;
 
     /// <summary>
     ///  The size of the first 520STs' boot ROM, which loads TOS from a disk.
@@ -40,9 +45,19 @@ public sealed record StModel(string Id, string Name, int RamSize)
     };
 
     /// <summary>
+    ///  Gets the 520STE and 1040STE of 1989, with 512 KB or 1 MB of memory, which its four sockets take to 4 MB: the
+    ///  blitter, 4096 colors, scrolling, sampled sound in stereo and two more controller ports.
+    /// </summary>
+    public static StModel Ste { get; } = new("atariste", "Atari STE", Megabyte)
+    {
+        HasBlitter = true,
+        IsEnhanced = true
+    };
+
+    /// <summary>
     ///  Gets the models.
     /// </summary>
-    public static IReadOnlyList<StModel> All { get; } = [St, MegaSt];
+    public static IReadOnlyList<StModel> All { get; } = [St, MegaSt, Ste];
 
     /// <summary>
     ///  Gets the sizes of memory the model takes, in bytes: one or two banks of 512 KB or 2 MB.
@@ -58,4 +73,19 @@ public sealed record StModel(string Id, string Name, int RamSize)
     ///  Gets whether it has a clock that a battery keeps running.
     /// </summary>
     public bool HasClock { get; init; }
+
+    /// <summary>
+    ///  Gets whether it has the STE's chips, with their video, sampled sound and controller ports, and its ROM.
+    /// </summary>
+    public bool IsEnhanced { get; init; }
+
+    /// <summary>
+    ///  Gets the size of the ROM that holds TOS.
+    /// </summary>
+    public int TosSize => IsEnhanced ? SteRomSize : RomSize;
+
+    /// <summary>
+    ///  Gets the address that ROM starts at.
+    /// </summary>
+    public uint TosAddress => IsEnhanced ? 0xE0_0000 : 0xFC_0000u;
 }

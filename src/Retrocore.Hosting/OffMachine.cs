@@ -741,9 +741,15 @@ internal static class OffMachine
         };
     }
 
-    // The rows as the machine will have them when it runs: the game port, or the Apple III's, the 64's, the
-    // ColecoVision's or the TI-99/4A's joysticks, read controllers then, unless the launch turns them off.
-    private static IEnumerable<HardwareRow> Off(IEnumerable<HardwareRow> rows, JsonObject configuration) =>
+    /// <summary>
+    ///  Gets an off machine's hardware rows as the machine will have them when it runs: the game port, or the Apple
+    ///  III's, the 64's, the ColecoVision's or the TI-99/4A's joysticks, read controllers then, unless the launch turns
+    ///  them off.
+    /// </summary>
+    /// <param name="rows">The rows of the machine built off.</param>
+    /// <param name="configuration">The launch arguments.</param>
+    /// <returns>The rows.</returns>
+    internal static IEnumerable<HardwareRow> Off(IEnumerable<HardwareRow> rows, JsonObject configuration) =>
         rows.Select(row => row.Id is "gamePort" or "joysticks" && (configuration.Bool("controllers") ?? true)
             ? row with { Value = AtariControllerInput.OffText(row.Value) ?? "Controllers, read while it runs" }
             : row);

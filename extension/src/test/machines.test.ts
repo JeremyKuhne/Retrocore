@@ -138,7 +138,7 @@ test("a machine's launch configuration boots it with the packaged debug host", (
 test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes, the Apple-1's tapes, and each BASIC", () => {
     for (const machine of machines) {
         if (machine.configuration.machine === "apple2") {
-            assert.deepEqual(machine.diskFormats, ["dsk", "do", "po", "woz", "d13"]);
+            assert.deepEqual(machine.diskFormats, ["dsk", "do", "po", "woz", "d13", "2mg", "hdv"]);
             assert.equal(machine.diskOption, "diskImage");
             assert.equal(machine.dos, true);
         }

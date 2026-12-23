@@ -151,7 +151,21 @@ internal sealed partial class MachinePane : ScrollViewer
                 [[new(Icon: null, "Start Machine...", () => _ = StartMachine()), new(Icon: null, "Reset Saved Machine...", () => _ = ResetSaved())], .. MachineFileMenu()]);
         }
 
-        _machine.SetMessage(_session.Problems.Count == 0 ? null : $"Setup warning: {string.Join(" ", _session.Problems)}");
+        // A missing disk is said by its file's name, with Locate on its drive; other problems in their own words.
+        _missing = _session.Missing(devices);
+        List<string> problems =
+        [
+            .. _missing.Select(medium => $"{Path.GetFileName(medium.Path)} is missing, so {medium.Name} is empty. Locate it in Drives."),
+            .. _session.Problems.Where(problem => !_missing.Any(medium => problem.Contains(medium.Path, LaunchMedia.PathComparison))),
+        ];
+
+        _machine.SetMessage(problems.Count == 0 ? null : string.Join(" ", problems));
+        if (!ReferenceEquals(_missingSaid, host))
+        {
+            _missingSaid = host;
+            if (_missing.Count != 0) { SayMissing(host); }
+        }
+
         foreach (string note in _session.TakeOutputNotes(snapshot.OutputNotices)) { _window.Notify(note, "warning"); }
 
         // The badge counts the disks and tapes changed in the machine and not yet saved to their images, in drives or
@@ -167,6 +181,49 @@ internal sealed partial class MachinePane : ScrollViewer
             _displayFor = displayFor;
             BuildDisplay(host);
         }
+    }
+
+    // The images the machine's file has in drives that are not there, as last drawn, and the machine they were last said
+    // of in a notification.
+    private IReadOnlyList<MissingMedium> _missing = [];
+    private MachineHost? _missingSaid;
+
+    private void SayMissing(MachineHost host)
+    {
+        MissingMedium first = _missing[0];
+        string rest = _missing.Count == 1 ? "" : $", and {_missing.Count - 1} more {(_missing.Count == 2 ? "is" : "are")} missing";
+        _window.Notify(
+            $"{host.Name} cannot find {Path.GetFileName(first.Path)}, which was in {Path.GetDirectoryName(first.Path)}{rest}. {first.Name} is empty until you locate it.",
+            "warning",
+            [("Locate...", () => _ = Locate(host, first))]);
+    }
+
+    // Asks where a missing image is now, and puts it back in its drive, with any others that are beside it.
+    private async Task Locate(MachineHost host, MissingMedium medium)
+    {
+        string format = Path.GetExtension(medium.Path).TrimStart('.');
+        string file = Path.GetFileName(medium.Path);
+        IReadOnlyList<IStorageFile> files = await _window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = $"Locate {file}",
+            AllowMultiple = false,
+            SuggestedFileName = file,
+            FileTypeFilter = [.. format.Length == 0 ? [] : Filters($".{format} images", [format]), FilePickerFileTypes.All],
+        });
+
+        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path || !await SavedForMachine(path)) { return; }
+        if (!ReferenceEquals(host, _session.Host))
+        {
+            _window.Notify("The machine changed while the file was chosen, so nothing was inserted.", "warning");
+            return;
+        }
+
+        IReadOnlyList<MissingMedium> found = [];
+        Try(() => found = _session.Locate(medium, path));
+        if (found.Count == 0) { return; }
+        _window.Notify(
+            $"{string.Join(", ", found.Select(each => $"{Path.GetFileName(each.Path)} is in {each.Name}"))} again. {_session.Name} will find {(found.Count == 1 ? "it" : "them")} there from now on.",
+            "info");
     }
 
     // The hardware rows, each with the devices on it, and the devices no row claims.
@@ -386,6 +443,13 @@ internal sealed partial class MachinePane : ScrollViewer
         // A tape blank made by starting RECORD is only possible while the machine runs; inserted blanks can be made
         // while it is off too. The only changed media to save while off are those the recovery journal kept.
         List<TreeAction> inline = [];
+        MissingMedium? missing = _missing.FirstOrDefault(medium => medium.Device == device.Id);
+        if (missing is not null)
+        {
+            inline.Add(new("search", "Locate Missing Image...", () => _ = Locate(host, missing)));
+            tooltip = $"**{Tip.Escape(Path.GetFileName(missing.Path))}** is missing. It was at {Tip.Escape(missing.Path)}.\n\n{tooltip}";
+        }
+
         bool blanks = device.Info.Blanks.Count > 0
             && (running || device.Info.Blanks.Any(blank => blank.Creation != BlankCreation.Record));
 
@@ -493,8 +557,8 @@ internal sealed partial class MachinePane : ScrollViewer
             Id = device.Id,
             Label = device.Info.Name,
             RefreshKey = device.Generation?.ToString(CultureInfo.InvariantCulture),
-            Description = device.Summary,
-            Icon = device.Kind switch
+            Description = missing is null ? device.Summary : $"missing: {Path.GetFileName(missing.Path)}",
+            Icon = missing is not null ? "warning" : device.Kind switch
             {
                 DeviceKind.TapeDrive => "record-keys",
                 DeviceKind.BlockStorage => "database",
@@ -1587,6 +1651,7 @@ internal sealed partial class MachinePane : ScrollViewer
             path = local;
         }
 
+        if (path is not null && !await SavedForMachine(path)) { return; }
         JsonObject? configuration = null;
         Try(() => configuration = MachineCatalog.Configuration(chosen, with.Kind, path));
         if (configuration is null) { return; }
@@ -1626,6 +1691,16 @@ internal sealed partial class MachinePane : ScrollViewer
             "Select a value");
 
         if (picked?.Value is not { } value || Equals(value.Value, current)) { return; }
+
+        // Sound the machine can already make changes as Display's Sound does, leaving its cards; asking to hear a
+        // Mockingboard it lacks sets the machine up with one.
+        if (choice.Option == "sound" && value.Value is string mode && _session.Host.SoundModes.Contains(mode))
+        {
+            Try(() => _session.SetSound(mode));
+            _displayFor = null;
+            return;
+        }
+
         Try(() => _session.SetSetting(choice, value.Value));
     }
 
@@ -1664,7 +1739,69 @@ internal sealed partial class MachinePane : ScrollViewer
         return datasette ? [.. device.Info.Formats, "prg"] : device.Info.Formats;
     }
 
-    // Inserts a file chosen in the picker into the machine the picker began on. Act sends a cartridge's generation, so
+    // A machine reads an image's file, without the changes the media window has not saved to it, so they are asked about
+    // before it goes in. False stops what asked.
+    private async Task<bool> SavedForMachine(string path)
+    {
+        if (ImageEdits.Find(path) is not { IsChanged: true } edit) { return true; }
+        string? answer = await _window.Ask(
+            $"{edit.Name} has changes in the media window that are not saved. Without saving them first, the machine gets the image without them.",
+            ["Save First", "Use Without Them"]);
+
+        return answer switch
+        {
+            "Save First" => await _window.SaveMedia(edit),
+            "Use Without Them" => true,
+            _ => false,
+        };
+    }
+
+    /// <summary>
+    ///  Says which of the machine's drives still hold an image as it was before the media window wrote its file, and
+    ///  offers to read it again.
+    /// </summary>
+    /// <param name="path">The image's path.</param>
+    /// <param name="media">The media window, which says it.</param>
+    internal void ImageWritten(string path, MediaWindow media)
+    {
+        MachineHost host = _session.Host;
+        foreach (DeviceState drive in DrivesWith(host, path))
+        {
+            string own = drive.Media?.Changed == true ? ", with changes the machine made that are not saved" : "";
+            media.Notify(
+                $"{drive.Info.Name} in {host.Name} still has {Path.GetFileName(path)} as it was before this save{own}.",
+                "warning",
+                [("Read It Again", () =>
+                {
+                    // The machine may have another disk in the drive by now, or be another machine.
+                    if (ReferenceEquals(host, _session.Host)
+                        && DrivesWith(host, path).FirstOrDefault(state => state.Id == drive.Id && state.Generation == drive.Generation) is { } still)
+                    {
+                        _window.Activate();
+                        _ = RevertDrive(still, host);
+                    }
+                    else
+                    {
+                        media.Notify($"{drive.Info.Name} changed since, so nothing was read again.", "info");
+                    }
+                })]);
+        }
+    }
+
+    /// <summary>
+    ///  Gets a machine's drives that hold an image it can read again in its place.
+    /// </summary>
+    /// <param name="host">The machine.</param>
+    /// <param name="path">The image's path.</param>
+    /// <returns>The drives.</returns>
+    internal static IEnumerable<DeviceState> DrivesWith(MachineHost host, string path) => host.DeviceStates().Where(drive =>
+        drive.Kind != DeviceKind.Cartridge
+            && drive.Can(MediaOperations.Insert)
+            && drive.Media is { } medium
+            && Path.IsPathFullyQualified(medium.Label)
+            && ImageEdits.IsSame(medium.Label, path));
+
+    // Inserts a file chosen in the picker into the machine the picker began on. A cartridge's generation is sent, so
     // the host refuses one whose mount changed meanwhile.
     private async Task Insert(DeviceState device)
     {
@@ -1676,30 +1813,38 @@ internal sealed partial class MachinePane : ScrollViewer
             FileTypeFilter = Filters($"{device.Info.Name} images", InsertFormats(device)),
         });
 
-        if (files.Count != 0 && files[0].TryGetLocalPath() is { } path)
+        if (files.Count != 0 && files[0].TryGetLocalPath() is { } path) { await InsertFile(host, device, path); }
+    }
+
+    // Inserts a file into a drive of the machine it was chosen for.
+    private async Task InsertFile(MachineHost host, DeviceState device, string path)
+    {
+        // Asked again after each question, as another file dropped meanwhile can start another machine.
+        bool Still()
         {
-            if (!ReferenceEquals(host, _session.Host))
+            if (ReferenceEquals(host, _session.Host)) { return true; }
+            _window.Notify("Retrocore: the machine changed while the file was chosen, so nothing was inserted.", "warning");
+            return false;
+        }
+
+        if (!await SavedForMachine(path) || !Still()) { return; }
+        JsonObject args = new() { ["path"] = path };
+        if (device.Kind == DeviceKind.Cartridge)
+        {
+            try
             {
-                _window.Notify("Retrocore: the machine changed while the file was chosen, so nothing was inserted.", "warning");
+                args["sha256"] = MediaActions.CartridgeImage(path).Hash;
+            }
+            catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
+            {
+                _window.Notify($"Retrocore: {exception.Message}", "error");
                 return;
             }
 
-            JsonObject args = new() { ["path"] = path };
-            if (device.Kind == DeviceKind.Cartridge)
-            {
-                try
-                {
-                    args["sha256"] = MediaActions.CartridgeImage(path).Hash;
-                }
-                catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
-                {
-                    _window.Notify($"Retrocore: {exception.Message}", "error");
-                    return;
-                }
-            }
-
-            Act(device, "insert", args);
+            if (device.Generation is { } generation) { args["generation"] = generation; }
         }
+
+        await Send(answer => _session.Device(device.Id, "insert", answer), args, Still);
     }
 
     // A blank medium of a kind the drive makes, written to a new image and inserted. The machine is checked as it acts
@@ -2069,7 +2214,7 @@ internal sealed partial class MachinePane : ScrollViewer
             })],
             Math.Max(0, modes.ToList().IndexOf(host.SoundMode)));
 
-        sound.SelectionChanged += (_, _) => _session.Host.SoundMode = modes[Math.Max(0, sound.SelectedIndex)];
+        sound.SelectionChanged += (_, _) => Try(() => _session.SetSound(modes[Math.Max(0, sound.SelectedIndex)]));
         _display.Children.Add(Options.Row("Sound", sound, host.KeyMapName switch
         {
             "apple2" => "Audio output (speaker, plus Mockingboard when in slot 4)",

@@ -68,7 +68,8 @@ export interface Machine {
     choices: MachineChoice[];
 }
 
-const appleDisks = ["dsk", "do", "po", "woz", "d13"];
+// The .2mg and .hdv images, and a .po larger than a floppy, go in the Retrocore Block Controller.
+const appleDisks = ["dsk", "do", "po", "woz", "d13", "2mg", "hdv"];
 // The Apple IIgs's 3.5-inch disks and hard disks, and its 5.25-inch disks.
 const iigsDisks = ["2mg", "po", "hdv", "img", "dsk", "do", "woz"];
 

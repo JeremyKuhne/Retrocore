@@ -76,8 +76,13 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
     internal void Start(AtariControllerType type, bool read)
     {
         Type = type;
-        if (read) { _monitor = new(ApplyControllers); }
+        if (read) { Read(); }
     }
+
+    /// <summary>
+    ///  Starts reading game controllers, if they are not read already.
+    /// </summary>
+    internal void Read() => _monitor ??= new(ApplyControllers);
 
     /// <summary>
     ///  Reads the launch's <c>controllerType</c>.

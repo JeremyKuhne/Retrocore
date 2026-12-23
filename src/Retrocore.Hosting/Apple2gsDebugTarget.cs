@@ -26,7 +26,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class Apple2gsDebugTarget
-    : MachineDebugTarget<W65C816Stepper<Apple2gsDebugTarget.Core>>, IRecordingTarget, IDebugCallNotes
+    : MachineDebugTarget<W65C816Stepper<Apple2gsDebugTarget.Core>>, IRecordingTarget, IDebugCallNotes, IControllerTarget
 {
     private const int TextRowCount = 24;
 
@@ -400,9 +400,11 @@ internal sealed partial class Apple2gsDebugTarget
     // Reads the controllers into the game port, unless the launch's controllers is false.
     private void StartControllers(JsonObject args)
     {
-        if (!(args.Bool("controllers") ?? true)) { return; }
-        _controllers = new(states => _machine.Bus.MegaII.GamePort.Apply(states));
+        if (args.Bool("controllers") ?? true) { ReadControllers(); }
     }
+
+    /// <inheritdoc/>
+    public void ReadControllers() => _controllers ??= new(states => _machine.Bus.MegaII.GamePort.Apply(states));
 
     private HardwareRow GamePortRow() => Apple2DebugTarget.GamePortRow(_controllers);
 

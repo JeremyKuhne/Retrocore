@@ -10,7 +10,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  Starts Retrocore Desktop: <c>retrocore-desktop [machine file] [--machine json] [--start] [--media path] [--smoke-seconds n]</c>.
+///  Starts Retrocore Desktop: <c>retrocore-desktop [machine file or image] [--machine json] [--start] [--media path] [--smoke-seconds n]</c>.
 /// </summary>
 internal static class Program
 {
@@ -18,7 +18,8 @@ internal static class Program
     ///  Runs the app.
     /// </summary>
     /// <param name="args">
-    ///  A machine file to open, as the file association gives it; <c>--machine</c>, a launch configuration as JSON,
+    ///  A machine file to open, as the file association gives it, or a disk, tape, cartridge or program, which starts in
+    ///  the machine it is for, as Open a Disk or Game starts it; <c>--machine</c>, a launch configuration as JSON,
     ///  set up as a new quick start when no file is given or the file cannot be shown; <c>--start</c>, to start the
     ///  machine as the app opens; <c>--media</c>, an image or folder to show in the media window; and
     ///  <c>--smoke-seconds</c>, to run for that long, report and exit. A file or
@@ -106,7 +107,7 @@ internal static class Program
                     open = file;
                     break;
                 default:
-                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file] [--machine json] [--start] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder]");
+                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--machine json] [--start] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder]");
                     return 1;
             }
         }
@@ -140,6 +141,8 @@ internal static class Program
         // command line opens, a new quick start of the configuration it names, or the one shown last; the one shown
         // before another is set aside with its journal, which is offered as the app starts until the person decides for
         // what it keeps.
+        string? game = open is not null && !open.EndsWith(".retrocore", StringComparison.OrdinalIgnoreCase) ? Path.GetFullPath(open) : null;
+        if (game is not null) { open = null; }
         using MachineSession session = trial
             ? new(configuration, settings)
             : new(settings, DesktopMachines.Load(RetrocorePlaces.Current), open, named ? configuration : null);
@@ -156,7 +159,8 @@ internal static class Program
             start || trial,
             first,
             media,
-            mediaTour)).UsePlatformDetect();
+            mediaTour,
+            game)).UsePlatformDetect();
 
         // On Windows, a low-latency DXGI swap chain paces frames to the display's vertical blank; Avalonia's
         // default composition keeps to its own timer.

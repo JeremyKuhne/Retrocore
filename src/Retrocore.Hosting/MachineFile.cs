@@ -608,6 +608,16 @@ internal sealed partial class MachineFile
             || !(File.Exists(path) || Directory.Exists(path));
     }
 
+    /// <summary>
+    ///  Gets a copy of a value from a machine file with its variables put in, as a launch from the file has them.
+    /// </summary>
+    /// <param name="node">The value.</param>
+    /// <param name="folders">The user's folders and variables.</param>
+    /// <param name="workspaceFolder">What <c>${workspaceFolder}</c> stands for, or null to leave it.</param>
+    /// <returns>The copy.</returns>
+    internal static JsonNode WithVariables(JsonNode node, PlaceFolders folders, string? workspaceFolder) =>
+        Substitute(node.DeepClone(), folders, workspaceFolder);
+
     // Puts the variables in every text in a value, in place: a text is a value of its own, so it is replaced.
     private static JsonNode Substitute(JsonNode node, PlaceFolders folders, string? workspaceFolder)
     {

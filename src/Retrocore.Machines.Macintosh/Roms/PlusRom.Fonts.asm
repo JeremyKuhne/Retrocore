@@ -743,7 +743,8 @@ PURGEABLE_BIT = 6
     SizesDone:
     bra.w MakeStyle
 
-    ; With <FScaleDisable>, the letters stay small, but the lines and the widths are as for the size that was wanted.
+    ; With <FScaleDisable>, the letters can stay smaller, but the lines and the widths are as for the size that was
+    ; wanted.
     EnlargeSizes:
     lea [LastFontAnswer + FontAnswer::ASCENT].w,a1
     move.b [FontRecord::ASCENT + 1,a0],d0

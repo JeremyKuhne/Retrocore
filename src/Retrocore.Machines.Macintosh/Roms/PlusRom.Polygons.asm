@@ -150,7 +150,7 @@ FillPoly:
 
 ;; Starts to keep lines as a polygon, and hides the pen: the OpenPoly trap.
 ;; In: a5 = where the address of <QuickDrawGlobals> is
-;; Out: 4(a7) = a handle to the <Polygon>, a long that the caller has made room for
+;; Out: (a7) = a handle to the <Polygon>, a long that the caller has made room for
 ;; Keeps: d3-d7, a2-a6
 .proc OpenPoly
     jsr [HidePen,pc]

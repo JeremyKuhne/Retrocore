@@ -309,7 +309,7 @@ CursorTask = $08EE
 ;; Nonzero until the Window Manager is set up: a byte.
 NoWindows = $08F2
 
-;; The routine that QuickDraw asks for a font, <FMSwapFont>.
+;; The routine that QuickDraw asks for a font: <SwapFont>, or what has replaced <FMSwapFont>.
 SwapFontRoutine = $08E0
 
 ;; Nonzero until QuickDraw is set up: a byte.
@@ -364,7 +364,7 @@ SecondFamily = $015E
 ;; Not 0 once the Font Manager has asked for a font: a byte that it sets and never looks at.
 FontAsked = $0986
 
-;; The size of text whose port and system have none: a byte, 12.
+;; The size of text whose port has none, unless it is in the system's font and <SysFontSize> has one: a byte, 12.
 DefaultFontSize = $0987
 
 ;; The last <FontRequest>. Its family is -1 if the tables of widths no longer hold, and -2 while a font is looked up.

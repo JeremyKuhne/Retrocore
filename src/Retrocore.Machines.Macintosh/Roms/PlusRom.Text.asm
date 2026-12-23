@@ -15,7 +15,8 @@ LONGEST_RUN = 255
 ;; The memory that <DrawTextRun> leaves between the stack and the heap.
 TEXT_STACK_LEFT = $0400
 
-;; What <DrawTextRun>'s buffer has to the left of the text, in points, for what leans out or is smeared.
+;; The points that <DrawTextRun>'s buffer has to the left of the text, and that the text has to its right for what leans
+;; out or is smeared.
 TEXT_MARGIN = 32
 
 ;; The parameters of <StdText> and <DrawTextRun>, from A6.

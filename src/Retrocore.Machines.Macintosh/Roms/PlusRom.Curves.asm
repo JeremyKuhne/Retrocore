@@ -82,7 +82,7 @@ QUARTER_TURN = 90
     STACK = -148
     ;; Which of the two regions aren't rectangles: a word, 2 for the clipping region and 4 for the visible one.
     REGIONS = -150
-    ;; The line's mask: which points the regions allow.
+    ;; The address of the line's mask: which points the regions allow.
     MASK = -154
     ;; The column of the image that a mask starts at: a word.
     ORIGIN = -156
@@ -1148,7 +1148,8 @@ FillArc:
     move.w [ArcFrame::OUTER_RIGHT,a6],d2
     bra.w DrawLast
 
-    ; The arc goes around from the left radius's right to the right one's left, if it is more than half a turn.
+    ; The radii have changed sides. An arc of more than half a turn is then what is left of the right radius, and what
+    ; is right of the left one.
     AroundInside:
     move.w [ArcFrame::LEFT_SIDE,a6],d0
     and.w [ArcFrame::RIGHT_SIDE,a6],d0

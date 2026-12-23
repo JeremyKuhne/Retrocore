@@ -89,7 +89,8 @@ LEAST_PACKED_BYTES = 8
     FROM_BITS = 28
 .endenum
 
-;; The frame and the parameters of <SeedFill> and <CalcMask>, from A6. <SeedFrame::OUTSIDE> is what those put there.
+;; The frame and the parameters of <SeedFill> and <CalcMask>, from A6. <SeedFrame::OUTSIDE>, and for <CalcMask>
+;; <SeedFrame::SEED> too, is what those put there.
 .enum SeedFrame
     ;; The bytes from the end of a line of the result to the next one: a word.
     TO_GAP = -2
@@ -285,7 +286,8 @@ LEAST_PACKED_BYTES = 8
 
 ;; Copies an image, or a part of it, and makes it larger or smaller to fit: the CopyBits trap.
 ;; In: 4(a7) = a handle to a region of what to draw, or 0 for all, 8(a7) = the mode, a word, 10(a7) = the destination's
-;; rectangle, 14(a7) = the source's, 18(a7) = the destination's <BitMap>, 22(a7) = the source's
+;; rectangle, 14(a7) = the source's, 18(a7) = the destination's <BitMap>, 22(a7) = the source's, a5 = where the address
+;; of <QuickDrawGlobals> is
 ;; Out: a7 = after the six
 ;; Keeps: d3-d7, a2-a6
 .proc CopyBits
@@ -854,7 +856,7 @@ LEAST_PACKED_BYTES = 8
     subq.w #1,d1
     blt SetAddresses
 
-    ; D1 counts the bytes, D0 is the last one, A2 the run's byte, and D2 where the run started.
+    ; D1 counts the bytes, D0 is the last one, A2 the run's byte, and D2 the address after the run's first byte, a word.
     move.b [a0]+,d0
     bra StartRun
     EndSame:

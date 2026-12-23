@@ -285,7 +285,7 @@ FillRgn:
 .endproc
 
 ;; Makes an empty region: the NewRgn trap.
-;; Out: 4(a7) = a handle to it, a long that the caller has made room for
+;; Out: (a7) = a handle to it, a long that the caller has made room for
 ;; Keeps: d3-d7, a2-a6
 .proc NewRgn
     movem.l d3/a2,-[a7]
@@ -672,8 +672,8 @@ XOrRgn:
     moveq #COMBINE_XOR,d0
     nop
 
-;; Combines two regions. It is known without a look at the lines for the same region twice, for an empty one, for
-;; regions that are apart, and for what two rectangles have in common.
+;; Combines two regions. It is known without a look at the lines for the same region twice and for an empty one, and for
+;; what they have in common and the difference also if they are apart. So is what two rectangles have in common.
 ;; In: d0 = how, <COMBINE_SECT> to <COMBINE_XOR>, a word, 4(a7) = a handle to the region for the result, 8(a7) = one to
 ;;   the second region, 12(a7) = one to the first
 ;; Out: a7 = after the three

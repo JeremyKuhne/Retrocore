@@ -85,7 +85,7 @@
 MORE_RECTANGLE_ROOM = $0400
 
 ;; Draws a rectangle: the StdRect trap. If a picture is kept, the rectangle and what has changed for its <Verb> go in
-;; it, and if a region is open, the sides of one that is framed go in that.
+;; it, and if a region is open, the edges of one that is framed go in that.
 ;; In: 4(a7) = the rectangle, 8(a7) = a <Verb>, a byte, a5 = where the address of <QuickDrawGlobals> is
 ;; Out: a7 = after the two
 ;; Keeps: d3-d7, a2-a6

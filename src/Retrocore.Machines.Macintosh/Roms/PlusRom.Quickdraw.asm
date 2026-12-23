@@ -9,7 +9,7 @@
 ;; the port by two loads. The Toolbox's calls take their parameters on the stack, the last one at 4(a7), and take them
 ;; off; a point is a long there, its line in the high word. *Inside Macintosh*, Volume III (INSIDEMAC3), lists them.
 
-;; The highest number a random number is worked out to, a prime.
+;; What the next seed of the random numbers is the rest of a division by: a prime.
 RANDOM_RANGE = $7FFFFFFF
 
 ;; What a random number is multiplied by for the next one, 7 to the fifth.
@@ -241,7 +241,7 @@ WHITE_COLOR = 30
 
 ;; Gives a random number and works out the next: the Random trap. The seed is multiplied by <RANDOM_FACTOR> and divided
 ;; by <RANDOM_RANGE>, and the rest is the next seed.
-;; Out: 4(a7) = the number, a word from -32767 to 32767
+;; Out: (a7) = the number, a word from -32767 to 32767 that the caller has made room for
 ;; Also: Random (INSIDEMAC3)
 ;; Keeps: d3-d7, a1-a7
 .proc RandomNumber
@@ -258,7 +258,7 @@ WHITE_COLOR = 30
     add.l d1,d2
 
     ; The range is one less than 2 to the 31st, so the rest is the product's low 31 bits plus those above them, less the
-    ; range if that is more.
+    ; range if that is as much or more.
     move.l d2,d1
     add.l d1,d1
     clr.w d1
@@ -488,7 +488,7 @@ SparseBits:
 ;; of the two colors. A set bit is black. Does nothing without a port, for an odd address of one, or if
 ;; <DrawingPort::COLOR_PLANE> is negative.
 ;; In: 4(a7) = the pattern's address, 8(a7) = the mode, a word, a5 = where the address of <QuickDrawGlobals> is
-;; Out: 4(a7) = the pattern to draw with instead, 8(a7) = the mode for it
+;; Out: (a7) = the pattern to draw with instead, 4(a7) = the mode for it
 ;; Keeps: d0-d7, a0-a7
 .proc ColorPattern
     movem.l d0-d3/a0,-[a7]
@@ -836,9 +836,9 @@ MaskedRuns:
     eor.w d1,[a1]+
     subq.w #2,d2
     blt LastWord
-    NextLong:
+    NextWord:
     not.w [a1]+
-    dbf d2,NextLong
+    dbf d2,NextWord
     bra LastWord
     OneWord:
     and.w d1,d3

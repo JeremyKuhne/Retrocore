@@ -3,8 +3,8 @@
 ;;
 ;; <StretchBits> makes each line of the source as wide as the destination, in memory. To make an image lower, lines that
 ;; go to the same one are put together, so that what is black in one of them stays; to make it higher, a line is drawn
-;; more than once. The common factors have routines of their own to make a line wider or narrower, with tables of what a
-;; few points become.
+;; more than once. The common factors have routines of their own to make a line wider or narrower, most of the wider
+;; ones with tables of what a few points become.
 
 ;; The frame and the parameters of <StretchBits>, from A6.
 .enum StretchFrame
@@ -35,7 +35,7 @@
     STACK = -108
     ;; Which of the regions aren't rectangles: a word, 2 for the first one, 4 for the second and 8 for the third.
     REGIONS = -110
-    ;; The line's mask: which points the regions allow.
+    ;; The address of the line's mask: which points the regions allow.
     MASK = -114
     ;; The destination's column that a mask starts at: a word.
     ORIGIN = -116

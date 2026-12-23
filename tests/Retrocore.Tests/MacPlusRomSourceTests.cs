@@ -1228,11 +1228,24 @@ public sealed class MacPlusRomSourceTests
             }
         }
 
-        // Fractional widths, and fonts that are not scaled.
+        // Fonts that are scaled less than their widths, and fractional widths (FractEnable).
         calls.Call(0xA834, 0x100);
         calls.Word(0xA88C, text).Should().BeGreaterThan(0);
-        calls.Call(0xA834, 0);
+        const uint Fractional = 0xBF4;
+        calls.SetLong(Fractional, calls.LongAt(Fractional) | 0x0100_0000);
         calls.Call(0xA888, 0);
+        foreach (int font in (int[])[0, 3, 4, 20, 22])
+        {
+            calls.Call(0xA887, font);
+            foreach (int size in (int[])[12, 31, 7])
+            {
+                calls.Call(0xA88A, size);
+                calls.Word(0xA88C, text).Should().BeInRange((short)(size * 2), (short)(size * 4));
+            }
+        }
+
+        calls.SetLong(Fractional, calls.LongAt(Fractional) & 0x00FF_FFFF);
+        calls.Call(0xA834, 0);
         calls.Call(0xA88A, 12);
         calls.Call(0xA887, 0);
         calls.Word(0xA88D, (int)'W').Should().BeGreaterThan(5);

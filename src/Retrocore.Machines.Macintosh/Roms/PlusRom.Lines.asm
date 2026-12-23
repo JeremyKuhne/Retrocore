@@ -29,7 +29,7 @@
     STACK = -156
     ;; Which of the two regions aren't rectangles: a word, 2 for the clipping region and 4 for the visible one.
     REGIONS = -158
-    ;; The line's mask: which points the regions allow.
+    ;; The address of the line's mask: which points the regions allow.
     MASK = -162
     ;; The column of the image that a mask starts at: a word.
     ORIGIN = -164
@@ -443,8 +443,8 @@ MORE_EDGE_ROOM = $0200
     jsr [ShieldCursorTrap,pc]
     movea.l [LineFrame::PORT,a6],a5
 
-    ; With no region but rectangles, a white or black pattern draws all points alike: finds if they become black, change
-    ; or become white, or stay as they are.
+    ; If all that can be seen is one rectangle, a white or black pattern draws all points alike: finds if they become
+    ; black, change or become white, or stay as they are.
     clr.b [LineFrame::ONE_COLOR,a6]
     cmpi.w #RECTANGLE_REGION_BYTES,[a2]
     bne ChooseWay
@@ -547,8 +547,8 @@ MORE_EDGE_ROOM = $0200
     move.l [a7]+,d6
 
     ; The pen covers in one line all that it covers while its lower lines go through it, so one side starts before the
-    ; top by the pen's height. That is too much by the slope if it is less than 1 point across for each down, and
-    ; otherwise the other side is moved in by a point.
+    ; top by the pen's height. That is too much by the slope if it is less than 1 point across to the right for each
+    ; down, or up to 1 to the left, and otherwise the other side is moved in by a point.
     move.l d7,d0
     asr.l #1,d0
     add.l d0,[LineFrame::LEFT,a6]
@@ -986,7 +986,9 @@ MORE_EDGE_ROOM = $0200
     Trap FixRatio
     move.l [a7]+,d7
 
-    ; D1 is the column, with a half to round it, at the middle of the line's way through the image's line.
+    ; D1 is the column, with a half to round it, where the edge changes from this line of the image to the next: at
+    ; first the one at the middle of this line, and for a slope of less than a point to the right that of the next line.
+    ; For one of more than a point to the left it is a point more.
     move.w d2,d1
     swap d1
     move.w #$8000,d1

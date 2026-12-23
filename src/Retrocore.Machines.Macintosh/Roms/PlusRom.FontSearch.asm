@@ -3,10 +3,12 @@
 ;;
 ;; <FindFont> looks for a <FontFamily> first, which names a font for each size and style, and without one for a 'FONT'
 ;; resource by the font's number and the size. If the size isn't there, QuickDraw scales another one: twice as large,
-;; half as large, or the nearest. With <FScaleDisable>, a smaller font serves as it is, with the widths of the larger.
+;; half as large, or the nearest. With <FScaleDisable>, it is scaled only to 1, 2 or a higher power of 2 times, or by
+;; the halves and three quarters that QuickDraw does quickly, and the widths and the heights make up for the rest.
 
 ;; Finds the font that fits a request best, loads it, and works out how to scale it.
-;; In: a3 = the <FontRequest>, FontDeviceTable = what the device needs
+;; In: a3 = the <FontRequest>, FontDeviceTable = what the device needs, LastFontAnswer = the style that was asked for,
+;;   in <FontAnswer::STYLE_LEFT>
 ;; Out: a4 = where the font's widths are in <LastFOND>, or 0, LastFontAnswer = the font, its scale and what it doesn't
 ;;   have of the style; the table of <WidthPtr> has the size and the factors
 ;; Keeps: a2-a3, a5-a7
@@ -176,7 +178,7 @@
     SaveAcross:
     beq SaveScale ; with scaling always
     move.l d1,[AcrossFactor].w
-    movea.l [WidthTabHandle].w,a0 ; no table with other widths serves any more
+    movea.l [WidthTabHandle].w,a0 ; the table in use, with other widths, doesn't serve any more
     movea.l [a0],a0
     clr.l [WidthTable::FONT,a0]
     moveq #-1,d2
@@ -303,7 +305,8 @@
 .endproc
 
 ;; The part of <FindFont> that looks for the size and the style in a family.
-;; In: (a7) = the size, a word, which it takes off, d0 = a handle to the <FontFamily>, a3 = the <FontRequest>
+;; In: (a7) = the size, a word, which it takes off, d0 = a handle to the <FontFamily>, a3 = the <FontRequest>,
+;; LastFontAnswer = the style that was asked for, in <FontAnswer::STYLE_LEFT>
 .proc SearchFamily
     move.w [a7]+,d5 ; the size
     move.l a2,-[a7]

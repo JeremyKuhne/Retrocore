@@ -4,9 +4,6 @@
 ;; <DrawPicture> has <PlayCall> do one call after another. Each goes to the port's own routine or to QuickDraw's, with
 ;; its points mapped from the picture's rectangle to the one that it is drawn in.
 
-;; The most bytes that <PlayCall> reads at a time, for a text or a packed line.
-PLAY_BUFFER_BYTES = 256
-
 ;; The frame and the parameters of <PlayCall>, from A6.
 .enum PlayFrame
     ;; A handle to the data of a polygon, a region, an image or a comment.
@@ -229,7 +226,7 @@ PLAY_BUFFER_BYTES = 256
     jsr [ScalePt,pc]
     bra.w Done
 
-    ; The picture's rectangle and the point that patterns start from move with the port's origin.
+    ; The picture's rectangle and the patterns' place move with the port's origin.
     SetOrigin:
     jsr [ReadLong,pc]
     movea.l [PlayFrame::WALK,a6],a2
@@ -624,7 +621,7 @@ PLAY_BUFFER_BYTES = 256
     Trap HLock
     rts
 
-    ; Calls the port's routine, and frees what was read.
+    ; Calls the port's routine. <CallBlock> then frees what was read.
     CallShape:
     jsr [a0]
     bra Done

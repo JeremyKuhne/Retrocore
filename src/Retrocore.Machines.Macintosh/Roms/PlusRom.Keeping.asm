@@ -97,8 +97,8 @@
 .endproc
 
 ;; Puts a shape's code in the picture that is kept, and its rectangle, if that isn't the last shape's.
-;; In: 4(a7) = the rectangle, 8(a7) = the code, one of <PictureCode>, a byte, a5 = where the address of
-;; <QuickDrawGlobals> is
+;; In: 4(a7) = the rectangle, 8(a7) = the code, a shape's <PictureCode> plus the <Verb>, a byte, a5 = where the address
+;;   of <QuickDrawGlobals> is
 ;; Out: a7 = after the two
 ;; Keeps: d3-d7, a2-a6
 .proc KeepShape

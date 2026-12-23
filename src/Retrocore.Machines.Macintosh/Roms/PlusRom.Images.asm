@@ -1,9 +1,9 @@
 ; retrocore: style=strict
 ;; Macintosh Plus ROM: QuickDraw's copying of images and drawing of patterns ($40A284-$40AC6F)
 ;;
-;; All shapes and images end here. <DrawImage> copies a rectangle of an image, or draws a pattern in it, where three
-;; regions allow it. If they come down to a rectangle, <CopyRectangle> does it, a word or more at a time. Otherwise each
-;; line goes through a mask that <MaskRegionLine> makes, a long at a time.
+;; Rectangles, regions, and images that keep their size end here. <DrawImage> copies a rectangle of an image, or draws a
+;; pattern in it, where three regions allow it. If they come down to a rectangle, <CopyRectangle> does it, a word or
+;; more at a time. Otherwise each line goes through a mask that <MaskRegionLine> makes, a long at a time.
 ;;
 ;; An image that isn't at the same place in its words as where it goes is turned to the right: its long, from the word
 ;; before, is shifted by up to 15 bits, and the low word is what goes in the destination's.
@@ -59,7 +59,7 @@
     STACK = -148
     ;; Which of the regions aren't rectangles: a word, 2 for the first one, 4 for the second and 8 for the third.
     REGIONS = -150
-    ;; The line's mask: which points the regions allow.
+    ;; The address of the line's mask: which points the regions allow.
     MASK = -154
     ;; The destination's column that a mask starts at: a word.
     ORIGIN = -156
@@ -1036,7 +1036,8 @@ DrawingCopyright:
     WayFrom Loops, FillInvertLong
     WayFrom Loops, FillWhitenLong
 
-    ; Copies: A3 is the source, A4 the mask, A5 the destination, and D2 the longs left. Each long takes two shifts.
+    ; Copies: A3 is the source, A4 the mask, A5 the destination, and D2 the longs left after this one. Each long takes
+    ; two shifts.
     CopyLong:
     move.l [-2,a3],d0
     lsr.l d6,d0

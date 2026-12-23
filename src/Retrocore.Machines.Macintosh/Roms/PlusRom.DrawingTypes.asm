@@ -467,7 +467,7 @@ FAMILY_FONT_BYTES = 6
     ;; For each bit of <TextStyle>, three bytes: which byte of <FontAnswer>, from <FontAnswer::BOLD> on, the style adds
     ;; to, how much, and how much wider it makes each letter.
     STYLES = 4
-    ;; What underlining adds to <FontAnswer::UNDERLINE_OFFSET> and the two bytes after it: three bytes.
+    ;; What underlining sets <FontAnswer::UNDERLINE_OFFSET> to, and the two bytes after it: three bytes.
     UNDERLINE = 25
 .endenum
 
@@ -584,7 +584,7 @@ FONT_DEVICE_BYTES = 28
     POLYGON = -162
     ;; How many bytes it has: a word.
     POLYGON_ROOM = -164
-    ;; The point that patterns start from.
+    ;; What is added to a point to find its place in a pattern.
     PATTERN_ORIGIN = -168
     ;; The width of the last measured text, a fixed-point number.
     TEXT_WIDTH = -172
@@ -764,7 +764,7 @@ PICTURE_SAVE_BYTES = 98
     REGION = 0
     ;; The rest of its data.
     NEXT = 4
-    ;; The mask: a bit for each point, from <RegionMask::ORIGIN> on.
+    ;; The mask's address. It has a bit for each point, from <RegionMask::ORIGIN> on.
     MASK = 8
     ;; How many longs that has, less 1: a word.
     LONGS = 12

@@ -217,6 +217,8 @@ The drafter's, recorded for the owner's review.
 - For a destination that is wider than about 2,000 points, `StretchBits` leaves a high byte in D0 that the routines for
   one and a half, two and three times the width take as part of the first byte's place in their tables, so that the
   line starts with wrong points.
+- A device's driver gets the address of the font request, where *Inside Macintosh* says that it gets the answer's, to
+  change it.
 - Leaning text moves one line more than its buffer has, above the image.
 - When `SwapFont` has no memory for another table of widths, it takes the 0 of an empty entry in its list as a table's
   handle.

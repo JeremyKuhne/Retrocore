@@ -5,7 +5,8 @@
 
 ;; Scales a size, a point, by the sizes of two rectangles, and rounds it: the ScalePt trap. A size of 0 or less becomes
 ;; 0, and any other at least 1, but where the two rectangles are as high, or as wide, nothing changes.
-;; In: 4(a7) = the rectangle to scale to, 8(a7) = the one to scale from, 12(a7) = the size
+;; In: 4(a7) = the rectangle to scale to, 8(a7) = the one to scale from, 12(a7) = the size's address, where the result
+;;   goes
 ;; Out: a7 = after the three
 ;; Keeps: d0-d7, a1-a6
 .proc ScalePt
@@ -53,7 +54,7 @@
 .endproc
 
 ;; Maps a point from a rectangle to another: the MapPt trap.
-;; In: 4(a7) = the rectangle to map to, 8(a7) = the one to map from, 12(a7) = the point
+;; In: 4(a7) = the rectangle to map to, 8(a7) = the one to map from, 12(a7) = the point's address, where the result goes
 ;; Out: a7 = after the three
 ;; Keeps: d0-d7, a1-a6
 .proc MapPt
@@ -105,7 +106,8 @@
 .endproc
 
 ;; Maps a rectangle from another one to a third: the MapRect trap.
-;; In: 4(a7) = the rectangle to map to, 8(a7) = the one to map from, 12(a7) = the rectangle to map
+;; In: 4(a7) = the rectangle to map to, 8(a7) = the one to map from, 12(a7) = the rectangle to map, where the result
+;;   goes
 ;; Out: a7 = after the three
 ;; Keeps: d0-d7, a1-a6
 .proc MapRect

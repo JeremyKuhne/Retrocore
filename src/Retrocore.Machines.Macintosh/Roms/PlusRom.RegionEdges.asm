@@ -21,13 +21,13 @@ COMBINE_INSET = 8
 
 ;; The frame and the parameters of <CombineRegions>, from A6.
 .enum CombineFrame
-    ;; Where the first region's row is.
+    ;; Where the first region's row is at the start. The four rows change places.
     FIRST_ROW = -4
-    ;; Where the second region's row is.
+    ;; Where the second region's row is at the start.
     SECOND_ROW = -8
-    ;; Where the last line's result is.
+    ;; Where the last line's result is at the start.
     LAST_ROW = -12
-    ;; Room for one more row.
+    ;; Room for one more row, at the start.
     NEW_ROW = -16
     ;; Where the columns are in which the result changes from the last line.
     CHANGES = -20
@@ -99,14 +99,14 @@ COMBINE_INSET = 8
 LEAST_ROW_BYTES = 40
 
 ;; What it gives one where the division for its share overflows.
-MOST_ROW_BYTES = 30000
+LARGE_ROW_BYTES = 30000
 
 ;; The memory that it leaves between the stack and the heap.
 ROW_STACK_LEFT = $0400
 
 ;; Starts a <RegionMask>, whose mask it puts on the stack, all clear.
 ;; In: d0 = the first column to have in it, a word, d1 = the column after the last, a word, d2 = the mask's first
-;;   column, a word, a0 = the <Region>, not one that is a rectangle, a1 = where the <RegionMask> goes
+;;   column, a word, a0 = the <Region>, a1 = where the <RegionMask> goes
 ;; Out: a7 = the mask, before what was on the stack
 ;; Keeps: d0, d2-d7, a1-a6
 .proc StartRegionMask
@@ -129,7 +129,7 @@ ROW_STACK_LEFT = $0400
     jmp [a0]
 .endproc
 
-;; Makes the mask for a line. The lines above the last one take more time, as it starts again from the region's top.
+;; Makes the mask for a line. For a line above those that the mask is for it starts again from the region's top.
 ;; In: d0 = the line, a word, a1 = the <RegionMask>
 ;; Out: d1 = 1 if the mask can have changed, or 0 if it can't, a word, zero = set for 0
 ;; Keeps: d0, d2-d7, a1-a7
@@ -270,7 +270,7 @@ ROW_STACK_LEFT = $0400
     Share:
     divs #5,d0
     bvc HasShare
-    move.w #MOST_ROW_BYTES,d0
+    move.w #LARGE_ROW_BYTES,d0
     HasShare:
     bclr #0,d0
     MakeRows:
@@ -767,7 +767,7 @@ CheckRowsEnd:
     move.w d2,[PackFrame::BOX + Rectangle::RIGHT,a6]
     move.w [-4,a0],[PackFrame::BOX + Rectangle::BOTTOM,a6]
 
-    ; The room for the rectangle, the columns and as many lines and ends, which is more than enough.
+    ; The room for the rectangle, the columns and as many lines and ends, which is always enough.
     moveq #3,d5
     add.w d6,d5
     lsl.w #2,d5

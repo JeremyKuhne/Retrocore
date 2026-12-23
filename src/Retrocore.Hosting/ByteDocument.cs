@@ -61,8 +61,8 @@ internal sealed class ByteDocument
     internal int Version { get; private set; }
 
     /// <summary>
-    ///  Gets the places that are marked, such as where an instruction starts. They move with the bytes there, and go
-    ///  when those are deleted.
+    ///  Gets the places that are marked, such as where an instruction starts. They move with the bytes there, stay where
+    ///  those are typed over, and go when those are deleted.
     /// </summary>
     internal IReadOnlySet<int> Marks => _marks;
 
@@ -229,7 +229,8 @@ internal sealed class ByteDocument
         if (with.Length != count && _marks.Count != 0)
         {
             int by = with.Length - count;
-            _marks = [.. _marks.Where(mark => mark < offset || mark >= offset + count).Select(mark => mark < offset ? mark : mark + by)];
+            int kept = offset + Math.Min(count, with.Length);
+            _marks = [.. _marks.Where(mark => mark < kept || mark >= offset + count).Select(mark => mark < kept ? mark : mark + by)];
         }
 
         int over = Math.Min(count, with.Length);

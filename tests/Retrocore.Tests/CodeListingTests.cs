@@ -103,6 +103,27 @@ public sealed class CodeListingTests
     }
 
     /// <summary>
+    ///  Checks that the instructions are at the address that the contents have since they were edited.
+    /// </summary>
+    /// <param name="system">The file system.</param>
+    /// <param name="type">The file's type.</param>
+    /// <param name="contents">The contents, in hex.</param>
+    /// <param name="code">Where its code is in them.</param>
+    [TestMethod]
+    [DataRow("Commodore DOS 2", "PRG", "00C0 60", 2)]
+    [DataRow("Adam EOS", "H", "01000200C0 C9", 5)]
+    [DataRow("TI-99/4A disk", "PROGRAM", "00000008C000 045B", 6)]
+    public void AnEditedAddressIsFollowed(string system, string type, string contents, int code)
+    {
+        byte[] bytes = Convert.FromHexString(contents.Replace(" ", ""));
+        MediaFile file = new("A", "A", type, Address: 0x2000);
+        (IEnumerable<CodeLine> lines, Func<int, int?> offsetOf) = CodeListing.Lines(system, file, bytes, new HashSet<int>());
+        lines.Last().Address.Should().Be(0xC000);
+        offsetOf(0xC000).Should().Be(code);
+        FilePreview.FirstAddress(system, FilePreview.AsEdited(system, file, bytes)).Should().Be(0xC000 - code);
+    }
+
+    /// <summary>
     ///  Checks that a system that says nothing of its processor is refused.
     /// </summary>
     [TestMethod]

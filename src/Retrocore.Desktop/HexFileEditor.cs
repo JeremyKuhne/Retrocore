@@ -54,6 +54,12 @@ internal sealed class HexFileEditor : FileEditor
     // nothing of the processor.
     private readonly Func<byte[], IReadOnlySet<int>, (IEnumerable<CodeLine> Lines, Func<int, int?> OffsetOf)>? _lister;
 
+    // The first byte's address with the contents as they are, or null for what has none.
+    private readonly Func<byte[], long>? _first;
+
+    // The document's version that the addresses are of.
+    private int _addressed;
+
     // The document's version that is listed, or being listed.
     private int _listed = -1;
     private bool _isListing;
@@ -100,6 +106,11 @@ internal sealed class HexFileEditor : FileEditor
         _document = new ByteDocument(contents, isFixed);
         _isBigEndian = fileSystem is "RS-DOS" or "Color Computer tape" or "Alto"
             || (file is not null && CodeListing.IsBigEndian(fileSystem, file));
+
+        if (file is not null)
+        {
+            _first = bytes => FilePreview.FirstAddress(fileSystem, FilePreview.AsEdited(fileSystem, file, bytes));
+        }
 
         if (file is not null && CodeListing.Knows(fileSystem, file))
         {
@@ -246,8 +257,17 @@ internal sealed class HexFileEditor : FileEditor
     internal async Task<bool> Find(InstructionPattern pattern)
     {
         if (_lister is not { } lister) { return false; }
-        (byte[] bytes, HashSet<int> marks, int from) = (Read(), [.. _document.Marks], FindFrom);
-        CodeLine? found = await Task.Run(() => CodeListing.Find(lister(bytes, marks).Lines, bytes.Length, pattern, from));
+        CodeLine? found;
+        int version;
+        do
+        {
+            // Again when a change was typed meanwhile, which can have moved it.
+            version = _document.Version;
+            (byte[] bytes, HashSet<int> marks, int from) = (Read(), [.. _document.Marks], FindFrom);
+            found = await Task.Run(() => CodeListing.Find(lister(bytes, marks).Lines, bytes.Length, pattern, from));
+        }
+        while (version != _document.Version && !_isStopped);
+
         if (found is not { } line) { return false; }
         View.Select(line.Offset, line.Size);
         return true;
@@ -365,9 +385,7 @@ internal sealed class HexFileEditor : FileEditor
             ? "Bytes in hex, such as A9 00, or text in quotes."
             : "Bytes in hex, such as A9 00, text in quotes, or an instruction, such as JSR $FD?? or LDA*.";
 
-        string? typed = await Ask("Find", prompt, s_found, text => _lister is null && ByteDocument.Parse(text) is null
-            ? "Type hex digits in twos, or text in quotes."
-            : string.IsNullOrWhiteSpace(text) ? prompt : null);
+        string? typed = await Ask("Find", prompt, s_found, Check);
 
         if (typed is null) { return; }
         s_found = typed;
@@ -376,6 +394,15 @@ internal sealed class HexFileEditor : FileEditor
             : await Find(new InstructionPattern(typed));
 
         if (!isFound) { Tell?.Invoke($"{Target.Title} does not have {typed}."); }
+
+        string? Check(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) { return prompt; }
+
+            // No instruction starts as these do.
+            bool isBytes = _lister is null || text.TrimStart()[0] is '"' or '\'' or '$' or (>= '0' and <= '9');
+            return isBytes && ByteDocument.Parse(text) is null ? "Type hex digits in twos, or text in quotes." : null;
+        }
     }
 
     private async Task GoTo()
@@ -409,7 +436,9 @@ internal sealed class HexFileEditor : FileEditor
     // Goes where the operand of the instruction at the caret says.
     private void Follow()
     {
-        if (IsListing || CodeListing.LineAt(_code.Lines, View.SelectionStart) is not (>= 0 and var line)) { return; }
+        if (IsListing || View.SelectionStart == _document.Length) { return; }
+        int line = CodeListing.LineAt(_code.Lines, View.SelectionStart);
+        if (line < 0) { return; }
         if (_code.TargetOf(_code.Lines[line]) is { } offset) { GoTo(offset); }
     }
 
@@ -468,6 +497,12 @@ internal sealed class HexFileEditor : FileEditor
 
     private void Show()
     {
+        if (_addressed != _document.Version && _first is { } first)
+        {
+            _addressed = _document.Version;
+            View.First = first(Read());
+        }
+
         _code.Select(View.SelectionStart, View.SelectionLength);
         _ = List();
         _scroll.Maximum = Math.Max(0, View.Rows - View.RowsShown);

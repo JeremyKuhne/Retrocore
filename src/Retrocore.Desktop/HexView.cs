@@ -62,7 +62,6 @@ internal sealed class HexView : Control
     private const double Edge = 12;
 
     private readonly ByteDocument _document;
-    private readonly long _first;
     private readonly bool _isApple;
     private readonly Typeface _typeface;
     private readonly Size _cell;
@@ -97,7 +96,7 @@ internal sealed class HexView : Control
     internal HexView(ByteDocument document, long first, bool isApple, FontFamily font)
     {
         _document = document;
-        _first = first;
+        First = first;
         _isApple = isApple;
         _typeface = new Typeface(font);
         FormattedText text = Line("0", brush: null);
@@ -181,12 +180,26 @@ internal sealed class HexView : Control
     internal int RowsShown => Math.Max(1, (int)(Bounds.Height / _cell.Height));
 
     /// <summary>
+    ///  Gets or sets the first byte's address.
+    /// </summary>
+    internal long First
+    {
+        get;
+        set
+        {
+            if (field == value) { return; }
+            field = value;
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
     ///  Gets the width that a row takes.
     /// </summary>
     internal double RowWidth => CharacterAt(RowLength) + Edge;
 
     // An address has eight digits once the bytes go past the first 64K.
-    private int Digits => _first >= 0 && _first + _document.Length > 0x10000 ? 8 : 4;
+    private int Digits => First >= 0 && First + _document.Length > 0x10000 ? 8 : 4;
 
     /// <summary>
     ///  Keeps the caret and the selection within the bytes, as they were stored and can be fewer.
@@ -232,7 +245,7 @@ internal sealed class HexView : Control
     internal int? OffsetOf(long address)
     {
         if (Digits == 4 && address > 0xFFFF) { return null; }
-        long offset = (address - _first) & (Digits == 4 ? 0xFFFF : 0xFFFFFFFF);
+        long offset = (address - First) & (Digits == 4 ? 0xFFFF : 0xFFFFFFFF);
         return offset < _document.Length ? (int)offset : null;
     }
 
@@ -291,7 +304,7 @@ internal sealed class HexView : Control
                 DrawPlace(context, start + index, index, y);
             }
 
-            long address = (_first + start) & (Digits == 4 ? 0xFFFF : 0xFFFFFFFF);
+            long address = (First + start) & (Digits == 4 ? 0xFFFF : 0xFFFFFFFF);
             context.DrawText(Line(address.ToString($"X{Digits}", CultureInfo.InvariantCulture), Dim), new Point(Edge, y));
             for (int index = 0; index < bytes.Length; index++)
             {

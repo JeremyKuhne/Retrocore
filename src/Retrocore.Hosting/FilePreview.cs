@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
 using Retrocore.Basic;
 using Retrocore.Media;
 using Retrocore.Media.Ti99;
@@ -189,6 +190,36 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         }
 
         return new(FilePreviewKind.Bytes, text.ToString());
+    }
+
+    /// <summary>
+    ///  Gives a file the address that its contents have for it, where they can have changed since its volume read them: a
+    ///  Commodore program's, and those in an Adam's and a TI's header.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <param name="file">The file, as its volume lists it.</param>
+    /// <param name="contents">Its contents, as they are being edited.</param>
+    /// <returns>The file, with its address now.</returns>
+    internal static MediaFile AsEdited(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents)
+    {
+        if (file.Address is null || IsTape(fileSystem)) { return file; }
+        if (IsAdam(fileSystem))
+        {
+            return contents.Length < AdamHeader
+                ? file
+                : file with { Address = BinaryPrimitives.ReadUInt16LittleEndian(contents[(AdamHeader - 2)..]) };
+        }
+
+        if (IsTi99(fileSystem))
+        {
+            return contents.Length < Ti99Header
+                ? file
+                : file with { Address = BinaryPrimitives.ReadUInt16BigEndian(contents[(Ti99Header - 2)..]) };
+        }
+
+        return IsPrg(file) && contents.Length >= 2
+            ? file with { Address = BinaryPrimitives.ReadUInt16LittleEndian(contents) }
+            : file;
     }
 
     /// <summary>

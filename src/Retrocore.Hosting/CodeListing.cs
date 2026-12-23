@@ -112,7 +112,7 @@ internal static class CodeListing
         IReadOnlySet<int> starts)
     {
         (InstructionSet set, string name) = Processor(fileSystem, file);
-        (List<LoadedBlock> blocks, int? entry) = Blocks(fileSystem, file, contents);
+        (List<LoadedBlock> blocks, int? entry) = Blocks(fileSystem, FilePreview.AsEdited(fileSystem, file, contents), contents);
         return (All(), address =>
         {
             foreach (LoadedBlock block in blocks)

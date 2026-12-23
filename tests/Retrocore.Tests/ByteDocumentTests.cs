@@ -33,6 +33,8 @@ public sealed class ByteDocumentTests
         document.Marks.Should().BeEquivalentTo([1, 3, 4]);
         document.Replace(2, 2, []);
         document.Marks.Should().BeEquivalentTo([1, 2]);
+        document.Replace(2, 2, [7, 7, 7]);
+        document.Marks.Should().BeEquivalentTo([1, 2]);
         int version = document.Version;
         document.Stored([8, 8]);
         document.Marks.Should().BeEquivalentTo([1]);

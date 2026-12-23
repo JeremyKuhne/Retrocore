@@ -6,6 +6,7 @@ using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
 using Retrocore.Media;
+using Retrocore.Media.Trs80;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -536,9 +537,15 @@ public sealed class Trs80Model100CassetteTests
     private static Trs80Model100Tape Noisy(IReadOnlyList<int> halves, int at, long cycles) =>
         new(startsHigh: false, [.. halves.Take(at), .. Enumerable.Repeat(60, (int)(cycles / 120) * 2), .. halves.Skip(at)]);
 
-    // Plays a tape to a fresh machine in BASIC, types what loads from it and runs for 20 seconds, then what runs it,
-    // for 40, as a text of three blocks takes.
-    private static string Load(Trs80Model100Tape tape, string load, string then)
+    /// <summary>
+    ///  Plays a tape to a fresh machine in BASIC, types what loads from it and runs for 20 seconds, then what runs it,
+    ///  for 40, as a text of three blocks takes.
+    /// </summary>
+    /// <param name="tape">The tape.</param>
+    /// <param name="load">What loads from it.</param>
+    /// <param name="then">What runs what it loaded.</param>
+    /// <returns>The screen.</returns>
+    internal static string Load(Trs80Model100Tape tape, string load, string then)
     {
         Trs80Model100Machine loader = Trs80Model100RomTests.Boot("m100.bin");
         Trs80Model100RomTests.Type(loader, "BASIC\r");

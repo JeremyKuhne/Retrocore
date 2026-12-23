@@ -97,6 +97,7 @@ internal static class CodeListing
             _ when FilePreview.IsRsDos(fileSystem) => ("M6809", "6809"),
             "TRS-80 Level I tape" => ("Z80", "Z80"),
             "CP/M (Altair)" => ("I8080", "8080"),
+            _ when FilePreview.IsModel100(fileSystem) => ("I8085", "8085"),
             _ when FilePreview.IsCommodore(fileSystem) => ("Mos6502", "6502"),
             _ when FilePreview.IsCpm(fileSystem) => ("Z80", "Z80"),
             _ when TextConversion.FamilyOf(fileSystem) is TextFamily.Ldos or TextFamily.Trsdos6 => ("Z80", "Z80"),
@@ -132,6 +133,16 @@ internal static class CodeListing
             {
                 // Not a program: its bytes from 0.
             }
+        }
+
+        // A .CO file has where its bytes load, how many they are and where they start before them.
+        if (FilePreview.IsModel100(fileSystem)
+            && file.Name.EndsWith(".CO", StringComparison.OrdinalIgnoreCase)
+            && contents.Length > 6
+            && BinaryPrimitives.ReadUInt16LittleEndian(contents.AsSpan(2)) is var length
+            && length <= contents.Length - 6)
+        {
+            return ([(BinaryPrimitives.ReadUInt16LittleEndian(contents), contents.AsMemory(6, length))], BinaryPrimitives.ReadUInt16LittleEndian(contents.AsSpan(4)));
         }
 
         if (FilePreview.IsCpm(fileSystem) && file.Type.Equals("COM", StringComparison.OrdinalIgnoreCase))

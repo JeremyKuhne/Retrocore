@@ -148,8 +148,9 @@ internal sealed class Trs80TapeFiles : TapeFiles
     }
 
     /// <inheritdoc/>
-    protected override void Rename(byte[] tape, int at, string name, TapeRecording recording)
+    protected override byte[] Renamed(int at, string name, TapeRecording recording)
     {
+        byte[] tape = [.. Image];
         if (recording.File.Type == Trs80TapeReader.Basic)
         {
             // Any one character but the quote that ends it, which CLOAD takes as it is typed.
@@ -159,11 +160,12 @@ internal sealed class Trs80TapeFiles : TapeFiles
             }
 
             tape[at] = (byte)char.ToUpperInvariant(name[0]);
-            return;
+            return tape;
         }
 
         CheckName(name);
         name.ToUpperInvariant().PadRight(SystemTape.NameLength).Select(character => (byte)character).ToArray().CopyTo(tape, at);
+        return tape;
     }
 
     private static void CheckName(string name)

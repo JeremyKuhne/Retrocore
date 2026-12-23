@@ -221,6 +221,13 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     internal static bool IsRsDos(string fileSystem) => fileSystem is "RS-DOS" or "Color Computer tape";
 
     /// <summary>
+    ///  Tells whether a file system keeps the files of a Model 100, whose kinds are their names' extensions.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <returns>Whether it does.</returns>
+    internal static bool IsModel100(string fileSystem) => fileSystem is "Portable Disk Drive" or "Model 100 tape";
+
+    /// <summary>
     ///  Tells whether a volume is a tape of the TRS-80's Level I BASIC, whose files have an address beside their contents.
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
@@ -228,7 +235,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     internal static bool IsLevel1Tape(string fileSystem) => fileSystem == "TRS-80 Level I tape";
 
     // Whether a volume is a tape whose programs are in the form that they have on a disk.
-    private static bool IsTape(string fileSystem) => fileSystem is "TRS-80 tape" or "Color Computer tape";
+    private static bool IsTape(string fileSystem) => fileSystem is "TRS-80 tape" or "Color Computer tape" or "Model 100 tape";
 
     private static bool IsPrg(MediaFile file) => file.Type == "PRG";
 
@@ -257,6 +264,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         "Apple Pascal" => IsPascalText(fileSystem, file),
         _ when IsRsDos(fileSystem) && file.Type.EndsWith("ASCII", StringComparison.Ordinal) => true,
         _ when IsCommodore(fileSystem) && IsPrg(file) => false,
+        _ when IsModel100(fileSystem) && file.Name.EndsWith(".DO", StringComparison.OrdinalIgnoreCase) => true,
         _ => null
     };
 
@@ -339,7 +347,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             // Disk BASIC's file starts with $FF and the program's length.
             _ when IsRsDos(fileSystem) && file.Type == "BASIC" && contents is [0xFF, _, _, ..] => (BasicDialect.ColorBasic, 3),
             "Acorn DFS" when contents is [0x0D, .., 0x0D, 0xFF] => (BasicDialect.BbcBasic, 0),
-            "Portable Disk Drive" when file.Name.EndsWith(".BA", StringComparison.OrdinalIgnoreCase) => (BasicDialect.Model100, 0),
+            _ when IsModel100(fileSystem) && file.Name.EndsWith(".BA", StringComparison.OrdinalIgnoreCase) => (BasicDialect.Model100, 0),
 
             // Microsoft's Disk BASICs start a file with $FF, and Commodore's with its address.
             _ when IsLevel1Tape(fileSystem) && file.Type == "BASIC" => (BasicDialect.Level1, 0),
@@ -359,7 +367,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         if (dialect is null || contents.Length <= start) { return null; }
 
         // A Model 100 saves a program without the zero link that ends it in memory.
-        if (fileSystem == "Portable Disk Drive") { contents = (byte[])[.. contents, 0, 0]; }
+        if (IsModel100(fileSystem)) { contents = (byte[])[.. contents, 0, 0]; }
         try
         {
             BasicProgram program = BasicProgram.FromImage(dialect, contents[start..]);

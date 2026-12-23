@@ -6,6 +6,7 @@ using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
 using Retrocore.Media;
 using Retrocore.Media.Tpdd;
+using Retrocore.Media.Trs80;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;

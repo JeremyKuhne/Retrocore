@@ -95,12 +95,14 @@ internal sealed class CocoTapeFiles : TapeFiles
     }
 
     /// <inheritdoc/>
-    protected override void Rename(byte[] tape, int at, string name, TapeRecording recording)
+    protected override byte[] Renamed(int at, string name, TapeRecording recording)
     {
+        byte[] tape = [.. Image];
         // The name block's checksum is its type, 0, its length and its bytes.
         Named(name).CopyTo(tape, at);
         int length = tape[at - 1];
         tape[at + length] = (byte)(length + tape[at..(at + length)].Sum(value => value));
+        return tape;
     }
 
     private static byte[] Named(string name)

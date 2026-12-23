@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Media;
+using Retrocore.Media.Trs80;
 
 namespace Retrocore.Machines.Trs80Model100;
 

@@ -1493,11 +1493,11 @@ internal sealed class MachineSession : DisposableBase
                 throw;
             }
 
-            Swap(before, after, changed);
+            Swap(before, after, changed, carriesConfiguration: configuration is not null);
             return;
         }
 
-        Swap(before, BuildNext(file, configuration, saved), changed);
+        Swap(before, BuildNext(file, configuration, saved), changed, carriesConfiguration: configuration is not null);
     }
 
     // The next machine: a machine file's, or a configuration kept nowhere.
@@ -1517,7 +1517,7 @@ internal sealed class MachineSession : DisposableBase
 
     // Puts the new machine in the old one's place, with its display, speed and volume. Its sound mode is its own
     // setting's (SetSound), so one machine's is not carried to another; machines without the setting share one.
-    private void Swap(MachineHost before, MachineHost after, string? changed)
+    private void Swap(MachineHost before, MachineHost after, string? changed, bool carriesConfiguration)
     {
         after.Speed = before.Speed;
         after.Volume = before.Volume;
@@ -1528,6 +1528,12 @@ internal sealed class MachineSession : DisposableBase
         if (changed != "display" && after.Displays.SequenceEqual(before.Displays))
         {
             after.ShownDisplay = before.ShownDisplay;
+        }
+
+        // The front panel's switches stay as they were put, unless the launch's own were changed.
+        if (carriesConfiguration && JsonNode.DeepEquals(before.Configuration["switches"], after.Configuration["switches"]))
+        {
+            after.TakePanelSwitches(before);
         }
 
         Host = after;

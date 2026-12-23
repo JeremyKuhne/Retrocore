@@ -917,8 +917,9 @@ ${frontPanelScript}function layout(){
     const size=scaleMode==='sharp'
         ?sharpSize(machine(),bezel.clientWidth-20,window.innerHeight-others,window.devicePixelRatio||1)
         :null;
-    // A front panel leaves less room, so with it the picture that fills the width shrinks to show both, down to 320 pixels.
-    const room=size||frontPanel.hidden?0:Math.max(320,window.innerHeight-others);
+    // A front panel leaves less room, so with it the picture that fills the width shrinks to show both, though to no
+    // less than 320 pixels high.
+    const room=(size||frontPanel.hidden)?0:Math.max(320,window.innerHeight-others);
     display.style.width=size?size.width+'px':room?Math.min(bezel.clientWidth-20,Math.floor(room*4/3))+'px':'';
     display.style.height=size?size.height+'px':'';
     const button=document.getElementById('scale');
@@ -1137,6 +1138,8 @@ function showOff(ended){
     // The machine is gone: its keys and the latched buttons come up, with nothing to send them to.
     forgetHeld();
     darkenPanel();
+    // A layout asked for as the session ended never comes.
+    panelAsked=undefined;
 }
 for(const id of ['restart','startMachine','close']){
     document.getElementById(id).addEventListener('click',()=>api.postMessage({command:id}));

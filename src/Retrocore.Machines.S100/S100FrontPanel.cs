@@ -236,7 +236,7 @@ public sealed class S100FrontPanel
     /// <returns>The lights.</returns>
     public S100PanelLights Lights<TBus>(I8080Processor<TBus> processor) where TBus : class, IS100Bus
     {
-        byte status = processor.CycleStatus;
+        byte status = processor.StatusLatch;
         ushort address = processor.AddressBus;
         byte data = processor.DataLatch;
         if (processor.IsHeld && (status & InterruptAcknowledge) != 0)

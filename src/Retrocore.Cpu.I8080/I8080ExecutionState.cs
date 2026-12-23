@@ -101,7 +101,17 @@ internal struct I8080ExecutionState
     internal I8080MachineCycle Cycle;
 
     /// <summary>
-    ///  The state within it.
+    ///  The last machine cycle that put its address and status on the buses.
+    /// </summary>
+    internal I8080MachineCycle StatusCycle;
+
+    /// <summary>
+    ///  The instruction family <see cref="StatusCycle"/> was part of.
+    /// </summary>
+    internal I8080Operation StatusOperation;
+
+    /// <summary>
+    ///  The state within <see cref="Cycle"/>.
     /// </summary>
     internal byte T;
 

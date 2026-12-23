@@ -710,7 +710,12 @@ internal sealed partial class DebugSession
 
         Action press = () => panel.Press(item, up);
         if (item.Action(up) == PanelSwitchAction.Reset) { ResetMachine(press); }
-        else { press(); }
+        else
+        {
+            press();
+            NotifyDevices();
+        }
+
         if (!running) { NotifyFrame(running: false); }
         return new JsonObject { ["panel"] = panel.State(running) };
     }

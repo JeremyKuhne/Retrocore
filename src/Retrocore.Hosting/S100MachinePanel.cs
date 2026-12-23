@@ -14,10 +14,6 @@ namespace Retrocore.Hosting;
 /// </param>
 /// <param name="panel">The machine's panel.</param>
 /// <param name="lights">Reads the lights both machines have.</param>
-/// <param name="between">
-///  Whether the CPU has finished an instruction and not started the next. Its status byte then reads 0, where the CPU
-///  card's latch keeps the last cycle's until the next one's.
-/// </param>
 /// <param name="others">Reads the machine's own lights, the first in bit 0.</param>
 /// <param name="reset">RESET.</param>
 /// <param name="externalClear">EXTERNAL CLEAR.</param>
@@ -25,7 +21,6 @@ internal sealed class S100MachinePanel(
     PanelLayout layout,
     S100FrontPanel panel,
     Func<S100PanelLights> lights,
-    Func<bool> between,
     Func<ulong> others,
     Action reset,
     Action externalClear) : MachinePanel(layout)
@@ -56,9 +51,6 @@ internal sealed class S100MachinePanel(
                 | others() << 35;
         }
     }
-
-    /// <inheritdoc/>
-    protected override bool IsSteady => !between();
 
     /// <inheritdoc/>
     internal override int Switches

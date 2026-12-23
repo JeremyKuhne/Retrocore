@@ -58,7 +58,6 @@ internal sealed partial class ImsaiDebugTarget
             S100PanelLayouts.Imsai,
             machine.FrontPanel,
             () => machine.Lights,
-            () => machine.Processor is { IsInstructionBoundary: true, IsWaiting: false },
             () => (machine.FrontPanel.Running ? 1UL : 0) | (ulong)(byte)~machine.Bus.ProgrammedOutput << 1,
             ResetByPanel,
             machine.ExternalClear);
@@ -210,6 +209,7 @@ internal sealed partial class ImsaiDebugTarget
     /// <inheritdoc/>
     public override void RunCycles(int cycles)
     {
+        // The machine runs these without StepCycle, so they are counted here.
         while (cycles > 0)
         {
             int batch = _panel.Batch(cycles);

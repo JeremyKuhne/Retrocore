@@ -22,13 +22,13 @@ internal abstract class MachinePanel
 {
     /// <summary>
     ///  The CPU cycles from one sample of the lights to the next: a prime number, so that a program's loop seldom keeps
-    ///  step with the samples, and enough that taking them costs nothing beside running the cycles.
+    ///  step with the samples, and enough that taking them costs little beside running the cycles.
     /// </summary>
     internal const int SampleCycles = 499;
 
-    private readonly int[] _lit;
+    private readonly long[] _lit;
     private readonly byte[] _levels;
-    private int _samples;
+    private long _samples;
     private int _untilSample = SampleCycles;
 
     /// <summary>
@@ -38,7 +38,7 @@ internal abstract class MachinePanel
     protected MachinePanel(PanelLayout layout)
     {
         Layout = layout;
-        _lit = new int[layout.Lights.Count];
+        _lit = new long[layout.Lights.Count];
         _levels = new byte[layout.Lights.Count];
     }
 
@@ -51,12 +51,6 @@ internal abstract class MachinePanel
     ///  Gets the lights that are on now, the layout's first in bit 0.
     /// </summary>
     protected abstract ulong Lit { get; }
-
-    /// <summary>
-    ///  Gets whether <see cref="Lit"/> is what the lights show now, rather than in between two of the CPU's machine
-    ///  cycles. A sample due then is left out: taken a cycle late, it could fall into step with a program's loop.
-    /// </summary>
-    protected abstract bool IsSteady { get; }
 
     /// <summary>
     ///  Gets or sets the switches that stay where they are put, by <see cref="PanelSwitch.Bit"/>; a set bit is one up.
@@ -118,7 +112,6 @@ internal abstract class MachinePanel
         _untilSample -= cycles;
         if (_untilSample > 0) { return; }
         _untilSample = SampleCycles;
-        if (!IsSteady) { return; }
         _samples++;
         for (ulong lit = Lit; lit != 0; lit &= lit - 1) { _lit[BitOperations.TrailingZeroCount(lit)]++; }
     }
@@ -143,7 +136,7 @@ internal abstract class MachinePanel
         {
             for (int light = 0; light < _levels.Length; light++)
             {
-                _levels[light] = (byte)((long)_lit[light] * 255 / _samples);
+                _levels[light] = (byte)(_lit[light] * 255 / _samples);
             }
         }
 

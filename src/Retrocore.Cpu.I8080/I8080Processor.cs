@@ -250,23 +250,37 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
     ///   From the status chart of Intel's <i>8080 Microcomputer Systems User's Manual</i> (98-153B, p. 2-6).
     ///  </para>
     /// </remarks>
-    public byte CycleStatus => _state.Cycle switch
+    public byte CycleStatus => StatusByte(_state.Cycle, _state.Operation);
+
+    /// <summary>
+    ///  Gets the last status byte the 8080 put out, as a latch strobed by SYNC keeps it for the control bus and a front
+    ///  panel's lights: <see cref="CycleStatus"/>, or between machine cycles the last one's.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   <c>DAD</c>'s two internal cycles generate no SYNC (98-153B, p. 2-20, note 8), so they keep its fetch's. RESET leaves the
+    ///   byte until the fetch after it.
+    ///  </para>
+    /// </remarks>
+    public byte StatusLatch => StatusByte(_state.StatusCycle, _state.StatusOperation);
+
+    private byte StatusByte(I8080MachineCycle cycle, I8080Operation operation) => cycle switch
     {
         _ when _state.Halted => 0x8A,
         I8080MachineCycle.Fetch => 0xA2,
         I8080MachineCycle.Acknowledge => (byte)(_state.EndedHalt ? 0x2B : 0x23),
-        I8080MachineCycle.Read => (byte)(ReadsStack ? 0x86 : 0x82),
-        I8080MachineCycle.Write => (byte)(WritesStack ? 0x04 : 0x00),
+        I8080MachineCycle.Read => (byte)(ReadsStack(operation) ? 0x86 : 0x82),
+        I8080MachineCycle.Write => (byte)(WritesStack(operation) ? 0x04 : 0x00),
         I8080MachineCycle.InputRead => 0x42,
         I8080MachineCycle.OutputWrite => 0x10,
         _ => 0
     };
 
-    private bool ReadsStack =>
-        _state.Operation is I8080Operation.Return or I8080Operation.Pop or I8080Operation.ExchangeStack;
+    private static bool ReadsStack(I8080Operation operation) =>
+        operation is I8080Operation.Return or I8080Operation.Pop or I8080Operation.ExchangeStack;
 
-    private bool WritesStack =>
-        _state.Operation is
+    private static bool WritesStack(I8080Operation operation) =>
+        operation is
             I8080Operation.Call or I8080Operation.Restart or I8080Operation.Push or I8080Operation.ExchangeStack;
 
     /// <summary>
@@ -605,6 +619,7 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
             case Fetch:
             case Acknowledge:
                 _state.Bus = _state.Registers.PC;
+                LatchStatus();
                 _state.Activity = BusOperation.None;
                 _state.T++;
                 return;
@@ -613,6 +628,7 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
             case InputRead:
             case OutputWrite:
                 _state.Bus = _state.Address;
+                LatchStatus();
                 _state.Activity = BusOperation.None;
                 _state.T++;
                 return;
@@ -680,6 +696,13 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
 
         _state.Data = _state.Value;
         EndCycle();
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void LatchStatus()
+    {
+        _state.StatusCycle = _state.Cycle;
+        _state.StatusOperation = _state.Operation;
     }
 
     // The machine cycle's last state: the instruction takes its result and chooses what follows.

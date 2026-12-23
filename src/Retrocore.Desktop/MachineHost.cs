@@ -44,6 +44,7 @@ internal sealed class MachineHost : DisposableBase
     // The front panel's lights as of the newest frame, under the frame's lock, and its switches.
     private readonly byte[] _panelLevels;
     private volatile int _panelSwitches;
+    private volatile bool _panelWanted;
     private volatile bool _started;
     private volatile bool _stopping;
 
@@ -821,12 +822,27 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
+    ///  Puts the front panel's switches that stay where they are put as another host's machine of the same kind has them.
+    /// </summary>
+    /// <param name="before">The other host.</param>
+    internal void TakePanelSwitches(MachineHost before)
+    {
+        using (Gate())
+        {
+            if (_target.Devices.Panel is not { } panel || before.FrontPanel != panel.Layout) { return; }
+            panel.Switches = before._panelSwitches;
+            _panelSwitches = panel.Switches;
+        }
+    }
+
+    /// <summary>
     ///  Copies how bright the front panel's lights are, as of the newest frame, and asks for another.
     /// </summary>
     /// <param name="levels">Each light's level, from 0 to 255, in the layout's order.</param>
     /// <returns>The switches that stay where they are put; a set bit is one up.</returns>
     internal int TakePanel(Span<byte> levels)
     {
+        _panelWanted = true;
         _frameWanted = true;
         lock (_frameLock)
         {
@@ -1926,7 +1942,13 @@ internal sealed class MachineHost : DisposableBase
     {
         if (_target.Devices.Panel is { } panel)
         {
-            lock (_frameLock) { panel.Levels(running: _stopped is null).CopyTo(_panelLevels); }
+            // The lights are averaged from one time the panel is drawn to the next, whatever frames the screen takes.
+            if (_panelWanted)
+            {
+                _panelWanted = false;
+                lock (_frameLock) { panel.Levels(running: _stopped is null).CopyTo(_panelLevels); }
+            }
+
             _panelSwitches = panel.Switches;
         }
 

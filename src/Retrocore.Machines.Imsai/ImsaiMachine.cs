@@ -87,7 +87,7 @@ public sealed class ImsaiMachine
     }
 
     /// <summary>
-    ///  EXTERNAL CLEAR, as the front panel's switch: the interface boards reset, and the CPU goes on.
+    ///  EXTERNAL CLEAR, as the front panel's switch: the interface boards reset, and the CPU does not.
     /// </summary>
     public void ExternalClear() => Bus.ExternalClear();
 

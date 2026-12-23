@@ -13,8 +13,8 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   The Altair's follows the drawing on the cover of MITS's <i>Altair 8800 Assembly Manual</i> (1975), its
 ///   Display/Control Board (p. 20), which spaces the lights and switches, and the <i>Operator's Manual</i>'s list of them
-///   (pp. 28-31). The IMSAI's follows the photograph in IMSAI's May 1976 sales brochure (p. 2), the colors of the one
-///   on its 1974 brochure's cover, and the <i>User Manual</i> (pp. 4-23 to 4-27).
+///   (pp. 28-32). The IMSAI's follows the photograph in IMSAI's May 1976 sales brochure (p. 2), the colors of the one
+///   on its 1974 brochure's cover, and the <i>User Manual</i> (pp. 4-23 to 4-28).
 ///  </para>
 /// </remarks>
 internal static class S100PanelLayouts
@@ -100,8 +100,8 @@ internal static class S100PanelLayouts
         Control("aux1", 1300, "AUX", "");
         Control("aux2", 1446, "AUX", "");
 
-        texts.Add(new("ALTAIR 8800", 420, 790, 74, Bold: true, Dark: true));
-        texts.Add(new("COMPUTER", 830, 796, 52, Bold: true, Dark: true));
+        texts.Add(new("MITS ALTAIR 8800", 420, 790, 74, Bold: true, Dark: true));
+        texts.Add(new("COMPUTER", 1010, 796, 52, Bold: true, Dark: true));
 
         return new(
             "Altair 8800",

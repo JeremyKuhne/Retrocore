@@ -97,7 +97,7 @@ public sealed class AltairMachine
     }
 
     /// <summary>
-    ///  CLR, as the front panel's switch: the interface boards reset, and the CPU goes on.
+    ///  CLR, as the front panel's switch: the interface boards reset, and the CPU does not.
     /// </summary>
     public void ExternalClear() => Bus.ExternalClear();
 

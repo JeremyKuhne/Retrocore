@@ -107,7 +107,11 @@ function buildPanel(layout){
         const push=(up,y,height,label)=>{
             const area=panelNode('rect',{x:spec.x-wide/2,y,width:wide,height,class:'push',tabindex:0,role:toggle?'switch':'button','aria-label':label},group);
             panelNode('title',{},area).textContent=label;
-            area.addEventListener('click',()=>pressPanel(item,up));
+            // A click leaves the keyboard with the machine; a key leaves it with the switch.
+            area.addEventListener('click',()=>{
+                pressPanel(item,up);
+                screen.focus();
+            });
             area.addEventListener('keydown',event=>{
                 if(event.key!=='Enter'&&event.key!==' ')return;
                 event.preventDefault();
@@ -120,7 +124,7 @@ function buildPanel(layout){
             if(spec.up!=='')push(true,spec.y-half,half,spec.up);
             if(spec.down!=='')push(false,spec.y,half,spec.down);
         }
-        // A power switch stays on.
+        // A power switch rests at on, where it springs back to.
         const rest=spec.rest===null?undefined:spec.rest;
         item.show(toggle?false:rest);
         item.rest=rest;
@@ -147,7 +151,11 @@ function drawPanel(frame){
     frontPanel.hidden=!shown;
     frontPanelButton.hidden=!has;
     frontPanelButton.setAttribute('aria-pressed',String(shown));
-    if(!has){panelAsked=undefined;return;}
+    if(!has){
+        panelAsked=undefined;
+        if(changed)layout();
+        return;
+    }
     if(panelOf!==frame.machine){
         if(panelAsked!==frame.machine){panelAsked=frame.machine;api.postMessage({command:'panelLayout'});}
         return;
@@ -162,8 +170,9 @@ function drawPanel(frame){
         item.area.setAttribute('aria-checked',String(up));
         item.show(up);
     }
-    // The debugger has the machine stopped, so its spring-return switches do nothing.
+    // The debugger has the machine stopped, so the session refuses its spring-return switches, and says why.
     panelSvg.classList.toggle('paused',frame.running!==true);
+    if(!off.hidden)darkenPanel();
     if(changed)layout();
 }
 // The machine is off, so its lights are.

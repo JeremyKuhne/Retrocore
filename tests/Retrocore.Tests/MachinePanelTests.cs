@@ -21,7 +21,8 @@ public sealed class MachinePanelTests
     /// </summary>
     /// <param name="machine">The machine.</param>
     /// <param name="lights">
-    ///  Its lights, as the Altair's Operator's Manual (p. 28) and the IMSAI's User Manual (p. 4-23) count them.
+    ///  Its lights, as the Altair's Operator's Manual (p. 28) and the IMSAI's User Manual (the CP-A's theory
+    ///  of operations) count them.
     /// </param>
     /// <param name="switches">Its switches.</param>
     [TestMethod]
@@ -274,6 +275,70 @@ public sealed class MachinePanelTests
                 return levels.Any(level => level != 0) && levels[wait] == (lit ? 255 : 0);
             },
             TimeSpan.FromSeconds(30)).Should().BeTrue($"WAIT is {(lit ? "lit" : "dark")}");
+    }
+
+    /// <summary>
+    ///  Between machine cycles, where a debugger stops, and in <c>DAD</c>'s internal ones, the status lights keep the
+    ///  last cycle's, as the CPU card's latch does.
+    /// </summary>
+    [TestMethod]
+    public void TheStatusLightsKeepTheLastCycles()
+    {
+        AltairDebugTarget target = AltairDebugTarget.Launch([]);
+
+        // LXI SP,$0100 / PUSH B / DAD B / INX B / STA $0200 / JMP 4.
+        target.Load(0, [0x31, 0x00, 0x01, 0xC5, 0x09, 0x03, 0x32, 0x00, 0x02, 0xC3, 0x04, 0x00]);
+        MachinePanel panel = target.Panel;
+        target.RunCycles(10);
+        Status().Should().Equal("WO", "MEMR");
+        target.RunCycles(11);
+        Status().Should().Equal("STACK");
+        for (int state = 0; state < 10; state++)
+        {
+            target.RunCycles(1);
+            Status().Should().Equal("WO", "M1", "MEMR");
+        }
+
+        // The loop has one write in its 38 states, which alone puts WO out, 3 of them long.
+        target.RunCycles(200_000);
+        byte[] levels = panel.Levels(running: true).ToArray();
+        levels[Index("WO")].Should().BeInRange(225, 245);
+
+        IEnumerable<string> Status()
+        {
+            byte[] now = panel.Levels(running: false).ToArray();
+            return S100MachinePanel.CommonLights[24..32].Where(name => now[Index(name)] == 255);
+        }
+
+        int Index(string name) => panel.Layout.Lights.ToList().FindIndex(light => light.Name == name);
+    }
+
+    /// <summary>
+    ///  Turning the machine off, as a new host takes its place, leaves the 16 switches where they were put.
+    /// </summary>
+    [TestMethod]
+    public void TheDesktopsSwitchesStayAsTheMachineIsTurnedOff()
+    {
+        CatalogMachine row = MachineCatalog.ById("altair") ?? throw new AssertFailedException("The machine is not in the catalog.");
+        string root = Path.Join(AppContext.BaseDirectory, $"retrocore-panel-{Guid.NewGuid():N}");
+        try
+        {
+            DesktopUser user = DesktopUser.In(root);
+            using MachineSession session = new(user.Settings, user.Machines, named: MachineCatalog.Configuration(row));
+            session.Start();
+            MachineHost running = session.Host;
+            PanelLayout layout = running.FrontPanel ?? throw new AssertFailedException("The machine has no front panel.");
+            running.PressPanel(layout.Switches.Single(item => item.Id == "a10"), up: true);
+
+            session.Stop();
+
+            session.Host.Should().NotBeSameAs(running);
+            session.Host.TakePanel(new byte[layout.Lights.Count]).Should().Be(1 << 10);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) { Directory.Delete(root, recursive: true); }
+        }
     }
 
     private static JsonArray Elements(JsonNode? node) => node?.AsArray() ?? [];

@@ -34,7 +34,8 @@ than its data.
 [`S100FrontPanel`](../src/Retrocore.Machines.S100/S100FrontPanel.cs), which the Altair 8800 uses too. It stops the CPU
 by holding READY low, so its lights show the machine cycle the CPU waits in. At power-on and after RESET the machine is
 stopped at `$0000` until RUN, as machines with IMSAI's Rev. 4 modification of March 1977 are. The debugger presses RUN
-for you each time, as it has its own ways to stop. Its lights and switches are [on the screen](#the-front-panel), and
+for you at the start and after its own reset, as it has its own ways to stop; the panel's RESET switch leaves the machine
+stopped. Its lights and switches are [on the screen](#the-front-panel), and
 the launch's `switches` sets how the 16 switches start.
 
 **FIF.** The [floppy system](#the-floppy-system) takes the bus from the CPU with HOLD to reach the computer's memory.
@@ -150,10 +151,10 @@ own in Retrocore Desktop, which **Front Panel** at the bottom of the window open
 switch to push it that way, or anywhere on one of the 16 on the left to flip it.
 
 While a program runs, each light is as bright as the part of the time that it is on, from a sample every 499 CPU cycles,
-which costs about 2% of the machine's top speed. With the machine stopped, the lights show the machine cycle it stopped in.
+which costs about 4% of the machine's top speed. With the machine stopped, the lights show the machine cycle it stopped in.
 The layout is that of the photograph in IMSAI's sales brochure of May 1976, with the colors of the one of 1974.
 
-- **RESET** leaves the machine stopped, as on the real one, unlike the key bar's **Reset**, which also presses RUN. To boot
+- **RESET** leaves the machine stopped, as on one with the Rev. 4 modification, unlike the key bar's **Reset**, which also presses RUN. To boot
   the disk in drive 0 by hand, push RESET, then EXAMINE with the 16 switches down, then RUN.
 - **While the debugger has the machine stopped**, only the 16 switches move. While the panel's STOP has it stopped, the
   debugger still shows it as running, and its Pause works. A step then waits five of the machine's seconds and pauses

@@ -52,7 +52,6 @@ internal sealed partial class AltairDebugTarget
             S100PanelLayouts.Altair,
             machine.FrontPanel,
             () => machine.Lights,
-            () => machine.Processor is { IsInstructionBoundary: true, IsWaiting: false },
             static () => 0,
             Reset,
             machine.ExternalClear);
@@ -290,6 +289,7 @@ internal sealed partial class AltairDebugTarget
     /// <inheritdoc/>
     public override void RunCycles(int cycles)
     {
+        // The machine runs these without StepCycle, so they are counted here.
         while (cycles > 0)
         {
             int batch = _panel.Batch(cycles);

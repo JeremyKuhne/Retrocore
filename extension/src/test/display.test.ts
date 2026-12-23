@@ -1581,6 +1581,17 @@ test("a front panel is drawn once from its layout, its lights follow each frame,
     button.dispatch("click");
     assert.equal(front.hidden, true);
     assert.deepEqual(saved(), { frontPanelHidden: true });
+    button.dispatch("click");
+    assert.equal(front.hidden, false);
+    assert.equal(glow(1), "0", "a machine that is off stays dark as its panel is shown again");
+
+    // The panel's room goes back to the picture with a machine that has none.
+    show(frame({ lights: [0, 64], switches: 0 }));
+    (byId.get("scale") as Element).dispatch("click");
+    const display = byId.get("display") as Element;
+    assert.notEqual(display.style.width, "", "the picture leaves the panel room");
+    show({ ...frame(undefined), machine: "apple2" });
+    assert.equal(display.style.width, "");
 });
 
 test("only a switch's id and which way it goes pass from the page to retro/panel", () => {

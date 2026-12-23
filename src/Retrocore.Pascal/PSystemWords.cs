@@ -34,6 +34,16 @@ internal sealed class PSystemWords
     internal bool Known { get; set; }
 
     /// <summary>
+    ///  Ends a section, at a heading.
+    /// </summary>
+    internal void EndSection()
+    {
+        InVariables = false;
+        Known = false;
+        Pending = "";
+    }
+
+    /// <summary>
     ///  Notes the word a line of declarations shows.
     /// </summary>
     /// <param name="word">The word.</param>

@@ -17,6 +17,9 @@ internal sealed partial class PSystemText
     // enumerates.
     private readonly Stack<string> _open = [];
 
+    // How many parentheses the last line left open.
+    private int _parentheses;
+
     // What ends the comment the last line left open.
     private string? _comment;
 
@@ -34,36 +37,76 @@ internal sealed partial class PSystemText
     ///  Reads the next line.
     /// </summary>
     /// <param name="line">The line.</param>
-    /// <returns>Its code.</returns>
-    internal PSystemCode Read(string line)
+    /// <param name="hasCode">Whether it has more than comments.</param>
+    /// <returns>Its parts, in order. What is inside a block's code, or on a record's later lines, is in none.</returns>
+    internal List<PSystemPart> Read(string line, out bool hasCode)
     {
-        string code = Strip(line).Trim();
-        string declarations = InBlock ? "" : code;
-        bool starts = false;
-        bool ends = false;
-        bool endsUnit = false;
+        string code = Strip(line);
+        hasCode = !string.IsNullOrWhiteSpace(code);
+        List<PSystemPart> parts = [];
+
+        // Where the declarations being read start, or -1 in a block or a record of an earlier line.
+        int start = _open.Count == 0 ? 0 : -1;
+        bool isSegment = false;
         foreach (Match match in Word().Matches(code))
         {
             string word = match.Value.ToUpperInvariant();
-            if (word == "END")
+            switch (word)
             {
-                endsUnit |= !_open.TryPop(out string? closed);
-                ends |= _open.Count == 0 && closed == "BEGIN";
-            }
-            else if (word != "CASE" || !_open.TryPeek(out string? outer) || outer != "RECORD")
-            {
-                // A record's CASE ends with the record.
-                if (_open.Count == 0 && word == "BEGIN" && !starts)
-                {
-                    starts = true;
-                    if (declarations.Length != 0) { declarations = code[..match.Index].Trim(); }
-                }
+                case "(":
+                    _parentheses++;
+                    break;
+                case ")":
+                    _parentheses = Math.Max(_parentheses - 1, 0);
+                    break;
+                case "END":
+                    if (!_open.TryPop(out string? closed))
+                    {
+                        Declare(match.Index);
+                        closed = "BEGIN";
+                    }
 
-                _open.Push(word);
+                    if (_open.Count != 0) { break; }
+                    if (closed == "BEGIN") { parts.Add(new(PSystemPartKind.End)); }
+                    if (start < 0 || closed == "BEGIN")
+                    {
+                        start = match.Index + match.Length;
+                        while (start < code.Length && code[start] is (' ' or ';' or '.')) { start++; }
+                    }
+
+                    break;
+                case "BEGIN" or "CASE" or "RECORD":
+                    // A record's CASE ends with the record.
+                    if (word == "CASE" && _open.TryPeek(out string? outer) && outer == "RECORD") { break; }
+                    if (word == "BEGIN" && _open.Count == 0)
+                    {
+                        Declare(match.Index);
+                        parts.Add(new(PSystemPartKind.Begin));
+                        start = -1;
+                    }
+
+                    _open.Push(word);
+                    break;
+                default:
+                    // A heading or a section starts, but a VAR in parentheses is a parameter's.
+                    if (_open.Count != 0 || _parentheses != 0) { break; }
+                    if (!isSegment) { Declare(match.Index); }
+                    isSegment = word == "SEGMENT";
+                    break;
             }
         }
 
-        return new(code, declarations, starts, ends, endsUnit);
+        Declare(code.Length);
+        return parts;
+
+        void Declare(int end)
+        {
+            if (start < 0) { return; }
+
+            string text = code[start..end].Trim();
+            if (text.Length != 0) { parts.Add(new(PSystemPartKind.Declarations, text)); }
+            start = end;
+        }
     }
 
     // A line without its comments, and with nothing in its strings.
@@ -106,6 +149,8 @@ internal sealed partial class PSystemText
         return code.ToString();
     }
 
-    [GeneratedRegex(@"\b(?:BEGIN|CASE|RECORD|END)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(
+        @"[()]|\b(?:BEGIN|CASE|RECORD|END|SEGMENT|PROGRAM|UNIT|PROCEDURE|PROCESS|FUNCTION|INTERFACE|IMPLEMENTATION|USES|LABEL|CONST|TYPE|VAR)\b",
+        RegexOptions.IgnoreCase)]
     private static partial Regex Word();
 }

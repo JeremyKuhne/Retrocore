@@ -302,8 +302,10 @@ internal sealed partial class DebugSession
             else if ((scope == PascalLocalsScope ? stack[index] : Globals(stack[index])) is { } frame)
             {
                 // The listing names what it declares; the words it does not cover keep their numbers.
-                IReadOnlyList<PascalVariable> named = PascalNames(frame, scope == PascalGlobalsScope ? stack[index] : null);
-                foreach (PascalVariable variable in named.Where(variable => variable.IsArgument || variable.Word <= frame.Words))
+                List<PascalVariable> named =
+                    [.. PascalNames(frame, scope == PascalGlobalsScope ? stack[index] : null)];
+
+                foreach (PascalVariable variable in named)
                 {
                     PascalPointer at = PascalVariableAt(pascal, frame, variable);
                     variables.Add(new JsonObject
@@ -407,7 +409,8 @@ internal sealed partial class DebugSession
         foreach ((PascalFrame? frame, PascalFrame? of) in ((PascalFrame?, PascalFrame?)[])[(user, null), (Globals(user), user)])
         {
             if (frame is not null
-                && PascalNames(frame, of).FirstOrDefault(variable => string.Equals(variable.Name, name, StringComparison.OrdinalIgnoreCase)) is { } variable)
+                && PascalNames(frame, of).FirstOrDefault(variable =>
+                    string.Equals(variable.Name, name, StringComparison.OrdinalIgnoreCase)) is { } variable)
             {
                 return (variable, PascalVariableAt(Pascal, frame, variable));
             }

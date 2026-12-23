@@ -95,6 +95,9 @@ async function sourceBreakpoints(reader) {
     assert.equal((await values(frames[0], "Locals")).R, "12");
     assert.equal((await request("evaluate", { expression: "J", frameId: frames[0].id, context: "watch" })).result, "12");
 
+    // The outer block's variables are globals, not in its frame.
+    assert.equal((await request("evaluate", { expression: "J", frameId: frames[1].id, context: "watch" })).result, "12");
+
     // The segment procedure is in a segment of its own, and its globals are the program's.
     await request("continue", { threadId: 3 });
     await stop();

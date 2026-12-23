@@ -64,90 +64,117 @@ public sealed partial class PascalListing
     {
         PSystemText text = new();
         Stack<PSystemBlock> blocks = [];
-        string? heading = null;
-        int units = -1;
+        List<(PSystemBlock Block, string? Text)> declared = [];
+        string heading = "";
+        int units = 0;
         for (int index = 0; index < lines.Count; index++)
         {
-            bool inBlock = text.InBlock;
+            PascalListingLine line = lines[index];
             bool inRecord = text.InRecord;
-            PSystemCode code = text.Read(lines[index].Text);
-            string declarations = code.Declarations;
-            Match match = Heading().Match(declarations);
-            string kind = match.Groups["kind"].Value.ToUpperInvariant();
-            if (kind is "PROGRAM" or "UNIT") { blocks.Push(new(declarations, unit: ++units)); }
+            PSystemBlock? first = blocks.TryPeek(out PSystemBlock? open) ? open : null;
 
-            // Before the first heading, and after the last block.
-            if (!blocks.TryPeek(out PSystemBlock? top))
+            // The block whose numbers the line has, and the last of those that both start and end on it.
+            PSystemBlock? shown = first;
+            PSystemBlock? started = null;
+            PSystemBlock? whole = null;
+            declared.Clear();
+            List<PSystemPart> parts = text.Read(line.Text, out bool hasCode);
+            foreach (PSystemPart part in parts)
             {
-                _lines.TryAdd(lines[index].Line, lines[index]);
-                continue;
-            }
-
-            PascalListingLine line = lines[index] with
-            {
-                Segment = lines[index].Segment + (top.Unit * UnitSegments)
-            };
-
-            if (kind is "PROGRAM" or "UNIT")
-            {
-                Start(top, (OuterSegment + (top.Unit * UnitSegments), 1));
-            }
-            else if (!inBlock && code.Text.Length != 0)
-            {
-                if (heading is not null || match.Success)
+                PSystemBlock? top = blocks.TryPeek(out open) ? open : null;
+                if (part.Kind == PSystemPartKind.Begin)
                 {
+                    shown = started = top;
+                    continue;
+                }
+
+                if (part.Kind == PSystemPartKind.End)
+                {
+                    if (!blocks.TryPop(out PSystemBlock? ended)) { continue; }
+
+                    if (started == ended) { whole = ended; }
+                    shown = ended.IsSegment || !blocks.TryPeek(out open) ? ended : open;
+                    continue;
+                }
+
+                string declarations = part.Text;
+                if (Heading().Match(declarations) is { Success: true } match
+                    && match.Groups["kind"].Value.ToUpperInvariant() is "PROGRAM" or "UNIT")
+                {
+                    top?.Words.EndSection();
+                    blocks.Push(shown = new(declarations, units++));
+                    Start(shown, (OuterSegment + (shown.Unit * UnitSegments), 1));
+                    continue;
+                }
+
+                if (top is null) { continue; }
+                if (heading.Length != 0 || Heading().IsMatch(declarations))
+                {
+                    if (heading.Length == 0) { declared.Add((top, null)); }
+                    shown = top;
                     heading = $"{heading} {declarations}".Trim();
                     int end = EndOfHeading(heading);
-                    declarations = end < 0 ? "" : heading[end..].Trim();
-                    if (declarations.Length == 0 && !code.StartsBlock) { Start(top, line); }
-                    if (end >= 0)
-                    {
-                        if (top.InInterface)
-                        {
-                            top.Forward[HeadingName(heading)] = heading[..end];
-                            declarations = "";
-                        }
-                        else
-                        {
-                            blocks.Push(top = new(heading[..end], top.Unit, top.Forward));
-                        }
+                    if (end < 0) { continue; }
 
-                        heading = null;
+                    declarations = heading[end..].Trim();
+                    if (top.InInterface)
+                    {
+                        top.Forward[HeadingName(heading)] = heading[..end];
+                        declarations = "";
                     }
+                    else
+                    {
+                        blocks.Push(new(heading[..end], top.Unit, top.Forward));
+                    }
+
+                    heading = "";
+                    if (declarations.Length == 0) { continue; }
+                    top = blocks.Peek();
                 }
 
-                if (declarations.Length != 0 && IsElsewhere(declarations) && !top.IsOuter)
+                if (Elsewhere().IsMatch(declarations) && !top.IsOuter)
                 {
                     // The code comes later, or from the Linker.
-                    PSystemBlock declared = blocks.Pop();
-                    top = blocks.Peek();
-                    top.Forward[HeadingName(declared.Heading)] = declared.Heading;
-                    declarations = "";
+                    blocks.Pop();
+                    shown = blocks.Peek();
+                    shown.Forward[HeadingName(top.Heading)] = top.Heading;
+                    continue;
                 }
 
-                if (declarations.Length != 0)
+                if (Section().Match(declarations) is { Success: true } section)
                 {
-                    if (!code.EndsBlock) { Start(top, line); }
-                    if (!inRecord) { Declare(top, declarations, line); }
+                    string keyword = section.Groups["keyword"].Value.ToUpperInvariant();
+                    if (keyword is "INTERFACE" or "IMPLEMENTATION") { top.InInterface = keyword == "INTERFACE"; }
                 }
+
+                shown = top;
+                declared.Add((top, declarations));
             }
 
-            if (code.EndsBlock || code.EndsUnit)
+            line = line with { Segment = line.Segment + ((shown?.Unit ?? 0) * UnitSegments) };
+            if (shown is not null)
             {
-                PSystemBlock ended = blocks.Pop();
-                if (blocks.TryPeek(out PSystemBlock? outer) && !ended.IsSegment) { Start(outer, line); }
-                if (ended.IsSegment) { Start(ended, line); }
+                // A blank line after a heading has the outer block's numbers still.
+                if (hasCode) { Start(shown, (line.Segment, line.Procedure)); }
 
-                // A block's last line has no offset of its own, unless it is its first too.
-                if (code.StartsBlock && ended.Number is { } number)
+                int? word = shown == first && line.IsDeclaration && !inRecord ? line.Offset : null;
+                foreach ((PSystemBlock block, string? code) in declared)
                 {
-                    line = line with { Segment = number.Segment, Procedure = number.Procedure, Offset = 0 };
-                    AddStatement(line);
+                    Declare(block, code, block == first ? word : null, block == shown && line.IsDeclaration);
+                    if (block == first) { word = null; }
                 }
+
+                if (word is { } next && parts.Count == 0) { shown.Words.At(next); }
             }
-            else if (inBlock || code.StartsBlock)
+
+            // A line has the offset of its code's start unless a block ends on it, but a block all on it starts at 0.
+            if (text.InBlock)
             {
-                Start(top, line);
+                AddStatement(line);
+            }
+            else if (whole?.Number is { } number)
+            {
+                line = line with { Segment = number.Segment, Procedure = number.Procedure, Offset = 0 };
                 AddStatement(line);
             }
 
@@ -178,12 +205,6 @@ public sealed partial class PascalListing
     /// <param name="heading">The heading.</param>
     /// <returns>The name.</returns>
     internal static string HeadingName(string heading) => Heading().Match(heading).Groups["name"].Value;
-
-    private static bool IsElsewhere(string code) =>
-        code.StartsWith("FORWARD", StringComparison.OrdinalIgnoreCase)
-            || code.StartsWith("EXTERNAL", StringComparison.OrdinalIgnoreCase);
-
-    private void Start(PSystemBlock block, PascalListingLine line) => Start(block, (line.Segment, line.Procedure));
 
     // Gives a block its number, once a line shows it, and with it its name and its parameters.
     private void Start(PSystemBlock block, (int Segment, int Procedure) procedure)
@@ -260,22 +281,28 @@ public sealed partial class PascalListing
         }
     }
 
-    // A line of declarations: places a VAR section's variables. One's type can be on a later line than its name.
-    private void Declare(PSystemBlock block, string code, PascalListingLine line)
+    // Reads part of a line of declarations, or null for the end of a section, and places a VAR section's variables. One's
+    // type can be on a later line than its name. The line can show the word it starts at, and be one whose next line
+    // shows the word after it.
+    private void Declare(PSystemBlock block, string? code, int? word, bool isShown)
     {
         PSystemWords words = block.Words;
+        if (code is null)
+        {
+            if (word is { } last) { words.At(last); }
+            words.EndSection();
+            return;
+        }
+
         if (Section().Match(code) is { Success: true } section)
         {
-            string keyword = section.Groups["keyword"].Value.ToUpperInvariant();
-            if (keyword == "INTERFACE") { block.InInterface = true; }
-            if (keyword == "IMPLEMENTATION") { block.InInterface = false; }
-            words.InVariables = keyword == "VAR";
+            words.InVariables = section.Groups["keyword"].Value.Equals("VAR", StringComparison.OrdinalIgnoreCase);
             words.Pending = "";
             code = code[section.Length..];
         }
 
-        if (line.IsDeclaration) { words.At(line.Offset); }
-        words.Known = words.InVariables && line.IsDeclaration;
+        if (word is { } at) { words.At(at); }
+        words.Known = words.InVariables && isShown;
         if (!words.InVariables) { return; }
 
         string pending = $"{words.Pending} {code}".Trim();
@@ -311,6 +338,9 @@ public sealed partial class PascalListing
     // The words a type takes, as WordsOf has them but for TI's real numbers, which are eight bytes.
     private static int PSystemSize(string type) =>
         type.Equals("REAL", StringComparison.OrdinalIgnoreCase) ? 4 : WordsOf(type);
+
+    [GeneratedRegex(@"^(?:FORWARD|EXTERNAL)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Elsewhere();
 
     [GeneratedRegex(@"\bRECORD\b", RegexOptions.IgnoreCase)]
     private static partial Regex Record();

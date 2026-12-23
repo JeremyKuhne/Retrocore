@@ -216,14 +216,15 @@ public sealed partial class PascalListing
         _variables.TryGetValue((segment, procedure), out List<PascalVariable>? variables) ? variables : [];
 
     /// <summary>
-    ///  Gets the name a code file keeps for a segment or procedure: its first eight characters, in capitals.
+    ///  Gets the name a code file keeps for a segment or procedure: its first eight characters, in capitals. The
+    ///  Compiler passes over underscores.
     /// </summary>
     /// <param name="name">The name.</param>
     /// <returns>The code file's name.</returns>
     public static string CodeName(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        string upper = name.ToUpperInvariant();
+        string upper = name.ToUpperInvariant().Replace("_", "", StringComparison.Ordinal);
         return upper.Length > 8 ? upper[..8] : upper;
     }
 
@@ -444,7 +445,7 @@ public sealed partial class PascalListing
     [GeneratedRegex(@"^\s*(?<line>\d+)\s+(?<segment>\d+)\s+(?<procedure>\d+):(?<depth>[Dd]|\d+)\s+(?<offset>\d+) ?(?<text>.*)$")]
     private static partial Regex Entry();
 
-    [GeneratedRegex(@"^\s*(?<segment>SEGMENT\s+)?(?<kind>PROGRAM|PROCEDURE|FUNCTION|UNIT)\s+(?<name>[A-Za-z][A-Za-z0-9_]*)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^\s*(?<segment>SEGMENT\s+)?(?<kind>PROGRAM|PROCEDURE|PROCESS|FUNCTION|UNIT)\s+(?<name>[A-Za-z][A-Za-z0-9_]*)", RegexOptions.IgnoreCase)]
     private static partial Regex Heading();
 
     [GeneratedRegex(@"^(?<keyword>VAR|TYPE|CONST|LABEL|BEGIN|USES|INTERFACE|IMPLEMENTATION)\b", RegexOptions.IgnoreCase)]

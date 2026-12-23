@@ -216,16 +216,16 @@ with(StringComparer.OrdinalIgnoreCase),             wanted, $"{SourceBase(path)}
         return null;
     }
 
-    // The variables a frame's listing names. Globals are the outer block's, whose own place isn't known in version IV.0
-    // of the p-System when a unit's outer block isn't running, so the frame that uses them finds the listing there.
-    private IReadOnlyList<PascalVariable> PascalNames(PascalFrame frame, PascalFrame? user = null)
+    // The variables a frame's listing names, of those the frame has: the outer block of a program or unit of version IV.0
+    // has none, as its variables are apart. Globals are the outer block's, whose own place isn't known in IV.0 when a
+    // unit's outer block isn't running, so the frame that uses them finds the listing there.
+    private IEnumerable<PascalVariable> PascalNames(PascalFrame frame, PascalFrame? user = null)
     {
-        if (user is not null && Pascal is { NumbersSegments: false })
-        {
-            return PascalPlace(user) is { } used ? used.Listing.Globals(used.Line.Segment) : [];
-        }
+        IReadOnlyList<PascalVariable> named = user is not null && Pascal is { NumbersSegments: false }
+            ? PascalPlace(user) is { } used ? used.Listing.Globals(used.Line.Segment) : []
+            : PascalPlace(frame) is { } place ? place.Listing.Variables(place.Line.Segment, frame.Procedure) : [];
 
-        return PascalPlace(frame) is { } place ? place.Listing.Variables(place.Line.Segment, frame.Procedure) : [];
+        return named.Where(variable => variable.IsArgument || variable.Word <= frame.Words);
     }
 
     // Binds the sources' breakpoints again once a disk changes, as when the Compiler writes a new listing.

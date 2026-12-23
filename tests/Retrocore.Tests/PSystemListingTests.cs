@@ -385,6 +385,66 @@ public sealed class PSystemListingTests
         End of Compilation.
         """;
 
+    // More on a line still, an INTERFACE that ends with an array, a process, and names with underscores.
+    private const string Compact = """
+        Pascal Compiler IV.0 C1a-4                                                            Page   1
+
+
+            1   0    0:d    1  (*$L WORK:SIX.LST.TEXT*)
+            2   2    1:d    1  PROGRAM MY_PROG; (* One. *)
+            3   2    1:d    1
+            4   2    1:d    1  UNIT U_N; INTERFACE
+            5   2    1:d    1    VAR T: ARRAY[1..3] OF INTEGER;
+            6   2    1:d    4    PROCEDURE X(P: INTEGER);
+            7   2    1:d    1  IMPLEMENTATION
+            8   2    1:d    3    VAR I: INTEGER;
+            9   2    1:8    0    PROCEDURE X; BEGIN I := P END;
+           10   2    3:0    0    PROCEDURE Z; BEGIN
+           11   2    3:1    0      I := 2
+           12   2    1:0    0    END; BEGIN
+           13   2    1:1    0    I := 3
+           14   2    1:0    0  END;
+           15   2    1:0    0
+           16   2    1:d    1  USES U_N; CONST C = 1; VAR V,
+           17   2    1:d    1      FORWARDPTR: INTEGER;
+           18   2    1:d    3      W: INTEGER;
+           19   2    1:d    4
+           20   2    1:d    4  SEGMENT PROCEDURE SE_G;
+           21   4    1:d    1  VAR
+           22   4    1:d    1    FORWARDLY: INTEGER;
+           23   4    1:d    2    EXTRA: INTEGER;
+           24   4    1:0    0  BEGIN
+           25   4    1:1    0    EXTRA := 4;
+           26   4    1:1    2    FORWARDLY := 5
+           27   4    1:0    0  END;
+           28   4    1:0    0
+           29   2    1:d    1  PROCESS TASK(N: INTEGER);
+           30   2    2:d    1  VAR K: INTEGER;
+           31   2    2:0    0  BEGIN
+           32   2    2:1    2    K := N;
+           33   2    2:1    4    W := K
+           34   2    1:0    0  END;
+           35   2    1:0    0
+           36   2    4:0    0  PROCEDURE OUTER; PROCEDURE INNER; BEGIN
+           37   2    4:1    0    V := 3
+           38   2    3:0    0  END; BEGIN INNER;
+           39   2    3:1    2    W := 2
+           40   2    1:d    1  END; PROCEDURE NEXT;
+           41   2    5:d    1  VAR R: RECORD A: INTEGER;
+           42   2    5:d    1      B: INTEGER END; S: INTEGER;
+           43   2    5:0    0  BEGIN
+           44   2    5:1    0    S := 1;
+           45   2    5:1    2    R.B := 2
+           46   2    1:0    0  END;
+           47   2    1:0    0
+           48   2    1:0    0  BEGIN
+           49   2    1:1    0    V := 1;
+           50   2    1:1    3    W := 2; X(1); OUTER; NEXT; SE_G
+           51   2     :0    0  END.
+
+        End of Compilation.
+        """;
+
     /// <summary>
     ///  The Compiler's page heading, or its first line, tells its listings from Apple Pascal's.
     /// </summary>
@@ -576,15 +636,15 @@ public sealed class PSystemListingTests
         int unit = listing.NumberOf("A") ?? 0;
         AssertVariables(listing, unit, 1, "RECORDS 2/1, TOTAL 1/1, N 3/1");
         AssertVariables(listing, unit, 2, "I 1/1");
-        AssertStatement(13, unit, 2, 0);
-        AssertStatement(15, unit, 1, 0);
+        AssertStatement(listing, 13, (unit, 2, 0));
+        AssertStatement(listing, 15, (unit, 1, 0));
 
         // A block's last line doesn't say where its statement starts.
         Assert.IsNull(listing.Statement(16));
         Assert.IsNull(listing.Statement(25));
         Assert.IsNull(listing.Statement(49));
-        AssertStatement(48, 2, 7, 3);
-        AssertStatement(54, 2, 1, 0);
+        AssertStatement(listing, 48, (2, 7, 3));
+        AssertStatement(listing, 54, (2, 1, 0));
 
         // R's number, 8, isn't shown.
         Assert.IsNull(listing.Statement(51));
@@ -593,15 +653,43 @@ public sealed class PSystemListingTests
         AssertVariables(listing, 2, 2, "A1 +1/1, L 1/1");
         AssertVariables(listing, 2, 3, "");
         AssertVariables(listing, 2, 4, "B +1/1, J 1/1, K 2/1");
-        AssertStatement(28, 2, 3, 0);
-        AssertStatement(40, 2, 5, 0);
-        AssertStatement(43, 2, 2, 0);
+        AssertStatement(listing, 28, (2, 3, 0));
+        AssertStatement(listing, 40, (2, 5, 0));
+        AssertStatement(listing, 43, (2, 2, 0));
+    }
 
-        void AssertStatement(int line, int segment, int procedure, int offset)
-        {
-            PascalListingLine? statement = listing.Statement(line);
-            Assert.AreEqual((segment, procedure, offset), (statement?.Segment, statement?.Procedure, statement?.Offset));
-        }
+    /// <summary>
+    ///  Headings, sections and code can start anywhere on a line.
+    /// </summary>
+    [TestMethod]
+    public void PartsStartAnywhereOnALine()
+    {
+        PascalListing listing = PascalListing.Parse(Compact);
+        int unit = listing.NumberOf("UN") ?? 0;
+        Assert.AreEqual(2, listing.NumberOf("MYPROG"));
+        Assert.AreEqual(4, listing.NumberOf("SEG"));
+        string?[] names = [.. Enumerable.Range(1, 5).Select(number => listing.ProcedureName(2, number))];
+        Assert.AreSequenceEqual(["MY_PROG", "TASK", "OUTER", "INNER", "NEXT"], names);
+
+        // X's number, 2, isn't shown.
+        names = [.. Enumerable.Range(1, 3).Select(number => listing.ProcedureName(unit, number))];
+        Assert.AreSequenceEqual(["U_N", null, "Z"], names);
+        AssertVariables(listing, unit, 1, "T 1/0, I 4/1");
+        AssertVariables(listing, 2, 1, "V 2/1, FORWARDPTR 1/1, W 3/1");
+        AssertVariables(listing, 4, 1, "FORWARDLY 1/1, EXTRA 2/1");
+        AssertVariables(listing, 2, 2, "N +1/1, K 1/1");
+        AssertVariables(listing, 2, 5, "R 1/0");
+        AssertStatement(listing, 9, expected: null);
+        AssertStatement(listing, 10, (unit, 3, 0));
+        AssertStatement(listing, 12, (unit, 1, 0));
+        AssertStatement(listing, 13, (unit, 1, 0));
+        AssertStatement(listing, 32, (2, 2, 2));
+        AssertStatement(listing, 36, (2, 4, 0));
+        AssertStatement(listing, 38, (2, 3, 0));
+        AssertStatement(listing, 39, (2, 3, 2));
+        AssertStatement(listing, 40, expected: null);
+        AssertStatement(listing, 45, (2, 5, 2));
+        AssertStatement(listing, 50, (2, 1, 3));
     }
 
     /// <summary>
@@ -630,6 +718,15 @@ public sealed class PSystemListingTests
         AssertVariables(listing, 2, 1, "R 1/0, S 2/2");
         Assert.AreEqual(9, listing.LineAt(2, 1, 12)?.Line);
         Assert.AreEqual(2, listing.Statement(11)?.Segment);
+    }
+
+    private static void AssertStatement(
+        PascalListing listing,
+        int line,
+        (int Segment, int Procedure, int Offset)? expected)
+    {
+        PascalListingLine? statement = listing.Statement(line);
+        Assert.AreEqual(expected, statement is null ? null : (statement.Segment, statement.Procedure, statement.Offset));
     }
 
     // Each variable as its name, its word, with + for one past or at the end of the locals, and its size.

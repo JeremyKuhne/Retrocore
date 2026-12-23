@@ -17,5 +17,15 @@ public enum ImsaiMemoryArea
     /// <summary>
     ///  RAM.
     /// </summary>
-    Ram
+    Ram,
+
+    /// <summary>
+    ///  The VIO-C's refresh memory, whose last byte is also its command port.
+    /// </summary>
+    VioScreen,
+
+    /// <summary>
+    ///  The VIO-C's VIOROM firmware.
+    /// </summary>
+    VioFirmware
 }

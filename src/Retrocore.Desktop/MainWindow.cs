@@ -1080,7 +1080,7 @@ internal sealed class MainWindow : Window
                 break;
             case "altair":
             case "imsai":
-                Press("Clear Screen", "Clear screen (^Z)", host.ClearScreen);
+                if (host.CanClearScreen) { Press("Clear Screen", "Clear screen (^Z)", host.ClearScreen); }
                 _keys.Children.Add(KeyItem("Front Panel", "Open the front panel's window", () => ShowFrontPanel()));
                 break;
             case "osi400":

@@ -537,7 +537,7 @@ internal sealed partial class MachinePane : ScrollViewer
             menu.Add([new(Icon: null, saveAs, () => _ = SaveAs(device))]);
         }
 
-        if (MediaWindow.CanBrowse(device))
+        if (device.CanBrowse)
         {
             menu.Add([new("files", "Browse Files", () => _window.ShowMedia().OpenDrive(device.Id))]);
         }

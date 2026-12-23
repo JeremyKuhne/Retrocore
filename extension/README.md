@@ -171,7 +171,9 @@ put TI's disk controller card in the box with drives DSK1-DSK3, with MAME's `ti9
 its `ti99_fdc` or `ti99_4a` folder, or else the SDK's build of it, whose source the debugger shows. A
 `diskController` of `corcomp` or `myarc` is CorComp's or Myarc's card in its place, for four drives (DSK1-DSK4) and
 double density, with MAME's `ti99_ccdcc` (or `ti99_ccfdc`) or `ti99_ddcc1` set in `romDirectory` or its
-`ti99_4a` folder or a folder of the set's name in it. A launch's
+`ti99_4a` folder or a folder of the set's name in it. `myarc-hfdc` is Myarc's Hard and Floppy Disk Controller, with
+MAME's `ti99_hfdc` set, for DSK1-DSK4 and up to three hard disks, WDS1-WDS3: a launch's `hardDisks` names their images
+(their 256-byte sectors alone, an even number of them, `.img`), and Retro Devices makes formatted blank ones. A launch's
 `rs232Card` puts TI's RS232 card in the box, with MAME's `ti99_rs232` DSR ROM (`rs232pio_dsr.u1`) in `romDirectory` or
 its `ti99_rs232` or `ti99_4a` folder, or else the SDK's build of it, whose source it shows too: its serial ports RS232/1
 and RS232/2 send to the file Record names in Retro Devices and take typed text. A launch's `speech` plugs in the Speech
@@ -1383,13 +1385,16 @@ and out and a disk CP/M has changed is saved back to its image.
 - `mio`: the MIO, `second` beside the SIO 2 or `terminal` in its place, with a `cassette` (`.tap`), `cassetteBitRate` and
   `fastCassette`;
 - `linePrinter`: the LIF and a printer;
+- `vio`: the VIO-C video board, whose screen takes the terminal's place, with the terminal as its keyboard on the SIO 2's
+  channel that `terminalPort` names (`a`, or `b` for CP/M 2.2); `vioFirmware` and `vioCharacters` are files to use in place of the
+  SDK's builds;
 - `floppyFirmware`: a 2 KB file to run as the FIF's firmware, in place of the SDK's build from source (`sdkRoms` names
   another folder of sources).
 
 A launch with a disk in drive 0 and no program boots it, such as CP/M or IMDOS. The drives, the cassette and
 the printer are in Retro Devices.
 
-The IMSAI has no ROM. A program (`source` or `program`, loaded at `$0100` by default) starts there; one that uses the
+The IMSAI has no ROM but the VIO-C's. A program (`source` or `program`, loaded at `$0100` by default) starts there; one that uses the
 terminal sets up the SIO 2's first 8251 (`$4E`, then `$27`, to port `$03`) and talks to the terminal through ports `$02` and `$03`. The
 real machine waits stopped for RUN at power-on and after RESET, and the debugger presses it, except after the front
 panel's own RESET. The terminal and its keys work as the Altair's do, and [the front panel](../docs/Imsai8080.md#the-front-panel)

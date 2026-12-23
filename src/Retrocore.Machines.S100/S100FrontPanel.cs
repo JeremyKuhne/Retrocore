@@ -217,7 +217,7 @@ public sealed class S100FrontPanel
             // The CP-A holds the write strobe back in an output cycle, though not in an input one.
             if ((processor.CycleStatus & Output) == 0)
             {
-                processor.Bus.Write(processor.AddressBus, (byte)Switches);
+                processor.Bus.Deposit(processor.AddressBus, (byte)Switches);
             }
         }
 

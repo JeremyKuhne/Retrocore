@@ -45,7 +45,7 @@ public sealed class ImsaiDebugTargetTests
         ImsaiConfiguration set = target.Machine.Configuration;
         (set.RamKilobytes, set.BaudRate, set.Switches, set.UpperCase).Should().Be((4, 75, 0x5A00, true));
         target.Hardware().Select(row => row.Id).Should()
-            .Equal("model", "memory", "serial", "mio", "printer", "interrupts", "disk", "terminal", "panel");
+            .Equal("model", "memory", "serial", "mio", "printer", "interrupts", "disk", "video", "terminal", "panel");
 
         (defaults.Mio, defaults.CassetteBitRate, defaults.LinePrinter).Should().Be((ImsaiMioPlacement.None, 1500, false));
         (defaults.MemoryProtection, defaults.PriorityInterrupts).Should().Be((false, false));

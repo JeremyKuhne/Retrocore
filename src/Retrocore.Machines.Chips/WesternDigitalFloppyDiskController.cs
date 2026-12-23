@@ -37,7 +37,7 @@ namespace Retrocore.Machines.Chips;
 ///   runs the T-states counted, at once.
 ///  </para>
 /// </remarks>
-public sealed partial class WesternDigitalFloppyDiskController
+public sealed partial class WesternDigitalFloppyDiskController : IFloppyController
 {
     /// <summary>
     ///  The drives.

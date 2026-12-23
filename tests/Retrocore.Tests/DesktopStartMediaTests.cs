@@ -129,6 +129,16 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.Refusal("TI-99/4A", tiDisk, tiController, "myarc").Should().BeNull();
         JsonObject myarc = MachineCatalog.WithSetting(tiDisk, tiController, "myarc");
         myarc["diskController"]?.GetValue<string>().Should().Be("myarc");
+        JsonObject hard = new()
+        {
+            ["machine"] = "ti99-4a",
+            ["disks"] = new JsonArray("a.dsk"),
+            ["hardDisks"] = new JsonArray("a.img")
+        };
+
+        MachineCatalog.Implied(tiController, hard).Should().Be("myarc-hfdc");
+        MachineCatalog.Refusal("TI", hard, tiController, "corcomp").Should().Contain("Myarc's hard disk controller");
+        MachineCatalog.Refusal("TI", hard, tiController, "myarc-hfdc").Should().BeNull();
         MachineCatalog.Value(tiController, myarc).Should().Be("myarc");
 
         JsonObject pcode = MachineCatalog.Configuration(Machine("ti99-4a"));

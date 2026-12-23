@@ -13,7 +13,7 @@ import { keepResolved, resolveVariables } from "./launchVariables";
 import { changesFrom, fitting } from "./hardware";
 import type { Device } from "./drives";
 import { languageRequest } from "./languageClient";
-import { catalogMachine, launchConfiguration, machineById, dropsDoubleSidedDrive, holdsDoubleSidedDisk, machines, startsWithDisks, withSetting, type Machine, type MachineChoice } from "./machines";
+import { catalogMachine, hardDiskRefusal, launchConfiguration, machineById, dropsDoubleSidedDrive, holdsDoubleSidedDisk, machines, startsWithDisks, withSetting, type Machine, type MachineChoice } from "./machines";
 import { activeTargetRead, withActiveTarget } from "./activeTarget";
 import { entryName, entrySetup, fileLaunch, readEntry, setupFields, withFileMachine, type MachineEntry } from "./machineEntry";
 import { launchesMachineFile, launchTarget, savedName, withProjectMachine } from "./project";
@@ -458,6 +458,8 @@ export class OffMachine {
         const choice = machine?.choices.find(candidate => candidate.option === option);
         if (target === undefined || machine === undefined || choice === undefined) return `${this.name ?? "The machine"} has no setting ${option}.`;
         const configuration = this.shownConfiguration ?? target.configuration;
+        const hardDisksOut = hardDiskRefusal(this.name ?? "The machine", choice, configuration, value);
+        if (hardDisksOut !== undefined) return hardDisksOut;
         if (driveOptions.has(option) && value === false && startsWithDisks(configuration)) {
             return `${this.name ?? "The machine"} starts with disks in its drives, so it keeps its ${choice.label.toLowerCase()}.`;
         }

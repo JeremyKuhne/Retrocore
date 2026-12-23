@@ -149,7 +149,16 @@ internal sealed partial class AltairDebugTarget
     /// <exception cref="TimeoutException">CP/M did not show its prompt in time.</exception>
     internal void TypeAtPrompt(string command, double seconds, Action<long>? pace = null)
     {
-        CpmPrompt.Type(_machine.Terminal, command, seconds, pace, AltairTiming.ClockHertz, busy: null, cycles => _machine.Run((ulong)cycles));
+        CpmPrompt.Type(
+            _machine.Terminal,
+            () => CpmPrompt.Lines(_machine.Terminal),
+            command,
+            seconds,
+            pace,
+            AltairTiming.ClockHertz,
+            busy: null,
+            cycles => _machine.Run((ulong)cycles));
+
         while (!_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
     }
 

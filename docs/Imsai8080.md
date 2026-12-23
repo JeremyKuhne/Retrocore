@@ -2,28 +2,28 @@
 
 Retrocore's IMSAI 8080 is [`ImsaiMachine`](../src/Retrocore.Machines.Imsai/ImsaiMachine.cs): a state-exact 8080, RAM,
 the SIO 2 serial board with a terminal, the CP-A front panel, the FIF floppy system, and as options the RAM 4A's write
-protection, the PIC-8 interrupt board, the MIO with its cassette, and the LIF printer interface. It boots CP/M and IMDOS
-from disks, and runs IMSAI's Self-Contained System and its 4K, 8K and 9K BASICs, all from images you supply. This guide
-covers what it emulates and how to debug on it. [The backlog](backlog/Imsai8080.md) has what comes next, the VIO-C video
-board first.
+protection, the PIC-8 interrupt board, the MIO with its cassette, the LIF printer interface, and the VIO-C video board. It
+boots CP/M and IMDOS from disks, and runs IMSAI's Self-Contained System and its 4K, 8K and 9K BASICs, all from images you supply. This guide
+covers what it emulates and how to debug on it. [The backlog](backlog/Imsai8080.md) has what comes next.
 
 ## The machine
 
 | Part | Addresses or ports | Emulated |
 | --- | --- | --- |
-| RAM | `$0000` up | 1 to 64 KB (`RamKilobytes`, 64 by default). Addresses past it read `$FF`, as the MPU-A's pull-ups leave the bus, and lose writes. |
+| RAM | `$0000` up | 1 to 64 KB (`RamKilobytes`, 64 by default). Addresses past it read `$FF`, as the MPU-A's pull-ups leave the bus, and lose writes. With `vio`, the board is in place of any RAM from `$F000`. |
 | RAM 4A | Port `$FE` | With `memoryProtection`, programs protect 1 KB blocks from writes. |
-| SIO 2 | Ports `$02`-`$05` and `$08` | Two 8251s: channel A's data at `$02` and status at `$03`, with the terminal; channel B's at `$04` and `$05`, with nothing connected; the control port at `$08`. |
+| SIO 2 | Ports `$02`-`$05` and `$08` | Two 8251s: channel A's data at `$02` and status at `$03`, channel B's at `$04` and `$05`, and the control port at `$08`. The terminal is on channel A, or by `terminalPort` on B, with nothing on the other. |
 | Front panel | Port `$FF` | `IN` reads the high 8 switches. `OUT` sets the PROGRAMMED OUTPUT lights, where a 0 bit lights its light. |
 | FIF | Port `$FD` | The floppy system, when it is fitted: four 8-inch drives and a controller with an 8080 and firmware of its own. |
 | PIC-8 | Port `$F7` | With `priorityInterrupts`, eight levels of interrupts and an interval clock. |
 | MIO | Ports `$40`-`$43`, or `$00`-`$03` in the SIO 2's place | With `mio`, a cassette interface, two parallel ports and a serial port. |
 | LIF | Port `$F6` | With `linePrinter`, a line printer. |
+| VIO-C | `$F000`-`$FFFF` | With `vio`, a screen of up to 80 by 24 characters in place of the terminal's, and its firmware. |
 
 Every other port that chooses no part of the SIO 2 reads `$FF` and ignores writes.
 
 **CPU.** The 8080 of the MPU-A runs at 2 MHz, with each machine cycle's bus access on the state the chip makes it
-([`Retrocore.Cpu.I8080`](../src/Retrocore.Cpu.I8080)). The IMSAI has no ROM: a program arrives through the front panel,
+([`Retrocore.Cpu.I8080`](../src/Retrocore.Cpu.I8080)). The IMSAI has no ROM but the VIO-C's: a program arrives through the front panel,
 the serial port or a disk. Nothing here interrupts the CPU without a [PIC-8](#the-other-boards), as the boards'
 interrupts go to the bus's vectored lines. A RAM 4A's jumper to the CPU's own interrupt line, PINT (pin 73), is not
 emulated.
@@ -90,6 +90,58 @@ program writes.
 **LIF.** No manual of this board has been found, so it does what IMSAI's software shows. A byte written with bit 7 clear
 is a character to print, `$80` starts the interface, and `$82` stops the motor and feeds a page. Bit 2 read is set when
 the printer is ready, as it always is here. What it prints is held until **Record** in Retro Devices names a file.
+
+## The VIO-C
+
+The board draws what 2 KB of memory at `$F000` holds, a byte a character, on lines of 80 or 40, and 24 or 12 lines. It
+covers any RAM there. No manual of the VIO-C itself has been found: the hardware is from IMSAI's manual of the VIO-D, which
+has the schematic of the first VIO, and it runs the VIO-C's own firmware.
+
+The memory's last byte, `$F7FF`, is also the command port. RESET clears the command, which blanks the screen, but not the
+memory:
+
+| Bits | |
+| --- | --- |
+| 0 | 40 characters on a line, of double width, instead of 80. |
+| 1 | 12 lines, of double height, instead of 24. |
+| 2-3 | What a byte shows: 0 nothing; 1 characters `$80`-`$FF`, and 2 characters `$00`-`$7F`, both reversed where bit 7 is set; 3 all 256 characters. |
+| 4 | Reverses the whole screen. |
+
+A character is 7 dots by 10 lines, with no gap between neighbors, so that the graphics join. `$20`-`$7E` are ASCII,
+`$80`-`$BF` every mix of six blocks, and `$C1`-`$FF` every mix of six lines, with one along the top and the bottom at `$C0`. The SDK has the character generator as
+[`VioCharacters.asm`](../src/Retrocore.Machines.Imsai/Roms/VioCharacters.asm), from the manual's pictures of each
+character. A frame is 560 by 240 dots, 60 times a second. The CPU never waits for the board. Neither the front panel's
+DEPOSIT nor the FIF can write its memory, as both use a line of the bus that the board doesn't watch, so a disk is read into
+RAM first.
+
+**The firmware**, 2 KB at `$F800`, is the VIO-C's of June 1977, which the SDK builds from
+[`Viorom.asm`](../src/Retrocore.Machines.Imsai/Roms/Viorom.asm) ([conversion log](conversions/Viorom.md)). A program calls
+`$F800` once, and then `$F803` with a character in A, which keeps every register. It shows capitals only until told
+otherwise. A reversed character is the cursor, or a checkerboard after ESC G. These are its codes:
+
+| Code | |
+| --- | --- |
+| ^H, ^L, ^K, ^J, Return, ^^ | Move the cursor back, on, up, down, to the line's start and to the top left. |
+| ^Z, ^U | Erase the screen, or to the end of the field. |
+| ^E, ^D | Insert a line, or delete one. |
+| ^T, Delete | Turn inserting characters on or off, or delete one. |
+| ^I, ESC I, ESC ^I | Go to the next tab stop, set or clear one here, or clear them all. |
+| ^V | Write in reverse, or stop. |
+| ^P | Protect reversed characters, which erasing, tabs and moving on past a character then skip, or stop. Inserting and deleting lines, and scrolling, move them all the same. |
+| ESC = and two characters | Put the cursor on a row and column, each the character's code less `$20`. |
+| ESC T, ESC E, ESC G | Show ASCII, extended text (`$80`-`$FF`), or all 256 characters. After ESC G every code but ESC and Delete is a character. |
+| ESC U | Show lowercase, or capitals. |
+| ESC C, ESC L | Change between 80 and 40 columns, or 24 and 12 lines. |
+| ESC V, ESC S | Reverse the screen, or stop scrolling and go on at the top. |
+
+`$F806` starts its monitor, which has commands to show, change, copy, fill, compare, search and test memory, to jump and
+call, to use ports, and to load tapes from an MIO at port 0. Its source describes each command
+([`VioCommands.asm`](../src/Retrocore.Machines.Imsai/Roms/VioCommands.asm),
+[`VioTape.asm`](../src/Retrocore.Machines.Imsai/Roms/VioTape.asm)). It reads its keyboard at ports `$02` and `$03`.
+
+**The keyboard** is the terminal, whose own screen isn't shown. The SIO 2's channel it is on is `terminalPort`'s. CP/M 2.2
+finds the board by its firmware, and then reads its keyboard from channel B, so it needs `"terminalPort": "b"`. The
+board's monitor and IMDOS, which looks for the board too, read channel A, the default.
 
 ## The floppy system
 
@@ -167,6 +219,9 @@ The VS Code extension and Retrocore Desktop list **IMSAI 8080**; a launch config
 | `cassetteBitRate` | 1500 | The cassette's bits a second: 800, 1500, 1689, 2400 or 4800. |
 | `fastCassette` | true | Runs as fast as possible while a program reads or records the tape. |
 | `linePrinter` | false | Fits the LIF and a printer. |
+| `vio` | false | Fits the VIO-C, whose screen takes the terminal's place. |
+| `terminalPort` | `a` | The SIO 2's channel that the terminal is on: `b` for CP/M 2.2 on the VIO-C. |
+| `vioFirmware`, `vioCharacters` | The SDK's | Files with the VIO-C's 2 KB of firmware, and its 3 KB character generator, chips U49, U48 and U47 in order. |
 | `sdkRoms` | The SDK's | A folder with the SDK's ROM sources, to build the firmware from. |
 
 A program (`source` or `program`) loads at `$0100` unless the launch says otherwise, and starts there. It must fit in
@@ -225,6 +280,8 @@ the same `panel`. With a `switch`'s id and `up`, true or false, the request push
 
 Retro Devices has the drives, to insert, eject, save and protect disks, the MIO's cassette and the LIF's printer.
 
+The VIO-C's firmware shows its source as a program calls it, and breakpoints in `Viorom.asm` and the files it includes stop.
+
 **The FIF's 8080** is a thread beside the computer's, `FIF 8080`, with its registers, a call stack, its own memory
 (`fif:0x0800` in the memory view) and its firmware's source, `Fifware.asm`. Both run at once: a breakpoint in the
 firmware stops the machine on that thread, and stepping it runs the computer along. The firmware shows its source when
@@ -274,6 +331,8 @@ HEX file has to be converted first. Each loads and starts at `$0000`:
   one. With `"memoryProtection": true` it protects the 9 KB it is in.
 - **CP/M and IMDOS** print on the LIF after ^P. CP/M 1.31 takes its printer from the switches as it boots, so it needs
   `"switches": 32768` (`$8000`) too.
+- **On the VIO-C**, add `"vio": true` to a disk's launch. IMDOS then uses the board as it is, and CP/M 2.2 with
+  `"terminalPort": "b"`. CP/M 1.31 and Udo Munk's 1.3 write only to the terminal, whose screen isn't shown.
 - **SCS-1**, the Self-Contained System, is an editor, assembler and monitor. `DUMP 0 F` shows its first 16 bytes.
 
 ## How it is checked
@@ -294,6 +353,10 @@ HEX file has to be converted first. Each loads and starts at `$0000`:
   manuals, and the LIF against what its software writes.
 - [`ImsaiFirmwareSourceTests`](../tests/Retrocore.Tests/ImsaiFirmwareSourceTests.cs) build the FIF's firmware and
   compare its second half with the EPROM's dump.
+- [`ImsaiVioTests`](../tests/Retrocore.Tests/ImsaiVioTests.cs) check the VIO-C's modes and formats dot by dot against its
+  manual's tables, and what the firmware shows for its codes and the monitor's commands, and run CP/M 2.2 and IMDOS on
+  the screen. [`ImsaiVioSourceTests`](../tests/Retrocore.Tests/ImsaiVioSourceTests.cs) compare the firmware with IMSAI's own
+  assembly. No other simulator's screen has been compared.
 - [`ImsaiFloppyTests`](../tests/Retrocore.Tests/ImsaiFloppyTests.cs) run the firmware's commands, errors, formatting and
   boot, and [`ImsaiDiskSoftwareTests`](../tests/Retrocore.Tests/ImsaiDiskSoftwareTests.cs) boot five CP/M and IMDOS
   disks, boot one again from its saved image to find a file saved on it, and step a program a launch names, and print

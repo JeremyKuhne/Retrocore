@@ -40,10 +40,11 @@ internal sealed partial class Ti99DebugTarget
     private const string DiskSet = "ti99_fdc";
 
     // diskController's names for the cards other than TI's, and their DSR ROMs' chips by MAME's names in its sets (mame
-    // -listroms ti99_ccdcc, ti99_ccfdc and ti99_ddcc1), the one with the DSR's header first. CorComp's two sets are
+    // -listroms ti99_ccdcc, ti99_ccfdc, ti99_ddcc1 and ti99_hfdc), the one with the DSR's header first. CorComp's two sets are
     // versions of one card's ROM.
     private const string CorCompController = "corcomp";
     private const string MyarcController = "myarc";
+    private const string HfdcController = "myarc-hfdc";
     private static readonly (string Set, string[] Chips)[] s_corCompDsr =
     [
         ("ti99_ccdcc", ["ccdcc_v89.u3", "ccdcc_v89.u4"]),
@@ -51,6 +52,7 @@ internal sealed partial class Ti99DebugTarget
     ];
 
     private static readonly (string Set, string[] Chips)[] s_myarcDsr = [("ti99_ddcc1", ["ddcc1.u3"])];
+    private static readonly (string Set, string[] Chips)[] s_hfdcDsr = [("ti99_hfdc", ["hfdc_dsr.u34"])];
 
     // The RS232 card's 4K DSR ROM, by MAME's name in its ti99_rs232 set (mame -listroms ti99_rs232).
     private const string Rs232Dsr = "rs232pio_dsr.u1";
@@ -98,7 +100,7 @@ internal sealed partial class Ti99DebugTarget
     ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion when
     ///  <c>memoryExpansion</c> is true (or names another memory card, or <c>16-bit</c> for the 32K in the console) and
     ///  its disk controller when <c>diskController</c> is true (or names another maker's), as it is by default when
-    ///  <c>disks</c> names disks for DSK1-DSK3, its RS232 card when <c>rs232Card</c> is true, its P-Code card, with the
+    ///  <c>disks</c> names disks for DSK1-DSK3 or <c>hardDisks</c> hard disks for WDS1-WDS3, its RS232 card when <c>rs232Card</c> is true, its P-Code card, with the
     ///  memory expansion it needs, when <c>pcodeCard</c> is true, the Speech Synthesizer when <c>speech</c> is true, and
     ///  <c>sound</c> <c>speaker</c> (the default) or <c>off</c>. Game controllers move the joysticks unless
     ///  <c>controllers</c> is false.
@@ -146,7 +148,10 @@ internal sealed partial class Ti99DebugTarget
     ///   <c>diskController</c> <c>corcomp</c> and <c>myarc</c> are double-density cards with four drives, DSK1-DSK4:
     ///   CorComp's (<see cref="Ti99CorCompController"/>), whose DSR ROM is MAME's <c>ti99_ccdcc</c> set, or its
     ///   <c>ti99_ccfdc</c>, and Myarc's (<see cref="Ti99MyarcController"/>), with its <c>ti99_ddcc1</c>; the sets go in
-    ///   the console's ROM folder, its <c>ti99_4a</c> folder or folders of their names in it.
+    ///   the console's ROM folder, its <c>ti99_4a</c> folder or folders of their names in it. <c>myarc-hfdc</c> is
+    ///   Myarc's Hard and Floppy Disk Controller (<see cref="Ti99HfdcController"/>), with its <c>ti99_hfdc</c>, which
+    ///   takes the images in <c>hardDisks</c> (<see cref="Ti99HardDisk"/>) too, and is the controller when they are
+    ///   given without one.
     ///  </para>
     ///  <para>
     ///   The RS232 card's DSR ROM is MAME's <c>ti99_rs232</c> set's <c>rs232pio_dsr.u1</c>, in the console's ROM
@@ -246,8 +251,22 @@ internal sealed partial class Ti99DebugTarget
             cards.Add(memoryName is null ? new Ti99MemoryExpansion() : s_memoryCards[memoryName]());
         }
 
+        string?[] hardDisks = args.ImagePaths("hardDisks", "Hard Disk.img");
         bool hasDisks = disks.Any(disk => disk is not null);
-        bool diskController = DiskController(args, out string? controllerName) ?? hasDisks;
+        bool? wanted = DiskController(args, out string? controllerName);
+        if (hardDisks.Length != 0)
+        {
+            controllerName = wanted is null ? HfdcController : controllerName;
+            if (controllerName != HfdcController)
+            {
+                throw new ArgumentException(
+                    $"hardDisks go on Myarc's controller: leave diskController out or {HfdcController}.");
+            }
+
+            wanted = true;
+        }
+
+        bool diskController = wanted ?? hasDisks;
         if (hasDisks && !diskController)
         {
             throw new ArgumentException("disks go in the disk controller's drives: leave diskController out or true.");
@@ -255,18 +274,25 @@ internal sealed partial class Ti99DebugTarget
 
         if (diskController)
         {
-            Ti99FloppyCard card = controllerName switch
+            Ti99DiskCard card = controllerName switch
             {
                 CorCompController => new Ti99CorCompController(
                     LoadControllerDsr(deviceRoms, "CorComp's", s_corCompDsr, Ti99CorCompController.RomSize)),
                 MyarcController => new Ti99MyarcController(
                     LoadControllerDsr(deviceRoms, "Myarc's", s_myarcDsr, Ti99MyarcController.RomSize)),
+                HfdcController => new Ti99HfdcController(
+                    LoadControllerDsr(deviceRoms, "Myarc's hard", s_hfdcDsr, Ti99HfdcController.RomSize)),
                 _ => new Ti99DiskController(LoadDiskDsr(deviceRoms, buildCards, args.FullPath("sdkRoms")))
             };
 
             if (disks.Length > card.Drives.Count)
             {
                 throw new ArgumentException($"The disk controller has {card.Drives.Count} drives.");
+            }
+
+            if (hardDisks.Length > card.HardDrives.Count)
+            {
+                throw new ArgumentException($"The disk controller takes {card.HardDrives.Count} hard disks.");
             }
 
             cards.Add(card);
@@ -297,6 +323,14 @@ internal sealed partial class Ti99DebugTarget
             if (disks[drive] is { } disk && machine.DiskController is { } controller)
             {
                 InsertDisk(controller.Drives[drive], disk);
+            }
+        }
+
+        for (int drive = 0; drive < hardDisks.Length; drive++)
+        {
+            if (hardDisks[drive] is { } disk && machine.DiskController is { } controller)
+            {
+                InsertHardDisk(controller.HardDrives[drive], disk);
             }
         }
 
@@ -349,14 +383,14 @@ internal sealed partial class Ti99DebugTarget
     ///  Reads the <c>diskController</c> option: a boolean, for TI's card, or the name of another maker's.
     /// </summary>
     /// <param name="options">A launch's arguments, or a project target's options.</param>
-    /// <param name="name">The other card's name, <c>corcomp</c> or <c>myarc</c>, or null for TI's or none.</param>
+    /// <param name="name">The other card's name, such as <c>corcomp</c>, or null for TI's or none.</param>
     /// <returns>Whether there is a disk controller, or null when the option is missing or null.</returns>
     /// <exception cref="ArgumentException">The value is something else.</exception>
     internal static bool? DiskController(JsonObject options, out string? name)
     {
         const string Option = "diskController";
         name = options[Option] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
-        if (name is CorCompController or MyarcController) { return true; }
+        if (name is CorCompController or MyarcController or HfdcController) { return true; }
         name = null;
         try
         {
@@ -364,7 +398,8 @@ internal sealed partial class Ti99DebugTarget
         }
         catch (ArgumentException)
         {
-            throw new ArgumentException($"{Option} must be true, false, {CorCompController} or {MyarcController}.");
+            throw new ArgumentException(
+                $"{Option} must be true, false, {CorCompController}, {MyarcController} or {HfdcController}.");
         }
     }
 
@@ -398,6 +433,21 @@ internal sealed partial class Ti99DebugTarget
             when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             throw new ArgumentException($"The disk {path} cannot be loaded: {exception.Message}", exception);
+        }
+    }
+
+    // Connects a hard disk's image.
+    private static void InsertHardDisk(Ti99HardDrive drive, string path)
+    {
+        if (!File.Exists(path)) { throw new ArgumentException($"The hard disk {path} doesn't exist."); }
+        try
+        {
+            HardDiskMedia.Insert(drive, path);
+        }
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            throw new ArgumentException($"The hard disk {path} cannot be loaded: {exception.Message}", exception);
         }
     }
 

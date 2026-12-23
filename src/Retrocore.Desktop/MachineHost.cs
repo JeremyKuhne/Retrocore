@@ -887,6 +887,7 @@ internal sealed class MachineHost : DisposableBase
     {
         string name = id;
         string label = "";
+        bool isTape = false;
         Func<DriveImage?>? make;
         using (Gate())
         {
@@ -894,21 +895,22 @@ internal sealed class MachineHost : DisposableBase
             name = device?.Info.Name ?? name;
             make = device is null ? null : MediaActions.ImageOf(device);
             label = device?.Media?.Label ?? label;
+            isTape = device?.Kind == DeviceKind.TapeDrive;
         }
 
         if (make is null) { throw new InvalidDataException($"{name} is empty."); }
         if (make() is not { } image)
         {
-            throw new InvalidDataException($"{name}'s disk fits no image format that Retrocore can read.");
+            throw new InvalidDataException($"{name}'s {(isTape ? "tape" : "disk")} fits no image format that Retrocore can read.");
         }
 
         string full = $"{Name}: {name}";
-        DriveDisk drive = new(Name, id, label, full, image.Extension, image.Stamp, WhyFixed, Write);
+        DriveDisk drive = new(Name, id, label, full, image.Extension, image.Stamp, WhyFixed, Write) { IsTape = isTape };
         return new(full, drive, image.Bytes, again);
 
         string? WhyFixed() => image.IsWhole
             ? on().WhyFixed(id)
-            : $"The disk in {name} has parts that no image format holds, so it is not changed here.";
+            : $"The {(isTape ? "tape" : "disk")} in {name} has parts that no image format holds, so it is not changed here.";
 
         DriveWrite Write(byte[] changed, DiskStamp expected)
         {

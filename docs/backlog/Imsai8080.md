@@ -1,6 +1,6 @@
 # Backlog: the IMSAI 8080
 
-Status: **started 2026-12-22.** Phases 0 to 5 are done: the [questions are answered](#phase-0s-answers), and the machine
+Status: **started 2026-12-22.** Phases 0 to 7 are done: the [questions are answered](#phase-0s-answers), and the machine
 runs, launches, shows its panel, and boots and debugs its disks, as [its guide](../Imsai8080.md) describes. The IMSAI
 8080 is the sixth step of [the 8080 machines](I8080Machines.md). The decisions below go ahead as written unless Jeremy changes them.
 
@@ -118,7 +118,7 @@ switches of two DIO controllers. The trial ignored those writes, and both versio
 6. **The front panel is one view for both machines**, with the Altair's or the IMSAI's lights and switches. The machine
    models the panel's bus cycles, and the view only draws lights and sends switches.
 7. **Dumps are user supplied, with SDK sources where the listings allow.** IMSAI published the FIF firmware's listing,
-   and SCS-1's and 8K BASIC's.
+   and SCS-1's and 8K BASIC's. Phase 8 lists all the sources, the VIO-C's firmware among them.
 8. **Designed from documents**, as [AGENTS.md](../../AGENTS.md#reference-material-first-and-license-exposure) says. The
    oracles are run as programs. z80pack's code is read only after a part is designed and tested, and SIMH's only if
    Jeremy agrees to its license.
@@ -142,11 +142,10 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | 4. The panel's view | **Done:** the lights and switches of the [IMSAI](../Imsai8080.md#the-front-panel) and the Altair, in the extension and the Desktop. Each light is as bright as the part of the time it is on, for about 4% of the machine's top speed, and the switches boot CP/M | |
 | 5. Debugging with disks | **Done:** the FIF's 8080 as a second thread, whose firmware's breakpoints stop, CP/M programs by name, a `cpm` target for the SDK beside the Altair's, and 256,256-byte images shown as CP/M disks | |
 | 6. More boards | **Done:** the PIC-8, RAM 4A protection, the MIO and its cassette, and the LIF printer. CP/M and IMDOS print, and 9K BASIC, the 8K source with its `LARGE` switch on [12], uses the cassette (`CSAVE`, `CLOAD`) and memory protection. **Left:** the LIF's manual, which has not been found | |
-| 7. Video | The VIO-C, its firmware, and the keyboard | CP/M runs on the screen, and a screen of text in each of the firmware's modes matches z80pack's |
-| 8. Sources | SCS-1, 4K and 8K BASIC, the VIO-C's firmware, and CP/M 1.31's BOOT and BIOS as SDK sources | Each builds to the bytes in hand, and launches and tests fall back to the build |
+| 7. Video | **Done:** the VIO-C, with its firmware and character generator as SDK sources and the terminal as its keyboard. CP/M 2.2 and IMDOS run on the screen, and each of the firmware's modes shows its text as the manual's tables have it. **Left:** comparing a screen with z80pack's, as no oracle has been run yet; and the IKB-1's unencoded mode | |
+| 8. Sources | SCS-1, 4K and 8K BASIC, the VIO-C's firmware (done in phase 7), and CP/M 1.31's BOOT and BIOS as SDK sources | Each builds to the bytes in hand, and launches and tests fall back to the build |
 
-Phases 4 to 7 need phases 2 and 3, as their last checks run under CP/M, and can go in any order after them. Phase 8's
-sources can each start once the part that runs them works; the VIO-C's firmware waits for phase 7.
+Phase 8's sources can go in any order, as the machine runs all of them.
 
 ## Oracles
 
@@ -256,4 +255,5 @@ The text beside a scan is OCR, to be checked against it. 1 to 11 are in `docs/im
 
 IMSAI's programs, manuals and dumps are copyrighted and never shipped, but for the sources of decision 7.
 
-Still to find: a dump of the first FIF EPROM, and the VIO-C, DIO and IMDOS manuals.
+Still to find: a dump of the first FIF EPROM, dumps of the VIO-C's three character generator chips, and the VIO-C, DIO
+and IMDOS manuals. `imsai-vio-d-manual`, the VDP-80's section on the VIO-D, has the first VIO's schematic.

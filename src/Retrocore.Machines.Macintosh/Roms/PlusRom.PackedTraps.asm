@@ -47,14 +47,14 @@ PackedTraps:
     NearRoutine Get1IxType, Unique1ID ; $A810
     NextRoutine Unique1ID, TESelView ; $A811
     NextRoutine TESelView, TEPinScroll ; $A812
-    NearRoutine TEPinScroll, TEAutoView ; $A813
+    NearRoutine TEPinScroll, TEAutoViewRoutine ; $A813
     NoRoutine 1
-    NextRoutine TEAutoView, SCSIDispatchRoutine ; $A815
+    NextRoutine TEAutoViewRoutine, SCSIDispatchRoutine ; $A815
     NextRoutine SCSIDispatchRoutine, Pack8 ; $A816
     FarRoutine CopyMask ; $A817
     FarRoutine FixAtan2 ; $A818
-    NextRoutine FixAtan2, TrapA819 ; $A819
-    NextRoutine TrapA819, GetZone ; $A81A
+    NextRoutine FixAtan2, MungeUsedBytes ; $A819
+    NextRoutine MungeUsedBytes, GetZone ; $A81A
     NearRoutine GetZone, SetZone ; $A81B
     NextRoutine SetZone, Count1Types ; $A81C
     NextRoutine Count1Types, MaxMem ; $A81D
@@ -63,15 +63,15 @@ PackedTraps:
     NearRoutine Get1Resource, Get1NamedResource ; $A820
     NextRoutine Get1NamedResource, MaxSizeRsrc ; $A821
     NextRoutine MaxSizeRsrc, NewHandleRoutine ; $A822
-    NearRoutine NewHandleRoutine, DisposHandleRoutine ; $A823
-    NearRoutine DisposHandleRoutine, SetHandleSizeRoutine ; $A824
-    NextRoutine SetHandleSizeRoutine, GetHandleSize ; $A825
-    NextRoutine GetHandleSize, InsMenuItem ; $A826
+    NearRoutine NewHandleRoutine, NewHandleRoutine::DisposHandleRoutine ; $A823
+    NearRoutine NewHandleRoutine::DisposHandleRoutine, SetHandleSizeRoutine ; $A824
+    NextRoutine SetHandleSizeRoutine, GetHandleSizeRoutine ; $A825
+    NextRoutine GetHandleSizeRoutine, InsMenuItem ; $A826
     NextRoutine InsMenuItem, HideDItem ; $A827
     NearRoutine HideDItem, ShowDItem ; $A828
     NextRoutine ShowDItem, HLockRoutine ; $A829
-    NearRoutine HLockRoutine, HUnlockRoutine ; $A82A
-    NextRoutine HUnlockRoutine, Pack9 ; $A82B
+    NearRoutine HLockRoutine, HLockRoutine::HUnlockRoutine ; $A82A
+    NextRoutine HLockRoutine::HUnlockRoutine, Pack9 ; $A82B
     NearRoutine Pack9, Pack10 ; $A82C
     NearRoutine Pack10, Pack11 ; $A82D
     NearRoutine Pack11, Pack12 ; $A82E
@@ -102,8 +102,8 @@ PackedTraps:
     NextRoutine FracSin, FracSqrt ; $A849
     NextRoutine FracSqrt, FracMul ; $A84A
     NearRoutine FracMul, FracDiv ; $A84B
-    NextRoutine FracDiv, CompactMem ; $A84C
-    NextRoutine CompactMem, FixDiv ; $A84D
+    NextRoutine FracDiv, MaxBlock::CompactMemRoutine ; $A84C
+    NextRoutine MaxBlock::CompactMemRoutine, FixDiv ; $A84D
     NoRoutine 2
     FarRoutine InitCursorTrap ; $A850
     NearRoutine InitCursorTrap, SetCursorTrap ; $A851
@@ -404,16 +404,16 @@ PackedTraps:
     NextRoutine WaitMouseUp, UpdtDialog ; $A978
     NearRoutine UpdtDialog, CouldDialog ; $A979
     NearRoutine CouldDialog, FreeDialog ; $A97A
-    NextRoutine FreeDialog, InitDialogs ; $A97B
-    NextRoutine InitDialogs, GetNewDialog ; $A97C
-    NearRoutine GetNewDialog, NewDialog ; $A97D
-    NextRoutine NewDialog, SelIText ; $A97E
-    NextRoutine SelIText, IsDialogEvent ; $A97F
-    NearRoutine IsDialogEvent, DialogSelect ; $A980
-    NearRoutine DialogSelect, DrawDialog ; $A981
-    NearRoutine DrawDialog, CloseDialog ; $A982
-    NearRoutine CloseDialog, DisposDialog ; $A983
-    NextRoutine DisposDialog, FindDItem ; $A984
+    NextRoutine FreeDialog, InitDialogsRoutine ; $A97B
+    NextRoutine InitDialogsRoutine, GetNewDialog ; $A97C
+    NearRoutine GetNewDialog, NewDialogRoutine ; $A97D
+    NextRoutine NewDialogRoutine, SelIText ; $A97E
+    NextRoutine SelIText, IsDialogEventRoutine ; $A97F
+    NearRoutine IsDialogEventRoutine, DialogSelectRoutine ; $A980
+    NearRoutine DialogSelectRoutine, DrawDialogRoutine ; $A981
+    NearRoutine DrawDialogRoutine, CloseDialogRoutine ; $A982
+    NearRoutine CloseDialogRoutine, DisposDialogRoutine ; $A983
+    NextRoutine DisposDialogRoutine, FindDItem ; $A984
     NextRoutine FindDItem, AlertRoutine ; $A985
     NextRoutine AlertRoutine, StopAlert ; $A986
     NearRoutine StopAlert, NoteAlert ; $A987
@@ -422,24 +422,24 @@ PackedTraps:
     NearRoutine CouldAlert, FreeAlert ; $A98A
     NearRoutine FreeAlert, ParamText ; $A98B
     NearRoutine ParamText, ErrorSound ; $A98C
-    NearRoutine ErrorSound, GetDItem ; $A98D
-    NearRoutine GetDItem, SetDItem ; $A98E
+    NearRoutine ErrorSound, GetDItemRoutine ; $A98D
+    NearRoutine GetDItemRoutine, SetDItem ; $A98E
     NearRoutine SetDItem, SetIText ; $A98F
     NextRoutine SetIText, GetIText ; $A990
-    NextRoutine GetIText, ModalDialog ; $A991
-    NextRoutine ModalDialog, DetachResourceRoutine ; $A992
+    NextRoutine GetIText, ModalDialogRoutine ; $A991
+    NextRoutine ModalDialogRoutine, DetachResourceRoutine ; $A992
     NearRoutine DetachResourceRoutine, SetResPurge ; $A993
     NearRoutine SetResPurge, CurResFile ; $A994
     NextRoutine CurResFile, InitResourcesRoutine ; $A995
-    NextRoutine InitResourcesRoutine, RsrcZoneInit ; $A996
-    NearRoutine RsrcZoneInit, OpenResFile ; $A997
-    NearRoutine OpenResFile, UseResFile ; $A998
-    NearRoutine UseResFile, UpdateResFile ; $A999
-    NextRoutine UpdateResFile, CloseResFile ; $A99A
-    NextRoutine CloseResFile, SetResLoad ; $A99B
-    NextRoutine SetResLoad, CountResources ; $A99C
-    NearRoutine CountResources, GetIndResource ; $A99D
-    NearRoutine GetIndResource, CountTypes ; $A99E
+    NextRoutine InitResourcesRoutine, RsrcZoneInitRoutine ; $A996
+    NearRoutine RsrcZoneInitRoutine, OpenResFileRoutine ; $A997
+    NearRoutine OpenResFileRoutine, UseResFile ; $A998
+    NearRoutine UseResFile, UpdateResFileRoutine ; $A999
+    NextRoutine UpdateResFileRoutine, CloseResFileRoutine ; $A99A
+    NextRoutine CloseResFileRoutine, SetResLoadRoutine ; $A99B
+    NextRoutine SetResLoadRoutine, CountResourcesRoutine ; $A99C
+    NearRoutine CountResourcesRoutine, GetIndResourceRoutine ; $A99D
+    NearRoutine GetIndResourceRoutine, CountTypes ; $A99E
     NearRoutine CountTypes, GetIndType ; $A99F
     NearRoutine GetIndType, GetResourceRoutine ; $A9A0
     NearRoutine GetResourceRoutine, GetNamedResourceRoutine ; $A9A1
@@ -447,32 +447,32 @@ PackedTraps:
     NearRoutine LoadResourceRoutine, ReleaseResourceRoutine ; $A9A3
     NearRoutine ReleaseResourceRoutine, HomeResFile ; $A9A4
     NextRoutine HomeResFile, SizeRsrc ; $A9A5
-    NextRoutine SizeRsrc, GetResAttrs ; $A9A6
-    NearRoutine GetResAttrs, SetResAttrs ; $A9A7
+    NextRoutine SizeRsrc, GetResAttrsRoutine ; $A9A6
+    NearRoutine GetResAttrsRoutine, SetResAttrs ; $A9A7
     NearRoutine SetResAttrs, GetResInfoRoutine ; $A9A8
     NearRoutine GetResInfoRoutine, SetResInfo ; $A9A9
     NextRoutine SetResInfo, ChangedResource ; $A9AA
     NextRoutine ChangedResource, AddResource ; $A9AB
-    NextRoutine AddResource, TrapA9AC ; $A9AC
-    NextRoutine TrapA9AC, RmveResource ; $A9AD
-    NextRoutine RmveResource, TrapA9AE ; $A9AE
-    NextRoutine TrapA9AE, ResError ; $A9AF
-    NextRoutine ResError, WriteResource ; $A9B0
-    NextRoutine WriteResource, CreateResFile ; $A9B1
-    NextRoutine CreateResFile, SystemEvent ; $A9B2
-    NearRoutine SystemEvent, SystemClick ; $A9B3
-    NearRoutine SystemClick, SystemTask ; $A9B4
-    NearRoutine SystemTask, SystemMenu ; $A9B5
-    NearRoutine SystemMenu, OpenDeskAcc ; $A9B6
-    NearRoutine OpenDeskAcc, CloseDeskAcc ; $A9B7
-    NearRoutine CloseDeskAcc, GetPattern ; $A9B8
-    NearRoutine GetPattern, GetCursor ; $A9B9
+    NextRoutine AddResource, AddReference ; $A9AC
+    NextRoutine AddReference, RmveResource ; $A9AD
+    NextRoutine RmveResource, RemoveReference ; $A9AE
+    NextRoutine RemoveReference, ResError ; $A9AF
+    NextRoutine ResError, WriteResourceRoutine ; $A9B0
+    NextRoutine WriteResourceRoutine, CreateResFile ; $A9B1
+    NextRoutine CreateResFile, SystemEventRoutine ; $A9B2
+    NearRoutine SystemEventRoutine, SystemClick ; $A9B3
+    NearRoutine SystemClick, SystemTaskRoutine ; $A9B4
+    NearRoutine SystemTaskRoutine, SystemMenuRoutine ; $A9B5
+    NearRoutine SystemMenuRoutine, OpenDeskAcc ; $A9B6
+    NearRoutine OpenDeskAcc, CloseDeskAccRoutine ; $A9B7
+    NearRoutine CloseDeskAccRoutine, GetPatternRoutine ; $A9B8
+    NearRoutine GetPatternRoutine, GetCursor ; $A9B9
     NearRoutine GetCursor, GetString ; $A9BA
-    NearRoutine GetString, GetIcon ; $A9BB
-    NearRoutine GetIcon, GetPicture ; $A9BC
+    NearRoutine GetString, GetIconRoutine ; $A9BB
+    NearRoutine GetIconRoutine, GetPicture ; $A9BC
     NearRoutine GetPicture, GetNewWindow ; $A9BD
-    NearRoutine GetNewWindow, GetNewControl ; $A9BE
-    NearRoutine GetNewControl, GetRMenu ; $A9BF
+    NearRoutine GetNewWindow, GetNewControlRoutine ; $A9BE
+    NearRoutine GetNewControlRoutine, GetRMenu ; $A9BF
     NearRoutine GetRMenu, GetNewMBar ; $A9C0
     NextRoutine GetNewMBar, UniqueID ; $A9C1
     NextRoutine UniqueID, SysEdit ; $A9C2
@@ -486,33 +486,33 @@ PackedTraps:
     NextRoutine SysError, DrawIcon ; $A9CA
     FarRoutine TEGetText ; $A9CB
     NearRoutine TEGetText, TEInit ; $A9CC
-    NearRoutine TEInit, TEDispose ; $A9CD
-    NearRoutine TEDispose, TextBox ; $A9CE
-    NearRoutine TextBox, TESetText ; $A9CF
-    NearRoutine TESetText, TECalText ; $A9D0
-    NearRoutine TECalText, TESetSelect ; $A9D1
-    NearRoutine TESetSelect, TENew ; $A9D2
-    NearRoutine TENew, TEUpdate ; $A9D3
-    NearRoutine TEUpdate, TEClick ; $A9D4
-    NextRoutine TEClick, TECopy ; $A9D5
-    NearRoutine TECopy, TECut ; $A9D6
-    NearRoutine TECut, TEDelete ; $A9D7
-    NextRoutine TEDelete, TEActivate ; $A9D8
-    NearRoutine TEActivate, TEDeactivate ; $A9D9
-    NearRoutine TEDeactivate, TEIdle ; $A9DA
-    NearRoutine TEIdle, TEPaste ; $A9DB
-    NearRoutine TEPaste, TEKey ; $A9DC
-    NearRoutine TEKey, TEScroll ; $A9DD
-    NextRoutine TEScroll, TEInsert ; $A9DE
+    NearRoutine TEInit, TEDisposeRoutine ; $A9CD
+    NearRoutine TEDisposeRoutine, TextBoxRoutine ; $A9CE
+    NearRoutine TextBoxRoutine, TESetTextRoutine ; $A9CF
+    NearRoutine TESetTextRoutine, TECalTextRoutine ; $A9D0
+    NearRoutine TECalTextRoutine, TESetSelect ; $A9D1
+    NearRoutine TESetSelect, TENewRoutine ; $A9D2
+    NearRoutine TENewRoutine, TEUpdateRoutine ; $A9D3
+    NearRoutine TEUpdateRoutine, TEClickRoutine ; $A9D4
+    NextRoutine TEClickRoutine, TECopyRoutine ; $A9D5
+    NearRoutine TECopyRoutine, TECut ; $A9D6
+    NearRoutine TECut, TEDeleteRoutine ; $A9D7
+    NextRoutine TEDeleteRoutine, TEActivateRoutine ; $A9D8
+    NearRoutine TEActivateRoutine, TEDeactivateRoutine ; $A9D9
+    NearRoutine TEDeactivateRoutine, TEIdleRoutine ; $A9DA
+    NearRoutine TEIdleRoutine, TEPaste ; $A9DB
+    NearRoutine TEPaste, TEKeyRoutine ; $A9DC
+    NearRoutine TEKeyRoutine, TEScrollRoutine ; $A9DD
+    NextRoutine TEScrollRoutine, TEInsert ; $A9DE
     NearRoutine TEInsert, TESetJust ; $A9DF
     NextRoutine TESetJust, MungerRoutine ; $A9E0
-    NextRoutine MungerRoutine, HandToHand ; $A9E1
-    NearRoutine HandToHand, PtrToXHand ; $A9E2
-    NearRoutine PtrToXHand, PtrToHand ; $A9E3
-    NearRoutine PtrToHand, HandAndHand ; $A9E4
+    NextRoutine MungerRoutine, HandToHandRoutine ; $A9E1
+    NearRoutine HandToHandRoutine, PtrToXHandRoutine ; $A9E2
+    NearRoutine PtrToXHandRoutine, PtrToHandRoutine ; $A9E3
+    NearRoutine PtrToHandRoutine, HandAndHand ; $A9E4
     NextRoutine HandAndHand, InitPack ; $A9E5
-    NearRoutine InitPack, InitAllPacks ; $A9E6
-    NearRoutine InitAllPacks, Pack0 ; $A9E7
+    NearRoutine InitPack, InitAllPacksRoutine ; $A9E6
+    NearRoutine InitAllPacksRoutine, Pack0 ; $A9E7
     NearRoutine Pack0, Pack1 ; $A9E8
     NearRoutine Pack1, Pack2 ; $A9E9
     NearRoutine Pack2, Pack3 ; $A9EA
@@ -520,22 +520,22 @@ PackedTraps:
     NearRoutine FP68K, Elems68K ; $A9EC
     NearRoutine Elems68K, Pack6 ; $A9ED
     NearRoutine Pack6, Pack7 ; $A9EE
-    NextRoutine Pack7, PtrAndHand ; $A9EF
-    NextRoutine PtrAndHand, LoadSeg ; $A9F0
+    NextRoutine Pack7, PtrAndHandRoutine ; $A9EF
+    NextRoutine PtrAndHandRoutine, LoadSeg ; $A9F0
     NearRoutine LoadSeg, UnloadSeg ; $A9F1
-    NearRoutine UnloadSeg, LaunchRoutine ; $A9F2
-    NextRoutine LaunchRoutine, ChainRoutine ; $A9F3
+    NearRoutine UnloadSeg, ChainRoutine::LaunchRoutine ; $A9F2
+    NextRoutine ChainRoutine::LaunchRoutine, ChainRoutine ; $A9F3
     NextRoutine ChainRoutine, ExitToShell ; $A9F4
     NearRoutine ExitToShell, GetAppParms ; $A9F5
     NextRoutine GetAppParms, GetResFileAttrs ; $A9F6
     NearRoutine GetResFileAttrs, SetResFileAttrs ; $A9F7
-    NextRoutine SetResFileAttrs, TrapA9F8 ; $A9F8
-    NextRoutine TrapA9F8, InfoScrap ; $A9F9
+    NextRoutine SetResFileAttrs, CallMethod ; $A9F8
+    NextRoutine CallMethod, InfoScrap ; $A9F9
     NearRoutine InfoScrap, UnlodeScrap ; $A9FA
-    NearRoutine UnlodeScrap, LodeScrap ; $A9FB
-    NearRoutine LodeScrap, ZeroScrap ; $A9FC
-    NearRoutine ZeroScrap, GetScrap ; $A9FD
-    NearRoutine GetScrap, PutScrap ; $A9FE
+    NearRoutine UnlodeScrap, LodeScrapRoutine ; $A9FB
+    NearRoutine LodeScrapRoutine, ZeroScrapRoutine ; $A9FC
+    NearRoutine ZeroScrapRoutine, GetScrapRoutine ; $A9FD
+    NearRoutine GetScrapRoutine, PutScrap ; $A9FE
     NoRoutine 1
 
     ; The Operating System's, from $A000.
@@ -574,18 +574,18 @@ PackedTraps:
     NearRoutine DisposPtrRoutine, SetPtrSizeRoutine ; $A020
     NextRoutine SetPtrSizeRoutine, GetPtrSize ; $A021
     NearRoutine GetPtrSize, NewHandleRoutine ; $A022
-    NearRoutine NewHandleRoutine, DisposHandleRoutine ; $A023
-    NearRoutine DisposHandleRoutine, SetHandleSizeRoutine ; $A024
-    NextRoutine SetHandleSizeRoutine, GetHandleSize ; $A025
-    NearRoutine GetHandleSize, HandleZone ; $A026
+    NearRoutine NewHandleRoutine, NewHandleRoutine::DisposHandleRoutine ; $A023
+    NearRoutine NewHandleRoutine::DisposHandleRoutine, SetHandleSizeRoutine ; $A024
+    NextRoutine SetHandleSizeRoutine, GetHandleSizeRoutine ; $A025
+    NearRoutine GetHandleSizeRoutine, HandleZone ; $A026
     NearRoutine HandleZone, ReallocHandleRoutine ; $A027
     NextRoutine ReallocHandleRoutine, RecoverHandle ; $A028
     NearRoutine RecoverHandle, HLockRoutine ; $A029
-    NearRoutine HLockRoutine, HUnlockRoutine ; $A02A
-    NextRoutine HUnlockRoutine, EmptyHandle ; $A02B
-    NextRoutine EmptyHandle, InitApplZoneRoutine ; $A02C
-    NextRoutine InitApplZoneRoutine, SetApplLimit ; $A02D
-    NextRoutine SetApplLimit, BlockMoveRoutine ; $A02E
+    NearRoutine HLockRoutine, HLockRoutine::HUnlockRoutine ; $A02A
+    NextRoutine HLockRoutine::HUnlockRoutine, EmptyHandleRoutine ; $A02B
+    NextRoutine EmptyHandleRoutine, InitApplZoneRoutine ; $A02C
+    NextRoutine InitApplZoneRoutine, SetGrowZoneRoutine::SetApplLimitRoutine ; $A02D
+    NextRoutine SetGrowZoneRoutine::SetApplLimitRoutine, BlockMoveRoutine ; $A02E
     FarRoutine PostEvent ; $A02F
     NearRoutine PostEvent, OSEventAvail ; $A030
     NearRoutine OSEventAvail, GetOSEvent ; $A031
@@ -594,8 +594,8 @@ PackedTraps:
     NearRoutine VInstall, VRemove ; $A034
     NextRoutine VRemove, PutVolumeOffline ; $A035
     FarRoutine MoreMasters ; $A036
-    NextRoutine MoreMasters, TrapA037 ; $A037
-    NearRoutine TrapA037, WriteParam ; $A038
+    NextRoutine MoreMasters, CopySettings ; $A037
+    NearRoutine CopySettings, WriteParam ; $A038
     NearRoutine WriteParam, ReadDateTime ; $A039
     NearRoutine ReadDateTime, SetDateTime ; $A03A
     NearRoutine SetDateTime, DelayRoutine ; $A03B
@@ -612,16 +612,16 @@ PackedTraps:
     NextRoutine FlushFile, GetTrapAddress ; $A046
     NextRoutine GetTrapAddress, SetTrapAddress ; $A047
     FarRoutine PtrZone ; $A048
-    NextRoutine PtrZone, HPurge ; $A049
-    NearRoutine HPurge, HNoPurge ; $A04A
-    NextRoutine HNoPurge, SetGrowZone ; $A04B
-    NextRoutine SetGrowZone, CompactMem ; $A04C
-    NearRoutine CompactMem, PurgeMemRoutine ; $A04D
+    NextRoutine PtrZone, HLockRoutine::HPurge ; $A049
+    NearRoutine HLockRoutine::HPurge, HLockRoutine::HNoPurge ; $A04A
+    NextRoutine HLockRoutine::HNoPurge, SetGrowZoneRoutine ; $A04B
+    NextRoutine SetGrowZoneRoutine, MaxBlock::CompactMemRoutine ; $A04C
+    NearRoutine MaxBlock::CompactMemRoutine, MaxBlock::PurgeMemRoutine ; $A04D
     FarRoutine AddDrive ; $A04E
     FarRoutine RDrvrInstallRoutine ; $A04F
     NearRoutine RDrvrInstallRoutine, RelStringRoutine ; $A050
-    NextRoutine RelStringRoutine, TrapA051 ; $A051
-    NearRoutine TrapA051, TrapA052 ; $A052
+    NextRoutine RelStringRoutine, ReadMoreSettings ; $A051
+    NearRoutine ReadMoreSettings, ReadMoreSettings::WriteMoreSettings ; $A052
     FarRoutine ClockCommand ; $A053
     FarRoutine UprString ; $A054
     NoRoutine 2
@@ -634,8 +634,8 @@ PackedTraps:
     FarRoutine MaxBlock ; $A061
     NearRoutine MaxBlock, PurgeSpace ; $A062
     NearRoutine PurgeSpace, MaxApplZone ; $A063
-    NextRoutine MaxApplZone, MoveHHi ; $A064
-    NextRoutine MoveHHi, StackSpace ; $A065
+    NextRoutine MaxApplZone, MoveHHiRoutine ; $A064
+    NextRoutine MoveHHiRoutine, StackSpace ; $A065
     NearRoutine StackSpace, NewEmptyHandle ; $A066
     NoRoutine 5
     FarRoutine InitFileSystem ; $A06C
@@ -681,14 +681,14 @@ PackedTraps:
     NextRoutine FindFile::Routine, FindCallFile::Routine ; $A0E4
     NextRoutine FindCallFile::Routine, ShareFileState::Routine ; $A0E5
     NoRoutine 18
-    FarRoutine TrapA0F8 ; $A0F8
-    NextRoutine TrapA0F8, TrapA0F9 ; $A0F9
-    NextRoutine TrapA0F9, TrapA0FA ; $A0FA
-    NextRoutine TrapA0FA, TrapA0FB ; $A0FB
-    NextRoutine TrapA0FB, TrapA0FC ; $A0FC
-    NextRoutine TrapA0FC, TrapA0FD ; $A0FD
-    NextRoutine TrapA0FD, TrapA0FE ; $A0FE
-    NearRoutine TrapA0FE, TrapA0FF ; $A0FF
+    FarRoutine StartProgram ; $A0F8
+    NextRoutine StartProgram, LoadAtOnce::Standard ; $A0F9
+    NextRoutine LoadAtOnce::Standard, UpdateResFileRoutine::CopyNext ; $A0FA
+    NextRoutine UpdateResFileRoutine::CopyNext, OpenResourceMap::Standard ; $A0FB
+    NextRoutine OpenResourceMap::Standard, LoadData::Standard ; $A0FC
+    NextRoutine LoadData::Standard, MeasureLine::Standard ; $A0FD
+    NextRoutine MeasureLine::Standard, FindWord::Standard ; $A0FE
+    NearRoutine FindWord::Standard, FindLineEnd::Standard ; $A0FF
 
     ; The end, and a byte to make the length even.
     .dbyt 0

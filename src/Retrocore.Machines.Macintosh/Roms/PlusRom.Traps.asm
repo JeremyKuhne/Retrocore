@@ -57,14 +57,29 @@ Control = $A004
 ;; Gets something from a driver, by a code.
 Status = $A005
 
+;; Makes an empty file.
+Create = $A008
+
+;; Opens a file's resource fork.
+OpenRF = $A00A
+
 ;; Gets a file's information.
 GetFileInfo = $A00C
+
+;; Changes what the catalog says about a file.
+SetFileInfo = $A00D
 
 ;; Mounts the volume in a drive.
 MountVol = $A00F
 
 ;; Gets a file's length.
 GetEOF = $A011
+
+;; Sets the length of an open file.
+SetEOF = $A012
+
+;; Writes what is left in memory to a volume.
+FlushVol = $A013
 
 ;; Gets the volume that is used when none is named.
 GetVol = $A014
@@ -90,6 +105,9 @@ DisposHandle = $A023
 ;; Changes the size of a handle's block.
 SetHandleSize = $A024
 
+;; Gets the size of a relocatable block.
+GetHandleSize = $A025
+
 ;; Gives a handle a new block, in place of one that was purged.
 ReallocHandle = $A027
 
@@ -99,8 +117,14 @@ HLock = $A029
 ;; Lets a handle's block move again.
 HUnlock = $A02A
 
+;; Purges a relocatable block.
+EmptyHandle = $A02B
+
 ;; Makes the application's heap zone afresh.
 InitApplZone = $A02C
+
+;; Sets how far the application's heap zone may grow.
+SetApplLimit = $A02D
 
 ;; Copies bytes: D0 of them, from (A0) to (A1).
 BlockMove = $A02E
@@ -108,8 +132,17 @@ BlockMove = $A02E
 ;; Puts an event in the event queue.
 PostEvent = $A02F
 
+;; Gets the next event and leaves it in the queue.
+OSEventAvail = $A030
+
 ;; Takes an event from the event queue.
 GetOSEvent = $A031
+
+;; Takes events of some kinds out of the queue.
+FlushEvents = $A032
+
+;; Takes a task out of the vertical blanking's queue.
+VRemove = $A034
 
 ;; Puts a volume offline: its files stay open, but the disk is no longer in a drive to the File Manager.
 Offline = $A035
@@ -129,6 +162,12 @@ InitUtil = $A03F
 ;; Makes room for a block as low as it can be in the heap.
 ResrvMem = $A040
 
+;; Sets a heap zone's grow zone function.
+SetGrowZone = $A04B
+
+;; Moves a heap zone's blocks together.
+CompactMem = $A04C
+
 ;; Discards blocks of the heap that may be read again.
 PurgeMem = $A04D
 
@@ -138,11 +177,26 @@ RDrvrInstall = $A04F
 ;; Compares two strings for their order.
 RelString = $A050
 
+;; Reads some of the clock chip's 256 bytes.
+ReadMoreSettings = $A051
+
+;; Writes some of the clock chip's 256 bytes.
+WriteMoreSettings = $A052
+
+;; Changes a string's letters to capitals.
+UprString = $A054
+
 ;; Sets where the application's heap starts, after the system's.
 SetAppBase = $A057
 
 ;; Calls the hierarchical file system's routines, by a number.
 HFSDispatch = $A060
+
+;; Finds how large a block would be free if all were moved together, without moving any.
+MaxBlock = $A061
+
+;; Moves a relocatable block to the end of its heap zone.
+MoveHHi = $A064
 
 ;; Sets up the File Manager: <InitFileSystem>.
 InitFileSystem = $A06C
@@ -156,14 +210,26 @@ NewPtr = $A11E
 ;; Makes a block that may move, of D0 bytes, and gives its handle in A0.
 NewHandle = $A122
 
+;; Finds the heap zone of a relocatable block.
+HandleZone = $A126
+
+;; Finds a relocatable block's handle by its address.
+RecoverHandle = $A128
+
 ;; Gets the address of a trap's routine.
 GetTrapAddress = $A146
+
+;; Makes a handle that has no block yet.
+NewEmptyHandle = $A166
 
 ;; Gets a volume's information, with what the hierarchical file system adds.
 HGetVInfo = $A207
 
 ;; Makes a directory a working directory: <HFSDispatch> with 1 in D0.
 OpenWD = $A260
+
+;; Says whether text scrolls when the mouse is dragged out of it.
+TEAutoView = $A813
 
 ;; Calls the SCSI Manager's routines, by a number on the stack: a <ScsiCall>.
 SCSIDispatch = $A815
@@ -179,6 +245,12 @@ HideCursor = $A852
 
 ;; Shows the cursor again.
 ShowCursor = $A853
+
+;; Hides the cursor until the mouse moves.
+ObscureCursor = $A856
+
+;; Gets a random number.
+Random = $A861
 
 ;; Multiplies two longs.
 LongMul = $A867
@@ -198,14 +270,38 @@ InitGraf = $A86E
 ;; Opens a drawing port for the whole screen.
 OpenPort = $A86F
 
+;; Changes a point from the screen's coordinates to the port's.
+GlobalToLocal = $A871
+
 ;; Makes a drawing port the current one.
 SetPort = $A873
+
+;; Gets the drawing port in use.
+GetPort = $A874
+
+;; Changes the size of the port's rectangle.
+PortSize = $A876
 
 ;; Moves the drawing port's rectangle to a point of its bits.
 MovePortTo = $A877
 
+;; Sets the port's clipping region from another region.
+SetClip = $A879
+
+;; Copies the port's clipping region.
+GetClip = $A87A
+
+;; Makes the port's clipping region a rectangle.
+ClipRect = $A87B
+
 ;; Closes a drawing port.
 ClosePort = $A87D
+
+;; Adds a point to another.
+AddPt = $A87E
+
+;; Subtracts a point from another.
+SubPt = $A87F
 
 ;; Draws a character.
 DrawChar = $A883
@@ -216,8 +312,26 @@ DrawString = $A884
 ;; Draws characters.
 DrawText = $A885
 
+;; Finds the width of some text.
+TextWidth = $A886
+
+;; Sets the port's font.
+TextFont = $A887
+
+;; Sets the port's text style.
+TextFace = $A888
+
+;; Gets the measures of the port's font.
+GetFontInfo = $A88B
+
+;; Finds a string's width.
+StringWidth = $A88C
+
 ;; Gets a character's width.
 CharWidth = $A88D
+
+;; Draws a line to a point.
+LineTo = $A891
 
 ;; Moves the pen to a point.
 MoveTo = $A893
@@ -225,11 +339,29 @@ MoveTo = $A893
 ;; Moves the pen by a distance.
 Move = $A894
 
+;; Hides the port's pen.
+HidePen = $A896
+
+;; Shows the port's pen.
+ShowPen = $A897
+
+;; Copies the port's pen.
+GetPenState = $A898
+
+;; Sets the port's pen from a copy.
+SetPenState = $A899
+
 ;; Gets the pen's place.
 GetPen = $A89A
 
 ;; Sets the pen's size.
 PenSize = $A89B
+
+;; Sets how the pen changes the image.
+PenMode = $A89C
+
+;; Sets the pen's pattern.
+PenPat = $A89D
 
 ;; Sets the pen to one black pixel.
 PenNormal = $A89E
@@ -243,17 +375,32 @@ PaintRect = $A8A2
 ;; Fills a rectangle with the background.
 EraseRect = $A8A3
 
+;; Inverts a rectangle.
+InverRect = $A8A4
+
+;; Fills a rectangle with a pattern.
+FillRect = $A8A5
+
 ;; Moves a rectangle.
 OffsetRect = $A8A8
 
 ;; Makes a rectangle smaller on every side, or larger.
 InsetRect = $A8A9
 
+;; Finds what two rectangles have in common.
+SectRect = $A8AA
+
 ;; Tells whether a point is in a rectangle.
 PtInRect = $A8AD
 
+;; Finds whether a rectangle is empty.
+EmptyRect = $A8AE
+
 ;; Draws the outline of a rectangle with round corners.
 FrameRoundRect = $A8B0
+
+;; Erases a rectangle with round corners.
+EraseRoundRect = $A8B2
 
 ;; Inverts a rectangle with round corners.
 InverRoundRect = $A8B3
@@ -261,8 +408,77 @@ InverRoundRect = $A8B3
 ;; Fills a rectangle with round corners.
 FillRoundRect = $A8B4
 
+;; Paints a region.
+PaintRgn = $A8D3
+
+;; Erases a region.
+EraseRgn = $A8D4
+
+;; Makes an empty region.
+NewRgn = $A8D8
+
+;; Frees a region.
+DisposRgn = $A8D9
+
+;; Starts collecting lines for a region.
+OpenRgn = $A8DA
+
+;; Makes a region from the lines that were collected.
+CloseRgn = $A8DB
+
+;; Copies a region into another.
+CopyRgn = $A8DC
+
+;; Makes a region empty.
+SetEmptyRgn = $A8DD
+
+;; Makes a region a rectangle, given by its edges.
+SetRecRgn = $A8DE
+
+;; Makes a region a rectangle.
+RectRgn = $A8DF
+
+;; Moves a region.
+OfsetRgn = $A8E0
+
+;; Shrinks or grows a region.
+InsetRgn = $A8E1
+
+;; Finds whether a region is empty.
+EmptyRgn = $A8E2
+
+;; Finds whether two regions are equal.
+EqualRgn = $A8E3
+
+;; Finds what two regions have in common.
+SectRgn = $A8E4
+
+;; Joins two regions.
+UnionRgn = $A8E5
+
+;; Takes a region out of another.
+DiffRgn = $A8E6
+
+;; Finds what is in just one of two regions.
+XorRgn = $A8E7
+
+;; Finds whether a point is in a region.
+PtInRgn = $A8E8
+
+;; Finds whether a rectangle touches a region.
+RectInRgn = $A8E9
+
 ;; Copies an image.
 CopyBits = $A8EC
+
+;; Scrolls what is in a rectangle.
+ScrollRect = $A8EF
+
+;; Frees a picture.
+KillPicture = $A8F5
+
+;; Draws a picture.
+DrawPicture = $A8F6
 
 ;; Sets up the Font Manager.
 InitFonts = $A8FE
@@ -270,20 +486,236 @@ InitFonts = $A8FE
 ;; Gets the font for a text.
 FMSwapFont = $A901
 
+;; Drags a region's gray outline with the mouse.
+DragGrayRgn = $A905
+
+;; Makes a relocatable block with a copy of a string.
+NewString = $A906
+
+;; Puts another string in such a block.
+SetString = $A907
+
+;; Shows or hides a window without changing the order.
+ShowHide = $A908
+
+;; Finds the part of a window that can be seen.
+CalcVis = $A909
+
+;; Finds the visible parts of the windows from one on that a region touches.
+CalcVBehind = $A90A
+
+;; Clips the Window Manager's port to what no window in front covers.
+ClipAbove = $A90B
+
+;; Draws the part of a window that a region has uncovered.
+PaintOne = $A90C
+
+;; Draws the parts of windows from one on that a region has uncovered.
+PaintBehind = $A90D
+
+;; Keeps a window's regions before it changes.
+SaveOld = $A90E
+
+;; Draws what a window's change has covered and uncovered.
+DrawNew = $A90F
+
+;; Finds a window that has to be drawn again.
+CheckUpdate = $A911
+
+;; Makes a window.
+NewWindow = $A913
+
+;; Shows a window.
+ShowWindow = $A915
+
+;; Moves a window.
+MoveWindow = $A91B
+
+;; Draws a window as the active one or not.
+HiliteWindow = $A91C
+
+;; Follows the mouse in a window's close box.
+TrackGoAway = $A91E
+
+;; Makes a window the active one.
+SelectWindow = $A91F
+
+;; Starts drawing the part of a window that has to be drawn again.
+BeginUpdate = $A922
+
+;; Ends such drawing.
+EndUpdate = $A923
+
+;; Finds the first window that can be seen.
+FrontWindow = $A924
+
+;; Drags a window with the mouse.
+DragWindow = $A925
+
+;; Drags a region's outline with the mouse, in the pattern of <DragPattern>.
+DragTheRgn = $A926
+
+;; Has a region of the port's window drawn again.
+InvalRgn = $A927
+
+;; Has a rectangle of the port's window drawn again.
+InvalRect = $A928
+
+;; Says that a rectangle of the port's window needs no drawing.
+ValidRect = $A92A
+
+;; Finds which part of which window a point is in.
+FindWindow = $A92C
+
+;; Closes a window whose record isn't the heap's.
+CloseWindow = $A92D
+
+;; Takes all menus out of the menu bar.
+ClearMenuBar = $A934
+
+;; Puts a menu in the menu bar.
+InsertMenu = $A935
+
+;; Draws the menu bar.
+DrawMenuBar = $A937
+
+;; Inverts a menu's title.
+HiliteMenu = $A938
+
+;; Copies the list of menus.
+GetMenuBar = $A93B
+
+;; Sets the list of menus from a copy.
+SetMenuBar = $A93C
+
+;; Finds a menu's width and height.
+CalcMenuSize = $A948
+
 ;; Draws an icon in a rectangle.
 PlotIcon = $A94B
 
 ;; Inverts the menu bar, or a menu's title.
 FlashMenuBar = $A94C
 
+;; Finds the point in a rectangle that is nearest to another.
+PinRect = $A94E
+
+;; Counts a menu's items.
+CountMItems = $A950
+
+;; Draws a window's controls in a region.
+UpdtControl = $A953
+
+;; Makes a control.
+NewControl = $A954
+
+;; Takes a control away.
+DisposControl = $A955
+
+;; Takes all of a window's controls away.
+KillControls = $A956
+
+;; Shows a control.
+ShowControl = $A957
+
+;; Hides a control.
+HideControl = $A958
+
+;; Moves a control.
+MoveControl = $A959
+
+;; Draws a control's part as pressed, or the control as inactive.
+HiliteControl = $A95D
+
+;; Sets a control's title.
+SetCTitle = $A95F
+
+;; Finds which part of a control a point is in.
+TestControl = $A966
+
+;; Follows the mouse in a control.
+TrackControl = $A968
+
+;; Draws a window's controls.
+DrawControls = $A969
+
+;; Finds which control of a window a point is in.
+FindControl = $A96C
+
 ;; Gets the next event.
 GetNextEvent = $A970
+
+;; Gets the next event without taking it.
+EventAvail = $A971
+
+;; Gets the mouse's position in the port.
+GetMouse = $A972
+
+;; Finds whether the mouse's button is still down since it was pressed.
+StillDown = $A973
+
+;; Finds whether the mouse's button is down.
+Button = $A974
+
+;; Gets the ticks since the system started.
+TickCount = $A975
+
+;; Gets which keys are down.
+GetKeys = $A976
+
+;; Does as <StillDown>, and takes the event of the button's release.
+WaitMouseUp = $A977
+
+;; Makes a dialog.
+NewDialog = $A97D
+
+;; Finds whether an event is for a dialog.
+IsDialogEvent = $A97F
+
+;; Handles a dialog's event.
+DialogSelect = $A980
+
+;; Draws a dialog.
+DrawDialog = $A981
+
+;; Closes a dialog whose record isn't the heap's.
+CloseDialog = $A982
+
+;; Closes a dialog and frees its record.
+DisposDialog = $A983
+
+;; Gets a dialog's item.
+GetDItem = $A98D
+
+;; Handles events until one of a dialog's items is chosen.
+ModalDialog = $A991
 
 ;; Has the Resource Manager forget a resource, which stays in memory.
 DetachResource = $A992
 
 ;; Opens the System file's resources.
 InitResources = $A995
+
+;; Closes all resource files but the system's.
+RsrcZoneInit = $A996
+
+;; Opens a resource file.
+OpenResFile = $A997
+
+;; Writes a resource file's changes.
+UpdateResFile = $A999
+
+;; Closes a resource file.
+CloseResFile = $A99A
+
+;; Says whether getting a resource loads it.
+SetResLoad = $A99B
+
+;; Counts the resources of a type.
+CountResources = $A99C
+
+;; Gets a resource of a type by its place.
+GetIndResource = $A99D
 
 ;; Gets a resource, by its type and number.
 GetResource = $A9A0
@@ -297,8 +729,35 @@ LoadResource = $A9A2
 ;; Gives back a resource's memory.
 ReleaseResource = $A9A3
 
+;; Gets a resource's attributes.
+GetResAttrs = $A9A6
+
 ;; Gets a resource's number, type and name.
 GetResInfo = $A9A8
+
+;; Writes a resource to its file.
+WriteResource = $A9B0
+
+;; Gives an event to a desk accessory if it is for one.
+SystemEvent = $A9B2
+
+;; Gives the desk accessories time.
+SystemTask = $A9B4
+
+;; Gives a choice from a desk accessory's menu to it.
+SystemMenu = $A9B5
+
+;; Closes a desk accessory.
+CloseDeskAcc = $A9B7
+
+;; Gets a pattern from a resource.
+GetPattern = $A9B8
+
+;; Gets an icon from a resource.
+GetIcon = $A9BB
+
+;; Makes a control from a resource.
+GetNewControl = $A9BE
 
 ;; Beeps.
 SysBeep = $A9C8
@@ -306,8 +765,80 @@ SysBeep = $A9C8
 ;; Shows a system error.
 SysError = $A9C9
 
+;; Frees an edit record and its text.
+TEDispose = $A9CD
+
+;; Draws text in a rectangle.
+TextBox = $A9CE
+
+;; Sets an edit record's text.
+TESetText = $A9CF
+
+;; Finds where a text's lines start.
+TECalText = $A9D0
+
+;; Makes an edit record.
+TENew = $A9D2
+
+;; Draws a text's lines in a rectangle.
+TEUpdate = $A9D3
+
+;; Follows the mouse and selects text.
+TEClick = $A9D4
+
+;; Copies the selected text to the scrap.
+TECopy = $A9D5
+
+;; Removes the selected text.
+TEDelete = $A9D7
+
+;; Shows a text's selection.
+TEActivate = $A9D8
+
+;; Hides a text's selection.
+TEDeactivate = $A9D9
+
+;; Blinks the caret.
+TEIdle = $A9DA
+
+;; Types a character in a text.
+TEKey = $A9DC
+
+;; Scrolls a text.
+TEScroll = $A9DD
+
+;; Finds, replaces, inserts or removes bytes in a relocatable block.
+Munger = $A9E0
+
+;; Copies a relocatable block to a new one.
+HandToHand = $A9E1
+
+;; Copies bytes into a relocatable block, which takes their size.
+PtrToXHand = $A9E2
+
+;; Copies bytes to a new relocatable block.
+PtrToHand = $A9E3
+
+;; Finds all the packages, but doesn't load them.
+InitAllPacks = $A9E6
+
+;; Adds bytes to the end of a relocatable block.
+PtrAndHand = $A9EF
+
+;; Loads a segment and jumps to one of its routines.
+LoadSeg = $A9F0
+
 ;; Starts a program.
 Launch = $A9F2
+
+;; Reads the desk scrap into memory.
+LodeScrap = $A9FB
+
+;; Empties the desk scrap.
+ZeroScrap = $A9FC
+
+;; Gets data of a type from the desk scrap.
+GetScrap = $A9FD
 
 ;; Enters the debugger.
 Debugger = $A9FF

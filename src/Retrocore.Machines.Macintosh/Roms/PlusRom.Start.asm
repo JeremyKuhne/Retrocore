@@ -199,7 +199,8 @@ RomHeader:
     ; Where the ROM's resources are, from its start.
     Long $0176F8
 
-    ; An entry of the File Manager's.
+;; The entry of <EjectDrive> for the Toolbox.
+EjectEntry:
     jmp [EjectDrive,pc]
     .res 8
 

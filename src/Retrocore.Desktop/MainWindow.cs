@@ -233,14 +233,15 @@ internal sealed class MainWindow : Window
         AddHandler(KeyDownEvent, OnZoomKey, RoutingStrategies.Tunnel);
         AddHandler(PointerWheelChangedEvent, OnZoomWheel, RoutingStrategies.Tunnel);
 
-        // A disk, tape, cartridge, program or machine file dropped anywhere on the window opens.
+        // A disk, tape, cartridge, program or machine file dropped anywhere on the window opens. A machine running, or
+        // off with the library not showing over it, may be meant to take it in a drive, so that is asked.
         DragDrop.SetAllowDrop(this, value: true);
         AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = DroppedFile(e.DataTransfer) is null ? DragDropEffects.None : DragDropEffects.Copy);
         AddHandler(DragDrop.DropEvent, (_, e) =>
         {
             if (DroppedFile(e.DataTransfer) is not { } dropped) { return; }
             Activate();
-            _ = _machinePane.OpenFile(dropped);
+            _ = _machinePane.OpenFile(dropped, ask: _session.Running || !(_pane.IsVisible && _view == PaneView.Library));
         });
 
         // Typing to the machine takes over from a load command being typed; its joystick's keys do not.

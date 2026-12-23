@@ -1801,7 +1801,7 @@ internal sealed partial class MachinePane : ScrollViewer
             && Path.IsPathFullyQualified(medium.Label)
             && ImageEdits.IsSame(medium.Label, path));
 
-    // Inserts a file chosen in the picker into the machine the picker began on. Act sends a cartridge's generation, so
+    // Inserts a file chosen in the picker into the machine the picker began on. A cartridge's generation is sent, so
     // the host refuses one whose mount changed meanwhile.
     private async Task Insert(DeviceState device)
     {
@@ -1813,31 +1813,38 @@ internal sealed partial class MachinePane : ScrollViewer
             FileTypeFilter = Filters($"{device.Info.Name} images", InsertFormats(device)),
         });
 
-        if (files.Count != 0 && files[0].TryGetLocalPath() is { } path)
+        if (files.Count != 0 && files[0].TryGetLocalPath() is { } path) { await InsertFile(host, device, path); }
+    }
+
+    // Inserts a file into a drive of the machine it was chosen for, and gets whether it went in.
+    private async Task<bool> InsertFile(MachineHost host, DeviceState device, string path)
+    {
+        // Asked again after each question, as another file dropped meanwhile can start another machine.
+        bool Still()
         {
-            if (!await SavedForMachine(path)) { return; }
-            if (!ReferenceEquals(host, _session.Host))
-            {
-                _window.Notify("Retrocore: the machine changed while the file was chosen, so nothing was inserted.", "warning");
-                return;
-            }
-
-            JsonObject args = new() { ["path"] = path };
-            if (device.Kind == DeviceKind.Cartridge)
-            {
-                try
-                {
-                    args["sha256"] = MediaActions.CartridgeImage(path).Hash;
-                }
-                catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
-                {
-                    _window.Notify($"Retrocore: {exception.Message}", "error");
-                    return;
-                }
-            }
-
-            Act(device, "insert", args);
+            if (ReferenceEquals(host, _session.Host)) { return true; }
+            _window.Notify("Retrocore: the machine changed while the file was chosen, so nothing was inserted.", "warning");
+            return false;
         }
+
+        if (!await SavedForMachine(path) || !Still()) { return false; }
+        JsonObject args = new() { ["path"] = path };
+        if (device.Kind == DeviceKind.Cartridge)
+        {
+            try
+            {
+                args["sha256"] = MediaActions.CartridgeImage(path).Hash;
+            }
+            catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
+            {
+                _window.Notify($"Retrocore: {exception.Message}", "error");
+                return false;
+            }
+
+            if (device.Generation is { } generation) { args["generation"] = generation; }
+        }
+
+        return await Send(answer => _session.Device(device.Id, "insert", answer), args, Still);
     }
 
     // A blank medium of a kind the drive makes, written to a new image and inserted. The machine is checked as it acts

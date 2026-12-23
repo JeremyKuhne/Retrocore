@@ -10,7 +10,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Desktop;
 
 // Open a Disk or Game: a file on its own, chosen or dropped on the window, starts in the machine it is for, with the
-// command that loads it typed.
+// command that loads it typed; or, when a machine that may be meant to take it is there, goes in one of its drives.
 internal sealed partial class MachinePane
 {
     // The load command being typed into a machine, until it is done, the person types or the machine is replaced.
@@ -40,7 +40,7 @@ internal sealed partial class MachinePane
             return;
         }
 
-        await OpenFile(local);
+        await OpenFile(local, ask: _session.Running);
     }
 
     /// <summary>
@@ -48,8 +48,12 @@ internal sealed partial class MachinePane
     ///  likely for, which is asked when it could as well be another's.
     /// </summary>
     /// <param name="path">The file.</param>
+    /// <param name="ask">
+    ///  Whether to ask first what to do with it: put it in a drive of the machine on show, or start a machine with it
+    ///  in that one's place.
+    /// </param>
     /// <returns>A task that completes once it is done or refused.</returns>
-    internal async Task OpenFile(string path)
+    internal async Task OpenFile(string path, bool ask)
     {
         if (path.EndsWith(MachineFile.Extension, StringComparison.OrdinalIgnoreCase))
         {
@@ -69,16 +73,11 @@ internal sealed partial class MachinePane
             return;
         }
 
-        if (StartFile.Refusal(path) is { } refusal)
-        {
-            _window.Notify(refusal);
-            return;
-        }
-
+        string? refusal = StartFile.Refusal(path);
         StartFileChoice? choice = null;
         try
         {
-            choice = StartFile.Best(path);
+            choice = refusal is null ? StartFile.Best(path) : null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -86,8 +85,85 @@ internal sealed partial class MachinePane
             return;
         }
 
+        // A drive can take a file that no machine starts with, such as a Macintosh's .hda.
+        IReadOnlyList<QuickPickItem<OpenChoice>> items = ask ? OpenItems(_session.Host, choice, path) : [];
+        if (refusal is not null && items.Count == 0)
+        {
+            _window.Notify(refusal);
+            return;
+        }
+
+        if (items.Count > 0)
+        {
+            MachineHost host = _session.Host;
+            string now = _session.Running ? $"{host.Name} is running" : $"{host.Name} is here, off";
+            if ((await _window.Pick(items, $"Open {Path.GetFileName(path)}", $"{now}. Select what to do with the file"))?.Value is not { } what)
+            {
+                return;
+            }
+
+            if (what.Drive is { } drive)
+            {
+                if (await InsertFile(host, drive, path))
+                {
+                    _window.Notify($"{Path.GetFileName(path)} is in {drive.Info.Name} of {host.Name}.", "info");
+                }
+
+                return;
+            }
+
+            choice = what.Start;
+        }
+
         choice ??= await PickMachine(path);
         if (choice is not null) { await OpenIn(choice, path); }
+    }
+
+    /// <summary>
+    ///  Gets what can be done with a file while a machine is on show: its drives that take the file, first, as that
+    ///  loses nothing, then the machine the file is most likely for, then another.
+    /// </summary>
+    /// <param name="host">The machine on show.</param>
+    /// <param name="best">The machine the file is most likely for, or null when it could as well be another's.</param>
+    /// <param name="path">The file.</param>
+    /// <returns>The items; none when no drive takes it and no machine is the likeliest.</returns>
+    internal static IReadOnlyList<QuickPickItem<OpenChoice>> OpenItems(MachineHost host, StartFileChoice? best, string path)
+    {
+        string format = Path.GetExtension(path).TrimStart('.');
+        List<QuickPickItem<OpenChoice>> items =
+        [
+            .. host.DeviceStates()
+                .Where(drive => drive.Can(MediaOperations.Insert) && InsertFormats(drive).Contains(format, StringComparer.OrdinalIgnoreCase))
+                .Select(drive => new QuickPickItem<OpenChoice>
+                {
+                    Label = $"Insert in {drive.Info.Name}",
+                    Description = drive.Media is { } medium ? $"replaces {Path.GetFileName(medium.Label)}" : "empty",
+                    Detail = drive.Kind == DeviceKind.Cartridge ? null : $"Stays in {host.Name}; nothing is started or reset",
+                    Value = new(drive, Start: null),
+                })
+        ];
+
+        if (best is not null)
+        {
+            items.Add(new()
+            {
+                Label = $"Start {best.Machine.Label} with It",
+                Detail = $"Takes the place of {host.Name}",
+                Value = new(Drive: null, best),
+            });
+        }
+
+        if (items.Count != 0 && StartFile.Choices(path).Count > (best is null ? 0 : 1))
+        {
+            items.Add(new()
+            {
+                Label = best is null ? "Start a Machine with It..." : "Start Another Machine with It...",
+                Detail = $"Takes the place of {host.Name}",
+                Value = new(Drive: null, Start: null),
+            });
+        }
+
+        return items;
     }
 
     // Asks which of the machines that take a file it is for.

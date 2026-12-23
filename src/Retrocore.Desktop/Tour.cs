@@ -158,11 +158,17 @@ internal static class Tour
             ("11g-open", () =>
             {
                 File.WriteAllBytes(game, CrashDisk());
-                _ = window.Pane.OpenFile(game);
+                _ = window.Pane.OpenFile(game, ask: session.Running);
+            }),
+            ("11g2-asked", () =>
+            {
+                Expect(session.Running && session.Host.KeyMapName != "c64", "a running machine is asked about before another takes its place");
+                window.CloseOverlays();
+                _ = window.Pane.OpenFile(game, ask: false);
             }),
             ("11h-opened", () =>
             {
-                Expect(session.Host.KeyMapName == "c64" && session.Running, "a .d64 opens in a running Commodore 64");
+                Expect(session.Host.KeyMapName == "c64" && session.Running, "a .d64 opens in a Commodore 64, running");
                 Expect(window.Screen.JoystickPort == 2, "the arrow keys are its joystick");
                 session.Host.Speed = 0;
                 Until(() => window.CrashText is not null, "the disk's program loads, runs and crashes");

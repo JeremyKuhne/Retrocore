@@ -323,6 +323,9 @@ and the contents do not say, as for a `.rom`. The notification says which machin
 Machine...**. On a 64, 128, VIC-20 or PET it types the load command at `READY.` and then `RUN` when `READY.` comes back
 (`LoadTyping`), and stops when the person types or the program starts itself. On the 64, Atari and TI the arrow keys and
 Ctrl become the joystick, as the status bar's **Joystick** makes them. An Atari's disk or program starts without BASIC.
+While a machine runs, and for a file dropped on one that is off with the library not showing, it asks first: **Insert
+in** each drive of that machine that takes the file, or start a machine with it in that one's place. A disk or tape
+inserted starts and resets nothing.
 
 **A machine whose processor stopped** says so over its picture: what happened, that the real machine would stop too, and
 **Reset**; one with a video standard also offers to restart as PAL or NTSC, and loads what Open a Disk or Game opened

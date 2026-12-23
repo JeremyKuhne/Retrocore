@@ -40,7 +40,7 @@ internal sealed partial class MachinePane
         FlatButton game = FlatButton.Text(
             "Open a Disk or Game",
             primary: true,
-            "Start a disk, tape, cartridge or program in the machine it is for. You can also drop the file on the window.");
+            "Start a disk, tape, cartridge or program in the machine it is for, or insert it in the one running. You can also drop the file on the window.");
 
         FlatButton create = FlatButton.Text("New Machine", primary: false, "Create a new machine");
         FlatButton open = FlatButton.Text("Open Machine File", primary: false, $"Open a machine file ({MachineFile.Extension})");

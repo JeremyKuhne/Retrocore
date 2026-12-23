@@ -266,6 +266,56 @@ public sealed class DesktopOpenFileTests
         string Text(MachineHost host) => host.Hardware().First(each => each.Id == row).Value;
     }
 
+    /// <summary>
+    ///  A disk opened while a machine that takes it is on show can go in each of its drives, or start a machine; one it
+    ///  does not take can only start a machine.
+    /// </summary>
+    [TestMethod]
+    public void AFileOpenedWithAMachineOnShowIsAskedAbout()
+    {
+        string apple = Write("disk.dsk", new byte[35 * 16 * 256]);
+        string commodore = Write("disk.d64", new byte[174_848]);
+        CatalogMachine machine = MachineCatalog.ById("apple2-iie-enhanced") ?? throw new AssertFailedException("No IIe.");
+        using MachineHost host = new(MachineCatalog.Configuration(machine, StartKind.Disk, apple), saved: null);
+
+        IReadOnlyList<QuickPickItem<OpenChoice>> items = MachinePane.OpenItems(host, StartFile.Best(apple), apple);
+        QuickPickItem<OpenChoice>[] drives = [.. items.TakeWhile(item => item.Value?.Drive is not null)];
+        drives.Should().HaveCount(2);
+        drives[0].Description.Should().Be("replaces disk.dsk");
+        drives[1].Description.Should().Be("empty");
+        items.Skip(2).Select(item => item.Value).Should().Equal(
+            new OpenChoice(Drive: null, StartFile.Best(apple)),
+            new OpenChoice(Drive: null, Start: null));
+
+        items = MachinePane.OpenItems(host, StartFile.Best(commodore), commodore);
+        items.Where(item => item.Value?.Drive is not null).Should().BeEmpty();
+        items[0].Label.Should().StartWith("Start Commodore 64");
+
+        // A Macintosh's hard disk takes a format no machine starts with.
+        CatalogMachine mac = MachineCatalog.ById("macplus") ?? throw new AssertFailedException("No Macintosh.");
+        string hard = Write("hard.hda", new byte[512]);
+        StartFile.Refusal(hard).Should().NotBeNull();
+        MachinePane.OpenItems(host, best: null, hard).Should().BeEmpty();
+        JsonObject withDisk = MachineCatalog.Configuration(mac);
+        string roms = MacDebugTargetTests.RomFolder();
+        try
+        {
+            withDisk["romDirectory"] = roms;
+            withDisk["hardDisks"] = new JsonArray(hard);
+            using MachineHost macHost = new(withDisk, saved: null);
+            MachinePane.OpenItems(macHost, best: null, hard).Should().NotBeEmpty()
+                .And.OnlyContain(item => item.Label.StartsWith("Insert in"));
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
+
+        string either = Write("either.rom", new byte[8192]);
+        StartFile.Best(either).Should().BeNull();
+        MachinePane.OpenItems(host, best: null, either).Should().BeEmpty("there is only a machine to choose");
+    }
+
     private static string Write(string name, byte[] bytes)
     {
         string folder = Path.Join(s_root, Guid.NewGuid().ToString("N"));

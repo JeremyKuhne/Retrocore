@@ -76,7 +76,7 @@ internal sealed class DesktopApp(
             }
             else if (media is not null) { window.Opened += (_, _) => window.ShowMedia().OpenPath(media); }
 
-            if (game is not null) { window.Opened += (_, _) => _ = window.Pane.OpenFile(game); }
+            if (game is not null) { window.Opened += (_, _) => _ = window.Pane.OpenFile(game, ask: false); }
             if (smokeSeconds is { } seconds) { SmokeRun.Start(window, session, seconds, desktop); }
             if (tour is { } walk) { Tour.Start(window, session, walk.Folder, walk.Disk, desktop); }
         }

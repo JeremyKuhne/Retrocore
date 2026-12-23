@@ -36,7 +36,7 @@ internal sealed partial class AltoDebugTarget
         AltoMachine machine = new(diskModel: DiskModel(args));
         if (disks.Length > machine.Disk.Drives.Length)
         {
-            throw new ArgumentException("The Alto has two disk drives: disks takes at most two images.");
+            throw new ArgumentException("The Alto holds two disk packs: disks takes at most two images.");
         }
 
         AltoDebugTarget target = new(machine);

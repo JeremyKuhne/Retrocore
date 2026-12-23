@@ -234,7 +234,9 @@ public class AltoDisplayTests
     /// <summary>
     ///  Creates a machine whose emulator is about to run <c>JMP .</c> at 1000B, PC in R6, from ROM0's main loop.
     /// </summary>
-    /// <param name="diskModel">The disk drives' model, or <see langword="null"/> for two Model 31s.</param>
+    /// <param name="diskModel">
+    ///  The disk drives' model, or <see langword="null"/> for the packs', Model 31s until one goes in.
+    /// </param>
     /// <returns>The machine, not yet stepped.</returns>
     internal static AltoMachine StartIdle(DiabloModel? diskModel = null)
     {

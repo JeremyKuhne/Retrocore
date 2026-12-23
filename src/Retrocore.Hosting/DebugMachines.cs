@@ -145,7 +145,7 @@ internal static class DebugMachines
     internal const string Adam = "adam";
 
     /// <summary>
-    ///  The Xerox Alto II, with its two Diablo disk drives.
+    ///  The Xerox Alto II, with its Diablo disk drives.
     /// </summary>
     internal const string Alto = "alto";
 

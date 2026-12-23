@@ -61,7 +61,9 @@ namespace Retrocore.Machines.Alto;
 ///  <para>
 ///   <b>Seeks</b> (sheet 13). STROBE, with KCOM's SENDADR 1, sends KDATA[4-12] as the cylinder and KDATA[15] as
 ///   restore to the selected drive; the strobe stays on (STROBON) until the drive acknowledges, at least 22.5 µs
-///   (the Diablo manual's Address Acknowledge), taken here as 133 cycles.
+///   on the Model 31 (the Address Acknowledge of Diablo's <i>Series 30</i> manual), taken here as 133 cycles. The
+///   Model 44 acknowledges 500 ns after the strobe (its <i>Series 40</i> manual, section 4.2), but the strobe stays on
+///   133 cycles for it too.
 ///  </para>
 ///  <para>
 ///   Two readings of the schematics, the checksum flip-flop's polarity and WDINIT's reach over all the F2s, follow

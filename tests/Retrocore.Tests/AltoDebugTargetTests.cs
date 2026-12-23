@@ -173,7 +173,7 @@ public class AltoDebugTargetTests
     {
         DebugMachines.Require("alto").Should().Be(DebugMachines.Alto);
         Action three = () => AltoDebugTarget.Launch(new() { ["disks"] = new JsonArray("a.dsk", "b.dsk", "c.dsk") });
-        three.Should().Throw<ArgumentException>().WithMessage("*two disk drives*");
+        three.Should().Throw<ArgumentException>().WithMessage("*two disk packs*");
 
         string small = Path.Join(Path.GetTempPath(), $"alto-{Guid.NewGuid():N}.dsk");
         File.WriteAllBytes(small, new byte[100]);

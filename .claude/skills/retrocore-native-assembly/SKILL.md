@@ -119,7 +119,8 @@ For a disassembly, an old-style SDK source, or anything maintained by hand that 
 
 The sources in `src/Retrocore.Machines.Apple2/Roms`, `src/Retrocore.Machines.Apple1/Roms`,
 `src/Retrocore.Machines.Trs80/Roms`, `src/Retrocore.Machines.Kaypro/Roms` (MBASIC.COM's too),
-`src/Retrocore.Machines.Trs80Model100/Roms`, and `src/Retrocore.Machines.Commodore/Roms` must assemble
+`src/Retrocore.Machines.Trs80Model100/Roms`, `src/Retrocore.Machines.Sol/Roms`, and
+`src/Retrocore.Machines.Commodore/Roms` must assemble
 byte-identically to the ROMs, as must the Microsoft BASIC modules shared by AppleSoft and PET in
 `src/Retrocore.Basic/Roms/Microsoft6502Basic`. Check every variant: `ENHANCED` for the IIe; `REVISION` 12 or 13 for
 Level II; `MODEL` 1 or 3 for `Level1.asm`; `MODEL` and `ROMC` for `Model3.asm`; `VERSION` and `FILL_11BE` for
@@ -133,7 +134,7 @@ maintained by hand: change names, comments and structure only in ways that keep 
 - **Verifying:** run the digest tests, which need no ROMs:
 
   ```powershell
-  dotnet test tests/Retrocore.Tests -c Release --filter "FullyQualifiedName~SdkDocumentationTests|FullyQualifiedName~SystemSourceTests|FullyQualifiedName~Trs80RomSourceTests|FullyQualifiedName~Trs80Model100RomSourceTests|FullyQualifiedName~Apple1RomTests|FullyQualifiedName~AppleSoftTests|FullyQualifiedName~KayproTests|FullyQualifiedName~PetRomSourceTests|FullyQualifiedName~PetBasicConformanceTests|FullyQualifiedName~BasicShared|FullyQualifiedName~BasicNativeRootSwitchTests|FullyQualifiedName~Basic1IndependentSwitchTests|FullyQualifiedName~PetBasic4|FullyQualifiedName~PetNativeEquatesTests|FullyQualifiedName~PetSharedFloatAssemblyTests"
+  dotnet test tests/Retrocore.Tests -c Release --filter "FullyQualifiedName~SdkDocumentationTests|FullyQualifiedName~SystemSourceTests|FullyQualifiedName~Trs80RomSourceTests|FullyQualifiedName~Trs80Model100RomSourceTests|FullyQualifiedName~SolosRomSourceTests|FullyQualifiedName~Apple1RomTests|FullyQualifiedName~AppleSoftTests|FullyQualifiedName~KayproTests|FullyQualifiedName~PetRomSourceTests|FullyQualifiedName~PetBasicConformanceTests|FullyQualifiedName~BasicShared|FullyQualifiedName~BasicNativeRootSwitchTests|FullyQualifiedName~Basic1IndependentSwitchTests|FullyQualifiedName~PetBasic4|FullyQualifiedName~PetNativeEquatesTests|FullyQualifiedName~PetSharedFloatAssemblyTests"
   ```
 
   With the dumps present (`RETROCORE_IIE_ROMS`, `RETROCORE_TRS80_ROMS`, `RETROCORE_TRS80M100_ROMS`,

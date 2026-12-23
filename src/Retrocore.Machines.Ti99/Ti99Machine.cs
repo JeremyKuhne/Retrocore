@@ -413,11 +413,11 @@ public sealed class Ti99Machine
         ? ExpansionBox?.Cards.FirstOrDefault(card => card.IsDsrSelected)?.DsrArea ?? area
         : area;
 
-    // The memory expansion's space is RAM when the box has the card or the console its own. The DSR space is ROM while a
-    // card's DSR is selected, for the whole area (KindAt narrows it to the ROM's image). The speech areas are a device with the
-    // Speech Synthesizer on the port, and nothing without it. The cartridge's is ROM when a cartridge with ROM is in,
-    // in any of its banks, whose peek reads the selected one, and none otherwise; a cartridge's RAM in it is KindAt's.
-    // The sound chip, the video display processor and the GROMs are the console's devices.
+    // The memory expansion's space is RAM when the box has the card or the console its own. The DSR space is ROM while
+    // a card's DSR is selected, for the whole area (KindAt narrows it to the ROM's image). The speech areas are a
+    // device with the Speech Synthesizer on the port, and nothing without it. The cartridge's is ROM when a cartridge
+    // with ROM is in, in any of its banks, whose peek reads the selected one, and none otherwise; a cartridge's RAM in
+    // it is KindAt's. The sound chip, the video display processor and the GROMs are the console's devices.
     private MemoryKind Kind(Ti99MemoryArea area) => area switch
     {
         Ti99MemoryArea.Cartridge => Cartridge?.RomBanks.Any(bank => !bank.IsEmpty) == true

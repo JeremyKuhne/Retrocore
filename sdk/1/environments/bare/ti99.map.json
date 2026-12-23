@@ -1,5 +1,5 @@
 {
-  "description": "The TI-99/4A without the memory expansion, bare: a program in the 256-byte scratchpad.",
+  "description": "The TI-99/4A or 99/4QI without the memory expansion, bare: a program in the 256-byte scratchpad.",
   "load": "$8300",
   "free": [
     { "start": "$8300", "end": "$836F" },

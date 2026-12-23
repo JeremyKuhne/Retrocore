@@ -98,10 +98,11 @@ the 32K memory expansion. Elsewhere `<rc.inc>` stops the build with an error tha
 [`sample/portable`](../../sample/portable) builds one program for each 6502 target,
 [`sample/portable-z80`](../../sample/portable-z80) one for each Z80 target and
 [`sample/portable-6809`](../../sample/portable-6809) one for each 6809 target, and
-[`sample/portable-tms9900`](../../sample/portable-tms9900) one for the TI-99/4A, and each plays its transcripts on them.
-Where the environment starts the program at its first byte, as `cpm` and `sos` do, the program puts a jump to its entry
-in STARTUP (`portable-z80`'s `src/platform/cpm/start.s`, `portable`'s `src/platform/sos/start.s`), which comes before
-the routines in CODE. Each sample's `long.transcript` types a name longer than its buffer.
+[`sample/portable-tms9900`](../../sample/portable-tms9900) one for the TI-99/4A and 99/4QI, and each plays its
+transcripts on them. Where the environment starts the program at its first byte, as `cpm` and `sos` do, the program
+puts a jump to its entry in STARTUP (`portable-z80`'s `src/platform/cpm/start.s`, `portable`'s
+`src/platform/sos/start.s`), which comes before the routines in CODE. Each sample's `long.transcript` types a name
+longer than its buffer.
 
 | Machine | What differs |
 | --- | --- |

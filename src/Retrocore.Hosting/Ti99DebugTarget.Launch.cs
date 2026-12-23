@@ -567,6 +567,7 @@ internal sealed partial class Ti99DebugTarget
             string[] places =
             [
                 Path.Join(folder, QiGrom),
+                Path.Join(directory, QiGrom),
                 Path.Join(directory, QiSet, QiGrom),
                 Path.Join(folder, "..", QiSet, QiGrom)
             ];

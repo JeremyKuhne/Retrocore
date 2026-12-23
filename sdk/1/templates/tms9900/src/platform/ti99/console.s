@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ;; The TI-99/4A's console: the video chip's 32 by 24 characters
 ;;
-;; A bare program starts before the console's ROM has set up the screen, so this sets the TMS9918A's registers, gives
+;; A bare program starts before the console's ROM has set up the screen, so this sets the video chip's registers, gives
 ;; it the colors, and copies the capitals, digits and symbols of the console's title screen from GROM into its RAM,
 ;; each under its ASCII code. The video chip's RAM is its own: a byte goes there through `VdpWriteData`, at an address
 ;; set through `VdpWriteAddress`.

@@ -1143,7 +1143,8 @@ internal sealed class MachineSession : DisposableBase
     /// <param name="value">Its new value.</param>
     /// <returns>The drives.</returns>
     /// <exception cref="InvalidOperationException">
-    ///  The machine cannot change the setting, as it starts with disks.
+    ///  The machine cannot change the setting, as when it starts with disks. Setting it up either way can also fail as
+    ///  starting it does.
     /// </exception>
     internal IReadOnlyList<DeviceState> DrivesLost(MachineChoice choice, object value)
     {

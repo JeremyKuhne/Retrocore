@@ -29,6 +29,9 @@ internal sealed class ImageEdit
     // The drive's disk as it was read, and as each save left it. The last is the one that the image is of.
     private readonly List<DiskStamp> _stamps = [];
 
+    // The images with a change that was saved here and is undone for good, which was made as one with one to a drive.
+    private readonly List<ImageEdit> _undone = [];
+
     // The disk that a save found instead of that one.
     private DiskStamp _other;
     private FileRevision _revision;
@@ -169,10 +172,25 @@ internal sealed class ImageEdit
     internal UnsavedImage? ToKeep()
     {
         if (_drive is not null || !IsChanged) { return null; }
-        int first = _steps.FindIndex(Math.Clamp(_savedAt, 0, _at), WaitsForDrive);
+        if (_undone.Any(image => image.IsChanged)) { return null; }
+        byte[] image = Bytes;
+        if (_savedAt > _at)
+        {
+            // Changes that are saved were undone, so the last such one and those before it are left done.
+            int last = _steps.FindLastIndex(_savedAt - 1, _savedAt - _at, WaitsForDrive);
+            if (last < 0) { return Unsaved; }
+            if (last == _savedAt - 1) { return null; }
+            foreach (ImageStep step in _steps[_at..(last + 1)])
+            {
+                image = Patched(image, step.After, step.Differences.Select(difference => (difference.Offset, difference.After)));
+            }
+
+            return new(Path, _revision, image);
+        }
+
+        int first = _steps.FindIndex(Math.Max(_savedAt, 0), WaitsForDrive);
         if (first < 0 || first >= _at) { return Unsaved; }
         if (first == _savedAt) { return null; }
-        byte[] image = Bytes;
         for (int at = _at; at > first; at--)
         {
             ImageStep step = _steps[at - 1];
@@ -194,8 +212,13 @@ internal sealed class ImageEdit
     internal bool Apply(string name, byte[] changed, List<ImageEdit>? images = null)
     {
         if (changed.AsSpan().SequenceEqual(Bytes)) { return false; }
+        if (_savedAt > _at)
+        {
+            _undone.AddRange(_steps[_at.._savedAt].SelectMany(step => step.Images ?? []).Where(image => image._drive is not null));
+            _savedAt = -1;
+        }
+
         _steps.RemoveRange(_at, _steps.Count - _at);
-        if (_savedAt > _at) { _savedAt = -1; }
         images?.Add(this);
         _steps.Add(new(name, images, Bytes.Length, changed.Length, Differences(Bytes, changed)));
         _at++;
@@ -256,6 +279,7 @@ internal sealed class ImageEdit
         string? note = MediaLibraries.Saved(Path, _revision.Sha256, now.Sha256);
         _revision = now;
         _savedAt = _at;
+        _undone.Clear();
         return (written, note);
     }
 

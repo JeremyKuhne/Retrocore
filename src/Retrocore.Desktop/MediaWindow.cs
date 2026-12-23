@@ -122,7 +122,7 @@ internal sealed class MediaWindow : Window
     private string _found = "";
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(1) };
 
-    // The disk that each drive a pane shows had when last looked at, and the one it was last read again for.
+    // The disk that each drive a pane shows had when last looked at, by the drive's id.
     private readonly Dictionary<string, DiskStamp?> _seen = [];
 
     // Whether it was said what a machine can do to a disk that was changed under it.
@@ -2039,7 +2039,9 @@ internal sealed class MediaWindow : Window
             saved = write.Outcome == "written";
             if (!saved)
             {
-                note = $"{edit.Name} could not be written: it or its folder is read-only, or it changed again.";
+                note = edit.Drive is null
+                    ? $"{edit.Name} could not be written: it or its folder is read-only, or it changed again."
+                    : $"The disk in {edit.Name} changed again, so it was not replaced. Save once the machine leaves it alone.";
             }
 
             if (saved && edit.Drive is not null && !_warned)

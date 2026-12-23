@@ -19,12 +19,13 @@ internal static partial class MediaActions
     /// </returns>
     internal static Func<DriveImage?>? ImageOf(IDevice device)
     {
-        if (device is not IMediumSlot { Medium: { } medium } slot) { return null; }
+        if (device is not IMediumSlot { Medium: { } medium }) { return null; }
 
-        // Its own image's format first, then the drive's others.
-        string own = Path.GetExtension(device.Media?.Label ?? "").TrimStart('.');
+        // Its own image's format first, which the image's name need not say, then the drive's others.
+        string? own = Source(medium)?.Codec?.Format;
+        string named = Path.GetExtension(device.Media?.Label ?? "").TrimStart('.');
         List<(string Extension, IImageCodec Codec)> codecs = [];
-        foreach (string format in device.Info.SaveFormats.OrderByDescending(format => string.Equals(format, own, StringComparison.OrdinalIgnoreCase)))
+        foreach (string format in device.Info.SaveFormats.OrderByDescending(format => Is(format, own)).ThenByDescending(format => Is(format, named)))
         {
             if (CodecFor(device, medium, format) is { } codec) { codecs.Add((format, codec)); }
         }
@@ -57,5 +58,7 @@ internal static partial class MediaActions
 
             return lossy;
         };
+
+        static bool Is(string format, string? other) => string.Equals(format, other, StringComparison.OrdinalIgnoreCase);
     }
 }

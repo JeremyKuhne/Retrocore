@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
 using Retrocore.Hosting;
 using Retrocore.Machines.Alto;
 using Retrocore.Machines.Apple2;
@@ -137,6 +138,29 @@ public sealed class MediaUndoTests
             insert(action, args);
             throw new IOException("Failed.");
         }
+    }
+
+    /// <summary>
+    ///  A change to the disk of a 2MG file keeps what the file has besides blocks, though its name says it has none.
+    /// </summary>
+    [TestMethod]
+    public void RewriteKeepsATwoImgComment()
+    {
+        (Apple2SimpleDisk35Drive drive, string image) = Drive("comment.po");
+        byte[] file = [.. ProDosChangeTests.TwoImg(File.ReadAllBytes(image)), .. "Mine"u8];
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(0x20), file.Length - 4);
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(0x24), 4);
+        File.WriteAllBytes(image, file);
+        DeviceAction(drive, image);
+        drive.Medium?.IsWriteProtected = false;
+        DriveImage read = MediaActions.ImageOf(drive)?.Invoke() ?? throw new InvalidOperationException("No image.");
+        read.Extension.Should().Be("2mg");
+        byte[] changed = [.. read.Bytes];
+        changed[1000] ^= 0xFF;
+        MediaActions.Rewrite(drive, changed, read.Extension, read.Stamp, image, Machine(drive)).String("outcome").Should().Be("rewritten");
+        MediaActions.Device(drive, "save", [])?.String("outcome").Should().Be("saved");
+        File.ReadAllBytes(image).Should().Equal(changed);
+        changed[^4..].Should().Equal("Mine"u8.ToArray());
     }
 
     /// <summary>

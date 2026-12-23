@@ -486,12 +486,12 @@ internal static class MediaTour
         Expect(window.Left.Rows.Any(), "and the pane follows the drive to the disk in it now");
 
         // The machine writes to the disk before a change is saved.
-        window.Left.SelectRow("OTHER");
-        Press(window, Key.Delete);
-        await Settle(window);
         MediaImage now = Read();
         byte[] machines = [.. now.Bytes];
         machines[^1] ^= 0xFF;
+        window.Left.SelectRow("OTHER");
+        Press(window, Key.Delete);
+        await Settle(window);
         now.Drive?.Write(machines, now.Drive.Stamp);
         Press(window, Key.S, KeyModifiers.Control);
         await Settle(window);

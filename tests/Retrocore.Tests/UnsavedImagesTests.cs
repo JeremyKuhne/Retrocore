@@ -189,6 +189,18 @@ public class UnsavedImagesTests
         to.IsChanged.Should().BeFalse();
         from.ToKeep()?.Bytes.Should().Equal(1, 0);
 
+        // Undone past a save, the other image is kept as if the move, and what was done before it, were not undone.
+        from.Save().Write.Outcome.Should().Be("written");
+        from.Undo();
+        to.Undo();
+        from.ToKeep().Should().BeNull();
+        from.Undo();
+        from.ToKeep().Should().BeNull();
+        from.Apply("Change", [7, 7]);
+        from.ToKeep().Should().BeNull();
+        to.Redo();
+        from.ToKeep()?.Bytes.Should().Equal(7, 7);
+
         // It is known as it was read, too, for what still shows that.
         to.IsOf(drive).Should().BeTrue();
 

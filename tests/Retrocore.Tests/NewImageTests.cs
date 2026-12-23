@@ -37,7 +37,10 @@ public sealed class NewImageTests
                 reading.Notes.Should().BeEmpty();
                 IEditableVolume volume = Open(image, extension);
                 volume.Problems.Should().BeEmpty();
-                volume.List().Where(file => !file.Name.EndsWith("/SYS", StringComparison.Ordinal)).Should().BeEmpty();
+                volume.List()
+                    .Where(file => !file.Name.EndsWith("/SYS", StringComparison.Ordinal) && file.Name is not ("SysDir" or "DiskDescriptor"))
+                    .Should().BeEmpty();
+
                 if (name is not null) { volume.Name.Should().Be("WORK"); }
 
                 string file = volume.FitName("HELLO.TXT");

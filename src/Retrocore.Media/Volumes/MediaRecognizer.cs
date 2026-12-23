@@ -69,6 +69,9 @@ public static class MediaRecognizer
             readings.Add(BlockReading(image, "ProDOS blocks", changed => changed));
         }
 
+        // Only an Alto pack has its size and a directory's label on its second sector.
+        if (AltoVolume.Read(image) is { } alto) { readings.Add(new(alto.Pack, [alto], [])); }
+
         if (D64Format.IsD64(image) && CommodoreVolumes.Read(image) is { } commodore)
         {
             readings.Add(new("D64", [commodore], DamagedSectors(image)));

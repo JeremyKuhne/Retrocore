@@ -345,11 +345,23 @@ public class ImsaiFloppyTests
         machine.Bus.ProgrammedOutput.Should().Be(0x96 ^ 0xFF);
     }
 
+    /// <summary>
+    ///  Puts a disk in drive 0 of a stopped machine, resets it and presses EXAMINE until the FIF's loader is in.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <returns>The machine, for RUN to boot.</returns>
+    internal static ImsaiMachine BootToRun(FloppyDisk disk) => BootToRun(disk, out _);
+
     private static ImsaiMachine Boot(byte[] sector, out int presses, Action<FloppyDisk>? change = null)
     {
         FloppyDisk disk = ImsaiFloppyRig.NumberedDisk();
         disk.Write(disk.Track(0, side: 0)[0], [.. sector, .. new byte[128 - sector.Length]], dataAddressMark: 0xFB);
         change?.Invoke(disk);
+        return BootToRun(disk, out presses);
+    }
+
+    private static ImsaiMachine BootToRun(FloppyDisk disk, out int presses)
+    {
         ImsaiMachine machine = new(new ImsaiConfiguration { FloppyFirmware = ImsaiFloppyRig.Firmware });
         ImsaiFloppyController floppy = machine.Bus.Floppy ?? throw new InvalidOperationException("The machine has no FIF.");
         floppy.Interface.Drives[0].Insert(disk, "test", "3740");

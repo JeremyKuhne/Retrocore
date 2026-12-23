@@ -66,7 +66,7 @@ public class AltoHostingTests
 
     /// <summary>
     ///  A typed character holds its key down for <see cref="AltoKeyboard.TypingCycles"/> and then lets it go for as
-    ///  long; a shifted one holds SHIFT with it.
+    ///  long; a shifted one has SHIFT down for as long before it, and holds it with the key.
     /// </summary>
     [TestMethod]
     public void TypesCharacters()
@@ -87,6 +87,10 @@ public class AltoHostingTests
         alto.Keyboard.IsDown(AltoKey.A).Should().BeFalse();
         keyboard.Pending.Should().Be(1);
 
+        AltoDisplayTests.RunFor(alto, AltoKeyboard.TypingCycles + 1);
+        alto.Keyboard.IsDown(AltoKey.LeftShift).Should().BeTrue();
+        alto.Keyboard.IsDown(AltoKey.One).Should().BeFalse("SHIFT goes down first");
+        keyboard.Pending.Should().Be(1);
         AltoDisplayTests.RunFor(alto, AltoKeyboard.TypingCycles + 1);
         alto.Keyboard.IsDown(AltoKey.One).Should().BeTrue();
         alto.Keyboard.IsDown(AltoKey.LeftShift).Should().BeTrue();

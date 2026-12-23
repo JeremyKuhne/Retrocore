@@ -70,8 +70,8 @@ internal static class Trs80Sound
             .. Cycles(tape, levels, Edges(tape, levels, isRise: false)).SelectMany(Fast)
         ];
 
-        // One speed's leader and sync byte do not read as another's, so a part that starts in another's leader is the same
-        // recording upside down, and one that starts later ends the other, which took its sound for more bytes.
+        // A part that starts in another's leader is the same recording upside down, and one that starts later ends the
+        // other, which took its sound for more bytes.
         List<SoundPart> parts = [];
         foreach (SoundPart part in found.OrderBy(part => part.From))
         {
@@ -81,6 +81,12 @@ internal static class Trs80Sound
                 if (part.From <= other.Sync)
                 {
                     if (part.Bytes.Count > other.Bytes.Count) { parts[^1] = part; }
+                    continue;
+                }
+
+                // A slower recording's leader ends one of 1500 baud before it, so within one it is its bytes' sound.
+                if (other.Bytes[0] == Trs80TapeReader.FastLeader && part.Bytes[0] != Trs80TapeReader.FastLeader)
+                {
                     continue;
                 }
 
@@ -263,7 +269,7 @@ internal static class Trs80Sound
         return runs;
     }
 
-    // The recordings at 500 or 250 baud in a run: each from its leader's zeros on, up to the next one's.
+    // The recordings at 500 or 250 baud in a run: each from its leader's zeros on, up to those after a stop.
     private static IEnumerable<SoundPart> Slow(SoundBits run)
     {
         List<(int Leader, int Sync)> found = [];
@@ -278,12 +284,12 @@ internal static class Trs80Sound
                 continue;
             }
 
-            // Zeros in a file are a leader only when there are as many as one has, and the machine stopped before them
-            // or they are in line with the file's bytes.
+            // Zeros after a recording's start are another's leader only when there are as many as one has and the machine
+            // stopped before them. What reads the bytes tells other leaders from a file's own.
             bool isLeader = zeros >= LeastLeader && run.ByteAt(sync) == Trs80TapeReader.Sync;
             if (isLeader && found.Count != 0)
             {
-                isLeader = zeros >= LaterLeader * 8 && ((sync - found[^1].Sync) % 8 == 0 || late >= sync - zeros - 8);
+                isLeader = zeros >= LaterLeader * 8 && late >= sync - zeros - 8;
             }
 
             if (isLeader) { found.Add((sync - (zeros / 8 * 8), sync)); }
@@ -360,7 +366,7 @@ internal static class Trs80Sound
     ///  Says that a tape is not made into sound.
     /// </summary>
     /// <returns>The exception.</returns>
-    internal static InvalidDataException TooLong() => new("The tape plays for more than 45 minutes, which is longer than one is written as sound.");
+    internal static InvalidDataException TooLong() => new("The tape plays for more than 45 minutes, and a longer one is not written as sound.");
 
     /// <summary>
     ///  Makes a tape into the sound that the machine records: a 16-bit mono WAV file of <see cref="SampleRate"/>.

@@ -67,28 +67,15 @@ internal static class Trs80TapeReader
     /// </summary>
     /// <param name="tape">The image.</param>
     /// <returns>The files, or an empty list for an image that is no such tape.</returns>
-    internal static IReadOnlyList<TapeRecording> Read(byte[] tape)
-    {
-        List<TapeRecording> found = [];
-        if (Leader(tape, 0, least: 1) is not { Start: 0 } leader) { return found; }
-        while (true)
-        {
-            TapeRecording recording = Recording(tape, leader.Start, leader.Sync + 1, isFast: tape[leader.Sync] == FastSync);
-            (int Start, int Sync)? next = Leader(tape, recording.End, LaterLeader);
-            Add(tape, found, recording, next?.Start ?? tape.Length);
-            if (next is null) { break; }
-            leader = next.Value;
-        }
-
-        return Programs(tape, found);
-    }
+    internal static IReadOnlyList<TapeRecording> Read(byte[] tape) =>
+        Leader(tape, 0, least: 1) is { Start: 0 } ? Read(tape, [0]) : [];
 
     /// <summary>
-    ///  Finds the files when it is known where each recording starts, so that one that is cut short takes nothing of the
+    ///  Finds the files when it is known where the tape stopped, so that one that is cut short there takes nothing of the
     ///  next one for its own.
     /// </summary>
     /// <param name="tape">The image.</param>
-    /// <param name="starts">Where each recording's leader starts, the first at 0.</param>
+    /// <param name="starts">Where each part that has recordings starts, with a leader, the first at 0.</param>
     /// <returns>The files, or an empty list for an image that is no such tape.</returns>
     internal static IReadOnlyList<TapeRecording> Read(byte[] tape, int[] starts)
     {
@@ -96,19 +83,22 @@ internal static class Trs80TapeReader
         for (int index = 0; index < starts.Length; index++)
         {
             int start = starts[index];
-            int end = index + 1 < starts.Length ? starts[index + 1] : tape.Length;
-            byte[] part = tape[start..end];
-            if (Leader(part, 0, least: 1) is not { } leader) { continue; }
-
-            TapeRecording recording = Recording(part, 0, leader.Sync + 1, isFast: part[leader.Sync] == FastSync);
-            recording = recording with
+            byte[] part = tape[start..(index + 1 < starts.Length ? starts[index + 1] : tape.Length)];
+            (int Start, int Sync)? next = Leader(part, 0, least: 1);
+            while (next is { } leader)
             {
-                Start = start,
-                End = start + recording.End,
-                NameAt = start + recording.NameAt
-            };
+                TapeRecording recording = Recording(part, leader.Start, leader.Sync + 1, isFast: part[leader.Sync] == FastSync);
+                next = Leader(part, recording.End, LaterLeader);
+                int end = next?.Start ?? part.Length;
+                recording = recording with
+                {
+                    Start = start + recording.Start,
+                    End = start + recording.End,
+                    NameAt = start + recording.NameAt
+                };
 
-            Add(tape, found, recording, end);
+                Add(tape, found, recording, start + end);
+            }
         }
 
         return Programs(tape, found);

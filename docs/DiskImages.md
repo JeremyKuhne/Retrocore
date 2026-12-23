@@ -180,8 +180,8 @@ file copied from a tape gets the extension that a disk needs:
 
 - A new file goes at the end of the tape. A BASIC program's name on a Level II tape is one character, the first of the
   name given; Level I's files have none.
-- A TRS-80 file is recorded at the speed of the tape's first one, 500 or 1500 baud, and Level I's at its 250. The times
-  are those of the bytes at that speed, without the seconds that its motor takes to start.
+- A TRS-80 file is recorded at the speed of the tape's first one, 500 or 1500 baud, and Level I's at its 250. A CAS
+  image's times are those of its bytes at that speed, without the seconds that its motor takes to start.
 - A tape keeps only what a TRS-80 program loads and its start: a copy says so of a `/CMD` file with other records, such
   as its name, and a move leaves the original. A TRS-80 tape takes no text but a listing that converts to its BASIC.
 - A file with a bad checksum, or that the tape ends in, is listed with what is wrong. A damaged Level I file cannot be
@@ -199,8 +199,9 @@ file copied from a tape gets the extension that a disk needs:
 - Nothing on a tape without files would say which machine it is for, so the last one is not deleted.
 - A copy of a Level I file has its address in its name, as in `LEVEL1#064200`, and goes back to a Level I tape so.
 - A TRS-80 recording can run up to a tenth fast or slow, have noise, or have its waves upside down, and hold files of
-  more than one speed. Only what follows a leader is read from it. A file that is cut short there can take the start of
-  the next one for its own once the recording is a CAS image, which the conversion says.
+  more than one speed. Only what follows a leader is read from it. A file that is cut short there can take the start
+  of the next one for its own once the recording is a CAS image, which the conversion says. BASIC's programs have no
+  checksum, so one whose sound drops out for just a byte or more can read as whole.
 - Tapes of machines that are not named here list no files yet.
 
 In the [media window](#the-media-window) **Map** shows the tape's files along its length, and a click on one selects

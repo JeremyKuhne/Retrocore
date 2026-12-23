@@ -15,10 +15,13 @@ namespace Retrocore.Tests;
 [TestClass]
 public class Trs80WaveVolumeTests
 {
-    // With zeros enough for a leader and a sync byte that is not in line with the bytes.
+    // With zeros enough for a leader and a sync byte, first one that is not in line with the bytes.
     private static readonly byte[] s_code =
     [
-        .. Enumerable.Range(0, 400).Select(index => (byte)((index * 37) ^ (index >> 3))), .. new byte[40], 0x01, 0x4A, 0x55, 0x7F
+        .. Enumerable.Range(0, 400).Select(index => (byte)((index * 37) ^ (index >> 3))), .. new byte[40], 0x01, 0x4A, 0x55, 0x7F,
+
+        // Zeros and a sync byte in line, and what sounds like them at 250 baud when it is recorded at 1500.
+        .. new byte[40], 0xA5, 0x01, 0x02, .. Enumerable.Repeat((byte)0xFF, 80), 0xEF, 0xFF, 0xEF, 0xFF, 0xFF, 0xEF, 0xFF, 0xEF
     ];
 
     // 10 PRINT "HELLO"
@@ -81,8 +84,8 @@ public class Trs80WaveVolumeTests
     /// <param name="kind">The tape's speed.</param>
     /// <param name="seconds">How long the tape's bytes and the silence beside its files take.</param>
     [TestMethod]
-    [DataRow("slow", 18.94)]
-    [DataRow("fast", 7.97)]
+    [DataRow("slow", 21.12)]
+    [DataRow("fast", 8.62)]
     public void ASoundsFilesRead(string kind, double seconds)
     {
         byte[] tape = Tape(kind);
@@ -211,7 +214,7 @@ public class Trs80WaveVolumeTests
     }
 
     /// <summary>
-    ///  A file that is damaged in the image is not said to be lost in its sound, and a tape of hours is not written.
+    ///  A file that is damaged in the image is not said to be lost in its sound, and too long a tape is not written.
     /// </summary>
     [TestMethod]
     public void OnlyWhatTheSoundLosesIsSaid()

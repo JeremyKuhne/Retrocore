@@ -33,6 +33,10 @@
 .include "PlusRom.Interrupts.asm"
 .include "PlusRom.Cursor.asm"
 .include "PlusRom.Dispatcher.asm"
+.include "PlusRom.Devices.asm"
+.include "PlusRom.Keyboard.asm"
+.include "PlusRom.Events.asm"
+.include "PlusRom.FileQueue.asm"
 
 ;; Where this source ends so far.
 SourceEnd:

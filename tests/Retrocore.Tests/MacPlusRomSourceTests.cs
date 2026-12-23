@@ -25,8 +25,8 @@ namespace Retrocore.Tests;
 public sealed class MacPlusRomSourceTests
 {
     // The length and SHA-256 of the part of revision 3, 342-0341-C and 342-0342-B interleaved, that the source has.
-    private const int SourceLength = 0x2030;
-    private const string SourceHash = "A09732B6E2724EDD79E1EC1CA61E97A740F95F73012C2330FFC828379CEF770B";
+    private const int SourceLength = 0x2C50;
+    private const string SourceHash = "58A7149B609985F531465E533746FBE7A9BD1153B9C44167C18F20B6839B75D6";
 
     private const uint RomOrigin = 0x40_0000;
 
@@ -267,6 +267,35 @@ public sealed class MacPlusRomSourceTests
 
             if (untilPrompt) { checker.RunTo("ScreenDebugger::NextKey"); }
         }
+    }
+
+    /// <summary>
+    ///  The drivers', the keyboard's and the event queue's routines keep what the source says while System 1.1 starts from
+    ///  its disk and the Finder takes a key.
+    /// </summary>
+    [TestMethod]
+    public void DriversAndEventsKeepWhatTheirSourceSays()
+    {
+        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
+        string[] names =
+        [
+            "StopDriver", "UnlockDriver", "EndRequest", "CallDriver", "FindEntry", "DrvrInstall", "FindUnit",
+            "AddDrive", "StartKeyboard", "SendToKeyboard", "ClearKeys", "PostEvent", "FillEvent", "OSEventAvail",
+            "GetOSEvent", "RemoveEvent", "FlushEvents"
+        ];
+
+        MacRomContractChecker checker = new(machine, Assemble(), names.ToDictionary(name => name, _ => 7));
+        machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip("system-1.1.img"));
+        while (machine.Clock < 30 * MacintoshMachine.ClocksPerSecond)
+        {
+            checker.Step();
+        }
+
+        machine.Bus.Keyboard.Type('x').Should().BeTrue();
+        checker.RunTo("PostEvent");
+        machine.Processor.Registers.D0.Should().Be(0x0778, "the key's code and its character");
+        checker.RunTo("GetOSEvent::Done");
+        checker.Returned.Should().BeEquivalentTo(names);
     }
 
     private static AssemblyResult Assemble() =>

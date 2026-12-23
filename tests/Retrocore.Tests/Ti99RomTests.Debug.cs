@@ -20,7 +20,9 @@ public partial class Ti99RomTests
     [
         "1+2*3", "2*3+1", "(1+2)*3", "10-4-3", "100/10/5", "2^3^2", "-2^2", "2^-1", "2*-3", "-A*B", "- -A", "+A", "+-A",
         "-A+B", "-A=-A", "A=1.5", "A<>B", "A<B", "A>B", "A<=1.5", "A>=2", "1=1=-1", "1<2=2<3", "1+1=2", "A+B>B-A*2",
-        "D(2)", "D(1+1)*2", "D(1.5)", "FNX(3)", "FNX(A)+FNC", "FNN(C$)", "1/3", "2/3",
+        "D(2)", "D(1+1)*2", "D(1.5)", "FNX(3)", "FNX(A)+FNC", "FNN(C$)", "1/3", "2/3", "1/0", "-1/0", "0/0",
+        "1E100*1E100", "EXP(400)", "0^-1", "1E-100*1E-100", "VAL(\"1E99\")*1E99",
+        ".1+.2=.3", "INT((.1+.7)*10)", "1E100*1E100/1E100",
         "1E10", "123456789012", "1.5E-7", "-.05", "0.1", "1E-5/3", "A^3", "2^.5", "B/7", "ABS(B)", "ATN(1)*4",
         "COS(1)", "EXP(1)", "INT(-1.5)", "INT(2.9)", "LOG(10)", "SGN(B)", "SGN(0)", "SIN(1)", "SQR(2)", "TAN(1)",
         "LEN(C$)", "LEN(\"\")", "ASC(C$)", "VAL(\" 12.5 \")", "VAL(\"-1E3\")", "VAL(STR$(A))",
@@ -121,7 +123,8 @@ public partial class Ti99RomTests
     [DataRow("10 OPEN #1:\"DSK9.X\"\r", "I/O ERROR 00", 10)]
     [DataRow("10 PRINT #3:1\r", "FILE ERROR", 10)]
     [DataRow("10 RETURN\r", "CAN'T DO THAT", 10)]
-    [DataRow("10 NEXT I\r", "FOR-NEXT ERROR", 0)]
+    [DataRow("10 NEXT I\r", "FOR-NEXT ERROR", 10)]
+    [DataRow("10 X=5\r20 DEF F(X)=SQR(X)\r30 A=F(-1)\r", "BAD ARGUMENT", 30)]
     [DataRow("10 FOR I=1 TO 3\r20 A=1\r", "FOR-NEXT ERROR", 0)]
     public void ErrorsAreSeenBeforeTheyAreShown(string program, string message, int line)
     {
@@ -132,7 +135,14 @@ public partial class Ti99RomTests
         Until(target, () => Place(target) == rom.Error
             || rom.Stops.GetValueOrDefault(Place(target)) == BasicRom.UnhookedError);
 
-        target.BasicError().Should().Be((-1, message, false));
+        target.BasicError().Should().Be((line == 0 ? BasicRom.NoLine : -1, message, false));
+        BasicVariables variables = new(TiBasicDialect.Instance, Memory(machine));
+        if (program.Contains("F(X)", StringComparison.Ordinal))
+        {
+            BasicVariable parameter = variables.Find("X") ?? throw new AssertFailedException("X");
+            variables.Read(parameter.Kind, parameter.ValueAddress).Number.Should().Be(-1, "the function's X");
+        }
+
         if (line != 0)
         {
             target.BasicCurrentLine.Should().Be(line);
@@ -396,7 +406,8 @@ public partial class Ti99RomTests
         evaluator.Evaluate("NEWNAME").Value.Number.Should().Be(0);
         evaluator.Evaluate("NEWARRAY(3)").Value.Number.Should().Be(0);
         evaluator.Format(evaluator.Evaluate("\"A\"\"\"&C$")).Should().Be("\"A\"\"HI\"");
-        foreach (string wrong in (string[])["", "1+", "A$+1", "RND", "EOF(1)", "D(4)", "D", "A(1)", "1/0", "(1", "1 2",
+        foreach (string wrong in (string[])["", "1+", "A$+1", "RND", "EOF(1)", "D(4)", "D", "A(1)", "{$C7}",
+            "{$C7}{$FF}", "(-8)^.5", "(1", "1 2",
             "SQR(-1)", "FNX", "C$*2", "\"A", "PRINT", "ASC(\"\")", "CHR$(-1)", "NEWARRAY(11)", "C$&\"X\">C$"])
         {
             evaluator.Invoking(of => of.Evaluate(wrong)).Should().Throw<FormatException>(wrong);
@@ -415,7 +426,10 @@ public partial class Ti99RomTests
             Path.GetTempPath(),
             $"retrocore-ti99-{Environment.ProcessId}-{Guid.NewGuid():N}.tibasic.bas");
 
-        File.WriteAllText(program, "10 DEF F(X)=X*A\n20 A=1\n30 GOSUB 60\n40 C=SQR(-B)\n50 END\n60 B=A+1\n70 RETURN\n");
+        File.WriteAllText(
+            program,
+            "10 DEF F(X)=X*A\n20 DIM D(3)\n25 A=1\n30 GOSUB 60\n40 C=SQR(-B)\n50 END\n60 B=A+1\n70 RETURN\n");
+
         try
         {
             using DapTestClient client = new();
@@ -435,7 +449,7 @@ public partial class Ti99RomTests
             offered.Select(filter => filter?["filter"]?.GetValue<string>())
                 .Should().Contain(["basicErrors", "basicStop"]);
 
-            JsonArray lines = [new JsonObject { ["line"] = 6 }];
+            JsonArray lines = [new JsonObject { ["line"] = 7 }];
             client.Request("setBreakpoints", new()
             {
                 ["source"] = new JsonObject { ["path"] = program },
@@ -449,19 +463,30 @@ public partial class Ti99RomTests
             JsonObject stop = client.Event("stopped", TimeSpan.FromMinutes(4));
             stop.String("reason").Should().Be("breakpoint", stop.ToJsonString());
             JsonArray frames = Frames();
-            frames.OfType<JsonObject>().Select(frame => frame.Int("line")).Should().StartWith([6, 3]);
+            frames.OfType<JsonObject>().Select(frame => frame.Int("line")).Should().StartWith([7, 4]);
             int frame = (int?)frames[0]?["id"] ?? throw new AssertFailedException("No frame.");
             Scope(frame, "Variables").Should().Contain(["A=1", "B=0"]);
             Scope(frame, "Functions").Should().Equal("F=F(X) = X*A");
-            Scope(frame, "Program").Should().Contain(["Current line=60", "Next DATA=none"])
-                .And.Contain(row => row.StartsWith("Program=$", StringComparison.Ordinal));
+            IEnumerable<string> rows = Scope(frame, "Program");
+            rows.Should().Contain(["Current line=60", "Next DATA=none"]);
+            rows.Should().Contain(row => row.StartsWith("Program=$", StringComparison.Ordinal));
             client.Request("evaluate", new() { ["expression"] = "F(4)+B", ["frameId"] = frame })
                 .String("result").Should().Be("4");
 
             client.Request("setExpression", new() { ["expression"] = "a", ["value"] = "2.5", ["frameId"] = frame });
+            client.Request("setExpression", new()
+            {
+                ["expression"] = "D(1.5)",
+                ["value"] = "7",
+                ["frameId"] = frame
+            });
+
+            client.Request("evaluate", new() { ["expression"] = "D(2)", ["frameId"] = frame })
+                .String("result").Should().Be("7");
+
             client.Request("next", new() { ["threadId"] = 2 });
             client.Event("stopped").String("reason").Should().Be("step");
-            Frames()[0]?["line"]?.GetValue<int>().Should().Be(7);
+            Frames()[0]?["line"]?.GetValue<int>().Should().Be(8);
             Scope(frame, "Variables").Should().Contain(["A=2.5", "B=3.5"]);
 
             client.Request("continue", new() { ["threadId"] = 2 });

@@ -208,7 +208,11 @@ internal sealed partial class Ti99DebugTarget
     /// </remarks>
     public override (int Code, string Message, bool Handled) BasicError()
     {
-        if (BasicPlace((ushort)ProgramCounter) == _loopIsOpen) { return (-1, Message(_loopMessage), false); }
+        if (BasicPlace((ushort)ProgramCounter) == _loopIsOpen)
+        {
+            return (BasicRom.NoLine, Message(_loopMessage), false);
+        }
+
         int message = GromWord(Word(0x8300 | BasicPeek(SubroutineStack)));
         string text = Message(message);
         if (message == _ioMessage)

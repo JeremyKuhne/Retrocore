@@ -72,6 +72,11 @@ internal sealed record BasicRom(
     internal const string Breakpoint = "BREAKPOINT";
 
     /// <summary>
+    ///  The code of an error that has none and is of no line, as TI BASIC's for a FOR without NEXT, which RUN finds.
+    /// </summary>
+    internal const int NoLine = -2;
+
+    /// <summary>
     ///  Gets the addresses from a ROM's assembled symbols.
     /// </summary>
     /// <param name="symbols">The symbols; null when the ROM's source was not assembled.</param>

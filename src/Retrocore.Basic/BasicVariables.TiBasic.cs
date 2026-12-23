@@ -4,13 +4,13 @@
 
 namespace Retrocore.Basic;
 
-// TI BASIC's variables are symbols in VDP RAM, which RUN makes from the program's text before it starts: six bytes, the
-// flags with the count of subscripts, the name's length, the next symbol's address and the name's, then the value. A
-// number's value is its eight bytes, and a string's the address of its first character, or 0 for none. An array has
-// its largest subscripts before its values, the last varying fastest. A function of DEF has a place in the program's
-// text. The strings go down from StringTop: the address of what points at one, its length, its characters, and its
-// length again. A FOR loop has three items on the value stack: the limit, the step, and on top the variable, whose
-// third byte is LoopMark.
+// TI BASIC's variables are symbols in VDP RAM, which RUN makes from the program's text before it starts, and a typed
+// line for the names in it: six bytes, the flags with the count of subscripts, the name's length, the next symbol's
+// address and the name's, then the value. A number's value is its eight bytes, and a string's the address of its
+// first character, or 0 for none. An array has its largest subscripts before its values, the last varying fastest. A
+// function of DEF has a place in the program's text. The strings go down from StringTop: the address of what points
+// at one, its length, its characters, and its length again. A FOR loop has three items on the value stack: the limit,
+// the step, and on top the variable, whose third byte is LoopMark.
 public sealed partial class BasicVariables
 {
     // A symbol's bytes: its flags, its name's length, the next symbol, the name's address, and its value.
@@ -39,19 +39,21 @@ public sealed partial class BasicVariables
 
     private bool TiBasic => _dialect is TiBasicDialect;
 
-    // The symbols, in the order TI BASIC made them. A function without a parameter gives one without a name while it
-    // is evaluated.
+    // The symbols, in the order TI BASIC made them. While a function is evaluated its parameter is the newest, which
+    // hides the program's variable of that name, and a function without one has a symbol without a name.
     private List<(string Name, byte Flags, int Symbol)> TiSymbols()
     {
         List<(string, byte, int)> symbols = [];
-        for (int symbol = Word(TiBasicDialect.SymbolTable);
-            symbol is > 0 and < TiVideoMemory && symbols.Count < MaximumEntries;
-            symbol = Word(symbol + TiSymbolLink))
+        HashSet<string> names = [with(StringComparer.Ordinal)];
+        int symbol = Word(TiBasicDialect.SymbolTable);
+        for (int count = 0; symbol is > 0 and < TiVideoMemory && count < MaximumEntries; count++)
         {
             char[] name = new char[_memory.Read(symbol + TiSymbolLength)];
             int text = Word(symbol + TiSymbolName);
             for (int index = 0; index < name.Length; index++) { name[index] = (char)_memory.Read(text + index); }
-            if (name.Length > 0) { symbols.Add((new string(name), _memory.Read(symbol), symbol)); }
+            string found = new(name);
+            if (found.Length > 0 && names.Add(found)) { symbols.Add((found, _memory.Read(symbol), symbol)); }
+            symbol = Word(symbol + TiSymbolLink);
         }
 
         symbols.Reverse();

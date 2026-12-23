@@ -17,8 +17,8 @@ namespace Retrocore.Basic;
 ///   As the console's parser: an operator takes what binds tighter than itself to its right, from ^ by way of * and /,
 ///   + and -, the six comparisons, which give -1 and 0, to &amp;, the loosest. A sign takes everything tighter than -
 ///   or, for +, than +: -2^2 is -4. A comparison of strings takes a character above 127 as negative. RND and EOF,
-///   which need the machine to run, are refused. Arithmetic is in double precision, which has more digits than TI
-///   BASIC's 13 or 14.
+///   which need the machine to run, are refused. Each result is rounded to a number TI BASIC can have, and one too big
+///   is the biggest, as after TI BASIC's NUMBER TOO BIG.
 ///  </para>
 /// </remarks>
 internal sealed partial class TiBasicExpression
@@ -118,11 +118,11 @@ internal sealed partial class TiBasicExpression
             {
                 Concatenate => Join(left, Parse(Concatenate)),
                 Equal or Less or Greater => Compare(left, operation),
-                TiBasicDialect.Plus => new(Number(left) + Number(Parse(TiBasicDialect.Minus))),
-                TiBasicDialect.Minus => new(Number(left) - Number(Parse(TiBasicDialect.Minus))),
-                Multiply => new(Number(left) * Number(Parse(Divide))),
+                TiBasicDialect.Plus => Result(Number(left) + Number(Parse(TiBasicDialect.Minus))),
+                TiBasicDialect.Minus => Result(Number(left) - Number(Parse(TiBasicDialect.Minus))),
+                Multiply => Result(Number(left) * Number(Parse(Divide))),
                 Divide => Quotient(Number(left), Number(Parse(Divide))),
-                Power => new(Raise(Number(left), Number(Parse(Power)))),
+                Power => Raise(Number(left), Number(Parse(Power))),
                 _ => throw Incorrect()
             };
         }
@@ -243,15 +243,15 @@ internal sealed partial class TiBasicExpression
         return word switch
         {
             "ABS" => new(Math.Abs(Number(first))),
-            "ATN" => new(Math.Atan(Number(first))),
-            "COS" => new(Math.Cos(Number(first))),
-            "EXP" => new(Math.Exp(Number(first))),
+            "ATN" => Result(Math.Atan(Number(first))),
+            "COS" => Result(Math.Cos(Number(first))),
+            "EXP" => Result(Math.Exp(Number(first))),
             "INT" => new(Math.Floor(Number(first))),
-            "LOG" => Number(first) > 0 ? new(Math.Log(Number(first))) : throw BadArgument(),
+            "LOG" => Number(first) > 0 ? Result(Math.Log(Number(first))) : throw BadArgument(),
             "SGN" => new(Math.Sign(Number(first))),
-            "SIN" => new(Math.Sin(Number(first))),
-            "SQR" => Number(first) >= 0 ? new(Math.Sqrt(Number(first))) : throw BadArgument(),
-            "TAN" => new(Math.Tan(Number(first))),
+            "SIN" => Result(Math.Sin(Number(first))),
+            "SQR" => Number(first) >= 0 ? Result(Math.Sqrt(Number(first))) : throw BadArgument(),
+            "TAN" => Result(Math.Tan(Number(first))),
             "LEN" => new(Characters(first).Length),
             "ASC" => Characters(first) is [byte character, ..] ? new(character) : throw BadArgument(),
             "CHR$" => BasicValue.Of([(byte)Limited(first, 0)]),
@@ -282,6 +282,7 @@ internal sealed partial class TiBasicExpression
     private byte[] Text()
     {
         int start = _at + 2;
+        if (start > _tokens.Length || start + _tokens[_at + 1] > _tokens.Length) { throw Incorrect(); }
         _at = start + _tokens[_at + 1];
         return _tokens[start.._at];
     }
@@ -331,21 +332,28 @@ internal sealed partial class TiBasicExpression
         return BasicValue.Of(joined.Length > LongestString ? joined[..LongestString] : joined);
     }
 
-    private static BasicValue Quotient(double dividend, double divisor) => divisor == 0
-        ? throw new FormatException("NUMBER TOO BIG: a division by 0.")
-        : new(dividend / divisor);
+    // A division by 0 gives the biggest number, with the dividend's sign.
+    private static BasicValue Quotient(double dividend, double divisor)
+    {
+        if (divisor != 0) { return Result(dividend / divisor); }
+        return Result(dividend < 0 ? double.NegativeInfinity : double.PositiveInfinity);
+    }
 
-    private static double Raise(double left, double right)
+    private static BasicValue Raise(double left, double right)
     {
         double power = Math.Pow(left, right);
-        return double.IsNaN(power) ? throw new FormatException("BAD VALUE.") : power;
+        return double.IsNaN(power) ? throw new FormatException("BAD VALUE.") : Result(power);
     }
+
+    // A number as TI BASIC has it, so that .1+.2 is .3.
+    private static BasicValue Result(double value) => new(TiBasicNumbers.Rounded(value));
 
     private static BasicValue ValueOf(byte[] text) =>
         Converted(Encoding.ASCII.GetString(text).Trim(' ')) is { } number ? new(number) : throw BadArgument();
 
-    private static double? Converted(string text) =>
-        NumberText().IsMatch(text) ? double.Parse(text, CultureInfo.InvariantCulture) : null;
+    private static double? Converted(string text) => NumberText().IsMatch(text)
+        ? TiBasicNumbers.Rounded(double.Parse(text, CultureInfo.InvariantCulture))
+        : null;
 
     private static BasicValue Part(byte[] text, int start, int length) =>
         BasicValue.Of([.. text.Skip(start - 1).Take(length)]);

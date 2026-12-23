@@ -172,8 +172,8 @@ internal interface IBasicRuntime : ILanguageRuntime
     ///  Describes the error being reported, at <see cref="BasicRom.Error"/>.
     /// </summary>
     /// <returns>
-    ///  The error's code as BASIC gives it, or -1 where it gives none; its message; and whether an error handler will
-    ///  take it.
+    ///  The error's code as BASIC gives it, or -1 where it gives none, or <see cref="BasicRom.NoLine"/>
+    ///  where the error is of no line either; its message; and whether an error handler will take it.
     /// </returns>
     (int Code, string Message, bool Handled) Error();
 

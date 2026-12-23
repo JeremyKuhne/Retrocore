@@ -267,7 +267,10 @@ internal sealed partial class DebugSession
         if (ActiveBasic is null || BasicDirect || !Interpreter.PagedIn) { return false; }
         (int code, string message, bool handled) = Interpreter.Error();
         if (!BreaksOn(handled ? BasicHandledFilterBit : BasicErrorsFilterBit)) { return false; }
-        string error = $"{message} in {CurrentLine}{(code < 0 ? "" : $" (code {code})")}";
+        string error = code == BasicRom.NoLine
+            ? message
+            : $"{message} in {CurrentLine}{(code < 0 ? "" : $" (code {code})")}";
+
         string description = handled ? $"{error}; the error handler will take it." : $"{error}.";
 
         Stopped("exception", description: description, exception: "basic-error", threadId: BasicThread);

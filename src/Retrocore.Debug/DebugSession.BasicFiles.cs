@@ -107,7 +107,8 @@ internal sealed partial class DebugSession
     }
 
     // Runs the machine from power-up to BASIC's prompt, pressing ENTER for the Model I's MEMORY SIZE? or 1 for
-    // the TI-99/4A's menu. BASIC's hooks are looked for as it runs, as a BASIC loaded from disk has none until it is in memory.
+    // the TI-99/4A's menu. BASIC's hooks are looked for as it runs, as a BASIC loaded from disk has none until it is in
+    // memory.
     private void ReachPrompt()
     {
         ForgetBoundaries();

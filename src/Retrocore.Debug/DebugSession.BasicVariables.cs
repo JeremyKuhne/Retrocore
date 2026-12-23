@@ -479,6 +479,10 @@ internal sealed partial class DebugSession
         return null;
     }
 
+    // A subscript as BASIC takes it: TI BASIC rounds it, a half up, and the others drop its fraction.
+    private int Subscript(double value) =>
+        (int)(Basic is TiBasicDialect ? Math.Floor(value + 0.5) : Math.Truncate(value));
+
     // Sets a BASIC variable or array element from a BASIC expression: setExpression, and setVariable by name.
     private JsonObject SetBasic(string target, string value)
     {
@@ -496,7 +500,7 @@ internal sealed partial class DebugSession
                 ?? throw new InvalidOperationException($"BASIC has no array {name} yet; DIM it first.");
 
             string[] texts = match.Groups["subscripts"].Value.Split(',');
-            int[] subscripts = [.. texts.Select(text => (int)Math.Truncate(evaluator.Evaluate(text).Value.Number))];
+            int[] subscripts = [.. texts.Select(text => Subscript(evaluator.Evaluate(text).Value.Number))];
             (kind, address) = (array.Kind, array.ElementAddress(subscripts));
         }
         else

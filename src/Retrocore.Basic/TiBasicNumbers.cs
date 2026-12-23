@@ -27,7 +27,8 @@ internal static class TiBasicNumbers
     private const int Bias = 0x40;
     private const int Largest = 0x7F;
 
-    // The power of ten of the largest number's first digit.
+    // The largest number, and the power of ten of its first digit.
+    private const double Biggest = 9.9999999999999E127;
     private const int LargestPower = ((Largest - Bias) * 2) + 1;
 
     // The decimal digits in the seven digits of base 100.
@@ -94,6 +95,24 @@ internal static class TiBasicNumbers
         return number;
 
         static OverflowException TooBig() => new("NUMBER TOO BIG: TI BASIC's are up to 9.9999999999999E127.");
+    }
+
+    /// <summary>
+    ///  Gets a value as TI BASIC keeps it: with its 13 or 14 digits, 0 for one too small, and the biggest number for
+    ///  one too big, with which TI BASIC goes on after its warning.
+    /// </summary>
+    /// <param name="value">The value, which may be infinite.</param>
+    /// <returns>The value TI BASIC has.</returns>
+    internal static double Rounded(double value)
+    {
+        try
+        {
+            return ToDouble(FromDouble(value));
+        }
+        catch (OverflowException)
+        {
+            return value < 0 ? -Biggest : Biggest;
+        }
     }
 
     /// <summary>

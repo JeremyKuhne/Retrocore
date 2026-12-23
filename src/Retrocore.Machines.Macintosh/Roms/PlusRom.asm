@@ -93,6 +93,15 @@
 .include "PlusRom.SonyDrives.asm"
 .include "PlusRom.SonySectors.asm"
 .include "PlusRom.HardDisk20.asm"
+.include "PlusRom.Atp.asm"
+.include "PlusRom.Mpp.asm"
+.include "PlusRom.AppleTalkLink.asm"
+.include "PlusRom.MppOpen.asm"
+.include "PlusRom.Names.asm"
+.include "PlusRom.Serial.asm"
+.include "PlusRom.SerialCalls.asm"
+.include "PlusRom.MenuDefinition.asm"
+.include "PlusRom.WindowDefinition.asm"
 
 ;; Where this source ends so far.
 SourceEnd:

@@ -91,6 +91,9 @@ LOCKED_BIT = 7
     ;; Status calls.
     ;; Also: dStatEnable (INSIDEMAC3)
     STATUS_BIT = 3
+    ;; A control call before a program's heap is made anew.
+    ;; Also: dNeedGoodBye (INSIDEMAC2)
+    GOODBYE_BIT = 4
 .endenum
 
 ;; The start of a driver, as offsets. The routines are words, offsets from the driver's start.

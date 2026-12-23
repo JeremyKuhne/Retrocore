@@ -6,21 +6,6 @@
 ;; Sets up the SCSI Manager, and starts the disks' drivers.
 InitScsi = $41FFC0
 
-;; The driver for the AppleTalk Transaction Protocol.
-AtpDriver = $419DA0
-
-;; The driver for AppleTalk's lower protocols.
-MppDriver = $41A6FA
-
-;; The drivers for the serial ports.
-SerialDrivers = $41B6D0
-
-;; The menus' definition procedure.
-MenuDefinition = $41BF40
-
-;; The windows' definition procedure.
-WindowDefinition = $41C346
-
 ;; The package for numbers as text.
 DecimalPackage = $41C9E0
 

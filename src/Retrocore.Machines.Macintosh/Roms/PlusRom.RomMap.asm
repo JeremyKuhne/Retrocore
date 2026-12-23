@@ -47,6 +47,7 @@ NO_ROM_NAME = $FFFF
     WRITES = 1 << (8 + Takes::WRITE_BIT)
     CONTROLS = 1 << (8 + Takes::CONTROL_BIT)
     ANSWERS = 1 << (8 + Takes::STATUS_BIT)
+    GOODBYE = 1 << (8 + Takes::GOODBYE_BIT)
     LOCKED = 1 << (8 + STAYS_LOCKED_BIT)
 .endenum
 

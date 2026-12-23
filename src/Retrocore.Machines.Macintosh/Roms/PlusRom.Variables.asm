@@ -18,6 +18,9 @@ Debugger = $0120
 ;; Where the disk's driver goes on, when it has waited or its work with the drive is done.
 DiskResume = $0124
 
+;; While <GiveModemCharacters> runs, where it returns to: its own characters are on the stack.
+ModemReturn = $0128
+
 ;; Nonzero while the disk driver reads to compare with memory: a byte. The startup clears the long here.
 ComparingRead = $012C
 
@@ -188,11 +191,24 @@ Key1Trans = $029E
 ;; The routine that turns a key of the keypad into a character, or 0.
 Key2Trans = $02A2
 
+;; The routine of <ExtStsDT> for channel B's lines that are the mouse's: down and up.
+MouseLinesRoutine = $02C2
+
 ;; The lines of the SCC's channel A at its last external or status interrupt: a byte.
 SccLinesA = $02CE
 
 ;; The lines of the SCC's channel B at its last external or status interrupt: a byte.
 SccLinesB = $02CF
+
+;; The serial drivers' <SerialVariable> for the modem port, or 0. For the printer port, <ABusVars> has it.
+PortAVariables = $02D0
+
+;; The <DeviceEntry> of the serial driver .AIn.
+PortAInput = $02D4
+
+;; The <DeviceEntry> of what has the printer port: AppleTalk's driver .MPP, or the serial driver .BIn. For the serial
+;; drivers, <ABusVars> is the address of their <SerialVariable>.
+PortBInput = $02DC
 
 ;; What the keyboard driver posts as the character of a key that has none, or, below 0, to have it post nothing: a
 ;; byte. It is $FF from the start, and the driver sets it to that again when it posts such a key.
@@ -503,9 +519,22 @@ SpeedBytesInUse = $0B0A
 ;; The drives that can be started from, a bit each by number, which the ones that failed lose: a word.
 StartupDrives = $0B0E
 
+;; A routine that is called before each control call of the driver .MPP, or 0 or a negative number for none.
+AppleTalkCallHook = $0B14
+
+;; A routine that is called before AppleTalk sends each packet, with the node that it goes to in D2, or 0 or a negative number
+;; for none.
+AppleTalkSendHook = $0B18
+
 ;; What the computer has: a byte. Bit 7 is set for a SCSI controller.
 ;; Also: HWCfgFlags (GMFH)
 HardwareFlags = $0B22
+
+;; The number of the item at the top of the open menu, when a long one has been scrolled: a word.
+MenuTopItem = $0B26
+
+;; Whether the open menu's last item is drawn: a word whose high byte isn't 0 if so.
+MenuAtEnd = $0B28
 
 ;; The SCSI disks whose drivers have been started, a bit each by number: a byte.
 StartedDisks = $0B2E
@@ -556,8 +585,9 @@ ResourcePermission = $0BA4
 ;; line's start.
 LineBreakStart = $0BA5
 
-;; A word the startup clears, and nothing else in the ROM uses.
-Variable0BAC = $0BAC
+;; At which side the text of a menu's items starts: 0 for the left, or negative for the right. <MenuDefinition> uses the
+;; word's low byte.
+MenuTextSide = $0BAC
 
 ;; The highest address that a heap zone under the stack ends at, or <ApplLimit> if that was set later: a long.
 HeapCeiling = $0BAE

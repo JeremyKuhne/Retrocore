@@ -691,7 +691,7 @@ HexDigits:
     clr.l [MouseButtonTicks].w
     clr.l [SysFontFam].w
     clr.l [WidthTabHandle].w
-    clr.w [Variable0BAC].w
+    clr.w [MenuTextSide].w
     clr.b [LineBreakStart].w
 
     ; The mouse's button as it is.

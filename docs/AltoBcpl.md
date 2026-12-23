@@ -112,6 +112,20 @@ The debugger knows the names in the program's load map, `<program>.BS`, a text f
 and static in octal. To debug a pack that `retrocore bcpl` made, copy the map out with
 `retrocore media get hello.dsk hello.BS --text`, and boot the pack with a launch whose `debugFile` is the map.
 
+In a program that the launch builds, breakpoints go on the lines of the BCPL sources, and the steps are by line, in the
+files that a source gets too.
+
+- A breakpoint needs a line that has code: the one a statement begins on, or a procedure's closing bracket.
+- The test of a `for`, a `while` or an `until` at the end of the loop is shown on the line with that word, and a switch's
+  choice of a case on the line with the `switchon`. A breakpoint there stops once, as the loop or the switch begins.
+- The test of a `repeatwhile` or a `repeatuntil` is mostly shown on the last line in the loop, as the compiler doesn't
+  say where it begins.
+- A file that is only on the pack has no lines, though the program can get it.
+- VS Code takes breakpoints in the files it knows as BCPL, by their type `.bcpl`. For another, such as a `.d`, choose
+  BCPL as its language.
+- A source in assembly has no lines yet, nor has a source whose listing, which the compiler makes for this, is more than
+  the pack has room for.
+
 A function breakpoint takes the name of a procedure or a label of the program's, the [call stack](Breakpoints.md)
 shows the procedures by name, and the disassembly and the memory view name the procedures and the static variables while
 the program is in memory.
@@ -125,8 +139,7 @@ the program is in memory.
   breakpoint on it never stops.
 - The breakpoint is an address: another program that runs there before yours stops at it too.
 
-The program's `<program>.SYMS` is for Swat, the Alto's own debugger. The BCPL sources themselves can't be stepped
-through yet.
+The program's `<program>.SYMS` is for Swat, the Alto's own debugger.
 
 Xerox's *BCPL Reference Manual* (September 1979) describes the language, the compiler and the loader, and the *Alto
 Operating System Reference Manual* the procedures a program can call. The assembler is in *Alto Subsystems* (October

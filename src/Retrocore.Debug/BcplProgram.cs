@@ -17,6 +17,13 @@ namespace Retrocore.Debug;
 internal sealed record BcplProgram(IReadOnlyDictionary<string, byte[]> Files, IReadOnlyList<BcplError> Errors)
 {
     /// <summary>
+    ///  Gets which BCPL source line the code is for, by compiled file (<c>.BR</c>); empty unless the build was asked
+    ///  for it.
+    /// </summary>
+    internal IReadOnlyDictionary<string, IReadOnlyList<BcplPlace>> Lines { get; init; } =
+        new Dictionary<string, IReadOnlyList<BcplPlace>>();
+
+    /// <summary>
     ///  Gets the load map's text, with the Alto's line ends, empty when there are errors.
     /// </summary>
     internal string Map =>

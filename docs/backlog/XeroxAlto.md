@@ -362,7 +362,8 @@ there.
 - The calls of the emulated instructions as a call stack, for BCPL's programs above all (built, 9).
 - Building Alto programs, with the Alto's own tools run on the emulated machine: BCPL's (built, 10), with the load
   map's names in the debugger (built, 11), and from a launch (built, 12). Left are a `retrocore.json` environment for
-  it, and Mesa. BCPL's programs can have sources in assembly (built, 13).
+  it, and Mesa. BCPL's programs can have sources in assembly (built, 13), and
+  the debugger shows the lines of the BCPL ones (built, 14).
 - RS-232, the other communications boards and raw host Ethernet.
 
 ## Progress
@@ -929,3 +930,9 @@ there.
   whose first word stops it), so an assembly source, whose second word can be anything, isn't taken as the first file.
   The load map calls assembly's names labels, and the debugger takes those of a file with no procedure as it does
   procedures.
+- **Phase 14, BCPL's source lines in the debugger** (2026-12-23): a launch's build has the compiler list its code
+  (`BCPL/F/A`), after each source line the words made for it. The lines have no numbers, so `BcplListing` finds each in
+  the source as the compiler reads it, with the files it gets in their places, and `BcplMapModule` puts them at the load
+  map's addresses. Code that has no line, at the end of a loop or a switch, is known by the labels that the lines before
+  jump to, and a procedure's return goes to its closing bracket. The listing also names each variable's place in the frame, which would give the local variables,
+  and `ASM/L` lists an assembly source's lines with their places. Neither is used yet.

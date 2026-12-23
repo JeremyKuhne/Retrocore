@@ -1,9 +1,9 @@
 # Backlog: the Apple IIgs
 
 Status: **in progress**, proposed 2026-12-18 and started 2026-12-21. The ROM sets are in the plans repository, and
-phases 2 to 7 are done, and the machine launches in the debugger, the extension and the Desktop ([its
-guide](../AppleIIgs.md)). The rest of phase 8 is next ([Progress](#progress)). The proposed decisions below go ahead as
-written unless Jeremy changes them; each phase ends in a review.
+phases 2 to 8 are done: the machine launches in the debugger, the extension and the Desktop ([its
+guide](../AppleIIgs.md)). Phase 9, the ROMs' source, is under way ([Progress](#progress)). The proposed decisions
+below go ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Apple IIgs (1986) is an Apple IIe and a 16-bit computer on one board. A WDC 65C816 runs at 2.8 MHz from fast RAM
 and ROM, or at 1 MHz whenever it touches the old machine [1 ch. 2]. Two custom chips split the work: the FPI (Fast
@@ -370,8 +370,9 @@ What is missing:
   of the two banks is to be looked at.
 
 Phases 2 to 7 are complete; `Apple2gsMouseFirmwareTests` calls the mouse firmware from AppleSoft and from machine code.
-Of phase 8, names for the firmware's memory in banks `$E0` and `$E1`, and **Add Card** for the 3.5 controller with
-Apple's firmware, whose drives need ids that differ from the disk port's, are to come.
+Phase 8 is complete: Retrocore Memory names the firmware's memory in banks `$E0` and `$E1` (`Apple2gsRegions`, and the
+constants of the ROMs' sources), and **Add Card** puts the 3.5 controller with Apple's firmware in a slot, its drives
+named by the slot.
 
 What the documents and MAME said to phase 0's questions about memory:
 

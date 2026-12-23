@@ -102,7 +102,9 @@ public sealed partial class DebugModuleTests
     }
 
     /// <summary>
-    ///  Debugger names for a banked source use known bus addresses, not raw offsets into PBR, DBR or direct page.
+    ///  Debugger names for a banked source use known bus addresses, not raw offsets into PBR, DBR or direct page; a
+    ///  constant with a bank of its own names its address through its offset in the data bank, except where the
+    ///  operand is indexed.
     /// </summary>
     [TestMethod]
     public void AddressConstantsRespectProgramAndDataBankProvenance()
@@ -120,18 +122,28 @@ public sealed partial class DebugModuleTests
             ProgramBankTable = $128040
             ProgramBankOffset = $8040
             LongData = $234567
+            BankedData = $E102DC
+            BankedTable = $E10300
+            BankedValue = $E10400
+            Vector = $E1006C
                 lda DataOffset
                 lda DirectOffset
                 lda LongData
+                ora a:BankedData
+                sta a:BankedTable,x
+                .a8
+                ora #<BankedValue
+                jsl Vector
                 jmp (ZeroBankPointer)
                 jmp (ProgramBankTable,x)
                 jsr (ProgramBankOffset,x)
-            """, "bank.asm"), new(W65C816Isa.Name, 0x128000, 32));
+            """, "bank.asm"), new(W65C816Isa.Name, 0x128000, 64));
 
         result.Diagnostics.Should().BeEmpty();
         SourceMapModule module = new(result, area: null);
         module.AddressConstants.Select(constant => (constant.Name, constant.Value)).Should()
-            .Equal(("ZeroBankPointer", 0x3000L), ("ProgramBankTable", 0x128040L), ("LongData", 0x234567L));
+            .Equal(("ZeroBankPointer", 0x3000L), ("ProgramBankTable", 0x128040L), ("LongData", 0x234567L),
+                ("Vector", 0xE1006CL), ("BankedData", 0xE102DCL));
     }
 
     /// <summary>

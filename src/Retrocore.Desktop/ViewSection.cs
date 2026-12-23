@@ -65,6 +65,7 @@ internal sealed class ViewSection : StackPanel
 
     private readonly Control _content;
     private bool _open;
+    private bool _outlined;
 
     /// <summary>
     ///  Creates a section.
@@ -133,8 +134,20 @@ internal sealed class ViewSection : StackPanel
             }
         };
 
-        _header.GotFocus += (_, _) => PaintActions();
-        _header.LostFocus += (_, _) => PaintActions();
+        _header.GotFocus += (_, e) =>
+        {
+            // Only the Tab and arrow keys outline the header, so the keyboard shows where it is; a click doesn't.
+            bool byKey = e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional;
+            _outlined = byKey && e.Source == _header;
+            PaintActions();
+        };
+
+        _header.LostFocus += (_, _) =>
+        {
+            _outlined = false;
+            PaintActions();
+        };
+
         _header.PointerEntered += (_, _) => PaintActions();
         _header.PointerExited += (_, _) => PaintActions();
         _header.Themed(Border.BorderBrushProperty, Palette.Focus);
@@ -248,7 +261,7 @@ internal sealed class ViewSection : StackPanel
         bool show = _add is not null || (_open && (_header.IsPointerOver || _header.IsKeyboardFocusWithin));
         _actions.Opacity = show ? 1 : 0;
         _actions.IsHitTestVisible = show;
-        _header.BorderThickness = _header.IsKeyboardFocusWithin ? new Thickness(1) : new Thickness(0);
+        _header.BorderThickness = _outlined ? new Thickness(1) : new Thickness(0);
     }
 
     private static FlatButton HeaderButton(string icon, string title, Action<FlatButton> press)

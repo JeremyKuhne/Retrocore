@@ -415,6 +415,19 @@ internal static class Tour
             menu.Close();
         }
 
+        // Each ellipsis on the pane, on the rows and beside the machine's name.
+        FlatButton[] ellipses = [.. controls.OfType<FlatButton>().Where(button => AutomationProperties.GetName(button) == "More Actions...")];
+        int opened = 0;
+        foreach (FlatButton ellipsis in ellipses)
+        {
+            ellipsis.Press();
+            if (ellipsis.FindAncestorOfType<TreeRow>()?.MoreMenu is not { } menu) { continue; }
+            ExpectScale(menu, scale, "a row's ellipsis menu");
+            menu.Close();
+            opened++;
+        }
+
+        Expect(opened > 0 && ellipses.Length > opened, "the ellipses on the rows and beside the machine's name open menus");
         foreach ((FlatButton button, StatusPanel panel) in window.Controls.Panels)
         {
             string name = AutomationProperties.GetName(button) ?? "";

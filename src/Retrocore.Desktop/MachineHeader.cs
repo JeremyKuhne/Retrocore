@@ -51,7 +51,7 @@ internal sealed class MachineHeader : Border
     internal MachineHeader(PowerButtons power)
     {
         _power = power;
-        Padding = new Thickness(16, 9, 8, 10);
+        Padding = new Thickness(14, 9, 8, 10);
         _unsaved.Margin = new Thickness(6, 0, 0, 0);
         _unsaved.VerticalAlignment = VerticalAlignment.Center;
         DockPanel title = new();
@@ -98,7 +98,7 @@ internal sealed class MachineHeader : Border
         if (_iconFor != (machine, lit))
         {
             _iconFor = (machine, lit);
-            _icon.Child = MachineIcon.Create(machine, lit);
+            _icon.Child = new Viewbox { Width = 30, Height = 30, Child = MachineIcon.Create(machine, lit) };
         }
 
         _power.Show(running);

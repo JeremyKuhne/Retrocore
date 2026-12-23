@@ -33,6 +33,11 @@ internal sealed class TreeRow : Border
     private bool _focused;
 
     /// <summary>
+    ///  Gets the menu the row's ellipsis opened last, or null, for the tour.
+    /// </summary>
+    internal ContextMenu? MoreMenu { get; private set; }
+
+    /// <summary>
     ///  Creates a row.
     /// </summary>
     /// <param name="tree">The tree it is in.</param>
@@ -183,7 +188,10 @@ internal sealed class TreeRow : Border
             more.Click += (_, _) =>
             {
                 _tree.Select(this);
-                ContextMenu?.Open(more);
+
+                // The row's own menu opens only on the row, so the button has one like it.
+                MoreMenu ??= ViewTree.Menu([inline, .. node.Menu]);
+                MoreMenu.Open(more);
             };
 
             // An empty drive's stays out of the way, before its Insert.

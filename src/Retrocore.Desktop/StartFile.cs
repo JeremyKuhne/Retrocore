@@ -200,6 +200,7 @@ internal static class StartFile
             "MFS" or "HFS" => "macplus",
             "RS-DOS" => "coco2",
             _ when system.StartsWith("CP/M (Altair", StringComparison.Ordinal) => "altair",
+            _ when system == "CP/M (8-inch)" => "imsai",
             "CP/M (Kaypro II)" => "kaypro2",
             "CP/M (Kaypro 4)" => "kaypro4",
             _ when system.StartsWith("CP/M (TRS-80 Model 4", StringComparison.Ordinal) => "trs80-model4",

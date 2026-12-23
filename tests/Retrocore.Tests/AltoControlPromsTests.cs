@@ -21,6 +21,7 @@ public class AltoControlPromsTests
     private const string Sw1kSha256 = "a96a70cc44e2e588ae06dcb6a3f77d3db4e16aea0bc4b8609d0a4a0448a1958e";
     private const string Sw2kSha256 = "b517c62dc041c402097a2c59612b56db772f76c37cdff07f8be7fedb3bec6f8e";
     private const string Sw3kSha256 = "ea3974271ca4ba35618f19db12121f9f17620487299315b009fc2714bcbfd804";
+    private const string RamControlSha256 = "7c7e38ae1934df67d3380d3ccb73d0035754f86535c7085d0c978ca6e8a8b4bb";
 
     /// <summary>
     ///  The built PROMs are the dumps, bit for bit.
@@ -33,6 +34,7 @@ public class AltoControlPromsTests
         Sha256(AltoControlProms.BuildBankSwitch(AltoControlStoreConfiguration.OneKRam)).Should().Be(Sw1kSha256);
         Sha256(AltoControlProms.BuildBankSwitch(AltoControlStoreConfiguration.TwoKRom)).Should().Be(Sw2kSha256);
         Sha256(AltoControlProms.BuildBankSwitch(AltoControlStoreConfiguration.ThreeKRam)).Should().Be(Sw3kSha256);
+        Sha256(AltoControlProms.BuildRamControl()).Should().Be(RamControlSha256);
     }
 
     /// <summary>
@@ -44,6 +46,7 @@ public class AltoControlPromsTests
         string directory = AltoPromsTests.RomDirectory();
         AltoControlProms.Dispatch.ToArray().Should().Equal(Read(AltoControlProms.DispatchFile));
         AltoControlProms.BuildTaskCounter().Should().Equal(Read(AltoControlProms.TaskCounterFile));
+        AltoControlProms.BuildRamControl().Should().Equal(Read(AltoControlProms.RamControlFile));
         foreach (AltoControlStoreConfiguration configuration in Enum.GetValues<AltoControlStoreConfiguration>())
         {
             AltoControlProms.BuildBankSwitch(configuration)

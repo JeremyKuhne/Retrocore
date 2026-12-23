@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
 using Retrocore.Isa;
 using Retrocore.Machines.Chips;
@@ -41,6 +42,9 @@ internal sealed partial class ImsaiDebugTarget
     private readonly byte[] _pixels;
     private readonly S100MachinePanel _panel;
 
+    // Whether drive 0 had a disk when the machine last started.
+    private bool _foundDisk;
+
     // The terminal is white on black; a monitor of another phosphor shows it in that color.
     private string _screen = DebugScreens.White;
 
@@ -62,6 +66,9 @@ internal sealed partial class ImsaiDebugTarget
             ResetByPanel,
             machine.ExternalClear);
 
+        FloppyProcessor = machine.Bus.Floppy is { } floppy ? new(this, floppy) : null;
+        Processors = FloppyProcessor is null ? [this] : [this, FloppyProcessor];
+        Banks = FloppyProcessor is null ? [] : [FloppyProcessor.Bank];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = _ => VideoFrame(),
@@ -108,6 +115,30 @@ internal sealed partial class ImsaiDebugTarget
     }
 
     /// <summary>
+    ///  Runs the machine until CP/M shows its prompt, and types a command at it (<see cref="CpmPrompt"/>).
+    /// </summary>
+    /// <param name="command">The command, such as a program's name.</param>
+    /// <param name="seconds">The most of the machine's seconds to wait for the prompt.</param>
+    /// <param name="pace">
+    ///  Called after each fiftieth of a second of machine time with the cycles run so far, to pace the boot, or null.
+    /// </param>
+    /// <exception cref="TimeoutException">CP/M did not show its prompt in time.</exception>
+    internal void TypeAtPrompt(string command, double seconds, Action<long>? pace = null)
+    {
+        // The CP/M 2.2 disk of the SDK's catalog starts by running the commands in PROFILE.SUB.
+        CpmPrompt.Type(
+            _machine.Terminal,
+            command,
+            seconds,
+            pace,
+            ClockHertz,
+            busy: () => Drives.Any(drive => drive.Activity != DeviceActivity.Idle),
+            cycles => _machine.Run((ulong)cycles));
+
+        while (!_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
+    }
+
+    /// <summary>
     ///  The drives on the FIF.
     /// </summary>
     internal const int DiskDrives = 4;
@@ -126,6 +157,17 @@ internal sealed partial class ImsaiDebugTarget
     ///  Gets the machine.
     /// </summary>
     internal ImsaiMachine Machine => _machine;
+
+    /// <summary>
+    ///  Gets the FIF's own 8080, or null without the FIF.
+    /// </summary>
+    internal ImsaiFloppyDebugProcessor? FloppyProcessor { get; }
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<IDebugProcessor> Processors { get; }
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<DebugMemoryBank> Banks { get; }
 
     /// <inheritdoc/>
     public override string ThreadName => "IMSAI 8080";
@@ -234,16 +276,7 @@ internal sealed partial class ImsaiDebugTarget
         register.Name != "PSW" ? base.PointsTo(register, value) : null;
 
     /// <inheritdoc/>
-    public override (uint Target, int Length)? CallAt(uint address)
-    {
-        byte opcode = Peek(address);
-        return I8080CallStack.CallLength(opcode, is8085: false) switch
-        {
-            3 => ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3),
-            1 => ((ushort)(opcode & 0x38), 1),
-            _ => null
-        };
-    }
+    public override (uint Target, int Length)? CallAt(uint address) => I8080CallStack.CallAt(this, address);
 
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
@@ -268,7 +301,18 @@ internal sealed partial class ImsaiDebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        // The IMSAI has no ROM.
+        // The computer has no ROM; the FIF's firmware is its own 8080's, mapped when its source assembles to its bytes.
+        if (FloppyProcessor is not { } floppy) { return; }
+        string source = Path.Join(directory ?? ImsaiSdkModules.RomDirectory, ImsaiSdkModules.FirmwareSource);
+        if (!File.Exists(source)) { return; }
+        AssemblyResult firmware = ImsaiSdkModules.AssembleFirmware(source);
+        ReadOnlySpan<byte> bytes = firmware.Sections[0].Bytes.Span;
+        for (int address = 0; address < bytes.Length; address++)
+        {
+            if (floppy.Peek((uint)address) != bytes[address]) { return; }
+        }
+
+        debug.Add(new SourceMapModule(firmware, ImsaiFloppyArea.Controller));
     }
 
     /// <inheritdoc/>
@@ -400,13 +444,40 @@ internal sealed partial class ImsaiDebugTarget
 
     private static IReadOnlyList<ImsaiFloppyDrive> DrivesOf(ImsaiMachine machine) => machine.Bus.Floppy?.Interface.Drives ?? [];
 
+    /// <summary>
+    ///  Boots the disk in drive 0 when it went in after the machine started, as a saved machine's or the journal's does:
+    ///  the machine started without a disk, so the FIF's loader is not in memory.
+    /// </summary>
+    internal void BootInserted()
+    {
+        if (_foundDisk || Drives is not [{ Disk: not null }, ..]) { return; }
+
+        // The reset is the launch's, not one to stop for.
+        Reset();
+        _ = TakeResetStop();
+    }
+
+    /// <summary>
+    ///  Has the FIF's firmware look for a disk before one goes in, as it does only when it starts: a program is about to
+    ///  be loaded, and the firmware would write its loader over it. The machine is at its reset again, running.
+    /// </summary>
+    internal void PassDiskCheck()
+    {
+        if (_foundDisk || _machine.Bus.Floppy is null) { return; }
+        _machine.Reset();
+        _machine.Run(LoaderWait);
+        _machine.Processor.Reset();
+        _machine.FrontPanel.Run();
+    }
+
     // Presses RUN on a machine just reset. With a disk in drive 0, it first presses EXAMINE until the FIF's firmware has
     // written its loader and pointed the jump at 0 to it: the FIF gets at most a byte in for each cycle that the panel
     // gives the stopped CPU. An operator can press it once, and then RUN, which lets in the rest, but the loader would
     // then be running before the launch has put its own program in.
     private void Start()
     {
-        if (Drives is [{ Disk: not null }, ..])
+        _foundDisk = Drives is [{ Disk: not null }, ..];
+        if (_foundDisk)
         {
             // The RAM may still have the last loader's jump, which would end the presses before the first.
             _machine.Bus.Write(1, 0);

@@ -152,35 +152,8 @@ internal sealed partial class AltairDebugTarget
     /// <exception cref="TimeoutException">CP/M did not show its prompt in time.</exception>
     internal void TypeAtPrompt(string command, double seconds, Action<long>? pace = null)
     {
-        ulong begin = _machine.Processor.CycleCount;
-        ulong end = begin + (ulong)(seconds * AltairTiming.ClockHertz);
-        while (!AtPrompt())
-        {
-            if (_machine.Processor.CycleCount >= end)
-            {
-                throw new TimeoutException(
-                    $"CP/M did not show its prompt within {seconds} seconds to type {command}; is a system disk in drive 0?");
-            }
-
-            _machine.Run(AltairTiming.ClockHertz / 50);
-            pace?.Invoke((long)(_machine.Processor.CycleCount - begin));
-        }
-
-        foreach (char character in command) { _machine.Terminal.Type((byte)character); }
-        _machine.Terminal.Type(13);
+        CpmPrompt.Type(_machine.Terminal, command, seconds, pace, AltairTiming.ClockHertz, busy: null, cycles => _machine.Run((ulong)cycles));
         while (!_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
-    }
-
-    // Whether the terminal's last line with text on it is CP/M's prompt, A> and nothing after it.
-    private bool AtPrompt()
-    {
-        for (int row = AltairTerminal.Rows - 1; row >= 0; row--)
-        {
-            string line = _machine.Terminal.Line(row).TrimEnd();
-            if (line.Length != 0) { return line == "A>"; }
-        }
-
-        return false;
     }
 
     /// <summary>
@@ -337,16 +310,7 @@ internal sealed partial class AltairDebugTarget
         register.Name != "PSW" ? base.PointsTo(register, value) : null;
 
     /// <inheritdoc/>
-    public override (uint Target, int Length)? CallAt(uint address)
-    {
-        byte opcode = Peek(address);
-        return I8080CallStack.CallLength(opcode, is8085: false) switch
-        {
-            3 => ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3),
-            1 => ((ushort)(opcode & 0x38), 1),
-            _ => null
-        };
-    }
+    public override (uint Target, int Length)? CallAt(uint address) => I8080CallStack.CallAt(this, address);
 
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;

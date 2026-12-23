@@ -3,7 +3,7 @@
 Retrocore's IMSAI 8080 is [`ImsaiMachine`](../src/Retrocore.Machines.Imsai/ImsaiMachine.cs): a state-exact 8080, RAM,
 the SIO 2 serial board with a terminal, the CP-A front panel, and the FIF floppy system. It boots CP/M and IMDOS from
 disks, and runs IMSAI's Self-Contained System and its 4K and 8K BASICs, all from images you supply. This guide covers
-what it emulates and how to debug on it. [The backlog](backlog/Imsai8080.md) has what comes next, debugging with disks
+what it emulates and how to debug on it. [The backlog](backlog/Imsai8080.md) has what comes next, more boards
 first.
 
 ## The machine
@@ -108,6 +108,7 @@ The VS Code extension and Retrocore Desktop list **IMSAI 8080**; a launch config
 | `upperCase` | false | Caps lock: letters type as capitals, as IMSAI's BASICs need. |
 | `disks` | | Images for drives 0 to 3. Any fits the FIF. |
 | `diskController` | true with `disks` or `floppyFirmware` | Fits the FIF without a disk, to insert one later. |
+| `command` | | A command typed at the first CP/M prompt that stays a second with the disks idle, such as a program's name. |
 | `floppyFirmware` | The SDK's | A 2 KB file with the FIF's firmware, to run in place of the SDK's build. |
 | `sdkRoms` | The SDK's | A folder with the SDK's ROM sources, to build the firmware from. |
 
@@ -138,7 +139,7 @@ Greeting: .byte "HELLO, IMSAI", 13, 10, 0
 ```
 
 The call stack follows `CALL`, the conditional calls and `RST`, and watchpoints work on ports as well as memory. In a
-[project](../sdk/1/README.md), the machine is `imsai`, and its programs use the `bare` environment.
+[project](../sdk/1/README.md), the machine is `imsai`, and its programs use the `bare` or the `cpm` environment.
 
 The panel shows the terminal. **Ctrl** with a letter types its control character, the arrow keys send ^H, ^J, ^K and
 ^L, and **Ctrl+F12** or **Ctrl+Break** is RESET; the key bar has **Esc**, **Reset** and **Clear Screen** (the debug
@@ -165,8 +166,12 @@ The debug adapter's `retro/panel` request, with no arguments, returns the `layou
 level from 0 to 255 for each light in the layout's order, and `switches`, the value of the 16. Each `retro/frame` has
 the same `panel`. With a `switch`'s id and `up`, true or false, the request pushes that switch.
 
-Retro Devices has the drives, to insert, eject, save and protect disks. The debugger stops only in the computer's
-program; the FIF's 8080 is not a thread yet.
+Retro Devices has the drives, to insert, eject, save and protect disks.
+
+**The FIF's 8080** is a thread beside the computer's, `FIF 8080`, with its registers, a call stack, its own memory
+(`fif:0x0800` in the memory view) and its firmware's source, `Fifware.asm`. Both run at once: a breakpoint in the
+firmware stops the machine on that thread, and stepping it runs the computer along. The firmware shows its source when
+its bytes are the SDK's build's; `floppyFirmware` may give others. The debugger writes only the board's RAM.
 
 ### IMSAI's software
 
@@ -182,6 +187,12 @@ The images are yours to supply. A disk needs only its path:
     "stopOnEntry": false
 }
 ```
+
+To run a program from the disk, add `"command": "STAT"`: it is typed at the first CP/M prompt that stays a second with the
+disks idle, and a breakpoint at `$0100` stops at the program's start.
+[`retrocore --cpm add`](Apple2.md#slots-and-cards) puts a file on the disk, and a
+[project](../sdk/1/README.md)'s `cpm` target does all of it: it builds a `.COM` file, puts it on a copy of z80pack's
+CP/M 2.2 disk, and debugs it from its entry with its source.
 
 CP/M 1.31 and 2.2 and IMDOS 2.02 and 2.05 boot to their prompts. Programs on their own are raw binary files; an Intel
 HEX file has to be converted first. Each loads and starts at `$0000`:
@@ -219,8 +230,9 @@ HEX file has to be converted first. Each loads and starts at `$0000`:
   compare its second half with the EPROM's dump.
 - [`ImsaiFloppyTests`](../tests/Retrocore.Tests/ImsaiFloppyTests.cs) run the firmware's commands, errors, formatting and
   boot, and [`ImsaiDiskSoftwareTests`](../tests/Retrocore.Tests/ImsaiDiskSoftwareTests.cs) boot five CP/M and IMDOS
-  disks, and boot one again from its saved image to find a file saved on it, with the images in `RETROCORE_IMSAI_DISKS`
-  or the cache's `imsai-disks` folder. No other simulator has read a disk formatted here yet.
+  disks, boot one again from its saved image to find a file saved on it, and step a program a launch names, with the
+  images in `RETROCORE_IMSAI_DISKS` or the cache's `imsai-disks` folder. No other simulator has read a disk formatted
+  here yet.
 - [`Usart8251Tests`](../tests/Retrocore.Tests/Usart8251Tests.cs) check the 8251 against its data sheet.
 - [`ImsaiDebugTargetTests`](../tests/Retrocore.Tests/ImsaiDebugTargetTests.cs) check the launch's options, and that the
   machine runs after a launch and a reset.

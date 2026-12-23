@@ -429,6 +429,29 @@ public class AltoDebugTargetTests
     }
 
     /// <summary>
+    ///  The display panel's keyset keys, by place from the left, go down and up, or up all together.
+    /// </summary>
+    [TestMethod]
+    public void TakesTheKeyset()
+    {
+        AltoDebugTarget target = Start(out _);
+        AltoMouse mouse = target.Machine.Mouse;
+        Func<JsonObject, JsonObject> keyset = target.Requests["alto/keyset"];
+        keyset(new() { ["code"] = 0, ["pressed"] = true });
+        keyset(new() { ["code"] = 4, ["pressed"] = true });
+        Down().Should().Equal(0, 4);
+        keyset(new() { ["code"] = 0, ["pressed"] = false });
+        Down().Should().Equal(4);
+        keyset(new() { ["releaseAll"] = true });
+        Down().Should().BeEmpty();
+
+        Action wrong = () => keyset(new() { ["code"] = 5, ["pressed"] = true });
+        wrong.Should().Throw<ArgumentException>();
+
+        IEnumerable<int> Down() => Enumerable.Range(0, AltoMouse.KeysetKeys).Where(mouse.IsKeysetDown);
+    }
+
+    /// <summary>
     ///  Through the debugger: an <c>alto</c> launch stops at entry between instructions, a step runs one, and the
     ///  Disassembly view writes the instruction at the program counter.
     /// </summary>
@@ -454,6 +477,7 @@ public class AltoDebugTargetTests
         (pc % 2).Should().Be(0, "instructions are words");
 
         client.Request("alto/mouse", new() { ["dx"] = 3, ["pressed"] = true, ["button"] = 1 });
+        client.Request("alto/keyset", new() { ["code"] = 2, ["pressed"] = true });
 
         JsonObject[] rows = Disassemble(client, (int)pc, count: 1);
         rows[0].String("instruction").Should().NotStartWith(".byte", $"from {entry:X} the step reached a word at {pc:X}");

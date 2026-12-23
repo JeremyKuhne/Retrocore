@@ -126,6 +126,7 @@ public static class ImageConverter
             "TD0" => Floppy(TelediskFormat.Read(image), [], TelediskFormat.HasComment(image) ? CommentNote : null),
             "A2R" => Flux(image),
             "Kaypro sectors" => [.. Floppy(Trs80DiskImage.ReadKaypro(image, ".img").Disk, [], RestNote(image, KayproLength(image))).Where(target => target.Format != "IMG")],
+            MediaRecognizer.Ibm3740Sectors => [.. Floppy(Ibm3740Format.Read(image), []).Where(target => target.Format != "IMG")],
             "SSD" or "DSD" => Floppy(AcornDiskImage.Read(image, reading.Format == "DSD"), []),
             "D64" or "G64" or "G71" => Commodore(image),
             "ATR" or "ATX" or "XFD" => Atari(image),
@@ -328,6 +329,14 @@ public static class ImageConverter
         if (sectors.Any(sector => sector.DoubleDensity && sector.Data.Length == 512))
         {
             targets.Add(new("IMG", "img", () => Encode("IMG")));
+        }
+
+        if (sectors.Count != 0
+            && disk.Sides == 1
+            && disk.Cylinders <= Ibm3740Format.Tracks
+            && sectors.All(sector => !sector.DoubleDensity && sector.Data.Length == Ibm3740Format.SectorSize))
+        {
+            targets.Add(new("IMG", "img", () => Encode(Ibm3740Format.Name)));
         }
 
         return targets;

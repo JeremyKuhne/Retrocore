@@ -12,8 +12,8 @@ namespace Retrocore.Debug.Project;
 
 /// <summary>
 ///  The <c>cpm</c> environment: a CP/M 2.2 program as a <c>.COM</c> file, which the CCP loads at <c>$0100</c> and runs
-///  when its name is typed at the prompt: on the Kaypro II, the TRS-80 Model 4, the Altair, and the Apple II Plus and
-///  IIe with the Z-80 SoftCard.
+///  when its name is typed at the prompt: on the Kaypro II, the TRS-80 Model 4, the Altair, the IMSAI, and the Apple II
+///  Plus and IIe with the Z-80 SoftCard.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -22,8 +22,9 @@ namespace Retrocore.Debug.Project;
 ///   source, so the disk is the machine's CP/M system disk, found by its hash (<see cref="BootMedia"/>), with the
 ///   program added as <c>&lt;NAME&gt;.COM</c> and the target's <c>files</c> under their names (<see cref="CpmDisk"/>,
 ///   in the machine's sector order, <see cref="CpmSectorOrder"/>): the Kaypro II's as <c>&lt;name&gt;.img</c>, the
-///   Model 4's (Montezuma Micro's CP/M 2.2) as <c>&lt;name&gt;.dmk</c>, the Altair's (CP/M 2.2b, 56K) as
-///   <c>&lt;name&gt;.dsk</c>, and the SoftCard's (Microsoft's CP/M 2.20B, 44K) as <c>&lt;name&gt;.dsk</c> in DOS order.
+///   Model 4's (Montezuma Micro's CP/M 2.2) as <c>&lt;name&gt;.dmk</c>, the Altair's (CP/M 2.2b, 56K) and
+///   the IMSAI's (CP/M 2.2, 54K) as <c>&lt;name&gt;.dsk</c>, and the SoftCard's (Microsoft's CP/M 2.20B, 44K) as
+///   <c>&lt;name&gt;.dsk</c> in DOS order.
 ///   Without the system disk the build fails naming it, as a launch does, or with <c>--allow-missing-media</c> writes
 ///   the program alone. A launch puts the disk in the drive CP/M boots, and once CP/M shows <c>A&gt;</c>, types the
 ///   program's name; on the Apple II the program runs on the SoftCard's Z80. The Model 4P and the Apple II without its
@@ -83,6 +84,18 @@ internal sealed class CpmEnvironment : TargetEnvironment
                 byte[] copy = [.. image];
                 CpmSectorOrder.Altair(copy, records);
                 return copy;
+            }),
+        ["imsai"] = new(
+            "cpm22-imsai",
+            CpmGeometry.Ibm3740,
+            ".dsk",
+            "IMSAI CP/M disk",
+            image => CpmSectorOrder.Ibm3740(image),
+            (image, records) =>
+            {
+                byte[] copy = [.. image];
+                CpmSectorOrder.Ibm3740(copy, records);
+                return copy;
             })
     };
 
@@ -129,11 +142,11 @@ internal sealed class CpmEnvironment : TargetEnvironment
     /// <remarks>
     ///  <para>
     ///   The machine boots CP/M and the CCP loads the program, which the disk's few K free keep small, in a few of the
-    ///   machine's seconds, the Model 4's after its CP/M lists the disk; a launch that has not started it in 30 has
-    ///   failed, such as at a disk error.
+    ///   machine's seconds, the Model 4's after its CP/M lists the disk and the IMSAI's, after its CP/M runs the commands
+    ///   in PROFILE.SUB, in 35; a launch that has not started it in 60 has failed, such as at a disk error.
     ///  </para>
     /// </remarks>
-    internal override int BootSeconds => 30;
+    internal override int BootSeconds => 60;
 
     /// <inheritdoc/>
     internal override IReadOnlyList<string> Extensions { get; } = [".com", ".img", ".dmk", ".dsk"];
@@ -143,7 +156,7 @@ internal sealed class CpmEnvironment : TargetEnvironment
     {
         if (!BuildsFor(target.Machine))
         {
-            yield return $"the 'cpm' environment builds only for the Kaypro II, the Model 4, the Altair and the Apple II Plus and IIe with the SoftCard yet, whose CP/M system disks the SDK lists; {target.Machine.Id} needs its own";
+            yield return $"the 'cpm' environment builds only for the Kaypro II, the Model 4, the Altair, the IMSAI and the Apple II Plus and IIe with the SoftCard yet, whose CP/M system disks the SDK lists; {target.Machine.Id} needs its own";
         }
 
         // The CCP runs its own commands of these names rather than a file's.
@@ -162,7 +175,8 @@ internal sealed class CpmEnvironment : TargetEnvironment
     /// <remarks>
     ///  <para>
     ///   The launch puts its own disk in the drive CP/M boots and types the program's name, so a target cannot give
-    ///   <c>disks</c> or <c>command</c>, nor on the Model 4 and the Altair <c>diskController</c>, which the launch fits,
+    ///   <c>disks</c> or <c>command</c>, nor on the Model 4, the Altair and the IMSAI <c>diskController</c>, which
+    ///   the launch fits,
     ///   nor on the Altair <c>proms</c>, as it boots through DBL, or <c>console</c>, as CP/M 2.2b's console is the
     ///   2SIO, nor on the Apple II <c>softCard</c> or the Disk II's options, as the launch fits the card in slot 4 and
     ///   the Disk II in slot 6, nor the Mockingboard, or a mouse, 3.5-inch controller or ProFile in slot 4, nor on the II Plus a <c>slot0</c> other than its
@@ -176,7 +190,7 @@ internal sealed class CpmEnvironment : TargetEnvironment
         {
             "kaypro2" => ["disks", "command"],
             "altair" => ["disks", "command", "diskController", "proms", "console"],
-            "trs80-model4" => ["disks", "command", "diskController"],
+            "imsai" or "trs80-model4" => ["disks", "command", "diskController"],
             _ =>
             [
                 "disks", "command", "diskController", "softCard", "diskImage", "diskBootRom", "diskSequencerRom",

@@ -5,6 +5,7 @@
 using Retrocore.Machines.Altair;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple3;
+using Retrocore.Machines.Imsai;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media;
@@ -225,6 +226,20 @@ public sealed class NewImageTests
         AltairDiskTests.Type(machine, "SAVE 4 TEST.COM");
         AltairDiskTests.Type(machine, "DIR");
         AltairDiskTests.Screen(machine).Should().Contain("A: TEST     COM");
+    }
+
+    /// <summary>
+    ///  An IMSAI starts CP/M from a new disk that was given it, whose <c>PROFILE.SUB</c> is not there to run.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void ImsaiStartsFromANewDisk()
+    {
+        byte[] system = ImsaiTestFiles.DiskOrSkip("cpm22.dsk");
+        byte[] image = NewImage.Create(Kind("cpm-8inch"), ".dsk", system: Open(system, ".dsk"));
+        ImsaiMachine machine = ImsaiDiskSoftwareTests.Boot(Ibm3740Format.Read(image));
+        ImsaiDiskSoftwareTests.Type(machine, "DIR", seconds: 5);
+        ImsaiDiskSoftwareTests.Screen(machine).Should().Contain("54K CP/M 2.2").And.Contain("NO FILE");
     }
 
     private static void Start(byte[] image, string prompt, bool saves)

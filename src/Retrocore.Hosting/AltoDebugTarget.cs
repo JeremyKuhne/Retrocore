@@ -62,6 +62,7 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
         {
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
             ["alto/mouse"] = Mouse,
+            ["alto/keyset"] = Keyset,
             ["retro/media"] = Media
         };
     }
@@ -371,6 +372,30 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
             _machine.Mouse.SetButtons(button, pressed);
         }
 
+        return [];
+    }
+
+    // The keyset: presses or lets go of the key in code, 0 for the left-most to 4, or with releaseAll all of them.
+    private JsonObject Keyset(JsonObject args)
+    {
+        if (args.Bool("releaseAll") ?? false)
+        {
+            for (int key = 0; key < AltoMouse.KeysetKeys; key++)
+            {
+                _machine.Mouse.SetKeyset(key, down: false);
+            }
+
+            return [];
+        }
+
+        int code = args.Int("code") ?? throw new ArgumentException("code is required.");
+        bool pressed = args.Bool("pressed") ?? throw new ArgumentException("pressed is required.");
+        if (code is < 0 or >= AltoMouse.KeysetKeys)
+        {
+            throw new ArgumentException("code must be 0 (the left-most key) to 4.");
+        }
+
+        _machine.Mouse.SetKeyset(code, pressed);
         return [];
     }
 

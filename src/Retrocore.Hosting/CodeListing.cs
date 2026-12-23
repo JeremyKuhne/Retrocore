@@ -96,7 +96,7 @@ internal static class CodeListing
             "ProDOS" or "DOS 3.2" or "DOS 3.3" or "SOS" or "Acorn DFS" => ("Mos6502", "6502"),
             _ when FilePreview.IsRsDos(fileSystem) => ("M6809", "6809"),
             "TRS-80 Level I tape" => ("Z80", "Z80"),
-            "CP/M (Altair)" => ("I8080", "8080"),
+            "CP/M (Altair)" or "CP/M (8-inch)" => ("I8080", "8080"),
             _ when FilePreview.IsModel100(fileSystem) => ("I8085", "8085"),
             _ when FilePreview.IsCommodore(fileSystem) => ("Mos6502", "6502"),
             _ when FilePreview.IsCpm(fileSystem) => ("Z80", "Z80"),

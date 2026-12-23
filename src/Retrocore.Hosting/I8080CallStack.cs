@@ -89,6 +89,23 @@ internal sealed class I8080CallStack : FrameTracker
         _ => 0
     };
 
+    /// <summary>
+    ///  Gets the call at an address: where it goes and its length.
+    /// </summary>
+    /// <param name="memory">The memory.</param>
+    /// <param name="address">The address.</param>
+    /// <returns>The call, or null when the instruction there is none.</returns>
+    internal static (uint Target, int Length)? CallAt(IDebugMemory memory, uint address)
+    {
+        byte opcode = memory.Peek(address);
+        return CallLength(opcode, is8085: false) switch
+        {
+            3 => ((ushort)(memory.Peek((ushort)(address + 1)) | (memory.Peek((ushort)(address + 2)) << 8)), 3),
+            1 => ((ushort)(opcode & 0x38), 1),
+            _ => null
+        };
+    }
+
     /// <inheritdoc/>
     protected override bool Intact(in CallFrame frame) => Word(frame.Slot) == frame.Return;
 

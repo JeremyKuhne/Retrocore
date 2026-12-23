@@ -687,6 +687,25 @@ internal static class MediaTour
         Press(window, Key.W, KeyModifiers.Control);
         await Settle(window);
 
+        // Deletes a file of the whole disk, and recovers it.
+        string other = Path.Join(disks, "deleted.dsk");
+        File.WriteAllBytes(other, Read(image).Delete("NOTES"));
+        window.OpenPath(other);
+        await Settle(window);
+        pane = window.Right.Location?.Title == "deleted.dsk" ? window.Right : window.Left;
+        Expect(pane.Rows.All(item => item.Name != "NOTES"), "a deleted file does not show");
+        Task recover = window.RecoverFiles();
+        await shot("m04i-deleted");
+        Press(window, Key.Enter);
+        await recover;
+        await shot("m04j-recovered");
+        Expect(pane.Rows.Any(item => item.Name == "NOTES"), "a recovered file shows again");
+        Expect(ImageEdits.Find(other)?.Bytes.SequenceEqual(image) == true, "the disk is as it was before the file was deleted");
+        Expect(pane.IsKeyboardFocusWithin, "the keyboard goes back to the files after a recovery");
+        await window.Undo();
+        Press(window, Key.W, KeyModifiers.Control);
+        await Settle(window);
+
         static IEditableVolume Read(byte[] image) => (IEditableVolume)MediaRecognizer.Read(image, ".dsk")[0].Volumes[0];
     }
 

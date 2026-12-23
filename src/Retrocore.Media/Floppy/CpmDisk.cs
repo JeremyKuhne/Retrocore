@@ -112,15 +112,21 @@ public static class CpmDisk
         CheckName(next.Name, next.Type);
         List<int> entries = Require(image, geometry, old.Name, old.Type, old.User);
         CheckWritable(image, geometry, entries, old.Name, old.Type);
-        byte[] text = Encoding.ASCII.GetBytes(next.Name.PadRight(8) + next.Type.PadRight(3));
         foreach (int index in entries)
         {
             Span<byte> entry = Entry(image, geometry, index);
             entry[0] = (byte)next.User;
-            for (int character = 0; character < text.Length; character++)
-            {
-                entry[1 + character] = (byte)((entry[1 + character] & 0x80) | text[character]);
-            }
+            PutName(entry, next.Name, next.Type);
+        }
+    }
+
+    // Names an entry, whose attributes, the characters' top bits, stay.
+    private static void PutName(Span<byte> entry, string name, string type)
+    {
+        byte[] text = Encoding.ASCII.GetBytes(name.PadRight(8) + type.PadRight(3));
+        for (int character = 0; character < text.Length; character++)
+        {
+            entry[1 + character] = (byte)((entry[1 + character] & 0x80) | text[character]);
         }
     }
 
@@ -302,6 +308,76 @@ public static class CpmDisk
         List<int> entries = Require(image, geometry, name, type, user);
         CheckWritable(image, geometry, entries, name, type);
         foreach (int index in entries) { Entry(image, geometry, index)[0] = Unused; }
+    }
+
+    /// <summary>
+    ///  Finds the deleted files whose entries are all still there: one for each part of the file, from its first. Of
+    ///  files with the same name, whose parts cannot be told apart, only those of one entry are found.
+    /// </summary>
+    /// <param name="image">The disk image.</param>
+    /// <param name="geometry">The disk's geometry.</param>
+    /// <returns>Each file's entries, in the file's order.</returns>
+    internal static IReadOnlyList<IReadOnlyList<int>> Deleted(byte[] image, CpmGeometry geometry)
+    {
+        List<IReadOnlyList<int>> files = [];
+        IEnumerable<IGrouping<string, int>> named = Enumerable.Range(0, geometry.DirectoryEntries)
+            .Where(index => IsDeleted(Entry(image, geometry, index)))
+            .GroupBy(index => Full(Text(Entry(image, geometry, index)[1..9]), Text(Entry(image, geometry, index)[9..12])));
+
+        foreach (IGrouping<string, int> entries in named)
+        {
+            int[] ordered = [.. entries.OrderBy(Part)];
+            if (ordered.Select(Part).Distinct().Count() == ordered.Length)
+            {
+                // Each but the last is full, or something is missing between them.
+                bool isWhole = Part(ordered[^1]) == ordered.Length - 1
+                    && ordered.SkipLast(1).All(index => IsFull(Entry(image, geometry, index), geometry));
+
+                if (isWhole) { files.Add(ordered); }
+            }
+            else
+            {
+                files.AddRange(ordered.Where(index => Part(index) == 0 && !IsFull(Entry(image, geometry, index), geometry)).Select(index => (int[])[index]));
+            }
+        }
+
+        return [.. files.OrderBy(file => file[0])];
+
+        // Which of the file's entries one is.
+        int Part(int index) => Extent(Entry(image, geometry, index)) / (geometry.ExtentMask + 1);
+    }
+
+    /// <summary>
+    ///  Puts a deleted file back.
+    /// </summary>
+    /// <param name="image">The disk image, which is changed.</param>
+    /// <param name="geometry">The disk's geometry.</param>
+    /// <param name="entries">Its entries, as <see cref="Deleted"/> gives them.</param>
+    /// <param name="key">Its user and new name, or null for user 0 and the name it had.</param>
+    internal static void Recover(byte[] image, CpmGeometry geometry, IReadOnlyList<int> entries, (int User, string Name, string Type)? key)
+    {
+        foreach (int index in entries)
+        {
+            Span<byte> entry = Entry(image, geometry, index);
+            entry[0] = (byte)(key?.User ?? 0);
+            if (key is { } next) { PutName(entry, next.Name, next.Type); }
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether an entry holds as much of its file as it can, so that the file can go on in another.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <param name="geometry">The disk's geometry.</param>
+    /// <returns>Whether it does.</returns>
+    internal static bool IsFull(ReadOnlySpan<byte> entry, CpmGeometry geometry) =>
+        (Extent(entry) & geometry.ExtentMask) == geometry.ExtentMask && entry[15] >= ExtentBytes / RecordSize;
+
+    // An unused entry that keeps what a file's had. One that was never used is all the same byte.
+    private static bool IsDeleted(ReadOnlySpan<byte> entry)
+    {
+        string type = Text(entry[9..12]);
+        return entry[0] == Unused && IsFileName(Text(entry[1..9]), 8) && (type.Length == 0 || IsFileName(type, 3));
     }
 
     /// <summary>
@@ -501,8 +577,12 @@ public static class CpmDisk
     // The number of an entry's last 16K extent, whose high part's top bits the BDOS uses as flags in memory.
     private static int Extent(ReadOnlySpan<byte> entry) => ((entry[14] & 0x3F) * 32) + (entry[12] & 0x1F);
 
-    // Where in the file an entry's last record ends.
-    private static int End(ReadOnlySpan<byte> entry) => (Extent(entry) * ExtentBytes) + (entry[15] * RecordSize);
+    /// <summary>
+    ///  Gets where in a file one of its entries' last record ends.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns>The bytes up to there.</returns>
+    internal static int End(ReadOnlySpan<byte> entry) => (Extent(entry) * ExtentBytes) + (entry[15] * RecordSize);
 
     private static Span<byte> Entry(byte[] image, CpmGeometry geometry, int index) =>
         image.AsSpan(geometry.BlockOffset(0) + (index * EntrySize), EntrySize);

@@ -29,8 +29,10 @@ internal sealed class DosDiskEditor
     private const int PairsPerList = DosDiskLayout.PairsPerList;
     private const int FirstPair = DosDiskLayout.FirstPair;
     private const int FreeMap = DosDiskLayout.FreeMap;
-    private const byte Deleted = 0xFF;
+    private const byte DeletedMark = 0xFF;
     private const int NameStart = 3;
+    private const int LastOfName = NameStart + DosFile.MaximumNameLength - 1;
+    private const byte Space = 0xA0;
 
     private readonly int _sectorsPerTrack;
     private readonly IReadOnlyList<DosCatalogEntry> _files;
@@ -123,8 +125,54 @@ internal sealed class DosDiskEditor
         DosCatalogEntry file = _files[index];
         Free(file, Used(except: index));
         Span<byte> entry = Disk.AsSpan(file.Place, DosDiskLayout.EntrySize);
-        entry[NameStart + DosFile.MaximumNameLength - 1] = entry[0];
-        entry[0] = Deleted;
+        entry[LastOfName] = entry[0];
+        entry[0] = DeletedMark;
+    }
+
+    /// <summary>
+    ///  Finds the deleted files whose lists still lead to as many sectors as the catalog counts for them, whoever has those
+    ///  now.
+    /// </summary>
+    /// <returns>Each file, with its first list where it was, and its sectors.</returns>
+    internal IReadOnlyList<(DosCatalogEntry Entry, IReadOnlyCollection<int> Sectors)> Deleted()
+    {
+        List<(DosCatalogEntry Entry, IReadOnlyCollection<int> Sectors)> files = [];
+        foreach (int place in Places())
+        {
+            byte[] entry = Disk.AsSpan(place, DosDiskLayout.EntrySize).ToArray();
+            if (entry[0] != DeletedMark) { continue; }
+
+            // The track took the place of the name's last character, which was a space unless the name was the longest.
+            entry[0] = entry[LastOfName];
+            entry[LastOfName] = Space;
+            DosCatalogEntry file = DosDisk.Entry(entry, place);
+            HashSet<int> sectors = SectorsOf(file, out bool whole);
+            if (whole && file.Track != 0 && sectors.Count == file.Sectors)
+            {
+                files.Add((file, sectors));
+            }
+        }
+
+        return files;
+    }
+
+    /// <summary>
+    ///  Puts a deleted file back, one of <see cref="Deleted"/>'s.
+    /// </summary>
+    /// <param name="place">Where its entry is on the disk.</param>
+    /// <param name="name">Another name for it, or null for its own.</param>
+    /// <exception cref="ArgumentException">The name is too long, or a DOS command could not hold it.</exception>
+    internal void Recover(int place, string? name)
+    {
+        byte[]? encoded = name is null ? null : DosDiskLayout.EncodeName(name);
+        Span<byte> entry = Disk.AsSpan(place, DosDiskLayout.EntrySize);
+        entry[0] = entry[LastOfName];
+        entry[LastOfName] = Space;
+        encoded?.CopyTo(entry[NameStart..]);
+        foreach (int number in SectorsOf(DosDisk.Entry(entry, place), out _))
+        {
+            Mark(number, isFree: false);
+        }
     }
 
     /// <summary>
@@ -245,19 +293,12 @@ internal sealed class DosDiskEditor
     private Span<byte> Vtoc() => Sector(CatalogTrack * _sectorsPerTrack);
 
     // The first catalog entry with no file.
-    private int UnusedEntry()
-    {
-        foreach (int number in CatalogSectors())
-        {
-            for (int index = 0; index < DosDiskLayout.EntriesPerSector; index++)
-            {
-                int entry = (number * SectorSize) + DosDiskLayout.FirstEntry + (index * DosDiskLayout.EntrySize);
-                if (Disk[entry] is 0 or Deleted) { return entry; }
-            }
-        }
+    private int UnusedEntry() => Places().Where(place => Disk[place] is 0 or DeletedMark).Select(place => (int?)place).FirstOrDefault()
+        ?? throw new IOException("The disk's catalog is full.");
 
-        throw new IOException("The disk's catalog is full.");
-    }
+    // Where each of the catalog's entries is on the disk.
+    private IEnumerable<int> Places() => CatalogSectors().SelectMany(number => Enumerable.Range(0, DosDiskLayout.EntriesPerSector)
+        .Select(index => (number * SectorSize) + DosDiskLayout.FirstEntry + (index * DosDiskLayout.EntrySize)));
 
     // The catalog's sectors, whose links are known to be good.
     private List<int> CatalogSectors()

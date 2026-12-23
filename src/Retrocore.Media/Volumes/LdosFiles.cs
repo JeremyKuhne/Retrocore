@@ -25,7 +25,7 @@ internal sealed class LdosFiles(
     FlatVolume files,
     IReadOnlyList<LdosFile> entries,
     LdosLayout disk,
-    Func<Action<FloppyDisk>, byte[]> image) : SectorFiles(files)
+    Func<Action<FloppyDisk>, byte[]> image) : SectorFiles(files), IRecoverableVolume
 {
     // Where the GAT says which granules are locked out, and the cylinders it says that of.
     private const int LockedOut = 0x60;
@@ -191,6 +191,30 @@ internal sealed class LdosFiles(
 
         layout.Write(layout.Directory, 0, table);
     });
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Deleting a file leaves its entry but for the bit that says it is in use. A file in more pieces than an entry has
+    ///   room for is not found, as deleting it clears the entries it goes on in.
+    ///  </para>
+    /// </remarks>
+    public IReadOnlyList<DeletedFile> Deleted() =>
+        Problems.Count != 0 ? [] : DeletedFiles.Whole(Map(), LdosChanges.Deleted(disk).Select(found => (
+            new DeletedFile(found.File.FullName, FreeName(found.File.FullName), found.File.Extension, found.File.Length, Sectors: 0, found.File.Position),
+            (IReadOnlyCollection<int>)[.. found.Granules.SelectMany(at => Enumerable.Range(
+                (at.Cylinder * disk.SectorsPerTrack) + (at.Granule * disk.SectorsPerGranule),
+                disk.SectorsPerGranule))])));
+
+    /// <inheritdoc/>
+    public byte[] Recover(DeletedFile file, string? name = null)
+    {
+        CheckWhole();
+        DeletedFiles.Require(this, file);
+        if (name is not null) { CheckNew(name); }
+        (string next, string extension) = Parse(name ?? file.Name);
+        return Changed(layout => LdosChanges.Recover(layout, file.Place, next, extension));
+    }
 
     private static NotSupportedException NoPassword() =>
         new("A TRS-80 file is locked by a password, which Retrocore does not set; the systems' ATTRIB does.");

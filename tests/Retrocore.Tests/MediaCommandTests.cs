@@ -7,6 +7,7 @@ using Retrocore.Debug;
 using Retrocore.Hosting;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Volumes;
 using Retrocore.Media.Trs80;
 
 namespace Retrocore.Tests;
@@ -87,6 +88,30 @@ public class MediaCommandTests
         Run(0, "check", Write("work.ssd", MediaExplorerFixtures.Ssd())).Should().Contain("not checked");
         Run(1, "repair", Write("other.dsk", MediaVolumeTests.Dos()), "1").Should().Contain("none of the 0");
         Run(2, "check", disk, "--all");
+    }
+
+    /// <summary>
+    ///  <c>deleted</c> lists the deleted files that are still whole, and <c>recover</c> puts one back.
+    /// </summary>
+    [TestMethod]
+    public void ListsAndRecoversDeletedFiles()
+    {
+        string disk = Write("games.dsk", MediaVolumeTests.Dos());
+        Run(0, "deleted", disk).Should().Contain("No deleted file is still whole.");
+        IEditableVolume before = Dos();
+        string name = before.List().First(file => !file.Locked).Path;
+        Run(0, "rm", disk, name);
+        Run(0, "deleted", disk).Should().Contain($"1. {name}  ");
+        Run(1, "recover", disk, "2").Should().Contain("none of the 1");
+        byte[] deleted = File.ReadAllBytes(disk);
+        Run(0, "recover", disk, "1").Should().Contain($"Recovered: {name}.");
+        File.ReadAllBytes(disk).Should().Equal(MediaVolumeTests.Dos());
+        File.WriteAllBytes(disk, deleted);
+        Run(0, "recover", disk, "1", "BACK AGAIN");
+        Dos().Read("BACK AGAIN").Should().Equal(before.Read(name));
+        Run(1, "deleted", Write("work.ssd", MediaExplorerFixtures.Ssd())).Should().Contain("does not find the deleted files");
+
+        IEditableVolume Dos() => (IEditableVolume)MediaRecognizer.Read(File.ReadAllBytes(disk), ".dsk")[0].Volumes[0];
     }
 
     /// <summary>

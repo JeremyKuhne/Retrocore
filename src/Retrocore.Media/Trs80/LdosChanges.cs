@@ -117,6 +117,71 @@ internal static class LdosChanges
     }
 
     /// <summary>
+    ///  Finds the deleted files whose entries still say where all of them was, whoever has that now.
+    /// </summary>
+    /// <param name="layout">The disk's layout.</param>
+    /// <returns>The files, and each one's granules.</returns>
+    internal static IReadOnlyList<(LdosFile File, IReadOnlyList<(int Cylinder, int Granule)> Granules)> Deleted(LdosLayout layout)
+    {
+        byte[] hit = layout.Read(layout.Directory, 1);
+        List<(LdosFile File, IReadOnlyList<(int Cylinder, int Granule)> Granules)> files = [];
+        foreach (int position in LdosDisk.Slots(layout))
+        {
+            byte[] entry = layout.Entry(position);
+            LdosFile file = LdosDisk.File(layout, entry, position, hit[position]);
+            if (hit[position] != 0
+                || (entry[0] & (LdosDisk.InUse | Extension | System)) != 0
+                || !LdosDisk.IsName(file.Name, file.Extension)
+                || Link(entry) is not null)
+            {
+                continue;
+            }
+
+            try
+            {
+                List<(int Cylinder, int Granule)> granules = [.. Granules(layout, entry, file.FullName)];
+                if (granules.Count * layout.SectorsPerGranule >= file.Sectors && granules.Distinct().Count() == granules.Count)
+                {
+                    files.Add((file, granules));
+                }
+            }
+            catch (InvalidDataException)
+            {
+                // Its extents are not those of a file on this disk.
+            }
+        }
+
+        return files;
+    }
+
+    /// <summary>
+    ///  Puts a deleted file back, one of <see cref="Deleted"/>'s.
+    /// </summary>
+    /// <param name="layout">The disk's layout.</param>
+    /// <param name="position">The position of its entry.</param>
+    /// <param name="name">Its name, which no other file on the disk has.</param>
+    /// <param name="extension">Its extension, or empty.</param>
+    /// <exception cref="ArgumentException">The name or extension is not one.</exception>
+    internal static void Recover(LdosLayout layout, int position, string name, string extension)
+    {
+        byte[] key = LdosDisk.Key(name, extension);
+        byte[] gat = layout.Read(layout.Directory, 0);
+        byte[] hit = layout.Read(layout.Directory, 1);
+        byte[] entry = layout.Entry(position);
+        entry[0] |= LdosDisk.InUse;
+        key.CopyTo(entry, 5);
+        foreach ((int cylinder, int granule) in Granules(layout, entry, name))
+        {
+            gat[cylinder] |= (byte)(1 << granule);
+        }
+
+        hit[position] = LdosDisk.Hash(key);
+        layout.WriteEntry(position, entry);
+        layout.Write(layout.Directory, 1, hit);
+        layout.Write(layout.Directory, 0, gat);
+    }
+
+    /// <summary>
     ///  Renames a file.
     /// </summary>
     /// <param name="layout">The disk's layout.</param>

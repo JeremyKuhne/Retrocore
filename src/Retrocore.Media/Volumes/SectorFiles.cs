@@ -74,6 +74,25 @@ internal abstract class SectorFiles(FlatVolume files) : FlatFiles(files), IRepai
     public virtual byte[] Separate(string path) => Write(path, Read(path), overwrite: true);
 
     /// <summary>
+    ///  Gets the first name like a deleted file's that no file has.
+    /// </summary>
+    /// <param name="name">The file's name.</param>
+    /// <returns>The name, the file's own when it is free.</returns>
+    protected string FreeName(string name) => DeletedFiles.FreeName(this, name, free => Files.Find(free) >= 0);
+
+    /// <summary>
+    ///  Refuses a name that a recovered file cannot have.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <exception cref="ArgumentException">The file system takes no such name.</exception>
+    /// <exception cref="IOException">Another file has the name.</exception>
+    protected void CheckNew(string name)
+    {
+        CheckName(name);
+        if (Files.Find(name) is >= 0 and int taken) { throw Taken(taken); }
+    }
+
+    /// <summary>
     ///  Refuses to take a sector for a file while another could have it.
     /// </summary>
     /// <exception cref="InvalidDataException">Not every file can be followed.</exception>

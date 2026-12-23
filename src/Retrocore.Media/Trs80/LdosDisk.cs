@@ -236,19 +236,29 @@ public static class LdosDisk
         {
             byte[] entry = layout.Entry(position);
             if (hit[position] == 0 || (entry[0] & InUse) == 0 || (entry[0] & 0x80) != 0) { continue; }
-            files.Add(new(
-                Encoding.ASCII.GetString(entry, 5, 8).TrimEnd(),
-                Encoding.ASCII.GetString(entry, 13, 3).TrimEnd(),
-                entry[0],
-                Length(entry),
-                entry[20] | (entry[21] << 8),
-                position,
-                Hash(entry.AsSpan(5, 11)) == hit[position],
-                IsLocked(layout, entry)));
+            files.Add(File(layout, entry, position, hit[position]));
         }
 
         return files;
     }
+
+    /// <summary>
+    ///  Reads what an entry says of its file.
+    /// </summary>
+    /// <param name="layout">The disk's layout.</param>
+    /// <param name="entry">The entry.</param>
+    /// <param name="position">Its position in the HIT.</param>
+    /// <param name="hash">What the HIT has there.</param>
+    /// <returns>The file.</returns>
+    internal static LdosFile File(LdosLayout layout, byte[] entry, int position, byte hash) => new(
+        Encoding.ASCII.GetString(entry, 5, 8).TrimEnd(),
+        Encoding.ASCII.GetString(entry, 13, 3).TrimEnd(),
+        entry[0],
+        Length(entry),
+        entry[20] | (entry[21] << 8),
+        position,
+        Hash(entry.AsSpan(5, 11)) == hash,
+        IsLocked(layout, entry));
 
     // Whether nobody deletes the file without its owner's password: it has one, and the level that the user's password
     // gives, or that anyone has when the user's is blank, is past REMOVE. A disk with LS-DOS 6.3's dates has no user's

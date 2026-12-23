@@ -1,0 +1,17 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Media.Volumes;
+
+namespace Retrocore.Media;
+
+/// <summary>
+///  A deleted file of a ProDOS or SOS volume, as far as its entry and its index blocks still say.
+/// </summary>
+/// <param name="File">The file.</param>
+/// <param name="Directory">The key block of its directory.</param>
+/// <param name="Storage">Its kind of storage, 1 to 3.</param>
+/// <param name="Blocks">All its blocks, its index blocks among them.</param>
+/// <param name="Swapped">Its index blocks whose halves ProDOS exchanged.</param>
+internal sealed record ProDosDeletedFile(DeletedFile File, int Directory, int Storage, IReadOnlyList<int> Blocks, IReadOnlyList<int> Swapped);

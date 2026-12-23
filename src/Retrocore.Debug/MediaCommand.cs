@@ -37,6 +37,8 @@ namespace Retrocore.Debug;
 ///  <para>
 ///   <c>check image</c> lists what is wrong with a volume (<see cref="VolumeCheck"/>), with an exit code of 1 when
 ///   something is, and <c>repair image number</c> repairs one of those, where there is a repair, as another change.
+///   <c>deleted image</c> lists the deleted files that are still whole, and <c>recover image number [name]</c> puts one of
+///   them back.
 ///  </para>
 ///  <para>
 ///   <c>put image file [name]</c> copies a file onto the image, <c>rm</c> deletes one, <c>mv</c> renames one, and
@@ -66,6 +68,8 @@ internal static class MediaCommand
                retrocore media map <image> [name] [--volume <number>]
                retrocore media check <image> [--volume <number>]
                retrocore media repair <image> <number> [--volume <number>]
+               retrocore media deleted <image> [--volume <number>]
+               retrocore media recover <image> <number> [name] [--volume <number>]
                retrocore media find <text> <image or folder>... [--contents] [--json]
                retrocore media put <image> <file> [name] [--text] [--type <type>] [--address <address>] [--volume <number>] [--overwrite]
                retrocore media rm <image> <name> [--volume <number>]
@@ -199,6 +203,12 @@ internal static class MediaCommand
                     return Check(Open(image, number), output);
                 case ["repair", string image, string fault] when !all && !overwrite && !json:
                     return Repair(image, fault, number, output, error);
+                case ["deleted", string image] when !all && !overwrite && !json:
+                    return Deleted(Open(image, number), output);
+                case ["recover", string image, string file] when !all && !overwrite && !json:
+                    return Recover(image, file, name: null, number, output, error);
+                case ["recover", string image, string file, string name] when !all && !overwrite && !json:
+                    return Recover(image, file, name, number, output, error);
                 case ["info", string image] when !all && !overwrite && number is null:
                     return Info(image, json, output);
                 case ["ls", string image] when !all && !overwrite:
@@ -739,6 +749,53 @@ internal static class MediaCommand
         _ = Check(Open(image, number), output);
         return 0;
     }
+
+    // Lists the deleted files that can be recovered, numbered for that.
+    private static int Deleted((IMediaVolume Volume, MediaReading Reading) source, TextWriter output)
+    {
+        IReadOnlyList<DeletedFile> files = Recoverable(source.Volume).Deleted();
+        output.WriteLine(Describe(source.Volume));
+        for (int index = 0; index < files.Count; index++)
+        {
+            DeletedFile file = files[index];
+            string length = file.Length is { } bytes ? $", {bytes:N0} bytes" : "";
+            output.WriteLine($"{index + 1}. {Printable(file.Path)}  {(file.Type.Length == 0 ? "" : $"{Printable(file.Type)}, ")}{file.Sectors:N0} {((ISectorVolume)source.Volume).Map().Unit}{(file.Sectors == 1 ? "" : "s")}{length}");
+            if (file.Doubt is { } doubt) { output.WriteLine($"   {doubt}"); }
+        }
+
+        if (files.Count == 0) { output.WriteLine("No deleted file is still whole."); }
+        foreach (string note in source.Reading.Notes) { output.WriteLine(note); }
+        return 0;
+    }
+
+    // Puts back a file that deleted numbered.
+    private static int Recover(string image, string file, string? name, int? number, TextWriter output, TextWriter error)
+    {
+        string recovered = "";
+        string? doubt = null;
+        Change(image, number, error, volume =>
+        {
+            IRecoverableVolume recoverable = Recoverable(volume);
+            IReadOnlyList<DeletedFile> files = recoverable.Deleted();
+            if (!int.TryParse(file, NumberStyles.None, CultureInfo.InvariantCulture, out int which) || which < 1 || which > files.Count)
+            {
+                throw new ArgumentException($"'{file}' is none of the {files.Count} files that deleted lists.");
+            }
+
+            DeletedFile found = files[which - 1];
+            doubt = found.Doubt;
+            string directory = volume is IDirectoryVolume ? found.Path[..(found.Path.LastIndexOf('/') + 1)] : "";
+            recovered = $"{directory}{name ?? found.Name}";
+            return recoverable.Recover(found, name);
+        });
+
+        output.WriteLine($"Recovered: {Printable(recovered)}.");
+        if (doubt is not null) { output.WriteLine(doubt); }
+        return 0;
+    }
+
+    private static IRecoverableVolume Recoverable(IMediaVolume volume) => volume as IRecoverableVolume
+        ?? throw new NotSupportedException($"Retrocore does not find the deleted files of this {volume.FileSystem} volume.");
 
     // Shows a volume's sectors, a letter for each, and what is wrong with them; or, with a name, which are the file's.
     private static int Map((IMediaVolume Volume, MediaReading Reading) source, string? name, TextWriter output)

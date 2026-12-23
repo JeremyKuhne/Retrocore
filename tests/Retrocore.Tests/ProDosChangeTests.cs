@@ -263,6 +263,7 @@ public sealed class ProDosChangeTests
             90 PRINT D$;"DELETE EMPTY"
             100 PRINT D$;"BLOAD SAVED,A$5000"
             110 PRINT D$;"LOCK SAVED"
+            115 PRINT D$;"DELETE LAST"
             120 HOME
             130 PRINT D$;"CAT"
             140 PRINT D$;"BRUN PROGRAM"
@@ -282,6 +283,7 @@ public sealed class ProDosChangeTests
         Next(volume.Write("WORK/DATA", data, new("BIN", 0x4000)));
         Next(volume.Write("WORK/OLD", "OLD\r"u8, new("TXT")));
         Next(volume.Write("WORK/UNWANTED", new byte[3000]));
+        Next(volume.Write("WORK/LAST", (byte[])[.. data, .. data]));
         byte[] image = volume.Write("WORK/PROGRAM", [0xA9, Value, 0x85, (byte)Marker, 0x60], new("BIN", 0x300));
 
         Apple2Machine machine = new(Apple2Model.IIeEnhanced, SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs));
@@ -314,6 +316,15 @@ public sealed class ProDosChangeTests
         {
             screen.Should().MatchRegex($@"(?m)^{(file.Locked ? @"\*" : " ")}{file.Name} +{file.Type} +{file.Sectors} ");
         }
+
+        // What ProDOS deleted can be recovered, though it exchanges the halves of a deleted file's index block.
+        IRecoverableVolume recoverable = (IRecoverableVolume)volume;
+        DeletedFile last = recoverable.Deleted().Single(file => file.Path == "WORK/LAST");
+        IDirectoryVolume recovered = Open(recoverable.Recover(last), "ProDOS blocks");
+        recovered.Read("WORK/LAST").Should().Equal([.. data, .. data]);
+        int index = left[last.Place + 0x11] | (left[last.Place + 0x12] << 8);
+        byte[] exchanged = recoverable.ReadSector(index);
+        ((ISectorVolume)recovered).ReadSector(index).Should().Equal([.. exchanged[256..], .. exchanged[..256]]);
 
         // Everything here can still be deleted, so ProDOS and the volume agree on whose each block is.
         Next(volume.SetLocked("WORK/SAVED", locked: false));

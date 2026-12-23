@@ -27,7 +27,7 @@ internal sealed class CpmFiles(
     List<(int User, string Name, string Type)> names,
     byte[] records,
     CpmGeometry geometry,
-    Func<byte[], byte[]> image) : SectorFiles(files), ISystemVolume
+    Func<byte[], byte[]> image) : SectorFiles(files), ISystemVolume, IRecoverableVolume
 {
     private const int LastUser = 15;
     private const int SystemUser = 31;
@@ -196,6 +196,53 @@ internal sealed class CpmFiles(
             }
         }
     }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Deleting a file changes only the first byte of each of its entries, its user number.
+    ///  </para>
+    /// </remarks>
+    public IReadOnlyList<DeletedFile> Deleted() =>
+        Problems.Count != 0 ? [] : DeletedFiles.Whole(Map(), CpmDisk.Deleted(records, geometry).Select(entries =>
+        {
+            byte[][] parts = [.. entries.Select(index => Entry(index))];
+            (int _, string name, string type) = CpmDisk.KeyOf([0, .. parts[0].AsSpan(1)]) ?? default;
+            int[] blocks = [.. parts.SelectMany(part => part[(EntryBytes / 2)..]).Where(block => block != 0).Select(block => (int)block)];
+
+            // Blocks the disk has not, or one that is there twice, are not those the file had.
+            bool isWhole = blocks.All(geometry.HasBlock) && blocks.Distinct().Count() == blocks.Length;
+            int[] sectors =
+            [
+                .. isWhole
+                    ? blocks.SelectMany(block => Enumerable.Range(geometry.BlockOffset(block) / CpmDisk.RecordSize, geometry.BlockSize / CpmDisk.RecordSize))
+                    : []
+            ];
+
+            string? doubt = CpmDisk.IsFull(parts[^1], geometry) ? "It may have been longer, as its last entry is full." : null;
+            string full = CpmDisk.Full(name, type);
+            DeletedFile file = new(full, FreeName(full), type, CpmDisk.End(parts[^1]), sectors.Length, entries[0], doubt);
+            return (file, (IReadOnlyCollection<int>)sectors);
+        }));
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The file is user 0's, whoever's it was, unless its new name has another's number before it.
+    ///  </para>
+    /// </remarks>
+    public byte[] Recover(DeletedFile file, string? name = null)
+    {
+        CheckWhole();
+        DeletedFiles.Require(this, file);
+        string next = name ?? file.Name;
+        if (name is not null) { CheckNew(name); }
+        (int user, string name, string type)? key = next == file.Path ? null : Parse(next, defaultUser: 0);
+        IReadOnlyList<int> entries = CpmDisk.Deleted(records, geometry).First(entries => entries[0] == file.Place);
+        return Changed(changed => CpmDisk.Recover(changed, geometry, entries, key));
+    }
+
+    private byte[] Entry(int index) => records.AsSpan(DirectoryStart + (index * EntryBytes), EntryBytes).ToArray();
 
     // The blocks that the directory's entries are in.
     private int DirectoryBlocks => ((geometry.DirectoryEntries * EntryBytes) + geometry.BlockSize - 1) / geometry.BlockSize;

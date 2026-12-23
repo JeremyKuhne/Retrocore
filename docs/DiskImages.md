@@ -31,6 +31,8 @@ Copied MAZE, 300 bytes, to files/MAZE#062000.
 | `media map <image> [name]` | Shows which of a volume's sectors are files', free, or the system's, and which are the named file's; for a tape, when each file plays |
 | `media check <image>` | Lists what is wrong with a volume, numbered; see [Checking and repairing](#checking-and-repairing) |
 | `media repair <image> <number>` | Repairs one of those, and checks again |
+| `media deleted <image>` | Lists the deleted files that are still whole, numbered; see [Recovering deleted files](#recovering-deleted-files) |
+| `media recover <image> <number> [name]` | Puts one of those back |
 | `media find <text> <image or folder>...` | Finds files by name, in images and in folders of them |
 
 A Macintosh's disk is a DiskCopy 4.2 image, its raw sectors, or a SCSI hard disk's blocks with their partitions. Its
@@ -454,6 +456,37 @@ DOS 3.3 volume 254, 459 of 560 sectors free
 1. LETTER and NOTES both have track 18, sector 13. What one wrote there can have replaced the other's.
    Repair 1: Give NOTES Its Own Copy
 2. Track 19, sector 4 is in use, but no file has it. A damaged file could have had it, so there is no repair.
+```
+
+### Recovering deleted files
+
+`media deleted`, or **Recover Deleted Files…** in a row's menu in the media window, lists the deleted files that are
+still whole: the directory has kept where all of the file was, and nothing has been written there since. `media recover`
+with a file's number, or picking it in the window, puts it back as one change, which is not saved until you save it in
+the window. It comes back with its own name, or with a number after it when another file has that now; `media recover`
+takes another name after the number.
+
+What deleting leaves differs, so this works on:
+
+- **DOS 3.3 and 3.2.** The last character of a 30-character name is lost, as DOS keeps the file's place there.
+- **ProDOS and SOS**, but for directories, which were empty when they were deleted.
+- **LDOS, TRSDOS 6 and LS-DOS**, but for a file in more than four pieces.
+- **CP/M.** The file comes back as user 0's, as CP/M does not keep whose it was. Of deleted files with the same name,
+  only those of one directory entry are listed.
+
+On other systems nothing is left to go by: Disk BASIC on a Color Computer clears the list of a deleted file's granules,
+and Apple Pascal closes up its directory. A file can also have a doubt, which is shown with it: another deleted file had
+some of the same sectors, so one was written over the other, or a CP/M file may have gone on past what is left. Look at
+such a file before you rely on it.
+
+```text
+> retrocore media deleted silentype.dsk
+SOS "SITYPE", 126 of 280 blocks free
+1. SOS.KERNEL  SYSTEM, 38 blocks, 18,944 bytes
+2. SOS.INTERP  SYSTEM, 50 blocks, 25,088 bytes
+3. SOS.DRIVER  SYSTEM, 36 blocks, 17,920 bytes
+> retrocore media recover silentype.dsk 1
+Recovered: SOS.KERNEL.
 ```
 
 ## What reads

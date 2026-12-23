@@ -11,7 +11,7 @@ namespace Retrocore.Media.Volumes;
 /// <param name="disk">The disk's sectors, in DOS's order.</param>
 /// <param name="sectorsPerTrack">16 or 13.</param>
 /// <param name="image">Makes the image of changed sectors, in DOS's order.</param>
-internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTrack, Func<byte[], byte[]> image) : SectorFiles(files), ISystemVolume
+internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTrack, Func<byte[], byte[]> image) : SectorFiles(files), ISystemVolume, IRecoverableVolume
 {
     private static readonly NameRule s_names = NameRule.Whole(DosFile.MaximumNameLength, character => character is >= ' ' and < '\x7F' and not ',', fromLetter: true);
 
@@ -198,6 +198,24 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
         CheckEveryFile();
         DosDiskEditor editor = Editor();
         editor.Separate(Files.Require(path));
+        return image(editor.Disk);
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<DeletedFile> Deleted() => Problems.Count != 0
+        ? []
+        : DeletedFiles.Whole(Map(), Editor().Deleted().Select(file => (
+            new DeletedFile(file.Entry.Name, FreeName(file.Entry.Name), AppleVolumes.Type(file.Entry.Type).Letter, Length: null, file.Sectors.Count, file.Entry.Place),
+            file.Sectors)));
+
+    /// <inheritdoc/>
+    public byte[] Recover(DeletedFile file, string? name = null)
+    {
+        DosDiskEditor editor = Editor();
+        DeletedFiles.Require(this, file);
+        string next = name?.TrimEnd(' ') ?? file.Name;
+        if (name is not null) { CheckNew(next); }
+        editor.Recover(file.Place, next == file.Path ? null : next);
         return image(editor.Disk);
     }
 

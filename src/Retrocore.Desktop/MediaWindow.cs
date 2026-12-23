@@ -1355,6 +1355,76 @@ internal sealed class MediaWindow : Window
         }
     }
 
+    /// <summary>
+    ///  Lists the deleted files of the active pane's volume that are still whole, and puts back the one that is picked,
+    ///  until none is.
+    /// </summary>
+    /// <returns>When the list is closed, or no such file is left.</returns>
+    internal async Task RecoverFiles()
+    {
+        if (_overlay.Children.Count != 0 || OnImage("Deleted files are found") is not { } on)
+        {
+            return;
+        }
+
+        await RecoverFiles(on);
+
+        // A file that came back makes the rows anew, so the one that had the keyboard before the list is gone.
+        _active.FocusList();
+    }
+
+    private async Task RecoverFiles(ImageLocation on)
+    {
+        for (string? recovered = null; ;)
+        {
+            IReadOnlyList<DeletedFile>? files = null;
+            await Work(async () => files = await Task.Run(() =>
+            {
+                on = (ImageLocation)on.Current();
+                return on.Volume is IRecoverableVolume volume
+                    ? volume.Deleted()
+                    : throw new NotSupportedException($"Retrocore does not find the deleted files of this {on.Volume?.FileSystem} volume.");
+            }));
+
+            if (files is null) { return; }
+            if (files.Count == 0)
+            {
+                string none = recovered is null ? "has no deleted file that is still whole." : "has no other deleted file that is still whole.";
+                Notify($"{(recovered is null ? "" : $"{recovered} is back. ")}{on.Title} {none}", "info");
+                return;
+            }
+
+            IEnumerable<QuickPickItem<DeletedFile>> items = files.Select(file => new QuickPickItem<DeletedFile>
+            {
+                Label = file.Path,
+                Detail = Described(file),
+                Wraps = true,
+                Value = file
+            });
+
+            string title = $"{on.Title}: {files.Count:N0} Deleted {(files.Count == 1 ? "File" : "Files")}";
+            QuickPickItem<DeletedFile>? picked = await QuickPick.Show(_overlay, [.. items], title, "Select a file to recover, which is not saved until you save it");
+            if (picked?.Value is not { } chosen) { return; }
+            bool done = false;
+            await Work(async () =>
+            {
+                await ChangeNow(on, $"Recover {chosen.Path}", editor => editor.Change(volume => ((IRecoverableVolume)volume).Recover(chosen)));
+                done = true;
+            });
+
+            if (!done) { return; }
+            recovered = chosen.Name;
+        }
+
+        static string Described(DeletedFile file)
+        {
+            string own = file.Path[(file.Path.LastIndexOf('/') + 1)..];
+            string size = file.Length is { } bytes ? $"{bytes:N0} bytes" : $"{file.Sectors:N0} sectors";
+            string name = file.Path == file.Name || own == file.Name ? "" : $" Another file has its name now, so it comes back as {file.Name}.";
+            return $"{(file.Type.Length == 0 ? "" : $"{file.Type}, ")}{size}.{name}{(file.Doubt is null ? "" : $" {file.Doubt}")}";
+        }
+    }
+
     private static string Losses(IReadOnlyList<string> losses) => losses switch
     {
         [] => "Keeps all the data.",
@@ -1768,9 +1838,15 @@ internal sealed class MediaWindow : Window
                 new(Icon: null, "Edit Image Bytes", () => _ = EditImage(shown.Image.Again))]);
         }
 
-        if (_active.Location is ImageLocation { Number: not null, Volume: not ITapeVolume })
+        if (_active.Location is ImageLocation { Number: not null, Volume: { } whole and not ITapeVolume })
         {
-            menu.Add([new(Icon: null, "Check for Damage…", () => _ = CheckVolume())]);
+            List<TreeAction> rescue = [new(Icon: null, "Check for Damage…", () => _ = CheckVolume())];
+            if (whole is IRecoverableVolume)
+            {
+                rescue.Add(new(Icon: null, "Recover Deleted Files…", () => _ = RecoverFiles()));
+            }
+
+            menu.Add(rescue);
         }
 
         bool files = selected.Count != 0 && selected.All(each => each.File is not null);

@@ -10,12 +10,14 @@ public sealed partial class WesternDigitalFloppyDiskController
 {
     private const byte IdMark = 0xFE;
 
-    // CRC-CCITT of an ID field: double density includes the three A1 sync bytes before the mark.
+    // CRC-CCITT of an ID field, wrong for one recorded so: double density includes the three A1 sync bytes before
+    // the mark.
     private static ushort IdCrc(FloppySector sector)
     {
         ushort crc = 0xFFFF;
         if (sector.DoubleDensity) { crc = Crc(crc, [0xA1, 0xA1, 0xA1]); }
-        return Crc(crc, [IdMark, sector.Track, sector.Side, sector.Sector, sector.SizeCode]);
+        crc = Crc(crc, [IdMark, sector.Track, sector.Side, sector.Sector, sector.SizeCode]);
+        return sector.IdCrcError ? (ushort)~crc : crc;
     }
 
     private static ushort Crc(ushort crc, ReadOnlySpan<byte> bytes)
@@ -48,14 +50,16 @@ public sealed partial class WesternDigitalFloppyDiskController
                 track.AddRange([IdMark, sector.Track, sector.Side, sector.Sector, sector.SizeCode, (byte)(crc >> 8), (byte)crc]);
                 track.AddRange(Enumerable.Repeat(gap, 11));
                 track.AddRange(Enumerable.Repeat((byte)0, 6));
+                if (!sector.HasData) { continue; }
                 track.Add(sector.DataAddressMark);
-                track.AddRange(sector.Data);
+                track.AddRange(ReadData(sector));
                 track.AddRange([0, 0]);
             }
         }
 
         int length = _rotationCycles / ByteCycles;
         while (track.Count < length) { track.Add(gap); }
+        if (track.Count > length) { track.RemoveRange(length, track.Count - length); }
         return [.. track];
     }
 

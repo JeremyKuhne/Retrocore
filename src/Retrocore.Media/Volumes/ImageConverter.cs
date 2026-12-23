@@ -128,7 +128,7 @@ public static class ImageConverter
             "Kaypro sectors" => [.. Floppy(Trs80DiskImage.ReadKaypro(image, ".img").Disk, [], RestNote(image, KayproLength(image))).Where(target => target.Format != "IMG")],
             "SSD" or "DSD" => Floppy(AcornDiskImage.Read(image, reading.Format == "DSD"), []),
             "D64" or "G64" or "G71" => Commodore(image),
-            "ATR" or "XFD" => Atari(image),
+            "ATR" or "ATX" or "XFD" => Atari(image),
             "DC42" or "IMAGE" => DiskCopy(DiskCopyImage.Load(image)),
             "Altair 8-inch" or "PDD1" or "PDD2" => [],
             _ => Unread(image, Normalize(extension), reading.Format)

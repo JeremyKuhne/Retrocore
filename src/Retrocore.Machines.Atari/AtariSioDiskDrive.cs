@@ -3,6 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
+using Retrocore.Media.Atari;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Machines.Atari;
 
@@ -113,8 +115,8 @@ public sealed class AtariSioDiskDrive : AtariDiskDrive, IAtariSioDevice
                 _lastWrite = false;
                 byte[] sector = new byte[disk.SizeOf(aux)];
                 disk.ReadSector(aux, sector);
-                _controllerStatus = 0xFF;
-                return (true, sector, SectorCycles);
+                _controllerStatus = ReadStatus(disk, aux);
+                return (_controllerStatus == 0xFF, sector, SectorCycles);
             }
 
             case 0x50 or 0x57 when Disk is { } disk:
@@ -125,6 +127,12 @@ public sealed class AtariSioDiskDrive : AtariDiskDrive, IAtariSioDevice
                 {
                     _driveStatus |= 0x08;
                     _controllerStatus = 0xBF;
+                    return (false, [], SectorCycles);
+                }
+
+                if (disk.Tracks is not null && disk.PhysicalSector(aux) is not { IdCrcError: false })
+                {
+                    _controllerStatus = 0xEF;
                     return (false, [], SectorCycles);
                 }
 
@@ -150,6 +158,22 @@ public sealed class AtariSioDiskDrive : AtariDiskDrive, IAtariSioDevice
                 return (true, list, FormatCycles);
             }
         }
+    }
+
+    // The inverted controller status a read ends with, $FF for success: a sector of an ATX's tracks can be missing or
+    // long, have a bad ID field, read with a CRC error or have a deleted data mark (Altirra Hardware Reference Manual,
+    // table 54, the 1050).
+    private static byte ReadStatus(AtariDisk disk, int number)
+    {
+        if (disk.Tracks is null) { return 0xFF; }
+        FloppySector? sector = disk.PhysicalSector(number);
+        if (sector is { IdCrcError: true }) { return 0xE7; }
+        if (sector is not { HasData: true }) { return 0xEF; }
+        int errors = (sector.CrcError || sector.WeakOffset is not null ? 0x08 : 0)
+            | (sector.DataAddressMark == 0xFB ? 0 : 0x20)
+            | (sector.Data.Length > disk.SectorSize ? 0x06 : 0);
+
+        return (byte)~errors;
     }
 
     // The drive status: bit 7 enhanced density, 5 double density, 4 the motor, 3 a write to a protected disk, 0 a bad

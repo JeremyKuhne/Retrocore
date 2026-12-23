@@ -18,6 +18,10 @@ namespace Retrocore.Media.Floppy;
 ///   A track holds what a DMK track can: at most 64 sectors, in at most 16 KB with no gaps between fields, more
 ///   than any controller formats on a 5¼- or 8-inch disk. Cylinders run from 0 to 254 on sides 0 and 1.
 ///  </para>
+///  <para>
+///   The tracks of an <see cref="Atari.AtariDisk"/> that has them can hold more, as an ATX image's sectors have places
+///   of their own and may overlap. A DMK can't hold those, nor weak data, so that disk makes its own snapshot.
+///  </para>
 /// </remarks>
 public sealed class FloppyDisk : IImageLock
 {
@@ -25,6 +29,9 @@ public sealed class FloppyDisk : IImageLock
     ///  The most cylinders a disk has.
     /// </summary>
     public const int MaximumCylinders = 255;
+
+    // The most sectors with places of their own on a track, which is what an ATX's sector index counts.
+    private const int MaximumPlacedSectors = 256;
 
     private readonly Dictionary<(int Cylinder, int Side), List<FloppySector>> _tracks = [];
     private readonly List<(int Cylinder, int Side, byte Sector)> _withoutData = [];
@@ -103,7 +110,7 @@ public sealed class FloppyDisk : IImageLock
             _tracks.Add((cylinder, side), sectors);
         }
 
-        if (!DmkFormat.Fits([.. sectors, sector]))
+        if (!Fits(sectors, sector))
         {
             throw new InvalidDataException($"Cylinder {cylinder} side {side} holds more sectors than a track can.");
         }
@@ -157,7 +164,7 @@ public sealed class FloppyDisk : IImageLock
         List<FloppySector> track = [];
         foreach (FloppySector sector in sectors)
         {
-            if (!DmkFormat.Fits([.. track, sector])) { break; }
+            if (!Fits(track, sector)) { break; }
             track.Add(sector);
         }
 
@@ -216,6 +223,11 @@ public sealed class FloppyDisk : IImageLock
     ///  Records that the disk differs from its image, as after a save that could not hold all of it.
     /// </summary>
     public void MarkChanged() => IsDirty = true;
+
+    // Whether a track has room for one more sector. One with a place of its own may overlap another's data.
+    private static bool Fits(List<FloppySector> track, FloppySector sector) => sector.Angle is null
+        ? DmkFormat.Fits([.. track, sector])
+        : track.Count < MaximumPlacedSectors;
 
     // The geometry again, after formatting, which can leave a track with no sectors.
     private void Measure()

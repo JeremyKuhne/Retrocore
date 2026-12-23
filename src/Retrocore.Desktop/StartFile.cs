@@ -162,7 +162,7 @@ internal static class StartFile
                 return "apple2-iie-enhanced";
             case "jv1":
                 return "trs80-model1-level2";
-            case "atr" or "xfd" or "xex" or "car":
+            case "atr" or "xfd" or "atx" or "xex" or "car":
                 return "atari800xl";
             case "cas":
                 return image.AsSpan().StartsWith("FUJI"u8) ? "atari800xl" : null;

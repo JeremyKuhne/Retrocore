@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Text;
 using Retrocore.Basic;
 using Retrocore.Media;
+using Retrocore.Media.Ti99;
 using Retrocore.Media.Volumes;
 using Touki.Text;
 
@@ -55,11 +56,18 @@ internal sealed class FileText
     private readonly string _lineEnd = "\r";
     private readonly byte[] _tail = [];
 
+    // The type of a program's file.
+    private readonly string _type = "";
+
+    // What a TI's file is, whose records are the lines.
+    private readonly Ti99FileType _records;
+
     private FileText(string fileSystem, MediaFile file, byte[] contents)
     {
         _contents = contents;
         _family = TextConversion.FamilyOf(fileSystem);
         if (_family is TextFamily.ProDos or TextFamily.Commodore) { _address = (int?)file.Address; }
+
         if (FilePreview.Program(fileSystem, file, contents) is { } program)
         {
             if (program.Dialect is AtariBasicDialect && !AtariBasicDialect.HasOwnNames(contents, program))
@@ -68,6 +76,18 @@ internal sealed class FileText
             }
 
             _dialect = program.Dialect;
+            _type = file.Type;
+
+            // A TI's has where the console's memory ended in its header.
+            if (_family == TextFamily.Ti99 && Ti99Programs.Image(file.Type, contents) is { } image)
+            {
+                _address = (image[6] << 8) | image[7];
+                if ((image[2] ^ image[4]) != image[0] || (image[3] ^ image[5]) != image[1])
+                {
+                    Warning = "The program is protected, which a change to it takes away.";
+                }
+            }
+
             Text = FilePreview.Listing(fileSystem, program);
             int previous = -1;
             foreach ((string listed, BasicLine line) in Text.Split('\n').Zip(program.Lines))
@@ -81,7 +101,7 @@ internal sealed class FileText
                 _lines[listed] = line;
             }
 
-            if (TextConversion.AfterEnd(fileSystem, program, contents) is not null)
+            if (TextConversion.AfterEnd(fileSystem, file, program, contents) is not null)
             {
                 Warning = "The file has more after the program's end, which a change to the program leaves out.";
             }
@@ -92,7 +112,7 @@ internal sealed class FileText
         // An empty file is text where its type says so, or where files have no types.
         bool isText = contents.Length != 0
             ? FilePreview.IsPlainText(fileSystem, file, contents)
-            : FilePreview.IsText(fileSystem, file) ?? _family is TextFamily.Cpm or TextFamily.Ldos or TextFamily.Trsdos6 or TextFamily.Alto or TextFamily.Acorn or TextFamily.Atari or TextFamily.Adam or TextFamily.Gemdos;
+            : FilePreview.IsText(fileSystem, file) ?? _family is TextFamily.Cpm or TextFamily.Ldos or TextFamily.Trsdos6 or TextFamily.Alto or TextFamily.Acorn or TextFamily.Atari or TextFamily.Adam or TextFamily.Ti99 or TextFamily.Gemdos;
 
         if (!isText)
         {
@@ -110,6 +130,20 @@ internal sealed class FileText
             _family = TextFamily.Pascal;
             _lineEnd = "\n";
             Text = Shown(Encoding.Latin1.GetBytes(PascalTextFile.Read(contents)));
+            return;
+        }
+
+        if (_family == TextFamily.Ti99)
+        {
+            if (!Ti99FileType.TryParse(file.Type, out _records))
+            {
+                throw new NotSupportedException($"{file.Name} says a length for its records that none can have, and is not edited as text.");
+            }
+
+            _lineEnd = "\n";
+            Text = Shown(FilePreview.Ti99Lines(fileSystem, file, contents)
+                ?? throw new NotSupportedException($"{file.Name} has something other than whole records, and is not edited as text."));
+
             return;
         }
 
@@ -227,6 +261,7 @@ internal sealed class FileText
                         // Each of these ends or packs the text there.
                         TextFamily.Cpm or TextFamily.Model100 => value is 0 or EndOfText,
                         TextFamily.Pascal => value is 0 or 0x10 or (byte)'\n' or (byte)'\r' or >= 0x80,
+                        TextFamily.Ti99 => value is 0 or (byte)'\n',
                         _ => value == 0
                     };
 
@@ -262,6 +297,7 @@ internal sealed class FileText
         problems = found;
         if (found.Count != 0) { return null; }
         if (_family == TextFamily.Pascal) { return Pages(Encoding.Latin1.GetString([.. bytes]), out problems); }
+        if (_family == TextFamily.Ti99) { return Records([.. bytes], out problems); }
         if (_family != TextFamily.Cpm) { return [.. bytes, .. _tail]; }
 
         // The rest of the last record is end marks, as the systems' own editors leave it.
@@ -335,6 +371,11 @@ internal sealed class FileText
 
         try
         {
+            if (_family == TextFamily.Ti99)
+            {
+                return Ti99Programs.Write(_type, new(own, lines.Values), _address ?? 0);
+            }
+
             return TextConversion.Stored(_family, new(own, lines.Values), _address).Contents;
         }
         catch (InvalidDataException exception)
@@ -342,6 +383,32 @@ internal sealed class FileText
             problems = [new(-1, BasicSeverity.Error, exception.Message)];
             return null;
         }
+    }
+
+    // A record for each line of a TI's text. The spaces at the end of one of fixed length are not lost, as it is filled
+    // with them.
+    private byte[]? Records(byte[] text, out IReadOnlyList<BasicDiagnostic> problems)
+    {
+        problems = [];
+        List<byte[]> records = [];
+        List<BasicDiagnostic> found = [];
+        ReadOnlySpan<byte> rest = text;
+        while (!rest.IsEmpty)
+        {
+            int end = rest.IndexOf((byte)'\n');
+            ReadOnlySpan<byte> record = end < 0 ? rest : rest[..end];
+            rest = end < 0 ? [] : rest[(end + 1)..];
+            if (!_records.IsVariable) { record = record.TrimEnd((byte)' '); }
+            if (record.Length > _records.RecordLength)
+            {
+                found.Add(new(records.Count, BasicSeverity.Error, $"The line is longer than the file's records, which have {_records.RecordLength} characters."));
+            }
+
+            records.Add(record.ToArray());
+        }
+
+        problems = found;
+        return found.Count == 0 ? Ti99Records.Write(_records, records) : null;
     }
 
     // Pascal's pages, after the one that the file has the Editor's settings in.
@@ -382,8 +449,14 @@ internal sealed class FileText
             // The pages can be cut in other places.
             TextFamily.Pascal => PascalTextFile.Read(again) == PascalTextFile.Read(_contents),
             TextFamily.Cpm => _contents.AsSpan().StartsWith(again.AsSpan()[..(_contents.Length - _tail.Length)]),
+
+            // What is after a sector's records can be left from before.
+            TextFamily.Ti99 => Same(Ti99Records.Read(_records, _contents), Ti99Records.Read(_records, again)),
             _ => _contents.AsSpan().SequenceEqual(again)
         };
+
+        static bool Same(IReadOnlyList<ReadOnlyMemory<byte>>? one, IReadOnlyList<ReadOnlyMemory<byte>>? other) =>
+            one is not null && other is not null && one.Count == other.Count && one.Zip(other).All(pair => pair.First.Span.SequenceEqual(pair.Second.Span));
     }
 
     private byte Stored(char character) => (byte)(_high ? character | 0x80 : character);

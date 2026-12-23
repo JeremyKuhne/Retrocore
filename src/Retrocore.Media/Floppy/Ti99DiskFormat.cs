@@ -157,10 +157,8 @@ public static class Ti99DiskFormat
     public static EncodedImage Encode(FloppyDisk disk)
     {
         ArgumentNullException.ThrowIfNull(disk);
-        int sectors = SectorsOn(disk);
-        int tracks = disk.Cylinders > Tracks + SpareTracks ? LongTracks : Tracks;
-        if (sectors == SectorsPerTrack && disk.Cylinders <= ShortTracks) { tracks = ShortTracks; }
-        (int, int, int) geometry = (sectors, tracks, disk.Sides);
+        (int SectorsPerTrack, int Tracks, int Sides) geometry = GeometryOf(disk);
+        (int sectors, int tracks, _) = geometry;
         FloppyLosses losses = new();
         for (int cylinder = tracks; cylinder < disk.Cylinders; cylinder++)
         {
@@ -186,6 +184,33 @@ public static class Ti99DiskFormat
         }
 
         return new(image, losses.ToList());
+    }
+
+    /// <summary>
+    ///  Gets the geometry that a disk's image has.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <returns>Its sectors a track, its tracks a side and its sides.</returns>
+    internal static (int SectorsPerTrack, int Tracks, int Sides) GeometryOf(FloppyDisk disk)
+    {
+        int sectors = SectorsOn(disk);
+        int tracks = disk.Cylinders > Tracks + SpareTracks ? LongTracks : Tracks;
+        if (sectors == SectorsPerTrack && disk.Cylinders <= ShortTracks) { tracks = ShortTracks; }
+        return (sectors, tracks, disk.Sides);
+    }
+
+    /// <summary>
+    ///  Finds a sector of a disk by its number in the disk's image.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <param name="geometry">Its geometry (<see cref="GeometryOf"/>).</param>
+    /// <param name="index">The sector's number in the image.</param>
+    /// <returns>The sector, or null when the disk lacks it.</returns>
+    internal static FloppySector? SectorAt(FloppyDisk disk, (int SectorsPerTrack, int Tracks, int Sides) geometry, int index)
+    {
+        (int track, int number) = Math.DivRem(index, geometry.SectorsPerTrack);
+        (int cylinder, int side) = track < geometry.Tracks ? (track, 0) : ((2 * geometry.Tracks) - 1 - track, 1);
+        return disk.Track(cylinder, side).FirstOrDefault(sector => sector.Sector == number && sector.Data.Length == SectorSize);
     }
 
     // The sectors a track of the disk, by its first: 9 in single density, and in double 16, or 18 with sectors past 15.

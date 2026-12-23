@@ -87,5 +87,10 @@ internal enum TextFamily
     /// <summary>
     ///  The Coleco Adam: ASCII with a carriage return after each line, in which SmartBASIC keeps its programs too.
     /// </summary>
-    Adam
+    Adam,
+
+    /// <summary>
+    ///  The TI-99/4A: ASCII in records, each a line.
+    /// </summary>
+    Ti99
 }

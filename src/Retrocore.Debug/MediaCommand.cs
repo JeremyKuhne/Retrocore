@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Ti99;
 using Retrocore.Media.Volumes;
 
 namespace Retrocore.Debug;
@@ -394,6 +395,10 @@ internal static class MediaCommand
         return int.TryParse(digits, style, CultureInfo.InvariantCulture, out int value) && value >= 0 ? value : null;
     }
 
+    // A TI's name for a local file, with a slash for its period. One that is too long is refused as it is, as shortened it
+    // could be another file's.
+    private static string Ti99Name(IEditableVolume volume, string name) => name.Length <= 10 ? volume.FitName(name) : name;
+
     // Copies a file onto a volume, by the name, type and address given, or else by those in the file's name.
     private static int Put(
         string image,
@@ -427,6 +432,14 @@ internal static class MediaCommand
                 options = options with { Type = options.Type ?? kind };
             }
 
+            if (!text && FilePreview.IsTi99(volume.FileSystem))
+            {
+                TiFilesFile kept = TiFilesFile.FromLocal(Path.GetFileName(file), contents);
+                if (!given) { name = Ti99Name(volume, kept.Name); }
+                contents = kept.Contents;
+                options = new(options.Type ?? kept.Type, options.Address, Locked: options.Locked || kept.IsLocked);
+            }
+
             if (!text && FilePreview.IsAcorn(volume.FileSystem) && VolumeImport.Description(file) is { } description)
             {
                 (own, MediaFileOptions described) = HostFile.ParseInf(description);
@@ -442,7 +455,11 @@ internal static class MediaCommand
 
                 own = volume.KeepsCase ? converted.Name : converted.Name.ToUpperInvariant();
                 (contents, problem) = (converted.Contents, converted.Problem);
-                if (!given) { name = own; }
+                if (!given)
+                {
+                    name = FilePreview.IsTi99(volume.FileSystem) ? Ti99Name(volume, own) : own;
+                }
+
                 (type, address) = (null, null);
                 options = new(options.Type ?? converted.Type, options.Address ?? converted.Address);
             }

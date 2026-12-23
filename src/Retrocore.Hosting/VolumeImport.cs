@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Media;
+using Retrocore.Media.Ti99;
 using Retrocore.Media.Volumes;
 
 namespace Retrocore.Hosting;
@@ -178,6 +179,12 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             return File(path, stem, contents, new(type), directory);
         }
 
+        if (FilePreview.IsTi99(editor.Volume.FileSystem))
+        {
+            TiFilesFile kept = TiFilesFile.FromLocal(name, contents);
+            return File(path, kept.Name, kept.Contents, new(kept.Type, Locked: kept.IsLocked), directory);
+        }
+
         // Pascal's text files have a page of their own before the text, so there a name does not make one.
         if (apple && type is null && text && editor.Volume.FileSystem != "Apple Pascal") { type = "TXT"; }
 
@@ -228,6 +235,13 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         }
 
         HostFile copy = from.Export(file.Path);
+
+        // A TI's copy has a header, which is only for local files.
+        if (FilePreview.IsTi99(from.FileSystem))
+        {
+            copy = copy with { Contents = from.Read(file.Path) };
+        }
+
         ConvertedFile? converted = null;
         string? refused = null;
         if (convert is not null)
@@ -260,8 +274,9 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             type = file.Type;
         }
 
-        // A Commodore's and an Adam's are not in their names but in their copies' alone.
-        if ((FilePreview.IsCommodore(from.FileSystem) && FilePreview.IsCommodore(editor.Volume.FileSystem))
+        // A Commodore's, an Adam's and a TI's are not in their names but in their copies' alone.
+        if ((FilePreview.IsTi99(from.FileSystem) && FilePreview.IsTi99(editor.Volume.FileSystem))
+            || (FilePreview.IsCommodore(from.FileSystem) && FilePreview.IsCommodore(editor.Volume.FileSystem))
             || (FilePreview.IsAdam(from.FileSystem) && FilePreview.IsAdam(editor.Volume.FileSystem)))
         {
             type = file.Type;

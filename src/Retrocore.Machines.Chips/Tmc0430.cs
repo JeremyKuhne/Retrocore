@@ -25,7 +25,7 @@ namespace Retrocore.Machines.Chips;
 ///   <c>&gt;9C02</c> write address, §16.5) put A14, and so M0, high for the address; M1 follows DBIN, high for a read.
 ///  </para>
 ///  <para>
-///   The rest is this model's reading of those facts, to be checked when phase 0 can run the console's ROMs:
+///   The rest is this model's reading of those facts, on which the console's ROMs run:
 ///  </para>
 ///  <list type="bullet">
 ///   <item>
@@ -53,7 +53,7 @@ namespace Retrocore.Machines.Chips;
 ///   <item>
 ///    <description>
 ///     Only the GROM the address names drives a data read, and none drives one for the 2 KB above a GROM's 6 KB,
-///     which phase 0 asks about. Every GROM drives an address read, all with the same value.
+///     where what a real one does isn't documented. Every GROM drives an address read, all with the same value.
 ///    </description>
 ///   </item>
 ///   <item>

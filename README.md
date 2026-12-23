@@ -156,6 +156,7 @@ Hardware details, system sources, media formats, and launch options are covered 
 - **Motorola 6800:** [Ohio Scientific Model 400](docs/Osi400.md)
 - **Motorola 68000:** [Apple Lisa 2](docs/Lisa.md) · [Macintosh 128K, 512K, 512K enhanced, Plus and SE](docs/Macintosh.md) ·
   [Atari ST, Mega ST, STacy, STE and Mega STE](docs/AtariST.md)
+- **TI TMS 9900:** [TI-99/4A, 99/4QI and 99/4](docs/Ti99.md)
 - **Intel 8080 / OKI 80C85:** [MITS Altair 8800](docs/Altair8800.md) · [IMSAI 8080](docs/Imsai8080.md) ·
   [TRS-80 Model 100 and Tandy 102](docs/Trs80Model100.md)
 

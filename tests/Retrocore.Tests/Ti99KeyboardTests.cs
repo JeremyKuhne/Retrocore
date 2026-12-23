@@ -10,7 +10,7 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  The TI-99/4A keyboard and joysticks as the console reads them through the TMS 9901: the 9901 tables [3 A.5], the
 ///  keyboard wiring matrix [9], the schematic's sheet 3 [8] and the joystick port's pins [10], numbered as in
-///  <c>docs/backlog/Ti99.md</c>.
+///  <c>docs/Ti99.md</c>.
 /// </summary>
 [TestClass]
 public class Ti99KeyboardTests

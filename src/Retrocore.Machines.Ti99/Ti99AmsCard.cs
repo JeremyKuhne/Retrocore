@@ -12,8 +12,8 @@ namespace Retrocore.Machines.Ti99;
 ///  <para>
 ///   Designed from [48] the card's schematic, revision 2, with Shawn Baron's article on programming it, and [49] the
 ///   <i>TI Hardware Manual</i> compendium's article by Bruce Harrison and Lew King, by their numbers in
-///   <c>docs/backlog/Ti99.md</c>. The card's CRU block is at <c>&gt;1E00</c>, a 74LS259 whose three select lines are
-///   A12-A14, so its eight bits repeat through the block; RESET clears them, and two are used [48]:
+///   <c>docs/Ti99.md</c>. The card's CRU block is at <c>&gt;1E00</c>, a 74LS259 whose three select lines are A12-A14,
+///   so its eight bits repeat through the block; RESET clears them, and two are used [48]:
 ///  </para>
 ///  <list type="bullet">
 ///   <item>

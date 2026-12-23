@@ -13,7 +13,7 @@ version.
 - **TIGPL**, the GPL Programmer's Guide: what each GPL instruction does, the names of the instructions, and the
   floating-point routines of appendix K with their XML numbers.
 - Our own reading of the code, for everything else. TI never published a listing. *TI Intern* and others' commented
-  disassemblies were not used ([the plan](../backlog/Ti99.md)).
+  disassemblies were not used ([the machine's guide](../Ti99.md#the-roms)).
 - The console GROMs' contents, for the tables the ROM reads there: the keyboards', and TI BASIC's tokens.
 
 ## How it was done

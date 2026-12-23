@@ -10,8 +10,8 @@ using Retrocore.Machines.Ti99;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The TI-99/4A's memory cards other than TI's, as their documents give them, numbered as in
-///  <c>docs/backlog/Ti99.md</c>: the Super AMS card [48] [49], Foundation's [50] and Myarc's [51].
+///  The TI-99/4A's memory cards other than TI's, as their documents give them, numbered as in <c>docs/Ti99.md</c>: the
+///  Super AMS card [48] [49], Foundation's [50] and Myarc's [51].
 /// </summary>
 [TestClass]
 public class Ti99MemoryCardTests

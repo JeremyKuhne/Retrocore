@@ -8,8 +8,8 @@ using Retrocore.Machines.Ti99;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The TI-99/4A console's chips running together: clocks and interrupts as the documents give them [2 §2.5]
-///  [3 A.5] [8, sheets 1-3] [22], numbered as in <c>docs/backlog/Ti99.md</c>, with what they leave open taken as
+///  The TI-99/4A console's chips running together: clocks and interrupts as the documents give them [2 §2.5] [3 A.5]
+///  [8, sheets 1-3] [22], numbered as in <c>docs/Ti99.md</c>, with what they leave open taken as
 ///  <see cref="Ti99Console"/>'s remarks read it.
 /// </summary>
 [TestClass]

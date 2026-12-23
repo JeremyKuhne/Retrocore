@@ -126,6 +126,7 @@
     <None Include="..\..\src\Retrocore.Machines.Apple1\Roms\*.asm" Link="Inputs\Apple1\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple1\Roms\Basic\*.asm" Link="Inputs\Apple1\Basic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Coco\Roms\*.asm" Link="Inputs\Coco\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Retrocore.Machines.Coco\Roms\Dragon\*.asm" Link="Inputs\Coco\Dragon\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Acorn\Roms\*.asm" Link="Inputs\Acorn\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Acorn\Roms\Mos\*.asm" Link="Inputs\Acorn\Mos\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Acorn\Roms\Basic\*.asm" Link="Inputs\Acorn\Basic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

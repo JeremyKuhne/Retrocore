@@ -235,7 +235,7 @@ internal static class TestCommand
         }
     }
 
-    // Why a target's machine can't run, its ROMs being ones the SDK can't build and their dumps not found, or null. A
+    // Why a target's machine can't run, the SDK having no build of a ROM it needs and its dump not found, or null. A
     // machine file may name their folder, so its launch says what is missing.
     private static string? MissingRoms(ProjectTarget target)
     {

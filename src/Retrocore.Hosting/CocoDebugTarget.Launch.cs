@@ -98,7 +98,7 @@ internal sealed partial class CocoDebugTarget
             args,
             RomVariable,
             RomFolder,
-            dumps => LaunchRoms.Load(() => CocoRoms.Load(model, dumps, color, extended), "the Color Computer ROM dumps"),
+            dumps => LaunchRoms.Load(() => CocoRoms.Load(model, dumps, color, extended), ColorDumps),
             () => BuildRoms(model, sdk, color, extended));
 
         CocoDiskController? disk = null;
@@ -178,6 +178,7 @@ internal sealed partial class CocoDebugTarget
         return CocoRoms.ForCoco12(colorBasic.Sections[0].Bytes.Span, extendedBasic);
     }
 
+    private const string ColorDumps = "the Color Computer ROM dumps";
     private const int DiskBasicSize = 0x2000;
     private const int Rs232PakSize = 0x1000;
 
@@ -201,7 +202,7 @@ internal sealed partial class CocoDebugTarget
     // A cartridge's dump in a folder, or null for its build when there is no folder or no dump in it. A dump that is
     // the wrong size or cannot be read refuses the launch when the launch names the folder, and is passed over for the
     // build when the folder is the cache's.
-    private static byte[]? CartridgeDump(string? folder, bool named, Func<string, byte[]?> load, int size, string file)
+    private static byte[]? CartridgeDump(string? folder, bool named, Func<string, byte[]?> load, int size, string file, string needs = ColorDumps)
     {
         if (folder is null) { return null; }
         try
@@ -212,7 +213,7 @@ internal sealed partial class CocoDebugTarget
                     { } rom when rom.Length != size => throw new InvalidDataException($"{file} is {rom.Length} bytes, not {size}."),
                     var rom => rom
                 },
-                "the Color Computer ROM dumps");
+                needs);
         }
         catch (ArgumentException) when (!named)
         {

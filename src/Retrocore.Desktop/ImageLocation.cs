@@ -10,7 +10,9 @@ namespace Retrocore.Desktop;
 ///  An image in the media window: its list of volumes when it has several, or a directory on one.
 /// </summary>
 /// <param name="image">The image.</param>
-/// <param name="volume">The volume's number, from 1, or null for the list of them.</param>
+/// <param name="volume">
+///  The volume's number, from 1, or null for the list of them, or a recording no files read from.
+/// </param>
 /// <param name="directory">The directory's path on the volume, empty for its root.</param>
 internal sealed class ImageLocation(MediaImage image, int? volume, string directory = "") : MediaLocation
 {
@@ -20,7 +22,7 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
     internal MediaImage Image => image;
 
     /// <summary>
-    ///  Gets the volume's number, from 1, or null when this is the list of them, which a recording that no files read from has none in.
+    ///  Gets the volume's number, from 1, or null when this is the list of them, or a recording no files read from.
     /// </summary>
     internal int? Number => volume;
 
@@ -30,7 +32,7 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
     internal string Directory => directory;
 
     /// <summary>
-    ///  Gets the volume, or null when this is the list of them, which a recording that no files read from has none in.
+    ///  Gets the volume, or null when this is the list of them, or a recording no files read from.
     /// </summary>
     internal IMediaVolume? Volume => volume is { } number ? image.Volumes[number - 1] : null;
 

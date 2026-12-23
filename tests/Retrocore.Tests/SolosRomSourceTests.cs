@@ -375,14 +375,14 @@ public sealed class SolosRomSourceTests
         sol.RunCommands(restart: false);
         sol.Memory[table].Should().Be(0, "the table ends at the entry removed");
 
-        // A command of one letter isn't found, and its new entry goes a byte into the old one.
+        // A command of one letter is added, but can't be run.
         sol.Type("CUST A 1000\r");
         sol.RunCommands();
-
-        // Nor can it be run, since on the screen a blank follows it, not a 0.
         sol.Type("A\r");
         sol.RunCommands(restart: false);
         Enumerable.Range(0, 16).Select(sol.Row).Should().Contain(">?");
+
+        // CUST doesn't find it either, and writes the new entry a byte into the old one, as the ROM does.
         sol.Type("CUST A 2000\r");
         sol.RunCommands(restart: false);
         sol.Memory.AsSpan(table, 5).ToArray().Should().Equal((byte)'A', (byte)'A', 0x00, 0x00, 0x20);

@@ -278,6 +278,11 @@ internal sealed class MediaWindow : Window
     internal string PreviewText => _preview.Text ?? "";
 
     /// <summary>
+    ///  Gets whether files are being copied or images changed, for the tour.
+    /// </summary>
+    internal bool IsBusy => _working;
+
+    /// <summary>
     ///  Gets the map, for the tour, or null when it is not shown.
     /// </summary>
     internal DiskMapPanel? Map => _map.IsVisible ? _map : null;
@@ -1496,23 +1501,26 @@ internal sealed class MediaWindow : Window
         ImageLocation? on = _active.Location as ImageLocation;
         string title = on?.Title ?? "";
         string text = "Open a volume of an image to see its map.";
-        if (on?.Volume is ISectorVolume volume)
+        if (on?.Volume is ISectorVolume)
         {
             try
             {
                 // The place in an image that no longer reads after a change is still the one from before.
-                MediaLocation now = on;
-                SectorMap? map = await Task.Run(() => ReferenceEquals(now = on.Current(), on) ? volume.Map() : null);
-                if (asked != _previews) { return; }
-                if (map is null)
+                ImageLocation? now = null;
+                SectorMap? map = await Task.Run(() =>
                 {
-                    // The pane is about to read the volume again, and then this shows its map.
-                    if (now is ImageLocation { Volume: not null }) { return; }
+                    now = on.Current() as ImageLocation;
+                    return (now?.Volume as ISectorVolume)?.Map();
+                });
+
+                if (asked != _previews) { return; }
+                if (map is null || now?.Volume is not ISectorVolume volume)
+                {
                     throw new InvalidDataException($"{title} no longer has the volume that this map was of. Undo brings it back.");
                 }
 
                 _previewTitle.Text = $"{title}  ·  Map";
-                _map.Show(on, volume, map, selected is [{ File: { } file }, ..] ? file.Path : null);
+                _map.Show(now, volume, map, selected is [{ File: { } file }, ..] ? file.Path : null);
                 _preview.IsVisible = false;
                 _map.IsVisible = true;
                 if (_focusMap) { _map.View.Focus(); }
@@ -1760,6 +1768,12 @@ internal sealed class MediaWindow : Window
         await _right.ImageChanged(path);
         await LeaveStale(path);
         ShowPlaces();
+
+        // A folder's row is not read again, but its preview describes the image.
+        if (_active.Selected is [{ Kind: MediaItemKind.Image, LocalPath: { } row }] && ImageEdits.IsSame(row, path))
+        {
+            ShowPreview();
+        }
     }
 
     // Keeps the images with changes that are not saved as they are now, off the window's thread, each time in its turn.

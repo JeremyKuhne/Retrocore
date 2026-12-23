@@ -661,7 +661,7 @@ internal static class MediaCommand
         string? path = name is null ? null : Find(volume, name).Path;
         SectorMap map = sectors.Map();
 
-        // The path has its directories as they were typed, which can be in another case than the map has them.
+        // Find lists a directory by the name typed, so a file's path can have it in another case than the map does.
         bool exact = path is not null && map.Sectors.Any(use => use.Files.Contains(path));
         StringComparison comparison = exact ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
         output.WriteLine(Describe(volume));

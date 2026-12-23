@@ -65,6 +65,34 @@ public class ImageEditTests
     }
 
     /// <summary>
+    ///  A sector whose change leaves the disk with no file system is still there to correct, until something else changes
+    ///  the image.
+    /// </summary>
+    [TestMethod]
+    public void ASectorThatBreaksTheVolumeCanBeCorrected()
+    {
+        byte[] disk = NewImage.Create(NewImage.Kinds.First(kind => kind.Id == "dos33"), ".dsk");
+        string path = Write("a.dsk", disk);
+        ImageEdit edit = new(path, disk);
+        SectorTarget target = new(new ImageLocation(MediaImage.Open(path), 1), 17 * 16, "track 17, sector 0");
+        byte[] before = target.Read(edit);
+        byte[] broken = new byte[before.Length];
+        broken.AsSpan().Fill(0xFF);
+        target.Store(edit, broken).Should().Equal(broken);
+        MediaRecognizer.Read(edit.Bytes, ".dsk").SelectMany(reading => reading.Volumes).Should().BeEmpty();
+        target.Read(edit).Should().Equal(broken);
+        target.Store(edit, before);
+        edit.Bytes.Should().Equal(disk);
+
+        target.Store(edit, broken);
+        byte[] other = [.. edit.Bytes];
+        other[0] ^= 1;
+        edit.Apply("Other", other);
+        Action read = () => target.Read(edit);
+        read.Should().Throw<IOException>().WithMessage("*no longer has the volume*");
+    }
+
+    /// <summary>
     ///  A save writes the image and keeps the one it replaces; undoing past it leaves something to save, and a change
     ///  made then cannot lead back to what was saved.
     /// </summary>

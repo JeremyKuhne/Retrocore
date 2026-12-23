@@ -380,9 +380,51 @@ internal static class MediaTour
         Expect(window.Map is not null && map.View.IsFocused, "a map that is read again keeps the keyboard");
         Expect(window.Left.Rows.Any(item => item.Name == "MAZE"), "Undo brings back a disk that no longer read");
         Expect(MediaImage.Open(disk).Bytes.SequenceEqual(before), "and every byte of it");
+
+        // Another program writes the file, which the window has no changes to now.
+        byte[] written = [.. before];
+        written[^1] ^= 0xFF;
+        File.WriteAllBytes(disk, written);
+        await window.Left.ReadAgain();
+        await Settle(window);
+        map.View.Select(map.Selected.Index + 1);
+        Press(window, Key.Enter);
+        await Settle(window);
+        Expect(window.Editor is HexFileEditor, "a sector of an image that another program wrote is edited as it is now");
+        Press(window, Key.Escape);
+        await Settle(window);
+        File.WriteAllBytes(disk, before);
+        await window.Left.ReadAgain();
+        await Settle(window);
         window.ShowAs(kind: null);
         await Settle(window);
         Expect(window.Map is null, "the preview goes back to the file");
+
+        // On the disk's row in its folder, the preview follows what is undone.
+        window.ShowMap();
+        await Settle(window);
+        map.View.Focus();
+        map.View.Select(17 * 16);
+        Press(window, Key.F4);
+        await Settle(window);
+        editor = window.Editor as HexFileEditor ?? throw new TourCheckException("Expected the hex editor.");
+        Press(window, Key.Home, KeyModifiers.Control);
+        editor.View.Type(string.Concat(Enumerable.Repeat("FF", DosDisk.SectorSize)));
+        Press(window, Key.Escape);
+        await Settle(window);
+        window.ShowAs(kind: null);
+        MediaLocation place = window.Left.Location ?? throw new TourCheckException("Expected a place in the left pane.");
+        window.Left.Go(MediaLocation.Of(Path.GetDirectoryName(disk) ?? ""));
+        await Settle(window);
+        window.Left.SelectRow(Path.GetFileName(disk));
+        await Settle(window);
+        Expect(!window.PreviewText.Contains("DOS 3.3", StringComparison.Ordinal), "a disk's row says that no file system reads");
+        await window.Undo();
+        await Settle(window);
+        Expect(window.PreviewText.Contains("DOS 3.3", StringComparison.Ordinal), "and that it reads again once that is undone");
+        window.Left.Go(place);
+        await Settle(window);
+        window.Left.SelectRow("MAZE");
         window.Left.FocusList();
     }
 
@@ -543,6 +585,8 @@ internal static class MediaTour
     // Waits until the window has read what it was asked for and drawn it.
     private static async Task Settle(MediaWindow window)
     {
+        // Not without end, as a question in the window can be what the work waits for.
+        for (int wait = 0; window.IsBusy && wait < 60; wait++) { await Task.Delay(50); }
         for (int turn = 0; turn < 4; turn++)
         {
             await Task.Delay(250);

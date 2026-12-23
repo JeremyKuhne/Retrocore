@@ -16,11 +16,15 @@ namespace Retrocore.Desktop;
 /// <param name="name">Its name there.</param>
 internal sealed class SectorTarget(ImageLocation on, int index, string name) : EditTarget(on, index.ToString(CultureInfo.InvariantCulture))
 {
+    // The volume that this last wrote to and what, by which it writes again when the volume does not read any more.
+    private (byte[] Image, ISectorVolume Volume, byte[] Contents)? _stored;
+
     /// <inheritdoc/>
     internal override string Title => name;
 
     /// <inheritdoc/>
-    internal override byte[] Read(ImageEdit edit) => Volume(edit).ReadSector(index);
+    internal override byte[] Read(ImageEdit edit) =>
+        Stored(edit) is { } stored ? stored.Contents : Volume(edit).ReadSector(index);
 
     /// <inheritdoc/>
     internal override void Check(ImageEdit edit, byte[] contents) => _ = Volume(edit).WriteSector(index, contents);
@@ -30,12 +34,21 @@ internal sealed class SectorTarget(ImageLocation on, int index, string name) : E
     {
         // Applied as it is, though the volume may not read after it: that is for Undo to mend.
         edit.CheckWritable();
-        edit.Apply($"Edit {name}", Volume(edit).WriteSector(index, contents));
+        ISectorVolume volume = Volume(edit);
+        byte[] image = volume.WriteSector(index, contents);
+        edit.Apply($"Edit {name}", image);
+        _stored = (image, volume, contents);
         return contents;
     }
 
+    // What this last wrote, when the image has nothing else since.
+    private (byte[] Image, ISectorVolume Volume, byte[] Contents)? Stored(ImageEdit edit) =>
+        _stored is { } stored && edit.Bytes.AsSpan().SequenceEqual(stored.Image) ? stored : null;
+
     private ISectorVolume Volume(ImageEdit edit)
     {
+        // The rest of that volume is as it was, so writing the sector to it gives the image with only that changed.
+        if (Stored(edit) is { } stored) { return stored.Volume; }
         IMediaVolume? volume = MediaRecognizer.Read(edit.Bytes, Path.GetExtension(edit.Path))
             .SelectMany(reading => reading.Volumes)
             .ElementAtOrDefault(Number - 1);

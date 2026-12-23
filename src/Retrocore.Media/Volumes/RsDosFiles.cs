@@ -18,7 +18,7 @@ internal sealed class RsDosFiles(
     FlatVolume files,
     IReadOnlyList<RsDosEntry> entries,
     byte[] sectors,
-    Func<Action<FloppyDisk>, byte[]> image) : FlatFiles(files)
+    Func<Action<FloppyDisk>, byte[]> image) : SectorFiles(files)
 {
     private const byte Text = 3;
     private const string AsciiSuffix = " ASCII";

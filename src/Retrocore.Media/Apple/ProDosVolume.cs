@@ -182,15 +182,15 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, ISectorVolum
     /// <inheritdoc/>
     public byte[] ReadSector(int index)
     {
-        FlatFiles.CheckSector(index, Blocks);
+        SectorFiles.CheckSector(index, Blocks);
         return Block(index);
     }
 
     /// <inheritdoc/>
     public byte[] WriteSector(int index, ReadOnlySpan<byte> contents)
     {
-        FlatFiles.CheckSector(index, Blocks);
-        FlatFiles.CheckSize(contents.Length, BlockSize);
+        SectorFiles.CheckSector(index, Blocks);
+        SectorFiles.CheckSize(contents.Length, BlockSize);
         byte[] changed = [.. _image];
         contents.CopyTo(changed.AsSpan(index * BlockSize));
         return _container(changed);

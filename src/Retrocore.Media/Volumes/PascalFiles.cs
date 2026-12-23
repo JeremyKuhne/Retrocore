@@ -18,7 +18,7 @@ namespace Retrocore.Media.Volumes;
 /// <param name="disk">The disk, in either sector order.</param>
 /// <param name="proDosOrder">Whether it is in ProDOS's order.</param>
 /// <param name="image">Makes the image of a changed disk, in the same order.</param>
-internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrder, Func<byte[], byte[]> image) : FlatFiles(files), ISystemVolume
+internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrder, Func<byte[], byte[]> image) : SectorFiles(files), ISystemVolume
 {
     // The boot is before the directory, which ends where the first file can start.
     private const int DirectoryBlock = 2;

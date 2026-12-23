@@ -27,7 +27,7 @@ internal sealed class CpmFiles(
     List<(int User, string Name, string Type)> names,
     byte[] records,
     CpmGeometry geometry,
-    Func<byte[], byte[]> image) : FlatFiles(files), ISystemVolume
+    Func<byte[], byte[]> image) : SectorFiles(files), ISystemVolume
 {
     private const int LastUser = 15;
     private const int SystemUser = 31;

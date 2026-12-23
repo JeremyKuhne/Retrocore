@@ -25,7 +25,7 @@ internal sealed class LdosFiles(
     FlatVolume files,
     IReadOnlyList<LdosFile> entries,
     LdosLayout disk,
-    Func<Action<FloppyDisk>, byte[]> image) : FlatFiles(files)
+    Func<Action<FloppyDisk>, byte[]> image) : SectorFiles(files)
 {
     private static readonly NameRule s_names = NameRule.EightAndThree('/', char.IsAsciiLetterOrDigit, inPlace: null, fromLetter: true);
 

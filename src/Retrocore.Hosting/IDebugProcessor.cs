@@ -218,6 +218,15 @@ internal interface IDebugProcessor : IDebugMemory
     string? SystemCallWord(ushort word);
 
     /// <summary>
+    ///  Names the call that an instruction makes of the machine's system as the code reads, whatever the registers are
+    ///  now: for a listing, where the function's number is in an instruction before it.
+    /// </summary>
+    /// <param name="address">The instruction's address.</param>
+    /// <param name="peek">Reads a byte of the memory listed.</param>
+    /// <returns>The name, or null when the instruction makes no call, or the code doesn't tell which.</returns>
+    string? SystemCallAt(uint address, Func<uint, byte> peek);
+
+    /// <summary>
     ///  Sets the beam positions scanline breakpoints stop at, replacing any before.
     /// </summary>
     /// <remarks>

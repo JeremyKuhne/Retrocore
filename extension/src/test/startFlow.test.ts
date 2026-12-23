@@ -49,7 +49,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     for (const id of ["dragon32", "dragon64", "tano64", "dragon200"]) {
         assert.deepEqual(kinds(id), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"], id);
     }
-    assert.deepEqual(kinds("atarist"), ["machine", "source", "program", "executable", "disk"]);
+    assert.deepEqual(kinds("atarist"), ["machine", "source", "program", "executable", "cartridge", "disk"]);
     assert.deepEqual(kinds("altair"), ["machine", "source", "program", "disk"], "an Altair disk boots through DBL; a tape needs a bootstrap keyed in first");
     assert.deepEqual(kinds("osi400-6800"), ["machine", "source", "program"], "the Model 400 has only its serial terminal");
     assert.deepEqual(kinds("trs80-model100"), ["machine", "source", "program", "basic", "disk", "tape"], "the Model 100 runs its BASIC files, takes TPDD disks and plays WAV tapes and its .BA, .DO and .CO files as tapes");

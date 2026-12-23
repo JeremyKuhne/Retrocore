@@ -103,6 +103,9 @@ export function runChoices(machine: Machine): RunChoice[] {
                     ? "Plugs it into the cartridge slot, over the built-in BASIC"
                     : "Plugs it into the left slot in place of BASIC";
                 break;
+            case "atarist":
+                detail = "Plugs it into the cartridge port, where TOS looks for one as it starts";
+                break;
             case "ti99-4a":
                 detail = "Plugs it in the cartridge port: a standard, paged or Mini Memory .rpk, or a ROM image of up to 8 KB at >6000";
                 break;

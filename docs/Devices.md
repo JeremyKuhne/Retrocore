@@ -72,6 +72,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Lisa | Floppy and ProFile | `floppy`, `profile` | The Sony drive takes DiskCopy 4.2 `.image` or `.dc42` disks; the ProFile takes raw `.image` blocks or DiskCopy `.dc42` images. Both save to their images ([Lisa.md](Lisa.md)). |
 | Lisa | Serial ports | `serialA`, `serialB` | What the Z8530's channels send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**, at the rate its transmitter is set to, while its receiver is on; see [Lisa.md](Lisa.md). |
 | Atari ST | Floppy drives | `disk0`, `disk1` | Drives A and B: `.st` and `.msa` images, and DMK and IMD, saved to their images ([AtariST.md](AtariST.md)). |
+| Atari ST, Mega ST, STE | Cartridge port | `cartridge` | A `.bin`, `.img` or `.rom` image of up to 128 KB; a change asks for a reset ([CartridgeSlots.md](CartridgeSlots.md)). |
 | Atari ST | Printer, serial and MIDI ports | `printer`, `serial`, `midi` | What each port sends, to a file; the serial port and MIDI IN take what the host **sends**. |
 | Atari ST, Mega ST, STE | Hard disks | `acsi0`-`acsi7` | One place, or as many as the launch's `hardDisks` has: raw `.img` or `.hda` images of 512-byte blocks, saved to their images ([AtariST.md](AtariST.md#hard-disks)). |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE | Floppy drives | `disk1`-`disk3` | The internal drive, 400K on the 128K and 512K and 800K on the others, and, when they are there, the external one, `disk2`, and the SE's second internal one, `disk3`, take DiskCopy 4.2 `.dc42` or `.image` disks or raw `.img` or `.dsk` ones, and save to their images ([Macintosh.md](Macintosh.md)). |
@@ -81,12 +82,13 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Dragon | Parallel printer | `printer` | What the Centronics port gets, to a file as the printers' are ([Dragon.md](Dragon.md)). |
 | Dragon 64, Tano Dragon 64, Dragon 200 | Serial port | `serial` | What the 6551 sends at its programmed rate, to a file as the printer's are (`.txt` or `.bin`). It takes what the host **sends**, text or a file, while the program has DTR on ([Dragon.md](Dragon.md)). |
 
-Cartridges are launch-time ROM inputs, not listed media devices: CoCo ROM packs use the cartridge port, the
-VIC-20 and C64 their expansion ports, Atari its cartridge slots, and the ColecoVision and Adam their cartridge slots.
-This catalog step does not implement live hot-swap. ROM-only hot-swap without save-back is separate work;
-where a format names unsupported cartridge hardware it is refused, and cartridges with volatile RAM or other runtime
-state remain launch-only. That state is not written back, journalled or offered Undo; flash is not saved back either. CoCo
-disk-controller and RS-232 paks are hardware, not ROM-only cartridges.
+Cartridges are ROM inputs, whose image is never written back. The CoCo's and Dragon's cartridge ports, the
+ColecoVision's slot and the Atari ST's port take a change of ROM while the machine runs, which mostly asks for a reset
+([CartridgeSlots.md](CartridgeSlots.md) has the rules). The VIC-20's and C64's expansion ports, the 8-bit Atari's
+slots, and the Adam's and the TI-99/4A's are filled at launch only. Where a format names unsupported cartridge hardware
+it is refused, and cartridges with volatile RAM or other runtime state remain launch-only. That state, except the
+TI-99/4A Mini Memory's RAM (`cartridgeRam`), is not written back, journalled or offered Undo; flash is not saved either.
+CoCo disk-controller and RS-232 paks are hardware, not ROM-only cartridges.
 
 ## Media speed
 

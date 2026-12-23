@@ -162,6 +162,9 @@ internal abstract class DebugProcessorBase : DisposableBase, IDebugProcessor
     public virtual string? SystemCallWord(ushort word) => null;
 
     /// <inheritdoc/>
+    public virtual string? SystemCallAt(uint address, Func<uint, byte> peek) => null;
+
+    /// <inheritdoc/>
     public virtual void SetBeamBreaks(IReadOnlyCollection<int> positions)
     {
     }

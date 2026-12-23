@@ -56,6 +56,7 @@ internal sealed partial class ReferenceWesternDigitalFloppyDiskController
 
         int length = _rotationCycles / ByteCycles;
         while (track.Count < length) { track.Add(gap); }
+        if (track.Count > length) { track.RemoveRange(length, track.Count - length); }
         return [.. track];
     }
 

@@ -189,7 +189,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | TRS-80, Color Computer, Dragon and Kaypro | DMK, IMD, JV3, JVC (which is what `.dsk` means), VDK, JV1, a Kaypro's IMG; from Teledisk and A2R |
 | Acorn | SSD, DSD, DMK, IMD, JV3, JVC, JV1 |
 | Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides |
-| Atari | ATR, XFD |
+| Atari | ATR, XFD; from ATX |
 
 - What is lost is, for example, a copy-protected track in a DSK, a deleted data mark in a JVC, a Macintosh disk's tags
   in a PO, and the recording itself in anything made from an A2R.

@@ -5,7 +5,8 @@
 namespace Retrocore.Media.Atari;
 
 /// <summary>
-///  Writes an <see cref="AtariDisk"/> as an ATR or XFD image.
+///  Writes an <see cref="AtariDisk"/> as an ATR or XFD image. Neither holds the tracks of a disk read from an ATX
+///  image, so the losses say what of them goes.
 /// </summary>
 public sealed class AtariDiskCodec : IImageCodec
 {
@@ -42,14 +43,16 @@ public sealed class AtariDiskCodec : IImageCodec
             throw new ArgumentException($"An Atari disk image holds an Atari disk, not a {snapshot.Kind} snapshot.", nameof(snapshot));
         }
 
-        if (Format == "ATR") { return new(snapshot.Image.ToArray(), []); }
-        AtariDisk disk = AtariDisk.Load(snapshot.Image.Span);
+        bool atr = Format == "ATR";
+        if (atr && AtariDisk.IsAtr(snapshot.Image.Span)) { return new(snapshot.Image.ToArray(), []); }
+        AtariDisk disk = AtariDisk.Load(snapshot.Image.Span, snapshot.WriteProtected);
+        if (atr) { return new(disk.ToAtr(), disk.TrackLosses()); }
         if (disk.SectorSize != 128)
         {
             throw new ArgumentException(
                 "An XFD image holds only single- and enhanced-density disks; save it as an ATR.", nameof(snapshot));
         }
 
-        return new(disk.ToXfd(), []);
+        return new(disk.ToXfd(), disk.TrackLosses());
     }
 }

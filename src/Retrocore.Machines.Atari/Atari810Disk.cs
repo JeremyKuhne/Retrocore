@@ -23,6 +23,10 @@ namespace Retrocore.Machines.Atari;
 ///   What the controller writes goes back to the image when its command ends (<see cref="Sync"/>), so the image is
 ///   what saves.
 ///  </para>
+///  <para>
+///   An image that has its tracks, as an ATX does, gives them as they are, and takes back each one the controller has
+///   written to (<see cref="AtariTracks"/>).
+///  </para>
 /// </remarks>
 internal sealed class Atari810Disk
 {
@@ -52,6 +56,13 @@ internal sealed class Atari810Disk
     {
         Image = image;
         Floppy = new() { IsWriteProtected = image.IsWriteProtected };
+        if (image.Tracks is { } tracks)
+        {
+            AtariTracks.Copy(tracks, Floppy);
+            _synced = Floppy.Version;
+            return;
+        }
+
         int[] order = revision == 'B' ? s_orderB : s_orderC;
         byte[] data = new byte[SectorSize];
         int sectors = image.SectorSize == SectorSize ? Math.Min(image.SectorCount, Tracks * SectorsPerTrack) : 0;
@@ -94,11 +105,18 @@ internal sealed class Atari810Disk
     public void Sync()
     {
         bool protect = Image.IsWriteProtected;
-        if (Floppy.Version != _synced && Image.SectorSize == SectorSize)
+        if (Floppy.Version != _synced && (Image.Tracks is not null || Image.SectorSize == SectorSize))
         {
             try
             {
-                CopyBack();
+                if (Image.Tracks is { } tracks)
+                {
+                    AtariTracks.CopyBack(Floppy, tracks, Image);
+                }
+                else
+                {
+                    CopyBack();
+                }
             }
             finally
             {

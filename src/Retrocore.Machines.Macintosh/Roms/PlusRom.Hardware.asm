@@ -73,6 +73,12 @@ ViaBase = $EFE1FE
     ;; 0 while the mouse's button is down.
     ;; Also: vSW (INSIDEMAC3)
     MOUSE_BUTTON_BIT = 3
+    ;; The mouse's second line for its movement across.
+    ;; Also: vX2 (INSIDEMAC3)
+    MOUSE_X2_BIT = 4
+    ;; The mouse's second line for its movement down and up.
+    ;; Also: vY2 (INSIDEMAC3)
+    MOUSE_Y2_BIT = 5
     ;; 0 while the sound is on.
     ;; Also: vSndEnb (INSIDEMAC3)
     SOUND_OFF_BIT = 7
@@ -171,6 +177,47 @@ SCREEN_BYTES = 342 * SCREEN_ROW_BYTES
 
 ;; Where a system error saves the registers, above the screen and below the sound's words: D0 to D7 and A0 to A7.
 ErrorRegisters = $3FFC80
+
+;; Of <ErrorRegisters>, A7.
+ErrorStackPointer = $3FFCBC
+
+;; The program counter that a system error saves, where the program goes on.
+ErrorProgramCounter = $3FFCC0
+
+;; The status register that a system error saves: a word.
+ErrorStatus = $3FFCC4
+
+;; The bytes in the message of <TellDebugger>: a word.
+MessageBytes = $3FFCCA
+
+;; The other four words that a 68000 pushes for a bus or an address error: what it did, the address, a long, and the
+;; instruction.
+ErrorAccess = $3FFCCC
+
+;; The serial port that the serial debugger uses, <MODEM_PORT> or <PRINTER_PORT>: a word.
+DebuggerPort = $3FFCD4
+
+;; The trap handler that <StopAtTrap> took the place of.
+CaughtTrapHandler = $3FFCDA
+
+;; The first trap number that <StopAtTrap> takes: a word.
+FirstCaughtTrap = $3FFCDE
+
+;; The last trap number that <StopAtTrap> takes: a word.
+LastCaughtTrap = $3FFCE0
+
+;; The end of the screen debugger's command, which grows from <LINE_CHARACTERS> below it: over the serial debugger's
+;; variables.
+CommandLineEnd = $3FFCF6
+
+;; While <ParseNumber> takes a number, whether a minus is before it: a byte. It is at <CommandLineEnd>.
+NumberNegative = $3FFCF6
+
+;; The address that the screen debugger's last command for memory started at, `.` in a command.
+DotAddress = $3FFCF8
+
+;; The address after the memory that the screen debugger showed last.
+NextAddress = $3FFCFC
 
 ;; Where the sound's words start, whose high bytes are the samples and low bytes the 400K drive's speed.
 TopSound = $3FFD00

@@ -150,5 +150,10 @@ public sealed partial class WesternDigitalFloppyDiskController
         ///  The side selected.
         /// </summary>
         public int Side;
+
+        /// <summary>
+        ///  The generator of what weakly recorded data reads as.
+        /// </summary>
+        public uint Noise;
     }
 }

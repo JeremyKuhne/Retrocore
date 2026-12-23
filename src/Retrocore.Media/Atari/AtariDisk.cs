@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Media.Atari;
 
@@ -19,15 +20,26 @@ namespace Retrocore.Media.Atari;
 ///   single-density sectors with no header, so keeps no lock. The image is saved as an ATR with the three boot sectors
 ///   at 128 bytes and its lock in the flags.
 ///  </para>
+///  <para>
+///   An ATX image (<see cref="AtxFormat"/>) also has each track as a controller finds it, so a copy-protected disk's bad,
+///   weak, missing and repeated sectors, and where each is: its disk keeps them in <see cref="Tracks"/>. The numbered
+///   sectors are then the first good copy of each. An ATX isn't saved, only kept in a snapshot: the disk saves as an
+///   ATR or XFD, with what that loses said.
+///  </para>
 /// </remarks>
 public sealed class AtariDisk : IImageLock
 {
     /// <summary>
-    ///  The snapshot kind: the disk as an ATR image.
+    ///  The snapshot kind: the disk as an ATR image, or an ATX for one with <see cref="Tracks"/>.
     /// </summary>
     public const string SnapshotKind = "atari-disk";
 
     private const int HeaderSize = 16;
+
+    // The tracks of a disk, and the sectors on one of 128-byte FM or 256-byte sectors, and of 128-byte MFM ones.
+    private const int TracksPerDisk = 40;
+    private const int SectorsPerTrack = 18;
+    private const int EnhancedSectorsPerTrack = 26;
 
     // The header's flags, and the flag that locks the disk.
     private const int FlagsOffset = 15;
@@ -35,6 +47,9 @@ public sealed class AtariDisk : IImageLock
 
     private byte[] _data;
     private bool _writeProtected;
+
+    // The sectors on each of the disk's tracks, when it has them.
+    private int _sectorsPerTrack = SectorsPerTrack;
 
     private AtariDisk(int sectorSize, int sectorCount, byte[] data, bool writeProtected)
     {
@@ -53,6 +68,12 @@ public sealed class AtariDisk : IImageLock
     ///  Gets the number of sectors: 720 single density, 1,040 enhanced density.
     /// </summary>
     public int SectorCount { get; private set; }
+
+    /// <summary>
+    ///  Gets the disk's tracks as a controller finds them, for one read from an ATX image, or null. They change only
+    ///  through <see cref="WriteSector"/> and <see cref="ReplaceTrack"/>, and formatting the disk leaves it none.
+    /// </summary>
+    public FloppyDisk? Tracks { get; private set; }
 
     /// <inheritdoc/>
     public long Version { get; private set; }
@@ -92,7 +113,7 @@ public sealed class AtariDisk : IImageLock
     }
 
     /// <summary>
-    ///  Reads an ATR or XFD image.
+    ///  Reads an ATR, ATX or XFD image.
     /// </summary>
     /// <param name="image">The image.</param>
     /// <param name="writeProtected">
@@ -100,9 +121,18 @@ public sealed class AtariDisk : IImageLock
     ///  locked either way.
     /// </param>
     /// <returns>The disk.</returns>
-    /// <exception cref="InvalidDataException">The image isn't an ATR, or whole 128-byte sectors.</exception>
+    /// <exception cref="InvalidDataException">The image isn't an ATR or an ATX, or whole 128-byte sectors.</exception>
     public static AtariDisk Load(ReadOnlySpan<byte> image, bool writeProtected = false)
     {
+        if (IsAtx(image))
+        {
+            FloppyDisk tracks = AtxFormat.Read(image);
+            AtariDisk disk = new(128, 0, [], writeProtected);
+            disk.Tracks = tracks;
+            disk.ReadTracks(tracks);
+            return disk;
+        }
+
         if (IsAtr(image))
         {
             writeProtected |= (image[FlagsOffset] & LockedFlag) != 0;
@@ -169,6 +199,22 @@ public sealed class AtariDisk : IImageLock
     public static bool IsAtr(ReadOnlySpan<byte> image) => image.Length >= HeaderSize && image[0] == 0x96 && image[1] == 0x02;
 
     /// <summary>
+    ///  Gets whether an image starts with an ATX header.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <returns>Whether it is an ATX.</returns>
+    public static bool IsAtx(ReadOnlySpan<byte> image) => AtxFormat.IsAtx(image);
+
+    /// <summary>
+    ///  Gets a sector as it is on the disk's <see cref="Tracks"/>: the first copy that reads well with the usual data
+    ///  mark, else the first that reads well, else the first with data, else the first a write could find, else one
+    ///  whose ID field is bad.
+    /// </summary>
+    /// <param name="sector">The sector, from 1.</param>
+    /// <returns>The sector, or null for one that isn't on them, or for a disk without them.</returns>
+    public FloppySector? PhysicalSector(int sector) => Tracks is { } tracks ? PhysicalSector(tracks, sector) : null;
+
+    /// <summary>
     ///  Gets a sector's size: 128 for the three boot sectors, else <see cref="SectorSize"/>.
     /// </summary>
     /// <param name="sector">The sector, from 1.</param>
@@ -191,11 +237,25 @@ public sealed class AtariDisk : IImageLock
     /// </summary>
     /// <param name="sector">The sector, from 1.</param>
     /// <param name="source">The sector's bytes, <see cref="SizeOf"/> of them.</param>
-    /// <exception cref="InvalidOperationException">The disk is write-protected.</exception>
+    /// <exception cref="InvalidOperationException">
+    ///  The disk is write-protected, or the sector has no good ID field on its <see cref="Tracks"/>.
+    /// </exception>
     public void WriteSector(int sector, ReadOnlySpan<byte> source)
     {
         if (_writeProtected) { throw new InvalidOperationException("The disk is write-protected."); }
         (int offset, int size) = Locate(sector);
+        if (Tracks is { } tracks)
+        {
+            if (PhysicalSector(tracks, sector) is not { IdCrcError: false } physical)
+            {
+                throw new InvalidOperationException($"Sector {sector} has no good ID field on the disk's tracks.");
+            }
+
+            byte[] data = physical.Data.ToArray();
+            source[..Math.Min(size, data.Length)].CopyTo(data);
+            tracks.Write(physical, data, 0xFB);
+        }
+
         source[..size].CopyTo(_data.AsSpan(offset, size));
         IsDirty = true;
         Version++;
@@ -208,6 +268,31 @@ public sealed class AtariDisk : IImageLock
     {
         if (_writeProtected) { throw new InvalidOperationException("The disk is write-protected."); }
         Array.Clear(_data);
+        Tracks = null;
+        IsDirty = true;
+        Version++;
+    }
+
+    /// <summary>
+    ///  Replaces one of the disk's <see cref="Tracks"/>, as a drive that wrote to it does. Once every track is as an
+    ///  Atari formats it, the disk no longer has them, and holds only its numbered sectors.
+    /// </summary>
+    /// <param name="track">The track, from 0.</param>
+    /// <param name="sectors">The track's sectors in rotational order.</param>
+    /// <exception cref="InvalidOperationException">
+    ///  The disk is write-protected, or has no <see cref="Tracks"/>.
+    /// </exception>
+    public void ReplaceTrack(int track, IEnumerable<FloppySector> sectors)
+    {
+        if (_writeProtected) { throw new InvalidOperationException("The disk is write-protected."); }
+        if (Tracks is not { } tracks)
+        {
+            throw new InvalidOperationException("The disk has only its numbered sectors.");
+        }
+
+        tracks.Format(track, 0, sectors);
+        ReadTracks(tracks);
+        if (IsPlain(tracks)) { Tracks = null; }
         IsDirty = true;
         Version++;
     }
@@ -224,6 +309,7 @@ public sealed class AtariDisk : IImageLock
         if (sectorSize is not (128 or 256)) { throw new ArgumentOutOfRangeException(nameof(sectorSize)); }
         ArgumentOutOfRangeException.ThrowIfLessThan(sectorCount, 3);
         _data = new byte[DataSize(sectorSize, sectorCount)];
+        Tracks = null;
         SectorSize = sectorSize;
         SectorCount = sectorCount;
         IsDirty = true;
@@ -258,7 +344,51 @@ public sealed class AtariDisk : IImageLock
         : throw new InvalidOperationException("An XFD image holds only 128-byte sectors.");
 
     /// <inheritdoc/>
-    public MediumSnapshot Snapshot() => new(SnapshotKind, Version, _writeProtected, ToAtr());
+    public MediumSnapshot Snapshot()
+    {
+        byte[] image = Tracks is { } tracks ? AtxFormat.Write(tracks, SectorSize) : ToAtr();
+        return new(SnapshotKind, Version, _writeProtected, image);
+    }
+
+    /// <summary>
+    ///  Lists what of the disk's <see cref="Tracks"/> its numbered sectors don't hold.
+    /// </summary>
+    /// <returns>A sentence for each kind of loss.</returns>
+    internal IReadOnlyList<string> TrackLosses()
+    {
+        if (Tracks is not { } tracks)
+        {
+            return [];
+        }
+
+        IEnumerable<FloppySector> sectors = tracks.Tracks().SelectMany(track => track.Sectors);
+        int bad = sectors.Count(sector => !sector.HasData || sector.IdCrcError || sector.CrcError || sector.WeakOffset is not null);
+        int deleted = sectors.Count(sector => sector.DataAddressMark != 0xFB);
+        int repeated = tracks.Tracks().Sum(track => track.Sectors.Count - track.Sectors.DistinctBy(sector => sector.Sector).Count());
+        int absent = Enumerable.Range(1, SectorCount).Count(sector => PhysicalSector(tracks, sector)?.HasData != true);
+        int longer = sectors.Count(sector => sector.Data.Length > SectorSize);
+        int unnumbered = sectors.Count(sector => sector.Sector < 1 || sector.Sector > _sectorsPerTrack);
+        List<string> losses = ["Where each sector is on its track, which copy protection can depend on."];
+        if (bad != 0) { losses.Add($"The errors of sectors that don't read well ({bad})."); }
+        if (deleted != 0) { losses.Add($"The marks of deleted sectors ({deleted})."); }
+        if (repeated != 0)
+        {
+            losses.Add($"The other copies of sectors that are on a track more than once ({repeated}).");
+        }
+
+        if (absent != 0) { losses.Add($"The sectors that are missing, which are written as zeros ({absent})."); }
+        if (longer != 0)
+        {
+            losses.Add($"The length of long sectors, and their data past {SectorSize} bytes ({longer}).");
+        }
+
+        if (unnumbered != 0)
+        {
+            losses.Add($"The sectors whose numbers aren't 1 to {_sectorsPerTrack} ({unnumbered}).");
+        }
+
+        return losses;
+    }
 
     /// <summary>
     ///  Records that the disk was saved to an image that holds it.
@@ -269,6 +399,73 @@ public sealed class AtariDisk : IImageLock
     ///  Records that the disk differs from its image, as after a save that could not hold all of it.
     /// </summary>
     public void MarkChanged() => IsDirty = true;
+
+    // The numbered sectors, and the density, as the tracks have them.
+    private void ReadTracks(FloppyDisk tracks)
+    {
+        // The first track with sectors tells the density, as it does a drive.
+        IReadOnlyList<FloppySector> first = tracks.Tracks().Select(track => track.Sectors).FirstOrDefault() ?? [];
+        bool mfm = first.Count != 0 && first[0].DoubleDensity;
+        SectorSize = mfm && first.Count(sector => sector.Data.Length == 256) * 2 > first.Count ? 256 : 128;
+        _sectorsPerTrack = mfm && SectorSize == 128 ? EnhancedSectorsPerTrack : SectorsPerTrack;
+        SectorCount = _sectorsPerTrack * Math.Max(TracksPerDisk, tracks.Cylinders);
+        _data = new byte[DataSize(SectorSize, SectorCount)];
+        for (int sector = 1; sector <= SectorCount; sector++)
+        {
+            if (PhysicalSector(tracks, sector) is not { } physical) { continue; }
+            (int offset, int size) = Locate(sector);
+            physical.Data[..Math.Min(size, physical.Data.Length)].CopyTo(_data.AsSpan(offset, size));
+        }
+    }
+
+    private FloppySector? PhysicalSector(FloppyDisk tracks, int sector)
+    {
+        int number = ((sector - 1) % _sectorsPerTrack) + 1;
+        return tracks.Track((sector - 1) / _sectorsPerTrack, 0).Where(candidate => candidate.Sector == number).MinBy(Rank);
+
+        static int Rank(FloppySector candidate) => candidate switch
+        {
+            { IdCrcError: true } => 4,
+            { HasData: false } => 3,
+            { CrcError: true } or { WeakOffset: not null } => 2,
+            { DataAddressMark: not 0xFB } => 1,
+            _ => 0,
+        };
+    }
+
+    // Whether every track is as an Atari formats it, each sector there once and reading well, in one density.
+    private bool IsPlain(FloppyDisk tracks)
+    {
+        if (tracks.Cylinders != TracksPerDisk) { return false; }
+        bool mfm = _sectorsPerTrack == EnhancedSectorsPerTrack || SectorSize == 256;
+        for (int track = 0; track < TracksPerDisk; track++)
+        {
+            IReadOnlyList<FloppySector> sectors = tracks.Track(track, 0);
+            if (sectors.Count != _sectorsPerTrack || sectors.DistinctBy(sector => sector.Sector).Count() != sectors.Count)
+            {
+                return false;
+            }
+
+            foreach (FloppySector sector in sectors)
+            {
+                bool usual = sector.Angle is null
+                    && sector.HasData
+                    && !sector.IdCrcError
+                    && !sector.CrcError
+                    && sector.WeakOffset is null
+                    && sector.DataAddressMark == 0xFB
+                    && sector.DoubleDensity == mfm
+                    && sector.Data.Length == SectorSize
+                    && sector.Track == track
+                    && sector.Sector >= 1
+                    && sector.Sector <= _sectorsPerTrack;
+
+                if (!usual) { return false; }
+            }
+        }
+
+        return true;
+    }
 
     private static int DataSize(int sectorSize, int sectorCount) =>
         sectorSize == 128 ? sectorCount * 128 : 384 + ((sectorCount - 3) * 256);

@@ -128,10 +128,13 @@ in bank `$00` prints. The firmware calls some of the same routines in bank `$FF`
 It has the IIe Monitor's entry points, at the same addresses, but most of the work is in the rest of bank `$FF`: a
 routine loads a function's number into Y and goes to `CallFirmware`, which switches to native mode and the fast speed.
 [`FirmwareFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMonitor/FirmwareFunctions.asm) lists the
-functions. For ROM 01, the source of the first part of them, `$9F88`-`$AACF` of bank `$FF`, is
-[`Apple2gsFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm): the dispatcher, the
-registers, the time, arithmetic, `G`, `X`, `R` and `U`, and showing memory. The debugger shows it in bank `$FF`. A few
-more are in the 80-column firmware. Stepping into any other goes on in the disassembly.
+functions. For ROM 01, their source, `$86BB`-`$C0FF` of bank `$FF`, is
+[`Apple2gsFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm): the Control Panel with
+its messages, the dispatcher, the Monitor's commands with the disassembler and the mini-assembler, the text screen, the
+clock and its battery-powered memory, the interrupt handler, the startup screen, the mouse firmware, the Toolbox's
+Scheduler and the printing of messages. The debugger shows it in bank `$FF`. A few more functions are in the 80-column
+firmware, whose source is there for every ROM. Stepping into any other function of ROM 00 and 03 goes on in the
+disassembly.
 
 ## The 80-column firmware
 
@@ -142,6 +145,64 @@ The source of the built-in slot 3's firmware, `$C300`-`$C3FF` and `$C800`-`$CFFF
 It is the enhanced IIe's firmware made shorter with the 65C816's instructions. It adds a cursor that a program picks by
 printing Control-^ and a character, and it takes keys from the Toolbox's Event Manager while that runs. ROM 00 and
 ROM 01 have the same bytes; ROM 03's differ only in the addresses of the firmware's memory in bank `$E1`.
+
+## The serial firmware
+
+For ROM 01, the source of the serial ports' firmware is
+[`Apple2gsSerial.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSerial.asm): the ROM pages of slots 1 and 2,
+`$C100`-`$C2FF`, which the debugger shows in banks `$00` and `$FF`, and what they call, `$4800`-`$55FF` of bank `$FF`.
+It has BASIC's output, input and terminal mode, the commands, Pascal's entries, the extended interface, and the buffers
+that the serial chip's interrupts fill and empty. [Its log](conversions/Apple2gsSerial.md) lists where it differs from
+the *Firmware Reference*.
+
+## The 3.5-inch disk firmware
+
+ROM 01's driver of the 3.5-inch drives, which SmartPort calls, is
+[`Apple2gsDisk35.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsDisk35.asm): `$5600`-`$653F` of bank `$FF`. It has the
+commands, formatting, the hooks and marks that a program can change, and reading and writing the fields of a track.
+[Its log](conversions/Apple2gsDisk35.md) lists where it differs from the *Firmware Reference*.
+
+## The SmartPort firmware
+
+ROM 01's code for the calls of SmartPort and ProDOS to slot 5 is
+[`Apple2gsSmartPort.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSmartPort.asm): `$6540`-`$713F` of bank
+`$FF`. It gives the devices their units, passes a call to the RAM disk, a ROM disk, the 3.5-inch drives or the bus,
+sends and receives the bus's packets, and starts from a disk. [Its log](conversions/Apple2gsSmartPort.md) lists where it
+differs from the *Firmware Reference*.
+
+## The self-test
+
+ROM 01's test of the machine, which Open Apple, Option and Control-Reset start, is
+[`Apple2gsSelfTest.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSelfTest.asm): `$7140`-`$7FFF` of bank
+`$FF`. It has the twelve tests of Apple II technical note IIgs #95, and the burn-in that the factory ran them in.
+[Its log](conversions/Apple2gsSelfTest.md) lists where it differs from the note.
+
+## The Memory Manager
+
+ROM 01's tool set 2, which gives out the machine's memory, is
+[`Apple2gsMemory.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMemory.asm): `$0000`-`$1BFF` of bank `$FF`.
+The RAM disk that SmartPort uses and the Memory Peeker, a desk accessory that shows the lists of handles, are there too.
+[Its log](conversions/Apple2gsMemory.md) lists what the calls do that the documents do not say.
+
+## The sound tools
+
+ROM 01's tool set 8, which plays waves on the sound chip, is
+[`Apple2gsSound.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSound.asm): `$3E00`-`$47FF` of bank `$FF`.
+[Its log](conversions/Apple2gsSound.md) lists the calls that do not do what Apple's documents say.
+
+## The Apple Desktop Bus tools
+
+ROM 01's tool set 9, for the keyboard, the mouse and other devices of the bus, is
+[`Apple2gsAdb.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAdb.asm): `$8000`-`$86BA` of bank `$FF`. It
+has the interrupt handlers for the devices' answers too, and the reset that gives the microcontroller the Control
+Panel's settings. [Its log](conversions/Apple2gsAdb.md) lists what the calls do that the documents do not say.
+
+## The slots' pages
+
+ROM 01's pages of slots 4 to 7 have their source too,
+[`Apple2gsSlots.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSlots.asm): the mouse's calls, the entries of
+SmartPort and AppleTalk, and the start from a 5.25-inch disk. The debugger shows them in banks `$00` and `$FF`.
+[Their log](conversions/Apple2gsSlots.md) lists where they differ from the *Firmware Reference*.
 
 ## Projects
 
@@ -167,6 +228,8 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 
 ## What is not there yet
 
-- A source of the ROMs but for AppleSoft, the Monitor, the 80-column firmware and part of ROM 01's functions.
+- A source of the ROMs but for AppleSoft, the Monitor, the 80-column firmware, and ROM 01's serial firmware,
+  3.5-inch disk firmware, SmartPort firmware, self-test, Memory Manager, RAM disk, Memory Peeker, sound
+  tools, Apple Desktop Bus tools, slot pages and part of its functions.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
 - The 3.5 controller with Apple's firmware, whose drives have the disk port's names, from **Add Card**.

@@ -295,6 +295,79 @@ public sealed partial class DebugModuleTests
     }
 
     /// <summary>
+    ///  A program's variable keeps its name once its value has changed, though a later module has a label of that name
+    ///  in a scope, and an earlier one that is not in memory defines the name too. A later module's symbol outside any
+    ///  scope takes the name then.
+    /// </summary>
+    /// <param name="scoped">Whether the later module's label is in a scope.</param>
+    /// <param name="local">Whether the program's variable is in a scope.</param>
+    [TestMethod]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    public void ChangedVariableKeepsItsNameFromInnerLabels(bool scoped, bool local)
+    {
+        const uint Program = 0x6000, Rom = 0x7000;
+        string label = scoped ? ".proc Copy\n    nop\nLengths:\n    rts\n.endproc" : "    nop\nLengths:\n    rts";
+        string program = "    lda Lengths\n    rts\nLengths:\n    .byte 0, 0, 0";
+        if (local) { program = $".proc Main\n{program}\n.endproc"; }
+        (DebugInfo debug, WideTestMemory memory) = ProgramAndRom(program, label);
+
+        debug.Resolve("Lengths", memory).Should().Be(Program + 4);
+        memory.Bytes[Program + 4] = 1;
+        debug.Resolve("Lengths", memory).Should().Be(scoped ? Program + 4 : Rom + 1);
+    }
+
+    /// <summary>
+    ///  A later module's inner label has its name when an earlier module only gives a constant outside its code that
+    ///  name, or is not in memory: the Monitor's routines, while DOS is not loaded.
+    /// </summary>
+    /// <param name="constant">Whether the earlier module's symbol is a constant.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void InnerLabelHasItsNameWithoutAnEarlierRoutineInMemory(bool constant)
+    {
+        const uint Program = 0x6000, Rom = 0x7000;
+        string program = constant ? "Uppercase = $6800\n    lda #1\n    rts" : "Uppercase:\n    lda #1\n    rts";
+        const string Monitor = ".proc GetLine\n    nop\nUppercase:\n    rts\n.endproc";
+        (DebugInfo debug, WideTestMemory memory) = ProgramAndRom(program, Monitor);
+        if (!constant)
+        {
+            debug.Resolve("Uppercase", memory).Should().Be(Program);
+            memory.Bytes.AsSpan((int)Program, 3).Clear();
+        }
+
+        debug.Resolve("Uppercase", memory).Should().Be(Rom + 1);
+    }
+
+    // Debug information for a program at $6000 and a ROM at $7000, both in memory, after one that is not.
+    private static (DebugInfo Debug, WideTestMemory Memory) ProgramAndRom(string program, string rom)
+    {
+        WideTestMemory memory = new();
+        DebugInfo debug = new();
+
+        // Another program's code, which is not in memory.
+        debug.Add(Module("    nop\nLengths:\n    rts", 0x5000));
+        memory.Bytes.AsSpan(0x5000, 2).Clear();
+        debug.Add(Module(program, 0x6000));
+        debug.Add(Module(rom, 0x7000));
+        return (debug, memory);
+
+        SourceMapModule Module(string text, uint origin)
+        {
+            AssemblyResult result = new NativeAssembler().Assemble(
+                new AssemblySource(text, Path.Join(AppContext.BaseDirectory, $"{origin:X}.s")),
+                new(ProcessorVariant.Mos6502, (int)origin, 0x10));
+
+            result.Diagnostics.Should().BeEmpty();
+            result.Sections[0].Bytes.Span.CopyTo(memory.Bytes.AsSpan((int)origin));
+            return new(result, area: null);
+        }
+    }
+
+    /// <summary>
     ///  The source map verifies wrapped bytes in the original bank and an explicit origin gap in linear order.
     /// </summary>
     /// <param name="wrap">Whether the statement uses the program bank's wrap instead of an origin gap.</param>

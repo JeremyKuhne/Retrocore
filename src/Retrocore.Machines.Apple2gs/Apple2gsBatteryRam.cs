@@ -62,6 +62,16 @@ public static class Apple2gsBatteryRam
         ArgumentOutOfRangeException.ThrowIfGreaterThan(slot, 7);
         if (!IsValid(ram)) { throw new InvalidOperationException("The battery RAM has no settings yet."); }
         ram[SlotSettings + slot] = card ? (byte)1 : (byte)0;
+        WriteChecksum(ram);
+    }
+
+    /// <summary>
+    ///  Writes the checksum of the settings, without which the firmware goes back to its own.
+    /// </summary>
+    /// <param name="ram">The battery RAM, whose checksum changes.</param>
+    /// <exception cref="ArgumentException"><paramref name="ram"/> is not <see cref="Size"/> bytes.</exception>
+    internal static void WriteChecksum(Span<byte> ram)
+    {
         ushort sum = Sum(ram);
         BinaryPrimitives.WriteUInt16LittleEndian(ram[Checksum..], sum);
         BinaryPrimitives.WriteUInt16LittleEndian(ram[ChecksumCheck..], (ushort)(sum ^ CheckMask));

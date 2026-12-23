@@ -45,6 +45,9 @@ StateRegister = $C068
 ;; <StateRegister> for main memory, with the language card area showing ROM and its writes at bank 2.
 STATE_ROM = %00001100
 
+;; The bit of <StateRegister> that shows ROM in the language card area.
+STATE_LANGUAGE_CARD_ROM = %00001000
+
 ; The interrupt vectors' code, which the hardware shows at $C071-$C07F.
 
 ;; Goes to the firmware's BRK handler, in native mode.
@@ -202,28 +205,19 @@ TEXT_PAGE_2_TASK_OFFSET = .loword(TextPage2Task)
 UserCommandVector = $E100A0
 .if ROM_VERSION = 0
 
-;; The firmware's dispatcher: runs the function whose number is in Y.
-DispatchFunction = $FF9F62
-
 ;; Shows the menu that the Option key asks for at power-up.
 ShowStartupMenu = $FF91F7
 .elseif ROM_VERSION = 1
-
-;; The firmware's dispatcher: runs the function whose number is in Y.
-DispatchFunction = $FF9F88
 
 ;; Shows the menu that the Option key asks for at power-up.
 ShowStartupMenu = $FF9212
 .else
 
-;; A JML in memory to the firmware's dispatcher, which runs the function whose number is in Y;
-;; <SetFirmwareVectors> puts it there.
-DispatchFunction = $E10198
-
 ;; Shows the menu that the Option key asks for at power-up.
 ShowStartupMenu = $FF8F3B
 
-;; Sets the stack pointers kept for the firmware at $010100, and the JMLs in memory such as <DispatchFunction>.
+;; Sets the stack pointers kept for the firmware at $010100, and the JMLs in memory such as
+;; <Apple2gsMonitor:DispatchFunction>.
 SetFirmwareVectors = $FF7600
 .endif
 .if ROM_VERSION = 3
@@ -234,37 +228,4 @@ ResetToolbox = $FE0010
 
 ;; Tells the Toolbox that the machine was reset.
 ResetToolbox = $FF1C03
-.endif
-
-; Entries lower in this bank, called near by code that runs in it.
-.if ROM_VERSION = 0
-
-;; Calls <Apple2gsMonitor:CharacterOut> in bank $00 for firmware that runs in this bank.
-CallCharacterOut = $A8D1
-
-;; Calls <ScreenOut> in bank $00 for firmware that runs in this bank.
-CallScreenOut = $A8D6
-
-;; Calls <Apple2gsMonitor:ResetScreenAndHooks> in bank $00 for firmware that runs in this bank.
-CallResetScreen = $A8F3
-.elseif ROM_VERSION = 1
-
-;; Calls <Apple2gsMonitor:CharacterOut> in bank $00 for firmware that runs in this bank.
-CallCharacterOut = $A959
-
-;; Calls <ScreenOut> in bank $00 for firmware that runs in this bank.
-CallScreenOut = $A95E
-
-;; Calls <Apple2gsMonitor:ResetScreenAndHooks> in bank $00 for firmware that runs in this bank.
-CallResetScreen = $A97B
-.else
-
-;; Calls <Apple2gsMonitor:CharacterOut> in bank $00 for firmware that runs in this bank.
-CallCharacterOut = $A9D1
-
-;; Calls <ScreenOut> in bank $00 for firmware that runs in this bank.
-CallScreenOut = $A9D6
-
-;; Calls <Apple2gsMonitor:ResetScreenAndHooks> in bank $00 for firmware that runs in this bank.
-CallResetScreen = $A9F3
 .endif

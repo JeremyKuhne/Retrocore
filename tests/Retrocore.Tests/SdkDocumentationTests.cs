@@ -723,11 +723,13 @@ public class SdkDocumentationTests
             sets.Add(Set(result, module, modelName));
         }
 
-        // The Apple IIgs's Monitor and 80-column firmware, for the sources' default ROM.
+        // The Apple IIgs's Monitor, 80-column firmware and functions, for the sources' default ROM.
         AssemblyResult iigsMonitor = SdkModules.AssembleApple2gsMonitor(SdkModules.Apple2gsMonitorPath(s_inputs), Apple2gsRomVersion.Rom01);
         sets.Add(Set(iigsMonitor, "Apple2gsMonitor"));
         AssemblyResult iigsFirmware = SdkModules.AssembleApple2gsFirmware(SdkModules.Apple2gsFirmwarePath(s_inputs), Apple2gsRomVersion.Rom01);
         sets.Add(Set(iigsFirmware, "Apple2gsFirmware"));
+        AssemblyResult iigsFunctions = SdkModules.AssembleApple2gsFunctions(SdkModules.Apple2gsFunctionsPath(s_inputs), Apple2gsRomVersion.Rom01);
+        sets.Add(Set(iigsFunctions, "Apple2gsFunctions"));
 
         // The Retrocore Block Controller's ROM, without the source generator's .rom declaration; its exports are the C#
         // card's API. It includes the ProDOS block-device names, beside it.

@@ -310,7 +310,7 @@ MppRoutines:
 
     ;; Goes to the routine for the control calls about names.
     ;; In: d3 = the call's code, counted from <MppControl::ANSWER_LOOKUP>, a word, or below 0 for a heap that is made
-    ;;   anew, a0 = the parameter block, a1 = <NamesCall::NAME>, d1 = <NamesCall::INTERVAL>, a word, a2 = <MppVariable>
+    ;;   anew, a0 = the parameter block, a1 = <NamesCall::NAME>, d1 = <NamesCall::INTERVAL>, a byte, a2 = <MppVariable>
     MoreCalls:
     move.l [MppVariable::MORE_CALLS,a2],d2
     bpl LoadNames::ToDone

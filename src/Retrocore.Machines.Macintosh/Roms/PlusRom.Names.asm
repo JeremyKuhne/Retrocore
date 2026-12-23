@@ -229,7 +229,8 @@ OWN_ZONE = '*'
 .endproc
 
 ;; Answers another computer's question with those of this computer's names that it fits: <MppControl::ANSWER_LOOKUP>.
-;; In: a0 = the call's parameter block, a <NamesLookup>, a2 = <MppVariable>
+;; In: a0 = the call's parameter block, a <NamesLookup>, a2 = <MppVariable>, d1 = a word without <MATCH_CASE> and
+;;   <IGNORE_MARKS>
 .proc LookUpOwnNames
     move.l [MppVariable::FIRST_NAME,a2],d2
     beq.w NoNames
@@ -353,7 +354,7 @@ CompareStringsTrap:
     Trap CmpString
 
 ;; Compares two strings, in which capital and small letters are the same.
-;; In: a0 = one, a1 = the other, a2 = <CmpStringRoutine>, d1 = its flags, a word: 0
+;; In: a0 = one, a1 = the other, a2 = <CmpStringRoutine>, d1 = a word without <MATCH_CASE> and <IGNORE_MARKS>
 ;; Out: zero = set if they are the same, d0-d2, a0-a1 = changed
 .proc CompareParts
     moveq #0,d0

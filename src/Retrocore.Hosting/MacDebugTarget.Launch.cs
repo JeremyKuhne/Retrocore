@@ -44,7 +44,7 @@ internal sealed partial class MacDebugTarget
     ///   The ROM is MAME's <c>mac128k</c>, <c>mac512k</c>, <c>mac512ke</c> or <c>macplus</c> set's two chips, or its
     ///   <c>macse</c> set's one file with the Apple Desktop Bus transceiver's firmware, in <c>romDirectory</c>,
     ///   <c>RETROCORE_MAC_ROMS</c> or the cache's <c>mac-roms/extract</c> folder, each in the folder or its set's. The
-    ///   SDK can't build it yet, so <c>roms</c> can't be <c>sdk</c>.
+    ///   launch doesn't build it yet, so <c>roms</c> can't be <c>sdk</c>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>

@@ -76,8 +76,8 @@ START_GAP = 7
 LEAST_GAP = 4
 
 ;; How many bytes went by after a track's end up to its first sector's address, together with what <FindAddress> has
-;; left of its limit, if that is <ADDRESS_BYTES>. But it always is <NEW_ADDRESS_BYTES> here, as <FormatTrack> doesn't
-;; give it the drive, so the gap comes out some 6 groups too long.
+;; left of its limit, if that is <ADDRESS_BYTES>. But it is <NEW_ADDRESS_BYTES> here for a <START_GAP> of up to 8, as
+;; <FormatTrack> doesn't give it the drive, so the gap comes out some 6 groups too long.
 GAP_LIMIT = 1504
 
 ;; How many bytes the IWM reads for a group of <SYNC_BYTES>: they are written as 48 bits, but each is read with 10 bits.

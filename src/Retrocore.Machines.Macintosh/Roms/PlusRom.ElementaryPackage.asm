@@ -5,7 +5,7 @@
 ;; numbers of 80 bits (<Extended>). <Elems68K> goes to <ElementaryPackage>. All the arithmetic is done by
 ;; <FloatingPointPackage>.
 ;;
-;; A result replaces an operand, but for interest, where it has a place of its own. The package keeps to the rules of
+;; A result replaces an operand, but for interest, where X is only the place for it. The package keeps to the rules of
 ;; the arithmetic: a result that isn't a number has a code that says which function it is from, and the flags of
 ;; <FloatState> say what went wrong. Flags from steps on the way are taken back.
 ;;
@@ -110,7 +110,7 @@ NEAR_1_BIT = 2
     INTEREST = 38 ;; Interest with a rate below -1, or one like none for ever.
 .endenum
 
-;; The largest power for which <WholePower> and <AnyPower> multiply, rather than use logarithms, but for -32768.
+;; The largest power for which <WholePower> and <AnyPower> multiply, rather than use logarithms.
 MOST_MULTIPLIED = 255
 
 ;; The first word of an <Extended> for 2 to the powers -128, 8 and 128. As a signed word, one with a minus is lower than

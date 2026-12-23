@@ -22,7 +22,8 @@ of them as its machine, that one as `mac512ke`, with `68000` as its CPU.
 The ROMs are the two chips of MAME's `mac128k`, `mac512k`, `mac512ke` or `macplus` set, unzipped, in the folder
 `romDirectory` names, else `RETROCORE_MAC_ROMS`, else the cache's `mac-roms/extract` folder, there or in the set's own
 folder. The SE's `macse` set has its ROM in one file, `macse.rom`, and the firmware of its Apple Desktop Bus
-transceiver, `342s0440-b.bin`. The SDK can't build any of them yet, so a launch needs them.
+transceiver, `342s0440-b.bin`. A launch needs them: it doesn't take the SDK's build of
+the Plus's yet.
 
 | Set | High bytes | Low bytes |
 | --- | --- | --- |

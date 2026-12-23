@@ -745,7 +745,7 @@ ERROR_STEP = -75
 ;; Also: tk0BadErr (INSIDEMAC3)
 ERROR_NO_TRACK_0 = -76
 
-;; The result of a disk call when the IWM doesn't take its mode.
+;; The result of a disk call when the IWM doesn't take its mode, though <FindTrack0> never gets to return it.
 ;; Also: initIWMErr (INSIDEMAC3)
 ERROR_IWM = -77
 

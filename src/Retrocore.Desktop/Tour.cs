@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
@@ -127,6 +128,19 @@ internal static class Tour
                 Expect(menu.Contains("Eject") && menu.Distinct().Count() == menu.Length, "the icon's menu ejects the disk, and repeats nothing");
             }),
             ("06h-ejected", () => session.Device(window.Drives.Buttons[0].Drive.Id, "eject", [])),
+            ("06i-again", () =>
+            {
+                MenuItem? again = window.Pane.DriveMenu(session.Host, window.Drives.Buttons[0].Drive.Id)?.Items
+                    .OfType<MenuItem>().FirstOrDefault(item => item.Header as string == "Insert blank.po Again");
+
+                Expect(again is not null, "an empty drive offers the disk it held last");
+                again?.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            }),
+            ("06j-inserted", () =>
+            {
+                Expect(window.Drives.Buttons[0].Drive.Media?.Label == blank, "and the disk goes in again");
+                session.Device(window.Drives.Buttons[0].Drive.Id, "eject", []);
+            }),
             ("07-dialog", () => _ = window.Ask("Remove the Disk II controller from Slot 6? Its disks are ejected.", ["Remove Card"])),
             ("08-notification", () =>
             {

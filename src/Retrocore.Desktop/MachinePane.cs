@@ -145,6 +145,7 @@ internal sealed partial class MachinePane : ScrollViewer
     {
         MachineHost host = _session.Host;
         _snapshot = snapshot;
+        _session.RememberMedia(snapshot.Devices);
         IReadOnlyList<HardwareRow> hardware = snapshot.Hardware;
         IReadOnlyList<DeviceState> devices = snapshot.Devices;
         List<(HardwareRow Row, List<DeviceState> Devices)> rows = Group(hardware, devices, out List<DeviceState> loose);
@@ -432,6 +433,15 @@ internal sealed partial class MachinePane : ScrollViewer
             TreeAction insert = new("add", title, () => _ = Insert(device)) { Blocked = blocked };
             if (!filled && missing is null) { inline.Add(insert); }
             media.Add(insert);
+
+            // What an empty drive held last, as after an Eject that wasn't meant.
+            if (!filled && missing is null && _session.LastIn(device.Id) is { } last)
+            {
+                media.Add(new("redo", AgainTitle(last), () => _ = InsertFile(host, device, last))
+                {
+                    Blocked = blocked,
+                });
+            }
         }
 
         if (blanks)
@@ -512,6 +522,8 @@ internal sealed partial class MachinePane : ScrollViewer
             ],
         };
     }
+
+    private static string AgainTitle(string path) => $"Insert {Path.GetFileName(Path.TrimEndingDirectorySeparator(path))} Again";
 
     // A changed disk the machine ejected, under its drive, as the extension shows it: saved, saved as another image,
     // put back in its drive, or let go, which Undo can put back. Each acts in the machine that showed it.

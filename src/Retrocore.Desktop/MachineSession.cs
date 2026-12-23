@@ -48,6 +48,9 @@ internal sealed class MachineSession : DisposableBase
 {
     private readonly DesktopSettings _settings;
     private readonly DesktopMachines? _machines;
+
+    // What the drives of a machine kept nowhere held last, which lasts as long as the app runs.
+    private readonly LastMedia _unkeptMedia = new();
     private readonly List<string> _outputNotes = [];
 
     // The machine file shown, as it was launched; null for a configuration kept nowhere.
@@ -309,6 +312,45 @@ internal sealed class MachineSession : DisposableBase
         _machines?.AddRecentImage(path);
         SaveMachines();
     }
+
+    /// <summary>
+    ///  Keeps what the machine's drives hold, so what is ejected can go in again.
+    /// </summary>
+    /// <param name="devices">The machine's devices now.</param>
+    internal void RememberMedia(IReadOnlyList<DeviceState> devices)
+    {
+        bool news = false;
+        foreach (DeviceState device in devices)
+        {
+            if (device.Media is { } media && device.Can(MediaOperations.Insert)) { Remember(device.Id, media.Label); }
+        }
+
+        // A cartridge the configuration gives is in no drive.
+        if (Configuration["cartridge"] is JsonValue value
+            && value.TryGetValue(out string? cartridge)
+            && !devices.Any(device => device.Id == "cartridge" && device.Can(MediaOperations.Insert)))
+        {
+            Remember("cartridge", cartridge);
+        }
+
+        if (news) { SaveMachines(); }
+
+        void Remember(string device, string path)
+        {
+            if (Path.IsPathFullyQualified(path)) { news |= DrivesHeld.Remember(MediaKey, device, path); }
+        }
+    }
+
+    /// <summary>
+    ///  Gets the file one of the machine's drives held last.
+    /// </summary>
+    /// <param name="device">The drive's id, or <c>cartridge</c> for a cartridge the configuration gives.</param>
+    /// <returns>Its full path, or null when none is known.</returns>
+    internal string? LastIn(string device) => DrivesHeld.Find(MediaKey, device);
+
+    private LastMedia DrivesHeld => _machines?.LastMedia ?? _unkeptMedia;
+
+    private string MediaKey => Id ?? Host.KeyMapName;
 
     /// <summary>
     ///  Gets the machine files set aside, which keep changes in their journals.

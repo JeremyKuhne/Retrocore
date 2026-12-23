@@ -433,6 +433,13 @@ internal sealed partial class MachinePane
             }
         }
 
+        MachineHost host = _session.Host;
+        List<TreeAction> again = [];
+        if (name is null && _session.LastIn("cartridge") is { } last)
+        {
+            again.Add(new("redo", AgainTitle(last), () => _ = PutInCartridge(host, last)) { Blocked = blocked });
+        }
+
         HardwareRow? row = hardware.FirstOrDefault(entry => entry.Id == "cartridge");
         return new TreeNode
         {
@@ -445,7 +452,7 @@ internal sealed partial class MachinePane
             Tooltip = path is not null ? $"**{Tip.Escape(Path.GetFileName(path))}**\n\n{Tip.Escape(path)}" : row is null ? null : HardwareTooltip(row),
             ShowsActions = true,
             Inline = [name is null ? insert : eject],
-            Menu = name is null ? [[insert, .. basics]] : [[eject, insert, .. basics]],
+            Menu = name is null ? [[insert, .. again, .. basics]] : [[eject, insert, .. basics]],
         };
     }
 
@@ -460,7 +467,21 @@ internal sealed partial class MachinePane
             FileTypeFilter = Filters("Cartridges", MachineCatalog.Media(catalog).Cartridges),
         });
 
-        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path || !await SavedForMachine(path)) { return; }
+        if (files.Count != 0 && files[0].TryGetLocalPath() is { } path) { await PutInCartridge(host, path); }
+    }
+
+    // Puts a file in the cartridge slot of the machine it was chosen for.
+    private async Task PutInCartridge(MachineHost host, string path)
+    {
+        if (!await SavedForMachine(path)) { return; }
+
+        // The host starts without a cartridge that is not there, so it is said here.
+        if (!File.Exists(path))
+        {
+            _window.Notify($"Retrocore: {path} is not there any more.", "error");
+            return;
+        }
+
         if (!ReferenceEquals(host, _session.Host) || _session.Running)
         {
             _window.Notify("Retrocore: the machine changed while the file was chosen, so nothing was inserted.", "warning");

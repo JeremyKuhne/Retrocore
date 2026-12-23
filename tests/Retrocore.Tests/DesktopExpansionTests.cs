@@ -135,6 +135,44 @@ public sealed class DesktopExpansionTests
     }
 
     /// <summary>
+    ///  What each drive held last is known after it is ejected and the app starts again, and only for its machine.
+    /// </summary>
+    [TestMethod]
+    public void WhatADriveHeldLastIsKept()
+    {
+        DesktopUser user = DesktopUser.In(Path.Join(s_root, Guid.NewGuid().ToString("N")));
+        string disk = Path.Join(s_root, "last.po");
+        File.WriteAllBytes(disk, new byte[143_360]);
+        string cartridge = Path.Join(s_root, "last.bin");
+        File.WriteAllBytes(cartridge, new byte[8192]);
+        string apple;
+        using (MachineSession session = Session("apple2-iie", user))
+        {
+            apple = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+            session.Hardware("slot6", new JsonObject { ["action"] = "addDiskII", ["sectors"] = 16 });
+            session.Device("disk1", "insert", new JsonObject { ["path"] = disk });
+            session.RememberMedia(session.Host.DeviceStates());
+            session.Device("disk1", "eject", []);
+            session.RememberMedia(session.Host.DeviceStates());
+            session.LastIn("disk1").Should().Be(disk);
+            session.LastIn("disk2").Should().BeNull();
+        }
+
+        using (MachineSession session = Session("c64", user))
+        {
+            session.LastIn("disk1").Should().BeNull();
+            session.SetCartridge(cartridge);
+            session.RememberMedia(session.Host.DeviceStates());
+            session.SetCartridge(path: null);
+            session.LastIn("cartridge").Should().Be(cartridge);
+        }
+
+        using MachineSession again = new(user.Settings, user.Machines, open: apple);
+        again.Host.SoundOn = false;
+        again.LastIn("disk1").Should().Be(disk);
+    }
+
+    /// <summary>
     ///  A file that is no cartridge leaves the machine and its file as they were.
     /// </summary>
     [TestMethod]
@@ -157,9 +195,9 @@ public sealed class DesktopExpansionTests
         session.Host.Hardware());
 
     // An off machine with the SDK's ROMs, kept in a file of its own.
-    private static MachineSession Session(string id)
+    private static MachineSession Session(string id, DesktopUser? given = null)
     {
-        DesktopUser user = DesktopUser.In(Path.Join(s_root, Guid.NewGuid().ToString("N")));
+        DesktopUser user = given ?? DesktopUser.In(Path.Join(s_root, Guid.NewGuid().ToString("N")));
         JsonObject configuration = MachineCatalog.Configuration(
             MachineCatalog.ById(id) ?? throw new InvalidOperationException($"No {id}."));
 

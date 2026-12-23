@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
 using Retrocore.Isa;
 using Retrocore.Machines.AtariST;
@@ -21,6 +22,8 @@ namespace Retrocore.Hosting;
 /// </remarks>
 internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<StDebugTarget.Core>>
 {
+    private const string VariablesSource = "SystemVariables.asm";
+
     private static readonly DebugRegisters s_registers = new(M68000Isa.Description);
 
     private readonly StMachine _machine;
@@ -179,12 +182,68 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has no source for TOS.
+    ///   The SDK has no source for TOS, but names its system variables.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        string root = directory ?? SdkModules.RomDirectory;
+        string direct = Path.Join(root, VariablesSource);
+        string source = File.Exists(direct) ? direct : Path.Join(root, "AtariST", VariablesSource);
+        if (!File.Exists(source)) { return; }
+
+        AssemblyResult result = AssembleVariables(source);
+        if (result.Success) { debug.Add(new SourceMapModule(result, area: null, equates: M68000Isa.Description)); }
     }
+
+    /// <summary>
+    ///  Assembles the SDK's equates of TOS's system variables, which give no code, so any space that holds them will
+    ///  do.
+    /// </summary>
+    /// <param name="path">The <c>SystemVariables</c> source.</param>
+    /// <returns>The assembly, successful or not.</returns>
+    internal static AssemblyResult AssembleVariables(string path) =>
+        LisaDebugTarget.AssembleChip(path, origin: 0, size: 0x800);
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<SystemCallSet> SystemCallSets => StTraps.Sets;
+
+    /// <inheritdoc/>
+    public override SystemCall? SystemCall(uint address)
+    {
+        M68000Registers registers = _machine.Processor.Registers;
+        return StTraps.Find(WordAt(address), registers.A7, registers.D0, registers.D1, Peek);
+    }
+
+    /// <inheritdoc/>
+    public override string? DescribeSystemCall(uint address)
+    {
+        M68000Registers registers = _machine.Processor.Registers;
+        return SystemCall(address) is { } call
+            ? StTraps.Describe(call, registers.A7, registers.D1, Peek)
+            : null;
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   TOS's routine that the caller's trap or Line-A word calls. The stack still has the function's number.
+    ///  </para>
+    /// </remarks>
+    public override string? SystemCallMade(in DebugFrame caller)
+    {
+        // M68000Frames puts D0 and D1 first.
+        ushort word = WordAt(caller.ProgramCounter);
+        return StTraps.Find(word, (uint)caller.StackPointer, caller[0], caller[1], Peek) is { } call
+            ? call.Set.Name(call.Number) ?? $"{call.Set.Title} {call.Name}"
+            : null;
+    }
+
+    /// <inheritdoc/>
+    public override string? SystemCallWord(ushort word) =>
+        StTraps.LineA.Name(word) is { } name ? $".dbyt ${word:X4} ; {name}" : null;
+
+    private ushort WordAt(uint address) => (ushort)((Peek(address) << 8) | Peek(address + 1));
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()

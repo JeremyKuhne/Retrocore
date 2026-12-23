@@ -15,11 +15,11 @@ namespace Retrocore.Media.Floppy;
 /// <remarks>
 ///  <para>
 ///   An image is known by its size: 143,360 bytes for a SoftCard's (the Apple II's or the Apple III's), in DOS's sector
-///   order; 204,800 for a Kaypro II's and 409,600 for a Kaypro 4's, or up to a track more; <see
-///   cref="AltairDisk.ImageBytes"/>, with or without a trailer, for an Altair's 8-inch disk; and <see
-///   cref="Ibm3740Format.Length"/> for a standard 8-inch disk. Any other is read as a TRS-80's, for the Model 4's CP/M,
-///   which is changed in a JV3 or DMK image. The directory must then be CP/M's (<see cref="CpmDisk.IsDirectory"/>), as
-///   a DOS 3.3 disk's, of the same size, is not.
+///   order; 204,800 for a Kaypro II's and 409,600 for a Kaypro 4's, or up to a track more;
+///   <see cref="AltairDisk.ImageBytes"/>, with or without a trailer, for an Altair's 8-inch disk; and
+///   <see cref="Ibm3740Format.Length"/> for a standard 8-inch disk. Any other is read as a TRS-80's, for the Model 4's
+///   CP/M, which is changed in a JV3 or DMK image. The directory must then be CP/M's
+///   (<see cref="CpmDisk.IsDirectory"/>), as a DOS 3.3 disk's, of the same size, is not.
 ///  </para>
 ///  <para>
 ///   A path is a file's name, or its user number, a colon and its name, as <see cref="CpmDisk.List"/> gives them. It is

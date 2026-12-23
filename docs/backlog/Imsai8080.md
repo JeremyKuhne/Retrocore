@@ -1,8 +1,8 @@
 # Backlog: the IMSAI 8080
 
 Status: **started 2026-12-22.** Phases 0 to 5 are done: the [questions are answered](#phase-0s-answers), and the machine
-runs, launches, shows its panel, and boots and debugs its disks, as [its guide](../Imsai8080.md) describes. The IMSAI 8080 is the sixth step of [the
-8080 machines](I8080Machines.md). The decisions below go ahead as written unless Jeremy changes them.
+runs, launches, shows its panel, and boots and debugs its disks, as [its guide](../Imsai8080.md) describes. The IMSAI
+8080 is the sixth step of [the 8080 machines](I8080Machines.md). The decisions below go ahead as written unless Jeremy changes them.
 
 The IMSAI 8080 (IMS Associates, 1975) is an S-100 machine like the [Altair 8800](../Altair8800.md): an 8080A at 2 MHz on
 the same bus, with a front panel, RAM and whatever boards the owner fitted. What it adds is IMSAI's own boards:

@@ -1,0 +1,273 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Text;
+using Retrocore.Debug;
+using Retrocore.Machines.Alto;
+using Retrocore.Media.Alto;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  <c>retrocore bcpl</c> builds BCPL programs with the Alto's own compiler and loader. The tests that run them need
+///  Bitsavers' <c>tdisk4.dsk</c> in <c>RETROCORE_ALTO_MEDIA</c>.
+/// </summary>
+[TestClass]
+public class BcplCommandTests
+{
+    private const string Main = """
+        external [ Ws; Main; Add ]
+        static [ Total = 0 ]
+        get "size.d"
+
+        let Main() be
+        [
+          for i = 1 to Size do Add(i, lv Total)
+          Ws("Hello from BCPL*N")
+          [ ] repeat
+        ]
+        """;
+
+    private readonly string _folder = Directory.CreateTempSubdirectory("retrocore-bcpl-").FullName;
+
+    /// <summary>
+    ///  Deletes the test's files.
+    /// </summary>
+    [TestCleanup]
+    public void Cleanup() => Directory.Delete(_folder, recursive: true);
+
+    /// <summary>
+    ///  Two sources, and a file that one gets, are compiled and loaded, and the pack made starts the program when it
+    ///  boots. The pack with the tools is left as it was.
+    /// </summary>
+    [TestMethod]
+    [Timeout(600_000)]
+    public void BuildsAProgram()
+    {
+        string tools = AltoDiskTests.MediaFile("tdisk4.dsk");
+        byte[] before = File.ReadAllBytes(tools);
+        Write("size.d", "manifest [ Size = 10 ]\n");
+        string made = Path.Join(_folder, "made.dsk");
+        string output = Run(
+            0,
+            tools,
+            Write("hello.bcpl", Main),
+            Write("add.bcpl", "external [ Add ]\nlet Add(n, lvSum) be @lvSum = @lvSum + n\n"),
+            "--output",
+            made,
+            "--start");
+
+        output.Should().StartWith("Wrote hello.RUN, ");
+        File.ReadAllBytes(tools).Should().Equal(before);
+        AltoFileSystem files = AltoFileSystem.Open(File.ReadAllBytes(made)) ?? throw new InvalidDataException();
+        string map = Encoding.ASCII.GetString(files.Read(files.Files.Single(file => Is(file, "hello.BS"))));
+        files.Files.Should().Contain(file => Is(file, "hello.RUN")).And.Contain(file => Is(file, "hello.SYMS"));
+        files.Files.Should().NotContain(file => Is(file, "hello.BR") || Is(file, "hello.bcpl"), "only the program goes on it");
+
+        // The map gives the static's address in octal, and the program stays in its last loop.
+        string total = map.Split('\r').Single(line => line.Contains("Total", StringComparison.Ordinal));
+        int address = Convert.ToInt32(total.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries)[1], fromBase: 8);
+        AltoMachine alto = new();
+        alto.Disk.Drives[0].Insert(DiabloPack.FromImage(files.Image), "made.dsk", DiabloPackCodec.Name);
+        alto.Boot();
+        AltoDisplayTests.RunFor(alto, 90_000_000);
+        alto.Memory.Bank(0)[address].Should().Be(55);
+    }
+
+    /// <summary>
+    ///  The compiler's errors are given at the lines of the files on the host, an included file's too, and no pack is
+    ///  made.
+    /// </summary>
+    [TestMethod]
+    [Timeout(600_000)]
+    public void GivesTheCompilersErrors()
+    {
+        string tools = AltoDiskTests.MediaFile("tdisk4.dsk");
+        string declarations = Write("defs.d", "manifest [ Size = 5; ]\nstructure FOO: [ a byte\n  b wrong 3 ]\n");
+        Write("size.d", "manifest [ Size = 10 ]\n");
+        string first = Write("first.bcpl", "external [ First ]\nget \"defs.d\"\nlet First() be return\n");
+        string second = Write("second.bcpl", "external [ Second ]\nget \"size.d\"\nlet Second() be\n[\n  zork(Size, foo)\n]\n");
+        string made = Path.Join(_folder, "made.dsk");
+        Run(1, tools, first, second, "--output", made).TrimEnd().Split('\n').Should().Equal(
+            $"{declarations}(3): error: CLOSING  ]  EXPECTED",
+            $"{second}(5): error: UNDEFINED NAME: zork",
+            $"{second}(5): error: UNDEFINED NAME: foo");
+
+        File.Exists(made).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  The compiler's listing gives an error's line by the source lines before it, which are found past blank lines.
+    ///  Where a line is there more than once, the error has its text.
+    /// </summary>
+    [TestMethod]
+    public void FindsAnErrorsLine()
+    {
+        string source = Write("twice.bcpl", "external [ Main ]\nlet Main() be\n[\n  x = 1\n  let y = 2\n\n  x = 1\n]\n");
+        Dictionary<string, string> sources = new(StringComparer.OrdinalIgnoreCase) { ["twice.bcpl"] = source };
+        const string Listing = """
+            BCPL.RUN 2.2 -- twice.BT , twice.BR = twice.bcpl
+
+              x = 1
+            ERROR : UNDEFINED NAME
+                   " x "
+
+              let y = 2
+              x = 1
+            ERROR : UNDEFINED NAME
+                   " x "
+
+            1 UNDEFINED NAMES
+             x 	2
+            """;
+
+        EmulatedBcplTools.CompilerErrors(Listing.ReplaceLineEndings("\n"), "twice.bcpl", sources, Lines).Should().Equal(
+            new BcplError(source, Line: null, "UNDEFINED NAME: x, at: x = 1"),
+            new BcplError(source, Line: 7, "UNDEFINED NAME: x"));
+
+        EmulatedBcplTools.CompilerErrors("BCPL\n  other\nERROR : ODD\n", "twice.bcpl", sources, Lines).Should().Equal(
+            new BcplError(source, Line: null, "ODD, at: other"));
+
+        // A file that the pack has is searched too, and nothing says when the compiler is back from it.
+        EmulatedBcplTools.CompilerErrors("BCPL\n SYSDEFS.D\n  y = 1\n]\nERROR : ODD\n[\nERROR : ODD\n", "twice.bcpl", sources, Lines)
+            .Should().Equal(new BcplError("SYSDEFS.D", Line: 3, "ODD"), new BcplError(source, Line: 3, "ODD"));
+
+        string[] Lines(string name) => name == "SYSDEFS.D" ? ["structure S:", "  y = 1", "]"] : File.ReadAllLines(source);
+    }
+
+    /// <summary>
+    ///  The load map gives the names that two files define, those that none does, and a lack of room for statics.
+    /// </summary>
+    [TestMethod]
+    public void ReadsTheLoadersErrors()
+    {
+        const string Map = """
+            hello.RUN
+               STATICS			  1000	  1377
+               hello.BR			  1400
+            	Main		  1001	  1401	P     X
+               two.BR			  1423
+            The EXTERNAL name Main was also defined in hello.BR
+            	Main		  1001	  1401	P     X
+               SYS.BK
+            	Ws		  1002	     4	P     X
+            WARNING -- the static Ws at   1455 is outside a static area
+            \fWARNING -- Not enough static space was reserved
+
+            \fUndefined names
+                first referenced in hello.BR:
+            	NoSuch		  1003	     0	UNDEF X
+            \ftwo.BR
+            """;
+
+        Dictionary<string, string> compiled = new() { ["hello.BR"] = "/work/hello.3" };
+        string map = Map.ReplaceLineEndings("\n").Replace("\\f", "\f", StringComparison.Ordinal);
+        EmulatedBcplTools.LoaderErrors(map, compiled).Should().Equal(
+            new BcplError("two.BR", Line: null, "The EXTERNAL name Main was also defined in hello.BR"),
+            new BcplError(File: null, Line: null, "Not enough static space was reserved."),
+            new BcplError("/work/hello.3", Line: null, "NoSuch is not defined in the files or the operating system."));
+
+        const string Outside = "the static v at   1455 is outside a static area";
+        const string Common = "Not enough COMMON space";
+        EmulatedBcplTools.LoaderErrors($"WARNING -- {Outside}\nWARNING -- {Common}\n", compiled).Should().Equal(
+            new BcplError(File: null, Line: null, $"{Outside}."),
+            new BcplError(File: null, Line: null, $"{Common}."));
+    }
+
+    /// <summary>
+    ///  A fatal error of the loader's, here for a file that isn't compiled code, makes no program, though it leaves
+    ///  part of one; nor do more statics than there is room for.
+    /// </summary>
+    [TestMethod]
+    [Timeout(600_000)]
+    public void GivesTheLoadersErrors()
+    {
+        string tools = AltoDiskTests.MediaFile("tdisk4.dsk");
+        string statics = string.Join(" ]\nstatic [ ", Enumerable.Range(0, 257).Select(index => $"v{index} = 0"));
+        string many = Write("many.bcpl", $"external [ Ws; Main ]\nstatic [ {statics} ]\nlet Main() be Ws(\"Hi\")\n");
+        string odd = Path.Join(_folder, "odd.br");
+        File.WriteAllBytes(odd, new byte[600]);
+        string made = Path.Join(_folder, "made.dsk");
+        string[] outputs = new string[2];
+        Parallel.Invoke(
+            () => outputs[0] = Run(1, tools, many, "--output", made),
+            () => outputs[1] = Run(1, tools, odd, "--output", made));
+
+        outputs[0].Should().Be("error: Not enough static space was reserved.\n");
+        outputs[1].Should().StartWith("error: The loader made no program.");
+        File.Exists(made).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A static's place is counted from the base above it, and only the top statics have one here.
+    /// </summary>
+    [TestMethod]
+    public void FindsAStaticsPlace()
+    {
+        const string Statics = "// Statics\r\t0\t// Main\r\tWs\t4\tP\r\t100000\t// Top\r//\tOsBuffer\t14\tV\r\tOsBuffer\t15\tV\r";
+        EmulatedAltoExecutive.StaticPlace(Statics, "OsBuffer").Should().Be(0xD);
+        ((Action)(() => EmulatedAltoExecutive.StaticPlace(Statics, "Ws"))).Should().Throw<InvalidDataException>();
+    }
+
+    /// <summary>
+    ///  What a build can't use is refused before anything runs.
+    /// </summary>
+    [TestMethod]
+    public void RefusesWhatItCannotBuild()
+    {
+        AltoFileSystem files = AltoFileSystem.Open(AltoFileSystem.Format(cylinders: 203)) ?? throw new InvalidDataException();
+        string empty = Path.Join(_folder, "empty.dsk");
+        File.WriteAllBytes(empty, files.Image);
+        files.Add("Sys.Boot", [0, 0]);
+        files.Add("Executive.Run", [0, 0]);
+        files.Add("BCPL.RUN", [0, 0]);
+        files.Add("BLDR.RUN", [0, 0]);
+        files.Add("Sys.Bk", [0, 0]);
+        string pack = Path.Join(_folder, "pack.dsk");
+        File.WriteAllBytes(pack, files.Image);
+        string none = Path.Join(_folder, "none.dsk");
+        string source = Write("hello.bcpl", "get \"gone.d\"\n// get \"comment.d\"\n");
+
+        Run(2, pack).Should().StartWith("Usage: ");
+        Run(2, pack, source, "--colour").Should().StartWith("Usage: ");
+        Run(1, empty, source, "--output", none).Should().StartWith("The pack has no Sys.Boot");
+        Run(1, pack, source, "--output", pack, "--overwrite").Should().StartWith("The new pack can't replace");
+        Run(1, pack, source, "--output", source).Should().Contain("--overwrite");
+        Run(1, pack, source, "--name", "bldr", "--output", none).Should().StartWith("A program can't be named 'bldr', as");
+        Run(1, pack, source, "--name", "my prog", "--output", none).Should().StartWith("A program can't be named 'my prog'.");
+        Run(1, pack, source, Write("two.v2.bcpl", ""), "--output", none).Should().Contain("two.v2.bcpl can't go on the Alto.");
+        Run(1, pack, source, Path.Join(_folder, "hello.br"), "--output", none).Should().StartWith("Two of the files");
+        Run(1, pack, source, "--output", none).Should()
+            .Be($"{source}(1): error: gone.d is neither beside the source nor on the pack.\n");
+
+        // Sources in two folders each have their own defs.d, whose name the pack can have once.
+        string other = Path.Join(Directory.CreateDirectory(Path.Join(_folder, "other")).FullName, "two.bcpl");
+        string own = Write("Defs.d", "");
+        File.WriteAllText(source, "get \"defs.d\"\n");
+        File.WriteAllText(other, "\nget \"defs.d\"\n");
+        File.WriteAllText(Path.Join(_folder, "other", "defs.d"), "");
+        Run(1, pack, source, other, "--output", none).Should().StartWith($"{other}(2): error: defs.d is ").And.Contain(own);
+
+        File.WriteAllText(source, "// caf\u00E9\n");
+        Run(1, pack, source, "--output", none).Should().StartWith($"{source}(1): error: ");
+        File.Exists(none).Should().BeFalse();
+    }
+
+    private static bool Is(AltoFile file, string name) => file.Name.Equals(name, StringComparison.OrdinalIgnoreCase);
+
+    private string Write(string name, string text)
+    {
+        string path = Path.Join(_folder, name);
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    // Runs the command, and gives what it wrote and reported.
+    private static string Run(int code, params string[] args)
+    {
+        using StringWriter output = new() { NewLine = "\n" };
+        BcplCommand.Run(args, output, output).Should().Be(code, output.ToString());
+        return output.ToString();
+    }
+}

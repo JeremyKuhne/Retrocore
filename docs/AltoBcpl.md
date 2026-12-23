@@ -1,0 +1,67 @@
+# Building BCPL programs for the Xerox Alto
+
+`retrocore bcpl` builds a program from BCPL sources on your computer and puts it on an Alto disk pack. The compiler and
+the loader are the Alto's own: they run on an emulated Alto, from a copy of a pack that has them.
+
+```console
+> retrocore bcpl tdisk4.dsk hello.bcpl shout.bcpl --start
+Wrote hello.RUN, 1068 bytes, on hello.dsk.
+```
+
+The new pack is a copy of the one named first, with the program on it. Boot it on the
+[Xerox Alto](../extension/README.md) and type the program's name at the Executive's prompt; with `--start` it runs the
+first time the pack boots, as the Executive then empties the file the command is in.
+
+## The pack with the tools
+
+It needs the operating system, the compiler (`BCPL.RUN`), the loader (`BLDR.RUN`) and `Sys.Bk`, which tells the loader
+where the operating system's procedures are. Retrocore has none of these. Bitsavers' `tdisk4.dsk`, from its
+[disks for the Salto simulator](https://bitsavers.trailing-edge.com/bits/Xerox/Alto/simulator/salto/disks/), has them
+all, with the compiler of March 10, 1980; unpack the `.Z` file first. Its `bcpl.dsk` lacks `Sys.Bk`.
+
+## The sources
+
+- Name every source (`.bcpl`) and compiled file (`.br`) of the program, in the order the loader takes them. The program
+  starts at the first procedure of the first one and has its name; `--name` gives it another.
+- A file that a source gets (`get "defs.d"`) comes from beside that source or, if it isn't there, from the pack, which
+  has `SYSDEFS.D`, `STREAMS.D` and others.
+  Two sources can't get different files of the same name.
+- The sources are ASCII, with your computer's line ends. A file's name has letters, digits and `+ - ! $`, one period and
+  its type.
+- The loader takes up to 2,560 words of code from each file, 512 names, and 256 statics, which external names count as.
+- `--output` names the new pack, `<program>.dsk` otherwise. `--overwrite` lets it replace a file, which is kept as a
+  backup. A program on the pack that has the new one's name is replaced in the copy.
+
+A small program, which writes to the screen with the operating system's `Ws`:
+
+```text
+external [ Ws; Main ]
+
+let Main() be Ws("Hello from BCPL*N")
+```
+
+## Errors
+
+The compiler's errors are given at the lines of your files, and the loader's by file:
+
+```console
+> retrocore bcpl tdisk4.dsk hello.bcpl
+hello.bcpl(6): error: UNDEFINED NAME: zork
+```
+
+The line is where the compiler noticed the error, which can be after the mistake, and mending one can bring up others.
+The compiler gives the source line and not its number, so for a line that is in more than one place, the error has the
+line's text instead.
+The compiler goes round for good on some very small sources, such as one with statics and a single procedure that only
+returns, as it also does on another emulator, ContrAlto 2. Another procedure or external name can help. The command gives up when the
+compiler has left the disk alone for a minute of the Alto's time, and says so.
+
+## Debugging
+
+The pack also gets the program's load map, `<program>.BS`, a text file with the address of each procedure and static in
+octal: `retrocore media get hello.dsk hello.BS --text` copies it out. Break at a procedure's address, and the
+[call stack](Breakpoints.md) has the BCPL procedures that called it. The program's
+`<program>.SYMS` is for Swat, the Alto's own debugger. The BCPL sources themselves can't be stepped through yet.
+
+Xerox's *BCPL Reference Manual* (September 1979) describes the language, the compiler and the loader, and the *Alto
+Operating System Reference Manual* the procedures a program can call.

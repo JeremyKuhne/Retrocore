@@ -182,26 +182,27 @@ ROOT_DIRECTORY = 2
 ;; The ROM's header: its checksum, which the 68000 takes as its stack pointer, the program counter at reset, the ROM's
 ;; version, and entries that code outside the ROM can use.
 RomHeader:
-    ; The sum of the words after this long, which <TestRomAndMemory> checks.
-    Long $4D1F8172
-    Long RomStart + ResetEntry - RomHeader
+        ; The sum of the words after this long, which <TestRomAndMemory> checks.
+        Long $4D1F8172
+        Long RomStart + ResetEntry - RomHeader
 
-    ; The version: ROM type 0, version $75.
-    .dbyt $0075
+        ; The version: ROM type 0, version $75.
+        .dbyt $0075
 
-    ; Entries: the startup without a tester's ROM, <FindStartupDisk>'s for a disk that failed, <ReadPhase> and the
-    ; self-test that runs over and over.
-    bra.w Reset::Start
-    bra.w FindStartupDisk::EjectDisk
-    bra.w Reset::ReadPhase
-    bra.w RepeatSelfTest
+        ; Entries: the startup without a tester's ROM, <FindStartupDisk>'s for a disk that failed, <ReadPhase> and the
+        ; self-test that runs over and over.
+        bra.w Reset::Start
+        bra.w FindStartupDisk::EjectDisk
+        bra.w Reset::ReadPhase
+        bra.w RepeatSelfTest
 
-    ; Where the ROM's resources are, from its start.
-    Long $0176F8
+        ; Where the ROM's resources are, from its start.
+        Long $0176F8
 
-    ; An entry of the File Manager's.
-    jmp [EjectDrive,pc]
-    .res 8
+    ; The entry of <EjectDrive> for the Toolbox.
+    EjectEntry:
+        jmp [EjectDrive,pc]
+        .res 8
 
 ;; Where the 68000 starts.
 ResetEntry:

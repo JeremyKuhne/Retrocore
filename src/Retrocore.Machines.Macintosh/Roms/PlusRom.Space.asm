@@ -883,7 +883,7 @@ LONG_BITS = 32
     bset #FILE_CHANGED_BIT,[OpenFileEntry::FLAGS,a3]
     bra.w Good
     NeedsMore:
-    cmpi.w #ERROR_NO_EXTENT,d0
+    cmpi.w #ERROR_FLOATING_POINT,d0
     bne.w Return
 
     ; No: D6 is how many blocks the file has. What there is after its space counts first.

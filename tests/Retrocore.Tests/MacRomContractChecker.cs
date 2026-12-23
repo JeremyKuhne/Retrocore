@@ -24,6 +24,7 @@ internal sealed class MacRomContractChecker
     private readonly Dictionary<uint, DebugContract> _contracts;
     private readonly HashSet<string> _returned = [];
     private readonly List<(string Routine, uint Return, uint Stack, uint[] Before)> _running = [];
+    private readonly PriorityQueue<Action, ulong> _later = new();
 
     /// <summary>
     ///  Creates a checker.
@@ -79,11 +80,40 @@ internal sealed class MacRomContractChecker
     }
 
     /// <summary>
+    ///  Forgets the routines that have not returned, as another program starts and they never will.
+    /// </summary>
+    public void Forget() => _running.Clear();
+
+    /// <summary>
+    ///  Runs for a time.
+    /// </summary>
+    /// <param name="clocks">The processor's clocks.</param>
+    public void RunFor(ulong clocks)
+    {
+        ulong end = _machine.Clock + clocks;
+        while (_machine.Clock < end) { Step(); }
+    }
+
+    /// <summary>
+    ///  Has something happen while the machine runs, such as the mouse's button being released.
+    /// </summary>
+    /// <param name="ticks">After how many 60ths of a second.</param>
+    /// <param name="action">What happens.</param>
+    public void After(int ticks, Action action) =>
+        _later.Enqueue(action, _machine.Clock + (ulong)ticks * MacintoshMachine.ClocksPerSecond / 60);
+
+    /// <summary>
     ///  Runs an instruction.
     /// </summary>
     public void Step()
     {
         do { _machine.Step(); } while (!_machine.Processor.IsInstructionBoundary);
+        while (_later.TryPeek(out Action? action, out ulong clock) && _machine.Clock >= clock)
+        {
+            _later.Dequeue();
+            action();
+        }
+
         uint address = _machine.Processor.Registers.ProgramCounter;
         uint[] registers = Registers(_machine);
 

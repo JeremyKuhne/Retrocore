@@ -22,6 +22,7 @@
 .include "PlusRom.Hardware.asm"
 .include "PlusRom.Parameters.asm"
 .include "PlusRom.DrawingTypes.asm"
+.include "PlusRom.ToolboxTypes.asm"
 .include "PlusRom.Traps.asm"
 .include "PlusRom.Later.asm"
 
@@ -68,6 +69,21 @@
 .include "PlusRom.Fonts.asm"
 .include "PlusRom.FontSearch.asm"
 .include "PlusRom.FontCalls.asm"
+.include "PlusRom.Segments.asm"
+.include "PlusRom.Utilities.asm"
+.include "PlusRom.Memory.asm"
+.include "PlusRom.BlockMove.asm"
+.include "PlusRom.ToolEvents.asm"
+.include "PlusRom.Windows.asm"
+.include "PlusRom.Menus.asm"
+.include "PlusRom.Controls.asm"
+.include "PlusRom.Resources.asm"
+.include "PlusRom.Dialogs.asm"
+.include "PlusRom.HandleCalls.asm"
+.include "PlusRom.Numbers.asm"
+.include "PlusRom.Desk.asm"
+.include "PlusRom.TextEdit.asm"
+.include "PlusRom.Packages.asm"
 
 ;; Where this source ends so far.
 SourceEnd:

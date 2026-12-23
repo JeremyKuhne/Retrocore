@@ -48,7 +48,23 @@ to its `SourceEnd` (`MacPlusRomSourceTests`). `PlusRom.cfg` places it at `$40000
 | `PlusRom.Fonts.asm` | The Font Manager's startup and `FMSwapFont` | `$40E5E4` to `$40ECB5` |
 | `PlusRom.FontSearch.asm` | Finding a font for a request, and the widths of its characters | `$40ECB6` to `$40F0BF` |
 | `PlusRom.FontCalls.asm` | The Font Manager's other traps | `$40F0C0` to `$40F455` |
+| `PlusRom.Segments.asm` | The Segment Loader: loading a program's parts, starting and ending programs | `$40F456` to `$40F72B` |
+| `PlusRom.Utilities.asm` | The Operating System's utilities: strings, the clock and its settings, installing drivers | `$40F72C` to `$40FEE3` |
+| `PlusRom.Memory.asm` | The Memory Manager | `$40FEE4` to `$410CBF` |
+| `PlusRom.BlockMove.asm` | Copying bytes | `$410CC0` to `$410F2F` |
+| `PlusRom.ToolEvents.asm` | The Toolbox Event Manager, and the list of windows | `$410F30` to `$411237` |
+| `PlusRom.Windows.asm` | The Window Manager | `$411238` to `$412197` |
+| `PlusRom.Menus.asm` | The Menu Manager | `$412198` to `$412D17` |
+| `PlusRom.Controls.asm` | The Control Manager | `$412D18` to `$413353` |
+| `PlusRom.Resources.asm` | The Resource Manager | `$413354` to `$4148A7` |
+| `PlusRom.Dialogs.asm` | The Dialog Manager | `$4148A8` to `$415587` |
+| `PlusRom.HandleCalls.asm` | Calls that change blocks of data, and calling an object's routines | `$415588` to `$4157B1` |
+| `PlusRom.Numbers.asm` | Calculation with fixed point numbers | `$4157B2` to `$415BDF` |
+| `PlusRom.Desk.asm` | Desk accessories, and what is made from resources | `$415BE0` to `$41608D` |
+| `PlusRom.TextEdit.asm` | TextEdit, the editing of short texts | `$41608E` to `$416DAB` |
+| `PlusRom.Packages.asm` | The scrap, calling the packages, and dates | `$416DAC` to `$41712B` |
 | `PlusRom.DrawingTypes.asm` | QuickDraw's and the Font Manager's records and codes | |
+| `PlusRom.ToolboxTypes.asm` | The Toolbox managers' records and codes | |
 | `PlusRom.Hardware.asm` | The chips' registers and the memory's top, as equates | |
 | `PlusRom.Variables.asm` | The low memory that *Inside Macintosh* doesn't list | |
 | `PlusRom.Parameters.asm` | Parameter blocks and codes that programs share | |
@@ -63,10 +79,10 @@ to its `SourceEnd` (`MacPlusRomSourceTests`). `PlusRom.cfg` places it at `$40000
 - **INSIDEMAC3**, **INSIDEMAC4**: *Inside Macintosh*, Volumes III and IV: the traps' names and what their routines take
   and return, low memory's names (appendices D and C), the chips' registers and their names (Volume III, chapter 2), the
   parameter blocks, the system startup information, and the volumes' control blocks, what is on the disks, the SCSI
-  Manager, and the 128K ROM's QuickDraw and Font Manager.
+  Manager, and the 128K ROM's QuickDraw, Font Manager and Toolbox managers.
 - **INSIDEMAC5**: Volume V, for the codes in a picture and for low memory.
-- *Inside Macintosh*, Volume I, for what QuickDraw's and the Font Manager's traps do and the fields of their records. No
-  name is cited from it. Apple's own source of QuickDraw, which the Computer History Museum has, was not looked at.
+- *Inside Macintosh*, Volume I, for what the Toolbox's traps do and the fields of their records. No name is cited from
+  it. Apple's own source of QuickDraw, which the Computer History Museum has, was not looked at.
 - **MACTN86**, **MACTN87**: the *Macintosh Technical Notes*, for a few low-memory names that the volumes don't list, and
   note 38 for the commands of the debugger on the screen.
 - **GMFH**: the *Guide to the Macintosh Family Hardware*, for `HWCfgFlags`.
@@ -95,7 +111,12 @@ every other name is this source's own.
    image (`DrawingKeepsWhatItsSourceSays`): every routine of theirs that says what it keeps runs, but for `MaskAt`, which
    nothing calls. `PushVerbPattern` and `StartRegionMask`, which leave something on the stack for their caller, run
    unchecked. `GetBlock`'s registers aren't checked, as it goes back into its caller before it
-   returns.
+   returns. The managers after them are called as a program calls them, one that the test starts in the Finder's place:
+   it fills and moves the heap, makes a resource file and writes it anew, moves windows, chooses from menus, uses
+   controls, text, dialogs and alerts with the mouse and the keys, and opens the Calculator
+   (`ManagersKeepWhatTheirSourceSays`). Every routine of theirs that says what it keeps runs, but for `IsItemEnabled`,
+   which nothing calls, and `GetBufferedData`, for files that nothing makes. Some 15, whose list is in the test, run
+   unchecked, as they leave something on the stack or go on into a program or a package.
 
 ## Decisions
 
@@ -229,3 +250,40 @@ The drafter's, recorded for the owner's review.
   the font has no family.
 - The table for the screen gives an italic letter no more room, where *Inside Macintosh* says 1 point.
 - There are 78 bytes that nothing uses in the middle of the Font Manager, at `$40F072`.
+- System 4.1 has its own routines for about 100 of the Toolbox's traps, in the Menu Manager, TextEdit and the Control
+  Manager most of all. The managers' test puts the ROM's back. It showed what the next five say.
+- `UpdateResFile` writes a file anew only if the file is marked as changed, and `SetResFileAttrs`, which can ask for
+  the first, takes the mark away unless its own bit is given too. It returns no error for a file that isn't open (this
+  from reading the code).
+- `FracMul` of -2 by -2 gives 0, where another product that is too large gives the largest number.
+- `FixRound` takes a negative whole number down by 1: -1 gives -2. `Frac2Fix` rounds with a word's sum and loses what
+  it carries, so that the fraction just below 1 gives 0.
+- `TEPinScroll` doesn't limit how far it scrolls up or to the left: it adds what is too much instead of taking it off.
+- Handles whose first byte isn't 0 come back without it from the traps for a block's size.
+- The rest of this list is from reading the code. `MoveHHi` tests the wrong way round if the stack has room for a
+  buffer, and `ReallocHandle` in a closed zone gives the same error whether or not the new block would fit.
+- Changing the size of a nonrelocatable block uses 0 as its handle, and so reads and writes at address 0.
+- `Launch` takes the options that a technical note describes for later System files, but uses only one bit of them: to
+  open the program's file for reading only.
+- A menu without a definition procedure gets a stand-in that takes only 12 of the 18 bytes of its parameters from the
+  stack.
+- `PaintOne` and `PaintBehind` leave the Window Manager's port in use. `ZoomWindow` works on the port that is in use,
+  which has to be the window's. `SizeWindow` ignores a size of 0 by 0.
+- `FlashMenuBar` inverts 20 lines, whatever the menu bar's height is.
+- `CheckUpdate` draws the windows with a picture by itself, and gives no event for them.
+- Command, Shift and 1 or 2 eject a disk only when there is no 'FKEY' resource with that number.
+- `FindControl` looks at all controls and returns the last one in the list that has the point.
+- The Resource Manager can read the first resources of a file in one go, if the file is marked for it with the long
+  `$20B7A185`. That can never work, as the sizes are taken from the addresses 16, 12 and 8 in low memory and not from
+  the file.
+- `UpdateResFile` reads on from the wrong place for a resource that is longer than its buffer and has moved, as the
+  entry has the new place by then.
+- `GetResource` leaves `ResErr` at 0 when it finds nothing.
+- `CouldDialog` looks for the definition procedures of the items by wrong numbers: 1 for a check box, 2 for a radio
+  button, and a 'CNTL' resource's kind without dividing it by 16.
+- The text that `ParamText` puts in place of `^0` is itself searched for `^0`, so that a text with its own mark never
+  ends.
+- `TEPaste` and `TEKey` take their caller's D7 into the check of the room for the new text.
+- The scrap's calls return with their registers shifted when the scrap can't be read from the disk, as the return
+  address stays on the stack. `UnlodeScrap` doesn't look at the error of opening its file, nor `PutScrap` at that of its
+  first bytes.

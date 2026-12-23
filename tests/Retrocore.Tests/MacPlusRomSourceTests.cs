@@ -28,8 +28,8 @@ namespace Retrocore.Tests;
 public sealed class MacPlusRomSourceTests
 {
     // The length and SHA-256 of the part of revision 3, 342-0341-C and 342-0342-B interleaved, that the source has.
-    private const int SourceLength = 0xF456;
-    private const string SourceHash = "7214C0332E0E2B03D78804DBAD0305877BA9A107358B49D2B9BE3F1C15D90D5F";
+    private const int SourceLength = 0x1712C;
+    private const string SourceHash = "FD9D69826064D042CDA654A1CBFAC20A326A5DEBE47DB72BC76EC54CF1C7C71C";
 
     private const uint RomOrigin = 0x40_0000;
 
@@ -1408,8 +1408,12 @@ public sealed class MacPlusRomSourceTests
     private static short[] Rectangle(MacDrawingCalls calls, uint address) =>
         [calls.At(address), calls.At(address + 2), calls.At(address + 4), calls.At(address + 6)];
 
-    // The routines of a module whose documentation has a Keeps section.
-    private static IEnumerable<string> RoutinesWithKeeps(string module)
+    /// <summary>
+    ///  Gets the routines of a module whose documentation has a <c>Keeps:</c> section.
+    /// </summary>
+    /// <param name="module">The module's name in <c>PlusRom.*.asm</c>.</param>
+    /// <returns>Their names.</returns>
+    internal static IEnumerable<string> RoutinesWithKeeps(string module)
     {
         bool keeps = false;
         foreach (string line in File.ReadLines(Path.Join(SourceFolder, $"PlusRom.{module}.asm")))
@@ -1428,7 +1432,11 @@ public sealed class MacPlusRomSourceTests
         }
     }
 
-    private static AssemblyResult Assemble() =>
+    /// <summary>
+    ///  Assembles the source.
+    /// </summary>
+    /// <returns>The result.</returns>
+    internal static AssemblyResult Assemble() =>
         MacDebugTarget.AssemblePlusRom(Path.Join(SourceFolder, "PlusRom.asm"));
 
     // The top frame's source file and line.

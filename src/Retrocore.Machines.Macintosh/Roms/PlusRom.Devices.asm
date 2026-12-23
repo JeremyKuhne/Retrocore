@@ -32,12 +32,24 @@
     ;; Where a read or a write starts.
     ;; Also: dCtlPosition (INSIDEMAC3)
     POSITION = 16
+    ;; A handle to memory of the driver's own, or 0.
+    ;; Also: dCtlStorage (INSIDEMAC3)
+    STORAGE = 20
     ;; The driver's number.
     ;; Also: dCtlRefNum (INSIDEMAC3)
     REFERENCE = 24
-    ;; How often a driver that asks for time gets it, in ticks: a word. The desk accessory's events are in the next.
+    ;; How long until the driver gets its time again, in ticks: a long.
+    ;; Also: dCtlCurTicks (INSIDEMAC3)
+    TICKS = 26
+    ;; The desk accessory's window, or 0.
+    ;; Also: dCtlWindow (INSIDEMAC3)
+    WINDOW = 30
+    ;; How often a driver that asks for time gets it, in ticks: a word.
     ;; Also: dCtlDelay (INSIDEMAC3)
     DELAY = 34
+    ;; The events that a desk accessory takes, a bit each by <EventRecord::KIND>: a word.
+    ;; Also: dCtlEMask (INSIDEMAC3)
+    EVENTS = 36
     ;; The number of the driver's menu: a word.
     ;; Also: dCtlMenu (INSIDEMAC3)
     MENU = 38

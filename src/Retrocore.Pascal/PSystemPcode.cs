@@ -12,7 +12,7 @@ namespace Retrocore.Pascal;
 /// <remarks>
 ///  <para>
 ///   The opcodes and their parameters are those of the p-System's Internal Architecture guide (SofTech Microsystems
-///   0400101:04A), chapter 3 and appendix B, but for two that are as the card's interpreter reads them. The guide gives
+///   0400101:04A), chapter 3 and appendix B, but for two that follow the card's interpreter. The guide gives
 ///   <c>CFP</c> a byte, though its description takes the procedure from the stack, and the card reads none; and the
 ///   guide's count of bytes to skip after <c>NAT-INFO</c> is a big number, and the card's a byte.
 ///  </para>

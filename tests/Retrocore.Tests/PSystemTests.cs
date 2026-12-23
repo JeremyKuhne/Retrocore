@@ -109,6 +109,21 @@ public class PSystemTests
     }
 
     /// <summary>
+    ///  A caller whose number is negative goes on at the code that returns, not at the IPC beside it.
+    /// </summary>
+    [TestMethod]
+    public void ACallerWithANegativeNumberIsLeaving()
+    {
+        PSystemTestMemory memory = Machine();
+        memory.Words(0, 0x8008, 0xFFFF);
+        IReadOnlyList<PascalFrame> frames = Reader(memory).Frames(Registers());
+
+        frames.Should().HaveCount(2);
+        frames[1].Procedure.Should().Be(1);
+        frames[1].Offset.Should().Be(3);
+    }
+
+    /// <summary>
     ///  A mark stack control word of garbage ends the frames.
     /// </summary>
     [TestMethod]

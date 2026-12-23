@@ -79,11 +79,12 @@ public sealed class PSystemMachine(IPascalMemory memory, Func<ushort, PascalPoin
 
             ushort offset = Word(mark, 4);
             ushort environment = Word(mark, 6);
-            int procedure = Math.Abs((int)(short)Word(mark, 8));
+            int stored = (short)Word(mark, 8);
+            int procedure = Math.Abs(stored);
             if (environment == 0 || procedure is 0 or > 255) { break; }
 
             frame = locate(environment) is { } segment
-                ? Frame(segment, procedure, segment.Plus(offset), caller, environment)
+                ? Frame(segment, procedure, stored > 0 ? segment.Plus(offset) : null, caller, environment)
                 : new PascalFrame(
                     Segment: default,
                     SegmentNumber: 0,
@@ -105,10 +106,11 @@ public sealed class PSystemMachine(IPascalMemory memory, Func<ushort, PascalPoin
         return frames;
     }
 
+    // The frame of a procedure at an IPC, or null for where its code returns, its Exit_IC.
     private PascalFrame? Frame(
         PascalPointer segment,
         int procedure,
-        PascalPointer code,
+        PascalPointer? ipc,
         PascalPointer mark,
         ushort environment)
     {
@@ -117,8 +119,11 @@ public sealed class PSystemMachine(IPascalMemory memory, Func<ushort, PascalPoin
         if (dictionary == 0 || procedure < 1 || procedure > count || procedure * 2 >= dictionary) { return null; }
 
         int attributes = Word(segment, dictionary - (procedure * 2)) * 2;
+        if (attributes < 2) { return null; }
+
+        PascalPointer code = ipc ?? segment.Plus(Word(segment, attributes - 2));
         int offset = (ushort)(code.Address - segment.Address);
-        if (attributes < 2 || offset < attributes + 2 || offset >= dictionary) { return null; }
+        if (offset < attributes + 2 || offset >= dictionary) { return null; }
 
         // The code that returns drops the locals and the parameters, whose number is nowhere else.
         int locals = (short)Word(segment, attributes);

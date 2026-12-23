@@ -53,6 +53,8 @@ export interface Machine {
     basicDisk?: string;
     /** The tape a basic launch loads its BASIC from, in its tapeOption, as the open dialog asks for it; none by default. */
     basicTape?: string;
+    /** The cartridge each of its BASICs that comes on one is in, by dialect, as the open dialog asks for it; none by default. */
+    basicModules?: Record<string, string>;
     /** The executables it boots from a disk built for them (executable), such as the Atari's .xex; none by default. */
     executableFormats?: string[];
     /** The cartridge images it plugs in at launch (cartridge); none by default and no save-back is implied. */
@@ -2006,7 +2008,8 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["wav"],
         tapeOption: "cassette1",
         cartridgeFormats: ["rpk", "bin"],
-        basicDialects: ["tibasic"],
+        basicDialects: ["tibasic", "tiextendedbasic"],
+        basicModules: { tiextendedbasic: "TI Extended BASIC's cartridge" },
         dos: false,
         choices: [ti99Expansion, ti99DiskController, ti99Rs232, ti99Speech, ti99Sound]
     }

@@ -46,6 +46,7 @@ internal sealed class BasicDocuments
         LanguageHost.AtariBasicId => BasicDialect.AtariBasic,
         LanguageHost.SmartBasicId => SmartBasicDialect.Instance,
         LanguageHost.TiBasicId => TiBasicDialect.Instance,
+        LanguageHost.TiExtendedBasicId => TiExtendedBasicDialect.Instance,
         _ => null
     };
 

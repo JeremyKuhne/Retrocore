@@ -9,7 +9,7 @@ import * as path from "node:path";
 import { test } from "node:test";
 import { machineById, machines, settingValue, withSetting } from "../machines";
 import {
-    atariBasicRefusal, basicRomRefusal, describeSetup, isUsable, optionDefault, optionValue, refusal, removesDrives, runChoices, setupConfiguration, setupFromConfiguration, withOption,
+    atariBasicRefusal, basicModuleTitle, basicRomRefusal, describeSetup, isUsable, optionDefault, optionValue, refusal, removesDrives, runChoices, setupConfiguration, setupFromConfiguration, withOption,
     type Setup
 } from "../startFlow";
 
@@ -195,6 +195,8 @@ test("each kind of setup becomes the launch options that run it, which package.j
         [{ machineId: "atari800", kind: "basic", path: "a.atari.bas", options: {} }, { machine: "atari800", basic: "a.atari.bas" }],
         [{ machineId: "adam", kind: "basic", path: "a.smartbasic.bas", basicTape: "smartbas.ddp", options: {} },
             { machine: "adam", basic: "a.smartbasic.bas", dataPack1: "smartbas.ddp", disks: undefined }],
+        [{ machineId: "ti99-4a", kind: "basic", path: "a.tixb.bas", basicModule: "xb.rpk", options: {} },
+            { machine: "ti99-4a", basic: "a.tixb.bas", cartridge: "xb.rpk", stopOnEntry: true }],
         [{ machineId: "atari800", kind: "executable", path: "game.xex", options: {} }, { machine: "atari800", executable: "game.xex", stopOnEntry: false }],
         [{ machineId: "atari800", kind: "cartridge", path: "star.rom", options: { basicCartridge: "b" } }, { cartridge: "star.rom", basicCartridge: "none" }],
         [{ machineId: "atari800xl", kind: "executable", path: "a.xex", options: {} },
@@ -231,6 +233,21 @@ test("the Adam's BASIC setup round trips with SmartBASIC's Data Pack", () => {
     const configuration = setupConfiguration(setup);
     assert.equal(configuration.dataPack1, "smartbas.ddp");
     assert.deepEqual(setupFromConfiguration(configuration), setup);
+});
+
+test("a program for TI Extended BASIC asks for its cartridge, and its setup round trips with it", () => {
+    const ti = machine("ti99-4a");
+    assert.equal(basicModuleTitle(ti, "a.tixb.bas"), "TI Extended BASIC's cartridge");
+    assert.equal(basicModuleTitle(ti, "a.TIEXTENDEDBASIC.bas"), "TI Extended BASIC's cartridge");
+    assert.equal(basicModuleTitle(ti, "a.tibasic.bas"), undefined, "TI BASIC is in the console");
+    assert.equal(basicModuleTitle(ti, "a.bas"), undefined);
+    assert.equal(basicModuleTitle(machine("adam"), "a.tixb.bas"), undefined);
+    assert.match(runChoices(ti).find(choice => choice.kind === "basic")?.detail ?? "", /TI BASIC or TI Extended BASIC/);
+
+    const setup: Setup = { machineId: "ti99-4a", kind: "basic", path: "a.tixb.bas", basicModule: "xb.rpk", options: {} };
+    assert.deepEqual(setupFromConfiguration(setupConfiguration(setup)), setup);
+    const bare: Setup = { machineId: "ti99-4a", kind: "basic", path: "a.tibasic.bas", options: {} };
+    assert.deepEqual(setupFromConfiguration(setupConfiguration(bare)), bare);
 });
 
 test("the Model 100's disk setup round trips through its scalar TPDD option without becoming a tape", () => {

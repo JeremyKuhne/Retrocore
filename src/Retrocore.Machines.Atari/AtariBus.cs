@@ -469,6 +469,7 @@ public sealed class AtariBus : IBus<ushort, byte>
                 break;
             case PageLeft:
                 Left?.Access(address);
+                Left?.Write(address, value, Cycles);
                 break;
         }
     }
@@ -478,7 +479,7 @@ public sealed class AtariBus : IBus<ushort, byte>
     {
         if (Left is not { } cartridge) { return 0xFF; }
         cartridge.Access(address);
-        return cartridge.Read(address);
+        return cartridge.Read(address, Cycles);
     }
 
     /// <summary>
@@ -501,6 +502,7 @@ public sealed class AtariBus : IBus<ushort, byte>
     {
         PageZero => 0x00,
         PageLeft => Left?.Read(address) ?? 0xFF,
+        PageCartridgeControl => ReadCartridgeControl(address),
         PageRight => Right?.Read(address) ?? 0xFF,
         PageBasic => _basic[address & 0x1FFF],
         PageSelfTest => _os[SelfTestOffset | (address & 0x07FF)],
@@ -509,7 +511,7 @@ public sealed class AtariBus : IBus<ushort, byte>
     };
 
     /// <summary>
-    ///  Writes RAM directly, as a loader or the debugger does.
+    ///  Writes RAM directly, with no side effects.
     /// </summary>
     /// <param name="address">The address.</param>
     /// <param name="value">The value; ignored where there is no RAM.</param>
@@ -656,14 +658,17 @@ public sealed class AtariBus : IBus<ushort, byte>
     }
 
     // The cartridge control page: the left cartridge (or the right) switches banks, and the RAM under $8000-$BFFF
-    // follows RD4 and RD5. Reads return $FF.
+    // follows RD4 and RD5.
     private byte CartridgeControl(ushort address, byte? value)
     {
         bool changed = Left?.Control(address, value) == true;
         changed |= Right?.Control(address, value) == true;
         if (changed) { MapMemory(); }
-        return 0xFF;
+        return value ?? ReadCartridgeControl(address);
     }
+
+    // Nothing but a SIC! cartridge drives the bus on the page, which then reads $FF.
+    private byte ReadCartridgeControl(ushort address) => Left?.ReadControl(address) ?? 0xFF;
 
     // Maps the pages, for the CPU and for ANTIC.
     private void MapMemory()

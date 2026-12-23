@@ -2,7 +2,7 @@
 ; APPLESOFT: PROGRAM LISTING
 ;
 ; LIST accepts a comma or minus token between its bounds and surrounds expanded words with spaces. The enhanced IIe
-; prints the line number through PrintSpaceAndLineNumber; both builds use the page-carrying walk of ReservedWords.
+; prints the line number through PrintSpaceAndLineNumber; every build uses the page-carrying walk of ReservedWords.
 
 .include "../Microsoft6502Basic/MsBasic.Lister.asm"
 

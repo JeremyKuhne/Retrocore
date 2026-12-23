@@ -449,6 +449,42 @@ public class TextConversionTests
         return path;
     }
 
+    /// <summary>
+    ///  A program and a text file that are edited keep their types and addresses on every system, and read as edited.
+    /// </summary>
+    /// <param name="kind">The kind of disk.</param>
+    /// <param name="extension">The image's extension.</param>
+    /// <param name="program">The program's path on it.</param>
+    /// <param name="text">The text file's path on it.</param>
+    [TestMethod]
+    [DataRow("dos33", ".dsk", "HELLO", "NOTES.TXT")]
+    [DataRow("dos32", ".d13", "HELLO", "NOTES.TXT")]
+    [DataRow("prodos", ".po", "HELLO", "NOTES.TXT")]
+    [DataRow("rsdos", ".dsk", "HELLO.BAS", "NOTES.TXT")]
+    [DataRow("ldos", ".dmk", "HELLO/BAS", "NOTES/TXT")]
+    [DataRow("trsdos6", ".dmk", "HELLO/BAS", "NOTES/TXT")]
+    [DataRow("cpm-altair", ".dsk", "HELLO.BAS", "NOTES.TXT")]
+    [DataRow("pascal", ".po", "HELLO.BAS.TEXT", "NOTES.TEXT")]
+    public void EditedFilesKeepTheirTypes(string kind, string extension, string program, string text)
+    {
+        ImageEdit edit = New(kind, extension);
+        Import(edit, copy => copy.Files([Write("hello.bas", Program), Write("notes.txt", "One\nTwo\n")], ""));
+        foreach ((string path, string added) in new[] { (program, "30 END\n"), (text, "Three\n") })
+        {
+            VolumeEditor editor = new(edit, 1);
+            MediaFile before = Find(editor.Volume, path);
+            FileText open = FileText.Open(editor.Volume.FileSystem, before, editor.Volume.Read(path));
+            byte[] contents = open.ToContents(open.Text + added, out _) ?? [];
+            editor.Change(volume => volume.Write(path, contents, overwrite: true));
+            editor.Commit("Edit").Should().BeTrue();
+            IMediaVolume volume = Volume(edit);
+            MediaFile after = Find(volume, path);
+            (after.Type, after.TypeCode, after.Address).Should().Be((before.Type, before.TypeCode, before.Address));
+            FileText.Open(volume.FileSystem, after, volume.Read(path)).Text.Should().Be(open.Text + added);
+            FilePreview.Of(volume.FileSystem, after, volume.Read(path)).Text.Should().EndWith(added);
+        }
+    }
+
     private ImageEdit New(string kind, string extension)
     {
         byte[] image = NewImage.Create(NewImage.Kinds.Single(each => each.Id == kind), extension, name: null);

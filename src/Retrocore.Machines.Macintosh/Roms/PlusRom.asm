@@ -1,0 +1,33 @@
+; retrocore: style=strict
+;; MACINTOSH PLUS ROM ($400000-$41FFFF)
+;;
+;; The Macintosh Plus's 128K ROM, revision 3 (342-0341-C and 342-0342-B, the high and the low bytes), which the 512K
+;; enhanced can also have. It holds the Macintosh's Operating System and Toolbox. A program calls their routines with
+;; trap words (<Trap>), which the 68000 has no instructions for, and the ROM's dispatcher finds each routine in the
+;; tables that <StartSystem> makes in low memory.
+;;
+;; This source is being written from the start of the ROM on. What is here assembles byte-identically to the ROM's first
+;; bytes, up to <SourceEnd>; the routines that it uses of the rest are equates in `PlusRom.Later.asm`.
+;;
+;; *Inside Macintosh* gives the names of the traps and of most of low memory, and what they do. No listing of the ROM is
+;; at hand, so the other names are this source's own.
+;;
+;; Maintained by hand. MacPlusRomSourceTests check that it assembles byte-identically to the ROM.
+
+.cpu M68000
+
+.include "LowMemory.asm"
+.include "LowMemory128KRom.asm"
+.include "PlusRom.Variables.asm"
+.include "PlusRom.Hardware.asm"
+.include "PlusRom.Parameters.asm"
+.include "PlusRom.Traps.asm"
+.include "PlusRom.Later.asm"
+
+.org RomStart
+
+.include "PlusRom.Start.asm"
+.include "PlusRom.SelfTest.asm"
+
+;; Where this source ends so far.
+SourceEnd:

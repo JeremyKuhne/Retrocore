@@ -677,17 +677,42 @@ internal static class SdkModules
     /// <param name="launchAssembly">The launch's handoff for this assembly.</param>
     /// <returns>The assembly.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult AssembleAppleSoft(string path, Apple2Model model, PackagedRomAssembly? launchAssembly = null)
+    internal static AssemblyResult AssembleAppleSoft(string path, Apple2Model model, PackagedRomAssembly? launchAssembly = null) =>
+        AssembleAppleSoft(
+            path,
+            new Dictionary<string, long>
+            {
+                ["ENHNCD"] = model == Apple2Model.IIeEnhanced ? 1 : 0,
+                ["APLPLS"] = model.IsIIe() ? 0 : 1
+            },
+            launchAssembly);
+
+    /// <summary>
+    ///  Assembles the Apple IIgs's AppleSoft II, which is the same in all of its ROMs.
+    /// </summary>
+    /// <param name="path">The native <c>AppleSoft.asm</c> source; the legacy overlay has no Apple IIgs.</param>
+    /// <param name="launchAssembly">The launch's handoff for this assembly.</param>
+    /// <returns>The assembly, over the whole address space as the other models' is.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleApple2gsAppleSoft(string path, PackagedRomAssembly? launchAssembly = null) =>
+        AssembleAppleSoft(
+            path,
+            new Dictionary<string, long>
+            {
+                ["ENHNCD"] = 1,
+                ["APLPLS"] = 0,
+                ["APPLE2GS"] = 1
+            },
+            launchAssembly);
+
+    private static AssemblyResult AssembleAppleSoft(
+        string path,
+        Dictionary<string, long> predefined,
+        PackagedRomAssembly? launchAssembly)
     {
         string full = Path.GetFullPath(path);
         string directory = Path.GetDirectoryName(full) ?? throw new InvalidDataException($"No directory for {full}.");
         OverlayBaseResolver resolver = new(Path.Join(directory, "..", "Microsoft6502Basic"));
-        Dictionary<string, long> predefined = new()
-        {
-            ["ENHNCD"] = model == Apple2Model.IIeEnhanced ? 1 : 0,
-            ["APLPLS"] = model.IsIIe() ? 0 : 1
-        };
-
         return AssembleRomText(full, origin: 0, AddressSpaceSize, resolver, predefined, launchAssembly);
     }
 

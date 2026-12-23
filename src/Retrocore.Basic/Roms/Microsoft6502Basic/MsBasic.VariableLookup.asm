@@ -30,8 +30,8 @@
     ;; An absent scalar read by the expression evaluator can return a shared zero without setting <VariablePointer>.
     ;; The array check ORs the following character with <SubscriptMode> before comparing it with '('. PET rejects a
     ;; percent suffix for any nonzero flag; AppleSoft tests bit 7 instead and, when bit 7 is clear, uses bit 6
-    ;; for the cassette `STORE` and `RECALL` existing-array lookup. That lookup returns carry set without an element
-    ;; address, or reports OUT OF DATA when the array is absent.
+    ;; for the existing-array lookup of the cassette `STORE` and `RECALL`, which the Apple IIgs does not have. That
+    ;; lookup returns carry set without an element address, or reports OUT OF DATA when the array is absent.
     ;; In: TextPointer = first character, SubscriptMode = subscript mode, decimal = clear
     ;; Out: A = low value address and Y = high value address for a scalar or an array element,
     ;;   TextPointer = next non-space character,
@@ -539,7 +539,8 @@ ZeroValue:
 
     ;; Computes the start of array values from the descriptor and dimension count.
     ;;
-    ;; Where `countEntry` is 1 (AppleSoft), `FromCount` takes the count in A instead; `STORE` and `RECALL` call it.
+    ;; Where `countEntry` is 1 (AppleSoft), `FromCount` takes the count in A instead, for the `STORE` and
+    ;; `RECALL` of the II Plus and the original IIe.
     ;; In: SourceStart = array descriptor, Counter = number of dimensions, decimal = clear
     ;; Out: ArrayPointer = first value address, A = its low byte, Y = its high byte
     ;; Also: FMAPTR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)

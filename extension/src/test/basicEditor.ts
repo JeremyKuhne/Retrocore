@@ -56,7 +56,8 @@ export async function testBasicEditor(session: vscode.DebugSession, root: string
     // Text that does not compile is not saved, and its problems are listed.
     await replace(document, "10 CLS\n20 GOTO nowhere\n");
     assert.equal(await document.save(), false);
-    const problems = vscode.languages.getDiagnostics(uri);
+    // The language server lists them too, as retrocore's, but only once it has read the edit, so only the save's count.
+    const problems = vscode.languages.getDiagnostics(uri).filter(problem => problem.source === undefined);
     assert.equal(problems.length, 1);
     assert.equal(problems[0].range.start.line, 1);
     assert.equal((await program()).text, "10 PRINT \"BYE\"\n20 END\n30 REM X\n");

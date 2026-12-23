@@ -397,6 +397,18 @@ internal sealed partial class AtariDebugTarget
             SetBasic(result.Symbols);
         }
 
+        // BASIC on top of a SpartaDOS X cartridge, while that shows it. Its programs aren't debugged: SpartaDOS X's own
+        // code runs at the same addresses.
+        if (_machine.Bus.Left is { Plugged: { } plugged } holder
+            && AtariSdkModules.BasicVersionOf(plugged.Rom) is { } onTop)
+        {
+            debug.Add(new SourceMapModule(
+                AtariSdkModules.AssembleBasic(sdk, onTop),
+                area: null,
+                condition: (memory, address) => holder.ShowsPlugged
+                    && memory.ReadArea(address) is AtariMemoryArea.LeftCartridge));
+        }
+
         // DOS runs from RAM, so its source applies only while memory holds the bytes it assembles to. Its menu comes and
         // goes, so it is a module of its own.
         if (File.Exists(Path.Join(sdk, "Dos2.asm")))
@@ -648,15 +660,21 @@ internal sealed partial class AtariDebugTarget
 
         if (_machine.Bus.Left is { } left)
         {
-            // BASIC built beside the OS's dumps says so itself; built with the OS, the row's end says it of both.
-            names.Add(AtariSdkModules.BasicVersionOf(left.Rom) is { } basic
-                ? $"Atari BASIC rev. {(char)('A' + basic - 1)}" + (SdkBasic && !SdkRoms && !_machine.Model.HasBuiltInBasic ? " from the SDK's source" : "")
-                : $"left cartridge, {left.Size / 1024} KB");
+            names.Add(LeftText(left, "left cartridge"));
+            if (left.Plugged is { } plugged) { names.Add(LeftText(plugged, "cartridge on top of it")); }
         }
 
         if (_machine.Bus.Right is { } right) { names.Add($"right cartridge, {right.Size / 1024} KB"); }
         return string.Join(", ", names) + (SdkRoms ? ", from the SDK's sources" : "");
     }
+
+    // A left cartridge, or one plugged into it. BASIC built beside the OS's dumps says so itself; built with the OS, the
+    // row's end says it of both.
+    private string LeftText(AtariCartridge cartridge, string name) =>
+        AtariSdkModules.BasicVersionOf(cartridge.Rom) is { } basic
+            ? $"Atari BASIC rev. {(char)('A' + basic - 1)}"
+                + (SdkBasic && !SdkRoms && !_machine.Model.HasBuiltInBasic ? " from the SDK's source" : "")
+            : $"{name}, {cartridge.Size / 1024} KB";
 
     // The drives' kind: an 810 or a 1050 with its firmware's revision, or the command-level drive.
     private string DriveText() => _machine.Drives[0] switch

@@ -38,8 +38,8 @@ internals. Its types are internal, visible to the two hosts, the tests and the p
 ## The technology
 
 - **Avalonia 12** for the window, the panes, the trees and the status bar, with compiled bindings only, no XAML
-  loaded at run time, and only Avalonia's own controls, as its [Native AOT
-  guidance](https://docs.avaloniaui.net/docs/deployment/native-aot) asks.
+  loaded at run time, as its [Native AOT guidance](https://docs.avaloniaui.net/docs/deployment/native-aot) asks. The
+  controls are Avalonia's own, and AvaloniaEdit where the media window edits text.
 - **The screen** is a control that draws the machine's latest frame with Skia on the GPU: the frame's pixels are
   copied into a bitmap the control owns, and drawn scaled, sharp (whole pixels) or fitted. Shaders for CRT and NTSC
   effects can come later as Skia runtime effects. If pacing or latency falls short, the fallback is Avalonia's

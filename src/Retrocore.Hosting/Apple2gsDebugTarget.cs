@@ -54,7 +54,8 @@ internal sealed partial class Apple2gsDebugTarget
     {
         _machine = machine;
         _version = version;
-        Stepper = new(new Core(machine), machine.Bus.Peek);
+        _appleSoft = new(this);
+        Stepper = new(new Core(machine, _appleSoft), machine.Bus.Peek);
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/media"] = Media,
@@ -199,11 +200,6 @@ internal sealed partial class Apple2gsDebugTarget
         }
 
         for (int i = 0; i < bytes.Length; i++) { Poke((uint)(address + i), bytes[i]); }
-    }
-
-    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
-    public override void AddSdkModules(DebugInfo debug, string? directory)
-    {
     }
 
     /// <inheritdoc cref="IDeviceService.Installed"/>

@@ -146,6 +146,7 @@ public sealed class BasicVariableTests
     [DataRow("applesoft", "1", "1", "1")]
     [DataRow("level2", "-1", "0", "-1")]
     [DataRow("colorbasic", "-1", "0", "-1")]
+    [DataRow("dragonbasic", "-1", "0", "-1")]
     public void TruthFollowsTheDialect(string name, string equal, string and, string not)
     {
         BasicDialect dialect = BasicDialect.FromName(name) ?? throw new AssertFailedException(name);

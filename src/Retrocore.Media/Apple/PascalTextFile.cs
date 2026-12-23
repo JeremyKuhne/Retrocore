@@ -16,7 +16,11 @@ namespace Retrocore.Media;
 /// </remarks>
 public static class PascalTextFile
 {
-    private const int PageSize = 1024;
+    /// <summary>
+    ///  How long the file's pages are, the first of which has the Editor's settings.
+    /// </summary>
+    public const int PageSize = 1024;
+
     private const byte Dle = 0x10;
 
     /// <summary>

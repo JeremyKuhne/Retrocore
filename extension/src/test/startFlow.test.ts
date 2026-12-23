@@ -45,7 +45,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(runChoices(machine("coco2")).find(choice => choice.kind === "cartridge")?.detail,
         "Plugs it into the cartridge port at launch; a ROM pack can start itself");
     for (const id of ["dragon32", "dragon64", "tano64", "dragon200"]) {
-        assert.deepEqual(kinds(id), ["machine", "source", "program", "cartridge", "disk", "tape"], `${id} has no BASIC dialect yet`);
+        assert.deepEqual(kinds(id), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"], id);
     }
     assert.deepEqual(kinds("altair"), ["machine", "source", "program", "disk"], "an Altair disk boots through DBL; a tape needs a bootstrap keyed in first");
     assert.deepEqual(kinds("osi400-6800"), ["machine", "source", "program"], "the Model 400 has only its serial terminal");
@@ -290,6 +290,8 @@ test("a cartridge keeps BASIC out of its slot", () => {
     assert.match(atariBasicRefusal("It", setupConfiguration(cartridge), "basicCartridge", "c") ?? "", /BASIC's slot/);
     assert.equal(atariBasicRefusal("It", setupConfiguration(cartridge), "basicCartridge", "none"), undefined);
     assert.equal(atariBasicRefusal("It", setupConfiguration({ ...cartridge, kind: "machine" }), "basicCartridge", "c"), undefined);
+    assert.equal(atariBasicRefusal("It", { ...setupConfiguration({ ...cartridge, path: "sdx.car" }), basicCartridge: "b" }, "basicCartridge", "c"), undefined,
+        "BASIC on top of a SpartaDOS X cartridge");
     const built = { ...cartridge, machineId: "atari800xl" };
     assert.match(atariBasicRefusal("It", setupConfiguration(built), "basicCartridge", "b") ?? "", /covers the built-in BASIC/);
 

@@ -203,7 +203,8 @@ RowLineBase:
 
 ;; Function $0C, 40 columns: makes the window full width and 24 lines deep, and moves the cursor to the last line.
 ;;
-;; The Monitor's <SetWindow> has set the window's top and left. <SetWindowWidth> runs it for the 80-column firmware too.
+;; The Monitor's <Monitor:SetWindow> has set the window's top and left. <SetWindowWidth> runs it for the 80-column
+;; firmware too.
 ;; Out: WindowWidth, WindowBottom, CV = the last line, TextBase/TextBaseHigh = its base address
 ;; Also: F_SETWND (IIEROM82, IIETRM85), SETWNDREST (UNKN)
 .proc SetWindow40

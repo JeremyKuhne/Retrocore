@@ -1,0 +1,67 @@
+# The Macintosh Plus's ROM: naming log
+
+`src/Retrocore.Machines.Macintosh/Roms/PlusRom.asm` and the `PlusRom.*.asm` it includes: the Macintosh Plus's 128K ROM,
+revision 3 (342-0341-C and 342-0342-B), which the 512K enhanced can also have. The source is **being written from the
+ROM's start on**, in the maintained style, a module at a time, and assembles byte for byte to the ROM's first bytes, up
+to its `SourceEnd` (`MacPlusRomSourceTests`). `PlusRom.cfg` places it at `$400000` for the editor.
+
+| Module | What it has | Addresses |
+| --- | --- | --- |
+| `PlusRom.Start.asm` | The ROM's header, the reset, the clock chip, the startup bell, setting up the system and starting from a disk | `$400000` to `$400D75` |
+| `PlusRom.SelfTest.asm` | The tests of the ROM and memory, the startup's icons and the exceptions' vectors | `$400D76` to `$401081` |
+| `PlusRom.Hardware.asm` | The chips' registers and the memory's top, as equates | |
+| `PlusRom.Variables.asm` | The low memory that *Inside Macintosh* doesn't list | |
+| `PlusRom.Parameters.asm` | Parameter blocks and codes that programs share | |
+| `PlusRom.Traps.asm` | The trap words the ROM uses, and the macro that writes them | |
+| `PlusRom.Later.asm` | The routines and tables that the source doesn't have yet, as equates | |
+
+`LowMemory.asm` and `LowMemory128KRom.asm`, which the debugger also uses alone, have the documented low memory.
+
+## Sources and citations
+
+- **INSIDEMAC3**, **INSIDEMAC4**: *Inside Macintosh*, Volumes III and IV: the traps' names and what their routines take
+  and return, low memory's names (appendices D and C), the chips' registers and their names (Volume III, chapter 2), the
+  parameter blocks and the system startup information.
+- **MACTN86**, **MACTN87**: the *Macintosh Technical Notes*, for a few low-memory names that the volumes don't list.
+- **GMFH**: the *Guide to the Macintosh Family Hardware*, for `HWCfgFlags`.
+
+No listing of the ROM is at hand. The names of traps, of low memory and of the chips' registers are historical, and
+every other name is this source's own.
+
+## How it was done
+
+1. **Tracing the code.** `--disassemble` follows the code from the reset entry, the header's branches, the routines that
+   the packed table of traps at `$407E58` leads to, and the entries that scripts find: return addresses passed in a
+   register (`LEA [ret,PC],A6` and a branch), handlers stored in vectors and in low memory, and tables of word offsets.
+   About 90 KB of the 128 is code, 8 of them in the ROM's resources, which start at `$4176F8`; the rest is data.
+2. **Writing a module.** A script writes the module from the disassembly and a file of annotations by address: names,
+   comments, and the instructions whose numbers have a meaning. From there the source is maintained by hand.
+3. **Checking.** The bytes, against the digest and the dump; the names in `Also:` sections, against the documents'
+   text; what routines keep, by running them: from the reset to the search for a disk with
+   Apple's ROM, and to the sad Macintosh with the source's own build (`RoutinesKeepWhatTheirSourceSays`).
+
+## Decisions
+
+The drafter's, recorded for the owner's review.
+
+- MP-D1 (2026-12-22). Traps and documented low memory keep *Inside Macintosh*'s names (`NewPtr`, `BufPtr`): they are in
+  PascalCase already and are what every book and program for the Macintosh uses. A name in another form becomes
+  `Also:`: `VIA` is `ViaAddress`, and the chips' registers are enums (`Via::INTERRUPT_FLAGS` for `vIFR`).
+- MP-D2 (2026-12-22). A trap word is written `Trap NewPtr, IN_SYSTEM | CLEAR`, for the manuals' `_NewPtr ,SYS,CLEAR`.
+  The names are in the scope `Traps`, as a routine in the ROM can have a name that a trap has too.
+- MP-D3 (2026-12-22). The source grows from the ROM's start, so that the debugger can show it, and the tests check it,
+  from the first module on. What it uses of the rest is in `PlusRom.Later.asm`, whose equates go as their routines
+  arrive.
+- MP-D4 (2026-12-22). Low memory that no document lists is named for how the ROM uses it, all through the ROM and not
+  only in the modules written so far. A few whose use isn't settled have their address in their name
+  (`FileVariable034C`, `Variable0BAC`).
+
+## What the code shows
+
+- The ROM looks for a tester's ROM at `$F80000`: a mark, `$55AAAA55`, and an address to go to, at reset, once memory
+  has passed and once the system is set up.
+- The self-test's check of the address lines takes the bits that were wrong from memory's first word even when it was
+  the other word that was wrong, so that a line that doesn't hold its ones counts as passed.
+- The 68020 and the 68010 are looked for at startup, and the 68020's instruction cache is turned on.
+- Low memory that belongs to one program, for a switcher of programs, is listed in a table that the startup makes and
+  nothing in the ROM reads (`ProgramMemoryTable`).

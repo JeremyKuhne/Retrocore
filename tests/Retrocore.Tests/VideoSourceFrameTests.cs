@@ -12,6 +12,7 @@ using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Apple3;
 using Retrocore.Machines.Atari;
+using Retrocore.Machines.AtariST;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Commodore;
@@ -47,6 +48,8 @@ public class VideoSourceFrameTests
             new Apple2Bus(SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs)).Video,
         [typeof(Apple3Video)] = () => new Apple3Video(new Apple3Bus(new Apple3Roms(new byte[0x1000], new byte[256]))),
         [typeof(AtariMachine)] = () => new AtariMachine(new AtariRoms(new byte[AtariRoms.Size])),
+        [typeof(StShifter)] = () =>
+            new StBus(StModel.St, new byte[StModel.RomSize], new byte[StKeyboard.RomSize]).Shifter,
         [typeof(CocoVideo)] = () =>
             new CocoMachine(new(), CocoRoms.ForCoco12(new byte[CocoRoms.BasicSize], [])).Bus.RequireVideo(),
         [typeof(Coco3Video)] = () =>

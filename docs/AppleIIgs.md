@@ -10,8 +10,8 @@ backlog](backlog/AppleIIgs.md) has what comes next, what the documents left open
 ## Launching
 
 **Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list it as Apple IIgs (ROM 01) and
-Apple IIgs (ROM 03), which start as they are or with a disk, and in the editor with a source or a binary program too. A
-launch configuration with `"machine": "apple2gs"` does the same:
+Apple IIgs (ROM 03), which start as they are or with a disk, and in the editor with a source, a binary program or an
+AppleSoft program too. A launch configuration with `"machine": "apple2gs"` does the same:
 
 ```json
 {
@@ -25,9 +25,9 @@ launch configuration with `"machine": "apple2gs"` does the same:
 }
 ```
 
-The SDK has no source of the ROMs yet, so a launch needs MAME's sets, unzipped, in the folder `romDirectory` names, else
-`RETROCORE_IIGS_ROMS`, else the cache's `apple2gs-roms/extract` folder; each chip may be in that folder or in its set's
-folder there:
+The SDK has the source of the ROMs' AppleSoft only, so a launch needs MAME's sets, unzipped, in the folder
+`romDirectory` names, else `RETROCORE_IIGS_ROMS`, else the cache's `apple2gs-roms/extract` folder; each chip may be in
+that folder or in its set's folder there:
 
 | Chip | `rom01` (`apple2gsr1`) | `rom03` (`apple2gs`) | `rom00` (`apple2gsr0`) |
 | --- | --- | --- | --- |
@@ -96,6 +96,27 @@ and sets its button with `pressed`.
 - The disk port's drives are `disk35d1`, `disk35d2`, `disk525d1` and `disk525d2`, and the ports `serial1` (the printer)
   and `serial2` (the modem) ([Devices.md](Devices.md)). A 3.5-inch disk that the machine ejects is kept for you to save.
 
+## AppleSoft
+
+The SDK has the source of the ROM's AppleSoft II, which is the same in ROM 00, 01 and 03
+([`AppleSoft.asm`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/AppleSoft.asm) with `APPLE2GS` as 1), so the debugger
+has a BASIC thread, with breakpoints on lines and statements, steps, GOSUB frames, FOR loops, variables and errors, as
+on the [Apple II](Apple2.md), and stopping in the interpreter shows its source. A launch with `basic` loads a `.bas`
+file and runs it:
+
+```json
+{ "type": "retrocore", "request": "launch", "name": "BASIC", "machine": "apple2gs", "basic": "${workspaceFolder}/program.bas" }
+```
+
+With no disk to start from, the firmware stops at **Check startup device!**, and the launch presses Control-Reset, which
+goes from there to AppleSoft. With a ProDOS 8 disk the program runs under BASIC.SYSTEM.
+
+It is the enhanced IIe's AppleSoft with two differences. With 80 columns and 80STORE on and annunciator 3 off, `GR`,
+`PLOT`, `HLIN`, `VLIN` and `SCRN(` work in double low resolution, 80 columns across: `PR#3` and `POKE 49246,0` turn it
+on. `SCRN(` there loses the lowest bit of the color in an even column, so 9 reads as 8, and in ordinary low resolution
+it takes a column up to 79 too. And there is no cassette port: `LOAD`, `SAVE`, `STORE`, `RECALL` and `SHLOAD` jump to
+the ampersand vector at `$03F5`.
+
 ## Projects
 
 A [Retrocore project](../sdk/1/README.md) targets it as `apple2gs` (ROM 01) or `apple2gs-rom03`, in the `bare`
@@ -120,6 +141,6 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 
 ## What is not there yet
 
-- A source of the ROMs, and debugging its Applesoft programs line by line.
+- A source of the ROMs but for AppleSoft.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
 - The 3.5 controller with Apple's firmware, whose drives have the disk port's names, from **Add Card**.

@@ -22,7 +22,7 @@ of them as its machine, that one as `mac512ke`, with `68000` as its CPU.
 The ROMs are the two chips of MAME's `mac128k`, `mac512k`, `mac512ke` or `macplus` set, unzipped, in the folder
 `romDirectory` names, else `RETROCORE_MAC_ROMS`, else the cache's `mac-roms/extract` folder, there or in the set's own
 folder. The SE's `macse` set has its ROM in one file, `macse.rom`, and the firmware of its Apple Desktop Bus
-transceiver, `342s0440-b.bin`. The SDK has no source for them yet, so a launch needs them.
+transceiver, `342s0440-b.bin`. The SDK can't build any of them yet, so a launch needs them.
 
 | Set | High bytes | Low bytes |
 | --- | --- | --- |
@@ -121,6 +121,11 @@ expressions and, once the ROM has turned the overlay off, in the Memory view and
 the 128K ROM's own too, from [`LowMemory128KRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/LowMemory128KRom.asm),
 such as `SysFontFam` at `$0BA6`, and the SE a few more, such as `TimeDBRA` at `$0D00`, from
 [`LowMemory256KRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/LowMemory256KRom.asm).
+
+The Plus's and the 512K enhanced's ROM, revision 3, is being written as a native source,
+[`PlusRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/PlusRom.asm), from its start on. The debugger shows the source
+where it has reached, with its names, lines and breakpoints: the reset, the self-test and the startup up to the first
+program so far ([its log](conversions/MacPlusRom.md)).
 
 ## What is not modeled
 

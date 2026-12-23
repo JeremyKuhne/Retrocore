@@ -60,23 +60,35 @@ internal sealed partial class CocoDebugTarget
     private ushort _unhookedError;
 
     /// <inheritdoc/>
-    public override bool HostsBasic => !Dragon;
+    public override bool HostsBasic => true;
 
     /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The Dragon's BASIC is Microsoft's too, but with tokens and addresses of its own, which are not described yet.
-    ///  </para>
-    /// </remarks>
     public override BasicDialect? Basic => _machine.Model switch
     {
-        _ when Dragon => null,
+        _ when Dragon => BasicDialect.DragonBasicWith(HasDragonDosWords),
         CocoModel.Coco3 => BasicDialect.SuperExtendedColorBasicWith(DiskBasicVersion),
         _ => BasicDialect.ColorBasicWith(_machine.Bus.HasExtendedBasic, DiskBasicVersion)
     };
 
     /// <inheritdoc/>
-    public override BasicRom? BasicRom => _basicRom;
+    public override BasicRom? BasicRom => Dragon ? DragonBasicRom : _basicRom;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The Dragon's BASIC has no source, and is given only while its code is in memory.
+    ///  </para>
+    /// </remarks>
+    public override bool BasicRomInMemory => Dragon;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Every Dragon ROM has its routines at the same addresses, so none needs a source, though it has no command
+    ///   table in RAM until it starts.
+    ///  </para>
+    /// </remarks>
+    public override bool HasBasicSource => Dragon || base.HasBasicSource;
 
     /// <inheritdoc/>
     public override int BasicCurrentLine => Word(CurrentLine);
@@ -108,7 +120,8 @@ internal sealed partial class CocoDebugTarget
     /// </remarks>
     public override (int Line, int Address)? BasicStatementStart(ushort pc)
     {
-        if (_basicRom is not { } rom) { return null; }
+        if (Dragon && (pc & DragonRomMask) != DragonStatement) { return null; }
+        if (BasicRom is not { } rom) { return null; }
         if (Array.IndexOf(_cassetteStarts, pc) >= 0) { return (BasicCurrentLine, BasicTextPointer + 1); }
         if (pc != rom.Gone) { return null; }
 
@@ -159,6 +172,7 @@ internal sealed partial class CocoDebugTarget
     public override (int Code, string Message, bool Handled) BasicError()
     {
         int code = _machine.Processor.Registers.B;
+        if (Dragon) { return DragonBasicError(code); }
         string message = code / 2 < s_errors.Length ? $"?{s_errors[code / 2]} ERROR" : $"error {code}";
         bool unhooked = _machine.Processor.Registers.PC == _unhookedError;
         bool handled = Coco3 && !unhooked && Word(CurrentLine) != 0xFFFF && Word(OnErrorLine) != 0;
@@ -205,7 +219,8 @@ internal sealed partial class CocoDebugTarget
     /// <remarks>
     ///  <para>
     ///   The CoCo 3 runs its ROM's copy in RAM, in blocks <c>$3C-$3E</c> and <c>$3F</c> to <c>$FDFF</c>, which BASIC's
-    ///   own map puts at <c>$8000</c>: those are its interpreter, as long as that map is in place.
+    ///   own map puts at <c>$8000</c>: those are its interpreter, as long as that map is in place. A Dragon 64's 64K mode
+    ///   runs its other ROM's copy, at <c>$C000</c>.
     ///  </para>
     /// </remarks>
     public override bool InRom(uint address)
@@ -218,6 +233,7 @@ internal sealed partial class CocoDebugTarget
             return true;
         }
 
+        if (Dragon) { return address is >= DragonHighRom and < 0xFF00 && DragonBasicOrigin == DragonHighRom; }
         int page = (int)(address >> 13);
         return Coco3 && address is >= 0x8000 and < 0xFE00 && _machine.Bus.Gime?.Block(page) == 0x38 + page;
     }
@@ -227,7 +243,8 @@ internal sealed partial class CocoDebugTarget
     ///  <para>
     ///   As <c>RSTSTK</c> does, the stack starts at the bottom of string space with a zero under it, which
     ///   <c>FNDFOR</c> stops at, and the string stack and CONT are cleared; then the prompt shows OK. On the CoCo 3,
-    ///   as its <c>RSTSTK20</c> does, ON ERR and ON BRK go off and ERNO and ERLIN show no error.
+    ///   as its <c>RSTSTK20</c> does, ON ERR and ON BRK go off and ERNO and ERLIN show no error. DragonDOS's ERROR GOTO
+    ///   goes off, as at RUN.
     ///  </para>
     /// </remarks>
     public override void EnterBasicPrompt(BasicRom rom)
@@ -246,6 +263,8 @@ internal sealed partial class CocoDebugTarget
             PokeWord(LastErrorLine, 0);
             Poke(LastError, 0xFF);
         }
+
+        if (HasErrorGoto) { Poke(ErrorGotoFlag, 0); }
 
         M6809Registers registers = _machine.Processor.Registers;
         registers.S = stack;

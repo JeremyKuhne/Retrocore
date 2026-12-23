@@ -42,8 +42,7 @@ public sealed class Apple2gsSlots
     internal Apple2gsSlots(IApple2SlotHost host) => _host = host;
 
     /// <summary>
-    ///  Gets the drives on the cards, in the slots' order, but for the 3.5 controller's, which are its own to give
-    ///  (<see cref="Apple2SuperDriveCard.GetDrive"/>). The list is a new one after a card goes in or comes out.
+    ///  Gets the drives on the cards, in the slots' order. The list is a new one after a card goes in or comes out.
     /// </summary>
     public IReadOnlyList<IDevice> Devices { get; private set; } = [];
 
@@ -149,8 +148,8 @@ public sealed class Apple2gsSlots
     /// <exception cref="InvalidOperationException">The slot is not free.</exception>
     public Apple2SuperDriveCard InstallSuperDrive(int slot, ReadOnlySpan<byte> rom)
     {
-        Apple2SuperDriveCard card = new(slot, rom);
-        Install(slot, card);
+        Apple2SuperDriveCard card = new(slot, rom, namesSlot: true);
+        Install(slot, card, [.. card.Drives]);
         return card;
     }
 

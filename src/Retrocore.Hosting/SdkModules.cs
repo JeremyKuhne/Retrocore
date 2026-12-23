@@ -490,8 +490,8 @@ internal static class SdkModules
             SourceResolver = new FileAssemblySourceResolver()
         };
 
-        // Not AssembleForMachine, which refuses 65816 source: the slot firmware has a IIgs's transfers in it, which this
-        // machine never reaches.
+        // Not AssembleForMachine, which refuses 65816 source: the slot firmware has a IIgs's transfers in it, which only
+        // the Apple IIgs reaches.
         AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
         return result.Success
             ? result

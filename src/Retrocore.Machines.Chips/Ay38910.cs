@@ -120,9 +120,14 @@ public sealed partial class Ay38910
     public byte PortBInput { get; set; } = 255;
 
     /// <summary>
+    ///  Gets whether port A is an output: mixer bit 6.
+    /// </summary>
+    public bool PortAIsOutput => (_registers[7] & 64) != 0;
+
+    /// <summary>
     ///  Gets port A pins, with mixer bit 6 selecting output when set.
     /// </summary>
-    public byte PortA => (_registers[7] & 64) != 0 ? _registers[14] : PortAInput;
+    public byte PortA => PortAIsOutput ? _registers[14] : PortAInput;
 
     /// <summary>
     ///  Gets port B pins, with mixer bit 7 selecting output when set.

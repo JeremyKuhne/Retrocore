@@ -312,7 +312,9 @@ used.
   Memory's sizes, the borders, the waits and the interrupts have tests. TOS 1.00 loaded from disk by the boot ROM
   waits for a disk image that has it; the boot ROM runs, and asks for the disk.
 - The keyboard with its firmware, the mouse and joysticks, the DMA chip and the WD1772, the sound chip and cartridges:
-  done. `.ST` and `.MSA` disks that save, and what is plugged into the serial, printer and MIDI ports, are left.
+  done. `.ST` and `.MSA` disks read and save (`StDiskFormat`, `MsaFormat`), but nothing inserts one until
+  `StDebugTarget` does. The serial, printer and MIDI ports, whose
+  output goes to files and whose input the host sends: done (`StPorts`).
 - `StDebugTarget`, as the Lisa's and Macintosh's, which the clients launch the machine through: the 68000's registers,
   memory and breakpoints, and the disk and cartridge slots.
 - Traces against MAME's from reset to the first disk access, and screens against both oracles', with raster and border

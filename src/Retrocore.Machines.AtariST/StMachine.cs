@@ -42,6 +42,7 @@ public sealed class StMachine
     private static readonly string[] s_memoryAreas = Enum.GetNames<StMemoryArea>();
 
     private readonly FloppyDrive[] _drives;
+    private readonly IDevice[] _devices;
     private ulong _clock;
     private ulong _steps;
     private ulong _start;
@@ -68,6 +69,7 @@ public sealed class StMachine
         Processor = new M68000Processor<StBus>(Bus) { DevicesReset = Bus.Reset };
         Processor.Reset();
         _drives = [Drive(0, "A"), Drive(1, "B")];
+        _devices = [.. _drives, Bus.Ports.Printer, Bus.Ports.Serial, Bus.Ports.Midi];
     }
 
     /// <summary>
@@ -243,7 +245,7 @@ public sealed class StMachine
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    IReadOnlyList<IDevice> IMachine.Devices => _drives;
+    IReadOnlyList<IDevice> IMachine.Devices => _devices;
 
     /// <inheritdoc/>
     void IMachine.StepCycle() => Step();
@@ -347,6 +349,14 @@ public sealed class StMachine
         {
             Name = $"Drive {letter}",
             Description = "3½-inch double-sided floppy drive",
-            Controller = "WD1772"
+            Controller = "WD1772",
+            Formats = ["st", "msa", "dmk", "imd"],
+            SaveFormats = ["st", "msa", "dmk", "imd"],
+            Operations = MediaOperations.Insert
+                | MediaOperations.Eject
+                | MediaOperations.WriteProtect
+                | MediaOperations.Save,
+            Tracks = 80,
+            Sides = 2
         });
 }

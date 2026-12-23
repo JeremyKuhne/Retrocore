@@ -29,7 +29,7 @@ public class StMachineTests
         StMachine machine = Create();
         IMachine generic = machine;
         generic.Id.Should().Be("atarist");
-        generic.Devices.Select(device => device.Id).Should().Equal("disk0", "disk1");
+        generic.Devices.Select(device => device.Id).Should().Equal("disk0", "disk1", "printer", "serial", "midi");
         machine.StepInstruction().Stop.Should().Be(StepStop.ResetCompleted);
         ((IMachineLifecycle)machine).AtResetEntry.Should().BeTrue();
         ulong start = machine.Clock;
@@ -123,6 +123,9 @@ public class StMachineTests
         machine.Bus.MemoryController.Configuration.Should().Be(0x05, "TOS found two banks of 512 KB");
         Convert.ToHexStringLower(SHA256.HashData(machine.Bus.MemoryController.Ram.Slice((int)Screen, ScreenSize)))
             .Should().Be(hash);
+
+        machine.Bus.Ports.Printer.Held.ToArray().Should().BeEmpty();
+        machine.Bus.Ports.Serial.Held.ToArray().Should().BeEmpty();
     }
 
     /// <summary>
@@ -176,6 +179,11 @@ public class StMachineTests
         root[32..43].SequenceEqual("STUFF      "u8).Should().BeTrue();
         root[43].Should().Be(0x10, "a folder's attribute");
         disk.IsDirty.Should().BeTrue();
+
+        // The folder is on the disk as saved, in both formats.
+        byte[] sectors = StDiskFormat.Encode(disk).Bytes;
+        sectors.AsSpan((7 * 512) + 32, 11).SequenceEqual("STUFF      "u8).Should().BeTrue();
+        StDiskFormat.Encode(MsaFormat.Read(MsaFormat.Encode(disk).Bytes)).Bytes.Should().Equal(sectors);
 
         void Run(double seconds) => machine.Run((ulong)(seconds * StMachine.ClocksPerSecond));
 

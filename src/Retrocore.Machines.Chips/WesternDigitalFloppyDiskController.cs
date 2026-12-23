@@ -188,6 +188,11 @@ public sealed partial class WesternDigitalFloppyDiskController
     }
 
     /// <summary>
+    ///  Gets the last cylinder the drives' heads step to, where they stop.
+    /// </summary>
+    public int LastCylinder { get; init; } = 79;
+
+    /// <summary>
     ///  Gets or sets where a search finds a track's ID fields, for drives whose disks have one format: the byte of the
     ///  first ID field after the index hole and the bytes from one ID field to the next. Without it the sectors are
     ///  spread evenly over the revolution after the index pulse. Read track lays the sectors out its own way either

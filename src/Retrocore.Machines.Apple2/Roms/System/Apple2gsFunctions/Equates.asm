@@ -611,11 +611,11 @@ CoprocessorVector = $E10014
 ;; Also: ABORTMGRV (IIGSFR87)
 AbortVector = $E10018
 
-;; The vector of the machine's failure, which starts as <ShowFatalError>.
+;; The vector of the machine's failure, which starts as <Apple2gsFunctions:ShowFatalError>.
 ;; Also: SYSDMGRV (IIGSFR87)
 SystemDeathVector = $E1001C
 
-;; The first vector that <InitVectors> starts as <DefaultVector>: <NetworkVector>.
+;; The first vector that <InitVectors> starts as <Apple2gsFunctions:DefaultVector>: <NetworkVector>.
 DefaultVectors = $E10020
 
 ;; The vector of the AppleTalk network's interrupt. The Firmware Reference calls it IRQ.APTALK.
@@ -720,7 +720,7 @@ FreeVectors = $E100A8
 ;; Also: MSGPOINTER (IIGSFR87)
 MessagePointer = $E100C0
 
-;; The offset of the last vector that <InitVectors> starts as <DefaultVector>.
+;; The offset of the last vector that <InitVectors> starts as <Apple2gsFunctions:DefaultVector>.
 LAST_DEFAULT_VECTOR = $5C
 
 ; The firmware's memory in bank $E1.
@@ -875,7 +875,7 @@ NumberDigits = $E10142
 
 ;; Whether the next `PR#` or `IN#` starts the printer port with the Control Panel's settings: 0 for yes. The serial
 ;; firmware sets it at `PR#` and `IN#` and clears it with a character. The port's screen clears it when Return keeps
-;; its settings, and <ResetMemory> clears it and the next.
+;; its settings, and <Apple2gsFunctions:ResetMemory> clears it and the next.
 PrinterPortFlag = $E10143
 
 ;; The modem port's, as <PrinterPortFlag>.
@@ -902,7 +902,7 @@ BellPitch = $E1016D
 BellVolume = $E1016F
 
 ;; Whether <AlternateDisplayMode> turned the copying of text page two on: $FF for on. It is after <TextPage2Task>, and
-;; <ResetMemory> clears it.
+;; <Apple2gsFunctions:ResetMemory> clears it.
 TextPage2TaskFlag = $E1017C
 
 ;; Whether the Monitor and the Memory Peeker are desk accessories: <ACCESSORIES_WANTED> and <ACCESSORIES_IN_LIST>.

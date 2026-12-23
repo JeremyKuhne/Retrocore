@@ -15,8 +15,8 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Verifies the SDK's native sources of the Apple IIgs's Monitor and 80-column firmware, for each ROM, and of the
-///  functions the Monitor calls, the serial firmware, the 3.5-inch disk firmware, SmartPort's, the self-test and
-///  slots 4 to 7's pages, for ROM 01.
+///  functions the Monitor calls, the serial firmware, the 3.5-inch disk firmware, SmartPort's, the self-test,
+///  the Apple Desktop Bus tools and slots 4 to 7's pages, for ROM 01.
 ///  <see cref="AppleSoftTests"/> has its AppleSoft.
 /// </summary>
 [TestClass]
@@ -30,6 +30,7 @@ public sealed class Apple2gsSourceTests
     private const string Disk35 = "Apple2gsDisk35";
     private const string SmartPort = "Apple2gsSmartPort";
     private const string SelfTest = "Apple2gsSelfTest";
+    private const string Adb = "Apple2gsAdb";
     private const string Slots = "Apple2gsSlots";
 
     // The entries whose callers have pushed a byte: a character, a status or X.
@@ -49,7 +50,8 @@ public sealed class Apple2gsSourceTests
     /// <param name="version">The ROM.</param>
     /// <param name="expectedHash">
     ///  The SHA-256 of the source's part of the ROM's bank $FF: $F800-$FFFF, $C300-$C3FF and
-    ///  $C800-$CFFF, $86BB-$C0FF, $4800-$55FF and $C100-$C2FF, $5600-$653F, $6540-$713F, $7140-$7FFF, or $C400-$C7FF.
+    ///  $C800-$CFFF, $86BB-$C0FF, $4800-$55FF and $C100-$C2FF, $5600-$653F, $6540-$713F, $7140-$7FFF,
+    ///  $8000-$86BA, or $C400-$C7FF.
     /// </param>
     [TestMethod]
     [DataRow(Monitor, Apple2gsRomVersion.Rom00, "E31E71CCDF8172EDBFA0FF9E9C76AB1501E2B8D07F99D748EC124C654A36373D")]
@@ -63,6 +65,7 @@ public sealed class Apple2gsSourceTests
     [DataRow(Disk35, Apple2gsRomVersion.Rom01, "ED1F3F6DED4A1EE8B4CC8041B76DE72971798BBC6874F57A1A79C07F25298680")]
     [DataRow(SmartPort, Apple2gsRomVersion.Rom01, "687A664D68BE635E92588756D974A8A829B9BDA96BB3D937A1AA768255B81549")]
     [DataRow(SelfTest, Apple2gsRomVersion.Rom01, "FF9766DECB8D8FBDB4CD323695236F2715EF7058EF4D83F5C7E5B6BBABD30BC6")]
+    [DataRow(Adb, Apple2gsRomVersion.Rom01, "31E58837C06D040C2228F735E840D40FFBD53D2EAACFC3FE78B6ED57ACEE78F7")]
     [DataRow(Slots, Apple2gsRomVersion.Rom01, "35A1BFB6DF5C46B05C1DF38D6C15AF1867DE6589A779FD19E8A42BDCC1C7A111")]
     public void SourceMatchesTheRom(string module, Apple2gsRomVersion version, string expectedHash)
     {
@@ -91,6 +94,7 @@ public sealed class Apple2gsSourceTests
     [DataRow(Disk35, Apple2gsRomVersion.Rom01)]
     [DataRow(SmartPort, Apple2gsRomVersion.Rom01)]
     [DataRow(SelfTest, Apple2gsRomVersion.Rom01)]
+    [DataRow(Adb, Apple2gsRomVersion.Rom01)]
     [DataRow(Slots, Apple2gsRomVersion.Rom01)]
     public void SourceMatchesTheDumps(string module, Apple2gsRomVersion version)
     {
@@ -119,9 +123,11 @@ public sealed class Apple2gsSourceTests
     [DataRow(Disk35, 0)]
     [DataRow(Disk35, 3)]
     [DataRow(SmartPort, 0)]
-    [DataRow(SelfTest, 0)]
     [DataRow(SmartPort, 3)]
+    [DataRow(SelfTest, 0)]
     [DataRow(SelfTest, 3)]
+    [DataRow(Adb, 0)]
+    [DataRow(Adb, 3)]
     [DataRow(Slots, 0)]
     [DataRow(Slots, 3)]
     public void UncheckedBuildIsRefused(string module, int version)
@@ -134,6 +140,7 @@ public sealed class Apple2gsSourceTests
             Disk35 => 0x5600,
             SmartPort => 0x6540,
             SelfTest => 0x7140,
+            Adb => 0x8000,
             Slots => 0xC400,
             _ => 0xC300
         };
@@ -144,6 +151,7 @@ public sealed class Apple2gsSourceTests
             Disk35 => 0xF40,
             SmartPort => 0xC00,
             SelfTest => 0xEC0,
+            Adb => 0x6BB,
             Slots => 0x400,
             _ => 0x3D00
         };
@@ -156,7 +164,7 @@ public sealed class Apple2gsSourceTests
 
         AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
 
-        string message = module is Functions or Serial or Disk35 or SmartPort or SelfTest or Slots ? "ROM_VERSION is 1." : "ROM_VERSION is 0, 1 or 3.";
+        string message = module is Functions or Serial or Disk35 or SmartPort or SelfTest or Adb or Slots ? "ROM_VERSION is 1." : "ROM_VERSION is 0, 1 or 3.";
         result.Success.Should().BeFalse();
         result.Diagnostics.Should().Contain(diagnostic =>
             diagnostic.Message.Contains(message, StringComparison.Ordinal));
@@ -179,6 +187,7 @@ public sealed class Apple2gsSourceTests
     [DataRow(Disk35, Apple2gsRomVersion.Rom01)]
     [DataRow(SmartPort, Apple2gsRomVersion.Rom01)]
     [DataRow(SelfTest, Apple2gsRomVersion.Rom01)]
+    [DataRow(Adb, Apple2gsRomVersion.Rom01)]
     [DataRow(Slots, Apple2gsRomVersion.Rom01)]
     public void LinksOnlyWhatItsBuildAssembles(string module, Apple2gsRomVersion version)
     {
@@ -217,8 +226,8 @@ public sealed class Apple2gsSourceTests
     /// <summary>
     ///  The sources debug in bank $00 and, where the firmware runs them, in bank $FF, only while the bank shows the
     ///  ROM; their names are bank $00's addresses. ROM 01's functions, serial firmware, 3.5-inch disk firmware,
-    ///  SmartPort's and self-test debug in bank $FF, and the slots' pages in both. The ROM here is the SDK's own, so no
-    ///  dump is needed.
+    ///  SmartPort's, self-test and Apple Desktop Bus tools debug in bank $FF, and the slots' pages in both. The ROM here
+    ///  is the SDK's own, so no dump is needed.
     /// </summary>
     /// <param name="version">The ROM.</param>
     [TestMethod]
@@ -230,7 +239,7 @@ public sealed class Apple2gsSourceTests
         byte[] rom = new byte[(version == Apple2gsRomVersion.Rom03 ? 4 : 2) * Apple2gsBus.BankSize];
         rom.AsSpan().Fill(0xEA);
         bool hasFunctions = version == Apple2gsRomVersion.Rom01;
-        foreach (string module in (ReadOnlySpan<string>)(hasFunctions ? [Monitor, Firmware, Serial, Disk35, SmartPort, SelfTest, Slots, Functions] : [Monitor, Firmware]))
+        foreach (string module in (ReadOnlySpan<string>)(hasFunctions ? [Monitor, Firmware, Serial, Disk35, SmartPort, SelfTest, Adb, Slots, Functions] : [Monitor, Firmware]))
         {
             foreach ((int origin, ReadOnlyMemory<byte> bytes) in Parts(module, Assemble(module, version)))
             {
@@ -281,11 +290,12 @@ public sealed class Apple2gsSourceTests
             debug.Resolve("ModemSlot::OutputEntry", target).Should().Be(0xC207);
         }
 
-        // The 3.5-inch disk firmware, SmartPort's and the self-test are in bank $FF.
+        // The 3.5-inch disk firmware, SmartPort's, the self-test and the Apple Desktop Bus tools are in bank $FF.
         debug.Label(target, 0xFF_5600).Should().Be(hasFunctions ? "CallDrives" : null);
         debug.Label(target, 0x00_5600).Should().BeNull();
         debug.Label(target, 0xFF_6AB5).Should().Be(hasFunctions ? "SmartPortCall" : null);
         debug.Label(target, 0xFF_74AC).Should().Be(hasFunctions ? "MemoryTest" : null);
+        debug.Label(target, 0xFF_84FC).Should().Be(hasFunctions ? "ResetAdb" : null);
 
         // The pages of slots 4 to 7 are in both.
         debug.Label(target, 0x00_C50D).Should().Be(hasFunctions ? "SmartPortSlot::SmartPortEntry" : null);
@@ -421,6 +431,7 @@ public sealed class Apple2gsSourceTests
         Disk35 => SdkModules.Apple2gsDisk35Path(s_inputs),
         SmartPort => SdkModules.Apple2gsSmartPortPath(s_inputs),
         SelfTest => SdkModules.Apple2gsSelfTestPath(s_inputs),
+        Adb => SdkModules.Apple2gsAdbPath(s_inputs),
         _ => SdkModules.Apple2gsSlotsPath(s_inputs)
     });
 
@@ -433,6 +444,7 @@ public sealed class Apple2gsSourceTests
         Disk35 => SdkModules.AssembleApple2gsDisk35(SourcePath(module), version),
         SmartPort => SdkModules.AssembleApple2gsSmartPort(SourcePath(module), version),
         SelfTest => SdkModules.AssembleApple2gsSelfTest(SourcePath(module), version),
+        Adb => SdkModules.AssembleApple2gsAdb(SourcePath(module), version),
         _ => SdkModules.AssembleApple2gsSlots(SourcePath(module), version)
     };
 
@@ -450,6 +462,7 @@ public sealed class Apple2gsSourceTests
             Disk35 => [(0x5600, bytes)],
             SmartPort => [(0x6540, bytes)],
             SelfTest => [(0x7140, bytes)],
+            Adb => [(0x8000, bytes)],
             _ => [(0xC400, bytes)]
         };
     }

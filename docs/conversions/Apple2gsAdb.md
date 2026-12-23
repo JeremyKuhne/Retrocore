@@ -1,0 +1,40 @@
+# The Apple IIgs's Apple Desktop Bus tools: conversion log
+
+`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAdb.asm` and its folder: the Toolbox's tool set 9 and the
+microcontroller's reset in ROM 01's bank `$FF`, `$8000`-`$86BA`. It is written by the SDK from the ROM's bytes; no Apple
+listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is there.
+`Apple2gsAdbToolTests` calls the tools in the ROMs, through the Toolbox's dispatcher.
+
+Documents: IIGSFR87 (the *Apple IIGS Firmware Reference*), chapter 9, for the microcontroller's commands and status
+bytes; the *Apple IIGS Toolbox Quick Reference* (1989) for the functions, their arguments and errors; the *Apple IIGS
+Toolbox Reference*, volume 3 (draft of 1989), and Apple II technical note IIgs #106 for corrections to volume 1.
+
+## Decisions
+
+- N1. ROM 01 only, as `Apple2gsSelfTest.asm`. The root refuses the other ROMs, which have other revisions of the code.
+- N2. The functions have Retrocore's names. A comment starts with the Toolbox's.
+- N3. A function's page zero is on the stack, so its names in `Equates.asm` are offsets from the page. The arguments
+  are above it, the last one first.
+
+## Found in the code
+
+- `SyncADBReceive` never works in ROMs 00 and 01. It says that a command waits, and then waits for that command's answer
+  before it sends anything, so it gives up with `$0910`. ROM 03 sends the command, but does not wait for the answer
+  either: the completion routine gets it later, as with `AsyncADBReceive`.
+- The byte after the command `$48` is the bus's own command, with the device's address in the high four bits. IIGSFR87
+  has them the other way round.
+- `SRQPoll` for a device whose answer does not come in time returns to the wrong place: the subtraction that gives page
+  zero back is one off when the carry is set. An address without a device is no such case: the microcontroller says so,
+  and the error is `$0983`.
+- `SyncADBReceive` with a completion routine's address of more than 24 bits returns to the wrong place too.
+- A completion routine gets a pointer to the answer on the stack, at `4,s` for `AsyncADBReceive` and `7,s` for
+  `SRQPoll`. The first byte is the count less one, and 0 for no answer, so an answer of one byte cannot be told from
+  none. The rest are in the order that the device sent them.
+- A request for service does not say who asks. The handler tries one device of the list for each request. When none had
+  data, it stops the requests of all addresses but the keyboard's, and lets those in the list ask again.
+- The Toolbox's start of the tools lets absolute devices be polled, which is the state that `ReadAbs` gives, but each
+  reset of the microcontroller stops them.
+- Function 12 of the table is the reset, which ends with RTS: a program cannot call it.
+- The microcontroller's memory at `$51` has `$A5` after a reset. When it is not there the machine just came on. ROM 00
+  does this too, and ROM 03 does not leave it there.
+- The date "March 17, 1987" is after the code. Nothing in the ROM uses it.

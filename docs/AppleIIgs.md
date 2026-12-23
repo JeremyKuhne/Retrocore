@@ -177,6 +177,13 @@ ROM 01's test of the machine, which Open Apple, Option and Control-Reset start, 
 `$FF`. It has the twelve tests of Apple II technical note IIgs #95, and the burn-in that the factory ran them in.
 [Its log](conversions/Apple2gsSelfTest.md) lists where it differs from the note.
 
+## The Apple Desktop Bus tools
+
+ROM 01's tool set 9, for the keyboard, the mouse and other devices of the bus, is
+[`Apple2gsAdb.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAdb.asm): `$8000`-`$86BA` of bank `$FF`. It
+has the interrupt handlers for the devices' answers too, and the reset that gives the microcontroller the Control
+Panel's settings. [Its log](conversions/Apple2gsAdb.md) lists what the calls do that the documents do not say.
+
 ## The slots' pages
 
 ROM 01's pages of slots 4 to 7 have their source too,
@@ -209,6 +216,6 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 ## What is not there yet
 
 - A source of the ROMs but for AppleSoft, the Monitor, the 80-column firmware, and ROM 01's serial firmware,
-  3.5-inch disk firmware, SmartPort firmware, self-test, slot pages and part of its functions.
+  3.5-inch disk firmware, SmartPort firmware, self-test, Apple Desktop Bus tools, slot pages and part of its functions.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
 - The 3.5 controller with Apple's firmware, whose drives have the disk port's names, from **Add Card**.

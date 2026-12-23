@@ -349,8 +349,10 @@ What is missing:
 - **SmartPort's firmware** (phase 9): `Apple2gsSmartPort.asm` builds bank `$FF`'s `$6540`-`$713F` of ROM 01 ([its
   log](../conversions/Apple2gsSmartPort.md)); `Apple2gsSmartPortFirmwareTests` calls it on the three ROMs.
 - **The self-test's source** (phase 9): `Apple2gsSelfTest.asm` builds bank `$FF`'s `$7140`-`$7FFF` of ROM 01 ([its
-  log](../conversions/Apple2gsSelfTest.md)); `Apple2gsSelfTestTests` runs it on the three ROMs. The rest of the bank
-  is next: the ADB code from `$8000`, AppleTalk's, and the tools.
+  log](../conversions/Apple2gsSelfTest.md)); `Apple2gsSelfTestTests` runs it on the three ROMs.
+- **The Apple Desktop Bus tools** (phase 9): `Apple2gsAdb.asm` builds bank `$FF`'s `$8000`-`$86BA` of ROM 01 ([its
+  log](../conversions/Apple2gsAdb.md)); `Apple2gsAdbToolTests` calls them on the three ROMs. The rest of the bank is
+  next: AppleTalk's code and the tools, below `$4800`.
 
 Phases 2 to 7 are complete; `Apple2gsMouseFirmwareTests` calls the mouse firmware from AppleSoft and from machine code.
 Of phase 8, names for the firmware's memory in banks `$E0` and `$E1`, and **Add Card** for the 3.5 controller with

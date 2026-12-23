@@ -7,8 +7,8 @@ also of 1986, is the 512K with the Plus's ROM and floppy drive. The Macintosh SE
 on a new board, with a 256 KB ROM, its keyboard and mouse on the Apple Desktop Bus, and room for a second floppy drive
 inside. Each has a 512-by-342 black-and-white screen, a keyboard and mouse, one floppy drive or more (400K on the 128K
 and 512K, 800K on the others), two serial ports, a clock with parameter RAM and a speaker. They run Apple's ROMs, from
-dumps you supply, and start the Finder from a System disk's image, the Plus and the SE from a SCSI hard disk's too. This
-guide covers launching them, what debugging them shows and what is not modeled. [The plan](backlog/Macintosh.md) has how
+dumps you supply or, on the Plus and the 512K enhanced, from the SDK's source, and start the Finder from a System disk's
+image, the Plus and the SE from a SCSI hard disk's too. This guide covers launching them, what debugging them shows and what is not modeled. [The plan](backlog/Macintosh.md) has how
 the machine was worked out from Apple's documents, and what comes next.
 
 ## Launching
@@ -22,8 +22,9 @@ of them as its machine, that one as `mac512ke`, with `68000` as its CPU.
 The ROMs are the two chips of MAME's `mac128k`, `mac512k`, `mac512ke` or `macplus` set, unzipped, in the folder
 `romDirectory` names, else `RETROCORE_MAC_ROMS`, else the cache's `mac-roms/extract` folder, there or in the set's own
 folder. The SE's `macse` set has its ROM in one file, `macse.rom`, and the firmware of its Apple Desktop Bus
-transceiver, `342s0440-b.bin`. A launch needs them: it doesn't take the SDK's build of
-the Plus's yet.
+transceiver, `342s0440-b.bin`. The Plus and the 512K enhanced can also run the SDK's build of their ROM: `roms` `auto`,
+the default, takes it when neither `romDirectory` nor `RETROCORE_MAC_ROMS` is set and the cache has no dump, and `sdk`
+always. The others need their dumps.
 
 | Set | High bytes | Low bytes |
 | --- | --- | --- |

@@ -268,7 +268,8 @@ internal sealed partial class MacDebugTarget
         string source = SourcePath(root, PlusRomSource);
         if (!File.Exists(source)) { return; }
 
-        AssemblyResult result = AssemblePlusRom(source);
+        // The launch may have built it already, from the same folder.
+        AssemblyResult result = BuiltRom ?? AssemblePlusRom(source);
         if (result.Success && _machine.Bus.Rom.SequenceEqual(PlusRomBytes(result).Span))
         {
             debug.Add(new SourceMapModule(result, MacMemoryArea.Rom));
@@ -281,6 +282,11 @@ internal sealed partial class MacDebugTarget
         string direct = Path.Join(root, name);
         return File.Exists(direct) ? direct : Path.Join(root, "Macintosh", name);
     }
+
+    /// <summary>
+    ///  Gets the SDK's build of the ROM that the launch runs, or null when it runs a dump.
+    /// </summary>
+    internal AssemblyResult? BuiltRom { get; init; }
 
     /// <summary>
     ///  Assembles the SDK's source of the Macintosh Plus's ROM where the ROM runs, at <c>$400000</c>.
@@ -296,6 +302,27 @@ internal sealed partial class MacDebugTarget
     /// <param name="result">The source's successful assembly.</param>
     /// <returns>The 128K.</returns>
     internal static ReadOnlyMemory<byte> PlusRomBytes(AssemblyResult result) => result.Sections[0].Bytes;
+
+    /// <summary>
+    ///  Builds the Macintosh Plus's ROM, which the 512K enhanced has too, from the SDK's source.
+    /// </summary>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <returns>The successful assembly, for <see cref="PlusRomBytes"/>.</returns>
+    /// <exception cref="ArgumentException">The source is missing or has errors.</exception>
+    internal static AssemblyResult BuildPlusRom(string? directory = null)
+    {
+        string root = directory ?? SdkModules.RomDirectory;
+        string source = SourcePath(root, PlusRomSource);
+        if (!File.Exists(source))
+        {
+            throw new ArgumentException($"The SDK's {PlusRomSource} is missing from {root}: set sdkRoms or roms.");
+        }
+
+        AssemblyResult result = AssemblePlusRom(source);
+        return result.Success
+            ? result
+            : throw new ArgumentException($"{PlusRomSource} does not assemble: {result.Diagnostics[0].Message}");
+    }
 
     /// <summary>
     ///  Assembles the SDK's equates of low memory, which give no code, so any space that holds each source's will do.
@@ -412,8 +439,10 @@ internal sealed partial class MacDebugTarget
                 isSE
                     ? "256 KB, and the Apple Desktop Bus transceiver's 342S0440-B"
                     : $"{ChipName(first)} and {ChipName(second)}",
-                $"MAME's {set} set, from romDirectory, RETROCORE_MAC_ROMS or the cache's "
-                    + "mac-roms/extract folder."),
+                BuiltRom is null
+                    ? $"MAME's {set} set, from romDirectory, RETROCORE_MAC_ROMS or the cache's "
+                        + "mac-roms/extract folder."
+                    : $"The SDK's build, from {PlusRomSource}."),
             new(
                 "memory",
                 "Memory",

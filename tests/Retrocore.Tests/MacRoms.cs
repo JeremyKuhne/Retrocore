@@ -19,7 +19,7 @@ internal static class MacRoms
     private const string PlusLowChip = "342-0342-b.u8d";
 
     private static readonly Lazy<byte[]> s_plusRom =
-        new(() => MacDebugTarget.PlusRomBytes(MacPlusRomSourceTests.Assemble()).ToArray());
+        new(() => MacDebugTarget.PlusRomBytes(MacDebugTarget.BuildPlusRom()).ToArray());
 
     /// <summary>
     ///  Gets the folder of the sets.
@@ -40,9 +40,9 @@ internal static class MacRoms
         {
             "mac128k" => LoadOrSkip("mac128k/342-0220-a.u6d", "mac128k/342-0221-a.u8d"),
             "mac512k" when model.RomSize == MacModel.MacPlus.RomSize =>
-                Load("mac512ke/342-0341-c.u6d", "mac512ke/342-0342-b.u8d") ?? s_plusRom.Value,
+                Load($"mac512ke/{PlusHighChip}", $"mac512ke/{PlusLowChip}") ?? s_plusRom.Value,
             "mac512k" => LoadOrSkip("mac512k/342-0220-b.u6d", "mac512k/342-0221-b.u8d"),
-            "macplus" => Load("macplus/342-0341-c.u6d", "macplus/342-0342-b.u8d") ?? s_plusRom.Value,
+            "macplus" => Load($"macplus/{PlusHighChip}", $"macplus/{PlusLowChip}") ?? s_plusRom.Value,
             "macse" => LoadFileOrSkip("macse/macse.rom"),
             _ => throw new ArgumentOutOfRangeException(nameof(model), model.Id, message: null)
         },
@@ -50,26 +50,21 @@ internal static class MacRoms
         model.IsSE ? LoadTransceiverOrSkip() : default);
 
     /// <summary>
-    ///  Gets the folder that a launch of a model takes its ROM from: that of the dumps, or for the Macintosh Plus and the
-    ///  512K enhanced without a dump one that the SDK's build is written to. Ends the test inconclusive when there is
-    ///  neither.
+    ///  Gets which ROMs a launch of a model takes: the dumps, or for the Macintosh Plus and the 512K enhanced without a
+    ///  dump the SDK's build. Ends the test inconclusive when there is neither.
     /// </summary>
     /// <param name="model">The model.</param>
-    /// <param name="folder">An empty folder of the test, for the SDK's build.</param>
-    /// <returns>The launch's <c>romDirectory</c>.</returns>
-    public static string LaunchFolderOrSkip(MacModel model, string folder)
+    /// <returns>The launch's <c>roms</c>, for a <c>romDirectory</c> of <see cref="Directory"/>.</returns>
+    public static string LaunchRomsOrSkip(MacModel model)
     {
-        _ = LoadMachineOrSkip(model);
-        string set = model.Id == "mac512k" ? "mac512ke" : model.Id;
-        if (model.RomSize != MacModel.MacPlus.RomSize
-            || (File.Exists(Path.Join(Directory, set, PlusHighChip))
-                && File.Exists(Path.Join(Directory, set, PlusLowChip))))
+        if (model.RomSize != MacModel.MacPlus.RomSize)
         {
-            return Directory;
+            _ = LoadMachineOrSkip(model);
+            return "dumps";
         }
 
-        WritePlusChips(s_plusRom.Value, folder);
-        return folder;
+        string set = model.Id == "mac512k" ? "mac512ke" : model.Id;
+        return Load($"{set}/{PlusHighChip}", $"{set}/{PlusLowChip}") is null ? "sdk" : "dumps";
     }
 
     /// <summary>
@@ -93,7 +88,7 @@ internal static class MacRoms
     ///  Loads the dump of the Macintosh Plus's ROM, or ends the test inconclusive without it.
     /// </summary>
     /// <returns>The 128K.</returns>
-    public static byte[] LoadPlusDumpOrSkip() => LoadOrSkip("macplus/342-0341-c.u6d", "macplus/342-0342-b.u8d");
+    public static byte[] LoadPlusDumpOrSkip() => LoadOrSkip($"macplus/{PlusHighChip}", $"macplus/{PlusLowChip}");
 
     /// <summary>
     ///  Loads a System disk's raw image (the plans repository's <c>RetroCore/assets/mac-disks</c>) from

@@ -1648,11 +1648,18 @@ internal sealed partial class DebugSession
             }
         }
 
-        // A Kaypro's command, or MBASIC for a BASIC file, is typed at CP/M's prompt from the disks the session mounts.
-        if (Target is KayproDebugTarget kaypro
-            && (args.String("command") ?? (basicFile is not null ? "MBASIC" : null)) is { } command)
+        // A command, or a Kaypro's MBASIC for a BASIC file, is typed at CP/M's prompt from the disks the session mounts.
+        switch (Target)
         {
-            kaypro.TypeAtPrompt(command, seconds: 30);
+            case KayproDebugTarget kaypro when (args.String("command") ?? (basicFile is not null ? "MBASIC" : null)) is { } command:
+                kaypro.TypeAtPrompt(command, seconds: 30);
+                break;
+            case AltairDebugTarget altair when args.String("command") is { } command:
+                altair.TypeAtPrompt(command, seconds: 30);
+                break;
+            case ImsaiDebugTarget imsai when args.String("command") is { } command:
+                imsai.TypeAtPrompt(command, seconds: 60);
+                break;
         }
 
         // The SDK's ROM sources follow the program, each applying only where its memory area is mapped.

@@ -1649,8 +1649,8 @@ public sealed class ProjectEnvironmentTests
     ///  A <c>cpm</c> target links at <c>$0100</c>, where the CCP loads a command, and writes its <c>.COM</c> file; with
     ///  the Kaypro II's CP/M disk found by its hash, it writes that disk with the program and its files added, and
     ///  without it, the command alone with a note naming the disk. A program starts at its entry or with a JP to it,
-    ///  its name is not a CCP command's; the Model 4's and the Altair's go on their own CP/M disks, and the Model 4P does
-    ///  not build yet.
+    ///  its name is not a CCP command's; the Model 4's, the Altair's and the IMSAI's go on their own CP/M disks, and
+    ///  the Model 4P does not build yet.
     /// </summary>
     [TestMethod]
     public void CpmWritesItsCommandAndDisk()
@@ -1686,7 +1686,7 @@ public sealed class ProjectEnvironmentTests
             "*the CCP starts a command at its first byte, $0100, but the entry is $0101; start the program at its entry, or with JP to it.");
 
         Action model4p = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("model4p"));
-        model4p.Should().Throw<ProjectException>().WithMessage("*the 'cpm' environment builds only for the Kaypro II, the Model 4, the Altair and the Apple II Plus and IIe with the SoftCard yet*");
+        model4p.Should().Throw<ProjectException>().WithMessage("*the 'cpm' environment builds only for the Kaypro II, the Model 4, the Altair, the IMSAI and the Apple II Plus and IIe with the SoftCard yet*");
 
         // The Model 4's program goes on Montezuma Micro's CP/M disk, written as DMK, and the Altair's on CP/M 2.2b's.
         Write("main.s", "    .byte $C3\n    .word START\nDATA:\n    .byte 1\nSTART:\n    .byte $C9\n");
@@ -1705,7 +1705,7 @@ public sealed class ProjectEnvironmentTests
 
         Write("retrocore.json", """
             { "sdk": "1", "name": "space-adventure", "cpu": "8080", "sources": ["main.s"], "entry": "START",
-              "targets": { "altair": { "machine": "altair", "environment": "cpm" } } }
+              "targets": { "altair": { "machine": "altair", "environment": "cpm" }, "imsai": { "machine": "imsai", "environment": "cpm" } } }
             """);
 
         TargetBuild onAltair = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("altair"));
@@ -1718,6 +1718,18 @@ public sealed class ProjectEnvironmentTests
         else
         {
             (onAltair.Media.Missing ?? "").Should().StartWith("the Altair 8800's CP/M 2.2b disk (56K, version 2.3),");
+        }
+
+        TargetBuild onImsai = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("imsai"));
+        if (onImsai.Media.Image is { } imsaiImage)
+        {
+            byte[] records = CpmSectorOrder.Ibm3740(File.ReadAllBytes(imsaiImage));
+            CpmDisk.Read(records, CpmGeometry.Ibm3740, "SPACEADV", "COM")[..5].Should().Equal(0xC3, 0x04, 0x01, 1, 0xC9);
+            CpmDisk.Read(records, CpmGeometry.Ibm3740, "PIP", "COM").Should().NotBeEmpty("the system disk's own files stay");
+        }
+        else
+        {
+            (onImsai.Media.Missing ?? "").Should().StartWith("the IMSAI 8080's CP/M 2.2 disk (54K),");
         }
 
         Write("main.s", "START:\n    RET\n");

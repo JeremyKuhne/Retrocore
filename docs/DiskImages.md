@@ -89,6 +89,7 @@ They change the files of these systems, and take `--volume` as `ls` does:
 | Color Computer Disk BASIC (RS-DOS) | JVC (`.dsk`), VDK, DMK, IMD |
 | Altair (8-inch) CP/M | Raw sectors |
 | Kaypro II and 4 CP/M | Raw sectors, DMK, IMD |
+| 8-inch CP/M in IBM's 3740 format, such as the IMSAI's | Raw sectors, DMK, IMD |
 | TRS-80 Model 4 CP/M | DMK, JV3, IMD |
 | Xerox Alto | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
 
@@ -213,6 +214,7 @@ format. `media new` alone lists the kinds:
 | `pascal` | Apple Pascal | DSK, PO, DO, 2MG, WOZ | 7 characters | Yes |
 | `cpm-softcard` | SoftCard CP/M | DSK, PO, DO, 2MG, WOZ | | Yes |
 | `cpm-altair` | Altair (8-inch) CP/M | DSK | | Yes |
+| `cpm-8inch` | 8-inch CP/M, such as the IMSAI's | DSK, DMK, IMD | | Yes |
 | `cpm-kaypro2`, `cpm-kaypro4` | Kaypro II and 4 CP/M | IMG, DMK, IMD | | Yes |
 | `cpm-model4` | TRS-80 Model 4 CP/M | DMK, JV3, IMD | | Yes |
 | `ldos`, `trsdos6`, `lsdos` | LDOS 5.1, TRSDOS 6.2, LS-DOS 6.3: 40 tracks, one side | DMK, JV3, IMD | 8 characters | |
@@ -255,7 +257,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Apple II, 3.5-inch and hard | PO, HDV, 2MG; DC42 of 400K and 800K |
 | Macintosh and Lisa, 3.5-inch | From DiskCopy 4.2 to PO, HDV and 2MG |
 | Macintosh, raw sectors | PO, HDV, 2MG; DC42 of 400K and 800K |
-| TRS-80, Color Computer, Dragon and Kaypro | DMK, IMD, JV3, JVC (which is what `.dsk` means), VDK, JV1, a Kaypro's IMG; from Teledisk and A2R |
+| TRS-80, Color Computer, Dragon, Kaypro and 8-inch CP/M | DMK, IMD, JV3, JVC (which is what `.dsk` means), VDK, JV1, a Kaypro's or single-density 8-inch CP/M disk's IMG; from Teledisk and A2R |
 | Acorn | SSD, DSD, DMK, IMD, JV3, JVC, JV1 |
 | Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides |
 | Atari | ATR, XFD; from ATX |
@@ -404,7 +406,7 @@ changes. On CP/M a sector is a record of 128 bytes, as its files count them, wha
 | Commodore DOS 2 (1541, 4040) | D64, G64 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, A2R |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG |
-| CP/M of the Altair 8-inch disk, the Kaypro II and 4 and the TRS-80 Model 4 | The Altair's and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk and A2R |
+| CP/M of the Altair's and the standard (IBM 3740) 8-inch disks, the Kaypro II and 4 and the TRS-80 Model 4 | The 8-inch disks' and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk and A2R |
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, SCSI disks' blocks |
 | Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |

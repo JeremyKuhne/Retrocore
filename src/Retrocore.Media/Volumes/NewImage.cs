@@ -37,6 +37,7 @@ public static class NewImage
         new("pascal", "Apple Pascal", s_apple, LongestName: 7),
         new("cpm-softcard", "CP/M (SoftCard)", s_apple),
         new("cpm-altair", "CP/M (Altair 8-inch)", [".dsk"]),
+        new("cpm-8inch", "CP/M (8-inch, IBM 3740)", [".dsk", ".dmk", ".imd"]),
         new("cpm-kaypro2", "CP/M (Kaypro II)", [".img", ".dmk", ".imd"]),
         new("cpm-kaypro4", "CP/M (Kaypro 4)", [".img", ".dmk", ".imd"]),
         new("cpm-model4", "CP/M (TRS-80 Model 4)", s_trs80),
@@ -98,6 +99,7 @@ public static class NewImage
             "pascal" => Apple(PascalVolume.Format(label, proDosOrder: true), proDosOrder: true, extension),
             "cpm-softcard" => Apple(Blank(CpmSectorOrder.SoftCardBytes), proDosOrder: false, extension),
             "cpm-altair" => Altair(),
+            "cpm-8inch" => EightInch(extension),
             "cpm-kaypro2" => Kaypro(KayproFormat.SingleSidedLength, extension),
             "cpm-kaypro4" => Kaypro(KayproFormat.DoubleSidedLength, extension),
             "cpm-model4" => Trs80(Model4(), extension),
@@ -228,6 +230,12 @@ public static class NewImage
         byte[] image = new byte[AltairDisk.ImageBytes];
         CpmSectorOrder.Altair(image, Blank(CpmSectorOrder.Altair(image).Length));
         return image;
+    }
+
+    private static byte[] EightInch(string extension)
+    {
+        byte[] sectors = Blank(Ibm3740Format.Length);
+        return extension == ".dsk" ? sectors : Trs80(Ibm3740Format.Read(sectors), extension);
     }
 
     private static byte[] Kaypro(int length, string extension)

@@ -85,6 +85,15 @@ public sealed class CpmVolume
                 return copy;
             });
         }
+        else if (raw && Ibm3740Format.IsImage(bytes.Length))
+        {
+            volume = new("8-inch", CpmSectorOrder.Ibm3740(bytes), CpmGeometry.Ibm3740, records =>
+            {
+                byte[] copy = [.. bytes];
+                CpmSectorOrder.Ibm3740(copy, records);
+                return copy;
+            });
+        }
         else if (raw && KayproFormat.IsImage(bytes.Length))
         {
             volume = bytes.Length < KayproFormat.DoubleSidedLength
@@ -98,7 +107,7 @@ public sealed class CpmVolume
 
         return CpmDisk.IsDirectory(volume._records, volume._geometry)
             ? volume
-            : throw new InvalidDataException($"The image could be the {volume.Machine}'s CP/M disk, but its directory is not CP/M's.");
+            : throw new InvalidDataException($"The image could be {(volume.Machine == "8-inch" ? "an 8-inch" : $"the {volume.Machine}'s")} CP/M disk, but its directory is not CP/M's.");
     }
 
     /// <summary>
@@ -182,7 +191,7 @@ public sealed class CpmVolume
         catch (Exception exception) when (exception is InvalidDataException or ArgumentException)
         {
             throw new InvalidDataException(
-                $"The image is not a SoftCard, Altair or Kaypro CP/M disk, by its size of {image.Length:N0} bytes, nor a Model 4's: {exception.Message}",
+                $"The image is not a SoftCard, Altair, 8-inch or Kaypro CP/M disk, by its size of {image.Length:N0} bytes, nor a Model 4's: {exception.Message}",
                 exception);
         }
     }

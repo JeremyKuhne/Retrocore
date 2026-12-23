@@ -136,7 +136,7 @@ internal sealed record CatalogMachine(
         Of("megast", "atarist", "atarist", ProjectCpu.M68000, 0x1_0000, model: "megast", ram: 2048, screen: (40, 25)),
         Of("atariste", "atarist", "atarist", ProjectCpu.M68000, 0x1_0000, model: "ste", ram: 1024, screen: (40, 25)),
         Of("altair", "altair", "altair", ProjectCpu.I8080, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),
-        Of("imsai", "imsai", "imsai", ProjectCpu.I8080, 0x0100, ram: 64, screen: (80, 24)),
+        Of("imsai", "imsai", "imsai", ProjectCpu.I8080, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),
         Of("osi400-6502", "osi400", "osi", ProjectCpu.Mos6502, 0x0200, model: "6502", ram: 1, screen: (80, 24)),
         Of("osi400-6800", "osi400", "osi", ProjectCpu.M6800, 0x0200, model: "6800", ram: 1, screen: (80, 24)),
         Of("kaypro2", "kaypro2", "kaypro", ProjectCpu.Z80, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),

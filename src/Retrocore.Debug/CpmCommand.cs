@@ -11,8 +11,8 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Debug;
 
 /// <summary>
-///  Lists, copies out, adds and deletes the files on a CP/M disk image: a SoftCard's, a Kaypro II's or 4's, an Altair's
-///  or a TRS-80 Model 4's (<see cref="CpmVolume"/>).
+///  Lists, copies out, adds and deletes the files on a CP/M disk image: a SoftCard's, a Kaypro II's or 4's, an
+///  Altair's, a standard 8-inch one or a TRS-80 Model 4's (<see cref="CpmVolume"/>).
 /// </summary>
 /// <remarks>
 ///  <para>

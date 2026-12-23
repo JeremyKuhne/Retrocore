@@ -1082,8 +1082,8 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
-    ///  A <c>cpm</c> target's launch on the Model 4 and the Altair fits the disk controller, puts its disk, the machine's
-    ///  CP/M disk with the program added, in drive 0, types the program's name at <c>A&gt;</c>, and stops at
+    ///  A <c>cpm</c> target's launch on the Model 4, the Altair and the IMSAI fits the disk controller, puts its disk,
+    ///  the machine's CP/M disk with the program added, in drive 0, types the program's name at <c>A&gt;</c>, and stops at
     ///  <c>$0100</c>; the program then writes its line through the BDOS. Its target cannot give the disk controller, nor
     ///  on the Altair its PROMs or its console.
     ///  Without the machine's CP/M disk the test is inconclusive.
@@ -1093,7 +1093,8 @@ public sealed class ProjectLaunchTests
     [TestMethod]
     [DataRow("trs80-model4", "z80")]
     [DataRow("altair", "8080")]
-    public void CpmLaunchBootsItsDiskOnTheModel4AndAltair(string machine, string cpu)
+    [DataRow("imsai", "8080")]
+    public void CpmLaunchBootsItsDiskOnTheModel4AltairAndImsai(string machine, string cpu)
     {
         Write("retrocore.json", $$"""
             { "sdk": "1", "name": "hello", "cpu": "{{cpu}}", "sources": ["src/*.s"], "entry": "START",

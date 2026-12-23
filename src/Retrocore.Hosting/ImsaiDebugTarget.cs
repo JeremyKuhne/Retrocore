@@ -112,6 +112,31 @@ internal sealed partial class ImsaiDebugTarget
     }
 
     /// <summary>
+    ///  Runs the machine until CP/M shows its prompt, and types a command at it (<see cref="CpmPrompt"/>).
+    /// </summary>
+    /// <param name="command">The command, such as a program's name.</param>
+    /// <param name="seconds">The most of the machine's seconds to wait for the prompt.</param>
+    /// <param name="pace">
+    ///  Called after each fiftieth of a second of machine time with the cycles run so far, to pace the boot, or null.
+    /// </param>
+    /// <exception cref="TimeoutException">CP/M did not show its prompt in time.</exception>
+    internal void TypeAtPrompt(string command, double seconds, Action<long>? pace = null)
+    {
+        // The CP/M 2.2 disk of the SDK's catalog starts by running the commands in PROFILE.SUB.
+        CpmPrompt.Type(
+            _machine.Terminal,
+            command,
+            seconds,
+            pace,
+            ClockHertz,
+            busy: () => Drives.Any(drive => drive.Activity != DeviceActivity.Idle),
+            cycles => _machine.Run((ulong)cycles));
+
+
+        while (!_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
+    }
+
+    /// <summary>
     ///  The drives on the FIF.
     /// </summary>
     internal const int DiskDrives = 4;

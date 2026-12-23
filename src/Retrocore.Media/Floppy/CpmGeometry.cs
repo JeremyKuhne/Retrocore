@@ -84,6 +84,19 @@ public sealed record CpmGeometry(int ReservedTracks, int TrackBytes, int BlockSi
         DirectoryBlocks: 2);
 
     /// <summary>
+    ///  Gets the 8-inch single-density disk's in IBM's 3740 format, CP/M's standard one, as the CP/M 1.3 and 2.2 disks for
+    ///  the IMSAI's FIF have it: two reserved tracks of 26 128-byte records, 243 1K blocks, and 64 entries in blocks 0 and
+    ///  1. Its sectors are in the order <see cref="CpmSectorOrder.Ibm3740(ReadOnlySpan{byte})"/> reads.
+    /// </summary>
+    public static CpmGeometry Ibm3740 { get; } = new(
+        ReservedTracks: 2,
+        TrackBytes: 26 * 128,
+        BlockSize: 1024,
+        Blocks: 243,
+        DirectoryEntries: 64,
+        DirectoryBlocks: 2);
+
+    /// <summary>
     ///  Gets the Kaypro II's, as its ROM's disk table gives it: one reserved track of ten 512-byte sectors, 195 1K
     ///  blocks, and 64 entries in blocks 0 and 1. AL0 (<c>$F0</c>) reserves blocks 0 to 3, as the system goes on in
     ///  blocks 2 and 3: the ROM's boot reads it from track 1's record 16 (<c>TRACK_1_FIRST_RECORD</c> in Kaypro2.asm).

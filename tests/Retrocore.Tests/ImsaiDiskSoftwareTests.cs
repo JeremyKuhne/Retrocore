@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines.Imsai;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -38,6 +40,56 @@ public class ImsaiDiskSoftwareTests
         Screen(machine).Should().Contain(signOn);
         Type(machine, "DIR STAT.COM", seconds: 6);
         Screen(machine).Should().Contain("A>DIR STAT.COM\nA: STAT     COM");
+    }
+
+    /// <summary>
+    ///  A launch types its <c>command</c> at CP/M's prompt, and the program it names stops at its start and steps. CP/M's
+    ///  jumps in page zero go where the SDK's memory map for its programs has the BIOS and the BDOS.
+    /// </summary>
+    [TestMethod]
+    [Timeout(120000)]
+    public void ACommandsProgramSteps()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-imsai-").FullName;
+        try
+        {
+            string disk = Path.Join(folder, "cpm22.dsk");
+            File.WriteAllBytes(disk, ImsaiTestFiles.DiskOrSkip("cpm22.dsk"));
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "imsai",
+                ["disks"] = new JsonArray(disk),
+                ["command"] = "STAT",
+                ["speed"] = "max",
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0100" })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("instruction breakpoint", "the CCP starts STAT");
+            Counter().Should().StartWith("$100");
+            JsonObject memory = client.Request("readMemory", new() { ["memoryReference"] = "0x0000", ["count"] = 8 });
+            byte[] zero = Convert.FromBase64String(memory.String("data") ?? "");
+            zero[..3].Should().Equal(0xC3, 0x03, 0xD2);
+            zero[5..].Should().Equal(0xC3, 0x06, 0xC4);
+            client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+            client.Event("stopped").String("reason").Should().Be("step");
+            Counter().Should().NotStartWith("$100");
+
+            string Counter() => client.Request("evaluate", new() { ["expression"] = "PC" }).String("result") ?? "";
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     /// <summary>

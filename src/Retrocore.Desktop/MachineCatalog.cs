@@ -158,8 +158,8 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_adamSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
-    // The TI-99/4A's expansion box with its 32K memory expansion, its disk controller and its RS232 card, the
-    // Speech Synthesizer, and its sound.
+    // The TI-99/4A's expansion box with its 32K memory expansion, its disk controller, its RS232 card and its
+    // P-Code card, the Speech Synthesizer, and its sound.
     private static readonly MachineChoice s_ti99Expansion = new("memoryExpansion", "Memory expansion",
     [
         new("None", Value: false, "The console's own 256-byte scratchpad"),
@@ -182,6 +182,15 @@ internal static class MachineCatalog
             "RS232 card",
             Value: true,
             "The expansion box's card with serial ports RS232/1 and RS232/2"),
+    ], Default: false);
+
+    private static readonly MachineChoice s_ti99Pcode = new("pcodeCard", "P-Code card",
+    [
+        new("None", Value: false, "The console's own title screen and TI BASIC"),
+        new(
+            "P-Code card",
+            Value: true,
+            "The UCSD p-System, with the 32K memory expansion, from MAME's ti99_pcode set"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Speech = new("speech", "Speech Synthesizer",
@@ -733,7 +742,8 @@ internal static class MachineCatalog
             Options(("machine", "alto")), [s_altoDrives, s_altoControlStore, s_altoEthernet]),
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
-            Options(("machine", "ti99-4a")), [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Speech, s_ti99Sound]),
+            Options(("machine", "ti99-4a")),
+            [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13", "2mg", "hdv"];
@@ -1055,8 +1065,8 @@ internal static class MachineCatalog
     /// <summary>
     ///  Gets why a launch configuration cannot take a setting, if it cannot, as the extension's <c>refusal</c> has it:
     ///  one that starts with disks keeps its drives, an Atari with a cartridge in BASIC's slot keeps BASIC out, a Dragon
-    ///  with a cartridge in its one port takes no disk controller, and a
-    ///  128 that starts with a .d71 or .g71, or has one in a drive now, keeps the 1571 that reads it.
+    ///  with a cartridge in its one port takes no disk controller, a TI-99/4A with the P-Code card keeps its memory
+    ///  expansion, and a 128 that starts with a .d71 or .g71, or has one in a drive now, keeps the 1571 that reads it.
     /// </summary>
     /// <param name="name">The machine's name, for the message.</param>
     /// <param name="configuration">The configuration.</param>
@@ -1089,6 +1099,11 @@ internal static class MachineCatalog
             && Text(configuration["cartridge"]) is not null)
         {
             return $"{name} starts with a cartridge in its one port, so it takes no disk controller.";
+        }
+
+        if (choice.Option == "memoryExpansion" && Equals(value, objB: false) && HasPcodeCard(configuration))
+        {
+            return $"{name} has the P-Code card, so it keeps its memory expansion.";
         }
 
         if (choice.Option == "diskModel" && Equals(value, objB: "1541") && StartsWithDoubleSidedDisk(configuration))
@@ -1218,6 +1233,7 @@ internal static class MachineCatalog
 
     /// <summary>
     ///  Gets a launch configuration with a setting changed, leaving the option out when it is what it would be without it.
+    ///  A TI-99/4A given the P-Code card gets the memory expansion it needs.
     /// </summary>
     /// <param name="configuration">The configuration.</param>
     /// <param name="choice">The setting.</param>
@@ -1233,6 +1249,16 @@ internal static class MachineCatalog
             if (choice.Option == "externalDrive" && disks.Count == 2) { disks.RemoveAt(1); }
             else if (choice.Option == "externalDrive" && disks.Count == 3) { disks[1] = null; }
             else if (choice.Option == "upperDrive" && disks.Count == 3) { disks.RemoveAt(2); }
+        }
+
+        // A TI-99/4A's P-Code card needs the memory expansion, which it brings when the launch doesn't rule it out.
+        if (choice.Option == "pcodeCard"
+            && value is true
+            && changed["memoryExpansion"] is JsonValue expansion
+            && expansion.TryGetValue(out bool has)
+            && !has)
+        {
+            changed.Remove("memoryExpansion");
         }
 
         if (Equals(value, Implied(choice, changed)))
@@ -1287,14 +1313,15 @@ internal static class MachineCatalog
     /// <param name="choice">The setting.</param>
     /// <param name="configuration">The launch configuration; what it gives the setting itself doesn't matter.</param>
     /// <returns>
-    ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, a Macintosh's second disk its
-    ///  external drive and its third the upper one, an Atari cartridge takes BASIC's place, and an executable leaves an XL's or XE's built-in BASIC
-    ///  off.
+    ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, a
+    ///  TI-99/4A's P-Code card its memory expansion, a Macintosh's second disk its external drive and its third the
+    ///  upper one, an Atari cartridge takes BASIC's place, and an executable leaves an XL's or XE's built-in BASIC off.
     /// </returns>
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {
         if (choice.Option == "diskController" && StartsWithDisks(configuration)) { return true; }
         if (choice.Option == "diskController" && NamesDragonDos(configuration)) { return true; }
+        if (choice.Option == "memoryExpansion" && HasPcodeCard(configuration)) { return true; }
         if (choice.Option == "externalDrive" && NamesDisks(configuration, 2)) { return true; }
         if (choice.Option == "upperDrive" && NamesDisks(configuration, 3)) { return true; }
 
@@ -1304,6 +1331,10 @@ internal static class MachineCatalog
 
         return basicOff ? "none" : choice.Default;
     }
+
+    // Whether a TI-99/4A has the P-Code card, which works only with the memory expansion and brings it.
+    private static bool HasPcodeCard(JsonObject configuration) =>
+        configuration["pcodeCard"] is JsonValue value && value.TryGetValue(out bool has) && has;
 
     // Whether a Dragon's launch names its disk controller's DOS, which fits the controller.
     private static bool NamesDragonDos(JsonObject configuration) =>

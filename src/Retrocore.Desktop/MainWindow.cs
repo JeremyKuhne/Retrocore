@@ -7,6 +7,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -282,6 +283,8 @@ internal sealed class MainWindow : Window
         ApplyZoom();
         UpdateActivity();
         UpdateTitle();
+        using Stream icon = AssetLoader.Open(new Uri("avares://retrocore-desktop/Assets/app.ico"));
+        Icon = new WindowIcon(icon);
 
         // Sharp sizing follows the window, never the pane or the zoom; Fit uses the screen's actual bounds.
         SizeChanged += (_, _) => UpdateScreenArea();

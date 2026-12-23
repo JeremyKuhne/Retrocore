@@ -477,6 +477,11 @@ internal sealed class MainWindow : Window
     internal IEnumerable<string?> Notifications => _notifications.Children.Select(AutomationProperties.GetName);
 
     /// <summary>
+    ///  Gets whether a quick pick or dialog is open, for the tour.
+    /// </summary>
+    internal bool Asking => _overlay.Children.Count != 0;
+
+    /// <summary>
     ///  Closes the quick pick and dialogs, for the tour.
     /// </summary>
     internal void CloseOverlays() => _overlay.Children.Clear();

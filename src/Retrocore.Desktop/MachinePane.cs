@@ -1816,8 +1816,8 @@ internal sealed partial class MachinePane : ScrollViewer
         if (files.Count != 0 && files[0].TryGetLocalPath() is { } path) { await InsertFile(host, device, path); }
     }
 
-    // Inserts a file into a drive of the machine it was chosen for, and gets whether it went in.
-    private async Task<bool> InsertFile(MachineHost host, DeviceState device, string path)
+    // Inserts a file into a drive of the machine it was chosen for.
+    private async Task InsertFile(MachineHost host, DeviceState device, string path)
     {
         // Asked again after each question, as another file dropped meanwhile can start another machine.
         bool Still()
@@ -1827,7 +1827,7 @@ internal sealed partial class MachinePane : ScrollViewer
             return false;
         }
 
-        if (!await SavedForMachine(path) || !Still()) { return false; }
+        if (!await SavedForMachine(path) || !Still()) { return; }
         JsonObject args = new() { ["path"] = path };
         if (device.Kind == DeviceKind.Cartridge)
         {
@@ -1838,13 +1838,13 @@ internal sealed partial class MachinePane : ScrollViewer
             catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
             {
                 _window.Notify($"Retrocore: {exception.Message}", "error");
-                return false;
+                return;
             }
 
             if (device.Generation is { } generation) { args["generation"] = generation; }
         }
 
-        return await Send(answer => _session.Device(device.Id, "insert", answer), args, Still);
+        await Send(answer => _session.Device(device.Id, "insert", answer), args, Still);
     }
 
     // A blank medium of a kind the drive makes, written to a new image and inserted. The machine is checked as it acts

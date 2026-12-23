@@ -104,19 +104,16 @@ internal sealed partial class MachinePane
 
             if (what.Drive is { } drive)
             {
-                if (await InsertFile(host, drive, path))
-                {
-                    _window.Notify($"{Path.GetFileName(path)} is in {drive.Info.Name} of {host.Name}.", "info");
-                }
-
+                await InsertFile(host, drive, path);
                 return;
             }
 
             choice = what.Start;
         }
 
+        bool chosen = items.Count > 0 || choice is null;
         choice ??= await PickMachine(path);
-        if (choice is not null) { await OpenIn(choice, path); }
+        if (choice is not null) { await OpenIn(choice, path, chosen); }
     }
 
     /// <summary>
@@ -190,7 +187,8 @@ internal sealed partial class MachinePane
         return picked?.Value;
     }
 
-    private async Task OpenIn(StartFileChoice choice, string path)
+    // Starts a machine with a file. One the person did not choose is named, with a way to choose another.
+    private async Task OpenIn(StartFileChoice choice, string path, bool chosen)
     {
         if (!await SavedForMachine(path)) { return; }
         JsonObject? configuration = null;
@@ -212,25 +210,25 @@ internal sealed partial class MachinePane
         int port = _window.UseJoystick();
         _window.ShowScreen();
 
-        List<string> said = [$"Opened {Path.GetFileName(path)} in {choice.Machine.Label}."];
-        if (command is not null) { said.Add($"Typing {command} for you; typing yourself stops it."); }
+        List<string> said = chosen ? [] : [$"Opened {Path.GetFileName(path)} in {choice.Machine.Label}."];
+        if (command is not null && !chosen) { said.Add($"Typing {command} for you; typing yourself stops it."); }
         if (port != 0)
         {
             said.Add($"The arrow keys and Ctrl are the joystick in port {port}; Joystick in the status bar changes that.");
         }
 
         List<(string, Action)> actions = [];
-        if (StartFile.Choices(path).Count > 1)
+        if (!chosen && StartFile.Choices(path).Count > 1)
         {
             actions.Add(("Use Another Machine...", () => _ = OpenInAnother(path)));
         }
 
-        _window.Notify(string.Join(" ", said), "info", actions, brief: true);
+        if (said.Count != 0) { _window.Notify(string.Join(" ", said), "info", actions, brief: true); }
     }
 
     private async Task OpenInAnother(string path)
     {
-        if (await PickMachine(path) is { } choice) { await OpenIn(choice, path); }
+        if (await PickMachine(path) is { } choice) { await OpenIn(choice, path, chosen: true); }
     }
 
     /// <summary>

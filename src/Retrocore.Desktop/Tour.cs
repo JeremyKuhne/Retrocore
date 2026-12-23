@@ -162,7 +162,7 @@ internal static class Tour
             }),
             ("11g2-asked", () =>
             {
-                Expect(session.Running && session.Host.KeyMapName != "c64", "a running machine is asked about before another takes its place");
+                Expect(window.Asking && session.Running && session.Host.KeyMapName != "c64", "a running machine is asked about before another takes its place");
                 window.CloseOverlays();
                 _ = window.Pane.OpenFile(game, ask: false);
             }),

@@ -170,7 +170,7 @@ COLDST:
     STA ,X+
     CMPX #STRSTK
     BNE @hooks
-    STA LINHDR-1                    ; RTS, an end for the line before the input buffer
+    STA LINHDR-1                    ; and one before <LINHDR>, which nothing uses
     LDX #VIDRAM+512
     CLR ,X+                         ; the zero byte before the program, which starts at $0601
     STX TXTTAB
@@ -346,7 +346,7 @@ COLDST_HOOKS:
     STA ,X+
     DECB
     BNE COLDST_HOOKS
-    STA LINHDR-1                    ; RTS, an end for the line before the input buffer
+    STA LINHDR-1                    ; and one before <LINHDR>, which nothing uses
 .endif
     JSR ERASEP
 .if COCO3
@@ -1422,7 +1422,7 @@ CLOAD:
     CLR FILSTA
     CMPA #'M'
     BEQ CLOADM
-    LEAS 2,S                        ; not back to the interpreter: the load ends at OKPRMT
+    LEAS 2,S                        ; not back to the interpreter: the load ends at the prompt
     JSR NAMEND
     JSR FINDFL                       ; find the file's header
     TST CASBUF+10
@@ -1515,7 +1515,7 @@ EXEC:
 EXEC_GO:
     JMP [EXECJP]
 
-;; Checks for BREAK, except while reading the cassette.
+;; Checks for BREAK, except when <DEVNUM> has the cassette.
 ;;
 ;; Calls: RVEC11
 CHKBRK:
@@ -1821,7 +1821,7 @@ SEARCH_DONE:
 
 ;; Reads past the rest of a cassette file, its blocks with or without gaps, to its end.
 ;;
-;; Out:  zero = set at the end of the file, else <CSRERR> holds the error
+;; Out:  zero = set at the end of the file, else <CSRERR> is nonzero
 SKIPFL:
     TST CASBUF+10
     BNE SKIPFL_GAPS
@@ -1977,7 +1977,7 @@ WAITLO2:
     BCS WAITLO2
     RTS
 
-;; Starts the cassette motor and finds a leader: 96 cycles in a row alternating between 1200 and 2400 Hz, as a
+;; Starts the cassette motor and finds a leader: 96 pairs of cycles in a row, one of 1200 Hz and one of 2400, as a
 ;; leader's $55 bytes make. The transition they were timed from, high to low or low to high, goes in <CBTPHA>
 ;; for <RDCYC>.
 CASON:
@@ -1992,7 +1992,7 @@ CASON_FALL:
 CASON_RISE_SHORT:
     BSR PERHI
     BLO CASON_FALL_SHORT            ; two 2400 Hz half cycles together
-    DEC CPULWD                      ; one more cycle found that starts on a falling edge
+    DEC CPULWD                      ; one more pair found of cycles that start on a falling edge
     LDA CPULWD
     CMPA #$A0                       ; -96
 CASON_COUNT:
@@ -2005,7 +2005,7 @@ CASON_FALL_LONG:
 CASON_FALL_SHORT:
     BSR PERLO
     BLO CASON_RISE_SHORT
-    INC CPULWD                      ; one more cycle found that starts on a rising edge
+    INC CPULWD                      ; one more pair found of cycles that start on a rising edge
     LDA CPULWD
     SUBA #96
     BRA CASON_COUNT
@@ -2013,7 +2013,8 @@ CASON_FALL_SHORT:
 ;; Times the cassette input until it goes high, then compares the time with the 1200 and 2400 Hz limits.
 ;;
 ;; The flags are left from comparing the time with <CMP1>: a branch on higher finds a time too long for 2400 Hz,
-;; and one on lower a time short enough for it. A time too long even for 1200 Hz also clears <CPULWD>.
+;; and one on lower a time short enough for it. A time too long even for 1200 Hz clears <CPULWD>,
+;; which leaves the flags for neither.
 ;;
 ;; Out:  B = the time, carry = set when short enough for 2400 Hz
 PERHI:
@@ -2179,10 +2180,10 @@ SET:
     BRA SET_COLOR
 SET_KEEP:
     LDB ,X
-    BPL SET_BLACK                   ; not graphics: black
+    BPL SET_GREEN                   ; not graphics: green, color 1
     ANDB #$70                       ; the cell's color
     .byte $21                       ; BRN: skips the CLRB below
-SET_BLACK:
+SET_GREEN:
     CLRB
 SET_COLOR:
     PSHS B
@@ -2330,7 +2331,7 @@ GETB1:
 FCERR1:
     JMP FCERR
 
-;; Runs SOUND tone,duration: plays a square wave through the DAC, its pitch rising with the tone (1-255), for
+;; Runs SOUND tone,duration: plays a stepped wave through the DAC, its pitch rising with the tone (1-255), for
 ;; the duration in fifteenths of a second, which the 60 Hz interrupt counts down.
 SOUND:
     BSR GETB1
@@ -2372,7 +2373,7 @@ SNDON_DONE:
 ;; Sends the DAC's middle value, then waits, as <SNDOUT> does.
 SNDHI:
     LDA #$7E
-;; Sends a value to the DAC, then waits the tone's half cycle.
+;; Sends a value to the DAC, then waits a quarter of the tone's cycle.
 ;;
 ;; In:   A = the value
 SNDOUT:
@@ -3110,8 +3111,8 @@ CONT:
 CONT_DONE:
     RTS
 
-;; Runs CLEAR size,top: sets aside size bytes of string space below top, the highest address BASIC may use, and
-;; clears the variables.
+;; Runs CLEAR size,top: sets aside size bytes of string space just below top, the first address BASIC then leaves
+;; alone, and clears the variables.
 ;;
 ;; Errors: ?OM ERROR when there is not room
 CLEAR:
@@ -3484,9 +3485,10 @@ INPLIN_END:
 READ:
     LDX DATPTR
     .byte $86                       ; LDA #: skips the CLRA below, so A is not zero
-;; Reads values for INPUT, from X, or for READ, into each variable listed.
+;; Reads values for INPUT, from X, or for READ, into each variable listed. INPUT comes here, and READ past the CLRA,
+;; with A not zero.
 ;;
-;; In:   A = 0 for INPUT, else READ, X = where the values start
+;; In:   X = where the values start
 INPRD:
     CLRA
     STA INPFLG
@@ -3914,9 +3916,9 @@ EVAL_FN:
 EVAL_FN_COLOR:
     PSHS B
     CMPB #(TK_LEFT-$80)*2
-    BLO EVAL_FN_PARENS              ; one numeric argument in parentheses
+    BLO EVAL_FN_PARENS              ; one argument in parentheses
     CMPB #(TK_INKEY-$80)*2
-    BHS EVAL_FN_CALL                ; INKEY$ and MEM: no argument
+    BHS EVAL_FN_CALL                ; from INKEY$ on: no argument, or the function reads its own
     BSR SYNLPR
     LDA ,S
     CMPA #(TK_POINT-$80)*2
@@ -3989,7 +3991,7 @@ RELOP_STRING:
     BEQ RELOP_LENGTH
     LDA #1
     BHS RELOP_LENGTH
-    LDB STRDES                      ; the right is longer: compare as far as the shorter
+    LDB STRDES                      ; the right is shorter: compare as far as it goes
     NEGA
 RELOP_LENGTH:
     STA FP0SGN                      ; the result if the shorter matches
@@ -4008,8 +4010,8 @@ RELOP_COMPARE:
     BHS RELOP_RESULT
     NEGB
 RELOP_RESULT:
-    ADDB #1                         ; 0 less, 1 equal, 2 greater
-    ROLB                            ; the matching relational bit: <, = or >
+    ADDB #1                         ; 0 the left greater, 1 equal, 2 the left less
+    ROLB                            ; the matching relational bit: >, = or <
     ANDB RELFLG
     BEQ RELOP_GIVE
     LDB #$FF
@@ -4033,7 +4035,7 @@ DIM:
 ;; Only the first two characters of a name count; $ makes it a string, and its second character then has bit 7
 ;; set. A simple variable takes seven bytes after the program: its name, then a number or a string's descriptor.
 ;;
-;; Out:  X, VARPTR = the variable's value, VALTYP = its type
+;; Out:  X, VARPTR = the variable's value, VALTYP = its type; for one read before it is set, X = <ZERO> and VARPTR stays
 ;; Errors: ?SN ERROR when no letter starts the name
 PTRGET:
     CLRB
@@ -4187,7 +4189,7 @@ ARRAY_SUBSCRIPT:
     PULS B,X,Y
     STX VARNAM
     LDU FPA0+2
-    PSHS Y,U                        ; the subscript under the count
+    PSHS Y,U                        ; the subscript, under VALTYP and DIMFLG
     INCB
     JSR GETCCH
     CMPA #','
@@ -4250,7 +4252,7 @@ ARRAY_SIZE:
     LEAX 2,X
     DEC TMPLOC
     BNE ARRAY_DIM
-    STX TEMPTR                      ; the first element
+    STX TEMPTR                      ; the first element, less 5
     ADDD TEMPTR
     LBLO OMERR
     TFR D,X
@@ -5255,8 +5257,8 @@ FPSUB:
 ;; Out:  FPA0 = the sum
 FADDX:
     JSR CONUPK
-;; The + operator: adds FPA1 to FPA0. The smaller is shifted right to line up with the larger, a negative one is
-;; added in two's complement, and the sum is normalized and rounded.
+;; The + operator: adds FPA1 to FPA0. The smaller is shifted right to line up with the larger, and added in
+;; two's complement when their signs differ, and the sum is normalized and rounded.
 ;;
 ;; In:   B = FPA0's exponent
 ;; Out:  FPA0 = the sum
@@ -5553,7 +5555,7 @@ MULDIV:
     TSTA
     BEQ MULDIV_ZERO
     ADDA FP0EXP
-    RORA                            ; the carry and bit 7: out of range when they differ
+    RORA                            ; the carry and bit 7: out of range when they are the same
     ROLA
     BVC MULDIV_ZERO
     ADDA #$80
@@ -5598,9 +5600,9 @@ DIV10:
     JSR MOVAF
     LDX #FTEN
     CLRB
-;; Divides the packed number at X by FPA1, as <FPDIV> does after unpacking it into FPA0.
+;; Divides FPA1 by the packed number at X, which it unpacks into FPA0, as <FPDIV> does.
 ;;
-;; In:   B = the result's sign, X = the dividend
+;; In:   B = the result's sign, X = the divisor
 DIVIDE:
     STB RESSGN
     JSR MOVFM
@@ -5848,7 +5850,7 @@ FCOMP_DIFFER:
     EORB FP0SGN                     ;   and the larger when negative
     BRA SIGN_B
 
-;; Truncates FPA0 to a 32-bit integer in its mantissa, two's complement when negative.
+;; Rounds FPA0 down to a 32-bit integer in its mantissa, two's complement when negative.
 ;;
 ;; Out:  FPA0..FPA0+3 = the integer
 QINT:
@@ -5981,7 +5983,7 @@ FIN_DIGIT:
     BSR FADDB
     BRA FIN_NEXT
 
-;; Adds B, 0-127, to FPA0.
+;; Adds B, a signed number, to FPA0.
 ;;
 ;; In:   B = the number
 FADDB:

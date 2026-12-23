@@ -194,8 +194,8 @@ VD8 = $D8
 ;; See: <PLAYCHR>, <USING>, <PNTBORDER>
 VD9 = $D9
 
-;; PRINT USING's field flags: bit 6 commas, bit 5 asterisks, bit 4 a dollar sign, bit 3 a sign before, bit 2 a
-;; sign after, bit 0 an exponent.
+;; PRINT USING's field flags: bit 6 commas, bit 5 asterisks, bit 4 a dollar sign, bit 3 a + for a positive
+;; number, bit 2 the sign after the digits, bit 0 an exponent.
 ;;
 ;; See: <USING>, <PUFOUT>, <PUFILL>
 VDA = $DA
@@ -215,13 +215,14 @@ TMPSTK = $DC
 ;; See: <PLAYCMD>, <PLAYTONE>
 OCTAVE = $DE
 
-;; PLAY's wave's high DAC level: $7E plus four times the volume, or $7C on a Dragon but the 32.
+;; PLAY's wave's high DAC level: $7E plus four times the volume. A Dragon but the 32 starts it at $B8.
 ;;
 ;; <XVEC18> sets the middle volume, and PLAY's V command a new one, with <VOLLOW> after it.
 ;; See: <VOLLOW>, <PLAYCMD>
 VOLHI = $DF
 
-;; PLAY's wave's low DAC level: $7E less four times the volume.
+;; PLAY's wave's low DAC level: $7E, or $7C on a Dragon but the 32, less four times the volume. Such a Dragon starts it
+;; at $44.
 ;;
 ;; See: <VOLHI>
 VOLLOW = $E0

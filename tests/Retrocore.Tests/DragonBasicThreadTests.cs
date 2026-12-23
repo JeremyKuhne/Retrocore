@@ -11,7 +11,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Dragons' BASIC, against the ROM dumps: its words are the ROM's tables, a typed program is stored as the
+///  The Dragons' BASIC, against its ROMs: its words are the ROM's tables, a typed program is stored as the
 ///  dialect stores it, and the BASIC thread stops at its statements, errors, STOP and END, in the ROM and in the 64K
 ///  mode's copy in RAM, with DragonDOS and without.
 /// </summary>

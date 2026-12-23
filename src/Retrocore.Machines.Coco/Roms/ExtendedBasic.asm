@@ -239,7 +239,7 @@ XCOMMAND_OTHER:
     CMPA #$FF                       ; a function token's first byte
     BEQ XCOMMAND_FF
     CMPA #TK_USING
-    BLS XCOMMAND_SN                 ; FN or USING
+    BLS XCOMMAND_SN                 ; TAB( to USING, which start no statement
     JMP [COMVEC+23]                 ; Disk BASIC's commands
 XCOMMAND_FF:
     JSR GETNCH
@@ -270,7 +270,7 @@ XFUNCTION_CALL:
     LDX #XFUNDSP
     JMP EVAL_FN_DISPATCH
 
-;; The commands' reserved words, in token order from <TK_DEL>.
+;; The rest of the commands' and operators' reserved words, in token order from <TK_DEL>.
 XCOMWRD:
     KEYWORD "DEL"
     KEYWORD "EDIT"
@@ -485,7 +485,7 @@ XCSAVE:
     BSR COMADR
     STX CASBUF+11                   ; the header's start address
     JSR GETCCH
-    BNE XVEC23_DONE                 ; more on the line: nothing done
+    BNE XVEC23_DONE                 ; more on the line: a mistake, as the RTS there goes to the start address
     LDA #2                          ; machine language
     LDX ZERO                        ; binary, without gaps
     JSR WRHDR
@@ -830,7 +830,7 @@ EDIT_SPACE:
     .byte $8C                       ; CMPX #: skips the LDB below, to move the count
 ;; Shows the rest of the line from the cursor, moving the cursor to its end.
 EDIT_REST:
-    LDB #249                        ; more than a line has
+    LDB #249                        ; as many as a line has
 EDIT_SHOW:
     LDA ,X
     BEQ EDIT_SHOW_DONE
@@ -1582,7 +1582,7 @@ RENUM_FIND:
 ;; The references are first packed in place as five bytes, 1 and then the number with its zero bytes flagged, so
 ;; they can be found and changed whatever their length; at the end they are turned back into text.
 ;;
-;; Errors: ?FC ERROR when step is 0, when new would come before a line that is not renumbered, or when a number
+;; Errors: ?FC ERROR when step is 0, when new is not past every line that is not renumbered, or when a number
 ;; would pass 63999
 RENUM:
     JSR CLRSTR
@@ -2729,7 +2729,8 @@ XVEC9:
 ;; asterisks, bit 4 a dollar sign, bit 3 a sign before, bit 2 a sign after, bit 0 an exponent; <VD9> and <VD8>
 ;; count the places left and right of the point.
 ;;
-;; Errors: ?FC ERROR for an empty format, one with no field and items left, or a field of more than 16 digits
+;; Errors: ?FC ERROR for an empty format, one with no field and items left, or a field of more than 16 places, the
+;; point included
 USING:
     LEAS 2,S                        ; never return to PRINT
     JSR FRMEVL_START
@@ -2741,7 +2742,7 @@ USING:
     BRA USING_FORMAT
 USING_AGAIN:
     LDA VD7
-    BEQ USING_FC                    ; the last item had no comma or semicolon
+    BEQ USING_FC                    ; the format has no field to print the items in
     LDX VD5
 USING_FORMAT:
     CLR VD7
@@ -2929,7 +2930,7 @@ PUFOUT:
     LDA VDA
     BITA #$08
     BEQ PUFOUT_SIGN
-    LDB #'+'                        ; the sign goes before
+    LDB #'+'                        ; a + for a positive number
 PUFOUT_SIGN:
     TST FP0SGN
     BPL PUFOUT_STORE
@@ -2963,7 +2964,7 @@ PUFOUT_FIXED:
     JSR PUSCALE
 PUFOUT_SCALED:
     LDA V47
-    LBMI PUFOUT_SMALL               ; a fraction
+    LBMI PUFOUT_SMALL               ; fewer than nine digits before the point
     NEGA
     ADDA VD9
     SUBA #9
@@ -3142,7 +3143,7 @@ PUFOUT_EXP_LEFT:
     ADDA VD9
     INCA
     ADDA STRBUF+3
-    STA V45                         ; the digits before the point
+    STA V45                         ; one more than the digits before the point
     CLR VD7                         ; no commas
     JSR PUDIGS
     PULS A
@@ -4412,10 +4413,10 @@ PUTTAB:
 
 GETPUT_PIXELS:
     ADDD #1
-    STD HOREND                      ; the pixels a row
+    STD HOREND                      ; the bits a row
     LDA VD8
     BNE GETPUT_FIRST
-    LDU VD1                         ; GET: clear the array first
+    LDU VD1                         ; GET: clear the array first, and by mistake the byte before it
 GETPUT_CLEAR:
     STA ,-U
     CMPU VCF
@@ -4649,7 +4650,7 @@ PNTMARK:
 ;; Fills right after filling left, and counts the whole row.
 ;;
 ;; In:   D = the pixels filled left
-;; Out:  X = the row's length, D = it plus one
+;; Out:  X = the row's length, D = the pixels filled right, plus one
 PNTWIDE:
     STD VCD
     LDY HOREND
@@ -4708,7 +4709,7 @@ PNTBORDER:
     PULS A,B,PC
 
 ;; Runs PLAY string: plays the notes and rests a string of commands spells out, through the DAC. The commands are
-;; O octave (1-5), V volume (1-31), L note length (1-255, a quarter note 4, with dots for half as long again),
+;; O octave (1-5), V volume (0-31), L note length (1-255, a quarter note 4, with dots for half as long again),
 ;; T tempo (1-255), P pause, N note number (1-12) or the letters A to G with # or + for sharp and - for flat,
 ;; and Xstring$; to play another string. A value may be +, -, > (doubled), < (halved) or =variable; instead of a
 ;; number. Each note plays until the IRQ handler's PLAY timer runs out (<PLAYIRQ>).
@@ -4993,7 +4994,7 @@ PLAYCHR_NEXT:
 ;;
 ;; In:   B = the value now
 ;; Out:  B = the new value
-;; Errors: ?FC ERROR for a value that would leave 1 to 255
+;; Errors: ?FC ERROR for a value past 255, or for - or < from 0
 PLAYVAL:
     BSR PLAYCHR
     CMPA #'+'
@@ -5063,7 +5064,7 @@ PLAYVAL_VAR:
     JSR BYTCHK
     PULS Y,U,PC
 
-;; Runs PLAY's and DRAW's Xstring$;: plays or draws another string, then comes back.
+;; Runs PLAY's Xstring$;: plays another string, then comes back.
 PLAYSUB:
     JSR PLAYVAR
     LDB #2
@@ -5118,7 +5119,7 @@ PLAYIRQ_DONE:
 NOTETAB:
     .byte 10, 12, 1, 3, 5, 6, 8
 
-;; The delays of a half cycle's quarters for octaves 1 and 2, twelve notes each from C.
+;; The delays of a cycle's quarters for octaves 1 and 2, twelve notes each from C.
 PLAYLOW:
     .dbyt $01A8, $0190, $017A, $0164, $0150, $013D, $012B, $011A, $010A, $00FB, $00ED, $00DF
     .dbyt $00D3, $00C7, $00BB, $00B1, $00A6, $009D, $0094, $008B, $0083, $007C, $0075, $006E

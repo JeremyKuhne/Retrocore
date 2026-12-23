@@ -44,7 +44,8 @@ SPANISH = 0
 .assert (RAM64K = 0) | (RAM64K = 1) & (DRAGON != 32), "RAM64K is 0 or 1, and the Dragon 32 has no 64K mode."
 .assert (SPANISH = 0) | (SPANISH = 1) & (DRAGON = 200), "SPANISH is 0 or 1, and the Spanish Dragon is a 200."
 
-;; The DAC's middle level as sound sends it: a Dragon 64 leaves bit 1, the printer's strobe, low.
+;; The DAC's middle level as sound sends it: a Dragon 64 leaves bit 1, the printer's strobe, low,
+;; but for the high level that PLAY's V command sets.
 .if DRAGON = 32
 DACMID = $7E
 .else
@@ -68,12 +69,13 @@ ROMBASE = $8000
 ;; so a machine with other hardware needs only other routines behind the same table. DragonDOS and Dragon 64
 ;; BASIC's 64K mode keep it.
 ;;
-;; <HWINIT_ENTRY> sets up the PIAs and the SAM, then returns through Y.
+;; <HWINIT_ENTRY> sets up the PIAs and the SAM, then returns through Y. In the 64K mode's ROM it is the cold start
+;; instead, and <SWINIT_ENTRY> the warm start.
 ;; See: <HWINIT>
 HWINIT_ENTRY:
 .if RAM64K
 .if SPANISH
-    JMP COLDSTE
+    JMP COLDSTE                     ; this ROM's start, once it has been copied to RAM
 .else
     JMP COLDST64                    ; this ROM's start, once it has been copied to RAM
 .endif
@@ -190,7 +192,7 @@ COMWRD:
     KEYWORD "EXEC"
     KEYWORD "SKIPF"
 
-;; The commands' reserved words, in token order from <TK_DEL>.
+;; The rest of the commands' and operators' reserved words, in token order from <TK_DEL>.
 XCOMWRD:
     KEYWORD "DEL"
     KEYWORD "EDIT"
@@ -776,7 +778,7 @@ GONE_OTHER:
     CMPA #$FF                       ; a function token's first byte
     BEQ GONE_FUNCTION
     CMPA #TK_USING
-    BLS SNERR1                 ; FN or USING
+    BLS SNERR1                 ; TAB( to USING, which start no statement
     JMP [COMVEC+13]                 ; a cartridge's commands
 GONE_FUNCTION:
     JSR GETNCH
@@ -863,8 +865,8 @@ CONT:
 CONT_DONE:
     RTS
 
-;; Runs CLEAR size,top: sets aside size bytes of string space below top, the highest address BASIC may use, and
-;; clears the variables.
+;; Runs CLEAR size,top: sets aside size bytes of string space just below top, the first address BASIC then leaves
+;; alone, and clears the variables.
 ;;
 ;; Errors: ?OM ERROR when there is not room
 CLEAR:
@@ -1237,9 +1239,10 @@ READ:
     LDX DATPTR
     .byte $86                       ; LDA #: skips the CLRA below, so A is not zero
 
-;; Reads values for INPUT, from X, or for READ, into each variable listed.
+;; Reads values for INPUT, from X, or for READ, into each variable listed. INPUT comes here, and READ past the CLRA,
+;; with A not zero.
 ;;
-;; In:   A = 0 for INPUT, else READ, X = where the values start
+;; In:   X = where the values start
 INPRD:
     CLRA
     STA INPFLG
@@ -1671,9 +1674,9 @@ EVAL_FN:
 EVAL_FN_COLOR:
     PSHS B
     CMPB #(TK_LEFT-$80)*2
-    BLO EVAL_FN_PARENS              ; one numeric argument in parentheses
+    BLO EVAL_FN_PARENS              ; one argument in parentheses
     CMPB #(TK_INKEY-$80)*2
-    BHS EVAL_FN_CALL                ; INKEY$ and MEM: no argument
+    BHS EVAL_FN_CALL                ; from INKEY$ on: no argument, or the function reads its own
     BSR SYNLPR
     LDA ,S
     CMPA #(TK_POINT-$80)*2
@@ -1747,7 +1750,7 @@ RELOP_STRING:
     BEQ RELOP_LENGTH
     LDA #1
     BHS RELOP_LENGTH
-    LDB STRDES                      ; the right is longer: compare as far as the shorter
+    LDB STRDES                      ; the right is shorter: compare as far as it goes
     NEGA
 RELOP_LENGTH:
     STA FP0SGN                      ; the result if the shorter matches
@@ -1766,8 +1769,8 @@ RELOP_COMPARE:
     BHS RELOP_RESULT
     NEGB
 RELOP_RESULT:
-    ADDB #1                         ; 0 less, 1 equal, 2 greater
-    ROLB                            ; the matching relational bit: <, = or >
+    ADDB #1                         ; 0 the left greater, 1 equal, 2 the left less
+    ROLB                            ; the matching relational bit: >, = or <
     ANDB RELFLG
     BEQ RELOP_GIVE
     LDB #$FF
@@ -1791,7 +1794,7 @@ DIM:
 ;; Only the first two characters of a name count; $ makes it a string, and its second character then has bit 7
 ;; set. A simple variable takes seven bytes after the program: its name, then a number or a string's descriptor.
 ;;
-;; Out:  X, VARPTR = the variable's value, VALTYP = its type
+;; Out:  X, VARPTR = the variable's value, VALTYP = its type; for one read before it is set, X = <ZERO> and VARPTR stays
 ;; Errors: ?SN ERROR when no letter starts the name
 PTRGET:
     CLRB
@@ -1944,7 +1947,7 @@ ARRAY_SUBSCRIPT:
     PULS B,X,Y
     STX VARNAM
     LDU FPA0+2
-    PSHS Y,U                        ; the subscript under the count
+    PSHS Y,U                        ; the subscript, under VALTYP and DIMFLG
     INCB
     JSR GETCCH
     CMPA #','
@@ -2004,7 +2007,7 @@ ARRAY_SIZE:
     LEAX 2,X
     DEC TMPLOC
     BNE ARRAY_DIM
-    STX TEMPTR                      ; the first element
+    STX TEMPTR                      ; the first element, less 5
     ADDD TEMPTR
     LBLO OMERR
     TFR D,X
@@ -2859,8 +2862,8 @@ CRUNCH_SKIP:
     BRA CRUNCH_TRY
 
 ;; Runs PRINT: shows each item listed, numbers and strings; a comma moves to the next print zone, a semicolon
-;; joins items, and TAB( moves to a column. A list that does not end with either ends the line. PRINT @ starts at
-;; a screen position, and PRINT # writes to a device.
+;; joins items, and TAB( moves to a column. A list that does not end with one of them ends the line.
+;; PRINT @ starts at a screen position, and PRINT # writes to a device.
 PRINT:
     BEQ PRNTCR
     BSR PRINT_AT
@@ -3020,8 +3023,8 @@ FPSUB:
 ;; Out:  FPA0 = the sum
 FADDX:
     JSR CONUPK
-;; The + operator: adds FPA1 to FPA0. The smaller is shifted right to line up with the larger, a negative one is
-;; added in two's complement, and the sum is normalized and rounded.
+;; The + operator: adds FPA1 to FPA0. The smaller is shifted right to line up with the larger, and added in
+;; two's complement when their signs differ, and the sum is normalized and rounded.
 ;;
 ;; In:   B = FPA0's exponent
 ;; Out:  FPA0 = the sum
@@ -3362,7 +3365,7 @@ MULDIV:
     TSTA
     BEQ MULDIV_ZERO
     ADDA FP0EXP
-    RORA                            ; the carry and bit 7: out of range when they differ
+    RORA                            ; the carry and bit 7: out of range when they are the same
     ROLA
     BVC MULDIV_ZERO
     ADDA #$80
@@ -3408,9 +3411,9 @@ DIV10:
     JSR MOVAF
     LDX #FTEN
     CLRB
-;; Divides the packed number at X by FPA1, as <FPDIV> does after unpacking it into FPA0.
+;; Divides FPA1 by the packed number at X, which it unpacks into FPA0, as <FPDIV> does.
 ;;
-;; In:   B = the result's sign, X = the dividend
+;; In:   B = the result's sign, X = the divisor
 DIVIDE:
     STB RESSGN
     JSR MOVFM
@@ -3663,7 +3666,7 @@ FCOMP_DIFFER:
     EORB FP0SGN                     ;   and the larger when negative
     BRA SIGN_B
 
-;; Truncates FPA0 to a 32-bit integer in its mantissa, two's complement when negative.
+;; Rounds FPA0 down to a 32-bit integer in its mantissa, two's complement when negative.
 ;;
 ;; Out:  FPA0..FPA0+3 = the integer
 QINT:
@@ -3796,7 +3799,7 @@ FIN_DIGIT:
     BSR FADDB
     BRA FIN_NEXT
 
-;; Adds B, 0-127, to FPA0.
+;; Adds B, a signed number, to FPA0.
 ;;
 ;; In:   B = the number
 FADDB:
@@ -4362,7 +4365,7 @@ CSAVEM:
     BSR COMADR
     STX CASBUF+11                   ; the header's start address
     JSR GETCCH
-    BNE XVEC18_DONE                 ; more on the line: nothing done
+    BNE XVEC18_DONE                 ; more on the line: a mistake, as the RTS there goes to the start address
     LDA #2                          ; machine language
     LDX ZERO                        ; binary, without gaps
     JSR WRHDR
@@ -4492,7 +4495,7 @@ EDIT_SPACE:
 
 ;; Shows the rest of the line from the cursor, moving the cursor to its end.
 EDIT_REST:
-    LDB #249                        ; more than a line has
+    LDB #249                        ; as many as a line has
 EDIT_SHOW:
     LDA ,X
     BEQ EDIT_SHOW_DONE
@@ -4634,8 +4637,8 @@ EDIT_FIND_CHECK:
 EDIT_FIND_DONE:
     PULS Y,PC                       ; drop the two bytes and return
 
-;; Waits for a key for EDIT, ignoring keys above $7E and control keys other than ENTER, ESC and backspace.
-;; SHIFT-up arrow is ESC.
+;; Waits for a key for EDIT, ignoring keys above $7E and, but on the 200-E with its accented vowels, control keys other
+;; than ENTER, ESC and backspace. SHIFT-up arrow is ESC.
 ;;
 ;; Out:  A = the key, carry = set for a character to store
 EDTKEY:
@@ -5038,6 +5041,9 @@ DEFUSR:
 
 ;; Reads the digit after USR, 0 if there is none, and finds its address in the USR table at <USRADR>.
 ;;
+;; The Dragon 32 reads the next character first, which is right for DEF USR, but a call is already at its digit and
+;; loses it, a mistake: USR1(x) calls USR0, and a program has to write USR01(x).
+;;
 ;; Out:  X = the address's place
 USRSLOT:
     CLRB
@@ -5228,7 +5234,7 @@ RENUM_FIND:
 ;; The references are first packed in place as five bytes, 1 and then the number with its zero bytes flagged, so
 ;; they can be found and changed whatever their length; at the end they are turned back into text.
 ;;
-;; Errors: ?FC ERROR when step is 0, when new would come before a line that is not renumbered, or when a number
+;; Errors: ?FC ERROR when step is 0, when new is not past every line that is not renumbered, or when a number
 ;; would pass 63999
 RENUM:
     JSR CLRHOOK
@@ -5532,7 +5538,7 @@ MEM64:
 GIVADR:
     CLR VALTYP
     STD FPA0+2
-    LDB #$90                        ; the binary point after 16 bits
+    LDB #$90                        ; no effect: GIVINT sets its own exponent
     JMP GIVINT
 .endif
 .if SPANISH
@@ -5560,7 +5566,7 @@ SIGNON:
     .res ROMBASE+$2000-*, 0         ; unused
 
 ;; The ROM calls, at the Color Computer's addresses: each holds the address of a routine, so a program calls one
-;; with `JSR [POLCAT]`, and its machine code can run on both computers.
+;; with `JSR [POLCAT]`, and its machine code can run on both computers. The 64K mode has them at $E000 instead.
 ;;
 ;; See: <KEYIN_ENTRY>, <PUTCHR>, <CASON_ENTRY>, <GETBLK>, <SNDBLK>, <GETJOY_ENTRY>, <WRLDR_ENTRY>
 POLCAT:
@@ -5857,7 +5863,7 @@ DLCHECK:
 ;; Reads a byte, adding it to the checksum.
 ;;
 ;; The code takes a clear zero flag as a timeout, but <SERIN> has none, and leaves the flags as they were on entry. So
-;; <DLREAD>, which comes here with the flag clear, always finds one.
+;; <DLREAD>, which reads a block's bytes with the flag clear, always finds one.
 ;;
 ;; Out:  A = the byte, zero = as it was on entry
 DLRECV:
@@ -5996,10 +6002,11 @@ USING_LITERAL:
 ;; - ^^^^ after the digits for an exponent.
 ;;
 ;; A number too wide for its field is printed with % before it. <VDA> holds the field's flags: bit 6 commas, bit 5
-;; asterisks, bit 4 a dollar sign, bit 3 a sign before, bit 2 a sign after, bit 0 an exponent; <VD9> and <VD8>
-;; count the places left and right of the point.
+;; asterisks, bit 4 a dollar sign, bit 3 a + for a positive number, bit 2 the sign after the digits, bit 0 an
+;; exponent. <VD9> counts the places before the point, and <VD8> the point and those after it.
 ;;
-;; Errors: ?FC ERROR for an empty format, one with no field and items left, or a field of more than 16 digits
+;; Errors: ?FC ERROR for an empty format, one with no field and items left, or a field of more than 16 places, the
+;; point included
 USING:
     JSR FRMEVL_START
     JSR CKSTR
@@ -6010,7 +6017,7 @@ USING:
     BRA USING_FORMAT
 USING_AGAIN:
     LDA VD7
-    BEQ USING_FC                    ; the last item had no comma or semicolon
+    BEQ USING_FC                    ; the format has no field to print the items in
     LDX VD5
 USING_FORMAT:
     CLR VD7
@@ -6199,7 +6206,7 @@ PUFOUT:
     LDA VDA
     BITA #$08
     BEQ PUFOUT_SIGN
-    LDB #'+'                        ; the sign goes before
+    LDB #'+'                        ; a + for a positive number
 PUFOUT_SIGN:
     TST FP0SGN
     BPL PUFOUT_STORE
@@ -6233,7 +6240,7 @@ PUFOUT_FIXED:
     JSR PUSCALE
 PUFOUT_SCALED:
     LDA V47
-    LBMI PUFOUT_SMALL               ; a fraction
+    LBMI PUFOUT_SMALL               ; fewer than nine digits before the point
     NEGA
     ADDA VD9
     SUBA #9
@@ -6412,7 +6419,7 @@ PUFOUT_EXP_LEFT:
     ADDA VD9
     INCA
     ADDA STRBUF+3
-    STA V45                         ; the digits before the point
+    STA V45                         ; one more than the digits before the point
     CLR VD7                         ; no commas
     JSR PUDIGS
     PULS A
@@ -7473,7 +7480,7 @@ DIFFX:
 
 ;; Runs PCOPY page TO page: copies one 1.5K graphics page onto another.
 ;;
-;; Errors: ?FC ERROR for page 0
+;; Errors: as <PAGEADR>'s
 PCOPY:
     BSR PAGEADR
     PSHS A,B
@@ -7492,8 +7499,11 @@ PCOPY_WORD:
 
 ;; Reads a graphics page's number and finds its address.
 ;;
+;; The Dragon 32 compares the page's number with the high byte of the program's address, a mistake for the page's
+;; address, so it lets through pages that are in the program.
+;;
 ;; Out:  D = the page's address
-;; Errors: ?FC ERROR for page 0
+;; Errors: ?FC ERROR for page 0, or for a page that starts in the program
 PAGEADR:
     JSR GETBYT
     TSTB
@@ -7507,7 +7517,7 @@ PAGEADR:
     MUL
     ADDB GRPRAM
 .if DRAGON != 32
-    CMPB TXTTAB                     ; the page starts below the program
+    CMPB TXTTAB                     ; does the page start below the program?
     BHS PAGEADR_FC
 .endif
     EXG A,B
@@ -7678,10 +7688,10 @@ PUTTAB:
 
 GETPUT_PIXELS:
     ADDD #1
-    STD HOREND                      ; the pixels a row
+    STD HOREND                      ; the bits a row
     LDA VD8
     BNE GETPUT_FIRST
-    LDU VD1                         ; GET: clear the array first
+    LDU VD1                         ; GET: clear the array first, and by mistake the byte before it
 GETPUT_CLEAR:
     STA ,-U
     CMPU VCF
@@ -7917,7 +7927,7 @@ PNTMARK:
 ;; Fills right after filling left, and counts the whole row.
 ;;
 ;; In:   D = the pixels filled left
-;; Out:  X = the row's length, D = it plus one
+;; Out:  X = the row's length, D = the pixels filled right, plus one
 PNTWIDE:
     STD VCD
     LDY HOREND
@@ -7977,7 +7987,7 @@ PNTBORDER:
     PULS A,B,PC
 
 ;; Runs PLAY string: plays the notes and rests a string of commands spells out, through the DAC. The commands are
-;; O octave (1-5), V volume (1-31), L note length (1-255, a quarter note 4, with dots for half as long again),
+;; O octave (1-5), V volume (0-31), L note length (1-255, a quarter note 4, with dots for half as long again),
 ;; T tempo (1-255), P pause, N note number (1-12) or the letters A to G with # or + for sharp and - for flat,
 ;; and Xstring$; to play another string. A value may be +, -, > (doubled), < (halved) or =variable; instead of a
 ;; number. Each note plays until the IRQ handler's PLAY timer runs out (<PLAYIRQ>).
@@ -8262,7 +8272,7 @@ PLAYCHR_NEXT:
 ;;
 ;; In:   B = the value now
 ;; Out:  B = the new value
-;; Errors: ?FC ERROR for a value that would leave 1 to 255
+;; Errors: ?FC ERROR for a value past 255, or for - or < from 0
 PLAYVAL:
     BSR PLAYCHR
     CMPA #'+'
@@ -8332,7 +8342,7 @@ PLAYVAL_VAR:
     JSR BYTCHK
     PULS Y,U,PC
 
-;; Runs PLAY's and DRAW's Xstring$;: plays or draws another string, then comes back.
+;; Runs PLAY's Xstring$;: plays another string, then comes back.
 PLAYSUB:
     JSR PLAYVAR
     LDB #2
@@ -8387,7 +8397,7 @@ PLAYIRQ_DONE:
 NOTETAB:
     .byte 10, 12, 1, 3, 5, 6, 8
 
-;; The delays of a half cycle's quarters for octaves 1 and 2, twelve notes each from C.
+;; The delays of a cycle's quarters for octaves 1 and 2, twelve notes each from C.
 PLAYLOW:
     .dbyt $01A8, $0190, $017A, $0164, $0150, $013D, $012B, $011A, $010A, $00FB, $00ED, $00DF
     .dbyt $00D3, $00C7, $00BB, $00B1, $00A6, $009D, $0094, $008B, $0083, $007C, $0075, $006E
@@ -8994,7 +9004,7 @@ COLDST:
     STA ,X+
     DECB
     BNE @hooks
-    STA LINHDR-1                    ; RTS, an end for the line before the input buffer
+    STA LINHDR-1                    ; and one before <LINHDR>, which nothing uses
     JSR ERASEP
     JSR XVEC18                      ; PLAY's and DRAW's defaults
     LDX #USR0
@@ -9599,7 +9609,7 @@ CLOAD:
     CLR FILSTA
     CMPA #'M'
     LBEQ CLOADM
-    LEAS 2,S                        ; not back to the interpreter: the load ends at OKPRMT
+    LEAS 2,S                        ; not back to the interpreter: the load ends at the prompt
     JSR NAMEND
     JSR FINDFL                       ; find the file's header
     TST CASBUF+10
@@ -9683,7 +9693,7 @@ EXEC:
 EXEC_GO:
     JMP [EXECJP]
 
-;; Checks for BREAK, except while reading the cassette.
+;; Checks for BREAK, except when <DEVNUM> has the cassette.
 ;;
 ;; Calls: RVEC11
 CHKBRK:
@@ -9945,7 +9955,7 @@ WRHDR:
 ;; In direct mode the screen shows S while searching and each file's name as it passes, then F when the file
 ;; is found.
 ;;
-;; Out:  zero = set when found, else <CSRERR> holds the error
+;; Out:  zero = set when found, else <CSRERR> holds the error, or on a Dragon 32 zero for a block that is not a header
 SEARCH:
     LDX #CASBUF
     STX CBUFAD
@@ -9999,7 +10009,7 @@ SEARCH_DONE:
 
 ;; Reads past the rest of a cassette file, its blocks with or without gaps, to its end.
 ;;
-;; Out:  zero = set at the end of the file, else <CSRERR> holds the error
+;; Out:  zero = set at the end of the file, else <CSRERR> is nonzero
 SKIPFL:
     TST CASBUF+10
     BNE SKIPFL_GAPS
@@ -10159,7 +10169,7 @@ SNDBYT:
 ;; Runs SET(x,y,c): lights a graphics block on the text screen, in color c (1-8), or with c = 0 in the color the
 ;; character cell already has.
 ;;
-;; Errors: ?FC ERROR for a color past 8 (?SN ERROR on the 200-E: see <GETB1>)
+;; Errors: ?FC ERROR for a color past 8 (on the 200-E none: see <GETB1>)
 .if SPANISH & RAM64K
 SET:
     BSR GRPAREN
@@ -10184,10 +10194,10 @@ SET:
     BRA SET_COLOR
 SET_KEEP:
     LDB ,X
-    BPL SET_BLACK                   ; not graphics: black
+    BPL SET_GREEN                   ; not graphics: green, color 1
     ANDB #$70                       ; the cell's color
     .byte $21                       ; BRN: skips the CLRB below
-SET_BLACK:
+SET_GREEN:
     CLRB
 SET_COLOR:
     PSHS B
@@ -10226,7 +10236,7 @@ GRPAREN:
 ;; Reads x,y and finds the graphics block on the text screen: 64 by 32 blocks, four to a character cell.
 ;;
 ;; Out:  X = the cell, GRBLOK = the block's bit in it: 8 top left, 4 top right, 2 bottom left, 1 bottom right
-;; Errors: ?FC ERROR for x past 63 or y past 31 (?SN ERROR on the 200-E: see <GETB1>)
+;; Errors: ?FC ERROR for x past 63 or y past 31 (on the 200-E none: see <GETB1>)
 GRCELL:
     JSR GETBYT
     CMPB #63
@@ -10348,7 +10358,7 @@ FCERR1:
     JMP GETBYT
 .endif
 
-;; Runs SOUND tone,duration: plays a square wave through the DAC, its pitch rising with the tone, for the duration
+;; Runs SOUND tone,duration: plays a stepped wave through the DAC, its pitch rising with the tone, for the duration
 ;; in fours of the video's fields. A zero is allowed for either.
 SOUND:
     BSR GETB1
@@ -10375,7 +10385,7 @@ GETB1:
 FCERR1:
     JMP FCERR
 
-;; Runs SOUND tone,duration: plays a square wave through the DAC, its pitch rising with the tone (1-255), for
+;; Runs SOUND tone,duration: plays a stepped wave through the DAC, its pitch rising with the tone (1-255), for
 ;; the duration in fours of the video's fields, which the field sync interrupt counts down.
 SOUND:
     BSR GETB1
@@ -10425,7 +10435,7 @@ SNDON_DONE:
 ;; Sends the DAC's middle value, then waits, as <SNDOUT> does.
 SNDHI:
     LDA #DACMID
-;; Sends a value to the DAC, then waits the tone's half cycle.
+;; Sends a value to the DAC, then waits a quarter of the tone's cycle.
 ;;
 ;; In:   A = the value
 SNDOUT:
@@ -10724,7 +10734,7 @@ KEYIN:
     TSTA
     PULS B,X,PC
 .else
-    JMP KEYRPT                      ; a key held down repeats
+    JMP KEYRPT                      ; repeats a key held down, in the 64K mode and on the 200-E
 .endif
 KEYIN_SCAN:
     LEAS -2,S                       ; 0,S the column, 1,S its rows
@@ -11136,7 +11146,8 @@ RDBYTE_BIT:
 ;; Times the cassette input until it goes low, then compares the time with the 1200 and 2400 Hz limits.
 ;;
 ;; The flags are left from comparing the time with <CMP1>: a branch on higher finds a time too long for 2400 Hz,
-;; and one on lower a time short enough for it. A time too long even for 1200 Hz also clears <CPULWD>.
+;; and one on lower a time short enough for it. A time too long even for 1200 Hz clears <CPULWD>,
+;; which leaves the flags for neither.
 ;;
 ;; Out:  B = the time, carry = set when short enough for 2400 Hz
 PERLO:
@@ -11174,7 +11185,7 @@ MOTORSTOP:
     ANDCC #$AF
     RTS
 
-;; Starts the cassette motor and finds a leader: 96 cycles in a row alternating between 1200 and 2400 Hz, as a
+;; Starts the cassette motor and finds a leader: 96 pairs of cycles in a row, one of 1200 Hz and one of 2400, as a
 ;; leader's $55 bytes make. The transition they were timed from, high to low or low to high, goes in <CBTPHA>
 ;; for <RDCYC>.
 CASON:
@@ -11189,7 +11200,7 @@ CASON_FALL:
 CASON_RISE_SHORT:
     BSR PERHI
     BLO CASON_FALL_SHORT            ; two 2400 Hz half cycles together
-    INC CPULWD                      ; one more cycle found that starts on a falling edge
+    INC CPULWD                      ; one more pair found of cycles that start on a falling edge
     LDA CPULWD
     CMPA #96
     BRA CASON_COUNT
@@ -11199,7 +11210,7 @@ CASON_FALL_LONG:
 CASON_FALL_SHORT:
     BSR PERLO
     BLO CASON_RISE_SHORT
-    DEC CPULWD                      ; one more cycle found that starts on a rising edge
+    DEC CPULWD                      ; one more pair found of cycles that start on a rising edge
     LDA CPULWD
     ADDA #96
 CASON_COUNT:

@@ -274,7 +274,7 @@ MOTCNT = $0605
 ;; 2 for the disk's second side, which goes in a controller's command, else 0.
 SIDSEL = $0606
 
-;; What was last written to <DSKREG>.
+;; What <DSKREG> is to have, but for write precompensation, which <PRECMP> adds without keeping it here.
 DRGRAM = $0607
 
 ;; Nonzero when what is written is read back to check it, which VERIFY ON sets.
@@ -296,8 +296,8 @@ AUTNUM = $060D
 ;; AUTO's increment.
 AUTINC = $060F
 
-;; Nonzero when LOAD goes on to run what it loads; also where in <LINBUF> FREAD's item starts, as a count of the bytes
-;; from there.
+;; Nonzero when LOAD goes on to run what it loads; also the count of the bytes in <LINBUF> from where FREAD's item
+;; starts.
 ;; See: <LOADFL>, <REDITM>
 RUNFLG = $0611
 
@@ -355,7 +355,8 @@ IOCNT = $0661
 ;; Where in a sector <RDWFIL> starts.
 IOPOS = $0663
 
-;; The position FREAD, FLREAD or FWRITE starts at, three bytes: the FROM option's, or the file's end.
+;; The position FROM gives, or without it the file's end, three bytes: where FWRITE writes, and with FROM where FREAD
+;; and FLREAD start.
 RECPOS = $0664
 
 ;; The descriptor of <RDWFIL>'s buffer.
@@ -482,7 +483,7 @@ DOS_FUNS = 7                        ;; DragonDOS's functions
 DERR_NR = 128                       ;; not ready
 DERR_SK = 130                       ;; the head did not reach the track
 DERR_WP = 132                       ;; the disk is write protected
-DERR_RT = 134                       ;; the record type is wrong, or a write failed
+DERR_RT = 134                       ;; the record type is wrong; a write fault, the same bit, is not looked at
 DERR_RF = 136                       ;; the sector was not found
 DERR_CC = 138                       ;; the sector's check characters are wrong
 DERR_LD = 140                       ;; a byte came or was wanted before BASIC was ready
@@ -498,4 +499,4 @@ DERR_FE = 158                       ;; the file exists
 DERR_NE = 160                       ;; the file does not exist
 DERR_TF = 162                       ;; too many files are open
 DERR_PR = 164                       ;; a parameter is wrong
-DERR_UK = 166                       ;; ?? ERROR, for a status with no error bit
+DERR_UK = 166                       ;; ?? ERROR, when a checked write finds the drive not ready

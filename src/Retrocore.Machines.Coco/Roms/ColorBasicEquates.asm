@@ -12,10 +12,11 @@
 
 ;; PIA 0: the keyboard, the joystick comparator and the video's sync interrupts.
 ;;
-;; Port A, at <PIA0>, reads the keyboard's rows in bits 0-6 and the joystick comparator in bit 7; port B, at
-;; <PIA0>+2, strobes the keyboard's columns. CA1 takes the VDG's HS and CB1 its FS, the 60 Hz field sync that
-;; <BIRQSV> counts; both interrupt outputs drive IRQ. CA2 and CB2 select the analog multiplexer's input
-;; (<SELMUX>). <INITHW> sets it up; <KEYIN> and <KEYRD> scan the keyboard and <GETJOY> reads the joysticks.
+;; Port A, at <PIA0>, reads the keyboard's rows in bits 0-6 and the joystick comparator in bit 7; port B, at <PIA0>+2,
+;; strobes the keyboard's columns. CA1 takes the VDG's HS and CB1 its FS, the field sync that <BIRQSV> counts, 60 Hz or
+;; on most Dragons 50; both interrupt outputs drive IRQ. CA2 and CB2 select the analog multiplexer's input (<SELMUX>).
+;; <INITHW> sets it up; <KEYIN> and <KEYRD> scan the keyboard and <GETJOY> reads the joysticks. A Dragon's port B also
+;; has the printer's data.
 ;; See: <PIA1>, <KEYIN>, <GETJOY>, <SELMUX>, <BIRQSV>
 PIA0 = $FF00
 
@@ -25,7 +26,8 @@ PIA0 = $FF00
 ;; 0. Port B, at <PIA1>+2, reads serial input and the printer's busy line in bit 0 and the RAM size jumper in bit
 ;; 2, drives single-bit sound in bit 1, and sets the VDG's mode in bits 3-7. CA2 runs the cassette motor
 ;; (<MOTORON>), CB2 enables sound (<SNDON>), and CB1 takes the cartridge's CART line, whose FIRQ starts a ROM pack
-;; (<FIRQSV>).
+;; (<FIRQSV>). On a Dragon port A's bit 1 strobes the printer, port B's bit 0 is only its busy line, and port B's bit 2
+;; chooses the ROM on all but the 32.
 ;; See: <DA>, <PIA0>, <SNDBYT>, <PRINTR>, <CASIN>, <FIRQSV>
 PIA1 = $FF20
 
@@ -228,8 +230,8 @@ FRESPC = $25
 
 ;; The top of string space: the highest address BASIC uses.
 ;;
-;; <COLDST> sets it to the top of RAM, and CLEAR (<CLEAR>) to the address the program gives. Strings grow down from
-;; it.
+;; <COLDST> sets it to the top of RAM, and CLEAR (<CLEAR>) to one less than the address the program gives.
+;; Strings grow down from it.
 ;; See: <FRETOP>, <STRTAB>, <TOPRAM>
 MEMSIZ = $27
 
@@ -627,7 +629,7 @@ CURPOS = $88
 ;; See: <PTRGET>
 ZERO = $8A
 
-;; SOUND's tone, 1-255: the half cycle's delay counts up from it.
+;; SOUND's tone, 1-255: the delay of each quarter of its cycle counts up from it.
 ;;
 ;; See: <SOUND>, <SNDOUT>
 SNDTON = $8C
@@ -696,7 +698,8 @@ LPTWID = $9B
 ;; See: <PRINTR>, <SETPRM>
 LPTPOS = $9C
 
-;; The address EXEC runs without an argument: CLOADM's start, or at first ?FC ERROR or a Dragon 64's 64K mode.
+;; The address EXEC runs without an argument: CLOADM's start, or at first ?FC ERROR or, on a Dragon 64 or 200, the 64K
+;; mode.
 ;;
 ;; See: <EXEC>, <CLOADM>
 EXECJP = $9D

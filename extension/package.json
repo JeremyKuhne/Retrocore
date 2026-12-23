@@ -2978,7 +2978,7 @@
                   "superdos"
                 ],
                 "enumDescriptions": [
-                  "Dragon Data's controller with a WD2797 and DragonDOS 1.0, MAME's ddos10.rom.",
+                  "Dragon Data's controller with a WD2797 and DragonDOS 1.0, MAME's ddos10.rom or the SDK's build of it.",
                   "The Color Computer's controller with SuperDOS E7T, MAME's sdtandy.rom."
                 ],
                 "description": "Dragon: the disk controller and its DOS, which also puts the controller in the cartridge port. The Tano Dragon 64 has superdos when left out, and the others dragondos."

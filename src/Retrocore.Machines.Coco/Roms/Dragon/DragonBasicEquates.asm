@@ -318,4 +318,4 @@ ERR_FM = 44                         ;; FM: bad file mode
 ERR_NO = 46                         ;; NO: file not open
 ERR_IE = 48                         ;; IE: input past the end of a file
 ERR_DS = 50                         ;; DS: direct statement in a file
-ERR_NE = 52                         ;; NE: file not found, which DLOAD and a cartridge raise
+ERR_NE = 52                         ;; NE: file not found, which DLOAD raises

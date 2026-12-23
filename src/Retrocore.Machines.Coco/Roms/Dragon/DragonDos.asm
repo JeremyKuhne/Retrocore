@@ -167,7 +167,7 @@ DKINIT_WAIT_MORE:
 DOSRST:
     LDA #FDC_STOP
     STA FDCREG
-    LDX #DRVVAL                     ; drives 1 to 4 are at +1 to +4, so drive 4's stays
+    LDX #DRVVAL                     ; a mistake for +1: drive 4's stays, and USR9's address loses its low byte
     CLR ,X
     CLR 1,X
     CLR 2,X
@@ -418,8 +418,8 @@ DSKCON_DONE:
 DSKCON_RETURN:
     RTS
 
-;; Turns <DCSTA> into an error's code: the highest of the controller's error bits that <STAMSK> left picks one from
-;; ?WP ERROR to ?LD ERROR.
+;; Turns <DCSTA> into an error's code: the highest of the controller's bits that <STAMSK> left picks one, from ?WP ERROR
+;; for bit 6 to ?LD ERROR for bit 2. Bit 7, not ready, which only the mask of a checked write leaves, gives ?? ERROR.
 ;;
 ;; Out:  B = the code, carry set
 DSKERR:
@@ -448,7 +448,7 @@ DSKERR_TRACK:
 DSKERR_STATUS:
     TFR B,A
     LDB #DERR_SK
-    ROLA                            ; bit 7, not ready, never counts
+    ROLA                            ; past bit 7, clear here
 DSKERR_BIT:
     ADDB #$02
     ROLA
@@ -674,7 +674,8 @@ PRECMP_SET:
 ;;
 ;; A disk with one side and 80 tracks gets a map with only its first 40 tracks free, as <MAKMAP> goes by the sides.
 ;;
-;; Errors: ?PR ERROR for sides but 1 or 2 or tracks but 40 or 80, ?DN ERROR for a drive but 1 to 4
+;; Errors: ?FC ERROR for zero sides or tracks, ?PR ERROR for others but 1 or 2 sides or 40 or 80 tracks, ?DN ERROR for a
+;; drive but 1 to 4
 DSKINI:
     BEQ DSKINI_DEFAULT
     JSR GETDRV
@@ -907,13 +908,15 @@ GETOPT:
     JSR SYNCOM
     JMP GETNZB
 
-;; Runs BACKUP [drive][ TO drive][,sides][,tracks]: copies a disk sector by sector, with as much memory as is free
+;; Runs BACKUP [drive[ TO drive[,sides[,tracks]]]]: copies a disk sector by sector, with as much memory as is free
 ;; at a time, asking for the disks in turn when both are in one drive.
 ;;
 ;; U points at 16 bytes on the stack: for each disk its drive, track, sector, message and buffer, laid out from
 ;; <BAKDRV>, then the sectors on a track and the pages of buffer.
 ;;
-;; Errors: ?OM ERROR with less than a page free, ?SN ERROR for sides but 1 or 2 or tracks but 40 or 80
+;; Errors: ?OM ERROR with less than a page free, ?FC ERROR for zero sides or tracks, ?SN ERROR for others but 1 or 2
+;;       sides
+;; or 40 or 80 tracks
 BACKUP:
     LEAS -16,S
     TFR S,U
@@ -1239,8 +1242,8 @@ DOSIRQ_BASIC:
 DOSIRQ_ERROR:
     JMP DOSERR
 
-;; Checks that a page of memory is free below the stack, and raises ?OM ERROR when it is not. Nothing calls it:
-;; <COPY> has the same check of its own.
+;; Checks that a page of memory is free besides 256 bytes for the stack, and raises ?OM ERROR when it is not. Nothing
+;; calls it: <COPY> has the same check of its own.
 CHKROM:
     TFR S,D
     SUBD #$0100
@@ -1604,7 +1607,7 @@ OPNFIL_FOUND:
     STA FCBSIZ+2,X
     BRA OPNFIL_DONE
 
-;; Reads from a file, and moves its read position past what was read. See: <RDWFIL>
+;; Reads from a file, and adds the count to its read position, wherever the read starts. See: <RDWFIL>
 REDFIL:
     CLR IOMODE
     STA CURFCB
@@ -1615,7 +1618,7 @@ RDWFIL_WRITE:
     LDA #$01
     .byte $8C                       ; CMPX #: skips the LDA below
 
-;; Checks that part of a file can be read. See: <RDWFIL>
+;; Checks that the whole sectors of part of a file can be read, passing over one only partly in it. See: <RDWFIL>
 RDWFIL_CHECK:
     LDA #$FF
     STA IOMODE
@@ -1819,8 +1822,8 @@ SECLSN_AGAIN:
 ;; Finds the extent that a sector of a file is in, going through its directory entries.
 ;;
 ;; In:   CURFCB = the file, X = its file control block, U = the file's sector
-;; Out:  Y = the extent, or the last one, EXTSEC = the file's sectors up to its end, EXTDIR = the directory
-;;       entry's number, U = where it is, B = 0 and zero set, or an error's code
+;; Out:  Y = the extent, or past the last the entry's last place for one, EXTSEC = the file's sectors up to its end,
+;;       EXTDIR = the directory entry's number, U = where it is, B = 0 and zero set, or an error's code
 FNDEXT:
     PSHS X
     CLR EXTSEC+1
@@ -2033,7 +2036,7 @@ EXTFIL_FOUND:
     BEQ EXTFIL_SWAP
     CMPB #DERR_DF
     BNE EXTFIL_RETURN
-    BRA EXTFIL_NEW                  ; no more free: use those set aside
+    BRA EXTFIL_NEW                  ; no more free: use those set aside, but X, by mistake, is not the drive's
 EXTFIL_SWAP:
     LDX 8,S
     PSHS A,U
@@ -2134,7 +2137,7 @@ EXTFIL_CLEAR:
 
 ;; Takes a run of free sectors off a drive's map, up to 255: from the one asked for if it is free; else near the
 ;; directory, from a track below it whose neighbor is free too, or one above it; else the longest run of whole free
-;; bytes on the map, or any one with two free sectors.
+;; bytes on one of the map's sectors; else the last free sectors of the first byte that has any, even one.
 ;;
 ;; Its nine bytes on the stack are the last free sector found, the map's buffer, the map sectors it has read, the best
 ;; sector and its run so far, and the run being counted.
@@ -2414,8 +2417,8 @@ CLSDRV_DONE:
 ;; Closes a file, if it is open: gives back the sectors set aside for its drive, writes the buffers, and forgets the
 ;; drive's directory, when it has no other file open.
 ;;
-;; <OPNFIL> counts a drive's files in the next one's descriptor, so for drive 1 that is always, and for the others
-;; when no file is open on the drive before.
+;; <OPNFIL> counts a drive's files in the next one's descriptor, so for drive 1 that is always, and for the others when
+;; the count of the drive before's files, which each close here takes one from, is or comes to 0.
 ;;
 ;; In:   A = the file control block's number
 ;; Out:  B = 0 and zero set, or an error's code
@@ -2466,7 +2469,7 @@ CLSFIL_EXIT:
 ;; its BAK is deleted all the same, and a file whose second extent's sector has bit 7 set gives ?FE ERROR.
 ;;
 ;; In:   A = the file control block's number
-;; Out:  A = the new file's file control block, B = 0 and zero set, or an error's code
+;; Out:  CURFCB = the new file's file control block's number, B = 0 and zero set, or an error's code
 CREFIL:
     STA CRENUM
     JSR FCBADR
@@ -2774,6 +2777,9 @@ RENFIL_RETURN:
 
 ;; Finds a directory entry that is not in use, and marks its buffer changed.
 ;;
+;; Its count is also the flag to leave the first entry, a mistake: when it is 128 or more at a sector's start, it is
+;; negated, an entry is passed over and the number is wrong.
+;;
 ;; In:   A = the entry to start at, 0 or 1
 ;; Out:  A = its number, U = where it is, X = its buffer's descriptor, B = 0 and zero set, or an error's code
 ;; Errors: gives ?FD ERROR's code when the directory is full
@@ -2917,6 +2923,8 @@ DRVINF_RETURN:
     RTS
 
 ;; Reads a directory entry.
+;;
+;; The division is signed, a mistake: from entry 128 on it takes the first sector, and X is far past the buffer.
 ;;
 ;; In:   DCDRV = the drive, B = the entry's number
 ;; Out:  X = where it is, DIRBUF = its buffer's descriptor, B = 0 and zero set, or an error's code
@@ -3076,6 +3084,9 @@ USEBUF_NEXT:
 
 ;; Writes a buffer to its disk, if it has changed.
 ;;
+;; A sector on the directory's track sets its bit in <DIRCHG>, which has no room for those of the second side, 19 to 36,
+;; a mistake: their bits go in the first file control block.
+;;
 ;; In:   X = its descriptor
 ;; Out:  B = 0 and zero set, or an error's code
 PUTBUF:
@@ -3131,7 +3142,8 @@ WRTLSN_RETURN:
     TSTB
     RTS
 
-;; Checks that a sector can be read, by its number on the disk. See: <WRTLSN>
+;; Checks that a sector can be read, by its number on the disk. It does not move the head, a mistake, so after a write
+;; over several tracks it reads the sectors of the last. See: <WRTLSN>
 CHKLSN:
     BSR LSNTRK
     JSR CHKSCT
@@ -3173,7 +3185,7 @@ LSNTRK_TRACK:
 ;; Its seven bytes on the stack are the two files' control blocks, the bytes to read at a time and the position after
 ;; them.
 ;;
-;; Errors: ?OM ERROR with less than a page free
+;; Errors: ?OM ERROR with less than a page free, besides one for the stack
 COPY:
     JSR CLSDRV
     BNE COPY_ERROR
@@ -3544,6 +3556,9 @@ SAVE_DATA:
 
 ;; Runs CHAIN name[,line]: loads a BASIC program and runs it, from a line if one is given, with the variables of the
 ;; one before.
+;;
+;; It leaves <STRTAB> at the top of string space, so the program's first new strings go over the old ones' text unless
+;; it uses FRE$ first, as the manual says to.
 CHAIN:
     JSR OPNBAS
     LBNE OPNERR
@@ -3846,7 +3861,7 @@ RENAME_FE:
 RENAME_ERROR:
     JMP DOSERR
 
-;; Runs FLREAD name[,FROM position][,FOR length];variable: reads a string that only the end of a line ends.
+;; Runs FLREAD name[,FROM position][,FOR length];variable: reads a string that a comma or a colon does not end.
 FLREAD:
     BSR REDSET
     LDA #$FF
@@ -4098,6 +4113,8 @@ INPDSK:
 ;; Ends FREAD's next item in <LINBUF> with a zero, reading more of the file when it goes past what was read. A comma, a
 ;; colon, or the end of a line, of FOR's length or of 255 characters ends it; for FLREAD a comma and a colon do not.
 ;;
+;; At the end of FOR's length the zero replaces the last character, a mistake, so the item comes one short.
+;;
 ;; Out:  X = the item, less one
 REDITM:
     LDA RECFLG
@@ -4288,7 +4305,7 @@ PRTNAM_CHAR:
     BNE PRTNAM
     RTS
 
-;; Prints the number in U and A, with a space before it.
+;; Prints the number in U and A, without the space <FOUT> puts before it.
 PRTLEN:
     STU FPA0+1
     STA FPA0+3
@@ -4305,7 +4322,7 @@ PRTLEN:
 MSGFRE:
     .byte " FREE BYTES", Ascii::CR, Ascii::CR, 0
 
-;; Runs AUTO [line][,increment]: numbers the lines typed, from 100 in tens unless told, until one is empty.
+;; Runs AUTO [line[,increment]]: numbers the lines typed, from 100 in tens unless told, until one is empty.
 ;;
 ;; Errors: ?FC ERROR in a program
 AUTO:

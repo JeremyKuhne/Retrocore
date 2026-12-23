@@ -66,7 +66,7 @@ LINGET = $869A
 ;; Inherit: <DragonBasic:INPRD>
 INPRD = $877A
 
-INPRD_ITEM = $879A                  ;; <INPRD> with its next item at X
+INPRD_ITEM = $879A                  ;; <INPRD> with its next item just past X
 
 ;; Inherit: <DragonBasic:CKNUM>
 CKNUM = $8874

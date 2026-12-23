@@ -462,10 +462,10 @@ TOOL_DISPOSE_HANDLE = $1002
 ;; The Memory Manager's FindHandle.
 TOOL_FIND_HANDLE = $1A02
 
-;; The Miscellaneous Tool Set's GetNewID.
+;; The Miscellaneous Tool Set's <GetNewID>.
 TOOL_GET_NEW_ID = $2003
 
-;; The Miscellaneous Tool Set's DeleteID.
+;; The Miscellaneous Tool Set's <DeleteID>.
 TOOL_DELETE_ID = $2103
 
 ;; The kind of owner that <TOOL_GET_NEW_ID> makes a number for.

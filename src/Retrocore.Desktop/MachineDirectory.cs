@@ -73,6 +73,7 @@ internal static class MachineDirectory
             One("atari130xe", "Atari 130XE", "6502C, 128 KB", ""),
             One("atarist", "Atari ST", "68000, 512 KB to 4 MB", "520st\n1040st"),
             One("megast", "Atari Mega ST", "68000, 2 or 4 MB", "mega st 2\nmega st 4"),
+            One("stacy", "Atari STacy", "68000, 1 to 4 MB, LCD", "laptop\nportable"),
             One("atariste", "Atari STE", "68000, 512 KB to 4 MB", "520ste\n1040ste"),
             One("megaste", "Atari Mega STE", "68000, 1 to 4 MB", "")),
         .. Maker("Other makers",

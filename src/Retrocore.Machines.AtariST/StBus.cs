@@ -48,6 +48,11 @@ namespace Retrocore.Machines.AtariST;
 ///   with pull-ups for the four above. A PAL that sees VMA selects it [4], so its cycles are the 6850s'.
 ///  </para>
 ///  <para>
+///   The STacy is an ST with the clock, whose PAL is as the Mega ST's, and an LCD panel (<see cref="StLcdController"/>).
+///   A switch in its monitor port holds the 68901's monitor line low, as a monochrome monitor does, until a plug opens
+///   it [8]: a color monitor here is one on that port, and the panel is then taken to be out of use.
+///  </para>
+///  <para>
 ///   The STE has its ROM at <c>$E00000</c>, sampled sound (<see cref="StSampledSound"/>) with a volume control on a
 ///   serial line (<see cref="StMicrowire"/>), and two controller ports (<see cref="StControllerPorts"/>). While sound
 ///   plays, the monochrome monitor's line is inverted at the 68901, and its timer A has the sound for its input [6].
@@ -77,7 +82,7 @@ namespace Retrocore.Machines.AtariST;
 ///   (Atari, 19 February 1987); [5] <em>User Manual for the Atari ST Bit-Block Transfer Processor (BLiTTER)</em>
 ///   (Atari, 17 June 1987), section 4.6; [6] schematic C300780-001 of the STE (Atari, 3 October 1989), sheets 1 to 5,
 ///   and <em>STE Developer Addendum</em> (Atari, 25 May 1989); [7] the Mega STE's schematic, revision 2 (Atari, 25
-///   April 1990), sheets 4, 7, 8 and 10.
+///   April 1990), sheets 4, 7, 8 and 10; [8] the STacy's schematic C103419 (Atari, 19 January 1989), sheets 1 to 4.
 ///  </para>
 /// </remarks>
 public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
@@ -203,7 +208,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         _romEnd = _romStart + (uint)model.TosSize;
         _isMonochrome = monitor == StMonitor.Monochrome;
         MemoryController = new(memory, model.IsEnhanced);
-        Shifter = new(MemoryController, Glue, monitor, model.IsEnhanced);
+        Lcd = model.HasLcd && _isMonochrome ? new() : null;
+        Shifter = new(MemoryController, Glue, monitor, model.IsEnhanced, Lcd);
         Dma = new(MemoryController, FloppyController);
         if (model.IsEnhanced)
         {
@@ -255,6 +261,11 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     ///  Gets the video.
     /// </summary>
     public StShifter Shifter { get; }
+
+    /// <summary>
+    ///  Gets the STacy's LCD controller, or null for a model without one or with another monitor on its port.
+    /// </summary>
+    public StLcdController? Lcd { get; }
 
     /// <summary>
     ///  Gets the 68901.
@@ -486,6 +497,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         MemoryController.Reset();
         Glue.Reset();
         Shifter.Reset();
+        Lcd?.Reset();
         Mfp.Reset();
         SoundChip.Reset();
         FloppyController.Reset();

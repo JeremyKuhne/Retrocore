@@ -119,7 +119,7 @@ public static class ImageConverter
             "DiskCopy 4.2" => DiskCopy(DiskCopyImage.Load(image)),
             "ProDOS blocks" => Blocks(Wrap(image, locked: false), locked: false),
             "Macintosh blocks" when image.Length % BlockSize == 0 => Blocks(Wrap(image, locked: false), locked: false),
-            "JV1" or "JV3" or "JVC" => Floppy(Whole(image, reading.Format), []),
+            "JV1" or "JV3" or "JVC" or MsaFormat.Name => Floppy(Whole(image, reading.Format), []),
             VdkFormat.Name => Floppy(Whole(image, reading.Format), [], VdkFormat.HasName(image) ? NameNote : null),
             "DMK" => Floppy(Whole(image, reading.Format), [], RestNote(image, DmkFormat.ImageLength(image))),
             "IMD" => Floppy(ImdFormat.Read(image), [], HasImdComment(image) ? CommentNote : null),
@@ -127,11 +127,12 @@ public static class ImageConverter
             "A2R" => Flux(image),
             "Kaypro sectors" => [.. Floppy(Trs80DiskImage.ReadKaypro(image, ".img").Disk, [], RestNote(image, KayproLength(image))).Where(target => target.Format != "IMG")],
             MediaRecognizer.Ibm3740Sectors => [.. Floppy(Ibm3740Format.Read(image), []).Where(target => target.Format != "IMG")],
+            StDiskFormat.Name when StDiskFormat.IsImage(image) => Floppy(StDiskFormat.Read(image), []),
             "SSD" or "DSD" => Floppy(AcornDiskImage.Read(image, reading.Format == "DSD"), []),
             "D64" or "G64" or "G71" => Commodore(image),
             "ATR" or "ATX" or "XFD" => Atari(image),
             "DC42" or "IMAGE" => DiskCopy(DiskCopyImage.Load(image)),
-            "Altair 8-inch" or "Diablo 31" or "Diablo 44" or "PDD1" or "PDD2" => [],
+            "Altair 8-inch" or "Diablo 31" or "Diablo 44" or "PDD1" or "PDD2" or FatVolumes.HardDisk => [],
             _ => Unread(image, Normalize(extension), reading.Format)
         };
 
@@ -158,6 +159,7 @@ public static class ImageConverter
                     "Unknown" or "DSK" or "IMG" => "Retrocore cannot tell what kind of disk this is, so it is not converted.",
                     "DO" or "PO" or "HDV" or "D13" or "D64" or "D67" or "D71" =>
                         $"This does not read as a {format} image, because of its size or damage, so it is not converted.",
+                    StDiskFormat.Name => "This does not read as an Atari ST image, because of its size, so it is not converted.",
                     _ => $"Retrocore does not convert {format} images."
                 });
     }
@@ -329,6 +331,8 @@ public static class ImageConverter
         if (sectors.Any(sector => sector.DoubleDensity && sector.Data.Length == 512))
         {
             targets.Add(new("IMG", "img", () => Encode("IMG")));
+            targets.Add(new(StDiskFormat.Name, "st", () => Encode(StDiskFormat.Name)));
+            targets.Add(new(MsaFormat.Name, "msa", () => Encode(MsaFormat.Name)));
         }
 
         if (sectors.Count != 0

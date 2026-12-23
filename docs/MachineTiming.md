@@ -80,7 +80,7 @@ A machine's reset is the button or switch it had, which isn't always the CPU's R
 | BBC Micro | `PressBreak()`: BREAK resets the CPU and the user VIA. |
 | TRS-80 Model 100 | `Reset()` is `PowerOn()`, as its RESET button is. |
 | Apple Lisa | `PressReset()`: the reset switch, which resets the system as a double bus fault does: the boards, the floppy disk controller's 6504 and the 68000, keeping memory. |
-| Atari ST | `PressReset()`: the reset switch, which resets the 68000 and every chip but the 6850s, the Mega ST's clock and the STE's volume control, keeping memory. |
+| Atari ST | `PressReset()`: the reset switch, which resets the 68000 and every chip but the 6850s, the clock of the models with one and the STE's volume control, keeping memory. |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE | `PressReset()`: the reset switch, which resets the 68000, the VIA, the serial and disk controllers and the Plus's and SE's SCSI controller, keeping memory. |
 
 `StepInstruction(maximumCycles)` runs to an instruction boundary and returns a `StepStop` saying why it returned:

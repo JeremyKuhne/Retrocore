@@ -385,8 +385,13 @@ public sealed class PascalVolume
         return null;
     }
 
-    // Month in bits 0-3, day in 4-8, the year in 9-15: of the century, 0 to 39 being 2000 to 2039 as ProDOS has them.
-    private static DateOnly? Date(int value)
+    /// <summary>
+    ///  Reads a directory's date: the month in bits 0-3, the day in 4-8 and the year of the century in 9-15, 0 to 39
+    ///  being 2000 to 2039 as ProDOS has them.
+    /// </summary>
+    /// <param name="value">The word.</param>
+    /// <returns>The date, or null when it isn't one.</returns>
+    internal static DateOnly? Date(int value)
     {
         int month = value & 0xF;
         int day = (value >> 4) & 0x1F;

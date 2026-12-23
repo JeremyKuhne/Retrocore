@@ -674,6 +674,19 @@ public sealed class MediaUndoTests
         JsonObject packSectors = Differences(diablo) ?? throw new InvalidOperationException("No differences.");
         packSectors["count"]?.GetValue<int>().Should().Be(1);
         packSectors.String("summary").Should().Be("track 40");
+
+        // A Trident pack the same, its five heads' nine sectors each.
+        string hard = Path.Join(s_root, $"alto-{Guid.NewGuid():N}.dsk80");
+        image = new TridentPack(TridentModel.T80).ToImage();
+        File.WriteAllBytes(hard, image);
+        TridentDrive tridentDrive = new TridentController(1).Drives[0];
+        (TridentPack tridentPack, TridentPackCodec tridentCodec) = TridentPackCodec.Load(image);
+        tridentDrive.Insert(tridentPack, hard, tridentCodec.Format);
+        MediaActions.Register(tridentPack, hard, tridentCodec, image);
+        image[(tridentPack.Index(40, 3, 3) * TridentPack.ImageSectorWords * 2) + 40] = 1;
+        Rebase(tridentDrive, hard, image);
+        JsonObject hardSectors = Differences(tridentDrive) ?? throw new InvalidOperationException("No differences.");
+        hardSectors.String("summary").Should().Be("track 40");
     }
 
     /// <summary>

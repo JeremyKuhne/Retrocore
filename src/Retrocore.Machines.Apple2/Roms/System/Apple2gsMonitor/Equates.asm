@@ -183,10 +183,10 @@ SettingStartup = $E102E8
 ;; Also: DISPATCH1 (IIGSFR87)
 ToolDispatcher = $E10000
 
-;; The Toolbox's SetHeartBeat, in the Miscellaneous Tool Set: adds a task that runs at vertical blanking.
+;; The Toolbox's <SetHeartBeat>, in the Miscellaneous Tool Set: adds a task that runs at vertical blanking.
 TOOL_SET_HEARTBEAT = $1203
 
-;; The Toolbox's DelHeartBeat, in the Miscellaneous Tool Set: removes a heartbeat task.
+;; The Toolbox's <DelHeartBeat>, in the Miscellaneous Tool Set: removes a heartbeat task.
 TOOL_DELETE_HEARTBEAT = $1303
 
 ;; The heartbeat task that copies text page two, for <Apple2gsMonitor:ToggleTextPage2Copy>. The firmware builds it in

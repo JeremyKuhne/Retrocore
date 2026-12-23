@@ -109,7 +109,7 @@ public sealed class StDebugTargetTests
             Refuses("monitor", "rgb", "monitor must be color or monochrome.");
             Refuses("disks", new JsonArray("a.st", "b.st", "c.st"), "The Atari ST has two floppy drives.");
             Refuses("tos", "1.00", "tos100.bin is missing; romDirectory needs MAME's st set*");
-            Refuses("model", "falcon", "model must be st, megast, ste or megaste, not falcon.");
+            Refuses("model", "falcon", "model must be st, megast, stacy, ste or megaste, not falcon.");
             Refuses("roms", "sdk", "The Atari ST needs its ROMs, which the SDK can't build*");
 
             void Refuses(string option, JsonNode value, string message)
@@ -349,6 +349,48 @@ public sealed class StDebugTargetTests
 
         JsonObject Arguments(string option, JsonNode value) =>
             new() { ["romDirectory"] = folder, ["model"] = "megaste", [option] = value };
+    }
+
+    /// <summary>
+    ///  A STacy has its LCD panel unless the launch has a color monitor, the clock, TOS 1.04 and 1 MB at least.
+    /// </summary>
+    [TestMethod]
+    public void LaunchesAStacy()
+    {
+        string folder = RomFolder();
+        try
+        {
+            StDebugTarget target = StDebugTarget.Launch(Arguments("time", "1989-12-01T10:20:30"));
+            target.ContractModel.Should().Be("Atari STacy");
+            target.Machine.Bus.MemoryController.Ram.Length.Should().Be(0x10_0000);
+            target.Machine.Bus.Lcd.Should().NotBeNull();
+            Row("rom").Value.Should().Be("TOS 1.04");
+            Row("monitor").Value.Should().Be("The LCD panel, monochrome");
+            Row("chips").Value.Should().Contain("RP5C15").And.Contain("SHADOW");
+
+            Refuses("tos", "1.02", "The Atari STacy's tos must be one of 1.04, not 1.02.");
+            Refuses("ramKilobytes", 512, "The Atari STacy's ramKilobytes is 1024, 2048, 4096, not 512.");
+
+            target = StDebugTarget.Launch(Arguments("monitor", "color"));
+            target.Machine.Bus.Lcd.Should().BeNull();
+            Row("monitor").Value.Should().Be("SC1224, color");
+            Row("chips").Value.Should().NotContain("SHADOW");
+
+            HardwareRow Row(string id) => target.Hardware().Single(row => row.Id == id);
+
+            void Refuses(string option, JsonNode value, string message)
+            {
+                Action launch = () => StDebugTarget.Launch(Arguments(option, value));
+                launch.Should().Throw<ArgumentException>().WithMessage(message);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        JsonObject Arguments(string option, JsonNode value) =>
+            new() { ["romDirectory"] = folder, ["model"] = "stacy", [option] = value };
     }
 
     /// <summary>

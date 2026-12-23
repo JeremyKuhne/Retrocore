@@ -417,6 +417,17 @@ const altoDrives: MachineChoice = {
     default: "auto"
 };
 
+const altoTridents: MachineChoice = {
+    option: "tridentDrives",
+    label: "Trident disks",
+    values: [
+        { label: "None", detail: "No Trident controller", value: 0 },
+        { label: "One drive", detail: "For a T-80 or T-300 pack, 76 or 289 MB", value: 1 },
+        { label: "Two drives", detail: "Each for a T-80 or T-300 pack", value: 2 }
+    ],
+    default: 0
+};
+
 const altoControlStore: MachineChoice = {
     option: "controlStore",
     label: "Microcode",
@@ -526,6 +537,34 @@ const steRam: MachineChoice = {
         { label: "4 MB", value: 4096 }
     ],
     default: 1024
+};
+
+const stacyTos: MachineChoice = {
+    option: "tos",
+    label: "TOS",
+    values: [{ label: "1.04", detail: "April 1989", value: "1.04" }],
+    default: "1.04"
+};
+
+const stacyRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "1 MB", value: 1024 },
+        { label: "2 MB", value: 2048 },
+        { label: "4 MB", value: 4096 }
+    ],
+    default: 1024
+};
+
+const stacyMonitor: MachineChoice = {
+    option: "monitor",
+    label: "Monitor",
+    values: [
+        { label: "Its own panel", detail: "640 by 400", value: "monochrome" },
+        { label: "Color, on its port", detail: "320 by 200 and 640 by 200", value: "color" }
+    ],
+    default: "monochrome"
 };
 
 const megaSteTos: MachineChoice = {
@@ -1690,9 +1729,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: atariXeChoices
     },
-    // The Atari ST, Mega ST, STE and Mega STE run MAME's dumps of TOS and the keyboard's firmware, from romDirectory
-    // (or RETROCORE_ATARIST_ROMS, or
-    // the cache's atarist-roms/extract); the SDK can't build them yet.
+    // The Atari ST, Mega ST, STacy, STE and Mega STE run MAME's dumps of TOS and the keyboard's firmware, from
+    // romDirectory (or RETROCORE_ATARIST_ROMS, or the cache's atarist-roms/extract); the SDK can't build them yet.
     {
         id: "atarist",
         label: "Atari ST",
@@ -1718,6 +1756,19 @@ export const machines: readonly Machine[] = [
         executableFormats: ["prg", "app", "tos", "ttp"],
         cartridgeFormats: ["bin", "img", "rom"],
         choices: [megaStTos, megaStRam, stMonitor, stSound]
+    },
+    {
+        id: "stacy",
+        label: "Atari STacy",
+        detail: "The portable ST of 1989 with an LCD panel, a trackball, a clock and 1, 2 or 4 MB",
+        configuration: { machine: "atarist", model: "stacy" },
+        diskFormats: ["st", "msa", "dmk", "imd"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        executableFormats: ["prg", "app", "tos", "ttp"],
+        cartridgeFormats: ["bin", "img", "rom"],
+        choices: [stacyTos, stacyRam, stacyMonitor, stSound]
     },
     {
         id: "atariste",
@@ -2088,7 +2139,7 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         programs: false,
-        choices: [altoDrives, altoControlStore, altoEthernet]
+        choices: [altoDrives, altoTridents, altoControlStore, altoEthernet]
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
     // cache's ti99-roms/extract), else the SDK's build of them. A cartridge, a standard, paged or Mini Memory .rpk or a
@@ -2249,7 +2300,7 @@ function hasExpansion(configuration: Record<string, unknown>): boolean {
 
 /**
  * What a choice is when the configuration leaves it out, as the debug host decides: the choice's default, except that
- * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, a TI-99/4A's P-Code card brings its memory expansion, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
+ * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, a TI-99/4A's P-Code card brings its memory expansion, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
  * and its memory is 48 KB with the interface, else 16 KB, or 4 KB for Level I.
  */
 export function impliedValue(choice: MachineChoice, configuration: Record<string, unknown>): string | number | boolean {
@@ -2262,6 +2313,8 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     // A Macintosh's second entry in disks plugs its external drive in, and the SE's third puts in its upper internal one.
     if (choice.option === "externalDrive") return Array.isArray(configuration.disks) && configuration.disks.length >= 2;
     if (choice.option === "upperDrive") return Array.isArray(configuration.disks) && configuration.disks.length >= 3;
+    // The Alto has a Trident drive for each pack given.
+    if (choice.option === "tridentDrives" && Array.isArray(configuration.hardDisks)) return configuration.hardDisks.length;
     if (choice.option === "basicCartridge") return atariBasicDefault(configuration);
     if (choice.option === "rom" && isRomMachine(configuration)) return "level2";
     if (configuration.machine === "trs80-model1") {
@@ -2290,7 +2343,8 @@ function dropImplied(configuration: Record<string, unknown>, choice: MachineChoi
  * interface comes out gets 16 KB; with no size given, its memory is what the host gives without the interface. A
  * change of ROM keeps the tape; Level I takes out the disks and their controller, as it has none, and the memory
  * follows the new ROM's unless the launch gives its own. A Macintosh's external or upper drive takes its disk
- * with it. A TI-99/4A given the P-Code card gets the memory expansion it needs.
+ * with it, and an Alto's Trident drives their packs. A TI-99/4A given the P-Code card gets the memory expansion it
+ * needs.
  */
 export function withSetting(configuration: Record<string, unknown>, choice: MachineChoice, value: string | number | boolean): Record<string, unknown> {
     // A Multi-Pak's disk controller is one of its slots, as the launch gives it no diskController.
@@ -2318,6 +2372,11 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
             const disks: unknown[] = changed.disks;
             if (choice.option === "externalDrive") changed.disks = disks.length > 2 ? [disks[0], null, disks[2]] : disks.slice(0, 1);
             else if (choice.option === "upperDrive") changed.disks = disks.slice(0, 2);
+        }
+        // The Alto's Trident drives take their packs with them.
+        if (choice.option === "tridentDrives" && typeof value === "number" && Array.isArray(changed.hardDisks)) {
+            changed.hardDisks = changed.hardDisks.slice(0, value);
+            if (value === 0) delete changed.hardDisks;
         }
     }
 

@@ -32,7 +32,11 @@ internal sealed class StProgram
     /// </summary>
     internal const int Signature = 0x601A;
 
-    private const int HeaderLength = 0x1C;
+    /// <summary>
+    ///  The length of the header, which the text follows.
+    /// </summary>
+    internal const int HeaderLength = 0x1C;
+
     private const int SymbolLength = 14;
     private const int ShortName = 8;
     private const int TypeOffset = 8;

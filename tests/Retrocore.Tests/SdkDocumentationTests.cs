@@ -758,6 +758,8 @@ public class SdkDocumentationTests
         sets.Add(Set(iigsAppleTalk, "Apple2gsAppleTalk"));
         AssemblyResult iigsSound = SdkModules.AssembleApple2gsSound(SdkModules.Apple2gsSoundPath(s_inputs), Apple2gsRomVersion.Rom01);
         sets.Add(Set(iigsSound, "Apple2gsSound"));
+        AssemblyResult iigsToolbox = SdkModules.AssembleApple2gsToolbox(SdkModules.Apple2gsToolboxPath(s_inputs), Apple2gsRomVersion.Rom01);
+        sets.Add(Set(iigsToolbox, "Apple2gsToolbox"));
         AssemblyResult iigsAdb = SdkModules.AssembleApple2gsAdb(SdkModules.Apple2gsAdbPath(s_inputs), Apple2gsRomVersion.Rom01);
         sets.Add(Set(iigsAdb, "Apple2gsAdb"));
         AssemblyResult iigsSlots = SdkModules.AssembleApple2gsSlots(SdkModules.Apple2gsSlotsPath(s_inputs), Apple2gsRomVersion.Rom01);

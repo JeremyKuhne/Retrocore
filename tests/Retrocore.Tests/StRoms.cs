@@ -53,15 +53,26 @@ internal static class StRoms
     /// <returns>Its 20 MB.</returns>
     public static byte[] LoadHardDiskOrSkip()
     {
-        string folder = Environment.GetEnvironmentVariable("RETROCORE_ATARIST_DISKS")
-            ?? Path.Join(ExternalTestData.Root, "atarist-disks");
-
-        string path = Path.Join(folder, "hard-disk-ahdi-4.02.img.gz");
-        if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_ATARIST_DISKS to a folder with {path}."); }
-        using GZipStream packed = new(File.OpenRead(path), CompressionMode.Decompress);
+        using GZipStream packed = new(new MemoryStream(LoadDiskOrSkip("hard-disk-ahdi-4.02.img.gz")), CompressionMode.Decompress);
         using MemoryStream image = new();
         packed.CopyTo(image);
         return image.ToArray();
+    }
+
+    /// <summary>
+    ///  Loads a file of the folder that <see cref="LoadHardDiskOrSkip"/> reads, or ends the test inconclusive without
+    ///  it.
+    /// </summary>
+    /// <param name="name">The file's name.</param>
+    /// <returns>Its bytes.</returns>
+    public static byte[] LoadDiskOrSkip(string name)
+    {
+        string folder = Environment.GetEnvironmentVariable("RETROCORE_ATARIST_DISKS")
+            ?? Path.Join(ExternalTestData.Root, "atarist-disks");
+
+        string path = Path.Join(folder, name);
+        if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_ATARIST_DISKS to a folder with {name}."); }
+        return File.ReadAllBytes(path);
     }
 
     private static string SetOf(StModel? model) =>

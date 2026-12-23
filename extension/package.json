@@ -2096,16 +2096,16 @@
                   "The Macintosh 512K: the 128K with 512 KB, on MAME's mac512k set, or the 512K enhanced (see model).",
                   "The Macintosh Plus: the 128K's board with 1, 2, 2.5 or 4 MB, a 128K ROM, one or two 800K floppy drives and SCSI hard disks, on MAME's macplus set.",
                   "The Macintosh SE: a 68000, 1, 2, 2.5 or 4 MB, a 256K ROM, the Apple Desktop Bus's keyboard and mouse, one or two internal 800K floppy drives and an external one, and SCSI hard disks, on MAME's macse set.",
-                  "The Atari ST, Mega ST, STE or Mega STE: a 68000 at 8 MHz, or on the Mega STE at 16 too, 512 KB to 4 MB (the Mega ST 2 or 4 MB, the Mega STE 1 MB or more), the 320x200, 640x200 and 640x400 screens, the YM2149, the keyboard, mouse and joysticks, two 3.5-inch floppy drives and MIDI, serial and printer ports, with TOS and GEM in ROM, on MAME's st set, or its ste set for the STE or megaste set for the Mega STE, from romDirectory, RETROCORE_ATARIST_ROMS or the cache's atarist-roms/extract (the SDK can't build it yet).",
+                  "The Atari ST, Mega ST, STacy, STE or Mega STE: a 68000 at 8 MHz, or on the Mega STE at 16 too, 512 KB to 4 MB (the Mega ST 2 or 4 MB, the STacy and Mega STE 1 MB or more), the 320x200, 640x200 and 640x400 screens, the YM2149, the keyboard, mouse and joysticks, two 3.5-inch floppy drives and MIDI, serial and printer ports, with TOS and GEM in ROM, on MAME's st set, or its ste set for the STE or megaste set for the Mega STE, from romDirectory, RETROCORE_ATARIST_ROMS or the cache's atarist-roms/extract (the SDK can't build it yet).",
                   "The ColecoVision: a Z80, OS7, 1 KB, the TMS9928A (TMS9929A for PAL), the SN76489A and two controllers, on MAME's coleco (colecop for PAL) set or the SDK's build of OS7 (see romDirectory); typed digits, * and # press the first controller's keypad.",
                   "The Coleco Adam: a Z80, SmartWriter and EOS (revision 57), 64 KB, the TMS9928A, the SN76489A, ADAMnet's master and keyboard 6801s, the printer, the Digital Data Pack drive and two disk drives where their sets are there, and two controllers, on MAME's adam and adam_kb sets (and adam_prn, adam_ddp and adam_fdc) or the SDK's build of every chip, with the printer and all its drives (see romDirectory); it starts SmartWriter, or a cartridge's game, and types on its keyboard.",
-                  "The Xerox Alto II: its microcoded processor running the SDK's ROM microcode, Mesa's emulator included (controlStore picks the ROMs and control RAM), 256K words (the XM, four banks of 64K), the 606x808 bitmap display, the keyboard, a three-button mouse, the five-key keyset (Home and the arrows) and two Diablo Model 31 drives or one Model 44 (diabloModel), and the Ethernet when ethernet asks for it; it boots the pack in disks[0], as the boot button does.",
+                  "The Xerox Alto II: its microcoded processor running the SDK's ROM microcode, Mesa's emulator included (controlStore picks the ROMs and control RAM), 256K words (the XM, four banks of 64K), the 606x808 bitmap display, the keyboard, a three-button mouse, the five-key keyset (Home and the arrows) and two Diablo Model 31 drives or one Model 44 (diabloModel), the Ethernet when ethernet asks for it and Trident drives when tridentDrives or hardDisks does; it boots the pack in disks[0], as the boot button does.",
                   "The TI-99/4A: a TMS 9900, the console ROM and GROMs, 256 bytes of scratchpad, the TMS9918A, the SN76489 and the keyboard, on MAME's ti99_4a set from romDirectory, RETROCORE_TI99_ROMS or the cache's ti99-roms/extract, else the SDK's build of it; typed characters press its keys.",
                   "The Apple IIgs: a 65C816 at 2.8 MHz, Super Hi-Res, the Ensoniq 5503, the Apple Desktop Bus keyboard and mouse, two 3.5-inch and two 5.25-inch drives and the IIe's slots, on MAME's apple2gsr1, apple2gs or apple2gsr0 set (see romDirectory; the SDK can't build it yet); model says which ROM (rom01 by default).",
                   "The older name for apple2, from when only the IIe was emulated."
                 ],
                 "default": "apple2",
-                "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3, or a Brazilian or Mexican clone), dragon a Dragon (model picks the 32, 64, Tano 64, 200 or 200-E), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), c64 a Commodore 64 (video picks NTSC or PAL), c128 a Commodore 128 (romYear picks its ROMs, display the screen it starts on), altair a MITS Altair 8800, imsai an IMSAI 8080, osi400 an Ohio Scientific Model 400 (model picks the 6502 or 6800), kaypro2 a Kaypro II or 4 (model picks which), bbc a BBC Micro (model picks the Model B or A), atari800 an Atari 800, 400, 1200XL, 600XL, 800XL, 65XE or 130XE (model picks which), atarist an Atari ST, Mega ST, STE or Mega STE (model picks which, tos its ROM and monitor its screen), lisa an Apple Lisa 2, mac128k, mac512k, macplus and macse a Macintosh 128K, 512K (model picks the 512K or the 512K enhanced), Plus or SE, colecovision a ColecoVision (video picks NTSC or PAL), adam a Coleco Adam, alto a Xerox Alto II, ti99-4a a TI-99/4A, and apple2gs an Apple IIgs (model picks its ROM)."
+                "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3, or a Brazilian or Mexican clone), dragon a Dragon (model picks the 32, 64, Tano 64, 200 or 200-E), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), c64 a Commodore 64 (video picks NTSC or PAL), c128 a Commodore 128 (romYear picks its ROMs, display the screen it starts on), altair a MITS Altair 8800, imsai an IMSAI 8080, osi400 an Ohio Scientific Model 400 (model picks the 6502 or 6800), kaypro2 a Kaypro II or 4 (model picks which), bbc a BBC Micro (model picks the Model B or A), atari800 an Atari 800, 400, 1200XL, 600XL, 800XL, 65XE or 130XE (model picks which), atarist an Atari ST, Mega ST, STacy, STE or Mega STE (model picks which, tos its ROM and monitor its screen), lisa an Apple Lisa 2, mac128k, mac512k, macplus and macse a Macintosh 128K, 512K (model picks the 512K or the 512K enhanced), Plus or SE, colecovision a ColecoVision (video picks NTSC or PAL), adam a Coleco Adam, alto a Xerox Alto II, ti99-4a a TI-99/4A, and apple2gs an Apple IIgs (model picks its ROM)."
               },
               "roms": {
                 "type": "string",
@@ -2190,7 +2190,7 @@
               },
               "time": {
                 "type": "string",
-                "description": "Model 100 and Tandy 102: the clock's time to start at, as an ISO 8601 date and time; the host's by default. A cold start clears the date, as the ROM does. Lisa: the same, with the year moved by twelve years at a time into 1983-1994, which keeps leap years (but for a century year that isn't one). Apple IIgs: the clock's time to start at; the host's by default. Macintosh and Atari Mega ST and Mega STE: the clock's, as an ISO 8601 date and time too; the host's by default."
+                "description": "Model 100 and Tandy 102: the clock's time to start at, as an ISO 8601 date and time; the host's by default. A cold start clears the date, as the ROM does. Lisa: the same, with the year moved by twelve years at a time into 1983-1994, which keeps leap years (but for a century year that isn't one). Apple IIgs: the clock's time to start at; the host's by default. Macintosh and Atari Mega ST, STacy and Mega STE: the clock's, as an ISO 8601 date and time too; the host's by default."
               },
               "revision": {
                 "enum": [
@@ -2207,7 +2207,7 @@
               },
               "ramKilobytes": {
                 "type": "number",
-                "description": "Model I: RAM in kilobytes, 4-48; defaults to 48 with the Expansion Interface, else 16 (4 for Level I). Apple II and II Plus: 16, 32 or 48 (the default) on the board. Apple III: 128, 256 (the default) or 512. Apple-1: 4 (the default), 8, 16 or 32 from $0000. Color Computer 1 and 2: 4, 16, 32 or 64 (16 on a CoCo 1, 64 on a CoCo 2); CoCo 3: 128 (the default) or 512; its clones: 64, or 16 on the CP 400 and CD-6809, and the Micro-SEP Model 3 as the CoCo 3. Dragon 32: 32 (the default) or 64; the other Dragons have 64. Model III: 16, 32 or 48 (the default). Model 4 and 4P: 64 or 128 (the default). Model II, 12 and 16: 32 to 512 in 32K banks, 64 by default. Altair 8800 and IMSAI 8080: 1 to 64 from $0000, 64 by default. Macintosh Plus and SE: 1024 (the default), 2048, 2560 or 4096. Atari ST: 512, 1024 (the default), 2048 or 4096; Mega ST: 2048 (the default) or 4096; STE: as the ST; Mega STE: 1024, 2048 (the default) or 4096. PET: 4, 8, 16 or 32; 8 by default, or 32 on a 4032 (16 is the 4016). Atari 800 and 400: 8 to 48 in steps of 8; 48 on the 800 and 16 on the 400 by default; the 600XL 16 (the default) or 64. Model 100 and Tandy 102: 8, 16, 24 or 32 (the default), filled down from $FFFF. Apple IIgs: the logic board's 256 (1152 with rom03), and a memory expansion card's 64 KB banks up to 4096 more, which is the default. The VIC-20's is ramExpansion."
+                "description": "Model I: RAM in kilobytes, 4-48; defaults to 48 with the Expansion Interface, else 16 (4 for Level I). Apple II and II Plus: 16, 32 or 48 (the default) on the board. Apple III: 128, 256 (the default) or 512. Apple-1: 4 (the default), 8, 16 or 32 from $0000. Color Computer 1 and 2: 4, 16, 32 or 64 (16 on a CoCo 1, 64 on a CoCo 2); CoCo 3: 128 (the default) or 512; its clones: 64, or 16 on the CP 400 and CD-6809, and the Micro-SEP Model 3 as the CoCo 3. Dragon 32: 32 (the default) or 64; the other Dragons have 64. Model III: 16, 32 or 48 (the default). Model 4 and 4P: 64 or 128 (the default). Model II, 12 and 16: 32 to 512 in 32K banks, 64 by default. Altair 8800 and IMSAI 8080: 1 to 64 from $0000, 64 by default. Macintosh Plus and SE: 1024 (the default), 2048, 2560 or 4096. Atari ST: 512, 1024 (the default), 2048 or 4096; Mega ST: 2048 (the default) or 4096; STacy: 1024 (the default), 2048 or 4096; STE: as the ST; Mega STE: 1024, 2048 (the default) or 4096. PET: 4, 8, 16 or 32; 8 by default, or 32 on a 4032 (16 is the 4016). Atari 800 and 400: 8 to 48 in steps of 8; 48 on the 800 and 16 on the 400 by default; the 600XL 16 (the default) or 64. Model 100 and Tandy 102: 8, 16, 24 or 32 (the default), filled down from $FFFF. Apple IIgs: the logic board's 256 (1152 with rom03), and a memory expansion card's 64 KB banks up to 4096 more, which is the default. The VIC-20's is ramExpansion."
               },
               "ramExpansion": {
                 "enum": [
@@ -2786,6 +2786,11 @@
                 "maximum": 254,
                 "description": "Xerox Alto II with ethernet: the board's host address, in decimal. The Altos on a cable each need their own. A random one without it."
               },
+              "tridentDrives": {
+                "type": "integer",
+                "enum": [0, 1, 2, 3, 4, 5, 6, 7, 8],
+                "description": "Xerox Alto II: the Trident disk drives, each for a T-80 or T-300 pack; 0 is a machine without the Trident controller. As many as hardDisks has without it. TFU, Xerox's utility for the packs, wants the Ethernet board (ethernet) too."
+              },
               "hardDisks": {
                 "type": "array",
                 "items": {
@@ -2795,7 +2800,7 @@
                   ]
                 },
                 "maxItems": 8,
-                "description": "Macintosh Plus and SE, and Atari ST: images of hard disks, by their numbers from 0, their 512-byte blocks alone (.img or .hda). The numbers are SCSI IDs on the Macintosh, up to seven, and controllers' numbers on the ST's hard disk port, up to eight. A null entry leaves its place empty. Without it there is one empty place, number 0. Save writes each back to its image."
+                "description": "Macintosh Plus and SE, and Atari ST: images of hard disks, by their numbers from 0, their 512-byte blocks alone (.img or .hda). The numbers are SCSI IDs on the Macintosh, up to seven, and controllers' numbers on the ST's hard disk port, up to eight. Xerox Alto II: Trident packs, T-80 (.dsk80) or T-300 (.dsk300), by drive number, up to eight. A null entry leaves its place empty. Without it there is one empty place, number 0, or on the Alto what tridentDrives says. Save writes each back to its image."
               },
               "serialLines": {
                 "enum": [
@@ -2948,6 +2953,7 @@
                   "512ke",
                   "st",
                   "megast",
+                  "stacy",
                   "ste",
                   "megaste",
                   "rom01",
@@ -3004,6 +3010,7 @@
                   "The Macintosh 512K enhanced: the Plus's 128K ROM and an 800K floppy drive, on MAME's mac512ke set.",
                   "The Atari 520ST or 1040ST, by its memory.",
                   "The Atari Mega ST: the ST with the blitter, a clock and 2 or 4 MB, on TOS 1.02 or 1.04.",
+                  "The Atari STacy: the portable ST with an LCD panel, a clock and 1, 2 or 4 MB, on TOS 1.04.",
                   "The Atari 520STE or 1040STE, by its memory: 4096 colors, scrolling, sampled sound and the blitter, on TOS 1.06 or 1.62.",
                   "The Atari Mega STE: the STE at 8 or 16 MHz with a cache, a clock, two more serial ports, high-density drives and 1, 2 or 4 MB, on TOS 2.05 or 2.06.",
                   "Apple IIgs: ROM 01, 1987's, on the logic board with 256 KB.",
@@ -3058,11 +3065,11 @@
                   "Model 400 with a 6502: OSI's 65A serial monitor at $FE00, the only one.",
                   "Model 400 with a 6800: OSI's 68A 8K at $FE00, the default.",
                   "Model 400 with a 6800: OSI's 68A2, the same monitor at $FF00.",
-                  "Atari ST: an SC1224 color monitor, for 320x200 and 640x200, the default.",
-                  "Atari ST: an SM124 monochrome monitor, for 640x400."
+                  "Atari ST: an SC1224 color monitor, for 320x200 and 640x200, the default, except on the STacy.",
+                  "Atari ST: an SM124 monochrome monitor, for 640x400, or the STacy's own panel."
                 ],
                 "default": "original",
-                "description": "Apple II: its Monitor ROM. Color Computer 3: the monitor the GIME drives. Atari ST: the monitor plugged in, color by default. Model 400: OSI's monitor PROM, which answers both pages, $FE00 and $FF00, unless the boot PROM takes $FF00, so it supplies the vectors; 65a on the 6502 and 68a on the 6800 when left out, whatever the default shown, which is the Apple II's."
+                "description": "Apple II: its Monitor ROM. Color Computer 3: the monitor the GIME drives. Atari ST: the monitor plugged in, color by default, or on the STacy monochrome, its own panel. Model 400: OSI's monitor PROM, which answers both pages, $FE00 and $FF00, unless the boot PROM takes $FF00, so it supplies the vectors; 65a on the 6502 and 68a on the 6800 when left out, whatever the default shown, which is the Apple II's."
               },
               "tos": {
                 "type": "string",
@@ -3075,7 +3082,7 @@
                   "2.05",
                   "2.06"
                 ],
-                "description": "Atari ST: the version of TOS in ROM, the United States one. The ST takes 1.00, 1.02 and 1.04 (the default), the Mega ST the last two, the STE 1.06 and 1.62 (its default), and the Mega STE 2.05 and 2.06 (its default)."
+                "description": "Atari ST: the version of TOS in ROM, the United States one. The ST takes 1.00, 1.02 and 1.04 (the default), the Mega ST the last two, the STacy the last, the STE 1.06 and 1.62 (its default), and the Mega STE 2.05 and 2.06 (its default)."
               },
               "gime": {
                 "enum": [

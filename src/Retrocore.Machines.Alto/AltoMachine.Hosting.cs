@@ -37,7 +37,7 @@ public sealed partial class AltoMachine : IMachine, IMachineClock, IMachineLifec
 
     IReadOnlyList<string> IMachine.MemoryAreas => s_areas;
 
-    IReadOnlyList<IDevice> IMachine.Devices => Disk.Drives;
+    IReadOnlyList<IDevice> IMachine.Devices => Trident is { } trident ? [.. Disk.Drives, .. trident.Drives] : Disk.Drives;
 
     ProcessorCycle IMachine.LastCycle => default;
 

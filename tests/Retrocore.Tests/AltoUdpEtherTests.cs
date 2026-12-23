@@ -4,6 +4,7 @@
 
 using System.Diagnostics;
 using System.Net;
+using System.Net.Sockets;
 using Retrocore.Hosting;
 
 namespace Retrocore.Tests;
@@ -57,6 +58,33 @@ public class AltoUdpEtherTests
     }
 
     /// <summary>
+    ///  A datagram comes from the port that it goes to, as the IFS server needs.
+    /// </summary>
+    [TestMethod]
+    public void SendsFromThePortItListensOn()
+    {
+        using UdpClient listener = new(AddressFamily.InterNetwork);
+        listener.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, optionValue: true);
+        listener.Client.Bind(new IPEndPoint(IPAddress.Any, AltoUdpEther.ComputerPort));
+        listener.JoinMulticastGroup(IPAddress.Parse("239.255.42.24"), IPAddress.Loopback);
+        listener.Client.ReceiveTimeout = 10_000;
+        using AltoUdpEther ether = new(network: false);
+        ushort[] packet = [0x0001, 0x1357, (ushort)Random.Shared.Next(0x10000)];
+        ether.Send(packet);
+
+        // Other runs of the tests can be on the cable too.
+        IPEndPoint from = new(IPAddress.Any, 0);
+        byte[] datagram;
+        do
+        {
+            datagram = listener.Receive(ref from);
+        }
+        while (!datagram.AsSpan().SequenceEqual(AltoUdpEther.Encode(packet)));
+
+        from.Port.Should().Be(AltoUdpEther.ComputerPort);
+    }
+
+    /// <summary>
     ///  A packet broadcast on two networks is taken once, and again when its sender repeats it.
     /// </summary>
     [TestMethod]
@@ -69,7 +97,11 @@ public class AltoUdpEtherTests
         ether.IsCopy(wireless, [0, 1, 0x22, 0x11]).Should().BeTrue();
         ether.IsCopy(wired, [0, 1, 0x22, 0x11]).Should().BeFalse();
         ether.IsCopy(wireless, [0, 1, 0x22, 0x11]).Should().BeTrue();
+        ether.IsCopy(wired, [0, 2, 0x22, 0x11, 1, 2]).Should().BeFalse();
+
+        // Another station between a packet and its copy, from the same port, is another sender.
         ether.IsCopy(wired, [0, 1, 0x22, 0x12]).Should().BeFalse();
+        ether.IsCopy(wireless, [0, 2, 0x22, 0x11, 1, 2]).Should().BeTrue();
     }
 
     private static bool Hears(AltoUdpEther ether, ushort mark, TimeSpan wait)

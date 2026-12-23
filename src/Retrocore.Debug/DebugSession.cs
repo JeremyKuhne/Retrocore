@@ -56,6 +56,7 @@ internal sealed partial class DebugSession
         "mac/key",
         "mac/mouse",
         "alto/mouse",
+        "alto/keyset",
         "apple2gs/key",
         "apple2gs/mouse",
         "atari/pen"

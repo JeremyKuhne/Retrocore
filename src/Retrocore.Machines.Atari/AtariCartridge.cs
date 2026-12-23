@@ -15,7 +15,7 @@ namespace Retrocore.Machines.Atari;
 ///  <para>
 ///   A cartridge drives <c>RD4</c> to map itself at <c>$8000-$9FFF</c> and <c>RD5</c> at <c>$A000-$BFFF</c>, either
 ///   unmapping the RAM there; some turn <c>RD5</c> off from the control page to give the RAM back. The banking
-///   follows MAME's <c>a800</c> cartridge devices. Writes to the cartridge's ROM do nothing but
+///   follows MAME's <c>a800</c> cartridge devices. Writes to a cartridge's ROM do nothing but
 ///   switch Bounty Bob's banks, as reads do.
 ///  </para>
 ///  <para>

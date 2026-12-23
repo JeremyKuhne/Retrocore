@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Numerics;
+
 namespace Retrocore.Machines.Atari;
 
 /// <summary>
@@ -10,18 +12,21 @@ namespace Retrocore.Machines.Atari;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A command starts with $AA written to $555 and $55 to $2AA, where only the low eleven address bits count, so the
-///   first chips' $5555 and $2AAA do too. While the chip works, reads give its status in place of its contents: bit 7
-///   the inverse of the byte's own (0 while erasing), bit 6 the other way around at each read, bit 5 set once a write
-///   has failed, and bit 3 set once an erase no longer takes more sectors.
+///   A command starts with $AA written to $555 and $55 to $2AA. The Am29F040B's low eleven address bits alone count
+///   for these, so $5555 and $2AAA, which the chips before the B versions need, work too; the Am29F010B is taken to do
+///   the same. While the chip works, reads give its status in place of its contents: bit 7 the inverse of the byte's own
+///   (0 while erasing), bit 6 the other way around at each read, bit 5 set once a write has failed, and bit 3 set once
+///   an erase no longer takes more sectors. The Am29F040B's bit 2 toggles too, at reads of a sector it is erasing.
 ///  </para>
 ///  <para>
-///   Times are the data sheets' typical ones. Suspending an erase isn't implemented, and no sector is protected.
+///   Times are the data sheets' typical ones. The command to suspend an erase is ignored, and no sector is protected.
 ///  </para>
 /// </remarks>
 internal sealed class AtariFlashChip
 {
     private const byte Manufacturer = 0x01;
+    private const byte Am29F010B = 0x20;
+    private const byte Am29F040B = 0xA4;
 
     // The commands, and the unlocking writes before them.
     private const int UnlockAddress1 = 0x555;
@@ -34,8 +39,9 @@ internal sealed class AtariFlashChip
     private const byte EraseSector = 0x30;
     private const byte Autoselect = 0x90;
     private const byte ResetCommand = 0xF0;
+    private const byte SuspendErase = 0xB0;
 
-    // In cycles of the NTSC machine, 1.79 a microsecond: 7 us to write a byte, 300 us before a write fails, 50 us for
+    // In cycles of the NTSC machine, 1.79 a microsecond, which a PAL machine's are within 1% of: 7 us to write a byte, 300 us before a write fails, 50 us for
     // more sectors to erase, and 1 s to erase each.
     private const int ProgramCycles = 13;
     private const int FailureCycles = 537;
@@ -50,19 +56,21 @@ internal sealed class AtariFlashChip
     private AtariFlashState _state;
     private bool _identifying;
 
-    // The unlocking writes seen, 0 to 2, and whether they follow the erase command's first half.
+    // The unlocking writes seen, 0 to 2, and whether the erase command's first three writes came before them.
     private int _unlocked;
     private bool _erasePending;
 
     // The cycle the state ends at.
     private long _until;
 
-    // Bit 7 of the byte being written, inverted, and the bit that toggles.
+    // Bit 7 of the byte being written, inverted, and the two bits that toggle.
     private byte _inverse;
     private byte _toggle;
+    private byte _sectorToggle;
 
-    // The sectors to erase, a bit each.
+    // The sectors being erased, a bit each, and the contents before, for an erase called off.
     private uint _sectors;
+    private byte[] _saved = [];
 
     /// <summary>
     ///  Constructs a chip.
@@ -72,7 +80,7 @@ internal sealed class AtariFlashChip
     {
         _contents = contents;
         bool small = contents.Length == 0x20000;
-        _device = small ? (byte)0x20 : (byte)0xA4;
+        _device = small ? Am29F010B : Am29F040B;
         _sectorSize = contents.Length / 8;
 
         // The Am29F010B erases whole in a sector's time.
@@ -80,12 +88,13 @@ internal sealed class AtariFlashChip
     }
 
     /// <summary>
-    ///  Returns the chip to reading its contents, as power-on does. What it was doing is lost.
+    ///  Returns the chip to reading its contents, as power-on does.
     /// </summary>
     public void Reset()
     {
         _state = AtariFlashState.Reading;
         _identifying = false;
+        _saved = [];
         Relock();
     }
 
@@ -111,12 +120,14 @@ internal sealed class AtariFlashChip
         }
 
         _toggle ^= 0x40;
+        bool erasing = _state is AtariFlashState.EraseWindow or AtariFlashState.Erasing;
+        if (erasing && _device == Am29F040B && (_sectors & SectorBit(offset)) != 0) { _sectorToggle ^= 0x04; }
         return _state switch
         {
             AtariFlashState.Failing => (byte)(_inverse | _toggle | (cycle >= _until ? 0x20 : 0)),
             AtariFlashState.Programming => (byte)(_inverse | _toggle),
-            AtariFlashState.Erasing => (byte)(_toggle | 0x08),
-            _ => _toggle
+            AtariFlashState.Erasing => (byte)(_toggle | _sectorToggle | 0x08),
+            _ => (byte)(_toggle | _sectorToggle)
         };
     }
 
@@ -143,7 +154,8 @@ internal sealed class AtariFlashChip
             case AtariFlashState.EraseWindow when value == EraseSector:
                 AddSector(offset, cycle);
                 break;
-            case AtariFlashState.EraseWindow:
+            case AtariFlashState.EraseWindow when value != SuspendErase:
+                _saved.CopyTo(_contents);
                 Reset();
                 break;
         }
@@ -173,6 +185,7 @@ internal sealed class AtariFlashChip
         if (erase && value == EraseSector)
         {
             _sectors = 0;
+            _saved = _contents.ToArray();
             AddSector(offset, cycle);
             return;
         }
@@ -182,6 +195,7 @@ internal sealed class AtariFlashChip
         {
             case EraseChip when erase:
                 _contents.Span.Fill(0xFF);
+                _sectors = 0xFF;
                 _state = AtariFlashState.Erasing;
                 _until = cycle + _chipEraseCycles;
                 break;
@@ -210,26 +224,23 @@ internal sealed class AtariFlashChip
 
     private void AddSector(int offset, long cycle)
     {
-        _sectors |= 1u << (offset / _sectorSize);
+        // The contents change at once, as reads by the CPU show the status until the erase ends.
+        _sectors |= SectorBit(offset);
+        _contents.Span.Slice(offset / _sectorSize * _sectorSize, _sectorSize).Fill(0xFF);
         _state = AtariFlashState.EraseWindow;
         _until = cycle + EraseWindowCycles;
     }
+
+    private uint SectorBit(int offset) => 1u << (offset / _sectorSize);
 
     // Ends what the chip had finished by a cycle.
     private void Update(long cycle)
     {
         if (_state == AtariFlashState.EraseWindow && cycle >= _until)
         {
-            int count = 0;
-            for (int sector = 0; sector < 8; sector++)
-            {
-                if ((_sectors & (1u << sector)) == 0) { continue; }
-                _contents.Span.Slice(sector * _sectorSize, _sectorSize).Fill(0xFF);
-                count++;
-            }
-
+            _saved = [];
             _state = AtariFlashState.Erasing;
-            _until += (long)count * EraseCycles;
+            _until += (long)BitOperations.PopCount(_sectors) * EraseCycles;
         }
 
         if (_state is AtariFlashState.Programming or AtariFlashState.Erasing && cycle >= _until)

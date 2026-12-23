@@ -110,6 +110,43 @@ public class AtariFlashTests
     }
 
     /// <summary>
+    ///  The Am29F040B's bit 2 toggles at reads of a sector it is erasing, and only there; the Am29F010B has no such bit.
+    /// </summary>
+    /// <param name="size">The chip's size.</param>
+    /// <param name="toggled">What reading the sector twice changes.</param>
+    [TestMethod]
+    [DataRow(0x20000, 0x40)]
+    [DataRow(0x80000, 0x44)]
+    public void ShowsTheSectorBeingErased(int size, int toggled)
+    {
+        AtariFlashChip chip = new(Filled(size, 0));
+        Command(chip, 0x80);
+        chip.Write(0x5555, 0xAA, 0);
+        chip.Write(0x2AAA, 0x55, 0);
+        chip.Write(0, 0x30, 0);
+        (chip.Read(0, 10) ^ chip.Read(0, 20)).Should().Be(toggled);
+        (chip.Read(0, 1000) ^ chip.Read(0, 1010)).Should().Be(toggled);
+        (chip.Read(size - 1, 1020) ^ chip.Read(size - 1, 1030)).Should().Be(0x40);
+    }
+
+    /// <summary>
+    ///  A sector erase is done without polling, as a power-on after it shows.
+    /// </summary>
+    [TestMethod]
+    public void AnEraseNeedsNoPolling()
+    {
+        byte[] contents = Filled(0x20000, 0);
+        AtariFlashChip chip = new(contents);
+        Command(chip, 0x80);
+        chip.Write(0x5555, 0xAA, 0);
+        chip.Write(0x2AAA, 0x55, 0);
+        chip.Write(0, 0x30, 0);
+        chip.Reset();
+        contents[0].Should().Be(0xFF);
+        contents[0x4000].Should().Be(0);
+    }
+
+    /// <summary>
     ///  Another command before a sector erase starts calls it off.
     /// </summary>
     [TestMethod]
@@ -121,8 +158,9 @@ public class AtariFlashTests
         chip.Write(0x5555, 0xAA, 0);
         chip.Write(0x2AAA, 0x55, 0);
         chip.Write(0, 0x30, 0);
+        chip.Write(0x4000, 0x30, 10);
         chip.Write(0, 0xF0, 50);
-        chip.Read(0, Second * 2).Should().Be(0);
+        chip.Read(0, 50).Should().Be(0);
         contents.Should().AllBeEquivalentTo((byte)0);
     }
 
@@ -184,6 +222,14 @@ public class AtariFlashTests
         cartridge.Reset();
         cartridge.Rom[^1].Should().Be(0x12);
         cartridge.Rom[0x7FFFF].Should().Be(0xFF);
+
+        // The first's are in banks 2 and 1.
+        Write(2, 0xB555, 0xAA);
+        Write(1, 0xAAAA, 0x55);
+        Write(2, 0xB555, 0xA0);
+        Write(0x3F, 0xBFFF, 0x34);
+        cartridge.Rom[0x7FFFF].Should().Be(0x34);
+        cartridge.Rom[^1].Should().Be(0x12);
 
         void Write(int bank, ushort address, byte value)
         {

@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.Alto;
 using Retrocore.Debug;
+using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Isa;
 using Retrocore.Machines.Alto;
@@ -225,6 +226,97 @@ public class AltoDebugTargetTests
     }
 
     /// <summary>
+    ///  The launch's model is the Alto II, or the Alto I with 64K words and its only control store.
+    /// </summary>
+    [TestMethod]
+    public void LaunchPicksTheModel()
+    {
+        using AltoDebugTarget two = AltoDebugTarget.Launch(new() { ["model"] = "alto2" });
+        two.Machine.Engine.Model.Should().Be(AltoModel.AltoII);
+        two.MachineState().String("model").Should().Be("Alto II");
+
+        using AltoDebugTarget one = AltoDebugTarget.Launch(
+            new() { ["model"] = "alto1", ["controlStore"] = "1kRom" });
+
+        one.Machine.Engine.Model.Should().Be(AltoModel.AltoI);
+        one.Machine.Engine.Configuration.Should().Be(AltoControlStoreConfiguration.OneKRam);
+        one.Machine.Memory.BankCount.Should().Be(1);
+        one.MachineState().String("model").Should().Be("Alto I");
+        one.Hardware().Single(row => row.Id == "microcode").Description.Should().Contain("AltoIRom0.mu");
+
+        Action unknown = () => AltoDebugTarget.Launch(new() { ["model"] = "alto3" });
+        unknown.Should().Throw<ArgumentException>().WithMessage("*alto3*");
+        Action rom1 = () => AltoDebugTarget.Launch(new() { ["model"] = "alto1", ["controlStore"] = "2kRom" });
+        rom1.Should().Throw<ArgumentException>().WithMessage("*Alto I*");
+    }
+
+    /// <summary>
+    ///  The launch holds the keys it names at its boot and at each reset.
+    /// </summary>
+    [TestMethod]
+    public void LaunchHoldsTheBootKeys()
+    {
+        using AltoDebugTarget target = AltoDebugTarget.Launch(new() { ["bootKeys"] = "bs '" });
+        target.Machine.BootKeys.Should().Equal(AltoKey.Backspace, AltoKey.Quote);
+        target.Machine.Keyboard.IsDown(AltoKey.Quote).Should().BeTrue();
+        target.Machine.Keyboard.Clear();
+        target.Reset();
+        target.Machine.Keyboard.IsDown(AltoKey.Backspace).Should().BeTrue();
+
+        using AltoDebugTarget others = AltoDebugTarget.Launch(new() { ["bootKeys"] = "LF top Middle D" });
+        others.Machine.BootKeys.Should().Equal(AltoKey.LineFeed, AltoKey.BlankTop, AltoKey.BlankMiddle, AltoKey.D);
+
+        using AltoDebugTarget none = AltoDebugTarget.Launch(new() { ["bootKeys"] = "" });
+        none.Machine.BootKeys.Should().BeEmpty();
+        foreach (string wrong in (string[])["ESC", "+", "~"])
+        {
+            Action launch = () => AltoDebugTarget.Launch(new() { ["bootKeys"] = wrong });
+            launch.Should().Throw<ArgumentException>().WithMessage($"*{wrong}*");
+        }
+    }
+
+    /// <summary>
+    ///  The launch fits the Ethernet board only when it asks for it, with the address it gives or a random one.
+    /// </summary>
+    [TestMethod]
+    public void LaunchFitsTheEthernet()
+    {
+        using (AltoDebugTarget without = AltoDebugTarget.Launch([]))
+        {
+            without.Machine.Ethernet.Should().BeNull();
+            without.Hardware().Single(row => row.Id == "ethernet").Value.Should().Be("None");
+        }
+
+        using (AltoDebugTarget target =
+            AltoDebugTarget.Launch(new() { ["ethernet"] = "computer", ["hostAddress"] = 42 }))
+        {
+            AltoEthernet board = AltoTestEther.Board(target.Machine);
+            board.HostAddress.Should().Be(42);
+            board.Ether.Should().NotBeNull();
+            target.Hardware().Single(row => row.Id == "ethernet").Value.Should().Be("Host 42 (52B)");
+        }
+
+        using (AltoDebugTarget target = AltoDebugTarget.Launch(new() { ["ethernet"] = "computer" }))
+        {
+            AltoTestEther.Board(target.Machine).HostAddress.Should().BeInRange(1, 254);
+        }
+
+        // A machine that is off has the board, and doesn't open the network.
+        JsonObject off = new() { ["machine"] = "alto", ["ethernet"] = "computer" };
+        using (AltoDebugTarget target = (AltoDebugTarget)OffMachine.Build(off))
+        {
+            AltoTestEther.Board(target.Machine).Ether.Should().BeNull();
+            OffMachine.Off(target.Hardware(), off).Single(row => row.Id == "ethernet").Value
+                .Should().Contain("random");
+        }
+
+        Action unknown = () => AltoDebugTarget.Launch(new() { ["ethernet"] = "token ring" });
+        unknown.Should().Throw<ArgumentException>().WithMessage("*token ring*");
+        Action address = () => AltoDebugTarget.Launch(new() { ["ethernet"] = "computer", ["hostAddress"] = 255 });
+        address.Should().Throw<ArgumentException>().WithMessage("*255*");
+    }
+
+    /// <summary>
     ///  The launch's drives are the model it names, or the one its packs are for; the other model's pack is refused.
     /// </summary>
     [TestMethod]
@@ -262,6 +354,201 @@ public class AltoDebugTargetTests
             using AltoDebugTarget target = AltoDebugTarget.Launch(launch);
             return target.Machine.Disk.Model;
         }
+    }
+
+    /// <summary>
+    ///  The launch fits as many Trident drives as it names, or as its packs need, each pack's size giving its model;
+    ///  retro/media ejects and loads them, and a wrong size leaves the drive's pack in.
+    /// </summary>
+    [TestMethod]
+    public void LaunchFitsTridentDrives()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"alto-trident-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string pack = Path.Join(folder, "small.dsk80");
+            using (FileStream file = File.Create(pack))
+            {
+                file.SetLength(TridentModel.T80.ImageBytes);
+            }
+
+            string wrong = Path.Join(folder, "wrong.dsk80");
+            File.WriteAllBytes(wrong, new byte[100]);
+
+            using (AltoDebugTarget none = AltoDebugTarget.Launch([]))
+            {
+                none.Machine.Trident.Should().BeNull();
+                none.Hardware().Single(row => row.Id == "trident").Value.Should().Be("None");
+            }
+
+            string large = Path.Join(folder, "large.dsk300");
+            using (FileStream file = File.Create(large))
+            {
+                file.SetLength(TridentModel.T300.ImageBytes);
+            }
+
+            JsonObject launch = new() { ["hardDisks"] = new JsonArray(null, large) };
+            using AltoDebugTarget target = AltoDebugTarget.Launch(launch);
+            TridentController trident = target.Machine.Trident ?? throw new InvalidOperationException("No Trident.");
+            trident.Drives.Should().HaveCount(2);
+            trident.Drives[0].Pack.Should().BeNull();
+            trident.Drives[1].Pack.Should().NotBeNull();
+            trident.Drives[1].Model.Should().Be(TridentModel.T300);
+            (trident.Drives[1].Media?.Changed).Should().BeFalse();
+            target.InstalledDevices.Select(device => device.Id).Should().Equal("disk0", "disk1", "trident0", "trident1");
+            target.Hardware().Single(row => row.Id == "trident").Value.Should().Be("2 drives");
+
+            JsonObject insert = new()
+            {
+                ["device"] = "trident",
+                ["action"] = "insert",
+                ["drive"] = 1,
+                ["path"] = wrong
+            };
+
+            Action refused = () => target.Requests["retro/media"](insert);
+            refused.Should().Throw<ArgumentException>().WithMessage("*100 bytes*");
+            trident.Drives[1].Pack.Should().NotBeNull();
+            JsonObject eject = new() { ["device"] = "trident", ["action"] = "eject", ["drive"] = 1 };
+            target.Requests["retro/media"](eject);
+            trident.Drives[1].Pack.Should().BeNull();
+
+            Action few = () => AltoDebugTarget.Launch(new()
+            {
+                ["hardDisks"] = new JsonArray(pack, pack),
+                ["tridentDrives"] = 1
+            });
+
+            few.Should().Throw<ArgumentException>().WithMessage("*2 images*1 Trident*");
+            Action many = () => AltoDebugTarget.Launch(new() { ["tridentDrives"] = 9 });
+            many.Should().Throw<ArgumentException>().WithMessage("*0 to 8*");
+            Action size = () => AltoDebugTarget.Launch(new() { ["hardDisks"] = new JsonArray(wrong) });
+            size.Should().Throw<ArgumentException>().WithMessage("hardDisks?0?:*100 bytes*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The launch fits the Orbit and its Dover when asked to, and the printer's pages go into a PDF file.
+    /// </summary>
+    [TestMethod]
+    public void LaunchFitsTheDover()
+    {
+        using (AltoDebugTarget none = AltoDebugTarget.Launch([]))
+        {
+            none.Machine.Orbit.Should().BeNull();
+            none.Machine.Dover.Should().BeNull();
+            none.InstalledDevices.Select(device => device.Id).Should().Equal("disk0", "disk1");
+            none.Hardware().Single(row => row.Id == "printer").Value.Should().Be("None");
+        }
+
+        int milliseconds = 0;
+        string path = Path.Join(Path.GetTempPath(), $"alto-dover-{Guid.NewGuid():N}.pdf");
+        try
+        {
+            using AltoDebugTarget target = AltoDebugTarget.Launch(new() { ["doverPrinter"] = true });
+            DoverPrinter dover = target.Machine.Dover ?? throw new InvalidOperationException("No Dover.");
+            target.InstalledDevices.Select(device => device.Id).Should().Equal("disk0", "disk1", "printer");
+            target.Hardware().Single(row => row.Id == "printer").Value.Should().Be("Dover laser printer");
+            Act("record");
+
+            // Two requests make one blank sheet.
+            dover.RequestPrint();
+            Run(500);
+            dover.RequestPrint();
+            Run(3000);
+            dover.Sheets.Should().Be(1);
+            Act("eject");
+            PdfPages.Read(File.ReadAllBytes(path)).Should().ContainSingle();
+
+            // The next file is a document of its own.
+            dover.RequestPrint();
+            Run(3500);
+            Act("record");
+            Run(7000);
+            Act("eject");
+            PdfPages.Read(File.ReadAllBytes(path)).Should().ContainSingle();
+
+            void Act(string action)
+            {
+                JsonObject args = new() { ["path"] = path };
+                MediaActions.Device(dover.Device, action, args, (what, with) => target.DeviceAction(dover.Device, what, with));
+            }
+
+            void Run(int time)
+            {
+                for (int end = milliseconds + time; milliseconds < end; milliseconds++)
+                {
+                    dover.Step(milliseconds * 1_000_000L);
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    ///  A Trident drive makes a blank pack of either model whatever it holds, in that model's format alone.
+    /// </summary>
+    [TestMethod]
+    public void MakesBlankTridentPacks()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"alto-trident-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            using AltoDebugTarget target = AltoDebugTarget.Launch(new() { ["tridentDrives"] = 1 });
+            TridentDrive drive = target.Machine.Trident?.Drives[0] ?? throw new InvalidOperationException("No Trident.");
+            Blank("300", "first.dsk300");
+            (drive.Pack?.Model).Should().Be(TridentModel.T300);
+            drive.Info.SaveFormats.Should().Equal("dsk300");
+            Blank("80", "second.dsk80");
+            (drive.Pack?.Model).Should().Be(TridentModel.T80);
+            Action other = () => Blank("300", "third.dsk80");
+            other.Should().Throw<ArgumentException>();
+
+            void Blank(string kind, string file)
+            {
+                target.Requests["retro/media"](new()
+                {
+                    ["device"] = "trident",
+                    ["action"] = "createBlank",
+                    ["drive"] = 0,
+                    ["blank"] = kind,
+                    ["path"] = Path.Join(folder, file),
+                    ["mountGeneration"] = drive.MountGeneration
+                });
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The Desktop's Trident setting is the drives that the launch's packs bring, and fewer drives take packs with them.
+    /// </summary>
+    [TestMethod]
+    public void TheTridentSettingFollowsThePacks()
+    {
+        JsonObject two = new() { ["machine"] = "alto", ["hardDisks"] = new JsonArray("a.dsk80", null) };
+        MachineChoice drives = (MachineCatalog.Find(two) ?? throw new AssertFailedException("No Alto."))
+            .Choices.Single(choice => choice.Option == "tridentDrives");
+
+        MachineCatalog.Value(drives, new() { ["machine"] = "alto" }).Should().Be(0);
+        MachineCatalog.Value(drives, two).Should().Be(2);
+        MachineCatalog.WithSetting(two, drives, 1).ToJsonString()
+            .Should().Be("""{"machine":"alto","hardDisks":["a.dsk80"]}""");
+
+        MachineCatalog.WithSetting(two, drives, 0).ToJsonString().Should().Be("""{"machine":"alto"}""");
+        MachineCatalog.WithSetting(two, drives, 3).Int("tridentDrives").Should().Be(3);
     }
 
     /// <summary>
@@ -388,6 +675,29 @@ public class AltoDebugTargetTests
     }
 
     /// <summary>
+    ///  The display panel's keyset keys, by place from the left, go down and up, or up all together.
+    /// </summary>
+    [TestMethod]
+    public void TakesTheKeyset()
+    {
+        AltoDebugTarget target = Start(out _);
+        AltoMouse mouse = target.Machine.Mouse;
+        Func<JsonObject, JsonObject> keyset = target.Requests["alto/keyset"];
+        keyset(new() { ["code"] = 0, ["pressed"] = true });
+        keyset(new() { ["code"] = 4, ["pressed"] = true });
+        Down().Should().Equal(0, 4);
+        keyset(new() { ["code"] = 0, ["pressed"] = false });
+        Down().Should().Equal(4);
+        keyset(new() { ["releaseAll"] = true });
+        Down().Should().BeEmpty();
+
+        Action wrong = () => keyset(new() { ["code"] = 5, ["pressed"] = true });
+        wrong.Should().Throw<ArgumentException>();
+
+        IEnumerable<int> Down() => Enumerable.Range(0, AltoMouse.KeysetKeys).Where(mouse.IsKeysetDown);
+    }
+
+    /// <summary>
     ///  Through the debugger: an <c>alto</c> launch stops at entry between instructions, a step runs one, and the
     ///  Disassembly view writes the instruction at the program counter.
     /// </summary>
@@ -413,6 +723,7 @@ public class AltoDebugTargetTests
         (pc % 2).Should().Be(0, "instructions are words");
 
         client.Request("alto/mouse", new() { ["dx"] = 3, ["pressed"] = true, ["button"] = 1 });
+        client.Request("alto/keyset", new() { ["code"] = 2, ["pressed"] = true });
 
         JsonObject[] rows = Disassemble(client, (int)pc, count: 1);
         rows[0].String("instruction").Should().NotStartWith(".byte", $"from {entry:X} the step reached a word at {pc:X}");
@@ -449,7 +760,7 @@ public class AltoDebugTargetTests
         alto.Engine.Skip = false;
         ICpuDebugView view = alto.Engine;
         view.TrySetRegister("BANK", (uint)AltoMicrocodeBank.Rom0);
-        view.TrySetRegister("PC", (uint)AltoMachine.EmulatorStart);
+        view.TrySetRegister("PC", (uint)alto.EmulatorStart);
         return new AltoDebugTarget(alto);
     }
 

@@ -44,7 +44,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 
 | Machine | Device | Id | Notes |
 | --- | --- | --- | --- |
-| Apple-1, Model I/III/4, Model 100/Tandy 102, CoCo, BBC Micro, Atari, Altair | Cassette | `cassette` | Plays and records tape images in the machine's format (`.wav` on the Apple-1, `.wav` on the Model 100, which also plays a `.ba`, `.do` or `.co` file as the ROM saves it and saves a tape's file as one, `.cas` on the TRS-80s, `.cas` or a `.wav` recording on the Atari 410, `.cas` or a `.wav` recording on the CoCo, which plays it through the cassette input's comparator, `.uef` on the BBC Micro, `.tap` on the Altair 88-ACR). The Atari 410 has deck controls and independent write-protect toggling; on the others a playing tape shows as write-protected. A recording is a changed tape, saved like a disk (below). |
+| Apple-1, Model I/III/4, Model 100/Tandy 102, CoCo, BBC Micro, Atari, Altair, IMSAI | Cassette | `cassette` | Plays and records tape images in the machine's format (`.wav` on the Apple-1, `.wav` on the Model 100, which also plays a `.ba`, `.do` or `.co` file as the ROM saves it and saves a tape's file as one, `.cas` on the TRS-80s, `.cas` or a `.wav` recording on the Atari 410, `.cas` or a `.wav` recording on the CoCo, which plays it through the cassette input's comparator, `.uef` on the BBC Micro, `.tap` on the Altair 88-ACR and the IMSAI's MIO). The Atari 410 has deck controls and independent write-protect toggling; on the others a playing tape shows as write-protected. A recording is a changed tape, saved like a disk (below). |
 | Adam | Data Pack drives | `dataPack1`, `dataPack2` | Present with MAME's `adam_ddp` set, or with the SDK's build (`roms: sdk`, or no folder named and no whole set in the cache). Takes `.ddp` images (256 blocks of 1K), laid on the tape's two tracks as flux; the drive's 6801 firmware reads and records them. Supports insert, eject, a lock (the drive records nothing on a locked pack; the image doesn't keep it), and saving a changed pack to its image or as another `.ddp`, its changed blocks named. The drive moves the tape at 20 or 80 inches a second as its firmware selects; the host's tape speed setting applies while a pack moves. |
 | Adam | Disk drive | `disk0` | Present with MAME's `adam_fdc` set, or with the SDK's build: the first disk drive (DS1, ADAMnet device 4), its own 6801 and WD2793 on ADAMnet. Takes 160K or 320K `.dsk` images (40 tracks of eight 512-byte sectors a side), IMD or DMK; reads side 0 only, so a 320K image's second side is kept but not read. Supports insert, eject, write protect, and saving a changed disk to its image or as another `.dsk`, IMD or DMK. EOS boots it at power-on. |
 | Adam | Disk drive | `disk1` | Present with MAME's `adam_fdc` set, or with the SDK's build, as in MAME's Adam: the second disk drive (DS2, ADAMnet device 5), the same as the first with its own 6801 and WD2793. Takes the same images and supports the same actions; EOS boots a disk in it when the first drive is empty. |
@@ -59,34 +59,41 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Apple II | 3.5 drive 1-2 | `disk35d1`, `disk35d2` | Present while the 3.5 disk controller, of either kind (`disk35Mode`), is in a slot (`disk35`, or **Add Card**). SuperDrives: 400K and 800K Apple disks and 720K and 1440K MFM disks, from `.po`, `.2mg`, `.hdv`, `.img` and 3.5-inch `.dsk` images; write protection can be changed, and a changed disk saves to its image (a 2MG keeps its header, comment and creator data, and its locked flag is the lock) or as `.po`, `.2mg`, `.hdv` or `.img`. The `simple` controller's head is where the last block was, its track, side and sector by the disk's layout, and a block shows as reading or writing for a thirtieth of a second; the `hardware` one's is the mechanism's own track and side, and it shows as reading while its disk turns. A program's CONTROL eject takes the disk out. |
 | Apple II, Apple IIgs, Apple III | ProFile (slot N) | `slotNprofile` | Apple's ProFile hard disk on a ProFile card (`proFiles`, or **Add Card**). Takes ProDOS-order images (`.po`, `.hdv`, or a `.2mg` of them) of up to 65535 blocks, which the machine can write unless locked; inserting, ejecting, locking and saving (to its image, or as `.po`, `.hdv` or `.2mg`) are allowed. A ProFile has no write-protect tab, so a write to a locked image fails as a failed write does: an I/O error to ProDOS and SOS, which cannot be told why. A block it reads or writes shows as reading or writing for a thirtieth of a second. |
 | Apple II | Retrocore Block Controller | `blockController` | Retrocore's own ProDOS block device card, which a launch installs in slot 7 with a `.po`, `.hdv` or `.2mg` `diskImage` (unless `diskController: "diskII"`, or `diskBootRom` with no `diskController`, asks for the Disk II), or empty with `diskController: "blockController"` and no `diskImage` or `dos`. Its disk can be inserted (`.po`, `.hdv` or `.2mg`, up to 65535 blocks) and ejected while the machine runs, and loads with its lock as the [default lock](#the-default-lock) says; the machine writes it in memory and it saves (to its image, or as `.po`, `.hdv` or `.2mg`). The lock refuses writes at once (ProDOS's write-protected error, $2B), and the slot ROM's capability byte follows it at once. An empty slot answers $2F, device off-line, and a boot from it goes on with the startup scan ([Apple2.md](Apple2.md)). A block command shows as reading or writing for a thirtieth of a second. |
-| Model I (with the Expansion Interface), III, 4, II, Kaypro II and 4, Model 100/Tandy 102, Atari | Printer | `printer` | The parallel printer port, on the Atari an 850 Interface Module's ([Atari800.md](Atari800.md)): the bytes the machine prints go to the file **Record** names (`.txt` or `.prn`), as they come. With no file they are held, none dropped, and go into the next file named first. A reset leaves them; ejecting closes the file. |
+| Model I (with the Expansion Interface), III, 4, II, Kaypro II and 4, Model 100/Tandy 102, Atari, IMSAI (with `linePrinter`) | Printer | `printer` | The parallel printer port, on the Atari an 850 Interface Module's ([Atari800.md](Atari800.md)): the bytes the machine prints go to the file **Record** names (`.txt` or `.prn`), as they come. With no file they are held, none dropped, and go into the next file named first. A reset leaves them; ejecting closes the file. |
 | Atari | Serial ports | `serial1`-`serial4` | With the launch's `serialPorts`, what the 850 Interface Module's `R1:` to `R4:` send, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**, at the rate the program set, while the program has concurrent input active on it. See [Atari800.md](Atari800.md). |
 | Model II, Kaypro II and 4 | Serial ports | `serialA`, `serialB` (Model II); `serial` (Kaypro, channel A) | What the SIO's channels send, to a file as the printer's are (`.txt` or `.bin`). The Kaypro's channel B is its keyboard, not a port. The Kaypro's port takes what the host **sends**, at the rate and format the program set, while its receiver is on; the Model II's receive nothing yet. See [Kaypro.md](Kaypro.md#the-machine). |
 | Model 100/Tandy 102 | Portable Disk Drive | `tpdd` | A TPDD with a `.pdd1` disk or a TPDD-2 with a `.pdd2`, on the RS-232 connector while it holds one, or a folder on the host served as a TPDD's disk with **Insert Folder**. A disk saves in its own model's format, is journalled and can be undone; a folder takes the machine's writes as they come. See [Trs80Model100.md](Trs80Model100.md#the-disk-drive). |
 | Model 100/Tandy 102 | RS-232 port | `serial` | What the IM6402 UART sends on the RS-232 connector at the rate and format the ROM set, to a file as the printer's are (`.txt` or `.bin`); it takes what the host **sends**, at that rate, through RST 6.5; see [Trs80Model100.md](Trs80Model100.md#the-serial-port-and-printer). |
 | Apple IIgs | 3.5-inch drives | `disk35d1`, `disk35d2` | The disk port's Apple 3.5 Drives, slot 5: 400K and 800K disks as `.po`, `.2mg`, `.hdv`, `.img` and `.dsk` images, with write protection, and saving as on the Apple II. A disk that the machine ejects is kept to be saved. |
+| Apple IIgs | 3.5 controller's drives | `slotNdisk35d1`, `slotNdisk35d2` | Present for each 3.5 controller with Apple's firmware, which **Add Card** puts in a slot. SuperDrives, as on the Apple II. |
 | Apple IIgs | 5.25-inch drives | `disk525d1`, `disk525d2` | The disk port's Apple 5.25 Drives, slot 6, taking the Apple II's `.dsk`, `.do`, `.po` and `.woz` disks. |
 | Apple IIgs | Disk II cards' drives | `disk1`, `disk2` (slot 6); `slotNdisk1`, `slotNdisk2` (other slots) | As on the Apple II, for each Disk II card that **Add Card** puts in a slot, besides the disk port's drives. |
 | Apple IIgs | Retrocore Block Controller | `blockController` | As on the Apple II, in slot 7, for a `diskImage` larger than a floppy disk, or for one of any size or none with `diskController: "blockController"`. |
 | Apple IIgs | Serial ports | `serial1`, `serial2` | What the printer port and the modem port send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**. See [AppleIIgs.md](AppleIIgs.md). |
 | Lisa | Floppy and ProFile | `floppy`, `profile` | The Sony drive takes DiskCopy 4.2 `.image` or `.dc42` disks; the ProFile takes raw `.image` blocks or DiskCopy `.dc42` images. Both save to their images ([Lisa.md](Lisa.md)). |
 | Lisa | Serial ports | `serialA`, `serialB` | What the Z8530's channels send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**, at the rate its transmitter is set to, while its receiver is on; see [Lisa.md](Lisa.md). |
-| Atari ST | Floppy drives | `disk0`, `disk1` | Drives A and B: `.st` and `.msa` images, and DMK and IMD, saved to their images ([AtariST.md](AtariST.md)). |
+| Atari ST | Floppy drives | `disk0`, `disk1` | Drives A and B: `.st` and `.msa` images, on the Mega STE high-density ones too, and DMK and IMD, saved to their images ([AtariST.md](AtariST.md)). |
+| Atari ST, Mega ST, STacy, STE, Mega STE | Cartridge port | `cartridge` | A `.bin`, `.img` or `.rom` image of up to 128 KB; a change asks for a reset ([CartridgeSlots.md](CartridgeSlots.md)). |
 | Atari ST | Printer, serial and MIDI ports | `printer`, `serial`, `midi` | What each port sends, to a file; the serial port and MIDI IN take what the host **sends**. |
-| Atari ST, Mega ST, STE | Hard disks | `acsi0`-`acsi7` | One place, or as many as the launch's `hardDisks` has: raw `.img` or `.hda` images of 512-byte blocks, saved to their images ([AtariST.md](AtariST.md#hard-disks)). |
+| Atari Mega STE | Two more serial ports | `modem2`, `serial2` | What the Z8530's channels send, as the `serial` port's; each takes what the host **sends**. |
+| Atari ST, Mega ST, STacy, STE, Mega STE | Hard disks | `acsi0`-`acsi7` | One place, or as many as the launch's `hardDisks` has: raw `.img` or `.hda` images of 512-byte blocks, saved to their images ([AtariST.md](AtariST.md#hard-disks)). |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE | Floppy drives | `disk1`-`disk3` | The internal drive, 400K on the 128K and 512K and 800K on the others, and, when they are there, the external one, `disk2`, and the SE's second internal one, `disk3`, take DiskCopy 4.2 `.dc42` or `.image` disks or raw `.img` or `.dsk` ones, and save to their images ([Macintosh.md](Macintosh.md)). |
 | Macintosh Plus, SE | SCSI hard disks | `scsi0`-`scsi6` | One place, or as many as the launch's `hardDisks` has: raw `.img` or `.hda` images of 512-byte blocks, saved to their images ([Macintosh.md](Macintosh.md)). |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE | Serial ports | `serialA`, `serialB` | The modem and printer ports, on the Z8530's channels A and B, as the Lisa's are; what a port sends goes out while the program has RTS on ([Macintosh.md](Macintosh.md)). |
+| Xerox Alto | Diablo drives | `disk0`, `disk1` | Packs of the Model 31 (`.dsk`) or 44 (`.dsk44`), both drives the same model, saved to their images. |
+| Xerox Alto | Trident drives | `trident0`-`trident7` | With the launch's `tridentDrives` or `hardDisks`: packs of the T-80 (`.dsk80`, 76 MB) or T-300 (`.dsk300`, 289 MB), saved to their images. A blank one has no format until the Alto's `TRIEX` or `TFU` writes it. |
+| Xerox Alto | Dover printer | `printer` | With the launch's `doverPrinter`: the Orbit, Xerox's image generator, and a Dover laser printer on it. **Record** names a `.pdf` file, which has every sheet so far after each one comes out. Xerox's `Orbit` prints text files, and `Spruce` Press files, with the fonts on a Trident pack. |
 | CoCo | Serial I/O, RS-232 Pak | `serial`; `rs232` (with `rs232Pak`, or in a `multiPak` slot) | What the serial I/O port sends bit by bit on PIA 1's PA1, read at the launch's `serialBaud` (600 by default, as `PRINT #-2` starts), and what the RS-232 Pak's 6551 sends at its programmed rate, to a file as the printer's are (`.txt` or `.bin`). Both take what the host **sends**: text or a file, into PB0 on a line's cable (`serialCable` `line`) at `serialBaud`, or into the 6551 at its rate; see [Coco.md](Coco.md#serial-ports). |
 | Dragon | Parallel printer | `printer` | What the Centronics port gets, to a file as the printers' are ([Dragon.md](Dragon.md)). |
-| Dragon 64, Tano Dragon 64, Dragon 200 | Serial port | `serial` | What the 6551 sends at its programmed rate, to a file as the printer's are (`.txt` or `.bin`). It takes what the host **sends**, text or a file, while the program has DTR on ([Dragon.md](Dragon.md)). |
+| Dragon 64, Tano Dragon 64, Dragon 200, Dragon 200-E | Serial port | `serial` | What the 6551 sends at its programmed rate, to a file as the printer's are (`.txt` or `.bin`). It takes what the host **sends**, text or a file, while the program has DTR on ([Dragon.md](Dragon.md)). |
 
-Cartridges are launch-time ROM inputs, not listed media devices: CoCo ROM packs use the cartridge port, the
-VIC-20 and C64 their expansion ports, Atari its cartridge slots, and the ColecoVision and Adam their cartridge slots.
-This catalog step does not implement live hot-swap. ROM-only hot-swap without save-back is separate work;
-where a format names unsupported cartridge hardware it is refused, and cartridges with volatile RAM or other runtime
-state remain launch-only. That state is not written back, journalled or offered Undo; flash is not saved back either. CoCo
-disk-controller and RS-232 paks are hardware, not ROM-only cartridges.
+Cartridges are ROM inputs, whose image is never written back. The CoCo's and Dragon's cartridge ports, the
+ColecoVision's slot and the Atari ST's port take a change of ROM while the machine runs, which mostly asks for a reset
+([CartridgeSlots.md](CartridgeSlots.md) has the rules). The VIC-20's and C64's expansion ports, the 8-bit Atari's
+slots, and the Adam's and the TI-99/4A's are filled at launch only. Where a format names unsupported cartridge hardware
+it is refused, and cartridges with volatile RAM or other runtime state remain launch-only. That state, except a
+TI-99/4A cartridge's battery-backed RAM (`cartridgeRam`), is not written back, journalled or offered Undo; flash is not saved either.
+CoCo disk-controller and RS-232 paks are hardware, not ROM-only cartridges.
 
 ## Media speed
 
@@ -187,7 +194,7 @@ option, empty ones included. Each row names the devices on it, by id:
 | --- | --- |
 | IIe | `model`, `memory`, `builtIn`, `gamePort` (the game controllers driving it), `auxiliary` (the extended 80-column card, always installed), `slot1` to `slot7` (4 the Mockingboard, 6 the Disk II and 7 the Retrocore Block Controller when the launch or Add Card installs them, and any of them the mouse card, a ProFile card, the 3.5 disk controller or the Z80 SoftCard) |
 | II, II Plus | `model`, `memory`, `builtIn`, `gamePort`, `d0Socket` (the II only: Programmer's Aid #1 or empty, as the launch's `programmersAid` says), `slot0` (the language card, a firmware card with the other BASIC, or empty, as the launch's `slot0` says), `slot1` to `slot7` (as the IIe's, and slot 3 takes a card too) |
-| Apple IIgs | `model`, `rom`, `memory`, `sound`, `disk` (the disk port with its four drives), `serial` (the two serial ports), `gamePort`, `slot1` to `slot7` (a Disk II, a Mockingboard, a ProFile card, the Retrocore Block Controller in 7, or empty), `batteryRam` (its file) |
+| Apple IIgs | `model`, `rom`, `memory`, `sound`, `disk` (the disk port with its four drives), `serial` (the two serial ports), `gamePort`, `slot1` to `slot7` (a Disk II, a Mockingboard, a ProFile card, a 3.5 controller, the Retrocore Block Controller in 7, or empty), `batteryRam` (its file) |
 | Apple III | `model`, `video` (the Plus only, with its interlace switch), `memory`, `rom`, `disk` (the built-in controller with its four drives), `environment`, `joysticks` (the game controllers driving the joystick ports), `slot1` to `slot4` (a ProFile card, the SoftCard ///, or empty) |
 | Model I | `model`, `rom`, `memory`, `cassette`, `expansion` (with the printer port when installed), `disk` (the controller and its doubler, with its drives), `lowercase` |
 | Color Computer | `model`, `cpu`, `rom`, `memory`, `video`, `cassette`, `cartridge` (the ROM CTS selects), `disk` (the disk controller, with its drives unless it is in a Multi-Pak), `serial` (the serial I/O port, and the RS-232 Pak's output unless it is in a Multi-Pak); with a Multi-Pak, `multiPak` (its switch and the slots SCS and CTS go to, as they are now) and `multiPakSlot1` to `multiPakSlot4`, each with its pak's devices (the disk controller's drives, or the RS-232 Pak's `rs232`) |
@@ -198,7 +205,8 @@ say what `retro/hardware` can do to it: `addCard` on a free IIe slot (1, 2, 4 an
 without the Retrocore Block Controller) or II and II Plus slot (those, 3, and an empty 0) or Apple IIgs slot (1 to 7, without the Retrocore Block Controller) or Apple III slot (1 to 4), `removeCard` on a Disk II card, the
 Mockingboard, the mouse card, a ProFile card, the 3.5 disk controller, the Z80 SoftCard, the SoftCard ///, or the language or firmware card in slot 0. A
 ProFile card goes in any of them; the Apple III's slots also take the SoftCard ///, one at a time (`addSoftCard3`), and no
-other card yet, and the Apple IIgs's take the Disk II, the ProFile card and the Mockingboard, in any slot.
+other card yet, and the Apple IIgs's take the Disk II, the ProFile card, the Mockingboard and the 3.5 controller with
+Apple's firmware, in any slot.
 
 ```json
 { "id": "slot5", "action": "addDiskII", "sectors": 16 }
@@ -223,13 +231,15 @@ SoftCard /// has none. The Apple III Plus's `video` row has one, `interlace`, it
 `retro/hardware` changes the machine at once, running or stopped, and returns the new `retro/devices` body. A Disk II
 added to a slot answers at $C080 plus 16 times the slot and at its ROM page, $Cn00, with firmware built from the SDK's
 sources (16- or 13-sector), so `PR#5` boots it, and the startup scan finds it after a reset. Its drives are
-`slot5disk1` and `slot5disk2`; slot 6's keep `disk1` and `disk2`. The 3.5 disk controller, one per machine, answers the
-same way with the SDK's own firmware (`Disk35.rom.asm`), or, added with `addSuperDrive`, with Apple's on its own
-processor; its drives are `disk35d1` and `disk35d2` in whichever slot it is. Removing a card ejects its disks. On the
-Apple IIgs a card answers so only once the firmware gives it its slot, as the power next comes on
-([AppleIIgs.md](AppleIIgs.md#cards)). The changes last for the session, but for that slot's setting in an Apple IIgs's
-`batteryRam` file; the launch configuration is unchanged. The session sends the same body as a `retro/devices` event
-whenever any device's state changes: on each stop, and with the running frames while the machine runs.
+`slot5disk1` and `slot5disk2`; slot 6's keep `disk1` and `disk2`. The 3.5 disk controller, one per machine, answers
+the same way with the SDK's own firmware (`Disk35.rom.asm`), or, added with `addSuperDrive`, with Apple's on its own
+processor; its drives are `disk35d1` and `disk35d2` in whichever slot it is. An Apple IIgs, whose disk port has drives
+of those names, takes one in any slot, or in several, with drives such as `slot5disk35d1` and `slot5disk35d2`. Removing a card
+ejects its disks. On the Apple IIgs a card answers so only once the firmware gives it its slot, as the power next
+comes on ([AppleIIgs.md](AppleIIgs.md#cards)). The changes last for the session, but for that slot's setting in an
+Apple IIgs's `batteryRam` file; the launch configuration is unchanged. The session sends the same body as a
+`retro/devices` event whenever any device's state changes: on each stop, and with the running frames while the machine
+runs.
 
 The body's `configuration` is what a later launch can restore: each slot's card (`languageCard` or `firmwareCard` in
 slot 0 of a II or II Plus, `mockingboard`, `softCard`, `softCard3` (the Apple III's), `mouse`, `proFile`, `disk35` or `superDrive` (the 3.5 disk controller; a later launch keeps the kind it gives itself), `diskII16` or `diskII13`; `diskII` for one with the launch's ROM dumps, `blockController` (the Retrocore Block Controller), or
@@ -301,7 +311,7 @@ If an image is written but cannot be attached, the error gives its path. The ima
 inserted manually; Retrocore does not delete a file another process may have replaced.
 
 Every tape drive but the Adam's Data Pack drives, which don't yet, makes a blank tape (`tape`), with nothing recorded on it.
-A recorder whose `record` with a `path` names a new tape (the TRS-80's, CoCo's, Apple-1's, Altair's, Model 100's,
+A recorder whose `record` with a `path` names a new tape (the TRS-80's, CoCo's, Apple-1's, Altair's, IMSAI's, Model 100's,
 BBC's and Atari's) takes it as that `record`, with `new` set so the blank file is written only where none is, and
 records onto it at once. The Datasette (PET, VIC-20, C64) inserts it as a TAP to play, for its RECORD key to record
 onto in place; a WAV holds the pulses only to the nearest sample, so a blank is not made as one. Only the blanks whose
@@ -341,9 +351,9 @@ bytes are left out of the events, not the file. `watching` false stops them. Any
 or not it has an input.
 
 A recording to a file is a changed tape. The recorders without keys (the Apple-1's, the TRS-80s', the Model 100's, the
-Color Computer's and the Altair's) write the recording's file blank when `record` starts, so the file is the tape's image:
+Color Computer's, the Altair's and the IMSAI's) write the recording's file blank when `record` starts, so the file is the tape's image:
 the tape is `changed` once the recorder hears anything, `save` writes it there (CAS on the TRS-80s, CAS or WAV on the
-Color Computer as the path's extension says, TAP on the Altair, WAV on the Apple-1, WAV, or the `.ba`, `.do` or `.co`
+Color Computer as the path's extension says, TAP on the Altair and the IMSAI, WAV on the Apple-1, WAV, or the `.ba`, `.do` or `.co`
 file on it, which Save As writes, on the Model 100) with the answers a disk's save gives, a file written at the path
 since the recording started is a `conflict`, and an eject, an insert or another `record` over a changed recording
 answers `changed` first. Recording to an occupied destination asks whether to replace it with a new recording before

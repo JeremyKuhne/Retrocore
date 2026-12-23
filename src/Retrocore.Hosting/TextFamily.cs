@@ -60,6 +60,11 @@ internal enum TextFamily
     Alto,
 
     /// <summary>
+    ///  The Atari ST's GEMDOS: a carriage return and a line feed after each line. It has no BASIC that Retrocore reads.
+    /// </summary>
+    Gemdos,
+
+    /// <summary>
     ///  The Model 100: a carriage return and a line feed after each line, in a file whose name ends in <c>.DO</c>.
     /// </summary>
     Model100

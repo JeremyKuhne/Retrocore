@@ -7,6 +7,7 @@ using Retrocore.Cpu;
 using Retrocore.Cpu.M68000;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Chips.Scsi;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.AtariST;
 
@@ -47,6 +48,11 @@ namespace Retrocore.Machines.AtariST;
 ///   with pull-ups for the four above. A PAL that sees VMA selects it [4], so its cycles are the 6850s'.
 ///  </para>
 ///  <para>
+///   The STacy is an ST with the clock, whose PAL is as the Mega ST's, and an LCD panel (<see cref="StLcdController"/>).
+///   A switch in its monitor port holds the 68901's monitor line low, as a monochrome monitor does, until a plug opens
+///   it [8]: a color monitor here is one on that port, and the panel is then taken to be out of use.
+///  </para>
+///  <para>
 ///   The STE has its ROM at <c>$E00000</c>, sampled sound (<see cref="StSampledSound"/>) with a volume control on a
 ///   serial line (<see cref="StMicrowire"/>), and two controller ports (<see cref="StControllerPorts"/>). While sound
 ///   plays, the monochrome monitor's line is inverted at the 68901, and its timer A has the sound for its input [6].
@@ -60,21 +66,27 @@ namespace Retrocore.Machines.AtariST;
 ///   lines [1, section 5.2]. The last three are the ports' (<see cref="StPorts"/>).
 ///  </para>
 ///  <para>
+///   The Mega STE's interrupts go through its system control unit (<see cref="MegaSteControlUnit"/>), and its 68000
+///   can run at 16 MHz (<see cref="MegaSteAccelerator"/>). Where the STE has controller ports it has eight switches,
+///   which read in the high byte of <c>$FF9200</c>: bit 7 is taken as 1 for sampled sound and bit 6 as 0 for a
+///   high-density drive, as TOS 2.06 has them. Bits 0 and 1 of <c>$FF860E</c> give the floppy controller 16 MHz and
+///   tell the drive [7]; TOS writes both alike, and here both make the density high. The Z85C30 at <c>$FF8C80</c> has
+///   the 68000's 8 MHz for its PCLK, 3.672 MHz for channel A and the 68901's crystal for channel B; address line 2
+///   chooses the channel and line 1 its data. Its interrupt is level 5, and gives its own vector [7]. Its waits are
+///   taken as the 68901's. Nothing is in the VME slot or the coprocessor's socket, and nothing on the network port.
+///  </para>
+///  <para>
 ///   References: [1] <em>Engineering Hardware Specification of the Atari ST Computer System</em> (Atari, 7 January
 ///   1986); [2] <em>520ST and 1040ST Service Manual</em> (Atari), with schematic C070112 (1985); [3] <em>M68000
 ///   Microprocessors User's Manual</em>, revision 8 (Motorola, 1993), appendix B; [4] schematic C100166 of the Mega ST
 ///   (Atari, 19 February 1987); [5] <em>User Manual for the Atari ST Bit-Block Transfer Processor (BLiTTER)</em>
 ///   (Atari, 17 June 1987), section 4.6; [6] schematic C300780-001 of the STE (Atari, 3 October 1989), sheets 1 to 5,
-///   and <em>STE Developer Addendum</em> (Atari, 25 May 1989).
+///   and <em>STE Developer Addendum</em> (Atari, 25 May 1989); [7] the Mega STE's schematic, revision 2 (Atari, 25
+///   April 1990), sheets 4, 7, 8 and 10; [8] the STacy's schematic C103419 (Atari, 19 January 1989), sheets 1 to 4.
 ///  </para>
 /// </remarks>
 public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 {
-    /// <summary>
-    ///  The size of a cartridge's ROM.
-    /// </summary>
-    public const int CartridgeSize = 0x2_0000;
-
     private const uint AddressMask = 0xFF_FFFF;
     private const uint CartridgeStart = 0xFA_0000;
     private const uint EndOfCartridge = 0xFC_0000;
@@ -88,6 +100,9 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const int SampledSoundOffset = 0x900;
     private const int ControllersOffset = 0x1200;
     private const int DirectionsOffset = 0x1202;
+    private const int DensityOffset = 0x60E;
+    private const ushort Switches = 0xBFFF;
+    private const ulong SerialClockA = 3_672_000;
     private const uint RomMask = 0x3_FFFE;
     private const int RomSelectSize = 0x1_0000;
 
@@ -138,7 +153,6 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private readonly uint _romStart;
     private readonly uint _romEnd;
     private readonly bool _isMonochrome;
-    private byte[] _cartridge = [];
     private ulong _clock;
     private ulong _timerRemainder;
     private ulong _keyboardRemainder;
@@ -152,6 +166,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private ulong _blitterClock;
     private int _blitterTurn;
     private bool _soundPlays;
+    private byte _density;
     private ulong _processorClock;
 
     /// <summary>
@@ -193,13 +208,24 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         _romEnd = _romStart + (uint)model.TosSize;
         _isMonochrome = monitor == StMonitor.Monochrome;
         MemoryController = new(memory, model.IsEnhanced);
-        Shifter = new(MemoryController, Glue, monitor, model.IsEnhanced);
+        Lcd = model.HasLcd && _isMonochrome ? new() : null;
+        Shifter = new(MemoryController, Glue, monitor, model.IsEnhanced, Lcd);
         Dma = new(MemoryController, FloppyController);
         if (model.IsEnhanced)
         {
             SampledSound = new(MemoryController);
             Microwire = new();
-            Controllers = new();
+            Controllers = model.IsAccelerated ? null : new();
+        }
+
+        if (model.IsAccelerated)
+        {
+            ControlUnit = new();
+            Accelerator = new();
+            SerialController = new(StMachine.ClocksPerSecond, StMachine.ClocksPerSecond, SerialClockA, TimerClock);
+            Modem2 = new(SerialController, channelB: true, "modem2", "Modem 2", "RS-232 serial port");
+            Serial2 = new(SerialController, channelB: false, "serial2", "Serial 2", "RS-232 serial port");
+            SerialController.Transmitted = (channelB, value) => (channelB ? Modem2 : Serial2).Send(value);
         }
 
         Audio = new(SoundChip, SampledSound, Microwire?.Volume);
@@ -235,6 +261,11 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     ///  Gets the video.
     /// </summary>
     public StShifter Shifter { get; }
+
+    /// <summary>
+    ///  Gets the STacy's LCD controller, or null for a model without one or with another monitor on its port.
+    /// </summary>
+    public StLcdController? Lcd { get; }
 
     /// <summary>
     ///  Gets the 68901.
@@ -308,15 +339,42 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public StControllerPorts? Controllers { get; }
 
     /// <summary>
-    ///  Gets the interrupt level the board requests: 6 for the 68901, 4 for vertical and 2 for horizontal blanking.
+    ///  Gets the Mega STE's system control unit, or null for a model without it.
     /// </summary>
-    public int InterruptLevel =>
-        Mfp.InterruptRequest ? 6 : Glue.VerticalInterrupt ? 4 : Glue.HorizontalInterrupt ? 2 : 0;
+    public MegaSteControlUnit? ControlUnit { get; }
 
     /// <summary>
-    ///  Gets the clock <see cref="InterruptLevel"/> is taken to be from: a blanking interrupt's is its line's start.
+    ///  Gets the Mega STE's clock switch and cache, or null for a model without them.
     /// </summary>
-    internal ulong InterruptClock => Mfp.InterruptRequest ? _clock : _changeClock;
+    public MegaSteAccelerator? Accelerator { get; }
+
+    /// <summary>
+    ///  Gets the Mega STE's serial controller, or null for a model without it.
+    /// </summary>
+    public Scc8530? SerialController { get; }
+
+    /// <summary>
+    ///  Gets the Mega STE's port Modem 2, on the serial controller's channel B, or null for a model without it.
+    /// </summary>
+    public SccSerialPort? Modem2 { get; }
+
+    /// <summary>
+    ///  Gets the Mega STE's port Serial 2, on the serial controller's channel A, or null for a model without it.
+    /// </summary>
+    public SccSerialPort? Serial2 { get; }
+
+    /// <summary>
+    ///  Gets the interrupt level the board requests: 6 for the 68901, 4 for vertical and 2 for horizontal blanking, or
+    ///  what the Mega STE's control unit makes of them.
+    /// </summary>
+    public int InterruptLevel => ControlUnit is { } unit ? unit.Level
+        : Mfp.InterruptRequest ? 6 : Glue.VerticalInterrupt ? 4 : Glue.HorizontalInterrupt ? 2 : 0;
+
+    /// <summary>
+    ///  Gets the clock <see cref="InterruptLevel"/> is taken to be from: the start of the line that last
+    ///  raised a blanking interrupt, for one of those or for none, and otherwise now.
+    /// </summary>
+    internal ulong InterruptClock => InterruptLevel is 0 or 2 or 4 ? _changeClock : _clock;
 
     /// <summary>
     ///  Gets the clock the disk DMA or the blitter keeps the bus until.
@@ -364,19 +422,18 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     }
 
     /// <summary>
-    ///  Puts a cartridge's ROM in the port, or takes it out.
+    ///  Gets the cartridge port, whose cartridge TOS looks for as it starts.
     /// </summary>
-    /// <param name="rom">Up to 128 KB, high byte first, copied; empty for none.</param>
-    /// <exception cref="ArgumentException"><paramref name="rom"/> is larger, or an odd number of bytes.</exception>
-    public void SetCartridge(ReadOnlySpan<byte> rom)
-    {
-        if (rom.Length > CartridgeSize || (rom.Length & 1) != 0)
+    public CartridgeSlot<StCartridge> CartridgePort { get; } = new(
+        CartridgeSlotIds.Cartridge,
+        new DeviceInfo
         {
-            throw new ArgumentException("A cartridge has an even number of bytes, up to 128K.", nameof(rom));
-        }
-
-        _cartridge = rom.ToArray();
-    }
+            Name = "Cartridge",
+            Description = "Cartridge port, 128 KB of ROM at $FA0000.",
+            Controller = "Cartridge port",
+            Formats = ["bin", "img", "rom"]
+        },
+        CartridgeSlotCapabilities.Insert | CartridgeSlotCapabilities.Eject | CartridgeSlotCapabilities.ResetRequired);
 
     /// <summary>
     ///  Gets the places for hard disks on the hard disk port, by their controllers' numbers from 0 (see
@@ -425,15 +482,22 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     }
 
     /// <summary>
+    ///  Resets what the reset switch does and the <c>RESET</c> instruction doesn't: the Mega STE's control unit.
+    /// </summary>
+    internal void PressReset() => ControlUnit?.Reset();
+
+    /// <summary>
     ///  Resets what the reset line reaches, as the reset switch and the <c>RESET</c> instruction do: every chip but the
-    ///  6850s and the clock, which have no reset pin, and the STE's LMC1992, which is taken to have none. Memory and
-    ///  its configuration stay (<see cref="StMemoryController"/>).
+    ///  6850s and the clock, which have no reset pin, and the STE's LMC1992, which is taken to have none. Nor does it
+    ///  reach the Mega STE's control unit, which <see cref="PressReset"/> resets. Memory and its configuration stay
+    ///  (<see cref="StMemoryController"/>).
     /// </summary>
     public void Reset()
     {
         MemoryController.Reset();
         Glue.Reset();
         Shifter.Reset();
+        Lcd?.Reset();
         Mfp.Reset();
         SoundChip.Reset();
         FloppyController.Reset();
@@ -442,6 +506,9 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         SampledSound?.Reset();
         Microwire?.Reset();
         Controllers?.Reset();
+        SerialController?.Reset();
+        if (Accelerator is { } accelerator) { accelerator.Control = 0; }
+        SetDensity(0);
         SoundPlays(isActive: false, timerInput: false);
         Glue.FetchesAhead = false;
         Keyboard.Reset();
@@ -450,9 +517,14 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     }
 
     /// <summary>
+    ///  Gets the clock the chips have run to.
+    /// </summary>
+    internal ulong DeviceClock => _clock;
+
+    /// <summary>
     ///  Runs the video, the 68901, the disks, the sound chip, the serial lines and the keyboard to a clock.
     /// </summary>
-    /// <param name="clock">The 68000 clocks since power-up.</param>
+    /// <param name="clock">The board's clocks since power-up.</param>
     public void RunTo(ulong clock)
     {
         RunBlitter(clock);
@@ -471,6 +543,13 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
 
         RunClock(elapsed);
+        if (SerialController is { } serial)
+        {
+            serial.RunTo(clock);
+            Modem2?.Sender.Advance((int)elapsed);
+            Serial2?.Sender.Advance((int)elapsed);
+        }
+
         Microwire?.Advance((long)elapsed);
         FloppyController.Advance((long)elapsed);
         if (Dma.Transfer()) { HoldForDma(clock); }
@@ -498,12 +577,16 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
     }
 
-    private void HoldForDma(ulong clock) => BusHeldUntil = Math.Max(BusHeldUntil, clock) + DmaBurstClocks;
+    private void HoldForDma(ulong clock)
+    {
+        BusHeldUntil = Math.Max(BusHeldUntil, clock) + DmaBurstClocks;
+        Accelerator?.Empty();
+    }
 
     /// <summary>
     ///  Says when a bus cycle of the 68000's ended, before which the blitter can't have the bus.
     /// </summary>
-    /// <param name="clock">The 68000 clocks since power-up.</param>
+    /// <param name="clock">The board's clocks since power-up.</param>
     internal void EndProcessorCycle(ulong clock) => _processorClock = clock;
 
     // Does the blitter's bus cycles that start by a clock, each after the video's of its slot.
@@ -515,6 +598,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             if (start > clock) { return; }
             RunVideo(start);
             blitter.Step();
+            Accelerator?.Empty();
             _blitterClock = BusHeldUntil = start + StGlue.SlotClocks;
             if (--_blitterTurn == 0)
             {
@@ -625,10 +709,15 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         if (Mfp.TimerAInput != timerInput) { Mfp.TimerAInput = timerInput; }
     }
 
+    // Runs the ACIAs and the keyboard's processor side by side, so that each sees the other's line change in time
+    // however far the clock moved.
     private void RunKeyboard(ulong elapsed)
     {
+        ulong reached = _clock - elapsed;
         while (_nextAciaClock <= _clock)
         {
+            RunKeyboardProcessor(_nextAciaClock - reached);
+            reached = _nextAciaClock;
             _nextAciaClock += ClocksPerAciaClock;
             KeyboardAcia.ClockReceive(Keyboard.Sends);
             KeyboardAcia.ClockTransmit();
@@ -636,7 +725,12 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             Ports.MidiSender.Advance(1);
         }
 
-        _keyboardRemainder += elapsed * StKeyboard.CyclesPerSecond;
+        RunKeyboardProcessor(_clock - reached);
+    }
+
+    private void RunKeyboardProcessor(ulong clocks)
+    {
+        _keyboardRemainder += clocks * StKeyboard.CyclesPerSecond;
         while (_keyboardRemainder >= StMachine.ClocksPerSecond)
         {
             _keyboardRemainder -= StMachine.ClocksPerSecond;
@@ -653,6 +747,11 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         if (Blitter is { IsBusy: false }) { lines &= ~BlitterLine; }
         if (_isMonochrome != _soundPlays) { lines &= ~MonochromeLine; }
         if (Mfp.Inputs != (byte)lines) { Mfp.Inputs = (byte)lines; }
+        ControlUnit?.SetLines(
+            Glue.HorizontalInterrupt,
+            Glue.VerticalInterrupt,
+            SerialController?.InterruptRequest == true,
+            Mfp.InterruptRequest);
     }
 
     private void PortAChanged()
@@ -663,8 +762,37 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Ports.PortsChanged(SoundChip);
     }
 
+    private void SetDensity(byte value)
+    {
+        _density = value;
+        FloppyController.IsHighDensity = value != 0;
+    }
+
     /// <inheritdoc/>
     public BusResponse Read(uint address, M68000BusAccess access, out ushort value)
+    {
+        BusResponse response = ReadCycle(address, access, out value);
+        return Accelerator is { IsFast: true } accelerator
+            ? accelerator.Accelerate(response, address & AddressMask, IsCached(address, access), isRead: true)
+            : response;
+    }
+
+    /// <inheritdoc/>
+    public BusResponse Write(uint address, M68000BusAccess access, ushort value)
+    {
+        // A write to the switch itself ends at the speed it had.
+        bool isFast = Accelerator?.IsFast == true;
+        BusResponse response = WriteCycle(address, access, value);
+        return isFast && Accelerator is { } accelerator
+            ? accelerator.Accelerate(response, address & AddressMask, isCached: false, isRead: false)
+            : response;
+    }
+
+    // Whether the Mega STE's cache takes a cycle's address.
+    private bool IsCached(uint address, M68000BusAccess access) =>
+        !access.IsInterruptAcknowledge && Area(address) is StMemoryArea.Ram or StMemoryArea.Rom;
+
+    private BusResponse ReadCycle(uint address, M68000BusAccess access, out ushort value)
     {
         LastAddress = address;
         LastStrobes = access.Strobes;
@@ -710,8 +838,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         return response;
     }
 
-    /// <inheritdoc/>
-    public BusResponse Write(uint address, M68000BusAccess access, ushort value)
+    private BusResponse WriteCycle(uint address, M68000BusAccess access, ushort value)
     {
         LastOperation = BusOperation.Write;
         LastAddress = address;
@@ -767,8 +894,11 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 >= 0x608 and < 0x610 => StMemoryArea.MemoryController,
                 >= 0x800 and < 0x900 => StMemoryArea.Sound,
                 >= SampledSoundOffset and < 0x926 when SampledSound is not null => StMemoryArea.SampledSound,
-                >= ControllersOffset and < 0x1224 when Controllers is not null => StMemoryArea.Controllers,
+                >= ControllersOffset and < 0x1224 when SampledSound is not null => StMemoryArea.Controllers,
                 >= 0xA00 and < 0xA40 when Blitter is not null => StMemoryArea.Blitter,
+                >= 0xC80 and < 0xC88 when SerialController is not null => StMemoryArea.SerialController,
+                >= 0xE00 and < 0xE10 when ControlUnit is not null => StMemoryArea.ControlUnit,
+                >= 0xE20 and < 0xE30 when Accelerator is not null => StMemoryArea.Accelerator,
                 >= 0x7A00 and < 0x7A40 => StMemoryArea.Mfp,
                 >= 0x7C20 and < 0x7C40 when Clock is not null => StMemoryArea.Clock,
                 >= 0x7C00 and < 0x7E00 => StMemoryArea.Acia,
@@ -801,8 +931,10 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             StMemoryArea.Mfp => (ushort)(0xFF00 | Mfp.Peek(offset >> 1)),
             StMemoryArea.Acia => (ushort)((Acia(offset).Peek(offset >> 1) << 8) | 0xFF),
             StMemoryArea.Dma => (offset & 2) == 0 ? (ushort)(0xFF00 | Dma.PeekData()) : (ushort)(0xFF00 | Dma.Status),
-            StMemoryArea.Controllers => Controllers?.Read((offset & ~1) - ControllersOffset) ?? Undriven,
+            StMemoryArea.Controllers => ReadControllers(offset & ~1),
             StMemoryArea.MemoryController
+                or StMemoryArea.ControlUnit
+                or StMemoryArea.Accelerator
                 or StMemoryArea.Shifter
                 or StMemoryArea.Blitter
                 or StMemoryArea.Clock
@@ -849,9 +981,21 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private BusResponse Acknowledge(int level, out ushort value)
     {
         value = Undriven;
+        if (level == 5 && SerialController is { } serial)
+        {
+            value = (ushort)(0xFF00 | serial.InterruptVector);
+            return RegisterResponse(StMemoryArea.SerialController);
+        }
+
         if (level != 6)
         {
-            Glue.Acknowledge(level);
+            // The control unit's own, 1 and 3, wait until a program ends them.
+            if (level is 2 or 4)
+            {
+                Glue.Acknowledge(level);
+                InputsChanged();
+            }
+
             return PeripheralResponse;
         }
 
@@ -873,11 +1017,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         return BinaryPrimitives.ReadUInt16BigEndian(_rom.AsSpan(offset));
     }
 
-    private ushort ReadCartridge(uint address)
-    {
-        int offset = (int)(address - CartridgeStart) & ~1;
-        return offset < _cartridge.Length ? BinaryPrimitives.ReadUInt16BigEndian(_cartridge.AsSpan(offset)) : Undriven;
-    }
+    private ushort ReadCartridge(uint address) =>
+        CartridgePort.Cartridge?.Read((int)(address - CartridgeStart) & ~1) ?? Undriven;
 
     private void WriteMemory(uint address, M68000DataStrobes strobes, byte high, byte low)
     {
@@ -896,6 +1037,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         {
             case StMemoryArea.MemoryController when offset == SyncModeOffset:
                 return (ushort)(((0xFC | Glue.SyncMode) << 8) | 0xFF);
+            case StMemoryArea.MemoryController when offset == DensityOffset && ControlUnit is not null:
+                return (ushort)(0xFFFC | _density);
             case StMemoryArea.MemoryController:
                 return (ushort)(0xFF00 | MemoryController.ReadRegister(offset | 1));
             case StMemoryArea.Shifter:
@@ -913,14 +1056,40 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case StMemoryArea.SampledSound:
                 return ReadSound(offset);
             case StMemoryArea.Controllers:
-                ushort lines = Controllers?.Read(offset - ControllersOffset) ?? Undriven;
+                ushort lines = ReadControllers(offset);
                 if (offset == DirectionsOffset && lower) { Controllers?.Release(); }
                 return lines;
+            case StMemoryArea.SerialController:
+                return (ushort)(0xFF00 | (lower ? ReadSerial(offset) : 0xFF));
+            case StMemoryArea.ControlUnit:
+                return (ushort)(0xFF00 | (ControlUnit?.Read((offset >> 1) & 7) ?? 0xFF));
+            case StMemoryArea.Accelerator:
+                return (ushort)(0xFF00 | (Accelerator?.Control ?? 0xFF));
             case StMemoryArea.Clock:
                 return (ushort)(0xFFF0 | (Clock?.Read(offset >> 1) ?? 0xF));
             default:
                 return (ushort)(((upper ? Acia(offset).Read(offset >> 1) : 0xFF) << 8) | 0xFF);
         }
+    }
+
+    // The STE's controllers, or the Mega STE's switches.
+    private ushort ReadControllers(int offset) => Controllers is { } controllers
+        ? controllers.Read(offset - ControllersOffset)
+        : offset == ControllersOffset ? Switches : Undriven;
+
+    private byte ReadSerial(int offset)
+    {
+        if (SerialController is not { } serial) { return 0xFF; }
+        bool channelB = (offset & 4) != 0;
+        return (offset & 2) == 0 ? serial.ReadControl(channelB) : serial.ReadData(channelB);
+    }
+
+    private void WriteSerial(int offset, byte value)
+    {
+        if (SerialController is not { } serial) { return; }
+        bool channelB = (offset & 4) != 0;
+        if ((offset & 2) == 0) { serial.WriteControl(channelB, value); }
+        else { serial.WriteData(channelB, value); }
     }
 
     private ushort ReadSound(int offset)
@@ -944,6 +1113,9 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         {
             case StMemoryArea.MemoryController when offset == SyncModeOffset:
                 if (upper) { Glue.SyncMode = (byte)(high & 3); }
+                break;
+            case StMemoryArea.MemoryController when offset == DensityOffset && ControlUnit is not null:
+                if (lower) { SetDensity((byte)(low & 3)); }
                 break;
             case StMemoryArea.MemoryController:
                 if (lower) { MemoryController.WriteRegister(offset | 1, low); }
@@ -991,6 +1163,15 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 }
 
                 break;
+            case StMemoryArea.SerialController when lower:
+                WriteSerial(offset, low);
+                break;
+            case StMemoryArea.ControlUnit when lower:
+                ControlUnit?.Write((offset >> 1) & 7, low);
+                break;
+            case StMemoryArea.Accelerator when lower && Accelerator is { } accelerator:
+                accelerator.Control = low;
+                break;
             case StMemoryArea.Clock when lower:
                 Clock?.Write(offset >> 1, low);
                 break;
@@ -1008,12 +1189,15 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private BusResponse RegisterResponse(StMemoryArea area) => area switch
     {
         StMemoryArea.Acia or StMemoryArea.Clock => PeripheralResponse,
-        StMemoryArea.Mfp or StMemoryArea.Sound => BusResponse.AcknowledgedAfter(ChipWait),
+        StMemoryArea.Mfp or StMemoryArea.Sound or StMemoryArea.SerialController => BusResponse.AcknowledgedAfter(ChipWait),
         _ => SlotResponse
     };
 
+    // The board's clock a cycle of the 68000's starts at: its next, if the 68000 is halfway through one.
+    private ulong CycleClock => Accelerator?.StartsHalfway == true ? _clock + 1 : _clock;
+
     // Waits for the 68000's next slot.
-    private BusResponse SlotResponse => BusResponse.AcknowledgedAfter((int)(NextSlot(_clock) - _clock));
+    private BusResponse SlotResponse => BusResponse.AcknowledgedAfter((int)(NextSlot(CycleClock) - CycleClock));
 
     private static ulong NextSlot(ulong clock) => (clock + StGlue.SlotClocks - 1) & ~(StGlue.SlotClocks - 1UL);
 
@@ -1022,7 +1206,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         get
         {
-            int sinceFall = (int)(_clock % ClocksPerECycle);
+            int sinceFall = (int)(CycleClock % ClocksPerECycle);
             int clocks = sinceFall == 0 ? ClocksPerECycle : (2 * ClocksPerECycle) - sinceFall;
             return BusResponse.Peripheral.Delayed(clocks - ShortestCycle);
         }

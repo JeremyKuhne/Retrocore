@@ -7,7 +7,7 @@
 // quick picks.
 
 import { readFileSync } from "node:fs";
-import { catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, impliedValue, isLevel1, launchConfiguration, machineById, namesDragonDos, settingValue, withSetting, type Machine } from "./machines";
+import { catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, impliedValue, isLevel1, launchConfiguration, machineById, namesDragonDos, settingValue, withSetting, type BasicModule, type Machine } from "./machines";
 
 /** The launch property Start Machine marks its launches with, so where a session came from is known; the debug host ignores it. */
 export const startOrigin = "retrocoreOrigin";
@@ -36,6 +36,8 @@ export interface Setup {
     basicDisk?: string;
     /** For a basic launch, the tape the machine's BASIC loads from, when it is on one, as the Adam's SmartBASIC is. */
     basicTape?: string;
+    /** For a basic launch, the cartridge the program's BASIC is in, when it is on one, as TI Extended BASIC is. */
+    basicModule?: string;
     /** For a source on a fresh DOS disk, DOS 3.2 (13-sector) rather than 3.3. */
     dos?: "3.2";
     /** The machine's choices changed from their defaults, by launch option. */
@@ -103,8 +105,11 @@ export function runChoices(machine: Machine): RunChoice[] {
                     ? "Plugs it into the cartridge slot, over the built-in BASIC"
                     : "Plugs it into the left slot in place of BASIC";
                 break;
+            case "atarist":
+                detail = "Plugs it into the cartridge port, where TOS looks for one as it starts";
+                break;
             case "ti99-4a":
-                detail = "Plugs it in the cartridge port: a standard, paged or Mini Memory .rpk, or a ROM image of up to 8 KB at >6000";
+                detail = "Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB";
                 break;
         }
         choices.push({ kind: "cartridge", label: "A cartridge", detail, extensions: machine.cartridgeFormats });
@@ -178,6 +183,7 @@ function dialectName(dialect: string, machine: Machine): string {
         case "atari": return "Atari BASIC";
         case "smartbasic": return "SmartBASIC";
         case "tibasic": return "TI BASIC";
+        case "tiextendedbasic": return "TI Extended BASIC";
         default: return dialect;
     }
 }
@@ -201,9 +207,18 @@ export function namedDialect(path: string): string | undefined {
     return named === undefined ? undefined : currentDialectName(named.toLowerCase());
 }
 
-/** A dialect's current name for one it was once called, as cbmbasic for petbasic, which the debug host still takes. */
+/**
+ * A dialect's name for another the debug host takes for it: cbmbasic for petbasic, as it was once called, and
+ * tiextendedbasic for tixb.
+ */
 function currentDialectName(name: string): string {
-    return name === "petbasic" ? "cbmbasic" : name;
+    return name === "petbasic" ? "cbmbasic" : name === "tixb" ? "tiextendedbasic" : name;
+}
+
+/** The cartridge a BASIC file's dialect is in, if the machine has that BASIC on one. */
+export function basicModule(machine: Machine, path: string): BasicModule | undefined {
+    const named = namedDialect(path);
+    return named === undefined ? undefined : machine.basicModules?.[named];
 }
 
 /**
@@ -245,6 +260,7 @@ export function setupConfiguration(setup: Setup): Record<string, unknown> {
             Object.assign(configuration, { basic: path, stopOnEntry: true });
             if (setup.basicDisk !== undefined) configuration.disks = [setup.basicDisk];
             if (setup.basicTape !== undefined) configuration[machine.tapeOption ?? "cassette"] = setup.basicTape;
+            if (setup.basicModule !== undefined) configuration.cartridge = setup.basicModule;
             break;
         case "disk": {
             const diskOption = machine.diskOption ?? "disks";
@@ -314,9 +330,21 @@ export function dragonDiskRefusal(
         : undefined;
 }
 
+/** Why a TI-99/4A keeps its memory expansion, if a change would take it out: its P-Code card works only with it. */
+export function pcodeMemoryRefusal(
+    name: string,
+    configuration: Record<string, unknown>,
+    option: string,
+    value: string | number | boolean
+): string | undefined {
+    return option === "memoryExpansion" && value === false && configuration.pcodeCard === true
+        ? `${name} has the P-Code card, so it keeps its memory expansion.`
+        : undefined;
+}
+
 /**
  * Why a setup cannot take a change, if it cannot: an Atari cartridge keeps BASIC out of its slot, a Dragon's keeps the
- * disk controller out of its port, one that starts from a
+ * disk controller out of its port, a TI-99/4A's P-Code card keeps its memory expansion, one that starts from a
  * disk keeps its drives, a 128 that starts from a .d71 or .g71 keeps the 1571 that reads it, Level I, which has no
  * disks, cannot run a disk, and a BASIC file that names its dialect keeps the ROM whose BASIC that is.
  */
@@ -326,6 +354,8 @@ export function refusal(machine: Machine, setup: Setup, option: string, value: s
     if (basicOut !== undefined) return basicOut;
     const diskOut = dragonDiskRefusal(machine.label, setupConfiguration(setup), option, value);
     if (diskOut !== undefined) return diskOut;
+    const memoryOut = pcodeMemoryRefusal(machine.label, setupConfiguration(setup), option, value);
+    if (memoryOut !== undefined) return memoryOut;
     if (removesDrives(setup, option, value)) return `${machine.label} starts from a disk, so it keeps its ${choice?.label.toLowerCase() ?? option}.`;
     if (dropsDoubleSidedDrive(setupConfiguration(setup), option, value)) return `${machine.label} starts with a double-sided disk, so it keeps its 1571.`;
     if (choice === undefined || option !== "rom" || (setup.kind !== "disk" && setup.kind !== "basic")) return undefined;
@@ -337,7 +367,7 @@ export function refusal(machine: Machine, setup: Setup, option: string, value: s
 /**
  * The launch options a configuration sets for its machine's choices that differ from what the debug host would make
  * them: for the ROM, its revision, as the catalog machine is its Level. A TRS-80's disk controller, which the catalog
- * has no choice for, is kept as the launch gives it.
+ * has no choice for, is kept as the launch gives it, and so are a TI-99/4A cartridge's GROMs.
  */
 function chosenOptions(machine: Machine, configuration: Record<string, unknown>): Setup["options"] {
     const options: Setup["options"] = {};
@@ -355,6 +385,14 @@ function chosenOptions(machine: Machine, configuration: Record<string, unknown>)
     const trs80 = ["trs80-model1", "trs80-model3"].includes(machine.configuration.machine);
     if (trs80 && !machine.choices.some(choice => choice.option === "diskController") && configuration.diskController === true) {
         options.diskController = true;
+    }
+
+    // A TI-99/4A cartridge's GROMs, when they are in a file of their own, go with its ROM, which a setup that runs a
+    // source or a program leaves out.
+    const { source, program, cartridge, cartridgeGroms } = configuration;
+    const keeps = source === undefined && program === undefined && typeof cartridge === "string";
+    if (machine.configuration.machine === "ti99-4a" && keeps && typeof cartridgeGroms === "string") {
+        options.cartridgeGroms = cartridgeGroms;
     }
     return options;
 }
@@ -442,6 +480,12 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
         if (choice !== undefined && settingValue(choice, configuration) === true) options[drive] = true;
     }
 
+    // An Alto's Trident packs bring their drives, which stay without them.
+    const tridents = machine.choices.find(candidate => candidate.option === "tridentDrives");
+    if (tridents !== undefined && settingValue(tridents, configuration) !== tridents.default) {
+        options.tridentDrives = settingValue(tridents, configuration);
+    }
+
     const source = text("source");
     if (source !== undefined) {
         // A DOS 3.2 disk is kept as one, as the 13-sector controller its saved machine records needs it.
@@ -454,7 +498,13 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     if (basic !== undefined) {
         // SmartBASIC's Data Pack, which the Adam loads BASIC from, goes with the file it runs.
         const tape = machine.basicTape !== undefined ? text(machine.tapeOption ?? "cassette") : undefined;
-        return { machineId: machine.id, kind: "basic", path: basic, options, ...tape !== undefined ? { basicTape: tape } : {} };
+        // So does the cartridge TI Extended BASIC is in.
+        const module = machine.basicModules !== undefined ? text("cartridge") : undefined;
+        return {
+            machineId: machine.id, kind: "basic", path: basic, options,
+            ...tape !== undefined ? { basicTape: tape } : {},
+            ...module !== undefined ? { basicModule: module } : {}
+        };
     }
     const executable = text("executable");
     if (executable !== undefined && machine.executableFormats !== undefined) return { machineId: machine.id, kind: "executable", path: executable, options };

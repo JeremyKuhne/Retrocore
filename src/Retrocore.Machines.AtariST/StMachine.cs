@@ -10,8 +10,8 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.AtariST;
 
 /// <summary>
-///  An Atari ST, Mega ST or STE: the 68000 on the <see cref="StBus"/>, with its memory, video, sound, keyboard and
-///  floppy disk drives.
+///  An Atari ST, Mega ST, STacy, STE or Mega STE: the 68000 on the <see cref="StBus"/>, with its memory, video, sound,
+///  keyboard and floppy disk drives.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -21,32 +21,43 @@ namespace Retrocore.Machines.AtariST;
 ///   <see cref="PressReset"/>.
 ///  </para>
 ///  <para>
-///   As a machine (<see cref="IMachine"/>), its clock and its cycles are the 68000's clocks: <see cref="Run"/> and
-///   <see cref="StepInstruction"/> count them, and a step takes several.
+///   The Mega STE's 68000 can run at twice the board's clock (<see cref="MegaSteAccelerator"/>): <see cref="Clock"/>
+///   stays the board's, and time is kept in halves of it.
+///  </para>
+///  <para>
+///   As a machine (<see cref="IMachine"/>), its clock and its cycles are the 68000's clocks at 8 MHz: <see cref="Run"/>
+///   and <see cref="StepInstruction"/> count them, and a step takes several.
 ///  </para>
 /// </remarks>
 public sealed class StMachine
     : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection
 {
     /// <summary>
-    ///  The 68000's clocks a second: a quarter of the board's 32.0424 MHz crystal (<em>520ST and 1040ST Service
-    ///  Manual</em>, Atari).
+    ///  The board's clocks a second, which are the 68000's at 8 MHz: a quarter of the board's 32.0424 MHz crystal
+    ///  (<em>520ST and 1040ST Service Manual</em>, Atari).
     /// </summary>
     public const ulong ClocksPerSecond = 8_010_600;
 
     /// <summary>
-    ///  The 68000 clocks <see cref="StepInstruction"/> runs by default: enough for the longest instruction, with its
+    ///  The board's clocks <see cref="StepInstruction"/> runs by default: enough for the longest instruction, with its
     ///  memory cycles' waits, and an exception's sequence. A blitter's transfer in HOG mode can take more.
     /// </summary>
     public const int DefaultInstructionClocks = 1024;
+
+    // The clocks the chips run at a time, no more than a cycle of the keyboard's processor.
+    private const uint DeviceClocks = 8;
 
     private static readonly string[] s_memoryAreas = Enum.GetNames<StMemoryArea>();
 
     private readonly FloppyDrive[] _drives;
     private readonly IDevice[] _otherDevices;
-    private ulong _clock;
     private ulong _steps;
-    private ulong _start;
+
+    // The time in halves of the board's clocks, that of the 68000's clock 0, and the halves one of its clocks takes. A
+    // change of speed can put the second before power-up.
+    private long _time;
+    private long _start;
+    private int _halves = 2;
 
     /// <summary>
     ///  Creates the machine at power-up, its 68000 about to take its reset.
@@ -73,7 +84,15 @@ public sealed class StMachine
         Processor = new M68000Processor<StBus>(Bus) { DevicesReset = Bus.Reset };
         Processor.Reset();
         _drives = [Drive(0, "A"), Drive(1, "B")];
-        _otherDevices = [Bus.Ports.Printer, Bus.Ports.Serial, Bus.Ports.Midi];
+        _otherDevices =
+        [
+            Bus.CartridgePort,
+            Bus.Ports.Printer,
+            Bus.Ports.Serial,
+            .. Bus.Modem2 is { } modem ? (IDevice[])[modem.Device] : [],
+            .. Bus.Serial2 is { } serial ? (IDevice[])[serial.Device] : [],
+            Bus.Ports.Midi
+        ];
     }
 
     /// <summary>
@@ -97,50 +116,89 @@ public sealed class StMachine
     public M68000Processor<StBus> Processor { get; }
 
     /// <summary>
-    ///  Gets the 68000 clocks since power-up, at which the next step starts.
+    ///  Gets the board's clocks since power-up, at which the next step starts: the 68000's, or on a Mega STE at 16 MHz
+    ///  two of its for each.
     /// </summary>
-    public ulong Clock => _clock;
+    public ulong Clock => (ulong)(_time >> 1);
 
     /// <summary>
-    ///  Runs the board to <see cref="Clock"/>, then the 68000 one bus cycle or internal slot.
+    ///  Runs the board to <see cref="Clock"/>, in pieces as <see cref="RunDevices"/> does after a long step, then the
+    ///  68000 one bus cycle or internal slot.
     /// </summary>
     public void Step()
     {
         _steps++;
+        while (RunDevices()) { }
         Bus.ClearLastAccess();
-        Bus.RunTo(_clock);
+        Bus.RunTo(Clock);
         if (Processor.IsHalted)
         {
-            _clock += 4;
-            _start += 4;
+            _time += 8;
+            _start += 8;
             return;
         }
 
-        Processor.SetInterruptLevel(Bus.InterruptLevel, Math.Max(Bus.InterruptClock, _start) - _start);
-        if (Bus.BusHeldUntil > _clock) { Processor.BusHeldUntil = Bus.BusHeldUntil - _start; }
-        Processor.Step();
-        _clock = _start + Processor.Clocks;
-        if (Bus.LastOperation != BusOperation.None) { Bus.EndProcessorCycle(_clock); }
+        Processor.SetInterruptLevel(Bus.InterruptLevel, ProcessorClock(Bus.InterruptClock));
+        if (Bus.BusHeldUntil > Clock) { Processor.BusHeldUntil = ProcessorClock(Bus.BusHeldUntil); }
+        if (Bus.Accelerator is { } accelerator)
+        {
+            accelerator.StartsHalfway = (_time & 1) != 0;
+            Processor.Step();
+            _time = _start + ((long)Processor.Clocks * _halves);
+            if (accelerator.IsFast != (_halves == 1)) { ChangeSpeed(accelerator.IsFast); }
+        }
+        else
+        {
+            Processor.Step();
+            _time = _start + ((long)Processor.Clocks * 2);
+        }
+
+        if (Bus.LastOperation != BusOperation.None) { Bus.EndProcessorCycle(Clock); }
+    }
+
+    // The 68000's clock at one of the board's, 0 for one before it started.
+    private ulong ProcessorClock(ulong clock) => (ulong)(Math.Max(((long)clock * 2) - _start, 0) / _halves);
+
+    // Counts the 68000's clocks on at another speed, from the board's next clock.
+    private void ChangeSpeed(bool isFast)
+    {
+        _halves = isFast ? 1 : 2;
+        _time = (_time + 1) & ~1L;
+        _start = _time - ((long)Processor.Clocks * _halves);
     }
 
     /// <summary>
     ///  Runs the machine until its clock reaches <paramref name="clocks"/>, and the board to its clock.
     /// </summary>
-    /// <param name="clocks">The 68000 clocks since power-up to run to.</param>
+    /// <param name="clocks">The clocks since power-up to run to.</param>
     public void RunTo(ulong clocks)
     {
-        while (_clock < clocks) { Step(); }
-        Bus.RunTo(_clock);
+        while (Clock < clocks) { Step(); }
+        Bus.RunTo(Clock);
     }
 
     /// <summary>
-    ///  Runs a number of 68000 clocks: steps until the clock has moved on by at least that many.
+    ///  Runs the rest of the machine through the next clocks of the 68000's last step, if the step took more than the
+    ///  keyboard's processor takes for a cycle: a long multiplication or division, say, or a wait while the blitter had
+    ///  the bus. A step runs what is left itself.
+    /// </summary>
+    /// <returns>Whether it did: false, with nothing run, when only the step's last clocks are left.</returns>
+    public bool RunDevices()
+    {
+        ulong next = Bus.DeviceClock + DeviceClocks;
+        if (next >= Clock) { return false; }
+        Bus.RunTo(next);
+        return true;
+    }
+
+    /// <summary>
+    ///  Runs a number of the board's clocks: steps until the clock has moved on by at least that many.
     /// </summary>
     /// <param name="cycles">The clocks.</param>
     public void Run(ulong cycles)
     {
-        ulong end = _clock + cycles;
-        while (_clock < end) { Step(); }
+        ulong end = Clock + cycles;
+        while (Clock < end) { Step(); }
     }
 
     /// <summary>
@@ -148,9 +206,11 @@ public sealed class StMachine
     /// </summary>
     public void PressReset()
     {
+        Bus.PressReset();
         Bus.Reset();
+        Bus.CartridgePort.AcknowledgeReset();
         Processor.Reset();
-        _start = _clock - Processor.Clocks;
+        ChangeSpeed(isFast: false);
     }
 
     /// <summary>
@@ -166,13 +226,13 @@ public sealed class StMachine
     public ProcessorExecutionResult StepInstruction(int maximumCycles = DefaultInstructionClocks)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
-        ulong start = _clock;
+        ulong start = Clock;
         ulong end = start + (ulong)maximumCycles;
         do
         {
             Step();
-            if (Processor.IsHalted) { return new() { Stop = StepStop.Stopped, Cycles = _clock - start }; }
-            if (Processor.IsStopped) { return new() { Stop = StepStop.Waiting, Cycles = _clock - start }; }
+            if (Processor.IsHalted) { return new() { Stop = StepStop.Stopped, Cycles = Clock - start }; }
+            if (Processor.IsStopped) { return new() { Stop = StepStop.Waiting, Cycles = Clock - start }; }
             if (Processor.IsInstructionBoundary && Processor.Sequence != M68000Sequence.Refill)
             {
                 StepStop stop = Processor.Sequence switch
@@ -184,12 +244,12 @@ public sealed class StMachine
                     _ => StepStop.InstructionRetired
                 };
 
-                return new() { Stop = stop, Cycles = _clock - start };
+                return new() { Stop = stop, Cycles = Clock - start };
             }
         }
-        while (_clock < end);
+        while (Clock < end);
 
-        return new() { Stop = StepStop.BudgetExhausted, Cycles = _clock - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = Clock - start };
     }
 
     /// <summary>
@@ -265,7 +325,7 @@ public sealed class StMachine
     void IMachine.QueueKey(byte code) => Bus.Keyboard.Type(code);
 
     /// <inheritdoc/>
-    ulong IMachineClock.Ticks => _clock;
+    ulong IMachineClock.Ticks => Clock;
 
     /// <inheritdoc/>
     ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz((int)ClocksPerSecond);

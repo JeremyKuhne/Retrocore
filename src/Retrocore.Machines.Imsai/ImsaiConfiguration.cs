@@ -21,7 +21,7 @@ public sealed class ImsaiConfiguration
 
     /// <summary>
     ///  Gets or sets the baud rate the SIO 2's jumpers give both channels, for software that sets its 8251s to 16
-    ///  clocks a bit.
+    ///  clocks a bit, and the MIO's its serial port.
     /// </summary>
     public int BaudRate { get; set; } = 9600;
 
@@ -41,6 +41,44 @@ public sealed class ImsaiConfiguration
     public int FloppyDrives { get; set; } = 4;
 
     /// <summary>
+    ///  Gets or sets whether the RAM is on RAM 4A boards, whose 1 KB blocks a program can protect from writes.
+    /// </summary>
+    public bool MemoryProtection { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether the PIC-8 priority interrupt and clock board is there. Without it nothing
+    ///  interrupts the CPU: a RAM 4A jumpered to the bus's PINT line, pin 73, is not emulated.
+    /// </summary>
+    public bool PriorityInterrupts { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the boards' interrupt jumpers, for the PIC-8.
+    /// </summary>
+    public ImsaiInterruptLevels InterruptLevels { get; set; } = new();
+
+    /// <summary>
+    ///  Gets or sets the three rates the PIC-8's clock can run at, in tenths of a millisecond, each one of
+    ///  <see cref="ImsaiPic8.Intervals"/>.
+    /// </summary>
+    public IReadOnlyList<int> ClockIntervals { get; set; } = [10, 100, 1000];
+
+    /// <summary>
+    ///  Gets or sets where the MIO board is, if there is one.
+    /// </summary>
+    public ImsaiMioPlacement Mio { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the bits a second that the MIO's jumpers give the cassette: one of
+    ///  <see cref="ImsaiMio.CassetteBitRates"/>.
+    /// </summary>
+    public int CassetteBitRate { get; set; } = 1500;
+
+    /// <summary>
+    ///  Gets or sets whether the LIF line printer interface is there.
+    /// </summary>
+    public bool LinePrinter { get; set; }
+
+    /// <summary>
     ///  Checks the settings.
     /// </summary>
     /// <exception cref="ArgumentException">A setting is out of range.</exception>
@@ -52,6 +90,27 @@ public sealed class ImsaiConfiguration
         {
             throw new ArgumentException(
                 $"The FIF's firmware is {ImsaiFloppyController.FirmwareSize} bytes, not {FloppyFirmware.Length}.");
+        }
+
+        int[] levels =
+        [
+            InterruptLevels.MemoryProtection,
+            InterruptLevels.Interval,
+            InterruptLevels.SerialA,
+            InterruptLevels.SerialB
+        ];
+
+        if (levels.Any(level => level is < 0 or > 7)) { throw new ArgumentException("Interrupt levels are 0 to 7."); }
+        if (ClockIntervals.Count != 3 || ClockIntervals.Any(interval => !ImsaiPic8.Intervals.Contains(interval)))
+        {
+            string offered = string.Join(", ", ImsaiPic8.Intervals.Select(tenths => tenths / 10.0));
+            throw new ArgumentException($"The PIC-8's clock has three intervals, each one of {offered} milliseconds.");
+        }
+
+        if (!ImsaiMio.CassetteBitRates.Contains(CassetteBitRate))
+        {
+            throw new ArgumentException(
+                $"The cassette's bit rate must be one of {string.Join(", ", ImsaiMio.CassetteBitRates)}.");
         }
 
         if (!ImsaiSio2.BaudRates.Contains(BaudRate))

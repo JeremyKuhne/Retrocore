@@ -2,19 +2,21 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.I8080;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.S100;
 
 namespace Retrocore.Machines.Imsai;
 
 /// <summary>
-///  The IMSAI 8080's S-100 bus: RAM from address 0, the SIO 2 serial board with its terminal, and the CP-A front panel.
+///  The IMSAI 8080's S-100 bus: RAM from address 0, a serial board with the terminal, and the CP-A front panel.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   Addresses past the RAM, and ports no board answers, read $FF, as the MPU-A's pull-ups leave the bus. The SIO 2 is
-///   at port 0, where IMSAI's software expects it, with the terminal on channel A. <c>IN $FF</c> reads the panel's high
-///   8 switches, and <c>OUT $FF</c> sets its 8 PROGRAMMED OUTPUT lights.
+///   at port 0, where IMSAI's software expects it, with the terminal on channel A, unless the MIO takes both. <c>IN
+///   $FF</c> reads the panel's high 8 switches, and <c>OUT $FF</c> sets its 8 PROGRAMMED OUTPUT lights. The PIC-8 has
+///   no reset line in its manual, so RESET leaves it as it is.
 ///  </para>
 /// </remarks>
 public sealed class ImsaiBus : IS100Bus
@@ -24,8 +26,14 @@ public sealed class ImsaiBus : IS100Bus
     /// </summary>
     public const byte FrontPanelPort = 0xFF;
 
+    /// <summary>
+    ///  The MIO's first port when it is beside the SIO 2.
+    /// </summary>
+    public const byte SecondMioPort = 0x40;
+
     private readonly byte[] _memory = new byte[0x10000];
     private readonly int _ramSize;
+    private readonly ImsaiInterruptLevels _levels;
 
     /// <summary>
     ///  Builds the bus for a configuration.
@@ -35,8 +43,18 @@ public sealed class ImsaiBus : IS100Bus
     {
         _ramSize = configuration.RamKilobytes * 1024;
         Array.Fill(_memory, (byte)0xFF, _ramSize, _memory.Length - _ramSize);
-        Sio = new(basePort: 0, configuration.BaudRate);
-        Terminal = new(Sio.ChannelA, ImsaiTiming.CyclesPerFrame) { UpperCase = configuration.UpperCase };
+        _levels = configuration.InterruptLevels;
+        if (configuration.MemoryProtection) { Protection = new(configuration.RamKilobytes); }
+        if (configuration.PriorityInterrupts) { Interrupts = new(_levels, configuration.ClockIntervals); }
+        if (configuration.Mio != ImsaiMioPlacement.Terminal) { Sio = new(basePort: 0, configuration.BaudRate); }
+        if (configuration.Mio != ImsaiMioPlacement.None)
+        {
+            Mio = new(Sio is null ? (byte)0 : SecondMioPort, configuration.BaudRate, configuration.CassetteBitRate);
+        }
+
+        if (configuration.LinePrinter) { Printer = new(); }
+        ISerialLine line = Sio?.ChannelA ?? (ISerialLine?)Mio ?? throw new InvalidOperationException("No board has the terminal.");
+        Terminal = new(line, ImsaiTiming.CyclesPerFrame) { UpperCase = configuration.UpperCase };
         FrontPanel.Switches = configuration.Switches;
         if (!configuration.FloppyFirmware.IsEmpty)
         {
@@ -45,12 +63,22 @@ public sealed class ImsaiBus : IS100Bus
     }
 
     /// <summary>
-    ///  Gets the SIO 2.
+    ///  Gets the SIO 2, or null when the MIO is in its place.
     /// </summary>
-    public ImsaiSio2 Sio { get; }
+    public ImsaiSio2? Sio { get; }
 
     /// <summary>
-    ///  Gets the terminal, on the SIO 2's channel A.
+    ///  Gets the MIO, or null without one.
+    /// </summary>
+    public ImsaiMio? Mio { get; }
+
+    /// <summary>
+    ///  Gets the LIF line printer interface, or null without one.
+    /// </summary>
+    public ImsaiLinePrinter? Printer { get; }
+
+    /// <summary>
+    ///  Gets the terminal, on the SIO 2's channel A or the MIO's serial port.
     /// </summary>
     public SerialTerminal Terminal { get; }
 
@@ -65,6 +93,16 @@ public sealed class ImsaiBus : IS100Bus
     public ImsaiFloppyController? Floppy { get; }
 
     /// <summary>
+    ///  Gets the RAM 4A boards' write protection, or null without it.
+    /// </summary>
+    public ImsaiMemoryProtection? Protection { get; }
+
+    /// <summary>
+    ///  Gets the PIC-8 priority interrupt and clock board, or null without one.
+    /// </summary>
+    public ImsaiPic8? Interrupts { get; }
+
+    /// <summary>
     ///  Gets the byte last written to the panel's port, or 0 since a reset. A 0 bit lights its PROGRAMMED OUTPUT light.
     /// </summary>
     public byte ProgrammedOutput { get; private set; }
@@ -74,6 +112,16 @@ public sealed class ImsaiBus : IS100Bus
 
     /// <inheritdoc/>
     public void Write(ushort address, byte value)
+    {
+        if (address < _ramSize && Protection?.Allows(address) != false) { _memory[address] = value; }
+    }
+
+    /// <summary>
+    ///  Writes RAM for a debugger, past the write protection.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <param name="value">The byte.</param>
+    public void Poke(ushort address, byte value)
     {
         if (address < _ramSize) { _memory[address] = value; }
     }
@@ -96,14 +144,20 @@ public sealed class ImsaiBus : IS100Bus
         // The 8080 puts the port on both halves of the address bus. The SIO 2 decodes the low half and the panel the
         // high one, which are the same.
         byte number = (byte)port;
-        if (Sio.Answers(number)) { return Sio.Read(number); }
+        if (Sio is { } sio && sio.Answers(number)) { return sio.Read(number); }
+        if (Mio is { } mio && mio.Answers(number)) { return mio.Read(number); }
+        if (number == ImsaiMemoryProtection.Port && Protection is { } protection) { return protection.Read(); }
+        if (number == ImsaiLinePrinter.Port && Printer is not null) { return ImsaiLinePrinter.Status; }
         return number == FrontPanelPort ? FrontPanel.HighSwitches : (byte)0xFF;
     }
 
     /// <inheritdoc/>
     public byte PeekPort(byte port)
     {
-        if (Sio.Answers(port)) { return Sio.Peek(port); }
+        if (Sio is { } sio && sio.Answers(port)) { return sio.Peek(port); }
+        if (Mio is { } mio && mio.Answers(port)) { return mio.Peek(port); }
+        if (port == ImsaiMemoryProtection.Port && Protection is { } protection) { return protection.Peek(); }
+        if (port == ImsaiLinePrinter.Port && Printer is not null) { return ImsaiLinePrinter.Status; }
         return port == FrontPanelPort ? FrontPanel.HighSwitches : (byte)0xFF;
     }
 
@@ -111,9 +165,13 @@ public sealed class ImsaiBus : IS100Bus
     public void Out(ushort port, byte value)
     {
         byte number = (byte)port;
-        if (Sio.Answers(number))
+        if (Sio is { } sio && sio.Answers(number))
         {
-            Sio.Write(number, value);
+            sio.Write(number, value);
+        }
+        else if (Mio is { } mio && mio.Answers(number))
+        {
+            mio.Write(number, value);
         }
         else if (number == FrontPanelPort)
         {
@@ -123,6 +181,18 @@ public sealed class ImsaiBus : IS100Bus
         {
             Floppy?.Send(value);
         }
+        else if (number == ImsaiMemoryProtection.Port)
+        {
+            Protection?.Write(value);
+        }
+        else if (number == ImsaiPic8.Port)
+        {
+            Interrupts?.Write(value);
+        }
+        else if (number == ImsaiLinePrinter.Port)
+        {
+            Printer?.Write(value);
+        }
     }
 
     /// <summary>
@@ -130,8 +200,23 @@ public sealed class ImsaiBus : IS100Bus
     /// </summary>
     internal void Tick()
     {
-        Sio.Tick();
+        Sio?.Tick();
+        Mio?.Tick();
         Terminal.Tick();
+    }
+
+    /// <summary>
+    ///  Advances the PIC-8 one CPU cycle, after the CPU's.
+    /// </summary>
+    /// <param name="processor">The CPU.</param>
+    internal void TickInterrupts(I8080Processor<ImsaiBus> processor)
+    {
+        if (Interrupts is not { } board) { return; }
+        int lines = 0;
+        if (Protection is { Interrupts: true }) { lines |= 1 << _levels.MemoryProtection; }
+        if (Sio is { InterruptA: true }) { lines |= 1 << _levels.SerialA; }
+        if (Sio is { InterruptB: true }) { lines |= 1 << _levels.SerialB; }
+        board.Tick(processor, lines);
     }
 
     /// <summary>
@@ -139,9 +224,11 @@ public sealed class ImsaiBus : IS100Bus
     /// </summary>
     internal void ExternalClear()
     {
-        Sio.Reset();
+        Sio?.Reset();
+        Mio?.Reset();
         Terminal.Reset();
         Floppy?.Reset();
+        Protection?.Reset();
     }
 
     /// <summary>

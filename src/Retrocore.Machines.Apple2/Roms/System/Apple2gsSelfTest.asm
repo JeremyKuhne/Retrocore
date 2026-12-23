@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The Apple IIgs's self-test, ROM 01 ($7140-$7FFF of bank $FF)
+;; The Apple IIgs's self-test ($7140-$7FFF of ROM 01's bank $FF)
 ;;
 ;; The twelve tests that run when the machine comes on, or is reset, with Open Apple and Option down, or for a burn-in,
 ;; assemble byte-identically from these files, in address order:
@@ -21,15 +21,16 @@
 ;; A test starts with interrupts off, in native mode with 8-bit registers and with the data bank 0, and may change them.
 ;; The source assembles in bank $00, and <FIRMWARE_BANK> is in the addresses that need the bank.
 ;;
-;; `ROM_VERSION` is 1: ROM 00 and ROM 03 have other versions of this code, which this source does not build.
+;; `ROM_VERSION` picks the ROM: 1 (the default) or 3. The address ranges here and at the top of the files are ROM 01's.
+;; ROM 03 has this at $6400-$75FF of bank $FF. ROM 00 has another version, which this source does not build.
 ;;
-;; Maintained by hand. Apple2gsSourceTests checks that it assembles byte-identically.
+;; Maintained by hand. Apple2gsSourceTests checks that both builds assemble byte-identically.
 
 .ifndef ROM_VERSION
 ROM_VERSION = 1
 .endif
-; Only the build the digest test checks.
-.assert ROM_VERSION = 1, "ROM_VERSION is 1."
+; Only the builds the digest test checks.
+.assert ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 1 or 3."
 .cpu W65C816
 
 ; The firmware runs in native mode with 8-bit registers.
@@ -43,7 +44,11 @@ ROM_VERSION = 1
 .include "../DiskII/Switches.asm"
 .include "Apple2gsSelfTest/Equates.asm"
 
+.if ROM_VERSION = 3
+.org $6400
+.else
 .org $7140
+.endif
 
 .include "Apple2gsSelfTest/Runner.asm"
 .include "Apple2gsSelfTest/Display.asm"

@@ -16,8 +16,13 @@ MemoryFunctions:
     .dword FIRMWARE_BANK + MakeBlock - 1
     .dword FIRMWARE_BANK + RemakeBlock - 1
     .dword FIRMWARE_BANK + RestoreBlock - 1
+.if ROM_VERSION = 3
+    .dword FIRMWARE_BANK + AddRoomRoutine - 1
+    .dword FIRMWARE_BANK + RemoveRoomRoutine - 1
+.else
     .dword FIRMWARE_BANK + IgnoreCall - 1
     .dword FIRMWARE_BANK + IgnoreCall - 1
+.endif
     .dword FIRMWARE_BANK + IgnoreCall - 1
     .dword FIRMWARE_BANK + IgnoreCall - 1
     .dword FIRMWARE_BANK + DiscardBlock - 1
@@ -51,7 +56,11 @@ MemoryFunctions:
     .dword FIRMWARE_BANK + IgnoreCall - 1
     .dword FIRMWARE_BANK + IgnoreCall - 1
     .dword FIRMWARE_BANK + IgnoreCall - 1
+.if ROM_VERSION = 3
+    .dword FIRMWARE_BANK + GetAvailableMemory - 1
+.else
     .dword FIRMWARE_BANK + IgnoreCall - 1
+.endif
 
 ;; The functions of the RAM disk, tool set 13, which Apple's documents only have as the system's.
 RamDiskFunctions:
@@ -91,7 +100,11 @@ RamDiskFunctionsEnd:
 
 ;; The bytes of the arguments of the Memory Manager's functions, from function 1.
 ArgumentSizes:
+.if ROM_VERSION = 3
+    .byte 0, 0, 2, 0, 0, 0, 0, 0, $0C, $10, 4, 4, 4, 0, 0, 4
+.else
     .byte 0, 0, 2, 0, 0, 0, 0, 0, $0C, $10, 4, 0, 0, 0, 0, 4
+.endif
     .byte 2, 4, 2, 0, 0, 0, 0, 4, 8, 4, 0, 0, 0, 4, 0, 4
     .byte 2, 4, 2, 6, 4, 4, 0, $0C, $0C, $0C, $0C, 0, 0, 0, 0
 
@@ -102,7 +115,11 @@ RamDiskArgumentSizes:
 ;; What <MemoryVectors> get at the start.
 MemoryVectors0:
     jml FIRMWARE_BANK + IgnoreVector1
+.if ROM_VERSION = 3
+    jml FIRMWARE_BANK + ForgetPlacesFar
+.else
     jml FIRMWARE_BANK + IgnoreVector2
+.endif
     jml FIRMWARE_BANK + EnterCall
     jml FIRMWARE_BANK + LeaveCall
     jml FIRMWARE_BANK + FindRoom
@@ -114,7 +131,11 @@ MemoryVectors0:
     jml FIRMWARE_BANK + MakeRoom
     jml FIRMWARE_BANK + CompactRegion
     jml FIRMWARE_BANK + PurgeRegion
+.if ROM_VERSION = 3
+    jml FIRMWARE_BANK + AskRoomRoutines
+.else
     jml FIRMWARE_BANK + GiveUp
+.endif
     jml FIRMWARE_BANK + KeepSystemBlocks
 
 ;; Does for the RAM disk's functions what <EnterCall> does.

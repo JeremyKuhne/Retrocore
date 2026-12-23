@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
@@ -27,14 +28,15 @@ internal sealed partial class CocoDebugTarget
     /// <remarks>
     ///  <para>
     ///   Its BASIC is MAME's dump, in <c>romDirectory</c>, <c>RETROCORE_DRAGON_ROMS</c> or the cache's
-    ///   <c>dragon-roms/extract</c>, or the folder named as the model's set in one of them. The SDK has no source for it
-    ///   yet, so there is no build to fall back to. The DOS of the disk controller that <c>disks</c> or
-    ///   <c>diskController</c> fits is <c>dosRom</c>'s, or the dump of the one <c>dragonDos</c> names, from the same folders.
+    ///   <c>dragon-roms/extract</c>, or the folder named as the model's set in one of them, or the SDK's build, by
+    ///   <see cref="LaunchRoms"/>' rule. The DOS of the disk controller that <c>disks</c> or <c>diskController</c> fits is
+    ///   <c>dosRom</c>'s, or the dump of the one <c>dragonDos</c> names, from the same folders whatever <c>roms</c> says.
+    ///   Without its dump DragonDOS is built from its source; SuperDOS has none.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
     /// <returns>The target, reset.</returns>
-    /// <exception cref="ArgumentException">An argument is invalid, or the ROM is missing.</exception>
+    /// <exception cref="ArgumentException">An argument is invalid, or a ROM is missing.</exception>
     private static CocoDebugTarget LaunchDragon(JsonObject args)
     {
         CocoModel model = DragonModel(args);
@@ -57,7 +59,10 @@ internal sealed partial class CocoDebugTarget
 
         string?[] disks = args.ImagePaths("disks", "game.vdk");
         CocoDiskPak? disk = DragonDisk(args, model, disks);
-        return Finish(args, configuration, DragonRoms(args), disk, disks, rs232Rom: null, layout: null);
+        (CocoRoms roms, string? directory) = DragonRoms(args, model);
+        CocoDebugTarget target = Finish(args, configuration, roms, disk, disks, rs232Rom: null, layout: null);
+        target.SdkRoms = directory is null;
+        return target;
     }
 
     // The disk controller a launch fits, in the one cartridge port: Dragon Data's with DragonDOS, or the Color Computer's
@@ -100,26 +105,45 @@ internal sealed partial class CocoDebugTarget
         }
     }
 
-    // The dump of the DOS a launch names.
+    // The DOS a launch names: its dump, or DragonDOS's build. A dump that is the wrong size or cannot be read refuses the
+    // launch from a folder it names, and is passed over in the cache's, as a Color Computer's cartridges' are.
     private static byte[] DragonDos(JsonObject args, bool superDos)
     {
-        string set = superDos ? "MAME's sdtandy_fdc set" : "MAME's dragon_fdc set";
-        try
-        {
-            return LaunchRoms.Folder(args, DragonRomVariable, DragonRomFolder) is { } folder
-                ? CocoRoms.LoadDragonDos(folder, superDos)
-                : throw new FileNotFoundException();
-        }
-        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        byte[]? dump = CartridgeDump(
+            LaunchRoms.Folder(args, DragonRomVariable, DragonRomFolder),
+            Named(args, DragonRomVariable),
+            Dump,
+            CocoDiskPak.RomSize,
+            superDos ? "sdtandy.rom" : "ddos10.rom",
+            "the Dragon's ROM dumps");
+
+        if (dump is not null) { return dump; }
+        if (superDos)
         {
             throw new MissingRomsException(
-                $"The Dragon's {(superDos ? "SuperDOS" : "DragonDOS")} has no SDK build yet: set romDirectory or {DragonRomVariable} to the "
-                    + $"folder of {set}, put it in the cache's {DragonRomFolder}, or name a ROM with dosRom.");
+                $"The Dragon's SuperDOS has no SDK build: set romDirectory or {DragonRomVariable} to the folder of MAME's sdtandy_fdc "
+                    + $"set, put it in the cache's {DragonRomFolder}, or name a ROM with dosRom.");
+        }
+
+        string sdk = CocoSdkModules.SdkDirectory(args.FullPath("sdkRoms"));
+        return CocoSdkModules.AssembleDragonDos(Path.Join(sdk, "Dragon", "DragonDos.asm")).Sections[0].Bytes.ToArray();
+
+        byte[]? Dump(string folder)
+        {
+            try
+            {
+                return CocoRoms.LoadDragonDos(folder, superDos);
+            }
+            catch (FileNotFoundException)
+            {
+                return null;
+            }
         }
     }
 
     /// <summary>
-    ///  Says why a Dragon's launch would find no ROM, its disk controller's among them. Another fault, such as one of the wrong size, is still an exception.
+    ///  Says why a Dragon's launch would find no ROM: the dumps it asks for, or SuperDOS's. Another fault, such as one of
+    ///  the wrong size, is still an exception.
     /// </summary>
     /// <param name="args">The launch's arguments.</param>
     /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
@@ -128,8 +152,9 @@ internal sealed partial class CocoDebugTarget
     {
         try
         {
-            DragonRoms(args);
-            DragonDisk(args, DragonModel(args), args.ImagePaths("disks", "game.vdk"));
+            CocoModel model = DragonModel(args);
+            DragonRoms(args, model);
+            DragonDisk(args, model, args.ImagePaths("disks", "game.vdk"));
             return null;
         }
         catch (MissingRomsException exception)
@@ -145,8 +170,14 @@ internal sealed partial class CocoDebugTarget
         "dragon32" => CocoModel.Dragon32,
         "tano64" => CocoModel.Tano64,
         "dragon200" => CocoModel.Dragon200,
-        { } model => throw new ArgumentException($"model must be dragon32, dragon64, tano64 or dragon200, not {model}.")
+        "dragon200e" => CocoModel.Dragon200E,
+        { } model => throw new ArgumentException($"model must be dragon32, dragon64, tano64, dragon200 or dragon200e, not {model}.")
     };
+
+    /// <summary>
+    ///  Gets the letters beyond ASCII that the machine's keyboard types, by their Latin-1 codes, or null for none.
+    /// </summary>
+    internal string? SpanishLetters => _machine.Configuration.Board.IsSpanishDragon ? CocoKeyboard.SpanishLetters : null;
 
     // MAME's name for a model's set, which its folder of dumps has.
     private static string DragonSet(CocoModel model) => model switch
@@ -154,21 +185,46 @@ internal sealed partial class CocoDebugTarget
         CocoModel.Dragon32 => "dragon32",
         CocoModel.Dragon64 => "dragon64",
         CocoModel.Tano64 => "tanodr64",
+        CocoModel.Dragon200E => "dragon200e",
         _ => "dragon200"
     };
 
-    private static CocoRoms DragonRoms(JsonObject args)
+    private static (CocoRoms Roms, string? Directory) DragonRoms(JsonObject args, CocoModel model)
     {
-        CocoModel model = DragonModel(args);
         string set = $"MAME's {DragonSet(model)} set";
         return LaunchRoms.Choose(
             args,
             DragonRomVariable,
             DragonRomFolder,
             dumps => LaunchRoms.Load(() => CocoRoms.Load(model, dumps), set),
-            () => throw new MissingRomsException(
-                $"The Dragon's BASIC has no SDK build yet: set romDirectory or {DragonRomVariable} to the folder of {set}, "
-                    + $"or put it in the cache's {DragonRomFolder}.")).Roms;
+            () => CocoSdkModules.BuildDragon(CocoSdkModules.SdkDirectory(args.FullPath("sdkRoms")), model));
+    }
+
+    // A Dragon's BASIC debugs against DragonBasic.asm, its 64K mode's against that source's other build, wherever the
+    // memory map has its copy in RAM, and DragonDOS 1.0 against DragonDos.asm.
+    private void AddDragonModules(DebugInfo debug, string sdk)
+    {
+        string source = Path.Join(sdk, "Dragon", "DragonBasic.asm");
+        if (File.Exists(source))
+        {
+            CocoModel model = _machine.Model;
+            debug.Add(new SourceMapModule(CocoSdkModules.AssembleDragonBasic(source, model), CocoMemoryArea.DragonBasic));
+            if (_machine.Configuration.Board.IsDragon64)
+            {
+                debug.Add(new SourceMapModule(CocoSdkModules.AssembleDragonBasic(source, model, ram64K: true), area: null));
+            }
+        }
+
+        // Another DOS may be in the controller, as dosRom fits.
+        source = Path.Join(sdk, "Dragon", "DragonDos.asm");
+        if (_machine.Bus.DiskController is DragonDiskController controller && File.Exists(source))
+        {
+            AssemblyResult dos = CocoSdkModules.AssembleDragonDos(source);
+            if (dos.Sections[0].Bytes.Span.SequenceEqual(controller.Rom.Bytes))
+            {
+                debug.Add(new SourceMapModule(dos, CocoMemoryArea.Cartridge));
+            }
+        }
     }
 
     // The ROM in a cartridge image: all of it, or what follows a .dgn file's header.
@@ -183,7 +239,7 @@ internal sealed partial class CocoDebugTarget
         OutputDevice printer = (_machine.Bus.Printer ?? throw new InvalidOperationException("A Dragon has a printer port.")).Device;
         List<HardwareRow> rows =
         [
-            new("model", "Dragon", ModelName, "The launch's model: dragon32, dragon64, tano64 or dragon200."),
+            new("model", "Dragon", ModelName, "The launch's model: dragon32, dragon64, tano64, dragon200 or dragon200e."),
             new(
                 "cpu",
                 "Processor",
@@ -192,12 +248,18 @@ internal sealed partial class CocoDebugTarget
             new(
                 "rom",
                 "ROM",
-                board.IsDragon64 ? $"{ModelName} BASIC and its 64K mode's" : $"{ModelName} BASIC",
-                $"MAME's {set} set, from romDirectory, RETROCORE_DRAGON_ROMS or the cache's dragon-roms/extract."),
+                (board.IsDragon64 ? $"{ModelName} BASIC and its 64K mode's" : $"{ModelName} BASIC")
+                    + (SdkRoms ? ", from the SDK's sources" : ""),
+                $"MAME's {set} set, from romDirectory, RETROCORE_DRAGON_ROMS or the cache's dragon-roms/extract, or the "
+                    + "SDK's build, as the launch's roms option chooses."),
             new("memory", "Memory", $"{configuration.RamBytes / 1024} KB", MemoryDetail()),
             board.HeldLines == 0
                 ? new("video", "Video", "MC6847 VDG, NTSC", "60 fields a second of 262 lines. The launch's artifacts option picks its colors.")
-                : new("video", "Video", "MC6847 VDG, PAL", "50 fields a second of 312 lines, with no artifact colors."),
+                : new(
+                    "video",
+                    "Video",
+                    board.IsSpanishDragon ? "MC6847 VDG with a character ROM, PAL" : "MC6847 VDG, PAL",
+                    "50 fields a second of 312 lines, with no artifact colors."),
             new("cassette", "Cassette", "Cassette recorder", "The cassette port, at 1500 baud.", [_machine.Cassette.Id]),
             new(
                 "cartridge",

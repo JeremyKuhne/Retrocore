@@ -7,7 +7,7 @@ using Retrocore.Cpu.Alto;
 namespace Retrocore.Machines.Alto;
 
 /// <summary>
-///  The Alto II's display controller: the sync generator, the wakeups of the display's three tasks, the cursor task
+///  The Alto's display controller: the sync generator, the wakeups of the display's three tasks, the cursor task
 ///  and the memory refresh task, the 16-word buffer, the cursor, and the picture they make.
 /// </summary>
 /// <remarks>
@@ -26,7 +26,8 @@ namespace Retrocore.Machines.Alto;
 ///   of each line, empties the buffer and clears its block. The cursor task (CURT) is woken once a line, at SCANEND,
 ///   until it runs, unless it has blocked this field. DWT's and CURT's wakeups pass through a latch (A18), so they
 ///   reach the processor a cycle late. The memory refresh task (MRT) is woken at the start of each horizontal sync
-///   (SWAKMRT, once a line, the manual's 38.08 microseconds) and blocks itself.
+///   (SWAKMRT, once a line, the manual's 38.08 microseconds) and blocks itself; the Alto I's never blocks, and its
+///   wakeup ends with its refresh cycle (<see cref="EndRefreshWakeup"/>).
 ///  </para>
 ///  <para>
 ///   A line is shown from the end of horizontal blank to SCANEND, 26 sync states, 624 bit clocks: the bit clock
@@ -208,6 +209,12 @@ public sealed class AltoDisplay : IVideoSource
     }
 
     /// <summary>
+    ///  Gets whether the last cycle woke the memory refresh task: the SWAKMRT pulse, which the wakeup itself outlasts
+    ///  until the task blocks, or on the Alto I refreshes.
+    /// </summary>
+    public bool RefreshPulse { get; private set; }
+
+    /// <summary>
     ///  Gets the words in the 16-word buffer.
     /// </summary>
     public int BufferedWords => (_write - _read) & (BufferWords - 1);
@@ -242,10 +249,16 @@ public sealed class AltoDisplay : IVideoSource
     }
 
     /// <summary>
+    ///  Ends the memory refresh task's wakeup, as the refresh cycle does on the Alto I.
+    /// </summary>
+    public void EndRefreshWakeup() => _refreshWake = false;
+
+    /// <summary>
     ///  Ends a processor cycle: shows the line, runs the sync generator, and latches DWT's and CURT's wakeups.
     /// </summary>
     public void EndCycle()
     {
+        RefreshPulse = false;
         if (_lineY >= 0 && !_horizontalBlank && !_verticalBlank)
         {
             if (_bitUnits <= 0)
@@ -378,6 +391,7 @@ public sealed class AltoDisplay : IVideoSource
         if (_horizontalSync && !wasSync)
         {
             _refreshWake = true;
+            RefreshPulse = true;
         }
 
         if (wasHorizontalBlank && !_horizontalBlank && !_verticalBlank)

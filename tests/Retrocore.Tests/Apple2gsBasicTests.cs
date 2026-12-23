@@ -217,6 +217,43 @@ public sealed class Apple2gsBasicTests
         StepsIntoCall(client);
     }
 
+    /// <summary>
+    ///  Retrocore Memory names the firmware's memory in banks <c>$E0</c> and <c>$E1</c>: the byte by the name in the
+    ///  ROM's source, and the part of the bank it is in.
+    /// </summary>
+    /// <param name="rom">The ROM.</param>
+    [TestMethod]
+    [DataRow("rom01")]
+    [DataRow("rom03")]
+    public void MemoryNamesTheFirmwaresBytes(string rom)
+    {
+        using DapTestClient client = Launch(rom, "10 HOME\n");
+        (string?, string?, string?) Inspect(int bank, int address)
+        {
+            JsonObject at = client.Request("retro/memory/inspect", new JsonObject
+            {
+                ["memoryReference"] = $"0x{bank:X2}0000",
+                ["address"] = address
+            });
+
+            return (at.String("region"), at.String("detail"), at.String("label"));
+        }
+
+        // The 80-column firmware uses BlinkCount. ROM 01's other firmware reaches SettingBorder through the data bank
+        // and BellVector by a JSL; that code has no source yet for ROM 03.
+        Inspect(0xE1, 0x0145).Should().Be(("Monitor's and tools' variables", null, "BlinkCount"));
+        bool complete = rom == "rom01";
+        Inspect(0xE1, 0x02DC).Should().Be(("Battery RAM's copy", null, complete ? "SettingBorder" : null));
+        Inspect(0xE1, 0x006C).Should().Be(("Firmware vectors", null, complete ? "BellVector" : null));
+        Inspect(0xE1, 0x0FD8).Item1.Should().Be("Desktop Bus variables");
+        Inspect(0xE0, 0x0480).Should().Be(("Text page 1", "row 1, column 0", null));
+        Inspect(0xE1, 0x20A1).Item2.Should().Be("line 1, byte 1");
+        Inspect(0xE1, 0x9E22).Item2.Should().Be("palette 1, color 1");
+        Inspect(0xE1, 0x1B00).Item1.Should().BeNull();
+        client.Request("evaluate", new() { ["expression"] = "BlinkCount", ["context"] = "hover" }).String("result")
+            .Should().Contain("E10145");
+    }
+
     private static void StepsIntoCall(DapTestClient client)
     {
         client.Request("configurationDone", []);

@@ -28,6 +28,9 @@ export interface MachineChoice {
     default: string | number | boolean;
 }
 
+/** A cartridge a machine's BASIC is in: what the open dialog asks for, and the extensions it offers. */
+export interface BasicModule { title: string; formats: string[]; }
+
 /** A machine Retrocore can start. */
 export interface Machine {
     /** A stable key for remembering what was started, such as apple2-iiplus. */
@@ -53,6 +56,8 @@ export interface Machine {
     basicDisk?: string;
     /** The tape a basic launch loads its BASIC from, in its tapeOption, as the open dialog asks for it; none by default. */
     basicTape?: string;
+    /** The cartridge each of its BASICs that comes on one is in, by dialect, and its images' extensions; none by default. */
+    basicModules?: Record<string, BasicModule>;
     /** The executables it boots from a disk built for them (executable), such as the Atari's .xex; none by default. */
     executableFormats?: string[];
     /** The cartridge images it plugs in at launch (cartridge); none by default and no save-back is implied. */
@@ -412,6 +417,17 @@ const altoDrives: MachineChoice = {
     default: "auto"
 };
 
+const altoTridents: MachineChoice = {
+    option: "tridentDrives",
+    label: "Trident disks",
+    values: [
+        { label: "None", detail: "No Trident controller", value: 0 },
+        { label: "One drive", detail: "For a T-80 or T-300 pack, 76 or 289 MB", value: 1 },
+        { label: "Two drives", detail: "Each for a T-80 or T-300 pack", value: 2 }
+    ],
+    default: 0
+};
+
 const altoControlStore: MachineChoice = {
     option: "controlStore",
     label: "Microcode",
@@ -421,6 +437,48 @@ const altoControlStore: MachineChoice = {
         { label: "3K RAM", detail: "ROM0 and 3K of RAM", value: "3kRam" }
     ],
     default: "2kRom"
+};
+
+const altoPrinter: MachineChoice = {
+    option: "doverPrinter",
+    label: "Printer",
+    values: [
+        { label: "None", detail: "No Orbit and no printer", value: false },
+        { label: "Dover", detail: "The Orbit and a Dover laser printer, whose pages go into a PDF file", value: true }
+    ],
+    default: false
+};
+
+const altoMusic: MachineChoice = {
+    option: "musicHardware",
+    label: "Music hardware",
+    values: [
+        { label: "None", detail: "No sound", value: false },
+        { label: "Converter and organ keyboard", detail: "For the Smalltalk-72 music system, which wants the Ethernet too", value: true }
+    ],
+    default: false
+};
+
+const altoBoot: MachineChoice = {
+    option: "bootKeys",
+    label: "Boot from",
+    values: [
+        { label: "The disk pack", detail: "Drive 0's", value: "" },
+        { label: "The network", detail: "A boot server's first file, as with BS held; wants the Ethernet", value: "BS" },
+        { label: "The network's Executive", detail: "The Executive that starts a boot server's programs, as with BS and ' held; wants the Ethernet", value: "BS '" }
+    ],
+    default: ""
+};
+
+const altoEthernet: MachineChoice = {
+    option: "ethernet",
+    label: "Ethernet",
+    values: [
+        { label: "None", detail: "No Ethernet board", value: "none" },
+        { label: "This computer", detail: "Reaches the other Altos running on this computer", value: "computer" },
+        { label: "Local network", detail: "Reaches the network's Altos set to this, and ContrAlto's", value: "network" }
+    ],
+    default: "none"
 };
 
 const macPlusRam: MachineChoice = {
@@ -510,6 +568,55 @@ const steRam: MachineChoice = {
         { label: "4 MB", value: 4096 }
     ],
     default: 1024
+};
+
+const stacyTos: MachineChoice = {
+    option: "tos",
+    label: "TOS",
+    values: [{ label: "1.04", detail: "April 1989", value: "1.04" }],
+    default: "1.04"
+};
+
+const stacyRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "1 MB", value: 1024 },
+        { label: "2 MB", value: 2048 },
+        { label: "4 MB", value: 4096 }
+    ],
+    default: 1024
+};
+
+const stacyMonitor: MachineChoice = {
+    option: "monitor",
+    label: "Monitor",
+    values: [
+        { label: "Its own panel", detail: "640 by 400", value: "monochrome" },
+        { label: "Color, on its port", detail: "320 by 200 and 640 by 200", value: "color" }
+    ],
+    default: "monochrome"
+};
+
+const megaSteTos: MachineChoice = {
+    option: "tos",
+    label: "TOS",
+    values: [
+        { label: "2.06", detail: "November 1991", value: "2.06" },
+        { label: "2.05", detail: "December 1990", value: "2.05" }
+    ],
+    default: "2.06"
+};
+
+const megaSteRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "2 MB", value: 2048 },
+        { label: "1 MB", value: 1024 },
+        { label: "4 MB", value: 4096 }
+    ],
+    default: 2048
 };
 
 const steSound: MachineChoice = {
@@ -738,8 +845,18 @@ const colecoSound: MachineChoice = {
     default: "speaker"
 };
 
-// The TI-99/4A's choices: the expansion box with its 32K memory expansion, its disk controller and its RS232
-// card, the Speech Synthesizer, and its sound.
+// The TI-99/4A's and 99/4QI's video standard, and theirs and the 99/4's choices: the expansion box with its 32K memory
+// expansion, its disk controller, its RS232 card and its P-Code card, the Speech Synthesizer, and sound.
+const ti99Video: MachineChoice = {
+    option: "video",
+    label: "Video",
+    values: [
+        { label: "NTSC", detail: "The TMS9918A at 60 Hz", value: "ntsc" },
+        { label: "PAL", detail: "The TMS9929A at 50 Hz", value: "pal" }
+    ],
+    default: "ntsc"
+};
+
 const ti99Expansion: MachineChoice = {
     option: "memoryExpansion",
     label: "Memory expansion",
@@ -749,6 +866,46 @@ const ti99Expansion: MachineChoice = {
             label: "32K memory expansion",
             detail: "The expansion box's card, at >2000->3FFF and >A000->FFFF",
             value: true
+        },
+        {
+            label: "32K on the 16-bit bus",
+            detail: "The console modified to hold the 32K itself, without wait states",
+            value: "16-bit"
+        },
+        {
+            label: "Super AMS card, 128K",
+            detail: "128K in 4K pages, which a program maps at >2000->3FFF and >A000->FFFF",
+            value: "ams-128k"
+        },
+        {
+            label: "Super AMS card, 256K",
+            detail: "256K in 4K pages",
+            value: "ams-256k"
+        },
+        {
+            label: "Super AMS card, 512K",
+            detail: "512K in 4K pages",
+            value: "ams-512k"
+        },
+        {
+            label: "Super AMS card, 1 MB",
+            detail: "1 MB in 4K pages",
+            value: "ams-1m"
+        },
+        {
+            label: "Foundation 128K card",
+            detail: "Four 32K banks, switched at CRU >1E00, without its RAM disk",
+            value: "foundation-128k"
+        },
+        {
+            label: "Myarc 128K card",
+            detail: "Four 32K banks, switched at CRU >1000, without its RAM disk",
+            value: "myarc-128k"
+        },
+        {
+            label: "Myarc 512K card",
+            detail: "Sixteen 32K banks, switched at CRU >1000, without its RAM disk",
+            value: "myarc-512k"
         }
     ],
     default: false
@@ -763,6 +920,16 @@ const ti99DiskController: MachineChoice = {
             label: "Disk controller",
             detail: "The expansion box's card with drives DSK1-DSK3",
             value: true
+        },
+        {
+            label: "CorComp disk controller",
+            detail: "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ccdcc or ti99_ccfdc set",
+            value: "corcomp"
+        },
+        {
+            label: "Myarc disk controller",
+            detail: "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ddcc1 set",
+            value: "myarc"
         }
     ],
     default: false
@@ -776,6 +943,20 @@ const ti99Rs232: MachineChoice = {
         {
             label: "RS232 card",
             detail: "The expansion box's card with serial ports RS232/1 and RS232/2",
+            value: true
+        }
+    ],
+    default: false
+};
+
+const ti99Pcode: MachineChoice = {
+    option: "pcodeCard",
+    label: "P-Code card",
+    values: [
+        { label: "None", detail: "The console's own title screen and TI BASIC", value: false },
+        {
+            label: "P-Code card",
+            detail: "The UCSD p-System, with the 32K memory expansion, from MAME's ti99_pcode set",
             value: true
         }
     ],
@@ -1400,6 +1581,18 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [cocoCpu, dragonDisk, cocoSound]
     },
+    {
+        id: "dragon200e",
+        label: "Dragon 200-E",
+        detail: "A Dragon 200 with a Spanish keyboard, lowercase and accented letters",
+        configuration: { machine: "dragon", model: "dragon200e" },
+        diskFormats: ["vdk", "dsk", "jvc", "dmk"],
+        tapeFormats: ["cas", "wav"],
+        basicDialects: ["dragonbasic"],
+        cartridgeFormats: ["dgn", "rom"],
+        dos: false,
+        choices: [cocoCpu, dragonDisk, cocoSound]
+    },
     // Without dumps, the PETs build BASIC, the screen editor and the kernal from the SDK's sources. A tape starts in
     // the built-in Datasette, cassette #1, with PLAY down; a .prg goes in as the tape SAVE writes.
     {
@@ -1627,8 +1820,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: atariXeChoices
     },
-    // The Atari ST, Mega ST and STE run MAME's dumps of TOS and the keyboard's firmware, from romDirectory (or RETROCORE_ATARIST_ROMS, or
-    // the cache's atarist-roms/extract); the SDK can't build them yet.
+    // The Atari ST, Mega ST, STacy, STE and Mega STE run MAME's dumps of TOS and the keyboard's firmware, from
+    // romDirectory (or RETROCORE_ATARIST_ROMS, or the cache's atarist-roms/extract); the SDK can't build them yet.
     {
         id: "atarist",
         label: "Atari ST",
@@ -1639,6 +1832,7 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         executableFormats: ["prg", "app", "tos", "ttp"],
+        cartridgeFormats: ["bin", "img", "rom"],
         choices: [stTos, stRam, stMonitor, stSound]
     },
     {
@@ -1651,7 +1845,21 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         executableFormats: ["prg", "app", "tos", "ttp"],
+        cartridgeFormats: ["bin", "img", "rom"],
         choices: [megaStTos, megaStRam, stMonitor, stSound]
+    },
+    {
+        id: "stacy",
+        label: "Atari STacy",
+        detail: "The portable ST of 1989 with an LCD panel, a trackball, a clock and 1, 2 or 4 MB",
+        configuration: { machine: "atarist", model: "stacy" },
+        diskFormats: ["st", "msa", "dmk", "imd"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        executableFormats: ["prg", "app", "tos", "ttp"],
+        cartridgeFormats: ["bin", "img", "rom"],
+        choices: [stacyTos, stacyRam, stacyMonitor, stSound]
     },
     {
         id: "atariste",
@@ -1663,7 +1871,21 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         executableFormats: ["prg", "app", "tos", "ttp"],
+        cartridgeFormats: ["bin", "img", "rom"],
         choices: [steTos, steRam, stMonitor, steSound]
+    },
+    {
+        id: "megaste",
+        label: "Atari Mega STE",
+        detail: "The STE of 1991 at 8 or 16 MHz with a cache, a clock, more serial ports and high-density drives",
+        configuration: { machine: "atarist", model: "megaste" },
+        diskFormats: ["st", "msa", "dmk", "imd"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        executableFormats: ["prg", "app", "tos", "ttp"],
+        cartridgeFormats: ["bin", "img", "rom"],
+        choices: [megaSteTos, megaSteRam, stMonitor, steSound]
     },
     // The Altair has no ROM: it starts in empty RAM, and a launched source or program runs on its terminal.
     {
@@ -1888,7 +2110,7 @@ export const machines: readonly Machine[] = [
         choices: [lisaSound, lisaProFile]
     },
     // The Macintosh 128K, 512K, 512K enhanced, Plus and SE run MAME's dumps of their ROMs, from romDirectory (or RETROCORE_MAC_ROMS, or
-    // the cache's mac-roms/extract); the SDK can't build them yet. A disk is a DiskCopy 4.2 or raw image, in the
+    // the cache's mac-roms/extract); the SDK builds only the Plus's and the 512K enhanced's. A disk is a DiskCopy 4.2 or raw image, in the
     // internal drive, of a 400K disk or, on the 512K enhanced and later, an 800K one too.
     {
         id: "mac128k",
@@ -1979,7 +2201,7 @@ export const machines: readonly Machine[] = [
         choices: [adamExpander, adamSound]
     },
     // The Alto II XM runs its microcode from the SDK's ROM sources and boots the Diablo pack in drive 0, as its boot
-    // button does; with no pack it waits for one.
+    // button does, unless keys held then (altoBoot) pick another place; with no pack it waits for one.
     {
         id: "alto",
         label: "Xerox Alto II",
@@ -1990,13 +2212,26 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         programs: false,
-        choices: [altoDrives, altoControlStore]
+        choices: [altoDrives, altoTridents, altoControlStore, altoEthernet, altoBoot, altoPrinter]
+    },
+    // The Alto I has its own ROM0, from the SDK's source, and no other control store.
+    {
+        id: "alto1",
+        label: "Xerox Alto I",
+        detail: "The Alto of 1973: microcoded, a 170 ns cycle, 64K words, the Alto II's screen, mouse, keyboard and disk drives",
+        configuration: { machine: "alto", model: "alto1" },
+        diskFormats: ["dsk", "dsk44"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        programs: false,
+        choices: [altoDrives, altoTridents, altoEthernet, altoBoot, altoPrinter, altoMusic]
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
-    // cache's ti99-roms/extract), else the SDK's build of them. A cartridge, a standard, paged or Mini Memory .rpk or a
-    // ROM image from >6000 (8 KB), goes in the cartridge port, a .wav tape in CS1, a sector dump or DMK disk in DSK1 of
-    // the disk controller card, and the expansion box's 32K card if chosen. A program loads in the scratchpad at >8300,
-    // or with the 32K card at >A000.
+    // cache's ti99-roms/extract), else the SDK's build of them. A cartridge, a .rpk or a ROM image from >6000 (8 KB a
+    // bank), goes in the cartridge port, a .wav tape in CS1, a sector dump or DMK disk in DSK1 of
+    // the disk controller card, and the expansion box's memory card or the console's own 32K if chosen. A program loads
+    // in the scratchpad at >8300, or with either at >A000.
     {
         id: "ti99-4a",
         label: "TI-99/4A",
@@ -2006,9 +2241,41 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["wav"],
         tapeOption: "cassette1",
         cartridgeFormats: ["rpk", "bin"],
-        basicDialects: ["tibasic"],
+        basicDialects: ["tibasic", "tiextendedbasic"],
+        // Its BASIC is in GROMs as well as ROM, and of the files the dialog can pick only a package has both.
+        basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
         dos: false,
-        choices: [ti99Expansion, ti99DiskController, ti99Rs232, ti99Speech, ti99Sound]
+        choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
+    },
+    {
+        id: "ti99-4qi",
+        label: "TI-99/4QI",
+        detail: "The TI-99/4A of 1983, whose menu leaves out cartridges of ROM alone",
+        configuration: { machine: "ti99-4a", model: "99-4qi" },
+        diskFormats: ["dsk", "dmk"],
+        tapeFormats: ["wav"],
+        tapeOption: "cassette1",
+        cartridgeFormats: ["rpk", "bin"],
+        basicDialects: ["tibasic", "tiextendedbasic"],
+        basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
+        dos: false,
+        choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
+    },
+    // The 99/4 needs MAME's ti99_4 set, as the SDK has no source for its ROMs. The debugger can't run a BASIC file in its
+    // TI BASIC, and no project targets it.
+    {
+        id: "ti99-4",
+        label: "TI-99/4",
+        detail: "The first of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator, from MAME's ti99_4 set",
+        configuration: { machine: "ti99-4a", model: "99-4" },
+        diskFormats: ["dsk", "dmk"],
+        tapeFormats: ["wav"],
+        tapeOption: "cassette1",
+        cartridgeFormats: ["rpk", "bin"],
+        basicDialects: [],
+        dos: false,
+        programs: false,
+        choices: [ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
     }
 ];
 
@@ -2037,8 +2304,10 @@ const models: Record<string, Record<string, string>> = {
     atari800: { "": "atari800" },
     osi400: { "": "6502" },
     mac512k: { "512k": "" },
+    "ti99-4a": { "99-4a": "" },
     atarist: { st: "" },
     kaypro2: { "2": "", kaypro2: "", kaypro4: "4" },
+    alto: { alto2: "" },
     "trs80-model3": { "": "3", III: "3", model3: "3", model4: "4", "4P": "4p", model4p: "4p" },
     "trs80-model2": { "": "2", II: "2", model2: "2", model12: "12", "16b": "16", "6000": "16", model16: "16" },
     "trs80-model100": { "": "100", m100: "100", model100: "100", t102: "102", tandy102: "102" }
@@ -2149,7 +2418,7 @@ function hasExpansion(configuration: Record<string, unknown>): boolean {
 
 /**
  * What a choice is when the configuration leaves it out, as the debug host decides: the choice's default, except that
- * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
+ * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, a TI-99/4A's P-Code card brings its memory expansion, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
  * and its memory is 48 KB with the interface, else 16 KB, or 4 KB for Level I.
  */
 export function impliedValue(choice: MachineChoice, configuration: Record<string, unknown>): string | number | boolean {
@@ -2157,9 +2426,13 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     const slots = choice.option === "diskController" ? multiPakSlots(configuration) : undefined;
     if (slots !== undefined) return slots.includes("diskController");
     if (choice.option === "diskController" && (startsWithDisks(configuration) || namesDragonDos(configuration))) return true;
+    // A TI-99/4A's P-Code card works only with the memory expansion and brings it.
+    if (choice.option === "memoryExpansion" && configuration.pcodeCard === true) return true;
     // A Macintosh's second entry in disks plugs its external drive in, and the SE's third puts in its upper internal one.
     if (choice.option === "externalDrive") return Array.isArray(configuration.disks) && configuration.disks.length >= 2;
     if (choice.option === "upperDrive") return Array.isArray(configuration.disks) && configuration.disks.length >= 3;
+    // The Alto has a Trident drive for each pack given.
+    if (choice.option === "tridentDrives" && Array.isArray(configuration.hardDisks)) return configuration.hardDisks.length;
     if (choice.option === "basicCartridge") return atariBasicDefault(configuration);
     if (choice.option === "rom" && isRomMachine(configuration)) return "level2";
     if (configuration.machine === "trs80-model1") {
@@ -2188,7 +2461,8 @@ function dropImplied(configuration: Record<string, unknown>, choice: MachineChoi
  * interface comes out gets 16 KB; with no size given, its memory is what the host gives without the interface. A
  * change of ROM keeps the tape; Level I takes out the disks and their controller, as it has none, and the memory
  * follows the new ROM's unless the launch gives its own. A Macintosh's external or upper drive takes its disk
- * with it.
+ * with it, and an Alto's Trident drives their packs. A TI-99/4A given the P-Code card gets the memory expansion it
+ * needs.
  */
 export function withSetting(configuration: Record<string, unknown>, choice: MachineChoice, value: string | number | boolean): Record<string, unknown> {
     // A Multi-Pak's disk controller is one of its slots, as the launch gives it no diskController.
@@ -2207,11 +2481,20 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
         }
     } else {
         changed[choice.option] = value;
+        // The P-Code card needs the memory expansion, which it brings when the launch doesn't rule it out.
+        if (choice.option === "pcodeCard" && value === true && changed.memoryExpansion === false) {
+            delete changed.memoryExpansion;
+        }
         // A Macintosh's external or upper drive takes its disk with it; the upper one's stays third without the external's.
         if (value === false && Array.isArray(changed.disks)) {
             const disks: unknown[] = changed.disks;
             if (choice.option === "externalDrive") changed.disks = disks.length > 2 ? [disks[0], null, disks[2]] : disks.slice(0, 1);
             else if (choice.option === "upperDrive") changed.disks = disks.slice(0, 2);
+        }
+        // The Alto's Trident drives take their packs with them.
+        if (choice.option === "tridentDrives" && typeof value === "number" && Array.isArray(changed.hardDisks)) {
+            changed.hardDisks = changed.hardDisks.slice(0, value);
+            if (value === 0) delete changed.hardDisks;
         }
     }
 

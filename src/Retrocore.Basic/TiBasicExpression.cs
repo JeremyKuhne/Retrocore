@@ -8,8 +8,8 @@ using System.Text.RegularExpressions;
 namespace Retrocore.Basic;
 
 /// <summary>
-///  Evaluates a TI BASIC expression against a machine's variables, as the debugger's watches, conditions and Debug
-///  Console take them.
+///  Evaluates a TI BASIC or Extended BASIC expression against a machine's variables, as the debugger's watches,
+///  conditions and Debug Console take them.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -18,6 +18,10 @@ namespace Retrocore.Basic;
 ///   or, for +, than +: -2^2 is -4. A comparison of strings takes a character above 127 as negative. RND and EOF,
 ///   which need the machine to run, are refused. Each result is rounded to a number TI BASIC can have, and one too big
 ///   is the biggest, as after TI BASIC's NUMBER TOO BIG.
+///  </para>
+///  <para>
+///   Extended BASIC's OR, AND, XOR and NOT are between &amp; and the comparisons, in that order, and work on the bits of
+///   16-bit integers. Its REC is refused as EOF is.
 ///  </para>
 /// </remarks>
 internal sealed partial class TiBasicExpression
@@ -29,6 +33,10 @@ internal sealed partial class TiBasicExpression
 
     // The tokens of the operators, which are their precedences too, but for those that share one.
     private const byte Concatenate = 0xB8;
+    private const byte Or = 0xBA;
+    private const byte And = 0xBB;
+    private const byte ExclusiveOr = 0xBC;
+    private const byte Not = 0xBD;
     private const byte Equal = 0xBE;
     private const byte Less = 0xBF;
     private const byte Greater = 0xC0;
@@ -36,6 +44,10 @@ internal sealed partial class TiBasicExpression
     private const byte Divide = 0xC4;
     private const byte Power = 0xC5;
 
+    // PI as the cartridge has it.
+    private const double Pi = 3.14159265359;
+
+    private readonly TiBasicDialect _dialect;
     private readonly BasicVariables _variables;
     private readonly Func<string, (string Parameter, string Body)?>? _functions;
     private readonly Dictionary<string, BasicValue> _bound = [with(StringComparer.Ordinal)];
@@ -46,12 +58,17 @@ internal sealed partial class TiBasicExpression
     /// <summary>
     ///  Creates an evaluator.
     /// </summary>
+    /// <param name="dialect">The dialect, TI BASIC or Extended BASIC.</param>
     /// <param name="variables">The machine's variables.</param>
     /// <param name="functions">
     ///  Finds a DEF function's parameter, empty for none, and body by its name; null for none.
     /// </param>
-    internal TiBasicExpression(BasicVariables variables, Func<string, (string Parameter, string Body)?>? functions)
+    internal TiBasicExpression(
+        TiBasicDialect dialect,
+        BasicVariables variables,
+        Func<string, (string Parameter, string Body)?>? functions)
     {
+        _dialect = dialect;
         _variables = variables;
         _functions = functions;
     }
@@ -72,10 +89,15 @@ internal sealed partial class TiBasicExpression
         try
         {
             // The words of a statement are those of an expression after one that takes one.
-            _tokens = TiBasicDialect.Instance.Tokenize($"PRINT {expression}")[1..];
+            _tokens = _dialect.Tokenize($"PRINT {expression}")[1..];
             _at = 0;
             BasicValue value = Parse(0);
-            return _at < _tokens.Length ? throw Incorrect() : new(value);
+
+            // A DEF's line can have a remark after it.
+            bool ended = _at >= _tokens.Length
+                || (_dialect is TiExtendedBasicDialect && Token == TiBasicDialect.TailRemark);
+
+            return ended ? new(value) : throw Incorrect();
         }
         catch (BasicSyntaxException exception)
         {
@@ -117,6 +139,9 @@ internal sealed partial class TiBasicExpression
             left = operation switch
             {
                 Concatenate => Join(left, Parse(Concatenate)),
+                Or => new((short)(Integer(left) | Integer(Parse(Or)))),
+                And => new((short)(Integer(left) & Integer(Parse(And)))),
+                ExclusiveOr => new((short)(Integer(left) ^ Integer(Parse(ExclusiveOr)))),
                 Equal or Less or Greater => Compare(left, operation),
                 TiBasicDialect.Plus => Result(Number(left) + Number(Parse(TiBasicDialect.Minus))),
                 TiBasicDialect.Minus => Result(Number(left) - Number(Parse(TiBasicDialect.Minus))),
@@ -152,13 +177,16 @@ internal sealed partial class TiBasicExpression
             case TiBasicDialect.Plus:
                 _at++;
                 return new(Number(Parse(TiBasicDialect.Plus)));
+            case Not when _dialect is TiExtendedBasicDialect:
+                _at++;
+                return new((short)~Integer(Parse(Not)));
             case 0:
                 throw Incorrect();
             case < 0x80:
                 return Variable();
         }
 
-        string word = TiBasicDialect.Instance.Keywords[token - 0x80];
+        string word = _dialect.Keywords[token - 0x80];
         _at++;
         return Function(word);
     }
@@ -231,12 +259,18 @@ internal sealed partial class TiBasicExpression
 
     private BasicValue Function(string word)
     {
-        if (word is "RND" or "EOF") { throw new FormatException($"{word} cannot be evaluated without running BASIC."); }
+        if (word == "PI") { return new(Pi); }
+        if (word is "RND" or "EOF" or "REC")
+        {
+            throw new FormatException($"{word} cannot be evaluated without running BASIC.");
+        }
+
         if (Token != TiBasicDialect.LeftParenthesis) { throw Incorrect(); }
         List<BasicValue> arguments = Arguments();
         int count = word switch
         {
             "SEG$" or "POS" => 3,
+            "MAX" or "MIN" or "RPT$" => 2,
             _ => 1
         };
 
@@ -250,6 +284,9 @@ internal sealed partial class TiBasicExpression
             "EXP" => Result(Math.Exp(Number(first))),
             "INT" => new(Math.Floor(Number(first))),
             "LOG" => Number(first) > 0 ? Result(Math.Log(Number(first))) : throw BadArgument(),
+            "MAX" => new(Math.Max(Number(first), Number(arguments[1]))),
+            "MIN" => new(Math.Min(Number(first), Number(arguments[1]))),
+            "RPT$" => Repeat(Characters(first), Limited(arguments[1], 0)),
             "SGN" => new(Math.Sign(Number(first))),
             "SIN" => Result(Math.Sin(Angle(first, 0))),
             "SQR" => Number(first) >= 0 ? Result(Math.Sqrt(Number(first))) : throw BadArgument(),
@@ -332,6 +369,14 @@ internal sealed partial class TiBasicExpression
     {
         byte[] joined = [.. Characters(left), .. Characters(right)];
         return BasicValue.Of(joined.Length > LongestString ? joined[..LongestString] : joined);
+    }
+
+    // RPT$, cut to a string's length as & cuts.
+    private static BasicValue Repeat(byte[] text, int count)
+    {
+        byte[] repeated = new byte[Math.Min(text.Length * count, LongestString)];
+        for (int index = 0; index < repeated.Length; index++) { repeated[index] = text[index % text.Length]; }
+        return BasicValue.Of(repeated);
     }
 
     // A division by 0 gives the biggest number, with the dividend's sign.

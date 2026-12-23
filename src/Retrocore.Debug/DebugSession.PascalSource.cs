@@ -93,7 +93,7 @@ internal sealed partial class DebugSession
 
         if (Pascal is not { } pascal)
         {
-            state.Problem ??= "Only the Apple II and the Apple III run Apple Pascal.";
+            state.Problem ??= NoPascal;
             return null;
         }
 
@@ -119,33 +119,15 @@ internal sealed partial class DebugSession
         }
 
         string? name = listing.Listing.SegmentName(statement.Segment) is { } named ? PascalListing.CodeName(named) : null;
-        int offset = FirstPcode(pascal, name, statement);
+        if (name is null && !pascal.NumbersSegments)
+        {
+            state.Problem ??= $"{listing.Where} does not have the heading that names line {line}'s segment.";
+            return null;
+        }
+
+        int offset = name is null ? statement.Offset : pascal.FirstPcode(name, statement);
         state.Location = $"{Path.GetFileName(path)}:{line} ({name ?? statement.Segment.ToString(CultureInfo.InvariantCulture)}.{statement.Procedure}+${offset:X4})";
-        return new PascalBreakpoint(name, statement.Segment, statement.Procedure, offset);
-    }
-
-    // Where a statement's code starts: the first p-code from where the compiler was when it read the line, which can be
-    // inside a p-code it had not finished; the listing's offset when the code file is not on a disk.
-    private static int FirstPcode(PascalRuntime pascal, string? name, PascalListingLine statement)
-    {
-        if (name is null
-            || pascal.CodeSegment(name, statement.Segment) is not { } segment
-            || segment.Procedure(statement.Procedure) is not { IsNative: false } procedure)
-        {
-            return statement.Offset;
-        }
-
-        try
-        {
-            return PcodeDisassembler.Disassemble(segment, procedure)
-                .FirstOrDefault(instruction => instruction.Offset - procedure.Entry >= statement.Offset) is { } first
-                    ? first.Offset - procedure.Entry
-                    : statement.Offset;
-        }
-        catch (InvalidDataException)
-        {
-            return statement.Offset;
-        }
+        return new PascalBreakpoint(name, pascal.NumbersSegments ? statement.Segment : null, statement.Procedure, offset);
     }
 
     private static bool SameText(string source, string listed) =>
@@ -155,12 +137,12 @@ internal sealed partial class DebugSession
     private (string Where, PascalListing Listing)? ListingFor(string path)
     {
         string wanted = $"{SourceBase(path)}.LST.TEXT";
-        if (Pascal?.Listings.FirstOrDefault(entry => FileName(entry.File).Equals(wanted, StringComparison.OrdinalIgnoreCase)) is
-            {
-            File: not null
-        } onDisk)
+        foreach ((string File, PascalListing Listing) entry in Pascal?.Listings ?? [])
         {
-            return onDisk;
+            if (FileName(entry.File).Equals(wanted, StringComparison.OrdinalIgnoreCase) && Pascal?.ReadsListing(entry.Listing) == true)
+            {
+                return entry;
+            }
         }
 
         string? directory = Path.GetDirectoryName(path);
@@ -179,7 +161,10 @@ with(StringComparer.OrdinalIgnoreCase),             wanted, $"{SourceBase(path)}
             byte[] data = File.ReadAllBytes(file);
             string text = Array.IndexOf(data, (byte)0) >= 0 ? PascalTextFile.Read(data) : Encoding.UTF8.GetString(data);
             PascalListing listing = PascalListing.Parse(text);
-            if (listing.Lines.Count != 0) { return (Path.GetFileName(file), listing); }
+            if (listing.Lines.Count != 0 && Pascal?.ReadsListing(listing) != false)
+            {
+                return (Path.GetFileName(file), listing);
+            }
         }
 
         return null;
@@ -192,7 +177,12 @@ with(StringComparer.OrdinalIgnoreCase),             wanted, $"{SourceBase(path)}
     // when a breakpoint's source has that listing.
     private (PascalListing Listing, PascalListingLine Line, string? Path)? PascalPlace(PascalFrame frame)
     {
-        if (Pascal is not { } pascal || pascal.Segment(frame)?.Segment.Name is not { } name) { return null; }
+        // Where a segment that isn't in memory starts isn't known, so neither is the offset from the procedure's entry.
+        if (!frame.InMemory || Pascal is not { } pascal || pascal.SegmentName(frame) is not { } name) { return null; }
+
+        // A caller goes on past its call, which can be where the next line's code starts.
+        bool isCaller = PascalFrames() is [PascalFrame top, ..] && top.Mark != frame.Mark;
+        int offset = isCaller ? Math.Max(frame.Offset - 1, 0) : frame.Offset;
 
         // Sources are kept once a breakpoint is set in them, so two can share a listing's name, as HELLO.PAS in two
         // folders, or one since deleted: the frame is in the one that still has the listing's line there.
@@ -200,8 +190,8 @@ with(StringComparer.OrdinalIgnoreCase),             wanted, $"{SourceBase(path)}
         foreach ((string path, string[] text) in _pascalSources)
         {
             if (ListingFor(path) is { } listing
-                && listing.Listing.Compiles(frame.SegmentNumber, name)
-                && listing.Listing.LineAt(frame.SegmentNumber, frame.Procedure, frame.Offset) is { } line)
+                && pascal.SegmentIn(listing.Listing, frame, name) is { } segment
+                && listing.Listing.LineAt(segment, frame.Procedure, offset) is { } line)
             {
                 if (line.Line <= text.Length && SameText(text[line.Line - 1], line.Text))
                 {
@@ -216,13 +206,26 @@ with(StringComparer.OrdinalIgnoreCase),             wanted, $"{SourceBase(path)}
 
         foreach ((_, PascalListing listing) in pascal.Listings)
         {
-            if (listing.Compiles(frame.SegmentNumber, name) && listing.LineAt(frame.SegmentNumber, frame.Procedure, frame.Offset) is { } line)
+            if (pascal.SegmentIn(listing, frame, name) is { } segment
+                && listing.LineAt(segment, frame.Procedure, offset) is { } line)
             {
                 return (listing, line, null);
             }
         }
 
         return null;
+    }
+
+    // The variables a frame's listing names, of those the frame has: the outer block of a program or unit of version IV.0
+    // has none, as its variables are apart. Globals are the outer block's, whose own place isn't known in IV.0 when a
+    // unit's outer block isn't running, so the frame that uses them finds the listing there.
+    private IEnumerable<PascalVariable> PascalNames(PascalFrame frame, PascalFrame? user = null)
+    {
+        IReadOnlyList<PascalVariable> named = user is not null && Pascal is { NumbersSegments: false }
+            ? PascalPlace(user) is { } used ? used.Listing.Globals(used.Line.Segment) : []
+            : PascalPlace(frame) is { } place ? place.Listing.Variables(place.Line.Segment, frame.Procedure) : [];
+
+        return named.Where(variable => variable.IsArgument || variable.Word <= frame.Words);
     }
 
     // Binds the sources' breakpoints again once a disk changes, as when the Compiler writes a new listing.

@@ -88,6 +88,10 @@ SHIFT_KEY = 56
 ;; Also: useAsync (INSIDEMAC3)
 USE_SERIAL = 2
 
+;; Of <SPConfig>, and of <PortBUse>'s low bits, a port for AppleTalk.
+;; Also: useATalk (INSIDEMAC3)
+USE_APPLETALK = 1
+
 ;; Of <PortAUse> and <PortBUse>, set while nothing has the port open.
 PORT_FREE_BIT = 7
 

@@ -6,13 +6,14 @@ using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
 using Retrocore.Isa;
 using Retrocore.Machines.AtariST;
+using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs an Atari ST, Mega ST or STE: its 68000 and memory, the screen, the keyboard, the mouse and joysticks, the
-///  floppy and hard disks, and the printer, serial and MIDI ports.
+///  Debugs an Atari ST, Mega ST, STacy, STE or Mega STE: its 68000 and memory, the screen, the keyboard, the mouse and
+///  joysticks, the floppy and hard disks, and the printer, serial and MIDI ports.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -20,7 +21,7 @@ namespace Retrocore.Hosting;
 ///   below <c>$800</c> and the chips' registers show in user mode too, where the 68000 would have a bus error.
 ///  </para>
 /// </remarks>
-internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<StDebugTarget.Core>>
+internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<StDebugTarget.Core>>, IDmaHeldProcessor
 {
     private const string VariablesSource = "SystemVariables.asm";
 
@@ -50,6 +51,18 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
         _monitor = monitor;
         _screen = Screens.Contains(DebugScreens.Color) ? DebugScreens.Color : DebugScreens.White;
         Stepper = new(new Core(machine), (address, _) => machine.Peek(address));
+
+        // The view follows the keyboard's instructions from the start, for its call stack.
+        Keyboard = new(
+            StepMachine,
+            machine.Bus.Keyboard.Processor,
+            StDebugArea.Keyboard,
+            "keyboard",
+            "Keyboard HD6301",
+            isHD6301: true);
+
+        Processors = [this, Keyboard];
+        Banks = [Keyboard.Bank];
         _pixels = new byte[machine.Bus.Shifter.Width * machine.Bus.Shifter.Height * 4];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
@@ -70,6 +83,35 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     ///  Gets the machine.
     /// </summary>
     internal StMachine Machine => _machine;
+
+    /// <summary>
+    ///  Gets the keyboard's processor.
+    /// </summary>
+    internal M6801DebugProcessor Keyboard { get; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The 68000, then the keyboard's HD6301.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<IDebugProcessor> Processors { get; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The keyboard's address space, such as <c>keyboard:$0080</c>.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<DebugMemoryBank> Banks { get; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The clocks of a 68000 step too long for the keyboard to be a cycle behind, such as a division's.
+    ///  </para>
+    /// </remarks>
+    public bool RunDmaCycle() => _machine.RunDevices();
 
     /// <inheritdoc/>
     public override string ThreadName => "Atari ST 68000";
@@ -184,14 +226,13 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has no source for TOS, but names its system variables.
+    ///   The SDK has no source for TOS, but names its system variables. It has the keyboard's program.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        string root = directory ?? SdkModules.RomDirectory;
-        string direct = Path.Join(root, VariablesSource);
-        string source = File.Exists(direct) ? direct : Path.Join(root, "AtariST", VariablesSource);
+        StSdkModules.AddKeyboard(debug, directory, Keyboard);
+        string source = StSdkModules.SourcePath(directory, VariablesSource);
         if (!File.Exists(source)) { return; }
 
         AssemblyResult result = AssembleVariables(source);
@@ -245,6 +286,15 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     public override string? SystemCallWord(ushort word) =>
         StTraps.LineA.Name(word) is { } name ? $".dbyt ${word:X4} ; {name}" : null;
 
+    /// <inheritdoc/>
+    public override string? SystemCallAt(uint address, Func<uint, byte> peek) => StTraps.NameAt(address, peek);
+
+    // Runs the machine by no more than a cycle of the keyboard's, or by a bus cycle of the 68000's.
+    private void StepMachine()
+    {
+        if (!RunDmaCycle()) { StepCycle(); }
+    }
+
     private ushort WordAt(uint address) => (ushort)((Peek(address) << 8) | Peek(address + 1));
 
     /// <inheritdoc/>
@@ -290,15 +340,25 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     {
         StPorts ports = _machine.Bus.Ports;
         int disks = _machine.Bus.HardDisks.Count(disk => disk.Disk is not null);
+        string[] portIds =
+        [
+            ports.Printer.Id,
+            ports.Serial.Id,
+            ports.Midi.Id,
+            .. _machine.Bus.Modem2 is { } modem ? (string[])[modem.Device.Id] : [],
+            .. _machine.Bus.Serial2 is { } serial ? (string[])[serial.Device.Id] : []
+        ];
+
         return
         [
             new(
                 "model",
                 "Model",
                 _machine.Model.Name,
-                "The launch's model option: st, Atari's 520ST or 1040ST, megast, the Mega ST, or ste, the 520STE or "
-                    + "1040STE. A 68000 at 8 MHz, with the GLUE, the memory controller, the Shifter and the DMA chip, "
-                    + "and the Mega ST's and STE's blitter."),
+                "The launch's model option: st, Atari's 520ST or 1040ST, megast, the Mega ST, stacy, the portable "
+                    + "STacy, ste, the 520STE or 1040STE, or megaste, the Mega STE. A 68000 at 8 MHz, or on the Mega "
+                    + "STE at 16 too, with the GLUE, the memory controller, the Shifter and the DMA chip, and on all "
+                    + "but the ST and STacy the blitter."),
             new(
                 "rom",
                 "ROM",
@@ -311,18 +371,26 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
                 "Memory",
                 $"{_machine.Bus.MemoryController.Ram.Length / 1024} KB",
                 "RAM, which the screen is read from too. The launch's ramKilobytes option: 512 (the 520ST or 520STE), "
-                    + "1024 (the 1040ST or 1040STE), 2048 or 4096, and on the Mega ST the last two."),
+                    + "1024 (the 1040ST or 1040STE), 2048 or 4096, on the Mega ST the last two and on the "
+                    + "STacy and Mega STE all but the first."),
             new(
                 "monitor",
                 "Monitor",
-                _monitor == StMonitor.Monochrome ? "SM124, monochrome" : "SC1224, color",
-                "The launch's monitor option: color, for 320 by 200 and 640 by 200, or monochrome, for 640 by 400. The "
-                    + "ST looks at which is plugged in as it starts."),
+                (_machine.Bus.Lcd, _monitor) switch
+                {
+                    (not null, _) => "The LCD panel, monochrome",
+                    (_, StMonitor.Monochrome) => "SM124, monochrome",
+                    _ => "SC1224, color"
+                },
+                "The launch's monitor option: color, for 320 by 200 and 640 by 200, or monochrome, for 640 by 400, "
+                    + "which is the STacy's own panel. The ST looks at which it has as it starts."),
             new(
                 "chips",
                 "Peripherals",
                 "An MK68901, a YM2149, a WD1772, two 6850s"
-                    + $"{(_machine.Bus.Clock is null ? "" : ", an RP5C15 clock")} and the keyboard's HD6301",
+                    + $"{(_machine.Bus.Clock is null ? "" : ", an RP5C15 clock")}"
+                    + $"{(_machine.Bus.Lcd is null ? "" : ", a SHADOW LCD controller")}"
+                    + $"{(_machine.Bus.SerialController is null ? "" : ", a Z8530")} and the keyboard's HD6301",
                 "The 68901 gathers the interrupts and has the timers and the serial port; the YM2149 has the sound, "
                     + "the drive selects and the printer port; the 6850s talk to the keyboard and the MIDI ports."),
             new(
@@ -336,8 +404,9 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
             new(
                 "disk",
                 "Floppy drives",
-                "Two, double-sided",
-                "Each takes an .st, .msa, .dmk or .imd image of a 3½-inch disk, with the disks option.",
+                _machine.Model.IsAccelerated ? "Two, double- and high-density" : "Two, double-sided",
+                "Each takes an .st, .msa, .dmk or .imd image of a 3½-inch disk, with the disks option. Only the Mega "
+                    + "STE reads high-density ones.",
                 [.. _machine.Drives.Select(drive => drive.Id)]),
             new(
                 "hardDisk",
@@ -347,11 +416,18 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
                     + "numbers on the hard disk port, from 0. TOS starts one whose first block starts Atari's driver.",
                 [.. _machine.Bus.HardDisks.Select(disk => disk.Id)]),
             new(
+                "cartridge",
+                "Cartridge",
+                _machine.Bus.CartridgePort.Media is { } cartridge ? Path.GetFileName(cartridge.Label) : "none",
+                "The launch's cartridge option: an image of up to 128 KB of ROM, high byte first, at $FA0000. TOS looks "
+                    + "for one as it starts.",
+                [CartridgeSlotIds.Cartridge]),
+            new(
                 "ports",
                 "Printer, serial and MIDI ports",
-                "Centronics, RS-232 and MIDI",
+                _machine.Model.IsAccelerated ? "Centronics, three RS-232 and MIDI" : "Centronics, RS-232 and MIDI",
                 "Each sends to a file named with Record, holding what it sends until there is one.",
-                [ports.Printer.Id, ports.Serial.Id, ports.Midi.Id])
+                portIds)
         ];
     }
 

@@ -129,12 +129,9 @@ internal sealed partial class AltairDebugTarget
 
         if (args.String("cassette") is { } tape)
         {
-            if (target._machine.Bus.Cassette is null)
-            {
-                throw new ArgumentException("A cassette needs the 88-ACR cassette interface.");
-            }
-
-            target.Insert(tape);
+            S100CassetteMedia.Insert(
+                target._machine.Bus.Cassette ?? throw new ArgumentException("A cassette needs the 88-ACR cassette interface."),
+                tape);
         }
 
         return target;
@@ -152,35 +149,8 @@ internal sealed partial class AltairDebugTarget
     /// <exception cref="TimeoutException">CP/M did not show its prompt in time.</exception>
     internal void TypeAtPrompt(string command, double seconds, Action<long>? pace = null)
     {
-        ulong begin = _machine.Processor.CycleCount;
-        ulong end = begin + (ulong)(seconds * AltairTiming.ClockHertz);
-        while (!AtPrompt())
-        {
-            if (_machine.Processor.CycleCount >= end)
-            {
-                throw new TimeoutException(
-                    $"CP/M did not show its prompt within {seconds} seconds to type {command}; is a system disk in drive 0?");
-            }
-
-            _machine.Run(AltairTiming.ClockHertz / 50);
-            pace?.Invoke((long)(_machine.Processor.CycleCount - begin));
-        }
-
-        foreach (char character in command) { _machine.Terminal.Type((byte)character); }
-        _machine.Terminal.Type(13);
+        CpmPrompt.Type(_machine.Terminal, command, seconds, pace, AltairTiming.ClockHertz, busy: null, cycles => _machine.Run((ulong)cycles));
         while (!_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
-    }
-
-    // Whether the terminal's last line with text on it is CP/M's prompt, A> and nothing after it.
-    private bool AtPrompt()
-    {
-        for (int row = AltairTerminal.Rows - 1; row >= 0; row--)
-        {
-            string line = _machine.Terminal.Line(row).TrimEnd();
-            if (line.Length != 0) { return line == "A>"; }
-        }
-
-        return false;
     }
 
     /// <summary>
@@ -337,16 +307,7 @@ internal sealed partial class AltairDebugTarget
         register.Name != "PSW" ? base.PointsTo(register, value) : null;
 
     /// <inheritdoc/>
-    public override (uint Target, int Length)? CallAt(uint address)
-    {
-        byte opcode = Peek(address);
-        return I8080CallStack.CallLength(opcode, is8085: false) switch
-        {
-            3 => ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3),
-            1 => ((ushort)(opcode & 0x38), 1),
-            _ => null
-        };
-    }
+    public override (uint Target, int Length)? CallAt(uint address) => I8080CallStack.CallAt(this, address);
 
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
@@ -527,15 +488,11 @@ internal sealed partial class AltairDebugTarget
             case (AltairDiskDrive drive, "writeProtect"):
                 drive.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
                 break;
-            case (AltairCassette, "insert"):
-                Insert(path ?? throw new ArgumentException("path is required."));
+            case (AltairCassette cassette, "insert"):
+                S100CassetteMedia.Insert(cassette, path ?? throw new ArgumentException("path is required."));
                 break;
             case (AltairCassette cassette, "record"):
-                // The recording's file is written blank first, so a bad path leaves the tape in the recorder.
-                AltairTape blank = new();
-                string full = TapeMedia.Record(path, blank, new AltairTapeCodec(), args.Bool("new") == true, MediaActions.Authorized(args));
-                cassette.Eject();
-                cassette.Record(blank, full);
+                S100CassetteMedia.Record(cassette, args);
                 break;
             case (AltairCassette cassette, "eject"):
                 cassette.Eject();
@@ -671,20 +628,6 @@ internal sealed partial class AltairDebugTarget
         MediaActions.Register(disk, full, codec, bytes);
     }
 
-    // The new tape is read before the one in the recorder comes out, so a file that cannot be read leaves it in.
-    private void Insert(string path)
-    {
-        string full = Path.GetFullPath(path);
-        AltairCassette drive = _machine.Bus.Cassette
-            ?? throw new InvalidOperationException("This Altair has no 88-ACR.");
-
-        byte[] bytes = File.ReadAllBytes(full);
-        AltairTape tape = new(bytes);
-        MediaActions.Register(tape, full, new AltairTapeCodec(), bytes);
-        drive.Eject();
-        drive.Play(tape, full);
-    }
-
     private JsonObject MediaState()
     {
         JsonArray disks = Drives.Select(drive => (JsonNode)new JsonObject
@@ -697,16 +640,7 @@ internal sealed partial class AltairDebugTarget
             ["selected"] = drive.Head.Selected
         }).ToJsonArray();
 
-        if (_machine.Bus.Cassette is not { } tape) { return new JsonObject { ["cassette"] = null, ["disks"] = disks }; }
-        JsonObject cassette = new()
-        {
-            ["path"] = tape.Media?.Label,
-            ["recording"] = tape.Transport.Mode == TapeMode.Recording,
-            ["motor"] = tape.Transport.Motor,
-            ["atEnd"] = tape.AtEnd
-        };
-
-        return new JsonObject { ["cassette"] = cassette, ["disks"] = disks };
+        return new JsonObject { ["cassette"] = S100CassetteMedia.State(_machine.Bus.Cassette), ["disks"] = disks };
     }
 
     private JsonObject VideoObject() => new JsonObject

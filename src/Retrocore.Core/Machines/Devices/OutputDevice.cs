@@ -166,6 +166,18 @@ public sealed class OutputDevice : IOutputDevice
     }
 
     /// <summary>
+    ///  Holds these bytes in place of what is held, for output that can't go on in another file from where a write failed.
+    /// </summary>
+    /// <param name="bytes">The bytes.</param>
+    /// <exception cref="InvalidOperationException">The device has a file that can be written.</exception>
+    public void Restart(ReadOnlySpan<byte> bytes)
+    {
+        if (_file is not null) { throw new InvalidOperationException($"{Info.Name} sends to {_label}."); }
+        _held.Clear();
+        _held.AddRange(bytes);
+    }
+
+    /// <summary>
     ///  Sends what is held, and from now on what the machine sends, to a file.
     /// </summary>
     /// <param name="file">The file, which the device owns from now on.</param>

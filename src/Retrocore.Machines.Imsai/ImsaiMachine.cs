@@ -19,7 +19,8 @@ namespace Retrocore.Machines.Imsai;
 ///   It has no ROM: programs arrive through the front panel, the serial port or a disk. At power-on and after RESET it
 ///   is stopped at address 0 until RUN, as machines with IMSAI's Rev. 4 front panel modification (March 1977) are;
 ///   <see cref="FrontPanel"/>'s <see cref="S100FrontPanel.Run"/> starts it. The SIO 2's interrupts go to the bus's
-///   vectored lines, which need a PIC-8, so nothing here interrupts the CPU.
+///   vectored lines, as the memory boards' do, and only the PIC-8 takes those to the CPU. A RAM 4A's
+///   jumper to the CPU's own line, PINT, for a machine without a PIC-8, is not emulated.
 ///  </para>
 /// </remarks>
 public sealed class ImsaiMachine
@@ -38,6 +39,12 @@ public sealed class ImsaiMachine
         Configuration = configuration;
         Bus = new(configuration);
         Processor = new(Bus, I8080Variant.I8080);
+        Devices =
+        [
+            .. Bus.Floppy?.Interface.Drives ?? [],
+            .. Bus.Mio is { } mio ? (IDevice[])[mio.Cassette] : [],
+            .. Bus.Printer is { } printer ? (IDevice[])[printer.Device] : []
+        ];
     }
 
     /// <summary>
@@ -66,7 +73,7 @@ public sealed class ImsaiMachine
     public S100FrontPanel FrontPanel => Bus.FrontPanel;
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices => Bus.Floppy?.Interface.Drives ?? [];
+    public IReadOnlyList<IDevice> Devices { get; }
 
     /// <inheritdoc/>
     public ProcessorCycle LastCycle => Processor.LastCycle;
@@ -101,6 +108,7 @@ public sealed class ImsaiMachine
     private void CompleteCycle()
     {
         Bus.Tick();
+        Bus.TickInterrupts(Processor);
         if (FrontPanel.IsActive) { FrontPanel.Tick(Processor); }
         Bus.Floppy?.Tick(Processor);
     }
@@ -238,7 +246,7 @@ public sealed class ImsaiMachine
     void IMemoryInspection.Poke(uint address, byte value)
     {
         if (!((IMemoryInspection)this).CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
-        Bus.Write((ushort)address, value);
+        Bus.Poke((ushort)address, value);
     }
 
     /// <inheritdoc/>

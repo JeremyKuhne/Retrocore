@@ -17,6 +17,10 @@ internal static class CocoTestRoms
 {
     private static readonly ConcurrentDictionary<(string Source, int Version), Lazy<byte[]>> s_built = new();
     private static readonly Lazy<byte[]> s_coco3 = new(() => CocoSdkModules.AssembleCoco3(SourceDirectory).Image);
+    private static readonly ConcurrentDictionary<CocoModel, Lazy<CocoRoms>> s_dragons = new();
+    private static readonly Lazy<byte[]> s_dragonDos = new(
+        () => CocoSdkModules.AssembleDragonDos(Path.Join(SourceDirectory, "Dragon", "DragonDos.asm")).Sections[0].Bytes.ToArray());
+
     private static readonly Lazy<byte[]> s_rs232Pak = new(
         () => CocoSdkModules.AssembleRs232Pak(Path.Join(SourceDirectory, "Rs232Pak.asm")).Sections[0].Bytes.ToArray());
 
@@ -54,32 +58,33 @@ internal static class CocoTestRoms
     }
 
     /// <summary>
-    ///  Gets a Dragon's BASIC from the dumps in <c>RETROCORE_DRAGON_ROMS</c> or the cache's
-    ///  <c>dragon-roms/extract</c>, or ends the test as inconclusive: it has no SDK source yet.
+    ///  Gets the folder of the Dragons' ROM dumps, <c>RETROCORE_DRAGON_ROMS</c> or the cache's
+    ///  <c>dragon-roms/extract</c>, whether or not it is there.
+    /// </summary>
+    internal static string DragonDumps => Environment.GetEnvironmentVariable("RETROCORE_DRAGON_ROMS")
+        ?? Path.Join(ExternalTestData.Root, "dragon-roms", "extract");
+
+    /// <summary>
+    ///  Gets a Dragon's BASIC from the dumps, or the SDK's build when they are not there.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The ROMs.</returns>
     internal static CocoRoms Dragon(CocoModel model = CocoModel.Dragon32) =>
-        DragonDump(directory => CocoRoms.Load(model, directory));
+        Dump(directory => CocoRoms.Load(model, directory))
+            ?? s_dragons.GetOrAdd(model, key => new(() => CocoSdkModules.BuildDragon(SourceDirectory, key))).Value;
 
     /// <summary>
-    ///  Gets the DOS of a Dragon's disk controller, or ends the test as inconclusive, as <see cref="Dragon"/> does.
+    ///  Gets the DOS of a Dragon's disk controller. Without its dump DragonDOS is built, and SuperDOS, which has no
+    ///  source, ends the test as inconclusive.
     /// </summary>
     /// <param name="superDos">Whether it is SuperDOS for the Color Computer's controller.</param>
     /// <returns>The 8 KB ROM.</returns>
-    internal static byte[] DragonDos(bool superDos = false) =>
-        DragonDump(directory => CocoRoms.LoadDragonDos(directory, superDos));
-
-    /// <summary>
-    ///  Gets the folder of the Dragons' ROM dumps, or ends the test as inconclusive, as <see cref="Dragon"/> does.
-    /// </summary>
-    /// <returns>The folder.</returns>
-    internal static string DragonDirectory() => DragonDump(directory =>
+    internal static byte[] DragonDos(bool superDos = false)
     {
-        _ = CocoRoms.LoadDragonDos(directory, superDos: false);
-        _ = CocoRoms.Load(CocoModel.Dragon64, directory);
-        return directory;
-    });
+        if (Dump(directory => CocoRoms.LoadDragonDos(directory, superDos)) is { } rom) { return rom; }
+        if (superDos) { Assert.Inconclusive("SuperDOS has no source, and its dump, sdtandy.rom, is missing."); }
+        return s_dragonDos.Value;
+    }
 
     /// <summary>
     ///  Gets the folder of the clones' ROM dumps, <c>RETROCORE_COCO_CLONE_ROMS</c> or the cache's
@@ -124,20 +129,16 @@ internal static class CocoTestRoms
             : DiskBasic();
     }
 
-    private static TRom DragonDump<TRom>(Func<string, TRom> load) => Dump("RETROCORE_DRAGON_ROMS", "dragon-roms", load);
-
-    private static TRom Dump<TRom>(string variable, string folder, Func<string, TRom> load)
+    // One of the Dragons' dumps, or null when it is not there.
+    private static TRom? Dump<TRom>(Func<string, TRom> load) where TRom : class
     {
-        string directory = Environment.GetEnvironmentVariable(variable) ?? Path.Join(ExternalTestData.Root, folder, "extract");
-
         try
         {
-            return load(directory);
+            return load(DragonDumps);
         }
-        catch (FileNotFoundException missing)
+        catch (FileNotFoundException)
         {
-            Assert.Inconclusive(missing.Message);
-            throw;
+            return null;
         }
     }
 

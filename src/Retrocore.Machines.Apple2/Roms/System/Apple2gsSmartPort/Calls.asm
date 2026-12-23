@@ -18,14 +18,15 @@
 ;; on to <ControllerCall> for unit 0 and to <UnitCall> for a device.
 ;;
 ;; A SmartPort call has its command after the jsr, then the address of its list, 2 bytes or an extended call's 4. ProDOS
-;; has its parameters in page zero. The caller's page zero from <SavedPage> on is put back at the end, but a SmartPort
-;; call has changed <ListPointer>'s 4 bytes before it is saved.
+;; has its parameters in page zero. The caller's page zero from <SavedPage> on is put back at the end, but in ROM 01
+;; a SmartPort call has changed <ListPointer>'s 4 bytes before it is saved.
 ;; In: SmartPortCallKind = the kind of call
 ;; Out: A = the error or 0, carry = set for an error
 ;; Out: X, Y = the count of bytes given, or of blocks for ProDOS's status, low byte first
 ;; Out: DBR = $E1
 .proc RunCall
     cld
+.if ROM_VERSION != 3
     lda SmartPortCallKind
     bmi SaveStatus
 
@@ -54,15 +55,57 @@
     adc 7,s
     sta 7,s
     sep #%00100000
+    .a8
+.endif
 
     ;; Keeps the caller's status, and holds the interrupts.
     SaveStatus:
-    .a8
     php
     lda 1,s
     sta CallerStatus
     sei
     jsr SaveZeroPage
+.if ROM_VERSION = 3
+    phk
+    plb
+    stz ListPointer + 2
+    lda SmartPortCallKind
+    bmi CheckValid
+
+    ; The return address, under the status, is the last byte of the jsr. It goes on by 3 bytes, or by 5 for an extended
+    ; call: COMMAND_EXTENDED is in the word's high byte, the command's.
+    rep #%00110000
+    .a16
+    .i16
+    lda 8,s
+    sta ReturnedCounts
+    sta ListPointer
+    lda [ListPointer]
+    ldy #3
+    and #COMMAND_EXTENDED << 8
+    beq SkipParameters
+    ldy #5
+
+    ;; Y has the bytes after the jsr.
+    SkipParameters:
+    tya
+    clc
+    adc 8,s
+    sta 8,s
+    sep #%00110000
+    .a8
+    .i8
+
+    ;; The check byte must be the other's bits turned over.
+    CheckValid:
+    jsr WaitMotorOff
+    lda SmartPortValid
+    eor #$FF
+    cmp SmartPortValidCheck
+    beq GetParameters
+    lda #INIT_AGAIN
+    jsr FindDevices
+.else
     jsr WaitMotorOff
     lda l:BusState
     cmp #BUS_READY
@@ -78,11 +121,16 @@
     Find:
     lda #0
     jsr FindDevices
+.endif
 
     ;; The devices are known.
     GetParameters:
     lda SmartPortCallKind
+.if ROM_VERSION = 3
+    bpl GetCommand
+.else
     bpl SetUnit
+.endif
     ldx #5
 
     ;; ProDOS's command, unit, buffer and block go to the places of the command, the count, the buffer and the block.
@@ -109,10 +157,17 @@
     tax
     inx
     stx ParameterCount
+.if ROM_VERSION = 3
+
+    ;; Goes on for a device.
+    ToUnitCall:
+    brl UnitCall
+.else
     stz ListPointer + 2
     lda SmartPortCallKind
     bpl GetCommand
     jmp UnitCall
+.endif
 
     ;; A SmartPort call: its command, and the address of its list.
     GetCommand:
@@ -198,8 +253,26 @@
     .i8
     phk
     plb
+.if ROM_VERSION = 3
+    lda Command
+    and #<(~COMMAND_EXTENDED)
+    tax
+    lda ParameterCount
+    beq ControllerCall
+
+    ; Init is only for unit 0, and units from $7F on are refused.
+    cmp #$7F
+    bcs Refuse
+    cpx #COMMAND_INIT
+    bne ToUnitCall
+
+    ;; Refuses the unit.
+    Refuse:
+    brl ControllerCall::BadUnit
+.else
     lda ParameterCount
     bne UnitCall
+.endif
 .endproc
 
 ;; A call to unit 0, SmartPort itself: Status with code 0, Init, and Control with codes 0 and 1, which it refuses since
@@ -212,9 +285,11 @@
 
     ;; The list must have the command's count of parameters.
     CheckCount:
+.if ROM_VERSION != 3
     lda Command
     and #<(~COMMAND_EXTENDED)
     tax
+.endif
     lda l:CommandCounts,x
     and #<(~COMMAND_SENDS)
     tay
@@ -223,20 +298,32 @@
     bne RunCall::Error
     cpx #COMMAND_INIT
     bne CheckStatus
+.if ROM_VERSION = 3
+    lda #INIT_AGAIN
+.else
     lda #$FF
     sta SmartPortValid
     lda #0
+.endif
     jsr FindDevices
 
     ;; No error.
     NoError:
     lda #0
     jsr UseBankE1
+.if ROM_VERSION = 3
+    brl EndCall::Finish
+
+    ;; Ends with the error in A.
+    ToError:
+    brl RunCall::Error
+.else
     jmp EndCall::Finish
 
     ;; Ends with the error in A.
     ToError:
     bra RunCall::Error
+.endif
 
     ;; `Status` has only the code 0.
     CheckStatus:
@@ -244,7 +331,11 @@
     bne CheckControl
     lda #ERROR_BAD_CONTROL
     ldx DeviceParameters
+.if ROM_VERSION = 3
+    bne ToError
+.else
     bne RunCall::Error
+.endif
     txa
     ldy #STATUS_SIZE - 1
 
@@ -277,7 +368,7 @@
     ToErrorAgain:
     bne ToError
 
-    ;; SmartPort itself does not have the command.
+    ;; SmartPort itself does not have the command, or ROM 03 refuses the unit.
     BadUnit:
     lda #ERROR_BAD_UNIT
     bne ToError
@@ -442,7 +533,15 @@
     sta PacketPointer
     pla
     bcc SetSize
+.if ROM_VERSION = 3
+    rep #%00100000
+    .a16
     inc PacketPointer + 1
+    sep #%00100000
+    .a8
+.else
+    inc PacketPointer + 1
+.endif
     bra SetSize
 
     ;; `WriteBlock` sends a block.
@@ -526,6 +625,22 @@
     lda DeviceParameters + 2
     sta a:ReturnedCounts + 1
     lda DeviceParameters
+.if ROM_VERSION = 3
+
+    ; Bit 4 of the status is clear when there is no disk, and bit 2 is set for a protected one.
+    bit #%00010000
+    bne CheckProtected
+    lda #ERROR_OFFLINE
+    bra SetError
+
+    ;; There is a disk.
+    CheckProtected:
+    lsr a
+    lsr a
+    lsr a
+    lda #ERROR_WRITE_PROTECTED
+    bcs SetError
+.else
     lsr a
     lsr a
     lsr a
@@ -539,6 +654,7 @@
     lsr a
     lda #ERROR_OFFLINE
     bcc SetError
+.endif
 
     ;; Any other call, and a status without an error.
     GetError:

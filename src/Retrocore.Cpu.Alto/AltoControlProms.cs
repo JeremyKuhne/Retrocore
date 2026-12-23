@@ -5,8 +5,9 @@
 namespace Retrocore.Cpu.Alto;
 
 /// <summary>
-///  The Alto II control board's logic PROMs, built from the manual's tables: the emulator's dispatch (U3), the task
-///  counter (U38) and the bank switch (U51). Each is byte-identical to its dump; the engine takes its dispatch and bank
+///  The control boards' logic PROMs, built from the manual's tables: the emulator's dispatch (U3), the task counter
+///  (U38) and the bank switch (U51); the 3K RAM board's control (A37), built from its schematic; and the Alto I's
+///  dispatch and control RAM's control. Each is byte-identical to its dump; the engine takes its dispatch and bank
 ///  switch from these.
 /// </summary>
 /// <remarks>
@@ -47,6 +48,25 @@ namespace Retrocore.Cpu.Alto;
 ///   switch banks". On the 2K board, A2's ground leaves the words with A2 = 1 unaddressed, and SW1K and SW2K leave them
 ///   blank.
 ///  </para>
+///  <para>
+///   <b>The 3K RAM's control, A37</b> (<c>3KCRAM.A37</c>, drawing 217812E, <c>217812E_CRAM3K.pdf</c>, sheet 8). A
+///   256 x 4 PROM that starts the RAM functions. A0 is F1[0] and A1 to A3 are F1[1] to F1[3] complemented; A4 is
+///   GoodTask, high in a RAM-related task; A5 is LRPCO, PC0 OR PC1, so high in any bank but ROM0; A6 is ExCont, from
+///   the backplane; and A7 is NxtClkInh, high in the cycle after a <c>WRTRAM</c> or <c>RDRAM</c>. O1 is LRPCO, O2,
+///   which goes nowhere, is low, and O3 and O4 are high, unless a RAM-related task has one of four functions:
+///   <c>SWMODE</c> (10B) inverts O1, <c>RMR&lt;-</c> (13B) raises O2, <c>RDRAM</c> (12B) lowers O3 and <c>WRTRAM</c>
+///   (11B) lowers O4, these two only when NxtClkInh is low, so that the held instruction doesn't start its function
+///   again. With ExCont low every output is low.
+///  </para>
+///  <para>
+///   <b>The Alto I's</b> (<c>AltoI_Schematics.pdf</c>, its control sheets 1 and 6 and control RAM sheet 1). Its task
+///   counter is U38's twin (<c>CTR</c>). Its dispatch, <c>DP14</c>, has U3's address lines but gives NEXT[6] to NEXT[9]
+///   from bit 0, and follows section 3.4's tables throughout: IR[3-7] = 1, 3 and 4 go to 5, 6 and 7, which the Alto II
+///   lost. Its control RAM's control, <c>PRAM</c>, has A37's address lines and does the bank switch's work too, there
+///   being two banks: O1 is the next bank, the running one's (LRPC0) unless a RAM-related task has <c>SWMODE</c>, so
+///   any of those can switch banks, not the emulator alone. O2 falls for <c>RDRAM</c> and O3 for <c>WRTRAM</c>, but
+///   not in the cycle that NxtClkInh holds, and O4 rises for <c>RMR&lt;-</c>. With ExCont low every output is high.
+///  </para>
 /// </remarks>
 public static class AltoControlProms
 {
@@ -59,6 +79,26 @@ public static class AltoControlProms
     ///  The task counter PROM's file in the Alto II XM dump.
     /// </summary>
     public const string TaskCounterFile = "2KCTL.U38.BIN";
+
+    /// <summary>
+    ///  The 3K RAM board's control PROM's file in the Alto II XM dump.
+    /// </summary>
+    public const string RamControlFile = "3KCRAM.A37.BIN";
+
+    /// <summary>
+    ///  The dispatch PROM's file in the Alto I dump.
+    /// </summary>
+    public const string AltoIDispatchFile = "DP14.BIN";
+
+    /// <summary>
+    ///  The task counter PROM's file in the Alto I dump, the same bytes as the Alto II's.
+    /// </summary>
+    public const string AltoITaskCounterFile = "CTR.BIN";
+
+    /// <summary>
+    ///  The control RAM's control PROM's file in the Alto I dump.
+    /// </summary>
+    public const string AltoIRamControlFile = "PRAM.BIN";
 
     /// <summary>
     ///  ROM0's code in the bank switch PROMs.
@@ -74,6 +114,7 @@ public static class AltoControlProms
 
     private static readonly byte[] s_dispatch = BuildDispatch();
     private static readonly byte[] s_decodedDispatch = BuildDecodedDispatch();
+    private static readonly byte[] s_altoIAcSourceDispatch = BuildAltoIAcSourceDispatch();
 
     /// <summary>
     ///  Gets the bank switch PROM's file in the Alto II XM dump for a configuration: SW1K's, SW2K's or SW3K's.
@@ -98,6 +139,86 @@ public static class AltoControlProms
         {
             int next = (count + 1) & 0xF;
             prom[count] = (byte)~(ReverseNibble(next) | (count << 4));
+        }
+
+        return prom;
+    }
+
+    /// <summary>
+    ///  Builds the 3K RAM board's control PROM, A37.
+    /// </summary>
+    /// <returns>The PROM's 256 bytes.</returns>
+    public static byte[] BuildRamControl()
+    {
+        byte[] prom = new byte[256];
+        for (int address = 0; address < prom.Length; address++)
+        {
+            if ((address & 0x40) == 0)
+            {
+                continue;
+            }
+
+            int function1 = ReverseNibble((address & 0xF) ^ 0xE);
+            bool goodTask = (address & 0x10) != 0;
+            int ramRuns = (address >> 5) & 1;
+            bool held = (address & 0x80) != 0;
+            prom[address] = (byte)((goodTask, function1) switch
+            {
+                (true, SwitchModeFunction) => 0xC | (ramRuns ^ 1),
+                (true, 0x9) when !held => 0x4 | ramRuns,
+                (true, 0xA) when !held => 0x8 | ramRuns,
+                (true, 0xB) => 0xE | ramRuns,
+                _ => 0xC | ramRuns,
+            });
+        }
+
+        return prom;
+    }
+
+    /// <summary>
+    ///  Builds the Alto I's dispatch PROM, DP14.
+    /// </summary>
+    /// <returns>The PROM's 256 bytes.</returns>
+    public static byte[] BuildAltoIDispatch()
+    {
+        byte[] prom = new byte[256];
+        for (int address = 0; address < prom.Length; address++)
+        {
+            int ir = ReverseBits7(~address >> 1 & 0x7F) << 8;
+            int value = (address & 1) != 0 ? AcSourceTableDispatch(ir) : IrDispatch(ir);
+            prom[address] = (byte)ReverseNibble(~value & 0xF);
+        }
+
+        return prom;
+    }
+
+    /// <summary>
+    ///  Builds the Alto I's control RAM's control PROM, PRAM.
+    /// </summary>
+    /// <returns>The PROM's 256 bytes.</returns>
+    public static byte[] BuildAltoIRamControl()
+    {
+        byte[] prom = new byte[256];
+        for (int address = 0; address < prom.Length; address++)
+        {
+            if ((address & 0x40) == 0)
+            {
+                prom[address] = 0xF;
+                continue;
+            }
+
+            int function1 = ReverseNibble((address & 0xF) ^ 0xE);
+            bool goodTask = (address & 0x10) != 0;
+            int bank = (address >> 5) & 1;
+            bool held = (address & 0x80) != 0;
+            prom[address] = (byte)((goodTask, function1) switch
+            {
+                (true, SwitchModeFunction) => 0x6 | (bank ^ 1),
+                (true, 0x9) when !held => 0x2 | bank,
+                (true, 0xA) when !held => 0x4 | bank,
+                (true, 0xB) => 0xE | bank,
+                _ => 0x6 | bank,
+            });
         }
 
         return prom;
@@ -164,7 +285,15 @@ public static class AltoControlProms
         s_decodedDispatch[((ir >> 7) & 0xFE) | (acSource ? 1 : 0)];
 
     /// <summary>
-    ///  Reads <c>SWMODE</c>'s next bank from a bank switch PROM.
+    ///  Reads the Alto I's <c>ACSOURCE</c> dispatch for an instruction with IR[0] = 0.
+    /// </summary>
+    /// <param name="ir">The instruction register.</param>
+    /// <returns>The value ORed onto NEXT, 0-17B.</returns>
+    internal static int AltoIAcSourceDispatchBuiltIn(ushort ir) => s_altoIAcSourceDispatch[ir >> 8];
+
+    /// <summary>
+    ///  Reads <c>SWMODE</c>'s next bank from a bank switch PROM. SW1K's, for the emulator, is what the Alto I's control
+    ///  PROM does for every RAM-related task.
     /// </summary>
     /// <param name="prom">The bank switch PROM.</param>
     /// <param name="configuration">The configuration, to name the bank codes.</param>
@@ -252,6 +381,28 @@ public static class AltoControlProms
             0x1F => 0xF,
             _ => 0xE,
         };
+    }
+
+    /// <summary>
+    ///  Section 3.4's <c>ACSOURCE</c> table for IR[0] = 0, as it is written and the Alto I's PROM has it.
+    /// </summary>
+    private static int AcSourceTableDispatch(int ir) => ((ir >> 8) & 0x7F) switch
+    {
+        0x61 => 5,
+        0x63 => 6,
+        0x64 => 7,
+        _ => AcSourceDispatch(ir),
+    };
+
+    private static byte[] BuildAltoIAcSourceDispatch()
+    {
+        byte[] dispatch = new byte[128];
+        for (int high = 0; high < dispatch.Length; high++)
+        {
+            dispatch[high] = (byte)AcSourceTableDispatch(high << 8);
+        }
+
+        return dispatch;
     }
 
     /// <summary>

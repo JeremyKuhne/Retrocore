@@ -6,8 +6,8 @@ namespace Retrocore.Hosting;
 
 // The Dragon's BASIC, for the BASIC thread and the program document. It is the Color Computer's Color and Extended
 // Color BASIC assembled as one, with the same direct page, stack and statement loop, so CocoDebugTarget.Basic.cs reads
-// it. It has no source here, so its routines are named by where the dumps have them, which is the same in every
-// Dragon's ROM. A Dragon 64's second ROM is the same code for $C000, which its 64K mode copies into the RAM there.
+// it. Its routines are named here by where the ROM has them, which is the same in every Dragon's, so the thread works
+// without DragonBasic.asm, which has the names. A Dragon 64's second ROM is the same code for $C000, which its 64K mode copies into the RAM there.
 internal sealed partial class CocoDebugTarget
 {
     // The routines, by their offsets in the 16 KB ROM, which the mask leaves of an address.

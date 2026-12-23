@@ -21,8 +21,10 @@ ADB_DATA_FULL = %00100000
 ;; The count from which a wait for a byte to come or to be taken counts down, by one before each look. At 0 it gives up.
 ADB_LOOKS = 7500
 
+.if ROM_VERSION != 3
 ;; The same for <ResetAdb>'s start.
 RESET_LOOKS = 6000
+.endif
 
 ; The microcontroller's commands.
 
@@ -166,9 +168,15 @@ DeviceList = $E1154A
 ;; The devices that it has room for.
 DEVICE_LIMIT = 16
 
+.if ROM_VERSION = 3
+;; The version of the tool set.
+ADB_VERSION = $0300
+.else
 ;; The version of the tool set.
 ADB_VERSION = $0200
+.endif
 
+.if ROM_VERSION != 3
 ; The reset.
 
 ;; The byte of the microcontroller's memory that says that the machine was on before.
@@ -183,6 +191,13 @@ MicroMarkRead = $E10168
 ;; Bit 7: whether the Open Apple key was down as <ResetAdb> ran.
 ;; The Monitor's commands use the byte for a number's high word later.
 OpenAppleAtReset = $E10140
+.else
+;; The version of the microcontroller's ROM.
+MicroVersion = $E1018E
+
+;; Inherit: <Apple2gsSelfTest:MICRO_VERSION_1_MB>
+MICRO_VERSION_1_MB = 6
+.endif
 
 ; The settings: the modes', in the order of their bits, and then the others.
 
@@ -221,8 +236,13 @@ SettingLayoutCount = $E10301
 
 ; The rest of the firmware.
 
+.if ROM_VERSION = 3
+;; The bank that the code runs in, for the addresses that need it: the source assembles in bank $00.
+FIRMWARE_BANK = $FC0000
+.else
 ;; The bank that the code runs in, for the addresses that need it: the source assembles in bank $00.
 FIRMWARE_BANK = $FF0000
+.endif
 
 ;; Inherit: <Apple2gsFunctions:JML_OPCODE>
 JML_OPCODE = $5C
@@ -245,11 +265,13 @@ AccessoryFlags = $E1017D
 ;; Inherit: <Apple2gsFunctions:ToolsLoadedFlag>
 ToolsLoadedFlag = $E115FF
 
+.if ROM_VERSION != 3
 ;; Inherit: <Apple2gsMonitor:SetFirmwareDataBank>
 SetFirmwareDataBank = $F882
 
 ;; Inherit: <Apple2gsSelfTest:SelfTest>
 SelfTest = $7140
+.endif
 
 ;; Inherit: <Apple2gsFunctions:ResetMemory>
 ResetMemory = $A1B8

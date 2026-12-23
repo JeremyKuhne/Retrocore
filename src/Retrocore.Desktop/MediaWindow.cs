@@ -1164,8 +1164,8 @@ internal sealed class MediaWindow : Window
             string? size = await InputBox.Show(
                 _overlay,
                 Title,
-                $"What the disk holds, {sizes.Least} to {sizes.Most} K. 800 is a 3.5-inch disk's.",
-                $"{sizes.Least}",
+                $"What the disk holds, {sizes.Least} to {sizes.Most} K.{(kind.Id == "prodos" ? " 800 is a 3.5-inch disk's." : "")}",
+                $"{sizes.Usual}",
                 text => Kilobytes(text, sizes) is null ? $"Enter a whole number from {sizes.Least} to {sizes.Most}." : null);
 
             if (size is null) { return; }
@@ -1205,8 +1205,8 @@ internal sealed class MediaWindow : Window
             }
         }
 
-        // An image over 140K, which is what the first size is, has fewer formats.
-        IReadOnlyList<string> extensions = kilobytes > kind.Kilobytes?.Least
+        // A ProDOS image over 140K, which is what the first size is, has fewer formats.
+        IReadOnlyList<string> extensions = kind.Id == "prodos" && kilobytes > kind.Kilobytes?.Least
             ? [.. kind.Extensions.Where(extension => extension is ".po" or ".2mg" or ".hdv")]
             : kind.Extensions;
 
@@ -1231,7 +1231,7 @@ internal sealed class MediaWindow : Window
         Patterns = [$"*{extension}"]
     };
 
-    private static int? Kilobytes(string text, (int Least, int Most) sizes) =>
+    private static int? Kilobytes(string text, (int Least, int Most, int Usual) sizes) =>
         int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int size) && size >= sizes.Least && size <= sizes.Most
             ? size
             : null;
@@ -1242,7 +1242,7 @@ internal sealed class MediaWindow : Window
     /// <param name="path">The image's path.</param>
     /// <param name="kind">The kind of disk.</param>
     /// <param name="name">The volume's name, or null for a plain one.</param>
-    /// <param name="kilobytes">What it holds, in K, or null for a floppy's.</param>
+    /// <param name="kilobytes">What it holds, in K, or null for the kind's usual size.</param>
     /// <param name="system">The image of a disk whose system it takes, or null for none.</param>
     /// <param name="into">The pane that shows it, or null for the active one.</param>
     /// <returns>When it is shown.</returns>

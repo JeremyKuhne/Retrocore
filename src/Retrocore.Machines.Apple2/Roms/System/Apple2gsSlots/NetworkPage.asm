@@ -2,6 +2,12 @@
 ;; Slot 7's ROM page ($C700-$C7FF): the entries of AppleTalk, which go through jumps in bank $E1 to the network's code.
 .scope NetworkSlot
 
+.if ROM_VERSION = 3
+    ; Unused: this page has neither the entries for `PR#7` and Pascal nor the start from the network. Slots 1 and 2 have
+    ; them.
+    .res $C796 - *, 0
+
+.else
 ;; `PR#7`'s and `IN#7`'s entry: it calls <NetworkBasicVector> with V set.
 ;;
 ;; At $C700.
@@ -129,133 +135,26 @@
 Copyright:
     .byte "(C) Apple, 1986, Greg Seitz, Peter Richert, Ed Lai", 0
 
-;; Says that a routine is not to be interrupted by the network's work, through <NetworkEnterVector>.
-;;
-;; At $C796.
-.proc Enter
-    .assert * = $C796, "Enter must stay at $C796."
-    jsl NetworkEnterVector
-    rts
-.endproc
-
-;; Says that such a routine has ended, through <NetworkLeaveVector>.
-;;
-;; At $C79B.
-.proc Leave
-    .assert * = $C79B, "Leave must stay at $C79B."
-    jsl NetworkLeaveVector
-    rts
-.endproc
-
-;; Goes to <NetworkRoutine>, with its bank as the data bank. AppleTalk's code calls it far for the routine that a
-;; program wants to run when a call has ended.
-;;
-;; At $C7A0.
-;; In: carry = set for emulation mode
-;; In: NetworkRoutine = the routine's address and bank
-;; In: D = 0
-;; Entry:
-;;   Native = stays in native mode
-.proc CallRoutine
-    .assert * = $C7A0, "CallRoutine must stay at $C7A0."
-    xce
-
-    Native:
-    ; Pushes the address's high byte and its bank, and pulls both.
-    pei (NetworkRoutine + 1)
-    plb
-    plb
-    jml [NetworkRoutine]
-.endproc
-
-;; A routine for the end of a call that does nothing but go back to native mode.
-;;
-;; At $C7A8.
-.proc EmptyRoutine
-    .assert * = $C7A8, "EmptyRoutine must stay at $C7A8."
-    clc
-    xce
-    rtl
-.endproc
-
-;; What <NetworkPascalVector> goes to without the network's code.
-;;
-;; At $C7AB.
-;; Out: X = $FF
-.proc NoPascal
-    .assert * = $C7AB, "NoPascal must stay at $C7AB."
-    ldx #$FF
-    rtl
-.endproc
-
-;; Calls <NetworkRunVector> from emulation mode, and goes on at <NetworkContinuation> when it returns with V set.
-;;
-;; At $C7AE.
-.proc Run
-    .assert * = $C7AE, "Run must stay at $C7AE."
-    clc
-    xce
-    jsl NetworkRunVector
-    php
-    sec
-    xce
-    plp
-    bvc Return
-    lda NetworkContinuation + 1
-    pha
-    lda NetworkContinuation
-    pha
-
-    ;; Returns to the caller, or to the address that was pushed.
-    Return:
-    rts
+.endif
+.include "NetworkEntries.asm"
+.if ROM_VERSION = 3
 
     ; Unused.
-    .res $C7D8 - *, 0
-.endproc
+    .res $C7F9 - *, 0
 
-;; Goes to the serial firmware for BASIC. Nothing in the ROM calls it.
-;;
-;; At $C7D8.
-.proc ToSerialBasic
-    .assert * = $C7D8, "ToSerialBasic must stay at $C7D8."
-    jml SerialBasic
-.endproc
-
-;; Goes to the serial firmware for Pascal. Nothing in the ROM calls it.
-;;
-;; At $C7DC.
-.proc ToSerialPascal
-    .assert * = $C7DC, "ToSerialPascal must stay at $C7DC."
-    jml SerialPascal
-.endproc
-
-;; Starts the machine from the network, for the Monitor's <Apple2gsMonitor:Startup>.
-;;
-;; At $C7E0.
-.proc Start
-    .assert * = $C7E0, "Start must stay at $C7E0."
-    clc
-    xce
-    rep #%00110000
-    .a16
-    .i16
-    ldx #.loword(NetworkStartList)
-    ldy #.bankbyte(NetworkStartList)
-    lda #NETWORK_START_CALL
-    sta NetworkStartList
-    jml NetworkCallVector
-    .a8
-    .i8
-
-    ; Unused.
-    .byte 0, 0, 0, 0
-.endproc
+;; What tells programs that the page is AppleTalk's, and three bytes that nothing in the ROM reads.
+Signature:
+    .assert * = $C7F9, "Signature must stay at $C7F9."
+    .byte 'A' & ASCII_BITS, 'T' & ASCII_BITS, 'L' & ASCII_BITS, 'K' & ASCII_BITS
+    .byte $00, $20, $10
+.else
+.include "NetworkStart.asm"
 
 ;; What tells programs that the page is AppleTalk's, and three bytes that nothing in the ROM reads.
 Signature:
     .assert * = $C7F9, "Signature must stay at $C7F9."
     .byte 'A' & ASCII_BITS, 'T' & ASCII_BITS, 'L' & ASCII_BITS, 'K' & ASCII_BITS
     .byte $00, $10, $10
+.endif
 
 .endscope

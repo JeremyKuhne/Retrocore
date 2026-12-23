@@ -21,6 +21,11 @@ public class AltoControlPromsTests
     private const string Sw1kSha256 = "a96a70cc44e2e588ae06dcb6a3f77d3db4e16aea0bc4b8609d0a4a0448a1958e";
     private const string Sw2kSha256 = "b517c62dc041c402097a2c59612b56db772f76c37cdff07f8be7fedb3bec6f8e";
     private const string Sw3kSha256 = "ea3974271ca4ba35618f19db12121f9f17620487299315b009fc2714bcbfd804";
+    private const string RamControlSha256 = "7c7e38ae1934df67d3380d3ccb73d0035754f86535c7085d0c978ca6e8a8b4bb";
+
+    // The SHA-256s of the Alto I dump's files.
+    private const string AltoIDispatchSha256 = "647c3aa42fff411ac6defdfed78f8038920d8345b17615fe7ced6e0ab82208a8";
+    private const string AltoIRamControlSha256 = "7d5c976dc2e5b31712893a970a2d901fa5c61f2468d3a9722fd97b4d845f52b2";
 
     /// <summary>
     ///  The built PROMs are the dumps, bit for bit.
@@ -33,6 +38,7 @@ public class AltoControlPromsTests
         Sha256(AltoControlProms.BuildBankSwitch(AltoControlStoreConfiguration.OneKRam)).Should().Be(Sw1kSha256);
         Sha256(AltoControlProms.BuildBankSwitch(AltoControlStoreConfiguration.TwoKRom)).Should().Be(Sw2kSha256);
         Sha256(AltoControlProms.BuildBankSwitch(AltoControlStoreConfiguration.ThreeKRam)).Should().Be(Sw3kSha256);
+        Sha256(AltoControlProms.BuildRamControl()).Should().Be(RamControlSha256);
     }
 
     /// <summary>
@@ -44,6 +50,7 @@ public class AltoControlPromsTests
         string directory = AltoPromsTests.RomDirectory();
         AltoControlProms.Dispatch.ToArray().Should().Equal(Read(AltoControlProms.DispatchFile));
         AltoControlProms.BuildTaskCounter().Should().Equal(Read(AltoControlProms.TaskCounterFile));
+        AltoControlProms.BuildRamControl().Should().Equal(Read(AltoControlProms.RamControlFile));
         foreach (AltoControlStoreConfiguration configuration in Enum.GetValues<AltoControlStoreConfiguration>())
         {
             AltoControlProms.BuildBankSwitch(configuration)
@@ -53,6 +60,24 @@ public class AltoControlPromsTests
         // Socket 76 keeps the SW1K chip on this 2K ROM board (section 8.4).
         string sw1k = AltoControlProms.BankSwitchFile(AltoControlStoreConfiguration.OneKRam);
         Read("2KCTL.U76.BIN").Should().Equal(Read(sw1k));
+
+        byte[] Read(string file) => File.ReadAllBytes(Path.Join(directory, file));
+    }
+
+    /// <summary>
+    ///  The Alto I's PROMs are its dump: the dispatch with section 3.4's three words that the Alto II lost, the same
+    ///  task counter, and the control RAM's control.
+    /// </summary>
+    [TestMethod]
+    public void AltoIBuildsMatchTheDump()
+    {
+        Sha256(AltoControlProms.BuildAltoIDispatch()).Should().Be(AltoIDispatchSha256);
+        Sha256(AltoControlProms.BuildAltoIRamControl()).Should().Be(AltoIRamControlSha256);
+
+        string directory = Path.Join(AltoPromsTests.RomDirectory(), "..", "Alto_I_Firmware");
+        AltoControlProms.BuildAltoIDispatch().Should().Equal(Read(AltoControlProms.AltoIDispatchFile));
+        AltoControlProms.BuildTaskCounter().Should().Equal(Read(AltoControlProms.AltoITaskCounterFile));
+        AltoControlProms.BuildAltoIRamControl().Should().Equal(Read(AltoControlProms.AltoIRamControlFile));
 
         byte[] Read(string file) => File.ReadAllBytes(Path.Join(directory, file));
     }

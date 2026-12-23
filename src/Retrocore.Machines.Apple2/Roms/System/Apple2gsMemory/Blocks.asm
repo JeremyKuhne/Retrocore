@@ -57,6 +57,14 @@
     sta CallArguments + 12
     lda WorkHandle + 2
     sta CallArguments + 14
+.if ROM_VERSION = 3
+
+    ; A write to the ROM changes nothing. It may have been for a logic analyzer.
+    lda CallArguments + 12
+    sta l:MadeHandleMark
+    lda CallArguments + 14
+    sta l:MadeHandleMark + 2
+.endif
     jml LeaveVector
 
     ;; A block of 0 bytes.
@@ -190,16 +198,39 @@
 .proc DiscardBlock
     jsl EnterVector
     jsr CheckArgument
+.if ROM_VERSION = 3
+    jsr LeavePlaces
+.endif
     jsr UnlinkHandle
     jsr AddToFreeList
+.if ROM_VERSION = 3
+    lda WorkHandle
+    sta l:DiscardedHandleMark
+    lda WorkHandle + 2
+    sta l:DiscardedHandleMark + 2
+.endif
     jml LeaveVector
 .endproc
 
-;; DisposeAll: frees all the blocks and handles of an owner, those of the purge list too.
+;; DisposeAll: frees all the blocks and handles of an owner, those of the purge list too. ROM 03 does nothing when the
+;; owner is that of the caller's own code.
 ;; The stack has the owner.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc DiscardOwned
     jsl EnterVector
+.if ROM_VERSION = 3
+
+    ; <FindCallersOwner> gives 0 for a caller without an owner, so owner 0 gives no error to such a caller.
+    jsr FindCallersOwner
+    cmp CallArguments
+    bne DiscardOthers
+    lda #0
+    sta CallError
+    bra Return
+
+    ;; The owner is another.
+    DiscardOthers:
+.endif
     jsr PrepareOwner
     bcs Return
     jsr DiscardList
@@ -222,6 +253,9 @@
     bcc Return
     pha
     phx
+.if ROM_VERSION = 3
+    jsr LeavePlaces
+.endif
     jsr UnlinkHandle
     jsr AddToFreeList
     plx
@@ -244,12 +278,16 @@
 .endproc
 
 ;; PurgeAll: does that for all the blocks of an owner. It goes on after a block that it cannot purge, and gives the
-;; error.
+;; error. In ROM 03 a 0 in bits 12-15 of the owner stands for all types, and owner 0 for all owners.
 ;; The stack has the owner.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc PurgeOwned
     jsl EnterVector
+.if ROM_VERSION = 3
+    jsr PrepareOwner::PrepareAnyOwner
+.else
     jsr PrepareOwner
+.endif
     bcs Return
 
     ;; The owner's next handle.
@@ -279,6 +317,9 @@
     beq NotPurgeable
 
     ; The memory is free when the handle is not in the used list.
+.if ROM_VERSION = 3
+    jsr LeavePlaces
+.endif
     jsr UnlinkHandle
     jsr AddToPurgeList
     bra Return
@@ -363,6 +404,9 @@
     lda BlockAttributes
     bit #ATTRIBUTES_PLACED
     bne Locked
+.if ROM_VERSION = 3
+    jsr LeavePlaces
+.endif
     jsr UnlinkHandle
     jsr AddToPurgeList
 
@@ -464,10 +508,27 @@
     and #(~ATTRIBUTE_PURGE_LEVEL) & $FFFF
     sta [WorkHandle],y
     jsl FindRoomVector
+.if ROM_VERSION = 3
+
+    ; The search can move the block. Its bytes are where the handle has them now.
+    lda [WorkHandle]
+    sta CallArguments
+    ldy #2
+    lda [WorkHandle],y
+    sta CallArguments + 2
+.endif
     ldy #HandleAttributes
     lda BlockAttributes
     sta [WorkHandle],y
+.if ROM_VERSION = 3
+    bcs UseRoom
+    brl NoRoom
+
+    ;; There is a place.
+    UseRoom:
+.else
     bcc NoRoom
+.endif
 
     ; The handle above the place can be the block's own, which goes now.
     lda LowerHandle + 2
@@ -578,6 +639,77 @@
     Return:
     jml LeaveVector
 .endproc
+
+.if ROM_VERSION = 3
+;; RealFreeMem: puts the count of bytes that are free, or that would be if all the blocks that can be purged were gone,
+;; in the caller's result: 4 GB less the size of each block that stays. The markers have what is not RAM.
+;; Out: A = 0, carry = clear
+.proc GetAvailableMemory
+    ; A page zero on the stack, with the handle.
+    phd
+    pha
+    pha
+    tsc
+    tcd
+    stz CountResult
+    stz CountResult + 2
+    lda l:UsedList
+    tax
+    lda l:UsedList + 2
+
+    ;; The next handle: its high word is in A, and its low word in X.
+    NextHandle:
+    stx CountHandle
+    sta CountHandle + 2
+
+    ; A block with a purge level counts as free, unless it is locked.
+    ldy #HandleAttributes
+    lda [CountHandle],y
+    and #ATTRIBUTE_PURGE_LEVEL
+    beq AddSize
+    lda [CountHandle],y
+    bpl GetNext
+
+    ;; The block stays: adds its size.
+    AddSize:
+    ldy #HandleSize
+    lda [CountHandle],y
+    clc
+    adc CountResult
+    sta CountResult
+    iny
+    iny
+    lda [CountHandle],y
+    adc CountResult + 2
+    sta CountResult + 2
+
+    ;; Gets the handle after it.
+    GetNext:
+    ldy #HandleNext
+    lda [CountHandle],y
+    tax
+    iny
+    iny
+    lda [CountHandle],y
+    bne NextHandle
+
+    ; What the blocks leave of 4 GB.
+    lda #0
+    tax
+    sec
+    sbc CountResult
+    sta CountResult
+    txa
+    sbc CountResult + 2
+    sta CountResult + 2
+    pla
+    pla
+    pld
+    lda #0
+    clc
+    rtl
+.endproc
+.endif
 
 ;; MaxBlock: puts the size of the largest gap in the caller's result.
 ;; Out: A = 0, carry = clear
@@ -699,6 +831,11 @@
 
     ; Bits 12-15 always count.
     ora #OWNER_TYPE
+.if ROM_VERSION = 3
+
+    ;; Bits 8-11.
+    CheckAuxiliary:
+.endif
     bit #OWNER_AUXILIARY
     beq CheckNumber
     ora #OWNER_AUXILIARY
@@ -724,6 +861,14 @@
     sta CallError
     sec
     rts
+.if ROM_VERSION = 3
+
+    ;; Takes any owner. The bits that are 0 in 12-15 do not count, so type $3 stands for types $7, $B and $F too.
+    PrepareAnyOwner:
+    lda CallArguments
+    sta BlockOwner
+    bra CheckAuxiliary
+.endif
 .endproc
 
 ;; HUnlock: unlocks a block.

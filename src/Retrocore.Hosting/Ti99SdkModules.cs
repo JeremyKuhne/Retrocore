@@ -83,9 +83,11 @@ internal static class Ti99SdkModules
     ///  Assembles the first of the console's three GROMs, the monitor's.
     /// </summary>
     /// <param name="path">The <c>Ti99Monitor.asm</c> source.</param>
+    /// <param name="qi">True for the 99/4QI's.</param>
     /// <returns>The 6K assembly, in GPL, byte-identical to the GROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult AssembleMonitor(string path) => Assemble(path, 0, GromSize, GplIsa.Name);
+    internal static AssemblyResult AssembleMonitor(string path, bool qi = false) =>
+        Assemble(path, 0, GromSize, GplIsa.Name, new Dictionary<string, long> { ["QI"] = qi ? 1 : 0 });
 
     /// <summary>
     ///  Assembles the second and third of the console's three GROMs, TI BASIC's.
@@ -103,13 +105,14 @@ internal static class Ti99SdkModules
     ///  Builds the console's ROM and its three GROMs.
     /// </summary>
     /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <param name="qi">True for the 99/4QI's, whose GROM 0 alone differs.</param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="InvalidDataException">A source has errors.</exception>
-    internal static Ti99Roms BuildConsole(string? directory = null)
+    internal static Ti99Roms BuildConsole(string? directory = null, bool qi = false)
     {
         string folder = SourceDirectory(directory);
         ReadOnlyMemory<byte> rom = AssembleConsole(Path.Join(folder, ConsoleSource)).Sections[0].Bytes;
-        ReadOnlyMemory<byte> monitor = AssembleMonitor(Path.Join(folder, MonitorSource)).Sections[0].Bytes;
+        ReadOnlyMemory<byte> monitor = AssembleMonitor(Path.Join(folder, MonitorSource), qi).Sections[0].Bytes;
         ReadOnlyMemory<byte> basic = AssembleBasic(Path.Join(folder, BasicSource)).Sections[0].Bytes;
         const int Second = BasicSecondStart - BasicStart;
         byte[] groms = [.. monitor.Span, .. basic.Span[..GromSize], .. basic.Span[Second..]];
@@ -163,14 +166,20 @@ internal static class Ti99SdkModules
         Add(debug, Path.Join(SourceDirectory(directory), ConsoleSource), AssembleConsole, Ti99MemoryArea.Rom, rom);
 
     /// <summary>
-    ///  Adds the source of the first of the console's GROMs, the monitor's, when the SDK's build of it is the GROM the
-    ///  console has.
+    ///  Adds the source of the first of the console's GROMs, the monitor's, when the SDK's build of it, for the
+    ///  99/4A or the 99/4QI, is the GROM the console has.
     /// </summary>
     /// <param name="debug">The debug information.</param>
     /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
     /// <param name="grom">The console's GROM 0.</param>
-    internal static void AddMonitor(DebugInfo debug, string? directory, ReadOnlySpan<byte> grom) =>
-        Add(debug, Path.Join(SourceDirectory(directory), MonitorSource), AssembleMonitor, Ti99GromArea.Grom, grom);
+    internal static void AddMonitor(DebugInfo debug, string? directory, ReadOnlySpan<byte> grom)
+    {
+        string source = Path.Join(SourceDirectory(directory), MonitorSource);
+        if (Add(debug, source, path => AssembleMonitor(path), Ti99GromArea.Grom, grom) is null)
+        {
+            Add(debug, source, path => AssembleMonitor(path, qi: true), Ti99GromArea.Grom, grom);
+        }
+    }
 
     /// <summary>
     ///  Adds the disk controller's source when the SDK's build of it is the ROM the card has.
@@ -204,12 +213,18 @@ internal static class Ti99SdkModules
         return result;
     }
 
-    private static AssemblyResult Assemble(string path, ushort origin, int size, string cpu = Tms9900Isa.Name)
+    private static AssemblyResult Assemble(
+        string path,
+        ushort origin,
+        int size,
+        string cpu = Tms9900Isa.Name,
+        IReadOnlyDictionary<string, long>? symbols = null)
     {
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(cpu, origin, size)
         {
-            SourceResolver = new FileAssemblySourceResolver()
+            SourceResolver = new FileAssemblySourceResolver(),
+            PredefinedSymbols = symbols ?? new Dictionary<string, long>()
         };
 
         AssemblySource source = new(File.ReadAllText(full), full);

@@ -10,12 +10,13 @@ using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Ti99;
 using Retrocore.Media.Floppy;
+using Retrocore.Pascal;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The TI-99/4A on its own ROMs: MAME's <c>ti99_4a</c>, <c>ti99_fdc</c>, <c>ti99_rs232</c> and
-///  <c>ti99_speech</c> sets, unzipped, each in its folder, and the cartridges in <c>cartridges</c>, in
+///  The TI-99/4A on its own ROMs: MAME's <c>ti99_4a</c>, <c>ti99_fdc</c>, <c>ti99_rs232</c>, <c>ti99_speech</c> and
+///  <c>ti99_pcode</c> sets, unzipped, each in its folder, and the cartridges in <c>cartridges</c>, in
 ///  <c>RETROCORE_TI99_ROMS</c> (the plans repository's <c>RetroCore/assets/ti99-roms/extract</c>), or else the SDK's
 ///  build of the console's and the cards' ROMs. A test that needs others, which are missing, is inconclusive.
 /// </summary>
@@ -31,6 +32,12 @@ public partial class Ti99RomTests
     [
         "ti99_4a/994a_rom_hb.u610", "ti99_4a/994a_rom_lb.u611",
         "ti99_4a/994a_grom0.u500", "ti99_4a/994a_grom1.u501", "ti99_4a/994a_grom2.u502"
+    ];
+
+    private static readonly string[] s_original =
+    [
+        "ti99_4/994_rom_hb.u610", "ti99_4/994_rom_lb.u611",
+        "ti99_4/994_grom0.u500", "ti99_4/994_grom1.u501", "ti99_4/994_grom2.u502"
     ];
 
     private static string RomRoot => Environment.GetEnvironmentVariable("RETROCORE_TI99_ROMS")
@@ -52,6 +59,107 @@ public partial class Ti99RomTests
         screen.Should().Contain(">10 REM !\"#$%&'()*+,-./ ");
         screen.Should().Contain(">20 REM :;<=>?@[\\]^_`{|}~ ");
         screen.Should().Contain("TYPED EARLY-OK 8");
+    }
+
+    /// <summary>
+    ///  The PAL console runs the same ROMs, 50 interrupts a second, and the 99/4QI its own GROM 0, whose title screen
+    ///  has its version and whose menu leaves out a program that only a cartridge's ROM lists.
+    /// </summary>
+    /// <param name="model">The launch's <c>model</c>.</param>
+    /// <param name="video">The launch's <c>video</c>.</param>
+    [TestMethod]
+    [DataRow("99-4a", "ntsc")]
+    [DataRow("99-4a", "pal")]
+    [DataRow("99-4qi", "ntsc")]
+    public void ConsolesShowTheirTitlesAndMenus(string model, string video)
+    {
+        const string Program = "IN ROM";
+        bool qi = model == "99-4qi";
+        string[] dumps = qi ? [.. s_console, "ti99_4qi/994qi_grom0.u29"] : s_console;
+        using Ti99DebugTarget target = Launch(new() { ["model"] = model, ["video"] = video }, dumps);
+        Ti99Machine machine = target.Machine;
+
+        // The cartridge's header at >6000 has its list of programs at >6010: no next one, a start and a name.
+        byte[] rom = new byte[0x2000];
+        (rom[0], rom[1], rom[6], rom[7]) = (0xAA, 1, 0x60, 0x10);
+        (rom[0x12], rom[0x13], rom[0x14]) = (0x60, 0x20, (byte)Program.Length);
+        Encoding.ASCII.GetBytes(Program, rom.AsSpan(0x15));
+        machine.Insert(new Ti99Cartridge(rom, []));
+        machine.PowerOn();
+        machine.Run(4 * Second);
+        string title = string.Concat(target.ReadTextSurface("visibleText")?.Rows ?? []);
+        title.Should().Contain("READY-PRESS ANY KEY TO BEGIN");
+        title.Contains("1983 TEXAS INSTRUMENTS V2.2", StringComparison.Ordinal).Should().Be(qi);
+        title.Contains("1981  TEXAS INSTRUMENTS", StringComparison.Ordinal).Should().Be(!qi);
+
+        // The VDP's interrupt counts at >8379.
+        byte ticks = target.Peek(0x8379);
+        machine.Run(Second);
+        int rate = (byte)(target.Peek(0x8379) - ticks);
+        rate.Should().BeCloseTo(video == "pal" ? 50 : 60, 1);
+
+        Type(machine, " ");
+        machine.Run(Second);
+        string menu = string.Concat(target.ReadTextSurface("visibleText")?.Rows ?? []);
+        menu.Should().Contain("1 FOR TI BASIC");
+        menu.Contains("2 FOR IN ROM", StringComparison.Ordinal).Should().Be(!qi);
+    }
+
+    /// <summary>
+    ///  The TI-99/4 of 1979 runs its own ROMs: its title screen, its menu with Equation Calculator, and its TI BASIC, with
+    ///  every character and the keys that edit from its 40-key keyboard, both joysticks and a disk.
+    /// </summary>
+    [TestMethod]
+    public void TheOriginalConsoleRunsTiBasic()
+    {
+        const string Left = "\u0088", Insert = "\u0084", Erase = "\u0087", Clear = "\u0082", Quit = "\u0085";
+        RequireDumps(s_original);
+        using Ti99DebugTarget target = Launch(new() { ["model"] = "99-4", ["diskController"] = true }, s_original);
+        Ti99Machine machine = target.Machine;
+        string Shown() => string.Concat(target.ReadTextSurface("visibleText")?.Rows ?? []);
+        machine.Run(4 * Second);
+        Shown().Should().Contain("READY-PRESS ANY KEY TO BEGIN").And.Contain("1979  TEXAS INSTRUMENTS");
+        Type(machine, " ");
+        machine.Run(Second);
+        Shown().Should().Contain("1 FOR TI BASIC").And.Contain("2 FOR EQUATION CALCULATOR");
+        Type(machine, "1");
+        machine.Run(4 * Second);
+        Shown().Should().Contain("TI BASIC READY");
+
+        Type(machine, "10 REM !\"#$%&'()*+,-./\r20 REM 0123456789:;<=>?@^_\r30 REM ABCDEFGHIJKLM\r");
+        Type(machine, "40 REM NOPQRSTUVWXYZ\r50 FOR I=1 TO 500\r60 NEXT I\r70 INPUT A$\r80 PRINT A$&\"-OK\";2^3\r");
+        Type(machine, "RUN\rtyped early\r");
+        machine.Run(Second);
+        Shown().Should().Contain(">10 REM !\"#$%&'()*+,-./ ")
+            .And.Contain(">20 REM 0123456789:;<=>?@^_ ")
+            .And.Contain(">30 REM ABCDEFGHIJKLM ")
+            .And.Contain(">40 REM NOPQRSTUVWXYZ ")
+            .And.Contain("TYPED EARLY-OK 8");
+
+        Type(machine, $"NEW\rLOST{Erase}10 PRINT \"GOD\"{Left}{Left}{Insert}O\r20 GOTO 20\rRUN\r");
+        machine.Run(Second);
+        Type(machine, Clear);
+        machine.Run(Second);
+        Shown().Should().Contain("10 PRINT \"GOOD\"").And.Contain("BREAKPOINT AT 20").And.NotContain("LOST");
+
+        machine.DiskController.Should().NotBeNull();
+        machine.DiskController.Insert(0, Ti99DiskFormat.Read(FormattedDisk()));
+        Type(machine, "NEW\r10 CALL JOYST(1,A,B)\r20 CALL JOYST(2,C,D)\r30 CALL KEY(1,E,F)\r");
+        Type(machine, "40 CALL KEY(2,G,H)\r50 PRINT A;B;C;D;E;G\rSAVE DSK1.STICKS\rNEW\rOLD DSK1.STICKS\r");
+        target.Requests["retro/joystick"](new() { ["port"] = 1, ["up"] = true, ["right"] = true, ["fire"] = true });
+        target.ApplyControllers(
+        [
+            new("One", 0, 0, ControllerButtons.None),
+            new("Two", -32768, 32767, ControllerButtons.West)
+        ]);
+
+        Type(machine, "RUN\r");
+        machine.Run(3 * Second);
+        Shown().Should().Contain(" 4  4 -4 -4  18  18 ");
+
+        Type(machine, Quit);
+        machine.Run(4 * Second);
+        Shown().Should().Contain("READY-PRESS ANY KEY TO BEGIN");
     }
 
     /// <summary>
@@ -142,17 +250,123 @@ public partial class Ti99RomTests
     }
 
     /// <summary>
-    ///  Extended BASIC speaks a word of the Speech Synthesizer's vocabulary, and uses the 32K memory expansion.
+    ///  With the P-Code card the console starts the UCSD p-System in place of its title screen. TI's manual for the card
+    ///  gives it 30 to 60 seconds to start.
     /// </summary>
     [TestMethod]
-    public void ExtendedBasicSpeaksAndUsesTheMemoryExpansion()
+    public void ThePcodeCardStartsThePSystem()
+    {
+        RequireDumps([.. s_console, "ti99_pcode/pcode_rom0.u1"]);
+        Ti99Machine machine = Launch(new JsonObject { ["pcodeCard"] = true }).Machine;
+        for (int i = 0; i < 60 && !Screen(machine, offset: 0).Contains("Command:", StringComparison.Ordinal); i++)
+        {
+            machine.Run(Second);
+        }
+
+        Screen(machine, offset: 0).Should().StartWith("Command: E(dit, R(un").And.Contain("U.C.S.D.  p-System  IV.0");
+    }
+
+    /// <summary>
+    ///  At its command line, the p-System's p-machine is found, and its procedures are read from the card's GROMs, from
+    ///  the one that waits for a key out to the kernel's first.
+    /// </summary>
+    [TestMethod]
+    public void ThePSystemsProceduresAreRead()
+    {
+        RequireDumps([.. s_console, "ti99_pcode/pcode_rom0.u1"]);
+        using Ti99DebugTarget target = Launch(new JsonObject { ["pcodeCard"] = true });
+        Ti99PSystemRuntime pSystem = target.PSystem ?? throw new AssertFailedException("The card has no p-System.");
+        target.Runtimes[^1].Should().BeSameAs(pSystem);
+        pSystem.Scan().Should().BeFalse("the card's ROM has not run");
+
+        for (int i = 0; i < 60 && !AtCommandLine(); i++) { target.Machine.Run(Second); }
+
+        pSystem.Scan().Should().BeTrue();
+        // The interpreter waits for the key in the card's ROM, and runs p-code again once it comes.
+        target.Machine.Console.Typing.Type('?').Should().BeTrue();
+        PascalFrame top = NextFetch(target) ?? throw new AssertFailedException("The key ran no p-code.");
+        IReadOnlyList<PascalFrame> frames = pSystem.Frames();
+        frames[0].Should().Be(top);
+        frames.Select(pSystem.Describe).Should().Equal(
+            "PASCALIO.17",
+            "PASCALIO.2",
+            "PASCALIO.9",
+            "SCREENOP.9",
+            "SCREENOP.21",
+            "GETCMD.1",
+            "KERNEL.43",
+            "KERNEL.1");
+
+        frames.Should().OnlyContain(frame => frame.InMemory && frame.Segment.Bank == Ti99PSystemMemory.CardGrom);
+        pSystem.NamedRegisters[0].Name.Should().Be("IPC");
+        pSystem.Format(pSystem.NamedRegisters[0].Pointer).Should().Be($"P-Code card GROM ${top.Code.Address:X4}");
+
+        // Each p-code ends where the next one the interpreter fetches starts, but for jumps, and for calls and returns,
+        // which change MP. The p-System draws its next line of commands, and waits for a key again.
+        int followed = 0;
+        while (NextFetch(target) is { } next)
+        {
+            PSystemInstruction instruction = PSystemPcode.Decode(offset => Code(top, offset), top.Offset)
+                ?? throw new AssertFailedException($"{pSystem.Describe(top)}+${top.Offset:X4} did not decode.");
+
+            if (next.Mark == top.Mark && next.Entry == top.Entry)
+            {
+                int[] ends = instruction.Opcode.Operands is [PSystemOperand.ShortJump or PSystemOperand.LongJump]
+                    ? [instruction.Offset + instruction.Length, instruction.Operands[0]]
+                    : [instruction.Offset + instruction.Length];
+
+                if (instruction.Opcode.Mnemonic != "XJP")
+                {
+                    ends.Should().Contain(next.Offset, $"{pSystem.Describe(top)}+${top.Offset:X4} is {instruction}");
+                    followed++;
+                }
+            }
+
+            top = next;
+        }
+
+        followed.Should().BeGreaterThan(500);
+
+        bool AtCommandLine() => Screen(target.Machine, offset: 0).Contains("Command:", StringComparison.Ordinal);
+
+        byte Code(PascalFrame frame, int offset) =>
+            pSystem.Memory.Read((ushort)(frame.Entry.Address + offset), frame.Entry.Bank);
+    }
+
+    // Runs to the p-machine's next fetch of a p-code: null when it waits for a key.
+    private static PascalFrame? NextFetch(Ti99DebugTarget target)
+    {
+        for (int step = 0; step < 200_000; step++)
+        {
+            target.Machine.Console.Step();
+            if (target.PSystem is { } pSystem
+                && pSystem.AtFetch(target.Machine.Console.Processor.Registers.ProgramCounter))
+            {
+                return pSystem.ObserveFetch()
+                    ?? throw new AssertFailedException("The registers do not make sense.");
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///  Extended BASIC speaks a word of the Speech Synthesizer's vocabulary, and uses the 32K memory expansion, TI's
+    ///  card's, the console's own or the Super AMS card's.
+    /// </summary>
+    /// <param name="expansion">The launch's <c>memoryExpansion</c>.</param>
+    [TestMethod]
+    [DataRow("true")]
+    [DataRow("16-bit")]
+    [DataRow("ams-1m")]
+    public void ExtendedBasicSpeaksAndUsesTheMemoryExpansion(string expansion)
     {
         string[] cartridge = ["cartridges/TIEXTC.BIN", "cartridges/TIEXTD.BIN", "cartridges/TIEXTG.BIN"];
         Ti99Machine machine = Start(
             ["ti99_speech/cd2325a.u2a", "ti99_speech/cd2326a.u2b", .. cartridge],
             new JsonObject
             {
-                ["memoryExpansion"] = true,
+                ["memoryExpansion"] = expansion,
                 ["speech"] = true
             },
             chips => new Ti99Cartridge(chips[2], chips[3], chips[4]));
@@ -337,9 +551,9 @@ public partial class Ti99RomTests
     /// <summary>
     ///  Launches the machine on the console's dumps, or without them on the SDK's build.
     /// </summary>
-    private static Ti99DebugTarget Launch(JsonObject args)
+    private static Ti99DebugTarget Launch(JsonObject args, string[]? dumps = null)
     {
-        if (s_console.All(dump => File.Exists(Path.Join(RomRoot, dump)))) { args["romDirectory"] = RomRoot; }
+        if ((dumps ?? s_console).All(dump => File.Exists(Path.Join(RomRoot, dump)))) { args["romDirectory"] = RomRoot; }
         else { args["roms"] = "sdk"; }
         args["sound"] = "off";
         args["controllers"] = false;
@@ -393,23 +607,23 @@ public partial class Ti99RomTests
     }
 
     /// <summary>
-    ///  An empty 90 KB disk, as the disk manager formats one: the volume information block, with sectors 0 and 1 in
-    ///  use, and an empty directory.
+    ///  An empty disk of 40 tracks, 90 KB by default, as the disk manager formats one: the volume information block, with
+    ///  sectors 0 and 1 in use, and an empty directory.
     /// </summary>
-    private static byte[] FormattedDisk()
+    private static byte[] FormattedDisk(int sectorsPerTrack = Ti99DiskFormat.SectorsPerTrack, int sides = 1)
     {
-        const int Sectors = Ti99DiskFormat.Tracks * Ti99DiskFormat.SectorsPerTrack;
-        byte[] image = new byte[Sectors * Ti99DiskFormat.SectorSize];
+        int sectors = sides * Ti99DiskFormat.Tracks * sectorsPerTrack;
+        byte[] image = new byte[sectors * Ti99DiskFormat.SectorSize];
         "TESTDISK  "u8.CopyTo(image);
-        image[10] = Sectors >> 8;
-        image[11] = Sectors & 0xFF;
-        image[12] = Ti99DiskFormat.SectorsPerTrack;
+        image[10] = (byte)(sectors >> 8);
+        image[11] = (byte)sectors;
+        image[12] = (byte)sectorsPerTrack;
         "DSK "u8.CopyTo(image.AsSpan(13));
         image[17] = Ti99DiskFormat.Tracks;
-        image[18] = 1;
-        image[19] = 1;
+        image[18] = (byte)sides;
+        image[19] = (byte)(sectorsPerTrack == Ti99DiskFormat.SectorsPerTrack ? 1 : 2);
         image[56] = 0b11;
-        image.AsSpan(56 + (Sectors / 8), 200 - (Sectors / 8)).Fill(0xFF);
+        image.AsSpan(56 + (sectors / 8), 200 - (sectors / 8)).Fill(0xFF);
         return image;
     }
 }

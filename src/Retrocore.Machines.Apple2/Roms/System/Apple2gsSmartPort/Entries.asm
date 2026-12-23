@@ -13,11 +13,18 @@
     jmp ServeInterrupts
 .endproc
 
+.if ROM_VERSION = 3
+;; Inherit: <SmartPortCall>
+.proc CallSmartPort
+    jmp SmartPortCall
+.endproc
+.else
 ;; Inherit: <WriteIwmMode>
 ;; The 3.5-inch disk firmware comes here.
 .proc SetIwmMode
     jmp WriteIwmMode
 .endproc
+.endif
 
 ;; Turns drive 1 on in slot 6, moves its head to track 0, waits for a nibble, and makes <ReadTranslate> as the Disk II's
 ;; ROM does.

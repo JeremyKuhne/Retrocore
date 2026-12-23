@@ -6,6 +6,9 @@ namespace Retrocore.Machines.Chips;
 
 public sealed partial class WesternDigitalFloppyDiskController
 {
+    // A quarter more than the bytes of a double-density track.
+    private const int MostDoubleDensityData = 6250 * 5 / 4;
+
     // The index pulses a command waits for the motors to come up to speed, and those after the last command at which
     // they stop.
     private const int SpinUpPulses = 6;

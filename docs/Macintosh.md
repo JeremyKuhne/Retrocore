@@ -7,8 +7,8 @@ also of 1986, is the 512K with the Plus's ROM and floppy drive. The Macintosh SE
 on a new board, with a 256 KB ROM, its keyboard and mouse on the Apple Desktop Bus, and room for a second floppy drive
 inside. Each has a 512-by-342 black-and-white screen, a keyboard and mouse, one floppy drive or more (400K on the 128K
 and 512K, 800K on the others), two serial ports, a clock with parameter RAM and a speaker. They run Apple's ROMs, from
-dumps you supply, and start the Finder from a System disk's image, the Plus and the SE from a SCSI hard disk's too. This
-guide covers launching them, what debugging them shows and what is not modeled. [The plan](backlog/Macintosh.md) has how
+dumps you supply or, on the Plus and the 512K enhanced, from the SDK's source, and start the Finder from a System disk's
+image, the Plus and the SE from a SCSI hard disk's too. This guide covers launching them, what debugging them shows and what is not modeled. [The plan](backlog/Macintosh.md) has how
 the machine was worked out from Apple's documents, and what comes next.
 
 ## Launching
@@ -22,7 +22,9 @@ of them as its machine, that one as `mac512ke`, with `68000` as its CPU.
 The ROMs are the two chips of MAME's `mac128k`, `mac512k`, `mac512ke` or `macplus` set, unzipped, in the folder
 `romDirectory` names, else `RETROCORE_MAC_ROMS`, else the cache's `mac-roms/extract` folder, there or in the set's own
 folder. The SE's `macse` set has its ROM in one file, `macse.rom`, and the firmware of its Apple Desktop Bus
-transceiver, `342s0440-b.bin`. The SDK can't build any of them yet, so a launch needs them.
+transceiver, `342s0440-b.bin`. The Plus and the 512K enhanced can also run the SDK's build of their ROM: `roms` `auto`,
+the default, takes it when neither `romDirectory` nor `RETROCORE_MAC_ROMS` is set and the cache has no dump, and `sdk`
+always. The others need their dumps.
 
 | Set | High bytes | Low bytes |
 | --- | --- | --- |
@@ -122,11 +124,11 @@ the 128K ROM's own too, from [`LowMemory128KRom.asm`](../src/Retrocore.Machines.
 such as `SysFontFam` at `$0BA6`, and the SE a few more, such as `TimeDBRA` at `$0D00`, from
 [`LowMemory256KRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/LowMemory256KRom.asm).
 
-The Plus's and the 512K enhanced's ROM, revision 3, is being written as a native source,
-[`PlusRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/PlusRom.asm), from its start on. The debugger shows the source
-where it has reached, with its names, lines and breakpoints: the reset, the self-test, the startup up to the first
-program, system errors, the ROM's own debuggers, interrupts, the cursor, the trap dispatcher, the Device Manager, the
-keyboard's driver, events and the File Manager's queue so far ([its log](conversions/MacPlusRom.md)).
+The Plus's and the 512K enhanced's ROM, revision 3 (and with a switch the Plus's 1 and 2), is there as a native source,
+[`PlusRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/PlusRom.asm), all of it ([its
+log](conversions/MacPlusRom.md)). The debugger shows it wherever the ROM runs, with its names, lines and breakpoints:
+the startup, the ROM's own debuggers, the Operating System's and the Toolbox's managers, QuickDraw, the drivers for the
+disks, the sound, the serial ports and AppleTalk, and the packages for floating-point numbers.
 
 ## What is not modeled
 

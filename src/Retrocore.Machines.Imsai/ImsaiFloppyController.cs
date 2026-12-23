@@ -87,6 +87,16 @@ public sealed class ImsaiFloppyController
     public byte Command { get; private set; }
 
     /// <summary>
+    ///  Gets or sets what follows <see cref="Processor"/>, called after each of its cycles.
+    /// </summary>
+    public Action? Stepped { get; set; }
+
+    /// <summary>
+    ///  Gets or sets what follows its resets, called after each.
+    /// </summary>
+    public Action? WasReset { get; set; }
+
+    /// <summary>
     ///  Takes a command byte from the computer.
     /// </summary>
     /// <param name="value">The byte.</param>
@@ -151,6 +161,7 @@ public sealed class ImsaiFloppyController
         _holds = _granted = _strobes = _finishes = _moving = false;
         Interface.Reset();
         Processor.Reset();
+        WasReset?.Invoke();
     }
 
     /// <summary>
@@ -180,6 +191,7 @@ public sealed class ImsaiFloppyController
         _moving |= window && waits && ready;
         if (signals != Processor.Signals) { Processor.Signals = signals; }
         Processor.StepCycle();
+        Stepped?.Invoke();
     }
 
     // One of the computer's clocks: the board asks for HOLD, waits for HLDA, strobes the byte, and lets the IFM's CPU

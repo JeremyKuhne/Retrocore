@@ -152,17 +152,19 @@ Hardware details, system sources, media formats, and launch options are covered 
   [TRS-80 Model III, 4, and 4P, and Model II, 12, and 16 (Z80 side)](docs/Trs80Model3And2.md) ·
   [Kaypro II and 4](docs/Kaypro.md) · [ColecoVision](docs/ColecoVision.md) and [Coleco Adam](docs/ColecoAdam.md) ·
   Z80 SoftCards for the [Apple II](docs/Apple2.md) and [Apple III](docs/Apple3.md)
-- **Motorola 6809E, or Hitachi 6309E:** [TRS-80 Color Computer 1, 2, and 3, and its Brazilian and Mexican clones](docs/Coco.md) · [Dragon 32, 64, Tano 64, and 200](docs/Dragon.md)
+- **Motorola 6809E, or Hitachi 6309E:** [TRS-80 Color Computer 1, 2, and 3, and its Brazilian and Mexican clones](docs/Coco.md) · [Dragon 32, 64, Tano 64, 200, and 200-E](docs/Dragon.md)
 - **Motorola 6800:** [Ohio Scientific Model 400](docs/Osi400.md)
 - **Motorola 68000:** [Apple Lisa 2](docs/Lisa.md) · [Macintosh 128K, 512K, 512K enhanced, Plus and SE](docs/Macintosh.md) ·
-  [Atari ST, Mega ST and STE](docs/AtariST.md)
+  [Atari ST, Mega ST, STacy, STE and Mega STE](docs/AtariST.md)
 - **Intel 8080 / OKI 80C85:** [MITS Altair 8800](docs/Altair8800.md) · [IMSAI 8080](docs/Imsai8080.md) ·
   [TRS-80 Model 100 and Tandy 102](docs/Trs80Model100.md)
 
 The Lisa 2, ColecoVision and Coleco Adam are in both Start Machine catalogs. The Lisa builds all its chips from SDK
 sources when no dump folder is named and no complete set is cached; the ColecoVision does the same for OS7, NTSC or PAL,
-and the Adam for every chip: OS7, EOS, SmartWriter and the 6801s' firmware. The Apple IIgs, the Macintosh 128K, 512K,
-512K enhanced, Plus and SE and the Atari ST, Mega ST and STE are in both too, and need dumps of their ROMs.
+and the Adam for every chip: OS7, EOS, SmartWriter and the 6801s' firmware. The Apple IIgs, the Macintosh 128K, 512K
+and SE and the Atari ST, Mega ST, STacy, STE and Mega STE are in both too, and need dumps of their ROMs. So are the
+Macintosh Plus and 512K enhanced and the TI-99/4A and 99/4QI, which run on dumps or the SDK's build, and the TI-99/4,
+which needs dumps.
 
 ## Documentation
 

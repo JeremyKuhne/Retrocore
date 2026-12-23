@@ -51,7 +51,7 @@ internal sealed class TargetBasicRuntime(DebugTargetBase target) : IBasicRuntime
     public bool PressesReturnForPrompt => target.PressesReturnForPrompt;
 
     /// <inheritdoc/>
-    public char PromptKey => target.BasicPromptKey;
+    public char PromptKey(BasicDialect? dialect) => target.BasicPromptKey(dialect);
 
     /// <inheritdoc/>
     public ushort Place(ushort pc) => target.BasicPlace(pc);
@@ -82,6 +82,9 @@ internal sealed class TargetBasicRuntime(DebugTargetBase target) : IBasicRuntime
 
     /// <inheritdoc/>
     public IReadOnlyList<(int Line, int TextPointer, string Kind)>? Calls => target.BasicCalls;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<BasicScope>? Scopes => target.BasicScopes;
 
     /// <inheritdoc/>
     public int TextPointer => target.BasicTextPointer;

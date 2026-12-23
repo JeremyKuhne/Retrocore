@@ -30,6 +30,19 @@ internal readonly record struct StGeometry(int Cylinders, int Sides, int Sectors
     public const int MostSectors = 11;
 
     /// <summary>
+    ///  The sectors TOS 2 formats a high-density track with.
+    /// </summary>
+    public const int HighDensitySectors = 18;
+
+    /// <summary>
+    ///  The most sectors a high-density track holds.
+    /// </summary>
+    public const int MostHighDensitySectors = 22;
+
+    // The fewest that make a track a high-density one.
+    private const int FewestHighDensitySectors = 16;
+
+    /// <summary>
     ///  The cylinders TOS formats.
     /// </summary>
     public const int UsualCylinders = 80;
@@ -55,8 +68,17 @@ internal readonly record struct StGeometry(int Cylinders, int Sides, int Sectors
     public int Length => Cylinders * Sides * TrackLength;
 
     /// <summary>
+    ///  Gets whether a track can have a number of sectors, in either density.
+    /// </summary>
+    /// <param name="sectors">The sectors.</param>
+    /// <returns>Whether it can.</returns>
+    public static bool FitsTrack(int sectors) =>
+        sectors is (>= 1 and <= MostSectors) or (>= FewestHighDensitySectors and <= MostHighDensitySectors);
+
+    /// <summary>
     ///  Finds the geometry of sectors with no header: what the disk's boot sector says if that is their length, and
-    ///  otherwise the one whose length it is, of 80 to 86 cylinders with 8 to 11 sectors on a track.
+    ///  otherwise the one whose length it is, of 80 to 86 cylinders with 8 to 11 sectors on a track, or on two sides
+    ///  18.
     /// </summary>
     /// <param name="image">The sectors.</param>
     /// <returns>The geometry, or null if there is none.</returns>
@@ -64,7 +86,7 @@ internal readonly record struct StGeometry(int Cylinders, int Sides, int Sectors
     {
         if (InBootSector(image) is { } said && said.Length == image.Length) { return said; }
 
-        // No two of these are the same length.
+        // No two of these are the same length, which a single-sided high-density disk's would be.
         for (int cylinders = UsualCylinders; cylinders <= MostCylinders; cylinders++)
         {
             for (int sectors = FewestSectors; sectors <= MostSectors; sectors++)
@@ -75,6 +97,9 @@ internal readonly record struct StGeometry(int Cylinders, int Sides, int Sectors
                     if (geometry.Length == image.Length) { return geometry; }
                 }
             }
+
+            StGeometry highDensity = new(cylinders, Sides: 2, HighDensitySectors);
+            if (highDensity.Length == image.Length) { return highDensity; }
         }
 
         return null;
@@ -82,7 +107,7 @@ internal readonly record struct StGeometry(int Cylinders, int Sides, int Sectors
 
     /// <summary>
     ///  Finds the geometry that holds a disk: its own cylinders, up to 86, and as many sectors to a track as its
-    ///  fullest track has in order, up to 11.
+    ///  fullest track has in order, up to 11, or 22 in high density.
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <returns>
@@ -98,14 +123,16 @@ internal readonly record struct StGeometry(int Cylinders, int Sides, int Sectors
             sectors = Math.Max(sectors, inOrder);
         }
 
-        sectors = sectors == 0 ? 9 : Math.Min(sectors, MostSectors);
+        int most = sectors >= FewestHighDensitySectors ? MostHighDensitySectors : MostSectors;
+        sectors = sectors == 0 ? 9 : Math.Min(sectors, most);
         return new(disk.Cylinders == 0 ? UsualCylinders : Math.Min(disk.Cylinders, MostCylinders), disk.Sides, sectors);
     }
 
     /// <summary>
     ///  Finds the geometry that holds a disk in an image with no header, whose length <see cref="Find"/> knows: the
-    ///  disk's own (<see cref="Of"/>) with at least 8 sectors to a track. A disk of fewer than 80 cylinders has its
-    ///  boot sector's geometry if that holds it, and 80 cylinders otherwise.
+    ///  disk's own (<see cref="Of"/>) with at least 8 sectors to a track. A disk of fewer than 80 cylinders, or in high
+    ///  density, has its boot sector's geometry if that holds it. Otherwise it has at least 80 cylinders, and in high
+    ///  density two sides of 18 sectors, however many it has.
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <returns>The geometry.</returns>
@@ -113,11 +140,33 @@ internal readonly record struct StGeometry(int Cylinders, int Sides, int Sectors
     {
         StGeometry geometry = Of(disk);
         geometry = geometry with { SectorsPerTrack = Math.Max(geometry.SectorsPerTrack, FewestSectors) };
-        if (geometry.Cylinders >= UsualCylinders) { return geometry; }
+        bool isHighDensity = geometry.SectorsPerTrack >= FewestHighDensitySectors;
+        if (geometry.Cylinders >= UsualCylinders && !isHighDensity) { return geometry; }
         FloppySector? boot = disk.Track(0, 0).FirstOrDefault(sector => sector.Sector == 1);
-        return boot?.Data.Length == SectorSize && InBootSector(boot.Data) is { } said && said.Holds(geometry)
-            ? said
-            : geometry with { Cylinders = UsualCylinders };
+        if (boot?.Data.Length == SectorSize && InBootSector(boot.Data) is { } said && said.Holds(geometry))
+        {
+            return said;
+        }
+
+        geometry = geometry with { Cylinders = Math.Max(geometry.Cylinders, UsualCylinders) };
+        return isHighDensity ? geometry with { Sides = 2, SectorsPerTrack = HighDensitySectors } : geometry;
+    }
+
+    /// <summary>
+    ///  Gives the geometry that a disk's boot sector counts its volume's sectors by: its sectors to a track and its
+    ///  sides, whatever others the disk has, and the cylinders that hold all its sectors.
+    /// </summary>
+    /// <param name="boot">The boot sector.</param>
+    /// <returns>The geometry, or null when no disk has it.</returns>
+    public static StGeometry? OfVolume(ReadOnlySpan<byte> boot)
+    {
+        if (boot.Length < SectorSize) { return null; }
+        int total = BinaryPrimitives.ReadUInt16LittleEndian(boot[TotalSectors..]);
+        int sectors = BinaryPrimitives.ReadUInt16LittleEndian(boot[TrackSectors..]);
+        int sides = BinaryPrimitives.ReadUInt16LittleEndian(boot[Heads..]);
+        if (total == 0 || sides is not (1 or 2) || !FitsTrack(sectors)) { return null; }
+        int cylinders = (total + (sides * sectors) - 1) / (sides * sectors);
+        return cylinders <= MostCylinders ? new(cylinders, sides, sectors) : null;
     }
 
     /// <summary>
@@ -170,6 +219,53 @@ internal readonly record struct StGeometry(int Cylinders, int Sides, int Sectors
         return image;
     }
 
+    /// <summary>
+    ///  Finds the sectors of this geometry that a disk hasn't, which <see cref="Write"/> gives as zeros.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <returns>Their places in the image, counted in sectors.</returns>
+    public IReadOnlyList<int> Missing(FloppyDisk disk)
+    {
+        List<int> missing = [];
+        for (int track = 0; track < Cylinders * Sides; track++)
+        {
+            IReadOnlyList<FloppySector> sectors = disk.Track(track / Sides, track % Sides);
+            for (int number = 1; number <= SectorsPerTrack; number++)
+            {
+                if (!sectors.Any(sector => sector.Sector == number && sector.Data.Length == SectorSize))
+                {
+                    missing.Add((track * SectorsPerTrack) + number - 1);
+                }
+            }
+        }
+
+        return missing;
+    }
+
+    /// <summary>
+    ///  Writes sectors in order to a disk, those that are not what it has.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <param name="image">The sectors, as <see cref="Write"/> gives them.</param>
+    /// <exception cref="InvalidDataException">The disk hasn't one that changes.</exception>
+    public void Change(FloppyDisk disk, ReadOnlySpan<byte> image)
+    {
+        byte[] now = Write(disk, new());
+        for (int offset = 0; offset < image.Length; offset += SectorSize)
+        {
+            ReadOnlySpan<byte> data = image.Slice(offset, SectorSize);
+            if (data.SequenceEqual(now.AsSpan(offset, SectorSize))) { continue; }
+            int track = offset / TrackLength;
+            int number = (offset % TrackLength / SectorSize) + 1;
+            FloppySector sector = disk.Track(track / Sides, track % Sides)
+                .FirstOrDefault(sector => sector.Sector == number && sector.Data.Length == SectorSize)
+                ?? throw new InvalidDataException(
+                    $"The change needs sector {number} of track {track / Sides}, side {track % Sides}, which the disk doesn't have.");
+
+            disk.Write(sector, data, sector.DataAddressMark);
+        }
+    }
+
     // Whether this has at least another's cylinders, sides and sectors to a track.
     private bool Holds(StGeometry other) =>
         Cylinders >= other.Cylinders && Sides >= other.Sides && SectorsPerTrack >= other.SectorsPerTrack;
@@ -180,7 +276,7 @@ internal readonly record struct StGeometry(int Cylinders, int Sides, int Sectors
         int total = BinaryPrimitives.ReadUInt16LittleEndian(sector[TotalSectors..]);
         int sectors = BinaryPrimitives.ReadUInt16LittleEndian(sector[TrackSectors..]);
         int sides = BinaryPrimitives.ReadUInt16LittleEndian(sector[Heads..]);
-        if (sides is not (1 or 2) || sectors is < FewestSectors or > MostSectors) { return null; }
+        if (sides is not (1 or 2) || sectors < FewestSectors || !FitsTrack(sectors)) { return null; }
         int cylinders = total / (sides * sectors);
         return total % (sides * sectors) == 0 && cylinders is > 0 and <= MostCylinders
             ? new(cylinders, sides, sectors)

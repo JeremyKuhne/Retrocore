@@ -32,12 +32,24 @@
     ;; Where a read or a write starts.
     ;; Also: dCtlPosition (INSIDEMAC3)
     POSITION = 16
+    ;; A handle to memory of the driver's own, or 0.
+    ;; Also: dCtlStorage (INSIDEMAC3)
+    STORAGE = 20
     ;; The driver's number.
     ;; Also: dCtlRefNum (INSIDEMAC3)
     REFERENCE = 24
-    ;; How often a driver that asks for time gets it, in ticks: a word. The desk accessory's events are in the next.
+    ;; The <Ticks> when a driver with a <DeviceEntry::DELAY> last got its time: a long.
+    ;; Also: dCtlCurTicks (INSIDEMAC3)
+    TICKS = 26
+    ;; The desk accessory's window, or 0.
+    ;; Also: dCtlWindow (INSIDEMAC3)
+    WINDOW = 30
+    ;; How often a driver that asks for time gets it, in ticks: a word.
     ;; Also: dCtlDelay (INSIDEMAC3)
     DELAY = 34
+    ;; The events that a desk accessory takes, a bit each by <EventRecord::KIND>: a word.
+    ;; Also: dCtlEMask (INSIDEMAC3)
+    EVENTS = 36
     ;; The number of the driver's menu: a word.
     ;; Also: dCtlMenu (INSIDEMAC3)
     MENU = 38
@@ -79,6 +91,9 @@ LOCKED_BIT = 7
     ;; Status calls.
     ;; Also: dStatEnable (INSIDEMAC3)
     STATUS_BIT = 3
+    ;; A control call before a program's heap is made anew.
+    ;; Also: dNeedGoodBye (INSIDEMAC2, INSIDEMAC3)
+    GOODBYE_BIT = 4
 .endenum
 
 ;; The start of a driver, as offsets. The routines are words, offsets from the driver's start.
@@ -406,7 +421,7 @@ DriverVectors:
 ;; Finds a driver's device control entry for a call. For a number that the unit table has no entry for, it returns
 ;; <ERROR_BAD_UNIT> to the call's caller.
 ;; In: d2 = the driver's number, d5 = the parameter block, (a7) = the return address and then the call's D3 to D5, A2
-;; and A3
+;;   and A3
 ;; Out: a1 = the entry, a2 = its handle
 ;; Keeps: d0, d1, d3-d7, a0, a3-a7
 .proc FindEntry

@@ -361,5 +361,7 @@ MasterValues:
     rts
 .endproc
 
+.if ROM_VERSION != 3
     ; Unused, up to $55FF.
     .res 8
+.endif

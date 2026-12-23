@@ -110,6 +110,9 @@ public class Ti99DiskControllerTests
         card.ReadCru(Bit + 7).Should().BeFalse();
         card.ReadCru(Bit + 8).Should().BeNull();
 
+        Action fourth = () => card.Insert(3, disk: null);
+        fourth.Should().Throw<ArgumentOutOfRangeException>("the card controls three drives");
+
         card.Controller.SelectedDrive.Should().Be(0);
         card.WriteCru(Bit + 4, value: false);
         card.WriteCru(Bit + 6, value: true);

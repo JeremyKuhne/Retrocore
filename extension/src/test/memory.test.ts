@@ -5,7 +5,7 @@
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
 import { Script, createContext } from "node:vm";
-import { addressAt, copyAs, inSpace, intelHex, parseIntelHex, parseData, breakpointAt, breakpointName, copyText, cpuWatches, findPattern, hex, inspect, labelOf, narrowSearch, parseByte, parsePattern, parseValue, parseReference, referenceIn, resolveIn, searchStart, textOf, typedText, valueAt, valueForms, withBookmark, bookmarkStore, type PatternByte } from "../memoryModel";
+import { addressAt, copyAs, inSpace, sizeText, intelHex, parseIntelHex, parseData, breakpointAt, breakpointName, copyText, cpuWatches, findPattern, hex, inspect, labelOf, narrowSearch, parseByte, parsePattern, parseValue, parseReference, referenceIn, resolveIn, searchStart, textOf, typedText, valueAt, valueForms, withBookmark, bookmarkStore, type PatternByte } from "../memoryModel";
 import { memoryEditorHtml } from "../memoryView";
 
 test("memory references split into a bank and an address; expressions do not", () => {
@@ -19,12 +19,15 @@ test("memory references split into a bank and an address; expressions do not", (
     assert.equal(parseReference("TEXT_PAGE"), undefined);
     assert.deepEqual(parseReference("0xFE00F6"), { bank: null, address: 0xFE00F6 }, "a 68000's addresses reach 24 bits");
     assert.equal(parseReference("0x1000000"), undefined, "past 24 bits");
-    assert.equal(parseReference("aux:0x10000"), undefined, "past a bank's 64K");
+    assert.deepEqual(parseReference("mesa:0x5FFFE"), { bank: "mesa", address: 0x5FFFE }, "an Alto's Mesa reaches 19 bits");
+    assert.equal(parseReference("mesa:0x1000000"), undefined, "past 24 bits");
     // The editor refuses an address past its CPU's own, such as $12345 on a 16-bit CPU.
-    assert.equal(inSpace(0xFFFF, 4), true);
-    assert.equal(inSpace(0x12345, 4), false);
-    assert.equal(inSpace(0xFE00F6, 6), true);
-    assert.equal(inSpace(0x1000000, 6), false);
+    assert.equal(inSpace(0xFFFF), true);
+    assert.equal(inSpace(0x12345), false);
+    assert.equal(inSpace(0xFE00F6, 0x1000000), true);
+    assert.equal(inSpace(0x1000000, 0x1000000), false);
+    assert.equal(inSpace(0x54020, 0x20000), false, "an Alto's CPU has 17 bits, so fewer addresses than its five digits");
+    assert.deepEqual([sizeText(), sizeText(0x20000), sizeText(0x1000000)], ["64 KB", "128 KB", "16 MB"]);
 });
 
 test("find patterns are hex bytes with wildcards, or text in quotes", () => {

@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Ti99;
 using Retrocore.Media;
@@ -60,6 +62,7 @@ public class Ti99DebugTargetTests
                 "disks",
                 "rs232",
                 "speech",
+                "pcode",
                 "joysticks");
 
             target.Hardware()[2].Value.Should().Be("none");
@@ -67,7 +70,7 @@ public class Ti99DebugTargetTests
             target.Hardware()[6].Value.Should().Be("off");
             target.Hardware()[8].Value.Should().Be("none");
             target.Hardware()[9].Value.Should().Be("none");
-            target.Hardware()[12].Value.Should()
+            target.Hardware()[13].Value.Should()
                 .Be("controllers off; joystick 1 centered, joystick 2 centered");
 
             target.ProgramCounter.Should().Be(ResetEntry, "the launch ran RESET's sequence");
@@ -557,6 +560,146 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
+    ///  A launch's <c>diskController</c> names CorComp's or Myarc's card, with four drives and its DSR ROM from one of
+    ///  MAME's sets for it; without the ROM, with one of the wrong size, with a disk too many or with another name, it
+    ///  is refused.
+    /// </summary>
+    /// <param name="name">The option's value.</param>
+    /// <param name="set">The MAME set.</param>
+    /// <param name="chips">The set's chips.</param>
+    /// <param name="chipSize">Each chip's size.</param>
+    [TestMethod]
+    [DataRow("corcomp", "ti99_ccdcc", "ccdcc_v89.u3 ccdcc_v89.u4", 0x2000)]
+    [DataRow("corcomp", "ti99_ccfdc", "ccfdc_v89mg.u1 ccfdc_v89mg.u2", 0x2000)]
+    [DataRow("myarc", "ti99_ddcc1", "ddcc1.u3", 0x2000)]
+    public void OtherMakersDiskControllersHaveFourDrives(string name, string set, string chips, int chipSize)
+    {
+        string folder = RomFolder(subfolder: "ti99_4a");
+        try
+        {
+            string disk = Path.Join(folder, "volume.dsk");
+            File.WriteAllBytes(disk, new byte[2 * 40 * 18 * 256]);
+            JsonObject Options(int disks = 4)
+            {
+                JsonArray drives = [.. Enumerable.Range(1, disks).Select(at => (JsonNode?)(at == disks ? disk : null))];
+                return new()
+                {
+                    ["romDirectory"] = folder,
+                    ["sound"] = "off",
+                    ["controllers"] = false,
+                    ["diskController"] = name,
+                    ["disks"] = drives
+                };
+            }
+
+            Action launch = () => Ti99DebugTarget.Launch(Options());
+            launch.Should().Throw<ArgumentException>().WithMessage($"*needs its DSR ROM*{set}*");
+
+            string setFolder = Directory.CreateDirectory(Path.Join(folder, set)).FullName;
+            string[] files = [.. chips.Split(' ').Select(chip => Path.Join(setFolder, chip))];
+            foreach (string file in files) { File.WriteAllBytes(file, new byte[chipSize]); }
+            File.WriteAllBytes(files[0], [0xAA, .. new byte[chipSize - 1]]);
+
+            using (Ti99DebugTarget target = Ti99DebugTarget.Launch(Options()))
+            {
+                Ti99FloppyCard card = target.Machine.DiskController
+                    ?? throw new AssertFailedException("There's no disk controller.");
+
+                card.Should().BeOfType(name == "myarc" ? typeof(Ti99MyarcController) : typeof(Ti99CorCompController));
+                card.DsrRom.Span[0].Should().Be(0xAA);
+                target.InstalledDevices.Select(device => device.Id)
+                    .Should().Equal("cs1", "cs2", "dsk1", "dsk2", "dsk3", "dsk4");
+
+                FloppyDisk inserted = card.Drives[3].Disk ?? throw new AssertFailedException("DSK4 is empty.");
+                inserted.Track(0, 0).Should().HaveCount(18);
+            }
+
+            Action five = () => Ti99DebugTarget.Launch(Options(disks: 5));
+            five.Should().Throw<ArgumentException>().WithMessage("*has 4 drives*");
+
+            File.WriteAllBytes(files[0], new byte[chipSize / 2]);
+            launch.Should().Throw<ArgumentException>().WithMessage($"*{set}*not {files.Length * chipSize}*");
+
+            JsonObject unknown = Options();
+            unknown["diskController"] = "atronic";
+            Action refused = () => Ti99DebugTarget.Launch(unknown);
+            refused.Should().Throw<ArgumentException>()
+                .WithMessage("diskController must be true, false, corcomp or myarc.");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A launch's <c>pcodeCard</c> puts the P-Code card in the expansion box, with the memory expansion, which it needs,
+    ///  and its chips from MAME's <c>ti99_pcode</c> set; without a chip, or with one of the wrong size, it is refused.
+    /// </summary>
+    [TestMethod]
+    public void ThePcodeCardBringsTheMemoryExpansion()
+    {
+        string folder = RomFolder(subfolder: "ti99_4a");
+        try
+        {
+            string set = Directory.CreateDirectory(Path.Join(folder, "ti99_pcode")).FullName;
+            string[] groms = ["0.u11", "1.u13", "2.u14", "3.u16", "4.u19", "5.u20", "6.u21", "7.u22"];
+            for (int number = 0; number < groms.Length; number++)
+            {
+                byte[] grom = new byte[Tmc0430.Size];
+                grom[0] = (byte)number;
+                File.WriteAllBytes(Path.Join(set, $"pcode_grom{groms[number]}"), grom);
+            }
+
+            File.WriteAllBytes(Path.Join(set, "pcode_rom0.u1"), new byte[Ti99PcodeCard.RomSize]);
+            string paged = Path.Join(set, "pcode_rom1.u18");
+            File.WriteAllBytes(paged, new byte[Ti99PcodeCard.PagedRomSize]);
+
+            JsonObject args = new()
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["controllers"] = false,
+                ["pcodeCard"] = true
+            };
+
+            using (Ti99DebugTarget target = Ti99DebugTarget.Launch(args))
+            {
+                target.Hardware()[12].Value.Should().Be("P-Code card");
+                target.Machine.ExpansionBox?.MemoryExpansion.Should().NotBeNull();
+                Ti99PcodeCard? card = target.Machine.ExpansionBox?.Cards.OfType<Ti99PcodeCard>().Single();
+                card?.Groms.Select(grom => (int)grom.Contents[0]).Should().Equal(0, 1, 2, 3, 4, 5, 6, 7);
+            }
+
+            args["memoryExpansion"] = "16-bit";
+            using (Ti99DebugTarget target = Ti99DebugTarget.Launch(args))
+            {
+                target.Machine.ExpansionBox?.Cards.Should().ContainSingle().Which.Should().BeOfType<Ti99PcodeCard>();
+                target.Machine.HasMemoryExpansion.Should().BeTrue();
+            }
+
+            args["memoryExpansion"] = false;
+            Action bare = () => Ti99DebugTarget.Launch(args);
+            bare.Should().Throw<ArgumentException>().WithMessage("*needs the memory expansion*");
+            args.Remove("memoryExpansion");
+
+            args["basic"] = "program.bas";
+            bare.Should().Throw<ArgumentException>().WithMessage("*which pcodeCard's p-System replaces*");
+            args.Remove("basic");
+
+            File.WriteAllBytes(paged, new byte[0x1000]);
+            Action wrongSize = () => Ti99DebugTarget.Launch(args);
+            wrongSize.Should().Throw<ArgumentException>().WithMessage("*4096 bytes*");
+            File.Delete(paged);
+            wrongSize.Should().Throw<ArgumentException>().WithMessage("*pcode_rom1.u18 is missing*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A launch's <c>rs232Card</c> puts the RS232 card in the expansion box with its DSR ROM from MAME's
     ///  <c>ti99_rs232</c> set, which may be in <c>romDirectory</c>, its <c>ti99_rs232</c> folder or the
     ///  <c>ti99_4a</c> folder with the console's dumps, or from the SDK's build when it is in none of them; its serial
@@ -762,6 +905,84 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
+    ///  A launch's <c>memoryExpansion</c> <c>16-bit</c> puts the 32K in the console, with no expansion box: programs
+    ///  load and run there as in the card's, without wait states, the debugger can change it, and switching the
+    ///  console off clears it. Any other text is refused.
+    /// </summary>
+    [TestMethod]
+    public void TheMemoryExpansionCanBeTheConsoles()
+    {
+        string folder = RomFolder(subfolder: null);
+        try
+        {
+            JsonObject args = new()
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["controllers"] = false,
+                ["memoryExpansion"] = true
+            };
+
+            // NOP (JMP to the next instruction): one fetch, whose wait states are all that differ.
+            const ushort Nop = 0x1000;
+            ulong Clocks(Ti99DebugTarget target)
+            {
+                target.Load(0xA000, [Nop >> 8, Nop & 0xFF]);
+                target.ProgramCounter = 0xA000;
+                ulong start = target.Machine.Console.Processor.Clocks;
+                target.StepCycle().Should().BeTrue();
+                return target.Machine.Console.Processor.Clocks - start;
+            }
+
+            using Ti99DebugTarget card = Ti99DebugTarget.Launch(args);
+            args["memoryExpansion"] = "16-bit";
+            using Ti99DebugTarget console = Ti99DebugTarget.Launch(args);
+            console.Machine.ExpansionBox.Should().BeNull();
+            console.DefaultLoadAddress.Should().Be(0xA000);
+            console.Regions.Should().Equal(card.Regions);
+            console.Hardware()[4].Value.Should().Be(
+                "256 bytes of RAM, the 32K memory expansion on the 16-bit bus, 16 KB of video RAM");
+
+            (Clocks(card) - Clocks(console)).Should().Be(Ti99Bus.MultiplexedWaitClocks);
+
+            console.Poke(0x3FFF, 0x5A);
+            console.Peek(0x3FFF).Should().Be(0x5A);
+            console.Machine.Console.Bus.ExpansionRam[0x1FFF].Should().Be(0x5A);
+            console.Machine.PowerOn();
+            console.Peek(0x3FFF).Should().Be(0);
+            console.Peek(0xA000).Should().Be(0);
+
+            args["memoryExpansion"] = "16bit";
+            Action wrong = () => Ti99DebugTarget.Launch(args);
+            wrong.Should().Throw<ArgumentException>().WithMessage("memoryExpansion must be true, false, 16-bit or one of ams-128k*");
+
+            // Every other kind the pickers offer is a card that gives its name in the memory row.
+            MachineChoice choice = MachineCatalog.Machines
+                .Single(machine => machine.Id == "ti99-4a").Choices
+                .Single(choice => choice.Option == "memoryExpansion");
+
+            string[] names =
+            [
+                .. choice.Values.Select(value => value.Value).OfType<string>().Where(name => name != "16-bit")
+            ];
+
+            names.Should().HaveCount(7);
+            foreach (string name in names)
+            {
+                args["memoryExpansion"] = name;
+                using Ti99DebugTarget other = Ti99DebugTarget.Launch(args);
+                string size = name == "ams-1m" ? "1 MB" : name[(name.IndexOf('-') + 1)..].ToUpperInvariant();
+                other.Hardware()[4].Value.Should().Contain(size).And.Contain("card (");
+                other.DefaultLoadAddress.Should().Be(0xA000);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  The launch's <c>cartridgeRam</c> file keeps Mini Memory's RAM between sessions, as its battery does: a new file
     ///  is written as the session ends, an existing one loads at the launch, a checkpoint writes it only once the RAM
     ///  has changed, and a file of the wrong size, or the option without a cartridge with RAM, is refused.
@@ -810,7 +1031,7 @@ public class Ti99DebugTargetTests
 
             File.WriteAllBytes(path, new byte[16]);
             Action wrong = () => Ti99DebugTarget.Launch(Args());
-            wrong.Should().Throw<ArgumentException>().WithMessage("*has 16 bytes; Mini Memory's RAM has 4096.");
+            wrong.Should().Throw<ArgumentException>().WithMessage("*has 16 bytes; the cartridge's RAM has 4096.");
             Action none = () => Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["cartridgeRam"] = path });
             none.Should().Throw<ArgumentException>().WithMessage("*no cartridge with RAM*");
         }
@@ -821,12 +1042,96 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
-    ///  A launch's <c>cartridge</c> may be a <c>.rpk</c> package, of the standard, paged or Mini Memory board, which
-    ///  holds its own GROMs, so <c>cartridgeGroms</c> is refused beside it, as is a package given as
-    ///  <c>cartridgeGroms</c>; a package the launch can't read is refused with its path, as is an image too large for
-    ///  its space. A paged
-    ///  board's bank shows in the hardware view and follows the program's writes; Mini Memory's RAM is a region the
-    ///  memory view can change.
+    ///  SUPER SPACE II's manual's own routine switches its banks: <c>LI R12,&gt;0800</c>, <c>LI R1,2</c>,
+    ///  <c>SLA R0,1</c>, <c>SLA R1,0</c> and <c>LDCR R1,0</c>, with the bank in R0. The hardware view follows it, and
+    ///  the <c>cartridgeRam</c> file holds all four banks.
+    /// </summary>
+    [TestMethod]
+    public void SuperSpacesOwnRoutineSwitchesItsBanks()
+    {
+        string folder = RomFolder(subfolder: null);
+        try
+        {
+            string package = Path.Join(folder, "super.rpk");
+            string path = Path.Join(folder, "super.nv");
+            File.WriteAllBytes(package, Ti99CartridgePackageTests.Package(
+                Ti99CartridgePackageTests.Layout("super", ("g", "g.bin", "grom_socket")),
+                ("g.bin", new byte[0x1800])));
+
+            using Ti99DebugTarget target = Ti99DebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["controllers"] = false,
+                ["cartridge"] = package,
+                ["cartridgeRam"] = path
+            });
+
+            target.Hardware()[2].Value.Should().Be("RAM (32K, bank 1 of 4), GROM 3");
+            target.Regions.Single(region => region.Name == "Cartridge RAM").Length.Should().Be(0x2000);
+            byte[] routine =
+            [
+                0x02, 0xE0, 0x83, 0x40, // LWPI >8340
+                0x02, 0x00, 0x00, 0x02, // LI   R0,2
+                0x02, 0x0C, 0x08, 0x00, // LI   R12,>0800
+                0x02, 0x01, 0x00, 0x02, // LI   R1,2
+                0x0A, 0x10,             // SLA  R0,1
+                0x0A, 0x01,             // SLA  R1,0
+                0x30, 0x01              // LDCR R1,0
+            ];
+
+            target.Load(0x8300, routine);
+
+            target.ProgramCounter = 0x8300;
+            for (int step = 0; step < 7; step++) { target.StepCycle(); }
+            target.ProgramCounter.Should().Be(0x8316);
+            target.Hardware()[2].Value.Should().Be("RAM (32K, bank 3 of 4), GROM 3");
+            target.Poke(0x6001, 0x5A);
+            target.SaveRecordings();
+            File.ReadAllBytes(path).Should().HaveCount(0x8000).And.Subject.ElementAt(0x4001).Should().Be(0x5A);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A ROM image over 8 KB is a banked cartridge's, and shows its banks in the hardware view.
+    /// </summary>
+    [TestMethod]
+    public void LaunchesABankedImage()
+    {
+        string folder = RomFolder(subfolder: null);
+        try
+        {
+            string image = Path.Join(folder, "game9.bin");
+            byte[] rom = new byte[0x8000];
+            rom[0x6000] = 0xAA;
+            File.WriteAllBytes(image, rom);
+            using Ti99DebugTarget target = Ti99DebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["controllers"] = false,
+                ["cartridge"] = image
+            });
+
+            target.Hardware()[2].Value.Should().Be("ROM (32K, bank 4 of 4)");
+            target.Peek(0x6000).Should().Be(0xAA, "the inverted latch comes up at the last bank");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A launch's <c>cartridge</c> may be a <c>.rpk</c> package, which holds its own GROMs, so <c>cartridgeGroms</c>
+    ///  is refused beside it, as is a package given as <c>cartridgeGroms</c>; a package the launch can't read is
+    ///  refused with its path, as is an image too large for its space. A paged board's bank shows in the hardware view
+    ///  and follows the program's writes; Mini Memory's RAM is a region the memory view can change, and an MBX
+    ///  cartridge's RAM one between its ROM's two.
     /// </summary>
     [TestMethod]
     public void LaunchesACartridgePackage()
@@ -912,10 +1217,33 @@ public class Ti99DebugTargetTests
             string mbx = Path.Join(folder, "mbx.rpk");
             File.WriteAllBytes(mbx, Ti99CartridgePackageTests.Package(
                 Ti99CartridgePackageTests.Layout("mbx", ("r", "c.bin", "rom_socket")),
+                ("c.bin", new byte[0x4000])));
+
+            using (Ti99DebugTarget target = Ti99DebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["controllers"] = false,
+                ["cartridge"] = mbx
+            }))
+            {
+                target.Hardware()[2].Value.Should().Be("ROM (16K, bank 1 of 4), RAM (1K)");
+                (int, int)[] regions = [.. target.Regions
+                    .Where(region => region.Name.StartsWith("Cartridge", StringComparison.Ordinal))
+                    .Select(region => ((int)region.Start, region.Length))];
+
+                regions.Should().Equal((0x6000, 0xC00), (0x7000, 0x1000), (0x6C00, 0x400));
+                target.InRom(0x6BFF).Should().BeTrue();
+                target.InRom(0x6C00).Should().BeFalse();
+            }
+
+            string unknown = Path.Join(folder, "odd.rpk");
+            File.WriteAllBytes(unknown, Ti99CartridgePackageTests.Package(
+                Ti99CartridgePackageTests.Layout("odd", ("r", "c.bin", "rom_socket")),
                 ("c.bin", [0])));
 
-            Action unread = () => Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["cartridge"] = mbx });
-            unread.Should().Throw<ArgumentException>().WithMessage("*mbx.rpk cannot be loaded*\"mbx\"*");
+            Action unread = () => Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["cartridge"] = unknown });
+            unread.Should().Throw<ArgumentException>().WithMessage("*odd.rpk cannot be loaded*\"odd\"*");
 
             string rom = Path.Join(folder, "game.bin");
             File.WriteAllBytes(rom, [0x04, 0x5B]);
@@ -986,6 +1314,144 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
+    ///  The 99/4 launches from its own dumps, in their folder beside the 99/4A's or alone, and is refused without them, as
+    ///  a PAL console, and with a BASIC program.
+    /// </summary>
+    [TestMethod]
+    public void LaunchesTheOriginalConsole()
+    {
+        string folder = RomFolder(subfolder: "ti99_4a");
+        try
+        {
+            JsonObject Arguments(string? name = null, string? value = null)
+            {
+                JsonObject args = new()
+                {
+                    ["romDirectory"] = folder,
+                    ["model"] = "99-4",
+                    ["sound"] = "off",
+                    ["controllers"] = false
+                };
+
+                if (name is not null) { args[name] = value; }
+                return args;
+            }
+
+            Action launch = () => Ti99DebugTarget.Launch(Arguments());
+            launch.Should().Throw<ArgumentException>().WithMessage("994_rom_hb.u610 is missing; romDirectory needs*ti99_4 set*");
+            Action build = () => Ti99DebugTarget.Launch(new() { ["model"] = "99-4", ["roms"] = "sdk" });
+            build.Should().Throw<ArgumentException>().WithMessage("The TI-99/4 needs its ROMs, which the SDK can't build*");
+            Action pal = () => Ti99DebugTarget.Launch(Arguments("video", "pal"));
+            pal.Should().Throw<ArgumentException>().WithMessage("video pal is*");
+            Action basic = () => Ti99DebugTarget.Launch(Arguments("basic", "a.tibasic.bas"));
+            basic.Should().Throw<ArgumentException>().WithMessage("basic needs*");
+
+            string set = Directory.CreateDirectory(Path.Join(folder, "ti99_4")).FullName;
+            WriteOriginalRoms(set);
+            foreach (string directory in new[] { folder, set })
+            {
+                JsonObject args = Arguments("romDirectory", directory);
+                using Ti99DebugTarget target = Ti99DebugTarget.Launch(args);
+                target.Machine.Console.Bus.Rom[2].Should().Be(0x12);
+                target.Machine.Console.Bus.Rom[3].Should().Be(0x34);
+                target.Machine.Console.Bus.Groms[2].Contents[0].Should().Be(0x02);
+                target.Machine.Console.Keyboard.IsOriginal.Should().BeTrue();
+                target.Hardware()[0].Value.Should().Be("TI-99/4");
+                target.ThreadName.Should().Be("TI-99/4 TMS 9900");
+                target.ReadTextSurface("visibleText").Should().NotBeNull();
+                target.Machine.Console.Bus.Video.WriteControl(0x02);
+                target.Machine.Console.Bus.Video.WriteControl(0x80);
+                target.ReadTextSurface("visibleText").Should().NotBeNull("the TMS9918 has no bitmap mode");
+                target.Hardware()[5].Value.Should().Be("TMS9918");
+                ((string?)target.MachineState()["model"]).Should().Be("TI-99/4");
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  <c>video</c> picks the video chip and <c>model</c> the 99/4QI's GROM 0, from its own folder of dumps beside the
+    ///  99/4A's, from the folder with them, or from the SDK's build. Other values are refused.
+    /// </summary>
+    [TestMethod]
+    public void LaunchesThePalConsoleAndTheQi()
+    {
+        string folder = RomFolder(subfolder: "ti99_4a");
+        try
+        {
+            JsonObject Arguments(params ReadOnlySpan<(string Name, string Value)> options)
+            {
+                JsonObject args = new() { ["romDirectory"] = folder, ["sound"] = "off", ["controllers"] = false };
+                foreach ((string name, string value) in options)
+                {
+                    args[name] = value;
+                }
+
+                return args;
+            }
+
+            using (Ti99DebugTarget pal = Ti99DebugTarget.Launch(Arguments(("video", "pal"))))
+            {
+                pal.Machine.Console.Bus.Video.Model.Should().Be(Tms9918Model.Tms9929A);
+                pal.Hardware()[0].Value.Should().Be("TI-99/4A (PAL)");
+                pal.Hardware()[5].Value.Should().Be("TMS9929A");
+            }
+
+            Action missing = () => Ti99DebugTarget.Launch(Arguments(("model", "99-4qi")));
+            missing.Should().Throw<ArgumentException>().WithMessage("994qi_grom0.u29 is missing; romDirectory needs*");
+            byte[] grom = new byte[Ti99SdkModules.GromSize];
+            grom[7] = 0x5A;
+            string set = Directory.CreateDirectory(Path.Join(folder, "ti99_4qi")).FullName;
+            File.WriteAllBytes(Path.Join(set, "994qi_grom0.u29"), grom);
+            using (Ti99DebugTarget qi = Ti99DebugTarget.Launch(Arguments(("model", "99-4qi"))))
+            {
+                qi.Machine.Console.Bus.Groms[0].Contents[7].Should().Be(0x5A);
+                qi.Machine.Console.Bus.Groms[1].Contents[5].Should().Be(0x15, "the 99/4A's GROM 1");
+                qi.Hardware()[0].Value.Should().Be("TI-99/4QI");
+                qi.Hardware()[5].Value.Should().Be("TMS9918A");
+            }
+
+            using (Ti99DebugTarget first = Ti99DebugTarget.Launch(Arguments(("model", "99-4a"), ("video", "ntsc"))))
+            {
+                first.Machine.Console.Bus.Groms[0].Contents[7].Should().Be(0x07);
+                first.Hardware()[0].Value.Should().Be("TI-99/4A");
+            }
+
+            string alone = Path.Join(folder, "ti99_4a");
+            Ti99DebugTarget.LoadRoms(alone, Ti99Model.Ti994QI).Groms[0][7].Should().Be(0x5A, "the set is beside the 99/4A's");
+            grom[7] = 0x3C;
+            File.WriteAllBytes(Path.Join(folder, "994qi_grom0.u29"), grom);
+            Ti99DebugTarget.LoadRoms(folder, Ti99Model.Ti994QI).Groms[0][7].Should().Be(0x3C, "it is in romDirectory itself");
+            grom[7] = 0xA5;
+            File.WriteAllBytes(Path.Join(alone, "994qi_grom0.u29"), grom);
+            Ti99DebugTarget.LoadRoms(alone, Ti99Model.Ti994QI).Groms[0][7].Should().Be(0xA5);
+            Ti99DebugTarget.LoadRoms(folder, Ti99Model.Ti994QI).Groms[0][7].Should().Be(0xA5);
+
+            JsonObject args = Arguments(("model", "99-4qi"), ("video", "pal"), ("roms", "sdk"));
+            args.Remove("romDirectory");
+            byte[] source = Ti99SdkModules.BuildConsole(qi: true).Groms[0].ToArray();
+            using (Ti99DebugTarget built = Ti99DebugTarget.Launch(args))
+            {
+                built.Machine.Console.Bus.Groms[0].Contents.SequenceEqual(source).Should().BeTrue();
+                built.Hardware()[0].Value.Should().Be("TI-99/4QI (PAL)");
+                ((string?)built.MachineState()["model"]).Should().Be("TI-99/4QI (PAL)");
+            }
+
+            Action model = () => Ti99DebugTarget.Launch(Arguments(("model", "99-8")));
+            model.Should().Throw<ArgumentException>().WithMessage("model is 99-4a, 99-4qi or 99-4, not 99-8.");
+            Action video = () => Ti99DebugTarget.Launch(Arguments(("video", "secam")));
+            video.Should().Throw<ArgumentException>().WithMessage("video is ntsc or pal, not secam.");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  Through the debugger: a <c>ti99-4a</c> launch stops at entry, and an instruction step runs one.
     /// </summary>
     [TestMethod]
@@ -1044,7 +1510,7 @@ public class Ti99DebugTargetTests
 
             LowRows(6).Should().Be(0b0_0011);
             LowRows(7).Should().Be(0b1_0101, "past half way pushes, as the keys do; half way doesn't");
-            target.Hardware()[12].Value.Should()
+            target.Hardware()[13].Value.Should()
                 .Be("controllers off; joystick 1 fire, left, joystick 2 fire, right, up");
 
             target.Dispose();
@@ -1224,5 +1690,23 @@ public class Ti99DebugTargetTests
         }
 
         return root;
+    }
+
+    /// <summary>
+    ///  Writes stand-ins for the TI-99/4's ROM, whose reset entry is <c>&gt;1234</c>, and GROMs, each byte its number.
+    /// </summary>
+    /// <param name="folder">The folder to write them in.</param>
+    internal static void WriteOriginalRoms(string folder)
+    {
+        byte[] high = new byte[Ti99Bus.RomSize / 2], low = new byte[Ti99Bus.RomSize / 2];
+        (high[0], low[0], high[1], low[1]) = (0x83, 0xE0, 0x12, 0x34);
+        File.WriteAllBytes(Path.Join(folder, "994_rom_hb.u610"), high);
+        File.WriteAllBytes(Path.Join(folder, "994_rom_lb.u611"), low);
+        for (int number = 0; number < Ti99Roms.ConsoleGroms; number++)
+        {
+            byte[] grom = new byte[Ti99SdkModules.GromSize];
+            Array.Fill(grom, (byte)number);
+            File.WriteAllBytes(Path.Join(folder, $"994_grom{number}.u50{number}"), grom);
+        }
     }
 }

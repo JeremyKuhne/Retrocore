@@ -16,4 +16,10 @@ internal interface IBesideProcessor
     ///  waits, nor where an interrupt returns to the boundary it was taken at, which was reached before.
     /// </summary>
     ulong Boundaries { get; }
+
+    /// <summary>
+    ///  Gets whether it may be running within the CPU's current instruction, which then lasts for as long as it runs, as Mesa's
+    ///  byte codes run within the emulated instruction that started them on an Alto.
+    /// </summary>
+    bool RunsWithinInstruction => false;
 }

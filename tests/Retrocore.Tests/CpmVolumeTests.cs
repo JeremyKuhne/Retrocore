@@ -33,6 +33,7 @@ public sealed partial class CpmVolumeTests
     [DataRow("SoftCard", ".dsk", "DOS order", 128, 2)]
     [DataRow("SoftCard", ".po", "ProDOS order", 128, 2)]
     [DataRow("Altair", ".dsk", "Altair 8-inch", 150, 2)]
+    [DataRow("8-inch", ".dsk", "8-inch sectors", 243, 2)]
     [DataRow("Kaypro II", ".img", "Kaypro sectors", 195, 4)]
     [DataRow("Kaypro 4", ".img", "Kaypro sectors", 197, 2)]
     [DataRow("Model 4", ".dmk", "DMK", 85, 2)]
@@ -276,7 +277,7 @@ public sealed partial class CpmVolumeTests
         Action zeros = () => CpmVolume.Read(new byte[CpmSectorOrder.SoftCardBytes], ".dsk");
         zeros.Should().Throw<InvalidDataException>().WithMessage("*SoftCard's CP/M disk, but its directory is not CP/M's.");
         Action small = () => CpmVolume.Read(new byte[1000], ".dsk");
-        small.Should().Throw<InvalidDataException>().WithMessage("The image is not a SoftCard, Altair or Kaypro CP/M disk*");
+        small.Should().Throw<InvalidDataException>().WithMessage("The image is not a SoftCard, Altair, 8-inch or Kaypro CP/M disk*");
         Action order = () => CpmVolume.Read(Blank("SoftCard", ".dsk"), ".po");
         order.Should().Throw<InvalidDataException>().WithMessage("*from a DOS-order one*");
     }
@@ -354,6 +355,13 @@ public sealed partial class CpmVolumeTests
             case "SoftCard":
             {
                 byte[] image = new byte[CpmSectorOrder.SoftCardBytes];
+                image.AsSpan().Fill(0xE5);
+                return image;
+            }
+
+            case "8-inch":
+            {
+                byte[] image = new byte[Ibm3740Format.Length];
                 image.AsSpan().Fill(0xE5);
                 return image;
             }

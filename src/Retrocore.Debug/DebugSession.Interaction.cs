@@ -345,6 +345,7 @@ internal sealed partial class DebugSession
             text,
             out skipped,
             Target is BbcDebugTarget ? BbcDebugTarget.Pound : null,
+            (Target as CocoDebugTarget)?.SpanishLetters,
             tabs: Target is not Ti99DebugTarget);
 
         return _lastInput = new InputBatch(++_nextBatch, codes, skipped, guest);

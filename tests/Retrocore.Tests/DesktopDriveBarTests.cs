@@ -60,8 +60,8 @@ public sealed class DesktopDriveBarTests
                 drives.Select(drive => drive.Info.ShortName).Where(name => name is not null).Should().OnlyHaveUniqueItems(machine.Id);
                 foreach (IGrouping<DeviceKind, DeviceState> kind in drives.GroupBy(drive => drive.Kind))
                 {
-                    // The Alto's packs are hard disks its controller handles as removable drives.
-                    if (machine.Id == "alto")
+                    // The Altos' packs are hard disks their controller handles as removable drives.
+                    if (machine.Id is "alto" or "alto1")
                     {
                         kind.Should().OnlyContain(drive => !Shows(drive));
                         continue;

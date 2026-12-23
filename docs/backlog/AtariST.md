@@ -1,8 +1,9 @@
 # Backlog: the 68000 Atari computers (ST, Mega ST, STacy, STE, Mega STE and ST Book)
 
 Status: **planned and started 2026-12-22.** Phase 1's chips are built, and phase 2's ST runs TOS to the desktop in the
-debugger, the extension and the Desktop ([guide](../AtariST.md)), as phase 3's Mega ST, with hard disks, and phase 5's
-STE do. The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
+debugger, the extension and the Desktop ([guide](../AtariST.md)), as phase 3's Mega ST, with hard disks, phase 5's STE
+and phase 6's Mega STE and STacy do. The ST Book waits for a dump of its ROM. The proposed decisions below go ahead as
+written unless Jeremy changes them; each phase ends in a review.
 
 The Atari 520ST (1985) is an 8 MHz 68000 with 512 KB of memory, a 192 KB ROM holding TOS (the GEM desktop on a GEMDOS,
 BIOS and XBIOS), a bitmap of 320 × 200 in 16 colors, 640 × 200 in 4 or 640 × 400 in black and white read from main
@@ -149,12 +150,12 @@ From the documents above, cited by number.
 | Keyboard | A 1 MHz HD6301V1 with its own 4 KB ROM scans the keys, mouse and joysticks, keeps a clock, and talks to a 6850 at 7,812.5 baud; programs can load code into it [1 §5.1] [3]. |
 | MIDI | A second 6850 at 31,250 baud. Both 6850s are at `$FFFC00`-`$FFFC06`, clocked at 500 kHz, and share one 68901 input [1]. |
 | Blitter | At `$FF8A00`-`$FF8A3D`: 16 words of halftone pattern, source and destination increments and addresses, three end masks, counts, 16 logic operations, skew. It and the processor take the bus in turns of 64 bus cycles, or in HOG mode it keeps the bus until it is done [23]. |
-| Clock | An RP5C15 at `$FFFC21`-`$FFFC3F` with a battery, on the Mega ST, Mega STE and ST Book [20] [31] [34] [35]. |
+| Clock | An RP5C15 at `$FFFC21`-`$FFFC3F` with a battery, on the Mega ST, STacy, Mega STE and ST Book [20] [31] [33] [34] [35]. |
 | STE video | The palette's fourth bit is above the other three, so ST programs look the same; the running address can be written; the base has a low byte (`$FF820D`); `$FF820F` adds words to each line and `$FF8265` delays the start by pixels [22]. |
 | STE sound | 8-bit samples, mono or stereo, read by DMA during horizontal blanking at about 6.25, 12.5, 25 or 50 kHz, from addresses double-buffered at `$FF8900`-`$FF8921`, through filters and an LMC1992 volume and tone chip on a Microwire port at `$FF8922/24` [22] [30]. |
 | STE controllers | Two more ports for joysticks, paddles and a light gun at `$FF9200`-`$FF9223` [22]. |
 | Mega STE | A cache of two 8K × 8 memories, with its tags in two more and its logic in PALs [31]; a 68881 socket; an 85C30 SCC at `$FF8C81`-`$FF8C87`; a system control unit at `$FF8E01`-`$FF8E0F`; the VME slot at `$A00000`-`$DEFFFF` (24-bit addresses) and `$DF0000`-`$DFFFFF` (16-bit) [25] [35]. |
-| Portables | The STacy's `$FF827E` turns its LCD and backlight off [35]. The ST Book has monochrome only, held by an LCD controller with its own memory so that video can stop to save power; an IDE disk at `$F00000`; and power control at `$FF827E` [34]. |
+| Portables | The STacy is an ST with the clock and no blitter [33], and its `$FF827E` turns its LCD and backlight off [35]. The ST Book has monochrome only, held by an LCD controller with its own memory so that video can stop to save power; an IDE disk at `$F00000`; and power control at `$FF827E` [34]. |
 
 ### The ROM sets
 
@@ -170,7 +171,7 @@ and [30]'s parts list the STE's 1.62; the other pairings are MAME's.
 | TOS 1.02 | 192 KB | ST, Mega ST | `d3c32283` |
 | TOS 1.04 | 192 KB | ST, Mega ST, STacy | `90f4fbff` |
 | TOS 1.06, 1.62 | 256 KB | STE | `a2e25337`, `1c1a4eba` |
-| TOS 2.02, 2.05, 2.06 | 256 KB | Mega STE; 2.06 also on the ST Book, and on the STE in MAME | 2.05: `befac3ab` and `ea2a136d` (two chips); 2.06: `3f2f840f`; 2.02: not in MAME |
+| TOS 2.02, 2.05, 2.06 | 256 KB | Mega STE; 2.06 also on the STE in MAME, and in a version of its own, not found, on the ST Book | 2.05: `befac3ab` and `ea2a136d` (two chips); 2.06: `3f2f840f`; 2.02: not in MAME |
 | Keyboard (`keyboard.u1`) | 4 KB | all but the ST Book, whose keyboard is phase 0's question | `0296915d` |
 
 ## Proposed decisions
@@ -237,7 +238,7 @@ What is missing in shared code, beyond the chips:
   core has what the machine needs: `BusHeldUntil` for the blitter's and the DMA chip's turns, `DevicesReset` for the
   `RESET` instruction, and `SetInterruptLevel` for an interrupt from a given clock, which decides a raster effect's
   position.
-- **FAT volumes.**
+- **FAT volumes,** which phase 7 has.
 
 ## Evidence
 
@@ -284,11 +285,9 @@ run.
 - When the memory controller loads and steps the video address, and what `$FF8209` reads in the middle of a line.
 - How the memory controller maps a bank set to a size it isn't, for the sizing test.
 - How the blitter and the DMA chip take the bus, and how long the exchange lasts.
-- The Mega STE's cache: its line, what it holds, and when it is flushed, from sheet 1 of its schematic [31] and the
-  PALs' equations if they can be found.
 - The LMC1992's commands beyond what the STE's addendum gives [22].
-- The STacy's differences from a Mega ST, and the ST Book's keyboard and pointing device, from their schematics [33]
-  [36]; whether the ST Book has sampled sound, which its specification leaves to a configuration switch [34].
+- The ST Book's keyboard and pointing device, from its schematic [36], and whether it has sampled sound, which its
+  specification leaves to a configuration switch [34].
 - What the packaged Hatari and MAME each run to the desktop.
 
 A question the documents and the hardware's own programs can't answer is taken to Jeremy before an emulator's answer is
@@ -317,7 +316,7 @@ used.
   output goes to files and whose input the host sends: done (`StPorts`).
 - `StDebugTarget`, as the Lisa's and Macintosh's, which the clients launch the machine through: done for the 68000's
   registers, memory and breakpoints, the screen, the keys, mouse and joysticks, the disks and the ports, as `machine`
-  `atarist`. Left: the cartridge slot, and game controllers for the joysticks.
+  `atarist`. Left: game controllers for the joysticks.
 - The extension's and the Desktop's catalogs, with keys held by their place, the mouse and the keypad's joystick, and a
   project's machine: done.
 - With no disk in drive A, TOS tries it for most of a minute before the desktop: 58 seconds, and 59 in MAME 0.289.
@@ -335,10 +334,10 @@ used.
 
 ### 4. The rest of the debugger
 
-- The keyboard's 6301 as a thread of `StDebugTarget`.
+- The keyboard's 6301 as a thread of `StDebugTarget`: done.
 - `StTraps` and `SystemVariables.asm`: done, for breakpoints, log messages, the call stack and expressions. The guide's
-  address for `_drvbits` is a misprint. Left: a `TRAP`'s call in the disassembly, from the instruction that pushed its
-  number.
+  address for `_drvbits` is a misprint. The disassembly names a `TRAP`'s call when the instruction before it pushed its
+  number. Left: GEM's calls there, whose numbers are in memory.
 - Programs (`.PRG`, `.APP`, `.TOS`, `.TTP`) loaded with their symbols: done, as TOS 1.04 starts them (`executable`).
   GenST 2.08, run in the machine, settled how the symbols' values count and how its long names are kept.
 
@@ -358,13 +357,42 @@ used.
 ### 6. The Mega STE and the portables
 
 - The Mega STE's 16 MHz mode and cache, the SCC's ports, the control unit, the high-density drive, and the VME slot and
-  the 68881 socket as empty; TOS 2.05 and 2.06.
-- The STacy's LCD and trackball; the ST Book's LCD, power control and IDE disk.
+  the 68881 socket as empty: done. TOS 2.05 and 2.06 reach the same desktop, read disks of both densities, start
+  Atari's hard disk driver and start programs with their symbols. TOS always waits 80 seconds for a hard disk unless a
+  key is pressed; its code has no test for one that answers.
+- Readings without a document there: the cache takes memory and the ROM, and is emptied when another master has the
+  bus, since the PALs' equations aren't known and TOS never empties it; its register's other bits read as 1s; a
+  drive sees a disk's density by its tracks' length; and the switches read as a machine with a high-density drive.
+- Left: LocalTalk and synchronous modes on the SCC's ports.
+- The STacy: done, with its LCD, the clock and TOS 1.04, which draws the screen it draws on an ST's monochrome monitor.
+  Its trackball is wired as the mouse. Left: what bits 3 to 7 of `$FF827E` reach, which its schematic doesn't show.
+- The ST Book: not started, for want of its ROM. The Mega STE's TOS 2.06 has the IDE disk's driver, but takes input 7 of
+  the 68901 for the monochrome monitor's line, where the ST Book has its power alarms [34] [36], so it would set up
+  the wrong screen. MAME has no set for the machine, and archive.org's collections have no dump. What its documents
+  settle for the design:
+  - `$FF827E` is written: bit 0 turns the LCD controller off, 2 the machine's power, 3 the LCD's bias and 5 the RS-232
+    drivers' supply; 4 turns a refresh controller on, 7 is the disk motor's power, and 1, the controller's SHFT output,
+    isn't used. That is section 8 of the specification, whose section 10 has 1
+    turn the Shifter off, 4 the RS-232 supply, and 5 unused.
+  - `$FF9200` reads the switches in its high byte (13 self test, 14 low-speed floppy, 15 DMA sound) and in its low byte
+    signals that are 0 when active: 0 the power switch, 1 the lid closed, 2 the clock's alarm, 3 the supply dead, 4 the
+    supply low, 5 the modem's wake-up, 7 the expansion bus's. `$FF9210` reads the power's level and `$FF9214` its
+    reference.
+  - The IDE disk is at `$F00000`-`$F0FFFF`, on the low byte's strobe, with A2 to A4 its register and A5 its second set,
+    its data not swapped. Its interrupt joins the floppy controller's. The sound chip's port A resets it with bit 6,
+    and sets the floppy's density with bit 7.
+  - Interrupt level 7 is the supply dead, and level 3 the expansion bus.
 
 ### 7. Media and ROM sources
 
-- FAT12 and FAT16 volumes, Atari's partitions, blank floppies and hard disks, and `.STX` if decision 8 allows it.
-- The keyboard's ROM and the boot ROM as SDK sources. Then ask about TOS.
+- **Done:** the files of FAT12 and FAT16 volumes, on floppies and in Atari's partitions, list, copy and change
+  (`Retrocore.Media/Fat`), and `.ST` and `.MSA` convert to each other. TOS reads the second of a volume's two allocation
+  tables, and writes it seconds before the first, so that one is read here too.
+  `retrocore media new` makes formatted floppies, and hard disks with partitions that Atari's driver uses.
+- `.STX`, if decision 8 allows it.
+- **Done:** the keyboard's ROM as an SDK source
+  ([log](../conversions/IntelligentKeyboard.md)).
+- The boot ROM as an SDK source. Then ask about TOS.
 
 ### 8. Later
 

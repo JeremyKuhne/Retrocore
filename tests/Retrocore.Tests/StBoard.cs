@@ -44,6 +44,19 @@ internal static class StBoard
     }
 
     /// <summary>
+    ///  Makes a STacy's board, with the same ROMs, and sets up its 1 MB of memory.
+    /// </summary>
+    /// <param name="monitor">The monitor: its panel's, or one on its port.</param>
+    /// <returns>The board.</returns>
+    public static StBus CreateStacy(StMonitor monitor = StMonitor.Monochrome)
+    {
+        // Two banks of 512 KB.
+        StBus bus = new(StModel.Stacy, Rom(), new byte[StKeyboard.RomSize], monitor);
+        bus.WriteByte(0xFF_8001, 0x5);
+        return bus;
+    }
+
+    /// <summary>
     ///  Makes an STE's board, with the same keyboard's ROM and one of its own size, and sets up its memory.
     /// </summary>
     /// <param name="monitor">The monitor.</param>
@@ -53,6 +66,17 @@ internal static class StBoard
         // Two banks of 512 KB.
         StBus bus = new(StModel.Ste, Rom(StModel.SteRomSize), new byte[StKeyboard.RomSize], monitor);
         bus.WriteByte(0xFF_8001, 0x5);
+        return bus;
+    }
+
+    /// <summary>
+    ///  Makes a Mega STE's board, as <see cref="CreateSte"/> does, with 2 MB.
+    /// </summary>
+    /// <returns>The board.</returns>
+    public static StBus CreateMegaSte()
+    {
+        StBus bus = new(StModel.MegaSte, Rom(StModel.SteRomSize), new byte[StKeyboard.RomSize]);
+        bus.WriteByte(0xFF_8001, 0xA);
         return bus;
     }
 

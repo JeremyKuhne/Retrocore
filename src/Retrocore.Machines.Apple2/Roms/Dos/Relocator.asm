@@ -78,7 +78,7 @@
     ;; The relocator's copy of the byte under test while it looks for the top of RAM.
     ;;
     ;; It exclusive-ors the first byte of each page with each value from 0 to 255 in turn and does the same to
-    ;; this copy; the page is RAM only if the two always agree. Apple's listing calls it LOC1, a name the Monitor
+    ;; this copy; the page is RAM only if the two always agree. Apple's listing calls it `LOC1`, a name the Monitor
     ;; gives another byte.
     TestCopy = LowResBase
 

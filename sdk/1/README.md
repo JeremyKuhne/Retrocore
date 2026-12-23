@@ -60,7 +60,7 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | `machines/c64/machine.inc` | `c64` | the screen and colour RAM and the screen's size, the VIC-II's, the SID's and CIA 1's keyboard registers, and the kernal's character in, character out, STOP key test, get, screen size and cursor place, written here |
 | `machines/vic20/machine.inc` | `vic20` | the screen and colour RAM, at `$1E00` and `$9600` or, with RAM in block 1 (`RC_RAM_KB` over 8), `$1000` and `$9400`, the screen's page and size, the VIC's first, volume and colour registers and VIA 2's keyboard ports, and the kernal's character in, character out, STOP key test, get, screen size and cursor place, written here |
 | `machines/bbc/machine.inc` | `bbca`, `bbcb` | `MosEquates.asm` and `MosEntries.asm` |
-| `machines/ti99/machine.inc` | `ti99-4a` | the scratchpad, with the bytes the keyboard scan uses and the console's workspace, the sound, VDP, speech and GROM ports, the screen's size, and the console ROM's keyboard scan, written here |
+| `machines/ti99/machine.inc` | `ti99-4a`, `ti99-4qi` | the scratchpad, with the bytes the keyboard scan uses and the console's workspace, the sound, VDP, speech and GROM ports, the screen's size, and the console ROM's keyboard scan, written here |
 | `machines/coco/machine.inc` | every Color Computer | the text screen and its size, and Color BASIC's documented calls: the table of vectors at `$A000` (POLCAT, CHROUT, CSRDON, BLKIN, BLKOUT, JOYIN, WRTLDR) |
 | `machines/trs80/machine.inc` | the TRS-80s whose ROM is Level II: the Model I with Level II, the Model III and the Model 4 (not the 4P, whose boot ROM loads it from a disk), but not in `cpm`, whose Model 4 system pages the ROM out | the keyboard's matrix, the video RAM and the screen's size, and Level II's documented calls: the keyboard scan, display, printer, line input, key wait and delay |
 
@@ -98,10 +98,11 @@ the 32K memory expansion. Elsewhere `<rc.inc>` stops the build with an error tha
 [`sample/portable`](../../sample/portable) builds one program for each 6502 target,
 [`sample/portable-z80`](../../sample/portable-z80) one for each Z80 target and
 [`sample/portable-6809`](../../sample/portable-6809) one for each 6809 target, and
-[`sample/portable-tms9900`](../../sample/portable-tms9900) one for the TI-99/4A, and each plays its transcripts on them.
-Where the environment starts the program at its first byte, as `cpm` and `sos` do, the program puts a jump to its entry
-in STARTUP (`portable-z80`'s `src/platform/cpm/start.s`, `portable`'s `src/platform/sos/start.s`), which comes before
-the routines in CODE. Each sample's `long.transcript` types a name longer than its buffer.
+[`sample/portable-tms9900`](../../sample/portable-tms9900) one for the TI-99/4A and 99/4QI, and each plays its
+transcripts on them. Where the environment starts the program at its first byte, as `cpm` and `sos` do, the program
+puts a jump to its entry in STARTUP (`portable-z80`'s `src/platform/cpm/start.s`, `portable`'s
+`src/platform/sos/start.s`), which comes before the routines in CODE. Each sample's `long.transcript` types a name
+longer than its buffer.
 
 | Machine | What differs |
 | --- | --- |
@@ -130,7 +131,7 @@ Every target's build defines these, as the build, the `project` launch and the l
 | `RC_MACHINE_<family>` | 1 for the machine's family | `RC_MACHINE_APPLE2`, `RC_MACHINE_PET`, `RC_MACHINE_BBC` |
 | `RC_MODEL_<machine>` | 1 for the machine, by its catalog id | `RC_MODEL_APPLE2_IIE_ENHANCED`, `RC_MODEL_PET4032` |
 | `RC_ENV_<environment>` | 1 for the environment | `RC_ENV_BARE` |
-| `RC_RAM_KB` | the RAM: the target's `ramKilobytes`, or the launch's default; on the VIC-20 by its `ramExpansion`; on the TI-99/4A 1, its 256 bytes rounded up, or 32 with `memoryExpansion` | `RC_RAM_KB = 32` |
+| `RC_RAM_KB` | the RAM: the target's `ramKilobytes`, or the launch's default; on the VIC-20 by its `ramExpansion`; on the TI-99/4A 1, its 256 bytes rounded up, or 32 with `pcodeCard` or a `memoryExpansion` other than false, what the processor reaches at once of a card with more | `RC_RAM_KB = 32` |
 | `RC_SCREEN_COLUMNS`, `RC_SCREEN_ROWS` | the text screen the ROM starts in; the Lisa has none, so by convention it is 90 columns of 8 dots by 30 rows of 12 of its 720 by 364 bitmap's lines, the Macintosh's is 64 by 28 of its 512 by 342, and the Atari ST's is the 40 by 25 of TOS's low resolution, its color monitor's | 40 and 24 on the Apple II |
 | `RC_TARGET` | the target's name, a textual definition of a quoted string | `.byte RC_TARGET` |
 
@@ -220,8 +221,8 @@ Apple IIgs's from Apple's *Firmware Reference* and the emulator, and the TI-99/4
 | `apple1-4k` to `-32k` | `$0300` | `$0280` to the top of RAM | all but the Woz Monitor's `$24-$2B` |
 | `apple2gs` | `$2000` | bank `$00`'s `$0300-$03CF`, `$0800-$BFFF` | `$06-$09`, `$FA-$FD` |
 | `apple3` | `$2000` | `$0200-$03FF`, `$0C00-$BFFF` | `$00-$BF` |
-| `ti99-4a` | `$8300` | `$8300-$836F`, `$8380-$83BF` of the scratchpad | none |
-| `ti99-4a-32k` | `$A000` | the same, and `$2000-$3FFF` and `$A000-$FFFB` | none |
+| `ti99` | `$8300` | `$8300-$836F`, `$8380-$83BF` of the scratchpad | none |
+| `ti99-32k` | `$A000` | the same, and `$2000-$3FFF` and `$A000-$FFFB` | none |
 | `pet-4k` to `-32k` | `$0800` | `$0400` to the top of RAM | `$00-$8C`, BASIC's, while it isn't running |
 | `bbc-32k` (model B), `bbc-16k` (model A) | `$2000` | from PAGE (`$1900` with the DFS, `$0E00`) to MODE 7's screen | `$70-$8F` |
 
@@ -289,6 +290,8 @@ BDOS's jumps at `$0000` and `$0005` give them on that disk. A program loads at `
 Model 4's under Montezuma Micro's CP/M 2.2: free RAM from `$0100` to `$D3FF`, the CCP from `$D400`, the BDOS from
 `$DC00` and the BIOS from `$EA00`. The `altair-64k` map is the Altair's with 64K under CP/M 2.2b (56K): free RAM from
 `$0100` to `$B0FF`, the CCP from `$B100`, the BDOS from `$B900`, and the BIOS from `$C700` up to DBL's PROM at `$FF00`.
+The `imsai-64k` map is the IMSAI's with 64K under CP/M 2.2 (54K): free RAM from `$0100` to `$BBFF`, the CCP from
+`$BC00`, the BDOS from `$C400`, and the BIOS from `$D200`.
 The `apple2` map is the SoftCard's under Microsoft's CP/M 2.20B (44K), in the Z80's addresses: free RAM from `$0100` to
 `$93FF`, the CCP from `$9400`, the BDOS from `$9C00`, and the BIOS from `$AA00`, with the card's map of the Apple's
 language card, I/O page and low memory above it, the same on the II Plus and both IIe models. Each was read from the
@@ -341,7 +344,7 @@ the build, naming what is missing and where it was looked for; `--allow-missing-
 | `colorbasic` | the binary | `<name>.cas`, a 1500 baud cassette of one machine-language file: a name block (the project's name in capitals, its letters and digits from a letter, cut to 8, type 2, the address EXEC starts and the load address), then the bytes from `load` in blocks of 255; with `basic` sources, the `entry` first, then the program, then the others, each crunched as `CSAVE` writes it (type 0) under its file's name up to the first dot, its letters and digits from a letter in capitals, cut to 8 (`basic` sources need a BASIC `entry`, names that differ from each other's and the program's, the tape, and a program loading at least 256 bytes, for BASIC's variables, above the end of the BASIC programs, from `$1E01`) | puts the tape in the cassette recorder and boots with no disk controller; at BASIC's `OK` it types `CLOADM"<NAME>"`, and once the program is in and `OK` is back, `EXEC`, which starts it at its entry; when the project's `entry` is a `basic` source, types `CLOAD"<NAME>"` instead, and once it is in, `RUN`, and stops; the BASIC program loads the routines with `CLOADM` and calls them with `EXEC`, which starts at the file's entry, the program's first byte |
 | `diskbasic` | the binary | `<name>.dsk`, a JVC image of a 35-track RS-DOS disk with the program as `<NAME>.BIN`, its name cut to 8, in Disk BASIC's binary format (its bytes from `load` as one block, then the entry as EXEC's address), the project's and target's `basic` sources as `<NAME>.BAS`, crunched as `SAVE` writes them (type 0), each named as under `colorbasic` (`basic` sources need a BASIC `entry`, names that differ, the disk, and a program loading at least 256 bytes above the end of the BASIC programs, from `$2601`), and the target's `files` | fits the disk controller with Disk BASIC, from the SDK's sources or the launch's ROM folder's dumps, and puts the disk in drive 0; at `OK` it types `LOADM"<NAME>"`, and once the program is in, `EXEC`, which starts it at its entry; when the project's `entry` is a `basic` source, types `RUN"<NAME>"` instead, which loads and runs it, and stops; the BASIC program loads the routines with `LOADM` and calls them with `EXEC`, which starts at the file's entry, the program's first byte |
 | `trsdos` | `<name>.cmd`, the program as a `/CMD` load module: its bytes at their addresses from the map's load address, and its entry, where the DOS starts it | `<name>.dmk`, the machine's DOS disk, found by its hash (below), with the program added as `<NAME>/CMD`, its name cut to 8 and not a DOS library command's (`DIR`, `COPY`, `LIST` and the rest), and the target's `files`; without the disk the build fails saying what it needs, or with `--allow-missing-media` writes the `.cmd` alone. The Model III, 4 and 4P build; the Model I is refused until the SDK lists a DOS disk for it | fits the disk controller, puts the disk in drive 0, gives the DOS the date and time, and at its prompt types the program's name |
-| `cpm` | `<name>.com`, the program's bytes from `$0100`, where the CCP loads and starts a command at its first byte, which is its entry or a `JP` to it | the machine's CP/M system disk, found by its hash (below), with the program added as `<NAME>.COM`, its name cut to 8 and not a CCP command's (`DIR`, `ERA`, `REN`, `SAVE`, `TYPE`, `USER`), and the target's `files`: the Kaypro II's as `<name>.img`, in its 4K free; the Model 4's as `<name>.dmk`, in its 10K free; the Altair's as `<name>.dsk`; the SoftCard's, on the Apple II Plus and IIe, as `<name>.dsk` in DOS order. Without the disk the build fails saying what it needs, or with `--allow-missing-media` writes the `.COM` alone. The Model 4P and the Apple II without its Plus do not build yet | puts the disk in drive A, and once CP/M shows `A>`, types the program's name |
+| `cpm` | `<name>.com`, the program's bytes from `$0100`, where the CCP loads and starts a command at its first byte, which is its entry or a `JP` to it | the machine's CP/M system disk, found by its hash (below), with the program added as `<NAME>.COM`, its name cut to 8 and not a CCP command's (`DIR`, `ERA`, `REN`, `SAVE`, `TYPE`, `USER`), and the target's `files`: the Kaypro II's as `<name>.img`, in its 4K free; the Model 4's as `<name>.dmk`, in its 10K free; the Altair's and the IMSAI's as `<name>.dsk`; the SoftCard's, on the Apple II Plus and IIe, as `<name>.dsk` in DOS order. Without the disk the build fails saying what it needs, or with `--allow-missing-media` writes the `.COM` alone. The Model 4P and the Apple II without its Plus do not build yet | puts the disk in drive A, and once CP/M shows `A>`, types the program's name |
 | `dfs` | `<name>.uef`, a UEF tape of the same files, for `*TAPE` and `*RUN` | `<name>.ssd`, a DFS disk (80 tracks, one side) titled for the project, with the program as `$.<NAME>` (the project's name in capitals, the characters a DFS name takes but `.` and `|`, cut to 7), the target's `files`, and `$.!BOOT`, `*RUN <NAME>`, with the boot option set to `*EXEC` it; the project's and target's `basic` sources as `$.<NAME>`, each tokenized as `SAVE` writes BBC BASIC, loading at PAGE, `&1900`, and running at `&8023`, named for its file up to the first dot in capitals, the characters a DFS name takes but `|`, cut to 7, and then `!BOOT` is `CHAIN "<NAME>"` for the `entry` (`basic` sources need a BASIC `entry`, names no other file there has, the image, and a program loading at least 256 bytes, for BASIC's variables, above the end of the BASIC programs) | boots the disk from drive 0, holding SHIFT from power-on as SHIFT-BREAK does, and `!BOOT` runs the program, or with a BASIC `entry` CHAINs it, and the launch stops at power-on, as under `dos33` |
 
 A launch that boots an image builds it as `retrocore build` does, puts it in its drive after a saved machine's media
@@ -363,8 +366,8 @@ with no disk controller, so the ROM starts in BASIC rather than waiting for a di
 2, `extendedBasic` none. A `diskbasic` target cannot give `disks`, `diskController`, `cassette`,
 `cartridge` or `multiPak`: its launch fits the controller in the cartridge port and puts its own disk in drive 0, and
 Disk BASIC loads the program from the disk; nor, on a CoCo 1 or 2, `extendedBasic` none. A `cpm` target cannot give
-`disks` or `command`, as its launch puts its own disk in drive A and types the program's name, nor on the Model 4 and
-the Altair `diskController`, which the launch fits, nor on the Altair `proms`, as it boots through
+`disks` or `command`, as its launch puts its own disk in drive A and types the program's name, nor on the Model 4, the
+Altair and the IMSAI `diskController`, which the launch fits, nor on the Altair `proms`, as it boots through
 DBL, or `console`, as CP/M 2.2b's console is the 2SIO, nor on the Apple II `softCard` or the Disk II's options, as the
 launch fits the card in slot 4 and the Disk II in slot 6, nor the Mockingboard, or a mouse, 3.5-inch controller or
 ProFile in slot 4, nor on the II Plus a `slot0` other than `languageCard`. On
@@ -426,7 +429,9 @@ the target's `bootImage`, `RETROCORE_KAYPRO` and `RETROCORE_CACHE`, and adds the
 build and the launch fail naming the disk, its hash and where they looked; `--allow-missing-media` writes the `.COM`
 alone. The Model 4's CP/M 2.2 disk, Montezuma Micro's, is `cpm22.dsk` from the Internet Archive's item `cpm22_202207`,
 which the Model 4's CP/M tests read from `model4-cpm` in the cache; the Altair's is CP/M 2.2b's `cpm22b23-56k.dsk` from
-deramp.com, which the Altair's disk tests read as `cpm22b-56k.dsk` from `altair-disk`. The SoftCard's is Microsoft's
+deramp.com, which the Altair's disk tests read as `cpm22b-56k.dsk` from `altair-disk`. The IMSAI's is
+z80pack's `cpm22.dsk` from its `imsaisim/disks/library`, which the IMSAI's tests read from `RETROCORE_IMSAI_DISKS` or
+`imsai-disks` in the cache, and which is looked for in both. The SoftCard's is Microsoft's
 CP/M 2.20B, `CPM2.2(56k).dsk` from the Asimov archive's `images/cpm/os`, which the SoftCard's tests read from
 `softcard-disks`. Each is the user's own and is found the same way.
 

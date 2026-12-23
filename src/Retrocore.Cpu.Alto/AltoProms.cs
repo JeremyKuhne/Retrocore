@@ -5,7 +5,7 @@
 namespace Retrocore.Cpu.Alto;
 
 /// <summary>
-///  How the Alto II's microcode and constant PROMs hold their words, to read a set of PROM images into the words the
+///  How the Alto's microcode and constant PROMs hold their words, to read a set of PROM images into the words the
 ///  engine takes and to write them back.
 /// </summary>
 /// <remarks>
@@ -36,6 +36,14 @@ namespace Retrocore.Cpu.Alto;
 ///   BS's high and middle bits, A3 to A6 are RSELECT's four high bits from the low end, and A7 is BS's low bit. Those
 ///   are read from the dumps, which this reading makes agree with the constants listed with the 1997 dump and with
 ///   ContrAlto 2's.
+///  </para>
+///  <para>
+///   <b>The Alto I</b> has the same words in smaller chips. Its microcode is 32 256 x 4 PROMs (control sheets 3 and 4
+///   of the plans repository's <c>AltoI_Schematics.pdf</c>), four for each group of four bits, which the sheets label
+///   with their octal addresses, 0-377 to 1400-1777; the dumps' files are named for the quarter and then the group, so
+///   <c>00_23</c> to <c>07_23</c> are the first 400B words. Each chip's low eight address lines are complemented and
+///   its data is in the Alto II's form. Its constant ROM is on the memory interface (sheet 3), with the Alto II's
+///   address and bit order but not complemented, and the dump holds the Alto II's constants.
 ///  </para>
 /// </remarks>
 public static class AltoProms
@@ -81,6 +89,18 @@ public static class AltoProms
     ///  Gets the file names of the constant ROM's four PROMs in the Alto II XM dump, in bit order: bits 0-3 first.
     /// </summary>
     public static IReadOnlyList<string> ConstantFiles { get; } = ["C0.3.BIN", "C1.3.BIN", "C2.3.BIN", "C3.3.BIN"];
+
+    /// <summary>
+    ///  Gets the file names of the constant ROM's four PROMs in the Alto I dump, in bit order: bits 0-3 first.
+    /// </summary>
+    public static IReadOnlyList<string> AltoIConstantFiles { get; } =
+        ["C0_23.BIN", "C1_23.BIN", "C2_23.BIN", "C3_23.BIN"];
+
+    /// <summary>
+    ///  Gets the file names of ROM0's 32 PROMs in the Alto I dump: words 0-377B first, in bit order.
+    /// </summary>
+    public static IReadOnlyList<string> AltoIRom0Files { get; } =
+        [.. Enumerable.Range(0, 32).Select(chip => $"{chip >> 3}{chip & 7}_23.BIN")];
 
     /// <summary>
     ///  Reads a microcode bank from its eight PROM images.
@@ -212,6 +232,43 @@ public static class AltoProms
     /// <param name="directory">The folder.</param>
     /// <returns>The constants, by RSELECT and BS.</returns>
     public static ushort[] ReadConstants(string directory) => ConstantsFromProms(Read(directory, ConstantFiles));
+
+    /// <summary>
+    ///  Reads ROM0 from the Alto I dump's files (<see cref="AltoIRom0Files"/>) in a folder.
+    /// </summary>
+    /// <param name="directory">The folder.</param>
+    /// <returns>ROM0's microinstructions in logical form.</returns>
+    public static uint[] ReadAltoIRom0(string directory)
+    {
+        byte[][] quarters = Read(directory, AltoIRom0Files);
+        Check(quarters, count: 32, MicrocodeWords / 4);
+
+        // The Alto II's chips have the two address bits that pick the quarter complemented too.
+        byte[][] chips = new byte[8][];
+        for (int group = 0; group < chips.Length; group++)
+        {
+            chips[group] =
+                [.. quarters[24 + group], .. quarters[16 + group], .. quarters[8 + group], .. quarters[group]];
+        }
+
+        return MicrocodeFromProms(chips);
+    }
+
+    /// <summary>
+    ///  Reads the constant ROM from the Alto I dump's files (<see cref="AltoIConstantFiles"/>) in a folder.
+    /// </summary>
+    /// <param name="directory">The folder.</param>
+    /// <returns>The constants, by RSELECT and BS.</returns>
+    public static ushort[] ReadAltoIConstants(string directory)
+    {
+        ushort[] constants = ConstantsFromProms(Read(directory, AltoIConstantFiles));
+        for (int i = 0; i < constants.Length; i++)
+        {
+            constants[i] = (ushort)~constants[i];
+        }
+
+        return constants;
+    }
 
     // The chip address of a constant: A0 RSELECT[4], A1 BS[0], A2 BS[1], A3-A6 RSELECT[3] to RSELECT[0], A7 BS[2],
     // numbering each field's bits from its most significant.

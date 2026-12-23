@@ -138,6 +138,19 @@ public class Apple2gsSlotFirmwareTests
     /// <returns>A, which has a call's error, and the carry.</returns>
     internal static (byte Error, bool Carry) Run(Apple2gsMachine machine, ReadOnlySpan<byte> program)
     {
+        TryRun(machine, program, instructions: 20_000_000).Should().BeTrue();
+        return ((byte)machine.Processor.Registers.Accumulator, (machine.Processor.Registers.Status & 1) != 0);
+    }
+
+    /// <summary>
+    ///  Runs a program as <see cref="Run"/> does, which may not come to its end.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="program">The program.</param>
+    /// <param name="instructions">The most instructions to run.</param>
+    /// <returns>Whether the program came to its end.</returns>
+    internal static bool TryRun(Apple2gsMachine machine, ReadOnlySpan<byte> program, int instructions)
+    {
         uint end = Program + (uint)program.Length;
         Poke(machine, Program, [.. program, 0x4C, (byte)end, (byte)(end >> 8)]);
         while (!machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
@@ -153,8 +166,7 @@ public class Apple2gsSlotFirmwareTests
             Status: 0x30,
             Emulation: true);
 
-        for (int i = 0; i < 20_000_000 && machine.Cpu.ProgramCounter != end; i++) { machine.StepInstruction(); }
-        machine.Cpu.ProgramCounter.Should().Be((ushort)end);
-        return ((byte)machine.Processor.Registers.Accumulator, (machine.Processor.Registers.Status & 1) != 0);
+        for (int i = 0; i < instructions && machine.Cpu.ProgramCounter != end; i++) { machine.StepInstruction(); }
+        return machine.Cpu.ProgramCounter == end;
     }
 }

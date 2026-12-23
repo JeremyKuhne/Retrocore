@@ -55,19 +55,19 @@ export async function testMachineMenu(workspace: vscode.WorkspaceFolder): Promis
         "TRS-80 Color Computer (Retrocore)", "TRS-80 Color Computer 2 (Retrocore)", "TRS-80 Color Computer 3 (Retrocore)",
         "CP 400 (Retrocore)", "MX-1600 (Retrocore)", "Color 64 (Retrocore)",
         "CD-6809 (Retrocore)", "Micro-SEP 1600 (Retrocore)", "Micro-SEP Model 3 (Retrocore)",
-        "Dragon 32 (Retrocore)", "Dragon 64 (Retrocore)", "Tano Dragon 64 (Retrocore)", "Dragon 200 (Retrocore)",
+        "Dragon 32 (Retrocore)", "Dragon 64 (Retrocore)", "Tano Dragon 64 (Retrocore)", "Dragon 200 (Retrocore)", "Dragon 200-E (Retrocore)",
         "Commodore PET 2001 (BASIC 2) (Retrocore)", "Commodore PET 2001 (Retrocore)",
         "Commodore PET 4032 (Retrocore)", "Commodore PET 4032 (business keyboard) (Retrocore)", "Commodore VIC-20 (Retrocore)",
         "Commodore 64 (Retrocore)",
         "Commodore 128 (Retrocore)",
         "BBC Micro Model B (Retrocore)", "BBC Micro Model A (Retrocore)", "Atari 800 (Retrocore)", "Atari 400 (Retrocore)",
         "Atari 1200XL (Retrocore)", "Atari 600XL (Retrocore)", "Atari 800XL (Retrocore)", "Atari 65XE (Retrocore)", "Atari 130XE (Retrocore)",
-        "Atari ST (Retrocore)", "Atari Mega ST (Retrocore)", "Atari STE (Retrocore)",
+        "Atari ST (Retrocore)", "Atari Mega ST (Retrocore)", "Atari STacy (Retrocore)", "Atari STE (Retrocore)", "Atari Mega STE (Retrocore)",
         "MITS Altair 8800 (Retrocore)", "IMSAI 8080 (Retrocore)", "OSI Model 400 (6502) (Retrocore)", "OSI Model 400 (6800) (Retrocore)",
         "Kaypro II (Retrocore)", "Kaypro 4 (Retrocore)", "Apple IIgs (ROM 01) (Retrocore)", "Apple IIgs (ROM 03) (Retrocore)",
         "Apple Lisa 2 (Retrocore)", "Macintosh 128K (Retrocore)", "Macintosh 512K (Retrocore)", "Macintosh 512K enhanced (Retrocore)", "Macintosh Plus (Retrocore)", "Macintosh SE (Retrocore)",
         "ColecoVision (Retrocore)", "Coleco Adam (Retrocore)",
-        "Xerox Alto II (Retrocore)", "TI-99/4A (Retrocore)"
+        "Xerox Alto II (Retrocore)", "Xerox Alto I (Retrocore)", "TI-99/4A (Retrocore)", "TI-99/4QI (Retrocore)", "TI-99/4 (Retrocore)"
     ]);
     assert.ok(configurations.every(configuration => configuration.debugHost === undefined), "the packaged host runs them");
 

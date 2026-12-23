@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Ti99;
 
@@ -75,6 +76,8 @@ public class Ti99Rs232CardTests
         card.WriteCru(Bit, value: true);
         card.ReadMemory(0x4000).Should().Be(0xAA);
         card.ReadMemory(0x4FFF).Should().Be(Rom()[0xFFF]);
+        card.KindAt(0x4FFF).Should().Be(MemoryKind.Rom);
+        card.KindAt(0x5000).Should().Be(MemoryKind.Io);
 
         card.WriteMemory(0x5000, 0x3C);
         card.ParallelData.Should().Be(0x3C);

@@ -47,8 +47,13 @@ MOUSE_MODE_INTERRUPTS = %00000110
 ;; The bit of the mouse's mode, and of <MouseStatus>, for the vertical blanking's interrupt.
 MOUSE_VERTICAL_BLANK = %00001000
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsFunctions:MouseCall>
+MouseCall = $7708
+.else
 ;; Inherit: <Apple2gsFunctions:MouseCall>
 MouseCall = $9C51
+.endif
 
 ;; The offset in <MouseCall::Calls> of INITMOUSE's call.
 MOUSE_CALL_INITIALIZE = 0
@@ -64,6 +69,20 @@ MOUSE_CALL_BASIC = 6
 
 ;; The offset in <MouseCall::Calls> of HOMEMOUSE's call.
 MOUSE_CALL_HOME = 8
+.if ROM_VERSION = 3
+
+;; The offset in <MouseCall::Calls> of SETMOUSE's call.
+MOUSE_CALL_SET = 10
+
+;; The Miscellaneous Tools' position of the mouse, X's word and then Y's.
+MouseToolX = $E10190
+
+;; The Miscellaneous Tools' copy of <MouseStatus>.
+MouseToolStatus = $E10196
+
+;; The Miscellaneous Tools' copy of <MouseSlotMode>.
+MouseToolMode = $E10197
+.endif
 
 ;; Inherit: <Apple2gsFunctions:PrintMessage>
 PrintMessage = $C080
@@ -91,14 +110,24 @@ CALL_START = %01000000
 ;; Inherit: <Apple2gsSmartPort:DiskError>
 DiskError = $E10FB1
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsSmartPort:SmartPortTries>
+SmartPortTries = $E10FCB
+.else
 ;; Inherit: <Apple2gsSmartPort:SmartPortTries>
 SmartPortTries = $E10FC7
+.endif
 
 ;; What <SmartPortTries> starts as.
 SMARTPORT_TRIES = 4
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsSmartPort:SmartPortSpeed>
+SmartPortSpeed = $E10FCC
+.else
 ;; Inherit: <Apple2gsSmartPort:SmartPortSpeed>
 SmartPortSpeed = $E10FC8
+.endif
 
 ;; The bit of <SpeedRegister> that makes the machine slow while slot 6's motor is on.
 SPEED_SLOT_6_MOTOR = %00000100
@@ -106,8 +135,14 @@ SPEED_SLOT_6_MOTOR = %00000100
 ;; The bit of <ShadowRegister> that stops the copy of Super Hi-Res.
 SHADOW_NO_SUPER_HI_RES = %00001000
 
+.if ROM_VERSION = 3
+;; The jump to <Apple2gsSmartPort:SmartPortCall>.
+;; See: <Apple2gsSmartPort:CallSmartPort>
+SmartPortCall = $FF5606
+.else
 ;; Inherit: <Apple2gsSmartPort:SmartPortCall>
 SmartPortCall = $FF6AB5
+.endif
 
 ;; The byte at $CnFB of SmartPort's page: it takes extended calls.
 SMARTPORT_EXTENDED = %10000000
@@ -123,11 +158,21 @@ COMMAND_SENDS = %10000000
 
 ; The 5.25-inch disk. The names of the boot's memory are those of the 16-sector Disk II's ROM, Boot16.asm.
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsSmartPort:StartDisk525>
+StartDisk525 = $FF5609
+.else
 ;; Inherit: <Apple2gsSmartPort:StartDisk525>
 StartDisk525 = $FF6549
+.endif
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsSmartPort:ShowNoDisk>
+ShowNoDisk = $FF5671
+.else
 ;; Inherit: <Apple2gsSmartPort:ShowNoDisk>
 ShowNoDisk = $FF65B1
+.endif
 
 ;; The page of slot 6's ROM.
 DISK_SLOT_PAGE = $C6
@@ -189,50 +234,6 @@ ADDRESS_MARK = $96
 
 ;; The third nibble of a data field's prologue.
 DATA_MARK = $AD
-
-; AppleTalk. The start of the machine copies a table of jumps to $E11000: until the network's code is loaded, the first
-; two return at once, and the third goes to <NetworkSlot::NoPascal>.
-
-;; The jump for the page's call at $Cn14.
-NetworkControlVector = $E11000
-
-;; The jump for BASIC's characters.
-NetworkBasicVector = $E11004
-
-;; The jump for Pascal's calls.
-NetworkPascalVector = $E11008
-
-;; The jump for a call to the network with a list of parameters, in native mode with 16-bit registers.
-;; In: X = the list's address, Y = its bank
-NetworkCallVector = $E11014
-
-;; The jump that says one more routine is not to be interrupted by the network's work.
-NetworkEnterVector = $E11018
-
-;; The jump that says such a routine has ended, and does the work that waits.
-NetworkLeaveVector = $E1101C
-
-;; The address less 1 that <NetworkRunVector>'s code gives to go to.
-NetworkContinuation = $E11020
-
-;; A jump that the start of the machine does not make.
-;; Out: overflow = set to go on at <NetworkContinuation>
-NetworkRunVector = $E11022
-
-;; The memory for the list of the call that starts from the network.
-NetworkStartList = $E11100
-
-;; The first two bytes of the list for the call that starts from the network: 0 and the call's number, 6.
-NETWORK_START_CALL = $0600
-
-;; The routine that <NetworkSlot::CallRoutine> goes to, with its bank.
-NetworkRoutine = $84
-
-;; Inherit: <Apple2gsSerial:SerialEntries::Basic>
-SerialBasic = $FF4800
-
-;; Inherit: <Apple2gsSerial:SerialEntries::Pascal>
-SerialPascal = $FF4803
 
 ;; The bits of <StateRegister> for text page two, and for auxiliary memory to read and to write: clear for page one and
 ;; main memory. Page zero's is another.

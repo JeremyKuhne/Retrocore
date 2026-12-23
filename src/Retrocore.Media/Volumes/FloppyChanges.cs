@@ -17,7 +17,8 @@ internal static class FloppyChanges
     /// </summary>
     /// <param name="format">The format, as <see cref="MediaReading.Format"/> gives it.</param>
     /// <returns>Whether it does.</returns>
-    internal static bool Takes(string format) => format is "DMK" or "JV1" or "JV3" or "JVC" or "IMD" or VdkFormat.Name;
+    internal static bool Takes(string format) =>
+        format is "DMK" or "JV1" or "JV3" or "JVC" or "IMD" or VdkFormat.Name or MsaFormat.Name;
 
     /// <summary>
     ///  Changes a disk's sectors, keeping everything else in its image.
@@ -34,6 +35,7 @@ internal static class FloppyChanges
         if (disk.IsWriteProtected) { throw new IOException($"The {format} image is locked, so it is not changed."); }
 
         // These have no way to write a sector in place, so the whole image is made again, and must come out the same.
+        // An MSA is made again too, but its tracks can be packed in other ways than here, so its sectors alone are compared.
         bool whole = format is "JV1" or "JVC" or "IMD" or VdkFormat.Name;
         if (whole && !Encode(disk, image, format).AsSpan().SequenceEqual(image))
         {
@@ -75,6 +77,7 @@ internal static class FloppyChanges
         "JVC" => JvcFormat.Read(image),
         "IMD" => ImdFormat.Read(image),
         VdkFormat.Name => VdkFormat.Read(image),
+        MsaFormat.Name => MsaFormat.Read(image),
         _ => throw new ArgumentException($"Retrocore does not change {format} images.", nameof(format))
     };
 
@@ -85,6 +88,7 @@ internal static class FloppyChanges
             "JV1" => Jv1Format.Encode(disk),
             "JVC" => JvcFormat.Encode(disk, JvcFormat.Header(image)),
             VdkFormat.Name => VdkFormat.Encode(disk, VdkFormat.Header(image)),
+            MsaFormat.Name => MsaFormat.Encode(disk),
             _ => ImdFormat.Encode(disk, ImdFormat.Layout(image))
         };
 

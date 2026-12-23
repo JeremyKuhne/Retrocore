@@ -103,10 +103,13 @@
     StoreError:
     sec
 
-    ;; Stores the result, and puts everything back.
+    ;; Stores the result, and puts everything back. ROM 03 returns it in A too.
     StoreResult:
     ldy #2
     sta [$00],y
+.if ROM_VERSION = 3
+    xba
+.endif
     iny
     lda #0
     sta [$00],y
@@ -117,6 +120,9 @@
     pla
     sta $00
     plb
+.if ROM_VERSION = 3
+    xba
+.endif
     rtl
 .endproc
 

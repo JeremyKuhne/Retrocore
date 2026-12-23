@@ -124,6 +124,44 @@ internal static class MachineCatalog
         new("3K RAM", "3kRam", "ROM0 and 3K of RAM"),
     ], "2kRom");
 
+    // The Alto's Ethernet board and what its cable reaches.
+    private static readonly MachineChoice s_altoEthernet = new("ethernet", "Ethernet",
+    [
+        new("None", "none", "No Ethernet board"),
+        new("This computer", "computer", "Reaches the other Altos running on this computer"),
+        new("Local network", "network", "Reaches the network's Altos set to this, and ContrAlto's"),
+    ], "none");
+
+    // The keys held as the Alto boots, which pick what from.
+    private static readonly MachineChoice s_altoBoot = new("bootKeys", "Boot from",
+    [
+        new("The disk pack", "", "Drive 0's"),
+        new("The network", "BS", "A boot server's first file, as with BS held; wants the Ethernet"),
+        new("The network's Executive", "BS '", "The Executive that starts a boot server's programs, as with BS and ' held; wants the Ethernet"),
+    ], "");
+
+    // The Alto's Trident controller and drives.
+    private static readonly MachineChoice s_altoTridents = new("tridentDrives", "Trident disks",
+    [
+        new("None", 0, "No Trident controller"),
+        new("One drive", 1, "For a T-80 or T-300 pack, 76 or 289 MB"),
+        new("Two drives", 2, "Each for a T-80 or T-300 pack"),
+    ], 0);
+
+    // The Alto's laser printer, with the Orbit that drives it.
+    private static readonly MachineChoice s_altoPrinter = new("doverPrinter", "Printer",
+    [
+        new("None", Value: false, "No Orbit and no printer"),
+        new("Dover", Value: true, "The Orbit and a Dover laser printer, whose pages go into a PDF file"),
+    ], Default: false);
+
+    // The Alto I's digital-to-analog converter and organ keyboard.
+    private static readonly MachineChoice s_altoMusic = new("musicHardware", "Music hardware",
+    [
+        new("None", Value: false, "No sound"),
+        new("Converter and organ keyboard", Value: true, "For the Smalltalk-72 music system, which wants the Ethernet too"),
+    ], Default: false);
+
     // The ColecoVision's video standard, which picks the video chip and OS7, and its sound.
     private static readonly MachineChoice s_colecoVideo = new("video", "Video",
     [
@@ -150,12 +188,23 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_adamSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
-    // The TI-99/4A's expansion box with its 32K memory expansion, its disk controller and its RS232 card, the
-    // Speech Synthesizer, and its sound.
+    // The TI-99/4A's and 99/4QI's video standard, and theirs and the 99/4's expansion box with its 32K memory expansion,
+    // its disk controller, its RS232 card and its P-Code card, the Speech Synthesizer, and sound.
+    private static readonly MachineChoice s_ti99Video = new("video", "Video",
+        [new("NTSC", "ntsc", "The TMS9918A at 60 Hz"), new("PAL", "pal", "The TMS9929A at 50 Hz")], "ntsc");
+
     private static readonly MachineChoice s_ti99Expansion = new("memoryExpansion", "Memory expansion",
     [
         new("None", Value: false, "The console's own 256-byte scratchpad"),
         new("32K memory expansion", Value: true, "The expansion box's card, at >2000->3FFF and >A000->FFFF"),
+        new("32K on the 16-bit bus", "16-bit", "The console modified to hold the 32K itself, without wait states"),
+        new("Super AMS card, 128K", "ams-128k", "128K in 4K pages, which a program maps at >2000->3FFF and >A000->FFFF"),
+        new("Super AMS card, 256K", "ams-256k", "256K in 4K pages"),
+        new("Super AMS card, 512K", "ams-512k", "512K in 4K pages"),
+        new("Super AMS card, 1 MB", "ams-1m", "1 MB in 4K pages"),
+        new("Foundation 128K card", "foundation-128k", "Four 32K banks, switched at CRU >1E00, without its RAM disk"),
+        new("Myarc 128K card", "myarc-128k", "Four 32K banks, switched at CRU >1000, without its RAM disk"),
+        new("Myarc 512K card", "myarc-512k", "Sixteen 32K banks, switched at CRU >1000, without its RAM disk"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99DiskController = new("diskController", "Disk controller",
@@ -165,6 +214,8 @@ internal static class MachineCatalog
             "Disk controller",
             Value: true,
             "The expansion box's card with drives DSK1-DSK3"),
+        new("CorComp disk controller", "corcomp", "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ccdcc or ti99_ccfdc set"),
+        new("Myarc disk controller", "myarc", "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ddcc1 set"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Rs232 = new("rs232Card", "RS232 card",
@@ -174,6 +225,15 @@ internal static class MachineCatalog
             "RS232 card",
             Value: true,
             "The expansion box's card with serial ports RS232/1 and RS232/2"),
+    ], Default: false);
+
+    private static readonly MachineChoice s_ti99Pcode = new("pcodeCard", "P-Code card",
+    [
+        new("None", Value: false, "The console's own title screen and TI BASIC"),
+        new(
+            "P-Code card",
+            Value: true,
+            "The UCSD p-System, with the 32K memory expansion, from MAME's ti99_pcode set"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Speech = new("speech", "Speech Synthesizer",
@@ -342,6 +402,12 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_steRam = new("ramKilobytes", "Memory",
         [new("1 MB", 1024, "The 1040STE"), new("512 KB", 512, "The 520STE"), new("2 MB", 2048), new("4 MB", 4096)], 1024);
 
+    private static readonly MachineChoice s_megaSteTos = new("tos", "TOS",
+        [new("2.06", "2.06", "November 1991"), new("2.05", "2.05", "December 1990")], "2.06");
+
+    private static readonly MachineChoice s_megaSteRam = new("ramKilobytes", "Memory",
+        [new("2 MB", 2048), new("1 MB", 1024), new("4 MB", 4096)], 2048);
+
     private static readonly MachineChoice s_steSound = new("sound", "Sound",
         [new("On", "speaker", "The YM2149 and the sampled sound, in stereo"), new("Off", "off")], "speaker");
 
@@ -350,6 +416,16 @@ internal static class MachineCatalog
         new("Color", "color", "The SC1224: 320x200 in 16 colors and 640x200 in 4"),
         new("Monochrome", "monochrome", "The SM124: 640x400 in black and white"),
     ], "color");
+
+    private static readonly MachineChoice s_stacyTos = new("tos", "TOS",
+        [new("1.04", "1.04", "April 1989")], "1.04");
+
+    private static readonly MachineChoice s_stacyRam = new("ramKilobytes", "Memory",
+        [new("1 MB", 1024), new("2 MB", 2048), new("4 MB", 4096)], 1024);
+
+    private static readonly MachineChoice s_stacyMonitor = new("monitor", "Monitor",
+        [new("Its own panel", "monochrome", "640 by 400"), new("Color, on its port", "color", "320 by 200 and 640 by 200")],
+        "monochrome");
 
     private static readonly MachineChoice s_stSound = new("sound", "Sound",
         [new("On", "speaker", "The YM2149 through the monitor's speaker"), new("Off", "off")], "speaker");
@@ -554,6 +630,9 @@ internal static class MachineCatalog
         new("dragon200", "Dragon 200", "Eurohard's Dragon 64, on PAL",
             Options(("machine", "dragon"), ("model", "dragon200")),
             [s_cocoCpu, s_dragonDisk, s_cocoSound]),
+        new("dragon200e", "Dragon 200-E", "A Dragon 200 with a Spanish keyboard, lowercase and accented letters",
+            Options(("machine", "dragon"), ("model", "dragon200e")),
+            [s_cocoCpu, s_dragonDisk, s_cocoSound]),
         new("pet2001-basic2", "Commodore PET 2001 with BASIC 2", "6502, BASIC 2 (the upgrade ROMs), two Datasettes and 8 KB",
             Options(("machine", "pet"), ("model", "pet2001-basic2")),
             [s_petRam, s_petSnowOff, s_petSound]),
@@ -624,8 +703,12 @@ internal static class MachineCatalog
             Options(("machine", "atarist")), [s_stTos, s_stRam, s_stMonitor, s_stSound]),
         new("megast", "Atari Mega ST", "The ST of 1987 with the blitter, a clock and 2 or 4 MB",
             Options(("machine", "atarist"), ("model", "megast")), [s_megaStTos, s_megaStRam, s_stMonitor, s_stSound]),
+        new("stacy", "Atari STacy", "The portable ST of 1989 with an LCD panel, a trackball, a clock and 1, 2 or 4 MB",
+            Options(("machine", "atarist"), ("model", "stacy")), [s_stacyTos, s_stacyRam, s_stacyMonitor, s_stSound]),
         new("atariste", "Atari STE", "The ST of 1989 with 4096 colors, scrolling, sampled sound in stereo and the blitter",
             Options(("machine", "atarist"), ("model", "ste")), [s_steTos, s_steRam, s_stMonitor, s_steSound]),
+        new("megaste", "Atari Mega STE", "The STE of 1991 at 8 or 16 MHz with a cache, a clock, more serial ports and high-density drives",
+            Options(("machine", "atarist"), ("model", "megaste")), [s_megaSteTos, s_megaSteRam, s_stMonitor, s_steSound]),
         new("altair", "MITS Altair 8800", "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch disks and 64 KB",
             Options(("machine", "altair")),
             [
@@ -719,10 +802,23 @@ internal static class MachineCatalog
             Options(("machine", "adam")), [s_adamExpander, s_adamSound]),
         new("alto", "Xerox Alto II",
             "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and Diablo disk drives",
-            Options(("machine", "alto")), [s_altoDrives, s_altoControlStore]),
+            Options(("machine", "alto")), [s_altoDrives, s_altoTridents, s_altoControlStore, s_altoEthernet, s_altoBoot, s_altoPrinter]),
+        new("alto1", "Xerox Alto I",
+            "The Alto of 1973: microcoded, a 170 ns cycle, 64K words, the Alto II's screen, mouse, keyboard and disk drives",
+            Options(("machine", "alto"), ("model", "alto1")),
+            [s_altoDrives, s_altoTridents, s_altoEthernet, s_altoBoot, s_altoPrinter, s_altoMusic]),
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
-            Options(("machine", "ti99-4a")), [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Speech, s_ti99Sound]),
+            Options(("machine", "ti99-4a")),
+            [s_ti99Video, s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
+        new("ti99-4qi", "TI-99/4QI",
+            "The TI-99/4A of 1983, whose menu leaves out cartridges of ROM alone",
+            Options(("machine", "ti99-4a"), ("model", "99-4qi")),
+            [s_ti99Video, s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
+        new("ti99-4", "TI-99/4",
+            "The first of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator, from MAME's ti99_4 set",
+            Options(("machine", "ti99-4a"), ("model", "99-4")),
+            [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13", "2mg", "hdv"];
@@ -732,6 +828,10 @@ internal static class MachineCatalog
     private static readonly string[] s_petDisks = ["d64", "d67", "g64"];
     private static readonly string[] s_commodoreDisks = ["d64", "g64"];
     private static readonly string[] s_commodoreTapes = ["tap", "wav", "prg", "t64"];
+    private static readonly string[] s_stDisks = ["st", "msa", "dmk", "imd"];
+    private static readonly string[] s_stCartridges = ["bin", "img", "rom"];
+    private static readonly string[] s_stExecutables = ["prg", "app", "tos", "ttp"];
+
     // What the Dragons take.
     private static readonly MachineMedia s_dragonMedia = new(["vdk", "dsk", "jvc", "dmk"], ["cas", "wav"], ["dgn", "rom"], []);
 
@@ -774,6 +874,7 @@ internal static class MachineCatalog
         ["dragon64"] = s_dragonMedia,
         ["tano64"] = s_dragonMedia,
         ["dragon200"] = s_dragonMedia,
+        ["dragon200e"] = s_dragonMedia,
         ["pet2001-basic2"] = new([], s_commodoreTapes, [], [], "cassette1"),
         ["pet2001"] = new([], s_commodoreTapes, [], [], "cassette1"),
         ["pet4032"] = new(s_petDisks, s_commodoreTapes, [], [], "cassette1"),
@@ -790,9 +891,11 @@ internal static class MachineCatalog
         ["atari800xl"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
         ["atari65xe"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
         ["atari130xe"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
-        ["atarist"] = new(["st", "msa", "dmk", "imd"], [], [], ["prg", "app", "tos", "ttp"]),
-        ["megast"] = new(["st", "msa", "dmk", "imd"], [], [], ["prg", "app", "tos", "ttp"]),
-        ["atariste"] = new(["st", "msa", "dmk", "imd"], [], [], ["prg", "app", "tos", "ttp"]),
+        ["atarist"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
+        ["megast"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
+        ["stacy"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
+        ["atariste"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
+        ["megaste"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["altair"] = new(["dsk"], [], [], []),
         ["imsai"] = new(["dsk", "img", "imd", "dmk", "td0"], [], [], []),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
@@ -808,7 +911,10 @@ internal static class MachineCatalog
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
         ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
         ["alto"] = new(["dsk", "dsk44"], [], [], []),
+        ["alto1"] = new(["dsk", "dsk44"], [], [], []),
         ["ti99-4a"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
+        ["ti99-4qi"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
+        ["ti99-4"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
     };
 
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.
@@ -824,8 +930,10 @@ internal static class MachineCatalog
         ["atari800"] = new() { [""] = "atari800" },
         ["osi400"] = new() { [""] = "6502" },
         ["mac512k"] = new() { ["512k"] = "" },
+        ["ti99-4a"] = new() { ["99-4a"] = "" },
         ["atarist"] = new() { ["st"] = "" },
         ["kaypro2"] = new() { ["2"] = "", ["kaypro2"] = "", ["kaypro4"] = "4" },
+        ["alto"] = new() { ["alto2"] = "" },
         ["trs80-model3"] = new()
         {
             [""] = "3",
@@ -925,7 +1033,8 @@ internal static class MachineCatalog
                 "adam" => "Plugs it into the cartridge slot and starts it, as the cartridge reset switch does",
                 "atari800" when machine.HasBuiltInAtariBasic => "Plugs it into the cartridge slot, over the built-in BASIC",
                 "atari800" => "Plugs it into the left slot in place of BASIC",
-                "ti99-4a" => "Plugs it in the cartridge port: a standard, paged or Mini Memory .rpk, or a ROM image of up to 8 KB at >6000",
+                "atarist" => "Plugs it into the cartridge port, where TOS looks for one as it starts",
+                "ti99-4a" => "Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB",
                 _ => "Plugs it into the cartridge slot",
             };
 
@@ -1038,8 +1147,8 @@ internal static class MachineCatalog
     /// <summary>
     ///  Gets why a launch configuration cannot take a setting, if it cannot, as the extension's <c>refusal</c> has it:
     ///  one that starts with disks keeps its drives, an Atari with a cartridge in BASIC's slot keeps BASIC out, a Dragon
-    ///  with a cartridge in its one port takes no disk controller, and a
-    ///  128 that starts with a .d71 or .g71, or has one in a drive now, keeps the 1571 that reads it.
+    ///  with a cartridge in its one port takes no disk controller, a TI-99/4A with the P-Code card keeps its memory
+    ///  expansion, and a 128 that starts with a .d71 or .g71, or has one in a drive now, keeps the 1571 that reads it.
     /// </summary>
     /// <param name="name">The machine's name, for the message.</param>
     /// <param name="configuration">The configuration.</param>
@@ -1072,6 +1181,11 @@ internal static class MachineCatalog
             && Text(configuration["cartridge"]) is not null)
         {
             return $"{name} starts with a cartridge in its one port, so it takes no disk controller.";
+        }
+
+        if (choice.Option == "memoryExpansion" && Equals(value, objB: false) && HasPcodeCard(configuration))
+        {
+            return $"{name} has the P-Code card, so it keeps its memory expansion.";
         }
 
         if (choice.Option == "diskModel" && Equals(value, objB: "1541") && StartsWithDoubleSidedDisk(configuration))
@@ -1201,6 +1315,7 @@ internal static class MachineCatalog
 
     /// <summary>
     ///  Gets a launch configuration with a setting changed, leaving the option out when it is what it would be without it.
+    ///  A TI-99/4A given the P-Code card gets the memory expansion it needs.
     /// </summary>
     /// <param name="configuration">The configuration.</param>
     /// <param name="choice">The setting.</param>
@@ -1216,6 +1331,23 @@ internal static class MachineCatalog
             if (choice.Option == "externalDrive" && disks.Count == 2) { disks.RemoveAt(1); }
             else if (choice.Option == "externalDrive" && disks.Count == 3) { disks[1] = null; }
             else if (choice.Option == "upperDrive" && disks.Count == 3) { disks.RemoveAt(2); }
+        }
+
+        // A TI-99/4A's P-Code card needs the memory expansion, which it brings when the launch doesn't rule it out.
+        if (choice.Option == "pcodeCard"
+            && value is true
+            && changed["memoryExpansion"] is JsonValue expansion
+            && expansion.TryGetValue(out bool has)
+            && !has)
+        {
+            changed.Remove("memoryExpansion");
+        }
+
+        // The Alto's Trident drives take their packs with them too.
+        if (choice.Option == "tridentDrives" && value is int drives && changed["hardDisks"] is JsonArray packs)
+        {
+            while (packs.Count > drives) { packs.RemoveAt(packs.Count - 1); }
+            if (packs.Count == 0) { changed.Remove("hardDisks"); }
         }
 
         if (Equals(value, Implied(choice, changed)))
@@ -1270,16 +1402,19 @@ internal static class MachineCatalog
     /// <param name="choice">The setting.</param>
     /// <param name="configuration">The launch configuration; what it gives the setting itself doesn't matter.</param>
     /// <returns>
-    ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, a Macintosh's second disk its
-    ///  external drive and its third the upper one, an Atari cartridge takes BASIC's place, and an executable leaves an XL's or XE's built-in BASIC
-    ///  off.
+    ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, a
+    ///  TI-99/4A's P-Code card its memory expansion, a Macintosh's second disk its external drive and its third the
+    ///  upper one, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place, and an executable leaves
+    ///  an XL's or XE's built-in BASIC off.
     /// </returns>
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {
         if (choice.Option == "diskController" && StartsWithDisks(configuration)) { return true; }
         if (choice.Option == "diskController" && NamesDragonDos(configuration)) { return true; }
+        if (choice.Option == "memoryExpansion" && HasPcodeCard(configuration)) { return true; }
         if (choice.Option == "externalDrive" && NamesDisks(configuration, 2)) { return true; }
         if (choice.Option == "upperDrive" && NamesDisks(configuration, 3)) { return true; }
+        if (choice.Option == "tridentDrives" && configuration["hardDisks"] is JsonArray packs) { return packs.Count; }
 
         bool basicOff = choice.Option == "basicCartridge"
             && (Text(configuration["cartridge"]) is not null
@@ -1287,6 +1422,10 @@ internal static class MachineCatalog
 
         return basicOff ? "none" : choice.Default;
     }
+
+    // Whether a TI-99/4A has the P-Code card, which works only with the memory expansion and brings it.
+    private static bool HasPcodeCard(JsonObject configuration) =>
+        configuration["pcodeCard"] is JsonValue value && value.TryGetValue(out bool has) && has;
 
     // Whether a Dragon's launch names its disk controller's DOS, which fits the controller.
     private static bool NamesDragonDos(JsonObject configuration) =>

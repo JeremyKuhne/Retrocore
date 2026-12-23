@@ -1,6 +1,7 @@
 # Apple Pascal
 
-Retrocore runs Apple's Pascal on both of its Apple machines and debugs the programs it runs:
+Retrocore runs Apple's Pascal on both of its Apple machines and debugs the programs it runs. It also debugs
+[TI's p-System](#the-ti-994as-p-system) on the TI-99/4A.
 
 - **Apple III Pascal** 1.0, 1.1 and 1.2 on the Apple III;
 - **Apple Pascal** 1.0, 1.1 and 1.2 on a 64K Apple II Plus, with the language card, 1.1 and 1.2 on the IIe, and
@@ -125,6 +126,32 @@ Compiler's `Listing file` prompt, or with `(*$L name*)` at the top of the progra
 
 Conditions, hit counts and log messages work as on any breakpoint, with the CPU's expressions.
 
+### The TI-99/4A's p-System
+
+With TI's P-Code card (a launch's `pcodeCard`) the console runs the UCSD p-System's version IV.0, and the **Pascal**
+thread debugs its p-code too: the same frames, steps and breakpoints, at the same `pascal FILEOPS.9+$0A` names. The
+interpreter is TI's, in the card's ROMs, and runs p-code from the card's GROMs, the memory expansion or the video
+processor's RAM. What differs from Apple Pascal:
+
+- Segments go by name only: each program or unit numbers the segments it uses its own way. The names come from the
+  p-System's own records in memory, so no disk is needed for them.
+- A caller's segment can be out of memory while it waits for a call to return. Its frame then has its name and procedure,
+  but no offset or locals.
+- **Globals** are those of the frame's program or unit, and are listed where the p-System says how many there are, which
+  it doesn't for the units in the card's GROMs.
+- The registers are IPC, MP, SP, BASE, SEG (where the running segment starts) and EREC (its environment record). IPC and
+  SEG name the memory code runs from, such as `P-Code card GROM $6308`.
+- A p-code's operands show as they are in the code, but a jump shows the offset it goes to. `LCO`, `LDC`, `LDCRL` and
+  `XJP` have only an offset into the segment's constants, in words.
+- A source debugs by line through IV.0's listing in the same way. TI's Compiler asks for no listing file, so name one at
+  the top of the program, as in `(*$L WORK:HELLO.LST.TEXT*)`. The listing of a program with units in it covers them too.
+- A listing doesn't show where a statement starts on the line that ends its procedure, as in `X := 1 END;`, so that line
+  takes no breakpoint, and neither does a procedure written on one line, or with its whole code on the line after its
+  heading. Nor does it show the size of an array, a record or a type with a name of its own. A variable of one shows its first word, and a
+  parameter of one can leave a heading's others without names.
+
+At a prompt the interpreter waits for a key in the card's ROM, and runs no p-code until one comes.
+
 ## Disks and code files
 
 `Retrocore.Debug --pascal` reads Pascal and SOS volumes from `.dsk`, `.po` or `.woz` images:
@@ -157,7 +184,29 @@ Conditions, hit counts and log messages work as on any breakpoint, with the CPU'
 
 A code file is a file's path, or a disk and the file's name: `--pascal disassemble APPLE3.dsk HILBERT.CODE HILBERT.2`.
 
-The libraries behind them are `PascalVolume`, `PascalCodeFile`, `PascalTextFile` and `SosVolumeBuilder` in
+### The p-System's
+
+`catalog`, `extract`, `segments` and `disassemble` (to the console, not to a source) also read the p-System IV.0's
+volumes, from a `.dsk` sector dump of a TI-99/4A disk, and its code files:
+
+```
+Retrocore.Debug --pascal disassemble EDT-FIL.DSK SYSTEM.FILER FILERPRO.1
+```
+
+`segments` adds the units a program or unit uses and the numbers its code calls them by; `***` is how a unit's
+initialization goes on to the next unit's, and at last to the program. `disassemble` shows the names of the segments
+that calls go to, the characters that `LCO` points at, as a packed array when the next p-code takes one and else as a
+string, and where an `XJP` goes for each case. It shows the TMS 9900's assembled procedures as its code, and only the
+size of another processor's. The commands that read an Apple Pascal code file, such as `decompile` and `compare`,
+refuse one of IV.0. A file on a TI disk whose dictionary or segments don't make sense, as in a damaged dump, is
+refused too.
+
+The libraries behind them are `PSystemVolume` and `PSystemCodeFile` in `Retrocore.Media`, and `PSystemDisassembler` in
+`Retrocore.Pascal`, from the p-System's Internal Architecture guide.
+
+### The libraries
+
+The libraries behind Apple's are `PascalVolume`, `PascalCodeFile`, `PascalTextFile` and `SosVolumeBuilder` in
 `Retrocore.Media`, and the
 p-code and its disassembler in `Retrocore.Pascal`.
 
@@ -576,6 +625,11 @@ what both have. It compiles the same way, on 1.2's disks built from 1.1's and th
 - `node tools/Test-PascalDap.mjs` drives the debug host on the Apple III, the II Plus (1.1) and a 128K IIe (1.3),
   and on the Apple III compiles a program and stops in its source. On the IIe, with 1.3_2.DSK (the Compiler) beside
   1.3_1.DSK, it compiles one too and checks that Retrocore Memory finds its variable in the bank 1.3 keeps it in.
+- `PSystemTests` decode version IV.0's p-code and read its stack from memory of the tests' own. With the P-Code card's
+  ROMs, `Ti99RomTests` read the stack at the p-System's command line, and `node tools/Test-PSystemDap.mjs` drives the
+  debug host on it, and stops in the source of a program compiled there.
+- `PSystemListingTests` read the listings TI's Compiler wrote for programs of the tests' own, against the words the
+  compiled code uses.
 
 ### The disks
 

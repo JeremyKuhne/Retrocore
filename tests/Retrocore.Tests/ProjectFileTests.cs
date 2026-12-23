@@ -178,6 +178,7 @@ public sealed class ProjectFileTests
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "environment": "bare" } } }""", "target t must give 'machine'")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "apple2" , "environment": "bare" } } }""", "there is no machine 'apple2'")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "alto", "environment": "bare" } } }""", "a project can't target alto")]
+    [DataRow("""{ "sdk": "1", "cpu": "tms9900", "targets": { "t": { "machine": "ti99-4", "environment": "bare" } } }""", "a project can't target ti99-4")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "ti99-4a", "environment": "bare" } } }""", "ti99-4a's tms9900 does not run 6502 code")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "apple1" } } }""", "target t must give 'environment'")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "apple1", "environment": "os9" } } }""", "there is no environment 'os9'")]
@@ -270,7 +271,7 @@ public sealed class ProjectFileTests
         project.Target("cpm").Cpu.Should().BeSameAs(ProjectCpu.I8080);
         project.Target("cpm-z80").Cpu.Should().BeSameAs(ProjectCpu.Z80);
         Error(project.Target("cpm").RequireSupported).Should().EndWith(
-            "the 'cpm' environment builds only for the Kaypro II, the Model 4, the Altair and the Apple II Plus and IIe with the SoftCard yet, whose CP/M system disks the SDK lists; apple2-ii needs its own.");
+            "the 'cpm' environment builds only for the Kaypro II, the Model 4, the Altair, the IMSAI and the Apple II Plus and IIe with the SoftCard yet, whose CP/M system disks the SDK lists; apple2-ii needs its own.");
     }
 
     /// <summary>

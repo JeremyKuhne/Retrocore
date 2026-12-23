@@ -30,7 +30,8 @@ namespace Retrocore.Hosting.Project;
 /// </param>
 /// <param name="Cpu">
 ///  The CPU a project's code for the machine is assembled for, or null for a machine no project targets: the Xerox
-///  Alto, whose programs are its emulator's instructions and microcode, which the project build does not assemble.
+///  Alto, whose programs are its emulator's instructions and microcode, which the project build does not assemble,
+///  and the TI-99/4, whose ROMs the SDK has no source for.
 /// </param>
 /// <param name="LoadAddress">
 ///  Where a bare program loads when no linker configuration or <c>.org</c> places it: the launch's default load
@@ -47,7 +48,8 @@ namespace Retrocore.Hosting.Project;
 ///  the Model II, 12 and 16 in 80 by 24, the Altair's, IMSAI's, Model 400's and Kaypro's terminals are 80 by 24, and the Model
 ///  100's LCD is 40 by 8. The Lisa has no text screen: by convention it is 90 columns of 8 dots by 30 rows of 12 of
 ///  its 720 by 364 bitmap's lines, and the Macintosh 64 of 8 by 28 of 12 of its 512 by 342. The Atari ST's is the 40 by
-///  25 of TOS's low resolution, its color monitor's. The ColecoVision's is the video chip's 32 by 24 pattern names.
+///  25 of TOS's low resolution, its color monitor's, and the STacy's the 80 by 25 of its panel. The ColecoVision's is
+///  the video chip's 32 by 24 pattern names.
 /// </param>
 /// <param name="Rows">The text screen's rows, as <paramref name="Columns"/> gives them.</param>
 /// <param name="Environments">
@@ -115,6 +117,7 @@ internal sealed record CatalogMachine(
         Of("dragon64", "dragon", "dragon", ProjectCpu.M6809, 0x3000, model: "dragon64", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
         Of("tano64", "dragon", "dragon", ProjectCpu.M6809, 0x3000, model: "tano64", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
         Of("dragon200", "dragon", "dragon", ProjectCpu.M6809, 0x3000, model: "dragon200", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
+        Of("dragon200e", "dragon", "dragon", ProjectCpu.M6809, 0x3000, model: "dragon200e", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
         Of("pet2001-basic2", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet2001-basic2", ram: 8, screen: (40, 25), environments: ["basic"], header: true),
         Of("pet2001", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet2001", ram: 8, screen: (40, 25), environments: ["basic"], header: true),
         Of("pet4032", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet4032", ram: 32, screen: (40, 25), environments: ["basic"], header: true),
@@ -131,12 +134,15 @@ internal sealed record CatalogMachine(
         Of("atari800xl", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari800xl", ram: 64, screen: (40, 24)),
         Of("atari65xe", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari65xe", ram: 64, screen: (40, 24)),
         Of("atari130xe", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari130xe", ram: 128, screen: (40, 24)),
-        // The Atari ST's load address is its debug target's default; its screen is the 40x25 of TOS's low resolution.
+        // The Atari ST's load address is its debug target's default; its screen is the 40x25 of TOS's low
+        // resolution, or the 80x25 of the high one on the STacy's panel.
         Of("atarist", "atarist", "atarist", ProjectCpu.M68000, 0x1_0000, ram: 1024, screen: (40, 25)),
         Of("megast", "atarist", "atarist", ProjectCpu.M68000, 0x1_0000, model: "megast", ram: 2048, screen: (40, 25)),
+        Of("stacy", "atarist", "atarist", ProjectCpu.M68000, 0x1_0000, model: "stacy", ram: 1024, screen: (80, 25)),
         Of("atariste", "atarist", "atarist", ProjectCpu.M68000, 0x1_0000, model: "ste", ram: 1024, screen: (40, 25)),
+        Of("megaste", "atarist", "atarist", ProjectCpu.M68000, 0x1_0000, model: "megaste", ram: 2048, screen: (40, 25)),
         Of("altair", "altair", "altair", ProjectCpu.I8080, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),
-        Of("imsai", "imsai", "imsai", ProjectCpu.I8080, 0x0100, ram: 64, screen: (80, 24)),
+        Of("imsai", "imsai", "imsai", ProjectCpu.I8080, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),
         Of("osi400-6502", "osi400", "osi", ProjectCpu.Mos6502, 0x0200, model: "6502", ram: 1, screen: (80, 24)),
         Of("osi400-6800", "osi400", "osi", ProjectCpu.M6800, 0x0200, model: "6800", ram: 1, screen: (80, 24)),
         Of("kaypro2", "kaypro2", "kaypro", ProjectCpu.Z80, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),
@@ -154,16 +160,21 @@ internal sealed record CatalogMachine(
         Of("adam", "adam", "coleco", ProjectCpu.Z80, 0x8000, ram: 64, screen: (32, 24)),
         // The Alto's load address is its debug target's default (word 1000B); no project loads a program there.
         Of("alto", "alto", "alto", cpu: null, 0x400, ram: 0, screen: (0, 0)),
+        Of("alto1", "alto", "alto", cpu: null, 0x400, model: "alto1", ram: 0, screen: (0, 0)),
         // The TI-99/4A's load address is its debug target's default without the memory expansion, the scratchpad; its
         // screen is the TMS9918A's 32x24 names, as the ColecoVision's.
-        Of("ti99-4a", "ti99-4a", "ti99", ProjectCpu.Tms9900, 0x8300, ram: 1, screen: (32, 24), header: true)
+        Of("ti99-4a", "ti99-4a", "ti99", ProjectCpu.Tms9900, 0x8300, ram: 1, screen: (32, 24), header: true),
+        Of("ti99-4qi", "ti99-4a", "ti99", ProjectCpu.Tms9900, 0x8300, model: "99-4qi", ram: 1, screen: (32, 24), header: true),
+        // The TI-99/4's ROMs, which the SDK has no source for, aren't those the sources of a project's headers know.
+        Of("ti99-4", "ti99-4a", "ti99", cpu: null, 0x8300, model: "99-4", ram: 1, screen: (32, 24))
     ];
 
     /// <summary>
-    ///  Gets whether the machine runs only on dumps of its ROMs, which the SDK can't build yet: the Macintosh, the Apple
-    ///  IIgs, the Dragon and the Atari ST.
+    ///  Gets whether the machine may need dumps of its ROMs, which the SDK can't build: the Macintosh 128K, 512K and SE,
+    ///  the Apple IIgs, the Atari ST and the TI-99/4 always do, the Dragon does for SuperDOS, and the Macintosh Plus and
+    ///  512K enhanced do when the launch asks for them.
     /// </summary>
-    internal bool NeedsDumps => Machine is DebugMachines.Mac128K
+    internal bool NeedsDumps => Id == "ti99-4" || Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K
         or DebugMachines.MacPlus
         or DebugMachines.MacSE

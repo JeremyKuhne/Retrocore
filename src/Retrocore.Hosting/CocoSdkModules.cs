@@ -10,7 +10,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Assembles the SDK's Color Computer ROM sources: Color BASIC 1.0 to 1.3, Extended Color BASIC 1.0 and 1.1, Disk
-///  Extended Color BASIC 1.0 and 1.1, the CoCo 3's ROM, and the Deluxe RS-232 Program Pak's terminal ROM.
+///  Extended Color BASIC 1.0 and 1.1, the CoCo 3's ROM, the Deluxe RS-232 Program Pak's terminal ROM, the clones' ROMs,
+///  and the Dragons' BASIC, DragonDOS 1.0 and the 200-E's character ROM.
 /// </summary>
 internal static class CocoSdkModules
 {
@@ -48,6 +49,21 @@ internal static class CocoSdkModules
     ///  Gets the address the RS-232 Pak's ROM starts at.
     /// </summary>
     internal const int Rs232PakOrigin = 0xC000;
+
+    /// <summary>
+    ///  Gets the address a Dragon's BASIC starts at.
+    /// </summary>
+    internal const int DragonBasicOrigin = 0x8000;
+
+    /// <summary>
+    ///  Gets the address a Dragon 64's second BASIC runs at, in RAM.
+    /// </summary>
+    internal const int DragonBasic64Origin = 0xC000;
+
+    /// <summary>
+    ///  Gets the address DragonDOS's ROM starts at.
+    /// </summary>
+    internal const int DragonDosOrigin = 0xC000;
 
     // The sign-on messages, "COLOR BASIC 1." and "EXTENDED COLOR BASIC 1." and then the version's digit, in every
     // version; Disk BASIC's, "DISK EXTENDED COLOR BASIC 1.", moves in 1.1.
@@ -197,6 +213,76 @@ internal static class CocoSdkModules
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleSpanishBasic(string path) =>
         Assemble(path, SpanishBasicOrigin, CocoRoms.HighRomSize, version: null, []);
+
+    /// <summary>
+    ///  Assembles a Dragon's BASIC, <c>DragonBasic.asm</c>.
+    /// </summary>
+    /// <param name="path">The source's path.</param>
+    /// <param name="model">The Dragon; the Tano's ROMs are the Dragon 200's.</param>
+    /// <param name="ram64K">Whether to assemble the second ROM, which the 64K mode runs at <c>$C000</c>.</param>
+    /// <returns>The assembly, byte-identical to the ROM.</returns>
+    /// <exception cref="ArgumentException">The Dragon 32 has no second ROM.</exception>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleDragonBasic(string path, CocoModel model, bool ram64K = false)
+    {
+        if (ram64K && model == CocoModel.Dragon32)
+        {
+            throw new ArgumentException("The Dragon 32 has one BASIC ROM.", nameof(ram64K));
+        }
+
+        Dictionary<string, long> symbols = new()
+        {
+            ["DRAGON"] = model switch
+            {
+                CocoModel.Dragon32 => 32,
+                CocoModel.Dragon64 => 64,
+                _ => 200
+            },
+            ["RAM64K"] = ram64K ? 1 : 0,
+            ["SPANISH"] = model == CocoModel.Dragon200E ? 1 : 0
+        };
+
+        return Assemble(path, ram64K ? DragonBasic64Origin : DragonBasicOrigin, CocoRoms.DragonBasicSize, version: null, symbols);
+    }
+
+    /// <summary>
+    ///  Builds a Dragon's ROMs.
+    /// </summary>
+    /// <param name="directory">The directory that holds the sources.</param>
+    /// <param name="model">The Dragon.</param>
+    /// <returns>The ROMs, byte-identical to the maker's.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static CocoRoms BuildDragon(string directory, CocoModel model)
+    {
+        string path = Path.Join(directory, "Dragon", "DragonBasic.asm");
+        ReadOnlySpan<byte> basic = AssembleDragonBasic(path, model).Sections[0].Bytes.Span;
+        CocoBoard board = CocoBoard.For(model);
+        if (!board.IsDragon64) { return CocoRoms.ForDragon32(basic); }
+        ReadOnlySpan<byte> basic64 = AssembleDragonBasic(path, model, ram64K: true).Sections[0].Bytes.Span;
+        ReadOnlySpan<byte> characters = board.IsSpanishDragon
+            ? AssembleDragonCharacters(Path.Join(directory, "Dragon", "CharacterGenerator.asm")).Sections[0].Bytes.Span
+            : [];
+
+        return CocoRoms.ForDragon64(basic, basic64, characters);
+    }
+
+    /// <summary>
+    ///  Assembles the Dragon 200-E's character ROM, <c>CharacterGenerator.asm</c>.
+    /// </summary>
+    /// <param name="path">The source's path.</param>
+    /// <returns>The result, its bytes the 4 KB ROM.</returns>
+    /// <exception cref="InvalidDataException">The source does not assemble.</exception>
+    internal static AssemblyResult AssembleDragonCharacters(string path) =>
+        Assemble(path, origin: 0, CocoRoms.CharacterRomSize, version: null, []);
+
+    /// <summary>
+    ///  Assembles DragonDOS 1.0, <c>DragonDos.asm</c>.
+    /// </summary>
+    /// <param name="path">The source's path.</param>
+    /// <returns>The assembly, byte-identical to the disk controller's ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleDragonDos(string path) =>
+        Assemble(path, DragonDosOrigin, CocoDiskPak.RomSize, version: null, []);
 
     /// <summary>
     ///  Assembles the Deluxe RS-232 Program Pak's 4 KB terminal ROM, <c>Rs232Pak.asm</c>.

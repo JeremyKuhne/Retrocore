@@ -18,8 +18,8 @@ namespace Retrocore.Machines.Ti99;
 ///   Designed from the documents of <c>docs/backlog/Ti99.md</c>, by their numbers there: [1] the TMS 9900 data
 ///   manual, [2] the TMS 9901 data manual, [3] the <i>Console and Peripheral Expansion System Technical Data</i>, [5]
 ///   the <i>Editor/Assembler</i> manual, [8] the console schematic (sheet 2, the processor and the data multiplexer;
-///   sheet 3, the 9901; sheet 4, the decoding, GROMs, sound chip and I/O port), [10] the port pin assignments and
-///   [12] the SN76489 data sheet.
+///   sheet 3, the 9901; sheet 4, the decoding, GROMs, sound chip and I/O port), [10] the port pin assignments,
+///   [12] the SN76489 data sheet and [47] a MICROpendium article on the 32K modification's wait states.
 ///  </para>
 ///  <para>
 ///   The 16-bit side: the console ROM's two 4 KB chips (<c>&gt;0000</c>-<c>&gt;1FFF</c>, -ROMEN) and the two
@@ -28,6 +28,11 @@ namespace Retrocore.Machines.Ti99;
 ///   repeat at <c>&gt;8000</c>, <c>&gt;8100</c>, <c>&gt;8200</c> and <c>&gt;8300</c> [8, sheets 2 and 4] [3 B.1.2].
 ///   Neither adds wait states; code that must keep off the 8-bit peripheral bus, such as the speech module's reads,
 ///   runs from the area the 16-bit bus reaches, for example the scratchpad at <c>&gt;8328</c> [5 §22.1.1].
+///  </para>
+///  <para>
+///   A console may have the 32K modification of its time, which puts the memory expansion's RAM on the 16-bit side:
+///   <see cref="ExpansionRam"/>, at the card's addresses. The modification eliminates the wait states there [47], and
+///   the RAM, on the processor's own data bus, takes a word in one cycle.
 ///  </para>
 ///  <para>
 ///   Every other memory cycle starts the wait-state generator [8, sheet 2] and is two byte cycles, the odd byte's
@@ -102,7 +107,13 @@ namespace Retrocore.Machines.Ti99;
 ///   <item>
 ///    <description>
 ///     The VDP's cycles take the same wait states as the 8-bit side's, since only -ROMEN and the RAM's select keep
-///     the generator from starting [8, sheet 2].
+///     an unmodified console's generator from starting [8, sheet 2].
+///    </description>
+///   </item>
+///   <item>
+///    <description>
+///     The 16-bit side's expansion RAM answers alone: the data multiplexer doesn't run, and the I/O port sees none of
+///     its cycles.
 ///    </description>
 ///   </item>
 ///   <item>
@@ -135,8 +146,8 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     public const int RamSize = 0x100;
 
     /// <summary>
-    ///  The wait clocks a cycle other than the ROM's and the scratchpad's takes: clock cycles 2-5 of the six in
-    ///  which the processor takes the word at clock cycle 6 [3 A.6, Figure B] [8, sheet 2].
+    ///  The wait clocks a cycle off the 16-bit side takes: clock cycles 2-5 of the six in which the processor
+    ///  takes the word at clock cycle 6 [3 A.6, Figure B] [8, sheet 2].
     /// </summary>
     public const int MultiplexedWaitClocks = 4;
 
@@ -155,6 +166,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     private readonly byte[] _rom = new byte[RomSize];
     private readonly byte[] _ram = new byte[RamSize];
     private Tmc0430[] _groms = [];
+    private byte[]? _expansionRam;
 
     /// <summary>
     ///  Creates the bus.
@@ -238,6 +250,18 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     public Span<byte> Ram => _ram;
 
     /// <summary>
+    ///  Gets the memory expansion's RAM on the 16-bit side, in the card's order (<see cref="Ti99MemoryExpansion"/>), or an
+    ///  empty span in a console without the modification (<see cref="AddExpansionRam"/>).
+    /// </summary>
+    public Span<byte> ExpansionRam => _expansionRam;
+
+    /// <summary>
+    ///  Adds the memory expansion's 32K to the 16-bit side, at <c>&gt;2000</c>-<c>&gt;3FFF</c> and
+    ///  <c>&gt;A000</c>-<c>&gt;FFFF</c>, as the console's modification does; it starts as zeros.
+    /// </summary>
+    public void AddExpansionRam() => _expansionRam ??= new byte[Ti99MemoryExpansion.Size];
+
+    /// <summary>
     ///  Gets the console ROM.
     /// </summary>
     public ReadOnlySpan<byte> Rom => _rom;
@@ -271,8 +295,9 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     };
 
     /// <summary>
-    ///  Reads a byte without a bus cycle: the ROM's, the scratchpad's, or what the cartridge or the I/O port's memory
-    ///  peeks. Everything else gives <c>&gt;FF</c>: the devices are reached only by bus cycles, which can have effects.
+    ///  Reads a byte without a bus cycle: the ROM's, the scratchpad's, the 16-bit side's expansion RAM's, or what the
+    ///  cartridge or the I/O port's memory peeks. Everything else gives <c>&gt;FF</c>: the devices are reached only by
+    ///  bus cycles, which can have effects.
     /// </summary>
     /// <param name="address">The byte's address.</param>
     /// <returns>The byte.</returns>
@@ -281,6 +306,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
         < 0x2000 => _rom[address],
         >= 0x6000 and < 0x8000 => Cartridge?.Peek(address) ?? OpenBus,
         >= 0x8000 and < 0x8400 => _ram[address & (RamSize - 1)],
+        _ when IsExpansionRam(address, out int offset) => ExpansionRam[offset],
         < 0x6000 or >= 0xA000 => IoPort?.PeekMemory(address) ?? OpenBus,
         _ => OpenBus
     };
@@ -319,6 +345,13 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
         };
     }
 
+    // Whether an address is in the 16-bit side's expansion RAM, and where.
+    private bool IsExpansionRam(ushort address, out int offset)
+    {
+        offset = _expansionRam is null ? -1 : Ti99MemoryExpansion.OffsetOf(address);
+        return offset >= 0;
+    }
+
     private BusResponse ReadCycle(ushort address, out ushort value)
     {
         address &= 0xFFFE;
@@ -335,6 +368,9 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
             case >= 0x8000 and < 0xA000:
                 value = (ushort)((ReadDevice(address) << 8) | OpenBus);
                 return BusResponse.AcknowledgedAfter(MultiplexedWaitClocks);
+            case var _ when IsExpansionRam(address, out int offset):
+                value = (ushort)((ExpansionRam[offset] << 8) | ExpansionRam[offset + 1]);
+                return BusResponse.Acknowledged;
             default:
                 byte odd = ReadByte((ushort)(address | 1));
                 value = (ushort)((ReadByte(address) << 8) | odd);
@@ -359,6 +395,10 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
                 return BusResponse.Acknowledged;
             case >= 0x8000 and < 0xA000:
                 return BusResponse.AcknowledgedAfter(MultiplexedWaitClocks + WriteDevice(address, (byte)(value >> 8)));
+            case var _ when IsExpansionRam(address, out int offset):
+                ExpansionRam[offset] = (byte)(value >> 8);
+                ExpansionRam[offset + 1] = (byte)value;
+                return BusResponse.Acknowledged;
             default:
                 WriteByte((ushort)(address | 1), (byte)value);
                 WriteByte(address, (byte)(value >> 8));
@@ -396,6 +436,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
             Psi.Select(select);
         }
 
+        Cartridge?.WriteCru(bitAddress, value);
         IoPort?.WriteCru(bitAddress, value);
     }
 

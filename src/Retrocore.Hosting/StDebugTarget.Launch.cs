@@ -23,11 +23,18 @@ internal sealed partial class StDebugTarget
     private const string FirstTos = "1.00";
     private const string DefaultTos = "1.04";
     private const string DefaultSteTos = "1.62";
+    private const string TosInChips = "2.05";
+    private const string DefaultMegaSteTos = "2.06";
+
+    // When a key ends TOS 2's wait for a hard disk: later than it clears 4 MB of memory, which is before
+    // it looks at the keyboard.
+    private const int KeySeconds = 4;
 
     // TOS counts the clock's years from GEMDOS's first.
     private const int ClockBaseYear = 1980;
 
-    // The versions of TOS whose ROMs are 192 KB, and MAME's names of the United States ones, then the STE's.
+    // The versions of TOS whose ROMs are 192 KB, and MAME's names of the United States ones, then the STE's
+    // and the Mega STE's.
     private static readonly OrderedDictionary<string, string> s_versions = new()
     {
         [FirstTos] = "tos100.bin",
@@ -35,18 +42,33 @@ internal sealed partial class StDebugTarget
         [DefaultTos] = "tos104.bin"
     };
 
+    // The STacy came with TOS 1.04 (CA200528, the parts list of its LST-4 board).
+    private static readonly OrderedDictionary<string, string> s_stacyVersions = new() { [DefaultTos] = "tos104.bin" };
+
     private static readonly OrderedDictionary<string, string> s_steVersions = new()
     {
         ["1.06"] = "tos106.bin",
         [DefaultSteTos] = "tos162.bin"
     };
 
+    private static readonly OrderedDictionary<string, string> s_megaSteVersions = new()
+    {
+        [TosInChips] = "tos205.bin",
+        [DefaultMegaSteTos] = "tos206.bin"
+    };
+
+    // The two chips MAME has TOS 2.05 in, the even bytes' and the odd bytes'.
+    private static readonly string[] s_tosChips =
+        ["atari mega ste 205 018 tms27c010.bin", "atari mega ste 205 019 tms27c010.bin"];
+
     /// <summary>
     ///  Gets how long to run TOS before a program loads. With a disk in drive A, it has cleared memory and drawn the
     ///  desktop by 3.6 seconds with 1 MB and 4.9 with 4 MB. With none, it tries the drive first and draws the desktop
     ///  at 58 seconds (59 in MAME 0.289's <c>st</c>). The STE's first waits until ten seconds after power-up for a hard
     ///  disk to answer, and draws the desktop at 13.5 seconds with 1 MB, 15.3 with 4 MB, and 40.5 without a disk. The
-    ///  times here leave a little more.
+    ///  Mega STE's, once a key has ended its wait for one (<see cref="EndHardDiskWait"/>), draws it by 10 seconds,
+    ///  and without a disk by 26.5 seconds on TOS 2.06 and 127 on 2.05, which tries each drive for as long as the ST's.
+    ///  The times here leave a little more.
     /// </summary>
     internal double StartupSeconds
     {
@@ -54,6 +76,11 @@ internal sealed partial class StDebugTarget
         {
             bool hasDisk = _machine.Drives[0].Disk is not null;
             double megabytes = _machine.Bus.MemoryController.Ram.Length / (double)0x10_0000;
+            if (_machine.Model.IsAccelerated)
+            {
+                return hasDisk ? 12 : _tos == TosInChips ? 130 : 29;
+            }
+
             return _machine.Model.IsEnhanced
                 ? (hasDisk ? 14 : 42) + (megabytes * 0.6)
                 : hasDisk ? 5 + (megabytes * 0.25) : 60;
@@ -61,21 +88,34 @@ internal sealed partial class StDebugTarget
     }
 
     /// <summary>
-    ///  Builds an Atari ST, Mega ST or STE from a launch's arguments: the <c>model</c>, <c>st</c> (the default),
-    ///  <c>megast</c> or <c>ste</c>, the version of TOS in <c>tos</c>, <c>1.00</c> (only on the ST), <c>1.02</c> or
-    ///  <c>1.04</c> (the default), and on the STE <c>1.06</c> or <c>1.62</c> (its default), the memory in
-    ///  <c>ramKilobytes</c>, <c>512</c>, <c>1024</c> (the ST's and STE's default), <c>2048</c> (the Mega ST's default
-    ///  and least) or <c>4096</c>, the <c>monitor</c>, <c>color</c> (the default) or <c>monochrome</c>, the floppy
+    ///  Presses the key that ends the wait of the Mega STE's TOS, which after power-on leaves a hard disk 80 seconds to
+    ///  start turning, whether there is one or not. The other machines' have none.
+    /// </summary>
+    private void EndHardDiskWait()
+    {
+        if (_machine.Model.IsAccelerated) { _machine.Bus.Keyboard.Type(' '); }
+    }
+
+    /// <summary>
+    ///  Builds an Atari ST, Mega ST, STacy, STE or Mega STE from a launch's arguments: the <c>model</c>, <c>st</c> (the
+    ///  default), <c>megast</c>, <c>stacy</c>, <c>ste</c> or <c>megaste</c>, the version of TOS in <c>tos</c>,
+    ///  <c>1.00</c> (only on the ST), <c>1.02</c> (not on the STacy) or <c>1.04</c> (the default), and on the STE
+    ///  <c>1.06</c> or <c>1.62</c> (its default), on the Mega STE <c>2.05</c> or <c>2.06</c> (its default), the memory
+    ///  in <c>ramKilobytes</c>, <c>512</c>, <c>1024</c> (the ST's, STacy's and STE's default and the STacy's and Mega
+    ///  STE's least), <c>2048</c> (the Mega ST's default and least, and the Mega STE's default) or <c>4096</c>, the
+    ///  <c>monitor</c>, <c>color</c> (the default) or <c>monochrome</c> (the STacy's default, its panel), the floppy
     ///  disks in <c>disks</c>, for drives A and B, the hard disks in <c>hardDisks</c>, by their controllers' numbers,
-    ///  the Mega ST's clock's <c>time</c>, the host's by default, and the <c>sound</c>, <c>speaker</c> (the default) or
-    ///  <c>off</c>. An <c>executable</c>, a GEMDOS program, starts from a disk built for it (<see
-    ///  cref="StartProgram"/>), with the <c>programFiles</c> beside it and the <c>commandLine</c>.
+    ///  the Mega ST's, STacy's and Mega STE's clock's <c>time</c>, the host's by default, and the <c>sound</c>,
+    ///  <c>speaker</c> (the default) or <c>off</c>. An <c>executable</c>, a GEMDOS program, starts from a disk built
+    ///  for it (<see cref="StartProgram"/>), with the <c>programFiles</c> beside it and the <c>commandLine</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are TOS's and the keyboard's, from MAME's <c>st</c> set, or <c>ste</c> for the STE, in
+    ///   The ROMs are TOS's and the keyboard's, from MAME's <c>st</c> set, <c>ste</c> for the STE or
+    ///   <c>megaste</c> for the Mega STE, in
     ///   <c>romDirectory</c>, <c>RETROCORE_ATARIST_ROMS</c> or the cache's <c>atarist-roms/extract</c> folder, in the
-    ///   folder or its set's. The SDK has no source for them, so <c>roms</c> can't be <c>sdk</c>.
+    ///   folder or its set's. The SDK has no source for TOS, so <c>roms</c> can't be <c>sdk</c>. It builds the
+    ///   keyboard's when the folder doesn't have it, unless <c>roms</c> is <c>dumps</c>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -93,7 +133,8 @@ internal sealed partial class StDebugTarget
 
         StMonitor monitor = args.String("monitor") switch
         {
-            null or "" or "color" => StMonitor.Color,
+            null or "" => model.Monitor,
+            "color" => StMonitor.Color,
             "monochrome" => StMonitor.Monochrome,
             _ => throw new ArgumentException("monitor must be color or monochrome.")
         };
@@ -122,6 +163,7 @@ internal sealed partial class StDebugTarget
             if (hardDisks[i] is { } disk) { HardDiskMedia.Insert(machine.Bus.HardDisks[i], disk); }
         }
 
+        if (args.String("cartridge") is { Length: > 0 } cartridge) { InsertCartridge(machine, cartridge); }
         if (machine.Bus.Clock is { } clock)
         {
             clock.SetTime(args.String("time") is { } text ? ParseTime(text) : DateTime.Now, ClockBaseYear);
@@ -132,7 +174,8 @@ internal sealed partial class StDebugTarget
 
         if (program is not null) { target.InsertProgramDisk(program); }
 
-        // The 68000 powers up at a boundary, with its reset exception to take.
+        // The 68000 powers up at a boundary, with its reset exception to take, and a cartridge in its port already.
+        machine.Bus.CartridgePort.AcknowledgeReset();
         machine.Step();
         target.ToBoundary();
         return target;
@@ -144,6 +187,7 @@ internal sealed partial class StDebugTarget
     /// <param name="args">The launch's arguments.</param>
     /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
     /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
+    /// <exception cref="InvalidDataException">The SDK's source of the keyboard's ROM has errors.</exception>
     internal static string? MissingRoms(JsonObject args)
     {
         try
@@ -167,8 +211,10 @@ internal sealed partial class StDebugTarget
     {
         null or "" or "st" => StModel.St,
         "megast" => StModel.MegaSt,
+        "stacy" => StModel.Stacy,
         "ste" => StModel.Ste,
-        string other => throw new ArgumentException($"model must be st, megast or ste, not {other}.")
+        "megaste" => StModel.MegaSte,
+        string other => throw new ArgumentException($"model must be st, megast, stacy, ste or megaste, not {other}.")
     };
 
     private static string VersionOf(JsonObject args, StModel model)
@@ -176,7 +222,7 @@ internal sealed partial class StDebugTarget
         OrderedDictionary<string, string> versions = VersionsOf(model);
         string tos = args.String("tos") is { Length: > 0 } given
             ? given
-            : model.IsEnhanced ? DefaultSteTos : DefaultTos;
+            : model.IsAccelerated ? DefaultMegaSteTos : model.IsEnhanced ? DefaultSteTos : DefaultTos;
 
         if (model.HasBlitter && tos == FirstTos)
         {
@@ -190,29 +236,65 @@ internal sealed partial class StDebugTarget
                 $"The {model.Name}'s tos must be one of {string.Join(", ", versions.Keys)}, not {tos}.");
     }
 
-    private static OrderedDictionary<string, string> VersionsOf(StModel model) =>
-        model.IsEnhanced ? s_steVersions : s_versions;
+    private static OrderedDictionary<string, string> VersionsOf(StModel model) => model switch
+    {
+        { IsAccelerated: true } => s_megaSteVersions,
+        { IsEnhanced: true } => s_steVersions,
+        { HasLcd: true } => s_stacyVersions,
+        _ => s_versions
+    };
 
     // MAME's set for the model.
-    private static string SetOf(StModel model) => model.IsEnhanced ? "ste" : "st";
+    private static string SetOf(StModel model) =>
+        model.IsAccelerated ? "megaste" : model.IsEnhanced ? "ste" : "st";
 
     private static string Needed(StModel model) => $"MAME's {SetOf(model)} set unzipped, in its folder or alone";
 
     private static (byte[] Tos, byte[] Keyboard) ChooseRoms(
         JsonObject args,
         StModel model,
-        string tos) => LaunchRoms.Choose(
-        args,
-        RomVariable,
-        RomFolder,
-        directory => LaunchRoms.Load(
-            () => (
-                Chip(directory, SetOf(model), VersionsOf(model)[tos], model.TosSize),
-                Chip(directory, SetOf(model), KeyboardRom, StKeyboard.RomSize)),
-            Needed(model)),
-        () => throw new MissingRomsException(
-            $"The {model.Name} needs its ROMs, which the SDK can't build: set romDirectory or {RomVariable} to "
-                + $"{Needed(model)}.")).Roms;
+        string tos)
+    {
+        (byte[] rom, byte[]? keyboard) = LaunchRoms.Choose<(byte[], byte[]?)>(
+            args,
+            RomVariable,
+            RomFolder,
+            directory => LaunchRoms.Load(
+                () => (Tos(directory, model, tos), KeyboardChip(args, directory, SetOf(model))),
+                Needed(model)),
+            () => throw new MissingRomsException(
+                $"The {model.Name} needs TOS's ROM, which the SDK can't build: set romDirectory or {RomVariable} to "
+                    + $"{Needed(model)}.")).Roms;
+
+        // Built out here, so that an error in the source isn't taken for one in the dumps.
+        return (rom, keyboard ?? StSdkModules.BuildKeyboard(args.FullPath("sdkRoms")));
+    }
+
+    // The keyboard's dump, or null for the SDK's build.
+    private static byte[]? KeyboardChip(JsonObject args, string directory, string set) =>
+        args.String("roms") != "dumps" && Trs80Model3DebugTarget.Find(directory, [set], KeyboardRom) is null
+            ? null
+            : Chip(directory, set, KeyboardRom, StKeyboard.RomSize);
+
+    // TOS 2.05 is in two chips, unless they have been joined under the name the others have.
+    private static byte[] Tos(string directory, StModel model, string tos)
+    {
+        string set = SetOf(model);
+        string name = VersionsOf(model)[tos];
+        if (tos != TosInChips || Trs80Model3DebugTarget.Find(directory, [set], name) is not null)
+        {
+            return Chip(directory, set, name, model.TosSize);
+        }
+
+        byte[] rom = new byte[model.TosSize];
+        for (int i = 0; i < s_tosChips.Length; i++)
+        {
+            byte[] chip = Chip(directory, set, s_tosChips[i], rom.Length / 2);
+            for (int j = 0; j < chip.Length; j++) { rom[(j * 2) + i] = chip[j]; }
+        }
+
+        return rom;
+    }
 
     private static byte[] Chip(string directory, string set, string name, int size)
     {
@@ -231,11 +313,20 @@ internal sealed partial class StDebugTarget
     /// <param name="seconds">The machine time to run.</param>
     /// <param name="forProgram">
     ///  Whether a program loads next: the machine then runs on, for up to a second, out of any interrupt it is
-    ///  in, which would hold the timers' and the keyboard's from the program.
+    ///  in, which would hold the timers' and the keyboard's from the program. A key ends TOS 2's wait for a hard disk
+    ///  on the way.
     /// </param>
     internal void Boot(double seconds, bool forProgram)
     {
-        _machine.Run((ulong)(seconds * StMachine.ClocksPerSecond));
+        ulong start = _machine.Clock;
+        ulong clocks = (ulong)(seconds * StMachine.ClocksPerSecond);
+        if (forProgram && seconds > KeySeconds)
+        {
+            _machine.Run(KeySeconds * (ulong)StMachine.ClocksPerSecond);
+            EndHardDiskWait();
+        }
+
+        _machine.Run(clocks - (_machine.Clock - start));
         ToBoundary();
         ulong end = _machine.Clock + StMachine.ClocksPerSecond;
         while (forProgram && InterruptMask > UsualMask && _machine.Clock < end)
@@ -276,9 +367,27 @@ internal sealed partial class StDebugTarget
                 break;
             case (ScsiHardDiskSlot disk, _) when HardDiskMedia.Act(disk, action, args):
                 break;
+            case (CartridgeSlot<StCartridge> slot, "insert"):
+                MediaActions.CartridgeGeneration(slot, args);
+                InsertCartridge(
+                    _machine,
+                    args.String("path") ?? throw new ArgumentException("path is required."),
+                    args.String("sha256") ?? args.String("sourceHash"));
+
+                break;
+            case (CartridgeSlot<StCartridge> slot, "eject"):
+                MediaActions.CartridgeGeneration(slot, args);
+                slot.Eject();
+                break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
         }
+    }
+
+    private static void InsertCartridge(StMachine machine, string path, string? hash = null)
+    {
+        (string full, byte[] bytes, string format, string sourceHash) = MediaActions.CartridgeImage(path, hash);
+        machine.Bus.CartridgePort.Insert(new(bytes), full, format, board: null, full, sourceHash);
     }
 
     // retro/media: inserts, ejects, saves, reverts and undoes the disk in drive 0, A, or 1, B, or the hard disk

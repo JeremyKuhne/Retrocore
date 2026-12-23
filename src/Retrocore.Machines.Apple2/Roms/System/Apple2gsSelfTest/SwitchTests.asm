@@ -63,7 +63,7 @@
     dey
     bpl NextSwitch
 
-    ;; The state register as the firmware has it.
+    ;; The state register as the firmware has it. After a good test DBR is the ROM's bank, so that this changes nothing.
     Restore:
     lda #STATE_ROM
     sta StateRegister

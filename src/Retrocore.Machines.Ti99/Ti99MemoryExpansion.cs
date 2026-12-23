@@ -12,16 +12,18 @@ namespace Retrocore.Machines.Ti99;
 ///  <para>
 ///   The card is 32K x 8 of dynamic RAM in four 8 KB segments, <c>&gt;2000</c>, <c>&gt;A000</c>, <c>&gt;C000</c> and
 ///   <c>&gt;E000</c>, decoded from the address lines and MEMEN; it has no CRU bits and no DSR, and doesn't drive
-///   READY (Peripheral Expansion System Theory of Operation, §8.3-8.4, §10.7-10.9). <see cref="Ram"/> holds the
-///   segments in address order: <c>&gt;2000</c>-<c>&gt;3FFF</c> first, then <c>&gt;A000</c>-<c>&gt;FFFF</c>.
+///   READY (Peripheral Expansion System Theory of Operation, §8.3-8.4, §10.7-10.9).
+///   <see cref="Ti99MemoryCard.Ram"/> holds the segments in address order: <c>&gt;2000</c>-<c>&gt;3FFF</c> first,
+///   then <c>&gt;A000</c>-<c>&gt;FFFF</c>.
 ///  </para>
 ///  <para>
-///   The card doesn't take the system RESET (§8.2), so the console's power-on leaves it as it was. This model's
-///   readings: it starts as zeros, where a dynamic RAM's contents at power-up are whatever its cells settle to, and
-///   it keeps them over the console's power cycle, which this model takes not to reach the box.
+///   The card doesn't take the system RESET (§8.2), so the console's power-on leaves it as it was.
+///  </para>
+///  <para>
+///   A console modified to hold the same 32K itself, on the 16-bit bus, is <see cref="Ti99Bus.ExpansionRam"/>.
 ///  </para>
 /// </remarks>
-public sealed class Ti99MemoryExpansion : Ti99PeripheralCard
+public sealed class Ti99MemoryExpansion() : Ti99MemoryCard(Size)
 {
     /// <summary>
     ///  The bytes of RAM.
@@ -34,15 +36,11 @@ public sealed class Ti99MemoryExpansion : Ti99PeripheralCard
     private const ushort HighStart = 0xA000;
     private const int HighOffset = LowEnd - LowStart;
 
-    private readonly byte[] _ram = new byte[Size];
+    /// <inheritdoc/>
+    public override string Description => "the 32K memory expansion";
 
     /// <summary>
-    ///  Gets the RAM: <c>&gt;2000</c>-<c>&gt;3FFF</c>, then <c>&gt;A000</c>-<c>&gt;FFFF</c>.
-    /// </summary>
-    public Memory<byte> Ram => _ram;
-
-    /// <summary>
-    ///  Gets the offset in <see cref="Ram"/> of an address the card answers.
+    ///  Gets the offset in the RAM of an address the card answers.
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The offset, or -1 when the card doesn't answer the address.</returns>
@@ -54,16 +52,7 @@ public sealed class Ti99MemoryExpansion : Ti99PeripheralCard
     };
 
     /// <inheritdoc/>
-    public override byte? PeekMemory(ushort address) => OffsetOf(address) is >= 0 and var offset ? _ram[offset] : null;
-
-    /// <inheritdoc/>
-    public override void WriteMemory(ushort address, byte value)
-    {
-        if (OffsetOf(address) is >= 0 and var offset)
-        {
-            _ram[offset] = value;
-        }
-    }
+    public override int Locate(ushort address) => OffsetOf(address);
 
     /// <inheritdoc/>
     /// <remarks>

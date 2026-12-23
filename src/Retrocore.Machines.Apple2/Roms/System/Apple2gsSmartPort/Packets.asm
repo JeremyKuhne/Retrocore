@@ -4,7 +4,7 @@
 ;; Sends a packet to a device on the bus: waits for its ACK, raises REQ, writes the packet, and waits for ACK to fall.
 ;; In: PacketPointer = the contents, PacketSize = their size
 ;; In: Unit = the unit, PacketType = the packet's type
-;; Out: carry = set when the device was not there, or did not take the packet
+;; Out: carry = set when the device was not there (clear for that in ROM 03), or did not take the packet
 .proc SendPacket
     jsr PreparePacket
     ldx #IWM_SWITCHES
@@ -18,19 +18,42 @@
     jsr UseBankE1
     lda SelectDrive1,x
     lda MotorOn,x
+.if ROM_VERSION = 3
+    ; The looks are at the normal speed. B has the speed register.
+    lda l:SpeedRegister
+    xba
+    and #<(~SPEED_FAST)
+    sta l:SpeedRegister
+    ldy #50
+.else
     ldy #140
+.endif
 
-    ;; Up to 140 looks for ACK.
+    ;; Looks for ACK, up to the count in Y.
     WaitReady:
     lda ReadMode,x
     bmi Ready
     dey
     bne WaitReady
+.if ROM_VERSION = 3
+    xba
+    sta l:SpeedRegister
+    xba
+    sec
+
+    ; This clears the carry again: the caller then waits for an answer as if a device were there.
+    jmp Taken
+.else
     sec
     jmp Finish
+.endif
 
     ;; The device is ready: raises REQ, and writes the first sync byte with the switch to writing.
     Ready:
+.if ROM_VERSION = 3
+    xba
+    sta l:SpeedRegister
+.endif
     lda Phase0On,x
     ldy #PACKET_START_SIZE - 1
 
@@ -197,18 +220,50 @@
     and #IWM_WRITING
     bne WaitEmpty
     sta LoadLatch,x
+.if ROM_VERSION = 3
+    ldy #10
+
+    ; The looks are at the normal speed. B has the speed register.
+    lda l:SpeedRegister
+    xba
+    and #<(~SPEED_FAST)
+    sta l:SpeedRegister
+
+    ;; Up to 9 looks for ACK to fall.
+    WaitTaken:
+    dey
+    beq NotTaken
+    lda ReadMode,x
+    bmi WaitTaken
+    xba
+    sta l:SpeedRegister
+    bra Taken
+
+    ;; ACK did not fall.
+    NotTaken:
+    xba
+    sta l:SpeedRegister
+.else
     ldy #28
 
     ;; Up to 27 looks for ACK to fall.
     WaitTaken:
     dey
     bne LookTaken
+.endif
     lda #1
 
     ;; The device did not take the packet, or did not send one.
     Fail:
     ldx #IWM_SWITCHES
     sec
+.if ROM_VERSION = 3
+    bra Finish
+
+    ;; The device took it.
+    Taken:
+    clc
+.else
     bcs Finish
 
     ;; Looks at ACK.
@@ -216,6 +271,7 @@
     lda ReadMode,x
     bmi WaitTaken
     clc
+.endif
 
     ;; Lowers REQ, and goes back to reading.
     Finish:

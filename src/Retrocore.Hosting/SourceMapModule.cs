@@ -282,8 +282,9 @@ internal sealed partial class SourceMapModule : IDebugModule
 
     // The constants an instruction addresses memory through, as STA CursorColumn or LDA (TextBase),Y do: a constant the
     // operand names whose value is the address the instruction's bytes encode, its memory operand or pointer, or on the
-    // 6809 an indirect or PC-relative postbyte's address. Matching the value leaves out an immediate value, an index's
-    // offset and a term added to another address, and picks the right one of names that differ only in case or scope.
+    // 6809 an indirect or PC-relative postbyte's address, or whose offset is a data bank operand's. Matching the value
+    // leaves out an immediate value, an index's offset and a term added to another address, and picks the right one of
+    // names that differ only in case or scope.
     private static (string Name, long Value, IsaDescription Cpu, string? Path)[] AddressConstantsOf(
         AssemblyResult result,
         Dictionary<string, string> sourceNames,
@@ -340,10 +341,14 @@ internal sealed partial class SourceMapModule : IDebugModule
 
             ReadOnlySpan<byte> bytes = result.Sections[entry.Section].Bytes.Span.Slice(entry.Offset, entry.Size);
             uint at = (uint)(entry.Address + relocation) & isa.AddressMask;
-            if (EncodedAddress(bytes, at, isa) is not { } address) { continue; }
+            if (EncodedAddress(bytes, at, isa) is not { } encoded) { continue; }
             foreach (AssemblySymbol symbol in OperandConstants(entry.Operand, byName))
             {
-                if (symbol.Value == address) { found.Add((symbol, isa.Description)); }
+                bool named = encoded.InDataBank
+                    ? symbol.Value >> isa.PcWrapBits != 0 && (symbol.Value & (uint.MaxValue >> (32 - isa.PcWrapBits))) == encoded.Address
+                    : symbol.Value == encoded.Address;
+
+                if (named) { found.Add((symbol, isa.Description)); }
             }
         }
 
@@ -357,19 +362,40 @@ internal sealed partial class SourceMapModule : IDebugModule
     }
 
     // The address an instruction's bytes give it to access: a memory or pointer operand, or a postbyte's pointer or
-    // PC-relative target; null for immediate values, registers, offsets from a register and branches.
-    private static uint? EncodedAddress(ReadOnlySpan<byte> bytes, uint address, InstructionSet isa)
+    // PC-relative target; null for immediate values, registers, offsets from a register and branches. An operand in the
+    // data bank gives only its offset there, and the bank is the constant's to say: the 65C816's ORA A:SettingBorder,
+    // $E102DC, is ORA $02DC. An indexed one can start from a base before its table, as BuffersMade,X with X from $C1,
+    // so it names nothing.
+    private static (uint Address, bool InDataBank)? EncodedAddress(ReadOnlySpan<byte> bytes, uint address, InstructionSet isa)
     {
         if (!Disassembler.TryDecode(bytes, address, isa, out DisassembledInstruction instruction)) { return null; }
-        if (isa.PcWrapBits < isa.AddressBits) { return instruction.MemoryOperandAddress(); }
+        if (isa.PcWrapBits < isa.AddressBits)
+        {
+            OperandForm banked = instruction.Form;
+            uint? known = instruction.MemoryOperandAddress()
+                ?? (banked.AddressBank == IsaBankSource.Encoded ? instruction.DirectTarget : null);
+
+            if (known is { } full) { return (full, false); }
+            bool inDataBank = banked.HasAddressOperand
+                && banked.Role == OperandRole.Memory
+                && !banked.IsIndexed
+                && banked.AddressBank == IsaBankSource.Data;
+
+            return inDataBank ? (instruction.Operand, true) : null;
+        }
+
         OperandForm form = instruction.Form;
         if (form.FieldCount == 0) { return null; }
         if (form.HasPostbyte)
         {
-            return instruction.PostbyteReference == PostbyteReference.None ? null : (uint)instruction.Operand & isa.AddressMask;
+            return instruction.PostbyteReference == PostbyteReference.None
+                ? null
+                : ((uint)instruction.Operand & isa.AddressMask, false);
         }
 
-        return form.Role == OperandRole.None || form.IsRegisterRelative ? null : (uint)instruction.Operand & isa.AddressMask;
+        return form.Role == OperandRole.None || form.IsRegisterRelative
+            ? null
+            : ((uint)instruction.Operand & isa.AddressMask, false);
     }
 
     // The constants an operand's names can mean.

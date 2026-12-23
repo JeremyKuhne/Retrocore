@@ -642,7 +642,7 @@ They also read Pascal 1.0's: `UCSD Pascal 1.0_1.DSK` and `1.0_2.DSK`, and Apple 
 
 ## What is not done yet
 
-- **The p-System's listings and code files.** Version IV.0's differ from II.1's, and nothing reads them yet.
+- **The p-System's listings.** Version IV.0's differ from II.1's, and nothing reads them yet.
 - **Writing files to Pascal volumes.** `--pascal` reads the Apple II's Pascal volumes and builds SOS ones, but has no
   command that puts a file on a Pascal volume; `PascalVolume` can, for the compiles above.
 - **What the decompiler leaves out**, each a warning: a unit's variables, whether the library declares the unit or it is

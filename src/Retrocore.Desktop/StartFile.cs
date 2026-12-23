@@ -170,7 +170,7 @@ internal static class StartFile
                 return "bbcb";
             case "ccc":
                 return "coco2";
-            case "dgn":
+            case "dgn" or "vdk":
                 return "dragon64";
             case "col":
                 return "colecovision";

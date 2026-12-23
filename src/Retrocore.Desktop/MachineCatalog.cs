@@ -241,6 +241,15 @@ internal static class MachineCatalog
         new("Disk controller", Value: true, "Disk Extended Color BASIC and four drives"),
     ], Default: false);
 
+    private static readonly MachineChoice s_dragonDisk = DragonDisk("DragonDOS");
+    private static readonly MachineChoice s_tanoDisk = DragonDisk("SuperDOS");
+
+    private static MachineChoice DragonDisk(string dos) => new("diskController", "Disk controller",
+    [
+        new("None", Value: false, "Tapes and cartridges"),
+        new("Disk controller", Value: true, $"{dos} and four drives"),
+    ], Default: false);
+
     private static readonly MachineChoice s_bbcSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489 through the internal speaker"), new("Off", "off")], "speaker");
 
@@ -445,17 +454,18 @@ internal static class MachineCatalog
             [
                 new("ramKilobytes", "Memory", [new("32 KB", 32), new("64 KB", 64, "A later board's")], 32),
                 s_cocoCpu,
+                s_dragonDisk,
                 s_cocoSound,
             ]),
         new("dragon64", "Dragon 64", "6809, Extended Color BASIC with a 64K mode, serial and printer ports and 64 KB, on PAL",
             Options(("machine", "dragon"), ("model", "dragon64")),
-            [s_cocoCpu, s_cocoSound]),
+            [s_cocoCpu, s_dragonDisk, s_cocoSound]),
         new("tano64", "Tano Dragon 64", "The Dragon 64 made for the United States, on NTSC",
             Options(("machine", "dragon"), ("model", "tano64")),
-            [s_cocoCpu, s_cocoSound]),
+            [s_cocoCpu, s_tanoDisk, s_cocoSound]),
         new("dragon200", "Dragon 200", "Eurohard's Dragon 64, on PAL",
             Options(("machine", "dragon"), ("model", "dragon200")),
-            [s_cocoCpu, s_cocoSound]),
+            [s_cocoCpu, s_dragonDisk, s_cocoSound]),
         new("pet2001-basic2", "Commodore PET 2001 with BASIC 2", "6502, BASIC 2 (the upgrade ROMs), two Datasettes and 8 KB",
             Options(("machine", "pet"), ("model", "pet2001-basic2")),
             [s_petRam, s_petSnowOff, s_petSound]),
@@ -611,7 +621,7 @@ internal static class MachineCatalog
     private static readonly string[] s_commodoreDisks = ["d64", "g64"];
     private static readonly string[] s_commodoreTapes = ["tap", "wav", "prg", "t64"];
     // What the Dragons take.
-    private static readonly MachineMedia s_dragonMedia = new([], ["cas", "wav"], ["dgn", "rom"], []);
+    private static readonly MachineMedia s_dragonMedia = new(["vdk", "dsk", "jvc", "dmk"], ["cas", "wav"], ["dgn", "rom"], []);
 
     private static readonly string[] s_macDisks = ["dc42", "image", "img", "dsk"];
     private static readonly string[] s_c128Disks = ["d64", "g64", "d71", "g71"];
@@ -904,7 +914,8 @@ internal static class MachineCatalog
 
     /// <summary>
     ///  Gets why a launch configuration cannot take a setting, if it cannot, as the extension's <c>refusal</c> has it:
-    ///  one that starts with disks keeps its drives, an Atari with a cartridge in BASIC's slot keeps BASIC out, and a
+    ///  one that starts with disks keeps its drives, an Atari with a cartridge in BASIC's slot keeps BASIC out, a Dragon
+    ///  with a cartridge in its one port takes no disk controller, and a
     ///  128 that starts with a .d71 or .g71, or has one in a drive now, keeps the 1571 that reads it.
     /// </summary>
     /// <param name="name">The machine's name, for the message.</param>
@@ -930,6 +941,14 @@ internal static class MachineCatalog
             return CatalogMachine.HasBuiltInBasic(Text(configuration["model"]))
                 ? $"{name} starts with a cartridge, which covers the built-in BASIC."
                 : $"{name} starts with a cartridge in BASIC's slot, so BASIC stays out.";
+        }
+
+        if (choice.Option == "diskController"
+            && Equals(value, objB: true)
+            && Text(configuration["machine"]) == "dragon"
+            && Text(configuration["cartridge"]) is not null)
+        {
+            return $"{name} starts with a cartridge in its one port, so it takes no disk controller.";
         }
 
         if (choice.Option == "diskModel" && Equals(value, objB: "1541") && StartsWithDoubleSidedDisk(configuration))
@@ -1128,13 +1147,14 @@ internal static class MachineCatalog
     /// <param name="choice">The setting.</param>
     /// <param name="configuration">The launch configuration; what it gives the setting itself doesn't matter.</param>
     /// <returns>
-    ///  The setting's default, except that disks given bring their disk controller, a Macintosh's second disk its
+    ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, a Macintosh's second disk its
     ///  external drive and its third the upper one, an Atari cartridge takes BASIC's place, and an executable leaves an XL's or XE's built-in BASIC
     ///  off.
     /// </returns>
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {
         if (choice.Option == "diskController" && StartsWithDisks(configuration)) { return true; }
+        if (choice.Option == "diskController" && NamesDragonDos(configuration)) { return true; }
         if (choice.Option == "externalDrive" && NamesDisks(configuration, 2)) { return true; }
         if (choice.Option == "upperDrive" && NamesDisks(configuration, 3)) { return true; }
 
@@ -1144,6 +1164,11 @@ internal static class MachineCatalog
 
         return basicOff ? "none" : choice.Default;
     }
+
+    // Whether a Dragon's launch names its disk controller's DOS, which fits the controller.
+    private static bool NamesDragonDos(JsonObject configuration) =>
+        Text(configuration["machine"]) == "dragon"
+            && (Text(configuration["dragonDos"]) is not null || Text(configuration["dosRom"]) is not null);
 
     // A Macintosh's second entry in disks plugs its external drive in, and the Macintosh SE's third puts in its upper
     // internal one.

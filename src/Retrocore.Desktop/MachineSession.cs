@@ -1219,6 +1219,15 @@ internal sealed class MachineSession : DisposableBase
             }
         }
 
+        try
+        {
+            Host.SaveSlotSettings();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _outputNotes.Add($"The battery RAM file could not be written: {exception.Message}");
+        }
+
         OnChanged();
         return answer;
     }

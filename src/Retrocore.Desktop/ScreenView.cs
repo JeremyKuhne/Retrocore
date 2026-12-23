@@ -47,7 +47,7 @@ internal sealed class ScreenView : Control
     private readonly bool[] _held = new bool[2];
     private readonly bool[] _latched = new bool[2];
 
-    // The Apple IIgs's keys, held while they are down rather than typed.
+    // The Apple IIgs's or the Macintosh's keys, held while they are down rather than typed.
     private readonly HeldKeys _heldKeys;
 
     // The mouse card's mouse: whether its button is down, and whether the pointer is hidden over the picture while
@@ -762,7 +762,7 @@ internal sealed class ScreenView : Control
             return;
         }
 
-        if (_host.HoldsKeys && _heldKeys.Press(e.PhysicalKey))
+        if (_host.HoldsKeys && _heldKeys.Press(e.PhysicalKey, _host.KeyMapName))
         {
             e.Handled = true;
             return;

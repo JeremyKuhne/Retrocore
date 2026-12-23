@@ -19,14 +19,7 @@ public sealed record CocoConfiguration
     /// <summary>
     ///  Gets the model's board.
     /// </summary>
-    public CocoBoard Board => Model switch
-    {
-        CocoModel.Dragon32 => CocoBoard.Dragon32,
-        CocoModel.Dragon64 => CocoBoard.Dragon64,
-        CocoModel.Tano64 => CocoBoard.Tano64,
-        CocoModel.Dragon200 => CocoBoard.Dragon200,
-        _ => CocoBoard.Coco
-    };
+    public CocoBoard Board => CocoBoard.For(Model);
 
     /// <summary>
     ///  Gets the RAM in kilobytes: 4, 16, 32 or 64 on a CoCo 1, 16 or 64 on a CoCo 2, 128 or 512 on a CoCo 3, 32 or

@@ -316,6 +316,10 @@ internal static class LaunchMedia
             && list.Any(path => path?.GetValueKind() == System.Text.Json.JsonValueKind.String);
 
         if (configuration["disks"] is JsonValue && configuration.String("disks") is { Length: > 0 }) { disks = true; }
+
+        // A Dragon's launch that names its DOS fits the controller it runs on.
+        bool dos = configuration.String("dragonDos") is not null || configuration.String("dosRom") is not null;
+        if (dos && configuration.String("machine") == DebugMachines.Dragon) { disks = true; }
         return configuration.Bool("diskController") ?? disks;
     }
 

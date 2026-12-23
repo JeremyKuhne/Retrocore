@@ -282,6 +282,32 @@ public class MacKeyboardTests
         Keyboard.Release(MacKey.B);
         Ask(Instant).Should().Be(0x97);
 
+        // A small letter lifts Caps Lock, which goes down again, unless it was let go meanwhile.
+        Keyboard.Press(MacKey.CapsLock);
+        Type("aB").Should().Equal(0x73, 0xF3, 0x01, 0x81, 0x73, 0x71, 0x17, 0x97, 0xF1);
+        Keyboard.Type('a');
+        for (int i = 0; i < 60 && !Keyboard.IsDown(MacKey.A); i++) { RunFor(milliseconds: 1); }
+        Keyboard.Release(MacKey.CapsLock);
+        RunFor(milliseconds: 100);
+        Keyboard.IsDown(MacKey.CapsLock).Should().BeFalse();
+        Drain().Should().Equal(0xF3, 0x01, 0x81);
+
+        // As a character without Shift lifts a held one.
+        Keyboard.Press(MacKey.Shift);
+        Type("-_").Should().Equal(0x71, 0xF1, 0x37, 0xB7, 0x71, 0x37, 0xB7);
+        Keyboard.Release(MacKey.Shift);
+        Ask(Instant).Should().Be(0xF1);
+
+        // Pressing the reset switch lets go of a typed key, not of one held.
+        Keyboard.Press(MacKey.CapsLock);
+        Keyboard.Type('a');
+        Keyboard.Type('b');
+        for (int i = 0; i < 60 && !Keyboard.IsDown(MacKey.A); i++) { RunFor(milliseconds: 1); }
+        Keyboard.StopTyping();
+        Keyboard.Pending.Should().Be(0);
+        (Keyboard.IsDown(MacKey.A), Keyboard.IsDown(MacKey.CapsLock)).Should().Be((false, true));
+        Keyboard.Release(MacKey.CapsLock);
+
         // Pressed while typing holds them, a key and Shift stay down too.
         Keyboard.Type('B');
         for (int i = 0; i < 60 && !Keyboard.IsDown(MacKey.B); i++) { RunFor(milliseconds: 1); }

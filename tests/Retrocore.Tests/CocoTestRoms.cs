@@ -57,14 +57,25 @@ internal static class CocoTestRoms
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The ROMs.</returns>
-    internal static CocoRoms Dragon(CocoModel model = CocoModel.Dragon32)
+    internal static CocoRoms Dragon(CocoModel model = CocoModel.Dragon32) =>
+        DragonDump(directory => CocoRoms.Load(model, directory));
+
+    /// <summary>
+    ///  Gets the DOS of a Dragon's disk controller, or ends the test as inconclusive, as <see cref="Dragon"/> does.
+    /// </summary>
+    /// <param name="superDos">Whether it is SuperDOS for the Color Computer's controller.</param>
+    /// <returns>The 8 KB ROM.</returns>
+    internal static byte[] DragonDos(bool superDos = false) =>
+        DragonDump(directory => CocoRoms.LoadDragonDos(directory, superDos));
+
+    private static TRom DragonDump<TRom>(Func<string, TRom> load)
     {
         string directory = Environment.GetEnvironmentVariable("RETROCORE_DRAGON_ROMS")
             ?? Path.Join(ExternalTestData.Root, "dragon-roms", "extract");
 
         try
         {
-            return CocoRoms.Load(model, directory);
+            return load(directory);
         }
         catch (FileNotFoundException missing)
         {

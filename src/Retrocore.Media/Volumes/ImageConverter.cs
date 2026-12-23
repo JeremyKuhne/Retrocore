@@ -25,6 +25,7 @@ public static class ImageConverter
     private const int AppleTrack = 16 * DosDisk.SectorSize;
     private const int BlockSize = 512;
     private const string CommentNote = "The image's comment is not kept.";
+    private const string NameNote = "The VDK's name for the disk is not kept.";
     private const string MetaNote = "What the WOZ says of its disk, such as its title, is not kept.";
     private const string NotMacintosh = "-not a Macintosh disk-";
     private const string ExtraNote = "The 2MG's comment and creator data are not kept.";
@@ -119,6 +120,7 @@ public static class ImageConverter
             "ProDOS blocks" => Blocks(Wrap(image, locked: false), locked: false),
             "Macintosh blocks" when image.Length % BlockSize == 0 => Blocks(Wrap(image, locked: false), locked: false),
             "JV1" or "JV3" or "JVC" => Floppy(Whole(image, reading.Format), []),
+            VdkFormat.Name => Floppy(Whole(image, reading.Format), [], VdkFormat.HasName(image) ? NameNote : null),
             "DMK" => Floppy(Whole(image, reading.Format), [], RestNote(image, DmkFormat.ImageLength(image))),
             "IMD" => Floppy(ImdFormat.Read(image), [], HasImdComment(image) ? CommentNote : null),
             "TD0" => Floppy(TelediskFormat.Read(image), [], TelediskFormat.HasComment(image) ? CommentNote : null),
@@ -316,6 +318,11 @@ public static class ImageConverter
         {
             targets.Add(new("SSD", "ssd", () => Acorn("SSD")));
             if (disk.Sides > 1) { targets.Add(new("DSD", "dsd", () => Acorn("DSD"))); }
+        }
+
+        if (sectors.Any(sector => sector.DoubleDensity && sector.Data.Length == JvcFormat.SectorSize))
+        {
+            targets.Add(new(VdkFormat.Name, "vdk", () => Encode(VdkFormat.Name)));
         }
 
         if (sectors.Any(sector => sector.DoubleDensity && sector.Data.Length == 512))

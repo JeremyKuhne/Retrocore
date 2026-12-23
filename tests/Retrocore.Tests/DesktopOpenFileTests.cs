@@ -70,6 +70,7 @@ public sealed class DesktopOpenFileTests
     [DataRow("game.2mg", 819_264, "apple2-iie-enhanced")]
     [DataRow("game.hdv", 33_553_920, "apple2-iie-enhanced")]
     [DataRow("game.dsk", 337_568, "altair")]
+    [DataRow("game.vdk", 184_332, "dragon64")]
     [DataRow("game.atr", 92_176, "atari800xl")]
     [DataRow("game.ssd", 102_400, "bbcb")]
     [DataRow("game.rom", 8192, null)]

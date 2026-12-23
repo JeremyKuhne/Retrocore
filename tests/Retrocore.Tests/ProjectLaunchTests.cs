@@ -1619,6 +1619,47 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  An Apple IIgs target's cards, a Disk II among them, are in before the firmware runs, with a saved machine's over
+    ///  them, so the firmware gives each its slot.
+    /// </summary>
+    [TestMethod]
+    public void AppleIIgsCardsHaveTheirSlots()
+    {
+        _ = Apple2gsRoms.LoadOrSkip(Apple2gsRomVersion.Rom01);
+        Write("retrocore.json", """
+            { "sdk": "1", "cpu": "w65c816", "sources": ["main.s"], "targets": { "t": {
+                "machine": "apple2gs", "environment": "bare", "cards": { "4": "diskII16", "5": "mockingboard", "6": "proFile" } } } }
+            """);
+
+        Write("main.s", """
+            .include <machine.inc>
+            .a8
+            .i8
+            Loop:
+                bra  Loop
+            """);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        JsonObject launch = Launch("t");
+        launch["romDirectory"] = Apple2gsRoms.Directory;
+        client.Request("launch", launch);
+        Cards().Should().Be("""{"1":"empty","2":"empty","3":"empty","4":"diskII16","5":"mockingboard","6":"proFile","7":"empty"}""");
+        Evaluate("[$C02D]").Should().StartWith("$F0");
+
+        launch = Launch("t");
+        launch["romDirectory"] = Apple2gsRoms.Directory;
+        launch["machineState"] = new JsonObject { ["cards"] = new JsonObject { ["5"] = "diskII13", ["6"] = "empty" } };
+        client.Request("launch", launch);
+        Cards().Should().Be("""{"1":"empty","2":"empty","3":"empty","4":"diskII16","5":"diskII13","6":"empty","7":"empty"}""");
+        Evaluate("[$C02D]").Should().StartWith("$B0");
+
+        string? Cards() => client.Request("retro/devices", [])["configuration"]?["cards"]?.ToJsonString();
+        string Evaluate(string expression) =>
+            client.Request("evaluate", new JsonObject { ["expression"] = expression }).String("result") ?? "";
+    }
+
+    /// <summary>
     ///  An Apple IIgs target launches at <c>$2000</c> in emulation mode, its source steps on into native mode, and the
     ///  memory guard stops at its writes into the Monitor's input buffer, just above the stack, and vectors, but not at
     ///  one into the screen, or into its stack once native mode has it in the input buffer.

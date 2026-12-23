@@ -19,6 +19,9 @@ internal readonly record struct Apple2gsToolCall(ushort Error, bool Carry, ushor
     // The place of the program's results in bank $00.
     private const int Outcome = 0x2F80;
 
+    // The top of the stack for the call. A window with a title takes more than the 512 bytes that a reset leaves.
+    private const int Stack = 0x1FFF;
+
     /// <summary>
     ///  Gets the result as one word.
     /// </summary>
@@ -45,7 +48,7 @@ internal readonly record struct Apple2gsToolCall(ushort Error, bool Carry, ushor
         int resultWords,
         params ReadOnlySpan<ushort> arguments)
     {
-        List<byte> program = [0x18, 0xFB, 0xC2, 0x30];
+        List<byte> program = [0x18, 0xFB, 0xC2, 0x30, 0xA9, Stack & 0xFF, Stack >> 8, 0x1B, 0xA9, 0x00, 0x00];
         for (int i = 0; i < resultWords; i++) { program.AddRange([0xF4, 0x00, 0x00]); }
         foreach (ushort argument in arguments) { program.AddRange([0xF4, (byte)argument, (byte)(argument >> 8)]); }
 
@@ -65,7 +68,7 @@ internal readonly record struct Apple2gsToolCall(ushort Error, bool Carry, ushor
         byte[] bytes = Bytes(machine, Outcome, 6 + resultWords * 2);
         ushort[] results = new ushort[resultWords];
         for (int i = 0; i < resultWords; i++) { results[i] = Word(bytes, 6 + i * 2); }
-        return new(Word(bytes, 0), (bytes[2] & 1) != 0, results, 0x1FF - Word(bytes, 4));
+        return new(Word(bytes, 0), (bytes[2] & 1) != 0, results, Stack - Word(bytes, 4));
 
         static ushort Word(byte[] bytes, int at) => BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(at));
     }

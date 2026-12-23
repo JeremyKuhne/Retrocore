@@ -60,7 +60,7 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | `machines/c64/machine.inc` | `c64` | the screen and colour RAM and the screen's size, the VIC-II's, the SID's and CIA 1's keyboard registers, and the kernal's character in, character out, STOP key test, get, screen size and cursor place, written here |
 | `machines/vic20/machine.inc` | `vic20` | the screen and colour RAM, at `$1E00` and `$9600` or, with RAM in block 1 (`RC_RAM_KB` over 8), `$1000` and `$9400`, the screen's page and size, the VIC's first, volume and colour registers and VIA 2's keyboard ports, and the kernal's character in, character out, STOP key test, get, screen size and cursor place, written here |
 | `machines/bbc/machine.inc` | `bbca`, `bbcb` | `MosEquates.asm` and `MosEntries.asm` |
-| `machines/ti99/machine.inc` | `ti99-4a` | the scratchpad, with the bytes the keyboard scan uses and the console's workspace, the sound, VDP, speech and GROM ports, the screen's size, and the console ROM's keyboard scan, written here |
+| `machines/ti99/machine.inc` | `ti99-4a`, `ti99-4qi` | the scratchpad, with the bytes the keyboard scan uses and the console's workspace, the sound, VDP, speech and GROM ports, the screen's size, and the console ROM's keyboard scan, written here |
 | `machines/coco/machine.inc` | every Color Computer | the text screen and its size, and Color BASIC's documented calls: the table of vectors at `$A000` (POLCAT, CHROUT, CSRDON, BLKIN, BLKOUT, JOYIN, WRTLDR) |
 | `machines/trs80/machine.inc` | the TRS-80s whose ROM is Level II: the Model I with Level II, the Model III and the Model 4 (not the 4P, whose boot ROM loads it from a disk), but not in `cpm`, whose Model 4 system pages the ROM out | the keyboard's matrix, the video RAM and the screen's size, and Level II's documented calls: the keyboard scan, display, printer, line input, key wait and delay |
 
@@ -98,10 +98,11 @@ the 32K memory expansion. Elsewhere `<rc.inc>` stops the build with an error tha
 [`sample/portable`](../../sample/portable) builds one program for each 6502 target,
 [`sample/portable-z80`](../../sample/portable-z80) one for each Z80 target and
 [`sample/portable-6809`](../../sample/portable-6809) one for each 6809 target, and
-[`sample/portable-tms9900`](../../sample/portable-tms9900) one for the TI-99/4A, and each plays its transcripts on them.
-Where the environment starts the program at its first byte, as `cpm` and `sos` do, the program puts a jump to its entry
-in STARTUP (`portable-z80`'s `src/platform/cpm/start.s`, `portable`'s `src/platform/sos/start.s`), which comes before
-the routines in CODE. Each sample's `long.transcript` types a name longer than its buffer.
+[`sample/portable-tms9900`](../../sample/portable-tms9900) one for the TI-99/4A and 99/4QI, and each plays its
+transcripts on them. Where the environment starts the program at its first byte, as `cpm` and `sos` do, the program
+puts a jump to its entry in STARTUP (`portable-z80`'s `src/platform/cpm/start.s`, `portable`'s
+`src/platform/sos/start.s`), which comes before the routines in CODE. Each sample's `long.transcript` types a name
+longer than its buffer.
 
 | Machine | What differs |
 | --- | --- |
@@ -220,8 +221,8 @@ Apple IIgs's from Apple's *Firmware Reference* and the emulator, and the TI-99/4
 | `apple1-4k` to `-32k` | `$0300` | `$0280` to the top of RAM | all but the Woz Monitor's `$24-$2B` |
 | `apple2gs` | `$2000` | bank `$00`'s `$0300-$03CF`, `$0800-$BFFF` | `$06-$09`, `$FA-$FD` |
 | `apple3` | `$2000` | `$0200-$03FF`, `$0C00-$BFFF` | `$00-$BF` |
-| `ti99-4a` | `$8300` | `$8300-$836F`, `$8380-$83BF` of the scratchpad | none |
-| `ti99-4a-32k` | `$A000` | the same, and `$2000-$3FFF` and `$A000-$FFFB` | none |
+| `ti99` | `$8300` | `$8300-$836F`, `$8380-$83BF` of the scratchpad | none |
+| `ti99-32k` | `$A000` | the same, and `$2000-$3FFF` and `$A000-$FFFB` | none |
 | `pet-4k` to `-32k` | `$0800` | `$0400` to the top of RAM | `$00-$8C`, BASIC's, while it isn't running |
 | `bbc-32k` (model B), `bbc-16k` (model A) | `$2000` | from PAGE (`$1900` with the DFS, `$0E00`) to MODE 7's screen | `$70-$8F` |
 

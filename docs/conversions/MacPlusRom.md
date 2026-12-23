@@ -131,8 +131,8 @@ every other name is this source's own.
    (`FilesKeepWhatTheirSourceSays`): every routine of these modules that says what it keeps runs in one of the two
    tests, but for `GetVolumeBlock`. QuickDraw and the Font Manager draw every kind of shape, text, region and image in
    an image of the test's own, then keep the same drawing in a picture and draw it from there, which gives the same
-   image (`DrawingKeepsWhatItsSourceSays`): every routine of theirs that says what it keeps runs, but for `MaskAt`, which
-   nothing calls. `PushVerbPattern` and `StartRegionMask`, which leave something on the stack for their caller, run
+   image (`DrawingKeepsWhatItsSourceSays`): every routine of theirs that says what it keeps runs, but for `MaskAt`,
+   which nothing calls. `PushVerbPattern` and `StartRegionMask`, which leave something on the stack for their caller, run
    unchecked. `GetBlock`'s registers aren't checked, as it goes back into its caller before it
    returns. The managers after them are called as a program calls them, one that the test starts in the Finder's place:
    it fills and moves the heap, makes a resource file and writes it anew, moves windows, chooses from menus, uses

@@ -228,7 +228,7 @@ MESSAGE_DRAW_MEMBER = $8002
 ;; The number of the Control Manager's messages that <ListMessages> has.
 MESSAGES_KNOWN = 20
 
-;; The bytes of a list's control that NewControl makes.
+;; The bytes of a list's control that <NewControl> makes.
 LIST_CONTROL_SIZE = $38
 
 ;; The bytes of a list's color table.
@@ -356,40 +356,40 @@ TOOL_MULTIPLY = $090B
 ;; The number of the Toolbox's call <UDivide>.
 TOOL_U_DIVIDE = $0B0B
 
-;; The number of the Toolbox's call InvalRect.
+;; The number of the Toolbox's call <InvalRect>.
 TOOL_INVAL_RECT = $3A0E
 
-;; The number of the Toolbox's call NewControl.
+;; The number of the Toolbox's call <NewControl>.
 TOOL_NEW_CONTROL = $0910
 
-;; The number of the Toolbox's call HideControl.
+;; The number of the Toolbox's call <HideControl>.
 TOOL_HIDE_CONTROL = $0E10
 
-;; The number of the Toolbox's call ShowControl.
+;; The number of the Toolbox's call <ShowControl>.
 TOOL_SHOW_CONTROL = $0F10
 
-;; The number of the Toolbox's call SetCtlValue.
+;; The number of the Toolbox's call <SetCtlValue>.
 TOOL_SET_CTL_VALUE = $1910
 
-;; The number of the Toolbox's call GetCtlValue.
+;; The number of the Toolbox's call <GetCtlValue>.
 TOOL_GET_CTL_VALUE = $1A10
 
-;; The number of the Toolbox's call SetCtlParams.
+;; The number of the Toolbox's call <SetCtlParams>.
 TOOL_SET_CTL_PARAMS = $1B10
 
-;; The number of the Toolbox's call GrowSize.
+;; The number of the Toolbox's call <GrowSize>.
 TOOL_GROW_SIZE = $1E10
 
-;; The number of the Toolbox's call SetCtlAction.
+;; The number of the Toolbox's call <SetCtlAction>.
 TOOL_SET_CTL_ACTION = $2010
 
-;; The number of the Toolbox's call SetCtlRefCon.
+;; The number of the Toolbox's call <SetCtlRefCon>.
 TOOL_SET_CTL_REF_CON = $2210
 
-;; The number of the Toolbox's call EraseControl.
+;; The number of the Toolbox's call <EraseControl>.
 TOOL_ERASE_CONTROL = $2410
 
-;; The number of the Toolbox's call DrawOneCtl.
+;; The number of the Toolbox's call <DrawOneCtl>.
 TOOL_DRAW_ONE_CTL = $2510
 
 ;; The number of the Toolbox's call <DrawMember>.

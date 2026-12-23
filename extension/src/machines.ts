@@ -449,6 +449,17 @@ const altoPrinter: MachineChoice = {
     default: false
 };
 
+const altoBoot: MachineChoice = {
+    option: "bootKeys",
+    label: "Boot from",
+    values: [
+        { label: "The disk pack", detail: "Drive 0's", value: "" },
+        { label: "The network", detail: "A boot server's first file, as with BS held; wants the Ethernet", value: "BS" },
+        { label: "The network's Executive", detail: "The Executive that starts a boot server's programs, as with BS and ' held; wants the Ethernet", value: "BS '" }
+    ],
+    default: ""
+};
+
 const altoEthernet: MachineChoice = {
     option: "ethernet",
     label: "Ethernet",
@@ -824,8 +835,18 @@ const colecoSound: MachineChoice = {
     default: "speaker"
 };
 
-// The TI-99/4A's choices: the expansion box with its 32K memory expansion, its disk controller, its RS232 card and
+// The TI-99/4A's and 99/4QI's choices: the video standard, the expansion box with its 32K memory expansion, its disk controller, its RS232 card and
 // its P-Code card, the Speech Synthesizer, and its sound.
+const ti99Video: MachineChoice = {
+    option: "video",
+    label: "Video",
+    values: [
+        { label: "NTSC", detail: "The TMS9918A at 60 Hz", value: "ntsc" },
+        { label: "PAL", detail: "The TMS9929A at 50 Hz", value: "pal" }
+    ],
+    default: "ntsc"
+};
+
 const ti99Expansion: MachineChoice = {
     option: "memoryExpansion",
     label: "Memory expansion",
@@ -2120,7 +2141,7 @@ export const machines: readonly Machine[] = [
         choices: [adamExpander, adamSound]
     },
     // The Alto II XM runs its microcode from the SDK's ROM sources and boots the Diablo pack in drive 0, as its boot
-    // button does; with no pack it waits for one.
+    // button does, unless keys held then (altoBoot) pick another place; with no pack it waits for one.
     {
         id: "alto",
         label: "Xerox Alto II",
@@ -2131,7 +2152,7 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         programs: false,
-        choices: [altoDrives, altoTridents, altoControlStore, altoEthernet, altoPrinter]
+        choices: [altoDrives, altoTridents, altoControlStore, altoEthernet, altoBoot, altoPrinter]
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
     // cache's ti99-roms/extract), else the SDK's build of them. A cartridge, a standard, paged or Mini Memory .rpk or a
@@ -2151,7 +2172,21 @@ export const machines: readonly Machine[] = [
         // Its BASIC is in GROMs as well as ROM, and of the files the dialog can pick only a package has both.
         basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
         dos: false,
-        choices: [ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
+        choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
+    },
+    {
+        id: "ti99-4qi",
+        label: "TI-99/4QI",
+        detail: "The TI-99/4A of 1983, whose menu leaves out cartridges of ROM alone",
+        configuration: { machine: "ti99-4a", model: "99-4qi" },
+        diskFormats: ["dsk", "dmk"],
+        tapeFormats: ["wav"],
+        tapeOption: "cassette1",
+        cartridgeFormats: ["rpk", "bin"],
+        basicDialects: ["tibasic", "tiextendedbasic"],
+        basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
+        dos: false,
+        choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
     }
 ];
 
@@ -2180,6 +2215,7 @@ const models: Record<string, Record<string, string>> = {
     atari800: { "": "atari800" },
     osi400: { "": "6502" },
     mac512k: { "512k": "" },
+    "ti99-4a": { "99-4a": "" },
     atarist: { st: "" },
     kaypro2: { "2": "", kaypro2: "", kaypro4: "4" },
     "trs80-model3": { "": "3", III: "3", model3: "3", model4: "4", "4P": "4p", model4p: "4p" },

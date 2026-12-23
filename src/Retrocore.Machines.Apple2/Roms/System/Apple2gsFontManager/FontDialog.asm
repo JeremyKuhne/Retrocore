@@ -79,7 +79,7 @@
     sta EventRecord + 20
     stz EventRecord + 22
 
-    ;; The caret blinks, and the TaskMaster gets the next event.
+    ;; The caret blinks, and the <TaskMaster> gets the next event.
     NextEvent:
     pha
     pha
@@ -1139,7 +1139,7 @@ ControlActions:
     rtl
 .endproc
 
-;; Draws the contents of the dialog's window, for the TaskMaster.
+;; Draws the contents of the dialog's window, for the <TaskMaster>.
 .proc DrawDialog
     phb
     phk

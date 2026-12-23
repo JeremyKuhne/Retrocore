@@ -24,7 +24,7 @@
     ;; Prepares the drawing, and finds the member under the mouse.
     Start:
     stx ListDefinition::SelectRoutine
-    jsr StartDrawing
+    jsr StartListDrawing
     jsr LoadRectangle
     jsr KeepClip
     jsr ReadEvent

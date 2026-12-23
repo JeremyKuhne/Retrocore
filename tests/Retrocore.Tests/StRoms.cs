@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.IO.Compression;
+using Retrocore.Hosting;
 using Retrocore.Machines.AtariST;
 
 namespace Retrocore.Tests;
@@ -14,6 +15,8 @@ namespace Retrocore.Tests;
 /// </summary>
 internal static class StRoms
 {
+    private static readonly Lazy<byte[]> s_keyboard = new(() => StSdkModules.BuildKeyboard(directory: null));
+
     /// <summary>
     ///  Gets the folder of the sets.
     /// </summary>
@@ -21,7 +24,13 @@ internal static class StRoms
         ?? Path.Join(ExternalTestData.Root, "atarist-roms", "extract");
 
     /// <summary>
-    ///  Makes an ST with one of Atari's ROMs and the keyboard's, or ends the test inconclusive without them.
+    ///  Gets the keyboard's ROM, as the SDK's source builds it: byte for byte the dump
+    ///  (<see cref="StKeyboardRomSourceTests"/>).
+    /// </summary>
+    public static byte[] Keyboard => (byte[])s_keyboard.Value.Clone();
+
+    /// <summary>
+    ///  Makes an ST with one of Atari's ROMs and the keyboard's, or ends the test inconclusive without Atari's.
     /// </summary>
     /// <param name="tos">
     ///  The ROM: <c>tos100.bin</c>, <c>tos102.bin</c>, <c>tos104.bin</c> or the boot ROM's, or for the STE
@@ -41,7 +50,7 @@ internal static class StRoms
             tos == "tos205"
                 ? LoadChipsOrSkip()
                 : LoadOrSkip($"{SetOf(model)}/{tos}"),
-            LoadOrSkip("st/keyboard.u1"),
+            Keyboard,
             monitor,
             ramSize);
 

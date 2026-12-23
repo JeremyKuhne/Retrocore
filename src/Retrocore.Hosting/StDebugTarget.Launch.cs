@@ -114,7 +114,8 @@ internal sealed partial class StDebugTarget
     ///   The ROMs are TOS's and the keyboard's, from MAME's <c>st</c> set, <c>ste</c> for the STE or
     ///   <c>megaste</c> for the Mega STE, in
     ///   <c>romDirectory</c>, <c>RETROCORE_ATARIST_ROMS</c> or the cache's <c>atarist-roms/extract</c> folder, in the
-    ///   folder or its set's. The SDK has no source for them, so <c>roms</c> can't be <c>sdk</c>.
+    ///   folder or its set's. The SDK has no source for TOS, so <c>roms</c> can't be <c>sdk</c>. It builds the
+    ///   keyboard's when the folder doesn't have it, unless <c>roms</c> is <c>dumps</c>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -186,6 +187,7 @@ internal sealed partial class StDebugTarget
     /// <param name="args">The launch's arguments.</param>
     /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
     /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
+    /// <exception cref="InvalidDataException">The SDK's source of the keyboard's ROM has errors.</exception>
     internal static string? MissingRoms(JsonObject args)
     {
         try
@@ -251,18 +253,28 @@ internal sealed partial class StDebugTarget
     private static (byte[] Tos, byte[] Keyboard) ChooseRoms(
         JsonObject args,
         StModel model,
-        string tos) => LaunchRoms.Choose(
-        args,
-        RomVariable,
-        RomFolder,
-        directory => LaunchRoms.Load(
-            () => (
-                Tos(directory, model, tos),
-                Chip(directory, SetOf(model), KeyboardRom, StKeyboard.RomSize)),
-            Needed(model)),
-        () => throw new MissingRomsException(
-            $"The {model.Name} needs its ROMs, which the SDK can't build: set romDirectory or {RomVariable} to "
-                + $"{Needed(model)}.")).Roms;
+        string tos)
+    {
+        (byte[] rom, byte[]? keyboard) = LaunchRoms.Choose<(byte[], byte[]?)>(
+            args,
+            RomVariable,
+            RomFolder,
+            directory => LaunchRoms.Load(
+                () => (Tos(directory, model, tos), KeyboardChip(args, directory, SetOf(model))),
+                Needed(model)),
+            () => throw new MissingRomsException(
+                $"The {model.Name} needs TOS's ROM, which the SDK can't build: set romDirectory or {RomVariable} to "
+                    + $"{Needed(model)}.")).Roms;
+
+        // Built out here, so that an error in the source isn't taken for one in the dumps.
+        return (rom, keyboard ?? StSdkModules.BuildKeyboard(args.FullPath("sdkRoms")));
+    }
+
+    // The keyboard's dump, or null for the SDK's build.
+    private static byte[]? KeyboardChip(JsonObject args, string directory, string set) =>
+        args.String("roms") != "dumps" && Trs80Model3DebugTarget.Find(directory, [set], KeyboardRom) is null
+            ? null
+            : Chip(directory, set, KeyboardRom, StKeyboard.RomSize);
 
     // TOS 2.05 is in two chips, unless they have been joined under the name the others have.
     private static byte[] Tos(string directory, StModel model, string tos)

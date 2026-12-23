@@ -110,7 +110,7 @@ public sealed class StDebugTargetTests
             Refuses("disks", new JsonArray("a.st", "b.st", "c.st"), "The Atari ST has two floppy drives.");
             Refuses("tos", "1.00", "tos100.bin is missing; romDirectory needs MAME's st set*");
             Refuses("model", "falcon", "model must be st, megast, stacy, ste or megaste, not falcon.");
-            Refuses("roms", "sdk", "The Atari ST needs its ROMs, which the SDK can't build*");
+            Refuses("roms", "sdk", "The Atari ST needs TOS's ROM, which the SDK can't build*");
 
             void Refuses(string option, JsonNode value, string message)
             {
@@ -412,6 +412,10 @@ public sealed class StDebugTargetTests
             Action wrong = () => StDebugTarget.MissingRoms(args);
             wrong.Should().Throw<ArgumentException>().WithMessage("*keyboard.u1 has 1 bytes, not 4096*");
             File.Delete(keyboard);
+            StDebugTarget.MissingRoms(args).Should().BeNull("the SDK builds the keyboard's");
+            args["sdkRoms"] = folder;
+            wrong.Should().Throw<ArgumentException>().WithMessage("There is no *IntelligentKeyboard.asm to build*");
+            args["roms"] = "dumps";
             StDebugTarget.MissingRoms(args).Should().Contain("keyboard.u1 is missing");
         }
         finally

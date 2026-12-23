@@ -13,7 +13,9 @@ completes the phase. Phase 4 has the Diablo 44 and blank packs (4a), the Alto fi
 compared with ContrAlto 2's screens (4c), and ROM1's Mesa emulator from source, with the 2K ROM the default (4d), which
 completes the phase. Phase 5 has the Ethernet board and its cable over UDP (5a), and the keyset and the
 software that needs them, with a net boot and FTP from an IFS server (5b), which completes the phase but for the few
-things [it leaves](#5-the-ethernet). Phase 6, the rest, has the last of the PROMs (6a).
+things [it leaves](#5-the-ethernet). Phase 6, the rest, has the last of the PROMs (6a), the
+Trident disks (6b), the Orbit with a Dover printer (6c), and the 3K RAM checked and keys held at the boot (6d), which
+completes the phase. Phase 7, the Alto I and what it needs, comes next.
 The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](../ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
@@ -335,22 +337,24 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
 - The other programs that need the Ethernet: BravoX, `FTP`, BattleShip, Invaders and the Mesa Chess (built, 5b).
 - Booting from the net with IFS run as a server, and IFS's file service from `FTP` (checked, 5b).
 - Left: Chat, which needs a server to talk to (and which the Executive fetches from a boot server on a pack without it,
-  such as `allgames.dsk`); holding BS or a disk address's keys at the boot in the clients, which only a program can do
-  now; BattleShip and the Mesa Chess between two machines; and a ContrAlto on the same network.
+  such as `allgames.dsk`); BattleShip and the Mesa Chess between two machines; and a ContrAlto on the same network.
+- Holding BS or a disk address's keys at the boot (the launch's `bootKeys`, done after 6c).
 
 ### 6. The rest of the PROMs and options
 
 - The 3K RAM's control PROM and the rest of the memory board's, so every PROM in the Alto II XM's dump but the second
   ROM1 set (Mesa 6.0's) is built in Retrocore (6a, done).
-- Software for the 3K RAM configuration, which the launch's `controlStore` already chooses.
+- Software for the 3K RAM configuration, which the launch's `controlStore` chooses (checked, 6d).
 - The Trident controller and T-80 and T-300 packs from the TriCon documents (6b, done).
 - The Orbit and Dover, printing to PDF (6c, done).
-- The audio DAC (the Smalltalk-72 music system that uses it runs on the Alto I, in phase 7).
+
+The audio DAC goes with the Alto I in phase 7: the Smalltalk-72 music system, the one program for it here, runs only
+there.
 
 ### 7. Later
 
-- The Alto I, with its own microcode and memory timing, whose sources then follow ROM0's, and Smalltalk-72's
-  music system, which needs it.
+- The Alto I, with its own microcode and memory timing, whose sources then follow ROM0's, and the audio DAC with
+  Smalltalk-72's music system, which needs both.
 - Mesa's byte codes as a debug level, and BCPL's frames and Smalltalk's contexts as call stacks.
 - Building Alto programs: BCPL and Mesa run on the Alto, so the SDK path is a pack built on the host with the
   program's sources and a command file, the way the Apple III's Pascal tools are run on the emulated machine.
@@ -831,3 +835,11 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   Spruce brought out a fault in the engine: its microcode stores in cycle 8 of a memory reference, which the manual
   forbids (section 2.3). The memory address board's write pulse is over by then (`AIM.SIL-7`), so nothing may change,
   but the engine stored into the pair's other word, and Spruce ran into it on its title page.
+- **Phase 6d, the 3K RAM and the boot's keys** (2026-12-23): with `controlStore` `3kRam` the software needed no fixes. The
+  twelve sessions compared with ContrAlto 2 show the same screens (`AltoContraltoSoftwareTests` keeps Laurel's as a
+  test), BravoX and the Mesa Chess start, and `MadTest` completes a pass. RunMesa finds the configuration by itself and
+  puts Mesa's microcode in RAM1, where the 1K configuration has it in RAM0 and the 2K one in ROM1.
+  The launch's `bootKeys` holds keys each time the boot button is pressed, until the program has read them: the
+  microcode for a disk boot, and for a boot from the Ethernet the loader that the boot server sends, which reads the
+  second keyboard word for its file's number. Checked with IFS: BS loads its file 0, and BS with `'` file 10B, the
+  network's Executive in the usual order.

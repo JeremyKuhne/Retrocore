@@ -24,6 +24,13 @@
 ;; Maintained by hand. Ti99RomSourceTests check that it assembles byte-identically to the GROM.
 
 .cpu GPL
+
+.ifndef QI
+;; 1 assembles the 99/4QI's GROM 0, 0 (the default) the 99/4A's.
+QI = 0
+.endif
+.assert (QI = 0) | (QI = 1), "QI is 0 or 1."
+
 .org $0000
 
 ; FMT's instructions, which the interpreter reads after the opcode until fend. A count is 1 to 32, for hstr 1 to 27.
@@ -487,7 +494,11 @@ CharacterSets:
     MOVE 113,@Scratchpad,@Scratchpad+1
     MOVE 62,@Scratchpad,@ProgramStart+2
     MOVE 11,@Scratchpad,@KeyboardNumber
+.if QI
+    MOVE 22,@Scratchpad,@InterruptFlags
+.else
     MOVE 8,@Scratchpad,@InterruptFlags
+.endif
 
     ; The TMS 9901's outputs and masks 3 to 10 are 0, as is the reserved output 16
     DST $308,@CruBase+1
@@ -595,7 +606,11 @@ CharacterSets:
     htex "READY-PRESS ANY KEY TO BEGIN"
     fend
     MOVE 17,ROM(CompanyName),RAM(9*SCREEN_COLUMNS+8)
+.if QI
+    MOVE 28,ROM(CopyrightText),RAM(22*SCREEN_COLUMNS+2)
+.else
     MOVE 24,ROM(CopyrightText),RAM(22*SCREEN_COLUMNS+4)
+.endif
     MOVE 13,ROM(ComputerName),RAM(11*SCREEN_COLUMNS+10)
 
     ; A cartridge can go on from here, at G$6010
@@ -636,7 +651,8 @@ CharacterSets:
     SCAN
     BR WaitForKey
 
-    ;; Lists the programs in the cartridge and the GROMs. This is also the program REVIEW MODULE LIBRARY, which shows
+    ;; Lists the programs in the cartridge's ROM and the GROMs, or on the 99/4QI only the GROMs' (so what follows for a
+    ;; program in ROM never runs there). This is also the program REVIEW MODULE LIBRARY, which shows
     ;; those of the next set of GROMs.
     ShowMenu:
     CALL PlayAcceptTone
@@ -678,6 +694,7 @@ CharacterSets:
     INC @DsrMatches
 
     FindInRom:
+.if QI = 0
     ; The programs in the cartridge's ROM, each with $FFFF before it
     CEQ $AA,@CartridgeRom
     BR NextGromProgram
@@ -693,6 +710,7 @@ CharacterSets:
     INC @DsrMatches
     DST @CpuMemory(RomItem),@RomItem
     BR NextRomProgram
+.endif
 
     NextGromProgram:
     ; Those in GROM, each with 0
@@ -1012,7 +1030,8 @@ TitleColors:
     .byte $0C, $0D, $0F, $04, $02, $0D, $08, $0E
     .byte $05, $09, $0A, $06, $27, $27, $22, $22
 
-;; The tones: how many bytes to send to the sound chip, the bytes, and how many sixtieths of a second they last.
+;; The tones: how many bytes to send to the sound chip, the bytes, and how many of the VDP's interrupts they last,
+;; 60 a second or a PAL console's 50.
 AcceptTone:
     .byte 6, $BF, $DF, $FF, $80, $05, $92, 10
     .byte 1, $9F, 0
@@ -1022,10 +1041,17 @@ BadTone:
     .byte 1, $9F, 0
 
 CopyrightText:
+.if QI
+    .byte 10, "1983 "                       ; with the copyright sign
+.else
     .byte 10, "1981  "                      ; with the copyright sign
+.endif
 
 CompanyName:
     .byte "TEXAS INSTRUMENTS"
+.if QI
+    .byte " V2.2"
+.endif
 
 ComputerName:
     .byte "HOME COMPUTER"
@@ -2381,7 +2407,11 @@ ReviewItem:
     .byte 21, "REVIEW MODULE LIBRARY"
 
 Unused12BF:
+.if QI
+    .res 81 + 35, 0
+.else
     .res 81, 0
+.endif
 
 ;; The devices CS1 and CS2: the next item, the routine, and the name with its length.
 Cassette1:
@@ -2728,7 +2758,7 @@ MessageItem:
     RTN
 .endproc
 
-;; Turns the unit's motor on, and waits half a second.
+;; Turns the unit's motor on, and waits 31 of the VDP's interrupts, half a second (0.6 on a PAL console).
 .proc MotorOn
     ST $FF,@MotorValue
 
@@ -2744,13 +2774,13 @@ MessageItem:
     RTN
 .endproc
 
-;; Turns the unit's motor off, and waits half a second.
+;; Turns the unit's motor off, and waits as <MotorOn> does.
 .proc MotorOff
     CLR @MotorValue
     BR MotorOn::SetMotor
 .endproc
 
-;; Waits eleven seconds, for the start of the tape to pass.
+;; Waits eleven seconds (thirteen on a PAL console), for the start of the tape to pass.
 .proc PassLeader
     CLR @LeaderSeconds
 
@@ -2911,4 +2941,8 @@ HalfKeys:
     .byte $00, $00, $00, $00, $00, $00, $00, $00
 
 Unused17F8:
+.if QI
+    .byte $00, $00, $00, $00, $00, $00, $52, $42
+.else
     .byte $00, $00, $00, $00, $00, $00, $9D, $09
+.endif

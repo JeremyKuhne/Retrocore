@@ -165,10 +165,22 @@ public sealed partial class AltoMachine : IAltoEngineHost
     public int MouseBits => Mouse.Read();
 
     /// <summary>
-    ///  Boots the machine, as the boot button does: boots the memory (<see cref="AltoMemory.Boot"/>) and resets the
-    ///  processor.
+    ///  Gets or sets the keys held down each time the boot button is pressed, which pick what the machine boots from:
+    ///  the disk's first sector without any, the sector that the keys give, or with BS the Ethernet.
+    /// </summary>
+    public IReadOnlyCollection<AltoKey> BootKeys { get; set; } = [];
+
+    /// <summary>
+    ///  Boots the machine, as the boot button does with <see cref="BootKeys"/> held.
     /// </summary>
     public void Boot()
+    {
+        Keyboard.HoldForBoot(BootKeys);
+        Restart();
+    }
+
+    // Boots the memory and resets the processor, as the button and the emulator's SIO do.
+    private void Restart()
     {
         Memory.Boot();
         _expectSecondWord = false;
@@ -206,7 +218,7 @@ public sealed partial class AltoMachine : IAltoEngineHost
         Keyboard.Tick();
         if (_bootRequested)
         {
-            Boot();
+            Restart();
         }
     }
 
@@ -227,6 +239,10 @@ public sealed partial class AltoMachine : IAltoEngineHost
             }
 
             _expectSecondWord = !_expectSecondWord;
+        }
+        else if (address is >= AltoKeyboard.Address and < AltoKeyboard.Address + AltoKeyboard.Words)
+        {
+            Keyboard.NoteRead(address - AltoKeyboard.Address);
         }
 
         return Memory.Read(task, address, extended);

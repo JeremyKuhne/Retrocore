@@ -135,18 +135,23 @@ red, yellow and blue. `ethernet` fits its Ethernet board, on a cable with the Al
 local network (`network`, UDP port 42424, which ContrAlto also uses) that are set the same, at the address in
 `hostAddress` or a random one. Home and the arrow keys are its five-key keyset, from the left, which Maze War is played
 with: turn around, turn left, forward, turn right and back. `doverPrinter` fits the Orbit with a Dover laser printer,
-whose pages go into the PDF file that Record names. Start Machine and Run and Debug start it, bare or with a pack; its
-programs are its emulator's instructions and microcode, which a project doesn't build, so Start Machine offers no
-source or binary and no project targets it.
+whose pages go into the PDF file that Record names.
+`bootKeys` has the keys held each time it boots, such as `BS` to boot from a server on the Ethernet, `BS '` for that
+server's Executive, or the ones Xerox's MoveToKeys gives a file on the pack. Start Machine and Run and Debug start it,
+bare or with a pack; its programs are its emulator's instructions and microcode, which a project doesn't build, so
+Start Machine offers no source or binary and no project targets it.
 The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`, and without a folder or a whole set in the cache (or with `roms: sdk`) builds the ROM and the GROMs
-from their sources. The debugger shows the console ROM's source and the GROMs', and steps through them by name. Start Machine starts it
+from their sources. The debugger shows the console ROM's source and the GROMs', and steps through them by name.
+A launch's `video` as `pal` gives it the TMS9929A at 50 Hz, and its `model` as `99-4qi` makes it the 1983 99/4QI, whose
+menu leaves out cartridges of ROM alone, with GROM 0 from MAME's `ti99_4qi` set or its source. Start Machine starts it
 bare, with a source file or binary program, with a cartridge (a standard, paged or Mini Memory board's `.rpk` or a ROM
 image of up to 8 KB) or with a `.wav` tape
 in CS1, with or without the expansion box's 32K memory card, its disk controller, its RS232 card and its P-Code card,
 and with or without the Speech Synthesizer on the console's I/O port, or with a disk in DSK1, which brings the disk controller. A
 program the debugger loads goes into the 256-byte scratchpad, or with the 32K card (a launch's `memoryExpansion`) at
-`>A000`-`>FFFF`. A [project](#projects) with `tms9900` as its CPU targets it as `ti99-4a`, in the `bare` environment.
+`>A000`-`>FFFF`. A [project](#projects) with `tms9900` as its CPU targets it as `ti99-4a` or `ti99-4qi`, in
+the `bare` environment.
 Mini Memory's 4 KB at `>7000` is RAM the memory view can change. A launch's `disks` (TI sector dumps, `.dsk`, or DMK)
 put TI's disk controller card in the box with drives DSK1-DSK3, with MAME's `ti99_fdc` DSR set in `romDirectory` or
 its `ti99_fdc` or `ti99_4a` folder, or else the SDK's build of it, whose source the debugger shows. A launch's

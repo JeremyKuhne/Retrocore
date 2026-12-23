@@ -70,6 +70,50 @@ public class AltoInputTests
     }
 
     /// <summary>
+    ///  Keys held for a boot from the disk are down until the microcode has read them, and give the sector's address.
+    /// </summary>
+    [TestMethod]
+    public void BootKeysGiveTheDisksAddress()
+    {
+        DiabloPack pack = new(DiabloModel.Model31);
+        AltoMachine alto = new() { BootKeys = [AltoKey.D, AltoKey.U] };
+        alto.Disk.Drives[0].Insert(pack, "blank", DiabloPackCodec.Name);
+        alto.Boot();
+        alto.Keyboard.IsDown(AltoKey.D).Should().BeTrue();
+        alto.Keyboard.IsDown(AltoKey.U).Should().BeTrue();
+        AltoDisplayTests.RunFor(alto, AltoKeyboard.TypingCycles + 2_000);
+        Enumerable.Range(0, AltoKeyboard.Words).Select(alto.Keyboard.Read).Should().AllBeEquivalentTo((ushort)0xFFFF);
+
+        // D is bit 5 of the word and U bit 6: cylinder 192 (bits 4-12) of the disk address.
+        AltoDisplayTests.RunFor(alto, 3_000_000);
+        alto.Disk.Drives[0].Cylinder.Should().Be(192);
+    }
+
+    /// <summary>
+    ///  Keys held for a boot from the Ethernet stay down until the loader that comes reads KBDAD's second word.
+    /// </summary>
+    [TestMethod]
+    public void BootKeysWaitForTheEthernetsLoader()
+    {
+        AltoMachine alto = new(hostAddress: 34) { BootKeys = [AltoKey.Backspace, AltoKey.Quote] };
+        alto.Boot();
+        AltoDisplayTests.RunFor(alto, 5_000_000);
+        alto.Keyboard.IsDown(AltoKey.Backspace).Should().BeTrue();
+
+        // The debugger's look at the word isn't the loader's.
+        alto.Peek((AltoKeyboard.Address + 1) * 2).Should().Be(0xFF);
+        AltoDisplayTests.RunFor(alto, AltoKeyboard.TypingCycles * 2);
+        alto.Keyboard.IsDown(AltoKey.Quote).Should().BeTrue();
+
+        alto.ReadMemory(AltoTasks.Emulator, AltoKeyboard.Address + 1, extended: false).Should().Be(0xFFF7);
+        AltoDisplayTests.RunFor(alto, AltoKeyboard.TypingCycles - 10);
+        alto.Keyboard.IsDown(AltoKey.Quote).Should().BeTrue();
+        AltoDisplayTests.RunFor(alto, 20);
+        alto.Keyboard.IsDown(AltoKey.Quote).Should().BeFalse();
+        alto.Keyboard.IsDown(AltoKey.Backspace).Should().BeFalse();
+    }
+
+    /// <summary>
     ///  Keys read as 0 in their bit of KBDAD's words, and the rest as 1, through the memory and an emulator program.
     /// </summary>
     [TestMethod]

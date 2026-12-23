@@ -18,7 +18,7 @@ internal readonly record struct AltoFileId(ushort SerialHigh, ushort SerialLow, 
     internal const ushort DirectoryBit = 0x8000;
 
     /// <summary>
-    ///  Gets the identifier on every page that no file has: all ones.
+    ///  Gets the identifier on every free page: all ones.
     /// </summary>
     internal static AltoFileId Free { get; } = new(0xFFFF, 0xFFFF, 0xFFFF);
 

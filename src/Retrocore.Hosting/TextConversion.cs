@@ -342,7 +342,7 @@ public static class TextConversion
         }
 
         bool apple = family is TextFamily.Dos or TextFamily.ProDos;
-        if (!apple && EndsWith(name, ".TEXT")) { name = $"{name[..^".TEXT".Length]}.TXT"; }
+        if (!apple && family != TextFamily.Alto && EndsWith(name, ".TEXT")) { name = $"{name[..^".TEXT".Length]}.TXT"; }
         byte[] stored = Encoding.ASCII.GetBytes(text.Replace("\n", family == TextFamily.Cpm ? "\r\n" : "\r", StringComparison.Ordinal));
         if (family == TextFamily.Dos)
         {

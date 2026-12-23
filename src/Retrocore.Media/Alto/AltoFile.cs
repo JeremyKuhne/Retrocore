@@ -19,7 +19,8 @@ internal sealed record AltoFile(string Name, AltoFileId Id, int Leader, int Plac
     internal IReadOnlyList<int> Pages { get; init; } = [];
 
     /// <summary>
-    ///  Gets when the file was last written, in Greenwich's time, or null when its leader page does not read.
+    ///  Gets when the file was last written, in Greenwich's time, or null when its leader page does not read or has
+    ///  no date.
     /// </summary>
     internal DateTime? Written { get; init; }
 

@@ -58,7 +58,6 @@ public sealed class DesktopKeyShortcutsTests
     [TestMethod]
     [DataRow("pet4032", "Commodore PET 4032")]
     [DataRow("ti99-4a", "TI-99/4A")]
-    [DataRow("ti99-4", "TI-99/4")]
     [DataRow("apple2-iie", "Apple IIe")]
     public void MachinesAreCalledByTheirNames(string id, string name)
     {

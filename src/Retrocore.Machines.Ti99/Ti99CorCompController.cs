@@ -113,9 +113,10 @@ public sealed class Ti99CorCompController : Ti99StrobedFloppyCard
     }
 
     /// <summary>
-    ///  Gets or sets the eight step time switches, switch 1 as bit 0, a bit 1 for OFF; all are OFF, for 15 ms, by default.
+    ///  Gets or sets the eight step time switches, switch 1 as bit 0, a bit 1 for OFF; the even ones are
+    ///  OFF, for the 10 ms the card is shipped with (page 4), by default.
     /// </summary>
-    public byte Switches { get; set; } = 0xFF;
+    public byte Switches { get; set; } = 0xAA;
 
     /// <summary>
     ///  Gets whether the DSR ROM's second bank is in.

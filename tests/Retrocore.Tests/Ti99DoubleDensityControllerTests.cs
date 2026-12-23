@@ -110,6 +110,10 @@ public class Ti99DoubleDensityControllerTests
         card.WriteCru(Bit + 1, value: true);
         card.ReadCru(Bit + 9).Should().BeFalse("the strobe starts the motors");
 
+        // As shipped, each drive's low bit is 0 and its high bit 1, for 10 ms.
+        new[] { 18, 21, 20, 19 }.Should().OnlyContain(input => card.ReadCru((ushort)(Bit + input)) == false);
+        new[] { 22, 23, 24, 17 }.Should().OnlyContain(input => card.ReadCru((ushort)(Bit + input)) == true);
+
         // Switch n's input, from the ROM's reading of each drive's pair.
         int[] inputs = [18, 22, 21, 23, 20, 24, 19, 17];
         for (int index = 0; index < inputs.Length; index++)

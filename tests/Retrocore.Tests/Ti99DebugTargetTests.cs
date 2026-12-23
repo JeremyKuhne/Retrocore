@@ -609,7 +609,9 @@ public class Ti99DebugTargetTests
                 card.DsrRom.Span[0].Should().Be(0xAA);
                 target.InstalledDevices.Select(device => device.Id)
                     .Should().Equal("cs1", "cs2", "dsk1", "dsk2", "dsk3", "dsk4");
-                card.Drives[3].Disk?.Track(0, 0).Should().HaveCount(18);
+
+                FloppyDisk inserted = card.Drives[3].Disk ?? throw new AssertFailedException("DSK4 is empty.");
+                inserted.Track(0, 0).Should().HaveCount(18);
             }
 
             Action five = () => Ti99DebugTarget.Launch(Options(disks: 5));

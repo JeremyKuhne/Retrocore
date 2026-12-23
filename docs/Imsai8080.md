@@ -108,7 +108,7 @@ The VS Code extension and Retrocore Desktop list **IMSAI 8080**; a launch config
 | `upperCase` | false | Caps lock: letters type as capitals, as IMSAI's BASICs need. |
 | `disks` | | Images for drives 0 to 3. Any fits the FIF. |
 | `diskController` | true with `disks` or `floppyFirmware` | Fits the FIF without a disk, to insert one later. |
-| `command` | | A command typed once CP/M's prompt stays, such as a program's name. |
+| `command` | | A command typed at CP/M's first prompt with the disks idle for a second, such as a program's name. |
 | `floppyFirmware` | The SDK's | A 2 KB file with the FIF's firmware, to run in place of the SDK's build. |
 | `sdkRoms` | The SDK's | A folder with the SDK's ROM sources, to build the firmware from. |
 
@@ -188,8 +188,9 @@ The images are yours to supply. A disk needs only its path:
 }
 ```
 
-To run a program from the disk, add `"command": "STAT"`: it is typed once CP/M's prompt stays, and a breakpoint at
-`$0100` stops at the program's start. [`retrocore --cpm add`](Apple2.md#slots-and-cards) puts a file on the disk, and a
+To run a program from the disk, add `"command": "STAT"`: it is typed at CP/M's first prompt with the disks idle for a
+second, and a breakpoint at `$0100` stops at the program's start.
+[`retrocore --cpm add`](Apple2.md#slots-and-cards) puts a file on the disk, and a
 [project](../sdk/1/README.md)'s `cpm` target does all of it: it builds a `.COM` file, puts it on a copy of z80pack's
 CP/M 2.2 disk, and debugs it from its entry with its source.
 

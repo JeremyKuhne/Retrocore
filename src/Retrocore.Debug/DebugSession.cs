@@ -1419,14 +1419,8 @@ internal sealed partial class DebugSession
         // A project target's cards go in its slots; a saved machine's, restored next, replace them.
         if (built?.Target.Cards is { } cards) { PutCards(built.Target, cards); }
 
-        // A disk that the saved machine or the journal puts in an IMSAI's drive 0 is not to boot over the program.
-        if (loads
-            && Target is ImsaiDebugTarget unbooted
-            && (args.Object("machineState")?.Object("media")?.Object("disk0") is not null
-                || (args.String("recoveryId") is { } kept && RecoveryJournal.Keeps(kept))))
-        {
-            unbooted.PassDiskCheck();
-        }
+        // A disk that goes in an IMSAI's drive 0 from here on, restored or by hand, is not to boot over the program.
+        if (loads && Target is ImsaiDebugTarget unbooted) { unbooted.PassDiskCheck(); }
 
         // The cards and media the editor saved from the last session of this launch configuration replace the
         // launch's own; a DOS launch's disk, built below, still goes in drive 1.

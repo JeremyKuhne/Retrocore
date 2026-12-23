@@ -445,8 +445,8 @@ internal sealed partial class ImsaiDebugTarget
     private static IReadOnlyList<ImsaiFloppyDrive> DrivesOf(ImsaiMachine machine) => machine.Bus.Floppy?.Interface.Drives ?? [];
 
     /// <summary>
-    ///  Boots the disk in drive 0 when it went in after the machine started, as a saved machine's or the journal's does,
-    ///  so that RUN was pressed before the FIF's loader was in memory.
+    ///  Boots the disk in drive 0 when it went in after the machine started, as a saved machine's or the journal's does:
+    ///  the machine started without a disk, so the FIF's loader is not in memory.
     /// </summary>
     internal void BootInserted()
     {

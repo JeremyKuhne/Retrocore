@@ -374,7 +374,7 @@ public sealed class Ti99Machine
 
         if (IsCartridgeRam(address))
         {
-            Cartridge?.Write((ushort)address, value);
+            Cartridge?.Poke((ushort)address, value);
             return;
         }
 

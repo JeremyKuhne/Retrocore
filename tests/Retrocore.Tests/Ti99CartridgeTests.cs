@@ -199,7 +199,7 @@ public class Ti99CartridgeTests
         cartridge.Ram.Span[0x2000].Should().Be(0x22);
         cartridge.Ram.Span[0x7FFF].Should().Be(0x44);
         Load(bus, 0);
-        cartridge.Bank.Should().Be(3, "zeros select nothing");
+        cartridge.Bank.Should().Be(3, "zeros select nothing in this model");
         bus.WriteCru(0x0400, value: true);
         bus.WriteCru(0x0409, value: true);
         cartridge.Bank.Should().Be(3, "an even bit and a bank past the fourth select nothing");
@@ -302,6 +302,8 @@ public class Ti99CartridgeTests
             big.Should().Throw<ArgumentException>().WithMessage($"*at most {kilobytes:N0} KB*");
         }
 
+        Action uneven = () => Ti99Cartridge.Banked(Ti99CartridgeBoard.Paged379, Banks(3), []);
+        uneven.Should().Throw<ArgumentException>().WithMessage("*1, 2, 4, 8 or 16*");
         Action standard = () => Ti99Cartridge.Banked(Ti99CartridgeBoard.Standard, [], []);
         standard.Should().Throw<ArgumentOutOfRangeException>();
     }
@@ -337,6 +339,9 @@ public class Ti99CartridgeTests
         memory.KindAt(0x6C00).Should().Be(MemoryKind.Ram);
         memory.KindAt(0x6BFF).Should().Be(MemoryKind.Rom);
         memory.KindAt(0x7000).Should().Be(MemoryKind.Rom);
+        memory.Poke(0x6FFE, 1);
+        cartridge.Bank.Should().Be(3, "the debugger's change of the RAM isn't a write to the register");
+        bus.Peek(0x6FFE).Should().Be(1);
         machine.PowerOn();
         cartridge.Bank.Should().Be(0);
 

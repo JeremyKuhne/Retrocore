@@ -9,7 +9,7 @@
     { "start": "$0000", "end": "$1FFF", "why": "the console ROM: its vectors, the GPL interpreter, the keyboard scan and the floating-point routines" },
     { "start": "$2000", "end": "$3FFF", "why": "addresses with no RAM, without the memory expansion" },
     { "start": "$4000", "end": "$5FFF", "why": "the peripheral cards' DSR ROMs and registers, one card at a time", "writable": true },
-    { "start": "$6000", "end": "$7FFF", "why": "the cartridge's ROM, whose banks a write selects, and Mini Memory's RAM", "writable": true },
+    { "start": "$6000", "end": "$7FFF", "why": "the cartridge's ROM or RAM, in banks on some boards", "writable": true },
     { "start": "$8000", "end": "$82FF", "why": "the scratchpad again, which repeats through the 1K" },
     { "start": "$8370", "end": "$837F", "why": "the GPL status block, which the console's keyboard scan and other routines read and write", "writable": true },
     { "start": "$83C0", "end": "$83D3", "why": "the console's interrupt workspace" },

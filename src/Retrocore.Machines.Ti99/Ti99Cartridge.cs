@@ -15,49 +15,51 @@ namespace Retrocore.Machines.Ti99;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The cartridge (GROM) port carries ROMG, which selects <c>&gt;6000</c>-<c>&gt;7FFF</c>, and the GROM lines
-///   (console I/O pin assignments; Technical Data B.1.2.2). The console's GROMs are 0-2, and a cartridge has up to
-///   five more, GROMs 3-7, GROM n starting at G<c>&gt;2000</c> times n (Editor/Assembler manual §24.2.1.3).
+///   The cartridge (GROM) port carries ROMG, which selects <c>&gt;6000</c>-<c>&gt;7FFF</c>, and the GROM lines (console
+///   I/O pin assignments; Technical Data B.1.2.2). The console's GROMs are 0-2, and a cartridge has up to five more,
+///   GROMs 3-7, GROM n starting at G<c>&gt;2000</c> times n (Editor/Assembler manual §24.2.1.3).
 ///  </para>
 ///  <para>
 ///   The standard board's ROM answers reads and ignores writes. The paged board has a second bank: writing to
 ///   <c>&gt;6000</c> selects the first and writing to <c>&gt;6002</c> the second (the Tech Pages' "General
-///   architecture", "Cartridge ROM"). Extended BASIC's board is said there to switch the whole 8 KB with its first
-///   4 KB the same in both banks, which looks like the upper 4 KB alone paged (Technical Data B.1.6.1); a bank here is
-///   the whole 8 KB. Mini Memory's board decodes its ROM at <c>&gt;6000</c>-<c>&gt;6FFF</c> (ROMG ORed with A3) and
-///   its two 2 KB static RAMs at <c>&gt;7000</c>-<c>&gt;7FFF</c>, A4 choosing the chip; a battery keeps the RAM when
-///   the console is off or the cartridge is out (the Tech Pages' "The Mini-memory module"). The images are the chips'
-///   contents as the address space holds them: the ROM's from <c>&gt;6000</c>, up to 8 KB (4 KB on Mini Memory's
-///   board, and the banks in order on the boards with more), and the GROMs' from G<c>&gt;6000</c>, 8 KB of space per
-///   GROM of which the GROM holds the first 6 KB (the rest is ignored), the last GROM's image possibly shorter.
-///   Emulated GROMs hold the whole 8 KB. That is this model's input, not a format in circulation; those are read into
-///   it.
+///   architecture", "Cartridge ROM"). Extended BASIC's board is said there to switch the whole 8 KB with its first 4 KB
+///   the same in both banks, which looks like the upper 4 KB alone paged (Technical Data B.1.6.1); a bank here is the
+///   whole 8 KB. Mini Memory's board decodes its ROM at <c>&gt;6000</c>-<c>&gt;6FFF</c> (ROMG ORed with A3) and its two
+///   2 KB static RAMs at <c>&gt;7000</c>-<c>&gt;7FFF</c>, A4 choosing the chip; a battery keeps the RAM when the
+///   console is off or the cartridge is out (the Tech Pages' "The Mini-memory module"). The images are the chips'
+///   contents as the address space holds them: the ROM's from <c>&gt;6000</c>, up to 8 KB (4 KB on Mini Memory's board,
+///   and the banks in order on the boards with more), and the GROMs' from G<c>&gt;6000</c>, 8 KB of space per GROM of
+///   which the GROM holds the first 6 KB (the rest is ignored), the last GROM's image possibly shorter. Emulated GROMs
+///   hold the whole 8 KB. That is this model's input, not a format in circulation; those are read into it.
 ///  </para>
 ///  <para>
-///   DataBioTics' SUPER SPACE II has 32 KB of battery-backed RAM in four 8 KB banks. Its manual's routine selects bank
-///   n by writing 16 bits to CRU address <c>&gt;0800</c> with bit 2n + 1 alone set (<c>&gt;0002</c>, <c>&gt;0008</c>,
+///   DataBioTics' SUPER SPACE II has 32 KB of battery-backed RAM in four 8 KB banks. Its manual's table selects bank n
+///   by writing 16 bits to CRU address <c>&gt;0800</c> with bit 2n + 1 alone set (<c>&gt;0002</c>, <c>&gt;0008</c>,
 ///   <c>&gt;0020</c> or <c>&gt;0080</c>), reading there gives zeros, and power-on selects bank 0 (<i>SUPER SPACE and
 ///   SUPER SPACE II</i>, "Bank Switching SUPER SPACE II"). This model decodes those four bits alone, and a one written
-///   to one selects its bank; a zero does nothing. DataBioTics' ROM cartridges bank the same way (Desk Top Publisher's
-///   own code writes <c>&gt;0008</c> and <c>&gt;0080</c> there), and the manual gives its bank logic up to 64 KB of
-///   ROM: eight banks, whose bits by the same rule are the 16 the routine writes.
+///   to one selects its bank; a zero does nothing. The manual's routine writes the same values but for bank 0, where
+///   its <c>SLA R1,0</c>, with 0 in R0, shifts 16 places and it writes zeros: here that leaves the bank as it was,
+///   since the manual doesn't say what the board does. DataBioTics' ROM cartridges bank the same way (Desk Top
+///   Publisher's own code writes <c>&gt;0008</c> and <c>&gt;0080</c> there), and the manual gives its bank logic up to
+///   64 KB of ROM: eight banks, whose bits by the same rule are the 16 the routine writes.
 ///  </para>
 ///  <para>
 ///   An MBX cartridge keeps the first 4 KB of its ROM at <c>&gt;6000</c> and selects one of up to four 4 KB banks for
 ///   <c>&gt;7000</c>-<c>&gt;7FFF</c> by the number, 0-3, written to <c>&gt;6FFE</c>; its RAM is at
 ///   <c>&gt;6C00</c>-<c>&gt;6FFF</c>, over the ROM, so the number written can be read back (MICROpendium, March/April
 ///   1997, page 8, which counts 256 bytes of RAM; Ninerpedia's "MESS cartridge handling" gives the board 1 KB, as the
-///   addresses are). Bank 0 is the first 4 KB again: dumps made at power-on hold it twice, but for
-///   the 1 KB of RAM over the first.
+///   addresses are). Bank 0 is the first 4 KB again: dumps made at power-on hold it twice, but for the 1 KB of RAM over
+///   the first.
 ///  </para>
 ///  <para>
-///   The boards named for a 74LS379, 74LS378 or 74LS377 keep the bank number in that latch: four, six or eight bits,
-///   so up to 128 KB, 512 KB or 2 MB (Ninerpedia's sizes). They carry on the paged board's addresses, <c>&gt;6000</c>
-///   for the first number, <c>&gt;6002</c> for the second and so on, as the Tech Pages say the Gram Karte does for 16
+///   The boards named for a 74LS379, 74LS378 or 74LS377 keep the bank number in that latch: four, six or eight bits, so
+///   up to 128 KB, 512 KB or 2 MB (Ninerpedia's sizes). They carry on the paged board's addresses, <c>&gt;6000</c> for
+///   the first number, <c>&gt;6002</c> for the second and so on, as the Tech Pages say the Gram Karte does for 16
 ///   pages. The 74LS379's outputs used are its inverted ones, so its image holds the banks in the opposite order, the
-///   last one selected by <c>&gt;6000</c>; the others' are in order (the <i>Classic99 Manual</i>, "Cartridge ROMs").
-///   This model takes as many bits of the number as the image's banks need, any write in the space latching it, and
-///   the latch at zero at power-on. The real chips come up at random, so software for them starts from any bank.
+///   last one selected by <c>&gt;6000</c>, and here only a power of two of them; the others' are in order (the
+///   <i>Classic99 Manual</i>, "Cartridge ROMs"). This model takes as many bits of the number as the image's banks need,
+///   any write in the space latching it, and the latch at zero at power-on. The real chips come up at random, so
+///   software for them starts from any bank.
 ///  </para>
 /// </remarks>
 public sealed class Ti99Cartridge : ITi99CartridgeRom
@@ -278,7 +280,7 @@ public sealed class Ti99Cartridge : ITi99CartridgeRom
     }
 
     /// <summary>
-    ///  Creates a cartridge on one of the boards with more banks of ROM than two, and GROMs.
+    ///  Creates a cartridge on one of the boards whose ROM is many 8 KB banks, and GROMs.
     /// </summary>
     /// <param name="board">
     ///  The board: <see cref="Ti99CartridgeBoard.Paged379"/>, <see cref="Ti99CartridgeBoard.Paged378"/>,
@@ -290,20 +292,32 @@ public sealed class Ti99Cartridge : ITi99CartridgeRom
     /// </param>
     /// <returns>The cartridge.</returns>
     /// <exception cref="ArgumentException">
-    ///  The ROM is over the board's most (<see cref="MaximumRom"/>), or the GROMs' space is over 40 KB.
+    ///  The ROM is over the board's most (<see cref="MaximumRom"/>), its banks on the 74LS379's board aren't a power of
+    ///  two, so that the first number would select none, or the GROMs' space is over 40 KB.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">The board is another one.</exception>
     public static Ti99Cartridge Banked(Ti99CartridgeBoard board, ReadOnlySpan<byte> rom, ReadOnlySpan<byte> groms)
     {
         if (board is < Ti99CartridgeBoard.Paged379 or > Ti99CartridgeBoard.PagedCru)
         {
-            throw new ArgumentOutOfRangeException(nameof(board), board, "The board has no more than two banks of ROM.");
+            throw new ArgumentOutOfRangeException(nameof(board), board, "Its ROM isn't many 8 KB banks.");
         }
 
         int most = MaximumRom(board);
-        return rom.Length > most
-            ? throw new ArgumentException($"The board's ROM is at most {most / 1024:N0} KB.", nameof(rom))
-            : new(board, Split(rom, RomSpace), groms);
+        if (rom.Length > most)
+        {
+            throw new ArgumentException($"The board's ROM is at most {most / 1024:N0} KB.", nameof(rom));
+        }
+
+        ReadOnlyMemory<byte>[] banks = Split(rom, RomSpace);
+        if (board is Ti99CartridgeBoard.Paged379 && !BitOperations.IsPow2(banks.Length))
+        {
+            throw new ArgumentException(
+                "The 74LS379 board's banks are in the opposite order, so there must be 1, 2, 4, 8 or 16 of them.",
+                nameof(rom));
+        }
+
+        return new(board, banks, groms);
     }
 
     /// <summary>
@@ -472,6 +486,14 @@ public sealed class Ti99Cartridge : ITi99CartridgeRom
         ReadOnlySpan<byte> rom = _banks[bank].Span;
         return offset < rom.Length ? rom[offset] : null;
     }
+
+    /// <summary>
+    ///  Stores a byte in the RAM for the debugger, without a bus cycle: an MBX cartridge's bank stays, though its
+    ///  register's address is in the RAM.
+    /// </summary>
+    /// <param name="address">The byte's address, where <see cref="IsRam"/> is so.</param>
+    /// <param name="value">The byte.</param>
+    public void Poke(ushort address, byte value) => Ram.Span[RamOffset(address)] = value;
 
     // An address's place in the RAM, in the selected bank on SUPER SPACE's board.
     private int RamOffset(ushort address) =>

@@ -250,6 +250,7 @@ folder, an image or a drive in tabs, with the selected file's preview below.
 | Ctrl+S | Saves the image |
 | Ctrl+N, Ctrl+O | Makes an image; opens one |
 | Ctrl+R | Reads the place again |
+| Ctrl+=, Ctrl+-, Ctrl+0 | Zooms in and out, and back to 100%, as does Ctrl with the mouse wheel; the main window has the same zoom |
 | Ctrl+F, Ctrl+Shift+F | Filters the pane by name; searches |
 
 ## What reads

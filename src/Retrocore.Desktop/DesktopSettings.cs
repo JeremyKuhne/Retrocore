@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Avalonia.Input;
 using Retrocore.Hosting;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -62,6 +63,22 @@ internal sealed class DesktopSettings
     ///  Gets or sets the zoom, in VS Code's steps of 20%: 0 is 100%.
     /// </summary>
     internal int Zoom { get; set; }
+
+    /// <summary>
+    ///  Gets the level a key pressed with Ctrl zooms to: = or + in, - out and 0 to 100%.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <param name="modifiers">The modifiers held.</param>
+    /// <returns>The level, which may be past the least or the most; or null when the key does not zoom.</returns>
+    internal int? ZoomFor(Key key, KeyModifiers modifiers) => (modifiers & KeyModifiers.Control) == 0
+        ? null
+        : key switch
+        {
+            Key.OemPlus or Key.Add => Zoom + 1,
+            Key.OemMinus or Key.Subtract => Zoom - 1,
+            Key.D0 or Key.NumPad0 => 0,
+            _ => null,
+        };
 
     /// <summary>
     ///  Gets the zoom as a scale, 1.2 to the power of <see cref="Zoom"/>.

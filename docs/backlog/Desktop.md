@@ -124,6 +124,8 @@ closing or dragging it never moves or resizes the machine's picture.
     machine takes the wheel;
   - **Settings → Appearance → Zoom** has the same, with the level shown, and the status bar shows the level while it
     is not 100%, clicking it going back to 100%.
+  - The media window has the same zoom, with its dialogs and notifications; the keys and the wheel in either window change
+    both.
 
   **Sharp keeps the picture's whole-pixel size independent of UI zoom. Fit always shows the complete picture**
   inside the actual space left by the activity bar and status bar, preserving its aspect ratio as the window or

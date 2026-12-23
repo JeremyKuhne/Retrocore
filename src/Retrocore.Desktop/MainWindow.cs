@@ -445,6 +445,7 @@ internal sealed class MainWindow : Window
         MediaWindow media = _media = new MediaWindow(_session, _settings);
         media.Closed += (_, _) => _media = null;
         media.ImageWritten += (_, path) => _machinePane.ImageWritten(path, media);
+        media.ZoomAsked += (_, level) => ZoomTo(level);
         media.Show();
         return media;
     }
@@ -603,22 +604,9 @@ internal sealed class MainWindow : Window
             return;
         }
 
-        if ((e.KeyModifiers & KeyModifiers.Control) == 0 || FocusManager?.GetFocusedElement() == _screen) { return; }
-        switch (e.Key)
-        {
-            case Key.OemPlus or Key.Add:
-                ZoomBy(1);
-                break;
-            case Key.OemMinus or Key.Subtract:
-                ZoomBy(-1);
-                break;
-            case Key.D0 or Key.NumPad0:
-                ZoomTo(0);
-                break;
-            default:
-                return;
-        }
-
+        if (FocusManager?.GetFocusedElement() == _screen) { return; }
+        if (_settings.ZoomFor(e.Key, e.KeyModifiers) is not { } level) { return; }
+        ZoomTo(level);
         e.Handled = true;
     }
 

@@ -54,6 +54,7 @@ internal sealed class MediaWindow : Window
     private readonly MediaPane _right = new("Right pane");
     private readonly ViewTree _places = new();
     private readonly LayoutTransformControl _zoom = new();
+    private readonly LayoutTransformControl _overlayZoom = new();
     private readonly Grid _panes = new();
     private readonly GridSplitter _between = new()
     {
@@ -166,8 +167,31 @@ internal sealed class MediaWindow : Window
         ];
 
         _zoom.Child = Layout();
+        _overlayZoom.Child = new Panel { Children = { _overlay, _notifications } };
         ApplyZoom();
-        Content = new Panel { Children = { _zoom, _overlay, _notifications } };
+        Content = new Panel { Children = { _zoom, _overlayZoom } };
+
+        // The zoom is the main window's too, so it is asked to change both, over a dialog as well.
+        AddHandler(
+            KeyDownEvent,
+            (_, e) =>
+            {
+                if (_settings.ZoomFor(e.Key, e.KeyModifiers) is not { } level) { return; }
+                ZoomAsked?.Invoke(this, level);
+                e.Handled = true;
+            },
+            RoutingStrategies.Tunnel);
+
+        AddHandler(
+            PointerWheelChangedEvent,
+            (_, e) =>
+            {
+                if ((e.KeyModifiers & KeyModifiers.Control) == 0 || e.Delta.Y == 0) { return; }
+                ZoomAsked?.Invoke(this, _settings.Zoom + Math.Sign(e.Delta.Y));
+                e.Handled = true;
+            },
+            RoutingStrategies.Tunnel);
+
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
 
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -202,6 +226,11 @@ internal sealed class MediaWindow : Window
     ///  was before.
     /// </summary>
     internal event EventHandler<string>? ImageWritten;
+
+    /// <summary>
+    ///  Raised with a zoom level asked for here, by Ctrl with =, -, 0 or the mouse wheel, for both windows.
+    /// </summary>
+    internal event EventHandler<int>? ZoomAsked;
 
     /// <summary>
     ///  Gets the left pane, for the tour.
@@ -239,7 +268,17 @@ internal sealed class MediaWindow : Window
     /// <summary>
     ///  Takes the zoom from the settings.
     /// </summary>
-    internal void ApplyZoom() => _zoom.LayoutTransform = new ScaleTransform(_settings.Scale, _settings.Scale);
+    internal void ApplyZoom()
+    {
+        ScaleTransform transform = new(_settings.Scale, _settings.Scale);
+        _zoom.LayoutTransform = transform;
+        _overlayZoom.LayoutTransform = transform;
+    }
+
+    /// <summary>
+    ///  Gets the scale its dialogs are shown at, for the tour.
+    /// </summary>
+    internal double DialogScale => (_overlayZoom.LayoutTransform as ScaleTransform)?.ScaleX ?? 1;
 
     private bool TwoPanes => _left.IsVisible && _right.IsVisible;
 

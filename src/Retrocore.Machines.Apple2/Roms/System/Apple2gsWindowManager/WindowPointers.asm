@@ -14,7 +14,7 @@
     bra PushPicture::PushPlace
 .endproc
 
-;; Pushes the pointer to the parameters for <PaintPixels>, under the return address.
+;; Pushes the pointer to the parameters for <Apple2gsToolbox:PaintPixels>, under the return address.
 .proc PushPaintParameters
     lda #GLOBALS_PAINT_SOURCE
     bra PushPicture::PushPlace

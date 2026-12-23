@@ -2,6 +2,12 @@
 ;; The Miscellaneous Tools' calls for the mouse firmware in a slot, and the way to call a routine in emulation mode
 ;; ($9964-$9D51).
 
+.if ROM_VERSION = 3
+
+.include "MouseCallsRom03.asm"
+
+.else
+
 ;; ReadMouse: reads the mouse's position, status and mode into the caller's results.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc ReadMouse
@@ -595,6 +601,8 @@
     pld
     pla
 .endproc
+
+.endif
 
 ;; Runs a routine in bank $00 in emulation mode, from native mode. The caller pushes the routine's address less one
 ;; and jumps here, and the return takes it off.

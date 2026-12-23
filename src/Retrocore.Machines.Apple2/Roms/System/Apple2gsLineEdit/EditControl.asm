@@ -20,7 +20,7 @@
     ;; Its right side.
     Right = $0A
 
-    ;; What <GetFontInfo> stores: the lines above the base line.
+    ;; What <Apple2gsToolbox:GetFontInfo> stores: the lines above the base line.
     Ascent = $0C
 
     ;; The lines below it.

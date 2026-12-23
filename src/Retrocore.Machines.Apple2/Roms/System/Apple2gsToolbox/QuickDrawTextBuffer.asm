@@ -86,7 +86,15 @@
     adc BufferData
     sta BufferLine
     lda BufferData + 2
+.if ROM_VERSION = 3
+    bcc HaveBank
+    inc a
+
+    ;; Has the bank.
+    HaveBank:
+.else
     adc #0
+.endif
     sta BufferLine + 2
     pei (BufferLine + 1)
     plb
@@ -224,7 +232,15 @@
     adc BufferData
     sta BufferLine
     lda BufferData + 2
+.if ROM_VERSION = 3
+    bcc HaveBank
+    inc a
+
+    ;; Has the bank.
+    HaveBank:
+.else
     adc #0
+.endif
     sta BufferLine + 2
     pei (BufferLine + 1)
     plb
@@ -434,7 +450,15 @@
     adc BufferRowBytes
     sta BufferLine
     lda BaseLine + 2
+.if ROM_VERSION = 3
+    bcc HaveBank
+    inc a
+
+    ;; Has the bank.
+    HaveBank:
+.else
     adc #0
+.endif
     sta BufferLine + 2
     sta LineBelow + 2
     lda BufferLine
@@ -650,7 +674,15 @@
     adc FontBits
     sta CharacterLine
     lda FontBits + 2
+.if ROM_VERSION = 3
+    bcc HaveBank
+    inc a
+
+    ;; Has the bank.
+    HaveBank:
+.else
     adc #0
+.endif
     sta CharacterLine + 2
     tya
     and #15
@@ -683,7 +715,15 @@
     adc BufferData
     sta BufferLine
     lda BufferData + 2
+.if ROM_VERSION = 3
+    bcc HaveLineBank
+    inc a
+
+    ;; Has the bank.
+    HaveLineBank:
+.else
     adc #0
+.endif
     sta BufferLine + 2
     pei (BufferLine + 1)
     plb
@@ -909,8 +949,12 @@
     jsr ReadHandle
     stx BufferData + 2
     sta BufferData
+.if ROM_VERSION = 3
+    stz InkLeft
+.else
     lda #0
     sta InkLeft
+.endif
     lda TextBufferWords
     dec a
     sta InkRight
@@ -955,8 +999,12 @@
     jsr ReadHandle
     stx BufferData + 2
     sta BufferData
+.if ROM_VERSION = 3
+    stz InkLeft
+.else
     lda #0
     sta InkLeft
+.endif
     lda TextBufferWords
     dec a
     sta InkRight

@@ -1,7 +1,13 @@
 ; retrocore: style=strict
 ;; The Desk Manager, tool set 5: its start, the interrupt that brings up the classic desk accessories, and the calls
-;; that keep the program's text screen ($AD17-$AFCA). The new desk accessories need the rest of the tool set from
-;; disk.
+;; that keep the program's text screen ($AD17-$AFCA). In ROM 01 the new desk accessories need the rest of the tool
+;; set from disk.
+
+.if ROM_VERSION = 3
+
+.include "DeskStartRom03.asm"
+
+.else
 
 ;; DeskBootInit: sets <DeskManagerVector> to <ShowAccessories>, and makes the list of the accessories with the ROM's
 ;; own.
@@ -257,13 +263,19 @@ DeskFunctions:
 ;; The byte after <DeskFunctions>.
 DeskFunctionsEnd:
 
+.endif
+
 ;; SaveScrn: keeps the four text pages: text page one of banks $00, $01, $E0 and $E1. Only the Desk Manager calls it.
 ;; Out: A = 0, carry = clear
 .proc SaveScrn
     phb
     jsr KeepScreen
     plb
+.if ROM_VERSION = 3
+    jml FIRMWARE_BANK + Return0
+.else
     jmp Return0
+.endif
 .endproc
 
 ;; Keeps the four text pages, for <SaveScrn> and <SaveAll>.
@@ -296,7 +308,11 @@ DeskFunctionsEnd:
     phb
     jsr PutScreenBack
     plb
+.if ROM_VERSION = 3
+    jml FIRMWARE_BANK + Return0
+.else
     jmp Return0
+.endif
 .endproc
 
 ;; Puts the text pages back, for <RestScrn> and <RestAll>. The slots' bytes in the screen's holes stay as they are

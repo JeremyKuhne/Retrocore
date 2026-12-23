@@ -139,6 +139,24 @@ public class Apple2gsToolboxTests
     }
 
     /// <summary>
+    ///  ROM 03's table of IDs starts empty. The first ID goes to the word after the table's own, where the second one
+    ///  goes too, so the second is the same. ROM 01's starts with the tool set's own ID.
+    /// </summary>
+    /// <param name="version">The ROM.</param>
+    /// <param name="second">The second ID.</param>
+    [TestMethod]
+    [DataRow(Apple2gsRomVersion.Rom01, 0x1002)]
+    [DataRow(Apple2gsRomVersion.Rom03, 0x1001)]
+    public void EmptyIdTableLosesAnId(Apple2gsRomVersion version, int second)
+    {
+        const byte BootInit = 0x01, GetNewID = 0x20;
+        Apple2gsMachine machine = Applesoft(version);
+        Get(machine, Miscellaneous, BootInit, 0);
+        Get(machine, Miscellaneous, GetNewID, 1, 0x1000).Word.Should().Be(0x1001);
+        Get(machine, Miscellaneous, GetNewID, 1, 0x1000).Word.Should().Be((ushort)second);
+    }
+
+    /// <summary>
     ///  A heartbeat task needs its signature, and is in the list once. A damaged list gives an error without the tool
     ///  set's number to <c>SetHeartBeat</c>, and with it to <c>DelHeartBeat</c>.
     /// </summary>

@@ -286,6 +286,19 @@
     rtl
 .endproc
 
+.if ROM_VERSION = 3
+;; Starts without a keystroke translation table, and gets that of the setting.
+.proc StartKeyTranslation
+    stz KeyTableHandle
+    stz KeyTableHandle + 2
+    stz DeadKey
+    pea $FFFF
+    ldx #TOOL_SET_KEY_TRANSLATION
+    jsl ToolDispatcher
+    rts
+.endproc
+.endif
+
 ;; EventAvail: does as <GetNextEvent>, but the event stays, and the Desk Manager does not see it.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc EventAvail
@@ -511,8 +524,9 @@
 
 ;; TickCount: gives the count of ticks. A journal's driver can change it.
 ;;
-;; A bug of Apple's: the function does not set its direct page, so with a journal it uses <JournalData> in the
-;; caller's direct page.
+;; A bug of Apple's in ROM 01: the function does not set its direct page, so with a journal it uses <JournalData> in
+;; the caller's direct page. ROM 03 does, but then the caller's D is on the stack too, and the address that the journal
+;; gets for the count is two bytes too low.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc TickCount
     cmp #0
@@ -522,10 +536,26 @@
 
     ;; Gets the count.
     GetIt:
+.if ROM_VERSION = 3
+    phd
+    tcd
+    php
+    sei
+.endif
+.if ROM_VERSION = 3
+    lda TickCounter
+    sta 10,s
+    lda TickCounter + 2
+    sta 12,s
+.else
     lda TickCounter
     sta 7,s
     lda TickCounter + 2
     sta 9,s
+.endif
+.if ROM_VERSION = 3
+    plp
+.endif
     lda JournalFlag
     beq Finish
     stz JournalData + 2
@@ -538,7 +568,11 @@
 
     ;; Ends.
     Finish:
+.if ROM_VERSION = 3
+    jmp Return0::PullPage
+.else
     jmp Return0
+.endif
 .endproc
 
 ;; GetDblTime: gives the most ticks between the clicks of a double click, from the Control Panel's setting.

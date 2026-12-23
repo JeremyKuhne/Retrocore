@@ -5,7 +5,10 @@
 ;;
 ;; The IDs are words in a block that grows by one for each. The number is in the low byte, and the type in bits 15-12.
 ;; Bits 11-8 are the program's, and don't count for the comparison. A bug of Apple's: with one ID in the table it is
-;; not compared at all, so the new one can be the same.
+;; not compared at all, so the new one can be the same. In ROM 03, whose table is empty at first, the first ID also goes
+;; to the word after the table, and the second one takes its place.
+;;
+;; ROM 03 gives no IDs of the types of the tool sets, the System Loader and the Tool Locator.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc GetNewID
     ;; The table's address.
@@ -26,6 +29,40 @@
     ;; The caller's result.
     Result = $16
 
+.if ROM_VERSION = 3
+    lda 7,s
+    and #ID_TYPE
+    cmp #ID_TYPE_TOOL_SET
+    beq BadType
+    cmp #ID_TYPE_SYSTEM_LOADER
+    beq BadType
+    cmp #ID_TYPE_TOOL_LOCATOR
+    bne MakeRoom
+
+    ;; A program can't get an ID of these types.
+    BadType:
+    ldx #ERROR_BAD_PARAMETER
+    jmp Return2::WithError
+
+    ;; Makes the table longer by an ID.
+    MakeRoom:
+    phd
+    phb
+    lda #0
+    pha
+    pha
+    pha
+    pha
+    pha
+    tsc
+    tcd
+    jsr GetIdTableSize
+    sta Last
+    sta Left
+    inc a
+    inc a
+    jsr SetIdTableSize
+.else
     phd
     phb
     pea 0
@@ -62,6 +99,7 @@
     jsl ToolDispatcher
     ldx #TOOL_H_LOCK
     jsl ToolDispatcher
+.endif
     jsr FindIdTable
     stx Table
     sty Table + 2
@@ -128,6 +166,7 @@
 
     ;; Ends with the error in X, or 0.
     Finish:
+.if ROM_VERSION != 3
     phx
     lda IdTableHandle + 2
     pha
@@ -136,6 +175,7 @@
     ldx #TOOL_H_UNLOCK
     jsl ToolDispatcher
     plx
+.endif
     pla
     pla
     pla
@@ -150,6 +190,12 @@
     ;; Makes the table smaller again.
     Failed:
     phx
+.if ROM_VERSION = 3
+    jsr GetIdTableSize
+    dec a
+    dec a
+    jsr SetIdTableSize
+.else
     pea 0
     pea 0
     lda IdTableHandle + 2
@@ -168,6 +214,7 @@
     pha
     ldx #TOOL_SET_HANDLE_SIZE
     jsl ToolDispatcher
+.endif
     plx
     jmp Return2::WithError
 .endproc
@@ -192,15 +239,27 @@
 
     phd
     phb
+.if ROM_VERSION = 3
+    lda #0
+    pha
+    pha
+    pha
+    pha
+.else
     pea 0
     pea 0
     pea 0
     pea 0
+.endif
     tsc
     tcd
     lda Tag
     and #~ID_AUXILIARY & $FFFF
     sta Tag
+.if ROM_VERSION = 3
+    jsr GetIdTableSize
+    sta Size
+.else
     lda IdTableHandle + 2
     tay
     phy
@@ -219,6 +278,7 @@
     pla
     ldx #TOOL_H_LOCK
     jsl ToolDispatcher
+.endif
     jsr FindIdTable
     stx Table
     sty Table + 2
@@ -259,6 +319,12 @@
     ;; Makes the table smaller.
     SetSize:
     asl Found
+.if ROM_VERSION = 3
+    jsr GetIdTableSize
+    sec
+    sbc Found
+    jsr SetIdTableSize
+.else
     ldx #TOOL_H_UNLOCK
     jsl ToolDispatcher
     pea 0
@@ -279,6 +345,7 @@
     pha
     ldx #TOOL_SET_HANDLE_SIZE
     jsl ToolDispatcher
+.endif
     pla
     pla
     pla
@@ -301,6 +368,16 @@
 
     phd
     phb
+.if ROM_VERSION = 3
+    lda #0
+    pha
+    pha
+    pha
+    tsc
+    tcd
+    jsr GetIdTableSize
+    sta Size
+.else
     pea 0
     pea 0
     pea 0
@@ -322,6 +399,7 @@
     pla
     sta Size
     pla
+.endif
     jsr FindIdTable
     stx Table
     sty Table + 2
@@ -346,14 +424,16 @@
     NotThere:
     stz Size
 
-    ;; Unlocks the table.
+    ;; Unlocks the table, which ROM 03 never locks.
     Finish:
+.if ROM_VERSION != 3
     lda IdTableHandle + 2
     pha
     lda IdTableHandle
     pha
     ldx #TOOL_H_UNLOCK
     jsl ToolDispatcher
+.endif
     pla
     pla
     pla
@@ -474,8 +554,8 @@ InterruptSwitches:
 .a16
 .i16
 
-;; Turns the keyboard's interrupt off. The one of vertical blanking stays on. Without the task in the list,
-;; <IntSource> gives an error.
+;; Turns the keyboard's interrupt off. The one of vertical blanking stays on in ROM 01. In ROM 03 <DelHeartBeat>
+;; turns it off when nothing else needs it. Without the task in the list, <IntSource> gives an error.
 ;; Out: carry = set for an error
 .proc KeyboardOff
     .a8
@@ -668,7 +748,8 @@ InterruptSwitches:
 .endproc
 
 ;; FWEntry: calls a routine in bank $00 in emulation mode, with A, X and Y from the caller, and gives what it leaves
-;; in them and its flags.
+;; in them and its flags. ROM 03 tells the Slot Arbiter first whether the routine is in a slot's page, and has it put
+;; the slots back after it.
 ;; Out: A = 0, carry = clear
 .proc FWEntry
     ;; The routine's address.
@@ -699,6 +780,27 @@ InterruptSwitches:
     tsc
     tcd
     lda Address
+.if ROM_VERSION = 3
+    ; Is the routine in $C000-$C7FE, where the pages of the slots are?
+    cmp #SLOT_ROM_START
+    bcc NotInSlot
+    cmp #SLOT_ROM_START + $07FF
+    bcs NotInSlot
+    lda #SLOTS_FOR_ROUTINE
+    jsl SlotArbiterVector
+    phx
+    bra CallIt
+
+    ;; The routine doesn't depend on a slot.
+    NotInSlot:
+    lda #SLOTS_NO_DEPENDENCE
+    jsl SlotArbiterVector
+    phx
+
+    ;; The slots as they were are on the stack.
+    CallIt:
+    lda Address
+.endif
     dec a
     pea Back - 1
     pha
@@ -719,6 +821,13 @@ InterruptSwitches:
     xba
     sta OutFlags
     rep #%00100000
+.if ROM_VERSION = 3
+    plp
+    plx
+    php
+    lda #SLOTS_BACK
+    jsl SlotArbiterVector
+.endif
     plp
     jmp Return8::PullPage
 .endproc

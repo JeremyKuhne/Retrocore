@@ -104,8 +104,10 @@
 ;; In: X = the verb
 .proc CallOval
     stx Verb
+.if ROM_VERSION != 3
     jsr FindProcedures
     bcs OwnProcedure
+.endif
 
     ; All of the oval, whose round corners are the whole rectangle.
     lda #360
@@ -120,8 +122,17 @@
     lda ShapeRight
     sbc ShapeLeft
     sta OVAL_WIDTH,x
+.if ROM_VERSION = 3
+    jsr FindProcedures
+    bcs OwnProcedure
+.else
     lda #SHAPE_OVAL
+.endif
+.if ROM_VERSION = 3
+    jml StdOvalVector
+.else
     jml DrawArcShapeVector
+.endif
 
     ;; The program has its own.
     OwnProcedure:
@@ -346,13 +357,24 @@
 ;; In: X = the verb
 .proc CallRoundRectangle
     stx Verb
+.if ROM_VERSION != 3
     jsr FindProcedures
     bcs OwnProcedure
+.endif
     lda #360
     sta ArcAngle
     stz StartAngle
+.if ROM_VERSION = 3
+    jsr FindProcedures
+    bcs OwnProcedure
+.else
     lda #SHAPE_ROUND_RECTANGLE
+.endif
+.if ROM_VERSION = 3
+    jml StdRRectVector
+.else
     jml DrawArcShapeVector
+.endif
 
     ;; The program has its own.
     OwnProcedure:
@@ -507,8 +529,10 @@
 ;; In: X = the verb
 .proc CallArc
     stx Verb
+.if ROM_VERSION != 3
     jsr FindProcedures
     bcs OwnProcedure
+.endif
     ldx #QUICKDRAW_PAGE_2
     sec
     lda ShapeBottom
@@ -518,8 +542,17 @@
     lda ShapeRight
     sbc ShapeLeft
     sta OVAL_WIDTH,x
+.if ROM_VERSION = 3
+    jsr FindProcedures
+    bcs OwnProcedure
+.else
     lda #SHAPE_ARC
+.endif
+.if ROM_VERSION = 3
+    jml StdArcVector
+.else
     jml DrawArcShapeVector
+.endif
 
     ;; The program has its own.
     OwnProcedure:

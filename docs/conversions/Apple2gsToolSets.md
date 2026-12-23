@@ -1,7 +1,8 @@
 # The Apple IIgs's tool sets in ROM 03: conversion log
 
-ROM 03 has tool sets that ROMs 00 and 01 load from a system disk, in banks `$FC` and `$FD`. Eight of them have their
-source in `src/Retrocore.Machines.Apple2/Roms/System/`, each a root file with a folder:
+ROM 03 has tool sets that ROMs 00 and 01 load from a system disk, in banks `$FC` and `$FD`. Their source is
+in `src/Retrocore.Machines.Apple2/Roms/System/`, each a root file with a folder. The rest of ROM 03's Toolbox is in
+[Apple2gsToolbox.md](Apple2gsToolbox.md).
 
 | Source | Tool set | Bank | Addresses |
 | --- | --- | --- | --- |

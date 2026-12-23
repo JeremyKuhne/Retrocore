@@ -556,6 +556,81 @@
 ;; <ShieldCursorVector>.
 ;; Out: ShieldState = what <UnshieldCursor> has to do
 .proc ShieldCursor
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_1
+    lda #$8000
+    sta <ShieldState,x
+    bit <CursorLevel,x
+    bmi Return
+    bit <CursorObscured,x
+    bmi Return
+
+    ; Only the screen has a cursor. Its copy in bank $01 counts as the screen.
+    lda PortImage
+    cmp #Screen & $FFFF
+    bne Return
+    lda PortImage + 1
+    and #$FFF
+    cmp #(Screen >> 8) & $FFF
+    bne Return
+    lda DrawTop
+    sec
+    sbc BoundsTop
+    cmp <BoxTop,x
+    bpl HaveTop
+    lda <BoxTop,x
+
+    ;; The top of what both share.
+    HaveTop:
+    sta <SharedTop,x
+    lda DrawBottom
+    sec
+    sbc BoundsTop
+    cmp <BoxBottom,x
+    bmi HaveBottom
+    lda <BoxBottom,x
+
+    ;; The line below. Do they share any?
+    HaveBottom:
+    cmp <SharedTop,x
+    bmi Return
+    lda DrawLeft
+    sec
+    sbc BoundsLeft
+    cmp <BoxLeft,x
+    bpl HaveLeft
+    lda <BoxLeft,x
+
+    ;; The left edge, in the same place.
+    HaveLeft:
+    sta <SharedTop,x
+    lda DrawRight
+    sec
+    sbc BoundsLeft
+    cmp <BoxRight,x
+    bmi HaveRight
+    lda <BoxRight,x
+
+    ;; The column right of it. Do they share any?
+    HaveRight:
+    cmp <SharedTop,x
+    bmi Return
+    phd
+    tdc
+    clc
+    adc #QUICKDRAW_PAGE_1
+    tcd
+    jsl TakeCursorAwayVector
+    lda #$4000
+    tsb ShieldState
+
+    ; Nothing uses this.
+    ldx #QUICKDRAW_PAGE_1
+    pld
+
+    ;; Has the cursor out of the way.
+    Return:
+.else
     phd
     tdc
     tax
@@ -635,6 +710,7 @@
     Done:
     plb
     pld
+.endif
     rtl
 .endproc
 
@@ -755,17 +831,25 @@
     adc #QUICKDRAW_PAGE_1
     tcd
     bit CursorInterrupts
+.if ROM_VERSION = 3
+    bpl AskForLine
+.else
     bpl MoveNow
     lda LineWaiting
     beq AskForLine
+.endif
     jsr ClearLineInterrupt
 
-    ;; Keeps the new place, and sets the line's bit.
+    ;; Keeps the new place, and sets the line's bit. ROM 03 leaves the bit alone when <CursorInterrupts> is off.
     AskForLine:
     lda MovedColumn,s
     sta NewColumn
     lda MovedLine,s
     sta NewLine
+.if ROM_VERSION = 3
+    bit CursorInterrupts
+    bpl MoveNow
+.endif
     cmp #SCREEN_LINES
     bcc HaveLine
     lda #0
@@ -782,6 +866,9 @@
 
     ;; Moves it now.
     MoveNow:
+.if ROM_VERSION = 3
+    jsr MoveToNewPlace
+.else
     bit ShieldState
     bmi SetPlace
     bit CursorLevel
@@ -811,6 +898,7 @@
     MoveLater:
     lda #$2000
     tsb ShieldState
+.endif
 
     ;; Removes the parameters.
     Done:
@@ -853,6 +941,19 @@
     adc #QUICKDRAW_PAGE_1
     tcd
     jsr ClearLineInterrupt
+.if ROM_VERSION = 3
+    jsr MoveToNewPlace
+    pld
+    pla
+    pla
+    plp
+    .a8
+    .i8
+    lda #CLEAR_SCAN_LINE
+    sta l:VgcInterruptClear
+    clc
+    rtl
+.else
     bit ShieldState
     bmi SetPlace
     bit CursorLevel
@@ -895,9 +996,57 @@
     sta l:VgcInterruptClear
     clc
     rtl
+.endif
 .endproc
 .a16
 .i16
+
+.if ROM_VERSION = 3
+;; Moves the cursor to the place in <NewLine>. When something is drawn, <UnshieldCursor> draws it.
+.proc MoveToNewPlace
+    bit ShieldState
+    bmi SetPlace
+    bit CursorLevel
+    bmi SetPlace
+    bit CursorObscured
+    bmi SetPlace
+    jsl TakeCursorAwayVector
+
+    ;; Sets the place.
+    SetPlace:
+    lda NewLine
+    sta PointerLine
+    lda NewColumn
+    sta PointerColumn
+    bit CursorLevel
+    bmi GoDone
+    lda CursorObscured
+    stz CursorObscured
+    bit ShieldState
+    bmi MoveLater
+    jsl PutCursorVector
+
+    ;; Ends.
+    GoDone:
+    bra Done
+
+    ;; Something is drawn. A cursor that was obscured isn't on the screen.
+    MoveLater:
+    tax
+    beq OnScreen
+    lda #$4000
+    tsb ShieldState
+
+    ;; <UnshieldCursor> takes the cursor away first.
+    OnScreen:
+    lda #$2000
+    tsb ShieldState
+
+    ;; Returns.
+    Done:
+    rts
+.endproc
+.endif
 
 ;; Ends the request for the interrupt of the line in <NewLine>.
 .proc ClearLineInterrupt
@@ -919,7 +1068,22 @@
 ;; Draws the cursor, and saves the pixels under it, through <PutCursorVector>.
 .proc PutCursor
     phb
+.if ROM_VERSION = 3
+    lda ShadowRegister
+    and #SHADOW_NO_SUPER_HI_RES
+    bne NoShadow
+    pea (SHADOWED_BANK << 8) | SHADOWED_BANK
+    bra HaveBank
+
+    ;; It is in the screen's own memory.
+    NoShadow:
+.endif
     pea (SCREEN_BANK << 8) | SCREEN_BANK
+.if ROM_VERSION = 3
+
+    ;; Has the bank.
+    HaveBank:
+.endif
     plb
     plb
     lda PointerLine
@@ -1123,7 +1287,22 @@
 ;; Puts the pixels under the cursor back, through <TakeCursorAwayVector>.
 .proc TakeCursorAway
     phb
+.if ROM_VERSION = 3
+    lda ShadowRegister
+    and #SHADOW_NO_SUPER_HI_RES
+    bne NoShadow
+    pea (SHADOWED_BANK << 8) | SHADOWED_BANK
+    bra HaveBank
+
+    ;; It is in the screen's own memory.
+    NoShadow:
+.endif
     pea (SCREEN_BANK << 8) | SCREEN_BANK
+.if ROM_VERSION = 3
+
+    ;; Has the bank.
+    HaveBank:
+.endif
     plb
     plb
     lda CursorTop

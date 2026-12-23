@@ -58,7 +58,7 @@ MathFunctionTableEnd:
     jmp Return0::WithError
 .endproc
 
-;; IMVersion: puts the version in the caller's result: 2.0.
+;; IMVersion: puts the version in the caller's result: 2.0 in ROM 01, and 3.0 in ROM 03.
 ;; Out: A = 0, carry = clear
 .proc IMVersion
     lda #MATH_VERSION

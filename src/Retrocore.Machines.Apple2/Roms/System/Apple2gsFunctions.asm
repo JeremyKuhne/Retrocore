@@ -43,7 +43,7 @@
 ;; The functions run in bank $FF, in native mode with 8-bit registers, at the fast speed.
 ;;
 ;; `ROM_VERSION` picks the ROM: 1 (the default) or 3. The address ranges here and at the top of the files are ROM 01's.
-;; ROM 03 has this at $7600-$C0FF of bank $FF, in the order of the includes below, with the Scheduler in bank $FE, and
+;; ROM 03 has this at $7600-$C0FF of bank $FF, in the order of the includes below, with the Scheduler in bank $FC, and
 ;; these files of its own:
 ;;
 ;; - `Apple2gsFunctions/FirmwareVectors.asm`, $7600-$7628: the jumps in bank $E1 that the firmware itself uses.

@@ -32,8 +32,14 @@
     jsl FindMapSizesVector
     lda Region,s
     sta RegionA
+.if ROM_VERSION = 3
+    sta RegionC
+.endif
     lda Region + 2,s
     sta RegionA + 2
+.if ROM_VERSION = 3
+    sta RegionC + 2
+.endif
     jsr LockRegionA
     lda [RegionAData]
     cmp #REGION_RECTANGLE_SIZE

@@ -1,8 +1,9 @@
 ; retrocore: style=strict
-;; The Apple IIgs's Toolbox, ROM 01 (bank $FE)
+;; The Apple IIgs's Toolbox (bank $FE)
 ;;
 ;; The calls that programs make from native mode through `$E10000` assemble byte-identically from these files, in
-;; address order. The tool sets in bank $FF (memory, sound and the Apple Desktop Bus) have sources of their own.
+;; address order. The tool sets that ROM 01 has in bank $FF (memory, sound and the Apple Desktop Bus) have sources of
+;; their own.
 ;;
 ;; - Apple2gsToolbox/Dispatcher.asm, $0000-$012E: <StartRomTools> and <DispatchTool>.
 ;; - Apple2gsToolbox/Tables.asm, $012F-$01F2: <RomToolSets>, the table of the tool sets.
@@ -26,7 +27,7 @@
 ;; - Apple2gsToolbox/QuickDrawText.asm, $64CD-$6DCD: <DrawString>, <StringBounds> and <ReadFont>.
 ;; - Apple2gsToolbox/QuickDrawTextBuffer.asm, $6DCE-$72F5: <AddCharacter>, <EmboldenText> and <UnderlineText>.
 ;; - Apple2gsToolbox/QuickDrawTextSlabs.asm, $72F6-$77DF: <DrawTextBuffer> and the modes of text.
-;; - Apple2gsToolbox/QuickDrawFont.asm, $77E0-$8063: the font Shaston 8, <SystemFontImage>.
+;; - Apple2gsToolbox/QuickDrawFont.asm, $77E0-$8063: the font Shaston 8, `SystemFontImage`.
 ;; - Apple2gsToolbox/QuickDrawOvals.asm, $8064-$84BC: <FrameOval>, <PaintRRect>, <FillArc> and <AngleToSlope>.
 ;; - Apple2gsToolbox/QuickDrawArcs.asm, $84BD-$8B9F: <StepOval> and <FillArcShape>.
 ;; - Apple2gsToolbox/QuickDrawPolygons.asm, $8BA0-$9009: <OpenPoly>, <PaintPoly> and <AddToPolygon>.
@@ -69,20 +70,45 @@
 ;;
 ;; The Standard Apple Numerics Environment, tool set 10:
 ;;
-;; - Apple2gsToolbox/SaneStart.asm, $D2BB-$D4C8: <SANEFP816> and what it knows of each format.
-;; - Apple2gsToolbox/SaneOperations.asm, $D4C9-$D84D: <CompareNumbers>, <ClassifyNumber> and <NextAfter>.
-;; - Apple2gsToolbox/SaneNumbers.asm, $D84E-$DC92: <UnpackNumber> and <RoundResult>.
-;; - Apple2gsToolbox/SaneArithmetic.asm, $DC93-$E0EE: <AddNumbers>, <DivideNumbers> and <FindSquareRoot>.
-;; - Apple2gsToolbox/SaneDecimal.asm, $E0EF-$E946: <BinaryToDecimal> and back.
-;; - Apple2gsToolbox/SaneText.asm, $E947-$EF14: <SANEDecStr816>.
-;; - Apple2gsToolbox/SaneElementary.asm, $EF15-$F3A8: <SANEElems816> and <EvaluatePolynomial>.
-;; - Apple2gsToolbox/SaneLogarithms.asm, $F3A9-$F941: <Logarithm>, <Exponential>, <PowerOfNumber> and <Annuity>.
+;; - Apple2gsToolbox/SaneStart.asm, $D2BB-$D4C8: `SANEFP816` and what it knows of each format.
+;; - Apple2gsToolbox/SaneOperations.asm, $D4C9-$D84D: `CompareNumbers`, `ClassifyNumber` and `NextAfter`.
+;; - Apple2gsToolbox/SaneNumbers.asm, $D84E-$DC92: `UnpackNumber` and `RoundResult`.
+;; - Apple2gsToolbox/SaneArithmetic.asm, $DC93-$E0EE: `AddNumbers`, `DivideNumbers` and `FindSquareRoot`.
+;; - Apple2gsToolbox/SaneDecimal.asm, $E0EF-$E946: `BinaryToDecimal` and back.
+;; - Apple2gsToolbox/SaneText.asm, $E947-$EF14: `SANEDecStr816`.
+;; - Apple2gsToolbox/SaneElementary.asm, $EF15-$F3A8: `SANEElems816` and `EvaluatePolynomial`.
+;; - Apple2gsToolbox/SaneLogarithms.asm, $F3A9-$F941: `Logarithm`, `Exponential`, `PowerOfNumber` and `Annuity`.
 ;; - Apple2gsToolbox/SaneConstants.asm, $F942-$FCA7: the numbers that the functions need.
-;; - Apple2gsToolbox/SaneAngles.asm, $FCA8-$FF1E: <Sine>, <Tangent>, <Arctangent> and <NextRandom>.
+;; - Apple2gsToolbox/SaneAngles.asm, $FCA8-$FF1E: `Sine`, `Tangent`, `Arctangent` and `NextRandom`.
 ;;
 ;; And for all of them:
 ;;
 ;; - Apple2gsToolbox/Returns.asm, $FF1F-$FFFF: <Return4> and the others, which end a call.
+;;
+;; ROM 03 has these files too:
+;;
+;; - Apple2gsToolbox/LocatorRom03.asm: `LoadTools`, `LoadOneTool` and `PlayCreditsSound`.
+;; - Apple2gsToolbox/QuickDrawFastFont.asm: `LoadFastFont`.
+;; - Apple2gsToolbox/QuickDrawFastText.asm: `DrawFastImage`.
+;; - Apple2gsToolbox/QuickDrawBoxRom03.asm: `FillPlainBox`.
+;; - Apple2gsToolbox/QuickDrawLinesPlainRom03.asm: `DrawPlainLine`.
+;; - Apple2gsToolbox/KeyTranslationRom03.asm: `TranslateKey`.
+;; - Apple2gsToolbox/EventKeysRom03.asm: `SetAutoKeyLimit` and `SetKeyTranslation`.
+;; - Apple2gsToolbox/NewAccessoriesRom03.asm: `SystemEvent`, `InstallNDA` and `OpenNDA`.
+;;
+;; and these in place of ROM 01's code:
+;;
+;; - Apple2gsToolbox/QuickDrawLinesRom03.asm: <DrawCopy> and the other modes.
+;; - Apple2gsToolbox/MouseCallsRom03.asm: <ReadMouse> and <SetMouse>.
+;; - Apple2gsToolbox/DeskStartRom03.asm: `DeskStartUp`.
+;; - Apple2gsToolbox/DeskAccessoriesRom03.asm: <InstallCDA> and <ShowAccessories>.
+;; - Apple2gsToolbox/DeskMenuRom03.asm: <ChooseCDA>.
+;; - Apple2gsToolbox/ReturnsRom03.asm: <Return4>.
+;;
+;; It has other parts of the Toolbox elsewhere: SANE, the Scheduler with the font, and the function table of QuickDraw
+;; II in bank $FC, in Apple2gsSane.asm, Apple2gsScheduler.asm and Apple2gsToolCalls.asm, and more of the Tool Locator in
+;; bank $FD, in Apple2gsToolLocator.asm. Apple2gsToolSetSource.cs lists the sources of the tool sets that ROM 01 does
+;; not have.
 ;;
 ;; A call has its number in X: the tool set in the low byte, and the function in the high byte. The parameters are on
 ;; the stack, and space for the result under them. The *Apple IIgs Toolbox Reference* has the calls, and the names of
@@ -90,15 +116,17 @@
 ;;
 ;; The source assembles in bank $00, and <FIRMWARE_BANK> is in the addresses that need the bank.
 ;;
-;; `ROM_VERSION` is 1: ROM 00 and ROM 03 have other versions of this code, which this source does not build.
+;; `ROM_VERSION` picks the ROM: 1 (the default) or 3. The address ranges here and at the top of the files are ROM 01's,
+;; but in the files that only ROM 03 has. ROM 03 has this at $0000-$FDBB of bank $FE, and zeros after it. ROM 00 has
+;; another version, which this source does not build.
 ;;
-;; Maintained by hand. Apple2gsSourceTests checks that it assembles byte-identically.
+;; Maintained by hand. Apple2gsSourceTests checks that both builds assemble byte-identically.
 
 .ifndef ROM_VERSION
 ROM_VERSION = 1
 .endif
-; Only the build the digest test checks.
-.assert ROM_VERSION = 1, "ROM_VERSION is 1."
+; Only the builds the digest tests check.
+.assert ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 1 or 3."
 .cpu W65C816
 
 ; The tool sets run in native mode with 16-bit registers.
@@ -106,13 +134,22 @@ ROM_VERSION = 1
 .i16
 
 .include "Apple2gsToolbox/Equates.asm"
+.if ROM_VERSION != 3
+.include "Apple2gsToolbox/SaneEquates.asm"
+.endif
 
 .org $0000
 
 .include "Apple2gsToolbox/Dispatcher.asm"
 .include "Apple2gsToolbox/Tables.asm"
 .include "Apple2gsToolbox/Locator.asm"
+.if ROM_VERSION = 3
+.include "Apple2gsToolbox/LocatorRom03.asm"
+.endif
 .include "Apple2gsToolbox/QuickDrawStart.asm"
+.if ROM_VERSION = 3
+.include "Apple2gsToolbox/QuickDrawFastFont.asm"
+.endif
 .include "Apple2gsToolbox/QuickDrawScreen.asm"
 .include "Apple2gsToolbox/QuickDrawPorts.asm"
 .include "Apple2gsToolbox/QuickDrawRectangles.asm"
@@ -128,7 +165,9 @@ ROM_VERSION = 1
 .include "Apple2gsToolbox/QuickDrawText.asm"
 .include "Apple2gsToolbox/QuickDrawTextBuffer.asm"
 .include "Apple2gsToolbox/QuickDrawTextSlabs.asm"
+.if ROM_VERSION != 3
 .include "Apple2gsToolbox/QuickDrawFont.asm"
+.endif
 .include "Apple2gsToolbox/QuickDrawOvals.asm"
 .include "Apple2gsToolbox/QuickDrawArcs.asm"
 .include "Apple2gsToolbox/QuickDrawPolygons.asm"
@@ -153,6 +192,7 @@ ROM_VERSION = 1
 .include "Apple2gsToolbox/IntegerMath.asm"
 .include "Apple2gsToolbox/MathConversions.asm"
 .include "Apple2gsToolbox/IntegerMathStrings.asm"
+.if ROM_VERSION != 3
 .include "Apple2gsToolbox/SaneStart.asm"
 .include "Apple2gsToolbox/SaneOperations.asm"
 .include "Apple2gsToolbox/SaneNumbers.asm"
@@ -163,4 +203,9 @@ ROM_VERSION = 1
 .include "Apple2gsToolbox/SaneLogarithms.asm"
 .include "Apple2gsToolbox/SaneConstants.asm"
 .include "Apple2gsToolbox/SaneAngles.asm"
+.endif
+.if ROM_VERSION = 3
+.include "Apple2gsToolbox/ReturnsRom03.asm"
+.else
 .include "Apple2gsToolbox/Returns.asm"
+.endif

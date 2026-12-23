@@ -107,24 +107,41 @@ PolygonRoutines:
     .word PaintPolygon, ErasePolygon, InvertPolygon, FillPolygon
 
 ;; Draws the lines of a polygon. Their errors are lost.
-;; Out: A = 0, carry = clear
+;;
+;; A bug of Apple's in ROM 03: it has lost its return, so it goes on into <PaintPolygon>, and the polygon is painted
+;; too.
+;; Out: A = 0, carry = clear, in ROM 01
 .proc FramePolygon
+.if ROM_VERSION != 3
     jsr ReturnIfPenHidden
+.endif
     lda RegionA
     ldx RegionA + 2
     jsr DrawPolygonLines
+.if ROM_VERSION = 3
+    ; Falls into <PaintPolygon>.
+.else
     lda #0
     clc
     rtl
+.endif
 .endproc
 
 ;; Paints a polygon as a region.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc PaintPolygon
+.if ROM_VERSION = 3
+    jsr ReturnIfPenIsHidden
+.else
     jsr ReturnIfPenHidden
+.endif
     jsr SaveOpenRegion
     jsr MakePolygonRegion
+.if ROM_VERSION = 3
+    bcs RestoreOpenRegion
+.else
     bcs Finish
+.endif
     jsl PaintRegionVector
     pha
     jsr DisposePolygonRegion
@@ -138,10 +155,18 @@ PolygonRoutines:
 ;; Erases a polygon as a region.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc ErasePolygon
+.if ROM_VERSION = 3
+    jsr ReturnIfPenIsHidden
+.else
     jsr ReturnIfPenHidden
+.endif
     jsr SaveOpenRegion
     jsr MakePolygonRegion
+.if ROM_VERSION = 3
+    bcs RestoreOpenRegion
+.else
     bcs Finish
+.endif
     jsl EraseRegionVector
     pha
     jsr DisposePolygonRegion
@@ -155,10 +180,18 @@ PolygonRoutines:
 ;; Inverts a polygon as a region.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc InvertPolygon
+.if ROM_VERSION = 3
+    jsr ReturnIfPenIsHidden
+.else
     jsr ReturnIfPenHidden
+.endif
     jsr SaveOpenRegion
     jsr MakePolygonRegion
+.if ROM_VERSION = 3
+    bcs RestoreOpenRegion
+.else
     bcs Finish
+.endif
     jsl InvertRegionVector
     pha
     jsr DisposePolygonRegion
@@ -172,9 +205,16 @@ PolygonRoutines:
 ;; Fills a polygon as a region.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc FillPolygon
+.if ROM_VERSION = 3
+    jsr ReturnIfPenIsHidden
+.endif
     jsr SaveOpenRegion
     jsr MakePolygonRegion
+.if ROM_VERSION = 3
+    bcs RestoreOpenRegion
+.else
     bcs Finish
+.endif
     jsl FillRegionVector
     pha
     jsr DisposePolygonRegion
@@ -184,6 +224,24 @@ PolygonRoutines:
     Finish:
     bra RestoreOpenRegion
 .endproc
+
+.if ROM_VERSION = 3
+;; Returns to the caller's caller when the pen is hidden, as <ReturnIfPenHidden> does, but it doesn't set
+;; <PORT_PEN_SHOWN>.
+.proc ReturnIfPenIsHidden
+    ldy #PORT_PEN_HIDDEN
+    lda [Port],y
+    bpl Shown
+    plx
+    lda #0
+    clc
+    rtl
+
+    ;; The pen draws.
+    Shown:
+    rts
+.endproc
+.endif
 
 ;; Gives the port the pen's level and the open region that <SaveOpenRegion> has put on the stack.
 ;; In: A = 0 or the error
@@ -232,8 +290,8 @@ PolygonRoutines:
 
 ;; Makes a region from the lines of a polygon.
 ;;
-;; A bug of Apple's: without the memory for the region, the space for its handle stays on the stack and the return
-;; goes wrong.
+;; A bug of Apple's in ROM 01: without the memory for the region, the space for its handle stays on the stack and the
+;; return goes wrong.
 ;; Out: RegionC = the region's handle, carry = set for an error, A = the error
 .proc MakePolygonRegion
     pei (RegionA + 2)
@@ -250,7 +308,11 @@ PolygonRoutines:
     pla
     plx
     jsr DrawPolygonLines
+.if ROM_VERSION = 3
+    bcs Dispose
+.else
     bcs Failed
+.endif
     pea 0
     pea 0
     ldx #TOOL_NEW_RGN
@@ -270,6 +332,13 @@ PolygonRoutines:
 
     ;; Disposes of the open region's points.
     Failed:
+.if ROM_VERSION = 3
+    plx
+    plx
+
+    ;; The stack has only the return address.
+    Dispose:
+.endif
     pha
     ldy #PORT_REGION + 2
     lda [Port],y
@@ -300,10 +369,10 @@ PolygonRoutines:
 
 ;; Draws the lines of a polygon, and the one from its last to its first point.
 ;;
-;; A bug of Apple's: a polygon without points gives a set carry, and the end takes A from the stack. So for that and
-;; for an error of the last line A is the low word of the handle.
+;; A bug of Apple's in ROM 01: a polygon without points gives a set carry, and the end takes A from the stack. So for
+;; that and for an error of the last line A is the low word of the handle. ROM 03 gives no error for either.
 ;; In: A = the low word of the handle, X = the high word
-;; Out: carry = set for an error, A = the error of a line but the last
+;; Out: carry = set for an error, A = the error of a line but the last. In ROM 03 A = 0, carry = clear otherwise
 .proc DrawPolygonLines
     ;; The address of the polygon.
     PolygonData = $03
@@ -404,6 +473,10 @@ PolygonRoutines:
     pla
     pla
     plx
+.if ROM_VERSION = 3
+    lda #0
+    clc
+.endif
     rts
 .endproc
 

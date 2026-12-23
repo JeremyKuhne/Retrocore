@@ -2,6 +2,9 @@
 ;; The drawing of a line of a shape for each mode of the pen, and what they share ($1E7D-$224A). A line goes from
 ;; <FirstByte> to <LastByte>, a word at a time.
 
+.if ROM_VERSION = 3
+.include "QuickDrawLinesRom03.asm"
+.else
 ;; Copies the pattern, where the mask of the clip and the pen's mask let it.
 .proc DrawCopyMasked
     ldy FirstByte
@@ -438,9 +441,11 @@
     Done:
     rtl
 .endproc
+.endif
 
 ;; Sets the first of <QuickDrawVectors> for the pen's mode, through <ChooseSlabVector>: with masks for a clip that is
 ;; not a rectangle, or a pen's mask that is not all of its bits.
+;; Out: in ROM 03, carry = set for the routines with masks, and clear for the others
 .proc ChooseSlab
     lda DrawingMode
     and #$7F
@@ -449,6 +454,36 @@
     tax
     lda RegionsClip
     bne Masked
+.if ROM_VERSION = 3
+    ldy #PORT_PEN_MASK
+    lda [Port],y
+    ldy #PORT_PEN_MASK + 2
+    and [Port],y
+    ldy #PORT_PEN_MASK + 4
+    and [Port],y
+    ldy #PORT_PEN_MASK + 6
+    and [Port],y
+    inc a
+    beq NotMasked
+
+    ;; Has the routines with masks.
+    Masked:
+    lda l:FIRMWARE_BANK + SlabJumps,x
+    sta DrawSlabVector
+    lda l:FIRMWARE_BANK + SlabJumps + 2,x
+    sta DrawSlabVector + 2
+    sec
+    rtl
+
+    ;; Has those without.
+    NotMasked:
+    lda l:FIRMWARE_BANK + SlabJumps + 16,x
+    sta DrawSlabVector
+    lda l:FIRMWARE_BANK + SlabJumps + 18,x
+    sta DrawSlabVector + 2
+    clc
+    rtl
+.else
     ldy #PORT_PEN_MASK
 
     ;; Looks at the pen's mask.
@@ -473,6 +508,7 @@
     lda l:FIRMWARE_BANK + SlabJumps + 2,x
     sta DrawSlabVector + 2
     rtl
+.endif
 .endproc
 
 ;; The jumps of <ChooseSlab>, with masks and then without: copy, OR, exclusive OR and bit clear.
@@ -489,9 +525,21 @@ SlabJumps:
 ;; Gets the port, the pen's pattern, its mask and its mode ready for a line or a rectangle's frame, through
 ;; <PreparePenVector>.
 .proc PreparePen
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #PORT_FAST | PORT_PEN_READY | PORT_MASK_READY | PORT_HEAD_READY
+    cmp #PORT_FAST | PORT_PEN_READY | PORT_MASK_READY | PORT_HEAD_READY
+    beq HavePen
+.endif
     jsl CopyPortHeadVector
     jsl PreparePenPatternVector
     jsl PreparePenMaskVector
+.if ROM_VERSION = 3
+
+    ;; The pen is ready.
+    HavePen:
+.endif
     ldy #PORT_PEN_MODE
     lda [Port],y
     sta DrawingMode
@@ -503,10 +551,12 @@ SlabJumps:
 .proc FindEdges
     bit MasterScb - 1
     bmi Wide
+.if ROM_VERSION != 3
     lda #2
 
     ; The pattern has two words a line.
     sta PatternStep
+.endif
     lda ShapeLeft
     sec
     sbc BoundsLeft
@@ -522,9 +572,14 @@ SlabJumps:
     lda l:FIRMWARE_BANK + FirstEdges,x
     sta FirstBits
     lda ShapeRight
+.if ROM_VERSION = 3
+    clc
+    sbc BoundsLeft
+.else
     sec
     sbc BoundsLeft
     dec a
+.endif
     tay
     and #3
     asl a
@@ -540,7 +595,9 @@ SlabJumps:
 
     ;; A pixel has two bits, so a word has eight.
     Wide:
+.if ROM_VERSION != 3
     stz PatternStep
+.endif
     lda ShapeLeft
     sec
     sbc BoundsLeft
@@ -556,9 +613,14 @@ SlabJumps:
     lda l:FIRMWARE_BANK + FirstEdges,x
     sta FirstBits
     lda ShapeRight
+.if ROM_VERSION = 3
+    clc
+    sbc BoundsLeft
+.else
     sec
     sbc BoundsLeft
     dec a
+.endif
     tay
     and #7
     asl a
@@ -586,6 +648,9 @@ LastEdges:
 .proc DrawShape
     jsr ReturnIfPenHidden
     jsl CopyPortHeadVector
+
+    ;; Locks the port's regions. Its head is in the direct page.
+    HavePortHead:
     jsl LockPortRegionsVector
     bit Shape - 1
     bpl UseEdges
@@ -655,6 +720,21 @@ VerbRoutines:
 ;; Has a pattern with all bits 1 for turning over.
 ;; Out: A = the mode exclusive OR
 .proc UseInversion
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    bpl FillWork
+    tay
+    and #PORT_INVERSION_READY
+    bne Ready
+    tya
+    and #$FFFF - PORT_PATTERN_BITS
+    ora #PORT_INVERSION_READY | PORT_PATTERN_PLAIN
+    sta <PortKnown,x
+
+    ;; Fills the pattern.
+    FillWork:
+.endif
     lda #$FFFF
     ldx #QUICKDRAW_PAGE_1
 
@@ -665,6 +745,11 @@ VerbRoutines:
     inx
     cpx #QUICKDRAW_PAGE_1 + 32
     bcc NextWord
+.if ROM_VERSION = 3
+
+    ;; It is ready.
+    Ready:
+.endif
     lda #MODE_EXCLUSIVE_OR
     rts
 .endproc

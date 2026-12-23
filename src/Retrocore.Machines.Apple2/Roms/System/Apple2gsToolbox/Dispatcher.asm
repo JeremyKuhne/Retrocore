@@ -1,6 +1,18 @@
 ; retrocore: style=strict
 ;; The start of the Toolbox, and the dispatcher that goes to a tool set's function ($0000-$012E).
 
+.if ROM_VERSION = 3
+;; The entries that the rest of the ROM, and programs, call in this bank. They keep their places.
+ToolboxEntries:
+    jml FIRMWARE_BANK + StartRomTools
+    jml InstallMemoryPeeker
+    jml FIRMWARE_BANK + ShowAccessories
+    jml PrepareNetwork
+    jml ResetNetwork
+    jml SendMicroCommand
+    jml FIRMWARE_BANK + PlayCreditsSound
+.endif
+
 ;; Starts the Toolbox: sets its vectors, the Tool Locator's tables, and boots the tool sets that are in the ROM. The
 ;; firmware calls it as the machine starts. Far: a jsl calls it.
 ;; Out: carry = set when the Toolbox did not start, A = 8 bits wide, X = 8 bits wide
@@ -33,6 +45,13 @@
     dex
     dex
     bpl CopyReturn
+.if ROM_VERSION = 3
+    lda FIRMWARE_BANK + PatchVector
+    sta ToolPatchVector
+    lda FIRMWARE_BANK + PatchVector + 2
+    sta ToolPatchVector + 2
+    jsl SetSystemStackEntry
+.endif
     ldx #TOOL_TL_BOOT_INIT
     jsl ToolDispatcher
     bcs Return
@@ -60,13 +79,25 @@ DispatcherVectors:
 ;; What <ToBusyStrip> and <ToStrip> get at the start: the second has the jump alone.
 ReturnVectors:
     jsl DecrementBusyVector
+.if ROM_VERSION = 3
+    jml FIRMWARE_BANK + EndBusyCall::ReturnToCaller
+
+;; What <ToolPatchVector> gets at the start.
+PatchVector:
+    jml FIRMWARE_BANK + PatchedRoutines
+.else
     jml ToolReturnWithError
+.endif
 
 ;; Goes to a function of a user's tool set, from code that was called with a jsl itself: a second return address is on
 ;; the stack already.
 ;; In: X = the function's number in the high byte, the tool set's in the low byte
 ;; Out: A = the low word of the set's work area, Y = the high word, X = the number
 .proc DispatchUserToolFromGlue
+.if ROM_VERSION = 3
+    ; A byte for the bank of the function's address. The function gets only the caller's address.
+    phb
+.else
     rep #%00110000
     tsc
     sec
@@ -74,6 +105,7 @@ ReturnVectors:
     tcs
     phd
     tcd
+.endif
     bra DispatchUserTool::LoadTables
 .endproc
 
@@ -81,8 +113,14 @@ ReturnVectors:
 ;; In: X = the function's number in the high byte, the tool set's in the low byte
 ;; Out: A = the low word of the set's work area, Y = the high word, X = the number
 ;; Entry:
-;;   LoadTables = takes the user's tables, with the frame made
+;;   LoadTables = takes the user's tables, for code that was called with a jsl itself
 .proc DispatchUserTool
+.if ROM_VERSION = 3
+    ; The address of <DispatchTool::Return>, less one: its bank, and its low word with a byte for the function's bank
+    ; below it.
+    pea (FIRMWARE_BANK + DispatchTool::Return - 1) >> 8
+    pea ((DispatchTool::Return - 1) & $FF) << 8
+.else
     rep #%00110000
     tsc
     sec
@@ -94,9 +132,24 @@ ReturnVectors:
     sta DispatchTool::ReturnAddress
     lda #(FIRMWARE_BANK + DispatchTool::Return - 1) >> 8
     sta DispatchTool::ReturnAddress + 1
+.endif
 
     ;; Takes the user's tables.
     LoadTables:
+.if ROM_VERSION = 3
+    rep #%00110000
+    lda UserTools
+    pha
+    lda UserTools + 1
+    sta 2,s
+    lda UserWorkAreas + 2
+    pha
+    lda UserWorkAreas
+    pha
+    tsc
+    phd
+    tcd
+.else
     lda UserTools
     sta DispatchTool::Functions
     lda UserTools + 1
@@ -105,6 +158,7 @@ ReturnVectors:
     sta DispatchTool::WorkArea
     lda UserWorkAreas + 2
     sta DispatchTool::WorkArea + 2
+.endif
     bra DispatchTool::FindFunction
 .endproc
 
@@ -113,6 +167,10 @@ ReturnVectors:
 ;; In: X = the function's number in the high byte, the tool set's in the low byte
 ;; Out: A = the low word of the set's work area, Y = the high word, X = the number
 .proc DispatchToolFromGlue
+.if ROM_VERSION = 3
+    ; A byte for the bank of the function's address. The function gets only the caller's address.
+    phb
+.else
     rep #%00110000
     tsc
     sec
@@ -120,6 +178,7 @@ ReturnVectors:
     tcs
     phd
     tcd
+.endif
     bra DispatchTool::LoadTables
 .endproc
 
@@ -128,7 +187,7 @@ ReturnVectors:
 ;; In: X = the function's number in the high byte, the tool set's in the low byte
 ;; Out: A = the low word of the set's work area, Y = the high word, X = the number
 ;; Entry:
-;;   LoadTables = takes the system's tables, with the frame made
+;;   LoadTables = takes the system's tables, for code that was called with a jsl itself
 ;;   FindFunction = finds the function in the tables that <DispatchTool::Functions> and <DispatchTool::WorkArea> have
 .proc DispatchTool
     ;; The work area pointer table, and then the tool set's work area.
@@ -138,6 +197,11 @@ ReturnVectors:
     ;; for the rtl.
     Functions = $05
 
+.if ROM_VERSION = 3
+    ; The address of <Return>, less one, as in <DispatchUserTool>.
+    pea (FIRMWARE_BANK + Return - 1) >> 8
+    pea ((Return - 1) & $FF) << 8
+.else
     ;; The address of <Return>, less one, for the rtl of the function. The entries for glue do not have it.
     ReturnAddress = $08
 
@@ -152,9 +216,24 @@ ReturnVectors:
     sta ReturnAddress
     lda #(FIRMWARE_BANK + Return - 1) >> 8
     sta ReturnAddress + 1
+.endif
 
     ;; Takes the system's tables.
     LoadTables:
+.if ROM_VERSION = 3
+    rep #%00110000
+    lda SystemTools
+    pha
+    lda SystemTools + 1
+    sta 2,s
+    lda SystemWorkAreas + 2
+    pha
+    lda SystemWorkAreas
+    pha
+    tsc
+    phd
+    tcd
+.else
     lda SystemTools
     sta Functions
     lda SystemTools + 1
@@ -163,6 +242,7 @@ ReturnVectors:
     sta WorkArea
     lda SystemWorkAreas + 2
     sta WorkArea + 2
+.endif
 
     ;; Finds the tool set, and then the function.
     FindFunction:

@@ -240,10 +240,12 @@
     txa
     adc PortImage + 2
     sta TargetLine + 2
+.if ROM_VERSION != 3
     jsl FindPixelBytesVector
     jsl PlaceScansVector
     jsl StartThreeScansVector
     jsl ChoosePixelSlabVector
+.endif
 
     ; The bank of the image.
     pei (TargetLine + 1)
@@ -261,9 +263,19 @@
     dec a
     sta LineNumber
     bit Upward
+.if ROM_VERSION = 3
+    bmi LastFirst
+.else
     bmi NextLineUp
+.endif
     lda PortTop
     sta LineNumber
+.if ROM_VERSION = 3
+    jsl FindPixelBytesVector
+    jsl PlaceScansVector
+    jsl StartThreeScansVector
+    jsl ChoosePixelSlabVector
+.endif
 
     ;; Copies a line.
     NextLine:
@@ -299,6 +311,15 @@
     ;; Goes on.
     LineDone:
     bra NextLine
+
+.if ROM_VERSION = 3
+    ;; Goes from the last line up.
+    LastFirst:
+    jsl FindPixelBytesVector
+    jsl PlaceScansVector
+    jsl FIRMWARE_BANK + StartThreeScansUp
+    jsl ChoosePixelSlabVector
+.endif
 
     ;; Copies a line, from the last one up.
     NextLineUp:
@@ -374,6 +395,7 @@
     rts
 .endproc
 
+.if ROM_VERSION != 3
 ;; Whether the target is the image of the port.
 ;; Out: carry = set when it is
 .proc IsPortImage
@@ -396,6 +418,7 @@
     clc
     rts
 .endproc
+.endif
 
 ;; Finds the part of the target that shows: in the target's rectangle, in the third region, and in the port's
 ;; rectangle and regions, through <ClipPixelsVector>.
@@ -604,11 +627,21 @@
     lda #$8000
     sta ClipToPort
     jsl FIRMWARE_BANK + CallPixels
+.if ROM_VERSION = 3
+    ; A program's own procedure may have changed all but this.
+    pha
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #PORT_FAST
+    sta <PortKnown,x
+    pla
+.endif
     tax
     ldy #14
     jmp EndBusyCall::WithError
 .endproc
 
+.if ROM_VERSION != 3
 ;; Goes to the standard procedure of pixels: the vector, or the program's own when the image is the port's.
 .proc CallPixels
     jsr IsPortImage
@@ -638,6 +671,7 @@
     sta 2,s
     rtl
 .endproc
+.endif
 
 ;; ScrollRect: moves the pixels of a rectangle in the port, erases what they leave, and gives that part as a region.
 ;; Out: A = 0 or the error, carry = set for an error
@@ -673,6 +707,12 @@
     Rectangle = $1F
 
     jsr StartCall
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #PORT_FAST
+    sta <PortKnown,x
+.endif
     ldy #PORT_CLIP_REGION - 2
 
     ;; The source and the target are the port's image.
@@ -991,6 +1031,12 @@
     Record = $09
 
     jsr StartCall
+.if ROM_VERSION = 3
+    ldx #QUICKDRAW_PAGE_2
+    lda <PortKnown,x
+    and #PORT_FAST
+    sta <PortKnown,x
+.endif
     lda Record,s
     sta Work
     tax
@@ -1240,6 +1286,54 @@
     rtl
 .endproc
 
+.if ROM_VERSION = 3
+;; Goes to the standard procedure of pixels: the vector, or the program's own when the image is the port's.
+.proc CallPixels
+    jsr IsPortImage
+    bcc Standard
+    jsr FindProcedures
+    bcs OwnProcedure
+
+    ;; The vector.
+    Standard:
+    jml StdPixelsVector
+
+    ;; The program has its own.
+    OwnProcedure:
+    phb
+    ldy #32
+    lda [Work],y
+    pha
+    iny
+    lda [Work],y
+    sta 2,s
+    rtl
+.endproc
+
+;; Whether the target is the image of the port.
+;; Out: carry = set when it is
+.proc IsPortImage
+    ldy #PORT_RECTANGLE - 2
+
+    ;; Compares a word of the description.
+    NextWord:
+    tyx
+    lda [Port],y
+    cmp PortScb,x
+    bne Other
+    dey
+    dey
+    bpl NextWord
+    sec
+    rts
+
+    ;; It is another image.
+    Other:
+    clc
+    rts
+.endproc
+.endif
+
 ;; Sets the first of <QuickDrawVectors> for the mode, the direction and the shift of a transfer, through
 ;; <ChoosePixelSlabVector>.
 .proc ChoosePixelSlab
@@ -1283,7 +1377,12 @@
     lda SourceImage + 1
     cmp PortImage + 1
     bne NotFast
+.if ROM_VERSION = 3
+    and #$FFF
+    cmp #(Screen >> 8) & $FFF
+.else
     cmp #Screen >> 8
+.endif
     bne NotFast
     sec
     bra HaveSpeed

@@ -62,11 +62,21 @@ UserWorkAreas = $E103CC
 ;; In: X = the error or 0, Y = the bytes of the parameters
 ToolReturnWithError = $FFBF0B
 
+.if ROM_VERSION = 3
+;; The highest number of a tool set in the ROM's table.
+LAST_TOOL_SET = 48
+.else
 ;; The highest number of a tool set in the ROM's table.
 LAST_TOOL_SET = 32
+.endif
 
+.if ROM_VERSION = 3
+;; The highest number of a tool set that is in the ROM.
+LAST_ROM_TOOL_SET = 28
+.else
 ;; The highest number of a tool set that is in the ROM.
 LAST_ROM_TOOL_SET = 13
+.endif
 
 ;; The first tool set that <TLBootInit> boots and <TLReset> resets: the Miscellaneous Tools.
 MISCELLANEOUS_TOOLS = 3
@@ -83,37 +93,77 @@ ERROR_NO_TOOL_SET = 1
 ;; The dispatcher's error for a function that the set does not have.
 ERROR_NO_FUNCTION = 2
 
+.if ROM_VERSION = 3
+;; The error of the Tool Locator's own functions for a tool set that is not there.
+ERROR_NO_TOOL_SET_HERE = $0111
+.else
 ;; The error of the Tool Locator's own functions for a tool set that is not there. The guide has <ERROR_NO_TOOL_SET>.
 ERROR_NO_TOOL_SET_HERE = $11
+.endif
 
+.if ROM_VERSION = 3
+;; The error of the Tool Locator's own functions for a function that is not there.
+ERROR_NO_FUNCTION_HERE = $0112
+.else
 ;; The error of the Tool Locator's own functions for a function that is not there. The guide has <ERROR_NO_FUNCTION>.
 ERROR_NO_FUNCTION_HERE = $12
+.endif
 
 ;; The bytes that <DispatchTool> takes on the stack.
 DISPATCH_FRAME = 10
 
+.if ROM_VERSION = 3
+;; The version of the Tool Locator: 3.0.
+LOCATOR_VERSION = $0300
+.else
 ;; The version of the Tool Locator: 2.0.
 LOCATOR_VERSION = $0200
+.endif
 
 ;; The owner of the Tool Locator's memory.
 LOCATOR_OWNER = $9000
 
 ; The tool sets of bank $FF.
 
+.if ROM_VERSION = 3
+;; The function pointer table of the Memory Manager, tool set 2.
+MemoryFunctions = $FC0000
+.else
 ;; The function pointer table of the Memory Manager, tool set 2.
 MemoryFunctions = $FF0000
+.endif
 
+.if ROM_VERSION = 3
+;; The function pointer table of the Scheduler, tool set 7.
+SchedulerFunctions = $FCDBDF
+.else
 ;; The function pointer table of the Scheduler, tool set 7.
 SchedulerFunctions = $FFBF45
+.endif
 
+.if ROM_VERSION = 3
+;; The function pointer table of the sound tools, tool set 8.
+SoundFunctions = $FCCB53
+.else
 ;; The function pointer table of the sound tools, tool set 8.
 SoundFunctions = $FF3E00
+.endif
 
+.if ROM_VERSION = 3
+;; The function pointer table of the Apple Desktop Bus tools, tool set 9.
+AdbFunctions = $FCD6B2
+.else
 ;; The function pointer table of the Apple Desktop Bus tools, tool set 9.
 AdbFunctions = $FF8000
+.endif
 
+.if ROM_VERSION = 3
+;; The function pointer table of the RAM disk, tool set 13.
+RamDiskFunctions = $FC00C0
+.else
 ;; The function pointer table of the RAM disk, tool set 13.
 RamDiskFunctions = $FF00C0
+.endif
 
 ;; Inherit: <Apple2gsMemory:HandleAttributes>
 HandleAttributes = 4
@@ -264,13 +314,23 @@ RETURN = 13
 ;; The code of a line feed.
 LINE_FEED = 10
 
+.if ROM_VERSION = 3
+;; The version of the Text Tools: 3.0.
+TEXT_VERSION = $0300
+.else
 ;; The version of the Text Tools: 2.0.
 TEXT_VERSION = $0200
+.endif
 
 ; The Integer Math Tool Set.
 
+.if ROM_VERSION = 3
+;; The version of the Integer Math Tool Set: 3.0.
+MATH_VERSION = $0300
+.else
 ;; The version of the Integer Math Tool Set: 2.0.
 MATH_VERSION = $0200
+.endif
 
 ;; The error for a divisor of 0.
 ERROR_BAD_INPUT = $0B01
@@ -355,8 +415,13 @@ QuickDrawVectors = $E01E00
 
 ; The Desk Manager.
 
+.if ROM_VERSION = 3
+;; The version of the Desk Manager: 3.0.
+DESK_VERSION = $0300
+.else
 ;; The version of the Desk Manager: 2.0.
 DESK_VERSION = $0200
+.endif
 
 ;; The type of the Desk Manager's ID, for a desk accessory.
 DESK_OWNER = $5000
@@ -397,8 +462,13 @@ VerticalBlankForUser = $E100D7
 ;; Inherit: <Apple2gsFunctions:BreakSpeed>
 BreakSpeed = $E1011A
 
+.if ROM_VERSION = 3
+;; The cursor's character, and after it a byte of the text firmware's state.
+CursorCharacter = $E10135
+.else
 ;; The cursor's character, and after it a byte of the text firmware's state.
 CursorCharacter = $E10134
+.endif
 
 ;; The bank of the Desk Manager's memory.
 BANK_E0 = $E00000
@@ -490,10 +560,16 @@ KeptDirect = $E01D63
 ;; The state of slot 3's firmware.
 KeptSlot3 = $E01D65
 
+.if ROM_VERSION = 3
+;; The high byte of the line's address that slot 3's built-in firmware keeps over a Pascal call, in the screen's holes.
+SavedTextBaseHigh = $07FB
+.endif
+
 ;; The Control Panel's columns: 0 for 40.
 MenuColumns = $E01D66
 
-;; <NO_ACCESSORIES_SHOWN>. Another value would keep the menu from showing, but this ROM never sets one.
+;; <NO_ACCESSORIES_SHOWN>, or 0 while the menu shows, which keeps it from showing twice: the high byte of a word that
+;; is stored in <MenuColumns>.
 AccessoriesShown = $E01D67
 
 ;; The value of <AccessoriesShown> that lets the menu show.
@@ -747,8 +823,13 @@ HiResOn = $C057
 
 ; The Event Manager.
 
+.if ROM_VERSION = 3
+;; The version of the Event Manager: 3.0.
+EVENT_VERSION = $0300
+.else
 ;; The version of the Event Manager: 2.0.
 EVENT_VERSION = $0200
+.endif
 
 ;; The Event Manager's number, for <SetWAP>.
 EVENT_MANAGER = 6
@@ -957,8 +1038,13 @@ KEY_REPEATED = %00001000
 
 ; The Miscellaneous Tools.
 
+.if ROM_VERSION = 3
+;; The version of the Miscellaneous Tools: 3.0.
+MISCELLANEOUS_VERSION = $0300
+.else
 ;; The version of the Miscellaneous Tools: 2.0.
 MISCELLANEOUS_VERSION = $0200
+.endif
 
 ;; The Miscellaneous Tools' own ID, the first in the table.
 MISCELLANEOUS_OWNER = $4101
@@ -974,6 +1060,17 @@ ERROR_TASK_IN_LIST = $0303
 
 ;; The error for a heartbeat task without its signature.
 ERROR_NO_SIGNATURE = $0304
+
+.if ROM_VERSION = 3
+;; The error for an element that is not in the queue.
+ERROR_NOT_IN_QUEUE = $0380
+
+;; The error for an element of a queue without <HEARTBEAT_SIGNATURE>.
+ERROR_BAD_QUEUE_HEADER = $0381
+
+;; The error for an element that is in the queue already.
+ERROR_IN_QUEUE = $0382
+.endif
 
 ;; The error for a task without its signature in the heartbeat's list.
 ERROR_LIST_DAMAGED = $0305
@@ -1064,8 +1161,13 @@ SerialInterrupts = $E10104
 ;; What the interrupt handler kept of the program at a BRK.
 BreakVariables = $E10108
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsMonitor:ProgramSpeed>
+ProgramSpeed = $E10138
+.else
 ;; Inherit: <Apple2gsMonitor:ProgramSpeed>
 ProgramSpeed = $E10137
+.endif
 
 ;; The heartbeat task that jumps to <KeyboardTask>.
 KeyboardHeartBeat = $E1014C
@@ -1142,7 +1244,7 @@ AFTERNOON_TEXT = $CDD0
 ;; Two spaces with the characters' high bits set, for the 24-hour clock.
 SPACES_TEXT = $A0A0
 
-;; The signature of a heartbeat task.
+;; The signature of a heartbeat task, and in ROM 03 of an element of a queue.
 HEARTBEAT_SIGNATURE = $A55A
 
 ;; The place of the count of ticks in a heartbeat task, a word.
@@ -1205,7 +1307,7 @@ MOUSE_ID_PLACE = $0B
 MOUSE_ID = $2001
 
 ;; Slot 0's address of the table that has the offsets of the mouse firmware's routines, in the order of
-;; <CallMouse>'s entries: SETMOUSE, SERVEMOUSE, READMOUSE, CLEARMOUSE, POSMOUSE, CLAMPMOUSE, HOMEMOUSE and INITMOUSE,
+;; `CallMouse`'s entries: SETMOUSE, SERVEMOUSE, READMOUSE, CLEARMOUSE, POSMOUSE, CLAMPMOUSE, HOMEMOUSE and INITMOUSE,
 ;; and then one for the limits.
 MOUSE_ROUTINES = SLOT_ROM_START + $12
 
@@ -1331,7 +1433,6 @@ PACKET_COUNTS = 64
 ;; The bytes of the longest packet that <PackBytes> writes at once.
 LONGEST_PACKET = 5
 
-
 ; QuickDraw II's vectors, a `jml` each, that it copies to bank $E0 at the start of the machine from <VectorImage>. A
 ; program, or a patch of the ROM's code, may replace each of them.
 
@@ -1425,7 +1526,7 @@ FindEdgesVector = QuickDrawVectors + $070
 ;; The vector of <FillBox>.
 FillBoxVector = QuickDrawVectors + $074
 
-;; The vector of <FillBox> for a shape. The ROM has the same routine in both.
+;; The vector of <FillBox> for a shape. ROM 01 has the same routine in both, and ROM 03 has <FillBox::Visible> here.
 FillShapeVector = QuickDrawVectors + $078
 
 ;; The vector of <FindPixelBytes>.
@@ -1461,7 +1562,7 @@ LockPortRegionsVector = QuickDrawVectors + $0A0
 ;; The vector of <PlaceScans>.
 PlaceScansVector = QuickDrawVectors + $0A4
 
-;; The vector of <UnlockAllRegions::PortRegions>.
+;; The vector of <UnlockAllRegions::PortRegions>, or in ROM 03 of `UnlockClippingRegions`.
 UnlockClippingRegionsVector = QuickDrawVectors + $0A8
 
 ;; The vector of <UnlockAllRegions::ClipRegion>.
@@ -1724,8 +1825,13 @@ KeptCursorVector = QuickDrawVectors + $1FC
 ;; QuickDraw II's number, for <SetWAP>.
 QUICKDRAW = 4
 
+.if ROM_VERSION = 3
+;; The version of QuickDraw II: 3.0.
+QUICKDRAW_VERSION = $0300
+.else
 ;; The version of QuickDraw II: 2.0.
 QUICKDRAW_VERSION = $0200
+.endif
 
 ;; The offset of the second page of QuickDraw II's work area.
 QUICKDRAW_PAGE_1 = $0100
@@ -1745,8 +1851,13 @@ ERROR_SCREEN_RESERVED = $0410
 ;; The error for a source and an image with other sizes of pixels.
 ERROR_PIXELS_DIFFER = $0420
 
+.if ROM_VERSION = 3
+;; A region is open.
+ERROR_REGION_OPEN = $0430
+.else
 ;; What <OpenRgn> gives when a region is open: the guide's error $0430 is not what the code has.
 ERROR_REGION_OPEN = $4031
+.endif
 
 ;; The error of a region that would be larger than 64 KB.
 ERROR_REGION_FULL = $0433
@@ -1802,9 +1913,14 @@ CONTROL_INTERRUPT = %01000000
 ;; The bit of a scan line control byte for 640 pixels.
 CONTROL_640 = %10000000
 
+.if ROM_VERSION = 3
+;; The table of the addresses of the screen's lines.
+SuperHiResLines = FIRMWARE_BANK + ScreenLines
+.else
 ;; The addresses of the screen's lines in bank $E1, a word each, in bank $FF.
 ;; Inherit: <Apple2gsFunctions:SuperHiResLines>
 SuperHiResLines = $FFBD74
+.endif
 
 ;; <VgcInterruptClear>: writing 0 to bit 5 ends the scan line's interrupt.
 VgcInterruptClear = $C032
@@ -2088,8 +2204,13 @@ FONT_ROW_WORDS = 24
 ;; The place of the font's image.
 FONT_IMAGE = 26
 
+.if ROM_VERSION = 3
+;; What each region's scan has in the memory of the masks, after the masks: 32 bytes.
+SCAN_SIZE = 32
+.else
 ;; What each region's scan has in the memory of the masks, after the masks: 26 bytes.
 SCAN_SIZE = 26
+.endif
 
 ;; The place of the kind of a scan: 0 for a region with lines, negative for a rectangle. Bit 0 is 1 while a
 ;; rectangle's mask has its bits.
@@ -2151,411 +2272,6 @@ REGION_XOR = 6
 
 ;; The operation of <InsetRgn>.
 REGION_INSET = 8
-
-; SANE.
-
-;; The version of SANE: 2.0.
-SANE_VERSION = $0200
-
-;; SANE's number, for <SetWAP>.
-SANE_TOOLS = 10
-
-;; The high byte of an opword for each format: extended, 80 bits.
-FORMAT_EXTENDED = 0
-
-;; The format of a double, 64 bits.
-FORMAT_DOUBLE = 1
-
-;; The format of a single, 32 bits.
-FORMAT_SINGLE = 2
-
-;; The format of a long integer, 32 bits.
-FORMAT_LONG = 3
-
-;; The format of an integer, 16 bits.
-FORMAT_INTEGER = 4
-
-;; The format of a comp, a 64-bit integer.
-FORMAT_COMP = 5
-
-;; A format for work in the ROM only, with 96 bits of significand.
-FORMAT_LONG_WORK = 7
-
-;; The operation of an addition.
-OPERATION_ADD = $00
-
-;; The operation of a subtraction.
-OPERATION_SUBTRACT = $02
-
-;; The operation of a multiplication.
-OPERATION_MULTIPLY = $04
-
-;; The operation of a division.
-OPERATION_DIVIDE = $06
-
-;; The operation of a comparison that takes NaNs.
-OPERATION_COMPARE = $08
-
-;; The operation of a comparison for which a NaN is invalid.
-OPERATION_COMPARE_ORDERED = $0A
-
-;; The operation of a remainder.
-OPERATION_REMAINDER = $0C
-
-;; The operation of a conversion to an extended number.
-OPERATION_TO_EXTENDED = $0E
-
-;; The operation of a conversion from an extended number.
-OPERATION_FROM_EXTENDED = $10
-
-;; The operation that rounds to an integer.
-OPERATION_ROUND = $14
-
-;; The operation that multiplies by a power of two.
-OPERATION_SCALE = $18
-
-;; The operation that finds the exponent of a number.
-OPERATION_LOGB = $1A
-
-;; The operation that finds the class of a number.
-OPERATION_CLASSIFY = $1C
-
-;; The operation that finds the next number of a format.
-OPERATION_NEXT_AFTER = $1E
-
-;; The operation that sets the environment.
-OPERATION_SET_ENVIRONMENT = $01
-
-;; The operation that gets the environment.
-OPERATION_GET_ENVIRONMENT = $03
-
-;; The operation that changes a number's sign.
-OPERATION_NEGATE = $0D
-
-;; The operation that makes a number positive.
-OPERATION_ABSOLUTE = $0F
-
-;; The operation that sets exceptions.
-OPERATION_SET_EXCEPTION = $15
-
-;; The operation that keeps the environment and starts with the default one.
-OPERATION_PROCEDURE_ENTRY = $17
-
-;; The operation that restores the environment.
-OPERATION_PROCEDURE_EXIT = $19
-
-;; The operation that tests exceptions.
-OPERATION_TEST_EXCEPTION = $1B
-
-;; The exception of an invalid operation.
-EXCEPTION_INVALID = %00000001
-
-;; The exception of a result too small for its format.
-EXCEPTION_UNDERFLOW = %00000010
-
-;; The exception of a result too large for its format.
-EXCEPTION_OVERFLOW = %00000100
-
-;; The exception of a division by zero.
-EXCEPTION_DIVIDE_BY_ZERO = %00001000
-
-;; The exception of a rounded result.
-EXCEPTION_INEXACT = %00010000
-
-;; All the exceptions.
-ALL_EXCEPTIONS = %00011111
-
-;; The bits of <Environment> for the rounding direction. 0 rounds to the nearest number.
-ROUNDING_DIRECTION = $C000
-
-;; The rounding direction toward minus infinity.
-ROUNDING_DOWNWARD = $8000
-
-;; The rounding direction toward 0.
-ROUNDING_TOWARD_ZERO = $C000
-
-;; The bits of <Environment> for the rounding precision.
-ROUNDING_PRECISION = $00C0
-
-;; The kind of an unpacked zero.
-KIND_ZERO = $FFFF
-
-;; The kind of an unpacked infinity.
-KIND_INFINITY = $FFFE
-
-;; The kind of an unpacked quiet NaN.
-KIND_NAN = $FFFD
-
-;; The class of a zero, as a byte.
-CLASS_ZERO = KIND_ZERO & $FF
-
-;; The class of an infinity, as a byte.
-CLASS_INFINITY = KIND_INFINITY & $FF
-
-;; The class of a number with a full significand.
-CLASS_NORMAL = 0
-
-;; The class of a number too small for a full significand.
-CLASS_DENORMALIZED = 1
-
-;; The bit of a NaN's first word that makes it quiet.
-QUIET_NAN = $4000
-
-;; The highest word of a NaN for an invalid square root.
-NAN_SQUARE_ROOT = QUIET_NAN | 1
-
-;; The highest word of a NaN for an invalid addition.
-NAN_ADD = QUIET_NAN | 2
-
-;; The highest word of a NaN for an invalid division.
-NAN_DIVIDE = QUIET_NAN | 4
-
-;; The highest word of a NaN for an invalid multiplication.
-NAN_MULTIPLY = QUIET_NAN | 8
-
-;; The highest word of a NaN for an invalid remainder.
-NAN_REMAINDER = QUIET_NAN | 9
-
-;; The highest word of a NaN for decimal digits that do not fit.
-NAN_DECIMAL = QUIET_NAN | 17
-
-;; The highest word of the NaN that comes from a comp's. The Apple Numerics Manual has the code 20 for it.
-NAN_COMP = QUIET_NAN | 22
-
-;; The highest word of the NaN for a NaN with the code 0. The Apple Numerics Manual has the code 21 for it.
-NAN_ZERO_CODE = QUIET_NAN | 23
-
-;; The NaN code of an invalid argument of a trigonometric function.
-NAN_CODE_TRIGONOMETRIC = $21
-
-;; The NaN code of an invalid argument of a logarithm.
-NAN_CODE_LOGARITHM = $24
-
-;; The NaN code of invalid arguments of a power.
-NAN_CODE_POWER = $25
-
-;; The NaN code of invalid arguments of <Compound> and <Annuity>.
-NAN_CODE_FINANCIAL = $26
-
-;; The exponent of an infinity and of a NaN in an extended number.
-EXTENDED_GREATEST_EXPONENT = $7FFF
-
-;; What a comparison returns in X for a source greater than the destination.
-RELATION_GREATER = $4040
-
-;; What it returns for a source less than the destination.
-RELATION_LESS = $8080
-
-;; What it returns for equal numbers.
-RELATION_EQUAL = $0002
-
-;; What it returns for a NaN.
-RELATION_UNORDERED = $0101
-
-;; The style of a decform record for one digit before the point, and an exponent.
-DECFORM_FLOATING = 0
-
-;; The style of a decform record for a count of digits after the point.
-DECFORM_FIXED = 1
-
-;; The offset of the exponent in a decimal record. The sign is at 0.
-DECIMAL_EXPONENT = 2
-
-;; The offset of the count of digits in a decimal record. The digits follow.
-DECIMAL_LENGTH = 4
-
-;; The most digits in a decimal record.
-DECIMAL_MOST_DIGITS = 28
-
-;; The most characters in the string of <FormatDecimal>.
-MOST_CHARACTERS = 80
-
-;; The bit of a letter that is clear in upper case.
-LOWER_CASE_BIT = %00100000
-
-;; Log10 of 2, with 17 bits of fraction.
-LOG_10_OF_2 = $9A1F
-
-;; The argument flag of a function with two arguments.
-TWO_ARGUMENTS = $80
-
-;; The argument flags of a function with three arguments.
-THREE_ARGUMENTS = $C0
-
-;; The function that raises to an integer power, for <FunctionIndex>.
-FUNCTION_INTEGER_POWER = $08
-
-;; The function that finds the base-2 logarithm, as an opword.
-FUNCTION_LOG_2 = $02
-
-;; The function that finds the base-2 logarithm of 1 + x, as an opword.
-FUNCTION_LOG_2_PLUS_1 = $06
-
-;; The function that raises 2 to a power, as an opword.
-FUNCTION_EXP_2 = $0A
-
-;; The function that raises e to a power less 1, as an opword.
-FUNCTION_EXP_LESS_1 = $0C
-
-;; The function that raises 2 to a power less 1, as an opword.
-FUNCTION_EXP_2_LESS_1 = $0E
-
-;; The numbers that name an operand for the calls of <ElementaryCalls>, as offsets into <OperandPlaces>.
-;; The result and first argument, <ArgumentX>.
-OPERAND_X = $00
-
-;; The operand number of the second argument, <ArgumentY>.
-OPERAND_Y = $02
-
-;; The operand number of the third argument or the copy of the first, <ArgumentRate>.
-OPERAND_RATE = $04
-
-;; The operand number of the integer <IntegerPower>.
-OPERAND_INTEGER = $06
-
-;; The operand number of the word <PolynomialPlace>.
-OPERAND_POLYNOMIAL = $08
-
-;; The operand number of the integer <ScalePower>.
-OPERAND_SCALE = $0A
-
-;; The operand number of the number <Term1>.
-OPERAND_TERM_1 = $0C
-
-;; The operand number of the number <Term2>.
-OPERAND_TERM_2 = $0E
-
-;; The operand number of the number <Term3>.
-OPERAND_TERM_3 = $10
-
-;; The operand number of the number <Term4>.
-OPERAND_TERM_4 = $12
-
-;; The operand number of a constant: the numerator for log2(1 + x).
-OPERAND_LOG_NUMERATOR = $14
-
-;; The operand number of a constant: the denominator for log2(1 + x).
-OPERAND_LOG_DENOMINATOR = $16
-
-;; The operand number of a constant: the numerator for 2^x - 1.
-OPERAND_EXP_NUMERATOR = $18
-
-;; The operand number of a constant: the denominator for 2^x - 1.
-OPERAND_EXP_DENOMINATOR = $1A
-
-;; The operand number of the constant 1.
-OPERAND_ONE = $1C
-
-;; The operand number of the constant -1.
-OPERAND_MINUS_ONE = $1E
-
-;; The operand number of the constant 2.
-OPERAND_TWO = $20
-
-;; The operand number of the constant 3.
-OPERAND_THREE = $22
-
-;; The operand number of the constant 32,767.
-OPERAND_GREATEST_SCALE = $24
-
-;; The operand number of a constant: the square root of 2.
-OPERAND_ROOT_2 = $26
-
-;; The operand number of the constant 1/2.
-OPERAND_HALF = $28
-
-;; The operand number of a constant: the square root of 1/2.
-OPERAND_ROOT_HALF = $2A
-
-;; The operand number of the constant 1/4.
-OPERAND_QUARTER = $2C
-
-;; The operand number of the constant 3/4.
-OPERAND_THREE_QUARTERS = $2E
-
-;; The operand number of the constant 7/8.
-OPERAND_SEVEN_EIGHTHS = $30
-
-;; The operand number of a constant: pi/2.
-OPERAND_HALF_PI = $32
-
-;; The operand number of a constant: pi/4.
-OPERAND_QUARTER_PI = $34
-
-;; The operand number of a constant: the base of natural logarithms.
-OPERAND_E = $36
-
-;; The operand number of a constant: the natural logarithm of 2.
-OPERAND_LN_2 = $38
-
-;; The operand number of the constant 0.
-OPERAND_ZERO = $3A
-
-;; The operand number of the constant -0.
-OPERAND_MINUS_ZERO = $3C
-
-;; The operand number of a constant: infinity.
-OPERAND_INFINITY = $3E
-
-;; The operand number of a constant: minus infinity.
-OPERAND_MINUS_INFINITY = $40
-
-;; The operand number of a constant: the denominator for the sine.
-OPERAND_SINE_DENOMINATOR = $42
-
-;; The operand number of a constant: the numerator for the sine.
-OPERAND_SINE_NUMERATOR = $44
-
-;; The operand number of a constant: the denominator for the cosine.
-OPERAND_COSINE_DENOMINATOR = $46
-
-;; The operand number of a constant: the numerator for the cosine.
-OPERAND_COSINE_NUMERATOR = $48
-
-;; The operand number of a constant: the denominator for the tangent.
-OPERAND_TANGENT_DENOMINATOR = $4A
-
-;; The operand number of a constant: the numerator for the tangent.
-OPERAND_TANGENT_NUMERATOR = $4C
-
-;; The operand number of a constant: the denominator for the arctangent.
-OPERAND_ARC_DENOMINATOR = $4E
-
-;; The operand number of a constant: the numerator for the arctangent.
-OPERAND_ARC_NUMERATOR = $50
-
-;; The operand number of a constant: the tangent of 30 degrees.
-OPERAND_TANGENT_30 = $52
-
-;; The operand number of a constant: the tangent of 30 degrees less pi/6.
-OPERAND_ARC_CORRECTION = $54
-
-;; The operand number of a constant: the tangent of 15 degrees.
-OPERAND_TANGENT_15 = $56
-
-;; The operand number of the constant 16,807.
-OPERAND_RANDOM_MULTIPLIER = $58
-
-;; The operand number of the constant 2^31 - 1.
-OPERAND_RANDOM_MODULUS = $5A
-
-;; The operand number of the word <TestedExceptions>.
-OPERAND_EXCEPTIONS = $5C
-
-;; The operand number of the word <CallerEnvironment>.
-OPERAND_CALLER_ENVIRONMENT = $5E
-
-;; The operand number of the word <KeptEnvironment>.
-OPERAND_KEPT_ENVIRONMENT = $60
-
-;; The operand number of the number <PowerPart>.
-OPERAND_POWER_PART = $62
-
-;; The bit of <FunctionIndex> for a base of 2.
-FUNCTION_BASE_2 = %00000001
-
-;; The bit of <FunctionIndex> for the logarithms of 1 + x.
-FUNCTION_PLUS_1 = %00000010
 
 ; What ovals, rounded rectangles and arcs have of their own.
 
@@ -2620,7 +2336,6 @@ OvalLeft = $F6
 
 ;; The column right of the oval on this line.
 OvalRight = $F8
-
 
 ; CombineRegions, which works on spans: lines of columns where a region starts and ends in turn.
 
@@ -2705,7 +2420,6 @@ SecondPlace = $F4
 
 ;; The offset of the next column that is written, in <Spans>.
 TargetPlace = $F6
-
 
 ; The cursor's part of QuickDraw II's work area. Its routines have the area's second page as their direct page.
 
@@ -2851,102 +2565,6 @@ BoxBottom = $FC
 ;; The column right of the box.
 BoxRight = $FE
 
-
-; SANE's direct page while an elementary function runs. The function calls the arithmetic for each step, and that
-; uses $00-$61, $72-$7B and $8C-$95 for extended numbers.
-
-;; The function: half its opword.
-FunctionIndex = $62
-
-;; <TWO_ARGUMENTS> and <THREE_ARGUMENTS>.
-ArgumentFlags = $63
-
-;; Exceptions for the calls that test and set them.
-TestedExceptions = $64
-
-;; The program's environment.
-CallerEnvironment = $66
-
-;; The place where the arithmetic keeps the program's environment.
-KeptEnvironment = $68
-
-;; The class of the second argument.
-ClassOfY = $6A
-
-;; Its sign, in bit 7.
-SignOfY = $6B
-
-;; The class of the first argument, or of the rate.
-ClassOfX = $6C
-
-;; Its sign, in bit 7.
-SignOfX = $6D
-
-;; The code of a NaN result.
-NanCode = $6E
-
-;; The sign of a NaN result: not 0 for minus.
-NanSign = $6F
-
-;; The integer power of <PowerOfInteger>.
-IntegerPower = $70
-
-;; The address of a number, for a call. The low byte also holds an operation.
-ValuePlace = $7C
-
-;; The address of another number, or of a polynomial.
-OtherPlace = $7F
-
-;; The first argument, and the result.
-ArgumentX = $82
-
-;; The second argument.
-ArgumentY = $96
-
-;; The rate of <Compound> and <Annuity>. For the others a copy of the first argument.
-ArgumentRate = $A0
-
-;; The address of the first argument in the program, where the result goes.
-ArgumentAddress = $AA
-
-;; The address of another argument.
-OtherAddress = $AD
-
-;; The bytes from <ClassOfY> to <SignOfX> as they were before the call.
-KeptClasses = $B0
-
-;; The logarithm or the power inside another function.
-PowerPart = $B4
-
-;; The operand number of a polynomial, or the environment.
-PolynomialPlace = $C3
-
-;; A power of two, for a scale.
-ScalePower = $C5
-
-;; A number in work.
-Term1 = $C7
-
-;; Another.
-Term2 = $D1
-
-;; Another.
-Term3 = $DB
-
-;; Another.
-Term4 = $E5
-
-;; The address of the number that a polynomial or a scale works on. <SANEElems816> has the return addresses here
-;; before.
-ChangedPlace = $EF
-
-;; The bits of an integer power still to do.
-PowerLeft = $F2
-
-;; The quarter turns of an angle, or what an arctangent still has to do.
-TurnQuarter = $F4
-
-
 ; The Event Manager's direct page.
 
 ;; A record for the events that <StillDown> and <WaitMouseUp> look for, and a point.
@@ -3060,7 +2678,6 @@ InactiveWindow = $88
 ;; The word of that window with its kind in bit 15.
 InactiveKind = $8C
 
-
 ; What <StdLine> has of its own.
 
 ;; The line where the line starts, the smaller one.
@@ -3089,7 +2706,6 @@ HalfSlope = $DE
 
 ;; <LineSlope> for the lines of the pen's height.
 PenSlope = $E2
-
 
 ; MapPt, MapRect, MapRgn and MapPoly.
 
@@ -3158,7 +2774,6 @@ FromHeight = $FA
 
 ;; Its width.
 FromWidth = $FC
-
 
 ; What the copying of pixels has of its own. The port's rectangle is where the pixels go.
 
@@ -3252,7 +2867,6 @@ TransferMode = $E4
 ;; Negative to clip to the port's rectangle too, if the image is the port's.
 ClipToPort = $E6
 
-
 ; The making of regions from lists of points.
 
 ;; The handle of a list of points: the open region's, or one that a call makes.
@@ -3263,7 +2877,6 @@ Points = $C0
 
 ;; How many points there are.
 PointCount = $C4
-
 
 ; QuickDraw II's direct page: what all of it uses. Every call copies the start of the current port here, up to its
 ; rectangle.
@@ -3497,171 +3110,6 @@ LinePattern = $CA
 ;; The pen mask's two words for the line.
 LineMask = $CE
 
-
-; SANE's direct page while the arithmetic runs. The program sees it up to PendingY when a halt occurs. An unpacked
-; number has a kind, a sign, an exponent, its significand from the highest word down, and the offset of the
-; significand's last word that is not 0.
-
-;; The return addresses of the call to the tool set, and of the program's.
-SaneReturns = $00
-
-;; The program's direct page.
-CallerDirectPage = $06
-
-;; The program's data bank, in both bytes.
-CallerDataBank = $08
-
-;; The opword of the call: the operation in the low byte, and formats in the high byte.
-Opword = $0A
-
-;; "C": the address of the number that the operation changes, or of the decform record.
-DestinationAddress = $0C
-
-;; "B": the address of the number that the operation reads.
-SourceAddress = $10
-
-;; "A": the address of the decimal record.
-DecimalAddress = $14
-
-;; The address of the program's halt handler, or 0.
-HaltVector = $18
-
-;; The environment word: the rounding direction, the exceptions so far, the rounding precision and the halts.
-Environment = $1C
-
-;; The exceptions of this call.
-PendingExceptions = $1E
-
-;; What the call returns in X. Its high byte is also the low byte of Y.
-PendingX = $20
-
-;; The high byte of what the call returns in Y.
-PendingY = $22
-
-;; A word that means something else in each routine.
-Scratch0 = $24
-
-;; Another.
-Scratch1 = $26
-
-;; Another.
-Scratch2 = $28
-
-;; Another.
-Scratch3 = $2A
-
-;; Another.
-Scratch4 = $2C
-
-;; The format of the number in work, times 2: <FORMAT_EXTENDED> and the others.
-Format = $2E
-
-;; The format of the destination, times 2.
-DestinationFormat = $30
-
-;; The source's format during a start, and the format that sets the precision during rounding.
-KeptFormat = $32
-
-;; The offset of the last word that an addition or a multiplication may keep.
-LongestLast = $34
-
-;; The operation: the low 5 bits of the opword.
-Operation = $36
-
-;; Always 0 here, for additions of a carry alone.
-Zero = $38
-
-;; The kind of the destination's number: <KIND_ZERO> and the others, or 0 or 1 for a number.
-DestinationKind = $3A
-
-;; Its sign: 1 for minus.
-DestinationSign = $3C
-
-;; Its exponent, with <EXTENDED_EXPONENT_BIAS> added.
-DestinationExponent = $3E
-
-;; The offset of its last word that is not 0, or a negative number.
-DestinationLast = $42
-
-;; The kind of the source's number.
-SourceKind = $44
-
-;; Its sign.
-SourceSign = $46
-
-;; Its exponent.
-SourceExponent = $48
-
-;; The offset of its last word that is not 0.
-SourceLast = $4C
-
-;; The kind of the result.
-ResultKind = $4E
-
-;; Its sign.
-ResultSign = $50
-
-;; Its exponent.
-ResultExponent = $52
-
-;; The offset of its last word that is not 0.
-ResultLast = $56
-
-;; The destination's significand.
-DestinationSignificand = $58
-
-;; The source's significand.
-SourceSignificand = $72
-
-;; The result's significand.
-ResultSignificand = $8C
-
-;; The count of decimal digits.
-DigitCount = $A6
-
-;; The guess at a number's exponent for the base 10.
-DecimalExponent = $A8
-
-;; The power of ten that a number needs.
-PowerOfTen = $AA
-
-;; The style of the decform record: <DECFORM_FLOATING> or <DECFORM_FIXED>.
-DecformStyle = $AC
-
-;; The digits that the decform record asks for.
-DecformDigits = $AE
-
-;; The number of a decimal conversion, while a power of ten is made: its kind.
-KeptKind = $B0
-
-;; Its sign.
-KeptSign = $B2
-
-;; Its exponent.
-KeptExponent = $B4
-
-;; The offset of its last word.
-KeptLast = $B8
-
-;; The power of ten as far as it goes: its kind.
-PowerKind = $BA
-
-;; Its sign.
-PowerSign = $BC
-
-;; Its exponent. Shifts use this for their count.
-PowerExponent = $BE
-
-;; The offset of its last word.
-PowerLast = $C2
-
-;; The significand of the number.
-KeptSignificand = $C4
-
-;; The significand of the power.
-PowerSignificand = $DE
-
-
 ; What text has of its own.
 
 ;; The address of the font's record, the part that the IIgs adds.
@@ -3848,7 +3296,6 @@ NewBufferWords = $54
 ;; <InflateTextBuffer> has room for.
 NewBufferForced = $56
 
-
 ; An oval, as <StartOval> has it: the outer one at $200 and the inner one of a frame at <INNER_OVAL>.
 
 ;; The place of the top of the oval's rectangle.
@@ -3890,7 +3337,6 @@ OVAL_STEP_CHANGE = 40
 ;; The place of twice the line's distance from the center, which starts negative.
 OVAL_LINE = 48
 
-
 ; QuickDraw II's second and third page.
 
 ;; The seed of <Random>.
@@ -3916,7 +3362,6 @@ SystemFont = $014E
 
 ;; The most that a character may reach over the clip, and one more.
 TextReach = $0200
-
 
 ; The Toolbox's calls that this code makes.
 
@@ -4109,7 +3554,7 @@ TOOL_POST_EVENT = $1406
 ;; The number of the Toolbox's call <FlushEvents>.
 TOOL_FLUSH_EVENTS = $1506
 
-;; The number of the Toolbox's call <SchAddTask>.
+;; The number of the Toolbox's call <Apple2gsFunctions:SchAddTask>.
 TOOL_SCH_ADD_TASK = $0907
 
 ;; The number of the Toolbox's call SendInfo.
@@ -4177,3 +3622,902 @@ TOOL_WRITE_C_STRING = $200C
 
 ;; The number of the Toolbox's call <CheckUpdate>.
 TOOL_CHECK_UPDATE = $0A0E
+
+; What only ROM 03 has.
+
+.if ROM_VERSION = 3
+;; The number of the Toolbox's call InitialLoad.
+TOOL_INITIAL_LOAD = $0911
+
+;; The high word of the size of a memory of 256 KB.
+MEMORY_BANKS_4 = 4
+
+;; The error of the Tool Locator for a tool set with a lower version than the program asks for.
+ERROR_OLD_TOOL_SET = $0110
+
+;; The number of the Toolbox's call FFStopSound.
+TOOL_FF_STOP_SOUND = $0F08
+
+;; The number of the Toolbox's call Restart.
+TOOL_RESTART = $0A11
+
+;; The number of the Toolbox's call UserShutDown.
+TOOL_USER_SHUT_DOWN = $1211
+
+;; The Memory Manager's error for not enough memory.
+ERROR_NO_MEMORY = $0201
+
+;; The flag for the System Loader's shutdown that has it keep a program that can start again.
+KEEP_RESTARTABLE = $4000
+
+;; The operating system that runs: 1 for GS/OS, and 0 for ProDOS 8.
+SystemKind = $E100BC
+
+;; The number of the Toolbox's call <SetTSPtr>.
+TOOL_SET_TS_PTR = $0A01
+
+;; The bytes of the path of a tool set's file, with its length.
+TOOL_PATH_SIZE = 23
+
+;; The number of the Toolbox's call <Int2Dec>.
+TOOL_INT2_DEC = $260B
+
+;; The number of the Toolbox's call FreeMem.
+TOOL_FREE_MEM = $1B02
+
+;; The number of the Toolbox's call SoundToolStatus.
+TOOL_SOUND_TOOL_STATUS = $0608
+
+;; The flag for the System Loader that keeps a tool set out of the special memory.
+LOAD_NO_SPECIAL = $8000
+
+;; A vector in RAM for three routines of the Control and Window Managers, so that a patch can take them. X has which:
+;; 0 for the Control Manager's <SendMessage>, and 2 and 4 for two of the Window Manager's. The ROM has it go to a
+;; table in bank $FE with where each goes on.
+ToolPatchVector = $E101BC
+
+;; The word for <Apple2gsSound:StartGenerator> for the credits: the generator 0 in the high byte, and the mode for
+;; free-form sound in the low byte.
+CREDITS_GENERATOR = 1
+
+;; The address of the tool pointer table that <TLShutDown> goes back to in ROM 03, which <SetDefaultTPT> makes. It is
+;; 0 until the first one is made.
+DefaultTools = $E10188
+
+;; The high word of the free memory that a tool set may have special memory without.
+MEMORY_BANKS_3 = 3
+
+;; The number of the Toolbox's call TotalMem.
+TOOL_TOTAL_MEM = $1D02
+
+;; The version function of each tool set, in a function's number.
+FUNCTION_VERSION = $0400
+
+;; The number of the Toolbox's call FFStartSound.
+TOOL_FF_START_SOUND = $0E08
+
+;; The System Loader, a tool set that isn't loaded, and that the reset leaves alone.
+LOADER_TOOLS = 17
+
+;; The lowest volume for the credits' sound.
+SOUND_VOLUME_8 = 8
+
+;; The number of the Toolbox's call SoundStartUp.
+TOOL_SOUND_START_UP = $0208
+
+;; The type of the user ID of a tool set that is loaded, whose number is in the low byte.
+TOOL_SET_USER_ID = $4000
+
+;; The direct page of the Sound Tools for the credits.
+SOUND_PAGE = $2000
+
+;; The function pointer table of the Window Manager, tool set 14.
+WindowFunctions = $FD0000
+
+;; The function pointer table of the Menu Manager, tool set 15.
+MenuFunctions = $FD554A
+
+;; The function pointer table of the Control Manager, tool set 16.
+ControlFunctions = $FD9020
+
+;; The function pointer table of LineEdit, tool set 20.
+LineEditFunctions = $FC4765
+
+;; The function pointer table of the Dialog Manager, tool set 21.
+DialogFunctions = $FC6656
+
+;; The function pointer table of the Scrap Manager, tool set 22.
+ScrapFunctions = $FC9382
+
+;; The function pointer table of the Font Manager, tool set 27.
+FontFunctions = $FC9E1E
+
+;; The function pointer table of the List Manager, tool set 28.
+ListFunctions = $FCE701
+
+;; The function pointer table of QuickDraw II, tool set 4.
+QuickDrawFunctions = $FCFAEB
+
+;; The function pointer table of SANE, tool set 10, for the rest of the Toolbox: Apple2gsSane.asm has the table itself.
+SaneFunctions = $FC1AE7
+
+;; The bit of <SystemState> with which a program may replace the function pointer tables of the Tool Locator and of the
+;; Desk Manager.
+TOOL_PATCHES_ALLOWED = %0000000000000100
+
+;; Inherit: <Apple2gsScheduler:SystemState>
+SystemState = $E100BE
+
+;; The Tool Locator, tool set 1.
+LOCATOR_TOOLS = 1
+
+;; The Memory Manager, tool set 2.
+MEMORY_MANAGER_TOOLS = 2
+
+;; The Desk Manager, tool set 5.
+DESK_MANAGER_TOOLS = 5
+
+;; The number of the Toolbox's call <TLShutDown>.
+TOOL_TL_SHUT_DOWN = $0301
+
+;; The number of the Toolbox's call <SetDefaultTPT>.
+TOOL_SET_DEFAULT_TPT = $1601
+
+;; The place of the fast font's handle in its message.
+MESSAGE_FONT = 8
+
+;; The number of the Toolbox's call <Apple2gsToolLocator:MessageCenter>.
+TOOL_MESSAGE_CENTER = $1501
+
+;; Reads from a file.
+SYSTEM_READ = $0012
+
+;; Closes a file.
+SYSTEM_CLOSE = $0014
+
+;; The number of the Toolbox's call SetPurge.
+TOOL_SET_PURGE = $2402
+
+;; The operating system's call for the size of a file.
+SYSTEM_GET_EOF = $0019
+
+;; The operating system's entry for calls whose parameters are on the stack: the pointer to the parameter block and
+;; the call's number.
+SystemStackEntry = $E100B0
+
+;; The action of <MessageCenter> that gives a message.
+MESSAGE_GET = 2
+
+;; The number of the Toolbox's call <CheckHandle>.
+TOOL_CHECK_HANDLE = $1E02
+
+;; The place of a message's data in its block.
+MESSAGE_DATA = 6
+
+;; The bytes of the message about the fast font.
+FAST_FONT_MESSAGE_SIZE = 12
+
+;; The user ID of the memory for the fast font.
+FAST_FONT_OWNER = $4404
+
+;; The first word of the data in the message about the fast font.
+FAST_FONT_SIGNATURE = $A5E7
+
+;; The action of <MessageCenter> that keeps a message.
+MESSAGE_ADD = 1
+
+;; The place in the fast font of the address of <SystemFontPointer>, for the text that it can't draw.
+FONT_IN_ROM = 10
+
+;; The type of the message about the fast font.
+MESSAGE_FAST_FONT = 35
+
+;; Opens a file.
+SYSTEM_OPEN = $0010
+
+;; What QuickDraw II of ROM 03 knows of the current port, bit by bit, so that a call need not find it out again. Only
+;; <PORT_FAST> stays when a call sets another port or changes this one as a whole.
+PortKnown = $02EC
+
+;; The handle of the fast font, or 0.
+FastFontHandle = $02F0
+
+;; The handle of the memory for the making of regions, which may be purged.
+RegionWorkHandle = $02F4
+
+;; The bit of <PortKnown> for a program that changes ports only through calls. The others count only with it, but
+;; <FillPlainBox> looks at <PORT_PATTERN_PLAIN> alone.
+PORT_FAST = %1000000000000000
+
+;; The bit of <PortKnown> for the background's pattern in <PatternWork>.
+PORT_BACK_READY = %0100000000000000
+
+;; The bit of <PortKnown> for the pen's pattern in <PatternWork>.
+PORT_PEN_READY = %0010000000000000
+
+;; The bit of <PortKnown> for a pattern in <PatternWork> with the same words everywhere.
+PORT_PATTERN_PLAIN = %0000100000000000
+
+;; The bit of <PortKnown> for the pen's mask in <MaskWork>.
+PORT_MASK_READY = %0000010000000000
+
+;; The bit of <PortKnown> for the start of the port at <PortScb>.
+PORT_HEAD_READY = %0000000000100000
+
+;; The bit of <PortKnown> for a port without procedures of its own.
+PORT_PLAIN_PROCEDURES = %0000000000010000
+
+;; The bit of <PortKnown> for <ShapeHookVector>, which no tool set has replaced.
+PORT_NO_SHAPE_HOOK = %0000000000000010
+
+;; The bit of <PortKnown> for a pen that isn't hidden.
+PORT_PEN_SHOWN = %0000000000000001
+
+;; The bits of <PortKnown> for the patterns.
+PORT_PATTERN_BITS = %0111100000000000
+
+;; The bits of <PortKnown> for all but the patterns, the mask and <PORT_FAST>.
+PORT_STATE_BITS = %0000000000111111
+
+;; The bit of the mode for <QDStartUp> with which QuickDraw II draws in bank $01, and the hardware copies it to the
+;; screen.
+USE_SHADOWING = %1000000000000000
+
+;; The bit of the mode for <QDStartUp> for <PORT_FAST>.
+FAST_PORT_AWARE = %0100000000000000
+
+;; The bank of the memory that the hardware copies to the screen's.
+SHADOWED_BANK = $01
+
+;; The bit of <ShadowRegister> that turns the copying to the super high-resolution screen off.
+SHADOW_NO_SUPER_HI_RES = %00001000
+
+;; The register for what the hardware copies from banks $00 and $01 to the slow memory.
+ShadowRegister = $E0C035
+
+;; The size of the memory for the making of regions.
+REGION_WORK_SIZE = $2828
+
+;; The attribute of a block that may be purged first.
+ATTRIBUTE_PURGE_FIRST = %0000001100000000
+
+;; The attribute of a block that can't be moved.
+ATTRIBUTE_FIXED = %0100000000000000
+
+;; The bytes of <QDStartUp>'s work area.
+QUICKDRAW_WORK_SIZE = $0300
+
+;; The bit of a port's <PORT_ARC_ROTATION> for patterns of 16 pixels a line in 640 mode.
+WIDE_PATTERNS = %1000000000000000
+
+;; The size of a port's start, up to its rectangle.
+PORT_HEAD_SIZE = $18
+
+;; The bit of <PortKnown> for <UseInversion>'s pattern in <PatternWork>.
+PORT_INVERSION_READY = %0001000000000000
+
+;; The words that <FlipWords> and <FillWords> can draw in one go: a line of the screen.
+UNROLLED_WORDS = 80
+
+;; The mode that draws only the black of a text's pixels: foreCopy.
+MODE_FORE_COPY = 4
+
+;; The most pixels of a fast font's character.
+FAST_FONT_WIDEST = 12
+
+;; The place in a fast font of the lines above the base line, a word.
+FAST_FONT_ASCENT = 0
+
+;; The place in a fast font of the lines below the base line, a word.
+FAST_FONT_DESCENT = 2
+
+;; The place in a fast font of the widest character's width, a word.
+FAST_FONT_WIDEST_PLACE = 4
+
+;; The place in a fast font of the bytes of an image's line, a word.
+FAST_FONT_ROW_BYTES = 8
+
+;; The place in a fast font of the size of one of the four images, a word.
+FAST_FONT_IMAGE_SIZE = 14
+
+;; The place in a fast font of the characters' widths, 256 bytes. After them come the 256 words with the characters'
+;; places in an image.
+FAST_FONT_WIDTHS = $12
+
+;; The words with the places of the characters, from the widths.
+FAST_FONT_PLACES = $0100
+
+;; The place in a fast font of the first of the four images. They have the characters shifted by 0 to 3 pixels, one
+;; after the other.
+FAST_FONT_IMAGES = $0312
+
+;; The text's mode.
+FastMode = $30
+
+;; The address of a fast font's widths, with bit 31 set.
+FastWidths = $70
+
+;; The addresses of a fast font's four images.
+FastImages = $74
+
+;; The first line of the text in the image.
+FastLine = $90
+
+;; The character's column in the image.
+FastColumn = $92
+
+;; The address of the character in the image of the port.
+FastTarget = $94
+
+;; The address of the character in the image of the font.
+FastSource = $98
+
+;; The mask of a character's first word.
+FastFirstBits = $9C
+
+;; The mask of a character's last word.
+FastLastBits = $9E
+
+;; The number of a line, which <MultiplyLine> multiplies. Then the address of the text's first line in the image.
+LineProduct = $A0
+
+;; The bytes of a line, for <MultiplyLine>.
+LineFactor = $A2
+
+;; The pixels before a character in its first word.
+FastShift = $A4
+
+;; Not 0 when <DrawCharactersFast> draws, which may have more characters.
+MoreCharacters = $AA
+
+;; The lines that are left of a character.
+FastLinesLeft = $D6
+
+;; The width of a character's image.
+FastWidth = $DE
+
+;; The first version of a font with <FONT_WIDTHS_HIGH>.
+FONT_VERSION_LARGE = $0105
+
+;; The place in a font of the high word of the offset to its widths, for fonts of more than 128 KB.
+FONT_WIDTHS_HIGH = 12
+
+;; Whether the font has <FONT_WIDTHS_HIGH>.
+FontHasHighWord = $FA
+
+;; The bit of <FontFlags>, as <ReadFont> gives them, for a fast font that draws the text. Bit 15 says too that the text
+;; has no extra widths and no flags.
+FONT_FAST = %0100000000000000
+
+;; The bit of <FontFlags>, as <ReadFont> gives them, for a text without extra widths and flags.
+FONT_NOTHING_EXTRA = %1000000000000000
+
+;; The fraction of the widths with a fast font, which adds up from one character to the next.
+FastFraction = $E8
+
+;; The bits of <PortKnown> for a port without an open region.
+PORT_NO_REGION = %0000000000001100
+
+;; The number of the Toolbox's call RestoreHandle.
+TOOL_RESTORE_HANDLE = $0B02
+
+;; The number of the Toolbox's call <SysBeep>.
+TOOL_SYS_BEEP = $2C03
+
+;; <CloseRgn> without an open region.
+ERROR_NO_OPEN_REGION = $0431
+
+;; The place in a scan of the offset in the region of the line that a scan from the last line up looks at next.
+SCAN_UP_PLACE = 26
+
+;; The place in a scan of the direction: 0 for down, and $FFFF for up.
+SCAN_DIRECTION = 30
+
+;; Inherit: <Apple2gsFunctions:MoveInfoVector>
+MoveInfoVector = $E10200
+
+;; The command of MOVE_INFO for a block, from the first byte up.
+MOVE_BLOCK_UP = $0805
+
+;; The place of <RUN_ITEM_MARK>.
+RUN_ITEM_SIGNATURE = 6
+
+;; The column of the menu's frame in 80 columns. It is 0 in 40.
+FRAME_COLUMN_80 = 20
+
+;; The last row that an item, or Quit, can have.
+LAST_ITEM_ROW = 17
+
+;; The place of a word that isn't 0 while <SystemEvent> shows the menu of the classic accessories.
+NDA_LIST_MENU_SHOWS = 4
+
+;; The first of the banks whose accessories <DeskShutDown> leaves alone.
+ROM_BANKS = $F0
+
+;; The bytes that an entry takes over from the accessory: its four routines, its period and its mask.
+NDA_CODES_SIZE = $14
+
+;; The list's size, or an offset.
+NdaWork = $05
+
+;; The row of the menu's first item. The one above has "more" when there are items before it.
+FIRST_ITEM_ROW = 4
+
+;; The column of the items, for ROM 03.
+ItemColumn = $E01D7E
+
+;; The error for a window that isn't an accessory's.
+ERROR_NOT_ACCESSORY_WINDOW = $0511
+
+;; The count of free places from which <RemoveCDA> makes the list shorter.
+CDA_LIST_SPARE = 20
+
+;; The place of a character on the text page, from <FindPlace>. From $0400 on it is in bank $01.
+ScreenPlace = $E01D76
+
+;; The bit of the microcontroller's byte that is 1 with the jumper S1, which removes the text Control Panel from the
+;; menu.
+MICRO_PANEL_LOCKED = %0000000001000000
+
+;; The number of the Toolbox's call <InstallCDA>.
+TOOL_INSTALL_CDA = $0F05
+
+;; The place in an item of the run queue of its code.
+RUN_ITEM_CODE = $0C
+
+;; The place of the address of the routine that closes a new desk accessory.
+NDA_CLOSE_CODE = 6
+
+;; The number of the Toolbox's call <SelectWindow>.
+TOOL_SELECT_WINDOW = $110E
+
+;; The place in a handle's record of the block's address.
+HANDLE_ADDRESS = 0
+
+;; The part of <ScreenPlace> for bank $01.
+SCREEN_PLACE_AUXILIARY = $0400
+
+;; What <SystemEdit> adds to its code, from 1 for Undo, to make the accessory's.
+NDA_ACTION_EDIT = 4
+
+;; The columns of an item.
+ITEM_WIDTH = 36
+
+;; The code for the front window's accessory, at each <SystemTask>, to set the cursor.
+NDA_ACTION_CURSOR = 3
+
+;; The list's handle, which is the Desk Manager's work area pointer.
+NdaListHandle = $15
+
+;; The place of the address of a classic accessory's shutdown, from the last character of its name on.
+CDA_SHUTDOWN = 5
+
+;; The items that fit from the first row on, with Quit after them, less one.
+ITEMS_BEFORE_QUIT = 12
+
+;; The place in the list of the first entry.
+NDA_LIST_ENTRIES = $0E
+
+;; The error for an accessory whose name has no item number, for <SysFailMgr>.
+ERROR_BAD_ACCESSORY_NAME = $0512
+
+;; The number of the Toolbox's call <ZoomWindow>.
+TOOL_ZOOM_WINDOW = $270E
+
+;; The address of the accessory itself.
+NdaRecord = $11
+
+;; The code for a run, after its period.
+NDA_ACTION_RUN = 2
+
+;; The place of <DESK_STARTED> from <DeskStartUp> to <DeskShutDown>.
+NDA_LIST_STARTED = 2
+
+;; The number of the Toolbox's call ResourceStatus.
+TOOL_RESOURCE_STATUS = $061E
+
+;; The number of the Toolbox's call <DragWindow>.
+TOOL_DRAG_WINDOW = $1A0E
+
+;; The address of an accessory's entry in the list.
+NdaEntry = $09
+
+;; The number of the Toolbox's call <InsertMItem>.
+TOOL_INSERT_M_ITEM = $0F0F
+
+;; The number of the Toolbox's call GetCurResourceApp.
+TOOL_GET_CUR_RESOURCE_APP = $141E
+
+;; Inherit: <Apple2gsScheduler:SYSTEM_OLD_GSOS>
+SYSTEM_OLD_GSOS = %0000000000000010
+
+;; Inherit: <Apple2gsScheduler:SYSTEM_IS_GSOS>
+SYSTEM_IS_GSOS = %0000000000000001
+
+;; The place in a new desk accessory of the text for its menu item.
+NDA_RECORD_NAME = $14
+
+;; The error for an accessory that isn't in the list.
+ERROR_ACCESSORY_NOT_FOUND = $0510
+
+;; The value of <NDA_LIST_STARTED> while the Desk Manager is started, of <NDA_LIST_MENU_SHOWS> while the menu shows,
+;; and of the first word of an open accessory's record.
+DESK_STARTED = $8000
+
+;; The place of the ticks from one run of a new desk accessory to the next, or $FFFF for none.
+NDA_PERIOD = $12
+
+;; The number of the Toolbox's call <DeleteFromQueue>.
+TOOL_DELETE_FROM_QUEUE = $2F03
+
+;; The code for an accessory's action routine to take an event, whose address is in Y and X.
+NDA_ACTION_EVENT = 1
+
+;; The place of the address of the routine that opens a new desk accessory.
+NDA_OPEN_CODE = 2
+
+;; The place of the count of the accessories.
+NDA_LIST_COUNT = 0
+
+;; The place of the address of the count of the ticks.
+NDA_LIST_TICKS = 6
+
+;; The number of the Toolbox's call <TrackZoom>.
+TOOL_TRACK_ZOOM = $260E
+
+;; The place of the pointer to a new desk accessory's window, or 0.
+NDA_WINDOW = $1A
+
+;; The number of the Toolbox's call <SizeWindow>.
+TOOL_SIZE_WINDOW = $1C0E
+
+;; The place of the ID of the handle's owner, which <UseNdaResources> makes the current resource application.
+NDA_OWNER = $22
+
+;; The rows between the menu's title and its keys, and one more.
+FRAME_SIDES = 20
+
+;; The value of <RUN_ITEM_SIGNATURE>.
+RUN_ITEM_MARK = $A55A
+
+;; The place of the tick of its last run.
+RUN_ITEM_LAST_RUN = 8
+
+;; What <SlotArbiterVector> takes in A to put the slots back as X says.
+SLOTS_BACK = $0300
+
+;; The first of the parts of a window that <SystemClick> takes, from <Apple2gsWindowManager:FindWindow>: its content.
+PART_CONTENT = 19
+
+;; An accessory's handle, for <GetNdaRecord>.
+NdaHandle = $0D
+
+;; The number of the Toolbox's call <StillDown>.
+TOOL_STILL_DOWN = $0E06
+
+;; The place of the address of the routine for the Desk Manager's start and end.
+NDA_INIT_CODE = $0E
+
+;; The bit of an event's modifiers for the Apple key.
+EVENT_COMMAND = $0100
+
+;; The number of the Toolbox's call <TrackGoAway>.
+TOOL_TRACK_GO_AWAY = $180E
+
+;; The number of the Toolbox's call <GrowWindow>.
+TOOL_GROW_WINDOW = $1B0E
+
+;; The place of a new desk accessory's handle.
+NDA_HANDLE = $1E
+
+;; The items from the first row to the last, less one.
+ITEMS_PER_PAGE = 13
+
+;; The place of the ticks from one run to the next, or $FFFF for none.
+RUN_ITEM_PERIOD = 4
+
+;; The number of the Toolbox's call <CloseAllNDAs>.
+TOOL_CLOSE_ALL_NDAS = $1D05
+
+;; The number of the Toolbox's call <AddToQueue>.
+TOOL_ADD_TO_QUEUE = $2E03
+
+;; The number of the Toolbox's call <GetAddr>.
+TOOL_GET_ADDR = $1603
+
+;; The number of the Toolbox's call ReadKeyMicroMem.
+TOOL_READ_KEY_MICRO_MEM = $0B09
+
+;; The byte that <IsPanelLocked> reads from the ADB microcontroller.
+MicroMemoryByte = $E101A5
+
+;; The place of the mask of the events that a new desk accessory takes.
+NDA_EVENT_MASK = $14
+
+;; The item in the menu's first row, for ROM 03.
+FirstShown = $E01D80
+
+;; The place in an item of the address of the next one, or 0.
+RUN_ITEM_NEXT = 0
+
+;; The columns from the frame's left side to its right one.
+FRAME_INNER_WIDTH = 39
+
+;; The place of the block's attributes, with <ATTRIBUTE_LOCKED>.
+HANDLE_ATTRIBUTES = 4
+
+;; The address of the list, from <LockNdaList>.
+NdaList = $01
+
+;; The command of <Apple2gsAdb:ReadMicroMemory> for a byte of the microcontroller's memory.
+READ_MICRO_MEMORY = 9
+
+;; The place of the tick of a new desk accessory's last run.
+NDA_LAST_RUN = $16
+
+;; The vector of the slot arbiter, which selects a slot's own firmware or the built-in one.
+SlotArbiterVector = $E10208
+
+;; The place of the address of the first item of the run queue, or 0.
+NDA_LIST_RUN_QUEUE = $0A
+
+;; The number of the Toolbox's call <GetTick>.
+TOOL_GET_TICK = $2503
+
+;; The bytes of an entry.
+NDA_ENTRY_SIZE = $24
+
+;; The number of the Toolbox's call SetCurResourceApp.
+TOOL_SET_CUR_RESOURCE_APP = $131E
+
+;; The number of the Toolbox's call <FrontWindow>.
+TOOL_FRONT_WINDOW = $150E
+
+;; The place of the address of the routine for its actions.
+NDA_ACTION_CODE = $0A
+
+;; The place of the ID of the block's owner.
+HANDLE_OWNER = 6
+
+;; Inherit: <Apple2gsFunctions:LIMITS_AROUND_ZERO>
+LIMITS_AROUND_ZERO = %01000000
+
+;; Inherit: <Apple2gsFunctions:ToolMouseStatus>
+ToolMouseStatus = $E10196
+
+;; The mouse's movement and button, from the Apple Desktop Bus: the column first, and then the line.
+MouseData = $C024
+
+;; What <SetMouse> puts in A for a mode that it doesn't have.
+MOUSE_MODE_ERROR = $1D01
+
+;; Inherit: <Apple2gsFunctions:ToolMouseXHigh>
+ToolMouseXHigh = $E10192
+
+;; What the journal's driver gets for <ReadMouse>.
+JOURNAL_READ_MOUSE = 6
+
+;; Inherit: <Apple2gsFunctions:MOUSE_WAS_BUTTON_0>
+MOUSE_WAS_BUTTON_0 = %01000000
+
+;; The number of the Toolbox's call <ReadMouse2>.
+TOOL_READ_MOUSE2 = $3303
+
+;; Inherit: <Apple2gsFunctions:MOUSE_BUTTON_1>
+MOUSE_BUTTON_1 = %00010000
+
+;; Inherit: <Apple2gsFunctions:MOUSE_BUTTON_0>
+MOUSE_BUTTON_0 = %10000000
+
+;; Inherit: <Apple2gsFunctions:MOUSE_MOVED>
+MOUSE_MOVED = %00100000
+
+;; The number of the Toolbox's call <EMStatus>.
+TOOL_EM_STATUS = $0606
+
+;; The bits of the mode for interrupts from a movement and from the button.
+MOUSE_MODE_INTERRUPTS = %00000110
+
+;; Inherit: <Apple2gsFunctions:DEFAULT_MOUSE_LIMIT>
+DEFAULT_MOUSE_LIMIT = 1023
+
+;; The bit of <KeyboardMouseStatus> for Y's byte as the next one.
+MOUSE_DATA_Y = %00000010
+
+;; Inherit: <Apple2gsFunctions:ToolMouseX>
+ToolMouseX = $E10190
+
+;; Inherit: <Apple2gsFunctions:MOUSE_WAS_BUTTON_1>
+MOUSE_WAS_BUTTON_1 = %00000001
+
+;; The high byte that the position being limited had before it moved.
+ToolMouseOldHigh = $E10195
+
+;; The bit of the mode for an interrupt at each vertical blanking.
+MOUSE_MODE_VERTICAL_BLANK = %00001000
+
+;; The bit of <InterruptsSeen> and of <MegaInterruptEnable> for the vertical blanking.
+VERTICAL_BLANK_SEEN = %00001000
+
+;; Inherit: <Apple2gsFunctions:ToolMouseYHigh>
+ToolMouseYHigh = $E10193
+
+;; The slot of the built-in mouse.
+INTERNAL_MOUSE_SLOT = 4
+
+;; Inherit: <Apple2gsFunctions:ToolMouseY>
+ToolMouseY = $E10191
+
+;; Inherit: <Apple2gsFunctions:MOUSE_INTERRUPTS>
+MOUSE_INTERRUPTS = %00001110
+
+;; Inherit: <Apple2gsFunctions:ToolMouseMode>
+ToolMouseMode = $E10197
+
+;; Inherit: <Apple2gsFunctions:ToolMouseLimitsY>
+ToolMouseLimitsY = $E10194
+
+;; Inherit: <Apple2gsFunctions:LIMITS_NEGATIVE>
+LIMITS_NEGATIVE = %10000000
+
+;; The bit of <KeyboardMouseStatus> that turns the mouse's interrupt on.
+MOUSE_INTERRUPT_ON = %01000000
+
+;; What <SlotArbiterVector> takes in A when no slot matters: it only tells which are in use.
+SLOTS_NO_DEPENDENCE = $8000
+
+;; What <FWEntry> gives <SlotArbiterVector> for a routine in a slot's page. The technical note has bits 9 and 8 with
+;; this value as reserved.
+SLOTS_FOR_ROUTINE = $0200
+
+;; The bit of a slot's number for its card, as <SlotArbiterVector> has it. Without it the number is the built-in port's.
+SLOT_CARD = 8
+
+;; The type of the IDs of the tool sets, as in <MISCELLANEOUS_OWNER>, which <GetNewID> doesn't give.
+ID_TYPE_TOOL_SET = $4000
+
+;; The type of the IDs of the System Loader, which <GetNewID> doesn't give.
+ID_TYPE_SYSTEM_LOADER = $7000
+
+;; The Tool Locator's own type.
+ID_TYPE_TOOL_LOCATOR = $9000
+
+;; The Control Panel's setting for the keystroke translation table: its number, or 0 for none.
+SETTING_KEY_TABLE = $5A
+
+;; The number of the Toolbox's call <Apple2gsToolLocator:ReleaseROMResource>.
+TOOL_RELEASE_ROM_RESOURCE = $3603
+
+;; The handle of the keystroke translation table, or 0 for none.
+KeyTableHandle = $66
+
+;; The number of the Toolbox's call <Apple2gsToolLocator:GetROMResource>.
+TOOL_GET_ROM_RESOURCE = $3503
+
+;; The resource type of a keystroke translation table.
+KEY_TABLE_TYPE = $8021
+
+;; The dead key that waits for the next one, or 0.
+DeadKey = $6A
+
+;; The resource application of the caller, for <SetKeyTranslation>.
+KeptResourceOwner = $6C
+
+;; The low word of the ID of a keystroke translation table's resource, with the table's number in the low byte.
+KEY_TABLE_ID = $0600
+
+;; The entries that may be in the queue for a repeated key to go into it, plus 1.
+AutoKeyLimit = $64
+
+;; The place of the dead keys in a keystroke translation table: a byte with the key and one with the place of its
+;; replacements, in words from here. A 0 ends them.
+DEAD_KEYS = $0100
+
+;; The high word of the resource ID of a keystroke translation table.
+KEY_TABLE_ID_HIGH = $0FFF
+
+;; The number of the standard table, with the Macintosh's characters.
+KEY_TABLE_STANDARD = $FF
+
+;; The number of the Toolbox's call <WriteBParam>.
+TOOL_WRITE_B_PARAM = $0B03
+
+;; The number of the Toolbox's call <SetKeyTranslation>.
+TOOL_SET_KEY_TRANSLATION = $1C06
+
+;; The bit of an event's modifiers for the Option key.
+EVENT_OPTION = $0800
+
+;; The bit of <KeyModifiers> for the Apple key.
+KEY_APPLE = %10000000
+
+;; The bit of <SlotRomSelect> for a card in slot 3.
+SLOT_3_CARD_SELECTED = %00001000
+
+;; The number that <GetAddr> takes for the address of <TickCounter>.
+TICK_COUNT_ADDRESS = 5
+
+;; The bit of the shadow register that keeps text page one from bank $E0.
+SHADOW_NO_TEXT_1 = %00000001
+
+;; ROM 03's check of what GS/OS runs, for its driver (Apple2gsScheduler.asm).
+CheckPatches = $FCE5A1
+
+;; Inherit: <Apple2gsMemory:InstallMemoryPeeker>
+InstallMemoryPeeker = $FC178A
+
+;; Inherit: <Apple2gsAppleTalk:PrepareNetwork>
+PrepareNetwork = $FDE3FD
+
+;; Inherit: <Apple2gsAppleTalk:ResetNetwork>
+ResetNetwork = $FDE400
+
+;; Inherit: <Apple2gsAdb:SendMicroCommand>
+SendMicroCommand = $FCD94E
+
+;; Inherit: <Apple2gsScheduler:SetSystemStackEntry>
+SetSystemStackEntry = $FCE6A6
+
+;; The first part of the sound of the credits, in Apple2gsSamples.asm.
+CreditsSound1 = $FF1000
+
+;; The second part.
+CreditsSound2 = $FF1D00
+
+;; What the ROM font's handle points to: the font's address, and a handle's attributes, none.
+SystemFontPointer = $FCDD1B
+
+;; Inherit: <Apple2gsFunctions:MidiPollVector>
+MidiPollVector = $E101B2
+
+;; `SendMessage::Start` of the Control Manager.
+SendMessageStart = $FD9C37
+
+;; `Activate::Start` of the Window Manager.
+ActivateStart = $FD1ECE
+
+;; `Deactivate::Start` of the Window Manager.
+DeactivateStart = $FD1EDF
+
+;; Inherit: <Apple2gsToolLocator:TLMountVolume>
+TLMountVolume = $FDCC4E
+
+;; Inherit: <Apple2gsToolLocator:TLTextMountVolume>
+TLTextMountVolume = $FDD0C1
+
+;; Inherit: <Apple2gsToolLocator:SaveTextState>
+SaveTextState = $FDC8D6
+
+;; Inherit: <Apple2gsToolLocator:RestoreTextState>
+RestoreTextState = $FDCA4C
+
+;; Inherit: <Apple2gsToolLocator:MessageCenter>
+MessageCenter = $FDC13E
+
+;; Inherit: <Apple2gsToolLocator:MessageByName>
+MessageByName = $FDBFB5
+
+;; Inherit: <Apple2gsToolLocator:StartUpTools>
+StartUpTools = $FDC2D7
+
+;; Inherit: <Apple2gsToolLocator:ShutDownTools>
+ShutDownTools = $FDC502
+
+;; Inherit: <Apple2gsToolCalls:SetInterruptState>
+SetInterruptState = $FCFF54
+
+;; Inherit: <Apple2gsToolCalls:GetInterruptState>
+GetInterruptState = $FCFF2F
+
+;; Inherit: <Apple2gsToolCalls:GetIntStateRecSize>
+GetIntStateRecSize = $FCFF79
+
+;; Inherit: <Apple2gsToolCalls:GetCodeResConverter>
+GetCodeResConverter = $FCFE53
+
+;; Inherit: <Apple2gsToolLocator:GetROMResource>
+GetROMResource = $FDD819
+
+;; Inherit: <Apple2gsToolLocator:ReleaseROMResource>
+ReleaseROMResource = $FDD8AD
+.endif

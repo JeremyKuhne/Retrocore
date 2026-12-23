@@ -1,5 +1,6 @@
 ; retrocore: style=strict
-;; The font in the ROM, Shaston 8 ($77E0-$8063). QuickDraw II uses it until a program sets another system font.
+;; The font in the ROM, Shaston 8 ($77E0-$8063). ROM 03 has it in bank $FC, in Apple2gsScheduler.asm ($DD1B-$E5A0).
+;; QuickDraw II uses it until a program sets another system font.
 
 ;; What the font's handle points to: the font's address, and a handle's attributes, none.
 SystemFontPointer:
@@ -15,6 +16,9 @@ SystemFontRecord:
 
     ; The version of the record, and the most that a character may reach.
     .word $0101, 12
+.if ROM_VERSION = 3
+    .word 0
+.endif
 
 ;; The part that the Macintosh's fonts have too.
 SystemFontHead:

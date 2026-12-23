@@ -16,9 +16,9 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  Verifies the SDK's native sources of the Apple IIgs's Monitor and 80-column firmware, for each ROM, of the serial
 ///  firmware, SmartPort's, the 3.5-inch disk firmware, the self-test, the functions the Monitor calls, AppleTalk, the
-///  Apple Desktop Bus tools, the Memory Manager with the RAM disk, the sound tools and slots 4 to 7's pages, for ROMs 01
-///  and 03, and of the rest of the Toolbox in bank $FE, for ROM 01.
-///  <see cref="AppleSoftTests"/> has its AppleSoft.
+///  Apple Desktop Bus tools, the Memory Manager with the RAM disk, the sound tools, slots 4 to 7's pages and the rest
+///  of the Toolbox in bank $FE, for ROMs 01 and 03. <see cref="AppleSoftTests"/> has its AppleSoft, and
+///  <see cref="Apple2gsToolSetSourceTests"/> what only ROM 03 has in a source of its own.
 /// </summary>
 [TestClass]
 public sealed class Apple2gsSourceTests
@@ -86,6 +86,7 @@ public sealed class Apple2gsSourceTests
     [DataRow(Sound, Apple2gsRomVersion.Rom01, "C7F00A6A0A942FD5AF4B76A718A8FD920FC049446EE4844F07353F361EAAA0EA")]
     [DataRow(Sound, Apple2gsRomVersion.Rom03, "9E02BB5C48621EC7F07A1E5404B8A5B00A7BF041D56FA68F7160D9C9901817BE")]
     [DataRow(Toolbox, Apple2gsRomVersion.Rom01, "F0D79536988345C74190E0C178DF1FEF18CEA0C2605C1AC78A0122CB4CF7C9E1")]
+    [DataRow(Toolbox, Apple2gsRomVersion.Rom03, "2E4381D4C31244ED8B7080EFA2691C5E42E65122C0621734B2B700BF21234E18")]
     [DataRow(Adb, Apple2gsRomVersion.Rom01, "31E58837C06D040C2228F735E840D40FFBD53D2EAACFC3FE78B6ED57ACEE78F7")]
     [DataRow(Adb, Apple2gsRomVersion.Rom03, "01F137CAE08CA2660BF78D7C5F92892AD89A8F8AD8A87EF6C1D9EA7611982239")]
     [DataRow(Slots, Apple2gsRomVersion.Rom01, "35A1BFB6DF5C46B05C1DF38D6C15AF1867DE6589A779FD19E8A42BDCC1C7A111")]
@@ -129,6 +130,7 @@ public sealed class Apple2gsSourceTests
     [DataRow(Sound, Apple2gsRomVersion.Rom01)]
     [DataRow(Sound, Apple2gsRomVersion.Rom03)]
     [DataRow(Toolbox, Apple2gsRomVersion.Rom01)]
+    [DataRow(Toolbox, Apple2gsRomVersion.Rom03)]
     [DataRow(Adb, Apple2gsRomVersion.Rom01)]
     [DataRow(Adb, Apple2gsRomVersion.Rom03)]
     [DataRow(Slots, Apple2gsRomVersion.Rom01)]
@@ -163,7 +165,6 @@ public sealed class Apple2gsSourceTests
     [DataRow(Sound, 0)]
     [DataRow(Toolbox, 0)]
     [DataRow(Adb, 0)]
-    [DataRow(Toolbox, 3)]
     [DataRow(Slots, 0)]
     public void UncheckedBuildIsRefused(string module, int version)
     {
@@ -210,7 +211,6 @@ public sealed class Apple2gsSourceTests
         string message = module switch
         {
             Monitor or Firmware => "ROM_VERSION is 0, 1 or 3.",
-            Toolbox => "ROM_VERSION is 1.",
             _ => "ROM_VERSION is 1 or 3."
         };
 
@@ -248,6 +248,7 @@ public sealed class Apple2gsSourceTests
     [DataRow(Sound, Apple2gsRomVersion.Rom01)]
     [DataRow(Sound, Apple2gsRomVersion.Rom03)]
     [DataRow(Toolbox, Apple2gsRomVersion.Rom01)]
+    [DataRow(Toolbox, Apple2gsRomVersion.Rom03)]
     [DataRow(Adb, Apple2gsRomVersion.Rom01)]
     [DataRow(Adb, Apple2gsRomVersion.Rom03)]
     [DataRow(Slots, Apple2gsRomVersion.Rom01)]
@@ -276,6 +277,7 @@ public sealed class Apple2gsSourceTests
     [DataRow(Memory, Apple2gsRomVersion.Rom03)]
     [DataRow(AppleTalk, Apple2gsRomVersion.Rom03)]
     [DataRow(Sound, Apple2gsRomVersion.Rom03)]
+    [DataRow(Toolbox, Apple2gsRomVersion.Rom03)]
     [DataRow(Adb, Apple2gsRomVersion.Rom03)]
     [DataRow(Slots, Apple2gsRomVersion.Rom03)]
     [DataRow(Firmware, Apple2gsRomVersion.Rom03)]
@@ -300,9 +302,9 @@ public sealed class Apple2gsSourceTests
     ///  The sources debug in bank $00 and, where the firmware runs them, in bank $FF, only while the bank shows the
     ///  ROM; their names are bank $00's addresses. The slots' pages of ROMs 01 and 03 debug in both, and the rest of
     ///  the serial firmware, SmartPort's, the 3.5-inch disk firmware, the self-test and the functions in bank $FF. ROM
-    ///  01's Memory Manager, AppleTalk, sound tools and Apple Desktop Bus tools debug in bank $FF and the rest of its
-    ///  Toolbox in bank $FE; ROM 03's AppleTalk debugs in bank $FD, and the others in bank $FC. The ROM here is the SDK's
-    ///  own, so no dump is needed.
+    ///  01's Memory Manager, AppleTalk, sound tools and Apple Desktop Bus tools debug in bank $FF; ROM 03's AppleTalk
+    ///  debugs in bank $FD, and the others in bank $FC. The rest of the Toolbox debugs in bank $FE. The ROM here is the
+    ///  SDK's own, so no dump is needed.
     /// </summary>
     /// <param name="version">The ROM.</param>
     [TestMethod]
@@ -318,7 +320,6 @@ public sealed class Apple2gsSourceTests
         ReadOnlySpan<string> modules = version switch
         {
             Apple2gsRomVersion.Rom00 => [Monitor, Firmware],
-            Apple2gsRomVersion.Rom03 => [Monitor, Firmware, Serial, Disk35, SmartPort, SelfTest, Memory, AppleTalk, Sound, Adb, Slots, Functions],
             _ => [Monitor, Firmware, Serial, Disk35, SmartPort, SelfTest, Memory, AppleTalk, Sound, Toolbox, Adb, Slots, Functions]
         };
 
@@ -420,9 +421,9 @@ public sealed class Apple2gsSourceTests
             debug.Label(target, 0x00_0507).Should().BeNull();
         }
 
-        // The rest of the Toolbox is all of bank $FE.
-        debug.Label(target, 0xFE_01F3).Should().Be(isRom01 ? "TLBootInit" : null);
-        debug.Label(target, 0xFE_4483).Should().Be(isRom01 ? "RectRgn" : null);
+        // The rest of the Toolbox is bank $FE.
+        debug.Label(target, isRom01 ? 0xFE_01F3u : 0xFE_026Du).Should().Be(hasSlots ? "TLBootInit" : null);
+        debug.Label(target, isRom01 ? 0xFE_4483u : 0xFE_5932u).Should().Be(hasSlots ? "RectRgn" : null);
         debug.Label(target, 0xFF_4483).Should().NotBe("RectRgn");
 
         // The pages of slots 4 to 7 are in both.

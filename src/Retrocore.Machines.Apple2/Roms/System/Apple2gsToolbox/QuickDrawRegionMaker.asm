@@ -812,7 +812,16 @@
 
     jsr StartCall
     jsr FindOpenRegion
+.if ROM_VERSION = 3
+    bcs IsOpen
+    lda #ERROR_NO_OPEN_REGION
+    bra Failed
+
+    ;; There is one.
+    IsOpen:
+.else
     bcc Done
+.endif
     lda #0
     ldy #PORT_REGION
     sta [Port],y
@@ -1121,7 +1130,8 @@
 
 ;; Takes <InsetBy> columns from both ends of each span, or adds them for a negative one.
 ;;
-;; A bug of Apple's: for a span that now meets the last one, its start becomes the end of the last one, not its end.
+;; A bug of Apple's in ROM 01: for a span that now meets the last one, its start becomes the end of the last one, not
+;; its end.
 .proc InsetSpans
     lda InsetBy
     bmi Widen
@@ -1199,20 +1209,39 @@
     clc
     adc InsetBy
     cmp LastEnd
+.if ROM_VERSION = 3
+    beq Meets
+.endif
     bpl IsApart
+.if ROM_VERSION = 3
+
+    ;; It meets or overlaps the last one, and only moves its end.
+    Meets:
+.endif
     dey
     dey
+.if ROM_VERSION = 3
+    bra WriteWiderEnd
+.else
     bra WriteEnd
+.endif
 
     ;; It is a span of its own.
     IsApart:
     sta [Spans],y
     iny
     iny
+.if ROM_VERSION = 3
+
+    ;; Writes its end, or the new end of the last one.
+    WriteWiderEnd:
+    lda Work + 2
+.else
     lda Work + 2
 
     ;; Writes its end, or the start of a span that meets the last one.
     WriteEnd:
+.endif
     sta [Spans],y
     iny
     iny
@@ -1223,6 +1252,70 @@
 ;; The columns that only one of the lines has.
 ;; In: Source = the first line, SecondPlace = the second one, TargetPlace = the result
 .proc ExclusiveOrSpans
+.if ROM_VERSION = 3
+    ; X has the place for the next column of the result.
+    ldx TargetPlace
+    ldy SecondPlace
+
+    ;; The smaller column is next.
+    NextColumn:
+    lda [Spans],y
+    ldy SourcePlace
+    cmp [Source],y
+    bmi FromB
+    bne FromA
+
+    ;; Both change here, which leaves nothing.
+    Same:
+    ldy SourcePlace
+    iny
+    iny
+    sty SourcePlace
+    ldy SecondPlace
+    iny
+    iny
+    sty SecondPlace
+    cmp #REGION_END
+    bne NextColumn
+    txy
+    sta [Spans],y
+    rts
+
+    ;; The second line's.
+    FromB:
+    txy
+    sta [Spans],y
+    inx
+    inx
+    ldy SecondPlace
+    iny
+    iny
+    sty SecondPlace
+    lda [Spans],y
+    ldy SourcePlace
+    cmp [Source],y
+    bmi FromB
+    bne FromA
+    bra Same
+
+    ;; The first line's.
+    FromA:
+    lda [Source],y
+    iny
+    iny
+    sty SourcePlace
+    txy
+    sta [Spans],y
+    inx
+    inx
+    ldy SecondPlace
+    lda [Spans],y
+    ldy SourcePlace
+    cmp [Source],y
+    bmi FromB
+    bne FromA
+    bra Same
+.else
     ldy SourcePlace
     lda [Source],y
     sta ColumnA
@@ -1279,6 +1372,7 @@
     iny
     sty TargetPlace
     rts
+.endif
 .endproc
 
 ;; Makes a list of points from the first and the second region, or from the first one for <InsetRgn>, through
@@ -1289,10 +1383,30 @@
     stx InsetBy
     stz PointsHandle
     stz PointsHandle + 2
+.if ROM_VERSION = 3
+    ;; Locks the memory for the spans, which may have been purged.
+    LockSpans:
+    ldx #RegionWorkHandle
+    jsr LockRegion
+    cmp #0
+    bne HaveSpans
+    cpx #0
+    bne HaveSpans
+    ldx #RegionWorkHandle
+    lda <2,x
+    pha
+    lda <0,x
+    pha
+    ldx #TOOL_RESTORE_HANDLE
+    jsl ToolDispatcher
+    bcc LockSpans
+    sec
+.else
     ldx #SpansHandle
     lda #SPANS + 5 * SPAN_SIZE + 4
     jsr NewRegionMemory
     bcc HaveSpans
+.endif
     rtl
 
     ;; Has the memory for the spans.
@@ -1458,8 +1572,8 @@ RegionOperations:
 
 ;; The rest of <CombineRegions>: adds the points where the result changes against the line before.
 ;;
-;; A bug of Apple's: the way out for an error calls code that ends with rtl, which takes a byte of the error for the
-;; bank. So an error does not come back.
+;; A bug of Apple's in ROM 01: the way out for an error calls code that ends with rtl, which takes a byte of the error
+;; for the bank. So an error does not come back.
 ;; Out: A = the error, carry = set for an error
 .proc CombineResult
     lda SpansFree
@@ -1533,7 +1647,12 @@ RegionOperations:
     ;; Gives the error.
     Failed:
     pha
+.if ROM_VERSION = 3
+    ldx #RegionWorkHandle
+    jsr UnlockRegion
+.else
     jsr DropSpans
+.endif
     pla
     sec
     rtl
@@ -1548,8 +1667,13 @@ RegionOperations:
     dec a
     sta PointCount
 
-    ;; Disposes of the memory for the spans.
+    ;; Lets go of the memory for the spans. ROM 01 disposes of it, and ROM 03 keeps it for the next time.
     DropSpans:
+.if ROM_VERSION = 3
+    ldx #RegionWorkHandle
+    jsr UnlockRegion
+    clc
+.else
     ldx #SpansHandle
     jsr UnlockRegion
     lda SpansHandle + 2
@@ -1558,6 +1682,7 @@ RegionOperations:
     pha
     ldx #TOOL_DISPOSE_HANDLE
     jsl ToolDispatcher
+.endif
     rtl
 .endproc
 
@@ -1884,6 +2009,12 @@ RegionOperations:
     ;; Gives the error.
     CombineFailed:
     pha
+.if ROM_VERSION = 3
+    ldx #TOOL_SYS_BEEP
+    jsl ToolDispatcher
+    ldx #TOOL_SYS_BEEP
+    jsl ToolDispatcher
+.endif
     lda PointsHandle
     ora PointsHandle + 2
     beq Unlock

@@ -261,7 +261,7 @@ WindowFunctions:
 ;; Takes the screen's record, the width of a line, the font of icons and the heights for the resolution, and has the
 ;; desktop's region be the standard one, and its pattern that or the Message Center's.
 .proc TakeResolution
-    ;; What <GetFontInfo> stores: the lines above the base line.
+    ;; What <Apple2gsToolbox:GetFontInfo> stores: the lines above the base line.
     FontAscent = $DE
 
     ;; The lines below it.

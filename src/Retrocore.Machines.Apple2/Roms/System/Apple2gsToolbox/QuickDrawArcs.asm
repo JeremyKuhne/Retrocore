@@ -340,12 +340,15 @@
     clc
     adc StartAngle
     sta StartAngle
+.if ROM_VERSION = 3
+    lda ArcAngle
+.endif
     eor #$FFFF
     inc a
     sta ArcAngle
 
-    ;; Is it all of the oval? A bug of Apple's: a negative angle becomes its size less the start, and not its size
-    ;; alone.
+    ;; Is it all of the oval? A bug of Apple's in ROM 01: a negative angle becomes its size less the start, and
+    ;; not its size alone.
     HaveDirection:
     stz HasAngles
     cmp #360
@@ -365,12 +368,33 @@
     clc
     lda OVAL_TOP,x
     adc OVAL_BOTTOM,x
+.if ROM_VERSION = 3
+    ; Halves it with its sign.
+    clc
+    bpl MiddlePositive
+    sec
+
+    ;; Has the sign in the carry.
+    MiddlePositive:
+    ror a
+.else
     lsr a
+.endif
     sta MiddleLine
     clc
     lda OVAL_LEFT,x
     adc OVAL_RIGHT,x
+.if ROM_VERSION = 3
+    clc
+    bpl HolePositive
+    sec
+
+    ;; Has the sign in the carry.
+    HolePositive:
+    ror a
+.else
     lsr a
+.endif
     sta HoleStart
     pea 0
     pea 0
@@ -510,7 +534,11 @@
     ;; Starts the oval, and finds the lines of its corners.
     WholeOval:
     ldx #QUICKDRAW_PAGE_2
+.if ROM_VERSION = 3
+    jsl StartOvalVector
+.else
     jsl FIRMWARE_BANK + StartOval
+.endif
     lda OVAL_HEIGHT,x
     lsr a
     sta Work
@@ -574,7 +602,11 @@
     sta OVAL_HEIGHT,x
     lda HoleEnd
     sta OVAL_WIDTH,x
+.if ROM_VERSION = 3
+    jsl StartOvalVector
+.else
     jsl FIRMWARE_BANK + StartOval
+.endif
 
     ;; Finds the first line.
     HaveHole:
@@ -603,11 +635,19 @@
     ;; The next line of the corners. The lines between them have the same ends.
     StepBoth:
     ldx #QUICKDRAW_PAGE_2
+.if ROM_VERSION = 3
+    jsl StepOvalVector
+.else
     jsl FIRMWARE_BANK + StepOval
+.endif
     lda HasHole
     beq HaveOval
     ldx #INNER_OVAL
+.if ROM_VERSION = 3
+    jsl StepOvalVector
+.else
     jsl FIRMWARE_BANK + StepOval
+.endif
 
     ;; Is it an arc?
     HaveOval:

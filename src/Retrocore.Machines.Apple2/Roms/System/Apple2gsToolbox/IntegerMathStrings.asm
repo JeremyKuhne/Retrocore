@@ -507,10 +507,15 @@
     .a16
     .i16
 
+.if ROM_VERSION = 3
+    lda Rest
+    ora Rest + 2
+.else
     ; A bug of Apple's: this leaves the highest byte out, so a quotient of $01000000 or another multiple of it ends
     ; the number. 167,772,160 gives "0".
     lda Rest
     ora Rest + 1
+.endif
     bne NextDigit
     lda IsSigned
     beq FillUp
@@ -550,7 +555,11 @@
     pla
     pla
     pla
+.if ROM_VERSION = 3
+    jml FIRMWARE_BANK + Return12::PullPage
+.else
     jmp Return12::PullPage
+.endif
 
     ;; The text is too short.
     Fail:
@@ -558,7 +567,11 @@
     pla
     pla
     pla
+.if ROM_VERSION = 3
+    jml FIRMWARE_BANK + Return12::PullPageWithError
+.else
     jmp Return12::PullPageWithError
+.endif
 .endproc
 
 ;; Dec2Int: reads an integer from text in decimal. Spaces may come before it, and no digits are 0.

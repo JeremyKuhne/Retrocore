@@ -778,7 +778,7 @@ DisabledItem = $6E
 ;; The parameters for painting a menu's pixels on the screen and back, which nothing uses.
 UnusedPaint = $70
 
-;; The record of the port's pixels, as <GetPortLoc> stores it.
+;; The record of the port's pixels, as <Apple2gsToolbox:GetPortLoc> stores it.
 ScreenRecord = $9C
 
 ;; The columns of the screen, from that record.
@@ -829,7 +829,7 @@ SpaceTop = $E2
 ;; The same for its bottom.
 SpaceBottom = $E4
 
-;; What <GetFontInfo> stores, whose first word becomes the height of an item.
+;; What <Apple2gsToolbox:GetFontInfo> stores, whose first word becomes the height of an item.
 ItemHeight = $E6
 
 ;; The lines of an item below the base line of its text.
@@ -882,160 +882,160 @@ TOOL_PTR_TO_HAND = $2802
 ;; The number of the Toolbox's call <GetTick>.
 TOOL_GET_TICK = $2503
 
-;; The number of the Toolbox's call <GetAddress>.
+;; The number of the Toolbox's call <Apple2gsToolbox:GetAddress>.
 TOOL_GET_ADDRESS = $0904
 
-;; The number of the Toolbox's call <SetColorTable>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetColorTable>.
 TOOL_SET_COLOR_TABLE = $0E04
 
-;; The number of the Toolbox's call <GetColorTable>.
+;; The number of the Toolbox's call <Apple2gsToolbox:GetColorTable>.
 TOOL_GET_COLOR_TABLE = $0F04
 
-;; The number of the Toolbox's call <SetSCB>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetSCB>.
 TOOL_SET_SCB = $1204
 
-;; The number of the Toolbox's call <SetAllSCBs>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetAllSCBs>.
 TOOL_SET_ALL_SCBS = $1404
 
-;; The number of the Toolbox's call <GetMasterSCB>.
+;; The number of the Toolbox's call <Apple2gsToolbox:GetMasterSCB>.
 TOOL_GET_MASTER_SCB = $1704
 
-;; The number of the Toolbox's call <OpenPort>.
+;; The number of the Toolbox's call <Apple2gsToolbox:OpenPort>.
 TOOL_OPEN_PORT = $1804
 
-;; The number of the Toolbox's call <ClosePort>.
+;; The number of the Toolbox's call <Apple2gsToolbox:ClosePort>.
 TOOL_CLOSE_PORT = $1A04
 
-;; The number of the Toolbox's call <SetPort>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetPort>.
 TOOL_SET_PORT = $1B04
 
-;; The number of the Toolbox's call <GetPort>.
+;; The number of the Toolbox's call <Apple2gsToolbox:GetPort>.
 TOOL_GET_PORT = $1C04
 
-;; The number of the Toolbox's call <GetPortLoc>.
+;; The number of the Toolbox's call <Apple2gsToolbox:GetPortLoc>.
 TOOL_GET_PORT_LOC = $1E04
 
-;; The number of the Toolbox's call <GetPortRect>.
+;; The number of the Toolbox's call <Apple2gsToolbox:GetPortRect>.
 TOOL_GET_PORT_RECT = $2004
 
-;; The number of the Toolbox's call <SetOrigin>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetOrigin>.
 TOOL_SET_ORIGIN = $2304
 
-;; The number of the Toolbox's call <ClipRect>.
+;; The number of the Toolbox's call <Apple2gsToolbox:ClipRect>.
 TOOL_CLIP_RECT = $2604
 
-;; The number of the Toolbox's call <SetPenSize>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetPenSize>.
 TOOL_SET_PEN_SIZE = $2C04
 
-;; The number of the Toolbox's call <SetPenMode>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetPenMode>.
 TOOL_SET_PEN_MODE = $2E04
 
-;; The number of the Toolbox's call <SetPenPat>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetPenPat>.
 TOOL_SET_PEN_PAT = $3004
 
-;; The number of the Toolbox's call <SetPenMask>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetPenMask>.
 TOOL_SET_PEN_MASK = $3204
 
-;; The number of the Toolbox's call <SetBackPat>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetBackPat>.
 TOOL_SET_BACK_PAT = $3404
 
-;; The number of the Toolbox's call <PenNormal>.
+;; The number of the Toolbox's call <Apple2gsToolbox:PenNormal>.
 TOOL_PEN_NORMAL = $3604
 
-;; The number of the Toolbox's call <SetSolidPenPat>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetSolidPenPat>.
 TOOL_SET_SOLID_PEN_PAT = $3704
 
-;; The number of the Toolbox's call <MoveTo>.
+;; The number of the Toolbox's call <Apple2gsToolbox:MoveTo>.
 TOOL_MOVE_TO = $3A04
 
-;; The number of the Toolbox's call <LineTo>.
+;; The number of the Toolbox's call <Apple2gsToolbox:LineTo>.
 TOOL_LINE_TO = $3C04
 
-;; The number of the Toolbox's call <OffsetRect>.
+;; The number of the Toolbox's call <Apple2gsToolbox:OffsetRect>.
 TOOL_OFFSET_RECT = $4B04
 
-;; The number of the Toolbox's call <InsetRect>.
+;; The number of the Toolbox's call <Apple2gsToolbox:InsetRect>.
 TOOL_INSET_RECT = $4C04
 
-;; The number of the Toolbox's call <SectRect>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SectRect>.
 TOOL_SECT_RECT = $4D04
 
-;; The number of the Toolbox's call <PtInRect>.
+;; The number of the Toolbox's call <Apple2gsToolbox:PtInRect>.
 TOOL_PT_IN_RECT = $4F04
 
-;; The number of the Toolbox's call <FrameRect>.
+;; The number of the Toolbox's call <Apple2gsToolbox:FrameRect>.
 TOOL_FRAME_RECT = $5304
 
-;; The number of the Toolbox's call <InvertRect>.
+;; The number of the Toolbox's call <Apple2gsToolbox:InvertRect>.
 TOOL_INVERT_RECT = $5604
 
-;; The number of the Toolbox's call <FillRect>.
+;; The number of the Toolbox's call <Apple2gsToolbox:FillRect>.
 TOOL_FILL_RECT = $5704
 
-;; The number of the Toolbox's call <NewRgn>.
+;; The number of the Toolbox's call <Apple2gsToolbox:NewRgn>.
 TOOL_NEW_RGN = $6704
 
-;; The number of the Toolbox's call <DisposeRgn>.
+;; The number of the Toolbox's call <Apple2gsToolbox:DisposeRgn>.
 TOOL_DISPOSE_RGN = $6804
 
-;; The number of the Toolbox's call <RectRgn>.
+;; The number of the Toolbox's call <Apple2gsToolbox:RectRgn>.
 TOOL_RECT_RGN = $6C04
 
-;; The number of the Toolbox's call <ScrollRect>.
+;; The number of the Toolbox's call <Apple2gsToolbox:ScrollRect>.
 TOOL_SCROLL_RECT = $7E04
 
-;; The number of the Toolbox's call <LocalToGlobal>.
+;; The number of the Toolbox's call <Apple2gsToolbox:LocalToGlobal>.
 TOOL_LOCAL_TO_GLOBAL = $8404
 
-;; The number of the Toolbox's call <GlobalToLocal>.
+;; The number of the Toolbox's call <Apple2gsToolbox:GlobalToLocal>.
 TOOL_GLOBAL_TO_LOCAL = $8504
 
-;; The number of the Toolbox's call <HideCursor>.
+;; The number of the Toolbox's call <Apple2gsToolbox:HideCursor>.
 TOOL_HIDE_CURSOR = $9004
 
 ;; The number of the Toolbox's call <Apple2gsToolbox:ShowCursor>.
 TOOL_SHOW_CURSOR = $9104
 
-;; The number of the Toolbox's call <GetFontInfo>.
+;; The number of the Toolbox's call <Apple2gsToolbox:GetFontInfo>.
 TOOL_GET_FONT_INFO = $9604
 
-;; The number of the Toolbox's call <SetTextFace>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetTextFace>.
 TOOL_SET_TEXT_FACE = $9A04
 
-;; The number of the Toolbox's call <GetTextFace>.
+;; The number of the Toolbox's call <Apple2gsToolbox:GetTextFace>.
 TOOL_GET_TEXT_FACE = $9B04
 
 ;; The number of the Toolbox's call <Apple2gsToolbox:SetTextMode>.
 TOOL_SET_TEXT_MODE = $9C04
 
-;; The number of the Toolbox's call <GetTextMode>.
+;; The number of the Toolbox's call <Apple2gsToolbox:GetTextMode>.
 TOOL_GET_TEXT_MODE = $9D04
 
-;; The number of the Toolbox's call <SetForeColor>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetForeColor>.
 TOOL_SET_FORE_COLOR = $A004
 
-;; The number of the Toolbox's call <GetForeColor>.
+;; The number of the Toolbox's call <Apple2gsToolbox:GetForeColor>.
 TOOL_GET_FORE_COLOR = $A104
 
-;; The number of the Toolbox's call <DrawString>.
+;; The number of the Toolbox's call <Apple2gsToolbox:DrawString>.
 TOOL_DRAW_STRING = $A504
 
-;; The number of the Toolbox's call <CharWidth>.
+;; The number of the Toolbox's call <Apple2gsToolbox:CharWidth>.
 TOOL_CHAR_WIDTH = $A804
 
-;; The number of the Toolbox's call <StringWidth>.
+;; The number of the Toolbox's call <Apple2gsToolbox:StringWidth>.
 TOOL_STRING_WIDTH = $A904
 
-;; The number of the Toolbox's call <SetClipHandle>.
+;; The number of the Toolbox's call <Apple2gsToolbox:SetClipHandle>.
 TOOL_SET_CLIP_HANDLE = $C604
 
-;; The number of the Toolbox's call <GetClipHandle>.
+;; The number of the Toolbox's call <Apple2gsToolbox:GetClipHandle>.
 TOOL_GET_CLIP_HANDLE = $C704
 
-;; The number of the Toolbox's call <GetVisHandle>.
+;; The number of the Toolbox's call <Apple2gsToolbox:GetVisHandle>.
 TOOL_GET_VIS_HANDLE = $C904
 
-;; The number of the Toolbox's call <PPToPort>.
+;; The number of the Toolbox's call <Apple2gsToolbox:PPToPort>.
 TOOL_PP_TO_PORT = $D604
 
 ;; The number of the Toolbox's call <GetNextEvent>.

@@ -2,6 +2,14 @@
 ;; Regions: their calls, their drawing, and their masks ($424A-$523A). A region has its size, its rectangle, and the
 ;; lines where it changes, each with the columns where it changes from the line above.
 
+.if ROM_VERSION = 3
+;; The addresses of the screen's lines in its bank, for <GetAddress> and the cursor.
+ScreenLines:
+    .repeat SCREEN_LINES, line
+    .word (Screen & $FFFF) + line * 160
+    .endrepeat
+.endif
+
 ;; FrameRgn: draws the frame of a region with the pen, inside of the region.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc FrameRgn
@@ -109,6 +117,31 @@
 
     ;; Fills the region.
     NotFrame:
+.if ROM_VERSION = 3
+    ; A region that is a rectangle is filled as one.
+    jsr LockRegionC
+    lda [RegionCData]
+    cmp #REGION_RECTANGLE_SIZE
+    bne HasLines
+    ldy #REGION_TOP
+    lda [RegionCData],y
+    sta ShapeTop
+    ldy #REGION_LEFT
+    lda [RegionCData],y
+    sta ShapeLeft
+    ldy #REGION_BOTTOM
+    lda [RegionCData],y
+    sta ShapeBottom
+    ldy #REGION_RIGHT
+    lda [RegionCData],y
+    sta ShapeRight
+    jsr UnlockRegionC
+    lda #SHAPE_RECTANGLE
+    sta Shape
+
+    ;; It is locked again when it is drawn.
+    HasLines:
+.endif
     jmp DrawShape
 .endproc
 
@@ -117,7 +150,11 @@
 .proc FillOneRegion
     lda #SHAPE_REGION
     sta Shape
+.if ROM_VERSION = 3
+    bra StdRgn::NotFrame
+.else
     jmp DrawShape
+.endif
 .endproc
 
 ;; Draws the frame of a region: a rectangle's like <FrameRectangle>, and else the region without its inner part,
@@ -516,6 +553,28 @@
 
     ;; Copies it.
     HaveSize:
+.if ROM_VERSION = 3
+    lda [RegionAData]
+    cmp #REGION_RECTANGLE_SIZE
+    bne CopyBlock
+    sta [RegionBData]
+    ldy #REGION_TOP
+    lda [RegionAData],y
+    sta [RegionBData],y
+    ldy #REGION_LEFT
+    lda [RegionAData],y
+    sta [RegionBData],y
+    ldy #REGION_BOTTOM
+    lda [RegionAData],y
+    sta [RegionBData],y
+    ldy #REGION_RIGHT
+    lda [RegionAData],y
+    sta [RegionBData],y
+    bra Copied
+
+    ;; It has lines.
+    CopyBlock:
+.endif
     pei (RegionAData + 2)
     pei (RegionAData)
     pei (RegionBData + 2)
@@ -523,8 +582,16 @@
     pea 0
     lda [RegionAData]
     pha
+.if ROM_VERSION = 3
+    pea MOVE_BLOCK_UP
+    jsl MoveInfoVector
+
+    ;; Has the copy.
+    Copied:
+.else
     ldx #TOOL_BLOCK_MOVE
     jsl ToolDispatcher
+.endif
     jsr UnlockRegionA
     jsr UnlockRegionB
     jmp ReturnBusy8::PullPage
@@ -665,47 +732,107 @@
 
 ;; Locks the first region, and gets its address.
 .proc LockRegionA
+.if ROM_VERSION = 3
+    ldy #HandleAttributes
+    lda [RegionA],y
+    ora #ATTRIBUTE_LOCKED
+    sta [RegionA],y
+    lda [RegionA]
+    sta RegionAData
+    ldy #2
+    lda [RegionA],y
+    sta RegionAData + 2
+.else
     ldx #RegionA
     jsr LockRegion
     sta RegionAData
     stx RegionAData + 2
+.endif
     rts
 .endproc
 
 ;; Unlocks the first region.
 .proc UnlockRegionA
+.if ROM_VERSION = 3
+    ldy #HandleAttributes
+    lda [RegionA],y
+    and #$FFFF - ATTRIBUTE_LOCKED
+    sta [RegionA],y
+    rts
+.else
     ldx #80
     jmp UnlockRegion
+.endif
 .endproc
 
 ;; Locks the second region, and gets its address.
 .proc LockRegionB
+.if ROM_VERSION = 3
+    ldy #HandleAttributes
+    lda [RegionB],y
+    ora #ATTRIBUTE_LOCKED
+    sta [RegionB],y
+    lda [RegionB]
+    sta RegionBData
+    ldy #2
+    lda [RegionB],y
+    sta RegionBData + 2
+.else
     ldx #RegionB
     jsr LockRegion
     sta RegionBData
     stx RegionBData + 2
+.endif
     rts
 .endproc
 
 ;; Unlocks the second region.
 .proc UnlockRegionB
+.if ROM_VERSION = 3
+    ldy #HandleAttributes
+    lda [RegionB],y
+    and #$FFFF - ATTRIBUTE_LOCKED
+    sta [RegionB],y
+    rts
+.else
     ldx #96
     jmp UnlockRegion
+.endif
 .endproc
 
 ;; Locks the third region, and gets its address.
 .proc LockRegionC
+.if ROM_VERSION = 3
+    ldy #HandleAttributes
+    lda [RegionC],y
+    ora #ATTRIBUTE_LOCKED
+    sta [RegionC],y
+    lda [RegionC]
+    sta RegionCData
+    ldy #2
+    lda [RegionC],y
+    sta RegionCData + 2
+.else
     ldx #RegionC
     jsr LockRegion
     sta RegionCData
     stx RegionCData + 2
+.endif
     rts
 .endproc
 
 ;; Unlocks the third region.
 .proc UnlockRegionC
+.if ROM_VERSION = 3
+    ldy #HandleAttributes
+    lda [RegionC],y
+    and #$FFFF - ATTRIBUTE_LOCKED
+    sta [RegionC],y
+    rts
+.else
     ldx #112
     jmp UnlockRegion
+.endif
 .endproc
 
 ;; Gives the first region another size, and locks it again.
@@ -851,8 +978,39 @@
 
 ;; Locks the port's regions and the memory of the masks, through <LockPortRegionsVector>.
 .proc LockPortRegions
+.if ROM_VERSION = 3
+    ldy #PORT_CLIP_REGION
+    lda [Port],y
+    sta RegionA
+    ldy #PORT_CLIP_REGION + 2
+    lda [Port],y
+    sta RegionA + 2
+    ldy #PORT_VISIBLE_REGION
+    lda [Port],y
+    sta RegionB
+    ldy #PORT_VISIBLE_REGION + 2
+    lda [Port],y
+    sta RegionB + 2
+    ldy #HandleAttributes
+    lda [RegionB],y
+    ora #ATTRIBUTE_LOCKED
+    sta [RegionB],y
+    lda [RegionA],y
+    ora #ATTRIBUTE_LOCKED
+    sta [RegionA],y
+    lda [RegionB]
+    sta RegionBData
+    ldy #2
+    lda [RegionB],y
+    sta RegionBData + 2
+    lda [RegionA]
+    sta RegionAData
+    lda [RegionA],y
+    sta RegionAData + 2
+.else
     jsr LockClipRegion
     jsr LockVisibleRegion
+.endif
     jsl PlaceScansVector
     rtl
 .endproc
@@ -861,8 +1019,8 @@
 .proc UnlockAllRegions
     jsr UnlockRegionC
 
-    ;; Unlocks the port's two regions and the memory, through <UnlockPortRegionsVector> and
-    ;; <UnlockClippingRegionsVector>.
+    ;; Unlocks the port's two regions and the memory, through <UnlockPortRegionsVector> and in
+    ;; ROM 01 <UnlockClippingRegionsVector>.
     PortRegions:
     jsr UnlockRegionB
 
@@ -873,6 +1031,23 @@
     rtl
 .endproc
 
+.if ROM_VERSION = 3
+;; Unlocks the port's two regions and the memory of the masks, through <UnlockClippingRegionsVector>.
+.proc UnlockClippingRegions
+    ldy #HandleAttributes
+    lda [RegionA],y
+    and #$FFFF - ATTRIBUTE_LOCKED
+    sta [RegionA],y
+    lda [RegionB],y
+    and #$FFFF - ATTRIBUTE_LOCKED
+    sta [RegionB],y
+    lda [MaskHandle],y
+    and #$FFFF - ATTRIBUTE_LOCKED
+    sta [MaskHandle],y
+    rtl
+.endproc
+.endif
+
 ;; Has the port's clipping region as the first region, and locks it.
 .proc LockClipRegion
     ldy #PORT_CLIP_REGION
@@ -882,8 +1057,12 @@
     iny
     lda [Port],y
     sta RegionA + 2
+.if ROM_VERSION = 3
+    brl LockRegionA
+.else
     jsr LockRegionA
     rts
+.endif
 .endproc
 
 ;; Has the port's visible region as the second region, and locks it.
@@ -895,8 +1074,12 @@
     iny
     lda [Port],y
     sta RegionB + 2
+.if ROM_VERSION = 3
+    brl LockRegionB
+.else
     jsr LockRegionB
     rts
+.endif
 .endproc
 
 ;; Locks the memory of the masks, and finds the places in it: the mask of the pixels, the masks of the three regions,
@@ -910,6 +1093,67 @@
     clc
     adc MaximumWidth
     sta MaskA
+.if ROM_VERSION = 3
+    bcc HaveMaskA
+    inx
+
+    ;; Has the first region's mask.
+    HaveMaskA:
+    stx MaskA + 2
+
+    ; A region's mask has a bit for a pixel, which is half of a line's bytes for 640 pixels.
+    tay
+    lda MaximumWidth
+    lsr a
+    pha
+    tya
+    clc
+    adc 1,s
+    sta MaskB
+    bcc HaveMaskB
+    inx
+
+    ;; The second one's.
+    HaveMaskB:
+    stx MaskB + 2
+    clc
+    adc 1,s
+    sta MaskC
+    bcc HaveMaskC
+    inx
+
+    ;; The third one's.
+    HaveMaskC:
+    stx MaskC + 2
+    clc
+    adc 1,s
+    sta ScanA
+    bcc HaveScanA
+    inx
+
+    ;; The first region's scan.
+    HaveScanA:
+    stx ScanA + 2
+    clc
+    adc #SCAN_SIZE
+    sta ScanB
+    bcc HaveScanB
+    inx
+
+    ;; The second one's.
+    HaveScanB:
+    stx ScanB + 2
+    clc
+    adc #SCAN_SIZE
+    sta ScanC
+    bcc HaveScanC
+    inx
+
+    ;; The third one's.
+    HaveScanC:
+    stx ScanC + 2
+    pla
+.else
     lda PixelMask + 2
     adc #0
     sta MaskA + 2
@@ -953,6 +1197,7 @@
     lda ScanB + 2
     adc #0
     sta ScanC + 2
+.endif
     rtl
 .endproc
 
@@ -1015,6 +1260,60 @@
     jsl StartRegionScanVector
     rtl
 .endproc
+
+.if ROM_VERSION = 3
+;; Starts the scans of the three regions for a copy from the last line up.
+;; In: DrawLeft, DrawRight = the part of the lines
+.proc StartThreeScansUp
+    stz RegionsClip
+    lda DrawLeft
+    sta ScanLeft
+    lda DrawRight
+    sta ScanRight
+    lda BoundsLeft
+    sta ScanBoundsLeft
+    lda RegionAData
+    sta ScanRegion
+    lda RegionAData + 2
+    sta ScanRegion + 2
+    lda MaskA
+    sta ScanMask
+    lda MaskA + 2
+    sta ScanMask + 2
+    lda ScanA
+    sta Scan
+    lda ScanA + 2
+    sta Scan + 2
+    jsl FIRMWARE_BANK + StartRegionScanUp
+    lda RegionBData
+    sta ScanRegion
+    lda RegionBData + 2
+    sta ScanRegion + 2
+    lda MaskB
+    sta ScanMask
+    lda MaskB + 2
+    sta ScanMask + 2
+    lda ScanB
+    sta Scan
+    lda ScanB + 2
+    sta Scan + 2
+    jsl FIRMWARE_BANK + StartRegionScanUp
+    lda RegionCData
+    sta ScanRegion
+    lda RegionCData + 2
+    sta ScanRegion + 2
+    lda MaskC
+    sta ScanMask
+    lda MaskC + 2
+    sta ScanMask + 2
+    lda ScanC
+    sta Scan
+    lda ScanC + 2
+    sta Scan + 2
+    jsl FIRMWARE_BANK + StartRegionScanUp
+    rtl
+.endproc
+.endif
 
 ;; Goes to the line in <LineNumber> in the three regions, and makes the mask of the pixels when one of them has
 ;; changed, through <NextThreeScansVector>.
@@ -1211,34 +1510,58 @@
     inc RegionsClip
     lda #0
     sta [Scan]
+.if ROM_VERSION = 3
+    ldy #SCAN_DIRECTION
+    sta [Scan],y
+.endif
     lda ScanRegion
     ldy #SCAN_REGION
     sta [Scan],y
     lda ScanRegion + 2
+.if ROM_VERSION = 3
+    ldy #SCAN_REGION + 2
+.else
     iny
     iny
+.endif
     sta [Scan],y
     jsr SetScanPlace
     jsr SetScanMask
     lda #LOWEST_COORDINATE
+.if ROM_VERSION = 3
+    ldy #SCAN_LINE
+.else
     iny
     iny
+.endif
     sta [Scan],y
     ldy #REGION_TOP
     lda [ScanRegion],y
     ldy #SCAN_NEXT_LINE
     sta [Scan],y
     lda ScanLeft
+.if ROM_VERSION = 3
+    ldy #SCAN_LEFT
+.else
     iny
     iny
+.endif
     sta [Scan],y
     lda ScanRight
+.if ROM_VERSION = 3
+    ldy #SCAN_RIGHT
+.else
     iny
     iny
+.endif
     sta [Scan],y
     lda ScanBoundsLeft
+.if ROM_VERSION = 3
+    ldy #SCAN_BOUNDS_LEFT
+.else
     iny
     iny
+.endif
     sta [Scan],y
     rtl
 
@@ -1250,16 +1573,28 @@
     ldy #SCAN_REGION
     sta [Scan],y
     lda ScanFirstBits
+.if ROM_VERSION = 3
+    ldy #SCAN_FIRST_BITS
+.else
     iny
     iny
+.endif
     sta [Scan],y
     lda ScanLast
+.if ROM_VERSION = 3
+    ldy #SCAN_PLACE
+.else
     iny
     iny
+.endif
     sta [Scan],y
     lda ScanLastBits
+.if ROM_VERSION = 3
+    ldy #SCAN_LAST_BITS
+.else
     iny
     iny
+.endif
     sta [Scan],y
     jsr SetScanMask
     ldy #REGION_TOP
@@ -1279,15 +1614,92 @@
     ldy #SCAN_MASK
     sta [Scan],y
     lda ScanMask + 2
+.if ROM_VERSION = 3
+    ldy #SCAN_MASK + 2
+.else
     iny
     iny
+.endif
     sta [Scan],y
     lda MaximumWidth
+.if ROM_VERSION = 3
+    ldy #SCAN_MASK + 4
+.else
     iny
     iny
+.endif
     sta [Scan],y
     rts
 .endproc
+
+.if ROM_VERSION = 3
+;; Starts the scan of a region for a copy from the last line up: clears its mask, and finds its last line.
+;; In: ScanRegion = the region's address, Scan = the scan's, ScanMask = the mask's
+.proc StartRegionScanUp
+    lda [ScanRegion]
+    cmp #REGION_RECTANGLE_SIZE
+    bne HasLines
+    jmp StartRegionScan
+
+    ;; The region has lines.
+    HasLines:
+    ldx ScanLeft
+    lda ScanRight
+    jsr FindSpan
+    jsr ClearScanMask
+    inc RegionsClip
+    lda #0
+    sta [Scan]
+    lda #$FFFF
+    ldy #SCAN_DIRECTION
+    sta [Scan],y
+    lda ScanRegion
+    ldy #SCAN_REGION
+    sta [Scan],y
+    lda ScanRegion + 2
+    ldy #SCAN_REGION + 2
+    sta [Scan],y
+    lda ScanRegion
+    clc
+    adc [ScanRegion]
+    ldy #SCAN_PLACE
+    sta [Scan],y
+    lda ScanRegion + 2
+    adc #0
+    ldy #SCAN_PLACE + 2
+    sta [Scan],y
+    lda ScanMask
+    ldy #SCAN_MASK
+    sta [Scan],y
+    lda ScanMask + 2
+    ldy #SCAN_MASK + 2
+    sta [Scan],y
+    lda MaximumWidth
+    ldy #SCAN_MASK + 4
+    sta [Scan],y
+    lda #REGION_END
+    ldy #SCAN_LINE
+    sta [Scan],y
+
+    ; The place of the last end mark.
+    ldy #SCAN_UP_PLACE
+    lda [ScanRegion]
+    dec a
+    dec a
+    sta [Scan],y
+    jsr FindLineAbove
+    lda ScanLeft
+    ldy #SCAN_LEFT
+    sta [Scan],y
+    lda ScanRight
+    ldy #SCAN_RIGHT
+    sta [Scan],y
+    lda ScanBoundsLeft
+    ldy #SCAN_BOUNDS_LEFT
+    sta [Scan],y
+    rtl
+.endproc
+.endif
 
 ;; Has the scan start with the region's first line.
 .proc SetScanPlace
@@ -1298,8 +1710,12 @@
     sta [Scan],y
     lda ScanRegion + 2
     adc #0
+.if ROM_VERSION = 3
+    ldy #SCAN_PLACE + 2
+.else
     iny
     iny
+.endif
     sta [Scan],y
     rts
 .endproc
@@ -1332,8 +1748,12 @@
 ;;   those of the last
 .proc FindSpan
     txy
+.if ROM_VERSION = 3
+    clc
+.else
     dec a
     sec
+.endif
     sbc ScanBoundsLeft
     tax
     lsr a
@@ -1390,6 +1810,15 @@ SpanLastBits:
 
     ;; The region has lines.
     HasLines:
+.if ROM_VERSION = 3
+    ldy #SCAN_DIRECTION
+    lda [Scan],y
+    beq GoesDown
+    jmp NextRegionLineUp
+
+    ;; The lines come from the top down.
+    GoesDown:
+.endif
     lda LineNumber
     ldy #SCAN_LINE
     cmp [Scan],y
@@ -1406,14 +1835,22 @@ SpanLastBits:
     clc
     adc #REGION_LINES
     tax
+.if ROM_VERSION = 3
+    ldy #SCAN_REGION + 2
+.else
     iny
     iny
+.endif
     lda [Scan],y
     adc #0
     ldy #SCAN_PLACE + 2
     sta [Scan],y
+.if ROM_VERSION = 3
+    ldy #SCAN_PLACE
+.else
     dey
     dey
+.endif
     txa
     sta [Scan],y
     jsr ReadScan
@@ -1423,8 +1860,12 @@ SpanLastBits:
     ldy #SCAN_MASK
     lda [Scan],y
     sta ScanMask
+.if ROM_VERSION = 3
+    ldy #SCAN_MASK + 2
+.else
     iny
     iny
+.endif
     lda [Scan],y
     sta ScanMask + 2
     jsr ClearScanMask
@@ -1542,8 +1983,12 @@ SpanLastBits:
     ldy #SCAN_PLACE
     lda ScanPlace
     sta [Scan],y
+.if ROM_VERSION = 3
+    ldy #SCAN_PLACE + 2
+.else
     iny
     iny
+.endif
     lda ScanPlace + 2
     sta [Scan],y
     bra Changed
@@ -1587,6 +2032,132 @@ SpanLastBits:
     rtl
 .endproc
 
+.if ROM_VERSION = 3
+;; Goes to the line in <LineNumber> in a region with lines, for a copy from the last line up, and changes the mask for
+;; the lines on the way. <NextRegionLine> comes here.
+;; In: Scan = the scan's address, ScanRegion = the region's
+;; Out: zero = set when the mask stays as it was
+.proc NextRegionLineUp
+    lda LineNumber
+    inc a
+    ldy #SCAN_LINE
+    cmp [Scan],y
+    bpl ClearMask
+    beq ClearMask
+    ldy #SCAN_NEXT_LINE
+    cmp [Scan],y
+    beq GoOn
+    bmi GoOn
+    jmp NextRegionLine::Same
+
+    ;; The line is below the one of the mask. The place in the region stays, but a copy never goes back.
+    ClearMask:
+    ldy #SCAN_LEFT
+    lda [Scan],y
+    sta ScanLeft
+    ldy #SCAN_RIGHT
+    lda [Scan],y
+    sta ScanRight
+    ldy #SCAN_BOUNDS_LEFT
+    lda [Scan],y
+    sta ScanBoundsLeft
+    ldx ScanLeft
+    lda ScanRight
+    jsr FindSpan
+    ldy #SCAN_MASK
+    lda [Scan],y
+    sta ScanMask
+    ldy #SCAN_MASK + 2
+    lda [Scan],y
+    sta ScanMask + 2
+    jsr ClearScanMask
+    bra NextLine
+
+    ;; Goes on from the mask.
+    GoOn:
+    ldy #SCAN_LEFT
+    lda [Scan],y
+    sta ScanLeft
+    ldy #SCAN_RIGHT
+    lda [Scan],y
+    sta ScanRight
+    ldy #SCAN_BOUNDS_LEFT
+    lda [Scan],y
+    sta ScanBoundsLeft
+
+    ;; Has the next line of the region.
+    NextLine:
+    ldy #SCAN_UP_PLACE
+    lda [Scan],y
+    pha
+    tay
+    lda [ScanRegion],y
+    ldy #SCAN_LINE
+    sta [Scan],y
+    ply
+    iny
+    iny
+
+    ;; Turns the bits of a span over, when a piece of it is in the part of the line.
+    NextSpan:
+    lda [ScanRegion],y
+    cmp #REGION_END
+    beq LineDone
+    tax
+    iny
+    iny
+    lda [ScanRegion],y
+    iny
+    iny
+    cmp ScanLeft
+    bmi NextSpan
+    beq NextSpan
+    cpx ScanRight
+    bpl NextSpan
+    cpx ScanLeft
+    bpl HaveLeft
+    ldx ScanLeft
+
+    ;; Its left edge, or the part's.
+    HaveLeft:
+    cmp ScanRight
+    bmi HaveSpan
+    lda ScanRight
+
+    ;; Its right edge, or the part's.
+    HaveSpan:
+    phy
+    jsr FindSpan
+    jsr InvertSpan
+    ply
+    bra NextSpan
+
+    ;; Has all spans of the line. Is the line above it the one that the caller wants?
+    LineDone:
+    ldy #SCAN_UP_PLACE
+    lda [Scan],y
+    tay
+    lda [ScanRegion],y
+    ldy #SCAN_LINE
+    sta [Scan],y
+    jsr FindLineAbove
+    ldy #SCAN_UP_PLACE
+    lda [Scan],y
+    tay
+    lda [ScanRegion],y
+    ldy #SCAN_NEXT_LINE
+    sta [Scan],y
+    dec a
+    cmp LineNumber
+    bmi HasLine
+    jmp NextLine
+
+    ;; Has it.
+    HasLine:
+    jmp NextRegionLine::KeepPlace
+.endproc
+.endif
+
 ;; Gets the part of the line and the place in the region from the scan.
 .proc ReadScan
     ldy #SCAN_LEFT
@@ -1601,8 +2172,12 @@ SpanLastBits:
     ldy #SCAN_PLACE
     lda [Scan],y
     sta ScanPlace
+.if ROM_VERSION = 3
+    ldy #SCAN_PLACE + 2
+.else
     iny
     iny
+.endif
     lda [Scan],y
     sta ScanPlace + 2
     rts
@@ -1613,16 +2188,28 @@ SpanLastBits:
     ldy #SCAN_REGION
     lda [Scan],y
     sta ScanFirst
+.if ROM_VERSION = 3
+    ldy #SCAN_FIRST_BITS
+.else
     iny
     iny
+.endif
     lda [Scan],y
     sta ScanFirstBits
+.if ROM_VERSION = 3
+    ldy #SCAN_PLACE
+.else
     iny
     iny
+.endif
     lda [Scan],y
     sta ScanLast
+.if ROM_VERSION = 3
+    ldy #SCAN_LAST_BITS
+.else
     iny
     iny
+.endif
     lda [Scan],y
     sta ScanLastBits
 .endproc
@@ -1646,6 +2233,41 @@ SpanLastBits:
     plb
     rts
 .endproc
+
+.if ROM_VERSION = 3
+;; Finds the region's line above the one that a scan from the last line up has.
+;; In: Scan = the scan's address, ScanRegion = the region's
+.proc FindLineAbove
+    ldy #SCAN_UP_PLACE
+    lda [Scan],y
+    tay
+    dey
+    dey
+
+    ;; Goes back to the end mark of the line above it, or to the region's start.
+    NextWord:
+    cpy #REGION_LINES
+    bmi HaveLine
+    dey
+    dey
+    lda [ScanRegion],y
+    cmp #REGION_END
+    bne NextWord
+
+    ;; The line's number follows.
+    HaveLine:
+    iny
+    iny
+    lda [ScanRegion],y
+    tyx
+    ldy #SCAN_NEXT_LINE
+    sta [Scan],y
+    txa
+    ldy #SCAN_UP_PLACE
+    sta [Scan],y
+    rts
+.endproc
+.endif
 
 ;; Turns the bits of a span over, with the mask's bank as the data bank.
 .proc InvertWords

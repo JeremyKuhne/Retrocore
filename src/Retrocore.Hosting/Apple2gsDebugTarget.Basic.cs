@@ -39,10 +39,11 @@ internal sealed partial class Apple2gsDebugTarget
     ///   The SDK has the source of the ROM's Monitor and 80-column firmware, one build of each for each of ROMs 00, 01
     ///   and 03, of its AppleSoft, which is the same in all three, and, for ROMs 01 and 03, of the rest of bank
     ///   <c>$FF</c>, of which ROM 03 has the Memory Manager with the RAM disk, the sound tools and the Apple Desktop Bus
-    ///   tools in bank <c>$FC</c>, and AppleTalk in bank <c>$FD</c>. It has the source of the rest of the Toolbox, bank
-    ///   <c>$FE</c>, for ROM 01, and of the tool sets that ROM 03 added, in banks <c>$FC</c> and <c>$FD</c>. The
-    ///   Monitor's, the 80-column firmware's and the slots' code runs in bank <c>$00</c> for programs and in bank
-    ///   <c>$FF</c> for the rest of the firmware, so each is a module in both; its symbols name bank <c>$00</c>'s first.
+    ///   tools in bank <c>$FC</c>, and AppleTalk in bank <c>$FD</c>. It also has the source of the rest of the Toolbox,
+    ///   bank <c>$FE</c>, for both, and of what ROM 03 has of it in banks <c>$FC</c> and <c>$FD</c>, so that all of ROMs
+    ///   01 and 03 has a source. The Monitor's, the 80-column firmware's and the slots' code runs in bank <c>$00</c> for
+    ///   programs and in bank <c>$FF</c> for the rest of the firmware, so each is a module in both; its symbols name bank
+    ///   <c>$00</c>'s first.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -67,10 +68,6 @@ internal sealed partial class Apple2gsDebugTarget
             AddInFirmwareBank(SdkModules.Apple2gsSoundPath(directory), SdkModules.AssembleApple2gsSound, toolBank);
             AddInFirmwareBank(SdkModules.Apple2gsAdbPath(directory), SdkModules.AssembleApple2gsAdb, toolBank);
             AddInFirmwareBank(SdkModules.Apple2gsFunctionsPath(directory), SdkModules.AssembleApple2gsFunctions);
-        }
-
-        if (_version == Apple2gsRomVersion.Rom01)
-        {
             AddInFirmwareBank(SdkModules.Apple2gsToolboxPath(directory), SdkModules.AssembleApple2gsToolbox, ToolboxBank);
         }
 

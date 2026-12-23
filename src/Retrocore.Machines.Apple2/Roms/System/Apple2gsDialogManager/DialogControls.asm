@@ -656,7 +656,7 @@ LongTextMessages:
     ;; The handle of the line that had the caret.
     FormerHandle = $1A
 
-    ;; What <GetFontInfo> stores: the lines above and below the base line, the width and the leading.
+    ;; What <Apple2gsToolbox:GetFontInfo> stores: the lines above and below the base line, the width and the leading.
     FontInfo = $1E
 
     ;; The height of a line of text.

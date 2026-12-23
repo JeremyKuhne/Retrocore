@@ -109,12 +109,13 @@ retrocore --cpm delete cpm.dsk HELLO.COM
 ```
 
 It takes a SoftCard's disk, the Apple II's or the [Apple III's](Apple3.md#the-softcard-), as a DOS-order image (`.dsk`
-or `.do`); and a Kaypro II's or 4's (`.img`), an Altair's 8-inch disk with CP/M 2.2b's format, and a TRS-80 Model 4's with
-Montezuma Micro's (changed in a JV3 or DMK image, and read from the others). A file of a user other than 0 is
-`3:NAME.TYP`. CP/M keeps whole 128-byte records, so a file comes out up to 127 bytes longer than it went in; `--text`
-stops at the text's end (`$1A`) and converts its line endings, each way, and refuses to add text with a character that
-is not one byte (Latin-1). A read-only file, which the list marks with `*`, is neither replaced nor deleted, as in
-CP/M. The command changes the file on disk, not an image a running machine has inserted.
+or `.do`); and a Kaypro II's or 4's (`.img`), an Altair's 8-inch disk with CP/M 2.2b's format, a standard 8-inch disk's
+sectors, such as the IMSAI's (`.dsk`), and a TRS-80 Model 4's with Montezuma Micro's (changed in a JV3 or DMK image, and
+read from the others). A file of a user other than 0 is `3:NAME.TYP`. CP/M keeps whole 128-byte records, so a file comes
+out up to 127 bytes longer than it went in; `--text` stops at the text's end (`$1A`) and converts its line endings, each
+way, and refuses to add text with a character that is not one byte (Latin-1). A read-only file, which the list marks
+with `*`, is neither replaced nor deleted, as in CP/M. The command changes the file on disk, not an image a
+running machine has inserted.
 
 **The mouse card** goes in any free slot (`mouse`, or Add Card), one per machine. Its 256-byte firmware (`Mouse.rom.asm`)
 is the SDK's own, not Apple's: it has the AppleMouse II's identification bytes ($38 at $Cn05, $18 at $Cn07, $01 and

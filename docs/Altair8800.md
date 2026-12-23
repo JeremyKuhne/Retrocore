@@ -278,7 +278,8 @@ The launch options are `ramKilobytes` (1-64), `switches` (0-65535), `baudRate` (
 the 88-SIO), `console` (`2sio` or `sio`), `upperCase` (caps lock), `cassetteInterface` (the 88-ACR), `cassette` (a
 `.tap` tape that plays from the start), `fastCassette` (run as fast as possible while a tape plays or records,
 on by default), `disks` (up to four `.dsk` images, for drives 0-3), `diskController` (the 88-DCDD, on with disks),
-`proms` (`dbl` and `mbl`), and `roms` and `romDirectory` (where the PROMs come from).
+`command` (typed at CP/M's first prompt, such as a program's name), `proms` (`dbl` and `mbl`), and `roms` and
+`romDirectory` (where the PROMs come from).
 
 A `source` or `program` loads at `$0100` by default and starts there. With neither, the machine starts at DBL's
 `$FF00` when DBL is fitted, and otherwise at `$0000` in empty RAM, which executes `NOP`s. MBL's source, and DBL's

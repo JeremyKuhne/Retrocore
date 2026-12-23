@@ -141,22 +141,6 @@ KEY_UP_EVENTS = $10
 
 ; Drawing.
 
-;; QuickDraw's globals that the startup uses, as offsets from its variable for the current port, the last of them.
-.enum QuickDrawGlobals
-    ;; The gray pattern.
-    ;; Also: gray (INSIDEMAC3)
-    GRAY = -$18
-    ;; The arrow, a cursor.
-    ;; Also: arrow (INSIDEMAC3)
-    ARROW = -$6C
-    ;; The screen's rectangle.
-    SCREEN_BOUNDS = -$74
-.endenum
-
-;; Of a drawing port, its image's address, bytes to a line and rectangle.
-;; Also: portBits (INSIDEMAC3)
-PORT_BITS = 2
-
 ;; The line of the screen that the startup's icons start on.
 ICON_LINE = 145
 
@@ -958,7 +942,7 @@ HexDigits:
     Trap SetCursor
 
     ; Draws the desktop: black corners, then gray with round ones.
-    pea [QuickDrawGlobals::SCREEN_BOUNDS,a2]
+    pea [QuickDrawGlobals::SCREEN + BitMap::BOUNDS,a2]
     move.l [a7],-[a7]
     Trap PaintRect
     move.l #16 << 16 | 16,-[a7]
@@ -1364,7 +1348,7 @@ HeapSettings:
     clr.l -[a7]
     move.w [ScreenRow].w,-[a7]
     pea [STARTUP_FILE_BUFFER,a6]
-    lea [STARTUP_PORT + PORT_BITS,a6],a2
+    lea [STARTUP_PORT + DrawingPort::BITS,a6],a2
     move.l a7,-[a7]
     pea [a2]
     pea [14,a7]

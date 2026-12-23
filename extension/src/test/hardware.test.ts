@@ -207,6 +207,7 @@ test("the TI-99/4A restores a saved machine only with the same expansion box car
     assert.equal(restorable(plain, expanded), undefined, "adding the expansion starts afresh");
     const serial = { ...bare, rs232Card: true };
     assert.equal(restorable(plain, serial), undefined, "adding the RS232 card starts afresh");
+    assert.equal(restorable(plain, { ...bare, pcodeCard: true }), undefined, "adding the P-Code card starts afresh");
     assert.equal(restorable(plain, { ...bare, speech: true }), undefined, "adding the Speech Synthesizer starts afresh");
 });
 

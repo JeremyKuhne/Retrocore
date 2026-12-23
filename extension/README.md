@@ -141,8 +141,8 @@ targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROC
 from their sources. The debugger shows the console ROM's source and the GROMs', and steps through them by name. Start Machine starts it
 bare, with a source file or binary program, with a cartridge (a standard, paged or Mini Memory board's `.rpk` or a ROM
 image of up to 8 KB) or with a `.wav` tape
-in CS1, with or without the expansion box's 32K memory card, its disk controller and its RS232 card, and with or
-without the Speech Synthesizer on the console's I/O port, or with a disk in DSK1, which brings the disk controller. A
+in CS1, with or without the expansion box's 32K memory card, its disk controller, its RS232 card and its P-Code card,
+and with or without the Speech Synthesizer on the console's I/O port, or with a disk in DSK1, which brings the disk controller. A
 program the debugger loads goes into the 256-byte scratchpad, or with the 32K card (a launch's `memoryExpansion`) at
 `>A000`-`>FFFF`. A [project](#projects) with `tms9900` as its CPU targets it as `ti99-4a`, in the `bare` environment.
 Mini Memory's 4 KB at `>7000` is RAM the memory view can change. A launch's `disks` (TI sector dumps, `.dsk`, or DMK)
@@ -152,7 +152,9 @@ its `ti99_fdc` or `ti99_4a` folder, or else the SDK's build of it, whose source 
 its `ti99_rs232` or `ti99_4a` folder, or else the SDK's build of it, whose source it shows too: its serial ports RS232/1
 and RS232/2 send to the file Record names in Retro Devices and take typed text. A launch's `speech` plugs in the Speech
 Synthesizer, given MAME's `ti99_speech` speech ROMs (`cd2325a.u2a` and `cd2326a.u2b`) in `romDirectory` or its
-`ti99_speech` or `ti99_4a` folder.
+`ti99_speech` or `ti99_4a` folder. A launch's `pcodeCard` puts TI's P-Code card in the box, with the 32K card it needs,
+given MAME's `ti99_pcode` set in `romDirectory` or its `ti99_pcode` or `ti99_4a` folder: the console then starts the
+UCSD p-System at power-up in place of its title screen.
 A launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from `>6000`) and GROMs (from
 `G>6000`, 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the standard board, of the paged one,
 whose two banks of up to 8 KB a write to `>6000` or `>6002` selects, as Extended BASIC's, or of Mini Memory's, whose
@@ -1307,6 +1309,7 @@ conditional calls, `RST` and interrupts. The machine is configured by:
 - `fastCassette`: run as fast as possible while a tape plays or records (on by default);
 - `disks`: up to four SIMH `.dsk` 8-inch disk images, for drives 0 to 3 on the 88-DCDD;
 - `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `disks` are given);
+- `command`: a command typed at CP/M's first prompt, such as a program's name;
 - `proms`: the boot PROMs, `dbl` (MITS's disk boot loader at `$FF00`, fitted with the
   controller) and `mbl` (the multi-boot loader at `$FE00`);
 - `roms` and `romDirectory`: where the PROMs come from. MITS's dumps, `dbl.bin` and
@@ -1343,6 +1346,7 @@ and out and a disk CP/M has changed is saved back to its image.
 - `upperCase`: caps lock, so letters type as capitals, as IMSAI's BASICs need;
 - `disks`: up to four images for the FIF floppy system, `.dsk`, `.img`, IMD, DMK or Teledisk;
 - `diskController`: fits the FIF without a disk;
+- `command`: a command typed at the first CP/M prompt that stays a second with the disks idle, such as a program's name;
 - `floppyFirmware`: a 2 KB file to run as the FIF's firmware, in place of the SDK's build from source (`sdkRoms` names
   another folder of sources).
 

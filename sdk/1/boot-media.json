@@ -108,6 +108,17 @@
       ]
     },
     {
+      "id": "cpm22-imsai",
+      "title": "the IMSAI 8080's CP/M 2.2 disk (54K)",
+      "for": "an IMSAI cpm target's disk, which is that disk with the program added",
+      "source": "z80pack's imsaisim/disks/library, its cpm22.dsk, a raw 8-inch image, which the IMSAI's tests read from RETROCORE_IMSAI_DISKS",
+      "variable": "RETROCORE_IMSAI_DISKS",
+      "folder": "imsai-disks",
+      "files": [
+        { "name": "cpm22.dsk", "size": 256256, "sha1": "fe54825b10a0d52224e3dcba1870cabb8d3ede72" }
+      ]
+    },
+    {
       "id": "cpm22-softcard",
       "title": "the Microsoft Z-80 SoftCard's CP/M 2.20B disk (CPM2.2(56k).dsk, which shows 44K)",
       "for": "an Apple II cpm target's disk, which is that disk with the program added",

@@ -14,8 +14,8 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The TI-99/4A on its own ROMs: MAME's <c>ti99_4a</c>, <c>ti99_fdc</c>, <c>ti99_rs232</c> and
-///  <c>ti99_speech</c> sets, unzipped, each in its folder, and the cartridges in <c>cartridges</c>, in
+///  The TI-99/4A on its own ROMs: MAME's <c>ti99_4a</c>, <c>ti99_fdc</c>, <c>ti99_rs232</c>, <c>ti99_speech</c> and
+///  <c>ti99_pcode</c> sets, unzipped, each in its folder, and the cartridges in <c>cartridges</c>, in
 ///  <c>RETROCORE_TI99_ROMS</c> (the plans repository's <c>RetroCore/assets/ti99-roms/extract</c>), or else the SDK's
 ///  build of the console's and the cards' ROMs. A test that needs others, which are missing, is inconclusive.
 /// </summary>
@@ -139,6 +139,23 @@ public partial class Ti99RomTests
         Type(machine, "30 PRINT A$;B;C;D\r40 IF A$<>\"\" THEN 20\rRUN\r");
         machine.Run(6 * Second);
         Screen(machine).Should().Contain("TESTDISK 0  358  356").And.Contain("HELLO 5  2  0");
+    }
+
+    /// <summary>
+    ///  With the P-Code card the console starts the UCSD p-System in place of its title screen. TI's manual for the card
+    ///  gives it 30 to 60 seconds to start.
+    /// </summary>
+    [TestMethod]
+    public void ThePcodeCardStartsThePSystem()
+    {
+        RequireDumps([.. s_console, "ti99_pcode/pcode_rom0.u1"]);
+        Ti99Machine machine = Launch(new JsonObject { ["pcodeCard"] = true }).Machine;
+        for (int i = 0; i < 60 && !Screen(machine, offset: 0).Contains("Command:", StringComparison.Ordinal); i++)
+        {
+            machine.Run(Second);
+        }
+
+        Screen(machine, offset: 0).Should().StartWith("Command: E(dit, R(un").And.Contain("U.C.S.D.  p-System  IV.0");
     }
 
     /// <summary>

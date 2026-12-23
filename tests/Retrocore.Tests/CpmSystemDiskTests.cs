@@ -168,7 +168,8 @@ public sealed class CpmSystemDiskTests
     }
 
     /// <summary>
-    ///  The orders refuse an image of the wrong size, and the Model 4's a disk short of its 40 tracks or missing a sector.
+    ///  The orders refuse an image of the wrong size, the 8-inch one a disk missing a sector, and the Model
+    ///  4's one short of its 40 tracks or missing a sector.
     /// </summary>
     [TestMethod]
     public void OrdersRefuseOtherImages()
@@ -177,6 +178,11 @@ public sealed class CpmSystemDiskTests
         softCard.Should().Throw<ArgumentException>().WithMessage("A SoftCard CP/M disk is 143,360 bytes*");
         Action altair = () => CpmSectorOrder.Altair(new byte[1000]);
         altair.Should().Throw<ArgumentException>().WithMessage("An Altair 8-inch disk image is 337,568 bytes, or with SIMH's trailer*");
+        Action eightInch = () => CpmSectorOrder.Ibm3740(new byte[1000]);
+        eightInch.Should().Throw<ArgumentException>().WithMessage("An 8-inch CP/M disk is 256,256 bytes*this is 1,000.");
+        FloppyDisk bare = new();
+        Action sectorless = () => CpmSectorOrder.Ibm3740(bare, new byte[Ibm3740Format.Length]);
+        sectorless.Should().Throw<InvalidDataException>().WithMessage("The disk has no 128-byte sector 1 on track 0.");
         FloppyDisk empty = new();
         empty.Format(0, 0, [new FloppySector(0, 0, 1, new byte[256], doubleDensity: true)]);
         Action model4 = () => CpmSectorOrder.Model4(empty);

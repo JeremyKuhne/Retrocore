@@ -142,6 +142,7 @@ public sealed class DesktopOpenFileTests
     [TestMethod]
     [DataRow("rsdos", "coco2")]
     [DataRow("cpm-altair", "altair")]
+    [DataRow("cpm-8inch", "imsai")]
     [DataRow("dos33", "apple2-iie-enhanced")]
     public void ADiskGoesByItsFileSystem(string kind, string machine)
     {

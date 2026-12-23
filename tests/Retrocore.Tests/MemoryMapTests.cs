@@ -325,8 +325,8 @@ public sealed class MemoryMapTests
             // The same machines and sizes, with Disk BASIC.
             ["diskbasic"] = 5,
 
-            // The Kaypro II, the Model 4, the Altair with 64K, and the Apple II with the SoftCard.
-            ["cpm"] = 4
+            // The Kaypro II, the Model 4, the Altair and the IMSAI with 64K, and the Apple II with the SoftCard.
+            ["cpm"] = 5
         };
 
         string environments = Path.Join(SdkModules.SdkDirectory, "1", "environments");

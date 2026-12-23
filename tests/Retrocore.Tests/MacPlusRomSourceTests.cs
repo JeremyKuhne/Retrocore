@@ -28,8 +28,8 @@ namespace Retrocore.Tests;
 public sealed class MacPlusRomSourceTests
 {
     // The length and SHA-256 of the part of revision 3, 342-0341-C and 342-0342-B interleaved, that the source has.
-    private const int SourceLength = 0x7E58;
-    private const string SourceHash = "238E21CCF8F57D96257F72737A20E11E0C32F8C47FA3E2C515E6F9A584BC8101";
+    private const int SourceLength = 0xF456;
+    private const string SourceHash = "7214C0332E0E2B03D78804DBAD0305877BA9A107358B49D2B9BE3F1C15D90D5F";
 
     private const uint RomOrigin = 0x40_0000;
 
@@ -777,6 +777,637 @@ public sealed class MacPlusRomSourceTests
 
     }
 
+    /// <summary>
+    ///  QuickDraw and the Font Manager do what the source says: shapes of all kinds, text, regions and images are drawn
+    ///  in an image, and a picture of the same drawing gives the same image again. Each routine keeps what the source
+    ///  says all the while.
+    /// </summary>
+    [TestMethod]
+    public void DrawingKeepsWhatItsSourceSays()
+    {
+        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
+        DiskCopyImage image = MacRoms.LoadDiskOrSkip("system-tools-2.0.img");
+        string[] modules =
+        [
+            "Quickdraw", "Text", "Lines", "Rectangles", "Images", "Curves", "Angles", "Polygons", "Regions", "RegionEdges",
+            "ImageCalls", "Stretch", "Pictures", "Playback", "Keeping", "Scaling", "Fonts", "FontSearch", "FontCalls"
+        ];
+
+        // Two leave something on the stack for their caller, and nothing calls the third.
+        string[] names = [.. modules.SelectMany(RoutinesWithKeeps).Except(["PushVerbPattern", "StartRegionMask", "MaskAt"])];
+        MacRomContractChecker checker = new(machine, Assemble(), names.ToDictionary(name => name, _ => 7));
+        machine.Bus.Drives.Internal.Insert(DiskCopyImage.Create("", image.Data.ToArray(), [], image.FormatByte));
+        machine.Run(45 * MacintoshMachine.ClocksPerSecond);
+        checker.RunTo("GetOSEvent::Done");
+        MacDrawingCalls calls = new(machine, checker);
+
+        // The System has routines of its own for a few: they are the ROM's again.
+        (int Trap, string Routine)[] changed =
+        [
+            (0xA834, "SetFScaleDisable"), (0xA835, "FontMetrics"), (0xA837, "MeasureText"), (0xA8AA, "SectRect"),
+            (0xA8EE, "StdGetPic"), (0xA8F6, "DrawPicture"), (0xA8FE, "InitFonts"), (0xA8FF, "GetFontName"),
+            (0xA901, "FMSwapFont"), (0xA902, "RealFont"), (0xA903, "SetFontLock")
+        ];
+
+        AssemblyResult assembled = Assemble();
+        foreach ((int trap, string routine) in changed)
+        {
+            uint vector = 0xC00 + 4 * ((uint)trap & 0x1FF);
+            calls.LongAt(vector).Should().BeLessThan(0x400000);
+            calls.SetLong(vector, (uint)assembled.Symbols[routine]);
+        }
+
+        // The program that runs, the Finder, has QuickDraw's variables: they are set up again.
+        calls.Call(0xA86E, calls.LongAt(machine.Processor.Registers.A5));
+        calls.Call(0xA8FE);
+        calls.Call(0xA86F, Port);
+        calls.Call(0xA86D, Port);
+        uint whole = calls.Words(0, 0, MacDrawingCalls.Lines, 8 * MacDrawingCalls.RowBytes);
+        uint bits = calls.Words(6, 0x2000, MacDrawingCalls.RowBytes, 0, 0, MacDrawingCalls.Lines, 256);
+        calls.Call(0xA875, bits);
+        calls.Call(0xA876, 8 * MacDrawingCalls.RowBytes, MacDrawingCalls.Lines);
+        calls.Call(0xA877, 0, 0);
+        calls.Call(0xA87B, whole);
+
+        // Shapes, each with the points that it blackens.
+        calls.Clear();
+        calls.Call(0xA8A2, calls.Words(3, 5, 13, 45));
+        calls.Count().Should().Be(400);
+        calls.IsBlack(3, 5).Should().BeTrue();
+        calls.IsBlack(13, 5).Should().BeFalse();
+        calls.Call(0xA8A4, calls.Words(4, 6, 12, 44));
+        calls.Count().Should().Be(400 - 8 * 38);
+        calls.Call(0xA8A3, whole);
+        calls.Count().Should().Be(0);
+        calls.Call(0xA8A1, calls.Words(3, 5, 13, 45));
+        calls.Count().Should().Be(400 - 8 * 38, "a frame is one point wide");
+        CallBits(calls);
+        CallRectangles(calls);
+        CallRegions(calls);
+        CallImages(calls);
+        CallFonts(calls);
+
+        // Everything that a picture can keep is drawn, then kept in a picture, and drawn from it.
+        calls.Clear();
+        DrawEverything(calls);
+        byte[] drawn = calls.Copy();
+        calls.Count().Should().BeGreaterThan(2000);
+        calls.Clear();
+        uint picture = calls.Long(0xA8F3, whole);
+        DrawEverything(calls);
+        calls.Call(0xA8F4);
+        calls.Count().Should().Be(0, "the pen is hidden while a picture is made");
+        calls.Call(0xA8F6, picture, whole);
+        calls.Copy().Should().Equal(drawn);
+        calls.Call(0xA8F6, picture, calls.Words(0, 0, 32, 384));
+        calls.Call(0xA8F5, picture);
+        calls.Call(0xA87D, Port);
+        checker.Running.Should().Be(0);
+        names.Should().BeSubsetOf(checker.Returned);
+    }
+
+    private const uint Port = 0x6_1000;
+
+    // The bit routines, and those that change the port.
+    private static void CallBits(MacDrawingCalls calls)
+    {
+        calls.Call(0xA836);
+        calls.Long(0xA858, 0x12345678u, 0x0FF00FF0u).Should().Be(0x02300670);
+        calls.Long(0xA859, 0x12345678u, 0x0FF00FF0u).Should().Be(0x1DC45988);
+        calls.Long(0xA85A, 0x12345678u).Should().Be(0xEDCBA987);
+        calls.Long(0xA85B, 0x12345678u, 0x0FF00FF0u).Should().Be(0x1FF45FF8);
+        calls.Long(0xA85C, 0x12345678u, 4).Should().Be(0x23456780);
+        calls.Long(0xA85C, 0x12345678u, -4).Should().Be(0x01234567);
+
+        uint bytes = calls.Words(0x8001, 0);
+        calls.Is(0xA85D, bytes, 0u).Should().BeTrue();
+        calls.Is(0xA85D, bytes, 1u).Should().BeFalse();
+        calls.Call(0xA85E, bytes, 17u);
+        calls.LongAt(bytes).Should().Be(0x80014000);
+        calls.Call(0xA85F, bytes, 15u);
+        calls.LongAt(bytes).Should().Be(0x80004000);
+        calls.Call(0xA866, bytes, calls.Text("12AbcD"));
+        calls.LongAt(bytes).Should().Be(0x12ABCD00);
+        calls.Word(0xA861).Should().Be(16807, "the first random number of the seed 1");
+
+        // The point is there and back again.
+        uint point = calls.Words(10, 20);
+        calls.Call(0xA878, 5, 3);
+        calls.Call(0xA870, point);
+        calls.LongAt(point).Should().Be(0x0007000F);
+        calls.Call(0xA871, point);
+        calls.LongAt(point).Should().Be(0x000A0014);
+        calls.Call(0xA878, 0, 0);
+        calls.Call(0xA87E, 0x00010002u, point);
+        calls.LongAt(point).Should().Be(0x000B0016);
+        calls.Call(0xA87F, 0x00010002u, point);
+        calls.LongAt(point).Should().Be(0x000A0014);
+        calls.Call(0xA880, point, 7, 8);
+        calls.LongAt(point).Should().Be(0x00080007);
+        calls.Is(0xA881, 0x00080007u, 0x00080007u).Should().BeTrue();
+        calls.Is(0xA881, 0x00080007u, 0x00080008u).Should().BeFalse();
+
+        uint port = calls.Words(0, 0);
+        calls.Call(0xA874, port);
+        calls.Call(0xA873, calls.LongAt(port));
+        calls.Call(0xA872, 0);
+        calls.Call(0xA864, 0);
+
+        // White on black is as black on white.
+        calls.Clear();
+        calls.Call(0xA863, 33u);
+        calls.Call(0xA8A3, calls.Words(0, 0, 4, 10));
+        calls.Count().Should().Be(40);
+        calls.Call(0xA863, 30u);
+        calls.Call(0xA862, 30u);
+        calls.Call(0xA8A2, calls.Words(0, 0, 4, 5));
+        calls.Count().Should().Be(20);
+        calls.Call(0xA862, 33u);
+        calls.Is(0xA865, 5, 0).Should().BeTrue();
+        calls.Is(0xA865, 4, 0).Should().BeFalse();
+
+        // A checkered background.
+        calls.Call(0xA87C, calls.Bytes(0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55));
+        calls.Call(0xA8A3, calls.Words(0, 0, 8, 16));
+        calls.Count().Should().Be(64);
+        calls.Call(0xA87C, calls.Bytes(new byte[8]));
+
+        // The routines that a port can have of its own: the standard ones.
+        uint routines = calls.Bytes(new byte[13 * 4]);
+        calls.Call(0xA8EA, routines);
+        calls.LongAt(routines).Should().BeInRange(0x400000, 0x41FFFF);
+    }
+
+    private static void CallRectangles(MacDrawingCalls calls)
+    {
+        uint first = calls.Words(0, 0, 0, 0);
+        uint both = calls.Words(0, 0, 0, 0);
+        calls.Call(0xA8A7, first, 10, 20, 30, 40);
+        Rectangle(calls, first).Should().Equal(20, 10, 40, 30);
+        calls.Call(0xA8A8, first, 5, -5);
+        Rectangle(calls, first).Should().Equal(15, 15, 35, 35);
+        calls.Call(0xA8A9, first, 2, 3);
+        Rectangle(calls, first).Should().Equal(18, 17, 32, 33);
+        uint second = calls.Words(20, 0, 50, 25);
+        calls.Is(0xA8AA, first, second, both).Should().BeTrue();
+        Rectangle(calls, both).Should().Equal(20, 17, 32, 25);
+        calls.Call(0xA8AB, first, second, both);
+        Rectangle(calls, both).Should().Equal(18, 0, 50, 33);
+        calls.Is(0xA8AA, first, calls.Words(40, 0, 50, 25), both).Should().BeFalse();
+        Rectangle(calls, both).Should().Equal(0, 0, 0, 0);
+        calls.Is(0xA8AE, both).Should().BeTrue();
+        calls.Is(0xA8AE, first).Should().BeFalse();
+        calls.Is(0xA8A6, first, first).Should().BeTrue();
+        calls.Is(0xA8A6, first, second).Should().BeFalse();
+        calls.Call(0xA8AC, 0x00090008u, 0x00010002u, both);
+        Rectangle(calls, both).Should().Equal(1, 2, 9, 8);
+        calls.Is(0xA8AD, 0x00010002u, both).Should().BeTrue();
+        calls.Is(0xA8AD, 0x00090008u, both).Should().BeFalse();
+
+        // Angles go clockwise from the top, and a slope is the columns for each line, a fixed-point number.
+        ((int)calls.Long(0xA8BC, 45)).Should().Be(-0x10000);
+        calls.Word(0xA8C4, 0xFFFF0000u).Should().Be(45);
+        uint angle = calls.Words(0);
+        calls.Call(0xA8C3, calls.Words(0, 0, 100, 100), 0x00320064u, angle);
+        calls.At(angle).Should().Be(90);
+
+        // From a 10 by 10 rectangle to one that is twice as wide and three times as high.
+        uint from = calls.Words(0, 0, 10, 10);
+        uint to = calls.Words(100, 50, 130, 70);
+        uint point = calls.Words(5, 5);
+        calls.Call(0xA8F9, point, from, to);
+        calls.LongAt(point).Should().Be(0x0073003C);
+        calls.Call(0xA880, point, 4, 5);
+        calls.Call(0xA8F8, point, from, to);
+        calls.LongAt(point).Should().Be(0x000F0008);
+        uint rectangle = calls.Words(1, 2, 3, 4);
+        calls.Call(0xA8FA, rectangle, from, to);
+        Rectangle(calls, rectangle).Should().Equal(103, 54, 109, 58);
+    }
+
+    private static void CallRegions(MacDrawingCalls calls)
+    {
+        uint first = calls.Long(0xA8D8);
+        uint second = calls.Long(0xA8D8);
+        uint result = calls.Long(0xA8D8);
+        calls.Is(0xA8E2, first).Should().BeTrue();
+        calls.Call(0xA8DE, first, 10, 10, 30, 30);
+        calls.Call(0xA8DF, second, calls.Words(20, 20, 40, 40));
+        calls.Call(0xA8E4, first, second, result);
+        Area(result).Should().Be(100);
+        calls.Call(0xA8E5, first, second, result);
+        Area(result).Should().Be(700);
+        calls.Call(0xA8E6, first, second, result);
+        Area(result).Should().Be(300);
+        calls.Call(0xA8E7, first, second, result);
+        Area(result).Should().Be(600);
+        calls.Is(0xA8E8, 0x000C000Cu, result).Should().BeTrue();
+        calls.Is(0xA8E8, 0x00190019u, result).Should().BeFalse();
+        calls.Is(0xA8E9, calls.Words(21, 21, 29, 29), result).Should().BeFalse();
+        calls.Is(0xA8E9, calls.Words(5, 5, 11, 11), result).Should().BeTrue();
+
+        // Only a part of the port that is no rectangle can be seen: rectangles in it, half in it and outside.
+        uint visible = calls.LongAt(Port + 24);
+        calls.Call(0xA8DC, result, visible);
+        foreach ((int left, int black) in ((int, int)[])[(12, 16), (18, 8), (22, 0)])
+        {
+            calls.Clear();
+            calls.Call(0xA8A2, calls.Words(24, left, 28, left + 4));
+            calls.Count().Should().Be(black);
+            calls.Call(0xA893, left, 25);
+            calls.Call(0xA891, left + 3, 25);
+        }
+
+        calls.Call(0xA8DF, visible, calls.Words(0, 0, MacDrawingCalls.Lines, 256));
+
+        // The two again, now with shapes that are no rectangles.
+        calls.Call(0xA8DC, result, first);
+        calls.Is(0xA8E3, result, first).Should().BeTrue();
+        calls.Call(0xA8E0, first, 5, 0);
+        calls.Is(0xA8E3, result, first).Should().BeFalse();
+        calls.Call(0xA8E5, first, result, second);
+        Area(second).Should().BeGreaterThan(600);
+        calls.Call(0xA8E4, first, result, second);
+        Area(second).Should().BeInRange(100, 599);
+        calls.Call(0xA8E1, result, 2, 2);
+        Area(result).Should().Be(2 * (16 * 16 - 10 * 10));
+
+        // A region from what is drawn, then twice as wide.
+        calls.Call(0xA8DA);
+        calls.Call(0xA8B7, calls.Words(0, 0, 20, 20));
+        calls.Call(0xA8A1, calls.Words(0, 24, 20, 44));
+        calls.Call(0xA8D2, first);
+        calls.Call(0xA893, 50, 0);
+        calls.Call(0xA891, 60, 0);
+        calls.Call(0xA891, 60, 10);
+        calls.Call(0xA891, 50, 0);
+        calls.Call(0xA8DB, second);
+        int area = Area(second);
+        area.Should().BeGreaterThan(700);
+        calls.Call(0xA8DC, second, result);
+        calls.Call(0xA8FB, result, calls.Words(0, 0, 32, 64), calls.Words(0, 0, 32, 128));
+        Area(result).Should().BeCloseTo(2 * area, 50);
+
+        // A clip region of any shape: the routines that draw through a mask, in each of the modes.
+        calls.Call(0xA87A, result);
+        calls.Call(0xA879, second);
+        uint image = ImageBits(calls);
+        for (int mode = 8; mode < 16; mode++)
+        {
+            calls.Clear();
+            calls.Call(0xA89C, mode);
+            calls.Call(0xA8A2, calls.Words(0, 0, 64, 256));
+            calls.Count().Should().Be(mode is 8 or 9 or 10 ? area : 0, $"of mode {mode}");
+            calls.Call(0xA893, 0, 5);
+            calls.Call(0xA891, 70, 12);
+            for (int source = 0; source < 8; source++)
+            {
+                calls.Call(0xA8EC, image, image, calls.Words(0, 0, 20, 60), calls.Words(1, 3, 21, 63), source, 0u);
+            }
+        }
+
+        calls.Call(0xA89E);
+        calls.Call(0xA879, result);
+        calls.Call(0xA8DD, first);
+        calls.Is(0xA8E2, first).Should().BeTrue();
+        calls.Call(0xA8D9, first);
+        calls.Call(0xA8D9, second);
+        calls.Call(0xA8D9, result);
+
+        int Area(uint region)
+        {
+            calls.Clear();
+            calls.Call(0xA8D3, region);
+            int black = calls.Count();
+            calls.Call(0xA8D5, region);
+            calls.Count().Should().Be(0);
+            calls.Call(0xA8D6, region, Gray(calls));
+            calls.Call(0xA8D4, region);
+            calls.Count().Should().Be(0);
+            return black;
+        }
+    }
+
+    private static void CallImages(MacDrawingCalls calls)
+    {
+        uint image = ImageBits(calls);
+        uint from = calls.Words(0, 0, 8, 16);
+        foreach (int factor in (int[])[1, 2, 3, 4, 5, 6, 8, 13])
+        {
+            DrawLetter();
+            calls.Call(0xA8EC, image, image, from, calls.Words(10, 9, 10 + 8 * 3, 9 + 16 * factor), 0, 0u);
+            for (int line = 0; line < 24; line++)
+            {
+                for (int column = 0; column < 16 * factor; column++)
+                {
+                    calls.IsBlack(10 + line, 9 + column).Should().Be(
+                        calls.IsBlack(line / 3, column / factor), $"{factor} times, line {line}, column {column}");
+                }
+            }
+        }
+
+        // The letter's first columns, for more.
+        foreach (int factor in (int[])[16, 24, 32])
+        {
+            DrawLetter();
+            calls.Call(0xA8EC, image, image, calls.Words(0, 0, 8, 6), calls.Words(10, 7, 18, 7 + 6 * factor), 0, 0u);
+            for (int column = 0; column < 6 * factor; column++)
+            {
+                calls.IsBlack(12, 7 + column).Should().Be(calls.IsBlack(2, column / factor), $"{factor} times, {column}");
+            }
+        }
+
+        // Widths that are no multiples, and narrower ones.
+        foreach (int width in (int[])[24, 12, 8, 4, 7, 21])
+        {
+            DrawLetter();
+            calls.Call(0xA8EC, image, image, from, calls.Words(10, 100, 18, 100 + width), 0, 0u);
+            calls.IsBlack(10, 100).Should().BeTrue();
+            calls.IsBlack(10, 100 + width - 1).Should().BeTrue();
+            calls.IsBlack(10, 100 + width).Should().BeFalse();
+        }
+
+        // Through a mask.
+        DrawLetter();
+        calls.Call(0xA8A2, calls.Words(20, 0, 28, 8));
+        calls.Call(0xA817, image, image, image, from, calls.Words(20, 0, 28, 16), calls.Words(30, 32, 38, 48));
+        calls.IsBlack(30, 32).Should().BeTrue();
+        calls.IsBlack(30, 47).Should().BeFalse("the mask is white there");
+
+        // The inside of a frame, by filling it from a point in it, and by filling around it.
+        calls.Clear();
+        calls.Call(0xA8A1, calls.Words(2, 34, 12, 60));
+        const uint Second = MacDrawingCalls.Image + 32 * 32;
+        calls.Call(0xA839, MacDrawingCalls.Image, Second, 32, 32, 16, 16, 40, 5);
+        calls.IsBlack(32 + 5, 40).Should().BeTrue();
+        calls.IsBlack(32 + 5, 62).Should().BeFalse();
+        calls.Count().Should().Be(260 - 8 * 24 + 8 * 24);
+        calls.Call(0xA838, MacDrawingCalls.Image, Second, 32, 32, 16, 16);
+        calls.Count().Should().Be(260 - 8 * 24 + 260);
+
+        uint update = calls.Long(0xA8D8);
+        calls.Clear();
+        calls.Call(0xA8A2, calls.Words(4, 8, 8, 16));
+        calls.Call(0xA8EF, calls.Words(0, 0, 32, 64), 3, 2, update);
+        calls.IsBlack(6, 11).Should().BeTrue();
+        calls.IsBlack(4, 8).Should().BeFalse();
+        calls.Count().Should().Be(32);
+        calls.Is(0xA8E8, 0x00000000u, update).Should().BeTrue();
+        calls.Is(0xA8E8, 0x00100010u, update).Should().BeFalse();
+        calls.Call(0xA8D9, update);
+
+        // Bytes packed and unpacked again.
+        byte[] plain = [1, 2, 3, 4, 4, 4, 4, 4, 4, 5, 6, 6, 6, 0, 0, 0, 0, 0, 0, 9];
+        uint source = calls.Bytes(plain);
+        uint packed = calls.Bytes(new byte[40]);
+        uint again = calls.Bytes(new byte[40]);
+        uint sourceAt = calls.Words((int)(source >> 16), (int)source);
+        uint packedAt = calls.Words((int)(packed >> 16), (int)packed);
+        calls.Call(0xA8CF, sourceAt, packedAt, plain.Length);
+        calls.LongAt(sourceAt).Should().Be(source + (uint)plain.Length);
+        calls.LongAt(packedAt).Should().BeInRange(packed + 8, packed + 19);
+        packedAt = calls.Words((int)(packed >> 16), (int)packed);
+        uint againAt = calls.Words((int)(again >> 16), (int)again);
+        calls.Call(0xA8D0, packedAt, againAt, plain.Length);
+        calls.BytesAt(again, plain.Length).Should().Equal(plain);
+
+        // A frame with a line across.
+        void DrawLetter()
+        {
+            calls.Clear();
+            calls.Call(0xA8A1, from);
+            calls.Call(0xA893, 0, 0);
+            calls.Call(0xA891, 15, 7);
+        }
+    }
+
+    private static void CallFonts(MacDrawingCalls calls)
+    {
+        uint name = calls.Bytes(new byte[256]);
+        calls.Call(0xA8FF, 3, name);
+        calls.BytesAt(name, 7).Should().Equal(calls.BytesAt(calls.Text("Geneva"), 7));
+        uint number = calls.Words(-1);
+        calls.Call(0xA900, name, number);
+        calls.At(number).Should().Be(3);
+        calls.Call(0xA900, calls.Text("No such font"), number);
+        calls.At(number).Should().Be(0);
+        calls.Is(0xA902, 3, 9).Should().BeTrue();
+        calls.Is(0xA902, 3, 77).Should().BeFalse();
+
+        // Letters of a font of its own, of one that is enlarged, in all styles.
+        uint measures = calls.Words(0, 0, 0, 0);
+        uint fixedMeasures = calls.Bytes(new byte[20]);
+        uint text = calls.Text("Retro");
+        uint places = calls.Bytes(new byte[24]);
+        foreach ((int font, int size) in ((int, int)[])[(0, 12), (3, 9), (3, 0), (4, 9), (3, 31), (3, 7), (200, 12)])
+        {
+            foreach (int style in (int[])[0, 1, 2, 4, 8, 16, 32, 64, 127])
+            {
+                calls.Clear();
+                calls.Call(0xA887, font);
+                calls.Call(0xA88A, size);
+                calls.Call(0xA888, style);
+                calls.Call(0xA88B, measures);
+                calls.Call(0xA835, fixedMeasures);
+
+                // The ROM divides by the scale instead of enlarging: the font for 7 points has 14.
+                if (size == 7 && style == 0) { calls.At(fixedMeasures).Should().Be(28); }
+                if (size is not (7 or 31))
+                {
+                    calls.At(fixedMeasures).Should().Be(calls.At(measures), $"of font {font}, size {size}, style {style}");
+                }
+
+                int width = calls.Word(0xA88C, text);
+                width.Should().BeGreaterThan(0);
+                calls.Call(0xA837, 5, text + 1, places);
+                calls.At(places + 10).Should().Be((short)width);
+                calls.Word(0xA886, text, 1, 5).Should().Be((short)width);
+                calls.Call(0xA893, 20, 40);
+                calls.Call(0xA884, text);
+                calls.Count().Should().BeGreaterThan(20);
+            }
+        }
+
+        // Fonts that are scaled less than their widths, and fractional widths (FractEnable).
+        calls.Call(0xA834, 0x100);
+        calls.Word(0xA88C, text).Should().BeGreaterThan(0);
+        const uint Fractional = 0xBF4;
+        calls.SetLong(Fractional, calls.LongAt(Fractional) | 0x0100_0000);
+        calls.Call(0xA888, 0);
+        foreach (int font in (int[])[0, 3, 4, 20, 22])
+        {
+            calls.Call(0xA887, font);
+            foreach (int size in (int[])[12, 31, 7])
+            {
+                calls.Call(0xA88A, size);
+                calls.Word(0xA88C, text).Should().BeInRange((short)(size * 2), (short)(size * 4));
+            }
+        }
+
+        calls.SetLong(Fractional, calls.LongAt(Fractional) & 0x00FF_FFFF);
+        calls.Call(0xA834, 0);
+        calls.Call(0xA88A, 12);
+        calls.Call(0xA887, 0);
+        calls.Word(0xA88D, (int)'W').Should().BeGreaterThan(5);
+        calls.Call(0xA903, 0x100);
+        calls.Call(0xA903, 0);
+
+        // A font for text that is drawn three times as high and twice as wide.
+        uint request = calls.Words(3, 12, 0x0001, 0, 3, 2, 1, 1);
+        uint answer = calls.Long(0xA901, request);
+        answer.Should().Be(0x998);
+        // A device that has no driver leaves the screen's table, and then the screen's is asked for again.
+        calls.Long(0xA901, calls.Words(3, 12, 0x0001, 0xF000, 1, 1, 1, 1)).Should().Be(answer);
+        calls.Long(0xA901, request).Should().Be(answer);
+
+        uint numerators = calls.Words(3, 2);
+        uint denominators = calls.Words(1, 1);
+        calls.Word(0xA8ED, 5, text + 1, numerators, denominators, measures).Should().BeGreaterThan(0);
+    }
+
+    private static void DrawEverything(MacDrawingCalls calls)
+    {
+        calls.Call(0xA89E);
+        calls.Call(0xA887, 0);
+        calls.Call(0xA88A, 0);
+        calls.Call(0xA888, 0);
+        calls.Call(0xA889, 1);
+        calls.Call(0xA88E, 0u);
+        calls.Call(0xA863, 30u);
+        calls.Call(0xA862, 33u);
+        calls.Call(0xA8F2, 100, 4, calls.Long(0xA8D8));
+
+        // Each kind of shape: framed, painted, inverted, erased in part and filled.
+        uint box = calls.Words(2, 2, 14, 22);
+        calls.Call(0xA89B, 2, 1);
+        calls.Call(0xA8A1, box);
+        calls.Call(0xA8B0, Next(), 6, 6);
+        calls.Call(0xA8B7, Next());
+        calls.Call(0xA8BE, Next(), 30, 200);
+        calls.Call(0xA89D, Gray(calls));
+        calls.Call(0xA8A2, Next());
+        calls.Call(0xA8B1, Next(), 6, 6);
+        calls.Call(0xA8B8, Next());
+        calls.Call(0xA8BF, Next(), 300, 100);
+        calls.Call(0xA8A9, box, 3, 2);
+        calls.Call(0xA8A3, box);
+        calls.Call(0xA8A9, box, -3, -2);
+        calls.Call(0xA8A7, box, 2, 18, 22, 30);
+        calls.Call(0xA8A4, box);
+        calls.Call(0xA8B3, Next(), 8, 4);
+        calls.Call(0xA8BA, Next());
+        calls.Call(0xA8C1, Next(), 90, -45);
+        calls.Call(0xA8A5, Next(), Gray(calls));
+        calls.Call(0xA8B4, Next(), 8, 4, Gray(calls));
+        calls.Call(0xA8BB, Next(), Gray(calls));
+        calls.Call(0xA8C2, Next(), 0, 270, Gray(calls));
+        calls.Call(0xA8A9, box, 5, 3);
+        calls.Call(0xA8B2, box, 3, 3);
+        calls.Call(0xA8B9, Next());
+        calls.Call(0xA8C0, box, 0, 90);
+        calls.Call(0xA89E);
+
+        // Lines, with a wide pen too, and the pen's state there and back.
+        uint state = calls.Bytes(new byte[18]);
+        calls.Call(0xA898, state);
+        calls.Call(0xA893, 5, 60);
+        calls.Call(0xA891, 60, 34);
+        calls.Call(0xA89B, 5, 3);
+        calls.Call(0xA89C, 10);
+        calls.Call(0xA892, 30, 20);
+        calls.Call(0xA894, -20, -9);
+        calls.Call(0xA892, -30, 3);
+        calls.Call(0xA896);
+        calls.Call(0xA892, 100, 1);
+        calls.Call(0xA897);
+        uint pen = calls.Words(0, 0);
+        calls.Call(0xA89A, pen);
+        calls.LongAt(pen).Should().Be(0x0031008C);
+        calls.Call(0xA899, state);
+
+        // A polygon, moved and mapped.
+        uint polygon = calls.Long(0xA8CB);
+        calls.Call(0xA893, 100, 34);
+        calls.Call(0xA891, 130, 40);
+        calls.Call(0xA891, 104, 60);
+        calls.Call(0xA891, 100, 34);
+        calls.Call(0xA8CC);
+        calls.Call(0xA8C6, polygon);
+        calls.Call(0xA8CE, polygon, 20, 0);
+        calls.Call(0xA8C7, polygon);
+        calls.Call(0xA8CE, polygon, 5, 5);
+        calls.Call(0xA8C9, polygon);
+        calls.Call(0xA8FC, polygon, calls.Words(0, 0, 64, 256), calls.Words(0, 10, 64, 200));
+        calls.Call(0xA8C8, polygon);
+        calls.Call(0xA8CE, polygon, 30, 0);
+        calls.Call(0xA8CA, polygon, Gray(calls));
+        calls.Call(0xA8CD, polygon);
+
+        // A region that is no rectangle, in each way.
+        uint region = calls.Long(0xA8D8);
+        calls.Call(0xA8DA);
+        calls.Call(0xA8B7, calls.Words(34, 170, 54, 200));
+        calls.Call(0xA8DB, region);
+        calls.Call(0xA8D2, region);
+        calls.Call(0xA8E0, region, 12, 4);
+        calls.Call(0xA8D3, region);
+        calls.Call(0xA8E0, region, 12, 0);
+        calls.Call(0xA8D5, region);
+        calls.Call(0xA8E0, region, 5, 5);
+        calls.Call(0xA8D4, region);
+        calls.Call(0xA8E0, region, 12, 0);
+        calls.Call(0xA8D6, region, Gray(calls));
+        calls.Call(0xA8D9, region);
+
+        // Text, whose places the picture keeps in a short form where it can.
+        uint text = calls.Text("Retrocore 128");
+        calls.Call(0xA893, 150, 12);
+        calls.Call(0xA884, text);
+        calls.Call(0xA893, 150, 24);
+        calls.Call(0xA88E, 0x18000u);
+        calls.Call(0xA888, 1);
+        calls.Call(0xA885, text, 1, 6);
+        calls.Call(0xA883, (int)'x');
+        calls.Call(0xA887, 3);
+        calls.Call(0xA88A, 18);
+        calls.Call(0xA888, 6);
+        calls.Call(0xA889, 2);
+        calls.Call(0xA893, 10, 50);
+        calls.Call(0xA884, text);
+
+        // An image, narrow and wide.
+        uint image = ImageBits(calls);
+        calls.Call(0xA8EC, SmallBits(calls), image, calls.Words(0, 0, 8, 16), calls.Words(40, 60, 56, 92), 1, 0u);
+        calls.Call(0xA8EC, WideBits(calls), image, calls.Words(0, 0, 2, 96), calls.Words(62, 100, 64, 196), 0, 0u);
+
+        // The box to the right.
+        uint Next()
+        {
+            calls.Call(0xA8A8, box, 23, 0);
+            return box;
+        }
+    }
+
+    private static uint ImageBits(MacDrawingCalls calls) =>
+        calls.Words(6, 0x2000, MacDrawingCalls.RowBytes, 0, 0, MacDrawingCalls.Lines, 256);
+
+    private static uint SmallBits(MacDrawingCalls calls)
+    {
+        uint image = calls.Words(0xFFFF, 0x8001, 0xBFFD, 0xA005, 0xA005, 0xBFFD, 0x8001, 0xFFFF);
+        return calls.Words((int)(image >> 16), (int)image, 2, 0, 0, 8, 16);
+    }
+
+    private static uint WideBits(MacDrawingCalls calls)
+    {
+        uint image = calls.Bytes(Convert.FromHexString("FFFFFFFFFFFF123400000000555500000000FFFFFFFFFFFF"));
+        return calls.Words((int)(image >> 16), (int)image, 12, 0, 0, 2, 96);
+    }
+
+    private static uint Gray(MacDrawingCalls calls) => calls.Bytes(Convert.FromHexString("AA55AA55AA55AA55"));
+
+    private static short[] Rectangle(MacDrawingCalls calls, uint address) =>
+        [calls.At(address), calls.At(address + 2), calls.At(address + 4), calls.At(address + 6)];
+
     // The routines of a module whose documentation has a Keeps section.
     private static IEnumerable<string> RoutinesWithKeeps(string module)
     {
@@ -787,9 +1418,11 @@ public sealed class MacPlusRomSourceTests
             {
                 keeps = true;
             }
-            else if (line.StartsWith(".proc ", StringComparison.Ordinal))
+            else if (line.StartsWith(".proc ", StringComparison.Ordinal)
+                || (line.EndsWith(':') && line[0] is not (';' or ' ')))
             {
-                if (keeps) { yield return line[6..]; }
+                // Some routines go on into the next one, and are only a label.
+                if (keeps) { yield return line.EndsWith(':') ? line[..^1] : line[6..]; }
                 keeps = false;
             }
         }

@@ -339,8 +339,8 @@ public sealed class ImsaiDebugTargetTests
     }
 
     /// <summary>
-    ///  A disk that goes in drive 0 as the saved machine is restored boots as the launch's own does, and is not started
-    ///  again when the launch had booted one.
+    ///  A disk that goes in drive 0 as the saved machine is restored boots as the launch's own does, and one that was
+    ///  there when the machine started is not booted again.
     /// </summary>
     [TestMethod]
     public void ASavedMachinesDiskBoots()
@@ -378,6 +378,74 @@ public sealed class ImsaiDebugTargetTests
         ulong ran = booted.CycleCount;
         booted.BootInserted();
         booted.CycleCount.Should().Be(ran);
+    }
+
+    /// <summary>
+    ///  A program launched beside a saved machine's disk runs as it was loaded: the disk does not boot, and the FIF puts
+    ///  no loader over it.
+    /// </summary>
+    /// <param name="project">Whether a bare project's target is launched, and not a program file.</param>
+    [TestMethod]
+    [DataRow(data: false, DisplayName = "program")]
+    [DataRow(data: true, DisplayName = "bare project")]
+    public void ASavedMachinesDiskLeavesTheProgram(bool project)
+    {
+        string disk = Path.Join(_folder, "saved.dsk");
+        File.WriteAllBytes(disk, BootImage());
+
+        // LXI H,0; DCX H; MOV A,H; ORA L; JNZ the DCX; INR A; and a JMP to itself: a delay in which the FIF could write, then a stop.
+        // A program file is at 0, where the loader would go, and the project's is at $0100.
+        byte page = (byte)(project ? 1 : 0);
+        byte[] image = new byte[0x100];
+        ((byte[])[0x21, 0, 0, 0x2B, 0x7C, 0xB5, 0xC2, 3, page, 0x3C, 0xC3, 0x0A, page]).CopyTo(image, 0);
+        JsonObject args = new()
+        {
+            ["machine"] = "imsai",
+            ["diskController"] = true,
+            ["stopOnEntry"] = true,
+            ["speed"] = "max",
+            ["machineState"] = new JsonObject
+            {
+                ["media"] = new JsonObject { ["disk0"] = new JsonObject { ["path"] = disk } }
+            }
+        };
+
+        if (project)
+        {
+            args.Remove("machine");
+            args["project"] = _folder;
+            args["target"] = "imsai";
+            File.WriteAllText(Path.Join(_folder, "retrocore.json"), """
+                { "sdk": "1", "name": "delay", "cpu": "8080", "sources": ["main.asm"],
+                  "targets": { "imsai": { "machine": "imsai", "environment": "bare" } } }
+                """);
+
+            string bytes = string.Join(',', image.Select(value => $"${value:X2}"));
+            File.WriteAllText(Path.Join(_folder, "main.asm"), $".byte {bytes}\n");
+        }
+        else
+        {
+            string program = Path.Join(_folder, "program.bin");
+            File.WriteAllBytes(program, image);
+            args["program"] = program;
+            args["loadAddress"] = 0;
+        }
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", args);
+        client.Request("setInstructionBreakpoints", new JsonObject
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = $"0x{page:X2}0A" })
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        Address(client).Should().Be($"0x{page:X2}00");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+        client.Request("readMemory", new JsonObject { ["memoryReference"] = "0x0000", ["count"] = 0x100 })
+            .String("data").Should().Be(Convert.ToBase64String(project ? new byte[0x100] : image));
     }
 
     private static ImsaiDebugTarget Launch(params string?[] disks)

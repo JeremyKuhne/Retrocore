@@ -1419,6 +1419,15 @@ internal sealed partial class DebugSession
         // A project target's cards go in its slots; a saved machine's, restored next, replace them.
         if (built?.Target.Cards is { } cards) { PutCards(built.Target, cards); }
 
+        // A disk that the saved machine or the journal puts in an IMSAI's drive 0 is not to boot over the program.
+        if (loads
+            && Target is ImsaiDebugTarget unbooted
+            && (args.Object("machineState")?.Object("media")?.Object("disk0") is not null
+                || (args.String("recoveryId") is { } kept && RecoveryJournal.Keeps(kept))))
+        {
+            unbooted.PassDiskCheck();
+        }
+
         // The cards and media the editor saved from the last session of this launch configuration replace the
         // launch's own; a DOS launch's disk, built below, still goes in drive 1.
         if (args["machineState"] is JsonObject saved)
@@ -1608,11 +1617,8 @@ internal sealed partial class DebugSession
         // The disks the last run kept go back in their drives, over what the launch and saved machine put there.
         if (Target is not (LisaDebugTarget or MacDebugTarget or StDebugTarget)) { OpenJournal(args); }
 
-        // An IMSAI boots the disk that either put in drive 0 as it does the launch's own.
-        if (Target is ImsaiDebugTarget restored && !booted && sourceFile is null && program is null)
-        {
-            restored.BootInserted();
-        }
+        // An IMSAI boots the disk the saved machine or the journal put in drive 0, as it does the launch's own.
+        if (Target is ImsaiDebugTarget restored && !loads && !booted) { restored.BootInserted(); }
 
         // A project target whose environment boots its image boots it now, over them, to its program's entry (BootImage).
         if (built is not null && booted)

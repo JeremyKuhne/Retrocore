@@ -2441,7 +2441,7 @@
               },
               "command": {
                 "type": "string",
-                "description": "Kaypro II and 4, Altair and IMSAI: a command typed at CP/M's first prompt, or on an IMSAI the first that stays, such as DIR or B:STAT, once the machine's disks are in their drives; on a Kaypro, MBASIC by default with basic."
+                "description": "Kaypro II and 4, Altair and IMSAI: a command typed at CP/M's first prompt, or on an IMSAI the first with the disks idle for a second, such as DIR or B:STAT, once the machine's disks are in their drives; on a Kaypro, MBASIC by default with basic."
               },
               "controllers": {
                 "type": "boolean",

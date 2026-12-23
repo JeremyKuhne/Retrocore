@@ -446,7 +446,7 @@ internal sealed partial class ImsaiDebugTarget
 
     /// <summary>
     ///  Boots the disk in drive 0 when it went in after the machine started, as a saved machine's or the journal's does,
-    ///  so the FIF's firmware, which looks for a disk only as it resets, found none.
+    ///  so that RUN was pressed before the FIF's loader was in memory.
     /// </summary>
     internal void BootInserted()
     {
@@ -455,6 +455,19 @@ internal sealed partial class ImsaiDebugTarget
         // The reset is the launch's, not one to stop for.
         Reset();
         _ = TakeResetStop();
+    }
+
+    /// <summary>
+    ///  Has the FIF's firmware look for a disk before one goes in, as it does only when it starts: a program is about to
+    ///  be loaded, and the firmware would write its loader over it. The machine is at its reset again, running.
+    /// </summary>
+    internal void PassDiskCheck()
+    {
+        if (_foundDisk || _machine.Bus.Floppy is null) { return; }
+        _machine.Reset();
+        _machine.Run(LoaderWait);
+        _machine.Processor.Reset();
+        _machine.FrontPanel.Run();
     }
 
     // Presses RUN on a machine just reset. With a disk in drive 0, it first presses EXAMINE until the FIF's firmware has

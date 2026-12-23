@@ -3,7 +3,7 @@
 Retrocore's IMSAI 8080 is [`ImsaiMachine`](../src/Retrocore.Machines.Imsai/ImsaiMachine.cs): a state-exact 8080, RAM,
 the SIO 2 serial board with a terminal, the CP-A front panel, and the FIF floppy system. It boots CP/M and IMDOS from
 disks, and runs IMSAI's Self-Contained System and its 4K and 8K BASICs, all from images you supply. This guide covers
-what it emulates and how to debug on it. [The backlog](backlog/Imsai8080.md) has what comes next, debugging with disks
+what it emulates and how to debug on it. [The backlog](backlog/Imsai8080.md) has what comes next, more boards
 first.
 
 ## The machine

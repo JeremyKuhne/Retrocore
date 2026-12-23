@@ -62,11 +62,11 @@ DiskSectorTaskTwin: MAR_ 523, :KsecClearLatches;   Task 5, that nothing wakes, s
 ;
 ; Task 6, which the manual doesn't describe and nothing in this machine wakes. It moves words between memory and a
 ; device from a list whose head is location 520B, the way the disk's tasks do from 521B. A block of the list has six
-; words: the next block, a command that goes to the device with F1 = 14B, a word that gets -1 when the block is done,
-; the interrupts to give then, the count of words, and the buffer, which goes from its last word to its first. F1 = 15B
-; lets the device pick what comes next, F1 = 16B gives it a word and F1 = 17B takes one. The task is RAM-related: S31
-; and S32 are its count and its block or buffer. The manual's appendix J gives tasks 5 and 6 to a tape controller, but
-; that one's list is at 622B (appendix H).
+; words: the next block, a command, a word that gets -1 when the block is done, the interrupts to give then, the
+; count of words, and the buffer, which goes from its last word to its first. By their places in the code, F1 = 14B
+; gives the device the block's address and then its command, F1 = 15B lets it pick what comes next, F1 = 16B gives it a
+; word and F1 = 17B takes one. The task is RAM-related: S31 and S32 are its count and its block or buffer. The manual's
+; appendix J gives tasks 5 and 6 to a tape controller, but that one's list is at 622B (appendix H).
 ListTask: L_ 0, :ListSaveBlock;
 ;
 ; Task 7, the Ethernet task (7.3).
@@ -297,7 +297,7 @@ EthOutputDone: SINK_ R0, EBFCT, :EthOutputDispatch; EBFCT: done, a collision, or
 EthOutputDispatch: SINK_ R0, :EthOutputNothing;
 MrtTimerMode: L_ 2ANDT, :MrtTimerClock;            R37[14] tells mode 3 from mode 1.
 MrtFetchEia: MAR_ 177701, :MrtTimerMode;           Fetch EIALOC.
-MrtCheckCursorX: L_ CursorXComplement, :MrtRefreshMask; After MrtStoreClock, or in the timer's modes 0 and 2.
+MrtCheckCursorX: L_ CursorXComplement, :MrtRefreshMask; After MrtStoreClock in timer modes 0 and 2, or MrtCheckClock.
 MrtCheckClock: SINK_ CursorBits, BUS=0, :MrtCheckCursorX; Zero when the clock wrapped; BUS=0 picks MrtTickRtc.
 MrtTimerInterrupt: MAR_ 422, :MrtStopTimer;        Store ITQUAN; ITBITS is the 2nd word (2.3).
 MrtCursorRow: L_ T_ CursorRow, :MrtCheckBelow;     Negative above the cursor.
@@ -322,7 +322,7 @@ MrtInCursor: T_ CursorXComplement, :MrtStoreRow;
 MrtBelowCursor: T_ 0, :MrtStoreRow;                x complement 0 skips the rest of the field (4.4).
 MrtMouse: L_ T_ 177776, :MrtNoMotion;              0: no motion; 1-8 change MOUSEX/MOUSEY (5.2).
 MrtTickClock: L_ T_ 77+T+1, SH=0, :MrtStoreClock;  The clock in R37[0-9] ticks (3.1, RCLK); SH=0: the timer is off.
-MrtStoreClock: R37_ L, ALUCY, :MrtFetchEia;        ALUCY: the clock wrapped, which picks MrtTickRtc.
+MrtStoreClock: R37_ L, ALUCY, :MrtFetchEia;        ALUCY: the clock wrapped; in modes 0 and 2 it picks MrtTickRtc.
 MrtRefresh: MAR_ R37ANDT, :MrtCursorRow;           The refresh cycle: RSELECT is 37B (2.3).
 MrtTimerClock: L_ T_ 177700.T, SH=0, :MrtSaveR37;  TIMEMASK 177700B: the clock bits.
 MrtSaveR37: CursorBits_ L, :MrtMode3;              The clock bits, in CursorBits until MRT reloads it.
@@ -1073,7 +1073,7 @@ ListStoreAddress: MAR_ 521-1, :ListStoreTask;
 ListStoreTask: SINK_ R0, TASK, SH=0, :ListStore;   SH=0 (no block) picks ListIdle.
 ListStore: MD_ S32, F1=14, :ListStart;             520B: the block now running.
 ListNoTransfer: SINK_ R0, TASK, :ListSaveCount;
-ListInput: R25_ L, MD_ 0, F1=17, :ListNoTransfer;  The device's word goes to memory.
+ListInput: R25_ L, MD_ 0, F1=17, :ListNoTransfer;  The device's word into memory, it seems.
 ListOutput: SINK_ MD, F1=16, :ListNoTransfer;      The word in memory goes to the device.
 ListHoldCount: L_ S31, TASK, :ListSaveCount;       The count again.
 ListCountOffset: T_ 4, :ListCommand;

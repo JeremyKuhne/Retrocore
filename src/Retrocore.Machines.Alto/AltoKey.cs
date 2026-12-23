@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Alto;
 
 /// <summary>
-///  The keys of the Alto II's Microswitch keyboard: each value is the key's word in KBDAD (177034B-177037B) times 16
+///  The keys of the Alto's Microswitch keyboard: each value is the key's word in KBDAD (177034B-177037B) times 16
 ///  plus its bit, bit 0 the most significant (the <i>Alto Hardware Manual</i>, May 1979, section 5.1, figure 6).
 /// </summary>
 /// <remarks>

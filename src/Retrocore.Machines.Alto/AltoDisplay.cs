@@ -7,7 +7,7 @@ using Retrocore.Cpu.Alto;
 namespace Retrocore.Machines.Alto;
 
 /// <summary>
-///  The Alto II's display controller: the sync generator, the wakeups of the display's three tasks, the cursor task
+///  The Alto's display controller: the sync generator, the wakeups of the display's three tasks, the cursor task
 ///  and the memory refresh task, the 16-word buffer, the cursor, and the picture they make.
 /// </summary>
 /// <remarks>

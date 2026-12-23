@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Alto;
 
 /// <summary>
-///  The Alto II's mouse, its buttons and the five-finger keyset, and UTILIN (177030B-177033B), where the program reads
+///  The Alto's mouse, its buttons and the five-finger keyset, and UTILIN (177030B-177033B), where the program reads
 ///  the buttons and keys (the <i>Alto Hardware Manual</i>, May 1979, sections 5.2-5.4).
 /// </summary>
 /// <remarks>
@@ -63,7 +63,7 @@ public sealed class AltoMouse
 
     /// <summary>
     ///  Gets or sets the last value stored into UTILOUT. Reading UTILOUT gives what an I/O address no device reads
-    ///  does, 177777B or on the Alto I 0; the manual doesn't say it can be read back.
+    ///  does (<see cref="AltoMemory"/>), 177777B or on the Alto I 0; the manual doesn't say it can be read back.
     /// </summary>
     public ushort UtilityOut { get; set; }
 

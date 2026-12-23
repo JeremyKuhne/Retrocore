@@ -35,7 +35,7 @@ namespace Retrocore.Machines.Alto;
 ///  </para>
 ///  <para>
 ///   The Alto I has 64K words and none of these registers. An I/O address that no device answers reads 0 there: the
-///   lines of its memory data bus are low true and pulled up (its memory interface's sheets, pages 65-67 of the plans
+///   lines of its memory data bus are low true and pulled up (its memory interface's sheet 3, page 67 of the plans
 ///   repository's <c>AltoI_Schematics.pdf</c>).
 ///  </para>
 /// </remarks>

@@ -156,9 +156,11 @@ bare, with a source file or binary program (which it doesn't offer for the 99/4)
 package or a ROM image, banked when over 8 KB) or with a `.wav` tape
 in CS1, with or without the expansion box's 32K memory card, its disk controller, its RS232 card and its P-Code card,
 and with or without the Speech Synthesizer on the console's I/O port, or with a disk in DSK1, which brings the disk controller. A
-program the debugger loads goes into the 256-byte scratchpad, or with the 32K card (a launch's `memoryExpansion`) at
-`>A000`-`>FFFF`. A [project](#projects) with `tms9900` as its CPU targets it as `ti99-4a` or `ti99-4qi`, in
-the `bare` environment.
+program the debugger loads goes into the 256-byte scratchpad, or with the 32K (a launch's `memoryExpansion`) at
+`>A000`-`>FFFF`. `"memoryExpansion": "16-bit"` is a console modified to hold the 32K itself, without wait states,
+and `ams-128k`, `ams-256k`, `ams-512k`, `ams-1m`, `foundation-128k`, `myarc-128k` and `myarc-512k` are other memory
+cards, whose pages or banks a program switches. A [project](#projects) with
+`tms9900` as its CPU targets it as `ti99-4a` or `ti99-4qi`, in the `bare` environment.
 Mini Memory's 4 KB at `>7000` is RAM the memory view can change. A launch's `disks` (TI sector dumps, `.dsk`, or DMK)
 put TI's disk controller card in the box with drives DSK1-DSK3, with MAME's `ti99_fdc` DSR set in `romDirectory` or
 its `ti99_fdc` or `ti99_4a` folder, or else the SDK's build of it, whose source the debugger shows. A launch's
@@ -166,7 +168,7 @@ its `ti99_fdc` or `ti99_4a` folder, or else the SDK's build of it, whose source 
 its `ti99_rs232` or `ti99_4a` folder, or else the SDK's build of it, whose source it shows too: its serial ports RS232/1
 and RS232/2 send to the file Record names in Retro Devices and take typed text. A launch's `speech` plugs in the Speech
 Synthesizer, given MAME's `ti99_speech` speech ROMs (`cd2325a.u2a` and `cd2326a.u2b`) in `romDirectory` or its
-`ti99_speech` or `ti99_4a` folder. A launch's `pcodeCard` puts TI's P-Code card in the box, with the 32K card it needs,
+`ti99_speech` or `ti99_4a` folder. A launch's `pcodeCard` puts TI's P-Code card in the box, with the 32K of memory it needs,
 given MAME's `ti99_pcode` set in `romDirectory` or its `ti99_pcode` or `ti99_4a` folder: the console then starts the
 UCSD p-System at power-up in place of its title screen. The debugger's Pascal thread steps its p-code
 ([Pascal.md](../docs/Pascal.md#the-ti-994as-p-system)).

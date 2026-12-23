@@ -134,6 +134,16 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.Refusal("TI-99/4A", pcode, expansion, value: false)
             .Should().Be("TI-99/4A has the P-Code card, so it keeps its memory expansion.");
 
+        // The console's own 32K serves the card too.
+        MachineCatalog.Refusal("TI-99/4A", pcode, expansion, "16-bit").Should().BeNull();
+        JsonObject modified = MachineCatalog.WithSetting(pcode, expansion, "16-bit");
+        modified["memoryExpansion"]?.GetValue<string>().Should().Be("16-bit");
+        MachineCatalog.Value(expansion, modified).Should().Be("16-bit");
+        JsonObject modifiedAlone = new() { ["machine"] = "ti99-4a", ["memoryExpansion"] = "16-bit" };
+        MachineChoice added = Machine("ti99-4a").Choices.Single(choice => choice.Option == "pcodeCard");
+        MachineCatalog.WithSetting(modifiedAlone, added, value: true)["memoryExpansion"]?.GetValue<string>()
+            .Should().Be("16-bit");
+
         // A launch that rules the memory expansion out takes the card with it.
         JsonObject bare = MachineCatalog.Configuration(Machine("ti99-4a"));
         bare["memoryExpansion"] = false;

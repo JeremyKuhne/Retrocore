@@ -180,6 +180,8 @@ public sealed class MemoryMapTests
     [TestMethod]
     [DataRow("true")]
     [DataRow("\"true\"")]
+    [DataRow("\"16-bit\"")]
+    [DataRow("\"ams-1m\"")]
     public void TheMemoryExpansionChoosesTheTi99sMap(string option)
     {
         const string Source = ".section CODE\n    idle\n.section BSS\n    .res 200\n";

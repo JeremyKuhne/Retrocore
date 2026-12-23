@@ -2436,9 +2436,20 @@
                 "description": "Coleco Adam: a .ddp Digital Data Pack image in the second Data Pack drive."
               },
               "memoryExpansion": {
-                "type": "boolean",
+                "enum": [
+                  false,
+                  true,
+                  "16-bit",
+                  "ams-128k",
+                  "ams-256k",
+                  "ams-512k",
+                  "ams-1m",
+                  "foundation-128k",
+                  "myarc-128k",
+                  "myarc-512k"
+                ],
                 "default": false,
-                "description": "TI-99/4A: the Peripheral Expansion System with its 32K memory expansion card, at >2000->3FFF and >A000->FFFF. A program then loads within >A000->FFFF rather than into the scratchpad."
+                "description": "TI-99/4A: true for the Peripheral Expansion System with its 32K memory expansion card, at >2000->3FFF and >A000->FFFF; 16-bit for a console modified to hold the 32K itself, at the same addresses on its 16-bit bus, without wait states; or another memory card in the box, whose 32K a program switches: the Super AMS card (ams-128k to ams-1m, CRU >1E00, 4K pages), Foundation's 128K (foundation-128k, CRU >1E00, 32K banks) or Myarc's (myarc-128k and myarc-512k, CRU >1000, 32K banks), without the banked cards' DSR ROMs. A program then loads within >A000->FFFF rather than into the scratchpad."
               },
               "rs232Card": {
                 "type": "boolean",

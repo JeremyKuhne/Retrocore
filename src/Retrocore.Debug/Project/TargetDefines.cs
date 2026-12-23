@@ -174,13 +174,16 @@ internal static class TargetDefines
             };
         }
 
-        // The TI-99/4A's RAM is the expansion's 32K when it has one, else the scratchpad; its launch does not read
-        // ramKilobytes.
+        // The TI-99/4A's RAM is the 32K an expansion of any size shows at once when it has one, else the scratchpad;
+        // its launch does not read ramKilobytes.
         if (target.Machine.Machine == "ti99-4a")
         {
             try
             {
-                if (target.Options.Bool("memoryExpansion") ?? target.Options.Bool("pcodeCard") ?? false) { return 32; }
+                if (Ti99DebugTarget.MemoryExpansion(target.Options, out _) ?? target.Options.Bool("pcodeCard") ?? false)
+                {
+                    return 32;
+                }
             }
             catch (ArgumentException)
             {

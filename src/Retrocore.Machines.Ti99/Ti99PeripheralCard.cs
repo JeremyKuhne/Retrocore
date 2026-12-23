@@ -16,8 +16,9 @@ namespace Retrocore.Machines.Ti99;
 ///   buffer, so the ROM answers <c>&gt;4000</c>-<c>&gt;5FFF</c> only while that bit is 1; the console keeps more than
 ///   one from being on (TI-99/4A Console and Peripheral Expansion System Technical Data, B.1.6, D.3.1-D.3.2). The
 ///   console's power-up search turns each block's bit on in turn from <c>&gt;1000</c> to <c>&gt;1F00</c> and runs
-///   the power-up routines the ROMs' headers list (B.1.4, D.4.3); that is the console ROM's code. A card without a DSR,
-///   as the memory expansion, has no CRU block.
+///   the power-up routines the ROMs' headers list (B.1.4, D.4.3); that is the console ROM's code. TI's
+///   memory expansion has neither a DSR nor a CRU block; other makers' memory cards have a block without a DSR ROM
+///   here.
 ///  </para>
 ///  <para>
 ///   The I/O port's power-up RESET turns the bit off, paging the DSR ROM out (Technical Data B.1.3.2, "where

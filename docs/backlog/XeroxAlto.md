@@ -909,5 +909,7 @@ there.
   Executive runs what `Rem.Cm` has when it starts, so the commands need no typing. They have finished when the keys typed
   ahead are taken from the operating system's keyboard buffer, whose place word 176777B and `Sys.Bk`'s `OsBuffer` give.
   A small program takes the Alto about 45 seconds, most of them the loader's.
+  The compiler loops for good on some tiny valid sources, such as twenty statics and `let Main() be return`; ContrAlto
+  2 does the same with it, so the fault is the compiler's.
   `BcplCommandTests` builds a program of two sources and runs it, and checks the errors' lines, with Bitsavers'
   `tdisk4.dsk`.

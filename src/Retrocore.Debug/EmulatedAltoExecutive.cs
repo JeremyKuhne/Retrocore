@@ -34,6 +34,9 @@ internal static class EmulatedAltoExecutive
 
     private const string CommandsFile = "Rem.Cm";
 
+    // The Executive writes the command it is about to run here.
+    private const string RunningFile = "Com.Cm";
+
     // The word that points to the top statics: 176777B, the last below the I/O page.
     private const int TopStatics = 0xFDFF;
 
@@ -47,7 +50,7 @@ internal static class EmulatedAltoExecutive
     private const int RestingLooks = 4;
 
     // A program that has left the disk alone this long, without finishing, is going round for good: a minute. The
-    // compiler and the loader leave it alone for 2 or 3 seconds at most.
+    // compiler and the loader left it alone for 2 or 3 seconds at most in the programs tried.
     private const int StuckLooks = 120;
 
     // The most the commands take: an hour.
@@ -59,7 +62,9 @@ internal static class EmulatedAltoExecutive
     /// <param name="image">The pack's image.</param>
     /// <param name="commands">The commands, as they would be typed.</param>
     /// <returns>The pack's image after the commands.</returns>
-    /// <exception cref="InvalidDataException">The pack has no files of the Alto's, or lacks <c>Sys.Bk</c>.</exception>
+    /// <exception cref="InvalidDataException">
+    ///  The pack has no files of the Alto's, lacks <c>Sys.Bk</c>, or never starts.
+    /// </exception>
     /// <exception cref="TimeoutException">A command never finished.</exception>
     internal static byte[] Run(byte[] image, IReadOnlyList<string> commands)
     {
@@ -69,11 +74,14 @@ internal static class EmulatedAltoExecutive
         drive.Insert(DiabloPack.FromImage(WithCommands(image, commands)), "work", DiabloPackCodec.Name);
         alto.Boot();
 
+        bool started = false;
         int resting = 0;
         int idle = 0;
         for (int look = 0; look < MostLooks; look++)
         {
-            bool typed = TryBuffer(alto, buffer, out bool empty) && empty;
+            bool ready = TryBuffer(alto, buffer, out bool empty);
+            started |= ready;
+            bool typed = ready && empty;
             if (typed) { alto.Keyboard.Type(' '); }
             bool disk = false;
             for (int cycle = 0; cycle < LookCycles; cycle++)
@@ -85,16 +93,18 @@ internal static class EmulatedAltoExecutive
             idle = disk ? 0 : idle + 1;
             bool taken = typed && !disk && TryBuffer(alto, buffer, out empty) && empty;
             resting = taken ? resting + 1 : 0;
-            if (resting == RestingLooks)
-            {
-                return (drive.Pack ?? throw new InvalidOperationException("The pack left the drive.")).ToImage();
-            }
+            if (resting == RestingLooks) { return Pack(drive); }
 
             if (idle == StuckLooks) { break; }
         }
 
-        throw new TimeoutException("The Alto never finished.");
+        if (!started) { throw new InvalidDataException("The pack's operating system never started."); }
+        string command = Encoding.Latin1.GetString(Volume(Pack(drive)).Read(RunningFile)).Split('\r')[0];
+        throw new TimeoutException($"The Alto never finished {command}.");
     }
+
+    private static byte[] Pack(DiabloDrive drive) =>
+        (drive.Pack ?? throw new InvalidOperationException("The pack left the drive.")).ToImage();
 
     /// <summary>
     ///  Gives a pack commands to run when it boots.

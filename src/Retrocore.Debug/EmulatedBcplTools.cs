@@ -25,7 +25,7 @@ internal static partial class EmulatedBcplTools
     // The compiler names a source's files by what is before the first period, and .SYMS is the longest it can have.
     private const string NameRule = "A name is up to 33 letters, digits and + - ! $, before one period and its type.";
 
-    private static readonly string[] s_tools = ["BCPL.RUN", "BLDR.RUN", EmulatedAltoExecutive.StaticsFile];
+    private static readonly string[] s_tools = ["Sys.Boot", "Executive.Run", "BCPL.RUN", "BLDR.RUN", EmulatedAltoExecutive.StaticsFile];
 
     // Programs whose files would replace the tools' or the system's.
     private static readonly string[] s_taken = ["BCPL", "BLDR", "EXECUTIVE", "SYS"];
@@ -46,7 +46,12 @@ internal static partial class EmulatedBcplTools
     internal static BcplProgram Build(byte[] pack, string name, IReadOnlyList<string> files)
     {
         IEditableVolume volume = EmulatedAltoExecutive.Volume(pack);
-        if (s_taken.Contains(name, StringComparer.OrdinalIgnoreCase) || !IsStem(volume, name))
+        if (s_taken.Contains(name, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException($"A program can't be named '{name}', as the pack's own files are.", nameof(name));
+        }
+
+        if (!IsStem(volume, name))
         {
             throw new ArgumentException($"A program can't be named '{name}'. {NameRule}", nameof(name));
         }
@@ -128,9 +133,10 @@ internal static partial class EmulatedBcplTools
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   After the compiler's own line, an error is the source lines it was reading, the last being where it stopped,
-    ///   then <c>ERROR :</c> and what is wrong, and for some errors a name on the next line. A line with a file's name
-    ///   alone, after a space, says that the errors after it are in that file. Undefined names are listed again at the
+    ///   After the compiler's own line, there are source lines, the last being the one it was at, then an error or more
+    ///   in that one: <c>ERROR :</c> with what is wrong, and for some a name on the next line. A line with a file's
+    ///   name alone, after a space, says that the compiler began to read that file. Nothing says when it is back in the
+    ///   one before, so the lines are looked for in every file read so far. Undefined names are listed again at the
     ///   end.
     ///  </para>
     /// </remarks>
@@ -144,8 +150,9 @@ internal static partial class EmulatedBcplTools
         IReadOnlyDictionary<string, string> sources)
     {
         string[] lines = [.. listing.Split('\n').Skip(1)];
-        string file = source;
+        List<string> files = [source];
         List<string> read = [];
+        bool reported = false;
         for (int index = 0; index < lines.Length; index++)
         {
             string line = lines[index].TrimEnd();
@@ -159,22 +166,49 @@ internal static partial class EmulatedBcplTools
                 }
 
                 // Without a line of its own, the error says what the source line is.
-                string path = sources.GetValueOrDefault(file, file);
-                int? at = sources.ContainsKey(file) ? Find(File.ReadAllLines(path), read) : null;
+                (string path, int? at) = Locate(files, read, sources);
                 if (at is null && read.Count != 0) { message += $", at: {read[^1].Trim()}"; }
-                yield return new(path, at + 1, message);
-                read.Clear();
+                yield return new(path, at, message);
+                reported = true;
             }
             else if (line.StartsWith(' ') && IsFile(line[1..], sources))
             {
-                file = line[1..];
-                read.Clear();
+                files.Add(line[1..]);
             }
             else if (line.Length != 0)
             {
+                if (reported) { read.Clear(); }
+                reported = false;
                 read.Add(line);
             }
         }
+    }
+
+    // Finds the file and the line, from 1, of the source lines an error gives: the lines together, or the last alone.
+    // The line is null when they are in more than one place, and the file is then the source unless only one file has
+    // them.
+    private static (string Path, int? Line) Locate(
+        List<string> files,
+        List<string> read,
+        IReadOnlyDictionary<string, string> sources)
+    {
+        string source = sources.GetValueOrDefault(files[0], files[0]);
+        string[] paths = [.. files.Where(sources.ContainsKey).Select(file => sources[file]).Distinct()];
+        for (int skipped = 0; skipped < read.Count; skipped += Math.Max(1, read.Count - 1))
+        {
+            List<string> wanted = read[skipped..];
+            List<(string Path, int Line)> places =
+                [.. paths.SelectMany(path => Places(File.ReadAllLines(path), wanted).Select(index => (path, index + 1)))];
+
+            if (places.Count == 1) { return places[0]; }
+            if (places.Count != 0)
+            {
+                return (places.All(place => place.Path == places[0].Path) ? places[0].Path : source, null);
+            }
+        }
+
+        // Lines that no file here has are of the last file read, if that is the pack's.
+        return (sources.ContainsKey(files[^1]) ? source : files[^1], null);
     }
 
     /// <summary>
@@ -189,15 +223,17 @@ internal static partial class EmulatedBcplTools
         const string Warning = "WARNING -- ";
         Dictionary<string, string> paths = new(compiled, StringComparer.OrdinalIgnoreCase);
         string? file = null;
-        foreach (string line in map.Split('\n'))
+        bool shortOfRoom = map.Contains("Not enough", StringComparison.Ordinal);
+        foreach (string mapped in map.Split('\n'))
         {
+            string line = mapped.TrimStart('\f');
             string[] words = line.Split(separator: null as char[], StringSplitOptions.RemoveEmptyEntries);
             string? named = words.Select(word => word.TrimEnd(':')).FirstOrDefault(IsCompiled);
             if (line.StartsWith(Warning, StringComparison.Ordinal))
             {
-                // Each static past the room for them has a line of its own, before the one that says there isn't
+                // Each static past the room for them has a line of its own, besides the one that says there isn't
                 // enough.
-                if (!line.Contains("outside a static area", StringComparison.Ordinal))
+                if (!shortOfRoom || !line.Contains("outside a static area", StringComparison.Ordinal))
                 {
                     yield return new(File: null, Line: null, $"{line[Warning.Length..].Trim()}.");
                 }
@@ -217,28 +253,15 @@ internal static partial class EmulatedBcplTools
         }
     }
 
-    /// <summary>
-    ///  Finds where the source lines an error gives are.
-    /// </summary>
-    /// <param name="source">The source's lines.</param>
-    /// <param name="read">The lines the error gives, without the blank ones.</param>
-    /// <returns>The last line's index, or null when they are nowhere or in more than one place.</returns>
-    internal static int? Find(string[] source, IReadOnlyList<string> read)
+    // The places in a source, by the last line's index, that have some lines one after another, blank ones apart.
+    private static IEnumerable<int> Places(string[] source, List<string> wanted)
     {
-        if (read.Count == 0) { return null; }
         List<(string Text, int Index)> lines =
             [.. source.Select((text, index) => (text.TrimEnd(), index)).Where(line => line.Item1.Length != 0)];
 
-        List<int> places = Places(read);
-        if (places.Count == 0) { places = Places([read[^1]]); }
-        return places.Count == 1 ? places[0] : null;
-
-        List<int> Places(IReadOnlyList<string> wanted) =>
-        [
-            .. Enumerable.Range(0, Math.Max(0, lines.Count - wanted.Count + 1))
-                .Where(first => wanted.Index().All(line => lines[first + line.Index].Text == line.Item))
-                .Select(first => lines[first + wanted.Count - 1].Index)
-        ];
+        return Enumerable.Range(0, Math.Max(0, lines.Count - wanted.Count + 1))
+            .Where(first => wanted.Index().All(line => lines[first + line.Index].Text == line.Item))
+            .Select(first => lines[first + wanted.Count - 1].Index);
     }
 
     // Compiles the sources, adding what is wrong with them to the errors, and gives the pack with the compiled files.
@@ -322,7 +345,7 @@ internal static partial class EmulatedBcplTools
                 ? " The compiler goes round for good on some very small sources; another procedure or external name can help."
                 : "";
 
-            throw new TimeoutException($"The {tool} never finished.{hint}", exception);
+            throw new TimeoutException($"{exception.Message}{hint}", exception);
         }
     }
 

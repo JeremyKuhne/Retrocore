@@ -85,12 +85,14 @@ public class BcplCommandTests
     {
         string tools = AltoDiskTests.MediaFile("tdisk4.dsk");
         string declarations = Write("defs.d", "manifest [ Size = 5; ]\nstructure FOO: [ a byte\n  b wrong 3 ]\n");
+        Write("size.d", "manifest [ Size = 10 ]\n");
         string first = Write("first.bcpl", "external [ First ]\nget \"defs.d\"\nlet First() be return\n");
-        string second = Write("second.bcpl", "external [ Second ]\nlet Second() be\n[\n  let v = 3\n  zork = v\n]\n");
+        string second = Write("second.bcpl", "external [ Second ]\nget \"size.d\"\nlet Second() be\n[\n  zork(Size, foo)\n]\n");
         string made = Path.Join(_folder, "made.dsk");
         Run(1, tools, first, second, "--output", made).TrimEnd().Split('\n').Should().Equal(
             $"{declarations}(3): error: CLOSING  ]  EXPECTED",
-            $"{second}(5): error: UNDEFINED NAME: zork");
+            $"{second}(5): error: UNDEFINED NAME: zork",
+            $"{second}(5): error: UNDEFINED NAME: foo");
 
         File.Exists(made).Should().BeFalse();
     }
@@ -162,8 +164,8 @@ public class BcplCommandTests
     }
 
     /// <summary>
-    ///  A fatal error of the loader's, here for a compiled file that is none, leaves part of a program, which is not
-    ///  taken for one. A program that has more statics than there is room for is not either.
+    ///  A fatal error of the loader's, here for a file that isn't compiled code, makes no program, though it leaves
+    ///  part of one; nor do more statics than there is room for.
     /// </summary>
     [TestMethod]
     [Timeout(600_000)]
@@ -205,6 +207,8 @@ public class BcplCommandTests
         AltoFileSystem files = AltoFileSystem.Open(AltoFileSystem.Format(cylinders: 203)) ?? throw new InvalidDataException();
         string empty = Path.Join(_folder, "empty.dsk");
         File.WriteAllBytes(empty, files.Image);
+        files.Add("Sys.Boot", [0, 0]);
+        files.Add("Executive.Run", [0, 0]);
         files.Add("BCPL.RUN", [0, 0]);
         files.Add("BLDR.RUN", [0, 0]);
         files.Add("Sys.Bk", [0, 0]);
@@ -215,10 +219,10 @@ public class BcplCommandTests
 
         Run(2, pack).Should().StartWith("Usage: ");
         Run(2, pack, source, "--colour").Should().StartWith("Usage: ");
-        Run(1, empty, source, "--output", none).Should().StartWith("The pack has no BCPL.RUN");
+        Run(1, empty, source, "--output", none).Should().StartWith("The pack has no Sys.Boot");
         Run(1, pack, source, "--output", pack, "--overwrite").Should().StartWith("The new pack can't replace");
         Run(1, pack, source, "--output", source).Should().Contain("--overwrite");
-        Run(1, pack, source, "--name", "bldr", "--output", none).Should().StartWith("A program can't be named 'bldr'.");
+        Run(1, pack, source, "--name", "bldr", "--output", none).Should().StartWith("A program can't be named 'bldr', as");
         Run(1, pack, source, "--name", "my prog", "--output", none).Should().StartWith("A program can't be named 'my prog'.");
         Run(1, pack, source, Write("two.v2.bcpl", ""), "--output", none).Should().Contain("two.v2.bcpl can't go on the Alto.");
         Run(1, pack, source, Path.Join(_folder, "hello.br"), "--output", none).Should().StartWith("Two of the files");

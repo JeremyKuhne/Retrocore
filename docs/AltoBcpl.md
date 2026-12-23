@@ -53,7 +53,7 @@ The line is where the compiler noticed the error, which can be after the mistake
 The compiler gives the source line and not its number, so for a line that a file has more than once, the error has the
 line's text instead.
 The compiler goes round for good on some very small sources, such as one with statics and a single procedure that only
-returns; it does so on ContrAlto 2 too. Another procedure or external name can help. The command gives up when the
+returns, as it also does on another emulator, ContrAlto 2. Another procedure or external name can help. The command gives up when the
 compiler has left the disk alone for a minute of the Alto's time, and says so.
 
 ## Debugging

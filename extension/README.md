@@ -149,7 +149,7 @@ With it, `sound` is `speaker` (the default) or `off`. `retrocore bcpl` builds BC
 compiler ([the guide](../docs/AltoBcpl.md)).
 `bootKeys` has the keys held each time it boots, such as `BS` to boot from a server on the Ethernet, `BS '` for that
 server's Executive, or the ones Xerox's MoveToKeys gives a file on the pack. Start Machine and Run and Debug start it,
-bare or with a pack; no [project](#projects) builds its programs yet, so
+bare or with a pack; `retrocore bcpl` isn't part of a [project](#projects) yet, so
 Start Machine offers no source or binary and no project targets it.
 The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`, and without a folder or a whole set in the cache (or with `roms: sdk`) builds the ROM and the GROMs

@@ -326,7 +326,12 @@ public class CocoWaveTapeTests
         Enumerable.Range(0, s_program.Length).Select(offset => machine.Bus.Peek((ushort)(0x3000 + offset))).Should().Equal(s_program);
     }
 
-    private static CocoMachine Boot(CocoModel model)
+    /// <summary>
+    ///  Starts a machine and runs it to its prompt.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <returns>The machine.</returns>
+    internal static CocoMachine Boot(CocoModel model)
     {
         CocoMachine machine = model == CocoModel.Coco3
             ? CocoMachineTests.Create(CocoModel.Coco3, 0, 0, 128)
@@ -336,7 +341,12 @@ public class CocoWaveTapeTests
         return machine;
     }
 
-    private static void RunSeconds(CocoMachine machine, double seconds)
+    /// <summary>
+    ///  Runs a machine, with its tape at the speed it plays.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="seconds">How long in its time.</param>
+    internal static void RunSeconds(CocoMachine machine, double seconds)
     {
         CocoDebugTarget target = new(machine);
         ulong start = target.CycleCount;
@@ -354,10 +364,15 @@ public class CocoWaveTapeTests
 
     private static JsonObject At(string path) => new() { ["path"] = path };
 
-    // A recording of a tape as a recorder would play it: each half cycle of the square wave the cassette plays becomes
-    // half a sine of its length, the silences stay silent, and then the faults go in. With two channels the tape is on
-    // the right and the left holds only the offset.
-    private static byte[] Recording(CassetteImage tape, CocoWaveFaults faults)
+    /// <summary>
+    ///  Makes a recording of a tape as a recorder would play it: each half cycle of the square wave the cassette plays
+    ///  becomes half a sine of its length, the silences stay silent, and then the faults go in. With two channels the
+    ///  tape is on the right and the left holds only the offset.
+    /// </summary>
+    /// <param name="tape">The tape.</param>
+    /// <param name="faults">The faults, and the recording's format.</param>
+    /// <returns>The WAV file.</returns>
+    internal static byte[] Recording(CassetteImage tape, CocoWaveFaults faults)
     {
         byte[] square = CocoTapeCodec.ToWave(tape);
         WaveFile source = WaveFile.Read(square);

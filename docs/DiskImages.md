@@ -156,9 +156,9 @@ A CAS image of a TRS-80 Model I, III or 4 tape or of a Color Computer tape lists
 on it. They are added, replaced, renamed, deleted and moved as a disk's are, and every file that is not changed keeps
 its bytes, leader and all. What follows a file up to the next one's leader goes with it.
 
-A Model 100's tape is a WAV recording, and is changed in the same way: the sound of every file that is not changed stays
-as it was recorded, with the recording's other chunks, and a new file's is made as the machine makes it, in the
-recording's own sample rate and format.
+A Model 100's tape is a WAV recording, and a Color Computer's can be one. A recording is changed in the same way: the
+sound of every file that is not changed stays as it was recorded, with the recording's other chunks, and a new file's is
+made as the machine makes it, in the recording's own sample rate and format.
 
 A file's contents have the form that a disk of the same machine gives them, so it copies between the two as it is. A
 file copied from a tape gets the extension that a disk needs:
@@ -187,13 +187,15 @@ file copied from a tape gets the extension that a disk needs:
   ends in.
 - A Model 100 file's name has up to six characters and the extension that says its kind, which a new name does not
   change. Text and listings that are copied to its tape become `.DO` and `.BA` files.
-- A Model 100 recording needs enough samples a second for the machine's 2,400 Hz tone, and 11,025 is enough. A change to
-  one that has too few is refused.
-- A Model 100 tape takes no file of more than 64K, twice the machine's memory.
+- A recording needs enough samples a second for the machine's 2,400 Hz tone, and 11,025 is enough. A change to one that
+  has too few is refused.
+- A Color Computer recording can run a little fast or slow, have noise, or have its waves upside down. A new file is as
+  loud as the recording, and is made upside down too when it is.
+- A Model 100 tape takes no file of more than 64K, twice the machine's memory, and a Color Computer recording none of
+  more than 256K.
 - Nothing on a tape without files would say which machine it is for, so the last one is not deleted.
 - A copy of a Level I file has its address in its name, as in `LEVEL1#064200`, and goes back to a Level I tape so.
-- WAV recordings of the TRS-80's and Color Computer's tapes, and any tapes of machines that are not named here, list no
-  files yet.
+- WAV recordings of the TRS-80's tapes, and any tapes of machines that are not named here, list no files yet.
 
 In the [media window](#the-media-window) **Map** shows the tape's files along its length, and a click on one selects
 it. **Move Earlier on the Tape** and **Move Later on the Tape** in a file's menu, or Alt+Shift+Up and Alt+Shift+Down,
@@ -430,7 +432,8 @@ changes. On CP/M a sector is a record of 128 bytes, as its files count them, wha
 | Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
 | Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, DMK, IMD, a hard disk's blocks |
-| [Tapes](#tapes) of the TRS-80 Model I, III and 4 and the Color Computer | CAS |
+| [Tapes](#tapes) of the TRS-80 Model I, III and 4 | CAS |
+| [Tapes](#tapes) of the Color Computer | CAS, WAV |
 | [Tapes](#tapes) of the Model 100 and 102 | WAV |
 
 A disk of another system whose directory has LDOS's form, such as NEWDOS/80's, lists as `TRS-80 DOS`, without its free

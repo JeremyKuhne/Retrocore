@@ -69,10 +69,12 @@ internal sealed partial class BcplMapModule : IDebugModule
             }
             else if (End().Match(line) is { Success: true } end)
             {
-                // The last word of a file's code follows its names.
+                // The last word of a file's code follows its names. An assembly source's are all labels, and stand for
+                // the code after them.
+                bool assembled = waiting.All(code => !code.Procedure);
                 foreach ((string name, uint cell, uint value, bool procedure) in waiting)
                 {
-                    _code.TryAdd(value, (name, cell, Address(end.Groups["last"].Value) + 2, procedure));
+                    _code.TryAdd(value, (name, cell, Address(end.Groups["last"].Value) + 2, procedure || assembled));
                 }
 
                 waiting.Clear();
@@ -80,6 +82,7 @@ internal sealed partial class BcplMapModule : IDebugModule
             else if (FileName().Match(line) is { Success: true } heading)
             {
                 file = heading.Groups["name"].Value;
+                if (Start == 0 && heading.Groups["code"] is { Success: true } code) { Start = Address(code.Value) + 2; }
             }
         }
 
@@ -93,10 +96,10 @@ internal sealed partial class BcplMapModule : IDebugModule
     }
 
     /// <summary>
-    ///  Gets where the program starts, at the first procedure of its first file: the lowest one, as <c>retrocore
-    ///  bcpl</c> loads the files.
+    ///  Gets where the program starts, the second word of its first file's code, which is the first procedure of a file
+    ///  from the compiler.
     /// </summary>
-    internal uint Start => _code.First(code => code.Value.Procedure).Key;
+    internal uint Start { get; }
 
     /// <inheritdoc/>
     public Enum? Area => null;
@@ -120,7 +123,8 @@ internal sealed partial class BcplMapModule : IDebugModule
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   A goto's label names only its own address: the code after it is still the procedure's.
+    ///   A goto's label names only its own address: the code after it is still the procedure's. In a file with no
+    ///   procedure, which an assembly source makes, a label names what is after it too.
     ///  </para>
     /// </remarks>
     public string? Label(uint address) =>
@@ -166,7 +170,8 @@ internal sealed partial class BcplMapModule : IDebugModule
         return unused;
     }
 
-    // The name of the code at an address: a label's own, or the closest procedure's before it in the same file.
+    // The name of the code at an address: a label's own, or that of the closest procedure before it in the same file,
+    // where the labels of a file with no procedure count as such.
     private (string Name, uint Value, uint Static)? CodeAt(uint address)
     {
         uint word = address & ~1u;
@@ -197,6 +202,6 @@ internal sealed partial class BcplMapModule : IDebugModule
     private static partial Regex NotInNames();
 
     // A file's name, alone or with where its code begins.
-    [GeneratedRegex(@"^ *(?<name>[^\s.]+\.(BR|BK))(\s+[0-7]+)?\s*$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^ *(?<name>[^\s.]+\.(BR|BK))(\s+(?<code>[0-7]{1,6}))?\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex FileName();
 }

@@ -106,4 +106,29 @@ public class BcplMapModuleTests
 
         void Put(int word, int value) => target.Load(word * 2, [(byte)(value >> 8), (byte)value]);
     }
+
+    /// <summary>
+    ///  A file from an assembly source has labels alone, and each names the code after it, up to the next.
+    /// </summary>
+    [TestMethod]
+    public void AnAssemblyFilesLabelsNameWhatFollows()
+    {
+        BcplMapModule module = new(
+            "   main.BR\t\t\t  1400\r\tMain\t\t  1000\t  1401\tP     X\r\t\t\t\t  1434\t\t    35 (29)\r"
+                + "   add.BR\t\t\t  1435\r\tAdd\t\t  1004\t  1435\tL     X\r\tSub\t\t  1005\t  1440\tL     X\r"
+                + "\t\t\t\t  1442\t\t     6 (6)\r");
+
+        module.Label(0x31E * 2).Should().Be("Add");
+        module.Label(0x320 * 2).Should().Be("Sub");
+        module.Label(0x322 * 2).Should().Be("Sub");
+        module.Label(0x323 * 2).Should().BeNull();
+        module.Start.Should().Be(0x301 * 2);
+
+        // The loader starts a program at the second word, where a file from the assembler can have any name or none.
+        module = new(
+            "   a.BR\t\t\t  1400\r\tAid\t\t  1000\t  1400\tL     X\r\tStart\t\t  1001\t  1401\tL     X\r"
+                + "\t\t\t\t  1401\t\t     2 (2)\r");
+
+        module.Start.Should().Be(0x301 * 2);
+    }
 }

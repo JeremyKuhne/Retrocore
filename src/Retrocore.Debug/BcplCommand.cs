@@ -7,20 +7,21 @@ using Retrocore.Hosting;
 namespace Retrocore.Debug;
 
 /// <summary>
-///  Builds a BCPL program for the Xerox Alto from sources on the host, with the Alto's own compiler and loader
-///  (<see cref="EmulatedBcplTools"/>), and puts it on a disk pack.
+///  Builds a BCPL program for the Xerox Alto from sources on the host, with the Alto's own compiler, assembler and
+///  loader (<see cref="EmulatedBcplTools"/>), and puts it on a disk pack.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   <c>retrocore bcpl pack source...</c> writes a copy of the pack with the program, its load map and its symbols on
-///   it. The pack must have the operating system, <c>BCPL.RUN</c>, <c>BLDR.RUN</c> and <c>Sys.Bk</c>. The program has
-///   the first file's name, or <c>--name</c>'s, and so does the new pack, in the current folder, unless <c>--output</c>
-///   says another. With <c>--start</c> the new pack starts the program the first time it boots.
+///   it. The pack must have the operating system, <c>BLDR.RUN</c> and <c>Sys.Bk</c>, <c>BCPL.RUN</c> for a source in
+///   BCPL and <c>ASM.RUN</c> for one in assembly (<c>.asm</c>). The program has the first file's name, or
+///   <c>--name</c>'s, and so does the new pack, in the current folder, unless <c>--output</c> says another. With
+///   <c>--start</c> the new pack starts the program the first time it boots.
 ///  </para>
 /// </remarks>
 internal static class BcplCommand
 {
-    private const string Usage = "Usage: retrocore bcpl <pack> <source or .br file>... [--name <program>]"
+    private const string Usage = "Usage: retrocore bcpl <pack> <.bcpl, .asm or .br file>... [--name <program>]"
         + " [--output <new pack>] [--start] [--overwrite]";
 
     /// <summary>

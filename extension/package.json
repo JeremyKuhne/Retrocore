@@ -3873,7 +3873,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "Xerox Alto: a BCPL program's sources (.bcpl) and compiled files (.br), the one it starts in first. The launch builds it with the compiler and loader on the first pack in disks, such as Bitsavers' tdisk4.dsk, and boots a copy of that pack that starts it, up to its first procedure. The copy is in no file unless you save it."
+                "description": "Xerox Alto: a BCPL program's sources (.bcpl, and .asm for assembly) and compiled files (.br), the one it starts in first, which can't be assembly. The launch builds it with the compiler, assembler and loader on the first pack in disks, such as Bitsavers' tdisk4.dsk, and boots a copy of that pack that starts it, up to its first procedure. The copy is in no file unless you save it."
               },
               "commandLine": {
                 "type": "string",

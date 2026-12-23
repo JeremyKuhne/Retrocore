@@ -1,7 +1,8 @@
 # Building BCPL programs for the Xerox Alto
 
 `retrocore bcpl` builds a program from BCPL sources on your computer and puts it on an Alto disk pack. The compiler and
-the loader are the Alto's own: they run on an emulated Alto, from a copy of a pack that has them.
+the loader are the Alto's own: they run on an emulated Alto, from a copy of a pack that has them. A program can have
+[sources in assembly](#assembly) too, for the Alto's assembler.
 
 ```console
 > retrocore bcpl tdisk4.dsk hello.bcpl shout.bcpl --start
@@ -14,15 +15,17 @@ first time the pack boots, as the Executive then empties the file the command is
 
 ## The pack with the tools
 
-It needs the operating system, the compiler (`BCPL.RUN`), the loader (`BLDR.RUN`) and `Sys.Bk`, which tells the loader
-where the operating system's procedures are. Retrocore has none of these. Bitsavers' `tdisk4.dsk`, from its
+It needs the operating system, the loader (`BLDR.RUN`) and `Sys.Bk`, which tells the loader where the operating system's
+procedures are, and for the sources the compiler (`BCPL.RUN`) or the assembler (`ASM.RUN`). Retrocore has none of these.
+Bitsavers' `tdisk4.dsk`, from its
 [disks for the Salto simulator](https://bitsavers.trailing-edge.com/bits/Xerox/Alto/simulator/salto/disks/), has them
 all, with the compiler of March 10, 1980; unpack the `.Z` file first. Its `bcpl.dsk` lacks `Sys.Bk`.
 
 ## The sources
 
-- Name every source (`.bcpl`) and compiled file (`.br`) of the program, in the order the loader takes them. The program
-  starts at the first procedure of the first one and has its name; `--name` gives it another.
+- Name every source (`.bcpl` or `.asm`) and compiled file (`.br`) of the program, in the order the loader takes them.
+  The program starts at the first procedure of the first one, which must be BCPL's, and has its name; `--name`
+  gives it another.
 - A file that a source gets (`get "defs.d"`) comes from beside that source or, if it isn't there, from the pack, which
   has `SYSDEFS.D`, `STREAMS.D` and others.
   Two sources can't get different files of the same name.
@@ -40,6 +43,30 @@ external [ Ws; Main ]
 let Main() be Ws("Hello from BCPL*N")
 ```
 
+## Assembly
+
+A `.asm` file is assembled with `ASM.RUN`, and its procedures are called as BCPL's are:
+
+```text
+; AddUp(a, b) gives a + b.
+.bext AddUp
+.srel
+AddUp:   .AddUp
+.nrel
+.AddUp:  add 1,0
+         jmp 1,3
+.end
+```
+
+`.bext` is BCPL's `external`, `.srel` has the statics, here the procedure's, and `.nrel` the code. The first two
+arguments are in AC0 and AC1, the result goes in AC0, AC2 must be as it was, and the return is to the word after the
+one AC3 has. BCPL calls it once a source has `external [ AddUp ]`.
+
+- `.get "names.d"` and `.getnolist` take a file from beside the source, or from the pack, as `get` does. The assembler
+  stops without an error at the fourth level of them.
+- Upper and lower case are different, except in the assembler's own names, which are all in one or the other.
+- Two sources can't have the same name with different types, as both would make `<name>.BR`.
+
 ## Errors
 
 The compiler's errors are given at the lines of your files, and the loader's by file:
@@ -48,6 +75,9 @@ The compiler's errors are given at the lines of your files, and the loader's by 
 > retrocore bcpl tdisk4.dsk hello.bcpl
 hello.bcpl(6): error: UNDEFINED NAME: zork
 ```
+
+The assembler gives an error's line itself. Its `BAD ADDRESS FIELD`, `BAD VALUE` and `IMPROPER VALUE FOR
+STATIC` can mean a name that isn't defined, or is in another case. The rest here is about the compiler.
 
 The line is where the compiler noticed the error, which can be after the mistake, and mending one can bring up others.
 The compiler gives the source line and not its number, so for a line that is in more than one place, the error has the
@@ -82,12 +112,12 @@ The debugger knows the names in the program's load map, `<program>.BS`, a text f
 and static in octal. To debug a pack that `retrocore bcpl` made, copy the map out with
 `retrocore media get hello.dsk hello.BS --text`, and boot the pack with a launch whose `debugFile` is the map.
 
-A function breakpoint takes the name of a procedure or a label of the program's, the [call stack](Breakpoints.md) shows the procedures
-by name, and the disassembly and the memory view name the procedures and the static variables while the program is in
-memory.
+A function breakpoint takes the name of a procedure or a label of the program's, the [call stack](Breakpoints.md)
+shows the procedures by name, and the disassembly and the memory view name the procedures and the static variables while
+the program is in memory.
 
 - The code after an inner procedure, in the one around it, has the inner one's name, as the map doesn't say where a
-  procedure ends.
+  procedure ends. In an assembly source, a label with a static of its own names the code after it, up to the next one.
 - When two files, or two procedures, have the same name for something that isn't external, the first has the plain name
   and the next is `file::name`, then `file::name2`. The file's name has `_` for what isn't a letter or a digit, and
   before a first digit.
@@ -99,4 +129,5 @@ The program's `<program>.SYMS` is for Swat, the Alto's own debugger. The BCPL so
 through yet.
 
 Xerox's *BCPL Reference Manual* (September 1979) describes the language, the compiler and the loader, and the *Alto
-Operating System Reference Manual* the procedures a program can call.
+Operating System Reference Manual* the procedures a program can call. The assembler is in *Alto Subsystems* (October
+1979), and its instructions in the *Alto Hardware Manual*.

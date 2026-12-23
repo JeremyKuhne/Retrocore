@@ -1136,7 +1136,7 @@ internal sealed class MainWindow : Window
             "Ctrl+F12 or Ctrl+Break",
             host.Reset);
 
-        _keysPanel.Show(host.Model ?? _session.CatalogMachine?.Label ?? "Machine", KeyShortcuts.For(machine, host.Model), keys);
+        _keysPanel.Show(host.Name, KeyShortcuts.For(machine, host.Model), keys);
     }
 
     // The 64's, the Ataris' and the TI's joystick on the keys: off, the port most games read, then the other.

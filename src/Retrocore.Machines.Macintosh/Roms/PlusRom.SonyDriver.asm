@@ -498,7 +498,7 @@ DiskConstants:
     moveq #ERROR_CONTROL,d0
 
     ;; Ends a request, with <JIODone>.
-    ;; In: d0 = the result, which goes into <DriverError> unless it is 0, a word
+    ;; In: d0 = the result, a word, which goes into <DriverError> unless it is 0
     End:
     tst.w d0
     beq NoError
@@ -528,12 +528,12 @@ ControlTable:
 
 ;; Does a control call, one of <DiskControl>.
 ;; In: a0 = the request, an <IoParam>
-;; Out: d0 = the result, for a call that has ended, or 0, d1-d4, a word, a0-a4 = changed
+;; Out: d0 = the result, for a call that has ended, or 0, d1-d4, a0-a4 = changed
 .proc ControlDisk
     move.w [IoParam::CONTROL_CODE,a0],d0
     cmpi.w #CONTROL_KILL,d0
     bne NotKill
-    moveq #ERROR_NOT_IN_QUEUE,d0
+    moveq #-1,d0
     rts
     NotKill:
     movea.l [DiskVariables].w,a1
@@ -973,7 +973,7 @@ ControlTable:
     sub.w [DiskVariable::CACHED_TRACK,a1],d0
     beq Done
     Another:
-    moveq #ERROR_NOT_IN_QUEUE,d0
+    moveq #-1,d0
     Done:
     rts
 .endproc

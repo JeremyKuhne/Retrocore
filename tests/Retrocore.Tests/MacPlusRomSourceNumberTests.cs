@@ -256,7 +256,6 @@ public sealed class MacPlusRomSourceNumberTests
             _calls.Call(Arithmetic, _calls.Words(way | 0x40), SetState);
             double third = Operate(Divide, 1, 3);
             (third > 1.0 / 3).Should().Be(isUp, $"${way:X4} rounds 1/3");
-            ((float)third).Should().Be((float)third).And.Be((float)third);
             third.Should().Be((double)(float)third, "results are rounded as singles");
         }
 
@@ -269,7 +268,7 @@ public sealed class MacPlusRomSourceNumberTests
     }
 
     /// <summary>
-    ///  Logarithms, powers, the functions of angles and those for interest are right to more digits than a double number
+    ///  Logarithms, powers, the functions of angles and those for interest are right to as many digits as a double number
     ///  has, all but its last few bits.
     /// </summary>
     [TestMethod]

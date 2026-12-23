@@ -80,7 +80,7 @@ NEAR_1_BIT = 2
     ;; The first byte of the package's master pointer, to give back its lock at the end.
     PACKAGE_STATE = -48
     LOCALS = -48
-    ;; Four <Extended> numbers. The first is mostly the whole part or the square.
+    ;; Four <Extended> numbers. <ElementaryCall::WORK_1> is mostly the whole part or the square.
     WORK_4 = -46
     WORK_3 = -36
     WORK_2 = -26
@@ -113,7 +113,7 @@ NEAR_1_BIT = 2
 ;; The largest power for which <WholePower> and <AnyPower> multiply, rather than use logarithms.
 MOST_MULTIPLIED = 255
 
-;; The first word of an <Extended> for 2 to the powers -128, 8 and 64. As a signed word, one with a minus is lower than
+;; The first word of an <Extended> for 2 to the powers -128, 8 and 128. As a signed word, one with a minus is lower than
 ;; all.
 TINY_RATE = $3F7F
 LARGE_POWER = $4007
@@ -1333,7 +1333,7 @@ ElementaryRoutines:
     bgt FiniteRate
     blt InfiniteRate
 
-    ; Without a rate, it is the number of periods.
+    ; The result is the number of periods: without a rate, or endless ones.
     ToPeriods:
     movea.l a4,a1
     movea.l d4,a0

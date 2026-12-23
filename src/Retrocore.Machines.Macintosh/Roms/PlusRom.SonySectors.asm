@@ -85,9 +85,6 @@ SYNC_READ = 5
 ;; The bit of <DiskVariable::TRACK>'s high byte for the disk's upper side.
 SIDE_1_BYTE_BIT = SIDE_1_BIT - 8
 
-;; How many turns of the track <VerifyTrack> lets go by for a sector.
-VERIFY_TURNS = 4
-
 ;; The marks before a sector's address, and the ones after it: three bytes, and two of these.
 AddressMarks:
     .byte $D5, $AA, $96, $DE, $AA, $FF
@@ -102,7 +99,7 @@ AddressMarks:
 ;;
 ;; The VIA's port A shows in bit 7 if the SCC has a byte: then it is clear. So "tst.b [a5]", and "move.b [a6],-[a7]" if
 ;; that is positive, takes it.
-;; In: d0 = how many bytes are on the stack, besides this routine's return address, up to where the serial bytes start
+;; In: d0 = how many bytes are on the stack, with this routine's return address, up to where the serial bytes start
 ;; Out: a5 = the VIA's port A, a6 = the SCC's data register of port A, PolledBytesEnd = the end of the bytes on the
 ;;   stack
 ;; Keeps: d0-d7, a0-a4
@@ -921,7 +918,7 @@ FormatSpeedLimits:
     bra WriteAgain
 .endproc
 
-;; Writes a side of a track: every sector gets its address and data that is all zeros but has a wrong sum.
+;; Writes a side of a track: every sector gets its address and data that is all zeros.
 ;; In: d6 = the track, with <SIDE_1_BIT>, a word, (a7) = the return address, which goes to <DiskResume>
 ;; Out: d0 = 0, or <ERROR_LATE_WRITE>, a word, zero = set for 0, a1 = <SectorTemplate>, (a7) = the serial port's bytes
 .proc WriteTrack
@@ -1042,15 +1039,15 @@ FormatSpeedLimits:
     ; D2 is the track, D6 the side, and D7 the format, all as bytes for the disk. D5 is the sum but for the sector.
     FormatKnown:
     movea.l [NibbleTableAddress].w,a1
-    move.b [DriveRecord::TRACK,a1,d3.w],d7
+    move.b [0,a1,d3.w],d7
     move.b d3,d5
     moveq #LOW_BITS,d3
     and.b d6,d3
-    move.b [DriveRecord::TRACK,a1,d3.w],d2
+    move.b [0,a1,d3.w],d2
     eor.b d3,d5
     lsr.w #NIBBLE_BITS,d6
     eor.b d6,d5
-    move.b [DriveRecord::TRACK,a1,d6.w],d6
+    move.b [0,a1,d6.w],d6
 
     ; The first, third and other odd places get the sectors from 0 on, the even ones those from the middle on.
     move.w d0,d1
@@ -1060,7 +1057,7 @@ FormatSpeedLimits:
     swap d1
     clr.w d1
     NextSector:
-    move.b [DriveRecord::TRACK,a1,d1.w],d3
+    move.b [0,a1,d1.w],d3
     moveq #0,d4
     move.b d5,d4
     eor.b d1,d4
@@ -1069,7 +1066,7 @@ FormatSpeedLimits:
     move.b d3,[a0]+
     move.b d6,[a0]+
     move.b d7,[a0]+
-    move.b [DriveRecord::TRACK,a1,d4.w],[a0]+
+    move.b [0,a1,d4.w],[a0]+
     adda.w #Template::SECTOR - Template::ADDRESS_END,a0
     move.b d3,[a0]+
     addq.w #1,d1

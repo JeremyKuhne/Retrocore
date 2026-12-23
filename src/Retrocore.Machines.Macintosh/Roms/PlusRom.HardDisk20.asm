@@ -182,10 +182,10 @@ RESTART_TIME = 20000
     move.l [DiskVariable::MESSAGE + DiskMessage::KIND,a1],[DriveRecord::KIND,a1,d1.w]
     move.l [DiskVariable::MESSAGE + DiskMessage::ABILITIES,a1],d0
     swap d0
-    move.l d0,[DriveRecord::TWO_SIDED,a1,d1.w]
-    clr.b [DriveRecord::ERRORS,a1,d1.w]
+    move.l d0,[DriveRecord::BLOCKS_LOW,a1,d1.w]
+    clr.b [DriveRecord::BLOCKS_HIGH,a1,d1.w]
     lsr.w #8,d0
-    move.b d0,[DriveRecord::SPEEDS,a1,d1.w]
+    move.b d0,[DriveRecord::ABILITIES,a1,d1.w]
     btst #DISK_LOCKED_BIT,d0
     sne [DriveRecord::PROTECTED,a1,d1.w]
     btst #DISK_EJECTS_BIT,d0
@@ -306,7 +306,7 @@ RESTART_TIME = 20000
 
 ;; Waits until the hard disk is ready to answer: <DiskVariable::POLLS_LEFT> times <DiskVariable::POLL_TIME>.
 ;; In: a0 = the IWM, a1 = <DiskVariables>
-;; Out: negative = clear if it is ready, d0, a3 = changed
+;; Out: negative = clear if it is ready, a0 = the IWM, a1 = <DiskVariables>, d0-d2, a2-a3 = changed
 .proc WaitForHardDisk
     movea.l [a7]+,a3
     LookAgain:
@@ -395,7 +395,7 @@ RESTART_TIME = 20000
     bra AddTags
 
     ;; Goes on after a block: with a write, sends the next one.
-    ;; In: a1 = <DiskVariables>, d3-d7, a4-a5 = as <ReceiveAnswer> has them
+    ;; In: a1 = <DiskVariables>, d1 = the command, a byte, d3-d7, a4-a5 = as <ReceiveAnswer> has them
     NextBlock:
     tst.b d1
     beq Sent
@@ -424,11 +424,11 @@ RESTART_TIME = 20000
 .endproc
 
 ;; Takes a hard disk's answer, and after one for a block of a write, sends the next block.
-;; In: a1 = <DiskVariables>, d3 = how many blocks are left, d4, d6-d7, a byte, a4-a5 = as <SendCommandToDisk> leaves
+;; In: a1 = <DiskVariables>, d3 = how many blocks are left, a byte, d4, d6-d7, a4-a5 = as <SendCommandToDisk> leaves
 ;;   them
-;; Out: d0 = 0, or 1 for an error, zero = set if there are more blocks to come, d3 = 1 more than what is left at the end
-;;   or after an error, a word, d4 = 1 more for a block that went well, a4-a5 = after its data and tags,
-;;   DiskVariable::HARD_DISK_ERROR = the error, DiskVariable::ERROR_KIND = its kind
+;; Out: d0 = 0 at the end, 1 for an error, else changed, zero = set if there are more blocks to come, d3 = 1 more than
+;;   what is left at the end or after an error, a word, d4 = 1 more for a block that went well, a4-a5 = after its data
+;;   and tags, DiskVariable::HARD_DISK_ERROR = the error, DiskVariable::ERROR_KIND = its kind
 .proc ReceiveAnswer
     movea.l [IwmAddress].w,a0
     lea [Iwm::Q6_OFF,a0],a3
@@ -1092,7 +1092,8 @@ RESTART_TIME = 20000
 
 ;; Resets a hard disk, and waits until it is ready: up to 18 seconds.
 ;; In: a1 = <DiskVariables>
-;; Out: d0 = 0, or -1 if it doesn't get ready, zero = set for 0, a0 = the IWM, a1 = <DiskVariables>, a2-a3 = changed
+;; Out: d0 = 0, or -1 if it doesn't get ready, zero = set for 0, a0 = the IWM, a1 = <DiskVariables>, d1-d2, a2-a3 =
+;;   changed
 .proc ResetHardDisk
     movea.l [a7]+,a3
     bsr.w SelectDrive
@@ -1122,7 +1123,7 @@ RESTART_TIME = 20000
     jmp [a3]
     NotReady:
     tst.b [Iwm::Q6_OFF,a0]
-    moveq #ERROR_NOT_IN_QUEUE,d0
+    moveq #-1,d0
     jmp [a3]
 .endproc
 
@@ -1132,7 +1133,7 @@ RESTART_TIME = 20000
     bne Done
     lea [DiskVariable::ICON,a1],a2
     movea.l [a1],a0
-    movea.l [IoParam::ROUTINE,a0],a0
+    movea.l [DeviceEntry::FIRST_REQUEST,a0],a0
     move.l a2,[IoParam::CONTROL_PARAMETERS,a0]
     Done:
     bra.w TransferHardDisk::End

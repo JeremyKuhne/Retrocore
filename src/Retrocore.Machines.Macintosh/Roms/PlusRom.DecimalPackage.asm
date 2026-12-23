@@ -667,7 +667,7 @@ FIRST_BYTE_BIT = 24
     ExponentDigits:
     moveq #0,d0
 
-    ; Writes the number in D3, with at least as many digits as D0 has words.
+    ; Writes the number in D3, with at least one digit more than D0 has words.
     WriteNumber:
     lea [PowersOfTen,pc],a1
     FindPower:

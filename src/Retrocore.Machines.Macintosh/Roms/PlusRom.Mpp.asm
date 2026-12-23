@@ -44,8 +44,8 @@
     TASK = $7C
     ;; The routine for more control calls, <NamesControl>. The high byte's top bit is set if there is one.
     MORE_CALLS = $8A
-    ;; The table of three branches at <NamesRoutines>. The high byte's top bit is set while the socket for names is
-    ;; open.
+    ;; The address of <NamesRoutines>. The high byte's top bit is set once the socket for names has been asked for, also
+    ;; if that failed.
     NAMES_ROUTINES = $8E
     ;; The <NamesVariable>s.
     NAMES = $92
@@ -68,7 +68,8 @@
     CLEAR_TO_SEND = $AE
     ;; Set when another computer has the node's number that is tried.
     NODE_IN_USE = $AF
-    ;; Set while a node's number is tried, or, by <AskForBridge>, while its packet is sent.
+    ;; Set while a packet that tries a node's number is sent. <AskForBridge> uses it the other way round: it is set when
+    ;; its packet has been sent.
     TRYING = $B0
     ;; While a packet waits for the line, how many more times <WatchLink> lets it wait.
     WAITS_LEFT = $B1
@@ -308,8 +309,8 @@ MppRoutines:
     jsr [NamesRoutines::Second - NamesRoutines,a3]
 
     ;; Goes to the routine for the control calls about names.
-    ;; In: d3 = the call's code, counted from <MppControl::ANSWER_LOOKUP>, a word, a0 = the parameter block,
-    ;;   a2 = <MppVariable>
+    ;; In: d3 = the call's code, counted from <MppControl::ANSWER_LOOKUP>, a word, or below 0 for a heap that is made
+    ;;   anew, a0 = the parameter block, a2 = <MppVariable>
     MoreCalls:
     move.l [MppVariable::MORE_CALLS,a2],d2
     bpl LoadNames::ToDone
@@ -421,7 +422,8 @@ MppRoutines:
 ;; <MppVariable::DATAGRAMS>.
 .proc DatagramRoutines
     bra SendDatagram
-    bra OpenSocket::Open ; The second one.
+    Second:
+    bra OpenSocket::Open
 .endproc
 
 ;; Sends a datagram, with a short header if it stays on this network. It fills in both headers, but for the address that
@@ -493,8 +495,8 @@ MppRoutines:
     Done:
     rts
 
-    ; Moves the type and the sockets to where a short header has them: right after the length, which comes 8 bytes later
-    ; than in a long one.
+    ; Moves the type and the sockets to where a short header has them, right after the length: 8 bytes before their
+    ; places in a long one.
     ShortHeader:
     movea.l a3,a0
     addq.w #DatagramHeader::TYPE - DatagramHeader::TO_NETWORK,a0
@@ -594,7 +596,7 @@ MppRoutines:
     moveq #TYPE_PLACES - 1,d2
     NextPlace:
     lea [MppVariable::TYPES,a2,d2.w],a3
-    tst.b [a3] ; This leaves the minus flag as it is.
+    tst.b [a3] ; A free place has a minus.
     dbmi d2,NextPlace
     bpl End
     lsl.w #2,d2

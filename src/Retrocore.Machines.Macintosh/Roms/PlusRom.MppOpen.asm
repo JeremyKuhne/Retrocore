@@ -119,7 +119,7 @@ SccClosed:
     move.l a2,[ABusVars].w
     move.l a1,[PortBInput].w
 
-    ; Takes the serial drivers' entries out that belong to drivers without a version, those of the ROM.
+    ; Takes the serial drivers' entries out if the drivers have no version. The ROM's have one.
     movea.l [UTableBase].w,a0
     movea.l [SERIAL_OUTPUT_UNIT,a0],a3
     move.l a3,d0
@@ -205,7 +205,7 @@ SccClosed:
     move.b [a2],[SPATalkB].w
     st [MppVariable::NODE_SETTLED,a2]
     lea [SPValid].w,a0
-    moveq #ERROR_NOT_IN_QUEUE,d0
+    moveq #-1,d0
     Trap WriteParam
 
     ; The routines for datagrams, and the socket for the bridges' packets.
@@ -307,7 +307,7 @@ SccPackets:
     SccPair SCC_CLOCK_STATUS, $E0      ; FM0, and the checksum starts with ones
     SccPair SCC_FRAME_ADDRESS, 0       ; the computer's node, not known yet
     SccPair 7, $7E                     ; a frame's start and end
-    SccPair 12, 6                      ; the bits' rate: 3.672 MHz / (2 * (6 + 2)), 230.4 kHz
+    SccPair 12, 6                      ; the bits' rate: 3.672 MHz / (2 * (6 + 2)), some 230 kHz
     SccPair 13, 0
     SccPair SCC_CLOCK, $C0             ; FM for the clock's recovery
     SccPair SCC_RECEIVER, RECEIVER_ON

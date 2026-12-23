@@ -331,7 +331,7 @@ SenderStart:
 
 ;; Sends a byte as soon as the SCC can take it.
 ;; In: a0-a1 = the SCC, d3 = the byte, a byte
-;; Out: zero = set if it can't, d1 = changed
+;; Out: d1 = -1 if it couldn't be sent, else 0 or more, a word, with the flags for it
 ;; Keeps: d0, d2-d7, a0-a7
 .proc SendLinkByte
     moveq #$1E,d1
@@ -545,7 +545,7 @@ SenderStart:
     ForUs:
     subq.b #1,d2
     beq Enquiry
-    subq.b #TYPE_PLACES - 1,d2
+    subq.b #LinkType::REQUEST_TO_SEND - LinkType::ENQUIRY,d2
     beq CheckRequest
     subq.b #1,d2
     seq [MppVariable::CLEAR_TO_SEND,a2]
@@ -644,7 +644,7 @@ SenderStart:
     Failed:
     btst #SCC_OVERRUN_BIT,d1
     bne Lost
-    moveq #ERROR_NOT_IN_QUEUE,d0
+    moveq #-1,d0
     TooShort:
     subq.w #1,d0
     BadChecksum:
@@ -732,7 +732,7 @@ SenderStart:
     and.b [a0],d0
     beq ReadRest::Done
     bmi Ended
-    moveq #ERROR_NOT_IN_QUEUE,d0
+    moveq #-1,d0
     bra Failed
     TooShort:
     moveq #-3,d0

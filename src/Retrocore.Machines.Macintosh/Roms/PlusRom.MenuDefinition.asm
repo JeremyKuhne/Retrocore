@@ -40,7 +40,7 @@ ICON_ITEM_WIDTH = 40
 ;; The number of the resource for an item's icon 0.
 FIRST_ITEM_ICON = 256
 
-;; The width of the widest character of the system's font, and what <MenuDefinition> takes for it.
+;; The width of the widest character of the system's font.
 CHICAGO_WIDEST = 14
 
 ;; The character of the key's sign.

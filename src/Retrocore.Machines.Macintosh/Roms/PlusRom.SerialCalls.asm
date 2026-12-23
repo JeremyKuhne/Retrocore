@@ -61,7 +61,7 @@ SERIAL_STATUS = 8
 STOPPED_BY_DTR_BIT = 6
 STOPPED_BY_XOFF_BIT = 7
 
-;; The SCC's clock, 3.672 MHz, by twice the 16 clocks of a bit: a rate is this by the generator's value and 2.
+;; About the SCC's clock, 3.672 MHz, by twice the 16 clocks of a bit: a rate is this by the generator's value and 2.
 SERIAL_CLOCK = 114709
 
 ;; The bit of the SCC's register 5 for a break.

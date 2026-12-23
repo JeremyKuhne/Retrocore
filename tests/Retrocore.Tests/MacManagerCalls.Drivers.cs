@@ -290,7 +290,7 @@ internal sealed partial class MacManagerCalls
         return (short)_calls.Registers(Trap("Control"), request).D0;
     }
 
-    // Gets what a driver tells: 22 bytes.
+    // Gets the first 6 bytes of what a driver tells.
     private int Status(int driver, int code, uint to, int drive = 0)
     {
         uint request = _calls.Bytes(new byte[80]);

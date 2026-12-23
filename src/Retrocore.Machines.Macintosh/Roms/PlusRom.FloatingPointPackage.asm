@@ -39,7 +39,7 @@
     ;; Compares the destination with the source: <CompareNumbers>. The source has a format.
     ;; Also: FOCMP (INSIDEMAC2)
     COMPARE = 8
-    ;; Compares them, and raises <FloatFlag::INVALID> if there is no order.
+    ;; Compares them, and raises <FloatFlag::INVALID> if there is no order. The source has a format.
     ;; Also: FOCPX (INSIDEMAC2)
     COMPARE_ORDERED = 10
     ;; Leaves the remainder of the destination divided by the source: <TakeRemainder>. The source has a format.
@@ -274,7 +274,8 @@ QUIET_BIT = 30
     LESS = $19
 .endenum
 
-;; A decimal number: the value of its digits as a whole number, times 10 to the power of its exponent.
+;; A decimal number: the value of its digits as a whole number, times 10 to the power of its exponent. Of 20 digits the
+;; last doesn't count: it only says that there are more than the first 19.
 .enum Decimal
     SIGN = 0 ;; 1 for a minus, else 0: a byte, and one that isn't used.
     EXPONENT = 2 ;; The exponent, a word.
@@ -326,8 +327,8 @@ ONE_NUMBER = OperationWord::READS_DESTINATION | OperationWord::WRITES_NUMBER
 CONVERSION = OperationWord::READS_SOURCE | OperationWord::WRITES_NUMBER | OperationWord::TWO_ADDRESSES
 ARITHMETIC = ONE_NUMBER | OperationWord::READS_SOURCE | OperationWord::TWO_ADDRESSES
 
-;; The same bits in D6, and those of the destination's format: a whole number, a long, a long of 64 bits. The last two
-;; are bits of the operation: it isn't a comparison, and a comparison that needs an order.
+;; The same bits in D6, and those of the destination's format: a whole number, a long, a long of 64 bits.
+;; <NOT_COMPARISON_BIT> and <NEEDS_ORDER_BIT> are bits of the operation.
 SINGLE_RESULT_BIT = 31
 DOUBLE_RESULT_BIT = 30
 WHOLE_RESULT_BIT = 26
@@ -607,8 +608,8 @@ FloatRoutines:
 ;; In: d0 = its <FloatFormat> divided by $400, other bits don't count; a3 = the number's address; d2, d3, d6 = as they
 ;;   are without this number
 ;; Out: d4-d5 = its digits, a4 = its exponent, d6 = with its sign, and <FloatFlag::INVALID> raised for a
-;;   <NumberClass::SIGNALING_NAN>; d2 = 2 more for what is not a number, d3 = 2 more for zero and 4 more for infinity,
-;;   bit 31 set for a number that wasn't normal, a word; d0-d1 = changed
+;;   <NumberClass::SIGNALING_NAN>; d2 = 2 more for what is not a number, d3 = 2 more for zero and 4 more for infinity, a
+;;   word, and bit 31 set for a number that wasn't normal; d0-d1 = changed
 ;; Keeps: d7, a0-a3, a5-a6
 .proc UnpackNumber
     clr.l d4
@@ -1001,7 +1002,7 @@ FloatRoutines:
 ;; to round.
 ;; In: a3 = the highest exponent, a4 = the exponent, d6 = the operation, a0 = the address of <FloatingState>
 ;; Out: zero = false if the largest number is the result; a4, d4-d5 = infinity if the exponent is too high; d6 = with
-;;   <FloatFlag::OVERFLOW> and <FloatFlag::INEXACT> then; d0.w, d1 = changed
+;;   <FloatFlag::OVERFLOW> and <FloatFlag::INEXACT> then; d0-d1 = changed
 ;; Keeps: d2-d3, d7, a0-a3, a5-a6
 .proc CheckOverflow
     cmpa.l a4,a3
@@ -1332,7 +1333,7 @@ FloatRoutines:
     adda.l a3,a4
     suba.w #EXPONENT_BIAS - 1,a4
 
-    ; The product of four pairs of longs. Those with a low long of 0 are left out.
+    ; The product of four pairs of longs. Those with the source's low long are left out if that is 0.
     movem.l d5-d6/a0,-[a7]
     movea.l d4,a3 ; The source's high long. Its low one is at the stack's top.
     clr.l d4
@@ -2363,7 +2364,8 @@ FloatRoutines:
 ;; that makes the result fall on the right side, and what is lost leaves a mark in the last digit.
 ;; In: a3 = the number's address, with the power of ten's place after it, as in <DecimalWork>; d3 = the power, a word,
 ;;   d7 = 0 if the number has no digits more, a byte, a0 = the address of <FloatingState>
-;; Out: d0-d2, d6-d7, a1-a2 = changed; the flags = as they were, and <FloatFlag::INEXACT> if digits were lost
+;; Out: d0-d2, d6-d7, a1-a2 = changed; the flags = as they were, and those that the multiplication or division raised,
+;;   with <FloatFlag::INEXACT> if digits were lost
 ;; Keeps: d3-d5, a0, a3-a6
 .proc ScaleByTens
     move.b [a0],d6

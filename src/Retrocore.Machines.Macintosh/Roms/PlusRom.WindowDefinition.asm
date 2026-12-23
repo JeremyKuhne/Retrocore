@@ -78,11 +78,12 @@ BOX_IMAGE_POINTS = 16
 ZOOM_SLACK = 7
 ZOOM_MARGIN = 3
 
-;; How many points a title leaves free at each side that has a box, and where the stripes end before the box to zoom.
+;; How many points a title leaves free at each side that has a box, and how far from the title's end those at its right
+;; start at most, for a box to zoom.
 TITLE_BOX_ROOM = 32
 ZOOM_BOX_MARGIN = 26
 
-;; How wide a dialog's frame is outside its content.
+;; How much wider a dialog's frame is than the one of another window.
 DIALOG_FRAME = 7
 
 ;; How many lines and points a scroll bar and the size box have inside the frame.
@@ -463,8 +464,7 @@ TitleStripes:
 
 ;; Draws a window's title in the middle of its line, or from the box on if it is too long.
 ;; In: a3 = the window, Scratch8 = the title's rectangle inside the frame, d6 = <WindowDefinitionCall::KIND>, a word
-;; Out: d3 = where the stripes at its left end, a word, d4 = where those at its right start, d0-d2, a word, a0-a1 =
-;;   changed
+;; Out: d3 = where the stripes at its left end, a word, d4 = where those at its right start, d0-d2, a0-a1 = changed
 .proc DrawTitle
     move.w [Scratch8 + 6].w,d4
     move.w d4,d3

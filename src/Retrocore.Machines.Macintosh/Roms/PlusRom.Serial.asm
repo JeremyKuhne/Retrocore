@@ -119,7 +119,7 @@ CHARACTER_BITS_MASK = $0C00
 ;; The setting for a port that has none: 9,600 bits a second, 8 bits, no parity, 2 stop bits.
 FIRST_SETTING = $CC0A
 
-;; The bit of a <SerialSettings> register's number that says that the value is in <SerialVariable>.
+;; The value of a register in <SerialSettings> that says that the real one is in <SerialVariable>.
 VARIABLE_VALUE = $FF
 
 ;; The version of the serial drivers, which goes into their <DeviceEntry>s.
@@ -268,7 +268,7 @@ PrinterOutput:
 
 ;; Opens the driver .AOut: makes the modem port's variables, sets the port as <SPPortA> says, and takes its interrupts.
 ;; In: a1 = the driver's <DeviceEntry>
-;; Out: d0 = the result, d1-d4, a0, a word, a2-a4 = changed
+;; Out: d0 = the result, d1-d4, a0, a2-a4 = changed
 .proc OpenSerialA
     bsr TakePort
     lea [PortAVariables].w,a2
@@ -288,7 +288,7 @@ PrinterOutput:
 
 ;; Opens the driver .BOut, as <OpenSerialA> does .AOut, with <SPPortB>.
 ;; In: a1 = the driver's <DeviceEntry>
-;; Out: d0 = the result, d1-d4, a0, a word, a2-a4 = changed
+;; Out: d0 = the result, d1-d4, a0, a2-a4 = changed
 .proc OpenSerialB
     bsr TakePort::TakePrinterPort
     lea [ABusVars].w,a2
@@ -349,7 +349,7 @@ PrinterOutput:
 
     ;; Sets the port.
     ;; In: a2 = <SerialVariable>, d4 = the setting, a word
-    ;; Out: d0 = 0, d1-d4, a0-a1, a long, a3-a4 = changed
+    ;; Out: d0 = 0, d1-d4, a3-a4 = changed
     Set:
     move.w #STOP_BITS_MASK,d0
     and.w d4,d0
@@ -488,7 +488,7 @@ ClosedSettings:
 
 ;; Closes the driver .AOut: sets the modem port back, and gives it free.
 ;; In: a1 = the driver's <DeviceEntry>
-;; Out: d0 = 0, d1-d3, a0, a long, a2-a6 = changed
+;; Out: d0 = 0, d1-d3, a0, a2-a6 = changed
 .proc CloseSerialA
     clr.l [DiskHook].w
     lea [Lvl2DT + 16].w,a4
@@ -500,7 +500,7 @@ ClosedSettings:
 
 ;; Closes the driver .BOut in the same way.
 ;; In: a1 = the driver's <DeviceEntry>
-;; Out: d0 = 0, d1-d3, a0, a long, a2-a6 = changed
+;; Out: d0 = 0, d1-d3, a0, a2-a6 = changed
 .proc CloseSerialB
     lea [Lvl2DT].w,a4
     lea [ExtStsDT].w,a5

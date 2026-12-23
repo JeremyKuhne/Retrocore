@@ -188,7 +188,7 @@ SoundDriver:
 .endproc
 
 ;; Does a control call: 0 for nothing, <SET_VOLUME> for the volume, and any greater number to fill the buffer with a
-;; level. Those below <SET_VOLUME>, as the one for ending the requests, stop the sound.
+;; level. <CONTROL_KILL> stops the sound.
 ;; In: a0 = the request, a1 = the driver's <DeviceEntry>
 .proc ControlSound
     move.w [IoParam::CONTROL_CODE,a0],d0
@@ -301,7 +301,7 @@ SoundDriver:
     movea.l [DeviceEntry::FIRST_REQUEST,a1],a0
     move.l [IoParam::ACTUAL,a0],d0
 
-    ; The tones start after <SoundKind>. The next one is there if the request has 4 more bytes.
+    ; The tones start after <SoundKind>. The next one is there if the request has more than 4 bytes more.
     movea.l [IoParam::BUFFER,a0],a1
     adda.l d0,a1
     addq.l #2,a1
@@ -543,8 +543,8 @@ SoundDriver:
     movea.l [a7]+,a4
 
     ;; Gets the sound's request, and ends it if all of it has been played.
-    ;; Out: a0 = the request, d0 = how many bytes have been played, zero = set if there is no request or it has ended,
-    ;;   a1 = the driver's <DeviceEntry>, or changed at the end of a request
+    ;; Out: a0 = the request, d0 = how many bytes have been played, or 0, zero = set if there is no request or it has
+    ;;   ended, a1 = the driver's <DeviceEntry>, or changed at the end of a request
     CheckEnd:
     movea.l [SoundDevice].w,a1
     move.l [DeviceEntry::FIRST_REQUEST,a1],d0

@@ -612,7 +612,7 @@ AtpRoutines:
     beq FindOnce
     NextRest:
     clr.w [AnswerBuffer::RECEIVED,a1]
-    adda.w #AtpReply::SIZE,a1
+    adda.w #AnswerBuffer::SIZE,a1
     subq.b #1,d2
     bne NextRest
     FindOnce:
@@ -714,7 +714,7 @@ AtpRoutines:
     addq.b #1,[a3]
     Counted:
     movea.l -[a3],a3
-    mulu #AtpReply::SIZE,d2
+    mulu #AnswerBuffer::SIZE,d2
     adda.w d2,a3
     move.w [AtpAnswer::LENGTH,a0],[a3]+
     move.l [AtpAnswer::DATA,a0],[a3]+
@@ -1029,7 +1029,7 @@ AtpRoutines:
 .endproc
 
 ;; <AtpListener>'s part for a request: reads its data into the buffer of the first call that waits for one.
-;; In: d2 = twice <AtpHeader::CONTROL>, a byte, d0 = the socket, a byte, a5 = <AtpVariable>
+;; In: d2 = <AtpHeader::CONTROL>, a byte, d0 = the socket, a byte, a5 = <AtpVariable>
 .proc TakeAtpRequest
     add.b d2,d2
     bpl SkipTwo

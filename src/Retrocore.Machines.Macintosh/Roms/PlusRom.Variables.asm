@@ -290,7 +290,7 @@ DiskCallStack = $036E
 WorkingDirectories = $0372
 
 ;; The File Manager's flags: a byte. Bit 6 is set to have no call search <SearchPath>, and bit 5 for the call that runs.
-;; Bit 7 is for <TransferDisk>, bit 1 is set while a call is about a directory and not a file, and bit 0 for
+;; Bit 7 is for <TransferBlocks>, bit 1 is set while a call is about a directory and not a file, and bit 0 for
 ;; <GetCatInfo>, which tells about directories too.
 FileFlags = $0376
 
@@ -674,7 +674,7 @@ WriteBlocksVector = $0718
 ;; Where <SystemTable> has <ReadBlocks>.
 ReadBlocksVector = $071C
 
-;; Where <SystemTable> has <TransferDisk>.
+;; Where <SystemTable> has <TransferBlocks::Routine>.
 TransferBlocksVector = $0720
 
 ;; Where <SystemTable> has <ReadDiskBlocks>.

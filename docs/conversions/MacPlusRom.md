@@ -326,7 +326,8 @@ The drafter's, recorded for the owner's review.
   as a return address stays on the stack. TextEdit's calls do the same when there is no memory for a small block.
   `UnlodeScrap` doesn't look at the error of opening its file, nor `PutScrap` at that of its first bytes.
 - `SCSIStat` puts its result over the caller's D4 and not in the result, and `SCSIReset` doesn't write one. A number of
-  a SCSI call isn't checked. In a transfer's program, a loop whose count is 0 ends the program.
+  a SCSI call isn't checked. In a transfer's program, a loop ends the program when its count gets to 0. When another
+  device takes the bus, the high byte of the error is wrong.
 - The rest of this list is from reading the code, but for what says that it ran. In the Time Manager a task's time is a
   long, where *Inside Macintosh*, Volume IV, has a word, so that a task of its 12 bytes is 2 too short. The disk
   driver's own task is one of those, and the long goes over the high word of the address after it.
@@ -344,7 +345,8 @@ The drafter's, recorded for the owner's review.
   don't list.
 - `.MPP` has room for 14 sockets. Its call to load the names' protocol does nothing, and a routine that closes a socket
   has no caller. The checksum of a transaction's long datagram counts the byte for the kind as 3 when it was written
-  over.
+  over. When a byte can't be sent, `SendLinkByte`'s callers don't notice. When the data of an `addResponse` call is too
+  long, `.ATP` keeps one of its three packets for good.
 - Opening `.AOut` without enough memory leaves the port taken. The end of a break turns DTR on even if it was off. When
   DTR has stopped the other computer and the buffer gets full, no XOff is sent. The interrupts of CTS go off after 80
   changes in a tick.
@@ -353,4 +355,4 @@ The drafter's, recorded for the owner's review.
 - Package 7 takes any character for a digit in `StringToNum`, by its low four bits, and reads `1E65540` as 1E4 (both
   run). A number of a call that it doesn't have leaves the parameters on the stack.
 - Package 5 has *e* and a quarter of pi among its constants, which nothing uses.
-- In package 4, two odd numbers of operations lead beyond the table, and the form `$1800` for a result never ends.
+- In package 4, two odd numbers of operations lead beyond the table.

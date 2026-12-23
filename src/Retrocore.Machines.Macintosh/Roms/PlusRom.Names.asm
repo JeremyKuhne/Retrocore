@@ -158,8 +158,8 @@ ANY_NAME = '='
 ;; Also: star (INSIDEMAC3)
 OWN_ZONE = '*'
 
-;; Three branches, for <MppVariable::NAMES_ROUTINES>: the answer to another computer's question, a program's heap that
-;; is made anew, and the listener of <NAMES_SOCKET>.
+;; For <MppVariable::NAMES_ROUTINES>: branches to the answer to another computer's question and to what is done when a
+;; program's heap is made anew, and right after them the listener of <NAMES_SOCKET>.
 .proc NamesRoutines
     bra GoToOwnNames
     Second:
@@ -192,7 +192,7 @@ OWN_ZONE = '*'
     lea [LookupDone,pc],a1
     move.l a1,[IoParam::COMPLETION,a0]
     movea.l [PortBInput].w,a1
-    move.w [IoParam::REFERENCE,a1],[IoParam::REFERENCE,a0]
+    move.w [DeviceEntry::REFERENCE,a1],[IoParam::REFERENCE,a0]
     Trap Control, ASYNCHRONOUS
     Done:
     rts
@@ -373,8 +373,8 @@ CompareStringsTrap:
 .endproc
 
 ;; The control calls about names: <MppVariable::MORE_CALLS>.
-;; In: d3 = the call's code, counted from <MppControl::ANSWER_LOOKUP>, a word, a0 = the parameter block, d1 and
-;;   a1 = its, bytes <NamesCall::INTERVAL> and <NamesCall::NAME>, a2 = <MppVariable>
+;; In: d3 = the call's code, counted from <MppControl::ANSWER_LOOKUP>, a word, or below 0 for a heap that is made anew,
+;;   a0 = the parameter block, d1 = its <NamesCall::INTERVAL>, a byte, a1 = its <NamesCall::NAME>, a2 = <MppVariable>
 .proc NamesControl
     subq.w #MppControl::LOAD_NAMES - MppControl::ANSWER_LOOKUP,d3
     bmi GoodbyeToNames
@@ -433,7 +433,7 @@ NamesCalls:
     lea [AnswerListener,pc],a1
     movea.l [MppVariable::DATAGRAMS,a2],a3
     clr.w d1
-    jsr [NamesVariable::NETWORK,a3]
+    jsr [DatagramRoutines::Second - DatagramRoutines,a3]
     tst.w d0
     bne NoSocket
     move.b d1,[a0]
@@ -482,7 +482,7 @@ NamesCalls:
     movea.l [MppVariable::NAMES_ROUTINES,a2],a1
     addq.w #NamesRoutines::Third - NamesRoutines,a1
     movea.l [MppVariable::DATAGRAMS,a2],a3
-    jsr [NamesVariable::NETWORK,a3]
+    jsr [DatagramRoutines::Second - DatagramRoutines,a3]
     movem.l [a7]+,d1/a1/a3
     tst.w d0
     beq SocketOpened

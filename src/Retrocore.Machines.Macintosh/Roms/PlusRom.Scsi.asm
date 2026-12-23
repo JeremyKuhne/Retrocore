@@ -238,7 +238,7 @@ ERROR_SCSI_PHASE = 5
 ERROR_SCSI_COMPARE = 6
 
 ;; Calls the SCSI Manager: the SCSIDispatch trap. The number isn't checked.
-;; In: (a7) = one of <ScsiCall>, a word, and then what the call takes
+;; In: 4(a7) = one of <ScsiCall>, a word, and then what the call takes
 ;; Out: d1 = the number, a word, d0 = 4 times that, a0 = <ScsiCalls>
 .proc SCSIDispatchRoutine
     movea.l [a7]+,a0
@@ -295,7 +295,7 @@ ScsiCalls:
 .endproc
 
 ;; Takes the SCSI bus: the SCSIGet call.
-;; Out: (a7) = 0 or <ERROR_SCSI_SILENT>, a word that the caller has made room for
+;; Out: (a7) = 0, or what <TakeBus> gives, a word that the caller has made room for
 ;; Keeps: d2-d7, a2-a6
 .proc ScsiGet
     bsr.w BeginScsiCall
@@ -479,7 +479,7 @@ EndScsiCall:
 
 ;; Takes the SCSI bus.
 ;; In: a3 = <ScsiBase>, a4 = <ScsiWriteAddress>, d7 = 0
-;; Out: d0 = 0 or <ERROR_SCSI_SILENT>, a word, d2 = changed
+;; Out: d0 = 0, a word, or <ERROR_SCSI_SILENT> in its low byte, whose high byte then can be other than 0, d2 = changed
 ;; Keeps: d1, d3-d7, a0-a7
 .proc TakeBus
     move.b #OWN_DEVICE,[a4]

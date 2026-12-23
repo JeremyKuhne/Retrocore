@@ -105,7 +105,7 @@ READY_LOOKS = 1000
 ;; How long such a drive takes to be ready for its first track, in tenths of a millisecond.
 NEW_DRIVE_TIME = 8000
 
-;; How often the driver looks whether a step is done, less 1. It also is the most steps to track 0.
+;; How often the driver looks whether a step is done, less 1. <FindTrack0> takes one step less at most.
 STEP_LOOKS = 80
 
 ;; How many of a tenth of a millisecond a millisecond has, for the <TimeManager>, and the shortest time it is given.
@@ -246,7 +246,7 @@ SPEED_DIVIDEND = $04000000
     bsr ReadDriveLine::Again
     bra Checked
     NoHardDisk:
-    moveq #ERROR_NOT_IN_QUEUE,d0
+    moveq #-1,d0
     Checked:
     rts
 .endproc
@@ -307,7 +307,7 @@ SPEED_DIVIDEND = $04000000
     Write:
     move.w d2,[LastDriveSpeed].w
 
-    ; D0 is the byte that is just slower than the speed, or it, and D1 the one that is just faster.
+    ; D0 is the byte that is just slower than the speed, and D1 the one that is just faster, or it.
     movem.l d3-d6/a2,-[a7]
     subi.w #FASTEST_SPEED,d2
     neg.w d2
@@ -559,7 +559,7 @@ SlowerBytes:
 
 ;; Sets the IWM's mode, if it hasn't got it, and moves the heads to track 0.
 ;; Out: d0 = 0, or one of the errors, a word, negative = set for an error, a0 = the IWM, a1 = <DiskVariables>, a2 = the
-;;   VIA, d1 = the drive's record in A1's variables, d2, d5, d7, a word, a4-a5 = changed
+;;   VIA, d1 = the drive's record in A1's variables, d2, d5, d7, a4-a5 = changed
 ;; Keeps: d3-d4, d6, a3, a6
 .proc FindTrack0
     movea.l [a7]+,a5

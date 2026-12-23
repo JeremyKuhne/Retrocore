@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Media;
 using Retrocore.Media.Volumes;
 using Touki.Text;
 
@@ -55,6 +56,11 @@ internal sealed class MediaImage
     /// <param name="again">Reads it as it is now.</param>
     internal MediaImage(string name, DriveDisk drive, byte[] bytes, Func<MediaImage> again)
         : this(name, path: null, Changed(drive)?.Bytes ?? bytes, drive.Extension, again) => Drive = Changed(drive)?.Drive ?? drive;
+
+    /// <summary>
+    ///  Gets whether it is a recording of sound.
+    /// </summary>
+    internal bool IsRecording => WaveSignal.Read(Bytes, parts: 1) is not null;
 
     /// <summary>
     ///  Gets the disk when it is one in a machine's drive, or null for a file.

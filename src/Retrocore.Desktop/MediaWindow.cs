@@ -114,6 +114,10 @@ internal sealed class MediaWindow : Window
 
     // The map, or null text in its place on a volume that has none, when the preview is asked for it.
     private readonly DiskMapPanel _map = new(s_fixed) { IsVisible = false };
+    // The image whose sound the tape's panel has, and the sound, or null when it is no recording.
+    private byte[]? _signalOf;
+    private WaveSignal? _signal;
+
     private readonly TapePanel _tape = new(s_fixed) { IsVisible = false };
     private readonly FlatButton _mapForm;
     private bool _isMap;
@@ -1614,10 +1618,21 @@ internal sealed class MediaWindow : Window
         ImageLocation? on = _active.Location as ImageLocation;
         string title = on?.Title ?? "";
         string text = "Open a volume of an image to see its map.";
-        if (on?.Volume is ITapeVolume tape)
+        ITapeVolume? tape = on?.Volume as ITapeVolume;
+        if (on is not null && (tape is not null || on.Image.Volumes.Count == 0))
         {
+            // The sound stays the same while only the selection changes.
+            byte[] image = on.Image.Bytes;
+            if (!ReferenceEquals(_signalOf, image))
+            {
+                const int Parts = 4000;
+                WaveSignal? signal = await Task.Run(() => WaveSignal.Read(image, Parts));
+                if (asked != _previews) { return; }
+                (_signalOf, _signal) = (image, signal);
+            }
+
             _previewTitle.Text = $"{title}  ·  Tape";
-            _tape.Show(tape, [.. selected.Select(item => item.File?.Path).OfType<string>()]);
+            _tape.Show(tape, [.. selected.Select(item => item.File?.Path).OfType<string>()], _signal);
             bool focused = _map.IsKeyboardFocusWithin;
             _preview.IsVisible = false;
             _tape.IsVisible = true;

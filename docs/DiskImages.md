@@ -205,8 +205,8 @@ file copied from a tape gets the extension that a disk needs:
 - Tapes of machines that are not named here list no files yet.
 
 In the [media window](#the-media-window) **Map** shows the tape's files along its length, and a click on one selects
-it. **Move Earlier on the Tape** and **Move Later on the Tape** in a file's menu, or Alt+Shift+Up and Alt+Shift+Down,
-move it.
+it. Under them a WAV recording's sound is drawn, also of one that no files read from. **Move Earlier on the Tape** and
+**Move Later on the Tape** in a file's menu, or Alt+Shift+Up and Alt+Shift+Down, move it.
 
 ## A new image
 

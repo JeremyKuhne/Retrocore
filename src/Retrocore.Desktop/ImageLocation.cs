@@ -95,7 +95,8 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
     /// <exception cref="InvalidDataException">It has no volume Retrocore reads.</exception>
     internal static ImageLocation Of(MediaImage image)
     {
-        if (image.Volumes.Count == 0)
+        // A recording's sound shows, whatever it is of.
+        if (image.Volumes.Count == 0 && !image.IsRecording)
         {
             string notes = string.Concat(image.Readings.SelectMany(reading => reading.Notes).Select(note => $" {note}"));
             throw new InvalidDataException($"{image.Name} holds no file system that Retrocore reads.{notes}");
@@ -109,6 +110,11 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
     {
         if (volume is not { } number)
         {
+            if (image.Volumes.Count == 0)
+            {
+                return new([], "A recording", [$"No files read from {image.Name}. Map shows its sound."]);
+            }
+
             MediaItem[] volumes =
             [
                 .. image.Volumes.Select((each, index) => new MediaItem(MediaItemKind.Volume, VolumeName(index + 1), MediaImage.Describe(each))

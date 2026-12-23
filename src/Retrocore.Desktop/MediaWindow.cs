@@ -15,7 +15,6 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Retrocore.Hosting;
-using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
@@ -312,14 +311,6 @@ internal sealed class MediaWindow : Window
     internal IEnumerable<string?> Notifications => _notifications.Children.Select(AutomationProperties.GetName);
 
     /// <summary>
-    ///  Gets whether a drive's medium can be opened: a disk or a tape.
-    /// </summary>
-    /// <param name="device">The drive.</param>
-    /// <returns>Whether it can.</returns>
-    internal static bool CanBrowse(DeviceState device) =>
-        device.Media is not null && device.Generation is not null && device.Kind != DeviceKind.Cartridge;
-
-    /// <summary>
     ///  Takes the zoom from the settings.
     /// </summary>
     internal void ApplyZoom()
@@ -345,7 +336,7 @@ internal sealed class MediaWindow : Window
     internal void OpenPath(string path) => _ = OpenAsync(() => MediaLocation.Of(path), path);
 
     /// <summary>
-    ///  Opens the disk in one of the machine's drives in the active pane.
+    ///  Opens the disk or tape in one of the machine's drives in the active pane.
     /// </summary>
     /// <param name="id">The drive's id.</param>
     internal void OpenDrive(string id)
@@ -374,7 +365,7 @@ internal sealed class MediaWindow : Window
         if (text.Length == 0) { return; }
         if (_active.Location?.SearchPath is not { } place)
         {
-            Notify("A machine's disk cannot be searched. Save it as an image, and search that.", "info");
+            Notify("What is in a machine's drive cannot be searched. Save it as an image, and search that.", "info");
             return;
         }
 
@@ -650,7 +641,7 @@ internal sealed class MediaWindow : Window
         MediaImage? image = null;
         await Work(async () => image = await Task.Run(open));
         if (image?.Key is null) { return; }
-        string whose = image.Drive is null ? "the image file's own bytes" : "the bytes of the disk's image";
+        string whose = image.Drive is { } drive ? $"the bytes of the {drive.Medium}'s image" : "the image file's own bytes";
         string warning = $"These are {whose}, its format's headers and checksums among them.";
         await EditBytes(new ImageTarget(new ImageLocation(image, volume: null)), "", warning);
     }
@@ -1388,7 +1379,7 @@ internal sealed class MediaWindow : Window
         List<TreeNode> drives =
         [
             .. host.DeviceStates()
-                .Where(device => CanBrowse(device))
+                .Where(device => device.CanBrowse)
                 .Select(device => new TreeNode
                 {
                     Id = $"drive/{device.Id}",

@@ -865,6 +865,7 @@ internal sealed class MachineHost : DisposableBase
         {
             return [.. _target.Devices.Installed.Select(device => DeviceState.Of(device) with
             {
+                CanBrowse = MediaActions.CanBrowse(device),
                 Kept = device is IMediumSlot { Medium: { IsDirty: true } medium } && MediaActions.IsKept(medium),
                 Recovery = checkpointed is null ? null : MediaActions.RecoveryOf(device, checkpointed, JournalCheckpoints.Interval),
             })];

@@ -12,6 +12,19 @@ namespace Retrocore.Hosting;
 internal static partial class MediaActions
 {
     /// <summary>
+    ///  Gets whether a device's medium can be looked at as an image, with its files where Retrocore reads them.
+    /// </summary>
+    /// <param name="device">The device.</param>
+    /// <returns>
+    ///  Whether it can: a disk of any kind, and a tape of a TRS-80, a Color Computer or a Model 100, whose files are read.
+    ///  Another machine's tape has no files here, and its recorder has keys of its own.
+    /// </returns>
+    internal static bool CanBrowse(IDevice device) => device is IMediumSlot { Medium: { } medium }
+        && (device.Kind == DeviceKind.TapeDrive
+            ? medium is CassetteImage or Trs80Model100Tape
+            : device.Kind != DeviceKind.Cartridge);
+
+    /// <summary>
     ///  Takes what a drive's disk holds now, the machine's own writes included, to look at as an image.
     /// </summary>
     /// <param name="device">The drive. The machine must not run while this is called.</param>
@@ -28,8 +41,10 @@ internal static partial class MediaActions
         string named = Path.GetExtension(device.Media?.Label ?? "").TrimStart('.');
         List<(string Extension, IImageCodec Codec)> codecs = [];
 
-        // A Model 100's own file, such as a .BA, is one of the tape's, and only its recording has them all.
+        // A Model 100's own file, such as a .BA, is one of the tape's, and only its recording has them all. A tape's
+        // bytes are not read back from the sound that a Color Computer's can be saved as.
         if (medium is Trs80Model100Tape) { own = named = Trs80Model100TapeCodec.Name; }
+        if (medium is CassetteImage) { own = named = "cas"; }
 
         foreach (string format in device.Info.SaveFormats.OrderByDescending(format => Is(format, own)).ThenByDescending(format => Is(format, named)))
         {

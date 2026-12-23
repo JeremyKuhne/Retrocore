@@ -41,6 +41,11 @@ internal sealed record DeviceState(
     internal bool Kept { get; init; }
 
     /// <summary>
+    ///  Gets whether the media window can open what is in the drive.
+    /// </summary>
+    internal bool CanBrowse { get; init; }
+
+    /// <summary>
     ///  Gets how the recovery journal keeps the drive's changed disk or tape while the machine runs, or null when it
     ///  keeps none: no journal, a disk no image gave, as a DOS launch's, or a disk in a drive that takes no inserts.
     /// </summary>

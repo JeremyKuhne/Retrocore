@@ -528,6 +528,27 @@ const steRam: MachineChoice = {
     default: 1024
 };
 
+const megaSteTos: MachineChoice = {
+    option: "tos",
+    label: "TOS",
+    values: [
+        { label: "2.06", detail: "November 1991", value: "2.06" },
+        { label: "2.05", detail: "December 1990", value: "2.05" }
+    ],
+    default: "2.06"
+};
+
+const megaSteRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "2 MB", value: 2048 },
+        { label: "1 MB", value: 1024 },
+        { label: "4 MB", value: 4096 }
+    ],
+    default: 2048
+};
+
 const steSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -1655,7 +1676,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: atariXeChoices
     },
-    // The Atari ST, Mega ST and STE run MAME's dumps of TOS and the keyboard's firmware, from romDirectory (or RETROCORE_ATARIST_ROMS, or
+    // The Atari ST, Mega ST, STE and Mega STE run MAME's dumps of TOS and the keyboard's firmware, from romDirectory
+    // (or RETROCORE_ATARIST_ROMS, or
     // the cache's atarist-roms/extract); the SDK can't build them yet.
     {
         id: "atarist",
@@ -1695,6 +1717,19 @@ export const machines: readonly Machine[] = [
         executableFormats: ["prg", "app", "tos", "ttp"],
         cartridgeFormats: ["bin", "img", "rom"],
         choices: [steTos, steRam, stMonitor, steSound]
+    },
+    {
+        id: "megaste",
+        label: "Atari Mega STE",
+        detail: "The STE of 1991 at 8 or 16 MHz with a cache, a clock, more serial ports and high-density drives",
+        configuration: { machine: "atarist", model: "megaste" },
+        diskFormats: ["st", "msa", "dmk", "imd"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        executableFormats: ["prg", "app", "tos", "ttp"],
+        cartridgeFormats: ["bin", "img", "rom"],
+        choices: [megaSteTos, megaSteRam, stMonitor, steSound]
     },
     // The Altair has no ROM: it starts in empty RAM, and a launched source or program runs on its terminal.
     {

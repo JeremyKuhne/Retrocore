@@ -350,6 +350,12 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_steRam = new("ramKilobytes", "Memory",
         [new("1 MB", 1024, "The 1040STE"), new("512 KB", 512, "The 520STE"), new("2 MB", 2048), new("4 MB", 4096)], 1024);
 
+    private static readonly MachineChoice s_megaSteTos = new("tos", "TOS",
+        [new("2.06", "2.06", "November 1991"), new("2.05", "2.05", "December 1990")], "2.06");
+
+    private static readonly MachineChoice s_megaSteRam = new("ramKilobytes", "Memory",
+        [new("2 MB", 2048), new("1 MB", 1024), new("4 MB", 4096)], 2048);
+
     private static readonly MachineChoice s_steSound = new("sound", "Sound",
         [new("On", "speaker", "The YM2149 and the sampled sound, in stereo"), new("Off", "off")], "speaker");
 
@@ -637,6 +643,8 @@ internal static class MachineCatalog
             Options(("machine", "atarist"), ("model", "megast")), [s_megaStTos, s_megaStRam, s_stMonitor, s_stSound]),
         new("atariste", "Atari STE", "The ST of 1989 with 4096 colors, scrolling, sampled sound in stereo and the blitter",
             Options(("machine", "atarist"), ("model", "ste")), [s_steTos, s_steRam, s_stMonitor, s_steSound]),
+        new("megaste", "Atari Mega STE", "The STE of 1991 at 8 or 16 MHz with a cache, a clock, more serial ports and high-density drives",
+            Options(("machine", "atarist"), ("model", "megaste")), [s_megaSteTos, s_megaSteRam, s_stMonitor, s_steSound]),
         new("altair", "MITS Altair 8800", "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch disks and 64 KB",
             Options(("machine", "altair")),
             [
@@ -809,6 +817,7 @@ internal static class MachineCatalog
         ["atarist"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["megast"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["atariste"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
+        ["megaste"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["altair"] = new(["dsk"], [], [], []),
         ["imsai"] = new(["dsk", "img", "imd", "dmk", "td0"], [], [], []),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),

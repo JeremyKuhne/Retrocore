@@ -245,14 +245,19 @@ public sealed class StProgramTests
     /// </summary>
     /// <param name="name">The program's file name.</param>
     /// <param name="model">The machine's model.</param>
+    /// <param name="tos">The version of TOS.</param>
     /// <param name="monitor">The monitor.</param>
+    /// <param name="rom">One of its ROMs.</param>
     [TestMethod]
-    [DataRow("hello.prg", "st", "color")]
-    [DataRow("a long name.ttp", "megast", "monochrome")]
-    [DataRow("hello.prg", "ste", "color")]
-    public void StartsAProgramWithItsSymbols(string name, string model, string monitor)
+    [DataRow("hello.prg", "st", "1.04", "color", "st/tos104.bin")]
+    [DataRow("a long name.ttp", "megast", "1.04", "monochrome", "st/tos104.bin")]
+    [DataRow("hello.prg", "ste", "1.62", "color", "ste/tos162.bin")]
+    [DataRow("hello.prg", "megaste", "2.05", "monochrome", "megaste/atari mega ste 205 018 tms27c010.bin")]
+    [DataRow("a long name.ttp", "megaste", "2.06", "color", "megaste/tos206.bin")]
+    public void StartsAProgramWithItsSymbols(string name, string model, string tos, string monitor, string rom)
     {
-        StRoms.LoadOrSkip(model == "ste" ? "ste/tos162.bin" : "st/tos104.bin");
+        StRoms.LoadOrSkip(rom);
+        if (tos == "2.05") { StRoms.LoadOrSkip(rom.Replace("018", "019")); }
         string folder = Directory.CreateTempSubdirectory("retrocore-st-").FullName;
         try
         {
@@ -266,6 +271,7 @@ public sealed class StProgramTests
                 ["machine"] = "atarist",
                 ["romDirectory"] = StRoms.Directory,
                 ["model"] = model,
+                ["tos"] = tos,
                 ["monitor"] = monitor,
                 ["executable"] = path,
                 ["commandLine"] = "one two",

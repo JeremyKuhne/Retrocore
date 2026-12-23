@@ -29,6 +29,7 @@ public class StDiskFormatTests
     [DataRow(82, 2, 10)]
     [DataRow(80, 2, 11)]
     [DataRow(86, 1, 8)]
+    [DataRow(80, 2, 18)]
     public void LengthGivesTheGeometry(int cylinders, int sides, int sectors)
     {
         byte[] image = Image(cylinders, sides, sectors);
@@ -170,6 +171,28 @@ public class StDiskFormatTests
         encoded = StDiskFormat.Encode(new FloppyDisk());
         encoded.IsLossless.Should().BeFalse();
         encoded.Bytes.Length.Should().Be(80 * 9 * SectorSize);
+    }
+
+    /// <summary>
+    ///  A high-density disk of another number of sectors than 18 saves as it is if its boot sector says how many, and
+    ///  otherwise with 18, which reads back, and the rest listed as lost.
+    /// </summary>
+    [TestMethod]
+    public void HighDensityNeedsABootSector()
+    {
+        byte[] image = Image(80, 2, 20);
+        StDiskFormat.IsImage(image).Should().BeFalse();
+        ((byte[])[0x80, 0x0C]).CopyTo(image, 0x13);
+        ((byte[])[20, 0, 2, 0]).CopyTo(image, 0x18);
+        FloppyDisk disk = StDiskFormat.Read(image);
+        RoundTrips(disk, "ST").Should().Equal(image);
+
+        FloppySector blank = new(0, 0, 1, new byte[SectorSize], doubleDensity: true);
+        disk.Format(0, 0, [blank, .. disk.Track(0, 0).Skip(1)]);
+        EncodedImage encoded = StDiskFormat.Encode(disk);
+        encoded.IsLossless.Should().BeFalse();
+        StDiskFormat.Read(encoded.Bytes).Track(79, 1).Count.Should().Be(18);
+        RoundTrips(MsaFormat.Read(RoundTrips(disk, "MSA")), "MSA").Should().Equal(RoundTrips(disk, "MSA"));
     }
 
     /// <summary>

@@ -48,8 +48,9 @@ namespace Retrocore.Machines.Chips;
 ///   interrupt (WR1 bit 0) on the baud rate generator's zero count, when WR15 bit 1 enables it, which latches RR0's
 ///   zero count bit (1) until command 2. A new time constant restarts the generator's count, where the chip loads it
 ///   at the next zero count.
-///   <see cref="InterruptRequest"/> is set while any is pending and WR9's master interrupt enable (bit 3) is set. The
-///   interrupt acknowledge cycle and its daisy chain aren't modeled: the Lisa autovectors the controller's interrupt.
+///   <see cref="InterruptRequest"/> is set while any is pending and WR9's master interrupt enable (bit 3) is set. An
+///   interrupt acknowledge only gives the vector (<see cref="InterruptVector"/>), and the daisy chain isn't modeled:
+///   the Lisa and the Macintosh autovector the controller's interrupt.
 ///   The modem inputs DCD and CTS (<see cref="SetModemInputs"/>) read in RR0 bits 3 and 5, set while asserted. While
 ///   WR1 enables external/status interrupts (bit 0), a change of one WR15 enables (bits 3 and 5) sets the interrupt, as
 ///   the generator's zero count does, and either latches the bits WR15 enables, which read as latched until command 2
@@ -125,6 +126,7 @@ public sealed partial class Scc8530
     private const byte GeneratorEnable = 0x01;
     private const byte GeneratorFromPclk = 0x02;
     private const byte MasterInterruptEnable = 0x08;
+    private const byte VectorIncludesStatus = 0x01;
     private const byte StatusHigh = 0x10;
     private const byte ExternalInterruptEnable = 0x01;
     private const byte TransmitInterruptEnable = 0x02;
@@ -174,6 +176,12 @@ public sealed partial class Scc8530
     ///  Gets whether the controller requests an interrupt: one is pending and WR9 enables them.
     /// </summary>
     public bool InterruptRequest => (_masterControl & MasterInterruptEnable) != 0 && InterruptPending != 0;
+
+    /// <summary>
+    ///  Gets the vector the chip gives an interrupt acknowledge: WR2, with what interrupts in it if WR9 bit 0 is set.
+    ///  The acknowledge doesn't hold the interrupts below it off, as the chip's would until WR0's command 7.
+    /// </summary>
+    public byte InterruptVector => (_masterControl & VectorIncludesStatus) != 0 ? VectorWithStatus : _channels[0].Write[2];
 
     /// <summary>
     ///  Gets the tick the controller has run to.

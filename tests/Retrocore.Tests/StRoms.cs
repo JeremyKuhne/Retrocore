@@ -25,7 +25,8 @@ internal static class StRoms
     /// </summary>
     /// <param name="tos">
     ///  The ROM: <c>tos100.bin</c>, <c>tos102.bin</c>, <c>tos104.bin</c> or the boot ROM's, or for the STE
-    ///  <c>tos106.bin</c> or <c>tos162.bin</c>.
+    ///  <c>tos106.bin</c> or <c>tos162.bin</c>, or for the Mega STE <c>tos205</c>, in two chips, or
+    ///  <c>tos206.bin</c>.
     /// </param>
     /// <param name="monitor">The monitor.</param>
     /// <param name="ramSize">The size of its memory, or null for the model's own.</param>
@@ -37,7 +38,9 @@ internal static class StRoms
         int? ramSize = null,
         StModel? model = null) => new(
             model ?? StModel.St,
-            LoadOrSkip($"{(model is { IsEnhanced: true } ? "ste" : "st")}/{tos}"),
+            tos == "tos205"
+                ? LoadChipsOrSkip()
+                : LoadOrSkip($"{SetOf(model)}/{tos}"),
             LoadOrSkip("st/keyboard.u1"),
             monitor,
             ramSize);
@@ -59,6 +62,19 @@ internal static class StRoms
         using MemoryStream image = new();
         packed.CopyTo(image);
         return image.ToArray();
+    }
+
+    private static string SetOf(StModel? model) =>
+        model is not { IsEnhanced: true } ? "st" : model.IsAccelerated ? "megaste" : "ste";
+
+    // TOS 2.05's chips, the even bytes' and the odd bytes'.
+    private static byte[] LoadChipsOrSkip()
+    {
+        byte[] even = LoadOrSkip("megaste/atari mega ste 205 018 tms27c010.bin");
+        byte[] odd = LoadOrSkip("megaste/atari mega ste 205 019 tms27c010.bin");
+        byte[] rom = new byte[even.Length * 2];
+        for (int i = 0; i < even.Length; i++) { (rom[i * 2], rom[(i * 2) + 1]) = (even[i], odd[i]); }
+        return rom;
     }
 
     /// <summary>

@@ -407,7 +407,7 @@ public sealed partial class DesktopStartMediaTests
                 "lisa" => LisaDebugTargetTests.RomFolder(),
                 "colecovision" => ColecoDebugTargetTests.RomFolder("", "313_10031-4005_73108a.u2"),
                 "adam" => AdamDebugTargetTests.RomFolder(),
-                "atarist" => machine.Id == "atariste" ? StDebugTargetTests.SteRomFolder() : StDebugTargetTests.RomFolder(),
+                "atarist" => StDebugTargetTests.RomFolder(machine.Id),
                 "dragon" => DragonDebugTargetTests.RomFolder(),
                 "coco" when machine.Id is not ("coco1" or "coco2" or "coco3") => CocoCloneTests.RomFolder(),
                 "ti99-4a" => Ti99DebugTargetTests.RomFolder(subfolder: null),

@@ -100,8 +100,8 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(kinds("colecovision"), ["machine", "source", "program", "cartridge"], "the ColecoVision's games are cartridges");
     assert.match(runChoices(machine("colecovision")).find(choice => choice.kind === "cartridge")?.detail ?? "", /cartridge slot/);
     assert.doesNotMatch(runChoices(machine("colecovision")).find(choice => choice.kind === "cartridge")?.detail ?? "", /BASIC/);
-    assert.deepEqual(kinds("ti99-4a"), ["machine", "source", "program", "cartridge", "disk", "tape"],
-        "the TI-99/4A takes programs, cartridges, disks and tapes");
+    assert.deepEqual(kinds("ti99-4a"), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"],
+        "the TI-99/4A takes programs, BASIC files, cartridges, disks and tapes");
     const ti99 = runChoices(machine("ti99-4a"));
     assert.deepEqual(ti99.find(choice => choice.kind === "cartridge")?.extensions, ["rpk", "bin"]);
     assert.equal(ti99.find(choice => choice.kind === "cartridge")?.detail, "Plugs it in the cartridge port: a standard, paged or Mini Memory .rpk, or a ROM image of up to 8 KB at >6000");

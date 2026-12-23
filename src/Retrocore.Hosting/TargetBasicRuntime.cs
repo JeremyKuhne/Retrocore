@@ -51,6 +51,12 @@ internal sealed class TargetBasicRuntime(DebugTargetBase target) : IBasicRuntime
     public bool PressesReturnForPrompt => target.PressesReturnForPrompt;
 
     /// <inheritdoc/>
+    public char PromptKey => target.BasicPromptKey;
+
+    /// <inheritdoc/>
+    public ushort Place(ushort pc) => target.BasicPlace(pc);
+
+    /// <inheritdoc/>
     public BasicRom? Rom => target.BasicRom;
 
     /// <inheritdoc/>

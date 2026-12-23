@@ -3032,6 +3032,8 @@ Unused2FAB:
     ; A FOR without NEXT
     CZ @LoopDepth
     BS Done
+
+    LoopIsOpen:
     DCLR @ProgramRuns
 
     ForNextError:

@@ -106,8 +106,9 @@ internal sealed partial class DebugSession
         }
     }
 
-    // Runs the machine from power-up to BASIC's prompt, pressing ENTER for the Model I's MEMORY SIZE?. BASIC's hooks
-    // are looked for as it runs, as a BASIC loaded from disk has none until it is in memory.
+    // Runs the machine from power-up to BASIC's prompt, pressing ENTER for the Model I's MEMORY SIZE? or 1 for
+    // the TI-99/4A's menu. BASIC's hooks are looked for as it runs, as a BASIC loaded from disk has none until it is in
+    // memory.
     private void ReachPrompt()
     {
         ForgetBoundaries();
@@ -120,7 +121,7 @@ internal sealed partial class DebugSession
             // Once a second until the prompt, as the ROM may not be reading the keyboard yet.
             if (Interpreter.PressesReturnForPrompt && Target.MachineTicks >= press)
             {
-                Target.Input.Key('\r');
+                Target.Input.Key(Interpreter.PromptKey);
                 press += (ulong)Target.MachineHertz;
             }
 
@@ -132,7 +133,11 @@ internal sealed partial class DebugSession
                 look += (ulong)(Target.MachineHertz / 10);
             }
 
-            if (rom is not null && Target.Processor.IsInstructionBoundary && Target.Processor.ProgramCounter == rom.Prompt && Interpreter.PagedIn)
+            if (rom is not null
+                && Target.Processor.IsInstructionBoundary
+                && Target.Processor.ProgramCounter <= ushort.MaxValue
+                && Interpreter.Place((ushort)Target.Processor.ProgramCounter) == rom.Prompt
+                && Interpreter.PagedIn)
             {
                 // The prompt's own code sets up the line BASIC waits on; a little more and BASIC is waiting.
                 ulong settle = Target.MachineTicks + (ulong)(Target.MachineHertz / 10);

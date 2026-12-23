@@ -253,6 +253,8 @@ test("a program for TI Extended BASIC asks for its cartridge, and its setup roun
     const split = { machine: "ti99-4a", basic: "a.tixb.bas", cartridge: "xb.bin", cartridgeGroms: "xbg.bin" };
     const kept = setupFromConfiguration(split);
     assert.equal(kept && setupConfiguration(kept).cartridgeGroms, "xbg.bin");
+    assert.equal(setupFromConfiguration({ ...split, basic: undefined, source: "a.asm" })?.options.cartridgeGroms, undefined,
+        "a source's setup has no cartridge for them");
     assert.equal(kept && setupConfiguration(withOption(ti, kept, "memoryExpansion", true)).cartridgeGroms, "xbg.bin");
 });
 

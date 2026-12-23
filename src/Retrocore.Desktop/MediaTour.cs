@@ -14,6 +14,7 @@ using Avalonia.VisualTree;
 using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Trs80;
 using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
 
@@ -142,6 +143,7 @@ internal static class MediaTour
         await Settle(window);
         Expect(window.Left.Rows.Count() == 3, "Alt+Left goes back into the image");
 
+        await ChangeTape(window, Path.Join(copies, "tour.cas"), Shot);
         string empty = Directory.CreateDirectory(Path.Join(copies, "empty")).FullName;
         window.OpenPath(empty);
         await Settle(window);
@@ -438,6 +440,62 @@ internal static class MediaTour
         await Settle(window);
         window.Left.SelectRow("MAZE");
         window.Left.FocusList();
+    }
+
+    // Shows a tape's files along it, reorders and edits them, copies a file there, and closes its tab.
+    private static async Task ChangeTape(MediaWindow window, string tape, Func<string, Task> shot)
+    {
+        byte[] listing = "10 PRINT 1\r"u8.ToArray();
+        byte[] before =
+        [
+            .. CocoTape.Write("FIRST", 0x3000, new byte[2000], 0x3000),
+            .. CocoTape.Write("SECOND", 0x3000, [1, 2, 3], 0x3000)
+        ];
+
+        File.WriteAllBytes(tape, before);
+        window.OpenPath(tape);
+        await Settle(window);
+        window.Left.FocusList();
+        window.Left.SelectRow("SECOND");
+        window.ShowMap();
+        await shot("m13-tape");
+        TapePanel strip = window.Tape ?? throw new TourCheckException("Expected the tape.");
+        Expect(strip.Marked.SequenceEqual(["SECOND"]), "the tape marks the selected file");
+        Expect(strip.Times.Contains("0:00", StringComparison.Ordinal), "and says when each plays");
+        Press(window, Key.Up, KeyModifiers.Alt | KeyModifiers.Shift);
+        await Settle(window);
+        Expect(MediaImage.Open(tape).Volumes[0].List().Select(file => file.Name).SequenceEqual(["SECOND", "FIRST"]), "Alt+Shift+Up moves it earlier");
+        Expect(window.Tape is not null && window.Left.Selected.Single().Name == "SECOND", "and keeps it selected");
+        Press(window, Key.Up, KeyModifiers.Alt | KeyModifiers.Shift);
+        await Settle(window);
+        Expect(window.Left.Rows.Count() == 2, "the first file has nowhere earlier to go");
+        Press(window, Key.F4);
+        await Settle(window);
+        Expect(window.Editor is HexFileEditor && window.Tape is null, "F4 edits a tape's file");
+        Press(window, Key.Escape);
+        await Settle(window);
+        Expect(window.Editor is null && window.Tape is not null, "Escape goes back to the tape");
+        string text = Path.Join(Path.GetDirectoryName(tape), "LIST.BAS");
+        File.WriteAllBytes(text, listing);
+        await window.Right.ReadAgain();
+        window.Right.SelectRow("LIST.BAS");
+        Press(window, Key.Tab);
+        Press(window, Key.F5);
+        await shot("m13a-tape-copied");
+        Expect(MediaImage.Open(tape).Volumes[0].List().Count == 3, "a file copied to the tape goes on it");
+        Press(window, Key.Tab);
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+        Expect(MediaImage.Open(tape).Bytes.SequenceEqual(before), "Undo has the tape as it was");
+        window.ShowAs(kind: null);
+        await Settle(window);
+        Expect(window.Tape is null, "the preview goes back to the file");
+        Press(window, Key.W, KeyModifiers.Control);
+        await Settle(window);
+        File.Delete(text);
+        File.Delete(tape);
     }
 
     // Changes the disk in a drive beside the machine, puts it in the drive, and is asked when the machine has another.

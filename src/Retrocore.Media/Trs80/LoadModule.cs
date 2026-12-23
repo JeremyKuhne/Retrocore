@@ -78,19 +78,58 @@ public static class LoadModule
             module.AddRange(Encoding.ASCII.GetBytes(name));
         }
 
-        for (int offset = 0; offset < bytes.Length; offset += RecordBytes)
+        module.AddRange(Write([(address, bytes.ToArray())], entry));
+        return [.. module];
+    }
+
+    /// <summary>
+    ///  Writes a load module of several blocks.
+    /// </summary>
+    /// <param name="blocks">The bytes that load, and where.</param>
+    /// <param name="entry">Where the program starts.</param>
+    /// <returns>The file's bytes.</returns>
+    internal static byte[] Write(IReadOnlyList<(int Address, byte[] Bytes)> blocks, int entry)
+    {
+        List<byte> module = [];
+        foreach ((int address, byte[] bytes) in blocks)
         {
-            ReadOnlySpan<byte> chunk = bytes.Slice(offset, Math.Min(RecordBytes, bytes.Length - offset));
-            int at = address + offset;
-            module.Add(LoadRecord);
-            module.Add((byte)(chunk.Length + 2));
-            module.Add((byte)at);
-            module.Add((byte)(at >> 8));
-            module.AddRange(chunk);
+            for (int offset = 0; offset < bytes.Length; offset += RecordBytes)
+            {
+                ReadOnlySpan<byte> chunk = bytes.AsSpan(offset, Math.Min(RecordBytes, bytes.Length - offset));
+                int at = (address + offset) & 0xFFFF;
+                module.Add(LoadRecord);
+                module.Add((byte)(chunk.Length + 2));
+                module.Add((byte)at);
+                module.Add((byte)(at >> 8));
+                module.AddRange(chunk);
+            }
         }
 
         module.AddRange([TransferRecord, 2, (byte)entry, (byte)(entry >> 8)]);
         return [.. module];
+    }
+
+    /// <summary>
+    ///  Tells whether a load module has more than what loads and its start address, such as a name or a comment.
+    /// </summary>
+    /// <param name="module">The file's bytes.</param>
+    /// <returns>Whether it does.</returns>
+    public static bool HasOthers(ReadOnlySpan<byte> module)
+    {
+        while (module.Length >= 2)
+        {
+            int length = module[1];
+            if (module[0] == TransferRecord)
+            {
+                return module[Math.Min(2 + length, module.Length)..].ContainsAnyExcept((byte)0);
+            }
+
+            if (module[0] != LoadRecord) { return true; }
+            if (length <= 2) { length += 256; }
+            module = module[Math.Min(2 + length, module.Length)..];
+        }
+
+        return false;
     }
 
     /// <summary>

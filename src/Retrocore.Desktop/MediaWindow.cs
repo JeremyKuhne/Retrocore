@@ -115,6 +115,7 @@ internal sealed class MediaWindow : Window
 
     // The map, or null text in its place on a volume that has none, when the preview is asked for it.
     private readonly DiskMapPanel _map = new(s_fixed) { IsVisible = false };
+    private readonly TapePanel _tape = new(s_fixed) { IsVisible = false };
     private readonly FlatButton _mapForm;
     private bool _isMap;
 
@@ -191,8 +192,9 @@ internal sealed class MediaWindow : Window
             (FilePreviewKind.Code, Form("Code", "Show the file as the machine's instructions", () => ShowAs(FilePreviewKind.Code)))
         ];
 
-        _mapForm = Form("Map", "Show which of the disk's sectors each file has", ShowMap);
+        _mapForm = Form("Map", "Show which of the disk's sectors each file has, or where the files are on a tape", ShowMap);
         _map.View.Opened += (_, _) => _ = EditSector();
+        _tape.Chosen += (_, path) => _active.SelectFile(path);
         _zoom.Child = Layout();
         _overlayZoom.Child = new Panel { Children = { _overlay, _notifications } };
         ApplyZoom();
@@ -298,6 +300,11 @@ internal sealed class MediaWindow : Window
     ///  Gets the map, for the tour, or null when it is not shown.
     /// </summary>
     internal DiskMapPanel? Map => _map.IsVisible ? _map : null;
+
+    /// <summary>
+    ///  Gets the tape shown in the preview's place, for the tour, or null.
+    /// </summary>
+    internal TapePanel? Tape => _tape.IsVisible ? _tape : null;
 
     /// <summary>
     ///  Gets the messages of the notifications showing now, for the tour.
@@ -476,6 +483,42 @@ internal sealed class MediaWindow : Window
     }
 
     /// <summary>
+    ///  Moves the selected file one place along its tape.
+    /// </summary>
+    /// <param name="later">Whether it goes after the next file, rather than before the one before it.</param>
+    /// <returns>When it is moved.</returns>
+    internal async Task Reorder(bool later)
+    {
+        if (_active.Location is not ImageLocation { Volume: ITapeVolume tape }
+            || OnImage("Files are put in order only") is not { } on
+            || _active.Selected is not [{ File: { } file }])
+        {
+            return;
+        }
+
+        int place = tape.Parts.ToList().FindIndex(part => part.Path == file.Path) + (later ? 1 : -1);
+        if (place < 0 || place >= tape.Parts.Count) { return; }
+        bool done = false;
+        await Work(async () =>
+        {
+            await ChangeNow(on, $"Move {file.Name} {(later ? "Later" : "Earlier")}", editor => editor.Change(
+                volume => volume is ITapeVolume each ? each.Move(file.Path, place) : throw new NotSupportedException("It is no tape now.")));
+
+            done = true;
+        });
+
+        // Of files with one name, the paths go by their order.
+        if (done
+            && _active.Location is ImageLocation now
+            && now.Path == on.Path
+            && now.Volume is ITapeVolume moved
+            && place < moved.Parts.Count)
+        {
+            _active.SelectFile(moved.Parts[place].Path);
+        }
+    }
+
+    /// <summary>
     ///  Makes a directory where the active pane is, asking for its name.
     /// </summary>
     /// <returns>When it is made.</returns>
@@ -575,6 +618,7 @@ internal sealed class MediaWindow : Window
         editor.Changed += (_, _) => ShowTitle();
         _preview.IsVisible = false;
         _map.IsVisible = false;
+        _tape.IsVisible = false;
         _previewed.Children.Add(editor);
         _formButtons.IsVisible = false;
         _done.IsVisible = true;
@@ -685,7 +729,9 @@ internal sealed class MediaWindow : Window
     private void CloseEditor(FileEditor editor)
     {
         bool focused = editor.IsKeyboardFocusWithin || _done.IsKeyboardFocusWithin;
-        bool onMap = _isMap && _map.On is not null && (!_panes.IsVisible || (focused && editor.Target is SectorTarget));
+        bool onTape = _active.Location is ImageLocation on && on.Volume is ITapeVolume;
+        bool isAsked = !_panes.IsVisible || (focused && editor.Target is SectorTarget);
+        bool onMap = _isMap && !onTape && isAsked && _map.On is not null;
         editor.Stop();
         _editor = null;
         if (onMap)
@@ -855,7 +901,18 @@ internal sealed class MediaWindow : Window
     private void FocusPreview()
     {
         if (_map.IsVisible) { _map.View.Focus(); }
+        else if (_tape.IsVisible) { _tape.FocusTimes(); }
         else { _preview.Focus(); }
+    }
+
+    // Puts the preview in the tape's place, and the keyboard with it.
+    private void HideTape()
+    {
+        if (!_tape.IsVisible) { return; }
+        bool focus = _tape.IsKeyboardFocusWithin;
+        _tape.IsVisible = false;
+        _preview.IsVisible = true;
+        if (focus) { _preview.Focus(); }
     }
 
     /// <summary>
@@ -947,7 +1004,7 @@ internal sealed class MediaWindow : Window
 
         DockPanel preview = new();
         DockPanel.SetDock(heading, Dock.Top);
-        _previewed.Children.AddRange([_preview, _map]);
+        _previewed.Children.AddRange([_preview, _map, _tape]);
         preview.Children.AddRange([heading, _previewed]);
         Border previewed = new Border { Child = preview, BorderThickness = new Thickness(0, 1, 0, 0) }
             .Themed(Border.BorderBrushProperty, Palette.Border);
@@ -1524,6 +1581,7 @@ internal sealed class MediaWindow : Window
         }
 
         _map.IsVisible = false;
+        HideTape();
         _preview.IsVisible = true;
         if (selected.Count == 0)
         {
@@ -1561,10 +1619,23 @@ internal sealed class MediaWindow : Window
     private async Task ShowMap(int asked, IReadOnlyList<MediaItem> selected)
     {
         // While the volume is read again after a change, its map stays as it was.
-        if (_map.IsVisible && _active.Tab?.Listing is null) { return; }
+        if ((_map.IsVisible || _tape.IsVisible) && _active.Tab?.Listing is null) { return; }
         ImageLocation? on = _active.Location as ImageLocation;
         string title = on?.Title ?? "";
         string text = "Open a volume of an image to see its map.";
+        if (on?.Volume is ITapeVolume tape)
+        {
+            _previewTitle.Text = $"{title}  ·  Tape";
+            _tape.Show(tape, [.. selected.Select(item => item.File?.Path).OfType<string>()]);
+            bool focused = _map.IsKeyboardFocusWithin;
+            _preview.IsVisible = false;
+            _tape.IsVisible = true;
+            if (focused) { _tape.FocusTimes(); }
+            _map.IsVisible = false;
+            return;
+        }
+
+        HideTape();
         if (on?.Volume is ISectorVolume)
         {
             try
@@ -1663,10 +1734,20 @@ internal sealed class MediaWindow : Window
                 changes.Add(new(Icon: null, "Rename…", () => _ = Rename()));
             }
 
+            if (on.Volume is ITapeVolume && selected is [{ File: not null }])
+            {
+                changes.Add(new(Icon: null, "Move Earlier on the Tape", () => _ = Reorder(later: false)));
+                changes.Add(new(Icon: null, "Move Later on the Tape", () => _ = Reorder(later: true)));
+            }
+
             if (files)
             {
                 bool locked = selected.All(each => each.Locked);
-                changes.Add(new(Icon: null, locked ? "Unlock" : "Lock", () => _ = SetLocked(!locked)));
+                if (on.Volume is not ITapeVolume)
+                {
+                    changes.Add(new(Icon: null, locked ? "Unlock" : "Lock", () => _ = SetLocked(!locked)));
+                }
+
                 changes.Add(new(Icon: null, "Delete", () => _ = Delete()));
             }
 
@@ -2250,6 +2331,9 @@ internal sealed class MediaWindow : Window
                 break;
             case (Key.F2, KeyModifiers.None):
                 _ = Rename();
+                break;
+            case (Key.Up or Key.Down, KeyModifiers.Alt | KeyModifiers.Shift) when list:
+                _ = Reorder(later: e.Key == Key.Down);
                 break;
             case (Key.F7, KeyModifiers.None):
                 _ = MakeDirectory();

@@ -64,6 +64,7 @@ internal static class MediaCommand
                retrocore media put <image> <file> [name] [--text] [--type <type>] [--address <address>] [--volume <number>] [--overwrite]
                retrocore media rm <image> <name> [--volume <number>]
                retrocore media mv <image> <name> <new name> [--volume <number>]
+               retrocore media order <tape> <name> <place> [--volume <number>]
                retrocore media lock|unlock <image> <name> [--volume <number>]
                retrocore media mkdir <image> <directory> [--volume <number>]
                retrocore media new <image> <kind> [name] [--size <K>] [--system <disk>] [--overwrite]
@@ -211,6 +212,10 @@ internal static class MediaCommand
                 case ["mv", string image, string name, string renamed] when !all && !overwrite && !json:
                     Change(image, number, error, volume => volume.Rename(name = Find(volume, name).Path, renamed = renamed.TrimEnd(' ')));
                     output.WriteLine($"Renamed {Printable(name)} to {Printable(renamed)}.");
+                    return 0;
+                case ["order", string image, string name, string place] when !all && !overwrite && !json:
+                    Change(image, number, error, volume => Order(volume, name = Find(volume, name).Path, place));
+                    output.WriteLine($"{Printable(name)} is now file {place}.");
                     return 0;
                 case ["mkdir", string image, string directory] when !all && !overwrite && !json:
                     Change(image, number, error, volume => volume is IDirectoryVolume tree
@@ -414,14 +419,24 @@ internal static class MediaCommand
 
             MediaFile? there = Seek(volume, name);
             if (volume.HasAppleTypes) { options = new(options.Type ?? type, options.Address ?? address); }
+            if (FilePreview.IsLevel1Tape(volume.FileSystem))
+            {
+                options = options with { Address = options.Address ?? address };
+            }
+
             byte[] changed = volume.Write(name, contents, options, overwrite);
-            name = there?.Path ?? volume.Listed(name);
+            problem ??= TapeListing.LeavesOut(volume, contents);
+            name = there?.Path ?? (volume is ITapeVolume ? Last(changed) : volume.Listed(name));
             return changed;
         });
 
         output.WriteLine($"Copied {file}, {contents.Length} bytes, to {Printable(name)}.");
         if (problem is not null) { error.WriteLine($"{file}: {problem}"); }
         return 0;
+
+        // A tape can keep less of a new file's name, which is its last.
+        string Last(byte[] tape) => MediaRecognizer.Read(tape, Path.GetExtension(image))
+            .SelectMany(reading => reading.Volumes).OfType<ITapeVolume>().First().Parts[^1].Path;
     }
 
     /// <summary>
@@ -649,10 +664,37 @@ internal static class MediaCommand
         return 0;
     }
 
+    // Puts a tape's file in a place, counted from 1.
+    private static byte[] Order(IMediaVolume volume, string path, string place)
+    {
+        if (volume is not ITapeVolume tape)
+        {
+            throw new NotSupportedException($"A {volume.FileSystem} volume's files have no order to change.");
+        }
+
+        int most = tape.Parts.Count;
+        return int.TryParse(place, NumberStyles.None, CultureInfo.InvariantCulture, out int to) && to >= 1 && to <= most
+            ? tape.Move(path, to - 1)
+            : throw new ArgumentException($"'{place}' is no place on the tape, which has files 1 to {most}.");
+    }
+
     // Shows a volume's sectors, a letter for each, and what is wrong with them; or, with a name, which are the file's.
     private static int Map((IMediaVolume Volume, MediaReading Reading) source, string? name, TextWriter output)
     {
         (IMediaVolume volume, MediaReading reading) = source;
+        if (volume is ITapeVolume tape)
+        {
+            if (name is not null)
+            {
+                throw new NotSupportedException("A tape's map has all of its files.");
+            }
+
+            output.WriteLine(Describe(volume));
+            foreach (string line in TapeListing.Lines(tape)) { output.WriteLine(line); }
+            Warn(volume, reading, output);
+            return 0;
+        }
+
         if (volume is not ISectorVolume sectors)
         {
             throw new NotSupportedException($"Retrocore has no map of this {volume.FileSystem} volume yet.");

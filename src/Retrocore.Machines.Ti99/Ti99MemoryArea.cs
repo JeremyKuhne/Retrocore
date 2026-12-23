@@ -22,8 +22,8 @@ public enum Ti99MemoryArea
     LowExpansion,
 
     /// <summary>
-    ///  The paged-in card's DSR ROM, for a card with no area of its own, at <c>&gt;4000</c>-<c>&gt;5FFF</c>, on
-    ///  the I/O port.
+    ///  The paged-in card's DSR ROM, for a card with no area of its own, or the Super AMS card's registers, at
+    ///  <c>&gt;4000</c>-<c>&gt;5FFF</c>, on the I/O port.
     /// </summary>
     Dsr,
 

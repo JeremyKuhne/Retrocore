@@ -15,7 +15,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  A Dragon as a debug session launches it: its options, ROM, cartridges and hardware rows, on a blank ROM, and
-///  published tapes and cartridges on the dump.
+///  published tapes, cartridges and disks on its own.
 /// </summary>
 [TestClass]
 public sealed class DragonDebugTargetTests
@@ -178,7 +178,7 @@ public sealed class DragonDebugTargetTests
     }
 
     /// <summary>
-    ///  The options of the Color Computer's own hardware are refused, as are other models and the SDK's build.
+    ///  The options of the Color Computer's own hardware are refused, as are other models.
     /// </summary>
     /// <param name="name">The option.</param>
     /// <param name="value">Its value, as JSON.</param>
@@ -191,7 +191,6 @@ public sealed class DragonDebugTargetTests
     [DataRow("artifacts", "\"none\"", "artifacts is a Color Computer option*")]
     [DataRow("dragonDos", "\"rsdos\"", "dragonDos must be dragondos or superdos, not rsdos.")]
     [DataRow("dosRom", "\"nowhere.rom\"", "dosRom cannot be read*")]
-    [DataRow("roms", "\"sdk\"", "*no SDK build yet*")]
     [DataRow("ramKilobytes", "32", "A Dragon 64 has 64 KB of RAM.")]
     public void RefusesWhatADragonLacks(string name, string value, string message)
     {
@@ -206,17 +205,20 @@ public sealed class DragonDebugTargetTests
     public void SaysWhenItsRomIsMissing()
     {
         CocoDebugTarget.MissingDragonRoms(new() { ["romDirectory"] = _folder }).Should().BeNull();
-        CocoDebugTarget.MissingDragonRoms(new() { ["roms"] = "sdk" }).Should().Contain("dragon64 set");
+        CocoDebugTarget.MissingDragonRoms(new() { ["roms"] = "sdk" }).Should().BeNull();
         File.Delete(Path.Join(_folder, "dragon32", "d32.rom"));
         CocoDebugTarget.MissingDragonRoms(new() { ["romDirectory"] = _folder }).Should().BeNull();
         CocoDebugTarget.MissingDragonRoms(new() { ["romDirectory"] = _folder, ["model"] = "dragon32" })
             .Should().Contain("dragon32 set");
 
-        // A disk controller's DOS counts too.
-        JsonObject disk = new() { ["romDirectory"] = _folder, ["diskController"] = true };
+        // DragonDOS has a build to run without its dump, and SuperDOS has none.
+        JsonObject disk = new() { ["romDirectory"] = _folder, ["dragonDos"] = "superdos" };
         CocoDebugTarget.MissingDragonRoms(disk).Should().BeNull();
         File.Delete(Path.Join(_folder, "dragon_fdc", "ddos10.rom"));
-        CocoDebugTarget.MissingDragonRoms(disk).Should().Contain("dragon_fdc set");
+        File.Delete(Path.Join(_folder, "sdtandy_fdc", "sdtandy.rom"));
+        CocoDebugTarget.MissingDragonRoms(disk).Should().Contain("sdtandy_fdc set");
+        disk["dragonDos"] = "dragondos";
+        CocoDebugTarget.MissingDragonRoms(disk).Should().BeNull();
     }
 
     /// <summary>
@@ -265,7 +267,8 @@ public sealed class DragonDebugTargetTests
     }
 
     /// <summary>
-    ///  Disks fit the controller, whose DOS is the dump in the ROM folder that <c>dragonDos</c> names, or <c>dosRom</c>'s.
+    ///  Disks fit the controller, whose DOS is the dump in the ROM folder that <c>dragonDos</c> names, DragonDOS's build
+    ///  when it is not there, or <c>dosRom</c>'s.
     /// </summary>
     [TestMethod]
     public void FitsADiskController()
@@ -274,10 +277,11 @@ public sealed class DragonDebugTargetTests
         byte[] header = [(byte)'d', (byte)'k', 16, 0, 0x10, 0x10, 2, 0x10, 40, 1, 0, 4 << 3, .. "GAME"u8];
         File.Delete(Path.Join(_folder, "dragon_fdc", "ddos10.rom"));
         File.Delete(Path.Join(_folder, "sdtandy_fdc", "sdtandy.rom"));
-        foreach ((string dragonDos, string message) in ((string, string)[])[("dragondos", "*dragon_fdc set*"), ("superdos", "*sdtandy_fdc set*")])
+        Action missing = () => Launch(("dragonDos", "superdos")).Dispose();
+        missing.Should().Throw<ArgumentException>().WithMessage("*sdtandy_fdc set*");
+        using (CocoDebugTarget built = Launch(("dragonDos", "dragondos")))
         {
-            Action missing = () => Launch(("dragonDos", dragonDos)).Dispose();
-            missing.Should().Throw<ArgumentException>().WithMessage(message);
+            built.Machine.Bus.DiskController?.Rom.Bytes[..2].ToArray().Should().Equal((byte)'D', (byte)'K');
         }
 
         string disk = Write("game.vdk", [.. header, .. body]);
@@ -313,7 +317,7 @@ public sealed class DragonDebugTargetTests
     /// <summary>
     ///  Published disks list their directories, under DragonDOS and the other DOSes for its controller.
     /// </summary>
-    /// <param name="dos">The DOS's name in TOSEC's set, or null for the dump.</param>
+    /// <param name="dos">The DOS's name in TOSEC's set, or null for DragonDOS 1.0.</param>
     /// <param name="sign">What it signs on with.</param>
     [TestMethod]
     [DataRow(null, "DRAGONDOS 1.0")]
@@ -324,7 +328,7 @@ public sealed class DragonDebugTargetTests
     {
         JsonNode disks = new JsonArray(Published("Applications - [VDK]", "Disk Doctor (198x)(Domino Computing)"));
         string? rom = dos is null ? null : Published("Operating Systems", dos, "dos");
-        using CocoDebugTarget target = LaunchDump(("disks", disks), ("dosRom", rom));
+        using CocoDebugTarget target = LaunchDragon32(("disks", disks), ("dosRom", rom));
         CocoMachine machine = target.Machine;
         ulong second = (ulong)machine.Configuration.Board.ClockHertz;
         machine.Run(3 * second);
@@ -343,7 +347,7 @@ public sealed class DragonDebugTargetTests
     public void RunsAPublishedCartridge()
     {
         string cartridge = Published("Applications - [DGN]", "6809 Editor Assembler (1983)(Kerry, M.J.)");
-        using CocoDebugTarget target = LaunchDump(("cartridge", cartridge));
+        using CocoDebugTarget target = LaunchDragon32(("cartridge", cartridge));
         target.Machine.Run(4 * (ulong)target.Machine.Configuration.Board.ClockHertz);
         CocoMachineTests.Screen(target.Machine).Should().Contain("6809 EDITOR - ASSEMBLER").And.Contain("OLD TEXT ?");
     }
@@ -356,7 +360,7 @@ public sealed class DragonDebugTargetTests
     [TestCategory("Conformance")]
     public void LoadsAPublishedTape()
     {
-        using CocoDebugTarget target = LaunchDump(("cassette", Published("Games - [CAS]", "Donkey King (1983)(Microdeal)")));
+        using CocoDebugTarget target = LaunchDragon32(("cassette", Published("Games - [CAS]", "Donkey King (1983)(Microdeal)")));
         CocoMachine machine = target.Machine;
         ulong second = (ulong)machine.Configuration.Board.ClockHertz;
         machine.Run(2 * second);
@@ -372,16 +376,10 @@ public sealed class DragonDebugTargetTests
         return path;
     }
 
-    private static CocoDebugTarget LaunchDump(params (string Name, JsonNode? Value)[] media)
+    private static CocoDebugTarget LaunchDragon32(params (string Name, JsonNode? Value)[] media)
     {
-        _ = CocoTestRoms.Dragon();
         JsonObject args = new() { ["machine"] = "dragon", ["model"] = "dragon32" };
         foreach ((string name, JsonNode? value) in media) { args[name] = value; }
-        if (Environment.GetEnvironmentVariable("RETROCORE_DRAGON_ROMS") is null)
-        {
-            args["romDirectory"] = Path.Join(ExternalTestData.Root, "dragon-roms", "extract");
-        }
-
         return CocoDebugTarget.Launch(args);
     }
 

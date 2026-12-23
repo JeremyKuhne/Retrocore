@@ -407,8 +407,8 @@ public sealed partial class DesktopStartMediaTests
                 }
             }
 
-            // The debugger tests' synthetic chips stand in for these machines' ROMs: the Apple IIgs's, the Macintosh's,
-            // the Dragon's and the Atari ST's, as CI has no dumps and the SDK can't build them, and the others' to keep
+            // The debugger tests' synthetic chips stand in for these machines' ROMs: the Apple IIgs's, the Macintosh's
+            // and the Atari ST's, as CI has no dumps and the SDK can't build them, and the others' to keep
             // their launches quick.
             string? romFolder = family switch
             {

@@ -11,7 +11,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The Dragon 32 as a machine: what its <see cref="CocoBoard"/> changes, checked on the bus with blank ROMs, and its
-///  BASIC from the dump.
+///  BASIC in its ROM.
 /// </summary>
 [TestClass]
 public class DragonMachineTests

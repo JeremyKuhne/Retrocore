@@ -41,10 +41,10 @@ internal static class StSdkModules
     internal const int TosOrigin = 0xFC_0000;
 
     /// <summary>
-    ///  Gets the size of what TOS 1.04's source has: its BIOS, GEMDOS, VDI, the
-    ///  AES's start and drawing, and the Desktop.
+    ///  Gets the size of what TOS 1.04's source has: its code, which is the BIOS,
+    ///  GEMDOS, the VDI, the AES and the Desktop.
     /// </summary>
-    internal const int TosSize = 0x1CE10;
+    internal const int TosSize = 0x2788E;
 
     /// <summary>
     ///  Gets the keyboard's program's source file name.

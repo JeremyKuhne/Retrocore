@@ -400,9 +400,9 @@ used.
   Not kept: that a track a Mega STE formats on a protected disk is high density, unless its sectors are in order.
 - **Done:** the keyboard's ROM ([log](../conversions/IntelligentKeyboard.md)) and the first 520STs' boot ROM
   ([log](../conversions/AtariStBootRom.md)) as SDK sources, which an ST starts with when there are no dumps.
-- **In progress:** TOS 1.04 as SDK source ([log](../conversions/AtariStTos.md)). The BIOS, GEMDOS, the VDI, the AES's
-  start and drawing, and the Desktop are done. Then come the rest of the AES, and the resources with the other data,
-  after which an ST starts with TOS without a dump.
+- **In progress:** TOS 1.04 as SDK source ([log](../conversions/AtariStTos.md)). All code is done: the BIOS, GEMDOS, the
+  VDI, the AES and the Desktop. Then come the resources with the other data, after which an ST starts with TOS without
+  a dump.
 
 ### 8. Later
 

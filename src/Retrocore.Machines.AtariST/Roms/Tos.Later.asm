@@ -3,444 +3,6 @@
 ;;
 ;; Addresses in the part of the ROM that has no source here yet. Each goes as its part arrives.
 
-;; Lets the other processes run, and goes on when it is this one's turn again.
-GiveWay = $FDCE10
-
-;; Keeps the interrupts out, until <UnlockInterrupts>.
-LockInterrupts = $FDCE24
-
-;; Lets the interrupts in again.
-UnlockInterrupts = $FDCE30
-
-;; Keeps the interrupts out until <EnableInterrupts>, without keeping the status as <LockInterrupts> does.
-DisableInterrupts = $FDCE38
-
-;; Lets all interrupts in.
-EnableInterrupts = $FDCE3E
-
-;; The bits of the drives that exist.
-ReadDrives = $FDCF1C
-
-;; GEMDOS's `Fsfirst`.
-CallFsfirst = $FDCF82
-
-;; GEMDOS's `Fsnext`.
-CallFsnext = $FDCFAC
-
-;; GEMDOS's `Fopen`.
-CallFopen = $FDCFB8
-
-;; GEMDOS's `Fread`.
-CallFread = $FDCFDE
-
-;; GEMDOS's `Fwrite`.
-CallFwrite = $FDCFE2
-
-;; GEMDOS's `Dcreate`.
-CallDcreate = $FDD02A
-
-;; GEMDOS's `Fdatime`, to set the time.
-CallFdatime = $FDD04E
-
-;; Finds a disk's label.
-ReadDiskLabel = $FDD068
-
-;; GEMDOS's `Frename`.
-CallFrename = $FDD0D0
-
-;; GEMDOS's `Malloc`.
-CallMalloc = $FDD0EA
-
-;; The size of the largest free memory.
-MeasureFreeMemory = $FDD118
-
-;; GEMDOS's `Dgetdrv`.
-CallDgetdrv = $FDD132
-
-;; GEMDOS's `Fsetdta`.
-CallFsetdta = $FDD136
-
-;; GEMDOS's `Fclose`.
-CallFclose = $FDD13A
-
-;; GEMDOS's `Dsetpath`.
-CallDsetpath = $FDD13E
-
-;; GEMDOS's `Dsetdrv`.
-CallDsetdrv = $FDD142
-
-;; GEMDOS's `Fattrib`.
-CallFattrib = $FDD146
-
-;; GEMDOS's `Fdelete`.
-CallFdelete = $FDD14A
-
-;; GEMDOS's `Ddelete`.
-CallDdelete = $FDD14E
-
-;; GEMDOS's `Fcreate`.
-CallFcreate = $FDD152
-
-;; GEMDOS's `Mfree`.
-CallMfree = $FDD156
-
-;; Makes a folder the current one of a drive, and the drive the current one.
-GoToFolder = $FDD192
-
-;; Gives the trap 2 back to the VDI alone.
-GiveBackGemTrap = $FDD1B0
-
-;; Has the trap 2 go to the AES.
-TakeGemTrap = $FDD1BC
-
-;; Gives GEMDOS its routine for critical errors back.
-GiveBackErrorRoutine = $FDD1F2
-
-;; Has the AES show the critical errors.
-TakeErrorRoutine = $FDD1FA
-
-;; A product of two longs.
-MultiplyNumbers = $FDD318
-
-;; A quotient of two longs.
-DivideNumbers = $FDD36C
-
-;; Draws a file's line of text.
-DrawListedFile = $FDD49C
-
-;; Loads and starts the accessories.
-LoadAccessories = $FDDAA2
-
-;; Gives the accessories' memory back.
-FreeAccessories = $FDDB68
-
-;; Starts the process of the screen manager.
-StartScreenManager = $FDE112
-
-;; The AES's `appl_read` and `appl_write`.
-PassMessage = $FDF926
-
-;; The AES's `evnt_button`.
-WaitForButton = $FDFBFA
-
-;; The AES's `evnt_multi`.
-WaitForEvents = $FDFCEE
-
-;; The AES's `evnt_dclick`.
-SetClickSpeed = $FDFFB4
-
-;; The AES's `form_alert`.
-ShowAlert = $FE0338
-
-;; The AES's `form_do`.
-RunDialog = $FE0752
-
-;; The AES's `form_dial`.
-PrepareDialog = $FE0894
-
-;; The AES's `form_error`.
-ShowGemdosError = $FE099A
-
-;; The AES's `graf_growbox`.
-GrowBox = $FE167A
-
-;; The AES's `graf_shrinkbox`.
-ShrinkBox = $FE16B4
-
-;; The AES's `graf_rubberbox`.
-DragRubberBox = $FE1900
-
-;; The AES's `graf_mkstate`.
-ReadMouseState = $FE1AA2
-
-;; Gives back the memory for what is under a menu.
-FreeMenuSave = $FE1ACA
-
-;; Calls the VDI with a number of points and words.
-CallVdi = $FE1AEC
-
-;; Calls the VDI with one word.
-CallVdiWithWord = $FE1B0A
-
-;; Opens the VDI's workstation for the screen, and works out the AES's measures.
-OpenGemScreen = $FE1B22
-
-;; Prints the screen.
-PrintGemScreen = $FE1B7C
-
-;; Changes between the screen for text and that for graphics.
-SwitchScreen = $FE1B80
-
-;; Closes the VDI's workstation.
-CloseGemScreen = $FE1BF8
-
-;; Gives the VDI a routine for the timer: `vex_timv`.
-SetVdiRoutine = $FE1D32
-
-;; Gives the mouse pointer a shape.
-SetMouseShape = $FE1D52
-
-;; Hides the mouse pointer.
-HideMouse = $FE1D8C
-
-;; Shows the mouse pointer again.
-ShowMouse = $FE1DA8
-
-;; The VDI's `v_pline`.
-VdiPolyline = $FE1E14
-
-;; The VDI's `vs_clip`.
-VdiClip = $FE1E28
-
-;; The VDI's `vst_height`.
-VdiTextHeight = $FE1E3C
-
-;; The VDI's `vr_recfl`.
-VdiFill = $FE1E6A
-
-;; The VDI's `vro_cpyfm`.
-VdiCopyOpaque = $FE1E7A
-
-;; The VDI's `vrt_cpyfm`.
-VdiCopyTransparent = $FE1E8C
-
-;; The VDI's `vr_trnfm`.
-VdiConvertForm = $FE1EA2
-
-;; The VDI's `vsl_width`.
-VdiLineWidth = $FE1EAC
-
-;; Sets or takes back a bit of an object's state, for a menu's items.
-ChangeObjectState = $FE1F2E
-
-;; The AES's `menu_bar`.
-ShowMenuBar = $FE2316
-
-;; Tells the accessories to close: the first step of the AES's `appl_exit`.
-CloseAccessories = $FE24A0
-
-;; The AES's `form_center`.
-CenterDialog = $FE2552
-
-;; The AES's `objc_draw`.
-DrawObjects = $FE3334
-
-;; The AES's `objc_find`.
-FindObject = $FE33B4
-
-;; The AES's `objc_add`.
-AddObject = $FE34C6
-
-;; The AES's `objc_order`.
-ReorderObject = $FE35CA
-
-;; The AES's `objc_change`.
-ChangeObject = $FE369A
-
-;; The AES's `objc_offset`.
-FindObjectPlace = $FE3890
-
-;; The AES's `rsrc_free`.
-FreeResource = $FE3D4A
-
-;; The AES's `rsrc_gaddr`.
-FindResource = $FE3D78
-
-;; The AES's `shel_write`.
-SetProgramToRun = $FE3FC0
-
-;; The AES's `shel_get`.
-GetDesktopText = $FE4006
-
-;; The AES's `shel_put`.
-PutDesktopText = $FE4020
-
-;; Prepares the screen for GEM.
-SwitchToGraphics = $FE403A
-
-;; Finds the name at the end of a path.
-FindFileName = $FE40EC
-
-;; Runs the Desktop and the programs by turns.
-RunShell = $FE4312
-
-;; Prepares the windows.
-StartWindows = $FE546C
-
-;; The AES's `wind_create`.
-CreateWindow = $FE5680
-
-;; The AES's `wind_open`.
-OpenWindow = $FE5758
-
-;; The AES's `wind_close`.
-CloseWindow = $FE576E
-
-;; The AES's `wind_delete`.
-DeleteWindow = $FE5784
-
-;; The AES's `wind_get`.
-GetWindowField = $FE57A0
-
-;; The AES's `wind_set`.
-SetWindowField = $FE5888
-
-;; The AES's `wind_find`.
-FindWindowAt = $FE5A44
-
-;; The AES's `wind_update`.
-LockScreen = $FE5A60
-
-;; The AES's `wind_calc`.
-FindWindowSize = $FE5AA4
-
-;; Calls the VDI with what is in its arrays.
-RunVdiCall = $FE5B88
-
-;; A product divided by a number, rounded.
-ScaleRounded = $FE5B9C
-
-;; Copies a text and counts its characters.
-CopyText = $FE5C00
-
-;; Makes a word of each character of a text.
-TextToWords = $FE5C14
-
-;; Copies words.
-CopyWordsDown = $FE5C2C
-
-;; Copies bytes.
-CopyBytesDown = $FE5C42
-
-;; Makes a rectangle of four words.
-MakeRectangle = $FE5C82
-
-;; Copies a rectangle.
-CopyRectangle = $FE5C8E
-
-;; Whether two rectangles are the same.
-IsSameRectangle = $FE5CD0
-
-;; Makes a rectangle of what two have in common.
-IntersectRectangles = $FE5CE6
-
-;; Makes the smallest rectangle that has two in it.
-UniteRectangles = $FE5D50
-
-;; Moves a rectangle so that it is in another.
-KeepInRectangle = $FE5DA8
-
-;; Copies bytes, with the count first.
-CopyCountedBytes = $FE5DF2
-
-;; The smaller of two numbers.
-GetSmaller = $FE5E06
-
-;; The larger of two numbers.
-GetLarger = $FE5E12
-
-;; Fills memory.
-FillMemory = $FE5E22
-
-;; Makes a capital of a small letter.
-ToCapital = $FE5E38
-
-;; The length of a text.
-MeasureText = $FE5E50
-
-;; Whether two texts are the same.
-IsSameText = $FE5E60
-
-;; Copies a text and tells where it ends.
-CopyTextToEnd = $FE5E7C
-
-;; Copies a text up to a character.
-CopyTextUpTo = $FE5E88
-
-;; Adds a text to the end of another.
-AppendText = $FE5E9E
-
-;; Finds a character in a text.
-FindCharacter = $FE5EB2
-
-;; Which of two texts comes first.
-CompareTexts = $FE5EC6
-
-;; Spreads a file's name to the eight and three places of a form.
-SplitFileName = $FE5EE8
-
-;; Makes a file's name of the eight and three places.
-JoinFileName = $FE5F1C
-
-;; Puts a text into a dialog's object.
-SetDialogText = $FE5F7A
-
-;; Takes a text from a dialog's object.
-GetDialogText = $FE5F9E
-
-;; Gives a dialog's object one of two states.
-SetDialogState = $FE5FB6
-
-;; Which of some objects in a row is selected.
-FindSelected = $FE5FD8
-
-;; Whether an object is selected, taking the selection back.
-TakeSelection = $FE6002
-
-;; Puts numbers and texts into a text.
-FormatText = $FE6038
-
-;; Whether a name fits a pattern.
-FitsPattern = $FE60F6
-
-;; What <ButtonRoutine> does first.
-IgnoreButton = $FE642E
-
-;; The AES's routine for the timer's interrupt.
-CountTick = $FE6430
-
-;; Whether the cartridge has programs.
-FindCartridgePrograms = $FE64F8
-
-;; As `Fsfirst`, for the cartridge.
-FindFirstCartridge = $FE6590
-
-;; As `Fsnext`, for the cartridge.
-FindNextCartridge = $FE65A2
-
-;; Shows a file as text on the screen, or prints it.
-TypeFile = $FE6680
-
-;; The dialog that formats and copies floppy disks.
-RunDiskDialog = $FE6A28
-
-;; Shows one of the Desktop's alerts, <DesktopText>, that needs no values, and tells the button.
-ShowPlainAlert = $FE7474
-
-;; Calls the BIOS.
-AskBios = $FE7550
-
-;; Calls the XBIOS.
-AskXbios = $FE7560
-
-;; Makes GEMDOS forget what it keeps of the disk in a drive.
-RenewDisk = $FE75AE
-
-;; Changes to the resource of the AES or that of the Desktop, or copies the ROM's DESKTOP.INF.
-ChooseResource = $FE76AC
-
-;; Gives the resources' memory back.
-FreeResources = $FE776A
-
-;; Copies the ROM's resources to memory and prepares them.
-CopyResources = $FE7784
-
-;; Tells how many words of the AES's memory to clear, less 1.
-MeasureGemMemory = $FE7846
-
-;; The routine for the instructions $F000 to $FFFF.
-GemCallTrap = $FE7850
-
 ;; The addresses of the routines that these instructions call.
 GemCalls = $FE788E
 
@@ -780,3 +342,183 @@ MessageRoutines = $FEB26C
 
 ;; Where <StepWindow> goes for each <ScrollStep>.
 StepRoutines = $FEB2B8
+
+;; For GEMDOS's answers from -1 on down, the numbers of the alerts: bytes.
+ErrorAlerts = $FEB2D8
+
+;; Where <StartEvent> goes for each <EventKind>.
+EventRoutines = $FEB2EA
+
+;; The pattern of the accessories' files, `\*.ACC`.
+AccessoryPattern = $FEB306
+
+;; The path of a drive's root, for drive C.
+DriveCFolder = $FEB30E
+
+;; The path of a drive's root, for the drive from before.
+AccessoryFolder = $FEB310
+
+;; The <ScrollStep> for the objects of a window's bars, from <WindowObject::UP_ARROW> on: words.
+BarSteps = $FEB312
+
+;; Where <HandleWindowClick> goes for the objects of a window's borders, from <WindowObject::CLOSE_BOX> on.
+BorderRoutines = $FEB324
+
+;; The name of the screen manager's process, `SCRENMGR`, and an ending.
+ScreenManagerName = $FEB368
+
+;; The parts of <RunGemCall> for the AES's functions from 10 on.
+GemRoutines = $FEB376
+
+;; The time for a double click in milliseconds, for the speeds 0 to 4: words.
+ClickTimes = $FEB54A
+
+;; The first three words of an object that belongs to no other.
+NoLinks = $FEB554
+
+;; The texts of <ShowErrorAlert> for GEMDOS's errors.
+ErrorTexts = $FEB55A
+
+;; The default button of each, and whether the text takes the drive's letter.
+ErrorButtons = $FEB568
+
+;; The keys that <HandleDialogKey> has a routine for.
+DialogKeys = $FEB576
+
+;; The parts of <ShowGemdosError> for the errors from 2 to 18.
+DosErrorRoutines = $FEB5AE
+
+;; The pattern `*.*`.
+AllNamesPattern = $FEB5F2
+
+;; The pattern `\*.*`.
+RootPattern = $FEB5F6
+
+;; The parts of <RunFileSelector> for the objects from <FileSelector::PATH> on.
+SelectorRoutines = $FEB5FC
+
+;; An empty text.
+NoPath = $FEB694
+
+;; An empty text.
+NoPattern = $FEB695
+
+;; An empty text.
+NoFileName = $FEB696
+
+;; A space.
+EmptyLine = $FEB697
+
+;; A space, for a line without a name.
+EmptyName = $FEB699
+
+;; A space.
+EmptyLine2 = $FEB69B
+
+;; The letters that <IsAllowed> knows.
+FieldLetters = $FEB69E
+
+;; The keys that <EditField> has a routine for.
+FieldKeys = $FEB6FE
+
+;; The parts of <DrawObject> for the boxes of the objects' kinds, from <ObjectKind::BOX> on.
+ShapeRoutines = $FEB72E
+
+;; The parts of <DrawObject> for what is in the kinds' boxes, from <ObjectKind::TEXT> on.
+ContentRoutines = $FEB75A
+
+;; The parts of <GetResourceAddress> for the kinds of resources.
+ResourceRoutines = $FEB786
+
+;; The name of the variable with the folders to search.
+PathVariable = $FEB7CA
+
+;; An empty text.
+NoProgram = $FEB7D0
+
+;; An empty text.
+NoCommandLine = $FEB7D1
+
+;; The name of the process while no program runs.
+NoProcessName = $FEB7D2
+
+;; The kinds of the objects in <BorderObjects>: words.
+BorderKinds = $FEB7D4
+
+;; Their details: longs.
+BorderDetails = $FEB7FA
+
+;; The start of <TitleText> and <InfoText>.
+BorderText = $FEB846
+
+;; The parts of <FindWindowPlace>.
+PlaceRoutines = $FEB862
+
+;; The parts of <GetWindowField> for the fields from <WindowField::WORK_AREA> on.
+GetFieldRoutines = $FEB876
+
+;; The parts of <SetWindowField> for the fields from <WindowField::NAME> on.
+SetFieldRoutines = $FEB8AE
+
+;; The parts of <TakeObjectDetails> for the kinds of objects from <ObjectKind::BOX> on.
+ObjectBorderRoutines = $FEB8EA
+
+;; `*.ACC`.
+AccessoryPattern2 = $FEB91E
+
+;; An empty text.
+NoProgram2 = $FEB924
+
+;; An empty text.
+NoCommandLine2 = $FEB925
+
+;; An empty text.
+NoProgram3 = $FEB926
+
+;; An empty text.
+NoProgram4 = $FEB927
+
+;; The keys of <AskForMore>, longs, and behind them the addresses of the parts for them.
+ViewerKeys = $FEB928
+
+;; The end of a line.
+LineEnd = $FEB980
+
+;; The end of a line.
+LineEnd2 = $FEB983
+
+;; The start of a line, for <DesktopText::MORE>.
+LineStart = $FEB986
+
+;; The VT52 codes to clear a line, and its start.
+ClearLine = $FEB988
+
+;; The end of a line.
+LineEnd3 = $FEB98D
+
+;; The end of a line.
+LineEnd4 = $FEB990
+
+;; The buttons of <DesktopDialog::FORMAT> to make normal: seven words.
+FormatButtons = $FEB994
+
+;; The order of a track's sectors: nine words.
+SectorOrder = $FEB9A2
+
+;; The objects of <RunDiskDialog>, longs, and behind them the addresses of the parts for them.
+FormatKeys = $FEB9B4
+
+;; An empty text.
+NoLabel = $FEB9EC
+
+;; `A`.
+DriveLetterA = $FEB9ED
+
+;; `B`.
+DriveLetterB = $FEB9EF
+
+;; The text without memory for the resources.
+NoResourceMemory = $FEB9F2
+
+;; The ROM's <RomResources>.
+RomResourceData = $FEBA10

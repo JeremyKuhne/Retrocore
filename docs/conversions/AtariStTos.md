@@ -1,9 +1,9 @@
 # TOS 1.04: conversion log
 
 `src/Retrocore.Machines.AtariST/Roms/Tos.asm` and the `Tos.*.asm` it includes: the operating system of the ST, the Mega
-ST and the STacy from 1989, MAME's `tos104.bin` (`$FC0000`-`$FEFFFF`), 192 KB. The source has its first 118,288 bytes so
-far, up to `$FDCE10`: the BIOS with the XBIOS, GEMDOS, the VDI, the start of the AES, and the Desktop. It assembles
-byte for byte to them.
+ST and the STacy from 1989, MAME's `tos104.bin` (`$FC0000`-`$FEFFFF`), 192 KB. The source has its first 161,934 bytes so
+far, up to `$FE788E`, which is all code: the BIOS with the XBIOS, GEMDOS, the VDI, the AES, and the Desktop. It
+assembles byte for byte to them.
 
 | Module | What it has | Addresses |
 | --- | --- | --- |
@@ -52,14 +52,35 @@ byte for byte to them.
 | `Tos.DesktopRainbow.asm` | The rainbow in the dialog about the Desktop | `$FDAE24` to `$FDAFFF` |
 | `Tos.Desktop.asm` | The menus, clicks, keys and messages, and the Desktop's start and end | `$FDB000` to `$FDC069` |
 | `Tos.DesktopWindows.asm` | The windows' records, their files' places, and scrolling | `$FDC06A` to `$FDCE0F` |
+| `Tos.AesSystem.asm` | The change from one of the AES's processes to another, its calls of GEMDOS, and arithmetic with longs | `$FDCE10` to `$FDD4BB` |
+| `Tos.AesEvents.asm` | What processes wait for: events | `$FDD4BC` to `$FDD9FD` |
+| `Tos.AesScreenManager.asm` | The accessories' start, and the process for the menus and the windows' borders | `$FDD9FE` to `$FDE253` |
+| `Tos.AesProcesses.asm` | The processes, and how the keyboard and the mouse get to them | `$FDE254` to `$FDEDEB` |
+| `Tos.AesPieces.asm` | Which parts of the windows can be seen | `$FDEDEC` to `$FDF0D9` |
+| `Tos.AesCalls.asm` | The AES's calls from programs, and its functions for programs and events | `$FDF0DA` to `$FDFFED` |
+| `Tos.AesDialogs.asm` | Dialogs and alerts | `$FDFFEE` to `$FE0A07` |
+| `Tos.AesSelector.asm` | The file selector | `$FE0A08` to `$FE160F` |
+| `Tos.AesMouse.asm` | Boxes that move, grow or are dragged | `$FE1610` to `$FE1AC9` |
+| `Tos.AesVdi.asm` | The AES's calls of the VDI | `$FE1ACA` to `$FE1F0D` |
+| `Tos.AesMenus.asm` | Menus | `$FE1F0E` to `$FE2551` |
+| `Tos.AesFields.asm` | Text that is typed into dialogs, and where dialogs go | `$FE2552` to `$FE2D51` |
+| `Tos.AesObjects.asm` | Trees of objects: drawing, finding and ordering them | `$FE2D52` to `$FE398F` |
+| `Tos.AesResources.asm` | Resource files | `$FE3990` to `$FE3F93` |
+| `Tos.AesShell.asm` | What runs the Desktop and programs in turn | `$FE3F94` to `$FE44B9` |
+| `Tos.AesWindows.asm` | Windows | `$FE44BA` to `$FE5B87` |
+| `Tos.AesHelpers.asm` | Small routines for rectangles, texts, memory and objects | `$FE5B88` to `$FE6369` |
+| `Tos.AesInterrupts.asm` | What the AES does when the mouse or the timer interrupts | `$FE636A` to `$FE64F7` |
+| `Tos.AesCartridge.asm` | The programs in a cartridge | `$FE64F8` to `$FE667F` |
+| `Tos.TypeFile.asm` | Showing or printing a file as text | `$FE6680` to `$FE6A27` |
+| `Tos.FormatDisk.asm` | Formatting and copying floppy disks | `$FE6A28` to `$FE754F` |
+| `Tos.GemSystem.asm` | The BIOS's calls, the pointer's shape, forgetting a disk, the ROM's resources, and the routine for line-F instructions | `$FE7550` to `$FE788D` |
 | `Tos.GemCalls.asm` | The numbers of the routines that are called with line-F instructions, and the macros for them | |
 | `Tos.Equates.asm`, `Tos.Types.asm`, `Tos.Memory.asm` | The constants, the layouts of the records and the variables | |
 | `Tos.Later.asm` | The names of what is still to come, for the parts that use it | |
 
 `Hardware.asm` has the chips' registers, what the processor needs, and the values that the boot ROM's source and this
-one share. What is to come: the AES's routines up to `$FE81FD`, and the data after that, some of which belongs to
-the parts that are done: the printers' codes, the keyboard's tables, GEMDOS's tables and texts, and the VDI's fonts,
-patterns and tables.
+one share. What is to come is data: the table of the line-F instructions' routines, the printers' codes, the
+keyboard's tables, GEMDOS's tables and texts, the VDI's fonts, patterns and tables, and the AES's tables and resources.
 
 ## Sources and citations
 
@@ -103,3 +124,5 @@ patterns and tables.
 - TOS-5. The Desktop's dialogs are trees of objects in its resource, and the code has their addresses as displacements
   from the tree. They are written as the object's name times the size of a `ScreenObject` and the field.
 - TOS-6. Faults are documented where they are, not fixed.
+- TOS-7. The code takes the addresses in two of its own `move.l` instructions for variables (`NoAreaAddress` and
+  `ScreenAreaAddress`), and changes a third instruction while it runs (`GemCallTrap`). These instructions are written as data.

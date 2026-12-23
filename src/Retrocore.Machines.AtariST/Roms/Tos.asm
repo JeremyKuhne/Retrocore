@@ -2,8 +2,8 @@
 ;; TOS 1.04 ($FC0000-$FEFFFF)
 ;;
 ;; The operating system of the ST, the Mega ST and the STacy, from 1989, in 192 KB of ROM. The source goes to
-;; $FDCE10 so far: the BIOS with the XBIOS, GEMDOS, the VDI, and of GEM's upper part the AES's start, what it draws
-;; with, and the Desktop. The rest of the AES comes after them.
+;; $FE788E so far, which is all code: the BIOS with the XBIOS, GEMDOS, the VDI, the AES and the Desktop. The data comes
+;; after them.
 ;;
 ;; <Restart> sets up the hardware and finds out how much memory there is, unless it is a reset that has left all that as
 ;; it was. Then <SetUpSystem> prepares the system's variables, the ports and the drives, runs what a cartridge or a boot
@@ -28,6 +28,10 @@
 ;; the AES, so the Desktop's calls (Tos.DesktopCalls.asm) let the others run as a program's trap does. <RunDesktop> is
 ;; the Desktop. What it shows, icons and windows, is one tree of objects, and what it works with is in one block of
 ;; memory, <DesktopData>.
+;;
+;; A program calls the AES with the trap 2 too (<AesTrap>), and <RunGemCall> goes to the function by its number. A
+;; window or a dialog is a tree of <ScreenObject> records, which <DrawObjects> draws. What a process waits for has an
+;; <EventBlock>. The interrupts of the mouse and the timer (Tos.AesInterrupts.asm) only leave a call for the dispatcher.
 ;;
 ;; The AES and the Desktop are compiled C too, whose calls are single words: <LineFVector>'s routine takes the
 ;; instructions $F000 to $FFFF, of which the even ones call a routine through a table (<CallGem>), and the odd ones take
@@ -108,3 +112,25 @@
 .include "Tos.DesktopRainbow.asm"
 .include "Tos.Desktop.asm"
 .include "Tos.DesktopWindows.asm"
+.include "Tos.AesSystem.asm"
+.include "Tos.AesEvents.asm"
+.include "Tos.AesScreenManager.asm"
+.include "Tos.AesProcesses.asm"
+.include "Tos.AesPieces.asm"
+.include "Tos.AesCalls.asm"
+.include "Tos.AesDialogs.asm"
+.include "Tos.AesSelector.asm"
+.include "Tos.AesMouse.asm"
+.include "Tos.AesVdi.asm"
+.include "Tos.AesMenus.asm"
+.include "Tos.AesFields.asm"
+.include "Tos.AesObjects.asm"
+.include "Tos.AesResources.asm"
+.include "Tos.AesShell.asm"
+.include "Tos.AesWindows.asm"
+.include "Tos.AesHelpers.asm"
+.include "Tos.AesInterrupts.asm"
+.include "Tos.AesCartridge.asm"
+.include "Tos.TypeFile.asm"
+.include "Tos.FormatDisk.asm"
+.include "Tos.GemSystem.asm"

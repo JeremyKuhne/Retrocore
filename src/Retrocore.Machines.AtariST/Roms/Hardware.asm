@@ -415,6 +415,26 @@ SCREEN_BYTES = $8000
     ;; The address of the routine that sets the application up: a long. Its high byte tells when to call it: bit
     ;; <CARTRIDGE_BEFORE_INTERRUPTS>, <CARTRIDGE_AFTER_START> or <CARTRIDGE_BEFORE_BOOT>.
     INITIALIZE = 4
+    ;; The address where the application starts: a long.
+    ;;
+    ;; Also: CA_RUN (HITCHHIKER90)
+    START = 8
+    ;; The file's time, in GEMDOS's form: a word.
+    ;;
+    ;; Also: CA_TIME (HITCHHIKER90)
+    TIME = $C
+    ;; The file's date, in GEMDOS's form: a word.
+    ;;
+    ;; Also: CA_DATE (HITCHHIKER90)
+    DATE = $E
+    ;; The size of the application: a long.
+    ;;
+    ;; Also: CA_SIZE (HITCHHIKER90)
+    SIZE_BYTES = $10
+    ;; The file's name, which ends with a 0.
+    ;;
+    ;; Also: CA_NAME (HITCHHIKER90)
+    NAME = $14
 .endenum
 
 ;; <Application::INITIALIZE>: the bit for a call before the interrupts are allowed.

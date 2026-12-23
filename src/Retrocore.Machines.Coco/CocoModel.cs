@@ -47,5 +47,38 @@ public enum CocoModel : byte
     /// <summary>
     ///  Eurohard's Dragon 200 of 1985: a Dragon 64 in another case, with the Tano's ROMs.
     /// </summary>
-    Dragon200
+    Dragon200,
+
+    /// <summary>
+    ///  Prológica's CP 400 of 1983, from Brazil: a CoCo 1's design with PAL-M video, 16 or 64 KB of RAM, and Color and
+    ///  Extended Color BASIC with Portuguese messages.
+    /// </summary>
+    Cp400,
+
+    /// <summary>
+    ///  Dynacom's MX-1600 of 1984, from Brazil: a CoCo 1's design with PAL-M video and 64 KB of RAM.
+    /// </summary>
+    Mx1600,
+
+    /// <summary>
+    ///  LZ's Color 64 of 1983, from Brazil: a CoCo 1's design with 64 KB of RAM.
+    /// </summary>
+    Color64,
+
+    /// <summary>
+    ///  Codimex's CD-6809 of 1983, from Brazil: a CoCo 1's design with PAL-M video, a numeric keypad on the keyboard's
+    ///  own lines, and ADOS for its Disk BASIC.
+    /// </summary>
+    Cd6809,
+
+    /// <summary>
+    ///  The Micro-SEP 1600 of 1987, made for Mexico's schools: a CoCo 2's design with 64 KB of RAM and a 32 KB ROM,
+    ///  whose upper half has a BASIC with Spanish words.
+    /// </summary>
+    Microsep1600,
+
+    /// <summary>
+    ///  The Micro-SEP Model 3 of 1987, made for Mexico's schools: a CoCo 3 with Spanish messages in its ROM.
+    /// </summary>
+    Microsep3
 }

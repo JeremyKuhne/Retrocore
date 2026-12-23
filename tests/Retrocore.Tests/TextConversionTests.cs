@@ -52,6 +52,7 @@ public class TextConversionTests
     [DataRow("trsdos6", ".dmk", "HELLO/BAS", null, "NOTES/TXT")]
     [DataRow("cpm-altair", ".dsk", "HELLO.BAS", "mbasic", "NOTES.TXT")]
     [DataRow("pascal", ".po", "HELLO.BAS.TEXT", null, "NOTES.TEXT")]
+    [DataRow("alto", ".dsk", "hello.bas", null, "notes.txt")]
     public void LocalFilesComeBack(string kind, string extension, string program, string? dialect, string text)
     {
         const string Notes = "Two lines,\n  and a tab\there\n";
@@ -92,6 +93,7 @@ public class TextConversionTests
     [DataRow("DOS 3.3", "C18DC2")]
     [DataRow("SOS", "410D42")]
     [DataRow("LS-DOS 6.3", "410D42")]
+    [DataRow("Alto", "410D42")]
     [DataRow("CP/M (SoftCard)", "410D0A421A1A1A")]
     public void TextIsTheSystemsOwn(string fileSystem, string stored)
     {

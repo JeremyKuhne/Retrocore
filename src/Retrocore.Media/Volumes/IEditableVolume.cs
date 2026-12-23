@@ -28,8 +28,14 @@ public interface IEditableVolume : IMediaVolume
     bool HasAppleTypes { get; }
 
     /// <summary>
-    ///  Gets the nearest name to a file's that the file system takes: the same one when it does, or else one in capitals,
-    ///  with its extension, what cannot be in it replaced or left out, and cut to the length there is.
+    ///  Gets whether a new file's name keeps its small letters, where the system's usual names are not capitals.
+    /// </summary>
+    bool KeepsCase { get; }
+
+    /// <summary>
+    ///  Gets the nearest name to a file's that the file system takes: the same one when it does, or else one with its
+    ///  extension, in capitals unless <see cref="KeepsCase"/>, what cannot be in it replaced or left out, and
+    ///  cut to the length there is.
     /// </summary>
     /// <param name="name">The name, without a directory.</param>
     /// <param name="number">A number to tell it from another file by, put before the extension, or 1 for none.</param>

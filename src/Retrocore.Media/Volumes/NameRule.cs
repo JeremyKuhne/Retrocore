@@ -28,6 +28,11 @@ internal sealed record NameRule(
     char? InPlace,
     bool FromLetter)
 {
+    /// <summary>
+    ///  Gets whether a name keeps its small letters, rather than having them made capitals.
+    /// </summary>
+    internal bool KeepsCase { get; init; }
+
     // Whether a name is two parts, each with its own length, as CP/M's is.
     private bool HasParts => Longest != LongestStem;
 
@@ -58,7 +63,7 @@ internal sealed record NameRule(
     /// </summary>
     /// <param name="name">The name.</param>
     /// <param name="number">A number to put at the end of it, before its extension, or 1 for none.</param>
-    /// <returns>The name, in capitals.</returns>
+    /// <returns>The name, in capitals unless <see cref="KeepsCase"/>.</returns>
     internal string Fit(string name, int number)
     {
         int mark = name.AsSpan().LastIndexOfAny('.', '/');
@@ -82,7 +87,7 @@ internal sealed record NameRule(
     private string Clean(string text)
     {
         using ValueStringBuilder clean = new(stackalloc char[64]);
-        foreach (char character in text.Trim().ToUpperInvariant())
+        foreach (char character in KeepsCase ? text.Trim() : text.Trim().ToUpperInvariant())
         {
             if (Allows(character)) { clean.Append(character); } else if (InPlace is { } other) { clean.Append(other); }
         }

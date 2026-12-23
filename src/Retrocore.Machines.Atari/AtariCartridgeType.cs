@@ -233,7 +233,7 @@ public enum AtariCartridgeType
     Sic128 = 54,
 
     /// <summary>
-    ///  SIC! 256 KB. Its flash memory isn't written, as which chip it has isn't known.
+    ///  SIC! 256 KB.
     /// </summary>
     Sic256 = 55,
 

@@ -2,10 +2,10 @@
 
 Retrocore's Color Computer is [`CocoMachine`](../src/Retrocore.Machines.Coco/CocoMachine.cs): a cycle-exact
 6809E with the CoCo 1, 2 or 3's memory map, video, keyboard, joysticks, cassette, sound and cartridge port, and
-optionally the disk controller cartridge. The three Color Computers are variants of one machine, chosen by
+optionally the disk controller cartridge. The three Color Computers and their clones are variants of one machine, chosen by
 [`CocoConfiguration`](../src/Retrocore.Machines.Coco/CocoConfiguration.cs)'s `Model`. This guide covers what it
-emulates, its ROMs, and how to debug on it. The machine class runs the [Dragon](Dragon.md) too; the Dragon 200-E and the
-Color Computer's clones are [planned](backlog/CocoCompatibles.md).
+emulates, its ROMs, and how to debug on it. The machine class runs the
+[Dragon](Dragon.md) too, and [the clones](#the-clones) are Brazilian and Mexican; the Dragon 200-E is [planned](backlog/CocoCompatibles.md).
 
 ## The machine
 
@@ -359,9 +359,46 @@ leaves what waits at either far end, as the button does not reach the other end 
 detect needs driving: the pak's DCD and DSR are held active, and nothing in Color BASIC or the pak's ROM reads PIA 1's
 CA1.
 
+### The clones
+
+Four makers in Brazil and the makers of Mexico's Micro-SEP school computers built Color Computers of their own. Each is a
+`model` here, with its board's differences in [`CocoBoard`](../src/Retrocore.Machines.Coco/CocoBoard.cs). The years are
+MAME's:
+
+| Model | Machine | RAM | BASIC | Disk BASIC, by default |
+| --- | --- | --- | --- | --- |
+| `cp400` | Prológica CP 400, 1983 | 64 KB, or 16 | Color 1.1 and Extended 1.1, `PROLOGICA 1984` | The CP 450's, from 1.1, with a word more (`SO08`) |
+| `mx1600` | Dynacom MX-1600, 1984 | 64 KB | Color 1.2 and Extended 1.1 | Tandy's 1.1 |
+| `color64` | LZ Color 64, 1983 | 64 KB | Color 1.1 and Extended 1.0 | Tandy's 1.1 |
+| `cd6809` | Codimex CD-6809, 1983 | 64 KB, or 16 | Color 1.1 and Extended 1.0, the 1984 set | A. J. Flexser's ADOS with Codimex's messages, which has `DOS` and nine more: `AUTO`, `RAM`, `ROM`, `CAT`, `SCAN`, `DISABLE`, `MON`, `PRT` and `PEEP` |
+| `microsep1600` | Micro-SEP 1600, 1987 | 64 KB | Color 1.2 and Extended 1.1, with Spanish words | Tandy's 1.1 |
+| `microsep3` | Micro-SEP Model 3, 1987, a CoCo 3 | 128 KB, or 512 | The CoCo 3's ROM with Spanish messages | Tandy's 1.1 |
+
+The lines, map and keyboard are the Color Computer's: Prológica's technical manual and drawing of the CP 400, and
+Codimex's drawings of the CD-6809, show them. No drawing was found of the others. A clone's ROMs have Tandy's code at
+Tandy's addresses, apart from their messages and a few patches, so their BASIC debugs against the sources of the version
+they came from, wherever the bytes are the same.
+
+**PAL-M.** Brazil's television has NTSC's lines and field rate and nearly its subcarrier, and codes color as PAL does. The timing is the CoCo's.
+What two-color graphics show on a PAL-M set is not known, so `artifacts` is `none` by default on the Brazilian machines;
+`blue-red` or `red-blue` gives them NTSC's. The Color 64's manual does not name its standard, which is taken to be PAL-M.
+
+**The Micro-SEP 1600's Spanish BASIC** is a third ROM, at `$F000-$FEFF`, whose place a cartridge's ROM does not get. Extended
+BASIC's start-up jumps to it, and it puts Spanish words in place of BASIC's for the same tokens (`DESDE` for `FOR`, `IMPRIM`
+for `PRINT`, `CORRER` for `RUN`), adds `MIENTRAS`, `REPETIR`, `MFIN`, `HASTA`, `HACER`, `REL`, `CJUNTAR`, `EVAL` and
+`BOTON`, and gives messages in Spanish. The debugger lists, writes and evaluates a program in those words, except `EVAL`
+and `BOTON`, and names errors by Color BASIC's letters, as `?SN ERROR`. A jump to a named
+label is not resolved in a program in them, which uses line numbers. With Tandy's disk controller fitted, Disk BASIC's
+start-up puts the English words back, on MAME too, and the debugger follows. The editor's Color BASIC does not know the Spanish words.
+
+They run on MAME's `cp400`, `mx1600`, `lzcolor64`, `cd6809`, `ms1600` and `msm3` sets, with `cp450_fdc` and `cd6809_fdc` for
+the disk controllers, from `romDirectory`, `RETROCORE_COCO_CLONE_ROMS` or the cache's `coco-clone-roms/extract`, each set in
+the folder itself or one of its name. The SDK can't build them yet. `diskBasic` picks Tandy's Disk BASIC in place of a
+maker's, as does a missing dump of the maker's. The SDK's projects build machine-language programs for them, `bare`.
+
 ## ROMs
 
-Every ROM the machines run is an SDK source, maintained by hand and byte-identical to the ROM: Color BASIC 1.0 to 1.3,
+Every ROM the three Color Computers run is an SDK source, maintained by hand and byte-identical to the ROM: Color BASIC 1.0 to 1.3,
 Extended Color BASIC 1.0 and 1.1, Disk Extended Color BASIC 1.0 and 1.1, the CoCo 3's 32 KB ROM, and the RS-232 Pak's
 4 KB terminal ROM, [`ColorBasic.asm`](../src/Retrocore.Machines.Coco/Roms/ColorBasic.asm),
 [`ExtendedBasic.asm`](../src/Retrocore.Machines.Coco/Roms/ExtendedBasic.asm),
@@ -386,7 +423,7 @@ RAM. The debugger follows: on a CoCo 3 the three sources apply wherever their by
 the patches' source.
 
 Debugging steps into these sources wherever the BASICs run, and into `Rs232Pak.asm` while the pak's ROM has the
-slot—whether every model's ROMs (disk controller and pak included) are built from the SDK sources or loaded from
+slot—whether the three Color Computers' ROMs (disk controller and pak included) are built from the SDK sources or loaded from
 matching dumps under MAME's names. The launch's `roms` option chooses, by [the machines' common
 rule](Development.md#roms-dumps-or-the-sdks-build): `sdk` builds them; otherwise `romDirectory`, else
 `RETROCORE_COCO_ROMS`, names a folder that must hold the dumps, in the folder itself or its `coco`, `coco2b`, `coco3`,
@@ -407,7 +444,7 @@ is passed over for the build in the cache's folder.
 
 ## Debugging
 
-The three models are in the Run and Debug dropdown, and **Retrocore: Start Machine…** starts them with a program,
+The three models and the clones are in the Run and Debug dropdown, and **Retrocore: Start Machine…** starts them with a program,
 a tape or a disk. Launch configurations take `"machine": "coco"` and a `model`:
 
 ```json
@@ -427,14 +464,15 @@ Color BASIC's RAM hooks are in place for [the sample](../sample/coco/hello.asm)'
 
 The options are:
 
-- `model`: `coco1`, `coco2` (the default) or `coco3`;
+- `model`: `coco1`, `coco2` (the default) or `coco3`, or [a clone's](#the-clones), `cp400`, `mx1600`, `color64`, `cd6809`,
+  `microsep1600` or `microsep3`, which leaves out `colorBasic` and `extendedBasic`;
 - `ramKilobytes`: 4, 16, 32 or 64 on a CoCo 1 or 2 (16 on a CoCo 1 and 64 on a CoCo 2 by default), 128 (the
   default) or 512 on a CoCo 3;
 - `colorBasic` (`1.0` to `1.3`, `1.2` by default) and `extendedBasic` (`1.0`, `1.1`, the default, or `none`) on a CoCo
   1 or 2; without dumps, both are built from the sources;
 - `sdkRoms`: the folder of the ROM sources, such as the repository's, so breakpoints set there bind;
 - `lowercase`: the MC6847T1 VDG on a CoCo 1 or 2;
-- `artifacts`: `blue-red` (the default), `red-blue` or `none`; on a CoCo 3, on the composite monitor, with
+- `artifacts`: `blue-red` (the default but on a Brazilian clone), `red-blue` or `none`; on a CoCo 3, on the composite monitor, with
   `$FF98`'s burst phase bit clear;
 - `monitor`: `composite` (the default) or `rgb` on a CoCo 3;
 - `gime`: `1986` (the default, MAME's) or `1987` on a CoCo 3, whose timers differ by one count;
@@ -519,7 +557,8 @@ raises an error past ERROR's entry: the others that jump into it, from Extended 
 | `BasicConformanceTests`, `BasicTokenizerTests` | Color BASIC lines typed on a CoCo 2, and Super Extended BASIC lines on a CoCo 3, from the SDK's sources are stored as the library tokenizes them, with and without Disk BASIC; the keyword tables match the three ROMs' and `Coco3.asm`'s. |
 | `CocoBasicThreadTests` | The CoCo 3's BASIC thread: statement starts in its ROM's copy in RAM, errors ON ERR takes, ON ERR and ON BRK turned off at the prompt, and ?HR ERROR. |
 | `CocoRomSourceTests` | The Color, Extended and Disk BASIC sources, the CoCo 3's ROM and the RS-232 Pak's, by digest for each version and against the dumps, and machines booting from them, saving and loading a program on disk, and the CoCo 3 drawing on its hi-res screen. |
-| `CocoOracleTests` (Conformance) | The same keystrokes on our machine and on MAME, through [`tools/Trs80Oracle.lua`](../tools/Trs80Oracle.lua): screens and programs on the CoCo 2, 2B and 3, the CoCo 3's timer and border interrupts counted in a field (MAME 0.289 and older count 262 lines in the GIME's field, one fewer than Retrocore, and the test allows for it), and a Disk BASIC SAVE's disk image byte for byte. |
+| `CocoCloneTests` (Conformance) | Each clone launching by its model, its options and what it refuses; its reserved words against its ROMs' tables; Spanish lines typed on the Micro-SEP 1600 stored as the library tokenizes them; a program CSAVE wrote on a CoCo 2 loading and running; statements and errors on the BASIC thread, and `basic` launches; and the Micro-SEP 1600's ROM over a cartridge's. |
+| `CocoOracleTests` (Conformance) | The same keystrokes on our machine and on MAME, through [`tools/Trs80Oracle.lua`](../tools/Trs80Oracle.lua): screens and programs on the CoCo 2, 2B and 3 and the clones, the CoCo 3's timer and border interrupts counted in a field (MAME 0.289 and older count 262 lines in the GIME's field, one fewer than Retrocore, and the test allows for it), and a Disk BASIC SAVE's disk image byte for byte, the clones' own Disk BASICs' too. |
 | [`tools/Test-CocoDap.mjs`](../tools/Test-CocoDap.mjs) | The debugger end to end: stepping from the sample into `ColorBasic.asm` and through the console out hook into `ExtendedBasic.asm`, or with a disk into `DiskBasic.asm`, and on a CoCo 3 into its `ColorBasic.asm` and on into a patch in `Coco3.asm`, which then switches to 80 columns, and Color BASIC files on the BASIC thread (stepping, a GOSUB's frame, variables and loops, STOP and CONT, the program as text, stepping to an ELSE and Set Next Statement), and on a CoCo 3's Super Extended BASIC (WIDTH 40, stepping, a GOSUB's frame, variables, and errors ON ERR takes and does not); then Disk BASIC saving and listing a program, a breakpoint in the sample with its call stack and step out, text sent into the RS-232 Pak's terminal (`EXEC &HC000`) and into a 6809 loop on the serial I/O port, and the CoCo 3 at 80 columns, on the dumps when they are there and otherwise on the sources. |
 
 The machine, disk, video and peripheral tests and the DAP script run on the dumps when they are there and otherwise

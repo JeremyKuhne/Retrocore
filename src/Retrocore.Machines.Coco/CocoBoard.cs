@@ -32,17 +32,93 @@ public sealed class CocoBoard
         CocoModel.Dragon64 => Dragon64,
         CocoModel.Tano64 => Tano64,
         CocoModel.Dragon200 => Dragon200,
+        CocoModel.Coco3 => Coco3,
+        CocoModel.Cp400 => Cp400,
+        CocoModel.Mx1600 => Mx1600,
+        CocoModel.Color64 => Color64,
+        CocoModel.Cd6809 => Cd6809,
+        CocoModel.Microsep1600 => Microsep1600,
+        CocoModel.Microsep3 => Microsep3,
         _ => Coco
     };
 
     /// <summary>
-    ///  Gets the Color Computers' board: NTSC, with a serial I/O port. A CoCo 3's GIME has its own field.
+    ///  Gets the CoCo 1's and 2's board: NTSC, with a serial I/O port.
     /// </summary>
     public static CocoBoard Coco { get; } = new()
     {
         Name = "Color Computer",
         TimeRate = CocoTiming.TimeRate,
         ArtifactColors = true
+    };
+
+    /// <summary>
+    ///  Gets the CoCo 3's board, whose GIME has its own field.
+    /// </summary>
+    public static CocoBoard Coco3 { get; } = new()
+    {
+        Name = "Color Computer 3",
+        TimeRate = CocoTiming.TimeRate,
+        ArtifactColors = true,
+        HasGime = true
+    };
+
+    /// <summary>
+    ///  Gets the CP 400's board.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Prológica's technical manual and drawing (1984) have the Color Computer's PIA lines, memory map and keyboard
+    ///   matrix, a 14.31818 MHz crystal, and a PAL-M encoder in place of the NTSC one.
+    ///  </para>
+    /// </remarks>
+    public static CocoBoard Cp400 { get; } = Clone("CP 400", "cp400", color: 11, extended: 11, palM: true);
+
+    /// <summary>
+    ///  Gets the MX-1600's board. Its manual gives PAL-M video; no drawing of it was found.
+    /// </summary>
+    public static CocoBoard Mx1600 { get; } = Clone("MX-1600", "mx1600", color: 12, extended: 11, palM: true);
+
+    /// <summary>
+    ///  Gets the Color 64's board. No drawing of it was found, and its manual does not name its video's standard, which
+    ///  is taken to be Brazil's PAL-M.
+    /// </summary>
+    public static CocoBoard Color64 { get; } = Clone("Color 64", "lzcolor64", color: 11, extended: 10, palM: true);
+
+    /// <summary>
+    ///  Gets the CD-6809's board.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Codimex's drawings, versions 1.2 and 1.3, have the Color Computer's lines and map. The keypad's keys are wired
+    ///   across the main keyboard's.
+    ///  </para>
+    /// </remarks>
+    public static CocoBoard Cd6809 { get; } = Clone("CD-6809", "cd6809", color: 11, extended: 10, palM: true);
+
+    /// <summary>
+    ///  Gets the Micro-SEP 1600's board, whose ROM is also at <c>$F000-$FEFF</c>.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   No manual or drawing of it was found. Its 32 KB ROM has Color and Extended BASIC in its lower half, nothing at
+    ///   <c>$C000-$EFFF</c>, and at <c>$F000-$FEFF</c> the Spanish BASIC that Extended BASIC's start-up jumps to; MAME's
+    ///   <c>ms1600</c> leaves <c>$C000-$EFFF</c> to the cartridge port, as its disk controller needs.
+    ///  </para>
+    /// </remarks>
+    public static CocoBoard Microsep1600 { get; } =
+        Clone("Micro-SEP 1600", "ms1600", color: 12, extended: 11, palM: false, highRom: true);
+
+    /// <summary>
+    ///  Gets the Micro-SEP Model 3's board, the CoCo 3's.
+    /// </summary>
+    public static CocoBoard Microsep3 { get; } = new()
+    {
+        Name = "Micro-SEP Model 3",
+        TimeRate = CocoTiming.TimeRate,
+        ArtifactColors = true,
+        HasGime = true,
+        CloneSet = "msm3"
     };
 
     /// <summary>
@@ -147,9 +223,52 @@ public sealed class CocoBoard
     public bool ParallelPrinter { get; init; }
 
     /// <summary>
-    ///  Gets whether two-color graphics make artifact colors, as they do in NTSC.
+    ///  Gets whether two-color graphics can make artifact colors, as they do where the color subcarrier is NTSC's.
     /// </summary>
     public bool ArtifactColors { get; init; }
+
+    /// <summary>
+    ///  Gets whether the video is Brazil's PAL-M, which has NTSC's lines and field rate, a subcarrier near NTSC's, and PAL's coding.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   PAL-M turns half of the color signal over on each line, so what two-color graphics show on a set is not what
+    ///   they show in NTSC. No source says what it is, so a launch shows them without color unless it asks for it.
+    ///  </para>
+    /// </remarks>
+    public bool PalM { get; init; }
+
+    /// <summary>
+    ///  Gets whether the machine has the CoCo 3's GIME in place of the SAM and the VDG, and its 32 KB ROM.
+    /// </summary>
+    public bool HasGime { get; init; }
+
+    /// <summary>
+    ///  Gets the name of MAME's set of the machine's ROMs when it is another maker's Color Computer, or null.
+    /// </summary>
+    public string? CloneSet { get; init; }
+
+    /// <summary>
+    ///  Gets the version of the Color BASIC a clone's was made from, such as 12 for 1.2, or 0 for a machine whose ROM
+    ///  shows it.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The clones' ROMs differ from Tandy's in their messages and a few patches, and have the same code at the same
+    ///   addresses.
+    ///  </para>
+    /// </remarks>
+    public int ColorBasicVersion { get; init; }
+
+    /// <summary>
+    ///  Gets the version of the Extended Color BASIC a clone's was made from, 10 or 11, or 0.
+    /// </summary>
+    public int ExtendedBasicVersion { get; init; }
+
+    /// <summary>
+    ///  Gets whether the machine's own ROM, rather than the cartridge port, is at <c>$F000-$FEFF</c>.
+    /// </summary>
+    public bool HighRom { get; init; }
 
     /// <summary>
     ///  Gets whether the machine is a Dragon, with its own BASIC, and the memory strap that BASIC reads: PIA 1's PB2 low
@@ -169,6 +288,18 @@ public sealed class CocoBoard
     ///  </para>
     /// </remarks>
     public bool IsDragon64 { get; init; }
+
+    private static CocoBoard Clone(string name, string set, int color, int extended, bool palM, bool highRom = false) => new()
+    {
+        Name = name,
+        TimeRate = CocoTiming.TimeRate,
+        ArtifactColors = true,
+        PalM = palM,
+        CloneSet = set,
+        ColorBasicVersion = color,
+        ExtendedBasicVersion = extended,
+        HighRom = highRom
+    };
 
     private static CocoBoard Pal64(string name) => new()
     {

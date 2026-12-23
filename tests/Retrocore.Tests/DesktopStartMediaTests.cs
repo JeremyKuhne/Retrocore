@@ -399,8 +399,8 @@ public sealed partial class DesktopStartMediaTests
             }
 
             // The debugger tests' synthetic chips stand in for these machines' ROMs: the Apple IIgs's, the Macintosh's,
-            // the Dragon's and the Atari ST's, as CI has no dumps and the SDK can't build them, and the others' to keep their launches
-            // quick.
+            // the Dragon's, the Color Computer's clones' and the Atari ST's, as CI has no dumps and the SDK can't build
+            // them, and the others' to keep their launches quick.
             string? romFolder = family switch
             {
                 "apple2gs" => Apple2gsDebugTargetTests.RomFolder(),
@@ -409,6 +409,7 @@ public sealed partial class DesktopStartMediaTests
                 "adam" => AdamDebugTargetTests.RomFolder(),
                 "atarist" => StDebugTargetTests.RomFolder(),
                 "dragon" => DragonDebugTargetTests.RomFolder(),
+                "coco" when machine.Id is not ("coco1" or "coco2" or "coco3") => CocoCloneTests.RomFolder(),
                 "ti99-4a" => Ti99DebugTargetTests.RomFolder(subfolder: null),
                 "mac128k" or "mac512k" or "macplus" or "macse" => MacDebugTargetTests.RomFolder(),
                 _ => null

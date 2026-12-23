@@ -1,9 +1,10 @@
 # Backlog: the Dragon and other Color Computer compatibles
 
-Status: **phases 1 to 5 built, 2026-12-22.** Jeremy asked for a plan for "CoCo based machines like the Dragon", and on
+Status: **phases 1 to 6 built, 2026-12-22.** Jeremy asked for a plan for "CoCo based machines like the Dragon", and on
 2026-12-22 to build it; the decisions below go ahead as written unless he changes them. The board is
 [`CocoBoard`](../../src/Retrocore.Machines.Coco/CocoBoard.cs), and the [Dragon 32, 64 and 200 and the Tano](../Dragon.md)
-launch, load tapes, cartridges and disks, print, and debug BASIC programs. Phase 6, the clones, is next.
+launch, load tapes, cartridges and disks, print, and debug BASIC programs, and so do [the clones](../Coco.md#the-clones).
+Phase 7, the ROMs as sources, is next.
 
 Motorola published a reference design for the MC6809E, MC6883 SAM, MC6847 VDG and two MC6821 PIAs. Tandy's Color
 Computer follows it, and so do the Welsh Dragon 32 and 64 and a group of Brazilian and Mexican machines. Retrocore's
@@ -149,7 +150,7 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | 3. Dragon 64, Tano, 200 | Built: the ACIA, the second ROM and 64K mode; the Tano's NTSC board; `dragon64` the default model | Done: `EXEC 48000` reaches 64K mode and survives a reset, with MAME's screens; serial `LLIST` works. `DLOAD` can't, by [a fault in the ROM](../Dragon.md#what-differs), and does with it mended |
 | 4. DragonDOS | Built: the cartridge and its WD2797, with the side select and `L` flag; `.vdk` as a codec that keeps its header; SuperDOS E7T on Tandy's controller, and other DOSes with `dosRom` | Done: a disk DragonDOS formats and saves to is MAME's byte for byte, and changed disks save. MAME's SuperDOS controller fails every command, so SuperDOS is checked by reading back |
 | 5. BASIC | Built: `DragonBasicDialect`, tokenizing as the ROM does; the BASIC thread, breakpoints and variables | Done: typed lines are stored as the library tokenizes them, and a program steps, in the 64K mode too |
-| 6. Brazilian and Mexican machines | CP 400, MX-1600, Color 64 and CD-6809 as `coco` models, with Prológica's and Codimex's disk ROMs, then the Micro-SEP 1600's 32 KB ROM and the Model 3 as a CoCo 3 | Each boots, loads a CoCo tape and disk, and matches MAME's screens |
+| 6. Brazilian and Mexican machines | Built: CP 400, MX-1600, Color 64 and CD-6809 as `coco` models, with Prológica's and Codimex's disk ROMs, the Micro-SEP 1600 with its ROM at `$F000-$FEFF` and Spanish words, and the Model 3 as a CoCo 3 | Done: each types, runs and saves to disk with MAME's screens and bytes, loads a CoCo's tape, and debugs its BASIC |
 | 7. ROM sources | The Brazilian and Mexican conditions, the 1600's Spanish BASIC and the Codimex and Prológica disk ROMs; then the Dragon 32's BASIC, the 64's two, DragonDOS, and the 200-E's | Each builds to its dump's bytes, and launches and tests fall back to the build |
 | 8. Dragon 200-E | Its character ROM ([layout](#the-dragon)) and Spanish keyboard | Its lowercase and accents show as in MAME |
 
@@ -162,10 +163,12 @@ Professional, the sound and speech cartridges MAME lists, and the SDK's `dragon`
    both. The board takes 14.218 MHz until something settles it.
 2. What a PAL Dragon shows for the 256-dot two-color modes that make artifact colors on NTSC. The board shows none until then.
 3. The 200-E's keyboard matrix.
-4. How a PAL-M set shows the 256-dot two-color modes, whose artifact colors depend on NTSC's.
-5. The Color 64's video standard, which its manual does not name.
+4. How a PAL-M set shows the 256-dot two-color modes, whose artifact colors depend on NTSC's. No source was found; the
+   Brazilian machines show none until a launch's `artifacts` asks for NTSC's.
+5. The Color 64's video standard, which its manual does not name. It is taken to be PAL-M.
 6. How the Micro-SEP 1600's ROM at `$F000-$FEFF`, which its lower half jumps to, shares `$C000-$FEFF` with a cartridge
-   such as the disk controller.
+   such as the disk controller. Answered by MAME, not by a drawing: the ROM keeps its place, and the cartridge has
+   `$C000-$EFFF`.
 
 ## Documents and dumps
 

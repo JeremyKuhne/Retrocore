@@ -27,7 +27,9 @@ internal sealed partial class AltoDebugTarget
     ///  board's address, 1 to 254, or a random one without it; <c>hardDisks</c>, Trident pack images (<c>.dsk80</c> or
     ///  <c>.dsk300</c>) by drive number; <c>tridentDrives</c>, the Trident drives, 0 to 8, or as many as
     ///  <c>hardDisks</c> has without it; <c>doverPrinter</c>, whether the machine has the Orbit with a Dover laser
-    ///  printer, which it doesn't without it; and <c>bootKeys</c>, the keys held while the boot button is pressed,
+    ///  printer, which it doesn't without it; <c>musicHardware</c>, whether it has the digital-to-analog converter and
+    ///  organ keyboard that the Smalltalk-72 music system plays with, which it doesn't without it; <c>sound</c>, with
+    ///  them, whether they are heard: <c>speaker</c>, the default, or <c>off</c>; and <c>bootKeys</c>, the keys held while the boot button is pressed,
     ///  here and at a reset, with spaces between them: <c>BS</c>, <c>LF</c>, <c>TOP</c> (the blank key right of BS),
     ///  <c>MIDDLE</c> (the one right of RETURN), or the character a key but the space bar types without SHIFT. They
     ///  pick what it boots from, which is drive 0's pack without any.
@@ -38,8 +40,9 @@ internal sealed partial class AltoDebugTarget
     /// <returns>The target.</returns>
     /// <exception cref="ArgumentException">
     ///  There are more images than drives, one is not a pack image or is the other model's, or <c>model</c>,
-    ///  <c>diabloModel</c>, <c>controlStore</c>, <c>ethernet</c>, <c>hostAddress</c>, <c>tridentDrives</c> or
-    ///  <c>bootKeys</c> has none of its values, or the network can't be opened.
+    ///  <c>diabloModel</c>, <c>controlStore</c>, <c>ethernet</c>, <c>hostAddress</c>, <c>tridentDrives</c>,
+    ///  <c>bootKeys</c> or, with the music hardware, <c>sound</c> has none of its values, or the network can't be
+    ///  opened.
     /// </exception>
     /// <remarks>
     ///  <para>
@@ -60,7 +63,8 @@ internal sealed partial class AltoDebugTarget
             hostAddress: network is null ? null : HostAddress(args),
             tridentDrives: tridentDrives,
             doverPrinter: args.Bool("doverPrinter") ?? false,
-            model: model)
+            model: model,
+            musicHardware: args.Bool("musicHardware") ?? false)
         {
             BootKeys = BootKeys(args)
         };
@@ -71,6 +75,11 @@ internal sealed partial class AltoDebugTarget
         }
 
         AltoDebugTarget target = new(machine);
+        if (machine.Audio is not null)
+        {
+            target.SetSound(args.String("sound") ?? "speaker");
+        }
+
         Load("disks", disks, (number, path) => Insert(machine.Disk.Drives[number], path));
         if (machine.Trident is { } trident)
         {

@@ -155,6 +155,13 @@ internal static class MachineCatalog
         new("Dover", Value: true, "The Orbit and a Dover laser printer, whose pages go into a PDF file"),
     ], Default: false);
 
+    // The Alto I's digital-to-analog converter and organ keyboard.
+    private static readonly MachineChoice s_altoMusic = new("musicHardware", "Music hardware",
+    [
+        new("None", Value: false, "No sound"),
+        new("Converter and organ keyboard", Value: true, "For the Smalltalk-72 music system, which wants the Ethernet too"),
+    ], Default: false);
+
     // The ColecoVision's video standard, which picks the video chip and OS7, and its sound.
     private static readonly MachineChoice s_colecoVideo = new("video", "Video",
     [
@@ -789,7 +796,7 @@ internal static class MachineCatalog
         new("alto1", "Xerox Alto I",
             "The Alto of 1973: microcoded, a 170 ns cycle, 64K words, the Alto II's screen, mouse, keyboard and disk drives",
             Options(("machine", "alto"), ("model", "alto1")),
-            [s_altoDrives, s_altoTridents, s_altoEthernet, s_altoBoot, s_altoPrinter]),
+            [s_altoDrives, s_altoTridents, s_altoEthernet, s_altoBoot, s_altoPrinter, s_altoMusic]),
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
             Options(("machine", "ti99-4a")),

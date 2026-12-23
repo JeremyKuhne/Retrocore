@@ -324,7 +324,7 @@ ${frontPanelStyle}</style></head>
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
 </select></label>
 </span>
-<span class="keys" data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a apple2gs">
+<span class="keys" data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a apple2gs alto-music">
 <button id="sound" title="Audio output">Sound: speaker</button>
 <label class="volume" title="Audio volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
 </span>
@@ -566,6 +566,7 @@ window.addEventListener('message',event=>{
     off.hidden=true;
     // A VIC-20 that changes standard changes its frame's size too, and a 64 whose VIC-II changes its frame's lines.
     const changed=lastFrame?.machine!==event.data?.machine||lastFrame?.model!==event.data?.model||lastFrame?.standard!==event.data?.standard
+        ||typeof lastFrame?.sound!==typeof event.data?.sound
         ||((event.data?.machine==='c64'||event.data?.machine==='c128')&&c64Lines(lastFrame)!==c64Lines(event.data));
     lastFrame=event.data;draw(lastFrame);
     // A frame without it, as the Apple III's or the Color Computer's, is a machine with no Mockingboard.
@@ -952,7 +953,12 @@ function showKeys(){
     // moved (matrixReleased) or the session's first frame came, and any held since went down on this one.
     stickHeld.clear();
     if(!(machine() in heldKeys))forgetHeld();
-    for(const group of document.querySelectorAll('[data-machine]'))group.hidden=!group.dataset.machine.split(' ').includes(machine());
+    // An Alto has the sound controls only with the music hardware.
+    const music=machine()==='alto'&&typeof lastFrame?.sound==='string';
+    for(const group of document.querySelectorAll('[data-machine]')){
+        const machines=group.dataset.machine.split(' ');
+        group.hidden=!machines.includes(machine())&&!(music&&machines.includes('alto-music'));
+    }
     // Only the XL and XE have a HELP key, and only the 1200XL F1 to F4.
     const xl=machine()==='atari800'&&/X[LE]$/.test(lastFrame?.model??'');
     document.getElementById('atari-help').hidden=!xl;
@@ -972,6 +978,7 @@ function showKeys(){
         :machine()==='apple2gs'?'Audio output (speaker and Ensoniq 5503)'
         :machine()==='kaypro2'?'Audio output (keyboard speaker)'
         :machine()==='lisa'||isMac(machine())?'Audio output (speaker)'
+        :machine()==='alto'?'Audio output (digital-to-analog converter)'
         :machine()==='vic20'?'Audio output (VIC sound)'
         :machine()==='colecovision'||machine()==='adam'?'Audio output (SN76489A sound)'
         :machine()==='ti99-4a'?'Audio output (SN76489 sound)'

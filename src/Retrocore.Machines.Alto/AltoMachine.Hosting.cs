@@ -17,7 +17,8 @@ namespace Retrocore.Machines.Alto;
 ///   microcoded processor.
 ///  </para>
 /// </remarks>
-public sealed partial class AltoMachine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
+public sealed partial class AltoMachine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection,
+    IAudioSource
 {
     private static readonly ClockRate s_rate = new(1_000_000_000, AltoDiskController.NanosecondsPerCycle);
 
@@ -76,7 +77,7 @@ public sealed partial class AltoMachine : IMachine, IMachineClock, IMachineLifec
     /// <remarks>
     ///  <para>
     ///   An I/O page address reads its register as the emulator would, which has no side effects for the registers
-    ///   fitted: the keyboard, mouse and memory registers.
+    ///   fitted: the keyboard, mouse, organ keyboard and memory registers.
     ///  </para>
     /// </remarks>
     public byte Peek(uint address)
@@ -110,6 +111,19 @@ public sealed partial class AltoMachine : IMachine, IMachineClock, IMachineLifec
 
     bool IMachineLifecycle.AtResetEntry =>
         Engine.InstructionTask == AltoTasks.Emulator && IMachineLifecycle.AtEntry(Engine, 0);
+
+    int IAudioSource.Channels => 1;
+
+    int IAudioSource.SampleRate => Audio?.SampleRate ?? 48000;
+
+    /// <remarks>
+    ///  <para>
+    ///   Without the music hardware the Alto has no sound, and the sink is never sent any.
+    ///  </para>
+    /// </remarks>
+    void IAudioSource.Attach(IAudioSink? sink) => Audio?.Attach(Engine.Cycles, sink);
+
+    void IAudioSource.Flush() => Audio?.Flush(Engine.Cycles);
 
     int IKeyboard.MaximumCode => 0x7F;
 

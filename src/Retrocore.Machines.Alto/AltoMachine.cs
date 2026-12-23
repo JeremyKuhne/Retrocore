@@ -19,7 +19,8 @@ namespace Retrocore.Machines.Alto;
 ///   Diablo Model 31 drives or a Model 44. The Ethernet board (<see cref="AltoEthernet"/>) is fitted when the machine
 ///   is given a host address; without it the Ethernet task's functions read all ones onto the bus and change nothing.
 ///   The Trident controller (<see cref="TridentController"/>) and its drives are fitted when the machine is given any,
-///   and the Orbit (<see cref="AltoOrbit"/>) with its Dover printer when it is asked for.
+///   and the Orbit (<see cref="AltoOrbit"/>) with its Dover printer, and the music hardware (<see cref="AltoAudio"/>), when they
+///   are asked for.
 ///  </para>
 ///  <para>
 ///   The Alto II's control store is the 2K ROM configuration unless the machine is made with another: ROM0, ROM1 with
@@ -70,6 +71,9 @@ public sealed partial class AltoMachine : IAltoEngineHost
     /// </param>
     /// <param name="doverPrinter">Whether the machine has the Orbit, with a Dover printer on it.</param>
     /// <param name="model">The model, the Alto II if it isn't given.</param>
+    /// <param name="musicHardware">
+    ///  Whether the machine has the digital-to-analog converter and the organ keyboard.
+    /// </param>
     /// <exception cref="ArgumentException">The Alto I is given an option that only the Alto II has.</exception>
     public AltoMachine(
         bool? extendedMemory = null,
@@ -78,7 +82,8 @@ public sealed partial class AltoMachine : IAltoEngineHost
         int? hostAddress = null,
         int tridentDrives = 0,
         bool doverPrinter = false,
-        AltoModel model = AltoModel.AltoII)
+        AltoModel model = AltoModel.AltoII,
+        bool musicHardware = false)
     {
         _altoI = model == AltoModel.AltoI;
         Disk = new AltoDiskController(diskModel);
@@ -122,6 +127,17 @@ public sealed partial class AltoMachine : IAltoEngineHost
 
         Memory.MapIo(AltoMouse.UtilityOutAddress, read: null, value => Mouse.UtilityOut = value);
         Memory.MapIo(AltoMouse.UtilityOutAddress + 1, read: null, value => Mouse.UtilityOut = value);
+        if (musicHardware)
+        {
+            AltoAudio audio = new();
+            Audio = audio;
+            Memory.MapIo(AltoAudio.ConverterAddress, read: null, value => audio.Store(Engine.Cycles, value));
+            for (int word = 0; word < AltoAudio.OrganWords; word++)
+            {
+                Memory.MapIo((ushort)(AltoAudio.OrganAddress + word), () => AltoAudio.NoOrganKeys, write: null);
+            }
+        }
+
         Memory.Boot();
     }
 
@@ -180,6 +196,12 @@ public sealed partial class AltoMachine : IAltoEngineHost
     ///  Gets the Dover printer on the Orbit, or <see langword="null"/> without one.
     /// </summary>
     public DoverPrinter? Dover { get; }
+
+    /// <summary>
+    ///  Gets the music hardware, the digital-to-analog converter and the organ keyboard, or <see langword="null"/>
+    ///  without it.
+    /// </summary>
+    public AltoAudio? Audio { get; }
 
     /// <inheritdoc/>
     public ushort WakeupRequests =>

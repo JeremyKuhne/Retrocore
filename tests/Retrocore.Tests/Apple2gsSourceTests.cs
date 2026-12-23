@@ -16,8 +16,8 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  Verifies the SDK's native sources of the Apple IIgs's Monitor and 80-column firmware, for each ROM, and of the
 ///  functions the Monitor calls, the serial firmware, the 3.5-inch disk firmware, SmartPort's, the self-test,
-///  the Apple Desktop Bus tools, the Memory Manager with the RAM disk, the sound tools and slots 4 to 7's pages, for
-///  ROM 01.
+///  the Apple Desktop Bus tools, the Memory Manager with the RAM disk, AppleTalk, the sound tools and slots 4 to 7's
+///  pages, for ROM 01.
 ///  <see cref="AppleSoftTests"/> has its AppleSoft.
 /// </summary>
 [TestClass]
@@ -32,6 +32,7 @@ public sealed class Apple2gsSourceTests
     private const string SmartPort = "Apple2gsSmartPort";
     private const string SelfTest = "Apple2gsSelfTest";
     private const string Memory = "Apple2gsMemory";
+    private const string AppleTalk = "Apple2gsAppleTalk";
     private const string Sound = "Apple2gsSound";
     private const string Adb = "Apple2gsAdb";
     private const string Slots = "Apple2gsSlots";
@@ -54,7 +55,7 @@ public sealed class Apple2gsSourceTests
     /// <param name="expectedHash">
     ///  The SHA-256 of the source's part of the ROM's bank $FF: $F800-$FFFF, $C300-$C3FF and
     ///  $C800-$CFFF, $86BB-$C0FF, $4800-$55FF and $C100-$C2FF, $5600-$653F, $6540-$713F, $7140-$7FFF,
-    ///  $0000-$1BFF, $3E00-$47FF, $8000-$86BA, or $C400-$C7FF.
+    ///  $0000-$1BFF, $1C00-$3DFF, $3E00-$47FF, $8000-$86BA, or $C400-$C7FF.
     /// </param>
     [TestMethod]
     [DataRow(Monitor, Apple2gsRomVersion.Rom00, "E31E71CCDF8172EDBFA0FF9E9C76AB1501E2B8D07F99D748EC124C654A36373D")]
@@ -69,6 +70,7 @@ public sealed class Apple2gsSourceTests
     [DataRow(SmartPort, Apple2gsRomVersion.Rom01, "687A664D68BE635E92588756D974A8A829B9BDA96BB3D937A1AA768255B81549")]
     [DataRow(SelfTest, Apple2gsRomVersion.Rom01, "FF9766DECB8D8FBDB4CD323695236F2715EF7058EF4D83F5C7E5B6BBABD30BC6")]
     [DataRow(Memory, Apple2gsRomVersion.Rom01, "19BC48F7E143EB0524F3A43A5AA9CF0D117B0F0D5B18BF1923D8178D23040E30")]
+    [DataRow(AppleTalk, Apple2gsRomVersion.Rom01, "82D9709C229A906F7FA30FDFBB69574BD69E0607D3E98D2F155C7DA0A1142AC8")]
     [DataRow(Sound, Apple2gsRomVersion.Rom01, "C7F00A6A0A942FD5AF4B76A718A8FD920FC049446EE4844F07353F361EAAA0EA")]
     [DataRow(Adb, Apple2gsRomVersion.Rom01, "31E58837C06D040C2228F735E840D40FFBD53D2EAACFC3FE78B6ED57ACEE78F7")]
     [DataRow(Slots, Apple2gsRomVersion.Rom01, "35A1BFB6DF5C46B05C1DF38D6C15AF1867DE6589A779FD19E8A42BDCC1C7A111")]
@@ -100,6 +102,7 @@ public sealed class Apple2gsSourceTests
     [DataRow(SmartPort, Apple2gsRomVersion.Rom01)]
     [DataRow(SelfTest, Apple2gsRomVersion.Rom01)]
     [DataRow(Memory, Apple2gsRomVersion.Rom01)]
+    [DataRow(AppleTalk, Apple2gsRomVersion.Rom01)]
     [DataRow(Sound, Apple2gsRomVersion.Rom01)]
     [DataRow(Adb, Apple2gsRomVersion.Rom01)]
     [DataRow(Slots, Apple2gsRomVersion.Rom01)]
@@ -134,9 +137,11 @@ public sealed class Apple2gsSourceTests
     [DataRow(SelfTest, 0)]
     [DataRow(SelfTest, 3)]
     [DataRow(Memory, 0)]
+    [DataRow(AppleTalk, 0)]
     [DataRow(Sound, 0)]
     [DataRow(Adb, 0)]
     [DataRow(Memory, 3)]
+    [DataRow(AppleTalk, 3)]
     [DataRow(Sound, 3)]
     [DataRow(Adb, 3)]
     [DataRow(Slots, 0)]
@@ -152,6 +157,7 @@ public sealed class Apple2gsSourceTests
             SmartPort => 0x6540,
             SelfTest => 0x7140,
             Memory => 0x0000,
+            AppleTalk => 0x1C00,
             Sound => 0x3E00,
             Adb => 0x8000,
             Slots => 0xC400,
@@ -165,6 +171,7 @@ public sealed class Apple2gsSourceTests
             SmartPort => 0xC00,
             SelfTest => 0xEC0,
             Memory => 0x1C00,
+            AppleTalk => 0x2200,
             Sound => 0xA00,
             Adb => 0x6BB,
             Slots => 0x400,
@@ -179,7 +186,7 @@ public sealed class Apple2gsSourceTests
 
         AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
 
-        string message = module is Functions or Serial or Disk35 or SmartPort or SelfTest or Memory or Sound or Adb or Slots ? "ROM_VERSION is 1." : "ROM_VERSION is 0, 1 or 3.";
+        string message = module is Functions or Serial or Disk35 or SmartPort or SelfTest or Memory or AppleTalk or Sound or Adb or Slots ? "ROM_VERSION is 1." : "ROM_VERSION is 0, 1 or 3.";
         result.Success.Should().BeFalse();
         result.Diagnostics.Should().Contain(diagnostic =>
             diagnostic.Message.Contains(message, StringComparison.Ordinal));
@@ -203,6 +210,7 @@ public sealed class Apple2gsSourceTests
     [DataRow(SmartPort, Apple2gsRomVersion.Rom01)]
     [DataRow(SelfTest, Apple2gsRomVersion.Rom01)]
     [DataRow(Memory, Apple2gsRomVersion.Rom01)]
+    [DataRow(AppleTalk, Apple2gsRomVersion.Rom01)]
     [DataRow(Sound, Apple2gsRomVersion.Rom01)]
     [DataRow(Adb, Apple2gsRomVersion.Rom01)]
     [DataRow(Slots, Apple2gsRomVersion.Rom01)]
@@ -243,8 +251,8 @@ public sealed class Apple2gsSourceTests
     /// <summary>
     ///  The sources debug in bank $00 and, where the firmware runs them, in bank $FF, only while the bank shows the
     ///  ROM; their names are bank $00's addresses. ROM 01's functions, serial firmware, 3.5-inch disk firmware,
-    ///  SmartPort's, self-test, Memory Manager, sound tools and Apple Desktop Bus tools debug in bank $FF, and the
-    ///  slots' pages in both. The ROM here is the SDK's own, so no dump is needed.
+    ///  SmartPort's, self-test, Memory Manager, AppleTalk, sound tools and Apple Desktop Bus tools debug in bank $FF,
+    ///  and the slots' pages in both. The ROM here is the SDK's own, so no dump is needed.
     /// </summary>
     /// <param name="version">The ROM.</param>
     [TestMethod]
@@ -256,7 +264,7 @@ public sealed class Apple2gsSourceTests
         byte[] rom = new byte[(version == Apple2gsRomVersion.Rom03 ? 4 : 2) * Apple2gsBus.BankSize];
         rom.AsSpan().Fill(0xEA);
         bool hasFunctions = version == Apple2gsRomVersion.Rom01;
-        foreach (string module in (ReadOnlySpan<string>)(hasFunctions ? [Monitor, Firmware, Serial, Disk35, SmartPort, SelfTest, Memory, Sound, Adb, Slots, Functions] : [Monitor, Firmware]))
+        foreach (string module in (ReadOnlySpan<string>)(hasFunctions ? [Monitor, Firmware, Serial, Disk35, SmartPort, SelfTest, Memory, AppleTalk, Sound, Adb, Slots, Functions] : [Monitor, Firmware]))
         {
             foreach ((int origin, ReadOnlyMemory<byte> bytes) in Parts(module, Assemble(module, version)))
             {
@@ -307,14 +315,15 @@ public sealed class Apple2gsSourceTests
             debug.Resolve("ModemSlot::OutputEntry", target).Should().Be(0xC207);
         }
 
-        // The 3.5-inch disk firmware, SmartPort's, the self-test, the Memory Manager, the sound tools and the Apple
-        // Desktop Bus tools are in bank $FF.
+        // The 3.5-inch disk firmware, SmartPort's, the self-test, the Memory Manager, AppleTalk, the sound tools and
+        // the Apple Desktop Bus tools are in bank $FF.
         debug.Label(target, 0xFF_5600).Should().Be(hasFunctions ? "CallDrives" : null);
         debug.Label(target, 0x00_5600).Should().BeNull();
         debug.Label(target, 0xFF_6AB5).Should().Be(hasFunctions ? "SmartPortCall" : null);
         debug.Label(target, 0xFF_74AC).Should().Be(hasFunctions ? "MemoryTest" : null);
         debug.Label(target, 0xFF_84FC).Should().Be(hasFunctions ? "ResetAdb" : null);
         debug.Label(target, 0xFF_0507).Should().Be(hasFunctions ? "MakeBlock" : null);
+        debug.Label(target, 0xFF_343C).Should().Be(hasFunctions ? "SendDatagram" : null);
         debug.Label(target, 0xFF_43F2).Should().Be(hasFunctions ? "StartGenerator" : null);
         debug.Label(target, 0x00_0507).Should().BeNull();
 
@@ -453,6 +462,7 @@ public sealed class Apple2gsSourceTests
         SmartPort => SdkModules.Apple2gsSmartPortPath(s_inputs),
         SelfTest => SdkModules.Apple2gsSelfTestPath(s_inputs),
         Memory => SdkModules.Apple2gsMemoryPath(s_inputs),
+        AppleTalk => SdkModules.Apple2gsAppleTalkPath(s_inputs),
         Sound => SdkModules.Apple2gsSoundPath(s_inputs),
         Adb => SdkModules.Apple2gsAdbPath(s_inputs),
         _ => SdkModules.Apple2gsSlotsPath(s_inputs)
@@ -468,6 +478,7 @@ public sealed class Apple2gsSourceTests
         SmartPort => SdkModules.AssembleApple2gsSmartPort(SourcePath(module), version),
         SelfTest => SdkModules.AssembleApple2gsSelfTest(SourcePath(module), version),
         Memory => SdkModules.AssembleApple2gsMemory(SourcePath(module), version),
+        AppleTalk => SdkModules.AssembleApple2gsAppleTalk(SourcePath(module), version),
         Sound => SdkModules.AssembleApple2gsSound(SourcePath(module), version),
         Adb => SdkModules.AssembleApple2gsAdb(SourcePath(module), version),
         _ => SdkModules.AssembleApple2gsSlots(SourcePath(module), version)
@@ -488,6 +499,7 @@ public sealed class Apple2gsSourceTests
             SmartPort => [(0x6540, bytes)],
             SelfTest => [(0x7140, bytes)],
             Memory => [(0x0000, bytes)],
+            AppleTalk => [(0x1C00, bytes)],
             Sound => [(0x3E00, bytes)],
             Adb => [(0x8000, bytes)],
             _ => [(0xC400, bytes)]

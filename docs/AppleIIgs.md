@@ -184,6 +184,14 @@ ROM 01's tool set 2, which gives out the machine's memory, is
 The RAM disk that SmartPort uses and the Memory Peeker, a desk accessory that shows the lists of handles, are there too.
 [Its log](conversions/Apple2gsMemory.md) lists what the calls do that the documents do not say.
 
+## AppleTalk
+
+ROM 01's protocols of the AppleTalk network, which a program calls through `$E11014` and which can start the machine
+from a server, are [`Apple2gsAppleTalk.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAppleTalk.asm):
+`$1C00`-`$3DFF` of bank `$FF`. [Its log](conversions/Apple2gsAppleTalk.md) lists what the calls do that the documents do
+not say, and Apple's bugs. The calls run on the emulated machine, but it has no other nodes: the serial chip does not
+receive the network's packets.
+
 ## The sound tools
 
 ROM 01's tool set 8, which plays waves on the sound chip, is
@@ -228,8 +236,8 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 
 ## What is not there yet
 
-- A source of the ROMs but for AppleSoft, the Monitor, the 80-column firmware, and ROM 01's serial firmware,
-  3.5-inch disk firmware, SmartPort firmware, self-test, Memory Manager, RAM disk, Memory Peeker, sound
-  tools, Apple Desktop Bus tools, slot pages and part of its functions.
+- The source of ROM 01's bank `$FE`, and of what is not AppleSoft, the Monitor or the 80-column firmware in ROMs 00 and
+  03. ROM 01's bank `$FF` is complete.
+- Other machines on an AppleTalk network.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
 - The 3.5 controller with Apple's firmware, whose drives have the disk port's names, from **Add Card**.

@@ -27,34 +27,40 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class MacPlusRomSourceTests
 {
-    // The SHA-256 of revision 3, 342-0341-C and 342-0342-B interleaved.
-    private const string SourceHash = "DD908E2B65772A6B1F0C859C24E9A0D3DCDE17B1C6A24F4ABD8955846D7895E7";
-
     private const uint RomOrigin = 0x40_0000;
 
     private static string SourceFolder => Path.Join(AppContext.BaseDirectory, "Sdk", "Roms", "Macintosh");
 
     /// <summary>
-    ///  The source assembles without diagnostics to the ROM.
+    ///  The source assembles without diagnostics to each revision of the ROM.
     /// </summary>
+    /// <param name="revision">The revision.</param>
+    /// <param name="hash">The ROM's SHA-256.</param>
     [TestMethod]
-    public void SourceMatchesItsDigest()
+    [DataRow(1, "C5D862605867381AF6200DD52F5004CC00304A36AB996531F15E0B1F8A80BC01")]
+    [DataRow(2, "06F598FF0F64C944E7C347BA55AE60C792824C09C74F4A55A32C0141BF91B8B3")]
+    [DataRow(3, "DD908E2B65772A6B1F0C859C24E9A0D3DCDE17B1C6A24F4ABD8955846D7895E7")]
+    public void SourceMatchesItsDigest(int revision, string hash)
     {
-        AssemblyResult result = Assemble();
+        AssemblyResult result = Assemble(revision);
         result.Diagnostics.Should().BeEmpty();
         ReadOnlyMemory<byte> bytes = MacDebugTarget.PlusRomBytes(result);
         bytes.Length.Should().Be(MacModel.MacPlus.RomSize);
-        Convert.ToHexString(SHA256.HashData(bytes.Span)).Should().Be(SourceHash);
+        Convert.ToHexString(SHA256.HashData(bytes.Span)).Should().Be(hash);
     }
 
     /// <summary>
     ///  With the dump, the source compares byte for byte.
     /// </summary>
+    /// <param name="revision">The ROM's revision.</param>
     [TestMethod]
-    public void SourceMatchesTheDump()
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void SourceMatchesTheDump(int revision)
     {
-        ReadOnlySpan<byte> expected = MacRoms.LoadPlusDumpOrSkip();
-        ReadOnlySpan<byte> actual = MacDebugTarget.PlusRomBytes(Assemble()).Span;
+        ReadOnlySpan<byte> expected = MacRoms.LoadPlusDumpOrSkip(revision);
+        ReadOnlySpan<byte> actual = MacDebugTarget.PlusRomBytes(Assemble(revision)).Span;
         int first = actual.CommonPrefixLength(expected);
         first.Should().Be(actual.Length, $"the first difference is at ${RomOrigin + (uint)first:X6}");
     }
@@ -106,6 +112,36 @@ public sealed class MacPlusRomSourceTests
             client.Request("continue", new() { ["threadId"] = 1 });
             client.Event("stopped").String("reason").Should().Be("breakpoint");
             Top(client).Should().Be((start, code));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A ROM of an earlier revision gets that revision's source, and starts up to its search for a disk.
+    /// </summary>
+    /// <param name="revision">The revision.</param>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void EarlierRevisionsHaveTheirSource(int revision)
+    {
+        AssemblyResult assembled = Assemble(revision);
+        string folder = RomFolder(MacDebugTarget.PlusRomBytes(assembled).Span);
+        try
+        {
+            MacDebugTarget target = MacDebugTarget.Launch(new() { ["machine"] = "macplus", ["romDirectory"] = folder });
+            DebugInfo debug = new();
+            target.AddSdkModules(debug, directory: null);
+            debug.Resolve("FindStartupDisk").Should().Be((int)assembled.Symbols["FindStartupDisk"]);
+            debug.Resolve("REVISION").Should().Be(revision);
+
+            // They reset the SCSI bus in this routine.
+            MacRomContractChecker checker = new(target.Machine, assembled, new() { ["StartScsiDisks"] = 7 });
+            checker.RunTo("FindStartupDisk");
+            checker.Returned.Should().Equal("StartScsiDisks");
         }
         finally
         {
@@ -1452,9 +1488,10 @@ public sealed class MacPlusRomSourceTests
     /// <summary>
     ///  Assembles the source.
     /// </summary>
+    /// <param name="revision">The ROM's revision, 1 to 3.</param>
     /// <returns>The result.</returns>
-    internal static AssemblyResult Assemble() =>
-        MacDebugTarget.AssemblePlusRom(Path.Join(SourceFolder, "PlusRom.asm"));
+    internal static AssemblyResult Assemble(int revision = 3) =>
+        MacDebugTarget.AssemblePlusRom(Path.Join(SourceFolder, "PlusRom.asm"), revision);
 
     // The top frame's source file and line.
     private static (string? Path, int? Line) Top(DapTestClient client)

@@ -447,9 +447,9 @@ Then, from the documents (and the dumps where they hold the answer):
 ### 7. ROM sources
 
 - The Plus's ROM (revision 3) as native 68000 source, byte-identical, with *Inside Macintosh*'s names for its traps,
-  globals and equates, written, and used by the tests. Next, the launch of the Plus and the 512Ke with its build when
-  the dump is missing; the Plus's revisions 1 and 2, which differ in 33 and 31 bytes; then the 128K's and 512K's 64 KB
-  ROM, then the SE's. Each lets its machines launch and test without dumps.
+  globals and equates, written, and used by the tests and by the launch of the Plus and the 512Ke when the dump is
+  missing, and with a switch its revisions 1 and 2, which a launch doesn't offer. Next, the 128K's and 512K's 64 KB ROM,
+  then the SE's. Each lets its machines launch and test without dumps.
 
 ### 8. Later
 

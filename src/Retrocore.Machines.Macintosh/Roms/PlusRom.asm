@@ -2,13 +2,14 @@
 ;; MACINTOSH PLUS ROM ($400000-$41FFFF)
 ;;
 ;; The Macintosh Plus's 128K ROM, revision 3 (342-0341-C and 342-0342-B, the high and the low bytes), which the 512K
-;; enhanced can also have. It holds the Macintosh's Operating System and Toolbox. A program calls their routines with
-;; trap words (<Trap>), which the 68000 has no instructions for, and the ROM's dispatcher finds each routine in the
-;; tables that <StartSystem> makes in low memory.
+;; enhanced can also have, or with <REVISION> one of the two before it. It holds the Macintosh's Operating System and
+;; Toolbox. A program calls their routines with trap words (<Trap>), which the 68000 has no instructions for, and the
+;; ROM's dispatcher finds each routine in the tables that <StartSystem> makes in low memory.
 ;;
 ;; The modules are in the ROM's order: starting and the debugger, the Operating System's managers, the packed trap
 ;; table, the Toolbox's managers, the managers of SCSI and of the time, and from <RomResourceList> on the resources that
-;; the ROM has: drivers, definition procedures, packages, cursors and the system's font. The start of SCSI is last.
+;; the ROM has: drivers, definition procedures, packages, cursors and the system's font. In the third revision the start
+;; of SCSI is last.
 ;;
 ;; *Inside Macintosh* gives the names of the traps and of most of low memory, and what they do. No listing of the ROM is
 ;; at hand, so the other names are this source's own.
@@ -16,6 +17,12 @@
 ;; Maintained by hand. MacPlusRomSourceTests check that it assembles byte-identically to the ROM.
 
 .cpu M68000
+
+;; Which of the ROM's revisions to build: 1 (342-0341-A and 342-0342-A), 2 (342-0341-B and 342-0342-A) or 3. The first
+;; two reset the SCSI bus each time that they look for its disks, and the third only at the start.
+.ifndef REVISION
+REVISION = 3
+.endif
 
 .include "LowMemory.asm"
 .include "LowMemory128KRom.asm"

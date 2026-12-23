@@ -1,9 +1,11 @@
 # The Macintosh Plus's ROM: naming log
 
 `src/Retrocore.Machines.Macintosh/Roms/PlusRom.asm` and the `PlusRom.*.asm` it includes: the Macintosh Plus's 128K ROM,
-revision 3 (342-0341-C and 342-0342-B), which the 512K enhanced can also have. The source has **the whole ROM**, all
-131,072 bytes, in the maintained style, and assembles to it byte for byte (`MacPlusRomSourceTests`). `PlusRom.cfg`
-places it at `$400000` for the editor.
+revision 3 (342-0341-C and 342-0342-B), which the 512K enhanced can also have, or with `REVISION` 1 or 2 one of the two
+before it (342-0342-A with 342-0341-A or 342-0341-B), which differ in 33 and 31 bytes. The source has **the whole ROM**,
+all 131,072 bytes, in the maintained style, and assembles to it byte for byte (`MacPlusRomSourceTests`). `PlusRom.cfg`
+places it at `$400000` for the editor. The addresses here are the third revision's; the others' are the same but for
+`InitScsi`, which they don't have.
 
 | Module | What it has | Addresses |
 | --- | --- | --- |
@@ -184,7 +186,8 @@ The drafter's, recorded for the owner's review.
   one in the ROM.
 - A routine to send a message to the debugger (`TellDebugger`) has a branch that is always taken, so that no message
   gets there. Nothing calls it.
-- The VIA's interrupt handler has a check of the SCSI chip's interrupt at `$580000` that a branch skips.
+- The VIA's interrupt handler has a check of the SCSI chip's interrupt at `$580000` that a branch skips, but for the first
+  revision's.
 - The clock's alarm is looked at each second only while the top bit of `SPVolCtl` is set.
 - `GetTrapAddress` and `SetTrapAddress` take a number without the new traps' bits as the 64K ROM's did: `$00` to `$4F`,
   `$54` and `$57` are the Operating System's, and the others the Toolbox's.
@@ -360,3 +363,6 @@ The drafter's, recorded for the owner's review.
 - Package 5 works out powers up to 255 by multiplying, and that of -32768 too when it comes as an 80-bit number. Its
   constants *e* and a quarter of pi have no use.
 - In package 4, two odd numbers of operations lead beyond the table.
+- The first two revisions reset the SCSI bus each time that they look for disks on it, also when the search for a
+  startup disk goes on. The third resets it only once, in `InitScsi`, whose code is over the first 16 of the makers'
+  initials. The first looked at the SCSI chip's interrupt in the VIA's handler too.

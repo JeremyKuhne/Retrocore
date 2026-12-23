@@ -210,7 +210,7 @@ internal sealed class CpmFiles(
         IReadOnlyList<IReadOnlyList<int>> files = CpmDisk.Deleted(records, geometry);
         HashSet<int> theirs = [.. files.SelectMany(entries => entries)];
 
-        // An entry that was never used is all the same byte, which is not the number of a block of its own.
+        // An entry that was never used is all the same byte, which does not say what blocks it had.
         IEnumerable<(DeletedFile? File, IReadOnlyCollection<int> Sectors)> rest = Enumerable.Range(0, geometry.DirectoryEntries)
             .Where(index => !theirs.Contains(index) && Entry(index) is [Unused, ..] entry && entry.AsSpan().ContainsAnyExcept(Unused))
             .Select(index => ((DeletedFile?)null, SectorsOf(Blocks(index))));

@@ -2633,8 +2633,8 @@
                     "null"
                   ]
                 },
-                "maxItems": 7,
-                "description": "Macintosh Plus and SE: images of SCSI hard disks, by their SCSI IDs from 0: their 512-byte blocks alone (.img or .hda). A null entry leaves its place empty. Without it there is one empty place, ID 0. Save writes each back to its image."
+                "maxItems": 8,
+                "description": "Macintosh Plus and SE, and Atari ST: images of hard disks, by their numbers from 0, their 512-byte blocks alone (.img or .hda). The numbers are SCSI IDs on the Macintosh, up to seven, and controllers' numbers on the ST's hard disk port, up to eight. A null entry leaves its place empty. Without it there is one empty place, number 0. Save writes each back to its image."
               },
               "serialLines": {
                 "enum": [

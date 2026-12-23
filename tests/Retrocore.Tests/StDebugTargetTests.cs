@@ -5,6 +5,7 @@
 using Retrocore.Debug;
 using Retrocore.Hosting;
 using Retrocore.Machines.AtariST;
+using Retrocore.Machines.Chips.Scsi;
 using Retrocore.Media.Floppy;
 using System.Reflection;
 using System.Text.Json.Nodes;
@@ -56,10 +57,10 @@ public sealed class StDebugTargetTests
             target.ContractModel.Should().Be("Atari ST");
             target.Machine.Bus.MemoryController.Ram.Length.Should().Be(0x10_0000);
             target.Hardware().Select(row => row.Id)
-                .Should().Equal("model", "rom", "memory", "monitor", "chips", "sound", "disk", "ports");
+                .Should().Equal("model", "rom", "memory", "monitor", "chips", "sound", "disk", "hardDisk", "ports");
 
             target.Hardware()[1].Value.Should().Be("TOS 1.04");
-            target.Devices.Installed.Should().HaveCount(5, "two drives and three ports");
+            target.Devices.Installed.Should().HaveCount(6, "two drives, a hard disk and three ports");
             target.Devices.Installed.Select(device => device.Id).Should().OnlyHaveUniqueItems();
             target.MachineState().String("machine").Should().Be("atarist");
             target.Screens[0].Should().Be("color");
@@ -116,6 +117,54 @@ public sealed class StDebugTargetTests
                 Action launch = () => StDebugTarget.Launch(wrong);
                 launch.Should().Throw<ArgumentException>().WithMessage(message);
             }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Hard disks go in the places their controllers' numbers give, change and save there, and a restart from a saved
+    ///  machine has as many places as it had.
+    /// </summary>
+    [TestMethod]
+    public void HardDisksGoOnTheHardDiskPort()
+    {
+        string folder = RomFolder();
+        string image = Path.Join(folder, "disk.img");
+        try
+        {
+            File.WriteAllBytes(image, new byte[8 * 512]);
+            JsonObject args = new()
+            {
+                ["machine"] = "atarist",
+                ["romDirectory"] = folder,
+                ["hardDisks"] = new JsonArray(null, image)
+            };
+
+            StDebugTarget target = StDebugTarget.Launch(args);
+            IReadOnlyList<ScsiHardDiskSlot> places = target.Machine.Bus.HardDisks;
+            places.Select(place => place.BlockCount).Should().Equal(0, 8);
+            target.InstalledDevices.Select(device => device.Id).Should().Contain(["acsi0", "acsi1"]);
+            target.Hardware().Single(row => row.Id == "hardDisk").Value.Should().Be("1");
+            places[1].Disk?.WriteBlock(3, [.. Enumerable.Repeat((byte)0x5A, 512)]);
+            Request("save");
+            File.ReadAllBytes(image)[(3 * 512)..(4 * 512)].Should().OnlyContain(value => value == 0x5A);
+            JsonNode? state = Request("eject")["hardDisks"]?[1];
+            state?["mounted"]?.GetValue<bool>().Should().BeFalse();
+            places[1].Media.Should().BeNull();
+
+            JsonObject saved = new() { ["media"] = new JsonObject { ["acsi2"] = new JsonObject() } };
+            JsonObject restart = LaunchMedia.WithSaved(new() { ["machine"] = "atarist" }, saved);
+            restart["hardDisks"]?.ToJsonString().Should().Be("[null,null,null]");
+
+            args["hardDisks"] = new JsonArray([.. Enumerable.Repeat<JsonNode?>(element: null, count: 9)]);
+            ((Action)(() => StDebugTarget.Launch(args))).Should().Throw<ArgumentException>()
+                .WithMessage("The hard disk port takes 8 hard disks.");
+
+            JsonObject Request(string action) => target.Requests["retro/media"](
+                new() { ["device"] = "hardDisk", ["drive"] = 1, ["action"] = action });
         }
         finally
         {

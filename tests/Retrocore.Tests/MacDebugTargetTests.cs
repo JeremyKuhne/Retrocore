@@ -6,6 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
 using Retrocore.Debug;
 using Retrocore.Hosting;
+using Retrocore.Machines.Chips.Scsi;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media;
 using System.Buffers.Binary;
@@ -459,7 +460,7 @@ public sealed class MacDebugTargetTests
             };
 
             MacDebugTarget target = MacDebugTarget.Launch(args);
-            IReadOnlyList<MacHardDisk> places = target.Machine.Bus.HardDisks;
+            IReadOnlyList<ScsiHardDiskSlot> places = target.Machine.Bus.HardDisks;
             places.Select(place => place.Id).Should().Equal("scsi0", "scsi1");
             places.Select(place => place.BlockCount).Should().Equal(0, 8);
             Disks(target.DeviceState()["media"]).Select(item => item.Bool("mounted")).Should().Equal(false, true);

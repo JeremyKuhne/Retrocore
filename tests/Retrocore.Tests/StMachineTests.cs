@@ -29,7 +29,7 @@ public class StMachineTests
         StMachine machine = Create();
         IMachine generic = machine;
         generic.Id.Should().Be("atarist");
-        generic.Devices.Select(device => device.Id).Should().Equal("disk0", "disk1", "printer", "serial", "midi");
+        generic.Devices.Select(device => device.Id).Should().Equal("disk0", "disk1", "acsi0", "printer", "serial", "midi");
         machine.StepInstruction().Stop.Should().Be(StepStop.ResetCompleted);
         ((IMachineLifecycle)machine).AtResetEntry.Should().BeTrue();
         ulong start = machine.Clock;

@@ -121,6 +121,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42"] })?.options, {});
     assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42", "b.dc42"], externalDrive: false })?.options, {});
     assert.deepEqual(setupFromConfiguration({ machine: "macse", disks: ["a.img", null, "c.img"], externalDrive: false })?.options, { upperDrive: true });
+    assert.deepEqual(setupFromConfiguration({ machine: "alto", hardDisks: ["a.dsk80", "b.dsk300"] })?.options, { tridentDrives: 2 }, "an Alto's Trident drives stay");
     assert.deepEqual(setupFromConfiguration({ machine: "macse", disks: [null, null, "c.img"] }),
         { machineId: "macse", kind: "machine", options: { externalDrive: true, upperDrive: true } }, "a disk in the upper drive doesn't move to the lower");
     const game = setupConfiguration({ machineId: "colecovision", kind: "cartridge", path: "game.col", options: {} });

@@ -79,6 +79,13 @@ internal static partial class MediaActions
             return ("sector", DiabloPack.ImageSectorWords * 2, DiabloPack.Sectors * DiabloPack.Heads, 0, 0);
         }
 
+        if (codec is TridentPackCodec)
+        {
+            return TridentModel.ForImage(encoded.Length) is { } trident
+                ? ("sector", TridentPack.ImageSectorWords * 2, TridentModel.Sectors * trident.Heads, 0, 0)
+                : null;
+        }
+
         if (codec.Format == "JV1") { return ("sector", Jv1Format.SectorSize, Jv1Format.SectorsPerTrack, 0, 0); }
         if (codec.Format == VdkFormat.Name && codec is FloppyImageCodec)
         {

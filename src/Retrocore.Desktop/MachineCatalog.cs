@@ -132,6 +132,14 @@ internal static class MachineCatalog
         new("Local network", "network", "Reaches the network's Altos set to this, and ContrAlto's"),
     ], "none");
 
+    // The Alto's Trident controller and drives.
+    private static readonly MachineChoice s_altoTridents = new("tridentDrives", "Trident disks",
+    [
+        new("None", 0, "No Trident controller"),
+        new("One drive", 1, "For a T-80 or T-300 pack, 76 or 289 MB"),
+        new("Two drives", 2, "Each for a T-80 or T-300 pack"),
+    ], 0);
+
     // The ColecoVision's video standard, which picks the video chip and OS7, and its sound.
     private static readonly MachineChoice s_colecoVideo = new("video", "Video",
     [
@@ -747,7 +755,7 @@ internal static class MachineCatalog
             Options(("machine", "adam")), [s_adamExpander, s_adamSound]),
         new("alto", "Xerox Alto II",
             "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and Diablo disk drives",
-            Options(("machine", "alto")), [s_altoDrives, s_altoControlStore, s_altoEthernet]),
+            Options(("machine", "alto")), [s_altoDrives, s_altoTridents, s_altoControlStore, s_altoEthernet]),
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
             Options(("machine", "ti99-4a")),
@@ -1270,6 +1278,13 @@ internal static class MachineCatalog
             changed.Remove("memoryExpansion");
         }
 
+        // The Alto's Trident drives take their packs with them too.
+        if (choice.Option == "tridentDrives" && value is int drives && changed["hardDisks"] is JsonArray packs)
+        {
+            while (packs.Count > drives) { packs.RemoveAt(packs.Count - 1); }
+            if (packs.Count == 0) { changed.Remove("hardDisks"); }
+        }
+
         if (Equals(value, Implied(choice, changed)))
         {
             changed.Remove(choice.Option);
@@ -1324,7 +1339,8 @@ internal static class MachineCatalog
     /// <returns>
     ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, a
     ///  TI-99/4A's P-Code card its memory expansion, a Macintosh's second disk its external drive and its third the
-    ///  upper one, an Atari cartridge takes BASIC's place, and an executable leaves an XL's or XE's built-in BASIC off.
+    ///  upper one, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place, and an executable leaves
+    ///  an XL's or XE's built-in BASIC off.
     /// </returns>
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {
@@ -1333,6 +1349,7 @@ internal static class MachineCatalog
         if (choice.Option == "memoryExpansion" && HasPcodeCard(configuration)) { return true; }
         if (choice.Option == "externalDrive" && NamesDisks(configuration, 2)) { return true; }
         if (choice.Option == "upperDrive" && NamesDisks(configuration, 3)) { return true; }
+        if (choice.Option == "tridentDrives" && configuration["hardDisks"] is JsonArray packs) { return packs.Count; }
 
         bool basicOff = choice.Option == "basicCartridge"
             && (Text(configuration["cartridge"]) is not null

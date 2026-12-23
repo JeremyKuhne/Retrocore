@@ -30,6 +30,17 @@ test("each machine's configuration is launch options package.json declares, with
     }
 });
 
+test("an Alto's Trident packs bring their drives, which take the packs with them", () => {
+    const tridents = machineById("alto")?.choices.find(choice => choice.option === "tridentDrives");
+    assert.ok(tridents !== undefined);
+    const two = { machine: "alto", hardDisks: ["a.dsk80", null] };
+    assert.equal(settingValue(tridents, { machine: "alto" }), 0);
+    assert.equal(settingValue(tridents, two), 2);
+    assert.deepEqual(withSetting(two, tridents, 1), { machine: "alto", hardDisks: ["a.dsk80"] });
+    assert.deepEqual(withSetting(two, tridents, 0), { machine: "alto" });
+    assert.deepEqual(withSetting({ machine: "alto", hardDisks: ["a.dsk80"] }, tridents, 2), { machine: "alto", hardDisks: ["a.dsk80"], tridentDrives: 2 });
+});
+
 test("each choice sets a launch option to values it allows, and its default is one of them", () => {
     for (const machine of machines) {
         for (const choice of machine.choices) {

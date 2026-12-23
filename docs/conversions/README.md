@@ -9,7 +9,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The Apple II Monitor (`Roms/System/Monitor.asm` and `Monitor/`) | Converted | [Monitor.md](Monitor.md) |
 | The Apple IIgs Monitor (`Roms/System/Apple2gsMonitor.asm` and `Apple2gsMonitor/`) | Written in the style | [Apple2gsMonitor.md](Apple2gsMonitor.md) |
 | The Apple IIgs 80-column firmware (`Roms/System/Apple2gsFirmware.asm` and `Apple2gsFirmware/`) | Written in the style | [Apple2gsFirmware.md](Apple2gsFirmware.md) |
-| The Apple IIgs firmware's functions (`Roms/System/Apple2gsFunctions.asm` and `Apple2gsFunctions/`) | Written in the style, in part | [Apple2gsFunctions.md](Apple2gsFunctions.md) |
+| The Apple IIgs firmware's functions (`Roms/System/Apple2gsFunctions.asm`, `Apple2gsSamples.asm` and their folders) | Written in the style | [Apple2gsFunctions.md](Apple2gsFunctions.md) |
 | The Apple IIgs serial firmware (`Roms/System/Apple2gsSerial.asm` and `Apple2gsSerial/`) | Written in the style | [Apple2gsSerial.md](Apple2gsSerial.md) |
 | The Apple IIgs 3.5-inch disk firmware (`Roms/System/Apple2gsDisk35.asm` and `Apple2gsDisk35/`) | Written in the style | [Apple2gsDisk35.md](Apple2gsDisk35.md) |
 | The Apple IIgs SmartPort firmware (`Roms/System/Apple2gsSmartPort.asm` and `Apple2gsSmartPort/`) | Written in the style | [Apple2gsSmartPort.md](Apple2gsSmartPort.md) |
@@ -55,6 +55,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The Color Computer's Deluxe RS-232 Program Pak's terminal ROM (`src/Retrocore.Machines.Coco/Roms/Rs232Pak*.asm`) | Converted | [Rs232Pak.md](Rs232Pak.md) |
 | The Lisa 2's boot ROM, revision H (`src/Retrocore.Machines.Lisa/Roms/BootRom*.asm`) | Converted | [LisaBootRom.md](LisaBootRom.md) |
 | The Atari ST's keyboard's program (`src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard*.asm`) | Written in the style | [IntelligentKeyboard.md](IntelligentKeyboard.md) |
+| The first Atari STs' boot ROM (`src/Retrocore.Machines.AtariST/Roms/BootRom.asm`) | Written in the style | [AtariStBootRom.md](AtariStBootRom.md) |
 | The Macintosh Plus's ROM, revision 3, and 1 and 2 by a switch (`src/Retrocore.Machines.Macintosh/Roms/PlusRom*.asm`) | Written in the style: the whole ROM, with its drivers, definition procedures and packages | [MacPlusRom.md](MacPlusRom.md) |
 | The TI-99/4A's console ROM (`src/Retrocore.Machines.Ti99/Roms/Ti99Console.asm`) | Written in the style | [Ti99Console.md](Ti99Console.md) |
 | The TI-99/4A's console GROM 0 (`src/Retrocore.Machines.Ti99/Roms/Ti99Monitor.asm`), in GPL | Written in the style | [Ti99Monitor.md](Ti99Monitor.md) |

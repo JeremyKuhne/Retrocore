@@ -292,8 +292,8 @@ public sealed class ImageConverterTests
         Refusal(new byte[1000], ".po", "woz").Should().Contain("does not read as a PO image");
         Refusal(NewImage.Create(Kind("ldos"), ".dmk", name: null)[..^3000], ".dmk", "imd").Should().Contain("does not read as a DMK image");
         Refusal(new byte[1000], ".dc42", "po").Should().Be("This is not a DiskCopy 4.2 image.");
-        Refusal([.. "RIFF"u8, .. new byte[100]], ".wav", "woz").Should().Contain("does not convert WAV images");
-        Refusal(AtariDisk.Create(sectorSize: 256).ToAtr(), ".atr", "xfd").Should().Contain("XFD cannot hold this disk");
+        Refusal([.. "RIFF"u8, .. new byte[100]], ".wav", "woz").Should().Contain("finds no tape in this recording");
+        Refusal(AtariDisk.Create(sectorSize: 256).ToAtr(), ".atr", "xfd").Should().Contain("XFD cannot hold this image");
         ImageConverter.All(AtariDisk.Create(sectorSize: 256).ToAtr(), ".atr", MediaRecognizer.Read(AtariDisk.Create(sectorSize: 256).ToAtr(), ".atr")[0])
             .Should().BeEmpty();
     }

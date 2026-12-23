@@ -3,11 +3,13 @@
 ;; so that they run in emulation mode, with the program's hooks. Each entry loads the address of a routine, and
 ;; <CallBank0> calls it.
 
+.if ROM_VERSION != 3
 ;; Calls <Apple2gsMonitor:ToggleTextPage2Copy>.
 .proc CallToggleTextPage2Copy
     pea ToggleTextPage2 - 1
     bra CallBank0
 .endproc
+.endif
 
 ;; Calls <CursorUp>.
 .proc CallCursorUp
@@ -83,6 +85,12 @@
 ;; Entry:
 ;;   Pushed = calls it with nothing to return to
 .proc CallBank0
+.if ROM_VERSION = 3
+    jml Bank0Jump
+
+    ;; Where <Bank0Jump> goes.
+    Call:
+.endif
     xba
     txa
     rep #%00110000

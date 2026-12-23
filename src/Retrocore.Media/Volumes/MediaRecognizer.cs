@@ -234,9 +234,11 @@ public static class MediaRecognizer
         if (UefFormat.IsUef(image)) { return Or("UEF", []); }
         if (image.AsSpan().StartsWith("RIFF"u8))
         {
-            return Or("WAV", Attempt(() => Model100TapeFiles.Open(image)) is { } recording ? [new("WAV", [recording], [])] : []);
+            TapeFiles? recording = Attempt(() => Model100TapeFiles.Open(image));
+            recording ??= Attempt(() => CocoWaveFiles.OpenWave(image));
+            recording ??= Attempt(() => Trs80WaveFiles.OpenWave(image));
+            return Or("WAV", recording is not null ? [new("WAV", [recording], [])] : []);
         }
-
 
         // A Macintosh volume's signature is only two bytes, in block 2, so it counts when the volume opens.
         return MacDisk(image, "Macintosh blocks") is { } raw && raw.Volumes.Count != 0 ? [raw] : null;

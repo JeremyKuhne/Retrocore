@@ -6,19 +6,31 @@
 .proc StartTimer
     rep #%00110000
     jsr HoldNetworkWork
+.if ROM_VERSION = 3
+    ldy #TimerStart
+    lda TickCount
+    sta [CallList],y
+
+    ; A timer without time ends at once.
+    ldy #TimerTicks
+    lda [CallList],y
+    beq StopTimer::Finish
+.endif
     pea Timers - TimerLink
     pei (CallList + 2)
     pei (CallList)
     ldy #TimerLink
     jsr LinkEntry
+.if ROM_VERSION != 3
     ldy #TimerStart
     lda TickCount
     sta [CallList],y
+.endif
     lda #CALL_IS_TIMING
     jmp EndCall
 .endproc
 
-;; RemoveTimer, call 5: stops a timer without its end.
+;; RemoveTimer, call 5: stops a timer without its end. In ROM 03 also CancelTimer, call $45, which runs its routine too.
 ;; In: CallList = the list
 .proc StopTimer
     rep #%00110000
@@ -27,6 +39,23 @@
     ldy #TimerLink
     jsr RemoveEntry
     beq NotFound
+.if ROM_VERSION = 3
+    ldy #ListCall
+    lda [CallList]
+    and #$FF00
+    cmp #CALL_CANCEL_TIMER << 8
+    bne Good
+
+    ; CancelTimer: runs the timer's routine, with the error in the list.
+    lda [CallList]
+    ora #GOES_ON_ALONE
+    sta [CallList]
+    lda #ERROR_TIMER_CANCELLED
+    bra Finish
+
+    ;; RemoveTimer: no error.
+    Good:
+.endif
     lda #0
 
     ;; Ends the call.
@@ -42,8 +71,56 @@
 ;; Counts the time that has gone by, for the timers and the transactions.
 ;; In: A = the quarter-seconds, in the low byte
 .proc CountTicks
+.if ROM_VERSION = 3
+    ldx ProtocolsStarted
+    beq Return
+.endif
     and #$00FF
     sta ElapsedTicks
+.if ROM_VERSION = 3
+    clc
+    adc ClockTicks
+    sta ClockTicks
+
+    ; Looks at the clock for quarter-seconds that no interrupt counted.
+    php
+    sep #%00110000
+    jsl ReadTimeVector
+    plp
+    lda ClockTime
+    and #$00FF
+    tax
+
+    ;; Finds the seconds since the last time.
+    SubtractSecond:
+    sec
+    sbc LastSecond
+    bcs CheckSeconds
+
+    ; The low byte of the clock's count has gone past $FF.
+    txa
+    adc #$0100
+    bra SubtractSecond
+
+    ;; Counts the quarter-seconds of the clock once 10 seconds are over.
+    CheckSeconds:
+    cmp #CLOCK_SECONDS
+    bcc CountThem
+    stx LastSecond
+    asl a
+    asl a
+    sec
+    sbc ClockTicks
+    stz ClockTicks
+    bcc CountThem
+    clc
+    adc ElapsedTicks
+    sta ElapsedTicks
+
+    ;; Counts them.
+    CountThem:
+    lda ElapsedTicks
+.endif
     clc
     adc TickCount
     sta TickCount
@@ -58,6 +135,9 @@
     lda #KEPT_ZERO_BYTES
     ldy #CallList
     jsr PullZeroBytes
+
+    ;; Returns.
+    Return:
     rts
 .endproc
 
@@ -165,6 +245,34 @@
 ;; Entry:
 ;;   StartProtocols = without the jump for Control-Reset, for <RestartNetwork>
 .proc StartNetwork
+.if ROM_VERSION = 3
+    lda l:FIRMWARE_BANK + RestartJump
+    sta NetworkResetVector
+    lda l:FIRMWARE_BANK + RestartJump + 2
+    sta NetworkResetVector + 2
+
+    ;; Starts the protocols.
+    StartProtocols:
+    rep #%00110000
+    php
+    sei
+
+    ; <ReadTimeHex> gives 8 bytes. The first is the second.
+    pea 0
+    pea 0
+    pea 0
+    pea 0
+    ldx #TOOL_READ_TIME
+    jsl ToolDispatcher
+    pla
+    plx
+    plx
+    plx
+    and #$00FF
+    sta LastSecond
+    plp
+    ldx #ReadHeaderStart
+.else
     lda #JML_OPCODE | <RestartNetwork << 8
     sta NetworkResetVector
     lda #>RestartNetwork | .bankbyte(FIRMWARE_BANK) << 8
@@ -174,6 +282,7 @@
     StartProtocols:
     rep #%00110000
     ldx #ReadHeaderStart
+.endif
     ldy #ReadHeaderList
     lda #READ_LIST_SIZE - 1
     mvn .bankbyte(FIRMWARE_BANK), .bankbyte(NETWORK_BANK)
@@ -203,10 +312,19 @@
     rtl
 .endproc
 
+.if ROM_VERSION = 3
+;; The jump that <StartNetwork> puts at <NetworkResetVector>.
+RestartJump:
+    jml FIRMWARE_BANK + RestartNetwork
+
+.endif
 ;; Starts the protocols again after Control-Reset, with <StartList>. Far: a jsl calls it.
 .proc RestartNetwork
     lda #NETWORK_STACK_START
     sta NetworkStack
+.if ROM_VERSION = 3
+    jsr EmptyPacketQueue
+.endif
     ldx #CallList
     lda #KEPT_ZERO_BYTES
     jsr PushZeroBytes

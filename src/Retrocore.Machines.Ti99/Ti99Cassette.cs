@@ -13,15 +13,15 @@ namespace Retrocore.Machines.Ti99;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Designed from the documents of <c>docs/backlog/Ti99.md</c>, numbered as there. The 9901's CRU bits 22-25 are
-///   cassette control 1 and 2 (motor control), the audio gate and the tape output, and bit 27 the tape input
-///   [3 A.5] [5 p. 409]. On the schematic [8, sheet 3] P6 and P7 each drive an optocoupler whose transistor is the
-///   remote jack of CAS CNTRL 1 or 2, P9 reaches MAG OUT through a filter, and MAG IN reaches P11 through a coupling
-///   capacitor and a comparator with feedback. The GPL guide [6 App. I] gives bit 24 set as the data being read
-///   heard, clear as not heard, and both motors left on when no cassette I/O is going on; the console turns the
-///   audio gate and the motors on at power-up [9]. Sheet 3 seems to say the opposite of the GPL guide: P8 drives the
-///   base of Q400, whose collector pulls the tape audio's path to the console's sound (SNDIN) to ground, so a high
-///   P8 would mute it. This model follows the guide's words; which holds on a real console is open.
+///   Designed from the documents of <c>docs/Ti99.md</c>, numbered as there. The 9901's CRU bits 22-25 are cassette
+///   control 1 and 2 (motor control), the audio gate and the tape output, and bit 27 the tape input [3 A.5] [5 p. 409].
+///   On the schematic [8, sheet 3] P6 and P7 each drive an optocoupler whose transistor is the remote jack of CAS CNTRL
+///   1 or 2, P9 reaches MAG OUT through a filter, and MAG IN reaches P11 through a coupling capacitor and a comparator
+///   with feedback. The GPL guide [6 App. I] gives bit 24 set as the data being read heard, clear as not heard, and
+///   both motors left on when no cassette I/O is going on; the console turns the audio gate and the motors on at
+///   power-up [9]. Sheet 3 seems to say the opposite of the GPL guide: P8 drives the base of Q400, whose collector
+///   pulls the tape audio's path to the console's sound (SNDIN) to ground, so a high P8 would mute it. This model
+///   follows the guide's words; which holds on a real console is open.
 ///  </para>
 ///  <para>
 ///   This model's reading: a motor runs while its port is an output driven high, which lights the optocoupler; a

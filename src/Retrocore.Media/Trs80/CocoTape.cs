@@ -179,6 +179,18 @@ public static class CocoTape
     }
 
     /// <summary>
+    ///  Writes a leader and a name block, up to its checksum.
+    /// </summary>
+    /// <param name="header">The block's 15 bytes.</param>
+    /// <returns>The tape's bytes.</returns>
+    internal static byte[] WriteHeader(ReadOnlySpan<byte> header)
+    {
+        List<byte> tape = [.. Enumerable.Repeat(Leader, LeaderLength)];
+        Block(tape, NameBlock, header);
+        return [.. tape[..^1]];
+    }
+
+    /// <summary>
     ///  Reads a tape of a machine-language file back, checking each block's checksum.
     /// </summary>
     /// <param name="tape">The <c>.cas</c> image's bytes.</param>

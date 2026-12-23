@@ -50,6 +50,35 @@ KEY_DOWN_ARROW = KEY_LINE_FEED
 ;; The left arrow key, which goes to the value before.
 KEY_LEFT_ARROW = KEY_BACKSPACE
 
+.if ROM_VERSION = 3
+;; The screens, by number.
+.enum Screens
+    ;; The type of the display, its columns and its colors.
+    Display
+    ;; The volume and the pitch.
+    Sound
+    ;; The speed.
+    Speed
+    ;; The date and the time.
+    Clock
+    ;; The languages and the keyboard.
+    Options
+    ;; What each slot has.
+    Slots
+    ;; The port in slot 1.
+    Printer
+    ;; The port in slot 2.
+    Modem
+    ;; The RAM disk's size.
+    RamDisk
+    ;; The mouse, and the keypad as a mouse.
+    Mouse
+    ;; An empty row of the menu.
+    Blank
+    ;; The menu itself. Its last row, "Quit", has the same number.
+    Menu
+.endenum
+.else
 ;; The screens, by number.
 .enum Screens
     ;; The type of the display, its columns and its colors.
@@ -75,6 +104,7 @@ KEY_LEFT_ARROW = KEY_BACKSPACE
     ;; The menu itself. Its last row, "Quit", has the same number.
     Menu
 .endenum
+.endif
 
 ;; The rows of the menu: a screen each, an empty row and "Quit".
 MENU_ROWS = Screens::Menu + 1
@@ -122,7 +152,7 @@ TotalRam = $50
 ;; The free memory, a long.
 FreeRam = $54
 
-;; The memory that the RAM disk can have, a long: all but the logic board's 256 KB.
+;; The memory that the RAM disk can have, a long: all but the 256 KB of <BOARD_BANKS>.
 ExpansionRam = $58
 
 ;; The RAM disk's size, a long.
@@ -244,6 +274,35 @@ SETTING_SLOTS = $21
 ;; The date's and the time's formats.
 SETTING_FORMATS = $34
 
+.if ROM_VERSION = 3
+;; The mouse's tracking and double click, and the keypad mouse's three settings.
+SETTING_MOUSE = $39
+
+; The rows of a serial port's screen.
+
+;; Its rows.
+PORT_ROWS = 12
+
+;; The rows that it has when the port has AppleTalk.
+NETWORK_PORT_ROWS = 5
+
+;; The rows of the mouse's screen for the keypad's mouse, with the empty one and the heading.
+KEYBOARD_MOUSE_ROWS = 5
+
+; What a port has, in its first setting.
+
+;; AppleTalk.
+DEVICE_APPLETALK = 2
+
+;; The startup setting for AppleTalk.
+STARTUP_APPLETALK = $0A
+
+; What slots 1 and 2 have, in their settings. 0 is their own port and 3 the other's.
+
+;; AppleTalk.
+SLOT_APPLETALK = 2
+.endif
+
 ; Messages, by number.
 
 ;; The startup menu.
@@ -285,32 +344,93 @@ MESSAGE_PORT_WARNING_1 = $18
 ;; The second half of the warning for slots 1, 2 and 7.
 MESSAGE_PORT_WARNING_2 = $19
 
+.if ROM_VERSION = 3
+;; The warning for AppleTalk in both slots 1 and 2.
+MESSAGE_NETWORK_WARNING = $1A
+
+;; The first screen's name, before the others' in the order of <Screens>.
+MESSAGE_SCREENS = $1B
+.else
 ;; The first screen's name, before the others' in the order of <Screens>.
 MESSAGE_SCREENS = $1A
+.endif
 
+.if ROM_VERSION = 3
+;; "No".
+MESSAGE_NO = $76
+.else
 ;; "No".
 MESSAGE_NO = $6B
+.endif
 
+.if ROM_VERSION = 3
+;; "Yes".
+MESSAGE_YES = $77
+.else
 ;; "Yes".
 MESSAGE_YES = $6C
+.endif
 
+.if ROM_VERSION = 3
+;; "50", of the baud rates.
+MESSAGE_50 = $78
+.else
 ;; "50", of the baud rates.
 MESSAGE_50 = $6D
+.endif
 
+.if ROM_VERSION = 3
+;; "60".
+MESSAGE_60 = $A6
+.else
 ;; "60".
 MESSAGE_60 = $9B
+.endif
 
+.if ROM_VERSION = 3
+;; "Turn".
+MESSAGE_TURN = $ED
+.else
 ;; "Turn".
 MESSAGE_TURN = $F8
+.endif
 
+.if ROM_VERSION = 3
+;; "Alternate Display Mode".
+MESSAGE_ALTERNATE_MODE = $EE
+.else
 ;; "Alternate Display Mode".
 MESSAGE_ALTERNATE_MODE = $F9
+.endif
 
+.if ROM_VERSION = 3
+;; "On".
+MESSAGE_ON = $EF
+.else
 ;; "On".
 MESSAGE_ON = $FA
+.endif
 
+.if ROM_VERSION = 3
+;; "Off".
+MESSAGE_OFF = $F0
+.else
 ;; "Off".
 MESSAGE_OFF = $FB
+.endif
 
+.if ROM_VERSION = 3
+;; "Accept" and the Return key.
+MESSAGE_ACCEPT = $F1
+.else
 ;; "Accept" and the Return key.
 MESSAGE_ACCEPT = $FC
+.endif
+
+;; A message in plain ASCII, with bit 7 set in its last character.
+;; Parameters: text = the message
+.macro PlainText text
+    .repeat .strlen(text), index
+        .byte .strat(text, index) & $7F | (index = .strlen(text) - 1) << 7
+    .endrepeat
+.endmacro

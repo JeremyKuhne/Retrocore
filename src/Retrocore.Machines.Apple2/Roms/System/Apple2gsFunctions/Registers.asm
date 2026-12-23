@@ -2,15 +2,36 @@
 ;; The Monitor's registers, $A2A3-$A4E5: the T, S and "=" commands, and the registers shown after a BRK and by
 ;; Control-E.
 
-;; Installs the Monitor's desk accessories again when they were, for code that starts the Desk Manager again.
+;; Installs the Monitor's desk accessories again when they were, for code that starts the Desk Manager again. ROM 03
+;; also does so when `SettingAccessories` is not 0.
 .proc ReinstallAccessories
     php
     sep #%00110000
     lda AccessoryFlags
+.if ROM_VERSION = 3
+    tax
+    lda SettingAccessories
+    beq CheckWanted
+    txa
+
+    ;; Adds them.
+    Install:
+    and #<~ACCESSORIES_IN_LIST
+    sta AccessoryFlags
+    jsr InstallAccessories::Add
+    plp
+    rtl
+
+    ;; Without the setting, only when the "#" command has asked for them.
+    CheckWanted:
+    txa
+    bmi Install
+.else
     bpl Done
     and #<~ACCESSORIES_IN_LIST
     sta AccessoryFlags
     jsr InstallAccessories
+.endif
 
     ;; Returns far.
     Done:
@@ -34,6 +55,9 @@
     rts
 .endproc
 
+.if ROM_VERSION = 3
+.include "Stepping.asm"
+.else
 ;; Runs the T command (function $86): a debugger's, through <TraceVector>, or else prints "Trace".
 ;; Entry:
 ;;   Message = prints message A when the carry is set
@@ -58,14 +82,23 @@
     lda #MESSAGE_STEP
     bra Trace::Message
 .endproc
+.endif
 
 ; What the "=" command makes of the registers' places in <CommandCharacters>.
 
 ;; The registers of 16 bits: A, X, Y, S and D, first in <CommandCharacters>.
 WIDE_REGISTERS = 5
 
+.if ROM_VERSION = 3
+;; V, for the program's screen, in <CommandCharacters>.
+COMMAND_SCREEN = 16
+
+;; T, for the time, in <CommandCharacters>.
+COMMAND_TIME = 17
+.else
 ;; T, for the time, in <CommandCharacters>.
 COMMAND_TIME = 15
+.endif
 
 ;; The registers from this offset at <SavedAccumulator> up are flags, but for F.
 FIRST_FLAG = SavedLanguageBank - SavedAccumulator
@@ -181,7 +214,11 @@ FIRST_FLAG = SavedLanguageBank - SavedAccumulator
 
     ;; Ends the line, and goes to the Monitor.
     EndLine:
+.if ROM_VERSION = 3
+    jsr EndListLine
+.else
     jsr PrintReturnBlank
+.endif
 
     ;; Takes the function's and <Apple2gsMonitor:CallFirmware>'s returns off the stack, and goes back to the Monitor's
     ;; command line.
@@ -199,12 +236,27 @@ FIRST_FLAG = SavedLanguageBank - SavedAccumulator
     Named:
     cpx #WIDE_REGISTERS
     bcc Wide
+.if ROM_VERSION = 3
+    cpx #COMMAND_SCREEN
+    beq SetScreenState
     cpx #COMMAND_TIME
+.else
+    cpx #COMMAND_TIME
+.endif
     bcs NotRegister
     txa
     adc #WIDE_REGISTERS
     tax
     bra Store
+
+.if ROM_VERSION = 3
+
+    ;; V sets the screen that the program goes on with.
+    SetScreenState:
+    lda Address2
+    sta ProgramScreen
+    rts
+.endif
 
     ;; T sets the time, and a return converts the number before the command to decimal.
     NotRegister:
@@ -432,6 +484,62 @@ DECIMAL_LENGTH = 16
     lda a:BreakEmulation
     and #%00000001
     sta a:SavedEmulation
+.if ROM_VERSION = 3
+
+    ; The program's stack pointer from before the BRK pushed the address and the flags, and in native mode the bank.
+    ror a
+    rep #%00110000
+    .a16
+    lda a:SavedStack
+    inc a
+    inc a
+    inc a
+    bcs KeepStack
+    inc a
+
+    ;; Keeps it.
+    KeepStack:
+    sta a:SavedStack
+    sep #%00110000
+    .a8
+
+    ; The program's screen, for when it goes on, and the text screen for the Monitor.
+    stz a:ShownScreen
+    stz a:ProgramScreen
+    lda #0
+    ldx Page2State
+    bpl CheckHiRes
+    ora #SCREEN_STATE_PAGE_2
+
+    ;; Hi-res.
+    CheckHiRes:
+    ldx HiResState
+    bpl CheckMixed
+    ora #SCREEN_STATE_HI_RES
+
+    ;; Four lines of text.
+    CheckMixed:
+    ldx MixedState
+    bpl CheckText
+    ora #SCREEN_STATE_MIXED
+
+    ;; Text.
+    CheckText:
+    ldx TextState
+    bpl CheckSuperHiRes
+    ora #SCREEN_STATE_TEXT
+
+    ;; Super Hi-Res.
+    CheckSuperHiRes:
+    ldx VideoMode
+    bpl KeepScreen
+    ora #SCREEN_STATE_SUPER_HI_RES
+
+    ;; Keeps them.
+    KeepScreen:
+    sta a:ProgramScreen
+    jsr ShowTextScreen
+.endif
     plb
 
     ; The instruction, read while <ShowingBreak> has the memory that the program had.
@@ -447,7 +555,7 @@ DECIMAL_LENGTH = 16
 
 ; How <ShowRegisters> prints the registers.
 
-;; The registers shown, up to F in <CommandCharacters>, which is not.
+;; The registers shown: those of <CommandCharacters> up to e. F is not, nor is ROM 03's d.
 REGISTERS_SHOWN = 14
 
 ;; The first register shown as one digit: L, then the flags.

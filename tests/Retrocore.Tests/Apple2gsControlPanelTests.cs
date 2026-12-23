@@ -11,15 +11,15 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The tests are inconclusive without Apple's ROMs and firmware (<see cref="Apple2gsRoms"/>). ROM 03's Control Panel is
-///   another program.
+///   The tests are inconclusive without Apple's ROMs and firmware (<see cref="Apple2gsRoms"/>). ROM 03's Control Panel
+///   has other rows and screens, and a test of its own.
 ///  </para>
 /// </remarks>
 [TestClass]
 public class Apple2gsControlPanelTests
 {
     // Settings in the copy of the battery-powered memory.
-    private const uint TextColor = 0xE1_02DA, Background = 0xE1_02DB, Slot1 = 0xE1_02E1, Slot7 = 0xE1_02E7;
+    private const uint TextColor = 0xE1_02DA, Background = 0xE1_02DB, Slot1 = 0xE1_02E1, Slot7 = 0xE1_02E7, MouseTracking = 0xE1_02F9;
 
     private const string Down = "\n", Up = "\v", Left = "\b", Right = "\x15", Return = "\r", Escape = "\x1B";
 
@@ -108,6 +108,40 @@ public class Apple2gsControlPanelTests
         Screen(machine).Should().Contain("Year: 89 ").And.Contain("Day: 28 ");
     }
 
+    /// <summary>
+    ///  ROM 03's mouse screen keeps the tracking on Return and puts it back on Escape, and its slots' screen allows
+    ///  AppleTalk on one port alone and asks for it when slot 7 has the built-in firmware.
+    /// </summary>
+    [TestMethod]
+    public void Rom03HasTheMouseAndAppleTalkOnAPort()
+    {
+        Apple2gsMachine machine = OpenScreen(Apple2gsRomVersion.Rom03, "Mouse");
+        Screen(machine).Should().Contain("Keyboard Mouse").And.Contain("Maximum Speed");
+        machine.Bus.Peek(MouseTracking).Should().Be(0);
+        Press(machine, Right + Right);
+        machine.Bus.Peek(MouseTracking).Should().Be(2);
+        Press(machine, Escape);
+        machine.Bus.Peek(MouseTracking).Should().Be(0);
+        Press(machine, Return + Right + Return);
+        machine.Bus.Peek(MouseTracking).Should().Be(1);
+
+        // Slot 7 has its card at first, and the screen starts at slot 1.
+        Press(machine, Up + Up + Up + Up + Return);
+        Screen(machine).Should().Contain("Slot 1: Printer").And.Contain("Slot 7: Your Card");
+        Press(machine, Up + Up + Right);
+        Screen(machine).Should().Contain("Slot 7: AppleTalk").And.Contain("needs to be set to AppleTalk!!!");
+        Press(machine, Down + Down + Right + Right);
+        Screen(machine).Should().Contain("Slot 1: AppleTalk").And.NotContain("needs to be set");
+        Press(machine, Down + Right + Right);
+        Screen(machine).Should().Contain("Slot 2: AppleTalk").And.Contain("AppleTalk already Selected");
+
+        // Return does not leave the screen with the warning.
+        Press(machine, Return);
+        Screen(machine).Should().Contain("AppleTalk already Selected");
+        Press(machine, Right + Return);
+        Screen(machine).Should().Contain("Quit");
+    }
+
     // Opens the Control Panel, and one of its screens.
     private static Apple2gsMachine OpenScreen(Apple2gsRomVersion version, string name)
     {
@@ -119,10 +153,15 @@ public class Apple2gsControlPanelTests
         machine.RunUntil("Alternate Display Mode");
         machine.Run(seconds: 0.5);
 
-        // Both menus start at Quit, from which the down arrow goes round to the first item.
-        Press(machine, Down + Return);
+        // Both menus start at Quit, from which the down arrow goes round to the first item, but ROM 03's list of
+        // accessories starts at the Control Panel.
+        bool isRom03 = version == Apple2gsRomVersion.Rom03;
+        Press(machine, isRom03 ? Return : Down + Return);
         machine.RunUntil("System Speed");
-        string[] screens = ["Display", "Sound", "System Speed", "Clock", "Options", "Slots"];
+        string[] screens = isRom03
+            ? ["Display", "Sound", "System Speed", "Clock", "Keyboard", "Slots", "Printer Port", "Modem Port", "RAM Disk", "Mouse"]
+            : ["Display", "Sound", "System Speed", "Clock", "Options", "Slots"];
+
         for (int i = 0; i <= Array.IndexOf(screens, name); i++) { Press(machine, Down); }
         Press(machine, Return);
         machine.RunUntil("Save");

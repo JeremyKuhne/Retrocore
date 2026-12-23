@@ -52,6 +52,13 @@ internal abstract class TapeFiles : ITapeVolume
     /// </summary>
     protected abstract double BytesPerSecond { get; }
 
+    /// <summary>
+    ///  Gives when a byte of the image plays.
+    /// </summary>
+    /// <param name="at">The byte, or the image's end.</param>
+    /// <returns>The seconds from the tape's start.</returns>
+    protected virtual double SecondsAt(int at) => at / BytesPerSecond;
+
     /// <inheritdoc/>
     public string FileSystem => _files.FileSystem;
 
@@ -80,8 +87,8 @@ internal abstract class TapeFiles : ITapeVolume
             [
                 .. Recordings.Select((recording, index) => new TapePart(
                     files[index].Path,
-                    TimeSpan.FromSeconds(recording.Start / BytesPerSecond),
-                    TimeSpan.FromSeconds((recording.End - recording.Start) / BytesPerSecond)))
+                    TimeSpan.FromSeconds(SecondsAt(recording.Start)),
+                    TimeSpan.FromSeconds(SecondsAt(recording.End) - SecondsAt(recording.Start))))
             ];
         }
     }

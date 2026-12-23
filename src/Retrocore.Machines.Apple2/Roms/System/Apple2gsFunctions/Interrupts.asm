@@ -113,6 +113,10 @@
 
     ;; Notes in bit 7 when the handler did not deal with it.
     NetworkDone:
+.if ROM_VERSION = 3
+    lda EmulationStack + 1
+    sta a:KeptSecondStack
+.endif
     lda #0
     ror a
     sta a:SerialForUser
@@ -121,7 +125,18 @@
 
     ;; Not the network.
     NotNetwork:
+.if ROM_VERSION = 3
+    pha
+    lda EmulationStack + 1
+    sta a:KeptSecondStack
     stz a:SerialForUser
+    jsl EarlyInterruptVector
+    pla
+    bcc Return
+    clc
+.else
+    stz a:SerialForUser
+.endif
 
     ;; Looks at the serial ports that the firmware serves.
     CheckSerial:
@@ -137,6 +152,11 @@
     CheckHandled:
     lda a:SerialForUser
     bne SaveRestOfInterrupt
+.if ROM_VERSION = 3
+
+    ;; Goes back to the program: also for an interrupt that <EarlyInterruptVector> took.
+    Return:
+.endif
     rep #%00110000
     .a16
     .i16
@@ -156,6 +176,10 @@
 
     ;; Saves the rest of the machine's state.
     SaveRest:
+.if ROM_VERSION = 3
+    lda EmulationStack + 1
+    sta a:KeptSecondStack
+.endif
     rep #%00110000
     .a16
     .i16
@@ -396,7 +420,23 @@
     lda AdbDataSeen
     and #ADB_DESK_MANAGER
     beq NotDeskManager
+.if ROM_VERSION = 3
+    .assert KEY_MODIFIER_SHIFT = %00000001, "The carry is the bit for Shift."
+    lda KeyModifiers
+    ror a
+    bcc CallDeskManager
+    jsl ShiftedDeskManager
+    bra NoteDeskManager
+
+    ;; Without Shift.
+    CallDeskManager:
+.endif
     jsl DeskManagerVector
+.if ROM_VERSION = 3
+
+    ;; Notes it.
+    NoteDeskManager:
+.endif
     jsr NoteForUser
 
     ;; Looks for the flush of the keyboard's buffer.
@@ -472,6 +512,9 @@
 
     ;; Something else, a card in a slot.
     Other:
+.if ROM_VERSION = 3
+    jsl OtherHook
+.endif
     jsl OtherVector
     bra ReturnOrCallUser
 .endproc
@@ -491,6 +534,9 @@
     NextInterrupt:
     clc
     xce
+.if ROM_VERSION = 3
+    jsl InterruptEndHook
+.endif
     lda UserInterrupts
     asl a
     sta UserInterrupts
@@ -540,6 +586,15 @@
     ldx a:BreakX
     lda a:BreakShadow
     sta ShadowRegister
+.if ROM_VERSION = 3
+    sep #%00100000
+    .a8
+    lda a:KeptSecondStack
+    sta EmulationStack + 1
+    jsr ShadowTextPage2
+    rep #%00100000
+    .a16
+.endif
     lda a:BreakAccumulator
     plb
 
@@ -573,8 +628,13 @@
 ;; Calls the user's handler when <UserInterrupts> has something, and goes back to the program otherwise.
 .proc CallUserIfAny
     lda UserInterrupts
+.if ROM_VERSION = 3
+    bne CallUser
+    jmp RestoreProgram::NextInterrupt
+.else
     beq RestoreProgram::NextInterrupt
     ; Falls into CallUser.
+.endif
 .endproc
 
 ;; Calls the user's handler for an IRQ, through <Apple2gsMonitor:CallUserIrq>, or for a BRK, through
@@ -607,8 +667,12 @@
 
     ; A BRK: a debugger may take it, and the overflow is set again for one that does not.
     jsl DebuggerVector
+.if ROM_VERSION = 3
+    bcc CallUserIfAny
+.else
     bcs NotTaken
     jmp CallUserIfAny
+.endif
 
     ;; No debugger took it.
     NotTaken:
@@ -628,6 +692,9 @@
     sec
     xce
     .a8
+.if ROM_VERSION = 3
+    sep #%00100000
+.endif
     lda #PROCESSOR_NO_INTERRUPTS
     pha
     bvs Break

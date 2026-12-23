@@ -18,7 +18,7 @@ Trident disks (6b), the Orbit with a Dover printer (6c), and the 3K RAM checked 
 completes the phase. Phase 7 has the Alto I (7a) and the audio DAC with Smalltalk-72's music system (7b).
 Phase 8 has Mesa's byte codes in the debugger. The rest is [later work](#7-later).
 The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
-Jeremy has put the Coleco machines ([ColecoAdam.md](../ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
+Jeremy has put the Coleco machines ([ColecoAdam.md](../ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](../Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
 
 The Xerox Alto (1973; the Alto II from 1976) is the workstation Xerox PARC built to try out personal computing: a

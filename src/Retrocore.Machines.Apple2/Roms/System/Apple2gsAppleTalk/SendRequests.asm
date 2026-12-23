@@ -5,6 +5,17 @@
 ;; In: CallList = the list
 .proc SendRequest
     jsr HoldNetworkWork
+.if ROM_VERSION = 3
+    ldy #RequestBufferLength
+    lda [CallList],y
+    cmp #TRANSACTION_MOST + 1
+    bcc OpenSocketForIt
+    lda #ERROR_TRANSACTION_LENGTH
+    bra Fail
+
+    ;; The data is not too long.
+    OpenSocketForIt:
+.endif
     sep #%00110000
     .a8
     .i8
@@ -59,6 +70,7 @@
     jsr SendRequestPacket
     .a8
     .i8
+.if ROM_VERSION != 3
     beq Busy
 
     ; The datagram was too long, or could not be sent for another reason, which a try later may change.
@@ -73,9 +85,12 @@
     ldy #ListResult
     sta [CallList],y
     jmp CompleteRequest
+.endif
 
     ;; The call waits for its answer.
     Busy:
+    .a16
+    .i16
     jmp MarkBusy
 
     ;; Ends the call with the error in A.
@@ -278,6 +293,9 @@
     pha
     jsl l:FIRMWARE_BANK + RunRoutine
     ply
+.if ROM_VERSION = 3
+    sty WalkOffset
+.endif
     jsr UnguardWalk
     rtl
 .endproc

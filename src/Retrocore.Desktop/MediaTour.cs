@@ -553,12 +553,32 @@ internal static class MediaTour
         window.Left.SelectRow("PROG.BA");
         window.ShowMap();
         await shot("m13b-recording");
-        Expect(window.Tape is not null && window.Left.Rows.Count() == 2, "a recording of a Model 100's tape lists its files");
+        Expect(window.Tape?.Signal?.Parts.Count > 1000 && window.Left.Rows.Count() == 2, "a recording of a Model 100's tape lists its files and shows its sound");
         Press(window, Key.F4);
         await Settle(window);
         Expect(window.Editor is TextFileEditor, "F4 edits its BASIC program");
         Press(window, Key.Escape);
         await Settle(window);
+        window.ShowAs(kind: null);
+        await Settle(window);
+        Press(window, Key.W, KeyModifiers.Control);
+        await Settle(window);
+        File.Delete(tape);
+
+        // A recording of nothing that reads, a tone that comes and goes.
+        const int Rate = 8000;
+        byte[] tone = WaveFile.Create(Rate * 4, Rate);
+        for (int sample = 0; sample < Rate * 4; sample++)
+        {
+            WaveFile.Put(tone, sample, (short)(Math.Sin(sample * 0.7) * Math.Sin(sample * Math.PI / Rate) * 9000));
+        }
+
+        File.WriteAllBytes(tape, tone);
+        window.OpenPath(tape);
+        await Settle(window);
+        window.ShowMap();
+        await shot("m13c-sound");
+        Expect(window.Tape?.Signal is not null && window.Tape.Times.StartsWith("0:00:04 of sound", StringComparison.Ordinal), "a recording that no files read from shows its sound");
         window.ShowAs(kind: null);
         await Settle(window);
         Press(window, Key.W, KeyModifiers.Control);

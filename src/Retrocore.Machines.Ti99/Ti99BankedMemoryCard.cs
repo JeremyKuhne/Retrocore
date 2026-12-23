@@ -12,11 +12,11 @@ namespace Retrocore.Machines.Ti99;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Designed from the cards' documents, by their numbers in <c>docs/backlog/Ti99.md</c>: [50] Foundation's, [51]
-///   Myarc's and [49] the <i>TI Hardware Manual</i> compendium. The block's bit 1 is the bank number's least
-///   significant bit, bit 2 the next, and a 512K card has bits 3 and 4 too [49] [50] [51]. Each bank is mapped as four
-///   8 KB segments, in address order [50]. Bank 0 is the standard 32K, and the console's RESET selects it [50], which
-///   is taken to be so of Myarc's card too.
+///   Designed from the cards' documents, by their numbers in <c>docs/Ti99.md</c>: [50] Foundation's, [51] Myarc's and
+///   [49] the <i>TI Hardware Manual</i> compendium. The block's bit 1 is the bank number's least significant bit, bit 2
+///   the next, and a 512K card has bits 3 and 4 too [49] [50] [51]. Each bank is mapped as four 8 KB segments, in
+///   address order [50]. Bank 0 is the standard 32K, and the console's RESET selects it [50], which is taken to be so
+///   of Myarc's card too.
 ///  </para>
 ///  <para>
 ///   The cards' DSR ROMs, which make the other banks a RAM disk or a print spooler, are not modeled, so the block's

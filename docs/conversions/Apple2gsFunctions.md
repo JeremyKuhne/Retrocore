@@ -1,22 +1,28 @@
 # The Apple IIgs firmware's functions: conversion log
 
 `src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm` and its folder: `$86BB`-`$C0FF` of ROM 01's bank
-`$FF`: what the Monitor and the 80-column firmware have `CallFirmware` do, but for six functions in the 80-column
-firmware ([its log](Apple2gsFirmware.md)), before it the Control Panel, with the messages and the menu at the start, and
-the mouse firmware, and after it the clock chip's memory and time, the interrupt handler, the startup screen, the
-Toolbox's Scheduler, the code that the hardware's vectors go to, and the printing of messages. It is written by the SDK
-from the ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump
+`$FF`, and `$7600`-`$C0FF` of ROM 03's: what the Monitor and the 80-column firmware have `CallFirmware` do, but for six
+functions in the 80-column firmware ([its log](Apple2gsFirmware.md)), and with it the Control Panel, with the messages
+and the menu at the start, the mouse firmware, the clock chip's memory and time, the interrupt handler, the startup
+screen, the code that the hardware's vectors go to, and the printing of messages. ROM 01 has the Toolbox's Scheduler
+here too, and ROM 03 the data mover, the calls for the speed and the slots, and the ADB microcontroller's start.
+`Apple2gsSamples.asm` and its folder are `$1000`-`$3BFF` of ROM 03's bank `$FF`: the sound of its credits, and a jump
+to AppleTalk's start between its two parts. All of it is written by the SDK from the ROM's bytes; no Apple listing of
+it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump
 when it is there.
 
 Documents: IIGSFR87 (the *Apple IIGS Firmware Reference*), chapter 3 for what the commands do, chapter 8 for the
 interrupt handler, chapter 10 for the mouse, appendix G for the Control Panel and appendix D for the vectors in bank
-`$E1`; the *Apple IIGS Toolbox Reference* for the Toolbox's calls, with the *Toolbox Quick Reference* for the
-Scheduler's; the *Apple IIGS Hardware Reference* for the registers.
+`$E1`; for ROM 03, Apple's IIgs technical notes: #26 for what it changed, #69 for the slot arbiter, and the one with the
+vectors of GS/OS's `MOVE_INFO`, `SET_SYS_SPEED` and `DYN_SLOT_ARBITER`; the *Apple IIGS Toolbox Reference* for the
+Toolbox's calls, with the *Toolbox Quick Reference* for the Scheduler's; the *Apple IIGS Hardware Reference* for the
+registers.
 
 ## Decisions
 
-- N1. ROM 01 only. ROM 00 and ROM 03 have this code at other addresses and with other functions, so each would need its
-  own conditions in most routines; the root refuses them.
+- N1. ROMs 01 and 03: `ROM_VERSION` picks one, and where they differ the source has `.if ROM_VERSION = 3`. ROM 03 has
+  the files in another order, so the root includes them once for each ROM. The root refuses ROM 00, which has another
+  version of the code.
 - N2. The source assembles in bank `$00`, as the Monitor's does, so that the editor assembles it as it is. The addresses
   that need their bank add `FIRMWARE_BANK`, and the debugger maps the module in bank `$FF` alone.
 - N3. A name for code or memory outside the source is an equate in `Equates.asm`: with `Inherit:` for what the Monitor's
@@ -28,6 +34,8 @@ Scheduler's; the *Apple IIGS Hardware Reference* for the registers.
   in the scope `Opcodes`, since the IIe Monitor's names for its own tables are in the shared `MonitorEntries.asm`.
 
 ## Found in the code
+
+These are ROM 01's, unless a line names another ROM. The last part has what ROM 03 changed.
 
 - `ShowFatalError` prints its caller's message with the carry clear and its own with it set, as IIGSFR87 says of the
   vector at `$E1001C`.
@@ -86,3 +94,28 @@ Scheduler's; the *Apple IIGS Hardware Reference* for the registers.
   256, with 32 KB less than that. So the largest size with more memory is one unit of 32 KB smaller.
 - After Return on the RAM disk's screen, the Control Panel calls function `$0B` of tool set `$0D`, which does nothing in
   this ROM. Apple's documents have no functions for that tool set; function `$0C` gives the RAM disk's size.
+
+ROM 03:
+
+- `S` and `T` run the program. In ROM 01 they only print a word, unless a debugger takes their vectors. `Step` runs an
+  instruction in a buffer, and follows a jump, a branch, a call or a return itself.
+- `Step` pulls a return address wrongly in both modes. In native mode `PullByte` never carries to the stack pointer's
+  high byte, so an `rts` with the stack pointer at `$09FE` takes the high byte of its address from `$0900`. In emulation
+  mode, when the low byte comes to 0, it increments it once more.
+- A GS/OS call that is stepped over from a program in a bank from `$F8` up gets two bytes too many on its stack.
+- While a program steps, the keys `T`, `L`, `M`, `H` and `S` pick a screen and also turn double width graphics on, with
+  `$C05E`. Only `D` turns them off, with `$C05F`.
+- `P` compares a pattern's byte again after the end of a bank, and not its next one, so it does not find a pattern that
+  goes over the end.
+- `GetLength6502` has the right lengths for `$34`, `$3C` and `$57`.
+- `ResetAdb` sends the microcontroller the command `$13`, with the settings that the battery RAM's copy has at
+  `$E1/02F2` and `$E1/02F3`. The *Firmware Reference* does not have the command or the settings.
+- The `pha` at `$A1EC` is never reached, and nothing calls `PrintApples`.
+- The Control Panel has AppleTalk as a setting of slots 1 and 2, and Return does not leave the slots' screen while slot
+  7 has AppleTalk and neither of them does, or while both do.
+- Control-N at **Check startup device!** plays a sound with the names, from the 11,264 bytes at `$FF/1000`. At `$1C06`,
+  between its parts, is a jump to AppleTalk's `PrepareNetwork`, where ROM 01's AppleTalk has a far entry to the same.
+  Nothing in the ROMs calls either.
+- The keyboard's screen was to leave out the rows for the fast space bar and the dual speed keys with an older ADB
+  microcontroller. The rows moved and the numbers in the code did not, so both rows stay.
+- `Z` with a range of one byte writes two, but at `$0000` it still fills the bank.

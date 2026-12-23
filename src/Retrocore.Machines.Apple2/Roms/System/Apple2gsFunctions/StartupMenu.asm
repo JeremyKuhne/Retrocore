@@ -10,6 +10,10 @@ ALTERNATE_LINE = 11
 .proc AlternateDisplayMode
     lda InternalCxRomState
     pha
+.if ROM_VERSION = 3
+    lda SpeedRegister
+    pha
+.endif
     jsr CallHome
     jsr SetNormalText
     ldx #1
@@ -58,6 +62,14 @@ ALTERNATE_LINE = 11
 
     ;; Turns the mode on or off.
     Toggle:
+.if ROM_VERSION = 3
+    jsr ToggleAlternateMode
+
+    ;; Goes back to the Desk Manager, at the speed of before.
+    Leave:
+    pla
+    sta SpeedRegister
+.else
     jsr CallToggleTextPage2Copy
     lda TextPage2TaskFlag
     eor #$FF
@@ -65,8 +77,73 @@ ALTERNATE_LINE = 11
 
     ;; Goes back to the Desk Manager.
     Leave:
+.endif
     jmp RestoreSlotRomsAndReturn
 .endproc
+.if ROM_VERSION = 3
+
+;; Turns the copying of text page two on or off: the shadow register's bit for it, on a machine with 1 MB, or else the
+;; heartbeat task.
+.proc ToggleAlternateMode
+    phb
+    jsr SetFirmwareDataBank
+    lda a:TextPage2TaskFlag
+    eor #$FF
+    sta a:TextPage2TaskFlag
+    jsr ShadowTextPage2
+    bcc UseTask
+    plb
+    rts
+
+    ;; Has the task do it.
+    UseTask:
+    plb
+    ; Falls into ToggleTextPage2Task.
+.endproc
+
+;; Adds the heartbeat task that copies text page two, or removes it when it is there, as ROM 01's
+;; <Apple2gsMonitor:ToggleTextPage2Copy> does. The interrupts stay on when it is removed.
+;;
+;; It runs in emulation mode or native mode, and leaves 8-bit registers.
+.proc ToggleTextPage2Task
+    ; Overflow set asks to add the task; when that fails, the task is there already, and the second time round
+    ; removes it.
+    sep #%01000000
+    clc
+    xce
+    php
+    rep #%00110000
+    .a16
+    .i16
+    ; The opcode of BVC, which is not taken: its displacement is the clv.
+    .byte BVC_OPCODE
+
+    ;; Removes the task instead.
+    Remove:
+    clv
+
+    ; The address of the task, for either tool.
+    pea TEXT_PAGE_2_TASK_BANK
+    pea TEXT_PAGE_2_TASK_OFFSET
+    ldx #TOOL_SET_HEARTBEAT
+    bvs Call
+    ldx #TOOL_DELETE_HEARTBEAT
+
+    ;; Calls the Toolbox.
+    Call:
+    jsl ToolDispatcher
+    bcs Remove
+    plp
+    .a8
+    .i8
+
+    ; The interrupts, for the heartbeat.
+    lda #VERTICAL_BLANK_INTERRUPT
+    tsb MegaInterruptEnable
+    xce
+    rts
+.endproc
+.endif
 
 ;; The line that the startup menu starts on.
 STARTUP_MENU_LINE = 8

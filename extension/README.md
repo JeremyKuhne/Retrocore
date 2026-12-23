@@ -121,7 +121,7 @@ character ROM, the Atari 400, 800, XL and XE their OS, floating point package, A
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
 ([the Lisa guide](../docs/Lisa.md)). The Macintosh Plus and 512K enhanced run
 their ROM from its source in the same way; the 128K, 512K and SE need MAME's `mac128k`, `mac512k` and `macse` dumps
-([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st`, or `ste` for the STE and `megaste` for the Mega STE ([its guide](../docs/AtariST.md)). The Dragons run
+([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st` for TOS (without it an ST starts with the SDK's build of its first boot ROM), or `ste` for the STE and `megaste` for the Mega STE ([its guide](../docs/AtariST.md)). The Dragons run
 their BASIC and DragonDOS from their sources when no folder of MAME's dumps is named and the cache has none; only
 SuperDOS, the Tano's DOS, needs MAME's `sdtandy_fdc` ([their guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
 from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is named and the cache has none. The
@@ -1525,7 +1525,8 @@ for what is emulated.
 ## Debugging on the Atari ST
 
 `"machine": "atarist"` debugs an Atari ST's 68000, with its keyboard's HD6301 as a second thread, on MAME's
-dumps of TOS and the keyboard's firmware. `model` picks the ST, the Mega ST, the STacy, the STE or the Mega STE, `tos` the version of TOS,
+dumps of TOS and the keyboard's firmware, or without them an ST on the SDK's build of the first 520STs' boot ROM.
+`model` picks the ST, the Mega ST, the STacy, the STE or the Mega STE, `tos` the version of TOS or `boot` for that ROM,
 `ramKilobytes` the memory, `monitor` the color or monochrome screen, `disks` the images in drives A and B, and
 `cartridge` a ROM in the cartridge port. `executable` starts a GEMDOS program from a disk built for it, stopping
 at its first instruction with its symbols' names, with `programFiles` beside it and a `commandLine`.

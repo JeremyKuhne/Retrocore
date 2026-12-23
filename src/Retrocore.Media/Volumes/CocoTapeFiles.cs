@@ -10,13 +10,18 @@ namespace Retrocore.Media.Volumes;
 /// <summary>
 ///  A Color Computer tape, whose files can be changed.
 /// </summary>
-internal sealed class CocoTapeFiles : TapeFiles
+internal class CocoTapeFiles : TapeFiles
 {
     private const string AsciiSuffix = " ASCII";
 
     private static readonly NameRule s_names = NameRule.Whole(CocoTape.NameLength, char.IsAsciiLetterOrDigit, fromLetter: true);
 
-    private CocoTapeFiles(byte[] tape, IReadOnlyList<TapeRecording> recordings)
+    /// <summary>
+    ///  Creates the volume.
+    /// </summary>
+    /// <param name="tape">The bytes that the files are in.</param>
+    /// <param name="recordings">The files, at least one.</param>
+    protected CocoTapeFiles(byte[] tape, IReadOnlyList<TapeRecording> recordings)
         : base("Color Computer tape", tape, recordings)
     {
     }
@@ -86,7 +91,7 @@ internal sealed class CocoTapeFiles : TapeFiles
         }
 
         byte[] header = new byte[CocoTapeReader.TypeAt + 7];
-        (there?.NameAt is { } at ? Image.Slice(at, CocoTape.NameLength) : Named(Stem(name))).CopyTo(header);
+        (there is null ? Named(Stem(name)) : NameOf(there)).CopyTo(header);
         header[CocoTapeReader.TypeAt] = type;
         if (ascii) { header.AsSpan(CocoTapeReader.TypeAt + 1, 2).Fill(0xFF); }
         BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(CocoTapeReader.TypeAt + 3), (ushort)entry);
@@ -105,7 +110,21 @@ internal sealed class CocoTapeFiles : TapeFiles
         return tape;
     }
 
-    private static byte[] Named(string name)
+    /// <summary>
+    ///  Gives the bytes of a file's name, which need not be ones that a new file can have.
+    /// </summary>
+    /// <param name="recording">The file.</param>
+    /// <returns>The bytes.</returns>
+    protected virtual byte[] NameOf(TapeRecording recording) =>
+        recording.NameAt is { } at ? Image.Slice(at, CocoTape.NameLength).ToArray() : Named(recording.File.Name);
+
+    /// <summary>
+    ///  Gives a name as a name block has it.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The bytes.</returns>
+    /// <exception cref="ArgumentException">It is no name of a tape's file.</exception>
+    protected static byte[] Named(string name)
     {
         string upper = name.ToUpperInvariant();
         return CocoTape.IsName(upper)

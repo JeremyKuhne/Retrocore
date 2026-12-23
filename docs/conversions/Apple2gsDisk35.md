@@ -1,9 +1,10 @@
 # The Apple IIgs's 3.5-inch disk firmware: conversion log
 
 `src/Retrocore.Machines.Apple2/Roms/System/Apple2gsDisk35.asm` and its folder: the driver of the Apple 3.5 drives in
-ROM 01's bank `$FF`, `$5600`-`$653F`, which the SmartPort firmware after it calls. It is written by the SDK from the
-ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump when it
-is there. `Apple2gsDisk35FirmwareTests` and `Apple2gsDiskTests` call it in the ROMs, through SmartPort.
+bank `$FF`, `$5600`-`$653F` in ROM 01 and `$3C00`-`$55FF` in ROM 03, which the SmartPort firmware after it calls. It is
+written by the SDK from the ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by SHA-256,
+and against the dump when it is there. `Apple2gsDisk35FirmwareTests` and `Apple2gsDiskTests` call it in the ROMs,
+through SmartPort.
 
 Documents: IIGSFR87 (the *Apple IIGS Firmware Reference*), chapter 7, for SmartPort's calls and the drive's own; the
 *Apple IIGS Technical Notes*, which correct it; Neil Parker's "Controlling the 3.5 Drive Hardware on the Apple IIGS"
@@ -12,15 +13,21 @@ source's.
 
 ## Decisions
 
-- N1. ROM 01 only, as `Apple2gsSerial.asm`. The root refuses the other ROMs, whose drivers are other revisions elsewhere
-  in the bank.
+- N1. ROMs 01 and 03: `ROM_VERSION` picks one, and where they differ the source has `.if ROM_VERSION = 3`. The root
+  refuses ROM 00, which has another revision of the code. ROM 03's driver is largely new: it has another order, for
+  which some files are small, and four files of its own.
 - N2. The commands' routines are named `StatusCommand`, `ControlCommand` and so on, since the documents' words for them
   are too common for names that the editor finds in every Apple II source.
 - N3. The IWM's switches are a scope, `Iwm`, of addresses in the data bank, `$E1`.
 - N4. A hook's own routine has the hook's name and `Default`: `ReadDataField` jumps through its hook, normally to
   `ReadDataDefault`. Hook 5's is `FormatDisk`, and hook 8's `RunCommandDefault`.
+- N5. ROM 03's commands 10 to 12 are in no document that this source follows. The *GS/OS Reference*, volume 1, names the
+  subcalls GetFormatOptions and SetFormatOptions, which give 11 and 10 their names; what their lists have is worked out
+  from the code. `ReadRaw`, 12, is this source's name. `Apple2gsDisk35FirmwareTests` calls the three.
 
 ## Found in the code
+
+These are ROM 01's, unless a line names another ROM. The last ones say what ROM 03 changed.
 
 - `SetHook` with bit 7 set in the hook's number puts the program's routine in place of the drive's own; without it the
   drive's own runs after it, unless the hook had bit 7 before and was not reset since. IIGSFR87 does not say so.
@@ -43,3 +50,27 @@ source's.
 - Only an extended call's status says that the disk was changed, and only an extended call has the error for it.
 - Nothing calls `NoDriveError`, `UnusedControl`, `SelectCurrentDrive`, `SeekTrack`, `WaitLineSet` and `SelectSideLine`,
   and nothing reads `UnusedBlockCounts`.
+- ROM 03 keeps what it knows of each drive's disk, so that it reads a disk only once to learn its sides, and checks a
+  block's number against them. Its table of kinds has the sizes 1,440 and 2,880 blocks too, which a SuperDrive's disks
+  have, and it looks for SuperDrives, but it never finds a disk of those kinds.
+- A read in ROM 03 gives the count of its bytes less 1, or 0 when it read the block right into the buffer. ROM 01 gives
+  512 or 524.
+- `TestDirectRead` in ROM 03 lets a buffer in the text pages or among the switches pass when no graphics are copied.
+- ROM 03 reads a block right into the buffer when that is fast memory, and writes a track without a copy of each nibble.
+- `StatusDescription` in ROM 03 was to set bit 0 of the subtype for an extended call, but its branch tests a bit that is
+  never set.
+- `TestPage` in ROM 03 tests page zero's `$08` where it was to test a bit of the Shadow register, so whether a block for
+  bank 1's `$6000`-`$9FFF` is read right into place depends on what is there. For `$2000`-`$5FFF` it does not look at
+  the Super Hi-Res bit.
+- `DetectDrives` in ROM 03 was to leave a disk unread for one kind of extended `Write`. It compares the command with a
+  value that it cannot have.
+- A read of a known disk that does not turn gives the error `$20` in ROM 03, not `$2F`: the bit for `DiskErrors` is in
+  A. For a disk of a kind not known yet it gives `$27`.
+- `FormatDisk` in ROM 03 ejects a disk that does not read after its format, and gives no error if the disk turns.
+- `ReadRawSector` in ROM 03 compares only the first byte of a sector's mark, so it finds a mark and not a sector, and it
+  counts its tries by what `ReadTracks` left.
+- `SetFormatOptions` in ROM 03, without a list, changes a byte of the marks and not the drive's choice. The byte does
+  not matter.
+- In ROM 03 nothing calls `UnusedReturn`, `NoDriveError`, `UnusedControl`, `DeselectDrives` and `SelectSideLine`, and
+  nothing in the ROM reads `UnusedStatusBits`, `LastError`, `LastStatus`, `LastParameters`, `DriveCount` and
+  `DetectMark`.

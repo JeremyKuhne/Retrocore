@@ -1,13 +1,6 @@
 ; retrocore: style=strict
-;; The words of the Control Panel, its accessories and the Monitor, $89DC-$91AB: messages $00-$FD of <MessageTable>.
-
-;; A message in plain ASCII, with bit 7 set in its last character.
-;; Parameters: text = the message
-.macro PlainText text
-    .repeat .strlen(text), index
-        .byte .strat(text, index) & $7F | (index = .strlen(text) - 1) << 7
-    .endrepeat
-.endmacro
+;; The words of the Control Panel, its accessories and the Monitor, $89DC-$91AB,
+;; for <MessageTable>.
 
 ;; Plain ASCII that a message goes on from.
 ;; Parameters: text = the characters
@@ -52,11 +45,11 @@ SLIDER_PLACES = 15
 MonitorTime:
     PlainText "Time= "
 
-;; For the S command, which the firmware does not have.
+;; For the S command, which ROM 01 does not have itself.
 MonitorStep:
     PlainText "Step"
 
-;; For the T command, which the firmware does not have.
+;; For the T command, which ROM 01 does not have itself.
 MonitorTrace:
     PlainText "Trace"
 
@@ -152,15 +145,29 @@ ScreenColors:
     .byte 0
     .byte MOUSETEXT_MIDLINE, "Screen Colors", MOUSETEXT_MIDLINE
 
-;; Why the slots' screen cannot be left: slots 1, 2 and 7 all have their built-in firmware.
+;; Why the slots' screen cannot be left: the network has no port.
 PortWarning1:
     .byte 0
+.if ROM_VERSION = 3
+    .byte MOUSETEXT_MIDLINE, "  WARNING: Either Slot 1 or Slot 2  ", MOUSETEXT_MIDLINE
+
+;; The rest of <PortWarning1>.
+PortWarning2:
+    .byte 0
+    .byte MOUSETEXT_MIDLINE, "  needs to be set to AppleTalk!!!   ", MOUSETEXT_MIDLINE
+
+;; Why the slots' screen cannot be left: both ports have the network.
+NetworkWarning:
+    .byte 0
+    .byte MOUSETEXT_MIDLINE, "WARNING:  AppleTalk already Selected", MOUSETEXT_MIDLINE
+.else
     .byte MOUSETEXT_MIDLINE, "WARNING: Printer / Modem / AppleTalk", MOUSETEXT_MIDLINE
 
 ;; The rest of <PortWarning1>.
 PortWarning2:
     .byte 0
     .byte MOUSETEXT_MIDLINE, "cannot be active at the same time!!!", MOUSETEXT_MIDLINE
+.endif
 
 ;; The heading of the options for the ADB devices.
 AdvancedFeatures:
@@ -180,7 +187,11 @@ Hertz:
 ;; What comes before the memory that the RAM disk can have.
 LargestSelectable:
     .byte 0
+.if ROM_VERSION = 3
+    .byte MOUSETEXT_MIDLINE, "Largest Selectable:", 4, ' ', 0
+.else
     .byte MOUSETEXT_MIDLINE, "Largest Selectable:", 3, ' ', 0
+.endif
 
 ;; The menu that the machine shows when it starts with the Option key down.
 StartupMenu:
@@ -271,9 +282,13 @@ SystemSpeed:
 Clock:
     PlainText "Clock"
 
-;; "Options".
+;; "Options", or "Keyboard" in ROM 03.
 Options:
+.if ROM_VERSION = 3
+    PlainText "Keyboard"
+.else
     PlainText "Options"
+.endif
 
 ;; "Slots".
 Slots:
@@ -297,9 +312,21 @@ Quit:
 
 ; The rows of the ports' screens.
 
+.if ROM_VERSION = 3
+
+;; "Mouse", the screen's name.
+Mouse:
+    PlainText "Mouse"
+
+;; "Device Connected", after the device.
+DeviceConnected:
+    PlainText "-Device Connected"
+.else
+
 ;; "Device Connected".
 DeviceConnected:
     PlainText "Device Connected"
+.endif
 
 ;; "Line Length".
 LineLength:
@@ -507,9 +534,13 @@ Digit7:
     ; Unused.
     .byte 0
 
-;; "Startup Slot".
+;; "Startup Slot", or "StartUp" in ROM 03.
 StartupSlot:
+.if ROM_VERSION = 3
+    PlainText "StartUp"
+.else
     PlainText "Startup Slot"
+.endif
 
 ; The rows of the options.
 
@@ -533,9 +564,11 @@ RepeatSpeed:
 RepeatDelay:
     PlainText "Repeat Delay"
 
+.if ROM_VERSION != 3
 ;; "Double Click".
 DoubleClick:
     PlainText "Double Click"
+.endif
 
 ;; "Cursor Flash".
 CursorFlash:
@@ -553,9 +586,11 @@ FastSpace:
 DualSpeedKeys:
     PlainText "Dual Speed Keys"
 
+.if ROM_VERSION != 3
 ;; "High Speed Mouse".
 HighSpeedMouse:
     PlainText "High Speed Mouse"
+.endif
 
 ; The rows of the clock's screen.
 
@@ -589,6 +624,13 @@ Second:
 
 ; The rows of the RAM disk's and the sound's screens.
 
+.if ROM_VERSION = 3
+
+;; "Select RAM  Disk  Size".
+SelectRamDisk:
+    PlainText "Select RAM  Disk  Size"
+.else
+
 ;; "Minimum RAM Disk Size".
 MinimumRamDisk:
     PlainText "Minimum RAM Disk Size"
@@ -596,25 +638,46 @@ MinimumRamDisk:
 ;; "Maximum RAM Disk Size".
 MaximumRamDisk:
     PlainText "Maximum RAM Disk Size"
+.endif
 
 ;; The size of the RAM disk.
 RamDiskSize:
     LowText "RAM Disk Size:"
+.if ROM_VERSION = 3
+    .byte 9, ' ' & $7F, ' '
+.else
     .byte 8, ' ' & $7F, ' '
+.endif
 
 ;; The memory in use.
 RamInUse:
     LowText "Total RAM in Use:"
+.if ROM_VERSION = 3
+    .byte 6, ' ' & $7F, ' '
+.else
     .byte 5, ' ' & $7F, ' '
+.endif
 
 ;; The free memory. It goes on with <Blank>.
 RamFree:
     LowText "Total Free RAM:"
+.if ROM_VERSION = 3
+    .byte 8
+
+;; Two blanks, for an empty row. They also end <RamFree>.
+Blank:
+    PlainText "  "
+
+;; "Resize after Reset".
+ResizeAfterReset:
+    PlainText "Resize after Reset"
+.else
     .byte 7
 
 ;; Two blanks, for an empty row. They also end <RamFree>.
 Blank:
     PlainText "  "
+.endif
 
 ;; "Volume".
 Volume:
@@ -626,6 +689,51 @@ Pitch:
 
 ; The values of the ports' settings.
 
+.if ROM_VERSION = 3
+; The rows of the mouse's screen.
+
+;; "Mouse Tracking".
+MouseTracking:
+    PlainText "Mouse Tracking"
+
+;; "Double Click".
+DoubleClick:
+    PlainText "Double Click  "
+
+;; "Delay-to-Start".
+DelayToStart:
+    PlainText "Delay-to-Start"
+
+;; "Acceleration".
+Acceleration:
+    PlainText "Acceleration  "
+
+;; "Maximum Speed".
+MaximumSpeed:
+    PlainText "Maximum Speed "
+
+;; "-Keyboard Mouse-", the heading of the keypad's settings as a mouse.
+KeyboardMouse:
+    PlainText "-Keyboard Mouse-"
+
+; What a port's slot has, before <DeviceConnected>.
+
+;; "Printer-".
+PrinterConnected:
+    PlainText "Printer-"
+
+;; "Modem-".
+ModemConnected:
+    PlainText "Modem-"
+
+;; "AppleTalk-".
+AppleTalkConnected:
+    PlainText "AppleTalk-"
+
+;; "Your Card-".
+YourCardConnected:
+    PlainText "Your Card-"
+.else
 ;; "Printer".
 Printer:
     PlainText "Printer"
@@ -633,7 +741,7 @@ Printer:
 ;; "Modem".
 Modem:
     PlainText "Modem"
-
+.endif
 ;; "Unlimited".
 Unlimited:
     PlainText "Unlimited"
@@ -926,6 +1034,15 @@ Fast:
 YourCard:
     PlainText "Your Card"
 
+.if ROM_VERSION = 3
+;; "Printer".
+Printer:
+    PlainText "Printer"
+
+;; "Modem".
+Modem:
+    PlainText "Modem"
+.else
 ;; "Printer Port".
 PrinterPort2:
     PlainText "Printer Port"
@@ -933,6 +1050,7 @@ PrinterPort2:
 ;; "Modem Port".
 ModemPort2:
     PlainText "Modem Port"
+.endif
 
 ;; "Built-in Text Display".
 BuiltInText:
@@ -950,9 +1068,13 @@ SmartPort:
 DiskPort:
     PlainText "Disk Port"
 
-;; "Built-in AppleTalk".
+;; "Built-in AppleTalk", or "AppleTalk" in ROM 03.
 AppleTalk:
+.if ROM_VERSION = 3
+    PlainText "AppleTalk"
+.else
     PlainText "Built-in AppleTalk"
+.endif
 
 ;; "Scan".
 Scan:

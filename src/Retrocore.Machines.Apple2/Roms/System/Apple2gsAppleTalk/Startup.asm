@@ -5,13 +5,22 @@
 ;; $0800 until the server says that one was the last. A dot on the second line shows each block. When no
 ;; server answers, the machine tries the next slot.
 .proc StartFromNetwork
+.if ROM_VERSION != 3
     stz StartColumn
+.endif
     ldy #.bankbyte(NETWORK_BANK)
     ldx #StartList
     jsr CallNetwork
+.if ROM_VERSION = 3
+    ldx #STACK_END - 1
+    txs
+.endif
 
     ;; Looks for the server.
     LookForServer:
+.if ROM_VERSION = 3
+    stz StartColumn
+.endif
     ldy #.bankbyte(NETWORK_BANK)
     ldx #ServerLookup
     jsr CallNetwork
@@ -111,7 +120,13 @@
     .a8
     .i8
     lda a:RomReadRamWrite
+.if ROM_VERSION = 3
+    ; A bug of Apple's: the slot's page is in the byte before. This one is the jump's bank, 0, so <StartNextSlot> looks
+    ; from page $FF down.
+    lda l:NetworkCallRoutine + 3
+.else
     lda #NETWORK_SLOT_PAGE
+.endif
     sta StartSlot
     jml l:StartNextSlot
 .endproc
@@ -128,18 +143,24 @@ StartLists:
     .res 8, 0
     .byte $14, 0, 0, 0, 0, $15, 0, 0, 0
     .assert * = StartLists + .loword(ServerLookup - StartList), "ServerLookup must stay at its place."
-    ; <ServerLookup>: up to 30 more tries, one each quarter-second, for one server.
+    ; <ServerLookup>, for one server: up to 30 more tries, one each quarter-second, or 32 in ROM 03, one each second.
     .byte 0, CALL_LOOK_UP_NAME
     .word 0
     .dword 0
+.if ROM_VERSION = 3
+    .dword FIRMWARE_BANK + StartServerName
+    .byte 4, 32
+.else
     .dword FIRMWARE_BANK + StartServerName
     .byte 1, 30
+.endif
     .word 0
     .word 100
     .dword NETWORK_BANK + StartServer
     .byte 1, 0
     .assert * = StartLists + .loword(BlockRequest - StartList), "BlockRequest must stay at its place."
-    ; <BlockRequest>: SendATPReq for one response, up to 20 more tries, one each half second.
+    ; <BlockRequest>, SendATPReq for one response: up to 20 more tries, one each half second, or 64 in ROM 03, one each
+    ; second.
     .byte 0, $12
     .word 0
     .dword 0
@@ -151,7 +172,11 @@ StartLists:
     .dword 0
     .byte 1
     .dword NETWORK_BANK + BlockBuffer
+.if ROM_VERSION = 3
+    .byte 0, 4, 64, %00000001, 0
+.else
     .byte 0, 2, 20, %00000001, 0
+.endif
     .res 6, 0
     .assert * = StartLists + .loword(BlockBuffer - StartList), "BlockBuffer must stay at its place."
     ; <BlockBuffer>: 512 bytes at <StartCode>.

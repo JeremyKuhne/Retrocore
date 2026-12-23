@@ -1,6 +1,75 @@
 ; retrocore: style=strict
-;; Finding the drives, and the addresses of their memory ($64AB-$653F).
+;; Finding the drives ($64AB-$64FA).
 
+.if ROM_VERSION = 3
+;; Finds the drives: each has <DRIVE_WITHOUT_UNIT> in <DriveUnits> until <Initialize>, and <DRIVE_SUPER> in <DriveSides>
+;; when it is a SuperDrive. A disk in a drive is read for its kind, and ejected when it does not read.
+;; Out: DrivesWithoutUnit, DriveCount = the count of drives
+.proc DetectDrives
+    lda #STATE_NO_DISK
+    ldx #DRIVES - 1
+
+    ;; Clears what is known of a drive.
+    Clear:
+    sta a:DriveStates,x
+    stz a:DriveUnits,x
+    stz a:DriveSides,x
+    dex
+    bpl Clear
+    stz a:DrivesWithoutUnit
+    stz a:DriveCount
+    lda #$A0
+    sta a:DetectMark
+    sec
+    ror a:EjectPending
+    ldx #DRIVES
+    bra DriveDone
+
+    ;; Looks for a drive.
+    NextDrive:
+    jsr SelectDrive
+    jsr DetectDrive
+    bcs DriveDone
+    lda #DRIVE_CLEAR_SWITCHED
+    jsr SendCommand
+    inc a:DrivesWithoutUnit
+    inc a:DriveCount
+    lda #DRIVE_WITHOUT_UNIT
+    sta a:DriveUnits,x
+    lda #SENSE_SUPER_DRIVE
+    jsr SenseLine
+    bpl TestCommand
+    lda #DRIVE_SUPER
+    ora a:DriveSides,x
+    sta a:DriveSides,x
+
+    ; For an extended `Write` whose <Parameters> has bit 6 the disk was not to be read. It always is: the AND takes the
+    ; bit that is compared, and <Prepare> has taken it before.
+    TestCommand:
+    lda Command
+    and #<(~COMMAND_EXTENDED)
+    cmp #COMMAND_EXTENDED | COMMAND_WRITE
+    bne ReadDisk
+    bit Parameters
+    bvs DriveDone
+
+    ;; Reads the disk.
+    ReadDisk:
+    jsr CheckDriveState::Selected
+    clc
+    jsr IdentifyDisk
+    bcc DriveDone
+    jsr Eject
+
+    ;; The next drive, from the second to the first.
+    DriveDone:
+    dex
+    stx a:Drive
+    bpl NextDrive
+    bit Iwm::MotorOff
+    rts
+.endproc
+.else
 ;; Finds the drives: each has <DRIVE_WITHOUT_UNIT> in <DriveUnits> until <Initialize>. <DriveSides> says two sides for
 ;; both, whatever <StartDrives> found.
 ;; Out: DrivesWithoutUnit = the count of drives
@@ -30,6 +99,7 @@
     bpl NextDrive
     jmp DeselectDrives
 .endproc
+.endif
 
 ;; Looks for a drive on the drive line: its step direction must go where the commands say.
 ;; Out: carry = set without a drive
@@ -59,59 +129,3 @@
     Return:
     rts
 .endproc
-
-;; Status 6: gives the address of the drives' variables, from <ExtendedCall>, in 4 bytes.
-;; Out: X, Y = 4, the count of bytes
-.proc StatusVariables
-    clc
-    xce
-    php
-    rep #%00110000
-    .a16
-    .i16
-    ldy #0
-    lda #.loword(ExtendedCall)
-    sta [BufferPointer],y
-    iny
-    iny
-    lda #.bankbyte(ExtendedCall)
-    sta [BufferPointer],y
-
-    ;; The address is stored: gives the count, without an error.
-    AddressStored:
-    plp
-    .a8
-    .i8
-    iny
-    iny
-    tyx
-    ldy #0
-    stz a:ErrorCode
-    xce
-    clc
-    rts
-.endproc
-
-;; Status 7: gives the address of the nibble lanes in 4 bytes.
-;; Out: X, Y = 4, the count of bytes
-.proc StatusBuffers
-    clc
-    xce
-    php
-    rep #%00110000
-    .a16
-    .i16
-    ldy #0
-    lda #.loword(NibbleLane1)
-    sta [BufferPointer],y
-    iny
-    iny
-    lda #.bankbyte(NibbleLane1)
-    sta [BufferPointer],y
-    bra StatusVariables::AddressStored
-.endproc
-.a8
-.i8
-
-    ; Not used.
-    .res 15

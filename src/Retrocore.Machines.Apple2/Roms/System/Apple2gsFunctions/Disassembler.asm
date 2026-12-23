@@ -55,14 +55,23 @@
 .endproc
 
 ;; The bytes of each 6502 instruction's operand, two bits for each opcode, with the lowest opcode of a byte in bits 0-1.
-;; An opcode the 6502 does not have is 0, but for $34 and $57, which are 1, and $3C, which is 2.
+;; An opcode the 6502 does not have is 0, but for $34 and $57, which are 1, and $3C, which is 2. ROM 03 has 0
+;; for those too.
 OperandLengths6502:
     LengthRow 0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 2, 2, 0  ; $00-$0F
     LengthRow 1, 1, 0, 0, 0, 1, 1, 0, 0, 2, 0, 0, 0, 2, 2, 0  ; $10-$1F
     LengthRow 2, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0, 0, 2, 2, 2, 0  ; $20-$2F
+.if ROM_VERSION = 3
+    LengthRow 1, 1, 0, 0, 0, 1, 1, 0, 0, 2, 0, 0, 0, 2, 2, 0  ; $30-$3F
+.else
     LengthRow 1, 1, 0, 0, 1, 1, 1, 0, 0, 2, 0, 0, 2, 2, 2, 0  ; $30-$3F
+.endif
     LengthRow 0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 2, 2, 2, 0  ; $40-$4F
+.if ROM_VERSION = 3
+    LengthRow 1, 1, 0, 0, 0, 1, 1, 0, 0, 2, 0, 0, 0, 2, 2, 0  ; $50-$5F
+.else
     LengthRow 1, 1, 0, 0, 0, 1, 1, 1, 0, 2, 0, 0, 0, 2, 2, 0  ; $50-$5F
+.endif
     LengthRow 0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 2, 2, 2, 0  ; $60-$6F
     LengthRow 1, 1, 0, 0, 0, 1, 1, 0, 0, 2, 0, 0, 0, 2, 2, 0  ; $70-$7F
     LengthRow 0, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 2, 2, 2, 0  ; $80-$8F
@@ -84,6 +93,29 @@ SYSTEM_ENTRY = $E100A8
 ;; The lines of the window that <ListInstructions> leaves for its heading and the next prompt.
 LIST_MARGIN = 4
 
+.if ROM_VERSION = 3
+;; Waits for another key when Control-S has been pressed.
+;; Keeps: A, X, Y
+.proc PauseList
+    pha
+    jsr TakeKey
+    bpl Done
+    and #%01111111
+    cmp #Ascii::DC3
+    bne Done
+
+    ;; Waits.
+    Wait:
+    jsr TakeKey
+    bpl Wait
+
+    ;; Returns.
+    Done:
+    pla
+    rts
+.endproc
+.endif
+
 ;; Runs the L command (function $8A): prints m, x and L, then disassembles instructions from A1, or from PC, for as many
 ;; lines as the window has, less <LIST_MARGIN>.
 ;;
@@ -98,42 +130,98 @@ LIST_MARGIN = 4
     jsr PrintFlag
     lda SavedIndexWidth
     ldx #'x'
+.if ROM_VERSION = 3
+    jsr PrintFlag
+    lda KeepListWidths
+    ldx #'d'
+.endif
     jsr PrintFlag
     lda SavedLanguageBank
     ldx #'L'
     jsr PrintFlag
     lda #MESSAGE_LANGUAGE_BANK
     jsr PrintMessage
+.if ROM_VERSION = 3
+    jsr EndListLine
+.else
     jsr PrintReturnBlank
+.endif
     sec
     lda WindowBottom
     sbc WindowTop
     sec
     sbc #LIST_MARGIN
+.if ROM_VERSION = 3
+    bpl NextLine
+    bne NextLine
+    jmp EndListLine
+
+    ;; Control-S stops it for a while.
+    NextLine:
+    jsr PauseList
+.else
     bmi PrintReturnBlank
     beq PrintReturnBlank
+.endif
 
     ;; Disassembles an instruction, with the lines left on the stack.
     NextInstruction:
     pha
     ldy #0
     jsr ReadAtPc
+.if ROM_VERSION = 3
+
+    ; With d at 0, a sep and a rep set m and x for what follows.
+    pha
+    lda KeepListWidths
+    bne CheckCalls
+    pla
+    cmp #REP_OPCODE
+    beq ClearWidths
+    cmp #SEP_OPCODE
+    bne CheckLongCall
+    jsr ReadNextAtPc
+    asl a
+    asl a
+    asl a
+    bpl CheckAccumulator
+    lda #1
+    sta SavedIndexWidth
+
+    ;; The carry has m's bit.
+    CheckAccumulator:
+    bcc ToPlain
+    lda #1
+    sta SavedAccumulatorWidth
+    bra ToPlain
+
+    ;; Looks for the calls.
+    CheckCalls:
+    pla
+
+    ;; Looks for a jsl.
+    CheckLongCall:
+.endif
     cmp #JSL_OPCODE
     beq CheckSystem
     cmp #JSR_OPCODE
-    bne Plain
+    bne NoCall
     jsr ReadNextAtPc
     ora TypedBank
-    bne Plain
+    bne NoCall
     .assert <PRODOS_ENTRY = 0, "The low byte is only tested for 0."
     jsr ReadNextAtPc
     cmp #>PRODOS_ENTRY
-    bne Plain
+    bne NoCall
 
     ; ProDOS 8: a byte, then a word.
     lda 1,s
     cmp #3
+.if ROM_VERSION = 3
+    bcc ToStop
+.else
     bcc Stop
+.endif
     jsr PrintInstruction
     jsr AdvancePc
     pla
@@ -147,7 +235,31 @@ LIST_MARGIN = 4
     jsr PrintDataAtPc::Bytes
     pla
     dec a
+.if ROM_VERSION = 3
     bra CountLine
+
+    ;; A rep: clears m and x.
+    ClearWidths:
+    jsr ReadNextAtPc
+    asl a
+    asl a
+    asl a
+    bpl ClearAccumulator
+    lda #0
+    sta SavedIndexWidth
+
+    ;; The carry has m's bit.
+    ClearAccumulator:
+    bcc Plain
+    lda #0
+    sta SavedAccumulatorWidth
+
+    ;; Goes on as for any other instruction.
+    ToPlain:
+    bra Plain
+.else
+    bra CountLine
+.endif
 
     ;; A jsl: to GS/OS or ProDOS 16?
     CheckSystem:
@@ -164,6 +276,11 @@ LIST_MARGIN = 4
     ; A word, then a long.
     lda 1,s
     cmp #3
+.if ROM_VERSION = 3
+
+    ;; Too few lines left.
+    ToStop:
+.endif
     bcc Stop
     jsr PrintInstruction
     jsr AdvancePc
@@ -181,12 +298,31 @@ LIST_MARGIN = 4
     jsr AdvancePc
     pla
 
+.if ROM_VERSION = 3
+    ;; Where all but a jsl goes that is not a call to ProDOS 8.
+    NoCall = ToPlain
+.else
+    ;; Where all but a jsl goes that is not a call to ProDOS 8.
+    NoCall = Plain
+.endif
+
     ;; Counts a line.
     CountLine:
     dec a
+.if ROM_VERSION = 3
+    beq EndListLine
+    bmi EndListLine
+    jmp NextLine
+.endproc
+
+;; Ends a line of the list: <PauseList>, then <PrintReturnBlank>.
+.proc EndListLine
+    jsr PauseList
+.else
     beq PrintReturnBlank
     bpl NextInstruction
     ; Falls into PrintReturnBlank.
+.endif
 .endproc
 
 ;; Prints a carriage return and a blank.
@@ -200,7 +336,11 @@ LIST_MARGIN = 4
 ;; Drops <ListInstructions>'s count, and ends the list.
 Stop:
     pla
+.if ROM_VERSION = 3
+    bra EndListLine
+.else
     bra PrintReturnBlank
+.endif
 
 ;; Prints a line with the byte at PC, for a call's number, and goes past it.
 ;; Entry:

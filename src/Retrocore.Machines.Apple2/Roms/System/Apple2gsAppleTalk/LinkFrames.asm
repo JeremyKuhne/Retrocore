@@ -440,6 +440,41 @@
 .endproc
 .a16
 
+.if ROM_VERSION = 3
+;; Sends a packet of the link's own as an answer: without the pulse and the wait of <StartFrame>.
+;; In: A = the kind, X = the node
+.proc SendAnswerPacket
+    .a8
+    pha
+    lda #SCC_RECEIVE
+    sta (PortCommand)
+    lda #SCC_RECEIVE_OFF
+    sta (PortCommand)
+    lda #SCC_TRANSMIT
+    tay
+    sta (PortCommand)
+    lda #SCC_LINK_DRIVER
+    sta (PortCommand)
+    tya
+    sta (PortCommand)
+    lda #SCC_LINK_SEND
+    sta (PortCommand)
+    lda #SCC_START_SEND_CHECK
+    sta (PortCommand)
+    txa
+    sta (PortData)
+    lda #SCC_CLEAR_UNDERRUN
+    sta (PortCommand)
+    lda PacketFrom
+    tax
+    jsr SendByte
+    pla
+    tax
+    jmp SendDataPacket::EndFrame
+.endproc
+.a16
+
+.endif
 ;; Turns the port's driver on, and starts a frame with its flags and the first byte.
 ;; In: X = the node, the first byte
 .proc StartFrame
@@ -582,6 +617,9 @@
     sta ByteToSend
     ldy #0
     plx
+.if ROM_VERSION = 3
+    beq EndBuffer
+.endif
 
     ;; Sends a byte and loads the next.
     NextByte:
@@ -595,6 +633,11 @@
     iny
     dex
     bne NextByte
+.if ROM_VERSION = 3
+
+    ;; All of the buffer is sent.
+    EndBuffer:
+.endif
     rep #%00100001
     .a16
     ldy BufferOffset

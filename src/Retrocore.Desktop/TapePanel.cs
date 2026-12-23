@@ -8,18 +8,22 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Retrocore.Hosting;
+using Retrocore.Media;
 using Retrocore.Media.Volumes;
 
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  A tape's files along its length, in the preview's place, each as wide as it takes to play, with their times below.
+///  A tape's files along its length, in the preview's place, each as wide as it takes to play, with their times below, and
+///  between them the sound of one that is a recording.
 /// </summary>
 internal sealed class TapePanel : DockPanel
 {
     private const double StripHeight = 56;
+    private const double SignalHeight = 96;
 
     private readonly Grid _strip = new() { Height = StripHeight, Margin = new Thickness(12, 4) };
+    private readonly SignalView _signal = new() { Height = SignalHeight, Margin = new Thickness(12, 4) };
     private readonly TextBox _times;
     private readonly List<(string Path, Border Part)> _parts = [];
 
@@ -48,8 +52,11 @@ internal sealed class TapePanel : DockPanel
             ("TextControlBackgroundPointerOver", Palette.Editor),
             ("TextControlBackgroundFocused", Palette.Editor));
 
+        _signal.Themed(SignalView.SoundProperty, Palette.Focus);
+        AutomationProperties.SetName(_signal, "The recording's sound");
         SetDock(_strip, Dock.Top);
-        Children.AddRange([_strip, _times]);
+        SetDock(_signal, Dock.Top);
+        Children.AddRange([_strip, _signal, _times]);
     }
 
     /// <summary>
@@ -68,6 +75,11 @@ internal sealed class TapePanel : DockPanel
     internal IEnumerable<string> Marked => _parts.Where(part => part.Part.BorderThickness.Left > 1).Select(part => part.Path);
 
     /// <summary>
+    ///  Gets the sound shown, or null for none, for the tour.
+    /// </summary>
+    internal WaveSignal? Signal => _signal.IsVisible ? _signal.Signal : null;
+
+    /// <summary>
     ///  Gives the times the keyboard.
     /// </summary>
     internal void FocusTimes() => _times.Focus();
@@ -75,13 +87,26 @@ internal sealed class TapePanel : DockPanel
     /// <summary>
     ///  Shows a tape.
     /// </summary>
-    /// <param name="tape">The tape.</param>
+    /// <param name="tape">The tape, or null for a recording that no files read from.</param>
     /// <param name="selected">The paths of the files to mark.</param>
-    internal void Show(ITapeVolume tape, IReadOnlyCollection<string> selected)
+    /// <param name="signal">The recording's sound, or null for no recording, or one that is still being read.</param>
+    internal void Show(ITapeVolume? tape, IReadOnlyCollection<string> selected, WaveSignal? signal)
     {
+        _signal.Show(signal);
+        _signal.IsVisible = signal is not null;
+        _strip.IsVisible = tape is not null;
         _parts.Clear();
         _strip.Children.Clear();
         _strip.ColumnDefinitions.Clear();
+        if (tape is null)
+        {
+            _times.Text = signal is null
+                ? "Reading the sound."
+                : $"{TimeSpan.FromSeconds(signal.Seconds):h\\:mm\\:ss} of sound, from which no files read.";
+
+            return;
+        }
+
         IReadOnlyList<TapePart> parts = tape.Parts;
         IReadOnlyList<string> lines = TapeListing.Lines(tape);
         for (int index = 0; index < parts.Count; index++)

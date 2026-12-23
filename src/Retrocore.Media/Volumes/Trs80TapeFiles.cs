@@ -9,7 +9,7 @@ namespace Retrocore.Media.Volumes;
 /// <summary>
 ///  A TRS-80 tape, whose files can be changed: Level II BASIC's and <c>SYSTEM</c>'s programs, or Level I's.
 /// </summary>
-internal sealed class Trs80TapeFiles : TapeFiles
+internal class Trs80TapeFiles : TapeFiles
 {
     private const int LeaderLength = 255;
     private const int FastLeaderLength = 256;
@@ -19,6 +19,16 @@ internal sealed class Trs80TapeFiles : TapeFiles
 
     private readonly bool _isFast;
     private readonly bool _isLevel1;
+
+    /// <summary>
+    ///  Creates the volume.
+    /// </summary>
+    /// <param name="tape">The image.</param>
+    /// <param name="recordings">The files on it, in order, at least one.</param>
+    protected Trs80TapeFiles(byte[] tape, IReadOnlyList<TapeRecording> recordings)
+        : this(tape, recordings, recordings.All(recording => recording.File.Name is "LEVEL1" or "DATA" && recording.NameAt is null))
+    {
+    }
 
     private Trs80TapeFiles(byte[] tape, IReadOnlyList<TapeRecording> recordings, bool isLevel1)
         : base(isLevel1 ? "TRS-80 Level I tape" : "TRS-80 tape", tape, recordings)
@@ -35,9 +45,7 @@ internal sealed class Trs80TapeFiles : TapeFiles
     internal static Trs80TapeFiles? Open(byte[] tape)
     {
         IReadOnlyList<TapeRecording> recordings = Trs80TapeReader.Read(tape);
-        return recordings.Count == 0
-            ? null
-            : new(tape, recordings, recordings.All(recording => recording.File.Name is "LEVEL1" or "DATA" && recording.NameAt is null));
+        return recordings.Count == 0 ? null : new(tape, recordings);
     }
 
     /// <inheritdoc/>

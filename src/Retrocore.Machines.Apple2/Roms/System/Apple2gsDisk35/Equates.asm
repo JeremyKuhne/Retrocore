@@ -79,11 +79,16 @@ IWM_MODE_35 = $0F
 
 ; What the SmartPort code after this source has.
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsSmartPort:SmartPortService>
+SmartPortService = $5603
+.else
 ;; Inherit: <Apple2gsSmartPort:SmartPortService>
 SmartPortService = $6543
 
 ;; Inherit: <Apple2gsSmartPort:SetIwmMode>
 SetIwmMode = $6546
+.endif
 
 ;; Inherit: <Apple2gsSmartPort:SmartPortValid>
 SmartPortValid = $E10FB6
@@ -102,17 +107,31 @@ Command = $45
 ;; The bit of <Command> for an extended call.
 COMMAND_EXTENDED = %01000000
 
-;; The bit of <CommandCounts> for a command that takes bytes from the buffer or the list.
+;; The bit of <CommandCounts> for a command that takes bytes from the buffer or the list, but for ROM 03's
+;; 10 and 12.
 COMMAND_SENDS = %10000000
 
+.if ROM_VERSION = 3
+;; The count of commands.
+COMMAND_COUNT = 13
+.else
 ;; The count of commands.
 COMMAND_COUNT = 10
+.endif
 
 ;; The command `ReadBlock`.
 COMMAND_READ_BLOCK = 1
 
 ;; The command `WriteBlock`.
 COMMAND_WRITE_BLOCK = 2
+
+.if ROM_VERSION = 3
+;; The command `Init`.
+COMMAND_INIT = 5
+
+;; The command `Write`, whose blocks have tags.
+COMMAND_WRITE = 9
+.endif
 
 ;; The command's count of parameters.
 ParameterCount = $46
@@ -135,8 +154,13 @@ STATUS_CODES = 8
 ;; The count of control codes.
 CONTROL_CODES = 11
 
+.if ROM_VERSION = 3
+;; The unit.
+Unit = $4E
+.else
 ;; The unit.
 Unit = $5A
+.endif
 
 ; The errors.
 
@@ -155,6 +179,15 @@ ERROR_BAD_CONTROL = $21
 ;; The control list is wrong.
 ;; Also: BADCTLPARM (IIGSFR87)
 ERROR_BAD_CONTROL_PARAMETER = $22
+
+.if ROM_VERSION = 3
+;; No drive has the unit.
+;; Also: BADUNIT (IIGSFR87)
+ERROR_BAD_UNIT = $11
+
+;; A byte came too late as a track was written. Only <ErrorInformation> has it.
+ERROR_WRITE_UNDERRUN = $34
+.endif
 
 ;; The disk could not be read, written or ejected.
 ;; Also: IOERROR (IIGSFR87)
@@ -194,9 +227,14 @@ INIT_LAST = $40
 
 ; The status byte and the device information block.
 
+.if ROM_VERSION = 3
+;; The status byte before the bits for the disk: a block device that can be written, read and formatted.
+STATUS_ALWAYS = %11101000
+.else
 ;; The status byte before <StatusBits>: a block device that can be written, read and formatted, with a disk that cannot
 ;; be written.
 STATUS_ALWAYS = %11111100
+.endif
 
 ;; The status byte's bit for a disk in the drive.
 STATUS_ONLINE = %00010000
@@ -262,6 +300,11 @@ SENSE_MOTOR_OFF = $08
 ;; The head is not on track 0.
 SENSE_NOT_AT_TRACK_0 = $0A
 
+.if ROM_VERSION = 3
+;; The drive is a SuperDrive.
+SENSE_SUPER_DRIVE = $05
+.endif
+
 ;; The disk does not turn at its speed yet.
 SENSE_NOT_READY = $0B
 
@@ -271,8 +314,10 @@ SENSE_SWITCHED = $0C
 ;; The count of <DiskLines>.
 DISK_LINES = 3
 
+.if ROM_VERSION != 3
 ;; The bit of <SenseLines> for <SENSE_SWITCHED>.
 SWITCHED_BIT = %00100000
+.endif
 
 ; The disk.
 
@@ -288,6 +333,13 @@ TRACKS_PER_ZONE = 16
 ;; The sectors of the outer tracks.
 MOST_SECTORS = 12
 
+;; The largest interleave that <SetInterleave> takes.
+.if ROM_VERSION = 3
+MOST_INTERLEAVE = 8
+.else
+MOST_INTERLEAVE = MOST_SECTORS
+.endif
+
 ;; The bit for a disk with two sides.
 TWO_SIDES = %10000000
 
@@ -296,6 +348,107 @@ BLOCK_SIZE = 512
 
 ;; The tag bytes before a block.
 TAG_SIZE = 12
+
+.if ROM_VERSION = 3
+;; The bytes of a block with its tags.
+TAGGED_BLOCK_SIZE = TAG_SIZE + BLOCK_SIZE
+
+; The kinds of disk, and the options for a format.
+
+;; The count of kinds in <KindBlocks>.
+DISK_KINDS = 7
+
+;; The kind of a disk with one side: 800 blocks.
+KIND_ONE_SIDE = 2
+
+;; The kind of a disk with two sides: 1,600 blocks.
+KIND_TWO_SIDES = 4
+
+;; The option for a disk with two sides and an interleave of 2.
+OPTION_INTERLEAVE_2 = 12
+
+;; The bits of <FormatKinds> for an option's flags.
+KIND_FLAGS = %00001111
+
+;; The flag of an option for a format of Apple's own.
+KIND_APPLE = %0100
+
+;; The flag of an option whose size is in kilobytes.
+KIND_KILOBYTES = %0001
+
+;; The flag of an option whose size is in megabytes.
+KIND_MEGABYTES = %0010
+
+;; The bytes before the options in the list of <GetFormatOptions>.
+OPTIONS_HEADER_SIZE = 8
+
+;; The bytes of an option.
+OPTION_SIZE = 16
+
+;; The bytes that <GetFormatOptions> gives: three options.
+OPTIONS_SIZE = OPTIONS_HEADER_SIZE + 3 * OPTION_SIZE
+
+; The list of <ReadRaw>: its first byte is its own size.
+
+;; The least size of the list.
+RAW_LIST_LEAST = 8
+
+;; The largest size of the list: with a mark of 8 bytes.
+RAW_LIST_MOST = 18
+
+;; The place in the list of the track, times 2, and the side.
+RAW_LIST_TRACK = 2
+
+;; The place in the list of the sector, with 1 added; 0 reads nibbles after a mark.
+RAW_LIST_SECTOR = 4
+
+;; The place in the list of the flags: bit 7 is for whole tracks.
+RAW_LIST_FLAGS = 5
+
+;; The place in the list of the count of nibbles, 2 bytes, or of tracks' sides, 1 byte.
+RAW_LIST_COUNT = 6
+
+;; The place in the list of the mark's length less 1, or 0 for no mark.
+RAW_LIST_MARK_LAST = 8
+
+;; The place in the list of the mark, first byte first.
+RAW_LIST_MARK = 10
+
+;; What <ReadRawSector> puts before the nibbles that it counts out: the mark, and two nibbles.
+RAW_SECTOR_START = 5
+
+;; The bits of <DiskErrors> when <ReadNibbles> does not find its mark.
+DISK_ERROR_NO_RAW_MARK = %00100001
+
+; The memory that a block can be read right into.
+
+;; The register that says which pages of the fast memory are not copied to the slow memory.
+;; Also: SHADOW (IIGSFR87)
+ShadowRegister = $C035
+
+;; The bit of <ShadowRegister> that stops the copies of the first Hi-Res pages.
+SHADOW_NO_HI_RES_1 = %00000010
+
+;; The bit of <ShadowRegister> that stops the copies of the second Hi-Res pages.
+SHADOW_NO_HI_RES_2 = %00000100
+
+;; The bit of <ShadowRegister> that stops the copies of the Super Hi-Res pages.
+SHADOW_NO_SUPER_HI_RES = %00001000
+
+;; The bit of <ShadowRegister> that stops the copies of the auxiliary bank's Hi-Res pages.
+SHADOW_NO_AUX_HI_RES = %00010000
+
+;; The four bits.
+SHADOW_NO_GRAPHICS = SHADOW_NO_HI_RES_1 | SHADOW_NO_HI_RES_2 | SHADOW_NO_SUPER_HI_RES | SHADOW_NO_AUX_HI_RES
+
+; The IWM's status.
+
+;; The bit of the IWM's status that is set while its motor line is on.
+IWM_STATUS_MOTOR = %00100000
+
+;; The bits of the IWM's status that give its mode back.
+IWM_STATUS_MODE = %00011111
+.endif
 
 ;; The first of the 175 groups of three bytes in the nibble lanes: they go down to 1, which has two.
 LAST_GROUP = 175
@@ -359,6 +512,97 @@ TRACK_TRIES = 10
 
 ; Page zero while a routine runs.
 
+.if ROM_VERSION = 3
+;; The sector in each place of the track, $FF for none, in bank $E1. `ReadTracks` keeps in it what sectors are to come.
+InterleaveMap = $0F00
+
+;; The exclusive OR of an address field's values.
+HeaderChecksum = $4F
+
+;; The checksum that goes with a group's first byte.
+Checksum0 = $50
+
+;; The checksum that goes with a group's third byte.
+Checksum1 = $51
+
+;; The checksum that goes with a group's second byte.
+Checksum2 = $52
+
+;; The high bits of the three checksums.
+ChecksumHighBits = $53
+
+;; A group's first byte, to write.
+Nibble0 = $55
+
+;; A group's second byte, to write.
+Nibble1 = $56
+
+;; A group's third byte, to write.
+Nibble2 = $57
+
+;; The six bits of a group's first nibble; or the checksums' high bits, with the byte after it.
+GroupHighBits = $58
+
+;; The nibbles left in the search for an address field, divided by 256.
+SearchPages = $5A
+
+;; The side in the address field.
+FoundSide = $5A
+
+;; The place of the sector being written.
+Place = $5A
+
+;; The count of the bytes for <Marks>.
+ListCount = $5A
+
+;; The turns left of a millisecond.
+DelayCount = $5A
+
+;; The sectors of the track being looked at.
+SectorsHere = $5A
+
+;; The milliseconds left.
+Milliseconds = $5B
+
+;; Counts the passes of 200 groups of sync bytes: there is one.
+SyncPasses = $5B
+
+;; The sectors left to check.
+SectorsLeft = $5B
+
+;; The tries left for a track.
+TriesLeft = $5C
+
+;; The low bits of a block's number, on their way to its count of 64s.
+BlockBits = $5A
+
+;; The page of the buffer for the first sector of a track that <ReadTracks> reads.
+TrackPage = $54
+
+;; The buffer's page while <ReadTracks> changes it.
+SavedBufferPage = $5D
+
+;; Bit 7 would have <StatusDevice> keep the disk port. <StatusCommand> clears it, and nothing here sets it.
+PortKept = $5F
+
+;; The place in the list where <PutOption> puts the next option, with its bank.
+OptionPointer = $4F
+
+;; The list of <ReadRaw>, with its bank.
+RawList = $4A
+
+;; The place after the mark in the list of <ReadNibbles>.
+RawMarkEnd = $4F
+
+;; Bit 7 is set when the list of <ReadNibbles> has a mark.
+RawHasMark = $50
+
+;; The count of nibbles to read, 2 bytes.
+RawCount = $51
+
+;; The count of marks that were not the one <ReadRawSector> wants.
+SectorsPassed = $5B
+.else
 ;; The sector in each place of the track, $FF for none. It comes right after the parameters.
 InterleaveMap = $4E
 
@@ -421,6 +665,7 @@ SectorsLeft = $69
 
 ;; The tries left for a track.
 TriesLeft = $6A
+.endif
 
 ; The drives' memory in bank $E1, for two drives where it has two bytes.
 
@@ -433,6 +678,53 @@ NibbleLane2 = $E10D00
 ;; The third byte of each group from 2.
 NibbleLane3 = $E10E00
 
+.if ROM_VERSION = 3
+;; An empty sector for a format, first byte first, in three runs: a count and as many bytes, a count and one byte that
+;; stands for all of them, and a count and as many bytes.
+SectorImage = NibbleLane1
+
+;; The count of the first run of <SectorImage>, 2 bytes.
+ImageFirstCount = SectorImage
+
+;; The first run of <SectorImage>: the sync bytes, the address field, and the start of the data field.
+ImageFirstRun = ImageFirstCount + 2
+
+;; The sector's number in the data field of <SectorImage>.
+ImageDataSector = $E10C58
+
+;; The checksum in the address field of <SectorImage>.
+ImageChecksum = $E10C4B
+
+;; The format in the address field of <SectorImage>.
+ImageFormat = $E10C4A
+
+;; The side in the address field of <SectorImage>.
+ImageSide = $E10C49
+
+;; The sector's number in the address field of <SectorImage>.
+ImageSector = $E10C48
+
+;; The track in the address field of <SectorImage>.
+ImageTrack = $E10C47
+
+;; The sync bytes of <SectorImage>.
+ImageSync = ImageFirstRun
+
+;; The bytes from <Marks> in <SectorImage>, first byte first.
+ImageMarks = ImageSync + SECTOR_SYNC_BYTES
+
+;; The count of the byte that <SectorImage> has once for many, 2 bytes. It comes right after the first run.
+ImageRepeatCount = ImageFirstRun + IMAGE_FIRST_RUN_SIZE
+
+;; That byte: <ENCODED_ZERO>.
+ImageRepeatByte = ImageRepeatCount + 2
+
+;; The count of the last run of <SectorImage>, 2 bytes.
+ImageLastCount = ImageRepeatByte + 1
+
+;; The last run of <SectorImage>: the data field's end.
+ImageLastRun = ImageLastCount + 2
+.else
 ;; An empty sector for a format, last byte first.
 SectorImage = NibbleLane1
 
@@ -456,6 +748,7 @@ ImageTrack = $E10ED3
 
 ;; The sync bytes of <SectorImage>.
 ImageSync = $E10ED8
+.endif
 
 ;; <COMMAND_EXTENDED> for an extended call, or 0.
 ExtendedCall = $E10F1E
@@ -466,6 +759,76 @@ DriveUnits = $E10F20
 ;; <DriveUnits> for a drive that waits for <Initialize>.
 DRIVE_WITHOUT_UNIT = $40
 
+.if ROM_VERSION = 3
+;; The track of each drive's head, with bit 7 set when it is not known.
+HeadTracks = $E10F3A
+
+;; Bit 7 is set when a drive's disk has two sides. <DISK_STARTED> and <DRIVE_SUPER> are here too.
+DriveSides = $E10F24
+
+;; The bit of <DriveSides> for a disk whose motor was on before.
+DISK_STARTED = %00010000
+
+;; The bit of <DriveSides> for a SuperDrive. Only <DetectDrives> uses it.
+DRIVE_SUPER = %00100000
+
+;; Half the milliseconds that a disk's motor gets to start the first time, for <WaitTwice>.
+FIRST_SPIN_UP_TIME = 250
+
+;; The same after that.
+SPIN_UP_TIME = 50
+
+;; The last call's error, or 0. Nothing here reads it.
+LastError = $E10F10
+
+;; The status byte that <StatusDevice> gave last. Nothing here reads it.
+LastStatus = $E10F11
+
+;; The last call: the 12 bytes from <BufferPointer>, but with the unit in the place of the sixth. Nothing here reads it.
+LastParameters = $E10F12
+
+;; The bytes of <LastParameters>.
+CALL_SIZE = 12
+
+;; The count of drives that <DetectDrives> found. Nothing here reads it.
+DriveCount = $E10F1F
+
+;; What <DetectDrives> sets to $A0. Nothing in the ROM reads it.
+DetectMark = $E10F4D
+
+;; What each drive's disk is: <STATE_KIND> and three bits.
+DriveStates = $E10F3E
+
+;; The bits of <DriveStates> for the kind of the disk: its place in <KindBlocks>, or 0 when it is not known.
+STATE_KIND = %00011111
+
+;; The bit of <DriveStates> for a disk that cannot be written.
+STATE_WRITE_PROTECTED = %00100000
+
+;; The bit of <DriveStates> for a drive without a disk.
+STATE_NO_DISK = %01000000
+
+;; The bit of <DriveStates> for a disk that was switched.
+STATE_SWITCHED = %10000000
+
+;; The state before <CheckDriveState> brought it up to date.
+PreviousState = $E10F4C
+
+;; Bit 7 is the address field's for a disk with two sides.
+SidesRead = $E10F2F
+
+;; Bit 7 is set when a read goes right into the buffer.
+DirectRead = $E10F42
+
+;; Each drive's option from <SetFormatOptions>, or 0.
+ChosenFormats = $E10F52
+
+;; The tries left for a side of a track in <ReadTracks>.
+SectorTries = $E10F36
+
+;; The count of sides that <ReadTracks> has left to read.
+TracksLeft = $E10F4E
+.else
 ;; The track of each drive's head, with bit 7 set when it is not known.
 HeadTracks = $E10F22
 
@@ -480,6 +843,7 @@ FIRST_SPIN_UP_TIME = 250
 
 ;; <SpinUpTimes> after that.
 SPIN_UP_TIME = 25
+.endif
 
 ;; The drive, 0 or 1.
 Drive = $E10F28
@@ -638,5 +1002,13 @@ FIRST_SYNC_GROUPS = 200
 ;; The sync bytes of <SectorImage>.
 SECTOR_SYNC_BYTES = 13 * SYNC_BYTES
 
+.if ROM_VERSION = 3
+;; The bytes of the first run of <SectorImage>.
+IMAGE_FIRST_RUN_SIZE = SECTOR_SYNC_BYTES + MARKS_SIZE
+
+;; The nibbles of 0 in an empty sector: 524 bytes and their checksums.
+EMPTY_NIBBLES = 703
+.else
 ;; The bytes that are written of <SectorImage>: all but the one at its start.
 SECTOR_IMAGE_SIZE = ImageSync + SECTOR_SYNC_BYTES - 1 - SectorImage
+.endif

@@ -207,6 +207,12 @@ SCREEN_LINES = 24
     plx
     rts
 .endproc
+.if ROM_VERSION = 3
+
+;; The letters for the arrow keys in <ArrowKeys>, in its order: J, K, M and I.
+ArrowLetters:
+    .byte "JKMI"
+.endif
 
 ;; Gets the character under the cursor, with bit 7 set (function $0D).
 ;; Out: A = the character
@@ -284,7 +290,8 @@ SCREEN_LINES = 24
     rts
 .endproc
 
-;; What <ResetTextState> puts in <ShadowRegister>: only the bit that stops the copy of Super Hi-Res.
+;; What <ResetTextState> puts in <ShadowRegister>: the bit that stops the copy of Super Hi-Res. ROM 01 clears the
+;; others.
 RESET_SHADOW = %00001000
 
 ;; Resets the text screen's state (function 9): the 80-column firmware off, annunciators 0 and 1 off and 2 and 3 on,
@@ -296,7 +303,13 @@ RESET_SHADOW = %00001000
     lda Annunciator1Off
     lda Annunciator2On
     lda Annunciator3On
+.if ROM_VERSION = 3
+    jsr ShadowTextPage2
+    lda #RESET_SHADOW
+    tsb ShadowRegister
+.else
     lda #RESET_SHADOW
     sta ShadowRegister
+.endif
     rts
 .endproc

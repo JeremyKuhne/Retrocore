@@ -1,9 +1,16 @@
 ; retrocore: style=strict
 ;; Running programs, $A6A8-$A830: the R, G, X and U commands.
 
-;; Runs the Monitor's R command (function $88): goes on with the program that a BRK stopped, at the address before
-;; the command or at PC, with the saved registers but for S: the program keeps the stack it had.
+;; Runs the Monitor's R command (function $88): goes on with the program that a BRK stopped, at the address before the
+;; command or at PC, with the saved registers. In ROM 01 S is not one of them: the program keeps the stack it had. In
+;; ROM 03 the widths of the registers are those of P: what `m` and `x` were set to does not count.
 .proc Resume
+.if ROM_VERSION = 3
+    phx
+    jsr ShowProgramScreen
+    plx
+    jsr PrepareRun
+.else
     jsr PrepareRun
     .a16
     .i16
@@ -21,6 +28,7 @@
     ;; The program's stack.
     StoreStack:
     sta a:BreakStack
+.endif
     bra Go::StartProgram
     .a8
     .i8
@@ -109,6 +117,9 @@
 
     ;; Takes the stack pointer.
     StackReady:
+.if ROM_VERSION = 3
+    jsr KeepWidthFlags
+.endif
     tsc
 
     ;; Starts the program for <Resume>.
@@ -119,9 +130,13 @@
     bvc SetProgramStack
     sta AuxZeroPageOn
 
-    ;; Puts the saved registers where <RestoreProgram> takes them.
+    ;; Sets the stack pointer. ROM 01 then puts the saved registers where <RestoreProgram> takes them.
     SetProgramStack:
     tcs
+.if ROM_VERSION = 3
+    lda a:FirmwareStack
+    sta EmulationStack
+.else
     ldx #SAVED_COPIED - 1
 
     ;; A, X, Y, S, D, P and B.
@@ -172,6 +187,7 @@
     ora 1,s
     plx
     tax
+.endif
 
     ; What the rti at the end pulls: the program bank in native mode, the address and the flags.
     ldy a:SavedEmulation
@@ -185,6 +201,21 @@
     .a16
     lda a:SavedProgramCounter
     pha
+.if ROM_VERSION = 3
+    sep #%00110000
+    .a8
+    .i8
+    lda SavedEmulation
+    bne LeaveInEmulation
+    jmp RunWholeCall::Leave
+
+    ;; An rti in emulation mode, in bank 0.
+    LeaveInEmulation:
+    lda SavedProcessor
+    pha
+    jsr LoadProgramState
+    jml InterruptReturn
+.else
     phx
     tsc
     sta a:BreakStack
@@ -197,6 +228,7 @@
     sta a:BreakSlot
     inc a:InterruptDepth
     jmp RestoreProgram
+.endif
 .endproc
 
 ;; Where a program that <Go> or <Execute> called returns: native mode, page zero in main memory, and the speed, shadow
@@ -218,6 +250,9 @@
     sep #%00110000
     .a8
     .i8
+.if ROM_VERSION = 3
+    jsr ShadowTextPage2
+.endif
     pea 0
     pld
     pla
@@ -254,6 +289,93 @@
     rts
     .a8
 .endproc
+.if ROM_VERSION = 3
+
+;; Runs the Monitor's Control-T command (function $AA): shows the text screen, or the program's when that is not on.
+.proc ToggleScreen
+    lda ShownScreen
+    eor #%10000000
+    sta ShownScreen
+    bmi ShowProgramScreen
+    ; Falls into ShowTextScreen.
+.endproc
+
+;; Shows text page one, all of the screen, for the Monitor's text command (function $A9).
+.proc ShowTextScreen
+    stz WindowTop
+    lda #VIDEO_SUPER_HI_RES
+    trb VideoMode
+    lda TextOn
+    lda MixedOff
+    lda Page2Off
+    rts
+.endproc
+
+;; Shows the screen that <ProgramScreen> has. It leaves 8-bit registers.
+;; Entry:
+;;   Done = only returns
+.proc ShowProgramScreen
+    phb
+    jsr SetFirmwareDataBank
+    sep #%00110000
+    lda a:ProgramScreen
+    pha
+    .assert SCREEN_STATE_SUPER_HI_RES = VIDEO_SUPER_HI_RES, "The bit goes to the register as it is."
+    and #SCREEN_STATE_SUPER_HI_RES
+    ora VideoMode
+    sta VideoMode
+    pla
+    asl a
+    bpl Graphics
+    sta TextOn
+    bra SetMixed
+
+    ;; No text.
+    Graphics:
+    sta TextOff
+
+    ;; Four lines of text or none.
+    SetMixed:
+    asl a
+    bpl FullScreen
+    sta MixedOn
+    bra SetHiRes
+
+    ;; None.
+    FullScreen:
+    sta MixedOff
+
+    ;; Hi-res or lo-res.
+    SetHiRes:
+    asl a
+    bpl LowRes
+    sta HiResOn
+    bra SetPage
+
+    ;; Lo-res.
+    LowRes:
+    sta HiResOff
+
+    ;; Page two or one.
+    SetPage:
+    asl a
+    bpl Page1
+    sta Page2On
+    bra Restore
+
+    ;; Page one.
+    Page1:
+    sta Page2Off
+
+    ;; Puts the data bank back.
+    Restore:
+    plb
+
+    ;; Only returns.
+    Done:
+    rts
+.endproc
+.endif
 
 ;; The first error a Toolbox function itself reports: the dispatcher's, below, leave the parameters on the stack.
 FIRST_TOOL_ERROR = $0010
@@ -322,7 +444,11 @@ FIRST_TOOL_ERROR = $0010
 
     ;; Prints a byte and a blank.
     NextByte:
+.if ROM_VERSION = 3
+    beq ShowProgramScreen::Done
+.else
     beq PrepareRun::Done
+.endif
     dey
     pla
     phy

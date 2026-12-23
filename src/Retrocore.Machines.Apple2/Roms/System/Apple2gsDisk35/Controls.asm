@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Control, Init and `Write` with tags ($5C28-$5DAE).
+;; Control, Init and `Write` with tags ($5C28-$5DAE); ROM 03 has `Read` with tags here too.
 
 ;; SmartPort's Control: does what <ControlCode> asks for, through <ControlRoutines>.
 ;; In: BufferPointer = the control list
@@ -51,9 +51,105 @@ ControlRoutines:
 
 ;; Control code 4: ejects the disk. The control list is not read.
 .proc EjectControl
+.if ROM_VERSION = 3
+    ldx a:Drive
+    jsr CheckDriveState
+    jsr Eject
+    rts
+.else
     jmp Eject
+.endif
 .endproc
 
+.if ROM_VERSION = 3
+;; SmartPort's Init: gives <Unit> to the first drive that waits for one.
+;; Out: ErrorCode = <INIT_LAST> when no drive took the unit, as the SmartPort bus's devices answer
+.proc Initialize
+    lda a:DrivesWithoutUnit
+    beq Last
+    ldy #0
+
+    ;; Looks at a drive.
+    NextDrive:
+    lda a:DriveUnits,y
+    beq DriveDone
+    cmp #DRIVE_WITHOUT_UNIT
+    bcs Take
+
+    ;; The next drive.
+    DriveDone:
+    iny
+    cpy #DRIVES
+    bcc NextDrive
+
+    ;; No drive takes the unit.
+    Last:
+    lda #INIT_LAST
+    sta a:ErrorCode
+    rts
+
+    ;; The drive takes it.
+    Take:
+    lda Unit
+    sta a:DriveUnits,y
+    dec a:DrivesWithoutUnit
+    rts
+.endproc
+
+;; SmartPort's `Read`: a block with its 12 tag bytes before its 512.
+;; In: Parameters = the count of bytes, <TAGGED_BLOCK_SIZE>, then the block's number
+;; Its results are <ReadBlockCommand>'s, or <CheckTagged>'s error.
+.proc ReadTagged
+    jsr CheckTagged
+    bcs CheckTagged::Return
+    lda #COMMAND_READ_BLOCK
+    sta Command
+
+    ; With its tags.
+    lda #$FF
+    sta a:TaggedBlocks
+    jmp ReadBlockCommand
+.endproc
+
+;; SmartPort's `Write`: a block with its 12 tag bytes before its 512.
+;; In: Parameters = the count of bytes, <TAGGED_BLOCK_SIZE>, then the block's number
+;; Its results are <WriteBlockCommand>'s, or <CheckTagged>'s error.
+.proc WriteTagged
+    jsr CheckTagged
+    bcs CheckTagged::Return
+    lda #COMMAND_WRITE_BLOCK
+    sta Command
+    lda #$FF
+    sta a:TaggedBlocks
+    jmp WriteBlockCommand
+.endproc
+
+;; Checks the count of bytes of a `Read` or `Write`, and moves its block number down to <BlockNumber>, over the count.
+;; Out: carry = set for another count than <TAGGED_BLOCK_SIZE>, with <ERROR_BAD_CONTROL_PARAMETER>
+;; Keeps: Y
+.proc CheckTagged
+    lda Parameters + 1
+    cmp #>TAGGED_BLOCK_SIZE
+    bne CheckListCount::Bad
+    lda Parameters
+    cmp #<TAGGED_BLOCK_SIZE
+    bne CheckListCount::Bad
+    ldx #0
+
+    ;; The next byte.
+    Copy:
+    lda Parameters + 2,x
+    sta BlockNumber,x
+    inx
+    cpx #4
+    bcc Copy
+    clc
+
+    ;; A hook that is to skip the drive's own routine comes here too.
+    Return:
+    rts
+.endproc
+.else
 ;; SmartPort's Init: gives <Unit> to the next drive that has none. A second drive without a first gets none.
 ;; Out: ErrorCode = <INIT_LAST> when no drive took the unit, as the SmartPort bus's devices answer
 .proc Initialize
@@ -118,6 +214,7 @@ ControlRoutines:
     Return:
     rts
 .endproc
+.endif
 
 ;; Control code 5: the list has a hook's number, 1 to 8, and a routine's address, 3 bytes, low byte first. The hook
 ;; then calls the routine with JSL, and goes on to the drive's own routine; with bit 7 of the number set, it returns
@@ -158,9 +255,15 @@ ControlRoutines:
     bpl Return
     lda #.bankbyte(FIRMWARE_BANK)
     sta ReadAddressHook + 3,x
+.if ROM_VERSION = 3
+    lda #<CheckTagged::Return
+    sta ReadAddressHook + 1,x
+    lda #>CheckTagged::Return
+.else
     lda #<MoveBlockNumber::Return
     sta ReadAddressHook + 1,x
     lda #>MoveBlockNumber::Return
+.endif
     sta ReadAddressHook + 2,x
 
     ;; No error.
@@ -318,14 +421,14 @@ ControlRoutines:
     brl CheckListCount::Good
 .endproc
 
-;; Control code 10: the list has one byte, the interleave for <FormatDisk>, 1 to 12.
+;; Control code 10: the list has one byte, the interleave for <FormatDisk>, 1 to <MOST_INTERLEAVE>.
 .proc SetInterleave
     lda #1
     jsr CheckListCount
     bcs CheckMarks::Bad
     lda [BufferPointer],y
     beq Bad
-    cmp #MOST_SECTORS + 1
+    cmp #MOST_INTERLEAVE + 1
     bcs Bad
     sta a:Interleave
     brl CheckListCount::Good

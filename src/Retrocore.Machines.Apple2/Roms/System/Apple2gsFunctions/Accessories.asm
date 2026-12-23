@@ -24,6 +24,15 @@
 ;; Monitor's "#" command, unless they are there.
 .proc InstallAccessories
     lda AccessoryFlags
+.if ROM_VERSION = 3
+    ora #ACCESSORIES_WANTED
+    sta AccessoryFlags
+
+    ;; Adds them for <ReinstallAccessories>, and leaves it alone whether they are wanted.
+    Add:
+    lda AccessoryFlags
+    pha
+.endif
     asl a
     bmi Installed
     rep #%00110000
@@ -40,7 +49,12 @@
 
     ;; They are in the list, and stay wanted when the Desk Manager starts again.
     Installed:
+.if ROM_VERSION = 3
+    pla
+    ora #ACCESSORIES_IN_LIST
+.else
     lda #ACCESSORIES_WANTED | ACCESSORIES_IN_LIST
+.endif
     sta AccessoryFlags
     rts
 .endproc
@@ -49,7 +63,12 @@
 
 ;; The handle the Desk Manager takes: the address of <Accessory>.
 AccessoryHandle:
+.if ROM_VERSION = 3
+    .faraddr FIRMWARE_BANK + Accessory
+    .byte $00
+.else
     .dword FIRMWARE_BANK + Accessory
+.endif
 
 ;; The accessory's name and routines, as the Desk Manager has them.
 Accessory:
@@ -59,8 +78,15 @@ Accessory:
 AccessoryName:
     .byte "Visit Monitor"
 ACCESSORY_NAME_LENGTH = * - AccessoryName
+.if ROM_VERSION = 3
+    .faraddr FIRMWARE_BANK + VisitMonitor
+    .byte $00
+    .faraddr FIRMWARE_BANK + VisitMonitor::ShutDown
+    .byte $00
+.else
     .dword FIRMWARE_BANK + VisitMonitor
     .dword FIRMWARE_BANK + VisitMonitor::ShutDown
+.endif
 
 ; What <VisitMonitor> changes in bank $00.
 

@@ -8,12 +8,13 @@ namespace Retrocore.Cpu.Alto;
 
 /// <summary>
 ///  The SDK's microcode sources, in Mu's language (<c>Roms/</c>), from which <see cref="AltoMicroassembler"/> builds
-///  ROM0 and the constant ROM without the dumped PROMs.
+///  ROM0, ROM1 and the constant ROM without the dumped PROMs.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   <c>AltoIIRom0.mu</c> holds ROM0's microcode and the constant ROM's contents, and includes
-///   <c>AltoII.Definitions.mu</c>, Retrocore's symbols for the manual's names. A location no statement or constant
+///   <c>AltoIIRom0.mu</c> holds ROM0's microcode and <c>AltoIIRom1.mu</c> ROM1's, the Mesa emulator of the 2K ROM
+///   configuration. Both include <c>AltoII.Definitions.mu</c>, Retrocore's symbols for the manual's names, and
+///   <c>AltoII.Constants.mu</c>, the constant ROM they share. A location no statement or constant
 ///   takes is left unprogrammed, as the dumped PROMs leave it: every output 0, which is
 ///   <see cref="AltoProms.MicrocodeComplementedBits"/> as a microinstruction and 177777B as a constant.
 ///  </para>
@@ -24,6 +25,11 @@ public static class AltoSdkMicrocode
     ///  The name of ROM0's source.
     /// </summary>
     public const string Rom0Source = "AltoIIRom0.mu";
+
+    /// <summary>
+    ///  The name of ROM1's source.
+    /// </summary>
+    public const string Rom1Source = "AltoIIRom1.mu";
 
     private const string ResourcePrefix = "Retrocore.Cpu.Alto.Roms.";
 
@@ -51,6 +57,12 @@ public static class AltoSdkMicrocode
     /// </summary>
     /// <returns>The assembly, with its diagnostics.</returns>
     public static AltoMicroassembly AssembleRom0() => AltoMicroassembler.Assemble(Rom0Source, ReadSource);
+
+    /// <summary>
+    ///  Assembles ROM1's source.
+    /// </summary>
+    /// <returns>The assembly, with its diagnostics.</returns>
+    public static AltoMicroassembly AssembleRom1() => AltoMicroassembler.Assemble(Rom1Source, ReadSource);
 
     /// <summary>
     ///  Gets the 1K microinstructions an assembly puts in a ROM, its unused locations unprogrammed.

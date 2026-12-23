@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using System.Text.Json;
+using Retrocore.Cpu.Alto;
 using Retrocore.Machines.Alto;
 
 namespace Retrocore.Tests;
@@ -62,7 +63,9 @@ public class AltoContraltoSoftwareTests
 
         screens.Should().NotBeEmpty();
 
-        AltoMachine alto = new();
+        // The oracle's machine: some programs run only with one ROM.
+        bool oneRom = oracle.GetProperty("roms").GetInt32() == 1;
+        AltoMachine alto = oneRom ? new(controlStore: AltoControlStoreConfiguration.OneKRam) : new();
         byte[] image = File.ReadAllBytes(AltoDiskTests.MediaFile(pack));
         alto.Disk.Drives[0].Insert(DiabloPack.FromImage(image), pack, DiabloPackCodec.Name);
         alto.Boot();

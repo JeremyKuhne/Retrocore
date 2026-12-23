@@ -128,7 +128,7 @@ Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
 `roms: sdk`) builds every chip from its source, with the printer and all its drives;
 the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs needs MAME's sets ([its guide](../docs/AppleIIgs.md)); a [project](#projects) targets it as `apple2gs` or `apple2gs-rom03`, in the `bare` environment. The Xerox Alto II needs no dumps: its microcode is built from
-the SDK's ROM0 source. It has two Diablo Model 31 drives, or one Model 44 (`diabloModel`, which follows the packs), and boots the pack in the
+the SDK's source, ROM1's Mesa emulator included. `controlStore` picks `2kRom` (the default), `1kRom`, which a few programs such as Othello need, or `3kRam`. It has two Diablo Model 31 drives, or one Model 44 (`diabloModel`, which follows the packs), and boots the pack in the
 first (Save writes a pack back to its image); New makes blank packs, for CopyDisk or Install to write. It steps its
 emulated instructions, shown in octal, and takes the display's mouse, whose left, middle and right buttons are its
 red, yellow and blue. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's

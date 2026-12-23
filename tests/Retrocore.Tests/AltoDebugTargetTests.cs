@@ -205,6 +205,26 @@ public class AltoDebugTargetTests
     }
 
     /// <summary>
+    ///  The launch's control store is the one it names, or the 2K ROM, and the hardware list says which.
+    /// </summary>
+    /// <param name="value">The launch's <c>controlStore</c>, or none.</param>
+    /// <param name="configuration">The machine's configuration.</param>
+    /// <param name="microcode">The start of the hardware list's row.</param>
+    [TestMethod]
+    [DataRow(null, AltoControlStoreConfiguration.TwoKRom, "2K ROM")]
+    [DataRow("2kRom", AltoControlStoreConfiguration.TwoKRom, "2K ROM")]
+    [DataRow("1kRom", AltoControlStoreConfiguration.OneKRam, "1K ROM")]
+    [DataRow("3kRam", AltoControlStoreConfiguration.ThreeKRam, "1K ROM, from the SDK's source, and 3K RAM")]
+    public void LaunchPicksTheControlStore(string? value, AltoControlStoreConfiguration configuration, string microcode)
+    {
+        using AltoDebugTarget target = AltoDebugTarget.Launch(value is null ? [] : new() { ["controlStore"] = value });
+        target.Machine.Engine.Configuration.Should().Be(configuration);
+        target.Hardware().Single(row => row.Id == "microcode").Value.Should().StartWith(microcode);
+        Action unknown = () => AltoDebugTarget.Launch(new() { ["controlStore"] = "4kRom" });
+        unknown.Should().Throw<ArgumentException>().WithMessage("*4kRom*");
+    }
+
+    /// <summary>
     ///  The launch's drives are the model it names, or the one its packs are for; the other model's pack is refused.
     /// </summary>
     [TestMethod]

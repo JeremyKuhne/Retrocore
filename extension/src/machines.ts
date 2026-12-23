@@ -412,6 +412,17 @@ const altoDrives: MachineChoice = {
     default: "auto"
 };
 
+const altoControlStore: MachineChoice = {
+    option: "controlStore",
+    label: "Microcode",
+    values: [
+        { label: "2K ROM", detail: "ROM0, ROM1 with the Mesa emulator, and 1K of RAM", value: "2kRom" },
+        { label: "1K ROM", detail: "ROM0 and 1K of RAM, which a few programs, such as Othello, need", value: "1kRom" },
+        { label: "3K RAM", detail: "ROM0 and 3K of RAM", value: "3kRam" }
+    ],
+    default: "2kRom"
+};
+
 const macPlusRam: MachineChoice = {
     option: "ramKilobytes",
     label: "Memory",
@@ -1923,7 +1934,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [adamExpander, adamSound]
     },
-    // The Alto II XM runs its microcode from the SDK's ROM0 source and boots the Diablo pack in drive 0, as its boot
+    // The Alto II XM runs its microcode from the SDK's ROM sources and boots the Diablo pack in drive 0, as its boot
     // button does; with no pack it waits for one.
     {
         id: "alto",
@@ -1935,7 +1946,7 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         programs: false,
-        choices: [altoDrives]
+        choices: [altoDrives, altoControlStore]
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
     // cache's ti99-roms/extract), else the SDK's build of them. A cartridge, a standard, paged or Mini Memory .rpk or a

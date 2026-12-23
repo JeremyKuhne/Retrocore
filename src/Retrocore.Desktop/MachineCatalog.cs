@@ -116,6 +116,14 @@ internal static class MachineCatalog
         new("One Model 44", "44", "A removable and a fixed pack, 5 MB each"),
     ], "auto");
 
+    // The Alto's control store.
+    private static readonly MachineChoice s_altoControlStore = new("controlStore", "Microcode",
+    [
+        new("2K ROM", "2kRom", "ROM0, ROM1 with the Mesa emulator, and 1K of RAM"),
+        new("1K ROM", "1kRom", "ROM0 and 1K of RAM, which a few programs, such as Othello, need"),
+        new("3K RAM", "3kRam", "ROM0 and 3K of RAM"),
+    ], "2kRom");
+
     // The ColecoVision's video standard, which picks the video chip and OS7, and its sound.
     private static readonly MachineChoice s_colecoVideo = new("video", "Video",
     [
@@ -700,7 +708,7 @@ internal static class MachineCatalog
             Options(("machine", "adam")), [s_adamExpander, s_adamSound]),
         new("alto", "Xerox Alto II",
             "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and Diablo disk drives",
-            Options(("machine", "alto")), [s_altoDrives]),
+            Options(("machine", "alto")), [s_altoDrives, s_altoControlStore]),
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
             Options(("machine", "ti99-4a")), [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Speech, s_ti99Sound]),

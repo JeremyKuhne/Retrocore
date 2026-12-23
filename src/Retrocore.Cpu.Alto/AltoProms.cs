@@ -25,6 +25,11 @@ namespace Retrocore.Cpu.Alto;
 ///   1997 dump).
 ///  </para>
 ///  <para>
+///   ROM1, on an Alto II with the 2K ROM, is eight more on the same sheets, in the same form: U54 has bits 0-3 and the
+///   others four each, in the order U74, U75, U73, U52, U70, U71 and U72 (<see cref="Rom1Files"/>). The dump's are
+///   labeled XM51, and its checksum list calls them "XM MESA 5.1".
+///  </para>
+///  <para>
 ///   <b>The constants.</b> The constant ROM is four 256 x 4 PROMs, <c>C0</c> holding bits 0-3 to <c>C3</c> holding
 ///   bits 12-15, addressed by RSELECT and BS (section 2.2), each bit complemented and each group's most significant
 ///   bit in the image's bit 0. The address lines are not in order: the chip's A0 is RSELECT's low bit, A1 and A2 are
@@ -56,6 +61,21 @@ public static class AltoProms
     /// </summary>
     public static IReadOnlyList<string> Rom0Files { get; } =
         ["55X.3.BIN", "64X.3.BIN", "65X.3.BIN", "63X.3.BIN", "53X.3.BIN", "60X.3.BIN", "61X.3.BIN", "62X.3.BIN"];
+
+    /// <summary>
+    ///  Gets the file names of ROM1's eight PROMs in the Alto II XM dump, in bit order: bits 0-3 first.
+    /// </summary>
+    public static IReadOnlyList<string> Rom1Files { get; } =
+    [
+        "XM51.U54.BIN",
+        "XM51.U74.BIN",
+        "XM51.U75.BIN",
+        "XM51.U73.BIN",
+        "XM51.U52.BIN",
+        "XM51.U70.BIN",
+        "XM51.U71.BIN",
+        "XM51.U72.BIN"
+    ];
 
     /// <summary>
     ///  Gets the file names of the constant ROM's four PROMs in the Alto II XM dump, in bit order: bits 0-3 first.
@@ -178,6 +198,13 @@ public static class AltoProms
     /// <param name="directory">The folder.</param>
     /// <returns>ROM0's microinstructions in logical form.</returns>
     public static uint[] ReadRom0(string directory) => MicrocodeFromProms(Read(directory, Rom0Files));
+
+    /// <summary>
+    ///  Reads ROM1 from the Alto II XM dump's files (<see cref="Rom1Files"/>) in a folder.
+    /// </summary>
+    /// <param name="directory">The folder.</param>
+    /// <returns>ROM1's microinstructions in logical form.</returns>
+    public static uint[] ReadRom1(string directory) => MicrocodeFromProms(Read(directory, Rom1Files));
 
     /// <summary>
     ///  Reads the constant ROM from the Alto II XM dump's files (<see cref="ConstantFiles"/>) in a folder.

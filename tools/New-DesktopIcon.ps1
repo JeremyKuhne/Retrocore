@@ -6,10 +6,11 @@
 .SYNOPSIS
     Draws Retrocore Desktop's icon, src/Retrocore.Desktop/Assets/app.ico.
 .DESCRIPTION
-    An old monitor with green text. Each size is drawn on its own whole pixels, as scaling one drawing blurs the edges
+    An old monitor with green text, in the sizes Windows uses for title bars, the taskbar and Start at each display scale
+    (https://learn.microsoft.com/windows/apps/design/iconography/app-icon-construction), and 28 for a title bar at 175%.
+    Each size is drawn on its own whole pixels, as scaling one drawing blurs the edges
     at the sizes a title bar and the taskbar use: 16 and 24 pixels at 100%. At 16 and 20 pixels there is room for two
-    lines of text, and from 24 there are three. 48 pixels and up are the 24 and 32 pixel drawings enlarged by whole
-    numbers.
+    lines of text, and from 24 there are three. 48 pixels and up are smaller drawings enlarged by whole numbers.
 .PARAMETER Path
     The .ico file to write.
 .PARAMETER Preview
@@ -35,14 +36,21 @@ $drawings = @{
             Lines = (5, 5, 8, 2), (5, 8, 11, 2), (5, 11, 3, 2) }
     28 = @{ Case = 2, 3, 26, 23; Lip = 20; Screen = 4, 5, 24, 19; Stand = 9, 19, 8, 20, 26
             Lines = (7, 7, 8, 2), (7, 11, 12, 2), (7, 15, 3, 2) }
+    30 = @{ Case = 2, 3, 28, 25; Lip = 22; Screen = 5, 6, 25, 20; Stand = 10, 20, 9, 21, 28
+            Lines = (8, 8, 8, 2), (8, 12, 12, 2), (8, 16, 3, 2) }
     32 = @{ Case = 2, 3, 30, 25; Lip = 22; Screen = 5, 6, 27, 20; Stand = 10, 22, 9, 23, 29
             Lines = (8, 8, 9, 2), (8, 12, 13, 2), (8, 16, 3, 2) }
+    36 = @{ Case = 2, 3, 34, 29; Lip = 25; Screen = 5, 6, 31, 23; Stand = 12, 24, 10, 26, 33
+            Lines = (9, 8, 10, 3), (9, 13, 15, 3), (9, 18, 4, 3) }
     40 = @{ Case = 3, 4, 37, 31; Lip = 27; Screen = 6, 8, 34, 26; Stand = 13, 27, 11, 29, 36
             Lines = (10, 10, 11, 3), (10, 15, 16, 3), (10, 20, 4, 3) }
 }
 
 # Each size in the file, and the drawing it is made from.
-$sizes = [ordered]@{ 16 = 16; 20 = 20; 24 = 24; 28 = 28; 32 = 32; 40 = 40; 48 = 24; 64 = 32; 128 = 32; 256 = 32 }
+$sizes = [ordered]@{
+    16 = 16; 20 = 20; 24 = 24; 28 = 28; 30 = 30; 32 = 32; 36 = 36; 40 = 40
+    48 = 24; 60 = 30; 64 = 32; 72 = 36; 80 = 40; 96 = 32; 256 = 32
+}
 
 $case = [Drawing.ColorTranslator]::FromHtml('#D9CFB4')
 $shade = [Drawing.ColorTranslator]::FromHtml('#A89C7C')

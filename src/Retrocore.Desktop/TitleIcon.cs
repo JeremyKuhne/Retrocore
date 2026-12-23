@@ -15,8 +15,8 @@ namespace Retrocore.Desktop;
 /// </summary>
 internal static class TitleIcon
 {
-    // A title bar's icon at 100% to 200%, and what the taskbar and Alt+Tab show.
-    private static readonly int[] s_sizes = [16, 20, 24, 28, 32, 48];
+    // Windows' sizes for title bars and the taskbar at 100% to 400%, and 28 for a title bar at 175%.
+    private static readonly int[] s_sizes = [16, 20, 24, 28, 30, 32, 36, 40, 48, 60, 64, 72, 96];
 
     /// <summary>
     ///  Gives a window an icon in the theme's text colour, redrawn when the theme changes.

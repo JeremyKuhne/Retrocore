@@ -337,7 +337,8 @@ used.
 - The keyboard's 6301 as a thread of `StDebugTarget`: done.
 - `StTraps` and `SystemVariables.asm`: done, for breakpoints, log messages, the call stack and expressions. The guide's
   address for `_drvbits` is a misprint. The disassembly names a `TRAP`'s call when the instruction before it pushed its
-  number. Left: GEM's calls there, whose numbers are in memory.
+  number. It doesn't name GEM's: a program makes them all through one `TRAP #2`, with the number in memory, so a name
+  would be the last call's. A stopped machine names them.
 - Programs (`.PRG`, `.APP`, `.TOS`, `.TTP`) loaded with their symbols: done, as TOS 1.04 starts them (`executable`).
   GenST 2.08, run in the machine, settled how the symbols' values count and how its long names are kept.
 

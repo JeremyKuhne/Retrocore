@@ -156,7 +156,7 @@ RESTART_TIME = 20000
 
 ;; Reads or writes a hard disk's blocks, with a command for every 255 of them. A read that only compares isn't done, and
 ;; counts as right.
-;; In: a1 = <DiskVariables>, d1.w = the drive's record in them
+;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word
 .proc TransferHardDisk
     andi #LET_INTERRUPTS,sr
     move.w [DiskVariable::LAST_DRIVE,a1],d0
@@ -296,7 +296,7 @@ RESTART_TIME = 20000
     moveq #0,d0
 
     ;; Turns the drive off and ends the request.
-    ;; In: d0.w = the result
+    ;; In: d0 = the result, a word
     End:
     movea.l [IwmAddress].w,a0
     tst.b [Iwm::MOTOR_OFF,a0]
@@ -326,7 +326,7 @@ RESTART_TIME = 20000
 .endproc
 
 ;; Makes the message for a read or a write, and sets how long to wait for the answer: up to 10 seconds.
-;; In: a1 = <DiskVariables>, d3.b = how many blocks, d5 = the first one, <DiskMessage::COMMAND> = the command
+;; In: a1 = <DiskVariables>, d3 = how many blocks, a byte, d5 = the first one, DiskMessage::COMMAND = the command
 ;; Out: d6 = how many bytes of the caller's go into a message, d7 = how many come in an answer: 512 and 0 for a write, 0
 ;;   and 512 for a read, d0 = changed
 ;; Keeps: d1-d5, a0-a7
@@ -354,11 +354,11 @@ RESTART_TIME = 20000
 .endproc
 
 ;; Sends a command to a hard disk, and with a write, the first block.
-;; In: a1 = <DiskVariables>, d3.b = how many blocks, d6 = how many bytes of the caller's go with it, d7 = how many come
-;;   in an answer, a4 = the caller's data, a5 = the caller's tags, or 0, <DiskVariable::MESSAGE> = the command
-;; Out: d0 = 0, or 1 for an error, zero = set for 0, d1.b = the command, d2 = <TRANSFER_FAILED> after an error, d4 = 0,
-;;   d6-d7 = the groups of a message and of an answer, less 1, and in the high words, how many bytes the last one has,
-;;   a0 = the IWM, a3 = its data register, a5 = after the tags, for a write
+;; In: a1 = <DiskVariables>, d3 = how many blocks, a byte, d6 = how many bytes of the caller's go with it, d7 = how many
+;;   come in an answer, a4 = the caller's data, a5 = the caller's tags, or 0, DiskVariable::MESSAGE = the command
+;; Out: d0 = 0, or 1 for an error, zero = set for 0, d1 = the command, a byte, d2 = <TRANSFER_FAILED> after an error,
+;;   d4 = 0, d6-d7 = the groups of a message and of an answer, less 1, and in the high words, how many bytes the last
+;;   one has, a0 = the IWM, a3 = its data register, a5 = after the tags, for a write
 .proc SendCommandToDisk
     movea.l [IwmAddress].w,a0
     lea [Iwm::Q6_OFF,a0],a3
@@ -395,7 +395,7 @@ RESTART_TIME = 20000
     bra AddTags
 
     ;; Goes on after a block: with a write, sends the next one.
-    ;; In: as <ReceiveAnswer> has them
+    ;; In: a1 = <DiskVariables>, d3-d7, a4-a5 = as <ReceiveAnswer> has them
     NextBlock:
     tst.b d1
     beq Sent
@@ -424,10 +424,11 @@ RESTART_TIME = 20000
 .endproc
 
 ;; Takes a hard disk's answer, and after one for a block of a write, sends the next block.
-;; In: a1 = <DiskVariables>, d3.b = how many blocks are left, d4, d6-d7, a4-a5 = as <SendCommandToDisk> leaves them
-;; Out: d0 = 0, or 1 for an error, zero = set if there are more blocks to come, d3.w = 1 more than what is left at the
-;;   end or after an error, d4 = 1 more for a block that went well, a4-a5 = after its data and tags,
-;;   <DiskVariable::HARD_DISK_ERROR> and <DiskVariable::ERROR_KIND> = the error
+;; In: a1 = <DiskVariables>, d3 = how many blocks are left, d4, d6-d7, a byte, a4-a5 = as <SendCommandToDisk> leaves
+;;   them
+;; Out: d0 = 0, or 1 for an error, zero = set if there are more blocks to come, d3 = 1 more than what is left at the end
+;;   or after an error, a word, d4 = 1 more for a block that went well, a4-a5 = after its data and tags,
+;;   DiskVariable::HARD_DISK_ERROR = the error, DiskVariable::ERROR_KIND = its kind
 .proc ReceiveAnswer
     movea.l [IwmAddress].w,a0
     lea [Iwm::Q6_OFF,a0],a3
@@ -494,7 +495,8 @@ RESTART_TIME = 20000
     rts
 
     ;; Ends a transfer that didn't get through.
-    ;; In: d0 = one of <HardDiskError> in the lowest byte, and other bytes above it, d3.w = how many blocks are left
+    ;; In: d0 = one of <HardDiskError> in the lowest byte, and other bytes above it, d3 = how many blocks are left, a
+    ;;   word
     TransferFailed:
     moveq #TRANSFER_FAILED,d2
     ror.l #8,d0
@@ -510,7 +512,7 @@ RESTART_TIME = 20000
 ;; stop for it.
 ;; In: a0 = the IWM, a1 = <DiskVariables>, a3 = the IWM's data register, a4 = the buffer, d7 = the groups, less 1, and
 ;;   in the high word, how many bytes the last one has besides the sum
-;; Out: d0.b = 0, or one of <HardDiskError>, zero = set for 0
+;; Out: d0 = 0, or one of <HardDiskError>, a byte, zero = set for 0
 ;; Keeps: d1-d7, a0-a6
 .proc ReceiveMessage
     move sr,-[a7]
@@ -785,9 +787,9 @@ RESTART_TIME = 20000
 
 ;; Sends a message: its first <DiskMessage::SIZE> bytes, or all of one without data, from <DiskVariable::MESSAGE>, and
 ;; the others from the caller's buffer. It stops for the SCC's interrupts as <ReceiveMessage> does.
-;; In: a0 = the IWM, a1 = <DiskVariables>, a3 = the IWM's data register, a4 = the buffer, d1.b = the command, d6.w = the
-;;   groups, less 1, d7.w = those of the answer
-;; Out: d0.b = 0, or one of <HardDiskError>, zero = set for 0
+;; In: a0 = the IWM, a1 = <DiskVariables>, a3 = the IWM's data register, a4 = the buffer, d1 = the command, a byte,
+;;   d6 = the groups, less 1, a word, d7 = those of the answer, a word
+;; Out: d0 = 0, or one of <HardDiskError>, a byte, zero = set for 0
 ;; Keeps: d1-d7, a0-a6
 .proc SendMessage
     move sr,-[a7]
@@ -1125,7 +1127,7 @@ RESTART_TIME = 20000
 .endproc
 
 ;; Goes on after <GetDiskIcon>'s command: gives the icon's address in the request's first parameter.
-;; In: d0.w = the result, zero = set for 0, a1 = <DiskVariables>
+;; In: d0 = the result, a word, zero = set for 0, a1 = <DiskVariables>
 .proc IconRead
     bne Done
     lea [DiskVariable::ICON,a1],a2
@@ -1137,7 +1139,7 @@ RESTART_TIME = 20000
 .endproc
 
 ;; The control call that gets a hard disk's icon, if it has one.
-;; In: a1 = <DiskVariables>, d1.w = the drive's record in them
+;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word
 .proc GetDiskIcon
     btst #DISK_HAS_ICON_BIT,[DriveRecord::ABILITIES,a1,d1.w]
     beq.w EndDiskCall::NoSuchCall

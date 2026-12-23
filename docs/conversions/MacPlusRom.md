@@ -1,9 +1,9 @@
 # The Macintosh Plus's ROM: naming log
 
 `src/Retrocore.Machines.Macintosh/Roms/PlusRom.asm` and the `PlusRom.*.asm` it includes: the Macintosh Plus's 128K ROM,
-revision 3 (342-0341-C and 342-0342-B), which the 512K enhanced can also have. The source is **being written from the
-ROM's start on**, in the maintained style, a module at a time, and assembles byte for byte to the ROM's first bytes, up
-to its `SourceEnd` (`MacPlusRomSourceTests`). `PlusRom.cfg` places it at `$400000` for the editor.
+revision 3 (342-0341-C and 342-0342-B), which the 512K enhanced can also have. The source has **the whole ROM**, all
+131,072 bytes, in the maintained style, and assembles to it byte for byte (`MacPlusRomSourceTests`). `PlusRom.cfg`
+places it at `$400000` for the editor.
 
 | Module | What it has | Addresses |
 | --- | --- | --- |
@@ -63,13 +63,35 @@ to its `SourceEnd` (`MacPlusRomSourceTests`). `PlusRom.cfg` places it at `$40000
 | `PlusRom.Desk.asm` | Desk accessories, and what is made from resources | `$415BE0` to `$41608D` |
 | `PlusRom.TextEdit.asm` | TextEdit, the editing of short texts | `$41608E` to `$416DAB` |
 | `PlusRom.Packages.asm` | The scrap, calling the packages, and dates | `$416DAC` to `$41712B` |
+| `PlusRom.Scsi.asm` | The SCSI Manager | `$41712C` to `$4175D1` |
+| `PlusRom.TimeManager.asm` | The Time Manager | `$4175D2` to `$4176F7` |
+| `PlusRom.RomMap.asm` | The map of the ROM's own resources | `$4176F8` to `$417843` |
+| `PlusRom.Printer.asm` | The printer's driver, which stands in for the chosen printer's | `$417844` to `$4179B7` |
+| `PlusRom.Sound.asm` | The sound's driver | `$4179B8` to `$417D27` |
+| `PlusRom.SonyDriver.asm` | The disk's driver: its variables and calls | `$417D28` to `$4185AB` |
+| `PlusRom.SonyDrives.asm` | The disk's driver: the drives, their speeds and the heads | `$4185AC` to `$418BDD` |
+| `PlusRom.SonySectors.asm` | The disk's driver: reading, writing and formatting sectors | `$418BDE` to `$4194D5` |
+| `PlusRom.HardDisk20.asm` | The disk's driver: the Hard Disk 20 | `$4194D6` to `$419D97` |
+| `PlusRom.Atp.asm` | AppleTalk's transactions, the driver .ATP | `$419D98` to `$41A6F1` |
+| `PlusRom.Mpp.asm` | AppleTalk's calls and datagrams, the driver .MPP | `$41A6F2` to `$41A991` |
+| `PlusRom.AppleTalkLink.asm` | AppleTalk's packets on the line | `$41A992` to `$41AE6D` |
+| `PlusRom.MppOpen.asm` | Opening and closing AppleTalk | `$41AE6E` to `$41B13F` |
+| `PlusRom.Names.asm` | Names in an AppleTalk network | `$41B140` to `$41B6C7` |
+| `PlusRom.Serial.asm` | Opening, setting and closing the serial drivers | `$41B6C8` to `$41BA05` |
+| `PlusRom.SerialCalls.asm` | The serial drivers' calls and interrupts | `$41BA06` to `$41BF37` |
+| `PlusRom.MenuDefinition.asm` | The menus' definition procedure | `$41BF38` to `$41C33D` |
+| `PlusRom.WindowDefinition.asm` | The windows' definition procedure | `$41C33E` to `$41C9D7` |
+| `PlusRom.DecimalPackage.asm` | Package 7: numbers as text | `$41C9D8` to `$41CF25` |
+| `PlusRom.ElementaryPackage.asm` | Package 5: logarithms, powers, angles and random numbers | `$41CF26` to `$41DF8B` |
+| `PlusRom.FloatingPointPackage.asm` | Package 4: arithmetic with floating-point numbers | `$41DF8C` to `$41F14B` |
+| `PlusRom.FontAndCursors.asm` | Four cursors and the system's font | `$41F14C` to `$41FFBF` |
+| `PlusRom.InitScsi.asm` | The start of the SCSI bus, and the ROM's last bytes | `$41FFC0` to `$41FFFF` |
 | `PlusRom.DrawingTypes.asm` | QuickDraw's and the Font Manager's records and codes | |
 | `PlusRom.ToolboxTypes.asm` | The Toolbox managers' records and codes | |
 | `PlusRom.Hardware.asm` | The chips' registers and the memory's top, as equates | |
 | `PlusRom.Variables.asm` | The low memory that *Inside Macintosh* doesn't list | |
 | `PlusRom.Parameters.asm` | Parameter blocks and codes that programs share | |
 | `PlusRom.Traps.asm` | The trap words the ROM uses, and the macro that writes them | |
-| `PlusRom.Later.asm` | The routines and tables that the source doesn't have yet, as equates | |
 
 `LowMemory.asm` and `LowMemory128KRom.asm`, which the debugger also uses alone, have the documented low memory.
 
@@ -85,6 +107,7 @@ to its `SourceEnd` (`MacPlusRomSourceTests`). `PlusRom.cfg` places it at `$40000
   it. Apple's own source of QuickDraw, which the Computer History Museum has, was not looked at.
 - **MACTN86**, **MACTN87**: the *Macintosh Technical Notes*, for a few low-memory names that the volumes don't list, and
   note 38 for the commands of the debugger on the screen.
+- **MACDCD**: the *Rigid Disk Interface Spec*, for the Hard Disk 20's commands and messages.
 - **GMFH**: the *Guide to the Macintosh Family Hardware*, for `HWCfgFlags`.
 
 No listing of the ROM is at hand. The names of traps, of low memory and of the chips' registers are historical, and
@@ -116,7 +139,16 @@ every other name is this source's own.
    controls, text, dialogs and alerts with the mouse and the keys, and opens the Calculator
    (`ManagersKeepWhatTheirSourceSays`). Every routine of theirs that says what it keeps runs, but for `IsItemEnabled`,
    which nothing calls, and `GetBufferedData`, for files that nothing makes. Sixteen, whose list is in the test, run
-   unchecked, as they leave something on the stack or go on into a program or a package.
+   unchecked, as they leave something on the stack or go on into a program or a package. The drivers, the SCSI Manager
+   and the Time Manager run from the machine's start on, with a disk whose first block only holds the machine there
+   (`DriversKeepWhatTheirSourceSays`): tasks run at their times, sounds of the three kinds play, bytes go through both
+   serial ports, a SCSI disk is written and read, and a disk is formatted, verified, written, read and compared. Five
+   of the disk driver's and the SCSI Manager's routines run unchecked, as they wait with a timer's interrupt or go back
+   to another place than they were called from, and eleven don't run: three that nothing calls, the printer's, which
+   need a printer's file, the two that give the cache back, and those for a Hard Disk 20. The packages' arithmetic is
+   compared with .NET's (`MacPlusRomSourceNumberTests`): sums, products, quotients, roots, remainders, comparisons and
+   conversions, the flags that they raise, logarithms, powers and angles, and numbers written as text and read back.
+   **AppleTalk is only checked by its bytes and by reading**, as this project's serial chip has no SDLC.
 
 ## Decisions
 
@@ -129,7 +161,7 @@ The drafter's, recorded for the owner's review.
   The names are in the scope `Traps`, as a routine in the ROM can have a name that a trap has too.
 - MP-D3 (2026-12-22). The source grows from the ROM's start, so that the debugger can show it, and the tests check it,
   from the first module on. What it uses of the rest is in `PlusRom.Later.asm`, whose equates go as their routines
-  arrive.
+  arrive. With the last part, all of them have gone.
 - MP-D4 (2026-12-22). Low memory that no document lists is named for how the ROM uses it, all through the ROM and not
   only in the modules written so far. A few whose use isn't settled have their address in their name
   (`FileVariable034C`, `Variable0BAC`).
@@ -293,3 +325,32 @@ The drafter's, recorded for the owner's review.
 - `GetScrap` and `PutScrap` return with their registers shifted when there is no scrap yet and no memory for a new one,
   as a return address stays on the stack. TextEdit's calls do the same when there is no memory for a small block.
   `UnlodeScrap` doesn't look at the error of opening its file, nor `PutScrap` at that of its first bytes.
+- `SCSIStat` puts its result over the caller's D4 and not in the result, and `SCSIReset` doesn't write one. A number of
+  a SCSI call isn't checked. In a transfer's program, a loop whose count is 0 ends the program.
+- The rest of this list is from reading the code, but for what says that it ran. In the Time Manager a task's time is a
+  long, where *Inside Macintosh*, Volume IV, has a word, so that a task of its 12 bytes is 2 too short. The disk
+  driver's own task is one of those, and the long goes over the high word of the address after it.
+- `PrimeTime` counts from when the timer last started. So while it runs for another task, a new one comes too early, by
+  up to 84 milliseconds, or, when that is more than its whole time, some 83 too late (a test run showed it). Of two
+  tasks whose time is over at once, only one runs. `PrimeTime` and `RmvTime` leave no result in D0.
+- The timer's high byte is written before the low one, so that the timer takes the low byte from the time before.
+- When the printer's file has no driver, a call to `.Print` ends with 0, as if it had worked.
+- The last lines of a free-form sound that doesn't fill a whole frame aren't heard.
+- The disk's driver takes a disk that it hasn't read yet for one with one side. If a write comes first, it goes to the
+  place where a one-sided disk has the block: block 40 of an 800K disk went to track 3 and not to track 1 (a test run).
+- The driver uses the VIA's timer 2 directly to measure the drives' speeds, and so loses the Time Manager's time.
+- With a Hard Disk 20, comparing always counts as right, the count of blocks is one too high after an error, and
+  verifying compares the error's first byte where its kind is meant. The messages have two bytes that the documents
+  don't list.
+- `.MPP` has room for 14 sockets. Its call to load the names' protocol does nothing, and a routine that closes a socket
+  has no caller. The checksum of a transaction's long datagram counts the byte for the kind as 3 when it was written
+  over.
+- Opening `.AOut` without enough memory leaves the port taken. The end of a break turns DTR on even if it was off. When
+  DTR has stopped the other computer and the buffer gets full, no XOff is sent. The interrupts of CTS go off after 80
+  changes in a tick.
+- The enable bit of a menu's item 33, and of those after it, is that of the item 32 before it. A window counts as
+  zoomed when it is within 7 points of the zoomed size.
+- Package 7 takes any character for a digit in `StringToNum`, by its low four bits, and reads `1E65540` as 1E4 (both
+  run). A number of a call that it doesn't have leaves the parameters on the stack.
+- Package 5 has *e* and a quarter of pi among its constants, which nothing uses.
+- In package 4, two odd numbers of operations lead beyond the table, and the form `$1800` for a result never ends.

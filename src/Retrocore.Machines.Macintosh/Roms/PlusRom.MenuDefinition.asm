@@ -153,7 +153,7 @@ LINE_ITEM = '-'
     jmp [a0]
 
     ;; Gets how high the menu bar is, where the first item starts.
-    ;; Out: d0.w = the height
+    ;; Out: d0 = the height, a word
     ;; Keeps: d1-d7, a0-a7
     GetTop:
     tst.w [ROM85].w
@@ -183,7 +183,7 @@ LINE_ITEM = '-'
 
     ;; Gets how many lines an item has.
     ;; In: a1 = its <ItemMarks>
-    ;; Out: d0.w = the number
+    ;; Out: d0 = the number, a word
     ;; Keeps: d1-d7, a0-a7
     GetHeight:
     move.w [MenuDefinitionCall::LINE,a6],d0
@@ -194,7 +194,7 @@ LINE_ITEM = '-'
     rts
 
     ;; Checks whether an item and its menu can be chosen.
-    ;; In: d4.w = its number, a3 = the menu's handle
+    ;; In: d4 = its number, a word, a3 = the menu's handle
     ;; Out: zero = set if not, d0, a0 = changed
     ;; Keeps: d1-d7, a1-a7
     IsEnabled:
@@ -208,7 +208,7 @@ LINE_ITEM = '-'
 .endproc
 
 ;; Inverts an item, to show that it is chosen or isn't any more, or makes it gray.
-;; In: d0.w = its number, 0 for none, with <GRAY_ITEM> to make it gray, a3 = the menu's handle,
+;; In: d0 = its number, 0 for none, with <GRAY_ITEM> to make it gray, a word, a3 = the menu's handle,
 ;;   a6 = <MenuDefinitionCall>
 ;; Out: d0-d2, a0-a1 = changed
 ;; Keeps: d3-d7, a2-a7
@@ -253,8 +253,8 @@ LINE_ITEM = '-'
 .endproc
 
 ;; Takes the place for a part of an item from its line, at the side where the text starts.
-;; In: d0.w = the part's width, d5.w = the line's left end, d6.w = its right one
-;; Out: d2.w = where the part goes, d5.w or d6.w = the line's new end
+;; In: d0 = the part's width, a word, d5 = the line's left end, a word, d6 = its right one, a word
+;; Out: d2 = where the part goes, a word, d5 or d6 = the line's new end, words
 ;; Keeps: d0-d1, d3-d4, d7, a0-a7
 .proc TakeWidth
     move.w d5,d2
@@ -457,7 +457,7 @@ LINE_ITEM = '-'
 .endproc
 
 ;; Finds an item in a menu.
-;; In: d0.w = its number, a0 = the menu's <MenuRecord>
+;; In: d0 = its number, a word, a0 = the menu's <MenuRecord>
 ;; Out: zero = set if there is none, a0 = its text, a1 = its <ItemMarks>, both 0 for none, d0-d1 = changed
 ;; Keeps: d2-d7, a2-a7
 .proc FindMenuItem

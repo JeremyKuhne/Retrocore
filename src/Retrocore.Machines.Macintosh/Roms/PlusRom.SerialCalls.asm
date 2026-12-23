@@ -89,14 +89,14 @@ ERROR_BREAK = -90
 
 ;; The status calls of .AIn and .AOut: <SERIAL_COUNT> and <SERIAL_STATUS>.
 ;; In: a0 = the parameter block, a1 = the driver's <DeviceEntry>
-.proc ModemPortStatus
+.proc SerialAStatus
     movea.l [PortAVariables].w,a2
-    bra PrinterPortStatus::Answer
+    bra SerialBStatus::Answer
 .endproc
 
-;; The status calls of .BIn and .BOut, as <ModemPortStatus>.
+;; The status calls of .BIn and .BOut, as <SerialAStatus>.
 ;; In: a0 = the parameter block, a1 = the driver's <DeviceEntry>
-.proc PrinterPortStatus
+.proc SerialBStatus
     movea.l [ABusVars].w,a2
     Answer:
     move.w [IoParam::TRAP,a0],-[a7]
@@ -106,7 +106,7 @@ ERROR_BREAK = -90
     lea [IoParam::CONTROL_CODE,a0],a0
     moveq #ERROR_STATUS,d0
     move.l a2,d1
-    ble ControlPrinterPort::End
+    ble ControlSerialB::End
     move.w [a0]+,d1
     subq.w #SERIAL_COUNT,d1
     bne NotCount
@@ -114,26 +114,26 @@ ERROR_BREAK = -90
     bsr.w CountCharacters
     clr.w [a0]+
     move.w d0,[a0]
-    bra ControlPrinterPort::NoError
+    bra ControlSerialB::NoError
     NotCount:
     subq.w #SERIAL_STATUS - SERIAL_COUNT,d1
-    bne ControlPrinterPort::End
+    bne ControlSerialB::End
     move.w [SerialVariable::ERRORS,a2],[a0]+
     clr.b [SerialVariable::ERRORS,a2]
     move.l [SerialVariable::READING,a2],[a0]+
-    bra ControlPrinterPort::NoError
+    bra ControlSerialB::NoError
 .endproc
 
 ;; The control calls of .AIn and .AOut, <SerialControl>.
 ;; In: a0 = the parameter block, a1 = the driver's <DeviceEntry>
-.proc ControlModemPort
+.proc ControlSerialA
     movea.l [PortAVariables].w,a2
-    bra ControlPrinterPort::Start
+    bra ControlSerialB::Start
 .endproc
 
-;; The control calls of .BIn and .BOut, as <ControlModemPort>.
+;; The control calls of .BIn and .BOut, as <ControlSerialA>.
 ;; In: a0 = the parameter block, a1 = the driver's <DeviceEntry>
-.proc ControlPrinterPort
+.proc ControlSerialB
     movea.l [ABusVars].w,a2
     Start:
     move.w [IoParam::TRAP,a0],-[a7]
@@ -189,7 +189,8 @@ ERROR_BREAK = -90
 SerialRoutines:
     .dbyt ResetPort - SerialRoutines, SetBuffer - SerialRoutines, SetHandshake - SerialRoutines
     .dbyt WriteSender - SerialRoutines, StartBreak - SerialRoutines, SetRate - SerialRoutines
-    .dbyt SetHandshakeWithDtr - SerialRoutines, (ControlPrinterPort::NoSuchCall - SerialRoutines) & $FFFF, SetKeepDtr - SerialRoutines
+    .dbyt SetHandshakeWithDtr - SerialRoutines
+    .dbyt (ControlSerialB::NoSuchCall - SerialRoutines) & $FFFF, SetKeepDtr - SerialRoutines
     .dbyt TurnDtrOn - SerialRoutines, TurnDtrOff - SerialRoutines, SetParityCharacter - SerialRoutines
     .dbyt SetParityCharacters - SerialRoutines, StopOutput - SerialRoutines, StartOutput - SerialRoutines
     .dbyt SendXOnAgain - SerialRoutines, SendXOn - SerialRoutines, ModemReceived::SendXOffAgain - SerialRoutines
@@ -200,7 +201,7 @@ SerialRoutines:
     move.w [a0]+,d4
     cmp.w [SerialVariable::SETTING,a2],d4
     beq SetBuffer::Done
-    bra.w OpenPrinterPort::Set
+    bra.w OpenSerialB::Set
 .endproc
 
 ;; Gives the input a buffer, and empties it: <SerialControl::BUFFER>.
@@ -212,7 +213,7 @@ SerialRoutines:
 
     ;; Sets the port's own buffer.
     ;; In: a2 = <SerialVariable>
-    ;; Out: d1, a3-a4 = changed
+    ;; Out: d1 = changed, a3-a4 = changed
     UseOwn:
     lea [SerialVariable::OWN_BUFFER,a2],a4
     moveq #SERIAL_BUFFER_BYTES,d1
@@ -292,13 +293,13 @@ SerialRoutines:
 .endproc
 
 ;; Writes <SCC_SENDER>: also <SerialControl::END_BREAK>.
-;; In: d0.b = the value, a2 = <SerialVariable>
+;; In: d0 = the value, a byte, a2 = <SerialVariable>
 ;; Out: d1, a3 = changed
 .proc WriteSender
     moveq #SCC_SENDER,d1
 
     ;; Writes a register of the port's channel.
-    ;; In: d1.b = its number, d0.b = the value, a2 = <SerialVariable>
+    ;; In: d1 = its number, a byte, d0 = the value, a byte, a2 = <SerialVariable>
     ;; Out: a3 = the channel, for writing
     Register:
     bsr.w WritePrinter::CanSend
@@ -419,7 +420,7 @@ SerialRoutines:
     ;; Finishes the driver's call without an error.
     Finish:
     moveq #0,d0
-    bra.w ControlPrinterPort::Finish
+    bra.w ControlSerialB::Finish
 
     ;; Checks whether the SCC can take a character.
     ;; In: a2 = <SerialVariable>
@@ -436,7 +437,7 @@ SerialRoutines:
 
     ;; Checks whether something stops the output.
     ;; In: a2 = <SerialVariable>
-    ;; Out: d0.l = 0 if not, or 1, with the flags for it
+    ;; Out: d0 = 0 if not, or 1, with the flags for it, a long
     ;; Keeps: d1-d7, a0-a7
     IsHeld:
     tst.b [SerialVariable::XOFF_STOPS_OUTPUT,a2]
@@ -513,7 +514,7 @@ SerialRoutines:
     Start:
     moveq #ERROR_READ,d0
     move.l a2,d1
-    ble.w ControlPrinterPort::Finish
+    ble.w ControlSerialB::Finish
     bsr GetPlaces
     NextCharacter:
     move sr,-[a7]
@@ -539,7 +540,7 @@ SerialRoutines:
 
     ;; Lets the other computer send again if there is enough room in the buffer.
     ;; In: a2 = <SerialVariable>
-    ;; Out: d0.l = 0, d1-d3, a3 = changed
+    ;; Out: d0 = 0, a long, d1-d3, a3 = changed
     CheckBuffer:
     move sr,-[a7]
     ori #INTERRUPTS_HELD,sr
@@ -558,8 +559,8 @@ SerialRoutines:
 .endproc
 
 ;; Gives a read its next character, by <JStash>.
-;; In: a1 = the input's <DeviceEntry>, d0.b = the character
-;; Out: d0.w = negative after the last one, with the flags for it
+;; In: a1 = the input's <DeviceEntry>, d0 = the character, a byte
+;; Out: d0 = negative after the last one, with the flags for it, a word
 .proc GiveCharacter
     move.l [JStash].w,-[a7]
     Done:
@@ -568,7 +569,7 @@ SerialRoutines:
 
 ;; Gets where the buffer's characters are.
 ;; In: a2 = <SerialVariable>
-;; Out: a3 = the buffer, d3.w = its size, d1.w = <SerialVariable::IN>, d2.w = <SerialVariable::OUT>
+;; Out: a3 = the buffer, d3 = its size, a word, d1 = <SerialVariable::IN>, a word, d2 = <SerialVariable::OUT>, a word
 ;; Keeps: d0, d4-d7, a0-a2, a4-a7
 .proc GetPlaces
     movea.l [SerialVariable::BUFFER,a2],a3
@@ -579,7 +580,7 @@ SerialRoutines:
 
 ;; Counts the characters in the buffer.
 ;; In: d1-d3 = as <GetPlaces> gives them
-;; Out: d0.w = how many
+;; Out: d0 = how many, a word
 ;; Keeps: d1-d7, a0-a7
 .proc CountCharacters
     move.w d1,d0
@@ -613,7 +614,7 @@ SerialRoutines:
     move.b [SerialVariable::XON,a2],d0
 
     ;; Sends XOn or XOff, or neither if the other one still waits to be sent.
-    ;; In: d0.b = the character, a2 = <SerialVariable>
+    ;; In: d0 = the character, a byte, a2 = <SerialVariable>
     Send:
     tst.b [SerialVariable::TO_SEND,a2]
     beq SendNow
@@ -623,7 +624,7 @@ SerialRoutines:
     rts
 
     ;; Sends a character before the others, as soon as the SCC can take it.
-    ;; In: d0.b = the character, a2 = <SerialVariable>
+    ;; In: d0 = the character, a byte, a2 = <SerialVariable>
     SendNow:
     move.b d0,[SerialVariable::TO_SEND,a2]
     bsr.w WritePrinter::CanSend
@@ -634,7 +635,7 @@ SerialRoutines:
 
 ;; The routine at <DiskHook>: takes the characters that the drivers for the disks and for AppleTalk have read from the
 ;; modem port while they held the interrupts off. They are on the stack, the first one highest, a word each.
-;; In: a5 = the VIA's port A, a6 = the modem port's data, <PolledBytesEnd> = the end of the characters
+;; In: a5 = the VIA's port A, a6 = the modem port's data, PolledBytesEnd = the end of the characters
 ;; Out: a7 = <PolledBytesEnd>, d0-d3, a0-a4 = changed
 .proc GiveModemCharacters
     movea.l [PolledBytesEnd].w,a4
@@ -674,11 +675,9 @@ SerialRoutines:
     Received:
     move.b [SCC_DATA,a0],d0
 
-    ;; Takes a character: XOn and XOff, for a read that waits, or for the buffer.
-    ;; In: d0.b = the character, a3 = <PortAVariables>, or <ABusVars> for the printer port
+    ;; Takes a character: XOn and XOff, for a read that waits, or for the buffer. A3 becomes the input's <DeviceEntry>.
+    ;; In: d0 = the character, a byte, a3 = <PortAVariables>, or <ABusVars> for the printer port
     ;; Out: d0-d3, a0-a3 = changed
-
-    ; A3 becomes the input's <DeviceEntry>.
     Take:
     movea.l [a3]+,a2
     movea.l [a3],a3
@@ -790,22 +789,22 @@ SerialRoutines:
     moveq #ERROR_CHARACTER,d0
 
     ;; Finishes the read that waits.
-    ;; In: d0.w = the result, a2 = <SerialVariable>, a3 = the input's <DeviceEntry>
+    ;; In: d0 = the result, a word, a2 = <SerialVariable>, a3 = the input's <DeviceEntry>
     FailRead:
     movea.l a3,a1
     clr.b [SerialVariable::READING,a2]
-    bra.w ControlPrinterPort::Finish
+    bra.w ControlSerialB::Finish
 .endproc
 
 ;; Channel B's routine for its lines, but for the mouse's.
-;; In: d0.b = the lines, d1.b = which have changed, a0-a1 = the SCC's channel
+;; In: d0 = the lines, a byte, d1 = which have changed, a byte, a0-a1 = the SCC's channel
 .proc PrinterLinesChanged
     lea [ABusVars].w,a3
     bra ModemLinesChanged::Changed
 .endproc
 
 ;; Channel A's routine for its lines, but for the mouse's.
-;; In: d0.b = the lines, d1.b = which have changed, a0-a1 = the SCC's channel
+;; In: d0 = the lines, a byte, d1 = which have changed, a byte, a0-a1 = the SCC's channel
 .proc ModemLinesChanged
     lea [PortAVariables].w,a3
     Changed:

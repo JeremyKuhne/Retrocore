@@ -201,13 +201,13 @@ UprString = $A054
 ;; Sets where the application's heap starts, after the system's.
 SetAppBase = $A057
 
-;; Adds a task to the Time Manager's.
+;; Adds a task to the <TimeManager>'s.
 InsTime = $A058
 
-;; Takes a task from the Time Manager's.
+;; Takes a task from the <TimeManager>'s.
 RmvTime = $A059
 
-;; Has a Time Manager's task run after some milliseconds.
+;; Has a task of the <TimeManager>'s run after some milliseconds.
 PrimeTime = $A05A
 
 ;; Calls the hierarchical file system's routines, by a number.

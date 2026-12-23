@@ -100,8 +100,7 @@ NAMES_SOCKET = 2
 
 ;; The parameters of the control calls about names, as offsets. Not all of them have all.
 .enum NamesCall
-    ;; The call's code, one of <MppControl>: a word.
-    ;; Also: csCode (INSIDEMAC3)
+    ;; The call's code, one of <MppControl>, at <IoParam::CONTROL_CODE>: a word.
     CODE = $1A
     ;; How long to wait for answers each time, in 8 ticks: a byte.
     ;; Also: interval (INSIDEMAC3)
@@ -169,8 +168,8 @@ OWN_ZONE = '*'
 .endproc
 
 ;; The listener for other computers' questions: reads one, and has the driver called to answer it, if none is on.
-;; In: a0-a1 = the SCC, a2 = <MppVariable>, a3 = after the datagram's header, a4 = the routines that read a packet, d1.w
-;;   = how many bytes there are yet
+;; In: a0-a1 = the SCC, a2 = <MppVariable>, a3 = after the datagram's header, a4 = the routines that read a packet,
+;;   d1 = how many bytes there are yet, a word
 .proc NamesListener
     movea.l [MppVariable::LOOKUP,a2],a3
     tst.w [a3]+
@@ -349,12 +348,12 @@ OWN_ZONE = '*'
     rts
 .endproc
 
-;; The trap word of <CmpString>, for <GetTrapAddress>.
+;; The trap word of <Traps::CmpString>, for <GetTrapAddress>.
 CompareStringsTrap:
     Trap CmpString
 
 ;; Compares two strings, in which capital and small letters are the same.
-;; In: a0 = one, a1 = the other, a2 = the routine of <CmpString>
+;; In: a0 = one, a1 = the other, a2 = <CmpStringRoutine>
 ;; Out: zero = set if they are the same, d0, a0-a1 = changed
 .proc CompareParts
     moveq #0,d0
@@ -374,8 +373,8 @@ CompareStringsTrap:
 .endproc
 
 ;; The control calls about names: <MppVariable::MORE_CALLS>.
-;; In: d3.w = the call's code, counted from <MppControl::ANSWER_LOOKUP>, a0 = the parameter block, d1.b and a1 = its
-;;   <NamesCall::INTERVAL> and <NamesCall::NAME>, a2 = <MppVariable>
+;; In: d3 = the call's code, counted from <MppControl::ANSWER_LOOKUP>, a word, a0 = the parameter block, d1 and
+;;   a1 = its, bytes <NamesCall::INTERVAL> and <NamesCall::NAME>, a2 = <MppVariable>
 .proc NamesControl
     subq.w #MppControl::LOAD_NAMES - MppControl::ANSWER_LOOKUP,d3
     bmi GoodbyeToNames
@@ -407,7 +406,7 @@ NamesCalls:
 .endproc
 
 ;; Closes a socket. Nothing calls this.
-;; In: d0.b = its number, a2 = <MppVariable>
+;; In: d0 = its number, a byte, a2 = <MppVariable>
 ;; Out: d2 = changed
 ;; Keeps: d0-d1, d3-d7, a0-a7
 .proc FreeSocketPlace
@@ -423,7 +422,7 @@ NamesCalls:
 
 ;; Makes the <NamesVariable>s, and opens a socket for the questions of this computer.
 ;; In: a2 = <MppVariable>
-;; Out: d0.w = the result, d1-d2, a0-a1, a3 = changed
+;; Out: d0 = the result, d1-d2, a word, a0-a1, a3 = changed
 .proc MakeNamesVariables
     moveq #NamesVariable::SIZE,d0
     bsr NewBlock
@@ -448,8 +447,8 @@ NamesCalls:
     rts
 
     ;; Makes a block in the system's heap.
-    ;; In: d0.l = its size
-    ;; Out: a0 = the block, d0.w = the result, with the flags for it
+    ;; In: d0 = its size, a long
+    ;; Out: a0 = the block, d0 = the result, with the flags for it, a word
     NewBlock:
     Trap NewPtr, IN_SYSTEM | CLEAR
     bra Made
@@ -551,7 +550,7 @@ NamesCalls:
 
 ;; Finds one of this computer's names.
 ;; In: a1 = the name, a2 = <MppVariable>
-;; Out: d3.l = its <NameEntry>, or 0, zero = set for 0
+;; Out: d3 = its <NameEntry>, or 0, a long, zero = set for 0
 ;; Keeps: d0-d2, d4-d7, a0-a7
 .proc FindName
     movem.l d0-d1/a0-a3,-[a7]
@@ -589,12 +588,12 @@ NamesCalls:
 .endproc
 
 ;; Starts a call that asks the network: puts the packet together, sends it, and starts the time.
-;; In: a0 = the call, a1 = the name, a2 = <MppVariable>, a3 = <NamesVariable>, d1.b = <NamesCall::INTERVAL>
+;; In: a0 = the call, a1 = the name, a2 = <MppVariable>, a3 = <NamesVariable>, d1 = <NamesCall::INTERVAL>, a byte
 .proc AskForName
     clr.l d2
 
     ;; Asks one computer.
-    ;; In: as <AskForName>, d2.l = its address, or 0 for all
+    ;; In: as <AskForName>, d2 = its address, or 0 for all, a long
     AskAt:
     moveq #NamesQuestion::LOOK_UP,d3
     lsr.w #8,d2
@@ -645,7 +644,7 @@ NamesCalls:
     clr.w [a1]
 
     ;; Sends the question.
-    ;; In: a2 = <MppVariable>, a3 = <NamesVariable>, d1.b = the socket
+    ;; In: a2 = <MppVariable>, a3 = <NamesVariable>, d1 = the socket, a byte
     SendQuestion:
     lea [NamesVariable::PARTS,a3],a1
     movea.l [MppVariable::DATAGRAMS,a2],a0
@@ -690,7 +689,7 @@ NamesCalls:
     NoError:
     clr.w d0
 
-    ;; In: d0.w = the result, a3 = <NamesVariable>
+    ;; In: d0 = the result, a word, a3 = <NamesVariable>
     Failed:
     move.w d0,d1
     lea [NamesVariable::TASK,a3],a0
@@ -731,8 +730,8 @@ NamesCalls:
 .endproc
 
 ;; The listener of <NamesVariable::SOCKET>: takes the answers to this computer's question.
-;; In: a0-a1 = the SCC, a2 = <MppVariable>, a3 = after the datagram's header, a4 = the routines that read a packet, d1.w
-;;   = how many bytes there are yet
+;; In: a0-a1 = the SCC, a2 = <MppVariable>, a3 = after the datagram's header, a4 = the routines that read a packet,
+;;   d1 = how many bytes there are yet, a word
 .proc AnswerListener
     moveq #NamesPacket::NETWORK,d3
     jsr [a4]

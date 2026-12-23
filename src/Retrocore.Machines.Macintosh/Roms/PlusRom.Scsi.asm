@@ -28,8 +28,7 @@
 .enum ScsiWrite
     ;; What goes on the bus.
     DATA = $00
-    ;; The lines that the computer sets: <DATA_ON>, <ATTENTION_ON>, <SELECT_ON>, <BUSY_ON>, <ACKNOWLEDGE_ON> and
-    ;; <RESET_ON>.
+    ;; The lines that the computer sets: <DATA_ON>, <SELECT_ON>, <BUSY_ON>, <ACKNOWLEDGE_ON> and <RESET_ON>.
     COMMAND = $10
     ;; How the chip works: <ARBITRATE> or <DMA_MODE>.
     MODE = $20

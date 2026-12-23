@@ -37,13 +37,15 @@ BLACK_COLOR = 33
 WHITE_COLOR = 30
 
 ;; What <SelectMaskedRun> gives for each mode.
-;; Parameters: entry = the routine's entry
+;; Parameters:
+;;   entry = the routine's entry
 .macro MaskedRun entry
     .byte MaskedRuns - entry
 .endmacro
 
 ;; What <SelectRun> gives for each mode.
-;; Parameters: entry = the routine's entry
+;; Parameters:
+;;   entry = the routine's entry
 .macro SolidRun entry
     .byte SolidRuns - entry
 .endmacro

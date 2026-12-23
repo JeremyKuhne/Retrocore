@@ -206,30 +206,25 @@ ATP_ONCE_BIT = 5
 TRY_FOREVER = $FF
 
 ;; The parameters of the calls for sockets, for requests of others and for answers, as offsets. Not all of them have
-;; all.
+;; all. The documents have the names of <AtpRequest>'s members for those that are there too.
 .enum AtpAnswer
     ;; The program's four bytes.
-    ;; Also: userData (INSIDEMAC3)
     USER_BYTES = $12
     ;; The socket: a byte.
     ;; Also: atpSocket (INSIDEMAC3)
     SOCKET = $1C
     ;; Bits like <ATP_ONCE_BIT>.
-    ;; Also: atpFlags (INSIDEMAC3)
     FLAGS = $1D
     ;; Who sent the request, or gets the answer: network, node and socket.
-    ;; Also: addrBlock (INSIDEMAC3)
     ADDRESS = $1E
-    ;; How many bytes the request, or the answer's packet, has, a word, and their address.
-    ;; Also: reqLength (INSIDEMAC3)
+    ;; How many bytes the request, or the answer's packet, has: a word.
     LENGTH = $22
-    ;; Also: reqPointer (INSIDEMAC3)
+    ;; The address.
     DATA = $24
     ;; The <AnswerBuffer>s with the answer.
-    ;; Also: bdsPointer (INSIDEMAC3)
     BUFFERS = $28
     ;; How many packets are sent, or in a request that has come, a bit for each that is wanted, or the packet's number.
-    ;; Also: numOfBuffs (INSIDEMAC3), rspNum (INSIDEMAC3)
+    ;; Also: rspNum (INSIDEMAC3)
     COUNT = $2C
     ;; How many <AnswerBuffer>s there are.
     ;; Also: bdsSize (INSIDEMAC3)
@@ -451,7 +446,7 @@ AtpRoutines:
     rts
 
     ;; Closes six sockets of a list, one after the other.
-    ;; In: a0 = the sockets, bytes, d2.w = how many, a3 = an <AtpPacket>
+    ;; In: a0 = the sockets, bytes, d2 = how many, a word, a3 = an <AtpPacket>
     CloseSockets:
     clr.w [AtpPacket::RESULT,a3]
     NextSocket:
@@ -514,12 +509,12 @@ AtpRoutines:
     moveq #0,d0
 
     ;; Ends the driver's call.
-    ;; In: d0.w = the result, a2 = <AtpVariable>
+    ;; In: d0 = the result, a word, a2 = <AtpVariable>
     End:
     movea.l [AtpVariable::ENTRY,a2],a1
 
     ;; Ends the driver's call.
-    ;; In: d0.w = the result, a1 = the driver's <DeviceEntry>
+    ;; In: d0 = the result, a word, a1 = the driver's <DeviceEntry>
     EndWithEntry:
     movea.l [JIODone].w,a0
     jmp [a0]
@@ -636,7 +631,7 @@ AtpRoutines:
 .endproc
 
 ;; Finds the <AtpReply> for a request.
-;; In: a2 = <AtpVariable>, d0.w = its transaction ID, d1.b = the socket that it came to, d3 = who sent it
+;; In: a2 = <AtpVariable>, d0 = its transaction ID, a word, d1 = the socket that it came to, a byte, d3 = who sent it
 ;; Out: zero = set if there is one, a1 = the reply, d2 = changed
 ;; Keeps: d0-d1, d3-d7, a0, a2-a7
 .proc FindReply
@@ -796,9 +791,9 @@ AtpRoutines:
 .endproc
 
 ;; Sends a packet, and goes on when it is out.
-;; In: a3 = the <AtpPacket>, with <AtpPacket::CONTROL> on, d0.w = how many bytes of data, d1.b = the socket that sends
-;;   it, d2 = their address, d3 = to whom it goes, a0 = the call, for <ATP_CHECKSUM_BIT>
-;; Out: d0.w = the result, a2 = <AtpVariable>
+;; In: a3 = the <AtpPacket>, with <AtpPacket::CONTROL> on, d0 = how many bytes of data, a word, d1 = the socket that
+;;   sends it, a byte, d2 = their address, d3 = to whom it goes, a0 = the call, for <ATP_CHECKSUM_BIT>
+;; Out: d0 = the result, a word, a2 = <AtpVariable>
 ;; Keeps: d1-d3, a0-a1, a3
 .proc SendAtpPacket
     movem.l a0-a1,-[a7]
@@ -831,8 +826,8 @@ AtpRoutines:
 
 ;; Calls the driver .MPP without waiting, returns to the caller's caller, and goes on with the caller when the call is
 ;; done.
-;; In: a3 = the <AtpPacket>, d0.w = one of <MppControl>, d1.b = the socket
-;; Out: d0.w = the result, zero = set for 0, a2 = <AtpVariable>
+;; In: a3 = the <AtpPacket>, d0 = one of <MppControl>, a word, d1 = the socket, a byte
+;; Out: d0 = the result, a word, zero = set for 0, a2 = <AtpVariable>
 ;; Keeps: d1-d3, a0-a1, a3
 .proc CallMpp
     movem.l d1-d3/a0-a1,[AtpPacket::REGISTERS,a3]
@@ -847,7 +842,7 @@ AtpRoutines:
 .endproc
 
 ;; Goes on with the caller of <CallMpp>.
-;; In: a0 = the <AtpPacket>, d0.w = the result
+;; In: a0 = the <AtpPacket>, d0 = the result, a word
 .proc MppDone
     movea.l a0,a3
     move.l [AtpPacket::CALLER,a0],-[a7]
@@ -859,7 +854,7 @@ AtpRoutines:
 .endproc
 
 ;; Writes a request's header into a packet.
-;; In: a0 = the <AtpRequest>, a2 = <AtpVariable>, a3 = the <AtpPacket>, d2.w = twice the request's place
+;; In: a0 = the <AtpRequest>, a2 = <AtpVariable>, a3 = the <AtpPacket>, d2 = twice the request's place, a word
 ;; Out: d0-d3 = what <SendAtpPacket> needs, but for D1
 ;; Keeps: d1, d4-d7, a0-a7
 .proc FillRequest
@@ -874,7 +869,7 @@ AtpRoutines:
 
     ;; Adds the program's bytes to a packet's header.
     ;; In: a0 = the call, a3 = <AtpPacket::USER_BYTES> in the packet
-    ;; Out: d0.w = how many bytes of data there are, d2 = their address, a3 = the <AtpPacket>
+    ;; Out: d0 = how many bytes of data there are, a word, d2 = their address, a3 = the <AtpPacket>
     AddData:
     move.l [AtpRequest::USER_BYTES,a0],[a3]
     move.w [AtpRequest::LENGTH,a0],d0
@@ -960,7 +955,7 @@ AtpRoutines:
 .endproc
 
 ;; Finishes a program's call: sets the result and calls the completion routine.
-;; In: a0 = the parameter block, d0.w = the result
+;; In: a0 = the parameter block, d0 = the result, a word
 ;; Keeps: d1-d3, a0-a3
 .proc FinishCall
     move.w d0,[IoParam::RESULT,a0]
@@ -1034,7 +1029,7 @@ AtpRoutines:
 .endproc
 
 ;; <AtpListener>'s part for a request: reads its data into the buffer of the first call that waits for one.
-;; In: d2.b = twice <AtpHeader::CONTROL>, d0.b = the socket, a5 = <AtpVariable>
+;; In: d2 = twice <AtpHeader::CONTROL>, a byte, d0 = the socket, a byte, a5 = <AtpVariable>
 .proc TakeAtpRequest
     add.b d2,d2
     bpl SkipTwo
@@ -1083,8 +1078,8 @@ AtpRoutines:
 .endproc
 
 ;; The listener of the driver's sockets.
-;; In: a0-a1 = the SCC, a2 = <MppVariable>, a3 = after the datagram's header, a4 = the routines that read a packet, d1.w
-;;   = how many bytes there are yet
+;; In: a0-a1 = the SCC, a2 = <MppVariable>, a3 = after the datagram's header, a4 = the routines that read a packet,
+;;   d1 = how many bytes there are yet, a word
 .proc AtpListener
     moveq #AtpHeader::SIZE,d3
     subq.w #1,a3 ; The header starts at an even address, over the datagram's type.
@@ -1219,8 +1214,8 @@ AtpRoutines:
 .endproc
 
 ;; Goes on with a request whose data has been read.
-;; In: a2 = <MppVariable>, a3 = after the request's header, d1 = who sent it, d2.w = four times the socket's place, d3.w
-;;   = how much of the buffer is left
+;; In: a2 = <MppVariable>, a3 = after the request's header, d1 = who sent it, d2 = four times the socket's place, a
+;;   word, d3 = how much of the buffer is left, a word
 .proc RequestRead
     movea.l [MppVariable::ATP,a2],a2
     movea.l -[a3],a1
@@ -1338,7 +1333,7 @@ AtpRoutines:
 
 ;; Checks a datagram that has been read, and finds who sent it.
 ;; In: a2 = <MppVariable>, a3 = after the data, zero = clear if it couldn't be read
-;; Out: zero = set if it is right, d0.w = 0 for that, d1 = its sender's network, node and socket, a0 = changed
+;; Out: zero = set if it is right, d0 = 0 for that, a word, d1 = its sender's network, node and socket, a0 = changed
 ;; Keeps: d2-d7, a1-a7
 .proc CheckDatagram
     bne Done
@@ -1392,8 +1387,8 @@ AtpRoutines:
 .endproc
 
 ;; Adds bytes to a datagram's checksum: each is added, and then the sum is shifted around by one bit.
-;; In: a0 = the bytes, d2.w = how many, d3.w = the sum, d0's second byte = 0
-;; Out: d3.w = the sum, a0 = after them, d2.w = 0, d0.b = changed
+;; In: a0 = the bytes, d2 = how many, a word, d3 = the sum, a word, d0's second byte = 0
+;; Out: d3 = the sum, a word, a0 = after them, d2 = 0, a word, d0 = changed
 ;; Keeps: d1, d4-d7, a1-a7
 .proc AddToSum
     move.b [a0]+,d0
@@ -1406,7 +1401,7 @@ AtpRoutines:
 
 ;; Finds an <AtpPacket> that isn't used.
 ;; In: a2 = <AtpVariable>
-;; Out: d0.w = 0, or <ERROR_ATP_BUSY>, zero = set for 0, a3 = the packet
+;; Out: d0 = 0, or <ERROR_ATP_BUSY>, a word, zero = set for 0, a3 = the packet
 ;; Keeps: d1-d7, a0-a2, a4-a7
 .proc GetPacket
     movea.l [PortBInput].w,a3

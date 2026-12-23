@@ -19,7 +19,10 @@ ROM_ENTRY = 1 << ENTRY_IN_SYSTEM_BIT | 1 << ENTRY_LOCKED_BIT | 1 << ENTRY_PROTEC
 NO_ROM_NAME = $FFFF
 
 ;; The <HeapBlock> before a resource's data in the ROM. <TakeFromRom> finds the resource's handle by it.
-;; Parameters: place = the resource's place in the map, from 0 data = its data next = the next resource's data
+;; Parameters:
+;;   place = the resource's place in the map, from 0
+;;   data = its data
+;;   next = the next resource's data
 .macro RomBlock place, data, next
     .byte ROM_BLOCK, (next - data) >> 16
     .dbyt (next - data) & $FFFF
@@ -27,14 +30,18 @@ NO_ROM_NAME = $FFFF
 .endmacro
 
 ;; A <ResourceType> in the map.
-;; Parameters: count = how many resources of it there are entries = the first one's <MapEntry>
+;; Parameters:
+;;   count = how many resources of it there are
+;;   entries = the first one's <MapEntry>
 .macro MapType count, entries
     .dbyt count - 1, entries - RomMapTypes
 .endmacro
 
 ;; A <ResourceEntry> in the map, whose handle is made in memory.
-;; Parameters: number = the resource's number name = where its name is in <RomMapNames>, or <NO_ROM_NAME> data = its
-;;   data
+;; Parameters:
+;;   number = the resource's number
+;;   name = where its name is in <RomMapNames>, or <NO_ROM_NAME>
+;;   data = its data
 .macro MapEntry number, name, data
     .dbyt number, name
     Long ROM_ENTRY << 24 | (data - RomStart)
@@ -52,8 +59,13 @@ NO_ROM_NAME = $FFFF
 .endenum
 
 ;; The start of a driver's <DriverHeader>, up to its name. None of them asks for time or has a menu.
-;; Parameters: driver = the header's start flags = what it takes, of <RomDriver> open = the routine that opens the
-;;   driver prime = the one that reads and writes control = the one for control calls status = the one for status calls
+;; Parameters:
+;;   driver = the header's start
+;;   flags = what it takes, of <RomDriver>
+;;   open = the routine that opens the driver
+;;   prime = the one that reads and writes
+;;   control = the one for control calls
+;;   status = the one for status calls
 ;;   close = the one that closes it
 .macro DriverStart driver, flags, open, prime, control, status, close
     .dbyt RomDriver::LOCKED | (flags), 0, 0, 0

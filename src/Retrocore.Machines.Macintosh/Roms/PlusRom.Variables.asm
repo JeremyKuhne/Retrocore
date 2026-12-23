@@ -39,8 +39,8 @@ PolledBytesEnd = $013A
 ;; A routine the disk driver calls, or 0 for none.
 DiskHook = $013E
 
-;; The disk driver's last error: a word. <GoToTrackNow> and the like wait here until a routine is done, and formatting a disk
-;; keeps its results here.
+;; The disk driver's last error: a word. <GoToTrackNow> and the like wait here until a routine is done, and formatting a
+;; disk keeps its results here.
 ;; Also: DskErr (INSIDEMAC2)
 DriverError = $0142
 
@@ -57,8 +57,8 @@ SystemVersion = $015A
 ;; manager does: a byte.
 AlertUncovered = $015D
 
-;; Bit 7 of this byte is clear if the disk's driver is to let interrupts through more often between sectors. The driver sets
-;; it whenever it has looked at it.
+;; Bit 7 of this byte is clear if the disk's driver is to let interrupts through more often between sectors. The driver
+;; sets it whenever it has looked at it.
 DiskPauses = $015F
 
 ;; The tick the mouse's button last went up or down at.
@@ -522,8 +522,8 @@ StartupDrives = $0B0E
 ;; A routine that is called before each control call of the driver .MPP, or 0 or a negative number for none.
 AppleTalkCallHook = $0B14
 
-;; A routine that is called before AppleTalk sends each packet, with the node that it goes to in D2, or 0 or a negative number
-;; for none.
+;; A routine that is called before AppleTalk sends each packet, with the node that it goes to in D2, or 0 or a negative
+;; number for none.
 AppleTalkSendHook = $0B18
 
 ;; What the computer has: a byte. Bit 7 is set for a SCSI controller.
@@ -548,8 +548,8 @@ StartupDriver = $0B34
 ;; A5 and A6 while an 'INIT' resource runs: 8 bytes.
 StartupRegisters = $0B36
 
-;; Whether the VIA's timer 1, which makes the square wave, is stopped: a byte. 0 while it runs, $FF when the sound driver
-;; has stopped it, and else, with the top bit clear, the driver leaves it to the program that has set this.
+;; Whether the VIA's timer 1, which makes the square wave, is stopped: a byte. 0 while it runs, $FF when the sound
+;; driver has stopped it, and else, with the top bit clear, the driver leaves it to the program that has set this.
 SoundTimerStopped = $0B3F
 
 ;; The routine that selects a drive, <ChooseDrive>.

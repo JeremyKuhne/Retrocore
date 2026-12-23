@@ -61,7 +61,9 @@ SCC_START_CHECKSUM = $80
 SCC_END_WITH_CHECKSUM = $C0
 
 ;; Writes an SCC register's setting for <WriteScc>.
-;; Parameters: register = the register's number value = what to write to it
+;; Parameters:
+;;   register = the register's number
+;;   value = what to write to it
 .macro SccPair register, value
     .byte value, register
 .endmacro
@@ -71,8 +73,8 @@ LINE_TRIES = 32
 
 ;; Sends a packet when the line is free. It returns to its caller's caller, and to its caller when the packet is sent,
 ;; or can't be.
-;; In: a1 = the packet's parts, a2 = <MppVariable>, d2.b = the node that it goes to, or $FF for all
-;; Out: d0.w = 0, or <ERROR_LINE_BUSY>, d1-d3, a0-a1, a3 = changed
+;; In: a1 = the packet's parts, a2 = <MppVariable>, d2 = the node that it goes to, or $FF for all, a byte
+;; Out: d0 = 0, or <ERROR_LINE_BUSY>, d1-d3, a word, a0-a1, a3 = changed
 .proc SendPacket
     clr.b [MppVariable::TRYING,a2]
     move.l a1,[MppVariable::PARTS,a2]
@@ -100,8 +102,8 @@ LINE_TRIES = 32
     bra MaskFound
 
     ;; Counts the bits of a byte that are set, less two.
-    ;; In: d2.b = the byte
-    ;; Out: d0.b = how many more than two there are, with the flags for it, d1.w = -1
+    ;; In: d2 = the byte, a byte
+    ;; Out: d0 = how many more than two there are, with the flags for it, a byte, d1 = -1, a word
     ;; Keeps: d2-d7, a0-a7
     CountBits:
     moveq #0,d0
@@ -196,7 +198,7 @@ LINE_TRIES = 32
     bra SendIt
 
     ;; Waits, and checks whether the line is quiet.
-    ;; Out: zero = set if there is a frame on the line, d1.w = -1
+    ;; Out: zero = set if there is a frame on the line, d1 = -1, a word
     ;; Keeps: d0, d2-d7, a0-a7
     WaitABit:
     moveq #$3C,d1
@@ -251,7 +253,7 @@ LINE_TRIES = 32
 .endproc
 
 ;; Channel B's routine for its lines: the packet's end that <WaitForLine> waits for, or the mouse.
-;; In: d1.b = which lines have changed, a0-a1 = the SCC
+;; In: d1 = which lines have changed, a byte, a0-a1 = the SCC
 .proc LineChanged
     movea.l [ABusVars].w,a2
     tst.b [MppVariable::WAITS_LEFT,a2]
@@ -309,7 +311,7 @@ LINE_TRIES = 32
 
 ;; Makes the next number of a row that looks like chance.
 ;; In: a2 = <MppVariable>
-;; Out: d0.w = the number
+;; Out: d0 = the number, a word
 ;; Keeps: d1-d7, a0-a7
 .proc RandomByte
     move.w [MppVariable::RANDOM,a2],d0
@@ -328,7 +330,7 @@ SenderStart:
     SccWrite SCC_RECEIVER, RECEIVER_OFF
 
 ;; Sends a byte as soon as the SCC can take it.
-;; In: a0-a1 = the SCC, d3.b = the byte
+;; In: a0-a1 = the SCC, d3 = the byte, a byte
 ;; Out: zero = set if it can't, d1 = changed
 ;; Keeps: d0, d2-d7, a0-a7
 .proc SendLinkByte
@@ -415,7 +417,7 @@ SenderStart:
 .endproc
 
 ;; Sends a packet of only three bytes.
-;; In: a0-a1 = the SCC, a2 = <MppVariable>, d0.b = its type, <LinkType>, d2.b = the node that it goes to
+;; In: a0-a1 = the SCC, a2 = <MppVariable>, d0 = its type, a byte, <LinkType>, d2 = the node that it goes to, a byte
 ;; Out: d1, d3, a3 = changed
 ;; Keeps: d0, d2, d4-d7, a0-a2, a4-a7
 .proc SendShortPacket
@@ -456,7 +458,7 @@ SenderStart:
     moveq #6,d3
 
     ;; Writes to the SCC.
-    ;; In: a3 = register numbers and values, d3.w = how many bytes
+    ;; In: a3 = register numbers and values, d3 = how many bytes, a word
     WriteRegisters:
     move.b [a3]+,[a1]
     subq.w #1,d3
@@ -577,7 +579,7 @@ SenderStart:
 
 ;; Takes the end of a packet, whose data has been read: the two bytes of its checksum.
 ;; In: a0-a1 = the SCC, a2 = <MppVariable>
-;; Out: d0.w = 0, or -1 for a byte that was lost, -2 for a wrong checksum, -3 for one that is too short, -4 for one that
+;; Out: d0 = 0, or -1 for a byte that was lost, -2 for a wrong checksum, -3 for one that is too short, -4 for one that
 ;;   has another length than it says, with the flags for it, d1 = changed
 ;; Keeps: d2-d7, a0-a7
 .proc EndPacket
@@ -625,7 +627,7 @@ SenderStart:
     rts
 
     ;; Writes to <SCC_RECEIVER>.
-    ;; In: d1.b = the value
+    ;; In: d1 = the value, a byte
     SetReceiver:
     move.b #SCC_RECEIVER,[a1]
     nop
@@ -633,7 +635,7 @@ SenderStart:
     rts
 
     ;; Reads <SCC_BYTE_STATUS>.
-    ;; Out: d1.b = the status, with the flags for it
+    ;; Out: d1 = the status, with the flags for it, a byte
     ByteStatus:
     move.b #SCC_BYTE_STATUS,[a1]
     nop
@@ -659,10 +661,10 @@ SenderStart:
 .endproc
 
 ;; Reads the rest of a packet, and ends it.
-;; In: a0-a1 = the SCC, a2 = <MppVariable>, a3 = where to, d1.w = how many bytes there are, d3.w = how many there is
-;;   room for: the others are read but not kept
-;; Out: d0.w = the result of <EndPacket>, with the flags for it, a3 = after the bytes, d3.w = how much room is left, or
-;;   below 0 if there wasn't enough, a4-a5 = as before the packet, d1, a0 = changed
+;; In: a0-a1 = the SCC, a2 = <MppVariable>, a3 = where to, d1 = how many bytes there are, a word, d3 = how many there is
+;;   room for, a word: the others are read but not kept
+;; Out: d0 = the result of <EndPacket>, a word, with the flags for it, a3 = after the bytes, d3 = how much room is left,
+;;   a word, or below 0 if there wasn't enough, a4-a5 = as before the packet, d1, a0 = changed
 ;; Keeps: d2, d4-d7, a1-a2, a6-a7
 .proc ReadRest
     ; A5 is the VIA's port A. The stack takes what comes at the modem port, and A4 keeps its place.
@@ -710,9 +712,10 @@ SenderStart:
 .endproc
 
 ;; Reads some bytes of a packet, of which there must be more after them.
-;; In: a0-a1 = the SCC, a2 = <MppVariable>, a3 = where to, d1.w = how many bytes there are, d3.w = how many to read
-;; Out: d0.b = 0, or if it can't, d0.w = a result as <EndPacket>'s, and A4 and A5 as before the packet, with the flags
-;;   for it, a3 = after them, d1.w = how many are left
+;; In: a0-a1 = the SCC, a2 = <MppVariable>, a3 = where to, d1 = how many bytes there are, a word, d3 = how many to read,
+;;   a word
+;; Out: d0 = 0, a byte, or if it can't, a result as <EndPacket>'s, a word, with A4 and A5 as before the packet; the
+;;   flags are for it, a3 = after them, d1 = how many are left, a word
 .proc ReadBytes
     sub.w d3,d1
     NextByte:

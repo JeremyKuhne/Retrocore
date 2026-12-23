@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media;
 
@@ -14,6 +15,9 @@ namespace Retrocore.Tests;
 /// </summary>
 internal static class MacRoms
 {
+    private static readonly Lazy<byte[]> s_plusRom =
+        new(() => MacDebugTarget.PlusRomBytes(MacPlusRomSourceTests.Assemble()).ToArray());
+
     /// <summary>
     ///  Gets the folder of the sets.
     /// </summary>
@@ -21,7 +25,8 @@ internal static class MacRoms
         ?? Path.Join(ExternalTestData.Root, "mac-roms", "extract");
 
     /// <summary>
-    ///  Makes a machine with Apple's ROM, or ends the test inconclusive without it.
+    ///  Makes a machine with Apple's ROM, or ends the test inconclusive without it. For the Macintosh Plus and the 512K
+    ///  enhanced the SDK's source gives the same ROM where there is no dump.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="ramSize">The size of its memory, or null for what it was sold with.</param>
@@ -32,14 +37,20 @@ internal static class MacRoms
         {
             "mac128k" => LoadOrSkip("mac128k/342-0220-a.u6d", "mac128k/342-0221-a.u8d"),
             "mac512k" when model.RomSize == MacModel.MacPlus.RomSize =>
-                LoadOrSkip("mac512ke/342-0341-c.u6d", "mac512ke/342-0342-b.u8d"),
+                Load("mac512ke/342-0341-c.u6d", "mac512ke/342-0342-b.u8d") ?? s_plusRom.Value,
             "mac512k" => LoadOrSkip("mac512k/342-0220-b.u6d", "mac512k/342-0221-b.u8d"),
-            "macplus" => LoadOrSkip("macplus/342-0341-c.u6d", "macplus/342-0342-b.u8d"),
+            "macplus" => Load("macplus/342-0341-c.u6d", "macplus/342-0342-b.u8d") ?? s_plusRom.Value,
             "macse" => LoadFileOrSkip("macse/macse.rom"),
             _ => throw new ArgumentOutOfRangeException(nameof(model), model.Id, message: null)
         },
         ramSize,
         model.IsSE ? LoadTransceiverOrSkip() : default);
+
+    /// <summary>
+    ///  Loads the dump of the Macintosh Plus's ROM, or ends the test inconclusive without it.
+    /// </summary>
+    /// <returns>The 128K.</returns>
+    public static byte[] LoadPlusDumpOrSkip() => LoadOrSkip("macplus/342-0341-c.u6d", "macplus/342-0342-b.u8d");
 
     /// <summary>
     ///  Loads a System disk's raw image (the plans repository's <c>RetroCore/assets/mac-disks</c>) from
@@ -73,16 +84,19 @@ internal static class MacRoms
         return File.ReadAllBytes(path);
     }
 
-    // Interleaves the two chips, which hold the high and the low bytes.
     private static byte[] LoadOrSkip(string high, string low)
+    {
+        if (Load(high, low) is { } rom) { return rom; }
+        Assert.Inconclusive($"Set RETROCORE_MAC_ROMS to a folder with MAME's {Path.GetDirectoryName(high)} set.");
+        return [];
+    }
+
+    // Interleaves the two chips, which hold the high and the low bytes.
+    private static byte[]? Load(string high, string low)
     {
         string highPath = Path.Join(Directory, high);
         string lowPath = Path.Join(Directory, low);
-        if (!File.Exists(highPath) || !File.Exists(lowPath))
-        {
-            Assert.Inconclusive(
-                $"Set RETROCORE_MAC_ROMS to a folder with MAME's {Path.GetDirectoryName(high)} set.");
-        }
+        if (!File.Exists(highPath) || !File.Exists(lowPath)) { return null; }
 
         byte[] highBytes = File.ReadAllBytes(highPath);
         byte[] lowBytes = File.ReadAllBytes(lowPath);

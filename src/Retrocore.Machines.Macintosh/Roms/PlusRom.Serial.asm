@@ -45,7 +45,7 @@
     ;; Whether a full buffer turns DTR off.
     ;; Also: shDTR (INSIDEMAC4)
     TURNS_DTR_OFF = $17
-    ;; What <SerialStatus> gives. The errors since the last time: $01 when the buffer was full, $10 for the parity, $20
+    ;; What <SerialAStatus> gives. The errors since the last time: $01 when the buffer was full, $10 for the parity, $20
     ;; when the SCC lost characters, and $40 for a character without its end.
     ;; Also: ssCumErrs (INSIDEMAC3)
     ERRORS = $18
@@ -119,7 +119,7 @@ CHARACTER_BITS_MASK = $0C00
 ;; The setting for a port that has none: 9,600 bits a second, 8 bits, no parity, 2 stop bits.
 FIRST_SETTING = $CC0A
 
-;; The bit of a <SerialSetting> register's number that says that the value is in <SerialVariable>.
+;; The bit of a <SerialSettings> register's number that says that the value is in <SerialVariable>.
 VARIABLE_VALUE = $FF
 
 ;; The version of the serial drivers, which goes into their <DeviceEntry>s.
@@ -129,8 +129,8 @@ SERIAL_VERSION = 2
 SERIAL_REFERENCE = -6
 
 ;; What the input's drivers take, and the output's.
-SERIAL_INPUT_TAKES = RomDriver::READS | RomDriver::CONTROLS | RomDriver::ANSWERS
-SERIAL_OUTPUT_TAKES = RomDriver::WRITES | RomDriver::CONTROLS | RomDriver::ANSWERS
+INPUT_TAKES = RomDriver::READS | RomDriver::CONTROLS | RomDriver::ANSWERS
+OUTPUT_TAKES = RomDriver::WRITES | RomDriver::CONTROLS | RomDriver::ANSWERS
 
 ;; The SCC's register that turns on a channel's interrupts, and the one that has them for the whole SCC, with two values
 ;; for it.
@@ -140,14 +140,17 @@ SCC_INTERRUPTS_OFF = $02
 SCC_INTERRUPTS_ON = $0A
 
 ;; Writes a setting for <SetSerialPort>, whose value is the next one in <SerialVariable>.
-;; Parameters: register = the SCC's register
+;; Parameters:
+;;   register = the SCC's register
 .macro NextSetting register
     .byte register, VARIABLE_VALUE
 .endmacro
 
 ;; Writes a line for <SettingParts>: how a register's value comes from the port's setting.
-;; Parameters: turn = by how many bits the setting is turned left mask = the bits of it that are taken more = the bits
-;;   that are added
+;; Parameters:
+;;   turn = by how many bits the setting is turned left
+;;   mask = the bits of it that are taken
+;;   more = the bits that are added
 .macro SettingPart turn, mask, more
     .byte turn, mask, more
 .endmacro
@@ -183,27 +186,27 @@ SCC_INTERRUPTS_ON = $0A
 
 ;; The driver .AIn, from its <DriverHeader> on.
 ModemInput:
-    DriverStart ModemInput, SERIAL_INPUT_TAKES, OpenModemInput, ReadModem, ControlModemPort, ModemPortStatus, CloseInput
+    DriverStart ModemInput, INPUT_TAKES, OpenModemInput, ReadModem, ControlSerialA, SerialAStatus, CloseInput
     .byte 4, ".AIn", " "
 
 ;; The driver .AOut, from its <DriverHeader> on.
 ModemOutput:
-    DriverStart ModemOutput, SERIAL_OUTPUT_TAKES, OpenModem, WriteModem, ControlModemPort, ModemPortStatus, CloseModem
+    DriverStart ModemOutput, OUTPUT_TAKES, OpenSerialA, WriteModem, ControlSerialA, SerialAStatus, CloseSerialA
     .byte 5, ".AOut"
 
 ;; The driver .BIn, from its <DriverHeader> on.
 PrinterInput:
-    DriverStart PrinterInput, SERIAL_INPUT_TAKES, OpenPrinterInput, ReadPrinter, ControlPrinterPort, PrinterPortStatus, CloseInput
+    DriverStart PrinterInput, INPUT_TAKES, OpenPrinterInput, ReadPrinter, ControlSerialB, SerialBStatus, CloseInput
     .byte 4, ".BIn", " "
 
 ;; The driver .BOut, from its <DriverHeader> on.
 PrinterOutput:
-    DriverStart PrinterOutput, SERIAL_OUTPUT_TAKES, OpenPrinterPort, WritePrinter, ControlPrinterPort, PrinterPortStatus, ClosePrinterPort
+    DriverStart PrinterOutput, OUTPUT_TAKES, OpenSerialB, WritePrinter, ControlSerialB, SerialBStatus, CloseSerialB
     .byte 5, ".BOut"
 
 ;; Opens the driver .AIn. The characters come only once .AOut is open.
 ;; In: a1 = the driver's <DeviceEntry>
-;; Out: d0.w = 0, <ERROR_PORT_NOT_SET> or <ERROR_PORT_IN_USE>, d1-d2 = changed
+;; Out: d0 = 0, <ERROR_PORT_NOT_SET> or <ERROR_PORT_IN_USE>, a word, d1-d2 = changed
 .proc OpenModemInput
     bsr TakePort
     move.l a1,[PortAInput].w
@@ -212,7 +215,7 @@ PrinterOutput:
 
 ;; Opens the driver .BIn, as <OpenModemInput> does .AIn.
 ;; In: a1 = the driver's <DeviceEntry>
-;; Out: d0.w = 0, <ERROR_PORT_NOT_SET> or <ERROR_PORT_IN_USE>, d1-d2 = changed
+;; Out: d0 = 0, <ERROR_PORT_NOT_SET> or <ERROR_PORT_IN_USE>, a word, d1-d2 = changed
 .proc OpenPrinterInput
     bsr TakePort::TakePrinterPort
     move.l a1,[PortBInput].w
@@ -223,7 +226,7 @@ PrinterOutput:
 .endproc
 
 ;; Takes the modem port, if it is free or the serial drivers' already. If it can't, it returns to its caller's caller.
-;; Out: d0.w = the error, for the caller's caller, d1-d2 = changed
+;; Out: d0 = the error, for the caller's caller, a word, d1-d2 = changed
 .proc TakePort
     moveq #4,d1
     moveq #8,d2
@@ -265,8 +268,8 @@ PrinterOutput:
 
 ;; Opens the driver .AOut: makes the modem port's variables, sets the port as <SPPortA> says, and takes its interrupts.
 ;; In: a1 = the driver's <DeviceEntry>
-;; Out: d0.w = the result, d1-d4, a0, a2-a4 = changed
-.proc OpenModem
+;; Out: d0 = the result, d1-d4, a0, a word, a2-a4 = changed
+.proc OpenSerialA
     bsr TakePort
     lea [PortAVariables].w,a2
     pea [GiveModemCharacters,pc]
@@ -280,13 +283,13 @@ PrinterOutput:
     moveq #$F7 - 256,d2 ; all its interrupts, and the line to the VIA for a character
     moveq #$82 - 256,d3 ; resets channel A
     move.w [SPPortA].w,d4
-    bra OpenPrinterPort::MakeVariables
+    bra OpenSerialB::MakeVariables
 .endproc
 
-;; Opens the driver .BOut, as <OpenModem> does .AOut, with <SPPortB>.
+;; Opens the driver .BOut, as <OpenSerialA> does .AOut, with <SPPortB>.
 ;; In: a1 = the driver's <DeviceEntry>
-;; Out: d0.w = the result, d1-d4, a0, a2-a4 = changed
-.proc OpenPrinterPort
+;; Out: d0 = the result, d1-d4, a0, a word, a2-a4 = changed
+.proc OpenSerialB
     bsr TakePort::TakePrinterPort
     lea [ABusVars].w,a2
     clr.l -[a7]
@@ -345,8 +348,8 @@ PrinterOutput:
     move.b d2,[SerialVariable::INTERRUPTS,a2]
 
     ;; Sets the port.
-    ;; In: a2 = <SerialVariable>, d4.w = the setting
-    ;; Out: d0.l = 0, d1-d4, a0-a1, a3-a4 = changed
+    ;; In: a2 = <SerialVariable>, d4 = the setting, a word
+    ;; Out: d0 = 0, d1-d4, a0-a1, a long, a3-a4 = changed
     Set:
     move.w #STOP_BITS_MASK,d0
     and.w d4,d0
@@ -439,7 +442,7 @@ SerialSettings:
     moveq #GetChannel - SerialSettings,d1
 
     ;; Writes settings to the SCC's channel, those of <NextSetting> with values from <SerialVariable::FRAME> on.
-    ;; In: a2 = <SerialVariable>, a3 = the settings, d1.w = how many bytes
+    ;; In: a2 = <SerialVariable>, a3 = the settings, d1 = how many bytes, a word
     ;; Out: d0-d2, a3 = changed
     Write:
     move sr,-[a7]
@@ -485,20 +488,20 @@ ClosedSettings:
 
 ;; Closes the driver .AOut: sets the modem port back, and gives it free.
 ;; In: a1 = the driver's <DeviceEntry>
-;; Out: d0.l = 0, d1-d3, a0, a2-a6 = changed
-.proc CloseModem
+;; Out: d0 = 0, d1-d3, a0, a long, a2-a6 = changed
+.proc CloseSerialA
     clr.l [DiskHook].w
     lea [Lvl2DT + 16].w,a4
     lea [ExtStsDT + 8].w,a5
     lea [PortAVariables].w,a6
     moveq #8,d3
-    bra ClosePrinterPort::Close
+    bra CloseSerialB::Close
 .endproc
 
 ;; Closes the driver .BOut in the same way.
 ;; In: a1 = the driver's <DeviceEntry>
-;; Out: d0.l = 0, d1-d3, a0, a2-a6 = changed
-.proc ClosePrinterPort
+;; Out: d0 = 0, d1-d3, a0, a long, a2-a6 = changed
+.proc CloseSerialB
     lea [Lvl2DT].w,a4
     lea [ExtStsDT].w,a5
     lea [ABusVars].w,a6
@@ -513,7 +516,7 @@ ClosedSettings:
     DtrSet:
     bsr WaitUntilSent
     lea [ClosedSettings,pc],a3
-    moveq #CloseModem - ClosedSettings,d1
+    moveq #CloseSerialA - ClosedSettings,d1
     bsr.w SetSerialPort::Write
     lea [SerialVariable::SAVED_ROUTINES,a2],a3
     move.l [a3]+,[a5]
@@ -533,7 +536,7 @@ ClosedSettings:
 .endproc
 
 ;; Closes the drivers .AIn and .BIn: does nothing.
-;; Out: d0.l = 0
+;; Out: d0 = 0, a long
 ;; Keeps: d1-d7, a0-a7
 .proc CloseInput
     moveq #0,d0

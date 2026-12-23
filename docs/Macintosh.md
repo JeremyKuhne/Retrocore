@@ -122,12 +122,11 @@ the 128K ROM's own too, from [`LowMemory128KRom.asm`](../src/Retrocore.Machines.
 such as `SysFontFam` at `$0BA6`, and the SE a few more, such as `TimeDBRA` at `$0D00`, from
 [`LowMemory256KRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/LowMemory256KRom.asm).
 
-The Plus's and the 512K enhanced's ROM, revision 3, is being written as a native source,
-[`PlusRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/PlusRom.asm), from its start on. The debugger shows the source
-where it has reached, with its names, lines and breakpoints: the reset, the self-test, the startup up to the first
-program, system errors, the ROM's own debuggers, interrupts, the cursor, the trap dispatcher, the Device Manager, the
-keyboard's driver, events, the File Manager, QuickDraw, the Font Manager, the Memory Manager and the Toolbox's managers,
-from resources and windows to TextEdit, so far ([its log](conversions/MacPlusRom.md)).
+The Plus's and the 512K enhanced's ROM, revision 3, is there as a native source,
+[`PlusRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/PlusRom.asm), all of it ([its
+log](conversions/MacPlusRom.md)). The debugger shows it wherever the ROM runs, with its names, lines and breakpoints:
+the startup, the ROM's own debuggers, the Operating System's and the Toolbox's managers, QuickDraw, the drivers for the
+disks, the sound, the serial ports and AppleTalk, and the packages for floating-point numbers.
 
 ## What is not modeled
 

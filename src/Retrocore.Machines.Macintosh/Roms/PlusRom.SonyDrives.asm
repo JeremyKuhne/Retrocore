@@ -108,7 +108,7 @@ NEW_DRIVE_TIME = 8000
 ;; How often the driver looks whether a step is done, less 1. It also is the most steps to track 0.
 STEP_LOOKS = 80
 
-;; How many of a tenth of a millisecond a millisecond has, for the Time Manager, and the shortest time it is given.
+;; How many of a tenth of a millisecond a millisecond has, for the <TimeManager>, and the shortest time it is given.
 TENTHS = 10
 
 ;; The number of the PrimeTime trap.
@@ -118,24 +118,24 @@ PRIME_TIME_TRAP = $5A
 SLOW_TRY = 128
 FAST_TRY = 256
 
-;; How many measurements <MeanSpeed> takes, and how many of the tachometer's pulses each has.
+;; How many measurements <MeasureAt::MeanSpeed> takes, and how many of the tachometer's pulses each has.
 MEASUREMENTS = 4
 PULSES = 15
 
-;; What <MeanSpeed> divides by half the mean time of <PULSES> pulses, in the VIA's counts. The speed is then about 11.4
-;; times the turns in a minute.
+;; What <MeasureAt::MeanSpeed> divides by half the mean time of <PULSES> pulses, in the VIA's counts. The speed is then
+;; about 11.4 times the turns in a minute.
 SPEED_DIVIDEND = $04000000
 
 ;; Finds the hardware and the drive's record.
-;; Out: a0 = the IWM, <IwmBase>, a1 = <DiskVariables>, a2 = the VIA, <ViaBase>, d1.w = the record of
-;;   <DiskVariable::DRIVE> in A1's variables
+;; Out: a0 = the IWM, <IwmBase>, a1 = <DiskVariables>, a2 = the VIA, <ViaBase>, d1 = the record of <DiskVariable::DRIVE>
+;;   in A1's variables, a word
 ;; Keeps: d0, d2-d7, a3-a7
 .proc PointToDrive
     movea.l [IwmAddress].w,a0
     movea.l [ViaAddress].w,a2
 
     ;; Finds the drive's record.
-    ;; Out: a1 = <DiskVariables>, d1.w = the record of <DiskVariable::DRIVE> in them
+    ;; Out: a1 = <DiskVariables>, d1 = the record of <DiskVariable::DRIVE> in them, a word
     ;; Keeps: d0, d2-d7, a0, a2-a7
     Record:
     movea.l [DiskVariables].w,a1
@@ -146,8 +146,9 @@ SPEED_DIVIDEND = $04000000
 .endproc
 
 ;; Sets a drive's lines, for a register or a command.
-;; In: d0.b = one of <DriveLine> or <DriveCommand>
-;; Out: d0.b = 0, a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA, d1.w = the drive's record in A1's variables
+;; In: d0 = one of <DriveLine> or <DriveCommand>, a byte
+;; Out: d0 = 0, a byte, a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA, d1 = the drive's record in A1's variables, a
+;;   word
 ;; Keeps: d2-d7, a3-a7
 .proc SetDriveLine
     bsr PointToDrive
@@ -183,16 +184,16 @@ SPEED_DIVIDEND = $04000000
 .endproc
 
 ;; Reads one of a drive's registers.
-;; In: d0.b = one of <DriveLine>
-;; Out: d0.b = its value in bit 7, negative = set for 1, a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA, d1.w = the
-;;   drive's record in A1's variables
+;; In: d0 = one of <DriveLine>, a byte
+;; Out: d0 = its value in bit 7, a byte, negative = set for 1, a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA,
+;;   d1 = the drive's record in A1's variables, a word
 ;; Keeps: d2-d7, a3-a7
 .proc ReadDriveLine
     bsr SetDriveLine
 
     ;; Reads the register that the lines are set for.
     ;; In: a0 = the IWM
-    ;; Out: d0.b = its value in bit 7, negative = set for 1
+    ;; Out: d0 = its value in bit 7, a byte, negative = set for 1
     ;; Keeps: d1-d7, a0-a7
     Again:
     move sr,-[a7]
@@ -206,8 +207,9 @@ SPEED_DIVIDEND = $04000000
 .endproc
 
 ;; Has a drive do something.
-;; In: d0.b = one of <DriveCommand>
-;; Out: d0.b = 0, a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA, d1.w = the drive's record in A1's variables
+;; In: d0 = one of <DriveCommand>, a byte
+;; Out: d0 = 0, a byte, a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA, d1 = the drive's record in A1's variables, a
+;;   word
 ;; Keeps: d2-d7, a3-a7
 .proc CommandDrive
     bsr SetDriveLine
@@ -250,8 +252,8 @@ SPEED_DIVIDEND = $04000000
 .endproc
 
 ;; Sets the speed for a track, and works out how long the motor takes to get there.
-;; In: d6.w = the track, 0 to 79, or one below 0 if it isn't known
-;; Out: a1 = <DiskVariables>, d1.w = the drive's record in them, d0, d2, a0 = changed
+;; In: d6 = the track, 0 to 79, or one below 0 if it isn't known, a word
+;; Out: a1 = <DiskVariables>, d1 = the drive's record in them, a word, d0, d2, a0 = changed
 ;; Keeps: d3-d7, a2-a7
 .proc SetTrackSpeed
     bsr.w PointToDrive::Record
@@ -299,8 +301,8 @@ SPEED_DIVIDEND = $04000000
     move.w d0,[DiskVariable::SPEED_WAIT,a1]
 
     ;; Sets a speed.
-    ;; In: d2.w = the speed, 0 to <FASTEST_SPEED>
-    ;; Out: a1 = <DiskVariables>, d1.w = the drive's record in them, d0, d2, a0 = changed
+    ;; In: d2 = the speed, 0 to <FASTEST_SPEED>, a word
+    ;; Out: a1 = <DiskVariables>, d1 = the drive's record in them, a word, d0, d2, a0 = changed
     ;; Keeps: d3-d7, a2-a7
     Write:
     move.w d2,[LastDriveSpeed].w
@@ -359,7 +361,7 @@ SlowerBytes:
     .byte %01111011, %11111111, %01000000, 0
 
 ;; Sets the speed for a track and moves the heads there, through <SeekVector>.
-;; In: d6.w = the track, with or without <SIDE_1_BIT>
+;; In: d6 = the track, with or without <SIDE_1_BIT>, a word
 .proc GoToTrack
     bclr #SIDE_1_BIT,d6
     bsr.w SetTrackSpeed
@@ -368,9 +370,9 @@ SlowerBytes:
 .endproc
 
 ;; Moves the heads to a track, and waits until they have settled and the speed is right.
-;; In: d6.w = the track, 0 to 79, <DiskVariable::SPEED_WAIT> = how long the speed takes yet
-;; Out: d0.w = the track, or one of the errors, negative = set for an error, a1 = <DiskVariables>, d1-d2, d5, d7, a0,
-;;   a2, a4-a6 = changed
+;; In: d6 = the track, 0 to 79, a word, DiskVariable::SPEED_WAIT = how long the speed takes yet
+;; Out: d0 = the track, or one of the errors, a word, negative = set for an error, a1 = <DiskVariables>, d1-d2, d5, d7,
+;;   a0, a2, a4-a6 = changed
 ;; Keeps: d3-d4, d6, a3
 .proc MoveHeads
     movea.l [a7]+,a6
@@ -420,7 +422,7 @@ SlowerBytes:
 .endproc
 
 ;; Waits until a step is done: for <DiskVariable::STEP_TIME>, or until a drive that regulates its speed itself says so.
-;; In: a1 = <DiskVariables>, d1.w = the drive's record in them
+;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word
 .proc WaitStep
     move.w [DiskVariable::STEP_TIME,a1],d0
     bsr WaitOldDrive
@@ -434,7 +436,7 @@ SlowerBytes:
 
 ;; Waits, if the drive doesn't regulate its speed itself, and then returns to the caller's caller. With another drive,
 ;; it returns to the caller at once.
-;; In: a1 = <DiskVariables>, d1.w = the drive's record in them, d0.w = how long, in tenths of a millisecond
+;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word, d0 = how long, in tenths of a millisecond, a word
 .proc WaitOldDrive
     tst.b [DriveRecord::OWN_SPEED,a1,d1.w]
     bpl OldDrive
@@ -449,8 +451,8 @@ SlowerBytes:
 .endproc
 
 ;; Waits until the motor is up to speed and the heads have settled.
-;; In: a1 = <DiskVariables>, d1.w = the drive's record in them, d0.w = how long a drive without its own speed takes,
-;;   d2.w = how long to wait before another one is asked: both in tenths of a millisecond
+;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word, d0 = how long a drive without its own speed takes,
+;;   a word, d2 = how long to wait before another one is asked, a word: both in tenths of a millisecond
 .proc WaitUntilReady
     bsr WaitOldDrive
     movea.l [a7]+,a4
@@ -476,10 +478,10 @@ SlowerBytes:
     rts
 .endproc
 
-;; Has the Time Manager go on with the caller after a while, and returns to the caller's caller, with 0 in D0.
-;; In: d0.w = how long, in tenths of a millisecond
-;; Out: d0 = 0, a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA, d1.w = the drive's record in A1's variables: all this
-;;   when the caller goes on, d2 = changed
+;; Has the <TimeManager> go on with the caller after a while, and returns to the caller's caller, with 0 in D0.
+;; In: d0 = how long, in tenths of a millisecond, a word
+;; Out: d0 = 0, a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA, d1 = the drive's record in A1's variables, a word: all
+;;   this when the caller goes on, d2 = changed
 ;; Keeps: d3-d7, a3-a6
 .proc WaitWithTimer
     bsr StartDiskTimer
@@ -495,9 +497,10 @@ SlowerBytes:
     rts
 .endproc
 
-;; Starts the driver's task of the Time Manager, and takes its time off <DiskVariable::SPEED_WAIT>.
-;; In: d0.w = how long, in tenths of a millisecond: at least a millisecond is taken, and the rest of one is left out
-;; Out: a1 = <DiskVariables>, d1.w = the drive's record in them, d0, a0 = changed
+;; Starts the driver's task of the <TimeManager>, and takes its time off <DiskVariable::SPEED_WAIT>.
+;; In: d0 = how long, in tenths of a millisecond, a word: at least a millisecond is taken, and the rest of one is left
+;;   out
+;; Out: a1 = <DiskVariables>, d1 = the drive's record in them, a word, d0, a0 = changed
 ;; Keeps: d2-d7, a2-a7
 .proc StartDiskTimer
     movea.l [DiskVariables].w,a1
@@ -523,7 +526,7 @@ SlowerBytes:
     rts
 .endproc
 
-;; The driver's task of the Time Manager: goes on where the driver waits, at <DiskResume>, with 0 in D0.
+;; The driver's task of the <TimeManager>: goes on where the driver waits, at <DiskResume>, with 0 in D0.
 ;; Keeps: d0-d7, a0-a6
 .proc ResumeDisk
     movem.l d0-d7/a0-a6,-[a7]
@@ -555,8 +558,8 @@ SlowerBytes:
 .endproc
 
 ;; Sets the IWM's mode, if it hasn't got it, and moves the heads to track 0.
-;; Out: d0.w = 0, or one of the errors, negative = set for an error, a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA,
-;;   d1.w = the drive's record in A1's variables, d2, d5, d7, a4-a5 = changed
+;; Out: d0 = 0, or one of the errors, a word, negative = set for an error, a0 = the IWM, a1 = <DiskVariables>, a2 = the
+;;   VIA, d1 = the drive's record in A1's variables, d2, d5, d7, a word, a4-a5 = changed
 ;; Keeps: d3-d4, d6, a3, a6
 .proc FindTrack0
     movea.l [a7]+,a5
@@ -627,8 +630,8 @@ SlowerBytes:
 .endproc
 
 ;; Has the drive's motor go off after a while, or at once.
-;; In: d0.w = after how many half seconds, or 0
-;; Out: a1 = <DiskVariables>, d1.w = the drive's record in them; for 0: d0 = 0, a0 = the IWM, a2 = the VIA
+;; In: d0 = after how many half seconds, or 0, a word
+;; Out: a1 = <DiskVariables>, d1 = the drive's record in them, a word; for 0: d0 = 0, a0 = the IWM, a2 = the VIA
 ;; Keeps: d2-d7, a3-a7
 .proc TurnMotorOff
     bsr.w PointToDrive::Record
@@ -670,13 +673,14 @@ SlowerBytes:
 .endproc
 
 ;; Finds the hardware and the drive's record, and selects the drive, through <SelectDriveVector>.
-;; Out: a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA, d1.w = the drive's record in A1's variables, d0 = changed
+;; Out: a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA, d1 = the drive's record in A1's variables, a word,
+;;   d0 = changed
 ;; Keeps: d2-d7, a3-a7
 .proc SelectDrive
     bsr.w PointToDrive
 
     ;; Selects the drive.
-    ;; In: a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA, d1.w = the drive's record in A1's variables
+    ;; In: a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA, d1 = the drive's record in A1's variables, a word
     ;; Out: d0 = changed
     ;; Keeps: d1-d7, a0-a7
     Select:
@@ -689,7 +693,7 @@ SlowerBytes:
 ;; Behind the connector for the external drive there may be several devices: the hard disks, each with a connector for
 ;; the next one, and last a disk drive. The first one answers when the IWM turns its drive on, and a pulse on LSTRB with
 ;; all the lines on has the next one answer in its place. A disk drive never lets another one answer.
-;; In: a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA, d1.w = the drive's record in A1's variables
+;; In: a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA, d1 = the drive's record in A1's variables, a word
 ;; Out: d0 = changed
 ;; Keeps: d1-d7, a0-a7
 .proc ChooseDrive
@@ -757,8 +761,8 @@ SlowerBytes:
     bra PassOn
 .endproc
 
-;; The fastest and the slowest speed that are right for each 16 tracks, as <MeanSpeed> gives them. They are 2% to either
-;; side of 394, 430, 472, 525 and 590 turns in a minute.
+;; The fastest and the slowest speed that are right for each 16 tracks, as <MeasureAt::MeanSpeed> gives them. They are
+;; 2% to either side of 394, 430, 472, 525 and 590 turns in a minute.
 SpeedLimits:
     .dbyt $11E9, $1135, $138A, $12C6, $157F, $14A7, $17E2, $16F2, $1ADE, $19D0
 
@@ -770,8 +774,8 @@ SpeedLimits:
 
 ;; Finds out which speeds to ask a drive for: measures two of them, and works out the others as if all were on a line. A
 ;; drive that regulates its speed itself only gets the time to start.
-;; In: a1 = <DiskVariables>, d1.w = the drive's record in them
-;; Out: d0.w = 0, or an error, zero = set for 0, negative = set for an error, d1-d7, a0-a5 = changed
+;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word
+;; Out: d0 = 0, or an error, a word, zero = set for 0, negative = set for an error, d1-d7, a0-a5 = changed
 ;; Keeps: a6
 .proc FindSpeeds
     tst.b [DriveRecord::OWN_SPEED,a1,d1.w]
@@ -841,8 +845,8 @@ SpeedLimits:
 .endproc
 
 ;; Sets a speed, waits until the motor has it, and measures it.
-;; In: d2.w = the speed to ask for
-;; Out: d0.w = 0, or an error, negative = set for an error, d4 = the speed, d1-d2, d5, a0-a3 = changed
+;; In: d2 = the speed to ask for, a word
+;; Out: d0 = 0, or an error, a word, negative = set for an error, d4 = the speed, d1-d2, d5, a0-a3 = changed
 .proc MeasureAt
     movea.l [a7]+,a3
     bsr.w SetTrackSpeed::Write
@@ -871,7 +875,7 @@ SpeedLimits:
     rts
 .endproc
 
-;; Measures how long <PULSES> of the tachometer's pulses take, with timer 2 of the VIA. The Time Manager's own time is
+;; Measures how long <PULSES> of the tachometer's pulses take, with timer 2 of the VIA. The <TimeManager>'s own time is
 ;; lost.
 ;; Out: d0 = the time in the VIA's counts, or <ERROR_NO_DRIVE> if it is too long, negative = set for that
 ;; Keeps: d1-d7, a0-a6
@@ -953,7 +957,7 @@ SpeedLimits:
     moveq #ERROR_NO_DRIVE,d0
 
     ;; Goes on at <DiskResume>.
-    ;; In: d0.w = the result
+    ;; In: d0 = the result, a word
     ;; Out: zero = set for 0, negative = set for an error
     Resume:
     move.l [DiskResume].w,-[a7]
@@ -1010,7 +1014,7 @@ SpeedLimits:
 .endproc
 
 ;; Checks if there is a new disk in a drive, and posts the event for it.
-;; In: d3.w = the drive's number, a1 = <DiskVariables>
+;; In: d3 = the drive's number, a word, a1 = <DiskVariables>
 ;; Out: a0 = the IWM, a1 = <DiskVariables>, d0-d2, a2 = changed
 ;; Keeps: d3-d7, a3-a7
 .proc CheckDrive

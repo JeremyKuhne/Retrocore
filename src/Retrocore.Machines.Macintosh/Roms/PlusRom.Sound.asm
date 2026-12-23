@@ -9,7 +9,7 @@
 
 ;; The word at the start of the data that is written to the sound's driver.
 .enum SoundKind
-    ;; Square waves, one <SquareTone> after the other. Any negative word has these.
+    ;; Square waves, one tone of <SQUARE_TONE_BYTES> after the other. Any negative word has these.
     ;; Also: swMode (INSIDEMAC3)
     SQUARE = -1
     ;; A sound that is all in the data, a <FreeSound>.
@@ -22,8 +22,7 @@
 
 ;; The data for <SoundKind::FREE>, as offsets.
 .enum FreeSound
-    ;; How far to go in the bytes for each line of the screen, in 65,536ths: a long.
-    ;; Also: count (INSIDEMAC3)
+    ;; How far to go in the bytes for each line of the screen, in 65,536ths: a long. The documents call it "count".
     STEP = 2
     ;; The bytes, one for each level of the sound.
     ;; Also: waveBytes (INSIDEMAC3)
@@ -127,7 +126,7 @@ SoundDriver:
 .endproc
 
 ;; Takes <SoundTask> from the vertical blanking's queue.
-;; Out: d0, a0-a1 = changed
+;; Out: d0 = changed, a0-a1 = changed
 .proc StopTask
     tst.b [SoundPlaying].w
     beq Done
@@ -226,11 +225,10 @@ SoundDriver:
     beq.w StartFreeSound
     bpl.w StartFourTones
 
-    ;; Starts one tone of a square wave. A tone that has no ticks ends the sound.
+    ;; Starts one tone of a square wave. A tone that has no ticks ends the sound. Its words go to D0, half a wave in the
+    ;; VIA's counts, D1, the level, and D2, the ticks.
     ;; In: a0 = the request, a1 = the tone, <SQUARE_TONE_BYTES> of data
     ;; Out: d0 = 0
-
-    ; D0 is half a wave in the VIA's counts, D1 the level and D2 the ticks.
     StartTone:
     movem.w [a1]+,d0-d2
     tst.w d2
@@ -355,8 +353,10 @@ SoundDriver:
 .endproc
 
 ;; <SoundTask>'s routine for four tones: makes the next frame's sound. Each of its bytes is a quarter of the sum of the
-;; tones' bytes. If only the first tone moves, the others are summed once.
-;; Keeps: d0-d7, a0-a6
+;; tones' bytes. If only the first tone moves, the others are summed once. At the end of the sound it ends the request,
+;; and <EndRequest> doesn't keep all registers.
+;; Out: d0-d2, a0-a1 = changed at the end of the sound
+;; Keeps: d3-d7, a2-a6
 .proc PlayFourTones
     movem.l d0-d7/a0-a6,-[a7]
     movea.l [SoundPtr].w,a6

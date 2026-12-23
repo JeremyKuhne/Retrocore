@@ -231,8 +231,7 @@ REST_OF_PACKET = 2
 
 ;; The parameters of the driver's control calls, as offsets. Not all of them have all.
 .enum MppParam
-    ;; The call's code, one of <MppControl>: a word.
-    ;; Also: csCode (INSIDEMAC3)
+    ;; The call's code, one of <MppControl>, at <IoParam::CONTROL_CODE>: a word.
     CODE = $1A
     ;; The socket, or the packets' type: a byte.
     ;; Also: socket (INSIDEMAC3), protType (INSIDEMAC3)
@@ -309,7 +308,7 @@ MppRoutines:
     jsr [NamesRoutines::Second - NamesRoutines,a3]
 
     ;; Goes to the routine for the control calls about names.
-    ;; In: d3.w = the call's code, counted from <MppControl::ANSWER_LOOKUP>, a0 = the parameter block,
+    ;; In: d3 = the call's code, counted from <MppControl::ANSWER_LOOKUP>, a word, a0 = the parameter block,
     ;;   a2 = <MppVariable>
     MoreCalls:
     move.l [MppVariable::MORE_CALLS,a2],d2
@@ -334,7 +333,7 @@ MppRoutines:
 .endproc
 
 ;; Sets the routine for the control calls about names, and has it make its variables.
-;; In: d3.w = 7, for its first call, a2 = <MppVariable>
+;; In: d3 = 7, for its first call, a word, a2 = <MppVariable>
 ;; Out: d0-d1, d3, a0-a1, a3 = changed
 .proc StartNames
     lea [NamesControl,pc],a3
@@ -350,8 +349,8 @@ MppRoutines:
     bra CloseSocket::End
 
     ;; Opens a socket.
-    ;; In: a1 = its listener, a2 = <MppVariable>, d1.b = its number, 1 to 127, or 0 for a new one
-    ;; Out: d0.w = 0, or <ERROR_SOCKET>, d1.b = the number, d2 = changed
+    ;; In: a1 = its listener, a2 = <MppVariable>, d1 = its number, 1 to 127, or 0 for a new one, a byte
+    ;; Out: d0 = 0, or <ERROR_SOCKET>, a word, d1 = the number, a byte, d2 = changed
     ;; Keeps: d3-d7, a0-a7
     Open:
     moveq #ERROR_SOCKET,d0
@@ -400,8 +399,8 @@ MppRoutines:
     bra LoadNames::ToDone
 
     ;; Finds an open socket.
-    ;; In: d1.b = its number, a2 = <MppVariable>
-    ;; Out: zero = set if it is open, d2.w = its place
+    ;; In: d1 = its number, a byte, a2 = <MppVariable>
+    ;; Out: zero = set if it is open, d2 = its place, a word
     ;; Keeps: d0-d1, d3-d7, a0-a7
     Find:
     moveq #SOCKET_PLACES - 1,d2
@@ -427,9 +426,9 @@ MppRoutines:
 
 ;; Sends a datagram, with a short header if it stays on this network. It fills in both headers, but for the address that
 ;; it goes to and <DatagramHeader::TYPE>, which are where a long header has them.
-;; In: a1 = its parts, the first being the headers, a2 = <MppVariable>, d1.b = the socket that sends it, d3.b = 0 for no
-;;   checksum
-;; Out: d0.w = the result, d1-d3, a0-a1, a3 = changed
+;; In: a1 = its parts, the first being the headers, a2 = <MppVariable>, d1 = the socket that sends it, a byte, d3 = 0
+;;   for no checksum, a byte
+;; Out: d0 = the result, d1-d3, a word, a0-a1, a3 = changed
 .proc SendDatagram
     moveq #ERROR_SOCKET,d0
     tst.b d1
@@ -483,8 +482,8 @@ MppRoutines:
     rts
 
     ;; Adds bytes to a checksum: each is added, and then the sum is shifted around by one bit.
-    ;; In: a0 = the bytes, d0.w = how many, d3.w = the sum, d2's second byte = 0
-    ;; Out: d3.w = the sum, a0 = after them, d0.w = 0
+    ;; In: a0 = the bytes, d0 = how many, a word, d3 = the sum, a word, d2's second byte = 0
+    ;; Out: d3 = the sum, a word, a0 = after them, d0 = 0, a word
     AddToSum:
     move.b [a0]+,d2
     add.w d2,d3
@@ -535,7 +534,7 @@ MppRoutines:
 ;; The routine for packets of <LinkType::LONG_DATAGRAM>: reads the rest of the header, and calls the socket's listener
 ;; if it is for this network.
 ;; In: a0-a1 = the SCC, a2 = <MppVariable>, a3 = after the five bytes that have been read, a4 = the routines that read a
-;;   packet, d1.w = how many bytes there are yet
+;;   packet, d1 = how many bytes there are yet, a word
 .proc TakeLongDatagram
     moveq #DatagramHeader::SIZE - DatagramHeader::CHECKSUM,d3
     move.w [MppVariable::NETWORK,a2],d2
@@ -548,7 +547,7 @@ MppRoutines:
 
 ;; The routine for packets of <LinkType::SHORT_DATAGRAM>: reads the rest of the header, and calls the socket's listener.
 ;; In: a0-a1 = the SCC, a2 = <MppVariable>, a3 = after the five bytes that have been read, a4 = the routines that read a
-;;   packet, d1.w = how many bytes there are yet
+;;   packet, d1 = how many bytes there are yet, a word
 .proc TakeShortDatagram
     moveq #SHORT_HEADERS - DatagramHeader::CHECKSUM,d3
     jsr [a4]
@@ -607,8 +606,8 @@ MppRoutines:
     bra MppNoStatus::Done
 
     ;; Finds the routine for a type of packets.
-    ;; In: d1.b = the type, a2 = <MppVariable>
-    ;; Out: zero = set if there is one, d2.w = its place
+    ;; In: d1 = the type, a byte, a2 = <MppVariable>
+    ;; Out: zero = set if there is one, d2 = its place, a word
     ;; Keeps: d0-d1, d3-d7, a0-a7
     Find:
     moveq #TYPE_PLACES - 1,d2
@@ -646,12 +645,12 @@ MppRoutines:
     moveq #ERROR_STATUS,d0
 
     ;; Ends the driver's call.
-    ;; In: d0.w = the result
+    ;; In: d0 = the result, a word
     Done:
     movea.l [PortBInput].w,a1
 
     ;; Ends the driver's call.
-    ;; In: d0.w = the result, a1 = the driver's <DeviceEntry>
+    ;; In: d0 = the result, a word, a1 = the driver's <DeviceEntry>
     DoneWithEntry:
     move.l [JIODone].w,-[a7]
     rts

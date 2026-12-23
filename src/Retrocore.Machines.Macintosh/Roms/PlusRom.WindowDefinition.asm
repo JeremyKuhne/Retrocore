@@ -7,12 +7,13 @@
 ;; The kinds are a document's window, with a title, a shadow of a point, and boxes to close, zoom and size it, a
 ;; dialog's double frame, a plain frame, and a frame with a shadow of two points.
 ;;
-;; A window that can be zoomed keeps two rectangles, for its own size and for the whole screen, <WindowSizes>. It counts
-;; as zoomed if it is within 7 points of the second.
+;; A window that can be zoomed keeps two rectangles, for its own size and for the whole screen, <ZoomData>. It counts as
+;; zoomed if it is within 7 points of the second.
 
 ;; The stack of the definition procedure, as offsets from A6: the font's measures as <GetFontInfo> gives them, of which
 ;; the last two are written over with the title's, a region for any use, and the parameters.
 .enum WindowDefinitionCall
+    LOCALS = -12
     ;; A region's handle.
     REGION = -12
     ;; Where a title's text is in its line.
@@ -58,18 +59,8 @@ WINDOW_DEFINITION_PARAMETERS = 12
 NO_SIZE_BOX_BIT = 2
 ZOOM_BOX_BIT = 3
 
-;; The two sizes of a window that can be zoomed, whose handle is at <WindowRecord::DATA>, as offsets: rectangles on the
-;; screen.
-.enum WindowSizes
-    ;; The size that the user has given it.
-    ;; Also: userState (INSIDEMAC4)
-    OWN = 0
-    ;; The whole screen, or what the program has put here.
-    ;; Also: stdState (INSIDEMAC4)
-    ZOOMED = 8
-    ;; How many bytes this has.
-    SIZE = 16
-.endenum
+;; How many bytes a <ZoomData> has.
+ZOOM_DATA_BYTES = 16
 
 ;; The fewest lines that a title has, and the lines of its boxes with the lines above and below them.
 LEAST_TITLE_LINES = 19
@@ -109,7 +100,7 @@ SIZE_BOX_POINTS = 14
     .byte "WDEF"
     .dbyt 0, 5 ; its number and version
     Start:
-    link a6,#-$000C
+    link a6,#WindowDefinitionCall::LOCALS
     movem.l d3-d7/a1-a4,-[a7]
 
     ; All is drawn in the Window Manager's port.
@@ -177,7 +168,7 @@ WindowRoutines:
     clr.b [WindowRecord::ZOOMS,a3]
     tst.w [ROM85].w
     bmi Done
-    moveq #WindowSizes::SIZE,d0
+    moveq #ZOOM_DATA_BYTES,d0
     Trap NewHandle, CLEAR
     bne Done
     addq.b #1,[WindowRecord::ZOOMS,a3]
@@ -185,7 +176,7 @@ WindowRoutines:
     movea.l [a0],a4
 
     ; The whole screen, but for a margin, the menu bar and the title.
-    addq.w #WindowSizes::ZOOMED,a4
+    addq.w #ZoomData::STANDARD,a4
     movea.l [a5],a1
     move.l [QuickDrawGlobals::SCREEN + BitMap::BOUNDS,a1],[a4]+
     move.l [QuickDrawGlobals::SCREEN + BitMap::BOUNDS + 4,a1],[a4]+
@@ -203,8 +194,8 @@ WindowRoutines:
     ;; Out: d0-d2, a0-a1 = changed
     KeepSize:
     move.l a4,-[a7]
-    move.l [$0010,a3],[a4]
-    move.l [$0014,a3],[Rectangle::BOTTOM,a4]
+    move.l [DrawingPort::RECTANGLE,a3],[a4]
+    move.l [DrawingPort::RECTANGLE + Rectangle::BOTTOM,a3],[Rectangle::BOTTOM,a4]
     move.l [DrawingPort::BITS + BitMap::BOUNDS,a3],-[a7]
     neg.w [a7]
     neg.w [2,a7]
@@ -222,7 +213,7 @@ WindowRoutines:
     bsr MakeWindow::KeepSize
     movea.l [WindowRecord::DATA,a3],a0
     movea.l [a0],a2
-    addq.w #WindowSizes::ZOOMED,a2
+    addq.w #ZoomData::STANDARD,a2
     bsr IsNear
     bne NotZoomed
     bsr IsNear
@@ -256,7 +247,7 @@ WindowRoutines:
 .endproc
 
 ;; Checks whether a window has a box to zoom it.
-;; In: a3 = the window, d6.w = <WindowDefinitionCall::KIND>
+;; In: a3 = the window, d6 = <WindowDefinitionCall::KIND>, a word
 ;; Out: zero = set if not
 ;; Keeps: d0-d7, a0-a7
 .proc CanZoom
@@ -278,7 +269,7 @@ WindowRoutines:
 .endproc
 
 ;; Draws a window's frame, or inverts one of its boxes: <WindowMessage::DRAW>.
-;; In: d3.w = 0 for the frame, or <WindowHit::CLOSE_BOX>, or a higher number for the box to zoom it
+;; In: d3 = 0 for the frame, or <WindowHit::CLOSE_BOX>, or a higher number for the box to zoom it, a word
 .proc DrawWholeFrame
     tst.b [WindowRecord::VISIBLE,a3]
     beq.w Done
@@ -347,7 +338,7 @@ WindowRoutines:
     move.l [OneOne].w,d4
 
     ;; Draws the frame around the whole window.
-    ;; In: d4 = how far the shadow goes, in both words, a3 = the window, d5.w = <WindowShape>
+    ;; In: d4 = how far the shadow goes, in both words, a3 = the window, d5 = <WindowShape>, a word
     DrawFrame:
     movea.l [WindowRecord::STRUCTURE,a3],a0
     movea.l [a0],a0
@@ -402,7 +393,7 @@ TitleStripes:
     .byte $FF, $00, $FF, $00, $FF, $00, $FF, $00
 
 ;; Gets the rectangle of a window's title into <Scratch8>.
-;; In: a3 = the window, d7.w = the title's lines
+;; In: a3 = the window, d7 = the title's lines, a word
 ;; Out: a0 = <Scratch8>, d0, a1 = changed
 ;; Keeps: d1-d7, a2-a7
 .proc GetTitle
@@ -430,7 +421,7 @@ TitleStripes:
     moveq #Mode::XOR,d0
 
     ;; Draws the box to zoom a window in its title.
-    ;; In: a1 = the image, d0.w = the <Mode>, <Scratch8> = the title's rectangle
+    ;; In: a1 = the image, d0 = the <Mode>, a word, Scratch8 = the title's rectangle
     DrawAtRight:
     lea [Scratch8].w,a0
     move.w [Rectangle::RIGHT,a0],[Rectangle::LEFT,a0]
@@ -442,7 +433,7 @@ TitleStripes:
     moveq #Mode::XOR,d0
 
     ;; Draws the box to close a window in its title.
-    ;; In: a1 = the image, d0.w = the <Mode>, <Scratch8> = the title's rectangle
+    ;; In: a1 = the image, d0 = the <Mode>, a word, Scratch8 = the title's rectangle
     DrawAtLeft:
     lea [Scratch8].w,a0
     moveq #CLOSE_BOX_LEFT,d1
@@ -471,8 +462,9 @@ TitleStripes:
 .endproc
 
 ;; Draws a window's title in the middle of its line, or from the box on if it is too long.
-;; In: a3 = the window, <Scratch8> = the title's rectangle inside the frame, d6.w = <WindowDefinitionCall::KIND>
-;; Out: d3.w = where the stripes at its left end, d4.w = where those at its right start, d0-d2, a0-a1 = changed
+;; In: a3 = the window, Scratch8 = the title's rectangle inside the frame, d6 = <WindowDefinitionCall::KIND>, a word
+;; Out: d3 = where the stripes at its left end, a word, d4 = where those at its right start, d0-d2, a word, a0-a1 =
+;;   changed
 .proc DrawTitle
     move.w [Scratch8 + 6].w,d4
     move.w d4,d3
@@ -772,8 +764,8 @@ CloseBoxPressed:
 .endproc
 
 ;; Draws a box's image into the port in use.
-;; In: a1 = the image, two bytes a line, d1 = its lines and its points, d0.w = the <Mode>, <Scratch8> = the rectangle
-;;   for it
+;; In: a1 = the image, two bytes a line, d1 = its lines and its points, d0 = the <Mode>, a word, Scratch8 = the
+;;   rectangle for it
 ;; Out: d0-d2, a0-a1 = changed
 .proc CopyImage
     lea [IconImage].w,a0

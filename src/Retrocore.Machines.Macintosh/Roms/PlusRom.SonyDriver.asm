@@ -7,7 +7,7 @@
 ;; PlusRom.HardDisk20.asm the hard disks.
 ;;
 ;; The driver doesn't loop until a head has settled or a motor is up to speed. It keeps its place in <DiskResume>, has
-;; the Time Manager call it back, and returns to whoever called it (<WaitWithTimer>). So a routine that waits must not
+;; the <TimeManager> call it back, and returns to whoever called it (<WaitWithTimer>). So a routine that waits must not
 ;; have anything of its own on the stack, and a routine that calls one keeps its return address in a register.
 ;;
 ;; While a sector goes by, interrupts are off, and serial port A's bytes would be lost: whatever reads or writes the
@@ -41,7 +41,7 @@
     ;; The first of the sectors that are wanted. While a disk is formatted, how many sectors a track has.
     FIRST_SECTOR = $20
     ;; A long with a bit for each sector that is wanted yet. While a disk is formatted, its first word is how many
-    ;; <SectorTemplate::SYNC> groups are before a sector.
+    ;; <Template::SYNC> groups are before a sector.
     SECTORS = $22
     ;; For a write without a buffer for tags, the number of the first block in its file.
     TAG_BLOCK = $26
@@ -114,7 +114,7 @@
     LAST_DRIVE = $112
     ;; The drive whose motor is to go off.
     MOTOR_DRIVE = $116
-    ;; The Time Manager's task, with which the driver waits.
+    ;; The <TimeManager>'s task, with which the driver waits.
     ;;
     ;; It has only 12 bytes, while <PrimeTimeRoutine> writes 14: the time's low word goes over the high word of
     ;; <DiskVariable::GROW_ZONE>. *Inside Macintosh*, Volume IV, gives a task 12 bytes too.
@@ -169,7 +169,6 @@
     ;; Also: sides (INSIDEMAC3)
     TWO_HEADS = 5
     ;; The drive's entry in the drive queue, a <Drive>, and in it, 1 if the disk's size follows it.
-    ;; Also: qLink (INSIDEMAC3)
     QUEUE_ENTRY = 6
     QUEUE_TYPE = $0A
     ;; Bit 7 is set if the disk has two sides.
@@ -200,7 +199,7 @@
 
 ;; What the driver keeps of a drive's speed for 16 tracks, as offsets.
 .enum ZoneSpeed
-    ;; Which speed to ask for, from 0 to <FASTEST>: a word.
+    ;; Which speed to ask for, from 0 to <FASTEST_SPEED>: a word.
     SPEED = 0
     ;; How much to change that when the drive is just too fast or too slow: a word.
     STEP = 2
@@ -333,7 +332,7 @@ DiskConstants:
 
 ;; Writes routines' addresses into vectors.
 ;; In: a0 = the routines, as words from D0, a1 = the vectors, d0 = that address, d1 = how many, less 1
-;; Out: a0-a1 = after the last ones, d1.w = -1, d2 = changed
+;; Out: a0-a1 = after the last ones, d1 = -1, a word, d2 = changed
 ;; Keeps: d0, d3-d7, a2-a7
 .proc CopyVectors
     moveq #0,d2
@@ -489,7 +488,7 @@ DiskConstants:
 
 ;; Ends the driver's request. This entry is for a hard disk's <DiskControl::EJECT>: has <WatchDrives> look at the drive
 ;; again, and gives the error of a call that there isn't.
-;; In: a1 = <DiskVariables>, d1.w = the drive's record in them
+;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word
 .proc EndDiskCall
     clr.b [DriveRecord::DISK,a1,d1.w]
 
@@ -499,7 +498,7 @@ DiskConstants:
     moveq #ERROR_CONTROL,d0
 
     ;; Ends a request, with <JIODone>.
-    ;; In: d0.w = the result, which goes into <DriverError> unless it is 0
+    ;; In: d0 = the result, which goes into <DriverError> unless it is 0, a word
     End:
     tst.w d0
     beq NoError
@@ -529,7 +528,7 @@ ControlTable:
 
 ;; Does a control call, one of <DiskControl>.
 ;; In: a0 = the request, an <IoParam>
-;; Out: d0.w = the result, for a call that has ended, or 0, d1-d4, a0-a4 = changed
+;; Out: d0 = the result, for a call that has ended, or 0, d1-d4, a word, a0-a4 = changed
 .proc ControlDisk
     move.w [IoParam::CONTROL_CODE,a0],d0
     cmpi.w #CONTROL_KILL,d0
@@ -600,7 +599,7 @@ ControlTable:
 .endproc
 
 ;; The control call that ejects a disk drive's disk.
-;; In: a1 = <DiskVariables>, d1.w = the drive's record in them
+;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word
 .proc EjectDisk
     bsr.w ForgetCachedTrack
     moveq #0,d0
@@ -657,7 +656,8 @@ ControlTable:
 
 ;; Marks the driver as busy, and finds the drive of a request.
 ;; In: a0 = the request, an <IoParam>
-;; Out: d0 = 0, or <ERROR_NO_SUCH_DRIVE>, zero = set for 0, a1 = <DiskVariables>, d1.w = the drive's record in them
+;; Out: d0 = 0, or <ERROR_NO_SUCH_DRIVE>, zero = set for 0, a1 = <DiskVariables>, d1 = the drive's record in them, a
+;;   word
 ;; Keeps: d2-d7, a0, a2-a7
 .proc FindRequestDrive
     movea.l [DiskVariables].w,a1
@@ -709,7 +709,9 @@ ControlTable:
     cmpi.b #DISK_USED,[DriveRecord::DISK,a1,d1.w]
     beq CheckWrite
 
-    ; A disk that hasn't been used yet: finds track 0 and the drive's speeds, and whether the disk is protected.
+    ; A disk that hasn't been used yet: finds track 0 and the drive's speeds, and whether the disk is protected. The
+    ; disk counts as one-sided until one of its sectors is found. So if a write comes before any read, it goes to the
+    ; place where a one-sided disk has the block.
     bsr.w TurnMotorOn
     bsr.w GoToTrack0
     bmi MotorOffNow
@@ -729,7 +731,7 @@ ControlTable:
     moveq #ERROR_LOCKED_DISK,d0
 
     ;; Ends the request, and has the motor go off a while later.
-    ;; In: a1 = <DiskVariables>, d0.w = the result
+    ;; In: a1 = <DiskVariables>, d0 = the result, a word
     EndCall:
     move.w [DiskVariable::MOTOR_ON_TIME,a1],d2
     bra EndWithMotor
@@ -737,7 +739,7 @@ ControlTable:
     moveq #0,d2
 
     ;; Ends the request.
-    ;; In: a1 = <DiskVariables>, d0.w = the result, d2.w = after how many half seconds the motor goes off
+    ;; In: a1 = <DiskVariables>, d0 = the result, a word, d2 = after how many half seconds the motor goes off, a word
     EndWithMotor:
     move.w d0,-[a7]
     move.w d2,d0
@@ -939,8 +941,8 @@ ControlTable:
 
 ;; Decides if the other sectors of the track go into the cache: if the cache is on, the request is not asynchronous, and
 ;; it ends on this track.
-;; In: a1 = <DiskVariables>, d6.b = other than 0 if the request goes on after this track
-;; Out: zero = set to fill the cache, <DiskVariable::FILLS_CACHE> = $FF for that, d6 = 1 if the cache is off
+;; In: a1 = <DiskVariables>, d6 = other than 0 if the request goes on after this track, a byte
+;; Out: zero = set to fill the cache, DiskVariable::FILLS_CACHE = $FF for that, d6 = 1 if the cache is off
 ;; Keeps: d0-d5, d7, a0-a7
 .proc ChooseCaching
     tst.b [DiskVariable::CACHE_ON,a1]
@@ -984,7 +986,7 @@ ControlTable:
 
 ;; Moves the heads to the track, checks the drive's speed, and reads or writes the sectors that are wanted, in the order
 ;; in which they go by. Then it goes on with the request's next track, or ends it.
-;; In: a1 = <DiskVariables>, d1.w = the drive's record in them
+;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word
 .proc TransferTrack
     move.b [DiskVariable::SPEED_TRIES,a1],[DiskVariable::SPEEDS_LEFT,a1]
     CheckTrack:
@@ -1213,8 +1215,8 @@ ControlTable:
 ;; Gives the bytes that came to serial port A meanwhile, which are on the stack, to the serial driver's routine in
 ;; <DiskHook>, and takes them off the stack.
 ;; In: (a7) = the return address and, after it, the bytes, as <PreparePolling> has counted them
-;; Out: a1 = <DiskVariables>, d1.w = the drive's record in them, a4 = the return address, (a7) = what was before the
-;;   bytes
+;; Out: a1 = <DiskVariables>, d1 = the drive's record in them, a word, a4 = the return address, (a7) = what was before
+;;   the bytes
 ;; Keeps: d0, d2-d3, a0
 .proc FinishPolling
     movea.l [a7]+,a4
@@ -1236,7 +1238,7 @@ ControlTable:
 
 ;; Goes on after an error of a sector: reads it again, a few times, and then, or at once after a write, starts the track
 ;; again from track 0.
-;; In: d0.w = the error, (a7) = the bytes from the serial port
+;; In: d0 = the error, a word, (a7) = the bytes from the serial port
 .proc TransferFailed
     bsr FinishPolling
     andi #LET_INTERRUPTS,sr
@@ -1272,7 +1274,7 @@ ControlTable:
     moveq #ERROR_WRONG_TRACK,d0
 
     ;; Moves the heads to track 0 and starts the track again, unless that has been done often enough.
-    ;; In: a1 = <DiskVariables>, d0.w = the error
+    ;; In: a1 = <DiskVariables>, d0 = the error, a word
     Recalibrate:
     andi #LET_INTERRUPTS,sr
     subq.b #1,[DiskVariable::RECALIBRATIONS_LEFT,a1]
@@ -1290,6 +1292,6 @@ ControlTable:
 DriveRecords:
     .dbyt DiskVariable::FIRST_DRIVE, DiskVariable::SECOND_DRIVE
     .repeat 4, Disk
-        .dbyt DiskVariable::HARD_DISKS + Disk * DriveRecord::HARD_DISK_SIZE
+    .dbyt DiskVariable::HARD_DISKS + Disk * DriveRecord::HARD_DISK_SIZE
     .endrepeat
     .dbyt DiskVariable::HARD_DISKS + 3 * DriveRecord::HARD_DISK_SIZE

@@ -75,7 +75,7 @@ BRIDGE_REQUEST_BYTES = 9
 
 ;; Writes settings to the SCC's channel B, each made by <SccPair>, up to a word of 0.
 ;; In: a0 = the settings
-;; Out: d0.w = 0, a0 = after them, a3 = channel B for writing
+;; Out: d0 = 0, a word, a0 = after them, a3 = channel B for writing
 ;; Keeps: d1-d7, a1-a2, a4-a7
 .proc WriteScc
     movea.l [SCCWr].w,a3
@@ -99,7 +99,8 @@ SccClosed:
 
 ;; Opens the driver, if the printer port is free.
 ;; In: a1 = the driver's <DeviceEntry>
-;; Out: d0.w = 0, <ERROR_PORT_IN_USE>, <ERROR_PORT_NOT_SET>, or an error of <NewPtr>'s, d1-d4, a0-a3 = changed
+;; Out: d0 = 0, <ERROR_PORT_IN_USE>, <ERROR_PORT_NOT_SET>, or an error of <NewPtrRoutine>'s, a word, d1-d4, a0-a3 =
+;;   changed
 .proc OpenMpp
     moveq #ERROR_PORT_IN_USE,d0
     tst.b [PortBUse].w
@@ -282,7 +283,7 @@ AtpDriverName:
     .byte 4, ".ATP", " "
 
 ;; Asks whether another computer has a node's number, and says when that is done.
-;; In: a2 = <MppVariable>, d2.b = the number
+;; In: a2 = <MppVariable>, d2 = the number, a byte
 .proc TryNode
     bsr.w SendPacket::Start
     clr.b [MppVariable::TRYING,a2]
@@ -290,7 +291,7 @@ AtpDriverName:
 .endproc
 
 ;; Sets the SCC's channel B for AppleTalk's packets.
-;; Out: d0.w = 0, a0, a3 = changed
+;; Out: d0 = 0, a word, a0, a3 = changed
 ;; Keeps: d1-d7, a1-a2, a4-a7
 .proc SetSccForPackets
     lea [SccPackets,pc],a0

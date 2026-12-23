@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the Time Manager ($4175D2-$4176F7)
+;; Macintosh Plus ROM: the timer's tasks, the <TimeManager> ($4175D2-$4176F7)
 ;;
 ;; Calls a program's routines after a number of milliseconds. The tasks are in a queue, in no order, each with the time
 ;; that it still has. The VIA's timer 2 runs for the one that is the soonest, <TimerVariables::CURRENT>, or for
@@ -20,13 +20,11 @@
     FIRST = 10
 .endenum
 
-;; A task of the Time Manager's, as offsets.
+;; A task of the <TimeManager>'s, as offsets. It starts as a <Task>.
 .enum TimerTask
     ;; The next task, or 0.
-    ;; Also: qLink (INSIDEMAC4)
     NEXT = 0
     ;; What kind of queue it is for: a word, which the ROM leaves alone.
-    ;; Also: qType (INSIDEMAC4)
     TYPE = 4
     ;; The routine.
     ;; Also: tmAddr (INSIDEMAC4)
@@ -43,7 +41,7 @@ COUNTS_A_MILLISECOND = 780
 ;; The most milliseconds that timer 2 can count.
 LONGEST_TIME = 84
 
-;; Adds a task to the Time Manager's: the InsTime trap. It doesn't run until <PrimeTimeRoutine> gives it a time.
+;; Adds a task to the <TimeManager>'s: the InsTime trap. It doesn't run until <PrimeTimeRoutine> gives it a time.
 ;; In: a0 = the <TimerTask>, with <TimerTask::ROUTINE> set, and 0 in <TimerTask::TIME>
 ;; Out: d0 = 0
 ;; Keeps: d2-d7, a0, a2-a7
@@ -55,8 +53,8 @@ LONGEST_TIME = 84
     rts
 .endproc
 
-;; Takes a task from the Time Manager's: the RmvTime trap. The timer starts again for the others if it ran for this one,
-;; without taking off the time that has passed, so they come that much later.
+;; Takes a task from the <TimeManager>'s: the RmvTime trap. The timer starts again for the others if it ran for this
+;; one, without taking off the time that has passed, so they come that much later.
 ;;
 ;; What it leaves in D0 isn't a result, though the documents say so.
 ;; In: a0 = the <TimerTask>
@@ -77,7 +75,8 @@ LONGEST_TIME = 84
 ;; Has a task run after some milliseconds: the PrimeTime trap.
 ;;
 ;; The time counts from when timer 2 was last started, so while it runs for another task, this one comes too early, by
-;; up to <LONGEST_TIME>. A task with a time of 0 never runs.
+;; up to <LONGEST_TIME>. If more than its whole time has passed since then, its time goes below 0, and it comes some 83
+;; milliseconds too late instead. A task with a time of 0 never runs.
 ;;
 ;; What it leaves in D0 isn't a result, though the documents say so.
 ;; In: a0 = the <TimerTask>, which <InsTimeRoutine> has added, d0 = the milliseconds, a long
@@ -115,7 +114,7 @@ LONGEST_TIME = 84
 .endproc
 
 ;; Starts timer 2 for the soonest of the tasks that wait, or stops its interrupts if there is none.
-;; Out: d0 and d1 = changed, a0 and a1 = changed
+;; Out: d0-d1, a0-a1 = changed
 ;; Keeps: d2-d7, a2-a7
 .proc ChooseTask
     movea.l [ViaAddress].w,a1

@@ -103,7 +103,7 @@ AddressMarks:
 ;; The VIA's port A shows in bit 7 if the SCC has a byte: then it is clear. So "tst.b [a5]", and "move.b [a6],-[a7]" if
 ;; that is positive, takes it.
 ;; In: d0 = how many bytes are on the stack, besides this routine's return address, up to where the serial bytes start
-;; Out: a5 = the VIA's port A, a6 = the SCC's data register of port A, <PolledBytesEnd> = the end of the bytes on the
+;; Out: a5 = the VIA's port A, a6 = the SCC's data register of port A, PolledBytesEnd = the end of the bytes on the
 ;;   stack
 ;; Keeps: d0-d7, a0-a4
 .proc PreparePolling
@@ -116,7 +116,7 @@ AddressMarks:
 .endproc
 
 ;; Finds the next sector's address on the side of <DiskVariable::TRACK>, as <FindAddress> does.
-;; In: a1 = <DiskVariables>, d1.w = the drive's record in them
+;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word
 .proc ReadAddress
     moveq #8,d0
     bsr StartPolling
@@ -135,11 +135,12 @@ AddressMarks:
 .endproc
 
 ;; Finds the next sector's address on the track.
-;; In: a1 = <DiskVariables>, d1.w = the drive's record in them, a2 = <AddressMarks>, a5-a6 = as <PreparePolling> gives
-;;   them, (a7) = the return address, which goes to <DiskResume>
-;; Out: d0.w = one of the errors, or, 0 or more, how many bytes could still have gone by, negative = set for an error,
-;;   d1.w = the track, and <SIDE_1_BIT>, d2.w = the sector, d3.w = the format, a3 = <DenibbleTable>, less
-;;   <FIRST_NIBBLE>, a4 = the IWM's data register, d4-d5, a0 = changed, (a7) = the serial port's bytes
+;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word, a2 = <AddressMarks>, a5-a6 = as <PreparePolling>
+;;   gives them, (a7) = the return address, which goes to <DiskResume>
+;; Out: d0 = one of the errors, or, 0 or more, how many bytes could still have gone by, a word, negative = set for an
+;;   error, d1 = the track, and <SIDE_1_BIT>, a word, d2 = the sector, a word, d3 = the format, a word,
+;;   a3 = <DenibbleTable>, less <FIRST_NIBBLE>, a4 = the IWM's data register, d4-d5, a0 = changed, (a7) = the serial
+;;   port's bytes
 ;; Keeps: d6-d7, a1-a2, a5-a6
 .proc FindAddress
     moveq #BYTES_WANTED,d3
@@ -260,8 +261,8 @@ DataMarks:
 ;; before, and is mixed with another one on the disk, so an error changes all that follows.
 ;; In: a0 = where the data goes, a1 = <DataMarks>, a3-a6 = as <FindAddress> gives them, (a7) = the return address, which
 ;;   goes to <DiskResume>
-;; Out: d0.w = 0, or one of the errors, negative = set for an error, <BufTgFNum> on = the tags, d1-d7, a0-a2 = changed,
-;;   (a7) = the serial port's bytes
+;; Out: d0 = 0, or one of the errors, a word, negative = set for an error, BufTgFNum = the tags, 12 bytes, d1-d7, a0-a2
+;;   = changed, (a7) = the serial port's bytes
 ;; Keeps: a3-a6
 .proc ReadSectorData
     move.l [a7]+,[DiskResume].w
@@ -551,9 +552,10 @@ DataStart:
 .endproc
 
 ;; Writes a sector's tags and its data, right after its address has been found.
-;; In: a0 = the data, a2 = <DataStart>, a4-a6 = as <FindAddress> gives them, <DiskSector> = the sector's number,
+;; In: a0 = the data, a2 = <DataStart>, a4-a6 = as <FindAddress> gives them, DiskSector = the sector's number,
 ;;   <BufTgFNum> on = the tags, (a7) = the return address, which goes to <DiskResume>
-;; Out: d0.w = 0, or <ERROR_LATE_WRITE>, negative = set for that, d1-d7, a0-a3 = changed, (a7) = the serial port's bytes
+;; Out: d0 = 0, or <ERROR_LATE_WRITE>, a word, negative = set for that, d1-d7, a0-a3 = changed, (a7) = the serial port's
+;;   bytes
 ;; Keeps: a4-a6
 .proc WriteSectorData
     move.l [a7]+,[DiskResume].w
@@ -741,7 +743,7 @@ SectorTemplate:
 
 ;; The control call that formats a disk drive's disk. It doesn't wait as the other calls do, but only returns at the
 ;; end.
-;; In: a0 = the request, an <IoParam>, a1 = <DiskVariables>, d1.w = the drive's record in them
+;; In: a0 = the request, an <IoParam>, a1 = <DiskVariables>, d1 = the drive's record in them, a word
 .proc FormatDisk
     suba.w #DISK_BLOCK_BYTES,a7
 
@@ -784,7 +786,7 @@ SectorTemplate:
     moveq #0,d0
 
     ;; Ends <FormatDisk> or <VerifyDisk>.
-    ;; In: a1 = <DiskVariables>, d0.w = the result, (a7) = the 512 bytes of a sector
+    ;; In: a1 = <DiskVariables>, d0 = the result, a word, (a7) = the 512 bytes of a sector
     EndDisk:
     move.w [DiskVariable::MOTOR_ON_TIME,a1],d2
     adda.w #DISK_BLOCK_BYTES,a7
@@ -797,8 +799,8 @@ FormatSpeedLimits:
     .dbyt $11BC, $1162, $1359, $12F7, $1549, $14DD, $17A6, $172E, $1A9A, $1A14
 
 ;; Moves the heads to <DiskVariable::TRACK>. Every 16 tracks, it checks the speed too.
-;; In: a1 = <DiskVariables>, d1.w = the drive's record in them
-;; Out: d0.w = 0, or one of the errors, zero = set for 0
+;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word
+;; Out: d0 = 0, or one of the errors, a word, zero = set for 0
 .proc GoToNewTrack
     move.b [DiskVariable::SPEED_TRIES,a1],[DiskVariable::SPEEDS_LEFT,a1]
     CheckTrack:
@@ -850,8 +852,8 @@ FormatSpeedLimits:
 
 ;; Formats a track, on both sides if the disk has two, and checks that its first sector comes right after its end. The
 ;; gap between the sectors is made longer or shorter until they fill the track.
-;; In: <DiskVariable::TRACK> = the track, <DiskVariable::BUFFER> = the templates
-;; Out: d0.w = 0, or one of the errors, zero = set for 0
+;; In: DiskVariable::TRACK = the track, DiskVariable::BUFFER = the templates
+;; Out: d0 = 0, or one of the errors, a word, zero = set for 0
 .proc FormatTrack
     bsr.w PointToDrive::Record
     move.w [DiskVariable::TRACK,a1],d6
@@ -920,8 +922,8 @@ FormatSpeedLimits:
 .endproc
 
 ;; Writes a side of a track: every sector gets its address and data that is all zeros but has a wrong sum.
-;; In: d6.w = the track, with <SIDE_1_BIT>, (a7) = the return address, which goes to <DiskResume>
-;; Out: d0.w = 0, or <ERROR_LATE_WRITE>, zero = set for 0, a1 = <SectorTemplate>, (a7) = the serial port's bytes
+;; In: d6 = the track, with <SIDE_1_BIT>, a word, (a7) = the return address, which goes to <DiskResume>
+;; Out: d0 = 0, or <ERROR_LATE_WRITE>, a word, zero = set for 0, a1 = <SectorTemplate>, (a7) = the serial port's bytes
 .proc WriteTrack
     move.l [a7]+,[DiskResume].w
     moveq #DriveLine::HEAD_0,d0
@@ -1026,7 +1028,7 @@ FormatSpeedLimits:
 .endproc
 
 ;; Writes the addresses of a track's sectors into the templates.
-;; In: d0.w = how many sectors, d6.w = the track, with <SIDE_1_BIT>, <DiskVariable::BUFFER> = the templates
+;; In: d0 = how many sectors, a word, d6 = the track, with <SIDE_1_BIT>, a word, DiskVariable::BUFFER = the templates
 ;; Keeps: d0-d7, a0-a1
 .proc FillTemplates
     movem.l d0-d7/a0-a1,-[a7]
@@ -1079,7 +1081,7 @@ FormatSpeedLimits:
 .endproc
 
 ;; The control call that reads all of a disk drive's disk, from the last track to the first. It only returns at the end.
-;; In: a1 = <DiskVariables>, d1.w = the drive's record in them
+;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word
 .proc VerifyDisk
     suba.w #DISK_BLOCK_BYTES,a7
     move.l a7,[DiskVariable::BUFFER,a1]
@@ -1110,9 +1112,9 @@ FormatSpeedLimits:
 .endproc
 
 ;; Reads all sectors of a track, on both sides if the disk has two.
-;; In: a1 = <DiskVariables>, d1.w = the drive's record in them, d2.w = the zone of 16 tracks, d4.w = a bit for each
-;;   sector
-;; Out: d0.w = 0, or one of the errors, zero = set for 0, d1, d7, a0-a6 = changed
+;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word, d2 = the zone of 16 tracks, a word, d4 = a bit for
+;;   each sector, a word
+;; Out: d0 = 0, or one of the errors, a word, zero = set for 0, d1, d7, a0-a6 = changed
 ;; Keeps: d2-d6
 .proc VerifyTrack
     movem.l d2-d6,-[a7]
@@ -1183,14 +1185,14 @@ FormatSpeedLimits:
 .endproc
 
 ;; Writes a result to <DriverError>, and takes the serial port's bytes off the stack, as <FinishPolling> does.
-;; In: d0.w = the result
+;; In: d0 = the result, a word
 .proc KeepResult
     move.w d0,[DriverError].w
     bra.w FinishPolling
 .endproc
 
 ;; Moves the heads to a track, as <GoToTrack> does, but only returns when they are there.
-;; In: d6.w = the track
+;; In: d6 = the track, a word
 .proc GoToTrackNow
     lea [GoToTrack,pc],a0
 

@@ -12,8 +12,8 @@ namespace Retrocore.Machines.Ti99;
 /// <remarks>
 ///  <para>
 ///   Designed from the console technical data's 9901 tables [3 A.5], the keyboard wiring matrix [9], the schematic's
-///   sheet 3 [8] and the joystick port's pin assignments [10], numbered as in <c>docs/backlog/Ti99.md</c>. The 9901's
-///   P2, P3 and P4 (P4 the most significant) select one of eight lines through a 74LS156: 0 to 5 are keyboard columns
+///   sheet 3 [8] and the joystick port's pin assignments [10], numbered as in <c>docs/Ti99.md</c>. The 9901's P2, P3
+///   and P4 (P4 the most significant) select one of eight lines through a 74LS156: 0 to 5 are keyboard columns
 ///   (connector pins 12, 13, 14, 15, 9 and 8) and 6 and 7 the commons of joysticks A and B, the joystick port's pins 7
 ///   and 2 [8, sheet 3] [10]. The selected line is pulled low; a closed key or joystick switch pulls its row low, and
 ///   the rows are the 9901's INT3-INT10, read as CRU bits 3-10 [3 A.5]. Each row's keys in columns 0-5, then its

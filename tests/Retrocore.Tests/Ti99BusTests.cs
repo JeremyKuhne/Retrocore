@@ -9,9 +9,9 @@ using Retrocore.Machines.Ti99;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The TI-99/4A console's bus as the documents give it: the memory map [3 A.3] [5 §16.5, §24.2], the 8-bit side's
-///  byte cycles [3 A.6] and the schematic's decoding [8, sheets 2-4], numbered as in <c>docs/backlog/Ti99.md</c>,
-///  with what they leave open taken as <see cref="Ti99Bus"/>'s remarks read it.
+///  The TI-99/4A console's bus as the documents give it: the memory map [3 A.3] [5 §16.5, §24.2], the 8-bit side's byte
+///  cycles [3 A.6] and the schematic's decoding [8, sheets 2-4], numbered as in <c>docs/Ti99.md</c>, with what they
+///  leave open taken as <see cref="Ti99Bus"/>'s remarks read it.
 /// </summary>
 [TestClass]
 public class Ti99BusTests

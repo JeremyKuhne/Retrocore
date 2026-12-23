@@ -15,11 +15,11 @@ namespace Retrocore.Machines.Ti99;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Designed from the documents of <c>docs/backlog/Ti99.md</c>, by their numbers there: [1] the TMS 9900 data
-///   manual, [2] the TMS 9901 data manual, [3] the <i>Console and Peripheral Expansion System Technical Data</i>, [5]
-///   the <i>Editor/Assembler</i> manual, [8] the console schematic (sheet 2, the processor and the data multiplexer;
-///   sheet 3, the 9901; sheet 4, the decoding, GROMs, sound chip and I/O port), [10] the port pin assignments,
-///   [12] the SN76489 data sheet and [47] a MICROpendium article on the 32K modification's wait states.
+///   Designed from the documents of <c>docs/Ti99.md</c>, by their numbers there: [1] the TMS 9900 data manual, [2] the
+///   TMS 9901 data manual, [3] the <i>Console and Peripheral Expansion System Technical Data</i>, [5] the
+///   <i>Editor/Assembler</i> manual, [8] the console schematic (sheet 2, the processor and the data multiplexer; sheet
+///   3, the 9901; sheet 4, the decoding, GROMs, sound chip and I/O port), [10] the port pin assignments, [12] the
+///   SN76489 data sheet and [47] a MICROpendium article on the 32K modification's wait states.
 ///  </para>
 ///  <para>
 ///   The 16-bit side: the console ROM's two 4 KB chips (<c>&gt;0000</c>-<c>&gt;1FFF</c>, -ROMEN) and the two

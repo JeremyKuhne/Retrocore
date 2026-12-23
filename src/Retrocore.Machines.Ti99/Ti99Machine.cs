@@ -15,7 +15,7 @@ namespace Retrocore.Machines.Ti99;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The chips run together as <see cref="Ti99Console"/>, designed from TI's documents (docs/backlog/Ti99.md). Each
+///   The chips run together as <see cref="Ti99Console"/>, designed from TI's documents (docs/Ti99.md). Each
 ///   <see cref="StepCycle"/> is one processor step, an instruction or a sequence of several clocks (one clock
 ///   while HOLD keeps the processor off the bus), which the chips then catch up on; <see cref="Run"/> and the
 ///   machine's clock count processor clocks.

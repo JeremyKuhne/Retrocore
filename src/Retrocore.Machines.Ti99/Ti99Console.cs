@@ -14,9 +14,9 @@ namespace Retrocore.Machines.Ti99;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Designed from the documents of <c>docs/backlog/Ti99.md</c>, numbered as there: [1] the TMS 9900 data manual, [2]
-///   the TMS 9901 data manual, [3] the console technical data, [5] the Editor/Assembler manual, [8] the console
-///   schematic, [12] the SN76489 data sheet and [22] the TMS9918A data manual.
+///   Designed from the documents of <c>docs/Ti99.md</c>, numbered as there: [1] the TMS 9900 data manual, [2] the TMS
+///   9901 data manual, [3] the console technical data, [5] the Editor/Assembler manual, [8] the console schematic, [12]
+///   the SN76489 data sheet and [22] the TMS9918A data manual.
 ///  </para>
 ///  <list type="bullet">
 ///   <item>

@@ -6,7 +6,7 @@
 ;; In: SmartPortCallKind = the kind of call
 ;; Out: A = the error or 0, carry = set for an error, or what <StartFromDisk> gives for a start
 ;; Out: X, Y = the count of bytes given, low byte first
-;; Out: DBR = $E1
+;; Out: DBR = $E1, or 0 after a start's message
 .proc SmartPortCall
     phk
     plb
@@ -382,6 +382,7 @@
 ;; good answer the call starts again, up to 3 times.
 ;; In: Command = the command, ParameterCount = its count, and the parameters
 ;; In: Unit = the unit, PacketPointer = <Command>'s address, PacketSize = 9
+;; Out: DBR = $E1
 .proc BusCall
     lda Command
     and #COMMAND_EXTENDED

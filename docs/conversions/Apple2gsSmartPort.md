@@ -25,15 +25,16 @@ Drive Hardware on the Apple IIGS" (1994) and the IWM's specification (1982) for 
 - A SmartPort call changes the caller's `$57`-`$5A`: they have the call's return address before page zero is saved. ROM
   00 does it too, and ROM 03 does not. The code saves `$40`-`$6E`, where IIGSFR87 says `$40`-`$62` for the ROM disk's
   part.
-- A SmartPort call that ends before it gets to a device, but for unit 0's status, returns its return address in X and Y.
+- A SmartPort call that ends before it gets to a device returns its return address in X and Y. Only unit 0's status with
+  code 0 gives a count then.
 - `Control` of unit 0 has no codes: 0 and 1 give the error `$1F`, and others `$21`.
 - The ROM disk's name is checked up to `ROMDIS`: any seventh letter does.
 - A ProDOS call gives the error `$27` for every one but `$28`, `$2B` and `$2F`, and none from `$40` on. Its status gives
   `$2B` for a disk that is write-protected before it looks whether there is one: ROM 01 gives it for an empty 3.5-inch
   drive.
 - With the RAM disk or the ROM disk chosen as the startup device in the Control Panel and none there, unit 1 becomes 0,
-  which the code takes for the RAM disk's or the ROM disk's: it calls a ROM disk that is not there for any command but
-  Init.
+  which the code takes for the RAM disk when there is none, and otherwise for a ROM disk: it calls `$F00007` for any
+  command but Init, though nothing is there.
 - An extended call has its bit in the packet's type, `$C0`; the auxiliary type is always `$80`, where IIGSFR87 has the
   bit too.
 - An extended `Write` to a device on the bus sends a packet whose size is taken from a standard call's place, one byte

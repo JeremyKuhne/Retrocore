@@ -64,7 +64,7 @@ public class Apple2gsSmartPortFirmwareTests
         Call(machine, Control, unit: 0, [2]).Should().Be((0x21, true));
         Call(machine, ReadBlock, unit: 0, [0, 0, 0]).Should().Be((0x11, true));
 
-        // The firmware's count of devices is wrong until Init.
+        // Status gives the count that the firmware keeps, here changed to a wrong one, and Init counts again.
         Poke(machine, 0xE1_0FB8, [7]);
         Call(machine, Status, unit: 0, [0]).Should().Be((0, false));
         Bytes(machine, Buffer, 1).Should().Equal(7);

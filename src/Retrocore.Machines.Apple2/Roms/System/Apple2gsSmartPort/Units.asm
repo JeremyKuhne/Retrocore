@@ -190,8 +190,8 @@
     StartDrive:
     lda a:FirstDriveUnit
 
-    ;; The device is unit 1. Without the RAM disk or the ROM disk that was chosen, unit 1 is 0, which <UnitCall> takes
-    ;; for a disk that is not there.
+    ;; The device is unit 1. Without the RAM disk or the ROM disk that was chosen, unit 1 is 0: <UnitCall> takes it for
+    ;; the RAM disk when there is none, and otherwise for a ROM disk.
     SetFirst:
     sta a:UnitMap
     tax
@@ -211,7 +211,7 @@
     rts
 .endproc
 
-;; Stores what the caller gets in X and Y at the end.
+;; Stores a count for <EndCall> to give the caller in X and Y.
 ;; In: A = X's, Y = Y's
 .proc SetCounts
     sta ReturnedCounts

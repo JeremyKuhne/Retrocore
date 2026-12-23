@@ -124,10 +124,11 @@
 .endproc
 
 ;; Sends the contents of a write or of a control list, in up to 1,000 tries. When none succeeds, finds the bus's devices
-;; again, and the data bank is $E1.
+;; again.
 ;; In: PacketPointer = the contents, PacketSize = their size
 ;; In: Unit = the unit, PacketType = the packet's type
 ;; Out: carry = set when the device did not take it
+;; Out: DBR = $FF, or $E1 when the device did not take it
 .proc SendData
     lda #5
     ldy #0
@@ -221,7 +222,8 @@
     ldy #1
     jsr WaitMilliseconds
 
-    ; Meant to lower REQ, but the data bank is $FF, where the switches are not.
+    ; Meant to lower REQ, which only a bad packet leaves high; but the data bank is $FF then, where the switches are
+    ; not.
     jsr SendPacket::Fail
     lda ReceiveTries
     dec a

@@ -399,7 +399,7 @@ public class Hdc9234Tests
         Get(chip, 4).Should().Be(0x22);
         Get(chip, 5).Should().Be(0x01);
 
-        // Rate 0 steps in 1.1 µs, and a move of one cylinder settles in 3.3 ms.
+        // Rate 0 steps in 21.8 µs, and a move of one cylinder settles in 3.3 ms.
         Set(chip, 8, 0x40);
         chip.WriteCommand(StepIn);
         card.Advance(300);

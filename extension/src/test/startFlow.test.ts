@@ -121,6 +121,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(setupFromConfiguration(corComp)?.options.diskController, "corcomp");
     const hard = { machine: "ti99-4a", hardDisks: ["a.img"], disks: ["b.dsk"] };
     assert.equal(setupFromConfiguration(hard)?.options.diskController, "myarc-hfdc", "hard disks bring their controller");
+    assert.equal(setupFromConfiguration({ ...hard, diskController: "corcomp" })?.options.diskController, "corcomp", "a launch's own is kept, for the host to refuse");
     assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42", "b.dc42"] }),
         { machineId: "mac128k", kind: "disk", path: "a.dc42", options: { externalDrive: true } }, "a second disk's drive stays");
     assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42"] })?.options, {});

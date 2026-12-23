@@ -82,8 +82,9 @@
 
 ;; Works out how far one of the mouse's wheels turned from its two lines, of which one changes at each step.
 ;;
-;; The first step after a wheel turns around doesn't count, so a wheel that trembles on an edge gives nothing. When both
-;; lines changed, two steps have gone by, and they are taken to be in the last direction.
+;; The first step after a wheel turns around doesn't count. But if it turns back at once the step back does, so a wheel
+;; that trembles on an edge moves on in its last direction. When both lines changed, two steps have gone by, and they
+;; are taken to be in the last direction.
 ;; In: A = the lines, X = where they are kept (<WheelX> or <WheelY>), B = what this last gave for the wheel,
 ;;   Work4 = 0 for <WheelX> and 1 for <WheelY>
 ;; Out: A = the steps (<WHEEL_STEPS>, with <WHEEL_NEGATIVE> and <WHEEL_WAY>)
@@ -198,7 +199,8 @@
 
 ;; Moves one coordinate of the mouse's position, from 0 to a limit.
 ;;
-;; Each step moves it by the scale. IKBD85 describes the scale the other way round, as the steps that move it by 1.
+;; A step moves it by the scale. IKBD85 describes the scale the other way round, as the steps that move it by 1. The
+;; second of two steps moves it by the new coordinate's high byte instead, which is in A by then.
 ;; In: B = the wheel's steps (from <ReadWheel>), X = the coordinate, A = its scale, <Work1> and <Work2> = the limit
 .proc MoveCoordinate
     bitb #WHEEL_STEPS
@@ -349,10 +351,10 @@
     sei
     ldab #2
     jsr QueueReport
-    bcc ButtonsQueued
+    bcc ButtonsTried
     clr MotionY
     clr MotionX
-    ButtonsQueued:
+    ButtonsTried:
     cli
     bra Done
 
@@ -364,10 +366,10 @@
     sei
     ldab #2
     jsr QueueReport
-    bcc MotionQueued
+    bcc MotionTried
     clr MotionY
     clr MotionX
-    MotionQueued:
+    MotionTried:
     cli
     tim #RIGHT_PRESSED | RIGHT_LET_GO | LEFT_PRESSED | LEFT_LET_GO,ButtonChanges
     beq Done

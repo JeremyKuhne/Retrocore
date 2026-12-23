@@ -231,6 +231,50 @@ public class StKeyboardTests
         Received(bus, 8).Should().Equal(0xF6, 0x0B, 2, 4, 0, 0, 0, 0);
     }
 
+    /// <summary>
+    ///  A load of memory leaves out the bytes of 0, and stores those after them too early.
+    /// </summary>
+    [TestMethod]
+    public void FirmwareLoadsNoZeros()
+    {
+        StBus bus = StartFirmware();
+        SendAll(bus, 0x20, 0x00, 0xB0, 3, 6, 0, 7);
+        bus.RunTo(bus.Glue.NextSlot + (StMachine.ClocksPerSecond / 5));
+        Send(bus, 0x8B);
+        Received(bus, 8).Should().Equal(0xF6, 0x0B, 6, 7, 0, 0, 0, 0);
+    }
+
+    /// <summary>
+    ///  A mouse that goes a step back and a step on again moves on by one each time.
+    /// </summary>
+    [TestMethod]
+    public void FirmwareCountsATremblingMouse()
+    {
+        StBus bus = StartFirmware();
+        Moved(bus, 5, 5);
+        for (int i = 0; i < 3; i++)
+        {
+            Moved(bus, -1, -1).Should().Be((0, 0));
+            Moved(bus, 1, 1).Should().Be((1, 1));
+        }
+    }
+
+    /// <summary>
+    ///  Told to watch the fire button (<c>$18</c>), the firmware sends its samples, and the keys still too.
+    /// </summary>
+    [TestMethod]
+    public void FirmwareReportsKeysWhileItWatchesTheFireButton()
+    {
+        StBus bus = StartFirmware();
+        Send(bus, 0x18);
+        Received(bus, 20).Should().Equal(new byte[20]);
+        bus.Keyboard.SetKey(StKey.Space, down: true);
+        Received(bus, 100).Should().ContainSingle(value => value == 0x39);
+        bus.Keyboard.SetKey(StKey.Space, down: false);
+        bus.Keyboard.Joystick1 = StJoystick.Fire;
+        Received(bus, 100)[^20..].Should().OnlyContain(value => value == 0xFF);
+    }
+
     private static void SendAll(StBus bus, params ReadOnlySpan<byte> values)
     {
         foreach (byte value in values) { Send(bus, value); }

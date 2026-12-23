@@ -66,9 +66,15 @@ internal static class StSdkModules
     /// </summary>
     /// <param name="directory">The SDK's ROM source directory, or null for the one beside the host.</param>
     /// <returns>The ROM.</returns>
+    /// <exception cref="ArgumentException">There is no source.</exception>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static byte[] BuildKeyboard(string? directory) =>
-        AssembleKeyboard(SourcePath(directory, KeyboardSource)).Sections[0].Bytes.ToArray();
+    internal static byte[] BuildKeyboard(string? directory)
+    {
+        string path = SourcePath(directory, KeyboardSource);
+        return File.Exists(path)
+            ? AssembleKeyboard(path).Sections[0].Bytes.ToArray()
+            : throw new ArgumentException($"There is no {path} to build the keyboard's ROM from.");
+    }
 
     /// <summary>
     ///  Adds the keyboard's program's source to a session's debug information when the keyboard has the ROM that it

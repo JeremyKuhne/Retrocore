@@ -109,7 +109,7 @@ SKIP_TWO = $7D
 
 ; Reports to the computer (IKBD85).
 
-;; What a test that found nothing wrong sends: the program's version.
+;; What is sent after the tests: the program's version. IKBD85 has $F0 for the first release and $F1 for a second.
 VERSION = $F1
 
 ;; The first byte of the answer to <ReadMemory> or an inquiry.
@@ -208,10 +208,11 @@ STICK_TICKS = 5
 ;; The ticks after which a break that goes on resets the program.
 BREAK_LIMIT = 205
 
-;; What <TenthTicks> starts at, for a tenth of a second.
+;; What <TenthTicks> starts at, for a tenth of a second. It takes 101 ticks, as the tick that finds 0 starts it again.
 TENTH_TICKS = 100
 
-;; What <HundredthTicks> starts at, for a hundredth of a second.
+;; What <HundredthTicks> starts at, for a hundredth of a second. It takes 11 ticks, as the tick that finds 0 starts it
+;; again.
 HUNDREDTH_TICKS = 10
 
 ;; The bytes in <ReportQueue>.
@@ -220,7 +221,7 @@ QUEUE_SIZE = 21
 ;; The keys other than Control, Shift and Alternate that can be down at once.
 MOST_KEYS = 2
 
-;; The columns 1 to 4, before this one, have one key in row 0 and one of Control, Shift and Alternate.
+;; The columns 1 to 4, before this one, have one each of Control, the Shifts and Alternate, and 2 to 4 a key in row 0.
 FIRST_FULL_COLUMN = 5
 
 ;; The first of <ColumnSelect>'s values, for column 1.

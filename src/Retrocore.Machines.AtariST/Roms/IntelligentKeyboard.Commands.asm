@@ -139,7 +139,8 @@ CommandRoutines:
     rts
 .endproc
 
-;; Pauses the reports ($13) after those that are in the queue. Any other valid command but an inquiry ends the pause.
+;; Pauses the reports ($13) after those that are in the queue. The next command ends the pause, but not an inquiry,
+;; <LoadMemory>, or one that is refused.
 .proc PauseReports
     tim #PAUSED,CommandState
     bne Done
@@ -210,7 +211,8 @@ CommandRoutines:
     rts
 .endproc
 
-;; Reports joystick 1's fire button without a pause and nothing else ($18).
+;; Reports joystick 1's fire button without a pause ($18). Keys are reported too, as <TimerInterrupt> doesn't find out
+;; that it should leave them alone.
 .proc SetFireWatch
     ldaa #JOYSTICKS_ON | FIRE_WATCHED
     staa JoystickMode
@@ -262,7 +264,7 @@ CommandRoutines:
 
 ;; Sets the time ($1B, and the six bytes of <ClockTime>).
 ;;
-;; A byte with a digit above 9 leaves its part of the time as it is. IKBD85 says that this goes for the digit alone.
+;; A byte with a digit above 9 leaves its part of the time as it is.
 .proc SetClock
     ldab #CLOCK_BYTES+1
     jsr NeedParameters
@@ -384,7 +386,7 @@ CommandRoutines:
     rts
 .endproc
 
-;; Sets how far a step moves the mouse's position ($0C, <ScaleX> and <ScaleY>).
+;; Sets how far a step moves the mouse's position, as <MoveCoordinate> has it ($0C, <ScaleX> and <ScaleY>).
 .proc SetScale
     ldab #3
     jsr NeedParameters
@@ -505,8 +507,12 @@ CommandRoutines:
 
 ;; Puts bytes in the microcomputer's memory ($20, <MemoryAddress>, their count, and the bytes).
 ;;
-;; It takes them itself, with the timer's interrupts off, and gives up when one is a tenth of a second late. IKBD85
-;; allows 20 milliseconds.
+;; It takes them itself, with the timer's interrupts off, and gives up when one is about 82 milliseconds late. IKBD85
+;; allows 20.
+;;
+;; A byte of 0 is never loaded: <CommandLength> is 0 before each byte, so <ReceiveByte> takes a 0 for no command, and
+;; the bytes after it go one place too early.
+;;
 ;; It returns without <CommandDone>, so <CommandLength> isn't cleared: it is 1 after the last byte, and the byte that
 ;; comes next is taken as the second one of a command whose first is that last byte.
 .proc LoadMemory
@@ -556,7 +562,7 @@ CommandRoutines:
 
 ;; Reports six bytes of the microcomputer's memory ($21, and <MemoryAddress>).
 .proc ReadMemory
-    ;; The report's second byte, the command that loads memory: the computer can send the report back as one.
+    ;; The report's second byte: the command that loads memory.
     LOAD_COMMAND = $20
 
     ;; The bytes it gives.

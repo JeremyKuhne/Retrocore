@@ -314,7 +314,7 @@ ARROWS = $04
 ;; <JoystickMode>: they are reported at regular times, and nothing else is.
 MONITORED = $02
 
-;; <JoystickMode>: joystick 1's fire button is reported without a pause, and nothing else is.
+;; <JoystickMode>: joystick 1's fire button is reported without a pause.
 FIRE_WATCHED = $01
 
 ;; The command that is coming in: <COMMAND_READY>, <PARAMETERS_READY>, <SKIPS_BYTES>, <REPORTS_LOST>, <PAUSED> and in
@@ -330,7 +330,8 @@ PARAMETERS_READY = $40
 ;; <CommandState>: one of its bytes was lost, so the rest are ignored.
 SKIPS_BYTES = $20
 
-;; <CommandState>: a break has started, and reports go nowhere until it ends.
+;; <CommandState>: a break has started, and reports go nowhere until it ends. <ReceiveError> only leaves it set when the
+;; break came in the middle of a command.
 REPORTS_LOST = $10
 
 ;; <CommandState>: the reports are paused.

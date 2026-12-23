@@ -4,8 +4,8 @@
 ;; $F000-$F1B6. The tests at power-on, the loop that the program runs without end, and the reading of the ports.
 ;; IntelligentKeyboard.asm describes the program as a whole.
 
-;; Starts the program at power-on: clears the memory, waits for the line to be idle, tests the memory and the ROM,
-;; reports a key that is stuck, sends <VERSION>, sets the modes to their defaults and goes to <MainLoop>.
+;; Starts the program at power-on: waits for the line to be idle, tests the memory and the ROM, reports a key that is
+;; stuck, sends <VERSION>, clears the memory, sets the modes to their defaults and goes to <MainLoop>.
 ;;
 ;; A test that fails starts over, without end, so a faulty controller is silent. IKBD85 says that the codes of all the
 ;; stuck keys are sent, but only the first one found is.

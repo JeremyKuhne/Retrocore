@@ -4,7 +4,8 @@
 ;; $FC59-$FCFD. The answers to the commands that ask how the program is set. IntelligentKeyboard.asm describes the
 ;; program as a whole.
 
-; The inquiries. Each answers with the command that sets what it is asked, or 0 for what is on by default.
+; The inquiries. Each answers with the command that sets what it is asked. TellMouseOn and TellJoysticksOn answer 0 when
+; what they are asked is on.
 
 ;; Tells what the buttons do ($87).
 .proc TellButtonAction

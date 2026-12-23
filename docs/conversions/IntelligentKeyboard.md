@@ -36,15 +36,18 @@ it, so the names are the SDK's own.
 - IKB-3. State bits are masks named for what is true when they are set, documented with the byte they are in.
 - IKB-4. Faults and differences from IKBD85 are documented where they are, not fixed:
   - of the keys that are stuck at power-on only the first is reported (`Reset`);
-  - each of the mouse's steps moves its position by the scale, where IKBD85 has the scale as the steps that move it by
-    one (`MoveCoordinate`);
+  - a step of the mouse moves its position by the scale, where IKBD85 has the scale as the steps that move it by one,
+    and the second of two steps that are found together by the position's high byte (`MoveCoordinate`);
+  - a wheel of the mouse that trembles on an edge moves on in its last direction (`ReadWheel`);
   - the command that keeps the mouse's position doesn't reset it (`SetMousePosition`);
-  - a byte with a digit above 9 leaves its whole part of the time alone (`SetClock`);
   - joystick 1's button gives no key when joystick 0 gives arrow keys (`ArrowsFromJoystick`);
-  - the byte after a load of memory is taken as the parameter of the last byte loaded (`LoadMemory`), and after a
-    refused reset the next command runs with old parameters (`ResetCommand`);
-  - the timer's interrupt tests a bit with `BITB` and then branches on the carry, which `BITB` leaves alone
-    (`TimerInterrupt`).
+  - a load of memory leaves out bytes of 0, where IKBD85 has it take any, and the byte after it is taken as the
+    parameter of the last byte loaded (`LoadMemory`);
+  - after a refused reset the next command that takes parameters runs with old ones (`ResetCommand`);
+  - keys are still reported while the fire button is watched, as the timer's interrupt tests that with `BITB` and then
+    branches on the carry, which `BITB` leaves alone (`TimerInterrupt`);
+  - the tenths of a second of the arrows' repeats are 101 ms, and the hundredths between the reports of monitored
+    joysticks 11 ms (`TENTH_TICKS`, `HUNDREDTH_TICKS`).
 - IKB-5. The bytes between the sum's byte and the vectors are what the ROM has there (`Unused`). The program doesn't
   reach them, and its sum leaves them out.
 

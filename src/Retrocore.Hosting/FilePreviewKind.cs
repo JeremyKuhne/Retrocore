@@ -22,5 +22,10 @@ public enum FilePreviewKind
     /// <summary>
     ///  Bytes, in hex and characters.
     /// </summary>
-    Bytes
+    Bytes,
+
+    /// <summary>
+    ///  The machine's instructions, with their addresses and bytes.
+    /// </summary>
+    Code
 }

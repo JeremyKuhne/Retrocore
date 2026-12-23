@@ -183,8 +183,8 @@ internal sealed partial class DebugSession
             // The Model 100's BASIC is not a dialect here yet, and the 8085 has no break instruction.
             DebugMachines.Trs80Model100 => [reset, .. checks],
 
-            // The Altair has no ROM, BASIC or break instruction to stop in.
-            DebugMachines.Altair => [reset, .. checks],
+            // The Altair and the IMSAI have no ROM, BASIC or break instruction to stop in.
+            DebugMachines.Altair or DebugMachines.Imsai => [reset, .. checks],
 
             // The Model 400's monitors have no BASIC; its 6502 breaks with BRK and its 6800 with SWI.
             DebugMachines.Osi400 => cpu == M6800Isa.Name ? [reset, swi, .. checks] : [reset, brk, .. checks],
@@ -560,11 +560,11 @@ internal sealed partial class DebugSession
     }
 
     // The system whose calls a breakpoint or a placeholder starts with: one of the machine's, or before it launches any.
-    // Elsewhere sos still means SOS, while tool, gsos and trap can be labels.
+    // Elsewhere sos still means SOS, while the others, such as tool, trap and bios, can be labels.
     private SystemCallSet? CallSet(string id)
     {
         IReadOnlyList<SystemCallSet> sets = _target is null
-            ? [SosCalls.Set, ToolboxCalls.Set, GsOsCalls.Set, MacTraps.Set]
+            ? [SosCalls.Set, ToolboxCalls.Set, GsOsCalls.Set, MacTraps.Set, .. StTraps.Sets]
             : [.. Target.Processor.SystemCallSets, SosCalls.Set];
 
         return sets.FirstOrDefault(set => set.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
@@ -600,7 +600,7 @@ internal sealed partial class DebugSession
         state.Response = new JsonObject { ["id"] = state.Id, ["verified"] = state.Problem is null };
     }
 
-    private static string CallOf(SystemCallSet set) => $"{(set == SosCalls.Set ? "an" : "a")} {set.Title} call";
+    private static string CallOf(SystemCallSet set) => $"{(set.Title is "SOS" or "AES" or "XBIOS" ? "an" : "a")} {set.Title} call";
 
     /// <summary>
     ///  Reads a scanline breakpoint's name: <c>scanline S:C</c>, <c>scanline S</c> (column 0) or <c>scanline vbl</c>
@@ -1505,7 +1505,8 @@ internal sealed partial class DebugSession
     ///  shows as hex like <c>$1F</c>; <c>{expression,d}</c> shows decimal, <c>,x</c> bare hex, <c>,b</c> binary
     ///  and <c>,c</c> the ASCII character. <c>{sos}</c> describes the SOS call about to be made, such as
     ///  <c>OPEN ".CONSOLE"</c>, and on the Apple IIgs <c>{tool}</c> and <c>{gsos}</c> a Toolbox or GS/OS call.
-    ///  On the Macintosh <c>{trap}</c> describes a trap's, such as <c>GetResource 'CODE' 1</c>.
+    ///  On the Macintosh <c>{trap}</c> describes a trap's, such as <c>GetResource 'CODE' 1</c>, and on the Atari ST
+    ///  <c>{gemdos}</c>, <c>{bios}</c>, <c>{xbios}</c>, <c>{aes}</c>, <c>{vdi}</c> and <c>{linea}</c> a TOS call.
     /// </summary>
     /// <param name="message">The log message.</param>
     /// <returns>The text.</returns>
@@ -1585,7 +1586,8 @@ internal sealed partial class DebugSession
         RegexOptions.IgnoreCase)]
     private static partial Regex ScanlineBreakpoint();
 
-    [GeneratedRegex(@"^(?<set>sos|tool|gsos|trap)(?:\s+(?<call>.+))?$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(?<set>sos|tool|gsos|trap|gemdos|bios|xbios|aes|vdi|linea)(?:\s+(?<call>.+))?$",
+        RegexOptions.IgnoreCase)]
     private static partial Regex SystemCallBreakpoint();
 
     // How many bytes a memory expression reads: a byte, a word for .w or a long for .l.

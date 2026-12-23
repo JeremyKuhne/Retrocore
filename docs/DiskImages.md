@@ -50,10 +50,14 @@ HFS "System Tools", 55 of 1594 blocks free
 `info`, `ls` and `find` take `--json`. `ls`, `get` and `view` take `--volume <number>`, one of `info`'s numbers, for an
 image with several volumes; the first is the default. `get` replaces a file only with `--overwrite`.
 
-`view` chooses the form from the file's type and contents; `--text` and `--hex` say which instead. Text shows a byte
-that is no character as `\x` and its code. `find` looks for the text anywhere in a name, or matches the whole name when
-the text has `*` or `?`, and ignores case. With `--contents` it also looks in the files, as text and as listings, and
-shows the line. It exits with 1 when it finds nothing.
+`view` chooses the form from the file's type and contents; `--text`, `--hex` and `--code` say which instead. Text shows
+a byte that is no character as `\x` and its code. `--code` shows the instructions of the machine's processor, where the
+file loads: the address that `ls` shows for a program, the blocks of an RS-DOS machine-language file or an LDOS or
+TRSDOS 6 program, the address that a SOS interpreter starts with, `$2000` for a ProDOS system program, `$0100` for a
+CP/M `.COM` file, or else 0. It reads one instruction after another, so data shows as instructions too. Apple Pascal's
+files, which are mostly p-code, and the Portable Disk Drive's have no such form. `find` looks for the text anywhere in a
+name, or matches the whole name when the text has `*` or `?`, and ignores case. With `--contents` it also looks in the
+files, as text and as listings, and shows the line. It exits with 1 when it finds nothing.
 
 ## Changing an image
 
@@ -211,7 +215,7 @@ folder, an image or a drive in tabs, with the selected file's preview below.
   the images opened last.
 - **Images** open like folders. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
-- **The preview** takes the form `media view` would; **Text** and **Hex** choose one, and F3 gives it the
+- **The preview** takes the form `media view` would; **Text**, **Hex** and **Code** choose one, and F3 gives it the
   panes' room too.
 - **Copying** goes from an image or a drive to the folder the other pane shows, or to one you choose, with the names
   [below](#copies), and from a folder, an image or a drive to the image the other pane shows. Files can be dragged too,
@@ -230,10 +234,10 @@ folder, an image or a drive in tabs, with the selected file's preview below.
   changes the next time it opens. Those brought back together are one change to undo, but for an image whose file was
   changed since, or cannot be read, which has nothing to undo them to. When something else changed the file meanwhile,
   saving asks before it replaces that.
-- **Edit** (F4) opens the selected text file or BASIC program in an editor in the preview's place. [What it
-  keeps](#editing-a-file) is below. Ctrl+S puts the text in the image and saves the image; Escape, **Done** or editing
-  another file puts it in the image, not saved yet, as one change to undo. Text that is not in the image yet is lost if
-  Retrocore stops.
+- **Edit** (F4) opens the selected file in an editor in the preview's place: a text file or BASIC program as text, and
+  any other in hex. [What it keeps](#editing-a-file) is below. Ctrl+S puts the change in the image and saves the image;
+  Escape, **Done** or editing another file puts it in the image, not saved yet, as one change to undo. A change that is
+  not in the image yet is lost if Retrocore stops.
 - **Search** looks through the image or folder the pane shows, by name, and in the files with **Contents** ticked.
 - **A machine's drive** shows the disk as it was when read, with what the machine had written to it. **Read Again** in
   the menu, or Ctrl+R, reads it again.
@@ -247,7 +251,7 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 | Tab | The other pane |
 | F2 | Renames the selected file |
 | F3 | The preview over both panes, and back |
-| F4 | Edits the selected file as text |
+| F4 | Edits the selected file, as text or in hex |
 | F5, F6 | Copies or moves the selected files to the other pane |
 | F7 | Makes a directory |
 | F8, Delete | Deletes the selected files from their image |
@@ -270,9 +274,23 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
   line ends that most of the file had. A CP/M file's text ends at its first end mark, `$1A`; when the text changes, end
   marks fill its last record, and a warning says when whole records after that one are left out.
 - The file keeps its name, type and address. One opened and not changed stays the same byte for byte.
-- Not edited as text: files of records, which have zeros among their text; programs whose lines are out of order; the
-  programs of TRSDOS 6's BASIC; Pascal's text with bytes that its Editor does not write; and files on systems that
-  Retrocore does not write.
+- Edited in hex instead: every other file; files of records, which have zeros among their text; programs whose lines are
+  out of order; the programs of TRSDOS 6's BASIC; and Pascal's text with bytes that its Editor does not write. With
+  **Hex** or **Code** chosen over the preview, F4 opens any file so.
+- Files on systems that Retrocore does not write, damaged ones, and those that the disk could not take back, such as
+  CP/M's own, are not edited; the preview shows their bytes.
+
+The hex editor shows 16 bytes to a row, with their addresses where the file has one. Under them is the byte at the
+caret, or the first one selected, as a number and a character, and the word that starts there. Tab goes between the
+digits and the characters, and typing goes over what is there. Insert makes it go between instead, Delete and Backspace
+take bytes out, and typing past the end makes the file longer. A character typed on an Apple II disk has its top bit as
+the byte it replaces has, or the one before it. Ctrl+Z and Ctrl+Y undo and redo in the editor. Ctrl+C, Ctrl+X and Ctrl+V
+take bytes as hex digits, or as characters in that column, where other programs get a period for a byte that is none.
+Ctrl+F finds bytes, as `A9 00`, or text in quotes, whatever its top bits.
+
+On DOS 3.3 and 3.2 disks a warning says what a change does besides. A file of records can have parts that were never
+written, at which DOS ends a read: a change fills them with zeros. A program can have more sectors than its length says,
+left from a longer version or read by the program itself: a change leaves them out.
 
 ## What reads
 

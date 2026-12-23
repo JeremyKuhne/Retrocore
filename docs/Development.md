@@ -55,6 +55,7 @@ node tools/Test-BusinessBasicDap.mjs
 node tools/Test-CocoDap.mjs
 node tools/Test-BbcDap.mjs
 node tools/Test-AltairDap.mjs
+node tools/Test-ImsaiDap.mjs
 node tools/Test-Osi400Dap.mjs
 node tools/Test-Trs80Model100Dap.mjs
 node tools/Test-Trs80Model100BasicDap.mjs
@@ -183,13 +184,13 @@ to hot code (Windows, .NET 11, PowerShell 7.6 or later, Git, and `dotnet-trace` 
 The converter is built from pinned official runtime sources. Training generates fresh SDK DOS disks for the IIe's
 math/string, graphics, active stereo Mockingboard and active Disk II workloads, and assembles the 64's workload
 ([`tools\PgoWorkloads\C64\Training.asm`](../tools/PgoWorkloads/C64/Training.asm), a cartridge with a disk it loads),
-adds the other machines but the CoCo 3, TI-99/4A, Macintosh and Dragon idling at their prompts, runs the JIT application with
-instrumented PGO, and validates nonempty edge/block counts before replacing the profile. The 64 and the 1541 use the ROM
-dumps when they are present and the SDK's builds otherwise, as their launches do; the 64's disk step needs PowerShell
-7.6 or later. The adjacent JSON records provenance. `tools\Update-DesktopPgo.ps1` can also train one custom disk, or any
-launch configuration, independently. Recheck normal-speed behavior before accepting a refreshed profile; training
-throughput alone is not the acceptance test, and check that every machine starts and runs as fast as before: the
-machines share code, so training one can slow another.
+adds the other machines but the CoCo 3, TI-99/4A, IMSAI, Macintosh and Dragon idling at their prompts, runs the JIT
+application with instrumented PGO, and validates nonempty edge/block counts before replacing the profile. The 64 and the
+1541 use the ROM dumps when they are present and the SDK's builds otherwise, as their launches do; the 64's disk step
+needs PowerShell 7.6 or later. The adjacent JSON records provenance. `tools\Update-DesktopPgo.ps1` can also train one
+custom disk, or any launch configuration, independently. Recheck normal-speed behavior before accepting a refreshed
+profile; training throughput alone is not the acceptance test, and check that every machine starts and runs as fast as
+before: the machines share code, so training one can slow another.
 
 ## External files
 
@@ -337,10 +338,10 @@ C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference 
 
 ### ROMs: dumps or the SDK's build
 
-The machines whose launch takes `roms`, which are all but the [OSI 400](Osi400.md) and the Xerox Alto, choose between
-dumps and the SDK's build by one rule, [`LaunchRoms`](../src/Retrocore.Hosting/LaunchRoms.cs), so the debug host, the
-Desktop, the tests and the DAP scripts never decide for themselves. The launch's `roms` is `auto` (the default), `sdk`
-or `dumps`. The dumps come from:
+The machines whose launch takes `roms`, which are all but the [OSI 400](Osi400.md), the Xerox Alto and the [IMSAI
+8080](Imsai8080.md), which has no ROM, choose between dumps and the SDK's build by one rule,
+[`LaunchRoms`](../src/Retrocore.Hosting/LaunchRoms.cs), so the debug host, the Desktop, the tests and the DAP scripts
+never decide for themselves. The launch's `roms` is `auto` (the default), `sdk` or `dumps`. The dumps come from:
 
 1. `romDirectory`, else the machine's `RETROCORE_*_ROMS` variable, which must hold them;
 2. else the machine's folder in the cache, the one its tests use (such as `c64-roms/extract`), when they load from it;
@@ -407,7 +408,7 @@ The VICE C64 files are optional even though the checked-in C64 T64 test runs wit
 | [`Retrocore.Machines.Atari`](../src/Retrocore.Machines.Atari) | Atari 400, 800, XL and XE: ANTIC, GTIA/CTIA, POKEY, PIA, cartridges, SIO bus with 410 recorder and hardware-level 810 and 1050 drives, and SDK ROM sources. |
 | [`Retrocore.Machines.AtariST`](../src/Retrocore.Machines.AtariST) | Atari ST: the 68000's board with the GLUE, memory controller, Shifter and DMA chips, the 68901, the keyboard with its 6301's own firmware, mouse and joysticks, the sound chip and two floppy drives ([plan](backlog/AtariST.md)). The debugger launches it by `machine`, `atarist`; the clients' catalogs don't have it yet. |
 | [`Retrocore.Machines.Altair`](../src/Retrocore.Machines.Altair) | MITS Altair 8800: 88-2SIO/88-SIO serial cards, 88-ACR cassette, front panel, 88-DCDD 8-inch drives, and DBL/MBL boot PROM sources. |
-| [`Retrocore.Machines.Imsai`](../src/Retrocore.Machines.Imsai) | IMSAI 8080 ([plan](backlog/Imsai8080.md)), not yet launchable: the 8080, RAM, the SIO 2 serial board with its terminal, and the CP-A front panel. |
+| [`Retrocore.Machines.Imsai`](../src/Retrocore.Machines.Imsai) | IMSAI 8080: the 8080, RAM, the SIO 2 serial board with its terminal, and the CP-A front panel. |
 | [`Retrocore.Machines.S100`](../src/Retrocore.Machines.S100) | What S-100 machines share: the Altair's and IMSAI's front panel. |
 | [`Retrocore.Machines.Osi`](../src/Retrocore.Machines.Osi) | Ohio Scientific Model 400 Superboard with a 6502 or 6800: 1 KB RAM, 6850 ACIA and serial terminal, optional PIA, 1702A PROMs, and the 65A, 65V, 68A and H/D/M boot PROM sources. |
 | [`Retrocore.Machines.Coleco`](../src/Retrocore.Machines.Coleco) | ColecoVision, in the extension and Desktop catalogs: OS7 (an SDK source, NTSC or PAL, or a MAME dump), RAM, cartridges, hand controllers, the TMS9928A and SN76489A, and the board's wait states. The Coleco Adam, in the extension and Desktop catalogs and the debugger: its board and 64K memory expander, the ADAMnet master, the keyboard with typing, two Digital Data Pack drives, two disk drives and the printer, each device's 6801 running its firmware. The Adam launches from dumps or, without them, from the SDK's build of every chip in `Roms`: OS7's, EOS's and SmartWriter's sources (which the debugger shows) and the ADAMnet master's, keyboard's, printer's, Digital Data Pack's and disk drive's 6801 firmware ([ColecoVision](ColecoVision.md), [Adam](ColecoAdam.md)). |
@@ -447,6 +448,7 @@ are configured.
 | Kaypro II and 4 | [`Kaypro2.asm`](../src/Retrocore.Machines.Kaypro/Roms/Kaypro2.asm), [`Kaypro2CharacterGenerator.asm`](../src/Retrocore.Machines.Kaypro/Roms/Kaypro2CharacterGenerator.asm), [`Ccp.asm`](../src/Retrocore.Machines.Kaypro/Roms/Cpm/Ccp.asm), [`Bdos.asm`](../src/Retrocore.Machines.Kaypro/Roms/Cpm/Bdos.asm), [`KayproBios.asm`](../src/Retrocore.Machines.Kaypro/Roms/Cpm/KayproBios.asm), [`KayproBootRecord.asm`](../src/Retrocore.Machines.Kaypro/Roms/Cpm/KayproBootRecord.asm), [`Mbasic.asm`](../src/Retrocore.Machines.Kaypro/Roms/Mbasic/Mbasic.asm) | Monitor ROMs 81-149C and the Kaypro 4's 81-232, character generator 81-146A, CP/M 2.2, and CP/M MBASIC 5.21 (`MBASIC.COM`). |
 | Apple Lisa | [`BootRom.asm`](../src/Retrocore.Machines.Lisa/Roms/BootRom.asm), [`VideoStateProm.asm`](../src/Retrocore.Machines.Lisa/Roms/VideoStateProm.asm), [`CopRom.asm`](../src/Retrocore.Machines.Lisa/Roms/CopRom.asm) with [`Cop421.asm`](../src/Retrocore.Machines.Lisa/Roms/Cop421.asm), [`FloppyStateProm.asm`](../src/Retrocore.Machines.Lisa/Roms/FloppyStateProm.asm), [`FloppyRom.asm`](../src/Retrocore.Machines.Lisa/Roms/FloppyRom.asm), [`SunFloppyRom.asm`](../src/Retrocore.Machines.Lisa/Roms/SunFloppyRom.asm) | The Lisa 2's 16K boot ROM, revision H (`$FE0000`–`$FE3FFF`), in modules after Apple's files plus the data ([naming log](conversions/LisaBootRom.md)); the video state PROM (341-0229-A), the COP421 firmware (341-0064A, with macros for the COP421's instructions), the floppy disk state machine PROM (341-0172-A), and the floppy disk controller's 6504 program (341-0290-B, and Sun Remarketing's 341-8003-B for its 800K drive). |
 | Macintosh 128K, 512K, 512K enhanced, Plus and SE | [`LowMemory.asm`](../src/Retrocore.Machines.Macintosh/Roms/LowMemory.asm), [`LowMemory128KRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/LowMemory128KRom.asm), [`LowMemory256KRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/LowMemory256KRom.asm), [`PlusRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/PlusRom.asm) | The system's low-memory globals by *Inside Macintosh*'s names, which the debugger shows; and the Plus's ROM, which the 512K enhanced has too, as far as its source goes ([log](conversions/MacPlusRom.md)): its first 4 KB, not yet enough to launch from. |
+| Atari ST | [`SystemVariables.asm`](../src/Retrocore.Machines.AtariST/Roms/SystemVariables.asm) | The names of TOS's system variables. There is no source for TOS. |
 | TRS-80 Model 100 | [`Model100.asm`](../src/Retrocore.Machines.Trs80Model100/Roms/Model100.asm) | The Model 100's and Tandy 102's ROM (`MODEL` 100 or 102), named in part ([naming log](conversions/Model100.md)). |
 | TI-99/4A | [`Ti99Console.asm`](../src/Retrocore.Machines.Ti99/Roms/Ti99Console.asm) | The console's 8K ROM (`$0000`–`$1FFF`): the GPL interpreter, the keyboard scan, floating point, the cassette routines and TI BASIC's fast parts ([naming log](conversions/Ti99Console.md)). |
 | TI-99/4A | [`Ti99Monitor.asm`](../src/Retrocore.Machines.Ti99/Roms/Ti99Monitor.asm) | The console's GROM 0 (`G$0000`–`G$17FF`), in GPL: the title screen, the menu, the character sets, the functions of floating point and the cassette's routines ([naming log](conversions/Ti99Monitor.md)). |

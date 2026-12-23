@@ -102,13 +102,13 @@ type Node = { machine: HardwareRow | undefined } | { switcher: true } | { settin
 const driveSession = (owner: DriveOwner | undefined): string | undefined => owner !== undefined && "id" in owner ? owner.id : undefined;
 
 /** The machines whose screens the media folder draws, by the launch's machine option. */
-// As the display panel picks them: the Model III, 4 and the Altair's and Model 400's terminals glow white like the
-// Model I, the Lisa's and the Macintosh's black on white borrows the Model I's, and the Model II
+// As the display panel picks them: the Model III, 4 and the Altair's, IMSAI's and Model 400's terminals glow white like
+// the Model I, the Lisa's and the Macintosh's black on white borrows the Model I's, and the Model II
 // and the Kaypro II glow green like the IIe.
 const screens: Record<string, string> = {
     apple2: "apple2", apple3: "apple2", apple1: "apple1", coco: "coco", "trs80-model1": "trs80-model1",
     "trs80-model3": "trs80-model1", "trs80-model4": "trs80-model1", altair: "trs80-model1", "trs80-model2": "apple2",
-    osi400: "trs80-model1",
+    imsai: "trs80-model1", osi400: "trs80-model1",
     pet: "trs80-model1",
     dragon: "coco",
     vic20: "coco",

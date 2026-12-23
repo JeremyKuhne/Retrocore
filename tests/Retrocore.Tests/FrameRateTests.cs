@@ -14,6 +14,7 @@ using Retrocore.Machines.Coco;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Commodore.Vic20;
+using Retrocore.Machines.Imsai;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Machines.Osi;
 using Retrocore.Machines.Trs80;
@@ -53,6 +54,11 @@ public class FrameRateTests
         {
             AltairMachine machine = new(new AltairConfiguration());
             return (machine, (double)AltairTiming.ClockHertz / AltairTiming.CyclesPerFrame, () => machine.Terminal.Frames, null);
+        },
+        ["imsai"] = () =>
+        {
+            ImsaiMachine machine = new(new ImsaiConfiguration());
+            return (machine, (double)ImsaiTiming.ClockHertz / ImsaiTiming.CyclesPerFrame, () => machine.Terminal.Frames, null);
         },
         ["osi400"] = () =>
         {

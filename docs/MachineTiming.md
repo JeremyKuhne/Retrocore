@@ -30,7 +30,7 @@ that runs *after* sees that access.
 | [Kaypro II and 4](Kaypro.md) | Z80, 2.5 MHz | One T-state. | INT (from the daisy chain) and NMI set, then the CPU, then the interrupt acknowledge and RETI, then `Bus.Tick`: video, keyboard, the FD1793 and both PIOs. | None. WAIT isn't used: the FD1793 raises NMI while the Z80 is halted and the controller wants a byte or has finished, so HALT then INI moves each byte. |
 | [TRS-80 Model 100](Trs80Model100.md) | 80C85, 2.4576 MHz | One 8085 state. While the machine is off, the devices still advance. | The CPU, then `Bus.Tick` (the 81C55, the clock chip, keyboard, audio), then the cassette, then RST 7.5 and SID, which the CPU sees next state. | None. READY isn't used. |
 | [Altair 8800](Altair8800.md) | 8080, 2 MHz | One 8080 state. | The CPU, then `Bus.Tick` (the serial boards, terminal, cassette, disk), then INT, then the front panel's READY, both of which the CPU sees next state. | None while it runs. The front panel stops the CPU by holding READY low. |
-| [IMSAI 8080](backlog/Imsai8080.md) | 8080, 2 MHz | One 8080 state. | The CPU, then `Bus.Tick` (the SIO 2 and the terminal), then the front panel's READY, which the CPU sees next state. | None while it runs. The front panel stops the CPU by holding READY low. |
+| [IMSAI 8080](Imsai8080.md) | 8080, 2 MHz | One 8080 state. | The CPU, then `Bus.Tick` (the SIO 2 and the terminal), then the front panel's READY, which the CPU sees next state. | None while it runs. The front panel stops the CPU by holding READY low. |
 | [Xerox Alto II](backlog/XeroxAlto.md) | Microcoded, 170 ns a cycle (5.882353 MHz) | One cycle, which runs a microinstruction unless it waits on the memory; an instruction step is one microinstruction, run once the memory is ready. | The display's cycle start (the running task), then the engine, then the display's cycle end (the picture, sync and wakeups), the disk controller, and typing. | A microinstruction that loads MAR, reads MD or stores MD too early in the memory cycle is suspended and tried again the next cycle. |
 | [Apple Lisa](Lisa.md) | 68000, 5.09376 MHz | One 68000 bus cycle or internal slot, of several clocks; while the power is off, one COP cycle. `Run(ulong)` counts 68000 clocks. | Typing and the mouse, then `LisaBus.RunTo` the step's clock: the video, then the VIAs, both COPs and the floppy disk controller's 6504, each cycle in the order it ends; then the interrupt level, then the 68000. | Memory cycles start on a 4-clock boundary, in step with the video's, and a cycle waits for the next. A double bus fault halts the 68000 and the next step resets the system. |
 | [Atari ST](backlog/AtariST.md) | 68000, 8.0106 MHz | One 68000 bus cycle or internal slot, of several clocks. `Run(ulong)` counts 68000 clocks. | `StBus.RunTo` the step's clock: the GLUE's counters and the video, a slot of four clocks at a time, then the 68901's timers, the floppy disk controller and its DMA, the sound chip, and the keyboard's 6301 and the 6850s; then the interrupt level, then the 68000. | A cycle to memory, the Shifter or the DMA chip waits for one of the four-clock slots the 68000 has in turn with the video, one to the 68901 or the sound chip waits four clocks, and one to the 6850s waits for the 68000's E clock; the disk DMA takes the bus for 16 bytes at a time; and an address nothing answers ends in a bus error after 64 clocks. A double bus fault halts the 68000 until the reset switch. |
@@ -72,7 +72,7 @@ A machine's reset is the button or switch it had, which isn't always the CPU's R
 
 | Machine | Reset |
 | --- | --- |
-| Apple-1, Apple II, Apple IIgs, CoCo, Altair, Kaypro, Model II, PET, VIC-20, C64, Model 400 | `Reset()`: the CPU's RESET and the devices the reset line reaches, keeping RAM. |
+| Apple-1, Apple II, Apple IIgs, CoCo, Altair, IMSAI, Kaypro, Model II, PET, VIC-20, C64, Model 400 | `Reset()`: the CPU's RESET and the devices the reset line reaches, keeping RAM. |
 | Apple III | `Reset()` as CONTROL-RESET. `PressReset(control)` is the key: with the environment's NMI enable clear it does nothing; with it set, RESET alone raises NMI, and CONTROL-RESET resets the processor, or in Apple II emulation raises NMI too. |
 | TRS-80 Model I, Model III | `Reset()` presses the reset button, which raises the Z80's NMI rather than its RESET. |
 | Atari 400 and 800 | `PowerOn()` resets the CPU. SYSTEM RESET (`AtariKeyboard.SystemReset`) is an NMI through ANTIC, not the CPU's RESET. |
@@ -103,7 +103,7 @@ The loops differ in a few ways, which the stop kinds don't hide:
   report only `InstructionRetired`. They report `Waiting` or `Stopped` once the processor waits or stops, including
   for the WAI or STP that made it.
 - **Z80, 8080, 6800 and 6809 cores and machines** stop at the first boundary. The Z80 and 8080 cores, the Models I,
-  II and III, the Kaypro and the Altair report `InstructionRetired` for the HALT that made the processor wait, and
+  II and III, the Kaypro, the Altair and the IMSAI report `InstructionRetired` for the HALT that made the processor wait, and
   `Waiting` from the next step. The Model 100, the 6809 core, the CoCo and the 6800 Model 400 report `Waiting` for
   the instruction that made it wait.
 - **The Apple IIgs** stops at the 65C816's first boundary too, and reports `InterruptEntered` for an interrupt's
@@ -115,12 +115,12 @@ The loops differ in a few ways, which the stop kinds don't hide:
   bus fault on into the reset it causes.
 - **The Macintosh and the Atari ST** stop as the Lisa does, but a double bus fault halts their 68000, which they
   report as `Stopped`.
-- **A waiting processor that nothing wakes**: the cores, the Models I, II and III, the Kaypro and the Altair return
+- **A waiting processor that nothing wakes**: the cores, the Models I, II and III, the Kaypro, the Altair and the IMSAI return
   `Waiting` at once, without a cycle. The 6502 machines, the 6800 Model 400 and the Model 100 run one cycle, so their
   devices advance, and then return `Waiting` (or `Stopped`). The CoCo runs its cycles to the budget and returns
   `BudgetExhausted`.
 - **Default budgets**: the 6502 core takes 16 cycles and the other cores 64. Among the machines, the Apple-1, Apple II,
-  Apple III, PET, VIC-20, BBC, Altair, Model 100 and 6502 Model 400 take 32, the C64 96, the CoCo, Kaypro, TRS-80
+  Apple III, PET, VIC-20, BBC, Altair, IMSAI, Model 100 and 6502 Model 400 take 32, the C64 96, the CoCo, Kaypro, TRS-80
   Models I, II and III and 6800 Model 400 64, and the Atari 512 CPU cycles, as `WSYNC` can hold an instruction for
   more than a line. The Lisa, the Macintosh and the Atari ST take 1,024 68000 clocks and the Apple IIgs 256 of its own.
 
@@ -152,7 +152,9 @@ Each row comes from the machine's `StepCycle` and the bus's `Tick`, `Read` and `
   [`Z80Dma`](../src/Retrocore.Machines.Chips/Z80/Z80Dma.cs),
   [`KayproMachine`](../src/Retrocore.Machines.Kaypro/KayproMachine.cs),
   [`Trs80Model100Machine`](../src/Retrocore.Machines.Trs80Model100/Trs80Model100Machine.cs),
-  [`AltairMachine`](../src/Retrocore.Machines.Altair/AltairMachine.cs).
+  [`AltairMachine`](../src/Retrocore.Machines.Altair/AltairMachine.cs),
+  [`ImsaiMachine`](../src/Retrocore.Machines.Imsai/ImsaiMachine.cs) and
+  [`S100FrontPanel`](../src/Retrocore.Machines.S100/S100FrontPanel.cs).
 - [`Apple1Machine`](../src/Retrocore.Machines.Apple1/Apple1Machine.cs) and
   [`Apple1Bus`](../src/Retrocore.Machines.Apple1/Apple1Bus.cs).
 - [`Osi400Machine`](../src/Retrocore.Machines.Osi/Osi400Machine.cs),

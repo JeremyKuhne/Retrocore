@@ -1,0 +1,197 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+using System.Buffers.Binary;
+using Retrocore.Assembler;
+using Retrocore.Isa;
+using Retrocore.Media;
+using Retrocore.Media.Trs80;
+using Touki.Text;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  Shows a file as the instructions of its machine's processor, where the file's own form says that its bytes load.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Each block of bytes is read from its start, one instruction after another. Data among them reads as instructions
+///   too, and those after it can start a byte or two off; bytes that are no documented instruction are <c>.byte</c>.
+///  </para>
+/// </remarks>
+internal static class CodeListing
+{
+    // The address that a CP/M program loads at.
+    private const int TransientArea = 0x0100;
+
+    // The one that a ProDOS system program loads at, whatever its auxiliary type.
+    private const int SystemProgram = 0x2000;
+
+    // ProDOS's own type and SOS's, an interpreter among them. One disk can start both, and hold both's files.
+    private const int ProDosSystemFile = 0xFF;
+    private const int SosSystemFile = 0x0C;
+
+    // How many of an instruction's bytes are shown in their column, which the longest of these processors' fit in.
+    private const int BytesShown = 5;
+
+    /// <summary>
+    ///  Shows a file's instructions.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <param name="file">The file.</param>
+    /// <param name="contents">Its contents, as its volume reads them.</param>
+    /// <returns>The preview, which names the processor.</returns>
+    /// <exception cref="NotSupportedException">The file system says nothing of the processor.</exception>
+    internal static FilePreview Of(string fileSystem, MediaFile file, byte[] contents)
+    {
+        (InstructionSet set, string name) = Processor(fileSystem, file);
+        (List<(int Address, ReadOnlyMemory<byte> Bytes)> blocks, int? entry) = Blocks(fileSystem, file, contents);
+        using ValueStringBuilder text = new(stackalloc char[256]);
+        Span<char> written = stackalloc char[Disassembler.InstructionTextBufferSize];
+        foreach ((int address, ReadOnlyMemory<byte> block) in Joined(blocks))
+        {
+            if (text.Length != 0) { text.Append('\n'); }
+            ReadOnlySpan<byte> bytes = block.Span;
+            for (int at = 0; at < bytes.Length;)
+            {
+                int here = (address + at) & 0xFFFF;
+                bool decodes = Disassembler.TryDecode(bytes[at..], (uint)here, set, out DisassembledInstruction instruction)
+                    && !instruction.IsUndocumented;
+
+                // The one that the program starts at is not in the middle of another.
+                decodes = decodes && !(here < entry && here + instruction.Size > entry);
+                int size = decodes ? instruction.Size : 1;
+                if (here == entry) { text.Append("; Starts here\n"); }
+                text.Append($"{here:X4} ");
+                for (int index = 0; index < BytesShown; index++)
+                {
+                    text.Append(index < size ? $" {bytes[at + index]:X2}" : "   ");
+                }
+
+                text.Append("  ");
+                if (decodes && instruction.TryFormat(written, out int length))
+                {
+                    text.Append(written[..length]);
+                }
+                else
+                {
+                    text.Append($".byte ${bytes[at]:X2}");
+                }
+
+                text.Append('\n');
+                at += size;
+            }
+        }
+
+        return new(FilePreviewKind.Code, text.ToString(), name);
+    }
+
+    private static (InstructionSet Set, string Name) Processor(string fileSystem, MediaFile file)
+    {
+        // A disk of both systems does not say which its binary files are for, so they go by the one the volume is named for.
+        (string set, string name) = fileSystem switch
+        {
+            "ProDOS" or "SOS" when file.TypeCode == ProDosSystemFile => ("Rockwell65C02", "65C02"),
+            "ProDOS" when file.TypeCode != SosSystemFile => ("Rockwell65C02", "65C02"),
+            "ProDOS" or "DOS 3.2" or "DOS 3.3" or "SOS" or "Acorn DFS" => ("Mos6502", "6502"),
+            "RS-DOS" => ("M6809", "6809"),
+            "CP/M (Altair)" => ("I8080", "8080"),
+            _ when FilePreview.IsCommodore(fileSystem) => ("Mos6502", "6502"),
+            _ when FilePreview.IsCpm(fileSystem) => ("Z80", "Z80"),
+            _ when TextConversion.FamilyOf(fileSystem) is TextFamily.Ldos or TextFamily.Trsdos6 => ("Z80", "Z80"),
+            "" => throw new NotSupportedException("Only the files on a disk image are shown as instructions."),
+            _ => throw new NotSupportedException($"Retrocore does not show {fileSystem} files as instructions.")
+        };
+
+        return (CpuCatalog.Get(set), name);
+    }
+
+    // The bytes that the file loads, each block with its address, and where the program starts when the file says so.
+    private static (List<(int Address, ReadOnlyMemory<byte> Bytes)> Blocks, int? Entry) Blocks(
+        string fileSystem,
+        MediaFile file,
+        byte[] contents)
+    {
+        if (fileSystem == "RS-DOS" && MachineLanguage(contents) is { } program) { return program; }
+        if (TextConversion.FamilyOf(fileSystem) is TextFamily.Ldos or TextFamily.Trsdos6)
+        {
+            try
+            {
+                (List<(int Address, byte[] Bytes)> loaded, int start) = LoadModule.Read(contents);
+                if (loaded.Count != 0)
+                {
+                    return ([.. loaded.Select(block => (block.Address, (ReadOnlyMemory<byte>)block.Bytes))], start);
+                }
+            }
+            catch (InvalidDataException)
+            {
+                // Not a program: its bytes from 0.
+            }
+        }
+
+        if (FilePreview.IsCpm(fileSystem) && file.Type.Equals("COM", StringComparison.OrdinalIgnoreCase))
+        {
+            return ([(TransientArea, contents)], TransientArea);
+        }
+
+        if (fileSystem is "ProDOS" or "SOS" && file.TypeCode == ProDosSystemFile)
+        {
+            return ([(SystemProgram, contents)], SystemProgram);
+        }
+
+        if (fileSystem is "ProDOS" or "SOS" && file.TypeCode == SosSystemFile)
+        {
+            try
+            {
+                SosInterpreterFile interpreter = SosInterpreterFile.Read(contents);
+                return ([(interpreter.LoadAddress, interpreter.Code)], interpreter.LoadAddress);
+            }
+            catch (InvalidDataException)
+            {
+                // Another system file, such as SOS.DRIVER.
+            }
+        }
+
+        // A Commodore program's first two bytes are its address.
+        int skipped = FilePreview.IsCommodore(fileSystem) && file.Type == "PRG" ? Math.Min(2, contents.Length) : 0;
+        int first = (int)(FilePreview.FirstAddress(fileSystem, file) + skipped) & 0xFFFF;
+        return ([(first, contents.AsMemory(skipped))], (int?)file.ExecutionAddress & 0xFFFF);
+    }
+
+    // A block that goes on from the one before it is joined to it, as a file's records can end inside an instruction.
+    private static List<(int Address, ReadOnlyMemory<byte> Bytes)> Joined(List<(int Address, ReadOnlyMemory<byte> Bytes)> blocks)
+    {
+        List<(int Address, List<byte> Bytes)> joined = [];
+        foreach ((int address, ReadOnlyMemory<byte> bytes) in blocks)
+        {
+            if (joined is [.., { } last] && last.Address + last.Bytes.Count == address)
+            {
+                last.Bytes.AddRange(bytes.Span);
+            }
+            else
+            {
+                joined.Add((address, [.. bytes.Span]));
+            }
+        }
+
+        return [.. joined.Select(block => (block.Address, (ReadOnlyMemory<byte>)block.Bytes.ToArray()))];
+    }
+
+    // The blocks that LOADM loads, or null for a file that has not its form.
+    private static (List<(int Address, ReadOnlyMemory<byte> Bytes)> Blocks, int? Entry)? MachineLanguage(byte[] contents)
+    {
+        const int Header = 5;
+        List<(int Address, ReadOnlyMemory<byte> Bytes)> blocks = [];
+        for (int at = 0; at + Header <= contents.Length;)
+        {
+            int length = BinaryPrimitives.ReadUInt16BigEndian(contents.AsSpan(at + 1));
+            int address = BinaryPrimitives.ReadUInt16BigEndian(contents.AsSpan(at + 3));
+            if (contents[at] == 0xFF) { return blocks.Count == 0 ? null : (blocks, address); }
+            if (contents[at] != 0 || at + Header + length > contents.Length) { return null; }
+            blocks.Add((address, contents.AsMemory(at + Header, length)));
+            at += Header + length;
+        }
+
+        return null;
+    }
+}

@@ -24,6 +24,7 @@
     <ProjectReference Include="..\Retrocore.Machines.Acorn\Retrocore.Machines.Acorn.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Commodore\Retrocore.Machines.Commodore.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Altair\Retrocore.Machines.Altair.csproj" />
+    <ProjectReference Include="..\Retrocore.Machines.Imsai\Retrocore.Machines.Imsai.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Osi\Retrocore.Machines.Osi.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Trs80Model100\Retrocore.Machines.Trs80Model100.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Trs80\Retrocore.Machines.Trs80.csproj" />
@@ -73,6 +74,7 @@
     <None Include="..\Retrocore.Machines.Lisa\Roms\*.asm" Link="Sdk\Roms\Lisa\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Lisa\Roms\BootRom.cfg" Link="Sdk\Roms\Lisa\BootRom.cfg" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Macintosh\Roms\*.asm" Link="Sdk\Roms\Macintosh\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.AtariST\Roms\*.asm" Link="Sdk\Roms\AtariST\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Pascal\Pcode.asm" Link="Sdk\Pascal\Pcode.asm" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Pascal\Sdk\Interpreter\1.1\*" Link="Sdk\Pascal\Interpreter\1.1\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Pascal\Sdk\Interpreter\apple3\*" Link="Sdk\Pascal\Interpreter\apple3\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

@@ -1,7 +1,7 @@
 {
   "name": "retrocore",
   "displayName": "Retrocore Assembly and Debugger",
-  "description": "Assembly and BASIC with source-level debugging for Apple, Commodore, TRS-80, BBC, Atari, Altair, Kaypro, Lisa, Macintosh and Coleco machines.",
+  "description": "Assembly and BASIC with source-level debugging for Apple, Commodore, TRS-80, BBC, Atari, Altair, IMSAI, Kaypro, Lisa, Macintosh and Coleco machines.",
   "version": "0.1.0",
   "publisher": "retrocore",
   "license": "MIT",
@@ -2003,6 +2003,7 @@
                   "c64",
                   "c128",
                   "altair",
+                  "imsai",
                   "osi400",
                   "kaypro2",
                   "bbc",
@@ -2035,6 +2036,7 @@
                   "The Commodore 64: a 6510, BASIC 2, 64 KB, the VIC-II and the SID, on MAME's c64 set when it is found (see roms), else the SDK's build of the same chips; video picks NTSC or PAL.",
                   "The Commodore 128: an 8502 and a Z80, BASIC 7.0, 128 KB, the VIC-IIe's 40-column and the VDC's 80-column screens, and the SID, on MAME's c128 set when it is found (see roms), else the SDK's build of the same chips; romYear picks 1986's or 1985's ROMs.",
                   "The MITS Altair 8800: an 8080 with RAM and a terminal on the 88-2SIO; it has no ROM.",
+                  "The IMSAI 8080: an 8080 with RAM and a terminal on the SIO 2; it has no ROM.",
                   "The Ohio Scientific Model 400 Superboard: a 6502 or 6800, 1 KB, OSI's serial monitor in PROM and a terminal on the ACIA; model says which CPU (6502 by default).",
                   "The Kaypro II or Kaypro 4: a 2.5 MHz Z80, 64 KB, 80x24 and two drives, running CP/M 2.2; model says which (2 by default).",
                   "The BBC Micro, Model B or A; model says which (bbcb by default).",
@@ -2052,7 +2054,7 @@
                   "The older name for apple2, from when only the IIe was emulated."
                 ],
                 "default": "apple2",
-                "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3, or a Brazilian or Mexican clone), dragon a Dragon (model picks the 32, 64, Tano 64 or 200), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), c64 a Commodore 64 (video picks NTSC or PAL), c128 a Commodore 128 (romYear picks its ROMs, display the screen it starts on), altair a MITS Altair 8800, osi400 an Ohio Scientific Model 400 (model picks the 6502 or 6800), kaypro2 a Kaypro II or 4 (model picks which), bbc a BBC Micro (model picks the Model B or A), atari800 an Atari 800, 400, 1200XL, 600XL, 800XL, 65XE or 130XE (model picks which), lisa an Apple Lisa 2, mac128k, mac512k, macplus and macse a Macintosh 128K, 512K (model picks the 512K or the 512K enhanced), Plus or SE, colecovision a ColecoVision (video picks NTSC or PAL), adam a Coleco Adam, alto a Xerox Alto II, ti99-4a a TI-99/4A, and apple2gs an Apple IIgs (model picks its ROM)."
+                "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3, or a Brazilian or Mexican clone), dragon a Dragon (model picks the 32, 64, Tano 64 or 200), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), c64 a Commodore 64 (video picks NTSC or PAL), c128 a Commodore 128 (romYear picks its ROMs, display the screen it starts on), altair a MITS Altair 8800, imsai an IMSAI 8080, osi400 an Ohio Scientific Model 400 (model picks the 6502 or 6800), kaypro2 a Kaypro II or 4 (model picks which), bbc a BBC Micro (model picks the Model B or A), atari800 an Atari 800, 400, 1200XL, 600XL, 800XL, 65XE or 130XE (model picks which), lisa an Apple Lisa 2, mac128k, mac512k, macplus and macse a Macintosh 128K, 512K (model picks the 512K or the 512K enhanced), Plus or SE, colecovision a ColecoVision (video picks NTSC or PAL), adam a Coleco Adam, alto a Xerox Alto II, ti99-4a a TI-99/4A, and apple2gs an Apple IIgs (model picks its ROM)."
               },
               "roms": {
                 "type": "string",
@@ -2154,7 +2156,7 @@
               },
               "ramKilobytes": {
                 "type": "number",
-                "description": "Model I: RAM in kilobytes, 4-48; defaults to 48 with the Expansion Interface, else 16 (4 for Level I). Apple II and II Plus: 16, 32 or 48 (the default) on the board. Apple III: 128, 256 (the default) or 512. Apple-1: 4 (the default), 8, 16 or 32 from $0000. Color Computer 1 and 2: 4, 16, 32 or 64 (16 on a CoCo 1, 64 on a CoCo 2); CoCo 3: 128 (the default) or 512; its clones: 64, or 16 on the CP 400 and CD-6809, and the Micro-SEP Model 3 as the CoCo 3. Dragon 32: 32 (the default) or 64; the other Dragons have 64. Model III: 16, 32 or 48 (the default). Model 4 and 4P: 64 or 128 (the default). Model II, 12 and 16: 32 to 512 in 32K banks, 64 by default. Altair 8800: 1 to 64 from $0000, 64 by default. Macintosh Plus and SE: 1024 (the default), 2048, 2560 or 4096. PET: 4, 8, 16 or 32; 8 by default, or 32 on a 4032 (16 is the 4016). Atari 800 and 400: 8 to 48 in steps of 8; 48 on the 800 and 16 on the 400 by default; the 600XL 16 (the default) or 64. Model 100 and Tandy 102: 8, 16, 24 or 32 (the default), filled down from $FFFF. Apple IIgs: the logic board's 256 (1152 with rom03), and a memory expansion card's 64 KB banks up to 4096 more, which is the default. The VIC-20's is ramExpansion."
+                "description": "Model I: RAM in kilobytes, 4-48; defaults to 48 with the Expansion Interface, else 16 (4 for Level I). Apple II and II Plus: 16, 32 or 48 (the default) on the board. Apple III: 128, 256 (the default) or 512. Apple-1: 4 (the default), 8, 16 or 32 from $0000. Color Computer 1 and 2: 4, 16, 32 or 64 (16 on a CoCo 1, 64 on a CoCo 2); CoCo 3: 128 (the default) or 512; its clones: 64, or 16 on the CP 400 and CD-6809, and the Micro-SEP Model 3 as the CoCo 3. Dragon 32: 32 (the default) or 64; the other Dragons have 64. Model III: 16, 32 or 48 (the default). Model 4 and 4P: 64 or 128 (the default). Model II, 12 and 16: 32 to 512 in 32K banks, 64 by default. Altair 8800 and IMSAI 8080: 1 to 64 from $0000, 64 by default. Macintosh Plus and SE: 1024 (the default), 2048, 2560 or 4096. PET: 4, 8, 16 or 32; 8 by default, or 32 on a 4032 (16 is the 4016). Atari 800 and 400: 8 to 48 in steps of 8; 48 on the 800 and 16 on the 400 by default; the 600XL 16 (the default) or 64. Model 100 and Tandy 102: 8, 16, 24 or 32 (the default), filled down from $FFFF. Apple IIgs: the logic board's 256 (1152 with rom03), and a memory expansion card's 64 KB banks up to 4096 more, which is the default. The VIC-20's is ramExpansion."
               },
               "ramExpansion": {
                 "enum": [
@@ -2181,13 +2183,14 @@
                 "minimum": 0,
                 "maximum": 65535,
                 "default": 0,
-                "description": "Altair 8800: the front panel's 16 address/data switches; the high 8 are the sense switches IN $FF reads."
+                "description": "Altair 8800 and IMSAI 8080: the front panel's 16 address/data switches; IN $FF reads the high 8, which MITS calls the sense switches."
               },
               "baudRate": {
                 "type": "number",
                 "minimum": 1,
                 "maximum": 9600,
                 "examples": [
+                  75,
                   110,
                   150,
                   300,
@@ -2198,7 +2201,7 @@
                   9600
                 ],
                 "default": 9600,
-                "description": "Altair 8800: the terminal's baud rate, on the 88-2SIO and the 88-SIO, one of 110, 150, 300, 600, 1200, 2400, 4800 or 9600, which sets how fast characters reach the terminal and keys reach the program. Model 400: the ACIA's, from its 555 timer, any rate from 1 to 9600."
+                "description": "Altair 8800: the terminal's baud rate, on the 88-2SIO and the 88-SIO, one of 110, 150, 300, 600, 1200, 2400, 4800 or 9600, which sets how fast characters reach the terminal and keys reach the program. IMSAI 8080: the same for the SIO 2, which has 75 baud too. Model 400: the ACIA's, from its 555 timer, any rate from 1 to 9600."
               },
               "console": {
                 "type": "string",
@@ -2213,7 +2216,7 @@
               "upperCase": {
                 "type": "boolean",
                 "default": false,
-                "description": "Altair 8800: caps lock, so typed letters go out as capitals, as Altair BASIC needs."
+                "description": "Altair 8800 and IMSAI 8080: caps lock, so typed letters go out as capitals, as their BASICs need."
               },
               "pia": {
                 "type": "boolean",

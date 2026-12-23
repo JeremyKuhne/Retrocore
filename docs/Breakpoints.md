@@ -14,6 +14,7 @@ and ROM sources.
 | SOS call (Apple III) | **+** with a name such as `sos OPEN`, `sos $C8`, or `sos` for every call | A program is about to make that SOS call. See [SOS call breakpoints](#sos-call-breakpoints). |
 | Toolbox or GS/OS call (Apple IIgs) | **+** with a name such as `tool NewWindow`, `tool $090E`, `gsos Open` or `gsos $2010`, or `tool` or `gsos` for every call | A program is about to make that call. See [Toolbox and GS/OS call breakpoints](#toolbox-and-gsos-call-breakpoints). |
 | Trap (Macintosh) | **+** with a name such as `trap GetNextEvent`, `trap $A970`, or `trap` for every one | A program, or the ROM, is about to run that trap word. See [Trap breakpoints](#trap-breakpoints). |
+| TOS call (Atari ST) | **+** with a name such as `gemdos Fopen`, `bios Bconout`, `xbios $05`, `aes form_alert`, `vdi v_gtext` or `linea Show Mouse`, or the first word alone for every call | A program, or the ROM, is about to make that call. See [TOS call breakpoints](#tos-call-breakpoints). |
 | Pascal (Apple II, Apple III) | **+** with a name such as `pascal HELLO.2`, `pascal HELLO.2+$0D` or `pascal 1.2` | Apple Pascal's interpreter is about to run that p-code of the procedure, on the Pascal thread. See [Pascal breakpoints](Pascal.md#pascal-breakpoints). |
 | Instruction | The gutter of the **Disassembly** view (**Open Disassembly View** from the call stack or the editor's context menu) | The PC reaches that instruction. |
 | **Data** | **Break on Value Read / Change / Access** on a memory variable or a watch expression, **Break on Value Change** on a BASIC variable or array element, or **Add Data Breakpoint at Address** in the Breakpoints view | The CPU reads or writes the watched bytes or Z80 / 8080 / 8085 I/O port (stopping after the instruction), or a BASIC statement changes the watched variable. |
@@ -63,8 +64,9 @@ offer **Edit Condition** and **Edit Hit Count** there.
   message, in hex like `$1F`. `{expression,d}` shows it in decimal, `,x` as bare hex, `,b` as binary and `,c` as
   an ASCII character. `{{` and `}}` are literal braces. For example, `char {A,c} at {HL}`. On the Apple III,
   `{sos}` describes the SOS call about to be made, such as `OPEN ".CONSOLE"`; on the Apple IIgs, `{tool}` and
-  `{gsos}` do the same for the Toolbox and GS/OS, and on the Macintosh `{trap}` for a trap. A placeholder that cannot
-  be evaluated shows the error in its place. A data breakpoint's log message ends with the access it saw.
+  `{gsos}` do the same for the Toolbox and GS/OS, on the Macintosh `{trap}` for a trap, and on the Atari ST
+  `{gemdos}`, `{bios}`, `{xbios}`, `{aes}`, `{vdi}` and `{linea}` for TOS's calls. A placeholder that cannot be
+  evaluated shows the error in its place. A data breakpoint's log message ends with the access it saw.
 
   Logpoints write at most 100 lines a second between them, so one in a loop cannot flood the Debug Console. The
   lines past the limit are counted, and a line such as `Retrocore dropped 18 logpoint lines` reports them when
@@ -209,6 +211,31 @@ by its word, such as `trap GetNextEvent` or `trap $A970`, stops before that word
   as `Open "System"`, `Read ref 2, 512 bytes`, `NewHandle 300 bytes` or `GetResource 'CODE' 1`.
 
 On other machines `trap` is a label like any other.
+
+## TOS call breakpoints
+
+A program on the Atari ST calls TOS with a `TRAP` instruction or a Line-A word. A function breakpoint named for the part
+of TOS and a call, by the name in Atari's manuals or by its number, stops before the instruction runs, in a program or
+in the ROM; the part's name alone stops before every one of its calls. The stop's description names the call, such as
+`GEMDOS call Cconws ($09) at $01000C.`
+
+| Name | Calls | How | Example |
+| --- | --- | --- | --- |
+| `gemdos` | GEMDOS | `TRAP #1` | `gemdos Fopen`, `gemdos $3D` |
+| `aes` | GEM's AES | `TRAP #2` with `$C8` in D0 | `aes form_alert`, `aes $34` |
+| `vdi` | GEM's VDI | `TRAP #2` with `$73` in D0 | `vdi v_gtext`, `vdi $08` |
+| `bios` | The BIOS | `TRAP #13` | `bios Bconout`, `bios $03` |
+| `xbios` | The XBIOS | `TRAP #14` | `xbios Setscreen`, `xbios $05` |
+| `linea` | Line-A | The words `$A000` to `$A00F` | `linea Show Mouse`, `linea $A009` |
+
+- A name's case, spaces and underscores make no difference.
+- The VDI's escapes and drawing primitives share the opcodes `$05` and `$0B`, so their numbers here have the function's
+  identifier in front: `v_curhome`, escape 8, is `$0805`, and `v_bar`, primitive 1, is `$010B`.
+- With a log message, `{gemdos}` and the others write the call's name, and for many its main parameters, such as
+  `Fopen "DESKTOP.INF", mode 0`, `Rwabs read 2 from sector 11, drive A` or `form_alert "[1][Disk full][OK]"`.
+- The call stack names a call after the routine it reached, as `(Cconws)`.
+
+On other machines these names are labels like any other.
 
 ## Stepping
 
